@@ -11,7 +11,7 @@ namespace Dungeon.Core.Tests;
 /// </summary>
 public static class ConditionFixtures
 {
-    /// <summary>Hard, <c>turns:1</c>, armour class −2.</summary>
+    /// <summary>Hard, <c>turns:1</c>, armour class −2; downgrade <see cref="Daze"/>.</summary>
     public const string Stun = "test.cond.stun";
 
     /// <summary>Minor, <c>turns:3</c>, speed −2.</summary>
@@ -29,10 +29,10 @@ public static class ConditionFixtures
     /// <summary>Minor, <c>untilSourceTurnEnd</c>.</summary>
     public const string MarkEnd = "test.cond.mark_end";
 
-    /// <summary>Hard, <c>turns:1</c>, <c>sourceTied</c>.</summary>
+    /// <summary>Hard, <c>turns:1</c>, <c>sourceTied</c>; downgrade <see cref="Slow"/>.</summary>
     public const string Tied = "test.cond.tied";
 
-    /// <summary>Hard, <c>saveEnds {will, cap 2, graceTurns 1}</c>, <c>combatOnly</c>.</summary>
+    /// <summary>Hard, <c>saveEnds {will, cap 2, graceTurns 1}</c>, <c>combatOnly</c>; downgrade <see cref="Slow"/>.</summary>
     public const string Held = "test.cond.held";
 
     /// <summary>Minor, <c>decay</c>, intensity decay (value cap 3), an acid tick.</summary>
@@ -65,7 +65,7 @@ public static class ConditionFixtures
     /// <summary>Beneficial, <c>turns:10</c>, <c>combatOnly</c>.</summary>
     public const string Ward = "test.cond.ward";
 
-    /// <summary>Hard, <c>turns:1</c>, tagged <c>engineState</c> (a Surprised stand-in).</summary>
+    /// <summary>Hard, <c>turns:1</c>, tagged <c>engineState</c> (a Surprised stand-in), so it needs no downgrade.</summary>
     public const string Surprised = "test.cond.surprised";
 
     /// <summary>Minor, <c>turns:3</c>; a <c>unitMoved</c> trigger (scope any) gives its holder <see cref="Plain"/>.</summary>
@@ -73,7 +73,8 @@ public static class ConditionFixtures
 
     /// <summary>
     /// Hard, <c>combatOnly</c>, <c>saveEnds {will, cap 2}</c>, out of combat <c>turns:10</c>: it switches to a repeat save
-    /// at combat start, so even out of combat it needs a recorded difficulty (M1-12b plan call 7).
+    /// at combat start, so even out of combat it needs a recorded difficulty (M1-12b plan call 7); downgrade
+    /// <see cref="Slow"/>.
     /// </summary>
     public const string Switch = "test.cond.switch";
 
@@ -89,6 +90,9 @@ public static class ConditionFixtures
     /// </summary>
     public const string Grip = "test.cond.grip";
 
+    /// <summary>Hard, <c>turns:1</c>, downgrade <c>"none"</c>: an Unyielding holder resists it (M1-12b Task 6).</summary>
+    public const string Sleep = "test.cond.sleep";
+
     /// <summary>A plain ability effect that sustains a <see cref="Sustained"/> instance (the test sustainer).</summary>
     public const string Concentrating = "test.concentrating";
 
@@ -98,14 +102,14 @@ public static class ConditionFixtures
     /// <summary>The fixture records, as JSON objects.</summary>
     public static readonly ImmutableArray<string> Records =
     [
-        $$$"""{"id": "{{{Stun}}}", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 1}], "modifiers": [{"target": "armourClass", "add": -2}]}""",
+        $$$"""{"id": "{{{Stun}}}", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 1}], "modifiers": [{"target": "armourClass", "add": -2}], "boss": {"downgrade": "{{{Daze}}}"}}""",
         $$$"""{"id": "{{{Slow}}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "modifiers": [{"target": "speed", "add": -2}]}""",
         $$$"""{"id": "{{{Daze}}}", "polarity": "harmful", "tier": "major", "denies": {"oneOf": true}, "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}]}""",
         $$$$"""{"id": "{{{{Token}}}}", "polarity": "token", "intensity": {"kind": "charges"}, "duration": [{"charges": {"count": 1, "on": "unitMoved", "fallback": {"turns": 3}}}]}""",
         $$$"""{"id": "{{{MarkStart}}}", "polarity": "harmful", "tier": "minor", "duration": [{"untilSourceTurnStart": true}]}""",
         $$$"""{"id": "{{{MarkEnd}}}", "polarity": "harmful", "tier": "minor", "duration": [{"untilSourceTurnEnd": true}]}""",
-        $$$"""{"id": "{{{Tied}}}", "polarity": "harmful", "tier": "hard", "flags": {"sourceTied": true}, "duration": [{"turns": 1}]}""",
-        $$$"""{"id": "{{{Held}}}", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "will", "cap": 2, "graceTurns": 1}}]}""",
+        $$$"""{"id": "{{{Tied}}}", "polarity": "harmful", "tier": "hard", "flags": {"sourceTied": true}, "duration": [{"turns": 1}], "boss": {"downgrade": "{{{Slow}}}"}}""",
+        $$$"""{"id": "{{{Held}}}", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "will", "cap": 2, "graceTurns": 1}}], "boss": {"downgrade": "{{{Slow}}}"}}""",
         $$$"""{"id": "{{{Venom}}}", "polarity": "harmful", "tier": "minor", "intensity": {"kind": "decay", "valueCap": 3}, "tick": {"damageType": "acid"}, "duration": [{"decay": true}]}""",
         $$$"""{"id": "{{{Trig}}}", "polarity": "harmful", "tier": "major", "duration": [{"trigger": {"event": "unitMoved", "cap": 3}}]}""",
         $$$"""{"id": "{{{Sustained}}}", "polarity": "harmful", "tier": "major", "duration": [{"sustained": {"max": 2}}]}""",
@@ -118,9 +122,10 @@ public static class ConditionFixtures
         $$$"""{"id": "{{{Ward}}}", "polarity": "beneficial", "flags": {"combatOnly": true}, "duration": [{"turns": 10}]}""",
         $$$"""{"id": "{{{Watch}}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "triggers": [{"on": "unitMoved", "scope": "any", "do": [{"applyEffect": "{{{Plain}}}", "to": "holder"}]}]}""",
         $$$"""{"id": "{{{Surprised}}}", "polarity": "harmful", "tier": "hard", "tags": ["engineState"], "duration": [{"turns": 1}]}""",
-        $$$"""{"id": "{{{Switch}}}", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "will", "cap": 2}}], "outOfCombat": [{"turns": 10}]}""",
+        $$$"""{"id": "{{{Switch}}}", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "will", "cap": 2}}], "outOfCombat": [{"turns": 10}], "boss": {"downgrade": "{{{Slow}}}"}}""",
         $$$"""{"id": "{{{Nausea}}}", "polarity": "harmful", "tier": "major", "denies": {"action": true}, "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}]}""",
         $$$"""{"id": "{{{Distract}}}", "polarity": "harmful", "tier": "major", "denies": {"bonus": true}, "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}]}""",
+        $$$"""{"id": "{{{Sleep}}}", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 1}], "boss": {"downgrade": "none"}}""",
         $$$"""{"id": "{{{Grip}}}", "polarity": "harmful", "tier": "major", "denies": {"action": true}, "flags": {"combatOnly": true, "turnPartGroup": true}, "duration": [{"saveEnds": {"save": "fortitude", "cap": 3}}]}""",
     ];
 

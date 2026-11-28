@@ -13,7 +13,7 @@ namespace Dungeon.Core.Conditions;
 /// <summary>
 /// The condition records, <c>conditions/conditions.json</c> (CO 17.1; M1-12a plan calls 3 and 4): content ids, strict
 /// JSON. A record is <c>{id, polarity, tier?, tags?, family?, denies?, duration?, outOfCombat?, intensity?, flags?, cures?,
-/// cureImmune?, tick?, modifiers?, triggers?}</c>.
+/// cureImmune?, tick?, modifiers?, triggers?, boss?}</c>.
 /// <list type="bullet">
 /// <item><c>polarity</c>: <c>harmful</c>, <c>beneficial</c> or <c>token</c>; <c>tier</c> (<c>token</c>, <c>minor</c>,
 /// <c>major</c>, <c>hard</c>) is required on a harmful condition and refused on any other.</item>
@@ -28,9 +28,12 @@ namespace Dungeon.Core.Conditions;
 /// noProne?, combatStartEnds?}</c>; each flag is written <c>true</c> or left out.</item>
 /// <item><c>tick</c>: <c>{damageType}</c>, on a harmful condition only; <c>cures</c> and <c>cureImmune</c>: rules strings.</item>
 /// <item><c>modifiers</c> and <c>triggers</c>: the M1-07 shapes of <c>effects/effects.json</c>.</item>
+/// <item><c>boss</c>: <c>{downgrade}</c> (M1-12b plan call 16), a condition id or <c>"none"</c>; required on every hard
+/// record but an <c>engineState</c> one and refused on any other, checked after the bands. Every other <c>boss</c> key,
+/// and an empty <c>boss</c>, is refused until boss resolve (M1-24).</item>
 /// </list>
 /// Refused at load, with the path: <c>relations</c> and <c>implies</c> (M1-12b), <c>ai</c> and <c>controlRank</c> (M1-23),
-/// <c>boss</c> (M1-24), <c>display</c> (M1-25), <c>extraSave</c> and <c>effects</c>; a <c>saveEnds</c> or <c>staged</c>
+/// <c>boss</c> keys but <c>downgrade</c> (M1-24), <c>display</c> (M1-25), <c>extraSave</c> and <c>effects</c>; a <c>saveEnds</c> or <c>staged</c>
 /// term without <c>combatOnly</c> (out-of-combat repeat saves are D-23's); <c>denies.oneOf</c> beside <c>action</c> or
 /// <c>bonus</c>, both parts denied by a condition that is not hard, and <c>turnPartGroup</c> anywhere but on a harmful
 /// major that denies a turn part, or missing from one (M1-12b plan call 13); and a breach of the CO 5.3 bands
@@ -38,7 +41,8 @@ namespace Dungeon.Core.Conditions;
 /// limit. <see cref="Resolve"/> checks that a trigger's <c>applyEffect</c> names an effect or a condition and a
 /// <c>staged</c> term's <c>then</c> a hard condition (CO 6.5; M1-12b plan call 20); rule-event ids, modifier targets and
 /// hooks are checked when the rules context is built, which also refuses an <c>applyEffect</c> naming an engine grant
-/// or, on <c>combatStarted</c>, a hard condition (M1-12b plan call 10).
+/// or, on <c>combatStarted</c>, a hard condition (M1-12b plan call 10), and a <c>boss.downgrade</c> naming no condition,
+/// a hard one or an engine grant (M1-12b plan call 16).
 /// </summary>
 public sealed class ConditionsKind : ContentKind
 {
@@ -132,7 +136,6 @@ public sealed class ConditionsKind : ContentKind
         Reserved(file, at, "implies", c.Implies, "implies is a relation; relations arrive with the pipeline (M1-12b).");
         Reserved(file, at, "ai", c.Ai, "ai is reserved until enemy AI (M1-23).");
         Reserved(file, at, "controlRank", c.ControlRank, "controlRank is reserved until enemy AI (M1-23).");
-        Reserved(file, at, "boss", c.Boss, "boss is reserved until boss resolve (M1-24).");
         Reserved(file, at, "display", c.Display, "display is reserved until the combat display (M1-25).");
         Reserved(file, at, "extraSave", c.ExtraSave, "extraSave is reserved; no M1 condition has an extra save.");
         Reserved(file, at, "effects", c.Effects, "a condition's modifiers are written as modifiers, in the M1-07 shapes.");
@@ -164,12 +167,53 @@ public sealed class ConditionsKind : ContentKind
             c.CureImmune is null ? ImmutableArray<string>.Empty : RuleStrings(file, Member(at, "cureImmune"), c.CureImmune),
             c.Tick is null ? null : new TickSpec(ParseLowerEnum<DamageType>(file, Member(Member(at, "tick"), "damageType"), c.Tick.DamageType)),
             EffectsKind.Modifiers(file, Member(at, "modifiers"), c.Modifiers),
-            EffectsKind.Triggers(file, Member(at, "triggers"), c.Triggers));
+            EffectsKind.Triggers(file, Member(at, "triggers"), c.Triggers),
+            Downgrade(file, Member(at, "boss"), c.Boss));
 
         // The rules that do not depend on the JSON layout: structure, the combatOnly rule and the bands.
         return ConditionRules.CheckRecord(definition, at) is { } broken
             ? throw new ContentLoadException(file.Name, broken.Field, broken.Message)
             : definition;
+    }
+
+    // boss: only downgrade opens before boss resolve (M1-24; M1-12b plan call 16). Absent: no downgrade.
+    private static string? Downgrade(ContentFile file, string at, JsonElement boss)
+    {
+        const string reserved = "is reserved until boss resolve (M1-24); only boss.downgrade is read.";
+        if (boss.ValueKind == JsonValueKind.Undefined)
+        {
+            return null;
+        }
+
+        if (boss.ValueKind != JsonValueKind.Object)
+        {
+            throw new ContentLoadException(file.Name, at, $"boss is an object; boss {reserved}");
+        }
+
+        JsonElement? downgrade = null;
+        foreach (var property in boss.EnumerateObject())
+        {
+            if (!string.Equals(property.Name, "downgrade", StringComparison.Ordinal))
+            {
+                throw new ContentLoadException(file.Name, Member(at, property.Name), $"boss.{property.Name} {reserved}");
+            }
+
+            downgrade = property.Value;
+        }
+
+        string field = Member(at, "downgrade");
+        if (downgrade is not { } value)
+        {
+            throw new ContentLoadException(file.Name, at, $"an empty boss; every other boss key {reserved}");
+        }
+
+        if (value.ValueKind != JsonValueKind.String)
+        {
+            throw new ContentLoadException(file.Name, field, "a downgrade is a condition id or \"none\".");
+        }
+
+        string named = value.GetString()!;
+        return string.Equals(named, Conditions.NoDowngrade, StringComparison.Ordinal) ? named : Id(file, field, named).Value;
     }
 
     private static void Reserved(ContentFile file, string at, string name, JsonElement value, string problem)
@@ -415,7 +459,8 @@ internal readonly record struct ConditionProblem(string Field, string Message);
 /// The condition rules that do not depend on the JSON layout (M1-12a plan calls 4 and 6), shared by the loader and
 /// <see cref="Conditions.Insert"/>'s duration override: the <c>denies</c> and <c>turnPartGroup</c> agreement (M1-12b
 /// plan call 13), the structure of a term list, the term and intensity agreement,
-/// the <c>combatOnly</c> rule for repeat saves, the CO 5.3 bands for a side, and the CO 5.5 out-of-combat limit.
+/// the <c>combatOnly</c> rule for repeat saves, the CO 5.3 bands for a side, the CO 5.5 out-of-combat limit, and a hard
+/// record's <c>boss.downgrade</c> (M1-12b plan call 16).
 /// Paths are built from the given list path: a term's key is <c>list[k].key</c>, its fields <c>list[k].key.field</c>,
 /// and a fallback <c>list[k].charges.fallback.key</c>.
 /// </summary>
@@ -429,7 +474,8 @@ internal static class ConditionRules
     /// hard condition denies both turn parts, and <c>turnPartGroup</c> is set exactly on a harmful major that denies a
     /// turn part; the intensity's caps fit its kind;
     /// each list's structure, agreement and <c>combatOnly</c> rule; the duration within the enemy-facing CO 5.3 band and
-    /// the out-of-combat list within CO 5.5. <paramref name="at"/> is the record's path.
+    /// the out-of-combat list within CO 5.5; then a hard record's downgrade, on it alone. <paramref name="at"/> is the
+    /// record's path.
     /// </summary>
     public static ConditionProblem? CheckRecord(ConditionDefinition d, string at)
     {
@@ -450,7 +496,27 @@ internal static class ConditionRules
             ?? CheckTerms(d, d.Duration, duration, at)
             ?? CheckTerms(d, d.OutOfCombat, outOfCombat, at)
             ?? CheckBand(d, d.Duration, duration, at, partyFacing: false)
-            ?? CheckOutOfCombat(d, d.OutOfCombat, outOfCombat);
+            ?? CheckOutOfCombat(d, d.OutOfCombat, outOfCombat)
+            ?? CheckDowngrade(d, at);
+    }
+
+    // M1-12b plan call 16 (CO 7.1, 12.3): a hard record names exactly one downgrade, an engineState one excepted, and no
+    // other record names any. Checked after the duration and the bands, so their refusals keep their paths. That the
+    // downgrade names a non-hard condition is the rules context's (cross-record).
+    private static ConditionProblem? CheckDowngrade(ConditionDefinition d, string at)
+    {
+        string field = Member(Member(at, "boss"), "downgrade");
+        if (d.IsHard && d.Downgrade is null && !d.HasTag(Conditions.EngineStateTag))
+        {
+            return new(field, "a hard condition needs a boss.downgrade, a non-hard condition id or \"none\": what it becomes on an Unyielding holder (CO 12.3).");
+        }
+
+        if (!d.IsHard && d.Downgrade is not null)
+        {
+            return new(field, "only a hard condition has a boss.downgrade (CO 12.3).");
+        }
+
+        return null;
     }
 
     /// <summary>

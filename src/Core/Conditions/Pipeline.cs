@@ -194,14 +194,19 @@ public static partial class Conditions
 
     /// <summary>
     /// The pipeline driver (plan call 1). From the entry's step (<see cref="EntryTable"/>), each step not skipped runs in
-    /// CO 9.2 order and is recorded in <c>Ran</c>; the re-check only when step 5 or 6 changed the condition. The rider
-    /// gate, gear, ward and resolve are seams. Step 2 runs plan call 13's guards in order (<see cref="Guards.Check"/>):
-    /// Steeled, exclusivity, the depth gate, the party-facing band, the lockout under Unyielding, Unyielding's one
-    /// turn-part major at a time, composure, relation blocks (Task 7), then no repeat save out of combat (D-23) and a
-    /// gone <c>sourceTied</c> source. Step 3 resists a failed contest (<see cref="ConditionResistReason.SavePassed"/>).
-    /// Steps 5 to 8 pass through. Step 9 is stacking (plan calls 5 and 6), then the insert, marked hard when the
-    /// application completes a composite lockout (plan call 14). A step that stops the pipeline emits one
-    /// <see cref="ConditionResisted"/> and changes nothing. Throws <see cref="ArgumentException"/> for an unknown
+    /// CO 9.2 order and is recorded in <c>Ran</c>; the re-check only when step 5 or 6 changed the condition. Each step
+    /// hands back a <see cref="StepResult"/>: a stop, a replacement application (which marks the condition changed), and
+    /// the events and state of what it did; the driver threads them into the steps after it. The rider gate, gear, ward
+    /// and boss resolve are seams. Step 2 runs plan call 13's guards in order (<see cref="Guards.Check"/>): Steeled,
+    /// exclusivity, the depth gate, the party-facing band, the lockout under Unyielding, Unyielding's one turn-part major
+    /// at a time, composure, relation blocks (Task 7), then no repeat save out of combat (D-23) and a gone
+    /// <c>sourceTied</c> source. Step 3 resists a failed contest (<see cref="ConditionResistReason.SavePassed"/>). Step 5
+    /// turns a hard application on an Unyielding holder into its <c>boss.downgrade</c>, or resists a <c>"none"</c> one
+    /// (plan call 16); step 7 re-checks a changed condition (the whole guard list, then step 5 once more). Steps 6 and 8
+    /// pass through (Task 8). Step 9 is stacking (plan calls 5 and 6), then the insert, marked hard when the application
+    /// completes a composite lockout (plan call 14). A step that stops the pipeline emits one
+    /// <see cref="ConditionResisted"/>, naming the application as it then stands, after the events of the steps before
+    /// it, and changes nothing else. Throws <see cref="ArgumentException"/> for an unknown
     /// condition or target, a bad value, a negative worsen, a bad override, or terms that need a recorded difficulty
     /// (a repeat save, or an out-of-combat list whose in-combat duration rolls one: plan call 7) with none given: caller
     /// bugs.
@@ -216,8 +221,9 @@ public static partial class Conditions
         var (entersAt, skips) = EntryTable.Of(application.Entry);
         var ran = ImmutableArray.CreateBuilder<PipelineStep>();
 
-        // Set by steps 5 and 6 when they change the condition (later tasks); the re-check runs only then.
+        // Set when step 5 or 6 replaces the condition; the re-check runs only then.
         bool changed = false;
+        var events = ImmutableArray<GameEvent>.Empty;
         for (var step = entersAt; step < PipelineStep.Stacking; step++)
         {
             if (skips.Contains(step) || (step == PipelineStep.Recheck && !changed))
@@ -226,21 +232,37 @@ public static partial class Conditions
             }
 
             ran.Add(step);
-            ConditionResistReason? stop = step switch
+            var result = step switch
             {
-                PipelineStep.Blocks => Blocks(p),
-                PipelineStep.Contest => application.ContestPassed ? null : ConditionResistReason.SavePassed,
+                PipelineStep.Blocks => StepResult.Stopped(Blocks(p)),
+                PipelineStep.Contest => StepResult.Stopped(application.ContestPassed ? null : ConditionResistReason.SavePassed),
                 PipelineStep.Resolve => Resolve(p),
                 PipelineStep.Transform => Transform(p),
                 PipelineStep.Recheck => Recheck(p),
                 PipelineStep.CancelOverride => CancelOverride(p),
 
                 // The rider gate (M2), the gear step (M1-17) and the ward (M2) are seams.
-                _ => null,
+                _ => StepResult.Continue,
             };
-            if (stop is { } reason)
+            if (!result.Events.IsDefaultOrEmpty)
             {
-                return Resisted(p, reason, ran.ToImmutable());
+                events = events.AddRange(result.Events);
+            }
+
+            if (result.Replacement is { } replacement)
+            {
+                p = replacement;
+                changed = true;
+            }
+
+            if (result.State is { } state)
+            {
+                p = p with { S = state };
+            }
+
+            if (result.Stop is { } reason)
+            {
+                return Resisted(p, reason, ran.ToImmutable(), events);
             }
         }
 
@@ -249,7 +271,7 @@ public static partial class Conditions
             ran.Add(PipelineStep.Stacking);
         }
 
-        return Stacking(p, ran.ToImmutable());
+        return Stacking(p, ran.ToImmutable(), events);
     }
 
     /// <summary>
@@ -284,6 +306,23 @@ public static partial class Conditions
         return (
             [new ConditionApplied(fresh, application.ConditionId, application.Target, application.Source, instance.Condition!.Value, false)],
             inserted with { Effects = effects });
+    }
+
+    // What one of steps 2 to 8 hands the driver (the Task 2 review): Stop, the reason the pipeline stops (null: go on);
+    // Replacement, the application the condition became (steps 5 and 6: the driver marks it changed and runs the
+    // re-check); and Events and State, what the step did to the world before the insert (step 8's cancel and override,
+    // Task 8), threaded into every later step and into the commit or the resist.
+    private readonly record struct StepResult(
+        ConditionResistReason? Stop = null,
+        Pass? Replacement = null,
+        ImmutableArray<GameEvent> Events = default,
+        GameState? State = null)
+    {
+        public static StepResult Continue => default;
+
+        public static StepResult Stopped(ConditionResistReason? reason) => new(Stop: reason);
+
+        public static StepResult Became(Pass replacement) => new(Replacement: replacement);
     }
 
     // The application with what every step reads: its definition, holder, value and resolved terms.
@@ -340,59 +379,98 @@ public static partial class Conditions
     // Step 2, the blocks: plan call 13's guards, in order (Guards.Check).
     private static ConditionResistReason? Blocks(Pass p) => Guards.Check(p.Rules, p.S, p.App, p.Definition, p.Terms);
 
-    // Step 5: boss resolve (a seam, M1-24), then the Unyielding downgrade (Task 6). A pass-through for now.
-    private static ConditionResistReason? Resolve(Pass p) => null;
+    // Step 5: boss resolve (a seam, M1-24), then the Unyielding downgrade (plan call 16; CO 12.3). On an Unyielding
+    // holder a hard application becomes its boss.downgrade, or is resisted Unyielding when that is "none". The new
+    // application keeps the source, entry, difficulty and every other field, but not the value, worsen or duration
+    // override, which were the hard condition's: the downgrade lands on its own record's.
+    private static StepResult Resolve(Pass p)
+    {
+        if (!p.Definition.IsHard || Held(p.S, UnyieldingId, p.App.Target) is null)
+        {
+            return StepResult.Continue;
+        }
+
+        // Validation sets a downgrade on every hard record but an engineState one; such a one, should it reach here, is
+        // resisted.
+        if (p.Definition.Downgrade is not { } downgrade || string.Equals(downgrade, NoDowngrade, StringComparison.Ordinal))
+        {
+            return StepResult.Stopped(ConditionResistReason.Unyielding);
+        }
+
+        var app = p.App with { ConditionId = downgrade, Value = null, Worsen = 0, Duration = null };
+        return StepResult.Became(Prepare(p.Rules, p.S, app));
+    }
 
     // Step 6: transform (Task 8). A pass-through for now.
-    private static ConditionResistReason? Transform(Pass p) => null;
+    private static StepResult Transform(Pass p) => StepResult.Continue;
 
-    // Step 7: the re-check of a changed condition (Task 6). A pass-through for now.
-    private static ConditionResistReason? Recheck(Pass p) => null;
+    // Step 7, the re-check of a changed condition (plan calls 13, 16 and 19; CO 9.2): "steps 2, the gear step, 4 and 5
+    // run once more against the new condition". The whole guard list, hard-like recomputed (the gear step and the ward
+    // are seams), then step 5 once more. A change there is the second change, which is not re-checked: it is resisted
+    // with the reason that refused it.
+    private static StepResult Recheck(Pass p)
+    {
+        if (Blocks(p) is { } guard)
+        {
+            return StepResult.Stopped(guard);
+        }
+
+        var again = Resolve(p);
+        if (again.Stop is not null || again.Replacement is not null)
+        {
+            // Task 8: the transform's fallback, when one is in play and differs, is used here instead.
+            return StepResult.Stopped(ConditionResistReason.Unyielding);
+        }
+
+        return StepResult.Continue;
+    }
 
     // Step 8: cancel, then override (Task 8). A pass-through for now.
-    private static ConditionResistReason? CancelOverride(Pass p) => null;
+    private static StepResult CancelOverride(Pass p) => StepResult.Continue;
 
     // Step 9: stacking (plan calls 5 and 6), then the instance is applied, marked hard when it completes a lockout.
+    // `prior` holds the events of the steps before it.
     private static (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) Stacking(
-        Pass p, ImmutableArray<PipelineStep> ran)
+        Pass p, ImmutableArray<PipelineStep> ran, ImmutableArray<GameEvent> prior)
     {
         // Plan call 14: an application that completes a composite lockout is inserted marked hard for its lifetime.
         var app = Guards.CompletesLockout(p.Rules, p.S, p.App.Target, p.Definition) ? p.App with { MarkedHard = true } : p.App;
         if (Held(p.S, app.ConditionId, app.Target) is not { } existing)
         {
             // With no instance, Worsen is ignored and the base value lands (CO 6.4).
+            long fresh = p.S.NextEffectSeq;
             var (inserted, next) = Insert(p.Rules, p.S, app.ConditionId, app.Target, app.Source, Options(app));
-            return Committed(p, ConditionOutcomeKind.Applied, inserted, next, ran);
+            return Committed(p, ConditionOutcomeKind.Applied, fresh, prior.AddRange(inserted), next, ran);
         }
 
         if (IsCoreId(app.ConditionId))
         {
-            // M1-12a's re-stamp.
+            // M1-12a's re-stamp, in place: the seq is kept.
             var (restamped, next) = Insert(p.Rules, p.S, app.ConditionId, app.Target, app.Source, Options(app));
-            return Committed(p, ConditionOutcomeKind.Replaced, restamped, next, ran);
+            return Committed(p, ConditionOutcomeKind.Replaced, existing.Seq, prior.AddRange(restamped), next, ran);
         }
 
         var (_, held) = Read(p.Rules, existing);
         var intensity = p.Definition.Intensity;
         if (intensity.NoRefresh || intensity.Kind == IntensityKind.Staged)
         {
-            return Resisted(p, ConditionResistReason.AlreadyPresent, ran);
+            return Resisted(p, ConditionResistReason.AlreadyPresent, ran, prior);
         }
 
         if (intensity.Kind == IntensityKind.Accumulating)
         {
             int cap = intensity.LevelCap ?? 1;
             return held.Value >= cap
-                ? Resisted(p, ConditionResistReason.AlreadyPresent, ran)
-                : Raise(p, existing, held, held.Value + 1, ran);
+                ? Resisted(p, ConditionResistReason.AlreadyPresent, ran, prior)
+                : Raise(p, existing, held, held.Value + 1, ran, prior);
         }
 
         if (app.Worsen > 0)
         {
             int cap = intensity.ValueCap ?? 1;
             return held.Value >= cap
-                ? Resisted(p, ConditionResistReason.AlreadyPresent, ran)
-                : Raise(p, existing, held, (int)Math.Min((long)held.Value + app.Worsen, cap), ran);
+                ? Resisted(p, ConditionResistReason.AlreadyPresent, ran, prior)
+                : Raise(p, existing, held, (int)Math.Min((long)held.Value + app.Worsen, cap), ran, prior);
         }
 
         // CO 6.3: a higher value replaces; an equal one only with a later effective end.
@@ -401,36 +479,37 @@ public static partial class Conditions
             || (p.Value == held.Value && Later(EffectiveEnd(p.S, app.Target, incoming), EffectiveEnd(p.S, app.Target, held)));
         if (!replaces)
         {
-            return Resisted(p, ConditionResistReason.AlreadyPresent, ran);
+            return Resisted(p, ConditionResistReason.AlreadyPresent, ran, prior);
         }
 
+        long replacement = p.S.NextEffectSeq;
         var (replaced, after) = Replace(p.Rules, p.S, existing, app);
-        return Committed(p, ConditionOutcomeKind.Replaced, replaced, after, ran);
+        return Committed(p, ConditionOutcomeKind.Replaced, replacement, prior.AddRange(replaced), after, ran);
     }
 
     // CO 6.4 / 6.5: the value rises in place, keeping the seq, source, terms, count and applied phase.
     private static (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) Raise(
-        Pass p, EffectInstance existing, ConditionState held, int value, ImmutableArray<PipelineStep> ran)
+        Pass p, EffectInstance existing, ConditionState held, int value, ImmutableArray<PipelineStep> ran, ImmutableArray<GameEvent> prior)
     {
         var raised = existing with { Condition = held with { Value = value } };
         var next = p.S with { Effects = p.S.Effects.SetItem(p.S.Effects.IndexOf(existing), raised) };
-        ImmutableArray<GameEvent> events = [new ConditionApplied(existing.Seq, existing.EffectId, existing.Holder, existing.Source, value, false)];
-        return Committed(p, ConditionOutcomeKind.Raised, events, next, ran);
+        var events = prior.Add(new ConditionApplied(existing.Seq, existing.EffectId, existing.Holder, existing.Source, value, false));
+        return Committed(p, ConditionOutcomeKind.Raised, existing.Seq, events, next, ran);
     }
 
-    // The outcome of a commit, read from the instance its last ConditionApplied names.
+    // The outcome of a commit, read from the instance the stacking branch committed (seq `seq`).
     private static (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) Committed(
-        Pass p, ConditionOutcomeKind kind, ImmutableArray<GameEvent> events, GameState next, ImmutableArray<PipelineStep> ran)
+        Pass p, ConditionOutcomeKind kind, long seq, ImmutableArray<GameEvent> events, GameState next, ImmutableArray<PipelineStep> ran)
     {
-        var applied = (ConditionApplied)events[^1];
-        var state = Find(next, applied.Seq)!.Condition!;
+        var state = Find(next, seq)!.Condition!;
         return (events, next, new ConditionOutcome(kind, p.App.ConditionId, null, state.Value, state.Terms, TransformUsed(p)), ran);
     }
 
+    // A stop: the events of the steps before it, then one ConditionResisted naming the application as it now stands.
     private static (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) Resisted(
-        Pass p, ConditionResistReason reason, ImmutableArray<PipelineStep> ran) =>
+        Pass p, ConditionResistReason reason, ImmutableArray<PipelineStep> ran, ImmutableArray<GameEvent> prior) =>
         (
-            [new ConditionResisted(p.App.ConditionId, p.App.Target, p.App.Source, reason)],
+            prior.Add(new ConditionResisted(p.App.ConditionId, p.App.Target, p.App.Source, reason)),
             p.S,
             new ConditionOutcome(ConditionOutcomeKind.Resisted, p.App.ConditionId, reason, p.Value, p.Terms, TransformUsed(p)),
             ran);

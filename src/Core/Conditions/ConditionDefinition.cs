@@ -455,7 +455,10 @@ public sealed record TickSpec(DamageType DamageType) : ICanonical
 /// <see cref="Duration"/> is the in-combat terminator list and <see cref="OutOfCombat"/> the out-of-combat one (empty:
 /// <see cref="Duration"/> applies out of combat too), each in file order. <see cref="Modifiers"/> and
 /// <see cref="Triggers"/> are in the M1-07 shapes; the rules context folds them through a synthesised
-/// <see cref="EffectSourceKind.Condition"/> effect definition with the same id.
+/// <see cref="EffectSourceKind.Condition"/> effect definition with the same id. <see cref="Downgrade"/> is
+/// <c>boss.downgrade</c> (M1-12b plan call 16; CO 12.3): what a hard condition becomes on an Unyielding holder, a
+/// non-hard condition id or <see cref="Conditions.NoDowngrade"/>; set on every hard record but an <c>engineState</c> one,
+/// and on no other.
 /// </summary>
 public sealed record ConditionDefinition(
     string File,
@@ -473,7 +476,8 @@ public sealed record ConditionDefinition(
     ImmutableArray<string> CureImmune,
     TickSpec? Tick,
     ImmutableArray<Modifier> Modifiers,
-    ImmutableArray<Trigger> Triggers) : ContentRecord(File, Id)
+    ImmutableArray<Trigger> Triggers,
+    string? Downgrade = null) : ContentRecord(File, Id)
 {
     /// <summary>True for a hard condition.</summary>
     public bool IsHard => Tier == ConditionTier.Hard;
@@ -484,7 +488,7 @@ public sealed record ConditionDefinition(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(15);
+        w.BeginRecord(16);
         w.String(0, Id);
         w.Enum(1, Polarity);
         w.OptionalString(2, Tier is { } tier ? Enum.GetName(tier) : null);
@@ -500,6 +504,7 @@ public sealed record ConditionDefinition(
         w.OptionalRecord(12, Tick);
         w.List(13, Modifiers, (iw, m) => iw.Record(0, m));
         w.List(14, Triggers, (iw, t) => iw.Record(0, t));
+        w.OptionalString(15, Downgrade);
         w.EndRecord();
     }
 }

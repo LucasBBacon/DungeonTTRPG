@@ -100,7 +100,8 @@ public sealed class RulesContext
     /// <c>cond.unyielding</c>, <c>cond.composed</c>: "engine grants only (CO 7.2)"); a hard condition in a
     /// <c>combatStarted</c> trigger's <c>applyEffect</c> (M1-12a ruling 4); and a hard condition in the <c>effects</c> of
     /// a reaction or of an ability whose cost spends no limited pool (CO 7.1: a pool whose refill is not
-    /// <see cref="RefillTag.Turn"/>).
+    /// <see cref="RefillTag.Turn"/>). Unyielding's downgrade (M1-12b plan call 16): a <c>boss.downgrade</c> naming no
+    /// condition, a hard condition or an engine grant.
     /// </summary>
     public static RulesContext Create(
         ContentSet content,
@@ -305,11 +306,34 @@ public sealed class RulesContext
     {
         ValidateDefinition(Definition(condition.Id), at);
         var broken = CheckTermEvents(condition.Duration, Member(at, "duration"))
-            ?? CheckTermEvents(condition.OutOfCombat, Member(at, "outOfCombat"));
+            ?? CheckTermEvents(condition.OutOfCombat, Member(at, "outOfCombat"))
+            ?? CheckDowngrade(condition, at);
         if (broken is { } problem)
         {
             throw new ContentLoadException(condition.File, problem.Field, problem.Message);
         }
+    }
+
+    // M1-12b plan call 16 (CO 12.3): a downgrade other than "none" names a non-hard condition that is no engine grant.
+    private ConditionProblem? CheckDowngrade(ConditionDefinition condition, string at)
+    {
+        if (condition.Downgrade is not { } id || string.Equals(id, CoreConditions.NoDowngrade, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        string field = Member(Member(at, "boss"), "downgrade");
+        if (EngineGrants.Contains(id))
+        {
+            return new(field, EngineGrantOnly(id));
+        }
+
+        return FindCondition(id) switch
+        {
+            null => new(field, $"\"{id}\" names no condition."),
+            { IsHard: true } => new(field, $"\"{id}\" is a hard condition; a downgrade names a non-hard one (CO 12.3)."),
+            _ => null,
+        };
     }
 
     // Ids are unique across effects and conditions, and no effect or condition record takes a core definition's id (M1-12a

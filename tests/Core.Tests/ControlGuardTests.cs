@@ -593,12 +593,12 @@ public class ControlGuardTests
         Assert.Equal("$.conditions[0].denies", ex.Field);
 
         // A hard one may.
-        Load([], ["""{"id": "test.x", "polarity": "harmful", "tier": "hard", "denies": {"action": true, "bonus": true}, "duration": [{"turns": 1}]}"""]);
+        Load([], ["""{"id": "test.x", "polarity": "harmful", "tier": "hard", "denies": {"action": true, "bonus": true}, "duration": [{"turns": 1}], "boss": {"downgrade": "none"}}"""]);
     }
 
     [Theory]
     [InlineData("""{"id": "test.x", "polarity": "harmful", "tier": "minor", "denies": {"action": true}, "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}]}""")]
-    [InlineData("""{"id": "test.x", "polarity": "harmful", "tier": "hard", "denies": {"action": true}, "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}]}""")]
+    [InlineData("""{"id": "test.x", "polarity": "harmful", "tier": "hard", "denies": {"action": true}, "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}], "boss": {"downgrade": "none"}}""")]
     [InlineData("""{"id": "test.x", "polarity": "harmful", "tier": "major", "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}]}""")]
     [InlineData("""{"id": "test.x", "polarity": "beneficial", "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}]}""")]
     public void turnPartGroup_needs_a_harmful_major_with_denies(string record)

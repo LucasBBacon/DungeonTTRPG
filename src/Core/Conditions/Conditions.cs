@@ -26,6 +26,9 @@ public static partial class Conditions
     /// <summary>Composure's fixed id (CO 7.2; M1-12b plan call 15).</summary>
     public const string ComposedId = "cond.composed";
 
+    /// <summary>The <c>boss.downgrade</c> that says an Unyielding holder resists the condition outright (CO 12.3).</summary>
+    public const string NoDowngrade = "none";
+
     /// <summary>The tag of an engine-granted state such as Surprised (CO 18.2): it grants Steeled when it ends (CO 7.2).</summary>
     public const string EngineStateTag = "engineState";
 

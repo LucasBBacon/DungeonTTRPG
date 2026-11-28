@@ -162,7 +162,7 @@ public class ConditionRecordTests
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "display": {}}""", "$.conditions[0].display", "M1-25")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "extraSave": []}""", "$.conditions[0].extraSave", "reserved")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"rounds": 2}]}""", "$.conditions[0].duration[0].rounds", "not a condition duration")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"saveEnds": {"save": "will", "cap": 2}}]}""", "$.conditions[0].duration[0].saveEnds", "combatOnly")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"saveEnds": {"save": "will", "cap": 2}}], "boss": {"downgrade": "none"}}""", "$.conditions[0].duration[0].saveEnds", "combatOnly")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "major", "intensity": {"kind": "staged", "stages": 2}, "duration": [{"staged": {"stages": 2, "save": "will", "cap": 2}}]}""", "$.conditions[0].duration[0].staged", "combatOnly")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "duration": [{"turns": 1}]}""", "$.conditions[0].tier", "the field is missing")]
     [InlineData("""{"id": "test.a", "polarity": "beneficial", "tier": "minor", "duration": [{"turns": 1}]}""", "$.conditions[0].tier", "harmful")]
@@ -189,14 +189,14 @@ public class ConditionRecordTests
     // The CO 5.3 bands, checked at load on the enemy-facing side (the most lenient); the party-facing side is checked on
     // an override at insert (ConditionStateTests).
     [Theory]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 2}]}""", "$.conditions[0].duration[0].turns")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 2}], "boss": {"downgrade": "none"}}""", "$.conditions[0].duration[0].turns")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "major", "duration": [{"turns": 3}]}""", "$.conditions[0].duration[0].turns")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 4}]}""", "$.conditions[0].duration[0].turns")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "will", "cap": 3}}]}""", "$.conditions[0].duration[0].saveEnds.cap")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"trigger": {"event": "unitMoved"}}]}""", "$.conditions[0].duration[0].trigger.cap")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"untilRest": true}]}""", "$.conditions[0].duration[0].untilRest")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "will", "cap": 3}}], "boss": {"downgrade": "none"}}""", "$.conditions[0].duration[0].saveEnds.cap")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"trigger": {"event": "unitMoved"}}], "boss": {"downgrade": "none"}}""", "$.conditions[0].duration[0].trigger.cap")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"untilRest": true}], "boss": {"downgrade": "none"}}""", "$.conditions[0].duration[0].untilRest")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "major", "duration": [{"sustained": {"max": 4}}]}""", "$.conditions[0].duration[0].sustained.max")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "intensity": {"kind": "decay", "valueCap": 2}, "duration": [{"decay": true}]}""", "$.conditions[0].intensity.valueCap")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "intensity": {"kind": "decay", "valueCap": 2}, "duration": [{"decay": true}], "boss": {"downgrade": "none"}}""", "$.conditions[0].intensity.valueCap")]
     [InlineData("""{"id": "test.a", "polarity": "beneficial", "duration": [{"turns": 11}]}""", "$.conditions[0].duration[0].turns")]
     [InlineData("""{"id": "test.a", "polarity": "token", "duration": [{"charges": {"count": 1, "on": "unitMoved", "fallback": {"turns": 4}}}]}""", "$.conditions[0].duration[0].charges.fallback.turns")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "outOfCombat": [{"turns": 21}]}""", "$.conditions[0].outOfCombat[0].turns")]
@@ -347,7 +347,7 @@ public class ConditionRecordTests
               "flags": {"combatOnly": true}, "tier": "major", "polarity": "harmful", "id": "test.a"}
             """;
         Assert.Equal(Digest(record), Digest(reordered));
-        Assert.Equal("8bc9be104c100cf8af0c8ff43552e225faae609876e075409cecfad5bf7645d4", Digest(record));
+        Assert.Equal("7eff7b0ab3cdd2418bf7c41720516424ee453832a5cac5babf96197eebd9622d", Digest(record));
 
         // Every rules field reaches the bytes.
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"max\": 2", "\"max\": 1")));
@@ -355,6 +355,10 @@ public class ConditionRecordTests
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"tags\": [\"x\"]", "\"tags\": [\"y\"]")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"add\": -1", "\"add\": -2")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"combatOnly\": true", "\"combatOnly\": true, \"noProne\": true")));
+
+        // The downgrade reaches the bytes (M1-12b plan call 16).
+        const string hard = """{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 1}], "boss": {"downgrade": "none"}}""";
+        Assert.NotEqual(Digest(hard), Digest(hard.Replace("\"none\"", "\"test.b\"")));
     }
 
     private static string Digest(string record) => LoadConditions(record).DigestOf([File]).ToHex();
