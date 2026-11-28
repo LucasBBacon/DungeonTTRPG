@@ -25,8 +25,8 @@ public enum ClockStep
 }
 
 /// <summary>
-/// Why a condition instance ended (CO 8; M1-12a plan call 7). <see cref="Consumed"/> is emitted from M1-12b; the cure and
-/// relation reasons arrive with M1-12b and M1-13.
+/// Why a condition instance ended (CO 8; M1-12a plan call 7; M1-12b plan call 4). The data spelling is lower camel.
+/// The cure reasons arrive with M1-13.
 /// </summary>
 public enum ConditionEndReason
 {
@@ -53,6 +53,18 @@ public enum ConditionEndReason
 
     /// <summary>Its <c>trigger</c> term's event was raised for its holder (M1-12b plan call 11).</summary>
     Triggered,
+
+    /// <summary>A staged condition passed its last stage (M1-12b plan call 4).</summary>
+    Staged,
+
+    /// <summary>A <c>cancel</c> relation ended it (CO 9.1; M1-12b plan call 4).</summary>
+    Cancelled,
+
+    /// <summary>An <c>override</c> relation ended it (CO 9.1; M1-12b plan call 4).</summary>
+    Overridden,
+
+    /// <summary>It was the consumed source of a <c>transform</c> (CO 9.1; M1-12b plan call 4).</summary>
+    Transformed,
 }
 
 /// <summary>
@@ -116,13 +128,15 @@ public sealed record ConditionState(
 
 /// <summary>
 /// The options of <see cref="Conditions.Insert"/> (M1-12a plan call 6): the value (null: 1), the recorded difficulty,
-/// a duration override (CO 17.1; checked against the CO 5.3 band for the target's side) and the sustaining instance's seq.
+/// a duration override (CO 17.1; checked against the CO 5.3 band for the target's side), the sustaining instance's seq
+/// and the source's faction, used only when the source unit is gone (M1-12b plan call 3).
 /// </summary>
 public sealed record ConditionInsert(
     int? Value = null,
     long? RecordedDifficulty = null,
     ImmutableArray<DurationTerm>? Duration = null,
-    long? SustainedBy = null)
+    long? SustainedBy = null,
+    Faction? SourceFaction = null)
 {
     /// <summary>No options.</summary>
     public static ConditionInsert None { get; } = new();

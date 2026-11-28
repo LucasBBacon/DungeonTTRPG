@@ -481,7 +481,8 @@ internal static class Clock
         var events = ImmutableArray.Create<GameEvent>(new TurnStartLost(unit, count));
         if (count == 2)
         {
-            var (granted, next) = Conditions.Insert(rules, s, Conditions.UnyieldingId, unit, new EffectSource(unit), ConditionInsert.None);
+            var (granted, next) = Conditions.Apply(
+                rules, s, new ConditionApplication(Conditions.UnyieldingId, unit, new EffectSource(unit), ConditionEntry.EngineGrant));
             events = events.AddRange(granted);
             s = next;
         }

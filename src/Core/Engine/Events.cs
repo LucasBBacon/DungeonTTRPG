@@ -123,3 +123,64 @@ public sealed record ConditionEnded(long Seq, string ConditionId, UnitId Holder,
 /// lost turn starts in this fight, this one included.
 /// </summary>
 public sealed record TurnStartLost(UnitId Unit, int ThisFight) : GameEvent;
+
+/// <summary>
+/// The CO 9.2 pipeline stopped an application of <paramref name="ConditionId"/> to <paramref name="Holder"/> from
+/// <paramref name="Source"/> for <paramref name="Reason"/> (M1-12b plan call 4). It raises no rule event.
+/// </summary>
+public sealed record ConditionResisted(string ConditionId, UnitId Holder, EffectSource Source, ConditionResistReason Reason) : GameEvent;
+
+/// <summary>
+/// Why the CO 9.2 pipeline stopped an application (M1-12b plan call 4; the charm design's <c>ConditionResisted{reason}</c>).
+/// The last four are reserved for later steps and never emitted yet.
+/// </summary>
+public enum ConditionResistReason
+{
+    /// <summary>The contest went the target's way (step 3).</summary>
+    SavePassed,
+
+    /// <summary>The target holds an instance the application cannot raise or replace (step 9; CO 6.3 to 6.5).</summary>
+    AlreadyPresent,
+
+    /// <summary>Steeled resists it (CO 7.2).</summary>
+    Steeled,
+
+    /// <summary>The target already holds a hard control (CO 6.6).</summary>
+    AlreadyControlled,
+
+    /// <summary>The floor's depth gate refuses hard control on a party unit (CO 7.2).</summary>
+    DepthGate,
+
+    /// <summary>The record's duration breaks the party-facing band (CO 5.3) and no override was given.</summary>
+    PartyFacing,
+
+    /// <summary>Unyielding resists it (CO 12.3).</summary>
+    Unyielding,
+
+    /// <summary>Party composure resists it (CO 7.2).</summary>
+    Composure,
+
+    /// <summary>A <c>blocks</c> relation refuses it (CO 9.1).</summary>
+    Blocked,
+
+    /// <summary>A <c>cancel</c> relation ended a held condition, and processing ends (CO 9.2 step 8).</summary>
+    Cancelled,
+
+    /// <summary>Its terms roll a repeat save with no fight on (D-23).</summary>
+    OutOfCombat,
+
+    /// <summary>A <c>sourceTied</c> condition whose source is gone.</summary>
+    SourceGone,
+
+    /// <summary>Reserved: a ward blocked it (M2).</summary>
+    WardBlocked,
+
+    /// <summary>Reserved: an immunity.</summary>
+    Immune,
+
+    /// <summary>Reserved: an armour verb (M1-17).</summary>
+    ArmourVerb,
+
+    /// <summary>Reserved: a trinket property (M1-17).</summary>
+    TrinketProperty,
+}

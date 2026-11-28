@@ -15,7 +15,7 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// instance appears (<see cref="Insert"/>), the one way one ends (<see cref="End"/>) and the rules-aware read of an
 /// instance's condition part (<see cref="Read"/>). M1-12b puts the CO 9 pipeline in front of <see cref="Insert"/>.
 /// </summary>
-public static class Conditions
+public static partial class Conditions
 {
     /// <summary>Steeled's fixed id (CO 7.2).</summary>
     public const string SteeledId = "cond.steeled";
@@ -51,11 +51,12 @@ public static class Conditions
     /// the options' duration override, the record's out-of-combat list when no fight is on and the list is not empty, and
     /// the record's duration, in canonical order, marking <see cref="ConditionState.OnOutOfCombatTerms"/> when the
     /// out-of-combat list was chosen; takes the charges from a <c>charges</c> term; records the source's
-    /// faction; and sets <see cref="ConditionState.OwnTurn"/> for a hard condition inserted in the wearer's own-turn
+    /// faction (the given one for a gone source); and sets <see cref="ConditionState.OwnTurn"/> for a hard condition inserted in the wearer's own-turn
     /// window (the Act phase of its own turn in combat, the step phase out of combat; CO 5.2). A second grant of a core
     /// definition re-stamps the existing instance's applied phase instead, keeping its seq and source, and emits
     /// <see cref="ConditionApplied"/> with <c>New: false</c>. Throws <see cref="ArgumentException"/> for an unknown
-    /// condition, holder or source unit, a value outside the intensity (1 for binary, charges and staged; up to the cap
+    /// condition or holder, a source unit that is not in the state when no <see cref="ConditionInsert.SourceFaction"/> is
+    /// given (M1-12b plan call 3), a value outside the intensity (1 for binary, charges and staged; up to the cap
     /// for valued, decay and accumulating), a sustainer that is no live instance, or an override that is empty, malformed,
     /// names an unknown rule event, or breaks the CO 5.3 band for the holder's side, and for terms that roll a repeat save
     /// (a <c>charges</c> fallback included) with no recorded difficulty, or for the record's out-of-combat list chosen
@@ -76,7 +77,10 @@ public static class Conditions
         Faction? faction = null;
         if (source.Unit is { } from)
         {
-            faction = (s.FindUnit(from) ?? throw new ArgumentException($"Source unit {from.Value} is not in the state.", nameof(source))).Faction;
+            // A gone source is accepted only with its faction (M1-12b plan call 3).
+            faction = s.FindUnit(from)?.Faction
+                ?? options.SourceFaction
+                ?? throw new ArgumentException($"Source unit {from.Value} is not in the state, and no source faction was given.", nameof(source));
         }
 
         if (Held(s, conditionId, holder) is { } existing)
@@ -229,7 +233,7 @@ public static class Conditions
 
         if ((definition.IsHard || definition.HasTag(EngineStateTag)) && reason != ConditionEndReason.CombatStart)
         {
-            var (granted, next) = Insert(rules, s, SteeledId, instance.Holder, new EffectSource(instance.Holder), ConditionInsert.None);
+            var (granted, next) = Apply(rules, s, new ConditionApplication(SteeledId, instance.Holder, new EffectSource(instance.Holder), ConditionEntry.EngineGrant));
             events.AddRange(granted);
             s = next;
         }
