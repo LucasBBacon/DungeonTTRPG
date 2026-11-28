@@ -224,7 +224,7 @@ A trigger reacts to a rule event (MAIN 6.4):
 
 | Key | Required | Value |
 |---|---|---|
-| `on` | yes | A registered rule-event id (section 6.4). M1-07 registers `unitMoved` (a unit finished a move; the subject is that unit); M1-10 adds `combatStarted`, `turnStarted`, `turnEnded` and `unitDied`; M1-11 adds `abilityResolved`. |
+| `on` | yes | A registered rule-event id (section 6.4). M1-07 registers `unitMoved` (a unit finished a move; the subject is that unit); M1-10 adds `combatStarted`, `turnStarted`, `turnEnded` and `unitDied`; M1-11 adds `abilityResolved`; M1-12b adds `conditionApplied` and `conditionEnded`. |
 | `priority` | no | An integer, default 0. **Lower fires first.** |
 | `scope` | yes | `holder`: fires only when the event's subject is the effect's holder. `any`: fires for every subject. |
 | `do` | yes | A non-empty list of actions, run in order. |
@@ -295,6 +295,8 @@ its holder and `"to": "subject"` gives an effect to.
 | Event id | Raised by | Subject |
 |---|---|---|
 | `combatStarted` | `CombatStarted` (a fight began; initiative is rolled and the order stored) | The first unit in the initiative order |
+| `conditionApplied` | `ConditionApplied` (a condition instance was placed, or Steeled re-stamped; M1-12b) | The holder |
+| `conditionEnded` | `ConditionEnded` (a condition instance ended; M1-12b) | The holder |
 | `turnEnded` | `TurnEnded` (a unit's turn ended) | The unit whose turn ended |
 | `turnStarted` | `TurnStarted` (a unit's turn began) | The unit whose turn began |
 | `unitDied` | `UnitDied` (a unit reached 0 and was removed, its effects with it) | The unit that died |
@@ -307,6 +309,11 @@ rules context refuses `"to": "subject"` on a `unitDied` trigger, naming the file
 gone. Only other units' triggers can answer it, with
 `"to": "holder"` or a hook. `combatEnded` has no rule event: a rule event needs a subject unit and combat end has none,
 so it waits for a subject-less rule event.
+
+`conditionApplied` and `conditionEnded` (M1-12b) take the holder as subject. A condition's own `conditionApplied`
+trigger fires, since the instance is there when its event is processed; its own `conditionEnded` trigger never does,
+since the instance is gone. A dead holder's instances leave with it and raise no `conditionEnded`. The same events
+drive event-driven ends: a `charges` term is spent, and a `trigger` term ends the instance, after the event's firings.
 
 `EffectApplied` and `HookFired` are engine events but not rule events in M1-07: no trigger can name them. Later
 steps add rows (section 9).

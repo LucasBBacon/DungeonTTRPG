@@ -254,9 +254,12 @@ public class EffectsKindTests
         Assert.Equal("acid", Dungeon.Core.Damage.DamageIds.Of(Dungeon.Core.Damage.DamageType.Acid));
         Assert.Contains("immune.necrotic", Flags.Core);
         Assert.Equal<string>(
-            ["abilityResolved", "combatStarted", "turnEnded", "turnStarted", "unitDied", "unitMoved"], RuleEvents.Core.Select(e => e.Id).ToArray());
+            ["abilityResolved", "combatStarted", "conditionApplied", "conditionEnded", "turnEnded", "turnStarted", "unitDied", "unitMoved"],
+            RuleEvents.Core.Select(e => e.Id).ToArray());
         Assert.Equal(typeof(AbilityResolved), RuleEvents.Core.Single(e => e.Id == "abilityResolved").EventType);
         Assert.Equal(typeof(CombatStarted), RuleEvents.Core.Single(e => e.Id == "combatStarted").EventType);
+        Assert.Equal(typeof(ConditionApplied), RuleEvents.Core.Single(e => e.Id == "conditionApplied").EventType);
+        Assert.Equal(typeof(ConditionEnded), RuleEvents.Core.Single(e => e.Id == "conditionEnded").EventType);
         Assert.Equal(typeof(TurnEnded), RuleEvents.Core.Single(e => e.Id == "turnEnded").EventType);
         Assert.Equal(typeof(TurnStarted), RuleEvents.Core.Single(e => e.Id == "turnStarted").EventType);
         Assert.Equal(typeof(UnitDied), RuleEvents.Core.Single(e => e.Id == "unitDied").EventType);

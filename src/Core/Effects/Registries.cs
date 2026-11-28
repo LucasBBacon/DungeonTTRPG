@@ -160,7 +160,10 @@ public static class RuleEvents
     /// The rows, ordinal by id: <c>abilityResolved</c>, raised by <see cref="AbilityResolved"/> (an ability use has
     /// resolved every target; the subject is the user; M1-11 plan call 9, AB's <c>ownActionResolved</c>);
     /// <c>combatStarted</c>, raised by <see cref="CombatStarted"/> (the subject is the first
-    /// unit in the order); <c>turnEnded</c> and <c>turnStarted</c>, raised by <see cref="TurnEnded"/> and
+    /// unit in the order); <c>conditionApplied</c> and <c>conditionEnded</c>, raised by <see cref="ConditionApplied"/>
+    /// (a Steeled re-stamp included) and <see cref="ConditionEnded"/> (the subject is the holder; M1-12b plan call 12: a
+    /// condition's own <c>conditionApplied</c> trigger fires, its own <c>conditionEnded</c> trigger never does, since the
+    /// instance is gone); <c>turnEnded</c> and <c>turnStarted</c>, raised by <see cref="TurnEnded"/> and
     /// <see cref="TurnStarted"/> (the subject is the turn's unit; M1-10 plan call 14); <c>unitDied</c>, raised by
     /// <see cref="UnitDied"/> (the subject is the dead unit, whose effects are already gone, so only other units'
     /// triggers answer it; plan call 14); <c>unitMoved</c>, raised by
@@ -171,6 +174,8 @@ public static class RuleEvents
         [
             RuleEvent.Of<AbilityResolved>("abilityResolved", e => e.User),
             RuleEvent.Of<CombatStarted>("combatStarted", e => e.Order[0].Unit),
+            RuleEvent.Of<ConditionApplied>("conditionApplied", e => e.Holder),
+            RuleEvent.Of<ConditionEnded>("conditionEnded", e => e.Holder),
             RuleEvent.Of<TurnEnded>("turnEnded", e => e.Unit),
             RuleEvent.Of<TurnStarted>("turnStarted", e => e.Unit),
             RuleEvent.Of<UnitDied>("unitDied", e => e.Unit),

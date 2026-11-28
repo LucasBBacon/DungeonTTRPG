@@ -154,7 +154,15 @@ public class DeathTests
         Assert.True(next.Combat!.Order.SequenceEqual([A]));
         Assert.Equal((1, 3L, true), (next.Combat.Current, next.Combat.Round, next.Combat.TurnVacated));
 
-        var (resumed, after) = Turns.ResumeIfVacated(Rules, next);
+        // No enemy is left, so the fight is won: resuming leaves the turn vacated and unwrapped for the settle loop to end
+        // the fight (M1-12b plan call 21).
+        var (won, stays) = Turns.ResumeIfVacated(Rules, next);
+        Assert.Empty(won);
+        Assert.Equal((1, 3L, true), (stays.Combat!.Current, stays.Combat.Round, stays.Combat.TurnVacated));
+
+        // With an enemy left outside the order, the round wraps and slot 0 starts.
+        var unwon = next with { Units = next.Units.Add(new Unit(new UnitId(4), new GridPos(4, 2), Faction.Enemy, [], EnemyStats, 12)) };
+        var (resumed, after) = Turns.ResumeIfVacated(Rules, unwon);
         Assert.Equal<GameEvent>([new TurnStarted(A, 4)], resumed.ToArray());
         Assert.Equal((0, 4L, false), (after.Combat!.Current, after.Combat.Round, after.Combat.TurnVacated));
     }

@@ -333,7 +333,9 @@ public static class Turns
     /// <see cref="CombatState.TurnVacated"/> is set and the order is non-empty. Otherwise it clears the flag; when
     /// <see cref="CombatState.Current"/> equals the order's length, the round ends (<see cref="RoundEnd"/>, its events
     /// dispatched on <paramref name="firings"/>) and the index wraps to slot 0 in round + 1; then <c>StartTurn</c> on
-    /// <paramref name="firings"/>. The events come back already dispatched.
+    /// <paramref name="firings"/>. If the round end's dispatch ends the run, ends the fight or wins it
+    /// (<see cref="CombatEnd.IsWon"/>; M1-12b plan call 21), it returns there, the turn left vacated and unwrapped. The
+    /// events come back already dispatched.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) ResumeIfVacated(RulesContext rules, GameState s, ref int firings)
     {
@@ -351,7 +353,9 @@ public static class Turns
             // The boss-action seam (M1-24) is before this: between EndTurn and the resumption.
             var (roundEnd, afterRound) = RoundEnd(rules, s);
             (s, ended) = roundEnd.IsEmpty ? (afterRound, roundEnd) : TriggerDispatch.Run(rules, afterRound, roundEnd, ref firings);
-            if (s.Ended is not null || s.Combat is null)
+            // A fight the round end's dispatch won starts no next turn (M1-12b plan call 21): the turn stays vacated
+            // and unwrapped, and the settle loop's next pass ends the fight.
+            if (s.Ended is not null || s.Combat is null || CombatEnd.IsWon(s))
             {
                 return (ended, s);
             }

@@ -42,7 +42,8 @@ internal static class Clock
     /// <item>items 5 (beneficial ticks) and 6 (aura pulses) are empty seams;</item>
     /// <item>item 7: the events so far, <see cref="TurnStarted"/> included, are dispatched on
     /// <paramref name="firings"/> (owner ruling 4), so <c>turnStarted</c> triggers fire inside the step;</item>
-    /// <item>item 8, in combat only, and only if the run has not ended and the unit still holds the turn: the lost-turn
+    /// <item>item 8, in combat only, and only if the run has not ended, the fight was not won at item 7 (M1-12b plan call
+    /// 21) and the unit still holds the turn: the lost-turn
     /// check. A hard instance that is not <c>engineState</c> and not own-turn, whose source faction is not the unit's
     /// (or is the environment), costs the turn start: <see cref="TurnStartLost"/>, and
     /// <see cref="Unit.HardTurnsLostThisFight"/> + 1; when that reaches 2, Unyielding is granted at once, from the
@@ -106,7 +107,7 @@ internal static class Clock
         // Item 7: start-of-turn triggers and checks, dispatched inside the step (owner ruling 4).
         var (dispatched, all) = TriggerDispatch.Run(rules, s, events.ToImmutable(), ref firings);
         s = dispatched;
-        if (s.Ended is not null || s.Combat is null || !Holds(s, unit))
+        if (s.Ended is not null || s.Combat is null || !Holds(s, unit) || Dungeon.Core.Combat.CombatEnd.IsWon(s))
         {
             return (all, s);
         }

@@ -58,7 +58,8 @@ public static class Conditions
     /// condition, holder or source unit, a value outside the intensity (1 for binary, charges and staged; up to the cap
     /// for valued, decay and accumulating), a sustainer that is no live instance, or an override that is empty, malformed,
     /// names an unknown rule event, or breaks the CO 5.3 band for the holder's side, and for terms that roll a repeat save
-    /// (a <c>charges</c> fallback included) with no recorded difficulty; and <see cref="InvalidOperationException"/> if the
+    /// (a <c>charges</c> fallback included) with no recorded difficulty, or for the record's out-of-combat list chosen
+    /// when its in-combat duration rolls one with no recorded difficulty (the difficulty carry, M1-12b plan call 7); and <see cref="InvalidOperationException"/> if the
     /// holder already holds an instance of the condition (6.1 handling is M1-12b's), if, with no override, the record's
     /// in-combat duration breaks the party-facing band on a party holder (in a fight or out of one), or if the terms roll
     /// a repeat save with no fight on (D-23).
@@ -141,6 +142,16 @@ public static class Conditions
                 throw new ArgumentException(
                     $"{definition.Id}'s terms roll a repeat save, which needs a recorded difficulty.", nameof(options));
             }
+        }
+
+        // The difficulty carry (M1-12b plan call 7): the combat-start step may switch an instance on the out-of-combat
+        // list to the in-combat duration, so a repeat save there needs its difficulty recorded now.
+        if (onOutOfCombat && DurationTerm.HasRepeatSave(definition.Duration) && options.RecordedDifficulty is null)
+        {
+            throw new ArgumentException(
+                $"{definition.Id} is placed on its out-of-combat terms, but its in-combat duration rolls a repeat save, "
+                + "which needs a recorded difficulty for the combat-start switch.",
+                nameof(options));
         }
 
         int? charges = null;
@@ -245,8 +256,8 @@ public static class Conditions
     /// Then every unit's <see cref="Unit.HardTurnsLostThisFight"/> resets to 0 (CO 5.7). The messages are returned to
     /// be held; combat start sorts them (<see cref="SortHeld"/>) and emits them after <see cref="CombatStarted"/>. Throws
     /// <see cref="InvalidOperationException"/> as <see cref="Read"/> does, or when a switch would put a record's in-combat
-    /// duration that breaks the party-facing band on a party holder: an assertion, since <see cref="Insert"/> refuses
-    /// such a record on a party holder without an override.
+    /// duration that breaks the party-facing band on a party holder, or that rolls a repeat save on an instance with no
+    /// recorded difficulty: assertions, since <see cref="Insert"/> refuses both.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Held, GameState Next) CombatStart(RulesContext rules, GameState s)
     {
@@ -281,6 +292,14 @@ public static class Conditions
                 throw new InvalidOperationException(
                     $"{definition.Id} (instance {seq}) cannot switch to its in-combat duration on party unit "
                     + $"{instance.Holder.Value}: {broken.Field}: {broken.Message}");
+            }
+
+            // The difficulty carry (M1-12b plan call 7): Insert recorded one for a repeat save the switch would roll.
+            if (DurationTerm.HasRepeatSave(terms) && state.RecordedDifficulty is null)
+            {
+                throw new InvalidOperationException(
+                    $"{definition.Id} (instance {seq}) cannot switch to its in-combat duration: it rolls a repeat save, and "
+                    + "the instance has no recorded difficulty.");
             }
 
             var switched = state with { Terms = terms, TurnsCounted = 0, Charges = ChargesOf(terms), OnOutOfCombatTerms = false };
@@ -412,7 +431,9 @@ public static class Conditions
     /// <summary>
     /// The definition and condition part of <paramref name="instance"/>, where rules are present (plan call 2). Throws
     /// <see cref="ArgumentException"/> if it has no condition part, and <see cref="InvalidOperationException"/> if its id
-    /// names no condition definition, or it is marked own-turn but its definition is not hard.
+    /// names no condition definition, it is marked own-turn but its definition is not hard, or it is on its record's
+    /// out-of-combat terms with no recorded difficulty while the in-combat duration rolls a repeat save (M1-12b plan
+    /// call 7).
     /// </summary>
     internal static (ConditionDefinition Definition, ConditionState State) Read(RulesContext rules, EffectInstance instance)
     {
@@ -427,6 +448,14 @@ public static class Conditions
         {
             throw new InvalidOperationException(
                 $"Instance {instance.Seq} ({instance.EffectId}) is marked own-turn, but only a hard condition can be.");
+        }
+
+        // The difficulty carry (M1-12b plan call 7): a switch target that rolls a repeat save has its difficulty.
+        if (state.OnOutOfCombatTerms && state.RecordedDifficulty is null && DurationTerm.HasRepeatSave(definition.Duration))
+        {
+            throw new InvalidOperationException(
+                $"Instance {instance.Seq} ({instance.EffectId}) is on its out-of-combat terms with no recorded difficulty, "
+                + "but the in-combat duration it may switch to rolls a repeat save.");
         }
 
         return (definition, state);

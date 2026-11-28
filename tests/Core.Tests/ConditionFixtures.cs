@@ -71,6 +71,12 @@ public static class ConditionFixtures
     /// <summary>Minor, <c>turns:3</c>; a <c>unitMoved</c> trigger (scope any) gives its holder <see cref="Plain"/>.</summary>
     public const string Watch = "test.cond.watch";
 
+    /// <summary>
+    /// Hard, <c>combatOnly</c>, <c>saveEnds {will, cap 2}</c>, out of combat <c>turns:10</c>: it switches to a repeat save
+    /// at combat start, so even out of combat it needs a recorded difficulty (M1-12b plan call 7).
+    /// </summary>
+    public const string Switch = "test.cond.switch";
+
     /// <summary>A plain ability effect that sustains a <see cref="Sustained"/> instance (the test sustainer).</summary>
     public const string Concentrating = "test.concentrating";
 
@@ -100,6 +106,7 @@ public static class ConditionFixtures
         $$$"""{"id": "{{{Ward}}}", "polarity": "beneficial", "flags": {"combatOnly": true}, "duration": [{"turns": 10}]}""",
         $$$"""{"id": "{{{Watch}}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "triggers": [{"on": "unitMoved", "scope": "any", "do": [{"applyEffect": "{{{Plain}}}", "to": "holder"}]}]}""",
         $$$"""{"id": "{{{Surprised}}}", "polarity": "harmful", "tier": "hard", "tags": ["engineState"], "duration": [{"turns": 1}]}""",
+        $$$"""{"id": "{{{Switch}}}", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "will", "cap": 2}}], "outOfCombat": [{"turns": 10}]}""",
     ];
 
     /// <summary>The plain fixture effects, as JSON objects.</summary>

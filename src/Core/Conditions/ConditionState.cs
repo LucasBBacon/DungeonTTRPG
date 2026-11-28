@@ -50,6 +50,9 @@ public enum ConditionEndReason
 
     /// <summary>Its sustainer ended.</summary>
     Ended,
+
+    /// <summary>Its <c>trigger</c> term's event was raised for its holder (M1-12b plan call 11).</summary>
+    Triggered,
 }
 
 /// <summary>
