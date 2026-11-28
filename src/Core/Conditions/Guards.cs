@@ -20,7 +20,10 @@ internal enum Guard
     /// <summary>3: a hostile hard-like application on a party holder, gated by floor and source rank (CO 7.2).</summary>
     DepthGate,
 
-    /// <summary>4: a record whose in-combat duration breaks the party-facing band (plan call 7; CO 5.3).</summary>
+    /// <summary>
+    /// 4: a party holder and terms that break the party-facing band (plan call 7; CO 5.3): the duration override when one
+    /// is given (a relation's, M1-12b Task 8), else the record's in-combat duration.
+    /// </summary>
     PartyFacing,
 
     /// <summary>5: a lockout completer on an Unyielding holder (CO 12.3).</summary>
@@ -101,9 +104,9 @@ internal static class Guards
                 Guard.Steeled when hardLike && Holds(s, app.Target, Conditions.SteeledId) => ConditionResistReason.Steeled,
                 Guard.Exclusivity when hardLike && HoldsControl(rules, s, app.Target) => ConditionResistReason.AlreadyControlled,
                 Guard.DepthGate when party && hardLike && hostile && DepthGateBlocks(s.Floor, rank) => ConditionResistReason.DepthGate,
+                // The terms in force: a duration override (a relation's, Task 8), else the record's in-combat duration.
                 Guard.PartyFacing when party
-                    && app.Duration is null
-                    && ConditionRules.CheckBand(d, d.Duration, "duration", "condition", partyFacing: true) is not null =>
+                    && ConditionRules.CheckBand(d, app.Duration ?? d.Duration, "duration", "condition", partyFacing: true) is not null =>
                     ConditionResistReason.PartyFacing,
                 Guard.LockoutUnyielding when completes && unyielding => ConditionResistReason.Unyielding,
                 Guard.OneAtATime when unyielding && d.Flags.TurnPartGroup && HoldsOtherTurnPartMajor(rules, s, app.Target, d.Id) =>

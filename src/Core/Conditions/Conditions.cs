@@ -209,7 +209,11 @@ public static partial class Conditions
     /// Ends the condition instance <paramref name="seq"/> for <paramref name="reason"/> (plan call 7): removes it and emits
     /// <see cref="ConditionEnded"/>; then, at once, ends every instance it sustains (<see cref="ConditionState.SustainedBy"/>)
     /// with <see cref="ConditionEndReason.Ended"/> (with <see cref="ConditionEndReason.CombatStart"/> when this end is a
-    /// combat-start end, so the whole cascade is), in seq order, each through this method; then, if the ended instance
+    /// combat-start end, so the whole cascade is), in seq order, each through this method; then each <c>onEnd</c>
+    /// relation of the ended record that admits the reason, in data order, through the pipeline
+    /// (<see cref="ConditionEntry.Relation"/>, on the holder, from the instance's source, with its recorded difficulty
+    /// and source faction), but none for <see cref="ConditionEndReason.CombatStart"/> or
+    /// <see cref="ConditionEndReason.Transformed"/> (M1-12b plan call 19; CO 5.4 item 3); then, if the ended instance
     /// was hard or marked hard (<see cref="Guards.IsHardLike"/>) or carries <see cref="EngineStateTag"/>, grants Steeled to its holder (CO 7.2), from the holder itself,
     /// unless the reason is <see cref="ConditionEndReason.CombatStart"/>. So no Steeled follows any end inside the
     /// combat-start step, the cascade included (CO 5.5, 7.2). Then, in a fight, if the ended definition is a turn-part
@@ -253,6 +257,34 @@ public static partial class Conditions
                 var (more, next) = End(rules, s, dependent, cascade);
                 events.AddRange(more);
                 s = next;
+            }
+        }
+
+        // Each admitted onEnd, in data order (M1-12b plan call 19; CO 5.4 item 3): through the pipeline as a relation, on
+        // the ended instance's holder, from its source, inheriting its recorded difficulty and source faction (plan call
+        // 8: a dead source still works), with the relation's duration and value. None for a combat-start end or a
+        // consumed transform source; a dead holder's own instances never come here. Load refuses an onApply/onEnd cycle.
+        if (reason is not (ConditionEndReason.CombatStart or ConditionEndReason.Transformed))
+        {
+            foreach (var relation in definition.Relations)
+            {
+                if (relation is Relation.OnEnd onEnd && onEnd.Admits(reason))
+                {
+                    var (applied, next) = Apply(
+                        rules,
+                        s,
+                        new ConditionApplication(
+                            onEnd.Apply,
+                            instance.Holder,
+                            instance.Source,
+                            ConditionEntry.Relation,
+                            Value: onEnd.Value,
+                            Duration: onEnd.Duration,
+                            RecordedDifficulty: ended.RecordedDifficulty,
+                            SourceFaction: ended.SourceFaction));
+                    events.AddRange(applied);
+                    s = next;
+                }
             }
         }
 

@@ -457,6 +457,13 @@ internal static class Clock
                         RecordedDifficulty: c.RecordedDifficulty, SourceFaction: c.SourceFaction));
                 events.AddRange(applied);
                 s = next;
+
+                // A cancel or override the then caused may already have ended the staged instance (M1-12b Task 8).
+                if (Find(s, seq) is null)
+                {
+                    return s;
+                }
+
                 if (outcome.Kind != ConditionOutcomeKind.Resisted)
                 {
                     return End(rules, s, events, seq, ConditionEndReason.Staged);

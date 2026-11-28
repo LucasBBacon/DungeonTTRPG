@@ -93,9 +93,10 @@ public sealed record ConditionSelector(string? Condition, string? Tag, bool All)
 
 /// <summary>
 /// One relation of a condition record (CO 9.1; M1-12b plan call 17), in file order. The nested records are the kinds.
-/// Every kind is parsed and validated at load; the query kinds (<c>suppress</c>, <c>blocks</c>) act now, the step kinds
-/// (<c>onApply</c>, <c>onEnd</c>, <c>cancel</c>, <c>override</c>, <c>transform</c>) with Task 8. The records compare their
-/// array fields by reference.
+/// Every kind is parsed and validated at load. The query kinds (<c>suppress</c>, <c>blocks</c>) are read by
+/// <see cref="Relations"/>; the step kinds act in the pipeline (<c>transform</c> at step 6, <c>cancel</c> and
+/// <c>override</c> at step 8, <c>onApply</c> after step 9's insert) and in <c>Conditions.End</c> (<c>onEnd</c>; M1-12b plan
+/// call 19). The records compare their array fields by reference.
 /// </summary>
 public abstract record Relation : ICanonical
 {
