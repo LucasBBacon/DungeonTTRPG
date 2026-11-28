@@ -240,7 +240,9 @@ Apply an effect of this file, to the holder of the triggering effect or to the e
 ```
 
 `to` is required on this form (`holder` or `subject`), and `applyEffect` must name an effect in
-`effects/effects.json`; a missing one fails at load, at `$.effects[i].triggers[j].do[k].applyEffect`.
+`effects/effects.json` or a condition record; a missing one fails at load, at `$.effects[i].triggers[j].do[k].applyEffect`.
+A core condition (`cond.steeled`, `cond.unyielding`, `cond.composed`) is refused there: the engine grants those
+only. So is a hard condition on a `combatStarted` trigger (M1-12a ruling 4).
 
 Call a C# hook, with optional string arguments:
 
@@ -252,7 +254,9 @@ Call a C# hook, with optional string arguments:
 
 Each action reports itself as an event. `applyEffect` gives the effect to its target with the triggering effect's
 holder as the source and raises `EffectApplied(seq, effectId, holder, source)`, where `seq` is the new instance's
-creation number. `hook` raises `HookFired(hookId, seq)`, where `seq` is the triggering instance's, and then calls
+creation number. A condition instead enters the CO 9.2 pipeline as a trigger action (M1-12b): at step 2, with no
+contest, sourced from the trigger's holder and recording its `abilityDifficulty` at the firing; it raises the
+pipeline's events (`ConditionApplied`, or `ConditionResisted {reason}`). `hook` raises `HookFired(hookId, seq)`, where `seq` is the triggering instance's, and then calls
 the hook; the events the hook raises follow `HookFired`.
 
 ### 6.2 Trigger order (AB 14.4)
@@ -337,7 +341,7 @@ These keys and ideas are named now so content does not invent its own, and are r
 | `diceBonus` modifier | Refused at load (`$.effects[i].modifiers[j].diceBonus`). Its fold will be "only the highest dice bonus applies to a given roll" (CO 6.7). | The first step whose content gives a dice bonus (M1-09 has dice but no rule or content that gives one) |
 | ~~Durations and clocks (turn start and end, `combatOnly`, refill tags)~~ | **Arrived in M1-12a.** Condition records (`conditions/conditions.json`, `ConditionsKind`) carry `duration` and `outOfCombat` term lists and the `combatOnly`, `sourceTied` and `combatStartEnds` flags, run on the global phase counter and the wearer clock (CO 5). M1-10 had added the turn and combat clocks and the refill tags in code (`RefillTag`: `turn`, `fight`, `rest`, `camp`, `never`). | M1-12a |
 | Instant death, save-or-die, set-HP-to-0 | No operation sets or zeroes current HP; such an operation is refused for party targets (DH 10.2). `content.DH21.PartyInstantDeath` fails if `ModifierOp` gains an unreviewed value or `maxHp` loses its floor of 1. | The step that adds such an operation, with its party refusal |
-| Condition application pipeline, relations and exclusivity | Not in the schema; conditions are plain `condition`-kind effects for now, and a condition record cannot yet be applied by an ability or a trigger (refused at load until the pipeline routes them). | M1-12b (the pipeline, relations, exclusivity), M1-13 |
+| ~~Condition application pipeline, relations and exclusivity~~ | **Arrived in M1-12b.** An ability's `effects` and a trigger's `applyEffect` may name a condition record, which goes through the CO 9.2 pipeline (section 9, the M1-12b row). The ability `effects` object form (value, duration override, `worsen`) is M1-13's, so a routed condition lands at value 1 until then. | M1-12b; M1-13 (the object form) |
 | Damage riders (AB 9.1) | Not in the schema. | M2 |
 | Ability costs `attack`, `onHit` and `onEvent:<id>` | Parse, but are load errors naming their step (plan call 1 of M1-11). | M1-14 (`attack`), M1-16 (`onHit`), M1-20 (`onEvent`) |
 | Save `onSuccess: half` | Refused at load until the D-22 step; ruled (D-22, [M1-11 rulings record](superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1). | M2-03 |
@@ -353,8 +357,8 @@ These keys and ideas are named now so content does not invent its own, and are r
 | M1-09 Damage and HP | `add` on `maxHp` and `recovery` (section 5.3), and on `constitution`, which both bases read after its effects; the derived-number floor (section 5), on both rows; resistances and weaknesses: the 30 ladder flags `resistant.<type>`, `weak.<type>` and `immune.<type>` (`flag` modifiers on `unit`, section 3.1), which a trait sets as a `trait`-kind effect carrying them. |
 | M1-10 Turns, lifecycle and death | The rule events `combatStarted`, `turnStarted`, `turnEnded` and `unitDied` (section 6.4; no `combatEnded`, which needs a subject-less rule event); the folded `speed` for movement left in combat; the `maxHp` floor of 1, which `content.DH21.PartyInstantDeath` guards (section 8). The turn and combat clocks and the refill tags are code (`RefillTag`), not vocabulary; condition durations stay with M1-12. |
 | M1-11 Abilities, reactions and areas | The rule event `abilityResolved` (section 6.4); an ability record's `effects` (ids in `effects/effects.json`), applied to each target still standing after damage, with the user as the source and an `EffectApplied` event each (not an `applyEffect` trigger action, whose source stays the triggering effect's holder, section 6.1); the engine events `AbilityUsed`, `AbilityCostPaid`, `TargetsLocked`, `AttackRolled`, `SaveRolled`, `DamageRolled`, `ReactionTaken`, `EffectApplied` and `AbilityResolved`. Abilities and reactions are their own content kind (`abilities/abilities.json`, `AbilitiesKind`), not `ability`-kind effects, and reactions are bonus wards, not hooks. |
-| M1-12 Conditions core | `condition`-kind effects and the same-number rule; `applyEffect` to `subject`; trigger order and the chain bound. |
 | M1-12a Conditions core, the clock | Condition records (`conditions/conditions.json`; the kind is registered, the file is M1-13's): `duration` and `outOfCombat` term lists, `intensity`, the `combatOnly`, `sourceTied`, `turnPartGroup`, `noProne` and `combatStartEnds` flags, the `engineState` tag, `tick`, and their `modifiers` and `triggers`; the phase counter and the wearer clock; the turn-start and turn-end steps, the tick and combat-start condition steps; the core conditions `cond.steeled` and `cond.unyielding`; the events `ConditionApplied`, `ConditionEnded` and `TurnStartLost` (repeat saves reuse `SaveRolled`); a suspended ability use's held events. |
+| M1-12b Conditions core, the pipeline | `condition`-kind effects and the same-number rule; `applyEffect` to `subject`; trigger order and the chain bound. Routing: an ability's `effects` and a trigger's `applyEffect` that name a condition record enter the CO 9.2 pipeline (entry points `AbilityUse` and `TriggerAction`), with `ConditionResisted {reason}`. The rule events `conditionApplied` and `conditionEnded` (section 6.4). Event-driven ends: a `charges {on}` term is spent, and a `trigger {event}` term ends the instance, on its holder's event, after that event's firings. Relations on condition records: `implies`, `onApply`, `onEnd`, `cancel`, `override`, `suppress`, `blocks` and the condition-incoming `transform` (a `transform.by.damageType` is refused at load until M2). `denies`, now enforced when an ability is paid for; the core condition `cond.composed`. |
 | M1-13 M1 conditions, forced movement | `zero` and `halve` on `speed` (Grappled, Prone); `rollMode` (Prone, Frightened, Hidden, Dodging); `flag` (Incapacitated); hooks for push, pull and shift; `unitMoved` triggers. |
 | M1-14 Universal and skill actions | `rollMode` from Help; `flag` from Dodge and Hide; `unitMoved` with `scope: any` for opportunity attacks. |
 | M1-15 Items and inventory | `item`-kind effects; numbers that must read without conditions (capacity reads Strength without conditions). |

@@ -401,18 +401,24 @@ relations, guards, property tests) (owner ruling 2026-11-28).
   (M1-11 final review C1).
 - **Done in M1-12a:** Preview an opener on the state after combat start (or document the gap)
   once combat-start conditions exist (M1-11 final review).
-- **Carried to M1-12b** (found in M1-12a): a fight won by a trigger
-  answering a round-end event is not yet stopped before the next
-  `TurnStarted` (latent until condition events raise rule events); the
-  party band of an out-of-combat list on a party holder; the condition
-  events raise no rule event yet.
+- **Done in M1-12b** (carried from M1-12a): a fight won by a trigger
+  answering a round-end event is stopped before the next `TurnStarted`;
+  the party band of an out-of-combat list on a party holder; the
+  condition events raise the rule events `conditionApplied` and
+  `conditionEnded` (`ConditionCarryTests`, `EventEndTests`,
+  `PipelineTests`).
 
 **Done when:**
-- [ ] CO 20.2 clock edge-case and pipeline-order tests pass.
-- [ ] Each entry point skips exactly its listed steps (test).
-- [ ] Property tests: no party unit loses more than 1 consecutive turn
-  start; no unit loses more than 2 per fight.
-- [ ] The M1-12 combat-start tests of the [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 6.3 pass.
+- [x] CO 20.2 clock edge-case and pipeline-order tests pass (`ClockTests`,
+  `TickClockTests`; `PipelineOrderTests`, `PipelineTests`,
+  `ControlGuardTests`, `UnyieldingTests`, `RelationStepTests`).
+- [x] Each entry point skips exactly its listed steps (`EntrySkipTests`).
+- [x] Property tests: no party unit loses more than 1 consecutive turn
+  start; no unit loses more than 2 per fight; a party unit gains no
+  hostile turn-part major in its next turn (owner ruling 3)
+  (`ControlPropertyTests`).
+- [x] The M1-12 combat-start tests of the [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 6.3 pass (`CombatStartConditionTests`).
+- [x] The M1-12a carries are closed (`ConditionCarryTests`, `EventEndTests`).
 
 ### M1-13 M1 conditions and forced movement
 
