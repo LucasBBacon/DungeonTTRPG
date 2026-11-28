@@ -106,7 +106,8 @@ public readonly record struct DamageEvent(bool TransformUsed);
 /// <paramref name="RecordedDifficulty"/> the difficulty recorded at application (required whenever the terms roll a
 /// repeat save); <paramref name="SustainedBy"/> the sustaining instance's seq; <paramref name="SourceFaction"/> the
 /// source's faction, used only when the source unit is gone; <paramref name="DamageEvent"/> the damage event it belongs
-/// to (null: none, and its transform step may run).
+/// to (null: none, and its transform step may run); <paramref name="MarkedHard"/> whether the instance is marked hard
+/// (M1-12b plan call 14; step 9 sets it from the lockout check, Task 5).
 /// </summary>
 public sealed record ConditionApplication(
     string ConditionId,
@@ -120,7 +121,8 @@ public sealed record ConditionApplication(
     long? RecordedDifficulty = null,
     long? SustainedBy = null,
     Faction? SourceFaction = null,
-    DamageEvent? DamageEvent = null);
+    DamageEvent? DamageEvent = null,
+    bool MarkedHard = false);
 
 /// <summary>
 /// What the pipeline does with an application (M1-12b plan call 1). For <see cref="ConditionOutcomeKind.Resisted"/>,
@@ -454,7 +456,7 @@ public static partial class Conditions
     private static bool TransformUsed(Pass p) => p.App.DamageEvent is { TransformUsed: true };
 
     private static ConditionInsert Options(ConditionApplication app) =>
-        new(app.Value, app.RecordedDifficulty, app.Duration, app.SustainedBy, app.SourceFaction);
+        new(app.Value, app.RecordedDifficulty, app.Duration, app.SustainedBy, app.SourceFaction, app.MarkedHard);
 
     // Plan call 6: which future wearer turn end the instance ends at (0: the next unprocessed one), or null for never.
     // Left − 1, plus 1 when the holder's next unprocessed turn end is the current turn's and the instance was applied at

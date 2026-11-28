@@ -54,7 +54,9 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// v9 (M1-12a) adds held events, the phase clock and condition state (the held events of a suspended use are
+    /// v10 (M1-12b) adds markedHard, the floor and unit rank (<c>effects[].condition.markedHard</c>, <c>floor</c>, and a
+    /// unit's <c>rank</c> by name);
+    /// version 9 (M1-12a) added held events, the phase clock and condition state (the held events of a suspended use are
     /// <c>resolution.held</c>; the clock is <c>phase</c> and <c>step</c>; an effect's condition part is
     /// <c>effects[].condition</c>, and a unit's lost turn starts <c>hardTurnsLostThisFight</c>);
     /// version 8 (M1-11) added the before-round-1 marker, the opener mark, each unit's abilities and reaction settings,
@@ -66,7 +68,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 9;
+    public const int CurrentVersion = 10;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -122,6 +124,7 @@ public static class Snapshot
                 Abilities = u.Abilities.ToArray(),
                 Reactions = u.Reactions.Select(r => new ReactionSettingDto { Ability = r.AbilityId, Mode = r.Mode.ToString() }).ToArray(),
                 HardTurnsLostThisFight = u.HardTurnsLostThisFight,
+                Rank = u.Rank.ToString(),
             }).ToArray(),
             Rng = new RngStreamsDto
             {
@@ -166,6 +169,7 @@ public static class Snapshot
             Resolution = s.Resolution is null ? null : FrameDto.From(s.Resolution),
             Phase = s.Phase,
             Step = s.Step.ToString(),
+            Floor = s.Floor,
         });
     }
 
@@ -177,7 +181,8 @@ public static class Snapshot
     /// run seed, so only the counters come from the file. Active effects must be sorted by seq, with positive,
     /// distinct seqs below <c>nextEffectSeq</c>, content ids, and holder and source units that are in the state; a
     /// condition instance's source may be gone (M1-12a plan call 8). The phase clock and the condition parts are checked
-    /// for structure by <c>GameState.CheckClock</c>.
+    /// for structure by <c>GameState.CheckClock</c>, and the floor against the route by <c>GameState.CheckFloor</c>; a
+    /// unit's rank is read by name. A condition part's marked-hard mark is checked against its tier by <c>Conditions.Read</c>.
     /// The hero, each unit's budget, spent counts, opener charge, abilities and reaction settings are checked by <see cref="GameState.Create"/>, and the
     /// combat state (the before-round-1 marker included), the opener marks, the run end and <c>nextEventSeq</c> by the
     /// same rules the core holds them to (M1-10 task 1; M1-11 task 1). A pending decision is checked by its kind: a shrine
@@ -214,7 +219,8 @@ public static class Snapshot
                 u.Opener?.ToCharge(),
                 [.. PersistenceJson.Need(u.Abilities, "unit abilities")],
                 [.. PersistenceJson.Need(u.Reactions, "unit reactions").Select(r => PersistenceJson.Need(r, "unit reaction").ToSetting())],
-                PersistenceJson.Need(u.HardTurnsLostThisFight, "unit hardTurnsLostThisFight"));
+                PersistenceJson.Need(u.HardTurnsLostThisFight, "unit hardTurnsLostThisFight"),
+                PersistenceJson.ParseEnum<UnitRank>(u.Rank, "unit rank"));
             NeedBoonIds(unit.Boons, $"unit {unit.Id.Value} boons");
             units.Add(unit);
         }
@@ -333,10 +339,12 @@ public static class Snapshot
         var resolution = dto.Resolution?.ToFrame();
         long phase = PersistenceJson.Need(dto.Phase, "phase");
         var step = PersistenceJson.ParseEnum<ClockStep>(dto.Step, "step");
+        int floor = PersistenceJson.Need(dto.Floor, "floor");
 
         // The same rules the core holds these fields to; a breach surfaces as a format error.
         GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution);
         GameState.CheckClock(phase, step, effects, nextEffectSeq);
+        GameState.CheckFloor(floor, state.Config);
 
         return state with
         {
@@ -352,6 +360,7 @@ public static class Snapshot
             Resolution = resolution,
             Phase = phase,
             Step = step,
+            Floor = floor,
         };
     }
 
@@ -487,6 +496,9 @@ public static class Snapshot
         [JsonPropertyName("phase"), JsonPropertyOrder(22), JsonRequired] public long? Phase { get; set; }
         [JsonPropertyName("step"), JsonPropertyOrder(23), JsonRequired] public string? Step { get; set; }
 
+        // The floor the run is on (M1-12b owner ruling 1), 1 to the route's floor count.
+        [JsonPropertyName("floor"), JsonPropertyOrder(24), JsonRequired] public int? Floor { get; set; }
+
         public SaveHeader ToHeader() => new(
             PersistenceJson.Need(Version, "version"),
             PersistenceJson.Need(RulesVersion, "rulesVersion"),
@@ -567,6 +579,9 @@ public static class Snapshot
 
         // The turn starts lost to hard conditions in this fight (CO 5.7; M1-12a).
         [JsonPropertyName("hardTurnsLostThisFight"), JsonPropertyOrder(12), JsonRequired] public int? HardTurnsLostThisFight { get; set; }
+
+        // The unit's rank by name (M1-12b owner ruling 1).
+        [JsonPropertyName("rank"), JsonPropertyOrder(13), JsonRequired] public string? Rank { get; set; }
     }
 
     /// <summary>A reaction policy override: the ability id and the mode by name.</summary>
@@ -756,6 +771,7 @@ public static class Snapshot
         [JsonPropertyName("sustainedBy"), JsonPropertyOrder(7), JsonRequired] public long? SustainedBy { get; set; }
         [JsonPropertyName("ownTurn"), JsonPropertyOrder(8), JsonRequired] public bool? OwnTurn { get; set; }
         [JsonPropertyName("onOutOfCombatTerms"), JsonPropertyOrder(9), JsonRequired] public bool? OnOutOfCombatTerms { get; set; }
+        [JsonPropertyName("markedHard"), JsonPropertyOrder(10), JsonRequired] public bool? MarkedHard { get; set; }
 
         public static ConditionDto From(ConditionState c)
         {
@@ -776,6 +792,7 @@ public static class Snapshot
                 SustainedBy = c.SustainedBy,
                 OwnTurn = c.OwnTurn,
                 OnOutOfCombatTerms = c.OnOutOfCombatTerms,
+                MarkedHard = c.MarkedHard,
             };
         }
 
@@ -789,7 +806,8 @@ public static class Snapshot
             SourceFaction is null ? null : PersistenceJson.ParseEnum<Faction>(SourceFaction, "condition sourceFaction"),
             SustainedBy,
             PersistenceJson.Need(OwnTurn, "condition ownTurn"),
-            PersistenceJson.Need(OnOutOfCombatTerms, "condition onOutOfCombatTerms"));
+            PersistenceJson.Need(OnOutOfCombatTerms, "condition onOutOfCombatTerms"),
+            PersistenceJson.Need(MarkedHard, "condition markedHard"));
     }
 
     /// <summary>

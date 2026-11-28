@@ -51,7 +51,7 @@ public static partial class Conditions
     /// the options' duration override, the record's out-of-combat list when no fight is on and the list is not empty, and
     /// the record's duration, in canonical order, marking <see cref="ConditionState.OnOutOfCombatTerms"/> when the
     /// out-of-combat list was chosen; takes the charges from a <c>charges</c> term; records the source's
-    /// faction (the given one for a gone source); and sets <see cref="ConditionState.OwnTurn"/> for a hard condition inserted in the wearer's own-turn
+    /// faction (the given one for a gone source); and sets <see cref="ConditionState.MarkedHard"/> from the options and <see cref="ConditionState.OwnTurn"/> for a hard or marked-hard instance inserted in the wearer's own-turn
     /// window (the Act phase of its own turn in combat, the step phase out of combat; CO 5.2). A second grant of a core
     /// definition re-stamps the existing instance's applied phase instead, keeping its seq and source, and emits
     /// <see cref="ConditionApplied"/> with <c>New: false</c>. Throws <see cref="ArgumentException"/> for an unknown
@@ -60,7 +60,8 @@ public static partial class Conditions
     /// for valued, decay and accumulating), a sustainer that is no live instance, or an override that is empty, malformed,
     /// names an unknown rule event, or breaks the CO 5.3 band for the holder's side, and for terms that roll a repeat save
     /// (a <c>charges</c> fallback included) with no recorded difficulty, or for the record's out-of-combat list chosen
-    /// when its in-combat duration rolls one with no recorded difficulty (the difficulty carry, M1-12b plan call 7); and <see cref="InvalidOperationException"/> if the
+    /// when its in-combat duration rolls one with no recorded difficulty (the difficulty carry, M1-12b plan call 7), or for a
+    /// marked-hard option on a condition that is hard or not harmful (M1-12b plan call 14); and <see cref="InvalidOperationException"/> if the
     /// holder already holds an instance of the condition (6.1 handling is M1-12b's), if, with no override, the record's
     /// in-combat duration breaks the party-facing band on a party holder (in a fight or out of one), or if the terms roll
     /// a repeat save with no fight on (D-23).
@@ -100,6 +101,12 @@ public static partial class Conditions
         }
 
         int value = Value(definition, options.Value);
+        if (options.MarkedHard && (definition.IsHard || definition.Polarity != ConditionPolarity.Harmful))
+        {
+            throw new ArgumentException(
+                $"{definition.Id} cannot be marked hard: only a harmful condition that is not hard can be (CO 6.6).", nameof(options));
+        }
+
         if (options.SustainedBy is { } sustainer && !s.Effects.Any(e => e.Seq == sustainer))
         {
             throw new ArgumentException($"The sustainer {sustainer} is not a live instance.", nameof(options));
@@ -177,8 +184,10 @@ public static partial class Conditions
             options.RecordedDifficulty,
             faction,
             options.SustainedBy,
-            definition.IsHard && InOwnTurnWindow(s, holder),
-            onOutOfCombat);
+            false,
+            onOutOfCombat,
+            options.MarkedHard);
+        state = state with { OwnTurn = Guards.IsHardLike(definition, state) && InOwnTurnWindow(s, holder) };
         long seq = s.NextEffectSeq;
         var next = Effects.Apply(s, conditionId, holder, source, state);
         return ([new ConditionApplied(seq, conditionId, holder, source, value, true)], next);
@@ -189,7 +198,7 @@ public static partial class Conditions
     /// <see cref="ConditionEnded"/>; then, at once, ends every instance it sustains (<see cref="ConditionState.SustainedBy"/>)
     /// with <see cref="ConditionEndReason.Ended"/> (with <see cref="ConditionEndReason.CombatStart"/> when this end is a
     /// combat-start end, so the whole cascade is), in seq order, each through this method; then, if the ended instance
-    /// was hard or carries <see cref="EngineStateTag"/>, grants Steeled to its holder (CO 7.2), from the holder itself,
+    /// was hard or marked hard (<see cref="Guards.IsHardLike"/>) or carries <see cref="EngineStateTag"/>, grants Steeled to its holder (CO 7.2), from the holder itself,
     /// unless the reason is <see cref="ConditionEndReason.CombatStart"/>. So no Steeled follows any end inside the
     /// combat-start step, the cascade included (CO 5.5, 7.2). Every end except a dead holder's own instances comes
     /// through here; the holder must be in the state. Throws
@@ -207,7 +216,7 @@ public static partial class Conditions
             throw new ArgumentException($"Instance {seq} ({instance.EffectId}) is not a condition instance.", nameof(seq));
         }
 
-        var (definition, _) = Read(rules, instance);
+        var (definition, ended) = Read(rules, instance);
         if (s.FindUnit(instance.Holder) is null)
         {
             throw new InvalidOperationException($"Instance {seq}'s holder {instance.Holder.Value} is not in the state.");
@@ -231,7 +240,7 @@ public static partial class Conditions
             }
         }
 
-        if ((definition.IsHard || definition.HasTag(EngineStateTag)) && reason != ConditionEndReason.CombatStart)
+        if ((Guards.IsHardLike(definition, ended) || definition.HasTag(EngineStateTag)) && reason != ConditionEndReason.CombatStart)
         {
             var (granted, next) = Apply(rules, s, new ConditionApplication(SteeledId, instance.Holder, new EffectSource(instance.Holder), ConditionEntry.EngineGrant));
             events.AddRange(granted);
@@ -435,7 +444,8 @@ public static partial class Conditions
     /// <summary>
     /// The definition and condition part of <paramref name="instance"/>, where rules are present (plan call 2). Throws
     /// <see cref="ArgumentException"/> if it has no condition part, and <see cref="InvalidOperationException"/> if its id
-    /// names no condition definition, it is marked own-turn but its definition is not hard, or it is on its record's
+    /// names no condition definition, it is marked hard but its definition is hard or not harmful (M1-12b plan call 14),
+    /// it is marked own-turn but is not hard-like (<see cref="Guards.IsHardLike"/>), or it is on its record's
     /// out-of-combat terms with no recorded difficulty while the in-combat duration rolls a repeat save (M1-12b plan
     /// call 7).
     /// </summary>
@@ -448,10 +458,16 @@ public static partial class Conditions
         var definition = rules.FindCondition(instance.EffectId)
             ?? throw new InvalidOperationException(
                 $"Instance {instance.Seq} has a condition part, but \"{instance.EffectId}\" names no condition definition.");
-        if (state.OwnTurn && !definition.IsHard)
+        if (state.MarkedHard && (definition.IsHard || definition.Polarity != ConditionPolarity.Harmful))
         {
             throw new InvalidOperationException(
-                $"Instance {instance.Seq} ({instance.EffectId}) is marked own-turn, but only a hard condition can be.");
+                $"Instance {instance.Seq} ({instance.EffectId}) is marked hard, but only a harmful condition that is not hard can be.");
+        }
+
+        if (state.OwnTurn && !Guards.IsHardLike(definition, state))
+        {
+            throw new InvalidOperationException(
+                $"Instance {instance.Seq} ({instance.EffectId}) is marked own-turn, but only a hard or marked-hard instance can be.");
         }
 
         // The difficulty carry (M1-12b plan call 7): a switch target that rolls a repeat save has its difficulty.

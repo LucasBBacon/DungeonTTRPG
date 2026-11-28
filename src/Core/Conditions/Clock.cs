@@ -44,7 +44,7 @@ internal static class Clock
     /// <paramref name="firings"/> (owner ruling 4), so <c>turnStarted</c> triggers fire inside the step;</item>
     /// <item>item 8, in combat only, and only if the run has not ended, the fight was not won at item 7 (M1-12b plan call
     /// 21) and the unit still holds the turn: the lost-turn
-    /// check. A hard instance that is not <c>engineState</c> and not own-turn, whose source faction is not the unit's
+    /// check. A hard or marked-hard instance (<see cref="Guards.IsHardLike"/>) that is not <c>engineState</c> and not own-turn, whose source faction is not the unit's
     /// (or is the environment), costs the turn start: <see cref="TurnStartLost"/>, and
     /// <see cref="Unit.HardTurnsLostThisFight"/> + 1; when that reaches 2, Unyielding is granted at once, from the
     /// unit itself (CO 5.7). Its events are dispatched before the step returns.</item>
@@ -139,7 +139,7 @@ internal static class Clock
     /// (<see cref="ConditionEndReason.Staged"/>) if it lands and leaving it at the stage below (or ending it at its cap)
     /// if it is resisted;</item>
     /// <item>item 2, decay: a counted <c>decay</c> instance's value drops by 1;</item>
-    /// <item>item 3, countdowns and expiry (<see cref="ConditionEndReason.Expired"/>): a hard instance held before an
+    /// <item>item 3, countdowns and expiry (<see cref="ConditionEndReason.Expired"/>): a hard or marked-hard instance held before an
     /// Unyielding granted at this turn's start (owner ruling 2); an own-turn instance (CO 5.2); Steeled, once the phase
     /// is past its applied phase (plan call 5); a counted <c>turns</c> or <c>sustained</c> term at its count; a
     /// <c>decay</c> instance at 0;</item>
@@ -219,7 +219,7 @@ internal static class Clock
             var (definition, c) = Conditions.Read(rules, instance);
             bool isCounted = counted.Contains(seq);
             bool expired =
-                (definition.IsHard && seq < unyielding)
+                (Guards.IsHardLike(definition, c) && seq < unyielding)
                 || c.OwnTurn
                 || (string.Equals(instance.EffectId, Conditions.SteeledId, StringComparison.Ordinal) && s.Phase > c.AppliedPhase)
                 || (isCounted && Reached(c, term => term switch
@@ -494,7 +494,7 @@ internal static class Clock
             }
 
             var (definition, c) = Conditions.Read(rules, e);
-            if (definition.IsHard && !definition.HasTag(Conditions.EngineStateTag) && !c.OwnTurn
+            if (Guards.IsHardLike(definition, c) && !definition.HasTag(Conditions.EngineStateTag) && !c.OwnTurn
                 && (c.SourceFaction is not { } faction || faction != holder.Faction))
             {
                 lost = true;

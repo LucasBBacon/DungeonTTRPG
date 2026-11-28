@@ -16,6 +16,12 @@ public readonly record struct UnitId(int Value);
 public enum Faction { Party, Enemy }
 
 /// <summary>
+/// A unit's rank (owner ruling 1 of M1-12b; CO 6.6's depth gate): written by name. M1-22 fills it from monster data;
+/// until then every unit is <see cref="Standard"/>.
+/// </summary>
+public enum UnitRank { Minion, Standard, Elite, Boss }
+
+/// <summary>
 /// A unit on the grid. <see cref="Boons"/> holds the boon ids the unit has taken; <see cref="Stats"/> is its stat block.
 /// <see cref="Hp"/> is its current HP (DH 7.3: "Each unit stores current HP; the maximum is derived on demand").
 /// <see cref="Budget"/> is its turn budget (AB 14.2) and <see cref="Spent"/> its pool spent counts (AB 6.2), sorted by
@@ -26,7 +32,8 @@ public enum Faction { Party, Enemy }
 /// empty one, as for <see cref="Spent"/>. <see cref="Reactions"/> holds the unit's reaction policy overrides (M1-11 plan
 /// call 13), sorted by ability id in ordinal order, each once; an uninitialised array is held as an empty one.
 /// <see cref="HardTurnsLostThisFight"/> counts the turn starts the unit has lost to hard conditions in this fight (CO 5.7,
-/// 17.2; M1-12a), never negative; combat start resets it.
+/// 17.2; M1-12a), never negative; combat start resets it. <see cref="Rank"/> is the unit's rank (M1-12b owner ruling 1),
+/// <see cref="UnitRank.Standard"/> by default.
 /// </summary>
 public sealed record Unit(
     UnitId Id,
@@ -40,7 +47,8 @@ public sealed record Unit(
     OpenerCharge? Opener = null,
     ImmutableArray<string> Abilities = default,
     ImmutableArray<ReactionSetting> Reactions = default,
-    int HardTurnsLostThisFight = 0)
+    int HardTurnsLostThisFight = 0,
+    UnitRank Rank = UnitRank.Standard)
 {
     private readonly ImmutableArray<PoolSpend> _spent = Spent.IsDefault ? [] : Spent;
     private readonly ImmutableArray<string> _abilities = Abilities.IsDefault ? [] : Abilities;
@@ -92,7 +100,8 @@ public sealed record PendingDecision(
 /// the sequence id the next sequenced event gets (M1-10 plan call 1); <see cref="Resolution"/> is the ability use
 /// suspended on an "ask me" reaction, set exactly while a <see cref="DecisionKind.Reaction"/> decision is pending (M1-11
 /// plan call 12). <see cref="Phase"/> is the global phase counter (CO 5.2; M1-12a plan call 1), from 0, and
-/// <see cref="Step"/> the turn step the clock is in.
+/// <see cref="Step"/> the turn step the clock is in. <see cref="Floor"/> is the floor the run is on (M1-12b owner ruling
+/// 1), from 1 to <see cref="RunConfig.RouteFloorCount"/>; a new run starts on floor 1.
 /// Two states with the same contents are not equal
 /// with <c>==</c> or <c>Equals</c> (the map and the arrays compare by reference); compare
 /// their <see cref="Snapshot.Save"/> text instead.
@@ -115,7 +124,8 @@ public sealed record GameState(
     long NextEventSeq,
     AbilityFrame? Resolution,
     long Phase = 0,
-    ClockStep Step = ClockStep.None)
+    ClockStep Step = ClockStep.None,
+    int Floor = 1)
 {
     /// <summary>True while a fight is in progress (DH 10.3's <c>combatActive</c>).</summary>
     public bool CombatActive => Combat is not null;
@@ -171,6 +181,10 @@ public sealed record GameState(
             }
 
             CheckStats(unit, nameof(units));
+            if (!Enum.IsDefined(unit.Rank))
+            {
+                throw new ArgumentException($"Invalid units: unit {unit.Id.Value} has an unknown rank.", nameof(units));
+            }
 
             if (!map.IsWalkable(unit.Pos))
             {
@@ -492,6 +506,21 @@ public sealed record GameState(
     }
 
     /// <summary>
+    /// Checks <paramref name="floor"/> against the route (M1-12b plan call 24): 1 to
+    /// <see cref="RunConfig.RouteFloorCount"/>. Throws <see cref="ArgumentException"/> naming the problem; the save loader
+    /// applies it.
+    /// </summary>
+    internal static void CheckFloor(int floor, RunConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        if (floor < 1 || floor > config.RouteFloorCount)
+        {
+            throw new ArgumentException(
+                $"Invalid run: floor {floor} is outside the route (1 to {config.RouteFloorCount}).", nameof(floor));
+        }
+    }
+
+    /// <summary>
     /// The phase clock and the condition parts of <paramref name="effects"/>, for structure only (M1-12a plan calls 1 and
     /// 2); the save loader applies it. The phase is not negative and the step is defined. Each condition part has a value,
     /// turn count and charge count that are not negative, an applied phase from 0 to <paramref name="phase"/>, initialised
@@ -499,7 +528,7 @@ public sealed record GameState(
     /// (<see cref="DurationTerm.CheckShape"/>), a recorded difficulty and no out-of-combat mark when a term rolls a repeat
     /// save, a defined source faction, and a sustainer that is another live instance; no holder has two instances with
     /// a condition part of one id (a bare carrier may repeat). Whether the id names a condition, and the own-turn mark's
-    /// hard tier, need the rules (<c>Conditions.Read</c>). Throws <see cref="ArgumentException"/> naming the problem.
+    /// hard-like tier and the marked-hard mark's harmful, non-hard tier, need the rules (<c>Conditions.Read</c>). Throws <see cref="ArgumentException"/> naming the problem.
     /// </summary>
     internal static void CheckClock(long phase, ClockStep step, ImmutableArray<EffectInstance> effects, long nextEffectSeq)
     {

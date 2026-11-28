@@ -77,6 +77,12 @@ public static class ConditionFixtures
     /// </summary>
     public const string Switch = "test.cond.switch";
 
+    /// <summary>Major, <c>turns:1</c>, denies the action, a turn-part major (a lockout half; M1-12b Task 4).</summary>
+    public const string Nausea = "test.cond.nausea";
+
+    /// <summary>Major, <c>turns:1</c>, denies the bonus, a turn-part major (the other lockout half; M1-12b Task 4).</summary>
+    public const string Distract = "test.cond.distract";
+
     /// <summary>A plain ability effect that sustains a <see cref="Sustained"/> instance (the test sustainer).</summary>
     public const string Concentrating = "test.concentrating";
 
@@ -107,6 +113,8 @@ public static class ConditionFixtures
         $$$"""{"id": "{{{Watch}}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "triggers": [{"on": "unitMoved", "scope": "any", "do": [{"applyEffect": "{{{Plain}}}", "to": "holder"}]}]}""",
         $$$"""{"id": "{{{Surprised}}}", "polarity": "harmful", "tier": "hard", "tags": ["engineState"], "duration": [{"turns": 1}]}""",
         $$$"""{"id": "{{{Switch}}}", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "will", "cap": 2}}], "outOfCombat": [{"turns": 10}]}""",
+        $$$"""{"id": "{{{Nausea}}}", "polarity": "harmful", "tier": "major", "denies": {"action": true}, "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}]}""",
+        $$$"""{"id": "{{{Distract}}}", "polarity": "harmful", "tier": "major", "denies": {"bonus": true}, "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}]}""",
     ];
 
     /// <summary>The plain fixture effects, as JSON objects.</summary>
