@@ -3236,8 +3236,9 @@ The build fails when:
     control;
   - no unit loses more than 2 turn starts per fight (5.7), lockouts
     included;
-  - after a hostile turn-part major ends on a party unit, its next turn
-    holds no hostile turn-part major.
+  - after a turn-part major ends on a party unit, the unit gains no
+    hostile turn-part major in its next turn; one applied in its own Act
+    phase may carry over into that turn **(change C19)**.
 - **Replay tests** across rests, camp and floor changes, so per-floor
   Scarred state and burned oil squares are reproduced.
 

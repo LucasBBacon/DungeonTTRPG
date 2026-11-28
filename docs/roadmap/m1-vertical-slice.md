@@ -402,11 +402,11 @@ relations, guards, property tests) (owner ruling 2026-11-28).
 - **Done in M1-12a:** Preview an opener on the state after combat start (or document the gap)
   once combat-start conditions exist (M1-11 final review).
 - **Done in M1-12b** (carried from M1-12a): a fight won by a trigger
-  answering a round-end event is stopped before the next `TurnStarted`;
-  the party band of an out-of-combat list on a party holder; the
-  condition events raise the rule events `conditionApplied` and
-  `conditionEnded` (`ConditionCarryTests`, `EventEndTests`,
-  `PipelineTests`).
+  answering a round-end event is stopped before the next `TurnStarted`
+  (`EventEndTests`); the party band of an out-of-combat list on a party
+  holder (`PipelineTests`, `CombatStartConditionTests`); the condition
+  events raise the rule events `conditionApplied` and `conditionEnded`
+  (`EventEndTests`). The difficulty carry is `ConditionCarryTests`.
 
 **Done when:**
 - [x] CO 20.2 clock edge-case and pipeline-order tests pass (`ClockTests`,
@@ -418,7 +418,8 @@ relations, guards, property tests) (owner ruling 2026-11-28).
   hostile turn-part major in its next turn (owner ruling 3)
   (`ControlPropertyTests`).
 - [x] The M1-12 combat-start tests of the [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 6.3 pass (`CombatStartConditionTests`).
-- [x] The M1-12a carries are closed (`ConditionCarryTests`, `EventEndTests`).
+- [x] The M1-12a carries are closed (`ConditionCarryTests`, `EventEndTests`,
+  `PipelineTests`, `CombatStartConditionTests`).
 
 ### M1-13 M1 conditions and forced movement
 

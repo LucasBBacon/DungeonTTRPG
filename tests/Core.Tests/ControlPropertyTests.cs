@@ -120,11 +120,15 @@ public class ControlPropertyTests
             Starting.AddRange(starts ?? []);
             var (events, s) = Turns.BeginRound1(R, Install(held));
             S = s;
+            Order = s.Combat!.Order;
             Uninstall();
             Record(events);
         }
 
         public string Name { get; }
+
+        // The initiative order the fight started with, for the failure description.
+        public ImmutableArray<UnitId> Order { get; }
 
         public GameState S { get; private set; }
 
@@ -239,7 +243,7 @@ public class ControlPropertyTests
         private static string Who(UnitId? u) => u is { } unit ? unit.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "env";
 
         public string Describe(int round) =>
-            $"{Name}, round {round}. Script:\n" + string.Join("\n", Script);
+            $"{Name}, round {round}, initiative order [{string.Join(", ", Order.Select(u => Who(u)))}]. Script:\n" + string.Join("\n", Script);
     }
 
     // The source unit for `src` on `target`: the enemies by rank, an ally of the target (the other party unit, or the
@@ -628,6 +632,8 @@ public class ControlPropertyTests
 
         var events = fights.SelectMany(f => f.Log).Select(l => l.Event).ToList();
         Assert.Contains(events, e => e is TurnStartLost);
+        Assert.Contains(events, e => e is TurnStartLost lost && IsParty(lost.Unit));
+        Assert.Contains(events, e => e is ConditionResisted { Reason: ConditionResistReason.Composure } r && IsParty(r.Holder));
         Assert.Contains(events, e => e is ConditionApplied { ConditionId: Conditions.UnyieldingId, New: true });
         Assert.True(fights.Sum(f => f.Marks) > 0, "no lockout was marked");
     }
