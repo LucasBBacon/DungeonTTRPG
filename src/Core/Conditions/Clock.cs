@@ -42,8 +42,9 @@ internal static class Clock
     /// <item>items 5 (beneficial ticks) and 6 (aura pulses) are empty seams;</item>
     /// <item>item 7: the events so far, <see cref="TurnStarted"/> included, are dispatched on
     /// <paramref name="firings"/> (owner ruling 4), so <c>turnStarted</c> triggers fire inside the step;</item>
-    /// <item>item 8, in combat only, and only if the run has not ended and the unit still holds the turn: the lost-turn
-    /// check. A hard instance that is not <c>engineState</c> and not own-turn, whose source faction is not the unit's
+    /// <item>item 8, in combat only, and only if the run has not ended, the fight was not won at item 7 (M1-12b plan call
+    /// 21) and the unit still holds the turn: the lost-turn
+    /// check. A hard or marked-hard instance (<see cref="Guards.IsHardLike"/>) that is not <c>engineState</c> and not own-turn, whose source faction is not the unit's
     /// (or is the environment), costs the turn start: <see cref="TurnStartLost"/>, and
     /// <see cref="Unit.HardTurnsLostThisFight"/> + 1; when that reaches 2, Unyielding is granted at once, from the
     /// unit itself (CO 5.7). Its events are dispatched before the step returns.</item>
@@ -106,7 +107,7 @@ internal static class Clock
         // Item 7: start-of-turn triggers and checks, dispatched inside the step (owner ruling 4).
         var (dispatched, all) = TriggerDispatch.Run(rules, s, events.ToImmutable(), ref firings);
         s = dispatched;
-        if (s.Ended is not null || s.Combat is null || !Holds(s, unit))
+        if (s.Ended is not null || s.Combat is null || !Holds(s, unit) || Dungeon.Core.Combat.CombatEnd.IsWon(s))
         {
             return (all, s);
         }
@@ -132,11 +133,15 @@ internal static class Clock
     /// <c>Rng.Combat</c> (<see cref="Contests.SaveRoll"/>), emitting <see cref="SaveRolled"/>; a <c>saveEnds</c> term
     /// rolls from its <c>graceTurns</c>th counted turn. A success ends the instance
     /// (<see cref="ConditionEndReason.Saved"/>); a failed <c>staged</c> save moves <see cref="ConditionState.Value"/> on by
-    /// 1; passing the stages, or reaching the cap in counted turns, ends it (<see cref="ConditionEndReason.Expired"/>);</item>
+    /// 1; passing the stages, or reaching the cap in counted turns, ends it (<see cref="ConditionEndReason.Expired"/>);
+    /// with a <c>then</c>, a failure into the last stage applies it through the pipeline instead (M1-12b plan call 20:
+    /// <see cref="ConditionEntry.StagedLastStage"/>, the instance's source, faction and difficulty), ending the instance
+    /// (<see cref="ConditionEndReason.Staged"/>) if it lands and leaving it at the stage below (or ending it at its cap)
+    /// if it is resisted;</item>
     /// <item>item 2, decay: a counted <c>decay</c> instance's value drops by 1;</item>
-    /// <item>item 3, countdowns and expiry (<see cref="ConditionEndReason.Expired"/>): a hard instance held before an
-    /// Unyielding granted at this turn's start (owner ruling 2); an own-turn instance (CO 5.2); Steeled, once the phase
-    /// is past its applied phase (plan call 5); a counted <c>turns</c> or <c>sustained</c> term at its count; a
+    /// <item>item 3, countdowns and expiry (<see cref="ConditionEndReason.Expired"/>): a hard or marked-hard instance held before an
+    /// Unyielding granted at this turn's start (owner ruling 2); an own-turn instance (CO 5.2); Steeled and composure,
+    /// once the phase is past the applied phase (plan calls 5 and 15); a counted <c>turns</c> or <c>sustained</c> term at its count; a
     /// <c>decay</c> instance at 0;</item>
     /// <item>item 4: a counted <c>trigger</c> term at its cap, or a <c>charges</c> fallback (<c>turns</c>,
     /// <c>trigger</c> or <c>sustained</c>) at its count (<see cref="ConditionEndReason.Expired"/>);</item>
@@ -214,9 +219,9 @@ internal static class Clock
             var (definition, c) = Conditions.Read(rules, instance);
             bool isCounted = counted.Contains(seq);
             bool expired =
-                (definition.IsHard && seq < unyielding)
+                (Guards.IsHardLike(definition, c) && seq < unyielding)
                 || c.OwnTurn
-                || (string.Equals(instance.EffectId, Conditions.SteeledId, StringComparison.Ordinal) && s.Phase > c.AppliedPhase)
+                || (EngineWindow(instance.EffectId) && s.Phase > c.AppliedPhase)
                 || (isCounted && Reached(c, term => term switch
                 {
                     DurationTerm.Turns t => t.N,
@@ -438,6 +443,40 @@ internal static class Clock
             }
 
             int value = r.Stages is null ? c.Value : checked(c.Value + 1);
+
+            // Plan call 20: failing into the last stage applies its then from the staged instance's source, faction and
+            // difficulty. If it lands, the instance ends Staged; if it is resisted, it stays at Stages − 1 until its next
+            // save or its cap.
+            if (term is DurationTerm.Staged { Then: { } then } && value == r.Stages)
+            {
+                var (applied, next, outcome, _) = Conditions.Run(
+                    rules,
+                    s,
+                    new ConditionApplication(
+                        then, unit, instance.Source, ConditionEntry.StagedLastStage,
+                        RecordedDifficulty: c.RecordedDifficulty, SourceFaction: c.SourceFaction));
+                events.AddRange(applied);
+                s = next;
+
+                // A cancel or override the then caused may already have ended the staged instance (M1-12b Task 8).
+                if (Find(s, seq) is null)
+                {
+                    return s;
+                }
+
+                if (outcome.Kind != ConditionOutcomeKind.Resisted)
+                {
+                    return End(rules, s, events, seq, ConditionEndReason.Staged);
+                }
+
+                if (n >= r.Cap)
+                {
+                    return End(rules, s, events, seq, ConditionEndReason.Expired);
+                }
+
+                continue;
+            }
+
             if (value > r.Stages || n >= r.Cap)
             {
                 return End(rules, s, events, seq, ConditionEndReason.Expired);
@@ -462,7 +501,7 @@ internal static class Clock
             }
 
             var (definition, c) = Conditions.Read(rules, e);
-            if (definition.IsHard && !definition.HasTag(Conditions.EngineStateTag) && !c.OwnTurn
+            if (Guards.IsHardLike(definition, c) && !definition.HasTag(Conditions.EngineStateTag) && !c.OwnTurn
                 && (c.SourceFaction is not { } faction || faction != holder.Faction))
             {
                 lost = true;
@@ -480,7 +519,8 @@ internal static class Clock
         var events = ImmutableArray.Create<GameEvent>(new TurnStartLost(unit, count));
         if (count == 2)
         {
-            var (granted, next) = Conditions.Insert(rules, s, Conditions.UnyieldingId, unit, new EffectSource(unit), ConditionInsert.None);
+            var (granted, next) = Conditions.Apply(
+                rules, s, new ConditionApplication(Conditions.UnyieldingId, unit, new EffectSource(unit), ConditionEntry.EngineGrant));
             events = events.AddRange(granted);
             s = next;
         }
@@ -520,7 +560,8 @@ internal static class Clock
         return next;
     }
 
-    // The harmful tick instances of `unit`, in seq order.
+    // The harmful tick instances of `unit`, in seq order, but those whose tick is suppressed (M1-12b plan call 18; CO 8:
+    // their countdowns and decay run on).
     private static List<long> Ticks(RulesContext rules, GameState s, UnitId unit)
     {
         var ticks = new List<long>();
@@ -529,7 +570,8 @@ internal static class Clock
             if (e.Holder == unit && e.Condition is not null)
             {
                 var (definition, _) = Conditions.Read(rules, e);
-                if (definition.Polarity == ConditionPolarity.Harmful && definition.Tick is not null)
+                if (definition.Polarity == ConditionPolarity.Harmful && definition.Tick is not null
+                    && !Relations.Suppressed(rules, s, e, SuppressPart.Tick))
                 {
                     ticks.Add(e.Seq);
                 }
@@ -604,6 +646,10 @@ internal static class Clock
 
         throw new InvalidOperationException($"No active effect has seq {seq}.");
     }
+
+    // Steeled and composure end at the first turn-end step that begins after they are gained (plan calls 5 and 15).
+    private static bool EngineWindow(string id) =>
+        string.Equals(id, Conditions.SteeledId, StringComparison.Ordinal) || string.Equals(id, Conditions.ComposedId, StringComparison.Ordinal);
 
     private static EffectInstance? Find(GameState s, long seq)
     {

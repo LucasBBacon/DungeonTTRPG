@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Determinism;
 
 namespace Dungeon.Core.Effects;
@@ -17,7 +18,24 @@ namespace Dungeon.Core.Effects;
 /// firing creates does not answer the event being processed; it answers later events in the queue, its own
 /// <see cref="EffectApplied"/> included. Before each firing its instance is looked up by seq in the current state: a
 /// removed instance is skipped (no count, no event), and a live one fires as it is now. An <c>applyEffect</c> whose
-/// recipient is no longer in the state is skipped.
+/// recipient is no longer in the state is skipped. Each action of a firing reads its instance as the earlier actions left
+/// it (M1-12b plan call 23). An <c>applyEffect</c> naming a condition goes through the CO 9.2 pipeline as a trigger
+/// action, from the trigger's holder, recording the holder's <c>abilityDifficulty</c> (M1-12b plan calls 8 and 9).
+/// </para>
+/// <para>
+/// Event-driven ends (M1-12b plan call 11): per queued event and rule event, the subject's condition instances with a
+/// <c>charges</c> or <c>trigger</c> term on that event (a <c>charges</c> fallback included) are taken before the
+/// firings; after them, each still alive, in seq order, ends with <see cref="Conditions.ConditionEndReason.Triggered"/>
+/// (a trigger term) or spends a charge, ending with <see cref="Conditions.ConditionEndReason.Consumed"/> at 0. The birth
+/// rule (the final-review fix F6): an instance's birth is the first <see cref="ConditionApplied"/> in the queue with its
+/// seq, whatever its <c>New</c> (a CO 6.3 replacement's fresh seq included), and it answers only events queued after
+/// it; nor does it ever answer a <see cref="ConditionApplied"/> of its own seq (a raise keeps the seq). An instance with
+/// no <see cref="ConditionApplied"/> in the queue answers every event. The ends' events join the queue; ends are not
+/// firings and do not count against the bound.
+/// </para>
+/// <para>
+/// Suppression (M1-12b plan call 18) is read when the due list is built and again before each firing (F7): a firing
+/// whose condition instance an earlier firing suppressed is skipped, uncounted.
 /// </para>
 /// </summary>
 internal static class TriggerDispatch
@@ -46,13 +64,15 @@ internal static class TriggerDispatch
         var queue = new List<GameEvent>(events);
         void Emit(GameEvent e) => queue.Add(e ?? throw new ArgumentNullException(nameof(e), "A hook emitted a null event."));
 
-        bool fired = false;
         for (int i = 0; i < queue.Count && state.Ended is null; i++)
         {
             var e = queue[i];
             foreach (var ruleEvent in rules.EventsRaisedBy(e))
             {
                 UnitId subject = ruleEvent.Subject(e);
+
+                // M1-12b plan call 11: the instances this event ends or spends a charge of, taken before the firings.
+                var ending = EventEnds(state, queue, i, ruleEvent.Id, subject);
                 foreach (var firing in Due(rules, state, ruleEvent.Id, subject))
                 {
                     if (state.Ended is not null)
@@ -67,19 +87,145 @@ internal static class TriggerDispatch
                         continue;
                     }
 
+                    // F7: an earlier firing may have suppressed it (plan call 18); skipped, uncounted.
+                    if (instance.Condition is not null && Relations.Suppressed(rules, state, instance, SuppressPart.Triggers))
+                    {
+                        continue;
+                    }
+
                     if (firings == Effects.MaxTriggerFirings)
                     {
                         throw new TriggerLoopException(i, firings);
                     }
 
                     firings++;
-                    fired = true;
                     state = Fire(rules, state, e, subject, instance, firing.Trigger, Emit);
                 }
+
+                state = EndOnEvent(rules, state, ending, ruleEvent.Id, Emit);
             }
         }
 
-        return fired ? (state, queue.ToImmutableArray()) : (state, events);
+        // Only firings and ends add to the queue; an unchanged list is returned as it came.
+        return queue.Count == events.Length ? (state, events) : (state, queue.ToImmutableArray());
+    }
+
+    // The seqs, in seq order, of the subject's condition instances with a charges or trigger term on eventId (a charges
+    // fallback included) that answer the queued event at index `at` (the birth rule, Unborn). A suppressed instance's
+    // terms count too: suppression never stops countdowns (CO 8).
+    private static List<long> EventEnds(GameState state, List<GameEvent> queue, int at, string eventId, UnitId subject)
+    {
+        var ending = new List<long>();
+        foreach (var instance in state.Effects)
+        {
+            if (instance.Holder == subject && instance.Condition is { } c
+                && EndOn(c.Terms, eventId) is not null && !Unborn(queue, at, instance.Seq))
+            {
+                ending.Add(instance.Seq);
+            }
+        }
+
+        return ending;
+    }
+
+    // How an event ends an instance on these terms (each followed by its charges fallback): Triggered when some term is
+    // a trigger term on eventId, else Consumed when one is a charges term on it (a charge is spent), else null.
+    private static ConditionEndReason? EndOn(ImmutableArray<DurationTerm> terms, string eventId)
+    {
+        ConditionEndReason? reason = null;
+        foreach (var term in terms)
+        {
+            var fallback = term is DurationTerm.Charges charges ? charges.Fallback : null;
+            if (IsTrigger(term, eventId) || (fallback is not null && IsTrigger(fallback, eventId)))
+            {
+                return ConditionEndReason.Triggered;
+            }
+
+            if (term is DurationTerm.Charges { On: var on } && string.Equals(on, eventId, StringComparison.Ordinal))
+            {
+                reason = ConditionEndReason.Consumed;
+            }
+        }
+
+        return reason;
+    }
+
+    private static bool IsTrigger(DurationTerm term, string eventId) =>
+        term is DurationTerm.TriggerEnd trigger && string.Equals(trigger.Event, eventId, StringComparison.Ordinal);
+
+    // The birth rule (final-review fix F6): true when the instance `seq` does not answer the queued event at index `at`:
+    // its birth, the first ConditionApplied in the queue with its seq whatever its New (a CO 6.3 replacement's fresh seq
+    // emits New: false), sits at `at` or later; or the event is a ConditionApplied of its own seq (a raise keeps the
+    // seq). With no ConditionApplied of its seq in the queue it answers every event.
+    private static bool Unborn(List<GameEvent> queue, int at, long seq)
+    {
+        if (queue[at] is ConditionApplied own && own.Seq == seq)
+        {
+            return true;
+        }
+
+        for (int j = 0; j < queue.Count; j++)
+        {
+            if (queue[j] is ConditionApplied applied && applied.Seq == seq)
+            {
+                return j >= at;
+            }
+        }
+
+        return false;
+    }
+
+    // Each snapshotted instance still alive, in seq order, unless the run has ended: a trigger term on the event ends it
+    // (Triggered); otherwise one charge is spent, and at 0 it ends (Consumed). Ends are not firings: they do not count
+    // against the bound.
+    private static GameState EndOnEvent(RulesContext rules, GameState state, List<long> ending, string eventId, Action<GameEvent> emit)
+    {
+        foreach (long seq in ending)
+        {
+            if (state.Ended is not null)
+            {
+                break;
+            }
+
+            if (Current(state, seq) is not { Condition: { } c } || EndOn(c.Terms, eventId) is not { } reason)
+            {
+                continue;
+            }
+
+            if (reason == ConditionEndReason.Consumed)
+            {
+                int left = checked((c.Charges ?? throw new InvalidOperationException($"Instance {seq} has a charges term but no charges.")) - 1);
+                if (left > 0)
+                {
+                    state = SetCharges(state, seq, left);
+                    continue;
+                }
+            }
+
+            var (ended, next) = Conditions.Conditions.End(rules, state, seq, reason);
+            foreach (var e in ended)
+            {
+                emit(e);
+            }
+
+            state = next;
+        }
+
+        return state;
+    }
+
+    private static GameState SetCharges(GameState state, long seq, int charges)
+    {
+        for (int i = 0; i < state.Effects.Length; i++)
+        {
+            if (state.Effects[i].Seq == seq)
+            {
+                var e = state.Effects[i];
+                return state with { Effects = state.Effects.SetItem(i, e with { Condition = e.Condition! with { Charges = charges } }) };
+            }
+        }
+
+        throw new InvalidOperationException($"No active effect has seq {seq}.");
     }
 
     // The triggers listening for eventId whose scope admits subject, in firing order.
@@ -88,6 +234,12 @@ internal static class TriggerDispatch
         var due = new List<Firing>();
         foreach (var instance in state.Effects)
         {
+            // M1-12b plan call 18: a suppressed condition's triggers do not fire (its event-driven ends still count).
+            if (instance.Condition is not null && Relations.Suppressed(rules, state, instance, SuppressPart.Triggers))
+            {
+                continue;
+            }
+
             var triggers = rules.Definition(instance.EffectId).Triggers;
             for (int t = 0; t < triggers.Length; t++)
             {
@@ -153,6 +305,10 @@ internal static class TriggerDispatch
                 break;
             }
 
+            // M1-12b plan call 23: each action reads the instance as the earlier actions left it; one they removed keeps
+            // its last reading.
+            instance = Current(state, instance.Seq) ?? instance;
+
             if (action.ApplyEffect is { } effectId)
             {
                 // A recipient or source an earlier action removed gets nothing (plan call 11): the action is skipped.
@@ -163,6 +319,25 @@ internal static class TriggerDispatch
                 }
 
                 var source = new EffectSource(instance.Holder);
+                if (rules.FindCondition(effectId) is not null)
+                {
+                    // M1-12b plan calls 8 and 9: a condition enters the pipeline as a trigger action, sourced from the
+                    // trigger's holder (owner ruling 4) and recording its abilityDifficulty at the firing.
+                    var (applied, next) = Conditions.Conditions.Apply(
+                        rules,
+                        state,
+                        new ConditionApplication(
+                            effectId, holder, source, ConditionEntry.TriggerAction,
+                            RecordedDifficulty: Effects.Number(rules, state, instance.Holder, "abilityDifficulty")));
+                    foreach (var applyEvent in applied)
+                    {
+                        emit(applyEvent);
+                    }
+
+                    state = next;
+                    continue;
+                }
+
                 long seq = state.NextEffectSeq;
                 state = Effects.Apply(state, effectId, holder, source);
                 emit(new EffectApplied(seq, effectId, holder, source));

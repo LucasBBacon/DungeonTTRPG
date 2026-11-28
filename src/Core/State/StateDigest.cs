@@ -15,7 +15,8 @@ namespace Dungeon.Core;
 /// a unit's spent counts, its opener mark's turn-pool counts, its abilities and its reaction settings are lists in stored
 /// order. The suspended use (M1-11 plan call 12) writes its locked units as a list in lock order, and its held events
 /// (M1-12a plan call 12) as a list in held order. The phase clock, each unit's lost turn starts and each instance's
-/// condition part (M1-12a plan calls 1 and 2, its terms a list in stored order) are written too.
+/// condition part (M1-12a plan calls 1 and 2, its terms a list in stored order) are written too, as are the floor, each
+/// unit's rank and each condition part's marked-hard mark (M1-12b owner ruling 1).
 /// Stream keys are derived from the run seed and are not written; a state whose keys disagree with its seed is refused.
 /// </summary>
 public static class StateDigest
@@ -58,7 +59,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(18);
+            w.BeginRecord(19);
             w.UInt64(0, s.RunSeed);
             w.List(1, s.Map.ToRows(), (e, row) => e.String(0, row));
             w.SetByKey(2, s.Units, u => IdKey(u.Id), (e, u) => e.Record(0, new UnitRecord(u)));
@@ -77,6 +78,7 @@ public static class StateDigest
             w.OptionalRecord(15, s.Resolution is null ? null : new FrameRecord(s.Resolution));
             w.Int64(16, s.Phase);
             w.Enum(17, s.Step);
+            w.Int32(18, s.Floor);
             w.EndRecord();
         }
     }
@@ -85,7 +87,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(13);
+            w.BeginRecord(14);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -99,6 +101,7 @@ public static class StateDigest
             w.List(10, u.Abilities, (e, id) => e.String(0, id));
             w.List(11, u.Reactions, (e, r) => e.Record(0, new ReactionRecord(r)));
             w.Int32(12, u.HardTurnsLostThisFight);
+            w.Enum(13, u.Rank);
             w.EndRecord();
         }
     }

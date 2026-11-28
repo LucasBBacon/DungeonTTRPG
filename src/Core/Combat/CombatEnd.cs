@@ -33,20 +33,12 @@ public static class CombatEnd
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        var combat = s.Combat;
-        if (combat is null || s.Ended is not null)
+        if (!IsWon(s))
         {
             return (ImmutableArray<GameEvent>.Empty, s);
         }
 
-        foreach (var unit in s.Units)
-        {
-            if (unit.Faction == Faction.Enemy)
-            {
-                return (ImmutableArray<GameEvent>.Empty, s);
-            }
-        }
-
+        var combat = s.Combat!;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         var next = s;
 
@@ -82,5 +74,29 @@ public static class CombatEnd
         events.Add(new CombatEnded(CombatEndReason.Win));
 
         return (events.ToImmutable(), next);
+    }
+
+    /// <summary>
+    /// True when <paramref name="s"/> holds a won fight: in combat, the run not ended, and no <see cref="Faction.Enemy"/>
+    /// unit left (M1-12b plan call 21). <see cref="EndIfWon"/> ends exactly these; the turn loop reads it to start no
+    /// turn in a fight a dispatch has just won.
+    /// </summary>
+    internal static bool IsWon(GameState s)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.Combat is null || s.Ended is not null)
+        {
+            return false;
+        }
+
+        foreach (var unit in s.Units)
+        {
+            if (unit.Faction == Faction.Enemy)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

@@ -209,7 +209,41 @@ Owner rulings of 2026-11-28 and plan calls, for the owners to read; the plan is
 - Environment-sourced windows end `SourceGone` at the round end in combat and at the tick end out of combat.
 - CO 5.3 band readings: an uncapped trigger is allowed except on hard; the sustained maximum equals the tier cap; a party-facing hard allows more than "turns:1 or a trigger with cap 1" (sustained max 1, windows, charges, decay), **flagged for the CO owner**; a record's band is checked enemy-facing at load and party-facing at insert on a party holder.
 - Steeled's source is the holder itself; Unyielding is granted when the lost-turn count reaches exactly 2.
-- Carried to M1-12b (also in M1-12's roadmap entry): a fight won by a trigger answering a round-end event is not yet stopped before the next `TurnStarted`; the party band of an out-of-combat list on a party holder; the condition events raise no rule event yet.
+- Carried to M1-12b (also in M1-12's roadmap entry), all closed there: ~~a fight won by a trigger answering a round-end event is not yet stopped before the next `TurnStarted`~~ (`EventEndTests`); ~~the party band of an out-of-combat list on a party holder~~ (`PipelineTests`, `CombatStartConditionTests`); ~~the condition events raise no rule event yet~~ (`EventEndTests`).
+
+### M1-12b notes for owners
+
+Owner rulings of 2026-11-28, plan calls and calls made while building, for the owners to read; the plan is
+`docs/superpowers/plans/2026-11-28-m1-12b-pipeline-guards.md`.
+
+- Ruling 1: save version 10 adds the lockout mark (`MarkedHard`), a saved floor (default 1) and a saved unit rank (`Minion`, `Standard`, `Elite`, `Boss`; default `Standard`). M1-22 fills rank from monster data; the floor commit advances the floor.
+- Ruling 2: damage-side relations are deferred to M2: per-part `damageType`, `damage` cure ends, and transforms triggered by a damage part. A `transform.by.damageType` is refused at load ("damage-triggered transforms arrive with M2"). M1-12b builds the condition-incoming transform and the one-transform rule.
+- Ruling 3: CO 20.2's third property is tested as "a party unit gains no hostile turn-part major in its next turn". A party unit can still carry one applied in its own Act phase into the next turn (CO 24 change C19).
+- Ruling 4: `oneOf` never completes a lockout; "completes" means both turn parts are denied with the incoming condition and not without it; hostility, the depth gate and the per-fight cap key on the incoming condition's source; CO 5.2's own-turn rule applies to a marked lockout; a trigger-applied condition is sourced from the trigger's holder (CO 24 change C20).
+- A CO 6.3 refresh is not an end: the replacement emits no `ConditionEnded`, grants no Steeled and runs no `onEnd`; a sustained dependent follows the new instance (plan call 6). A higher value replaces; an equal one only with a later effective end. A refresh keeps the lockout mark.
+- The recorded difficulty (plan call 8): a save ability records the use's save difficulty; any other ability the user's ability difficulty; a trigger action its holder's at the firing; `then`, `onApply` and `onEnd` inherit the parent's; engine grants record none.
+- Event-driven ends (plan call 11): a `charges` term is spent, and a `trigger` term ends, on the holder's event, after that event's firings. An instance answers only events queued after its own `ConditionApplied`. Ends are not firings and do not count against the firing bound.
+- The birth rule (final-review ruling F6): an instance's birth is the first `ConditionApplied` in the command's queue with its seq, whatever its `New`, so a CO 6.3 replacement (a fresh seq, `New: false`) is born at its refresh. A raise keeps its seq: an instance raised in the command answers only events after its raise, and never the raise itself. An instance with no `ConditionApplied` in the queue answers every event. A trigger is re-checked for suppression before each firing (F7).
+- The step-2 guard order (plan call 13): Steeled, exclusivity, the depth gate, the party-facing band, the lockout under Unyielding, Unyielding's one turn-part major at a time, composure, relation `blocks`, then the out-of-combat repeat save and a gone `sourceTied` source. The first that applies names the reason, so a lockout completer on a Steeled unit reports `Steeled`, and a Daze still lands on a Stunned unit.
+- Composure is a third core condition, `cond.composed` (plan call 15), granted when a turn-part major ends in a fight on a party unit or an Unyielding one (not at combat start or end), and gone at the end of the holder's next turn-end step. It is never suppressed, like Steeled.
+- `denies` is enforced when an ability is paid for (plan call 22): `ActionDenied`, `BonusActionDenied`, and `oneOf` refuses the second part. Movement is not denied.
+- Composure is granted to an Unyielding enemy too (plan call 15 with CO 12.3's group immunity), and blocks any source's turn-part major there.
+- `onEnd` runs at a `CombatEnd` end unless its `except` list names it; flagged for the CO owner.
+- A talisman's application skips everything after its insert (no `onApply`), but a lockout it completes is still marked.
+- A re-check resist names the downgraded condition (a Stun on an Unyielding, composed unit is resisted as a Daze, `Composure`); for M1-25's wording.
+- A downgrade lands on its own record: a duration override or value given for the hard condition is dropped.
+- An implied condition (`implies`) acts only as modifiers and flags, one level deep; its own ticks, triggers and relations never act. Content that relies on them is silently dead.
+- An `override` sidesteps composure: when an incoming turn-part major overrides a held one, the end grants composure after the incoming condition has passed step 2, so it still lands (the guard run after step 8, F1 below, skips composure to keep this). **Flagged for the CO owner** (CO 24 change C19 reads the third property as "gains no hostile turn-part major in its next turn").
+- Step-order fixes from the final review: (F1) when step 8's cancel or override ends change the world (an `onEnd`, a Steeled grant, a removed lockout part), the guard list runs again on the re-prepared application, hard-like recomputed, before stacking; a refusal resists with its reason and keeps step 8's events and state, and step 9's lockout mark uses the same computation. (F2) Step 8's ends carry the application's damage event to their `onEnd` applications (used when a transform is in play), so a transform result never sets off a second transform; one made there is reported in the outcome. (F3) CO 5.4's order stays (`onEnd`, then Steeled), but the `onEnd` of a hard-like end sees the pending Steeled: guard 1 and the step-6 dry run treat the holder as Steeled.
+- Guard fixes from the final review: a refresh that would replace a marked-hard part is hard-like, so Steeled, exclusivity (not counting the part it replaces) and the depth gate apply (F4); a transform source step 9 will consume is not in the lockout set (F5).
+- Load fixes from the final review: two hard records may suppress each other, since exclusivity never lets one holder hold both (CO 19's Petrified and Banished; F8); a transform `fallback` naming a hard condition is refused, since a fallback is never downgraded (F9).
+- A staged `then` applies before the cap when both come due.
+- A lockout mark comes only from a harmful non-hard part that denies the action or the bonus action.
+- An `onApply` to a gone source, or to the environment, is skipped. A transform's fallback still meets guards 1 to 4. Any matched transform uses the damage event's one transform. A "none" downgrade or fallback is resisted naming the incoming condition. An override that breaks the party band is resisted `PartyFacing`.
+- D-23: a condition whose terms roll a repeat save is resisted `OutOfCombat` out of combat, since no roll is made there.
+- The resist reasons `WardBlocked`, `Immune`, `ArmourVerb` and `TrinketProperty` are reserved for the ward (M2), tag immunity, the gear step (M1-17) and trinkets, and are never emitted yet.
+- Per-part `damageType` cures and transforms wait for M2 (ruling 2).
+- `Would` does not always match resolution: an ability use applies its conditions after its damage and after earlier targets' conditions, so a `Would` asked before the use can differ. M1-25's preview field must ask at the right point.
 
 ## All steps in order
 
@@ -250,4 +284,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-12, once M1-11 is merged.
+**Next step to start:** M1-13, once M1-12b is merged.

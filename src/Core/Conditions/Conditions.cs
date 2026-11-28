@@ -15,13 +15,19 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// instance appears (<see cref="Insert"/>), the one way one ends (<see cref="End"/>) and the rules-aware read of an
 /// instance's condition part (<see cref="Read"/>). M1-12b puts the CO 9 pipeline in front of <see cref="Insert"/>.
 /// </summary>
-public static class Conditions
+public static partial class Conditions
 {
     /// <summary>Steeled's fixed id (CO 7.2).</summary>
     public const string SteeledId = "cond.steeled";
 
     /// <summary>Unyielding's fixed id (CO 5.7).</summary>
     public const string UnyieldingId = "cond.unyielding";
+
+    /// <summary>Composure's fixed id (CO 7.2; M1-12b plan call 15).</summary>
+    public const string ComposedId = "cond.composed";
+
+    /// <summary>The <c>boss.downgrade</c> that says an Unyielding holder resists the condition outright (CO 12.3).</summary>
+    public const string NoDowngrade = "none";
 
     /// <summary>The tag of an engine-granted state such as Surprised (CO 18.2): it grants Steeled when it ends (CO 7.2).</summary>
     public const string EngineStateTag = "engineState";
@@ -30,19 +36,23 @@ public static class Conditions
     public const string CoreFile = "core/conditions";
 
     /// <summary>
-    /// The core definitions (plan call 5), ordinal by id, held by every rules context whatever the content: Steeled and
-    /// Unyielding, beneficial and <c>combatOnly</c>, with no duration terms (Steeled's end is an engine window) and no
-    /// content. Their effects (immunity, downgrade) are M1-12b's; their display and tests M1-13's.
+    /// The core definitions (plan call 5), ordinal by id, held by every rules context whatever the content: composure
+    /// (M1-12b plan call 15), Steeled and Unyielding, beneficial and <c>combatOnly</c>, with no duration terms (Steeled's
+    /// and composure's ends are engine windows) and no content. Their effects (the step-2 guards; the downgrade, Task 6)
+    /// are M1-12b's; their display and tests M1-13's.
     /// </summary>
     public static ImmutableArray<ConditionDefinition> CoreDefinitions { get; } =
     [
+        Core(ComposedId),
         Core(SteeledId),
         Core(UnyieldingId),
     ];
 
     /// <summary>True if <paramref name="id"/> is a core definition's id.</summary>
     public static bool IsCoreId(string id) =>
-        string.Equals(id, SteeledId, StringComparison.Ordinal) || string.Equals(id, UnyieldingId, StringComparison.Ordinal);
+        string.Equals(id, SteeledId, StringComparison.Ordinal)
+        || string.Equals(id, UnyieldingId, StringComparison.Ordinal)
+        || string.Equals(id, ComposedId, StringComparison.Ordinal);
 
     /// <summary>
     /// Inserts an instance of <paramref name="conditionId"/> on <paramref name="holder"/> from <paramref name="source"/>
@@ -51,14 +61,17 @@ public static class Conditions
     /// the options' duration override, the record's out-of-combat list when no fight is on and the list is not empty, and
     /// the record's duration, in canonical order, marking <see cref="ConditionState.OnOutOfCombatTerms"/> when the
     /// out-of-combat list was chosen; takes the charges from a <c>charges</c> term; records the source's
-    /// faction; and sets <see cref="ConditionState.OwnTurn"/> for a hard condition inserted in the wearer's own-turn
+    /// faction (the given one for a gone source); and sets <see cref="ConditionState.MarkedHard"/> from the options and <see cref="ConditionState.OwnTurn"/> for a hard or marked-hard instance inserted in the wearer's own-turn
     /// window (the Act phase of its own turn in combat, the step phase out of combat; CO 5.2). A second grant of a core
     /// definition re-stamps the existing instance's applied phase instead, keeping its seq and source, and emits
     /// <see cref="ConditionApplied"/> with <c>New: false</c>. Throws <see cref="ArgumentException"/> for an unknown
-    /// condition, holder or source unit, a value outside the intensity (1 for binary, charges and staged; up to the cap
+    /// condition or holder, a source unit that is not in the state when no <see cref="ConditionInsert.SourceFaction"/> is
+    /// given (M1-12b plan call 3), a value outside the intensity (1 for binary, charges and staged; up to the cap
     /// for valued, decay and accumulating), a sustainer that is no live instance, or an override that is empty, malformed,
     /// names an unknown rule event, or breaks the CO 5.3 band for the holder's side, and for terms that roll a repeat save
-    /// (a <c>charges</c> fallback included) with no recorded difficulty; and <see cref="InvalidOperationException"/> if the
+    /// (a <c>charges</c> fallback included) with no recorded difficulty, or for the record's out-of-combat list chosen
+    /// when its in-combat duration rolls one with no recorded difficulty (the difficulty carry, M1-12b plan call 7), or for a
+    /// marked-hard option on a condition that is no lockout part (hard, not harmful, or denying neither turn part; M1-12b plan call 14); and <see cref="InvalidOperationException"/> if the
     /// holder already holds an instance of the condition (6.1 handling is M1-12b's), if, with no override, the record's
     /// in-combat duration breaks the party-facing band on a party holder (in a fight or out of one), or if the terms roll
     /// a repeat save with no fight on (D-23).
@@ -75,7 +88,10 @@ public static class Conditions
         Faction? faction = null;
         if (source.Unit is { } from)
         {
-            faction = (s.FindUnit(from) ?? throw new ArgumentException($"Source unit {from.Value} is not in the state.", nameof(source))).Faction;
+            // A gone source is accepted only with its faction (M1-12b plan call 3).
+            faction = s.FindUnit(from)?.Faction
+                ?? options.SourceFaction
+                ?? throw new ArgumentException($"Source unit {from.Value} is not in the state, and no source faction was given.", nameof(source));
         }
 
         if (Held(s, conditionId, holder) is { } existing)
@@ -95,6 +111,14 @@ public static class Conditions
         }
 
         int value = Value(definition, options.Value);
+        if (options.MarkedHard && !Markable(definition))
+        {
+            throw new ArgumentException(
+                $"{definition.Id} cannot be marked hard: only a lockout part, a harmful condition that is not hard and "
+                + "denies the action or the bonus action, can be (CO 6.6).",
+                nameof(options));
+        }
+
         if (options.SustainedBy is { } sustainer && !s.Effects.Any(e => e.Seq == sustainer))
         {
             throw new ArgumentException($"The sustainer {sustainer} is not a live instance.", nameof(options));
@@ -143,6 +167,16 @@ public static class Conditions
             }
         }
 
+        // The difficulty carry (M1-12b plan call 7): the combat-start step may switch an instance on the out-of-combat
+        // list to the in-combat duration, so a repeat save there needs its difficulty recorded now.
+        if (onOutOfCombat && DurationTerm.HasRepeatSave(definition.Duration) && options.RecordedDifficulty is null)
+        {
+            throw new ArgumentException(
+                $"{definition.Id} is placed on its out-of-combat terms, but its in-combat duration rolls a repeat save, "
+                + "which needs a recorded difficulty for the combat-start switch.",
+                nameof(options));
+        }
+
         int? charges = null;
         foreach (var term in sorted)
         {
@@ -162,8 +196,10 @@ public static class Conditions
             options.RecordedDifficulty,
             faction,
             options.SustainedBy,
-            definition.IsHard && InOwnTurnWindow(s, holder),
-            onOutOfCombat);
+            false,
+            onOutOfCombat,
+            options.MarkedHard);
+        state = state with { OwnTurn = Guards.IsHardLike(definition, state) && InOwnTurnWindow(s, holder) };
         long seq = s.NextEffectSeq;
         var next = Effects.Apply(s, conditionId, holder, source, state);
         return ([new ConditionApplied(seq, conditionId, holder, source, value, true)], next);
@@ -173,16 +209,40 @@ public static class Conditions
     /// Ends the condition instance <paramref name="seq"/> for <paramref name="reason"/> (plan call 7): removes it and emits
     /// <see cref="ConditionEnded"/>; then, at once, ends every instance it sustains (<see cref="ConditionState.SustainedBy"/>)
     /// with <see cref="ConditionEndReason.Ended"/> (with <see cref="ConditionEndReason.CombatStart"/> when this end is a
-    /// combat-start end, so the whole cascade is), in seq order, each through this method; then, if the ended instance
-    /// was hard or carries <see cref="EngineStateTag"/>, grants Steeled to its holder (CO 7.2), from the holder itself,
+    /// combat-start end, so the whole cascade is), in seq order, each through this method; then each <c>onEnd</c>
+    /// relation of the ended record that admits the reason, in data order, through the pipeline
+    /// (<see cref="ConditionEntry.Relation"/>, on the holder, from the instance's source, with its recorded difficulty
+    /// and source faction), but none for <see cref="ConditionEndReason.CombatStart"/> or
+    /// <see cref="ConditionEndReason.Transformed"/> (M1-12b plan call 19; CO 5.4 item 3); then, if the ended instance
+    /// was hard or marked hard (<see cref="Guards.IsHardLike"/>) or carries <see cref="EngineStateTag"/>, grants Steeled to its holder (CO 7.2), from the holder itself,
     /// unless the reason is <see cref="ConditionEndReason.CombatStart"/>. So no Steeled follows any end inside the
-    /// combat-start step, the cascade included (CO 5.5, 7.2). Every end except a dead holder's own instances comes
+    /// combat-start step, the cascade included (CO 5.5, 7.2). Then, in a fight, if the ended definition is a turn-part
+    /// major (<c>turnPartGroup</c>), its holder is a party unit or holds Unyielding, and the reason is neither
+    /// <see cref="ConditionEndReason.CombatStart"/> nor <see cref="ConditionEndReason.CombatEnd"/>, grants composure
+    /// (<see cref="ComposedId"/>) to the holder, from itself, through <see cref="ConditionEntry.EngineGrant"/> (M1-12b
+    /// plan call 15). Out of combat no composure is granted. Every end except a dead holder's own instances comes
     /// through here; the holder must be in the state. Throws
     /// <see cref="ArgumentException"/> if no instance has the seq or it has no condition part, and
     /// <see cref="InvalidOperationException"/> as <see cref="Read"/> does.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) End(
         RulesContext rules, GameState s, long seq, ConditionEndReason reason)
+    {
+        var (events, next, _) = End(rules, s, seq, reason, null);
+        return (events, next);
+    }
+
+    /// <summary>
+    /// <see cref="End(RulesContext, GameState, long, ConditionEndReason)"/> inside a damage event (the final-review fix
+    /// F2: step 8's cancel and override ends): each <c>onEnd</c> application, the sustained cascade's included, carries
+    /// <paramref name="damageEvent"/> (null: none, and its transform step may run), used once one of them has
+    /// transformed. <c>TransformUsed</c> is whether the damage event's transform is used at the end (false with no
+    /// event). When the ended instance was hard-like (or <see cref="EngineStateTag"/>) and the reason grants Steeled, its
+    /// <c>onEnd</c> applications carry <see cref="ConditionApplication.PendingSteeled"/> (F3): CO 5.4 runs them before
+    /// the Steeled, but guard 1 already treats the holder as Steeled.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next, bool TransformUsed) End(
+        RulesContext rules, GameState s, long seq, ConditionEndReason reason, DamageEvent? damageEvent)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -192,13 +252,15 @@ public static class Conditions
             throw new ArgumentException($"Instance {seq} ({instance.EffectId}) is not a condition instance.", nameof(seq));
         }
 
-        var (definition, _) = Read(rules, instance);
+        var (definition, ended) = Read(rules, instance);
         if (s.FindUnit(instance.Holder) is null)
         {
             throw new InvalidOperationException($"Instance {seq}'s holder {instance.Holder.Value} is not in the state.");
         }
 
         var events = ImmutableArray.CreateBuilder<GameEvent>();
+        bool used = damageEvent is { TransformUsed: true };
+        DamageEvent? Carried() => damageEvent is null ? null : new DamageEvent(used);
         s = Effects.Remove(s, seq);
         events.Add(new ConditionEnded(seq, instance.EffectId, instance.Holder, reason));
 
@@ -210,20 +272,65 @@ public static class Conditions
             {
                 // A combat-start end carries its reason down the cascade, so no dependent grants Steeled (CO 7.2).
                 var cascade = reason == ConditionEndReason.CombatStart ? ConditionEndReason.CombatStart : ConditionEndReason.Ended;
-                var (more, next) = End(rules, s, dependent, cascade);
+                var (more, next, cascadeUsed) = End(rules, s, dependent, cascade, Carried());
                 events.AddRange(more);
                 s = next;
+                used |= cascadeUsed;
             }
         }
 
-        if ((definition.IsHard || definition.HasTag(EngineStateTag)) && reason != ConditionEndReason.CombatStart)
+        // Each admitted onEnd, in data order (M1-12b plan call 19; CO 5.4 item 3): through the pipeline as a relation, on
+        // the ended instance's holder, from its source, inheriting its recorded difficulty and source faction (plan call
+        // 8: a dead source still works), with the relation's duration and value. None for a combat-start end or a
+        // consumed transform source; a dead holder's own instances never come here. Load refuses an onApply/onEnd cycle.
+        bool steels = (Guards.IsHardLike(definition, ended) || definition.HasTag(EngineStateTag)) && reason != ConditionEndReason.CombatStart;
+        if (reason is not (ConditionEndReason.CombatStart or ConditionEndReason.Transformed))
         {
-            var (granted, next) = Insert(rules, s, SteeledId, instance.Holder, new EffectSource(instance.Holder), ConditionInsert.None);
+            foreach (var relation in definition.Relations)
+            {
+                if (relation is Relation.OnEnd onEnd && onEnd.Admits(reason))
+                {
+                    var carried = Carried();
+                    var (applied, next, outcome, _) = Run(
+                        rules,
+                        s,
+                        new ConditionApplication(
+                            onEnd.Apply,
+                            instance.Holder,
+                            instance.Source,
+                            ConditionEntry.Relation,
+                            Value: onEnd.Value,
+                            Duration: onEnd.Duration,
+                            RecordedDifficulty: ended.RecordedDifficulty,
+                            SourceFaction: ended.SourceFaction,
+                            DamageEvent: carried,
+                            PendingSteeled: steels));
+                    events.AddRange(applied);
+                    s = next;
+                    used |= carried is not null && outcome.TransformUsed;
+                }
+            }
+        }
+
+        if (steels)
+        {
+            var (granted, next) = Apply(rules, s, new ConditionApplication(SteeledId, instance.Holder, new EffectSource(instance.Holder), ConditionEntry.EngineGrant));
             events.AddRange(granted);
             s = next;
         }
 
-        return (events.ToImmutable(), s);
+        // Composure (plan call 15; CO 7.2, 12.3): after a turn-part major ends on a party or Unyielding unit in a fight.
+        if (s.Combat is not null
+            && definition.Flags.TurnPartGroup
+            && reason is not (ConditionEndReason.CombatStart or ConditionEndReason.CombatEnd)
+            && (s.FindUnit(instance.Holder)!.Faction == Faction.Party || Held(s, UnyieldingId, instance.Holder) is not null))
+        {
+            var (granted, next) = Apply(rules, s, new ConditionApplication(ComposedId, instance.Holder, new EffectSource(instance.Holder), ConditionEntry.EngineGrant));
+            events.AddRange(granted);
+            s = next;
+        }
+
+        return (events.ToImmutable(), s, damageEvent is not null && used);
     }
 
     /// <summary>
@@ -245,8 +352,8 @@ public static class Conditions
     /// Then every unit's <see cref="Unit.HardTurnsLostThisFight"/> resets to 0 (CO 5.7). The messages are returned to
     /// be held; combat start sorts them (<see cref="SortHeld"/>) and emits them after <see cref="CombatStarted"/>. Throws
     /// <see cref="InvalidOperationException"/> as <see cref="Read"/> does, or when a switch would put a record's in-combat
-    /// duration that breaks the party-facing band on a party holder: an assertion, since <see cref="Insert"/> refuses
-    /// such a record on a party holder without an override.
+    /// duration that breaks the party-facing band on a party holder, or that rolls a repeat save on an instance with no
+    /// recorded difficulty: assertions, since <see cref="Insert"/> refuses both.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Held, GameState Next) CombatStart(RulesContext rules, GameState s)
     {
@@ -281,6 +388,14 @@ public static class Conditions
                 throw new InvalidOperationException(
                     $"{definition.Id} (instance {seq}) cannot switch to its in-combat duration on party unit "
                     + $"{instance.Holder.Value}: {broken.Field}: {broken.Message}");
+            }
+
+            // The difficulty carry (M1-12b plan call 7): Insert recorded one for a repeat save the switch would roll.
+            if (DurationTerm.HasRepeatSave(terms) && state.RecordedDifficulty is null)
+            {
+                throw new InvalidOperationException(
+                    $"{definition.Id} (instance {seq}) cannot switch to its in-combat duration: it rolls a repeat save, and "
+                    + "the instance has no recorded difficulty.");
             }
 
             var switched = state with { Terms = terms, TurnsCounted = 0, Charges = ChargesOf(terms), OnOutOfCombatTerms = false };
@@ -412,7 +527,10 @@ public static class Conditions
     /// <summary>
     /// The definition and condition part of <paramref name="instance"/>, where rules are present (plan call 2). Throws
     /// <see cref="ArgumentException"/> if it has no condition part, and <see cref="InvalidOperationException"/> if its id
-    /// names no condition definition, or it is marked own-turn but its definition is not hard.
+    /// names no condition definition, it is marked hard but its definition is no lockout part (hard, not harmful, or denying neither turn part; M1-12b plan call 14),
+    /// it is marked own-turn but is not hard-like (<see cref="Guards.IsHardLike"/>), or it is on its record's
+    /// out-of-combat terms with no recorded difficulty while the in-combat duration rolls a repeat save (M1-12b plan
+    /// call 7).
     /// </summary>
     internal static (ConditionDefinition Definition, ConditionState State) Read(RulesContext rules, EffectInstance instance)
     {
@@ -423,14 +541,33 @@ public static class Conditions
         var definition = rules.FindCondition(instance.EffectId)
             ?? throw new InvalidOperationException(
                 $"Instance {instance.Seq} has a condition part, but \"{instance.EffectId}\" names no condition definition.");
-        if (state.OwnTurn && !definition.IsHard)
+        if (state.MarkedHard && !Markable(definition))
         {
             throw new InvalidOperationException(
-                $"Instance {instance.Seq} ({instance.EffectId}) is marked own-turn, but only a hard condition can be.");
+                $"Instance {instance.Seq} ({instance.EffectId}) is marked hard, but only a lockout part, a harmful condition "
+                + "that is not hard and denies the action or the bonus action, can be.");
+        }
+
+        if (state.OwnTurn && !Guards.IsHardLike(definition, state))
+        {
+            throw new InvalidOperationException(
+                $"Instance {instance.Seq} ({instance.EffectId}) is marked own-turn, but only a hard or marked-hard instance can be.");
+        }
+
+        // The difficulty carry (M1-12b plan call 7): a switch target that rolls a repeat save has its difficulty.
+        if (state.OnOutOfCombatTerms && state.RecordedDifficulty is null && DurationTerm.HasRepeatSave(definition.Duration))
+        {
+            throw new InvalidOperationException(
+                $"Instance {instance.Seq} ({instance.EffectId}) is on its out-of-combat terms with no recorded difficulty, "
+                + "but the in-combat duration it may switch to rolls a repeat save.");
         }
 
         return (definition, state);
     }
+
+    // A marked instance always comes from a lockout part (plan call 14): harmful, not hard, denying a turn part.
+    private static bool Markable(ConditionDefinition d) =>
+        d.Polarity == ConditionPolarity.Harmful && !d.IsHard && (d.Denies.Action || d.Denies.Bonus);
 
     // CO 5.2: the Act phase of the wearer's own turn in combat; out of combat, the tick's step phase.
     private static bool InOwnTurnWindow(GameState s, UnitId holder)
@@ -451,30 +588,45 @@ public static class Conditions
     private static int Value(ConditionDefinition d, int? given)
     {
         int value = given ?? 1;
+        return ValueProblem(d, value) is { } problem ? throw new ArgumentException(problem, nameof(given)) : value;
+    }
+
+    /// <summary>
+    /// Why <paramref name="value"/> is outside <paramref name="d"/>'s intensity (1 for binary, charges and staged; up to
+    /// the cap for valued, decay and accumulating), or null when it is inside. Insert and the load check of a relation's
+    /// <c>value</c> (M1-12b plan call 17) share it.
+    /// </summary>
+    internal static string? ValueProblem(ConditionDefinition d, int value)
+    {
         int max = d.Intensity.Kind switch
         {
             IntensityKind.Valued or IntensityKind.Decay => d.Intensity.ValueCap ?? 1,
             IntensityKind.Accumulating => d.Intensity.LevelCap ?? 1,
             _ => 1,
         };
-        return value >= 1 && value <= max
-            ? value
-            : throw new ArgumentException($"{d.Id} takes a value from 1 to {max}; {value} was given.", nameof(given));
+        return value >= 1 && value <= max ? null : $"{d.Id} takes a value from 1 to {max}; {value} was given.";
     }
+
+    /// <summary>
+    /// CO 17.1: the first problem of a duration override <paramref name="terms"/> for <paramref name="d"/>, paths under
+    /// <paramref name="at"/>: its structure, the CO 5.3 band for the side it targets, and its rule events. Insert and the
+    /// load check of a relation's <c>duration</c> (M1-12b plan call 17) share it.
+    /// </summary>
+    internal static ConditionProblem? OverrideProblem(
+        RulesContext rules, ConditionDefinition d, ImmutableArray<DurationTerm> terms, string at, bool partyFacing) =>
+        ConditionRules.CheckTerms(d, terms, at, "condition")
+            ?? ConditionRules.CheckBand(d, terms, at, "condition", partyFacing)
+            ?? rules.CheckTermEvents(terms, at);
 
     // CO 17.1: an override is validated against the CO 5.3 band for the side it targets, and its events must be known.
     private static void CheckOverride(RulesContext rules, ConditionDefinition d, ImmutableArray<DurationTerm> terms, bool partyFacing)
     {
-        const string at = "duration";
         if (terms.IsDefaultOrEmpty)
         {
             throw new ArgumentException($"A duration override for {d.Id} needs at least one term.", nameof(terms));
         }
 
-        var broken = ConditionRules.CheckTerms(d, terms, at, "condition")
-            ?? ConditionRules.CheckBand(d, terms, at, "condition", partyFacing)
-            ?? rules.CheckTermEvents(terms, at);
-        if (broken is { } problem)
+        if (OverrideProblem(rules, d, terms, "duration", partyFacing) is { } problem)
         {
             throw new ArgumentException($"The duration override for {d.Id} is refused at {problem.Field}: {problem.Message}", nameof(terms));
         }
@@ -523,5 +675,7 @@ public static class Conditions
             ImmutableArray<string>.Empty,
             null,
             ImmutableArray<Modifier>.Empty,
-            ImmutableArray<Trigger>.Empty);
+            ImmutableArray<Trigger>.Empty,
+            ImmutableArray<string>.Empty,
+            ImmutableArray<Relation>.Empty);
 }

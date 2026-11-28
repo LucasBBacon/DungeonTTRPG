@@ -63,13 +63,13 @@ public class CombatStartConditionTests
     [
         $$"""{"id": "{{Groggy}}", "polarity": "harmful", "tier": "minor", "flags": {"combatStartEnds": true}, "duration": [{"turns": 3}], "modifiers": [{"target": "initiative", "add": -50}]}""",
         $$"""{"id": "{{Slowpoke}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "modifiers": [{"target": "initiative", "add": -50}]}""",
-        $$"""{"id": "{{Stupor}}", "polarity": "harmful", "tier": "hard", "flags": {"combatStartEnds": true}, "duration": [{"turns": 1}]}""",
+        $$$"""{"id": "{{{Stupor}}}", "polarity": "harmful", "tier": "hard", "flags": {"combatStartEnds": true}, "duration": [{"turns": 1}], "boss": {"downgrade": "none"}}""",
         $$"""{"id": "{{Switches}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 2}], "outOfCombat": [{"turns": 10}]}""",
         $$"""{"id": "{{Keeps}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "outOfCombat": [{"turns": 2}]}""",
         $$"""{"id": "{{Fumble}}", "polarity": "harmful", "tier": "minor", "flags": {"combatStartEnds": true}, "duration": [{"turns": 3}], "modifiers": [{"target": "attackRoll", "rollMode": "disadvantage"}]}""",
         $$"""{"id": "{{Clumsy}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "modifiers": [{"target": "attackRoll", "rollMode": "disadvantage"}]}""",
-        $$"""{"id": "{{HardFight}}", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"turns": 1}]}""",
-        $$$"""{"id": "{{{Snare}}}", "polarity": "harmful", "tier": "hard", "duration": [{"trigger": {"event": "unitMoved", "cap": 2}}], "outOfCombat": [{"turns": 5}]}""",
+        $$$"""{"id": "{{{HardFight}}}", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"turns": 1}], "boss": {"downgrade": "none"}}""",
+        $$$"""{"id": "{{{Snare}}}", "polarity": "harmful", "tier": "hard", "duration": [{"trigger": {"event": "unitMoved", "cap": 2}}], "outOfCombat": [{"turns": 5}], "boss": {"downgrade": "none"}}""",
         $$"""{"id": "{{Lag}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 2}], "outOfCombat": [{"turns": 3}]}""",
         $$"""{"id": "{{SoftFight}}", "polarity": "harmful", "tier": "minor", "flags": {"combatOnly": true}, "duration": [{"turns": 3}]}""",
     ];

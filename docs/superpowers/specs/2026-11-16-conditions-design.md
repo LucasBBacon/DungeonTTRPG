@@ -656,6 +656,9 @@ Each step that stops the pipeline emits `ConditionResisted {reason}`.
    lingering cap (14). No roll is made.
 3. **Contest:** a save, a skill check against the defence, or automatic on
    a weak target.
+   **(change C18)** The contest is the ability's own roll: the save or
+   check the use already made, read here. The pipeline makes no roll of
+   its own.
    **Gear prevention (between steps 3 and 4; change AR-51; armour design
    14.1; change TK-21; trinkets design 7.3):** after a failed contest or an
    automatic landing, gear that stops the condition (Ringed and Double Ring
@@ -721,6 +724,7 @@ step 9 (enemies design 14.3, 14.9).
 | Staged last stage (Calcifying) | Step 2 | Contest (already made) and ward | Skipped |
 | Engine grants: Steeled, Unyielding, Surprised, Downed, Scarred | Step 9 | Everything before it | Skipped |
 | A talisman's Scarred (change CN-15, DH-16; consumables design 14.4) | Applied at once, outside the step 9 queue | Everything | Skipped |
+| Trigger action (a data trigger's applyEffect) **(change C17)** | Step 2 | Contest, unless the action names one | Runs |
 
 ### 9.3 Damage events
 
@@ -3232,8 +3236,9 @@ The build fails when:
     control;
   - no unit loses more than 2 turn starts per fight (5.7), lockouts
     included;
-  - after a hostile turn-part major ends on a party unit, its next turn
-    holds no hostile turn-part major.
+  - after a turn-part major ends on a party unit, the unit gains no
+    hostile turn-part major in its next turn; one applied in its own Act
+    phase may carry over into that turn **(change C19)**.
 - **Replay tests** across rests, camp and floor changes, so per-floor
   Scarred state and burned oil squares are reproduced.
 
@@ -3369,6 +3374,10 @@ the exact section it touches.
 | C14 | A condition's control value is computed (this document's 17.3): `denyPct` is set in the condition's data and the rest is computed; resolve no longer reads the scorer. | Ability model 13, "Units" bullet ("A condition's control value per round is set in the condition's data") |
 | C15 | The out-of-combat monster behaviour "asleep" is renamed "dormant", so it is not confused with the Asleep condition. | Main design 4.3, bullet "Enemies outside combat are asleep, stationary or patrolling" |
 | C16 **(agreed 2026-11-28 (owner); M1-12 owner ruling 2)** | A hard instance already held when Unyielding is granted does not run its course: it ends at the end of the turn in which Unyielding is granted, and Steeled follows. | This document, 5.7 (the sentence that a held hard instance runs its course) |
+| C17 **(agreed 2026-11-28 (owner); M1-12a ruling 4)** | A trigger action (a data trigger's `applyEffect` naming a condition) enters the pipeline at step 2. It skips the contest unless the action names one, and the gear step runs. The condition is sourced from the trigger's holder and records the holder's ability difficulty at the firing. | This document, 9.2, entry-point table (new row) |
+| C18 **(agreed 2026-11-28 (owner); M1-12a ruling 3)** | Step 3's contest is the ability's own roll, read by the pipeline, which makes no roll of its own. A condition's recorded difficulty is the use's save difficulty, or the user's ability difficulty. | This document, 9.2, step 3 |
+| C19 **(agreed 2026-11-28 (owner); M1-12b owner ruling 3)** | The third property test reads "a party unit gains no hostile turn-part major in its next turn" after one ends on it. A party unit can still carry a turn-part major applied in its own Act phase into the next turn. | This document, 20.2, Property tests, last bullet |
+| C20 **(agreed 2026-11-28 (owner); M1-12b owner ruling 4)** | Lockout readings: `oneOf` never completes a lockout, which needs one part that denies the action and one that denies the bonus; "completes" means both turn parts are denied with the incoming condition and not without it; hostility, the depth gate and the per-fight cap key on the incoming condition's source; 5.2's own-turn rule applies to a marked lockout; a trigger-applied condition is sourced from the trigger's holder. | This document, 7.2, "Composite lockout" bullet; 5.2; 9.2, entry-point table |
 
 ## 25. Depends on systems not yet designed
 

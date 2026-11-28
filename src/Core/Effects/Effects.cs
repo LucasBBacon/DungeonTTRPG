@@ -263,7 +263,8 @@ public static class Effects
         throw new ArgumentException($"No active effect has seq {seq}.", nameof(seq));
     }
 
-    // The definitions of the unit's instances, in seq order.
+    // The definitions of the unit's instances, in seq order (M1-12b plan call 18): a condition instance whose modifiers
+    // are suppressed is skipped, and after each condition the definitions it implies follow, each the first time only.
     private static IEnumerable<EffectDefinition> Held(RulesContext rules, GameState s, UnitId unit)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -272,10 +273,31 @@ public static class Effects
             throw new ArgumentException($"Unit {unit.Value} is not in the state.", nameof(unit));
         }
 
-        return s.Effects
-            .Where(e => e.Holder == unit)
-            .OrderBy(e => e.Seq)
-            .Select(e => rules.Definition(e.EffectId))
-            .ToList();
+        var held = new List<EffectDefinition>();
+        var implied = new List<string>();
+        foreach (var e in s.Effects.Where(e => e.Holder == unit).OrderBy(e => e.Seq))
+        {
+            if (e.Condition is not null && Relations.Suppressed(rules, s, e, SuppressPart.Modifiers))
+            {
+                continue;
+            }
+
+            held.Add(rules.Definition(e.EffectId));
+            if (e.Condition is null || rules.FindCondition(e.EffectId) is not { } condition)
+            {
+                continue;
+            }
+
+            foreach (string id in condition.Implies)
+            {
+                if (!implied.Contains(id, StringComparer.Ordinal))
+                {
+                    implied.Add(id);
+                    held.Add(rules.Definition(id));
+                }
+            }
+        }
+
+        return held;
     }
 }

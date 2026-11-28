@@ -299,7 +299,8 @@ public abstract record DurationTerm : ICanonical
 
     /// <summary>
     /// <c>staged {stages, save, cap, then?}</c> (CO 6.5): a repeat <paramref name="Save"/> each counted turn end, a failure
-    /// moving one stage on; past <paramref name="Stages"/> it applies <paramref name="Then"/> (stored for M1-12b).
+    /// moving one stage on; a failure into the last stage applies <paramref name="Then"/>, a hard condition, through the
+    /// pipeline (M1-12b plan call 20); with no <paramref name="Then"/>, passing <paramref name="Stages"/> ends it.
     /// </summary>
     public sealed record Staged(int Stages, Save Save, int Cap, string? Then = null) : DurationTerm
     {
@@ -454,7 +455,11 @@ public sealed record TickSpec(DamageType DamageType) : ICanonical
 /// <see cref="Duration"/> is the in-combat terminator list and <see cref="OutOfCombat"/> the out-of-combat one (empty:
 /// <see cref="Duration"/> applies out of combat too), each in file order. <see cref="Modifiers"/> and
 /// <see cref="Triggers"/> are in the M1-07 shapes; the rules context folds them through a synthesised
-/// <see cref="EffectSourceKind.Condition"/> effect definition with the same id.
+/// <see cref="EffectSourceKind.Condition"/> effect definition with the same id. <see cref="Downgrade"/> is
+/// <c>boss.downgrade</c> (M1-12b plan call 16; CO 12.3): what a hard condition becomes on an Unyielding holder, a
+/// non-hard condition id or <see cref="Conditions.NoDowngrade"/>; set on every hard record but an <c>engineState</c> one,
+/// and on no other. <see cref="Implies"/> (the top-level <c>implies</c> list) and <see cref="Relations"/> (in file
+/// order) are the CO 9.1 relations (M1-12b plan call 17).
 /// </summary>
 public sealed record ConditionDefinition(
     string File,
@@ -472,7 +477,10 @@ public sealed record ConditionDefinition(
     ImmutableArray<string> CureImmune,
     TickSpec? Tick,
     ImmutableArray<Modifier> Modifiers,
-    ImmutableArray<Trigger> Triggers) : ContentRecord(File, Id)
+    ImmutableArray<Trigger> Triggers,
+    ImmutableArray<string> Implies,
+    ImmutableArray<Relation> Relations,
+    string? Downgrade = null) : ContentRecord(File, Id)
 {
     /// <summary>True for a hard condition.</summary>
     public bool IsHard => Tier == ConditionTier.Hard;
@@ -483,7 +491,12 @@ public sealed record ConditionDefinition(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(15);
+        if (Implies.IsDefault || Relations.IsDefault)
+        {
+            throw new ArgumentException($"{Id}'s implies or relations are uninitialised.");
+        }
+
+        w.BeginRecord(18);
         w.String(0, Id);
         w.Enum(1, Polarity);
         w.OptionalString(2, Tier is { } tier ? Enum.GetName(tier) : null);
@@ -499,6 +512,9 @@ public sealed record ConditionDefinition(
         w.OptionalRecord(12, Tick);
         w.List(13, Modifiers, (iw, m) => iw.Record(0, m));
         w.List(14, Triggers, (iw, t) => iw.Record(0, t));
+        w.OptionalString(15, Downgrade);
+        w.List(16, Implies, (iw, t) => iw.String(0, t));
+        w.List(17, Relations, (iw, r) => iw.Record(0, r));
         w.EndRecord();
     }
 }

@@ -85,7 +85,7 @@ public class ConditionRecordTests
         var set = LoadConditions(
             """
             {"id": "test.all", "polarity": "harmful", "tier": "major", "tags": ["fear", "engineState"], "family": "test.family",
-             "denies": {"action": true, "bonus": true},
+             "denies": {"action": true},
              "duration": [{"turns": 2}],
              "intensity": {"kind": "binary"},
              "flags": {"combatOnly": true, "sourceTied": true, "turnPartGroup": true, "noProne": true, "combatStartEnds": true},
@@ -97,7 +97,7 @@ public class ConditionRecordTests
         Assert.Equal((File, ConditionPolarity.Harmful, (ConditionTier?)ConditionTier.Major), (all.File, all.Polarity, all.Tier));
         Assert.Equal<string>(["fear", "engineState"], all.Tags.ToArray());
         Assert.Equal("test.family", all.Family);
-        Assert.Equal(new Denies(true, true, false), all.Denies);
+        Assert.Equal(new Denies(true, false, false), all.Denies);
         Assert.Equal(new ConditionFlags(true, true, true, true, true), all.Flags);
         Assert.Equal<string>(["rally"], all.Cures.ToArray());
         Assert.Equal<string>(["tonic"], all.CureImmune.ToArray());
@@ -154,15 +154,15 @@ public class ConditionRecordTests
     // --- Refusals at load (plan call 4) ---
 
     [Theory]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "relations": []}""", "$.conditions[0].relations", "M1-12b")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "implies": ["cond.x"]}""", "$.conditions[0].implies", "M1-12b")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "relations": [{"kind": "blocks"}]}""", "$.conditions[0].relations[0].target", "the field is missing")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "relations": [{"kind": "cancel", "with": "test.b", "apply": "test.b"}]}""", "$.conditions[0].relations[0].apply", "cancel")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "boss": {}}""", "$.conditions[0].boss", "M1-24")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "ai": {}}""", "$.conditions[0].ai", "M1-23")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "controlRank": 9}""", "$.conditions[0].controlRank", "M1-23")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "display": {}}""", "$.conditions[0].display", "M1-25")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "extraSave": []}""", "$.conditions[0].extraSave", "reserved")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"rounds": 2}]}""", "$.conditions[0].duration[0].rounds", "not a condition duration")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"saveEnds": {"save": "will", "cap": 2}}]}""", "$.conditions[0].duration[0].saveEnds", "combatOnly")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"saveEnds": {"save": "will", "cap": 2}}], "boss": {"downgrade": "none"}}""", "$.conditions[0].duration[0].saveEnds", "combatOnly")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "major", "intensity": {"kind": "staged", "stages": 2}, "duration": [{"staged": {"stages": 2, "save": "will", "cap": 2}}]}""", "$.conditions[0].duration[0].staged", "combatOnly")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "duration": [{"turns": 1}]}""", "$.conditions[0].tier", "the field is missing")]
     [InlineData("""{"id": "test.a", "polarity": "beneficial", "tier": "minor", "duration": [{"turns": 1}]}""", "$.conditions[0].tier", "harmful")]
@@ -189,14 +189,14 @@ public class ConditionRecordTests
     // The CO 5.3 bands, checked at load on the enemy-facing side (the most lenient); the party-facing side is checked on
     // an override at insert (ConditionStateTests).
     [Theory]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 2}]}""", "$.conditions[0].duration[0].turns")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 2}], "boss": {"downgrade": "none"}}""", "$.conditions[0].duration[0].turns")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "major", "duration": [{"turns": 3}]}""", "$.conditions[0].duration[0].turns")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 4}]}""", "$.conditions[0].duration[0].turns")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "will", "cap": 3}}]}""", "$.conditions[0].duration[0].saveEnds.cap")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"trigger": {"event": "unitMoved"}}]}""", "$.conditions[0].duration[0].trigger.cap")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"untilRest": true}]}""", "$.conditions[0].duration[0].untilRest")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "will", "cap": 3}}], "boss": {"downgrade": "none"}}""", "$.conditions[0].duration[0].saveEnds.cap")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"trigger": {"event": "unitMoved"}}], "boss": {"downgrade": "none"}}""", "$.conditions[0].duration[0].trigger.cap")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"untilRest": true}], "boss": {"downgrade": "none"}}""", "$.conditions[0].duration[0].untilRest")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "major", "duration": [{"sustained": {"max": 4}}]}""", "$.conditions[0].duration[0].sustained.max")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "intensity": {"kind": "decay", "valueCap": 2}, "duration": [{"decay": true}]}""", "$.conditions[0].intensity.valueCap")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "hard", "intensity": {"kind": "decay", "valueCap": 2}, "duration": [{"decay": true}], "boss": {"downgrade": "none"}}""", "$.conditions[0].intensity.valueCap")]
     [InlineData("""{"id": "test.a", "polarity": "beneficial", "duration": [{"turns": 11}]}""", "$.conditions[0].duration[0].turns")]
     [InlineData("""{"id": "test.a", "polarity": "token", "duration": [{"charges": {"count": 1, "on": "unitMoved", "fallback": {"turns": 4}}}]}""", "$.conditions[0].duration[0].charges.fallback.turns")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "outOfCombat": [{"turns": 21}]}""", "$.conditions[0].outOfCombat[0].turns")]
@@ -241,24 +241,29 @@ public class ConditionRecordTests
     }
 
     [Fact]
-    public void An_ability_effect_naming_a_condition_is_refused()
+    public void An_ability_effect_naming_a_hard_condition_on_an_at_will_is_refused()
     {
-        var ability = new AbilityDefinition(
+        // M1-12b plan call 10 (CO 7.1): a minor condition routes through the pipeline; a hard one needs a limited pool.
+        var minor = new AbilityDefinition(
             "test/abilities", "test.hex", AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
             new TargetSpec(TargetShape.Single, 1, 1, 0, false), null, [], [Slow], null);
-        var ex = Assert.Throws<ContentLoadException>(() => RulesContext.Create(ConditionFixtures.Content, abilities: [ability]));
+        RulesContext.Create(ConditionFixtures.Content, abilities: [minor]);
+
+        var ex = Assert.Throws<ContentLoadException>(() => RulesContext.Create(ConditionFixtures.Content, abilities: [minor with { Effects = [Stun] }]));
         Assert.Equal("$.abilities[test.hex].effects[0]", ex.Field);
-        Assert.Contains("conditions are applied through the pipeline (M1-12b)", ex.Message);
+        Assert.Contains("CO 7.1", ex.Message);
     }
 
     [Fact]
-    public void A_trigger_applying_a_condition_is_refused()
+    public void A_trigger_applying_a_core_condition_or_a_hard_one_on_combatStarted_is_refused()
     {
+        // M1-12b plan call 10: a condition routes through the pipeline, but not an engine grant, and no hard condition
+        // comes from combatStarted.
         var effect = Assert.Throws<ContentLoadException>(() => RulesContext.Create(Load(
-            [.. EffectRecords, $$"""{"id": "test.e", "kind": "trait", "triggers": [{"on": "unitMoved", "scope": "holder", "do": [{"applyEffect": "{{Slow}}", "to": "holder"}]}]}"""],
+            [.. EffectRecords, $$"""{"id": "test.e", "kind": "trait", "triggers": [{"on": "combatStarted", "scope": "holder", "do": [{"applyEffect": "{{Stun}}", "to": "holder"}]}]}"""],
             Records)));
         Assert.Equal(("effects/effects.json", "$.effects[2].triggers[0].do[0].applyEffect"), (effect.File, effect.Field));
-        Assert.Contains("conditions are applied through the pipeline (M1-12b)", effect.Message);
+        Assert.Contains("combatStarted", effect.Message);
 
         var own = Assert.Throws<ContentLoadException>(() => RulesContext.Create(Load(
             [],
@@ -266,7 +271,7 @@ public class ConditionRecordTests
                 $$"""{"id": "test.c", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "triggers": [{"on": "unitMoved", "scope": "holder", "do": [{"applyEffect": "{{Conditions.SteeledId}}", "to": "holder"}]}]}""",
             ])));
         Assert.Equal((File, "$.conditions[0].triggers[0].do[0].applyEffect"), (own.File, own.Field));
-        Assert.Contains("conditions are applied through the pipeline (M1-12b)", own.Message);
+        Assert.Contains("engine grants only (CO 7.2)", own.Message);
     }
 
     [Theory]
@@ -315,10 +320,17 @@ public class ConditionRecordTests
 
             Assert.Equal(EffectSourceKind.Condition, rules.Definition(Conditions.SteeledId).Kind);
             Assert.Equal(EffectSourceKind.Condition, rules.Definition(Conditions.UnyieldingId).Kind);
+
+            var composed = rules.Condition(Conditions.ComposedId);
+            Assert.Equal("cond.composed", composed.Id);
+            Assert.Equal((ConditionPolarity.Beneficial, true), (composed.Polarity, composed.Flags.CombatOnly));
+            Assert.Empty(composed.Duration);
+            Assert.Empty(composed.Modifiers);
+            Assert.Equal(EffectSourceKind.Condition, rules.Definition(Conditions.ComposedId).Kind);
         }
 
         Assert.Throws<ArgumentException>(() => Rules.Condition(Plain));
-        Assert.Equal(Records.Length + 2, Rules.Conditions.Length);
+        Assert.Equal(Records.Length + 3, Rules.Conditions.Length);
     }
 
     // --- The canonical form ---
@@ -335,7 +347,7 @@ public class ConditionRecordTests
               "flags": {"combatOnly": true}, "tier": "major", "polarity": "harmful", "id": "test.a"}
             """;
         Assert.Equal(Digest(record), Digest(reordered));
-        Assert.Equal("8bc9be104c100cf8af0c8ff43552e225faae609876e075409cecfad5bf7645d4", Digest(record));
+        Assert.Equal("a263acc3033127ed27f31c8e9409662fff7285202e976a6d1f738dc02b47a370", Digest(record));
 
         // Every rules field reaches the bytes.
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"max\": 2", "\"max\": 1")));
@@ -343,6 +355,20 @@ public class ConditionRecordTests
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"tags\": [\"x\"]", "\"tags\": [\"y\"]")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"add\": -1", "\"add\": -2")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"combatOnly\": true", "\"combatOnly\": true, \"noProne\": true")));
+
+        // The downgrade reaches the bytes (M1-12b plan call 16).
+        const string hard = """{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 1}], "boss": {"downgrade": "none"}}""";
+        Assert.NotEqual(Digest(hard), Digest(hard.Replace("\"none\"", "\"test.b\"")));
+
+        // So do implies and the relations, each field of each kind (M1-12b plan call 17).
+        string related = record.Replace("\"tags\"", "\"implies\": [\"test.b\"], \"relations\": [{\"kind\": \"blocks\", \"target\": {\"condition\": \"test.b\"}}], \"tags\"");
+        Assert.NotEqual(Digest(record), Digest(related));
+        Assert.NotEqual(Digest(related), Digest(related.Replace("\"implies\": [\"test.b\"]", "\"implies\": [\"test.c\"]")));
+        Assert.NotEqual(Digest(related), Digest(related.Replace("\"kind\": \"blocks\"", "\"kind\": \"override\"")));
+        Assert.NotEqual(Digest(related), Digest(related.Replace("{\"condition\": \"test.b\"}}]", "{\"tag\": \"test.b\"}}]")));
+        string transform = record.Replace("\"tags\"", "\"relations\": [{\"kind\": \"transform\", \"by\": {\"condition\": \"test.b\"}, \"into\": \"test.c\", \"fallback\": \"none\"}], \"tags\"");
+        Assert.NotEqual(Digest(transform), Digest(transform.Replace("\"none\"}", "\"none\", \"consumes\": false}")));
+        Assert.NotEqual(Digest(transform), Digest(transform.Replace("\"none\"", "\"test.d\"")));
     }
 
     private static string Digest(string record) => LoadConditions(record).DigestOf([File]).ToHex();

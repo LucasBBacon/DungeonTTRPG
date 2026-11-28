@@ -13,7 +13,7 @@ namespace Dungeon.Core.Conditions;
 /// <summary>
 /// The condition records, <c>conditions/conditions.json</c> (CO 17.1; M1-12a plan calls 3 and 4): content ids, strict
 /// JSON. A record is <c>{id, polarity, tier?, tags?, family?, denies?, duration?, outOfCombat?, intensity?, flags?, cures?,
-/// cureImmune?, tick?, modifiers?, triggers?}</c>.
+/// cureImmune?, tick?, modifiers?, triggers?, boss?, implies?, relations?}</c>.
 /// <list type="bullet">
 /// <item><c>polarity</c>: <c>harmful</c>, <c>beneficial</c> or <c>token</c>; <c>tier</c> (<c>token</c>, <c>minor</c>,
 /// <c>major</c>, <c>hard</c>) is required on a harmful condition and refused on any other.</item>
@@ -28,14 +28,32 @@ namespace Dungeon.Core.Conditions;
 /// noProne?, combatStartEnds?}</c>; each flag is written <c>true</c> or left out.</item>
 /// <item><c>tick</c>: <c>{damageType}</c>, on a harmful condition only; <c>cures</c> and <c>cureImmune</c>: rules strings.</item>
 /// <item><c>modifiers</c> and <c>triggers</c>: the M1-07 shapes of <c>effects/effects.json</c>.</item>
+/// <item><c>boss</c>: <c>{downgrade}</c> (M1-12b plan call 16), a condition id or <c>"none"</c>; required on every hard
+/// record but an <c>engineState</c> one and refused on any other, checked after the bands. Every other <c>boss</c> key,
+/// and an empty <c>boss</c>, is refused until boss resolve (M1-24).</item>
+/// <item><c>implies</c>: condition ids, none twice; <c>relations</c>: objects tagged by <c>kind</c> (M1-12b plan call 17):
+/// <c>onApply {apply, to?: holder|source, duration?, value?}</c>, <c>onEnd {apply, reasons | except, duration?, value?}</c>,
+/// <c>cancel {with}</c>, <c>override {target}</c>, <c>suppress {target, parts?}</c>, <c>blocks {target}</c> and
+/// <c>transform {by: {condition}, into, fallback: id | "none", consumes?}</c> (<c>consumes</c> true when absent). A
+/// <c>target</c> is <c>{condition}</c>, <c>{tag}</c> or <c>{all: true}</c> (suppress only); <c>parts</c> are
+/// <c>tick</c>, <c>modifiers</c> and <c>triggers</c> (all three when absent); end reasons are
+/// <see cref="ConditionEndReason"/> names, lower camel. A kind reads only its own fields, and no two relations of one
+/// record share a kind and partner. Refused with the path and owner: <c>kind: implies</c> (use the top-level list),
+/// <c>by.damageType</c> (M2, owner ruling 2), <c>by.property</c>, <c>parts: [cures]</c> (M2), <c>transformed</c> and
+/// <c>combatStart</c> as end reasons, a self-cancel and a transform without a fallback. The cross-record rules are the
+/// rules context's.</item>
 /// </list>
-/// Refused at load, with the path: <c>relations</c> and <c>implies</c> (M1-12b), <c>ai</c> and <c>controlRank</c> (M1-23),
-/// <c>boss</c> (M1-24), <c>display</c> (M1-25), <c>extraSave</c> and <c>effects</c>; a <c>saveEnds</c> or <c>staged</c>
-/// term without <c>combatOnly</c> (out-of-combat repeat saves are D-23's); and a breach of the CO 5.3 bands
+/// Refused at load, with the path: <c>ai</c> and <c>controlRank</c> (M1-23),
+/// <c>boss</c> keys but <c>downgrade</c> (M1-24), <c>display</c> (M1-25), <c>extraSave</c> and <c>effects</c>; a <c>saveEnds</c> or <c>staged</c>
+/// term without <c>combatOnly</c> (out-of-combat repeat saves are D-23's); <c>denies.oneOf</c> beside <c>action</c> or
+/// <c>bonus</c>, both parts denied by a condition that is not hard, and <c>turnPartGroup</c> anywhere but on a harmful
+/// major that denies a turn part, or missing from one (M1-12b plan call 13); and a breach of the CO 5.3 bands
 /// (<see cref="ConditionRules"/>), checked on the enemy-facing side, the most lenient, and of the CO 5.5 out-of-combat
-/// limit. <see cref="Resolve"/> checks that a trigger's <c>applyEffect</c> names an effect or a condition and a
-/// <c>staged</c> term's <c>then</c> a condition; rule-event ids, modifier targets and hooks are checked when the rules
-/// context is built, which also refuses any <c>applyEffect</c> naming a condition until M1-12b.
+/// limit, and a lingering record that denies a turn part. <see cref="Resolve"/> checks that a trigger's <c>applyEffect</c> names an effect or a condition and a
+/// <c>staged</c> term's <c>then</c> a hard condition (CO 6.5; M1-12b plan call 20); rule-event ids, modifier targets and
+/// hooks are checked when the rules context is built, which also refuses an <c>applyEffect</c> naming an engine grant
+/// or, on <c>combatStarted</c>, a hard condition (M1-12b plan call 10), and a <c>boss.downgrade</c> naming no condition,
+/// a hard one or an engine grant (M1-12b plan call 16).
 /// </summary>
 public sealed class ConditionsKind : ContentKind
 {
@@ -88,7 +106,8 @@ public sealed class ConditionsKind : ContentKind
         }
     }
 
-    // Every staged term's then names a condition record or a core definition.
+    // Every staged term's then names a hard condition record (CO 6.5: "Its last stage applies a named hard condition";
+    // M1-12b plan call 20). No core definition is hard.
     private void CheckThen(ContentSet set, ImmutableArray<DurationTerm> terms, string at)
     {
         for (int k = 0; k < terms.Length; k++)
@@ -101,10 +120,22 @@ public sealed class ConditionsKind : ContentKind
                 termAt = Member(Member(termAt, "charges"), "fallback");
             }
 
-            if (term is DurationTerm.Staged { Then: { } then }
-                && set.Find<ConditionDefinition>(then) is null && !Conditions.IsCoreId(then))
+            if (term is not DurationTerm.Staged { Then: { } then })
             {
-                throw new ContentLoadException(FileName, Member(Member(termAt, "staged"), "then"), $"\"{then}\" names no condition.");
+                continue;
+            }
+
+            string thenAt = Member(Member(termAt, "staged"), "then");
+            var named = set.Find<ConditionDefinition>(then);
+            if (named is null && !Conditions.IsCoreId(then))
+            {
+                throw new ContentLoadException(FileName, thenAt, $"\"{then}\" names no condition.");
+            }
+
+            if (named is not { IsHard: true })
+            {
+                throw new ContentLoadException(
+                    FileName, thenAt, $"\"{then}\" is not a hard condition; a staged condition's last stage applies a hard one (CO 6.5).");
             }
         }
     }
@@ -112,11 +143,8 @@ public sealed class ConditionsKind : ContentKind
     private static ConditionDefinition ReadCondition(ContentFile file, string at, ConditionDto c)
     {
         string id = Id(file, Member(at, "id"), c.Id).Value;
-        Reserved(file, at, "relations", c.Relations, "relations arrive with the pipeline (M1-12b).");
-        Reserved(file, at, "implies", c.Implies, "implies is a relation; relations arrive with the pipeline (M1-12b).");
         Reserved(file, at, "ai", c.Ai, "ai is reserved until enemy AI (M1-23).");
         Reserved(file, at, "controlRank", c.ControlRank, "controlRank is reserved until enemy AI (M1-23).");
-        Reserved(file, at, "boss", c.Boss, "boss is reserved until boss resolve (M1-24).");
         Reserved(file, at, "display", c.Display, "display is reserved until the combat display (M1-25).");
         Reserved(file, at, "extraSave", c.ExtraSave, "extraSave is reserved; no M1 condition has an extra save.");
         Reserved(file, at, "effects", c.Effects, "a condition's modifiers are written as modifiers, in the M1-07 shapes.");
@@ -148,12 +176,333 @@ public sealed class ConditionsKind : ContentKind
             c.CureImmune is null ? ImmutableArray<string>.Empty : RuleStrings(file, Member(at, "cureImmune"), c.CureImmune),
             c.Tick is null ? null : new TickSpec(ParseLowerEnum<DamageType>(file, Member(Member(at, "tick"), "damageType"), c.Tick.DamageType)),
             EffectsKind.Modifiers(file, Member(at, "modifiers"), c.Modifiers),
-            EffectsKind.Triggers(file, Member(at, "triggers"), c.Triggers));
+            EffectsKind.Triggers(file, Member(at, "triggers"), c.Triggers),
+            Implies(file, Member(at, "implies"), c.Implies),
+            ReadRelations(file, Member(at, "relations"), id, c.Relations),
+            Downgrade(file, Member(at, "boss"), c.Boss));
 
         // The rules that do not depend on the JSON layout: structure, the combatOnly rule and the bands.
         return ConditionRules.CheckRecord(definition, at) is { } broken
             ? throw new ContentLoadException(file.Name, broken.Field, broken.Message)
             : definition;
+    }
+
+    // boss: only downgrade opens before boss resolve (M1-24; M1-12b plan call 16). Absent: no downgrade.
+    private static string? Downgrade(ContentFile file, string at, JsonElement boss)
+    {
+        const string reserved = "is reserved until boss resolve (M1-24); only boss.downgrade is read.";
+        if (boss.ValueKind == JsonValueKind.Undefined)
+        {
+            return null;
+        }
+
+        if (boss.ValueKind != JsonValueKind.Object)
+        {
+            throw new ContentLoadException(file.Name, at, $"boss is an object; boss {reserved}");
+        }
+
+        JsonElement? downgrade = null;
+        foreach (var property in boss.EnumerateObject())
+        {
+            if (!string.Equals(property.Name, "downgrade", StringComparison.Ordinal))
+            {
+                throw new ContentLoadException(file.Name, Member(at, property.Name), $"boss.{property.Name} {reserved}");
+            }
+
+            downgrade = property.Value;
+        }
+
+        string field = Member(at, "downgrade");
+        if (downgrade is not { } value)
+        {
+            throw new ContentLoadException(file.Name, at, $"an empty boss; every other boss key {reserved}");
+        }
+
+        if (value.ValueKind != JsonValueKind.String)
+        {
+            throw new ContentLoadException(file.Name, field, "a downgrade is a condition id or \"none\".");
+        }
+
+        string named = value.GetString()!;
+        return string.Equals(named, Conditions.NoDowngrade, StringComparison.Ordinal) ? named : Id(file, field, named).Value;
+    }
+
+    // The top-level implies list (CO 17.1; plan call 17): condition ids, none twice. That each resolves, is depth 1 and is
+    // no core id is the rules context's (cross-record).
+    private static ImmutableArray<string> Implies(ContentFile file, string field, string?[]? items)
+    {
+        if (items is null)
+        {
+            return ImmutableArray<string>.Empty;
+        }
+
+        var ids = ImmutableArray.CreateBuilder<string>(items.Length);
+        for (int k = 0; k < items.Length; k++)
+        {
+            string at = Item(field, k);
+            string id = Id(file, at, items[k]).Value;
+            if (ids.IndexOf(id, 0, ids.Count, StringComparer.Ordinal) >= 0)
+            {
+                throw new ContentLoadException(file.Name, at, $"\"{id}\" appears twice.");
+            }
+
+            ids.Add(id);
+        }
+
+        return ids.MoveToImmutable();
+    }
+
+    // The relations list (CO 9.1; plan call 17), each tagged by kind, in file order; no two of one kind and partner.
+    private static ImmutableArray<Relation> ReadRelations(ContentFile file, string field, string self, RelationDto?[]? items)
+    {
+        if (items is null)
+        {
+            return ImmutableArray<Relation>.Empty;
+        }
+
+        var relations = ImmutableArray.CreateBuilder<Relation>(items.Length);
+        for (int j = 0; j < items.Length; j++)
+        {
+            string at = Item(field, j);
+            var relation = ReadRelation(file, at, self, Need(file, at, items[j]));
+            for (int i = 0; i < j; i++)
+            {
+                if (relations[i].Kind == relation.Kind && Equals(Partner(relations[i]), Partner(relation)))
+                {
+                    throw new ContentLoadException(
+                        file.Name, at, "a relation of this kind and partner appears twice; two relations of one record never cover the same pair (CO 20.1).");
+                }
+            }
+
+            relations.Add(relation);
+        }
+
+        return relations.MoveToImmutable();
+    }
+
+    // What a relation pairs its record with: the applied, cancelling or transforming condition, or the selector.
+    private static object Partner(Relation relation) => relation switch
+    {
+        Relation.OnApply r => r.Apply,
+        Relation.OnEnd r => r.Apply,
+        Relation.Cancel r => r.With,
+        Relation.Override r => r.Target,
+        Relation.Suppress r => r.Target,
+        Relation.Blocks r => r.Target,
+        Relation.Transform r => r.By,
+        _ => throw new ArgumentOutOfRangeException(nameof(relation)),
+    };
+
+    private static Relation ReadRelation(ContentFile file, string at, string self, RelationDto r)
+    {
+        string kindAt = Member(at, "kind");
+        if (string.Equals(RuleString(file, kindAt, r.Kind), "implies", StringComparison.Ordinal))
+        {
+            throw new ContentLoadException(file.Name, kindAt, "implies is not a relation kind; use the record's top-level implies list (CO 17.1).");
+        }
+
+        var kind = ParseLowerEnum<RelationKind>(file, kindAt, r.Kind);
+        OnlyKindFields(file, at, r, kind);
+        switch (kind)
+        {
+            case RelationKind.OnApply:
+                return new Relation.OnApply(
+                    Id(file, Member(at, "apply"), r.Apply).Value,
+                    r.To is null ? RelationTo.Holder : ParseLowerEnum<RelationTo>(file, Member(at, "to"), r.To),
+                    OverrideTerms(file, Member(at, "duration"), r.Duration),
+                    r.Value);
+            case RelationKind.OnEnd:
+                if ((r.Reasons is null) == (r.Except is null))
+                {
+                    throw new ContentLoadException(file.Name, at, "an onEnd has exactly one of reasons or except.");
+                }
+
+                bool except = r.Except is not null;
+                return new Relation.OnEnd(
+                    Id(file, Member(at, "apply"), r.Apply).Value,
+                    Reasons(file, Member(at, except ? "except" : "reasons"), except ? r.Except! : r.Reasons!),
+                    except,
+                    OverrideTerms(file, Member(at, "duration"), r.Duration),
+                    r.Value);
+            case RelationKind.Cancel:
+                string withAt = Member(at, "with");
+                string with = Id(file, withAt, r.With).Value;
+                return string.Equals(with, self, StringComparison.Ordinal)
+                    ? throw new ContentLoadException(file.Name, withAt, "nothing cancels itself (CO 9.1).")
+                    : new Relation.Cancel(with);
+            case RelationKind.Override:
+                return new Relation.Override(Selector(file, Member(at, "target"), r.Target, all: false));
+            case RelationKind.Suppress:
+                return new Relation.Suppress(Selector(file, Member(at, "target"), r.Target, all: true), Parts(file, Member(at, "parts"), r.Parts));
+            case RelationKind.Blocks:
+                return new Relation.Blocks(Selector(file, Member(at, "target"), r.Target, all: false));
+            default:
+                string by = By(file, Member(at, "by"), Need(file, Member(at, "by"), r.By));
+                string into = Id(file, Member(at, "into"), r.Into).Value;
+                string fallbackAt = Member(at, "fallback");
+                if (r.Fallback is null)
+                {
+                    throw new ContentLoadException(file.Name, fallbackAt, "a transform needs a fallback: a condition id or \"none\" (CO 20.1).");
+                }
+
+                string fallback = string.Equals(r.Fallback, Relation.NoFallback, StringComparison.Ordinal)
+                    ? Relation.NoFallback
+                    : Id(file, fallbackAt, r.Fallback).Value;
+                return new Relation.Transform(by, into, fallback, r.Consumes ?? true);
+        }
+    }
+
+    // Each kind reads only its own fields; a field of another kind is refused at its path.
+    private static void OnlyKindFields(ContentFile file, string at, RelationDto r, RelationKind kind)
+    {
+        (string Name, bool Present, RelationKind[] Kinds)[] fields =
+        [
+            ("apply", r.Apply is not null, [RelationKind.OnApply, RelationKind.OnEnd]),
+            ("to", r.To is not null, [RelationKind.OnApply]),
+            ("duration", r.Duration is not null, [RelationKind.OnApply, RelationKind.OnEnd]),
+            ("value", r.Value is not null, [RelationKind.OnApply, RelationKind.OnEnd]),
+            ("reasons", r.Reasons is not null, [RelationKind.OnEnd]),
+            ("except", r.Except is not null, [RelationKind.OnEnd]),
+            ("with", r.With is not null, [RelationKind.Cancel]),
+            ("target", r.Target is not null, [RelationKind.Override, RelationKind.Suppress, RelationKind.Blocks]),
+            ("parts", r.Parts is not null, [RelationKind.Suppress]),
+            ("by", r.By is not null, [RelationKind.Transform]),
+            ("into", r.Into is not null, [RelationKind.Transform]),
+            ("fallback", r.Fallback is not null, [RelationKind.Transform]),
+            ("consumes", r.Consumes is not null, [RelationKind.Transform]),
+        ];
+        foreach (var (name, present, kinds) in fields)
+        {
+            if (present && Array.IndexOf(kinds, kind) < 0)
+            {
+                string written = char.ToLowerInvariant(kind.ToString()[0]) + kind.ToString().Substring(1);
+                throw new ContentLoadException(file.Name, Member(at, name), $"a {written} relation has no {name}.");
+            }
+        }
+    }
+
+    // A target: exactly one of condition, tag and all (all written true, and in suppress only).
+    private static ConditionSelector Selector(ContentFile file, string at, SelectorDto? dto, bool all)
+    {
+        var t = Need(file, at, dto);
+        int keys = (t.Condition is null ? 0 : 1) + (t.Tag is null ? 0 : 1) + (t.All is null ? 0 : 1);
+        if (keys != 1)
+        {
+            throw new ContentLoadException(file.Name, at, $"a target has exactly one of condition, tag and all; this one has {keys}.");
+        }
+
+        if (t.All is { } every)
+        {
+            string allAt = Member(at, "all");
+            Flag(file, allAt, every);
+            return all
+                ? new ConditionSelector(null, null, true)
+                : throw new ContentLoadException(file.Name, allAt, "all is a suppress target only (plan call 17).");
+        }
+
+        return t.Condition is not null
+            ? new ConditionSelector(Id(file, Member(at, "condition"), t.Condition).Value, null, false)
+            : new ConditionSelector(null, RuleString(file, Member(at, "tag"), t.Tag), false);
+    }
+
+    // A suppress's parts: tick, modifiers and triggers, none twice; absent: all three. Cures are M2.
+    private static ImmutableArray<SuppressPart> Parts(ContentFile file, string field, string?[]? items)
+    {
+        if (items is null)
+        {
+            return [SuppressPart.Tick, SuppressPart.Modifiers, SuppressPart.Triggers];
+        }
+
+        if (items.Length == 0)
+        {
+            throw new ContentLoadException(file.Name, field, "parts lists at least one part; leave it out for all three.");
+        }
+
+        var parts = ImmutableArray.CreateBuilder<SuppressPart>(items.Length);
+        for (int k = 0; k < items.Length; k++)
+        {
+            string at = Item(field, k);
+            if (string.Equals(RuleString(file, at, items[k]), "cures", StringComparison.Ordinal))
+            {
+                throw new ContentLoadException(file.Name, at, "suppressing cures arrives with M2.");
+            }
+
+            var part = ParseLowerEnum<SuppressPart>(file, at, items[k]);
+            if (parts.Contains(part))
+            {
+                throw new ContentLoadException(file.Name, at, "the part appears twice.");
+            }
+
+            parts.Add(part);
+        }
+
+        return parts.MoveToImmutable();
+    }
+
+    // An onEnd's reasons or except list: ConditionEndReason names, lower camel, none twice, at least one; never
+    // transformed (a consumed source fires no onEnd, CO 9.1) or combatStart (the combat-start step is no pipeline window).
+    private static ImmutableArray<ConditionEndReason> Reasons(ContentFile file, string field, string?[] items)
+    {
+        if (items.Length == 0)
+        {
+            throw new ContentLoadException(file.Name, field, "the list names at least one end reason.");
+        }
+
+        var reasons = ImmutableArray.CreateBuilder<ConditionEndReason>(items.Length);
+        for (int k = 0; k < items.Length; k++)
+        {
+            string at = Item(field, k);
+            var reason = ParseLowerEnum<ConditionEndReason>(file, at, items[k]);
+            string? refused = reason switch
+            {
+                ConditionEndReason.Transformed => "transformed is never an onEnd reason: a consumed transform source fires no onEnd (CO 9.1).",
+                ConditionEndReason.CombatStart => "combatStart is never an onEnd reason: the combat-start step is no pipeline window (plan call 17).",
+                _ => null,
+            };
+            if (refused is not null)
+            {
+                throw new ContentLoadException(file.Name, at, refused);
+            }
+
+            if (reasons.Contains(reason))
+            {
+                throw new ContentLoadException(file.Name, at, "the reason appears twice.");
+            }
+
+            reasons.Add(reason);
+        }
+
+        return reasons.MoveToImmutable();
+    }
+
+    // A transform's by: {condition} only. A damage type is M2 (owner ruling 2); an ability property waits for properties.
+    private static string By(ContentFile file, string at, ByDto by)
+    {
+        if (by.DamageType.ValueKind != JsonValueKind.Undefined)
+        {
+            throw new ContentLoadException(file.Name, Member(at, "damageType"), "damage-triggered transforms arrive with M2 (owner ruling 2).");
+        }
+
+        if (by.Property.ValueKind != JsonValueKind.Undefined)
+        {
+            throw new ContentLoadException(file.Name, Member(at, "property"), "abilities have no properties yet; a transform is by a condition.");
+        }
+
+        return Id(file, Member(at, "condition"), by.Condition).Value;
+    }
+
+    // An application-level duration override (CO 17.1): at least one term, each of a good shape. Its band is checked
+    // against the applied condition by the rules context, as Conditions.Insert checks one at insert.
+    private static ImmutableArray<DurationTerm>? OverrideTerms(ContentFile file, string field, TermDto?[]? items)
+    {
+        if (items is null)
+        {
+            return null;
+        }
+
+        return items.Length == 0
+            ? throw new ContentLoadException(file.Name, field, "a duration override has at least one term; leave it out for the record's own.")
+            : Terms(file, field, items);
     }
 
     private static void Reserved(ContentFile file, string at, string name, JsonElement value, string problem)
@@ -299,15 +648,50 @@ public sealed class ConditionsKind : ContentKind
         [JsonPropertyName("modifiers")] public EffectsKind.ModifierDto?[]? Modifiers { get; set; }
         [JsonPropertyName("triggers")] public EffectsKind.TriggerDto?[]? Triggers { get; set; }
 
+        [JsonPropertyName("implies")] public string?[]? Implies { get; set; }
+        [JsonPropertyName("relations")] public RelationDto?[]? Relations { get; set; }
+
         // Reserved: any value, null included, is refused, so each key is captured whatever it holds.
-        [JsonPropertyName("relations")] public JsonElement Relations { get; set; }
-        [JsonPropertyName("implies")] public JsonElement Implies { get; set; }
         [JsonPropertyName("ai")] public JsonElement Ai { get; set; }
         [JsonPropertyName("controlRank")] public JsonElement ControlRank { get; set; }
         [JsonPropertyName("boss")] public JsonElement Boss { get; set; }
         [JsonPropertyName("display")] public JsonElement Display { get; set; }
         [JsonPropertyName("extraSave")] public JsonElement ExtraSave { get; set; }
         [JsonPropertyName("effects")] public JsonElement Effects { get; set; }
+    }
+
+    private sealed class RelationDto
+    {
+        [JsonPropertyName("kind")] public string? Kind { get; set; }
+        [JsonPropertyName("apply")] public string? Apply { get; set; }
+        [JsonPropertyName("to")] public string? To { get; set; }
+        [JsonPropertyName("duration")] public TermDto?[]? Duration { get; set; }
+        [JsonPropertyName("value")] public int? Value { get; set; }
+        [JsonPropertyName("reasons")] public string?[]? Reasons { get; set; }
+        [JsonPropertyName("except")] public string?[]? Except { get; set; }
+        [JsonPropertyName("with")] public string? With { get; set; }
+        [JsonPropertyName("target")] public SelectorDto? Target { get; set; }
+        [JsonPropertyName("parts")] public string?[]? Parts { get; set; }
+        [JsonPropertyName("by")] public ByDto? By { get; set; }
+        [JsonPropertyName("into")] public string? Into { get; set; }
+        [JsonPropertyName("fallback")] public string? Fallback { get; set; }
+        [JsonPropertyName("consumes")] public bool? Consumes { get; set; }
+    }
+
+    private sealed class SelectorDto
+    {
+        [JsonPropertyName("condition")] public string? Condition { get; set; }
+        [JsonPropertyName("tag")] public string? Tag { get; set; }
+        [JsonPropertyName("all")] public bool? All { get; set; }
+    }
+
+    private sealed class ByDto
+    {
+        [JsonPropertyName("condition")] public string? Condition { get; set; }
+
+        // Refused (owner ruling 2; plan call 17): captured whatever they hold.
+        [JsonPropertyName("damageType")] public JsonElement DamageType { get; set; }
+        [JsonPropertyName("property")] public JsonElement Property { get; set; }
     }
 
     private sealed class DeniesDto
@@ -397,8 +781,10 @@ internal readonly record struct ConditionProblem(string Field, string Message);
 
 /// <summary>
 /// The condition rules that do not depend on the JSON layout (M1-12a plan calls 4 and 6), shared by the loader and
-/// <see cref="Conditions.Insert"/>'s duration override: the structure of a term list, the term and intensity agreement,
-/// the <c>combatOnly</c> rule for repeat saves, the CO 5.3 bands for a side, and the CO 5.5 out-of-combat limit.
+/// <see cref="Conditions.Insert"/>'s duration override: the <c>denies</c> and <c>turnPartGroup</c> agreement (M1-12b
+/// plan call 13), the structure of a term list, the term and intensity agreement,
+/// the <c>combatOnly</c> rule for repeat saves, the CO 5.3 bands for a side, the CO 5.5 out-of-combat limit, and a hard
+/// record's <c>boss.downgrade</c> (M1-12b plan call 16).
 /// Paths are built from the given list path: a term's key is <c>list[k].key</c>, its fields <c>list[k].key.field</c>,
 /// and a fallback <c>list[k].charges.fallback.key</c>.
 /// </summary>
@@ -408,9 +794,12 @@ internal static class ConditionRules
     public const int OutOfCombatLimit = 20;
 
     /// <summary>
-    /// Every rule of a record: a harmful condition has a duration; a tick is harmful; the intensity's caps fit its kind;
+    /// Every rule of a record: a harmful condition has a duration; a tick is harmful; <c>oneOf</c> stands alone, only a
+    /// hard condition denies both turn parts, and <c>turnPartGroup</c> is set exactly on a harmful major that denies a
+    /// turn part; the intensity's caps fit its kind;
     /// each list's structure, agreement and <c>combatOnly</c> rule; the duration within the enemy-facing CO 5.3 band and
-    /// the out-of-combat list within CO 5.5. <paramref name="at"/> is the record's path.
+    /// the out-of-combat list within CO 5.5; then a hard record's downgrade, on it alone. <paramref name="at"/> is the
+    /// record's path.
     /// </summary>
     public static ConditionProblem? CheckRecord(ConditionDefinition d, string at)
     {
@@ -426,11 +815,32 @@ internal static class ConditionRules
             return new(Member(at, "tick"), "a tick deals damage; only a harmful condition ticks.");
         }
 
-        return CheckIntensity(d.Intensity, Member(at, "intensity"))
+        return CheckDenies(d, at)
+            ?? CheckIntensity(d.Intensity, Member(at, "intensity"))
             ?? CheckTerms(d, d.Duration, duration, at)
             ?? CheckTerms(d, d.OutOfCombat, outOfCombat, at)
             ?? CheckBand(d, d.Duration, duration, at, partyFacing: false)
-            ?? CheckOutOfCombat(d, d.OutOfCombat, outOfCombat);
+            ?? CheckOutOfCombat(d, d.OutOfCombat, outOfCombat)
+            ?? CheckDowngrade(d, at);
+    }
+
+    // M1-12b plan call 16 (CO 7.1, 12.3): a hard record names exactly one downgrade, an engineState one excepted, and no
+    // other record names any. Checked after the duration and the bands, so their refusals keep their paths. That the
+    // downgrade names a non-hard condition is the rules context's (cross-record).
+    private static ConditionProblem? CheckDowngrade(ConditionDefinition d, string at)
+    {
+        string field = Member(Member(at, "boss"), "downgrade");
+        if (d.IsHard && d.Downgrade is null && !d.HasTag(Conditions.EngineStateTag))
+        {
+            return new(field, "a hard condition needs a boss.downgrade, a non-hard condition id or \"none\": what it becomes on an Unyielding holder (CO 12.3).");
+        }
+
+        if (!d.IsHard && d.Downgrade is not null)
+        {
+            return new(field, "only a hard condition has a boss.downgrade (CO 12.3).");
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -498,6 +908,59 @@ internal static class ConditionRules
         }
 
         return null;
+    }
+
+    // CO 7.1 / 7.2 (M1-12b plan call 13): oneOf stands alone; only a hard condition denies both turn parts; a turn-part
+    // major (turnPartGroup) is exactly a harmful major that denies something.
+    private static ConditionProblem? CheckDenies(ConditionDefinition d, string at)
+    {
+        string denies = Member(at, "denies");
+        string group = Member(Member(at, "flags"), "turnPartGroup");
+        var x = d.Denies;
+        if (x.OneOf && (x.Action || x.Bonus))
+        {
+            return new(Member(denies, "oneOf"), "oneOf denies whichever turn part is left; it is not combined with action or bonus.");
+        }
+
+        if (x.Action && x.Bonus && !d.IsHard)
+        {
+            return new(denies, "only a hard condition denies both the action and the bonus action (CO 7.1); a lockout is built from parts.");
+        }
+
+        bool deniesAny = x.Action || x.Bonus || x.OneOf;
+        bool harmfulMajor = d.Polarity == ConditionPolarity.Harmful && d.Tier == ConditionTier.Major;
+        if (d.Flags.TurnPartGroup && !(harmfulMajor && deniesAny))
+        {
+            return new(group, "turnPartGroup marks a turn-part major: a harmful major condition that denies a turn part (CO 7.2).");
+        }
+
+        if (harmfulMajor && deniesAny && !d.Flags.TurnPartGroup)
+        {
+            return new(group, "a harmful major condition that denies a turn part is a turn-part major and needs turnPartGroup (CO 7.2).");
+        }
+
+        // CO 7.1 / 20.1 (plan call 17): a lingering condition denies no turn part.
+        if (deniesAny && (Lingering(d.Duration) || Lingering(d.OutOfCombat)))
+        {
+            return new(denies, "a lingering condition (untilRest, untilCamp) denies no turn part (CO 7.1).");
+        }
+
+        return null;
+    }
+
+    // An untilRest or untilCamp term, a charges fallback included.
+    private static bool Lingering(ImmutableArray<DurationTerm> terms)
+    {
+        foreach (var term in terms)
+        {
+            if (term is DurationTerm.UntilRest or DurationTerm.UntilCamp
+                or DurationTerm.Charges { Fallback: DurationTerm.UntilRest or DurationTerm.UntilCamp })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static ConditionProblem? CheckIntensity(Intensity i, string at)
