@@ -269,6 +269,8 @@ public class RelationQueryTests
     [InlineData(A + """ "relations": [{"kind": "onApply", "apply": "test.h"}]}""", "$.conditions[0].relations[0].apply", "hard")]
     // Two records may not suppress each other.
     [InlineData(A + """ "relations": [{"kind": "suppress", "target": {"condition": "test.s"}}]}""", "$.conditions[0].relations[0].target", "each other")]
+    // A transform fallback names no hard condition (final-review fix F9).
+    [InlineData(A + """ "relations": [{"kind": "transform", "by": {"condition": "test.x"}, "into": "test.x", "fallback": "test.h"}]}""", "$.conditions[0].relations[0].fallback", "hard")]
     // An application-level override is checked against the band, as at insert.
     [InlineData(A + """ "relations": [{"kind": "onApply", "apply": "test.x", "duration": [{"turns": 4}]}]}""", "$.conditions[0].relations[0].duration[0].turns", "at most 3 turns")]
     [InlineData(A + """ "relations": [{"kind": "onEnd", "reasons": ["expired"], "apply": "test.x", "value": 2}]}""", "$.conditions[0].relations[0].value", "1 to 1")]
@@ -277,6 +279,22 @@ public class RelationQueryTests
         var ex = Assert.Throws<ContentLoadException>(() => RulesContext.Create(Load(EffectRecords, [record, X, H, I, E, C, S])));
         Assert.Equal((File, path), (ex.File, ex.Field));
         Assert.Contains(problem, ex.Message);
+    }
+
+    [Fact]
+    public void Two_hard_all_suppressors_load_since_they_are_never_held_together()
+    {
+        // Final-review fix F8 (CO 19's Petrified and Banished): each suppress {all} matches the other, but both are hard,
+        // so exclusivity (CO 6.6) never lets one holder hold both.
+        const string Petrify = """{"id": "test.petrify", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 1}], "boss": {"downgrade": "none"}, "relations": [{"kind": "suppress", "target": {"all": true}}]}""";
+        const string Banish = """{"id": "test.banish", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 1}], "boss": {"downgrade": "none"}, "relations": [{"kind": "suppress", "target": {"all": true}}]}""";
+        var rules = RulesContext.Create(Load(EffectRecords, [Petrify, Banish]));
+        Assert.True(rules.Condition("test.petrify").IsHard && rules.Condition("test.banish").IsHard);
+
+        // A non-hard all-suppressor beside a hard one is still refused: the two can be held together.
+        const string Hush = """{"id": "test.hush", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "relations": [{"kind": "suppress", "target": {"all": true}}]}""";
+        var ex = Assert.Throws<ContentLoadException>(() => RulesContext.Create(Load(EffectRecords, [Petrify, Hush])));
+        Assert.Contains("each other", ex.Message);
     }
 
     [Fact]

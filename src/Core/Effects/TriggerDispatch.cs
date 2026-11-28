@@ -26,9 +26,16 @@ namespace Dungeon.Core.Effects;
 /// Event-driven ends (M1-12b plan call 11): per queued event and rule event, the subject's condition instances with a
 /// <c>charges</c> or <c>trigger</c> term on that event (a <c>charges</c> fallback included) are taken before the
 /// firings; after them, each still alive, in seq order, ends with <see cref="Conditions.ConditionEndReason.Triggered"/>
-/// (a trigger term) or spends a charge, ending with <see cref="Conditions.ConditionEndReason.Consumed"/> at 0. An
-/// instance whose own <see cref="ConditionApplied"/> is queued at or after the event does not answer it (the birth
-/// rule). The ends' events join the queue; ends are not firings and do not count against the bound.
+/// (a trigger term) or spends a charge, ending with <see cref="Conditions.ConditionEndReason.Consumed"/> at 0. The birth
+/// rule (the final-review fix F6): an instance's birth is the first <see cref="ConditionApplied"/> in the queue with its
+/// seq, whatever its <c>New</c> (a CO 6.3 replacement's fresh seq included), and it answers only events queued after
+/// it; nor does it ever answer a <see cref="ConditionApplied"/> of its own seq (a raise keeps the seq). An instance with
+/// no <see cref="ConditionApplied"/> in the queue answers every event. The ends' events join the queue; ends are not
+/// firings and do not count against the bound.
+/// </para>
+/// <para>
+/// Suppression (M1-12b plan call 18) is read when the due list is built and again before each firing (F7): a firing
+/// whose condition instance an earlier firing suppressed is skipped, uncounted.
 /// </para>
 /// </summary>
 internal static class TriggerDispatch
@@ -80,6 +87,12 @@ internal static class TriggerDispatch
                         continue;
                     }
 
+                    // F7: an earlier firing may have suppressed it (plan call 18); skipped, uncounted.
+                    if (instance.Condition is not null && Relations.Suppressed(rules, state, instance, SuppressPart.Triggers))
+                    {
+                        continue;
+                    }
+
                     if (firings == Effects.MaxTriggerFirings)
                     {
                         throw new TriggerLoopException(i, firings);
@@ -98,15 +111,15 @@ internal static class TriggerDispatch
     }
 
     // The seqs, in seq order, of the subject's condition instances with a charges or trigger term on eventId (a charges
-    // fallback included) that answer the queued event at index `at`: not one whose own ConditionApplied is queued at or
-    // after it (the birth rule). A suppressed instance's terms count too: suppression never stops countdowns (CO 8).
+    // fallback included) that answer the queued event at index `at` (the birth rule, Unborn). A suppressed instance's
+    // terms count too: suppression never stops countdowns (CO 8).
     private static List<long> EventEnds(GameState state, List<GameEvent> queue, int at, string eventId, UnitId subject)
     {
         var ending = new List<long>();
         foreach (var instance in state.Effects)
         {
             if (instance.Holder == subject && instance.Condition is { } c
-                && EndOn(c.Terms, eventId) is not null && !BornAtOrAfter(queue, at, instance.Seq))
+                && EndOn(c.Terms, eventId) is not null && !Unborn(queue, at, instance.Seq))
             {
                 ending.Add(instance.Seq);
             }
@@ -140,14 +153,22 @@ internal static class TriggerDispatch
     private static bool IsTrigger(DurationTerm term, string eventId) =>
         term is DurationTerm.TriggerEnd trigger && string.Equals(trigger.Event, eventId, StringComparison.Ordinal);
 
-    // True if the instance's own ConditionApplied (a new instance's) sits in the queue at index `at` or later.
-    private static bool BornAtOrAfter(List<GameEvent> queue, int at, long seq)
+    // The birth rule (final-review fix F6): true when the instance `seq` does not answer the queued event at index `at`:
+    // its birth, the first ConditionApplied in the queue with its seq whatever its New (a CO 6.3 replacement's fresh seq
+    // emits New: false), sits at `at` or later; or the event is a ConditionApplied of its own seq (a raise keeps the
+    // seq). With no ConditionApplied of its seq in the queue it answers every event.
+    private static bool Unborn(List<GameEvent> queue, int at, long seq)
     {
-        for (int j = at; j < queue.Count; j++)
+        if (queue[at] is ConditionApplied own && own.Seq == seq)
         {
-            if (queue[j] is ConditionApplied { New: true } applied && applied.Seq == seq)
+            return true;
+        }
+
+        for (int j = 0; j < queue.Count; j++)
+        {
+            if (queue[j] is ConditionApplied applied && applied.Seq == seq)
             {
-                return true;
+                return j >= at;
             }
         }
 

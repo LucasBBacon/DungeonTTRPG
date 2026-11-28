@@ -66,6 +66,13 @@ internal static class Guards
     /// application's source (owner ruling 4): a present source unit gives its faction and rank; a gone one the
     /// application's <see cref="ConditionApplication.SourceFaction"/> (none: hostile) and rank
     /// <see cref="UnitRank.Standard"/>; no source unit is the environment, hostile to everyone and of no rank.
+    /// <para>
+    /// The final-review fixes: <paramref name="excluded"/> is a pending transform source, left out of the lockout set
+    /// (F5); a refresh that would replace a marked-hard instance of the same condition is hard-like too, and that
+    /// instance is not counted as the holder's other hard control (F4, <see cref="Conditions.RefreshesMarked"/>); an
+    /// application with <see cref="ConditionApplication.PendingSteeled"/> meets guard 1 as on a Steeled holder (F3);
+    /// <paramref name="skip"/> names one guard not to run (the post-step-8 run skips composure: F1).
+    /// </para>
     /// </summary>
     internal static ConditionResistReason? Check(
         RulesContext rules,
@@ -73,7 +80,9 @@ internal static class Guards
         ConditionApplication app,
         ConditionDefinition d,
         ImmutableArray<DurationTerm> terms,
-        Guard last = Guard.SourceGone)
+        Guard last = Guard.SourceGone,
+        long? excluded = null,
+        Guard? skip = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -81,8 +90,9 @@ internal static class Guards
         ArgumentNullException.ThrowIfNull(d);
         var holder = s.FindUnit(app.Target)
             ?? throw new ArgumentException($"Target unit {app.Target.Value} is not in the state.", nameof(app));
-        bool completes = CompletesLockout(rules, s, app.Target, d);
-        bool hardLike = d.IsHard || completes;
+        bool completes = CompletesLockout(rules, s, app.Target, d, excluded);
+        long? refreshed = Conditions.RefreshesMarked(s, app, d, terms);
+        bool hardLike = d.IsHard || completes || refreshed is not null;
         bool party = holder.Faction == Faction.Party;
         bool unyielding = Holds(s, app.Target, Conditions.UnyieldingId);
 
@@ -99,10 +109,15 @@ internal static class Guards
 
         for (var guard = Guard.Steeled; guard <= last; guard++)
         {
+            if (guard == skip)
+            {
+                continue;
+            }
+
             ConditionResistReason? stop = guard switch
             {
-                Guard.Steeled when hardLike && Holds(s, app.Target, Conditions.SteeledId) => ConditionResistReason.Steeled,
-                Guard.Exclusivity when hardLike && HoldsControl(rules, s, app.Target) => ConditionResistReason.AlreadyControlled,
+                Guard.Steeled when hardLike && (app.PendingSteeled || Holds(s, app.Target, Conditions.SteeledId)) => ConditionResistReason.Steeled,
+                Guard.Exclusivity when hardLike && HoldsControl(rules, s, app.Target, refreshed) => ConditionResistReason.AlreadyControlled,
                 Guard.DepthGate when party && hardLike && hostile && DepthGateBlocks(s.Floor, rank) => ConditionResistReason.DepthGate,
                 // The terms in force: a duration override (a relation's, Task 8), else the record's in-combat duration.
                 Guard.PartyFacing when party
@@ -140,8 +155,10 @@ internal static class Guards
     /// every live instance counts. It completes when the set denies both the action and the bonus action
     /// (<see cref="Denies.Action"/>, <see cref="Denies.Bonus"/>; <see cref="Denies.OneOf"/> never counts) and the set
     /// without the incoming instance does not. A hard <paramref name="incoming"/> never completes one: it is hard already.
+    /// <paramref name="excluded"/>, a pending transform source that step 9 consumes, is not in the set (final-review fix
+    /// F5).
     /// </summary>
-    internal static bool CompletesLockout(RulesContext rules, GameState s, UnitId holder, ConditionDefinition incoming)
+    internal static bool CompletesLockout(RulesContext rules, GameState s, UnitId holder, ConditionDefinition incoming, long? excluded = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -155,7 +172,7 @@ internal static class Guards
         bool bonus = false;
         foreach (var e in s.Effects)
         {
-            if (e.Holder != holder || e.Condition is null)
+            if (e.Holder != holder || e.Condition is null || e.Seq == excluded)
             {
                 continue;
             }
@@ -173,15 +190,16 @@ internal static class Guards
 
     /// <summary>
     /// True when <paramref name="unit"/> holds hard control (CO 6.6): a hard or marked-hard instance
-    /// (<see cref="IsHardLike"/>), or an <see cref="Conditions.EngineStateTag"/> one such as Surprised.
+    /// (<see cref="IsHardLike"/>), or an <see cref="Conditions.EngineStateTag"/> one such as Surprised. The instance
+    /// <paramref name="except"/> (one a refresh would replace: final-review fix F4) is not counted.
     /// </summary>
-    internal static bool HoldsControl(RulesContext rules, GameState s, UnitId unit)
+    internal static bool HoldsControl(RulesContext rules, GameState s, UnitId unit, long? except = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         foreach (var e in s.Effects)
         {
-            if (e.Holder == unit && e.Condition is not null)
+            if (e.Holder == unit && e.Condition is not null && e.Seq != except)
             {
                 var (d, c) = Conditions.Read(rules, e);
                 if (IsHardLike(d, c) || d.HasTag(Conditions.EngineStateTag))

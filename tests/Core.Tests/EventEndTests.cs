@@ -43,8 +43,24 @@ public class EventEndTests
     /// <summary>A token, <c>charges:1 {on: unitMoved, fallback: turns:3}</c>; a <c>unitMoved</c> trigger (holder) runs test.mark.</summary>
     private const string Payoff = "test.ev.payoff";
 
+    /// <summary>A token, <c>charges:1 {on: conditionApplied, fallback: turns:2}</c> (final-review fix F6).</summary>
+    private const string Greeted = "test.ev.greeted";
+
+    /// <summary>Minor, <c>turns:3</c>; a priority-0 <c>unitMoved</c> trigger (holder) applies <see cref="Hush"/> to its holder.</summary>
+    private const string Husher = "test.ev.husher";
+
+    /// <summary>Minor, <c>turns:3</c>; suppresses <see cref="Chatter"/>'s triggers.</summary>
+    private const string Hush = "test.ev.hush";
+
+    /// <summary>Minor, <c>turns:3</c>; a priority-1 <c>unitMoved</c> trigger (holder) runs test.mark.</summary>
+    private const string Chatter = "test.ev.chatter";
+
     private static readonly string[] ExtraConditions =
     [
+        $$$$"""{"id": "{{{{Greeted}}}}", "polarity": "token", "intensity": {"kind": "charges"}, "duration": [{"charges": {"count": 1, "on": "conditionApplied", "fallback": {"turns": 2}}}]}""",
+        $$"""{"id": "{{Husher}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "triggers": [{"on": "unitMoved", "scope": "holder", "priority": 0, "do": [{"applyEffect": "{{Hush}}", "to": "holder"}]}]}""",
+        $$"""{"id": "{{Hush}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "relations": [{"kind": "suppress", "target": {"condition": "{{Chatter}}"}, "parts": ["triggers"]}]}""",
+        $$"""{"id": "{{Chatter}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "triggers": [{"on": "unitMoved", "scope": "holder", "priority": 1, "do": [{"hook": "test.mark"}]}]}""",
         $$"""{"id": "{{Ender}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "triggers": [{"on": "conditionEnded", "scope": "holder", "do": [{"hook": "test.mark"}]}]}""",
         $$"""{"id": "{{Greeter}}", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 3}], "triggers": [{"on": "conditionApplied", "scope": "holder", "do": [{"hook": "test.mark"}]}]}""",
         $$$$"""{"id": "{{{{Payoff}}}}", "polarity": "token", "intensity": {"kind": "charges"}, "duration": [{"charges": {"count": 1, "on": "unitMoved", "fallback": {"turns": 3}}}], "triggers": [{"on": "unitMoved", "scope": "holder", "do": [{"hook": "test.mark"}]}]}""",
@@ -345,6 +361,89 @@ public class EventEndTests
         var (spent, spentEvents) = Dispatch(s, born, Moved(s, E3));
         Assert.Equal([born, Moved(s, E3), new ConditionEnded(token, Token, E3, ConditionEndReason.Consumed)], spentEvents.ToArray());
         Assert.Empty(spent.Effects);
+    }
+
+    // --- The birth rule recognises replacements (final-review fix F6) ---
+
+    [Fact]
+    public void A_refreshed_conditionApplied_token_keeps_its_charge_on_its_own_refresh()
+    {
+        var s = Insert(Units(), Greeted, E3, P1).Next;
+
+        // A refresh with a later fallback replaces it under CO 6.3: a fresh seq, ConditionApplied with New: false.
+        long fresh = s.NextEffectSeq;
+        var refresh = new ConditionApplication(
+            Greeted, E3, new EffectSource(P1), ConditionEntry.SkillAction,
+            Duration: [new DurationTerm.Charges(1, "conditionApplied", new DurationTerm.Turns(3))]);
+        var (applied, refreshed) = Conditions.Apply(EventRules, s, refresh);
+        Assert.Equal([new ConditionApplied(fresh, Greeted, E3, new EffectSource(P1), 1, false)], applied.ToArray());
+
+        var (next, events) = Dispatch(refreshed, [.. applied]);
+        Assert.Equal(applied.ToArray(), events.ToArray());
+        Assert.Equal(1, Assert.Single(next.Effects, e => e.Seq == fresh).Condition!.Charges);
+    }
+
+    [Fact]
+    public void A_refresh_after_an_earlier_unitMoved_keeps_its_unitMoved_charge()
+    {
+        // The held token has counted a turn, so a fresh one (fallback turns:3) ends later and replaces it.
+        var s = Insert(Units(), Token, E3, P1).Next;
+        var held = Assert.Single(s.Effects);
+        s = s with { Effects = [held with { Condition = held.Condition! with { TurnsCounted = 1 } }] };
+        long fresh = s.NextEffectSeq;
+        var (applied, refreshed) = Conditions.Apply(
+            EventRules, s, new ConditionApplication(Token, E3, new EffectSource(P1), ConditionEntry.SkillAction));
+        var replaced = Assert.Single(applied);
+        Assert.Equal(new ConditionApplied(fresh, Token, E3, new EffectSource(P1), 1, false), replaced);
+
+        // As an ability whose push moved the target before it refreshed the token: the move does not spend the charge.
+        var (kept, keptEvents) = Dispatch(refreshed, Moved(s, E3), replaced);
+        Assert.Equal([Moved(s, E3), replaced], keptEvents.ToArray());
+        Assert.Equal(1, Assert.Single(kept.Effects).Condition!.Charges);
+
+        // An event queued after it spends the charge.
+        var (spent, spentEvents) = Dispatch(refreshed, replaced, Moved(s, E3));
+        Assert.Equal([replaced, Moved(s, E3), new ConditionEnded(fresh, Token, E3, ConditionEndReason.Consumed)], spentEvents.ToArray());
+        Assert.Empty(spent.Effects);
+    }
+
+    [Fact]
+    public void A_raise_is_never_answered_by_the_instance_it_raised()
+    {
+        // A raise keeps the seq and emits ConditionApplied with New: false. Born and raised in one command, the token
+        // answers neither event; a later conditionApplied on its holder spends the charge.
+        var (applied, s) = Insert(Units(), Greeted, E3, P1);
+        var born = Assert.IsType<ConditionApplied>(Assert.Single(applied));
+        var raise = born with { New = false };
+        var (kept, _) = Dispatch(s, born, raise);
+        Assert.Equal(1, Assert.Single(kept.Effects).Condition!.Charges);
+
+        // Raised in this command (born earlier): its raise is its first ConditionApplied here, so it answers only later
+        // events.
+        Assert.Equal(1, Assert.Single(Dispatch(s, raise).State.Effects).Condition!.Charges);
+        var other = new ConditionApplied(99, Slow, E3, new EffectSource(P1), 1, true);
+        var (spent, events) = Dispatch(s, raise, other);
+        Assert.Equal(new ConditionEnded(born.Seq, Greeted, E3, ConditionEndReason.Consumed), events[^1]);
+        Assert.Empty(spent.Effects);
+    }
+
+    // --- Suppression is re-checked at each firing (final-review fix F7) ---
+
+    [Fact]
+    public void A_trigger_suppressed_by_an_earlier_firing_on_the_same_event_does_not_fire()
+    {
+        var s = Insert(Insert(Units(), Husher, E3, P1).Next, Chatter, E3, P1).Next;
+        long chatter = Seq(s, Chatter, E3);
+
+        var (next, events) = Dispatch(s, Moved(s, E3));
+
+        Assert.True(next.Effects.Any(e => e.EffectId == Hush && e.Holder == E3));
+        Assert.DoesNotContain(new HookFired("test.mark", chatter), events);
+
+        // Unsuppressed, it fires.
+        var lone = Insert(Units(), Chatter, E3, P1).Next;
+        var (_, alone) = Dispatch(lone, Moved(s, E3));
+        Assert.Contains(new HookFired("test.mark", Seq(lone, Chatter, E3)), alone);
     }
 
     // --- Stale context (plan call 23) ---

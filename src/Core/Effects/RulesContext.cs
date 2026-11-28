@@ -369,7 +369,7 @@ public sealed class RulesContext
                     ?? CheckPartner(r.Into, Member(field, "into"))
                     ?? (string.Equals(r.Fallback, Relation.NoFallback, StringComparison.Ordinal)
                         ? null
-                        : CheckPartner(r.Fallback, Member(field, "fallback"))),
+                        : CheckPartner(r.Fallback, Member(field, "fallback")) ?? CheckFallback(r.Fallback, Member(field, "fallback"))),
                 _ => null,
             };
             if (broken is not null)
@@ -391,6 +391,13 @@ public sealed class RulesContext
 
         return FindCondition(id) is null ? new(field, $"\"{id}\" names no condition.") : null;
     }
+
+    // Final-review fix F9: a transform fallback is no hard condition. Step 5 runs before step 6, so a hard fallback would
+    // land un-downgraded on an Unyielding holder.
+    private ConditionProblem? CheckFallback(string id, string field) =>
+        FindCondition(id)!.IsHard
+            ? new(field, $"\"{id}\" is a hard condition; a transform fallback names no hard condition (it is never downgraded).")
+            : null;
 
     private ConditionProblem? CheckSelector(ConditionSelector target, string field) =>
         target.Condition is { } id && FindCondition(id) is null
@@ -429,10 +436,11 @@ public sealed class RulesContext
             return new(Member(target, "condition"), $"\"{id}\" is never suppressed: Steeled, Unyielding, composure and engineState records are not (CO 8).");
         }
 
-        // One level only (plan call 18): two records that would suppress each other are refused.
+        // One level only (plan call 18): two records that would suppress each other are refused, unless both are hard
+        // (final-review fix F8): exclusivity (CO 6.6) never lets one holder hold both, as CO 19's Petrified and Banished.
         foreach (var other in _conditions)
         {
-            if (!suppress.Target.Matches(condition, other))
+            if (!suppress.Target.Matches(condition, other) || (condition.IsHard && other.IsHard))
             {
                 continue;
             }

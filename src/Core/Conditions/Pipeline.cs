@@ -108,7 +108,9 @@ public readonly record struct DamageEvent(bool TransformUsed);
 /// repeat save); <paramref name="SustainedBy"/> the sustaining instance's seq; <paramref name="SourceFaction"/> the
 /// source's faction, used only when the source unit is gone; <paramref name="DamageEvent"/> the damage event it belongs
 /// to (null: none, and its transform step may run); <paramref name="MarkedHard"/> whether the instance is marked hard
-/// (M1-12b plan call 14; step 9 also sets it when the application completes a composite lockout).
+/// (M1-12b plan call 14; step 9 also sets it when the application completes a composite lockout);
+/// <paramref name="PendingSteeled"/> whether a Steeled grant to the target is pending (an <c>onEnd</c> of a hard-like
+/// end, which CO 5.4 runs before the Steeled: the final-review fix F3), so guard 1 treats the target as Steeled.
 /// </summary>
 public sealed record ConditionApplication(
     string ConditionId,
@@ -123,7 +125,8 @@ public sealed record ConditionApplication(
     long? SustainedBy = null,
     Faction? SourceFaction = null,
     DamageEvent? DamageEvent = null,
-    bool MarkedHard = false);
+    bool MarkedHard = false,
+    bool PendingSteeled = false);
 
 /// <summary>
 /// What the pipeline does with an application (M1-12b plan call 1). For <see cref="ConditionOutcomeKind.Resisted"/>,
@@ -229,6 +232,9 @@ public static partial class Conditions
 
         // Set when step 5 or 6 replaces the condition; the re-check runs only then.
         bool changed = false;
+
+        // Set when step 8 changed the world; the guards then run again before stacking (final-review fix F1).
+        bool reworld = false;
         var events = ImmutableArray<GameEvent>.Empty;
         for (var step = entersAt; step < PipelineStep.Stacking; step++)
         {
@@ -265,14 +271,26 @@ public static partial class Conditions
             {
                 // Step 8's ends change the world: the application is prepared again against it, keeping the transform
                 // in play. No end changes what Prepare reads (the holder, the fight, the record), but re-preparing keeps
-                // that an invariant rather than an argument.
-                p = Prepare(p.Rules, state, p.App) with { Transform = p.Transform };
+                // that an invariant rather than an argument. A transform an end's onEnd made uses the application's
+                // damage event (F2), so the outcome reports it and its onApply carries a used one.
+                var app = result.TransformUsed && p.App.DamageEvent is not null ? p.App with { DamageEvent = new DamageEvent(true) } : p.App;
+                p = Prepare(p.Rules, state, app) with { Transform = p.Transform };
+                reworld = true;
             }
 
             if (result.Stop is { } reason)
             {
                 return Resisted(p, reason, ran.ToImmutable(), events);
             }
+        }
+
+        // Final-review fix F1: step 8's ends (an onEnd, a Steeled grant, a removed lockout part) can change what the
+        // guards read, so the guard list runs again on the re-prepared application, hard-like recomputed, before
+        // stacking; a refusal resists with its reason, keeping step 8's events and state. Composure is not re-run: an
+        // override still sidesteps the composure its own end grants (the M1-12b note flagged for the CO owner, C19).
+        if (reworld && Guards.Check(p.Rules, p.S, p.App, p.Definition, p.Terms, excluded: Pending(p), skip: Guard.Composure) is { } late)
+        {
+            return Resisted(p, late, ran.ToImmutable(), events);
         }
 
         if (!skips.Contains(PipelineStep.Stacking))
@@ -326,12 +344,13 @@ public static partial class Conditions
     // Replacement, the application the condition became (steps 5 and 6: the driver marks it changed and runs the
     // re-check); and Events and State, what the step did to the world before the insert (step 8's cancel and override),
     // threaded into every later step (the application re-prepared against the new state) and into the commit or the
-    // resist.
+    // resist; TransformUsed, whether those ends' onEnd applications used the damage event's transform (F2).
     private readonly record struct StepResult(
         ConditionResistReason? Stop = null,
         Pass? Replacement = null,
         ImmutableArray<GameEvent> Events = default,
-        GameState? State = null)
+        GameState? State = null,
+        bool TransformUsed = false)
     {
         public static StepResult Continue => default;
 
@@ -359,6 +378,10 @@ public static partial class Conditions
         public bool Consumes(ConditionApplication app) =>
             Relation.Consumes && string.Equals(app.ConditionId, Relation.Into, StringComparison.Ordinal);
     }
+
+    // The pending transform source: the seq step 9 will consume, or null. It is not in the lockout set (F5): it does not
+    // last to the wearer's next turn end.
+    private static long? Pending(Pass p) => p.Transform is { } inPlay && inPlay.Consumes(p.App) ? inPlay.Source : null;
 
     // Validates the application (caller bugs throw) and resolves its terms as Insert will (plan call 7).
     private static Pass Prepare(RulesContext rules, GameState s, ConditionApplication app)
@@ -404,7 +427,7 @@ public static partial class Conditions
     }
 
     // Step 2, the blocks: plan call 13's guards, in order (Guards.Check).
-    private static ConditionResistReason? Blocks(Pass p) => Guards.Check(p.Rules, p.S, p.App, p.Definition, p.Terms);
+    private static ConditionResistReason? Blocks(Pass p) => Guards.Check(p.Rules, p.S, p.App, p.Definition, p.Terms, excluded: Pending(p));
 
     // Step 5: boss resolve (a seam, M1-24), then the Unyielding downgrade (plan call 16; CO 12.3). On an Unyielding
     // holder a hard application becomes its boss.downgrade, or is resisted Unyielding when that is "none". The new
@@ -482,7 +505,7 @@ public static partial class Conditions
 
     // Step 6's dry run (plan call 19): "a tier the source may not apply to this target" is guards 1 to 4 only.
     private static ConditionResistReason? DryRun(Pass p) =>
-        Guards.Check(p.Rules, p.S, p.App, p.Definition, p.Terms, Guard.PartyFacing);
+        Guards.Check(p.Rules, p.S, p.App, p.Definition, p.Terms, Guard.PartyFacing, Pending(p));
 
     // Step 7, the re-check of a changed condition (plan calls 13, 16 and 19; CO 9.2): "steps 2, the gear step, 4 and 5
     // run once more against the new condition". The whole guard list, hard-like recomputed (the gear step and the ward
@@ -519,10 +542,13 @@ public static partial class Conditions
     // that the incoming record cancels ends Cancelled through End (so its sustained cascade, its onEnd, a Steeled and
     // composure follow), and the pipeline stops Cancelled: "A cancel ends processing" (Review Focus 5). Override: every
     // instance the incoming record's override selectors match ends Overridden, in seq order, through End, except a
-    // pending transform source (one step 9 will consume); then step 9 runs.
+    // pending transform source (one step 9 will consume); then step 9 runs. Each end carries the application's damage
+    // event to its onEnd applications (F2): a used one when a transform is in play or the event came in used, else the
+    // application's own; a transform one of them makes uses it for the ends after it and is reported back.
     private static StepResult CancelOverride(Pass p)
     {
         var s = p.S;
+        DamageEvent? damageEvent = TransformUsed(p) ? new DamageEvent(TransformUsed: true) : p.App.DamageEvent;
         foreach (var e in s.Effects)
         {
             if (e.Holder != p.App.Target || e.Condition is null)
@@ -534,13 +560,13 @@ public static partial class Conditions
             {
                 if (relation is Relation.Cancel cancel && string.Equals(cancel.With, e.EffectId, StringComparison.Ordinal))
                 {
-                    var (cancelled, next) = End(p.Rules, s, e.Seq, ConditionEndReason.Cancelled);
-                    return new StepResult(Stop: ConditionResistReason.Cancelled, Events: cancelled, State: next);
+                    var (cancelled, next, used) = End(p.Rules, s, e.Seq, ConditionEndReason.Cancelled, damageEvent);
+                    return new StepResult(Stop: ConditionResistReason.Cancelled, Events: cancelled, State: next, TransformUsed: used);
                 }
             }
         }
 
-        long? pending = p.Transform is { } inPlay && inPlay.Consumes(p.App) ? inPlay.Source : null;
+        long? pending = Pending(p);
         var due = new List<long>();
         foreach (var e in s.Effects)
         {
@@ -565,18 +591,24 @@ public static partial class Conditions
         }
 
         var events = ImmutableArray.CreateBuilder<GameEvent>();
+        bool transformUsed = false;
         foreach (long seq in due)
         {
             // Each may already be gone, ended by an earlier one's cascade or onEnd.
             if (Find(s, seq) is not null)
             {
-                var (overridden, next) = End(p.Rules, s, seq, ConditionEndReason.Overridden);
+                var (overridden, next, used) = End(p.Rules, s, seq, ConditionEndReason.Overridden, damageEvent);
                 events.AddRange(overridden);
                 s = next;
+                if (used)
+                {
+                    transformUsed = true;
+                    damageEvent = new DamageEvent(TransformUsed: true);
+                }
             }
         }
 
-        return new StepResult(Events: events.ToImmutable(), State: s);
+        return new StepResult(Events: events.ToImmutable(), State: s, TransformUsed: transformUsed);
     }
 
     // Step 9: stacking (plan calls 5 and 6), then the instance is applied, marked hard when it completes a lockout.
@@ -584,8 +616,9 @@ public static partial class Conditions
     private static (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) Stacking(
         Pass p, ImmutableArray<PipelineStep> ran, ImmutableArray<GameEvent> prior)
     {
-        // Plan call 14: an application that completes a composite lockout is inserted marked hard for its lifetime.
-        var app = Guards.CompletesLockout(p.Rules, p.S, p.App.Target, p.Definition) ? p.App with { MarkedHard = true } : p.App;
+        // Plan call 14: an application that completes a composite lockout is inserted marked hard for its lifetime. The
+        // lockout set is the guards' (F5: without a pending transform source).
+        var app = Guards.CompletesLockout(p.Rules, p.S, p.App.Target, p.Definition, Pending(p)) ? p.App with { MarkedHard = true } : p.App;
         if (Held(p.S, app.ConditionId, app.Target) is not { } existing)
         {
             // With no instance, Worsen is ignored and the base value lands (CO 6.4).
@@ -624,11 +657,7 @@ public static partial class Conditions
                 : Raise(p, existing, held, (int)Math.Min((long)held.Value + app.Worsen, cap), ran, prior);
         }
 
-        // CO 6.3: a higher value replaces; an equal one only with a later effective end.
-        var incoming = new ConditionState(p.Value, p.S.Phase, 0, p.Terms, ChargesOf(p.Terms), null, null, null, false, false);
-        bool replaces = p.Value > held.Value
-            || (p.Value == held.Value && Later(EffectiveEnd(p.S, app.Target, incoming), EffectiveEnd(p.S, app.Target, held)));
-        if (!replaces)
+        if (!Replaces(p.S, app.Target, p.Value, p.Terms, held))
         {
             return Resisted(p, ConditionResistReason.AlreadyPresent, ran, prior);
         }
@@ -636,6 +665,40 @@ public static partial class Conditions
         long replacement = p.S.NextEffectSeq;
         var (replaced, after) = Replace(p.Rules, p.S, existing, app);
         return Committed(p, ConditionOutcomeKind.Replaced, replacement, prior.AddRange(replaced), after, ran);
+    }
+
+    // CO 6.3: a higher value replaces the held instance; an equal one only with a later effective end.
+    private static bool Replaces(GameState s, UnitId target, int value, ImmutableArray<DurationTerm> terms, ConditionState held)
+    {
+        var incoming = new ConditionState(value, s.Phase, 0, terms, ChargesOf(terms), null, null, null, false, false);
+        return value > held.Value
+            || (value == held.Value && Later(EffectiveEnd(s, target, incoming), EffectiveEnd(s, target, held)));
+    }
+
+    /// <summary>
+    /// The final-review fix F4 (S1): the seq of the marked-hard instance of <paramref name="app"/>'s condition on its
+    /// target that step 9 would replace under CO 6.3 (a non-core, refreshable, non-staged, non-accumulating definition,
+    /// no worsen, and a higher value or a later effective end), or null. Such a refresh makes a fresh hard-like instance,
+    /// so the guards treat it as hard-like (<see cref="Guards.Check"/>). <paramref name="d"/> and
+    /// <paramref name="terms"/> are the application's definition and resolved terms.
+    /// </summary>
+    internal static long? RefreshesMarked(GameState s, ConditionApplication app, ConditionDefinition d, ImmutableArray<DurationTerm> terms)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(d);
+        if (IsCoreId(app.ConditionId) || Held(s, app.ConditionId, app.Target) is not { Condition: { MarkedHard: true } held } existing)
+        {
+            return null;
+        }
+
+        var intensity = d.Intensity;
+        if (intensity.NoRefresh || intensity.Kind is IntensityKind.Staged or IntensityKind.Accumulating || app.Worsen > 0)
+        {
+            return null;
+        }
+
+        return Replaces(s, app.Target, Value(d, app.Value), terms, held) ? existing.Seq : null;
     }
 
     // Step 9 after the insert (plan call 19; CO 9.2: "then the instance is applied (a consumed transform source ends
@@ -646,7 +709,8 @@ public static partial class Conditions
     //    order: entry Relation, the applied instance's source, its recorded difficulty and source faction (plan call 8),
     //    the relation's duration and value, to its holder or to its source unit (skipped when that is the environment or
     //    gone). A transform result's onApply carries a used damage event; any other shares the application's, and a
-    //    transform it makes is reported in the outcome, so Land threads it to the next condition;
+    //    transform it makes is reported in the outcome, so Land threads it to the next condition. A pending Steeled
+    //    (F3) is carried too: the Steeled has still not been granted;
     // 3. engine grants: none is made at the insert in M1-12b (Steeled and composure come from End; Surprised's is M1-13).
     // The outcome's kind, value and terms stay the commit's.
     private static (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) AfterInsert(
@@ -695,7 +759,8 @@ public static partial class Conditions
                     Duration: onApply.Duration,
                     RecordedDifficulty: parent.RecordedDifficulty,
                     SourceFaction: parent.SourceFaction,
-                    DamageEvent: damageEvent));
+                    DamageEvent: damageEvent,
+                    PendingSteeled: p.App.PendingSteeled));
             events = events.AddRange(applied);
             s = after;
             used |= damageEvent is not null && child.TransformUsed;

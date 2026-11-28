@@ -228,6 +228,22 @@ public static partial class Conditions
     internal static (ImmutableArray<GameEvent> Events, GameState Next) End(
         RulesContext rules, GameState s, long seq, ConditionEndReason reason)
     {
+        var (events, next, _) = End(rules, s, seq, reason, null);
+        return (events, next);
+    }
+
+    /// <summary>
+    /// <see cref="End(RulesContext, GameState, long, ConditionEndReason)"/> inside a damage event (the final-review fix
+    /// F2: step 8's cancel and override ends): each <c>onEnd</c> application, the sustained cascade's included, carries
+    /// <paramref name="damageEvent"/> (null: none, and its transform step may run), used once one of them has
+    /// transformed. <c>TransformUsed</c> is whether the damage event's transform is used at the end (false with no
+    /// event). When the ended instance was hard-like (or <see cref="EngineStateTag"/>) and the reason grants Steeled, its
+    /// <c>onEnd</c> applications carry <see cref="ConditionApplication.PendingSteeled"/> (F3): CO 5.4 runs them before
+    /// the Steeled, but guard 1 already treats the holder as Steeled.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next, bool TransformUsed) End(
+        RulesContext rules, GameState s, long seq, ConditionEndReason reason, DamageEvent? damageEvent)
+    {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         var instance = Find(s, seq) ?? throw new ArgumentException($"No active effect has seq {seq}.", nameof(seq));
@@ -243,6 +259,8 @@ public static partial class Conditions
         }
 
         var events = ImmutableArray.CreateBuilder<GameEvent>();
+        bool used = damageEvent is { TransformUsed: true };
+        DamageEvent? Carried() => damageEvent is null ? null : new DamageEvent(used);
         s = Effects.Remove(s, seq);
         events.Add(new ConditionEnded(seq, instance.EffectId, instance.Holder, reason));
 
@@ -254,9 +272,10 @@ public static partial class Conditions
             {
                 // A combat-start end carries its reason down the cascade, so no dependent grants Steeled (CO 7.2).
                 var cascade = reason == ConditionEndReason.CombatStart ? ConditionEndReason.CombatStart : ConditionEndReason.Ended;
-                var (more, next) = End(rules, s, dependent, cascade);
+                var (more, next, cascadeUsed) = End(rules, s, dependent, cascade, Carried());
                 events.AddRange(more);
                 s = next;
+                used |= cascadeUsed;
             }
         }
 
@@ -264,13 +283,15 @@ public static partial class Conditions
         // the ended instance's holder, from its source, inheriting its recorded difficulty and source faction (plan call
         // 8: a dead source still works), with the relation's duration and value. None for a combat-start end or a
         // consumed transform source; a dead holder's own instances never come here. Load refuses an onApply/onEnd cycle.
+        bool steels = (Guards.IsHardLike(definition, ended) || definition.HasTag(EngineStateTag)) && reason != ConditionEndReason.CombatStart;
         if (reason is not (ConditionEndReason.CombatStart or ConditionEndReason.Transformed))
         {
             foreach (var relation in definition.Relations)
             {
                 if (relation is Relation.OnEnd onEnd && onEnd.Admits(reason))
                 {
-                    var (applied, next) = Apply(
+                    var carried = Carried();
+                    var (applied, next, outcome, _) = Run(
                         rules,
                         s,
                         new ConditionApplication(
@@ -281,14 +302,17 @@ public static partial class Conditions
                             Value: onEnd.Value,
                             Duration: onEnd.Duration,
                             RecordedDifficulty: ended.RecordedDifficulty,
-                            SourceFaction: ended.SourceFaction));
+                            SourceFaction: ended.SourceFaction,
+                            DamageEvent: carried,
+                            PendingSteeled: steels));
                     events.AddRange(applied);
                     s = next;
+                    used |= carried is not null && outcome.TransformUsed;
                 }
             }
         }
 
-        if ((Guards.IsHardLike(definition, ended) || definition.HasTag(EngineStateTag)) && reason != ConditionEndReason.CombatStart)
+        if (steels)
         {
             var (granted, next) = Apply(rules, s, new ConditionApplication(SteeledId, instance.Holder, new EffectSource(instance.Holder), ConditionEntry.EngineGrant));
             events.AddRange(granted);
@@ -306,7 +330,7 @@ public static partial class Conditions
             s = next;
         }
 
-        return (events.ToImmutable(), s);
+        return (events.ToImmutable(), s, damageEvent is not null && used);
     }
 
     /// <summary>
