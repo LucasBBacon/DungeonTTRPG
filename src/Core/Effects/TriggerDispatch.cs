@@ -19,7 +19,8 @@ namespace Dungeon.Core.Effects;
 /// <see cref="EffectApplied"/> included. Before each firing its instance is looked up by seq in the current state: a
 /// removed instance is skipped (no count, no event), and a live one fires as it is now. An <c>applyEffect</c> whose
 /// recipient is no longer in the state is skipped. Each action of a firing reads its instance as the earlier actions left
-/// it (M1-12b plan call 23).
+/// it (M1-12b plan call 23). An <c>applyEffect</c> naming a condition goes through the CO 9.2 pipeline as a trigger
+/// action, from the trigger's holder, recording the holder's <c>abilityDifficulty</c> (M1-12b plan calls 8 and 9).
 /// </para>
 /// <para>
 /// Event-driven ends (M1-12b plan call 11): per queued event and rule event, the subject's condition instances with a
@@ -291,6 +292,25 @@ internal static class TriggerDispatch
                 }
 
                 var source = new EffectSource(instance.Holder);
+                if (rules.FindCondition(effectId) is not null)
+                {
+                    // M1-12b plan calls 8 and 9: a condition enters the pipeline as a trigger action, sourced from the
+                    // trigger's holder (owner ruling 4) and recording its abilityDifficulty at the firing.
+                    var (applied, next) = Conditions.Conditions.Apply(
+                        rules,
+                        state,
+                        new ConditionApplication(
+                            effectId, holder, source, ConditionEntry.TriggerAction,
+                            RecordedDifficulty: Effects.Number(rules, state, instance.Holder, "abilityDifficulty")));
+                    foreach (var applyEvent in applied)
+                    {
+                        emit(applyEvent);
+                    }
+
+                    state = next;
+                    continue;
+                }
+
                 long seq = state.NextEffectSeq;
                 state = Effects.Apply(state, effectId, holder, source);
                 emit(new EffectApplied(seq, effectId, holder, source));

@@ -299,7 +299,8 @@ public abstract record DurationTerm : ICanonical
 
     /// <summary>
     /// <c>staged {stages, save, cap, then?}</c> (CO 6.5): a repeat <paramref name="Save"/> each counted turn end, a failure
-    /// moving one stage on; past <paramref name="Stages"/> it applies <paramref name="Then"/> (stored for M1-12b).
+    /// moving one stage on; a failure into the last stage applies <paramref name="Then"/>, a hard condition, through the
+    /// pipeline (M1-12b plan call 20); with no <paramref name="Then"/>, passing <paramref name="Stages"/> ends it.
     /// </summary>
     public sealed record Staged(int Stages, Save Save, int Cap, string? Then = null) : DurationTerm
     {

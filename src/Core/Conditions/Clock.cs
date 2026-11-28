@@ -133,7 +133,11 @@ internal static class Clock
     /// <c>Rng.Combat</c> (<see cref="Contests.SaveRoll"/>), emitting <see cref="SaveRolled"/>; a <c>saveEnds</c> term
     /// rolls from its <c>graceTurns</c>th counted turn. A success ends the instance
     /// (<see cref="ConditionEndReason.Saved"/>); a failed <c>staged</c> save moves <see cref="ConditionState.Value"/> on by
-    /// 1; passing the stages, or reaching the cap in counted turns, ends it (<see cref="ConditionEndReason.Expired"/>);</item>
+    /// 1; passing the stages, or reaching the cap in counted turns, ends it (<see cref="ConditionEndReason.Expired"/>);
+    /// with a <c>then</c>, a failure into the last stage applies it through the pipeline instead (M1-12b plan call 20:
+    /// <see cref="ConditionEntry.StagedLastStage"/>, the instance's source, faction and difficulty), ending the instance
+    /// (<see cref="ConditionEndReason.Staged"/>) if it lands and leaving it at the stage below (or ending it at its cap)
+    /// if it is resisted;</item>
     /// <item>item 2, decay: a counted <c>decay</c> instance's value drops by 1;</item>
     /// <item>item 3, countdowns and expiry (<see cref="ConditionEndReason.Expired"/>): a hard instance held before an
     /// Unyielding granted at this turn's start (owner ruling 2); an own-turn instance (CO 5.2); Steeled, once the phase
@@ -439,6 +443,33 @@ internal static class Clock
             }
 
             int value = r.Stages is null ? c.Value : checked(c.Value + 1);
+
+            // Plan call 20: failing into the last stage applies its then from the staged instance's source, faction and
+            // difficulty. If it lands, the instance ends Staged; if it is resisted, it stays at Stages − 1 until its next
+            // save or its cap.
+            if (term is DurationTerm.Staged { Then: { } then } && value == r.Stages)
+            {
+                var (applied, next, outcome, _) = Conditions.Run(
+                    rules,
+                    s,
+                    new ConditionApplication(
+                        then, unit, instance.Source, ConditionEntry.StagedLastStage,
+                        RecordedDifficulty: c.RecordedDifficulty, SourceFaction: c.SourceFaction));
+                events.AddRange(applied);
+                s = next;
+                if (outcome.Kind != ConditionOutcomeKind.Resisted)
+                {
+                    return End(rules, s, events, seq, ConditionEndReason.Staged);
+                }
+
+                if (n >= r.Cap)
+                {
+                    return End(rules, s, events, seq, ConditionEndReason.Expired);
+                }
+
+                continue;
+            }
+
             if (value > r.Stages || n >= r.Cap)
             {
                 return End(rules, s, events, seq, ConditionEndReason.Expired);

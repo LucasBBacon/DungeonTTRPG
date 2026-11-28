@@ -674,17 +674,32 @@ public class ClockTests
     [Fact]
     public void Staged_moves_a_stage_on_each_failed_save_and_ends_past_its_stages()
     {
+        // With a then (M1-12b plan call 20), failing into the last stage applies it and ends the instance Staged.
         var play = new Play(Held([P1, E3]));
         play.Insert(Calcify, E3, P1, Difficulty(Unbeatable));
         long seq = play.Seq(Calcify, E3);
 
         play.End().End();
         Assert.Equal(2, play.State(Calcify, E3).Value);
-        play.End().End();
-        Assert.Equal(3, play.State(Calcify, E3).Value);
+        long stun = play.S.NextEffectSeq;
         play.End().End();
         Assert.Single(play.Last.OfType<SaveRolled>());
-        Assert.Contains(new ConditionEnded(seq, Calcify, E3, ConditionEndReason.Expired), play.Last);
+        Assert.Contains(new ConditionApplied(stun, Stun, E3, new EffectSource(P1), 1, true), play.Last);
+        Assert.Contains(new ConditionEnded(seq, Calcify, E3, ConditionEndReason.Staged), play.Last);
+        Assert.False(play.Holds(Calcify, E3));
+
+        // Without one, M1-12a's behaviour: the value reaches the last stage and the instance ends past it.
+        var plain = new Play(Held([P1, E3]));
+        plain.Insert(Calcify, E3, P1, Difficulty(Unbeatable, new DurationTerm.Staged(3, Save.Fortitude, 3)));
+        seq = plain.Seq(Calcify, E3);
+
+        plain.End().End();
+        Assert.Equal(2, plain.State(Calcify, E3).Value);
+        plain.End().End();
+        Assert.Equal(3, plain.State(Calcify, E3).Value);
+        plain.End().End();
+        Assert.Single(plain.Last.OfType<SaveRolled>());
+        Assert.Contains(new ConditionEnded(seq, Calcify, E3, ConditionEndReason.Expired), plain.Last);
     }
 
     [Fact]
@@ -697,7 +712,7 @@ public class ClockTests
         Assert.Contains(new ConditionEnded(seq, Calcify, E3, ConditionEndReason.Saved), saved.Last);
 
         var capped = new Play(Held([P1, E3]));
-        capped.Insert(Calcify, E3, P1, Difficulty(Unbeatable, new DurationTerm.Staged(3, Save.Fortitude, 2, Stun)));
+        capped.Insert(Calcify, E3, P1, Difficulty(Unbeatable, new DurationTerm.Staged(3, Save.Fortitude, 2)));
         seq = capped.Seq(Calcify, E3);
         capped.End().End();
         Assert.Equal(2, capped.State(Calcify, E3).Value);

@@ -34,8 +34,9 @@ namespace Dungeon.Core.Conditions;
 /// term without <c>combatOnly</c> (out-of-combat repeat saves are D-23's); and a breach of the CO 5.3 bands
 /// (<see cref="ConditionRules"/>), checked on the enemy-facing side, the most lenient, and of the CO 5.5 out-of-combat
 /// limit. <see cref="Resolve"/> checks that a trigger's <c>applyEffect</c> names an effect or a condition and a
-/// <c>staged</c> term's <c>then</c> a condition; rule-event ids, modifier targets and hooks are checked when the rules
-/// context is built, which also refuses any <c>applyEffect</c> naming a condition until M1-12b.
+/// <c>staged</c> term's <c>then</c> a hard condition (CO 6.5; M1-12b plan call 20); rule-event ids, modifier targets and
+/// hooks are checked when the rules context is built, which also refuses an <c>applyEffect</c> naming an engine grant
+/// or, on <c>combatStarted</c>, a hard condition (M1-12b plan call 10).
 /// </summary>
 public sealed class ConditionsKind : ContentKind
 {
@@ -88,7 +89,8 @@ public sealed class ConditionsKind : ContentKind
         }
     }
 
-    // Every staged term's then names a condition record or a core definition.
+    // Every staged term's then names a hard condition record (CO 6.5: "Its last stage applies a named hard condition";
+    // M1-12b plan call 20). No core definition is hard.
     private void CheckThen(ContentSet set, ImmutableArray<DurationTerm> terms, string at)
     {
         for (int k = 0; k < terms.Length; k++)
@@ -101,10 +103,22 @@ public sealed class ConditionsKind : ContentKind
                 termAt = Member(Member(termAt, "charges"), "fallback");
             }
 
-            if (term is DurationTerm.Staged { Then: { } then }
-                && set.Find<ConditionDefinition>(then) is null && !Conditions.IsCoreId(then))
+            if (term is not DurationTerm.Staged { Then: { } then })
             {
-                throw new ContentLoadException(FileName, Member(Member(termAt, "staged"), "then"), $"\"{then}\" names no condition.");
+                continue;
+            }
+
+            string thenAt = Member(Member(termAt, "staged"), "then");
+            var named = set.Find<ConditionDefinition>(then);
+            if (named is null && !Conditions.IsCoreId(then))
+            {
+                throw new ContentLoadException(FileName, thenAt, $"\"{then}\" names no condition.");
+            }
+
+            if (named is not { IsHard: true })
+            {
+                throw new ContentLoadException(
+                    FileName, thenAt, $"\"{then}\" is not a hard condition; a staged condition's last stage applies a hard one (CO 6.5).");
             }
         }
     }

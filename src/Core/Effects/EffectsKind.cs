@@ -11,8 +11,8 @@ namespace Dungeon.Core.Effects;
 /// <c>{id, kind, modifiers?, triggers?}</c> with content ids. A modifier is <c>{target}</c> plus exactly one operation key
 /// (<c>add</c>, <c>halve</c>, <c>zero</c>, <c>rollMode</c> or <c>flag</c>); <c>diceBonus</c> is reserved and refused. A
 /// trigger is <c>{on, priority?, scope, do[]}</c>, and each action is <c>{applyEffect, to}</c> or <c>{hook, args?}</c>.
-/// <see cref="Resolve"/> checks that every <c>applyEffect</c> names an effect of this file or a condition (which the rules
-/// context then refuses until M1-12b routes conditions through the pipeline); number, roll-target, event
+/// <see cref="Resolve"/> checks that every <c>applyEffect</c> names an effect of this file or a condition (a condition is
+/// applied through the CO 9.2 pipeline, M1-12b plan call 9); number, roll-target, event
 /// and hook ids are checked against the code registries when the rules context is built.
 /// </summary>
 public sealed class EffectsKind : ContentKind

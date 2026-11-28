@@ -241,24 +241,29 @@ public class ConditionRecordTests
     }
 
     [Fact]
-    public void An_ability_effect_naming_a_condition_is_refused()
+    public void An_ability_effect_naming_a_hard_condition_on_an_at_will_is_refused()
     {
-        var ability = new AbilityDefinition(
+        // M1-12b plan call 10 (CO 7.1): a minor condition routes through the pipeline; a hard one needs a limited pool.
+        var minor = new AbilityDefinition(
             "test/abilities", "test.hex", AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
             new TargetSpec(TargetShape.Single, 1, 1, 0, false), null, [], [Slow], null);
-        var ex = Assert.Throws<ContentLoadException>(() => RulesContext.Create(ConditionFixtures.Content, abilities: [ability]));
+        RulesContext.Create(ConditionFixtures.Content, abilities: [minor]);
+
+        var ex = Assert.Throws<ContentLoadException>(() => RulesContext.Create(ConditionFixtures.Content, abilities: [minor with { Effects = [Stun] }]));
         Assert.Equal("$.abilities[test.hex].effects[0]", ex.Field);
-        Assert.Contains("conditions are applied through the pipeline (M1-12b)", ex.Message);
+        Assert.Contains("CO 7.1", ex.Message);
     }
 
     [Fact]
-    public void A_trigger_applying_a_condition_is_refused()
+    public void A_trigger_applying_a_core_condition_or_a_hard_one_on_combatStarted_is_refused()
     {
+        // M1-12b plan call 10: a condition routes through the pipeline, but not an engine grant, and no hard condition
+        // comes from combatStarted.
         var effect = Assert.Throws<ContentLoadException>(() => RulesContext.Create(Load(
-            [.. EffectRecords, $$"""{"id": "test.e", "kind": "trait", "triggers": [{"on": "unitMoved", "scope": "holder", "do": [{"applyEffect": "{{Slow}}", "to": "holder"}]}]}"""],
+            [.. EffectRecords, $$"""{"id": "test.e", "kind": "trait", "triggers": [{"on": "combatStarted", "scope": "holder", "do": [{"applyEffect": "{{Stun}}", "to": "holder"}]}]}"""],
             Records)));
         Assert.Equal(("effects/effects.json", "$.effects[2].triggers[0].do[0].applyEffect"), (effect.File, effect.Field));
-        Assert.Contains("conditions are applied through the pipeline (M1-12b)", effect.Message);
+        Assert.Contains("combatStarted", effect.Message);
 
         var own = Assert.Throws<ContentLoadException>(() => RulesContext.Create(Load(
             [],
@@ -266,7 +271,7 @@ public class ConditionRecordTests
                 $$"""{"id": "test.c", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "triggers": [{"on": "unitMoved", "scope": "holder", "do": [{"applyEffect": "{{Conditions.SteeledId}}", "to": "holder"}]}]}""",
             ])));
         Assert.Equal((File, "$.conditions[0].triggers[0].do[0].applyEffect"), (own.File, own.Field));
-        Assert.Contains("conditions are applied through the pipeline (M1-12b)", own.Message);
+        Assert.Contains("engine grants only (CO 7.2)", own.Message);
     }
 
     [Theory]

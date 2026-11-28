@@ -23,8 +23,9 @@ using CoreConditions = Dungeon.Core.Conditions.Conditions;
 /// </summary>
 public sealed class RulesContext
 {
-    // The message for a condition named where only the pipeline may apply one (M1-12a plan call 3).
-    private const string ThroughPipeline = "conditions are applied through the pipeline (M1-12b).";
+    // The conditions only the engine grants (CO 7.2; M1-12b plan call 10): Steeled, Unyielding and composure, whose
+    // core definition arrives with the guards (plan call 15).
+    private static readonly ImmutableArray<string> EngineGrants = [CoreConditions.SteeledId, CoreConditions.UnyieldingId, "cond.composed"];
 
     // Every array is ordinal by id, for binary search (DS4).
     private readonly ImmutableArray<EffectDefinition> _definitions;
@@ -94,8 +95,12 @@ public sealed class RulesContext
     /// <see cref="ContentLoadException"/> naming the definition's file and path when a pool or an effect it names does not exist.
     /// Conditions (M1-12a plan call 3): <see cref="ContentLoadException"/> naming the file and path when a condition's id is
     /// also an effect's or a core definition's, its modifiers or triggers break the rules above, or a <c>charges.on</c> or
-    /// <c>trigger.event</c> of its terms names no rule event; and when an ability's <c>effects</c> entry or any trigger's
-    /// <c>applyEffect</c> names a condition ("conditions are applied through the pipeline (M1-12b)").
+    /// <c>trigger.event</c> of its terms names no rule event. Condition routing (M1-12b plan call 10): an ability's
+    /// <c>effects</c> entry or any trigger's <c>applyEffect</c> naming an engine grant (<c>cond.steeled</c>,
+    /// <c>cond.unyielding</c>, <c>cond.composed</c>: "engine grants only (CO 7.2)"); a hard condition in a
+    /// <c>combatStarted</c> trigger's <c>applyEffect</c> (M1-12a ruling 4); and a hard condition in the <c>effects</c> of
+    /// a reaction or of an ability whose cost spends no limited pool (CO 7.1: a pool whose refill is not
+    /// <see cref="RefillTag.Turn"/>).
     /// </summary>
     public static RulesContext Create(
         ContentSet content,
@@ -266,19 +271,34 @@ public sealed class RulesContext
 
         for (int e = 0; e < ability.Effects.Length; e++)
         {
-            if (FindCondition(ability.Effects[e]) is not null)
+            string id = ability.Effects[e];
+            string field = Item(Member(at, "effects"), e);
+            if (EngineGrants.Contains(id))
             {
-                throw new ContentLoadException(
-                    ability.File, Item(Member(at, "effects"), e), $"\"{ability.Effects[e]}\" is a condition; {ThroughPipeline}");
+                throw new ContentLoadException(ability.File, field, EngineGrantOnly(id));
             }
 
-            if (Find(_definitions, ability.Effects[e], d => d.Id) is null)
+            if (Find(_definitions, id, d => d.Id) is null)
+            {
+                throw new ContentLoadException(ability.File, field, $"\"{id}\" names no effect.");
+            }
+
+            // CO 7.1: no hard condition from an at-will or a reaction. M1-23's cooldowns widen "limited" later.
+            if (FindCondition(id) is { IsHard: true } && (ability.Kind == AbilityKind.Reaction || !SpendsLimitedPool(ability)))
             {
                 throw new ContentLoadException(
-                    ability.File, Item(Member(at, "effects"), e), $"\"{ability.Effects[e]}\" names no effect.");
+                    ability.File,
+                    field,
+                    $"\"{id}\" is a hard condition; it comes only from an ability that spends a limited pool, never from an at-will or a reaction (CO 7.1).");
             }
         }
     }
+
+    // A pool spend whose pool does not refill every turn.
+    private bool SpendsLimitedPool(AbilityDefinition ability) =>
+        ability.Pool is { } use && FindPool(use.PoolId) is { Refill: not RefillTag.Turn };
+
+    private static string EngineGrantOnly(string id) => $"\"{id}\" is a core condition; engine grants only (CO 7.2).";
 
     // A condition record: its synthesised effect definition's modifiers and triggers, then its terms' rule events.
     private void ValidateCondition(ConditionDefinition condition, string at)
@@ -400,12 +420,20 @@ public sealed class RulesContext
             for (int a = 0; a < trigger.Do.Length; a++)
             {
                 var action = trigger.Do[a];
-                if (action.ApplyEffect is { } applied && FindCondition(applied) is not null)
+                if (action.ApplyEffect is { } applied && EngineGrants.Contains(applied))
+                {
+                    throw new ContentLoadException(
+                        definition.File, Member(Item(Member(field, "do"), a), "applyEffect"), EngineGrantOnly(applied));
+                }
+
+                // M1-12a ruling 4: combat start puts no hard control on anyone.
+                if (action.ApplyEffect is { } hard && FindCondition(hard) is { IsHard: true }
+                    && string.Equals(trigger.On, "combatStarted", StringComparison.Ordinal))
                 {
                     throw new ContentLoadException(
                         definition.File,
                         Member(Item(Member(field, "do"), a), "applyEffect"),
-                        $"\"{applied}\" is a condition; {ThroughPipeline}");
+                        $"\"{hard}\" is a hard condition; a combatStarted trigger cannot apply one (M1-12a ruling 4).");
                 }
 
                 if (action.Hook is { } hook && !Hooks.Contains(hook))

@@ -6,7 +6,11 @@ using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
 
+using ConditionApplication = Dungeon.Core.Conditions.ConditionApplication;
+using ConditionEntry = Dungeon.Core.Conditions.ConditionEntry;
+using Conditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
+using DamageEvent = Dungeon.Core.Conditions.DamageEvent;
 using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
@@ -38,7 +42,12 @@ internal static class Resolution
     /// <see cref="SaveRolled"/>, and on a failure the damage); a fired reaction raises <see cref="ReactionTaken"/>
     /// before the roll's event (<see cref="Reactions.Window"/>); or with no <c>resolve</c> the damage alone; the damage is
     /// <see cref="DamageRolled"/> then <see cref="Harm.Deal"/>'s events, and the ability's effects follow on a target
-    /// that still stands (<see cref="EffectApplied"/>, from the user). Last, <see cref="AbilityResolved"/>. When the run
+    /// that still stands, from the user: a plain effect is applied (<see cref="EffectApplied"/>), and a condition goes
+    /// through the CO 9.2 pipeline (<see cref="Conditions.Apply"/>, M1-12b plan call 9) with one damage event per use and
+    /// target, recording the save DC for a save and the user's <c>abilityDifficulty</c> otherwise (plan call 8); the
+    /// effects stop when the run ends or the target is gone. A passed save sends each condition through the pipeline
+    /// with its contest lost (<see cref="ConditionResisted"/>, <c>SavePassed</c> unless the blocks stop it first); a miss
+    /// applies and emits nothing. Last, <see cref="AbilityResolved"/>. When the run
     /// ends, resolution stops at once: <see cref="RunEnded"/> is the last event and there is no
     /// <see cref="AbilityResolved"/>. If the user itself is removed, the remaining targets are skipped and
     /// <see cref="AbilityResolved"/> still closes the use.
@@ -343,7 +352,7 @@ internal static class Resolution
                 // rulings record 1.3, 1.5).
                 var result = Contests.ResolveCheck(setup, roll);
                 events.Add(new SaveRolled(target, result));
-                return result.Success ? s : Land(rules, s, use, target, crit: false, events);
+                return result.Success ? Saved(rules, s, use, target, events) : Land(rules, s, use, target, crit: false, events);
             }
 
             default:
@@ -370,13 +379,65 @@ internal static class Resolution
         }
 
         var source = new EffectSource(use.User);
+        var damageEvent = new DamageEvent(TransformUsed: false);
         foreach (var effectId in ability.Effects.IsDefault ? [] : ability.Effects)
         {
-            long seq = s.NextEffectSeq;
-            s = Effects.Apply(s, effectId, target, source);
-            events.Add(new EffectApplied(seq, effectId, target, source));
+            if (rules.FindCondition(effectId) is null)
+            {
+                long seq = s.NextEffectSeq;
+                s = Effects.Apply(s, effectId, target, source);
+                events.Add(new EffectApplied(seq, effectId, target, source));
+                continue;
+            }
+
+            // Plan call 9: one damage event per (use, target), its transform mark passed from one application to the next.
+            var (applied, next, outcome, _) = Conditions.Run(
+                rules,
+                s,
+                new ConditionApplication(
+                    effectId, target, source, ConditionEntry.AbilityUse,
+                    RecordedDifficulty: RecordedDifficulty(rules, s, use), DamageEvent: damageEvent));
+            events.AddRange(applied);
+            s = next;
+            damageEvent = new DamageEvent(outcome.TransformUsed);
+            if (s.Ended is not null || s.FindUnit(target) is null)
+            {
+                return s;
+            }
         }
 
         return s;
     }
+
+    // A passed save (plan call 9): each condition among the effects enters the pipeline with its contest lost, so it is
+    // resisted (SavePassed, unless the rider gate or the blocks stop it first with their own reason). Plain effects are
+    // not applied.
+    private static GameState Saved(
+        RulesContext rules, GameState s, InFlight use, UnitId target, ImmutableArray<GameEvent>.Builder events)
+    {
+        var source = new EffectSource(use.User);
+        foreach (var effectId in use.Ability.Effects.IsDefault ? [] : use.Ability.Effects)
+        {
+            if (rules.FindCondition(effectId) is null)
+            {
+                continue;
+            }
+
+            var (resisted, next) = Conditions.Apply(
+                rules,
+                s,
+                new ConditionApplication(
+                    effectId, target, source, ConditionEntry.AbilityUse, ContestPassed: false,
+                    RecordedDifficulty: RecordedDifficulty(rules, s, use)));
+            events.AddRange(resisted);
+            s = next;
+        }
+
+        return s;
+    }
+
+    // Plan call 8: a save ability records the use's save DC, captured at the lock; any other the user's abilityDifficulty
+    // now.
+    private static long RecordedDifficulty(RulesContext rules, GameState s, InFlight use) =>
+        use.Ability.Resolve is SaveResolve ? use.Difficulty : Effects.Number(rules, s, use.User, "abilityDifficulty");
 }
