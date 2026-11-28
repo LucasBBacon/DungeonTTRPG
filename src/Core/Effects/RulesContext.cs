@@ -101,7 +101,12 @@ public sealed class RulesContext
     /// <c>combatStarted</c> trigger's <c>applyEffect</c> (M1-12a ruling 4); and a hard condition in the <c>effects</c> of
     /// a reaction or of an ability whose cost spends no limited pool (CO 7.1: a pool whose refill is not
     /// <see cref="RefillTag.Turn"/>). Unyielding's downgrade (M1-12b plan call 16): a <c>boss.downgrade</c> naming no
-    /// condition, a hard condition or an engine grant.
+    /// condition, a hard condition or an engine grant. Relations (M1-12b plan call 17): an <c>implies</c> id naming no
+    /// condition, a core definition or a condition that implies anything; a relation partner naming no condition or an
+    /// engine grant; a one-sided <c>cancel</c>; a <c>suppress</c> of Steeled, Unyielding, composure or an
+    /// <c>engineState</c> record, or two records suppressing each other; an <c>onApply</c> or <c>onEnd</c> applying a
+    /// hard condition, closing a cycle, or with a duration override outside the applied condition's band or a value
+    /// outside its intensity.
     /// </summary>
     public static RulesContext Create(
         ContentSet content,
@@ -307,11 +312,207 @@ public sealed class RulesContext
         ValidateDefinition(Definition(condition.Id), at);
         var broken = CheckTermEvents(condition.Duration, Member(at, "duration"))
             ?? CheckTermEvents(condition.OutOfCombat, Member(at, "outOfCombat"))
-            ?? CheckDowngrade(condition, at);
+            ?? CheckDowngrade(condition, at)
+            ?? CheckImplies(condition, at)
+            ?? CheckRelations(condition, at);
         if (broken is { } problem)
         {
             throw new ContentLoadException(condition.File, problem.Field, problem.Message);
         }
+    }
+
+    // M1-12b plan call 17: each implied id resolves to a content condition that implies nothing (depth 1).
+    private ConditionProblem? CheckImplies(ConditionDefinition condition, string at)
+    {
+        for (int k = 0; k < condition.Implies.Length; k++)
+        {
+            string id = condition.Implies[k];
+            string field = Item(Member(at, "implies"), k);
+            if (CoreConditions.IsCoreId(id))
+            {
+                return new(field, $"\"{id}\" is a core definition; implies names a content condition (plan call 17).");
+            }
+
+            if (FindCondition(id) is not { } implied)
+            {
+                return new(field, $"\"{id}\" names no condition.");
+            }
+
+            if (!implied.Implies.IsEmpty)
+            {
+                return new(field, $"\"{id}\" implies conditions itself; implies is depth 1 (plan call 17).");
+            }
+        }
+
+        return null;
+    }
+
+    // M1-12b plan call 17 (CO 8, 9.1, 20.1): every partner resolves to a condition; a cancel is declared on both sides;
+    // suppress never targets Steeled, Unyielding, composure or an engineState record, and no two records suppress each
+    // other; an onApply or onEnd applies no engine grant and no hard condition, closes no cycle, and its duration and
+    // value overrides fit the applied condition (enemy-facing, the most lenient side, as the records' own bands are
+    // checked at load; Conditions.Insert checks the holder's side).
+    private ConditionProblem? CheckRelations(ConditionDefinition condition, string at)
+    {
+        for (int j = 0; j < condition.Relations.Length; j++)
+        {
+            string field = Item(Member(at, "relations"), j);
+            var broken = condition.Relations[j] switch
+            {
+                Relation.OnApply r => CheckApplied(condition, r.Apply, r.Duration, r.Value, field),
+                Relation.OnEnd r => CheckApplied(condition, r.Apply, r.Duration, r.Value, field),
+                Relation.Cancel r => CheckCancel(condition, r, field),
+                Relation.Override r => CheckSelector(r.Target, Member(field, "target")),
+                Relation.Blocks r => CheckSelector(r.Target, Member(field, "target")),
+                Relation.Suppress r => CheckSuppress(condition, r, field),
+                Relation.Transform r => CheckPartner(r.By, Member(Member(field, "by"), "condition"))
+                    ?? CheckPartner(r.Into, Member(field, "into"))
+                    ?? (string.Equals(r.Fallback, Relation.NoFallback, StringComparison.Ordinal)
+                        ? null
+                        : CheckPartner(r.Fallback, Member(field, "fallback"))),
+                _ => null,
+            };
+            if (broken is not null)
+            {
+                return broken;
+            }
+        }
+
+        return null;
+    }
+
+    // A partner names a condition, and no engine grant.
+    private ConditionProblem? CheckPartner(string id, string field)
+    {
+        if (EngineGrants.Contains(id))
+        {
+            return new(field, EngineGrantOnly(id));
+        }
+
+        return FindCondition(id) is null ? new(field, $"\"{id}\" names no condition.") : null;
+    }
+
+    private ConditionProblem? CheckSelector(ConditionSelector target, string field) =>
+        target.Condition is { } id && FindCondition(id) is null
+            ? new(Member(field, "condition"), $"\"{id}\" names no condition.")
+            : null;
+
+    private ConditionProblem? CheckCancel(ConditionDefinition condition, Relation.Cancel cancel, string field)
+    {
+        string with = Member(field, "with");
+        if (CheckPartner(cancel.With, with) is { } broken)
+        {
+            return broken;
+        }
+
+        foreach (var back in FindCondition(cancel.With)!.Relations)
+        {
+            if (back is Relation.Cancel c && string.Equals(c.With, condition.Id, StringComparison.Ordinal))
+            {
+                return null;
+            }
+        }
+
+        return new(with, $"a cancel is declared on both sides (CO 20.1); \"{cancel.With}\" does not cancel \"{condition.Id}\".");
+    }
+
+    private ConditionProblem? CheckSuppress(ConditionDefinition condition, Relation.Suppress suppress, string field)
+    {
+        string target = Member(field, "target");
+        if (CheckSelector(suppress.Target, target) is { } broken)
+        {
+            return broken;
+        }
+
+        if (suppress.Target.Condition is { } id && (CoreConditions.IsCoreId(id) || FindCondition(id)!.HasTag(CoreConditions.EngineStateTag)))
+        {
+            return new(Member(target, "condition"), $"\"{id}\" is never suppressed: Steeled, Unyielding, composure and engineState records are not (CO 8).");
+        }
+
+        // One level only (plan call 18): two records that would suppress each other are refused.
+        foreach (var other in _conditions)
+        {
+            if (!suppress.Target.Matches(condition, other))
+            {
+                continue;
+            }
+
+            foreach (var back in other.Relations)
+            {
+                if (back is Relation.Suppress s && s.Target.Matches(other, condition))
+                {
+                    return new(target, $"\"{condition.Id}\" and \"{other.Id}\" suppress each other; suppression is one level (plan call 18).");
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // An onApply or onEnd target: a condition that is no engine grant and not hard (plan call 17; CO 5.4 runs onEnd before
+    // Steeled), whose apply graph does not lead back here, with a duration override within its band and a value within its
+    // intensity.
+    private ConditionProblem? CheckApplied(ConditionDefinition condition, string apply, ImmutableArray<DurationTerm>? duration, int? value, string field)
+    {
+        string applyAt = Member(field, "apply");
+        if (CheckPartner(apply, applyAt) is { } broken)
+        {
+            return broken;
+        }
+
+        var applied = FindCondition(apply)!;
+        if (applied.IsHard)
+        {
+            return new(applyAt, $"\"{apply}\" is a hard condition; an onApply or onEnd applies no hard condition (plan call 17).");
+        }
+
+        if (Leads(apply, condition.Id))
+        {
+            return new(applyAt, $"\"{condition.Id}\"'s onApply and onEnd relations lead back to it through \"{apply}\": a cycle (plan call 17).");
+        }
+
+        if (duration is { } terms && CoreConditions.OverrideProblem(this, applied, terms, Member(field, "duration"), partyFacing: false) is { } band)
+        {
+            return band;
+        }
+
+        return value is { } v && CoreConditions.ValueProblem(applied, v) is { } problem ? new(Member(field, "value"), problem) : null;
+    }
+
+    // Whether the onApply/onEnd graph leads from `from` to `to` (`from` itself included). A walk with a list, no set.
+    private bool Leads(string from, string to)
+    {
+        var seen = new System.Collections.Generic.List<string>();
+        var todo = new System.Collections.Generic.List<string> { from };
+        while (todo.Count > 0)
+        {
+            string id = todo[^1];
+            todo.RemoveAt(todo.Count - 1);
+            if (string.Equals(id, to, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (seen.Contains(id, StringComparer.Ordinal) || FindCondition(id) is not { } d)
+            {
+                continue;
+            }
+
+            seen.Add(id);
+            foreach (var relation in d.Relations)
+            {
+                if (relation is Relation.OnApply a)
+                {
+                    todo.Add(a.Apply);
+                }
+                else if (relation is Relation.OnEnd e)
+                {
+                    todo.Add(e.Apply);
+                }
+            }
+        }
+
+        return false;
     }
 
     // M1-12b plan call 16 (CO 12.3): a downgrade other than "none" names a non-hard condition that is no engine grant.

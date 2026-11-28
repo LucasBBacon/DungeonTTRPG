@@ -532,30 +532,45 @@ public static partial class Conditions
     private static int Value(ConditionDefinition d, int? given)
     {
         int value = given ?? 1;
+        return ValueProblem(d, value) is { } problem ? throw new ArgumentException(problem, nameof(given)) : value;
+    }
+
+    /// <summary>
+    /// Why <paramref name="value"/> is outside <paramref name="d"/>'s intensity (1 for binary, charges and staged; up to
+    /// the cap for valued, decay and accumulating), or null when it is inside. Insert and the load check of a relation's
+    /// <c>value</c> (M1-12b plan call 17) share it.
+    /// </summary>
+    internal static string? ValueProblem(ConditionDefinition d, int value)
+    {
         int max = d.Intensity.Kind switch
         {
             IntensityKind.Valued or IntensityKind.Decay => d.Intensity.ValueCap ?? 1,
             IntensityKind.Accumulating => d.Intensity.LevelCap ?? 1,
             _ => 1,
         };
-        return value >= 1 && value <= max
-            ? value
-            : throw new ArgumentException($"{d.Id} takes a value from 1 to {max}; {value} was given.", nameof(given));
+        return value >= 1 && value <= max ? null : $"{d.Id} takes a value from 1 to {max}; {value} was given.";
     }
+
+    /// <summary>
+    /// CO 17.1: the first problem of a duration override <paramref name="terms"/> for <paramref name="d"/>, paths under
+    /// <paramref name="at"/>: its structure, the CO 5.3 band for the side it targets, and its rule events. Insert and the
+    /// load check of a relation's <c>duration</c> (M1-12b plan call 17) share it.
+    /// </summary>
+    internal static ConditionProblem? OverrideProblem(
+        RulesContext rules, ConditionDefinition d, ImmutableArray<DurationTerm> terms, string at, bool partyFacing) =>
+        ConditionRules.CheckTerms(d, terms, at, "condition")
+            ?? ConditionRules.CheckBand(d, terms, at, "condition", partyFacing)
+            ?? rules.CheckTermEvents(terms, at);
 
     // CO 17.1: an override is validated against the CO 5.3 band for the side it targets, and its events must be known.
     private static void CheckOverride(RulesContext rules, ConditionDefinition d, ImmutableArray<DurationTerm> terms, bool partyFacing)
     {
-        const string at = "duration";
         if (terms.IsDefaultOrEmpty)
         {
             throw new ArgumentException($"A duration override for {d.Id} needs at least one term.", nameof(terms));
         }
 
-        var broken = ConditionRules.CheckTerms(d, terms, at, "condition")
-            ?? ConditionRules.CheckBand(d, terms, at, "condition", partyFacing)
-            ?? rules.CheckTermEvents(terms, at);
-        if (broken is { } problem)
+        if (OverrideProblem(rules, d, terms, "duration", partyFacing) is { } problem)
         {
             throw new ArgumentException($"The duration override for {d.Id} is refused at {problem.Field}: {problem.Message}", nameof(terms));
         }
@@ -604,5 +619,7 @@ public static partial class Conditions
             ImmutableArray<string>.Empty,
             null,
             ImmutableArray<Modifier>.Empty,
-            ImmutableArray<Trigger>.Empty);
+            ImmutableArray<Trigger>.Empty,
+            ImmutableArray<string>.Empty,
+            ImmutableArray<Relation>.Empty);
 }

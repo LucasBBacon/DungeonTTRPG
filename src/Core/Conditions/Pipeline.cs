@@ -199,7 +199,8 @@ public static partial class Conditions
     /// the events and state of what it did; the driver threads them into the steps after it. The rider gate, gear, ward
     /// and boss resolve are seams. Step 2 runs plan call 13's guards in order (<see cref="Guards.Check"/>): Steeled,
     /// exclusivity, the depth gate, the party-facing band, the lockout under Unyielding, Unyielding's one turn-part major
-    /// at a time, composure, relation blocks (Task 7), then no repeat save out of combat (D-23) and a gone
+    /// at a time, composure, relation blocks (plan call 17: a held, unsuppressed <c>blocks</c> selector matching the
+    /// condition, <see cref="ConditionResistReason.Blocked"/>), then no repeat save out of combat (D-23) and a gone
     /// <c>sourceTied</c> source. Step 3 resists a failed contest (<see cref="ConditionResistReason.SavePassed"/>). Step 5
     /// turns a hard application on an Unyielding holder into its <c>boss.downgrade</c>, or resists a <c>"none"</c> one
     /// (plan call 16); step 7 re-checks a changed condition (the whole guard list, then step 5 once more). Steps 6 and 8

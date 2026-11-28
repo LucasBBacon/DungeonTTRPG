@@ -154,8 +154,8 @@ public class ConditionRecordTests
     // --- Refusals at load (plan call 4) ---
 
     [Theory]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "relations": []}""", "$.conditions[0].relations", "M1-12b")]
-    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "implies": ["cond.x"]}""", "$.conditions[0].implies", "M1-12b")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "relations": [{"kind": "blocks"}]}""", "$.conditions[0].relations[0].target", "the field is missing")]
+    [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "relations": [{"kind": "cancel", "with": "test.b", "apply": "test.b"}]}""", "$.conditions[0].relations[0].apply", "cancel")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "boss": {}}""", "$.conditions[0].boss", "M1-24")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "ai": {}}""", "$.conditions[0].ai", "M1-23")]
     [InlineData("""{"id": "test.a", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "controlRank": 9}""", "$.conditions[0].controlRank", "M1-23")]
@@ -347,7 +347,7 @@ public class ConditionRecordTests
               "flags": {"combatOnly": true}, "tier": "major", "polarity": "harmful", "id": "test.a"}
             """;
         Assert.Equal(Digest(record), Digest(reordered));
-        Assert.Equal("7eff7b0ab3cdd2418bf7c41720516424ee453832a5cac5babf96197eebd9622d", Digest(record));
+        Assert.Equal("a263acc3033127ed27f31c8e9409662fff7285202e976a6d1f738dc02b47a370", Digest(record));
 
         // Every rules field reaches the bytes.
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"max\": 2", "\"max\": 1")));
@@ -359,6 +359,16 @@ public class ConditionRecordTests
         // The downgrade reaches the bytes (M1-12b plan call 16).
         const string hard = """{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 1}], "boss": {"downgrade": "none"}}""";
         Assert.NotEqual(Digest(hard), Digest(hard.Replace("\"none\"", "\"test.b\"")));
+
+        // So do implies and the relations, each field of each kind (M1-12b plan call 17).
+        string related = record.Replace("\"tags\"", "\"implies\": [\"test.b\"], \"relations\": [{\"kind\": \"blocks\", \"target\": {\"condition\": \"test.b\"}}], \"tags\"");
+        Assert.NotEqual(Digest(record), Digest(related));
+        Assert.NotEqual(Digest(related), Digest(related.Replace("\"implies\": [\"test.b\"]", "\"implies\": [\"test.c\"]")));
+        Assert.NotEqual(Digest(related), Digest(related.Replace("\"kind\": \"blocks\"", "\"kind\": \"override\"")));
+        Assert.NotEqual(Digest(related), Digest(related.Replace("{\"condition\": \"test.b\"}}]", "{\"tag\": \"test.b\"}}]")));
+        string transform = record.Replace("\"tags\"", "\"relations\": [{\"kind\": \"transform\", \"by\": {\"condition\": \"test.b\"}, \"into\": \"test.c\", \"fallback\": \"none\"}], \"tags\"");
+        Assert.NotEqual(Digest(transform), Digest(transform.Replace("\"none\"}", "\"none\", \"consumes\": false}")));
+        Assert.NotEqual(Digest(transform), Digest(transform.Replace("\"none\"", "\"test.d\"")));
     }
 
     private static string Digest(string record) => LoadConditions(record).DigestOf([File]).ToHex();

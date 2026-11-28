@@ -32,7 +32,7 @@ internal enum Guard
     /// <summary>7: a turn-part major on a composed holder (CO 7.2, 12.3).</summary>
     Composure,
 
-    /// <summary>8: relation <c>blocks</c> (plan call 17; Task 7). A placeholder: nothing blocks yet.</summary>
+    /// <summary>8: relation <c>blocks</c> (plan call 17): a holder's instance, not suppressed, whose selector matches.</summary>
     Blocks,
 
     /// <summary>9a: terms that roll a repeat save with no fight on (D-23; plan call 7).</summary>
@@ -113,7 +113,7 @@ internal static class Guards
                     && (unyielding || (party && hostile)) =>
                     ConditionResistReason.Composure,
 
-                // Guard.Blocks: relation blocks arrive with Task 7.
+                Guard.Blocks when Relations.Blocked(rules, s, app.Target, d) => ConditionResistReason.Blocked,
                 Guard.OutOfCombat when s.Combat is null && DurationTerm.HasRepeatSave(terms) => ConditionResistReason.OutOfCombat,
                 Guard.SourceGone when d.Flags.SourceTied && app.Source.Unit is { } tied && s.FindUnit(tied) is null =>
                     ConditionResistReason.SourceGone,

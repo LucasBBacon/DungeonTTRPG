@@ -553,7 +553,8 @@ internal static class Clock
         return next;
     }
 
-    // The harmful tick instances of `unit`, in seq order.
+    // The harmful tick instances of `unit`, in seq order, but those whose tick is suppressed (M1-12b plan call 18; CO 8:
+    // their countdowns and decay run on).
     private static List<long> Ticks(RulesContext rules, GameState s, UnitId unit)
     {
         var ticks = new List<long>();
@@ -562,7 +563,8 @@ internal static class Clock
             if (e.Holder == unit && e.Condition is not null)
             {
                 var (definition, _) = Conditions.Read(rules, e);
-                if (definition.Polarity == ConditionPolarity.Harmful && definition.Tick is not null)
+                if (definition.Polarity == ConditionPolarity.Harmful && definition.Tick is not null
+                    && !Relations.Suppressed(rules, s, e, SuppressPart.Tick))
                 {
                     ticks.Add(e.Seq);
                 }

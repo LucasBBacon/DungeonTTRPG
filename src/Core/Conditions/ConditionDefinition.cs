@@ -458,7 +458,8 @@ public sealed record TickSpec(DamageType DamageType) : ICanonical
 /// <see cref="EffectSourceKind.Condition"/> effect definition with the same id. <see cref="Downgrade"/> is
 /// <c>boss.downgrade</c> (M1-12b plan call 16; CO 12.3): what a hard condition becomes on an Unyielding holder, a
 /// non-hard condition id or <see cref="Conditions.NoDowngrade"/>; set on every hard record but an <c>engineState</c> one,
-/// and on no other.
+/// and on no other. <see cref="Implies"/> (the top-level <c>implies</c> list) and <see cref="Relations"/> (in file
+/// order) are the CO 9.1 relations (M1-12b plan call 17).
 /// </summary>
 public sealed record ConditionDefinition(
     string File,
@@ -477,6 +478,8 @@ public sealed record ConditionDefinition(
     TickSpec? Tick,
     ImmutableArray<Modifier> Modifiers,
     ImmutableArray<Trigger> Triggers,
+    ImmutableArray<string> Implies,
+    ImmutableArray<Relation> Relations,
     string? Downgrade = null) : ContentRecord(File, Id)
 {
     /// <summary>True for a hard condition.</summary>
@@ -488,7 +491,12 @@ public sealed record ConditionDefinition(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(16);
+        if (Implies.IsDefault || Relations.IsDefault)
+        {
+            throw new ArgumentException($"{Id}'s implies or relations are uninitialised.");
+        }
+
+        w.BeginRecord(18);
         w.String(0, Id);
         w.Enum(1, Polarity);
         w.OptionalString(2, Tier is { } tier ? Enum.GetName(tier) : null);
@@ -505,6 +513,8 @@ public sealed record ConditionDefinition(
         w.List(13, Modifiers, (iw, m) => iw.Record(0, m));
         w.List(14, Triggers, (iw, t) => iw.Record(0, t));
         w.OptionalString(15, Downgrade);
+        w.List(16, Implies, (iw, t) => iw.String(0, t));
+        w.List(17, Relations, (iw, r) => iw.Record(0, r));
         w.EndRecord();
     }
 }

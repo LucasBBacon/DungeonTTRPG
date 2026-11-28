@@ -213,6 +213,12 @@ internal static class TriggerDispatch
         var due = new List<Firing>();
         foreach (var instance in state.Effects)
         {
+            // M1-12b plan call 18: a suppressed condition's triggers do not fire (its event-driven ends still count).
+            if (instance.Condition is not null && Relations.Suppressed(rules, state, instance, SuppressPart.Triggers))
+            {
+                continue;
+            }
+
             var triggers = rules.Definition(instance.EffectId).Triggers;
             for (int t = 0; t < triggers.Length; t++)
             {
