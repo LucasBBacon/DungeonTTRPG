@@ -76,6 +76,12 @@ public enum CommandError
 
     /// <summary>"While the pool is at least half" is set on a reaction that has no pool, so it could never fire.</summary>
     PolicyNeedsPool,
+
+    /// <summary>A held condition denies the action (CO 7.1; M1-12b plan call 22), or denies one of the two parts and the bonus action is spent.</summary>
+    ActionDenied,
+
+    /// <summary>A held condition denies the bonus action (CO 7.1; M1-12b plan call 22), or denies one of the two parts and the action is spent.</summary>
+    BonusActionDenied,
 }
 
 /// <summary>

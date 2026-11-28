@@ -213,12 +213,20 @@ public static partial class AbilityUse
     /// <summary>
     /// The cost and pool stages alone (AB 14.3): whether <paramref name="user"/>, which must exist, can pay
     /// <paramref name="ability"/> on <paramref name="s"/> as it stands. The opener rechecks it after the
-    /// <c>combatStarted</c> triggers, while no unit holds the turn (plan call 8).
+    /// <c>combatStarted</c> triggers, while no unit holds the turn (plan call 8). First the user's conditions' turn-part
+    /// denials (CO 7.1; M1-12b plan call 22): an action-costing use is refused (<see cref="CommandError.ActionDenied"/>)
+    /// while a held instance denies the action, or denies <c>oneOf</c> and the bonus action is already spent; a bonus-action
+    /// use likewise (<see cref="CommandError.BonusActionDenied"/>). Movement is not denied here.
     /// </summary>
     internal static CommandError Payable(RulesContext rules, GameState s, UnitId user, AbilityDefinition ability)
     {
         var budget = s.FindUnit(user)!.Budget;
         var cost = ability.Cost;
+        if (Denied(rules, s, user, cost.Kind, budget) is { } denied)
+        {
+            return denied;
+        }
+
         var error = cost.Kind switch
         {
             CostKind.Action => budget.ActionsUsed >= ActionsPerTurn ? CommandError.NoActionLeft : CommandError.None,
@@ -235,6 +243,33 @@ public static partial class AbilityUse
         }
 
         return ability.Pool is { } pool ? Pools.CheckSpend(rules, s, user, pool.PoolId, pool.Count) : CommandError.None;
+    }
+
+    // Plan call 22: the turn part an action or bonus-action use spends, refused while a held condition denies it.
+    private static CommandError? Denied(RulesContext rules, GameState s, UnitId user, CostKind kind, TurnBudget budget)
+    {
+        if (kind is not (CostKind.Action or CostKind.Bonus))
+        {
+            return null;
+        }
+
+        bool action = kind == CostKind.Action;
+        foreach (var e in s.Effects)
+        {
+            if (e.Holder != user || e.Condition is null)
+            {
+                continue;
+            }
+
+            var denies = Conditions.Conditions.Read(rules, e).Definition.Denies;
+            bool otherSpent = action ? budget.BonusUsed : budget.ActionsUsed > 0;
+            if ((action ? denies.Action : denies.Bonus) || (denies.OneOf && otherSpent))
+            {
+                return action ? CommandError.ActionDenied : CommandError.BonusActionDenied;
+            }
+        }
+
+        return null;
     }
 
     /// <summary><see cref="CheckTarget"/> on a view already taken.</summary>

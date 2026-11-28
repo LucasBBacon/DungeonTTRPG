@@ -85,7 +85,7 @@ public class ConditionRecordTests
         var set = LoadConditions(
             """
             {"id": "test.all", "polarity": "harmful", "tier": "major", "tags": ["fear", "engineState"], "family": "test.family",
-             "denies": {"action": true, "bonus": true},
+             "denies": {"action": true},
              "duration": [{"turns": 2}],
              "intensity": {"kind": "binary"},
              "flags": {"combatOnly": true, "sourceTied": true, "turnPartGroup": true, "noProne": true, "combatStartEnds": true},
@@ -97,7 +97,7 @@ public class ConditionRecordTests
         Assert.Equal((File, ConditionPolarity.Harmful, (ConditionTier?)ConditionTier.Major), (all.File, all.Polarity, all.Tier));
         Assert.Equal<string>(["fear", "engineState"], all.Tags.ToArray());
         Assert.Equal("test.family", all.Family);
-        Assert.Equal(new Denies(true, true, false), all.Denies);
+        Assert.Equal(new Denies(true, false, false), all.Denies);
         Assert.Equal(new ConditionFlags(true, true, true, true, true), all.Flags);
         Assert.Equal<string>(["rally"], all.Cures.ToArray());
         Assert.Equal<string>(["tonic"], all.CureImmune.ToArray());
@@ -320,10 +320,17 @@ public class ConditionRecordTests
 
             Assert.Equal(EffectSourceKind.Condition, rules.Definition(Conditions.SteeledId).Kind);
             Assert.Equal(EffectSourceKind.Condition, rules.Definition(Conditions.UnyieldingId).Kind);
+
+            var composed = rules.Condition(Conditions.ComposedId);
+            Assert.Equal("cond.composed", composed.Id);
+            Assert.Equal((ConditionPolarity.Beneficial, true), (composed.Polarity, composed.Flags.CombatOnly));
+            Assert.Empty(composed.Duration);
+            Assert.Empty(composed.Modifiers);
+            Assert.Equal(EffectSourceKind.Condition, rules.Definition(Conditions.ComposedId).Kind);
         }
 
         Assert.Throws<ArgumentException>(() => Rules.Condition(Plain));
-        Assert.Equal(Records.Length + 2, Rules.Conditions.Length);
+        Assert.Equal(Records.Length + 3, Rules.Conditions.Length);
     }
 
     // --- The canonical form ---

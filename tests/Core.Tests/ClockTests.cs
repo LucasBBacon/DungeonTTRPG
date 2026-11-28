@@ -641,6 +641,7 @@ public class ClockTests
         long sustained = daze + 1;
         long stun = daze + 2;
         long steeled = daze + 3;
+        long composed = daze + 4;
 
         var play = new Play(held).End();
 
@@ -651,6 +652,9 @@ public class ClockTests
                 new ConditionEnded(sustained, Sustained, E3, ConditionEndReason.Ended),
                 new ConditionEnded(stun, Stun, E4, ConditionEndReason.Ended),
                 new ConditionApplied(steeled, Conditions.SteeledId, E4, new EffectSource(E4), 1, true),
+
+                // Daze is a turn-part major ending on a party unit in a fight: composure (M1-12b plan call 15).
+                new ConditionApplied(composed, Conditions.ComposedId, P1, new EffectSource(P1), 1, true),
                 new TurnStarted(E3, 1),
             ],
             play.Last.ToArray());

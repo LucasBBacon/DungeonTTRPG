@@ -378,17 +378,18 @@ public class PipelineTests
     [Fact]
     public void A_party_holder_with_a_band_breaking_record_is_resisted_PartyFacing()
     {
-        var (events, _, outcome) = Apply(Fight(), App(Held, P, E, difficulty: 10));
+        // On floor 3, past the depth gate, which comes first for a hostile hard condition on a party unit (Task 5).
+        var (events, _, outcome) = Apply(Fight() with { Floor = 3 }, App(Held, P, E, difficulty: 10));
         Assert.Equal(ConditionResistReason.PartyFacing, outcome.Reason);
         Assert.Equal<GameEvent>([new ConditionResisted(Held, P, new EffectSource(E), ConditionResistReason.PartyFacing)], events.ToArray());
 
         // PartyFacing is checked before OutOfCombat.
-        Assert.Equal(ConditionResistReason.PartyFacing, Apply(Calm(), App(Held, P, E, difficulty: 10)).Outcome.Reason);
+        Assert.Equal(ConditionResistReason.PartyFacing, Apply(Calm() with { Floor = 3 }, App(Held, P, E, difficulty: 10)).Outcome.Reason);
 
         // An override within the band lands.
         Assert.Equal(
             ConditionOutcomeKind.Applied,
-            Apply(Fight(), App(Held, P, E, duration: [new DurationTerm.Turns(1)])).Outcome.Kind);
+            Apply(Fight() with { Floor = 3 }, App(Held, P, E, duration: [new DurationTerm.Turns(1)])).Outcome.Kind);
     }
 
     [Fact]

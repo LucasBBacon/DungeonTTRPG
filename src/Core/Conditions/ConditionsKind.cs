@@ -31,7 +31,9 @@ namespace Dungeon.Core.Conditions;
 /// </list>
 /// Refused at load, with the path: <c>relations</c> and <c>implies</c> (M1-12b), <c>ai</c> and <c>controlRank</c> (M1-23),
 /// <c>boss</c> (M1-24), <c>display</c> (M1-25), <c>extraSave</c> and <c>effects</c>; a <c>saveEnds</c> or <c>staged</c>
-/// term without <c>combatOnly</c> (out-of-combat repeat saves are D-23's); and a breach of the CO 5.3 bands
+/// term without <c>combatOnly</c> (out-of-combat repeat saves are D-23's); <c>denies.oneOf</c> beside <c>action</c> or
+/// <c>bonus</c>, both parts denied by a condition that is not hard, and <c>turnPartGroup</c> anywhere but on a harmful
+/// major that denies a turn part, or missing from one (M1-12b plan call 13); and a breach of the CO 5.3 bands
 /// (<see cref="ConditionRules"/>), checked on the enemy-facing side, the most lenient, and of the CO 5.5 out-of-combat
 /// limit. <see cref="Resolve"/> checks that a trigger's <c>applyEffect</c> names an effect or a condition and a
 /// <c>staged</c> term's <c>then</c> a hard condition (CO 6.5; M1-12b plan call 20); rule-event ids, modifier targets and
@@ -411,7 +413,8 @@ internal readonly record struct ConditionProblem(string Field, string Message);
 
 /// <summary>
 /// The condition rules that do not depend on the JSON layout (M1-12a plan calls 4 and 6), shared by the loader and
-/// <see cref="Conditions.Insert"/>'s duration override: the structure of a term list, the term and intensity agreement,
+/// <see cref="Conditions.Insert"/>'s duration override: the <c>denies</c> and <c>turnPartGroup</c> agreement (M1-12b
+/// plan call 13), the structure of a term list, the term and intensity agreement,
 /// the <c>combatOnly</c> rule for repeat saves, the CO 5.3 bands for a side, and the CO 5.5 out-of-combat limit.
 /// Paths are built from the given list path: a term's key is <c>list[k].key</c>, its fields <c>list[k].key.field</c>,
 /// and a fallback <c>list[k].charges.fallback.key</c>.
@@ -422,7 +425,9 @@ internal static class ConditionRules
     public const int OutOfCombatLimit = 20;
 
     /// <summary>
-    /// Every rule of a record: a harmful condition has a duration; a tick is harmful; the intensity's caps fit its kind;
+    /// Every rule of a record: a harmful condition has a duration; a tick is harmful; <c>oneOf</c> stands alone, only a
+    /// hard condition denies both turn parts, and <c>turnPartGroup</c> is set exactly on a harmful major that denies a
+    /// turn part; the intensity's caps fit its kind;
     /// each list's structure, agreement and <c>combatOnly</c> rule; the duration within the enemy-facing CO 5.3 band and
     /// the out-of-combat list within CO 5.5. <paramref name="at"/> is the record's path.
     /// </summary>
@@ -440,7 +445,8 @@ internal static class ConditionRules
             return new(Member(at, "tick"), "a tick deals damage; only a harmful condition ticks.");
         }
 
-        return CheckIntensity(d.Intensity, Member(at, "intensity"))
+        return CheckDenies(d, at)
+            ?? CheckIntensity(d.Intensity, Member(at, "intensity"))
             ?? CheckTerms(d, d.Duration, duration, at)
             ?? CheckTerms(d, d.OutOfCombat, outOfCombat, at)
             ?? CheckBand(d, d.Duration, duration, at, partyFacing: false)
@@ -509,6 +515,38 @@ internal static class ConditionRules
         if (term is DurationTerm.SaveEnds or DurationTerm.Staged && !d.Flags.CombatOnly)
         {
             return new(key, "a saveEnds or staged duration needs combatOnly: out-of-combat repeat saves are not built (D-23).");
+        }
+
+        return null;
+    }
+
+    // CO 7.1 / 7.2 (M1-12b plan call 13): oneOf stands alone; only a hard condition denies both turn parts; a turn-part
+    // major (turnPartGroup) is exactly a harmful major that denies something.
+    private static ConditionProblem? CheckDenies(ConditionDefinition d, string at)
+    {
+        string denies = Member(at, "denies");
+        string group = Member(Member(at, "flags"), "turnPartGroup");
+        var x = d.Denies;
+        if (x.OneOf && (x.Action || x.Bonus))
+        {
+            return new(Member(denies, "oneOf"), "oneOf denies whichever turn part is left; it is not combined with action or bonus.");
+        }
+
+        if (x.Action && x.Bonus && !d.IsHard)
+        {
+            return new(denies, "only a hard condition denies both the action and the bonus action (CO 7.1); a lockout is built from parts.");
+        }
+
+        bool deniesAny = x.Action || x.Bonus || x.OneOf;
+        bool harmfulMajor = d.Polarity == ConditionPolarity.Harmful && d.Tier == ConditionTier.Major;
+        if (d.Flags.TurnPartGroup && !(harmfulMajor && deniesAny))
+        {
+            return new(group, "turnPartGroup marks a turn-part major: a harmful major condition that denies a turn part (CO 7.2).");
+        }
+
+        if (harmfulMajor && deniesAny && !d.Flags.TurnPartGroup)
+        {
+            return new(group, "a harmful major condition that denies a turn part is a turn-part major and needs turnPartGroup (CO 7.2).");
         }
 
         return null;

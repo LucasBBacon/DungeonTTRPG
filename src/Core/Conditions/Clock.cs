@@ -140,8 +140,8 @@ internal static class Clock
     /// if it is resisted;</item>
     /// <item>item 2, decay: a counted <c>decay</c> instance's value drops by 1;</item>
     /// <item>item 3, countdowns and expiry (<see cref="ConditionEndReason.Expired"/>): a hard or marked-hard instance held before an
-    /// Unyielding granted at this turn's start (owner ruling 2); an own-turn instance (CO 5.2); Steeled, once the phase
-    /// is past its applied phase (plan call 5); a counted <c>turns</c> or <c>sustained</c> term at its count; a
+    /// Unyielding granted at this turn's start (owner ruling 2); an own-turn instance (CO 5.2); Steeled and composure,
+    /// once the phase is past the applied phase (plan calls 5 and 15); a counted <c>turns</c> or <c>sustained</c> term at its count; a
     /// <c>decay</c> instance at 0;</item>
     /// <item>item 4: a counted <c>trigger</c> term at its cap, or a <c>charges</c> fallback (<c>turns</c>,
     /// <c>trigger</c> or <c>sustained</c>) at its count (<see cref="ConditionEndReason.Expired"/>);</item>
@@ -221,7 +221,7 @@ internal static class Clock
             bool expired =
                 (Guards.IsHardLike(definition, c) && seq < unyielding)
                 || c.OwnTurn
-                || (string.Equals(instance.EffectId, Conditions.SteeledId, StringComparison.Ordinal) && s.Phase > c.AppliedPhase)
+                || (EngineWindow(instance.EffectId) && s.Phase > c.AppliedPhase)
                 || (isCounted && Reached(c, term => term switch
                 {
                     DurationTerm.Turns t => t.N,
@@ -637,6 +637,10 @@ internal static class Clock
 
         throw new InvalidOperationException($"No active effect has seq {seq}.");
     }
+
+    // Steeled and composure end at the first turn-end step that begins after they are gained (plan calls 5 and 15).
+    private static bool EngineWindow(string id) =>
+        string.Equals(id, Conditions.SteeledId, StringComparison.Ordinal) || string.Equals(id, Conditions.ComposedId, StringComparison.Ordinal);
 
     private static EffectInstance? Find(GameState s, long seq)
     {

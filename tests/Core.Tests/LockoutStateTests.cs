@@ -188,12 +188,15 @@ public class LockoutStateTests
     [Fact]
     public void Read_throws_on_MarkedHard_on_a_hard_or_non_harmful_instance()
     {
+        // M1-12b Task 5 tightens this: only a lockout part (harmful, not hard, denying the action or the bonus) is marked.
         // A save carries the id, not the tier, so only Read (rules present) can check this, beside the OwnTurn assertion.
         var s = Calm();
         var stun = Assert.Single(Conditions.Insert(Rules, s, Stun, E3, new EffectSource(P1), ConditionInsert.None).Next.Effects);
         var blessed = Assert.Single(Conditions.Insert(Rules, s, Blessed, E3, new EffectSource(P1), ConditionInsert.None).Next.Effects);
         var token = Assert.Single(Conditions.Insert(Rules, s, Token, E3, new EffectSource(P1), ConditionInsert.None).Next.Effects);
-        foreach (var instance in new[] { stun, blessed, token })
+        var slow = Assert.Single(Conditions.Insert(Rules, s, Slow, E3, new EffectSource(P1), ConditionInsert.None).Next.Effects);
+        var daze = Assert.Single(Conditions.Insert(Rules, s, Daze, E3, new EffectSource(P1), ConditionInsert.None).Next.Effects);
+        foreach (var instance in new[] { stun, blessed, token, slow, daze })
         {
             var marked = instance with { Condition = instance.Condition! with { MarkedHard = true } };
             Assert.Throws<InvalidOperationException>(() => Conditions.Read(Rules, marked));
@@ -206,9 +209,11 @@ public class LockoutStateTests
         // Insert refuses to make one.
         Assert.Throws<ArgumentException>(() => Conditions.Insert(Rules, s, Stun, E3, new EffectSource(P1), Marked));
         Assert.Throws<ArgumentException>(() => Conditions.Insert(Rules, s, Blessed, E3, new EffectSource(P1), Marked));
+        Assert.Throws<ArgumentException>(() => Conditions.Insert(Rules, s, Slow, E3, new EffectSource(P1), Marked));
+        Assert.Throws<ArgumentException>(() => Conditions.Insert(Rules, s, Daze, E3, new EffectSource(P1), Marked));
 
-        // A harmful major, a harmful minor: readable.
-        foreach (string id in new[] { Nausea, Slow })
+        // The two lockout parts: readable.
+        foreach (string id in new[] { Nausea, Distract })
         {
             var ok = Assert.Single(Conditions.Insert(Rules, s, id, E3, new EffectSource(P1), Marked).Next.Effects);
             Assert.True(Conditions.Read(Rules, ok).State.MarkedHard);
@@ -363,7 +368,8 @@ public class LockoutStateTests
         Assert.True(nausea < unyielding);
         Assert.Contains(new TurnStartLost(E3, 2), play.Last);
 
-        // E3's turn end: counted once of two, it ends anyway (owner ruling 2), and Steeled follows.
+        // E3's turn end: counted once of two, it ends anyway (owner ruling 2), and Steeled follows; then composure, since
+        // a turn-part major ended on an Unyielding unit (M1-12b plan call 15).
         long steeled = play.S.NextEffectSeq;
         play.End();
         Assert.Equal(
@@ -371,6 +377,7 @@ public class LockoutStateTests
                 new TurnEnded(E3),
                 new ConditionEnded(nausea, Nausea, E3, ConditionEndReason.Expired),
                 new ConditionApplied(steeled, Conditions.SteeledId, E3, new EffectSource(E3), 1, true),
+                new ConditionApplied(steeled + 1, Conditions.ComposedId, E3, new EffectSource(E3), 1, true),
                 new TurnStarted(P1, 2),
             ],
             play.Last.ToArray());

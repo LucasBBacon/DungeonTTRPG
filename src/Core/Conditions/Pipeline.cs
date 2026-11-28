@@ -107,7 +107,7 @@ public readonly record struct DamageEvent(bool TransformUsed);
 /// repeat save); <paramref name="SustainedBy"/> the sustaining instance's seq; <paramref name="SourceFaction"/> the
 /// source's faction, used only when the source unit is gone; <paramref name="DamageEvent"/> the damage event it belongs
 /// to (null: none, and its transform step may run); <paramref name="MarkedHard"/> whether the instance is marked hard
-/// (M1-12b plan call 14; step 9 sets it from the lockout check, Task 5).
+/// (M1-12b plan call 14; step 9 also sets it when the application completes a composite lockout).
 /// </summary>
 public sealed record ConditionApplication(
     string ConditionId,
@@ -195,12 +195,12 @@ public static partial class Conditions
     /// <summary>
     /// The pipeline driver (plan call 1). From the entry's step (<see cref="EntryTable"/>), each step not skipped runs in
     /// CO 9.2 order and is recorded in <c>Ran</c>; the re-check only when step 5 or 6 changed the condition. The rider
-    /// gate, gear, ward and resolve are seams. Step 2 refuses, in order, a party holder whose record's in-combat
-    /// duration breaks the party-facing band with no override (<see cref="ConditionResistReason.PartyFacing"/>), terms
-    /// that roll a repeat save with no fight on (<see cref="ConditionResistReason.OutOfCombat"/>, D-23) and a
-    /// <c>sourceTied</c> condition whose source unit is gone (<see cref="ConditionResistReason.SourceGone"/>). Step 3
-    /// resists a failed contest (<see cref="ConditionResistReason.SavePassed"/>). Steps 5 to 8 pass through. Step 9 is
-    /// stacking (plan calls 5 and 6), then the insert. A step that stops the pipeline emits one
+    /// gate, gear, ward and resolve are seams. Step 2 runs plan call 13's guards in order (<see cref="Guards.Check"/>):
+    /// Steeled, exclusivity, the depth gate, the party-facing band, the lockout under Unyielding, Unyielding's one
+    /// turn-part major at a time, composure, relation blocks (Task 7), then no repeat save out of combat (D-23) and a
+    /// gone <c>sourceTied</c> source. Step 3 resists a failed contest (<see cref="ConditionResistReason.SavePassed"/>).
+    /// Steps 5 to 8 pass through. Step 9 is stacking (plan calls 5 and 6), then the insert, marked hard when the
+    /// application completes a composite lockout (plan call 14). A step that stops the pipeline emits one
     /// <see cref="ConditionResisted"/> and changes nothing. Throws <see cref="ArgumentException"/> for an unknown
     /// condition or target, a bad value, a negative worsen, a bad override, or terms that need a recorded difficulty
     /// (a repeat save, or an out-of-combat list whose in-combat duration rolls one: plan call 7) with none given: caller
@@ -337,28 +337,8 @@ public static partial class Conditions
         return new Pass(rules, s, app, definition, holder, value, terms);
     }
 
-    // Step 2, the blocks. M1-12b plan call 7's refusals, in the order call 13 places them.
-    private static ConditionResistReason? Blocks(Pass p)
-    {
-        if (p.Holder.Faction == Faction.Party
-            && p.App.Duration is null
-            && ConditionRules.CheckBand(p.Definition, p.Definition.Duration, "duration", "condition", partyFacing: true) is not null)
-        {
-            return ConditionResistReason.PartyFacing;
-        }
-
-        if (p.S.Combat is null && DurationTerm.HasRepeatSave(p.Terms))
-        {
-            return ConditionResistReason.OutOfCombat;
-        }
-
-        if (p.Definition.Flags.SourceTied && p.App.Source.Unit is { } source && p.S.FindUnit(source) is null)
-        {
-            return ConditionResistReason.SourceGone;
-        }
-
-        return null;
-    }
+    // Step 2, the blocks: plan call 13's guards, in order (Guards.Check).
+    private static ConditionResistReason? Blocks(Pass p) => Guards.Check(p.Rules, p.S, p.App, p.Definition, p.Terms);
 
     // Step 5: boss resolve (a seam, M1-24), then the Unyielding downgrade (Task 6). A pass-through for now.
     private static ConditionResistReason? Resolve(Pass p) => null;
@@ -372,11 +352,12 @@ public static partial class Conditions
     // Step 8: cancel, then override (Task 8). A pass-through for now.
     private static ConditionResistReason? CancelOverride(Pass p) => null;
 
-    // Step 9: stacking (plan calls 5 and 6), then the instance is applied.
+    // Step 9: stacking (plan calls 5 and 6), then the instance is applied, marked hard when it completes a lockout.
     private static (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) Stacking(
         Pass p, ImmutableArray<PipelineStep> ran)
     {
-        var app = p.App;
+        // Plan call 14: an application that completes a composite lockout is inserted marked hard for its lifetime.
+        var app = Guards.CompletesLockout(p.Rules, p.S, p.App.Target, p.Definition) ? p.App with { MarkedHard = true } : p.App;
         if (Held(p.S, app.ConditionId, app.Target) is not { } existing)
         {
             // With no instance, Worsen is ignored and the base value lands (CO 6.4).
@@ -460,10 +441,13 @@ public static partial class Conditions
     private static ConditionInsert Options(ConditionApplication app) =>
         new(app.Value, app.RecordedDifficulty, app.Duration, app.SustainedBy, app.SourceFaction, app.MarkedHard);
 
-    // Plan call 6: which future wearer turn end the instance ends at (0: the next unprocessed one), or null for never.
-    // Left − 1, plus 1 when the holder's next unprocessed turn end is the current turn's and the instance was applied at
-    // or after that turn's Act phase, so the counting test will not count it there.
-    private static long? EffectiveEnd(GameState s, UnitId holder, ConditionState c)
+    /// <summary>
+    /// Plan call 6: which future wearer turn end the instance <paramref name="c"/> on <paramref name="holder"/> ends at
+    /// (0: the next unprocessed one), or null for never. Left − 1, plus 1 when the holder's next unprocessed turn end is
+    /// the current turn's and the instance was applied at or after that turn's Act phase, so the counting test will not
+    /// count it there. The lockout set (<see cref="Guards.CompletesLockout"/>) reads it too.
+    /// </summary>
+    internal static long? EffectiveEnd(GameState s, UnitId holder, ConditionState c)
     {
         if (Left(c.Terms, c) is not { } left)
         {

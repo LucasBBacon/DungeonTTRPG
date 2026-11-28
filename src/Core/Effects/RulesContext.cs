@@ -25,7 +25,7 @@ public sealed class RulesContext
 {
     // The conditions only the engine grants (CO 7.2; M1-12b plan call 10): Steeled, Unyielding and composure, whose
     // core definition arrives with the guards (plan call 15).
-    private static readonly ImmutableArray<string> EngineGrants = [CoreConditions.SteeledId, CoreConditions.UnyieldingId, "cond.composed"];
+    private static readonly ImmutableArray<string> EngineGrants = [CoreConditions.SteeledId, CoreConditions.UnyieldingId, CoreConditions.ComposedId];
 
     // Every array is ordinal by id, for binary search (DS4).
     private readonly ImmutableArray<EffectDefinition> _definitions;

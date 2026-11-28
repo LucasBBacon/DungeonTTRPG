@@ -83,6 +83,12 @@ public static class ConditionFixtures
     /// <summary>Major, <c>turns:1</c>, denies the bonus, a turn-part major (the other lockout half; M1-12b Task 4).</summary>
     public const string Distract = "test.cond.distract";
 
+    /// <summary>
+    /// Major, <c>saveEnds {fortitude, cap 3}</c>, <c>combatOnly</c>, denies the action, a turn-part major: enemy-facing
+    /// only, since its duration breaks the party-facing band (M1-12b Task 5).
+    /// </summary>
+    public const string Grip = "test.cond.grip";
+
     /// <summary>A plain ability effect that sustains a <see cref="Sustained"/> instance (the test sustainer).</summary>
     public const string Concentrating = "test.concentrating";
 
@@ -115,6 +121,7 @@ public static class ConditionFixtures
         $$$"""{"id": "{{{Switch}}}", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "will", "cap": 2}}], "outOfCombat": [{"turns": 10}]}""",
         $$$"""{"id": "{{{Nausea}}}", "polarity": "harmful", "tier": "major", "denies": {"action": true}, "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}]}""",
         $$$"""{"id": "{{{Distract}}}", "polarity": "harmful", "tier": "major", "denies": {"bonus": true}, "flags": {"turnPartGroup": true}, "duration": [{"turns": 1}]}""",
+        $$$"""{"id": "{{{Grip}}}", "polarity": "harmful", "tier": "major", "denies": {"action": true}, "flags": {"combatOnly": true, "turnPartGroup": true}, "duration": [{"saveEnds": {"save": "fortitude", "cap": 3}}]}""",
     ];
 
     /// <summary>The plain fixture effects, as JSON objects.</summary>

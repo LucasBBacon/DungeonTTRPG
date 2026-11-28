@@ -23,6 +23,9 @@ public static partial class Conditions
     /// <summary>Unyielding's fixed id (CO 5.7).</summary>
     public const string UnyieldingId = "cond.unyielding";
 
+    /// <summary>Composure's fixed id (CO 7.2; M1-12b plan call 15).</summary>
+    public const string ComposedId = "cond.composed";
+
     /// <summary>The tag of an engine-granted state such as Surprised (CO 18.2): it grants Steeled when it ends (CO 7.2).</summary>
     public const string EngineStateTag = "engineState";
 
@@ -30,19 +33,23 @@ public static partial class Conditions
     public const string CoreFile = "core/conditions";
 
     /// <summary>
-    /// The core definitions (plan call 5), ordinal by id, held by every rules context whatever the content: Steeled and
-    /// Unyielding, beneficial and <c>combatOnly</c>, with no duration terms (Steeled's end is an engine window) and no
-    /// content. Their effects (immunity, downgrade) are M1-12b's; their display and tests M1-13's.
+    /// The core definitions (plan call 5), ordinal by id, held by every rules context whatever the content: composure
+    /// (M1-12b plan call 15), Steeled and Unyielding, beneficial and <c>combatOnly</c>, with no duration terms (Steeled's
+    /// and composure's ends are engine windows) and no content. Their effects (the step-2 guards; the downgrade, Task 6)
+    /// are M1-12b's; their display and tests M1-13's.
     /// </summary>
     public static ImmutableArray<ConditionDefinition> CoreDefinitions { get; } =
     [
+        Core(ComposedId),
         Core(SteeledId),
         Core(UnyieldingId),
     ];
 
     /// <summary>True if <paramref name="id"/> is a core definition's id.</summary>
     public static bool IsCoreId(string id) =>
-        string.Equals(id, SteeledId, StringComparison.Ordinal) || string.Equals(id, UnyieldingId, StringComparison.Ordinal);
+        string.Equals(id, SteeledId, StringComparison.Ordinal)
+        || string.Equals(id, UnyieldingId, StringComparison.Ordinal)
+        || string.Equals(id, ComposedId, StringComparison.Ordinal);
 
     /// <summary>
     /// Inserts an instance of <paramref name="conditionId"/> on <paramref name="holder"/> from <paramref name="source"/>
@@ -61,7 +68,7 @@ public static partial class Conditions
     /// names an unknown rule event, or breaks the CO 5.3 band for the holder's side, and for terms that roll a repeat save
     /// (a <c>charges</c> fallback included) with no recorded difficulty, or for the record's out-of-combat list chosen
     /// when its in-combat duration rolls one with no recorded difficulty (the difficulty carry, M1-12b plan call 7), or for a
-    /// marked-hard option on a condition that is hard or not harmful (M1-12b plan call 14); and <see cref="InvalidOperationException"/> if the
+    /// marked-hard option on a condition that is no lockout part (hard, not harmful, or denying neither turn part; M1-12b plan call 14); and <see cref="InvalidOperationException"/> if the
     /// holder already holds an instance of the condition (6.1 handling is M1-12b's), if, with no override, the record's
     /// in-combat duration breaks the party-facing band on a party holder (in a fight or out of one), or if the terms roll
     /// a repeat save with no fight on (D-23).
@@ -101,10 +108,12 @@ public static partial class Conditions
         }
 
         int value = Value(definition, options.Value);
-        if (options.MarkedHard && (definition.IsHard || definition.Polarity != ConditionPolarity.Harmful))
+        if (options.MarkedHard && !Markable(definition))
         {
             throw new ArgumentException(
-                $"{definition.Id} cannot be marked hard: only a harmful condition that is not hard can be (CO 6.6).", nameof(options));
+                $"{definition.Id} cannot be marked hard: only a lockout part, a harmful condition that is not hard and "
+                + "denies the action or the bonus action, can be (CO 6.6).",
+                nameof(options));
         }
 
         if (options.SustainedBy is { } sustainer && !s.Effects.Any(e => e.Seq == sustainer))
@@ -200,7 +209,11 @@ public static partial class Conditions
     /// combat-start end, so the whole cascade is), in seq order, each through this method; then, if the ended instance
     /// was hard or marked hard (<see cref="Guards.IsHardLike"/>) or carries <see cref="EngineStateTag"/>, grants Steeled to its holder (CO 7.2), from the holder itself,
     /// unless the reason is <see cref="ConditionEndReason.CombatStart"/>. So no Steeled follows any end inside the
-    /// combat-start step, the cascade included (CO 5.5, 7.2). Every end except a dead holder's own instances comes
+    /// combat-start step, the cascade included (CO 5.5, 7.2). Then, in a fight, if the ended definition is a turn-part
+    /// major (<c>turnPartGroup</c>), its holder is a party unit or holds Unyielding, and the reason is neither
+    /// <see cref="ConditionEndReason.CombatStart"/> nor <see cref="ConditionEndReason.CombatEnd"/>, grants composure
+    /// (<see cref="ComposedId"/>) to the holder, from itself, through <see cref="ConditionEntry.EngineGrant"/> (M1-12b
+    /// plan call 15). Out of combat no composure is granted. Every end except a dead holder's own instances comes
     /// through here; the holder must be in the state. Throws
     /// <see cref="ArgumentException"/> if no instance has the seq or it has no condition part, and
     /// <see cref="InvalidOperationException"/> as <see cref="Read"/> does.
@@ -243,6 +256,17 @@ public static partial class Conditions
         if ((Guards.IsHardLike(definition, ended) || definition.HasTag(EngineStateTag)) && reason != ConditionEndReason.CombatStart)
         {
             var (granted, next) = Apply(rules, s, new ConditionApplication(SteeledId, instance.Holder, new EffectSource(instance.Holder), ConditionEntry.EngineGrant));
+            events.AddRange(granted);
+            s = next;
+        }
+
+        // Composure (plan call 15; CO 7.2, 12.3): after a turn-part major ends on a party or Unyielding unit in a fight.
+        if (s.Combat is not null
+            && definition.Flags.TurnPartGroup
+            && reason is not (ConditionEndReason.CombatStart or ConditionEndReason.CombatEnd)
+            && (s.FindUnit(instance.Holder)!.Faction == Faction.Party || Held(s, UnyieldingId, instance.Holder) is not null))
+        {
+            var (granted, next) = Apply(rules, s, new ConditionApplication(ComposedId, instance.Holder, new EffectSource(instance.Holder), ConditionEntry.EngineGrant));
             events.AddRange(granted);
             s = next;
         }
@@ -444,7 +468,7 @@ public static partial class Conditions
     /// <summary>
     /// The definition and condition part of <paramref name="instance"/>, where rules are present (plan call 2). Throws
     /// <see cref="ArgumentException"/> if it has no condition part, and <see cref="InvalidOperationException"/> if its id
-    /// names no condition definition, it is marked hard but its definition is hard or not harmful (M1-12b plan call 14),
+    /// names no condition definition, it is marked hard but its definition is no lockout part (hard, not harmful, or denying neither turn part; M1-12b plan call 14),
     /// it is marked own-turn but is not hard-like (<see cref="Guards.IsHardLike"/>), or it is on its record's
     /// out-of-combat terms with no recorded difficulty while the in-combat duration rolls a repeat save (M1-12b plan
     /// call 7).
@@ -458,10 +482,11 @@ public static partial class Conditions
         var definition = rules.FindCondition(instance.EffectId)
             ?? throw new InvalidOperationException(
                 $"Instance {instance.Seq} has a condition part, but \"{instance.EffectId}\" names no condition definition.");
-        if (state.MarkedHard && (definition.IsHard || definition.Polarity != ConditionPolarity.Harmful))
+        if (state.MarkedHard && !Markable(definition))
         {
             throw new InvalidOperationException(
-                $"Instance {instance.Seq} ({instance.EffectId}) is marked hard, but only a harmful condition that is not hard can be.");
+                $"Instance {instance.Seq} ({instance.EffectId}) is marked hard, but only a lockout part, a harmful condition "
+                + "that is not hard and denies the action or the bonus action, can be.");
         }
 
         if (state.OwnTurn && !Guards.IsHardLike(definition, state))
@@ -480,6 +505,10 @@ public static partial class Conditions
 
         return (definition, state);
     }
+
+    // A marked instance always comes from a lockout part (plan call 14): harmful, not hard, denying a turn part.
+    private static bool Markable(ConditionDefinition d) =>
+        d.Polarity == ConditionPolarity.Harmful && !d.IsHard && (d.Denies.Action || d.Denies.Bonus);
 
     // CO 5.2: the Act phase of the wearer's own turn in combat; out of combat, the tick's step phase.
     private static bool InOwnTurnWindow(GameState s, UnitId holder)

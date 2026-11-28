@@ -178,7 +178,7 @@ public class ConditionRoutingTests
     [Theory]
     [InlineData(Conditions.SteeledId)]
     [InlineData(Conditions.UnyieldingId)]
-    [InlineData("cond.composed")]
+    [InlineData(Conditions.ComposedId)]
     public void Core_ids_are_refused_in_effects_and_applyEffect(string id)
     {
         var ability = Assert.Throws<ContentLoadException>(() =>
@@ -186,9 +186,8 @@ public class ConditionRoutingTests
         Assert.Equal(("test/abilities", "$.abilities[test.grant].effects[0]"), (ability.File, ability.Field));
         Assert.Contains("engine grants only (CO 7.2)", ability.Message);
 
-        // The loader already refuses an applyEffect naming no effect or condition, so cond.composed (not yet a core
-        // definition) is refused there; the two core ids reach the rules build.
-        if (Conditions.IsCoreId(id))
+        // Every core id (cond.composed one since M1-12b Task 5) reaches the rules build.
+        Assert.True(Conditions.IsCoreId(id));
         {
             var trigger = Assert.Throws<ContentLoadException>(() => RulesContext.Create(Load(
                 [.. EffectRecords, $$"""{"id": "test.e", "kind": "trait", "triggers": [{"on": "unitMoved", "scope": "holder", "do": [{"applyEffect": "{{id}}", "to": "holder"}]}]}"""],
