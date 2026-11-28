@@ -256,7 +256,7 @@ public static partial class Conditions
     /// The CO 6.3 replacement (plan call 6): a refresh, not an end. The held instance <paramref name="held"/> is removed
     /// with no <see cref="ConditionEnded"/>, no Steeled and no <c>onEnd</c>; <paramref name="application"/> is inserted
     /// fresh through <see cref="Insert"/> (a new seq, the applied phase now, its source and difficulty, own-turn
-    /// recomputed); every instance sustained by the old seq is re-pointed to the new one; and one
+    /// recomputed, the held instance's marked-hard mark kept: a lockout is marked for its lifetime, CO 6.6); every instance sustained by the old seq is re-pointed to the new one; and one
     /// <see cref="ConditionApplied"/> with <c>New: false</c> is emitted.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) Replace(
@@ -268,7 +268,9 @@ public static partial class Conditions
         ArgumentNullException.ThrowIfNull(application);
         long old = held.Seq;
         long fresh = s.NextEffectSeq;
-        var (_, inserted) = Insert(rules, Effects.Remove(s, old), application.ConditionId, application.Target, application.Source, Options(application));
+        // A lockout is marked hard for its lifetime (CO 6.6): a refresh keeps the mark.
+        var options = Options(application) with { MarkedHard = application.MarkedHard || held.Condition is { MarkedHard: true } };
+        var (_, inserted) = Insert(rules, Effects.Remove(s, old), application.ConditionId, application.Target, application.Source, options);
         var effects = inserted.Effects;
         for (int i = 0; i < effects.Length; i++)
         {

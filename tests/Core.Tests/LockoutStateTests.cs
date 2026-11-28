@@ -299,6 +299,30 @@ public class LockoutStateTests
         Assert.Equal(0, play.S.FindUnit(E3)!.HardTurnsLostThisFight);
     }
 
+    [Fact]
+    public void A_CO_6_3_replacement_keeps_the_mark()
+    {
+        // A marked Nausea on E3 (P1's Act), then an unmarked Nausea that ends later (turns:2) through the pipeline.
+        var play = new Play(Held()).Insert(Nausea, E3, P1, Marked);
+        long old = play.Seq(Nausea, E3);
+        var app = new ConditionApplication(
+            Nausea, E3, new EffectSource(P1), ConditionEntry.SkillAction, Duration: [new DurationTerm.Turns(2)]);
+        Assert.False(app.MarkedHard);
+        Assert.Equal(ConditionOutcomeKind.Replaced, Conditions.Would(LockoutRules, play.S, app).Kind);
+        var (events, next) = Conditions.Apply(LockoutRules, play.S, app);
+        play.Do(_ => next);
+
+        var replaced = Assert.Single(play.S.Effects, e => e.EffectId == Nausea);
+        Assert.NotEqual(old, replaced.Seq);
+        Assert.Contains(new ConditionApplied(replaced.Seq, Nausea, E3, new EffectSource(P1), 1, false), events);
+        Assert.True(replaced.Condition!.MarkedHard);
+        Assert.Equal([new DurationTerm.Turns(2)], replaced.Condition.Terms.ToArray());
+
+        // Still read as hard: it costs E3's turn start.
+        play.End();
+        Assert.Contains(new TurnStartLost(E3, 1), play.Last);
+    }
+
     // --- The deferred owner-ruling-2 test ---
 
     [Fact]
@@ -324,6 +348,32 @@ public class LockoutStateTests
         Assert.DoesNotContain(play.Last, e => e is ConditionEnded c && c.Seq == held);
         Assert.True(play.Holds(ConditionFixtures.Held, E3));
         Assert.True(play.Holds(Conditions.UnyieldingId, E3));
+    }
+
+    [Fact]
+    public void A_marked_instance_held_before_Unyielding_ends_that_turn_and_Steeled_follows()
+    {
+        // E3 has lost one turn start; a marked Nausea (turns:2, so it would run on) costs the second: Unyielding.
+        var play = new Play(Held())
+            .Do(s => Lost(s, E3, 1))
+            .Insert(Nausea, E3, P1, new ConditionInsert(Duration: [new DurationTerm.Turns(2)], MarkedHard: true));
+        long nausea = play.Seq(Nausea, E3);
+        play.End();
+        long unyielding = play.Seq(Conditions.UnyieldingId, E3);
+        Assert.True(nausea < unyielding);
+        Assert.Contains(new TurnStartLost(E3, 2), play.Last);
+
+        // E3's turn end: counted once of two, it ends anyway (owner ruling 2), and Steeled follows.
+        long steeled = play.S.NextEffectSeq;
+        play.End();
+        Assert.Equal(
+            [
+                new TurnEnded(E3),
+                new ConditionEnded(nausea, Nausea, E3, ConditionEndReason.Expired),
+                new ConditionApplied(steeled, Conditions.SteeledId, E3, new EffectSource(E3), 1, true),
+                new TurnStarted(P1, 2),
+            ],
+            play.Last.ToArray());
     }
 
     // The hook: only on the holder's Unyielding.
