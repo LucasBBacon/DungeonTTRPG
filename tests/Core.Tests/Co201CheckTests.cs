@@ -71,6 +71,18 @@ public class Co201CheckTests
     }
 
     [Fact]
+    public void A_save_ends_save_an_implied_record_auto_fails_fails()
+    {
+        // The flag sits on the implied record, not the saving one.
+        string fumble = """{"id": "test.fumble", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "modifiers": [{"target": "unit", "flag": "autoFail.reflex"}]}""";
+        string held = """{"id": "test.held", "polarity": "harmful", "tier": "hard", "flags": {"combatOnly": true}, "duration": [{"saveEnds": {"save": "reflex", "cap": 2}}], "implies": ["test.fumble"], "boss": {"downgrade": "none"}}""";
+        var failure = Fails(new SaveEndsNotAutoFailedCheck(), Conds(fumble, held));
+        Assert.Equal("$.conditions[1].duration[0].saveEnds.save", failure.Field);
+
+        Assert.Empty(new SaveEndsNotAutoFailedCheck().Run(Conds(fumble.Replace("autoFail.reflex", "autoFail.will"), held)));
+    }
+
+    [Fact]
     public void A_harmful_record_longer_than_one_turn_with_no_in_fight_end_fails()
     {
         // Slow: minor, turns:3, no cure, trigger, sourceTied or repeat save.
@@ -116,23 +128,101 @@ public class Co201CheckTests
         Assert.Contains(relations, f => f.Problem.Contains("suppress"));
         Assert.Contains(relations, f => f.Problem.Contains("charges"));
         Assert.Contains(relations, f => f.Problem.Contains("saveEnds"));
+
+        // Each remaining kind on its own, at its path: Calcify's staged term, Soak's override and transform.
+        var staged = Fails(new M1WaveLimitsCheck(), Conds(Rec(Calcify), Rec(Stun).Replace(Daze, Slow), Rec(Slow)));
+        Assert.Equal("$.conditions[0].duration[0].staged", staged.Field);
+        Assert.Contains("staged", staged.Problem);
+
+        var soak = new M1WaveLimitsCheck().Run(ConditionFixtures.Content).Where(f => f.Problem.Contains($"\"{Soak}\"")).ToArray();
+        int soakAt = Records.IndexOf(Rec(Soak));
+        Assert.Equal(
+            [
+                ($"$.conditions[{soakAt}].relations[0].kind", "cancel"),
+                ($"$.conditions[{soakAt}].relations[1].kind", "override"),
+                ($"$.conditions[{soakAt}].relations[2].kind", "transform"),
+            ],
+            soak.Select(f => (f.Field, new[] { "cancel", "override", "transform" }.Single(k => f.Problem.Contains($"a {k} relation")))).ToArray());
     }
 
     [Fact]
-    public void A_condition_with_no_name_string_fails()
+    public void An_onApply_duration_override_with_no_in_fight_end_fails_against_the_applied_record()
     {
-        var content = ContentLoader.Load(
+        // A beneficial parent gives a harmful child a 3-turn override; the child has no in-fight end.
+        string parent = """{"id": "test.parent", "polarity": "beneficial", "duration": [{"turns": 1}], "relations": [{"kind": "onApply", "apply": "test.child", "to": "holder", "duration": [{"turns": 3}]}]}""";
+        string child = """{"id": "test.child", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}]}""";
+        var failure = Fails(new InFightEndCheck(), Conds(parent, child));
+        Assert.Equal("$.conditions[0].relations[0].duration", failure.Field);
+        Assert.Contains("test.child", failure.Problem);
+
+        // With a cure on the child, the override passes.
+        Assert.Empty(new InFightEndCheck().Run(Conds(parent, child.Replace("\"duration\"", "\"cures\": [\"heal\"], \"duration\""))));
+    }
+
+    // Slow and the core states, with the given name strings and a name list approving `approved`.
+    private static ContentSet Named((string Key, string Text, string Field)[] strings, params string[] approved)
+    {
+        string Entry(string name, int i) =>
+            $$"""{"id": "test:{{i}}", "doc": "test", "name": "{{name}}", "category": "condition", "status": "approved-final", "outcome": "final as written", "outcomeKind": "final"}""";
+        string unapproved = """{"id": "test:99", "doc": "test", "name": "Sluggish", "category": "condition", "status": "placeholder", "outcome": "final as written", "outcomeKind": "final"}""";
+        return ContentLoader.Load(
             [
                 EffectsFile([.. EffectRecords]),
                 ConditionsFile(Rec(Slow)),
-                new ContentFile("strings/en.json", $$"""{"strings": [{"key": "{{Slow}}.name", "text": "Slow", "field": "name"}, {"key": "cond.composed.name", "text": "Composure", "field": "name"}, {"key": "cond.steeled.name", "text": "Steeled", "field": "name"}]}"""),
+                new ContentFile("naming/name_list.json", "{\"entries\": [" + string.Join(", ", [.. approved.Select(Entry), unapproved]) + "]}"),
+                new ContentFile("strings/en.json", "{\"strings\": [" + string.Join(", ", strings.Select(t => $$"""{"key": "{{t.Key}}", "text": "{{t.Text}}", "field": "{{t.Field}}"}""")) + "]}"),
             ],
-            [new Dungeon.Core.Effects.EffectsKind(), new Dungeon.Core.Conditions.ConditionsKind(), new StringsKind()]);
+            [new Dungeon.Core.Effects.EffectsKind(), new Dungeon.Core.Conditions.ConditionsKind(), new NameListKind(), new StringsKind()]);
+    }
 
-        // Unyielding, a core state, has no name.
-        var failure = Fails(new ConditionNamesCheck(), content);
+    private static readonly string[] ApprovedNames = ["Party composure", "Slow", "Steeled", "Unyielding"];
+
+    private static (string, string, string)[] AllNamed(string slowText = "Slow", string slowField = "name") =>
+    [
+        ($"{Slow}.name", slowText, slowField),
+        ("cond.composed.name", "Party composure", "name"),
+        ("cond.steeled.name", "Steeled", "name"),
+        ("cond.unyielding.name", "Unyielding", "name"),
+    ];
+
+    [Fact]
+    public void Approved_names_for_every_condition_pass()
+    {
+        Assert.Empty(new ConditionNamesCheck().Run(Named(AllNamed(), ApprovedNames)));
+    }
+
+    [Fact]
+    public void A_core_state_with_no_name_string_fails()
+    {
+        var failure = Fails(new ConditionNamesCheck(), Named(AllNamed().Where(t => t.Item1 != "cond.unyielding.name").ToArray(), ApprovedNames));
         Assert.Equal("strings/en.json", failure.File);
         Assert.Contains("cond.unyielding.name", failure.Problem);
+    }
+
+    [Fact]
+    public void A_content_record_with_no_name_string_fails_at_its_id()
+    {
+        var failure = Fails(new ConditionNamesCheck(), Named(AllNamed().Where(t => t.Item1 != $"{Slow}.name").ToArray(), ApprovedNames));
+        Assert.Equal(ConditionsFile, failure.File);
+        Assert.Equal("$.conditions[0].id", failure.Field);
+    }
+
+    [Fact]
+    public void A_name_string_with_another_field_fails()
+    {
+        var failure = Fails(new ConditionNamesCheck(), Named(AllNamed(slowField: "label"), ApprovedNames));
+        Assert.Equal("$.conditions[0].id", failure.Field);
+        Assert.Contains("not a name", failure.Problem);
+    }
+
+    [Theory]
+    [InlineData("Slowed")] // in no entry
+    [InlineData("Sluggish")] // in an entry that is not approved-final
+    public void A_name_that_is_not_an_approved_final_name_fails(string text)
+    {
+        var failure = Fails(new ConditionNamesCheck(), Named(AllNamed(slowText: text), ApprovedNames));
+        Assert.Equal("$.conditions[0].id", failure.Field);
+        Assert.Contains("approved-final", failure.Problem);
     }
 
     // --- The README table ---

@@ -251,11 +251,11 @@ M1-13a plan call 14 (owner ruling 3 of 2026-12-03): every CO 20.1 bullet is a lo
 `content/`, or a named deferral. The `content.CO201.*` checks run on the production content only; the test fixtures
 are exempt. Two more checks back the rows: `content.CO201.M1WaveLimits` (CO 18.1: no `saveEnds`, `charges`, `decay` or
 `staged` duration, and no cancel, override, transform or suppress relation, in `content/`) and
-`content.CO201.ConditionNames` (a `<id>.name` string for every condition id). `CO201CheckTests` parses this table.
+`content.CO201.ConditionNames` (a `<id>.name` name string for every condition id, its text an approved-final name in `naming/name_list.json`). `CO201CheckTests` parses this table.
 
 | # | CO 20.1 bullet | Kind | Where |
 |---|---|---|---|
-| 1 | A condition or an application-level override breaks its tier band, the party-facing limits, save-ends caps, decay starts, charges fallbacks or the out-of-combat limit | refusal | `ConditionRules.CheckBand` and `CheckOutOfCombat` at load (enemy-facing side) and on a duration override; the party-facing side resisted `PartyFacing` at insert |
+| 1 | A condition or an application-level override breaks its tier band, the party-facing limits, save-ends caps, decay starts, charges fallbacks or the out-of-combat limit | refusal | only the enemy-facing side fails the build: `ConditionRules.CheckBand` and `CheckOutOfCombat` refuse at load and on a duration override; the party-facing side is not a build failure, it is resisted `PartyFacing` at insert |
 | 2 | Monster or trap hard control, or a hard-capable property, placed where the depth gates forbid it | deferral | M1-22 (monster and trap placement data); the runtime depth gate (guard 3) is built |
 | 3 | A terrain square applies a hard condition | deferral | M2 (no condition terrain in M1, CO 21) |
 | 4 | A staged duration on any condition but Calcifying | check | `content.CO201.StagedOnlyCalcifying` |
@@ -273,7 +273,7 @@ are exempt. Two more checks back the rows: `content.CO201.M1WaveLimits` (CO 18.1
 | 16 | A content budget is broken, each `family` once | check | `content.CO201.ConditionBudget` (32 families); the per-theme and per-enemy budgets are M1-22 |
 | 17 | A terrain square's condition does not resolve, has no trigger or exceeds its floor's band | deferral | M2 (no condition terrain in M1) |
 | 18 | Condition ids are not unique | refusal | the content loader's unique ids and `RulesContext.CheckConditionIds` |
-| 19 | A condition lacks AI, `controlRank`, `denies` or display data, or a boss lacks `resolveThreshold` | deferral | M1-23 (`ai`, `controlRank`), M1-24 (`resolveThreshold`), M1-25 (`display`); the keys are refused at load until then, an absent `denies` reads as none, and the names are `content.CO201.ConditionNames` |
+| 19 | A condition lacks AI, `controlRank`, `denies` or display data, or a boss lacks `resolveThreshold` | deferral | M1-23 (`ai`, `controlRank`), M1-24 (`resolveThreshold`), M1-25 (`display`); the keys are refused at load until then. `denies` passes: CO 17.1 makes it optional, so a missing `denies` means "denies nothing", and the loader reads it as `Denies.None`. The names are `content.CO201.ConditionNames` |
 
 ## All steps in order
 

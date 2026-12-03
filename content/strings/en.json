@@ -19,7 +19,7 @@
     {"key": "ab.greyed.AskMeIsPartyOnly", "text": "Only party members can be asked", "field": "label"},
     {"key": "ab.greyed.PolicyNeedsPool", "text": "Needs a uses pool", "field": "label"},
     {"key": "cond.bleeding.name", "text": "Bleeding", "field": "name"},
-    {"key": "cond.composed.name", "text": "Composure", "field": "name"},
+    {"key": "cond.composed.name", "text": "Party composure", "field": "name"},
     {"key": "cond.dazed.name", "text": "Dazed", "field": "name"},
     {"key": "cond.dodging.name", "text": "Dodging", "field": "name"},
     {"key": "cond.frightened.name", "text": "Frightened", "field": "name"},

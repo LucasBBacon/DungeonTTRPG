@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
@@ -217,7 +218,9 @@ public sealed class SaveEndsNotAutoFailedCheck : ConditionRecordCheck
 /// <c>content.CO201.InFightEnd</c> (CO 8, 20.1): "a harmful condition longer than 1 turn has no in-fight end besides
 /// waiting, outside the two exemptions". A harmful record whose in-combat duration has no term bounding it to one turn
 /// (<c>turns</c> of at most 1, or a source window) needs a cure, a <c>trigger</c> term, <c>sourceTied</c> or a repeat
-/// save (<c>saveEnds</c> or <c>staged</c>). The exemptions are the <c>morale</c> and <c>lingering</c> tags.
+/// save (<c>saveEnds</c> or <c>staged</c>). The exemptions are the <c>morale</c> and <c>lingering</c> tags. An
+/// <c>onApply</c> or <c>onEnd</c> duration override is read the same way, against the record it applies. The
+/// out-of-combat list is not a fight's duration.
 /// </summary>
 public sealed class InFightEndCheck : ConditionRecordCheck
 {
@@ -233,24 +236,60 @@ public sealed class InFightEndCheck : ConditionRecordCheck
         for (int i = 0; i < records.Length; i++)
         {
             var d = records[i];
-            if (d.Polarity != ConditionPolarity.Harmful || d.HasTag("morale") || d.HasTag("lingering"))
-            {
-                continue;
-            }
+            string at = At(i);
+            Need(d, d.Duration, Member(at, "duration"), fail);
 
-            bool bounded = false;
-            bool ends = d.Cures.Length > 0 || d.Flags.SourceTied;
-            foreach (var term in d.Duration)
+            // A relation's duration override is the applied condition's duration: it is read against that record.
+            for (int k = 0; k < d.Relations.Length; k++)
             {
-                bounded |= term is DurationTerm.Turns { N: <= 1 } or DurationTerm.UntilSourceTurnStart or DurationTerm.UntilSourceTurnEnd;
-                ends |= term is DurationTerm.TriggerEnd or DurationTerm.SaveEnds or DurationTerm.Staged;
-            }
-
-            if (!bounded && !ends)
-            {
-                fail(File, Member(At(i), "duration"), $"\"{d.Id}\" can last more than 1 turn with no in-fight end besides waiting; give it a cure, a trigger term, sourceTied or a repeat save (CO 8, 20.1).");
+                var (apply, duration) = d.Relations[k] switch
+                {
+                    Relation.OnApply a => (a.Apply, a.Duration),
+                    Relation.OnEnd e => (e.Apply, e.Duration),
+                    _ => (null, null),
+                };
+                if (apply is not null && duration is { } terms && Find(records, apply) is { } child)
+                {
+                    Need(child, terms, Member(Item(Member(at, "relations"), k), "duration"), fail);
+                }
             }
         }
+    }
+
+    // Fails `terms`, an in-combat duration of `d`, when `d` is harmful, not exempt, and the terms neither bound it to
+    // 1 turn nor give it an in-fight end.
+    private static void Need(ConditionDefinition d, ImmutableArray<DurationTerm> terms, string path, Action<string, string, string> fail)
+    {
+        if (d.Polarity != ConditionPolarity.Harmful || d.HasTag("morale") || d.HasTag("lingering"))
+        {
+            return;
+        }
+
+        bool bounded = false;
+        bool ends = d.Cures.Length > 0 || d.Flags.SourceTied;
+        foreach (var term in terms)
+        {
+            bounded |= term is DurationTerm.Turns { N: <= 1 } or DurationTerm.UntilSourceTurnStart or DurationTerm.UntilSourceTurnEnd;
+            ends |= term is DurationTerm.TriggerEnd or DurationTerm.SaveEnds or DurationTerm.Staged;
+        }
+
+        if (!bounded && !ends)
+        {
+            fail(File, path, $"\"{d.Id}\" can last more than 1 turn with no in-fight end besides waiting; give it a cure, a trigger term, sourceTied or a repeat save (CO 8, 20.1).");
+        }
+    }
+
+    private static ConditionDefinition? Find(ImmutableArray<ConditionDefinition> records, string id)
+    {
+        foreach (var r in records)
+        {
+            if (string.Equals(r.Id, id, StringComparison.Ordinal))
+            {
+                return r;
+            }
+        }
+
+        return null;
     }
 }
 
@@ -371,9 +410,12 @@ public sealed class ConditionNamesCheck : ConditionRecordCheck
 
     /// <summary>The check.</summary>
     public ConditionNamesCheck()
-        : base("content.CO201.ConditionNames", Strings)
+        : base("content.CO201.ConditionNames", Strings, NamingFiles.NameList)
     {
     }
+
+    /// <summary>The status of an approved name in <c>naming/name_list.json</c>.</summary>
+    public const string Approved = "approved-final";
 
     /// <summary>The name string key of condition <paramref name="id"/>.</summary>
     public static string KeyOf(string id) => id + ".name";
@@ -381,9 +423,12 @@ public sealed class ConditionNamesCheck : ConditionRecordCheck
     /// <inheritdoc />
     protected override void Check(ContentSet content, ImmutableArray<ConditionDefinition> records, Action<string, string, string> fail)
     {
+        var approved = NamedRecords.Sorted(content.All<NameListRecord>()
+            .Where(e => string.Equals(e.Status, Approved, StringComparison.Ordinal))
+            .Select(e => e.Name));
         for (int i = 0; i < records.Length; i++)
         {
-            if (Missing(content, records[i].Id) is { } problem)
+            if (Missing(content, approved, records[i].Id) is { } problem)
             {
                 fail(File, Member(At(i), "id"), problem);
             }
@@ -391,14 +436,14 @@ public sealed class ConditionNamesCheck : ConditionRecordCheck
 
         foreach (var d in Conditions.Conditions.CoreDefinitions)
         {
-            if (Missing(content, d.Id) is { } problem)
+            if (Missing(content, approved, d.Id) is { } problem)
             {
                 fail(Strings, "$.strings", problem);
             }
         }
     }
 
-    private static string? Missing(ContentSet content, string id)
+    private static string? Missing(ContentSet content, ImmutableArray<string> approved, string id)
     {
         string key = KeyOf(id);
         var entry = content.Find<StringEntry>(key);
@@ -407,6 +452,13 @@ public sealed class ConditionNamesCheck : ConditionRecordCheck
             return $"condition \"{id}\" has no name string \"{key}\" in {Strings}.";
         }
 
-        return entry.Field == StringField.Name ? null : $"\"{key}\" is a {entry.Field} string, not a name.";
+        if (entry.Field != StringField.Name)
+        {
+            return $"\"{key}\" is a {entry.Field} string, not a name.";
+        }
+
+        return NamedRecords.Contains(approved, entry.Text)
+            ? null
+            : $"\"{key}\" is \"{entry.Text}\", which is not an approved-final name in {NamingFiles.NameList}.";
     }
 }
