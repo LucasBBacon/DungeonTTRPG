@@ -365,7 +365,7 @@ public class ConditionRecordTests
         Assert.NotEqual(Digest(record), Digest(related));
         Assert.NotEqual(Digest(related), Digest(related.Replace("\"implies\": [\"test.b\"]", "\"implies\": [\"test.c\"]")));
         Assert.NotEqual(Digest(related), Digest(related.Replace("\"kind\": \"blocks\"", "\"kind\": \"override\"")));
-        Assert.NotEqual(Digest(related), Digest(related.Replace("{\"condition\": \"test.b\"}}]", "{\"tag\": \"test.b\"}}]")));
+        Assert.NotEqual(Digest(related), Digest(related.Replace("{\"condition\": \"test.b\"}}]", "{\"tag\": \"fear\"}}]")));
         string transform = record.Replace("\"tags\"", "\"relations\": [{\"kind\": \"transform\", \"by\": {\"condition\": \"test.b\"}, \"into\": \"test.c\", \"fallback\": \"none\"}], \"tags\"");
         Assert.NotEqual(Digest(transform), Digest(transform.Replace("\"none\"}", "\"none\", \"consumes\": false}")));
         Assert.NotEqual(Digest(transform), Digest(transform.Replace("\"none\"", "\"test.d\"")));

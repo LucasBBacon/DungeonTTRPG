@@ -97,6 +97,17 @@ public class ConditionVocabularyTests
         Assert.Equal(Conditions.CureIds.ToArray(), a.CureImmune.ToArray());
     }
 
+    [Fact]
+    public void A_damageType_cure_loads_for_each_of_the_ten_types()
+    {
+        string all = string.Join(
+            ", ", Enum.GetValues<Dungeon.Core.Damage.DamageType>().Select(t => $"\"damageType:{Dungeon.Core.Damage.DamageIds.Of(t)}\""));
+        var a = Load([], [Minor($"\"cures\": [{all}], \"cureImmune\": [{all}]")]).Find<ConditionDefinition>("test.a")!;
+        Assert.Equal(10, a.Cures.Length);
+        Assert.Equal(a.Cures.ToArray(), a.CureImmune.ToArray());
+        Assert.Contains("damageType:necrotic", a.CureImmune);
+    }
+
     [Theory]
     [InlineData("damageType:")]
     [InlineData("damageType:Cold")]
@@ -107,17 +118,35 @@ public class ConditionVocabularyTests
     [InlineData("damageType:cold:fire")]
     public void damageType_cures_name_a_known_type(string bad)
     {
-        // Each of the ten types, in both lists.
-        string all = string.Join(
-            ", ", Enum.GetValues<Dungeon.Core.Damage.DamageType>().Select(t => $"\"damageType:{Dungeon.Core.Damage.DamageIds.Of(t)}\""));
-        var a = Load([], [Minor($"\"cures\": [{all}], \"cureImmune\": [{all}]")]).Find<ConditionDefinition>("test.a")!;
-        Assert.Equal(10, a.Cures.Length);
-        Assert.Contains("damageType:necrotic", a.CureImmune);
-
         var cure = LoadFails(Minor($"\"cures\": [\"damageType:cold\", \"{bad}\"]"));
         Assert.Equal((File, "$.conditions[0].cures[1]"), (cure.File, cure.Field));
         var immune = LoadFails(Minor($"\"cureImmune\": [\"{bad}\"]"));
         Assert.Equal((File, "$.conditions[0].cureImmune[0]"), (immune.File, immune.Field));
+    }
+
+    [Theory]
+    [InlineData("override", "mnd")]
+    [InlineData("blocks", "Fear")]
+    [InlineData("suppress", "test.b")]
+    public void An_unknown_selector_tag_is_refused(string kind, string tag)
+    {
+        var ex = LoadFails(Minor($$$"""
+            "relations": [{"kind": "{{{kind}}}", "target": {"tag": "{{{tag}}}"}}]
+            """));
+        Assert.Equal((File, "$.conditions[0].relations[0].target.tag"), (ex.File, ex.Field));
+        Assert.Contains($"\"{tag}\"", ex.Message);
+
+        // A registered tag loads in the same place.
+        var set = Load([], [Minor($$$"""
+            "relations": [{"kind": "{{{kind}}}", "target": {"tag": "fear"}}]
+            """)]);
+        Assert.Equal("fear", set.Find<ConditionDefinition>("test.a")!.Relations.Single() switch
+        {
+            Relation.Override o => o.Target.Tag,
+            Relation.Blocks b => b.Target.Tag,
+            Relation.Suppress p => p.Target.Tag,
+            _ => null,
+        });
     }
 
     [Fact]

@@ -38,7 +38,7 @@ namespace Dungeon.Core.Conditions;
 /// <c>onApply {apply, to?: holder|source, duration?, value?}</c>, <c>onEnd {apply, reasons | except, duration?, value?}</c>,
 /// <c>cancel {with}</c>, <c>override {target}</c>, <c>suppress {target, parts?}</c>, <c>blocks {target}</c> and
 /// <c>transform {by: {condition}, into, fallback: id | "none", consumes?}</c> (<c>consumes</c> true when absent). A
-/// <c>target</c> is <c>{condition}</c>, <c>{tag}</c> or <c>{all: true}</c> (suppress only); <c>parts</c> are
+/// <c>target</c> is <c>{condition}</c>, <c>{tag}</c> (a registered tag, as in <c>tags</c>) or <c>{all: true}</c> (suppress only); <c>parts</c> are
 /// <c>tick</c>, <c>modifiers</c> and <c>triggers</c> (all three when absent); end reasons are
 /// <see cref="ConditionEndReason"/> names, lower camel. A kind reads only its own fields, and no two relations of one
 /// record share a kind and partner. Refused with the path and owner: <c>kind: implies</c> (use the top-level list),
@@ -207,6 +207,14 @@ public sealed class ConditionsKind : ContentKind
         }
 
         return words;
+    }
+
+    private static string RegisteredTag(ContentFile file, string field, string? tag)
+    {
+        string word = RuleString(file, field, tag);
+        return Conditions.IsTag(word)
+            ? word
+            : throw new ContentLoadException(file.Name, field, $"unknown tag \"{word}\"; a tag names the CO 12.1 tag registry.");
     }
 
     // boss: only downgrade opens before boss resolve (M1-24; M1-12b plan call 16). Absent: no downgrade.
@@ -403,7 +411,8 @@ public sealed class ConditionsKind : ContentKind
         }
     }
 
-    // A target: exactly one of condition, tag and all (all written true, and in suppress only).
+    // A target: exactly one of condition, tag and all (all written true, and in suppress only). A tag names the CO 12.1
+    // tag registry (M1-13a plan call 1; CO 20.1).
     private static ConditionSelector Selector(ContentFile file, string at, SelectorDto? dto, bool all)
     {
         var t = Need(file, at, dto);
@@ -424,7 +433,7 @@ public sealed class ConditionsKind : ContentKind
 
         return t.Condition is not null
             ? new ConditionSelector(Id(file, Member(at, "condition"), t.Condition).Value, null, false)
-            : new ConditionSelector(null, RuleString(file, Member(at, "tag"), t.Tag), false);
+            : new ConditionSelector(null, RegisteredTag(file, Member(at, "tag"), t.Tag), false);
     }
 
     // A suppress's parts: tick, modifiers and triggers, none twice; absent: all three. Cures are M2.
