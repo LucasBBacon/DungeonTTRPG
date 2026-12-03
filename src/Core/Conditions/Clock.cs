@@ -34,9 +34,10 @@ internal static class Clock
     /// <item>item 0: every <c>untilSourceTurnStart</c> window whose source is <paramref name="unit"/> and whose applied
     /// phase is below the current one ends (<see cref="ConditionEndReason.Expired"/>), in seq order across holders;</item>
     /// <item>item 2 (cooldowns, M1-23) is an empty seam;</item>
-    /// <item>item 3: the uncapped tick batch: each harmful instance of the unit with a tick, in seq order, deals its
-    /// value of its damage type through <see cref="Harm.Deal"/>. Before and after each, the batch stops if the run
-    /// ended, the unit was removed or the instance is gone (M1-13 adds the 1/4-max-HP cap and keeps this stop);</item>
+    /// <item>item 3: the tick batch (CO 6.8; M1-13a plan call 10): unless the run has ended or the unit is gone, one
+    /// <see cref="Harm.Deal"/> of <see cref="TickRoll"/>, one part per unsuppressed harmful tick in seq order, capped at
+    /// max(a quarter of the unit's maximum HP, the largest post-ladder part), later parts reduced first. It is one damage
+    /// event: one <see cref="DamageDealt"/>, and at most one death;</item>
     /// <item>item 4: if the run ended, the events are returned undispatched; if the unit was removed, they are
     /// dispatched once and returned, and items 5 to 8 are skipped;</item>
     /// <item>items 5 (beneficial ticks) and 6 (aura pulses) are empty seams;</item>
@@ -70,25 +71,14 @@ internal static class Clock
 
         // Item 2: cooldowns count down: M1-23.
 
-        // Item 3: the harmful tick batch.
-        foreach (long seq in Ticks(rules, s, unit))
+        // Item 3: the harmful tick batch, one capped damage event (CO 6.8; M1-13a plan call 10). It is skipped if the run
+        // has ended or the unit is gone.
+        if (s.Ended is null && s.FindUnit(unit) is not null && TickRoll(rules, s, unit) is { } batch)
         {
-            if (Gone(s, unit, seq))
-            {
-                break;
-            }
-
-            var instance = Find(s, seq)!;
-            var (definition, state) = Conditions.Read(rules, instance);
-            // An untyped tick (M1-13a plan call 2) is an untyped part: it passes the ladder at Normal.
-            var part = definition.Tick!.DamageType is { } type ? new DamagePart(type, 0, 0, state.Value) : DamagePart.UntypedFlat(state.Value);
-            var (harm, next) = Harm.Deal(rules, s, unit, new DamageRoll([new PartRoll(part, [], state.Value)], false), tick: true);
+            long quarter = IntMath.FloorDiv(HitPoints.Max(rules, s, unit), 4);
+            var (harm, next) = Harm.Deal(rules, s, unit, batch, tick: true, cap: quarter);
             events.AddRange(harm.Events);
             s = next;
-            if (Gone(s, unit, seq))
-            {
-                break;
-            }
         }
 
         // Item 4: the zero-hit-point check. In M1 a unit at 0 has already died (or ended the run) in Harm.Deal.
@@ -103,7 +93,7 @@ internal static class Clock
             return (dead, afterDeath);
         }
 
-        // Item 5: beneficial ticks (Regenerating): M1-13. Item 6: aura pulses: M2.
+        // Item 5: beneficial ticks (Regenerating, not an M1 condition): M2 or later. Item 6: aura pulses: M2.
 
         // Item 7: start-of-turn triggers and checks, dispatched inside the step (owner ruling 4).
         var (dispatched, all) = TriggerDispatch.Run(rules, s, events.ToImmutable(), ref firings);
@@ -612,28 +602,30 @@ internal static class Clock
 
     // The harmful tick instances of `unit`, in seq order, but those whose tick is suppressed (M1-12b plan call 18; CO 8:
     // their countdowns and decay run on).
-    private static List<long> Ticks(RulesContext rules, GameState s, UnitId unit)
+    /// <summary>
+    /// <paramref name="unit"/>'s tick batch as a roll (M1-13a plan call 10): one flat part per harmful instance with a
+    /// tick whose tick is not suppressed (<see cref="Relations.Suppressed"/>), in seq order, each its instance's value of
+    /// its damage type, or an untyped part (M1-13a plan call 2); not a crit. Null when there is no such instance.
+    /// </summary>
+    internal static DamageRoll? TickRoll(RulesContext rules, GameState s, UnitId unit)
     {
-        var ticks = new List<long>();
+        var parts = ImmutableArray.CreateBuilder<PartRoll>();
         foreach (var e in s.Effects)
         {
             if (e.Holder == unit && e.Condition is not null)
             {
-                var (definition, _) = Conditions.Read(rules, e);
-                if (definition.Polarity == ConditionPolarity.Harmful && definition.Tick is not null
+                var (definition, state) = Conditions.Read(rules, e);
+                if (definition.Polarity == ConditionPolarity.Harmful && definition.Tick is { } tick
                     && !Relations.Suppressed(rules, s, e, SuppressPart.Tick))
                 {
-                    ticks.Add(e.Seq);
+                    var part = tick.DamageType is { } type ? new DamagePart(type, 0, 0, state.Value) : DamagePart.UntypedFlat(state.Value);
+                    parts.Add(new PartRoll(part, [], state.Value));
                 }
             }
         }
 
-        return ticks;
+        return parts.Count == 0 ? null : new DamageRoll(parts.ToImmutable(), false);
     }
-
-    // The batch stops: the run ended, the unit was removed, or the instance is gone.
-    private static bool Gone(GameState s, UnitId unit, long seq) =>
-        s.Ended is not null || s.FindUnit(unit) is null || Find(s, seq) is null;
 
     // The unit holds a live turn.
     private static bool Holds(GameState s, UnitId unit) =>

@@ -281,8 +281,9 @@ public static partial class AbilityUse
                 counts = next;
             }
 
-            // Damage.DealtByPart is Ladder.Apply at the target's step for the part's type; the step is read once.
-            var step = Ladder.StepFor(rules, s, target, part.Type);
+            // Damage.DealtByPart is Ladder.Apply at the target's step for the part (Normal for an untyped part); the step
+            // is read once.
+            var step = Damage.StepFor(rules, s, target, part);
             var weighted = BigInteger.Zero;
             var outcomes = BigInteger.Zero;
             for (int k = 0; k < counts.Length; k++)

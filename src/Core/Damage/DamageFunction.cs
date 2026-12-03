@@ -15,10 +15,12 @@ public readonly record struct PartRoll(DamagePart Part, ImmutableArray<int> Face
 public sealed record DamageRoll(ImmutableArray<PartRoll> Parts, bool Crit);
 
 /// <summary>
-/// One part as resolved: its type, the target's ladder step for it, its raw amount and what it dealt. It is the place
-/// of the M2 rider step (SM 9; M1-09 plan call 9): a target weak to a part's type gets that type's rider.
+/// One part as resolved: its type, the target's ladder step for it, its raw amount and what it dealt (after a tick
+/// batch's cap, M1-13a plan call 10). It is the place of the M2 rider step (SM 9; M1-09 plan call 9): a target weak to a
+/// part's type gets that type's rider. An <paramref name="Untyped"/> part (M1-13a plan call 2) has no type: its
+/// <paramref name="Type"/> is a placeholder that a type-reading end or rider must not read.
 /// </summary>
-public readonly record struct PartOutcome(DamageType Type, LadderStep Step, long Raw, long Dealt);
+public readonly record struct PartOutcome(DamageType Type, LadderStep Step, long Raw, long Dealt, bool Untyped = false);
 
 /// <summary>
 /// Why a floor stopped a party unit on 1 HP (DH 20.3 step 4's <c>DamageClamped</c> reasons). M1-10 produces only
@@ -103,10 +105,13 @@ public static class Damage
     /// What <paramref name="roll"/> does to <paramref name="target"/>, in the DH 20.3 order, without changing anything.
     /// HP after = max(0, min(HP, maximum) - total), unless a floor binds (step 4): then 1. The floors are the party's,
     /// plus, for a condition's <paramref name="tick"/> while no fight is on, the CO 5.5 tick floor for every unit, a
-    /// monster included (<see cref="ClampReason.OutOfCombat"/>; M1-12a plan call 13). Throws
+    /// monster included (<see cref="ClampReason.OutOfCombat"/>; M1-12a plan call 13). A <paramref name="cap"/> (the tick
+    /// batch's, CO 6.8; M1-13a plan call 10) bounds the total at max(<paramref name="cap"/>, the largest post-ladder
+    /// part): over it, the parts' dealt amounts are reduced from the last part backwards until the total equals it; the
+    /// floors then apply as before. The caller passes a quarter of the unit's maximum HP. Throws
     /// <see cref="ArgumentException"/> for an unknown unit.
     /// </summary>
-    public static DamageOutcome Resolve(RulesContext rules, GameState s, UnitId target, DamageRoll roll, bool tick = false)
+    public static DamageOutcome Resolve(RulesContext rules, GameState s, UnitId target, DamageRoll roll, bool tick = false, long? cap = null)
     {
         var unit = HitPoints.Find(s, target);
 
@@ -120,7 +125,13 @@ public static class Damage
         foreach (var part in roll.Parts)
         {
             var step = StepFor(rules, s, target, part.Part);
-            parts.Add(new PartOutcome(part.Part.Type, step, part.Raw, Ladder.Apply(step, part.Raw)));
+            parts.Add(new PartOutcome(part.Part.Type, step, part.Raw, Ladder.Apply(step, part.Raw), part.Part.Untyped));
+        }
+
+        // 2a. The tick batch's cap (CO 6.8; M1-13a plan call 10): never below the largest post-ladder part.
+        if (cap is { } quarter)
+        {
+            Cap(parts, quarter);
         }
 
         // 3. Sum the parts.
@@ -162,6 +173,27 @@ public static class Damage
         return new DamageOutcome(target, parts.MoveToImmutable(), total, unit.Hp, hpAfter, hpAfter == 0, clamp);
     }
 
+    // The cap is max(quarter, the largest dealt part). Over it, the later parts give way first: each from the last
+    // backwards loses what it can (down to 0) until the total equals the cap.
+    private static void Cap(ImmutableArray<PartOutcome>.Builder parts, long quarter)
+    {
+        long limit = quarter;
+        long total = 0;
+        foreach (var part in parts)
+        {
+            limit = Math.Max(limit, part.Dealt);
+            total = checked(total + part.Dealt);
+        }
+
+        long excess = total - limit;
+        for (int i = parts.Count - 1; i >= 0 && excess > 0; i--)
+        {
+            long cut = Math.Min(excess, parts[i].Dealt);
+            parts[i] = parts[i] with { Dealt = parts[i].Dealt - cut };
+            excess -= cut;
+        }
+    }
+
     /// <summary>
     /// What one part of <paramref name="raw"/> deals to <paramref name="target"/>: the target's ladder step for the
     /// part's type applied to the raw amount (DH 20.3 step 2), or <see cref="LadderStep.Normal"/> for an untyped part
@@ -171,8 +203,12 @@ public static class Damage
     public static long DealtByPart(RulesContext rules, GameState s, UnitId target, DamagePart part, long raw) =>
         Ladder.Apply(StepFor(rules, s, target, part), raw);
 
-    // The ladder step for a part: the target's for its type, or Normal for an untyped part (it ignores the ladder).
-    private static LadderStep StepFor(RulesContext rules, GameState s, UnitId target, DamagePart part)
+    /// <summary>
+    /// The ladder step for <paramref name="part"/>: the target's for its type, or <see cref="LadderStep.Normal"/> for an
+    /// untyped part (it ignores the ladder; M1-13a plan call 2). Throws <see cref="ArgumentException"/> for an unknown
+    /// unit.
+    /// </summary>
+    internal static LadderStep StepFor(RulesContext rules, GameState s, UnitId target, DamagePart part)
     {
         if (part.Untyped)
         {
@@ -209,12 +245,13 @@ public static class Damage
     }
 
     /// <summary>
-    /// <see cref="Resolve"/> (a condition's <paramref name="tick"/> included), then writes the target's HP after; nothing
-    /// else in the state changes.
+    /// <see cref="Resolve"/> (a condition's <paramref name="tick"/> and a tick batch's <paramref name="cap"/> included),
+    /// then writes the target's HP after; nothing else in the state changes.
     /// </summary>
-    public static (DamageOutcome Outcome, GameState Next) Apply(RulesContext rules, GameState s, UnitId target, DamageRoll roll, bool tick = false)
+    public static (DamageOutcome Outcome, GameState Next) Apply(
+        RulesContext rules, GameState s, UnitId target, DamageRoll roll, bool tick = false, long? cap = null)
     {
-        var outcome = Resolve(rules, s, target, roll, tick);
+        var outcome = Resolve(rules, s, target, roll, tick, cap);
         return (outcome, HitPoints.WithHp(s, HitPoints.Find(s, target), outcome.HpAfter));
     }
 
