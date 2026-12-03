@@ -35,14 +35,14 @@ public static class Harm
     /// emits <see cref="DamageDealt"/> and nothing else. It never starts a turn and never ends combat: once the
     /// command's queue has drained, callers run <c>CombatEnd.EndIfWon</c> and then <see cref="Turns.ResumeIfVacated"/>.
     /// A condition's <paramref name="tick"/> is floored at 1 HP for every unit while no fight is on (CO 5.5; M1-12a plan
-    /// call 13; <see cref="Damage.Resolve"/>). A tick batch passes its <paramref name="cap"/> (CO 6.8; M1-13a plan call 10;
+    /// call 13; <see cref="Damage.Resolve"/>). A tick batch passes its <paramref name="tickCap"/> (CO 6.8; M1-13a plan call 10;
     /// <see cref="Damage.Resolve"/>). Damage dealt here pays no rider and fires no on-hit trigger: riders are M2 and
     /// on-hit triggers belong to the ability pipeline, so a tick, which comes here directly, has neither.
     /// Throws <see cref="InvalidOperationException"/> on an ended run and <see cref="ArgumentException"/> for an
     /// unknown unit.
     /// </summary>
     public static (HarmResult Result, GameState Next) Deal(
-        RulesContext rules, GameState s, UnitId target, DamageRoll roll, bool tick = false, long? cap = null)
+        RulesContext rules, GameState s, UnitId target, DamageRoll roll, bool tick = false, long? tickCap = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -52,7 +52,7 @@ public static class Harm
             throw new InvalidOperationException("Cannot deal damage: the run has ended.");
         }
 
-        var (outcome, next) = Damage.Apply(rules, s, target, roll, tick, cap);
+        var (outcome, next) = Damage.Apply(rules, s, target, roll, tick, tickCap);
         long seq = s.NextEventSeq;
         next = next with { NextEventSeq = checked(seq + 1) };
 

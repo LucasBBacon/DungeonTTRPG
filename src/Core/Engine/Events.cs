@@ -12,6 +12,14 @@ public abstract record GameEvent;
 
 public sealed record UnitMoved(UnitId Unit, GridPos From, GridPos To) : GameEvent;
 
+/// <summary>
+/// Out of combat, <paramref name="Unit"/>'s move was refused by a condition denial (<paramref name="Reason"/>:
+/// <see cref="CommandError.MovementDenied"/> or <see cref="CommandError.MovingTowardFear"/>), so the tick passed as a
+/// wait and the unit stayed where it was (M1-13a final-review ruling F1). Emitted at the tick's step phase, in place of
+/// <see cref="UnitMoved"/>. It raises no rule event.
+/// </summary>
+public sealed record MoveDenied(UnitId Unit, CommandError Reason) : GameEvent;
+
 /// <summary>The game clock advanced to <paramref name="Tick"/>.</summary>
 public sealed record TickAdvanced(long Tick) : GameEvent;
 

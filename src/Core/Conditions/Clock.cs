@@ -76,7 +76,7 @@ internal static class Clock
         if (s.Ended is null && s.FindUnit(unit) is not null && TickRoll(rules, s, unit) is { } batch)
         {
             long quarter = IntMath.FloorDiv(HitPoints.Max(rules, s, unit), 4);
-            var (harm, next) = Harm.Deal(rules, s, unit, batch, tick: true, cap: quarter);
+            var (harm, next) = Harm.Deal(rules, s, unit, batch, tick: true, tickCap: quarter);
             events.AddRange(harm.Events);
             s = next;
         }

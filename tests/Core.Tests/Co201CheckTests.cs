@@ -145,6 +145,45 @@ public class Co201CheckTests
             soak.Select(f => (f.Field, new[] { "cancel", "override", "transform" }.Single(k => f.Problem.Contains($"a {k} relation")))).ToArray());
     }
 
+    // --- Ability duration overrides (final-review finding C1) ---
+
+    private const string AbilitiesFile = "abilities/abilities.json";
+
+    // A combat-only major record, `extra` spliced in, and a limited ability applying it with the duration `duration`.
+    private static ContentSet WithAbility(string duration, string extra = "")
+    {
+        string record = $$"""{"id": "test.fear", "polarity": "harmful", "tier": "major", "flags": {"combatOnly": true}, "duration": [{"turns": 2}], "cures": ["rally"]{{extra}}}""";
+        string ability = $$"""{"id": "test.a", "kind": "limited", "cost": "action", "pool": {"id": "pool.camp", "count": 1}, "target": {"shape": "single", "range": 1}, "effects": ["test.plain", {"condition": "test.fear", "duration": {{duration}}}]}""";
+        return ContentLoader.Load(
+            [new ContentFile(AbilitiesFile, "{\"abilities\": [" + ability + "]}"), EffectsFile([.. EffectRecords]), ConditionsFile(record)],
+            [new Dungeon.Core.AbilityModel.AbilitiesKind(), new Dungeon.Core.Effects.EffectsKind(), new Dungeon.Core.Conditions.ConditionsKind()]);
+    }
+
+    [Fact]
+    public void A_wave_limited_duration_in_an_ability_override_fails()
+    {
+        Assert.Contains(AbilitiesFile, new M1WaveLimitsCheck().Reads);
+        var failure = Fails(new M1WaveLimitsCheck(), WithAbility("""[{"saveEnds": {"save": "will", "cap": 3}}]"""));
+        Assert.Equal(AbilitiesFile, failure.File);
+        Assert.Equal("$.abilities[0].effects[1].duration[0].saveEnds", failure.Field);
+        Assert.Contains("saveEnds", failure.Problem);
+
+        Assert.Empty(new M1WaveLimitsCheck().Run(WithAbility("""[{"turns": 1}]""")));
+    }
+
+    [Fact]
+    public void A_save_ends_save_an_ability_override_repeats_and_the_condition_auto_fails_fails()
+    {
+        Assert.Contains(AbilitiesFile, new SaveEndsNotAutoFailedCheck().Reads);
+        string autoFailsWill = """, "modifiers": [{"target": "unit", "flag": "autoFail.will"}]""";
+        var failure = Fails(new SaveEndsNotAutoFailedCheck(), WithAbility("""[{"saveEnds": {"save": "will", "cap": 3}}]""", autoFailsWill));
+        Assert.Equal(AbilitiesFile, failure.File);
+        Assert.Equal("$.abilities[0].effects[1].duration[0].saveEnds.save", failure.Field);
+        Assert.Contains("test.fear", failure.Problem);
+
+        Assert.Empty(new SaveEndsNotAutoFailedCheck().Run(WithAbility("""[{"saveEnds": {"save": "fortitude", "cap": 3}}]""", autoFailsWill)));
+    }
+
     [Fact]
     public void An_onApply_duration_override_with_no_in_fight_end_fails_against_the_applied_record()
     {

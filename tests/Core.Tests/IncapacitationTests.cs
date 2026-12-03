@@ -169,11 +169,11 @@ public class IncapacitationTests
         Assert.Equal(CommandError.MovementDenied, Move(spent, P1, Direction.W).Error);
         Assert.Equal(CommandError.NoMovementLeft, Move(spent with { Effects = [] }, P1, Direction.W).Error);
 
-        // Out of combat: the tick is refused, the state returned as it was.
+        // Out of combat the tick runs as a wait (final-review ruling F1; Out_of_combat_a_denied_move_waits_the_tick_out).
         var calm = Insert(Fight(combat: false), DenialFixtures.Rooted, P1, E3);
-        var refused = Move(calm, P1, Direction.W);
-        Assert.Equal(CommandError.MovementDenied, refused.Error);
-        Assert.Same(calm, refused.State);
+        var waited = Move(calm, P1, Direction.W);
+        Assert.True(waited.Ok, waited.Error.ToString());
+        Assert.Equal(new MoveDenied(P1, CommandError.MovementDenied), waited.Events[0]);
         Assert.True(Move(Fight(combat: false), P1, Direction.W).Ok);
 
         // A Surprised stand-in denies movement by its own flag too.
@@ -276,11 +276,52 @@ public class IncapacitationTests
         Assert.False(Sight.CanSee(walled.Map, new GridPos(2, 1), new GridPos(5, 1)));
         Assert.True(Move(walled, P1, Direction.E).Ok);
 
-        // Out of combat the rule holds as well.
-        Assert.Equal(CommandError.MovingTowardFear, Move(Insert(Fight(combat: false), DenialFixtures.Fear, P1, E4), P1, Direction.E).Error);
+        // Out of combat the rule holds as well: the step is not taken, and the tick runs as a wait (final-review ruling F1).
+        var calm = Move(Insert(Fight(combat: false), DenialFixtures.Fear, P1, E4), P1, Direction.E);
+        Assert.True(calm.Ok, calm.Error.ToString());
+        Assert.Equal(new MoveDenied(P1, CommandError.MovingTowardFear), calm.Events[0]);
+        Assert.Equal(new GridPos(2, 1), calm.State.FindUnit(P1)!.Pos);
 
         // After MovementDenied.
         Assert.Equal(CommandError.MovementDenied, Move(Insert(s, DenialFixtures.Rooted, P1, E3), P1, Direction.E).Error);
+    }
+
+    [Fact]
+    public void Out_of_combat_a_denied_move_waits_the_tick_out()
+    {
+        // Final-review ruling F1. P1 (2,1) frightened by E4 (5,1), in sight: a step toward it waits a tick where it stands.
+        var s = Insert(Fight(combat: false), DenialFixtures.Fear, P1, E4);
+        var r = Move(s, P1, Direction.E);
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal<GameEvent>([new MoveDenied(P1, CommandError.MovingTowardFear), new TickAdvanced(s.Tick + 1)], r.Events.ToArray());
+        Assert.Equal(new GridPos(2, 1), r.State.FindUnit(P1)!.Pos);
+        Assert.Equal(s.Tick + 1, r.State.Tick);
+        Assert.Equal(ClockStep.None, r.State.Step);
+        Assert.Equal(s.Phase + 3, r.State.Phase);
+        Assert.DoesNotContain(r.Events, e => e is UnitMoved);
+
+        // The fear's clock ran: its two turns pass over two waits, then the step is taken.
+        var second = Move(r.State, P1, Direction.E);
+        Assert.Equal(new MoveDenied(P1, CommandError.MovingTowardFear), second.Events[0]);
+        Assert.Contains(second.Events, e => e is ConditionEnded { ConditionId: DenialFixtures.Fear, Reason: ConditionEndReason.Expired });
+        Assert.Equal(new UnitMoved(P1, new GridPos(2, 1), new GridPos(3, 1)), Move(second.State, P1, Direction.E).Events[0]);
+
+        // A move that would be refused anyway (out of bounds) is still refused, the state returned as it was.
+        var edge = Insert(Fight(combat: false, p1: new GridPos(0, 1)), DenialFixtures.Rooted, P1, E3);
+        var refused = Move(edge, P1, Direction.W);
+        Assert.Equal(CommandError.MovementDenied, refused.Error);
+        Assert.Same(edge, refused.State);
+        Assert.Empty(refused.Events);
+
+        // In combat both stay refused, the state returned as it was.
+        var fight = Insert(Fight(), DenialFixtures.Fear, P1, E4);
+        var feared = Move(fight, P1, Direction.E);
+        Assert.Equal(CommandError.MovingTowardFear, feared.Error);
+        Assert.Same(fight, feared.State);
+        var rooted = Insert(Fight(), DenialFixtures.Rooted, P1, E3);
+        var denied = Move(rooted, P1, Direction.W);
+        Assert.Equal(CommandError.MovementDenied, denied.Error);
+        Assert.Same(rooted, denied.State);
     }
 
     // --- The Incapacitated sweep (plan call 6; Review Focus 1) ---

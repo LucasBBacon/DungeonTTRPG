@@ -266,6 +266,11 @@ Owner rulings of 2026-12-03, plan calls and calls made while building, for the o
 - Denials (plan call 5): `noReaction` refuses reactions; `noOwnMovement` refuses an own move (`MovementDenied`, in and
   out of combat); `autoFail.<save>` fails the save with no draw (`SaveAutoFailed`, preview chance 0); Frightened refuses
   a step closer to a seen source (`MovingTowardFear`).
+- Waiting while denied movement (final-review ruling): out of combat, a move refused only by `MovementDenied` or
+  `MovingTowardFear` (its square otherwise open) still runs the tick as a wait. The unit stays where it is, `MoveDenied`
+  stands in place of `UnitMoved`, and every turn-start and turn-end step runs, so a unit can wait out a Stun that is not
+  `combatOnly` (no softlock for a lone Stunned hero). In combat these moves are still refused. The owner may prefer a
+  separate Wait command, or ending hard instances at combat end.
 - Incapacitated on gain (plan call 6): becoming Incapacitated ends the unit's Hidden, its Dodging and the grapples it
   holds, in seq order; a refresh is not a gain.
 - The ability `effects` object form (plan call 8): `{condition, value?, duration?, worsen?}`; `worsen` only on a limited
@@ -297,7 +302,8 @@ Owner rulings of 2026-12-03, plan calls and calls made while building, for the o
 M1-13a plan call 14 (owner ruling 3 of 2026-12-03): every CO 20.1 bullet is a load refusal, a static check that passes on
 `content/`, or a named deferral. The `content.CO201.*` checks run on the production content only; the test fixtures
 are exempt. Two more checks back the rows: `content.CO201.M1WaveLimits` (CO 18.1: no `saveEnds`, `charges`, `decay` or
-`staged` duration, and no cancel, override, transform or suppress relation, in `content/`) and
+`staged` duration, and no cancel, override, transform or suppress relation, in `content/`, the duration overrides of
+the ability `effects` object form in `abilities/abilities.json` included) and
 `content.CO201.ConditionNames` (a `<id>.name` name string for every condition id, its text an approved-final name in `naming/name_list.json`). `Co201CheckTests` parses this table.
 
 | # | CO 20.1 bullet | Kind | Where |
@@ -306,7 +312,7 @@ are exempt. Two more checks back the rows: `content.CO201.M1WaveLimits` (CO 18.1
 | 2 | Monster or trap hard control, or a hard-capable property, placed where the depth gates forbid it | deferral | M1-22 (monster and trap placement data); the runtime depth gate (guard 3) is built |
 | 3 | A terrain square applies a hard condition | deferral | M2 (no condition terrain in M1, CO 21) |
 | 4 | A staged duration on any condition but Calcifying | check | `content.CO201.StagedOnlyCalcifying` |
-| 5 | A save-ends save the condition auto-fails | check | `content.CO201.SaveEndsNotAutoFailed` |
+| 5 | A save-ends save the condition auto-fails | check | `content.CO201.SaveEndsNotAutoFailed`, on the condition records and on each ability `effects` duration override in `abilities/abilities.json`, read against the condition it names (CO 17.1) |
 | 6 | A hard condition has other than exactly one downgrade | refusal | `boss.downgrade` required on every hard record but an `engineState` one, refused on any other, and resolved by the rules context |
 | 7 | A hard condition from an at-will, a reaction or a terrain square | refusal | the rules context refuses a hard condition on an at-will or reaction ability; terrain squares are M2 |
 | 8 | `worsen` on an ability that is not limited or on cooldown | refusal | the ability `effects` object form refuses `worsen` on an ability that is not limited (M1-13a Task 4) |

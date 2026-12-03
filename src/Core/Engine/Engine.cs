@@ -363,14 +363,16 @@ public static class Engine
     /// on one firing counter, in this order:
     /// <list type="number">
     /// <item>the command is validated on the stored state (a use on its tick view, <see cref="AbilityUse.TickView"/>); a
-    /// refusal returns the state it was given, with no events: no tick step, no reset, no draw;</item>
+    /// refusal returns the state it was given, with no events: no tick step, no reset, no draw. A move refused only by a
+    /// condition denial (<see cref="IsWait"/>) is not refused: the tick runs as a wait (M1-13a final-review ruling F1);</item>
     /// <item><see cref="GameState.Phase"/> + 1 into the shared turn-start step; item 1 is the tick's resets
     /// (<see cref="TickResets"/>: every budget fresh, every turn pool refilled); then every unit's turn-start step in id
     /// order (<see cref="Clock.TurnStart"/>: no <see cref="TurnStarted"/>, no lost-turn check, the tick batch floored at
     /// 1 HP for every unit), each dispatching its own events;</item>
     /// <item><see cref="GameState.Phase"/> + 1 into the step phase, every unit's Act phase (CO 5.2); the command is
     /// validated again on that state, and refused after all (the stored state returned, with no events) if that fails;
-    /// then it resolves there;</item>
+    /// then it resolves there. A move refused there only by a condition denial resolves as a wait: the unit stays, and
+    /// <see cref="MoveDenied"/> stands in place of <see cref="UnitMoved"/>;</item>
     /// <item>the command's events are dispatched;</item>
     /// <item><see cref="GameState.Phase"/> + 1 into the shared turn-end step; every unit's turn-end step in id order
     /// (<see cref="Clock.TurnEnd"/>), each dispatched, then the windows whose source is gone end
@@ -387,7 +389,7 @@ public static class Engine
     private static StepResult ApplyTick(GameState state, Command command, RulesContext rules)
     {
         var error = CheckTick(rules, state, command);
-        if (error != CommandError.None)
+        if (error != CommandError.None && !IsWait(state, command, error))
         {
             return Reject(state, error);
         }
@@ -414,14 +416,19 @@ public static class Engine
         // 3. The step phase: validated again on the state after the turn-start steps, then resolved there.
         s = s with { Phase = checked(s.Phase + 1), Step = ClockStep.Act };
         error = CheckTick(rules, s, command);
-        if (error != CommandError.None)
+        if (error != CommandError.None && !IsWait(s, command, error))
         {
             return Reject(state, error);
         }
 
         GridPos? shrine = null;
         ImmutableArray<GameEvent> own;
-        if (command is MoveCommand move)
+        if (command is MoveCommand denied && error != CommandError.None)
+        {
+            // M1-13a final-review ruling F1: a denied unit waits the tick out where it stands.
+            own = [new MoveDenied(denied.Unit, error)];
+        }
+        else if (command is MoveCommand move)
         {
             int index = IndexOfUnit(s, move.Unit);
             var unit = s.Units[index];
@@ -496,6 +503,20 @@ public static class Engine
         var (settled, all) = Settle(rules, s, events.ToImmutable(), ref firings);
         return new StepResult(settled, all, CommandError.None);
     }
+
+    /// <summary>
+    /// Whether an out-of-combat tick refused with <paramref name="error"/> runs as a wait instead (M1-13a final-review
+    /// ruling F1): the command is a move refused only by a condition denial (<see cref="CommandError.MovementDenied"/> or
+    /// <see cref="CommandError.MovingTowardFear"/>), whose square would otherwise be open (<see cref="CheckStep"/>). So a
+    /// unit denied movement can still let time pass, and wait out a Stun that is not <c>combatOnly</c>. In combat these
+    /// moves stay refused.
+    /// </summary>
+    private static bool IsWait(GameState s, Command command, CommandError error) =>
+        s.Combat is null
+        && command is MoveCommand move
+        && error is CommandError.MovementDenied or CommandError.MovingTowardFear
+        && s.FindUnit(move.Unit) is { } unit
+        && CheckStep(s, unit, move.Dir) == CommandError.None;
 
     // A tick's command check (plan call 13): a move's checks, or a use's on its view (the tick view, or, should the use
     // open a fight, the combat-start view).
@@ -591,7 +612,7 @@ public static class Engine
     /// (<see cref="CommandError.UnknownUnit"/>); in combat, the turn (<see cref="CommandError.NotYourTurn"/>); in and out
     /// of combat, a held <c>noOwnMovement</c> flag (<see cref="CommandError.MovementDenied"/>) and Frightened's rule, a
     /// step closer to a seen <c>fearMovement</c> source (<see cref="CommandError.MovingTowardFear"/>; M1-13a plan call
-    /// 5); in combat, the movement left (<see cref="CommandError.NoMovementLeft"/>); then the square
+    /// 5; out of combat the tick then runs as a wait, <see cref="IsWait"/>); in combat, the movement left (<see cref="CommandError.NoMovementLeft"/>); then the square
     /// (<see cref="CheckStep"/>).
     /// </summary>
     private static CommandError CheckMove(RulesContext rules, GameState state, MoveCommand move)

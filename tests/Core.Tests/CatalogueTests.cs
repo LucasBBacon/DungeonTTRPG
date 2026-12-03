@@ -402,6 +402,39 @@ public class CatalogueTests
         Assert.True(R.Condition(Catalogue.Frightened).Flags.SourceTied);
     }
 
+    [Fact]
+    public void Out_of_combat_a_Stunned_unit_waits_its_Stun_out_through_moves()
+    {
+        // Final-review ruling F1: Stunned is not combatOnly, so out of combat a move waits the tick out in place. P1's
+        // turn-end step in that tick counts Stunned's one turn: it ends Expired, and Steeled follows.
+        var s = Run(Calm(), App(Catalogue.Stunned, P1, E3)).Next;
+        long stun = Only(s, Catalogue.Stunned, P1).Seq;
+        long steeled = s.NextEffectSeq;
+        var wait = Engine.Apply(s, new MoveCommand(P1, Direction.S), R);
+        Assert.True(wait.Ok, wait.Error.ToString());
+        Assert.Equal<GameEvent>(
+            [
+                new MoveDenied(P1, CommandError.MovementDenied),
+                new ConditionEnded(stun, Catalogue.Stunned, P1, ConditionEndReason.Expired),
+                new ConditionApplied(steeled, Conditions.SteeledId, P1, new EffectSource(P1), 1, true),
+                new TickAdvanced(s.Tick + 1),
+            ],
+            wait.Events.ToArray());
+        Assert.Equal(new GridPos(1, 1), wait.State.FindUnit(P1)!.Pos);
+        Assert.Equal(s.Tick + 1, wait.State.Tick);
+
+        // The next move is taken.
+        var moved = Engine.Apply(wait.State, new MoveCommand(P1, Direction.S), R);
+        Assert.Equal(new UnitMoved(P1, new GridPos(1, 1), new GridPos(1, 2)), moved.Events[0]);
+
+        // In combat the move stays refused, the state returned as it was.
+        var fight = Run(Fight(), App(Catalogue.Stunned, P1, E3)).Next;
+        var refused = Engine.Apply(fight, new MoveCommand(P1, Direction.S), R);
+        Assert.Equal(CommandError.MovementDenied, refused.Error);
+        Assert.Same(fight, refused.State);
+        Assert.Empty(refused.Events);
+    }
+
     // --- Dodging ---
 
     [Fact]
@@ -505,12 +538,20 @@ public class CatalogueTests
     [Fact]
     public void Surprised_costs_no_turn_start()
     {
-        // One turn start already lost: a Surprised E3 still does not reach the cap.
-        var play = new Play(Lost(Insert(Held(P1, E3), Catalogue.Surprised, E3, E3), E3, 1));
+        // One turn start already lost: a Surprised E3 still does not reach the cap. The Surprised has a hostile source
+        // (P1), so the faction exclusion does not apply: only the engineState exclusion (CO 5.7) keeps the turn start.
+        var play = new Play(Lost(Insert(Held(P1, E3), Catalogue.Surprised, E3, P1), E3, 1));
         play.End();
         Assert.Equal(E3, play.Current);
         Assert.DoesNotContain(play.Last, e => e is TurnStartLost);
         Assert.Equal(1, play.S.FindUnit(E3)!.HardTurnsLostThisFight);
         Assert.False(play.Holds(Conditions.UnyieldingId, E3));
+
+        // Self-sourced, as the combat-start grant makes it, it costs none either.
+        var self = new Play(Lost(Insert(Held(P1, E3), Catalogue.Surprised, E3, E3), E3, 1));
+        self.End();
+        Assert.Equal(E3, self.Current);
+        Assert.DoesNotContain(self.Last, e => e is TurnStartLost);
+        Assert.Equal(1, self.S.FindUnit(E3)!.HardTurnsLostThisFight);
     }
 }

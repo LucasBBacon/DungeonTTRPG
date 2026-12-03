@@ -105,13 +105,13 @@ public static class Damage
     /// What <paramref name="roll"/> does to <paramref name="target"/>, in the DH 20.3 order, without changing anything.
     /// HP after = max(0, min(HP, maximum) - total), unless a floor binds (step 4): then 1. The floors are the party's,
     /// plus, for a condition's <paramref name="tick"/> while no fight is on, the CO 5.5 tick floor for every unit, a
-    /// monster included (<see cref="ClampReason.OutOfCombat"/>; M1-12a plan call 13). A <paramref name="cap"/> (the tick
-    /// batch's, CO 6.8; M1-13a plan call 10) bounds the total at max(<paramref name="cap"/>, the largest post-ladder
+    /// monster included (<see cref="ClampReason.OutOfCombat"/>; M1-12a plan call 13). A <paramref name="tickCap"/> (the tick
+    /// batch's, CO 6.8; M1-13a plan call 10) bounds the total at max(<paramref name="tickCap"/>, the largest post-ladder
     /// part): over it, the parts' dealt amounts are reduced from the last part backwards until the total equals it; the
     /// floors then apply as before. The caller passes a quarter of the unit's maximum HP. Throws
     /// <see cref="ArgumentException"/> for an unknown unit.
     /// </summary>
-    public static DamageOutcome Resolve(RulesContext rules, GameState s, UnitId target, DamageRoll roll, bool tick = false, long? cap = null)
+    public static DamageOutcome Resolve(RulesContext rules, GameState s, UnitId target, DamageRoll roll, bool tick = false, long? tickCap = null)
     {
         var unit = HitPoints.Find(s, target);
 
@@ -128,8 +128,9 @@ public static class Damage
             parts.Add(new PartOutcome(part.Part.Type, step, part.Raw, Ladder.Apply(step, part.Raw), part.Part.Untyped));
         }
 
-        // 2a. The tick batch's cap (CO 6.8; M1-13a plan call 10): never below the largest post-ladder part.
-        if (cap is { } quarter)
+        // 2a. The tick batch's cap (CO 6.8; M1-13a plan call 10): never below the largest post-ladder part. It cuts
+        //     PartOutcome.Dealt, so per-part ends (damageType ends) and temporary HP must read the amount before the cap.
+        if (tickCap is { } quarter)
         {
             Cap(parts, quarter);
         }
@@ -245,13 +246,13 @@ public static class Damage
     }
 
     /// <summary>
-    /// <see cref="Resolve"/> (a condition's <paramref name="tick"/> and a tick batch's <paramref name="cap"/> included),
+    /// <see cref="Resolve"/> (a condition's <paramref name="tick"/> and a tick batch's <paramref name="tickCap"/> included),
     /// then writes the target's HP after; nothing else in the state changes.
     /// </summary>
     public static (DamageOutcome Outcome, GameState Next) Apply(
-        RulesContext rules, GameState s, UnitId target, DamageRoll roll, bool tick = false, long? cap = null)
+        RulesContext rules, GameState s, UnitId target, DamageRoll roll, bool tick = false, long? tickCap = null)
     {
-        var outcome = Resolve(rules, s, target, roll, tick, cap);
+        var outcome = Resolve(rules, s, target, roll, tick, tickCap);
         return (outcome, HitPoints.WithHp(s, HitPoints.Find(s, target), outcome.HpAfter));
     }
 

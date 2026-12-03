@@ -102,7 +102,7 @@ public class TickBatchTests
     private static long Cap(GameState s) => IntMath.FloorDiv(HitPoints.Max(R, s, E3), 4);
 
     // The batch as resolved against E3 with the clock's roll and cap.
-    private static DamageOutcome Resolved(GameState s) => Damage.Resolve(R, s, E3, Clock.TickRoll(R, s, E3)!, tick: true, cap: Cap(s));
+    private static DamageOutcome Resolved(GameState s) => Damage.Resolve(R, s, E3, Clock.TickRoll(R, s, E3)!, tick: true, tickCap: Cap(s));
 
     [Fact]
     public void Ticks_resolve_in_seq_order_as_one_damage_event()
@@ -201,6 +201,22 @@ public class TickBatchTests
                 new HookFired("test.hurt", hurt),
             ],
             events.ToArray());
+        Assert.Null(next.FindUnit(E3));
+    }
+
+    [Fact]
+    public void A_batch_lethal_only_as_a_sum_kills_with_one_damage_event()
+    {
+        // Max 40 (cap 10), on 6 HP: Sear 4 and Rot 4, neither lethal alone, deal 8 as one event and kill.
+        var s = Insert(Insert(Start(40, hp: 6), Sear, 4), Rot, 4);
+        var at = s.FindUnit(E3)!.Pos;
+
+        var (events, next) = TurnStart(s);
+
+        Assert.Equal(
+            [new TurnStarted(E3, 1), new DamageDealt(s.NextEventSeq, E3, 8, 0), new UnitDied(E3, at)],
+            events.ToArray());
+        Assert.Single(events.OfType<DamageDealt>());
         Assert.Null(next.FindUnit(E3));
     }
 

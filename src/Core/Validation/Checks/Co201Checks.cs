@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
@@ -14,12 +15,16 @@ namespace Dungeon.Core.Validation.Checks;
 /// The shared shape of the CO 20.1 checks on the condition records (M1-13a plan call 14). They run on the production
 /// <c>content/</c> only: the test fixtures, which exercise the M2 duration models and relations on purpose, are loaded
 /// through the loader but never through the static checks (CO 18.1). Each reads <c>conditions/conditions.json</c> and
-/// reports at the record's path.
+/// reports at the record's path; <c>M1WaveLimits</c> and <c>SaveEndsNotAutoFailed</c> also read the ability duration
+/// overrides in <c>abilities/abilities.json</c> and report at the override's path.
 /// </summary>
 public abstract class ConditionRecordCheck : IStaticCheck
 {
     /// <summary>The condition records' file.</summary>
     protected const string File = "conditions/conditions.json";
+
+    /// <summary>The ability records' file, whose <c>effects</c> object form may override a condition's duration.</summary>
+    protected const string AbilitiesFile = "abilities/abilities.json";
 
     /// <summary>The check <paramref name="id"/>, reading the condition records and <paramref name="also"/>.</summary>
     protected ConditionRecordCheck(string id, params string[] also)
@@ -93,6 +98,63 @@ public abstract class ConditionRecordCheck : IStaticCheck
         }
     }
 
+    /// <summary>
+    /// Every application-level duration override in <paramref name="content"/>'s ability records (CO 17.1; final-review
+    /// finding C1): each term of an <c>effects</c> object entry's <c>duration</c>, with its path in
+    /// <see cref="AbilitiesFile"/> and the condition record it names (null when the id names no condition record or core
+    /// state, which the rules context refuses).
+    /// </summary>
+    protected static IEnumerable<(ConditionDefinition? Record, DurationTerm Term, string Path)> AbilityTerms(
+        ContentSet content, ImmutableArray<ConditionDefinition> records)
+    {
+        var abilities = content.RecordsIn(AbilitiesFile);
+        for (int i = 0; i < abilities.Length; i++)
+        {
+            if (abilities[i] is not AbilityDefinition ability)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < ability.Effects.Length; j++)
+            {
+                var effect = ability.Effects[j];
+                if (effect.Duration is not { } terms)
+                {
+                    continue;
+                }
+
+                var record = Named(records, effect.Id);
+                string list = Member(Item(Member(Item("$.abilities", i), "effects"), j), "duration");
+                foreach (var (term, path) in Listed(terms, list))
+                {
+                    yield return (record, term, path);
+                }
+            }
+        }
+    }
+
+    /// <summary>The condition record or core state with id <paramref name="id"/>, or null.</summary>
+    protected static ConditionDefinition? Named(ImmutableArray<ConditionDefinition> records, string id)
+    {
+        foreach (var r in records)
+        {
+            if (string.Equals(r.Id, id, StringComparison.Ordinal))
+            {
+                return r;
+            }
+        }
+
+        foreach (var r in Conditions.Conditions.CoreDefinitions)
+        {
+            if (string.Equals(r.Id, id, StringComparison.Ordinal))
+            {
+                return r;
+            }
+        }
+
+        return null;
+    }
+
     private static IEnumerable<(DurationTerm Term, string Path)> Listed(ImmutableArray<DurationTerm> terms, string list)
     {
         for (int k = 0; k < terms.Length; k++)
@@ -147,13 +209,15 @@ public sealed class StagedOnlyCalcifyingCheck : ConditionRecordCheck
 /// <summary>
 /// <c>content.CO201.SaveEndsNotAutoFailed</c> (CO 20.1): "a save-ends save is one the condition auto-fails". A
 /// <c>saveEnds</c> or <c>staged</c> repeat save fails when the record, or a record it <c>implies</c>, sets the flag
-/// <c>autoFail.&lt;save&gt;</c> for that save: the save could never succeed.
+/// <c>autoFail.&lt;save&gt;</c> for that save: the save could never succeed. An ability's duration override
+/// (<c>abilities/abilities.json</c>, the <c>effects</c> object form) is read the same way, against the condition it names
+/// (CO 17.1: an application-level override is validated like the record).
 /// </summary>
 public sealed class SaveEndsNotAutoFailedCheck : ConditionRecordCheck
 {
     /// <summary>The check.</summary>
     public SaveEndsNotAutoFailedCheck()
-        : base("content.CO201.SaveEndsNotAutoFailed")
+        : base("content.CO201.SaveEndsNotAutoFailed", AbilitiesFile)
     {
     }
 
@@ -174,6 +238,20 @@ public sealed class SaveEndsNotAutoFailedCheck : ConditionRecordCheck
                 {
                     fail(File, Member(path, "save"), $"\"{records[i].Id}\" repeats a {StatIds.Number(which)} save it automatically fails (CO 20.1).");
                 }
+            }
+        }
+
+        foreach (var (record, term, path) in AbilityTerms(content, records))
+        {
+            Save? save = term switch
+            {
+                DurationTerm.SaveEnds e => e.Save,
+                DurationTerm.Staged g => g.Save,
+                _ => null,
+            };
+            if (record is not null && save is { } which && AutoFails(records, record, Conditions.Conditions.AutoFailPrefix + StatIds.Number(which)))
+            {
+                fail(AbilitiesFile, Member(path, "save"), $"An ability's override of \"{record.Id}\" repeats a {StatIds.Number(which)} save the condition automatically fails (CO 17.1, 20.1).");
             }
         }
     }
@@ -355,14 +433,14 @@ public sealed class ConditionBudgetCheck : ConditionRecordCheck
 /// <summary>
 /// <c>content.CO201.M1WaveLimits</c> (CO 18.1): the M1 content uses "no <c>saveEnds</c>, <c>charges</c>, <c>decay</c>
 /// or <c>staged</c> duration" and no cancel, override, transform or suppress relation. A term anywhere on a record (its
-/// lists, a fallback or a relation's override) and a relation of those kinds fail. The test fixtures use them and are
-/// exempt.
+/// lists, a fallback or a relation's override), a term of an ability's duration override (<c>abilities/abilities.json</c>,
+/// the <c>effects</c> object form) and a relation of those kinds fail. The test fixtures use them and are exempt.
 /// </summary>
 public sealed class M1WaveLimitsCheck : ConditionRecordCheck
 {
     /// <summary>The check.</summary>
     public M1WaveLimitsCheck()
-        : base("content.CO201.M1WaveLimits")
+        : base("content.CO201.M1WaveLimits", AbilitiesFile)
     {
     }
 
@@ -394,6 +472,14 @@ public sealed class M1WaveLimitsCheck : ConditionRecordCheck
                 {
                     fail(File, Member(Item(Member(At(i), "relations"), k), "kind"), $"\"{d.Id}\" has a {kind} relation, which the M1 content does not use (CO 18.1).");
                 }
+            }
+        }
+
+        foreach (var (_, term, path) in AbilityTerms(content, records))
+        {
+            if (term is DurationTerm.SaveEnds or DurationTerm.Charges or DurationTerm.Decay or DurationTerm.Staged)
+            {
+                fail(AbilitiesFile, path, $"An ability's duration override has a {term.Tag} duration, which the M1 content does not use (CO 18.1).");
             }
         }
     }
