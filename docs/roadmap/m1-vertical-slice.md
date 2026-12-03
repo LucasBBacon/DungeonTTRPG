@@ -427,7 +427,7 @@ relations, guards, property tests) (owner ruling 2026-11-28).
 
 **Implements:** CO 10.1, 18.1–18.9, 21; W-8, VG-8.
 
-**Depends on:** M1-12; decision D-09 (collision damage).
+**Depends on:** M1-12; decision D-09 (resolved 2026-12-03).
 
 **Delivers:**
 - Surprised, Prone, Grappled, Frightened, Hidden, Dodging, Stunned,
@@ -437,6 +437,7 @@ relations, guards, property tests) (owner ruling 2026-11-28).
 - The tick batch's 1/4-max-HP cap, the concentration event and Bleeding
   on M1-12a's uncapped batch; Steeled and Unyielding are core definitions
   (M1-12a), so M1-13 ships their display and tests, not their records.
+  Done in M1-13a.
 - Push, pull, shift: at most 3 squares per hit, collision damage at the
   D-09 value, never provokes, stops before hazard squares, grapple drags.
 - A generic "stop-short square" predicate, used by hazards now and by
@@ -729,8 +730,9 @@ three Kennel types plus the minion exist.
 moved here from M1-08); ranks; `readyAt`;
 guard checks against the reference hero; Kennel Mastiff, Huntsman,
 Poacher and the minion template as content. Carried from M1-13a: the
-monster sources of the M1-13a records (the Mastiff's bleeding claw, a
-skull-crack style stun); the CO 20.1 rows deferred here (depth-gate
+monster sources of the M1-13a records (the Mastiff's bleeding claw); any
+M1 monster that carries a stun or Frightened source must use the object
+form, limited or cooldown; the CO 20.1 rows deferred here (depth-gate
 placement, the trait tag-immunity budget, the per-theme and per-enemy
 budgets; see the [README table](README.md#co-201-on-the-m1-data)).
 
@@ -775,7 +777,8 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 **Delivers:** resolve pips; Unyielding; one phase at 50%; phase 1 claw,
 bite, roar, slam; phase 2 Pin-Down; life-long state; HP from
 `hpByPartySize[1]`. Carried from M1-13a: the boss `resolveThreshold`
-(CO 20.1 row 19).
+(CO 20.1 row 19); the boss kit's condition sources (Old Ragged's roar and
+slam) use the object form, limited or cooldown.
 
 **Done when:**
 - [ ] V17s (a)–(c) pass on Old Ragged.

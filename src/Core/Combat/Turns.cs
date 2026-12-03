@@ -95,7 +95,7 @@ public static class Turns
         RulesContext rules, GameState s, ImmutableArray<UnitId> surprised)
     {
         var (ended, next) = Conditions.CombatStart(rules, s);
-        var (granted, surprisedState) = Conditions.SurpriseHeld(rules, next, surprised);
+        var (granted, surprisedState) = Conditions.Surprise(rules, next, surprised);
         ImmutableArray<Conditions.HeldEntry> held = [.. ended.Select(e => new Conditions.HeldEntry(e)), .. granted];
         return (held, FightReady(rules, surprisedState));
     }

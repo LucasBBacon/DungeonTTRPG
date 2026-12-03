@@ -317,7 +317,8 @@ public class SurpriseGrantTests
     [Fact]
     public void An_opener_that_wins_ends_it_CombatEnd()
     {
-        // U2 is surprised; with U4 gone, U3 is the only enemy, and U1's opener kills it.
+        // U2 is surprised; with U4 gone, U3 is the only enemy, and U1's opener kills it. The steps are driven by hand
+        // because no command passes a surprised set until M1-35, which should replace this with an Engine.Apply version.
         var s = Calm(u3Hp: 1);
         s = s with { Units = s.Units.RemoveAll(u => u.Id == U4) };
         int firings = 0;

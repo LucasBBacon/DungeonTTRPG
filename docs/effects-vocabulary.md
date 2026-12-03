@@ -70,7 +70,8 @@ fails at startup with the file and field named, never in play:
 - `rollMode` must name a roll target (`RollTargets.Core`).
 - `when` (M1-13a plan call 3) gates a condition record's `rollMode` modifier: `adjacent`, `notAdjacent`,
   `targetIsNotSource` or `sourceInSight`, read per instance against the holder, the roll's other party and the
-  instance's source. It is refused on any other operation, and on every modifier of a plain effect, at
+  instance's source. `adjacent` is Chebyshev distance 1 between the holder and the other party; `notAdjacent` is
+  Chebyshev distance 2 or more. It is refused on any other operation, and on every modifier of a plain effect, at
   `$.effects[i].modifiers[j].when`.
 - `flag` must have the target `unit` (`Flags.Targets`), and its flag must name a registered flag (`Flags.Core` in
   `src/Core/Effects/Registries.cs`), or it fails at `.target` or `.flag`. A flag name is registered by the step that
@@ -109,7 +110,7 @@ These belong to condition records (`conditions/conditions.json`, `ConditionsKind
 | Term | Example | Meaning |
 |---|---|---|
 | Record flag `fearMovement` | `"flags": {"fearMovement": true}` | Frightened's movement rule (plan call 5): an own step that lowers the Chebyshev distance to the instance's source, while the holder can see it, is refused with `MovingTowardFear`. A suppressed instance is skipped. |
-| Modifier `when` | `{"target": "attacksAgainst", "rollMode": "advantage", "when": "adjacent"}` | A gate on a condition record's `rollMode` modifier (plan call 3): `adjacent` (Chebyshev 1 between the holder and the roll's other party), `notAdjacent`, `targetIsNotSource` (the other party is not the instance's source) or `sourceInSight` (the holder can see the source; a gone source fails it). Read per instance. With no other party (saves, skill checks) the first three do not apply. Refused on other operations, on plain effects and on any record named by an `implies` list. |
+| Modifier `when` | `{"target": "attacksAgainst", "rollMode": "advantage", "when": "adjacent"}` | A gate on a condition record's `rollMode` modifier (plan call 3): `adjacent` (Chebyshev 1 between the holder and the roll's other party), `notAdjacent` (Chebyshev 2 or more), `targetIsNotSource` (the other party is not the instance's source) or `sourceInSight` (the holder can see the source; a gone source fails it). Read per instance. With no other party (saves, skill checks) the first three do not apply. Refused on other operations, on plain effects and on any record named by an `implies` list. |
 | Ability `effects` object form | `{"condition": "cond.bleeding", "value": 4, "duration": [{"turns": 2}], "worsen": 1}` | An entry is an id string or this object (plan call 8), with at least one override. `value` and `duration` replace the record's own and are checked against the band of the side they target; `worsen` (at least 1) is the CO 6.4 raise, refused on an ability that is not limited. An ability whose effects apply both Grappled and Prone must be limited (CO 18.4). |
 | Untyped tick | `"tick": {"untyped": true}` | A tick with no damage type (plan call 2; Bleeding): it ignores the ladder (step Normal) and the layers; the out-of-combat 1-HP floor still applies. Never written with `damageType`. |
 | `onApply.linked` | `{"kind": "onApply", "apply": "cond.grappling", "to": "source", "linked": true}` | The child ends with its parent, which must be `noRefresh` (plan call 4; Grappled and Grappling). |

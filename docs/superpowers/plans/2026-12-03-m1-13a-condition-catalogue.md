@@ -378,7 +378,7 @@
 
 **Interfaces:**
 - `Conditions.SurprisedId = "cond.surprised"`
-- `internal static (ImmutableArray<GameEvent> Held, GameState Next) Conditions.Surprise(RulesContext, GameState, ImmutableArray<UnitId>)`
+- `internal static (ImmutableArray<HeldEntry> Held, GameState Next) Conditions.Surprise(RulesContext, GameState, ImmutableArray<UnitId>)` (final review: the keyed form, once `SurpriseHeld`; the unkeyed projection was unused and deleted)
 
 - [ ] **Step 1: Write the failing tests.** Use a fixture record identical to plan call 12's:
   - `Surprised_is_granted_before_initiative_and_draws_nothing_extra`.

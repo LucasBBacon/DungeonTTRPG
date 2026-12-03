@@ -714,7 +714,8 @@ public static partial class Conditions
     //    transform it makes is reported in the outcome, so Land threads it to the next condition. A pending Steeled
     //    (F3) is carried to an onApply on the target only: the Steeled has still not been granted, and it is the
     //    target's (M1-13a plan call 7: one to the source does not inherit it);
-    // 3. engine grants: none is made at the insert in M1-12b (Steeled and composure come from End; Surprised's is M1-13).
+    // 3. engine grants: none is made at the insert (Steeled and composure come from End; Surprised is granted at
+    //    combat-start step 3, in Turns.BeforeInitiative, M1-13a plan call 12).
     // The outcome's kind, value and terms stay the commit's.
     private static (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) AfterInsert(
         Pass p, (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) committed)

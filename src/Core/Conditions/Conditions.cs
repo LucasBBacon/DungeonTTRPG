@@ -487,23 +487,13 @@ public static partial class Conditions
     /// when it already holds control (<see cref="Guards.HoldsControl"/>), or given <see cref="SurprisedId"/> through the
     /// pipeline (<see cref="ConditionEntry.EngineGrant"/>, from itself). The grants run outside any own-turn window (the
     /// clock's step is <see cref="ClockStep.None"/> while they run and restored after), so none is own-turn. It draws
-    /// nothing and advances no phase. The messages are returned to be held, as step 2's are; this overload drops their
-    /// sort keys (<see cref="SurpriseHeld"/>). Throws <see cref="InvalidOperationException"/> when the set names a unit
-    /// and the rules hold no <see cref="SurprisedId"/> record (a content error).
+    /// nothing and advances no phase. The messages are returned to be held, as step 2's are, each with its sort key for
+    /// <see cref="SortHeld(ImmutableArray{HeldEntry})"/>: a <see cref="ConditionResisted"/> is keyed by its holder and the
+    /// next effect seq at its emission, so it sorts where its grant would have; the pipeline's messages carry their own
+    /// seqs. Throws <see cref="InvalidOperationException"/> when the set names a unit and the rules hold no
+    /// <see cref="SurprisedId"/> record (a content error).
     /// </summary>
-    internal static (ImmutableArray<GameEvent> Held, GameState Next) Surprise(
-        RulesContext rules, GameState s, ImmutableArray<UnitId> surprised)
-    {
-        var (held, next) = SurpriseHeld(rules, s, surprised);
-        return ([.. held.Select(h => h.Message)], next);
-    }
-
-    /// <summary>
-    /// <see cref="Surprise"/>, each message with its sort key for <see cref="SortHeld(ImmutableArray{HeldEntry})"/>: a
-    /// <see cref="ConditionResisted"/> is keyed by its holder and the next effect seq at its emission, so it sorts where
-    /// its grant would have; the pipeline's messages carry their own seqs.
-    /// </summary>
-    internal static (ImmutableArray<HeldEntry> Held, GameState Next) SurpriseHeld(
+    internal static (ImmutableArray<HeldEntry> Held, GameState Next) Surprise(
         RulesContext rules, GameState s, ImmutableArray<UnitId> surprised)
     {
         ArgumentNullException.ThrowIfNull(rules);
