@@ -17,6 +17,20 @@
     {"key": "ab.greyed.NotInCombat", "text": "Only in combat", "field": "label"},
     {"key": "ab.greyed.NotAReaction", "text": "Not a reaction", "field": "label"},
     {"key": "ab.greyed.AskMeIsPartyOnly", "text": "Only party members can be asked", "field": "label"},
-    {"key": "ab.greyed.PolicyNeedsPool", "text": "Needs a uses pool", "field": "label"}
+    {"key": "ab.greyed.PolicyNeedsPool", "text": "Needs a uses pool", "field": "label"},
+    {"key": "cond.bleeding.name", "text": "Bleeding", "field": "name"},
+    {"key": "cond.composed.name", "text": "Composure", "field": "name"},
+    {"key": "cond.dazed.name", "text": "Dazed", "field": "name"},
+    {"key": "cond.dodging.name", "text": "Dodging", "field": "name"},
+    {"key": "cond.frightened.name", "text": "Frightened", "field": "name"},
+    {"key": "cond.grappled.name", "text": "Grappled", "field": "name"},
+    {"key": "cond.grappling.name", "text": "Grappling", "field": "name"},
+    {"key": "cond.hidden.name", "text": "Hidden", "field": "name"},
+    {"key": "cond.incapacitated.name", "text": "Incapacitated", "field": "name"},
+    {"key": "cond.prone.name", "text": "Prone", "field": "name"},
+    {"key": "cond.steeled.name", "text": "Steeled", "field": "name"},
+    {"key": "cond.stunned.name", "text": "Stunned", "field": "name"},
+    {"key": "cond.surprised.name", "text": "Surprised", "field": "name"},
+    {"key": "cond.unyielding.name", "text": "Unyielding", "field": "name"}
   ]
 }

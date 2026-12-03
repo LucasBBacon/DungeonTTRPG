@@ -1,0 +1,134 @@
+{
+  "conditions": [
+    {
+      "id": "cond.bleeding",
+      "family": "bleeding",
+      "polarity": "harmful",
+      "tier": "minor",
+      "tags": ["bleed"],
+      "intensity": {"kind": "valued", "valueCap": 6},
+      "tick": {"untyped": true},
+      "duration": [{"turns": 3}],
+      "cures": ["heal"]
+    },
+    {
+      "id": "cond.dazed",
+      "family": "dazed",
+      "polarity": "harmful",
+      "tier": "major",
+      "denies": {"oneOf": true},
+      "flags": {"turnPartGroup": true},
+      "duration": [{"turns": 1}],
+      "modifiers": [{"target": "unit", "flag": "noReaction"}]
+    },
+    {
+      "id": "cond.dodging",
+      "family": "dodging",
+      "polarity": "beneficial",
+      "duration": [{"untilSourceTurnStart": true}],
+      "modifiers": [
+        {"target": "attacksAgainst", "rollMode": "disadvantage"},
+        {"target": "reflexSave", "rollMode": "advantage"}
+      ]
+    },
+    {
+      "id": "cond.frightened",
+      "family": "frightened",
+      "polarity": "harmful",
+      "tier": "major",
+      "tags": ["fear", "mind"],
+      "flags": {"combatOnly": true, "sourceTied": true, "fearMovement": true},
+      "duration": [{"turns": 2}],
+      "cures": ["rally"],
+      "modifiers": [
+        {"target": "attackRoll", "rollMode": "disadvantage", "when": "sourceInSight"},
+        {"target": "skillCheck", "rollMode": "disadvantage", "when": "sourceInSight"}
+      ]
+    },
+    {
+      "id": "cond.grappled",
+      "family": "grappled",
+      "polarity": "harmful",
+      "tier": "major",
+      "tags": ["restraint"],
+      "intensity": {"kind": "binary", "noRefresh": true},
+      "flags": {"combatOnly": true, "sourceTied": true},
+      "duration": [{"trigger": {"event": "grappleEscaped"}}],
+      "cures": ["escape"],
+      "modifiers": [
+        {"target": "speed", "zero": true},
+        {"target": "attackRoll", "rollMode": "disadvantage", "when": "targetIsNotSource"}
+      ],
+      "relations": [{"kind": "onApply", "apply": "cond.grappling", "to": "source", "linked": true}]
+    },
+    {
+      "id": "cond.grappling",
+      "family": "grappling",
+      "polarity": "beneficial",
+      "flags": {"combatOnly": true}
+    },
+    {
+      "id": "cond.hidden",
+      "family": "hidden",
+      "polarity": "beneficial",
+      "tags": ["awareness"],
+      "modifiers": [{"target": "attackRoll", "rollMode": "advantage"}]
+    },
+    {
+      "id": "cond.incapacitated",
+      "family": "incapacitated",
+      "polarity": "harmful",
+      "tier": "hard",
+      "tags": ["engineState"],
+      "duration": [{"turns": 1}],
+      "modifiers": [
+        {"target": "unit", "flag": "incapacitated"},
+        {"target": "unit", "flag": "noReaction"},
+        {"target": "unit", "flag": "noOwnMovement"}
+      ]
+    },
+    {
+      "id": "cond.prone",
+      "family": "prone",
+      "polarity": "harmful",
+      "tier": "minor",
+      "tags": ["prone"],
+      "flags": {"combatOnly": true},
+      "duration": [{"trigger": {"event": "unitStood"}}],
+      "cures": ["stand"],
+      "modifiers": [
+        {"target": "attackRoll", "rollMode": "disadvantage"},
+        {"target": "attacksAgainst", "rollMode": "advantage", "when": "adjacent"},
+        {"target": "attacksAgainst", "rollMode": "disadvantage", "when": "notAdjacent"}
+      ]
+    },
+    {
+      "id": "cond.stunned",
+      "family": "stunned",
+      "polarity": "harmful",
+      "tier": "hard",
+      "denies": {"action": true, "bonus": true},
+      "duration": [{"turns": 1}],
+      "implies": ["cond.incapacitated"],
+      "modifiers": [
+        {"target": "attacksAgainst", "rollMode": "advantage"},
+        {"target": "unit", "flag": "autoFail.reflex"}
+      ],
+      "boss": {"downgrade": "cond.dazed"}
+    },
+    {
+      "id": "cond.surprised",
+      "family": "surprised",
+      "polarity": "harmful",
+      "tier": "hard",
+      "tags": ["engineState"],
+      "denies": {"action": true, "bonus": true},
+      "flags": {"combatOnly": true, "combatStartEnds": true},
+      "duration": [{"turns": 1}],
+      "modifiers": [
+        {"target": "unit", "flag": "noReaction"},
+        {"target": "unit", "flag": "noOwnMovement"}
+      ]
+    }
+  ]
+}

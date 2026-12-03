@@ -5,7 +5,7 @@ using System.Collections.Immutable;
 namespace Dungeon.Core;
 
 /// <summary>Read-only questions about a game state. Queries never change the state.</summary>
-public static class Queries
+public static partial class Queries
 {
     /// <summary>
     /// The shortest sequence of steps that takes <paramref name="unit"/> to <paramref name="target"/>,

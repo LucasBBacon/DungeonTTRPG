@@ -245,6 +245,36 @@ Owner rulings of 2026-11-28, plan calls and calls made while building, for the o
 - Per-part `damageType` cures and transforms wait for M2 (ruling 2).
 - `Would` does not always match resolution: an ability use applies its conditions after its damage and after earlier targets' conditions, so a `Would` asked before the use can differ. M1-25's preview field must ask at the right point.
 
+### CO 20.1 on the M1 data
+
+M1-13a plan call 14 (owner ruling 3 of 2026-12-03): every CO 20.1 bullet is a load refusal, a static check that passes on
+`content/`, or a named deferral. The `content.CO201.*` checks run on the production content only; the test fixtures
+are exempt. Two more checks back the rows: `content.CO201.M1WaveLimits` (CO 18.1: no `saveEnds`, `charges`, `decay` or
+`staged` duration, and no cancel, override, transform or suppress relation, in `content/`) and
+`content.CO201.ConditionNames` (a `<id>.name` string for every condition id). `CO201CheckTests` parses this table.
+
+| # | CO 20.1 bullet | Kind | Where |
+|---|---|---|---|
+| 1 | A condition or an application-level override breaks its tier band, the party-facing limits, save-ends caps, decay starts, charges fallbacks or the out-of-combat limit | refusal | `ConditionRules.CheckBand` and `CheckOutOfCombat` at load (enemy-facing side) and on a duration override; the party-facing side resisted `PartyFacing` at insert |
+| 2 | Monster or trap hard control, or a hard-capable property, placed where the depth gates forbid it | deferral | M1-22 (monster and trap placement data); the runtime depth gate (guard 3) is built |
+| 3 | A terrain square applies a hard condition | deferral | M2 (no condition terrain in M1, CO 21) |
+| 4 | A staged duration on any condition but Calcifying | check | `content.CO201.StagedOnlyCalcifying` |
+| 5 | A save-ends save the condition auto-fails | check | `content.CO201.SaveEndsNotAutoFailed` |
+| 6 | A hard condition has other than exactly one downgrade | refusal | `boss.downgrade` required on every hard record but an `engineState` one, refused on any other, and resolved by the rules context |
+| 7 | A hard condition from an at-will, a reaction or a terrain square | refusal | the rules context refuses a hard condition on an at-will or reaction ability; terrain squares are M2 |
+| 8 | `worsen` on an ability that is not limited or on cooldown | refusal | the ability `effects` object form refuses `worsen` on an ability that is not limited (M1-13a Task 4) |
+| 9 | A cancel not declared on both sides, or a relation partner that does not resolve | refusal | the rules context's relation checks; `content.CO201.M1WaveLimits` keeps cancels out of M1 content |
+| 10 | A transform with no fallback, or two relations covering the same pair | refusal | `ConditionsKind` refuses a transform without a fallback and a repeated kind and partner; the rules context the cross-record pairs |
+| 11 | A tag not in the registry | refusal | `ConditionsKind` refuses an unregistered tag (`Conditions.Tags`), relation selector tags included, and an unknown cure (`Conditions.CureIds`) |
+| 12 | A trait set breaks the tag immunity budget | deferral | M1-22 (monster traits; no M1 trait grants tag immunity) |
+| 13 | Agency in party-facing content | deferral | M2 (the agency conditions arrive in M2; no M1 record carries `agency`) |
+| 14 | A lingering condition denies a turn part | refusal | `ConditionsKind` refuses a lingering record with `denies` |
+| 15 | A harmful condition longer than 1 turn with no in-fight end besides waiting | check | `content.CO201.InFightEnd` |
+| 16 | A content budget is broken, each `family` once | check | `content.CO201.ConditionBudget` (32 families); the per-theme and per-enemy budgets are M1-22 |
+| 17 | A terrain square's condition does not resolve, has no trigger or exceeds its floor's band | deferral | M2 (no condition terrain in M1) |
+| 18 | Condition ids are not unique | refusal | the content loader's unique ids and `RulesContext.CheckConditionIds` |
+| 19 | A condition lacks AI, `controlRank`, `denies` or display data, or a boss lacks `resolveThreshold` | deferral | M1-23 (`ai`, `controlRank`), M1-24 (`resolveThreshold`), M1-25 (`display`); the keys are refused at load until then, an absent `denies` reads as none, and the names are `content.CO201.ConditionNames` |
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.
