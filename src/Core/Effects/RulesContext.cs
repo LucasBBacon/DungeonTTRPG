@@ -359,7 +359,7 @@ public sealed class RulesContext
             string field = Item(Member(at, "relations"), j);
             var broken = condition.Relations[j] switch
             {
-                Relation.OnApply r => CheckApplied(condition, r.Apply, r.Duration, r.Value, field),
+                Relation.OnApply r => CheckApplied(condition, r.Apply, r.Duration, r.Value, field) ?? CheckLinked(r, field),
                 Relation.OnEnd r => CheckApplied(condition, r.Apply, r.Duration, r.Value, field),
                 Relation.Cancel r => CheckCancel(condition, r, field),
                 Relation.Override r => CheckSelector(r.Target, Member(field, "target")),
@@ -485,6 +485,28 @@ public sealed class RulesContext
         }
 
         return value is { } v && CoreConditions.ValueProblem(applied, v) is { } problem ? new(Member(field, "value"), problem) : null;
+    }
+
+    // M1-13a plan call 4: a linked onApply applies a beneficial record with no duration terms (in combat or out of it),
+    // and no duration override: it lasts exactly as long as its parent. That the parent is noRefresh is the loader's.
+    private ConditionProblem? CheckLinked(Relation.OnApply onApply, string field)
+    {
+        if (!onApply.Linked)
+        {
+            return null;
+        }
+
+        var applied = FindCondition(onApply.Apply)!;
+        if (applied.Polarity != ConditionPolarity.Beneficial || !applied.Duration.IsEmpty || !applied.OutOfCombat.IsEmpty)
+        {
+            return new(
+                Member(field, "apply"),
+                $"\"{onApply.Apply}\" is not a beneficial condition with no duration terms; a linked onApply applies one, which ends with its parent (M1-13a plan call 4).");
+        }
+
+        return onApply.Duration is not null
+            ? new(Member(field, "duration"), "a linked onApply takes no duration override; its child lasts as long as its parent (M1-13a plan call 4).")
+            : null;
     }
 
     // Whether the onApply/onEnd graph leads from `from` to `to` (`from` itself included). A walk with a list, no set.

@@ -58,7 +58,7 @@ public static class Effects
         long penalty = 0;
         bool halve = false;
         bool zero = false;
-        foreach (var definition in Held(rules, s, unit))
+        foreach (var (definition, _) in Held(rules, s, unit))
         {
             foreach (var m in definition.Modifiers)
             {
@@ -134,10 +134,29 @@ public static class Effects
     /// The mode of one roll that several (unit, roll target) pairs bear on, such as an attack, which reads the
     /// attacker's <c>attackRoll</c> and the defender's <c>attacksAgainst</c>: any advantage and any disadvantage over
     /// all the pairs, then D-15 once. Folding each pair first would be wrong, as the attacker's cancelled mode and the
-    /// defender's disadvantage would then no longer cancel. Throws <see cref="ArgumentException"/> for no sources, an
-    /// unknown roll target, unit or effect definition.
+    /// defender's disadvantage would then no longer cancel. No pair has another party, so a gated modifier that needs
+    /// one does not apply (M1-13a plan call 3). Throws <see cref="ArgumentException"/> for no sources, an unknown roll
+    /// target, unit or effect definition.
     /// </summary>
     public static RollMode RollModeOf(RulesContext rules, GameState s, IEnumerable<(UnitId Unit, string Target)> sources)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        return RollModeOf(rules, s, sources.Select(p => (p.Unit, p.Target, (UnitId?)null)));
+    }
+
+    /// <summary>
+    /// <see cref="RollModeOf(RulesContext, GameState, IEnumerable{ValueTuple{UnitId, string}})"/> with each pair's other
+    /// party (M1-13a plan call 3): an attack passes <c>(attacker, attackRoll, defender)</c> and
+    /// <c>(defender, attacksAgainst, attacker)</c>; a save or a skill check passes no other party. A condition's gated
+    /// roll-mode modifier (<see cref="Modifier.When"/>) counts only while its gate holds, read per instance against the
+    /// holder, the pair's other party and the instance's source (an implied record's, its implier's):
+    /// <see cref="ModifierWhen.Adjacent"/> is Chebyshev distance 1 to the other party, <see cref="ModifierWhen.NotAdjacent"/>
+    /// 2 or more, <see cref="ModifierWhen.TargetIsNotSource"/> an other party that is not the source, each failing closed
+    /// with no other party (or one not in the state); <see cref="ModifierWhen.SourceInSight"/> is
+    /// <see cref="Sight.CanSee"/> from the holder to its source, failing for a gone or environment source. An ungated
+    /// modifier counts as before.
+    /// </summary>
+    public static RollMode RollModeOf(RulesContext rules, GameState s, IEnumerable<(UnitId Unit, string Target, UnitId? Other)> sources)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -150,18 +169,19 @@ public static class Effects
 
         bool advantage = false;
         bool disadvantage = false;
-        foreach (var (unit, rollTarget) in pairs)
+        foreach (var (unit, rollTarget, other) in pairs)
         {
             if (rollTarget is null || !rules.IsRollTarget(rollTarget))
             {
                 throw new ArgumentException($"No roll target \"{rollTarget}\".", nameof(sources));
             }
 
-            foreach (var definition in Held(rules, s, unit))
+            foreach (var (definition, instance) in Held(rules, s, unit))
             {
                 foreach (var m in definition.Modifiers)
                 {
-                    if (m.Op == ModifierOp.RollMode && string.Equals(m.Target, rollTarget, StringComparison.Ordinal))
+                    if (m.Op == ModifierOp.RollMode && string.Equals(m.Target, rollTarget, StringComparison.Ordinal)
+                        && (m.When is not { } gate || Holds(s, gate, unit, other, instance)))
                     {
                         advantage |= m.Mode == RollMode.Advantage;
                         disadvantage |= m.Mode == RollMode.Disadvantage;
@@ -171,6 +191,29 @@ public static class Effects
         }
 
         return advantage == disadvantage ? RollMode.Normal : advantage ? RollMode.Advantage : RollMode.Disadvantage;
+    }
+
+    // A when gate (M1-13a plan call 3) for the holder `unit`, the roll's other party and the instance whose modifier it is.
+    private static bool Holds(GameState s, ModifierWhen gate, UnitId unit, UnitId? other, EffectInstance instance)
+    {
+        var holder = s.FindUnit(unit)!;
+        if (gate == ModifierWhen.SourceInSight)
+        {
+            return instance.Source.Unit is { } from && s.FindUnit(from) is { } source && Sight.CanSee(s.Map, holder.Pos, source.Pos);
+        }
+
+        if (other is not { } party || s.FindUnit(party) is not { } them)
+        {
+            return false;
+        }
+
+        return gate switch
+        {
+            ModifierWhen.Adjacent => GridPos.Distance(holder.Pos, them.Pos) == 1,
+            ModifierWhen.NotAdjacent => GridPos.Distance(holder.Pos, them.Pos) > 1,
+            ModifierWhen.TargetIsNotSource => instance.Source.Unit != party,
+            _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "Not a modifier gate."),
+        };
     }
 
     /// <summary>
@@ -188,7 +231,7 @@ public static class Effects
             throw new ArgumentException($"No flag \"{name}\" on target \"{target}\".", nameof(name));
         }
 
-        foreach (var definition in Held(rules, s, unit))
+        foreach (var (definition, _) in Held(rules, s, unit))
         {
             foreach (var m in definition.Modifiers)
             {
@@ -263,9 +306,11 @@ public static class Effects
         throw new ArgumentException($"No active effect has seq {seq}.", nameof(seq));
     }
 
-    // The definitions of the unit's instances, in seq order (M1-12b plan call 18): a condition instance whose modifiers
-    // are suppressed is skipped, and after each condition the definitions it implies follow, each the first time only.
-    private static IEnumerable<EffectDefinition> Held(RulesContext rules, GameState s, UnitId unit)
+    // The definitions of the unit's instances, in seq order (M1-12b plan call 18), each with the instance it is read
+    // through (M1-13a plan call 3: a gated modifier reads its instance's source): a condition instance whose modifiers
+    // are suppressed is skipped, and after each condition the definitions it implies follow, each the first time only,
+    // with the implier's instance.
+    private static List<(EffectDefinition Definition, EffectInstance Instance)> Held(RulesContext rules, GameState s, UnitId unit)
     {
         ArgumentNullException.ThrowIfNull(s);
         if (s.FindUnit(unit) is null)
@@ -273,7 +318,7 @@ public static class Effects
             throw new ArgumentException($"Unit {unit.Value} is not in the state.", nameof(unit));
         }
 
-        var held = new List<EffectDefinition>();
+        var held = new List<(EffectDefinition, EffectInstance)>();
         var implied = new List<string>();
         foreach (var e in s.Effects.Where(e => e.Holder == unit).OrderBy(e => e.Seq))
         {
@@ -282,7 +327,7 @@ public static class Effects
                 continue;
             }
 
-            held.Add(rules.Definition(e.EffectId));
+            held.Add((rules.Definition(e.EffectId), e));
             if (e.Condition is null || rules.FindCondition(e.EffectId) is not { } condition)
             {
                 continue;
@@ -293,7 +338,7 @@ public static class Effects
                 if (!implied.Contains(id, StringComparer.Ordinal))
                 {
                     implied.Add(id);
-                    held.Add(rules.Definition(id));
+                    held.Add((rules.Definition(id), e));
                 }
             }
         }

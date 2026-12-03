@@ -80,7 +80,8 @@ internal static class Clock
 
             var instance = Find(s, seq)!;
             var (definition, state) = Conditions.Read(rules, instance);
-            var part = new DamagePart(definition.Tick!.DamageType, 0, 0, state.Value);
+            // An untyped tick (M1-13a plan call 2) is an untyped part: it passes the ladder at Normal.
+            var part = definition.Tick!.DamageType is { } type ? new DamagePart(type, 0, 0, state.Value) : DamagePart.UntypedFlat(state.Value);
             var (harm, next) = Harm.Deal(rules, s, unit, new DamageRoll([new PartRoll(part, [], state.Value)], false), tick: true);
             events.AddRange(harm.Events);
             s = next;

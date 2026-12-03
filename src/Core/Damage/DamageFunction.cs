@@ -116,10 +116,11 @@ public static class Damage
         //    transforms: M2 or later. Temporary HP: Later (Bolstered, DH 14; test owed by roadmap D-17; order per
         //    DH 15.2 / 20.3). Halving by a save: FloorDiv per part before the ladder (D-22), in the D-22 step.
         var parts = ImmutableArray.CreateBuilder<PartOutcome>(roll.Parts.Length);
+        //    An untyped part (M1-13a plan call 2) skips the ladder: its step is Normal.
         foreach (var part in roll.Parts)
         {
-            var step = Ladder.StepFor(rules, s, target, part.Part.Type);
-            parts.Add(new PartOutcome(part.Part.Type, step, part.Raw, DealtByPart(rules, s, target, part.Part, part.Raw)));
+            var step = StepFor(rules, s, target, part.Part);
+            parts.Add(new PartOutcome(part.Part.Type, step, part.Raw, Ladder.Apply(step, part.Raw)));
         }
 
         // 3. Sum the parts.
@@ -163,11 +164,25 @@ public static class Damage
 
     /// <summary>
     /// What one part of <paramref name="raw"/> deals to <paramref name="target"/>: the target's ladder step for the
-    /// part's type applied to the raw amount (DH 20.3 step 2). <see cref="Resolve"/> sums these; the preview weighs them
-    /// (M1-11 plan call 14). Throws <see cref="ArgumentException"/> for an unknown unit.
+    /// part's type applied to the raw amount (DH 20.3 step 2), or <see cref="LadderStep.Normal"/> for an untyped part
+    /// (M1-13a plan call 2). <see cref="Resolve"/> sums these; the preview weighs them (M1-11 plan call 14). Throws
+    /// <see cref="ArgumentException"/> for an unknown unit.
     /// </summary>
     public static long DealtByPart(RulesContext rules, GameState s, UnitId target, DamagePart part, long raw) =>
-        Ladder.Apply(Ladder.StepFor(rules, s, target, part.Type), raw);
+        Ladder.Apply(StepFor(rules, s, target, part), raw);
+
+    // The ladder step for a part: the target's for its type, or Normal for an untyped part (it ignores the ladder).
+    private static LadderStep StepFor(RulesContext rules, GameState s, UnitId target, DamagePart part)
+    {
+        if (part.Untyped)
+        {
+            // The unit must still exist: an unknown one is an ArgumentException, as for a typed part.
+            _ = HitPoints.Find(s, target);
+            return LadderStep.Normal;
+        }
+
+        return Ladder.StepFor(rules, s, target, part.Type);
+    }
 
     // The undetected-trap floor applies (DH 10.4; TL 6.5): some part comes from a Hidden or HunchFloored trap, and the
     // parts that do not deal less than from.

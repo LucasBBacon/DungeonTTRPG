@@ -708,7 +708,8 @@ public static partial class Conditions
     // 2. on a new instance (applied fresh, or replaced under CO 6.3; not one raised in place), each onApply in data
     //    order: entry Relation, the applied instance's source, its recorded difficulty and source faction (plan call 8),
     //    the relation's duration and value, to its holder or to its source unit (skipped when that is the environment or
-    //    gone). A transform result's onApply carries a used damage event; any other shares the application's, and a
+    //    gone); a linked one (M1-13a plan call 4) is sustained by the parent instance, so it ends with it. A transform
+    //    result's onApply carries a used damage event; any other shares the application's, and a
     //    transform it makes is reported in the outcome, so Land threads it to the next condition. A pending Steeled
     //    (F3) is carried too: the Steeled has still not been granted;
     // 3. engine grants: none is made at the insert in M1-12b (Steeled and composure come from End; Surprised's is M1-13).
@@ -717,7 +718,8 @@ public static partial class Conditions
         Pass p, (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) committed)
     {
         var (events, s, outcome, ran) = committed;
-        var parent = Held(s, p.App.ConditionId, p.App.Target)!.Condition!;
+        var parentInstance = Held(s, p.App.ConditionId, p.App.Target)!;
+        var parent = parentInstance.Condition!;
         if (p.Transform is { } inPlay && inPlay.Consumes(p.App) && Find(s, inPlay.Source) is not null)
         {
             var (consumed, next) = End(p.Rules, s, inPlay.Source, ConditionEndReason.Transformed);
@@ -758,6 +760,7 @@ public static partial class Conditions
                     Value: onApply.Value,
                     Duration: onApply.Duration,
                     RecordedDifficulty: parent.RecordedDifficulty,
+                    SustainedBy: onApply.Linked ? parentInstance.Seq : null,
                     SourceFaction: parent.SourceFaction,
                     DamageEvent: damageEvent,
                     PendingSteeled: p.App.PendingSteeled));

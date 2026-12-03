@@ -68,6 +68,10 @@ fails at startup with the file and field named, never in play:
 - `add`, `halve` and `zero` must name a derived number (`DerivedNumbers.Core`). `halve` or `zero` on a number whose
   rule is not `Speed` is a load error at `$.effects[i].modifiers[j].halve` (or `.zero`).
 - `rollMode` must name a roll target (`RollTargets.Core`).
+- `when` (M1-13a plan call 3) gates a condition record's `rollMode` modifier: `adjacent`, `notAdjacent`,
+  `targetIsNotSource` or `sourceInSight`, read per instance against the holder, the roll's other party and the
+  instance's source. It is refused on any other operation, and on every modifier of a plain effect, at
+  `$.effects[i].modifiers[j].when`.
 - `flag` must have the target `unit` (`Flags.Targets`), and its flag must name a registered flag (`Flags.Core` in
   `src/Core/Effects/Registries.cs`), or it fails at `.target` or `.flag`. A flag name is registered by the step that
   reads it (section 9); a `flag` modifier naming any other name fails at load. The registered names are in

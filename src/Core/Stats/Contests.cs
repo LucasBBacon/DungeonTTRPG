@@ -37,7 +37,8 @@ public static class Contests
             + (spec.Trained ? Effects.Number(rules, s, attacker, Proficiency) : 0)
             + Effects.Number(rules, s, attacker, "attack");
         var target = Effects.Number(rules, s, defender, "armourClass");
-        var mode = Effects.RollModeOf(rules, s, [(attacker, "attackRoll"), (defender, "attacksAgainst")]);
+        // Each pair carries its other party, for the condition gates (M1-13a plan call 3).
+        var mode = Effects.RollModeOf(rules, s, [(attacker, "attackRoll", (UnitId?)defender), (defender, "attacksAgainst", (UnitId?)attacker)]);
         return new ContestSetup(bonus, target, mode);
     }
 

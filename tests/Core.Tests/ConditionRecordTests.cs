@@ -347,7 +347,7 @@ public class ConditionRecordTests
               "flags": {"combatOnly": true}, "tier": "major", "polarity": "harmful", "id": "test.a"}
             """;
         Assert.Equal(Digest(record), Digest(reordered));
-        Assert.Equal("0b84e5ae5e83154a196de26b90335a1ee09eaf223ba840dd4dda121d67d5e7a7", Digest(record));
+        Assert.Equal("8026367273bf2458c92f2b14533884865297eb5c420a8d883d672b8aaf1ca7aa", Digest(record));
 
         // Every rules field reaches the bytes.
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"max\": 2", "\"max\": 1")));
@@ -369,6 +369,17 @@ public class ConditionRecordTests
         string transform = record.Replace("\"tags\"", "\"relations\": [{\"kind\": \"transform\", \"by\": {\"condition\": \"test.b\"}, \"into\": \"test.c\", \"fallback\": \"none\"}], \"tags\"");
         Assert.NotEqual(Digest(transform), Digest(transform.Replace("\"none\"}", "\"none\", \"consumes\": false}")));
         Assert.NotEqual(Digest(transform), Digest(transform.Replace("\"none\"", "\"test.d\"")));
+
+        // So do a modifier's when gate, an untyped tick and a linked onApply (M1-13a plan calls 2, 3 and 4).
+        string gated = record.Replace("{\"target\": \"speed\", \"add\": -1}", "{\"target\": \"attackRoll\", \"rollMode\": \"disadvantage\"}");
+        Assert.NotEqual(Digest(gated), Digest(gated.Replace("\"disadvantage\"}", "\"disadvantage\", \"when\": \"adjacent\"}")));
+        Assert.NotEqual(
+            Digest(gated.Replace("\"disadvantage\"}", "\"disadvantage\", \"when\": \"adjacent\"}")),
+            Digest(gated.Replace("\"disadvantage\"}", "\"disadvantage\", \"when\": \"notAdjacent\"}")));
+        string ticking = record.Replace("\"tags\"", "\"tick\": {\"damageType\": \"fire\"}, \"tags\"");
+        Assert.NotEqual(Digest(ticking), Digest(ticking.Replace("{\"damageType\": \"fire\"}", "{\"untyped\": true}")));
+        string applying = record.Replace("\"tags\"", "\"intensity\": {\"kind\": \"binary\", \"noRefresh\": true}, \"relations\": [{\"kind\": \"onApply\", \"apply\": \"test.b\"}], \"tags\"");
+        Assert.NotEqual(Digest(applying), Digest(applying.Replace("\"test.b\"}", "\"test.b\", \"linked\": true}")));
     }
 
     private static string Digest(string record) => LoadConditions(record).DigestOf([File]).ToHex();

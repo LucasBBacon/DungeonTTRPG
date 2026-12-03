@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Dungeon.Core.Canonical;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 
 namespace Dungeon.Core.Effects;
@@ -87,9 +88,12 @@ public enum TriggerTarget
 /// number, a roll target or a flag target; it is checked against the code registries when the rules context is built.
 /// <see cref="Value"/> is used by <see cref="ModifierOp.Add"/> only (0 otherwise), <see cref="Mode"/> by
 /// <see cref="ModifierOp.RollMode"/> only (<see cref="RollMode.Normal"/> otherwise), and <see cref="FlagName"/> by
-/// <see cref="ModifierOp.Flag"/> only (null otherwise).
+/// <see cref="ModifierOp.Flag"/> only (null otherwise). <see cref="When"/> is the gate of a condition's roll-mode modifier
+/// (M1-13a plan call 3), null on every other modifier: <c>effects/effects.json</c> refuses it, and so does a condition
+/// record on any other operation. It is not part of this record's canonical bytes, so an effect definition's bytes are
+/// unchanged; <see cref="Dungeon.Core.Conditions.ConditionDefinition"/> writes its modifiers' gates itself.
 /// </summary>
-public sealed record Modifier(string Target, ModifierOp Op, long Value, RollMode Mode, string? FlagName) : ICanonical
+public sealed record Modifier(string Target, ModifierOp Op, long Value, RollMode Mode, string? FlagName, ModifierWhen? When = null) : ICanonical
 {
     /// <inheritdoc />
     public void WriteCanonical(CanonicalWriter w)

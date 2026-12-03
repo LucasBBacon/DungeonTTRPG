@@ -437,16 +437,44 @@ public sealed record ConditionFlags(bool CombatOnly, bool SourceTied, bool TurnP
     }
 }
 
-/// <summary>A harmful condition's tick: damage of <see cref="DamageType"/>, the amount being the instance's value.</summary>
-public sealed record TickSpec(DamageType DamageType) : ICanonical
+/// <summary>
+/// A harmful condition's tick: damage of <see cref="DamageType"/>, the amount being the instance's value. A null type is
+/// the untyped tick, written <c>"tick": {"untyped": true}</c> (M1-13a plan call 2): its damage passes the ladder at
+/// <see cref="LadderStep.Normal"/> (no resistance, weakness or immunity), though the out-of-combat 1-HP floor still applies.
+/// </summary>
+public sealed record TickSpec(DamageType? DamageType) : ICanonical
 {
+    /// <summary>True for the untyped tick.</summary>
+    public bool Untyped => DamageType is null;
+
     /// <inheritdoc />
     public void WriteCanonical(CanonicalWriter w)
     {
         w.BeginRecord(1);
-        w.Enum(0, DamageType);
+        w.OptionalString(0, DamageType is { } type ? Enum.GetName(type) : null);
         w.EndRecord();
     }
+}
+
+/// <summary>
+/// The gate of a condition's roll-mode modifier (M1-13a plan call 3), written <c>"when"</c>: the modifier applies only
+/// while the gate holds, evaluated per instance against the holder, the roll's other party and the instance's source.
+/// <see cref="Adjacent"/>, <see cref="NotAdjacent"/> and <see cref="TargetIsNotSource"/> need the other party and fail
+/// closed (the modifier does not apply) without one, as on a save or a skill check.
+/// </summary>
+public enum ModifierWhen
+{
+    /// <summary>The other party is at Chebyshev distance 1 from the holder.</summary>
+    Adjacent,
+
+    /// <summary>The other party is at Chebyshev distance 2 or more from the holder.</summary>
+    NotAdjacent,
+
+    /// <summary>The other party is not the instance's source.</summary>
+    TargetIsNotSource,
+
+    /// <summary>The holder can see the instance's source (<see cref="Sight.CanSee"/>); a gone or environment source fails it.</summary>
+    SourceInSight,
 }
 
 /// <summary>
@@ -496,7 +524,7 @@ public sealed record ConditionDefinition(
             throw new ArgumentException($"{Id}'s implies or relations are uninitialised.");
         }
 
-        w.BeginRecord(18);
+        w.BeginRecord(19);
         w.String(0, Id);
         w.Enum(1, Polarity);
         w.OptionalString(2, Tier is { } tier ? Enum.GetName(tier) : null);
@@ -515,6 +543,10 @@ public sealed record ConditionDefinition(
         w.OptionalString(15, Downgrade);
         w.List(16, Implies, (iw, t) => iw.String(0, t));
         w.List(17, Relations, (iw, r) => iw.Record(0, r));
+
+        // Each modifier's when gate (M1-13a plan call 3), in modifier order. Written here, not in the modifier's own
+        // record, so an effect definition's bytes (and the effects.json hashes) do not change.
+        w.List(18, Modifiers, (iw, m) => iw.OptionalString(0, m.When is { } when ? Enum.GetName(when) : null));
         w.EndRecord();
     }
 }
