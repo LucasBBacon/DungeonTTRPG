@@ -147,7 +147,7 @@ public class GrappleLinkTests
 
         // An ability's effects.
         var ability = new AbilityDefinition(AbilityFixtures.File, "test.grab.zap", AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
-            new TargetSpec(TargetShape.Single, 6, 1, 0, false), null, [], [Grappling], null);
+            new TargetSpec(TargetShape.Single, 6, 1, 0, false), null, [], [new(Grappling)], null);
         Assert.Equal("$.abilities[test.grab.zap].effects[0]", Assert.Throws<ContentLoadException>(() => DenialFixtures.Create([], conditions, ability)).Field);
 
         // A trigger's applyEffect.

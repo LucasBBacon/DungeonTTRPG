@@ -246,10 +246,10 @@ public class ConditionRecordTests
         // M1-12b plan call 10 (CO 7.1): a minor condition routes through the pipeline; a hard one needs a limited pool.
         var minor = new AbilityDefinition(
             "test/abilities", "test.hex", AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
-            new TargetSpec(TargetShape.Single, 1, 1, 0, false), null, [], [Slow], null);
+            new TargetSpec(TargetShape.Single, 1, 1, 0, false), null, [], [new(Slow)], null);
         RulesContext.Create(ConditionFixtures.Content, abilities: [minor]);
 
-        var ex = Assert.Throws<ContentLoadException>(() => RulesContext.Create(ConditionFixtures.Content, abilities: [minor with { Effects = [Stun] }]));
+        var ex = Assert.Throws<ContentLoadException>(() => RulesContext.Create(ConditionFixtures.Content, abilities: [minor with { Effects = [new(Stun)] }]));
         Assert.Equal("$.abilities[test.hex].effects[0]", ex.Field);
         Assert.Contains("CO 7.1", ex.Message);
     }

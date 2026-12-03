@@ -25,6 +25,9 @@ public static partial class Conditions
     /// <summary>Grappled's fixed id (CO 18): ended by separation and by its source's Incapacitated sweep.</summary>
     public const string GrappledId = "cond.grappled";
 
+    /// <summary>Prone's fixed id (CO 18): with Grappled in one ability, the ability is limited (CO 18.4; M1-13a plan call 8).</summary>
+    public const string ProneId = "cond.prone";
+
     /// <summary>Grappling's fixed id (CO 18): named only in Grappled's <c>onApply</c> (plan call 7), linked to it.</summary>
     public const string GrapplingId = "cond.grappling";
 

@@ -70,7 +70,7 @@ public static class DenialFixtures
     public static readonly ImmutableArray<AbilityDefinition> Abilities =
     [
         new(AbilityFixtures.File, Curse, AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
-            new TargetSpec(TargetShape.Single, 6, 1, 0, false), new SaveResolve(Save.Reflex), [new DamagePart(DamageType.Fire, 0, 0, 2)], [Slow], null),
+            new TargetSpec(TargetShape.Single, 6, 1, 0, false), new SaveResolve(Save.Reflex), [new DamagePart(DamageType.Fire, 0, 0, 2)], [new(Slow)], null),
     ];
 
     /// <summary>The rules: the condition fixtures and <see cref="Extra"/>, the ability fixtures, the wards and <see cref="Abilities"/>.</summary>
@@ -372,7 +372,7 @@ public class IncapacitationTests
 
         // An ability's effects.
         var ability = new AbilityDefinition(AbilityFixtures.File, "test.deny.zap", AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
-            new TargetSpec(TargetShape.Single, 6, 1, 0, false), null, [], [incap], null);
+            new TargetSpec(TargetShape.Single, 6, 1, 0, false), null, [], [new(incap)], null);
         var byAbility = Assert.Throws<ContentLoadException>(() => DenialFixtures.Create([], [.. Records, .. DenialFixtures.Extra], ability));
         Assert.Equal("$.abilities[test.deny.zap].effects[0]", byAbility.Field);
 

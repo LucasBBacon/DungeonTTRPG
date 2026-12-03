@@ -8,6 +8,7 @@ namespace Dungeon.Core.AbilityModel;
 
 using ConditionApplication = Dungeon.Core.Conditions.ConditionApplication;
 using ConditionEntry = Dungeon.Core.Conditions.ConditionEntry;
+using ConditionPolarity = Dungeon.Core.Conditions.ConditionPolarity;
 using Conditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
 using DamageEvent = Dungeon.Core.Conditions.DamageEvent;
@@ -388,8 +389,9 @@ internal static class Resolution
 
         var source = new EffectSource(use.User);
         var damageEvent = new DamageEvent(TransformUsed: false);
-        foreach (var effectId in ability.Effects.IsDefault ? [] : ability.Effects)
+        foreach (var effect in ability.Effects.IsDefault ? [] : ability.Effects)
         {
+            string effectId = effect.Id;
             if (rules.FindCondition(effectId) is null)
             {
                 long seq = s.NextEffectSeq;
@@ -404,6 +406,7 @@ internal static class Resolution
                 s,
                 new ConditionApplication(
                     effectId, target, source, ConditionEntry.AbilityUse,
+                    Value: effect.Value, Worsen: effect.Worsen, Duration: effect.Duration,
                     RecordedDifficulty: RecordedDifficulty(rules, s, use), DamageEvent: damageEvent));
             events.AddRange(applied);
             s = next;
@@ -424,9 +427,9 @@ internal static class Resolution
         RulesContext rules, GameState s, InFlight use, UnitId target, ImmutableArray<GameEvent>.Builder events)
     {
         var source = new EffectSource(use.User);
-        foreach (var effectId in use.Ability.Effects.IsDefault ? [] : use.Ability.Effects)
+        foreach (var effect in use.Ability.Effects.IsDefault ? [] : use.Ability.Effects)
         {
-            if (rules.FindCondition(effectId) is null)
+            if (rules.FindCondition(effect.Id) is null)
             {
                 continue;
             }
@@ -435,13 +438,49 @@ internal static class Resolution
                 rules,
                 s,
                 new ConditionApplication(
-                    effectId, target, source, ConditionEntry.AbilityUse, ContestPassed: false,
+                    effect.Id, target, source, ConditionEntry.AbilityUse, ContestPassed: false,
+                    Value: effect.Value, Worsen: effect.Worsen, Duration: effect.Duration,
                     RecordedDifficulty: RecordedDifficulty(rules, s, use)));
             events.AddRange(resisted);
             s = next;
         }
 
         return s;
+    }
+
+    /// <summary>
+    /// Whether a use was harmful (M1-13a plan call 8), decided from its own <paramref name="useEvents"/>, not from a state:
+    /// an <see cref="AttackRolled"/>, a <see cref="SaveRolled"/> or a <see cref="SaveAutoFailed"/> against a unit of
+    /// another faction from <paramref name="user"/>, or a <see cref="ConditionApplied"/> of a harmful record on one.
+    /// Factions are judged on <paramref name="before"/>, the state before the use; a unit absent there counts for
+    /// nothing. Task 5's Hidden end consumes it; internal for its tests.
+    /// </summary>
+    internal static bool IsHarmful(RulesContext rules, GameState before, UnitId user, ImmutableArray<GameEvent> useEvents)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(before);
+        if (before.FindUnit(user) is not { } holder || useEvents.IsDefault)
+        {
+            return false;
+        }
+
+        foreach (var e in useEvents)
+        {
+            UnitId? against = e switch
+            {
+                AttackRolled a => a.Target,
+                SaveRolled r => r.Target,
+                SaveAutoFailed f => f.Unit,
+                ConditionApplied c when rules.FindCondition(c.ConditionId) is { Polarity: ConditionPolarity.Harmful } => c.Holder,
+                _ => null,
+            };
+            if (against is { } unit && before.FindUnit(unit) is { } other && other.Faction != holder.Faction)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Plan call 8: a save ability records the use's save DC, captured at the lock; any other the user's abilityDifficulty

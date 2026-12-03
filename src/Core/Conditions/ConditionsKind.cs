@@ -542,8 +542,9 @@ public sealed class ConditionsKind : ContentKind
     }
 
     // An application-level duration override (CO 17.1): at least one term, each of a good shape. Its band is checked
-    // against the applied condition by the rules context, as Conditions.Insert checks one at insert.
-    private static ImmutableArray<DurationTerm>? OverrideTerms(ContentFile file, string field, TermDto?[]? items)
+    // against the applied condition by the rules context, as Conditions.Insert checks one at insert. The abilities kind
+    // reads an effect entry's override here too (M1-13a plan call 8).
+    internal static ImmutableArray<DurationTerm>? OverrideTerms(ContentFile file, string field, TermDto?[]? items)
     {
         if (items is null)
         {
@@ -778,7 +779,7 @@ public sealed class ConditionsKind : ContentKind
         [JsonPropertyName("untyped")] public bool? Untyped { get; set; }
     }
 
-    private sealed class TermDto
+    internal sealed class TermDto
     {
         [JsonPropertyName("turns")] public int? Turns { get; set; }
         [JsonPropertyName("untilSourceTurnStart")] public bool? UntilSourceTurnStart { get; set; }
@@ -796,32 +797,32 @@ public sealed class ConditionsKind : ContentKind
         [JsonPropertyName("rounds")] public JsonElement Rounds { get; set; }
     }
 
-    private sealed class SaveEndsDto
+    internal sealed class SaveEndsDto
     {
         [JsonPropertyName("save")] public string? Save { get; set; }
         [JsonPropertyName("cap")] public int? Cap { get; set; }
         [JsonPropertyName("graceTurns")] public int? GraceTurns { get; set; }
     }
 
-    private sealed class ChargesDto
+    internal sealed class ChargesDto
     {
         [JsonPropertyName("count")] public int? Count { get; set; }
         [JsonPropertyName("on")] public string? On { get; set; }
         [JsonPropertyName("fallback")] public TermDto? Fallback { get; set; }
     }
 
-    private sealed class TriggerEndDto
+    internal sealed class TriggerEndDto
     {
         [JsonPropertyName("event")] public string? Event { get; set; }
         [JsonPropertyName("cap")] public int? Cap { get; set; }
     }
 
-    private sealed class SustainedDto
+    internal sealed class SustainedDto
     {
         [JsonPropertyName("max")] public int? Max { get; set; }
     }
 
-    private sealed class StagedDto
+    internal sealed class StagedDto
     {
         [JsonPropertyName("stages")] public int? Stages { get; set; }
         [JsonPropertyName("save")] public string? Save { get; set; }

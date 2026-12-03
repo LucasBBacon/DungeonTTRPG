@@ -283,9 +283,11 @@ public sealed class RulesContext
                 ability.File, bad.Part < 0 ? damage : Member(Item(damage, bad.Part), bad.Field), bad.Problem);
         }
 
+        bool limited = IsLimited(ability);
         for (int e = 0; e < ability.Effects.Length; e++)
         {
-            string id = ability.Effects[e];
+            var effect = ability.Effects[e] ?? throw new ContentLoadException(ability.File, Item(Member(at, "effects"), e), "the entry is null.");
+            string id = effect.Id;
             string field = Item(Member(at, "effects"), e);
             if (EngineGrants.Contains(id))
             {
@@ -302,16 +304,100 @@ public sealed class RulesContext
                 throw new ContentLoadException(ability.File, field, $"\"{id}\" names no effect.");
             }
 
+            var condition = FindCondition(id);
+
             // CO 7.1: no hard condition from an at-will or a reaction. M1-23's cooldowns widen "limited" later.
-            if (FindCondition(id) is { IsHard: true } && (ability.Kind == AbilityKind.Reaction || !SpendsLimitedPool(ability)))
+            if (condition is { IsHard: true } && !limited)
             {
                 throw new ContentLoadException(
                     ability.File,
                     field,
                     $"\"{id}\" is a hard condition; it comes only from an ability that spends a limited pool, never from an at-will or a reaction (CO 7.1).");
             }
+
+            if (CheckEffectOverrides(ability, effect, condition, limited, field) is { } overrideProblem)
+            {
+                throw new ContentLoadException(ability.File, overrideProblem.Field, overrideProblem.Message);
+            }
+        }
+
+        // CO 18.4: Grappled with Prone in one ability is limited ("on cooldown" once M1-23 builds cooldowns).
+        if (!limited && Applies(ability, CoreConditions.GrappledId) && Applies(ability, CoreConditions.ProneId))
+        {
+            throw new ContentLoadException(
+                ability.File,
+                Member(at, "effects"),
+                $"an ability applying both \"{CoreConditions.GrappledId}\" and \"{CoreConditions.ProneId}\" is limited: it spends a limited pool and is no reaction (CO 18.4).");
         }
     }
+
+    // M1-13a plan call 8 (CO 20.1): an entry's overrides. Only a condition takes them; the value is within its intensity,
+    // the duration within its band (enemy-facing here: an ability is held by either side, so the party-facing band is
+    // the PartyFacing guard's at insert, as for a relation's override), and a worsen only on a limited ability.
+    private ConditionProblem? CheckEffectOverrides(
+        AbilityDefinition ability, AbilityEffect effect, ConditionDefinition? condition, bool limited, string field)
+    {
+        if (!effect.HasOverrides)
+        {
+            return null;
+        }
+
+        if (condition is null)
+        {
+            return new(
+                Member(field, "condition"),
+                $"\"{effect.Id}\" names no condition; an entry with a value, a duration or a worsen applies a condition (M1-13a plan call 8).");
+        }
+
+        if (effect.Value is { } v && CoreConditions.ValueProblem(condition, v) is { } valueProblem)
+        {
+            return new(Member(field, "value"), valueProblem);
+        }
+
+        if (effect.Duration is { } terms)
+        {
+            string durationAt = Member(field, "duration");
+            if (terms.IsDefaultOrEmpty)
+            {
+                return new(durationAt, "a duration override has at least one term; leave it out for the record's own.");
+            }
+
+            if (CoreConditions.OverrideProblem(this, condition, terms, durationAt, partyFacing: false) is { } band)
+            {
+                return band;
+            }
+        }
+
+        if (effect.Worsen < 0)
+        {
+            return new(Member(field, "worsen"), $"worsen is at least 1, or left out; {effect.Worsen} was given.");
+        }
+
+        return effect.Worsen > 0 && !limited
+            ? new(
+                Member(field, "worsen"),
+                $"\"{ability.Id}\" is not limited; worsen comes only from an ability that spends a limited pool and is no reaction (CO 20.1).")
+            : null;
+    }
+
+    // Whether any of the ability's entries names `id`.
+    private static bool Applies(AbilityDefinition ability, string id)
+    {
+        foreach (var effect in ability.Effects)
+        {
+            if (string.Equals(effect.Id, id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // "Limited" for CO 7.1, CO 18.4 and CO 20.1's worsen: a spend of a pool that does not refill every turn, and no
+    // reaction. M1-23's cooldowns widen it.
+    private bool IsLimited(AbilityDefinition ability) =>
+        ability.Kind != AbilityKind.Reaction && SpendsLimitedPool(ability);
 
     // A pool spend whose pool does not refill every turn.
     private bool SpendsLimitedPool(AbilityDefinition ability) =>

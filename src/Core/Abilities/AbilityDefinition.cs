@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Dungeon.Core.Canonical;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Stats;
@@ -207,6 +208,39 @@ public sealed record ReactionSpec(ReactionTrigger Trigger, int Bonus, ReactionMo
 }
 
 /// <summary>
+/// One entry of an ability's <c>effects</c> (M1-13a plan call 8): an effect or condition <paramref name="Id"/>, written
+/// <c>"id"</c>, or for a condition <c>{"condition": id, "value"?: n, "duration"?: [...], "worsen"?: n}</c>.
+/// <paramref name="Value"/> and <paramref name="Duration"/> override the record's own (null: the record's), and
+/// <paramref name="Worsen"/> is the CO 6.4 raise (0: none). The string form is <c>AbilityEffect(id, null, null, 0)</c>.
+/// The band, the value cap and the limited-only rules are checked when the rules context is built
+/// (<c>RulesContext.Create</c>, CO 20.1).
+/// </summary>
+public sealed record AbilityEffect(string Id, int? Value, ImmutableArray<DurationTerm>? Duration, int Worsen) : ICanonical
+{
+    /// <summary>The string form: <paramref name="id"/> with no overrides.</summary>
+    public AbilityEffect(string id)
+        : this(id, null, null, 0)
+    {
+    }
+
+    /// <summary>Whether the entry carries an override (a value, a duration or a worsen): the object form.</summary>
+    public bool HasOverrides => Value is not null || Duration is not null || Worsen != 0;
+
+    /// <inheritdoc />
+    public void WriteCanonical(CanonicalWriter w)
+    {
+        // A duration override is never empty (refused at load), so an absent one is written as an empty list, as a
+        // relation's is.
+        w.BeginRecord(4);
+        w.String(0, Id);
+        w.OptionalInt32(1, Value);
+        w.List(2, Duration ?? ImmutableArray<DurationTerm>.Empty, (iw, t) => iw.Record(0, t));
+        w.Int32(3, Worsen);
+        w.EndRecord();
+    }
+}
+
+/// <summary>
 /// An ability record (AB 6.1, 7.1, 14.3) from <c>abilities/abilities.json</c>, or built in code (W 20.1's attack ability
 /// is derived, never stored). <see cref="Target"/> is required unless <see cref="Kind"/> is
 /// <see cref="AbilityKind.Reaction"/>, and null for one; <see cref="Reaction"/> is set exactly for a reaction.
@@ -220,7 +254,7 @@ public sealed record AbilityDefinition(
     TargetSpec? Target,
     ResolveSpec? Resolve,
     ImmutableArray<DamagePart> Damage,
-    ImmutableArray<string> Effects,
+    ImmutableArray<AbilityEffect> Effects,
     ReactionSpec? Reaction) : ContentRecord(File, Id)
 {
     /// <inheritdoc />
@@ -234,7 +268,7 @@ public sealed record AbilityDefinition(
         w.OptionalRecord(4, Target);
         w.OptionalRecord(5, Resolve);
         w.List(6, Damage, (iw, d) => iw.Record(0, new DamageBytes(d)));
-        w.List(7, Effects, (iw, e) => iw.String(0, e));
+        w.List(7, Effects, (iw, e) => iw.Record(0, e));
         w.OptionalRecord(8, Reaction);
         w.EndRecord();
     }
