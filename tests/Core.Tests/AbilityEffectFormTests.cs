@@ -140,7 +140,7 @@ public class AbilityEffectFormTests
         var binary = Built("test.a", AbilityKind.AtWill, null, new AbilityEffect(Slow, 2, null, 0));
         Assert.Equal("$.abilities[test.a].effects[0].value", Assert.Throws<ContentLoadException>(() => Rules(binary)).Field);
 
-        // An empty code-built override is refused; so is a malformed term.
+        // An empty code-built override is refused.
         var empty = Built("test.a", AbilityKind.AtWill, null, new AbilityEffect(Burn, null, ImmutableArray<DurationTerm>.Empty, 0));
         Assert.Equal("$.abilities[test.a].effects[0].duration", Assert.Throws<ContentLoadException>(() => Rules(empty)).Field);
 
@@ -242,6 +242,35 @@ public class AbilityEffectFormTests
         Assert.False(Resolution.IsHarmful(rules, s, P1, [new ConditionApplied(1, Ward, E3, source, 1, true)]));
         Assert.False(Resolution.IsHarmful(rules, s, P1, [new EffectApplied(1, Plain, E3, source)]));
         Assert.False(Resolution.IsHarmful(rules, s, P1, []));
+
+        // Only the user's own acts count where the event names its actor.
+        Assert.False(Resolution.IsHarmful(rules, s, P1, [new AttackRolled(P2, E3, default)]));
+        Assert.False(Resolution.IsHarmful(rules, s, P1, [new ConditionApplied(1, Slow, E3, new EffectSource(P2), 1, true)]));
+        Assert.False(Resolution.IsHarmful(rules, s, P1, [new ConditionResisted(Slow, E3, new EffectSource(null), ConditionResistReason.Blocked)]));
+
+        // No resolve, no roll: damage dealt to a foe, or a harmful condition attempted on one and resisted, is harmful.
+        Assert.True(Resolution.IsHarmful(rules, s, P1, [new DamageDealt(1, E3, 2, 10)]));
+        Assert.False(Resolution.IsHarmful(rules, s, P1, [new DamageDealt(1, P2, 2, 10)]));
+        Assert.True(Resolution.IsHarmful(rules, s, P1, [new ConditionResisted(Slow, E3, source, ConditionResistReason.Blocked)]));
+        Assert.False(Resolution.IsHarmful(rules, s, P1, [new ConditionResisted(Ward, E3, source, ConditionResistReason.Blocked)]));
+        Assert.False(Resolution.IsHarmful(rules, s, P1, [new ConditionResisted(Slow, P2, source, ConditionResistReason.Blocked)]));
+
+        // The same, from real no-resolve uses: a damaging zap, and a harmful condition resisted (Float blocks Prone).
+        var zap = Built("test.form_zap", AbilityKind.AtWill, null) with { Damage = [new DamagePart(DamageType.Fire, 0, 0, 2)] };
+        var hex = Built("test.form_hex", AbilityKind.AtWill, null, new AbilityEffect(Prone));
+        var noRoll = Rules(zap, hex);
+        var fight = Fight(zap.Id, hex.Id);
+        var zapped = Use(noRoll, fight, zap.Id, E3);
+        Assert.Single(zapped.Events.OfType<DamageDealt>());
+        Assert.DoesNotContain(zapped.Events, e => e is AttackRolled or SaveRolled or SaveAutoFailed or ConditionApplied);
+        Assert.True(Resolution.IsHarmful(noRoll, fight, P1, zapped.Events));
+
+        var (_, held) = Conditions.Apply(noRoll, fight, new ConditionApplication(Float, E3, new EffectSource(E3), ConditionEntry.TriggerAction));
+        Assert.Contains(held.Effects, e => e.EffectId == Float && e.Holder == E3);
+        var resisted = Use(noRoll, held, hex.Id, E3);
+        Assert.Single(resisted.Events.OfType<ConditionResisted>());
+        Assert.DoesNotContain(resisted.Events, e => e is AttackRolled or SaveRolled or SaveAutoFailed or ConditionApplied or DamageDealt);
+        Assert.True(Resolution.IsHarmful(noRoll, held, P1, resisted.Events));
 
         // A foe's use against the party is harmful too.
         Assert.True(Resolution.IsHarmful(rules, s, E3, [new SaveRolled(P1, default)]));

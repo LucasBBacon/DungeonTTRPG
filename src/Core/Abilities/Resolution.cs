@@ -450,8 +450,11 @@ internal static class Resolution
 
     /// <summary>
     /// Whether a use was harmful (M1-13a plan call 8), decided from its own <paramref name="useEvents"/>, not from a state:
-    /// an <see cref="AttackRolled"/>, a <see cref="SaveRolled"/> or a <see cref="SaveAutoFailed"/> against a unit of
-    /// another faction from <paramref name="user"/>, or a <see cref="ConditionApplied"/> of a harmful record on one.
+    /// an <see cref="AttackRolled"/> by the user, a <see cref="SaveRolled"/>, a <see cref="SaveAutoFailed"/> or a
+    /// <see cref="DamageDealt"/> against a unit of another faction from <paramref name="user"/>, or a
+    /// <see cref="ConditionApplied"/> or <see cref="ConditionResisted"/> (an attempted application) of a harmful record
+    /// from the user on one. A use with no <c>resolve</c> rolls nothing, so its damage and its attempted conditions
+    /// count (lead's ruling, Task 4 review).
     /// Factions are judged on <paramref name="before"/>, the state before the use; a unit absent there counts for
     /// nothing. Task 5's Hidden end consumes it; internal for its tests.
     /// </summary>
@@ -466,12 +469,16 @@ internal static class Resolution
 
         foreach (var e in useEvents)
         {
+            // Events naming an actor count only when the actor is the user. DamageDealt and the save events name none,
+            // so they count by target alone: the caller passes exactly the use's own events.
             UnitId? against = e switch
             {
-                AttackRolled a => a.Target,
+                AttackRolled a when a.Attacker == user => a.Target,
                 SaveRolled r => r.Target,
                 SaveAutoFailed f => f.Unit,
-                ConditionApplied c when rules.FindCondition(c.ConditionId) is { Polarity: ConditionPolarity.Harmful } => c.Holder,
+                DamageDealt d => d.Target,
+                ConditionApplied c when c.Source.Unit == user && IsHarmfulRecord(rules, c.ConditionId) => c.Holder,
+                ConditionResisted c when c.Source.Unit == user && IsHarmfulRecord(rules, c.ConditionId) => c.Holder,
                 _ => null,
             };
             if (against is { } unit && before.FindUnit(unit) is { } other && other.Faction != holder.Faction)
@@ -482,6 +489,9 @@ internal static class Resolution
 
         return false;
     }
+
+    private static bool IsHarmfulRecord(RulesContext rules, string conditionId) =>
+        rules.FindCondition(conditionId) is { Polarity: ConditionPolarity.Harmful };
 
     // Plan call 8: a save ability records the use's save DC, captured at the lock; any other the user's abilityDifficulty
     // now.
