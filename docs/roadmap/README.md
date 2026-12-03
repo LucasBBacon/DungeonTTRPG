@@ -160,7 +160,7 @@ here.
 | D-06 | M1-30 | Floor-1 traps, locks and keys in the slice. TL staging calls traps optional, but TL 6.20 gives floor 1 one or two traps and locks, and DH-32 needs trap ids. Does M1 ship the lesson trap, and any key? Two further questions from the M1-10 rulings ([record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 7 item 3): (i) are known traps pathing hazards in M1, or only from M2 (TL 12 against CO 11.3 and TL 14)? (ii) how does a known lesson trap spring in M1, when every way to spring a known trap is M2 (TL 0.3 row 9) yet M1-30's goal names lesson traps? From the M1-11 rulings ([record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1.1 and 2.2): a damaging F1 trap needs D-22 and D-23 beside D-06 (co-gates); TL 12's M1 traps deal none (**lead's call**). | TL 6.20, 12; DH-32 |
 | D-07 | M1-31 | M1 patrol composition (the Kennel patrol uses M2 types) and plain start shapes for the lair and first fight (the designs use M2-only Revel and activities). | EP 6.17, 7.3, 12 |
 | ~~D-08~~ | ~~M1-33~~ | **Resolved 2026-11-24:** no boss reward card in M1 (kind, field, ledger line and stream reserved and inert); coin drops as approved with no sink; LE-14 is one floor-commit routine (WO1 in M1, WO5 in M2); taking the floor-1 stairs runs the full warning and Scrap and is victory (`route.floorCount` = 1). See the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings-design.md) 3. | LE 6.3, 6.10, 11; LP 4.1; ITEMS 9, 20; SV 4.8.3 |
-| D-09 | M1-13 | Base collision damage for M1 (the 2/3/3 band is the M2 Wrecker's). | VG 11; CO 10.1 |
+| ~~D-09~~ | ~~M1-13~~ | **Resolved 2026-12-03:** a collision deals a flat 2 bludgeoning in M1, with no roll. 2/3/3 by pusher level is the base band for non-verb pushes (ROOM 3.4/11.1, VG 10.1), not the Wrecker's; it arrives in M2 with its L5+ boundaries. Built in M1-13b. | VG 11; CO 10.1 |
 | D-10 | M1-30, M1-33, M1-39 | Owner deliverables before M1 goldens: HZ `hzTagMax`; TL `traps` and `trapsResolve` draw formulas; LP V15 M1 rows; phial pre-roll 3 draws confirmed; IR filter-first; DH reshuffle; SV-5 and SV-8 applied. Each has a fallback in SV 14.2 except as noted there. | SV 4.5, 7, 14.2 |
 | D-11 | M1-34 | Which Afterimage states (Fresh, Persisting, Old, Short) are "basic" in M1. | XI 4.2 |
 | ~~D-12~~ | ~~M1-04~~ | **Resolved 2026-11-28 (client):** content record ids are `[a-z0-9_.:-]`; stream and domain labels (code constants passed to `LabelId`) may also use capitals, `[A-Za-z0-9_.:-]`, so every SV 4.1 vector stays valid. Recorded in SV 4.1 K-rule 3. | SV 4.1 K-rule 3, 4.3 |
@@ -226,7 +226,7 @@ Owner rulings of 2026-11-28, plan calls and calls made while building, for the o
 - The birth rule (final-review ruling F6): an instance's birth is the first `ConditionApplied` in the command's queue with its seq, whatever its `New`, so a CO 6.3 replacement (a fresh seq, `New: false`) is born at its refresh. A raise keeps its seq: an instance raised in the command answers only events after its raise, and never the raise itself. An instance with no `ConditionApplied` in the queue answers every event. A trigger is re-checked for suppression before each firing (F7).
 - The step-2 guard order (plan call 13): Steeled, exclusivity, the depth gate, the party-facing band, the lockout under Unyielding, Unyielding's one turn-part major at a time, composure, relation `blocks`, then the out-of-combat repeat save and a gone `sourceTied` source. The first that applies names the reason, so a lockout completer on a Steeled unit reports `Steeled`, and a Daze still lands on a Stunned unit.
 - Composure is a third core condition, `cond.composed` (plan call 15), granted when a turn-part major ends in a fight on a party unit or an Unyielding one (not at combat start or end), and gone at the end of the holder's next turn-end step. It is never suppressed, like Steeled.
-- `denies` is enforced when an ability is paid for (plan call 22): `ActionDenied`, `BonusActionDenied`, and `oneOf` refuses the second part. Movement is not denied.
+- `denies` is enforced when an ability is paid for (plan call 22): `ActionDenied`, `BonusActionDenied`, and `oneOf` refuses the second part. `denies` itself does not touch movement; since M1-13a an own move is refused by a held `noOwnMovement` flag (`MovementDenied`, in and out of combat) and by Frightened's rule, a step closer to a seen `fearMovement` source (`MovingTowardFear`).
 - Composure is granted to an Unyielding enemy too (plan call 15 with CO 12.3's group immunity), and blocks any source's turn-part major there.
 - `onEnd` runs at a `CombatEnd` end unless its `except` list names it; flagged for the CO owner.
 - A talisman's application skips everything after its insert (no `onApply`), but a lockout it completes is still marked.
@@ -244,6 +244,89 @@ Owner rulings of 2026-11-28, plan calls and calls made while building, for the o
 - The resist reasons `WardBlocked`, `Immune`, `ArmourVerb` and `TrinketProperty` are reserved for the ward (M2), tag immunity, the gear step (M1-17) and trinkets, and are never emitted yet.
 - Per-part `damageType` cures and transforms wait for M2 (ruling 2).
 - `Would` does not always match resolution: an ability use applies its conditions after its damage and after earlier targets' conditions, so a `Would` asked before the use can differ. M1-25's preview field must ask at the right point.
+
+### M1-13a notes for owners
+
+Owner rulings of 2026-12-03, plan calls and calls made while building, for the owners to read; the plan is
+`docs/superpowers/plans/2026-12-03-m1-13a-condition-catalogue.md`.
+
+- Ruling 1: a collision deals a flat 2 bludgeoning in M1, with no roll; 2/3/3 by pusher level is the base band for
+  non-verb pushes, arriving in M2 (D-09, struck through above). Built in M1-13b.
+- Ruling 2: M1-13 is two plans and two PRs. M1-13a is the catalogue and engine hooks (rules version 6); M1-13b is
+  movement cost, Stand, forced movement and drags (rules version 7, save version 11).
+- Ruling 3: "display" means a core held-conditions query (the ring shape for Steeled, Unyielding and composure) plus an
+  approved name string for every M1 id. The `display`, `ai` and `controlRank` keys stay reserved; CO 20.1's "lacks AI,
+  `controlRank` or display data, or a boss lacks `resolveThreshold`" is a named deferral to M1-23, M1-24 and M1-25.
+- Ruling 4: Hidden is whole-unit for now. One instance hides the unit from every enemy; it ends on a harmful use, on
+  Incapacitated, or at its turn end with an enemy within 3 squares that can see it. While it holds, enemies'
+  single-target abilities are refused and its attacks have advantage. M1-35 decides the per-observer model (CO 24 C21).
+- The `when` gate (plan call 3): a condition's roll-mode modifier may carry `adjacent`, `notAdjacent`,
+  `targetIsNotSource` or `sourceInSight`, read per instance against the roll's other party and the instance's source.
+  With no other party (saves, skill checks) the first three do not apply.
+- Denials (plan call 5): `noReaction` refuses reactions; `noOwnMovement` refuses an own move (`MovementDenied`, in and
+  out of combat); `autoFail.<save>` fails the save with no draw (`SaveAutoFailed`, preview chance 0); Frightened refuses
+  a step closer to a seen source (`MovingTowardFear`).
+- Waiting while denied movement (final-review ruling): out of combat, a move refused only by `MovementDenied` or
+  `MovingTowardFear` (its square otherwise open) still runs the tick as a wait. The unit stays where it is, `MoveDenied`
+  stands in place of `UnitMoved`, and every turn-start and turn-end step runs, so a unit can wait out a Stun that is not
+  `combatOnly` (no softlock for a lone Stunned hero). In combat these moves are still refused. The owner may prefer a
+  separate Wait command, or ending hard instances at combat end.
+- Incapacitated on gain (plan call 6): becoming Incapacitated ends the unit's Hidden, its Dodging and the grapples it
+  holds, in seq order; a refresh is not a gain.
+- The ability `effects` object form (plan call 8): `{condition, value?, duration?, worsen?}`; `worsen` only on a limited
+  ability, and Grappled with Prone only on a limited one. A use is harmful when its own events show an attack roll, a
+  save, damage, or a harmful condition applied or resisted, against a unit of another faction (damage and resisted
+  conditions were added at review: CO's "harmful use" means the act, not the roll).
+- The tick batch (plan call 10): one `Harm.Deal` per unit, capped at max(a quarter of max HP, the largest single tick),
+  reduced from the last tick backwards. "One concentration event" reads as one `DamageDealt` per batch; no
+  `damageTaken` rule event is added.
+- Cures (plan call 11): `Cures.Apply` ends instances whose `cures` name the cure, reason `Cured`. `Healing.Gain` heals
+  and then applies the `heal` cure; "gain" means Healed > 0, so an overheal gains nothing. It does not refuse an ended
+  run; M1-18, its first caller, decides.
+- The Surprised grant (plan call 12): combat-start step 3, before initiative, for a surprised set that callers pass
+  empty until M1-35. A unit already under hard control is resisted `AlreadyControlled`. Surprised's source is the unit
+  itself. Asleep → Surprised is Later.
+- Hidden's turn-end check is skipped out of combat (CO 5.4's check is a fight rule; M1-35 owns awareness), so Hidden
+  lasts between fights until M1-35.
+- `TargetHidden` refuses single-target openers too. A downed (0 HP) unit does not see.
+- Known gap, deferred to M1-13b: a resumed "ask me" use misses harm done to targets before the suspension, so a Hidden
+  party unit may stay Hidden after it. The fix is a `Harmful` bit on `AbilityFrame` (save version 11). It cannot happen
+  before M1-14's Hide.
+- `cond.grappling` carries no `engineState` tag. The content budget counts Surprised and Steeled (not Composure,
+  Grappling, Incapacitated or Unyielding); M1 counts 10 families.
+- `cond.composed`'s approved name is "Party composure".
+- The CO 20.1 checks are listed in [CO 20.1 on the M1 data](#co-201-on-the-m1-data).
+
+### CO 20.1 on the M1 data
+
+M1-13a plan call 14 (owner ruling 3 of 2026-12-03): every CO 20.1 bullet is a load refusal, a static check that passes on
+`content/`, or a named deferral. The `content.CO201.*` checks run on the production content only; the test fixtures
+are exempt. Two more checks back the rows: `content.CO201.M1WaveLimits` (CO 18.1: no `saveEnds`, `charges`, `decay` or
+`staged` duration, and no cancel, override, transform or suppress relation, in `content/`, the duration overrides of
+the ability `effects` object form in `abilities/abilities.json` included) and
+`content.CO201.ConditionNames` (a `<id>.name` name string for every condition id, its text an approved-final name in `naming/name_list.json`). `Co201CheckTests` parses this table.
+
+| # | CO 20.1 bullet | Kind | Where |
+|---|---|---|---|
+| 1 | A condition or an application-level override breaks its tier band, the party-facing limits, save-ends caps, decay starts, charges fallbacks or the out-of-combat limit | refusal | only the enemy-facing side fails the build: `ConditionRules.CheckBand` and `CheckOutOfCombat` refuse at load and on a duration override; the party-facing side is not a build failure, it is resisted `PartyFacing` at insert |
+| 2 | Monster or trap hard control, or a hard-capable property, placed where the depth gates forbid it | deferral | M1-22 (monster and trap placement data); the runtime depth gate (guard 3) is built |
+| 3 | A terrain square applies a hard condition | deferral | M2 (no condition terrain in M1, CO 21) |
+| 4 | A staged duration on any condition but Calcifying | check | `content.CO201.StagedOnlyCalcifying` |
+| 5 | A save-ends save the condition auto-fails | check | `content.CO201.SaveEndsNotAutoFailed`, on the condition records and on each ability `effects` duration override in `abilities/abilities.json`, read against the condition it names (CO 17.1) |
+| 6 | A hard condition has other than exactly one downgrade | refusal | `boss.downgrade` required on every hard record but an `engineState` one, refused on any other, and resolved by the rules context |
+| 7 | A hard condition from an at-will, a reaction or a terrain square | refusal | the rules context refuses a hard condition on an at-will or reaction ability; terrain squares are M2 |
+| 8 | `worsen` on an ability that is not limited or on cooldown | refusal | the ability `effects` object form refuses `worsen` on an ability that is not limited (M1-13a Task 4) |
+| 9 | A cancel not declared on both sides, or a relation partner that does not resolve | refusal | the rules context's relation checks; `content.CO201.M1WaveLimits` keeps cancels out of M1 content |
+| 10 | A transform with no fallback, or two relations covering the same pair | refusal | `ConditionsKind` refuses a transform without a fallback and a repeated kind and partner; the rules context the cross-record pairs |
+| 11 | A tag not in the registry | refusal | `ConditionsKind` refuses an unregistered tag (`Conditions.Tags`), relation selector tags included, and an unknown cure (`Conditions.CureIds`) |
+| 12 | A trait set breaks the tag immunity budget | deferral | M1-22 (monster traits; no M1 trait grants tag immunity) |
+| 13 | Agency in party-facing content | deferral | M2 (the agency conditions arrive in M2; no M1 record carries `agency`) |
+| 14 | A lingering condition denies a turn part | refusal | `ConditionsKind` refuses a lingering record with `denies` |
+| 15 | A harmful condition longer than 1 turn with no in-fight end besides waiting | check | `content.CO201.InFightEnd` |
+| 16 | A content budget is broken, each `family` once | check | `content.CO201.ConditionBudget` (32 families); the per-theme and per-enemy budgets are M1-22 |
+| 17 | A terrain square's condition does not resolve, has no trigger or exceeds its floor's band | deferral | M2 (no condition terrain in M1) |
+| 18 | Condition ids are not unique | refusal | the content loader's unique ids and `RulesContext.CheckConditionIds` |
+| 19 | A condition lacks AI, `controlRank`, `denies` or display data, or a boss lacks `resolveThreshold` | deferral | M1-23 (`ai`, `controlRank`), M1-24 (`resolveThreshold`), M1-25 (`display`); the keys are refused at load until then. `denies` passes: CO 17.1 makes it optional, so a missing `denies` means "denies nothing", and the loader reads it as `Denies.None`. The names are `content.CO201.ConditionNames` |
 
 ## All steps in order
 
@@ -284,4 +367,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-13, once M1-12b is merged.
+**Next step to start:** M1-13b, once M1-13a (in review) is merged.

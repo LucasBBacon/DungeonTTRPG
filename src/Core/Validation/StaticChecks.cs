@@ -22,5 +22,11 @@ public static class StaticChecks
             new PartyInstantDeathCheck(),
             new ReactionHasPolicyCheck(),
             new AreaCapByLevelCheck(),
+            new StagedOnlyCalcifyingCheck(),
+            new SaveEndsNotAutoFailedCheck(),
+            new InFightEndCheck(),
+            new ConditionBudgetCheck(),
+            new M1WaveLimitsCheck(),
+            new ConditionNamesCheck(),
         ];
 }

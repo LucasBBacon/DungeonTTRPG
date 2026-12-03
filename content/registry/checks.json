@@ -166,6 +166,72 @@
       "ciTier": "pr"
     },
     {
+      "id": "content.CO201.StagedOnlyCalcifying",
+      "owner": "conditions",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.CO201.SaveEndsNotAutoFailed",
+      "owner": "conditions",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.CO201.InFightEnd",
+      "owner": "conditions",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.CO201.ConditionBudget",
+      "owner": "conditions",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.CO201.M1WaveLimits",
+      "owner": "conditions",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.CO201.ConditionNames",
+      "owner": "conditions",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
       "id": "V19.DrawLedger",
       "owner": "the lead",
       "phase": "g",

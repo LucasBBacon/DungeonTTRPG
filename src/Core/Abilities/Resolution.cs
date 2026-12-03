@@ -8,6 +8,7 @@ namespace Dungeon.Core.AbilityModel;
 
 using ConditionApplication = Dungeon.Core.Conditions.ConditionApplication;
 using ConditionEntry = Dungeon.Core.Conditions.ConditionEntry;
+using ConditionPolarity = Dungeon.Core.Conditions.ConditionPolarity;
 using Conditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
 using DamageEvent = Dungeon.Core.Conditions.DamageEvent;
@@ -39,7 +40,8 @@ internal static class Resolution
     /// DC is the user's <c>abilityDifficulty</c>, captured here); then per target, skipping units removed earlier in the
     /// same use: an attack (the attack-roll reaction window, then <see cref="AttackRolled"/>, and on a hit the damage, a
     /// crit doubling the dice), a save (the own-save window when the user is of another faction from the saver, then
-    /// <see cref="SaveRolled"/>, and on a failure the damage); a fired reaction raises <see cref="ReactionTaken"/>
+    /// <see cref="SaveRolled"/>, and on a failure the damage; a target holding <c>autoFail.&lt;save&gt;</c> draws nothing,
+    /// opens no window and fails, <see cref="SaveAutoFailed"/> in place of <see cref="SaveRolled"/>: M1-13a plan call 5); a fired reaction raises <see cref="ReactionTaken"/>
     /// before the roll's event (<see cref="Reactions.Window"/>); or with no <c>resolve</c> the damage alone; the damage is
     /// <see cref="DamageRolled"/> then <see cref="Harm.Deal"/>'s events, and the ability's effects follow on a target
     /// that still stands, from the user: a plain effect is applied (<see cref="EffectApplied"/>), and a condition goes
@@ -67,6 +69,7 @@ internal static class Resolution
     public static (ImmutableArray<GameEvent> Events, GameState Next) Use(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AbilityTarget target, bool opener = false)
     {
+        var before = s;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         events.Add(new AbilityUsed(user, ability.Id));
 
@@ -78,7 +81,7 @@ internal static class Resolution
         long difficulty = Difficulty(rules, s, user, ability);
         events.Add(new TargetsLocked(user, locked));
 
-        s = Targets(rules, s, new InFlight(user, ability, target, locked, difficulty), 0, events);
+        s = Targets(rules, s, new InFlight(user, ability, target, locked, difficulty), 0, events, before, []);
         return (events.ToImmutable(), s);
     }
 
@@ -130,6 +133,10 @@ internal static class Resolution
             throw new InvalidOperationException($"The asked candidate \"{frame.Candidate}\" is not a {frame.Window} reaction.");
         }
 
+        // The Hidden end (M1-13a plan call 9) judges the use on what is reachable of it: the frame's held events (the
+        // dispatchable ones the suspending command(s) raised) and this command's; factions on the state as resumed.
+        var before = s;
+        var prior = frame.Held.IsDefault ? ImmutableArray<GameEvent>.Empty : frame.Held;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         var reactor = frame.Locked[frame.Index];
         var setup = frame.Setup;
@@ -160,7 +167,7 @@ internal static class Resolution
         s = Decide(rules, s, use, reactor, setup, frame.Roll, events);
         if (s.Ended is null)
         {
-            s = Targets(rules, s, use, frame.Index + 1, events);
+            s = Targets(rules, s, use, frame.Index + 1, events, before, prior);
         }
 
         return (events.ToImmutable(), s);
@@ -169,9 +176,11 @@ internal static class Resolution
     // One use in flight: who, what, aimed where, the locked targets and the save DC captured at the lock (0 for none).
     private sealed record InFlight(UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty);
 
-    // The locked targets from `from` on, then AbilityResolved; stops at a suspension or a run end.
+    // The locked targets from `from` on, then AbilityResolved and the Hidden end (EndHidden); stops at a suspension or a
+    // run end. `before` is the state the use's factions are judged on, `prior` the use's events raised before `events`.
     private static GameState Targets(
-        RulesContext rules, GameState s, InFlight use, int from, ImmutableArray<GameEvent>.Builder events)
+        RulesContext rules, GameState s, InFlight use, int from, ImmutableArray<GameEvent>.Builder events,
+        GameState before, ImmutableArray<GameEvent> prior)
     {
         for (int i = from; i < use.Locked.Length; i++)
         {
@@ -194,7 +203,28 @@ internal static class Resolution
         }
 
         events.Add(new AbilityResolved(use.User, use.Ability.Id));
-        return s;
+        return EndHidden(rules, s, use.User, before, [.. prior, .. events], events);
+    }
+
+    /// <summary>
+    /// M1-13a plan call 9 (owner ruling 4): after <see cref="AbilityResolved"/>, a harmful use (<see cref="IsHarmful"/>
+    /// on <paramref name="useEvents"/>, factions judged on <paramref name="before"/>) ends the user's Hidden
+    /// (<c>cond.hidden</c>) with <see cref="Dungeon.Core.Conditions.ConditionEndReason.Ended"/>, in seq order
+    /// (<see cref="Conditions.EndHidden"/>). The use's attack has already had Hidden's advantage. Reactions and triggers
+    /// dispatched after the use are not part of it.
+    /// </summary>
+    private static GameState EndHidden(
+        RulesContext rules, GameState s, UnitId user, GameState before, ImmutableArray<GameEvent> useEvents,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        if (s.FindUnit(user) is null || !Conditions.HoldsHidden(s, user) || !IsHarmful(rules, before, user, useEvents))
+        {
+            return s;
+        }
+
+        var (ended, next) = Conditions.EndHidden(rules, s, user);
+        events.AddRange(ended);
+        return next;
     }
 
     // The spends from turn pools, in the paid order (one pool at most, so already sorted by pool id).
@@ -289,6 +319,13 @@ internal static class Resolution
             return Land(rules, s, use, target, crit: false, events);
         }
 
+        // M1-13a plan call 5: an auto-failed save draws nothing and opens no own-save window; it fails, and lands.
+        if (ability.Resolve is SaveResolve auto && Conditions.AutoFails(rules, s, target, auto.Save))
+        {
+            events.Add(new SaveAutoFailed(target, auto.Save));
+            return Land(rules, s, use, target, crit: false, events);
+        }
+
         var (roll, stream) = Dice.D20(s.Rng.Combat, setup.Mode);
         s = s with { Rng = s.Rng with { Combat = stream } };
 
@@ -380,8 +417,9 @@ internal static class Resolution
 
         var source = new EffectSource(use.User);
         var damageEvent = new DamageEvent(TransformUsed: false);
-        foreach (var effectId in ability.Effects.IsDefault ? [] : ability.Effects)
+        foreach (var effect in ability.Effects.IsDefault ? [] : ability.Effects)
         {
+            string effectId = effect.Id;
             if (rules.FindCondition(effectId) is null)
             {
                 long seq = s.NextEffectSeq;
@@ -396,6 +434,7 @@ internal static class Resolution
                 s,
                 new ConditionApplication(
                     effectId, target, source, ConditionEntry.AbilityUse,
+                    Value: effect.Value, Worsen: effect.Worsen, Duration: effect.Duration,
                     RecordedDifficulty: RecordedDifficulty(rules, s, use), DamageEvent: damageEvent));
             events.AddRange(applied);
             s = next;
@@ -416,9 +455,9 @@ internal static class Resolution
         RulesContext rules, GameState s, InFlight use, UnitId target, ImmutableArray<GameEvent>.Builder events)
     {
         var source = new EffectSource(use.User);
-        foreach (var effectId in use.Ability.Effects.IsDefault ? [] : use.Ability.Effects)
+        foreach (var effect in use.Ability.Effects.IsDefault ? [] : use.Ability.Effects)
         {
-            if (rules.FindCondition(effectId) is null)
+            if (rules.FindCondition(effect.Id) is null)
             {
                 continue;
             }
@@ -427,7 +466,8 @@ internal static class Resolution
                 rules,
                 s,
                 new ConditionApplication(
-                    effectId, target, source, ConditionEntry.AbilityUse, ContestPassed: false,
+                    effect.Id, target, source, ConditionEntry.AbilityUse, ContestPassed: false,
+                    Value: effect.Value, Worsen: effect.Worsen, Duration: effect.Duration,
                     RecordedDifficulty: RecordedDifficulty(rules, s, use)));
             events.AddRange(resisted);
             s = next;
@@ -435,6 +475,51 @@ internal static class Resolution
 
         return s;
     }
+
+    /// <summary>
+    /// Whether a use was harmful (M1-13a plan call 8), decided from its own <paramref name="useEvents"/>, not from a state:
+    /// an <see cref="AttackRolled"/> by the user, a <see cref="SaveRolled"/>, a <see cref="SaveAutoFailed"/> or a
+    /// <see cref="DamageDealt"/> against a unit of another faction from <paramref name="user"/>, or a
+    /// <see cref="ConditionApplied"/> or <see cref="ConditionResisted"/> (an attempted application) of a harmful record
+    /// from the user on one. A use with no <c>resolve</c> rolls nothing, so its damage and its attempted conditions
+    /// count (lead's ruling, Task 4 review).
+    /// Factions are judged on <paramref name="before"/>, the state before the use; a unit absent there counts for
+    /// nothing. <see cref="EndHidden"/> consumes it (Task 5); internal for its tests.
+    /// </summary>
+    internal static bool IsHarmful(RulesContext rules, GameState before, UnitId user, ImmutableArray<GameEvent> useEvents)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(before);
+        if (before.FindUnit(user) is not { } holder || useEvents.IsDefault)
+        {
+            return false;
+        }
+
+        foreach (var e in useEvents)
+        {
+            // Events naming an actor count only when the actor is the user. DamageDealt and the save events name none,
+            // so they count by target alone: the caller passes exactly the use's own events.
+            UnitId? against = e switch
+            {
+                AttackRolled a when a.Attacker == user => a.Target,
+                SaveRolled r => r.Target,
+                SaveAutoFailed f => f.Unit,
+                DamageDealt d => d.Target,
+                ConditionApplied c when c.Source.Unit == user && IsHarmfulRecord(rules, c.ConditionId) => c.Holder,
+                ConditionResisted c when c.Source.Unit == user && IsHarmfulRecord(rules, c.ConditionId) => c.Holder,
+                _ => null,
+            };
+            if (against is { } unit && before.FindUnit(unit) is { } other && other.Faction != holder.Faction)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsHarmfulRecord(RulesContext rules, string conditionId) =>
+        rules.FindCondition(conditionId) is { Polarity: ConditionPolarity.Harmful };
 
     // Plan call 8: a save ability records the use's save DC, captured at the lock; any other the user's abilityDifficulty
     // now.

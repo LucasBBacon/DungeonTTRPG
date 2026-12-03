@@ -80,7 +80,7 @@ public class RelationStepTests
     private static readonly ImmutableArray<AbilityDefinition> RelAbilities =
     [
         new(AbilityFixtures.File, Douse, AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
-            new TargetSpec(TargetShape.Single, 6, 1, 0, false), new SaveResolve(Save.Reflex), [], [A, B], null),
+            new TargetSpec(TargetShape.Single, 6, 1, 0, false), new SaveResolve(Save.Reflex), [], [new(A), new(B)], null),
     ];
 
     private static readonly RulesContext R = RulesContext.Create(

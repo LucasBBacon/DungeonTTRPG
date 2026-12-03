@@ -34,9 +34,10 @@ internal static class Clock
     /// <item>item 0: every <c>untilSourceTurnStart</c> window whose source is <paramref name="unit"/> and whose applied
     /// phase is below the current one ends (<see cref="ConditionEndReason.Expired"/>), in seq order across holders;</item>
     /// <item>item 2 (cooldowns, M1-23) is an empty seam;</item>
-    /// <item>item 3: the uncapped tick batch: each harmful instance of the unit with a tick, in seq order, deals its
-    /// value of its damage type through <see cref="Harm.Deal"/>. Before and after each, the batch stops if the run
-    /// ended, the unit was removed or the instance is gone (M1-13 adds the 1/4-max-HP cap and keeps this stop);</item>
+    /// <item>item 3: the tick batch (CO 6.8; M1-13a plan call 10): unless the run has ended or the unit is gone, one
+    /// <see cref="Harm.Deal"/> of <see cref="TickRoll"/>, one part per unsuppressed harmful tick in seq order, capped at
+    /// max(a quarter of the unit's maximum HP, the largest post-ladder part), later parts reduced first. It is one damage
+    /// event: one <see cref="DamageDealt"/>, and at most one death;</item>
     /// <item>item 4: if the run ended, the events are returned undispatched; if the unit was removed, they are
     /// dispatched once and returned, and items 5 to 8 are skipped;</item>
     /// <item>items 5 (beneficial ticks) and 6 (aura pulses) are empty seams;</item>
@@ -70,24 +71,14 @@ internal static class Clock
 
         // Item 2: cooldowns count down: M1-23.
 
-        // Item 3: the harmful tick batch.
-        foreach (long seq in Ticks(rules, s, unit))
+        // Item 3: the harmful tick batch, one capped damage event (CO 6.8; M1-13a plan call 10). It is skipped if the run
+        // has ended or the unit is gone.
+        if (s.Ended is null && s.FindUnit(unit) is not null && TickRoll(rules, s, unit) is { } batch)
         {
-            if (Gone(s, unit, seq))
-            {
-                break;
-            }
-
-            var instance = Find(s, seq)!;
-            var (definition, state) = Conditions.Read(rules, instance);
-            var part = new DamagePart(definition.Tick!.DamageType, 0, 0, state.Value);
-            var (harm, next) = Harm.Deal(rules, s, unit, new DamageRoll([new PartRoll(part, [], state.Value)], false), tick: true);
+            long quarter = IntMath.FloorDiv(HitPoints.Max(rules, s, unit), 4);
+            var (harm, next) = Harm.Deal(rules, s, unit, batch, tick: true, tickCap: quarter);
             events.AddRange(harm.Events);
             s = next;
-            if (Gone(s, unit, seq))
-            {
-                break;
-            }
         }
 
         // Item 4: the zero-hit-point check. In M1 a unit at 0 has already died (or ended the run) in Harm.Deal.
@@ -102,7 +93,7 @@ internal static class Clock
             return (dead, afterDeath);
         }
 
-        // Item 5: beneficial ticks (Regenerating): M1-13. Item 6: aura pulses: M2.
+        // Item 5: beneficial ticks (Regenerating, not an M1 condition): M2 or later. Item 6: aura pulses: M2.
 
         // Item 7: start-of-turn triggers and checks, dispatched inside the step (owner ruling 4).
         var (dispatched, all) = TriggerDispatch.Run(rules, s, events.ToImmutable(), ref firings);
@@ -130,7 +121,8 @@ internal static class Clock
     /// <list type="bullet">
     /// <item>item 1, repeat saves: on a counted instance, each <c>saveEnds</c> or <c>staged</c> term (a <c>charges</c>
     /// fallback included) rolls the unit's save against <see cref="ConditionState.RecordedDifficulty"/>, one d20 on
-    /// <c>Rng.Combat</c> (<see cref="Contests.SaveRoll"/>), emitting <see cref="SaveRolled"/>; a <c>saveEnds</c> term
+    /// <c>Rng.Combat</c> (<see cref="Contests.SaveRoll"/>), emitting <see cref="SaveRolled"/> (or, for a unit holding
+    /// <c>autoFail.&lt;save&gt;</c>, no draw and a failure, <see cref="SaveAutoFailed"/>; M1-13a plan call 5); a <c>saveEnds</c> term
     /// rolls from its <c>graceTurns</c>th counted turn. A success ends the instance
     /// (<see cref="ConditionEndReason.Saved"/>); a failed <c>staged</c> save moves <see cref="ConditionState.Value"/> on by
     /// 1; passing the stages, or reaching the cap in counted turns, ends it (<see cref="ConditionEndReason.Expired"/>);
@@ -144,7 +136,10 @@ internal static class Clock
     /// once the phase is past the applied phase (plan calls 5 and 15); a counted <c>turns</c> or <c>sustained</c> term at its count; a
     /// <c>decay</c> instance at 0;</item>
     /// <item>item 4: a counted <c>trigger</c> term at its cap, or a <c>charges</c> fallback (<c>turns</c>,
-    /// <c>trigger</c> or <c>sustained</c>) at its count (<see cref="ConditionEndReason.Expired"/>);</item>
+    /// <c>trigger</c> or <c>sustained</c>) at its count (<see cref="ConditionEndReason.Expired"/>); then, in a fight only,
+    /// the unit's Hidden (<c>cond.hidden</c>) ends (<see cref="ConditionEndReason.Ended"/>) when a living unit of another
+    /// faction within <see cref="HiddenSightRange"/> squares (Chebyshev) can see it (<see cref="Sight.CanSee"/>; M1-13a
+    /// plan call 9, owner ruling 4);</item>
     /// <item>item 5 (terrain, M2) is an empty seam;</item>
     /// <item>then every <c>untilSourceTurnEnd</c> window whose source is <paramref name="unit"/> ends
     /// (<see cref="ConditionEndReason.Expired"/>), in seq order across holders, unless it was opened in this turn (its
@@ -255,6 +250,15 @@ internal static class Clock
             {
                 s = End(rules, s, events, seq, ConditionEndReason.Expired);
             }
+        }
+
+        // Item 4, after the caps (M1-13a plan call 9; owner ruling 4): in a fight, the unit's Hidden ends when an enemy
+        // within 3 squares can see it.
+        if (s.CombatActive && Conditions.HoldsHidden(s, unit) && Seen(s, unit))
+        {
+            var (ended, next) = Conditions.EndHidden(rules, s, unit);
+            events.AddRange(ended);
+            s = next;
         }
 
         // Item 5: terrain onTurnEnd applications: M2.
@@ -434,10 +438,22 @@ internal static class Clock
             long difficulty = c.RecordedDifficulty
                 ?? throw new InvalidOperationException(
                     $"Instance {seq} ({instance.EffectId}) has a repeat save but no recorded difficulty.");
-            var (result, rolled) = Contests.SaveRoll(rules, s, unit, r.Save, difficulty);
-            s = rolled;
-            events.Add(new SaveRolled(unit, result));
-            if (result.Success)
+            // M1-13a plan call 5: an auto-failed save draws nothing and fails.
+            bool success;
+            if (Conditions.AutoFails(rules, s, unit, r.Save))
+            {
+                events.Add(new SaveAutoFailed(unit, r.Save));
+                success = false;
+            }
+            else
+            {
+                var (result, rolled) = Contests.SaveRoll(rules, s, unit, r.Save, difficulty);
+                s = rolled;
+                events.Add(new SaveRolled(unit, result));
+                success = result.Success;
+            }
+
+            if (success)
             {
                 return End(rules, s, events, seq, ConditionEndReason.Saved);
             }
@@ -553,6 +569,30 @@ internal static class Clock
         return s;
     }
 
+    // Hidden's turn-end check (M1-13a plan call 9): some living unit of another faction within 3 squares (Chebyshev)
+    // can see `unit`.
+    private static bool Seen(GameState s, UnitId unit)
+    {
+        if (s.FindUnit(unit) is not { } holder)
+        {
+            return false;
+        }
+
+        foreach (var other in s.Units)
+        {
+            if (other.Faction != holder.Faction && other.Hp > 0
+                && GridPos.Distance(other.Pos, holder.Pos) <= HiddenSightRange && Sight.CanSee(s.Map, other.Pos, holder.Pos))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>How near, in squares (Chebyshev), an enemy that can see a Hidden unit ends it at the unit's turn end (owner ruling 4).</summary>
+    internal const int HiddenSightRange = 3;
+
     private static GameState End(RulesContext rules, GameState s, ImmutableArray<GameEvent>.Builder events, long seq, ConditionEndReason reason)
     {
         var (ended, next) = Conditions.End(rules, s, seq, reason);
@@ -562,28 +602,30 @@ internal static class Clock
 
     // The harmful tick instances of `unit`, in seq order, but those whose tick is suppressed (M1-12b plan call 18; CO 8:
     // their countdowns and decay run on).
-    private static List<long> Ticks(RulesContext rules, GameState s, UnitId unit)
+    /// <summary>
+    /// <paramref name="unit"/>'s tick batch as a roll (M1-13a plan call 10): one flat part per harmful instance with a
+    /// tick whose tick is not suppressed (<see cref="Relations.Suppressed"/>), in seq order, each its instance's value of
+    /// its damage type, or an untyped part (M1-13a plan call 2); not a crit. Null when there is no such instance.
+    /// </summary>
+    internal static DamageRoll? TickRoll(RulesContext rules, GameState s, UnitId unit)
     {
-        var ticks = new List<long>();
+        var parts = ImmutableArray.CreateBuilder<PartRoll>();
         foreach (var e in s.Effects)
         {
             if (e.Holder == unit && e.Condition is not null)
             {
-                var (definition, _) = Conditions.Read(rules, e);
-                if (definition.Polarity == ConditionPolarity.Harmful && definition.Tick is not null
+                var (definition, state) = Conditions.Read(rules, e);
+                if (definition.Polarity == ConditionPolarity.Harmful && definition.Tick is { } tick
                     && !Relations.Suppressed(rules, s, e, SuppressPart.Tick))
                 {
-                    ticks.Add(e.Seq);
+                    var part = tick.DamageType is { } type ? new DamagePart(type, 0, 0, state.Value) : DamagePart.UntypedFlat(state.Value);
+                    parts.Add(new PartRoll(part, [], state.Value));
                 }
             }
         }
 
-        return ticks;
+        return parts.Count == 0 ? null : new DamageRoll(parts.ToImmutable(), false);
     }
-
-    // The batch stops: the run ended, the unit was removed, or the instance is gone.
-    private static bool Gone(GameState s, UnitId unit, long seq) =>
-        s.Ended is not null || s.FindUnit(unit) is null || Find(s, seq) is null;
 
     // The unit holds a live turn.
     private static bool Holds(GameState s, UnitId unit) =>

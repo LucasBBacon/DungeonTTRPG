@@ -75,6 +75,7 @@ public partial class GameController : Node3D
 
         foreach (var dir in path.Value)
         {
+            var from = _state.FindUnit(DemoLevel.Hero)?.Pos;
             var error = Submit(new MoveCommand(DemoLevel.Hero, dir));
             if (error != CommandError.None)
             {
@@ -83,7 +84,9 @@ public partial class GameController : Node3D
                 break;
             }
 
-            if (_state.Pending is not null)
+            // Out of combat a hero denied movement (Stunned, say) waits the tick out in place (MoveDenied): the rest of
+            // the path no longer starts where the hero stands, so stop here; the next click waits or walks again.
+            if (_state.Pending is not null || _state.FindUnit(DemoLevel.Hero)?.Pos == from)
             {
                 break;
             }
@@ -161,6 +164,8 @@ public partial class GameController : Node3D
                 return false;
             case TickAdvanced:
                 return false;   // the clock is not shown in M0
+            case MoveDenied:
+                return false;   // the hero waited a tick where it stands; nothing to animate
             default:
                 GD.PushWarning($"No display for event {e}");
                 return false;

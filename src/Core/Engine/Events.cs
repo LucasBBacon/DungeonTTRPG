@@ -12,6 +12,14 @@ public abstract record GameEvent;
 
 public sealed record UnitMoved(UnitId Unit, GridPos From, GridPos To) : GameEvent;
 
+/// <summary>
+/// Out of combat, <paramref name="Unit"/>'s move was refused by a condition denial (<paramref name="Reason"/>:
+/// <see cref="CommandError.MovementDenied"/> or <see cref="CommandError.MovingTowardFear"/>), so the tick passed as a
+/// wait and the unit stayed where it was (M1-13a final-review ruling F1). Emitted at the tick's step phase, in place of
+/// <see cref="UnitMoved"/>. It raises no rule event.
+/// </summary>
+public sealed record MoveDenied(UnitId Unit, CommandError Reason) : GameEvent;
+
 /// <summary>The game clock advanced to <paramref name="Tick"/>.</summary>
 public sealed record TickAdvanced(long Tick) : GameEvent;
 
@@ -93,6 +101,13 @@ public sealed record AttackRolled(UnitId Attacker, UnitId Target, AttackResult R
 /// <summary><paramref name="Target"/>'s save against an ability and its outcome.</summary>
 public sealed record SaveRolled(UnitId Target, CheckResult Result) : GameEvent;
 
+/// <summary>
+/// <paramref name="Unit"/>'s <paramref name="Save"/> failed without a draw (M1-13a plan call 5): it holds the flag
+/// <c>autoFail.&lt;save&gt;</c>. It replaces <see cref="SaveRolled"/> for that save, an ability's or a repeat save, and no
+/// own-save reaction window opens.
+/// </summary>
+public sealed record SaveAutoFailed(UnitId Unit, Save Save) : GameEvent;
+
 /// <summary>The damage dice rolled against <paramref name="Target"/>, before the ladder and the floors.</summary>
 public sealed record DamageRolled(UnitId Target, DamageRoll Roll) : GameEvent;
 
@@ -123,6 +138,19 @@ public sealed record ConditionEnded(long Seq, string ConditionId, UnitId Holder,
 /// lost turn starts in this fight, this one included.
 /// </summary>
 public sealed record TurnStartLost(UnitId Unit, int ThisFight) : GameEvent;
+
+/// <summary>
+/// <paramref name="Unit"/> stood up from prone (M1-13a plan call 1). It raises the rule event <c>unitStood</c>, whose
+/// subject is the unit that stood. Registered in M1-13a; nothing raises it until Stand (M1-13b).
+/// </summary>
+public sealed record UnitStood(UnitId Unit) : GameEvent;
+
+/// <summary>
+/// <paramref name="Unit"/> escaped the grapple <paramref name="Grappler"/> held on it (M1-13a plan call 1). It raises the
+/// rule event <c>grappleEscaped</c>, whose subject is the unit that escaped. Registered in M1-13a; nothing raises it until
+/// Escape (M1-14).
+/// </summary>
+public sealed record GrappleEscaped(UnitId Unit, UnitId Grappler) : GameEvent;
 
 /// <summary>
 /// The CO 9.2 pipeline stopped an application of <paramref name="ConditionId"/> to <paramref name="Holder"/> from

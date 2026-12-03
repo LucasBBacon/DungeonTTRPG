@@ -705,25 +705,36 @@ public static partial class Conditions
     // now), then onApply runs, then engine grants"), its events after the commit's ConditionApplied:
     // 1. a consumed transform source ends Transformed, through End (no onEnd; Steeled if it was hard-like), only when the
     //    condition applied is the transform's into: a fallback, a downgrade or a re-check change leaves it in place;
+    //    then the Incapacitated sweep (M1-13a plan call 6; IncapacitationSweep);
     // 2. on a new instance (applied fresh, or replaced under CO 6.3; not one raised in place), each onApply in data
     //    order: entry Relation, the applied instance's source, its recorded difficulty and source faction (plan call 8),
     //    the relation's duration and value, to its holder or to its source unit (skipped when that is the environment or
-    //    gone). A transform result's onApply carries a used damage event; any other shares the application's, and a
+    //    gone); a linked one (M1-13a plan call 4) is sustained by the parent instance, so it ends with it. A transform
+    //    result's onApply carries a used damage event; any other shares the application's, and a
     //    transform it makes is reported in the outcome, so Land threads it to the next condition. A pending Steeled
-    //    (F3) is carried too: the Steeled has still not been granted;
-    // 3. engine grants: none is made at the insert in M1-12b (Steeled and composure come from End; Surprised's is M1-13).
+    //    (F3) is carried to an onApply on the target only: the Steeled has still not been granted, and it is the
+    //    target's (M1-13a plan call 7: one to the source does not inherit it);
+    // 3. engine grants: none is made at the insert (Steeled and composure come from End; Surprised is granted at
+    //    combat-start step 3, in Turns.BeforeInitiative, M1-13a plan call 12).
     // The outcome's kind, value and terms stay the commit's.
     private static (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) AfterInsert(
         Pass p, (ImmutableArray<GameEvent> Events, GameState Next, ConditionOutcome Outcome, ImmutableArray<PipelineStep> Ran) committed)
     {
         var (events, s, outcome, ran) = committed;
-        var parent = Held(s, p.App.ConditionId, p.App.Target)!.Condition!;
+        var parentInstance = Held(s, p.App.ConditionId, p.App.Target)!;
+        var parent = parentInstance.Condition!;
         if (p.Transform is { } inPlay && inPlay.Consumes(p.App) && Find(s, inPlay.Source) is not null)
         {
             var (consumed, next) = End(p.Rules, s, inPlay.Source, ConditionEndReason.Transformed);
             events = events.AddRange(consumed);
             s = next;
         }
+
+        // M1-13a plan call 6: an application that made the target incapacitated ends its Hidden and Dodging and the
+        // grapples it holds, before onApply. The state before is the one stacking ran on: a refresh is not a gain.
+        var (swept, afterSweep) = IncapacitationSweep(p.Rules, p.S, s, p.App.Target);
+        events = events.AddRange(swept);
+        s = afterSweep;
 
         if (outcome.Kind is not (ConditionOutcomeKind.Applied or ConditionOutcomeKind.Replaced))
         {
@@ -758,9 +769,10 @@ public static partial class Conditions
                     Value: onApply.Value,
                     Duration: onApply.Duration,
                     RecordedDifficulty: parent.RecordedDifficulty,
+                    SustainedBy: onApply.Linked ? parentInstance.Seq : null,
                     SourceFaction: parent.SourceFaction,
                     DamageEvent: damageEvent,
-                    PendingSteeled: p.App.PendingSteeled));
+                    PendingSteeled: p.App.PendingSteeled && recipient == p.App.Target));
             events = events.AddRange(applied);
             s = after;
             used |= damageEvent is not null && child.TransformUsed;

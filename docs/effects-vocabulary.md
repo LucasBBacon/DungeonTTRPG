@@ -68,6 +68,11 @@ fails at startup with the file and field named, never in play:
 - `add`, `halve` and `zero` must name a derived number (`DerivedNumbers.Core`). `halve` or `zero` on a number whose
   rule is not `Speed` is a load error at `$.effects[i].modifiers[j].halve` (or `.zero`).
 - `rollMode` must name a roll target (`RollTargets.Core`).
+- `when` (M1-13a plan call 3) gates a condition record's `rollMode` modifier: `adjacent`, `notAdjacent`,
+  `targetIsNotSource` or `sourceInSight`, read per instance against the holder, the roll's other party and the
+  instance's source. `adjacent` is Chebyshev distance 1 between the holder and the other party; `notAdjacent` is
+  Chebyshev distance 2 or more. It is refused on any other operation, and on every modifier of a plain effect, at
+  `$.effects[i].modifiers[j].when`.
 - `flag` must have the target `unit` (`Flags.Targets`), and its flag must name a registered flag (`Flags.Core` in
   `src/Core/Effects/Registries.cs`), or it fails at `.target` or `.flag`. A flag name is registered by the step that
   reads it (section 9); a `flag` modifier naming any other name fails at load. The registered names are in
@@ -78,6 +83,10 @@ fails at startup with the file and field named, never in play:
 | Names | Read by | Meaning |
 |---|---|---|
 | `resistant.<type>`, `weak.<type>`, `immune.<type>`, for each of the ten damage types `slashing`, `piercing`, `bludgeoning`, `fire`, `cold`, `lightning`, `acid`, `psychic`, `radiant`, `necrotic` (30 names; `DamageIds` in `src/Core/Damage/DamageTypes.cs`) | M1-09 `Ladder.StepFor` | The holder's ladder step for that type (SM 8.3). |
+| `incapacitated` (`Flags.ConditionFlagNames`) | M1-13a: the CO 9.2 step-9 gain check (plan call 6); a record that implies one must deny the action and the bonus | Incapacitated (CO 18). Becoming Incapacitated ends the holder's Hidden, its Dodging and the grapples it holds, in seq order, reason `Ended`. |
+| `noReaction` | M1-13a `Reactions.Legal` | No reactions. |
+| `noOwnMovement` | M1-13a `Engine.CheckMove` | Own movement refused with `MovementDenied`, in and out of combat; forced movement still moves it. |
+| `autoFail.reflex`, `autoFail.fortitude`, `autoFail.will` | M1-13a ability saves, repeat saves and the preview | The save fails with no draw: `SaveAutoFailed` replaces `SaveRolled`, and the preview's save chance is 0. |
 
 The ladder step for a type (M1-09 plan call 6): `immune` set gives Immune, which **wins over a weakness**; else
 `resistant` and `weak` both set cancel to Normal; else `resistant` gives Resistant; else `weak` gives Weak; else
@@ -92,6 +101,25 @@ effects"), such as a skeletal trait resistant to piercing and weak to bludgeonin
 {"id": "trait.skeletal", "kind": "trait", "modifiers": [
   {"target": "unit", "flag": "resistant.piercing"}, {"target": "unit", "flag": "weak.bludgeoning"}]}
 ```
+
+### 3.2 Condition and ability terms (M1-13a)
+
+These belong to condition records (`conditions/conditions.json`, `ConditionsKind`) and ability records
+(`abilities/abilities.json`, `AbilitiesKind`), not to plain effects.
+
+| Term | Example | Meaning |
+|---|---|---|
+| Record flag `fearMovement` | `"flags": {"fearMovement": true}` | Frightened's movement rule (plan call 5): an own step that lowers the Chebyshev distance to the instance's source, while the holder can see it, is refused with `MovingTowardFear`. A suppressed instance is skipped. |
+| Modifier `when` | `{"target": "attacksAgainst", "rollMode": "advantage", "when": "adjacent"}` | A gate on a condition record's `rollMode` modifier (plan call 3): `adjacent` (Chebyshev 1 between the holder and the roll's other party), `notAdjacent` (Chebyshev 2 or more), `targetIsNotSource` (the other party is not the instance's source) or `sourceInSight` (the holder can see the source; a gone source fails it). Read per instance. With no other party (saves, skill checks) the first three do not apply. Refused on other operations, on plain effects and on any record named by an `implies` list. |
+| Ability `effects` object form | `{"condition": "cond.bleeding", "value": 4, "duration": [{"turns": 2}], "worsen": 1}` | An entry is an id string or this object (plan call 8), with at least one override. `value` and `duration` replace the record's own and are checked against the band of the side they target; `worsen` (at least 1) is the CO 6.4 raise, refused on an ability that is not limited. An ability whose effects apply both Grappled and Prone must be limited (CO 18.4). |
+| Untyped tick | `"tick": {"untyped": true}` | A tick with no damage type (plan call 2; Bleeding): it ignores the ladder (step Normal) and the layers; the out-of-combat 1-HP floor still applies. Never written with `damageType`. |
+| `onApply.linked` | `{"kind": "onApply", "apply": "cond.grappling", "to": "source", "linked": true}` | The child ends with its parent, which must be `noRefresh` (plan call 4; Grappled and Grappling). |
+| End reason `Cured` | `"reasons": ["cured"]` | A cure ended the instance (`Cures.Apply`; `Healing.Gain` applies the `heal` cure when Healed > 0). |
+| End reason `Separated` | `"reasons": ["separated"]` | The holder and its source are more than 1 square apart (Grappled, CO 18). |
+
+The tick batch (plan call 10): a unit's harmful ticks resolve as one `Harm.Deal`, one part per tick in seq order,
+capped at max(a quarter of max HP, the largest single tick) with the later ticks reduced first. The batch is one
+damage event, one `DamageDealt`; that is M1's "one concentration event". Ticks never pay riders.
 
 ## 4. Source kinds and stacking
 
@@ -224,7 +252,7 @@ A trigger reacts to a rule event (MAIN 6.4):
 
 | Key | Required | Value |
 |---|---|---|
-| `on` | yes | A registered rule-event id (section 6.4). M1-07 registers `unitMoved` (a unit finished a move; the subject is that unit); M1-10 adds `combatStarted`, `turnStarted`, `turnEnded` and `unitDied`; M1-11 adds `abilityResolved`; M1-12b adds `conditionApplied` and `conditionEnded`. |
+| `on` | yes | A registered rule-event id (section 6.4). M1-07 registers `unitMoved` (a unit finished a move; the subject is that unit); M1-10 adds `combatStarted`, `turnStarted`, `turnEnded` and `unitDied`; M1-11 adds `abilityResolved`; M1-12b adds `conditionApplied` and `conditionEnded`; M1-13a registers `unitStood` and `grappleEscaped`. |
 | `priority` | no | An integer, default 0. **Lower fires first.** |
 | `scope` | yes | `holder`: fires only when the event's subject is the effect's holder. `any`: fires for every subject. |
 | `do` | yes | A non-empty list of actions, run in order. |
@@ -306,6 +334,8 @@ its holder and `"to": "subject"` gives an effect to.
 | `unitDied` | `UnitDied` (a unit reached 0 and was removed, its effects with it) | The unit that died |
 | `unitMoved` | `UnitMoved` (a unit finished a one-square move) | The unit that moved |
 | `abilityResolved` | `AbilityResolved` (an ability use finished its last step; AB's `ownActionResolved`, for M1-20) | The unit that used the ability |
+| `unitStood` | `UnitStood` (a unit stood up from prone; registered in M1-13a, raised from M1-13b) | The unit that stood |
+| `grappleEscaped` | `GrappleEscaped` (a unit escaped a grapple; registered in M1-13a, raised from M1-14) | The unit that escaped |
 
 `unitDied` is raised after its subject has been removed, together with every effect instance it held or was the
 source of. So the dead unit's own triggers never answer it, and a trigger may not give it an effect: building the
@@ -341,7 +371,7 @@ These keys and ideas are named now so content does not invent its own, and are r
 | `diceBonus` modifier | Refused at load (`$.effects[i].modifiers[j].diceBonus`). Its fold will be "only the highest dice bonus applies to a given roll" (CO 6.7). | The first step whose content gives a dice bonus (M1-09 has dice but no rule or content that gives one) |
 | ~~Durations and clocks (turn start and end, `combatOnly`, refill tags)~~ | **Arrived in M1-12a.** Condition records (`conditions/conditions.json`, `ConditionsKind`) carry `duration` and `outOfCombat` term lists and the `combatOnly`, `sourceTied` and `combatStartEnds` flags, run on the global phase counter and the wearer clock (CO 5). M1-10 had added the turn and combat clocks and the refill tags in code (`RefillTag`: `turn`, `fight`, `rest`, `camp`, `never`). | M1-12a |
 | Instant death, save-or-die, set-HP-to-0 | No operation sets or zeroes current HP; such an operation is refused for party targets (DH 10.2). `content.DH21.PartyInstantDeath` fails if `ModifierOp` gains an unreviewed value or `maxHp` loses its floor of 1. | The step that adds such an operation, with its party refusal |
-| ~~Condition application pipeline, relations and exclusivity~~ | **Arrived in M1-12b.** An ability's `effects` and a trigger's `applyEffect` may name a condition record, which goes through the CO 9.2 pipeline (section 9, the M1-12b row). The ability `effects` object form (value, duration override, `worsen`) is M1-13's, so a routed condition lands at value 1 until then. | M1-12b; M1-13 (the object form) |
+| ~~Condition application pipeline, relations and exclusivity~~ | **Arrived in M1-12b.** An ability's `effects` and a trigger's `applyEffect` may name a condition record, which goes through the CO 9.2 pipeline (section 9, the M1-12b row). The ability `effects` object form (value, duration override, `worsen`) arrived in M1-13a (section 3.2). | M1-12b; M1-13a (the object form) |
 | Damage riders (AB 9.1) | Not in the schema. | M2 |
 | Ability costs `attack`, `onHit` and `onEvent:<id>` | Parse, but are load errors naming their step (plan call 1 of M1-11). | M1-14 (`attack`), M1-16 (`onHit`), M1-20 (`onEvent`) |
 | Save `onSuccess: half` | Refused at load until the D-22 step; ruled (D-22, [M1-11 rulings record](superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1). | M2-03 |
@@ -359,7 +389,7 @@ These keys and ideas are named now so content does not invent its own, and are r
 | M1-11 Abilities, reactions and areas | The rule event `abilityResolved` (section 6.4); an ability record's `effects` (ids in `effects/effects.json`), applied to each target still standing after damage, with the user as the source and an `EffectApplied` event each (not an `applyEffect` trigger action, whose source stays the triggering effect's holder, section 6.1); the engine events `AbilityUsed`, `AbilityCostPaid`, `TargetsLocked`, `AttackRolled`, `SaveRolled`, `DamageRolled`, `ReactionTaken`, `EffectApplied` and `AbilityResolved`. Abilities and reactions are their own content kind (`abilities/abilities.json`, `AbilitiesKind`), not `ability`-kind effects, and reactions are bonus wards, not hooks. |
 | M1-12a Conditions core, the clock | Condition records (`conditions/conditions.json`; the kind is registered, the file is M1-13's): `duration` and `outOfCombat` term lists, `intensity`, the `combatOnly`, `sourceTied`, `turnPartGroup`, `noProne` and `combatStartEnds` flags, the `engineState` tag, `tick`, and their `modifiers` and `triggers`; the phase counter and the wearer clock; the turn-start and turn-end steps, the tick and combat-start condition steps; the core conditions `cond.steeled` and `cond.unyielding`; the events `ConditionApplied`, `ConditionEnded` and `TurnStartLost` (repeat saves reuse `SaveRolled`); a suspended ability use's held events. |
 | M1-12b Conditions core, the pipeline | `condition`-kind effects and the same-number rule; `applyEffect` to `subject`; trigger order and the chain bound. Routing: an ability's `effects` and a trigger's `applyEffect` that name a condition record enter the CO 9.2 pipeline (entry points `AbilityUse` and `TriggerAction`), with `ConditionResisted {reason}`. The rule events `conditionApplied` and `conditionEnded` (section 6.4). Event-driven ends: a `charges {on}` term is spent, and a `trigger {event}` term ends the instance, on its holder's event, after that event's firings. Relations on condition records: `implies`, `onApply`, `onEnd`, `cancel`, `override`, `suppress`, `blocks` and the condition-incoming `transform` (a `transform.by.damageType` is refused at load until M2). `denies`, now enforced when an ability is paid for; the core condition `cond.composed`. |
-| M1-13 M1 conditions, forced movement | `zero` and `halve` on `speed` (Grappled, Prone); `rollMode` (Prone, Frightened, Hidden, Dodging); `flag` (Incapacitated); hooks for push, pull and shift; `unitMoved` triggers. |
+| M1-13 M1 conditions, forced movement | `zero` and `halve` on `speed` (Grappled, Prone); `rollMode` (Prone, Frightened, Hidden, Dodging) with `when` gates; the condition flags `incapacitated`, `noReaction`, `noOwnMovement` and `autoFail.*` (section 3.1) and the record flag `fearMovement`; the ability `effects` object form, the untyped tick, `onApply.linked` and the end reasons `Cured` and `Separated` (section 3.2); the rule events `unitStood` and `grappleEscaped` (section 6.4; raised from M1-13b and M1-14); hooks for push, pull and shift; `unitMoved` triggers. |
 | M1-14 Universal and skill actions | `rollMode` from Help; `flag` from Dodge and Hide; `unitMoved` with `scope: any` for opportunity attacks. |
 | M1-15 Items and inventory | `item`-kind effects; numbers that must read without conditions (capacity reads Strength without conditions). |
 | M1-16 Weapons and attacks | `gear`-kind effects; `rollMode` (ranged in melee), folded by D-15 for Overlap and Vex; hooks for verbs (Push, Topple, Cleave ...). |

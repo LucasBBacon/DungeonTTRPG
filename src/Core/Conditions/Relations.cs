@@ -127,10 +127,11 @@ public abstract record Relation : ICanonical
         string? by = null;
         string? fallback = null;
         bool consumes = false;
+        bool linked = false;
         switch (this)
         {
             case OnApply r:
-                (apply, to, duration, value) = (r.Apply, r.To, r.Duration ?? duration, r.Value);
+                (apply, to, duration, value, linked) = (r.Apply, r.To, r.Duration ?? duration, r.Value, r.Linked);
                 break;
             case OnEnd r:
                 (apply, duration, value, reasons, except) = (r.Apply, r.Duration ?? duration, r.Value, r.Reasons, r.Except);
@@ -152,7 +153,7 @@ public abstract record Relation : ICanonical
                 break;
         }
 
-        w.BeginRecord(12);
+        w.BeginRecord(13);
         w.Enum(0, Kind);
         w.OptionalString(1, apply);
         w.Enum(2, to);
@@ -165,14 +166,17 @@ public abstract record Relation : ICanonical
         w.OptionalString(9, by);
         w.OptionalString(10, fallback);
         w.Bool(11, consumes);
+        w.Bool(12, linked);
         w.EndRecord();
     }
 
     /// <summary>
     /// <c>onApply</c>: gaining the condition applies <paramref name="Apply"/> to <paramref name="To"/>, with an optional
-    /// duration override and value.
+    /// duration override and value. <paramref name="Linked"/> (M1-13a plan call 4) sustains the applied instance by the
+    /// parent's (<see cref="ConditionState.SustainedBy"/>), so it ends with the parent through the sustained cascade; the
+    /// applied record is beneficial with no duration terms, and the parent is <c>noRefresh</c>.
     /// </summary>
-    public sealed record OnApply(string Apply, RelationTo To, ImmutableArray<DurationTerm>? Duration, int? Value) : Relation
+    public sealed record OnApply(string Apply, RelationTo To, ImmutableArray<DurationTerm>? Duration, int? Value, bool Linked = false) : Relation
     {
         /// <inheritdoc />
         public override RelationKind Kind => RelationKind.OnApply;

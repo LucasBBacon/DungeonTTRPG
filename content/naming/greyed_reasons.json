@@ -13,6 +13,7 @@
     {"id": "InvalidTarget", "doc": "ab"},
     {"id": "OutOfRange", "doc": "ab"},
     {"id": "NoLineOfSight", "doc": "ab"},
+    {"id": "TargetHidden", "doc": "ab"},
     {"id": "NotInCombat", "doc": "ab"},
     {"id": "NotAReaction", "doc": "ab"},
     {"id": "AskMeIsPartyOnly", "doc": "ab"},

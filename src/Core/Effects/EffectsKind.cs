@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using static Dungeon.Core.Content.ContentJson;
 
@@ -39,7 +40,7 @@ public sealed class EffectsKind : ContentKind
                 file.Name,
                 Id(file, Member(at, "id"), e.Id).Value,
                 ParseLowerEnum<EffectSourceKind>(file, Member(at, "kind"), e.Kind),
-                Modifiers(file, Member(at, "modifiers"), e.Modifiers),
+                Modifiers(file, Member(at, "modifiers"), e.Modifiers, gated: false),
                 Triggers(file, Member(at, "triggers"), e.Triggers)));
         }
 
@@ -78,8 +79,13 @@ public sealed class EffectsKind : ContentKind
         || set.Find<Dungeon.Core.Conditions.ConditionDefinition>(id) is not null
         || Dungeon.Core.Conditions.Conditions.IsCoreId(id);
 
-    /// <summary>The modifiers at <paramref name="field"/>, in file order; shared with the condition records (M1-12a plan call 4).</summary>
-    internal static ImmutableArray<Modifier> Modifiers(ContentFile file, string field, ModifierDto?[]? items)
+    /// <summary>
+    /// The modifiers at <paramref name="field"/>, in file order; shared with the condition records (M1-12a plan call 4).
+    /// <paramref name="gated"/> is true for a condition record, whose roll-mode modifiers may carry a <c>when</c> gate
+    /// (M1-13a plan call 3): <c>adjacent</c>, <c>notAdjacent</c>, <c>targetIsNotSource</c> or <c>sourceInSight</c>. A
+    /// <c>when</c> on a plain effect, or on a condition modifier of any other operation, is refused at its path.
+    /// </summary>
+    internal static ImmutableArray<Modifier> Modifiers(ContentFile file, string field, ModifierDto?[]? items, bool gated)
     {
         if (items is null)
         {
@@ -106,17 +112,32 @@ public sealed class EffectsKind : ContentKind
                     file.Name, at, $"a modifier has exactly one of add, halve, zero, rollMode and flag; this one has {ops}.");
             }
 
-            result.Add(m switch
+            var modifier = m switch
             {
                 { Add: { } add } => new Modifier(target, ModifierOp.Add, add, RollMode.Normal, null),
                 { Halve: { } halve } => new Modifier(target, True(file, Member(at, "halve"), halve, ModifierOp.Halve), 0, RollMode.Normal, null),
                 { Zero: { } zero } => new Modifier(target, True(file, Member(at, "zero"), zero, ModifierOp.Zero), 0, RollMode.Normal, null),
                 { RollMode: { } mode } => new Modifier(target, ModifierOp.RollMode, 0, GivenMode(file, Member(at, "rollMode"), mode), null),
                 _ => new Modifier(target, ModifierOp.Flag, 0, RollMode.Normal, RuleString(file, Member(at, "flag"), m.Flag)),
-            });
+            };
+            result.Add(m.When is null ? modifier : modifier with { When = When(file, Member(at, "when"), m.When, modifier.Op, gated) });
         }
 
         return result.MoveToImmutable();
+    }
+
+    // A when gate (M1-13a plan call 3): on a condition record's roll-mode modifier only.
+    private static ModifierWhen When(ContentFile file, string field, string text, ModifierOp op, bool gated)
+    {
+        if (!gated)
+        {
+            throw new ContentLoadException(
+                file.Name, field, "when gates a condition's roll-mode modifier; a plain effect's modifiers are never gated.");
+        }
+
+        return op == ModifierOp.RollMode
+            ? ParseLowerEnum<ModifierWhen>(file, field, text)
+            : throw new ContentLoadException(file.Name, field, "when gates a roll-mode modifier only.");
     }
 
     // halve and zero carry no amount: the key is written with the value true.
@@ -225,6 +246,7 @@ public sealed class EffectsKind : ContentKind
         [JsonPropertyName("zero")] public bool? Zero { get; set; }
         [JsonPropertyName("rollMode")] public string? RollMode { get; set; }
         [JsonPropertyName("flag")] public string? Flag { get; set; }
+        [JsonPropertyName("when")] public string? When { get; set; }
 
         // Reserved: any value, null included, is refused, so the key is captured whatever it holds.
         [JsonPropertyName("diceBonus")] public JsonElement DiceBonus { get; set; }

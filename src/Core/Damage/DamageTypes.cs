@@ -110,6 +110,13 @@ public sealed record TrapSource(string TrapId, Detection DetectionAtFire);
 /// dice of <paramref name="Sides"/> sides plus a signed <paramref name="Flat"/> amount. <c>Dice</c> must be at least 0,
 /// and <c>Sides</c> at least 1 when <c>Dice</c> is above 0; the damage function refuses a part that breaks this,
 /// naming its index. <paramref name="Trap"/> names the trap the part comes from, or null (M1-10 plan call 10). M1 parts
-/// carry no rider (AB 9.1; M1-09 plan call 9).
+/// carry no rider (AB 9.1; M1-09 plan call 9). <paramref name="Untyped"/> marks the untyped form (M1-13a plan call 2),
+/// built by <see cref="UntypedFlat"/> for an untyped tick: the damage function sends it past the ladder at
+/// <see cref="LadderStep.Normal"/>, so no resistance, weakness or immunity touches it, and its <paramref name="Type"/> is
+/// unused.
 /// </summary>
-public readonly record struct DamagePart(DamageType Type, int Dice, int Sides, int Flat, TrapSource? Trap = null);
+public readonly record struct DamagePart(DamageType Type, int Dice, int Sides, int Flat, TrapSource? Trap = null, bool Untyped = false)
+{
+    /// <summary>An untyped part of <paramref name="flat"/> damage and no dice (CO 18's Bleeding: "N untyped damage").</summary>
+    public static DamagePart UntypedFlat(int flat) => new(default, 0, 0, flat, null, Untyped: true);
+}

@@ -26,11 +26,82 @@ public static partial class Conditions
     /// <summary>Composure's fixed id (CO 7.2; M1-12b plan call 15).</summary>
     public const string ComposedId = "cond.composed";
 
+    /// <summary>
+    /// Surprised's fixed id (CO 18; M1-13a plan call 12): combat start's step 3 grants it (<see cref="Surprise"/>).
+    /// </summary>
+    public const string SurprisedId = "cond.surprised";
+
     /// <summary>The <c>boss.downgrade</c> that says an Unyielding holder resists the condition outright (CO 12.3).</summary>
     public const string NoDowngrade = "none";
 
     /// <summary>The tag of an engine-granted state such as Surprised (CO 18.2): it grants Steeled when it ends (CO 7.2).</summary>
     public const string EngineStateTag = "engineState";
+
+    /// <summary>The prefix of a damage-type cure, <c>damageType:&lt;type&gt;</c>, such as <c>damageType:cold</c> (CO 8).</summary>
+    public const string DamageTypeCurePrefix = "damageType:";
+
+    /// <summary>
+    /// The tag registry, ordinal (CO 12.1; M1-13a plan call 1): <c>mind, fear, sleep, restraint, sight, sound, goad, prone,
+    /// petrify, poison, bleed, disease, agency, morale, dot, awareness, lingering, wet</c>, plus <see cref="EngineStateTag"/>.
+    /// A condition record's <c>tags</c> name only these.
+    /// </summary>
+    public static ImmutableArray<string> Tags { get; } =
+    [
+        "agency", "awareness", "bleed", "disease", "dot", EngineStateTag, "fear", "goad", "lingering", "mind", "morale",
+        "petrify", "poison", "prone", "restraint", "sight", "sleep", "sound", "wet",
+    ];
+
+    /// <summary>
+    /// The cure vocabulary, ordinal (CO 8; M1-13a plan call 1): <c>heal, treat, rally, escape, stand, shakeOff, damage,
+    /// tonic, cleanse, bossShed</c>. A record's <c>cures</c> and <c>cureImmune</c> name only these and
+    /// <c>damageType:&lt;type&gt;</c> for a known damage type (<see cref="IsCure"/>).
+    /// </summary>
+    public static ImmutableArray<string> CureIds { get; } =
+        ["bossShed", "cleanse", "damage", "escape", "heal", "rally", "shakeOff", "stand", "tonic", "treat"];
+
+    /// <summary>True if <paramref name="tag"/> is a registered tag (<see cref="Tags"/>), compared ordinally.</summary>
+    public static bool IsTag(string tag) => Named(Tags, tag);
+
+    /// <summary>
+    /// True if <paramref name="cure"/> is in <see cref="CureIds"/>, or is <see cref="DamageTypeCurePrefix"/> followed by a
+    /// damage type's content id (<see cref="Dungeon.Core.Damage.DamageIds.Of"/>, such as <c>cold</c>), compared ordinally.
+    /// </summary>
+    public static bool IsCure(string cure)
+    {
+        if (Named(CureIds, cure))
+        {
+            return true;
+        }
+
+        if (!cure.StartsWith(DamageTypeCurePrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string type = cure.Substring(DamageTypeCurePrefix.Length);
+        foreach (var t in Enum.GetValues<Dungeon.Core.Damage.DamageType>())
+        {
+            if (string.Equals(Dungeon.Core.Damage.DamageIds.Of(t), type, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Named(ImmutableArray<string> table, string id)
+    {
+        for (int i = 0; i < table.Length; i++)
+        {
+            if (string.Equals(table[i], id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>The file name the core definitions carry.</summary>
     public const string CoreFile = "core/conditions";
@@ -410,23 +481,104 @@ public static partial class Conditions
     }
 
     /// <summary>
+    /// Combat start's step 3, surprise (M1-13a plan call 12; M1-10 rulings record 5, step 3; CO 18): each unit of
+    /// <paramref name="surprised"/> (default: none) in ascending id order, once, skipping any not in the state, is either
+    /// resisted (<see cref="ConditionResisted"/>, <see cref="ConditionResistReason.AlreadyControlled"/>, from itself)
+    /// when it already holds control (<see cref="Guards.HoldsControl"/>), or given <see cref="SurprisedId"/> through the
+    /// pipeline (<see cref="ConditionEntry.EngineGrant"/>, from itself). The grants run outside any own-turn window (the
+    /// clock's step is <see cref="ClockStep.None"/> while they run and restored after), so none is own-turn. It draws
+    /// nothing and advances no phase. The messages are returned to be held, as step 2's are, each with its sort key for
+    /// <see cref="SortHeld(ImmutableArray{HeldEntry})"/>: a <see cref="ConditionResisted"/> is keyed by its holder and the
+    /// next effect seq at its emission, so it sorts where its grant would have; the pipeline's messages carry their own
+    /// seqs. Throws <see cref="InvalidOperationException"/> when the set names a unit and the rules hold no
+    /// <see cref="SurprisedId"/> record (a content error).
+    /// </summary>
+    internal static (ImmutableArray<HeldEntry> Held, GameState Next) Surprise(
+        RulesContext rules, GameState s, ImmutableArray<UnitId> surprised)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (surprised.IsDefaultOrEmpty)
+        {
+            return (ImmutableArray<HeldEntry>.Empty, s);
+        }
+
+        if (rules.FindCondition(SurprisedId) is null)
+        {
+            throw new InvalidOperationException($"Surprise needs a {SurprisedId} condition record, and the rules hold none.");
+        }
+
+        var units = new List<UnitId>(surprised);
+        units.Sort(SurpriseOrder.Instance);
+        var held = ImmutableArray.CreateBuilder<HeldEntry>();
+        var step = s.Step;
+        s = s with { Step = ClockStep.None };
+        for (int i = 0; i < units.Count; i++)
+        {
+            var unit = units[i];
+            if ((i > 0 && units[i - 1] == unit) || s.FindUnit(unit) is null)
+            {
+                continue;
+            }
+
+            if (Guards.HoldsControl(rules, s, unit))
+            {
+                held.Add(new HeldEntry(
+                    new ConditionResisted(SurprisedId, unit, new EffectSource(unit), ConditionResistReason.AlreadyControlled),
+                    s.NextEffectSeq));
+                continue;
+            }
+
+            var (events, next, _, _) = Run(rules, s, new ConditionApplication(SurprisedId, unit, new EffectSource(unit), ConditionEntry.EngineGrant));
+            foreach (var e in events)
+            {
+                held.Add(new HeldEntry(e));
+            }
+
+            s = next;
+        }
+
+        return (held.ToImmutable(), s with { Step = step });
+    }
+
+    /// <summary>
+    /// One held combat-start message and its sort seq (M1-13a plan call 12): null for a <see cref="ConditionEnded"/> or
+    /// <see cref="ConditionApplied"/>, which carry their own; required for a <see cref="ConditionResisted"/>.
+    /// </summary>
+    internal readonly record struct HeldEntry(GameEvent Message, long? Seq = null);
+
+    /// <summary>
     /// Combat start's held condition messages in their CO 5.5 order (plan call 14; M1-10 rulings record 5, step 7):
     /// listed by holder, by unit id, then in the order the conditions were applied (the seq of the instance each message
     /// is about), then in emission order. Throws <see cref="ArgumentException"/> for a message that is not a
-    /// <see cref="ConditionEnded"/> or <see cref="ConditionApplied"/>.
+    /// <see cref="ConditionEnded"/> or <see cref="ConditionApplied"/> (a keyed <see cref="ConditionResisted"/> goes
+    /// through <see cref="SortHeld(ImmutableArray{HeldEntry})"/>).
     /// </summary>
-    internal static ImmutableArray<GameEvent> SortHeld(ImmutableArray<GameEvent> held)
+    internal static ImmutableArray<GameEvent> SortHeld(ImmutableArray<GameEvent> held) =>
+        SortHeld([.. held.Select(e => new HeldEntry(e))]);
+
+    /// <summary>
+    /// <see cref="SortHeld(ImmutableArray{GameEvent})"/> over keyed messages (M1-13a plan call 12): a
+    /// <see cref="ConditionResisted"/> sorts by its holder and its entry's seq (the next effect seq when it was emitted).
+    /// An entry's seq, when given, overrides the message's own. Throws <see cref="ArgumentException"/> for a message
+    /// that is not a <see cref="ConditionEnded"/>, <see cref="ConditionApplied"/> or <see cref="ConditionResisted"/>, or
+    /// for a <see cref="ConditionResisted"/> with no seq.
+    /// </summary>
+    internal static ImmutableArray<GameEvent> SortHeld(ImmutableArray<HeldEntry> held)
     {
         var keyed = new List<HeldMessage>(held.Length);
         for (int i = 0; i < held.Length; i++)
         {
-            var (holder, seq) = held[i] switch
+            var message = held[i].Message;
+            var (holder, seq) = message switch
             {
-                ConditionEnded e => (e.Holder, e.Seq),
-                ConditionApplied a => (a.Holder, a.Seq),
-                _ => throw new ArgumentException($"{held[i].GetType().Name} is not a held condition message.", nameof(held)),
+                ConditionEnded e => (e.Holder, held[i].Seq ?? e.Seq),
+                ConditionApplied a => (a.Holder, held[i].Seq ?? a.Seq),
+                ConditionResisted r when held[i].Seq is { } key => (r.Holder, key),
+                ConditionResisted => throw new ArgumentException("A held ConditionResisted needs its seq key.", nameof(held)),
+                _ => throw new ArgumentException($"{message.GetType().Name} is not a held condition message.", nameof(held)),
             };
-            keyed.Add(new HeldMessage(holder.Value, seq, i, held[i]));
+            keyed.Add(new HeldMessage(holder.Value, seq, i, message));
         }
 
         keyed.Sort(HeldOrder.Instance);
@@ -499,6 +651,15 @@ public static partial class Conditions
         }
 
         return null;
+    }
+
+    // Ascending unit id: total, since a UnitId is its id.
+    [TotalComparer]
+    private sealed class SurpriseOrder : IComparer<UnitId>
+    {
+        public static readonly SurpriseOrder Instance = new();
+
+        public int Compare(UnitId x, UnitId y) => x.Value.CompareTo(y.Value);
     }
 
     // One held message with its sort key: holder id, the seq it is about, its emission index.

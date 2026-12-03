@@ -6,6 +6,8 @@ using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
 
+using CoreConditions = Dungeon.Core.Conditions.Conditions;
+
 /// <summary>
 /// A unit's policy override for one of its reactions (AB 7.3: "Policies are set per unit, per reaction, and last for the
 /// run"; M1-11 plan call 13). A unit's settings are held sorted by <see cref="AbilityId"/> in ordinal order, each once.
@@ -41,8 +43,8 @@ public static class Reactions
     /// The window for <paramref name="trigger"/> on <paramref name="defender"/>, opened after the d20 is drawn and before
     /// the outcome is decided (plan calls 10 to 12). Candidates are the abilities the defender holds that are reactions
     /// with that trigger, in ability-id order, starting after <paramref name="after"/> when it is given (the candidate an
-    /// "ask me" answer declined). Each is checked for legality first: the reaction unused this turn, and its pool, if
-    /// any, spendable (<see cref="Pools.CheckSpend"/>: enough left, and the camp rule); an illegal candidate is skipped,
+    /// "ask me" answer declined). Each is checked for legality first: the reaction unused this turn, no held effect
+    /// setting <c>noReaction</c> (M1-13a plan call 5), and its pool, if any, spendable (<see cref="Pools.CheckSpend"/>: enough left, and the camp rule); an illegal candidate is skipped,
     /// not judged and not spent. A legal one on <c>askMe</c> (a party unit's only; AB 7.3) stops the walk and is returned
     /// as <c>Ask</c>, with the state and setup untouched: the caller suspends the use on it. Otherwise it fires by its
     /// policy (<see cref="Mode"/>): <c>always</c>; <c>never</c> does not; <c>whilePoolAtLeastHalf</c> while the pool's
@@ -134,9 +136,11 @@ public static class Reactions
         return (WithBonus(setup, trigger, spec.Bonus), s);
     }
 
-    // AB 7.3 and armour 10.4: the reaction unused, and its pool spendable under the camp rule.
+    // AB 7.3 and armour 10.4: the reaction unused, and its pool spendable under the camp rule; and M1-13a plan call 5:
+    // no held effect sets noReaction.
     private static bool Legal(RulesContext rules, GameState s, Unit holder, AbilityDefinition ability) =>
         !holder.Budget.ReactionUsed
+        && !CoreConditions.HasFlag(rules, s, holder.Id, CoreConditions.NoReactionFlag)
         && (ability.Pool is not { } pool || Pools.CheckSpend(rules, s, holder.Id, pool.PoolId, pool.Count) == CommandError.None);
 
     private static bool Fires(

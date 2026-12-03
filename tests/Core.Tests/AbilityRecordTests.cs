@@ -50,7 +50,7 @@ public class AbilityRecordTests
                 new DamagePart(DamageType.Acid, 1, 4, 0),
             ],
             a.Damage.ToArray());
-        Assert.Equal<string>(["test.fx"], a.Effects.ToArray());
+        Assert.Equal<AbilityEffect>([new("test.fx")], a.Effects.ToArray());
         Assert.Null(a.Reaction);
     }
 

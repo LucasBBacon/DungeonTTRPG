@@ -38,6 +38,9 @@ public sealed class RulesContext
     private readonly ImmutableArray<PoolDefinition> _pools;
     private readonly ImmutableArray<AbilityDefinition> _abilities;
 
+    // The ids any condition's implies names, ordinal, each once (M1-13a plan call 5: implied-only records).
+    private readonly ImmutableArray<string> _implied;
+
     private RulesContext(
         ImmutableArray<EffectDefinition> definitions,
         ImmutableArray<ConditionDefinition> conditions,
@@ -59,6 +62,7 @@ public sealed class RulesContext
         Hooks = hooks;
         _pools = pools;
         _abilities = abilities;
+        _implied = ImpliedIds(conditions);
     }
 
     /// <summary>
@@ -106,7 +110,11 @@ public sealed class RulesContext
     /// engine grant; a one-sided <c>cancel</c>; a <c>suppress</c> of Steeled, Unyielding, composure or an
     /// <c>engineState</c> record, or two records suppressing each other; an <c>onApply</c> or <c>onEnd</c> applying a
     /// hard condition, closing a cycle, or with a duration override outside the applied condition's band or a value
-    /// outside its intensity.
+    /// outside its intensity. Incapacitation (M1-13a plan calls 5 and 7): a record implying one that sets the
+    /// <c>incapacitated</c> flag that does not deny both the action and the bonus action; a record named by any
+    /// <c>implies</c> named by an ability's <c>effects</c>, a trigger's <c>applyEffect</c>, an <c>onApply</c>,
+    /// <c>onEnd</c> or <c>transform</c>, a <c>boss.downgrade</c> or a staged <c>then</c>, or carrying a <c>when</c> gate on
+    /// a modifier; and <c>cond.grappling</c> named anywhere but in an <c>onApply</c> of <c>cond.grappled</c>.
     /// </summary>
     public static RulesContext Create(
         ContentSet content,
@@ -275,13 +283,20 @@ public sealed class RulesContext
                 ability.File, bad.Part < 0 ? damage : Member(Item(damage, bad.Part), bad.Field), bad.Problem);
         }
 
+        bool limited = IsLimited(ability);
         for (int e = 0; e < ability.Effects.Length; e++)
         {
-            string id = ability.Effects[e];
+            var effect = ability.Effects[e] ?? throw new ContentLoadException(ability.File, Item(Member(at, "effects"), e), "the entry is null.");
+            string id = effect.Id;
             string field = Item(Member(at, "effects"), e);
             if (EngineGrants.Contains(id))
             {
                 throw new ContentLoadException(ability.File, field, EngineGrantOnly(id));
+            }
+
+            if (Restricted(id) is { } restricted)
+            {
+                throw new ContentLoadException(ability.File, field, restricted);
             }
 
             if (Find(_definitions, id, d => d.Id) is null)
@@ -289,16 +304,100 @@ public sealed class RulesContext
                 throw new ContentLoadException(ability.File, field, $"\"{id}\" names no effect.");
             }
 
+            var condition = FindCondition(id);
+
             // CO 7.1: no hard condition from an at-will or a reaction. M1-23's cooldowns widen "limited" later.
-            if (FindCondition(id) is { IsHard: true } && (ability.Kind == AbilityKind.Reaction || !SpendsLimitedPool(ability)))
+            if (condition is { IsHard: true } && !limited)
             {
                 throw new ContentLoadException(
                     ability.File,
                     field,
                     $"\"{id}\" is a hard condition; it comes only from an ability that spends a limited pool, never from an at-will or a reaction (CO 7.1).");
             }
+
+            if (CheckEffectOverrides(ability, effect, condition, limited, field) is { } overrideProblem)
+            {
+                throw new ContentLoadException(ability.File, overrideProblem.Field, overrideProblem.Message);
+            }
+        }
+
+        // CO 18.4: Grappled with Prone in one ability is limited ("on cooldown" once M1-23 builds cooldowns).
+        if (!limited && Applies(ability, CoreConditions.GrappledId) && Applies(ability, CoreConditions.ProneId))
+        {
+            throw new ContentLoadException(
+                ability.File,
+                Member(at, "effects"),
+                $"an ability applying both \"{CoreConditions.GrappledId}\" and \"{CoreConditions.ProneId}\" is limited: it spends a limited pool and is no reaction (CO 18.4).");
         }
     }
+
+    // M1-13a plan call 8 (CO 20.1): an entry's overrides. Only a condition takes them; the value is within its intensity,
+    // the duration within its band (enemy-facing here: an ability is held by either side, so the party-facing band is
+    // the PartyFacing guard's at insert, as for a relation's override), and a worsen only on a limited ability.
+    private ConditionProblem? CheckEffectOverrides(
+        AbilityDefinition ability, AbilityEffect effect, ConditionDefinition? condition, bool limited, string field)
+    {
+        if (!effect.HasOverrides)
+        {
+            return null;
+        }
+
+        if (condition is null)
+        {
+            return new(
+                Member(field, "condition"),
+                $"\"{effect.Id}\" names no condition; an entry with a value, a duration or a worsen applies a condition (M1-13a plan call 8).");
+        }
+
+        if (effect.Value is { } v && CoreConditions.ValueProblem(condition, v) is { } valueProblem)
+        {
+            return new(Member(field, "value"), valueProblem);
+        }
+
+        if (effect.Duration is { } terms)
+        {
+            string durationAt = Member(field, "duration");
+            if (terms.IsDefaultOrEmpty)
+            {
+                return new(durationAt, "a duration override has at least one term; leave it out for the record's own.");
+            }
+
+            if (CoreConditions.OverrideProblem(this, condition, terms, durationAt, partyFacing: false) is { } band)
+            {
+                return band;
+            }
+        }
+
+        if (effect.Worsen < 0)
+        {
+            return new(Member(field, "worsen"), $"worsen is at least 1, or left out; {effect.Worsen} was given.");
+        }
+
+        return effect.Worsen > 0 && !limited
+            ? new(
+                Member(field, "worsen"),
+                $"\"{ability.Id}\" is not limited; worsen comes only from an ability that spends a limited pool and is no reaction (CO 20.1).")
+            : null;
+    }
+
+    // Whether any of the ability's entries names `id`.
+    private static bool Applies(AbilityDefinition ability, string id)
+    {
+        foreach (var effect in ability.Effects)
+        {
+            if (string.Equals(effect.Id, id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // "Limited" for CO 7.1, CO 18.4 and CO 20.1's worsen: a spend of a pool that does not refill every turn, and no
+    // reaction. M1-23's cooldowns widen it.
+    private bool IsLimited(AbilityDefinition ability) =>
+        ability.Kind != AbilityKind.Reaction && SpendsLimitedPool(ability);
 
     // A pool spend whose pool does not refill every turn.
     private bool SpendsLimitedPool(AbilityDefinition ability) =>
@@ -314,7 +413,9 @@ public sealed class RulesContext
             ?? CheckTermEvents(condition.OutOfCombat, Member(at, "outOfCombat"))
             ?? CheckDowngrade(condition, at)
             ?? CheckImplies(condition, at)
-            ?? CheckRelations(condition, at);
+            ?? CheckRelations(condition, at)
+            ?? CheckImpliedOnly(condition, at)
+            ?? CheckGrappling(condition, at);
         if (broken is { } problem)
         {
             throw new ContentLoadException(condition.File, problem.Field, problem.Message);
@@ -342,9 +443,153 @@ public sealed class RulesContext
             {
                 return new(field, $"\"{id}\" implies conditions itself; implies is depth 1 (plan call 17).");
             }
+
+            // M1-13a plan call 5: the denial of a turn part is the record's own (CO 7.1 reads held records), so one that
+            // implies an incapacitated record denies the action and the bonus itself.
+            if (CoreConditions.SetsFlag(implied, CoreConditions.IncapacitatedFlag) && !(condition.Denies.Action && condition.Denies.Bonus))
+            {
+                return new(
+                    Member(at, "denies"),
+                    $"\"{condition.Id}\" implies \"{id}\", which sets incapacitated, so it must deny the action and the bonus action itself (M1-13a plan call 5).");
+            }
         }
 
         return null;
+    }
+
+    // M1-13a plan call 5 (CO 18: "Sources: implies only"): a record named by an implies is applied by no relation, no
+    // downgrade and no staged then (abilities and triggers are refused in ValidateAbility and ValidateDefinition); and its
+    // modifiers carry no when gate, which would be ambiguous under the first-implier dedupe (the Task 2 review).
+    private ConditionProblem? CheckImpliedOnly(ConditionDefinition condition, string at)
+    {
+        if (IsImplied(condition.Id))
+        {
+            for (int j = 0; j < condition.Modifiers.Length; j++)
+            {
+                if (condition.Modifiers[j].When is not null)
+                {
+                    return new(
+                        Member(Item(Member(at, "modifiers"), j), "when"),
+                        $"\"{condition.Id}\" is named by an implies; its modifiers take no when gate, which the first implier would decide (M1-13a plan call 5).");
+                }
+            }
+        }
+
+        for (int j = 0; j < condition.Relations.Length; j++)
+        {
+            string field = Item(Member(at, "relations"), j);
+            var (id, path) = condition.Relations[j] switch
+            {
+                Relation.OnApply r => (r.Apply, Member(field, "apply")),
+                Relation.OnEnd r => (r.Apply, Member(field, "apply")),
+                Relation.Transform r when IsImplied(r.Into) => (r.Into, Member(field, "into")),
+                Relation.Transform r => (r.Fallback, Member(field, "fallback")),
+                _ => ((string?)null, string.Empty),
+            };
+            if (id is not null && IsImplied(id))
+            {
+                return new(path, ImpliedOnly(id));
+            }
+        }
+
+        if (condition.Downgrade is { } downgrade && IsImplied(downgrade))
+        {
+            return new(Member(Member(at, "boss"), "downgrade"), ImpliedOnly(downgrade));
+        }
+
+        return CheckStagedThen(condition.Duration, Member(at, "duration"), IsImplied, ImpliedOnly);
+    }
+
+    // M1-13a plan call 7: cond.grappling is named only in an onApply of cond.grappled. No implies, relation, downgrade or
+    // staged then of any record names it otherwise (abilities and triggers are refused in ValidateAbility and
+    // ValidateDefinition).
+    private static ConditionProblem? CheckGrappling(ConditionDefinition condition, string at)
+    {
+        for (int k = 0; k < condition.Implies.Length; k++)
+        {
+            if (IsGrappling(condition.Implies[k]))
+            {
+                return new(Item(Member(at, "implies"), k), GrapplingOnly);
+            }
+        }
+
+        bool grappled = string.Equals(condition.Id, CoreConditions.GrappledId, StringComparison.Ordinal);
+        for (int j = 0; j < condition.Relations.Length; j++)
+        {
+            string field = Item(Member(at, "relations"), j);
+            string? path = condition.Relations[j] switch
+            {
+                Relation.OnApply r when IsGrappling(r.Apply) && !grappled => Member(field, "apply"),
+                Relation.OnEnd r when IsGrappling(r.Apply) => Member(field, "apply"),
+                Relation.Cancel r when IsGrappling(r.With) => Member(field, "with"),
+                Relation.Override { Target.Condition: { } c } when IsGrappling(c) => Member(Member(field, "target"), "condition"),
+                Relation.Blocks { Target.Condition: { } c } when IsGrappling(c) => Member(Member(field, "target"), "condition"),
+                Relation.Suppress { Target.Condition: { } c } when IsGrappling(c) => Member(Member(field, "target"), "condition"),
+                Relation.Transform r when IsGrappling(r.By) => Member(Member(field, "by"), "condition"),
+                Relation.Transform r when IsGrappling(r.Into) => Member(field, "into"),
+                Relation.Transform r when IsGrappling(r.Fallback) => Member(field, "fallback"),
+                _ => null,
+            };
+            if (path is not null)
+            {
+                return new(path, GrapplingOnly);
+            }
+        }
+
+        if (condition.Downgrade is { } downgrade && IsGrappling(downgrade))
+        {
+            return new(Member(Member(at, "boss"), "downgrade"), GrapplingOnly);
+        }
+
+        return CheckStagedThen(condition.Duration, Member(at, "duration"), IsGrappling, _ => GrapplingOnly);
+    }
+
+    // The first staged term of `terms` (a charges fallback included) whose then `refused` refuses, at its path.
+    private static ConditionProblem? CheckStagedThen(
+        ImmutableArray<DurationTerm> terms, string at, Func<string, bool> refused, Func<string, string> message)
+    {
+        for (int k = 0; k < terms.Length; k++)
+        {
+            var (term, termAt) = terms[k] is DurationTerm.Charges c
+                ? (c.Fallback, Member(Member(Item(at, k), "charges"), "fallback"))
+                : (terms[k], Item(at, k));
+            if (term is DurationTerm.Staged { Then: { } then } && refused(then))
+            {
+                return new(Member(Member(termAt, "staged"), "then"), message(then));
+            }
+        }
+
+        return null;
+    }
+
+    private const string GrapplingOnly =
+        $"\"{CoreConditions.GrapplingId}\" is named only in an onApply of \"{CoreConditions.GrappledId}\", which links it (M1-13a plan call 7).";
+
+    private static bool IsGrappling(string id) => string.Equals(id, CoreConditions.GrapplingId, StringComparison.Ordinal);
+
+    private bool IsImplied(string id) => Contains(_implied, id);
+
+    private static string ImpliedOnly(string id) =>
+        $"\"{id}\" is named by an implies; such a record comes from implies only and is never applied (M1-13a plan call 5).";
+
+    // Why an ability's effects or a trigger's applyEffect may not name `id` (M1-13a plan calls 5 and 7), or null.
+    private string? Restricted(string id) =>
+        IsImplied(id) ? ImpliedOnly(id) : IsGrappling(id) ? GrapplingOnly : null;
+
+    // Every id a condition's implies names, ordinal, each once.
+    private static ImmutableArray<string> ImpliedIds(ImmutableArray<ConditionDefinition> conditions)
+    {
+        var ids = conditions.SelectMany(c => c.Implies.IsDefault ? [] : c.Implies).OrderBy(id => id, StringComparer.Ordinal).ToList();
+        var unique = ImmutableArray.CreateBuilder<string>(ids.Count);
+        foreach (string id in ids)
+        {
+            if (unique.Count == 0 || !string.Equals(unique[^1], id, StringComparison.Ordinal))
+            {
+                unique.Add(id);
+            }
+        }
+
+        return unique.ToImmutable();
     }
 
     // M1-12b plan call 17 (CO 8, 9.1, 20.1): every partner resolves to a condition; a cancel is declared on both sides;
@@ -359,7 +604,7 @@ public sealed class RulesContext
             string field = Item(Member(at, "relations"), j);
             var broken = condition.Relations[j] switch
             {
-                Relation.OnApply r => CheckApplied(condition, r.Apply, r.Duration, r.Value, field),
+                Relation.OnApply r => CheckApplied(condition, r.Apply, r.Duration, r.Value, field) ?? CheckLinked(r, field),
                 Relation.OnEnd r => CheckApplied(condition, r.Apply, r.Duration, r.Value, field),
                 Relation.Cancel r => CheckCancel(condition, r, field),
                 Relation.Override r => CheckSelector(r.Target, Member(field, "target")),
@@ -485,6 +730,28 @@ public sealed class RulesContext
         }
 
         return value is { } v && CoreConditions.ValueProblem(applied, v) is { } problem ? new(Member(field, "value"), problem) : null;
+    }
+
+    // M1-13a plan call 4: a linked onApply applies a beneficial record with no duration terms (in combat or out of it),
+    // and no duration override: it lasts exactly as long as its parent. That the parent is noRefresh is the loader's.
+    private ConditionProblem? CheckLinked(Relation.OnApply onApply, string field)
+    {
+        if (!onApply.Linked)
+        {
+            return null;
+        }
+
+        var applied = FindCondition(onApply.Apply)!;
+        if (applied.Polarity != ConditionPolarity.Beneficial || !applied.Duration.IsEmpty || !applied.OutOfCombat.IsEmpty)
+        {
+            return new(
+                Member(field, "apply"),
+                $"\"{onApply.Apply}\" is not a beneficial condition with no duration terms; a linked onApply applies one, which ends with its parent (M1-13a plan call 4).");
+        }
+
+        return onApply.Duration is not null
+            ? new(Member(field, "duration"), "a linked onApply takes no duration override; its child lasts as long as its parent (M1-13a plan call 4).")
+            : null;
     }
 
     // Whether the onApply/onEnd graph leads from `from` to `to` (`from` itself included). A walk with a list, no set.
@@ -657,6 +924,11 @@ public sealed class RulesContext
                 {
                     throw new ContentLoadException(
                         definition.File, Member(Item(Member(field, "do"), a), "applyEffect"), EngineGrantOnly(applied));
+                }
+
+                if (action.ApplyEffect is { } named && Restricted(named) is { } restricted)
+                {
+                    throw new ContentLoadException(definition.File, Member(Item(Member(field, "do"), a), "applyEffect"), restricted);
                 }
 
                 // M1-12a ruling 4: combat start puts no hard control on anyone.

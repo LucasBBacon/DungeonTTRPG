@@ -514,7 +514,7 @@ public class ControlGuardTests
         [
             .. AbilityFixtures.Definitions,
             new(AbilityFixtures.File, Stunner, AbilityKind.Limited, new AbilityCost(CostKind.Action), new PoolUse(AbilityFixtures.CampPool, 1),
-                new TargetSpec(TargetShape.Single, 6, 1, 0, false), new SaveResolve(Save.Reflex), [], [Stun], null),
+                new TargetSpec(TargetShape.Single, 6, 1, 0, false), new SaveResolve(Save.Reflex), [], [new(Stun)], null),
         ]);
 
     // The hero (1,1) beside foe 3 (2,1); the hero's turn of round 1.

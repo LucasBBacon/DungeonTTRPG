@@ -49,9 +49,9 @@ public class ConditionRoutingTests
     [
         new(AbilityFixtures.File, Hex, AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
             new TargetSpec(TargetShape.Single, 1, 1, 0, false), new AttackResolve(new AttackSpec(Stats.Ability.Strength, true)),
-            [new DamagePart(DamageType.Bludgeoning, 0, 0, 1)], [Slow], null),
+            [new DamagePart(DamageType.Bludgeoning, 0, 0, 1)], [new(Slow)], null),
         new(AbilityFixtures.File, Curse, AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
-            new TargetSpec(TargetShape.Single, 6, 1, 0, false), new SaveResolve(Save.Reflex), [], [Slow], null),
+            new TargetSpec(TargetShape.Single, 6, 1, 0, false), new SaveResolve(Save.Reflex), [], [new(Slow)], null),
     ];
 
     private static readonly string[] RouteEffects =
@@ -167,10 +167,10 @@ public class ConditionRoutingTests
 
     private static AbilityDefinition Ability(string id, AbilityKind kind, PoolUse? pool, params string[] effects) =>
         kind == AbilityKind.Reaction
-            ? new(AbilityFixtures.File, id, kind, new AbilityCost(CostKind.Reaction), pool, null, null, [], [.. effects],
+            ? new(AbilityFixtures.File, id, kind, new AbilityCost(CostKind.Reaction), pool, null, null, [], [.. effects.Select(e => new AbilityEffect(e))],
                 new ReactionSpec(ReactionTrigger.OwnSave, 2, ReactionMode.Never))
             : new(AbilityFixtures.File, id, kind, new AbilityCost(CostKind.Action), pool,
-                new TargetSpec(TargetShape.Single, 1, 1, 0, false), null, [], [.. effects], null);
+                new TargetSpec(TargetShape.Single, 1, 1, 0, false), null, [], [.. effects.Select(e => new AbilityEffect(e))], null);
 
     private static RulesContext WithAbility(AbilityDefinition ability) =>
         RulesContext.Create(ConditionFixtures.Content, pools: AbilityFixtures.PoolTable, abilities: [ability]);
@@ -245,7 +245,7 @@ public class ConditionRoutingTests
     public void A_hard_condition_on_an_ability_that_spends_a_limited_pool_loads()
     {
         var rules = WithAbility(Ability("test.hard", AbilityKind.Limited, new PoolUse(AbilityFixtures.CampPool, 1), Stun));
-        Assert.Equal([Stun], rules.Ability("test.hard").Effects.ToArray());
+        Assert.Equal([new AbilityEffect(Stun)], rules.Ability("test.hard").Effects.ToArray());
     }
 
     [Fact]
@@ -259,7 +259,7 @@ public class ConditionRoutingTests
                     $$"""{"id": "test.c", "polarity": "harmful", "tier": "minor", "duration": [{"turns": 1}], "triggers": [{"on": "unitMoved", "scope": "holder", "do": [{"applyEffect": "{{Daze}}", "to": "holder"}]}]}""",
                 ]),
             abilities: [Ability("test.hex", AbilityKind.AtWill, null, Slow)]);
-        Assert.Equal([Slow], rules.Ability("test.hex").Effects.ToArray());
+        Assert.Equal([new AbilityEffect(Slow)], rules.Ability("test.hex").Effects.ToArray());
     }
 
     [Theory]

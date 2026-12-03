@@ -25,17 +25,22 @@ namespace Dungeon.Core.Conditions;
 /// a duration; <c>rounds</c> is refused (CO 5.1).</item>
 /// <item><c>intensity</c>: <c>{kind, valueCap?, levelCap?, stages?, noRefresh?}</c>, binary when absent.</item>
 /// <item><c>denies</c>: <c>{action?, bonus?, oneOf?}</c>; <c>flags</c>: <c>{combatOnly?, sourceTied?, turnPartGroup?,
-/// noProne?, combatStartEnds?}</c>; each flag is written <c>true</c> or left out.</item>
-/// <item><c>tick</c>: <c>{damageType}</c>, on a harmful condition only; <c>cures</c> and <c>cureImmune</c>: rules strings.</item>
-/// <item><c>modifiers</c> and <c>triggers</c>: the M1-07 shapes of <c>effects/effects.json</c>.</item>
+/// noProne?, combatStartEnds?, fearMovement?}</c>; each flag is written <c>true</c> or left out.</item>
+/// <item><c>tags</c>: words of the CO 12.1 tag registry (<see cref="Conditions.Tags"/>); <c>tick</c>: <c>{damageType}</c>
+/// or <c>{untyped: true}</c> (never both; M1-13a plan call 2), on a harmful condition only; <c>cures</c> and <c>cureImmune</c>: words of the CO 8 cure vocabulary
+/// (<see cref="Conditions.CureIds"/>) or <c>damageType:&lt;type&gt;</c> for a damage type (M1-13a plan call 1). An unknown
+/// word is refused at its index.</item>
+/// <item><c>modifiers</c> and <c>triggers</c>: the M1-07 shapes of <c>effects/effects.json</c>; a roll-mode modifier may
+/// also carry a <c>when</c> gate (<see cref="ModifierWhen"/>; M1-13a plan call 3), refused on any other operation.</item>
 /// <item><c>boss</c>: <c>{downgrade}</c> (M1-12b plan call 16), a condition id or <c>"none"</c>; required on every hard
 /// record but an <c>engineState</c> one and refused on any other, checked after the bands. Every other <c>boss</c> key,
 /// and an empty <c>boss</c>, is refused until boss resolve (M1-24).</item>
 /// <item><c>implies</c>: condition ids, none twice; <c>relations</c>: objects tagged by <c>kind</c> (M1-12b plan call 17):
-/// <c>onApply {apply, to?: holder|source, duration?, value?}</c>, <c>onEnd {apply, reasons | except, duration?, value?}</c>,
+/// <c>onApply {apply, to?: holder|source, duration?, value?, linked?}</c> (<c>linked</c> written true: the child ends with
+/// its parent, which must be <c>noRefresh</c>; M1-13a plan call 4), <c>onEnd {apply, reasons | except, duration?, value?}</c>,
 /// <c>cancel {with}</c>, <c>override {target}</c>, <c>suppress {target, parts?}</c>, <c>blocks {target}</c> and
 /// <c>transform {by: {condition}, into, fallback: id | "none", consumes?}</c> (<c>consumes</c> true when absent). A
-/// <c>target</c> is <c>{condition}</c>, <c>{tag}</c> or <c>{all: true}</c> (suppress only); <c>parts</c> are
+/// <c>target</c> is <c>{condition}</c>, <c>{tag}</c> (a registered tag, as in <c>tags</c>) or <c>{all: true}</c> (suppress only); <c>parts</c> are
 /// <c>tick</c>, <c>modifiers</c> and <c>triggers</c> (all three when absent); end reasons are
 /// <see cref="ConditionEndReason"/> names, lower camel. A kind reads only its own fields, and no two relations of one
 /// record share a kind and partner. Refused with the path and owner: <c>kind: implies</c> (use the top-level list),
@@ -165,17 +170,17 @@ public sealed class ConditionsKind : ContentKind
             id,
             polarity,
             tier,
-            c.Tags is null ? ImmutableArray<string>.Empty : RuleStrings(file, Member(at, "tags"), c.Tags),
+            c.Tags is null ? ImmutableArray<string>.Empty : Vocabulary(file, Member(at, "tags"), c.Tags, Conditions.IsTag, "tag", "the CO 12.1 tag registry"),
             OptionalRuleString(file, Member(at, "family"), c.Family),
             c.Denies is null ? Denies.None : ReadDenies(file, Member(at, "denies"), c.Denies),
             Terms(file, Member(at, "duration"), c.Duration),
             Terms(file, Member(at, "outOfCombat"), c.OutOfCombat),
             c.Intensity is null ? Intensity.Binary : ReadIntensity(file, Member(at, "intensity"), c.Intensity),
             c.Flags is null ? ConditionFlags.None : ReadFlags(file, Member(at, "flags"), c.Flags),
-            c.Cures is null ? ImmutableArray<string>.Empty : RuleStrings(file, Member(at, "cures"), c.Cures),
-            c.CureImmune is null ? ImmutableArray<string>.Empty : RuleStrings(file, Member(at, "cureImmune"), c.CureImmune),
-            c.Tick is null ? null : new TickSpec(ParseLowerEnum<DamageType>(file, Member(Member(at, "tick"), "damageType"), c.Tick.DamageType)),
-            EffectsKind.Modifiers(file, Member(at, "modifiers"), c.Modifiers),
+            c.Cures is null ? ImmutableArray<string>.Empty : Vocabulary(file, Member(at, "cures"), c.Cures, Conditions.IsCure, "cure", CureVocabulary),
+            c.CureImmune is null ? ImmutableArray<string>.Empty : Vocabulary(file, Member(at, "cureImmune"), c.CureImmune, Conditions.IsCure, "cure", CureVocabulary),
+            c.Tick is null ? null : ReadTick(file, Member(at, "tick"), c.Tick),
+            EffectsKind.Modifiers(file, Member(at, "modifiers"), c.Modifiers, gated: true),
             EffectsKind.Triggers(file, Member(at, "triggers"), c.Triggers),
             Implies(file, Member(at, "implies"), c.Implies),
             ReadRelations(file, Member(at, "relations"), id, c.Relations),
@@ -185,6 +190,48 @@ public sealed class ConditionsKind : ContentKind
         return ConditionRules.CheckRecord(definition, at) is { } broken
             ? throw new ContentLoadException(file.Name, broken.Field, broken.Message)
             : definition;
+    }
+
+    // A tick (M1-13a plan call 2): {damageType}, or {untyped: true} for the untyped tick; never both.
+    private static TickSpec ReadTick(ContentFile file, string at, TickDto tick)
+    {
+        if (tick.Untyped is null)
+        {
+            return new TickSpec(ParseLowerEnum<DamageType>(file, Member(at, "damageType"), tick.DamageType));
+        }
+
+        string untypedAt = Member(at, "untyped");
+        Flag(file, untypedAt, tick.Untyped);
+        return tick.DamageType is null
+            ? new TickSpec(null)
+            : throw new ContentLoadException(file.Name, untypedAt, "an untyped tick has no damageType; write one or the other.");
+    }
+
+    private const string CureVocabulary = "the CO 8 cure vocabulary, or damageType:<type> for a damage type";
+
+    // tags, cures and cureImmune (M1-13a plan call 1): rules strings, each a registered word; an unknown one is refused at
+    // its own index.
+    private static ImmutableArray<string> Vocabulary(
+        ContentFile file, string field, string?[] items, Func<string, bool> known, string what, string registry)
+    {
+        var words = RuleStrings(file, field, items);
+        for (int j = 0; j < words.Length; j++)
+        {
+            if (!known(words[j]))
+            {
+                throw new ContentLoadException(file.Name, Item(field, j), $"unknown {what} \"{words[j]}\"; a {what} names {registry}.");
+            }
+        }
+
+        return words;
+    }
+
+    private static string RegisteredTag(ContentFile file, string field, string? tag)
+    {
+        string word = RuleString(file, field, tag);
+        return Conditions.IsTag(word)
+            ? word
+            : throw new ContentLoadException(file.Name, field, $"unknown tag \"{word}\"; a tag names the CO 12.1 tag registry.");
     }
 
     // boss: only downgrade opens before boss resolve (M1-24; M1-12b plan call 16). Absent: no downgrade.
@@ -310,7 +357,8 @@ public sealed class ConditionsKind : ContentKind
                     Id(file, Member(at, "apply"), r.Apply).Value,
                     r.To is null ? RelationTo.Holder : ParseLowerEnum<RelationTo>(file, Member(at, "to"), r.To),
                     OverrideTerms(file, Member(at, "duration"), r.Duration),
-                    r.Value);
+                    r.Value,
+                    Flag(file, Member(at, "linked"), r.Linked));
             case RelationKind.OnEnd:
                 if ((r.Reasons is null) == (r.Except is null))
                 {
@@ -359,6 +407,7 @@ public sealed class ConditionsKind : ContentKind
         [
             ("apply", r.Apply is not null, [RelationKind.OnApply, RelationKind.OnEnd]),
             ("to", r.To is not null, [RelationKind.OnApply]),
+            ("linked", r.Linked is not null, [RelationKind.OnApply]),
             ("duration", r.Duration is not null, [RelationKind.OnApply, RelationKind.OnEnd]),
             ("value", r.Value is not null, [RelationKind.OnApply, RelationKind.OnEnd]),
             ("reasons", r.Reasons is not null, [RelationKind.OnEnd]),
@@ -381,7 +430,8 @@ public sealed class ConditionsKind : ContentKind
         }
     }
 
-    // A target: exactly one of condition, tag and all (all written true, and in suppress only).
+    // A target: exactly one of condition, tag and all (all written true, and in suppress only). A tag names the CO 12.1
+    // tag registry (M1-13a plan call 1; CO 20.1).
     private static ConditionSelector Selector(ContentFile file, string at, SelectorDto? dto, bool all)
     {
         var t = Need(file, at, dto);
@@ -402,7 +452,7 @@ public sealed class ConditionsKind : ContentKind
 
         return t.Condition is not null
             ? new ConditionSelector(Id(file, Member(at, "condition"), t.Condition).Value, null, false)
-            : new ConditionSelector(null, RuleString(file, Member(at, "tag"), t.Tag), false);
+            : new ConditionSelector(null, RegisteredTag(file, Member(at, "tag"), t.Tag), false);
     }
 
     // A suppress's parts: tick, modifiers and triggers, none twice; absent: all three. Cures are M2.
@@ -492,8 +542,9 @@ public sealed class ConditionsKind : ContentKind
     }
 
     // An application-level duration override (CO 17.1): at least one term, each of a good shape. Its band is checked
-    // against the applied condition by the rules context, as Conditions.Insert checks one at insert.
-    private static ImmutableArray<DurationTerm>? OverrideTerms(ContentFile file, string field, TermDto?[]? items)
+    // against the applied condition by the rules context, as Conditions.Insert checks one at insert. The abilities kind
+    // reads an effect entry's override here too (M1-13a plan call 8).
+    internal static ImmutableArray<DurationTerm>? OverrideTerms(ContentFile file, string field, TermDto?[]? items)
     {
         if (items is null)
         {
@@ -531,7 +582,8 @@ public sealed class ConditionsKind : ContentKind
             Flag(file, Member(at, "sourceTied"), f.SourceTied),
             Flag(file, Member(at, "turnPartGroup"), f.TurnPartGroup),
             Flag(file, Member(at, "noProne"), f.NoProne),
-            Flag(file, Member(at, "combatStartEnds"), f.CombatStartEnds));
+            Flag(file, Member(at, "combatStartEnds"), f.CombatStartEnds),
+            Flag(file, Member(at, "fearMovement"), f.FearMovement));
 
     private static Intensity ReadIntensity(ContentFile file, string at, IntensityDto i) =>
         new(
@@ -665,6 +717,7 @@ public sealed class ConditionsKind : ContentKind
         [JsonPropertyName("kind")] public string? Kind { get; set; }
         [JsonPropertyName("apply")] public string? Apply { get; set; }
         [JsonPropertyName("to")] public string? To { get; set; }
+        [JsonPropertyName("linked")] public bool? Linked { get; set; }
         [JsonPropertyName("duration")] public TermDto?[]? Duration { get; set; }
         [JsonPropertyName("value")] public int? Value { get; set; }
         [JsonPropertyName("reasons")] public string?[]? Reasons { get; set; }
@@ -708,6 +761,7 @@ public sealed class ConditionsKind : ContentKind
         [JsonPropertyName("turnPartGroup")] public bool? TurnPartGroup { get; set; }
         [JsonPropertyName("noProne")] public bool? NoProne { get; set; }
         [JsonPropertyName("combatStartEnds")] public bool? CombatStartEnds { get; set; }
+        [JsonPropertyName("fearMovement")] public bool? FearMovement { get; set; }
     }
 
     private sealed class IntensityDto
@@ -722,9 +776,10 @@ public sealed class ConditionsKind : ContentKind
     private sealed class TickDto
     {
         [JsonPropertyName("damageType")] public string? DamageType { get; set; }
+        [JsonPropertyName("untyped")] public bool? Untyped { get; set; }
     }
 
-    private sealed class TermDto
+    internal sealed class TermDto
     {
         [JsonPropertyName("turns")] public int? Turns { get; set; }
         [JsonPropertyName("untilSourceTurnStart")] public bool? UntilSourceTurnStart { get; set; }
@@ -742,32 +797,32 @@ public sealed class ConditionsKind : ContentKind
         [JsonPropertyName("rounds")] public JsonElement Rounds { get; set; }
     }
 
-    private sealed class SaveEndsDto
+    internal sealed class SaveEndsDto
     {
         [JsonPropertyName("save")] public string? Save { get; set; }
         [JsonPropertyName("cap")] public int? Cap { get; set; }
         [JsonPropertyName("graceTurns")] public int? GraceTurns { get; set; }
     }
 
-    private sealed class ChargesDto
+    internal sealed class ChargesDto
     {
         [JsonPropertyName("count")] public int? Count { get; set; }
         [JsonPropertyName("on")] public string? On { get; set; }
         [JsonPropertyName("fallback")] public TermDto? Fallback { get; set; }
     }
 
-    private sealed class TriggerEndDto
+    internal sealed class TriggerEndDto
     {
         [JsonPropertyName("event")] public string? Event { get; set; }
         [JsonPropertyName("cap")] public int? Cap { get; set; }
     }
 
-    private sealed class SustainedDto
+    internal sealed class SustainedDto
     {
         [JsonPropertyName("max")] public int? Max { get; set; }
     }
 
-    private sealed class StagedDto
+    internal sealed class StagedDto
     {
         [JsonPropertyName("stages")] public int? Stages { get; set; }
         [JsonPropertyName("save")] public string? Save { get; set; }
@@ -817,11 +872,35 @@ internal static class ConditionRules
 
         return CheckDenies(d, at)
             ?? CheckIntensity(d.Intensity, Member(at, "intensity"))
+            ?? CheckLinked(d, at)
             ?? CheckTerms(d, d.Duration, duration, at)
             ?? CheckTerms(d, d.OutOfCombat, outOfCombat, at)
             ?? CheckBand(d, d.Duration, duration, at, partyFacing: false)
             ?? CheckOutOfCombat(d, d.OutOfCombat, outOfCombat)
             ?? CheckDowngrade(d, at);
+    }
+
+    // M1-13a plan call 4: a linked onApply's parent is noRefresh, so a re-application never replaces the instance its
+    // linked child is sustained by. That the child is a beneficial record with no duration terms is the rules
+    // context's (cross-record).
+    private static ConditionProblem? CheckLinked(ConditionDefinition d, string at)
+    {
+        if (d.Relations.IsDefault || d.Intensity.NoRefresh)
+        {
+            return null;
+        }
+
+        for (int j = 0; j < d.Relations.Length; j++)
+        {
+            if (d.Relations[j] is Relation.OnApply { Linked: true })
+            {
+                return new(
+                    Member(Item(Member(at, "relations"), j), "linked"),
+                    "a linked onApply's parent is noRefresh (intensity.noRefresh), so its child ends only with it (M1-13a plan call 4).");
+            }
+        }
+
+        return null;
     }
 
     // M1-12b plan call 16 (CO 7.1, 12.3): a hard record names exactly one downgrade, an engineState one excepted, and no

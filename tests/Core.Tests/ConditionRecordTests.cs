@@ -88,7 +88,7 @@ public class ConditionRecordTests
              "denies": {"action": true},
              "duration": [{"turns": 2}],
              "intensity": {"kind": "binary"},
-             "flags": {"combatOnly": true, "sourceTied": true, "turnPartGroup": true, "noProne": true, "combatStartEnds": true},
+             "flags": {"combatOnly": true, "sourceTied": true, "turnPartGroup": true, "noProne": true, "combatStartEnds": true, "fearMovement": true},
              "cures": ["rally"], "cureImmune": ["tonic"], "tick": {"damageType": "cold"},
              "modifiers": [{"target": "speed", "add": -1}],
              "triggers": [{"on": "turnStarted", "scope": "holder", "do": [{"hook": "test.hook"}]}]}
@@ -98,7 +98,7 @@ public class ConditionRecordTests
         Assert.Equal<string>(["fear", "engineState"], all.Tags.ToArray());
         Assert.Equal("test.family", all.Family);
         Assert.Equal(new Denies(true, false, false), all.Denies);
-        Assert.Equal(new ConditionFlags(true, true, true, true, true), all.Flags);
+        Assert.Equal(new ConditionFlags(true, true, true, true, true, true), all.Flags);
         Assert.Equal<string>(["rally"], all.Cures.ToArray());
         Assert.Equal<string>(["tonic"], all.CureImmune.ToArray());
         Assert.Equal(new TickSpec(DamageType.Cold), all.Tick);
@@ -246,10 +246,10 @@ public class ConditionRecordTests
         // M1-12b plan call 10 (CO 7.1): a minor condition routes through the pipeline; a hard one needs a limited pool.
         var minor = new AbilityDefinition(
             "test/abilities", "test.hex", AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
-            new TargetSpec(TargetShape.Single, 1, 1, 0, false), null, [], [Slow], null);
+            new TargetSpec(TargetShape.Single, 1, 1, 0, false), null, [], [new(Slow)], null);
         RulesContext.Create(ConditionFixtures.Content, abilities: [minor]);
 
-        var ex = Assert.Throws<ContentLoadException>(() => RulesContext.Create(ConditionFixtures.Content, abilities: [minor with { Effects = [Stun] }]));
+        var ex = Assert.Throws<ContentLoadException>(() => RulesContext.Create(ConditionFixtures.Content, abilities: [minor with { Effects = [new(Stun)] }]));
         Assert.Equal("$.abilities[test.hex].effects[0]", ex.Field);
         Assert.Contains("CO 7.1", ex.Message);
     }
@@ -339,22 +339,24 @@ public class ConditionRecordTests
     public void The_canonical_form_is_stable()
     {
         const string record =
-            """{"id": "test.a", "polarity": "harmful", "tier": "major", "flags": {"combatOnly": true}, "duration": [{"sustained": {"max": 2}}, {"saveEnds": {"save": "will", "cap": 2}}], "outOfCombat": [{"turns": 3}], "tags": ["x"], "modifiers": [{"target": "speed", "add": -1}]}""";
+            """{"id": "test.a", "polarity": "harmful", "tier": "major", "flags": {"combatOnly": true}, "duration": [{"sustained": {"max": 2}}, {"saveEnds": {"save": "will", "cap": 2}}], "outOfCombat": [{"turns": 3}], "tags": ["mind"], "modifiers": [{"target": "speed", "add": -1}]}""";
         const string reordered =
             """
-            {"tags": ["x"], "modifiers": [{"add": -1, "target": "speed"}], "outOfCombat": [{"turns": 3}],
+            {"tags": ["mind"], "modifiers": [{"add": -1, "target": "speed"}], "outOfCombat": [{"turns": 3}],
               "duration": [{"sustained": {"max": 2}}, {"saveEnds": {"cap": 2, "save": "will"}}],
               "flags": {"combatOnly": true}, "tier": "major", "polarity": "harmful", "id": "test.a"}
             """;
         Assert.Equal(Digest(record), Digest(reordered));
-        Assert.Equal("a263acc3033127ed27f31c8e9409662fff7285202e976a6d1f738dc02b47a370", Digest(record));
+        // M1-13a Task 3: ConditionFlags gained fearMovement, so the record's bytes changed.
+        Assert.Equal("2cb6faecc4d63279a7606fa6253ab4f30ee5fbef723394edb3f34a6d0b57cbfd", Digest(record));
 
         // Every rules field reaches the bytes.
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"max\": 2", "\"max\": 1")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"turns\": 3", "\"turns\": 2")));
-        Assert.NotEqual(Digest(record), Digest(record.Replace("\"tags\": [\"x\"]", "\"tags\": [\"y\"]")));
+        Assert.NotEqual(Digest(record), Digest(record.Replace("\"tags\": [\"mind\"]", "\"tags\": [\"fear\"]")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"add\": -1", "\"add\": -2")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"combatOnly\": true", "\"combatOnly\": true, \"noProne\": true")));
+        Assert.NotEqual(Digest(record), Digest(record.Replace("\"combatOnly\": true", "\"combatOnly\": true, \"fearMovement\": true")));
 
         // The downgrade reaches the bytes (M1-12b plan call 16).
         const string hard = """{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 1}], "boss": {"downgrade": "none"}}""";
@@ -365,10 +367,21 @@ public class ConditionRecordTests
         Assert.NotEqual(Digest(record), Digest(related));
         Assert.NotEqual(Digest(related), Digest(related.Replace("\"implies\": [\"test.b\"]", "\"implies\": [\"test.c\"]")));
         Assert.NotEqual(Digest(related), Digest(related.Replace("\"kind\": \"blocks\"", "\"kind\": \"override\"")));
-        Assert.NotEqual(Digest(related), Digest(related.Replace("{\"condition\": \"test.b\"}}]", "{\"tag\": \"test.b\"}}]")));
+        Assert.NotEqual(Digest(related), Digest(related.Replace("{\"condition\": \"test.b\"}}]", "{\"tag\": \"fear\"}}]")));
         string transform = record.Replace("\"tags\"", "\"relations\": [{\"kind\": \"transform\", \"by\": {\"condition\": \"test.b\"}, \"into\": \"test.c\", \"fallback\": \"none\"}], \"tags\"");
         Assert.NotEqual(Digest(transform), Digest(transform.Replace("\"none\"}", "\"none\", \"consumes\": false}")));
         Assert.NotEqual(Digest(transform), Digest(transform.Replace("\"none\"", "\"test.d\"")));
+
+        // So do a modifier's when gate, an untyped tick and a linked onApply (M1-13a plan calls 2, 3 and 4).
+        string gated = record.Replace("{\"target\": \"speed\", \"add\": -1}", "{\"target\": \"attackRoll\", \"rollMode\": \"disadvantage\"}");
+        Assert.NotEqual(Digest(gated), Digest(gated.Replace("\"disadvantage\"}", "\"disadvantage\", \"when\": \"adjacent\"}")));
+        Assert.NotEqual(
+            Digest(gated.Replace("\"disadvantage\"}", "\"disadvantage\", \"when\": \"adjacent\"}")),
+            Digest(gated.Replace("\"disadvantage\"}", "\"disadvantage\", \"when\": \"notAdjacent\"}")));
+        string ticking = record.Replace("\"tags\"", "\"tick\": {\"damageType\": \"fire\"}, \"tags\"");
+        Assert.NotEqual(Digest(ticking), Digest(ticking.Replace("{\"damageType\": \"fire\"}", "{\"untyped\": true}")));
+        string applying = record.Replace("\"tags\"", "\"intensity\": {\"kind\": \"binary\", \"noRefresh\": true}, \"relations\": [{\"kind\": \"onApply\", \"apply\": \"test.b\"}], \"tags\"");
+        Assert.NotEqual(Digest(applying), Digest(applying.Replace("\"test.b\"}", "\"test.b\", \"linked\": true}")));
     }
 
     private static string Digest(string record) => LoadConditions(record).DigestOf([File]).ToHex();

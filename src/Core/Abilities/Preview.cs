@@ -8,6 +8,7 @@ using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
 
+using CoreConditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
 
 /// <summary>What decides whether a previewed target takes the ability's damage.</summary>
@@ -79,7 +80,8 @@ public static partial class AbilityUse
     /// </summary>
     /// <remarks>
     /// For an opener the preview reads the combat-start view (<see cref="View"/>, <see cref="Turns.CombatStartView"/>:
-    /// the combat-start condition step, surprise once M1-13 adds it, then step 4; M1-12a plan call 14), the state
+    /// the combat-start condition step, step 3's surprise over the same set <see cref="Turns.BeginCombat"/> is given
+    /// (none until M1-35; M1-13a plan call 12), then step 4; M1-12a plan call 14), the state
     /// <see cref="Turns.BeginCombat"/> rolls initiative on. So a condition that combat start ends or switches is reflected
     /// (M1-11 final review S1). The remaining gap is <c>combatStarted</c> triggers: the opener resolves after their
     /// dispatch, and their subject is the first unit in initiative order, so previewing them would need the hidden roll.
@@ -108,7 +110,11 @@ public static partial class AbilityUse
         foreach (var unit in units)
         {
             var setup = Resolution.Prepare(rules, paid, user, ability, unit, difficulty);
-            var (kind, normal, crits, faces) = Odds(ability, setup);
+
+            // M1-13a plan call 5: an auto-failed save has no chance to succeed; it fails on every face.
+            var (kind, normal, crits, faces) = ability.Resolve is SaveResolve auto && CoreConditions.AutoFails(rules, paid, unit, auto.Save)
+                ? (ContestKind.Save, 1L, 0L, 1L)
+                : Odds(ability, setup);
 
             // (normal · E[normal] + crits · E[crit]) / faces, exact.
             var expected = Scale(Mean(rules, paid, unit, parts, false), normal);
@@ -276,8 +282,9 @@ public static partial class AbilityUse
                 counts = next;
             }
 
-            // Damage.DealtByPart is Ladder.Apply at the target's step for the part's type; the step is read once.
-            var step = Ladder.StepFor(rules, s, target, part.Type);
+            // Damage.DealtByPart is Ladder.Apply at the target's step for the part (Normal for an untyped part); the step
+            // is read once.
+            var step = Damage.StepFor(rules, s, target, part);
             var weighted = BigInteger.Zero;
             var outcomes = BigInteger.Zero;
             for (int k = 0; k < counts.Length; k++)

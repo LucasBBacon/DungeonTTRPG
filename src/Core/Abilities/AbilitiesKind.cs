@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Immutable;
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Stats;
@@ -17,7 +19,10 @@ namespace Dungeon.Core.AbilityModel;
 /// <item><c>pool</c>: <c>{id, count}</c>, count at least 1.</item>
 /// <item><c>target</c>: <c>{shape: single, range, count?}</c>, <c>{shape: burst, radius, range?}</c>, <c>{shape: cone, length}</c> or <c>{shape: line, length}</c>, each with <c>selective?</c>; required unless the kind is <c>reaction</c>, and absent for one.</item>
 /// <item><c>resolve</c>: <c>{attack, trained}</c> or <c>{save, onSuccess: "none"}</c> (<c>half</c> is ruled (D-22) but not yet built).</item>
-/// <item><c>damage</c>: <c>[{type, dice?: "NdS", flat?}]</c>; <c>effects</c>: effect ids.</item>
+/// <item><c>damage</c>: <c>[{type, dice?: "NdS", flat?}]</c>.</item>
+/// <item><c>effects</c>: each an effect or condition id, or for a condition <c>{condition, value?, duration?, worsen?}</c>
+/// (M1-13a plan call 8) with at least one of the overrides; <c>duration</c> is a non-empty term list and <c>worsen</c> at
+/// least 1. That the id names a condition, the band, the value cap and the limited-only rules are the rules context's.</item>
 /// <item><c>reaction</c>: <c>{trigger, bonus, policy?: {kind, filter?: "none"}}</c>, present exactly when the kind and the cost are <c>reaction</c>.</item>
 /// </list>
 /// The structural rules are <see cref="AbilityRules"/>, shared with code-built definitions. Pool and effect references
@@ -226,17 +231,33 @@ public sealed class AbilitiesKind : ContentKind
         throw Fail(file, field, $"\"{s}\" is not dice; write NdS, such as \"2d6\", with N and S whole numbers of at least 1.");
     }
 
-    private static ImmutableArray<string> Effects(ContentFile file, string field, string?[]? items)
+    private static ImmutableArray<AbilityEffect> Effects(ContentFile file, string field, EffectDto?[]? items)
     {
         if (items is null)
         {
-            return ImmutableArray<string>.Empty;
+            return ImmutableArray<AbilityEffect>.Empty;
         }
 
-        var result = ImmutableArray.CreateBuilder<string>(items.Length);
+        var result = ImmutableArray.CreateBuilder<AbilityEffect>(items.Length);
         for (int i = 0; i < items.Length; i++)
         {
-            result.Add(Id(file, Item(field, i), items[i]).Value);
+            string at = Item(field, i);
+            var entry = Need(file, at, items[i]);
+            if (entry.Object is not { } o)
+            {
+                result.Add(new AbilityEffect(Id(file, at, entry.Id).Value));
+                continue;
+            }
+
+            // The object form names a condition and overrides something; with no override, write the id as a string.
+            string id = Id(file, Member(at, "condition"), o.Condition).Value;
+            if (o.Value is null && o.Duration is null && o.Worsen is null)
+            {
+                throw Fail(file, at, "an object entry overrides a value, a duration or a worsen; with none, write the id as a string.");
+            }
+
+            int worsen = o.Worsen is { } w ? AtLeast(file, Member(at, "worsen"), w, 1) : 0;
+            result.Add(new AbilityEffect(id, o.Value, ConditionsKind.OverrideTerms(file, Member(at, "duration"), o.Duration), worsen));
         }
 
         return result.MoveToImmutable();
@@ -309,7 +330,7 @@ public sealed class AbilitiesKind : ContentKind
         [JsonPropertyName("target")] public TargetDto? Target { get; set; }
         [JsonPropertyName("resolve")] public ResolveDto? Resolve { get; set; }
         [JsonPropertyName("damage")] public DamageDto?[]? Damage { get; set; }
-        [JsonPropertyName("effects")] public string?[]? Effects { get; set; }
+        [JsonPropertyName("effects")] public EffectDto?[]? Effects { get; set; }
         [JsonPropertyName("reaction")] public ReactionDto? Reaction { get; set; }
     }
 
@@ -342,6 +363,57 @@ public sealed class AbilitiesKind : ContentKind
         [JsonPropertyName("type")] public string? Type { get; set; }
         [JsonPropertyName("dice")] public string? Dice { get; set; }
         [JsonPropertyName("flat")] public int? Flat { get; set; }
+    }
+
+    // An effects entry: an id string, or the object form (M1-13a plan call 8).
+    [JsonConverter(typeof(EffectConverter))]
+    private sealed class EffectDto
+    {
+        public string? Id { get; init; }
+
+        public EffectObjectDto? Object { get; init; }
+    }
+
+    private sealed class EffectObjectDto
+    {
+        [JsonPropertyName("condition")] public string? Condition { get; set; }
+        [JsonPropertyName("value")] public int? Value { get; set; }
+        [JsonPropertyName("duration")] public ConditionsKind.TermDto?[]? Duration { get; set; }
+        [JsonPropertyName("worsen")] public int? Worsen { get; set; }
+    }
+
+    // A string reads as an id, an object as the object form with the same strict options; anything else is refused.
+    // The object is read by a nested deserialisation, whose failures carry a path relative to the entry: they are
+    // rethrown without one, so the reader names the entry and the message names the member.
+    private sealed class EffectConverter : JsonConverter<EffectDto>
+    {
+        public override EffectDto? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.String:
+                    return new EffectDto { Id = reader.GetString() };
+                case JsonTokenType.StartObject:
+                    try
+                    {
+                        return new EffectDto
+                        {
+                            Object = JsonSerializer.Deserialize<EffectObjectDto>(ref reader, options)
+                                ?? throw new JsonException("an effect entry is an id or an object."),
+                        };
+                    }
+                    catch (JsonException ex) when (ex.Path is not null)
+                    {
+                        throw new JsonException($"in the effect entry, at {ex.Path}: {ex.Message}");
+                    }
+
+                default:
+                    throw new JsonException("an effect entry is an id string or {condition, value?, duration?, worsen?}.");
+            }
+        }
+
+        public override void Write(Utf8JsonWriter writer, EffectDto value, JsonSerializerOptions options) =>
+            throw new NotSupportedException("Content is read, never written.");
     }
 
     private sealed class ReactionDto
