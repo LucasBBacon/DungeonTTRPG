@@ -160,7 +160,7 @@ here.
 | D-06 | M1-30 | Floor-1 traps, locks and keys in the slice. TL staging calls traps optional, but TL 6.20 gives floor 1 one or two traps and locks, and DH-32 needs trap ids. Does M1 ship the lesson trap, and any key? Two further questions from the M1-10 rulings ([record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 7 item 3): (i) are known traps pathing hazards in M1, or only from M2 (TL 12 against CO 11.3 and TL 14)? (ii) how does a known lesson trap spring in M1, when every way to spring a known trap is M2 (TL 0.3 row 9) yet M1-30's goal names lesson traps? From the M1-11 rulings ([record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1.1 and 2.2): a damaging F1 trap needs D-22 and D-23 beside D-06 (co-gates); TL 12's M1 traps deal none (**lead's call**). | TL 6.20, 12; DH-32 |
 | D-07 | M1-31 | M1 patrol composition (the Kennel patrol uses M2 types) and plain start shapes for the lair and first fight (the designs use M2-only Revel and activities). | EP 6.17, 7.3, 12 |
 | ~~D-08~~ | ~~M1-33~~ | **Resolved 2026-11-24:** no boss reward card in M1 (kind, field, ledger line and stream reserved and inert); coin drops as approved with no sink; LE-14 is one floor-commit routine (WO1 in M1, WO5 in M2); taking the floor-1 stairs runs the full warning and Scrap and is victory (`route.floorCount` = 1). See the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings-design.md) 3. | LE 6.3, 6.10, 11; LP 4.1; ITEMS 9, 20; SV 4.8.3 |
-| D-09 | M1-13 | Base collision damage for M1 (the 2/3/3 band is the M2 Wrecker's). | VG 11; CO 10.1 |
+| ~~D-09~~ | ~~M1-13~~ | **Resolved 2026-12-03:** a collision deals a flat 2 bludgeoning in M1, with no roll. 2/3/3 by pusher level is the base band for non-verb pushes (ROOM 3.4/11.1, VG 10.1), not the Wrecker's; it arrives in M2 with its L5+ boundaries. Built in M1-13b. | VG 11; CO 10.1 |
 | D-10 | M1-30, M1-33, M1-39 | Owner deliverables before M1 goldens: HZ `hzTagMax`; TL `traps` and `trapsResolve` draw formulas; LP V15 M1 rows; phial pre-roll 3 draws confirmed; IR filter-first; DH reshuffle; SV-5 and SV-8 applied. Each has a fallback in SV 14.2 except as noted there. | SV 4.5, 7, 14.2 |
 | D-11 | M1-34 | Which Afterimage states (Fresh, Persisting, Old, Short) are "basic" in M1. | XI 4.2 |
 | ~~D-12~~ | ~~M1-04~~ | **Resolved 2026-11-28 (client):** content record ids are `[a-z0-9_.:-]`; stream and domain labels (code constants passed to `LabelId`) may also use capitals, `[A-Za-z0-9_.:-]`, so every SV 4.1 vector stays valid. Recorded in SV 4.1 K-rule 3. | SV 4.1 K-rule 3, 4.3 |
@@ -245,13 +245,60 @@ Owner rulings of 2026-11-28, plan calls and calls made while building, for the o
 - Per-part `damageType` cures and transforms wait for M2 (ruling 2).
 - `Would` does not always match resolution: an ability use applies its conditions after its damage and after earlier targets' conditions, so a `Would` asked before the use can differ. M1-25's preview field must ask at the right point.
 
+### M1-13a notes for owners
+
+Owner rulings of 2026-12-03, plan calls and calls made while building, for the owners to read; the plan is
+`docs/superpowers/plans/2026-12-03-m1-13a-condition-catalogue.md`.
+
+- Ruling 1: a collision deals a flat 2 bludgeoning in M1, with no roll; 2/3/3 by pusher level is the base band for
+  non-verb pushes, arriving in M2 (D-09, struck through above). Built in M1-13b.
+- Ruling 2: M1-13 is two plans and two PRs. M1-13a is the catalogue and engine hooks (rules version 6); M1-13b is
+  movement cost, Stand, forced movement and drags (rules version 7, save version 11).
+- Ruling 3: "display" means a core held-conditions query (the ring shape for Steeled, Unyielding and composure) plus an
+  approved name string for every M1 id. The `display`, `ai` and `controlRank` keys stay reserved; CO 20.1's "lacks AI,
+  `controlRank` or display data, or a boss lacks `resolveThreshold`" is a named deferral to M1-23, M1-24 and M1-25.
+- Ruling 4: Hidden is whole-unit for now. One instance hides the unit from every enemy; it ends on a harmful use, on
+  Incapacitated, or at its turn end with an enemy within 3 squares that can see it. While it holds, enemies'
+  single-target abilities are refused and its attacks have advantage. M1-35 decides the per-observer model (CO 24 C21).
+- The `when` gate (plan call 3): a condition's roll-mode modifier may carry `adjacent`, `notAdjacent`,
+  `targetIsNotSource` or `sourceInSight`, read per instance against the roll's other party and the instance's source.
+  With no other party (saves, skill checks) the first three do not apply.
+- Denials (plan call 5): `noReaction` refuses reactions; `noOwnMovement` refuses an own move (`MovementDenied`, in and
+  out of combat); `autoFail.<save>` fails the save with no draw (`SaveAutoFailed`, preview chance 0); Frightened refuses
+  a step closer to a seen source (`MovingTowardFear`).
+- Incapacitated on gain (plan call 6): becoming Incapacitated ends the unit's Hidden, its Dodging and the grapples it
+  holds, in seq order; a refresh is not a gain.
+- The ability `effects` object form (plan call 8): `{condition, value?, duration?, worsen?}`; `worsen` only on a limited
+  ability, and Grappled with Prone only on a limited one. A use is harmful when its own events show an attack roll, a
+  save, damage, or a harmful condition applied or resisted, against a unit of another faction (damage and resisted
+  conditions were added at review: CO's "harmful use" means the act, not the roll).
+- The tick batch (plan call 10): one `Harm.Deal` per unit, capped at max(a quarter of max HP, the largest single tick),
+  reduced from the last tick backwards. "One concentration event" reads as one `DamageDealt` per batch; no
+  `damageTaken` rule event is added.
+- Cures (plan call 11): `Cures.Apply` ends instances whose `cures` name the cure, reason `Cured`. `Healing.Gain` heals
+  and then applies the `heal` cure; "gain" means Healed > 0, so an overheal gains nothing. It does not refuse an ended
+  run; M1-18, its first caller, decides.
+- The Surprised grant (plan call 12): combat-start step 3, before initiative, for a surprised set that callers pass
+  empty until M1-35. A unit already under hard control is resisted `AlreadyControlled`. Surprised's source is the unit
+  itself. Asleep → Surprised is Later.
+- Hidden's turn-end check is skipped out of combat (CO 5.4's check is a fight rule; M1-35 owns awareness), so Hidden
+  lasts between fights until M1-35.
+- `TargetHidden` refuses single-target openers too. A downed (0 HP) unit does not see.
+- Known gap, deferred to M1-13b: a resumed "ask me" use misses harm done to targets before the suspension, so a Hidden
+  party unit may stay Hidden after it. The fix is a `Harmful` bit on `AbilityFrame` (save version 11). It cannot happen
+  before M1-14's Hide.
+- `cond.grappling` carries no `engineState` tag. The content budget counts Surprised and Steeled (not Composure,
+  Grappling, Incapacitated or Unyielding); M1 counts 10 families.
+- `cond.composed`'s approved name is "Party composure".
+- The CO 20.1 checks are listed in [CO 20.1 on the M1 data](#co-201-on-the-m1-data).
+
 ### CO 20.1 on the M1 data
 
 M1-13a plan call 14 (owner ruling 3 of 2026-12-03): every CO 20.1 bullet is a load refusal, a static check that passes on
 `content/`, or a named deferral. The `content.CO201.*` checks run on the production content only; the test fixtures
 are exempt. Two more checks back the rows: `content.CO201.M1WaveLimits` (CO 18.1: no `saveEnds`, `charges`, `decay` or
 `staged` duration, and no cancel, override, transform or suppress relation, in `content/`) and
-`content.CO201.ConditionNames` (a `<id>.name` name string for every condition id, its text an approved-final name in `naming/name_list.json`). `CO201CheckTests` parses this table.
+`content.CO201.ConditionNames` (a `<id>.name` name string for every condition id, its text an approved-final name in `naming/name_list.json`). `Co201CheckTests` parses this table.
 
 | # | CO 20.1 bullet | Kind | Where |
 |---|---|---|---|
@@ -314,4 +361,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-13, once M1-12b is merged.
+**Next step to start:** M1-13b, once M1-13a (in review) is merged.

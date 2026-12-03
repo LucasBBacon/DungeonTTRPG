@@ -448,13 +448,29 @@ relations, guards, property tests) (owner ruling 2026-11-28).
   refused if the action is spent) (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2).
 - The Surprised grant at combat start (record 5, step 3).
 
+Planned as two PRs: M1-13a (the catalogue and engine hooks, rules version
+6) and M1-13b (movement cost, Stand, forced movement and drags, rules
+version 7, save version 11) (owner ruling 2026-12-03). D-09 is resolved:
+a collision deals a flat 2 bludgeoning in M1.
+
+Carried to M1-13b from M1-13a:
+- A `Harmful` bit on `AbilityFrame` (save version 11), so a resumed "ask
+  me" use ends the user's Hidden for harm done before the suspension.
+- Add `UnitStood` and `GrappleEscaped` to the held-event set when they
+  become raisable inside a suspended use.
+- Every forced move calls `Conditions.CheckSeparation`.
+
 **Done when:**
-- [ ] Tick batch tests pass (seq order, cap, one concentration event).
-- [ ] CO 20.1 validator list passes on the M1 data.
+- [x] Tick batch tests pass (seq order, cap, one concentration event)
+  (`TickBatchTests`).
+- [x] CO 20.1 validator list passes on the M1 data (`Co201CheckTests`,
+  `CatalogueTests`; the [README table](README.md#co-201-on-the-m1-data)).
 - [ ] "M1 pushes and drags stop before hazard squares" (CO 20.2) passes.
 - [ ] A collision deals exactly the D-09 value (test).
 - [ ] The M1-13 movement, stand-gap and Surprised tests of the
   [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 6.3 pass.
+  The Surprised part is done in M1-13a (`SurpriseGrantTests`); the
+  movement and stand-gap parts are M1-13b's.
 
 ### M1-14 Universal and skill actions
 
@@ -480,6 +496,11 @@ M1-11's.
   roll) uses `checks` or is refused; none draws the combat stream out of
   combat. `Contests.cs:102` and `:123` are the routes to change (**lead's
   call**, extending AB 14.4's pattern; [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2.4).
+- Carried from M1-13a: raise `GrappleEscaped`; the Release, Hide,
+  Search, Dodge, Frighten, Rally and Shove actions over the M1-13a
+  records; dropping prone; a grappler holding two linked grapples (today
+  one link would be lost); and owner question O4: does Frightened's "no
+  opportunity attacks" mean the Frightened unit makes none?
 
 **Done when:**
 - [ ] Grapple and shove size-rule tests pass.
@@ -539,6 +560,8 @@ families and verbs.
   Loading; Strained; soft training; dual wielding.
 - Verbs: Push, Topple, Cleave, Skewer, Nick, Lunge, Aim, Parry, Receive,
   Graze, Pry.
+- Carried from M1-13a: the verb rules are the first real sources of the
+  M1-13a records (Topple's Prone) and of M1-13b's forced movement.
 
 **Done when:**
 - [ ] W 21.2 unit tests pass (including Skewer in 8 directions).
@@ -582,7 +605,9 @@ DH-37, DH-39, DH-40, HE-1.
   completion order (Recovery + Medicine bonus, then `rest` pools).
 - Supply counter (start 2, cap 3).
 - The potion and the short rest route every HP gain through `Healing.Gain`
-  (M1-13a), so heal cures such as Bleeding end.
+  (M1-13a), so heal cures such as Bleeding end. Carried from M1-13a:
+  decide whether `Healing.Gain` refuses an ended run (today it does not,
+  so a caller could append events after `RunEnded`).
 
 **Done when:**
 - [ ] CN 19.2: heal equals Recovery without the Medicine bonus (test).
@@ -634,7 +659,9 @@ verb lines); Onslaught; Momentum; Bar the Way stance;
 a later speed raise cannot undo (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2.2); the
 snapshot version, state digest shape, `GameState` validation and
 RulesVersion rise after M1-11's. Patch Up routes every HP gain through
-`Healing.Gain` (M1-13a), so heal cures such as Bleeding end.
+`Healing.Gain` (M1-13a), so heal cures such as Bleeding end. Carried
+from M1-13a: the `techniquePush` tag, and Techniques as real sources of
+the M1-13a condition records (through the ability `effects` object form).
 
 **Done when:**
 - [ ] `HewCeiling` and `TechniquePickerSize` pass.
@@ -701,7 +728,11 @@ three Kennel types plus the minion exist.
 **Delivers:** monster record and derived values, including guile (SM 6;
 moved here from M1-08); ranks; `readyAt`;
 guard checks against the reference hero; Kennel Mastiff, Huntsman,
-Poacher and the minion template as content.
+Poacher and the minion template as content. Carried from M1-13a: the
+monster sources of the M1-13a records (the Mastiff's bleeding claw, a
+skull-crack style stun); the CO 20.1 rows deferred here (depth-gate
+placement, the trait tag-immunity budget, the per-theme and per-enemy
+budgets; see the [README table](README.md#co-201-on-the-m1-data)).
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -721,7 +752,10 @@ fast.
 **Delivers:** the one-step scorer with M1 terms (approach, exposure,
 opportunity cost including known triggers, range, hazard path, target
 preference, kill bonus); profiles Charger, Holder, Kiter, Mob, Boss;
-`uses` and `cooldown`.
+`uses` and `cooldown`. Carried from M1-13a: the condition `ai` and
+`controlRank` keys (reserved until here; CO 20.1 row 19), and "on
+cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
+18.4).
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -740,7 +774,8 @@ preference, kill bonus); profiles Charger, Holder, Kiter, Mob, Boss;
 
 **Delivers:** resolve pips; Unyielding; one phase at 50%; phase 1 claw,
 bite, roar, slam; phase 2 Pin-Down; life-long state; HP from
-`hpByPartySize[1]`.
+`hpByPartySize[1]`. Carried from M1-13a: the boss `resolveThreshold`
+(CO 20.1 row 19).
 
 **Done when:**
 - [ ] V17s (a)–(c) pass on Old Ragged.
@@ -774,6 +809,9 @@ Old Ragged in a hand-built room.
 - The initiative bar shows a spent-action pip on an opener's striker
   ([M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 4.1).
 - Death screen.
+- Carried from M1-13a: the condition `display` key (CO 20.1 row 19); the
+  condition ring reads the core held-conditions query and the approved
+  `<id>.name` strings.
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -1116,6 +1154,11 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
 - Whether a use is refused out of combat is decided before and
   independently of any noticing roll; V19t counts an opener as the first
   command of its fight ([M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2.3).
+- Carried from M1-13a: who is surprised (callers pass an empty surprised
+  set to `Turns.BeginCombat` until then); per-observer Hidden, which may
+  replace M1-13a's whole-unit instance (owner ruling 4 of 2026-12-03, CO
+  24 C21), with `TargetHidden` on openers and Hidden's out-of-combat
+  turn-end check.
 
 **Done when:**
 - [ ] V19t `ExplorationCombatIsolation` passes.
