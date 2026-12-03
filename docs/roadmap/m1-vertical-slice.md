@@ -581,6 +581,8 @@ DH-37, DH-39, DH-40, HE-1.
 - Short rest: 20 ticks, no aware hostile, interrupted rests gain nothing;
   completion order (Recovery + Medicine bonus, then `rest` pools).
 - Supply counter (start 2, cap 3).
+- The potion and the short rest route every HP gain through `Healing.Gain`
+  (M1-13a), so heal cures such as Bleeding end.
 
 **Done when:**
 - [ ] CN 19.2: heal equals Recovery without the Medicine bonus (test).
@@ -631,7 +633,8 @@ verb lines); Onslaught; Momentum; Bar the Way stance;
 `conditions.equiv.json`. Bar the Way sets a per-turn stopped marker that
 a later speed raise cannot undo (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2.2); the
 snapshot version, state digest shape, `GameState` validation and
-RulesVersion rise after M1-11's.
+RulesVersion rise after M1-11's. Patch Up routes every HP gain through
+`Healing.Gain` (M1-13a), so heal cures such as Bleeding end.
 
 **Done when:**
 - [ ] `HewCeiling` and `TechniquePickerSize` pass.
@@ -665,6 +668,8 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   draws; overflow recorded. Combat-end order when deferred: kill shares
   at the pre-Top-up level, then the Top-up, then one level-up screen.
   (Its trigger is wired in M1-35.)
+- The level-up Δ routes every HP gain through `Healing.Gain` (M1-13a),
+  so heal cures such as Bleeding end.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on

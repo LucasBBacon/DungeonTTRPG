@@ -55,17 +55,28 @@ public static partial class Conditions
             }
         }
 
-        if (due.Count == 0)
+        return EndEach(rules, s, due, ConditionEndReason.Ended);
+    }
+
+    /// <summary>
+    /// Ends each condition instance of <paramref name="seqs"/> still present, in the given order, for
+    /// <paramref name="reason"/> through <see cref="End(RulesContext, GameState, long, ConditionEndReason)"/>; one already
+    /// gone (ended by an earlier one's cascade or relations) is skipped. No seqs: no events, the same state.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) EndEach(
+        RulesContext rules, GameState s, IReadOnlyList<long> seqs, ConditionEndReason reason)
+    {
+        if (seqs.Count == 0)
         {
             return (ImmutableArray<GameEvent>.Empty, s);
         }
 
         var events = ImmutableArray.CreateBuilder<GameEvent>();
-        foreach (long seq in due)
+        foreach (long seq in seqs)
         {
             if (Find(s, seq) is not null)
             {
-                var (ended, next) = End(rules, s, seq, ConditionEndReason.Ended);
+                var (ended, next) = End(rules, s, seq, reason);
                 events.AddRange(ended);
                 s = next;
             }
@@ -180,23 +191,7 @@ public static partial class Conditions
             }
         }
 
-        if (apart.Count == 0)
-        {
-            return (ImmutableArray<GameEvent>.Empty, s);
-        }
-
-        var events = ImmutableArray.CreateBuilder<GameEvent>();
-        foreach (long seq in apart)
-        {
-            if (Find(s, seq) is not null)
-            {
-                var (ended, next) = End(rules, s, seq, ConditionEndReason.Separated);
-                events.AddRange(ended);
-                s = next;
-            }
-        }
-
-        return (events.ToImmutable(), s);
+        return EndEach(rules, s, apart, ConditionEndReason.Separated);
     }
 
     /// <summary>
@@ -256,17 +251,6 @@ public static partial class Conditions
             }
         }
 
-        var events = ImmutableArray.CreateBuilder<GameEvent>();
-        foreach (long seq in due)
-        {
-            if (Find(s, seq) is not null)
-            {
-                var (ended, next) = End(rules, s, seq, ConditionEndReason.Ended);
-                events.AddRange(ended);
-                s = next;
-            }
-        }
-
-        return (events.ToImmutable(), s);
+        return EndEach(rules, s, due, ConditionEndReason.Ended);
     }
 }
