@@ -114,7 +114,9 @@ public static partial class AbilityUse
     /// <see cref="AimTarget"/> only for <see cref="TargetShape.Cone"/> and <see cref="TargetShape.Line"/>, one of the
     /// eight directions. Then the range (<see cref="CommandError.OutOfRange"/>: Chebyshev from the user to each unit or
     /// to the point) and the sight (<see cref="CommandError.NoLineOfSight"/>: <see cref="Sight.CanSee"/> from the user's
-    /// square). Last, out of combat: a use that is not an opener (it affects no unit of another faction) and draws (it
+    /// square). Then Hidden (<see cref="CommandError.TargetHidden"/>; M1-13a plan call 9, owner ruling 4): a
+    /// <see cref="TargetShape.Single"/> use naming a unit of another faction from the user that holds <c>cond.hidden</c>.
+    /// Last, out of combat: a use that is not an opener (it affects no unit of another faction) and draws (it
     /// has a <c>resolve</c>, or dice in its damage) is <see cref="CommandError.NotInCombat"/> (plan call 5; D-23 ruled
     /// 2026-11-28: the refusal stays in M1; the D-23 wave uses <c>h:roll</c> (M1-11 rulings record 2)); an opener draws on
     /// the combat stream once combat has started. Out of combat it reads the combat-start view for an opener and the
@@ -308,6 +310,19 @@ public static partial class AbilityUse
             }
         }
 
+        // M1-13a plan call 9 (owner ruling 4): Hidden is whole-unit, so a single-target use refuses a named unit of
+        // another faction that holds it. Areas still reach it, and allies may target it.
+        if (spec.Shape == TargetShape.Single && target is UnitsTarget named)
+        {
+            foreach (var id in named.Units)
+            {
+                if (s.FindUnit(id)!.Faction != holder.Faction && HoldsHidden(s, id))
+                {
+                    return CommandError.TargetHidden;
+                }
+            }
+        }
+
         // Plan call 5: out of combat only an opener may draw, on the combat stream once its fight has started. D-23 ruled
         // 2026-11-28: the refusal stays in M1; the D-23 wave uses h:roll (M1-11 rulings record 2). The refusal is
         // decided before any noticing roll (record 2.3).
@@ -372,6 +387,20 @@ public static partial class AbilityUse
             default:
                 return false;
         }
+    }
+
+    // Whether `unit` holds a Hidden instance (Conditions.HiddenId).
+    private static bool HoldsHidden(GameState s, UnitId unit)
+    {
+        foreach (var e in s.Effects)
+        {
+            if (e.Holder == unit && e.Condition is not null && string.Equals(e.EffectId, Conditions.Conditions.HiddenId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // The squares range and sight are measured to: each named unit's, or the point. None for an aim.

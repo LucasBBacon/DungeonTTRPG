@@ -94,6 +94,12 @@ public enum CommandError
     /// that it can see (M1-13a plan call 5).
     /// </summary>
     MovingTowardFear,
+
+    /// <summary>
+    /// A single-target use names a unit of another faction that holds Hidden (<c>cond.hidden</c>; M1-13a plan call 9,
+    /// owner ruling 4): whole-unit for now, so it hides from every enemy. Areas still reach it, and allies may target it.
+    /// </summary>
+    TargetHidden,
 }
 
 /// <summary>

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;
@@ -7,6 +9,7 @@ using Dungeon.Core.Stats;
 namespace Dungeon.Core.AbilityModel;
 
 using ConditionApplication = Dungeon.Core.Conditions.ConditionApplication;
+using ConditionEndReason = Dungeon.Core.Conditions.ConditionEndReason;
 using ConditionEntry = Dungeon.Core.Conditions.ConditionEntry;
 using ConditionPolarity = Dungeon.Core.Conditions.ConditionPolarity;
 using Conditions = Dungeon.Core.Conditions.Conditions;
@@ -69,6 +72,7 @@ internal static class Resolution
     public static (ImmutableArray<GameEvent> Events, GameState Next) Use(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AbilityTarget target, bool opener = false)
     {
+        var before = s;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         events.Add(new AbilityUsed(user, ability.Id));
 
@@ -80,7 +84,7 @@ internal static class Resolution
         long difficulty = Difficulty(rules, s, user, ability);
         events.Add(new TargetsLocked(user, locked));
 
-        s = Targets(rules, s, new InFlight(user, ability, target, locked, difficulty), 0, events);
+        s = Targets(rules, s, new InFlight(user, ability, target, locked, difficulty), 0, events, before, []);
         return (events.ToImmutable(), s);
     }
 
@@ -132,6 +136,10 @@ internal static class Resolution
             throw new InvalidOperationException($"The asked candidate \"{frame.Candidate}\" is not a {frame.Window} reaction.");
         }
 
+        // The Hidden end (M1-13a plan call 9) judges the use on what is reachable of it: the frame's held events (the
+        // dispatchable ones the suspending command(s) raised) and this command's; factions on the state as resumed.
+        var before = s;
+        var prior = frame.Held.IsDefault ? ImmutableArray<GameEvent>.Empty : frame.Held;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         var reactor = frame.Locked[frame.Index];
         var setup = frame.Setup;
@@ -162,7 +170,7 @@ internal static class Resolution
         s = Decide(rules, s, use, reactor, setup, frame.Roll, events);
         if (s.Ended is null)
         {
-            s = Targets(rules, s, use, frame.Index + 1, events);
+            s = Targets(rules, s, use, frame.Index + 1, events, before, prior);
         }
 
         return (events.ToImmutable(), s);
@@ -171,9 +179,11 @@ internal static class Resolution
     // One use in flight: who, what, aimed where, the locked targets and the save DC captured at the lock (0 for none).
     private sealed record InFlight(UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty);
 
-    // The locked targets from `from` on, then AbilityResolved; stops at a suspension or a run end.
+    // The locked targets from `from` on, then AbilityResolved and the Hidden end (EndHidden); stops at a suspension or a
+    // run end. `before` is the state the use's factions are judged on, `prior` the use's events raised before `events`.
     private static GameState Targets(
-        RulesContext rules, GameState s, InFlight use, int from, ImmutableArray<GameEvent>.Builder events)
+        RulesContext rules, GameState s, InFlight use, int from, ImmutableArray<GameEvent>.Builder events,
+        GameState before, ImmutableArray<GameEvent> prior)
     {
         for (int i = from; i < use.Locked.Length; i++)
         {
@@ -196,6 +206,49 @@ internal static class Resolution
         }
 
         events.Add(new AbilityResolved(use.User, use.Ability.Id));
+        return EndHidden(rules, s, use.User, before, [.. prior, .. events], events);
+    }
+
+    /// <summary>
+    /// M1-13a plan call 9 (owner ruling 4): after <see cref="AbilityResolved"/>, a harmful use (<see cref="IsHarmful"/>
+    /// on <paramref name="useEvents"/>, factions judged on <paramref name="before"/>) ends the user's Hidden
+    /// (<c>cond.hidden</c>) with <see cref="ConditionEndReason.Ended"/>, in seq order. The use's attack has already had
+    /// Hidden's advantage. Reactions and triggers dispatched after the use are not part of it.
+    /// </summary>
+    private static GameState EndHidden(
+        RulesContext rules, GameState s, UnitId user, GameState before, ImmutableArray<GameEvent> useEvents,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        if (s.FindUnit(user) is null)
+        {
+            return s;
+        }
+
+        var hidden = new List<long>();
+        foreach (var e in s.Effects)
+        {
+            if (e.Holder == user && e.Condition is not null
+                && string.Equals(e.EffectId, Conditions.HiddenId, StringComparison.Ordinal))
+            {
+                hidden.Add(e.Seq);
+            }
+        }
+
+        if (hidden.Count == 0 || !IsHarmful(rules, before, user, useEvents))
+        {
+            return s;
+        }
+
+        foreach (long seq in hidden)
+        {
+            if (s.Effects.Any(e => e.Seq == seq))
+            {
+                var (ended, next) = Conditions.End(rules, s, seq, ConditionEndReason.Ended);
+                events.AddRange(ended);
+                s = next;
+            }
+        }
+
         return s;
     }
 
@@ -456,7 +509,7 @@ internal static class Resolution
     /// from the user on one. A use with no <c>resolve</c> rolls nothing, so its damage and its attempted conditions
     /// count (lead's ruling, Task 4 review).
     /// Factions are judged on <paramref name="before"/>, the state before the use; a unit absent there counts for
-    /// nothing. Task 5's Hidden end consumes it; internal for its tests.
+    /// nothing. <see cref="EndHidden"/> consumes it (Task 5); internal for its tests.
     /// </summary>
     internal static bool IsHarmful(RulesContext rules, GameState before, UnitId user, ImmutableArray<GameEvent> useEvents)
     {

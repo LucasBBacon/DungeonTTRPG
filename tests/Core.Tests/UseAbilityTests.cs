@@ -110,6 +110,13 @@ public class UseAbilityTests
                 return (Fight(), Use(Hero, Strike, Units(Three)));
             case CommandError.NoLineOfSight:
                 return (Fight(), Use(Hero, SaveBurst, new PointTarget(Far)));
+            case CommandError.TargetHidden:
+                // Foe 2, beside the hero, holds Hidden: an enemy's single-target strike is refused (M1-13a plan call 9).
+                return (
+                    Dungeon.Core.Conditions.Conditions.Insert(
+                        DenialFixtures.Rules, Fight(), Dungeon.Core.Conditions.Conditions.HiddenId, Two, new EffectSource(Two),
+                        Dungeon.Core.Conditions.ConditionInsert.None).Next,
+                    Use(Hero, Strike, Units(Two)));
             case CommandError.NotInCombat:
                 // A drawing ability on an ally, out of combat: the last check (plan call 5; D-23 ruled 2026-11-28: the
                 // refusal stays in M1; the D-23 wave uses h:roll (M1-11 rulings record 2)).
@@ -125,7 +132,7 @@ public class UseAbilityTests
         CommandError.UnknownUnit, CommandError.UnknownAbility, CommandError.ReactionOnly, CommandError.NotYourTurn,
         CommandError.NoActionLeft, CommandError.NoBonusActionLeft, CommandError.NoFreeInteraction, CommandError.NoMovementLeft,
         CommandError.NoUsesLeft, CommandError.CampSpendUsed, CommandError.InvalidTarget, CommandError.OutOfRange,
-        CommandError.NoLineOfSight, CommandError.NotInCombat,
+        CommandError.NoLineOfSight, CommandError.TargetHidden, CommandError.NotInCombat,
     ];
 
     public static TheoryData<CommandError> CodeData()

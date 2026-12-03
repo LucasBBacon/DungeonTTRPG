@@ -146,7 +146,10 @@ internal static class Clock
     /// once the phase is past the applied phase (plan calls 5 and 15); a counted <c>turns</c> or <c>sustained</c> term at its count; a
     /// <c>decay</c> instance at 0;</item>
     /// <item>item 4: a counted <c>trigger</c> term at its cap, or a <c>charges</c> fallback (<c>turns</c>,
-    /// <c>trigger</c> or <c>sustained</c>) at its count (<see cref="ConditionEndReason.Expired"/>);</item>
+    /// <c>trigger</c> or <c>sustained</c>) at its count (<see cref="ConditionEndReason.Expired"/>); then, in a fight only,
+    /// the unit's Hidden (<c>cond.hidden</c>) ends (<see cref="ConditionEndReason.Ended"/>) when a living unit of another
+    /// faction within <see cref="HiddenSightRange"/> squares (Chebyshev) can see it (<see cref="Sight.CanSee"/>; M1-13a
+    /// plan call 9, owner ruling 4);</item>
     /// <item>item 5 (terrain, M2) is an empty seam;</item>
     /// <item>then every <c>untilSourceTurnEnd</c> window whose source is <paramref name="unit"/> ends
     /// (<see cref="ConditionEndReason.Expired"/>), in seq order across holders, unless it was opened in this turn (its
@@ -256,6 +259,28 @@ internal static class Clock
             if (capped)
             {
                 s = End(rules, s, events, seq, ConditionEndReason.Expired);
+            }
+        }
+
+        // Item 4, after the caps (M1-13a plan call 9; owner ruling 4): in a fight, the unit's Hidden ends when an enemy
+        // within 3 squares can see it.
+        var hidden = new List<long>();
+        if (s.CombatActive && Seen(s, unit))
+        {
+            foreach (var e in s.Effects)
+            {
+                if (e.Holder == unit && e.Condition is not null && string.Equals(e.EffectId, Conditions.HiddenId, StringComparison.Ordinal))
+                {
+                    hidden.Add(e.Seq);
+                }
+            }
+
+            foreach (long seq in hidden)
+            {
+                if (Find(s, seq) is not null)
+                {
+                    s = End(rules, s, events, seq, ConditionEndReason.Ended);
+                }
             }
         }
 
@@ -566,6 +591,30 @@ internal static class Clock
 
         return s;
     }
+
+    // Hidden's turn-end check (M1-13a plan call 9): some living unit of another faction within 3 squares (Chebyshev)
+    // can see `unit`.
+    private static bool Seen(GameState s, UnitId unit)
+    {
+        if (s.FindUnit(unit) is not { } holder)
+        {
+            return false;
+        }
+
+        foreach (var other in s.Units)
+        {
+            if (other.Faction != holder.Faction && other.Hp > 0
+                && GridPos.Distance(other.Pos, holder.Pos) <= HiddenSightRange && Sight.CanSee(s.Map, other.Pos, holder.Pos))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>How near, in squares (Chebyshev), an enemy that can see a Hidden unit ends it at the unit's turn end (owner ruling 4).</summary>
+    internal const int HiddenSightRange = 3;
 
     private static GameState End(RulesContext rules, GameState s, ImmutableArray<GameEvent>.Builder events, long seq, ConditionEndReason reason)
     {
