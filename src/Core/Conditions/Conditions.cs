@@ -32,6 +32,72 @@ public static partial class Conditions
     /// <summary>The tag of an engine-granted state such as Surprised (CO 18.2): it grants Steeled when it ends (CO 7.2).</summary>
     public const string EngineStateTag = "engineState";
 
+    /// <summary>The prefix of a damage-type cure, <c>damageType:&lt;type&gt;</c>, such as <c>damageType:cold</c> (CO 8).</summary>
+    public const string DamageTypeCurePrefix = "damageType:";
+
+    /// <summary>
+    /// The tag registry, ordinal (CO 12.1; M1-13a plan call 1): <c>mind, fear, sleep, restraint, sight, sound, goad, prone,
+    /// petrify, poison, bleed, disease, agency, morale, dot, awareness, lingering, wet</c>, plus <see cref="EngineStateTag"/>.
+    /// A condition record's <c>tags</c> name only these.
+    /// </summary>
+    public static ImmutableArray<string> Tags { get; } =
+    [
+        "agency", "awareness", "bleed", "disease", "dot", EngineStateTag, "fear", "goad", "lingering", "mind", "morale",
+        "petrify", "poison", "prone", "restraint", "sight", "sleep", "sound", "wet",
+    ];
+
+    /// <summary>
+    /// The cure vocabulary, ordinal (CO 8; M1-13a plan call 1): <c>heal, treat, rally, escape, stand, shakeOff, damage,
+    /// tonic, cleanse, bossShed</c>. A record's <c>cures</c> and <c>cureImmune</c> name only these and
+    /// <c>damageType:&lt;type&gt;</c> for a known damage type (<see cref="IsCure"/>).
+    /// </summary>
+    public static ImmutableArray<string> CureIds { get; } =
+        ["bossShed", "cleanse", "damage", "escape", "heal", "rally", "shakeOff", "stand", "tonic", "treat"];
+
+    /// <summary>True if <paramref name="tag"/> is a registered tag (<see cref="Tags"/>), compared ordinally.</summary>
+    public static bool IsTag(string tag) => Named(Tags, tag);
+
+    /// <summary>
+    /// True if <paramref name="cure"/> is in <see cref="CureIds"/>, or is <see cref="DamageTypeCurePrefix"/> followed by a
+    /// damage type's content id (<see cref="Dungeon.Core.Damage.DamageIds.Of"/>, such as <c>cold</c>), compared ordinally.
+    /// </summary>
+    public static bool IsCure(string cure)
+    {
+        if (Named(CureIds, cure))
+        {
+            return true;
+        }
+
+        if (!cure.StartsWith(DamageTypeCurePrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string type = cure.Substring(DamageTypeCurePrefix.Length);
+        foreach (var t in Enum.GetValues<Dungeon.Core.Damage.DamageType>())
+        {
+            if (string.Equals(Dungeon.Core.Damage.DamageIds.Of(t), type, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Named(ImmutableArray<string> table, string id)
+    {
+        for (int i = 0; i < table.Length; i++)
+        {
+            if (string.Equals(table[i], id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The file name the core definitions carry.</summary>
     public const string CoreFile = "core/conditions";
 

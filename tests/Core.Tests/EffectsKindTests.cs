@@ -249,12 +249,17 @@ public class EffectsKindTests
             ],
             RollTargets.Core.ToArray());
         Assert.Equal<string>(["unit"], Flags.Targets.ToArray());
-        Assert.Equal<string>(Dungeon.Core.Damage.DamageIds.LadderFlags.AsEnumerable(), Flags.Core.AsEnumerable());
-        Assert.Equal(30, Flags.Core.Length);
+        Assert.Equal<string>(
+            Dungeon.Core.Damage.DamageIds.LadderFlags.Concat(Flags.ConditionFlagNames).OrderBy(f => f, StringComparer.Ordinal),
+            Flags.Core.AsEnumerable());
+        Assert.Equal(36, Flags.Core.Length);
         Assert.Equal("acid", Dungeon.Core.Damage.DamageIds.Of(Dungeon.Core.Damage.DamageType.Acid));
         Assert.Contains("immune.necrotic", Flags.Core);
         Assert.Equal<string>(
-            ["abilityResolved", "combatStarted", "conditionApplied", "conditionEnded", "turnEnded", "turnStarted", "unitDied", "unitMoved"],
+            [
+                "abilityResolved", "combatStarted", "conditionApplied", "conditionEnded", "grappleEscaped", "turnEnded",
+                "turnStarted", "unitDied", "unitMoved", "unitStood",
+            ],
             RuleEvents.Core.Select(e => e.Id).ToArray());
         Assert.Equal(typeof(AbilityResolved), RuleEvents.Core.Single(e => e.Id == "abilityResolved").EventType);
         Assert.Equal(typeof(CombatStarted), RuleEvents.Core.Single(e => e.Id == "combatStarted").EventType);
@@ -264,6 +269,8 @@ public class EffectsKindTests
         Assert.Equal(typeof(TurnStarted), RuleEvents.Core.Single(e => e.Id == "turnStarted").EventType);
         Assert.Equal(typeof(UnitDied), RuleEvents.Core.Single(e => e.Id == "unitDied").EventType);
         Assert.Equal(typeof(UnitMoved), RuleEvents.Core.Single(e => e.Id == "unitMoved").EventType);
+        Assert.Equal(typeof(GrappleEscaped), RuleEvents.Core.Single(e => e.Id == "grappleEscaped").EventType);
+        Assert.Equal(typeof(UnitStood), RuleEvents.Core.Single(e => e.Id == "unitStood").EventType);
     }
 
     // --- Helpers ---

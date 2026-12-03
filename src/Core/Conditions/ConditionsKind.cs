@@ -26,7 +26,10 @@ namespace Dungeon.Core.Conditions;
 /// <item><c>intensity</c>: <c>{kind, valueCap?, levelCap?, stages?, noRefresh?}</c>, binary when absent.</item>
 /// <item><c>denies</c>: <c>{action?, bonus?, oneOf?}</c>; <c>flags</c>: <c>{combatOnly?, sourceTied?, turnPartGroup?,
 /// noProne?, combatStartEnds?}</c>; each flag is written <c>true</c> or left out.</item>
-/// <item><c>tick</c>: <c>{damageType}</c>, on a harmful condition only; <c>cures</c> and <c>cureImmune</c>: rules strings.</item>
+/// <item><c>tags</c>: words of the CO 12.1 tag registry (<see cref="Conditions.Tags"/>); <c>tick</c>: <c>{damageType}</c>,
+/// on a harmful condition only; <c>cures</c> and <c>cureImmune</c>: words of the CO 8 cure vocabulary
+/// (<see cref="Conditions.CureIds"/>) or <c>damageType:&lt;type&gt;</c> for a damage type (M1-13a plan call 1). An unknown
+/// word is refused at its index.</item>
 /// <item><c>modifiers</c> and <c>triggers</c>: the M1-07 shapes of <c>effects/effects.json</c>.</item>
 /// <item><c>boss</c>: <c>{downgrade}</c> (M1-12b plan call 16), a condition id or <c>"none"</c>; required on every hard
 /// record but an <c>engineState</c> one and refused on any other, checked after the bands. Every other <c>boss</c> key,
@@ -165,15 +168,15 @@ public sealed class ConditionsKind : ContentKind
             id,
             polarity,
             tier,
-            c.Tags is null ? ImmutableArray<string>.Empty : RuleStrings(file, Member(at, "tags"), c.Tags),
+            c.Tags is null ? ImmutableArray<string>.Empty : Vocabulary(file, Member(at, "tags"), c.Tags, Conditions.IsTag, "tag", "the CO 12.1 tag registry"),
             OptionalRuleString(file, Member(at, "family"), c.Family),
             c.Denies is null ? Denies.None : ReadDenies(file, Member(at, "denies"), c.Denies),
             Terms(file, Member(at, "duration"), c.Duration),
             Terms(file, Member(at, "outOfCombat"), c.OutOfCombat),
             c.Intensity is null ? Intensity.Binary : ReadIntensity(file, Member(at, "intensity"), c.Intensity),
             c.Flags is null ? ConditionFlags.None : ReadFlags(file, Member(at, "flags"), c.Flags),
-            c.Cures is null ? ImmutableArray<string>.Empty : RuleStrings(file, Member(at, "cures"), c.Cures),
-            c.CureImmune is null ? ImmutableArray<string>.Empty : RuleStrings(file, Member(at, "cureImmune"), c.CureImmune),
+            c.Cures is null ? ImmutableArray<string>.Empty : Vocabulary(file, Member(at, "cures"), c.Cures, Conditions.IsCure, "cure", CureVocabulary),
+            c.CureImmune is null ? ImmutableArray<string>.Empty : Vocabulary(file, Member(at, "cureImmune"), c.CureImmune, Conditions.IsCure, "cure", CureVocabulary),
             c.Tick is null ? null : new TickSpec(ParseLowerEnum<DamageType>(file, Member(Member(at, "tick"), "damageType"), c.Tick.DamageType)),
             EffectsKind.Modifiers(file, Member(at, "modifiers"), c.Modifiers),
             EffectsKind.Triggers(file, Member(at, "triggers"), c.Triggers),
@@ -185,6 +188,25 @@ public sealed class ConditionsKind : ContentKind
         return ConditionRules.CheckRecord(definition, at) is { } broken
             ? throw new ContentLoadException(file.Name, broken.Field, broken.Message)
             : definition;
+    }
+
+    private const string CureVocabulary = "the CO 8 cure vocabulary, or damageType:<type> for a damage type";
+
+    // tags, cures and cureImmune (M1-13a plan call 1): rules strings, each a registered word; an unknown one is refused at
+    // its own index.
+    private static ImmutableArray<string> Vocabulary(
+        ContentFile file, string field, string?[] items, Func<string, bool> known, string what, string registry)
+    {
+        var words = RuleStrings(file, field, items);
+        for (int j = 0; j < words.Length; j++)
+        {
+            if (!known(words[j]))
+            {
+                throw new ContentLoadException(file.Name, Item(field, j), $"unknown {what} \"{words[j]}\"; a {what} names {registry}.");
+            }
+        }
+
+        return words;
     }
 
     // boss: only downgrade opens before boss resolve (M1-24; M1-12b plan call 16). Absent: no downgrade.

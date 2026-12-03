@@ -339,20 +339,20 @@ public class ConditionRecordTests
     public void The_canonical_form_is_stable()
     {
         const string record =
-            """{"id": "test.a", "polarity": "harmful", "tier": "major", "flags": {"combatOnly": true}, "duration": [{"sustained": {"max": 2}}, {"saveEnds": {"save": "will", "cap": 2}}], "outOfCombat": [{"turns": 3}], "tags": ["x"], "modifiers": [{"target": "speed", "add": -1}]}""";
+            """{"id": "test.a", "polarity": "harmful", "tier": "major", "flags": {"combatOnly": true}, "duration": [{"sustained": {"max": 2}}, {"saveEnds": {"save": "will", "cap": 2}}], "outOfCombat": [{"turns": 3}], "tags": ["mind"], "modifiers": [{"target": "speed", "add": -1}]}""";
         const string reordered =
             """
-            {"tags": ["x"], "modifiers": [{"add": -1, "target": "speed"}], "outOfCombat": [{"turns": 3}],
+            {"tags": ["mind"], "modifiers": [{"add": -1, "target": "speed"}], "outOfCombat": [{"turns": 3}],
               "duration": [{"sustained": {"max": 2}}, {"saveEnds": {"cap": 2, "save": "will"}}],
               "flags": {"combatOnly": true}, "tier": "major", "polarity": "harmful", "id": "test.a"}
             """;
         Assert.Equal(Digest(record), Digest(reordered));
-        Assert.Equal("a263acc3033127ed27f31c8e9409662fff7285202e976a6d1f738dc02b47a370", Digest(record));
+        Assert.Equal("0b84e5ae5e83154a196de26b90335a1ee09eaf223ba840dd4dda121d67d5e7a7", Digest(record));
 
         // Every rules field reaches the bytes.
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"max\": 2", "\"max\": 1")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"turns\": 3", "\"turns\": 2")));
-        Assert.NotEqual(Digest(record), Digest(record.Replace("\"tags\": [\"x\"]", "\"tags\": [\"y\"]")));
+        Assert.NotEqual(Digest(record), Digest(record.Replace("\"tags\": [\"mind\"]", "\"tags\": [\"fear\"]")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"add\": -1", "\"add\": -2")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"combatOnly\": true", "\"combatOnly\": true, \"noProne\": true")));
 

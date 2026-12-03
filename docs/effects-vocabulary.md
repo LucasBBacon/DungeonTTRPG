@@ -78,6 +78,7 @@ fails at startup with the file and field named, never in play:
 | Names | Read by | Meaning |
 |---|---|---|
 | `resistant.<type>`, `weak.<type>`, `immune.<type>`, for each of the ten damage types `slashing`, `piercing`, `bludgeoning`, `fire`, `cold`, `lightning`, `acid`, `psychic`, `radiant`, `necrotic` (30 names; `DamageIds` in `src/Core/Damage/DamageTypes.cs`) | M1-09 `Ladder.StepFor` | The holder's ladder step for that type (SM 8.3). |
+| `incapacitated`, `noReaction`, `noOwnMovement`, `autoFail.reflex`, `autoFail.fortitude`, `autoFail.will` (6 names; `Flags.ConditionFlagNames`) | Registered in M1-13a; read by later M1-13a tasks | Incapacitated (CO 18); no reactions; own movement 0 (forced movement still moves it); the save fails without a roll. |
 
 The ladder step for a type (M1-09 plan call 6): `immune` set gives Immune, which **wins over a weakness**; else
 `resistant` and `weak` both set cancel to Normal; else `resistant` gives Resistant; else `weak` gives Weak; else
@@ -224,7 +225,7 @@ A trigger reacts to a rule event (MAIN 6.4):
 
 | Key | Required | Value |
 |---|---|---|
-| `on` | yes | A registered rule-event id (section 6.4). M1-07 registers `unitMoved` (a unit finished a move; the subject is that unit); M1-10 adds `combatStarted`, `turnStarted`, `turnEnded` and `unitDied`; M1-11 adds `abilityResolved`; M1-12b adds `conditionApplied` and `conditionEnded`. |
+| `on` | yes | A registered rule-event id (section 6.4). M1-07 registers `unitMoved` (a unit finished a move; the subject is that unit); M1-10 adds `combatStarted`, `turnStarted`, `turnEnded` and `unitDied`; M1-11 adds `abilityResolved`; M1-12b adds `conditionApplied` and `conditionEnded`; M1-13a registers `unitStood` and `grappleEscaped`. |
 | `priority` | no | An integer, default 0. **Lower fires first.** |
 | `scope` | yes | `holder`: fires only when the event's subject is the effect's holder. `any`: fires for every subject. |
 | `do` | yes | A non-empty list of actions, run in order. |
@@ -306,6 +307,8 @@ its holder and `"to": "subject"` gives an effect to.
 | `unitDied` | `UnitDied` (a unit reached 0 and was removed, its effects with it) | The unit that died |
 | `unitMoved` | `UnitMoved` (a unit finished a one-square move) | The unit that moved |
 | `abilityResolved` | `AbilityResolved` (an ability use finished its last step; AB's `ownActionResolved`, for M1-20) | The unit that used the ability |
+| `unitStood` | `UnitStood` (a unit stood up from prone; registered in M1-13a, raised from M1-13b) | The unit that stood |
+| `grappleEscaped` | `GrappleEscaped` (a unit escaped a grapple; registered in M1-13a, raised from M1-14) | The unit that escaped |
 
 `unitDied` is raised after its subject has been removed, together with every effect instance it held or was the
 source of. So the dead unit's own triggers never answer it, and a trigger may not give it an effect: building the

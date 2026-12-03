@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 
 namespace Dungeon.Core.Effects;
 
@@ -112,12 +113,23 @@ public static class Flags
     public static ImmutableArray<string> Targets { get; } = ["unit"];
 
     /// <summary>
-    /// The flag names: the 30 M1-09 ladder flags (<see cref="Dungeon.Core.Damage.DamageIds.LadderFlags"/>:
-    /// <c>resistant.&lt;type&gt;</c>, <c>weak.&lt;type&gt;</c> and <c>immune.&lt;type&gt;</c> per damage type; M1-09
-    /// plan call 6). The other steps that read a flag (M1-13 Incapacitated, M1-14 Dodge and Hide, M1-17 Raise) add
-    /// their rows; tests pass their own table. The context sorts them.
+    /// The M1-13a flags, ordinal (plan call 1): <c>autoFail.fortitude</c>, <c>autoFail.reflex</c> and
+    /// <c>autoFail.will</c> (the save fails without a roll; Stunned's Reflex), <c>incapacitated</c> (CO 18's derived
+    /// flag), <c>noOwnMovement</c> (own movement 0; forced movement still moves it) and <c>noReaction</c>. Registered
+    /// here; later M1-13a tasks read them.
     /// </summary>
-    public static ImmutableArray<string> Core { get; } = [.. Dungeon.Core.Damage.DamageIds.LadderFlags];
+    public static ImmutableArray<string> ConditionFlagNames { get; } =
+        ["autoFail.fortitude", "autoFail.reflex", "autoFail.will", "incapacitated", "noOwnMovement", "noReaction"];
+
+    /// <summary>
+    /// The flag names, ordinal: the 30 M1-09 ladder flags (<see cref="Dungeon.Core.Damage.DamageIds.LadderFlags"/>:
+    /// <c>resistant.&lt;type&gt;</c>, <c>weak.&lt;type&gt;</c> and <c>immune.&lt;type&gt;</c> per damage type; M1-09
+    /// plan call 6) and the six M1-13a incapacitation and denial flags (<see cref="ConditionFlagNames"/>; plan call 1).
+    /// The other steps that read a flag (M1-14 Dodge and Hide, M1-17 Raise) add their rows; tests pass their own table.
+    /// The context sorts them.
+    /// </summary>
+    public static ImmutableArray<string> Core { get; } =
+        [.. Dungeon.Core.Damage.DamageIds.LadderFlags.Concat(ConditionFlagNames).OrderBy(f => f, StringComparer.Ordinal)];
 }
 
 /// <summary>
@@ -167,7 +179,9 @@ public static class RuleEvents
     /// <see cref="TurnStarted"/> (the subject is the turn's unit; M1-10 plan call 14); <c>unitDied</c>, raised by
     /// <see cref="UnitDied"/> (the subject is the dead unit, whose effects are already gone, so only other units'
     /// triggers answer it; plan call 14); <c>unitMoved</c>, raised by
-    /// <see cref="UnitMoved"/> (a unit finished a move; the subject is that unit). <c>docs/effects-vocabulary.md</c>
+    /// <see cref="UnitMoved"/> (a unit finished a move; the subject is that unit); <c>grappleEscaped</c> and
+    /// <c>unitStood</c>, raised by <see cref="GrappleEscaped"/> and <see cref="UnitStood"/> (the subject is the unit that
+    /// escaped or stood; M1-13a plan call 1: registered now, raised by M1-14 and M1-13b). <c>docs/effects-vocabulary.md</c>
     /// section 6 keeps the same table.
     /// </summary>
     public static ImmutableArray<RuleEvent> Core { get; } =
@@ -176,9 +190,11 @@ public static class RuleEvents
             RuleEvent.Of<CombatStarted>("combatStarted", e => e.Order[0].Unit),
             RuleEvent.Of<ConditionApplied>("conditionApplied", e => e.Holder),
             RuleEvent.Of<ConditionEnded>("conditionEnded", e => e.Holder),
+            RuleEvent.Of<GrappleEscaped>("grappleEscaped", e => e.Unit),
             RuleEvent.Of<TurnEnded>("turnEnded", e => e.Unit),
             RuleEvent.Of<TurnStarted>("turnStarted", e => e.Unit),
             RuleEvent.Of<UnitDied>("unitDied", e => e.Unit),
             RuleEvent.Of<UnitMoved>("unitMoved", e => e.Unit),
+            RuleEvent.Of<UnitStood>("unitStood", e => e.Unit),
         ];
 }

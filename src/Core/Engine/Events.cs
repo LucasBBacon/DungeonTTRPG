@@ -125,6 +125,19 @@ public sealed record ConditionEnded(long Seq, string ConditionId, UnitId Holder,
 public sealed record TurnStartLost(UnitId Unit, int ThisFight) : GameEvent;
 
 /// <summary>
+/// <paramref name="Unit"/> stood up from prone (M1-13a plan call 1). It raises the rule event <c>unitStood</c>, whose
+/// subject is the unit that stood. Registered in M1-13a; nothing raises it until Stand (M1-13b).
+/// </summary>
+public sealed record UnitStood(UnitId Unit) : GameEvent;
+
+/// <summary>
+/// <paramref name="Unit"/> escaped the grapple <paramref name="Grappler"/> held on it (M1-13a plan call 1). It raises the
+/// rule event <c>grappleEscaped</c>, whose subject is the unit that escaped. Registered in M1-13a; nothing raises it until
+/// Escape (M1-14).
+/// </summary>
+public sealed record GrappleEscaped(UnitId Unit, UnitId Grappler) : GameEvent;
+
+/// <summary>
 /// The CO 9.2 pipeline stopped an application of <paramref name="ConditionId"/> to <paramref name="Holder"/> from
 /// <paramref name="Source"/> for <paramref name="Reason"/> (M1-12b plan call 4). It raises no rule event.
 /// </summary>

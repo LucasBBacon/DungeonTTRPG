@@ -26,7 +26,7 @@ public enum ClockStep
 
 /// <summary>
 /// Why a condition instance ended (CO 8; M1-12a plan call 7; M1-12b plan call 4). The data spelling is lower camel.
-/// The cure reasons arrive with M1-13.
+/// <see cref="Cured"/> and <see cref="Separated"/> are appended last (M1-13a plan call 1); saves write a reason by name.
 /// </summary>
 public enum ConditionEndReason
 {
@@ -65,6 +65,12 @@ public enum ConditionEndReason
 
     /// <summary>It was the consumed source of a <c>transform</c> (CO 9.1; M1-12b plan call 4).</summary>
     Transformed,
+
+    /// <summary>A cure ended it (CO 8; M1-13a plan call 1).</summary>
+    Cured,
+
+    /// <summary>Its holder and its source were separated by more than 1 square (Grappled, CO 18; M1-13a plan call 1).</summary>
+    Separated,
 }
 
 /// <summary>
