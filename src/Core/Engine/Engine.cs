@@ -312,7 +312,8 @@ public static class Engine
 
         int firings = 0;
         var ability = rules.Ability(use.AbilityId);
-        var (begun, started) = Turns.BeginCombat(rules, state);
+        // No unit is surprised until M1-35; the view above (AbilityUse.View) was given the same set.
+        var (begun, started) = Turns.BeginCombat(rules, state, surprised: default);
         var (s, events) = TriggerDispatch.Run(rules, started, begun, ref firings);
         if (s.Ended is not null)
         {

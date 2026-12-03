@@ -101,7 +101,7 @@ public static partial class AbilityUse
         }
 
         var error = Usable(rules, TickView(rules, s), user, abilityId);
-        return error != CommandError.None && Usable(rules, Turns.CombatStartView(rules, s), user, abilityId) == CommandError.None
+        return error != CommandError.None && Usable(rules, Turns.CombatStartView(rules, s, surprised: default), user, abilityId) == CommandError.None
             ? CommandError.None
             : error;
     }
@@ -143,7 +143,8 @@ public static partial class AbilityUse
             return s;
         }
 
-        return Opens(rules, s, user, abilityId, target) ? Turns.CombatStartView(rules, s) : TickView(rules, s);
+        // No unit is surprised until M1-35; the opener's BeginCombat (Engine.ApplyOpener) is given the same set.
+        return Opens(rules, s, user, abilityId, target) ? Turns.CombatStartView(rules, s, surprised: default) : TickView(rules, s);
     }
 
     /// <summary>

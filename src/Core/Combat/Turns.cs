@@ -29,7 +29,7 @@ public static class Turns
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) StartCombat(RulesContext rules, GameState s)
     {
-        var (begun, held) = BeginCombat(rules, s);
+        var (begun, held) = BeginCombat(rules, s, surprised: default);
         int firings = 0;
         var (round1, next) = BeginRound1(rules, held, ref firings);
         return ([.. begun, .. round1], next);
@@ -38,16 +38,20 @@ public static class Turns
     /// <summary>
     /// The combat-start step up to recording the fight (M1-11 plan call 7; M1-10 rulings record 5, steps 0 to 7): the
     /// checks; every unit joins, in id order; the combat-start condition step (<see cref="Conditions.CombatStart"/>; step
-    /// 2, M1-12a plan call 14), whose messages are held; every unit gets a fresh turn budget and every
+    /// 2, M1-12a plan call 14) and surprise (<see cref="Conditions.Surprise"/> over <paramref name="surprised"/>, default
+    /// none; step 3, M1-13a plan call 12), whose messages are held; every unit gets a fresh turn budget and every
     /// <see cref="RefillTag.Fight"/> pool refills (step 4); initiative
     /// (<see cref="Initiative.Roll"/>, one d20 per unit on <c>Rng.Combat</c>; step 5); the fight is recorded with round 1,
     /// slot 0 and the <see cref="CombatState.BeforeRound1"/> marker, so no unit holds the turn yet; and
     /// <see cref="CombatStarted"/>, then the held messages, by holder and then by the order the conditions were applied
-    /// (<see cref="Conditions.SortHeld"/>). Steps 2 to 4 draw nothing, so the initiative dice are as before. Throws
-    /// <see cref="InvalidOperationException"/> when already in combat or the run has ended, and
-    /// <see cref="ArgumentException"/> when the state has no units.
+    /// (<see cref="Conditions.SortHeld(ImmutableArray{Conditions.HeldEntry})"/>). Steps 2 to 4 draw nothing, so the
+    /// initiative dice are as before. Callers pass no surprised set until M1-35 decides who is surprised; an opener's
+    /// view (<see cref="CombatStartView"/>) must be given the same set. Throws
+    /// <see cref="InvalidOperationException"/> when already in combat or the run has ended, or when the set names a unit
+    /// and the rules hold no Surprised record, and <see cref="ArgumentException"/> when the state has no units.
     /// </summary>
-    public static (ImmutableArray<GameEvent> Events, GameState Next) BeginCombat(RulesContext rules, GameState s)
+    public static (ImmutableArray<GameEvent> Events, GameState Next) BeginCombat(
+        RulesContext rules, GameState s, ImmutableArray<UnitId> surprised = default)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -67,9 +71,10 @@ public static class Turns
         }
 
         // 1. Who joins a fight is M1-35's; until then every unit in the state does, in id order.
-        // 2 to 4. The combat-start condition step, surprise (M1-13, M1-35), then fresh budgets and the per-fight use
-        //    limits; the messages of steps 2 and 3 are held for step 7. 5. Initiative (draw-neutral after step 4).
-        var (held, next) = BeforeInitiative(rules, s);
+        // 2 to 4. The combat-start condition step, surprise (M1-13a; who is surprised is M1-35's), then fresh budgets
+        //    and the per-fight use limits; the messages of steps 2 and 3 are held for step 7. 5. Initiative
+        //    (draw-neutral after step 4).
+        var (held, next) = BeforeInitiative(rules, s, surprised);
         var (order, rolled) = Initiative.Roll(rules, next, next.Units.Select(u => u.Id));
 
         // 6. Record the fight with the before-round-1 marker.
@@ -83,12 +88,16 @@ public static class Turns
     }
 
     // Combat start's steps 2 to 4 (M1-10 rulings record 5), which draw nothing: the CO 5.5 combat-start condition step
-    // (TL-19's clause is M2, D-19(a)); 3, surprise (M1-13, M1-35), whose messages join the held ones; 4, fresh turn
-    // budgets, then the per-fight use limits refill.
-    private static (ImmutableArray<GameEvent> Held, GameState Next) BeforeInitiative(RulesContext rules, GameState s)
+    // (TL-19's clause is M2, D-19(a)); 3, surprise (M1-13a plan call 12), whose keyed messages join the held ones; 4,
+    // fresh turn budgets, then the per-fight use limits refill. Nothing after step 3 adds a hard condition: step 4 adds
+    // none, and a combatStarted trigger cannot apply one (load refuses it; M1-12a ruling 4).
+    private static (ImmutableArray<Conditions.HeldEntry> Held, GameState Next) BeforeInitiative(
+        RulesContext rules, GameState s, ImmutableArray<UnitId> surprised)
     {
-        var (held, next) = Conditions.CombatStart(rules, s);
-        return (held, FightReady(rules, next));
+        var (ended, next) = Conditions.CombatStart(rules, s);
+        var (granted, surprisedState) = Conditions.SurpriseHeld(rules, next, surprised);
+        ImmutableArray<Conditions.HeldEntry> held = [.. ended.Select(e => new Conditions.HeldEntry(e)), .. granted];
+        return (held, FightReady(rules, surprisedState));
     }
 
     /// <summary>
@@ -126,11 +135,13 @@ public static class Turns
     /// <summary>
     /// The state an opener is validated, previewed and paid on (M1-12a plan call 14; M1-11 final review S1): combat
     /// start's draw-free steps before initiative, its messages discarded: step 2, the combat-start condition step
-    /// (<see cref="Conditions.CombatStart"/>), step 3 (surprise) once M1-13 adds it, then step 4
-    /// (<see cref="FightReady"/>). <see cref="BeginCombat"/> runs the same steps, so the view and the state the opener
-    /// resolves on differ only by initiative and by <c>combatStarted</c> triggers. It draws nothing.
+    /// (<see cref="Conditions.CombatStart"/>), step 3, surprise over <paramref name="surprised"/>
+    /// (<see cref="Conditions.Surprise"/>; M1-13a plan call 12), then step 4 (<see cref="FightReady"/>).
+    /// <see cref="BeginCombat"/> runs the same steps, given the same set, so the view and the state the opener resolves
+    /// on differ only by initiative and by <c>combatStarted</c> triggers. It draws nothing.
     /// </summary>
-    internal static GameState CombatStartView(RulesContext rules, GameState s) => BeforeInitiative(rules, s).Next;
+    internal static GameState CombatStartView(RulesContext rules, GameState s, ImmutableArray<UnitId> surprised = default) =>
+        BeforeInitiative(rules, s, surprised).Next;
 
     /// <summary>
     /// Combat start's step 4 (M1-10 rulings record 5): every unit's turn budget made fresh, then every

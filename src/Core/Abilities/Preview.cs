@@ -80,7 +80,8 @@ public static partial class AbilityUse
     /// </summary>
     /// <remarks>
     /// For an opener the preview reads the combat-start view (<see cref="View"/>, <see cref="Turns.CombatStartView"/>:
-    /// the combat-start condition step, surprise once M1-13 adds it, then step 4; M1-12a plan call 14), the state
+    /// the combat-start condition step, step 3's surprise over the same set <see cref="Turns.BeginCombat"/> is given
+    /// (none until M1-35; M1-13a plan call 12), then step 4; M1-12a plan call 14), the state
     /// <see cref="Turns.BeginCombat"/> rolls initiative on. So a condition that combat start ends or switches is reflected
     /// (M1-11 final review S1). The remaining gap is <c>combatStarted</c> triggers: the opener resolves after their
     /// dispatch, and their subject is the first unit in initiative order, so previewing them would need the hidden roll.
