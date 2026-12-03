@@ -131,7 +131,8 @@ internal static class Clock
     /// <list type="bullet">
     /// <item>item 1, repeat saves: on a counted instance, each <c>saveEnds</c> or <c>staged</c> term (a <c>charges</c>
     /// fallback included) rolls the unit's save against <see cref="ConditionState.RecordedDifficulty"/>, one d20 on
-    /// <c>Rng.Combat</c> (<see cref="Contests.SaveRoll"/>), emitting <see cref="SaveRolled"/>; a <c>saveEnds</c> term
+    /// <c>Rng.Combat</c> (<see cref="Contests.SaveRoll"/>), emitting <see cref="SaveRolled"/> (or, for a unit holding
+    /// <c>autoFail.&lt;save&gt;</c>, no draw and a failure, <see cref="SaveAutoFailed"/>; M1-13a plan call 5); a <c>saveEnds</c> term
     /// rolls from its <c>graceTurns</c>th counted turn. A success ends the instance
     /// (<see cref="ConditionEndReason.Saved"/>); a failed <c>staged</c> save moves <see cref="ConditionState.Value"/> on by
     /// 1; passing the stages, or reaching the cap in counted turns, ends it (<see cref="ConditionEndReason.Expired"/>);
@@ -435,10 +436,22 @@ internal static class Clock
             long difficulty = c.RecordedDifficulty
                 ?? throw new InvalidOperationException(
                     $"Instance {seq} ({instance.EffectId}) has a repeat save but no recorded difficulty.");
-            var (result, rolled) = Contests.SaveRoll(rules, s, unit, r.Save, difficulty);
-            s = rolled;
-            events.Add(new SaveRolled(unit, result));
-            if (result.Success)
+            // M1-13a plan call 5: an auto-failed save draws nothing and fails.
+            bool success;
+            if (Conditions.AutoFails(rules, s, unit, r.Save))
+            {
+                events.Add(new SaveAutoFailed(unit, r.Save));
+                success = false;
+            }
+            else
+            {
+                var (result, rolled) = Contests.SaveRoll(rules, s, unit, r.Save, difficulty);
+                s = rolled;
+                events.Add(new SaveRolled(unit, result));
+                success = result.Success;
+            }
+
+            if (success)
             {
                 return End(rules, s, events, seq, ConditionEndReason.Saved);
             }

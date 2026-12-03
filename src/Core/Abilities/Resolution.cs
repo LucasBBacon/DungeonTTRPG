@@ -39,7 +39,8 @@ internal static class Resolution
     /// DC is the user's <c>abilityDifficulty</c>, captured here); then per target, skipping units removed earlier in the
     /// same use: an attack (the attack-roll reaction window, then <see cref="AttackRolled"/>, and on a hit the damage, a
     /// crit doubling the dice), a save (the own-save window when the user is of another faction from the saver, then
-    /// <see cref="SaveRolled"/>, and on a failure the damage); a fired reaction raises <see cref="ReactionTaken"/>
+    /// <see cref="SaveRolled"/>, and on a failure the damage; a target holding <c>autoFail.&lt;save&gt;</c> draws nothing,
+    /// opens no window and fails, <see cref="SaveAutoFailed"/> in place of <see cref="SaveRolled"/>: M1-13a plan call 5); a fired reaction raises <see cref="ReactionTaken"/>
     /// before the roll's event (<see cref="Reactions.Window"/>); or with no <c>resolve</c> the damage alone; the damage is
     /// <see cref="DamageRolled"/> then <see cref="Harm.Deal"/>'s events, and the ability's effects follow on a target
     /// that still stands, from the user: a plain effect is applied (<see cref="EffectApplied"/>), and a condition goes
@@ -286,6 +287,13 @@ internal static class Resolution
         var target = use.Locked[index];
         if (Prepare(rules, s, use.User, ability, target, use.Difficulty) is not { } setup)
         {
+            return Land(rules, s, use, target, crit: false, events);
+        }
+
+        // M1-13a plan call 5: an auto-failed save draws nothing and opens no own-save window; it fails, and lands.
+        if (ability.Resolve is SaveResolve auto && Conditions.AutoFails(rules, s, target, auto.Save))
+        {
+            events.Add(new SaveAutoFailed(target, auto.Save));
             return Land(rules, s, use, target, crit: false, events);
         }
 

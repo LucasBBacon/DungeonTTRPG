@@ -93,6 +93,13 @@ public sealed record AttackRolled(UnitId Attacker, UnitId Target, AttackResult R
 /// <summary><paramref name="Target"/>'s save against an ability and its outcome.</summary>
 public sealed record SaveRolled(UnitId Target, CheckResult Result) : GameEvent;
 
+/// <summary>
+/// <paramref name="Unit"/>'s <paramref name="Save"/> failed without a draw (M1-13a plan call 5): it holds the flag
+/// <c>autoFail.&lt;save&gt;</c>. It replaces <see cref="SaveRolled"/> for that save, an ability's or a repeat save, and no
+/// own-save reaction window opens.
+/// </summary>
+public sealed record SaveAutoFailed(UnitId Unit, Save Save) : GameEvent;
+
 /// <summary>The damage dice rolled against <paramref name="Target"/>, before the ladder and the floors.</summary>
 public sealed record DamageRolled(UnitId Target, DamageRoll Roll) : GameEvent;
 

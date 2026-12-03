@@ -8,6 +8,7 @@ using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
 
+using CoreConditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
 
 /// <summary>What decides whether a previewed target takes the ability's damage.</summary>
@@ -108,7 +109,11 @@ public static partial class AbilityUse
         foreach (var unit in units)
         {
             var setup = Resolution.Prepare(rules, paid, user, ability, unit, difficulty);
-            var (kind, normal, crits, faces) = Odds(ability, setup);
+
+            // M1-13a plan call 5: an auto-failed save has no chance to succeed; it fails on every face.
+            var (kind, normal, crits, faces) = ability.Resolve is SaveResolve auto && CoreConditions.AutoFails(rules, paid, unit, auto.Save)
+                ? (ContestKind.Save, 1L, 0L, 1L)
+                : Odds(ability, setup);
 
             // (normal · E[normal] + crits · E[crit]) / faces, exact.
             var expected = Scale(Mean(rules, paid, unit, parts, false), normal);

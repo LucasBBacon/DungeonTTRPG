@@ -88,7 +88,7 @@ public class ConditionRecordTests
              "denies": {"action": true},
              "duration": [{"turns": 2}],
              "intensity": {"kind": "binary"},
-             "flags": {"combatOnly": true, "sourceTied": true, "turnPartGroup": true, "noProne": true, "combatStartEnds": true},
+             "flags": {"combatOnly": true, "sourceTied": true, "turnPartGroup": true, "noProne": true, "combatStartEnds": true, "fearMovement": true},
              "cures": ["rally"], "cureImmune": ["tonic"], "tick": {"damageType": "cold"},
              "modifiers": [{"target": "speed", "add": -1}],
              "triggers": [{"on": "turnStarted", "scope": "holder", "do": [{"hook": "test.hook"}]}]}
@@ -98,7 +98,7 @@ public class ConditionRecordTests
         Assert.Equal<string>(["fear", "engineState"], all.Tags.ToArray());
         Assert.Equal("test.family", all.Family);
         Assert.Equal(new Denies(true, false, false), all.Denies);
-        Assert.Equal(new ConditionFlags(true, true, true, true, true), all.Flags);
+        Assert.Equal(new ConditionFlags(true, true, true, true, true, true), all.Flags);
         Assert.Equal<string>(["rally"], all.Cures.ToArray());
         Assert.Equal<string>(["tonic"], all.CureImmune.ToArray());
         Assert.Equal(new TickSpec(DamageType.Cold), all.Tick);
@@ -347,7 +347,8 @@ public class ConditionRecordTests
               "flags": {"combatOnly": true}, "tier": "major", "polarity": "harmful", "id": "test.a"}
             """;
         Assert.Equal(Digest(record), Digest(reordered));
-        Assert.Equal("8026367273bf2458c92f2b14533884865297eb5c420a8d883d672b8aaf1ca7aa", Digest(record));
+        // M1-13a Task 3: ConditionFlags gained fearMovement, so the record's bytes changed.
+        Assert.Equal("2cb6faecc4d63279a7606fa6253ab4f30ee5fbef723394edb3f34a6d0b57cbfd", Digest(record));
 
         // Every rules field reaches the bytes.
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"max\": 2", "\"max\": 1")));
@@ -355,6 +356,7 @@ public class ConditionRecordTests
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"tags\": [\"mind\"]", "\"tags\": [\"fear\"]")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"add\": -1", "\"add\": -2")));
         Assert.NotEqual(Digest(record), Digest(record.Replace("\"combatOnly\": true", "\"combatOnly\": true, \"noProne\": true")));
+        Assert.NotEqual(Digest(record), Digest(record.Replace("\"combatOnly\": true", "\"combatOnly\": true, \"fearMovement\": true")));
 
         // The downgrade reaches the bytes (M1-12b plan call 16).
         const string hard = """{"id": "test.a", "polarity": "harmful", "tier": "hard", "duration": [{"turns": 1}], "boss": {"downgrade": "none"}}""";

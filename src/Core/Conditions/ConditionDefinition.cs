@@ -417,22 +417,26 @@ public sealed record Intensity(IntensityKind Kind, int? ValueCap, int? LevelCap,
 /// <summary>
 /// A condition's flags (CO 5.1, 17.1): <see cref="CombatOnly"/> ends at combat end; <see cref="SourceTied"/> ends when
 /// the source dies or leaves; <see cref="TurnPartGroup"/> marks a turn-part major (party composure, CO 7.2);
-/// <see cref="NoProne"/>; <see cref="CombatStartEnds"/> ends at combat start (CO 8's "by flag" <c>combatStart</c> end).
+/// <see cref="NoProne"/>; <see cref="CombatStartEnds"/> ends at combat start (CO 8's "by flag" <c>combatStart</c> end);
+/// <see cref="FearMovement"/> (M1-13a plan call 5, written <c>fearMovement</c>: Frightened's movement rule) refuses an own
+/// step that brings the holder closer to the instance's source while the holder can see it
+/// (<see cref="CommandError.MovingTowardFear"/>).
 /// </summary>
-public sealed record ConditionFlags(bool CombatOnly, bool SourceTied, bool TurnPartGroup, bool NoProne, bool CombatStartEnds) : ICanonical
+public sealed record ConditionFlags(bool CombatOnly, bool SourceTied, bool TurnPartGroup, bool NoProne, bool CombatStartEnds, bool FearMovement = false) : ICanonical
 {
     /// <summary>No flag set.</summary>
-    public static ConditionFlags None { get; } = new(false, false, false, false, false);
+    public static ConditionFlags None { get; } = new(false, false, false, false, false, false);
 
     /// <inheritdoc />
     public void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(5);
+        w.BeginRecord(6);
         w.Bool(0, CombatOnly);
         w.Bool(1, SourceTied);
         w.Bool(2, TurnPartGroup);
         w.Bool(3, NoProne);
         w.Bool(4, CombatStartEnds);
+        w.Bool(5, FearMovement);
         w.EndRecord();
     }
 }

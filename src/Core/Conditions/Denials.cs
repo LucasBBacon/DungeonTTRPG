@@ -1,0 +1,211 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Stats;
+
+namespace Dungeon.Core.Conditions;
+
+// The class shares its name with its namespace, so name it explicitly inside this namespace.
+using Effects = Dungeon.Core.Effects.Effects;
+
+/// <summary>
+/// The M1-13a denial readers and incapacitation hooks (plan calls 5 to 7): the flag reads, the Incapacitated sweep on
+/// gain, the grapple separation check and Frightened's movement rule. The fixed engine ids name the records the engine
+/// keys on; Task 9 supplies those records.
+/// </summary>
+public static partial class Conditions
+{
+    /// <summary>Hidden's fixed id (owner ruling 4): ended by the Incapacitated sweep.</summary>
+    public const string HiddenId = "cond.hidden";
+
+    /// <summary>Dodging's fixed id (CO 18): ended by the Incapacitated sweep.</summary>
+    public const string DodgingId = "cond.dodging";
+
+    /// <summary>Grappled's fixed id (CO 18): ended by separation and by its source's Incapacitated sweep.</summary>
+    public const string GrappledId = "cond.grappled";
+
+    /// <summary>Grappling's fixed id (CO 18): named only in Grappled's <c>onApply</c> (plan call 7), linked to it.</summary>
+    public const string GrapplingId = "cond.grappling";
+
+    /// <summary>The flag a unit's incapacitation reads (CO 18's derived flag; plan call 6).</summary>
+    public const string IncapacitatedFlag = "incapacitated";
+
+    /// <summary>The flag that refuses the holder's reactions (plan call 5; <c>Reactions.Legal</c>).</summary>
+    public const string NoReactionFlag = "noReaction";
+
+    /// <summary>The flag that refuses the holder's own moves (plan call 5; <see cref="CommandError.MovementDenied"/>).</summary>
+    public const string NoOwnMovementFlag = "noOwnMovement";
+
+    /// <summary>The prefix of the auto-fail flags, <c>autoFail.&lt;save&gt;</c> (plan call 5).</summary>
+    public const string AutoFailPrefix = "autoFail.";
+
+    /// <summary>
+    /// True when <paramref name="unit"/>'s active effects set the unit flag <paramref name="name"/>
+    /// (<see cref="Effects.Flag"/>); false when the rules do not register the flag (a test's own flag table), so the
+    /// readers never throw for it.
+    /// </summary>
+    internal static bool HasFlag(RulesContext rules, GameState s, UnitId unit, string name) =>
+        rules.IsFlag("unit", name) && Effects.Flag(rules, s, unit, "unit", name);
+
+    /// <summary>
+    /// True when <paramref name="unit"/>'s <paramref name="save"/> fails without a draw (plan call 5): it holds the flag
+    /// <c>autoFail.&lt;save&gt;</c>, the save named as its number (<see cref="StatIds.Number(Save)"/>).
+    /// </summary>
+    public static bool AutoFails(RulesContext rules, GameState s, UnitId unit, Save save)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        return HasFlag(rules, s, unit, AutoFailPrefix + StatIds.Number(save));
+    }
+
+    /// <summary>
+    /// True when <paramref name="unit"/> is incapacitated (plan call 6): one of its condition instances, not suppressed in
+    /// its modifiers, implies a record whose modifiers set the unit flag <see cref="IncapacitatedFlag"/>
+    /// (<see cref="Relations.Implied"/>).
+    /// </summary>
+    internal static bool Incapacitated(RulesContext rules, GameState s, UnitId unit)
+    {
+        foreach (string id in Relations.Implied(rules, s, unit))
+        {
+            if (rules.FindCondition(id) is { } implied && SetsFlag(implied, IncapacitatedFlag))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>True when one of <paramref name="d"/>'s own modifiers sets the unit flag <paramref name="name"/>.</summary>
+    internal static bool SetsFlag(ConditionDefinition d, string name)
+    {
+        foreach (var m in d.Modifiers)
+        {
+            if (m.Op == ModifierOp.Flag && string.Equals(m.Target, "unit", StringComparison.Ordinal)
+                && string.Equals(m.FlagName, name, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The separation check (plan call 7), run after every <see cref="UnitMoved"/>: each <see cref="GrappledId"/>
+    /// instance, in seq order, whose holder and source unit are both in the state and more than 1 square apart
+    /// (Chebyshev) ends with <see cref="ConditionEndReason.Separated"/> through <see cref="End(RulesContext, GameState, long, ConditionEndReason)"/>;
+    /// its linked Grappling follows through the sustained cascade. A gone source is <c>sourceTied</c>'s, not this
+    /// check's. It does not dispatch.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) CheckSeparation(RulesContext rules, GameState s)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var apart = new List<long>();
+        foreach (var e in s.Effects)
+        {
+            if (e.Condition is null || !string.Equals(e.EffectId, GrappledId, StringComparison.Ordinal)
+                || e.Source.Unit is not { } from || s.FindUnit(from) is not { } source || s.FindUnit(e.Holder) is not { } holder)
+            {
+                continue;
+            }
+
+            if (GridPos.Distance(holder.Pos, source.Pos) > 1)
+            {
+                apart.Add(e.Seq);
+            }
+        }
+
+        if (apart.Count == 0)
+        {
+            return (ImmutableArray<GameEvent>.Empty, s);
+        }
+
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        foreach (long seq in apart)
+        {
+            if (Find(s, seq) is not null)
+            {
+                var (ended, next) = End(rules, s, seq, ConditionEndReason.Separated);
+                events.AddRange(ended);
+                s = next;
+            }
+        }
+
+        return (events.ToImmutable(), s);
+    }
+
+    /// <summary>
+    /// Frightened's movement rule (plan call 5): true when <paramref name="unit"/>'s own step to <paramref name="to"/>
+    /// lowers the Chebyshev distance to the source of one of its condition instances whose record is flagged
+    /// <see cref="ConditionFlags.FearMovement"/> (not suppressed in its modifiers), while the unit, where it stands, can see
+    /// that source (<see cref="Sight.CanSee"/>). A gone or environment source refuses nothing.
+    /// </summary>
+    internal static bool StepTowardFear(RulesContext rules, GameState s, Unit unit, GridPos to)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(unit);
+        foreach (var e in s.Effects)
+        {
+            if (e.Holder != unit.Id || e.Condition is null || rules.FindCondition(e.EffectId) is not { Flags.FearMovement: true }
+                || e.Source.Unit is not { } from || s.FindUnit(from) is not { } source)
+            {
+                continue;
+            }
+
+            if (GridPos.Distance(to, source.Pos) < GridPos.Distance(unit.Pos, source.Pos)
+                && Sight.CanSee(s.Map, unit.Pos, source.Pos)
+                && !Relations.Suppressed(rules, s, e, SuppressPart.Modifiers))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Plan call 6, in step 9's after-insert before onApply: when the application made its target incapacitated (it was
+    // not before the insert, `before`, and is now), the target's Hidden and Dodging and every Grappled whose source is the
+    // target end, in seq order, with Ended (Grappling follows through the link). A refresh is not a gain.
+    private static (ImmutableArray<GameEvent> Events, GameState Next) IncapacitationSweep(
+        RulesContext rules, GameState before, GameState s, UnitId target)
+    {
+        if (Incapacitated(rules, before, target) || !Incapacitated(rules, s, target))
+        {
+            return (ImmutableArray<GameEvent>.Empty, s);
+        }
+
+        var due = new List<long>();
+        foreach (var e in s.Effects)
+        {
+            if (e.Condition is null)
+            {
+                continue;
+            }
+
+            bool own = e.Holder == target
+                && (string.Equals(e.EffectId, HiddenId, StringComparison.Ordinal) || string.Equals(e.EffectId, DodgingId, StringComparison.Ordinal));
+            bool held = e.Source.Unit == target && string.Equals(e.EffectId, GrappledId, StringComparison.Ordinal);
+            if (own || held)
+            {
+                due.Add(e.Seq);
+            }
+        }
+
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        foreach (long seq in due)
+        {
+            if (Find(s, seq) is not null)
+            {
+                var (ended, next) = End(rules, s, seq, ConditionEndReason.Ended);
+                events.AddRange(ended);
+                s = next;
+            }
+        }
+
+        return (events.ToImmutable(), s);
+    }
+}

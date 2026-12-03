@@ -7,6 +7,9 @@ using Dungeon.Core.Effects;
 
 namespace Dungeon.Core;
 
+// The condition class shares its name with its namespace.
+using CoreConditions = Dungeon.Core.Conditions.Conditions;
+
 public enum CommandError
 {
     None,
@@ -82,6 +85,15 @@ public enum CommandError
 
     /// <summary>A held condition denies the bonus action (CO 7.1; M1-12b plan call 22), or denies one of the two parts and the action is spent.</summary>
     BonusActionDenied,
+
+    /// <summary>A held effect sets <c>noOwnMovement</c>: the unit's own moves are refused, in and out of combat (M1-13a plan call 5).</summary>
+    MovementDenied,
+
+    /// <summary>
+    /// The step would bring the unit closer to the source of a held condition flagged <c>fearMovement</c> (Frightened)
+    /// that it can see (M1-13a plan call 5).
+    /// </summary>
+    MovingTowardFear,
 }
 
 /// <summary>
@@ -407,8 +419,12 @@ public static class Engine
             int index = IndexOfUnit(s, move.Unit);
             var unit = s.Units[index];
             var to = unit.Pos.Step(move.Dir);
-            own = [new UnitMoved(unit.Id, unit.Pos, to)];
             s = s with { Units = s.Units.SetItem(index, unit with { Pos = to }) };
+
+            // M1-13a plan call 7: a move that separates a grappled pair ends the grapple.
+            var (separated, apart) = CoreConditions.CheckSeparation(rules, s);
+            own = [new UnitMoved(unit.Id, unit.Pos, to), .. separated];
+            s = apart;
             shrine = s.Map[to] == Tile.Shrine ? to : null;
         }
         else
@@ -547,6 +563,11 @@ public static class Engine
         events.Add(new UnitMoved(unit.Id, from, to));
         var budget = unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + 1) };
         var next = state with { Units = state.Units.SetItem(index, unit with { Pos = to, Budget = budget }) };
+
+        // M1-13a plan call 7: a move that separates a grappled pair ends the grapple.
+        var (separated, apart) = CoreConditions.CheckSeparation(rules, next);
+        events.AddRange(separated);
+        next = apart;
         if (state.Map[to] == Tile.Shrine)
         {
             var (decision, requested) = RequestShrine(next, unit.Id, to);
@@ -560,8 +581,11 @@ public static class Engine
     /// <summary>
     /// A move's checks, in order: the direction (an undefined one throws <see cref="ArgumentOutOfRangeException"/>,
     /// before anything else so the outcome does not depend on the rest of the command); the unit
-    /// (<see cref="CommandError.UnknownUnit"/>); in combat, the turn (<see cref="CommandError.NotYourTurn"/>) and the
-    /// movement left (<see cref="CommandError.NoMovementLeft"/>); then the square (<see cref="CheckStep"/>).
+    /// (<see cref="CommandError.UnknownUnit"/>); in combat, the turn (<see cref="CommandError.NotYourTurn"/>); in and out
+    /// of combat, a held <c>noOwnMovement</c> flag (<see cref="CommandError.MovementDenied"/>) and Frightened's rule, a
+    /// step closer to a seen <c>fearMovement</c> source (<see cref="CommandError.MovingTowardFear"/>; M1-13a plan call
+    /// 5); in combat, the movement left (<see cref="CommandError.NoMovementLeft"/>); then the square
+    /// (<see cref="CheckStep"/>).
     /// </summary>
     private static CommandError CheckMove(RulesContext rules, GameState state, MoveCommand move)
     {
@@ -584,11 +608,22 @@ public static class Engine
             {
                 return CommandError.NotYourTurn;
             }
+        }
 
-            if (Turns.MovementLeft(rules, state, unit.Id) < 1)
-            {
-                return CommandError.NoMovementLeft;
-            }
+        // M1-13a plan call 5: the denial readers, in and out of combat.
+        if (CoreConditions.HasFlag(rules, state, unit.Id, CoreConditions.NoOwnMovementFlag))
+        {
+            return CommandError.MovementDenied;
+        }
+
+        if (CoreConditions.StepTowardFear(rules, state, unit, unit.Pos.Step(move.Dir)))
+        {
+            return CommandError.MovingTowardFear;
+        }
+
+        if (state.Combat is not null && Turns.MovementLeft(rules, state, unit.Id) < 1)
+        {
+            return CommandError.NoMovementLeft;
         }
 
         return CheckStep(state, unit, move.Dir);

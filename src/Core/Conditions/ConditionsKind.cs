@@ -25,7 +25,7 @@ namespace Dungeon.Core.Conditions;
 /// a duration; <c>rounds</c> is refused (CO 5.1).</item>
 /// <item><c>intensity</c>: <c>{kind, valueCap?, levelCap?, stages?, noRefresh?}</c>, binary when absent.</item>
 /// <item><c>denies</c>: <c>{action?, bonus?, oneOf?}</c>; <c>flags</c>: <c>{combatOnly?, sourceTied?, turnPartGroup?,
-/// noProne?, combatStartEnds?}</c>; each flag is written <c>true</c> or left out.</item>
+/// noProne?, combatStartEnds?, fearMovement?}</c>; each flag is written <c>true</c> or left out.</item>
 /// <item><c>tags</c>: words of the CO 12.1 tag registry (<see cref="Conditions.Tags"/>); <c>tick</c>: <c>{damageType}</c>
 /// or <c>{untyped: true}</c> (never both; M1-13a plan call 2), on a harmful condition only; <c>cures</c> and <c>cureImmune</c>: words of the CO 8 cure vocabulary
 /// (<see cref="Conditions.CureIds"/>) or <c>damageType:&lt;type&gt;</c> for a damage type (M1-13a plan call 1). An unknown
@@ -581,7 +581,8 @@ public sealed class ConditionsKind : ContentKind
             Flag(file, Member(at, "sourceTied"), f.SourceTied),
             Flag(file, Member(at, "turnPartGroup"), f.TurnPartGroup),
             Flag(file, Member(at, "noProne"), f.NoProne),
-            Flag(file, Member(at, "combatStartEnds"), f.CombatStartEnds));
+            Flag(file, Member(at, "combatStartEnds"), f.CombatStartEnds),
+            Flag(file, Member(at, "fearMovement"), f.FearMovement));
 
     private static Intensity ReadIntensity(ContentFile file, string at, IntensityDto i) =>
         new(
@@ -759,6 +760,7 @@ public sealed class ConditionsKind : ContentKind
         [JsonPropertyName("turnPartGroup")] public bool? TurnPartGroup { get; set; }
         [JsonPropertyName("noProne")] public bool? NoProne { get; set; }
         [JsonPropertyName("combatStartEnds")] public bool? CombatStartEnds { get; set; }
+        [JsonPropertyName("fearMovement")] public bool? FearMovement { get; set; }
     }
 
     private sealed class IntensityDto
