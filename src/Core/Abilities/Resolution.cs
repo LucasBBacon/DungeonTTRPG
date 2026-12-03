@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Linq;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;
@@ -9,7 +7,6 @@ using Dungeon.Core.Stats;
 namespace Dungeon.Core.AbilityModel;
 
 using ConditionApplication = Dungeon.Core.Conditions.ConditionApplication;
-using ConditionEndReason = Dungeon.Core.Conditions.ConditionEndReason;
 using ConditionEntry = Dungeon.Core.Conditions.ConditionEntry;
 using ConditionPolarity = Dungeon.Core.Conditions.ConditionPolarity;
 using Conditions = Dungeon.Core.Conditions.Conditions;
@@ -212,44 +209,22 @@ internal static class Resolution
     /// <summary>
     /// M1-13a plan call 9 (owner ruling 4): after <see cref="AbilityResolved"/>, a harmful use (<see cref="IsHarmful"/>
     /// on <paramref name="useEvents"/>, factions judged on <paramref name="before"/>) ends the user's Hidden
-    /// (<c>cond.hidden</c>) with <see cref="ConditionEndReason.Ended"/>, in seq order. The use's attack has already had
-    /// Hidden's advantage. Reactions and triggers dispatched after the use are not part of it.
+    /// (<c>cond.hidden</c>) with <see cref="Dungeon.Core.Conditions.ConditionEndReason.Ended"/>, in seq order
+    /// (<see cref="Conditions.EndHidden"/>). The use's attack has already had Hidden's advantage. Reactions and triggers
+    /// dispatched after the use are not part of it.
     /// </summary>
     private static GameState EndHidden(
         RulesContext rules, GameState s, UnitId user, GameState before, ImmutableArray<GameEvent> useEvents,
         ImmutableArray<GameEvent>.Builder events)
     {
-        if (s.FindUnit(user) is null)
+        if (s.FindUnit(user) is null || !Conditions.HoldsHidden(s, user) || !IsHarmful(rules, before, user, useEvents))
         {
             return s;
         }
 
-        var hidden = new List<long>();
-        foreach (var e in s.Effects)
-        {
-            if (e.Holder == user && e.Condition is not null
-                && string.Equals(e.EffectId, Conditions.HiddenId, StringComparison.Ordinal))
-            {
-                hidden.Add(e.Seq);
-            }
-        }
-
-        if (hidden.Count == 0 || !IsHarmful(rules, before, user, useEvents))
-        {
-            return s;
-        }
-
-        foreach (long seq in hidden)
-        {
-            if (s.Effects.Any(e => e.Seq == seq))
-            {
-                var (ended, next) = Conditions.End(rules, s, seq, ConditionEndReason.Ended);
-                events.AddRange(ended);
-                s = next;
-            }
-        }
-
-        return s;
+        var (ended, next) = Conditions.EndHidden(rules, s, user);
+        events.AddRange(ended);
+        return next;
     }
 
     // The spends from turn pools, in the paid order (one pool at most, so already sorted by pool id).

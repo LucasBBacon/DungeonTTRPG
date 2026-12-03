@@ -32,14 +32,24 @@ public class HiddenTests
     /// <summary>A ranged bolt: single, range 6, a Dexterity attack, a flat 1 fire.</summary>
     private const string Bolt = "test.hidden.bolt";
 
+    /// <summary>A two-target strike: single, range 1, up to 2 units, a Strength attack, 1d6 slashing.</summary>
+    private const string Cleave = "test.hidden.cleave";
+
+    /// <summary>Armour class +50: every attack misses but a natural 20.</summary>
+    private const string Armoured = "test.hidden.armoured";
+
     private static readonly RulesContext R = DenialFixtures.Create(
-        [ContestKit.Def(Exposed, "condition", ContestKit.Add("armourClass", -50))],
+        [ContestKit.Def(Exposed, "condition", ContestKit.Add("armourClass", -50)), ContestKit.Def(Armoured, "condition", ContestKit.Add("armourClass", 50))],
         [HiddenRecord],
         Reaction(AskWard, ReactionTrigger.AttackRoll, null),
         new AbilityDefinition(
             AbilityFixtures.File, Bolt, AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
             new TargetSpec(TargetShape.Single, 6, 1, 0, false), new AttackResolve(new AttackSpec(Ability.Dexterity, false)),
-            [new DamagePart(DamageType.Fire, 0, 0, 1)], [], null));
+            [new DamagePart(DamageType.Fire, 0, 0, 1)], [], null),
+        new AbilityDefinition(
+            AbilityFixtures.File, Cleave, AbilityKind.AtWill, new AbilityCost(CostKind.Action), null,
+            new TargetSpec(TargetShape.Single, 1, 2, 0, false), new AttackResolve(new AttackSpec(Ability.Strength, true)),
+            [new DamagePart(DamageType.Slashing, 1, 6, 0)], [], null));
 
     private static readonly GridMap Open = GridMap.Parse(".........", ".........", ".........", ".........", ".........");
 
@@ -225,5 +235,76 @@ public class HiddenTests
         var (events, next) = Clock.TurnEnd(R, calm, P1);
         Assert.Empty(events);
         Assert.True(IsHidden(next, P1));
+    }
+    [Fact]
+    public void A_downed_party_unit_beside_a_Hidden_enemy_does_not_end_it()
+    {
+        // E3 (2,1) hidden at its turn end; P1 (1,1) beside it at 0 HP, P2 out of the way at (8,4).
+        var s = Hide(Fight(first: 3), E3);
+        var p2 = s.FindUnit(P2)!;
+        s = s with { Units = s.Units.SetItem(s.Units.IndexOf(p2), p2 with { Pos = new GridPos(8, 4) }) };
+        var hero = s.FindUnit(P1)!;
+        var downed = s with { Units = s.Units.SetItem(s.Units.IndexOf(hero), hero with { Hp = 0 }) };
+        var (events, next) = Clock.TurnEnd(R, downed with { Phase = 6, Step = ClockStep.TurnEnd }, E3);
+        Assert.Empty(events);
+        Assert.True(IsHidden(next, E3));
+
+        // Standing, the same P1 ends it.
+        var (seen, after) = Clock.TurnEnd(R, s with { Phase = 6, Step = ClockStep.TurnEnd }, E3);
+        Assert.Equal([new ConditionEnded(SeqOf(s, E3), Conditions.HiddenId, E3, ConditionEndReason.Ended)], seen.ToArray());
+        Assert.False(IsHidden(after, E3));
+    }
+
+    [Fact]
+    public void The_diagonal_boundary_is_Chebyshev_3()
+    {
+        // E3 at (4,4), diagonal (3,3) from P1 (1,1): within 3, it ends.
+        var near = Hide(Fight(e3: new GridPos(4, 4)), P1);
+        var (events, next) = Clock.TurnEnd(R, near with { Phase = 6, Step = ClockStep.TurnEnd }, P1);
+        Assert.Equal([new ConditionEnded(SeqOf(near, P1), Conditions.HiddenId, P1, ConditionEndReason.Ended)], events.ToArray());
+        Assert.False(IsHidden(next, P1));
+
+        // At (5,4), 4 away: it stays.
+        var far = Hide(Fight(e3: new GridPos(5, 4)), P1);
+        var (none, kept) = Clock.TurnEnd(R, far with { Phase = 6, Step = ClockStep.TurnEnd }, P1);
+        Assert.Empty(none);
+        Assert.True(IsHidden(kept, P1));
+    }
+
+    [Fact]
+    public void Known_gap_a_resumed_use_whose_only_harm_was_before_the_suspension_keeps_Hidden()
+    {
+        // Pins today's behaviour (deferred to the M1-13b save-version bump: a Harmful bit on AbilityFrame). Hidden P1
+        // cleaves armoured foe 2 (locked first, by id) and then ally 4, who asks on its ward. The miss on foe 2 raises
+        // only an AttackRolled, which is not dispatchable, so it is not held; after the decline the use's own events show
+        // harm to an ally only, and Hidden stays.
+        var s = GameState.Create(
+            Open,
+            [
+                Party(1, 1, 1) with { Abilities = [.. AllIds.Append(Cleave).OrderBy(id => id, StringComparer.Ordinal)] },
+                Foe(2, 2, 1),
+                Party(4, 1, 2) with { Abilities = [.. AllIds.Append(AskWard).OrderBy(id => id, StringComparer.Ordinal)], Reactions = [new ReactionSetting(AskWard, ReactionMode.AskMe)] },
+            ],
+            7,
+            hero: P1);
+        var order = ImmutableArray.Create(P1, new UnitId(2), new UnitId(4));
+        s = s with { Combat = new CombatState(order, 0, 1), Step = ClockStep.Act, Phase = 5 };
+        s = Hide(With(s, 2, Armoured), P1);
+
+        var asked = Ok(s, Use(P1, Cleave, Units(new UnitId(2), new UnitId(4))));
+        Assert.NotNull(asked.State.Pending);
+        var first = Assert.Single(asked.Events.OfType<AttackRolled>());
+        Assert.Equal(new UnitId(2), first.Target);
+        Assert.False(first.Result.Hit);
+        Assert.Empty(asked.State.Resolution!.Held);
+
+        var r = Ok(asked.State, new AnswerDecisionCommand(asked.State.Pending!.Id, Resolution.Decline));
+        Assert.Contains(r.Events, e => e is AbilityResolved);
+        Assert.DoesNotContain(r.Events, e => e is ConditionEnded { ConditionId: Conditions.HiddenId });
+        Assert.True(IsHidden(r.State, P1));
+
+        // The same use with no ask (the ally on "never") is caught: the whole use is one command.
+        var plain = Ok(s with { Units = s.Units.SetItem(2, s.Units[2] with { Reactions = [] }) }, Use(P1, Cleave, Units(new UnitId(2), new UnitId(4))));
+        Assert.Contains(plain.Events, e => e is ConditionEnded { ConditionId: Conditions.HiddenId });
     }
 }

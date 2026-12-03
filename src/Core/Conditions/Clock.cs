@@ -264,24 +264,11 @@ internal static class Clock
 
         // Item 4, after the caps (M1-13a plan call 9; owner ruling 4): in a fight, the unit's Hidden ends when an enemy
         // within 3 squares can see it.
-        var hidden = new List<long>();
-        if (s.CombatActive && Seen(s, unit))
+        if (s.CombatActive && Conditions.HoldsHidden(s, unit) && Seen(s, unit))
         {
-            foreach (var e in s.Effects)
-            {
-                if (e.Holder == unit && e.Condition is not null && string.Equals(e.EffectId, Conditions.HiddenId, StringComparison.Ordinal))
-                {
-                    hidden.Add(e.Seq);
-                }
-            }
-
-            foreach (long seq in hidden)
-            {
-                if (Find(s, seq) is not null)
-                {
-                    s = End(rules, s, events, seq, ConditionEndReason.Ended);
-                }
-            }
+            var (ended, next) = Conditions.EndHidden(rules, s, unit);
+            events.AddRange(ended);
+            s = next;
         }
 
         // Item 5: terrain onTurnEnd applications: M2.

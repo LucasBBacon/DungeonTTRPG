@@ -316,7 +316,7 @@ public static partial class AbilityUse
         {
             foreach (var id in named.Units)
             {
-                if (s.FindUnit(id)!.Faction != holder.Faction && HoldsHidden(s, id))
+                if (s.FindUnit(id)!.Faction != holder.Faction && Conditions.Conditions.HoldsHidden(s, id))
                 {
                     return CommandError.TargetHidden;
                 }
@@ -387,20 +387,6 @@ public static partial class AbilityUse
             default:
                 return false;
         }
-    }
-
-    // Whether `unit` holds a Hidden instance (Conditions.HiddenId).
-    private static bool HoldsHidden(GameState s, UnitId unit)
-    {
-        foreach (var e in s.Effects)
-        {
-            if (e.Holder == unit && e.Condition is not null && string.Equals(e.EffectId, Conditions.Conditions.HiddenId, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     // The squares range and sight are measured to: each named unit's, or the point. None for an aim.

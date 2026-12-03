@@ -19,6 +19,65 @@ public static partial class Conditions
     /// <summary>Hidden's fixed id (owner ruling 4): ended by the Incapacitated sweep.</summary>
     public const string HiddenId = "cond.hidden";
 
+    /// <summary>
+    /// Whether <paramref name="unit"/> holds a Hidden condition instance (<see cref="HiddenId"/>; owner ruling 4: whole-unit,
+    /// so it hides the unit from every enemy). <see cref="CommandError.TargetHidden"/> reads it (M1-13a plan call 9).
+    /// </summary>
+    internal static bool HoldsHidden(GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        foreach (var e in s.Effects)
+        {
+            if (IsHiddenOf(e, unit))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Ends every Hidden instance <paramref name="unit"/> holds, in seq order, with <see cref="ConditionEndReason.Ended"/>
+    /// through <see cref="End(RulesContext, GameState, long, ConditionEndReason)"/> (M1-13a plan call 9: a harmful use,
+    /// and the turn-end sight check). Nothing held: no events, the same state. It does not dispatch.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) EndHidden(RulesContext rules, GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var due = new List<long>();
+        foreach (var e in s.Effects)
+        {
+            if (IsHiddenOf(e, unit))
+            {
+                due.Add(e.Seq);
+            }
+        }
+
+        if (due.Count == 0)
+        {
+            return (ImmutableArray<GameEvent>.Empty, s);
+        }
+
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        foreach (long seq in due)
+        {
+            if (Find(s, seq) is not null)
+            {
+                var (ended, next) = End(rules, s, seq, ConditionEndReason.Ended);
+                events.AddRange(ended);
+                s = next;
+            }
+        }
+
+        return (events.ToImmutable(), s);
+    }
+
+    // A Hidden condition instance held by `unit`.
+    private static bool IsHiddenOf(EffectInstance e, UnitId unit) =>
+        e.Holder == unit && e.Condition is not null && string.Equals(e.EffectId, HiddenId, StringComparison.Ordinal);
+
     /// <summary>Dodging's fixed id (CO 18): ended by the Incapacitated sweep.</summary>
     public const string DodgingId = "cond.dodging";
 
@@ -189,8 +248,7 @@ public static partial class Conditions
                 continue;
             }
 
-            bool own = e.Holder == target
-                && (string.Equals(e.EffectId, HiddenId, StringComparison.Ordinal) || string.Equals(e.EffectId, DodgingId, StringComparison.Ordinal));
+            bool own = IsHiddenOf(e, target) || (e.Holder == target && string.Equals(e.EffectId, DodgingId, StringComparison.Ordinal));
             bool held = e.Source.Unit == target && string.Equals(e.EffectId, GrappledId, StringComparison.Ordinal);
             if (own || held)
             {
