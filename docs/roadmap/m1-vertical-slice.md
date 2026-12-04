@@ -777,6 +777,9 @@ preference, kill bonus); profiles Charger, Holder, Kiter, Mob, Boss;
 `controlRank` keys (reserved until here; CO 20.1 row 19), and "on
 cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 18.4).
+- Carried from M1-13b: the AI's pick among tied forced-movement squares
+  (CO 10.1). The core always takes the default (nearest the straight line, then
+  fixed order).
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -834,6 +837,10 @@ Old Ragged in a hand-built room.
 - Carried from M1-13a: the condition `display` key (CO 20.1 row 19); the
   condition ring reads the core held-conditions query and the approved
   `<id>.name` strings.
+- Carried from M1-13b:
+  - The player's pick among tied forced-movement squares (CO 10.1). The core always takes the default: the line nearest the straight path, then the fixed order.
+  - A cause field on collision damage. Today the `Collided` event just before it identifies the damage.
+  - Planning a multi-target push in `AbilityUse.Opens` against the state as it stands after the earlier targets moved. See the README's M1-13b notes.
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss

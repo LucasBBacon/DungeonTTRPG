@@ -351,6 +351,13 @@ Plan calls and calls made while building, for the owners to read; the plan is
   (`StandTests.The_held_set_refuses_UnitStood_and_GrappleEscaped_and_covers_every_use_raisable_rule_event`) checks that
   frame validation, the held DTO and the digest refuse both, and that the use-raisable rule events are a subset of the
   held types. The carry stays on M1-14.
+- Openers and collisions (final review): out of combat, a use whose planned forced move would collide with a unit of
+  another faction is an opener, as a use on that unit would be (`AbilityUse.Opens`, through the same
+  `Resolution.ForcedPlanOf` that `Land` uses). A verb-only stop at a unit collides with no one and opens nothing. Owner
+  check: a planned collision opens combat before the roll, so a push that then misses or is saved still starts the
+  fight, as targeting a foe does. Carry to M1-25: `Opens` plans each target on the state before the use, so a future
+  multi-target push where an ally moves out of the way first could still strike a foe without opening. No M1 content
+  has forced movement yet.
 - Versions: rules version 7 (per-step movement cost and granted movement; Stand; forced movement, collisions and
   drags) and save version 11 (`budget.movementGranted`, the opener charge's granted value, which must be 0, and the
   frame's `harmful` bit). The content hashes were regenerated when Prone gained its `crawling` flag.
