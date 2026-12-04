@@ -14,9 +14,10 @@ public sealed record UnitMoved(UnitId Unit, GridPos From, GridPos To) : GameEven
 
 /// <summary>
 /// Out of combat, <paramref name="Unit"/>'s move was refused by a condition denial (<paramref name="Reason"/>:
-/// <see cref="CommandError.MovementDenied"/>, <see cref="CommandError.MovingTowardFear"/> or, at speed 0, <see cref="CommandError.NoMovementLeft"/>), so the tick passed as a
-/// wait and the unit stayed where it was (M1-13a final-review ruling F1). Emitted at the tick's step phase, in place of
-/// <see cref="UnitMoved"/>. It raises no rule event.
+/// <see cref="CommandError.MovementDenied"/>, <see cref="CommandError.MovingTowardFear"/> or, at speed 0,
+/// <see cref="CommandError.NoMovementLeft"/>), so the tick passed as a wait and the unit stayed where it was (M1-13a
+/// final-review ruling F1). Emitted at the tick's step phase, in place of <see cref="UnitMoved"/>. It raises no rule
+/// event.
 /// </summary>
 public sealed record MoveDenied(UnitId Unit, CommandError Reason) : GameEvent;
 

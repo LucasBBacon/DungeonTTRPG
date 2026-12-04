@@ -667,10 +667,9 @@ public static class Engine
     /// step closer to a seen <c>fearMovement</c> source (<see cref="CommandError.MovingTowardFear"/>; M1-13a plan call
     /// 5; out of combat the tick then runs as a wait, <see cref="IsWait"/>); for a drag, a held unit
     /// (<see cref="ForcedMovement.Dragged"/>, exactly 1 square away; <see cref="CommandError.NothingToDrag"/>; M1-13b plan
-    /// call 5); out of combat,
-    /// current speed 0 (the budget is not read); in combat, the movement left against the step's cost
-    /// (<see cref="Turns.StepCost"/>, 2 for a drag; <see cref="CommandError.NoMovementLeft"/>; M1-13b plan call 3); then
-    /// the square (<see cref="CheckStep"/>); then, for a drag, the held unit's follow step
+    /// call 5); out of combat, current speed 0 (the budget is not read); in combat, the movement left against the step's
+    /// cost (<see cref="Turns.StepCost"/>, 2 for a drag; <see cref="CommandError.NoMovementLeft"/>; M1-13b plan call 3);
+    /// then the square (<see cref="CheckStep"/>); then, for a drag, the held unit's follow step
     /// (<see cref="ForcedMovement.FollowBlocked"/>; <see cref="CommandError.DragBlocked"/>).
     /// </summary>
     private static CommandError CheckMove(RulesContext rules, GameState state, MoveCommand move)
