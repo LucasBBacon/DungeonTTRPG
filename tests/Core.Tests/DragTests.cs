@@ -288,6 +288,47 @@ public class DragTests
         Assert.False(Holds(stepped.State, Catalogue.Grappled, E3));
     }
 
+    [Fact]
+    public void A_dragged_unit_entering_a_shrine_raises_no_decision()
+    {
+        // The shrine is the square P1 leaves, (1,1), and E3 follows into it: a forced entry, so no boon.
+        var s = Fight(GridMap.Parse(".......", ".*.....", "......."));
+        var dragged = Engine.Apply(s, Drag(Direction.W), R);
+        Assert.True(dragged.Ok, dragged.Error.ToString());
+        Assert.Equal(P(1, 1), dragged.State.FindUnit(E3)!.Pos);
+        Assert.Equal(Tile.Shrine, dragged.State.Map[P(1, 1)]);
+        Assert.DoesNotContain(dragged.Events, e => e is DecisionRequested);
+        Assert.Null(dragged.State.Pending);
+        Assert.Equal(s.Rng, dragged.State.Rng);
+    }
+
+    [Fact]
+    public void With_two_grapples_the_seq_first_held_unit_is_dragged()
+    {
+        // P1 holds E3 (2,1) and E4 (2,2); a drag W takes the held unit of the seq-first Grappled, and the other separates.
+        foreach (var (first, second) in new[] { (E3, E4), (E4, E3) })
+        {
+            var s = InCombat(Calm());
+            var e4 = s.FindUnit(E4)!;
+            s = s with { Units = s.Units.SetItem(s.Units.IndexOf(e4), e4 with { Pos = P(2, 2) }) };
+            foreach (var held in new[] { first, second })
+            {
+                var (_, next, outcome, _) = Conditions.Run(
+                    R, s, new ConditionApplication(Catalogue.Grappled, held, new EffectSource(P1), ConditionEntry.SkillAction));
+                Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+                s = next;
+            }
+
+            var dragged = Engine.Apply(s, Drag(Direction.W), R);
+            Assert.True(dragged.Ok, dragged.Error.ToString());
+            Assert.Equal(P(1, 1), dragged.State.FindUnit(first)!.Pos);
+            Assert.Contains(new ForcedMoved(P1, first, ForcedKind.Drag, s.FindUnit(first)!.Pos, P(1, 1), 1, ForcedStop.Full, null), dragged.Events);
+            Assert.DoesNotContain(dragged.Events, e => e is ForcedMoved f && f.Moved == second);
+            Assert.True(Holds(dragged.State, Catalogue.Grappled, first));
+            Assert.False(Holds(dragged.State, Catalogue.Grappled, second));
+        }
+    }
+
     // --- Log ---
 
     [Fact]
