@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Dungeon.Core.Canonical;
+using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
@@ -255,12 +256,22 @@ public sealed record AbilityDefinition(
     ResolveSpec? Resolve,
     ImmutableArray<DamagePart> Damage,
     ImmutableArray<AbilityEffect> Effects,
-    ReactionSpec? Reaction) : ContentRecord(File, Id)
+    ReactionSpec? Reaction,
+    ImmutableArray<ForcedPart> ForcedMovement = default) : ContentRecord(File, Id)
 {
+    private readonly ImmutableArray<ForcedPart> _forcedMovement = ForcedMovement.IsDefault ? [] : ForcedMovement;
+
+    /// <summary>The ability's forced movement (M1-13b plan call 6), parts in order; empty for none, never an uninitialised array.</summary>
+    public ImmutableArray<ForcedPart> ForcedMovement
+    {
+        get => _forcedMovement;
+        init => _forcedMovement = value.IsDefault ? [] : value;
+    }
+
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(9);
+        w.BeginRecord(10);
         w.String(0, Id);
         w.Enum(1, Kind);
         w.Record(2, Cost);
@@ -270,6 +281,7 @@ public sealed record AbilityDefinition(
         w.List(6, Damage, (iw, d) => iw.Record(0, new DamageBytes(d)));
         w.List(7, Effects, (iw, e) => iw.Record(0, e));
         w.OptionalRecord(8, Reaction);
+        w.List(9, ForcedMovement, (iw, p) => iw.Record(0, p));
         w.EndRecord();
     }
 

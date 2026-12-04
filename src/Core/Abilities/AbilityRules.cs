@@ -1,4 +1,5 @@
 using System;
+using Dungeon.Core.Combat;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.AbilityModel;
@@ -114,6 +115,66 @@ internal static class AbilityRules
         if (ability.Reaction is { } block && (!Enum.IsDefined(block.Trigger) || (block.Policy is { } p && !Enum.IsDefined(p))))
         {
             return (Member(at, "reaction"), "the reaction's trigger or policy is not a defined value.");
+        }
+
+        return CheckForced(ability, Member(at, "forcedMovement"));
+    }
+
+    // Forced movement (M1-13b plan call 6): each part a push, pull or shift of 1 to 3 squares; non-verb parts before verb
+    // parts; no shift beside a push or pull; at most 3 squares in all; none on a reaction. A default or empty list is none
+    // (so an empty list is the loader's to refuse).
+    private static (string Field, string Problem)? CheckForced(AbilityDefinition ability, string at)
+    {
+        var parts = ability.ForcedMovement;
+        if (parts.Length == 0)
+        {
+            return null;
+        }
+
+        if (ability.Kind == AbilityKind.Reaction)
+        {
+            return (at, "a reaction ability has no forced movement.");
+        }
+
+        int sum = 0;
+        bool shift = false;
+        bool pushPull = false;
+        bool verb = false;
+        for (int j = 0; j < parts.Length; j++)
+        {
+            var p = parts[j];
+            string partAt = Item(at, j);
+            if (p.Kind is not (ForcedKind.Push or ForcedKind.Pull or ForcedKind.Shift))
+            {
+                return (Member(partAt, "kind"), "the kinds are push, pull and shift.");
+            }
+
+            if (p.Squares is < 1 or > 3)
+            {
+                return (Member(partAt, "squares"), "the value is 1 to 3.");
+            }
+
+            if (p.VerbSourced)
+            {
+                verb = true;
+            }
+            else if (verb)
+            {
+                return (Member(partAt, "verbSourced"), "parts that are not verb-sourced come before verb-sourced parts.");
+            }
+
+            shift |= p.Kind == ForcedKind.Shift;
+            pushPull |= p.Kind != ForcedKind.Shift;
+            if (shift && pushPull)
+            {
+                return (Member(partAt, "kind"), "a shift is not mixed with a push or pull.");
+            }
+
+            sum += p.Squares;
+            if (sum > 3)
+            {
+                return (Member(partAt, "squares"), "the parts move at most 3 squares in all.");
+            }
         }
 
         return null;
