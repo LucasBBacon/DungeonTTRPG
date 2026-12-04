@@ -6,9 +6,11 @@ public abstract record Command;
 /// <summary>
 /// Move a unit one square in a direction. <see cref="Dir"/> must be one of the eight named
 /// directions; any other value is a programming error and <see cref="Engine.Apply(GameState, Command)"/> throws
-/// <see cref="System.ArgumentOutOfRangeException"/> instead of returning a rejection.
+/// <see cref="System.ArgumentOutOfRangeException"/> instead of returning a rejection. With <see cref="Drag"/> the unit
+/// drags the unit it grapples (CO 18.4; M1-13b plan call 5): the step costs 2, and the held unit follows into the square
+/// the mover left.
 /// </summary>
-public sealed record MoveCommand(UnitId Unit, Direction Dir) : Command;
+public sealed record MoveCommand(UnitId Unit, Direction Dir, bool Drag = false) : Command;
 
 /// <summary>Answer the pending decision by picking one of its options.</summary>
 public sealed record AnswerDecisionCommand(DecisionId Decision, int OptionIndex) : Command;

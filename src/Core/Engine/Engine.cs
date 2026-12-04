@@ -105,6 +105,16 @@ public enum CommandError
 
     /// <summary>A Stand names a unit that holds no Prone (M1-13b plan call 4).</summary>
     NotProne,
+
+    /// <summary>
+    /// A drag names a unit that is not the source of any <c>cond.grappled</c> whose holder is present (M1-13b plan call 5).
+    /// </summary>
+    NothingToDrag,
+
+    /// <summary>
+    /// A drag's held unit cannot follow into the square the mover leaves (a corner cut; M1-13b plan call 5).
+    /// </summary>
+    DragBlocked,
 }
 
 /// <summary>
@@ -442,10 +452,16 @@ public static class Engine
             var unit = s.Units[index];
             var to = unit.Pos.Step(move.Dir);
             s = s with { Units = s.Units.SetItem(index, unit with { Pos = to }) };
+            ImmutableArray<GameEvent> followed = [];
+            if (move.Drag)
+            {
+                // M1-13b plan call 5: the same follow as in combat, spending nothing.
+                (followed, s) = Follow(rules, s, unit.Id, unit.Pos);
+            }
 
             // M1-13a plan call 7: a move that separates a grappled pair ends the grapple.
             var (separated, apart) = CoreConditions.CheckSeparation(rules, s);
-            own = [new UnitMoved(unit.Id, unit.Pos, to), .. separated];
+            own = [new UnitMoved(unit.Id, unit.Pos, to), .. followed, .. separated];
             s = apart;
             shrine = s.Map[to] == Tile.Shrine ? to : null;
         }
@@ -586,9 +602,10 @@ public static class Engine
     /// <summary>
     /// A one-square move in combat (plan call 8): only the current unit may move (no unit while the turn is vacated or
     /// the fight is held before round 1, M1-11 plan call 7), and only with movement left for the step (checked before the
-    /// square); the move spends its step cost (<see cref="Turns.StepCost"/>: 2 for a crawl, otherwise 1; M1-13b plan
-    /// call 3) and does not tick (ticks are out-of-combat time, CO 5.5). A step onto a shrine raises its
-    /// decision. Out of combat a move is a tick (<see cref="ApplyTick"/>).
+    /// square); the move spends its step cost (<see cref="Turns.StepCost"/>: 2 for a crawl or a drag, otherwise 1; M1-13b
+    /// plan call 3) and does not tick (ticks are out-of-combat time, CO 5.5). A drag's held unit then follows
+    /// (<see cref="ForcedMovement.Follow"/>; M1-13b plan call 5), before the one separation check. A step onto a shrine
+    /// raises its decision. Out of combat a move is a tick (<see cref="ApplyTick"/>).
     /// </summary>
     private static StepResult ApplyMove(GameState state, MoveCommand move, RulesContext rules)
     {
@@ -605,9 +622,17 @@ public static class Engine
 
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         events.Add(new UnitMoved(unit.Id, from, to));
-        int cost = Turns.StepCost(rules, state, unit.Id, to);
+        int cost = Turns.StepCost(rules, state, unit.Id, to, move.Drag);
         var budget = unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + cost) };
         var next = state with { Units = state.Units.SetItem(index, unit with { Pos = to, Budget = budget }) };
+
+        // M1-13b plan call 5: the held unit follows (budget untouched); the one separation check below follows it.
+        if (move.Drag)
+        {
+            var (followed, after) = Follow(rules, next, unit.Id, from);
+            events.AddRange(followed);
+            next = after;
+        }
 
         // M1-13a plan call 7: a move that separates a grappled pair ends the grapple.
         var (separated, apart) = CoreConditions.CheckSeparation(rules, next);
@@ -623,15 +648,25 @@ public static class Engine
         return new StepResult(next, events.ToImmutable(), CommandError.None);
     }
 
+    // A drag's follow (M1-13b plan call 5): the held unit CheckMove found follows the holder into `from`.
+    private static (ImmutableArray<GameEvent> Events, GameState Next) Follow(RulesContext rules, GameState s, UnitId holder, GridPos from)
+    {
+        var held = ForcedMovement.Dragged(s, holder) ?? throw new InvalidOperationException("A checked drag holds no unit.");
+        return ForcedMovement.Follow(rules, s, holder, held.Id, from);
+    }
+
     /// <summary>
     /// A move's checks, in order: the direction (an undefined one throws <see cref="ArgumentOutOfRangeException"/>,
     /// before anything else so the outcome does not depend on the rest of the command); the unit
     /// (<see cref="CommandError.UnknownUnit"/>); in combat, the turn (<see cref="CommandError.NotYourTurn"/>); in and out
     /// of combat, a held <c>noOwnMovement</c> flag (<see cref="CommandError.MovementDenied"/>) and Frightened's rule, a
     /// step closer to a seen <c>fearMovement</c> source (<see cref="CommandError.MovingTowardFear"/>; M1-13a plan call
-    /// 5; out of combat the tick then runs as a wait, <see cref="IsWait"/>); out of combat, current speed 0 (the budget is not read); in combat, the movement left against the step's cost
-    /// (<see cref="Turns.StepCost"/>; <see cref="CommandError.NoMovementLeft"/>; M1-13b plan call 3); then the square
-    /// (<see cref="CheckStep"/>).
+    /// 5; out of combat the tick then runs as a wait, <see cref="IsWait"/>); for a drag, a held unit
+    /// (<see cref="ForcedMovement.Dragged"/>; <see cref="CommandError.NothingToDrag"/>; M1-13b plan call 5); out of combat,
+    /// current speed 0 (the budget is not read); in combat, the movement left against the step's cost
+    /// (<see cref="Turns.StepCost"/>, 2 for a drag; <see cref="CommandError.NoMovementLeft"/>; M1-13b plan call 3); then
+    /// the square (<see cref="CheckStep"/>); then, for a drag, the held unit's follow step
+    /// (<see cref="ForcedMovement.FollowBlocked"/>; <see cref="CommandError.DragBlocked"/>).
     /// </summary>
     private static CommandError CheckMove(RulesContext rules, GameState state, MoveCommand move)
     {
@@ -667,9 +702,16 @@ public static class Engine
             return CommandError.MovingTowardFear;
         }
 
+        // M1-13b plan call 5: a drag needs a held unit, before the movement check.
+        Unit? held = null;
+        if (move.Drag && (held = ForcedMovement.Dragged(state, unit.Id)) is null)
+        {
+            return CommandError.NothingToDrag;
+        }
+
         if (state.Combat is not null)
         {
-            if (Turns.MovementLeft(rules, state, unit.Id) < Turns.StepCost(rules, state, unit.Id, unit.Pos.Step(move.Dir)))
+            if (Turns.MovementLeft(rules, state, unit.Id) < Turns.StepCost(rules, state, unit.Id, unit.Pos.Step(move.Dir), move.Drag))
             {
                 return CommandError.NoMovementLeft;
             }
@@ -681,7 +723,16 @@ public static class Engine
             return CommandError.NoMovementLeft;
         }
 
-        return CheckStep(state, unit, move.Dir);
+        var square = CheckStep(state, unit, move.Dir);
+        if (square != CommandError.None)
+        {
+            return square;
+        }
+
+        // M1-13b plan call 5: the held unit must be able to follow into the square the mover leaves.
+        return held is not null && ForcedMovement.FollowBlocked(state, unit.Id, held, unit.Pos)
+            ? CommandError.DragBlocked
+            : CommandError.None;
     }
 
     /// <summary>

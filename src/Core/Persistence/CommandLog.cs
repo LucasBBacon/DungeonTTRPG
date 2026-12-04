@@ -71,7 +71,8 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         // Written as a number, an undefined direction would give a log that Load refuses.
         MoveCommand m when !Enum.IsDefined(m.Dir) =>
             throw new InvalidOperationException($"Cannot save a move with undefined direction {(int)m.Dir}."),
-        MoveCommand m => new CommandDto { Type = MoveType, Unit = m.Unit.Value, Dir = m.Dir.ToString() },
+        // "drag" is written only when set (M1-13b plan call 5), so a plain move's line is unchanged.
+        MoveCommand m => new CommandDto { Type = MoveType, Unit = m.Unit.Value, Dir = m.Dir.ToString(), Drag = m.Drag ? true : null },
         AnswerDecisionCommand a => new CommandDto
         {
             Type = AnswerType,
@@ -141,6 +142,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new SnapshotFormatException($"Invalid save: a {type} command carries a reaction mode.");
         }
 
+        if (type != MoveType && c.Drag is not null)
+        {
+            throw new SnapshotFormatException($"Invalid save: a {type} command carries a drag flag.");
+        }
+
         switch (type)
         {
             case MoveType:
@@ -151,7 +157,8 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
 
                 return new MoveCommand(
                     new UnitId(PersistenceJson.Need(c.Unit, "move unit")),
-                    PersistenceJson.ParseEnum<Direction>(c.Dir, "move dir"));
+                    PersistenceJson.ParseEnum<Direction>(c.Dir, "move dir"),
+                    c.Drag ?? false);
 
             case AnswerType:
                 if (c.Unit is not null || c.Dir is not null)
@@ -265,6 +272,10 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         [JsonPropertyName("mode"), JsonPropertyOrder(8)]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Mode { get; set; }
+
+        [JsonPropertyName("drag"), JsonPropertyOrder(9)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? Drag { get; set; }
     }
 
     /// <summary>A burst's point.</summary>

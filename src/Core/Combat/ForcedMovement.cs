@@ -168,6 +168,69 @@ internal static class ForcedMovement
     }
 
     /// <summary>
+    /// The unit <paramref name="holder"/> can drag (CO 18.4; M1-13b plan call 5): the holder of the first
+    /// <c>cond.grappled</c> instance, in seq order, whose source is <paramref name="holder"/> and whose holder is in the
+    /// state; null when there is none (<see cref="CommandError.NothingToDrag"/>).
+    /// </summary>
+    internal static Unit? Dragged(GameState s, UnitId holder)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        foreach (var e in s.Effects)
+        {
+            if (e.Condition is not null && string.Equals(e.EffectId, Conditions.GrappledId, StringComparison.Ordinal)
+                && e.Source.Unit == holder && s.FindUnit(e.Holder) is { } held)
+            {
+                return held;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="held"/>'s follow step into <paramref name="from"/> is refused by the step check
+    /// (<see cref="Engine.CheckStep"/>) with the holder treated as gone from <paramref name="from"/>: in practice only a
+    /// corner cut, as the pair is adjacent (<see cref="CommandError.DragBlocked"/>; M1-13b plan call 5).
+    /// </summary>
+    internal static bool FollowBlocked(GameState s, UnitId holder, Unit held, GridPos from)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(held);
+        var gone = s with { Units = s.Units.RemoveAll(u => u.Id == holder) };
+        return Engine.CheckStep(gone, held, DirectionOf(held.Pos, from)) != CommandError.None;
+    }
+
+    /// <summary>
+    /// The drag follow (CO 18.4; M1-13b plan call 5), shared by the combat move and the out-of-combat tick:
+    /// <paramref name="held"/> follows <paramref name="holder"/> into <paramref name="from"/>, the square the holder left.
+    /// If <see cref="StopShort.Before"/> names a reason, the held unit stays and <see cref="ForcedMoved"/> reports 0
+    /// squares, <see cref="ForcedStop.StopShort"/>; otherwise <see cref="UnitMoved"/>, then <see cref="ForcedMoved"/>
+    /// (<see cref="ForcedKind.Drag"/>, 1 square, <see cref="ForcedStop.Full"/>). The held unit's budget is never changed,
+    /// and its entry raises no shrine. The separation check is the caller's. Throws <see cref="ArgumentException"/> if the
+    /// held unit is not in the state.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) Follow(
+        RulesContext rules, GameState s, UnitId holder, UnitId held, GridPos from)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var unit = s.FindUnit(held) ?? throw new ArgumentException($"No unit {held.Value}.", nameof(held));
+        var at = unit.Pos;
+        if (StopShort.Before(rules, s, held, from) is { } reason)
+        {
+            return ([new ForcedMoved(holder, held, ForcedKind.Drag, at, at, 0, ForcedStop.StopShort, reason)], s);
+        }
+
+        var next = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Pos = from }) };
+        return (
+            [
+                new UnitMoved(held, at, from),
+                new ForcedMoved(holder, held, ForcedKind.Drag, at, from, 1, ForcedStop.Full, null),
+            ],
+            next);
+    }
+
+    /// <summary>
     /// Plans <paramref name="causer"/>'s forced move of <paramref name="moved"/> from <paramref name="source"/> with
     /// <paramref name="parts"/> (M1-13b plan call 7). Pure: it draws nothing and changes no state.
     /// <list type="number">
