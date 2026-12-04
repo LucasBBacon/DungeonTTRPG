@@ -107,7 +107,9 @@ public enum CommandError
     NotProne,
 
     /// <summary>
-    /// A drag names a unit that is not the source of any <c>cond.grappled</c> whose holder is present (M1-13b plan call 5).
+    /// A drag names a unit that is not the source of any <c>cond.grappled</c> whose holder is present, or whose first such
+    /// instance in seq order has its holder not exactly 1 square away (the mover itself, or 2 or more apart; M1-13b plan
+    /// call 5).
     /// </summary>
     NothingToDrag,
 
@@ -662,7 +664,8 @@ public static class Engine
     /// of combat, a held <c>noOwnMovement</c> flag (<see cref="CommandError.MovementDenied"/>) and Frightened's rule, a
     /// step closer to a seen <c>fearMovement</c> source (<see cref="CommandError.MovingTowardFear"/>; M1-13a plan call
     /// 5; out of combat the tick then runs as a wait, <see cref="IsWait"/>); for a drag, a held unit
-    /// (<see cref="ForcedMovement.Dragged"/>; <see cref="CommandError.NothingToDrag"/>; M1-13b plan call 5); out of combat,
+    /// (<see cref="ForcedMovement.Dragged"/>, exactly 1 square away; <see cref="CommandError.NothingToDrag"/>; M1-13b plan
+    /// call 5); out of combat,
     /// current speed 0 (the budget is not read); in combat, the movement left against the step's cost
     /// (<see cref="Turns.StepCost"/>, 2 for a drag; <see cref="CommandError.NoMovementLeft"/>; M1-13b plan call 3); then
     /// the square (<see cref="CheckStep"/>); then, for a drag, the held unit's follow step
@@ -702,9 +705,11 @@ public static class Engine
             return CommandError.MovingTowardFear;
         }
 
-        // M1-13b plan call 5: a drag needs a held unit, before the movement check.
+        // M1-13b plan call 5: a drag needs a held unit, before the movement check. The seq-first one must stand next to
+        // the mover (a loaded state, a grapple applied at range, or a self-grapple can break that): otherwise there is
+        // no one-square follow, and nothing to drag.
         Unit? held = null;
-        if (move.Drag && (held = ForcedMovement.Dragged(state, unit.Id)) is null)
+        if (move.Drag && ((held = ForcedMovement.Dragged(state, unit.Id)) is null || GridPos.Distance(held.Pos, unit.Pos) != 1))
         {
             return CommandError.NothingToDrag;
         }

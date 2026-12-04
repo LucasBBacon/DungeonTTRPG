@@ -87,7 +87,7 @@ public class DragTests
                 new ConditionEnded(grappled, Catalogue.Grappled, E3, ConditionEndReason.Separated),
                 new ConditionEnded(grappling, Catalogue.Grappling, P1, ConditionEndReason.Ended),
             ],
-            dragged.Events.Take(4).ToArray());
+            dragged.Events.ToArray());
         Assert.Equal(P(2, 1), dragged.State.FindUnit(E3)!.Pos);
         Assert.False(Holds(dragged.State, Catalogue.Grappled, E3));
         Assert.Equal(2, dragged.State.FindUnit(P1)!.Budget.MovementUsed);
@@ -186,6 +186,14 @@ public class DragTests
         var refused = Engine.Apply(s, Drag(Direction.W), R);
         Assert.Equal(CommandError.DragBlocked, refused.Error);
         Assert.Same(s, refused.State);
+        Assert.Empty(refused.Events);
+
+        // The movement check comes before the follow check: with 1 left, the same drag is NoMovementLeft.
+        var one = WithLeft(s, P1, 1);
+        var short1 = Engine.Apply(one, Drag(Direction.W), R);
+        Assert.Equal(CommandError.NoMovementLeft, short1.Error);
+        Assert.Same(one, short1.State);
+        Assert.Empty(short1.Events);
 
         // The holder's own square check comes first: a drag into the wall is Blocked.
         Assert.Equal(CommandError.Blocked, Engine.Apply(s, Drag(Direction.E), R).Error);
@@ -214,6 +222,27 @@ public class DragTests
         var calm = Engine.Apply(Calm(), Drag(Direction.W), R);
         Assert.Equal(CommandError.NothingToDrag, calm.Error);
         Assert.Empty(calm.Events);
+    }
+
+    [Fact]
+    public void A_drag_whose_held_unit_is_not_adjacent_is_NothingToDrag()
+    {
+        // Grappled applied with the pair 2 apart (E3 at (3,1)): no separation check has run, so the grapple stands.
+        var apart = Fight(e3: P(3, 1));
+        Assert.True(Holds(apart, Catalogue.Grappled, E3));
+        var refused = Engine.Apply(apart, Drag(Direction.W), R);
+        Assert.Equal(CommandError.NothingToDrag, refused.Error);
+        Assert.Same(apart, refused.State);
+        Assert.Empty(refused.Events);
+
+        // A self-grapple: P1 holds a Grappled whose source is P1, 0 squares away.
+        var (_, self, outcome, _) = Conditions.Run(
+            R, InCombat(Calm()), new ConditionApplication(Catalogue.Grappled, P1, new EffectSource(P1), ConditionEntry.SkillAction));
+        Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+        var selfRefused = Engine.Apply(self, Drag(Direction.W), R);
+        Assert.Equal(CommandError.NothingToDrag, selfRefused.Error);
+        Assert.Same(self, selfRefused.State);
+        Assert.Empty(selfRefused.Events);
     }
 
     [Fact]
