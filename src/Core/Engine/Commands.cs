@@ -37,3 +37,14 @@ public sealed record UseAbilityCommand(UnitId User, string AbilityId, AbilityMod
 /// and <see cref="Engine.Apply(GameState, Command)"/> throws <see cref="System.ArgumentOutOfRangeException"/>.
 /// </summary>
 public sealed record SetReactionPolicyCommand(UnitId Unit, string AbilityId, AbilityModel.ReactionMode Mode) : Command;
+
+/// <summary>
+/// <see cref="Unit"/> stands up from prone (M1-13b plan call 4; CO 6.7; D-18). Refused for an unknown unit
+/// (<see cref="CommandError.UnknownUnit"/>), in combat out of turn (<see cref="CommandError.NotYourTurn"/>), for a unit
+/// holding no Prone (<see cref="CommandError.NotProne"/>) and under a <c>noOwnMovement</c> flag
+/// (<see cref="CommandError.MovementDenied"/>). In combat it spends its stand cost (<see cref="Combat.Turns.StandCost"/>)
+/// in movement when that much is left, otherwise the action (the stand gap: <see cref="CommandError.ActionDenied"/> while
+/// a held condition denies the action, <see cref="CommandError.NoActionLeft"/> once it is spent). Out of combat it is a
+/// tick, like a move, and costs nothing. It raises <see cref="UnitStood"/>, and Prone's <c>unitStood</c> trigger term ends it.
+/// </summary>
+public sealed record StandCommand(UnitId Unit) : Command;

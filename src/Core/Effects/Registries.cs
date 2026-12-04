@@ -182,7 +182,7 @@ public static class RuleEvents
     /// triggers answer it; plan call 14); <c>unitMoved</c>, raised by
     /// <see cref="UnitMoved"/> (a unit finished a move; the subject is that unit); <c>grappleEscaped</c> and
     /// <c>unitStood</c>, raised by <see cref="GrappleEscaped"/> and <see cref="UnitStood"/> (the subject is the unit that
-    /// escaped or stood; M1-13a plan call 1: registered now, raised by M1-14 and M1-13b). <c>docs/effects-vocabulary.md</c>
+    /// escaped or stood; M1-13a plan call 1: registered then; <see cref="UnitStood"/> is raised by Stand, M1-13b plan call 4, and <see cref="GrappleEscaped"/> by M1-14). <c>docs/effects-vocabulary.md</c>
     /// section 6 keeps the same table.
     /// </summary>
     public static ImmutableArray<RuleEvent> Core { get; } =

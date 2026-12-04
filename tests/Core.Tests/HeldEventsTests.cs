@@ -55,7 +55,7 @@ public class HeldEventsTests
     private static GameState Fight(ulong seed, ReactionMode mode, params string[] wards) =>
         InCombat(Calm(seed, mode, wards), 2, 1, 3, 4);
 
-    private static UseAbilityCommand StrikeBoth => new(Two, TwoStrike, new UnitsTarget([A, B]));
+    internal static UseAbilityCommand StrikeBoth => new(Two, TwoStrike, new UnitsTarget([A, B]));
 
     private static StepResult Ok(GameState s, Command c)
     {
@@ -90,7 +90,7 @@ public class HeldEventsTests
 
     private static readonly ulong FightSeed = Seed(seed => Fight(seed, ReactionMode.Never, AskWard));
 
-    private static GameState AskFight(params string[] wards) => Fight(FightSeed, ReactionMode.AskMe, wards.Length == 0 ? [AskWard] : wards);
+    internal static GameState AskFight(params string[] wards) => Fight(FightSeed, ReactionMode.AskMe, wards.Length == 0 ? [AskWard] : wards);
 
     private static int ResistsOnB(GameState s) => s.Effects.Count(e => e.EffectId == ResistSlashing && e.Holder == B);
 

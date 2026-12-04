@@ -183,7 +183,7 @@ public class ConditionVocabularyTests
             RuleEvents.Core.Select(e => e.Id).ToArray());
         var stood = RuleEvents.Core.Single(e => e.Id == "unitStood");
         Assert.Equal(typeof(UnitStood), stood.EventType);
-        Assert.Equal(E3, stood.Subject(new UnitStood(E3)));
+        Assert.Equal(E3, stood.Subject(new UnitStood(E3, StandRoute.Movement)));
         var escaped = RuleEvents.Core.Single(e => e.Id == "grappleEscaped");
         Assert.Equal(typeof(GrappleEscaped), escaped.EventType);
         Assert.Equal(E3, escaped.Subject(new GrappleEscaped(E3, P1)));

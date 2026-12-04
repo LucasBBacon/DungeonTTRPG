@@ -18,8 +18,8 @@ namespace Dungeon.Core.AbilityModel;
 /// </summary>
 public static partial class AbilityUse
 {
-    // AB 14.2: one action a turn.
-    private const int ActionsPerTurn = 1;
+    // AB 14.2: one action a turn. Stand's action route reads it too (M1-13b plan call 4).
+    internal const int ActionsPerTurn = 1;
 
     /// <summary>
     /// The squares and units <paramref name="ability"/> used by <paramref name="user"/> on <paramref name="target"/>
@@ -248,8 +248,9 @@ public static partial class AbilityUse
         return ability.Pool is { } pool ? Pools.CheckSpend(rules, s, user, pool.PoolId, pool.Count) : CommandError.None;
     }
 
-    // Plan call 22: the turn part an action or bonus-action use spends, refused while a held condition denies it.
-    private static CommandError? Denied(RulesContext rules, GameState s, UnitId user, CostKind kind, TurnBudget budget)
+    // Plan call 22: the turn part an action or bonus-action use spends, refused while a held condition denies it. Stand's
+    // action route asks it for the action (M1-13b plan call 4).
+    internal static CommandError? Denied(RulesContext rules, GameState s, UnitId user, CostKind kind, TurnBudget budget)
     {
         if (kind is not (CostKind.Action or CostKind.Bonus))
         {

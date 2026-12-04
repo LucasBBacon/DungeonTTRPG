@@ -324,12 +324,12 @@ public class CatalogueTests
         var s = Insert(Fight(), Catalogue.Prone, P1, E3);
         long prone = Only(s, Catalogue.Prone, P1).Seq;
 
-        var (stood, events) = Dispatch(s, new UnitStood(P1));
+        var (stood, events) = Dispatch(s, new UnitStood(P1, StandRoute.Movement));
         Assert.Contains(new ConditionEnded(prone, Catalogue.Prone, P1, ConditionEndReason.Triggered), events);
         Assert.False(Holds(stood, Catalogue.Prone, P1));
 
         // Another unit standing does not end it.
-        Assert.True(Holds(Dispatch(s, new UnitStood(P2)).State, Catalogue.Prone, P1));
+        Assert.True(Holds(Dispatch(s, new UnitStood(P2, StandRoute.Movement)).State, Catalogue.Prone, P1));
 
         var (cured, next) = Cures.Apply(R, s, P1, "stand");
         Assert.Equal<GameEvent>([new ConditionEnded(prone, Catalogue.Prone, P1, ConditionEndReason.Cured)], cured.ToArray());

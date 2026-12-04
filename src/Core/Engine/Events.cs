@@ -140,10 +140,24 @@ public sealed record ConditionEnded(long Seq, string ConditionId, UnitId Holder,
 public sealed record TurnStartLost(UnitId Unit, int ThisFight) : GameEvent;
 
 /// <summary>
-/// <paramref name="Unit"/> stood up from prone (M1-13a plan call 1). It raises the rule event <c>unitStood</c>, whose
-/// subject is the unit that stood. Registered in M1-13a; nothing raises it until Stand (M1-13b).
+/// <paramref name="Unit"/> stood up from prone (M1-13a plan call 1), by <paramref name="Route"/> (M1-13b plan call 4). It
+/// raises the rule event <c>unitStood</c>, whose subject is the unit that stood; Prone's <c>trigger</c> term then ends it.
+/// Raised by <see cref="StandCommand"/>.
 /// </summary>
-public sealed record UnitStood(UnitId Unit) : GameEvent;
+public sealed record UnitStood(UnitId Unit, StandRoute Route) : GameEvent;
+
+/// <summary>How a stand was paid (M1-13b plan call 4; D-18).</summary>
+public enum StandRoute
+{
+    /// <summary>In movement (its stand cost), or out of combat, where a stand costs nothing.</summary>
+    Movement,
+
+    /// <summary>By the action, with movement left below the stand cost (the stand gap); movement is unchanged.</summary>
+    Action,
+
+    /// <summary>Free: reserved for M1-14's Escape.</summary>
+    Free,
+}
 
 /// <summary>
 /// <paramref name="Unit"/> escaped the grapple <paramref name="Grappler"/> held on it (M1-13a plan call 1). It raises the

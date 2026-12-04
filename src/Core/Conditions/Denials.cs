@@ -98,6 +98,24 @@ public static partial class Conditions
     /// <summary>Prone's fixed id (CO 18): with Grappled in one ability, the ability is limited (CO 18.4; M1-13a plan call 8).</summary>
     public const string ProneId = "cond.prone";
 
+    /// <summary>
+    /// Whether <paramref name="unit"/> holds a Prone condition instance (<see cref="ProneId"/>): Stand is refused
+    /// <see cref="CommandError.NotProne"/> without one (M1-13b plan call 4).
+    /// </summary>
+    internal static bool HoldsProne(GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        foreach (var e in s.Effects)
+        {
+            if (e.Holder == unit && e.Condition is not null && string.Equals(e.EffectId, ProneId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Grappling's fixed id (CO 18): named only in Grappled's <c>onApply</c> (plan call 7), linked to it.</summary>
     public const string GrapplingId = "cond.grappling";
 

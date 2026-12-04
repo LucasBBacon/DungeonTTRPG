@@ -24,6 +24,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string EndTurnType = "endTurn";
     private const string UseAbilityType = "useAbility";
     private const string SetReactionPolicyType = "setReactionPolicy";
+    private const string StandType = "stand";
 
     public string Save()
     {
@@ -78,6 +79,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             Option = a.OptionIndex,
         },
         EndTurnCommand e => new CommandDto { Type = EndTurnType, Unit = e.Unit.Value },
+        StandCommand st => new CommandDto { Type = StandType, Unit = st.Unit.Value },
         UseAbilityCommand u => UseDto(u),
         SetReactionPolicyCommand p when p.AbilityId is null =>
             throw new InvalidOperationException("Cannot save a reaction policy with no ability id."),
@@ -168,6 +170,14 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
                 }
 
                 return new EndTurnCommand(new UnitId(PersistenceJson.Need(c.Unit, "endTurn unit")));
+
+            case StandType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a stand command carries move or answer fields.");
+                }
+
+                return new StandCommand(new UnitId(PersistenceJson.Need(c.Unit, "stand unit")));
 
             case UseAbilityType:
                 return UseFromDto(c);

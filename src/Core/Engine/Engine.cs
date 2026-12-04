@@ -102,6 +102,9 @@ public enum CommandError
     /// owner ruling 4): whole-unit for now, so it hides from every enemy. Areas still reach it, and allies may target it.
     /// </summary>
     TargetHidden,
+
+    /// <summary>A Stand names a unit that holds no Prone (M1-13b plan call 4).</summary>
+    NotProne,
 }
 
 /// <summary>
@@ -139,7 +142,7 @@ public static class Engine
     /// <list type="bullet">
     /// <item>an ordinary command: its own events, then each pass of the settle loop (a won fight's end, round 1's start,
     /// or a vacated turn's resumption);</item>
-    /// <item>a move or a use out of combat that is not an opener: a tick (<see cref="ApplyTick"/>), each step dispatched
+    /// <item>a move, a stand or a use out of combat that is not an opener: a tick (<see cref="ApplyTick"/>), each step dispatched
     /// in turn, then the settle passes;</item>
     /// <item>an opener (a use out of combat that affects another faction): combat start (<see cref="CombatStarted"/> and
     /// the held messages), then the use, then the settle passes.</item>
@@ -180,8 +183,9 @@ public static class Engine
             return ApplyOpener(state, opener, rules);
         }
 
-        // Out of combat, any other move or use is a tick, which dispatches step by step (M1-12a plan call 13).
-        if (state.Combat is null && command is MoveCommand or UseAbilityCommand)
+        // Out of combat, any other move or use, and a stand (M1-13b plan call 4), is a tick, which dispatches step by step
+        // (M1-12a plan call 13).
+        if (state.Combat is null && command is MoveCommand or UseAbilityCommand or StandCommand)
         {
             return ApplyTick(state, command, rules);
         }
@@ -189,6 +193,7 @@ public static class Engine
         var result = command switch
         {
             MoveCommand move => ApplyMove(state, move, rules),
+            StandCommand stand => ApplyStand(state, stand, rules),
             EndTurnCommand end => ApplyEndTurn(state, end, rules),
             UseAbilityCommand use => ApplyUseAbility(state, use, rules),
             SetReactionPolicyCommand policy => ApplySetReactionPolicy(state, policy, rules),
@@ -361,7 +366,8 @@ public static class Engine
     }
 
     /// <summary>
-    /// An out-of-combat tick (AB 6.8; CO 5.5; M1-12a plan call 13): a move, or a use that opens no fight, takes one tick,
+    /// An out-of-combat tick (AB 6.8; CO 5.5; M1-12a plan call 13): a move, a stand (M1-13b plan call 4: by the movement
+    /// route, costing nothing, and never a wait), or a use that opens no fight, takes one tick,
     /// on one firing counter, in this order:
     /// <list type="number">
     /// <item>the command is validated on the stored state (a use on its tick view, <see cref="AbilityUse.TickView"/>); a
@@ -442,6 +448,11 @@ public static class Engine
             own = [new UnitMoved(unit.Id, unit.Pos, to), .. separated];
             s = apart;
             shrine = s.Map[to] == Tile.Shrine ? to : null;
+        }
+        else if (command is StandCommand stand)
+        {
+            // Out of combat a stand costs nothing (M1-13b plan call 4); Prone's trigger term ends it on dispatch.
+            own = [new UnitStood(stand.Unit, StandRoute.Movement)];
         }
         else
         {
@@ -526,6 +537,7 @@ public static class Engine
     private static CommandError CheckTick(RulesContext rules, GameState s, Command command) => command switch
     {
         MoveCommand move => CheckMove(rules, s, move),
+        StandCommand stand => CheckStand(rules, s, stand).Error,
         UseAbilityCommand use => CheckUse(rules, s, use),
         _ => throw new NotSupportedException($"Unsupported tick command type {command.GetType().Name}."),
     };
@@ -670,6 +682,81 @@ public static class Engine
         }
 
         return CheckStep(state, unit, move.Dir);
+    }
+
+    /// <summary>
+    /// A stand in combat (M1-13b plan call 4; CO 6.7; D-18): <see cref="CheckStand"/> picks the route; the movement route
+    /// adds the stand cost to <see cref="TurnBudget.MovementUsed"/>, the action route spends the action and leaves movement
+    /// unchanged. It emits <see cref="UnitStood"/>, which <see cref="Apply(GameState, Command, RulesContext)"/> dispatches:
+    /// <c>unitStood</c> fires its triggers, then Prone's <c>trigger</c> term ends it (<see cref="ConditionEndReason.Triggered"/>).
+    /// Out of combat a stand is a tick (<see cref="ApplyTick"/>).
+    /// </summary>
+    private static StepResult ApplyStand(GameState state, StandCommand stand, RulesContext rules)
+    {
+        var (error, route) = CheckStand(rules, state, stand);
+        if (error != CommandError.None)
+        {
+            return Reject(state, error);
+        }
+
+        int index = IndexOfUnit(state, stand.Unit);
+        var unit = state.Units[index];
+        var budget = route == StandRoute.Action
+            ? unit.Budget with { ActionsUsed = checked(unit.Budget.ActionsUsed + 1) }
+            : unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + (int)Turns.StandCost(rules, state, unit.Id)) };
+        var next = state with { Units = state.Units.SetItem(index, unit with { Budget = budget }) };
+        return new StepResult(next, [new UnitStood(unit.Id, route)], CommandError.None);
+    }
+
+    /// <summary>
+    /// A stand's checks, in order (M1-13b plan call 4): the unit (<see cref="CommandError.UnknownUnit"/>); in combat, the
+    /// turn (<see cref="CommandError.NotYourTurn"/>, as <see cref="CheckMove"/> decides it); a held Prone
+    /// (<see cref="CommandError.NotProne"/>); a held <c>noOwnMovement</c> flag (<see cref="CommandError.MovementDenied"/>);
+    /// then, in combat, the route: <see cref="StandRoute.Movement"/> when the movement left covers the stand cost
+    /// (<see cref="Turns.StandCost"/>), otherwise <see cref="StandRoute.Action"/>, refused
+    /// <see cref="CommandError.ActionDenied"/> while a held condition denies the action and
+    /// <see cref="CommandError.NoActionLeft"/> once it is spent. Out of combat the route is always
+    /// <see cref="StandRoute.Movement"/>, at no cost, and the budget is not read.
+    /// </summary>
+    private static (CommandError Error, StandRoute Route) CheckStand(RulesContext rules, GameState state, StandCommand stand)
+    {
+        int index = IndexOfUnit(state, stand.Unit);
+        if (index < 0)
+        {
+            return (CommandError.UnknownUnit, default);
+        }
+
+        var unit = state.Units[index];
+        var combat = state.Combat;
+        if (combat is not null && (combat.TurnVacated || combat.BeforeRound1 || combat.CurrentUnit != unit.Id))
+        {
+            return (CommandError.NotYourTurn, default);
+        }
+
+        if (!CoreConditions.HoldsProne(state, unit.Id))
+        {
+            return (CommandError.NotProne, default);
+        }
+
+        if (CoreConditions.HasFlag(rules, state, unit.Id, CoreConditions.NoOwnMovementFlag))
+        {
+            return (CommandError.MovementDenied, default);
+        }
+
+        if (combat is null || Turns.MovementLeft(rules, state, unit.Id) >= Turns.StandCost(rules, state, unit.Id))
+        {
+            return (CommandError.None, StandRoute.Movement);
+        }
+
+        // The stand gap (D-18): the action pays, as an action-costing use would.
+        if (AbilityUse.Denied(rules, state, unit.Id, CostKind.Action, unit.Budget) is { } denied)
+        {
+            return (denied, default);
+        }
+
+        return unit.Budget.ActionsUsed >= AbilityUse.ActionsPerTurn
+            ? (CommandError.NoActionLeft, default)
+            : (CommandError.None, StandRoute.Action);
     }
 
     // A shrine at `source` offers `unit` its boons: three draws on the shrine stream, and the decision pending.
