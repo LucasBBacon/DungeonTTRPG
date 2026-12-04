@@ -51,6 +51,9 @@ public class ForcedResolveTests
     /// <summary>A two-target strike that pushes 1: single, range 1, up to 2 units, a Strength attack, a flat 1 bludgeoning.</summary>
     private const string TwoShove = "test.forced.two_shove";
 
+    /// <summary>Armour class +50: every attack misses but a natural 20.</summary>
+    private const string Armoured = "test.forced.armoured";
+
     private static readonly ImmutableArray<string> Mine = [Shove, ShoveTwo, VerbShove, ShiftIt, SaveShove, ShoveSlow, ShoveToken, TwoShove];
 
     private static AbilityDefinition Forced(string id, ResolveSpec? resolve, ImmutableArray<AbilityEffect> effects, int count, params ForcedPart[] parts) =>
@@ -67,6 +70,7 @@ public class ForcedResolveTests
             ContestKit.Def(Exposed, "condition", ContestKit.Add("armourClass", -50)),
             ContestKit.Def(Nimble, "condition", ContestKit.Add("reflex", 50)),
             ContestKit.Def(Clumsy, "condition", ContestKit.Add("reflex", -50)),
+            ContestKit.Def(Armoured, "condition", ContestKit.Add("armourClass", 50)),
         ],
         [.. ConditionFixtures.Records, .. DenialFixtures.Extra],
         Reaction(AskWard, ReactionTrigger.AttackRoll, null),
@@ -293,6 +297,22 @@ public class ForcedResolveTests
         var failed = Ok(clumsy, Use(P1, SaveShove, E3));
         Assert.False(Assert.Single(failed.Events.OfType<SaveRolled>()).Result.Success);
         Assert.Equal(P(4, 1), failed.State.FindUnit(E3)!.Pos);
+    }
+
+    [Fact]
+    public void A_miss_moves_nothing()
+    {
+        var armoured = With(Line(P(6, 2)), 3, Armoured);
+        var missed = Ok(armoured, Use(P1, TwoShove, E3));
+        Assert.False(Assert.Single(missed.Events.OfType<AttackRolled>()).Result.Hit);
+        Assert.DoesNotContain(missed.Events, e => e is UnitMoved or ForcedMoved or Collided);
+        Assert.Equal(P(2, 1), missed.State.FindUnit(E3)!.Pos);
+
+        // A hit moves it.
+        var exposed = With(Line(P(6, 2)), 3, Exposed);
+        var hit = Ok(exposed, Use(P1, TwoShove, E3));
+        Assert.True(Assert.Single(hit.Events.OfType<AttackRolled>()).Result.Hit);
+        Assert.Equal(P(3, 1), hit.State.FindUnit(E3)!.Pos);
     }
 
     // --- Death ---
