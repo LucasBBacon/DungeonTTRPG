@@ -275,6 +275,43 @@ public class MovementCostTests
         Assert.Equal(1, Turns.StandCost(StandRules, zero, P1));
     }
 
+    // --- Out of combat, speed 0 (Task 3; plan call 3) ---
+
+    [Fact]
+    public void Out_of_combat_a_speed_0_unit_waits_a_tick_and_keeps_its_grapple()
+    {
+        var r = Catalogue.Rules;
+        var (_, held, outcome, _) = Conditions.Run(
+            r, Calm(), new ConditionApplication(Catalogue.Grappled, P1, new EffectSource(E3), ConditionEntry.SkillAction));
+        Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+        Assert.Equal(0, Effects.Number(r, held, P1, "speed"));
+
+        var waited = Engine.Apply(held, new MoveCommand(P1, Direction.E), r);
+        Assert.True(waited.Ok, waited.Error.ToString());
+        Assert.Equal(new GridPos(0, 1), waited.State.FindUnit(P1)!.Pos);
+        Assert.Equal(new MoveDenied(P1, CommandError.NoMovementLeft), waited.Events[0]);
+        Assert.Equal(held.Tick + 1, waited.State.Tick);
+        Assert.Contains(waited.State.Effects, e => e.EffectId == Catalogue.Grappled && e.Holder == P1);
+        Assert.Contains(waited.State.Effects, e => e.EffectId == Catalogue.Grappling && e.Holder == E3);
+
+        // In combat the same refusal stays a refusal.
+        var fight = held with { Floor = 1, Combat = new CombatState([P1, P2, E3], 0, 1), Step = ClockStep.Act, Phase = 5 };
+        var refused = Engine.Apply(fight, new MoveCommand(P1, Direction.E), r);
+        Assert.False(refused.Ok);
+        Assert.Equal(CommandError.NoMovementLeft, refused.Error);
+    }
+
+    [Fact]
+    public void Out_of_combat_a_move_after_a_move_cost_ability_is_not_refused()
+    {
+        var r = Catalogue.Rules;
+        // The first validation runs before the tick resets the budget, so it must not read MovementUsed.
+        var spent = Granted(Calm(), P1, 0, used: 99);
+        var moved = Engine.Apply(spent, new MoveCommand(P1, Direction.E), r);
+        Assert.True(moved.Ok, moved.Error.ToString());
+        Assert.Equal(new GridPos(1, 1), moved.State.FindUnit(P1)!.Pos);
+    }
+
     // --- Save version 11 ---
 
     [Fact]

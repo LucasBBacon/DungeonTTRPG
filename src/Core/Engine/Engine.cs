@@ -509,14 +509,15 @@ public static class Engine
     /// <summary>
     /// Whether an out-of-combat tick refused with <paramref name="error"/> runs as a wait instead (M1-13a final-review
     /// ruling F1): the command is a move refused only by a condition denial (<see cref="CommandError.MovementDenied"/> or
-    /// <see cref="CommandError.MovingTowardFear"/>), whose square would otherwise be open (<see cref="CheckStep"/>). So a
+    /// <see cref="CommandError.MovingTowardFear"/>, or <see cref="CommandError.NoMovementLeft"/>, which out of combat can
+    /// only mean current speed 0; M1-13b plan call 3), whose square would otherwise be open (<see cref="CheckStep"/>). So a
     /// unit denied movement can still let time pass, and wait out a Stun that is not <c>combatOnly</c>. In combat these
     /// moves stay refused.
     /// </summary>
     private static bool IsWait(GameState s, Command command, CommandError error) =>
         s.Combat is null
         && command is MoveCommand move
-        && error is CommandError.MovementDenied or CommandError.MovingTowardFear
+        && error is CommandError.MovementDenied or CommandError.MovingTowardFear or CommandError.NoMovementLeft
         && s.FindUnit(move.Unit) is { } unit
         && CheckStep(s, unit, move.Dir) == CommandError.None;
 
@@ -616,7 +617,7 @@ public static class Engine
     /// (<see cref="CommandError.UnknownUnit"/>); in combat, the turn (<see cref="CommandError.NotYourTurn"/>); in and out
     /// of combat, a held <c>noOwnMovement</c> flag (<see cref="CommandError.MovementDenied"/>) and Frightened's rule, a
     /// step closer to a seen <c>fearMovement</c> source (<see cref="CommandError.MovingTowardFear"/>; M1-13a plan call
-    /// 5; out of combat the tick then runs as a wait, <see cref="IsWait"/>); in combat, the movement left against the step's cost
+    /// 5; out of combat the tick then runs as a wait, <see cref="IsWait"/>); out of combat, current speed 0 (the budget is not read); in combat, the movement left against the step's cost
     /// (<see cref="Turns.StepCost"/>; <see cref="CommandError.NoMovementLeft"/>; M1-13b plan call 3); then the square
     /// (<see cref="CheckStep"/>).
     /// </summary>
@@ -654,9 +655,17 @@ public static class Engine
             return CommandError.MovingTowardFear;
         }
 
-        if (state.Combat is not null
-            && Turns.MovementLeft(rules, state, unit.Id) < Turns.StepCost(rules, state, unit.Id, unit.Pos.Step(move.Dir)))
+        if (state.Combat is not null)
         {
+            if (Turns.MovementLeft(rules, state, unit.Id) < Turns.StepCost(rules, state, unit.Id, unit.Pos.Step(move.Dir)))
+            {
+                return CommandError.NoMovementLeft;
+            }
+        }
+        else if (Effects.Effects.Number(rules, state, unit.Id, "speed") == 0)
+        {
+            // Out of combat a move spends nothing, and the budget is not read (the first check runs before the tick resets
+            // it); but a unit at speed 0 (Grappled) cannot walk away, and the tick runs as a wait (IsWait).
             return CommandError.NoMovementLeft;
         }
 
