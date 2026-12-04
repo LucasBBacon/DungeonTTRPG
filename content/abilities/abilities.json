@@ -1,1 +1,19 @@
-{"abilities": []}
+{"abilities": [
+  {"id": "act.dash", "kind": "atWill", "cost": "action", "target": {"shape": "self"}, "hook": "dash", "combatOnly": true},
+  {"id": "act.dodge", "kind": "atWill", "cost": "action", "target": {"shape": "self"}, "effects": ["cond.dodging"], "combatOnly": true},
+  {"id": "act.drop_prone", "kind": "atWill", "cost": "none", "target": {"shape": "self"}, "effects": ["cond.prone"], "combatOnly": true},
+  {"id": "act.frighten", "kind": "atWill", "cost": "action", "target": {"shape": "single", "range": 6, "who": "foe"},
+   "resolve": {"skill": "intimidation", "against": "will"}, "effects": ["cond.frightened"], "combatOnly": true},
+  {"id": "act.grapple", "kind": "atWill", "cost": "attack", "target": {"shape": "single", "range": 1},
+   "resolve": {"skill": "athletics", "against": "fortitude", "sizeRule": true}, "effects": ["cond.grappled"], "combatOnly": true},
+  {"id": "act.hide", "kind": "atWill", "cost": "action", "target": {"shape": "self"},
+   "resolve": {"skill": "stealth", "against": "passivePerception", "scope": "hide"}, "effects": ["cond.hidden"], "combatOnly": true},
+  {"id": "act.rally", "kind": "atWill", "cost": "bonus", "target": {"shape": "single", "range": 6, "who": "allyOrSelf"}, "hook": "rally", "combatOnly": true},
+  {"id": "act.search", "kind": "atWill", "cost": "action", "target": {"shape": "self"},
+   "resolve": {"skill": "perception", "against": "passiveStealth", "scope": "search"}, "combatOnly": true},
+  {"id": "act.shove", "kind": "atWill", "cost": "attack", "target": {"shape": "single", "range": 1},
+   "resolve": {"skill": "athletics", "against": "fortitude", "sizeRule": true},
+   "forcedMovement": [{"kind": "push", "squares": 1, "verbSourced": false}], "combatOnly": true},
+  {"id": "act.shove_prone", "kind": "atWill", "cost": "attack", "target": {"shape": "single", "range": 1},
+   "resolve": {"skill": "athletics", "against": "fortitude", "sizeRule": true}, "effects": ["cond.prone"], "combatOnly": true}
+]}

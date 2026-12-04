@@ -296,8 +296,8 @@ public class AbilityShapeTests
     public void A_skill_or_hook_use_is_refused_UnknownAbility_until_built_and_NotInCombat_still_wins()
     {
         // R1: one refusal per unbuilt part, as the last checks, never thrown: the Hide and Search scopes (Task 7, Hide
-        // and Search), the Dash hook (Task 4, Sprint) and the Rally hook (Task 8, Cheer). A target-scope skill contest
-        // (Shove) is built since Task 3, so it resolves.
+        // and Search) and the Rally hook (Task 8, Cheer). A target-scope skill contest (Shove) is built since Task 3, and
+        // the Dash hook (Sprint) since Task 4, so both resolve.
         var s = Fight();
         var shoved = Apply(s, new UseAbilityCommand(Hero, Shove, new UnitsTarget([Three])));
         Assert.True(shoved.Ok, shoved.Error.ToString());
@@ -305,7 +305,7 @@ public class AbilityShapeTests
         Assert.Equal(ContestKind.Skill, Assert.Single(AbilityUse.Preview(Rules, s, Hero, Shove, new UnitsTarget([Three])).Targets).Kind);
         AssertRefused(s, new UseAbilityCommand(Hero, Hide, new SelfTarget()), CommandError.UnknownAbility);
         AssertRefused(s, new UseAbilityCommand(Hero, Search, new SelfTarget()), CommandError.UnknownAbility);
-        AssertRefused(s, new UseAbilityCommand(Hero, Sprint, new SelfTarget()), CommandError.UnknownAbility);
+        Assert.True(Apply(s, new UseAbilityCommand(Hero, Sprint, new SelfTarget())).Ok);
         AssertRefused(s, new UseAbilityCommand(Hero, Cheer, new UnitsTarget([Two])), CommandError.UnknownAbility);
         Assert.Equal(CommandError.UnknownAbility, AbilityUse.Preview(Rules, s, Hero, Hide, new SelfTarget()).Error);
 

@@ -130,6 +130,12 @@ public enum CommandError
 
     /// <summary>A trained-only skill contest by a user not trained in its skill (SM 7.2).</summary>
     Untrained,
+
+    /// <summary>
+    /// A self use whose effects include <c>cond.prone</c> (dropping prone) by a user that already holds it (M1-14a plan
+    /// call 4).
+    /// </summary>
+    AlreadyProne,
 }
 
 /// <summary>

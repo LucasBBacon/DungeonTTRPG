@@ -132,10 +132,11 @@ public static partial class AbilityUse
     /// tick view otherwise (<see cref="View"/>). Then the action refusals (M1-14a plan call 4), in order:
     /// <see cref="CommandError.TargetTooLarge"/> (a skill contest under <see cref="SkillResolve.SizeRule"/> naming a unit
     /// whose <see cref="Unit.Size"/> is more than the user's + 1) and <see cref="CommandError.Untrained"/> (a
-    /// <see cref="SkillResolve.TrainedOnly"/> contest by a user not trained in its skill). Last, until their tasks land
-    /// (ruling R1), each unbuilt part is <see cref="CommandError.UnknownAbility"/>, one check per part, so nothing
-    /// reachable throws: a Hide or Search scope (M1-14a Task 7), the Dash hook (Task 4) and the Rally hook (Task 8). The
-    /// command refuses with this code.
+    /// <see cref="SkillResolve.TrainedOnly"/> contest by a user not trained in its skill) and
+    /// <see cref="CommandError.AlreadyProne"/> (a <see cref="TargetShape.Self"/> use whose effects include
+    /// <c>cond.prone</c>, by a user that holds it). Last, until their tasks land (ruling R1), each unbuilt part is
+    /// <see cref="CommandError.UnknownAbility"/>, one check per part, so nothing reachable throws: a Hide or Search scope
+    /// (M1-14a Task 7) and the Rally hook (Task 8). The command refuses with this code.
     /// </summary>
     public static CommandError CheckTarget(
         RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
@@ -386,14 +387,14 @@ public static partial class AbilityUse
             }
         }
 
-        // Task 7: the Hide and Search scopes are not built yet; refused (R1) so resolution is never reached.
-        if (ability.Resolve is SkillResolve { Scope: SkillScope.Hide or SkillScope.Search })
+        // M1-14a plan call 4: dropping prone (a self use applying cond.prone) by a user that already holds it.
+        if (spec.Shape == TargetShape.Self && HoldsProne(s, user) && AppliesProne(ability))
         {
-            return CommandError.UnknownAbility;
+            return CommandError.AlreadyProne;
         }
 
-        // Task 4: the Dash hook is not built yet; refused (R1) so resolution is never reached.
-        if (ability.Hook == ActionHook.Dash)
+        // Task 7: the Hide and Search scopes are not built yet; refused (R1) so resolution is never reached.
+        if (ability.Resolve is SkillResolve { Scope: SkillScope.Hide or SkillScope.Search })
         {
             return CommandError.UnknownAbility;
         }
@@ -422,6 +423,34 @@ public static partial class AbilityUse
         foreach (var part in ability.Damage.IsDefault ? [] : ability.Damage)
         {
             if (part.Dice > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Whether the ability's effects include cond.prone (M1-14a plan call 4: AlreadyProne).
+    private static bool AppliesProne(AbilityDefinition ability)
+    {
+        foreach (var effect in ability.Effects.IsDefault ? [] : ability.Effects)
+        {
+            if (string.Equals(effect.Id, Conditions.Conditions.ProneId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Whether the unit holds a cond.prone instance.
+    private static bool HoldsProne(GameState s, UnitId unit)
+    {
+        foreach (var e in s.Effects)
+        {
+            if (e.Holder == unit && string.Equals(e.EffectId, Conditions.Conditions.ProneId, StringComparison.Ordinal))
             {
                 return true;
             }

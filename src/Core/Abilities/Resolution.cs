@@ -367,7 +367,7 @@ internal static class Resolution
         if (Prepare(rules, s, use.User, ability, target, use.Difficulty) is not { } setup)
         {
             s = Land(rules, s, use, target, crit: false, events);
-            return s.Ended is null && s.FindUnit(target) is not null ? Hook(s, use) : s;
+            return s.Ended is null && s.FindUnit(target) is not null ? Hook(rules, s, use) : s;
         }
 
         // M1-13a plan call 5: an auto-failed save draws nothing and opens no own-save window; it fails, and lands.
@@ -461,13 +461,26 @@ internal static class Resolution
     }
 
     // The hook dispatch (M1-14a plan call 2): a hooked use has no resolve, so it runs here after its landing on a target
-    // that still stands. Each hook is refused at validation until its task lands (ruling R1), so neither arm is reachable.
-    private static GameState Hook(GameState s, InFlight use) => use.Ability.Hook switch
+    // that still stands. The Rally hook is refused at validation until Task 8 lands (ruling R1), so its arm is not
+    // reachable.
+    private static GameState Hook(RulesContext rules, GameState s, InFlight use) => use.Ability.Hook switch
     {
         ActionHook.None => s,
-        // Task 4: the Dash hook. Task 8: the Rally hook.
+        ActionHook.Dash => Dashed(rules, s, use.User),
+        // Task 8: the Rally hook.
         _ => throw new InvalidOperationException($"Ability \"{use.Ability.Id}\" has hook {use.Ability.Hook}, which is not built yet (ruling R1)."),
     };
+
+    // The Dash hook (D-18, RR10 2.2 and 6.3; M1-14a plan call 5): the user's speed as it stands now, after the cost is
+    // paid, is added to MovementGranted. The grant is a fixed number, so a later speed change does not alter it; the
+    // speed itself is still read live by Turns.MovementLeft. Speed 0 (Grappled) grants 0. Dash writes nothing else.
+    private static GameState Dashed(RulesContext rules, GameState s, UnitId user)
+    {
+        var unit = s.FindUnit(user)!;
+        int speed = checked((int)Effects.Number(rules, s, user, "speed"));
+        var budget = unit.Budget with { MovementGranted = checked(unit.Budget.MovementGranted + speed) };
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = budget }) };
+    }
 
     /// <summary>
     /// The plan of <paramref name="ability"/>'s forced move of <paramref name="target"/> on <paramref name="s"/> (M1-13b
