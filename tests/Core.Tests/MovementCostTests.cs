@@ -302,6 +302,22 @@ public class MovementCostTests
     }
 
     [Fact]
+    public void Out_of_combat_a_speed_0_move_onto_a_blocked_square_is_refused_not_a_wait()
+    {
+        var r = Catalogue.Rules;
+        var (_, held, _, _) = Conditions.Run(
+            r, Calm(), new ConditionApplication(Catalogue.Grappled, P1, new EffectSource(E3), ConditionEntry.SkillAction));
+        Assert.Equal(0, Effects.Number(r, held, P1, "speed"));
+
+        // P1 stands on the west edge: the square west is off the map, so the speed-0 refusal is not a wait (IsWait).
+        var refused = Engine.Apply(held, new MoveCommand(P1, Direction.W), r);
+        Assert.False(refused.Ok);
+        Assert.Equal(CommandError.NoMovementLeft, refused.Error);
+        Assert.Empty(refused.Events);
+        Assert.Same(held, refused.State);
+    }
+
+    [Fact]
     public void Out_of_combat_a_move_after_a_move_cost_ability_is_not_refused()
     {
         var r = Catalogue.Rules;

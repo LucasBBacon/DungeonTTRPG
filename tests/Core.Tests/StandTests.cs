@@ -281,6 +281,25 @@ public class StandTests
         Refused(Insert(s, Catalogue.Stunned, P1, E3), P1, CommandError.MovementDenied);
     }
 
+    [Fact]
+    public void Out_of_combat_a_speed_0_prone_unit_stands_free_as_a_tick()
+    {
+        // Task 4 ruling: out of combat nothing spends budget, and standing is not moving, so speed 0 (Grappled) does not
+        // refuse the stand; it is a tick, and the grapple stays.
+        var (_, grappled, outcome, _) = Conditions.Run(
+            R, Calm(), new ConditionApplication(Catalogue.Grappled, P1, new EffectSource(E3), ConditionEntry.SkillAction));
+        Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+        var s = Prone(grappled, P1);
+        Assert.Equal(0, Effects.Number(R, s, P1, "speed"));
+
+        var stood = Ok(s, new StandCommand(P1));
+        Assert.Equal(s.Tick + 1, stood.State.Tick);
+        Assert.Contains(new UnitStood(P1, StandRoute.Movement), stood.Events);
+        Assert.False(Holds(stood.State, Catalogue.Prone, P1));
+        Assert.True(Holds(stood.State, Catalogue.Grappled, P1));
+        Assert.Equal(default, stood.State.FindUnit(P1)!.Budget);
+    }
+
     // --- The log and the held set ---
 
     [Fact]
