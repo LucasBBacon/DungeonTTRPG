@@ -30,7 +30,9 @@ public enum CommandError
     NotYourTurn,
 
     /// <summary>
-    /// In combat, the unit's movement left is less than its next step costs (a crawl step with 1 left included).
+    /// In combat, movement left is below the next step's cost (a crawl or drag step with 1 left included); out of combat,
+    /// the unit's current speed is 0 (plan call 3), and the tick runs as a wait (<see cref="MoveDenied"/>) when the square
+    /// is open.
     /// </summary>
     NoMovementLeft,
 

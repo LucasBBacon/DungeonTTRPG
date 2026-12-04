@@ -231,7 +231,8 @@ public enum ConditionResistReason
 /// <paramref name="Causer"/>'s forced move of <paramref name="Moved"/> (M1-13b plan call 8; CO 10.1): <paramref name="Kind"/>
 /// from <paramref name="From"/> to <paramref name="To"/>, <paramref name="Squares"/> squares entered (each its own
 /// <see cref="UnitMoved"/>, before this event), ended for <paramref name="Stop"/>, <paramref name="ShortReason"/> naming a
-/// <see cref="ForcedStop.StopShort"/>'s reason. Emitted after the separation check. It raises no rule event.
+/// <see cref="ForcedStop.StopShort"/>'s reason. For an ability's forced move it is emitted after the separation check;
+/// for a drag, before the move's single separation check. It raises no rule event.
 /// </summary>
 public sealed record ForcedMoved(
     UnitId Causer, UnitId Moved, ForcedKind Kind, GridPos From, GridPos To, int Squares, ForcedStop Stop, StopShortReason? ShortReason)
