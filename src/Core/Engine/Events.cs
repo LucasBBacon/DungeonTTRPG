@@ -226,3 +226,22 @@ public enum ConditionResistReason
     /// <summary>Reserved: a trinket property (M1-17).</summary>
     TrinketProperty,
 }
+
+/// <summary>
+/// <paramref name="Causer"/>'s forced move of <paramref name="Moved"/> (M1-13b plan call 8; CO 10.1): <paramref name="Kind"/>
+/// from <paramref name="From"/> to <paramref name="To"/>, <paramref name="Squares"/> squares entered (each its own
+/// <see cref="UnitMoved"/>, before this event), ended for <paramref name="Stop"/>, <paramref name="ShortReason"/> naming a
+/// <see cref="ForcedStop.StopShort"/>'s reason. Emitted after the separation check. It raises no rule event.
+/// </summary>
+public sealed record ForcedMoved(
+    UnitId Causer, UnitId Moved, ForcedKind Kind, GridPos From, GridPos To, int Squares, ForcedStop Stop, StopShortReason? ShortReason)
+    : GameEvent;
+
+/// <summary>
+/// <paramref name="Causer"/>'s forced move of <paramref name="Moved"/> collided (M1-13b plan call 8; CO 10.1; D-09) while
+/// <paramref name="Moved"/> stood on <paramref name="At"/>: with the unit <paramref name="Struck"/> on the blocking square,
+/// or with a wall, a corner or the map edge (null). <paramref name="Amount"/> is the collision value
+/// (<see cref="CollisionNumbers.Flat"/>); the damage follows as its own damage events, not a hit. Emitted once per
+/// collision. It raises no rule event.
+/// </summary>
+public sealed record Collided(UnitId Causer, UnitId Moved, UnitId? Struck, GridPos At, int Amount) : GameEvent;

@@ -2,9 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Dungeon.Core.Canonical;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 
 namespace Dungeon.Core.Combat;
+
+// The class shares its name with its namespace, so name it explicitly inside this namespace.
+using Conditions = Dungeon.Core.Conditions.Conditions;
 
 /// <summary>The kinds of forced movement (CO 10.1). <see cref="Drag"/> is made by the grapple (CO 18.4), never named in data.</summary>
 public enum ForcedKind
@@ -91,11 +95,77 @@ public sealed record ForcedPlan(
     bool Collides,
     UnitId? Struck);
 
-/// <summary>Forced movement (CO 10.1; M1-13b plan call 7).</summary>
+/// <summary>The collision numbers (CO 10.1; M1-13b plan call 8).</summary>
+public static class CollisionNumbers
+{
+    /// <summary>
+    /// A collision's damage in M1: a flat 2 bludgeoning, no roll, to the moved unit and then to the struck unit (D-09,
+    /// owner, 2026-12-03). The 2/3/3 band by the pusher's level arrives in M2.
+    /// </summary>
+    public const int Flat = 2;
+}
+
+/// <summary>Forced movement (CO 10.1; M1-13b plan calls 7 and 8).</summary>
 internal static class ForcedMovement
 {
     /// <summary>The most squares one hit moves a unit (CO 10.1 "at most 3 squares per hit").</summary>
     internal const int MaxSquares = 3;
+
+    /// <summary>
+    /// A collision's damage as rolled (D-09): one bludgeoning part of a flat <see cref="CollisionNumbers.Flat"/>, no dice,
+    /// no crit. Nothing is drawn.
+    /// </summary>
+    internal static DamageRoll CollisionRoll() =>
+        new([new PartRoll(new DamagePart(DamageType.Bludgeoning, 0, 0, CollisionNumbers.Flat), [], CollisionNumbers.Flat)], Crit: false);
+
+    /// <summary>
+    /// Carries out <paramref name="plan"/> (M1-13b plan call 8). Events, in order: <see cref="UnitMoved"/> for each square
+    /// of <see cref="ForcedPlan.Path"/>; the grapple separation check once, after the whole move
+    /// (<see cref="Conditions.CheckSeparation"/>); <see cref="ForcedMoved"/>; then, when the plan
+    /// <see cref="ForcedPlan.Collides"/>, <see cref="Collided"/> and <see cref="Harm.Deal"/> of
+    /// <see cref="CollisionRoll"/> on the moved unit, and then, if the run has not ended and the struck unit is still in the
+    /// state, on the struck unit. Movement used is never changed, nothing provokes, a shrine raises no boon, and nothing
+    /// is drawn. The caller dispatches. Throws <see cref="ArgumentException"/> if the moved unit is not in the state.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) Resolve(RulesContext rules, GameState s, ForcedPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(plan);
+        var unit = s.FindUnit(plan.Moved) ?? throw new ArgumentException($"No unit {plan.Moved.Value}.", nameof(plan));
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        var start = unit.Pos;
+        foreach (var to in plan.Path)
+        {
+            var current = s.FindUnit(plan.Moved)!;
+            events.Add(new UnitMoved(current.Id, current.Pos, to));
+            s = s with { Units = s.Units.SetItem(s.Units.IndexOf(current), current with { Pos = to }) };
+        }
+
+        var (separated, apart) = Conditions.CheckSeparation(rules, s);
+        events.AddRange(separated);
+        s = apart;
+
+        var end = s.FindUnit(plan.Moved)!.Pos;
+        events.Add(new ForcedMoved(plan.Causer, plan.Moved, plan.Kind, start, end, plan.Path.Length, plan.Stop, plan.ShortReason));
+        if (!plan.Collides)
+        {
+            return (events.ToImmutable(), s);
+        }
+
+        events.Add(new Collided(plan.Causer, plan.Moved, plan.Struck, end, CollisionNumbers.Flat));
+        var (moved, hit) = Harm.Deal(rules, s, plan.Moved, CollisionRoll());
+        events.AddRange(moved.Events);
+        s = hit;
+        if (s.Ended is null && plan.Struck is { } struck && s.FindUnit(struck) is not null)
+        {
+            var (other, after) = Harm.Deal(rules, s, struck, CollisionRoll());
+            events.AddRange(other.Events);
+            s = after;
+        }
+
+        return (events.ToImmutable(), s);
+    }
 
     /// <summary>
     /// Plans <paramref name="causer"/>'s forced move of <paramref name="moved"/> from <paramref name="source"/> with

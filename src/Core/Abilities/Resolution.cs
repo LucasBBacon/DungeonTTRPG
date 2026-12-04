@@ -43,7 +43,10 @@ internal static class Resolution
     /// <see cref="SaveRolled"/>, and on a failure the damage; a target holding <c>autoFail.&lt;save&gt;</c> draws nothing,
     /// opens no window and fails, <see cref="SaveAutoFailed"/> in place of <see cref="SaveRolled"/>: M1-13a plan call 5); a fired reaction raises <see cref="ReactionTaken"/>
     /// before the roll's event (<see cref="Reactions.Window"/>); or with no <c>resolve</c> the damage alone; the damage is
-    /// <see cref="DamageRolled"/> then <see cref="Harm.Deal"/>'s events, and the ability's effects follow on a target
+    /// <see cref="DamageRolled"/> then <see cref="Harm.Deal"/>'s events; on a target that still stands the ability's forced
+    /// movement follows, from the user's square then (<see cref="ForcedMovement.Resolve"/>: <see cref="UnitMoved"/> per
+    /// square, the separation check, <see cref="ForcedMoved"/>, and on a collision <see cref="Collided"/> and its damage;
+    /// M1-13b plan call 8; never on a passed save), and the ability's effects follow on a target
     /// that still stands, from the user: a plain effect is applied (<see cref="EffectApplied"/>), and a condition goes
     /// through the CO 9.2 pipeline (<see cref="Conditions.Apply"/>, M1-12b plan call 9) with one damage event per use and
     /// target, recording the save DC for a save and the user's <c>abilityDifficulty</c> otherwise (plan call 8); the
@@ -408,7 +411,8 @@ internal static class Resolution
         }
     }
 
-    // The damage (a crit doubling the dice), then the ability's effects on a target that still stands.
+    // The damage (a crit doubling the dice), then the forced movement (M1-13b plan call 8), then the ability's effects on
+    // a target that still stands.
     private static GameState Land(
         RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events)
     {
@@ -419,6 +423,19 @@ internal static class Resolution
             events.Add(new DamageRolled(target, damage));
             var (harm, next) = Harm.Deal(rules, rolled, target, damage);
             events.AddRange(harm.Events);
+            s = next;
+            if (s.Ended is not null || s.FindUnit(target) is null)
+            {
+                return s;
+            }
+        }
+
+        // M1-13b plan call 8: the forced movement, from the user's square now, before the effects.
+        if (!ability.ForcedMovement.IsEmpty && s.FindUnit(use.User) is { } user)
+        {
+            var plan = ForcedMovement.Plan(rules, s, use.User, user.Pos, target, ability.ForcedMovement);
+            var (moved, next) = ForcedMovement.Resolve(rules, s, plan);
+            events.AddRange(moved);
             s = next;
             if (s.Ended is not null || s.FindUnit(target) is null)
             {
@@ -490,7 +507,8 @@ internal static class Resolution
     /// <summary>
     /// Whether a use was harmful (M1-13a plan call 8), decided from its own <paramref name="useEvents"/>, not from a state:
     /// an <see cref="AttackRolled"/> by the user, a <see cref="SaveRolled"/>, a <see cref="SaveAutoFailed"/> or a
-    /// <see cref="DamageDealt"/> against a unit of another faction from <paramref name="user"/>, or a
+    /// <see cref="DamageDealt"/> against a unit of another faction from <paramref name="user"/>, a <see cref="ForcedMoved"/>
+    /// the user caused against one (M1-13b plan call 8), or a
     /// <see cref="ConditionApplied"/> or <see cref="ConditionResisted"/> (an attempted application) of a harmful record
     /// from the user on one. A use with no <c>resolve</c> rolls nothing, so its damage and its attempted conditions
     /// count (lead's ruling, Task 4 review).
@@ -516,6 +534,7 @@ internal static class Resolution
                 SaveRolled r => r.Target,
                 SaveAutoFailed f => f.Unit,
                 DamageDealt d => d.Target,
+                ForcedMoved f when f.Causer == user => f.Moved,
                 ConditionApplied c when c.Source.Unit == user && IsHarmfulRecord(rules, c.ConditionId) => c.Holder,
                 ConditionResisted c when c.Source.Unit == user && IsHarmfulRecord(rules, c.ConditionId) => c.Holder,
                 _ => null,
