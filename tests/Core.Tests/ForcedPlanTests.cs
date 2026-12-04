@@ -182,6 +182,12 @@ public class ForcedPlanTests
         Assert.False(adjacent.StoppedEarly);
         Assert.False(adjacent.Collides);
 
+        // Off the axis: S=(0,0), T0=(3,1), so (dx, dy) = (3, 1). From (3,1) the candidates (2,0), (2,1), (2,2) score 2, 1, 4:
+        // (2,1). From (2,1) the candidates (1,0), (1,1) score 1, 2: (1,0).
+        var offAxis = Plan(State(Open(5, 3), P(0, 0), P(3, 1)), Pull(2));
+        Assert.Equal<GridPos>([P(2, 1), P(1, 0)], offAxis.Path);
+        Assert.Equal(ForcedStop.Full, offAxis.Stop);
+
         // A pull that ends 2 away has moved its full distance.
         var full = Plan(State(Open(6, 1), P(0, 0), P(4, 0)), Pull(2));
         Assert.Equal<GridPos>([P(3, 0), P(2, 0)], full.Path);
@@ -191,34 +197,75 @@ public class ForcedPlanTests
     [Fact]
     public void A_shift_walks_the_ring_and_never_collides()
     {
-        // Source (2,2), the moved unit east of it. Shift 2 walks E -> N -> W: W is farthest along the ring (4 of 8).
+        // Source (2,2), the moved unit east of it at (3,2). The ring in row-major order is (1,1), (2,1), (3,1), (1,2),
+        // (3,2), (1,3), (2,3), (3,3). Shift 2: (1,1) is reachable (E -> (2,1) -> (1,1)) and first in the fixed order
+        // (W 7.6 "the AI using the fixed square order").
         var plan = Plan(State(Open(5, 5), P(2, 2), P(3, 2)), Shift(2));
-        Assert.Equal<GridPos>([P(2, 1), P(1, 2)], plan.Path);
+        Assert.Equal<GridPos>([P(2, 1), P(1, 1)], plan.Path);
         Assert.Equal(ForcedStop.Full, plan.Stop);
         Assert.Equal(ForcedKind.Shift, plan.Kind);
         Assert.DoesNotContain(P(2, 2), plan.Path);
+        Assert.False(plan.StoppedEarly);
         Assert.False(plan.Collides);
+        Assert.Null(plan.Struck);
 
-        // Shift 1: N and S tie at 2 along the ring, so the fixed order picks N.
+        // Shift 1: (1,1) is 2 steps away, so the first reachable square in order is (2,1).
         var one = Plan(State(Open(5, 5), P(2, 2), P(3, 2)), Shift(1));
         Assert.Equal<GridPos>([P(2, 1)], one.Path);
+        Assert.Equal(ForcedStop.Full, one.Stop);
 
-        // Hemmed in by walls on every ring square: no move, and even a non-verb shift never collides.
+        // Hemmed in by walls on every ring square: no move. The first refused step, (2,1), names the stop; even a
+        // non-verb shift never collides.
         var boxed = Plan(State(GridMap.Parse("#####", "#####", "##..#", "#####", "#####"), P(2, 2), P(3, 2)), Shift(2));
         Assert.Empty(boxed.Path);
+        Assert.Equal(ForcedStop.Wall, boxed.Stop);
+        Assert.True(boxed.StoppedEarly);
         Assert.False(boxed.Collides);
+        Assert.Null(boxed.Struck);
+
+        // Hemmed in with a unit on the first refused square, (2,1), and (3,1) stop-short: a Unit stop, but a shift names
+        // no struck unit.
+        var crowded = Plan(
+            RulesContext.Empty.WithStopShortSquares([P(3, 1)]),
+            State(GridMap.Parse("#####", "##..#", "##..#", "#####", "#####"), P(2, 2), P(3, 2), P(2, 1)),
+            Shift(2));
+        Assert.Empty(crowded.Path);
+        Assert.Equal(ForcedStop.Unit, crowded.Stop);
+        Assert.True(crowded.StoppedEarly);
+        Assert.False(crowded.Collides);
+        Assert.Null(crowded.Struck);
     }
 
     [Fact]
-    public void A_shift_blocked_at_N_ends_at_the_farthest_reachable_ring_square()
+    public void A_shift_blocked_at_N_ends_at_the_first_reachable_ring_square()
     {
-        // A wall north of the source and a unit south of it: from E only NE and SE are reachable, tied at 1 along the
-        // ring, so the fixed order picks NE.
+        // A wall north of the source and a unit south of it: from E only (3,1) and (3,3) are reachable; (3,1) comes first.
         var map = GridMap.Parse(".....", "..#..", ".....", ".....", ".....");
         var plan = Plan(State(map, P(2, 2), P(3, 2), P(2, 3)), Shift(3));
         Assert.Equal<GridPos>([P(3, 1)], plan.Path);
+        Assert.Equal(ForcedStop.Full, plan.Stop);
         Assert.False(plan.Collides);
         Assert.Null(plan.Struck);
+    }
+
+    [Fact]
+    public void A_shift_does_not_enter_a_stop_short_square()
+    {
+        // (2,1) is stop-short: the walk does not enter it, so (1,1) behind it is out of reach in 2 steps and (3,1) is the
+        // first reachable square.
+        var rules = RulesContext.Empty.WithStopShortSquares([P(2, 1)]);
+        var plan = Plan(rules, State(Open(5, 5), P(2, 2), P(3, 2)), Shift(2));
+        Assert.Equal<GridPos>([P(3, 1)], plan.Path);
+        Assert.Equal(ForcedStop.Full, plan.Stop);
+        Assert.False(plan.Collides);
+
+        // With every other ring square a wall, nothing is reachable and the stop-short square names the stop.
+        var boxed = Plan(rules, State(GridMap.Parse("#####", "##.##", "##..#", "#####", "#####"), P(2, 2), P(3, 2)), Shift(2));
+        Assert.Empty(boxed.Path);
+        Assert.Equal(ForcedStop.StopShort, boxed.Stop);
+        Assert.Equal(StopShortReason.Hazard, boxed.ShortReason);
+        Assert.False(boxed.StoppedEarly);
+        Assert.False(boxed.Collides);
     }
 
     [Fact]
@@ -265,11 +312,13 @@ public class ForcedPlanTests
 
         var cut = Plan(s, Push(2), Push(2, verb: true));
         Assert.Equal<ForcedPart>([Push(2), Push(1, verb: true)], cut.Contributing);
-        Assert.Equal(3, cut.Path.Length);
+        Assert.Equal<GridPos>([P(2, 0), P(3, 0), P(4, 0)], cut.Path);
+        Assert.Equal(ForcedStop.Full, cut.Stop);
 
         var gone = Plan(s, Push(3), Push(1, verb: true));
         Assert.Equal<ForcedPart>([Push(3)], gone.Contributing);
-        Assert.Equal(3, gone.Path.Length);
+        Assert.Equal<GridPos>([P(2, 0), P(3, 0), P(4, 0)], gone.Path);
+        Assert.Equal(ForcedStop.Full, gone.Stop);
     }
 
     [Fact]

@@ -41,6 +41,7 @@ public sealed class RulesContext
     // The ids any condition's implies names, ordinal, each once (M1-13a plan call 5: implied-only records).
     private readonly ImmutableArray<string> _implied;
 
+    // Keep in step with the copy constructor below: a field added here is copied there too.
     private RulesContext(
         ImmutableArray<EffectDefinition> definitions,
         ImmutableArray<ConditionDefinition> conditions,
@@ -67,7 +68,8 @@ public sealed class RulesContext
     }
 
     // A copy of other with the stop-short squares replaced (M1-13b plan call 9). Every table is taken as built, so
-    // nothing is sorted, synthesised or validated again.
+    // nothing is sorted, synthesised or validated again. Keep in step with the constructor above: every field it sets is
+    // copied here.
     private RulesContext(RulesContext other, ImmutableArray<GridPos> stopShortSquares)
     {
         _definitions = other._definitions;

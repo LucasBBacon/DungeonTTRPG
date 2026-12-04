@@ -42,7 +42,10 @@ public sealed record ForcedPart(ForcedKind Kind, int Squares, bool VerbSourced) 
 /// <summary>Why a forced move ended (M1-13b plan call 7).</summary>
 public enum ForcedStop
 {
-    /// <summary>It moved every square it had.</summary>
+    /// <summary>
+    /// It moved every square it had; for a shift, it ended on its chosen ring square (the default end, W 7.6), however few
+    /// steps that took.
+    /// </summary>
     Full,
 
     /// <summary>The next square is a wall. Stopped early.</summary>
@@ -105,7 +108,8 @@ internal static class ForcedMovement
     /// fixed order. The pick is final: a blocked pick stops the move. A pull next to the source stops
     /// <see cref="ForcedStop.PullReached"/>.</item>
     /// <item>Shift: walks the ring of 8 squares around the source, each step to an 8-adjacent ring square, and ends on
-    /// the reachable ring square farthest along the ring within 1 to N steps, the first in fixed order on a tie. A unit not
+    /// the first reachable ring square (within 1 to N steps) in the fixed order, the starting square excluded: W 7.6's
+    /// default, "the AI using the fixed square order". A unit not
     /// on the ring is <see cref="ForcedStop.NotMoved"/>.</item>
     /// <item>Each step: <see cref="StopShort.Before"/> first (<see cref="ForcedStop.StopShort"/>, not early), then
     /// <see cref="Engine.CheckStep"/> (edge, wall, corner cut, unit; stopped early), then the square is entered.</item>
@@ -284,7 +288,8 @@ internal static class ForcedMovement
     }
 
     // Shift: a breadth-first walk of the ring around the source, up to `squares` steps, ending on the reachable ring
-    // square farthest along the ring from the start (first in fixed order on a tie).
+    // square first in the fixed row-major order, the start excluded (W 7.6: "the AI using the fixed square order";
+    // no command carries the player's or the AI's own pick in M1-13b).
     private static Walk ShiftWalk(RulesContext rules, GameState s, Unit unit, GridPos source, int squares)
     {
         var t0 = unit.Pos;
@@ -329,26 +334,21 @@ internal static class ForcedMovement
         }
 
         int end = -1;
-        int farthest = 0;
         for (int i = 0; i < ring.Length; i++)
         {
-            if (i == start || !reached[i])
+            if (i != start && reached[i])
             {
-                continue;
-            }
-
-            int along = AlongRing(ring[start], ring[i], source);
-            if (along > farthest)
-            {
-                farthest = along;
                 end = i;
+                break;
             }
         }
 
         if (end < 0)
         {
-            // Nothing reachable: the first refused step names the stop (a shift never collides).
-            return firstRefusal is { } f ? f with { Path = ImmutableArray<GridPos>.Empty } : new Walk(ImmutableArray<GridPos>.Empty, ForcedStop.NotMoved, null, null);
+            // Nothing reachable: the first refused step names the stop. A shift never collides, so it names no struck unit.
+            return firstRefusal is { } f
+                ? f with { Path = ImmutableArray<GridPos>.Empty, Struck = null }
+                : new Walk(ImmutableArray<GridPos>.Empty, ForcedStop.NotMoved, null, null);
         }
 
         var back = new List<GridPos>();
@@ -364,15 +364,6 @@ internal static class ForcedMovement
         }
 
         return new Walk(path.MoveToImmutable(), ForcedStop.Full, null, null);
-    }
-
-    // The steps between two ring squares going round the ring (0 to 4), by their clockwise direction from the source.
-    private static int AlongRing(GridPos a, GridPos b, GridPos source)
-    {
-        int ia = (int)DirectionOf(source, a);
-        int ib = (int)DirectionOf(source, b);
-        int d = Math.Abs(ia - ib);
-        return Math.Min(d, DirectionExt.All.Length - d);
     }
 
     // Whether the step from -> to is refused: the stop-short check first (not early), then the movement step check with
