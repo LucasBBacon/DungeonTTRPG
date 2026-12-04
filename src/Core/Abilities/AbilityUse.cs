@@ -220,7 +220,7 @@ public static partial class AbilityUse
             return CommandError.ReactionOnly;
         }
 
-        if (s.Combat is { } combat && (combat.BeforeRound1 || combat.TurnVacated || combat.CurrentUnit != user))
+        if (s.Combat is { } combat && !combat.HoldsTurn(user))
         {
             return CommandError.NotYourTurn;
         }

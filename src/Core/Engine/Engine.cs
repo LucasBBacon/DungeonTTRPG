@@ -690,7 +690,7 @@ public static class Engine
         if (state.Combat is { } combat)
         {
             // A vacated turn is held by no one until it resumes, and before round 1 no one holds the turn.
-            if (combat.TurnVacated || combat.BeforeRound1 || combat.CurrentUnit != unit.Id)
+            if (!combat.HoldsTurn(unit.Id))
             {
                 return CommandError.NotYourTurn;
             }
@@ -787,7 +787,7 @@ public static class Engine
 
         var unit = state.Units[index];
         var combat = state.Combat;
-        if (combat is not null && (combat.TurnVacated || combat.BeforeRound1 || combat.CurrentUnit != unit.Id))
+        if (combat is not null && !combat.HoldsTurn(unit.Id))
         {
             return (CommandError.NotYourTurn, default);
         }
@@ -854,7 +854,7 @@ public static class Engine
             return Reject(state, CommandError.UnknownUnit);
         }
 
-        if (combat.TurnVacated || combat.BeforeRound1 || combat.CurrentUnit != end.Unit)
+        if (!combat.HoldsTurn(end.Unit))
         {
             return Reject(state, CommandError.NotYourTurn);
         }
