@@ -572,6 +572,8 @@ internal static class Resolution
         var (cured, next) = Dungeon.Core.Conditions.Cures.Apply(rules, s, target, RallyCure);
         events.AddRange(cured);
         s = next;
+        // Unreachable today: a rally cure ends only the target's instances, and no cure end removes a unit (no onEnd
+        // relation deals damage), so the user still stands; kept so a later cascade cannot throw here.
         if (s.FindUnit(user) is not { } rallier)
         {
             return s;

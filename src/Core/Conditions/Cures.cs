@@ -28,7 +28,7 @@ public static class Cures
         var due = new List<long>();
         foreach (var e in s.Effects)
         {
-            if (e.Holder == unit && e.Condition is not null && Lists(Conditions.Read(rules, e).Definition, cureId))
+            if (Selects(rules, e, unit, cureId))
             {
                 due.Add(e.Seq);
             }
@@ -49,7 +49,7 @@ public static class Cures
         ArgumentNullException.ThrowIfNull(cureId);
         foreach (var e in s.Effects)
         {
-            if (e.Holder == unit && e.Condition is not null && Lists(Conditions.Read(rules, e).Definition, cureId))
+            if (Selects(rules, e, unit, cureId))
             {
                 return true;
             }
@@ -57,6 +57,10 @@ public static class Cures
 
         return false;
     }
+
+    // The one selection shared by Apply and Curable: a condition instance held by `unit` whose record lists `cureId`.
+    private static bool Selects(RulesContext rules, EffectInstance e, UnitId unit, string cureId) =>
+        e.Holder == unit && e.Condition is not null && Lists(Conditions.Read(rules, e).Definition, cureId);
 
     private static bool Lists(ConditionDefinition definition, string cureId)
     {

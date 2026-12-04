@@ -309,12 +309,12 @@ public class FrightenRallyTests
     {
         // D-16: no roll, no training.
         Assert.Null(R.Ability(Rally).Resolve);
+        var s = Scared(Fight(), P2, E3);
         foreach (var skill in Enum.GetValues<Skill>())
         {
-            Assert.False(Fixtures.Stats.IsTrained(skill));
+            Assert.False(s.FindUnit(P1)!.Stats.IsTrained(skill));
         }
 
-        var s = Scared(Fight(), P2, E3);
         var r = Apply(s, On(P1, Rally, P2));
         Assert.True(r.Ok, r.Error.ToString());
         Assert.Equal(s.Rng.Combat.Counter, r.State.Rng.Combat.Counter);
