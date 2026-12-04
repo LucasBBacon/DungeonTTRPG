@@ -454,24 +454,33 @@ Planned as two PRs: M1-13a (the catalogue and engine hooks, rules version
 version 7, save version 11) (owner ruling 2026-12-03). D-09 is resolved:
 a collision deals a flat 2 bludgeoning in M1.
 
-Carried to M1-13b from M1-13a:
+Carried to M1-13b from M1-13a (all done in M1-13b, except the held-event
+carry, which stays on M1-14):
 - A `Harmful` bit on `AbilityFrame` (save version 11), so a resumed "ask
   me" use ends the user's Hidden for harm done before the suspension.
+  Done.
 - Add `UnitStood` and `GrappleEscaped` to the held-event set when they
-  become raisable inside a suspended use.
-- Every forced move calls `Conditions.CheckSeparation`.
+  become raisable inside a suspended use. Not raisable there in M1-13b:
+  Stand is its own command, so the held set is not widened and a guard
+  test pins it (`StandTests`). The carry stays on M1-14 (Escape).
+- Every forced move calls `Conditions.CheckSeparation`. Done.
+
+Rough note: the cost slot only. The step cost has a place for a Rough
+tile (cost 2), but the tile itself is M2.
 
 **Done when:**
 - [x] Tick batch tests pass (seq order, cap, one concentration event)
   (`TickBatchTests`).
 - [x] CO 20.1 validator list passes on the M1 data (`Co201CheckTests`,
   `CatalogueTests`; the [README table](README.md#co-201-on-the-m1-data)).
-- [ ] "M1 pushes and drags stop before hazard squares" (CO 20.2) passes.
-- [ ] A collision deals exactly the D-09 value (test).
-- [ ] The M1-13 movement, stand-gap and Surprised tests of the
-  [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 6.3 pass.
-  The Surprised part is done in M1-13a (`SurpriseGrantTests`); the
-  movement and stand-gap parts are M1-13b's.
+- [x] "M1 pushes and drags stop before hazard squares" (CO 20.2) passes
+  (`ForcedResolveTests`, `DragTests`).
+- [x] A collision deals exactly the D-09 value (test)
+  (`ForcedResolveTests`).
+- [x] The M1-13 movement, stand-gap and Surprised tests of the
+  [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 6.3 pass
+  (`MovementCostTests`, `StandTests`, `ForcedResolveTests`; the Surprised
+  part in M1-13a, `SurpriseGrantTests`).
 
 ### M1-14 Universal and skill actions
 
@@ -485,7 +494,7 @@ attacks).
 **Delivers:** Attack, Dash, Disengage, Dodge, Help, Shove and grapple,
 Escape, Hide, Search, Frighten, Rally; opportunity attacks and threatened
 zones; trained-only skill uses. Dash adds granted movement equal to the
-current speed at the Dash (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2.2); the snapshot version,
+current speed at the Dash (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2.2); Dash only writes `MovementGranted` (M1-13b owns the per-step cost and the stand gap); the snapshot version,
 state digest shape, `GameState` validation and RulesVersion rise after
 M1-11's.
 - **Done in M1-12a (see its Delivers):** hold a suspended
@@ -497,6 +506,12 @@ M1-11's.
   roll) uses `checks` or is refused; none draws the combat stream out of
   combat. `Contests.cs:102` and `:123` are the routes to change (**lead's
   call**, extending AB 14.4's pattern; [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2.4).
+- Carried from M1-13b: Escape stands the unit free (`StandRoute.Free`) and
+  raises `GrappleEscaped`; if it can then be raised inside a suspended use,
+  widen the held-event set (the guard test in `StandTests` will fail).
+  Opportunity attacks key on the mover's own `MoveCommand` step, never on
+  `UnitMoved` (forced movement never provokes); a grapple holder's
+  multi-grapple drag is also here.
 - Carried from M1-13a: raise `GrappleEscaped`; the Release, Hide,
   Search, Dodge, Frighten, Rally and Shove actions over the M1-13a
   records; dropping prone; a grappler holding two linked grapples (today
@@ -563,6 +578,10 @@ families and verbs.
   Graze, Pry.
 - Carried from M1-13a: the verb rules are the first real sources of the
   M1-13a records (Topple's Prone) and of M1-13b's forced movement.
+- Carried from M1-13b: the verb-moved-this-round mark (a per-unit state
+  change; a push or pull by a verb is a verb-sourced part, so it never
+  collides) is M1-16's. M1-13b's `ForcedMovement.Plan` already takes the
+  `VerbSourced` flag on each part.
 
 **Done when:**
 - [ ] W 21.2 unit tests pass (including Skewer in 8 directions).

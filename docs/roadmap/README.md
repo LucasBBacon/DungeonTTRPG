@@ -289,13 +289,71 @@ Owner rulings of 2026-12-03, plan calls and calls made while building, for the o
 - Hidden's turn-end check is skipped out of combat (CO 5.4's check is a fight rule; M1-35 owns awareness), so Hidden
   lasts between fights until M1-35.
 - `TargetHidden` refuses single-target openers too. A downed (0 HP) unit does not see.
-- Known gap, deferred to M1-13b: a resumed "ask me" use misses harm done to targets before the suspension, so a Hidden
-  party unit may stay Hidden after it. The fix is a `Harmful` bit on `AbilityFrame` (save version 11). It cannot happen
-  before M1-14's Hide.
+- Known gap, fixed in M1-13b: a resumed "ask me" use missed harm done to targets before the suspension, so a Hidden
+  party unit could stay Hidden after it. The fix is a `Harmful` bit on `AbilityFrame` (save version 11, M1-13b Task 5).
+  It could not happen before M1-14's Hide.
 - `cond.grappling` carries no `engineState` tag. The content budget counts Surprised and Steeled (not Composure,
   Grappling, Incapacitated or Unyielding); M1 counts 10 families.
 - `cond.composed`'s approved name is "Party composure".
 - The CO 20.1 checks are listed in [CO 20.1 on the M1 data](#co-201-on-the-m1-data).
+
+### M1-13b notes for owners
+
+Plan calls and calls made while building, for the owners to read; the plan is
+`docs/superpowers/plans/2026-12-04-m1-13b-forced-movement.md`. Rules version 7, save version 11.
+
+- Step cost: a step costs 1, a crawl (Prone's `crawling` flag) or a drag costs 2, and costs never multiply, so a square
+  never costs more than 2. Movement left is rechecked before every step; a crawl with 1 left is refused
+  `NoMovementLeft`. Forced movement leaves movement used unchanged.
+- Out-of-combat speed 0 (plan call 3): out of combat a move spends nothing, but a unit whose current speed is 0 is
+  refused `NoMovementLeft`, and the out-of-combat wait (M1-13a) treats that refusal as a wait. Without it a Grappled
+  unit could walk away out of combat and escape for free.
+- Stand (plan call 4): `StandCommand`; `UnitStood` gains a `Route` (`Movement`, `Action`, `Free`). The cost is half the
+  current speed, rounded down, minimum 1, taken from the current speed. With less movement left than the cost, standing
+  takes the action instead (movement unchanged); with the action spent it is refused `NoActionLeft`. Refusals, in
+  order: `NotProne`, then `MovementDenied` (a Stunned or Surprised Prone unit is refused `MovementDenied`, not
+  `ActionDenied`). A Grappled Prone unit (speed 0) stands by the action. `Free` is reserved for M1-14's Escape.
+  Out of combat Stand is a tick with no cost; a speed-0 Prone unit stands free there too (**flagged for the owner**:
+  you may prefer it refused out of combat, like a move).
+- Route order (plan call 4): `CheckMove` refuses in the order direction, unit, turn, `MovementDenied`,
+  `MovingTowardFear`, `NothingToDrag` (a drag only), movement, square, `DragBlocked` (a drag only).
+- D-18 (client, 2026-11-27) RR 2.2's wording of Dash and the stand gap is superseded by M1-13a owner ruling 2: the
+  stand gap and the cost live here in M1-13b, and Dash (M1-14) only writes `MovementGranted`.
+- The plan (plan call 7): `ForcedMovement.Plan` cancels push against pull square for square, drops a shift combined
+  with a push or pull, and cuts the total to 3 squares from the last part. Its Kind is the first contributing part's.
+- Straight-line reading (plan call 7, **flagged for the owner**): CO 10.1's tie rule ("the square on the straight line
+  from the source is used, then the fixed square order") is read as the candidate **nearest the straight line**, then
+  the fixed row-major order, not "exactly on the line, else fixed order". The pick is final: a blocked pick stops the
+  move, with no sliding. A worked example is a test.
+- No player or AI pick of tied squares in M1-13b: CO 10.1 lets the player or AI pick another tied square, but no
+  command carries that input yet, so every pick uses the default. Carried to M1-25 (player) and M1-23 (AI).
+- Shift (W 7.6): a shift moves along the ring of 8 squares around the source, up to its squares, and ends on the first
+  reachable ring square in fixed row-major order (not the square farthest along the ring). A shift of a unit that is not
+  adjacent to the source is `NotMoved`. A shift never collides.
+- Collisions (D-09, plan call 8): a flat 2 bludgeoning, one named constant, no roll. A collision happens only when
+  the move is stopped early (a wall, the edge, a corner cut or a unit) and a contributing part is not verb-sourced; a
+  shift, a stop-short and a pull that reaches the source do not collide, and a push of 0 squares into a wall does.
+  `Collided.At` is the moved unit's square (the blocking square may be off the map). The collision damage is its own
+  `DamageDealt`, identified by the `Collided` event before it; a cause field is carried to M1-25. The moved unit takes
+  it first, then the struck unit if it still stands.
+- A harmful push (plan call 8): `IsHarmful` counts a `ForcedMoved` caused by the user against another faction, so a
+  push ends the user's Hidden. `ForcedMoved` and `Collided` raise no rule event. Forced entry onto a shrine raises no
+  boon. Forced movement never provokes.
+- Stop-short seam (plan call 9): `StopShort.Before` with `StopShortReason` (`Hazard`, `TrapTrigger`, `ArenaLock`). Its
+  only M1-13b source is the data-only `RulesContext.StopShortSquares` (reason `Hazard`); the tile, M1-30's trap
+  triggers and M1-35's arena lock plug in later. A stop-short is not a collision. Rough tiles (the cost slot) are M2.
+- Drags (plan call 5): `MoveCommand(Unit, Dir, Drag)`. A drag costs 2 and moves the held unit into the holder's old
+  square, then runs `CheckSeparation` once. A drag with no held unit at distance 1 (none, a self-grapple or a
+  non-adjacent one) is refused `NothingToDrag`; a follow step the held unit cannot take is `DragBlocked`. A step
+  without `Drag` still separates the pair. An out-of-combat drag drags. The held unit's budget is unchanged.
+- The held-set guard (plan call 11): the held-event set is not widened. Nothing raises `UnitStood` or `GrappleEscaped`
+  inside a suspended use, because Stand is its own command. A guard test
+  (`StandTests.The_held_set_refuses_UnitStood_and_GrappleEscaped_and_covers_every_use_raisable_rule_event`) checks that
+  frame validation, the held DTO and the digest refuse both, and that the use-raisable rule events are a subset of the
+  held types. The carry stays on M1-14.
+- Versions: rules version 7 (per-step movement cost and granted movement; Stand; forced movement, collisions and
+  drags) and save version 11 (`budget.movementGranted`, the opener charge's granted value, which must be 0, and the
+  frame's `harmful` bit). The content hashes were regenerated when Prone gained its `crawling` flag.
 
 ### CO 20.1 on the M1 data
 
@@ -367,4 +425,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-13b, once M1-13a (in review) is merged.
+**Next step to start:** M1-14, once M1-13b (in review) is merged.
