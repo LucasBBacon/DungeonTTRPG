@@ -344,7 +344,8 @@ public class StandTests
 
         GameState Holding(GameEvent e) => asked with { Resolution = frame with { Held = [e] } };
 
-        // Not held: frame validation, the save and the digest all refuse them, and a save naming them does not load.
+        // Not held: Stand and Escape are commands (M1-14a plan call 7), never raised inside a suspended use, so the carry
+        // closes. Frame validation, the save and the digest all refuse them, and a save naming them does not load.
         foreach (var e in new GameEvent[] { new UnitStood(P1, StandRoute.Movement), new GrappleEscaped(P1, E3) })
         {
             var s = Holding(e);

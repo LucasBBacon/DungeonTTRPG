@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json.Serialization;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Stats;
 
 namespace Dungeon.Core;
 
@@ -25,6 +26,8 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string UseAbilityType = "useAbility";
     private const string SetReactionPolicyType = "setReactionPolicy";
     private const string StandType = "stand";
+    private const string EscapeType = "escape";
+    private const string ReleaseType = "release";
 
     public string Save()
     {
@@ -81,6 +84,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         },
         EndTurnCommand e => new CommandDto { Type = EndTurnType, Unit = e.Unit.Value },
         StandCommand st => new CommandDto { Type = StandType, Unit = st.Unit.Value },
+        // Written by name, an undefined skill would give a log that Load refuses.
+        EscapeCommand x when !Enum.IsDefined(x.Skill) =>
+            throw new InvalidOperationException($"Cannot save an escape with undefined skill {(int)x.Skill}."),
+        EscapeCommand x => new CommandDto { Type = EscapeType, Unit = x.Unit.Value, Skill = x.Skill.ToString() },
+        ReleaseCommand rl => new CommandDto { Type = ReleaseType, Unit = rl.Unit.Value },
         UseAbilityCommand u => UseDto(u),
         SetReactionPolicyCommand p when p.AbilityId is null =>
             throw new InvalidOperationException("Cannot save a reaction policy with no ability id."),
@@ -150,6 +158,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new SnapshotFormatException($"Invalid save: a {type} command carries a drag flag.");
         }
 
+        if (type != EscapeType && c.Skill is not null)
+        {
+            throw new SnapshotFormatException($"Invalid save: a {type} command carries a skill.");
+        }
+
         switch (type)
         {
             case MoveType:
@@ -188,6 +201,24 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
                 }
 
                 return new StandCommand(new UnitId(PersistenceJson.Need(c.Unit, "stand unit")));
+
+            case EscapeType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: an escape command carries move or answer fields.");
+                }
+
+                return new EscapeCommand(
+                    new UnitId(PersistenceJson.Need(c.Unit, "escape unit")),
+                    PersistenceJson.ParseEnum<Skill>(c.Skill, "escape skill"));
+
+            case ReleaseType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a release command carries move or answer fields.");
+                }
+
+                return new ReleaseCommand(new UnitId(PersistenceJson.Need(c.Unit, "release unit")));
 
             case UseAbilityType:
                 return UseFromDto(c);
@@ -291,6 +322,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         [JsonPropertyName("self"), JsonPropertyOrder(10)]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? Self { get; set; }
+
+        // An escape's skill (M1-14a plan call 7): written only for an escape, so other lines are unchanged.
+        [JsonPropertyName("skill"), JsonPropertyOrder(11)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Skill { get; set; }
     }
 
     /// <summary>A burst's point.</summary>

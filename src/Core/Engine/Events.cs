@@ -156,7 +156,7 @@ public sealed record TurnStartLost(UnitId Unit, int ThisFight) : GameEvent;
 /// <summary>
 /// <paramref name="Unit"/> stood up from prone (M1-13a plan call 1), by <paramref name="Route"/> (M1-13b plan call 4). It
 /// raises the rule event <c>unitStood</c>, whose subject is the unit that stood; Prone's <c>trigger</c> term then ends it.
-/// Raised by <see cref="StandCommand"/>.
+/// Raised by <see cref="StandCommand"/>, and by a successful <see cref="EscapeCommand"/> for a Prone unit (<see cref="StandRoute.Free"/>).
 /// </summary>
 public sealed record UnitStood(UnitId Unit, StandRoute Route) : GameEvent;
 
@@ -169,14 +169,14 @@ public enum StandRoute
     /// <summary>By the action, with movement left below the stand cost (the stand gap); movement is unchanged.</summary>
     Action,
 
-    /// <summary>Free: reserved for M1-14's Escape.</summary>
+    /// <summary>Free: stood for free by a successful Escape (CO 18.4; <see cref="EscapeCommand"/>); movement is unchanged.</summary>
     Free,
 }
 
 /// <summary>
 /// <paramref name="Unit"/> escaped the grapple <paramref name="Grappler"/> held on it (M1-13a plan call 1). It raises the
-/// rule event <c>grappleEscaped</c>, whose subject is the unit that escaped. Registered in M1-13a; nothing raises it until
-/// Escape (M1-14).
+/// rule event <c>grappleEscaped</c>, whose subject is the unit that escaped; Grappled's trigger term then ends it.
+/// Registered in M1-13a; raised by a successful <see cref="EscapeCommand"/> (M1-14a plan call 7).
 /// </summary>
 public sealed record GrappleEscaped(UnitId Unit, UnitId Grappler) : GameEvent;
 
