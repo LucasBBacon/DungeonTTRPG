@@ -3,11 +3,15 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Stats;
+using Dungeon.Core.Conditions;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Sim.Tools;
 using Xunit;
 
 namespace Dungeon.Core.Tests;
+
+using Conditions = Dungeon.Core.Conditions.Conditions;
 
 /// <summary>
 /// M1-14a Task 9 (plan call 4; RR11 2.4 / 6.3, D-23; Review Focus 1): the out-of-combat guarantee. Out of combat, each
@@ -95,6 +99,9 @@ public class ActionRoutingTests
         }
     }
 
+    private const int ContestIndex = 4;
+    private const ulong ContestDraws = 1;
+
     [Fact]
     public void A_Shove_grapple_or_Frighten_on_a_foe_out_of_combat_opens_and_draws_after_CombatStarted()
     {
@@ -105,20 +112,50 @@ public class ActionRoutingTests
             var r = Apply(s, On(P1, id, E3));
             Assert.True(r.Ok, id + ": " + r.Error);
             Assert.IsType<CombatStarted>(r.Events[0]);
-            int started = 0;
-            int contested = r.Events.IndexOf(r.Events.OfType<SkillContested>().Single());
-            Assert.True(started < contested, id);
+            Assert.Equal(ContestIndex, r.Events.IndexOf(r.Events.OfType<SkillContested>().Single()));
             Assert.NotNull(r.State.Combat);
-            Assert.True(r.State.Rng.Combat.Counter > begun.Rng.Combat.Counter, id);
+            Assert.Equal(begun.Rng.Combat.Counter + ContestDraws, r.State.Rng.Combat.Counter);
         }
     }
 
     [Fact]
     public void No_M1_14_command_out_of_combat_leaves_a_combatOnly_instance()
     {
-        // Each refused use leaves the state as it was: no Dodging or other fight-only instance appears out of combat.
-        var s = Calm();
-        foreach (var (command, _) in Refused())
-            Assert.Empty(Apply(s, command).State.Effects);
+        // In a fight, Dodge and a successful Frighten leave combatOnly instances; winning the fight ends them all, and the
+        // calm state then refuses every M1-14 command that opens no fight.
+        var fight = AbilityFixtures.InCombat(Calm(), 1, 2, 3);
+        GameState? frightened = null;
+        for (ulong seed = 1; seed < 500 && frightened is null; seed++)
+        {
+            var f = AbilityFixtures.InCombat(Calm(seed), 1, 2, 3);
+            var r = Apply(f, On(P1, Frighten, E3));
+            if (r.Ok && r.State.Effects.Any(e => e.EffectId == "cond.frightened"))
+                frightened = r.State;
+        }
+
+        Assert.NotNull(frightened);
+        var s = Apply(fight, Self(P1, Dodge));
+        Assert.True(s.Ok, s.Error.ToString());
+        Assert.Contains(s.State.Effects, e => e.EffectId == "cond.dodging");
+        Assert.Contains(frightened.Effects, e => e.EffectId == "cond.frightened");
+
+        // cond.dodging carries no combatOnly flag (untilSourceTurnStart only), so it is not asserted gone at combat end.
+        // Both fights are won by killing E3.
+        foreach (var state in new[] { s.State, frightened })
+        {
+            var (_, killed) = Harm.Deal(R, state, E3, new DamageRoll([new PartRoll(new DamagePart(DamageType.Slashing, 0, 0, 40), [], 40)], false));
+            var (_, won) = CombatEnd.EndIfWon(R, killed);
+            Assert.Null(won.Combat);
+            Assert.DoesNotContain(won.Effects, e => Conditions.Read(R, e).Definition.Flags.CombatOnly);
+            Assert.DoesNotContain(won.Effects, e => e.EffectId == "cond.frightened");
+
+            var digest = StateDigest.Bytes(won);
+            foreach (var (command, error) in Refused())
+            {
+                var refused = Apply(won, command);
+                Assert.Equal(error, refused.Error);
+                Assert.Equal(digest, StateDigest.Bytes(refused.State));
+            }
+        }
     }
 }
