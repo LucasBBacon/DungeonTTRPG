@@ -102,19 +102,48 @@ public static partial class Conditions
     /// Whether <paramref name="unit"/> holds a Prone condition instance (<see cref="ProneId"/>): Stand is refused
     /// <see cref="CommandError.NotProne"/> without one (M1-13b plan call 4).
     /// </summary>
-    internal static bool HoldsProne(GameState s, UnitId unit)
+    internal static bool HoldsProne(GameState s, UnitId unit) => Held(s, ProneId, unit) is not null;
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> holds a Grappled condition instance (<see cref="GrappledId"/>): the grapple action
+    /// is refused <see cref="CommandError.AlreadyGrappled"/> on such a unit (M1-14a plan call 4; CO 18.4: "binary, one
+    /// holder").
+    /// </summary>
+    internal static bool HoldsGrappled(GameState s, UnitId unit) => Held(s, GrappledId, unit) is not null;
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> is the source of a Grappled condition instance (<see cref="GrappledId"/>), on any
+    /// holder: one grapple per holder (M1-14a plan calls 4 and 6; owner ruling 5). The grapple action is then refused
+    /// <see cref="CommandError.AlreadyGrappling"/>, and any other grab from it resisted
+    /// <see cref="ConditionResistReason.AlreadyGrappling"/>.
+    /// </summary>
+    internal static bool Grapples(GameState s, UnitId unit) => GrappledBy(s, unit) is not null;
+
+    /// <summary>
+    /// The first Grappled condition instance (<see cref="GrappledId"/>), in seq order, whose source is
+    /// <paramref name="unit"/>, on any holder; null when it grapples no one. Release ends it (M1-14a plan call 7).
+    /// </summary>
+    internal static EffectInstance? GrappledBy(GameState s, UnitId unit)
     {
         ArgumentNullException.ThrowIfNull(s);
         foreach (var e in s.Effects)
         {
-            if (e.Holder == unit && e.Condition is not null && string.Equals(e.EffectId, ProneId, StringComparison.Ordinal))
+            if (e.Source.Unit == unit && e.Condition is not null && string.Equals(e.EffectId, GrappledId, StringComparison.Ordinal))
             {
-                return true;
+                return e;
             }
         }
 
-        return false;
+        return null;
     }
+
+    /// <summary>
+    /// The unit that holds <paramref name="unit"/> in its Grappled condition instance (<see cref="GrappledId"/>): the
+    /// instance's source unit, which Escape contests (M1-14a plan call 7); null when <paramref name="unit"/> holds no
+    /// Grappled, or its source is not a unit in the state.
+    /// </summary>
+    internal static UnitId? Grappler(GameState s, UnitId unit) =>
+        Held(s, GrappledId, unit) is { Source.Unit: { } source } && s.FindUnit(source) is not null ? source : null;
 
     /// <summary>Grappling's fixed id (CO 18): named only in Grappled's <c>onApply</c> (plan call 7), linked to it.</summary>
     public const string GrapplingId = "cond.grappling";

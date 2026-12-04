@@ -22,7 +22,7 @@ public readonly record struct CheckResult(D20Roll Roll, long Total, long Target,
 
 /// <summary>
 /// Attack, save and skill contests (SM 6, W 7.5). Preparation and resolution are pure; the drawing methods join them
-/// with one d20 from <c>Rng.Combat</c> and touch nothing else in the state.
+/// with one d20 from <c>Rng.Combat</c> (<see cref="CombatDraw"/>, only in a fight) and touch nothing else in the state.
 /// </summary>
 public static class Contests
 {
@@ -58,19 +58,22 @@ public static class Contests
 
     /// <summary>A skill check against another unit: 10 + its save for a save defence, its passive number itself otherwise.</summary>
     public static ContestSetup PrepareSkillVsUnit(
-        RulesContext rules, GameState s, UnitId user, Skill skill, UnitId target, Defence defence)
+        RulesContext rules, GameState s, UnitId user, Skill skill, UnitId target, Defence defence) =>
+        PrepareSkill(rules, s, user, skill, DefenceTarget(rules, s, target, defence));
+
+    /// <summary>
+    /// The number a skill contest against <paramref name="target"/>'s <paramref name="defence"/> must meet: 10 + the save
+    /// for a save defence, the passive number itself otherwise. The ability skill contest reads it too (M1-14a plan call 3).
+    /// </summary>
+    internal static long DefenceTarget(RulesContext rules, GameState s, UnitId target, Defence defence) => defence switch
     {
-        var difficulty = defence switch
-        {
-            Defence.Fortitude => 10 + Effects.Number(rules, s, target, StatIds.Number(Save.Fortitude)),
-            Defence.Reflex => 10 + Effects.Number(rules, s, target, StatIds.Number(Save.Reflex)),
-            Defence.Will => 10 + Effects.Number(rules, s, target, StatIds.Number(Save.Will)),
-            Defence.PassivePerception => Effects.Number(rules, s, target, "passivePerception"),
-            Defence.PassiveStealth => Effects.Number(rules, s, target, "passiveStealth"),
-            _ => throw new ArgumentOutOfRangeException(nameof(defence)),
-        };
-        return PrepareSkill(rules, s, user, skill, difficulty);
-    }
+        Defence.Fortitude => 10 + Effects.Number(rules, s, target, StatIds.Number(Save.Fortitude)),
+        Defence.Reflex => 10 + Effects.Number(rules, s, target, StatIds.Number(Save.Reflex)),
+        Defence.Will => 10 + Effects.Number(rules, s, target, StatIds.Number(Save.Will)),
+        Defence.PassivePerception => Effects.Number(rules, s, target, "passivePerception"),
+        Defence.PassiveStealth => Effects.Number(rules, s, target, "passiveStealth"),
+        _ => throw new ArgumentOutOfRangeException(nameof(defence)),
+    };
 
     // --- Resolution ---
 
@@ -95,13 +98,16 @@ public static class Contests
 
     // --- Drawing ---
 
-    /// <summary>Prepares, draws one roll from the combat stream, resolves.</summary>
+    /// <summary>
+    /// Prepares, draws one roll from the combat stream, resolves. Throws <see cref="InvalidOperationException"/> with no
+    /// fight on (<see cref="CombatDraw"/>; M1-14a plan call 3), as every drawing method here does.
+    /// </summary>
     public static (AttackResult Result, GameState Next) Attack(
         RulesContext rules, GameState s, UnitId attacker, UnitId defender, AttackSpec spec)
     {
         var setup = PrepareAttack(rules, s, attacker, defender, spec);
-        var (roll, next) = Dice.D20(s.Rng.Combat, setup.Mode);
-        return (ResolveAttack(setup, roll), s with { Rng = s.Rng with { Combat = next } });
+        var (roll, next) = CombatDraw.D20(s, setup.Mode);
+        return (ResolveAttack(setup, roll), next);
     }
 
     /// <summary>A save against a difficulty.</summary>
@@ -121,7 +127,7 @@ public static class Contests
 
     private static (CheckResult Result, GameState Next) Draw(GameState s, ContestSetup setup)
     {
-        var (roll, next) = Dice.D20(s.Rng.Combat, setup.Mode);
-        return (ResolveCheck(setup, roll), s with { Rng = s.Rng with { Combat = next } });
+        var (roll, next) = CombatDraw.D20(s, setup.Mode);
+        return (ResolveCheck(setup, roll), next);
     }
 }

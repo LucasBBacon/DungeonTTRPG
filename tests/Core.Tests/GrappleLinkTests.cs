@@ -76,9 +76,10 @@ public class GrappleLinkTests
             events.ToArray());
         Assert.Equal(grappledSeq, Instance(next, Grappling, E3).Condition!.SustainedBy);
 
-        // noRefresh: a second grapple is resisted, and the link is untouched.
+        // A second grapple is resisted, and the link is untouched. Since M1-14a plan call 6 (owner ruling 5: one grapple
+        // per holder) the source's own grapple resists it at step 2, AlreadyGrappling, before stacking's noRefresh.
         var (again, after, second) = Grapple(next, P1, E3);
-        Assert.Equal(ConditionResistReason.AlreadyPresent, second.Reason);
+        Assert.Equal(ConditionResistReason.AlreadyGrappling, second.Reason);
         Assert.IsType<ConditionResisted>(Assert.Single(again));
         Assert.Equal(next.Effects, after.Effects);
     }

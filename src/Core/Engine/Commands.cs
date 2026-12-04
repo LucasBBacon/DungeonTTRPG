@@ -50,3 +50,26 @@ public sealed record SetReactionPolicyCommand(UnitId Unit, string AbilityId, Abi
 /// tick, like a move, and costs nothing. It raises <see cref="UnitStood"/>, and Prone's <c>unitStood</c> trigger term ends it.
 /// </summary>
 public sealed record StandCommand(UnitId Unit) : Command;
+
+/// <summary>
+/// <see cref="Unit"/> tries to escape the grapple it is held in (M1-14a plan call 7; CO 18.4: "Escape (action,
+/// Athletics or Acrobatics against 10 + the holder's Fortitude); a success also stands it up for free"). Refused, in
+/// order, for an unknown unit (<see cref="CommandError.UnknownUnit"/>), out of combat
+/// (<see cref="CommandError.NotInCombat"/>), out of turn (<see cref="CommandError.NotYourTurn"/>), a
+/// <see cref="Skill"/> other than Athletics or Acrobatics (<see cref="CommandError.InvalidOption"/>), a unit holding no
+/// Grappled (<see cref="CommandError.NotGrappled"/>), a held condition that denies the action
+/// (<see cref="CommandError.ActionDenied"/>) and a spent action (<see cref="CommandError.NoActionLeft"/>). It spends the
+/// action and raises <see cref="SkillContested"/> against the holder; a success raises <see cref="GrappleEscaped"/>, whose
+/// <c>grappleEscaped</c> trigger term ends Grappled (Grappling follows through its link), then, for a Prone unit,
+/// <see cref="UnitStood"/> with <see cref="StandRoute.Free"/>. Movement used is unchanged.
+/// </summary>
+public sealed record EscapeCommand(UnitId Unit, Stats.Skill Skill) : Command;
+
+/// <summary>
+/// <see cref="Unit"/> lets go of the unit it grapples (M1-14a plan call 7; CO 18.4: "Release is free."). Refused, in
+/// order, for an unknown unit (<see cref="CommandError.UnknownUnit"/>), out of combat
+/// (<see cref="CommandError.NotInCombat"/>), out of turn (<see cref="CommandError.NotYourTurn"/>) and for a unit that
+/// grapples no one (<see cref="CommandError.NotGrappling"/>). It costs nothing and ends the held unit's Grappled with
+/// <see cref="ConditionEndReason.Ended"/>; Grappling follows through its link.
+/// </summary>
+public sealed record ReleaseCommand(UnitId Unit) : Command;

@@ -340,7 +340,7 @@ public class HiddenTests
         Assert.True(frame.Harmful);
 
         var json = Snapshot.Save(asked);
-        Assert.Contains("\"held\":[],\"harmful\":true}", json);
+        Assert.Contains("\"held\":[],\"harmful\":true,\"self\":null}", json);
         var loaded = Snapshot.Load(json);
         Assert.True(loaded.Resolution!.Harmful);
         Assert.Equal(json, Snapshot.Save(loaded));
@@ -348,7 +348,7 @@ public class HiddenTests
 
         var harmless = asked with { Resolution = frame with { Harmful = false } };
         var harmlessJson = Snapshot.Save(harmless);
-        Assert.Contains("\"held\":[],\"harmful\":false}", harmlessJson);
+        Assert.Contains("\"held\":[],\"harmful\":false,\"self\":null}", harmlessJson);
         Assert.False(Snapshot.Load(harmlessJson).Resolution!.Harmful);
         Assert.NotEqual(StateDigest.Of(asked), StateDigest.Of(harmless));
 
@@ -361,9 +361,9 @@ public class HiddenTests
     public void A_missing_harmful_is_refused()
     {
         var json = Snapshot.Save(Ok(CleaveFight(), CleaveBoth).State);
-        const string harmful = ",\"harmful\":true}";
+        const string harmful = ",\"harmful\":true,";
         Assert.Contains(harmful, json);
-        foreach (var (why, text) in new[] { ("absent", "}"), ("null", ",\"harmful\":null}") })
+        foreach (var (why, text) in new[] { ("absent", ","), ("null", ",\"harmful\":null,") })
         {
             var ex = Record.Exception(() => Snapshot.Load(json.Replace(harmful, text)));
             Assert.True(ex is SnapshotFormatException, $"{why}: {ex?.GetType().Name ?? "loaded"}");

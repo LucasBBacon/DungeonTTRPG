@@ -87,7 +87,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(14);
+            w.BeginRecord(17);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -102,6 +102,9 @@ public static class StateDigest
             w.List(11, u.Reactions, (e, r) => e.Record(0, new ReactionRecord(r)));
             w.Int32(12, u.HardTurnsLostThisFight);
             w.Enum(13, u.Rank);
+            w.Enum(14, u.Size);
+            w.List(15, u.FrightenedBy, (e, id) => e.Int32(0, id.Value));
+            w.List(16, u.Rallied, (e, id) => e.Int32(0, id.Value));
             w.EndRecord();
         }
     }
@@ -228,7 +231,7 @@ public static class StateDigest
     }
 
     // The suspended use (M1-11 plan call 12). The target is a tagged union: the tag, then each shape's fields (absent or
-    // empty for the other shapes). The setup and roll are written field by field; a save difficulty is present only for
+    // empty for the other shapes; a self target has its tag alone). The setup and roll are written field by field; a save difficulty is present only for
     // a save. Field 19 is the Harmful bit (M1-13b plan call 10).
     private sealed class FrameRecord(AbilityFrame f) : ICanonical
     {
@@ -242,6 +245,7 @@ public static class StateDigest
                 UnitsTarget t => ("units", t.Units, (GridPos?)null, (Direction?)null),
                 PointTarget t => ("point", ImmutableArray<UnitId>.Empty, t.Point, null),
                 AimTarget t => ("aim", ImmutableArray<UnitId>.Empty, null, t.Aim),
+                SelfTarget => ("self", ImmutableArray<UnitId>.Empty, null, null), // M1-14a plan call 2
                 _ => throw new ArgumentException("The suspended use has an unknown target.", nameof(f)),
             };
             w.String(2, tag);

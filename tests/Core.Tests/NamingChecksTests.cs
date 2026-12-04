@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Dungeon.Core.Canonical;
 using Dungeon.Core.Content;
+using Dungeon.Sim.Tools;
 using Dungeon.Core.Validation;
 using Dungeon.Core.Validation.Checks;
 using Xunit;
@@ -449,6 +450,23 @@ public class NamingChecksTests
             [JsonPropertyName("meaningId")] public string? MeaningId { get; set; }
             [JsonPropertyName("internal")] public bool? Internal { get; set; }
             [JsonPropertyName("key")] public string? Key { get; set; }
+        }
+    }
+
+    [Fact]
+    public void Every_CommandError_has_a_greyed_row_and_string()
+    {
+        // The protocol errors are not buttons: a pending decision, a wrong one and a finished run are never greyed
+        // reasons on an ability, so they carry no row.
+        var protocol = new[] { CommandError.None, CommandError.DecisionPending, CommandError.NoDecisionPending, CommandError.WrongDecision, CommandError.RunEnded };
+        string root = Path.Combine(RepoRoot.Find(), "content");
+        using var rows = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "naming", "greyed_reasons.json")));
+        var ids = rows.RootElement.GetProperty("reasons").EnumerateArray().Select(r => r.GetProperty("id").GetString()!).ToList();
+        string strings = File.ReadAllText(Path.Combine(root, "strings", "en.json"));
+        foreach (var e in Enum.GetValues<CommandError>().Except(protocol))
+        {
+            Assert.Contains(e.ToString(), ids);
+            Assert.Contains("\"ab.greyed." + e + "\"", strings);
         }
     }
 

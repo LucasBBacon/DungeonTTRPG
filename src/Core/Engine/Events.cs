@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
@@ -109,6 +110,18 @@ public sealed record SaveRolled(UnitId Target, CheckResult Result) : GameEvent;
 /// </summary>
 public sealed record SaveAutoFailed(UnitId Unit, Save Save) : GameEvent;
 
+/// <summary>
+/// <paramref name="User"/>'s skill contest (M1-14a plan call 3): its <paramref name="Skill"/> against
+/// <paramref name="Against"/>'s <paramref name="Defence"/> over <paramref name="Scope"/>, the kept
+/// <paramref name="Natural"/>, the <paramref name="Total"/> (the natural plus the bonus), the <paramref name="Target"/> it
+/// had to meet, the folded <paramref name="Mode"/> and whether it succeeded. <paramref name="Against"/> is null for Hide;
+/// Search raises one per unit rolled against, and Escape one against the holder. It is neither an attack roll nor a save,
+/// so no reaction window opens on it, and it raises no rule event.
+/// </summary>
+public sealed record SkillContested(
+    UnitId User, UnitId? Against, SkillScope Scope, Skill Skill, Defence Defence, int Natural, long Total, long Target,
+    RollMode Mode, bool Success) : GameEvent;
+
 /// <summary>The damage dice rolled against <paramref name="Target"/>, before the ladder and the floors.</summary>
 public sealed record DamageRolled(UnitId Target, DamageRoll Roll) : GameEvent;
 
@@ -143,7 +156,7 @@ public sealed record TurnStartLost(UnitId Unit, int ThisFight) : GameEvent;
 /// <summary>
 /// <paramref name="Unit"/> stood up from prone (M1-13a plan call 1), by <paramref name="Route"/> (M1-13b plan call 4). It
 /// raises the rule event <c>unitStood</c>, whose subject is the unit that stood; Prone's <c>trigger</c> term then ends it.
-/// Raised by <see cref="StandCommand"/>.
+/// Raised by <see cref="StandCommand"/>, and by a successful <see cref="EscapeCommand"/> for a Prone unit (<see cref="StandRoute.Free"/>).
 /// </summary>
 public sealed record UnitStood(UnitId Unit, StandRoute Route) : GameEvent;
 
@@ -156,14 +169,14 @@ public enum StandRoute
     /// <summary>By the action, with movement left below the stand cost (the stand gap); movement is unchanged.</summary>
     Action,
 
-    /// <summary>Free: reserved for M1-14's Escape.</summary>
+    /// <summary>Free: stood for free by a successful Escape (CO 18.4; <see cref="EscapeCommand"/>); movement is unchanged.</summary>
     Free,
 }
 
 /// <summary>
 /// <paramref name="Unit"/> escaped the grapple <paramref name="Grappler"/> held on it (M1-13a plan call 1). It raises the
-/// rule event <c>grappleEscaped</c>, whose subject is the unit that escaped. Registered in M1-13a; nothing raises it until
-/// Escape (M1-14).
+/// rule event <c>grappleEscaped</c>, whose subject is the unit that escaped; Grappled's trigger term then ends it.
+/// Registered in M1-13a; raised by a successful <see cref="EscapeCommand"/> (M1-14a plan call 7).
 /// </summary>
 public sealed record GrappleEscaped(UnitId Unit, UnitId Grappler) : GameEvent;
 
@@ -175,7 +188,8 @@ public sealed record ConditionResisted(string ConditionId, UnitId Holder, Effect
 
 /// <summary>
 /// Why the CO 9.2 pipeline stopped an application (M1-12b plan call 4; the charm design's <c>ConditionResisted{reason}</c>).
-/// The last four are reserved for later steps and never emitted yet.
+/// <see cref="WardBlocked"/>, <see cref="Immune"/>, <see cref="ArmourVerb"/> and <see cref="TrinketProperty"/> are reserved
+/// for later steps and never emitted yet.
 /// </summary>
 public enum ConditionResistReason
 {
@@ -226,6 +240,13 @@ public enum ConditionResistReason
 
     /// <summary>Reserved: a trinket property (M1-17).</summary>
     TrinketProperty,
+
+    /// <summary>
+    /// A <c>cond.grappled</c> whose source unit is already the source of a <c>cond.grappled</c> instance: one grapple per
+    /// holder (M1-14a plan call 6; owner ruling 5). Checked at step 2, before the guards, and at the step-7
+    /// re-check.
+    /// </summary>
+    AlreadyGrappling,
 }
 
 /// <summary>

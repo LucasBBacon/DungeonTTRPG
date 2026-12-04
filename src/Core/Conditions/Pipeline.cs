@@ -426,8 +426,19 @@ public static partial class Conditions
         return new Pass(rules, s, app, definition, holder, value, terms);
     }
 
-    // Step 2, the blocks: plan call 13's guards, in order (Guards.Check).
-    private static ConditionResistReason? Blocks(Pass p) => Guards.Check(p.Rules, p.S, p.App, p.Definition, p.Terms, excluded: Pending(p));
+    // Step 2, the blocks: first one grapple per holder (M1-14a plan call 6; owner ruling 5), then plan call 13's guards,
+    // in order (Guards.Check). The step-7 re-check runs this too, so a condition changed into cond.grappled meets it.
+    private static ConditionResistReason? Blocks(Pass p) =>
+        OneGrapple(p) ?? Guards.Check(p.Rules, p.S, p.App, p.Definition, p.Terms, excluded: Pending(p));
+
+    // M1-14a plan call 6: a cond.grappled whose source unit is already the source of a cond.grappled instance is resisted
+    // AlreadyGrappling. Multi-grabs are Later.
+    private static ConditionResistReason? OneGrapple(Pass p) =>
+        string.Equals(p.App.ConditionId, GrappledId, StringComparison.Ordinal)
+            && p.App.Source.Unit is { } source
+            && Grapples(p.S, source)
+            ? ConditionResistReason.AlreadyGrappling
+            : null;
 
     // Step 5: boss resolve (a seam, M1-24), then the Unyielding downgrade (plan call 16; CO 12.3). On an Unyielding
     // holder a hard application becomes its boss.downgrade, or is resisted Unyielding when that is "none". The new

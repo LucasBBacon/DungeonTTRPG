@@ -24,7 +24,7 @@ public static partial class AbilityUse
     /// <summary>
     /// The squares and units <paramref name="ability"/> used by <paramref name="user"/> on <paramref name="target"/>
     /// covers and affects, on <paramref name="s"/> as given (no view is taken). For a single-target ability: no squares,
-    /// and the listed units. For an area: <see cref="Areas.Covered"/> (a burst centred on the point, a cone or line from
+    /// and the listed units. For a self ability (M1-14a plan call 2): no squares, and exactly the user. For an area: <see cref="Areas.Covered"/> (a burst centred on the point, a cone or line from
     /// the user's square along the aim), and the units standing on those squares, less the user (AB 8.2: "A caster is
     /// never affected by its own casts' areas"), and less the user's own faction when the ability is
     /// <see cref="TargetSpec.Selective"/> or <see cref="AbilityKind.AtWill"/> ("At-wills never hit allies"). Units are in
@@ -54,6 +54,11 @@ public static partial class AbilityUse
             }
 
             return (ImmutableArray<GridPos>.Empty, sorted.ToImmutable());
+        }
+
+        if (spec.Shape == TargetShape.Self)
+        {
+            return target is SelfTarget ? (ImmutableArray<GridPos>.Empty, [user]) : throw WrongShape(ability, target);
         }
 
         var squares = spec.Shape switch
@@ -109,18 +114,37 @@ public static partial class AbilityUse
     /// <summary>
     /// Both stages (plan call 4): <see cref="CheckUsable"/>, then the target-dependent checks in AB 14.3's order. The
     /// target shape (<see cref="CommandError.InvalidTarget"/>): <see cref="UnitsTarget"/> only for
-    /// <see cref="TargetShape.Single"/>, with 1 to the ability's count of distinct living units, none of them the user;
+    /// <see cref="TargetShape.Single"/>, with 1 to the ability's count of distinct living units that pass its
+    /// <see cref="TargetSpec.Who"/> (M1-14a plan call 2: <see cref="TargetWho.Foe"/> refuses the user's faction,
+    /// <see cref="TargetWho.AllyOrSelf"/> any other), none of them the user unless the filter is
+    /// <see cref="TargetWho.AllyOrSelf"/>; <see cref="SelfTarget"/> only for <see cref="TargetShape.Self"/>;
     /// <see cref="PointTarget"/> only for <see cref="TargetShape.Burst"/>, in bounds and not a wall;
     /// <see cref="AimTarget"/> only for <see cref="TargetShape.Cone"/> and <see cref="TargetShape.Line"/>, one of the
     /// eight directions. Then the range (<see cref="CommandError.OutOfRange"/>: Chebyshev from the user to each unit or
     /// to the point) and the sight (<see cref="CommandError.NoLineOfSight"/>: <see cref="Sight.CanSee"/> from the user's
     /// square). Then Hidden (<see cref="CommandError.TargetHidden"/>; M1-13a plan call 9, owner ruling 4): a
     /// <see cref="TargetShape.Single"/> use naming a unit of another faction from the user that holds <c>cond.hidden</c>.
-    /// Last, out of combat: a use that is not an opener (it affects no unit of another faction) and draws (it
-    /// has a <c>resolve</c>, or dice in its damage) is <see cref="CommandError.NotInCombat"/> (plan call 5; D-23 ruled
+    /// Then, out of combat: a use that is not an opener (it affects no unit of another faction) and draws (it
+    /// has a <c>resolve</c>, or dice in its damage) or is <see cref="AbilityDefinition.CombatOnly"/> (M1-14a plan calls 2
+    /// and 4) is <see cref="CommandError.NotInCombat"/> (plan call 5; D-23 ruled
     /// 2026-11-28: the refusal stays in M1; the D-23 wave uses <c>h:roll</c> (M1-11 rulings record 2)); an opener draws on
     /// the combat stream once combat has started. Out of combat it reads the combat-start view for an opener and the
-    /// tick view otherwise (<see cref="View"/>). The command refuses with this code.
+    /// tick view otherwise (<see cref="View"/>). Then the action refusals (M1-14a plan call 4), in order:
+    /// <see cref="CommandError.TargetTooLarge"/> (a skill contest under <see cref="SkillResolve.SizeRule"/> naming a unit
+    /// whose <see cref="Unit.Size"/> is more than the user's + 1) and <see cref="CommandError.Untrained"/> (a
+    /// <see cref="SkillResolve.TrainedOnly"/> contest by a user not trained in its skill), then, for the grapple action
+    /// (a skill contest whose effects include <c>cond.grappled</c>; owner ruling 5),
+    /// <see cref="CommandError.AlreadyGrappling"/> (the user is the source of a <c>cond.grappled</c> instance) and
+    /// <see cref="CommandError.AlreadyGrappled"/> (a named unit holds one), then
+    /// <see cref="CommandError.AlreadyProne"/> (a <see cref="TargetShape.Self"/> use whose effects include
+    /// <c>cond.prone</c>, by a user that holds it). Between the grapple refusals and <see cref="CommandError.AlreadyProne"/>,
+    /// for a skill contest of scope <see cref="SkillScope.Hide"/> (owner ruling 7):
+    /// <see cref="CommandError.SeenByEnemy"/> (a living unit of another faction can see the user,
+    /// <see cref="Sight.CanSee"/>, at any distance), then <see cref="CommandError.AlreadyHidden"/> (the user holds
+    /// <c>cond.hidden</c>). A Search is never refused for having nothing to find. Last, for the Rally hook (owner ruling 2,
+    /// D-16): <see cref="CommandError.AlreadyRallied"/> (a named unit is in the user's <see cref="Unit.Rallied"/>), then
+    /// <see cref="CommandError.NothingToCure"/> (a named unit holds no instance whose record lists the <c>rally</c> cure).
+    /// The command refuses with this code.
     /// </summary>
     public static CommandError CheckTarget(
         RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
@@ -245,15 +269,16 @@ public static partial class AbilityUse
             return denied;
         }
 
+        // M1-14a plan call 2: the attack cost is paid exactly as the action (one attack per Attack action in M1).
         var error = cost.Kind switch
         {
-            CostKind.Action => budget.ActionsUsed >= ActionsPerTurn ? CommandError.NoActionLeft : CommandError.None,
+            CostKind.Action or CostKind.Attack => budget.ActionsUsed >= ActionsPerTurn ? CommandError.NoActionLeft : CommandError.None,
             CostKind.Bonus => budget.BonusUsed ? CommandError.NoBonusActionLeft : CommandError.None,
             CostKind.Free => budget.FreeUsed ? CommandError.NoFreeInteraction : CommandError.None,
             CostKind.Move => Turns.MovementLeft(rules, s, user) < cost.Move ? CommandError.NoMovementLeft : CommandError.None,
             CostKind.None => CommandError.None,
             _ => throw new InvalidOperationException(
-                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1-11 cannot pay (M1-14, M1-16, M1-20)."),
+                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-16, M1-20)."),
         };
         if (error != CommandError.None)
         {
@@ -264,15 +289,15 @@ public static partial class AbilityUse
     }
 
     // Plan call 22: the turn part an action or bonus-action use spends, refused while a held condition denies it. Stand's
-    // action route asks it for the action (M1-13b plan call 4).
+    // action route asks it for the action (M1-13b plan call 4). The attack cost spends the action (M1-14a plan call 2).
     internal static CommandError? Denied(RulesContext rules, GameState s, UnitId user, CostKind kind, TurnBudget budget)
     {
-        if (kind is not (CostKind.Action or CostKind.Bonus))
+        if (kind is not (CostKind.Action or CostKind.Attack or CostKind.Bonus))
         {
             return null;
         }
 
-        bool action = kind == CostKind.Action;
+        bool action = kind != CostKind.Bonus;
         foreach (var e in s.Effects)
         {
             if (e.Holder != user || e.Condition is null)
@@ -343,9 +368,93 @@ public static partial class AbilityUse
         // Plan call 5: out of combat only an opener may draw, on the combat stream once its fight has started. D-23 ruled
         // 2026-11-28: the refusal stays in M1; the D-23 wave uses h:roll (M1-11 rulings record 2). The refusal is
         // decided before any noticing roll (record 2.3).
-        if (!s.CombatActive && Draws(ability) && !Opens(rules, s, user, abilityId, target))
+        // M1-14a plan calls 2 and 4: a combatOnly use is held to the same gate, straight after the target checks.
+        if (!s.CombatActive && (Draws(ability) || ability.CombatOnly) && !Opens(rules, s, user, abilityId, target))
         {
             return CommandError.NotInCombat;
+        }
+
+        // M1-14a plan call 4: the action refusals, fight concepts all, so after NotInCombat. The size rule (AB 7.2) reads
+        // each named unit; the trained-only gate (SM 7.2) the user's training in the contest's skill.
+        if (ability.Resolve is SkillResolve skill)
+        {
+            if (skill.SizeRule && target is UnitsTarget sized)
+            {
+                foreach (var id in sized.Units)
+                {
+                    if (TooLarge(holder.Size, s.FindUnit(id)!.Size))
+                    {
+                        return CommandError.TargetTooLarge;
+                    }
+                }
+            }
+
+            if (skill.TrainedOnly && !holder.Stats.IsTrained(skill.Skill))
+            {
+                return CommandError.Untrained;
+            }
+        }
+
+        // M1-14a plan call 4 (owner ruling 5): the grapple action (a skill contest applying cond.grappled) by a user that
+        // already grapples, then on a unit already held. Any other grab is not refused: the pipeline resists it (call 6).
+        if (ability.Resolve is SkillResolve && Applies(ability, Conditions.Conditions.GrappledId))
+        {
+            if (Conditions.Conditions.Grapples(s, user))
+            {
+                return CommandError.AlreadyGrappling;
+            }
+
+            if (target is UnitsTarget grabbed)
+            {
+                foreach (var id in grabbed.Units)
+                {
+                    if (Conditions.Conditions.HoldsGrappled(s, id))
+                    {
+                        return CommandError.AlreadyGrappled;
+                    }
+                }
+            }
+        }
+
+        // M1-14a plan call 4 (owner ruling 7): a Hide while a living enemy can see the user, then by a user already Hidden.
+        if (ability.Resolve is SkillResolve { Scope: SkillScope.Hide })
+        {
+            if (SeenByEnemy(s, holder))
+            {
+                return CommandError.SeenByEnemy;
+            }
+
+            if (Conditions.Conditions.HoldsHidden(s, user))
+            {
+                return CommandError.AlreadyHidden;
+            }
+        }
+
+        // M1-14a plan call 4: dropping prone (a self use applying cond.prone) by a user that already holds it.
+        if (spec.Shape == TargetShape.Self && Conditions.Conditions.HoldsProne(s, user) && Applies(ability, Conditions.Conditions.ProneId))
+        {
+            return CommandError.AlreadyProne;
+        }
+
+        // M1-14a plan call 4 (owner ruling 2, D-16): a Rally of a unit the user has already Rallied this fight, then of a
+        // unit holding nothing the rally cure ends.
+        if (ability.Hook == ActionHook.Rally && target is UnitsTarget rallied)
+        {
+            foreach (var id in rallied.Units)
+            {
+                if (holder.Rallied.Contains(id))
+                {
+                    return CommandError.AlreadyRallied;
+                }
+            }
+
+            foreach (var id in rallied.Units)
+            {
+                if (!Cures.Curable(rules, s, id, Resolution.RallyCure))
+                {
+                    return CommandError.NothingToCure;
+                }
+            }
         }
 
         return CommandError.None;
@@ -374,6 +483,20 @@ public static partial class AbilityUse
         return false;
     }
 
+    // Whether the ability's effects include `condition` (M1-14a plan call 4: AlreadyProne, AlreadyGrappling, AlreadyGrappled).
+    internal static bool Applies(AbilityDefinition ability, string condition)
+    {
+        foreach (var effect in ability.Effects.IsDefault ? [] : ability.Effects)
+        {
+            if (string.Equals(effect.Id, condition, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool ShapeFits(GameState s, Unit user, TargetSpec spec, AbilityTarget target)
     {
         switch (spec.Shape, target)
@@ -387,12 +510,15 @@ public static partial class AbilityUse
 
                 for (int i = 0; i < units.Length; i++)
                 {
-                    if (units[i] == user.Id || s.FindUnit(units[i]) is not { Hp: > 0 } || units.IndexOf(units[i]) != i)
+                    if (s.FindUnit(units[i]) is not { Hp: > 0 } named || units.IndexOf(units[i]) != i || !PassesWho(spec.Who, user, named))
                     {
                         return false;
                     }
                 }
 
+                return true;
+
+            case (TargetShape.Self, SelfTarget):
                 return true;
 
             case (TargetShape.Burst, PointTarget point):
@@ -406,7 +532,33 @@ public static partial class AbilityUse
         }
     }
 
-    // The squares range and sight are measured to: each named unit's, or the point. None for an aim.
+    // M1-14a plan call 4 (owner ruling 7): whether a living unit of another faction can see `user`, at any distance.
+    private static bool SeenByEnemy(GameState s, Unit user)
+    {
+        foreach (var other in s.Units)
+        {
+            if (other.Faction != user.Faction && other.Hp > 0 && Sight.CanSee(s.Map, other.Pos, user.Pos))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // M1-14a plan call 4 (AB 7.2): a target more than one size larger than the user is refused.
+    private static bool TooLarge(UnitSize user, UnitSize target) => (int)target > (int)user + 1;
+
+    // M1-14a plan call 2: the who filter on one named unit. Only allyOrSelf lets the user name itself.
+    private static bool PassesWho(TargetWho who, Unit user, Unit named) => who switch
+    {
+        TargetWho.Any => named.Id != user.Id,
+        TargetWho.Foe => named.Faction != user.Faction,
+        TargetWho.AllyOrSelf => named.Faction == user.Faction,
+        _ => false,
+    };
+
+    // The squares range and sight are measured to: each named unit's, or the point. None for an aim or the user.
     private static ImmutableArray<GridPos> Aimed(GameState s, AbilityTarget target) => target switch
     {
         UnitsTarget listed => [.. listed.Units.Select(id => s.FindUnit(id)!.Pos)],

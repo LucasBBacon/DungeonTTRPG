@@ -31,6 +31,12 @@ public static partial class Conditions
     /// </summary>
     public const string SurprisedId = "cond.surprised";
 
+    /// <summary>
+    /// Frightened's fixed id (CO 18.1; M1-14a plan call 1): when an instance ends in a fight, <see cref="End"/> records its
+    /// source in the holder's <see cref="Unit.FrightenedBy"/>, and Frighten's repeat rule reads that set.
+    /// </summary>
+    public const string FrightenedId = "cond.frightened";
+
     /// <summary>The <c>boss.downgrade</c> that says an Unyielding holder resists the condition outright (CO 12.3).</summary>
     public const string NoDowngrade = "none";
 
@@ -278,7 +284,9 @@ public static partial class Conditions
 
     /// <summary>
     /// Ends the condition instance <paramref name="seq"/> for <paramref name="reason"/> (plan call 7): removes it and emits
-    /// <see cref="ConditionEnded"/>; then, at once, ends every instance it sustains (<see cref="ConditionState.SustainedBy"/>)
+    /// <see cref="ConditionEnded"/>; a <see cref="FrightenedId"/> instance ending in a fight, for any reason but
+    /// <see cref="ConditionEndReason.CombatStart"/> or <see cref="ConditionEndReason.CombatEnd"/>, adds its source unit to
+    /// the holder's <see cref="Unit.FrightenedBy"/> (M1-14a plan call 1; CO 18.1); then, at once, ends every instance it sustains (<see cref="ConditionState.SustainedBy"/>)
     /// with <see cref="ConditionEndReason.Ended"/> (with <see cref="ConditionEndReason.CombatStart"/> when this end is a
     /// combat-start end, so the whole cascade is), in seq order, each through this method; then each <c>onEnd</c>
     /// relation of the ended record that admits the reason, in data order, through the pipeline
@@ -334,6 +342,21 @@ public static partial class Conditions
         DamageEvent? Carried() => damageEvent is null ? null : new DamageEvent(used);
         s = Effects.Remove(s, seq);
         events.Add(new ConditionEnded(seq, instance.EffectId, instance.Holder, reason));
+
+        // M1-14a plan call 1 (CO 18.1): a Frightened ending in a fight, for any reason but the fight's own start or end,
+        // puts its source in the holder's repeat set; Frighten's repeat rule reads it. A gone source still counts.
+        if (s.Combat is not null
+            && reason is not (ConditionEndReason.CombatStart or ConditionEndReason.CombatEnd)
+            && string.Equals(instance.EffectId, FrightenedId, StringComparison.Ordinal)
+            && instance.Source.Unit is { } frightener)
+        {
+            var holder = s.FindUnit(instance.Holder)!;
+            s = s with
+            {
+                Units = s.Units.SetItem(
+                    s.Units.IndexOf(holder), holder with { FrightenedBy = GameState.SortedInsert(holder.FrightenedBy, frightener) }),
+            };
+        }
 
         // The sustained instances, in seq order; each may already be gone, ended by an earlier one's cascade.
         var sustained = s.Effects.Where(e => e.Condition?.SustainedBy == seq).Select(e => e.Seq).ToList();
@@ -420,7 +443,8 @@ public static partial class Conditions
     /// <see cref="ConditionState.TurnsCounted"/> goes to 0 and its charges follow the new terms, with no event. An
     /// instance that does not switch keeps its terms, count and mark.</item>
     /// </list>
-    /// Then every unit's <see cref="Unit.HardTurnsLostThisFight"/> resets to 0 (CO 5.7). The messages are returned to
+    /// Then every unit's <see cref="Unit.HardTurnsLostThisFight"/> resets to 0 (CO 5.7), and its
+    /// <see cref="Unit.FrightenedBy"/> and <see cref="Unit.Rallied"/> clear (M1-14a plan call 1). The messages are returned to
     /// be held; combat start sorts them (<see cref="SortHeld"/>) and emits them after <see cref="CombatStarted"/>. Throws
     /// <see cref="InvalidOperationException"/> as <see cref="Read"/> does, or when a switch would put a record's in-combat
     /// duration that breaks the party-facing band on a party holder, or that rolls a repeat save on an instance with no
@@ -475,7 +499,10 @@ public static partial class Conditions
 
         s = s with
         {
-            Units = s.Units.Select(u => u.HardTurnsLostThisFight == 0 ? u : u with { HardTurnsLostThisFight = 0 }).ToImmutableArray(),
+            Units = s.Units.Select(u =>
+                u.HardTurnsLostThisFight == 0 && u.FrightenedBy.Length == 0 && u.Rallied.Length == 0
+                    ? u
+                    : u with { HardTurnsLostThisFight = 0, FrightenedBy = [], Rallied = [] }).ToImmutableArray(),
         };
         return (held.ToImmutable(), s);
     }

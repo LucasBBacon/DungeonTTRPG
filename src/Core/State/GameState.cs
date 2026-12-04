@@ -33,7 +33,11 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// call 13), sorted by ability id in ordinal order, each once; an uninitialised array is held as an empty one.
 /// <see cref="HardTurnsLostThisFight"/> counts the turn starts the unit has lost to hard conditions in this fight (CO 5.7,
 /// 17.2; M1-12a), never negative; combat start resets it. <see cref="Rank"/> is the unit's rank (M1-12b owner ruling 1),
-/// <see cref="UnitRank.Standard"/> by default.
+/// <see cref="UnitRank.Standard"/> by default. <see cref="Size"/> is the unit's size, <see cref="UnitSize.Medium"/> by
+/// default. <see cref="FrightenedBy"/> holds the sources whose Frightened has ended on the unit this fight (the Frighten
+/// repeat set, CO 18.1) and <see cref="Rallied"/> the units it has Rallied this fight (D-16); both are sorted by id with no
+/// duplicates, an uninitialised array is held as an empty one, and combat start and combat end clear them (M1-14a plan
+/// call 1).
 /// </summary>
 public sealed record Unit(
     UnitId Id,
@@ -48,11 +52,16 @@ public sealed record Unit(
     ImmutableArray<string> Abilities = default,
     ImmutableArray<ReactionSetting> Reactions = default,
     int HardTurnsLostThisFight = 0,
-    UnitRank Rank = UnitRank.Standard)
+    UnitRank Rank = UnitRank.Standard,
+    UnitSize Size = UnitSize.Medium,
+    ImmutableArray<UnitId> FrightenedBy = default,
+    ImmutableArray<UnitId> Rallied = default)
 {
     private readonly ImmutableArray<PoolSpend> _spent = Spent.IsDefault ? [] : Spent;
     private readonly ImmutableArray<string> _abilities = Abilities.IsDefault ? [] : Abilities;
     private readonly ImmutableArray<ReactionSetting> _reactions = Reactions.IsDefault ? [] : Reactions;
+    private readonly ImmutableArray<UnitId> _frightenedBy = FrightenedBy.IsDefault ? [] : FrightenedBy;
+    private readonly ImmutableArray<UnitId> _rallied = Rallied.IsDefault ? [] : Rallied;
 
     /// <summary>The unit's pool spent counts; never an uninitialised array.</summary>
     public ImmutableArray<PoolSpend> Spent
@@ -73,6 +82,20 @@ public sealed record Unit(
     {
         get => _reactions;
         init => _reactions = value.IsDefault ? [] : value;
+    }
+
+    /// <summary>The Frighten repeat set: id-sorted, no duplicates; never an uninitialised array.</summary>
+    public ImmutableArray<UnitId> FrightenedBy
+    {
+        get => _frightenedBy;
+        init => _frightenedBy = value.IsDefault ? [] : value;
+    }
+
+    /// <summary>The units this unit has Rallied this fight: id-sorted, no duplicates; never an uninitialised array.</summary>
+    public ImmutableArray<UnitId> Rallied
+    {
+        get => _rallied;
+        init => _rallied = value.IsDefault ? [] : value;
     }
 }
 
@@ -255,6 +278,19 @@ public sealed record GameState(
             }
         }
 
+        // M1-14a plan call 1: the repeat set and the Rally record exist only within a fight.
+        if (combat is null)
+        {
+            foreach (var u in units)
+            {
+                if (u.FrightenedBy.Length > 0 || u.Rallied.Length > 0)
+                {
+                    throw new ArgumentException(
+                        $"Invalid run: unit {u.Id.Value} holds a frightenedBy or rallied record outside combat.", nameof(units));
+                }
+            }
+        }
+
         CheckOpenerMarks(units, combat);
         CheckResolution(units, combat, pending, resolution);
 
@@ -408,6 +444,7 @@ public sealed record GameState(
             case UnitsTarget { Units.IsDefault: false }:
             case PointTarget:
             case AimTarget aim when Enum.IsDefined(aim.Aim):
+            case SelfTarget:
                 break;
             default:
                 throw new ArgumentException("Invalid frame: the target is missing or malformed.", param);
@@ -663,6 +700,38 @@ public sealed record GameState(
         }
     }
 
+    private static void CheckIdSet(ImmutableArray<UnitId> set, string name, string who, string units)
+    {
+        for (int k = 1; k < set.Length; k++)
+        {
+            if (set[k - 1].Value >= set[k].Value)
+            {
+                throw new ArgumentException(
+                    $"{who}must list {name} by unit id in ascending order, each once ({set[k - 1].Value} then {set[k].Value}).", units);
+            }
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="set"/> with <paramref name="id"/> added, kept sorted by id with no duplicates (M1-14a plan call 1).
+    /// An id already present returns the set unchanged.
+    /// </summary>
+    internal static ImmutableArray<UnitId> SortedInsert(ImmutableArray<UnitId> set, UnitId id)
+    {
+        if (set.IsDefault)
+        {
+            return [id];
+        }
+
+        int at = 0;
+        while (at < set.Length && set[at].Value < id.Value)
+        {
+            at++;
+        }
+
+        return at < set.Length && set[at] == id ? set : set.Insert(at, id);
+    }
+
     // M1-10 plan calls 5 and 7: the budget stores used counts; spent counts are sorted by pool id, positive, each pool once.
     private static void CheckTurnState(Unit unit, string who, string units)
     {
@@ -721,6 +790,15 @@ public sealed record GameState(
             throw new ArgumentException(
                 $"{who}has lost {unit.HardTurnsLostThisFight} turn starts this fight; the count must not be negative.", units);
         }
+
+        // M1-14a plan call 1: a defined size; the repeat set and the Rally record are id-sorted with no duplicates.
+        if (!Enum.IsDefined(unit.Size))
+        {
+            throw new ArgumentException($"{who}has an unknown size.", units);
+        }
+
+        CheckIdSet(unit.FrightenedBy, "frightenedBy", who, units);
+        CheckIdSet(unit.Rallied, "rallied", who, units);
 
         // M1-11 plan call 2: the abilities the unit holds are content ids, ordinal-sorted and distinct.
         var abilities = unit.Abilities;

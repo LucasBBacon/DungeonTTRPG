@@ -230,7 +230,7 @@ of consumables.
 | Tag | Spent count reset to zero at | Used for |
 |---|---|---|
 | `turn` | The unit's turn start | Once-per-turn passives; the reaction |
-| `fight` | Combat start | Minor uses only, such as Rally once per ally. Every armour, shield and piece `fight` use is a minor use: cancelling one event per fight (Ringed, Double Ring, Proof, Twice-Proof), Shadowed, Warding Lining, Runner's Boots and Forewarned's fight-start window **(change AR-6, armour design 8.1 rule 5)**, and every trinket `fight` use (trinkets design 9.3) **(change TK-18)**; a charm Catch is a `fight` 1 minor, and an automatic ally-Warded charm is a major on `rest` 1/1/1 (charm abilities design 4.2, 4.5) **(change CA-7, read; M3)**. No major power is per-fight. |
+| `fight` | Combat start | Minor uses only, such as Rally once per unit **(agreed 2026-12-04, roadmap D-16)**. Every armour, shield and piece `fight` use is a minor use: cancelling one event per fight (Ringed, Double Ring, Proof, Twice-Proof), Shadowed, Warding Lining, Runner's Boots and Forewarned's fight-start window **(change AR-6, armour design 8.1 rule 5)**, and every trinket `fight` use (trinkets design 9.3) **(change TK-18)**; a charm Catch is a `fight` 1 minor, and an automatic ally-Warded charm is a major on `rest` 1/1/1 (charm abilities design 4.2, 4.5) **(change CA-7, read; M3)**. No major power is per-fight. |
 | `rest` | A completed short rest, and camp | Martial charges, Patch Up, caster rest recovery |
 | `camp` | Camp only. *Later:* one named exception, a wandering trader's paid **Recharge**, which resets one wand's `camp` pool, once per trader, priced in coin; the simulator reports wand charges per floor with and without it (change I-16, items design 10.9, 19.1, 19.3) | Spell slots, Onslaught, signature abilities, wand charges |
 | `never` | Never | Consumables |
@@ -455,7 +455,7 @@ Every ability declares exactly one cost **(lead's call)**:
 | Hide: Stealth | Action; a bonus action with a class feature; or part of an attack with a class feature (No Witnesses: on a kill, no bonus action, resolved after weapons design 7.5 step 15 so the killing attack does not end it; conditions design 18.7) **(change SH-12, Shade design 8.1)** |
 | Search: Perception against the passive stealth of hidden units within line of sight. Monsters use it after losing the party; Keen gives advantage. **(change A-10, enemies design 11.1, 12.1)** It is for hidden units only: there is no search-for-traps verb (traps and locks design 6.4; change TL-7) | Action |
 | Frighten: Intimidation against 10 + Will **(settled)**; range 6, line of sight **(change HR-14, Herald design 3.3)** | Action |
-| Rally: Leadership | Bonus action, once per ally per fight |
+| Rally: Leadership. In M1, Rally has no roll and needs no training: it applies the `rally` cure directly to the user or an ally **(agreed 2026-12-04, roadmap D-16; M1-14a owner ruling 2)** | Bonus action, once per unit per fight; a unit may Rally itself |
 | Study an enemy: Lore | Bonus action, once per enemy type per fight |
 | Recognise a spell being cast: Arcana | `none`: a threshold with no roll |
 | Get a downed companion up: Medicine, trained only **(settled)**; at most once per companion per fight (a Lifeline get-up counts) **(change DH-11, death and healing design 11.2)**. Reach the Fallen (Hearth L6 option): range 2, and the same action Treats that companion (only when taken as an action, never through the Lifeline bonus-action variant); 1 HP and Prone unchanged **(change HR-28, Herald design 9.2)** | Action |
@@ -1261,7 +1261,7 @@ when the Warcaller ships (M3) **(change HR-29, Herald design 14.1, 9.3)**.
   `h:roll` domain (seeds and validation design 4.3). **(agreed
   2026-11-28, roadmap D-23; M1-11 rulings 2.1, 2.2)** Out of combat,
   M1-14's contests and checks (Hide, Search, Shove, grapple, Escape and
-  Frighten, and Rally if D-16 gives it a roll; Help rolls nothing) never
+  Frighten; Rally has no roll (D-16, resolved 2026-12-04); Help rolls nothing) never
   draw the combat stream either: each uses a `checks` domain or is
   refused. This extends the pattern above. **(lead's call, confirmed by
   the client 2026-11-28; M1-11 rulings 8 item 2)**

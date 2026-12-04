@@ -17,7 +17,8 @@ public static class GenVersion
 public static class RulesVersion
 {
     /// <summary>
-    /// The rules version this build implements. Version 7 (M1-13b): per-step movement cost and granted movement; Stand;
+    /// The rules version this build implements. Version 8 (M1-14a): universal and skill actions: self targets, skill
+    /// contests, the attack cost, Escape and Release. Version 7 (M1-13b): per-step movement cost and granted movement; Stand;
     /// forced movement, collisions and drags. Version 6 (M1-13a): M1 conditions as content; flags for incapacitation
     /// and denials; the capped tick batch; the Surprised grant. Version 5 (M1-12b): conditions go through the CO 9.2 pipeline; condition
     /// events raise rule events; event-driven ends. Version 4 (M1-12a): suspended uses hold their events; the condition clock
@@ -25,5 +26,5 @@ public static class RulesVersion
     /// round 1 for an opener; an opener is charged to its striker's round-1 turn and takes no tick. Version 2 (M1-10):
     /// commands are refused after a run end, and moves in combat change.
     /// </summary>
-    public const int Current = 7;
+    public const int Current = 8;
 }

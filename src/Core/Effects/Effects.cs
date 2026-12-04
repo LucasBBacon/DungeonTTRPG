@@ -156,7 +156,17 @@ public static class Effects
     /// <see cref="Sight.CanSee"/> from the holder to its source, failing for a gone or environment source. An ungated
     /// modifier counts as before.
     /// </summary>
-    public static RollMode RollModeOf(RulesContext rules, GameState s, IEnumerable<(UnitId Unit, string Target, UnitId? Other)> sources)
+    public static RollMode RollModeOf(RulesContext rules, GameState s, IEnumerable<(UnitId Unit, string Target, UnitId? Other)> sources) =>
+        RollModeOf(rules, s, sources, extraDisadvantage: false);
+
+    /// <summary>
+    /// <see cref="RollModeOf(RulesContext, GameState, IEnumerable{ValueTuple{UnitId, string, UnitId?}})"/> with one more
+    /// disadvantage source when <paramref name="extraDisadvantage"/> is set (M1-14a plan call 3: Frighten's repeat rule).
+    /// The flag joins the sources before the D-15 fold, which runs once: with an advantage already present the roll is
+    /// <see cref="RollMode.Normal"/>, and with both already present it stays Normal.
+    /// </summary>
+    internal static RollMode RollModeOf(
+        RulesContext rules, GameState s, IEnumerable<(UnitId Unit, string Target, UnitId? Other)> sources, bool extraDisadvantage)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -168,7 +178,7 @@ public static class Effects
         }
 
         bool advantage = false;
-        bool disadvantage = false;
+        bool disadvantage = extraDisadvantage;
         foreach (var (unit, rollTarget, other) in pairs)
         {
             if (rollTarget is null || !rules.IsRollTarget(rollTarget))

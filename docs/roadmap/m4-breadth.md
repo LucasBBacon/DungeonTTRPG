@@ -77,7 +77,9 @@ passes its content suite.
 Recorded so nobody builds them early: daily seeds; the trader; `pledge`;
 leaderboards; Oaths; share codes with heirlooms; multi-square bosses;
 the Rival Party; Peril 4–5; the Clear Key; units blocking sight; the 69
-Later conditions. Sources: SV 7 "Later" and each design's staging table.
+Later conditions; multi-grabs (a holder with more than one grapple) and
+with them a holder's multi-grapple drag (M1-14a owner ruling 5: one
+grapple per holder until then). Sources: SV 7 "Later" and each design's staging table.
 
 A Later item that owns a test or an open decision gets an entry below,
 so the obligation has an owner when the item is scheduled. Each entry

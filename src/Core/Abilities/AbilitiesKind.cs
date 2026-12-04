@@ -13,13 +13,19 @@ namespace Dungeon.Core.AbilityModel;
 
 /// <summary>
 /// The ability records, <c>abilities/abilities.json</c> (AB 6.1, 7.1, 7.3, 8.1; M1-11 plan call 1): content ids, strict JSON.
-/// A record is <c>{id, kind, cost, pool?, target?, resolve?, damage?, effects?, reaction?}</c>.
+/// A record is <c>{id, kind, cost, pool?, target?, resolve?, damage?, effects?, reaction?, forcedMovement?, hook?, combatOnly?}</c>.
 /// <list type="bullet">
 /// <item><c>kind</c>: <c>atWill</c>, <c>limited</c> or <c>reaction</c>; <c>passive</c>, <c>toggle</c> and <c>sustained</c> are reserved.</item>
-/// <item><c>cost</c>: <c>action</c>, <c>bonus</c>, <c>free</c>, <c>none</c>, <c>reaction</c> or <c>move:N</c> (N at least 1); <c>attack</c> (M1-14), <c>onHit</c> (M1-16) and <c>onEvent:&lt;id&gt;</c> (M1-20) are reserved.</item>
+/// <item><c>cost</c>: <c>action</c>, <c>attack</c> (M1-14a), <c>bonus</c>, <c>free</c>, <c>none</c>, <c>reaction</c> or <c>move:N</c> (N at least 1); <c>onHit</c> (M1-16) and <c>onEvent:&lt;id&gt;</c> (M1-20) are reserved.</item>
 /// <item><c>pool</c>: <c>{id, count}</c>, count at least 1.</item>
-/// <item><c>target</c>: <c>{shape: single, range, count?}</c>, <c>{shape: burst, radius, range?}</c>, <c>{shape: cone, length}</c> or <c>{shape: line, length}</c>, each with <c>selective?</c>; required unless the kind is <c>reaction</c>, and absent for one.</item>
-/// <item><c>resolve</c>: <c>{attack, trained}</c> or <c>{save, onSuccess: "none"}</c> (<c>half</c> is ruled (D-22) but not yet built).</item>
+/// <item><c>target</c>: <c>{shape: single, range, count?, who?}</c> (<c>who</c>: <c>any</c>, the default, <c>foe</c> or
+/// <c>allyOrSelf</c>), <c>{shape: burst, radius, range?}</c>, <c>{shape: cone, length}</c> or <c>{shape: line, length}</c>,
+/// each with <c>selective?</c>, or <c>{shape: self}</c> alone (M1-14a); required unless the kind is <c>reaction</c>, and absent for one.</item>
+/// <item><c>resolve</c>: <c>{attack, trained}</c>, <c>{save, onSuccess: "none"}</c> (<c>half</c> is ruled (D-22) but not
+/// yet built) or <c>{skill, against, scope?, trainedOnly?, sizeRule?}</c> (M1-14a; scope <c>target</c>, the default,
+/// <c>hide</c> or <c>search</c>).</item>
+/// <item><c>hook</c>: <c>none</c>, the default, <c>dash</c> or <c>rally</c> (M1-14a), never beside a resolve.</item>
+/// <item><c>combatOnly</c>: a boolean, default false (M1-14a).</item>
 /// <item><c>damage</c>: <c>[{type, dice?: "NdS", flat?}]</c>.</item>
 /// <item><c>effects</c>: each an effect or condition id, or for a condition <c>{condition, value?, duration?, worsen?}</c>
 /// (M1-13a plan call 8) with at least one of the overrides; <c>duration</c> is a non-empty term list and <c>worsen</c> at
@@ -70,7 +76,9 @@ public sealed class AbilitiesKind : ContentKind
             Damage(file, Member(at, "damage"), a.Damage),
             Effects(file, Member(at, "effects"), a.Effects),
             a.Reaction is null ? null : Reaction(file, Member(at, "reaction"), a.Reaction),
-            Forced(file, Member(at, "forcedMovement"), a.ForcedMovement));
+            Forced(file, Member(at, "forcedMovement"), a.ForcedMovement),
+            a.Hook is null ? ActionHook.None : ParseLowerEnum<ActionHook>(file, Member(at, "hook"), a.Hook),
+            a.CombatOnly ?? false);
 
         // The structural rules (reserved kinds and costs, kind/cost/reaction-block agreement, the target's sizes) are
         // shared with code-built definitions, which RulesContext.Create checks the same way.
@@ -83,11 +91,11 @@ public sealed class AbilitiesKind : ContentKind
         switch (s)
         {
             case "action": return new AbilityCost(CostKind.Action);
+            case "attack": return new AbilityCost(CostKind.Attack);
             case "bonus": return new AbilityCost(CostKind.Bonus);
             case "reaction": return new AbilityCost(CostKind.Reaction);
             case "free": return new AbilityCost(CostKind.Free);
             case "none": return new AbilityCost(CostKind.None);
-            case "attack": return new AbilityCost(CostKind.Attack); // reserved to M1-14; refused by AbilityRules
             case "onHit": return new AbilityCost(CostKind.OnHit); // reserved to M1-16; refused by AbilityRules
         }
 
@@ -107,7 +115,7 @@ public sealed class AbilitiesKind : ContentKind
             return new AbilityCost(CostKind.OnEvent, 0, s.Substring("onEvent:".Length)); // reserved to M1-20; refused by AbilityRules
         }
 
-        throw Fail(file, field, $"unknown cost \"{s}\"; the costs are action, bonus, reaction, free, none and move:N.");
+        throw Fail(file, field, $"unknown cost \"{s}\"; the costs are action, attack, bonus, reaction, free, none and move:N.");
     }
 
     private static PoolUse Pool(ContentFile file, string at, PoolDto p)
@@ -121,6 +129,10 @@ public sealed class AbilitiesKind : ContentKind
     {
         var shape = ParseLowerEnum<TargetShape>(file, Member(at, "shape"), t.Shape);
         bool selective = t.Selective ?? false;
+
+        // who (M1-14a plan call 2) filters the units a single use names; the other shapes name none, so it is any there
+        // (refused by AbilityRules otherwise).
+        var who = t.Who is null ? TargetWho.Any : ParseLowerEnum<TargetWho>(file, Member(at, "who"), t.Who);
         switch (shape)
         {
             case TargetShape.Single:
@@ -128,27 +140,72 @@ public sealed class AbilitiesKind : ContentKind
                 Forbid(file, at, "length", t.Length);
                 int range = AtLeast(file, Member(at, "range"), Need(file, Member(at, "range"), t.Range), 0);
                 int count = t.Count is null ? 1 : AtLeast(file, Member(at, "count"), t.Count.Value, 1);
-                return new TargetSpec(shape, range, count, 0, selective);
+                return new TargetSpec(shape, range, count, 0, selective, who);
+            case TargetShape.Self:
+                Forbid(file, at, "range", t.Range);
+                Forbid(file, at, "count", t.Count);
+                Forbid(file, at, "radius", t.Radius);
+                Forbid(file, at, "length", t.Length);
+                if (t.Selective is not null)
+                {
+                    throw Fail(file, Member(at, "selective"), "selective does not apply to this shape.");
+                }
+
+                return new TargetSpec(shape, 0, 0, 0, false, who);
             case TargetShape.Burst:
                 Forbid(file, at, "length", t.Length);
                 Forbid(file, at, "count", t.Count);
                 int radius = AtLeast(file, Member(at, "radius"), Need(file, Member(at, "radius"), t.Radius), 1);
                 int burstRange = t.Range is null ? 0 : AtLeast(file, Member(at, "range"), t.Range.Value, 0);
-                return new TargetSpec(shape, burstRange, 0, radius, selective);
+                return new TargetSpec(shape, burstRange, 0, radius, selective, who);
             default:
                 Forbid(file, at, "radius", t.Radius);
                 Forbid(file, at, "range", t.Range);
                 Forbid(file, at, "count", t.Count);
                 int length = AtLeast(file, Member(at, "length"), Need(file, Member(at, "length"), t.Length), 1);
-                return new TargetSpec(shape, 0, 0, length, selective);
+                return new TargetSpec(shape, 0, 0, length, selective, who);
         }
     }
 
     private static ResolveSpec ReadResolve(ContentFile file, string at, ResolveDto r)
     {
-        if ((r.Attack is null) == (r.Save is null))
+        int forms = (r.Attack is null ? 0 : 1) + (r.Save is null ? 0 : 1) + (r.Skill is null ? 0 : 1);
+        if (forms != 1)
         {
-            throw Fail(file, at, "a resolve has exactly one of attack and save.");
+            throw Fail(file, at, "a resolve has exactly one of attack, save and skill.");
+        }
+
+        // The skill contest's fields (M1-14a plan call 2) belong to a skill alone.
+        if (r.Skill is null)
+        {
+            foreach (var (name, present) in new[]
+            {
+                ("against", r.Against is not null), ("scope", r.Scope is not null),
+                ("trainedOnly", r.TrainedOnly is not null), ("sizeRule", r.SizeRule is not null),
+            })
+            {
+                if (present)
+                {
+                    throw Fail(file, Member(at, name), $"{name} belongs to a skill contest.");
+                }
+            }
+        }
+        else
+        {
+            var skill = ParseLowerEnum<Skill>(file, Member(at, "skill"), r.Skill);
+            var against = ParseLowerEnum<Defence>(file, Member(at, "against"), r.Against);
+            if (r.Trained is not null)
+            {
+                throw Fail(file, Member(at, "trained"), "trained belongs to an attack; a skill contest has trainedOnly.");
+            }
+
+            if (r.OnSuccess is not null)
+            {
+                throw Fail(file, Member(at, "onSuccess"), "onSuccess belongs to a save.");
+            }
+
+            var scope = r.Scope is null ? SkillScope.Target : ParseLowerEnum<SkillScope>(file, Member(at, "scope"), r.Scope);
+            return new SkillResolve(skill, against, scope, r.TrainedOnly ?? false, r.SizeRule ?? false);
         }
 
         if (r.Attack is not null)
@@ -373,6 +430,8 @@ public sealed class AbilitiesKind : ContentKind
         [JsonPropertyName("effects")] public EffectDto?[]? Effects { get; set; }
         [JsonPropertyName("reaction")] public ReactionDto? Reaction { get; set; }
         [JsonPropertyName("forcedMovement")] public ForcedDto?[]? ForcedMovement { get; set; }
+        [JsonPropertyName("hook")] public string? Hook { get; set; }
+        [JsonPropertyName("combatOnly")] public bool? CombatOnly { get; set; }
     }
 
     private sealed class ForcedDto
@@ -396,6 +455,7 @@ public sealed class AbilitiesKind : ContentKind
         [JsonPropertyName("radius")] public int? Radius { get; set; }
         [JsonPropertyName("length")] public int? Length { get; set; }
         [JsonPropertyName("selective")] public bool? Selective { get; set; }
+        [JsonPropertyName("who")] public string? Who { get; set; }
     }
 
     private sealed class ResolveDto
@@ -404,6 +464,11 @@ public sealed class AbilitiesKind : ContentKind
         [JsonPropertyName("trained")] public bool? Trained { get; set; }
         [JsonPropertyName("save")] public string? Save { get; set; }
         [JsonPropertyName("onSuccess")] public string? OnSuccess { get; set; }
+        [JsonPropertyName("skill")] public string? Skill { get; set; }
+        [JsonPropertyName("against")] public string? Against { get; set; }
+        [JsonPropertyName("scope")] public string? Scope { get; set; }
+        [JsonPropertyName("trainedOnly")] public bool? TrainedOnly { get; set; }
+        [JsonPropertyName("sizeRule")] public bool? SizeRule { get; set; }
     }
 
     private sealed class DamageDto

@@ -4,6 +4,7 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Stats;
 
 namespace Dungeon.Core;
 
@@ -119,6 +120,64 @@ public enum CommandError
     /// A drag's held unit cannot follow into the square the mover leaves (a corner cut; M1-13b plan call 5).
     /// </summary>
     DragBlocked,
+
+    // M1-14a plan call 4: the action refusals, checked in this order after NotInCombat.
+
+    /// <summary>
+    /// A skill contest under the size rule names a unit more than one size larger than the user (AB 7.2: "cannot target a
+    /// unit more than one size larger than the user").
+    /// </summary>
+    TargetTooLarge,
+
+    /// <summary>A trained-only skill contest by a user not trained in its skill (SM 7.2).</summary>
+    Untrained,
+
+    /// <summary>
+    /// A self use whose effects include <c>cond.prone</c> (dropping prone) by a user that already holds it (M1-14a plan
+    /// call 4).
+    /// </summary>
+    AlreadyProne,
+
+    /// <summary>
+    /// The grapple action (a skill contest whose effects include <c>cond.grappled</c>) by a user that is already the source
+    /// of a <c>cond.grappled</c> instance (M1-14a plan call 4; owner ruling 5: one grapple per holder). Checked before any
+    /// roll. Any other ability that carries a grab is never refused for this: its grab is resisted
+    /// <see cref="ConditionResistReason.AlreadyGrappling"/> (plan call 6).
+    /// </summary>
+    AlreadyGrappling,
+
+    /// <summary>
+    /// The grapple action names a unit that already holds <c>cond.grappled</c> (M1-14a plan call 4; CO 18.4: "binary, one
+    /// holder").
+    /// </summary>
+    AlreadyGrappled,
+
+    /// <summary>An Escape names a unit that holds no <c>cond.grappled</c> (M1-14a plan call 7).</summary>
+    NotGrappled,
+
+    /// <summary>A Release names a unit that is the source of no <c>cond.grappled</c> (M1-14a plan call 7).</summary>
+    NotGrappling,
+
+    /// <summary>
+    /// A Hide (a skill contest of scope <see cref="AbilityModel.SkillScope.Hide"/>) while a living unit of another
+    /// faction can see the user (<see cref="Sight.CanSee"/>; M1-14a plan call 4, owner ruling 7).
+    /// </summary>
+    SeenByEnemy,
+
+    /// <summary>A Hide by a user that already holds <c>cond.hidden</c> (M1-14a plan call 4).</summary>
+    AlreadyHidden,
+
+    /// <summary>
+    /// A Rally (hook <see cref="AbilityModel.ActionHook.Rally"/>) names a unit the user has already Rallied this fight
+    /// (<see cref="Unit.Rallied"/>; M1-14a plan call 4, owner ruling 2, D-16: once per unit per fight).
+    /// </summary>
+    AlreadyRallied,
+
+    /// <summary>
+    /// A Rally names a unit that holds no condition instance whose record lists the <c>rally</c> cure (M1-14a plan
+    /// call 4).
+    /// </summary>
+    NothingToCure,
 }
 
 /// <summary>
@@ -208,6 +267,8 @@ public static class Engine
         {
             MoveCommand move => ApplyMove(state, move, rules),
             StandCommand stand => ApplyStand(state, stand, rules),
+            EscapeCommand escape => ApplyEscape(state, escape, rules),
+            ReleaseCommand release => ApplyRelease(state, release, rules),
             EndTurnCommand end => ApplyEndTurn(state, end, rules),
             UseAbilityCommand use => ApplyUseAbility(state, use, rules),
             SetReactionPolicyCommand policy => ApplySetReactionPolicy(state, policy, rules),
@@ -815,6 +876,141 @@ public static class Engine
         return unit.Budget.ActionsUsed >= AbilityUse.ActionsPerTurn
             ? (CommandError.NoActionLeft, default)
             : (CommandError.None, StandRoute.Action);
+    }
+
+    /// <summary>
+    /// An Escape (M1-14a plan call 7; CO 18.4): <see cref="CheckEscape"/>, then the action is paid
+    /// (<see cref="TurnBudget.ActionsUsed"/> + 1) and the unit's <see cref="EscapeCommand.Skill"/> is contested against
+    /// 10 + the holder's Fortitude through the shared skill contest (<see cref="Contests.SkillVsUnit"/>, which draws on
+    /// the combat stream), raising <see cref="SkillContested"/> of scope <see cref="SkillScope.Target"/> against the
+    /// holder. On a success it raises <see cref="GrappleEscaped"/>, whose <c>grappleEscaped</c> rule event ends Grappled
+    /// through its trigger term (<see cref="ConditionEndReason.Triggered"/>; Grappling follows through its link), then,
+    /// if the unit is Prone, <see cref="UnitStood"/> with <see cref="StandRoute.Free"/> (Prone's trigger term ends it).
+    /// <see cref="Apply(GameState, Command, RulesContext)"/> dispatches them. The <c>escape</c> cure is never applied,
+    /// and movement used is unchanged, so movement left becomes speed + granted − used once the speed returns (RR10 2.1
+    /// item 3).
+    /// </summary>
+    private static StepResult ApplyEscape(GameState state, EscapeCommand escape, RulesContext rules)
+    {
+        var (error, grappler) = CheckEscape(rules, state, escape);
+        if (error != CommandError.None)
+        {
+            return Reject(state, error);
+        }
+
+        int index = IndexOfUnit(state, escape.Unit);
+        var unit = state.Units[index];
+        var paid = state with
+        {
+            Units = state.Units.SetItem(index, unit with { Budget = unit.Budget with { ActionsUsed = checked(unit.Budget.ActionsUsed + 1) } }),
+        };
+        var (result, next) = Contests.SkillVsUnit(rules, paid, unit.Id, escape.Skill, grappler, Defence.Fortitude);
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        events.Add(new SkillContested(
+            unit.Id, grappler, SkillScope.Target, escape.Skill, Defence.Fortitude, result.Roll.Kept, result.Total, result.Target,
+            result.Roll.Mode, result.Success));
+        if (result.Success)
+        {
+            events.Add(new GrappleEscaped(unit.Id, grappler));
+            if (CoreConditions.HoldsProne(next, unit.Id))
+            {
+                events.Add(new UnitStood(unit.Id, StandRoute.Free));
+            }
+        }
+
+        return new StepResult(next, events.ToImmutable(), CommandError.None);
+    }
+
+    /// <summary>
+    /// An Escape's checks, in order (M1-14a plan call 7): the unit (<see cref="CommandError.UnknownUnit"/>); a fight
+    /// (<see cref="CommandError.NotInCombat"/>: Grappled is <c>combatOnly</c>); the turn
+    /// (<see cref="CommandError.NotYourTurn"/>); the skill, Athletics or Acrobatics (<see cref="CommandError.InvalidOption"/>);
+    /// a held Grappled whose source is a unit in the state, the holder it returns (<see cref="CommandError.NotGrappled"/>);
+    /// a held condition that denies the action (<see cref="CommandError.ActionDenied"/>); and the action
+    /// (<see cref="CommandError.NoActionLeft"/>).
+    /// </summary>
+    private static (CommandError Error, UnitId Grappler) CheckEscape(RulesContext rules, GameState state, EscapeCommand escape)
+    {
+        int index = IndexOfUnit(state, escape.Unit);
+        if (index < 0)
+        {
+            return (CommandError.UnknownUnit, default);
+        }
+
+        var unit = state.Units[index];
+        if (state.Combat is not { } combat)
+        {
+            return (CommandError.NotInCombat, default);
+        }
+
+        if (!combat.HoldsTurn(unit.Id))
+        {
+            return (CommandError.NotYourTurn, default);
+        }
+
+        if (escape.Skill is not (Skill.Athletics or Skill.Acrobatics))
+        {
+            return (CommandError.InvalidOption, default);
+        }
+
+        if (CoreConditions.Grappler(state, unit.Id) is not { } grappler)
+        {
+            return (CommandError.NotGrappled, default);
+        }
+
+        if (AbilityUse.Denied(rules, state, unit.Id, CostKind.Action, unit.Budget) is { } denied)
+        {
+            return (denied, default);
+        }
+
+        return unit.Budget.ActionsUsed >= AbilityUse.ActionsPerTurn
+            ? (CommandError.NoActionLeft, default)
+            : (CommandError.None, grappler);
+    }
+
+    /// <summary>
+    /// A Release (M1-14a plan call 7; CO 18.4: "Release is free."): <see cref="CheckRelease"/>, then the Grappled the
+    /// unit holds another in (<see cref="CoreConditions.GrappledBy"/>) ends with <see cref="ConditionEndReason.Ended"/>;
+    /// Grappling follows through its link. No budget, tick or draw is spent.
+    /// </summary>
+    private static StepResult ApplyRelease(GameState state, ReleaseCommand release, RulesContext rules)
+    {
+        var (error, seq) = CheckRelease(state, release);
+        if (error != CommandError.None)
+        {
+            return Reject(state, error);
+        }
+
+        var (events, next) = CoreConditions.End(rules, state, seq, ConditionEndReason.Ended);
+        return new StepResult(next, events, CommandError.None);
+    }
+
+    /// <summary>
+    /// A Release's checks, in order (M1-14a plan call 7): the unit (<see cref="CommandError.UnknownUnit"/>); a fight
+    /// (<see cref="CommandError.NotInCombat"/>); the turn (<see cref="CommandError.NotYourTurn"/>); and a Grappled whose
+    /// source is the unit and whose holder is in the state, the seq it returns (<see cref="CommandError.NotGrappling"/>).
+    /// </summary>
+    private static (CommandError Error, long Seq) CheckRelease(GameState state, ReleaseCommand release)
+    {
+        int index = IndexOfUnit(state, release.Unit);
+        if (index < 0)
+        {
+            return (CommandError.UnknownUnit, default);
+        }
+
+        if (state.Combat is not { } combat)
+        {
+            return (CommandError.NotInCombat, default);
+        }
+
+        if (!combat.HoldsTurn(release.Unit))
+        {
+            return (CommandError.NotYourTurn, default);
+        }
+
+        return CoreConditions.GrappledBy(state, release.Unit) is { } held && state.FindUnit(held.Holder) is not null
+            ? (CommandError.None, held.Seq)
+            : (CommandError.NotGrappling, default);
     }
 
     // A shrine at `source` offers `unit` its boons: three draws on the shrine stream, and the decision pending.

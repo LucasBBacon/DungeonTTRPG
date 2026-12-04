@@ -250,8 +250,8 @@ every contest is one d20 roll on the combat stream.
 - Natural 20 and natural 1 on attack rolls only.
 - Initiative d20 + Int, ties by Int then unit order.
 - M1 skills: Athletics, Acrobatics, Stealth, Mechanics, Perception,
-  Intimidation, Leadership (the skill only; whether Rally rolls it is
-  D-16), Medicine (rest bonus only), Lore.
+  Intimidation, Leadership (the skill only; Rally does not roll it, D-16
+  resolved 2026-12-04), Medicine (rest bonus only), Lore.
 - `combat` stream as a saved sequential counter.
 
 **Done when:**
@@ -489,42 +489,97 @@ tile (cost 2), but the tile itself is M2.
 **Implements:** AB 7.2; SM 7.1–7.2; W 8 (threatened zone, opportunity
 attacks).
 
-**Depends on:** M1-13; decision D-16 (Leadership and Rally).
+**Depends on:** M1-13; decision D-16 (Leadership and Rally; resolved 2026-12-04: Rally has no roll and needs no training).
 
-**Delivers:** Attack, Dash, Disengage, Dodge, Help, Shove and grapple,
+**Delivers:** Attack, Dash, Disengage, Dodge, ~~Help~~, Shove and grapple,
 Escape, Hide, Search, Frighten, Rally; opportunity attacks and threatened
-zones; trained-only skill uses. Dash adds granted movement equal to the
-current speed at the Dash (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2.2); Dash only writes `MovementGranted` (M1-13b owns the per-step cost and the stand gap); the snapshot version,
-state digest shape, `GameState` validation and RulesVersion rise after
-M1-11's.
+zones; trained-only skill uses. Help moved to M2 with Helped (M1-14a owner
+ruling 3, 2026-12-04). Dash adds granted movement equal to the
+current speed at the Dash (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2.2); Dash only writes `MovementGranted` (M1-13b owns the per-step cost and the stand gap). The
+version clause for Dash is already met: `MovementGranted` was saved,
+digested and validated from save version 11 (M1-13b), so Dash raises no
+version of its own; M1-14a raises them for its own state (rules version
+8, save version 12).
+- Out of M1-14 (M2): slip past (AB 7.2, Acrobatics as part of movement),
+  Study an enemy and Treat, beside Help.
+- Planned as two PRs (owner ruling 1, 2026-12-04): **M1-14a** (the
+  actions and the skill contest; rules version 8, save version 12; done,
+  see the [README notes](README.md#m1-14a-notes-for-owners)) and
+  **M1-14b** (threatened zones, opportunity attacks, Disengage and "ask
+  me" opportunity attacks; rules version 9, save version 13).
 - **Done in M1-12a (see its Delivers):** hold a suspended
   ability use's earlier events until the use completes, so a pending
   "ask me" frame stays valid and the reaction policy alone cannot change
   the outcome.
 - Every M1-14 contest or check that does not start a fight (out-of-combat
-  Hide, Search, Shove, grapple, Escape, Frighten; Rally if D-16 gives it a
-  roll) uses `checks` or is refused; none draws the combat stream out of
-  combat. `Contests.cs:102` and `:123` are the routes to change (**lead's
-  call**, extending AB 14.4's pattern; [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2.4).
+  Hide, Search, Shove, grapple, Escape, Frighten; Rally has no roll, D-16
+  resolved) uses `checks` or is refused; none draws the combat stream out of
+  combat. The routes to change were `Contests.Attack` and the private
+  `Contests.Draw` behind `SaveRoll`, `SkillCheck` and `SkillVsUnit`
+  (**lead's call**, extending AB 14.4's pattern; [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2.4).
+  Done in M1-14a: each draws through `CombatDraw.D20`, which throws out of
+  combat, and every such use is refused `NotInCombat` at no cost (D-16
+  gave Rally no roll).
 - Carried from M1-13b: Escape stands the unit free (`StandRoute.Free`) and
-  raises `GrappleEscaped`; if it can then be raised inside a suspended use,
-  widen the held-event set (the guard test in `StandTests` will fail).
-  Opportunity attacks key on the mover's own `MoveCommand` step, never on
-  `UnitMoved` (forced movement never provokes); a grapple holder's
-  multi-grapple drag is also here.
+  raises `GrappleEscaped`. Done in M1-14a; Escape is its own command, so
+  neither event is raisable inside a suspended use, the held-event set is
+  not widened and the `StandTests` guard comment says so. Opportunity
+  attacks key on the mover's own `MoveCommand` step, never on
+  `UnitMoved` (forced movement never provokes): **M1-14b's**. A grapple
+  holder's multi-grapple drag moved to Later with multi-grabs
+  ([m4-breadth Later list](m4-breadth.md#later-not-scheduled)).
 - Carried from M1-13a: raise `GrappleEscaped`; the Release, Hide,
   Search, Dodge, Frighten, Rally and Shove actions over the M1-13a
-  records; dropping prone; a grappler holding two linked grapples (today
-  one link would be lost); and owner question O4: does Frightened's "no
-  opportunity attacks" mean the Frightened unit makes none?
+  records; dropping prone. Done in M1-14a. ~~A grappler holding two linked
+  grapples (today one link would be lost)~~: answered by owner ruling 5
+  (one grapple per holder; a second grapple is refused `AlreadyGrappling`
+  and a content grab by a grappler is resisted `AlreadyGrappling`). Owner
+  question O4 is resolved as [D-24](README.md#open-decisions) and built
+  in **M1-14b**.
+- Carried on from M1-14a: an attacks-per-action counter (Nick, Extra
+  Attack) to M1-16; the reaction target filter `nonMinion` to M1-22;
+  boss Frighten persistence across fights and the save-advantage half of
+  Frightened's repeat rule to M1-24; granting the actions to heroes
+  (M1-19) and monsters (M1-22).
 
 **Done when:**
-- [ ] Grapple and shove size-rule tests pass.
+- [x] Grapple and shove size-rule tests pass (M1-14a:
+  `ShoveGrappleTests.Shove_and_grapple_size_rule_refuses_two_sizes_larger_and_binds_every_faction`,
+  `SkillContestTests.Size_rule`).
 - [ ] Each action has a test for success, failure and its greyed reason.
-- [ ] The M1-14 Escape and Dash tests of the [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 6.3 pass.
-- [ ] The M1-14 test of the [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 6.3 passes:
+  M1-14a's share is done: `BasicActionTests` (Dash, Dodge, drop prone,
+  `Drop_prone_while_Prone_is_AlreadyProne`,
+  `Each_action_out_of_combat_is_refused_NotInCombat_at_no_cost`),
+  `ShoveGrappleTests` (`Shove_success_pushes_1_and_a_blocked_push_collides_for_2`,
+  `Shove_prone_success_applies_Prone_and_failure_does_nothing`,
+  `Grapple_success_links_Grappled_and_Grappling`,
+  `Grapple_failure_spends_the_action_only`,
+  `A_second_grapple_by_a_grappler_is_AlreadyGrappling_before_any_roll`,
+  `Grappling_an_already_Grappled_unit_is_AlreadyGrappled`),
+  `EscapeReleaseTests` (`Escape_success_while_Prone_stands_free`,
+  `Escape_failure_spends_the_action_and_keeps_the_grapple`,
+  `Escape_refusals`, `Release_ends_both_halves_at_no_cost`,
+  `Release_without_a_grapple_is_NotGrappling`), `HideSearchTests`
+  (`Hide_rolls_against_the_highest_enemy_passive_Perception`,
+  `Hide_in_sight_of_a_living_enemy_is_SeenByEnemy`,
+  `Hide_while_Hidden_is_AlreadyHidden`,
+  `Search_rolls_once_per_hidden_enemy_in_sight_in_unit_id_order_and_ends_each_success`),
+  `FrightenRallyTests` (`Frighten_success_applies_Frightened_with_the_user_as_source`,
+  `Frighten_at_range_7_is_OutOfRange`, `Frighten_an_ally_is_InvalidTarget`,
+  `Rally_cures_Frightened_on_self_once_per_fight`,
+  `Rally_with_nothing_to_cure_is_NothingToCure`); every refusal has a
+  greyed row (`NamingChecksTests.Every_CommandError_has_a_greyed_row_and_string`). Disengage is **M1-14b's**.
+- [x] The M1-14 Escape and Dash tests of the [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 6.3 pass
+  (`EscapeReleaseTests.Escape_in_the_same_turn_gives_back_speed_minus_movement_used`,
+  `EscapeReleaseTests.The_grant_counts_again_after_Escape`,
+  `BasicActionTests.Dash_adds_the_current_speed_at_the_Dash_and_a_later_speed_change_does_not_alter_it`).
+- [x] The M1-14 test of the [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 6.3 passes:
   out of combat, each contest or check that does not start a fight leaves
-  the combat counter unchanged.
+  the combat counter unchanged
+  (`ActionRoutingTests.Out_of_combat_each_M1_14_contest_or_check_that_does_not_start_a_fight_leaves_the_combat_counter_unchanged`;
+  the guard itself, `SkillContestTests.Every_combat_draw_throws_out_of_combat`).
+- [ ] M1-14b: threatened zones, opportunity attacks, Disengage, "ask me"
+  opportunity attacks and the O4 exemption (D-24) have their tests.
 
 ---
 
@@ -582,6 +637,10 @@ families and verbs.
   change; a push or pull by a verb is a verb-sourced part, so it never
   collides) is M1-16's. M1-13b's `ForcedMovement.Plan` already takes the
   `VerbSourced` flag on each part.
+- Carried from M1-14a: an attacks-per-action counter (Nick, Extra
+  Attack). M1-14a pays the `attack` cost exactly as `action` (one attack
+  per Attack action at levels 1–3; AB 7.1), and the derived Attack
+  ability is M1-16's.
 
 **Done when:**
 - [ ] W 21.2 unit tests pass (including Skewer in 8 directions).
@@ -654,6 +713,9 @@ DH-37, DH-39, DH-40, HE-1.
   preview.
 - Kit issue at run start (WO1): chain mail; set A warhammer and shield;
   set B greataxe; 2 Healing Potions; coin 15; supply 2.
+- Carried from M1-14a: granting the universal and skill actions
+  (`act.*` records) to heroes. Actions are held per unit
+  (`Unit.Abilities`); the engine grants them to no one.
 
 **Done when:**
 - [ ] `content.*` class rows pass (`MissingRestDefensiveTool`,
@@ -754,6 +816,10 @@ M1 monster that carries a stun or Frightened source must use the object
 form, limited or cooldown; the CO 20.1 rows deferred here (depth-gate
 placement, the trait tag-immunity budget, the per-theme and per-enemy
 budgets; see the [README table](README.md#co-201-on-the-m1-data)).
+Carried from M1-14a: granting the actions to monsters (ENM 5.5: every
+monster has Dash, Disengage, Dodge and Search; Shove, grapple, Hide and
+Frighten only when the kit declares them); the reaction target filter
+`nonMinion` (needs ranks).
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -800,7 +866,11 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 bite, roar, slam; phase 2 Pin-Down; life-long state; HP from
 `hpByPartySize[1]`. Carried from M1-13a: the boss `resolveThreshold`
 (CO 20.1 row 19); the boss kit's condition sources (Old Ragged's roar and
-slam) use the object form, limited or cooldown.
+slam) use the object form, limited or cooldown. Carried from M1-14a:
+boss Frighten persistence across fights (M1-14a clears the Frighten
+repeat set at every combat start and end), and the save-advantage half
+of Frightened's repeat rule (CO 18.1; M1-14a builds only the
+disadvantage on a repeat Frighten).
 
 **Done when:**
 - [ ] V17s (a)–(c) pass on Old Ragged.

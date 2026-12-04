@@ -167,7 +167,7 @@ here.
 | D-13 | M1-33 | The `lineRoll:{source}` source kinds (IR) and the `loot/floor` boss-channel block label (LE) are not named; M1-05 registers neither. | SV 4.3; IR; LE |
 | D-14 | M2-23 | V19s `CoreNoProfileRef` (SV 4.6): an analyzer rule that Core cannot reference Profile types. M1-06 builds no rule because no Profile type exists yet; the step that introduces the profile adds it. | SV 4.6, 5.2 V19s |
 | ~~D-15~~ | ~~M1-07~~ | **Resolved 2026-11-28 (client):** advantage netting follows the 5E rule: any number of advantage sources give advantage, any number of disadvantage sources give disadvantage, and one of each cancels to a normal roll, whatever the counts. Weapons 7.5 ("net them (one cancels one)") is amended to fold them as conditions 6.7 does, and Overlap and Vex read the folded mode. Recorded in [`docs/effects-vocabulary.md`](../effects-vocabulary.md). | CO 6.7; W 7.5 |
-| D-16 | M1-14 | Leadership and Rally: does Rally roll Leadership against a difficulty, need training in Leadership, or neither? No design gives Rally a roll (CO 18.1: "In M1, Rally applies the `rally` cure directly"; AB: "Rally: Leadership"). M1-08 adds Leadership as a skill only. | SM 7.1; CO 18.1; AB |
+| ~~D-16~~ | ~~M1-14~~ | **Resolved 2026-12-04 (owner): neither.** Rally has no roll and needs no training; it applies the `rally` cure directly. A party unit may Rally itself, and the limit is once per unit per fight (the CO and AB wording changes from "once per ally" to "once per unit"). Built in M1-14a (`act.rally`); see the [M1-14a notes](#m1-14a-notes-for-owners). | SM 7.1; CO 18.1; AB |
 | ~~D-17~~ | ~~Later: Bolstered (temporary HP), [m4-breadth Later list](m4-breadth.md#later-not-scheduled)~~ | **Resolved 2026-11-27 (client): the deferral stands.** M1-10 keeps the reduced test (HP 5 + undetected trap 10 → HP 1, `DamageClamped{undetectedTrap}`, save chain not reached). The Later entry Bolstered owns the full test: HP 5 + temporary HP 3 + undetected trap 10 → temporary HP absorbs 3, total 7, the floor clamps to temporary HP 0 and HP 1, `DamageClamped{undetectedTrap}`, save chain not reached. Before Bolstered is built, the DH owner rules: (a) whether the mixed-event check should be independent of part order; (b) whether it counts temporary HP; (c) what the combat log shows. See the [rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 1. | DH 10.4, 14, 15.2, 21.4 |
 | ~~D-18~~ | ~~M1-13~~ | **Resolved 2026-11-27 (client): subtract, not rescale.** Movement left = max(0, current speed + granted movement − movement used), rechecked before every step, and 0 while current speed is 0 (2.1). Dash (M1-14) adds granted movement equal to the current speed at the Dash; Bar the Way (M1-20) sets a per-turn stopped marker a later speed raise cannot undo (2.2). Stand gap: if movement left is less than the stand cost, standing costs the action, and with the action spent the stand is refused (M1-13; 2.3). The M1-10 code already subtracts. See the [rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2. | AB 14.2; CO 6.7 |
 | ~~D-19~~ | ~~M1-11, M1-35~~ | **Resolved 2026-11-27 (client).** (a) TL-19's condition end is M2; M1 ships no trap that can apply a condition, and M1-30 builds only the push stop before F1 trigger squares plus a guard check, so it no longer waits on D-19 ([record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 3). (b) Declaring an opener runs the full combat start first, initiative included; the opener resolves before any turn starts and is charged to the striker's round-1 turn (action and once-per-round spends charged; movement and bonus action kept); its command takes no out-of-combat tick. Built in M1-11; M1-35 adds membership ([record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 4 and 5). | CO 5.5, 11.6; TL-19; DH 10.4, 20.5; EP 6.8.2 |
@@ -175,6 +175,7 @@ here.
 | D-21 | M2-10 | Rulings EP-6 (Billets), BR-6 (Rhythm), BR-7, TR-15, TL-16 (AI terms). | ENM; EP; BR |
 | ~~D-22~~ | ~~The first content with a half-on-success save~~ | **Resolved 2026-11-28 (client): halve each part before the ladder (DH 20.3 step 2), round down, minimum of 1; effects failure only unless marked; riders kept (AB 9.2).** The ruling covers traps, locks, hazards, Keg `reflexHalf` (ROOM 11.1) and death bursts, not only abilities. M1-11 refuses `half` at load until the D-22 step; built by M2-03 with D-23 as one refactor (**lead's call**). See the [rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1. | AB 14.1; DH 20.3 |
 | ~~D-23~~ | ~~M1-35~~ | **Resolved 2026-11-28 (client): M1 keeps `NotInCombat`; from the D-23 wave, the keyed `checks` set `h:roll` (SV 4.3).** Drawing `combat` out of combat would break V19t `ExplorationCombatIsolation` (SV 1002), so M1-11's `NotInCombat` refusal stays and flat-damage abilities still work (M1-11 plan call 5). The ruling also covers trap damage dice, rider saves, concentration checks and item-use checks. M1-35 is unblocked (its Depends-on never listed D-23). See the [rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2. | SV 4.3, V19t; AB 6.8; DH 10.4 |
+| ~~D-24~~ | ~~M1-14b~~ | **Resolved 2026-12-04 (owner; was M1-13a owner question O4): while its source is in sight, a Frightened mover provokes no opportunity attack from anyone.** O4 asked whether Frightened's "no opportunity attacks" means the Frightened unit makes none; the ruling is the exemption above. Built in M1-14b with opportunity attacks. | CO 18.1; W 8 |
 | D-30 | M3-06 | How many class and aspect unlocks ship in M3. | CL 9.4 |
 | D-40 | M4-02 | Multiclass model: (a) level split or (b) cross-training card. | CL 7.7 |
 
@@ -362,6 +363,88 @@ Plan calls and calls made while building, for the owners to read; the plan is
   drags) and save version 11 (`budget.movementGranted`, the opener charge's granted value, which must be 0, and the
   frame's `harmful` bit). The content hashes were regenerated when Prone gained its `crawling` flag.
 
+### M1-14a notes for owners
+
+Owner rulings of 2026-12-04, plan calls and calls made while building, for the owners to read; the plan is
+`docs/superpowers/plans/2026-12-04-m1-14a-actions.md`. Rules version 8, save version 12.
+
+- Ruling 1: M1-14 is two plans and two PRs. M1-14a is the actions and the skill contest (rules version 8, save version
+  12); M1-14b is threatened zones, opportunity attacks, Disengage and "ask me" opportunity attacks (rules version 9,
+  save version 13).
+- Ruling 2 (D-16, struck through above): Rally has no roll and needs no training; it applies the `rally` cure directly.
+  A unit may Rally itself, once per unit per fight. AB 7.2 and the CO `rally` cure row now say "once per unit".
+  **Owner follow-up:** other designs still restate "once per ally per fight" and were left unchanged (a design call, as
+  self-Rally is now allowed): `classes-concepts-design.md` :519, :589, :1561, :1966, :2282; `herald-class-design.md`
+  :255, :1002, :2994; `companions-design.md` :260.
+- Ruling 3: Help moves to M2 with Helped and is struck from M1-14. Slip past, Study an enemy and Treat are M2 too.
+- Ruling 4 (D-24, O4): while its source is in sight, a Frightened mover provokes no opportunity attack from anyone.
+  Built in M1-14b.
+- Ruling 5: one grapple per holder. A second grapple is refused `AlreadyGrappling` before any roll; a content grab from
+  a unit that already grapples still rolls and deals damage, and only the grab is resisted `AlreadyGrappling`
+  (`ConditionResistReason.AlreadyGrappling`). Multi-grabs, and with them the multi-grapple drag, are Later. Built
+  call: a re-grab of the **same** pair is also resisted `AlreadyGrappling`, not `AlreadyPresent` (the one-grapple check
+  runs before the guards; the outcome is the same, only the reason label differs).
+- Ruling 6: the opportunity attack (M1-14b) comes from a held OA reaction record; the "ask me" move frame is M1-14b's.
+- Ruling 7: Hide is refused `SeenByEnemy` while any living enemy can see the unit; otherwise it is one Stealth roll
+  against the highest enemy passive Perception. Search makes one Perception roll per hidden enemy in sight, in unit-id
+  order; each success ends that unit's Hidden. Search is never refused for having nothing to find.
+- Unit state (plan call 1, save version 12): `Unit.Size` (`UnitSize`, Medium by default), `FrightenedBy` (the sources
+  whose Frightened has ended on this unit this fight) and `Rallied` (the units this unit has Rallied this fight). Both
+  sets are id-sorted with no duplicates, cleared at combat start and at combat end, saved, digested and validated; load
+  refuses an unsorted or duplicated set, an unknown size, and a non-empty set outside combat. A source that has left
+  the state may stay in `FrightenedBy` until the fight ends; load does not check membership.
+- Ability records (plan call 2): `TargetShape.Self` (the command form `SelfTarget`, logged as `"self": true`), the
+  `who` filter (`any`, `foe`, `allyOrSelf`; `allyOrSelf` lets a single target be the user), `SkillResolve` (skill,
+  defence, scope `target`, `hide` or `search`, `trainedOnly`, `sizeRule`), the `dash` and `rally` hooks, and
+  `combatOnly`. The `attack` cost is paid exactly as `action` (one attack per Attack action at levels 1–3); an
+  attacks-per-action counter is carried to M1-16.
+- The skill contest (plan call 3) runs through the shared ability pipeline. Success counts as landed, failure as not
+  landed. It opens no reaction window (it is neither an attack roll nor a save) and raises `SkillContested`, which
+  raises no rule event. A failed or successful contest of scope `target` on a unit of another faction is harmful, so it
+  ends the user's Hidden; Hide and Search never are. Frighten's repeat rule: a source already in the target's
+  `FrightenedBy` rolls with disadvantage, folded once with the other sources (D-15), so with an advantage source too it
+  rolls Normal. The save-advantage half of the repeat rule and boss Frighten persistence across fights are M1-24's.
+  Built calls: `CombatDraw.D20` returns the roll **and** the next state (a bare roll would lose the stream advance), and
+  `SkillSetup` takes a nullable `against` (Hide rolls against no unit).
+- The out-of-combat guarantee (RR11 6.3): every contest d20 (`Contests.Attack`, `Contests.Draw` and the ability draw)
+  goes through `CombatDraw.D20`, which throws when no fight is on. Out of combat, every Dash, Dodge, drop prone, Hide,
+  Search and Rally, and a Shove or grapple on an ally, is refused `NotInCombat` at no cost; a Frighten on an ally is
+  `InvalidTarget`. A Shove, grapple or Frighten on a foe opens the fight, and its contest draws after `CombatStarted`.
+  Escape and Release are refused `NotInCombat` out of combat.
+- Refusals (plan call 4), in order after `NotInCombat`: `TargetTooLarge` (more than one size larger), `Untrained`,
+  `AlreadyGrappling`, `AlreadyGrappled` (both for the grapple action only), `SeenByEnemy`, `AlreadyHidden`,
+  `AlreadyProne`, `AlreadyRallied`, `NothingToCure`; `NotGrappled` and `NotGrappling` for Escape and Release. Every
+  `CommandError` but the protocol errors (`DecisionPending`, `NoDecisionPending`, `WrongDecision`, `RunEnded`) now has a
+  greyed row and string, the twelve older ones included.
+- The actions (plan call 5): `act.dash`, `act.dodge`, `act.drop_prone`, `act.shove`, `act.shove_prone`, `act.grapple`,
+  `act.hide`, `act.search`, `act.frighten` and `act.rally`, all at-will and `combatOnly`. Dash adds the current speed at
+  the Dash to granted movement. Shove and grapple target any faction; Frighten foes only; Rally the user or an ally.
+  No unit is granted them yet: heroes in M1-19, monsters in M1-22.
+- **Rally's range (lead's call in plan call 5, flagged for the owner):** 6 squares with line of sight, mirroring Frighten. No design
+  gives Rally a range.
+- **Names (flagged for the owner):** "Drop prone" (`act.drop_prone`) and "Shove prone" (`act.shove_prone`) have no
+  approved entry in `content/naming/name_list.json`. Their `en.json` strings are placeholders until the owner approves
+  names; none was added to the name list.
+- Escape and Release (plan call 7) are commands, `EscapeCommand` (log type `escape`, field `skill`: Athletics or
+  Acrobatics) and `ReleaseCommand` (`release`). Escape takes the action and rolls against 10 + the holder's Fortitude.
+  On a success it raises `GrappleEscaped` and, if the unit is Prone, `UnitStood(Free)`; the ends of Grappled, Grappling
+  (through its link) and Prone come after them, through the trigger dispatcher. Movement used is unchanged, so movement
+  left becomes speed minus movement used. It never applies the `escape` cure. Release is free and ends both halves.
+  Neither is raisable inside a suspended use, so the held-event set is not widened and the M1-13 carry is closed.
+  Built call: the RR10 test "the grant counts again after Escape" Dashes before the grab, not while Grappled, since a
+  Dash at speed 0 grants 0 (D-18) and Escape needs the action.
+- **Escape does not end Hidden (flagged for the owner).** Escape is a dedicated command, not an ability use, so its
+  contest against the holder does not end the escaper's Hidden, though a `target` contest against a foe does for an
+  ability. Rule on whether it should.
+- Hide with no living enemy rolls against 0 (unreachable in a fight, which needs an enemy; no named error). Search
+  shows no chance in the preview: the preview has no target rows, and a chance would leak the hidden units it rolls
+  against.
+- Dodging (`untilSourceTurnStart`) is a window, not `combatOnly`: out of combat it ends at the next tick, so a fight
+  won during a Dodge leaves it for one tick.
+- Versions: rules version 8 ("M1-14a universal and skill actions: self targets, skill contests, the attack cost, Escape
+  and Release") and save version 12 ("unit size, the Frighten repeat set and the Rally record"). The content hashes were
+  regenerated with the action records and with the greyed rows.
+
 ### CO 20.1 on the M1 data
 
 M1-13a plan call 14 (owner ruling 3 of 2026-12-03): every CO 20.1 bullet is a load refusal, a static check that passes on
@@ -432,4 +515,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-14, once M1-13b (in review) is merged.
+**Next step to start:** M1-14b (threatened zones, opportunity attacks, Disengage), once M1-14a (in review) is merged.

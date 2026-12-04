@@ -598,7 +598,7 @@ morale states (Emboldened, Demoralised, Routed, Cowed; enemies design
 |---|---|---|
 | `heal` | Any hit point gain | Bleeding, Condemned |
 | `treat` | **Medicine Treat (change C4):** an action, adjacent. One Medicine roll is compared with each curable instance's recorded difficulty, and every instance the roll meets ends. The action is spent either way. | Every `poison` condition, Bleeding, Withered, Hobbled, Condemned, Calcifying at stages 1–2; Diseased and Scarred during a rest, except a `treatProof` Scarred (change CN-14, DH-16) |
-| `rally` | Rally: a bonus action, once per ally per fight **(settled)** | The `fear` tag |
+| `rally` | Rally: a bonus action, once per unit per fight, and a unit may Rally itself **(settled; "once per unit" agreed 2026-12-04, roadmap D-16, M1-14a owner ruling 2)** | The `fear` tag |
 | `escape` | An action: Athletics or Acrobatics against 10 + the holder's Fortitude, or against the binding's difficulty | Grappled, Restrained, Tangled, Engulfed |
 | `stand` | Half the current effective speed, minimum 1 (6.7). **At speed 0, or when movement left is less than the stand cost, standing costs the action** **(agreed 2026-11-27, roadmap D-18; M1-10 rulings 2.3)**. | Prone |
 | `shakeOff` | Half speed (the action at speed 0). One use ends every shake-off condition on the unit. | Burning, Smouldering, Corroded (rinse), Oiled (wipe), Mired |
@@ -1815,7 +1815,10 @@ model and the step 7 re-check, so that the whole pipeline is proven in M1
       Arcanist design 9.1)**.
   - Interactions: Unfocused and Shaken give disadvantage on its checks.
 - **Grappling** — holder state · **M1**
-  - Effect: linked to one Grappled unit. It can drag it: each square
+  - Effect: linked to one Grappled unit; a holder holds one grapple at a
+    time: a second grapple is refused, and a grab from a unit that already
+    grapples is resisted **(agreed 2026-12-04, M1-14a owner ruling 5;
+    multi-grabs are Later)**. It can drag it: each square
     costs double movement (a cost multiplier, 6.7), and the held unit
     follows into the square it left. A drag is forced movement (10.1) and,
     in M1, stops before hazards. Release is free. Willing or downed allies
@@ -2092,7 +2095,8 @@ model and the step 7 re-check, so that the whole pipeline is proven in M1
 - **Grappled** — major · **M1**
   - Effect: speed 0; disadvantage on attacks against anyone but the holder;
     only the holder can drag it.
-  - Intensity: binary, one holder.
+  - Intensity: binary, one holder; each holder holds one grapple (see
+    Grappling).
   - Duration: trigger (self-ended, no cap, 5.3), combatOnly, sourceTied.
     Ends on:
     - Escape (action, Athletics or Acrobatics against 10 + the holder's
@@ -2580,7 +2584,7 @@ model and the step 7 re-check, so that the whole pipeline is proven in M1
   - Sources: Rally's "steady" option **(settled, stat model 7.1)**; enemy
     leader rallies (cooldown) **(change CN-16)**.
   - Interactions: Deafened units cannot be Rallied. An enemy leader's
-    Rally includes itself and keeps the once-per-ally-per-fight limit; a
+    Rally includes itself and keeps the once-per-unit-per-fight limit; a
     Frightened leader cannot Rally (enemies design 14.4).
 - **Emboldened** — beneficial, morale state · **M2**
   - Effect: while within 2 squares of its living leader, for members of

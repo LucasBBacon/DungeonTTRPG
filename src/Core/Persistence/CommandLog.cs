@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json.Serialization;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Stats;
 
 namespace Dungeon.Core;
 
@@ -25,6 +26,8 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string UseAbilityType = "useAbility";
     private const string SetReactionPolicyType = "setReactionPolicy";
     private const string StandType = "stand";
+    private const string EscapeType = "escape";
+    private const string ReleaseType = "release";
 
     public string Save()
     {
@@ -81,6 +84,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         },
         EndTurnCommand e => new CommandDto { Type = EndTurnType, Unit = e.Unit.Value },
         StandCommand st => new CommandDto { Type = StandType, Unit = st.Unit.Value },
+        // Written by name, an undefined skill would give a log that Load refuses.
+        EscapeCommand x when !Enum.IsDefined(x.Skill) =>
+            throw new InvalidOperationException($"Cannot save an escape with undefined skill {(int)x.Skill}."),
+        EscapeCommand x => new CommandDto { Type = EscapeType, Unit = x.Unit.Value, Skill = x.Skill.ToString() },
+        ReleaseCommand rl => new CommandDto { Type = ReleaseType, Unit = rl.Unit.Value },
         UseAbilityCommand u => UseDto(u),
         SetReactionPolicyCommand p when p.AbilityId is null =>
             throw new InvalidOperationException("Cannot save a reaction policy with no ability id."),
@@ -97,7 +105,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         _ => throw new NotSupportedException($"Unsupported command type {command.GetType().Name}."),
     };
 
-    // A use's target is written as exactly one of targets (units), point or dir (an aim).
+    // A use's target is written as exactly one of targets (units), point, dir (an aim) or "self": true (M1-14a plan call 2).
     private static CommandDto UseDto(UseAbilityCommand u)
     {
         if (u.AbilityId is null)
@@ -117,6 +125,9 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             case AimTarget aim when Enum.IsDefined(aim.Aim):
                 dto.Dir = aim.Aim.ToString();
                 break;
+            case SelfTarget:
+                dto.Self = true;
+                break;
             default:
                 throw new InvalidOperationException("Cannot save an ability use whose target cannot be read back.");
         }
@@ -127,7 +138,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private static Command FromDto(CommandDto c)
     {
         string type = PersistenceJson.Need(c.Type, "command type");
-        if (type != UseAbilityType && (c.Targets is not null || c.Point is not null))
+        if (type != UseAbilityType && (c.Targets is not null || c.Point is not null || c.Self is not null))
         {
             throw new SnapshotFormatException($"Invalid save: a {type} command carries ability-use fields.");
         }
@@ -145,6 +156,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         if (type != MoveType && c.Drag is not null)
         {
             throw new SnapshotFormatException($"Invalid save: a {type} command carries a drag flag.");
+        }
+
+        if (type != EscapeType && c.Skill is not null)
+        {
+            throw new SnapshotFormatException($"Invalid save: a {type} command carries a skill.");
         }
 
         switch (type)
@@ -186,6 +202,24 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
 
                 return new StandCommand(new UnitId(PersistenceJson.Need(c.Unit, "stand unit")));
 
+            case EscapeType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: an escape command carries move or answer fields.");
+                }
+
+                return new EscapeCommand(
+                    new UnitId(PersistenceJson.Need(c.Unit, "escape unit")),
+                    PersistenceJson.ParseEnum<Skill>(c.Skill, "escape skill"));
+
+            case ReleaseType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a release command carries move or answer fields.");
+                }
+
+                return new ReleaseCommand(new UnitId(PersistenceJson.Need(c.Unit, "release unit")));
+
             case UseAbilityType:
                 return UseFromDto(c);
 
@@ -212,17 +246,24 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new SnapshotFormatException("Invalid save: a useAbility command carries answer fields.");
         }
 
-        int given = (c.Targets is null ? 0 : 1) + (c.Point is null ? 0 : 1) + (c.Dir is null ? 0 : 1);
+        int given = (c.Targets is null ? 0 : 1) + (c.Point is null ? 0 : 1) + (c.Dir is null ? 0 : 1) + (c.Self is null ? 0 : 1);
         if (given != 1)
         {
-            throw new SnapshotFormatException("Invalid save: a useAbility command needs exactly one of targets, point and dir.");
+            throw new SnapshotFormatException("Invalid save: a useAbility command needs exactly one of targets, point, dir and self.");
+        }
+
+        if (c.Self == false)
+        {
+            throw new SnapshotFormatException("Invalid save: a useAbility command's self is written only as true.");
         }
 
         AbilityTarget target = c.Targets is { } targets
             ? new UnitsTarget([.. targets.Select(id => new UnitId(id))])
             : c.Point is { } point
                 ? new PointTarget(new GridPos(PersistenceJson.Need(point.X, "useAbility point x"), PersistenceJson.Need(point.Y, "useAbility point y")))
-                : new AimTarget(PersistenceJson.ParseEnum<Direction>(c.Dir, "useAbility dir"));
+                : c.Self is not null
+                    ? new SelfTarget()
+                    : new AimTarget(PersistenceJson.ParseEnum<Direction>(c.Dir, "useAbility dir"));
         return new UseAbilityCommand(
             new UnitId(PersistenceJson.Need(c.Unit, "useAbility unit")),
             PersistenceJson.Need(c.Ability, "useAbility ability"),
@@ -276,6 +317,16 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         [JsonPropertyName("drag"), JsonPropertyOrder(9)]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? Drag { get; set; }
+
+        // A self use's target (M1-14a plan call 2): written only as true, so other lines are unchanged.
+        [JsonPropertyName("self"), JsonPropertyOrder(10)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? Self { get; set; }
+
+        // An escape's skill (M1-14a plan call 7): written only for an escape, so other lines are unchanged.
+        [JsonPropertyName("skill"), JsonPropertyOrder(11)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Skill { get; set; }
     }
 
     /// <summary>A burst's point.</summary>
