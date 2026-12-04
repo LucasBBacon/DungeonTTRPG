@@ -284,13 +284,13 @@ internal static class Resolution
 
         var unit = s.FindUnit(user)!;
         var b = unit.Budget;
-        var budget = new TurnBudget(
-            checked(b.MovementUsed + charged.MovementUsed),
-            checked(b.ActionsUsed + charged.ActionsUsed),
-            b.BonusUsed || charged.BonusUsed,
-            b.ReactionUsed,
-            b.FreeUsed || charged.FreeUsed,
-            b.CampSpent);
+        var budget = b with
+        {
+            MovementUsed = checked(b.MovementUsed + charged.MovementUsed),
+            ActionsUsed = checked(b.ActionsUsed + charged.ActionsUsed),
+            BonusUsed = b.BonusUsed || charged.BonusUsed,
+            FreeUsed = b.FreeUsed || charged.FreeUsed,
+        };
         s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = budget }) };
 
         if (ability.Pool is not { } use)

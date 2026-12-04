@@ -54,7 +54,8 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// v10 (M1-12b) adds markedHard, the floor and unit rank (<c>effects[].condition.markedHard</c>, <c>floor</c>, and a
+    /// v11 (M1-13b) adds granted movement (budget.movementGranted) and the frame's harmful bit;
+    /// version 10 (M1-12b) added markedHard, the floor and unit rank (<c>effects[].condition.markedHard</c>, <c>floor</c>, and a
     /// unit's <c>rank</c> by name);
     /// version 9 (M1-12a) added held events, the phase clock and condition state (the held events of a suspended use are
     /// <c>resolution.held</c>; the clock is <c>phase</c> and <c>step</c>; an effect's condition part is
@@ -68,7 +69,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 10;
+    public const int CurrentVersion = 11;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -615,6 +616,7 @@ public static class Snapshot
         [JsonPropertyName("reactionUsed"), JsonPropertyOrder(3), JsonRequired] public bool? ReactionUsed { get; set; }
         [JsonPropertyName("freeUsed"), JsonPropertyOrder(4), JsonRequired] public bool? FreeUsed { get; set; }
         [JsonPropertyName("campSpent"), JsonPropertyOrder(5), JsonRequired] public bool? CampSpent { get; set; }
+        [JsonPropertyName("movementGranted"), JsonPropertyOrder(6), JsonRequired] public int? MovementGranted { get; set; }
 
         public static BudgetDto From(TurnBudget b) => new()
         {
@@ -624,6 +626,7 @@ public static class Snapshot
             ReactionUsed = b.ReactionUsed,
             FreeUsed = b.FreeUsed,
             CampSpent = b.CampSpent,
+            MovementGranted = b.MovementGranted,
         };
 
         public TurnBudget ToBudget() => new(
@@ -632,7 +635,8 @@ public static class Snapshot
             PersistenceJson.Need(BonusUsed, "budget bonusUsed"),
             PersistenceJson.Need(ReactionUsed, "budget reactionUsed"),
             PersistenceJson.Need(FreeUsed, "budget freeUsed"),
-            PersistenceJson.Need(CampSpent, "budget campSpent"));
+            PersistenceJson.Need(CampSpent, "budget campSpent"),
+            PersistenceJson.Need(MovementGranted, "budget movementGranted"));
     }
 
     /// <summary>How much of one pool a unit has spent; the list is written in stored (pool id) order.</summary>

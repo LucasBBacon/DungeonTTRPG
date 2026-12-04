@@ -391,16 +391,25 @@ public static class Turns
         Clock.RoundEnd(rules, s);
 
     /// <summary>
-    /// <paramref name="unit"/>'s movement left this turn (plan call 5; D-18, subtract, not rescale: M1-10 rulings
-    /// record 2.1): its folded <c>speed</c> minus its
-    /// <see cref="TurnBudget.MovementUsed"/>, never below 0. Throws <see cref="ArgumentException"/> for an unknown unit.
+    /// <paramref name="unit"/>'s movement left this turn, the one formula (M1-13b plan call 1; D-18, subtract, not
+    /// rescale: M1-10 rulings record 2.1): 0 while its folded <c>speed</c> is 0, whatever it was granted (Grappled
+    /// refuses movement even with granted movement: M1-10 rulings record 6.3); otherwise its speed plus its
+    /// <see cref="TurnBudget.MovementGranted"/> minus its <see cref="TurnBudget.MovementUsed"/>, never below 0. Throws
+    /// <see cref="ArgumentException"/> for an unknown unit.
     /// </summary>
     public static long MovementLeft(RulesContext rules, GameState s, UnitId unit)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         var holder = s.FindUnit(unit) ?? throw new ArgumentException($"Unknown unit {unit.Value}.", nameof(unit));
-        return Math.Max(0, checked(Effects.Number(rules, s, unit, "speed") - holder.Budget.MovementUsed));
+        long speed = Effects.Number(rules, s, unit, "speed");
+        if (speed == 0)
+        {
+            return 0;
+        }
+
+        var budget = holder.Budget;
+        return Math.Max(0, checked(speed + budget.MovementGranted - budget.MovementUsed));
     }
 
     // The combat state of a turn some unit holds: in combat, not ended, not vacated, not held before round 1.

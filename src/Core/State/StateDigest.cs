@@ -132,13 +132,14 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(6);
+            w.BeginRecord(7);
             w.Int32(0, b.MovementUsed);
             w.Int32(1, b.ActionsUsed);
             w.Bool(2, b.BonusUsed);
             w.Bool(3, b.ReactionUsed);
             w.Bool(4, b.FreeUsed);
             w.Bool(5, b.CampSpent);
+            w.Int32(6, b.MovementGranted);
             w.EndRecord();
         }
     }
