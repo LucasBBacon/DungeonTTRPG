@@ -702,7 +702,8 @@ public static class Engine
             return CommandError.MovementDenied;
         }
 
-        if (CoreConditions.StepTowardFear(rules, state, unit, unit.Pos.Step(move.Dir)))
+        var to = unit.Pos.Step(move.Dir);
+        if (CoreConditions.StepTowardFear(rules, state, unit, to))
         {
             return CommandError.MovingTowardFear;
         }
@@ -718,7 +719,7 @@ public static class Engine
 
         if (state.Combat is not null)
         {
-            if (Turns.MovementLeft(rules, state, unit.Id) < Turns.StepCost(rules, state, unit.Id, unit.Pos.Step(move.Dir), move.Drag))
+            if (Turns.MovementLeft(rules, state, unit.Id) < Turns.StepCost(rules, state, unit.Id, to, move.Drag))
             {
                 return CommandError.NoMovementLeft;
             }
