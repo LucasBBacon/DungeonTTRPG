@@ -43,7 +43,10 @@ internal static class Resolution
     /// <see cref="SaveRolled"/>, and on a failure the damage; a target holding <c>autoFail.&lt;save&gt;</c> draws nothing,
     /// opens no window and fails, <see cref="SaveAutoFailed"/> in place of <see cref="SaveRolled"/>: M1-13a plan call 5); a fired reaction raises <see cref="ReactionTaken"/>
     /// before the roll's event (<see cref="Reactions.Window"/>); or with no <c>resolve</c> the damage alone; the damage is
-    /// <see cref="DamageRolled"/> then <see cref="Harm.Deal"/>'s events, and the ability's effects follow on a target
+    /// <see cref="DamageRolled"/> then <see cref="Harm.Deal"/>'s events; on a target that still stands the ability's forced
+    /// movement follows, from the user's square then (<see cref="ForcedMovement.Resolve"/>: <see cref="UnitMoved"/> per
+    /// square, the separation check, <see cref="ForcedMoved"/>, and on a collision <see cref="Collided"/> and its damage;
+    /// M1-13b plan call 8; never on a passed save), and the ability's effects follow on a target
     /// that still stands, from the user: a plain effect is applied (<see cref="EffectApplied"/>), and a condition goes
     /// through the CO 9.2 pipeline (<see cref="Conditions.Apply"/>, M1-12b plan call 9) with one damage event per use and
     /// target, recording the save DC for a save and the user's <c>abilityDifficulty</c> otherwise (plan call 8); the
@@ -81,7 +84,7 @@ internal static class Resolution
         long difficulty = Difficulty(rules, s, user, ability);
         events.Add(new TargetsLocked(user, locked));
 
-        s = Targets(rules, s, new InFlight(user, ability, target, locked, difficulty), 0, events, before, []);
+        s = Targets(rules, s, new InFlight(user, ability, target, locked, difficulty, Harmful: false), 0, events, before, []);
         return (events.ToImmutable(), s);
     }
 
@@ -133,8 +136,9 @@ internal static class Resolution
             throw new InvalidOperationException($"The asked candidate \"{frame.Candidate}\" is not a {frame.Window} reaction.");
         }
 
-        // The Hidden end (M1-13a plan call 9) judges the use on what is reachable of it: the frame's held events (the
-        // dispatchable ones the suspending command(s) raised) and this command's; factions on the state as resumed.
+        // The Hidden end (M1-13a plan call 9) judges the use on what is reachable of it: the frame's Harmful bit (harm
+        // before the suspension, M1-13b plan call 10), the frame's held events (the dispatchable ones the suspending
+        // command(s) raised) and this command's; factions on the state as resumed.
         var before = s;
         var prior = frame.Held.IsDefault ? ImmutableArray<GameEvent>.Empty : frame.Held;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
@@ -163,7 +167,7 @@ internal static class Resolution
             (setup, s) = (next, after);
         }
 
-        var use = new InFlight(frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0);
+        var use = new InFlight(frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0, frame.Harmful);
         s = Decide(rules, s, use, reactor, setup, frame.Roll, events);
         if (s.Ended is null)
         {
@@ -174,7 +178,10 @@ internal static class Resolution
     }
 
     // One use in flight: who, what, aimed where, the locked targets and the save DC captured at the lock (0 for none).
-    private sealed record InFlight(UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty);
+    // Harmful is carried from an earlier suspension of the use (M1-13b plan call 10): false from Use, the frame's bit
+    // from Continue.
+    private sealed record InFlight(
+        UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful);
 
     // The locked targets from `from` on, then AbilityResolved and the Hidden end (EndHidden); stops at a suspension or a
     // run end. `before` is the state the use's factions are judged on, `prior` the use's events raised before `events`.
@@ -196,6 +203,12 @@ internal static class Resolution
             }
 
             s = ResolveTarget(rules, s, use, i, events);
+            if (s.Resolution is { } frame && s.Ended is null)
+            {
+                // Suspended (M1-13b plan call 10): the frame remembers whether the use was harmful so far.
+                return s with { Resolution = frame with { Harmful = use.Harmful || IsHarmful(rules, before, use.User, [.. prior, .. events]) } };
+            }
+
             if (s.Ended is not null || s.Resolution is not null)
             {
                 return s;
@@ -203,21 +216,22 @@ internal static class Resolution
         }
 
         events.Add(new AbilityResolved(use.User, use.Ability.Id));
-        return EndHidden(rules, s, use.User, before, [.. prior, .. events], events);
+        return EndHidden(rules, s, use.User, use.Harmful, before, [.. prior, .. events], events);
     }
 
     /// <summary>
-    /// M1-13a plan call 9 (owner ruling 4): after <see cref="AbilityResolved"/>, a harmful use (<see cref="IsHarmful"/>
-    /// on <paramref name="useEvents"/>, factions judged on <paramref name="before"/>) ends the user's Hidden
+    /// M1-13a plan call 9 (owner ruling 4): after <see cref="AbilityResolved"/>, a harmful use (<paramref name="carried"/>
+    /// from a suspension, M1-13b plan call 10, or <see cref="IsHarmful"/> on <paramref name="useEvents"/>, factions
+    /// judged on <paramref name="before"/>) ends the user's Hidden
     /// (<c>cond.hidden</c>) with <see cref="Dungeon.Core.Conditions.ConditionEndReason.Ended"/>, in seq order
     /// (<see cref="Conditions.EndHidden"/>). The use's attack has already had Hidden's advantage. Reactions and triggers
     /// dispatched after the use are not part of it.
     /// </summary>
     private static GameState EndHidden(
-        RulesContext rules, GameState s, UnitId user, GameState before, ImmutableArray<GameEvent> useEvents,
+        RulesContext rules, GameState s, UnitId user, bool carried, GameState before, ImmutableArray<GameEvent> useEvents,
         ImmutableArray<GameEvent>.Builder events)
     {
-        if (s.FindUnit(user) is null || !Conditions.HoldsHidden(s, user) || !IsHarmful(rules, before, user, useEvents))
+        if (s.FindUnit(user) is null || !Conditions.HoldsHidden(s, user) || !(carried || IsHarmful(rules, before, user, useEvents)))
         {
             return s;
         }
@@ -284,13 +298,13 @@ internal static class Resolution
 
         var unit = s.FindUnit(user)!;
         var b = unit.Budget;
-        var budget = new TurnBudget(
-            checked(b.MovementUsed + charged.MovementUsed),
-            checked(b.ActionsUsed + charged.ActionsUsed),
-            b.BonusUsed || charged.BonusUsed,
-            b.ReactionUsed,
-            b.FreeUsed || charged.FreeUsed,
-            b.CampSpent);
+        var budget = b with
+        {
+            MovementUsed = checked(b.MovementUsed + charged.MovementUsed),
+            ActionsUsed = checked(b.ActionsUsed + charged.ActionsUsed),
+            BonusUsed = b.BonusUsed || charged.BonusUsed,
+            FreeUsed = b.FreeUsed || charged.FreeUsed,
+        };
         s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = budget }) };
 
         if (ability.Pool is not { } use)
@@ -343,7 +357,7 @@ internal static class Resolution
             if (ask is not null)
             {
                 long? difficulty = ability.Resolve is SaveResolve ? use.Difficulty : null;
-                var frame = new AbilityFrame(use.User, ability.Id, use.Target, use.Locked, index, trigger, setup, roll, ask, difficulty, []);
+                var frame = new AbilityFrame(use.User, ability.Id, use.Target, use.Locked, index, trigger, setup, roll, ask, difficulty, [], Harmful: false);
                 return Suspend(s, frame, events);
             }
 
@@ -397,7 +411,20 @@ internal static class Resolution
         }
     }
 
-    // The damage (a crit doubling the dice), then the ability's effects on a target that still stands.
+    /// <summary>
+    /// The plan of <paramref name="ability"/>'s forced move of <paramref name="target"/> on <paramref name="s"/> (M1-13b
+    /// plan calls 7 and 8): caused by <paramref name="user"/>, from the user's square as it stands
+    /// (<see cref="ForcedMovement.Plan"/>). Null when the ability has no forced movement or the user is gone. Pure.
+    /// <see cref="Land"/> resolves it, and the opener rule reads the units it would strike (<see cref="AbilityUse.Opens"/>).
+    /// </summary>
+    internal static ForcedPlan? ForcedPlanOf(
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId target) =>
+        ability.ForcedMovement.IsEmpty || s.FindUnit(user) is not { } holder
+            ? null
+            : ForcedMovement.Plan(rules, s, user, holder.Pos, target, ability.ForcedMovement);
+
+    // The damage (a crit doubling the dice), then the forced movement (M1-13b plan call 8), then the ability's effects on
+    // a target that still stands.
     private static GameState Land(
         RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events)
     {
@@ -408,6 +435,18 @@ internal static class Resolution
             events.Add(new DamageRolled(target, damage));
             var (harm, next) = Harm.Deal(rules, rolled, target, damage);
             events.AddRange(harm.Events);
+            s = next;
+            if (s.Ended is not null || s.FindUnit(target) is null)
+            {
+                return s;
+            }
+        }
+
+        // M1-13b plan call 8: the forced movement, from the user's square now, before the effects.
+        if (ForcedPlanOf(rules, s, use.User, ability, target) is { } plan)
+        {
+            var (moved, next) = ForcedMovement.Resolve(rules, s, plan);
+            events.AddRange(moved);
             s = next;
             if (s.Ended is not null || s.FindUnit(target) is null)
             {
@@ -479,7 +518,8 @@ internal static class Resolution
     /// <summary>
     /// Whether a use was harmful (M1-13a plan call 8), decided from its own <paramref name="useEvents"/>, not from a state:
     /// an <see cref="AttackRolled"/> by the user, a <see cref="SaveRolled"/>, a <see cref="SaveAutoFailed"/> or a
-    /// <see cref="DamageDealt"/> against a unit of another faction from <paramref name="user"/>, or a
+    /// <see cref="DamageDealt"/> against a unit of another faction from <paramref name="user"/>, a <see cref="ForcedMoved"/>
+    /// the user caused against one (M1-13b plan call 8), or a
     /// <see cref="ConditionApplied"/> or <see cref="ConditionResisted"/> (an attempted application) of a harmful record
     /// from the user on one. A use with no <c>resolve</c> rolls nothing, so its damage and its attempted conditions
     /// count (lead's ruling, Task 4 review).
@@ -505,6 +545,7 @@ internal static class Resolution
                 SaveRolled r => r.Target,
                 SaveAutoFailed f => f.Unit,
                 DamageDealt d => d.Target,
+                ForcedMoved f when f.Causer == user => f.Moved,
                 ConditionApplied c when c.Source.Unit == user && IsHarmfulRecord(rules, c.ConditionId) => c.Holder,
                 ConditionResisted c when c.Source.Unit == user && IsHarmfulRecord(rules, c.ConditionId) => c.Holder,
                 _ => null,

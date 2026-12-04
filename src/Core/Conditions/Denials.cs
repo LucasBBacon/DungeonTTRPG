@@ -98,6 +98,24 @@ public static partial class Conditions
     /// <summary>Prone's fixed id (CO 18): with Grappled in one ability, the ability is limited (CO 18.4; M1-13a plan call 8).</summary>
     public const string ProneId = "cond.prone";
 
+    /// <summary>
+    /// Whether <paramref name="unit"/> holds a Prone condition instance (<see cref="ProneId"/>): Stand is refused
+    /// <see cref="CommandError.NotProne"/> without one (M1-13b plan call 4).
+    /// </summary>
+    internal static bool HoldsProne(GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        foreach (var e in s.Effects)
+        {
+            if (e.Holder == unit && e.Condition is not null && string.Equals(e.EffectId, ProneId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Grappling's fixed id (CO 18): named only in Grappled's <c>onApply</c> (plan call 7), linked to it.</summary>
     public const string GrapplingId = "cond.grappling";
 
@@ -109,6 +127,12 @@ public static partial class Conditions
 
     /// <summary>The flag that refuses the holder's own moves (plan call 5; <see cref="CommandError.MovementDenied"/>).</summary>
     public const string NoOwnMovementFlag = "noOwnMovement";
+
+    /// <summary>
+    /// The flag that makes each of the holder's steps a crawl, costing 2 movement (Prone; M1-13b plan call 2;
+    /// <see cref="Dungeon.Core.Combat.Turns.StepCost"/>).
+    /// </summary>
+    public const string CrawlingFlag = "crawling";
 
     /// <summary>The prefix of the auto-fail flags, <c>autoFail.&lt;save&gt;</c> (plan call 5).</summary>
     public const string AutoFailPrefix = "autoFail.";
@@ -166,11 +190,12 @@ public static partial class Conditions
     }
 
     /// <summary>
-    /// The separation check (plan call 7), run after every <see cref="UnitMoved"/>: each <see cref="GrappledId"/>
-    /// instance, in seq order, whose holder and source unit are both in the state and more than 1 square apart
-    /// (Chebyshev) ends with <see cref="ConditionEndReason.Separated"/> through <see cref="End(RulesContext, GameState, long, ConditionEndReason)"/>;
-    /// its linked Grappling follows through the sustained cascade. A gone source is <c>sourceTied</c>'s, not this
-    /// check's. It does not dispatch.
+    /// The separation check (plan call 7), run once per move: after a step (and, for a drag, after the held unit's
+    /// follow; M1-13b plan call 5), and after a whole forced move, not per square (M1-13b plan call 8). Each
+    /// <see cref="GrappledId"/> instance, in seq order, whose holder and source unit are both in the state and more than 1
+    /// square apart (Chebyshev) ends with <see cref="ConditionEndReason.Separated"/> through
+    /// <see cref="End(RulesContext, GameState, long, ConditionEndReason)"/>; its linked Grappling follows through the
+    /// sustained cascade. A gone source is <c>sourceTied</c>'s, not this check's. It does not dispatch.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) CheckSeparation(RulesContext rules, GameState s)
     {

@@ -168,9 +168,11 @@ public class ConditionVocabularyTests
             Assert.Contains(flag, Flags.Core);
         }
 
-        Assert.Equal(36, Flags.Core.Length);
+        Assert.Equal(37, Flags.Core.Length);
         Assert.Equal(Flags.Core.OrderBy(f => f, StringComparer.Ordinal).ToArray(), Flags.Core.ToArray());
-        string[] expected = [.. added, .. Dungeon.Core.Damage.DamageIds.LadderFlags];
+        // M1-13b plan call 2: Prone's crawling flag.
+        Assert.Contains(Conditions.CrawlingFlag, Flags.Core);
+        string[] expected = [.. added, Conditions.CrawlingFlag, .. Dungeon.Core.Damage.DamageIds.LadderFlags];
         Assert.Equal<string>(expected.OrderBy(f => f, StringComparer.Ordinal), Flags.Core.AsEnumerable());
 
         Assert.Equal<string>(
@@ -181,7 +183,7 @@ public class ConditionVocabularyTests
             RuleEvents.Core.Select(e => e.Id).ToArray());
         var stood = RuleEvents.Core.Single(e => e.Id == "unitStood");
         Assert.Equal(typeof(UnitStood), stood.EventType);
-        Assert.Equal(E3, stood.Subject(new UnitStood(E3)));
+        Assert.Equal(E3, stood.Subject(new UnitStood(E3, StandRoute.Movement)));
         var escaped = RuleEvents.Core.Single(e => e.Id == "grappleEscaped");
         Assert.Equal(typeof(GrappleEscaped), escaped.EventType);
         Assert.Equal(E3, escaped.Subject(new GrappleEscaped(E3, P1)));

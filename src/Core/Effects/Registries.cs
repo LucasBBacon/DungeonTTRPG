@@ -113,18 +113,19 @@ public static class Flags
     public static ImmutableArray<string> Targets { get; } = ["unit"];
 
     /// <summary>
-    /// The M1-13a flags, ordinal (plan call 1): <c>autoFail.fortitude</c>, <c>autoFail.reflex</c> and
+    /// The condition flags, ordinal: M1-13a's six (plan call 1): <c>autoFail.fortitude</c>, <c>autoFail.reflex</c> and
     /// <c>autoFail.will</c> (the save fails without a roll; Stunned's Reflex), <c>incapacitated</c> (CO 18's derived
-    /// flag), <c>noOwnMovement</c> (own movement 0; forced movement still moves it) and <c>noReaction</c>. Registered
-    /// here; later M1-13a tasks read them.
+    /// flag), <c>noOwnMovement</c> (own movement 0; forced movement still moves it) and <c>noReaction</c>; and M1-13b's
+    /// <c>crawling</c> (Prone's per-step cost; M1-13b plan call 2). Seven in all.
     /// </summary>
     public static ImmutableArray<string> ConditionFlagNames { get; } =
-        ["autoFail.fortitude", "autoFail.reflex", "autoFail.will", "incapacitated", "noOwnMovement", "noReaction"];
+        ["autoFail.fortitude", "autoFail.reflex", "autoFail.will", "crawling", "incapacitated", "noOwnMovement", "noReaction"];
 
     /// <summary>
     /// The flag names, ordinal: the 30 M1-09 ladder flags (<see cref="Dungeon.Core.Damage.DamageIds.LadderFlags"/>:
     /// <c>resistant.&lt;type&gt;</c>, <c>weak.&lt;type&gt;</c> and <c>immune.&lt;type&gt;</c> per damage type; M1-09
-    /// plan call 6) and the six M1-13a incapacitation and denial flags (<see cref="ConditionFlagNames"/>; plan call 1).
+    /// plan call 6) and the seven condition flags (<see cref="ConditionFlagNames"/>: M1-13a's six incapacitation and
+    /// denial flags, plan call 1, and M1-13b's <c>crawling</c>, M1-13b plan call 2).
     /// The other steps that read a flag (M1-14 Dodge and Hide, M1-17 Raise) add their rows; tests pass their own table.
     /// The context sorts them.
     /// </summary>
@@ -181,7 +182,7 @@ public static class RuleEvents
     /// triggers answer it; plan call 14); <c>unitMoved</c>, raised by
     /// <see cref="UnitMoved"/> (a unit finished a move; the subject is that unit); <c>grappleEscaped</c> and
     /// <c>unitStood</c>, raised by <see cref="GrappleEscaped"/> and <see cref="UnitStood"/> (the subject is the unit that
-    /// escaped or stood; M1-13a plan call 1: registered now, raised by M1-14 and M1-13b). <c>docs/effects-vocabulary.md</c>
+    /// escaped or stood; M1-13a plan call 1: registered then; <see cref="UnitStood"/> is raised by Stand, M1-13b plan call 4, and <see cref="GrappleEscaped"/> by M1-14). <c>docs/effects-vocabulary.md</c>
     /// section 6 keeps the same table.
     /// </summary>
     public static ImmutableArray<RuleEvent> Core { get; } =

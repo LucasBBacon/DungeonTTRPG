@@ -14,9 +14,10 @@ public sealed record UnitMoved(UnitId Unit, GridPos From, GridPos To) : GameEven
 
 /// <summary>
 /// Out of combat, <paramref name="Unit"/>'s move was refused by a condition denial (<paramref name="Reason"/>:
-/// <see cref="CommandError.MovementDenied"/> or <see cref="CommandError.MovingTowardFear"/>), so the tick passed as a
-/// wait and the unit stayed where it was (M1-13a final-review ruling F1). Emitted at the tick's step phase, in place of
-/// <see cref="UnitMoved"/>. It raises no rule event.
+/// <see cref="CommandError.MovementDenied"/>, <see cref="CommandError.MovingTowardFear"/> or, at speed 0,
+/// <see cref="CommandError.NoMovementLeft"/>), so the tick passed as a wait and the unit stayed where it was (M1-13a
+/// final-review ruling F1). Emitted at the tick's step phase, in place of <see cref="UnitMoved"/>. It raises no rule
+/// event.
 /// </summary>
 public sealed record MoveDenied(UnitId Unit, CommandError Reason) : GameEvent;
 
@@ -140,10 +141,24 @@ public sealed record ConditionEnded(long Seq, string ConditionId, UnitId Holder,
 public sealed record TurnStartLost(UnitId Unit, int ThisFight) : GameEvent;
 
 /// <summary>
-/// <paramref name="Unit"/> stood up from prone (M1-13a plan call 1). It raises the rule event <c>unitStood</c>, whose
-/// subject is the unit that stood. Registered in M1-13a; nothing raises it until Stand (M1-13b).
+/// <paramref name="Unit"/> stood up from prone (M1-13a plan call 1), by <paramref name="Route"/> (M1-13b plan call 4). It
+/// raises the rule event <c>unitStood</c>, whose subject is the unit that stood; Prone's <c>trigger</c> term then ends it.
+/// Raised by <see cref="StandCommand"/>.
 /// </summary>
-public sealed record UnitStood(UnitId Unit) : GameEvent;
+public sealed record UnitStood(UnitId Unit, StandRoute Route) : GameEvent;
+
+/// <summary>How a stand was paid (M1-13b plan call 4; D-18).</summary>
+public enum StandRoute
+{
+    /// <summary>In movement (its stand cost), or out of combat, where a stand costs nothing.</summary>
+    Movement,
+
+    /// <summary>By the action, with movement left below the stand cost (the stand gap); movement is unchanged.</summary>
+    Action,
+
+    /// <summary>Free: reserved for M1-14's Escape.</summary>
+    Free,
+}
 
 /// <summary>
 /// <paramref name="Unit"/> escaped the grapple <paramref name="Grappler"/> held on it (M1-13a plan call 1). It raises the
@@ -212,3 +227,23 @@ public enum ConditionResistReason
     /// <summary>Reserved: a trinket property (M1-17).</summary>
     TrinketProperty,
 }
+
+/// <summary>
+/// <paramref name="Causer"/>'s forced move of <paramref name="Moved"/> (M1-13b plan call 8; CO 10.1): <paramref name="Kind"/>
+/// from <paramref name="From"/> to <paramref name="To"/>, <paramref name="Squares"/> squares entered (each its own
+/// <see cref="UnitMoved"/>, before this event), ended for <paramref name="Stop"/>, <paramref name="ShortReason"/> naming a
+/// <see cref="ForcedStop.StopShort"/>'s reason. For an ability's forced move it is emitted after the separation check;
+/// for a drag, before the move's single separation check. It raises no rule event.
+/// </summary>
+public sealed record ForcedMoved(
+    UnitId Causer, UnitId Moved, ForcedKind Kind, GridPos From, GridPos To, int Squares, ForcedStop Stop, StopShortReason? ShortReason)
+    : GameEvent;
+
+/// <summary>
+/// <paramref name="Causer"/>'s forced move of <paramref name="Moved"/> collided (M1-13b plan call 8; CO 10.1; D-09) while
+/// <paramref name="Moved"/> stood on <paramref name="At"/>: with the unit <paramref name="Struck"/> on the blocking square,
+/// or with a wall, a corner or the map edge (null). <paramref name="Amount"/> is the collision value
+/// (<see cref="CollisionNumbers.Flat"/>); the damage follows as its own damage events, not a hit. Emitted once per
+/// collision. It raises no rule event.
+/// </summary>
+public sealed record Collided(UnitId Causer, UnitId Moved, UnitId? Struck, GridPos At, int Amount) : GameEvent;

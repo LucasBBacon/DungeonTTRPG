@@ -22,6 +22,13 @@ public sealed record CombatState(
     /// <see cref="BeforeRound1"/> is set (then no unit holds the turn).
     /// </summary>
     public UnitId CurrentUnit => Order[Current];
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> holds the turn: neither <see cref="TurnVacated"/> nor <see cref="BeforeRound1"/>
+    /// is set, and it is the <see cref="CurrentUnit"/>. A command by any other unit is
+    /// <see cref="CommandError.NotYourTurn"/>.
+    /// </summary>
+    internal bool HoldsTurn(UnitId unit) => !TurnVacated && !BeforeRound1 && CurrentUnit == unit;
 }
 
 /// <summary>Why a run ended (DH 10.1, D-08). Only <see cref="HeroDeath"/> is produced in M1-10.</summary>

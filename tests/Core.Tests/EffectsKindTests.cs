@@ -252,7 +252,7 @@ public class EffectsKindTests
         Assert.Equal<string>(
             Dungeon.Core.Damage.DamageIds.LadderFlags.Concat(Flags.ConditionFlagNames).OrderBy(f => f, StringComparer.Ordinal),
             Flags.Core.AsEnumerable());
-        Assert.Equal(36, Flags.Core.Length);
+        Assert.Equal(37, Flags.Core.Length);
         Assert.Equal("acid", Dungeon.Core.Damage.DamageIds.Of(Dungeon.Core.Damage.DamageType.Acid));
         Assert.Contains("immune.necrotic", Flags.Core);
         Assert.Equal<string>(

@@ -271,13 +271,10 @@ public class HiddenTests
         Assert.True(IsHidden(kept, P1));
     }
 
-    [Fact]
-    public void Known_gap_a_resumed_use_whose_only_harm_was_before_the_suspension_keeps_Hidden()
+    // Hidden P1 cleaves armoured foe 2 (locked first, by id) and then ally 4, who asks on its ward. The miss on foe 2
+    // raises only an AttackRolled, which is not dispatchable, so it is not held: only the frame's Harmful bit carries it.
+    private static GameState CleaveFight()
     {
-        // Pins today's behaviour (deferred to the M1-13b save-version bump: a Harmful bit on AbilityFrame). Hidden P1
-        // cleaves armoured foe 2 (locked first, by id) and then ally 4, who asks on its ward. The miss on foe 2 raises
-        // only an AttackRolled, which is not dispatchable, so it is not held; after the decline the use's own events show
-        // harm to an ally only, and Hidden stays.
         var s = GameState.Create(
             Open,
             [
@@ -289,22 +286,87 @@ public class HiddenTests
             hero: P1);
         var order = ImmutableArray.Create(P1, new UnitId(2), new UnitId(4));
         s = s with { Combat = new CombatState(order, 0, 1), Step = ClockStep.Act, Phase = 5 };
-        s = Hide(With(s, 2, Armoured), P1);
+        return Hide(With(s, 2, Armoured), P1);
+    }
 
-        var asked = Ok(s, Use(P1, Cleave, Units(new UnitId(2), new UnitId(4))));
+    private static UseAbilityCommand CleaveBoth => Use(P1, Cleave, Units(new UnitId(2), new UnitId(4)));
+
+    [Fact]
+    public void A_resumed_use_whose_only_harm_was_before_the_suspension_ends_Hidden()
+    {
+        // M1-13b plan call 10: the suspended frame remembers the use was harmful, so the resumed use ends Hidden although
+        // its held and own events show harm to an ally only.
+        var s = CleaveFight();
+        var asked = Ok(s, CleaveBoth);
         Assert.NotNull(asked.State.Pending);
         var first = Assert.Single(asked.Events.OfType<AttackRolled>());
         Assert.Equal(new UnitId(2), first.Target);
         Assert.False(first.Result.Hit);
         Assert.Empty(asked.State.Resolution!.Held);
+        Assert.True(asked.State.Resolution.Harmful);
+
+        var r = Ok(asked.State, new AnswerDecisionCommand(asked.State.Pending!.Id, Resolution.Decline));
+        Assert.Contains(r.Events, e => e is AbilityResolved);
+        Assert.Contains(r.Events, e => e is ConditionEnded { ConditionId: Conditions.HiddenId });
+        Assert.False(IsHidden(r.State, P1));
+
+        // The same use with no ask (the ally on "never") is caught too: the whole use is one command.
+        var plain = Ok(s with { Units = s.Units.SetItem(2, s.Units[2] with { Reactions = [] }) }, CleaveBoth);
+        Assert.Contains(plain.Events, e => e is ConditionEnded { ConditionId: Conditions.HiddenId });
+    }
+
+    [Fact]
+    public void A_resumed_use_harmless_throughout_keeps_Hidden()
+    {
+        // As CleaveFight, but unit 2 is an ally too: nothing before the suspension was harmful, so the frame says so, and
+        // the resumed use leaves Hidden on.
+        var s = CleaveFight();
+        s = s with { Units = s.Units.SetItem(1, s.Units[1] with { Faction = Faction.Party }) };
+        var asked = Ok(s, CleaveBoth);
+        Assert.NotNull(asked.State.Pending);
+        Assert.False(asked.State.Resolution!.Harmful);
 
         var r = Ok(asked.State, new AnswerDecisionCommand(asked.State.Pending!.Id, Resolution.Decline));
         Assert.Contains(r.Events, e => e is AbilityResolved);
         Assert.DoesNotContain(r.Events, e => e is ConditionEnded { ConditionId: Conditions.HiddenId });
         Assert.True(IsHidden(r.State, P1));
+    }
 
-        // The same use with no ask (the ally on "never") is caught: the whole use is one command.
-        var plain = Ok(s with { Units = s.Units.SetItem(2, s.Units[2] with { Reactions = [] }) }, Use(P1, Cleave, Units(new UnitId(2), new UnitId(4))));
-        Assert.Contains(plain.Events, e => e is ConditionEnded { ConditionId: Conditions.HiddenId });
+    [Fact]
+    public void Harmful_round_trips_and_reaches_the_digest()
+    {
+        var asked = Ok(CleaveFight(), CleaveBoth).State;
+        var frame = asked.Resolution!;
+        Assert.True(frame.Harmful);
+
+        var json = Snapshot.Save(asked);
+        Assert.Contains("\"held\":[],\"harmful\":true}", json);
+        var loaded = Snapshot.Load(json);
+        Assert.True(loaded.Resolution!.Harmful);
+        Assert.Equal(json, Snapshot.Save(loaded));
+        Assert.Equal(StateDigest.Of(asked), StateDigest.Of(loaded));
+
+        var harmless = asked with { Resolution = frame with { Harmful = false } };
+        var harmlessJson = Snapshot.Save(harmless);
+        Assert.Contains("\"held\":[],\"harmful\":false}", harmlessJson);
+        Assert.False(Snapshot.Load(harmlessJson).Resolution!.Harmful);
+        Assert.NotEqual(StateDigest.Of(asked), StateDigest.Of(harmless));
+
+        // Resumed from the loaded save, the use ends Hidden as the live one does.
+        var answer = new AnswerDecisionCommand(asked.Pending!.Id, Resolution.Decline);
+        Assert.Equal(Snapshot.Save(Ok(asked, answer).State), Snapshot.Save(Ok(loaded, answer).State));
+    }
+
+    [Fact]
+    public void A_missing_harmful_is_refused()
+    {
+        var json = Snapshot.Save(Ok(CleaveFight(), CleaveBoth).State);
+        const string harmful = ",\"harmful\":true}";
+        Assert.Contains(harmful, json);
+        foreach (var (why, text) in new[] { ("absent", "}"), ("null", ",\"harmful\":null}") })
+        {
+            var ex = Record.Exception(() => Snapshot.Load(json.Replace(harmful, text)));
+            Assert.True(ex is SnapshotFormatException, $"{why}: {ex?.GetType().Name ?? "loaded"}");
+        }
     }
 }

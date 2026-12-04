@@ -2,6 +2,7 @@ using System;
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
@@ -23,6 +24,7 @@ namespace Dungeon.Core.AbilityModel;
 /// <item><c>effects</c>: each an effect or condition id, or for a condition <c>{condition, value?, duration?, worsen?}</c>
 /// (M1-13a plan call 8) with at least one of the overrides; <c>duration</c> is a non-empty term list and <c>worsen</c> at
 /// least 1. That the id names a condition, the band, the value cap and the limited-only rules are the rules context's.</item>
+/// <item><c>forcedMovement</c>: <c>[{kind: push|pull|shift, squares: 1..3, verbSourced}]</c> (M1-13b plan call 6), non-empty when present, never on a reaction.</item>
 /// <item><c>reaction</c>: <c>{trigger, bonus, policy?: {kind, filter?: "none"}}</c>, present exactly when the kind and the cost are <c>reaction</c>.</item>
 /// </list>
 /// The structural rules are <see cref="AbilityRules"/>, shared with code-built definitions. Pool and effect references
@@ -67,7 +69,8 @@ public sealed class AbilitiesKind : ContentKind
             a.Resolve is null ? null : ReadResolve(file, Member(at, "resolve"), a.Resolve),
             Damage(file, Member(at, "damage"), a.Damage),
             Effects(file, Member(at, "effects"), a.Effects),
-            a.Reaction is null ? null : Reaction(file, Member(at, "reaction"), a.Reaction));
+            a.Reaction is null ? null : Reaction(file, Member(at, "reaction"), a.Reaction),
+            Forced(file, Member(at, "forcedMovement"), a.ForcedMovement));
 
         // The structural rules (reserved kinds and costs, kind/cost/reaction-block agreement, the target's sizes) are
         // shared with code-built definitions, which RulesContext.Create checks the same way.
@@ -263,6 +266,43 @@ public sealed class AbilitiesKind : ContentKind
         return result.MoveToImmutable();
     }
 
+    // forcedMovement (M1-13b plan call 6): absent is empty; a present list is non-empty, and each part has a kind other
+    // than drag, squares 1 to 3 and a verbSourced. The ordering, mixing, sum and reaction rules are AbilityRules'.
+    private static ImmutableArray<ForcedPart> Forced(ContentFile file, string field, ForcedDto?[]? items)
+    {
+        if (items is null)
+        {
+            return ImmutableArray<ForcedPart>.Empty;
+        }
+
+        if (items.Length == 0)
+        {
+            throw Fail(file, field, "the list is empty; leave the field out for no forced movement.");
+        }
+
+        var result = ImmutableArray.CreateBuilder<ForcedPart>(items.Length);
+        for (int j = 0; j < items.Length; j++)
+        {
+            string at = Item(field, j);
+            var p = Need(file, at, items[j]);
+            var kind = ParseLowerEnum<ForcedKind>(file, Member(at, "kind"), p.Kind);
+            if (kind == ForcedKind.Drag)
+            {
+                throw Fail(file, Member(at, "kind"), "\"drag\" is made by the grapple and is not valid in data; the kinds are push, pull and shift.");
+            }
+
+            int squares = Need(file, Member(at, "squares"), p.Squares);
+            if (squares is < 1 or > 3)
+            {
+                throw Fail(file, Member(at, "squares"), "the value is 1 to 3.");
+            }
+
+            result.Add(new ForcedPart(kind, squares, Need(file, Member(at, "verbSourced"), p.VerbSourced)));
+        }
+
+        return result.MoveToImmutable();
+    }
+
     private static ReactionSpec Reaction(ContentFile file, string at, ReactionDto r)
     {
         var trigger = ParseLowerEnum<ReactionTrigger>(file, Member(at, "trigger"), r.Trigger);
@@ -332,6 +372,14 @@ public sealed class AbilitiesKind : ContentKind
         [JsonPropertyName("damage")] public DamageDto?[]? Damage { get; set; }
         [JsonPropertyName("effects")] public EffectDto?[]? Effects { get; set; }
         [JsonPropertyName("reaction")] public ReactionDto? Reaction { get; set; }
+        [JsonPropertyName("forcedMovement")] public ForcedDto?[]? ForcedMovement { get; set; }
+    }
+
+    private sealed class ForcedDto
+    {
+        [JsonPropertyName("kind")] public string? Kind { get; set; }
+        [JsonPropertyName("squares")] public int? Squares { get; set; }
+        [JsonPropertyName("verbSourced")] public bool? VerbSourced { get; set; }
     }
 
     private sealed class PoolDto

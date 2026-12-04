@@ -676,6 +676,11 @@ public sealed record GameState(
             throw new ArgumentException($"{who}has actions used {unit.Budget.ActionsUsed}; it must not be negative.", units);
         }
 
+        if (unit.Budget.MovementGranted < 0)
+        {
+            throw new ArgumentException($"{who}has movement granted {unit.Budget.MovementGranted}; it must not be negative.", units);
+        }
+
         var spent = unit.Spent;
         for (int k = 0; k < spent.Length; k++)
         {
@@ -787,7 +792,7 @@ public sealed record GameState(
 
     /// <summary>
     /// The shape of an opener charge, the part of the load check that needs no unit (M1-11 plan call 6): no negative
-    /// count; no reaction or camp-spend flag; initialised turn pools, sorted by pool id in ordinal order, each pool once,
+    /// count; no reaction or camp-spend flag; no granted movement (M1-13b plan call 12); initialised turn pools, sorted by pool id in ordinal order, each pool once,
     /// each id a content id and each count at least 1. Throws <see cref="ArgumentException"/> naming
     /// <paramref name="param"/>, its message starting with <paramref name="who"/>. <c>Turns.MarkOpener</c> runs the same
     /// check, so a marked state always loads.
@@ -803,6 +808,12 @@ public sealed record GameState(
         if (charged.ReactionUsed || charged.CampSpent)
         {
             throw new ArgumentException($"{who}has an opener charge that sets the reaction or camp-spend flag.", param);
+        }
+
+        if (charged.MovementGranted != 0)
+        {
+            throw new ArgumentException(
+                $"{who}has an opener charge granting {charged.MovementGranted} movement; an opener never grants.", param);
         }
 
         var pools = opener.TurnPools;
@@ -836,11 +847,12 @@ public sealed record GameState(
     }
 
     /// <summary>
-    /// Whether <paramref name="budget"/> includes <paramref name="charged"/>: at least its movement and actions used, and
-    /// every flag it sets.
+    /// Whether <paramref name="budget"/> includes <paramref name="charged"/>: at least its movement and actions used and
+    /// its movement granted, and every flag it sets.
     /// </summary>
     internal static bool Includes(TurnBudget budget, TurnBudget charged) =>
         budget.MovementUsed >= charged.MovementUsed
+        && budget.MovementGranted >= charged.MovementGranted
         && budget.ActionsUsed >= charged.ActionsUsed
         && (!charged.BonusUsed || budget.BonusUsed)
         && (!charged.ReactionUsed || budget.ReactionUsed)
