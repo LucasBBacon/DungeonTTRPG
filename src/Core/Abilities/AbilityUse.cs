@@ -388,7 +388,7 @@ public static partial class AbilityUse
         }
 
         // M1-14a plan call 4: dropping prone (a self use applying cond.prone) by a user that already holds it.
-        if (spec.Shape == TargetShape.Self && HoldsProne(s, user) && AppliesProne(ability))
+        if (spec.Shape == TargetShape.Self && Conditions.Conditions.HoldsProne(s, user) && AppliesProne(ability))
         {
             return CommandError.AlreadyProne;
         }
@@ -437,20 +437,6 @@ public static partial class AbilityUse
         foreach (var effect in ability.Effects.IsDefault ? [] : ability.Effects)
         {
             if (string.Equals(effect.Id, Conditions.Conditions.ProneId, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // Whether the unit holds a cond.prone instance.
-    private static bool HoldsProne(GameState s, UnitId unit)
-    {
-        foreach (var e in s.Effects)
-        {
-            if (e.Holder == unit && string.Equals(e.EffectId, Conditions.Conditions.ProneId, StringComparison.Ordinal))
             {
                 return true;
             }
