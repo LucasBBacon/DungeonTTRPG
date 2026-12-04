@@ -1,4 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using Dungeon.Core.Canonical;
+using Dungeon.Core.Effects;
 
 namespace Dungeon.Core.Combat;
 
@@ -32,5 +36,393 @@ public sealed record ForcedPart(ForcedKind Kind, int Squares, bool VerbSourced) 
         w.Int32(1, Squares);
         w.Bool(2, VerbSourced);
         w.EndRecord();
+    }
+}
+
+/// <summary>Why a forced move ended (M1-13b plan call 7).</summary>
+public enum ForcedStop
+{
+    /// <summary>It moved every square it had.</summary>
+    Full,
+
+    /// <summary>The next square is a wall. Stopped early.</summary>
+    Wall,
+
+    /// <summary>The next step is a diagonal past a wall corner. Stopped early.</summary>
+    CornerCut,
+
+    /// <summary>The next square is off the map. Stopped early.</summary>
+    Edge,
+
+    /// <summary>A unit stands on the next square (<see cref="ForcedPlan.Struck"/>). Stopped early.</summary>
+    Unit,
+
+    /// <summary>It stopped before a stop-short square (<see cref="StopShort"/>). Not stopped early.</summary>
+    StopShort,
+
+    /// <summary>Nothing moved it: every part was cancelled, or a shifted unit is not adjacent to the source.</summary>
+    NotMoved,
+
+    /// <summary>A pull reached the square next to the source. Not stopped early.</summary>
+    PullReached,
+}
+
+/// <summary>
+/// One hit's forced move of one unit, planned without changing anything (M1-13b plan call 7): <paramref name="Causer"/>'s
+/// <paramref name="Contributing"/> parts (after cancelling and the cut to 3) move <paramref name="Moved"/> relative to
+/// <paramref name="Source"/> through <paramref name="Path"/> (the squares entered, in order; maybe none), ending for
+/// <paramref name="Stop"/>. <paramref name="StoppedEarly"/> for a wall, corner, edge or unit stop (a 0-square block
+/// included); <paramref name="Collides"/> when stopped early, not a shift, and some contributing part is not
+/// verb-sourced (CO 10.1); <paramref name="Struck"/> is the unit on the blocking square of a <see cref="ForcedStop.Unit"/> stop.
+/// </summary>
+public sealed record ForcedPlan(
+    UnitId Causer,
+    UnitId Moved,
+    GridPos Source,
+    ForcedKind Kind,
+    ImmutableArray<ForcedPart> Contributing,
+    ImmutableArray<GridPos> Path,
+    ForcedStop Stop,
+    StopShortReason? ShortReason,
+    bool StoppedEarly,
+    bool Collides,
+    UnitId? Struck);
+
+/// <summary>Forced movement (CO 10.1; M1-13b plan call 7).</summary>
+internal static class ForcedMovement
+{
+    /// <summary>The most squares one hit moves a unit (CO 10.1 "at most 3 squares per hit").</summary>
+    internal const int MaxSquares = 3;
+
+    /// <summary>
+    /// Plans <paramref name="causer"/>'s forced move of <paramref name="moved"/> from <paramref name="source"/> with
+    /// <paramref name="parts"/> (M1-13b plan call 7). Pure: it draws nothing and changes no state.
+    /// <list type="number">
+    /// <item>Parts: push cancels pull square for square (each kind trimmed from its last part); a shift with a push or
+    /// pull is dropped; the total is cut to 3 from the last part; a part contributes if it keeps at least 1 square.</item>
+    /// <item>Push and pull: each step goes to the neighbour (fixed row-major order) one farther from (push) or nearer to
+    /// (pull) the source, the one nearest the line from the source through the moved unit's starting square, ties to the
+    /// fixed order. The pick is final: a blocked pick stops the move. A pull next to the source stops
+    /// <see cref="ForcedStop.PullReached"/>.</item>
+    /// <item>Shift: walks the ring of 8 squares around the source, each step to an 8-adjacent ring square, and ends on
+    /// the reachable ring square farthest along the ring within 1 to N steps, the first in fixed order on a tie. A unit not
+    /// on the ring is <see cref="ForcedStop.NotMoved"/>.</item>
+    /// <item>Each step: <see cref="StopShort.Before"/> first (<see cref="ForcedStop.StopShort"/>, not early), then
+    /// <see cref="Engine.CheckStep"/> (edge, wall, corner cut, unit; stopped early), then the square is entered.</item>
+    /// </list>
+    /// Throws <see cref="ArgumentException"/> if <paramref name="parts"/> is empty or holds a <see cref="ForcedKind.Drag"/>,
+    /// or <paramref name="moved"/> is not on the map.
+    /// </summary>
+    internal static ForcedPlan Plan(
+        RulesContext rules, GameState s, UnitId causer, GridPos source, UnitId moved, ImmutableArray<ForcedPart> parts)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (parts.IsDefaultOrEmpty)
+        {
+            throw new ArgumentException("A forced move needs at least one part.", nameof(parts));
+        }
+
+        var unit = s.FindUnit(moved) ?? throw new ArgumentException($"No unit {moved.Value}.", nameof(moved));
+        var contributing = Contributing(parts);
+        var kind = contributing.IsEmpty ? parts[0].Kind : contributing[0].Kind;
+        int squares = 0;
+        foreach (var p in contributing)
+        {
+            squares += p.Squares;
+        }
+
+        var walk = squares == 0
+            ? new Walk(ImmutableArray<GridPos>.Empty, ForcedStop.NotMoved, null, null)
+            : kind == ForcedKind.Shift
+                ? ShiftWalk(rules, s, unit, source, squares)
+                : LineWalk(rules, s, unit, source, squares, kind == ForcedKind.Push);
+
+        bool early = walk.Stop is ForcedStop.Wall or ForcedStop.CornerCut or ForcedStop.Edge or ForcedStop.Unit;
+        bool collides = early && kind != ForcedKind.Shift && AnyNonVerb(contributing);
+        return new ForcedPlan(causer, moved, source, kind, contributing, walk.Path, walk.Stop, walk.ShortReason, early, collides, walk.Struck);
+    }
+
+    private readonly record struct Walk(ImmutableArray<GridPos> Path, ForcedStop Stop, StopShortReason? ShortReason, UnitId? Struck);
+
+    // Cancel push against pull, drop a shift mixed with either, cut to 3 from the last part; the parts keeping >= 1.
+    private static ImmutableArray<ForcedPart> Contributing(ImmutableArray<ForcedPart> parts)
+    {
+        var kept = new int[parts.Length];
+        int push = 0, pull = 0;
+        bool linear = false;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var p = parts[i] ?? throw new ArgumentException("A forced part is null.", nameof(parts));
+            if (p.Kind == ForcedKind.Drag)
+            {
+                throw new ArgumentException("A drag is not a planned forced move.", nameof(parts));
+            }
+
+            kept[i] = Math.Max(0, p.Squares);
+            if (p.Kind == ForcedKind.Push)
+            {
+                push += kept[i];
+                linear = true;
+            }
+            else if (p.Kind == ForcedKind.Pull)
+            {
+                pull += kept[i];
+                linear = true;
+            }
+        }
+
+        int cancel = Math.Min(push, pull);
+        TrimFromLast(parts, kept, cancel, ForcedKind.Push);
+        TrimFromLast(parts, kept, cancel, ForcedKind.Pull);
+        if (linear)
+        {
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (parts[i].Kind == ForcedKind.Shift)
+                {
+                    kept[i] = 0;
+                }
+            }
+        }
+
+        int total = 0;
+        foreach (var k in kept)
+        {
+            total += k;
+        }
+
+        TrimFromLast(parts, kept, Math.Max(0, total - MaxSquares), null);
+
+        var result = ImmutableArray.CreateBuilder<ForcedPart>();
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (kept[i] >= 1)
+            {
+                result.Add(parts[i] with { Squares = kept[i] });
+            }
+        }
+
+        return result.ToImmutable();
+    }
+
+    // Takes `amount` squares off the parts of `kind` (every part when null), from the last part back.
+    private static void TrimFromLast(ImmutableArray<ForcedPart> parts, int[] kept, int amount, ForcedKind? kind)
+    {
+        for (int i = parts.Length - 1; i >= 0 && amount > 0; i--)
+        {
+            if (kind is { } k && parts[i].Kind != k)
+            {
+                continue;
+            }
+
+            int take = Math.Min(kept[i], amount);
+            kept[i] -= take;
+            amount -= take;
+        }
+    }
+
+    private static bool AnyNonVerb(ImmutableArray<ForcedPart> parts)
+    {
+        foreach (var p in parts)
+        {
+            if (!p.VerbSourced)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Push (away) or pull (toward), one straight-line pick per step.
+    private static Walk LineWalk(RulesContext rules, GameState s, Unit unit, GridPos source, int squares, bool push)
+    {
+        var t0 = unit.Pos;
+        long dx = (long)t0.X - source.X;
+        long dy = (long)t0.Y - source.Y;
+        var path = ImmutableArray.CreateBuilder<GridPos>(squares);
+        var c = t0;
+        for (int step = 0; step < squares; step++)
+        {
+            int dist = GridPos.Distance(c, source);
+            if (!push && dist <= 1)
+            {
+                return new Walk(path.ToImmutable(), ForcedStop.PullReached, null, null);
+            }
+
+            int want = push ? dist + 1 : dist - 1;
+            GridPos? pick = null;
+            long best = long.MaxValue;
+            foreach (var n in Neighbours(c))
+            {
+                if (GridPos.Distance(n, source) != want)
+                {
+                    continue;
+                }
+
+                // The cross product of (dx, dy) and n - S: twice the area, so 0 on the line and growing off it.
+                long score = Math.Abs((dx * ((long)n.Y - source.Y)) - (dy * ((long)n.X - source.X)));
+                if (score < best)
+                {
+                    best = score;
+                    pick = n;
+                }
+            }
+
+            var next = pick ?? throw new InvalidOperationException("A forced step found no candidate square.");
+            if (Refusal(rules, s, unit, c, next) is { } stop)
+            {
+                return stop with { Path = path.ToImmutable() };
+            }
+
+            path.Add(next);
+            c = next;
+        }
+
+        return new Walk(path.ToImmutable(), ForcedStop.Full, null, null);
+    }
+
+    // Shift: a breadth-first walk of the ring around the source, up to `squares` steps, ending on the reachable ring
+    // square farthest along the ring from the start (first in fixed order on a tie).
+    private static Walk ShiftWalk(RulesContext rules, GameState s, Unit unit, GridPos source, int squares)
+    {
+        var t0 = unit.Pos;
+        if (GridPos.Distance(t0, source) != 1)
+        {
+            return new Walk(ImmutableArray<GridPos>.Empty, ForcedStop.NotMoved, null, null);
+        }
+
+        var ring = Neighbours(source);
+        var parent = new int[ring.Length];
+        var reached = new bool[ring.Length];
+        int start = ring.IndexOf(t0);
+        reached[start] = true;
+        parent[start] = -1;
+        Walk? firstRefusal = null;
+        var frontier = new List<int> { start };
+        for (int depth = 0; depth < squares && frontier.Count > 0; depth++)
+        {
+            var nextFrontier = new List<int>();
+            foreach (int from in frontier)
+            {
+                for (int to = 0; to < ring.Length; to++)
+                {
+                    if (reached[to] || GridPos.Distance(ring[from], ring[to]) != 1)
+                    {
+                        continue;
+                    }
+
+                    if (Refusal(rules, s, unit, ring[from], ring[to]) is { } refused)
+                    {
+                        firstRefusal ??= refused;
+                        continue;
+                    }
+
+                    reached[to] = true;
+                    parent[to] = from;
+                    nextFrontier.Add(to);
+                }
+            }
+
+            frontier = nextFrontier;
+        }
+
+        int end = -1;
+        int farthest = 0;
+        for (int i = 0; i < ring.Length; i++)
+        {
+            if (i == start || !reached[i])
+            {
+                continue;
+            }
+
+            int along = AlongRing(ring[start], ring[i], source);
+            if (along > farthest)
+            {
+                farthest = along;
+                end = i;
+            }
+        }
+
+        if (end < 0)
+        {
+            // Nothing reachable: the first refused step names the stop (a shift never collides).
+            return firstRefusal is { } f ? f with { Path = ImmutableArray<GridPos>.Empty } : new Walk(ImmutableArray<GridPos>.Empty, ForcedStop.NotMoved, null, null);
+        }
+
+        var back = new List<GridPos>();
+        for (int i = end; i != start; i = parent[i])
+        {
+            back.Add(ring[i]);
+        }
+
+        var path = ImmutableArray.CreateBuilder<GridPos>(back.Count);
+        for (int i = back.Count - 1; i >= 0; i--)
+        {
+            path.Add(back[i]);
+        }
+
+        return new Walk(path.MoveToImmutable(), ForcedStop.Full, null, null);
+    }
+
+    // The steps between two ring squares going round the ring (0 to 4), by their clockwise direction from the source.
+    private static int AlongRing(GridPos a, GridPos b, GridPos source)
+    {
+        int ia = (int)DirectionOf(source, a);
+        int ib = (int)DirectionOf(source, b);
+        int d = Math.Abs(ia - ib);
+        return Math.Min(d, DirectionExt.All.Length - d);
+    }
+
+    // Whether the step from -> to is refused: the stop-short check first (not early), then the movement step check with
+    // the moved unit standing on `from`.
+    private static Walk? Refusal(RulesContext rules, GameState s, Unit unit, GridPos from, GridPos to)
+    {
+        if (StopShort.Before(rules, s, unit.Id, to) is { } reason)
+        {
+            return new Walk(default, ForcedStop.StopShort, reason, null);
+        }
+
+        return Engine.CheckStep(s, unit with { Pos = from }, DirectionOf(from, to)) switch
+        {
+            CommandError.None => null,
+            CommandError.OutOfBounds => new Walk(default, ForcedStop.Edge, null, null),
+            CommandError.Blocked => new Walk(default, ForcedStop.Wall, null, null),
+            CommandError.CornerCut => new Walk(default, ForcedStop.CornerCut, null, null),
+            CommandError.Occupied => new Walk(default, ForcedStop.Unit, null, s.UnitAt(to)?.Id),
+            var e => throw new InvalidOperationException($"Unexpected step check result {e}."),
+        };
+    }
+
+    // The 8 neighbours of c in the fixed row-major order (Y ascending, then X ascending): Areas.BurstSquares(1, c) less c.
+    private static ImmutableArray<GridPos> Neighbours(GridPos c)
+    {
+        var box = Areas.BurstSquares(1, c);
+        var result = ImmutableArray.CreateBuilder<GridPos>(8);
+        foreach (var p in box)
+        {
+            if (p != c)
+            {
+                result.Add(p);
+            }
+        }
+
+        return result.MoveToImmutable();
+    }
+
+    // The direction of the one-square step from -> to.
+    private static Direction DirectionOf(GridPos from, GridPos to)
+    {
+        var offset = new GridPos(to.X - from.X, to.Y - from.Y);
+        foreach (var d in DirectionExt.All)
+        {
+            if (d.Offset() == offset)
+            {
+                return d;
+            }
+        }
+
+        throw new ArgumentException($"{from} and {to} are not adjacent.");
     }
 }

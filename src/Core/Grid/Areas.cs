@@ -113,7 +113,11 @@ public static class Areas
         }
     }
 
-    private static ImmutableArray<GridPos> BurstSquares(int r, GridPos o)
+    /// <summary>
+    /// The (2r+1)² box around <paramref name="o"/>, origin included, in row-major order (Y ascending, then X ascending).
+    /// Forced movement (M1-13b plan call 7) reads it as the fixed neighbour order.
+    /// </summary>
+    internal static ImmutableArray<GridPos> BurstSquares(int r, GridPos o)
     {
         var result = ImmutableArray.CreateBuilder<GridPos>((2 * r + 1) * (2 * r + 1));
         for (int y = o.Y - r; y <= o.Y + r; y++)

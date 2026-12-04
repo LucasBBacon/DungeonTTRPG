@@ -63,6 +63,25 @@ public sealed class RulesContext
         _pools = pools;
         _abilities = abilities;
         _implied = ImpliedIds(conditions);
+        StopShortSquares = ImmutableArray<GridPos>.Empty;
+    }
+
+    // A copy of other with the stop-short squares replaced (M1-13b plan call 9). Every table is taken as built, so
+    // nothing is sorted, synthesised or validated again.
+    private RulesContext(RulesContext other, ImmutableArray<GridPos> stopShortSquares)
+    {
+        _definitions = other._definitions;
+        _conditions = other._conditions;
+        _numbers = other._numbers;
+        _rollTargets = other._rollTargets;
+        _flagTargets = other._flagTargets;
+        _flags = other._flags;
+        _events = other._events;
+        Hooks = other.Hooks;
+        _pools = other._pools;
+        _abilities = other._abilities;
+        _implied = other._implied;
+        StopShortSquares = stopShortSquares.IsDefault ? ImmutableArray<GridPos>.Empty : stopShortSquares;
     }
 
     /// <summary>
@@ -141,6 +160,17 @@ public sealed class RulesContext
         context.Validate(content);
         return context;
     }
+
+    /// <summary>
+    /// The stop-short test seam (M1-13b plan call 9): squares a forced move stops before, with reason
+    /// <see cref="StopShortReason.Hazard"/> (CO 20.2 "M1 pushes and drags stop before hazard and terrain squares").
+    /// Internal and data-only: no tile, map, content or save carries it. Empty unless set by
+    /// <see cref="WithStopShortSquares"/>.
+    /// </summary>
+    internal ImmutableArray<GridPos> StopShortSquares { get; }
+
+    /// <summary>This context with <see cref="StopShortSquares"/> set to <paramref name="squares"/> (a default array reads as empty).</summary>
+    internal RulesContext WithStopShortSquares(ImmutableArray<GridPos> squares) => new(this, squares);
 
     /// <summary>The effect definition <paramref name="id"/>. Throws <see cref="ArgumentException"/> if there is none.</summary>
     public EffectDefinition Definition(string id) =>
