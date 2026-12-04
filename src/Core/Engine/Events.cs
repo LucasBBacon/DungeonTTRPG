@@ -188,7 +188,8 @@ public sealed record ConditionResisted(string ConditionId, UnitId Holder, Effect
 
 /// <summary>
 /// Why the CO 9.2 pipeline stopped an application (M1-12b plan call 4; the charm design's <c>ConditionResisted{reason}</c>).
-/// The last four are reserved for later steps and never emitted yet.
+/// <see cref="WardBlocked"/>, <see cref="Immune"/>, <see cref="ArmourVerb"/> and <see cref="TrinketProperty"/> are reserved
+/// for later steps and never emitted yet.
 /// </summary>
 public enum ConditionResistReason
 {
@@ -239,6 +240,12 @@ public enum ConditionResistReason
 
     /// <summary>Reserved: a trinket property (M1-17).</summary>
     TrinketProperty,
+
+    /// <summary>
+    /// A <c>cond.grappled</c> whose source unit is already the source of a <c>cond.grappled</c> instance: one grapple per
+    /// holder (M1-14a plan call 6; owner ruling 5). Checked at step 2, before the guards.
+    /// </summary>
+    AlreadyGrappling,
 }
 
 /// <summary>

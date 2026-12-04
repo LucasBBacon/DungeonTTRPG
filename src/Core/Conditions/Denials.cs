@@ -116,6 +116,45 @@ public static partial class Conditions
         return false;
     }
 
+    /// <summary>
+    /// Whether <paramref name="unit"/> holds a Grappled condition instance (<see cref="GrappledId"/>): the grapple action
+    /// is refused <see cref="CommandError.AlreadyGrappled"/> on such a unit (M1-14a plan call 4; CO 18.4: "binary, one
+    /// holder").
+    /// </summary>
+    internal static bool HoldsGrappled(GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        foreach (var e in s.Effects)
+        {
+            if (e.Holder == unit && e.Condition is not null && string.Equals(e.EffectId, GrappledId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> is the source of a Grappled condition instance (<see cref="GrappledId"/>), on any
+    /// holder: one grapple per holder (M1-14a plan calls 4 and 6; owner ruling 5). The grapple action is then refused
+    /// <see cref="CommandError.AlreadyGrappling"/>, and any other grab from it resisted
+    /// <see cref="ConditionResistReason.AlreadyGrappling"/>.
+    /// </summary>
+    internal static bool Grapples(GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        foreach (var e in s.Effects)
+        {
+            if (e.Source.Unit == unit && e.Condition is not null && string.Equals(e.EffectId, GrappledId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Grappling's fixed id (CO 18): named only in Grappled's <c>onApply</c> (plan call 7), linked to it.</summary>
     public const string GrapplingId = "cond.grappling";
 

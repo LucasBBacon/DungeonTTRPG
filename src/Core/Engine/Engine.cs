@@ -136,6 +136,20 @@ public enum CommandError
     /// call 4).
     /// </summary>
     AlreadyProne,
+
+    /// <summary>
+    /// The grapple action (a skill contest whose effects include <c>cond.grappled</c>) by a user that is already the source
+    /// of a <c>cond.grappled</c> instance (M1-14a plan call 4; owner ruling 5: one grapple per holder). Checked before any
+    /// roll. Any other ability that carries a grab is never refused for this: its grab is resisted
+    /// <see cref="ConditionResistReason.AlreadyGrappling"/> (plan call 6).
+    /// </summary>
+    AlreadyGrappling,
+
+    /// <summary>
+    /// The grapple action names a unit that already holds <c>cond.grappled</c> (M1-14a plan call 4; CO 18.4: "binary, one
+    /// holder").
+    /// </summary>
+    AlreadyGrappled,
 }
 
 /// <summary>

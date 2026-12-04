@@ -303,30 +303,27 @@ public class DragTests
     }
 
     [Fact]
-    public void With_two_grapples_the_seq_first_held_unit_is_dragged()
+    public void A_second_grab_by_the_grappler_is_resisted_and_the_first_held_unit_is_dragged()
     {
-        // P1 holds E3 (2,1) and E4 (2,2); a drag W takes the held unit of the seq-first Grappled, and the other separates.
-        foreach (var (first, second) in new[] { (E3, E4), (E4, E3) })
-        {
-            var s = InCombat(Calm());
-            var e4 = s.FindUnit(E4)!;
-            s = s with { Units = s.Units.SetItem(s.Units.IndexOf(e4), e4 with { Pos = P(2, 2) }) };
-            foreach (var held in new[] { first, second })
-            {
-                var (_, next, outcome, _) = Conditions.Run(
-                    R, s, new ConditionApplication(Catalogue.Grappled, held, new EffectSource(P1), ConditionEntry.SkillAction));
-                Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
-                s = next;
-            }
+        // M1-14a plan call 6 (owner ruling 5): one grapple per holder. P1 holds E3 (2,1); a grab of E4 (2,2) is resisted
+        // AlreadyGrappling and changes nothing, so the drag rule's "first in seq order" has only one to take.
+        var s = Fight();
+        var e4 = s.FindUnit(E4)!;
+        s = s with { Units = s.Units.SetItem(s.Units.IndexOf(e4), e4 with { Pos = P(2, 2) }) };
+        var (events, next, outcome, _) = Conditions.Run(
+            R, s, new ConditionApplication(Catalogue.Grappled, E4, new EffectSource(P1), ConditionEntry.SkillAction));
+        Assert.Equal(ConditionOutcomeKind.Resisted, outcome.Kind);
+        Assert.Equal(ConditionResistReason.AlreadyGrappling, outcome.Reason);
+        Assert.Equal([new ConditionResisted(Catalogue.Grappled, E4, new EffectSource(P1), ConditionResistReason.AlreadyGrappling)], events.ToArray());
+        Assert.Equal(s.Effects, next.Effects);
 
-            var dragged = Engine.Apply(s, Drag(Direction.W), R);
-            Assert.True(dragged.Ok, dragged.Error.ToString());
-            Assert.Equal(P(1, 1), dragged.State.FindUnit(first)!.Pos);
-            Assert.Contains(new ForcedMoved(P1, first, ForcedKind.Drag, s.FindUnit(first)!.Pos, P(1, 1), 1, ForcedStop.Full, null), dragged.Events);
-            Assert.DoesNotContain(dragged.Events, e => e is ForcedMoved f && f.Moved == second);
-            Assert.True(Holds(dragged.State, Catalogue.Grappled, first));
-            Assert.False(Holds(dragged.State, Catalogue.Grappled, second));
-        }
+        var dragged = Engine.Apply(next, Drag(Direction.W), R);
+        Assert.True(dragged.Ok, dragged.Error.ToString());
+        Assert.Equal(P(1, 1), dragged.State.FindUnit(E3)!.Pos);
+        Assert.Contains(new ForcedMoved(P1, E3, ForcedKind.Drag, P(2, 1), P(1, 1), 1, ForcedStop.Full, null), dragged.Events);
+        Assert.DoesNotContain(dragged.Events, e => e is ForcedMoved f && f.Moved == E4);
+        Assert.True(Holds(dragged.State, Catalogue.Grappled, E3));
+        Assert.False(Holds(dragged.State, Catalogue.Grappled, E4));
     }
 
     // --- Log ---

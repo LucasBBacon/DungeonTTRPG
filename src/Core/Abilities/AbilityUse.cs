@@ -132,7 +132,10 @@ public static partial class AbilityUse
     /// tick view otherwise (<see cref="View"/>). Then the action refusals (M1-14a plan call 4), in order:
     /// <see cref="CommandError.TargetTooLarge"/> (a skill contest under <see cref="SkillResolve.SizeRule"/> naming a unit
     /// whose <see cref="Unit.Size"/> is more than the user's + 1) and <see cref="CommandError.Untrained"/> (a
-    /// <see cref="SkillResolve.TrainedOnly"/> contest by a user not trained in its skill) and
+    /// <see cref="SkillResolve.TrainedOnly"/> contest by a user not trained in its skill), then, for the grapple action
+    /// (a skill contest whose effects include <c>cond.grappled</c>; owner ruling 5),
+    /// <see cref="CommandError.AlreadyGrappling"/> (the user is the source of a <c>cond.grappled</c> instance) and
+    /// <see cref="CommandError.AlreadyGrappled"/> (a named unit holds one), then
     /// <see cref="CommandError.AlreadyProne"/> (a <see cref="TargetShape.Self"/> use whose effects include
     /// <c>cond.prone</c>, by a user that holds it). Last, until their tasks land (ruling R1), each unbuilt part is
     /// <see cref="CommandError.UnknownAbility"/>, one check per part, so nothing reachable throws: a Hide or Search scope
@@ -387,8 +390,29 @@ public static partial class AbilityUse
             }
         }
 
+        // M1-14a plan call 4 (owner ruling 5): the grapple action (a skill contest applying cond.grappled) by a user that
+        // already grapples, then on a unit already held. Any other grab is not refused: the pipeline resists it (call 6).
+        if (ability.Resolve is SkillResolve && Applies(ability, Conditions.Conditions.GrappledId))
+        {
+            if (Conditions.Conditions.Grapples(s, user))
+            {
+                return CommandError.AlreadyGrappling;
+            }
+
+            if (target is UnitsTarget grabbed)
+            {
+                foreach (var id in grabbed.Units)
+                {
+                    if (Conditions.Conditions.HoldsGrappled(s, id))
+                    {
+                        return CommandError.AlreadyGrappled;
+                    }
+                }
+            }
+        }
+
         // M1-14a plan call 4: dropping prone (a self use applying cond.prone) by a user that already holds it.
-        if (spec.Shape == TargetShape.Self && Conditions.Conditions.HoldsProne(s, user) && AppliesProne(ability))
+        if (spec.Shape == TargetShape.Self && Conditions.Conditions.HoldsProne(s, user) && Applies(ability, Conditions.Conditions.ProneId))
         {
             return CommandError.AlreadyProne;
         }
@@ -431,12 +455,12 @@ public static partial class AbilityUse
         return false;
     }
 
-    // Whether the ability's effects include cond.prone (M1-14a plan call 4: AlreadyProne).
-    private static bool AppliesProne(AbilityDefinition ability)
+    // Whether the ability's effects include `condition` (M1-14a plan call 4: AlreadyProne, AlreadyGrappling, AlreadyGrappled).
+    private static bool Applies(AbilityDefinition ability, string condition)
     {
         foreach (var effect in ability.Effects.IsDefault ? [] : ability.Effects)
         {
-            if (string.Equals(effect.Id, Conditions.Conditions.ProneId, StringComparison.Ordinal))
+            if (string.Equals(effect.Id, condition, StringComparison.Ordinal))
             {
                 return true;
             }
