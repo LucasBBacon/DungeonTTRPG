@@ -295,10 +295,13 @@ public class AbilityShapeTests
     [Fact]
     public void A_skill_or_hook_use_is_refused_UnknownAbility_until_built_and_NotInCombat_still_wins()
     {
-        // R1: the skill draw (Task 3) and the hooks (Tasks 4 and 8) are refused as the last check, never thrown.
+        // R1: one refusal per unbuilt part, as the last checks, never thrown: the Hide and Search scopes (Task 7, Hide
+        // and Search), any other skill draw (Task 3, Shove), the Dash hook (Task 4, Sprint) and the Rally hook (Task 8,
+        // Cheer).
         var s = Fight();
         AssertRefused(s, new UseAbilityCommand(Hero, Shove, new UnitsTarget([Three])), CommandError.UnknownAbility);
         AssertRefused(s, new UseAbilityCommand(Hero, Hide, new SelfTarget()), CommandError.UnknownAbility);
+        AssertRefused(s, new UseAbilityCommand(Hero, Search, new SelfTarget()), CommandError.UnknownAbility);
         AssertRefused(s, new UseAbilityCommand(Hero, Sprint, new SelfTarget()), CommandError.UnknownAbility);
         AssertRefused(s, new UseAbilityCommand(Hero, Cheer, new UnitsTarget([Two])), CommandError.UnknownAbility);
         Assert.Equal(CommandError.UnknownAbility, AbilityUse.Preview(Rules, s, Hero, Shove, new UnitsTarget([Three])).Error);
@@ -311,6 +314,7 @@ public class AbilityShapeTests
         var calm = Calm();
         AssertRefused(calm, new UseAbilityCommand(Hero, Shove, new UnitsTarget([Two])), CommandError.NotInCombat);
         AssertRefused(calm, new UseAbilityCommand(Hero, Hide, new SelfTarget()), CommandError.NotInCombat);
+        AssertRefused(calm, new UseAbilityCommand(Hero, Search, new SelfTarget()), CommandError.NotInCombat);
         AssertRefused(calm, new UseAbilityCommand(Hero, Sprint, new SelfTarget()), CommandError.NotInCombat);
         AssertRefused(calm, new UseAbilityCommand(Hero, Cheer, new UnitsTarget([Two])), CommandError.NotInCombat);
         // An opener on a foe is not refused NotInCombat; until Task 3 it is refused UnknownAbility, at no cost.
@@ -372,6 +376,7 @@ public class AbilityShapeTests
     private const string AllyPair = "test.ally_pair";
     private const string Shove = "test.shove";
     private const string Hide = "test.hide";
+    private const string Search = "test.search";
     private const string Sprint = "test.sprint";
     private const string Cheer = "test.cheer";
 
@@ -395,6 +400,10 @@ public class AbilityShapeTests
         SelfAbility(Hide, new AbilityCost(CostKind.Action)) with
         {
             Resolve = new SkillResolve(Skill.Stealth, Defence.PassivePerception, SkillScope.Hide, false, false),
+        },
+        SelfAbility(Search, new AbilityCost(CostKind.Action)) with
+        {
+            Resolve = new SkillResolve(Skill.Perception, Defence.PassiveStealth, SkillScope.Search, false, false),
         },
         SelfAbility(Sprint, new AbilityCost(CostKind.Action)) with { Hook = ActionHook.Dash, CombatOnly = true },
         Plain(Cheer, new TargetSpec(TargetShape.Single, 6, 1, 0, false, TargetWho.AllyOrSelf)) with { Hook = ActionHook.Rally, CombatOnly = true },

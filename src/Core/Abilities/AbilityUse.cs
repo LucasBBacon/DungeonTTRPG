@@ -129,8 +129,9 @@ public static partial class AbilityUse
     /// and 4) is <see cref="CommandError.NotInCombat"/> (plan call 5; D-23 ruled
     /// 2026-11-28: the refusal stays in M1; the D-23 wave uses <c>h:roll</c> (M1-11 rulings record 2)); an opener draws on
     /// the combat stream once combat has started. Out of combat it reads the combat-start view for an opener and the
-    /// tick view otherwise (<see cref="View"/>). Last, until their tasks land, a skill contest's draw (M1-14a Task 3) and
-    /// a hook (Tasks 4 and 8) are <see cref="CommandError.UnknownAbility"/>, so nothing reachable throws. The command
+    /// tick view otherwise (<see cref="View"/>). Last, until their tasks land (ruling R1), each unbuilt part is
+    /// <see cref="CommandError.UnknownAbility"/>, one check per part, so nothing reachable throws: a Hide or Search scope
+    /// (M1-14a Task 7), any other skill contest's draw (Task 3), the Dash hook (Task 4) and the Rally hook (Task 8). The command
     /// refuses with this code.
     /// </summary>
     public static CommandError CheckTarget(
@@ -361,14 +362,26 @@ public static partial class AbilityUse
             return CommandError.NotInCombat;
         }
 
+        // Task 7: the Hide and Search scopes are not built yet; refused (R1) so resolution is never reached.
+        if (ability.Resolve is SkillResolve { Scope: SkillScope.Hide or SkillScope.Search })
+        {
+            return CommandError.UnknownAbility;
+        }
+
         // Task 3: the skill contest's draw is not built yet; refused (R1) so resolution is never reached.
         if (ability.Resolve is SkillResolve)
         {
             return CommandError.UnknownAbility;
         }
 
-        // Task 4/8: the Dash and Rally hooks are not built yet; refused (R1) so resolution is never reached.
-        if (ability.Hook != ActionHook.None)
+        // Task 4: the Dash hook is not built yet; refused (R1) so resolution is never reached.
+        if (ability.Hook == ActionHook.Dash)
+        {
+            return CommandError.UnknownAbility;
+        }
+
+        // Task 8: the Rally hook is not built yet; refused (R1) so resolution is never reached.
+        if (ability.Hook == ActionHook.Rally)
         {
             return CommandError.UnknownAbility;
         }
