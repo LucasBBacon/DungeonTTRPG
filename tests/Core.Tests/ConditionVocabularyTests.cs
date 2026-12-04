@@ -168,9 +168,11 @@ public class ConditionVocabularyTests
             Assert.Contains(flag, Flags.Core);
         }
 
-        Assert.Equal(36, Flags.Core.Length);
+        Assert.Equal(37, Flags.Core.Length);
         Assert.Equal(Flags.Core.OrderBy(f => f, StringComparer.Ordinal).ToArray(), Flags.Core.ToArray());
-        string[] expected = [.. added, .. Dungeon.Core.Damage.DamageIds.LadderFlags];
+        // M1-13b plan call 2: Prone's crawling flag.
+        Assert.Contains(Conditions.CrawlingFlag, Flags.Core);
+        string[] expected = [.. added, Conditions.CrawlingFlag, .. Dungeon.Core.Damage.DamageIds.LadderFlags];
         Assert.Equal<string>(expected.OrderBy(f => f, StringComparer.Ordinal), Flags.Core.AsEnumerable());
 
         Assert.Equal<string>(

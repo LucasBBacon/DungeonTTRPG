@@ -29,7 +29,9 @@ public enum CommandError
     /// <summary>In combat, the command names a unit whose turn it is not.</summary>
     NotYourTurn,
 
-    /// <summary>In combat, the moving unit has no movement left this turn.</summary>
+    /// <summary>
+    /// In combat, the unit's movement left is less than its next step costs (a crawl step with 1 left included).
+    /// </summary>
     NoMovementLeft,
 
     /// <summary>
@@ -570,8 +572,9 @@ public static class Engine
 
     /// <summary>
     /// A one-square move in combat (plan call 8): only the current unit may move (no unit while the turn is vacated or
-    /// the fight is held before round 1, M1-11 plan call 7), and only with movement left (checked before the square); the
-    /// move spends 1 movement and does not tick (ticks are out-of-combat time, CO 5.5). A step onto a shrine raises its
+    /// the fight is held before round 1, M1-11 plan call 7), and only with movement left for the step (checked before the
+    /// square); the move spends its step cost (<see cref="Turns.StepCost"/>: 2 for a crawl, otherwise 1; M1-13b plan
+    /// call 3) and does not tick (ticks are out-of-combat time, CO 5.5). A step onto a shrine raises its
     /// decision. Out of combat a move is a tick (<see cref="ApplyTick"/>).
     /// </summary>
     private static StepResult ApplyMove(GameState state, MoveCommand move, RulesContext rules)
@@ -589,7 +592,8 @@ public static class Engine
 
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         events.Add(new UnitMoved(unit.Id, from, to));
-        var budget = unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + 1) };
+        int cost = Turns.StepCost(rules, state, unit.Id, to);
+        var budget = unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + cost) };
         var next = state with { Units = state.Units.SetItem(index, unit with { Pos = to, Budget = budget }) };
 
         // M1-13a plan call 7: a move that separates a grappled pair ends the grapple.
@@ -612,7 +616,8 @@ public static class Engine
     /// (<see cref="CommandError.UnknownUnit"/>); in combat, the turn (<see cref="CommandError.NotYourTurn"/>); in and out
     /// of combat, a held <c>noOwnMovement</c> flag (<see cref="CommandError.MovementDenied"/>) and Frightened's rule, a
     /// step closer to a seen <c>fearMovement</c> source (<see cref="CommandError.MovingTowardFear"/>; M1-13a plan call
-    /// 5; out of combat the tick then runs as a wait, <see cref="IsWait"/>); in combat, the movement left (<see cref="CommandError.NoMovementLeft"/>); then the square
+    /// 5; out of combat the tick then runs as a wait, <see cref="IsWait"/>); in combat, the movement left against the step's cost
+    /// (<see cref="Turns.StepCost"/>; <see cref="CommandError.NoMovementLeft"/>; M1-13b plan call 3); then the square
     /// (<see cref="CheckStep"/>).
     /// </summary>
     private static CommandError CheckMove(RulesContext rules, GameState state, MoveCommand move)
@@ -649,7 +654,8 @@ public static class Engine
             return CommandError.MovingTowardFear;
         }
 
-        if (state.Combat is not null && Turns.MovementLeft(rules, state, unit.Id) < 1)
+        if (state.Combat is not null
+            && Turns.MovementLeft(rules, state, unit.Id) < Turns.StepCost(rules, state, unit.Id, unit.Pos.Step(move.Dir)))
         {
             return CommandError.NoMovementLeft;
         }

@@ -412,6 +412,36 @@ public static class Turns
         return Math.Max(0, checked(speed + budget.MovementGranted - budget.MovementUsed));
     }
 
+    /// <summary>
+    /// What <paramref name="unit"/>'s next step costs (M1-13b plan call 1; CO 6.7; M1-10 rulings record 6.3): 2 when it
+    /// holds the <c>crawling</c> flag (<see cref="Conditions.CrawlingFlag"/>) or <paramref name="drag"/> is set,
+    /// otherwise 1. Crawl and drag costs never multiply, so a step never costs more than 2. <paramref name="to"/> is the
+    /// M2 Rough slot and is not read, so an off-map square does not throw. Throws <see cref="ArgumentException"/> for an
+    /// unknown unit.
+    /// </summary>
+    public static int StepCost(RulesContext rules, GameState s, UnitId unit, GridPos to, bool drag = false)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        _ = s.FindUnit(unit) ?? throw new ArgumentException($"Unknown unit {unit.Value}.", nameof(unit));
+        _ = to;
+        return drag || Conditions.HasFlag(rules, s, unit, Conditions.CrawlingFlag) ? 2 : 1;
+    }
+
+    /// <summary>
+    /// What standing costs <paramref name="unit"/> (M1-13b plan call 1; CO 6.7; M1-10 rulings record 6.3, "the stand
+    /// cost is taken from the current speed"): half its folded <c>speed</c>, rounded down, minimum 1. Whether it is paid
+    /// in movement or by the action (D-18's stand gap) is the Stand command's. Throws <see cref="ArgumentException"/>
+    /// for an unknown unit.
+    /// </summary>
+    public static long StandCost(RulesContext rules, GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        _ = s.FindUnit(unit) ?? throw new ArgumentException($"Unknown unit {unit.Value}.", nameof(unit));
+        return Math.Max(1, IntMath.FloorDiv(Effects.Number(rules, s, unit, "speed"), 2));
+    }
+
     // The combat state of a turn some unit holds: in combat, not ended, not vacated, not held before round 1.
     private static CombatState LiveTurn(GameState s)
     {

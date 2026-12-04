@@ -99,7 +99,8 @@
       "modifiers": [
         {"target": "attackRoll", "rollMode": "disadvantage"},
         {"target": "attacksAgainst", "rollMode": "advantage", "when": "adjacent"},
-        {"target": "attacksAgainst", "rollMode": "disadvantage", "when": "notAdjacent"}
+        {"target": "attacksAgainst", "rollMode": "disadvantage", "when": "notAdjacent"},
+        {"target": "unit", "flag": "crawling"}
       ]
     },
     {

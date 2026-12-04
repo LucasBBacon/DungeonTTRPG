@@ -110,6 +110,12 @@ public static partial class Conditions
     /// <summary>The flag that refuses the holder's own moves (plan call 5; <see cref="CommandError.MovementDenied"/>).</summary>
     public const string NoOwnMovementFlag = "noOwnMovement";
 
+    /// <summary>
+    /// The flag that makes each of the holder's steps a crawl, costing 2 movement (Prone; M1-13b plan call 2;
+    /// <see cref="Dungeon.Core.Combat.Turns.StepCost"/>).
+    /// </summary>
+    public const string CrawlingFlag = "crawling";
+
     /// <summary>The prefix of the auto-fail flags, <c>autoFail.&lt;save&gt;</c> (plan call 5).</summary>
     public const string AutoFailPrefix = "autoFail.";
 

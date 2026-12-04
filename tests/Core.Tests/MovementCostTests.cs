@@ -14,7 +14,8 @@ using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
 /// M1-13b Task 1 (plan calls 1 and 12; D-18; M1-10 rulings record 6.3): granted movement, the one movement-left formula
-/// (0 at speed 0, otherwise max(0, speed + granted − used)), its resets, and save version 11.
+/// (0 at speed 0, otherwise max(0, speed + granted − used)), its resets, and save version 11. Task 2 (plan calls 1 to
+/// 3): the per-step cost (a crawl costs 2, never above 2), the move checks' order, and the stand cost.
 /// </summary>
 public class MovementCostTests
 {
@@ -138,6 +139,140 @@ public class MovementCostTests
         var (_, over) = CombatEnd.EndIfWon(SpeedRules, killed);
         Assert.Null(over.Combat);
         Assert.All(over.Units, u => Assert.Equal(0, u.Budget.MovementGranted));
+    }
+
+    // --- Per-step cost and the crawling flag (Task 2; plan calls 1 to 3) ---
+
+    // Stand-cost speeds: the fixture's speed 6 lowered by 1, 5 and 6.
+    private static readonly RulesContext StandRules = RulesContext.Create(
+        ContestKit.LoadEffects(
+            ContestKit.Def("cond.minus1", "condition", ContestKit.Add("speed", -1)),
+            ContestKit.Def("cond.minus5", "condition", ContestKit.Add("speed", -5)),
+            ContestKit.Def("cond.minus6", "condition", ContestKit.Add("speed", -6))),
+        pools: PoolTests.FixturePools);
+
+    // Calm() in combat, P1's turn, its Act phase.
+    private static GameState Fight() =>
+        Calm() with { Floor = 1, Combat = new CombatState([P1, P2, E3], 0, 1), Step = ClockStep.Act, Phase = 5 };
+
+    private static GameState Prone(GameState s, UnitId unit) =>
+        Effects.Apply(s, Catalogue.Prone, unit, new EffectSource(unit));
+
+    // P1's budget with `left` movement left, at its real speed.
+    private static GameState WithLeft(RulesContext r, GameState s, UnitId unit, long left)
+    {
+        long speed = Effects.Number(r, s, unit, "speed");
+        return Granted(s, unit, 0, used: checked((int)(speed - left)));
+    }
+
+    [Fact]
+    public void Crawling_costs_2_per_square_and_a_crawl_step_is_refused_with_1_left()
+    {
+        var r = Catalogue.Rules;
+        var s = Prone(Fight(), P1);
+        Assert.True(Conditions.HasFlag(r, s, P1, Conditions.CrawlingFlag));
+        Assert.Equal(2, Turns.StepCost(r, s, P1, new GridPos(1, 1)));
+        Assert.Equal(1, Turns.StepCost(r, s, P2, new GridPos(5, 1)));
+
+        long before = Turns.MovementLeft(r, s, P1);
+        var moved = Engine.Apply(s, new MoveCommand(P1, Direction.E), r);
+        Assert.True(moved.Ok, moved.Error.ToString());
+        Assert.Equal(2, moved.State.FindUnit(P1)!.Budget.MovementUsed);
+        Assert.Equal(before - 2, Turns.MovementLeft(r, moved.State, P1));
+
+        var one = WithLeft(r, s, P1, 1);
+        var refused = Engine.Apply(one, new MoveCommand(P1, Direction.E), r);
+        Assert.False(refused.Ok);
+        Assert.Equal(CommandError.NoMovementLeft, refused.Error);
+        Assert.Same(one, refused.State);
+
+        // An unhindered step with 1 left still goes, for 1.
+        var walk = Engine.Apply(WithLeft(r, Fight(), P1, 1), new MoveCommand(P1, Direction.E), r);
+        Assert.True(walk.Ok, walk.Error.ToString());
+        Assert.Equal(0, Turns.MovementLeft(r, walk.State, P1));
+    }
+
+    [Fact]
+    public void A_crawl_with_exactly_2_left_is_allowed()
+    {
+        var r = Catalogue.Rules;
+        var s = WithLeft(r, Prone(Fight(), P1), P1, 2);
+        var moved = Engine.Apply(s, new MoveCommand(P1, Direction.E), r);
+        Assert.True(moved.Ok, moved.Error.ToString());
+        Assert.Equal(new GridPos(1, 1), moved.State.FindUnit(P1)!.Pos);
+        Assert.Equal(0, Turns.MovementLeft(r, moved.State, P1));
+    }
+
+    [Fact]
+    public void The_movement_check_runs_before_the_square_check()
+    {
+        var r = Catalogue.Rules;
+        // P1 at (0,1) steps W, off the map, with nothing left: NoMovementLeft, not the square's error.
+        var s = WithLeft(r, Fight(), P1, 0);
+        var refused = Engine.Apply(s, new MoveCommand(P1, Direction.W), r);
+        Assert.Equal(CommandError.NoMovementLeft, refused.Error);
+
+        // With movement left, the same step is refused by the square.
+        var blocked = Engine.Apply(Fight(), new MoveCommand(P1, Direction.W), r);
+        Assert.False(blocked.Ok);
+        Assert.NotEqual(CommandError.NoMovementLeft, blocked.Error);
+    }
+
+    [Fact]
+    public void Denials_come_before_the_cost()
+    {
+        var r = Catalogue.Rules;
+        var s = WithLeft(r, Prone(Fight(), P1), P1, 1);
+        s = Effects.Apply(s, Catalogue.Incapacitated, P1, new EffectSource(P1));
+        Assert.True(Conditions.HasFlag(r, s, P1, Conditions.NoOwnMovementFlag));
+        Assert.Equal(CommandError.MovementDenied, Engine.Apply(s, new MoveCommand(P1, Direction.E), r).Error);
+    }
+
+    [Fact]
+    public void StepCost_never_exceeds_2()
+    {
+        var r = Catalogue.Rules;
+        var s = Prone(Fight(), P1);
+        Assert.Equal(2, Turns.StepCost(r, s, P1, new GridPos(1, 1), drag: true));
+        Assert.Equal(2, Turns.StepCost(r, s, P2, new GridPos(5, 1), drag: true));
+        Assert.Equal(1, Turns.StepCost(r, s, P2, new GridPos(5, 1), drag: false));
+
+        // `to` is not read: an off-map square does not throw.
+        Assert.Equal(2, Turns.StepCost(r, s, P1, new GridPos(-5, -5)));
+        Assert.Equal(1, Turns.StepCost(r, s, P2, new GridPos(99, 99)));
+    }
+
+    [Fact]
+    public void Out_of_combat_a_crawl_costs_nothing()
+    {
+        var r = Catalogue.Rules;
+        // Out of combat, prone, with its whole speed already used: the crawl still goes, and spends nothing.
+        var s = WithLeft(r, Prone(Calm(), P1), P1, 0);
+        Assert.True(Conditions.HasFlag(r, s, P1, Conditions.CrawlingFlag));
+        var moved = Engine.Apply(s, new MoveCommand(P1, Direction.E), r);
+        Assert.True(moved.Ok, moved.Error.ToString());
+        Assert.Equal(new GridPos(1, 1), moved.State.FindUnit(P1)!.Pos);
+        Assert.Equal(0, moved.State.FindUnit(P1)!.Budget.MovementUsed);
+    }
+
+    [Fact]
+    public void StandCost_is_half_the_current_speed_rounded_down_minimum_1()
+    {
+        var s = Calm();
+        Assert.Equal(6, Effects.Number(StandRules, s, P1, "speed"));
+        Assert.Equal(3, Turns.StandCost(StandRules, s, P1));
+
+        var five = Effects.Apply(s, "cond.minus1", P1, new EffectSource(P1));
+        Assert.Equal(5, Effects.Number(StandRules, five, P1, "speed"));
+        Assert.Equal(2, Turns.StandCost(StandRules, five, P1));
+
+        var one = Effects.Apply(s, "cond.minus5", P1, new EffectSource(P1));
+        Assert.Equal(1, Effects.Number(StandRules, one, P1, "speed"));
+        Assert.Equal(1, Turns.StandCost(StandRules, one, P1));
+
+        var zero = Effects.Apply(s, "cond.minus6", P1, new EffectSource(P1));
+        Assert.Equal(0, Effects.Number(StandRules, zero, P1, "speed"));
+        Assert.Equal(1, Turns.StandCost(StandRules, zero, P1));
     }
 
     // --- Save version 11 ---
