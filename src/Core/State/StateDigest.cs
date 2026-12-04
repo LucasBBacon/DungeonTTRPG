@@ -229,12 +229,12 @@ public static class StateDigest
 
     // The suspended use (M1-11 plan call 12). The target is a tagged union: the tag, then each shape's fields (absent or
     // empty for the other shapes). The setup and roll are written field by field; a save difficulty is present only for
-    // a save.
+    // a save. Field 19 is the Harmful bit (M1-13b plan call 10).
     private sealed class FrameRecord(AbilityFrame f) : ICanonical
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(19);
+            w.BeginRecord(20);
             w.Int32(0, f.User.Value);
             w.String(1, f.AbilityId);
             var (tag, units, point, aim) = f.Target switch
@@ -262,6 +262,7 @@ public static class StateDigest
             w.OptionalRecord(17, f.SaveDifficulty is { } dc ? new DifficultyRecord(dc) : null);
             w.List(18, f.Held.IsDefault ? throw new ArgumentException("The held events are uninitialised.", nameof(f)) : f.Held,
                 (e, held) => e.Record(0, new HeldRecord(held)));
+            w.Bool(19, f.Harmful);
             w.EndRecord();
         }
     }

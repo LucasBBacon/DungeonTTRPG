@@ -16,6 +16,9 @@ namespace Dungeon.Core.AbilityModel;
 /// first, then its own. <c>Resolution</c> creates it empty and <c>frame with { Candidate = … }</c> keeps it; the engine
 /// fills it (<c>Engine.Dispatchable</c>). The record compares <see cref="Locked"/> and <see cref="Held"/> by reference;
 /// compare frames by their saves.
+/// <see cref="Harmful"/> (M1-13b plan call 10) records that the use was already harmful when it suspended
+/// (<c>Resolution.IsHarmful</c> over its events so far, or carried from an earlier suspension of the same use), so the
+/// Hidden end on the resumed path sees harm done before the suspension that is not held. <c>frame with { … }</c> keeps it.
 /// </summary>
 public sealed record AbilityFrame(
     UnitId User,
@@ -28,4 +31,5 @@ public sealed record AbilityFrame(
     D20Roll Roll,
     string Candidate,
     long? SaveDifficulty,
-    ImmutableArray<GameEvent> Held);
+    ImmutableArray<GameEvent> Held,
+    bool Harmful);

@@ -956,6 +956,8 @@ public static class Snapshot
         [JsonPropertyName("saveDifficulty"), JsonPropertyOrder(11), JsonRequired] public long? SaveDifficulty { get; set; }
         // The held events (M1-12a plan call 12), in held order.
         [JsonPropertyName("held"), JsonPropertyOrder(12), JsonRequired] public HeldEventDto?[]? Held { get; set; }
+        // Whether the use was harmful when it suspended (M1-13b plan call 10; version 11).
+        [JsonPropertyName("harmful"), JsonPropertyOrder(13), JsonRequired] public bool? Harmful { get; set; }
 
         public static FrameDto From(AbilityFrame f)
         {
@@ -976,6 +978,7 @@ public static class Snapshot
                 Candidate = f.Candidate,
                 SaveDifficulty = f.SaveDifficulty,
                 Held = f.Held.Select(HeldEventDto.Of).ToArray(),
+                Harmful = f.Harmful,
             };
             switch (f.Target)
             {
@@ -1027,7 +1030,8 @@ public static class Snapshot
                     roll.Second),
                 PersistenceJson.Need(Candidate, "resolution candidate"),
                 SaveDifficulty,
-                [.. PersistenceJson.Need(Held, "resolution held").Select(e => PersistenceJson.Need(e, "resolution held event").ToEvent())]);
+                [.. PersistenceJson.Need(Held, "resolution held").Select(e => PersistenceJson.Need(e, "resolution held event").ToEvent())],
+                PersistenceJson.Need(Harmful, "resolution harmful"));
         }
     }
 
