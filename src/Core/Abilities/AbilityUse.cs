@@ -160,10 +160,10 @@ public static partial class AbilityUse
     /// <summary>
     /// Whether the use is an opener (plan call 5): out of combat, by a unit that holds the ability, on a target that fits
     /// its shape, affecting at least one unit of another faction (<see cref="Affected"/>), or, for an ability with forced
-    /// movement, planned to strike one in a collision (<see cref="ForcedPlan.Struck"/> of each affected unit's plan on
-    /// <paramref name="s"/>, as <see cref="Resolution.ForcedPlanOf"/> gives it; final review F1). A planned strike counts
-    /// before any roll, as the targets do. Budgets and pools play no part, so the answer is the same on
-    /// <paramref name="s"/> and on either view of it. Noticing is M1-35's.
+    /// movement, planned to strike one in a collision (<see cref="ForcedPlan.Struck"/> of each affected unit's plan that
+    /// <see cref="ForcedPlan.Collides"/>, on <paramref name="s"/>, as <see cref="Resolution.ForcedPlanOf"/> gives it;
+    /// final review F1). A planned strike counts before any roll, as the targets do. Budgets and pools play no part, so
+    /// the answer is the same on <paramref name="s"/> and on either view of it. Noticing is M1-35's.
     /// </summary>
     internal static bool Opens(RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
     {
@@ -185,10 +185,10 @@ public static partial class AbilityUse
         }
 
         // A collision affects the unit it strikes (final review F1): each affected unit's planned forced move, on s as it
-        // stands, is read for its struck unit. A planned strike counts before any roll, as the targets do.
+        // stands, is read for its struck unit when the plan collides (a verb-only stop at a unit touches no one). A planned strike counts before any roll, as the targets do.
         foreach (var id in ability.ForcedMovement.IsEmpty ? [] : affected)
         {
-            if (Resolution.ForcedPlanOf(rules, s, user, ability, id) is { Struck: { } struck }
+            if (Resolution.ForcedPlanOf(rules, s, user, ability, id) is { Collides: true, Struck: { } struck }
                 && s.FindUnit(struck) is { } hit && hit.Faction != holder.Faction)
             {
                 return true;

@@ -250,6 +250,18 @@ public class ForcedResolveTests
     }
 
     [Fact]
+    public void An_out_of_combat_verb_only_push_of_an_ally_into_a_foe_opens_nothing()
+    {
+        // A verb-only push stops at the foe (Struck is set) but does not collide, so the foe is not affected.
+        var s = Peace(FoeAt(3, P(4, 1)));
+        Assert.False(AbilityUse.Opens(R, s, P1, VerbShove, new UnitsTarget([P2])));
+        var r = Ok(s, Use(P1, VerbShove, P2));
+        Assert.False(r.State.CombatActive);
+        Assert.DoesNotContain(r.Events, e => e is CombatStarted or Collided);
+        Assert.Equal(12, r.State.FindUnit(E3)!.Hp);
+    }
+
+    [Fact]
     public void An_out_of_combat_push_of_an_ally_into_an_ally_or_a_wall_opens_nothing()
     {
         // Into another ally: both take the collision damage, but no fight starts.
