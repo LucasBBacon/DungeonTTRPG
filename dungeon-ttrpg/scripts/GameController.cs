@@ -77,6 +77,12 @@ public partial class GameController : Node3D
         {
             var from = _state.FindUnit(DemoLevel.Hero)?.Pos;
             var error = Submit(new MoveCommand(DemoLevel.Hero, dir));
+            if (error is CommandError.NoMovementLeft or CommandError.MovementDenied or CommandError.MovingTowardFear)
+            {
+                // Out of movement, or a condition forbids walking: stop quietly, the player can see why.
+                break;
+            }
+
             if (error != CommandError.None)
             {
                 // The path came from the core's own query, so this means query and rules disagree.
@@ -164,6 +170,10 @@ public partial class GameController : Node3D
                 return false;
             case TickAdvanced:
                 return false;   // the clock is not shown in M0
+            case UnitStood:
+            case ForcedMoved:
+            case Collided:
+                return false;   // a forced UnitMoved already animates above; these carry detail the client does not show yet
             case MoveDenied:
                 return false;   // the hero waited a tick where it stands; nothing to animate
             default:
