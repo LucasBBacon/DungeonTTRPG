@@ -190,11 +190,12 @@ public static partial class Conditions
     }
 
     /// <summary>
-    /// The separation check (plan call 7), run after every <see cref="UnitMoved"/>: each <see cref="GrappledId"/>
-    /// instance, in seq order, whose holder and source unit are both in the state and more than 1 square apart
-    /// (Chebyshev) ends with <see cref="ConditionEndReason.Separated"/> through <see cref="End(RulesContext, GameState, long, ConditionEndReason)"/>;
-    /// its linked Grappling follows through the sustained cascade. A gone source is <c>sourceTied</c>'s, not this
-    /// check's. It does not dispatch.
+    /// The separation check (plan call 7), run once per move: after a step (and, for a drag, after the held unit's
+    /// follow; M1-13b plan call 5), and after a whole forced move, not per square (M1-13b plan call 8). Each
+    /// <see cref="GrappledId"/> instance, in seq order, whose holder and source unit are both in the state and more than 1
+    /// square apart (Chebyshev) ends with <see cref="ConditionEndReason.Separated"/> through
+    /// <see cref="End(RulesContext, GameState, long, ConditionEndReason)"/>; its linked Grappling follows through the
+    /// sustained cascade. A gone source is <c>sourceTied</c>'s, not this check's. It does not dispatch.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) CheckSeparation(RulesContext rules, GameState s)
     {
