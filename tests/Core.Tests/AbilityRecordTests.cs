@@ -70,6 +70,7 @@ public class AbilityRecordTests
 
     [Theory]
     [InlineData("action", CostKind.Action, 0)]
+    [InlineData("attack", CostKind.Attack, 0)]
     [InlineData("bonus", CostKind.Bonus, 0)]
     [InlineData("free", CostKind.Free, 0)]
     [InlineData("none", CostKind.None, 0)]
@@ -147,7 +148,6 @@ public class AbilityRecordTests
     // --- Reserved and refused ---
 
     [Theory]
-    [InlineData("attack", "M1-14")]
     [InlineData("onHit", "M1-16")]
     [InlineData("onEvent:ally.fell", "M1-20")]
     public void A_reserved_cost_is_refused_naming_its_step(string token, string step)
@@ -417,7 +417,7 @@ public class AbilityRecordTests
         // Reserved kinds and costs.
         { "passive", Built with { Kind = AbilityKind.Passive }, "kind" },
         { "undefined kind", Built with { Kind = (AbilityKind)99 }, "kind" },
-        { "attack cost", Built with { Cost = new AbilityCost(CostKind.Attack) }, "cost" },
+        { "attack cost with a move count", Built with { Cost = new AbilityCost(CostKind.Attack, 1) }, "cost" },
         { "onHit cost", Built with { Cost = new AbilityCost(CostKind.OnHit) }, "cost" },
         { "onEvent cost", Built with { Cost = new AbilityCost(CostKind.OnEvent, 0, "ally.fell") }, "cost" },
         { "move:0", Built with { Cost = new AbilityCost(CostKind.Move, 0) }, "cost" },

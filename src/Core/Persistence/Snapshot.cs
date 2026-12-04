@@ -55,7 +55,7 @@ public static class Snapshot
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
     /// v12 (M1-14a) adds each unit's size, the Frighten repeat set and the Rally record (<c>size</c> by name,
-    /// <c>frightenedBy</c>, <c>rallied</c>);
+    /// <c>frightenedBy</c>, <c>rallied</c>) and the frame's <c>self</c> target form (M1-14a Task 2);
     /// version 11 (M1-13b) adds granted movement (budget.movementGranted) and the frame's harmful bit;
     /// version 10 (M1-12b) added markedHard, the floor and unit rank (<c>effects[].condition.markedHard</c>, <c>floor</c>, and a
     /// unit's <c>rank</c> by name);
@@ -950,7 +950,8 @@ public static class Snapshot
 
     /// <summary>
     /// An ability use suspended on an "ask me" reaction (M1-11 plan call 12). The target writes exactly one of
-    /// <c>targets</c>, <c>point</c> and <c>dir</c>, as the command log does; enums are written by name.
+    /// <c>targets</c>, <c>point</c>, <c>dir</c> and <c>self</c> (true; M1-14a plan call 2), as the command log does; enums
+    /// are written by name.
     /// </summary>
     private sealed class FrameDto
     {
@@ -971,6 +972,8 @@ public static class Snapshot
         [JsonPropertyName("held"), JsonPropertyOrder(12), JsonRequired] public HeldEventDto?[]? Held { get; set; }
         // Whether the use was harmful when it suspended (M1-13b plan call 10; version 11).
         [JsonPropertyName("harmful"), JsonPropertyOrder(13), JsonRequired] public bool? Harmful { get; set; }
+        // A self use's target (M1-14a plan call 2; version 12): true, or null for the other forms.
+        [JsonPropertyName("self"), JsonPropertyOrder(14), JsonRequired] public bool? Self { get; set; }
 
         public static FrameDto From(AbilityFrame f)
         {
@@ -1004,6 +1007,9 @@ public static class Snapshot
                 case AimTarget aim when Enum.IsDefined(aim.Aim):
                     dto.Dir = aim.Aim.ToString();
                     break;
+                case SelfTarget:
+                    dto.Self = true;
+                    break;
                 default:
                     throw new InvalidOperationException("Cannot save a suspended ability use whose target cannot be read back.");
             }
@@ -1013,17 +1019,24 @@ public static class Snapshot
 
         public AbilityFrame ToFrame()
         {
-            int given = (Targets is null ? 0 : 1) + (Point is null ? 0 : 1) + (Dir is null ? 0 : 1);
+            int given = (Targets is null ? 0 : 1) + (Point is null ? 0 : 1) + (Dir is null ? 0 : 1) + (Self is null ? 0 : 1);
             if (given != 1)
             {
-                throw new SnapshotFormatException("Invalid save: a suspended ability use needs exactly one of targets, point and dir.");
+                throw new SnapshotFormatException("Invalid save: a suspended ability use needs exactly one of targets, point, dir and self.");
+            }
+
+            if (Self == false)
+            {
+                throw new SnapshotFormatException("Invalid save: a suspended ability use's self is written only as true.");
             }
 
             AbilityTarget target = Targets is { } targets
                 ? new UnitsTarget([.. targets.Select(id => new UnitId(id))])
                 : Point is { } point
                     ? new PointTarget(new GridPos(PersistenceJson.Need(point.X, "resolution point x"), PersistenceJson.Need(point.Y, "resolution point y")))
-                    : new AimTarget(PersistenceJson.ParseEnum<Direction>(Dir, "resolution dir"));
+                    : Self is not null
+                        ? new SelfTarget()
+                        : new AimTarget(PersistenceJson.ParseEnum<Direction>(Dir, "resolution dir"));
             var setup = PersistenceJson.Need(Setup, "resolution setup");
             var roll = PersistenceJson.Need(Roll, "resolution roll");
             return new AbilityFrame(

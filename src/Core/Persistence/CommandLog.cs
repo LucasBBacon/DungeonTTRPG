@@ -97,7 +97,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         _ => throw new NotSupportedException($"Unsupported command type {command.GetType().Name}."),
     };
 
-    // A use's target is written as exactly one of targets (units), point or dir (an aim).
+    // A use's target is written as exactly one of targets (units), point, dir (an aim) or "self": true (M1-14a plan call 2).
     private static CommandDto UseDto(UseAbilityCommand u)
     {
         if (u.AbilityId is null)
@@ -117,6 +117,9 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             case AimTarget aim when Enum.IsDefined(aim.Aim):
                 dto.Dir = aim.Aim.ToString();
                 break;
+            case SelfTarget:
+                dto.Self = true;
+                break;
             default:
                 throw new InvalidOperationException("Cannot save an ability use whose target cannot be read back.");
         }
@@ -127,7 +130,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private static Command FromDto(CommandDto c)
     {
         string type = PersistenceJson.Need(c.Type, "command type");
-        if (type != UseAbilityType && (c.Targets is not null || c.Point is not null))
+        if (type != UseAbilityType && (c.Targets is not null || c.Point is not null || c.Self is not null))
         {
             throw new SnapshotFormatException($"Invalid save: a {type} command carries ability-use fields.");
         }
@@ -212,17 +215,24 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new SnapshotFormatException("Invalid save: a useAbility command carries answer fields.");
         }
 
-        int given = (c.Targets is null ? 0 : 1) + (c.Point is null ? 0 : 1) + (c.Dir is null ? 0 : 1);
+        int given = (c.Targets is null ? 0 : 1) + (c.Point is null ? 0 : 1) + (c.Dir is null ? 0 : 1) + (c.Self is null ? 0 : 1);
         if (given != 1)
         {
-            throw new SnapshotFormatException("Invalid save: a useAbility command needs exactly one of targets, point and dir.");
+            throw new SnapshotFormatException("Invalid save: a useAbility command needs exactly one of targets, point, dir and self.");
+        }
+
+        if (c.Self == false)
+        {
+            throw new SnapshotFormatException("Invalid save: a useAbility command's self is written only as true.");
         }
 
         AbilityTarget target = c.Targets is { } targets
             ? new UnitsTarget([.. targets.Select(id => new UnitId(id))])
             : c.Point is { } point
                 ? new PointTarget(new GridPos(PersistenceJson.Need(point.X, "useAbility point x"), PersistenceJson.Need(point.Y, "useAbility point y")))
-                : new AimTarget(PersistenceJson.ParseEnum<Direction>(c.Dir, "useAbility dir"));
+                : c.Self is not null
+                    ? new SelfTarget()
+                    : new AimTarget(PersistenceJson.ParseEnum<Direction>(c.Dir, "useAbility dir"));
         return new UseAbilityCommand(
             new UnitId(PersistenceJson.Need(c.Unit, "useAbility unit")),
             PersistenceJson.Need(c.Ability, "useAbility ability"),
@@ -276,6 +286,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         [JsonPropertyName("drag"), JsonPropertyOrder(9)]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? Drag { get; set; }
+
+        // A self use's target (M1-14a plan call 2): written only as true, so other lines are unchanged.
+        [JsonPropertyName("self"), JsonPropertyOrder(10)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? Self { get; set; }
     }
 
     /// <summary>A burst's point.</summary>

@@ -288,12 +288,13 @@ internal static class Resolution
         var cost = ability.Cost;
         var charged = cost.Kind switch
         {
-            CostKind.Action => new TurnBudget(0, 1, false, false, false, false),
+            // M1-14a plan call 2: the attack cost is charged as one action.
+            CostKind.Action or CostKind.Attack => new TurnBudget(0, 1, false, false, false, false),
             CostKind.Bonus => new TurnBudget(0, 0, true, false, false, false),
             CostKind.Free => new TurnBudget(0, 0, false, false, true, false),
             CostKind.Move => new TurnBudget(cost.Move, 0, false, false, false, false),
             CostKind.None => default,
-            _ => throw new InvalidOperationException($"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1-11 cannot pay."),
+            _ => throw new InvalidOperationException($"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay."),
         };
 
         var unit = s.FindUnit(user)!;

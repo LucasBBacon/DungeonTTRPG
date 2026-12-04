@@ -8,7 +8,7 @@ namespace Dungeon.Core.Validation.Checks;
 /// <summary>
 /// <c>content.ABL145.AreaCapByLevel</c> (AB 14.5, 8.1): "No area covers more than 25 squares at levels 1-6, or more than
 /// 49 at levels 7-10." It fails a burst, cone or line record whose geometric size (<see cref="Areas.ShapeSize"/>)
-/// exceeds <see cref="AreaCap"/>(1). Ability records carry no level yet, so every M1 record counts as level 1-6; M1-19
+/// exceeds <see cref="AreaCap"/>(1); single and self records are not areas. Ability records carry no level yet, so every M1 record counts as level 1-6; M1-19
 /// (class abilities) and M1-22 (monster abilities) supply the levels. It reads <c>abilities/abilities.json</c>.
 /// </summary>
 public sealed class AreaCapByLevelCheck : IStaticCheck
@@ -37,7 +37,7 @@ public sealed class AreaCapByLevelCheck : IStaticCheck
         int cap = AreaCap(1);
         for (int i = 0; i < records.Length; i++)
         {
-            if (records[i] is not AbilityDefinition { Target: { } target } ability || target.Shape == TargetShape.Single)
+            if (records[i] is not AbilityDefinition { Target: { } target } ability || target.Shape is TargetShape.Single or TargetShape.Self)
             {
                 continue;
             }

@@ -107,16 +107,19 @@ public class ForcedDataTests
         Assert.NotEqual(reference, Bytes("""[{"kind": "push", "squares": 2, "verbSourced": false}]"""));
         Assert.NotEqual(reference, Bytes("""[{"kind": "push", "squares": 1, "verbSourced": true}]"""));
 
-        // Differing elsewhere leaves the field's own contribution (the last bytes, field 9) equal.
+        // Differing elsewhere leaves the field's own contribution (field 9, before the tail) equal. The tail is fields
+        // 10 and 11 (M1-14a): the hook's name ("None": a 4-byte length and 4 characters) and the combatOnly byte.
+        const int tail = 4 + 4 + 1;
         var a = Load(Record(push)).Find<AbilityDefinition>("test.a")!;
         byte[] withParts = CanonicalWriter.Serialize(a);
         byte[] other = CanonicalWriter.Serialize(a with { Id = "test.bb" });
         byte[] empty = CanonicalWriter.Serialize(a with { ForcedMovement = [] });
         Assert.NotEqual(withParts, other);
+        Assert.Equal(withParts[^tail..], empty[^tail..]);
         int grown = withParts.Length - empty.Length;
         Assert.True(grown > 0);
-        Assert.Equal(withParts[^grown..], other[^grown..]);
-        Assert.NotEqual(withParts[^grown..], empty[^grown..]);
+        Assert.Equal(withParts[^(grown + tail)..^tail], other[^(grown + tail)..^tail]);
+        Assert.NotEqual(withParts[^(grown + tail)..^tail], empty[^(grown + tail)..^tail]);
     }
 
     private static ContentSet Load(params string[] records) =>

@@ -444,6 +444,7 @@ public sealed record GameState(
             case UnitsTarget { Units.IsDefault: false }:
             case PointTarget:
             case AimTarget aim when Enum.IsDefined(aim.Aim):
+            case SelfTarget:
                 break;
             default:
                 throw new ArgumentException("Invalid frame: the target is missing or malformed.", param);

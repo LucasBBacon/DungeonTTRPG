@@ -11,16 +11,19 @@ namespace Dungeon.Core.AbilityModel;
 /// <c>$.abilities[id]</c> just as a record is at <c>$.abilities[i]</c>:
 /// <list type="bullet">
 /// <item>the kind is <c>atWill</c>, <c>limited</c> or <c>reaction</c> (the rest are reserved);</item>
-/// <item>the cost is an M1 cost (<c>attack</c>, <c>onHit</c> and <c>onEvent</c> are reserved), <c>move:N</c> has N at
-/// least 1, and no other cost carries a move count or an event id;</item>
+/// <item>the cost is an M1 cost (<c>onHit</c> and <c>onEvent</c> are reserved; <c>attack</c> is unreserved by M1-14a),
+/// <c>move:N</c> has N at least 1, and no other cost carries a move count or an event id;</item>
 /// <item>a reaction ability, and only one, has the <c>reaction</c> cost and a reaction block; a target is required
 /// unless the ability is a reaction, and absent for one;</item>
 /// <item>a pool use spends at least 1;</item>
 /// <item>a single target has range at least 0, count at least 1 and no size; a burst has radius at least 1, range at
-/// least 0 and no count; a cone or line has length at least 1 and no range or count;</item>
-/// <item>a resolve is an attack or a save with <c>onSuccess: "none"</c> (the only save form a
+/// least 0 and no count; a cone or line has length at least 1 and no range or count; a self target has none of them
+/// and is not selective; <c>who</c> other than <c>any</c> is on a single target only (M1-14a plan call 2);</item>
+/// <item>a resolve is an attack, a save with <c>onSuccess: "none"</c> (the only save form a
 /// <see cref="SaveResolve"/> can express; <c>onSuccess: half</c> is ruled (D-22, M1-11 rulings record 1) and built in
-/// the D-22 step, written to the canonical form only when not <c>none</c> (lead's call));</item>
+/// the D-22 step, written to the canonical form only when not <c>none</c> (lead's call)), or a skill contest whose scope
+/// fits the shape: <c>target</c> on a single target, <c>hide</c> and <c>search</c> on a self target;</item>
+/// <item>a hook is never beside a resolve, and <c>rally</c> needs a single target with <c>who: allyOrSelf</c>;</item>
 /// <item>the damage and effects lists are not default; a damage part has dice and sides both at least 1 or both 0.</item>
 /// </list>
 /// Pool and effect references, the preview bound and the AB 14.5 static checks are separate.
@@ -88,9 +91,19 @@ internal static class AbilityRules
             return targetProblem;
         }
 
-        if (ability.Resolve is not (null or AttackResolve or SaveResolve))
+        if (ability.Resolve is not (null or AttackResolve or SaveResolve or SkillResolve))
         {
-            return (Member(at, "resolve"), "a resolve is an attack roll or a save with onSuccess \"none\".");
+            return (Member(at, "resolve"), "a resolve is an attack roll, a save with onSuccess \"none\" or a skill contest.");
+        }
+
+        if (ability.Resolve is SkillResolve skill && CheckSkill(skill, ability.Target, Member(at, "resolve")) is { } skillProblem)
+        {
+            return skillProblem;
+        }
+
+        if (CheckHook(ability, Member(at, "hook")) is { } hookProblem)
+        {
+            return hookProblem;
         }
 
         if (ability.Damage.IsDefault)
@@ -180,24 +193,71 @@ internal static class AbilityRules
         return null;
     }
 
+    // A skill contest (M1-14a plan call 2): defined values, and a scope that fits the shape.
+    private static (string Field, string Problem)? CheckSkill(SkillResolve skill, TargetSpec? target, string at)
+    {
+        if (!Enum.IsDefined(skill.Skill) || !Enum.IsDefined(skill.Defence))
+        {
+            return (at, "the skill or the defence is not a defined value.");
+        }
+
+        return skill.Scope switch
+        {
+            SkillScope.Target when target?.Shape != TargetShape.Single =>
+                (Member(at, "scope"), "a skill contest on its target needs a single target; hide and search need shape self."),
+            SkillScope.Hide or SkillScope.Search when target?.Shape != TargetShape.Self =>
+                (Member(at, "scope"), $"scope \"{LowerFirst(skill.Scope.ToString())}\" needs shape self."),
+            SkillScope.Target or SkillScope.Hide or SkillScope.Search => null,
+            _ => (Member(at, "scope"), $"unknown scope {(int)skill.Scope}; the scopes are target, hide and search."),
+        };
+    }
+
+    // A hook (M1-14a plan call 2): never beside a resolve; rally names one ally or the user.
+    private static (string Field, string Problem)? CheckHook(AbilityDefinition ability, string at)
+    {
+        switch (ability.Hook)
+        {
+            case ActionHook.None:
+                return null;
+            case ActionHook.Dash or ActionHook.Rally when ability.Resolve is not null:
+                return (at, "a hook runs in place of a resolve; an ability has one or the other.");
+            case ActionHook.Rally when ability.Target is not { Shape: TargetShape.Single, Who: TargetWho.AllyOrSelf }:
+                return (at, "the rally hook needs a single target with who \"allyOrSelf\".");
+            case ActionHook.Dash or ActionHook.Rally:
+                return null;
+            default:
+                return (at, $"unknown hook {(int)ability.Hook}; the hooks are none, dash and rally.");
+        }
+    }
+
     private static string? CheckCost(AbilityCost cost)
     {
         switch (cost.Kind)
         {
-            case CostKind.Attack: return "the \"attack\" cost is reserved to M1-14.";
             case CostKind.OnHit: return "the \"onHit\" cost is reserved to M1-16.";
             case CostKind.OnEvent: return "the \"onEvent:<id>\" cost is reserved to M1-20.";
             case CostKind.Move:
                 return cost.Move >= 1 && cost.Event is null ? null : "a movement cost is move:N with N a whole number of at least 1.";
-            case CostKind.Action or CostKind.Bonus or CostKind.Reaction or CostKind.Free or CostKind.None:
+            case CostKind.Action or CostKind.Attack or CostKind.Bonus or CostKind.Reaction or CostKind.Free or CostKind.None:
                 return cost.Move == 0 && cost.Event is null ? null : "only move:N carries a count, and only onEvent an event id.";
             default:
-                return $"unknown cost {(int)cost.Kind}; the costs are action, bonus, reaction, free, none and move:N.";
+                return $"unknown cost {(int)cost.Kind}; the costs are action, attack, bonus, reaction, free, none and move:N.";
         }
     }
 
     private static (string Field, string Problem)? CheckTarget(TargetSpec t, string at)
     {
+        // who (M1-14a plan call 2) filters the units a single use names; no other shape names any.
+        if (!Enum.IsDefined(t.Who))
+        {
+            return (Member(at, "who"), $"unknown who {(int)t.Who}; the filters are any, foe and allyOrSelf.");
+        }
+
+        if (t.Who != TargetWho.Any && t.Shape != TargetShape.Single)
+        {
+            return (Member(at, "who"), "who applies to a single target only.");
+        }
+
         switch (t.Shape)
         {
             case TargetShape.Single:
@@ -236,8 +296,25 @@ internal static class AbilityRules
                 }
 
                 return t.Size < 1 ? (Member(at, "length"), "the value is at least 1.") : null;
+            case TargetShape.Self:
+                if (t.Range != 0)
+                {
+                    return (Member(at, "range"), "range does not apply to this shape.");
+                }
+
+                if (t.Count != 0)
+                {
+                    return (Member(at, "count"), "count does not apply to this shape.");
+                }
+
+                if (t.Size != 0)
+                {
+                    return (Member(at, "radius"), "radius and length do not apply to this shape.");
+                }
+
+                return t.Selective ? (Member(at, "selective"), "selective does not apply to this shape.") : null;
             default:
-                return (Member(at, "shape"), $"unknown shape {(int)t.Shape}; the shapes are single, burst, cone and line.");
+                return (Member(at, "shape"), $"unknown shape {(int)t.Shape}; the shapes are single, burst, cone, line and self.");
         }
     }
 
