@@ -22,12 +22,15 @@ public enum ContestKind
 
     /// <summary>No roll: the damage always lands.</summary>
     Automatic,
+
+    /// <summary>The user's skill contest against the target (M1-14a plan call 3): damage when it succeeds.</summary>
+    Skill,
 }
 
 /// <summary>
 /// One target's odds (AB 8.3; M1-11 plan call 14). <paramref name="Setup"/> is the contest resolution would build, null
 /// for <see cref="ContestKind.Automatic"/>. <paramref name="Chance"/> is P(hit) for an attack, P(the save fails) for a
-/// save, and 1 for automatic. <paramref name="Parts"/> are the ability's damage parts; <paramref name="ExpectedDamage"/>
+/// save, P(success) for a skill contest, and 1 for automatic. <paramref name="Parts"/> are the ability's damage parts; <paramref name="ExpectedDamage"/>
 /// is the exact mean of <see cref="DamageOutcome.Total"/> before the HP floors, weighted by the normal and crit chances.
 /// </summary>
 public sealed record TargetPreview(
@@ -70,7 +73,8 @@ public static partial class AbilityUse
     /// call 14). It draws nothing and changes nothing. It reads the same view as <see cref="CheckTarget"/> (plan call 4),
     /// pays the cost on it as resolution does, locks the targets with <see cref="Affected"/>, and builds each setup with
     /// the code resolution uses. Chances count the d20 faces (or the 400 face pairs under advantage or disadvantage) for
-    /// which <see cref="Contests.ResolveAttack"/> hits or <see cref="Contests.ResolveCheck"/> fails. Expected damage is
+    /// which <see cref="Contests.ResolveAttack"/> hits, <see cref="Contests.ResolveCheck"/> fails (a save) or
+    /// <see cref="Contests.ResolveCheck"/> succeeds (a skill contest; M1-14a plan call 3). Expected damage is
     /// exact: each part's dice-sum distribution (an integer convolution) through the ladder step
     /// <see cref="Damage.DealtByPart"/> applies, a crit doubling the dice, summed in <see cref="BigInteger"/> and reduced
     /// once. <see cref="CheckPreviewable"/>, which the loader and <see cref="RulesContext"/> enforce, guarantees the
@@ -211,6 +215,7 @@ public static partial class AbilityUse
         }
 
         bool attack = ability.Resolve is AttackResolve;
+        bool skill = ability.Resolve is SkillResolve;
         long normal = 0;
         long crits = 0;
         long faces = 0;
@@ -233,14 +238,15 @@ public static partial class AbilityUse
                         normal++;
                     }
                 }
-                else if (!Contests.ResolveCheck(contest, roll).Success)
+                else if (Contests.ResolveCheck(contest, roll).Success == skill)
                 {
+                    // A save lands on a failure; a skill contest on a success (M1-14a plan call 3).
                     normal++;
                 }
             }
         }
 
-        return (attack ? ContestKind.Attack : ContestKind.Save, normal, crits, faces);
+        return (attack ? ContestKind.Attack : skill ? ContestKind.Skill : ContestKind.Save, normal, crits, faces);
     }
 
     // The exact mean of the parts' dealt total on target, as an unreduced fraction: the sum of each part's mean, since

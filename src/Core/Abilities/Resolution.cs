@@ -39,7 +39,8 @@ internal static class Resolution
     /// <see cref="Pools.Spend"/>); <see cref="TargetsLocked"/> (<see cref="AbilityUse.Affected"/>, in unit order; a save's
     /// DC is the user's <c>abilityDifficulty</c>, captured here); then per target, skipping units removed earlier in the
     /// same use: an attack (the attack-roll reaction window, then <see cref="AttackRolled"/>, and on a hit the damage, a
-    /// crit doubling the dice), a save (the own-save window when the user is of another faction from the saver, then
+    /// crit doubling the dice), a skill contest (no window, then <see cref="SkillContested"/>, and on a success the
+    /// landing a hit has, never a crit; M1-14a plan call 3), a save (the own-save window when the user is of another faction from the saver, then
     /// <see cref="SaveRolled"/>, and on a failure the damage; a target holding <c>autoFail.&lt;save&gt;</c> draws nothing,
     /// opens no window and fails, <see cref="SaveAutoFailed"/> in place of <see cref="SaveRolled"/>: M1-13a plan call 5); a fired reaction raises <see cref="ReactionTaken"/>
     /// before the roll's event (<see cref="Reactions.Window"/>); or with no <c>resolve</c> the damage alone; the damage is
@@ -265,7 +266,8 @@ internal static class Resolution
 
     /// <summary>
     /// The contest <paramref name="target"/> meets: <see cref="Contests.PrepareAttack"/> for an attack,
-    /// <see cref="Contests.PrepareSave"/> against <paramref name="difficulty"/> for a save, null with no <c>resolve</c>.
+    /// <see cref="Contests.PrepareSave"/> against <paramref name="difficulty"/> for a save, <see cref="SkillSetup"/> for a
+    /// skill contest of scope <see cref="SkillScope.Target"/> (M1-14a plan call 3), null with no <c>resolve</c>.
     /// Resolution and the preview (plan call 14) both build their setups here.
     /// </summary>
     internal static ContestSetup? Prepare(
@@ -274,9 +276,42 @@ internal static class Resolution
         {
             AttackResolve attack => Contests.PrepareAttack(rules, s, user, target, attack.Attack),
             SaveResolve save => Contests.PrepareSave(rules, s, target, save.Save, difficulty),
+            // SkillSetup throws for the Hide and Search scopes, refused at validation until Task 7 (R1).
+            SkillResolve skill => SkillSetup(rules, s, user, target, skill, ability),
             null => null,
             _ => throw new InvalidOperationException($"Ability \"{ability.Id}\" has an unknown resolve."),
         };
+
+    /// <summary>
+    /// The setup of <paramref name="user"/>'s skill contest (M1-14a plan call 3), shared by resolution, the preview and
+    /// Frighten's repeat rule: the user's skill number (<see cref="StatIds.Number(Skill)"/>, proficiency included when
+    /// trained) against, for scope <see cref="SkillScope.Target"/>, 10 + <paramref name="against"/>'s save or its passive
+    /// score (<see cref="Contests.DefenceTarget"/>). The mode folds the user's <c>skillCheck</c> and the skill's own roll
+    /// target once, through the <c>extraDisadvantage</c> overload of <see cref="Effects.RollModeOf(RulesContext, GameState, System.Collections.Generic.IEnumerable{ValueTuple{UnitId, string, UnitId?}}, bool)"/>.
+    /// <paramref name="ability"/> is read for the repeat rule. Throws <see cref="InvalidOperationException"/> for the Hide
+    /// and Search scopes (Task 7) and for scope Target with no unit.
+    /// </summary>
+    internal static ContestSetup SkillSetup(
+        RulesContext rules, GameState s, UnitId user, UnitId? against, SkillResolve skill, AbilityDefinition ability)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(skill);
+        ArgumentNullException.ThrowIfNull(ability);
+        long target = skill.Scope switch
+        {
+            SkillScope.Target => Contests.DefenceTarget(
+                rules, s, against ?? throw new InvalidOperationException($"Ability \"{ability.Id}\" contests a unit; none was given."), skill.Defence),
+            // Task 7: the Hide scope's highest enemy passive Perception and the Search scope's passive Stealth.
+            _ => throw new InvalidOperationException($"Ability \"{ability.Id}\" has scope {skill.Scope}, which is not built yet (M1-14a Task 7)."),
+        };
+
+        // Task 8: Frighten's repeat rule sets this for a source already in the target's FrightenedBy.
+        const bool extraDisadvantage = false;
+        var mode = Effects.RollModeOf(
+            rules, s, [(user, "skillCheck", (UnitId?)null), (user, StatIds.RollTarget(skill.Skill), (UnitId?)null)], extraDisadvantage);
+        return new ContestSetup(Effects.Number(rules, s, user, StatIds.Number(skill.Skill)), target, mode);
+    }
 
     /// <summary>
     /// The cost's own bits on the user's budget, then the pool spend, separate from the cost (AB 7.1). Pure: the preview
@@ -331,7 +366,8 @@ internal static class Resolution
         var target = use.Locked[index];
         if (Prepare(rules, s, use.User, ability, target, use.Difficulty) is not { } setup)
         {
-            return Land(rules, s, use, target, crit: false, events);
+            s = Land(rules, s, use, target, crit: false, events);
+            return s.Ended is null && s.FindUnit(target) is not null ? Hook(s, use) : s;
         }
 
         // M1-13a plan call 5: an auto-failed save draws nothing and opens no own-save window; it fails, and lands.
@@ -341,11 +377,13 @@ internal static class Resolution
             return Land(rules, s, use, target, crit: false, events);
         }
 
-        var (roll, stream) = Dice.D20(s.Rng.Combat, setup.Mode);
-        s = s with { Rng = s.Rng with { Combat = stream } };
+        // M1-14a plan call 3: the guarded draw; out of combat no contest reaches here (RR11 6.3).
+        D20Roll roll;
+        (roll, s) = CombatDraw.D20(s, setup.Mode);
 
         // The attack-roll window (plan call 11): the defender's wards, judged on the roll already drawn. The own-save
-        // window opens only against a user of another faction (plan call 10: a hostile ability).
+        // window opens only against a user of another faction (plan call 10: a hostile ability). A skill contest is
+        // neither an attack roll nor a save, so it opens none (M1-14a plan call 3).
         ReactionTrigger? window = ability.Resolve switch
         {
             AttackResolve => ReactionTrigger.AttackRoll,
@@ -407,10 +445,29 @@ internal static class Resolution
                 return result.Success ? Saved(rules, s, use, target, events) : Land(rules, s, use, target, crit: false, events);
             }
 
+            case SkillResolve skill:
+            {
+                // M1-14a plan call 3: a success lands as a hit does (damage, forced movement, effects); a failure
+                // lands nothing. The face never decides it.
+                var result = Contests.ResolveCheck(setup, roll);
+                events.Add(new SkillContested(
+                    use.User, target, skill.Scope, skill.Skill, skill.Defence, roll.Kept, result.Total, result.Target, roll.Mode, result.Success));
+                return result.Success ? Land(rules, s, use, target, crit: false, events) : s;
+            }
+
             default:
                 throw new InvalidOperationException($"Ability \"{use.Ability.Id}\" has an unknown resolve.");
         }
     }
+
+    // The hook dispatch (M1-14a plan call 2): a hooked use has no resolve, so it runs here after its landing on a target
+    // that still stands. Each hook is refused at validation until its task lands (ruling R1), so neither arm is reachable.
+    private static GameState Hook(GameState s, InFlight use) => use.Ability.Hook switch
+    {
+        ActionHook.None => s,
+        // Task 4: the Dash hook. Task 8: the Rally hook.
+        _ => throw new InvalidOperationException($"Ability \"{use.Ability.Id}\" has hook {use.Ability.Hook}, which is not built yet (ruling R1)."),
+    };
 
     /// <summary>
     /// The plan of <paramref name="ability"/>'s forced move of <paramref name="target"/> on <paramref name="s"/> (M1-13b
@@ -522,7 +579,8 @@ internal static class Resolution
     /// <see cref="DamageDealt"/> against a unit of another faction from <paramref name="user"/>, a <see cref="ForcedMoved"/>
     /// the user caused against one (M1-13b plan call 8), or a
     /// <see cref="ConditionApplied"/> or <see cref="ConditionResisted"/> (an attempted application) of a harmful record
-    /// from the user on one. A use with no <c>resolve</c> rolls nothing, so its damage and its attempted conditions
+    /// from the user on one, or the user's <see cref="SkillContested"/> of scope <see cref="SkillScope.Target"/> against
+    /// one, success or failure (M1-14a plan call 3; Hide and Search are never harmful). A use with no <c>resolve</c> rolls nothing, so its damage and its attempted conditions
     /// count (lead's ruling, Task 4 review).
     /// Factions are judged on <paramref name="before"/>, the state before the use; a unit absent there counts for
     /// nothing. <see cref="EndHidden"/> consumes it (Task 5); internal for its tests.
@@ -547,6 +605,8 @@ internal static class Resolution
                 SaveAutoFailed f => f.Unit,
                 DamageDealt d => d.Target,
                 ForcedMoved f when f.Causer == user => f.Moved,
+                // M1-14a plan call 3: a contest on a unit, won or lost, as a missed attack; Hide and Search never.
+                SkillContested c when c.User == user && c.Scope == SkillScope.Target => c.Against,
                 ConditionApplied c when c.Source.Unit == user && IsHarmfulRecord(rules, c.ConditionId) => c.Holder,
                 ConditionResisted c when c.Source.Unit == user && IsHarmfulRecord(rules, c.ConditionId) => c.Holder,
                 _ => null,

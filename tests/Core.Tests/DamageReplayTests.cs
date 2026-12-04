@@ -28,7 +28,7 @@ public class DamageReplayTests
     private static GameState Start() =>
         Turns.StartCombat(
             Rules,
-            ContestKit.StateOf(
+            ContestKit.CalmOf(
                 ContestKit.Block(ContestKit.Zero.With(Ability.Strength, 3).With(Ability.Intelligence, 2).With(Ability.Wisdom, 1), 3, Save.Will, Skill.Athletics),
                 ContestKit.Block(ContestKit.Zero.With(Ability.Dexterity, 1).With(Ability.Intelligence, 1), 2, Save.Reflex),
                 7)).Next;

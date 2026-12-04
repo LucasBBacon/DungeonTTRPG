@@ -119,6 +119,17 @@ public enum CommandError
     /// A drag's held unit cannot follow into the square the mover leaves (a corner cut; M1-13b plan call 5).
     /// </summary>
     DragBlocked,
+
+    // M1-14a plan call 4: the action refusals, checked in this order after NotInCombat.
+
+    /// <summary>
+    /// A skill contest under the size rule names a unit more than one size larger than the user (AB 7.2: "cannot target a
+    /// unit more than one size larger than the user").
+    /// </summary>
+    TargetTooLarge,
+
+    /// <summary>A trained-only skill contest by a user not trained in its skill (SM 7.2).</summary>
+    Untrained,
 }
 
 /// <summary>

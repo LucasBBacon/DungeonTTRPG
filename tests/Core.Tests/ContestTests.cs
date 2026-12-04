@@ -35,8 +35,17 @@ internal static class ContestKit
     public static UnitStats Block(Abilities abilities, int level = 1, Save trained = Save.Fortitude, params Skill[] skills) =>
         new(level, abilities, Ability.Strength, trained, [.. skills.OrderBy(x => x)], HpTier.Slight, 0);
 
-    /// <summary>The hero (1) and the foe (2) with the given stat blocks on <paramref name="seed"/>; effects land on the unit named.</summary>
+    /// <summary>
+    /// The hero (1) and the foe (2) with the given stat blocks on <paramref name="seed"/>, in round 1 of a fight with the
+    /// hero's turn (M1-14a plan call 3: every contest draw needs a fight on); effects land on the unit named. Starting the
+    /// fight this way draws nothing.
+    /// </summary>
     public static GameState StateOf(
+        UnitStats hero, UnitStats foe, ulong seed = 7, params (UnitId Unit, string Effect)[] effects) =>
+        AbilityFixtures.InCombat(CalmOf(hero, foe, seed, effects), 1, 2);
+
+    /// <summary>As <see cref="StateOf"/>, out of combat: for the tests that start the fight themselves.</summary>
+    public static GameState CalmOf(
         UnitStats hero, UnitStats foe, ulong seed = 7, params (UnitId Unit, string Effect)[] effects)
     {
         var units = new List<Unit>

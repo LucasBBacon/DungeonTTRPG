@@ -296,15 +296,18 @@ public class AbilityShapeTests
     public void A_skill_or_hook_use_is_refused_UnknownAbility_until_built_and_NotInCombat_still_wins()
     {
         // R1: one refusal per unbuilt part, as the last checks, never thrown: the Hide and Search scopes (Task 7, Hide
-        // and Search), any other skill draw (Task 3, Shove), the Dash hook (Task 4, Sprint) and the Rally hook (Task 8,
-        // Cheer).
+        // and Search), the Dash hook (Task 4, Sprint) and the Rally hook (Task 8, Cheer). A target-scope skill contest
+        // (Shove) is built since Task 3, so it resolves.
         var s = Fight();
-        AssertRefused(s, new UseAbilityCommand(Hero, Shove, new UnitsTarget([Three])), CommandError.UnknownAbility);
+        var shoved = Apply(s, new UseAbilityCommand(Hero, Shove, new UnitsTarget([Three])));
+        Assert.True(shoved.Ok, shoved.Error.ToString());
+        Assert.Equal(Three, Assert.Single(shoved.Events.OfType<SkillContested>()).Against);
+        Assert.Equal(ContestKind.Skill, Assert.Single(AbilityUse.Preview(Rules, s, Hero, Shove, new UnitsTarget([Three])).Targets).Kind);
         AssertRefused(s, new UseAbilityCommand(Hero, Hide, new SelfTarget()), CommandError.UnknownAbility);
         AssertRefused(s, new UseAbilityCommand(Hero, Search, new SelfTarget()), CommandError.UnknownAbility);
         AssertRefused(s, new UseAbilityCommand(Hero, Sprint, new SelfTarget()), CommandError.UnknownAbility);
         AssertRefused(s, new UseAbilityCommand(Hero, Cheer, new UnitsTarget([Two])), CommandError.UnknownAbility);
-        Assert.Equal(CommandError.UnknownAbility, AbilityUse.Preview(Rules, s, Hero, Shove, new UnitsTarget([Three])).Error);
+        Assert.Equal(CommandError.UnknownAbility, AbilityUse.Preview(Rules, s, Hero, Hide, new SelfTarget()).Error);
 
         // Earlier checks still win.
         AssertRefused(s, new UseAbilityCommand(Hero, Hide, new UnitsTarget([Hero])), CommandError.InvalidTarget);
@@ -317,8 +320,14 @@ public class AbilityShapeTests
         AssertRefused(calm, new UseAbilityCommand(Hero, Search, new SelfTarget()), CommandError.NotInCombat);
         AssertRefused(calm, new UseAbilityCommand(Hero, Sprint, new SelfTarget()), CommandError.NotInCombat);
         AssertRefused(calm, new UseAbilityCommand(Hero, Cheer, new UnitsTarget([Two])), CommandError.NotInCombat);
-        // An opener on a foe is not refused NotInCombat; until Task 3 it is refused UnknownAbility, at no cost.
-        AssertRefused(calm, new UseAbilityCommand(Hero, Shove, new UnitsTarget([Four])), CommandError.UnknownAbility);
+        // An opener on a foe is not refused NotInCombat: since Task 3 it opens the fight, and its contest draws after
+        // CombatStarted, on the fight's combat stream.
+        var opened = Apply(calm, new UseAbilityCommand(Hero, Shove, new UnitsTarget([Four])));
+        Assert.True(opened.Ok, opened.Error.ToString());
+        int started = opened.Events.IndexOf(opened.Events.OfType<CombatStarted>().Single());
+        int contested = opened.Events.IndexOf(opened.Events.OfType<SkillContested>().Single());
+        Assert.True(started < contested);
+        Assert.NotNull(opened.State.Combat);
     }
 
     // --- Log and frames ---

@@ -129,10 +129,13 @@ public static partial class AbilityUse
     /// and 4) is <see cref="CommandError.NotInCombat"/> (plan call 5; D-23 ruled
     /// 2026-11-28: the refusal stays in M1; the D-23 wave uses <c>h:roll</c> (M1-11 rulings record 2)); an opener draws on
     /// the combat stream once combat has started. Out of combat it reads the combat-start view for an opener and the
-    /// tick view otherwise (<see cref="View"/>). Last, until their tasks land (ruling R1), each unbuilt part is
-    /// <see cref="CommandError.UnknownAbility"/>, one check per part, so nothing reachable throws: a Hide or Search scope
-    /// (M1-14a Task 7), any other skill contest's draw (Task 3), the Dash hook (Task 4) and the Rally hook (Task 8). The command
-    /// refuses with this code.
+    /// tick view otherwise (<see cref="View"/>). Then the action refusals (M1-14a plan call 4), in order:
+    /// <see cref="CommandError.TargetTooLarge"/> (a skill contest under <see cref="SkillResolve.SizeRule"/> naming a unit
+    /// whose <see cref="Unit.Size"/> is more than the user's + 1) and <see cref="CommandError.Untrained"/> (a
+    /// <see cref="SkillResolve.TrainedOnly"/> contest by a user not trained in its skill). Last, until their tasks land
+    /// (ruling R1), each unbuilt part is <see cref="CommandError.UnknownAbility"/>, one check per part, so nothing
+    /// reachable throws: a Hide or Search scope (M1-14a Task 7), the Dash hook (Task 4) and the Rally hook (Task 8). The
+    /// command refuses with this code.
     /// </summary>
     public static CommandError CheckTarget(
         RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
@@ -362,14 +365,29 @@ public static partial class AbilityUse
             return CommandError.NotInCombat;
         }
 
-        // Task 7: the Hide and Search scopes are not built yet; refused (R1) so resolution is never reached.
-        if (ability.Resolve is SkillResolve { Scope: SkillScope.Hide or SkillScope.Search })
+        // M1-14a plan call 4: the action refusals, fight concepts all, so after NotInCombat. The size rule (AB 7.2) reads
+        // each named unit; the trained-only gate (SM 7.2) the user's training in the contest's skill.
+        if (ability.Resolve is SkillResolve skill)
         {
-            return CommandError.UnknownAbility;
+            if (skill.SizeRule && target is UnitsTarget sized)
+            {
+                foreach (var id in sized.Units)
+                {
+                    if (TooLarge(holder.Size, s.FindUnit(id)!.Size))
+                    {
+                        return CommandError.TargetTooLarge;
+                    }
+                }
+            }
+
+            if (skill.TrainedOnly && !holder.Stats.IsTrained(skill.Skill))
+            {
+                return CommandError.Untrained;
+            }
         }
 
-        // Task 3: the skill contest's draw is not built yet; refused (R1) so resolution is never reached.
-        if (ability.Resolve is SkillResolve)
+        // Task 7: the Hide and Search scopes are not built yet; refused (R1) so resolution is never reached.
+        if (ability.Resolve is SkillResolve { Scope: SkillScope.Hide or SkillScope.Search })
         {
             return CommandError.UnknownAbility;
         }
@@ -446,6 +464,9 @@ public static partial class AbilityUse
                 return false;
         }
     }
+
+    // M1-14a plan call 4 (AB 7.2): a target more than one size larger than the user is refused.
+    private static bool TooLarge(UnitSize user, UnitSize target) => (int)target > (int)user + 1;
 
     // M1-14a plan call 2: the who filter on one named unit. Only allyOrSelf lets the user name itself.
     private static bool PassesWho(TargetWho who, Unit user, Unit named) => who switch

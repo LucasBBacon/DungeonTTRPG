@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
@@ -108,6 +109,18 @@ public sealed record SaveRolled(UnitId Target, CheckResult Result) : GameEvent;
 /// own-save reaction window opens.
 /// </summary>
 public sealed record SaveAutoFailed(UnitId Unit, Save Save) : GameEvent;
+
+/// <summary>
+/// <paramref name="User"/>'s skill contest (M1-14a plan call 3): its <paramref name="Skill"/> against
+/// <paramref name="Against"/>'s <paramref name="Defence"/> over <paramref name="Scope"/>, the kept
+/// <paramref name="Natural"/>, the <paramref name="Total"/> (the natural plus the bonus), the <paramref name="Target"/> it
+/// had to meet, the folded <paramref name="Mode"/> and whether it succeeded. <paramref name="Against"/> is null for Hide;
+/// Search raises one per unit rolled against, and Escape one against the holder. It is neither an attack roll nor a save,
+/// so no reaction window opens on it, and it raises no rule event.
+/// </summary>
+public sealed record SkillContested(
+    UnitId User, UnitId? Against, SkillScope Scope, Skill Skill, Defence Defence, int Natural, long Total, long Target,
+    RollMode Mode, bool Success) : GameEvent;
 
 /// <summary>The damage dice rolled against <paramref name="Target"/>, before the ladder and the floors.</summary>
 public sealed record DamageRolled(UnitId Target, DamageRoll Roll) : GameEvent;
