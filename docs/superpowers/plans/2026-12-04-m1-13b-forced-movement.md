@@ -131,7 +131,7 @@
    - **The straight-line pick:** the candidate with the least `|dx·(n.Y−S.Y) − dy·(n.X−S.X)|`, where `(dx, dy) = T0 − S` and T0 is the moved unit's square before the move. Ties go to the fixed order. The pick is final: a blocked pick stops the move, with no sliding.
    - **No player or AI pick in M1-13b.** CO 10.1 lets the player or the AI pick another tied square as an input. No command carries that input yet, so every pick uses the default (nearest line, then fixed order). The input is carried to M1-25 (player) and M1-23 (AI), and noted for the owner.
    - **Pull reaching the source:** the move stops with `PullReached`. That is not stopped early, and there is no collision.
-   - **Shift:** it moves along the ring of 8 squares around the source, one square at a time to an 8-adjacent ring square, never onto the source, up to the part's squares (W 7.6 "up to"). It ends on the reachable ring square farthest along the ring within 1..N steps, the first in fixed order on a tie. It never collides.
+   - **Shift:** it moves along the ring of 8 squares around the source, one square at a time to an 8-adjacent ring square, never onto the source, up to the part's squares (W 7.6 "up to"). A ring step may skip diagonal-adjacent ring squares. It ends on the first reachable ring square in fixed row-major order within 1..N steps, never on the start square (W 7.6's default; Task 7 ruling). `Stop` is `Full` on reaching the end square, however few steps that took. It never collides.
      - A shift of a unit that is not on the ring (not adjacent to the source) does not move it: `NotMoved`, not stopped early, no collision.
    - **Each step:**
      1. `StopShort.Before` → `StopShort`. Not stopped early, no collision.
@@ -337,7 +337,7 @@
   - **Pull:** `A_pull_reaching_the_source_stops_PullReached_without_collision`.
   - **Shift:**
     - `A_shift_walks_the_ring_and_never_collides`.
-    - `A_shift_blocked_at_N_ends_at_the_farthest_reachable_ring_square`.
+    - `A_shift_blocked_at_N_ends_at_the_first_reachable_ring_square`.
     - `A_shift_of_a_non_adjacent_unit_does_not_move_it` (`NotMoved`).
   - **Parts:**
     - `Push_and_pull_cancel_and_a_shift_with_them_is_dropped`.
