@@ -2,10 +2,10 @@ using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
-using Dungeon.Core.Stats;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Stats;
 using Dungeon.Sim.Tools;
 using Xunit;
 
@@ -121,30 +121,23 @@ public class ActionRoutingTests
     [Fact]
     public void No_M1_14_command_out_of_combat_leaves_a_combatOnly_instance()
     {
-        // In a fight, Dodge and a successful Frighten leave combatOnly instances; winning the fight ends them all, and the
-        // calm state then refuses every M1-14 command that opens no fight.
-        var fight = AbilityFixtures.InCombat(Calm(), 1, 2, 3);
-        GameState? frightened = null;
-        for (ulong seed = 1; seed < 500 && frightened is null; seed++)
-        {
-            var f = AbilityFixtures.InCombat(Calm(seed), 1, 2, 3);
-            var r = Apply(f, On(P1, Frighten, E3));
-            if (r.Ok && r.State.Effects.Any(e => e.EffectId == "cond.frightened"))
-                frightened = r.State;
-        }
-
-        Assert.NotNull(frightened);
-        var s = Apply(fight, Self(P1, Dodge));
-        Assert.True(s.Ok, s.Error.ToString());
-        Assert.Contains(s.State.Effects, e => e.EffectId == "cond.dodging");
-        Assert.Contains(frightened.Effects, e => e.EffectId == "cond.frightened");
+        // In a fight, P1 Dodges and holds cond.frightened (a combatOnly condition) from P2, a survivor: Conditions.Insert
+        // is the pipeline's own insert, so the instance is a real one. Killing E3 wins the fight and removes none of P1's
+        // instances, so only CombatEnd can end the Frightened. The calm state then refuses every M1-14 command that opens
+        // no fight.
+        var dodged = Apply(AbilityFixtures.InCombat(Calm(), 1, 2, 3), Self(P1, Dodge));
+        Assert.True(dodged.Ok, dodged.Error.ToString());
+        var state = Conditions.Insert(R, dodged.State, Conditions.FrightenedId, P1, new EffectSource(P2), ConditionInsert.None).Next;
+        Assert.Contains(state.Effects, e => e.EffectId == "cond.dodging");
+        Assert.Contains(state.Effects, e => e.EffectId == "cond.frightened" && e.Holder == P1);
 
         // cond.dodging carries no combatOnly flag (untilSourceTurnStart only), so it is not asserted gone at combat end.
-        // Both fights are won by killing E3.
-        foreach (var state in new[] { s.State, frightened })
         {
             var (_, killed) = Harm.Deal(R, state, E3, new DamageRoll([new PartRoll(new DamagePart(DamageType.Slashing, 0, 0, 40), [], 40)], false));
-            var (_, won) = CombatEnd.EndIfWon(R, killed);
+            Assert.Contains(killed.Effects, e => e.EffectId == "cond.frightened" && e.Holder == P1);
+            Assert.NotNull(killed.Combat);
+            var (events, won) = CombatEnd.EndIfWon(R, killed);
+            Assert.Contains(events.OfType<ConditionEnded>(), e => e.Reason == ConditionEndReason.CombatEnd);
             Assert.Null(won.Combat);
             Assert.DoesNotContain(won.Effects, e => Conditions.Read(R, e).Definition.Flags.CombatOnly);
             Assert.DoesNotContain(won.Effects, e => e.EffectId == "cond.frightened");
