@@ -176,6 +176,8 @@ public partial class GameController : Node3D
             case ForcedMoved:
             case Collided:
                 return false;   // a forced UnitMoved already animates above; these carry detail the client does not show yet
+            case SkillContested:
+                return false;   // M1-14a's skill contest roll; the demo shows no rolls yet
             case MoveDenied:
                 return false;   // the hero waited a tick where it stands; nothing to animate
             default:

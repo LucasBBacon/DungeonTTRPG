@@ -455,7 +455,7 @@ Every ability declares exactly one cost **(lead's call)**:
 | Hide: Stealth | Action; a bonus action with a class feature; or part of an attack with a class feature (No Witnesses: on a kill, no bonus action, resolved after weapons design 7.5 step 15 so the killing attack does not end it; conditions design 18.7) **(change SH-12, Shade design 8.1)** |
 | Search: Perception against the passive stealth of hidden units within line of sight. Monsters use it after losing the party; Keen gives advantage. **(change A-10, enemies design 11.1, 12.1)** It is for hidden units only: there is no search-for-traps verb (traps and locks design 6.4; change TL-7) | Action |
 | Frighten: Intimidation against 10 + Will **(settled)**; range 6, line of sight **(change HR-14, Herald design 3.3)** | Action |
-| Rally: Leadership | Bonus action, once per ally per fight |
+| Rally: Leadership. In M1, Rally has no roll and needs no training: it applies the `rally` cure directly to the user or an ally **(agreed 2026-12-04, roadmap D-16; M1-14a owner ruling 2)** | Bonus action, once per unit per fight; a unit may Rally itself |
 | Study an enemy: Lore | Bonus action, once per enemy type per fight |
 | Recognise a spell being cast: Arcana | `none`: a threshold with no roll |
 | Get a downed companion up: Medicine, trained only **(settled)**; at most once per companion per fight (a Lifeline get-up counts) **(change DH-11, death and healing design 11.2)**. Reach the Fallen (Hearth L6 option): range 2, and the same action Treats that companion (only when taken as an action, never through the Lifeline bonus-action variant); 1 HP and Prone unchanged **(change HR-28, Herald design 9.2)** | Action |
