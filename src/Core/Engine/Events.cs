@@ -243,7 +243,8 @@ public enum ConditionResistReason
 
     /// <summary>
     /// A <c>cond.grappled</c> whose source unit is already the source of a <c>cond.grappled</c> instance: one grapple per
-    /// holder (M1-14a plan call 6; owner ruling 5). Checked at step 2, before the guards.
+    /// holder (M1-14a plan call 6; owner ruling 5). Checked at step 2, before the guards, and at the step-7
+    /// re-check.
     /// </summary>
     AlreadyGrappling,
 }

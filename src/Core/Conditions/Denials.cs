@@ -102,38 +102,14 @@ public static partial class Conditions
     /// Whether <paramref name="unit"/> holds a Prone condition instance (<see cref="ProneId"/>): Stand is refused
     /// <see cref="CommandError.NotProne"/> without one (M1-13b plan call 4).
     /// </summary>
-    internal static bool HoldsProne(GameState s, UnitId unit)
-    {
-        ArgumentNullException.ThrowIfNull(s);
-        foreach (var e in s.Effects)
-        {
-            if (e.Holder == unit && e.Condition is not null && string.Equals(e.EffectId, ProneId, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    internal static bool HoldsProne(GameState s, UnitId unit) => Held(s, ProneId, unit) is not null;
 
     /// <summary>
     /// Whether <paramref name="unit"/> holds a Grappled condition instance (<see cref="GrappledId"/>): the grapple action
     /// is refused <see cref="CommandError.AlreadyGrappled"/> on such a unit (M1-14a plan call 4; CO 18.4: "binary, one
     /// holder").
     /// </summary>
-    internal static bool HoldsGrappled(GameState s, UnitId unit)
-    {
-        ArgumentNullException.ThrowIfNull(s);
-        foreach (var e in s.Effects)
-        {
-            if (e.Holder == unit && e.Condition is not null && string.Equals(e.EffectId, GrappledId, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    internal static bool HoldsGrappled(GameState s, UnitId unit) => Held(s, GrappledId, unit) is not null;
 
     /// <summary>
     /// Whether <paramref name="unit"/> is the source of a Grappled condition instance (<see cref="GrappledId"/>), on any
