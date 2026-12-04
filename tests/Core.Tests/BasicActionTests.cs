@@ -271,7 +271,7 @@ public class BasicActionTests
     }
 
     [Fact]
-    public void The_contest_actions_resolve_in_combat_and_the_unbuilt_parts_stay_refused()
+    public void The_contest_actions_and_Rally_resolve_in_combat()
     {
         // Shove, Shove prone, grapple and Frighten resolve through the Task 3 skill contest; nothing reachable throws.
         foreach (var id in new[] { Shove, ShoveProne, Grapple, Frighten })
@@ -282,14 +282,20 @@ public class BasicActionTests
         }
 
         // Hide and Search are built since Task 7: in sight of E3, Hide is SeenByEnemy; with nothing hidden, Search
-        // resolves and rolls nothing. R1: Rally (Task 8) is refused until built.
+        // resolves and rolls nothing. Rally is built since Task 8 (R1 is spent): with nothing to cure it is
+        // NothingToCure; on a Frightened ally it cures, rolling nothing.
         var s = Fight();
         AssertRefused(s, Self(P1, Hide), CommandError.SeenByEnemy);
         var searched = Apply(s, Self(P1, Search));
         Assert.True(searched.Ok, searched.Error.ToString());
         Assert.Empty(searched.Events.OfType<SkillContested>());
-        AssertRefused(s, On(P1, Rally, P1), CommandError.UnknownAbility);
-        AssertRefused(s, On(P1, Rally, P2), CommandError.UnknownAbility);
+        AssertRefused(s, On(P1, Rally, P1), CommandError.NothingToCure);
+        AssertRefused(s, On(P1, Rally, P2), CommandError.NothingToCure);
+        var scared = Conditions.Insert(R, s, Conditions.FrightenedId, P2, new EffectSource(E3), ConditionInsert.None).Next;
+        var rallied = Apply(scared, On(P1, Rally, P2));
+        Assert.True(rallied.Ok, rallied.Error.ToString());
+        Assert.Equal(ConditionEndReason.Cured, Assert.Single(rallied.Events.OfType<ConditionEnded>()).Reason);
+        Assert.Equal(scared.Rng.Combat.Counter, rallied.State.Rng.Combat.Counter);
     }
 
     [Fact]

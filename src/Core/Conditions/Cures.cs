@@ -37,6 +37,27 @@ public static class Cures
         return Conditions.EndEach(rules, s, due, ConditionEndReason.Cured);
     }
 
+    /// <summary>
+    /// Whether <paramref name="unit"/> holds a condition instance whose definition's <c>cures</c> list
+    /// <paramref name="cureId"/>: what <see cref="Apply"/> would end (M1-14a plan call 4: Rally's
+    /// <c>NothingToCure</c>). Pure.
+    /// </summary>
+    internal static bool Curable(RulesContext rules, GameState s, UnitId unit, string cureId)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(cureId);
+        foreach (var e in s.Effects)
+        {
+            if (e.Holder == unit && e.Condition is not null && Lists(Conditions.Read(rules, e).Definition, cureId))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool Lists(ConditionDefinition definition, string cureId)
     {
         foreach (string cure in definition.Cures)

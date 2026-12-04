@@ -166,6 +166,18 @@ public enum CommandError
 
     /// <summary>A Hide by a user that already holds <c>cond.hidden</c> (M1-14a plan call 4).</summary>
     AlreadyHidden,
+
+    /// <summary>
+    /// A Rally (hook <see cref="AbilityModel.ActionHook.Rally"/>) names a unit the user has already Rallied this fight
+    /// (<see cref="Unit.Rallied"/>; M1-14a plan call 4, owner ruling 2, D-16: once per unit per fight).
+    /// </summary>
+    AlreadyRallied,
+
+    /// <summary>
+    /// A Rally names a unit that holds no condition instance whose record lists the <c>rally</c> cure (M1-14a plan
+    /// call 4).
+    /// </summary>
+    NothingToCure,
 }
 
 /// <summary>

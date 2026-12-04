@@ -296,7 +296,9 @@ internal static class Resolution
     /// <c>passivePerception</c>) among living units of another faction from the user (order-free), or 0 when there is none
     /// (unreachable in a fight, which ends when a side is gone; no throw). The mode folds the user's <c>skillCheck</c> and the skill's own roll
     /// target once, through the <c>extraDisadvantage</c> overload of <see cref="Effects.RollModeOf(RulesContext, GameState, System.Collections.Generic.IEnumerable{ValueTuple{UnitId, string, UnitId?}}, bool)"/>.
-    /// <paramref name="ability"/> is read for the repeat rule. Throws <see cref="InvalidOperationException"/> for scope
+    /// <paramref name="ability"/> is read for Frighten's repeat rule (CO 18.1): when its effects include
+    /// <c>cond.frightened</c> and <paramref name="user"/> is in <paramref name="against"/>'s
+    /// <see cref="Unit.FrightenedBy"/>, the flag is set, so the roll has disadvantage unless an advantage cancels it. Throws <see cref="InvalidOperationException"/> for scope
     /// Target or Search with no unit.
     /// </summary>
     internal static ContestSetup SkillSetup(
@@ -313,8 +315,12 @@ internal static class Resolution
                 rules, s, against ?? throw new InvalidOperationException($"Ability \"{ability.Id}\" contests a unit; none was given."), skill.Defence),
         };
 
-        // Task 8: Frighten's repeat rule sets this for a source already in the target's FrightenedBy.
-        const bool extraDisadvantage = false;
+        // Frighten's repeat rule (CO 18.1; plan call 3): a contest applying cond.frightened, by a user already in the
+        // target's repeat set, has one more disadvantage source, folded once with the rest (D-15).
+        bool extraDisadvantage = against is { } frightenee
+            && AbilityUse.Applies(ability, Conditions.FrightenedId)
+            && s.FindUnit(frightenee) is { } fearful
+            && fearful.FrightenedBy.Contains(user);
         var mode = Effects.RollModeOf(
             rules, s, [(user, "skillCheck", (UnitId?)null), (user, StatIds.RollTarget(skill.Skill), (UnitId?)null)], extraDisadvantage);
         return new ContestSetup(Effects.Number(rules, s, user, StatIds.Number(skill.Skill)), target, mode);
@@ -399,7 +405,7 @@ internal static class Resolution
         if (Prepare(rules, s, use.User, ability, target, use.Difficulty) is not { } setup)
         {
             s = Land(rules, s, use, target, crit: false, events);
-            return s.Ended is null && s.FindUnit(target) is not null ? Hook(rules, s, use) : s;
+            return s.Ended is null && s.FindUnit(target) is not null ? Hook(rules, s, use, target, events) : s;
         }
 
         // M1-13a plan call 5: an auto-failed save draws nothing and opens no own-save window; it fails, and lands.
@@ -542,16 +548,40 @@ internal static class Resolution
         }
     }
 
+    /// <summary>The cure id Rally applies (D-16; CO 8).</summary>
+    internal const string RallyCure = "rally";
+
     // The hook dispatch (M1-14a plan call 2): a hooked use has no resolve, so it runs here after its landing on a target
-    // that still stands. The Rally hook is refused at validation until Task 8 lands (ruling R1), so its arm is not
-    // reachable.
-    private static GameState Hook(RulesContext rules, GameState s, InFlight use) => use.Ability.Hook switch
+    // that still stands.
+    private static GameState Hook(
+        RulesContext rules, GameState s, InFlight use, UnitId target, ImmutableArray<GameEvent>.Builder events) => use.Ability.Hook switch
     {
         ActionHook.None => s,
         ActionHook.Dash => Dashed(rules, s, use.User),
-        // Task 8: the Rally hook.
-        _ => throw new InvalidOperationException($"Ability \"{use.Ability.Id}\" has hook {use.Ability.Hook}, which is not built yet (ruling R1)."),
+        ActionHook.Rally => Rallied(rules, s, use.User, target, events),
+        _ => throw new InvalidOperationException($"Ability \"{use.Ability.Id}\" has an unknown hook {use.Ability.Hook}."),
     };
+
+    // The Rally hook (D-16; owner ruling 2; M1-14a plan call 5): the rally cure on the target (Cures.Apply, its ends in
+    // seq order with reason Cured; a cured Frightened records its source in the target's repeat set), then the target
+    // joins the user's Rallied, so the user may not Rally it again this fight. No roll, no training. Validation refused a
+    // target already Rallied or with nothing to cure.
+    private static GameState Rallied(
+        RulesContext rules, GameState s, UnitId user, UnitId target, ImmutableArray<GameEvent>.Builder events)
+    {
+        var (cured, next) = Dungeon.Core.Conditions.Cures.Apply(rules, s, target, RallyCure);
+        events.AddRange(cured);
+        s = next;
+        if (s.FindUnit(user) is not { } rallier)
+        {
+            return s;
+        }
+
+        return s with
+        {
+            Units = s.Units.SetItem(s.Units.IndexOf(rallier), rallier with { Rallied = GameState.SortedInsert(rallier.Rallied, target) }),
+        };
+    }
 
     // The Dash hook (D-18, RR10 2.2 and 6.3; M1-14a plan call 5): the user's speed as it stands now, after the cost is
     // paid, is added to MovementGranted. The grant is a fixed number, so a later speed change does not alter it; the

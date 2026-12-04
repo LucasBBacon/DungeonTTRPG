@@ -141,9 +141,10 @@ public static partial class AbilityUse
     /// for a skill contest of scope <see cref="SkillScope.Hide"/> (owner ruling 7):
     /// <see cref="CommandError.SeenByEnemy"/> (a living unit of another faction can see the user,
     /// <see cref="Sight.CanSee"/>, at any distance), then <see cref="CommandError.AlreadyHidden"/> (the user holds
-    /// <c>cond.hidden</c>). A Search is never refused for having nothing to find. Last, until its task lands (ruling R1),
-    /// the Rally hook (Task 8) is <see cref="CommandError.UnknownAbility"/>, so nothing reachable throws. The command
-    /// refuses with this code.
+    /// <c>cond.hidden</c>). A Search is never refused for having nothing to find. Last, for the Rally hook (owner ruling 2,
+    /// D-16): <see cref="CommandError.AlreadyRallied"/> (a named unit is in the user's <see cref="Unit.Rallied"/>), then
+    /// <see cref="CommandError.NothingToCure"/> (a named unit holds no instance whose record lists the <c>rally</c> cure).
+    /// The command refuses with this code.
     /// </summary>
     public static CommandError CheckTarget(
         RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
@@ -435,10 +436,25 @@ public static partial class AbilityUse
             return CommandError.AlreadyProne;
         }
 
-        // Task 8: the Rally hook is not built yet; refused (R1) so resolution is never reached.
-        if (ability.Hook == ActionHook.Rally)
+        // M1-14a plan call 4 (owner ruling 2, D-16): a Rally of a unit the user has already Rallied this fight, then of a
+        // unit holding nothing the rally cure ends.
+        if (ability.Hook == ActionHook.Rally && target is UnitsTarget rallied)
         {
-            return CommandError.UnknownAbility;
+            foreach (var id in rallied.Units)
+            {
+                if (holder.Rallied.Contains(id))
+                {
+                    return CommandError.AlreadyRallied;
+                }
+            }
+
+            foreach (var id in rallied.Units)
+            {
+                if (!Cures.Curable(rules, s, id, Resolution.RallyCure))
+                {
+                    return CommandError.NothingToCure;
+                }
+            }
         }
 
         return CommandError.None;
@@ -468,7 +484,7 @@ public static partial class AbilityUse
     }
 
     // Whether the ability's effects include `condition` (M1-14a plan call 4: AlreadyProne, AlreadyGrappling, AlreadyGrappled).
-    private static bool Applies(AbilityDefinition ability, string condition)
+    internal static bool Applies(AbilityDefinition ability, string condition)
     {
         foreach (var effect in ability.Effects.IsDefault ? [] : ability.Effects)
         {

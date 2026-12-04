@@ -293,11 +293,12 @@ public class AbilityShapeTests
     }
 
     [Fact]
-    public void A_skill_or_hook_use_is_refused_UnknownAbility_until_built_and_NotInCombat_still_wins()
+    public void Every_skill_and_hook_use_is_built_and_NotInCombat_still_wins()
     {
-        // R1: one refusal per unbuilt part, as the last checks, never thrown: the Rally hook (Task 8, Cheer). A
-        // target-scope skill contest (Shove) is built since Task 3, the Dash hook (Sprint) since Task 4, and the Hide and
-        // Search scopes since Task 7: Hide in sight of foe 3 is SeenByEnemy, and Search with nothing hidden resolves.
+        // R1 is spent: no part is refused UnknownAbility any more. A target-scope skill contest (Shove) is built since
+        // Task 3, the Dash hook (Sprint) since Task 4, the Hide and Search scopes since Task 7 (Hide in sight of foe 3 is
+        // SeenByEnemy, and Search with nothing hidden resolves), and the Rally hook (Cheer) since Task 8 (on an ally with
+        // nothing to cure it is NothingToCure; on a Frightened ally it cures, rolling nothing).
         var s = Fight();
         var shoved = Apply(s, new UseAbilityCommand(Hero, Shove, new UnitsTarget([Three])));
         Assert.True(shoved.Ok, shoved.Error.ToString());
@@ -308,8 +309,14 @@ public class AbilityShapeTests
         Assert.True(searched.Ok, searched.Error.ToString());
         Assert.Empty(searched.Events.OfType<SkillContested>());
         Assert.True(Apply(s, new UseAbilityCommand(Hero, Sprint, new SelfTarget())).Ok);
-        AssertRefused(s, new UseAbilityCommand(Hero, Cheer, new UnitsTarget([Two])), CommandError.UnknownAbility);
-        Assert.Equal(CommandError.UnknownAbility, AbilityUse.Preview(Rules, s, Hero, Cheer, new UnitsTarget([Two])).Error);
+        AssertRefused(s, new UseAbilityCommand(Hero, Cheer, new UnitsTarget([Two])), CommandError.NothingToCure);
+        Assert.Equal(CommandError.NothingToCure, AbilityUse.Preview(Rules, s, Hero, Cheer, new UnitsTarget([Two])).Error);
+        var scared = Conditions.Insert(Rules, s, Catalogue.Frightened, Two, new EffectSource(Three), ConditionInsert.None).Next;
+        Assert.Equal(ContestKind.Automatic, Assert.Single(AbilityUse.Preview(Rules, scared, Hero, Cheer, new UnitsTarget([Two])).Targets).Kind);
+        var cheered = Apply(scared, new UseAbilityCommand(Hero, Cheer, new UnitsTarget([Two])));
+        Assert.True(cheered.Ok, cheered.Error.ToString());
+        Assert.Equal(ConditionEndReason.Cured, Assert.Single(cheered.Events.OfType<ConditionEnded>()).Reason);
+        Assert.Equal(scared.Rng.Combat.Counter, cheered.State.Rng.Combat.Counter);
         Assert.Equal(CommandError.SeenByEnemy, AbilityUse.Preview(Rules, s, Hero, Hide, new SelfTarget()).Error);
 
         // Earlier checks still win.
