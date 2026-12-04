@@ -411,6 +411,18 @@ internal static class Resolution
         }
     }
 
+    /// <summary>
+    /// The plan of <paramref name="ability"/>'s forced move of <paramref name="target"/> on <paramref name="s"/> (M1-13b
+    /// plan calls 7 and 8): caused by <paramref name="user"/>, from the user's square as it stands
+    /// (<see cref="ForcedMovement.Plan"/>). Null when the ability has no forced movement or the user is gone. Pure.
+    /// <see cref="Land"/> resolves it, and the opener rule reads the units it would strike (<see cref="AbilityUse.Opens"/>).
+    /// </summary>
+    internal static ForcedPlan? ForcedPlanOf(
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId target) =>
+        ability.ForcedMovement.IsEmpty || s.FindUnit(user) is not { } holder
+            ? null
+            : ForcedMovement.Plan(rules, s, user, holder.Pos, target, ability.ForcedMovement);
+
     // The damage (a crit doubling the dice), then the forced movement (M1-13b plan call 8), then the ability's effects on
     // a target that still stands.
     private static GameState Land(
@@ -431,9 +443,8 @@ internal static class Resolution
         }
 
         // M1-13b plan call 8: the forced movement, from the user's square now, before the effects.
-        if (!ability.ForcedMovement.IsEmpty && s.FindUnit(use.User) is { } user)
+        if (ForcedPlanOf(rules, s, use.User, ability, target) is { } plan)
         {
-            var plan = ForcedMovement.Plan(rules, s, use.User, user.Pos, target, ability.ForcedMovement);
             var (moved, next) = ForcedMovement.Resolve(rules, s, plan);
             events.AddRange(moved);
             s = next;

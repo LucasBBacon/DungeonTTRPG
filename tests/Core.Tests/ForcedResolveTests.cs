@@ -219,6 +219,53 @@ public class ForcedResolveTests
         Assert.False(roll.Crit);
     }
 
+    // --- The opener rule (final review F1; CO's opener: a use that affects a unit of another faction) ---
+
+    // Out of combat: P1 (hero) at (1,1), its ally P2 at (2,1), and `third` placed by the caller.
+    private static GameState Peace(Unit third, GridMap? map = null) =>
+        GameState.Create(map ?? Open(7, 3), [PartyAt(1, P(1, 1)), PartyAt(2, P(2, 1)), third], 7, hero: P1);
+
+    [Fact]
+    public void An_out_of_combat_push_of_an_ally_into_a_foe_opens_combat()
+    {
+        // P2 pushed 3 east meets E3 on (4,1) after one square: the collision affects E3, so the use is an opener.
+        var s = Peace(FoeAt(3, P(4, 1)));
+        Assert.True(AbilityUse.Opens(R, s, P1, Shove, new UnitsTarget([P2])));
+        var r = Ok(s, Use(P1, Shove, P2));
+        Assert.True(r.State.CombatActive);
+        int started = r.Events.IndexOf(r.Events.OfType<CombatStarted>().Single());
+        int collided = r.Events.IndexOf(r.Events.OfType<Collided>().Single());
+        Assert.True(started >= 0 && started < collided);
+        Assert.Equal(new Collided(P1, P2, E3, P(3, 1), CollisionNumbers.Flat), r.Events[collided]);
+        Assert.Equal(10, r.State.FindUnit(E3)!.Hp);
+
+        // It resolves as the first act, before any turn, and charges the user's round-1 action like any opener.
+        int firstTurn = r.Events.ToList().FindIndex(e => e is TurnStarted);
+        Assert.True(firstTurn < 0 || firstTurn > r.Events.IndexOf(r.Events.OfType<AbilityResolved>().Single()));
+        Assert.Equal(1, r.State.FindUnit(P1)!.Budget.ActionsUsed);
+    }
+
+    [Fact]
+    public void An_out_of_combat_push_of_an_ally_into_an_ally_or_a_wall_opens_nothing()
+    {
+        // Into another ally: both take the collision damage, but no fight starts.
+        var ally = Peace(PartyAt(4, P(4, 1)));
+        Assert.False(AbilityUse.Opens(R, ally, P1, Shove, new UnitsTarget([P2])));
+        var a = Ok(ally, Use(P1, Shove, P2));
+        Assert.False(a.State.CombatActive);
+        Assert.DoesNotContain(a.Events, e => e is CombatStarted);
+        Assert.Equal(new Collided(P1, P2, new UnitId(4), P(3, 1), CollisionNumbers.Flat), a.Events.OfType<Collided>().Single());
+
+        // Into a wall, with a foe standing off the line: no fight either.
+        var wall = Peace(FoeAt(3, P(6, 2)), GridMap.Parse(".......", "....#..", "......."));
+        Assert.False(AbilityUse.Opens(R, wall, P1, Shove, new UnitsTarget([P2])));
+        var w = Ok(wall, Use(P1, Shove, P2));
+        Assert.False(w.State.CombatActive);
+        Assert.DoesNotContain(w.Events, e => e is CombatStarted);
+        Assert.Equal(new Collided(P1, P2, null, P(3, 1), CollisionNumbers.Flat), w.Events.OfType<Collided>().Single());
+        Assert.Equal(12, w.State.FindUnit(E3)!.Hp);
+    }
+
     // --- Movement and saves ---
 
     [Fact]
