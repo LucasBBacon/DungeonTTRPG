@@ -87,7 +87,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(14);
+            w.BeginRecord(17);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -102,6 +102,9 @@ public static class StateDigest
             w.List(11, u.Reactions, (e, r) => e.Record(0, new ReactionRecord(r)));
             w.Int32(12, u.HardTurnsLostThisFight);
             w.Enum(13, u.Rank);
+            w.Enum(14, u.Size);
+            w.List(15, u.FrightenedBy, (e, id) => e.Int32(0, id.Value));
+            w.List(16, u.Rallied, (e, id) => e.Int32(0, id.Value));
             w.EndRecord();
         }
     }

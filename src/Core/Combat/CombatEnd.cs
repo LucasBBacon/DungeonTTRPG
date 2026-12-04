@@ -69,7 +69,10 @@ public static class CombatEnd
         {
             Combat = null,
             Step = ClockStep.None,
-            Units = next.Units.Select(u => u.Opener is null ? u : u with { Opener = null }).ToImmutableArray(),
+            Units = next.Units.Select(u =>
+                u.Opener is null && u.FrightenedBy.Length == 0 && u.Rallied.Length == 0
+                    ? u
+                    : u with { Opener = null, FrightenedBy = [], Rallied = [] }).ToImmutableArray(),
         });
         events.Add(new CombatEnded(CombatEndReason.Win));
 

@@ -54,7 +54,9 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// v11 (M1-13b) adds granted movement (budget.movementGranted) and the frame's harmful bit;
+    /// v12 (M1-14a) adds each unit's size, the Frighten repeat set and the Rally record (<c>size</c> by name,
+    /// <c>frightenedBy</c>, <c>rallied</c>);
+    /// version 11 (M1-13b) adds granted movement (budget.movementGranted) and the frame's harmful bit;
     /// version 10 (M1-12b) added markedHard, the floor and unit rank (<c>effects[].condition.markedHard</c>, <c>floor</c>, and a
     /// unit's <c>rank</c> by name);
     /// version 9 (M1-12a) added held events, the phase clock and condition state (the held events of a suspended use are
@@ -69,7 +71,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 11;
+    public const int CurrentVersion = 12;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -126,6 +128,9 @@ public static class Snapshot
                 Reactions = u.Reactions.Select(r => new ReactionSettingDto { Ability = r.AbilityId, Mode = r.Mode.ToString() }).ToArray(),
                 HardTurnsLostThisFight = u.HardTurnsLostThisFight,
                 Rank = u.Rank.ToString(),
+                Size = u.Size.ToString(),
+                FrightenedBy = u.FrightenedBy.Select(id => id.Value).ToArray(),
+                Rallied = u.Rallied.Select(id => id.Value).ToArray(),
             }).ToArray(),
             Rng = new RngStreamsDto
             {
@@ -221,7 +226,10 @@ public static class Snapshot
                 [.. PersistenceJson.Need(u.Abilities, "unit abilities")],
                 [.. PersistenceJson.Need(u.Reactions, "unit reactions").Select(r => PersistenceJson.Need(r, "unit reaction").ToSetting())],
                 PersistenceJson.Need(u.HardTurnsLostThisFight, "unit hardTurnsLostThisFight"),
-                PersistenceJson.ParseEnum<UnitRank>(u.Rank, "unit rank"));
+                PersistenceJson.ParseEnum<UnitRank>(u.Rank, "unit rank"),
+                PersistenceJson.ParseEnum<UnitSize>(u.Size, "unit size"),
+                [.. PersistenceJson.Need(u.FrightenedBy, "unit frightenedBy").Select(id => new UnitId(id))],
+                [.. PersistenceJson.Need(u.Rallied, "unit rallied").Select(id => new UnitId(id))]);
             NeedBoonIds(unit.Boons, $"unit {unit.Id.Value} boons");
             units.Add(unit);
         }
@@ -583,6 +591,11 @@ public static class Snapshot
 
         // The unit's rank by name (M1-12b owner ruling 1).
         [JsonPropertyName("rank"), JsonPropertyOrder(13), JsonRequired] public string? Rank { get; set; }
+
+        // The unit's size by name, the Frighten repeat set and the Rally record, each id-sorted (M1-14a plan call 1).
+        [JsonPropertyName("size"), JsonPropertyOrder(14), JsonRequired] public string? Size { get; set; }
+        [JsonPropertyName("frightenedBy"), JsonPropertyOrder(15), JsonRequired] public int[]? FrightenedBy { get; set; }
+        [JsonPropertyName("rallied"), JsonPropertyOrder(16), JsonRequired] public int[]? Rallied { get; set; }
     }
 
     /// <summary>A reaction policy override: the ability id and the mode by name.</summary>
