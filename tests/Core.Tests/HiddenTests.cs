@@ -316,6 +316,23 @@ public class HiddenTests
     }
 
     [Fact]
+    public void A_resumed_use_harmless_throughout_keeps_Hidden()
+    {
+        // As CleaveFight, but unit 2 is an ally too: nothing before the suspension was harmful, so the frame says so, and
+        // the resumed use leaves Hidden on.
+        var s = CleaveFight();
+        s = s with { Units = s.Units.SetItem(1, s.Units[1] with { Faction = Faction.Party }) };
+        var asked = Ok(s, CleaveBoth);
+        Assert.NotNull(asked.State.Pending);
+        Assert.False(asked.State.Resolution!.Harmful);
+
+        var r = Ok(asked.State, new AnswerDecisionCommand(asked.State.Pending!.Id, Resolution.Decline));
+        Assert.Contains(r.Events, e => e is AbilityResolved);
+        Assert.DoesNotContain(r.Events, e => e is ConditionEnded { ConditionId: Conditions.HiddenId });
+        Assert.True(IsHidden(r.State, P1));
+    }
+
+    [Fact]
     public void Harmful_round_trips_and_reaches_the_digest()
     {
         var asked = Ok(CleaveFight(), CleaveBoth).State;
