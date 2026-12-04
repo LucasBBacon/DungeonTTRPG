@@ -295,19 +295,22 @@ public class AbilityShapeTests
     [Fact]
     public void A_skill_or_hook_use_is_refused_UnknownAbility_until_built_and_NotInCombat_still_wins()
     {
-        // R1: one refusal per unbuilt part, as the last checks, never thrown: the Hide and Search scopes (Task 7, Hide
-        // and Search) and the Rally hook (Task 8, Cheer). A target-scope skill contest (Shove) is built since Task 3, and
-        // the Dash hook (Sprint) since Task 4, so both resolve.
+        // R1: one refusal per unbuilt part, as the last checks, never thrown: the Rally hook (Task 8, Cheer). A
+        // target-scope skill contest (Shove) is built since Task 3, the Dash hook (Sprint) since Task 4, and the Hide and
+        // Search scopes since Task 7: Hide in sight of foe 3 is SeenByEnemy, and Search with nothing hidden resolves.
         var s = Fight();
         var shoved = Apply(s, new UseAbilityCommand(Hero, Shove, new UnitsTarget([Three])));
         Assert.True(shoved.Ok, shoved.Error.ToString());
         Assert.Equal(Three, Assert.Single(shoved.Events.OfType<SkillContested>()).Against);
         Assert.Equal(ContestKind.Skill, Assert.Single(AbilityUse.Preview(Rules, s, Hero, Shove, new UnitsTarget([Three])).Targets).Kind);
-        AssertRefused(s, new UseAbilityCommand(Hero, Hide, new SelfTarget()), CommandError.UnknownAbility);
-        AssertRefused(s, new UseAbilityCommand(Hero, Search, new SelfTarget()), CommandError.UnknownAbility);
+        AssertRefused(s, new UseAbilityCommand(Hero, Hide, new SelfTarget()), CommandError.SeenByEnemy);
+        var searched = Apply(s, new UseAbilityCommand(Hero, Search, new SelfTarget()));
+        Assert.True(searched.Ok, searched.Error.ToString());
+        Assert.Empty(searched.Events.OfType<SkillContested>());
         Assert.True(Apply(s, new UseAbilityCommand(Hero, Sprint, new SelfTarget())).Ok);
         AssertRefused(s, new UseAbilityCommand(Hero, Cheer, new UnitsTarget([Two])), CommandError.UnknownAbility);
-        Assert.Equal(CommandError.UnknownAbility, AbilityUse.Preview(Rules, s, Hero, Hide, new SelfTarget()).Error);
+        Assert.Equal(CommandError.UnknownAbility, AbilityUse.Preview(Rules, s, Hero, Cheer, new UnitsTarget([Two])).Error);
+        Assert.Equal(CommandError.SeenByEnemy, AbilityUse.Preview(Rules, s, Hero, Hide, new SelfTarget()).Error);
 
         // Earlier checks still win.
         AssertRefused(s, new UseAbilityCommand(Hero, Hide, new UnitsTarget([Hero])), CommandError.InvalidTarget);

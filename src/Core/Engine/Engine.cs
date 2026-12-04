@@ -157,6 +157,15 @@ public enum CommandError
 
     /// <summary>A Release names a unit that is the source of no <c>cond.grappled</c> (M1-14a plan call 7).</summary>
     NotGrappling,
+
+    /// <summary>
+    /// A Hide (a skill contest of scope <see cref="AbilityModel.SkillScope.Hide"/>) while a living unit of another
+    /// faction can see the user (<see cref="Sight.CanSee"/>; M1-14a plan call 4, owner ruling 7).
+    /// </summary>
+    SeenByEnemy,
+
+    /// <summary>A Hide by a user that already holds <c>cond.hidden</c> (M1-14a plan call 4).</summary>
+    AlreadyHidden,
 }
 
 /// <summary>

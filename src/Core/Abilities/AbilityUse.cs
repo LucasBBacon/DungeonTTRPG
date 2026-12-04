@@ -137,9 +137,13 @@ public static partial class AbilityUse
     /// <see cref="CommandError.AlreadyGrappling"/> (the user is the source of a <c>cond.grappled</c> instance) and
     /// <see cref="CommandError.AlreadyGrappled"/> (a named unit holds one), then
     /// <see cref="CommandError.AlreadyProne"/> (a <see cref="TargetShape.Self"/> use whose effects include
-    /// <c>cond.prone</c>, by a user that holds it). Last, until their tasks land (ruling R1), each unbuilt part is
-    /// <see cref="CommandError.UnknownAbility"/>, one check per part, so nothing reachable throws: a Hide or Search scope
-    /// (M1-14a Task 7) and the Rally hook (Task 8). The command refuses with this code.
+    /// <c>cond.prone</c>, by a user that holds it). Between the grapple refusals and <see cref="CommandError.AlreadyProne"/>,
+    /// for a skill contest of scope <see cref="SkillScope.Hide"/> (owner ruling 7):
+    /// <see cref="CommandError.SeenByEnemy"/> (a living unit of another faction can see the user,
+    /// <see cref="Sight.CanSee"/>, at any distance), then <see cref="CommandError.AlreadyHidden"/> (the user holds
+    /// <c>cond.hidden</c>). A Search is never refused for having nothing to find. Last, until its task lands (ruling R1),
+    /// the Rally hook (Task 8) is <see cref="CommandError.UnknownAbility"/>, so nothing reachable throws. The command
+    /// refuses with this code.
     /// </summary>
     public static CommandError CheckTarget(
         RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
@@ -411,16 +415,24 @@ public static partial class AbilityUse
             }
         }
 
+        // M1-14a plan call 4 (owner ruling 7): a Hide while a living enemy can see the user, then by a user already Hidden.
+        if (ability.Resolve is SkillResolve { Scope: SkillScope.Hide })
+        {
+            if (SeenByEnemy(s, holder))
+            {
+                return CommandError.SeenByEnemy;
+            }
+
+            if (Conditions.Conditions.HoldsHidden(s, user))
+            {
+                return CommandError.AlreadyHidden;
+            }
+        }
+
         // M1-14a plan call 4: dropping prone (a self use applying cond.prone) by a user that already holds it.
         if (spec.Shape == TargetShape.Self && Conditions.Conditions.HoldsProne(s, user) && Applies(ability, Conditions.Conditions.ProneId))
         {
             return CommandError.AlreadyProne;
-        }
-
-        // Task 7: the Hide and Search scopes are not built yet; refused (R1) so resolution is never reached.
-        if (ability.Resolve is SkillResolve { Scope: SkillScope.Hide or SkillScope.Search })
-        {
-            return CommandError.UnknownAbility;
         }
 
         // Task 8: the Rally hook is not built yet; refused (R1) so resolution is never reached.
@@ -502,6 +514,20 @@ public static partial class AbilityUse
             default:
                 return false;
         }
+    }
+
+    // M1-14a plan call 4 (owner ruling 7): whether a living unit of another faction can see `user`, at any distance.
+    private static bool SeenByEnemy(GameState s, Unit user)
+    {
+        foreach (var other in s.Units)
+        {
+            if (other.Faction != user.Faction && other.Hp > 0 && Sight.CanSee(s.Map, other.Pos, user.Pos))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // M1-14a plan call 4 (AB 7.2): a target more than one size larger than the user is refused.

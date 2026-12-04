@@ -267,8 +267,11 @@ internal static class Resolution
     /// <summary>
     /// The contest <paramref name="target"/> meets: <see cref="Contests.PrepareAttack"/> for an attack,
     /// <see cref="Contests.PrepareSave"/> against <paramref name="difficulty"/> for a save, <see cref="SkillSetup"/> for a
-    /// skill contest of scope <see cref="SkillScope.Target"/> (M1-14a plan call 3), null with no <c>resolve</c>.
-    /// Resolution and the preview (plan call 14) both build their setups here.
+    /// skill contest of scope <see cref="SkillScope.Target"/> against <paramref name="target"/> or of scope
+    /// <see cref="SkillScope.Hide"/> against no unit (M1-14a plan calls 3 and 5), null with no <c>resolve</c>. A Search
+    /// (<see cref="SkillScope.Search"/>) has no one setup, so it is null too: resolution rolls once per hidden enemy in
+    /// sight (<see cref="Searched"/>) and the preview shows no chance. Resolution and the preview (plan call 14) both
+    /// build their setups here.
     /// </summary>
     internal static ContestSetup? Prepare(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId target, long difficulty) =>
@@ -276,7 +279,8 @@ internal static class Resolution
         {
             AttackResolve attack => Contests.PrepareAttack(rules, s, user, target, attack.Attack),
             SaveResolve save => Contests.PrepareSave(rules, s, target, save.Save, difficulty),
-            // SkillSetup throws for the Hide and Search scopes, refused at validation until Task 7 (R1).
+            SkillResolve { Scope: SkillScope.Search } => null,
+            SkillResolve { Scope: SkillScope.Hide } skill => SkillSetup(rules, s, user, null, skill, ability),
             SkillResolve skill => SkillSetup(rules, s, user, target, skill, ability),
             null => null,
             _ => throw new InvalidOperationException($"Ability \"{ability.Id}\" has an unknown resolve."),
@@ -286,10 +290,14 @@ internal static class Resolution
     /// The setup of <paramref name="user"/>'s skill contest (M1-14a plan call 3), shared by resolution, the preview and
     /// Frighten's repeat rule: the user's skill number (<see cref="StatIds.Number(Skill)"/>, proficiency included when
     /// trained) against, for scope <see cref="SkillScope.Target"/>, 10 + <paramref name="against"/>'s save or its passive
-    /// score (<see cref="Contests.DefenceTarget"/>). The mode folds the user's <c>skillCheck</c> and the skill's own roll
+    /// score (<see cref="Contests.DefenceTarget"/>); for scope <see cref="SkillScope.Search"/>, the same number of
+    /// <paramref name="against"/>, the hidden unit rolled against (its <c>passiveStealth</c>); for scope
+    /// <see cref="SkillScope.Hide"/>, with <paramref name="against"/> null, the highest such number (its
+    /// <c>passivePerception</c>) among living units of another faction from the user (order-free), or 0 when there is none
+    /// (unreachable in a fight, which ends when a side is gone; no throw). The mode folds the user's <c>skillCheck</c> and the skill's own roll
     /// target once, through the <c>extraDisadvantage</c> overload of <see cref="Effects.RollModeOf(RulesContext, GameState, System.Collections.Generic.IEnumerable{ValueTuple{UnitId, string, UnitId?}}, bool)"/>.
-    /// <paramref name="ability"/> is read for the repeat rule. Throws <see cref="InvalidOperationException"/> for the Hide
-    /// and Search scopes (Task 7) and for scope Target with no unit.
+    /// <paramref name="ability"/> is read for the repeat rule. Throws <see cref="InvalidOperationException"/> for scope
+    /// Target or Search with no unit.
     /// </summary>
     internal static ContestSetup SkillSetup(
         RulesContext rules, GameState s, UnitId user, UnitId? against, SkillResolve skill, AbilityDefinition ability)
@@ -300,10 +308,9 @@ internal static class Resolution
         ArgumentNullException.ThrowIfNull(ability);
         long target = skill.Scope switch
         {
-            SkillScope.Target => Contests.DefenceTarget(
+            SkillScope.Hide => HighestEnemy(rules, s, user, skill.Defence),
+            _ => Contests.DefenceTarget(
                 rules, s, against ?? throw new InvalidOperationException($"Ability \"{ability.Id}\" contests a unit; none was given."), skill.Defence),
-            // Task 7: the Hide scope's highest enemy passive Perception and the Search scope's passive Stealth.
-            _ => throw new InvalidOperationException($"Ability \"{ability.Id}\" has scope {skill.Scope}, which is not built yet (M1-14a Task 7)."),
         };
 
         // Task 8: Frighten's repeat rule sets this for a source already in the target's FrightenedBy.
@@ -311,6 +318,26 @@ internal static class Resolution
         var mode = Effects.RollModeOf(
             rules, s, [(user, "skillCheck", (UnitId?)null), (user, StatIds.RollTarget(skill.Skill), (UnitId?)null)], extraDisadvantage);
         return new ContestSetup(Effects.Number(rules, s, user, StatIds.Number(skill.Skill)), target, mode);
+    }
+
+    // M1-14a plan call 5 (owner ruling 7): Hide's target number, the highest `defence` number among living units of
+    // another faction from the user (a maximum, so the walk order does not matter); 0 with none.
+    private static long HighestEnemy(RulesContext rules, GameState s, UnitId user, Defence defence)
+    {
+        var holder = s.FindUnit(user) ?? throw new InvalidOperationException($"Unknown unit {user.Value}.");
+        long highest = 0;
+        bool any = false;
+        foreach (var other in s.Units)
+        {
+            if (other.Faction != holder.Faction && other.Hp > 0)
+            {
+                long number = Contests.DefenceTarget(rules, s, other.Id, defence);
+                highest = any ? Math.Max(highest, number) : number;
+                any = true;
+            }
+        }
+
+        return highest;
     }
 
     /// <summary>
@@ -364,6 +391,11 @@ internal static class Resolution
     {
         var ability = use.Ability;
         var target = use.Locked[index];
+        if (ability.Resolve is SkillResolve { Scope: SkillScope.Search } search)
+        {
+            return Searched(rules, s, use, search, events);
+        }
+
         if (Prepare(rules, s, use.User, ability, target, use.Difficulty) is not { } setup)
         {
             s = Land(rules, s, use, target, crit: false, events);
@@ -411,6 +443,54 @@ internal static class Resolution
         return Decide(rules, s, use, target, setup, roll, events);
     }
 
+    // M1-14a plan call 5 (owner ruling 7): a Search walks s.Units in id order, and for each living unit of another
+    // faction that holds cond.hidden and that the user can see (the set fixed before the first roll), makes one roll
+    // against its passive Stealth on the guarded draw, with no reaction window; each success ends that unit's Hidden
+    // (Conditions.EndHidden, reason Ended) straight after its SkillContested. With none in sight nothing is drawn: the
+    // action is spent all the same. A Search lands nothing on the user.
+    private static GameState Searched(
+        RulesContext rules, GameState s, InFlight use, SkillResolve search, ImmutableArray<GameEvent>.Builder events)
+    {
+        var user = s.FindUnit(use.User)!;
+        var found = ImmutableArray.CreateBuilder<UnitId>();
+        foreach (var other in s.Units)
+        {
+            if (other.Faction != user.Faction && other.Hp > 0 && Conditions.HoldsHidden(s, other.Id)
+                && Sight.CanSee(s.Map, user.Pos, other.Pos))
+            {
+                found.Add(other.Id);
+            }
+        }
+
+        foreach (var hidden in found)
+        {
+            if (s.Ended is not null || s.FindUnit(use.User) is null)
+            {
+                break;
+            }
+
+            if (s.FindUnit(hidden) is null)
+            {
+                continue;
+            }
+
+            var setup = SkillSetup(rules, s, use.User, hidden, search, use.Ability);
+            D20Roll roll;
+            (roll, s) = CombatDraw.D20(s, setup.Mode);
+            var result = Contests.ResolveCheck(setup, roll);
+            events.Add(new SkillContested(
+                use.User, hidden, search.Scope, search.Skill, search.Defence, roll.Kept, result.Total, result.Target, roll.Mode, result.Success));
+            if (result.Success)
+            {
+                var (ended, next) = Conditions.EndHidden(rules, s, hidden);
+                events.AddRange(ended);
+                s = next;
+            }
+        }
+
+        return s;
+    }
+
     // The use held on an "ask me" candidate (plan call 12): the frame, and a reaction decision for the reactor.
     private static GameState Suspend(GameState s, AbilityFrame frame, ImmutableArray<GameEvent>.Builder events)
     {
@@ -448,10 +528,12 @@ internal static class Resolution
             case SkillResolve skill:
             {
                 // M1-14a plan call 3: a success lands as a hit does (damage, forced movement, effects); a failure
-                // lands nothing. The face never decides it.
+                // lands nothing. The face never decides it. A Hide is against no unit (plan call 5), and lands on the
+                // user, its one locked target.
                 var result = Contests.ResolveCheck(setup, roll);
+                UnitId? against = skill.Scope == SkillScope.Hide ? null : target;
                 events.Add(new SkillContested(
-                    use.User, target, skill.Scope, skill.Skill, skill.Defence, roll.Kept, result.Total, result.Target, roll.Mode, result.Success));
+                    use.User, against, skill.Scope, skill.Skill, skill.Defence, roll.Kept, result.Total, result.Target, roll.Mode, result.Success));
                 return result.Success ? Land(rules, s, use, target, crit: false, events) : s;
             }
 

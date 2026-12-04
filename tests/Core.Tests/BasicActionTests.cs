@@ -281,10 +281,13 @@ public class BasicActionTests
             Assert.Equal(E3, Assert.Single(r.Events.OfType<SkillContested>()).Against);
         }
 
-        // R1: Hide and Search (Task 7) and Rally (Task 8) are refused until built.
+        // Hide and Search are built since Task 7: in sight of E3, Hide is SeenByEnemy; with nothing hidden, Search
+        // resolves and rolls nothing. R1: Rally (Task 8) is refused until built.
         var s = Fight();
-        AssertRefused(s, Self(P1, Hide), CommandError.UnknownAbility);
-        AssertRefused(s, Self(P1, Search), CommandError.UnknownAbility);
+        AssertRefused(s, Self(P1, Hide), CommandError.SeenByEnemy);
+        var searched = Apply(s, Self(P1, Search));
+        Assert.True(searched.Ok, searched.Error.ToString());
+        Assert.Empty(searched.Events.OfType<SkillContested>());
         AssertRefused(s, On(P1, Rally, P1), CommandError.UnknownAbility);
         AssertRefused(s, On(P1, Rally, P2), CommandError.UnknownAbility);
     }

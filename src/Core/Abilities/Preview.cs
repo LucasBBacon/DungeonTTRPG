@@ -113,6 +113,12 @@ public static partial class AbilityUse
         var targets = ImmutableArray.CreateBuilder<TargetPreview>(units.Length);
         foreach (var unit in units)
         {
+            // M1-14a plan call 5: a Search shows no chance; one would leak the hidden units it rolls against.
+            if (ability.Resolve is SkillResolve { Scope: SkillScope.Search })
+            {
+                continue;
+            }
+
             var setup = Resolution.Prepare(rules, paid, user, ability, unit, difficulty);
 
             // M1-13a plan call 5: an auto-failed save has no chance to succeed; it fails on every face.
@@ -131,7 +137,7 @@ public static partial class AbilityUse
             targets.Add(new TargetPreview(unit, kind, setup, Ratio(normal + crits, faces), parts, damage));
         }
 
-        return new AbilityPreview(CommandError.None, squares, units, targets.MoveToImmutable());
+        return new AbilityPreview(CommandError.None, squares, units, targets.ToImmutable());
     }
 
     /// <summary>
