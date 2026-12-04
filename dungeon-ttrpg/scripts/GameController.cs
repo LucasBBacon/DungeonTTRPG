@@ -159,6 +159,8 @@ public partial class GameController : Node3D
             case UnitMoved moved when moved.Unit == DemoLevel.Hero:
                 _hero.MoveTo(moved.To);
                 return true;
+            case UnitMoved:
+                return false;   // the demo shows only the hero; another unit's move (a drag follow, say) has no sprite
             case DecisionRequested requested:
                 _panel.Open(requested.Decision);
                 return false;
