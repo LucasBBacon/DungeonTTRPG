@@ -373,6 +373,9 @@ Owner rulings of 2026-12-04, plan calls and calls made while building, for the o
   save version 13).
 - Ruling 2 (D-16, struck through above): Rally has no roll and needs no training; it applies the `rally` cure directly.
   A unit may Rally itself, once per unit per fight. AB 7.2 and the CO `rally` cure row now say "once per unit".
+  **Owner follow-up:** other designs still restate "once per ally per fight" and were left unchanged (a design call, as
+  self-Rally is now allowed): `classes-concepts-design.md` :519, :589, :1561, :1966, :2282; `herald-class-design.md`
+  :255, :1002, :2994; `companions-design.md` :260.
 - Ruling 3: Help moves to M2 with Helped and is struck from M1-14. Slip past, Study an enemy and Treat are M2 too.
 - Ruling 4 (D-24, O4): while its source is in sight, a Frightened mover provokes no opportunity attack from anyone.
   Built in M1-14b.
@@ -417,7 +420,7 @@ Owner rulings of 2026-12-04, plan calls and calls made while building, for the o
   `act.hide`, `act.search`, `act.frighten` and `act.rally`, all at-will and `combatOnly`. Dash adds the current speed at
   the Dash to granted movement. Shove and grapple target any faction; Frighten foes only; Rally the user or an ally.
   No unit is granted them yet: heroes in M1-19, monsters in M1-22.
-- **Rally's range (lead's call, flagged for the owner):** 6 squares with line of sight, mirroring Frighten. No design
+- **Rally's range (lead's call in plan call 5, flagged for the owner):** 6 squares with line of sight, mirroring Frighten. No design
   gives Rally a range.
 - **Names (flagged for the owner):** "Drop prone" (`act.drop_prone`) and "Shove prone" (`act.shove_prone`) have no
   approved entry in `content/naming/name_list.json`. Their `en.json` strings are placeholders until the owner approves

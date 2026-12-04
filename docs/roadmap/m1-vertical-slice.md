@@ -250,8 +250,8 @@ every contest is one d20 roll on the combat stream.
 - Natural 20 and natural 1 on attack rolls only.
 - Initiative d20 + Int, ties by Int then unit order.
 - M1 skills: Athletics, Acrobatics, Stealth, Mechanics, Perception,
-  Intimidation, Leadership (the skill only; whether Rally rolls it is
-  D-16), Medicine (rest bonus only), Lore.
+  Intimidation, Leadership (the skill only; Rally does not roll it, D-16
+  resolved 2026-12-04), Medicine (rest bonus only), Lore.
 - `combat` stream as a saved sequential counter.
 
 **Done when:**
@@ -489,7 +489,7 @@ tile (cost 2), but the tile itself is M2.
 **Implements:** AB 7.2; SM 7.1–7.2; W 8 (threatened zone, opportunity
 attacks).
 
-**Depends on:** M1-13; decision D-16 (Leadership and Rally).
+**Depends on:** M1-13; decision D-16 (Leadership and Rally; resolved 2026-12-04: Rally has no roll and needs no training).
 
 **Delivers:** Attack, Dash, Disengage, Dodge, ~~Help~~, Shove and grapple,
 Escape, Hide, Search, Frighten, Rally; opportunity attacks and threatened
@@ -512,8 +512,8 @@ version of its own; M1-14a raises them for its own state (rules version
   "ask me" frame stays valid and the reaction policy alone cannot change
   the outcome.
 - Every M1-14 contest or check that does not start a fight (out-of-combat
-  Hide, Search, Shove, grapple, Escape, Frighten; Rally if D-16 gives it a
-  roll) uses `checks` or is refused; none draws the combat stream out of
+  Hide, Search, Shove, grapple, Escape, Frighten; Rally has no roll, D-16
+  resolved) uses `checks` or is refused; none draws the combat stream out of
   combat. The routes to change were `Contests.Attack` and the private
   `Contests.Draw` behind `SaveRoll`, `SkillCheck` and `SkillVsUnit`
   (**lead's call**, extending AB 14.4's pattern; [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2.4).
