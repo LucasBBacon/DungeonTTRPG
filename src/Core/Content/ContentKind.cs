@@ -55,6 +55,7 @@ public static class ContentKinds
             new FamiliesKind(),
             new InventoryKind(),
             new ItemsKind(),
+            new VerbsKind(),
             new WeaponsKind(),
             new GreyedReasonKind(),
             new NameListKind(),

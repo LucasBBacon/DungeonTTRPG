@@ -241,6 +241,29 @@ public sealed class WeaponsKind : ContentKind
         ];
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Refuses a <c>validation.secondTargetRatePermille</c> key that names no verb record, at its raw key. The check runs
+    /// when the set's kinds include <see cref="VerbsKind"/>; a set loaded without the verbs kind has no verb table to
+    /// check against.
+    /// </remarks>
+    public override void Resolve(ContentSet set)
+    {
+        if (set.Find<WeaponsTuning>(WeaponsTuning.RecordId) is not { } tuning || !set.IsKindFile(VerbsKind.File))
+        {
+            return;
+        }
+
+        foreach (var rate in tuning.SecondTargetRatePermille)
+        {
+            if (set.Find<VerbDefinition>(rate.Verb) is null)
+            {
+                throw new ContentLoadException(
+                    File, Member("$.validation.secondTargetRatePermille", rate.Verb), $"\"{rate.Verb}\" names no verb in {VerbsKind.File}.");
+            }
+        }
+    }
+
     // Exactly three bands (W 6.3), each at least 1.
     private static ImmutableArray<int> Bands(ContentFile file, string field, int[]? values)
     {
@@ -349,7 +372,7 @@ public sealed class WeaponsKind : ContentKind
         return (Need(file, Member(field, "heavy"), heavy), Need(file, Member(field, "longbow"), longbow));
     }
 
-    // Verb-id keys, each rate 0..1000, ordinal by verb. That each key names a verb is checked once verbs exist.
+    // Verb-id keys, each rate 0..1000, ordinal by verb. That each key names a verb is checked in Resolve.
     private static ImmutableArray<VerbRate> Rates(ContentFile file, string field, JsonElement element)
     {
         var rates = ImmutableArray.CreateBuilder<VerbRate>();
