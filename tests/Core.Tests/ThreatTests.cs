@@ -162,7 +162,7 @@ public class ThreatTests
     }
 
     [Fact]
-    public void A_holder_whose_only_OA_is_whilePoolAtLeastHalf_with_an_empty_pool_is_still_a_provoker()
+    public void A_holder_whose_only_OA_is_whilePoolAtLeastHalf_with_a_below_half_pool_is_still_a_provoker()
     {
         // A pool OA at whilePoolAtLeastHalf, its camp pool (3) down to 1: below half, so the policy would not fire, but
         // the pool is still spendable, so the reaction is legal. The query reads no policy.
