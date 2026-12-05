@@ -542,6 +542,106 @@ read; the plan is `docs/superpowers/plans/2026-12-05-m1-14b-opportunity.md`. Rul
   save version 13 (`budget.disengaged` and `moving`). The content hashes were regenerated with `act.disengage` and the
   `PolicyNeedsRoll` greyed row.
 
+### M1-15a notes for owners
+
+Owner rulings of 2026-12-05, plan calls and calls made while building, for the owners to read; the plan is
+`docs/superpowers/plans/2026-12-05-m1-15a-inventory.md`. Rules version 10, save version 14.
+
+- Ruling 1: weapon sets are A and B. A location names the set (A or B) and the hand (main or off), and
+  `Unit.ActiveSet` says which set is active; "active" and "spare" are queries (`Inventory.Active`, `Inventory.Spare`).
+  The swap moves no item and emits `WeaponSetsSwapped{unit}` (M1-15b). ITEMS 18.1 now says `weaponSet(unit, A|B,
+  main|off)`.
+- Ruling 2: "replay rebuilds inventory from events" means an event fold. `InventoryFold.Apply(state, event)` is the
+  only writer of `Items`, `NextItemId` and `Coin`; the handler emits events and folds them.
+- Ruling 3: the content is `items/inventory.json`, the family and item schemas, and two real records, the Healing
+  Potion (`item.potion.healing`) and the floor key (`item.key.floor`). Gear in tests is fixture records
+  (`ItemFixtures`); weapon, armour and shield records arrive with M1-16 and M1-17.
+- Ruling 4: M1-15 is two plans and two PRs. M1-15a is the data, the instances, the fold and the out-of-combat party
+  view; M1-15b is the in-combat commands.
+- Ruling 5: the new greyed reason `InCombat` ("Not during combat") carries ITEMS's "not allowed in combat" sense; the
+  older `NotInCombat` keeps its AB sense ("Only in combat"). ITEMS 7.1 and 7.3 say `InCombat` now. Built call: the
+  trader line of ITEMS 10.9 ("greyed: `NotInCombat`") had the same sense and was amended to `InCombat` too.
+- Ruling 6: armour changes out of combat are refused `RestOnly` until M1-18's short rest. The gate is one function,
+  `Inventory.ArmourChangeAllowed`, which returns false; M1-18 makes it read the rest.
+- Content (plan call 1): three content kinds, `InventoryKind` (`items/inventory.json`, ITEMS 5.1's M1 keys; any
+  `packInCombat` but `action` is refused as needing client approval), `FamiliesKind` and `ItemsKind` (strict: every
+  later field is refused until its step adds it). `ItemRules.Check` validates each record (kind only on consumables,
+  slot by category, size, beltable, tags, and `light` only on a `mainHand` or `either` weapon). Until M1-16's
+  `weapon{}`, a weapon is light if and only if its tags hold `light` (`ItemRules.IsLight`). Stack size is
+  `ItemRules.StackMaxOf` (by kind or category; gear is 1). `RulesContext` gains `Inventory`, `FindItem`,
+  `FindFamily` and fixture items.
+- Instances (plan call 2): `ItemInstance(Id, Record, Location, StackMax, Spent, EverHeld, Origin)`, with `Count =
+  StackMax − Spent`. The instance stores the `stackMax` in force at its creation (SV-15). `Spent` is the stack pool's
+  one counter; M2's wand and trinket pools turn it into per-pool counts. Locations are a closed set of records:
+  `WeaponSetSlot`, `ArmourSlot`, `BeltSlot`, `PackSlot` and `PartyKeys`. `GameState` gains `Items` (sorted by id),
+  `NextItemId` and `Coin`; `Unit` gains `ActiveSet`. `GameState.CheckItems` checks the structure on load; legality
+  (beltable, capacity, set contents) is a query, asserted by tests. Built call (pre-flight ruling P1): the slot rule is
+  one helper, `ItemLocation.SameSlot`, used by `CheckItems` and the fold.
+- Persistence (plan call 3): save version 14 covers `items`, `nextItemId`, `coin` and each unit's `activeSet`. A
+  location writes only the fields its kind uses; a field its kind does not use, a missing one or an unknown kind is a
+  format error. The digest's `StateRecord` is 23 fields and `UnitRecord` 18.
+- Events and the fold (plan call 4): `ItemCreated`, `ItemMoved`, `ItemMerged` and `CoinChanged{delta, source}`. None
+  is a rule event, so none fires triggers or is held. The fold throws when an event does not fit the state; slot
+  overlap is checked on the final state, since an exchange passes through a state where two items name one slot. The
+  transition table (`Transitions.Allows`) has 15a's rows only: out of combat, `ItemMoved` between weapon sets, belts and
+  packs, and `ItemMerged` between belts and packs; nothing in combat, and nothing touches armour or the key ring.
+  ITEMS 18.1 now has the merge row: a source whose count reaches 0 is deleted. Built call (P2): the test fixture
+  `ItemFixtures.Seed` makes seeded items through `ItemCreated` folds, with `EverHeld` true, since they sit in party
+  places.
+- Capacity (plan call 5): pack capacity is the new derived number `packSlots`, `max(packMin, packBase + Strength
+  excluding conditions)`, through `Effects.NumberExcludingConditions`: gear, level and offers count, and a condition
+  does not. Belt capacity is `min(beltSlots, beltSlotsMax)`; belt grants are M2's. Capacity, used slots and the
+  over-capacity flags are derived, never stored. `Inventory.CheckSet` is W 11.1 on a set's final contents, with one of
+  two reasons: `WrongHand` (the item cannot be held in that hand) or `HandBlocked` (the other hand forbids it). W 11.1
+  now names the two codes.
+- The party view (plan call 6): `MoveItemCommand(Item, ItemPlace To)`, with no actor and no tick: it changes only item
+  state and draws nothing. Out of combat it moves any party unit's item to any party unit's place. A pack destination
+  fills matching stacks first (lowest index, then id), and any remainder takes the next pack index if it fits, or
+  stays at its source. A one-slot destination (a hand, the armour slot or a belt slot) takes the item if it is empty,
+  merges into a matching belt stack with room, and otherwise exchanges (the occupant goes to the item's old place).
+  Stacks merge only with the same record and the same stored `stackMax` (ITEMS 12.8 now says so), and a stackable
+  leaving or entering a hand always moves whole. Refusals, in this order and at no cost: `UnknownItem`, `UnknownUnit`,
+  `InCombat`, `InvalidTarget`, `RestOnly`, `NotBeltable`, `WrongHand`/`HandBlocked` (the destination set, then the
+  source set), `OverCapacity`, `BeltFull`, `PackFull`.
+- **The over-capacity pack, a deliberate reading (flagged for the owner).** An item in an over-capacity pack (after a
+  capacity loss, ITEMS 5.4) can only move out to an empty place. An exchange from an over-capacity source pack is
+  refused `OverCapacity`, because the occupant would enter that pack, even when the pack's use would not grow (a
+  longsword out, a handaxe in). Plan call 6 counts the pack the occupant lands in as a receiving place, and "over
+  capacity" is measured before the command. If the intent was "nothing is added beyond what leaves", this needs a
+  ruling; it is one condition in `PartyView.CheckRoom` and one test (`PartyViewTests.OverCapacity`).
+- New `CommandError` members and their greyed rows (`"doc": "items"`, strings `items.greyed.<Id>`): `WrongHand` ("Can't
+  be held there"), `HandBlocked` ("The other hand is in the way"), `UnknownItem` ("Unknown item"), `InCombat` ("Not
+  during combat"), `RestOnly` ("Only at a rest"), `NotBeltable` ("Can't go on the belt"), `BeltFull` ("Belt full"),
+  `PackFull` ("Pack full"), `OverCapacity` ("Over capacity") and `LocationOccupied` ("That place is taken", the
+  worn-items reason, reserved for M2 and returned by nothing yet). The parity test now reads each row's `doc`. Built
+  call: `WrongHand` and `HandBlocked` were added first (Task 5's `CheckSet` needed them), so the enum appends them
+  before the other eight; nothing persists a `CommandError` by number.
+- Command log: `MoveItemCommand` is logged as type `moveItem` with `item`, `place` (`weaponSet`, `armour`, `belt` or
+  `pack`) and `owner`, and with `set` (`A` or `B`), `hand` (`Main` or `Off`) and `index` written exactly when they differ
+  from `A`, `Main` and 0, whatever the place kind (as `drag` is). A mismatch with the kind is the engine's
+  `InvalidTarget`, not a log error. These fields on another command type, or another type's fields on a `moveItem`,
+  are a format error.
+- What 15a proves (plan call 7): `InventoryReplayTests` runs a scripted out-of-combat sequence (seeded through
+  `ItemCreated` and `CoinChanged` folds, then merges, an exchange, partial pack moves and refusals, with a save and load
+  in the middle), folds every event onto the initial state and gets the final inventory; every step leaves both stream
+  counters, `Tick`, `Phase` and `NextEventSeq` unchanged. `InventoryAssert.Holds(rules, before, after)` checks ITEMS
+  19.2's invariants after every step of the script and of 20 seeded random sequences of 60 commands, accepted and
+  refused (every fourth seed starts with a pack over capacity after a gear Strength effect is removed; the generator
+  is a test-side integer hash, never the game's streams). M1-15b reuses `Holds` for every in-combat command.
+- **Forward risk for M1-18:** if `ArmourChangeAllowed` returned true today, the handler would emit `ItemMoved` for
+  armour, which the fold refuses (the table has no armour rows). It is unreachable in 15a. M1-18 must route armour
+  through `ItemEquipped`; a comment in `PartyView` says so.
+- Client: nothing new. The item events have no quiet cases yet (M1-15b), and no client screen sends `MoveItemCommand`.
+- Carries: M1-15b (set swap, Retrieve, pickup, `ground`, `claimed`, `carried(monster)`, the holder-death drop, the
+  remaining greyed reasons, the full 19.2 property tests, the client's quiet cases); M1-16 (`light` into `weapon{}`);
+  M1-17 (armour and shield records); M1-18 (`ItemEquipped`, the armour gate, drinking, supply); M1-19 (kit issue's
+  events); M1-33 and M1-37 (`MarkerCreated`, moved from M1-15 to M1-33; `ItemTaken`, `ItemLeft`, Equip now,
+  `basePrice`, loot fields); M2 (`ItemRevealed`, `ItemSold`, `ItemBought`, `ItemSplit`, Hand over, Administer, Take
+  from Downed, trinkets). Each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md).
+- Versions: rules version 10 ("item instances and the out-of-combat party view's MoveItem command") and save version
+  14 (`items`, `nextItemId`, `coin` and `activeSet`). The content hashes were regenerated with the three item files,
+  the item strings and the greyed rows.
+
 ### CO 20.1 on the M1 data
 
 M1-13a plan call 14 (owner ruling 3 of 2026-12-03): every CO 20.1 bullet is a load refusal, a static check that passes on
@@ -612,4 +712,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-15 (items and inventory), once M1-14b (in review) is merged.
+**Next step to start:** M1-15b (the in-combat item commands: set swap, Retrieve, pickup and `claimed`), once M1-15a (in review) is merged.

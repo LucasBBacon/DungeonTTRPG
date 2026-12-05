@@ -1177,7 +1177,11 @@ hand (`main`) and an off hand (`off`), or one two-handed item in both:
 So the legal sets include: a weapon; weapon + shield; weapon + focus;
 **light + light** (new); a focus alone; **rod + shield**; rod + off-hand
 focus; a two-hander; the staff; the instrument. The equip query validates
-both slots and returns one reason code on failure. A focus's `equip.slot`
+both slots and returns one reason code on failure. There are two codes,
+checked in this order: `WrongHand` when an item cannot be held in its
+hand (`main` first, then `off`), and `HandBlocked` when the other hand
+forbids it (a two-hander in `main` with anything in `off`, or a weapon in
+`off` without a light weapon in `main`) **(M1-15a plan call 5)**. A focus's `equip.slot`
 maps as `off` → `off`, `main` → `main`, `two` → `twoHand` (bulky).
 
 ### 11.2 Grips
