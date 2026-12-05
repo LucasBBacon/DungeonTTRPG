@@ -825,9 +825,10 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
 - **M1-16b, the weapon attack:** the attack command and pipeline (W
   7.5), the derived ability choice, Exploit and `turnId`, ranged in
   melee, thrown, Loading, Strained disadvantage, training, improvised,
-  unarmed and haft attacks, own-turn reach and `minReach`, the
-  attacks-per-action counter. Done-when share: tests 1, 2, 4, 9, 10, 11,
-  22, 23 (its Exploit half), 27, the runtime halves of 12, 13, 15, 16
+  unarmed and haft attacks, own-turn reach, `minReach` and reach over
+  units, the attacks-per-action counter. Done-when share: tests 1, 2, 4,
+  8 (reach over units, for own-turn attacks), 9, 10, 11, 22, 23 (its
+  Exploit half), 27, the runtime halves of 12, 13, 15, 16
   and 25; box 3 for the attack itself.
 - **M1-16c, verbs and dual wielding:** the verb pipeline steps, the
   eleven M1 verbs' behaviour, `VerbFired`, the opt-out input, Nick and
@@ -836,8 +837,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
 - **M1-16d, threat and reactions:** per-holder reach and threat, the
   opportunity-attack weapon choice, Receive, the Parry window, Push on
   reactions with the segment end, the move frame. Done-when share: tests
-  3 and 31 (weapon reactions arrive here; critique A7), 7, 8; the W 21.2
-  replay tests.
+  3 and 31 (weapon reactions arrive here; critique A7), 7; the W 21.2
+  replay tests; box 3 for reach on opportunity attacks and Receive.
 - Test 20 (the shift path) is covered by M1-13b's `ForcedPlanTests.cs:198,
   240, 252, 272`. Tests 6 (Topple and the rider save slot; riders are
   M2), 17 (Notched, Later) and 30 (the staff) are M2 or Later (carried
