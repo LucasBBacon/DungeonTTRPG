@@ -100,7 +100,7 @@ These would make the game a failure even if everything works.
   script defeats the architecture.
 - **Protected content.** No D&D name, and nothing outside the 5E SRD
   (CC-BY-4.0). Anything taken from the SRD carries the required attribution.
-  The credits carry the verbatim SRD 5.2 (weapon masteries) and SRD 5.1
+  The credits carry the verbatim SRD 5.2.1 (weapon masteries) and SRD 5.1
   (rarity names) CC-BY-4.0 attributions, and confirm they cover the armour
   table, the adapted magic-item mechanisms, the adapted trinket
   mechanisms and the adapted consumable, scroll and wand mechanisms;
