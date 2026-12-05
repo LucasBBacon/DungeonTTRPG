@@ -100,7 +100,7 @@ public class PartyViewTests
         Assert.Equal(s.NextItemId, r.State.NextItemId);
         Assert.Equal(s.Coin, r.State.Coin);
 
-        GameState.CheckItems(r.State.Units, r.State.Items, r.State.NextItemId, r.State.Coin);
+        GameState.CheckItems(r.State.Map, r.State.Units, r.State.Items, r.State.NextItemId, r.State.Coin, r.State.FightCount);
         Assert.Equal(Doses(s), Doses(r.State));
         return r;
     }
@@ -651,5 +651,37 @@ public class PartyViewTests
         var s = Seed((Sword, PackAt(Hero, 0), 1)) with { Ended = new RunEnd(RunEndCause.Victory, null) };
 
         Refused(s, Move(1, ToHand(Hero, WeaponSetId.A, Hand.Main)), CommandError.RunEnded);
+    }
+
+    // --- M1-15b plan call 1: the party view cannot reach ground, claimed or carried items ---
+
+    [Theory]
+    [InlineData("ground")]
+    [InlineData("claimed")]
+    [InlineData("carried")]
+    public void MoveItem_refuses_ground_claimed_and_carried_items(string kind)
+    {
+        ItemLocation at = kind switch
+        {
+            "ground" => new GroundSpot(new GridPos(2, 0), 1),
+            "claimed" => new ClaimedBy(Hero, 1),
+            "carried" => new CarriedBy(Foe),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        };
+        var s = Seed(Empty() with { FightCount = 1 }, (Sword, at, 1));
+        GameState.CheckItems(s);
+
+        // Refused at step 4 (InvalidTarget), never thrown; the state digest cannot name these kinds before Task 3, so
+        // the no-cost check here is the same instance, no events and unchanged counters.
+        foreach (var to in new[] { ToHand(Hero, WeaponSetId.B, Hand.Main), ToPack(Hero), ToBelt(Hero, 0) })
+        {
+            var r = Engine.Apply(s, Move(1, to), Rules);
+            Assert.Equal(CommandError.InvalidTarget, r.Error);
+            Assert.Same(s, r.State);
+            Assert.Empty(r.Events);
+            Assert.Equal(s.Rng.Combat.Counter, r.State.Rng.Combat.Counter);
+            Assert.Equal(s.Rng.Shrine.Counter, r.State.Rng.Shrine.Counter);
+            Assert.Equal(s.Tick, r.State.Tick);
+        }
     }
 }

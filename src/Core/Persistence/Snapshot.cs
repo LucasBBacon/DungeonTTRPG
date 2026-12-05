@@ -372,7 +372,8 @@ public static class Snapshot
         GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution, moving);
         GameState.CheckClock(phase, step, effects, nextEffectSeq);
         GameState.CheckFloor(floor, state.Config);
-        GameState.CheckItems(state.Units, items, nextItemId, coin);
+        // The save does not hold the fight count yet (M1-15b adds it to the format); until it does, a load checks against 0.
+        GameState.CheckItems(state.Map, state.Units, items, nextItemId, coin, fightCount: 0);
 
         return state with
         {

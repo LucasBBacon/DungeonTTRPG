@@ -120,6 +120,26 @@ public static class Inventory
     public static WeaponSetId Spare(GameState s, UnitId unit) =>
         Active(s, unit) == WeaponSetId.A ? WeaponSetId.B : WeaponSetId.A;
 
+    /// <summary>Whether both hands of the unit's spare set are empty (ITEMS 5.2: the set "is empty only when both hands are empty").</summary>
+    public static bool IsSpareEmpty(GameState s, UnitId unit)
+    {
+        var spare = Spare(s, unit);
+        return At(s, new WeaponSetSlot(unit, spare, Hand.Main)) is null && At(s, new WeaponSetSlot(unit, spare, Hand.Off)) is null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="item"/> is in a party place (M1-15b plan call 1): a weapon set, armour, belt or pack place
+    /// held by a party unit. Not the party key ring, and not a ground, claimed or carried place.
+    /// </summary>
+    internal static bool InPartyPlace(GameState s, ItemInstance item)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Location.Kind is LocationKind.WeaponSet or LocationKind.Armour or LocationKind.Belt or LocationKind.Pack
+            && item.Location.Holder is { } holder
+            && s.FindUnit(holder) is { Faction: Faction.Party };
+    }
+
     /// <summary>
     /// W 11.1 on a weapon set's final contents, <paramref name="main"/> and <paramref name="off"/> (null for empty), as one
     /// reason, the first that applies: <c>main</c> cannot be held in the main hand (only a weapon, or a main-hand or

@@ -7,12 +7,13 @@ public enum WeaponSetId { A, B }
 public enum Hand { Main, Off }
 
 /// <summary>The kind of an <see cref="ItemLocation"/>.</summary>
-public enum LocationKind { WeaponSet, Armour, Belt, Pack, PartyKeys }
+public enum LocationKind { WeaponSet, Armour, Belt, Pack, PartyKeys, Ground, Claimed, Carried }
 
 /// <summary>
 /// Where an item instance is (ITEMS 18.1; M1-15a plan call 2). The kinds are a closed set of sealed records in this
 /// file; later steps append kinds. <see cref="Holder"/> is the unit holding the place, null for
-/// <see cref="PartyKeys"/>.
+/// <see cref="PartyKeys"/> and <see cref="GroundSpot"/>. M1-15b (plan call 1) adds <see cref="GroundSpot"/>,
+/// <see cref="ClaimedBy"/> and <see cref="CarriedBy"/>.
 /// </summary>
 public abstract record ItemLocation
 {
@@ -31,6 +32,10 @@ public abstract record ItemLocation
     /// (ruling P1): the same kind and unit, and the same set and hand for a weapon set, or the same index for a belt or
     /// pack; armour is one slot per unit. <see cref="PartyKeys"/> collides with nothing.
     /// </summary>
+    /// <remarks>
+    /// <see cref="GroundSpot"/>, <see cref="ClaimedBy"/> and <see cref="CarriedBy"/> have no slots (M1-15b plan call 1):
+    /// any number of items may share a square or a holder, so they fall to the <c>false</c> arm and collide with nothing.
+    /// </remarks>
     internal static bool SameSlot(ItemLocation a, ItemLocation b) => (a, b) switch
     {
         (WeaponSetSlot x, WeaponSetSlot y) => x.Unit == y.Unit && x.Set == y.Set && x.Hand == y.Hand,
@@ -98,4 +103,40 @@ public sealed record PartyKeys : ItemLocation
 
     /// <inheritdoc/>
     public override UnitId? Holder => null;
+}
+
+/// <summary>
+/// Items on the ground at <see cref="Square"/>, dropped in fight <see cref="FightId"/> (0 out of combat; M1-15b owner
+/// rulings 1 and 8). Held by no unit, with no slots: any number of items may share a square.
+/// </summary>
+public sealed record GroundSpot(GridPos Square, int FightId) : ItemLocation
+{
+    /// <inheritdoc/>
+    public override LocationKind Kind => LocationKind.Ground;
+
+    /// <inheritdoc/>
+    public override UnitId? Holder => null;
+}
+
+/// <summary>
+/// An item <see cref="Unit"/> picked up in fight <see cref="FightId"/> and holds outside every capacity, unusable until the
+/// summary resolves it (ITEMS 5.4, 7.1). No slots: a unit may claim any number of items.
+/// </summary>
+public sealed record ClaimedBy(UnitId Unit, int FightId) : ItemLocation
+{
+    /// <inheritdoc/>
+    public override LocationKind Kind => LocationKind.Claimed;
+
+    /// <inheritdoc/>
+    public override UnitId? Holder => Unit;
+}
+
+/// <summary>An item an enemy <see cref="Monster"/> carries (ENM 15.6). No slots: a monster may carry any number of items.</summary>
+public sealed record CarriedBy(UnitId Monster) : ItemLocation
+{
+    /// <inheritdoc/>
+    public override LocationKind Kind => LocationKind.Carried;
+
+    /// <inheritdoc/>
+    public override UnitId? Holder => Monster;
 }

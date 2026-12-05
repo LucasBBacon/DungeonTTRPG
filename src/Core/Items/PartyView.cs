@@ -61,7 +61,7 @@ internal static class PartyView
         };
 
         // 4.
-        if (!InPartyPlace(s, item)
+        if (!Inventory.InPartyPlace(s, item)
             || owner.Faction != Faction.Party
             || (to.Kind != PlaceKind.WeaponSet && (to.Set != WeaponSetId.A || to.Hand != Hand.Main))
             || (to.Kind != PlaceKind.Belt && to.Index != 0)
@@ -265,10 +265,6 @@ internal static class PartyView
         && string.Equals(stack.Record, item.Record, StringComparison.Ordinal)
         && stack.StackMax == item.StackMax
         && Transitions.Allows(item.Location.Kind, stack.Location.Kind, s.CombatActive, TransitionEvent.Merged);
-
-    // Whether the item is in a place a party unit holds (not the party key ring, not an enemy's).
-    private static bool InPartyPlace(GameState s, ItemInstance item) =>
-        item.Location.Holder is { } holder && s.FindUnit(holder) is { Faction: Faction.Party };
 
     private static ItemDefinition Record(RulesContext rules, ItemInstance item) =>
         rules.FindItem(item.Record)

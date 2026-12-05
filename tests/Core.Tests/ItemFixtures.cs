@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
@@ -77,6 +78,15 @@ internal static class ItemFixtures
 
         return (state, events.MoveToImmutable());
     }
+
+    /// <summary>
+    /// <paramref name="s"/> in a new fight with turn order <paramref name="order"/>, slot 0 holding the turn in round 1, and
+    /// the fight count raised as <c>Turns.BeginCombat</c> raises it (M1-15b plan call 1), so the fight's id is the new
+    /// <see cref="GameState.FightCount"/>. 15b's in-combat tests use this or <c>Turns.BeginCombat</c>, never a bare
+    /// <see cref="CombatState"/>.
+    /// </summary>
+    public static GameState Fight(GameState s, params UnitId[] order) =>
+        s with { Combat = new CombatState([.. order], 0, 1), FightCount = s.FightCount + 1 };
 
     /// <summary>A gear record (mundane, not beltable) of the given shape.</summary>
     public static ItemDefinition Gear(string id, ItemCategory category, EquipSlot slot, int size, params string[] tags) =>
