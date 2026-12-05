@@ -57,7 +57,8 @@ public sealed class RulesContext
         ImmutableArray<AbilityDefinition> abilities,
         InventoryTuning inventory,
         ImmutableArray<ItemDefinition> items,
-        ImmutableArray<FamilyDefinition> families)
+        ImmutableArray<FamilyDefinition> families,
+        WeaponsTuning weapons)
     {
         _conditions = conditions;
         _definitions = SortedDefinitions(definitions, conditions);
@@ -72,6 +73,7 @@ public sealed class RulesContext
         Inventory = inventory;
         _items = items;
         _families = families;
+        Weapons = weapons;
         _implied = ImpliedIds(conditions);
         StopShortSquares = ImmutableArray<GridPos>.Empty;
     }
@@ -94,6 +96,7 @@ public sealed class RulesContext
         Inventory = other.Inventory;
         _items = other._items;
         _families = other._families;
+        Weapons = other.Weapons;
         _implied = other._implied;
         StopShortSquares = stopShortSquares.IsDefault ? ImmutableArray<GridPos>.Empty : stopShortSquares;
     }
@@ -114,7 +117,8 @@ public sealed class RulesContext
         ImmutableArray<AbilityDefinition>.Empty,
         InventoryTuning.Default,
         ImmutableArray<ItemDefinition>.Empty,
-        ImmutableArray<FamilyDefinition>.Empty);
+        ImmutableArray<FamilyDefinition>.Empty,
+        WeaponsTuning.Default);
 
     /// <summary>
     /// Builds the context for <paramref name="content"/>'s effect definitions. Each registry defaults to its core
@@ -181,7 +185,8 @@ public sealed class RulesContext
             SortedAbilities(content.All<AbilityDefinition>(), abilities ?? ImmutableArray<AbilityDefinition>.Empty),
             inventory,
             SortedItems(content.All<ItemDefinition>(), items ?? ImmutableArray<ItemDefinition>.Empty, inventory),
-            content.All<FamilyDefinition>());
+            content.All<FamilyDefinition>(),
+            content.Find<WeaponsTuning>(WeaponsTuning.RecordId) ?? WeaponsTuning.Default);
         context.Validate(content);
         return context;
     }
@@ -217,6 +222,9 @@ public sealed class RulesContext
 
     /// <summary>The inventory tuning: the loaded <c>items/inventory.json</c>, else <see cref="InventoryTuning.Default"/> (ITEMS 5.1).</summary>
     public InventoryTuning Inventory { get; }
+
+    /// <summary>The weapon tuning: the loaded <c>items/weapons.json</c>, else <see cref="WeaponsTuning.Default"/> (W 20.2).</summary>
+    public WeaponsTuning Weapons { get; }
 
     /// <summary>The item record <paramref name="id"/> (content or fixture), or null if there is none.</summary>
     public ItemDefinition? FindItem(string id) => Find(_items, id, i => i.Id);

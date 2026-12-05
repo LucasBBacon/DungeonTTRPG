@@ -72,6 +72,31 @@ internal static class ContentJson
     public static string Item(string path, int index) =>
         path + "[" + index.ToString(CultureInfo.InvariantCulture) + "]";
 
+    /// <summary>
+    /// A whole number written in ASCII digits only, at most <paramref name="maxLength"/> of them, or null (no sign, no
+    /// space, no other character).
+    /// </summary>
+    internal static int? Digits(string s, int maxLength)
+    {
+        if (s.Length == 0 || s.Length > maxLength)
+        {
+            return null;
+        }
+
+        int n = 0;
+        foreach (char c in s)
+        {
+            if (c is < '0' or > '9')
+            {
+                return null;
+            }
+
+            n = n * 10 + (c - '0');
+        }
+
+        return n;
+    }
+
     /// <summary>A required value.</summary>
     public static T Need<T>(ContentFile file, string field, T? value)
         where T : struct =>

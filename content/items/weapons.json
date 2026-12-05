@@ -1,0 +1,16 @@
+{
+  "exploitDiceByBand": [1, 2, 3],
+  "precisionLaunchers": { "enabled": false, "byBand": [1, 2, 3] },
+  "monsterRowDie": { "0": "d4", "2": "d6", "4": "d8", "7": "d10", "10": "d12" },
+  "strengthByClass": { "heavy": 1, "longbow": 0, "none": null },
+  "forcedMoveCapPerHit": 3,
+  "reachMax": 3,
+  "hookShiftSteps": 2,
+  "altDamageTypeFamiliesMax": 2,
+  "notchedRepairDifficulty": 13,
+  "validation": {
+    "exploitAdvantageRatePermille": 250,
+    "exploitAdvantageRateSelfPermille": 1000,
+    "secondTargetRatePermille": { "verb.skewer": 300, "verb.cleave": 400 }
+  }
+}
