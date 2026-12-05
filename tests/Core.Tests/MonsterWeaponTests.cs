@@ -66,7 +66,21 @@ public class MonsterWeaponTests
         // W:1341-1364.
         Assert.Equal(4500, Ev(1, 4, 2, Weapon("pike").Verb));
         Assert.Equal(5125, Ev(1, 4, 2, Weapon("sling").Verb, dex: true));
-        Assert.Equal(4125, Ev(0, 4, 1, dex: true));
+        Assert.Equal(4125, Ev(0, 4, 1, Weapon("sling").Verb, dex: true));
+
+        // The light crossbow carries Skewer (second target 300 permille × 2.5 = 750), so it needs one less flat than the
+        // sling: level 1 flat 2 is 5875, above the 5690 ceiling, and flat 1 is 4875, in band (4200-5690); level 0 flat 1
+        // is 4875, above the 4430 ceiling, and flat 0 is 3875, in band (3270-4430). W 15.1, amended by M1-16a.
+        string crossbow = Weapon("light_crossbow").Verb;
+        Assert.Equal("verb.skewer", crossbow);
+        Assert.Equal(5875, Ev(1, 4, 2, crossbow, dex: true));
+        Assert.Equal(4875, Ev(1, 4, 1, crossbow, dex: true));
+        Assert.Equal(4875, Ev(0, 4, 1, crossbow, dex: true));
+        Assert.Equal(3875, Ev(0, 4, 0, crossbow, dex: true));
+        Assert.False(MonsterWeapons.InBand(5875, 4200, 5690, 1, minion: false, 4, 2));
+        Assert.True(MonsterWeapons.InBand(4875, 4200, 5690, 1, minion: false, 4, 1));
+        Assert.False(MonsterWeapons.InBand(4875, 3270, 4430, 0, minion: false, 4, 1));
+        Assert.True(MonsterWeapons.InBand(3875, 3270, 4430, 0, minion: false, 4, 0));
         Assert.Equal(2500, Ev(1, 4, 0, Weapon("dagger").Verb));
         Assert.Equal(3125, Ev(1, 4, 0, Weapon("dagger").Verb, dex: true));
     }

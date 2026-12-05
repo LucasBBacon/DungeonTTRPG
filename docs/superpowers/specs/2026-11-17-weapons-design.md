@@ -1369,11 +1369,22 @@ design 12.2)**
   - Level 1 (target 4.95, band 4.20–5.69): flat 2 gives 2.5 + 2 + 0.625
     = 5.125, in band. Room level 1 (18 HP): no crit 4 + 2 + 0.625 = 6.625
     (37%, passes); with a crit 8 + 2 + 1.25 = 11.25 (63%, **fails**). Room
-    level 2 (25 HP): 26% and 45%, passes. **A level 1 launcher marksman
-    appears from room level 2.**
+    level 2 (25 HP): 26% and 45%, passes. **A level 1 sling marksman
+    appears from room level 2** (the crossbow: below).
   - Level 0 (target 3.85, band 3.27–4.43): flat 1 gives 4.125, in band.
     Room level 1: no crit 5.625 (31%), with a crit 10.25 (57%): passes.
     So room level 1 fields level 0 marksmen.
+  - **The figures above are the sling's (Push). The light crossbow carries
+    Skewer**, whose second target adds 300‰ × 2.5 = 0.75 to the band value
+    (`secondTargetRatePermille`), so it needs one less flat. Level 1: flat 2
+    gives 2.5 + 2 + 0.625 + 0.75 = 5.875, above the 5.69 ceiling; **flat 1**
+    gives 4.875, in band. Level 0: flat 1 gives 4.875, above the 4.43
+    ceiling; **flat 0** gives 3.875, in band. The guards count one hero, so
+    Skewer adds nothing there, and the lower flat lowers them: at room level
+    1, level 1 is 5.625 (31%) with no crit and 10.25 (57%) with a crit, and
+    level 0 is 4.625 (26%) and 9.25 (51%); both pass. **So a light crossbow
+    marksman, level 0 or 1, appears from room level 1.** **(M1-16a, final
+    review 2026-12-05)**
 - *Worked check, dagger minion (minion 50% damage):* a level 1 minion's
   target is 2.25 (band 1.91–2.59). A Strength-rolled 1d4 (2.5) is in band;
   Dexterity-rolled, Exploit makes it 3.125 and fails. **Minion dagger
