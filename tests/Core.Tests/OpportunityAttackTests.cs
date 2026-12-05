@@ -56,7 +56,7 @@ public class OpportunityAttackTests
     /// <see cref="Mark"/> to its holder, the fixture pools, the fixture abilities and wards, the opportunity attacks
     /// (always, never, ask me, and a pool one on whilePoolAtLeastHalf) and three forced moves.
     /// </summary>
-    private static readonly RulesContext R = RulesContext.Create(
+    internal static readonly RulesContext R = RulesContext.Create(
         ContentLoader.Load(
             ContentDirectory.Read(Path.Combine(RepoRoot.Find(), "content"))
                 .Select(f => f.Name == "effects/effects.json"

@@ -29,10 +29,7 @@ public static partial class Queries
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        if (s.FindUnit(mover) is not { } unit
-            || CoreConditions.HoldsHidden(s, mover)
-            || unit.Budget.Disengaged
-            || CoreConditions.FearExempt(rules, s, mover))
+        if (s.FindUnit(mover) is not { } unit || Threat.Exempt(rules, s, unit))
         {
             return ImmutableArray<UnitId>.Empty;
         }
@@ -77,6 +74,13 @@ internal static class Threat
         int distance = GridPos.Distance(holder.Pos, square);
         return distance >= 1 && distance <= Reach && Sight.CanSee(s.Map, holder.Pos, square);
     }
+
+    /// <summary>
+    /// Whether <paramref name="mover"/>'s own steps provoke no opportunity attack from anyone: it holds Hidden (M1-13a
+    /// ruling 4), its budget is <see cref="TurnBudget.Disengaged"/>, or <see cref="CoreConditions.FearExempt"/> holds (O4).
+    /// </summary>
+    internal static bool Exempt(RulesContext rules, GameState s, Unit mover) =>
+        CoreConditions.HoldsHidden(s, mover.Id) || mover.Budget.Disengaged || CoreConditions.FearExempt(rules, s, mover.Id);
 
     /// <summary>
     /// Whether <paramref name="holder"/> holds a <see cref="ReactionTrigger.LeaveZone"/> reaction it may take now

@@ -104,7 +104,7 @@ public readonly record struct DecisionId(int Value);
 /// <summary>
 /// What a pending decision asks: <see cref="ShrineBoon"/>, a boon from a shrine; <see cref="Reaction"/>, whether to take
 /// an "ask me" reaction (M1-11 plan call 12; options <c>[0 = decline, 1 = take]</c>), with the suspended use held in
-/// <see cref="GameState.Resolution"/>.
+/// <see cref="GameState.Resolution"/> or the suspended step in <see cref="GameState.Moving"/> (M1-14b plan call 7).
 /// </summary>
 public enum DecisionKind { ShrineBoon, Reaction }
 
@@ -124,7 +124,9 @@ public sealed record PendingDecision(
 /// suspended on an "ask me" reaction, set exactly while a <see cref="DecisionKind.Reaction"/> decision is pending (M1-11
 /// plan call 12). <see cref="Phase"/> is the global phase counter (CO 5.2; M1-12a plan call 1), from 0, and
 /// <see cref="Step"/> the turn step the clock is in. <see cref="Floor"/> is the floor the run is on (M1-12b owner ruling
-/// 1), from 1 to <see cref="RunConfig.RouteFloorCount"/>; a new run starts on floor 1.
+/// 1), from 1 to <see cref="RunConfig.RouteFloorCount"/>; a new run starts on floor 1. <see cref="Moving"/> is the
+/// combat step suspended on an "ask me" opportunity attack (M1-14b plan call 7): at most one of <see cref="Resolution"/>
+/// and <see cref="Moving"/> is set, and one is set exactly while a <see cref="DecisionKind.Reaction"/> decision is pending.
 /// Two states with the same contents are not equal
 /// with <c>==</c> or <c>Equals</c> (the map and the arrays compare by reference); compare
 /// their <see cref="Snapshot.Save"/> text instead.
@@ -148,7 +150,8 @@ public sealed record GameState(
     AbilityFrame? Resolution,
     long Phase = 0,
     ClockStep Step = ClockStep.None,
-    int Floor = 1)
+    int Floor = 1,
+    MoveFrame? Moving = null)
 {
     /// <summary>True while a fight is in progress (DH 10.3's <c>combatActive</c>).</summary>
     public bool CombatActive => Combat is not null;
