@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
@@ -77,6 +78,76 @@ internal static class ItemFixtures
 
         return (state, events.MoveToImmutable());
     }
+
+    /// <summary>
+    /// <paramref name="s"/> in a new fight with turn order <paramref name="order"/>, slot 0 holding the turn in round 1, and
+    /// the fight count raised as <c>Turns.BeginCombat</c> raises it (M1-15b plan call 1), so the fight's id is the new
+    /// <see cref="GameState.FightCount"/>. 15b's in-combat tests use this or <c>Turns.BeginCombat</c>, never a bare
+    /// <see cref="CombatState"/>.
+    /// </summary>
+    public static GameState Fight(GameState s, params UnitId[] order) =>
+        s with { Combat = new CombatState([.. order], 0, 1), FightCount = s.FightCount + 1 };
+
+    // --- The random-walk scene (M1-15b plan call 8) ---
+
+    /// <summary>A failsafe (ITEMS 7.1: "Never a failsafe in combat"): a beltable talisman.</summary>
+    public const string Talisman = "item.test.talisman";
+
+    /// <summary>A consumable that is not beltable (ItemRules rule 4), so a pickup claims it.</summary>
+    public const string Remedy = "item.test.remedy";
+
+    public static readonly ItemDefinition TalismanRecord =
+        new(File, Talisman, "family.test.talisman", ItemCategory.Talisman, null, [], Rarity.Common, 1, EquipSlot.None, true);
+
+    public static readonly ItemDefinition RemedyRecord =
+        new(File, Remedy, "family.test.remedy", ItemCategory.Consumable, ConsumableKind.Remedy, [], Rarity.Common, 1, EquipSlot.None, false);
+
+    /// <summary>The scene's units: the hero, the ally and two enemies.</summary>
+    public static readonly UnitId SceneHero = new(1);
+    public static readonly UnitId SceneAlly = new(2);
+    public static readonly UnitId SceneFoe1 = new(3);
+    public static readonly UnitId SceneFoe2 = new(4);
+
+    /// <summary>The repository content with <see cref="All"/>, <see cref="TalismanRecord"/> and <see cref="RemedyRecord"/>.</summary>
+    public static RulesContext SceneRules() =>
+        RulesContext.Create(Repository(), items: [.. All, TalismanRecord, RemedyRecord]);
+
+    /// <summary>
+    /// The scene with an empty inventory, out of combat (plan call 8): the hero, the ally and two enemies on a 2×2 block of
+    /// open squares, so every pair is at Chebyshev distance 1. The party units are on <see cref="Fixtures.Stats"/>
+    /// (Strength 0: pack 3, belt 2).
+    /// </summary>
+    public static GameState SceneUnits() =>
+        GameState.Create(
+            GridMap.Parse("..", ".."),
+            [
+                new Unit(SceneHero, new GridPos(0, 0), Faction.Party, [], Fixtures.Stats, Fixtures.FullHp),
+                new Unit(SceneAlly, new GridPos(1, 0), Faction.Party, [], Fixtures.Stats, Fixtures.FullHp),
+                new Unit(SceneFoe1, new GridPos(0, 1), Faction.Enemy, [], Fixtures.EnemyStats, 12),
+                new Unit(SceneFoe2, new GridPos(1, 1), Faction.Enemy, [], Fixtures.EnemyStats, 12),
+            ],
+            7,
+            hero: SceneHero);
+
+    /// <summary>
+    /// The scene's items (plan call 8), seeded in this order by <see cref="Seed"/>: enemy 1 carries a 3-dose potion P (1)
+    /// and a longsword (2); enemy 2 carries a shield (3) and a remedy (4); the hero's belt holds P with spent 1 (5), and
+    /// its pack P×2 (6) and a talisman (7); the ally wields a dagger in set A (8), so its spare set B is empty, wears chain
+    /// mail (9) and has P×1 in its pack (10).
+    /// </summary>
+    public static (string record, ItemLocation at, int count)[] SceneItems() =>
+    [
+        (HealingPotion, new CarriedBy(SceneFoe1), 3),
+        (Longsword, new CarriedBy(SceneFoe1), 1),
+        (Shield, new CarriedBy(SceneFoe2), 1),
+        (Remedy, new CarriedBy(SceneFoe2), 1),
+        (HealingPotion, new BeltSlot(SceneHero, 0), 2),
+        (HealingPotion, new PackSlot(SceneHero, 0), 2),
+        (Talisman, new PackSlot(SceneHero, 1), 1),
+        (Dagger, new WeaponSetSlot(SceneAlly, WeaponSetId.A, Hand.Main), 1),
+        (ChainMail, new ArmourSlot(SceneAlly), 1),
+        (HealingPotion, new PackSlot(SceneAlly, 0), 1),
+    ];
 
     /// <summary>A gear record (mundane, not beltable) of the given shape.</summary>
     public static ItemDefinition Gear(string id, ItemCategory category, EquipSlot slot, int size, params string[] tags) =>

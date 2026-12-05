@@ -9,35 +9,63 @@ namespace Dungeon.Core.Items;
 /// a replay rebuilds the inventory by folding the same events. <see cref="GameState.Items"/> stays sorted by id: a
 /// creation appends (its id is the new maximum) and a merge deletes in place. Slot overlap is checked on a final state by
 /// <see cref="GameState.CheckItems"/>, not per event, since an exchange passes through a state where two items name one
-/// slot; only a creation must land on a free slot.
+/// slot; only a creation must land on a free slot. M1-15b (plan call 2) widens the rule to <see cref="Unit.ActiveSet"/>,
+/// which only <see cref="WeaponSetsSwapped"/> writes, and has <see cref="ApplyAll"/> track the phase across a stream.
 /// </summary>
 public static class InventoryFold
 {
     /// <summary>
-    /// <paramref name="s"/> after <paramref name="e"/>. An event that is not an item event returns <paramref name="s"/>
-    /// itself. Throws an <see cref="InvalidOperationException"/> naming the event when it does not fit the state.
+    /// <paramref name="s"/> after <paramref name="e"/>, checked against the transition table for the phase
+    /// <see cref="GameState.CombatActive"/> gives. An event that is not an item event returns <paramref name="s"/> itself.
+    /// Throws an <see cref="InvalidOperationException"/> naming the event when it does not fit the state.
     /// </summary>
     public static GameState Apply(GameState s, GameEvent e)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return Apply(s, e, s.CombatActive);
+    }
+
+    /// <summary>
+    /// <paramref name="s"/> after <paramref name="e"/>, checked against the transition table for the phase
+    /// <paramref name="inCombat"/> names (M1-15b owner ruling 2: a stream folded from one state crosses fight
+    /// boundaries the state does not record). Otherwise as <see cref="Apply(GameState, GameEvent)"/>.
+    /// </summary>
+    internal static GameState Apply(GameState s, GameEvent e, bool inCombat)
     {
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(e);
         return e switch
         {
             ItemCreated created => Created(s, created),
-            ItemMoved moved => Moved(s, moved),
-            ItemMerged merged => Merged(s, merged),
+            ItemMoved moved => Moved(s, moved, inCombat),
+            ItemMerged merged => Merged(s, merged, inCombat),
+            ItemDropped dropped => Dropped(s, dropped, inCombat),
+            ItemClaimed claimed => Claimed(s, claimed, inCombat),
+            WeaponSetsSwapped swapped => Swapped(s, swapped),
             CoinChanged coin => CoinChange(s, coin),
             _ => s,
         };
     }
 
-    /// <summary><paramref name="s"/> after each of <paramref name="events"/> in turn (see <see cref="Apply"/>).</summary>
+    /// <summary>
+    /// <paramref name="s"/> after each of <paramref name="events"/> in turn (see <see cref="Apply(GameState, GameEvent)"/>).
+    /// The phase starts as <paramref name="s"/>'s, a <see cref="CombatStarted"/> enters combat and a
+    /// <see cref="CombatEnded"/> leaves it (M1-15b owner ruling 2).
+    /// </summary>
     public static GameState ApplyAll(GameState s, IEnumerable<GameEvent> events)
     {
+        ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(events);
+        var inCombat = s.CombatActive;
         foreach (var e in events)
         {
-            s = Apply(s, e);
+            inCombat = e switch
+            {
+                CombatStarted => true,
+                CombatEnded => false,
+                _ => inCombat,
+            };
+            s = Apply(s, e, inCombat);
         }
 
         return s;
@@ -67,7 +95,7 @@ public static class InventoryFold
         return s with { Items = s.Items.Add(item), NextItemId = checked(s.NextItemId + 1) };
     }
 
-    private static GameState Moved(GameState s, ItemMoved e)
+    private static GameState Moved(GameState s, ItemMoved e, bool inCombat)
     {
         var index = IndexOf(s, e.Item) ?? throw Refuse(e, $"names item {e.Item}, which does not exist");
         var item = s.Items[index];
@@ -81,15 +109,15 @@ public static class InventoryFold
             throw Refuse(e, "moves an item to the place it is in");
         }
 
-        if (!Transitions.Allows(e.From.Kind, e.To.Kind, s.CombatActive, TransitionEvent.Moved))
+        if (!Transitions.Allows(e.From.Kind, e.To.Kind, inCombat, TransitionEvent.Moved))
         {
-            throw Refuse(e, $"moves {e.From.Kind} to {e.To.Kind}{(s.CombatActive ? " in combat" : "")}, which the transition table forbids");
+            throw Refuse(e, $"moves {e.From.Kind} to {e.To.Kind}{Phase(inCombat)}, which the transition table forbids");
         }
 
         return s with { Items = s.Items.SetItem(index, item with { Location = e.To }) };
     }
 
-    private static GameState Merged(GameState s, ItemMerged e)
+    private static GameState Merged(GameState s, ItemMerged e, bool inCombat)
     {
         if (e.From == e.To)
         {
@@ -115,9 +143,9 @@ public static class InventoryFold
             throw Refuse(e, $"moves {e.Doses} doses from a count of {source.Count} into room for {target.Spent}");
         }
 
-        if (!Transitions.Allows(source.Location.Kind, target.Location.Kind, s.CombatActive, TransitionEvent.Merged))
+        if (!Transitions.Allows(source.Location.Kind, target.Location.Kind, inCombat, TransitionEvent.Merged))
         {
-            throw Refuse(e, $"merges {source.Location.Kind} into {target.Location.Kind}{(s.CombatActive ? " in combat" : "")}, which the transition table forbids");
+            throw Refuse(e, $"merges {source.Location.Kind} into {target.Location.Kind}{Phase(inCombat)}, which the transition table forbids");
         }
 
         var items = s.Items.SetItem(toIndex, target with { Spent = checked(target.Spent - e.Doses) });
@@ -125,6 +153,65 @@ public static class InventoryFold
         items = drained.Count == 0 ? items.RemoveAt(fromIndex) : items.SetItem(fromIndex, drained);
         return s with { Items = items };
     }
+
+    private static GameState Dropped(GameState s, ItemDropped e, bool inCombat)
+    {
+        var (index, item) = Find(s, e, e.Item, e.From);
+        if (e.From.Holder != e.Unit)
+        {
+            throw Refuse(e, $"has unit {e.Unit.Value} drop from {e.From}, which it does not hold");
+        }
+
+        if (e.To is null)
+        {
+            throw Refuse(e, "has no ground spot");
+        }
+
+        if (!Transitions.Allows(e.From.Kind, LocationKind.Ground, inCombat, TransitionEvent.Dropped))
+        {
+            throw Refuse(e, $"drops {e.From.Kind} to Ground{Phase(inCombat)}, which the transition table forbids");
+        }
+
+        return s with { Items = s.Items.SetItem(index, item with { Location = e.To }) };
+    }
+
+    private static GameState Claimed(GameState s, ItemClaimed e, bool inCombat)
+    {
+        var (index, item) = Find(s, e, e.Item, e.From);
+        if (e.To is null)
+        {
+            throw Refuse(e, "has no claimant");
+        }
+
+        if (!Transitions.Allows(e.From.Kind, LocationKind.Claimed, inCombat, TransitionEvent.Claimed))
+        {
+            throw Refuse(e, $"claims {e.From.Kind}{Phase(inCombat)}, which the transition table forbids");
+        }
+
+        return s with { Items = s.Items.SetItem(index, item with { Location = e.To }) };
+    }
+
+    /// <summary>The fold's one write outside the items (M1-15b plan call 2, widening M1-15a ruling 2): the active set flips.</summary>
+    private static GameState Swapped(GameState s, WeaponSetsSwapped e)
+    {
+        var unit = s.FindUnit(e.Unit) ?? throw Refuse(e, $"names unit {e.Unit.Value}, which does not exist");
+        var flipped = unit with { ActiveSet = unit.ActiveSet == WeaponSetId.A ? WeaponSetId.B : WeaponSetId.A };
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), flipped) };
+    }
+
+    private static (int Index, ItemInstance Item) Find(GameState s, GameEvent e, int id, ItemLocation? from)
+    {
+        var index = IndexOf(s, id) ?? throw Refuse(e, $"names item {id}, which does not exist");
+        var item = s.Items[index];
+        if (item.Location != from)
+        {
+            throw Refuse(e, $"moves item {id} from {from}, but it is at {item.Location}");
+        }
+
+        return (index, item);
+    }
+
+    private static string Phase(bool inCombat) => inCombat ? " in combat" : "";
 
     private static GameState CoinChange(GameState s, CoinChanged e)
     {

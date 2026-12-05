@@ -4,6 +4,7 @@ using System.Linq;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 
 namespace Dungeon.Core.Combat;
 
@@ -29,9 +30,10 @@ public static class Harm
     /// the damage event the sequence id <see cref="GameState.NextEventSeq"/> (plan call 1), and emits
     /// <see cref="DamageDealt"/>, then <see cref="DamageClamped"/> when a floor bound. When the hit took the unit from
     /// 1 or more to 0: the hero emits <see cref="RunEnded"/> (<see cref="RunEndCause.HeroDeath"/>, this event's id) as
-    /// the final event and sets <see cref="GameState.Ended"/>, and is not removed; any other unit emits
-    /// <see cref="UnitDied"/> with its last square and is removed (<see cref="Remove"/>), and the ends of the
-    /// <c>sourceTied</c> conditions it was the source of follow (M1-12a plan call 8). Damage to a unit already on 0
+    /// the final event and sets <see cref="GameState.Ended"/>, drops nothing (DH 20.3 step 7) and is not removed; any
+    /// other unit emits <see cref="UnitDied"/> with its last square, then one <see cref="ItemDropped"/> per item it holds,
+    /// in id order (<see cref="Drops.OnDeath"/>; M1-15b plan call 7), and is removed (<see cref="Remove"/>), and the ends
+    /// of the <c>sourceTied</c> conditions it was the source of follow (M1-12a plan call 8). Damage to a unit already on 0
     /// emits <see cref="DamageDealt"/> and nothing else. It never starts a turn and never ends combat: once the
     /// command's queue has drained, callers run <c>CombatEnd.EndIfWon</c> and then <see cref="Turns.ResumeIfVacated"/>.
     /// A condition's <paramref name="tick"/> is floored at 1 HP for every unit while no fight is on (CO 5.5; M1-12a plan
@@ -74,7 +76,13 @@ public static class Harm
             }
             else
             {
-                events.Add(new UnitDied(target, next.FindUnit(target)!.Pos));
+                var at = next.FindUnit(target)!.Pos;
+                events.Add(new UnitDied(target, at));
+
+                // ENM 15.6; M1-15b plan call 7: what it holds falls to the ground while Combat is still set (the win
+                // check comes later, in the settle loop), before the removal frees its square.
+                (next, var drops) = Drops.OnDeath(next, target, at);
+                events.AddRange(drops);
                 (next, var ends) = Remove(rules, next, target);
                 events.AddRange(ends);
             }

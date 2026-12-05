@@ -283,7 +283,7 @@ public class HeldEventsTests
         var asked = Ok(start, StrikeBoth).State;
 
         var json = Snapshot.Save(asked);
-        Assert.StartsWith("{\"version\":14,", json);
+        Assert.StartsWith("{\"version\":15,", json);
         Assert.Contains("\"held\":[{\"type\":\"unitDied\",\"unit\":1,\"at\":{\"x\":1,\"y\":1}}]", json);
 
         var loaded = Snapshot.Load(json);
@@ -326,7 +326,7 @@ public class HeldEventsTests
     public void A_v8_save_is_refused()
     {
         var asked = Ok(AskFight(), StrikeBoth).State;
-        var v8 = Snapshot.Save(asked).Replace("{\"version\":14,", "{\"version\":8,");
+        var v8 = Snapshot.Save(asked).Replace("{\"version\":15,", "{\"version\":8,");
         Assert.Equal(8, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v8)).Found);
     }
 

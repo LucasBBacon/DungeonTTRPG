@@ -21,6 +21,9 @@ public class ItemModelTests
         new(Foe, new(2, 0), Faction.Enemy, [], Fixtures.EnemyStats, 12),
     ];
 
+    // A map holding the units' squares; the inventories here have no ground items.
+    private static readonly GridMap Map = GridMap.Parse("...");
+
     private static readonly ItemOrigin Kit = new(ItemChannel.Kit, 0);
 
     private static ItemInstance Item(int id, string record, ItemLocation at, int stackMax = 1, int spent = 0) =>
@@ -115,8 +118,8 @@ public class ItemModelTests
     [Fact]
     public void CheckItems_accepts_a_legal_inventory()
     {
-        GameState.CheckItems(Units, Legal, LegalNext, 5);
-        GameState.CheckItems(Units, [], 1, 0);
+        GameState.CheckItems(Map, Units, Legal, LegalNext, 5, fightCount: 0);
+        GameState.CheckItems(Map, Units, [], 1, 0, fightCount: 0);
     }
 
     [Theory]
@@ -168,7 +171,7 @@ public class ItemModelTests
             default: throw new ArgumentOutOfRangeException(nameof(problem), problem, null);
         }
 
-        var refused = Assert.Throws<ArgumentException>(() => GameState.CheckItems(Units, items, next, coin));
+        var refused = Assert.Throws<ArgumentException>(() => GameState.CheckItems(Map, Units, items, next, coin, fightCount: 0));
         Assert.Equal(param, refused.ParamName);
     }
 

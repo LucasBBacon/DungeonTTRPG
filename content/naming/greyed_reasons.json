@@ -51,6 +51,9 @@
     {"id": "BeltFull", "doc": "items"},
     {"id": "PackFull", "doc": "items"},
     {"id": "OverCapacity", "doc": "items"},
-    {"id": "LocationOccupied", "doc": "items"}
+    {"id": "LocationOccupied", "doc": "items"},
+    {"id": "NotAdjacent", "doc": "items"},
+    {"id": "HardRequirement", "doc": "items"},
+    {"id": "StrengthThreshold", "doc": "items"}
   ]
 }

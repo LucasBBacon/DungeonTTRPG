@@ -30,8 +30,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string EscapeType = "escape";
     private const string ReleaseType = "release";
     private const string MoveItemType = "moveItem";
+    private const string SwapWeaponSetsType = "swapWeaponSets";
+    private const string RetrieveType = "retrieve";
+    private const string PickUpType = "pickUp";
 
-    // A moveItem's place kinds, as the log writes them (M1-15a plan call 6).
+    // A moveItem's or retrieve's place kinds, as the log writes them (M1-15a plan call 6, M1-15b plan call 5).
     private static readonly ImmutableArray<(PlaceKind Kind, string Name)> PlaceNames =
     [
         (PlaceKind.WeaponSet, "weaponSet"),
@@ -100,7 +103,10 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new InvalidOperationException($"Cannot save an escape with undefined skill {(int)x.Skill}."),
         EscapeCommand x => new CommandDto { Type = EscapeType, Unit = x.Unit.Value, Skill = x.Skill.ToString() },
         ReleaseCommand rl => new CommandDto { Type = ReleaseType, Unit = rl.Unit.Value },
-        MoveItemCommand mi => MoveItemDto(mi),
+        SwapWeaponSetsCommand sw => new CommandDto { Type = SwapWeaponSetsType, Unit = sw.Unit.Value },
+        MoveItemCommand mi => PlaceDto(MoveItemType, mi.Item, mi.To),
+        RetrieveCommand rt => PlaceDto(RetrieveType, rt.Item, rt.To),
+        PickUpCommand pu => new CommandDto { Type = PickUpType, Unit = pu.Unit.Value, Item = pu.Item },
         UseAbilityCommand u => UseDto(u),
         SetReactionPolicyCommand p when p.AbilityId is null =>
             throw new InvalidOperationException("Cannot save a reaction policy with no ability id."),
@@ -117,22 +123,21 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         _ => throw new NotSupportedException($"Unsupported command type {command.GetType().Name}."),
     };
 
-    // A moveItem (M1-15a plan call 6): set, hand and index are written exactly when they differ from A, Main and 0,
-    // whatever the place kind (as drag is), so a line names only what the command set; a mismatch with the kind is the
-    // engine's InvalidTarget, not the log's.
-    private static CommandDto MoveItemDto(MoveItemCommand m)
+    // A moveItem or retrieve line (M1-15a plan call 6, M1-15b plan call 5): set, hand and index are written exactly when
+    // they differ from A, Main and 0, whatever the place kind (as drag is), so a line names only what the command set; a
+    // mismatch with the kind is the engine's InvalidTarget, not the log's.
+    private static CommandDto PlaceDto(string type, int item, ItemPlace to)
     {
-        var to = m.To;
         if (!Enum.IsDefined(to.Kind) || !Enum.IsDefined(to.Set) || !Enum.IsDefined(to.Hand))
         {
             throw new InvalidOperationException(
-                $"Cannot save a moveItem with undefined place kind, set or hand ({(int)to.Kind}, {(int)to.Set}, {(int)to.Hand}).");
+                $"Cannot save a {type} with undefined place kind, set or hand ({(int)to.Kind}, {(int)to.Set}, {(int)to.Hand}).");
         }
 
         return new CommandDto
         {
-            Type = MoveItemType,
-            Item = m.Item,
+            Type = type,
+            Item = item,
             Place = PlaceNames.Single(p => p.Kind == to.Kind).Name,
             Owner = to.Owner.Value,
             Set = to.Set != WeaponSetId.A ? to.Set.ToString() : null,
@@ -199,10 +204,10 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new SnapshotFormatException($"Invalid save: a {type} command carries a skill.");
         }
 
-        if (type != MoveItemType
-            && (c.Item is not null || c.Place is not null || c.Owner is not null || c.Set is not null || c.Hand is not null || c.Index is not null))
+        var stray = ItemFieldsOf(c) & ~ItemFieldsAllowed(type);
+        if (stray != ItemFields.None)
         {
-            throw new SnapshotFormatException($"Invalid save: a {type} command carries moveItem fields.");
+            throw new SnapshotFormatException($"Invalid save: a {type} command carries item fields it does not read ({stray}).");
         }
 
         switch (type)
@@ -266,7 +271,30 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
                 return UseFromDto(c);
 
             case MoveItemType:
-                return MoveItemFromDto(c);
+                var move = PlaceFromDto(type, c);
+                return new MoveItemCommand(move.Item, move.To);
+
+            case RetrieveType:
+                var retrieve = PlaceFromDto(type, c);
+                return new RetrieveCommand(retrieve.Item, retrieve.To);
+
+            case PickUpType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a pickUp command carries move or answer fields.");
+                }
+
+                return new PickUpCommand(
+                    new UnitId(PersistenceJson.Need(c.Unit, "pickUp unit")),
+                    PersistenceJson.Need(c.Item, "pickUp item"));
+
+            case SwapWeaponSetsType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a swapWeaponSets command carries move or answer fields.");
+                }
+
+                return new SwapWeaponSetsCommand(new UnitId(PersistenceJson.Need(c.Unit, "swapWeaponSets unit")));
 
             case SetReactionPolicyType:
                 if (c.Dir is not null || c.Decision is not null || c.Option is not null)
@@ -284,27 +312,46 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         }
     }
 
-    private static MoveItemCommand MoveItemFromDto(CommandDto c)
+    // The item fields a line may carry (M1-15b plan call 4): each item command accepts exactly its own, and every other
+    // type refuses all of them.
+    private static ItemFields ItemFieldsAllowed(string type) => type switch
+    {
+        MoveItemType or RetrieveType =>
+            ItemFields.Item | ItemFields.Place | ItemFields.Owner | ItemFields.Set | ItemFields.Hand | ItemFields.Index,
+        PickUpType => ItemFields.Item,
+        _ => ItemFields.None,
+    };
+
+    private static ItemFields ItemFieldsOf(CommandDto c) =>
+        (c.Item is null ? ItemFields.None : ItemFields.Item)
+        | (c.Place is null ? ItemFields.None : ItemFields.Place)
+        | (c.Owner is null ? ItemFields.None : ItemFields.Owner)
+        | (c.Set is null ? ItemFields.None : ItemFields.Set)
+        | (c.Hand is null ? ItemFields.None : ItemFields.Hand)
+        | (c.Index is null ? ItemFields.None : ItemFields.Index);
+
+    // A moveItem or retrieve line's item and place (the same fields, M1-15b plan call 5).
+    private static (int Item, ItemPlace To) PlaceFromDto(string type, CommandDto c)
     {
         if (c.Unit is not null || c.Dir is not null || c.Decision is not null || c.Option is not null)
         {
-            throw new SnapshotFormatException("Invalid save: a moveItem command carries move, unit or answer fields.");
+            throw new SnapshotFormatException($"Invalid save: a {type} command carries move, unit or answer fields.");
         }
 
-        string place = PersistenceJson.Need(c.Place, "moveItem place");
+        string place = PersistenceJson.Need(c.Place, $"{type} place");
         var kind = PlaceNames.FirstOrDefault(p => string.Equals(p.Name, place, StringComparison.Ordinal));
         if (kind.Name is null)
         {
-            throw new SnapshotFormatException($"Invalid save: unknown moveItem place '{place}'.");
+            throw new SnapshotFormatException($"Invalid save: unknown {type} place '{place}'.");
         }
 
-        return new MoveItemCommand(
-            PersistenceJson.Need(c.Item, "moveItem item"),
+        return (
+            PersistenceJson.Need(c.Item, $"{type} item"),
             new ItemPlace(
                 kind.Kind,
-                new UnitId(PersistenceJson.Need(c.Owner, "moveItem owner")),
-                c.Set is null ? WeaponSetId.A : PersistenceJson.ParseEnum<WeaponSetId>(c.Set, "moveItem set"),
-                c.Hand is null ? Hand.Main : PersistenceJson.ParseEnum<Hand>(c.Hand, "moveItem hand"),
+                new UnitId(PersistenceJson.Need(c.Owner, $"{type} owner")),
+                c.Set is null ? WeaponSetId.A : PersistenceJson.ParseEnum<WeaponSetId>(c.Set, $"{type} set"),
+                c.Hand is null ? Hand.Main : PersistenceJson.ParseEnum<Hand>(c.Hand, $"{type} hand"),
                 c.Index ?? 0));
     }
 
@@ -337,6 +384,19 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             new UnitId(PersistenceJson.Need(c.Unit, "useAbility unit")),
             PersistenceJson.Need(c.Ability, "useAbility ability"),
             target);
+    }
+
+    /// <summary>The item fields of a <see cref="CommandDto"/>, for the per-type allow-list.</summary>
+    [Flags]
+    private enum ItemFields
+    {
+        None = 0,
+        Item = 1,
+        Place = 2,
+        Owner = 4,
+        Set = 8,
+        Hand = 16,
+        Index = 32,
     }
 
     private sealed class LogDto
@@ -397,7 +457,8 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Skill { get; set; }
 
-        // A moveItem's fields (M1-15a plan call 6): written only for a moveItem, so other lines are unchanged.
+        // The item fields (M1-15a plan call 6, M1-15b plan calls 5 and 6): written only for the item commands that read
+        // them (ItemFieldsAllowed), so other lines are unchanged.
         [JsonPropertyName("item"), JsonPropertyOrder(12)]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? Item { get; set; }

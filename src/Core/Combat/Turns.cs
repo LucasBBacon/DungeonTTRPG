@@ -42,7 +42,8 @@ public static class Turns
     /// none; step 3, M1-13a plan call 12), whose messages are held; every unit gets a fresh turn budget and every
     /// <see cref="RefillTag.Fight"/> pool refills (step 4); initiative
     /// (<see cref="Initiative.Roll"/>, one d20 per unit on <c>Rng.Combat</c>; step 5); the fight is recorded with round 1,
-    /// slot 0 and the <see cref="CombatState.BeforeRound1"/> marker, so no unit holds the turn yet; and
+    /// slot 0 and the <see cref="CombatState.BeforeRound1"/> marker, so no unit holds the turn yet, and
+    /// <see cref="GameState.FightCount"/> is raised by 1 (M1-15b owner ruling 1; it draws nothing); and
     /// <see cref="CombatStarted"/>, then the held messages, by holder and then by the order the conditions were applied
     /// (<see cref="Conditions.SortHeld(ImmutableArray{Conditions.HeldEntry})"/>). Steps 2 to 4 draw nothing, so the
     /// initiative dice are as before. Callers pass no surprised set until M1-35 decides who is surprised; an opener's
@@ -77,10 +78,12 @@ public static class Turns
         var (held, next) = BeforeInitiative(rules, s, surprised);
         var (order, rolled) = Initiative.Roll(rules, next, next.Units.Select(u => u.Id));
 
-        // 6. Record the fight with the before-round-1 marker.
+        // 6. Record the fight with the before-round-1 marker, and raise the fight count, whose new value is this fight's
+        //    id (M1-15b owner ruling 1; draws nothing).
         rolled = rolled with
         {
             Combat = new CombatState(order.Select(e => e.Unit).ToImmutableArray(), 0, 1, BeforeRound1: true),
+            FightCount = checked(rolled.FightCount + 1),
         };
 
         // 7. CombatStarted, then the held messages, by unit and then in the order the conditions were applied.

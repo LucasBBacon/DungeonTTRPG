@@ -13,7 +13,7 @@ public class CommandLogTests
     private static readonly UnitId Hero = new(1);
     private static readonly UnitId Ally = new(2);
 
-    private static string Log(string command) => "{\"version\":14,\"seed\":7,\"commands\":[" + command + "]}";
+    private static string Log(string command) => "{\"version\":15,\"seed\":7,\"commands\":[" + command + "]}";
 
     [Fact]
     public void A_moveItem_command_round_trips()
@@ -151,5 +151,203 @@ public class CommandLogTests
         Assert.Equal(StateDigest.Of(live), StateDigest.Of(replayed));
         Assert.NotEqual(StateDigest.Of(start), StateDigest.Of(replayed));
         Assert.Equal(new WeaponSetSlot(Ally, WeaponSetId.B, Hand.Main), Inventory.Find(replayed, 1)!.Location);
+    }
+
+    // --- swapWeaponSets (M1-15b Task 4, plan call 4) ---
+
+    [Fact]
+    public void swapWeaponSets_round_trips()
+    {
+        var log = new CommandLog(7, [new SwapWeaponSetsCommand(Hero), new SwapWeaponSetsCommand(Ally)]);
+        string json = log.Save();
+
+        Assert.Contains("{\"type\":\"swapWeaponSets\",\"unit\":1}", json);
+        Assert.Contains("{\"type\":\"swapWeaponSets\",\"unit\":2}", json);
+        var loaded = CommandLog.Load(json);
+        Assert.Equal<Command>([new SwapWeaponSetsCommand(Hero), new SwapWeaponSetsCommand(Ally)], loaded.Commands);
+        Assert.Equal(json, loaded.Save());
+
+        // The unit is required.
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log("{\"type\":\"swapWeaponSets\"}")));
+    }
+
+    [Theory]
+    [InlineData("\"dir\":\"E\"")]
+    [InlineData("\"decision\":1")]
+    [InlineData("\"option\":0")]
+    [InlineData("\"ability\":\"a.x\"")]
+    [InlineData("\"targets\":[1]")]
+    [InlineData("\"point\":{\"x\":1,\"y\":1}")]
+    [InlineData("\"mode\":\"Always\"")]
+    [InlineData("\"drag\":true")]
+    [InlineData("\"self\":true")]
+    [InlineData("\"skill\":\"Athletics\"")]
+    public void Another_commands_fields_on_swapWeaponSets_are_refused(string field)
+    {
+        // The line itself loads without the field.
+        CommandLog.Load(Log("{\"type\":\"swapWeaponSets\",\"unit\":1}"));
+
+        Assert.Throws<SnapshotFormatException>(
+            () => CommandLog.Load(Log("{\"type\":\"swapWeaponSets\",\"unit\":1," + field + "}")));
+    }
+
+    /// <summary>
+    /// The per-type allow-list of item fields: each item command accepts exactly its own fields, and every other type
+    /// refuses all of them. Tasks 5 and 6 add <c>unit</c> on <c>retrieve</c> and <c>decision</c> on <c>pickUp</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1}", "\"unit\":1")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"item\":1")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"dir\":\"E\"")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"place\":\"pack\"")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"owner\":1")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"set\":\"B\"")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"hand\":\"Off\"")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"index\":1")]
+    [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1}", "\"unit\":1")]
+    [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1}", "\"dir\":\"E\"")]
+    [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1}", "\"decision\":1")]
+    [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1}", "\"option\":0")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"place\":\"belt\"")]
+    [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"place\":\"belt\"")]
+    [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"owner\":1")]
+    [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"set\":\"B\"")]
+    [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"hand\":\"Off\"")]
+    [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"index\":1")]
+    [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"dir\":\"E\"")]
+    [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"decision\":1")]
+    [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"option\":0")]
+    [InlineData("{\"type\":\"endTurn\",\"unit\":1}", "\"item\":1")]
+    public void Item_fields_are_refused_on_other_types(string line, string field)
+    {
+        // The line itself loads without the field.
+        CommandLog.Load(Log(line));
+
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(line[..^1] + "," + field + "}")));
+    }
+
+    // --- retrieve (M1-15b Task 5, plan call 5) ---
+
+    [Fact]
+    public void retrieve_round_trips()
+    {
+        Command[] commands =
+        [
+            new RetrieveCommand(1, new ItemPlace(PlaceKind.Belt, Hero)),
+            new RetrieveCommand(2, new ItemPlace(PlaceKind.Belt, Ally, Index: 1)),
+            new RetrieveCommand(3, new ItemPlace(PlaceKind.WeaponSet, Hero)),
+            new RetrieveCommand(4, new ItemPlace(PlaceKind.WeaponSet, Ally, WeaponSetId.B, Hand.Off)),
+
+            // A field or kind the command does not read is still written; the engine refuses it, not the log.
+            new RetrieveCommand(5, new ItemPlace(PlaceKind.Pack, Hero, WeaponSetId.B, Hand.Off, 3)),
+        ];
+        var log = new CommandLog(7, [.. commands]);
+
+        string json = log.Save();
+
+        Assert.Contains("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1}", json);
+        Assert.Contains("{\"type\":\"retrieve\",\"item\":2,\"place\":\"belt\",\"owner\":2,\"index\":1}", json);
+        Assert.Contains("{\"type\":\"retrieve\",\"item\":3,\"place\":\"weaponSet\",\"owner\":1}", json);
+        Assert.Contains("{\"type\":\"retrieve\",\"item\":4,\"place\":\"weaponSet\",\"owner\":2,\"set\":\"B\",\"hand\":\"Off\"}", json);
+        Assert.Contains("{\"type\":\"retrieve\",\"item\":5,\"place\":\"pack\",\"owner\":1,\"set\":\"B\",\"hand\":\"Off\",\"index\":3}", json);
+
+        var loaded = CommandLog.Load(json);
+        Assert.Equal(commands, loaded.Commands.ToArray());
+        Assert.Equal(json, loaded.Save());
+
+        // An undefined enum is not saved.
+        Assert.Throws<InvalidOperationException>(
+            () => new CommandLog(7, [new RetrieveCommand(1, new ItemPlace((PlaceKind)9, Hero))]).Save());
+    }
+
+    [Theory]
+    [InlineData("{\"type\":\"retrieve\",\"place\":\"belt\",\"owner\":1}")]
+    [InlineData("{\"type\":\"retrieve\",\"item\":1,\"owner\":1}")]
+    [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\"}")]
+    [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"Belt\",\"owner\":1}")]
+    [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"weaponSet\",\"owner\":1,\"set\":\"C\"}")]
+    public void A_retrieve_missing_or_misspelling_a_field_is_refused(string command) =>
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(command)));
+
+    [Fact]
+    public void A_logged_retrieve_replays()
+    {
+        var rules = ItemFixtures.Rules();
+        var start = ItemFixtures.Seed(
+            rules,
+            GameState.Create(GridMap.Parse("...."), [Fixtures.U(1, 0, 0), Fixtures.U(2, 1, 0)], 7),
+            (ItemFixtures.HealingPotion, new PackSlot(Hero, 0), 2),
+            (ItemFixtures.Longsword, new PackSlot(Ally, 0), 1)).State;
+        Command[] commands =
+        [
+            new RetrieveCommand(1, new ItemPlace(PlaceKind.Belt, Hero, Index: 1)),
+            new RetrieveCommand(2, new ItemPlace(PlaceKind.WeaponSet, Ally, WeaponSetId.B)),
+        ];
+
+        var live = start;
+        foreach (var command in commands)
+        {
+            var r = Engine.Apply(live, command, rules);
+            Assert.True(r.Ok, $"{command} was refused with {r.Error}.");
+            live = r.State;
+        }
+
+        var replayed = Replay.Run(start, CommandLog.Load(new CommandLog(7, [.. commands]).Save()).Commands, rules);
+
+        Assert.Equal(StateDigest.Of(live), StateDigest.Of(replayed));
+        Assert.Equal(new BeltSlot(Hero, 1), Inventory.Find(replayed, 1)!.Location);
+        Assert.Equal(new WeaponSetSlot(Ally, WeaponSetId.B, Hand.Main), Inventory.Find(replayed, 2)!.Location);
+    }
+
+    // --- pickUp (M1-15b Task 6, plan call 6) ---
+
+    [Fact]
+    public void pickUp_round_trips()
+    {
+        Command[] commands = [new PickUpCommand(Hero, 4), new PickUpCommand(Ally, 1)];
+        var log = new CommandLog(7, [.. commands]);
+
+        string json = log.Save();
+
+        Assert.Contains("{\"type\":\"pickUp\",\"unit\":1,\"item\":4}", json);
+        Assert.Contains("{\"type\":\"pickUp\",\"unit\":2,\"item\":1}", json);
+        var loaded = CommandLog.Load(json);
+        Assert.Equal(commands, loaded.Commands.ToArray());
+        Assert.Equal(json, loaded.Save());
+
+        // The unit and the item are required.
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log("{\"type\":\"pickUp\",\"item\":1}")));
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log("{\"type\":\"pickUp\",\"unit\":1}")));
+    }
+
+    [Fact]
+    public void A_logged_pickUp_replays()
+    {
+        var rules = ItemFixtures.Rules();
+        var start = ItemFixtures.Fight(
+            GameState.Create(
+                GridMap.Parse("...."),
+                [Fixtures.U(1, 0, 0), Fixtures.U(2, 1, 0), new Unit(new UnitId(3), new GridPos(3, 0), Faction.Enemy, [], Fixtures.EnemyStats, 12)],
+                7),
+            Hero,
+            Ally,
+            new UnitId(3));
+        start = ItemFixtures.Seed(
+            rules, start, (ItemFixtures.HealingPotion, new GroundSpot(new GridPos(1, 0), 1), 2), (ItemFixtures.Shield, new GroundSpot(new GridPos(0, 0), 1), 1)).State;
+        Command[] commands = [new PickUpCommand(Hero, 1), new EndTurnCommand(Hero), new PickUpCommand(Ally, 2)];
+
+        var live = start;
+        foreach (var command in commands)
+        {
+            var r = Engine.Apply(live, command, rules);
+            Assert.True(r.Ok, $"{command} was refused with {r.Error}.");
+            live = r.State;
+        }
+
+        var replayed = Replay.Run(start, CommandLog.Load(new CommandLog(7, [.. commands]).Save()).Commands, rules);
+
+        Assert.Equal(StateDigest.Of(live), StateDigest.Of(replayed));
+        Assert.Equal(new BeltSlot(Hero, 0), Inventory.Find(replayed, 1)!.Location);
+        Assert.Equal(new ClaimedBy(Ally, 1), Inventory.Find(replayed, 2)!.Location);
     }
 }

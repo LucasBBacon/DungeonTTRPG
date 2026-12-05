@@ -132,7 +132,9 @@ public sealed record PendingDecision(
 /// and <see cref="Moving"/> is set, and one is set exactly while a <see cref="DecisionKind.Reaction"/> decision is pending.
 /// <see cref="Items"/> holds the run's item instances, sorted by id (an uninitialised array is held as an empty one);
 /// <see cref="NextItemId"/> is the id the next one gets (never reused, never an RNG draw); <see cref="Coin"/> is the
-/// party's coin, a counter with nothing to spend in M1 (M1-15a plan call 2).
+/// party's coin, a counter with nothing to spend in M1 (M1-15a plan call 2). <see cref="FightCount"/> counts the fights
+/// begun this run (M1-15b owner ruling 1): it starts at 0 and <c>Turns.BeginCombat</c> raises it by 1, so while
+/// <see cref="Combat"/> is set the current fight's id is <see cref="FightCount"/>.
 /// Two states with the same contents are not equal
 /// with <c>==</c> or <c>Equals</c> (the map and the arrays compare by reference); compare
 /// their <see cref="Snapshot.Save"/> text instead.
@@ -160,7 +162,8 @@ public sealed record GameState(
     MoveFrame? Moving = null,
     ImmutableArray<ItemInstance> Items = default,
     int NextItemId = 1,
-    int Coin = 0)
+    int Coin = 0,
+    int FightCount = 0)
 {
     private readonly ImmutableArray<ItemInstance> _items = Items.IsDefault ? [] : Items;
 
@@ -680,20 +683,31 @@ public sealed record GameState(
     }
 
     /// <summary>
-    /// The inventory fields, for structure only (M1-15a plan call 2); the save loader applies it. Rules-aware checks
-    /// (beltable, capacity, weapon-set legality) are queries, not load checks. <paramref name="nextItemId"/> is at least
-    /// 1. The items are initialised and none is null; their ids strictly increase, each from 1 to below
-    /// <paramref name="nextItemId"/>; each record is a content id; each has a location; its stack size is at least 1, its
-    /// spent count from 0 to below the stack size, its origin channel defined and its origin floor not negative. A
-    /// unit-held location names a party unit in <paramref name="units"/>, with a defined set and hand and an index that is
-    /// not negative; no two items share a unit slot (<see cref="ItemLocation.SameSlot"/>). <paramref name="coin"/> is not
-    /// negative. Throws <see cref="ArgumentException"/> naming <c>nextItemId</c>, <c>items</c> or <c>coin</c>.
+    /// The inventory fields, for structure only (M1-15a plan call 2; M1-15b plan call 1); the save loader applies it.
+    /// Rules-aware checks (beltable, capacity, weapon-set legality) are queries, not load checks.
+    /// <paramref name="nextItemId"/> is at least 1, and <paramref name="fightCount"/> is not negative. The items are
+    /// initialised and none is null; their ids strictly increase, each from 1 to below <paramref name="nextItemId"/>; each
+    /// record is a content id; each has a location; its stack size is at least 1, its spent count from 0 to below the stack
+    /// size, its origin channel defined and its origin floor not negative. A ground spot is a walkable square of
+    /// <paramref name="map"/> with a fight id from 0 to <paramref name="fightCount"/> (0 out of combat); a claim has a fight
+    /// id from 1 to <paramref name="fightCount"/>; a carried item is held by an enemy unit in <paramref name="units"/>; any
+    /// other unit-held location names a party unit there, with a defined set and hand and an index that is not negative;
+    /// no two items share a unit slot (<see cref="ItemLocation.SameSlot"/>). <paramref name="coin"/> is not negative. There
+    /// is deliberately no check tying a fight in progress to a fight count of at least 1 (M1-15b plan call 1). Throws
+    /// <see cref="ArgumentException"/> naming <c>nextItemId</c>, <c>fightCount</c>, <c>items</c> or <c>coin</c>.
     /// </summary>
-    internal static void CheckItems(ImmutableArray<Unit> units, ImmutableArray<ItemInstance> items, int nextItemId, int coin)
+    internal static void CheckItems(
+        GridMap map, ImmutableArray<Unit> units, ImmutableArray<ItemInstance> items, int nextItemId, int coin, int fightCount)
     {
+        ArgumentNullException.ThrowIfNull(map);
         if (nextItemId < 1)
         {
             throw new ArgumentException($"Invalid run: nextItemId {nextItemId} is below 1.", nameof(nextItemId));
+        }
+
+        if (fightCount < 0)
+        {
+            throw new ArgumentException($"Invalid run: fightCount {fightCount} is negative.", nameof(fightCount));
         }
 
         if (items.IsDefault)
@@ -742,7 +756,7 @@ public sealed record GameState(
                 throw new ArgumentException($"{who}origin floor {item.Origin.Floor} is negative.", nameof(items));
             }
 
-            CheckLocation(units, item, who);
+            CheckLocation(map, units, item, who, fightCount);
             for (int j = 0; j < i; j++)
             {
                 if (ItemLocation.SameSlot(items[j].Location, item.Location))
@@ -758,7 +772,17 @@ public sealed record GameState(
         }
     }
 
-    private static void CheckLocation(ImmutableArray<Unit> units, ItemInstance item, string who)
+    /// <summary>
+    /// <see cref="CheckItems(GridMap, ImmutableArray{Unit}, ImmutableArray{ItemInstance}, int, int, int)"/> on
+    /// <paramref name="s"/>'s own fields, for state-based callers.
+    /// </summary>
+    internal static void CheckItems(GameState s)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        CheckItems(s.Map, s.Units, s.Items, s.NextItemId, s.Coin, s.FightCount);
+    }
+
+    private static void CheckLocation(GridMap map, ImmutableArray<Unit> units, ItemInstance item, string who, int fightCount)
     {
         const string param = "items";
         switch (item.Location)
@@ -771,16 +795,28 @@ public sealed record GameState(
                 throw new ArgumentException($"{who}belt index {b.Index} is negative.", param);
             case PackSlot { Index: < 0 } p:
                 throw new ArgumentException($"{who}pack index {p.Index} is negative.", param);
+            case GroundSpot g when !map.IsWalkable(g.Square):
+                throw new ArgumentException(
+                    $"{who}lies on square ({g.Square.X}, {g.Square.Y}), which is off the map or a wall.", param);
+            case GroundSpot g when g.FightId < 0 || g.FightId > fightCount:
+                throw new ArgumentException(
+                    $"{who}was dropped in fight {g.FightId}, outside 0 to the fight count {fightCount}.", param);
+            case ClaimedBy c when c.FightId < 1 || c.FightId > fightCount:
+                throw new ArgumentException(
+                    $"{who}was claimed in fight {c.FightId}, outside 1 to the fight count {fightCount}.", param);
         }
 
         if (item.Location.Holder is { } holder)
         {
+            // M1-15b plan call 1: an enemy only carries; every other held place is a party unit's.
+            var faction = item.Location is CarriedBy ? Faction.Enemy : Faction.Party;
             var unit = units.FirstOrDefault(u => u.Id == holder)
                 ?? throw new ArgumentException($"{who}is held by unit {holder.Value}, which is not in the state.", param);
-            if (unit.Faction != Faction.Party)
+            if (unit.Faction != faction)
             {
                 throw new ArgumentException(
-                    $"{who}is held by unit {holder.Value}, a {unit.Faction} unit; only the party holds items.", param);
+                    $"{who}is held by unit {holder.Value}, a {unit.Faction} unit; a {item.Location.Kind} place is held by a {faction} unit.",
+                    param);
             }
         }
     }

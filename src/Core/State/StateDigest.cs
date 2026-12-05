@@ -20,7 +20,9 @@ namespace Dungeon.Core;
 /// unit's rank and each condition part's marked-hard mark (M1-12b owner ruling 1). The suspended step (M1-14b plan
 /// call 7) writes its held events as a list in held order, as the suspended use does. The run's items are a set keyed by
 /// id, each with every instance field and its location (the kind tag, then the fields the kind uses, absent for the
-/// others), followed by the next item id and the coin; each unit writes its active weapon set (M1-15a plan call 3).
+/// others), followed by the next item id and the coin; each unit writes its active weapon set (M1-15a plan call 3). The
+/// fight count follows the coin, and a location writes a ground square's x and y and a ground or claimed item's fight id
+/// where its kind uses them (M1-15b plan call 3).
 /// Stream keys are derived from the run seed and are not written; a state whose keys disagree with its seed is refused.
 /// </summary>
 public static class StateDigest
@@ -67,7 +69,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(23);
+            w.BeginRecord(24);
             w.UInt64(0, s.RunSeed);
             w.List(1, s.Map.ToRows(), (e, row) => e.String(0, row));
             w.SetByKey(2, s.Units, u => IdKey(u.Id), (e, u) => e.Record(0, new UnitRecord(u)));
@@ -91,6 +93,7 @@ public static class StateDigest
             w.SetByKey(20, s.Items, ItemKey, (e, item) => e.Record(0, new ItemRecord(item)));
             w.Int32(21, s.NextItemId);
             w.Int32(22, s.Coin);
+            w.Int32(23, s.FightCount);
             w.EndRecord();
         }
     }
@@ -140,27 +143,33 @@ public static class StateDigest
         }
     }
 
-    // An item location, a tagged union over the closed set: the kind, then the unit, set, hand and index, each absent
-    // where the kind does not use it.
+    // An item location, a tagged union over the closed set: the kind, then the unit, set, hand, index, x, y and fight id,
+    // each absent where the kind does not use it.
     private sealed class LocationRecord(ItemLocation l) : ICanonical
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            var (unit, set, hand, index) = l switch
+            var (unit, set, hand, index, x, y, fightId) = l switch
             {
-                WeaponSetSlot s => ((int?)s.Unit.Value, (string?)Name(s.Set), (string?)Name(s.Hand), (int?)null),
-                ArmourSlot a => (a.Unit.Value, null, null, null),
-                BeltSlot b => (b.Unit.Value, null, null, b.Index),
-                PackSlot p => (p.Unit.Value, null, null, p.Index),
-                PartyKeys => ((int?)null, (string?)null, (string?)null, (int?)null),
+                WeaponSetSlot s => ((int?)s.Unit.Value, (string?)Name(s.Set), (string?)Name(s.Hand), (int?)null, (int?)null, (int?)null, (int?)null),
+                ArmourSlot a => (a.Unit.Value, null, null, null, null, null, null),
+                BeltSlot b => (b.Unit.Value, null, null, b.Index, null, null, null),
+                PackSlot p => (p.Unit.Value, null, null, p.Index, null, null, null),
+                PartyKeys => ((int?)null, (string?)null, (string?)null, (int?)null, (int?)null, (int?)null, (int?)null),
+                GroundSpot g => (null, null, null, null, g.Square.X, g.Square.Y, g.FightId),
+                ClaimedBy c => (c.Unit.Value, null, null, null, null, null, c.FightId),
+                CarriedBy c => (c.Monster.Value, null, null, null, null, null, null),
                 _ => throw new ArgumentException($"Unknown item location {l?.GetType().Name ?? "null"}.", nameof(l)),
             };
-            w.BeginRecord(5);
+            w.BeginRecord(8);
             w.Enum(0, l.Kind);
             w.OptionalInt32(1, unit);
             w.OptionalString(2, set);
             w.OptionalString(3, hand);
             w.OptionalInt32(4, index);
+            w.OptionalInt32(5, x);
+            w.OptionalInt32(6, y);
+            w.OptionalInt32(7, fightId);
             w.EndRecord();
         }
 

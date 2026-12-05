@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Xunit;
@@ -352,5 +354,418 @@ public class InventoryReplayTests
                 CommandError.BeltFull, CommandError.PackFull,
             },
             reasons);
+    }
+
+    // --- M1-15b (plan call 8): every item command, fights, death drops, and replay across a fight ---
+
+    private static readonly RulesContext Scene = ItemFixtures.SceneRules();
+    private static readonly UnitId SceneHero = ItemFixtures.SceneHero;
+    private static readonly UnitId SceneAlly = ItemFixtures.SceneAlly;
+    private static readonly UnitId Foe1 = ItemFixtures.SceneFoe1;
+    private static readonly UnitId Foe2 = ItemFixtures.SceneFoe2;
+
+    // One part with no dice and a fixed raw amount: it draws nothing, and kills any unit of the scene.
+    private static readonly DamageRoll Lethal =
+        new([new PartRoll(new DamagePart(DamageType.Slashing, 0, 0, 30), [], 30)], false);
+
+    // The scene of ItemFixtures, seeded, out of combat.
+    private static GameState SceneStart() => ItemFixtures.Seed(Scene, ItemFixtures.SceneUnits(), ItemFixtures.SceneItems()).State;
+
+    // A fight started as the engine's combat fixtures start one: Turns.StartCombat (FightCount + 1), then
+    // ResumeIfVacated, so a unit holds the turn.
+    private static (ImmutableArray<GameEvent> Events, GameState Next) StartFight(GameState s)
+    {
+        var (begun, next) = Turns.StartCombat(Scene, s);
+        var (resumed, after) = Turns.ResumeIfVacated(Scene, next);
+        return ([.. begun, .. resumed], after);
+    }
+
+    // A fixture kill (never the hero), followed at once by CombatEnd.EndIfWon and Turns.ResumeIfVacated, as Harm.Deal's
+    // contract requires: a won fight is never left for a later command to settle.
+    private static (ImmutableArray<GameEvent> Events, GameState Next) Kill(GameState s, UnitId target)
+    {
+        Assert.NotEqual(s.Hero, target);
+        var (harm, next) = Harm.Deal(Scene, s, target, Lethal);
+        var (won, afterWin) = CombatEnd.EndIfWon(Scene, next);
+        var (resumed, after) = Turns.ResumeIfVacated(Scene, afterWin);
+        return ([.. harm.Events, .. won, .. resumed], after);
+    }
+
+    // The unit holding a live turn, or null.
+    private static UnitId? Holder(GameState s) =>
+        s.Combat is { TurnVacated: false, BeforeRound1: false } c && c.Current < c.Order.Length ? c.CurrentUnit : null;
+
+    // The fold is the only writer: folding the step's events over the state before it gives the state after it, in items,
+    // the next id, coin and every surviving unit's active set.
+    private static void FoldsTo(GameState expected, GameState folded, string at)
+    {
+        Assert.True(expected.Items.SequenceEqual(folded.Items), $"{at}: the items differ from the fold.");
+        Assert.True(expected.NextItemId == folded.NextItemId, $"{at}: the next item id differs from the fold.");
+        Assert.True(expected.Coin == folded.Coin, $"{at}: the coin differs from the fold.");
+        foreach (var unit in expected.Units)
+        {
+            Assert.True(
+                unit.ActiveSet == folded.FindUnit(unit.Id)!.ActiveSet,
+                $"{at}: unit {unit.Id.Value}'s active set differs from the fold.");
+        }
+    }
+
+    private static void Unchanged(GameState before, GameState after, string at)
+    {
+        Assert.True(before.Rng.Combat.Counter == after.Rng.Combat.Counter, $"{at}: the combat stream moved.");
+        Assert.True(before.Rng.Shrine.Counter == after.Rng.Shrine.Counter, $"{at}: the shrine stream moved.");
+        Assert.True(before.Tick == after.Tick && before.Phase == after.Phase, $"{at}: the clock moved.");
+        Assert.True(before.NextEventSeq == after.NextEventSeq, $"{at}: the event sequence moved.");
+    }
+
+    // A unit for an item command: mostly the turn's holder (or the hero out of combat), sometimes another unit of the
+    // scene, an enemy, or one that does not exist.
+    private static UnitId Actor(GameState s, int seed, int step)
+    {
+        int r = Pick(seed, step, 11, 16);
+        if (r < 9)
+        {
+            return Holder(s) ?? SceneHero;
+        }
+
+        return r < 15 ? s.Units[Pick(seed, step, 12, s.Units.Length)].Id : new UnitId(9);
+    }
+
+    // An item id: mostly one of those the filter keeps, else any item, else an unknown id.
+    private static int ItemOf(GameState s, int seed, int step, Func<ItemInstance, bool> keep)
+    {
+        var kept = s.Items.Where(keep).ToArray();
+        int r = Pick(seed, step, 13, 8);
+        if (r < 6 && kept.Length > 0)
+        {
+            return kept[Pick(seed, step, 14, kept.Length)].Id;
+        }
+
+        return r < 7 && s.Items.Length > 0 ? s.Items[Pick(seed, step, 15, s.Items.Length)].Id : s.NextItemId + 3;
+    }
+
+    // One item command over the current state: MoveItem (the party view's generator), swap, Retrieve or pickup.
+    private static Command RandomItemCommand(GameState s, int seed, int step)
+    {
+        var unit = Actor(s, seed, step);
+        switch (Pick(seed, step, 10, 8))
+        {
+            case 0:
+                return RandomCommand(s, seed, step);
+            case 1:
+                return new SwapWeaponSetsCommand(unit);
+            case < 5:
+            {
+                int item = ItemOf(s, seed, step, i => i.Location is PackSlot p && p.Unit == unit);
+                bool spare = s.FindUnit(unit) is not null && Pick(seed, step, 16, 4) > 0;
+                var set = spare ? Inventory.Spare(s, unit) : (WeaponSetId)Pick(seed, step, 17, 2);
+                var to = Pick(seed, step, 18, 5) switch
+                {
+                    < 3 and var i => new ItemPlace(PlaceKind.Belt, unit, Index: i),
+                    3 => new ItemPlace(PlaceKind.WeaponSet, unit, set, Hand.Main),
+                    _ => new ItemPlace(PlaceKind.WeaponSet, unit, set, Hand.Off),
+                };
+                return new RetrieveCommand(item, to);
+            }
+
+            default:
+                return new PickUpCommand(unit, ItemOf(s, seed, step, i => i.Location is GroundSpot));
+        }
+    }
+
+    [Fact]
+    public void Random_sequences_over_every_item_command_keep_the_invariants()
+    {
+        int pickupMerge = 0, pickupClaim = 0, weaponToSpare = 0, retrieveMerge = 0, retrieveMove = 0, talismanRefused = 0;
+        int combatSwap = 0, deathDrop = 0, swapRefused = 0, retrieveRefused = 0, pickupRefused = 0, fights = 0, wins = 0;
+        int outOfCombatRetrieve = 0, outOfCombatSwap = 0;
+        for (int seed = 1; seed <= 24; seed++)
+        {
+            var s = SceneStart();
+            for (int step = 0; step < 80; step++)
+            {
+                var before = s;
+                var digest = StateDigest.Of(before);
+                var holder = Holder(s);
+                var holderUnit = holder is { } h ? s.FindUnit(h) : null;
+                int roll = Pick(seed, step, 9, 20);
+                bool enemies = s.Units.Any(u => u.Faction == Faction.Enemy);
+                ImmutableArray<GameEvent> events;
+                GameState after;
+                Command? command = null;
+                string what;
+
+                if (s.Combat is null && enemies && roll < 3)
+                {
+                    what = "start";
+                    (events, after) = StartFight(s);
+                    fights++;
+                }
+                else if (s.Combat is not null && roll == 0)
+                {
+                    var targets = s.Units.Where(u => u.Id != s.Hero).ToArray();
+                    var target = targets[Pick(seed, step, 19, targets.Length)].Id;
+                    what = $"kill {target.Value}";
+                    (events, after) = Kill(s, target);
+                    deathDrop += events.Any(e => e is ItemDropped) ? 1 : 0;
+                    wins += events.Any(e => e is CombatEnded) ? 1 : 0;
+                }
+                else if (holderUnit is not null && (holderUnit.Faction == Faction.Enemy ? roll < 17 : roll < 4))
+                {
+                    command = new EndTurnCommand(holderUnit.Id);
+                    what = command.ToString();
+                    var r = Engine.Apply(s, command, Scene);
+                    Assert.True(r.Error == CommandError.None, $"seed {seed}, step {step}, {what}: {r.Error}");
+                    (events, after) = (r.Events, r.State);
+                }
+                else
+                {
+                    command = RandomItemCommand(s, seed, step);
+                    var r = Engine.Apply(s, command, Scene);
+                    what = $"{command} ({r.Error})";
+                    (events, after) = (r.Events, r.State);
+                    string here = $"seed {seed}, step {step}, {what}";
+                    Unchanged(before, after, here);
+                    if (r.Error != CommandError.None)
+                    {
+                        // A refusal costs nothing.
+                        Assert.Same(before, after);
+                        Assert.Empty(events);
+                        Assert.Equal(digest, StateDigest.Of(after));
+                        swapRefused += command is SwapWeaponSetsCommand ? 1 : 0;
+                        retrieveRefused += command is RetrieveCommand ? 1 : 0;
+                        pickupRefused += command is PickUpCommand ? 1 : 0;
+                        talismanRefused += command is RetrieveCommand && r.Error == CommandError.InCombat
+                            && Inventory.Find(before, ((RetrieveCommand)command).Item)!.Record == ItemFixtures.Talisman ? 1 : 0;
+                    }
+                    else
+                    {
+                        switch (command)
+                        {
+                            case PickUpCommand:
+                                pickupMerge += events.Any(e => e is ItemMerged) ? 1 : 0;
+                                pickupClaim += events.Any(e => e is ItemClaimed) ? 1 : 0;
+                                weaponToSpare += events.Any(e => e is ItemMoved { To: WeaponSetSlot }) ? 1 : 0;
+                                break;
+                            case RetrieveCommand:
+                                retrieveMerge += events.Any(e => e is ItemMerged) ? 1 : 0;
+                                retrieveMove += events.Any(e => e is ItemMoved) ? 1 : 0;
+                                outOfCombatRetrieve += before.CombatActive ? 0 : 1;
+                                break;
+                            case SwapWeaponSetsCommand:
+                                combatSwap += before.CombatActive ? 1 : 0;
+                                outOfCombatSwap += before.CombatActive ? 0 : 1;
+                                break;
+                        }
+                    }
+                }
+
+                string at = $"seed {seed}, step {step}, {what}";
+                InventoryAssert.Holds(Scene, before, after, retrieve: command is RetrieveCommand);
+                FoldsTo(after, InventoryFold.ApplyAll(before, events), at);
+                Assert.True(after.Ended is null, $"{at}: the run ended.");
+                Assert.False(CombatEnd.IsWon(after), $"{at}: a won fight was left unsettled.");
+                s = after;
+            }
+        }
+
+        (string Name, int Count)[] reached =
+        [
+            ("pickup merge", pickupMerge), ("pickup claim", pickupClaim), ("weapon to the spare set", weaponToSpare),
+            ("Retrieve merge", retrieveMerge), ("Retrieve move", retrieveMove), ("in-combat talisman Retrieve refused", talismanRefused),
+            ("in-combat swap", combatSwap), ("death drop", deathDrop), ("swap refused", swapRefused),
+            ("Retrieve refused", retrieveRefused), ("pickup refused", pickupRefused), ("fight started", fights), ("fight won", wins),
+            ("out-of-combat Retrieve", outOfCombatRetrieve), ("out-of-combat swap", outOfCombatSwap),
+        ];
+        var missed = reached.Where(c => c.Count == 0).Select(c => c.Name).ToArray();
+        Assert.True(missed.Length == 0, $"Never reached: {string.Join(", ", missed)}.");
+    }
+
+    // --- The scripted fight ---
+
+    private sealed record FightScript(
+        GameState Initial, ImmutableArray<GameEvent> Events, GameState Saved, int SavedAt, GameState Final);
+
+    // Ends turns through the engine until unit holds the turn.
+    private static GameState TurnTo(GameState s, UnitId unit, ImmutableArray<GameEvent>.Builder events)
+    {
+        for (int guard = 0; Holder(s) != unit; guard++)
+        {
+            Assert.True(guard < 12, $"Unit {unit.Value} never got the turn.");
+            var r = Engine.Apply(s, new EndTurnCommand(Holder(s)!.Value), Scene);
+            Assert.Equal(CommandError.None, r.Error);
+            InventoryAssert.Holds(Scene, s, r.State);
+            events.AddRange(r.Events);
+            s = r.State;
+        }
+
+        return s;
+    }
+
+    private static GameState Do(GameState s, Command command, ImmutableArray<GameEvent>.Builder events, params Type[] expected)
+    {
+        var r = Engine.Apply(s, command, Scene);
+        Assert.True(r.Error == CommandError.None, $"{command}: {r.Error}");
+        Assert.Equal(expected, r.Events.Select(e => e.GetType()));
+        InventoryAssert.Holds(Scene, s, r.State, retrieve: command is RetrieveCommand);
+        events.AddRange(r.Events);
+        return r.State;
+    }
+
+    private static GameState Did(GameState s, (ImmutableArray<GameEvent> Events, GameState Next) step, ImmutableArray<GameEvent>.Builder events)
+    {
+        InventoryAssert.Holds(Scene, s, step.Next);
+        events.AddRange(step.Events);
+        return step.Next;
+    }
+
+    // From the scene's units with an empty inventory: the scene's items and a shield on enemy 1 (11) are created, with 10
+    // coin; a fight starts; enemy 1 dies and drops P (1), the longsword (2) and the shield; the hero picks up P (a merge into
+    // its belt stack, the rest to belt 1), Retrieves its pack P into belt 1 (a merge) and swaps; the ally picks up the
+    // longsword (to its empty spare set) and swaps; the hero picks up the shield (claimed). Saved and loaded there; then the
+    // ally dies holding items, enemy 2 dies and the fight is won, and an out-of-combat move follows.
+    private static FightScript RunFight()
+    {
+        var initial = ItemFixtures.SceneUnits();
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        var (s, seeded) = ItemFixtures.Seed(Scene, initial, [.. ItemFixtures.SceneItems(), (Shield, new CarriedBy(Foe1), 1)]);
+        events.AddRange(seeded);
+        GameEvent[] coin = [new CoinChanged(10, CoinSource.Found)];
+        s = InventoryFold.ApplyAll(s, coin);
+        events.AddRange(coin);
+
+        s = Did(s, StartFight(s), events);
+        Assert.Equal(1, s.FightCount);
+        s = Did(s, Kill(s, Foe1), events);
+        Assert.Equal(new GroundSpot(new GridPos(0, 1), 1), Inventory.Find(s, 11)!.Location);
+
+        s = TurnTo(s, SceneHero, events);
+        s = Do(s, new PickUpCommand(SceneHero, 1), events, typeof(ItemMerged), typeof(ItemMoved));
+        s = Do(s, new RetrieveCommand(6, new ItemPlace(PlaceKind.Belt, SceneHero, Index: 1)), events, typeof(ItemMerged));
+        s = Do(s, new SwapWeaponSetsCommand(SceneHero), events, typeof(WeaponSetsSwapped));
+
+        s = TurnTo(s, SceneAlly, events);
+        s = Do(s, new PickUpCommand(SceneAlly, 2), events, typeof(ItemMoved));
+        Assert.Equal(new WeaponSetSlot(SceneAlly, WeaponSetId.B, Hand.Main), Inventory.Find(s, 2)!.Location);
+        s = Do(s, new SwapWeaponSetsCommand(SceneAlly), events, typeof(WeaponSetsSwapped));
+
+        s = TurnTo(s, SceneHero, events);
+        s = Do(s, new PickUpCommand(SceneHero, 11), events, typeof(ItemClaimed));
+
+        // The save and load, mid-fight.
+        var saved = Snapshot.Load(Snapshot.Save(s));
+        Assert.Equal(StateDigest.Of(s), StateDigest.Of(saved));
+        int savedAt = events.Count;
+        s = saved;
+
+        s = Did(s, Kill(s, SceneAlly), events);
+        s = Did(s, Kill(s, Foe2), events);
+        Assert.Null(s.Combat);
+        Assert.IsType<CombatEnded>(events[^1]);
+
+        s = Do(s, Move(5, ToPack(SceneHero)), events, typeof(ItemMerged), typeof(ItemMoved));
+        return new FightScript(initial, events.ToImmutable(), saved, savedAt, s);
+    }
+
+    [Fact]
+    public void Folding_a_whole_fight_from_an_empty_inventory_rebuilds_items_and_active_sets()
+    {
+        var script = RunFight();
+        Assert.True(script.Initial.Items.IsEmpty);
+        Assert.Equal(0, script.Initial.Coin);
+
+        FoldsTo(script.Final, InventoryFold.ApplyAll(script.Initial, script.Events), "the whole fight");
+
+        // The script did what it says: the hero's swap survives, the ally's items lie where it died, and the claimed
+        // shield is still the hero's for fight 1.
+        var final = script.Final;
+        Assert.Equal(WeaponSetId.B, final.FindUnit(SceneHero)!.ActiveSet);
+        Assert.Null(final.FindUnit(SceneAlly));
+        Assert.Equal(new ClaimedBy(SceneHero, 1), Inventory.Find(final, 11)!.Location);
+        foreach (var id in new[] { 2, 8, 9, 10 })
+        {
+            Assert.Equal(new GroundSpot(new GridPos(1, 0), 1), Inventory.Find(final, id)!.Location);
+        }
+
+        Assert.Equal(10, final.Coin);
+        Assert.Contains(script.Events, e => e is ItemDropped { Reason: DropReason.Death, Unit.Value: 2 });
+    }
+
+    [Fact]
+    public void Folding_from_a_state_saved_mid_fight_rebuilds_the_rest()
+    {
+        var script = RunFight();
+        Assert.NotNull(script.Saved.Combat);
+
+        var rest = script.Events.Skip(script.SavedAt).ToArray();
+        Assert.Contains(rest, e => e is ItemDropped);
+        Assert.Contains(rest, e => e is CombatEnded);
+        FoldsTo(script.Final, InventoryFold.ApplyAll(script.Saved, rest), "from the save");
+    }
+
+    // ITEMS 7.2 and 18.4; Review Focus 3: no item command takes a tick or draws, and a refusal costs nothing, budget
+    // included.
+    [Fact]
+    public void Every_item_command_draws_nothing_and_takes_no_tick()
+    {
+        var scrap = ImmutableArray.CreateBuilder<GameEvent>();
+        var inFight = StartFight(SceneStart()).Next;
+        inFight = Kill(inFight, Foe1).Next;
+        inFight = TurnTo(inFight, SceneHero, scrap);
+
+        var talisman = new ItemPlace(PlaceKind.Belt, SceneHero, Index: 1);
+        (Command Command, CommandError Error)[] fight =
+        [
+            (new SwapWeaponSetsCommand(Foe2), CommandError.InvalidTarget),
+            (new RetrieveCommand(7, talisman), CommandError.InCombat),
+            (new PickUpCommand(SceneAlly, 1), CommandError.NotYourTurn),
+            (new PickUpCommand(SceneHero, 5), CommandError.InvalidTarget),
+            (new PickUpCommand(SceneHero, 1), CommandError.None),
+            (new PickUpCommand(SceneHero, 2), CommandError.NoFreeInteraction),
+            (new RetrieveCommand(6, new ItemPlace(PlaceKind.Belt, SceneHero, Index: 1)), CommandError.None),
+            (new RetrieveCommand(6, new ItemPlace(PlaceKind.Belt, SceneHero, Index: 1)), CommandError.NoActionLeft),
+            (new SwapWeaponSetsCommand(SceneHero), CommandError.None),
+            (new SwapWeaponSetsCommand(SceneHero), CommandError.NoBonusActionLeft),
+        ];
+        (Command Command, CommandError Error)[] outside =
+        [
+            (new PickUpCommand(SceneHero, 1), CommandError.NotInCombat),
+            (new RetrieveCommand(7, talisman), CommandError.None),
+            (new SwapWeaponSetsCommand(SceneHero), CommandError.None),
+            (new SwapWeaponSetsCommand(Foe1), CommandError.InvalidTarget),
+            (new RetrieveCommand(99, talisman), CommandError.UnknownItem),
+        ];
+
+        var refused = new SortedSet<string>(StringComparer.Ordinal);
+        var accepted = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var (start, steps) in new[] { (inFight, fight), (SceneStart(), outside) })
+        {
+            var s = start;
+            foreach (var (command, error) in steps)
+            {
+                var r = Engine.Apply(s, command, Scene);
+                string at = $"{command}";
+                Assert.True(error == r.Error, $"{at}: expected {error}, got {r.Error}.");
+                Unchanged(s, r.State, at);
+                InventoryAssert.Holds(Scene, s, r.State, retrieve: command is RetrieveCommand);
+                if (r.Error != CommandError.None)
+                {
+                    Assert.Same(s, r.State);
+                    Assert.Empty(r.Events);
+                    refused.Add(command.GetType().Name);
+                }
+                else
+                {
+                    Assert.NotEmpty(r.Events);
+                    accepted.Add(command.GetType().Name);
+                }
+
+                s = r.State;
+            }
+        }
+
+        string[] all = [nameof(PickUpCommand), nameof(RetrieveCommand), nameof(SwapWeaponSetsCommand)];
+        Assert.Equal(all, refused);
+        Assert.Equal(all, accepted);
     }
 }

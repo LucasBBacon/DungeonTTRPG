@@ -102,3 +102,45 @@ public readonly record struct ItemPlace(PlaceKind Kind, UnitId Owner, WeaponSetI
 /// <see cref="Engine.Apply(GameState, Command)"/> throws <see cref="System.ArgumentOutOfRangeException"/>.
 /// </summary>
 public sealed record MoveItemCommand(int Item, ItemPlace To) : Command;
+
+/// <summary>
+/// <see cref="Unit"/> swaps its active weapon set, A to B or B to A (M1-15b plan call 4; ITEMS 7.1; M1-15a owner ruling 1).
+/// It moves no item and raises <see cref="WeaponSetsSwapped"/>, whose fold flips <see cref="Unit.ActiveSet"/>.
+/// Swapping to an empty set is allowed. Out of combat it is free; in combat it spends the bonus action. Neither takes a
+/// tick: <c>Tick</c>, <c>Phase</c>, <c>NextEventSeq</c> and the stream counters are unchanged. Refused, in order, for an
+/// unknown unit (<see cref="CommandError.UnknownUnit"/>), a unit not of the party (<see cref="CommandError.InvalidTarget"/>)
+/// and, in combat only, out of turn (<see cref="CommandError.NotYourTurn"/>), while a held condition denies the bonus
+/// action (<see cref="CommandError.BonusActionDenied"/>) and once it is spent (<see cref="CommandError.NoBonusActionLeft"/>).
+/// </summary>
+public sealed record SwapWeaponSetsCommand(UnitId Unit) : Command;
+
+/// <summary>
+/// <see cref="ItemPlace.Owner"/> retrieves item <see cref="Item"/> from its own pack to its belt or to its empty spare
+/// weapon set (M1-15b plan call 5; ITEMS 7.1, 7.2): <see cref="To"/> names a belt slot (<see cref="ItemPlace.Index"/>) or
+/// the spare set and a hand, read as <see cref="MoveItemCommand"/>'s place is. Onto a belt slot holding a matching stack
+/// with room it merges as many doses as fit and leaves the rest in the pack; otherwise the item moves whole. Retrieve
+/// never exchanges. In combat it spends the action (<c>packInCombat: action</c>); out of combat it is free. Neither takes
+/// a tick. Refused, in order: <see cref="CommandError.UnknownItem"/>; <see cref="CommandError.UnknownUnit"/> (the owner);
+/// <see cref="CommandError.InvalidTarget"/> (the owner is not of the party, the item is not in its pack, the place is
+/// not a belt or weapon set, a field the kind does not read is set, the belt index is negative, the set is not the spare
+/// or the spare is not empty); <see cref="CommandError.InCombat"/> for a failsafe (a talisman) in combat; in combat only,
+/// <see cref="CommandError.NotYourTurn"/>, <see cref="CommandError.ActionDenied"/> and
+/// <see cref="CommandError.NoActionLeft"/>; <see cref="CommandError.NotBeltable"/>; <see cref="CommandError.WrongHand"/>
+/// and <see cref="CommandError.HandBlocked"/>; then, for a belt, <see cref="CommandError.OverCapacity"/> and
+/// <see cref="CommandError.BeltFull"/> (an index past capacity, or a slot no dose can enter). An undefined
+/// <see cref="PlaceKind"/>, set or hand is a programming error and <see cref="Engine.Apply(GameState, Command)"/> throws
+/// <see cref="System.ArgumentOutOfRangeException"/>.
+/// </summary>
+public sealed record RetrieveCommand(int Item, ItemPlace To) : Command;
+
+/// <summary>
+/// <see cref="Unit"/> picks up item <see cref="Item"/> from the ground in or next to its square (M1-15b plan call 6;
+/// ITEMS 7.1: the free interaction in combat, and "it always succeeds"). The destination is automatic: a beltable item
+/// first fills the unit's matching belt stacks, lowest index first, then takes the lowest free belt slot unless the belt
+/// is over capacity; a weapon goes to the empty spare set's main hand; anything else, and any remainder, is claimed for
+/// the fight. It spends the free interaction and takes no tick. Refused, in order: <see cref="CommandError.UnknownItem"/>;
+/// <see cref="CommandError.UnknownUnit"/>; <see cref="CommandError.NotInCombat"/>; <see cref="CommandError.NotYourTurn"/>;
+/// <see cref="CommandError.InvalidTarget"/> (the unit is not of the party, the item is not on the ground, or it is a key);
+/// <see cref="CommandError.NotAdjacent"/> (more than one square away); <see cref="CommandError.NoFreeInteraction"/>.
+/// </summary>
+public sealed record PickUpCommand(UnitId Unit, int Item) : Command;

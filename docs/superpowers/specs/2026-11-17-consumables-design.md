@@ -1129,7 +1129,10 @@ usual.
 
 **(lead's call, a balance fix)** The phial changes place **only out of
 combat**. In combat it cannot be handed over, taken from a Downed ally or
-Retrieved (greyed `NotInCombat`). Otherwise a free Hand over would pass
+Retrieved (greyed `InCombat`, "Not during combat"; items design 7.3)
+**(M1-15a, owner 2026-12-05, ruling 5)**. Built for Retrieve in M1-15b,
+which refuses any failsafe in combat with `InCombat`; Hand over and Take
+from a Downed ally stay M2 **(M1-15b plan call 5)**. Otherwise a free Hand over would pass
 one phial to whoever is lowest each round. This narrows the approved Hand
 over, Take from a Downed ally and Retrieve rows (CN-3, CN-12).
 

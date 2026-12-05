@@ -61,7 +61,7 @@ internal static class PartyView
         };
 
         // 4.
-        if (!InPartyPlace(s, item)
+        if (!Inventory.InPartyPlace(s, item)
             || owner.Faction != Faction.Party
             || (to.Kind != PlaceKind.WeaponSet && (to.Set != WeaponSetId.A || to.Hand != Hand.Main))
             || (to.Kind != PlaceKind.Belt && to.Index != 0)
@@ -184,7 +184,8 @@ internal static class PartyView
         return CommandError.None;
     }
 
-    private static CommandError CheckSet(
+    // W 11.1 on the final contents of unit's weapon set: shared with Retrieve (M1-15b plan call 5).
+    internal static CommandError CheckSet(
         GameState s, RulesContext rules, ItemInstance item, ItemLocation? dest, ItemInstance? exchanged, UnitId unit, WeaponSetId set)
     {
         var main = FinalAt(s, item, dest, exchanged, new WeaponSetSlot(unit, set, Hand.Main));
@@ -259,18 +260,15 @@ internal static class PartyView
     }
 
     // A stack that item's doses may merge into (ITEMS 12.8): stackable, the same record and stored stackMax, and the merge
-    // row of the transition table allows the two kinds of place.
-    private static bool Matches(GameState s, ItemDefinition record, ItemInstance item, ItemInstance stack) =>
+    // row of the transition table allows the two kinds of place. Shared with Retrieve (M1-15b plan call 5).
+    internal static bool Matches(GameState s, ItemDefinition record, ItemInstance item, ItemInstance stack) =>
         ItemRules.Stackable(record)
         && string.Equals(stack.Record, item.Record, StringComparison.Ordinal)
         && stack.StackMax == item.StackMax
         && Transitions.Allows(item.Location.Kind, stack.Location.Kind, s.CombatActive, TransitionEvent.Merged);
 
-    // Whether the item is in a place a party unit holds (not the party key ring, not an enemy's).
-    private static bool InPartyPlace(GameState s, ItemInstance item) =>
-        item.Location.Holder is { } holder && s.FindUnit(holder) is { Faction: Faction.Party };
-
-    private static ItemDefinition Record(RulesContext rules, ItemInstance item) =>
+    // An item's record, which the rules must hold. Shared with CombatItems (M1-15b).
+    internal static ItemDefinition Record(RulesContext rules, ItemInstance item) =>
         rules.FindItem(item.Record)
         ?? throw new InvalidOperationException($"Item {item.Id} has the record \"{item.Record}\", which the rules do not hold.");
 
