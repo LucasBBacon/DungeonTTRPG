@@ -24,7 +24,8 @@ namespace Dungeon.Core.AbilityModel;
 /// <item><c>resolve</c>: <c>{attack, trained}</c>, <c>{save, onSuccess: "none"}</c> (<c>half</c> is ruled (D-22) but not
 /// yet built) or <c>{skill, against, scope?, trainedOnly?, sizeRule?}</c> (M1-14a; scope <c>target</c>, the default,
 /// <c>hide</c> or <c>search</c>).</item>
-/// <item><c>hook</c>: <c>none</c>, the default, <c>dash</c> or <c>rally</c> (M1-14a), never beside a resolve.</item>
+/// <item><c>hook</c>: <c>none</c>, the default, <c>dash</c> or <c>rally</c> (M1-14a), or <c>disengage</c> (M1-14b), never
+/// beside a resolve.</item>
 /// <item><c>combatOnly</c>: a boolean, default false (M1-14a).</item>
 /// <item><c>damage</c>: <c>[{type, dice?: "NdS", flat?}]</c>.</item>
 /// <item><c>effects</c>: each an effect or condition id, or for a condition <c>{condition, value?, duration?, worsen?}</c>

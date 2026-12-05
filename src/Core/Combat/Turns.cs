@@ -156,8 +156,8 @@ public static class Turns
     /// Marks <paramref name="striker"/> as "opener charged, first turn not yet started" (M1-11 plan call 6). It sets only
     /// the mark: the cost itself is paid beforehand. It enforces what loading a state checks of a mark, so a marked state
     /// always loads. Throws <see cref="ArgumentException"/> for an unknown unit or a malformed charge (the load check's
-    /// <c>GameState.CheckOpenerCharge</c>: a negative count, the reaction or camp-spend flag, turn pools uninitialised,
-    /// unsorted, repeated, with a bad pool id or a count below 1), and <see cref="InvalidOperationException"/> unless the
+    /// <c>GameState.CheckOpenerCharge</c>: a negative count, the reaction or camp-spend flag, granted movement, the
+    /// Disengaged bit, turn pools uninitialised, unsorted, repeated, with a bad pool id or a count below 1), and <see cref="InvalidOperationException"/> unless the
     /// fight is held before round 1, the run has not ended, the striker is in the turn order, its budget already
     /// includes <see cref="OpenerCharge.Charged"/>, its spent counts include <see cref="OpenerCharge.TurnPools"/>, and no
     /// unit of its faction is marked.

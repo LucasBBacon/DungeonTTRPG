@@ -54,9 +54,10 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// v12 (M1-14a) adds each unit's size, the Frighten repeat set and the Rally record (<c>size</c> by name,
+    /// v13 (M1-14b) adds the Disengage bit (<c>budget.disengaged</c>);
+    /// version 12 (M1-14a) added each unit's size, the Frighten repeat set and the Rally record (<c>size</c> by name,
     /// <c>frightenedBy</c>, <c>rallied</c>) and the frame's <c>self</c> target form (M1-14a Task 2);
-    /// version 11 (M1-13b) adds granted movement (budget.movementGranted) and the frame's harmful bit;
+    /// version 11 (M1-13b) added granted movement (budget.movementGranted) and the frame's harmful bit;
     /// version 10 (M1-12b) added markedHard, the floor and unit rank (<c>effects[].condition.markedHard</c>, <c>floor</c>, and a
     /// unit's <c>rank</c> by name);
     /// version 9 (M1-12a) added held events, the phase clock and condition state (the held events of a suspended use are
@@ -71,7 +72,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 12;
+    public const int CurrentVersion = 13;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -630,6 +631,7 @@ public static class Snapshot
         [JsonPropertyName("freeUsed"), JsonPropertyOrder(4), JsonRequired] public bool? FreeUsed { get; set; }
         [JsonPropertyName("campSpent"), JsonPropertyOrder(5), JsonRequired] public bool? CampSpent { get; set; }
         [JsonPropertyName("movementGranted"), JsonPropertyOrder(6), JsonRequired] public int? MovementGranted { get; set; }
+        [JsonPropertyName("disengaged"), JsonPropertyOrder(7), JsonRequired] public bool? Disengaged { get; set; }
 
         public static BudgetDto From(TurnBudget b) => new()
         {
@@ -640,6 +642,7 @@ public static class Snapshot
             FreeUsed = b.FreeUsed,
             CampSpent = b.CampSpent,
             MovementGranted = b.MovementGranted,
+            Disengaged = b.Disengaged,
         };
 
         public TurnBudget ToBudget() => new(
@@ -649,7 +652,8 @@ public static class Snapshot
             PersistenceJson.Need(ReactionUsed, "budget reactionUsed"),
             PersistenceJson.Need(FreeUsed, "budget freeUsed"),
             PersistenceJson.Need(CampSpent, "budget campSpent"),
-            PersistenceJson.Need(MovementGranted, "budget movementGranted"));
+            PersistenceJson.Need(MovementGranted, "budget movementGranted"),
+            PersistenceJson.Need(Disengaged, "budget disengaged"));
     }
 
     /// <summary>How much of one pool a unit has spent; the list is written in stored (pool id) order.</summary>

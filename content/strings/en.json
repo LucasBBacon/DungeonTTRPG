@@ -43,6 +43,7 @@
     {"key": "ab.greyed.NothingToCure", "text": "Nothing to rally", "field": "label"},
     {"key": "ab.greyed.PolicyNeedsRoll", "text": "Needs a roll to judge", "field": "label"},
     {"key": "ability.act.dash.name", "text": "Dash", "field": "name"},
+    {"key": "ability.act.disengage.name", "text": "Disengage", "field": "name"},
     {"key": "ability.act.dodge.name", "text": "Dodge", "field": "name"},
     {"key": "ability.act.drop_prone.name", "text": "Drop prone", "field": "name"},
     {"key": "ability.act.frighten.name", "text": "Frighten", "field": "name"},

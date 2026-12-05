@@ -335,7 +335,7 @@ public class MovementCostTests
     {
         var s = Granted(Calm(), P1, 3);
         var json = Snapshot.Save(s);
-        Assert.StartsWith("{\"version\":12,", json);
+        Assert.StartsWith("{\"version\":13,", json);
         Assert.Contains("\"movementGranted\":3", json);
         var loaded = Snapshot.Load(json);
         Assert.Equal(3, loaded.FindUnit(P1)!.Budget.MovementGranted);
@@ -364,10 +364,10 @@ public class MovementCostTests
     [Fact]
     public void A_v10_save_is_refused()
     {
-        var json = Snapshot.Save(Calm()).Replace("{\"version\":12,", "{\"version\":10,");
+        var json = Snapshot.Save(Calm()).Replace("{\"version\":13,", "{\"version\":10,");
         var ex = Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(json));
         Assert.Equal(10, ex.Found);
-        Assert.Contains("it reads version 12", ex.Message);
+        Assert.Contains("it reads version 13", ex.Message);
     }
 
     [Fact]
@@ -386,7 +386,7 @@ public class MovementCostTests
         var later = marked with { Combat = new CombatState([P2, E3, P1], 0, 1) };
         var json = Snapshot.Save(later);
         Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
-        const string Charged = "\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0}";
+        const string Charged = "\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false}";
         Assert.Contains(Charged, json);
         Assert.Throws<SnapshotFormatException>(
             () => Snapshot.Load(json.Replace(Charged, Charged.Replace("\"movementGranted\":0", "\"movementGranted\":1"))));

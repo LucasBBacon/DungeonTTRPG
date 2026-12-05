@@ -870,7 +870,7 @@ public sealed record GameState(
 
     /// <summary>
     /// The shape of an opener charge, the part of the load check that needs no unit (M1-11 plan call 6): no negative
-    /// count; no reaction or camp-spend flag; no granted movement (M1-13b plan call 12); initialised turn pools, sorted by pool id in ordinal order, each pool once,
+    /// count; no reaction or camp-spend flag; no granted movement (M1-13b plan call 12); no Disengaged bit (M1-14b plan call 2); initialised turn pools, sorted by pool id in ordinal order, each pool once,
     /// each id a content id and each count at least 1. Throws <see cref="ArgumentException"/> naming
     /// <paramref name="param"/>, its message starting with <paramref name="who"/>. <c>Turns.MarkOpener</c> runs the same
     /// check, so a marked state always loads.
@@ -892,6 +892,11 @@ public sealed record GameState(
         {
             throw new ArgumentException(
                 $"{who}has an opener charge granting {charged.MovementGranted} movement; an opener never grants.", param);
+        }
+
+        if (charged.Disengaged)
+        {
+            throw new ArgumentException($"{who}has an opener charge that sets the Disengaged bit; an opener never disengages.", param);
         }
 
         var pools = opener.TurnPools;
@@ -935,7 +940,8 @@ public sealed record GameState(
         && (!charged.BonusUsed || budget.BonusUsed)
         && (!charged.ReactionUsed || budget.ReactionUsed)
         && (!charged.FreeUsed || budget.FreeUsed)
-        && (!charged.CampSpent || budget.CampSpent);
+        && (!charged.CampSpent || budget.CampSpent)
+        && (!charged.Disengaged || budget.Disengaged);
 
     /// <summary>The count of <paramref name="poolId"/> in <paramref name="spent"/>, or 0.</summary>
     internal static int SpentCount(ImmutableArray<PoolSpend> spent, string poolId)

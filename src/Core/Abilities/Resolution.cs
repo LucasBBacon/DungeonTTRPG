@@ -559,6 +559,7 @@ internal static class Resolution
         ActionHook.None => s,
         ActionHook.Dash => Dashed(rules, s, use.User),
         ActionHook.Rally => Rallied(rules, s, use.User, target, events),
+        ActionHook.Disengage => Disengaged(s, use.User),
         _ => throw new InvalidOperationException($"Ability \"{use.Ability.Id}\" has an unknown hook {use.Ability.Hook}."),
     };
 
@@ -594,6 +595,14 @@ internal static class Resolution
         int speed = checked((int)Effects.Number(rules, s, user, "speed"));
         var budget = unit.Budget with { MovementGranted = checked(unit.Budget.MovementGranted + speed) };
         return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = budget }) };
+    }
+
+    // The Disengage hook (AB 7.2; M1-14b plan call 2): sets the user's Disengaged bit, so its own movement provokes no
+    // opportunity attack until the budget is next made fresh (its own turn start, fight start or end). Writes nothing else.
+    private static GameState Disengaged(GameState s, UnitId user)
+    {
+        var unit = s.FindUnit(user)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget with { Disengaged = true } }) };
     }
 
     /// <summary>

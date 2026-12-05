@@ -228,7 +228,8 @@ public sealed record SkillResolve(Skill Skill, Defence Defence, SkillScope Scope
 
 /// <summary>
 /// An engine step an ability runs in place of a <c>resolve</c> (M1-14a plan call 2): <see cref="Dash"/> grants movement,
-/// <see cref="Rally"/> applies the <c>rally</c> cure. JSON <c>"hook"</c>, never beside a <c>resolve</c>.
+/// <see cref="Rally"/> applies the <c>rally</c> cure, <see cref="Disengage"/> sets <c>TurnBudget.Disengaged</c> (M1-14b plan
+/// call 2). JSON <c>"hook"</c>, never beside a <c>resolve</c>.
 /// </summary>
 public enum ActionHook
 {
@@ -240,6 +241,9 @@ public enum ActionHook
 
     /// <summary>Rally: the <c>rally</c> cure on the target (D-16); single, <c>who: allyOrSelf</c>.</summary>
     Rally,
+
+    /// <summary>Disengage: the user's own movement provokes no opportunity attack for the rest of the turn (AB 7.2).</summary>
+    Disengage,
 }
 
 /// <summary>How a reaction decides on its own (AB 7.3). <see cref="AskMe"/> is the party's prompt, never an automatic policy.</summary>

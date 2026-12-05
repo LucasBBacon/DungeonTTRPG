@@ -26,6 +26,7 @@ public class ActionRoutingTests
     private static readonly UnitId E3 = new(3);
 
     private const string Dash = "act.dash";
+    private const string Disengage = "act.disengage";
     private const string Dodge = "act.dodge";
     private const string DropProne = "act.drop_prone";
     private const string Shove = "act.shove";
@@ -37,7 +38,7 @@ public class ActionRoutingTests
     private const string Rally = "act.rally";
 
     private static readonly ImmutableArray<string> Held =
-        [Dash, Dodge, DropProne, Frighten, Grapple, Hide, Rally, Search, Shove, ShoveProne];
+        [Dash, Disengage, Dodge, DropProne, Frighten, Grapple, Hide, Rally, Search, Shove, ShoveProne];
 
     private static readonly ContentSet Content =
         ContentLoader.Load(ContentDirectory.Read(Path.Combine(RepoRoot.Find(), "content")));
@@ -67,7 +68,7 @@ public class ActionRoutingTests
     // Every M1-14 use that starts no fight out of combat, with the refusal it gets.
     private static IEnumerable<(Command Command, CommandError Error)> Refused()
     {
-        foreach (var id in new[] { Dash, Dodge, DropProne, Hide, Search })
+        foreach (var id in new[] { Dash, Disengage, Dodge, DropProne, Hide, Search })
             yield return (Self(P1, id), CommandError.NotInCombat);
         yield return (On(P1, Rally, P1), CommandError.NotInCombat);
         yield return (On(P1, Rally, P2), CommandError.NotInCombat);
