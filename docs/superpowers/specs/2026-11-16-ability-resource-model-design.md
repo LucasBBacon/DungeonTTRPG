@@ -549,7 +549,11 @@ each use costs a Technique. **(change VG-19, Vanguard design 8.1)**
 - Each reaction's data names its automatic policy **(lead's call)**:
   - `always`;
   - `ifItChangesOutcome`, such as a ward that turns this hit into a miss
-    (the core knows the roll);
+    (the core knows the roll). It is refused on a leave trigger
+    (`leaveZone`, the opportunity attack): there is no roll to judge before
+    the attack is made, so a `leaveZone` record with it fails at load and
+    setting it is refused `PolicyNeedsRoll` **(lead's call, roadmap M1-14b
+    plan call 1)**;
   - `whilePoolAtLeastHalf`, so that automatic reactions cannot quietly
     drain a pool;
   - `never`, for reactions only worth taking by choice.

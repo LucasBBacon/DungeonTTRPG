@@ -228,7 +228,8 @@ public sealed record SkillResolve(Skill Skill, Defence Defence, SkillScope Scope
 
 /// <summary>
 /// An engine step an ability runs in place of a <c>resolve</c> (M1-14a plan call 2): <see cref="Dash"/> grants movement,
-/// <see cref="Rally"/> applies the <c>rally</c> cure. JSON <c>"hook"</c>, never beside a <c>resolve</c>.
+/// <see cref="Rally"/> applies the <c>rally</c> cure, <see cref="Disengage"/> sets <c>TurnBudget.Disengaged</c> (M1-14b plan
+/// call 2). JSON <c>"hook"</c>, never beside a <c>resolve</c>.
 /// </summary>
 public enum ActionHook
 {
@@ -240,6 +241,9 @@ public enum ActionHook
 
     /// <summary>Rally: the <c>rally</c> cure on the target (D-16); single, <c>who: allyOrSelf</c>.</summary>
     Rally,
+
+    /// <summary>Disengage: the user's own movement provokes no opportunity attack for the rest of the turn (AB 7.2).</summary>
+    Disengage,
 }
 
 /// <summary>How a reaction decides on its own (AB 7.3). <see cref="AskMe"/> is the party's prompt, never an automatic policy.</summary>
@@ -261,7 +265,10 @@ public enum ReactionMode
     AskMe,
 }
 
-/// <summary>The named points reactions hook into (AB 14.3). M1-11 has the two of AB 7.3's rule text.</summary>
+/// <summary>
+/// The named points reactions hook into (AB 14.3). M1-11 has the two wards of AB 7.3's rule text; M1-14b adds
+/// <see cref="LeaveZone"/>, the opportunity attack's (W 8).
+/// </summary>
 public enum ReactionTrigger
 {
     /// <summary>Between an attack roll against the holder and the hit being decided.</summary>
@@ -269,6 +276,13 @@ public enum ReactionTrigger
 
     /// <summary>Between the holder's own save roll and its result.</summary>
     OwnSave,
+
+    /// <summary>
+    /// A hostile leaving the holder's threatened zone by its own movement (W 8; M1-14b plan call 1), before the step
+    /// that leaves. JSON <c>leaveZone</c>. Its record is an opportunity attack: an attack resolve and damage, bonus 0,
+    /// no effects, no forced movement, and never <see cref="ReactionMode.IfItChangesOutcome"/>.
+    /// </summary>
+    LeaveZone,
 }
 
 /// <summary>A reaction's trigger, its roll <paramref name="Bonus"/> and its default <paramref name="Policy"/> (null if the record gives none).</summary>

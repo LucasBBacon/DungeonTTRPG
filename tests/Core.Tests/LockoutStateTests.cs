@@ -159,8 +159,8 @@ public class LockoutStateTests
     public void A_v9_save_is_refused()
     {
         var json = Snapshot.Save(Calm());
-        Assert.StartsWith("{\"version\":12,", json);
-        var v9 = json.Replace("{\"version\":12,", "{\"version\":9,");
+        Assert.StartsWith("{\"version\":13,", json);
+        var v9 = json.Replace("{\"version\":13,", "{\"version\":9,");
         Assert.Equal(9, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v9)).Found);
     }
 

@@ -178,6 +178,12 @@ public enum CommandError
     /// call 4).
     /// </summary>
     NothingToCure,
+
+    /// <summary>
+    /// <see cref="AbilityModel.ReactionMode.IfItChangesOutcome"/> set on a <see cref="AbilityModel.ReactionTrigger.LeaveZone"/>
+    /// reaction (M1-14b plan call 1): the policy needs a roll to judge (AB 7.3), and an opportunity attack wards none.
+    /// </summary>
+    PolicyNeedsRoll,
 }
 
 /// <summary>
@@ -223,7 +229,9 @@ public static class Engine
     /// Dispatch stops once the run ends; the settle loop does not run while the run has ended or a decision is pending.
     /// A command that leaves an ability use suspended on an "ask me" decision dispatches nothing (M1-12a plan call 12;
     /// review finding C1): its events that can fire triggers (<see cref="Dispatchable"/>) join the frame's
-    /// <see cref="AbilityFrame.Held"/>. The command that completes the use dispatches the held events, then its own, in
+    /// <see cref="AbilityFrame.Held"/>; a step suspended on an "ask me" opportunity attack holds them the same way in
+    /// <see cref="MoveFrame.Held"/> (M1-14b plan call 7; <see cref="HeldOf"/>). The command that completes the use or the
+    /// step dispatches the held events, then its own, in
     /// one pass, and reports only its own events and what the pass fires; so a trigger answering a held event (an
     /// on-death trigger, say) shows its events in the answer's result, as an automatic policy would after the use.
     /// All phases share one firing counter, so the bound applies to the whole command. A consumer that needs phase
@@ -280,12 +288,19 @@ public static class Engine
             return result;
         }
 
-        // A use still suspended holds what can fire triggers and dispatches nothing (M1-12a plan call 12). The held list is
-        // the stored frame's (non-empty only when answering a suspended use) plus this command's.
-        var held = state.Resolution?.Held ?? [];
+        // A use or a step still suspended holds what can fire triggers and dispatches nothing (M1-12a plan call 12; M1-14b
+        // plan call 7). The held list is the stored frame's (non-empty only when answering a suspended use or step) plus
+        // this command's.
+        var held = HeldOf(state);
         if (result.State.Resolution is { } frame)
         {
             var hold = result.State with { Resolution = frame with { Held = held.AddRange(Dispatchable(rules, result.Events)) } };
+            return new StepResult(hold, result.Events, CommandError.None);
+        }
+
+        if (result.State.Moving is { } moving)
+        {
+            var hold = result.State with { Moving = moving with { Held = held.AddRange(Dispatchable(rules, result.Events)) } };
             return new StepResult(hold, result.Events, CommandError.None);
         }
 
@@ -305,6 +320,13 @@ public static class Engine
             ? result
             : new StepResult(next, events, CommandError.None);
     }
+
+    /// <summary>
+    /// The held events of <paramref name="s"/>'s suspended frame (M1-14b plan call 7): the suspended use's
+    /// (<see cref="AbilityFrame.Held"/>) or the suspended step's (<see cref="MoveFrame.Held"/>), whichever is set; empty
+    /// when neither is.
+    /// </summary>
+    internal static ImmutableArray<GameEvent> HeldOf(GameState s) => s.Resolution?.Held ?? s.Moving?.Held ?? [];
 
     /// <summary>
     /// The events of <paramref name="events"/> that raise at least one rule event under <paramref name="rules"/>
@@ -665,12 +687,17 @@ public static class Engine
     }
 
     /// <summary>
-    /// A one-square move in combat (plan call 8): only the current unit may move (no unit while the turn is vacated or
-    /// the fight is held before round 1, M1-11 plan call 7), and only with movement left for the step (checked before the
-    /// square); the move spends its step cost (<see cref="Turns.StepCost"/>: 2 for a crawl or a drag, otherwise 1; M1-13b
-    /// plan call 3) and does not tick (ticks are out-of-combat time, CO 5.5). A drag's held unit then follows
-    /// (<see cref="ForcedMovement.Follow"/>; M1-13b plan call 5), before the one separation check. A step onto a shrine
-    /// raises its decision. Out of combat a move is a tick (<see cref="ApplyTick"/>).
+    /// A one-square move in combat (plan call 8), in three stages (M1-14b plan call 6). First the check
+    /// (<see cref="CheckMove"/>): only the current unit may move (no unit while the turn is vacated or the fight is held
+    /// before round 1, M1-11 plan call 7), and only with movement left for the step; a refused step provokes and draws
+    /// nothing. Then the provoke stage (<see cref="Provoke"/>): each unit in <see cref="Queries.Provokers"/>, fixed at the
+    /// step's start, may make an opportunity attack with the mover still on its old square; a party provoker on "ask me"
+    /// suspends the step instead (<see cref="MoveFrame"/>, M1-14b plan call 7), and the answer takes the walk up again
+    /// (<see cref="ResolveMoveReaction"/>). When the walk finishes (<see cref="Walked"/>): if an attack removed the mover
+    /// or ended the run, the command ends there, accepted, with no <see cref="UnitMoved"/>, no movement spent and no shrine
+    /// check. Otherwise the step (<see cref="Step"/>) on the state after the attacks. Triggers dispatch once, after the
+    /// step (<see cref="Apply(GameState, Command, RulesContext)"/>), attacks included. Out of combat a move is a tick
+    /// (<see cref="ApplyTick"/>), which never provokes.
     /// </summary>
     private static StepResult ApplyMove(GameState state, MoveCommand move, RulesContext rules)
     {
@@ -680,16 +707,155 @@ public static class Engine
             return Reject(state, error);
         }
 
-        int index = IndexOfUnit(state, move.Unit);
-        var unit = state.Units[index];
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        var provokers = Queries.Provokers(rules, state, move.Unit, move.Dir, move.Drag);
+        var s = Provoke(rules, state, move, provokers, 0, null, events);
+        return Walked(rules, s, move, events);
+    }
+
+    // The provoke stage's walk has returned (M1-14b plan calls 6 and 7): still suspended on a move frame, the command ends
+    // there with the frame set; with the mover gone or the run ended, it ends with no step; otherwise the step is taken
+    // (its shrine check included).
+    private static StepResult Walked(RulesContext rules, GameState s, MoveCommand move, ImmutableArray<GameEvent>.Builder events)
+    {
+        if (s.Moving is null && s.Ended is null && s.FindUnit(move.Unit) is not null)
+        {
+            var (stepped, next) = Step(rules, s, move);
+            events.AddRange(stepped);
+            s = next;
+        }
+
+        return new StepResult(s, events.ToImmutable(), CommandError.None);
+    }
+
+    /// <summary>
+    /// The provoke stage of <paramref name="move"/>'s step (M1-14b plan call 6; W 8): walks <paramref name="provokers"/>
+    /// (<see cref="Queries.Provokers"/> at the step's start, in id order) from index <paramref name="from"/>, and for the
+    /// provoker at <paramref name="from"/> only, its candidates after <paramref name="after"/> in ordinal order when
+    /// <paramref name="after"/> is given (the walk taken up again after a declined "ask me", plan call 7). Before each
+    /// provoker the walk stops if the mover is gone or the run has ended. A provoker no longer in the state is skipped;
+    /// otherwise its <see cref="ReactionTrigger.LeaveZone"/> candidates are walked over <see cref="Unit.Abilities"/>, each
+    /// re-checked on the current state (<see cref="Reactions.Legal"/>) and judged by its policy
+    /// (<see cref="Reactions.Mode"/>): <c>always</c> fires; <c>whilePoolAtLeastHalf</c> fires while
+    /// <see cref="Reactions.PoolAtLeastHalf"/> holds; <c>askMe</c> on a party provoker suspends the step before any d20
+    /// (plan call 7): a <see cref="DecisionKind.Reaction"/> decision for the provoker (options
+    /// <c>[0 = decline, 1 = take]</c>, source its square), <see cref="DecisionRequested"/> added to
+    /// <paramref name="events"/>, and a <see cref="MoveFrame"/> with an empty held list in <see cref="GameState.Moving"/>,
+    /// and the walk returns at once; any other mode (<c>never</c>, <c>askMe</c> on a non-party provoker,
+    /// <c>ifItChangesOutcome</c> from a hand-made save) passes to the next candidate, drawing and spending nothing. A
+    /// firing candidate resolves through <see cref="Resolution.Opportunity"/>, its events added to
+    /// <paramref name="events"/>, and ends that provoker's walk. Returns the state after the walk.
+    /// </summary>
+    internal static GameState Provoke(
+        RulesContext rules, GameState s, MoveCommand move, ImmutableArray<UnitId> provokers, int from, string? after,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        var mover = move.Unit;
+        for (int i = from; i < provokers.Length; i++)
+        {
+            // CheckMove never reads Ended, and Harm.Deal throws on an ended run.
+            if (s.Ended is not null || s.FindUnit(mover) is null)
+            {
+                return s;
+            }
+
+            if (s.FindUnit(provokers[i]) is not { } holder)
+            {
+                continue;
+            }
+
+            string? skip = i == from ? after : null;
+            foreach (var id in holder.Abilities)
+            {
+                if (skip is not null && string.CompareOrdinal(id, skip) <= 0)
+                {
+                    continue;
+                }
+
+                if (rules.FindAbility(id) is not { Reaction.Trigger: ReactionTrigger.LeaveZone } ability
+                    || !Reactions.Legal(rules, s, holder, ability))
+                {
+                    continue;
+                }
+
+                if (holder.Faction == Faction.Party && Reactions.Mode(rules, s, holder.Id, id) == ReactionMode.AskMe)
+                {
+                    return SuspendMove(s, new MoveFrame(mover, move.Dir, move.Drag, holder.Id, id, []), events);
+                }
+
+                if (!OpportunityFires(rules, s, holder, ability))
+                {
+                    continue;
+                }
+
+                var (attacked, next) = Resolution.Opportunity(rules, s, holder.Id, id, mover);
+                events.AddRange(attacked);
+                s = next;
+                break;
+            }
+        }
+
+        return s;
+    }
+
+    // A legal leaveZone candidate's policy (M1-14b plan call 6), the default branch as Reactions.Fires': only always, and
+    // whilePoolAtLeastHalf while the pool is at least half, fire. A party provoker's askMe never reaches here: the walk
+    // suspends on it first (plan call 7).
+    private static bool OpportunityFires(RulesContext rules, GameState s, Unit holder, AbilityDefinition ability)
+    {
+        switch (Reactions.Mode(rules, s, holder.Id, ability.Id))
+        {
+            case ReactionMode.Always:
+                return true;
+
+            case ReactionMode.WhilePoolAtLeastHalf:
+                return Reactions.PoolAtLeastHalf(rules, s, holder, ability);
+
+            default:
+                return false;
+        }
+    }
+
+    // The step held on an "ask me" opportunity attack (M1-14b plan call 7): the frame, and a reaction decision for the
+    // reactor, asked from its square.
+    private static GameState SuspendMove(GameState s, MoveFrame frame, ImmutableArray<GameEvent>.Builder events)
+    {
+        var reactor = s.FindUnit(frame.Reactor)!;
+        var decision = new PendingDecision(
+            new DecisionId(s.NextDecisionId), reactor.Id, DecisionKind.Reaction, [Resolution.Decline, Resolution.Take], reactor.Pos);
+        events.Add(new DecisionRequested(decision));
+        return s with { Pending = decision, Moving = frame, NextDecisionId = checked(s.NextDecisionId + 1) };
+    }
+
+    /// <summary>
+    /// The step half of a move in combat (plan call 8; M1-14b plan call 6), with no provoke stage: the M1-23 planner may
+    /// run it alone. The step must pass <see cref="CheckMove"/> on <paramref name="s"/>; otherwise this throws
+    /// <see cref="InvalidOperationException"/>. No opportunity attack in M1-14b displaces the mover or zeroes its movement,
+    /// so after the provoke stage the re-check cannot fail: the throw marks W 8's segment-end seam, where a later reaction
+    /// that does must end the command, accepted, with no <see cref="UnitMoved"/> and no movement spent (RR10 2.1 item 4).
+    /// The step spends its cost (<see cref="Turns.StepCost"/>: 2 for a crawl or a drag, otherwise 1; M1-13b plan call 3)
+    /// and does not tick (ticks are out-of-combat time, CO 5.5); a drag's held unit then follows
+    /// (<see cref="ForcedMovement.Follow"/>; M1-13b plan call 5), before the one separation check; a step onto a shrine
+    /// raises its decision.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) Step(RulesContext rules, GameState s, MoveCommand move)
+    {
+        var error = CheckMove(rules, s, move);
+        if (error != CommandError.None)
+        {
+            throw new InvalidOperationException($"The step re-check failed with {error}; no reaction in M1-14b can cut a move short.");
+        }
+
+        int index = IndexOfUnit(s, move.Unit);
+        var unit = s.Units[index];
         var from = unit.Pos;
         var to = from.Step(move.Dir);
 
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         events.Add(new UnitMoved(unit.Id, from, to));
-        int cost = Turns.StepCost(rules, state, unit.Id, to, move.Drag);
+        int cost = Turns.StepCost(rules, s, unit.Id, to, move.Drag);
         var budget = unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + cost) };
-        var next = state with { Units = state.Units.SetItem(index, unit with { Pos = to, Budget = budget }) };
+        var next = s with { Units = s.Units.SetItem(index, unit with { Pos = to, Budget = budget }) };
 
         // M1-13b plan call 5: the held unit follows (budget untouched); the one separation check below follows it.
         if (move.Drag)
@@ -703,14 +869,14 @@ public static class Engine
         var (separated, apart) = CoreConditions.CheckSeparation(rules, next);
         events.AddRange(separated);
         next = apart;
-        if (state.Map[to] == Tile.Shrine)
+        if (s.Map[to] == Tile.Shrine)
         {
             var (decision, requested) = RequestShrine(next, unit.Id, to);
             next = requested;
             events.Add(new DecisionRequested(decision));
         }
 
-        return new StepResult(next, events.ToImmutable(), CommandError.None);
+        return (events.ToImmutable(), next);
     }
 
     // A drag's follow (M1-13b plan call 5): the held unit CheckMove found follows the holder into `from`.
@@ -1132,16 +1298,94 @@ public static class Engine
     /// Answers an "ask me" reaction (M1-11 plan call 12): <see cref="DecisionResolved"/> with the chosen option, then the
     /// suspended use continues (<see cref="Resolution.Continue"/>): take fires the reaction, decline walks on to the next
     /// candidate, which may ask again. Nothing is drawn before the window closes and no tick passes; the caller then
-    /// dispatches the events and runs the settle loop, which starts round 1 for a suspended opener.
+    /// dispatches the events and runs the settle loop, which starts round 1 for a suspended opener. A suspended step
+    /// (<see cref="GameState.Moving"/>) is taken up by <see cref="ResolveMoveReaction"/> instead (M1-14b plan call 7).
     /// </summary>
     private static StepResult ResolveReaction(GameState state, PendingDecision pending, int optionIndex, RulesContext rules)
     {
         int option = pending.Options[optionIndex];
+        if (state.Moving is { } frame)
+        {
+            return ResolveMoveReaction(state, frame, pending, option, rules);
+        }
+
         var (events, next) = Resolution.Continue(rules, state, option == Resolution.Take);
         return new StepResult(
             next,
             [new DecisionResolved(pending.Id, pending.Unit, option), .. events],
             CommandError.None);
+    }
+
+    /// <summary>
+    /// Answers an "ask me" opportunity attack (M1-14b plan call 7): <see cref="DecisionResolved"/> with the chosen option,
+    /// the decision and the frame cleared, then the walk of the suspended step goes on. Take resolves the asked attack
+    /// (<see cref="Resolution.Opportunity"/>) and walks on to the provokers after the reactor; decline walks on to the
+    /// reactor's candidates after the asked one in ordinal order, then the provokers after it (<see cref="Provoke"/>). The
+    /// provokers after the reactor are <see cref="Queries.Provokers"/> on the resumed state: no opportunity attack in M1-14b
+    /// moves a unit or changes the mover's exemption, so they are the ones the step's start fixed. The walk may ask again
+    /// (a new decision and frame, <see cref="DecisionRequested"/> last); when it finishes, the step is taken as in
+    /// <see cref="ApplyMove"/> (<see cref="Walked"/>), its shrine check included. The caller then dispatches the held events
+    /// and this command's, and runs the settle loop.
+    /// <para>
+    /// The frame's rules-dependent part is checked here, as <see cref="Resolution.Continue"/> checks its own, and a mismatch
+    /// throws <see cref="InvalidOperationException"/>: the candidate is a <see cref="ReactionTrigger.LeaveZone"/> reaction,
+    /// the mover and the reactor are in the state, the reactor's zone holds the mover's square and not the square the step
+    /// reaches, and the mover is not exempt (<see cref="Threat.Exempt"/>).
+    /// </para>
+    /// </summary>
+    private static StepResult ResolveMoveReaction(
+        GameState state, MoveFrame frame, PendingDecision pending, int option, RulesContext rules)
+    {
+        if (rules.FindAbility(frame.Candidate) is not { Reaction.Trigger: ReactionTrigger.LeaveZone })
+        {
+            throw new InvalidOperationException($"The asked candidate \"{frame.Candidate}\" is not a leaveZone reaction.");
+        }
+
+        var mover = state.FindUnit(frame.Mover)
+            ?? throw new InvalidOperationException($"The suspended step's mover {frame.Mover.Value} is not in the state.");
+        var reactor = state.FindUnit(frame.Reactor)
+            ?? throw new InvalidOperationException($"The asked reactor {frame.Reactor.Value} is not in the state.");
+        if (!Threat.InZone(state, reactor, mover.Pos) || Threat.InZone(state, reactor, mover.Pos.Step(frame.Dir)))
+        {
+            throw new InvalidOperationException($"The suspended step does not leave reactor {reactor.Id.Value}'s zone.");
+        }
+
+        if (Threat.Exempt(rules, state, mover))
+        {
+            throw new InvalidOperationException($"The suspended step's mover {mover.Id.Value} provokes no opportunity attack.");
+        }
+
+        var move = new MoveCommand(frame.Mover, frame.Dir, frame.Drag);
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        events.Add(new DecisionResolved(pending.Id, pending.Unit, option));
+        var s = state with { Pending = null, Moving = null };
+
+        var later = ImmutableArray.CreateBuilder<UnitId>();
+        if (option != Resolution.Take)
+        {
+            later.Add(reactor.Id);
+        }
+
+        foreach (var id in Queries.Provokers(rules, s, move.Unit, move.Dir, move.Drag))
+        {
+            if (id.Value > reactor.Id.Value)
+            {
+                later.Add(id);
+            }
+        }
+
+        if (option == Resolution.Take)
+        {
+            var (attacked, next) = Resolution.Opportunity(rules, s, reactor.Id, frame.Candidate, mover.Id);
+            events.AddRange(attacked);
+            s = Provoke(rules, next, move, later.ToImmutable(), 0, null, events);
+        }
+        else
+        {
+            s = Provoke(rules, s, move, later.ToImmutable(), 0, frame.Candidate, events);
+        }
+
+        return Walked(rules, s, move, events);
     }
 
     /// <summary>The unit takes the chosen boon and the shrine it stood on becomes plain floor.</summary>

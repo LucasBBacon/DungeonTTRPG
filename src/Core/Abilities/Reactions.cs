@@ -104,6 +104,21 @@ public static class Reactions
     internal static (ContestSetup Setup, GameState Next) Take(
         RulesContext rules, GameState s, UnitId defender, string abilityId, ReactionTrigger trigger, ContestSetup setup)
     {
+        var next = Take(rules, s, defender, abilityId, trigger, out var spec);
+        return (WithBonus(setup, trigger, spec.Bonus), next);
+    }
+
+    /// <summary>
+    /// Takes <paramref name="reactor"/>'s reaction <paramref name="abilityId"/> at <paramref name="trigger"/> with no
+    /// setup to add a bonus to (an opportunity attack, M1-14b plan call 5): sets <see cref="TurnBudget.ReactionUsed"/> and
+    /// pays the pool, as the other overload does, with the same throws. Draws nothing and raises no event.
+    /// </summary>
+    internal static GameState Take(RulesContext rules, GameState s, UnitId reactor, string abilityId, ReactionTrigger trigger) =>
+        Take(rules, s, reactor, abilityId, trigger, out _);
+
+    private static GameState Take(
+        RulesContext rules, GameState s, UnitId defender, string abilityId, ReactionTrigger trigger, out ReactionSpec taken)
+    {
         var unit = s.FindUnit(defender)
             ?? throw new InvalidOperationException($"Unit {defender.Value} is not in the state; it cannot react.");
         if (unit.Abilities.IndexOf(abilityId, StringComparer.Ordinal) < 0
@@ -133,12 +148,16 @@ public static class Reactions
             s = spent;
         }
 
-        return (WithBonus(setup, trigger, spec.Bonus), s);
+        taken = spec;
+        return s;
     }
 
-    // AB 7.3 and armour 10.4: the reaction unused, and its pool spendable under the camp rule; and M1-13a plan call 5:
-    // no held effect sets noReaction.
-    private static bool Legal(RulesContext rules, GameState s, Unit holder, AbilityDefinition ability) =>
+    /// <summary>
+    /// Whether <paramref name="holder"/> may take <paramref name="ability"/> now (AB 7.3 and armour 10.4; M1-13a plan call
+    /// 5): its reaction unused this turn, no held effect setting <c>noReaction</c>, and the ability's pool, if any,
+    /// spendable under the camp rule (<see cref="Pools.CheckSpend"/>). Draws nothing.
+    /// </summary>
+    internal static bool Legal(RulesContext rules, GameState s, Unit holder, AbilityDefinition ability) =>
         !holder.Budget.ReactionUsed
         && !CoreConditions.HasFlag(rules, s, holder.Id, CoreConditions.NoReactionFlag)
         && (ability.Pool is not { } pool || Pools.CheckSpend(rules, s, holder.Id, pool.PoolId, pool.Count) == CommandError.None);
@@ -152,13 +171,7 @@ public static class Reactions
                 return true;
 
             case ReactionMode.WhilePoolAtLeastHalf:
-                if (ability.Pool is not { } pool)
-                {
-                    return false;
-                }
-
-                long max = Pools.Max(rules, s, holder.Id, pool.PoolId);
-                return Pools.Current(rules, s, holder.Id, pool.PoolId) >= IntMath.FloorDiv(checked(max + 1), 2);
+                return PoolAtLeastHalf(rules, s, holder, ability);
 
             case ReactionMode.IfItChangesOutcome:
                 var with = WithBonus(setup, spec.Trigger, spec.Bonus);
@@ -172,6 +185,21 @@ public static class Reactions
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// The <see cref="ReactionMode.WhilePoolAtLeastHalf"/> test (AB 7.3): <paramref name="ability"/> spends a pool and
+    /// <paramref name="holder"/>'s current of it is at least <c>ceil(max / 2)</c>. False for an ability with no pool.
+    /// </summary>
+    internal static bool PoolAtLeastHalf(RulesContext rules, GameState s, Unit holder, AbilityDefinition ability)
+    {
+        if (ability.Pool is not { } pool)
+        {
+            return false;
+        }
+
+        long max = Pools.Max(rules, s, holder.Id, pool.PoolId);
+        return Pools.Current(rules, s, holder.Id, pool.PoolId) >= IntMath.FloorDiv(checked(max + 1), 2);
     }
 
     private static ContestSetup WithBonus(ContestSetup setup, ReactionTrigger trigger, int bonus) =>
@@ -231,8 +259,11 @@ public static class Reactions
     /// or the rules have no such ability), <see cref="CommandError.NotAReaction"/>, and
     /// <see cref="CommandError.AskMeIsPartyOnly"/> for <see cref="ReactionMode.AskMe"/> on a non-party unit (AB 7.3:
     /// monsters have no "ask me"), and <see cref="CommandError.PolicyNeedsPool"/> for
-    /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/> on a reaction with no pool (it could never fire), in that order.
-    /// A snapshot cannot refuse that last pair on load, since it does not know an ability's pool without the rules.
+    /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/> on a reaction with no pool (it could never fire), and
+    /// <see cref="CommandError.PolicyNeedsRoll"/> for <see cref="ReactionMode.IfItChangesOutcome"/> on a
+    /// <see cref="ReactionTrigger.LeaveZone"/> reaction (M1-14b plan call 1: the policy needs a roll to judge), in that
+    /// order. A snapshot cannot refuse the last two on load, since it does not know an ability's pool or trigger
+    /// without the rules.
     /// </summary>
     internal static CommandError CheckSetting(RulesContext rules, GameState s, UnitId unit, string abilityId, ReactionMode mode)
     {
@@ -256,6 +287,13 @@ public static class Reactions
             return CommandError.AskMeIsPartyOnly;
         }
 
-        return mode == ReactionMode.WhilePoolAtLeastHalf && ability.Pool is null ? CommandError.PolicyNeedsPool : CommandError.None;
+        if (mode == ReactionMode.WhilePoolAtLeastHalf && ability.Pool is null)
+        {
+            return CommandError.PolicyNeedsPool;
+        }
+
+        return mode == ReactionMode.IfItChangesOutcome && ability.Reaction.Trigger == ReactionTrigger.LeaveZone
+            ? CommandError.PolicyNeedsRoll
+            : CommandError.None;
     }
 }

@@ -16,7 +16,8 @@ namespace Dungeon.Core;
 /// order. The suspended use (M1-11 plan call 12) writes its locked units as a list in lock order, and its held events
 /// (M1-12a plan call 12) as a list in held order. The phase clock, each unit's lost turn starts and each instance's
 /// condition part (M1-12a plan calls 1 and 2, its terms a list in stored order) are written too, as are the floor, each
-/// unit's rank and each condition part's marked-hard mark (M1-12b owner ruling 1).
+/// unit's rank and each condition part's marked-hard mark (M1-12b owner ruling 1). The suspended step (M1-14b plan
+/// call 7) writes its held events as a list in held order, as the suspended use does.
 /// Stream keys are derived from the run seed and are not written; a state whose keys disagree with its seed is refused.
 /// </summary>
 public static class StateDigest
@@ -59,7 +60,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(19);
+            w.BeginRecord(20);
             w.UInt64(0, s.RunSeed);
             w.List(1, s.Map.ToRows(), (e, row) => e.String(0, row));
             w.SetByKey(2, s.Units, u => IdKey(u.Id), (e, u) => e.Record(0, new UnitRecord(u)));
@@ -79,6 +80,7 @@ public static class StateDigest
             w.Int64(16, s.Phase);
             w.Enum(17, s.Step);
             w.Int32(18, s.Floor);
+            w.OptionalRecord(19, s.Moving is null ? null : new MoveFrameRecord(s.Moving));
             w.EndRecord();
         }
     }
@@ -135,7 +137,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(7);
+            w.BeginRecord(8);
             w.Int32(0, b.MovementUsed);
             w.Int32(1, b.ActionsUsed);
             w.Bool(2, b.BonusUsed);
@@ -143,6 +145,7 @@ public static class StateDigest
             w.Bool(4, b.FreeUsed);
             w.Bool(5, b.CampSpent);
             w.Int32(6, b.MovementGranted);
+            w.Bool(7, b.Disengaged);
             w.EndRecord();
         }
     }
@@ -271,7 +274,25 @@ public static class StateDigest
         }
     }
 
-    // A held event of a suspended use (M1-12a plan call 12), a tagged union over the closed set: the tag (the rule-event
+    // The suspended step (M1-14b plan call 7): the mover, the direction, the drag bit, the asked reactor and candidate, and
+    // the held events, written as a suspended use's are.
+    private sealed class MoveFrameRecord(MoveFrame f) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(6);
+            w.Int32(0, f.Mover.Value);
+            w.Enum(1, f.Dir);
+            w.Bool(2, f.Drag);
+            w.Int32(3, f.Reactor.Value);
+            w.String(4, f.Candidate);
+            w.List(5, f.Held.IsDefault ? throw new ArgumentException("The held events are uninitialised.", nameof(f)) : f.Held,
+                (e, held) => e.Record(0, new HeldRecord(held)));
+            w.EndRecord();
+        }
+    }
+
+    // A held event of a suspended use (M1-12a plan call 12) or step (M1-14b plan call 7), a tagged union over the closed set: the tag (the rule-event
     // id, or the event name in lower camel case), the unit (a user for abilityResolved, a holder for the condition
     // events), then each type's fields, absent for the other types. Squares are written x then y: unitDied's at is the
     // first square, unitMoved's from and to the first and second. The condition events (Task 3) add the seq, the

@@ -1,5 +1,6 @@
 {"abilities": [
   {"id": "act.dash", "kind": "atWill", "cost": "action", "target": {"shape": "self"}, "hook": "dash", "combatOnly": true},
+  {"id": "act.disengage", "kind": "atWill", "cost": "action", "target": {"shape": "self"}, "hook": "disengage", "combatOnly": true},
   {"id": "act.dodge", "kind": "atWill", "cost": "action", "target": {"shape": "self"}, "effects": ["cond.dodging"], "combatOnly": true},
   {"id": "act.drop_prone", "kind": "atWill", "cost": "none", "target": {"shape": "self"}, "effects": ["cond.prone"], "combatOnly": true},
   {"id": "act.frighten", "kind": "atWill", "cost": "action", "target": {"shape": "single", "range": 6, "who": "foe"},

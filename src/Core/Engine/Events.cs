@@ -129,6 +129,14 @@ public sealed record DamageRolled(UnitId Target, DamageRoll Roll) : GameEvent;
 public sealed record ReactionTaken(UnitId Reactor, string AbilityId) : GameEvent;
 
 /// <summary>
+/// <paramref name="Reactor"/> makes an opportunity attack with its <c>leaveZone</c> reaction <paramref name="AbilityId"/>
+/// on <paramref name="Mover"/>, whose own step leaves its threatened zone (W 8; M1-14b plan call 5). A marker that opens
+/// the attack's events (<see cref="ReactionTaken"/>, then <see cref="AttackRolled"/>, which carries the hit); it raises no
+/// rule event.
+/// </summary>
+public sealed record OpportunityAttacked(UnitId Reactor, UnitId Mover, string AbilityId) : GameEvent;
+
+/// <summary>
 /// The use of <paramref name="AbilityId"/> by <paramref name="User"/> has resolved every target (AB 14.3). It raises the
 /// rule event <c>abilityResolved</c>, whose subject is the user. A use stopped by a run end has none.
 /// </summary>

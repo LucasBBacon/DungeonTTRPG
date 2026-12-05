@@ -340,7 +340,7 @@ public class StandTests
         var frame = asked.Resolution!;
 
         void Check(GameState s) =>
-            GameState.CheckRunState(s.Units, s.Hero, s.Combat, s.Ended, s.NextEventSeq, s.Pending, s.Resolution);
+            GameState.CheckRunState(s.Units, s.Hero, s.Combat, s.Ended, s.NextEventSeq, s.Pending, s.Resolution, s.Moving);
 
         GameState Holding(GameEvent e) => asked with { Resolution = frame with { Held = [e] } };
 

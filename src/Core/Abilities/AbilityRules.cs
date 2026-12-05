@@ -24,6 +24,8 @@ namespace Dungeon.Core.AbilityModel;
 /// the D-22 step, written to the canonical form only when not <c>none</c> (lead's call)), or a skill contest whose scope
 /// fits the shape: <c>target</c> on a single target, <c>hide</c> and <c>search</c> on a self target;</item>
 /// <item>a hook is never beside a resolve, and <c>rally</c> needs a single target with <c>who: allyOrSelf</c>;</item>
+/// <item>a <c>leaveZone</c> reaction (M1-14b plan call 1) has an attack resolve and damage, bonus 0, no effects, and a
+/// policy other than <c>ifItChangesOutcome</c>;</item>
 /// <item>the damage and effects lists are not default; a damage part has dice and sides both at least 1 or both 0.</item>
 /// </list>
 /// Pool and effect references, the preview bound and the AB 14.5 static checks are separate.
@@ -130,7 +132,43 @@ internal static class AbilityRules
             return (Member(at, "reaction"), "the reaction's trigger or policy is not a defined value.");
         }
 
+        if (ability.Reaction is { Trigger: ReactionTrigger.LeaveZone } leave && CheckLeaveZone(ability, leave, at) is { } leaveProblem)
+        {
+            return leaveProblem;
+        }
+
         return CheckForced(ability, Member(at, "forcedMovement"));
+    }
+
+    // M1-14b plan call 1: a leaveZone reaction is an opportunity attack. It has an attack resolve and damage, bonus 0 and
+    // no effects, and its policy is never ifItChangesOutcome, which needs a roll to judge (AB 7.3). No target and no
+    // forced movement are the rules every reaction meets.
+    private static (string Field, string Problem)? CheckLeaveZone(AbilityDefinition ability, ReactionSpec leave, string at)
+    {
+        if (ability.Resolve is not AttackResolve)
+        {
+            return (Member(at, "resolve"), "a leaveZone reaction is an opportunity attack and resolves by an attack roll.");
+        }
+
+        if (ability.Damage.IsEmpty)
+        {
+            return (Member(at, "damage"), "a leaveZone reaction is an opportunity attack and deals damage.");
+        }
+
+        if (!ability.Effects.IsEmpty)
+        {
+            return (Member(at, "effects"), "a leaveZone reaction applies no effects.");
+        }
+
+        string reactionAt = Member(at, "reaction");
+        if (leave.Bonus != 0)
+        {
+            return (Member(reactionAt, "bonus"), "a leaveZone reaction adds no bonus; its bonus is 0.");
+        }
+
+        return leave.Policy == ReactionMode.IfItChangesOutcome
+            ? (Member(reactionAt, "policy"), "ifItChangesOutcome needs a roll to judge, and a leaveZone reaction has none; give it always, whilePoolAtLeastHalf or never (AB 7.3).")
+            : null;
     }
 
     // Forced movement (M1-13b plan call 6): each part a push, pull or shift of 1 to 3 squares; non-verb parts before verb
@@ -212,21 +250,21 @@ internal static class AbilityRules
         };
     }
 
-    // A hook (M1-14a plan call 2): never beside a resolve; rally names one ally or the user.
+    // A hook (M1-14a plan call 2; disengage, M1-14b plan call 2): never beside a resolve; rally names one ally or the user.
     private static (string Field, string Problem)? CheckHook(AbilityDefinition ability, string at)
     {
         switch (ability.Hook)
         {
             case ActionHook.None:
                 return null;
-            case ActionHook.Dash or ActionHook.Rally when ability.Resolve is not null:
+            case ActionHook.Dash or ActionHook.Rally or ActionHook.Disengage when ability.Resolve is not null:
                 return (at, "a hook runs in place of a resolve; an ability has one or the other.");
             case ActionHook.Rally when ability.Target is not { Shape: TargetShape.Single, Who: TargetWho.AllyOrSelf }:
                 return (at, "the rally hook needs a single target with who \"allyOrSelf\".");
-            case ActionHook.Dash or ActionHook.Rally:
+            case ActionHook.Dash or ActionHook.Rally or ActionHook.Disengage:
                 return null;
             default:
-                return (at, $"unknown hook {(int)ability.Hook}; the hooks are none, dash and rally.");
+                return (at, $"unknown hook {(int)ability.Hook}; the hooks are none, dash, rally and disengage.");
         }
     }
 

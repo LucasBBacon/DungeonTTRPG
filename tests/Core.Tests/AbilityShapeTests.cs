@@ -354,7 +354,7 @@ public class AbilityShapeTests
         Assert.Equal(text, loaded.Save());
 
         // The self form is exclusive, true when given, and belongs to useAbility only.
-        string head = "{\"version\":12,\"seed\":7,\"commands\":[";
+        string head = "{\"version\":13,\"seed\":7,\"commands\":[";
         foreach (string bad in new[]
         {
             "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"test.guard\",\"self\":true,\"targets\":[1]}",

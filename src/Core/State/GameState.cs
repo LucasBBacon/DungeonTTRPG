@@ -104,7 +104,7 @@ public readonly record struct DecisionId(int Value);
 /// <summary>
 /// What a pending decision asks: <see cref="ShrineBoon"/>, a boon from a shrine; <see cref="Reaction"/>, whether to take
 /// an "ask me" reaction (M1-11 plan call 12; options <c>[0 = decline, 1 = take]</c>), with the suspended use held in
-/// <see cref="GameState.Resolution"/>.
+/// <see cref="GameState.Resolution"/> or the suspended step in <see cref="GameState.Moving"/> (M1-14b plan call 7).
 /// </summary>
 public enum DecisionKind { ShrineBoon, Reaction }
 
@@ -124,7 +124,9 @@ public sealed record PendingDecision(
 /// suspended on an "ask me" reaction, set exactly while a <see cref="DecisionKind.Reaction"/> decision is pending (M1-11
 /// plan call 12). <see cref="Phase"/> is the global phase counter (CO 5.2; M1-12a plan call 1), from 0, and
 /// <see cref="Step"/> the turn step the clock is in. <see cref="Floor"/> is the floor the run is on (M1-12b owner ruling
-/// 1), from 1 to <see cref="RunConfig.RouteFloorCount"/>; a new run starts on floor 1.
+/// 1), from 1 to <see cref="RunConfig.RouteFloorCount"/>; a new run starts on floor 1. <see cref="Moving"/> is the
+/// combat step suspended on an "ask me" opportunity attack (M1-14b plan call 7): at most one of <see cref="Resolution"/>
+/// and <see cref="Moving"/> is set, and one is set exactly while a <see cref="DecisionKind.Reaction"/> decision is pending.
 /// Two states with the same contents are not equal
 /// with <c>==</c> or <c>Equals</c> (the map and the arrays compare by reference); compare
 /// their <see cref="Snapshot.Save"/> text instead.
@@ -148,7 +150,8 @@ public sealed record GameState(
     AbilityFrame? Resolution,
     long Phase = 0,
     ClockStep Step = ClockStep.None,
-    int Floor = 1)
+    int Floor = 1,
+    MoveFrame? Moving = null)
 {
     /// <summary>True while a fight is in progress (DH 10.3's <c>combatActive</c>).</summary>
     public bool CombatActive => Combat is not null;
@@ -249,7 +252,8 @@ public sealed record GameState(
     /// order length only when its turn is vacated. The before-round-1 marker (M1-11 plan call 7) needs round 1, current
     /// 0, no vacated turn and a non-empty order, and a pending <see cref="DecisionKind.Reaction"/> decision (an opener's
     /// suspended use, M1-11 plan call 12) or a run end (with neither, round 1 would already have started). The suspended
-    /// use <paramref name="resolution"/> is checked for structure only, as <see cref="CheckResolution"/> says. An opener mark (plan call 6) needs combat in round 1, its unit in the order
+    /// use <paramref name="resolution"/> and the suspended step <paramref name="moving"/> are checked for structure only, as
+    /// <see cref="CheckResolution"/> and <see cref="CheckMoving"/> say. An opener mark (plan call 6) needs combat in round 1, its unit in the order
     /// and that unit's round-1 turn not yet started (the marker is set, its slot is after the current one, or its slot is
     /// the current one and vacated); each faction has at most one. A run end has a defined cause and a killing event id
     /// exactly when the cause is <see cref="RunEndCause.HeroDeath"/>, from 1 to below <paramref name="nextEventSeq"/>; a
@@ -258,7 +262,7 @@ public sealed record GameState(
     /// </summary>
     internal static void CheckRunState(
         ImmutableArray<Unit> units, UnitId? hero, CombatState? combat, RunEnd? ended, long nextEventSeq,
-        PendingDecision? pending, AbilityFrame? resolution)
+        PendingDecision? pending, AbilityFrame? resolution, MoveFrame? moving)
     {
         if (nextEventSeq < 1)
         {
@@ -292,7 +296,7 @@ public sealed record GameState(
         }
 
         CheckOpenerMarks(units, combat);
-        CheckResolution(units, combat, pending, resolution);
+        CheckResolution(units, combat, pending, resolution, moving);
 
         if (ended is not null)
         {
@@ -384,8 +388,9 @@ public sealed record GameState(
 
     /// <summary>
     /// The structure of a suspended use (M1-11 plan call 12), the part of the check that needs no rules (the rest is
-    /// <c>Resolution.Continue</c>'s): <paramref name="resolution"/> is set exactly when a <see cref="DecisionKind.Reaction"/>
-    /// decision is pending, whose options are <c>[0, 1]</c>; a frame needs combat; its ability and candidate are content
+    /// <c>Resolution.Continue</c>'s): a <see cref="DecisionKind.Reaction"/> decision, whose options are <c>[0, 1]</c>, is
+    /// pending exactly when one of <paramref name="resolution"/> and <paramref name="moving"/> is set, never both
+    /// (M1-14b plan call 7; a suspended step is checked by <see cref="CheckMoving"/>); a frame needs combat; its ability and candidate are content
     /// ids; its target is one of the three shapes, well formed; its user is in the state; its locked units are in unit
     /// order, each once, and <see cref="AbilityFrame.Index"/> is within them; the window is defined, and a save difficulty
     /// is held exactly for the own-save window; the roll is well formed (faces 1 to 20, a second die exactly when the
@@ -399,7 +404,7 @@ public sealed record GameState(
     /// <see cref="ArgumentException"/> naming the problem.
     /// </summary>
     private static void CheckResolution(
-        ImmutableArray<Unit> units, CombatState? combat, PendingDecision? pending, AbilityFrame? resolution)
+        ImmutableArray<Unit> units, CombatState? combat, PendingDecision? pending, AbilityFrame? resolution, MoveFrame? moving)
     {
         const string param = "resolution";
         bool asking = pending?.Kind == DecisionKind.Reaction;
@@ -408,11 +413,23 @@ public sealed record GameState(
             throw new ArgumentException("Invalid pending decision: a reaction decision's options are [0, 1] (decline, take).", nameof(pending));
         }
 
+        // M1-14b plan call 7: a pending reaction decision holds exactly one frame, a suspended use or a suspended step.
+        if (resolution is not null && moving is not null)
+        {
+            throw new ArgumentException("Invalid run: both an ability use and a step are suspended; at most one frame is held.", nameof(moving));
+        }
+
+        if (moving is not null)
+        {
+            CheckMoving(units, combat, pending, moving);
+            return;
+        }
+
         if (resolution is null)
         {
             if (asking)
             {
-                throw new ArgumentException("Invalid run: a reaction decision is pending with no suspended ability use.", param);
+                throw new ArgumentException("Invalid run: a reaction decision is pending with no suspended ability use or step.", param);
             }
 
             return;
@@ -518,12 +535,99 @@ public sealed record GameState(
                 $"Invalid frame: the reaction decision must name the reactor {reactorId.Value} on its square ({reactor.Pos.X}, {reactor.Pos.Y}).", param);
         }
 
-        if (f.Held.IsDefault)
+        CheckHeld(f.Held, param);
+    }
+
+    /// <summary>
+    /// The structure of a suspended step (M1-14b plan call 7), the part of the check that needs no rules (the rest is
+    /// checked when the decision is answered: the candidate is a leaveZone reaction, the reactor's zone holds the mover's
+    /// square and not the step's, and the mover is not exempt): a <see cref="DecisionKind.Reaction"/> decision is pending;
+    /// the frame needs combat past the before-round-1 marker; its direction is defined; its mover is in the state and holds
+    /// the turn (the current, not vacated, slot); its reactor is a party unit in the state (AB 7.3: only the party is
+    /// asked), not of the mover's faction, its reaction unused, holding the candidate, a content id; the decision names the
+    /// reactor, on its square; and the held events are the closed set a suspended use holds (<see cref="CheckHeld"/>).
+    /// Throws <see cref="ArgumentException"/> naming the problem.
+    /// </summary>
+    private static void CheckMoving(ImmutableArray<Unit> units, CombatState? combat, PendingDecision? pending, MoveFrame f)
+    {
+        const string param = "moving";
+        if (pending?.Kind != DecisionKind.Reaction)
+        {
+            throw new ArgumentException("Invalid run: a step is suspended with no reaction decision pending.", param);
+        }
+
+        if (combat is null)
+        {
+            throw new ArgumentException("Invalid run: a step is suspended out of combat; only a combat step provokes.", param);
+        }
+
+        if (combat.BeforeRound1)
+        {
+            throw new ArgumentException("Invalid run: a step is suspended before round 1; no unit has a turn to move in.", param);
+        }
+
+        if (!Enum.IsDefined(f.Dir))
+        {
+            throw new ArgumentException("Invalid move frame: unknown direction.", param);
+        }
+
+        var mover = units.FirstOrDefault(u => u.Id == f.Mover)
+            ?? throw new ArgumentException($"Invalid move frame: the mover {f.Mover.Value} is not in the state.", param);
+        if (combat.TurnVacated || combat.Current >= combat.Order.Length || combat.Order[combat.Current] != mover.Id)
+        {
+            throw new ArgumentException($"Invalid move frame: the mover {mover.Id.Value} does not hold the turn.", param);
+        }
+
+        var reactor = units.FirstOrDefault(u => u.Id == f.Reactor)
+            ?? throw new ArgumentException($"Invalid move frame: the reactor {f.Reactor.Value} is not in the state.", param);
+        if (reactor.Faction != Faction.Party)
+        {
+            throw new ArgumentException($"Invalid move frame: the reactor {reactor.Id.Value} is a {reactor.Faction} unit; only the party is asked.", param);
+        }
+
+        if (reactor.Faction == mover.Faction)
+        {
+            throw new ArgumentException($"Invalid move frame: the reactor {reactor.Id.Value} is of the mover's faction.", param);
+        }
+
+        if (reactor.Budget.ReactionUsed)
+        {
+            throw new ArgumentException($"Invalid move frame: the reactor {reactor.Id.Value} has used its reaction.", param);
+        }
+
+        if (f.Candidate is null || !ContentId.IsValid(f.Candidate))
+        {
+            throw new ArgumentException($"Invalid move frame: candidate '{f.Candidate}' is not a content id ([a-z0-9_.:-]).", param);
+        }
+
+        if (reactor.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)
+        {
+            throw new ArgumentException($"Invalid move frame: the reactor {reactor.Id.Value} does not hold '{f.Candidate}'.", param);
+        }
+
+        if (pending.Unit != reactor.Id || pending.Source != reactor.Pos)
+        {
+            throw new ArgumentException(
+                $"Invalid move frame: the reaction decision must name the reactor {reactor.Id.Value} on its square ({reactor.Pos.X}, {reactor.Pos.Y}).", param);
+        }
+
+        CheckHeld(f.Held, param);
+    }
+
+    /// <summary>
+    /// The held events of a suspended use or step (M1-12a plan call 12; M1-14b plan call 7): initialised, each one of the
+    /// closed set (<see cref="UnitDied"/>, <see cref="UnitMoved"/>, <see cref="AbilityResolved"/> with a content id,
+    /// <see cref="ConditionApplied"/> and <see cref="ConditionEnded"/> with a positive seq, a content id and, for an end, a
+    /// defined reason, and <see cref="TurnStartLost"/> with a count of at least 1), whose units need not be in the state.
+    /// </summary>
+    private static void CheckHeld(ImmutableArray<GameEvent> events, string param)
+    {
+        if (events.IsDefault)
         {
             throw new ArgumentException("Invalid frame: the held events are uninitialised.", param);
         }
 
-        foreach (var held in f.Held)
+        foreach (var held in events)
         {
             switch (held)
             {
@@ -537,7 +641,7 @@ public sealed record GameState(
                 case null:
                     throw new ArgumentException("Invalid frame: a held event is null.", param);
                 default:
-                    throw new ArgumentException($"Invalid frame: a suspended use does not hold a {held.GetType().Name} event like this one.", param);
+                    throw new ArgumentException($"Invalid frame: a suspended command does not hold a {held.GetType().Name} event like this one.", param);
             }
         }
     }
@@ -870,7 +974,7 @@ public sealed record GameState(
 
     /// <summary>
     /// The shape of an opener charge, the part of the load check that needs no unit (M1-11 plan call 6): no negative
-    /// count; no reaction or camp-spend flag; no granted movement (M1-13b plan call 12); initialised turn pools, sorted by pool id in ordinal order, each pool once,
+    /// count; no reaction or camp-spend flag; no granted movement (M1-13b plan call 12); no Disengaged bit (M1-14b plan call 2); initialised turn pools, sorted by pool id in ordinal order, each pool once,
     /// each id a content id and each count at least 1. Throws <see cref="ArgumentException"/> naming
     /// <paramref name="param"/>, its message starting with <paramref name="who"/>. <c>Turns.MarkOpener</c> runs the same
     /// check, so a marked state always loads.
@@ -892,6 +996,11 @@ public sealed record GameState(
         {
             throw new ArgumentException(
                 $"{who}has an opener charge granting {charged.MovementGranted} movement; an opener never grants.", param);
+        }
+
+        if (charged.Disengaged)
+        {
+            throw new ArgumentException($"{who}has an opener charge that sets the Disengaged bit; an opener never disengages.", param);
         }
 
         var pools = opener.TurnPools;
@@ -935,7 +1044,8 @@ public sealed record GameState(
         && (!charged.BonusUsed || budget.BonusUsed)
         && (!charged.ReactionUsed || budget.ReactionUsed)
         && (!charged.FreeUsed || budget.FreeUsed)
-        && (!charged.CampSpent || budget.CampSpent);
+        && (!charged.CampSpent || budget.CampSpent)
+        && (!charged.Disengaged || budget.Disengaged);
 
     /// <summary>The count of <paramref name="poolId"/> in <paramref name="spent"/>, or 0.</summary>
     internal static int SpentCount(ImmutableArray<PoolSpend> spent, string poolId)
