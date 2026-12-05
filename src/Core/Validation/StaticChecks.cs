@@ -28,5 +28,11 @@ public static class StaticChecks
             new ConditionBudgetCheck(),
             new M1WaveLimitsCheck(),
             new ConditionNamesCheck(),
+            new OneVerbCheck(),
+            new VerbWaveCheck(),
+            new ReachCheck(),
+            new LauncherRangeCheck(),
+            new StrainedNamedCheck(),
+            new ImprovisedCheck(),
         ];
 }

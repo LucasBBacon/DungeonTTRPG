@@ -5,6 +5,7 @@ using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Sim.Tools;
+using Xunit;
 
 namespace Dungeon.Core.Tests;
 
@@ -55,6 +56,45 @@ internal static class ItemFixtures
         ContentLoader.Load(RepositoryFiles.Select(f => effects.Length > 0 && f.Name == "effects/effects.json"
             ? f with { Text = "{\"effects\": [" + string.Join(", ", effects) + "]}" }
             : f));
+
+    /// <summary>
+    /// The repository content with each named file's text replaced by its <c>Edit</c> (M1-16a Task 7a, the W 21.1 check
+    /// fixtures). Asserts that every edit names a repository file and changes it, that the edited content loads, and
+    /// that <see cref="RulesContext.Create"/> accepts it, so a check's failing fixture is never a load refusal.
+    /// </summary>
+    public static ContentSet RepositoryWith(params (string File, Func<string, string> Edit)[] edits)
+    {
+        var set = ContentLoader.Load(EditedRepository(edits));
+        Assert.NotNull(RulesContext.Create(set));
+        return set;
+    }
+
+    /// <summary>
+    /// The repository files with each named file's text replaced by its <c>Edit</c>, not yet loaded; asserts that every
+    /// edit names a repository file and changes it.
+    /// </summary>
+    public static ImmutableArray<ContentFile> EditedRepository(params (string File, Func<string, string> Edit)[] edits)
+    {
+        foreach (var (file, _) in edits)
+        {
+            Assert.Contains(RepositoryFiles, f => f.Name == file);
+        }
+
+        return [.. RepositoryFiles.Select(f =>
+        {
+            foreach (var (file, edit) in edits)
+            {
+                if (f.Name == file)
+                {
+                    string text = edit(f.Text);
+                    Assert.NotEqual(f.Text, text);
+                    f = f with { Text = text };
+                }
+            }
+
+            return f;
+        })];
+    }
 
     /// <summary>
     /// Seeds <paramref name="s"/> with <paramref name="items"/> (ruling P2): one <see cref="ItemCreated"/> per entry, ids from
