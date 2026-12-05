@@ -152,4 +152,63 @@ public class CommandLogTests
         Assert.NotEqual(StateDigest.Of(start), StateDigest.Of(replayed));
         Assert.Equal(new WeaponSetSlot(Ally, WeaponSetId.B, Hand.Main), Inventory.Find(replayed, 1)!.Location);
     }
+
+    // --- swapWeaponSets (M1-15b Task 4, plan call 4) ---
+
+    [Fact]
+    public void swapWeaponSets_round_trips()
+    {
+        var log = new CommandLog(7, [new SwapWeaponSetsCommand(Hero), new SwapWeaponSetsCommand(Ally)]);
+        string json = log.Save();
+
+        Assert.Contains("{\"type\":\"swapWeaponSets\",\"unit\":1}", json);
+        Assert.Contains("{\"type\":\"swapWeaponSets\",\"unit\":2}", json);
+        var loaded = CommandLog.Load(json);
+        Assert.Equal<Command>([new SwapWeaponSetsCommand(Hero), new SwapWeaponSetsCommand(Ally)], loaded.Commands);
+        Assert.Equal(json, loaded.Save());
+
+        // The unit is required.
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log("{\"type\":\"swapWeaponSets\"}")));
+    }
+
+    [Theory]
+    [InlineData("\"dir\":\"E\"")]
+    [InlineData("\"decision\":1")]
+    [InlineData("\"option\":0")]
+    [InlineData("\"ability\":\"a.x\"")]
+    [InlineData("\"targets\":[1]")]
+    [InlineData("\"point\":{\"x\":1,\"y\":1}")]
+    [InlineData("\"mode\":\"Always\"")]
+    [InlineData("\"drag\":true")]
+    [InlineData("\"self\":true")]
+    [InlineData("\"skill\":\"Athletics\"")]
+    public void Another_commands_fields_on_swapWeaponSets_are_refused(string field)
+    {
+        // The line itself loads without the field.
+        CommandLog.Load(Log("{\"type\":\"swapWeaponSets\",\"unit\":1}"));
+
+        Assert.Throws<SnapshotFormatException>(
+            () => CommandLog.Load(Log("{\"type\":\"swapWeaponSets\",\"unit\":1," + field + "}")));
+    }
+
+    /// <summary>
+    /// The per-type allow-list of item fields: each item command accepts exactly its own fields, and every other type
+    /// refuses all of them. Tasks 5 and 6 add <c>unit</c> on <c>retrieve</c> and <c>decision</c> on <c>pickUp</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1}", "\"unit\":1")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"item\":1")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"dir\":\"E\"")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"place\":\"pack\"")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"owner\":1")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"set\":\"B\"")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"hand\":\"Off\"")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"index\":1")]
+    public void Item_fields_are_refused_on_other_types(string line, string field)
+    {
+        // The line itself loads without the field.
+        CommandLog.Load(Log(line));
+
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(line[..^1] + "," + field + "}")));
+    }
 }

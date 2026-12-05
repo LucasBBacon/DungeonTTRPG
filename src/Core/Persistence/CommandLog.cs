@@ -30,6 +30,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string EscapeType = "escape";
     private const string ReleaseType = "release";
     private const string MoveItemType = "moveItem";
+    private const string SwapWeaponSetsType = "swapWeaponSets";
 
     // A moveItem's place kinds, as the log writes them (M1-15a plan call 6).
     private static readonly ImmutableArray<(PlaceKind Kind, string Name)> PlaceNames =
@@ -100,6 +101,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new InvalidOperationException($"Cannot save an escape with undefined skill {(int)x.Skill}."),
         EscapeCommand x => new CommandDto { Type = EscapeType, Unit = x.Unit.Value, Skill = x.Skill.ToString() },
         ReleaseCommand rl => new CommandDto { Type = ReleaseType, Unit = rl.Unit.Value },
+        SwapWeaponSetsCommand sw => new CommandDto { Type = SwapWeaponSetsType, Unit = sw.Unit.Value },
         MoveItemCommand mi => MoveItemDto(mi),
         UseAbilityCommand u => UseDto(u),
         SetReactionPolicyCommand p when p.AbilityId is null =>
@@ -199,10 +201,10 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new SnapshotFormatException($"Invalid save: a {type} command carries a skill.");
         }
 
-        if (type != MoveItemType
-            && (c.Item is not null || c.Place is not null || c.Owner is not null || c.Set is not null || c.Hand is not null || c.Index is not null))
+        var stray = ItemFieldsOf(c) & ~ItemFieldsAllowed(type);
+        if (stray != ItemFields.None)
         {
-            throw new SnapshotFormatException($"Invalid save: a {type} command carries moveItem fields.");
+            throw new SnapshotFormatException($"Invalid save: a {type} command carries item fields it does not read ({stray}).");
         }
 
         switch (type)
@@ -268,6 +270,14 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             case MoveItemType:
                 return MoveItemFromDto(c);
 
+            case SwapWeaponSetsType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a swapWeaponSets command carries move or answer fields.");
+                }
+
+                return new SwapWeaponSetsCommand(new UnitId(PersistenceJson.Need(c.Unit, "swapWeaponSets unit")));
+
             case SetReactionPolicyType:
                 if (c.Dir is not null || c.Decision is not null || c.Option is not null)
                 {
@@ -283,6 +293,22 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
                 throw new SnapshotFormatException($"Invalid save: unknown command type '{type}'.");
         }
     }
+
+    // The item fields a line may carry (M1-15b plan call 4): each item command accepts exactly its own, and every other
+    // type refuses all of them. Retrieve and pickUp (Tasks 5 and 6) add their rows here.
+    private static ItemFields ItemFieldsAllowed(string type) => type switch
+    {
+        MoveItemType => ItemFields.Item | ItemFields.Place | ItemFields.Owner | ItemFields.Set | ItemFields.Hand | ItemFields.Index,
+        _ => ItemFields.None,
+    };
+
+    private static ItemFields ItemFieldsOf(CommandDto c) =>
+        (c.Item is null ? ItemFields.None : ItemFields.Item)
+        | (c.Place is null ? ItemFields.None : ItemFields.Place)
+        | (c.Owner is null ? ItemFields.None : ItemFields.Owner)
+        | (c.Set is null ? ItemFields.None : ItemFields.Set)
+        | (c.Hand is null ? ItemFields.None : ItemFields.Hand)
+        | (c.Index is null ? ItemFields.None : ItemFields.Index);
 
     private static MoveItemCommand MoveItemFromDto(CommandDto c)
     {
@@ -337,6 +363,19 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             new UnitId(PersistenceJson.Need(c.Unit, "useAbility unit")),
             PersistenceJson.Need(c.Ability, "useAbility ability"),
             target);
+    }
+
+    /// <summary>The item fields of a <see cref="CommandDto"/>, for the per-type allow-list.</summary>
+    [Flags]
+    private enum ItemFields
+    {
+        None = 0,
+        Item = 1,
+        Place = 2,
+        Owner = 4,
+        Set = 8,
+        Hand = 16,
+        Index = 32,
     }
 
     private sealed class LogDto

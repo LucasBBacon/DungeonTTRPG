@@ -17,8 +17,8 @@ public static class GenVersion
 public static class RulesVersion
 {
     /// <summary>
-    /// The rules version this build implements. Version 10 (M1-15a): item instances and the out-of-combat party view's
-    /// MoveItem command. Version 9 (M1-14b): threatened zones and automatic opportunity attacks
+    /// The rules version this build implements. Version 11 (M1-15b): the weapon-set swap. Version 10 (M1-15a): item
+    /// instances and the out-of-combat party view's MoveItem command. Version 9 (M1-14b): threatened zones and automatic opportunity attacks
     /// on a unit's own step; Disengage. Version 8 (M1-14a): universal and skill actions: self targets, skill
     /// contests, the attack cost, Escape and Release. Version 7 (M1-13b): per-step movement cost and granted movement; Stand;
     /// forced movement, collisions and drags. Version 6 (M1-13a): M1 conditions as content; flags for incapacitation
@@ -28,5 +28,5 @@ public static class RulesVersion
     /// round 1 for an opener; an opener is charged to its striker's round-1 turn and takes no tick. Version 2 (M1-10):
     /// commands are refused after a run end, and moves in combat change.
     /// </summary>
-    public const int Current = 10;
+    public const int Current = 11;
 }

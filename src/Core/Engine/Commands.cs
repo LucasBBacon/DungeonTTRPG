@@ -102,3 +102,14 @@ public readonly record struct ItemPlace(PlaceKind Kind, UnitId Owner, WeaponSetI
 /// <see cref="Engine.Apply(GameState, Command)"/> throws <see cref="System.ArgumentOutOfRangeException"/>.
 /// </summary>
 public sealed record MoveItemCommand(int Item, ItemPlace To) : Command;
+
+/// <summary>
+/// <see cref="Unit"/> swaps its active weapon set, A to B or B to A (M1-15b plan call 4; ITEMS 7.1; M1-15a owner ruling 1).
+/// It moves no item and raises <see cref="WeaponSetsSwapped"/>, whose fold flips <see cref="Unit.ActiveSet"/>.
+/// Swapping to an empty set is allowed. Out of combat it is free; in combat it spends the bonus action. Neither takes a
+/// tick: <c>Tick</c>, <c>Phase</c>, <c>NextEventSeq</c> and the stream counters are unchanged. Refused, in order, for an
+/// unknown unit (<see cref="CommandError.UnknownUnit"/>), a unit not of the party (<see cref="CommandError.InvalidTarget"/>)
+/// and, in combat only, out of turn (<see cref="CommandError.NotYourTurn"/>), while a held condition denies the bonus
+/// action (<see cref="CommandError.BonusActionDenied"/>) and once it is spent (<see cref="CommandError.NoBonusActionLeft"/>).
+/// </summary>
+public sealed record SwapWeaponSetsCommand(UnitId Unit) : Command;
