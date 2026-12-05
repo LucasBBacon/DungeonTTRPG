@@ -104,6 +104,21 @@ public static class Reactions
     internal static (ContestSetup Setup, GameState Next) Take(
         RulesContext rules, GameState s, UnitId defender, string abilityId, ReactionTrigger trigger, ContestSetup setup)
     {
+        var next = Take(rules, s, defender, abilityId, trigger, out var spec);
+        return (WithBonus(setup, trigger, spec.Bonus), next);
+    }
+
+    /// <summary>
+    /// Takes <paramref name="reactor"/>'s reaction <paramref name="abilityId"/> at <paramref name="trigger"/> with no
+    /// setup to add a bonus to (an opportunity attack, M1-14b plan call 5): sets <see cref="TurnBudget.ReactionUsed"/> and
+    /// pays the pool, as the other overload does, with the same throws. Draws nothing and raises no event.
+    /// </summary>
+    internal static GameState Take(RulesContext rules, GameState s, UnitId reactor, string abilityId, ReactionTrigger trigger) =>
+        Take(rules, s, reactor, abilityId, trigger, out _);
+
+    private static GameState Take(
+        RulesContext rules, GameState s, UnitId defender, string abilityId, ReactionTrigger trigger, out ReactionSpec taken)
+    {
         var unit = s.FindUnit(defender)
             ?? throw new InvalidOperationException($"Unit {defender.Value} is not in the state; it cannot react.");
         if (unit.Abilities.IndexOf(abilityId, StringComparer.Ordinal) < 0
@@ -133,7 +148,8 @@ public static class Reactions
             s = spent;
         }
 
-        return (WithBonus(setup, trigger, spec.Bonus), s);
+        taken = spec;
+        return s;
     }
 
     /// <summary>

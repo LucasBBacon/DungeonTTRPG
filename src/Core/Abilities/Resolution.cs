@@ -178,6 +178,56 @@ internal static class Resolution
         return (events.ToImmutable(), s);
     }
 
+    /// <summary>
+    /// <paramref name="reactor"/>'s opportunity attack with its <see cref="ReactionTrigger.LeaveZone"/> reaction
+    /// <paramref name="abilityId"/> on <paramref name="mover"/> (M1-14b plan call 5; W 8), resolved before the step with
+    /// the mover still on its old square. The caller has judged the candidate legal and its policy as firing. Events:
+    /// <see cref="OpportunityAttacked"/>; <see cref="ReactionTaken"/> (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/>,
+    /// no bonus); <see cref="AttackRolled"/> (<see cref="Contests.PrepareAttack"/> with the reactor attacking, the usual
+    /// mode fold, the d20 on <see cref="CombatDraw.D20"/>); on a hit the damage as an ability's (<see cref="DamageRolled"/>
+    /// and <see cref="Harm.Deal"/>'s events, a crit doubling the dice); then, unless the run has ended, the reactor's
+    /// Hidden end (<see cref="EndHidden"/>). No ward window opens on the roll (AB 7.3: reactions do not nest), nothing is
+    /// paid (<see cref="Pay"/>) and no <see cref="AbilityUsed"/>, <see cref="AbilityCostPaid"/>, <see cref="TargetsLocked"/>
+    /// or <see cref="AbilityResolved"/> is raised: <c>abilityResolved</c> means an own action resolved (AB:1235). When the
+    /// run ends, <see cref="RunEnded"/> is the last event. Throws <see cref="InvalidOperationException"/> when the ability
+    /// is not a <c>leaveZone</c> reaction with an attack, or when <see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/> does.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) Opportunity(
+        RulesContext rules, GameState s, UnitId reactor, string abilityId, UnitId mover)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (rules.FindAbility(abilityId) is not { Reaction.Trigger: ReactionTrigger.LeaveZone, Resolve: AttackResolve attack } ability)
+        {
+            throw new InvalidOperationException($"\"{abilityId}\" is not a leaveZone reaction with an attack.");
+        }
+
+        var before = s;
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        events.Add(new OpportunityAttacked(reactor, mover, abilityId));
+        s = Reactions.Take(rules, s, reactor, abilityId, ReactionTrigger.LeaveZone);
+        events.Add(new ReactionTaken(reactor, abilityId));
+
+        var setup = Contests.PrepareAttack(rules, s, reactor, mover, attack.Attack);
+        D20Roll roll;
+        (roll, s) = CombatDraw.D20(s, setup.Mode);
+        var result = Contests.ResolveAttack(setup, roll);
+        events.Add(new AttackRolled(reactor, mover, result));
+        if (result.Hit)
+        {
+            // The record has no effects and no forced movement (plan call 1), so the landing is the damage alone.
+            var use = new InFlight(reactor, ability, new UnitsTarget([mover]), [mover], 0, Harmful: false);
+            s = Land(rules, s, use, mover, result.Crit, events);
+        }
+
+        if (s.Ended is null)
+        {
+            s = EndHidden(rules, s, reactor, carried: false, before, events.ToImmutable(), events);
+        }
+
+        return (events.ToImmutable(), s);
+    }
+
     // One use in flight: who, what, aimed where, the locked targets and the save DC captured at the lock (0 for none).
     // Harmful is carried from an earlier suspension of the use (M1-13b plan call 10): false from Use, the frame's bit
     // from Continue.
