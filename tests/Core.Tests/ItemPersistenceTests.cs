@@ -8,8 +8,9 @@ namespace Dungeon.Core.Tests;
 /// M1-15a Task 3 (plan call 3; save version 14): the run's items, the next item id, the coin and each unit's active
 /// weapon set save, load and digest, and a load refuses a malformed inventory (the DTO reader's shape checks and
 /// <see cref="GameState.CheckItems"/>, each as a <see cref="SnapshotFormatException"/>). The scene: party units P1 at
-/// (0,0) and P2 at (1,0), P2 on set B, an enemy E3 at (2,0), one item at every location kind, a gap in the ids
-/// (next id 12) and 37 coin.
+/// (0,0) and P2 at (1,0), P2 on set B, an enemy E3 at (2,0), one item at every M1-15a location kind, a gap in the ids
+/// (next id 12) and 37 coin. M1-15b Task 3 (plan call 3; save version 15) adds the ground, claimed and carried kinds
+/// and the fight count (<c>CombatScene</c>).
 /// </summary>
 public class ItemPersistenceTests
 {
@@ -74,7 +75,7 @@ public class ItemPersistenceTests
         Assert.Equal(json, Snapshot.Save(loaded));
 
         // The layout: each location writes only the fields its kind uses.
-        Assert.StartsWith("{\"version\":14,", json);
+        Assert.StartsWith("{\"version\":15,", json);
         Assert.Contains(
             "\"items\":[{\"id\":1,\"record\":\"item.test.longsword\",\"location\":{\"kind\":\"weaponSet\",\"unit\":1,\"set\":\"A\",\"hand\":\"Main\"},"
             + "\"stackMax\":1,\"spent\":0,\"everHeld\":true,\"origin\":{\"channel\":\"Kit\",\"floor\":0}},", json);
@@ -82,7 +83,7 @@ public class ItemPersistenceTests
         Assert.Contains("\"location\":{\"kind\":\"belt\",\"unit\":1,\"index\":0}", json);
         Assert.Contains("\"location\":{\"kind\":\"pack\",\"unit\":2,\"index\":3}", json);
         Assert.Contains("\"location\":{\"kind\":\"partyKeys\"}", json);
-        Assert.EndsWith(",\"nextItemId\":12,\"coin\":37}", json);
+        Assert.EndsWith(",\"nextItemId\":12,\"coin\":37,\"fightCount\":0}", json);
         Assert.Contains("\"rallied\":[],\"activeSet\":\"B\"}", json);
     }
 
@@ -95,7 +96,7 @@ public class ItemPersistenceTests
         var loaded = Snapshot.Load(json);
 
         Assert.Empty(loaded.Items);
-        Assert.Contains(",\"items\":[],\"nextItemId\":1,\"coin\":0}", json);
+        Assert.Contains(",\"items\":[],\"nextItemId\":1,\"coin\":0,\"fightCount\":0}", json);
         Assert.Equal(json, Snapshot.Save(loaded));
         Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
     }
@@ -233,7 +234,7 @@ public class ItemPersistenceTests
             "activeSet unknown" => ReplaceFirst(json, "\"activeSet\":\"A\"", "\"activeSet\":\"C\""),
             "item field missing" => ReplaceFirst(json, ",\"everHeld\":true", string.Empty),
             "item null" => json.Replace("\"items\":[{", "\"items\":[null,{"),
-            "location kind unknown" => json.Replace("\"kind\":\"belt\"", "\"kind\":\"ground\""),
+            "location kind unknown" => json.Replace("\"kind\":\"belt\"", "\"kind\":\"floor\""),
             "location kind missing" => json.Replace("{\"kind\":\"belt\",", "{"),
             "belt with set" => json.Replace("{\"kind\":\"belt\",\"unit\":1,\"index\":0}", "{\"kind\":\"belt\",\"unit\":1,\"set\":\"A\",\"index\":0}"),
             "pack without index" => json.Replace("{\"kind\":\"pack\",\"unit\":1,\"index\":0}", "{\"kind\":\"pack\",\"unit\":1}"),
@@ -259,10 +260,154 @@ public class ItemPersistenceTests
     public void A_v13_save_is_refused()
     {
         var json = Snapshot.Save(Scene());
-        Assert.StartsWith("{\"version\":14,", json);
+        Assert.StartsWith("{\"version\":15,", json);
 
-        var v13 = json.Replace("{\"version\":14,", "{\"version\":13,");
+        var v13 = json.Replace("{\"version\":15,", "{\"version\":13,");
 
         Assert.Equal(13, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v13)).Found);
+    }
+
+    // --- M1-15b Task 3 (plan call 3; save version 15): ground, claimed and carried items, and the fight count ---
+
+    // The scene on a two-row map, two fights in: an out-of-combat ground item (fight 0) and one from fight 2 on (3,1),
+    // an item P2 claimed in fight 1, and one E3 carries.
+    private static GameState CombatScene()
+    {
+        var s = Scene();
+        return s with
+        {
+            Map = GridMap.Parse("....", "...."),
+            Items =
+            [
+                .. s.Items,
+                Item(10, ItemFixtures.Handaxe, new GroundSpot(new GridPos(3, 1), 0)),
+                Item(11, ItemFixtures.HealingPotion, new GroundSpot(new GridPos(3, 1), 2), stackMax: 3, spent: 2),
+                Item(12, ItemFixtures.Longsword, new ClaimedBy(P2, 1), channel: ItemChannel.Carried, floor: 1),
+                Item(13, ItemFixtures.Dagger, new CarriedBy(E3), everHeld: false, channel: ItemChannel.Carried, floor: 1),
+            ],
+            NextItemId = 14,
+            FightCount = 2,
+        };
+    }
+
+    [Fact]
+    public void Ground_claimed_and_carried_items_round_trip()
+    {
+        var s = CombatScene();
+
+        var json = Snapshot.Save(s);
+        var loaded = Snapshot.Load(json);
+
+        Assert.True(s.Items.SequenceEqual(loaded.Items));
+        Assert.Equal(2, loaded.FightCount);
+        Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
+        Assert.Equal(json, Snapshot.Save(loaded));
+
+        // Each new kind writes only the fields it uses; an out-of-combat ground item writes fight id 0.
+        Assert.StartsWith("{\"version\":15,", json);
+        Assert.Contains("{\"id\":10,\"record\":\"item.test.handaxe\",\"location\":{\"kind\":\"ground\",\"x\":3,\"y\":1,\"fightId\":0},", json);
+        Assert.Contains("\"location\":{\"kind\":\"ground\",\"x\":3,\"y\":1,\"fightId\":2}", json);
+        Assert.Contains("\"location\":{\"kind\":\"claimed\",\"unit\":2,\"fightId\":1}", json);
+        Assert.Contains("\"location\":{\"kind\":\"carried\",\"unit\":3}", json);
+        Assert.EndsWith(",\"nextItemId\":14,\"coin\":37,\"fightCount\":2}", json);
+    }
+
+    [Fact]
+    public void FightCount_round_trips_and_reaches_the_digest()
+    {
+        var s = CombatScene();
+        var changed = s with { FightCount = 3 };
+
+        Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(changed));
+
+        var loaded = Snapshot.Load(Snapshot.Save(changed));
+        Assert.Equal(3, loaded.FightCount);
+        Assert.Equal(StateDigest.Of(changed), StateDigest.Of(loaded));
+    }
+
+    [Theory]
+    [InlineData("ground x")]
+    [InlineData("ground y")]
+    [InlineData("ground fightId")]
+    [InlineData("claimed fightId")]
+    [InlineData("carried unit")]
+    [InlineData("kind ground to claimed")]
+    public void Location_fields_reach_the_digest(string field)
+    {
+        // A fourth unit, an enemy E4, gives the carried item another holder.
+        var s = CombatScene() is var scene && field == "carried unit"
+            ? scene with { Units = scene.Units.Add(new Unit(new UnitId(4), new(3, 0), Faction.Enemy, [], Fixtures.EnemyStats, 12)) }
+            : scene;
+        var changed = field switch
+        {
+            "ground x" => WithItem(s, 10, i => i with { Location = new GroundSpot(new GridPos(2, 1), 0) }),
+            "ground y" => WithItem(s, 10, i => i with { Location = new GroundSpot(new GridPos(3, 0), 0) }),
+            "ground fightId" => WithItem(s, 10, i => i with { Location = new GroundSpot(new GridPos(3, 1), 1) }),
+            "claimed fightId" => WithItem(s, 12, i => i with { Location = new ClaimedBy(P2, 2) }),
+            "carried unit" => WithItem(s, 13, i => i with { Location = new CarriedBy(new UnitId(4)) }),
+            "kind ground to claimed" => WithItem(s, 11, i => i with { Location = new ClaimedBy(P1, 2) }),
+            _ => throw new ArgumentException(field, nameof(field)),
+        };
+
+        Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(changed));
+
+        // The variant is a legal state, so the save carries the field too.
+        var loaded = Snapshot.Load(Snapshot.Save(changed));
+        Assert.Equal(StateDigest.Of(changed), StateDigest.Of(loaded));
+        Assert.True(changed.Items.SequenceEqual(loaded.Items));
+    }
+
+    [Theory]
+    [InlineData("ground without x")]
+    [InlineData("ground with unit")]
+    [InlineData("claimed without fightId")]
+    [InlineData("carried with fightId")]
+    [InlineData("pack with x")]
+    [InlineData("belt with fightId")]
+    [InlineData("unknown kind")]
+    public void LocationDto_refusals(string name)
+    {
+        var json = Snapshot.Save(CombatScene());
+        const string Ground = "{\"kind\":\"ground\",\"x\":3,\"y\":1,\"fightId\":0}";
+        const string Claimed = "{\"kind\":\"claimed\",\"unit\":2,\"fightId\":1}";
+        const string Carried = "{\"kind\":\"carried\",\"unit\":3}";
+        const string Pack = "{\"kind\":\"pack\",\"unit\":1,\"index\":0}";
+        const string Belt = "{\"kind\":\"belt\",\"unit\":1,\"index\":0}";
+        string bad = name switch
+        {
+            "ground without x" => ReplaceFirst(json, Ground, "{\"kind\":\"ground\",\"y\":1,\"fightId\":0}"),
+            "ground with unit" => ReplaceFirst(json, Ground, "{\"kind\":\"ground\",\"unit\":1,\"x\":3,\"y\":1,\"fightId\":0}"),
+            "claimed without fightId" => ReplaceFirst(json, Claimed, "{\"kind\":\"claimed\",\"unit\":2}"),
+            "carried with fightId" => ReplaceFirst(json, Carried, "{\"kind\":\"carried\",\"unit\":3,\"fightId\":1}"),
+            "pack with x" => ReplaceFirst(json, Pack, "{\"kind\":\"pack\",\"unit\":1,\"index\":0,\"x\":0}"),
+            "belt with fightId" => ReplaceFirst(json, Belt, "{\"kind\":\"belt\",\"unit\":1,\"index\":0,\"fightId\":0}"),
+            "unknown kind" => ReplaceFirst(json, Carried, "{\"kind\":\"stash\",\"unit\":3}"),
+            _ => throw new ArgumentException(name, nameof(name)),
+        };
+
+        Assert.NotEqual(json, bad);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(bad));
+    }
+
+    [Fact]
+    public void A_save_without_fightCount_is_a_format_error()
+    {
+        var json = Snapshot.Save(CombatScene());
+
+        var bad = json.Replace(",\"fightCount\":2", string.Empty);
+
+        Assert.NotEqual(json, bad);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(bad));
+    }
+
+    [Fact]
+    public void A_version_14_save_is_refused()
+    {
+        var json = Snapshot.Save(Scene());
+        Assert.StartsWith("{\"version\":15,", json);
+
+        var v14 = json.Replace("{\"version\":15,", "{\"version\":14,");
+
+        Assert.Equal(14, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v14)).Found);
     }
 }

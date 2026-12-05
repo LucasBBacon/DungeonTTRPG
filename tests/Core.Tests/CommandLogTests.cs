@@ -13,7 +13,7 @@ public class CommandLogTests
     private static readonly UnitId Hero = new(1);
     private static readonly UnitId Ally = new(2);
 
-    private static string Log(string command) => "{\"version\":14,\"seed\":7,\"commands\":[" + command + "]}";
+    private static string Log(string command) => "{\"version\":15,\"seed\":7,\"commands\":[" + command + "]}";
 
     [Fact]
     public void A_moveItem_command_round_trips()
