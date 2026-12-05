@@ -15,11 +15,14 @@ internal static class InventoryAssert
     /// the capacity rule: one location per instance and no shared slot (<see cref="GameState.CheckItems"/>);
     /// <c>0 ≤ spent &lt; stackMax</c>; every belt holds only beltable items and no index at or past <c>beltSlotsMax</c>;
     /// every weapon set passes <see cref="Inventory.CheckSet"/>; for each pack and belt, if it was over capacity before
-    /// the step its used count does not grow, and if it was not over before it is not over after; no armour-slot item
-    /// moved (the armour slots hold the same items before and after); and every key is in <see cref="PartyKeys"/>, on the
-    /// ground or carried, never in another party place (M1-15b plan call 8).
+    /// the step its used count does not grow, and if it was not over before it is not over after; every key is in
+    /// <see cref="PartyKeys"/>, on the ground or carried, never in another party place; and, from M1-15b plan call 8, no
+    /// armour-slot item moved, in combat no pack's contents changed unless <paramref name="retrieve"/> (the step is a
+    /// Retrieve, the one in-combat command that takes from a pack; ITEMS 7.2), and no item went to the ground but by a
+    /// death drop (<see cref="DeathDropped"/>), which is the one legal way for armour and a pack's items to leave in
+    /// combat. Every fight id is within its bounds through <see cref="GameState.CheckItems"/>.
     /// </summary>
-    public static void Holds(RulesContext rules, GameState before, GameState after)
+    public static void Holds(RulesContext rules, GameState before, GameState after, bool retrieve = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(before);
@@ -82,8 +85,39 @@ internal static class InventoryAssert
                 Inventory.BeltUsed(after, unit.Id));
         }
 
-        Assert.Equal(Armour(before), Armour(after));
+        // Nothing reaches the ground but a death drop.
+        foreach (var item in after.Items)
+        {
+            if (Inventory.Find(before, item.Id) is { } was && was.Location != item.Location && item.Location is GroundSpot)
+            {
+                Assert.True(
+                    DeathDropped(before, after, was, item),
+                    $"Item {item.Id} went from {was.Location} to {item.Location}, which is not a death drop.");
+            }
+        }
+
+        Assert.Equal(Kept(before, after, Armour), Armour(after));
+        if (before.CombatActive && !retrieve)
+        {
+            Assert.Equal(Kept(before, after, Packs), Packs(after));
+        }
     }
+
+    /// <summary>
+    /// Whether <paramref name="was"/> (an item of <paramref name="before"/>) left by a death drop, as <paramref name="now"/>
+    /// in <paramref name="after"/> (M1-15b plan call 8): its holder before is absent from <paramref name="after"/>, and it is
+    /// now on the ground with the fight id of <paramref name="before"/>'s fight, or 0 out of combat.
+    /// </summary>
+    public static bool DeathDropped(GameState before, GameState after, ItemInstance was, ItemInstance now) =>
+        was.Location.Holder is { } holder
+        && after.FindUnit(holder) is null
+        && now.Location is GroundSpot spot
+        && spot.FightId == (before.CombatActive ? before.FightCount : 0);
+
+    // The entries of view(before) whose items did not leave by a death drop: what view(after) must equal.
+    private static (int Id, ItemLocation Where, int Spent)[] Kept(
+        GameState before, GameState after, Func<GameState, (int Id, ItemLocation Where, int Spent)[]> view) =>
+        [.. view(before).Where(e => !(Inventory.Find(after, e.Id) is { } now && DeathDropped(before, after, Inventory.Find(before, e.Id)!, now)))];
 
     // Over capacity only from a capacity loss (ITEMS 5.4): an over place never grows, and a step never takes a place over.
     private static void Room(string place, bool overBefore, int usedBefore, bool overAfter, int usedAfter)
@@ -98,9 +132,13 @@ internal static class InventoryAssert
         }
     }
 
-    // The armour slots' items, by id: (id, holder).
-    private static (int Id, int Unit)[] Armour(GameState s) =>
-        [.. s.Items.Where(i => i.Location is ArmourSlot).Select(i => (i.Id, ((ArmourSlot)i.Location).Unit.Value))];
+    // The armour slots' items, by id: (id, slot, spent).
+    private static (int Id, ItemLocation Where, int Spent)[] Armour(GameState s) =>
+        [.. s.Items.Where(i => i.Location is ArmourSlot).Select(i => (i.Id, i.Location, i.Spent))];
+
+    // Every pack's items, by id: (id, slot, spent). A change of id, slot or spent doses is a change of contents.
+    private static (int Id, ItemLocation Where, int Spent)[] Packs(GameState s) =>
+        [.. s.Items.Where(i => i.Location is PackSlot).Select(i => (i.Id, i.Location, i.Spent))];
 
     private static ItemDefinition Record(RulesContext rules, ItemInstance item) =>
         rules.FindItem(item.Record) ?? throw new InvalidOperationException($"Item {item.Id} has the unknown record \"{item.Record}\".");

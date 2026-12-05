@@ -182,6 +182,14 @@ public partial class GameController : Node3D
                 return false;   // M1-14b's opportunity-attack marker; the demo has no monsters, so no OA can reach it yet
             case MoveDenied:
                 return false;   // the hero waited a tick where it stands; nothing to animate
+            case ItemCreated:
+            case ItemMoved:
+            case ItemMerged:
+            case CoinChanged:
+            case ItemDropped:
+            case ItemClaimed:
+            case WeaponSetsSwapped:
+                return false;   // the inventory and loot UI is M1-25's and M1-37's; the demo shows no items yet
             default:
                 GD.PushWarning($"No display for event {e}");
                 return false;

@@ -133,8 +133,8 @@ public class DeathDropTests
         Assert.Equal(PartyKeys.Instance, At(next, 6));
         Assert.Equal(2, Inventory.Find(next, 3)!.Count);
 
-        // Not InventoryAssert.Holds: its no-armour-moved check is a per-command rule, and a death drops the armour.
-        GameState.CheckItems(next);
+        // A death drop is the one legal way for armour and a pack's items to leave in combat (plan call 8).
+        InventoryAssert.Holds(Rules, s, next);
 
         // The state saves and loads.
         var loaded = Snapshot.Load(Snapshot.Save(next));
