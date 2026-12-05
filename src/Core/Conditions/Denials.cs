@@ -278,6 +278,39 @@ public static partial class Conditions
         return false;
     }
 
+    /// <summary>
+    /// Frightened's O4 rule (M1-14b plan call 4; owner ruling 4, D-24): true when <paramref name="mover"/> holds a condition
+    /// instance whose record is flagged <see cref="ConditionFlags.FearMovement"/> (not suppressed in its modifiers) and
+    /// whose source is a present unit the mover, where it stands, can see (<see cref="Sight.CanSee"/>). Its own movement
+    /// then provokes no opportunity attack from anyone. As <see cref="StepTowardFear"/>, without the distance test; a gone
+    /// or environment source exempts nothing, and an unknown mover is not exempt.
+    /// </summary>
+    internal static bool FearExempt(RulesContext rules, GameState s, UnitId mover)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(mover) is not { } unit)
+        {
+            return false;
+        }
+
+        foreach (var e in s.Effects)
+        {
+            if (e.Holder != mover || e.Condition is null || rules.FindCondition(e.EffectId) is not { Flags.FearMovement: true }
+                || e.Source.Unit is not { } from || s.FindUnit(from) is not { } source)
+            {
+                continue;
+            }
+
+            if (Sight.CanSee(s.Map, unit.Pos, source.Pos) && !Relations.Suppressed(rules, s, e, SuppressPart.Modifiers))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // Plan call 6, in step 9's after-insert before onApply: when the application made its target incapacitated (it was
     // not before the insert, `before`, and is now), the target's Hidden and Dodging and every Grappled whose source is the
     // target end, in seq order, with Ended (Grappling follows through the link). A refresh is not a gain.

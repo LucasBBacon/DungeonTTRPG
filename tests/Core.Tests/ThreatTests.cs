@@ -1,0 +1,314 @@
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Conditions;
+using Dungeon.Core.Content;
+using Dungeon.Core.Effects;
+using Dungeon.Sim.Tools;
+using Xunit;
+using static Dungeon.Core.Tests.Fixtures;
+
+namespace Dungeon.Core.Tests;
+
+// The class shares its name with its namespace, so name it explicitly inside this namespace.
+using Conditions = Dungeon.Core.Conditions.Conditions;
+
+/// <summary>
+/// M1-14b Task 3 (plan calls 3 and 4; W 8, owner rulings 4 and Q1): the threatened zone at reach 1, the O4 reader
+/// <see cref="Conditions.FearExempt"/> and the pure provoker query <see cref="Queries.Provokers"/>. Every unit holds the
+/// fixture opportunity attack unless a test says otherwise; the mover is P1, at (2,2), on its turn.
+/// </summary>
+public class ThreatTests
+{
+    private static readonly UnitId P1 = new(1);
+    private static readonly UnitId P2 = new(2);
+    private static readonly UnitId E3 = new(3);
+    private static readonly UnitId E4 = new(4);
+    private static readonly UnitId E5 = new(5);
+
+    private static readonly RulesContext R = AbilityFixtures.OpportunityRules;
+
+    private const string Oa = AbilityFixtures.OpportunityAttack;
+
+    private static readonly GridMap Open = GridMap.Parse(".......", ".......", ".......", ".......", ".......");
+
+    private static GridPos P(int x, int y) => new(x, y);
+
+    private static Unit Hero(int id, int x, int y) => U(id, x, y) with { Abilities = [Oa] };
+
+    private static Unit Foe(int id, int x, int y) =>
+        new(new UnitId(id), P(x, y), Faction.Enemy, [], EnemyStats, 12) { Abilities = [Oa] };
+
+    // The units in a fight in id order, P1's turn.
+    private static GameState Fight(GridMap map, params Unit[] units)
+    {
+        var s = GameState.Create(map, [.. units], 7, hero: P1);
+        return s with { Combat = new CombatState([.. s.Units.Select(u => u.Id)], 0, 1), Step = ClockStep.Act, Phase = 5 };
+    }
+
+    private static GameState Fight(params Unit[] units) => Fight(Open, units);
+
+    private static GameState Edit(GameState s, UnitId unit, Func<Unit, Unit> edit)
+    {
+        var u = s.FindUnit(unit)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(u), edit(u)) };
+    }
+
+    private static GameState Insert(GameState s, string id, UnitId holder, UnitId? source, RulesContext? rules = null) =>
+        Conditions.Insert(rules ?? R, s, id, holder, new EffectSource(source), ConditionInsert.None).Next;
+
+    // As an array, so Assert.Equal compares the elements.
+    private static UnitId[] Provokers(GameState s, Direction dir, bool drag = false, RulesContext? rules = null) =>
+        Queries.Provokers(rules ?? R, s, P1, dir, drag).ToArray();
+
+    // --- The zone (W 8; plan call 3) ---
+
+    [Fact]
+    public void Leaving_an_adjacent_hostile_provokes_it()
+    {
+        var s = Fight(Hero(1, 2, 2), Foe(3, 3, 2));
+        Assert.Equal([E3], Provokers(s, Direction.W));
+        Assert.Equal([E3], Provokers(s, Direction.NW));
+        Assert.Equal([E3], Provokers(s, Direction.SW));
+        Assert.True(Threat.InZone(s, s.FindUnit(E3)!, P(2, 2)));
+        Assert.False(Threat.InZone(s, s.FindUnit(E3)!, P(1, 2)));
+
+        // A unit's own square is not in its zone (distance 1 up to the reach).
+        Assert.False(Threat.InZone(s, s.FindUnit(E3)!, P(3, 2)));
+    }
+
+    [Fact]
+    public void Entering_does_not()
+    {
+        var s = Fight(Hero(1, 1, 2), Foe(3, 3, 2));
+        Assert.Empty(Provokers(s, Direction.E));
+        Assert.Empty(Provokers(s, Direction.NE));
+    }
+
+    [Fact]
+    public void An_orbiting_step_that_stays_adjacent_does_not()
+    {
+        var s = Fight(Hero(1, 2, 2), Foe(3, 3, 2));
+        Assert.Empty(Provokers(s, Direction.N));
+        Assert.Empty(Provokers(s, Direction.S));
+        Assert.Empty(Provokers(s, Direction.NE));
+    }
+
+    [Fact]
+    public void Orbiting_past_a_wall_corner_stays_in_the_zone()
+    {
+        // H (E3) at (2,2) with a wall at (1,2): the mover steps from (1,1) to (2,1), both adjacent to H and seen (one wall
+        // alone is no crack). At reach 1 a distance-1 square next to an in-zone square is always seen (plan call 3).
+        var map = GridMap.Parse(".......", ".......", ".#.....", ".......", ".......");
+        var s = Fight(map, Hero(1, 1, 1), Foe(3, 2, 2));
+        Assert.True(Sight.CanSee(map, P(2, 2), P(1, 1)));
+        Assert.True(Sight.CanSee(map, P(2, 2), P(2, 1)));
+        Assert.Empty(Provokers(s, Direction.E));
+
+        // Stepping away past the same corner does provoke.
+        Assert.Equal([E3], Provokers(s, Direction.N));
+    }
+
+    [Fact]
+    public void An_unseen_from_square_is_not_in_the_zone()
+    {
+        // H (E3) at (0,0), walls at (1,0) and (0,1): the diagonal (1,1) is sealed, so the mover there is not in H's zone.
+        var map = GridMap.Parse(".#.....", "#......", ".......", ".......", ".......");
+        var s = Fight(map, Hero(1, 1, 1), Foe(3, 0, 0));
+        Assert.False(Sight.CanSee(map, P(0, 0), P(1, 1)));
+        Assert.False(Threat.InZone(s, s.FindUnit(E3)!, P(1, 1)));
+        Assert.Empty(Provokers(s, Direction.E));
+
+        // Without the walls the same step provokes.
+        Assert.Equal([E3], Provokers(Fight(Hero(1, 1, 1), Foe(3, 0, 0)), Direction.E));
+    }
+
+    // --- Who can provoke (plan call 3) ---
+
+    [Fact]
+    public void Allies_units_without_the_record_and_dead_units_never_provoke()
+    {
+        // Mover (2,2) steps W to (1,2), leaving (3,1), (3,2) and (3,3): an ally with the OA, a foe holding every fixture
+        // ability but no leaveZone record (a ward is not an OA), and a dead foe with the OA.
+        var s = Fight(
+            Hero(1, 2, 2),
+            Hero(2, 3, 1),
+            Foe(3, 3, 2) with { Abilities = AbilityFixtures.AllIds },
+            Foe(4, 3, 3) with { Hp = 0 });
+        Assert.Empty(Provokers(s, Direction.W));
+
+        // The same foes with the record and alive do provoke.
+        var armed = Edit(Edit(s, E3, u => u with { Abilities = [Oa] }), E4, u => u with { Hp = 12 });
+        Assert.Equal([E3, E4], Provokers(armed, Direction.W));
+    }
+
+    [Theory]
+    [InlineData(Catalogue.Dazed)]
+    [InlineData(Catalogue.Stunned)]
+    [InlineData(Catalogue.Surprised)]
+    public void A_noReaction_holder_never_provokes(string condition)
+    {
+        var s = Fight(Hero(1, 2, 2), Foe(3, 3, 2), Foe(4, 3, 3));
+        var denied = Insert(s, condition, E3, P1);
+        Assert.True(Conditions.HasFlag(R, denied, E3, Conditions.NoReactionFlag));
+        Assert.Equal([E4], Provokers(denied, Direction.W));
+    }
+
+    [Fact]
+    public void A_holder_whose_reaction_is_used_never_provokes()
+    {
+        var s = Fight(Hero(1, 2, 2), Foe(3, 3, 2), Foe(4, 3, 3));
+        var used = Edit(s, E3, u => u with { Budget = u.Budget with { ReactionUsed = true } });
+        Assert.Equal([E4], Provokers(used, Direction.W));
+    }
+
+    [Fact]
+    public void A_holder_whose_only_OA_is_whilePoolAtLeastHalf_with_an_empty_pool_is_still_a_provoker()
+    {
+        // A pool OA at whilePoolAtLeastHalf, its camp pool (3) down to 1: below half, so the policy would not fire, but
+        // the pool is still spendable, so the reaction is legal. The query reads no policy.
+        const string poolOa = "test.oa_pool";
+        var record = AbilityFixtures.Opportunity(poolOa, ReactionMode.WhilePoolAtLeastHalf) with
+        {
+            Pool = new PoolUse(AbilityFixtures.CampPool, 1),
+        };
+        var rules = RulesContext.Create(
+            ContentLoader.Load(ContentDirectory.Read(Path.Combine(RepoRoot.Find(), "content"))),
+            pools: AbilityFixtures.PoolTable,
+            abilities: [.. AbilityFixtures.Definitions, .. AbilityFixtures.Wards, AbilityFixtures.Opportunity(), record]);
+        var s = Fight(Hero(1, 2, 2), Foe(3, 3, 2) with { Abilities = [poolOa], Spent = [new PoolSpend(AbilityFixtures.CampPool, 2)] });
+
+        var holder = s.FindUnit(E3)!;
+        var ability = rules.FindAbility(poolOa)!;
+        Assert.False(Reactions.PoolAtLeastHalf(rules, s, holder, ability));
+        Assert.True(Reactions.Legal(rules, s, holder, ability));
+        Assert.Equal([E3], Provokers(s, Direction.W, rules: rules));
+
+        // Spent out, the pool is not spendable: no legal OA.
+        var empty = Edit(s, E3, u => u with { Spent = [new PoolSpend(AbilityFixtures.CampPool, 3)] });
+        Assert.Empty(Provokers(empty, Direction.W, rules: rules));
+    }
+
+    // --- Exempt movers (plan call 3) ---
+
+    [Fact]
+    public void A_Hidden_mover_provokes_nobody()
+    {
+        var s = Fight(Hero(1, 2, 2), Foe(3, 3, 2), Foe(4, 3, 3));
+        Assert.Equal([E3, E4], Provokers(s, Direction.W));
+        Assert.Empty(Provokers(Insert(s, Catalogue.Hidden, P1, P1), Direction.W));
+    }
+
+    [Fact]
+    public void A_Disengaged_mover_provokes_nobody()
+    {
+        var s = Fight(Hero(1, 2, 2), Foe(3, 3, 2), Foe(4, 3, 3));
+        Assert.Empty(Provokers(Edit(s, P1, u => u with { Budget = u.Budget with { Disengaged = true } }), Direction.W));
+    }
+
+    // --- O4 (plan call 4; owner ruling 4, D-24) ---
+
+    [Fact]
+    public void O4_a_Frightened_mover_with_its_source_in_sight_provokes_nobody()
+    {
+        // P1 (2,2) frightened by E3 (3,2), which it sees; E4 (3,3) is a third hostile. Neither provokes.
+        var s = Insert(Fight(Hero(1, 2, 2), Foe(3, 3, 2), Foe(4, 3, 3)), Catalogue.Frightened, P1, E3);
+        Assert.True(Conditions.FearExempt(R, s, P1));
+        Assert.Empty(Provokers(s, Direction.W));
+
+        // A distant source in sight exempts as well: O4 has no distance test.
+        var far = Insert(Fight(Hero(1, 2, 2), Foe(3, 3, 2), Foe(5, 6, 4)), Catalogue.Frightened, P1, E5);
+        Assert.True(Conditions.FearExempt(R, far, P1));
+        Assert.Empty(Provokers(far, Direction.W));
+    }
+
+    [Fact]
+    public void O4_with_the_source_out_of_sight_suppressed_or_gone_the_mover_provokes()
+    {
+        // Out of sight: E5 (6,2) behind a wall column at x = 4.
+        var walled = GridMap.Parse("....#..", "....#..", "....#..", "....#..", "....#..");
+        var unseen = Insert(Fight(walled, Hero(1, 2, 2), Foe(3, 3, 2), Foe(5, 6, 2)), Catalogue.Frightened, P1, E5);
+        Assert.False(Conditions.FearExempt(R, unseen, P1));
+        Assert.Equal([E3], Provokers(unseen, Direction.W));
+
+        // Gone: the source is no longer in the state.
+        var scared = Insert(Fight(Hero(1, 2, 2), Foe(3, 3, 2), Foe(5, 6, 2)), Catalogue.Frightened, P1, E5);
+        Assert.True(Conditions.FearExempt(R, scared, P1));
+        var gone = scared with { Units = scared.Units.RemoveAll(u => u.Id == E5) };
+        Assert.False(Conditions.FearExempt(R, gone, P1));
+        Assert.Equal([E3], Provokers(gone, Direction.W));
+
+        // An environment source exempts nothing.
+        var environment = Insert(Fight(Hero(1, 2, 2), Foe(3, 3, 2)), Catalogue.Frightened, P1, null);
+        Assert.False(Conditions.FearExempt(R, environment, P1));
+        Assert.Equal([E3], Provokers(environment, Direction.W));
+
+        // Suppressed: the denial fixtures' fear (fearMovement), under Stone (suppress all), on the mover.
+        var rules = DenialFixtures.Create([], [.. ConditionFixtures.Records, .. DenialFixtures.Extra], AbilityFixtures.Opportunity());
+        var feared = Insert(Fight(Hero(1, 2, 2), Foe(3, 3, 2), Foe(5, 6, 2)), DenialFixtures.Fear, P1, E5, rules);
+        Assert.True(Conditions.FearExempt(rules, feared, P1));
+        Assert.Empty(Provokers(feared, Direction.W, rules: rules));
+        var stoned = Insert(feared, ConditionFixtures.Stone, P1, E5, rules);
+        Assert.True(Relations.Suppressed(rules, stoned, stoned.Effects.Single(e => e.EffectId == DenialFixtures.Fear), SuppressPart.Modifiers));
+        Assert.False(Conditions.FearExempt(rules, stoned, P1));
+        Assert.Equal([E3], Provokers(stoned, Direction.W, rules: rules));
+    }
+
+    [Fact]
+    public void A_Frightened_holder_still_provokes()
+    {
+        // E3 frightened by P1, its source in sight: O4 exempts a frightened mover, not a frightened holder.
+        var s = Insert(Fight(Hero(1, 2, 2), Foe(3, 3, 2)), Catalogue.Frightened, E3, P1);
+        Assert.True(Conditions.FearExempt(R, s, E3));
+        Assert.Equal([E3], Provokers(s, Direction.W));
+    }
+
+    // --- The drag (owner Q1) ---
+
+    // P1 (2,2) grapples E3 (3,2); E4 (3,3) is another hostile.
+    private static GameState Holding()
+    {
+        var s = Fight(Hero(1, 2, 2), Foe(3, 3, 2), Foe(4, 3, 3));
+        var (_, next, outcome, _) = Conditions.Run(
+            R, s, new ConditionApplication(Catalogue.Grappled, E3, new EffectSource(P1), ConditionEntry.SkillAction));
+        Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+        return next;
+    }
+
+    [Fact]
+    public void A_drag_step_does_not_provoke_the_dragged_unit_but_does_provoke_other_hostiles()
+    {
+        var s = Holding();
+        Assert.Equal(E3, ForcedMovement.Dragged(s, P1)!.Id);
+        Assert.Equal([E4], Provokers(s, Direction.W, drag: true));
+    }
+
+    [Fact]
+    public void A_plain_step_away_from_the_unit_it_holds_provokes_it()
+    {
+        Assert.Equal([E3, E4], Provokers(Holding(), Direction.W));
+
+        // A drag flag with nothing held excludes no one.
+        var s = Fight(Hero(1, 2, 2), Foe(3, 3, 2), Foe(4, 3, 3));
+        Assert.Equal([E3, E4], Provokers(s, Direction.W, drag: true));
+    }
+
+    // --- Determinism ---
+
+    [Fact]
+    public void Provokers_are_in_unit_id_order_and_the_query_draws_nothing()
+    {
+        // Given out of id order; all three are left by the step W.
+        var s = Fight(Foe(5, 3, 1), Hero(1, 2, 2), Foe(4, 3, 3), Foe(3, 3, 2));
+        var rng = s.Rng;
+        var units = s.Units;
+        var effects = s.Effects;
+        var digest = Dungeon.Core.StateDigest.Of(s);
+
+        Assert.Equal([E3, E4, E5], Provokers(s, Direction.W));
+
+        Assert.Same(rng, s.Rng);
+        Assert.Equal(units, s.Units);
+        Assert.Equal(effects, s.Effects);
+        Assert.Equal(digest, Dungeon.Core.StateDigest.Of(s));
+    }
+}
