@@ -826,7 +826,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   7.5), the derived ability choice, Exploit and `turnId`, ranged in
   melee, thrown, Loading, Strained disadvantage, training, improvised,
   unarmed and haft attacks, own-turn reach, `minReach` and reach over
-  units, the attacks-per-action counter. Done-when share: tests 1, 2, 4,
+  units, the attacks-per-action counter. Done-when share: tests 1, 2, 3
+  (its "Exploit by band, once per turn" half, where Exploit ships), 4,
   8 (reach over units, for own-turn attacks), 9, 10, 11, 22, 23 (its
   Exploit half), 27, the runtime halves of 12, 13, 15, 16
   and 25; box 3 for the attack itself.
@@ -837,8 +838,10 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
 - **M1-16d, threat and reactions:** per-holder reach and threat, the
   opportunity-attack weapon choice, Receive, the Parry window, Push on
   reactions with the segment end, the move frame. Done-when share: tests
-  3 and 31 (weapon reactions arrive here; critique A7), 7; the W 21.2
+  3 (its "on reactions" half) and 31 (its "turn ids across reactions"
+  half), as weapon reactions arrive here (critique A7), 7; the W 21.2
   replay tests; box 3 for reach on opportunity attacks and Receive.
+  Test 31's "shared minion slot" half goes to M1-22 (carried there).
 - Test 20 (the shift path) is covered by M1-13b's `ForcedPlanTests.cs:198,
   240, 252, 272`. Tests 6 (Topple and the rider save slot; riders are
   M2), 17 (Notched, Later) and 30 (the staff) are M2 or Later (carried
@@ -866,7 +869,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     machinery (critique B6);
   - the derived ability choice;
   - the min-1-per-part question (critique C1);
-  - Exploit and `turnId`;
+  - Exploit and `turnId`, with W 21.2 test 3's "Exploit by band, once
+    per turn" half;
   - ranged in melee, thrown, Loading;
   - Strained disadvantage;
   - unit training and proficiency (Q7; critique C7), and the W 10.1
@@ -921,7 +925,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     exception that goes with the Parry window (critique B8);
   - W 9.5 settles Q4's launcher case; unarmed threat is an amendment
     (critique D3);
-  - W 21.2 tests 3 and 31 (critique A7);
+  - W 21.2 test 3's "on reactions" half and test 31's "turn ids across
+    reactions" half (critique A7);
   - Push on reactions with the segment end;
   - the move frame and its hardening;
   - `nonMinion` (critique C10: moving it from M1-22 needs owner
@@ -1175,9 +1180,13 @@ Carried from M1-16a (owner answer 4 of 2026-12-05; see the
 - `selfAdvantage` set for kits with Aim, Lunge or another own advantage
   source (M1-16a plan call 8);
 - the W 21.2 test 10 exceptions with no M1 content (hand-crossbow
-  `pointBlank`, Seeking; Downed, Asleep and Blinded) and the shared
-  minion slot, as named deferrals (to M2 where the content is M2)
-  (critique A7).
+  `pointBlank`, Seeking; Downed, Asleep and Blinded), as named
+  deferrals (to M2 where the content is M2) (critique A7);
+- W 21.2 test 31's "shared minion slot" half: minion slot code lives
+  here (its "turn ids across reactions" half is M1-16d's);
+- README owner question (h): whether the W-17 level 0 waiver covers the
+  verb terms (Cleave or Skewer second target, Graze) or only the bare
+  die, as built in `MonsterWeapons.InBand`.
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.

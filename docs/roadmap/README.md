@@ -912,8 +912,8 @@ Owner questions:
 - (d) For the conditions owner: CO 18.4 and CO:2088-2092 still word Topple as automatic; ruling 7 makes it optional.
 - (e) Drop W 6.4 from M1-16's Implements list (RM:750)? No M1 code reads it (critique A5). W 6.4 is not amended.
 - (f) C9: how do W 21.2 items naming non-M1 content (Vex, Executioner's Stroke, Notched, Thunderous, Hook, Keep Back,
-  Kiter's Step, Ready Shot, Settled Aim, the staff, the hand crossbow, the shared minion slot) count toward Done-when
-  box 1?
+  Kiter's Step, Ready Shot, Settled Aim, the staff, the hand crossbow) count toward Done-when box 1? (The shared minion
+  slot of test 31 is not non-M1 content: it is a named M1-22 carry.)
 - (g) The M1-15b ruling 4 contradiction (a mid-fight pickup goes to the spare set: ITEMS 7.1 against AB 7.2 and ENM
   15.8) is live once real weapon records ship (code-carries §7).
 - (h) The W-17 level 0 waiver (W 15.1: a level 0 minion "rolls d4 with flat 0 and passes the band"): does it cover
@@ -925,9 +925,9 @@ Owner questions:
 
 Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md#m1-16-weapons-and-attacks): M1-16b,
 M1-16c and M1-16d (the split list in M1-16); M1-17 (Pry and the shield, the shield bash, armour family fields); M1-22
-(rule 6's guard half, rule 7's counting, `defaultMonsterProfile`, the monster rows); M1-37 and M1-39 (the SRD 5.2.1
-statement in the shipped build); D-28 (the property engine); M2 (the stubs' dice, items, verbs and SRD flags, among
-them the staff's Quarterstaff and the sabre's Scimitar citations).
+(rule 6's guard half, rule 7's counting, `defaultMonsterProfile`, the monster rows, test 31's shared minion slot,
+owner question (h)); M1-37 and M1-39 (the SRD 5.2.1 statement in the shipped build); D-28 (the property engine); M2
+(the stubs' dice, items, verbs and SRD flags, among them the staff's Quarterstaff and the sabre's Scimitar citations).
 
 ### CO 20.1 on the M1 data
 
