@@ -655,7 +655,12 @@ I-1, I-5, I-7; W 11.1–11.2; SV-15.
   `ItemDropped`; the holder-death drop; the remaining M1 greyed reasons
   (`NotAdjacent`, `HardRequirement`, `StrengthThreshold` as a warning);
   the full ITEMS 19.2 property tests over every command in and out of
-  combat; the client's quiet event cases.
+  combat; the client's quiet event cases; the fold's combat flag across
+  a stream (`InventoryFold` checks `Transitions.Allows` against
+  `s.CombatActive`, which `ApplyAll` never updates on
+  `CombatStarted`/`CombatEnded`. Once in-combat rows land, either the fold
+  tracks combat or each item event carries the flag, plus a replay test
+  that crosses a combat boundary).
 - Carried from M1-15a to later steps (each listed in that step):
   M1-16 (`light` into `weapon{}`, `IsLight`), M1-17 (armour and shield
   records), M1-18 (`ItemEquipped`, the armour gate, drinking, supply),

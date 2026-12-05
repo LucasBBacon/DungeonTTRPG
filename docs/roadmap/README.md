@@ -560,7 +560,10 @@ Owner rulings of 2026-12-05, plan calls and calls made while building, for the o
   view; M1-15b is the in-combat commands.
 - Ruling 5: the new greyed reason `InCombat` ("Not during combat") carries ITEMS's "not allowed in combat" sense; the
   older `NotInCombat` keeps its AB sense ("Only in combat"). ITEMS 7.1 and 7.3 say `InCombat` now. Built call: the
-  trader line of ITEMS 10.9 ("greyed: `NotInCombat`") had the same sense and was amended to `InCombat` too.
+  trader line of ITEMS 10.9 ("greyed: `NotInCombat`") had the same sense and was amended to `InCombat` too. Owner
+  follow-up (not amended here): CONSUMABLES lines 589 and 1132 and the EVENTS design line 517 ("the ITEMS 10.9
+  NotInCombat precedent") still say `NotInCombat` in the "not allowed in combat" sense; they move to `InCombat` when
+  those systems are built (M1-15b for the consumables).
 - Ruling 6: armour changes out of combat are refused `RestOnly` until M1-18's short rest. The gate is one function,
   `Inventory.ArmourChangeAllowed`, which returns false; M1-18 makes it read the rest.
 - Content (plan call 1): three content kinds, `InventoryKind` (`items/inventory.json`, ITEMS 5.1's M1 keys; any
@@ -604,8 +607,8 @@ Owner rulings of 2026-12-05, plan calls and calls made while building, for the o
   `InCombat`, `InvalidTarget`, `RestOnly`, `NotBeltable`, `WrongHand`/`HandBlocked` (the destination set, then the
   source set), `OverCapacity`, `BeltFull`, `PackFull`.
 - **The over-capacity pack, a deliberate reading (flagged for the owner).** An item in an over-capacity pack (after a
-  capacity loss, ITEMS 5.4) can only move out to an empty place. An exchange from an over-capacity source pack is
-  refused `OverCapacity`, because the occupant would enter that pack, even when the pack's use would not grow (a
+  capacity loss, ITEMS 5.4) can leave by any move except an exchange: to an empty place, into a matching belt stack,
+  or into another unit's pack with room. An exchange from an over-capacity source pack is refused `OverCapacity`, because the occupant would enter that pack, even when the pack's use would not grow (a
   longsword out, a handaxe in). Plan call 6 counts the pack the occupant lands in as a receiving place, and "over
   capacity" is measured before the command. If the intent was "nothing is added beyond what leaves", this needs a
   ruling; it is one condition in `PartyView.CheckRoom` and one test (`PartyViewTests.OverCapacity`).
