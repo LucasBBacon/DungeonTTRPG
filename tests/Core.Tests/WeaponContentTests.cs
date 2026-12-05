@@ -136,7 +136,7 @@ public class WeaponContentTests
     [InlineData("shortbow",       "weapon", "M2",    "simple",  "launcher,bow",       "1d4",     "verb.vex",      false, null,       null)]
     [InlineData("hand_crossbow",  "weapon", "M2",    "martial", "launcher,crossbow",  "1d4",     "verb.lunge",    false, null,       null)]
     [InlineData("heavy_crossbow", "weapon", "M2",    "martial", "launcher,crossbow",  "1d4",     "verb.puncture", true,  null,       null)]
-    [InlineData("staff",          "focus",  "M2",    "simple",  "focus",              "1d4",     null,            false, "any",      "two")]
+    [InlineData("staff",          "focus",  "M2",    "simple",  "focus",              "1d4",     "verb.parry",    false, "any",      "two")]
     [InlineData("orb",            "focus",  "M2",    null,      "focus",              "1d4",     null,            false, "arcane",   "off")]
     [InlineData("rod",            "focus",  "M2",    null,      "focus",              "1d4",     null,            false, "arcane",   "main")]
     [InlineData("tome",           "focus",  "M2",    null,      "focus",              "1d4",     null,            false, "arcane",   "off")]

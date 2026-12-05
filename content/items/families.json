@@ -32,7 +32,7 @@
     {"id": "family.sickle", "category": "weapon", "tags": ["blade"], "wave": "M2", "training": "simple", "verb": "verb.hook", "improvised": {"dice": ["1d4"]}},
     {"id": "family.sling", "category": "weapon", "tags": ["launcher"], "wave": "M1", "training": "simple", "strengthClass": "none", "verb": "verb.push", "improvised": {"dice": ["1d4"]}, "srd": true, "srdSource": "SRD 5.2.1, Weapons table (p. 91): Sling"},
     {"id": "family.spear", "category": "weapon", "tags": ["spear", "thrown"], "wave": "M1", "training": "simple", "strengthClass": "none", "verb": "verb.skewer", "improvised": {"dice": ["1d4"]}, "srd": true, "srdSource": "SRD 5.2.1, Weapons table (p. 91): Spear"},
-    {"id": "family.staff", "category": "focus", "tags": ["focus"], "wave": "M2", "training": "simple", "focus": {"tradition": "any", "hands": "two"}, "improvised": {"dice": ["1d4"]}},
+    {"id": "family.staff", "category": "focus", "tags": ["focus"], "wave": "M2", "training": "simple", "verb": "verb.parry", "focus": {"tradition": "any", "hands": "two"}, "improvised": {"dice": ["1d4"]}},
     {"id": "family.tipstaff", "category": "focus", "tags": ["focus"], "wave": "M2", "focus": {"tradition": "presence", "hands": "off"}, "improvised": {"dice": ["1d4"]}},
     {"id": "family.tome", "category": "focus", "tags": ["focus"], "wave": "M2", "focus": {"tradition": "arcane", "hands": "off"}, "improvised": {"dice": ["1d4"]}},
     {"id": "family.trident", "category": "weapon", "tags": ["spear", "thrown"], "wave": "M2", "training": "martial", "verb": "verb.hook", "improvised": {"dice": ["1d4"]}, "srd": true, "srdSource": "SRD 5.2.1, Weapons table (p. 91): Trident; adapted: one die step lower (9.3, Appendix A)", "adapted": true},
