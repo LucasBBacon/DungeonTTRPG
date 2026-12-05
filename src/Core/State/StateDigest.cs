@@ -4,6 +4,7 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Canonical;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core;
@@ -17,7 +18,9 @@ namespace Dungeon.Core;
 /// (M1-12a plan call 12) as a list in held order. The phase clock, each unit's lost turn starts and each instance's
 /// condition part (M1-12a plan calls 1 and 2, its terms a list in stored order) are written too, as are the floor, each
 /// unit's rank and each condition part's marked-hard mark (M1-12b owner ruling 1). The suspended step (M1-14b plan
-/// call 7) writes its held events as a list in held order, as the suspended use does.
+/// call 7) writes its held events as a list in held order, as the suspended use does. The run's items are a set keyed by
+/// id, each with every instance field and its location (the kind tag, then the fields the kind uses, absent for the
+/// others), followed by the next item id and the coin; each unit writes its active weapon set (M1-15a plan call 3).
 /// Stream keys are derived from the run seed and are not written; a state whose keys disagree with its seed is refused.
 /// </summary>
 public static class StateDigest
@@ -56,11 +59,15 @@ public static class StateDigest
         _ => throw new ArgumentException($"Killing event id {seq} is not positive.", nameof(seq)),
     };
 
+    // Item ids are positive in every state the rules produce; any other is refused rather than wrapped.
+    private static ulong ItemKey(ItemInstance i) =>
+        i.Id > 0 ? (ulong)i.Id : throw new ArgumentException($"Item id {i.Id} is not positive.", nameof(i));
+
     private sealed class StateRecord(GameState s) : ICanonical
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(20);
+            w.BeginRecord(23);
             w.UInt64(0, s.RunSeed);
             w.List(1, s.Map.ToRows(), (e, row) => e.String(0, row));
             w.SetByKey(2, s.Units, u => IdKey(u.Id), (e, u) => e.Record(0, new UnitRecord(u)));
@@ -81,6 +88,9 @@ public static class StateDigest
             w.Enum(17, s.Step);
             w.Int32(18, s.Floor);
             w.OptionalRecord(19, s.Moving is null ? null : new MoveFrameRecord(s.Moving));
+            w.SetByKey(20, s.Items, ItemKey, (e, item) => e.Record(0, new ItemRecord(item)));
+            w.Int32(21, s.NextItemId);
+            w.Int32(22, s.Coin);
             w.EndRecord();
         }
     }
@@ -89,7 +99,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(17);
+            w.BeginRecord(18);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -107,8 +117,56 @@ public static class StateDigest
             w.Enum(14, u.Size);
             w.List(15, u.FrightenedBy, (e, id) => e.Int32(0, id.Value));
             w.List(16, u.Rallied, (e, id) => e.Int32(0, id.Value));
+            w.Enum(17, u.ActiveSet);
             w.EndRecord();
         }
+    }
+
+    // An item instance (M1-15a plan call 3): every field, the origin as its channel and floor.
+    private sealed class ItemRecord(ItemInstance i) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(8);
+            w.Int32(0, i.Id);
+            w.String(1, i.Record);
+            w.Record(2, new LocationRecord(i.Location));
+            w.Int32(3, i.StackMax);
+            w.Int32(4, i.Spent);
+            w.Bool(5, i.EverHeld);
+            w.Enum(6, i.Origin.Channel);
+            w.Int32(7, i.Origin.Floor);
+            w.EndRecord();
+        }
+    }
+
+    // An item location, a tagged union over the closed set: the kind, then the unit, set, hand and index, each absent
+    // where the kind does not use it.
+    private sealed class LocationRecord(ItemLocation l) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            var (unit, set, hand, index) = l switch
+            {
+                WeaponSetSlot s => ((int?)s.Unit.Value, (string?)Name(s.Set), (string?)Name(s.Hand), (int?)null),
+                ArmourSlot a => (a.Unit.Value, null, null, null),
+                BeltSlot b => (b.Unit.Value, null, null, b.Index),
+                PackSlot p => (p.Unit.Value, null, null, p.Index),
+                PartyKeys => ((int?)null, (string?)null, (string?)null, (int?)null),
+                _ => throw new ArgumentException($"Unknown item location {l?.GetType().Name ?? "null"}.", nameof(l)),
+            };
+            w.BeginRecord(5);
+            w.Enum(0, l.Kind);
+            w.OptionalInt32(1, unit);
+            w.OptionalString(2, set);
+            w.OptionalString(3, hand);
+            w.OptionalInt32(4, index);
+            w.EndRecord();
+        }
+
+        private static string Name<TEnum>(TEnum value)
+            where TEnum : struct, Enum =>
+            Enum.GetName(value) ?? throw new ArgumentException($"{typeof(TEnum).Name} has no member with value {value}.", nameof(value));
     }
 
     private sealed class ReactionRecord(ReactionSetting r) : ICanonical

@@ -229,8 +229,11 @@ public class MoveFramePersistenceTests
         foreach (var s in new[] { Scene(), Asked() })
         {
             var json = Snapshot.Save(s);
-            var moving = s.Moving is null ? "\"moving\":null" : json[json.IndexOf("\"moving\":", StringComparison.Ordinal)..^1];
-            Assert.EndsWith(moving + "}", json);
+            // Version 14 writes the inventory after it (M1-15a plan call 3).
+            int start = json.IndexOf("\"moving\":", StringComparison.Ordinal);
+            var moving = json[start..json.IndexOf(",\"items\":", start, StringComparison.Ordinal)];
+            Assert.Equal(s.Moving is null, moving == "\"moving\":null");
+            Assert.Contains("," + moving + ",\"items\":", json);
             Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("," + moving, string.Empty)));
         }
 

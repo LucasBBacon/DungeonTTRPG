@@ -10,6 +10,7 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core;
@@ -54,8 +55,10 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// v13 (M1-14b) adds the Disengage bit (<c>budget.disengaged</c>) and the suspended step (<c>moving</c>, with its held
-    /// events);
+    /// v14 (M1-15a) adds the run's items, the next item id and the coin (<c>items</c>, <c>nextItemId</c>, <c>coin</c>) and
+    /// each unit's active weapon set (<c>activeSet</c> by name);
+    /// version 13 (M1-14b) added the Disengage bit (<c>budget.disengaged</c>) and the suspended step (<c>moving</c>, with
+    /// its held events);
     /// version 12 (M1-14a) added each unit's size, the Frighten repeat set and the Rally record (<c>size</c> by name,
     /// <c>frightenedBy</c>, <c>rallied</c>) and the frame's <c>self</c> target form (M1-14a Task 2);
     /// version 11 (M1-13b) added granted movement (budget.movementGranted) and the frame's harmful bit;
@@ -73,7 +76,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 13;
+    public const int CurrentVersion = 14;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -133,6 +136,7 @@ public static class Snapshot
                 Size = u.Size.ToString(),
                 FrightenedBy = u.FrightenedBy.Select(id => id.Value).ToArray(),
                 Rallied = u.Rallied.Select(id => id.Value).ToArray(),
+                ActiveSet = u.ActiveSet.ToString(),
             }).ToArray(),
             Rng = new RngStreamsDto
             {
@@ -179,6 +183,9 @@ public static class Snapshot
             Step = s.Step.ToString(),
             Floor = s.Floor,
             Moving = s.Moving is null ? null : MoveFrameDto.From(s.Moving),
+            Items = s.Items.Select(ItemDto.From).ToArray(),
+            NextItemId = s.NextItemId,
+            Coin = s.Coin,
         });
     }
 
@@ -197,7 +204,9 @@ public static class Snapshot
     /// same rules the core holds them to (M1-10 task 1; M1-11 task 1). A pending decision is checked by its kind: a shrine
     /// boon against the shrine it stands on, a reaction decision with its suspended use (M1-11 plan call 12) or suspended
     /// step (M1-14b plan call 7), whose structure only is checked here, its held events (M1-12a plan call 12) included; the
-    /// rules-dependent part waits for the answer.
+    /// rules-dependent part waits for the answer. The items, the next item id and the coin are checked for structure by
+    /// <c>GameState.CheckItems</c> (M1-15a plan call 2); an item location's kind and its fields are checked as they are
+    /// read.
     /// </summary>
     public static GameState Load(string json) => PersistenceJson.Read<StateDto, GameState>(json, FromDto);
 
@@ -232,7 +241,8 @@ public static class Snapshot
                 PersistenceJson.ParseEnum<UnitRank>(u.Rank, "unit rank"),
                 PersistenceJson.ParseEnum<UnitSize>(u.Size, "unit size"),
                 [.. PersistenceJson.Need(u.FrightenedBy, "unit frightenedBy").Select(id => new UnitId(id))],
-                [.. PersistenceJson.Need(u.Rallied, "unit rallied").Select(id => new UnitId(id))]);
+                [.. PersistenceJson.Need(u.Rallied, "unit rallied").Select(id => new UnitId(id))],
+                PersistenceJson.ParseEnum<WeaponSetId>(u.ActiveSet, "unit activeSet"));
             NeedBoonIds(unit.Boons, $"unit {unit.Id.Value} boons");
             units.Add(unit);
         }
@@ -353,11 +363,16 @@ public static class Snapshot
         long phase = PersistenceJson.Need(dto.Phase, "phase");
         var step = PersistenceJson.ParseEnum<ClockStep>(dto.Step, "step");
         int floor = PersistenceJson.Need(dto.Floor, "floor");
+        ImmutableArray<ItemInstance> items =
+            [.. PersistenceJson.Need(dto.Items, "items").Select(i => PersistenceJson.Need(i, "item").ToItem())];
+        int nextItemId = PersistenceJson.Need(dto.NextItemId, "nextItemId");
+        int coin = PersistenceJson.Need(dto.Coin, "coin");
 
         // The same rules the core holds these fields to; a breach surfaces as a format error.
         GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution, moving);
         GameState.CheckClock(phase, step, effects, nextEffectSeq);
         GameState.CheckFloor(floor, state.Config);
+        GameState.CheckItems(state.Units, items, nextItemId, coin);
 
         return state with
         {
@@ -375,6 +390,9 @@ public static class Snapshot
             Step = step,
             Floor = floor,
             Moving = moving,
+            Items = items,
+            NextItemId = nextItemId,
+            Coin = coin,
         };
     }
 
@@ -516,6 +534,11 @@ public static class Snapshot
         // Required: Save always writes it (as null when no step is suspended; M1-14b plan call 8, version 13).
         [JsonPropertyName("moving"), JsonPropertyOrder(25), JsonRequired] public MoveFrameDto? Moving { get; set; }
 
+        // The run's items in id order, the next item id and the coin (M1-15a plan call 3, version 14).
+        [JsonPropertyName("items"), JsonPropertyOrder(26), JsonRequired] public ItemDto?[]? Items { get; set; }
+        [JsonPropertyName("nextItemId"), JsonPropertyOrder(27), JsonRequired] public int? NextItemId { get; set; }
+        [JsonPropertyName("coin"), JsonPropertyOrder(28), JsonRequired] public int? Coin { get; set; }
+
         public SaveHeader ToHeader() => new(
             PersistenceJson.Need(Version, "version"),
             PersistenceJson.Need(RulesVersion, "rulesVersion"),
@@ -604,6 +627,136 @@ public static class Snapshot
         [JsonPropertyName("size"), JsonPropertyOrder(14), JsonRequired] public string? Size { get; set; }
         [JsonPropertyName("frightenedBy"), JsonPropertyOrder(15), JsonRequired] public int[]? FrightenedBy { get; set; }
         [JsonPropertyName("rallied"), JsonPropertyOrder(16), JsonRequired] public int[]? Rallied { get; set; }
+
+        // The unit's active weapon set by name (M1-15a owner ruling 1).
+        [JsonPropertyName("activeSet"), JsonPropertyOrder(17), JsonRequired] public string? ActiveSet { get; set; }
+    }
+
+    /// <summary>
+    /// An item instance (M1-15a plan call 3): its id, record, location, the stack size in force at its creation, the stack
+    /// pool's spent count, whether the party has ever held it, and its origin. Its structure is checked by
+    /// <see cref="GameState.CheckItems"/>.
+    /// </summary>
+    private sealed class ItemDto
+    {
+        [JsonPropertyName("id"), JsonPropertyOrder(0), JsonRequired] public int? Id { get; set; }
+        [JsonPropertyName("record"), JsonPropertyOrder(1), JsonRequired] public string? Record { get; set; }
+        [JsonPropertyName("location"), JsonPropertyOrder(2), JsonRequired] public LocationDto? Location { get; set; }
+        [JsonPropertyName("stackMax"), JsonPropertyOrder(3), JsonRequired] public int? StackMax { get; set; }
+        [JsonPropertyName("spent"), JsonPropertyOrder(4), JsonRequired] public int? Spent { get; set; }
+        [JsonPropertyName("everHeld"), JsonPropertyOrder(5), JsonRequired] public bool? EverHeld { get; set; }
+        [JsonPropertyName("origin"), JsonPropertyOrder(6), JsonRequired] public OriginDto? Origin { get; set; }
+
+        public static ItemDto From(ItemInstance i) => new()
+        {
+            Id = i.Id,
+            Record = i.Record,
+            Location = LocationDto.From(i.Location),
+            StackMax = i.StackMax,
+            Spent = i.Spent,
+            EverHeld = i.EverHeld,
+            Origin = new OriginDto { Channel = i.Origin.Channel.ToString(), Floor = i.Origin.Floor },
+        };
+
+        public ItemInstance ToItem()
+        {
+            var origin = PersistenceJson.Need(Origin, "item origin");
+            return new ItemInstance(
+                PersistenceJson.Need(Id, "item id"),
+                PersistenceJson.Need(Record, "item record"),
+                PersistenceJson.Need(Location, "item location").ToLocation(),
+                PersistenceJson.Need(StackMax, "item stackMax"),
+                PersistenceJson.Need(Spent, "item spent"),
+                PersistenceJson.Need(EverHeld, "item everHeld"),
+                new ItemOrigin(
+                    PersistenceJson.ParseEnum<ItemChannel>(origin.Channel, "item origin channel"),
+                    PersistenceJson.Need(origin.Floor, "item origin floor")));
+        }
+    }
+
+    /// <summary>
+    /// An item's location, tagged by <see cref="Kind"/>: <c>weaponSet</c> (<c>unit</c>, <c>set</c> and <c>hand</c> by
+    /// name), <c>armour</c> (<c>unit</c>), <c>belt</c> and <c>pack</c> (<c>unit</c>, <c>index</c>) and <c>partyKeys</c>
+    /// (no fields). Fields the kind does not use are left out, and a file that carries one, lacks one, or names another
+    /// kind is refused.
+    /// </summary>
+    private sealed class LocationDto
+    {
+        private const string WeaponSetKind = "weaponSet";
+        private const string ArmourKind = "armour";
+        private const string BeltKind = "belt";
+        private const string PackKind = "pack";
+        private const string PartyKeysKind = "partyKeys";
+
+        [JsonPropertyName("kind"), JsonPropertyOrder(0), JsonRequired] public string? Kind { get; set; }
+
+        [JsonPropertyName("unit"), JsonPropertyOrder(1)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? Unit { get; set; }
+
+        [JsonPropertyName("set"), JsonPropertyOrder(2)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Set { get; set; }
+
+        [JsonPropertyName("hand"), JsonPropertyOrder(3)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Hand { get; set; }
+
+        [JsonPropertyName("index"), JsonPropertyOrder(4)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? Index { get; set; }
+
+        public static LocationDto From(ItemLocation l) => l switch
+        {
+            WeaponSetSlot w => new LocationDto { Kind = WeaponSetKind, Unit = w.Unit.Value, Set = w.Set.ToString(), Hand = w.Hand.ToString() },
+            ArmourSlot a => new LocationDto { Kind = ArmourKind, Unit = a.Unit.Value },
+            BeltSlot b => new LocationDto { Kind = BeltKind, Unit = b.Unit.Value, Index = b.Index },
+            PackSlot p => new LocationDto { Kind = PackKind, Unit = p.Unit.Value, Index = p.Index },
+            PartyKeys => new LocationDto { Kind = PartyKeysKind },
+            _ => throw new InvalidOperationException(
+                $"Cannot save an item at a {l?.GetType().Name ?? "null"} location; a location is one of weaponSet, armour, belt, pack and partyKeys."),
+        };
+
+        public ItemLocation ToLocation()
+        {
+            string kind = PersistenceJson.Need(Kind, "item location kind");
+            bool fits = kind switch
+            {
+                WeaponSetKind => Index is null,
+                ArmourKind => Set is null && Hand is null && Index is null,
+                BeltKind or PackKind => Set is null && Hand is null,
+                PartyKeysKind => Unit is null && Set is null && Hand is null && Index is null,
+                _ => throw new SnapshotFormatException($"Invalid save: unknown item location kind '{kind}'."),
+            };
+            if (!fits)
+            {
+                throw new SnapshotFormatException($"Invalid save: a {kind} location carries a field its kind does not use.");
+            }
+
+            if (kind == PartyKeysKind)
+            {
+                return PartyKeys.Instance;
+            }
+
+            var unit = new UnitId(PersistenceJson.Need(Unit, $"{kind} location unit"));
+            return kind switch
+            {
+                WeaponSetKind => new WeaponSetSlot(
+                    unit,
+                    PersistenceJson.ParseEnum<WeaponSetId>(Set, "weaponSet location set"),
+                    PersistenceJson.ParseEnum<Hand>(Hand, "weaponSet location hand")),
+                ArmourKind => new ArmourSlot(unit),
+                BeltKind => new BeltSlot(unit, PersistenceJson.Need(Index, "belt location index")),
+                _ => new PackSlot(unit, PersistenceJson.Need(Index, "pack location index")),
+            };
+        }
+    }
+
+    /// <summary>An item's origin: the channel by name and the floor.</summary>
+    private sealed class OriginDto
+    {
+        [JsonPropertyName("channel"), JsonPropertyOrder(0), JsonRequired] public string? Channel { get; set; }
+        [JsonPropertyName("floor"), JsonPropertyOrder(1), JsonRequired] public int? Floor { get; set; }
     }
 
     /// <summary>A reaction policy override: the ability id and the mode by name.</summary>
