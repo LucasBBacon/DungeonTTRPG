@@ -1950,12 +1950,17 @@ Sap and Slow are SRD names that are unused.
 "weapon": { "dice": ["2d6"], "versatileDice": null, "damageType": "slashing",
             "altDamageType": null, "riderFlag": false,
             "hands": "twoHanded", "light": false, "finesse": false,
-            "strengthClass": "heavy", "reach": 1, "minReach": 1, "range": null,
+            "reach": 1, "minReach": 1, "range": null,
             "thrown": null, "loading": false, "pointBlank": false,
             "verb": "verb.graze" }
 "thrown" (when present): { "range": 5 }
 "focus":  { "tradition": "arcane", "hands": "off", "focusVerb": "fverb.reach_out", "weapon": null }
 ```
+
+`strengthClass` is not a `weapon{}` key: it lives on the family only
+**(M1-16a plan call 3)**. `modes[]` on a verb record are deliveries:
+`melee` (which includes reach), `thrown` and `launcher` **(M1-16a plan
+call 4)**.
 
 - `hands` is `oneHanded`, `versatile` or `twoHanded`; `light` and
   `finesse` are separate flags. **The attack ability is derived, never
@@ -1963,19 +1968,41 @@ Sap and Slow are SRD names that are unused.
   `light` or `finesse` weapon the better of the two (6.2); everything else
   Strength.
 - `thrown` holds only `range`; the thrown die is the one-handed `dice`
-  (9.3). `minReach` is 2 for the pike, else 1. `strengthClass` is
-  `heavy`, `longbow` or `none`, mapped to a threshold in `weapons.json`.
+  (9.3). `minReach` is 2 for the pike, else 1.
 - The **family record** holds `improvised`, `defaultMonsterProfile
   {effects: [verb], atWill, normal, minFloor: 1}`, `training`
   (`simple | martial | exotic`), `wave`, group tags (top-level and subtags
-  only) and `strengthClass`. Training and the Strength threshold are read
-  from the family; a weapon or focus item record writes neither (W-6).
+  only) and `strengthClass`. `strengthClass` is `heavy`, `longbow` or
+  `none`, mapped to a threshold in `weapons.json` **(moved from the
+  weapon bullet, M1-16a plan call 3)**. Training and the Strength
+  threshold are read from the family; a weapon or focus item record
+  writes neither (W-6).
+- The family record also holds **(M1-16a plan call 3; owner 2026-12-05,
+  ruling 9)**: `verb` (the single verb its items carry; rule 1 compares
+  the two), `improvised {dice, haftStrike}` (`haftStrike` defaults to
+  false; the improvised attack is always bludgeoning, reach 1 and
+  Strength, 13, so those are not stored), `focus {tradition, hands}` on
+  focus families (stubs included), and `srd`, `srdSource` and `adapted`
+  (19). An adapted family's reason is written in its `srdSource`; an
+  adapted verb's reasons are in 19. `defaultMonsterProfile` is not built
+  in M1-16a: only monster records read it, and its `atWill` and `normal`
+  fields wait for M1-22 **(M1-16a plan call 3)**.
 - **Verb records** (`verb.*`, `fverb.*`) hold `kind`, `text`, `wave`,
   `oncePer` (`turn | round | none`), `trigger`, `modes[]` (Cleave:
   `melee`), `ownTurnOnly`, `strengthOnly` (Graze), `verbSourcedMove`,
   `previewHint`, `conditionsUsed[]`, `effectKinds[]`, `isReaction`,
   `policy {kind, filter}` (reactions; `filter` is `none` or `nonMinion`),
   `hook` (the C# hook id, ability model 14.4), `srdSource?` and `adapted`.
+  **(M1-16a, owner 2026-12-05; plan call 4)** Verb records also hold
+  `optional` (Push, Topple and Cleave: the verb fires unless an opt-out
+  input, arriving in M1-16c, declines it; owner ruling 7) and `srd`.
+  `text` is not a record field: it is the strings entry `<id>.text` in
+  `strings/en.json`, beside `<id>.name`. `hook` is not built in M1-16a;
+  hook ids arrive with M1-16c's verb code. The fields other than `kind`,
+  `wave`, `srd`, `srdSource` and `adapted` (`trigger`, `modes`,
+  `previewHint`, `policy`, `ownTurnOnly`, `optional` and the per-verb
+  `effectKinds`) are provisional until M1-16c and M1-16d, and may be
+  reshaped there with a rules-version bump.
 - **Property records** declare `effectKinds[]` from the same closed list
   (for example `advantage`, `extraDice`, `forcedMove`, `selfMove`,
   `reachUp`, `rangeUp`, `acIgnore`, `reaction`, `typeChange`, `rider`).
@@ -2076,6 +2103,15 @@ The build fails when:
     `adapted` flag;
 17. a Notched source is on floor 1 or not visible from its type (Later).
 
+**(M1-16a plan call 3; owner 2026-12-05, ruling 9)** Rules 1, 2 (its
+family-wave half) and 15 read every weapon family, the wave-gated stubs
+included. Rule 8's `strengthClass` half reads built-wave families only
+(those whose `wave` is at most the build wave). Stubs are catalogue
+entries for rule 14. Rule 16's adapted list is the one in 19 (Push,
+Topple, Cleave, Vex and Graze). The roadmap README's "W 21.1 on the M1
+data" table maps each rule to a load refusal, a static check or a named
+deferral **(M1-16a plan call 6)**.
+
 ### 21.2 Tests
 
 - Unit tests: the attack ability choice and its tie; Dexterity-rolled
@@ -2144,6 +2180,8 @@ The build fails when:
     CL-13d; cross-document comparison 2026-11-23, CC-49).
   - 11 verbs: Push, Topple, Cleave, Skewer, Nick, Lunge, Aim, Parry, Receive,
     Graze, Pry.
+  - The M1 data ships wave-gated stub records for every M2 and Later
+    family **(M1-16a, owner 2026-12-05, ruling 3)**.
   - Rules: chassis and attack ability; the attack pipeline (7.5) and
     geometry (7.6); verbs and bounds; Strained; training; dual wielding
     (dagger and handaxe); the threatened zone and movement timing (8);
