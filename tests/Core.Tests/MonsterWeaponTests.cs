@@ -127,4 +127,18 @@ public class MonsterWeaponTests
         // L1 soldier band 3442-4658.
         Assert.True(MonsterWeapons.InBand(Ev(1, 4, 2, Weapon("pike").Verb), 3442, 4658, 1, minion: false, 4, 2));
     }
+
+    [Fact]
+    public void A_level_0_Strength_spear_minion_at_d4_flat_0_is_not_waived_pending_owner_question_h()
+    {
+        // The waiver covers only the bare die (plan call 8): a level 0 minion's Skewer second target makes its d4 flat 0
+        // worth 3250, outside its band, and nothing waives it. README owner question (h) asks whether the waiver covers
+        // verb terms (Cleave or Skewer second target, Graze); M1-22 consumes the answer, and this pin moves with it.
+        string spear = Weapon("spear").Verb;
+        int die = MonsterWeapons.Die(Tuning, Weapon("spear"), 0, minion: true, offHandEmpty: false);
+        Assert.Equal(4, die);
+        long ev = Ev(0, die, 0, spear);
+        Assert.Equal(3250, ev);
+        Assert.False(MonsterWeapons.InBand(ev, 1487, 2013, 0, minion: true, die, 0));
+    }
 }

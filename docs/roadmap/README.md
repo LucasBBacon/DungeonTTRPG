@@ -916,6 +916,12 @@ Owner questions:
   box 1?
 - (g) The M1-15b ruling 4 contradiction (a mid-fight pickup goes to the spare set: ITEMS 7.1 against AB 7.2 and ENM
   15.8) is live once real weapon records ship (code-carries §7).
+- (h) The W-17 level 0 waiver (W 15.1: a level 0 minion "rolls d4 with flat 0 and passes the band"): does it cover
+  the verb terms (a Cleave or Skewer second target, Graze), or only the bare die? As built (plan call 8),
+  `MonsterWeapons.InBand` waives only a band value of exactly 2.5, so a level 0 handaxe, greataxe, spear, light
+  crossbow or Strength-above-0 greatsword minion at d4 flat 0 fails the band (a spear minion is 3.25).
+  `MonsterWeaponTests.A_level_0_Strength_spear_minion_at_d4_flat_0_is_not_waived_pending_owner_question_h` pins the
+  built reading. M1-22 consumes the answer.
 
 Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md#m1-16-weapons-and-attacks): M1-16b,
 M1-16c and M1-16d (the split list in M1-16); M1-17 (Pry and the shield, the shield bash, armour family fields); M1-22
