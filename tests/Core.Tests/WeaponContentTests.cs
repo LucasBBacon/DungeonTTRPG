@@ -312,6 +312,23 @@ public class WeaponContentTests
         Assert.Equal(["verb.aim", "verb.push", "verb.skewer"], verbs);
     }
 
+    [Fact]
+    public void No_reach_weapon_carries_Topple()
+    {
+        // W 8: a reach attack at distance 2 or more against a Prone target has disadvantage, so reach weapons carry no
+        // Topple. A review-checklist value under the README W 21.1 table; no check pins it.
+        var reachItems = Content.All<ItemDefinition>()
+            .Where(i => i.Weapon is { Reach: >= 2 })
+            .ToArray();
+
+        Assert.NotEmpty(reachItems);
+        foreach (var item in reachItems)
+        {
+            Assert.NotEqual("verb.topple", item.Weapon!.Verb);
+            Assert.NotEqual("verb.topple", Content.Find<FamilyDefinition>(item.Family)!.Verb);
+        }
+    }
+
     // --- W 11.1 on the real records (Review Focus 1) ---
 
     [Fact]
