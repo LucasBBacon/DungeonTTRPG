@@ -178,6 +178,12 @@ public enum CommandError
     /// call 4).
     /// </summary>
     NothingToCure,
+
+    /// <summary>
+    /// <see cref="AbilityModel.ReactionMode.IfItChangesOutcome"/> set on a <see cref="AbilityModel.ReactionTrigger.LeaveZone"/>
+    /// reaction (M1-14b plan call 1): the policy needs a roll to judge (AB 7.3), and an opportunity attack wards none.
+    /// </summary>
+    PolicyNeedsRoll,
 }
 
 /// <summary>

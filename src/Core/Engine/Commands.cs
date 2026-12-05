@@ -34,8 +34,9 @@ public sealed record UseAbilityCommand(UnitId User, string AbilityId, AbilityMod
 /// call 13), replacing any earlier setting. It takes no tick and no budget, raises no event, and works in or out of
 /// combat. Refused for an unknown unit (<see cref="CommandError.UnknownUnit"/>), an ability the unit does not hold
 /// (<see cref="CommandError.UnknownAbility"/>), a non-reaction (<see cref="CommandError.NotAReaction"/>), "ask me" on
-/// a non-party unit (<see cref="CommandError.AskMeIsPartyOnly"/>), and "while the pool is at least half" on a reaction
-/// with no pool (<see cref="CommandError.PolicyNeedsPool"/>). An undefined <see cref="Mode"/> is a programming error
+/// a non-party unit (<see cref="CommandError.AskMeIsPartyOnly"/>), "while the pool is at least half" on a reaction
+/// with no pool (<see cref="CommandError.PolicyNeedsPool"/>), and "if it changes the outcome" on a <c>leaveZone</c>
+/// reaction (<see cref="CommandError.PolicyNeedsRoll"/>; M1-14b). An undefined <see cref="Mode"/> is a programming error
 /// and <see cref="Engine.Apply(GameState, Command)"/> throws <see cref="System.ArgumentOutOfRangeException"/>.
 /// </summary>
 public sealed record SetReactionPolicyCommand(UnitId Unit, string AbilityId, AbilityModel.ReactionMode Mode) : Command;

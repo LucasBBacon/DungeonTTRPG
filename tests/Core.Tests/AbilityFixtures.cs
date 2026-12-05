@@ -1,9 +1,11 @@
 using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
+using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;
+using Dungeon.Sim.Tools;
 using static Dungeon.Core.Tests.Fixtures;
 
 namespace Dungeon.Core.Tests;
@@ -201,6 +203,39 @@ public static class AbilityFixtures
                 new TargetSpec(TargetShape.Single, 1, 2, 0, false), new AttackResolve(new AttackSpec(Ability.Strength, true)),
                 [Part(DamageType.Slashing, 1, 6, 0)], [], null),
         ]);
+
+    // --- M1-14b Task 1: the opportunity attack ---
+
+    /// <summary>The fixture opportunity attack's default id.</summary>
+    public const string OpportunityAttack = "test.oa";
+
+    /// <summary>Armour class +50: every attack misses but a natural 20 (M1-14b's forced misses).</summary>
+    public const string Guarded = "test.guarded";
+
+    /// <summary>
+    /// An opportunity-attack record (M1-14b plan call 1): cost <c>reaction</c>, trigger <c>leaveZone</c>, bonus 0, no
+    /// target, a trained Strength attack and 1d4 piercing, <paramref name="policy"/> by default. It is in
+    /// <see cref="OpportunityRules"/> only, never in <see cref="Definitions"/>, so no <see cref="Party"/> or
+    /// <see cref="Foe"/> unit holds one unless a test gives it (the seed-7 goldens stay unchanged).
+    /// </summary>
+    public static AbilityDefinition Opportunity(string id = OpportunityAttack, ReactionMode policy = ReactionMode.Always) =>
+        new(File, id, AbilityKind.Reaction, new AbilityCost(CostKind.Reaction), null, null,
+            new AttackResolve(new AttackSpec(Ability.Strength, true)), [Part(DamageType.Piercing, 1, 4, 0)], [],
+            new ReactionSpec(ReactionTrigger.LeaveZone, 0, policy));
+
+    /// <summary>
+    /// The M1-14b rules: the repository content (so Frightened, Hidden, Grappled and Prone are the real records) with
+    /// <see cref="Guarded"/> as its one effect, <see cref="PoolTable"/>, and <see cref="Definitions"/>,
+    /// <see cref="Wards"/> and <see cref="Opportunity"/>'s default record.
+    /// </summary>
+    public static readonly RulesContext OpportunityRules = RulesContext.Create(
+        ContentLoader.Load(
+            ContentDirectory.Read(Path.Combine(RepoRoot.Find(), "content"))
+                .Select(f => f.Name == "effects/effects.json"
+                    ? f with { Text = "{\"effects\": [" + ContestKit.Def(Guarded, "condition", ContestKit.Add("armourClass", 50)) + "]}" }
+                    : f)),
+        pools: PoolTable,
+        abilities: [.. Definitions, .. Wards, Opportunity()]);
 
     private static DamagePart Part(DamageType type, int dice, int sides, int flat) => new(type, dice, sides, flat);
 

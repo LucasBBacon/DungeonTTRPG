@@ -261,7 +261,10 @@ public enum ReactionMode
     AskMe,
 }
 
-/// <summary>The named points reactions hook into (AB 14.3). M1-11 has the two of AB 7.3's rule text.</summary>
+/// <summary>
+/// The named points reactions hook into (AB 14.3). M1-11 has the two wards of AB 7.3's rule text; M1-14b adds
+/// <see cref="LeaveZone"/>, the opportunity attack's (W 8).
+/// </summary>
 public enum ReactionTrigger
 {
     /// <summary>Between an attack roll against the holder and the hit being decided.</summary>
@@ -269,6 +272,13 @@ public enum ReactionTrigger
 
     /// <summary>Between the holder's own save roll and its result.</summary>
     OwnSave,
+
+    /// <summary>
+    /// A hostile leaving the holder's threatened zone by its own movement (W 8; M1-14b plan call 1), before the step
+    /// that leaves. JSON <c>leaveZone</c>. Its record is an opportunity attack: an attack resolve and damage, bonus 0,
+    /// no effects, no forced movement, and never <see cref="ReactionMode.IfItChangesOutcome"/>.
+    /// </summary>
+    LeaveZone,
 }
 
 /// <summary>A reaction's trigger, its roll <paramref name="Bonus"/> and its default <paramref name="Policy"/> (null if the record gives none).</summary>

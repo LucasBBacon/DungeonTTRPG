@@ -8,8 +8,9 @@ namespace Dungeon.Core.Validation.Checks;
 /// <c>content.ABL145.ReactionHasPolicy</c> (AB 14.5: "a reaction has no automatic policy"; AB 7.3): a reaction record
 /// needs one of the automatic policies. It fails a reaction whose policy is missing or <c>askMe</c> (the party's prompt,
 /// not an automatic policy), a <c>whilePoolAtLeastHalf</c> reaction with no <c>pool</c> to measure, and, under any
-/// policy, a reaction whose bonus is below 1: a reaction is a bonus ward (plan call 11), so a zero bonus never changes
-/// an outcome and a negative one hurts its holder. It reads
+/// policy, a ward (an <c>attackRoll</c> or <c>ownSave</c> reaction) whose bonus is below 1: a ward adds a bonus (plan
+/// call 11), so a zero bonus never changes an outcome and a negative one hurts its holder. A <c>leaveZone</c> reaction
+/// is an opportunity attack, not a ward, and its bonus is 0 (M1-14b plan call 1, a load rule). It reads
 /// <c>abilities/abilities.json</c>; every reaction there counts, whatever its unit.
 /// </summary>
 public sealed class ReactionHasPolicyCheck : IStaticCheck
@@ -36,7 +37,7 @@ public sealed class ReactionHasPolicyCheck : IStaticCheck
 
             string at = ContentJson.Item("$.abilities", i);
             string policy = ContentJson.Member(ContentJson.Member(at, "reaction"), "policy");
-            if (reaction.Bonus <= 0)
+            if ((reaction.Trigger is ReactionTrigger.AttackRoll or ReactionTrigger.OwnSave) && reaction.Bonus <= 0)
             {
                 failures.Add(new CheckFailure(
                     Id, File, ContentJson.Member(ContentJson.Member(at, "reaction"), "bonus"), $"Reaction \"{ability.Id}\" has a bonus of {reaction.Bonus}; a reaction is a bonus ward and needs a bonus of at least 1 (M1-11 plan call 11; AB 7.3)."));
