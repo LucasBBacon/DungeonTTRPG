@@ -7,6 +7,7 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core;
@@ -37,7 +38,8 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// default. <see cref="FrightenedBy"/> holds the sources whose Frightened has ended on the unit this fight (the Frighten
 /// repeat set, CO 18.1) and <see cref="Rallied"/> the units it has Rallied this fight (D-16); both are sorted by id with no
 /// duplicates, an uninitialised array is held as an empty one, and combat start and combat end clear them (M1-14a plan
-/// call 1).
+/// call 1). <see cref="ActiveSet"/> is the unit's active weapon set (M1-15a owner ruling 1), <see cref="WeaponSetId.A"/>
+/// by default.
 /// </summary>
 public sealed record Unit(
     UnitId Id,
@@ -55,7 +57,8 @@ public sealed record Unit(
     UnitRank Rank = UnitRank.Standard,
     UnitSize Size = UnitSize.Medium,
     ImmutableArray<UnitId> FrightenedBy = default,
-    ImmutableArray<UnitId> Rallied = default)
+    ImmutableArray<UnitId> Rallied = default,
+    WeaponSetId ActiveSet = WeaponSetId.A)
 {
     private readonly ImmutableArray<PoolSpend> _spent = Spent.IsDefault ? [] : Spent;
     private readonly ImmutableArray<string> _abilities = Abilities.IsDefault ? [] : Abilities;
@@ -127,6 +130,9 @@ public sealed record PendingDecision(
 /// 1), from 1 to <see cref="RunConfig.RouteFloorCount"/>; a new run starts on floor 1. <see cref="Moving"/> is the
 /// combat step suspended on an "ask me" opportunity attack (M1-14b plan call 7): at most one of <see cref="Resolution"/>
 /// and <see cref="Moving"/> is set, and one is set exactly while a <see cref="DecisionKind.Reaction"/> decision is pending.
+/// <see cref="Items"/> holds the run's item instances, sorted by id (an uninitialised array is held as an empty one);
+/// <see cref="NextItemId"/> is the id the next one gets (never reused, never an RNG draw); <see cref="Coin"/> is the
+/// party's coin, a counter with nothing to spend in M1 (M1-15a plan call 2).
 /// Two states with the same contents are not equal
 /// with <c>==</c> or <c>Equals</c> (the map and the arrays compare by reference); compare
 /// their <see cref="Snapshot.Save"/> text instead.
@@ -151,8 +157,20 @@ public sealed record GameState(
     long Phase = 0,
     ClockStep Step = ClockStep.None,
     int Floor = 1,
-    MoveFrame? Moving = null)
+    MoveFrame? Moving = null,
+    ImmutableArray<ItemInstance> Items = default,
+    int NextItemId = 1,
+    int Coin = 0)
 {
+    private readonly ImmutableArray<ItemInstance> _items = Items.IsDefault ? [] : Items;
+
+    /// <summary>The run's item instances, sorted by id; never an uninitialised array.</summary>
+    public ImmutableArray<ItemInstance> Items
+    {
+        get => _items;
+        init => _items = value.IsDefault ? [] : value;
+    }
+
     /// <summary>True while a fight is in progress (DH 10.3's <c>combatActive</c>).</summary>
     public bool CombatActive => Combat is not null;
 
@@ -662,6 +680,112 @@ public sealed record GameState(
     }
 
     /// <summary>
+    /// The inventory fields, for structure only (M1-15a plan call 2); the save loader applies it. Rules-aware checks
+    /// (beltable, capacity, weapon-set legality) are queries, not load checks. <paramref name="nextItemId"/> is at least
+    /// 1. The items are initialised and none is null; their ids strictly increase, each from 1 to below
+    /// <paramref name="nextItemId"/>; each record is a content id; each has a location; its stack size is at least 1, its
+    /// spent count from 0 to below the stack size, its origin channel defined and its origin floor not negative. A
+    /// unit-held location names a party unit in <paramref name="units"/>, with a defined set and hand and an index that is
+    /// not negative; no two items share a unit slot (<see cref="ItemLocation.SameSlot"/>). <paramref name="coin"/> is not
+    /// negative. Throws <see cref="ArgumentException"/> naming <c>nextItemId</c>, <c>items</c> or <c>coin</c>.
+    /// </summary>
+    internal static void CheckItems(ImmutableArray<Unit> units, ImmutableArray<ItemInstance> items, int nextItemId, int coin)
+    {
+        if (nextItemId < 1)
+        {
+            throw new ArgumentException($"Invalid run: nextItemId {nextItemId} is below 1.", nameof(nextItemId));
+        }
+
+        if (items.IsDefault)
+        {
+            throw new ArgumentException("Invalid items: the items are uninitialised; use an empty array.", nameof(items));
+        }
+
+        for (int i = 0; i < items.Length; i++)
+        {
+            var item = items[i] ?? throw new ArgumentException("Invalid items: an item is null.", nameof(items));
+            string who = $"Invalid item {item.Id}: ";
+            if (item.Id < 1 || item.Id >= nextItemId)
+            {
+                throw new ArgumentException($"{who}the id is outside 1 to below nextItemId {nextItemId}.", nameof(items));
+            }
+
+            if (i > 0 && items[i - 1] is { } before && before.Id >= item.Id)
+            {
+                throw new ArgumentException(
+                    $"{who}items must be in id order, each once ({before.Id} then {item.Id}).", nameof(items));
+            }
+
+            if (item.Record is null || !ContentId.IsValid(item.Record))
+            {
+                throw new ArgumentException($"{who}record '{item.Record}' is not a content id ([a-z0-9_.:-]).", nameof(items));
+            }
+
+            if (item.StackMax < 1)
+            {
+                throw new ArgumentException($"{who}stackMax {item.StackMax} is below 1.", nameof(items));
+            }
+
+            if (item.Spent < 0 || item.Spent >= item.StackMax)
+            {
+                throw new ArgumentException(
+                    $"{who}spent {item.Spent} is outside 0 to below stackMax {item.StackMax}.", nameof(items));
+            }
+
+            if (!Enum.IsDefined(item.Origin.Channel))
+            {
+                throw new ArgumentException($"{who}unknown origin channel.", nameof(items));
+            }
+
+            if (item.Origin.Floor < 0)
+            {
+                throw new ArgumentException($"{who}origin floor {item.Origin.Floor} is negative.", nameof(items));
+            }
+
+            CheckLocation(units, item, who);
+            for (int j = 0; j < i; j++)
+            {
+                if (ItemLocation.SameSlot(items[j].Location, item.Location))
+                {
+                    throw new ArgumentException($"{who}shares its slot with item {items[j].Id}.", nameof(items));
+                }
+            }
+        }
+
+        if (coin < 0)
+        {
+            throw new ArgumentException($"Invalid run: coin {coin} is negative.", nameof(coin));
+        }
+    }
+
+    private static void CheckLocation(ImmutableArray<Unit> units, ItemInstance item, string who)
+    {
+        const string param = "items";
+        switch (item.Location)
+        {
+            case null:
+                throw new ArgumentException($"{who}has no location.", param);
+            case WeaponSetSlot w when !Enum.IsDefined(w.Set) || !Enum.IsDefined(w.Hand):
+                throw new ArgumentException($"{who}names an unknown weapon set or hand.", param);
+            case BeltSlot { Index: < 0 } b:
+                throw new ArgumentException($"{who}belt index {b.Index} is negative.", param);
+            case PackSlot { Index: < 0 } p:
+                throw new ArgumentException($"{who}pack index {p.Index} is negative.", param);
+        }
+
+        if (item.Location.Holder is { } holder)
+        {
+            var unit = units.FirstOrDefault(u => u.Id == holder)
+                ?? throw new ArgumentException($"{who}is held by unit {holder.Value}, which is not in the state.", param);
+            if (unit.Faction != Faction.Party)
+            {
+                throw new ArgumentException(
+                    $"{who}is held by unit {holder.Value}, a {unit.Faction} unit; only the party holds items.", param);
+            }
+        }
+    }
+
+    /// <summary>
     /// The phase clock and the condition parts of <paramref name="effects"/>, for structure only (M1-12a plan calls 1 and
     /// 2); the save loader applies it. The phase is not negative and the step is defined. Each condition part has a value,
     /// turn count and charge count that are not negative, an applied phase from 0 to <paramref name="phase"/>, initialised
@@ -902,6 +1026,13 @@ public sealed record GameState(
         }
 
         CheckIdSet(unit.FrightenedBy, "frightenedBy", who, units);
+
+        // M1-15a plan call 2: the active weapon set is A or B.
+        if (!Enum.IsDefined(unit.ActiveSet))
+        {
+            throw new ArgumentException($"{who}has an unknown active weapon set.", units);
+        }
+
         CheckIdSet(unit.Rallied, "rallied", who, units);
 
         // M1-11 plan call 2: the abilities the unit holds are content ids, ordinal-sorted and distinct.
