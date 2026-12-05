@@ -218,13 +218,17 @@ public sealed class VerbWaveCheck : WeaponRecordCheck
 }
 
 /// <summary>
-/// W 21.1 rule 3, on each melee weapon item: <c>reach</c> above the tuning's <c>reachMax</c> (at
-/// <c>weapon.reach</c>); and, at <c>weapon.minReach</c>, <c>minReach</c> above <c>reach</c>, <c>minReach</c> above 1
-/// on a family without <c>improvised</c> (no close attack), or reach 3 with <c>minReach</c> 1. Reach 3 made reachable by
-/// a property (Long Haft) is deferred to the property engine (D-28).
+/// W 21.1 rule 3, on each melee weapon item: at <c>weapon.reach</c>, <c>reach</c> above the tuning's <c>reachMax</c>,
+/// or else a base reach above <see cref="BaseReachMax"/> (W 8: base reach is 1 or 2; reach 3 comes only from the Long
+/// Haft property on a <c>minReach</c> 2 weapon); and, at <c>weapon.minReach</c>, <c>minReach</c> above <c>reach</c>,
+/// <c>minReach</c> above 1 on a family without <c>improvised</c> (no close attack), or reach 3 or more with
+/// <c>minReach</c> 1. Reach 3 made reachable by a property (Long Haft) is deferred to the property engine (D-28).
 /// </summary>
 public sealed class ReachCheck : WeaponRecordCheck
 {
+    /// <summary>The largest base reach an item may carry (W 8): reach 3 is reached only through the Long Haft property.</summary>
+    public const int BaseReachMax = 2;
+
     /// <summary>The check, reading the family and item records and the weapon tuning.</summary>
     public ReachCheck()
         : base("content.W211.Reach", ItemsFile, WeaponsFile)
@@ -247,6 +251,13 @@ public sealed class ReachCheck : WeaponRecordCheck
             {
                 fail(ItemsFile, WeaponAt(i, "reach"), $"item \"{item.Id}\" has reach {reach}, above reachMax {reachMax} (W 21.1 rule 3).");
             }
+            else if (reach > BaseReachMax)
+            {
+                fail(
+                    ItemsFile,
+                    WeaponAt(i, "reach"),
+                    $"item \"{item.Id}\" has base reach {reach}, above {BaseReachMax}; reach 3 comes only from the Long Haft property (W 8; D-28).");
+            }
 
             if (minReach > reach)
             {
@@ -259,9 +270,9 @@ public sealed class ReachCheck : WeaponRecordCheck
                     WeaponAt(i, "minReach"),
                     $"item \"{item.Id}\" has minReach {minReach}, but its family \"{family.Id}\" has no improvised close attack (W 21.1 rule 3).");
             }
-            else if (reach == 3 && minReach == 1)
+            else if (reach >= 3 && minReach == 1)
             {
-                fail(ItemsFile, WeaponAt(i, "minReach"), $"item \"{item.Id}\" has reach 3 with minReach 1 (W 21.1 rule 3).");
+                fail(ItemsFile, WeaponAt(i, "minReach"), $"item \"{item.Id}\" has reach {reach} with minReach 1 (W 21.1 rule 3).");
             }
         }
     }

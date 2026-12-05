@@ -138,9 +138,27 @@ public class W211CheckTests
     [Fact]
     public void Rule_3_reach_3_with_minReach_1_fails()
     {
+        // Base reach above 2 fails at reach (W 8), and reach 3 with minReach 1 at minReach.
         var set = ItemFixtures.RepositoryWith(
             On(Items, "item.weapon.pike", "\"reach\": 2, \"minReach\": 2", "\"reach\": 3, \"minReach\": 1"));
-        Fails(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.minReach");
+        FailsAt(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.reach", $"$.items[{Index(Items, "item.weapon.pike")}].weapon.minReach");
+    }
+
+    [Fact]
+    public void Rule_3_a_base_reach_of_3_fails_even_with_minReach_2()
+    {
+        // W 8: base reach is 1 or 2; reach 3 comes only from the Long Haft property on a minReach 2 weapon (D-28).
+        var set = ItemFixtures.RepositoryWith(On(Items, "item.weapon.pike", "\"reach\": 2", "\"reach\": 3"));
+        var failure = Fails(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.reach");
+        Assert.Contains("(W 8", failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rule_3_reach_above_3_with_minReach_1_fails_at_minReach_too()
+    {
+        var set = ItemFixtures.RepositoryWith(
+            On(Items, "item.weapon.pike", "\"reach\": 2, \"minReach\": 2", "\"reach\": 4, \"minReach\": 1"));
+        FailsAt(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.reach", $"$.items[{Index(Items, "item.weapon.pike")}].weapon.minReach");
     }
 
     // --- Rule 4 (load refusals) ---
@@ -551,6 +569,14 @@ public class W211CheckTests
         Assert.Equal(check.Id, failure.Check);
         Assert.Equal((file, field), (failure.File, failure.Field));
         return failure;
+    }
+
+    // Asserts the check reports exactly the failures at <paramref name="fields"/> of <paramref name="file"/>, in order.
+    private static void FailsAt(IStaticCheck check, ContentSet set, string file, params string[] fields)
+    {
+        var failures = check.Run(set);
+        Assert.All(failures, f => Assert.Equal(check.Id, f.Check));
+        Assert.Equal(fields.Select(f => (file, f)), failures.Select(f => (f.File, f.Field)));
     }
 
     // Asserts the edited repository content is refused at load, at the file and field.
