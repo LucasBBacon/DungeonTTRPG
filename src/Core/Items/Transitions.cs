@@ -1,29 +1,65 @@
+using System.Collections.Immutable;
+
 namespace Dungeon.Core.Items;
 
 /// <summary>The item events the transition table governs.</summary>
-internal enum TransitionEvent { Moved, Merged }
+internal enum TransitionEvent { Moved, Merged, Dropped, Claimed }
 
 /// <summary>
-/// The item transition table (ITEMS 18.1; M1-15a plan call 4): which events may take an item from one kind of place to
-/// another. 15a's rows (ITEMS 18.1 row 19, plus the merge row): out of combat, <see cref="TransitionEvent.Moved"/> between
-/// any two of <see cref="LocationKind.WeaponSet"/>, <see cref="LocationKind.Belt"/> and <see cref="LocationKind.Pack"/>;
-/// out of combat, <see cref="TransitionEvent.Merged"/> between any two of <see cref="LocationKind.Belt"/> and
-/// <see cref="LocationKind.Pack"/>. Nothing in combat; nothing touches <see cref="LocationKind.Armour"/> (armour moves are
-/// <c>ItemEquipped</c>, M1-18) or <see cref="LocationKind.PartyKeys"/>. 15b adds its rows here.
+/// The item transition table (ITEMS 18.1; M1-15a plan call 4, restructured as rows by M1-15b plan call 2): which events
+/// may take an item from one kind of place to another, in which phase. Every combination no row names is forbidden;
+/// <see cref="LocationKind.PartyKeys"/> is in no row, and armour leaves its slot only by a death drop (armour changes are
+/// <c>ItemEquipped</c>, M1-18).
 /// </summary>
 internal static class Transitions
 {
+    /// <summary>The phase a row holds in.</summary>
+    private enum Phase { OutOfCombat, InCombat, Any }
+
+    /// <summary>One row: <see cref="Event"/> may take an item from any of <see cref="From"/> to any of <see cref="To"/>.</summary>
+    private sealed record Row(ImmutableArray<LocationKind> From, ImmutableArray<LocationKind> To, Phase Phase, TransitionEvent Event);
+
+    private static readonly ImmutableArray<Row> Table =
+    [
+        // 15a, ITEMS 18.1 row 19: rearranging the party view.
+        new([LocationKind.WeaponSet, LocationKind.Belt, LocationKind.Pack], [LocationKind.WeaponSet, LocationKind.Belt, LocationKind.Pack], Phase.OutOfCombat, TransitionEvent.Moved),
+        new([LocationKind.Belt, LocationKind.Pack], [LocationKind.Belt, LocationKind.Pack], Phase.OutOfCombat, TransitionEvent.Merged),
+
+        // Retrieve (ITEMS 7.1, ITEMS:1914), and its belt top-up (owner ruling 5).
+        new([LocationKind.Pack], [LocationKind.Belt, LocationKind.WeaponSet], Phase.InCombat, TransitionEvent.Moved),
+        new([LocationKind.Pack], [LocationKind.Belt], Phase.InCombat, TransitionEvent.Merged),
+
+        // Pick up or seize (ITEMS 7.1, ITEMS:1910), its belt top-up (owner ruling 5), and the claimed remainder.
+        new([LocationKind.Ground], [LocationKind.Belt, LocationKind.WeaponSet], Phase.InCombat, TransitionEvent.Moved),
+        new([LocationKind.Ground], [LocationKind.Belt], Phase.InCombat, TransitionEvent.Merged),
+        new([LocationKind.Ground], [LocationKind.Claimed], Phase.InCombat, TransitionEvent.Claimed),
+
+        // The death drop (ITEMS:1901; owner ruling 3): everything a dying holder holds falls to the ground.
+        new(
+            [LocationKind.Carried, LocationKind.WeaponSet, LocationKind.Armour, LocationKind.Belt, LocationKind.Pack, LocationKind.Claimed],
+            [LocationKind.Ground],
+            Phase.Any,
+            TransitionEvent.Dropped),
+    ];
+
     /// <summary>True if <paramref name="e"/> may take an item from a <paramref name="from"/> place to a <paramref name="to"/> place.</summary>
-    internal static bool Allows(LocationKind from, LocationKind to, bool inCombat, TransitionEvent e) =>
-        !inCombat && e switch
+    internal static bool Allows(LocationKind from, LocationKind to, bool inCombat, TransitionEvent e)
+    {
+        foreach (var row in Table)
         {
-            TransitionEvent.Moved => Rearrangeable(from) && Rearrangeable(to),
-            TransitionEvent.Merged => Stackable(from) && Stackable(to),
-            _ => false,
-        };
+            if (row.Event == e && InPhase(row.Phase, inCombat) && row.From.Contains(from) && row.To.Contains(to))
+            {
+                return true;
+            }
+        }
 
-    private static bool Rearrangeable(LocationKind kind) =>
-        kind is LocationKind.WeaponSet or LocationKind.Belt or LocationKind.Pack;
+        return false;
+    }
 
-    private static bool Stackable(LocationKind kind) => kind is LocationKind.Belt or LocationKind.Pack;
+    private static bool InPhase(Phase phase, bool inCombat) => phase switch
+    {
+        Phase.OutOfCombat => !inCombat,
+        Phase.InCombat => inCombat,
+        _ => true,
+    };
 }

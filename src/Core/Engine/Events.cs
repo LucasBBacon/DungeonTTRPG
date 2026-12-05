@@ -306,3 +306,27 @@ public enum CoinSource { Found, Salvage, Sell, Scrap, Buy, Barter, Service, Tick
 /// <see cref="InventoryFold"/>; it raises no rule event.
 /// </summary>
 public sealed record CoinChanged(int Delta, CoinSource Source) : GameEvent;
+
+/// <summary>Why a unit dropped an item (M1-15b plan call 2). M2 appends <c>Routed</c>, <c>Yield</c> and <c>Disarmed</c>.</summary>
+public enum DropReason { Death }
+
+/// <summary>
+/// Item <paramref name="Item"/>, held by <paramref name="Unit"/> at <paramref name="From"/>, fell to the ground at
+/// <paramref name="To"/> for <paramref name="Reason"/> (M1-15b plan call 2; ITEMS 18.1, ENM 15.6: loot is never
+/// destroyed). Folded by <see cref="InventoryFold"/>; it raises no rule event.
+/// </summary>
+public sealed record ItemDropped(int Item, UnitId Unit, ItemLocation From, GroundSpot To, DropReason Reason) : GameEvent;
+
+/// <summary>
+/// Item <paramref name="Item"/> moved from <paramref name="From"/> to <paramref name="To"/>: a mid-fight pickup the unit
+/// holds outside every capacity, unusable until the summary resolves it (M1-15b plan call 2; ITEMS 5.4, 7.1). Folded by
+/// <see cref="InventoryFold"/>; it raises no rule event.
+/// </summary>
+public sealed record ItemClaimed(int Item, ItemLocation From, ClaimedBy To) : GameEvent;
+
+/// <summary>
+/// <paramref name="Unit"/> swapped its weapon sets: the spare set became active (M1-15a ruling 1; M1-15b plan call 2). It
+/// moves no item. Folded by <see cref="InventoryFold"/>, which flips <see cref="Unit.ActiveSet"/>; it raises no rule
+/// event.
+/// </summary>
+public sealed record WeaponSetsSwapped(UnitId Unit) : GameEvent;

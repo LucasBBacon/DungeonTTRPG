@@ -201,7 +201,7 @@ public class InventoryFoldTests
     [InlineData("itself", "into itself")]
     [InlineData("missing", "names item 3")]
     [InlineData("outsideTheTable", "merges Pack into WeaponSet, which")]
-    [InlineData("inCombat", "merges Pack into Belt in combat")]
+    [InlineData("inCombat", "merges Belt into Pack in combat")]
     public void ItemMerged_refusals_throw(string refusal, string because)
     {
         var source = New(1, ItemFixtures.HealingPotion, new PackSlot(Hero, 0), stackMax: 3, spent: 1);
@@ -238,6 +238,11 @@ public class InventoryFoldTests
                 break;
             case "outsideTheTable":
                 target = target with { Location = new WeaponSetSlot(Hero, WeaponSetId.A, Hand.Main) };
+                break;
+            case "inCombat":
+                // Pack into Belt is Retrieve's in-combat row (M1-15b ruling 5); Belt into Pack has none.
+                source = source with { Location = new BeltSlot(Hero, 1) };
+                target = target with { Location = new PackSlot(Hero, 0) };
                 break;
         }
 
@@ -320,34 +325,142 @@ public class InventoryFoldTests
     }
 
     [Theory]
-    [InlineData(LocationKind.WeaponSet, LocationKind.Belt, true)]
-    [InlineData(LocationKind.Belt, LocationKind.Pack, true)]
-    [InlineData(LocationKind.Pack, LocationKind.WeaponSet, true)]
-    [InlineData(LocationKind.Pack, LocationKind.Pack, true)]
-    [InlineData(LocationKind.WeaponSet, LocationKind.WeaponSet, true)]
-    [InlineData(LocationKind.Belt, LocationKind.Belt, true)]
-    [InlineData(LocationKind.Armour, LocationKind.Pack, false)]
-    [InlineData(LocationKind.Pack, LocationKind.Armour, false)]
-    [InlineData(LocationKind.PartyKeys, LocationKind.Pack, false)]
-    [InlineData(LocationKind.Belt, LocationKind.PartyKeys, false)]
-    public void Moved_rows_out_of_combat(LocationKind from, LocationKind to, bool allowed)
+    [InlineData(LocationKind.WeaponSet, LocationKind.Belt, true, false)]
+    [InlineData(LocationKind.Belt, LocationKind.Pack, true, false)]
+    [InlineData(LocationKind.Pack, LocationKind.WeaponSet, true, true)]
+    [InlineData(LocationKind.Pack, LocationKind.Pack, true, false)]
+    [InlineData(LocationKind.WeaponSet, LocationKind.WeaponSet, true, false)]
+    [InlineData(LocationKind.Belt, LocationKind.Belt, true, false)]
+    [InlineData(LocationKind.Pack, LocationKind.Belt, true, true)]
+    [InlineData(LocationKind.Armour, LocationKind.Pack, false, false)]
+    [InlineData(LocationKind.Pack, LocationKind.Armour, false, false)]
+    [InlineData(LocationKind.PartyKeys, LocationKind.Pack, false, false)]
+    [InlineData(LocationKind.Belt, LocationKind.PartyKeys, false, false)]
+    public void Moved_rows_out_of_combat(LocationKind from, LocationKind to, bool allowed, bool inCombatAllowed)
     {
         Assert.Equal(allowed, Transitions.Allows(from, to, false, TransitionEvent.Moved));
-        Assert.False(Transitions.Allows(from, to, true, TransitionEvent.Moved));
+        Assert.Equal(inCombatAllowed, Transitions.Allows(from, to, true, TransitionEvent.Moved));
     }
 
     [Theory]
-    [InlineData(LocationKind.Belt, LocationKind.Pack, true)]
-    [InlineData(LocationKind.Pack, LocationKind.Belt, true)]
-    [InlineData(LocationKind.Belt, LocationKind.Belt, true)]
-    [InlineData(LocationKind.Pack, LocationKind.Pack, true)]
-    [InlineData(LocationKind.WeaponSet, LocationKind.Pack, false)]
-    [InlineData(LocationKind.Belt, LocationKind.WeaponSet, false)]
-    [InlineData(LocationKind.Armour, LocationKind.Belt, false)]
-    [InlineData(LocationKind.PartyKeys, LocationKind.PartyKeys, false)]
-    public void Merged_rows_out_of_combat(LocationKind from, LocationKind to, bool allowed)
+    [InlineData(LocationKind.Belt, LocationKind.Pack, true, false)]
+    [InlineData(LocationKind.Pack, LocationKind.Belt, true, true)]
+    [InlineData(LocationKind.Belt, LocationKind.Belt, true, false)]
+    [InlineData(LocationKind.Pack, LocationKind.Pack, true, false)]
+    [InlineData(LocationKind.WeaponSet, LocationKind.Pack, false, false)]
+    [InlineData(LocationKind.Belt, LocationKind.WeaponSet, false, false)]
+    [InlineData(LocationKind.Armour, LocationKind.Belt, false, false)]
+    [InlineData(LocationKind.PartyKeys, LocationKind.PartyKeys, false, false)]
+    public void Merged_rows_out_of_combat(LocationKind from, LocationKind to, bool allowed, bool inCombatAllowed)
     {
         Assert.Equal(allowed, Transitions.Allows(from, to, false, TransitionEvent.Merged));
-        Assert.False(Transitions.Allows(from, to, true, TransitionEvent.Merged));
+        Assert.Equal(inCombatAllowed, Transitions.Allows(from, to, true, TransitionEvent.Merged));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ItemDropped_moves_a_carried_item_to_the_ground(bool inCombat)
+    {
+        var s = Seed((ItemFixtures.Longsword, new CarriedBy(Ally), 1));
+        if (inCombat)
+        {
+            s = ItemFixtures.Fight(s, Hero, Ally);
+        }
+
+        var spot = new GroundSpot(new GridPos(1, 0), s.FightCount);
+        var after = InventoryFold.Apply(s, new ItemDropped(1, Ally, new CarriedBy(Ally), spot, DropReason.Death));
+
+        Assert.Equal(spot, Item(after, 1).Location);
+        Assert.Equal(Item(s, 1) with { Location = spot }, Item(after, 1));
+        Assert.Equal(s.NextItemId, after.NextItemId);
+    }
+
+    [Theory]
+    [InlineData("staleFrom", "but it is at")]
+    [InlineData("wrongUnit", "which it does not hold")]
+    [InlineData("missing", "names item 2")]
+    [InlineData("fromTheGround", "which it does not hold")]
+    public void ItemDropped_refuses_a_wrong_from_or_unit(string refusal, string because)
+    {
+        var s = Seed((ItemFixtures.Longsword, new PackSlot(Ally, 0), 1));
+        var spot = new GroundSpot(new GridPos(1, 0), 0);
+        switch (refusal)
+        {
+            case "staleFrom":
+                Refused(s, new ItemDropped(1, Ally, new PackSlot(Ally, 1), spot, DropReason.Death), because);
+                break;
+            case "wrongUnit":
+                Refused(s, new ItemDropped(1, Hero, new PackSlot(Ally, 0), spot, DropReason.Death), because);
+                break;
+            case "missing":
+                Refused(s, new ItemDropped(2, Ally, new PackSlot(Ally, 0), spot, DropReason.Death), because);
+                break;
+            default:
+                // A place no unit holds (the ground, the key ring) is never a dropping unit's.
+                var onGround = InventoryFold.ApplyAll(Empty(), [new ItemCreated(New(1, ItemFixtures.Longsword, spot))]);
+                Refused(onGround, new ItemDropped(1, Ally, spot, new GroundSpot(new GridPos(2, 0), 0), DropReason.Death), because);
+                break;
+        }
+    }
+
+    [Fact]
+    public void ItemClaimed_moves_a_ground_item_to_claimed_in_combat_only()
+    {
+        var ground = new GroundSpot(new GridPos(1, 0), 1);
+        var outOfCombat = InventoryFold.ApplyAll(Empty(), [new ItemCreated(New(1, ItemFixtures.Longsword, ground))]);
+        var claim = new ItemClaimed(1, ground, new ClaimedBy(Hero, 1));
+
+        Refused(outOfCombat, claim, "claims Ground, which the transition table forbids");
+
+        var fight = ItemFixtures.Fight(outOfCombat, Hero, Ally);
+        var after = InventoryFold.Apply(fight, claim);
+        Assert.Equal(new ClaimedBy(Hero, 1), Item(after, 1).Location);
+
+        // Only a ground item may be claimed, and only from where it is.
+        var inPack = ItemFixtures.Fight(Seed((ItemFixtures.Longsword, new PackSlot(Hero, 0), 1)), Hero, Ally);
+        Refused(inPack, new ItemClaimed(1, new PackSlot(Hero, 0), new ClaimedBy(Hero, 1)), "claims Pack in combat");
+        Refused(fight, new ItemClaimed(1, new GroundSpot(new GridPos(2, 0), 1), new ClaimedBy(Hero, 1)), "but it is at");
+    }
+
+    [Fact]
+    public void WeaponSetsSwapped_flips_the_active_set()
+    {
+        var s = Empty();
+        Assert.Equal(WeaponSetId.A, Inventory.Active(s, Hero));
+
+        var once = InventoryFold.Apply(s, new WeaponSetsSwapped(Hero));
+        Assert.Equal(WeaponSetId.B, Inventory.Active(once, Hero));
+        Assert.Equal(WeaponSetId.A, Inventory.Active(once, Ally));
+
+        var twice = InventoryFold.Apply(once, new WeaponSetsSwapped(Hero));
+        Assert.Equal(WeaponSetId.A, Inventory.Active(twice, Hero));
+        Assert.Equal(s.Items, twice.Items);
+    }
+
+    [Fact]
+    public void WeaponSetsSwapped_for_an_unknown_unit_throws() =>
+        Refused(Empty(), new WeaponSetsSwapped(new UnitId(9)), "names unit 9, which does not exist");
+
+    [Fact]
+    public void ApplyAll_tracks_combat_across_the_stream()
+    {
+        var ground = new GroundSpot(new GridPos(1, 0), 1);
+        var s = InventoryFold.ApplyAll(Empty(),
+            [new ItemCreated(New(1, ItemFixtures.HealingPotion, ground, stackMax: 3))]);
+        Assert.False(s.CombatActive);
+
+        var pickUp = new ItemMoved(1, ground, new BeltSlot(Hero, 0));
+        var after = InventoryFold.ApplyAll(s,
+        [
+            new CombatStarted([]),
+            pickUp,
+            new CombatEnded(CombatEndReason.Win),
+            new ItemMoved(1, new BeltSlot(Hero, 0), new PackSlot(Hero, 0)),
+        ]);
+        Assert.Equal(new PackSlot(Hero, 0), Item(after, 1).Location);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => InventoryFold.ApplyAll(s, [pickUp]));
+        Assert.Contains("moves Ground to Belt, which the transition table forbids", ex.Message, StringComparison.Ordinal);
     }
 }
