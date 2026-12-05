@@ -100,13 +100,16 @@ These would make the game a failure even if everything works.
   script defeats the architecture.
 - **Protected content.** No D&D name, and nothing outside the 5E SRD
   (CC-BY-4.0). Anything taken from the SRD carries the required attribution.
-  The credits carry the verbatim SRD 5.2 (weapon masteries) and SRD 5.1
+  The credits carry the verbatim SRD 5.2.1 (weapon masteries) and SRD 5.1
   (rarity names) CC-BY-4.0 attributions, and confirm they cover the armour
   table, the adapted magic-item mechanisms, the adapted trinket
   mechanisms and the adapted consumable, scroll and wand mechanisms;
   adapted SRD records, armour and trinkets included, carry an `adapted`
   flag (weapons design 19, armour design 15, trinkets design 16,
-  consumables design 17).
+  consumables design 17). (M1-16a: `CREDITS.md` ships the SRD 5.2.1
+  statement; the SRD 5.1 statement is pending open decision D-27, since
+  SRD 5.2.1 asks that no other attribution to Wizards be added; weapons
+  design 19.) **(M1-16a, owner 2026-12-05)**
 
 ## 3. Constraints
 

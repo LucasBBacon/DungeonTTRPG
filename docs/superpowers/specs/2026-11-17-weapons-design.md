@@ -47,12 +47,16 @@ in one file, `weapons.json` (20.2). The builders own them and the
 simulator calibrates them (section 24), except where a value is marked as
 a client decision.
 
-**SRD check (lead's call).** SRD 5.2 weapon dice and weapon mastery wording
+**SRD check (lead's call).** SRD 5.2.1 weapon dice and weapon mastery wording
 in this document are written from memory: the official SRD hosts could not
-be reached while it was written. **Every SRD 5.2 die, name and mastery text
+be reached while it was written. **Every SRD 5.2.1 die, name and mastery text
 must be checked against the SRD 5.2.1 document before any weapon or verb
 record is written**, and every record flagged `srd` cites the entry it was
-checked against (section 19).
+checked against (section 19). **(M1-16a, SRD check 2026-12-05)**
+**Done 2026-12-05 (M1-16a):** checked against the SRD 5.2.1 PDF (Weapons
+table, p. 91; Properties and Mastery Properties, pp. 89–90). The record is
+19.1; the owner ruled the three undocumented mismatches (trident, Push's
+distance, Topple and Cleave as optional).
 
 **Waves:** M1 is the vertical slice (one class, levels 1–3, one floor,
 three enemy types, solo hero, basic loot). M2 is the full run with
@@ -643,21 +647,26 @@ records reference a verb and cannot override its text.
 
 | Kind | Verb | Source | Text | Wave |
 |---|---|---|---|---|
-| Position | **Push** | SRD 5.2, adapted | On a hit, you *may* push the target 1 square straight away. It cannot push a unit more than one size larger than you. | M1 |
+| Position | **Push** | SRD 5.2.1, adapted | On a hit, you *may* push the target 1 square straight away. It cannot push a unit more than one size larger than you. | M1 |
 | Position | **Hook** | original | On a hit, you *may* pull the target 1 square toward you. If it is already adjacent, you may instead **shift** it up to 2 squares around you, to another unoccupied square adjacent to you (7.6, W-8). Same size limit. | M2 |
-| Position | **Topple** | SRD 5.2 | On a hit, the target makes a Fortitude save against your ability difficulty or falls Prone (tag `trip`). | M1 |
-| Reach-out | **Cleave** | SRD 5.2, adapted | Once per turn, after a melee hit, make one attack roll against a different hostile adjacent to the first target and within your reach. Damage is the weapon's dice only (Strength only if negative). | M1 |
+| Position | **Topple** | SRD 5.2.1, adapted **(M1-16a, owner 2026-12-05)** | On a hit, you *may* have the target make a Fortitude save against your ability difficulty or fall Prone (tag `trip`). | M1 |
+| Reach-out | **Cleave** | SRD 5.2.1, adapted **(M1-16a, owner 2026-12-05)** | Once per turn, after a melee hit, you *may* make one attack roll against a different hostile adjacent to the first target and within your reach. Damage is the weapon's dice only (Strength only if negative). | M1 |
 | Reach-out | **Skewer** | original | Once per turn, on a hit, the unit on the next square beyond the target along your line also takes the weapon's dice if the same roll meets its AC (7.6). Allies are never hit; the effect stops at them. | M1 |
-| Tempo | **Nick** | SRD 5.2 | The off-hand attack made with this weapon is part of the Attack action instead of a bonus action, once per turn. It may be a throw. | M1 |
-| Tempo | **Vex** | SRD 5.2, adapted | Once per turn, on a damaging hit made **without advantage** (net roll mode normal or disadvantage), gain Helped. It ends at the end of your next turn (W-7). | M2 |
+| Tempo | **Nick** | SRD 5.2.1 | The off-hand attack made with this weapon is part of the Attack action instead of a bonus action, once per turn. It may be a throw. | M1 |
+| Tempo | **Vex** | SRD 5.2.1, adapted | Once per turn, on a damaging hit made **without advantage** (net roll mode normal or disadvantage), gain Helped. It ends at the end of your next turn (W-7). | M2 |
 | Tempo | **Lunge** | original | On your own turn: if you moved at least 2 squares this turn and are adjacent to a target you were not adjacent to at turn start, your first attack against it after that movement has advantage (7.6). | M1 |
 | Tempo | **Flourish** | original | On your own turn, once per turn, after a melee hit, you may step 1 square without spending speed. The unit you hit makes no opportunity attack for that step; other units do. | M2 |
 | Tempo | **Aim** **(agreed)** | original | On your own turn, your first attack made **before you move** counts as having advantage for Exploit (it does not gain advantage) (6.3, 7.6). | M1 |
 | Guard | **Parry** | original | Reaction, policy `ifItChangesOutcome` with target filter `nonMinion`: +2 AC against one melee attack roll. | M1 |
 | Guard | **Receive** | original | Reaction: when a hostile enters your threatened zone from outside it by its own movement, make one attack with this weapon. Default policy `always` with target filter `nonMinion`. | M1 |
-| Penetrate | **Graze** | SRD 5.2, adapted | Once per turn, when a Strength attack with this weapon misses, the target takes your Strength modifier (if positive) as the weapon's damage type. No rider, no verb. Never on a miss caused by a reaction (Parry, Interpose or any reaction AC bonus; exact test in 7.6) **(change AR-42)**. A natural 1 allows it. Minions take none. | M1 |
+| Penetrate | **Graze** | SRD 5.2.1, adapted | Once per turn, when a Strength attack with this weapon misses, the target takes your Strength modifier (if positive) as the weapon's damage type. No rider, no verb. Never on a miss caused by a reaction (Parry, Interpose or any reaction AC bonus; exact test in 7.6) **(change AR-42)**. A natural 1 allows it. Minions take none. | M1 |
 | Penetrate | **Pry** | original | This attack ignores the target's shield bonus and Interpose. | M1 |
 | Penetrate | **Puncture** | original | This attack doubles piercing's armour reduction. | M2 (with riders) |
+
+Push, Topple and Cleave are optional and on by default; the input to
+decline arrives with the attack and verb input (M1-16c or later).
+**(M1-16a, owner 2026-12-05)** The "SRD 5.2.1" sources follow the SRD check
+(19.1). **(M1-16a, SRD check 2026-12-05)**
 
 ### 7.2 Bounds
 
@@ -1080,8 +1089,11 @@ One range ring per weapon, in squares; no long-range band *(illustr.)*:
   a launcher (traps and locks design 19.2).
 - **On non-light weapons, thrown costs a die step:** a thrown-capable
   family's dice sit one step below its non-thrown peer in both grips. The
-  spear and the trident (1d6 / v1d8) are one step below the longsword
-  (1d8 / v1d10); the javelin (1d6) below the one-handed d8 families.
+  spear (1d6 / v1d8) is one step below the longsword (1d8 / v1d10), and
+  the javelin (1d6) below the one-handed d8 families. The trident
+  (1d6 / v1d8) is one die step lower than the SRD 5.2.1 Trident
+  (1d8 / v1d10), a documented adaptation (19; Appendix A).
+  **(M1-16a, owner 2026-12-05)**
 - **Thrown die:** a throw rolls the family's one-handed `dice`, never the
   versatile die: dagger d4, handaxe d6, spear d6, trident d6, javelin d6,
   bolas d4. It is derived, not stored (20.1).
@@ -1129,6 +1141,11 @@ Special arrows and bolts are `coating` consumables tagged `launcher`
 - A family declares only its `strengthClass` (`heavy`, `longbow` or
   `none`); the threshold comes from `weapons.json` (20.2) and is never
   written on the family or the item.
+- **Heavy on launchers departs from SRD 5.2.1**, whose Heavy property
+  checks Dexterity for a ranged weapon: here the heavy crossbow checks
+  Strength +1, and the longbow drops Heavy for the `longbow` class
+  (Strength 0). A documented adaptation (19). **(M1-16a, SRD check
+  2026-12-05)**
 - Below the threshold the weapon is **Strained**: disadvantage on its
   attacks, and its verb is off. It shows as one icon with the reason
   `StrengthThreshold` (items design 7.3).
@@ -1352,11 +1369,22 @@ design 12.2)**
   - Level 1 (target 4.95, band 4.20–5.69): flat 2 gives 2.5 + 2 + 0.625
     = 5.125, in band. Room level 1 (18 HP): no crit 4 + 2 + 0.625 = 6.625
     (37%, passes); with a crit 8 + 2 + 1.25 = 11.25 (63%, **fails**). Room
-    level 2 (25 HP): 26% and 45%, passes. **A level 1 launcher marksman
-    appears from room level 2.**
+    level 2 (25 HP): 26% and 45%, passes. **A level 1 sling marksman
+    appears from room level 2** (the crossbow: below).
   - Level 0 (target 3.85, band 3.27–4.43): flat 1 gives 4.125, in band.
     Room level 1: no crit 5.625 (31%), with a crit 10.25 (57%): passes.
     So room level 1 fields level 0 marksmen.
+  - **The figures above are the sling's (Push). The light crossbow carries
+    Skewer**, whose second target adds 300‰ × 2.5 = 0.75 to the band value
+    (`secondTargetRatePermille`), so it needs one less flat. Level 1: flat 2
+    gives 2.5 + 2 + 0.625 + 0.75 = 5.875, above the 5.69 ceiling; **flat 1**
+    gives 4.875, in band. Level 0: flat 1 gives 4.875, above the 4.43
+    ceiling; **flat 0** gives 3.875, in band. The guards count one hero, so
+    Skewer adds nothing there, and the lower flat lowers them: at room level
+    1, level 1 is 5.625 (31%) with no crit and 10.25 (57%) with a crit, and
+    level 0 is 4.625 (26%) and 9.25 (51%); both pass. **So a light crossbow
+    marksman, level 0 or 1, appears from room level 1.** **(M1-16a, final
+    review 2026-12-05)**
 - *Worked check, dagger minion (minion 50% damage):* a level 1 minion's
   target is 2.25 (band 1.91–2.59). A Strength-rolled 1d4 (2.5) is in band;
   Dexterity-rolled, Exploit makes it 3.125 and fails. **Minion dagger
@@ -1849,19 +1877,79 @@ Rider-free, M1 conditions only.
 
 **(lead's call; change W-14)**
 
-- The credits ship the verbatim **SRD 5.2** CC-BY-4.0 attribution (weapon
+- The credits ship the verbatim **SRD 5.2.1** CC-BY-4.0 attribution (weapon
   masteries) and the **SRD 5.1** one (rarity names, settled items design
-  12.5).
+  12.5). (M1-16a: `CREDITS.md` ships the 5.2.1 statement; the 5.1
+  statement is pending D-27, since SRD 5.2.1 asks that no other
+  attribution to Wizards be added.) **(M1-16a, owner 2026-12-05)**
 - `srd` verbs (Push, Topple, Cleave, Nick, Vex, Graze) cite the SRD 5.2.1
-  "Weapon Mastery Properties" entry in `srdSource` and carry an `adapted`
-  flag where they differ: Push's size limit (the SRD says "Large or
-  smaller"); Vex is not tied to a target and does not chain; Graze is
-  Strength-only and once per turn.
-- SRD weapon names and dice on family records carry the `srd` flag and cite
-  the SRD 5.2.1 weapons table.
+  "Weapon Mastery Properties" entry in `srdSource`. Push, Topple, Cleave,
+  Vex and Graze carry `adapted`, for these reasons **(M1-16a, owner
+  2026-12-05; SRD check 2026-12-05)**:
+  - **Push:** one square instead of up to two; the size limit is relative
+    (no more than one size larger than you) instead of Large or smaller;
+    bounded by 7.2.
+  - **Topple:** a Fortitude save instead of Constitution; the ability
+    difficulty (the class's main ability) instead of the attack's ability;
+    once per round per target, never against a Prone target, shares the
+    rider save slot, never on reactions (7.2).
+  - **Cleave:** hostile targets only; Strength (only if negative) instead
+    of the attack's ability modifier; no Exploit, Precision or verb on the
+    second attack (7.6).
+  - **Vex:** Helped (the next attack roll or skill check), not advantage
+    against that creature; only on a hit without advantage (it does not
+    chain); once per turn.
+  - **Graze:** Strength attacks only, positive modifier only; once per
+    turn; not on a miss caused by a reaction (AR-42); minions take none; no
+    rider or verb.
+  - **Nick** is not adapted.
+- SRD-named families cite the SRD 5.2.1 Weapons table. The Sabre cites the
+  Scimitar row, and the Staff the Quarterstaff row. The trident carries
+  `srd` and `adapted` ("one die step lower (9.3, Appendix A)"). The
+  longbow and the heavy crossbow carry `adapted` for Heavy (10.1). The
+  bolas, the shield bash, `pointBlank`, `minReach` and the haft strike are
+  original and never carry `srd`. **(M1-16a, owner 2026-12-05; SRD check
+  2026-12-05)**
 - **Nothing is written to data before the SRD check** in the header.
 - Verbs inspired by other games are labelled "original" and carry no names
   or text from those games.
+
+### 19.1 SRD 5.2.1 check (2026-12-05)
+
+**(M1-16a, SRD check 2026-12-05)** Checked against the SRD 5.2.1 PDF
+(Weapons table, p. 91; Properties and Mastery Properties, pp. 89–90).
+Owner rulings of 2026-12-05 settled the trident, Push's distance, and
+Topple and Cleave as optional.
+
+**Families.**
+
+| Family | SRD 5.2.1 | Verdict |
+|---|---|---|
+| Dagger, shortsword, rapier, longsword, greatsword, sickle, handaxe, battleaxe, greataxe, mace, greatclub, warhammer, maul, war pick, flail, whip, pike, glaive, halberd, spear, javelin, light crossbow, shortbow, sling, hand crossbow | Same die, damage type and SRD properties | Match |
+| Sabre | Scimitar, 1d6 S | Match (cites the Scimitar) |
+| Staff | Quarterstaff, 1d6 / v1d8 B | Match (cites the Quarterstaff) |
+| Trident | 1d8 / v1d10 P | Adapted: 1d6 / v1d8, one die step lower (owner ruling 5) |
+| Longbow | 1d8 P; Heavy | Die matches; SRD Heavy dropped; adapted (10.1) |
+| Heavy crossbow | 1d10 P; Heavy | Die matches; Heavy on Strength, not Dexterity; adapted (10.1) |
+| Bolas, shield bash | Not in the SRD | Original; no `srd` |
+
+Ranges are one ring, illustrative, never claimed from the SRD (9.1). A
+family verb that differs from the SRD mastery for that weapon is
+deliberate (2, non-goals) and needs no flag. Finesse folds into `light`
+(6.2).
+
+**Verbs.**
+
+| SRD verb | Verdict |
+|---|---|
+| Push | Adapted: 1 square (owner ruling 6) |
+| Topple | Adapted (owner ruling 7) |
+| Cleave | Adapted (owner ruling 7) |
+| Nick | Match |
+| Vex | Adapted |
+| Graze | Adapted |
+
+Sap and Slow are SRD names that are unused.
 
 ## 20. Data and the core
 
@@ -1873,12 +1961,17 @@ Rider-free, M1 conditions only.
 "weapon": { "dice": ["2d6"], "versatileDice": null, "damageType": "slashing",
             "altDamageType": null, "riderFlag": false,
             "hands": "twoHanded", "light": false, "finesse": false,
-            "strengthClass": "heavy", "reach": 1, "minReach": 1, "range": null,
+            "reach": 1, "minReach": 1, "range": null,
             "thrown": null, "loading": false, "pointBlank": false,
             "verb": "verb.graze" }
 "thrown" (when present): { "range": 5 }
 "focus":  { "tradition": "arcane", "hands": "off", "focusVerb": "fverb.reach_out", "weapon": null }
 ```
+
+`strengthClass` is not a `weapon{}` key: it lives on the family only
+**(M1-16a plan call 3)**. `modes[]` on a verb record are deliveries:
+`melee` (which includes reach), `thrown` and `launcher` **(M1-16a plan
+call 4)**.
 
 - `hands` is `oneHanded`, `versatile` or `twoHanded`; `light` and
   `finesse` are separate flags. **The attack ability is derived, never
@@ -1886,19 +1979,41 @@ Rider-free, M1 conditions only.
   `light` or `finesse` weapon the better of the two (6.2); everything else
   Strength.
 - `thrown` holds only `range`; the thrown die is the one-handed `dice`
-  (9.3). `minReach` is 2 for the pike, else 1. `strengthClass` is
-  `heavy`, `longbow` or `none`, mapped to a threshold in `weapons.json`.
+  (9.3). `minReach` is 2 for the pike, else 1.
 - The **family record** holds `improvised`, `defaultMonsterProfile
   {effects: [verb], atWill, normal, minFloor: 1}`, `training`
   (`simple | martial | exotic`), `wave`, group tags (top-level and subtags
-  only) and `strengthClass`. Training and the Strength threshold are read
-  from the family; a weapon or focus item record writes neither (W-6).
+  only) and `strengthClass`. `strengthClass` is `heavy`, `longbow` or
+  `none`, mapped to a threshold in `weapons.json` **(moved from the
+  weapon bullet, M1-16a plan call 3)**. Training and the Strength
+  threshold are read from the family; a weapon or focus item record
+  writes neither (W-6).
+- The family record also holds **(M1-16a plan call 3; owner 2026-12-05,
+  ruling 9)**: `verb` (the single verb its items carry; rule 1 compares
+  the two), `improvised {dice, haftStrike}` (`haftStrike` defaults to
+  false; the improvised attack is always bludgeoning, reach 1 and
+  Strength, 13, so those are not stored), `focus {tradition, hands}` on
+  focus families (stubs included), and `srd`, `srdSource` and `adapted`
+  (19). An adapted family's reason is written in its `srdSource`; an
+  adapted verb's reasons are in 19. `defaultMonsterProfile` is not built
+  in M1-16a: only monster records read it, and its `atWill` and `normal`
+  fields wait for M1-22 **(M1-16a plan call 3)**.
 - **Verb records** (`verb.*`, `fverb.*`) hold `kind`, `text`, `wave`,
   `oncePer` (`turn | round | none`), `trigger`, `modes[]` (Cleave:
   `melee`), `ownTurnOnly`, `strengthOnly` (Graze), `verbSourcedMove`,
   `previewHint`, `conditionsUsed[]`, `effectKinds[]`, `isReaction`,
   `policy {kind, filter}` (reactions; `filter` is `none` or `nonMinion`),
   `hook` (the C# hook id, ability model 14.4), `srdSource?` and `adapted`.
+  **(M1-16a, owner 2026-12-05; plan call 4)** Verb records also hold
+  `optional` (Push, Topple and Cleave: the verb fires unless an opt-out
+  input, arriving in M1-16c, declines it; owner ruling 7) and `srd`.
+  `text` is not a record field: it is the strings entry `<id>.text` in
+  `strings/en.json`, beside `<id>.name`. `hook` is not built in M1-16a;
+  hook ids arrive with M1-16c's verb code. The fields other than `kind`,
+  `wave`, `srd`, `srdSource` and `adapted` (`trigger`, `modes`,
+  `previewHint`, `policy`, `ownTurnOnly`, `optional` and the per-verb
+  `effectKinds`) are provisional until M1-16c and M1-16d, and may be
+  reshaped there with a rules-version bump.
 - **Property records** declare `effectKinds[]` from the same closed list
   (for example `advantage`, `extraDice`, `forcedMove`, `selfMove`,
   `reachUp`, `rangeUp`, `acIgnore`, `reaction`, `typeChange`, `rider`).
@@ -1999,6 +2114,15 @@ The build fails when:
     `adapted` flag;
 17. a Notched source is on floor 1 or not visible from its type (Later).
 
+**(M1-16a plan call 3; owner 2026-12-05, ruling 9)** Rules 1, 2 (its
+family-wave half) and 15 read every weapon family, the wave-gated stubs
+included. Rule 8's `strengthClass` half reads built-wave families only
+(those whose `wave` is at most the build wave). Stubs are catalogue
+entries for rule 14. Rule 16's adapted list is the one in 19 (Push,
+Topple, Cleave, Vex and Graze). The roadmap README's "W 21.1 on the M1
+data" table maps each rule to a load refusal, a static check or a named
+deferral **(M1-16a plan call 6)**.
+
 ### 21.2 Tests
 
 - Unit tests: the attack ability choice and its tie; Dexterity-rolled
@@ -2067,6 +2191,8 @@ The build fails when:
     CL-13d; cross-document comparison 2026-11-23, CC-49).
   - 11 verbs: Push, Topple, Cleave, Skewer, Nick, Lunge, Aim, Parry, Receive,
     Graze, Pry.
+  - The M1 data ships wave-gated stub records for every M2 and Later
+    family **(M1-16a, owner 2026-12-05, ruling 3)**.
   - Rules: chassis and attack ability; the attack pipeline (7.5) and
     geometry (7.6); verbs and bounds; Strained; training; dual wielding
     (dagger and handaxe); the threatened zone and movement timing (8);
@@ -2130,6 +2256,7 @@ The build fails when:
   reported apart in the range-band reports.
 - **SRD text and dice are unverified.** Check them against the SRD 5.2.1
   document before writing records flagged `srd` (header, section 19).
+  Resolved 2026-12-05 (19.1).
 - **No durability** may disappoint players who want gear grit. Mitigation:
   the substitutes in 5.5 and Notched; Keenness stays a client-only backlog
   fallback (5.7).
@@ -2199,7 +2326,7 @@ the exact section it touches. W-1 and W-12 were approved by the client on
 
 | # | Section | Change | Approved by |
 |---|---|---|---|
-| W-14 | 2, Anti-goals, "Protected content" bullet | The credits carry the verbatim SRD 5.2 (weapon masteries) and SRD 5.1 (rarity names) CC-BY-4.0 attributions; adapted SRD records carry an `adapted` flag (weapons 19) | Lead |
+| W-14 | 2, Anti-goals, "Protected content" bullet | The credits carry the verbatim SRD 5.2.1 (weapon masteries) and SRD 5.1 (rarity names) CC-BY-4.0 attributions (5.1 half pending D-27); adapted SRD records carry an `adapted` flag (weapons 19) | Lead |
 
 **Dependency pointers (all six parents):**
 
@@ -2302,7 +2429,7 @@ None. Approved by the client on 2026-11-17.
 | Weak or empty groups | Every group ≥ 3 families across waves; club cut |
 | Properties eroding verbs | Copy rule (18.1); Second Edge cut |
 | Vex chaining | Vex fires only on a hit without advantage |
-| Trident dominated the other versatile weapons | The trident takes the spear's chassis, 1d6 / v1d8; thrown-capable families sit a die step below their peers (9.3) |
+| Trident dominated the other versatile weapons | The trident takes the spear's chassis, 1d6 / v1d8; thrown-capable families sit a die step below their peers (9.3). The trident is one die step below the SRD 5.2.1 Trident (19.1). |
 | Unreadable verb triggers | Mandatory `previewHint` |
 | Shield bash rider | riderFlag false (W-9) |
 

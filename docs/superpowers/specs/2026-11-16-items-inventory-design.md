@@ -1325,12 +1325,12 @@ family: { id: "family.longsword", category: "weapon", improvised: {...},
 | `base` | item ID or null | The mundane base it builds on. Null for mundanes and consumables. |
 | `category` | enum | weapon, focus, shield, armour, trinket, consumable, scroll, wand, talisman (**change CN-1**; death and healing design 15, 16; **change DH-35**), key; `supply` is a counter record only, never instantiated (5.3); so is `waxKey` (M2), which is not `key` (5.3; traps and locks design 6.11) **(change TL-24)**; so are `lodestring` (M3) and `earTrumpet` (M3, conditional) (5.3; exploration and information design 4.5.2, 4.6.2) **(change XI-23; change XI-26)** (cross-document comparison 2026-11-23, CC-44) |
 | `kind` | enum (consumables) | potion, tonic, flask, coating, remedy |
-| `tags[]` | strings | Read by effects and offers: `twoHanded`, `versatile`, `thrown`, `fire`, `bulky`… Until M1-16's `weapon{}`, a weapon is light if and only if its tags hold `light`, allowed only on a weapon whose slot is `mainHand` or `either` **(M1-15a plan call 1)**. |
+| `tags[]` | strings | Read by effects and offers: `twoHanded`, `versatile`, `thrown`, `fire`, `bulky`… Until M1-16's `weapon{}`, a weapon is light if and only if its tags hold `light`, allowed only on a weapon whose slot is `mainHand` or `either` **(M1-15a plan call 1)**. A weapon is light by its `weapon.light` field; the chassis tags `light`, `heavy`, `finesse` and `reach` are refused on weapon and focus items **(M1-16a, owner 2026-12-05)**. |
 | `rarity` | enum | mundane, common, uncommon, rare, veryRare (12.5) |
 | `channels[]` | enum | container, carried, boss, camp (the shop and the camp reward card, 10.4), `campReward` (the camp reward card only, never the notables shop) **(change CN-1)**, vendor, kit, boon; `trader` (Later, 10.9) |
 | `minFloor`, `maxFloor?` | int | Depth gates |
 | `size` | 0, 1 or `bulkySize` | Pack cost. 0 = party counter; `bulkySize` (2) = bulky. Stack size is not on the record: `stackMax` by `kind` in `inventory.json`, 1 for gear. |
-| `equip.slot` | enum | mainHand, offHand, either, twoHand, armour, trinket, none. A focus's `hands` maps `off`, `main` and `two` to `off`, `main` and `twoHand` (bulky) (weapons design 11.1; change W-6). |
+| `equip.slot` | enum | mainHand, offHand, either, twoHand, armour, trinket, none. `either` is not used by any category: a weapon is `twoHand` when `weapon.hands` is `twoHanded`, else `mainHand`, and its `weapon.light` field governs the off hand **(M1-16a, owner 2026-12-05)**. A focus's `hands` maps `off`, `main` and `two` to `off`, `main` and `twoHand` (bulky) (weapons design 11.1; change W-6). |
 | `beltable` | bool | Only for consumable, scroll, wand and failsafe (`talisman`); Remedy is not beltable **(change CN-1)**. A wand is used from the belt, never wielded. |
 | `requirements` | object | `strength {min, mode}`, `training {group, mode}`; `hard` = cannot be equipped, `soft` = a named penalty set by the category design. Weapon, focus, armour and shield items write neither: for weapons and foci training lives on the family, and Strength comes from the family's `strengthClass` through `weapons.json` (weapons design 10, 20.1; change W-6); for armour and shields training also lives on the family, and the Strength threshold comes from `strengthClass` through `armour.json` (armour design 16.1; change AR-36) (cross-document comparison 2026-11-23, CC-41). |
 | `classTags[]` | strings | Scrolls and wands: which classes use it "in class"; real class ids only **(change CN-1)** |
@@ -1539,12 +1539,15 @@ to a container in that room.
 
 ### 12.10 JSON examples *(illustr.)*
 
+The longsword example's `equip.slot` is `mainHand`, no longer `either`
+**(M1-16a, owner 2026-12-05)**.
+
 ```json
 { "id": "item.ember_longsword", "nameKey": "item.ember_longsword.name",
   "family": "family.longsword", "base": "item.longsword", "category": "weapon",
   "tags": ["versatile", "metal", "fire"], "rarity": "uncommon",
   "channels": ["container", "carried"], "minFloor": 1, "size": 1,
-  "equip": { "slot": "either" }, "beltable": false,
+  "equip": { "slot": "mainHand" }, "beltable": false,
   "requires": ["build.melee", "build.fire"],
   "usableBy": { "party": true, "monster": true, "monsterTags": ["armed"] },
   "properties": { "fixed": ["prop.ember_edge"],

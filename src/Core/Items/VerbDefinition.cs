@@ -1,0 +1,458 @@
+using System;
+using System.Collections.Immutable;
+using System.Text.Json.Serialization;
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.Canonical;
+using Dungeon.Core.Content;
+using static Dungeon.Core.Content.ContentJson;
+
+namespace Dungeon.Core.Items;
+
+/// <summary>The five verb kinds of W 7.1.</summary>
+public enum VerbKind
+{
+    /// <summary>Moves or topples the target (Push, Hook, Topple).</summary>
+    Position,
+
+    /// <summary>Reaches a second target (Cleave, Skewer).</summary>
+    ReachOut,
+
+    /// <summary>Changes the attack's timing or roll (Nick, Vex, Lunge, Flourish, Aim).</summary>
+    Tempo,
+
+    /// <summary>Reacts to an enemy (Parry, Receive).</summary>
+    Guard,
+
+    /// <summary>Gets through a defence (Graze, Pry, Puncture).</summary>
+    Penetrate,
+}
+
+/// <summary>How often a verb may fire. Lunge's <see cref="Turn"/> reads "each target once per turn" (W 7.6).</summary>
+public enum OncePer
+{
+    /// <summary>No limit of its own.</summary>
+    None,
+
+    /// <summary>Once per turn.</summary>
+    Turn,
+
+    /// <summary>Once per round (Topple, per target: W 7.2 rule 2).</summary>
+    Round,
+}
+
+/// <summary>When a verb is considered (provisional until 16c and 16d).</summary>
+public enum VerbTrigger
+{
+    /// <summary>On a hit with the weapon.</summary>
+    OnHit,
+
+    /// <summary>On a miss with the weapon.</summary>
+    OnMiss,
+
+    /// <summary>On an attack with the weapon, hit or miss.</summary>
+    OnAttack,
+
+    /// <summary>On the off-hand attack with the weapon.</summary>
+    OffHandAttack,
+
+    /// <summary>An enemy's melee attack roll against the wielder; a reaction trigger.</summary>
+    EnemyMeleeRoll,
+
+    /// <summary>An enemy entering the wielder's threatened zone; a reaction trigger.</summary>
+    EnemyEntersZone,
+}
+
+/// <summary>How an attack is delivered. <see cref="Melee"/> includes reach; 16b maps the W 7.5 attack modes onto these.</summary>
+public enum VerbDelivery
+{
+    /// <summary>A melee attack, reach included.</summary>
+    Melee,
+
+    /// <summary>A thrown attack.</summary>
+    Thrown,
+
+    /// <summary>A launcher attack.</summary>
+    Launcher,
+}
+
+/// <summary>What the preview shows for a verb (W 7.2 rule 7).</summary>
+public enum VerbPreviewHint
+{
+    /// <summary>Nothing beyond the verb's line.</summary>
+    None,
+
+    /// <summary>The square the target lands on.</summary>
+    LandingSquare,
+
+    /// <summary>The second target.</summary>
+    SecondTarget,
+
+    /// <summary>The squares that qualify.</summary>
+    QualifyingSquares,
+
+    /// <summary>The planted badge.</summary>
+    PlantedBadge,
+
+    /// <summary>The threatened-zone ring.</summary>
+    ZoneRing,
+
+    /// <summary>The warded AC.</summary>
+    WardAc,
+}
+
+/// <summary>
+/// The effect kinds W 20.1 names "for example". The code enum is closed: a new member is a rules-version change (owner
+/// question (c) asks whether to add kinds such as <c>condition</c>, <c>secondTarget</c> and <c>extraAttack</c>).
+/// </summary>
+public enum EffectKind
+{
+    /// <summary>Grants advantage.</summary>
+    Advantage,
+
+    /// <summary>Adds dice.</summary>
+    ExtraDice,
+
+    /// <summary>Moves the target.</summary>
+    ForcedMove,
+
+    /// <summary>Moves the wielder.</summary>
+    SelfMove,
+
+    /// <summary>Raises reach.</summary>
+    ReachUp,
+
+    /// <summary>Raises range.</summary>
+    RangeUp,
+
+    /// <summary>Ignores part of the target's AC.</summary>
+    AcIgnore,
+
+    /// <summary>Is a reaction.</summary>
+    Reaction,
+
+    /// <summary>Changes the damage type.</summary>
+    TypeChange,
+
+    /// <summary>Carries a rider.</summary>
+    Rider,
+}
+
+/// <summary>Which targets a reaction verb's policy fires against.</summary>
+public enum VerbTargetFilter
+{
+    /// <summary>Any target.</summary>
+    None,
+
+    /// <summary>Not a minion.</summary>
+    NonMinion,
+}
+
+/// <summary>A reaction verb's default policy (W 7.1): the reaction mode and the target filter. Data only in 16a.</summary>
+public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : ICanonical
+{
+    /// <inheritdoc />
+    public void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(2);
+        w.Enum(0, Kind);
+        w.Enum(1, Filter);
+        w.EndRecord();
+    }
+}
+
+/// <summary>
+/// One weapon verb (W 7.1, W 20.1; M1-16a plan call 4), data only: nothing reads it until 16c. Its display name and text
+/// are the strings <c>&lt;id&gt;.name</c> and <c>&lt;id&gt;.text</c>, not record fields. <see cref="ConditionsUsed"/> is not
+/// resolved at load (<c>content.W211.VerbWave</c> checks it). <see cref="Trigger"/>, <see cref="Modes"/>,
+/// <see cref="PreviewHint"/>, <see cref="Policy"/>, <see cref="OwnTurnOnly"/>, <see cref="Optional"/> and
+/// <see cref="EffectKinds"/> are provisional until 16c and 16d.
+/// </summary>
+public sealed record VerbDefinition(
+    string File,
+    string Id,
+    VerbKind Kind,
+    Wave Wave,
+    OncePer OncePer,
+    VerbTrigger Trigger,
+    ImmutableArray<VerbDelivery> Modes,
+    bool OwnTurnOnly,
+    bool StrengthOnly,
+    bool VerbSourcedMove,
+    VerbPreviewHint PreviewHint,
+    ImmutableArray<string> ConditionsUsed,
+    ImmutableArray<EffectKind> EffectKinds,
+    bool IsReaction,
+    VerbPolicy? Policy,
+    bool Optional,
+    bool Srd,
+    string? SrdSource,
+    bool Adapted) : ContentRecord(File, Id)
+{
+    /// <inheritdoc />
+    public override void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(18);
+        w.String(0, Id);
+        w.Enum(1, Kind);
+        w.Enum(2, Wave);
+        w.Enum(3, OncePer);
+        w.Enum(4, Trigger);
+        w.List(5, Modes, (iw, m) => iw.Enum(0, m));
+        w.Bool(6, OwnTurnOnly);
+        w.Bool(7, StrengthOnly);
+        w.Bool(8, VerbSourcedMove);
+        w.Enum(9, PreviewHint);
+        w.List(10, ConditionsUsed, (iw, c) => iw.String(0, c));
+        w.List(11, EffectKinds, (iw, e) => iw.Enum(0, e));
+        w.Bool(12, IsReaction);
+        w.OptionalRecord(13, Policy);
+        w.Bool(14, Optional);
+        w.Bool(15, Srd);
+        w.OptionalString(16, SrdSource);
+        w.Bool(17, Adapted);
+        w.EndRecord();
+    }
+}
+
+/// <summary>
+/// The verb records, <c>items/verbs.json</c>: <c>{"verbs": [...]}</c>, one <see cref="VerbDefinition"/> per verb, ids starting
+/// <c>verb.</c>. Required keys: <c>id</c>, <c>kind</c>, <c>wave</c>, <c>trigger</c> and <c>modes</c>; <c>oncePer</c> and
+/// <c>previewHint</c> default to <c>none</c>, booleans to false and arrays to empty. Refused at <c>$.verbs[i].&lt;key&gt;</c>:
+/// <c>policy</c> without <c>isReaction</c> or the reverse; a reaction trigger (<c>enemyMeleeRoll</c>,
+/// <c>enemyEntersZone</c>) without <c>isReaction</c> or the reverse; <c>modes</c> empty or repeated; <c>optional</c> on a
+/// trigger other than <c>onHit</c>; <c>verbSourcedMove</c> without <c>forcedMove</c> in <c>effectKinds</c>; unknown keys
+/// (strict JSON, so <c>hook</c> and <c>mastery</c> are refused). <see cref="Resolve"/> refuses a verb without its
+/// <c>&lt;id&gt;.name</c> (field <c>name</c>) or <c>&lt;id&gt;.text</c> (field <c>line</c>) string in <c>strings/en.json</c>.
+/// </summary>
+public sealed class VerbsKind : ContentKind
+{
+    /// <summary>The file name.</summary>
+    public const string File = "items/verbs.json";
+
+    private const string Strings = "strings/en.json";
+
+    /// <inheritdoc />
+    public override string FileName => File;
+
+    /// <inheritdoc />
+    public override string ArrayName => "verbs";
+
+    /// <inheritdoc />
+    public override bool IdsAreContentIds => true;
+
+    /// <inheritdoc />
+    public override ImmutableArray<ContentRecord> Read(ContentFile file)
+    {
+        var rows = Need(file, "$.verbs", ContentJson.Read<VerbsDto>(file).Verbs);
+        var result = ImmutableArray.CreateBuilder<ContentRecord>(rows.Length);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            string at = Item("$.verbs", i);
+            result.Add(ReadVerb(file, at, Need(file, at, rows[i])));
+        }
+
+        return result.MoveToImmutable();
+    }
+
+    /// <inheritdoc />
+    public override void Resolve(ContentSet set)
+    {
+        var rows = set.RecordsIn(FileName);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            string at = Member(Item("$.verbs", i), "id");
+            var verb = (VerbDefinition)rows[i];
+            NeedString(set, at, verb.Id, ".name", StringField.Name);
+            NeedString(set, at, verb.Id, ".text", StringField.Line);
+        }
+    }
+
+    private void NeedString(ContentSet set, string at, string id, string suffix, StringField field)
+    {
+        string key = id + suffix;
+        var entry = set.Find<StringEntry>(key);
+        if (entry is null || entry.Field != field)
+        {
+            throw new ContentLoadException(
+                FileName, at, $"verb \"{id}\" has no {field.ToString().ToLowerInvariant()} string \"{key}\" in {Strings}.");
+        }
+    }
+
+    private static VerbDefinition ReadVerb(ContentFile file, string at, VerbDto v)
+    {
+        string id = ItemsKind.PrefixedId(file, Member(at, "id"), v.Id, "verb.");
+        var kind = ParseLowerEnum<VerbKind>(file, Member(at, "kind"), v.Kind);
+        string waveText = RuleString(file, Member(at, "wave"), v.Wave);
+        var wave = Waves.TryParse(waveText, out var w)
+            ? w
+            : throw new ContentLoadException(file.Name, Member(at, "wave"), $"unknown wave \"{waveText}\".");
+        var oncePer = v.OncePer is null ? OncePer.None : ParseLowerEnum<OncePer>(file, Member(at, "oncePer"), v.OncePer);
+        var trigger = ParseLowerEnum<VerbTrigger>(file, Member(at, "trigger"), v.Trigger);
+        var modes = Modes(file, Member(at, "modes"), v.Modes);
+        var previewHint = v.PreviewHint is null
+            ? VerbPreviewHint.None
+            : ParseLowerEnum<VerbPreviewHint>(file, Member(at, "previewHint"), v.PreviewHint);
+        var conditions = ConditionIds(file, Member(at, "conditionsUsed"), v.ConditionsUsed);
+        var effectKinds = EffectKinds(file, Member(at, "effectKinds"), v.EffectKinds);
+        bool isReaction = v.IsReaction ?? false;
+        VerbPolicy? policy = v.Policy is null ? null : Policy(file, Member(at, "policy"), v.Policy);
+
+        if (policy is not null && !isReaction)
+        {
+            throw new ContentLoadException(file.Name, Member(at, "policy"), "a policy is given only with \"isReaction\": true.");
+        }
+
+        if (isReaction && policy is null)
+        {
+            throw new ContentLoadException(file.Name, Member(at, "isReaction"), "a reaction verb gives its policy.");
+        }
+
+        bool reactionTrigger = trigger is VerbTrigger.EnemyMeleeRoll or VerbTrigger.EnemyEntersZone;
+        if (reactionTrigger != isReaction)
+        {
+            throw new ContentLoadException(
+                file.Name,
+                Member(at, "trigger"),
+                isReaction
+                    ? $"a reaction verb's trigger is enemyMeleeRoll or enemyEntersZone, not {Lower(trigger)}."
+                    : $"the trigger {Lower(trigger)} is a reaction trigger; the verb needs \"isReaction\": true.");
+        }
+
+        bool optional = v.Optional ?? false;
+        if (optional && trigger != VerbTrigger.OnHit)
+        {
+            throw new ContentLoadException(
+                file.Name, Member(at, "optional"), $"only an onHit verb is optional (W 7.1); the trigger is {Lower(trigger)}.");
+        }
+
+        bool verbSourcedMove = v.VerbSourcedMove ?? false;
+        if (verbSourcedMove && !effectKinds.Contains(EffectKind.ForcedMove))
+        {
+            throw new ContentLoadException(
+                file.Name, Member(at, "verbSourcedMove"), "a verb-sourced move needs forcedMove in effectKinds.");
+        }
+
+        return new VerbDefinition(
+            file.Name,
+            id,
+            kind,
+            wave,
+            oncePer,
+            trigger,
+            modes,
+            v.OwnTurnOnly ?? false,
+            v.StrengthOnly ?? false,
+            verbSourcedMove,
+            previewHint,
+            conditions,
+            effectKinds,
+            isReaction,
+            policy,
+            optional,
+            v.Srd ?? false,
+            OptionalRuleString(file, Member(at, "srdSource"), v.SrdSource),
+            v.Adapted ?? false);
+    }
+
+    // At least one delivery, none repeated.
+    private static ImmutableArray<VerbDelivery> Modes(ContentFile file, string field, string?[]? items)
+    {
+        var array = Need(file, field, items);
+        if (array.Length == 0)
+        {
+            throw new ContentLoadException(file.Name, field, "a verb has at least one mode.");
+        }
+
+        var result = ImmutableArray.CreateBuilder<VerbDelivery>(array.Length);
+        for (int j = 0; j < array.Length; j++)
+        {
+            var mode = ParseLowerEnum<VerbDelivery>(file, Item(field, j), array[j]);
+            if (result.Contains(mode))
+            {
+                throw new ContentLoadException(file.Name, Item(field, j), $"the mode {Lower(mode)} appears twice.");
+            }
+
+            result.Add(mode);
+        }
+
+        return result.MoveToImmutable();
+    }
+
+    // Content ids, not resolved here: content.W211.VerbWave checks them, so its failing fixture loads.
+    private static ImmutableArray<string> ConditionIds(ContentFile file, string field, string?[]? items)
+    {
+        if (items is null)
+        {
+            return ImmutableArray<string>.Empty;
+        }
+
+        var result = ImmutableArray.CreateBuilder<string>(items.Length);
+        for (int j = 0; j < items.Length; j++)
+        {
+            result.Add(Id(file, Item(field, j), items[j]).Value);
+        }
+
+        return result.MoveToImmutable();
+    }
+
+    private static ImmutableArray<EffectKind> EffectKinds(ContentFile file, string field, string?[]? items)
+    {
+        if (items is null)
+        {
+            return ImmutableArray<EffectKind>.Empty;
+        }
+
+        var result = ImmutableArray.CreateBuilder<EffectKind>(items.Length);
+        for (int j = 0; j < items.Length; j++)
+        {
+            result.Add(ParseLowerEnum<EffectKind>(file, Item(field, j), items[j]));
+        }
+
+        return result.MoveToImmutable();
+    }
+
+    private static VerbPolicy Policy(ContentFile file, string field, PolicyDto p) =>
+        new(
+            ParseLowerEnum<ReactionMode>(file, Member(field, "kind"), p.Kind),
+            ParseLowerEnum<VerbTargetFilter>(file, Member(field, "filter"), p.Filter));
+
+    private static string Lower<T>(T value)
+        where T : struct, Enum
+    {
+        string name = value.ToString();
+        return char.ToLowerInvariant(name[0]) + name.Substring(1);
+    }
+
+    private sealed class VerbsDto
+    {
+        [JsonPropertyName("verbs")] public VerbDto?[]? Verbs { get; set; }
+    }
+
+    private sealed class VerbDto
+    {
+        [JsonPropertyName("id")] public string? Id { get; set; }
+        [JsonPropertyName("kind")] public string? Kind { get; set; }
+        [JsonPropertyName("wave")] public string? Wave { get; set; }
+        [JsonPropertyName("oncePer")] public string? OncePer { get; set; }
+        [JsonPropertyName("trigger")] public string? Trigger { get; set; }
+        [JsonPropertyName("modes")] public string?[]? Modes { get; set; }
+        [JsonPropertyName("ownTurnOnly")] public bool? OwnTurnOnly { get; set; }
+        [JsonPropertyName("strengthOnly")] public bool? StrengthOnly { get; set; }
+        [JsonPropertyName("verbSourcedMove")] public bool? VerbSourcedMove { get; set; }
+        [JsonPropertyName("previewHint")] public string? PreviewHint { get; set; }
+        [JsonPropertyName("conditionsUsed")] public string?[]? ConditionsUsed { get; set; }
+        [JsonPropertyName("effectKinds")] public string?[]? EffectKinds { get; set; }
+        [JsonPropertyName("isReaction")] public bool? IsReaction { get; set; }
+        [JsonPropertyName("policy")] public PolicyDto? Policy { get; set; }
+        [JsonPropertyName("optional")] public bool? Optional { get; set; }
+        [JsonPropertyName("srd")] public bool? Srd { get; set; }
+        [JsonPropertyName("srdSource")] public string? SrdSource { get; set; }
+        [JsonPropertyName("adapted")] public bool? Adapted { get; set; }
+    }
+
+    private sealed class PolicyDto
+    {
+        [JsonPropertyName("kind")] public string? Kind { get; set; }
+        [JsonPropertyName("filter")] public string? Filter { get; set; }
+    }
+}

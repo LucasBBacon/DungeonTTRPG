@@ -1,0 +1,169 @@
+using System;
+using System.Collections.Immutable;
+using Dungeon.Core.Damage;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Stats;
+
+namespace Dungeon.Core.Items;
+
+/// <summary>
+/// The weapon queries (M1-16a plan call 7; W 20.1, W 20.3), which 16b–16d read. All are pure and derived: the attack
+/// ability, the versatile dice, the Strained warning and verb availability are never stored on an item instance (W 20.3).
+/// Training and the Strength threshold are read from the family, never the item (W 20.1, W 10.1). No combat code reads
+/// these in 16a.
+/// </summary>
+public static class Weapons
+{
+    /// <summary>
+    /// The greyed-reason id of the Strained warning (W 10.1, AR 16.3). It is a warning, never a refusal: it has a greyed
+    /// row in <c>naming/greyed_reasons.json</c> and no <see cref="CommandError"/> member (M1-15b ruling 7).
+    /// </summary>
+    public const string StrainedReason = "StrengthThreshold";
+
+    /// <summary>The unarmed strike (W 13): <see cref="Base"/> + Strength, of <see cref="Type"/>, at <see cref="Reach"/>.</summary>
+    public sealed record UnarmedStrike(int Base, DamageType Type, int Reach);
+
+    /// <summary>The unarmed strike (W 13): 1 + Strength, bludgeoning, reach 1. A code constant; nothing about it is stored.</summary>
+    public static readonly UnarmedStrike Unarmed = new(1, DamageType.Bludgeoning, 1);
+
+    /// <summary>
+    /// The weapon record in <paramref name="hand"/> of <paramref name="unit"/>'s active set, or null if that hand is empty or
+    /// holds something other than a weapon (a shield, a focus). Throws <see cref="ArgumentException"/> for a unit not in the
+    /// state, or for an instance whose record is not in the rules.
+    /// </summary>
+    public static ItemDefinition? Held(RulesContext rules, GameState s, UnitId unit, Hand hand)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var instance = Inventory.At(s, new WeaponSetSlot(unit, Inventory.Active(s, unit), hand));
+        if (instance is null)
+        {
+            return null;
+        }
+
+        var record = rules.FindItem(instance.Record)
+            ?? throw new ArgumentException($"Item {instance.Id} has the unknown record \"{instance.Record}\".", nameof(s));
+        return record.Category == ItemCategory.Weapon ? record : null;
+    }
+
+    /// <summary>
+    /// The family of <paramref name="weapon"/>. Throws <see cref="ArgumentException"/> if the item is not a weapon or its
+    /// family is not in the rules.
+    /// </summary>
+    public static FamilyDefinition FamilyOf(RulesContext rules, ItemDefinition weapon)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        _ = WeaponOf(weapon);
+        return rules.FindFamily(weapon.Family)
+            ?? throw new ArgumentException($"The weapon \"{weapon.Id}\" names the unknown family \"{weapon.Family}\".", nameof(weapon));
+    }
+
+    /// <summary>
+    /// The abilities a weapon may attack with (W 20.1): Dexterity for a launcher (<c>range</c> set; W 21.1 rule 5 ties it to
+    /// the <c>launcher</c> tag), Strength or Dexterity for a light or finesse weapon, else Strength.
+    /// </summary>
+    public static ImmutableArray<Ability> AttackAbilities(ItemDefinition weapon)
+    {
+        var block = WeaponOf(weapon);
+        if (block.Range is not null)
+        {
+            return [Ability.Dexterity];
+        }
+
+        return block.Light || block.Finesse ? [Ability.Strength, Ability.Dexterity] : [Ability.Strength];
+    }
+
+    /// <summary>
+    /// The damage dice of the weapon in <paramref name="hand"/> of the unit's active set, or null if <see cref="Held"/> is
+    /// null. A versatile weapon in the main hand rolls its <c>versatileDice</c> when the active set's off hand is empty
+    /// (W 21.2 test 13); otherwise every weapon rolls its <c>dice</c>.
+    /// </summary>
+    public static ImmutableArray<WeaponDice>? DamageDice(RulesContext rules, GameState s, UnitId unit, Hand hand)
+    {
+        var held = Held(rules, s, unit, hand);
+        if (held is null)
+        {
+            return null;
+        }
+
+        var block = WeaponOf(held);
+        if (hand == Hand.Main
+            && block is { Hands: WeaponHands.Versatile, VersatileDice: { } versatile }
+            && Inventory.At(s, new WeaponSetSlot(unit, Inventory.Active(s, unit), Hand.Off)) is null)
+        {
+            return [versatile];
+        }
+
+        return block.Dice;
+    }
+
+    /// <summary>The dice of a thrown attack with <paramref name="weapon"/>: its one-handed <c>dice</c> if it has a thrown range, else null.</summary>
+    public static ImmutableArray<WeaponDice>? ThrownDice(ItemDefinition weapon)
+    {
+        var block = WeaponOf(weapon);
+        return block.ThrownRange is not null ? block.Dice : null;
+    }
+
+    /// <summary>A melee weapon's reach as (minimum, maximum), or null for a launcher.</summary>
+    public static (int Min, int Max)? Reach(ItemDefinition weapon)
+    {
+        var block = WeaponOf(weapon);
+        return block.Reach is { } reach ? (block.MinReach ?? 1, reach) : null;
+    }
+
+    /// <summary>
+    /// The Strength threshold of <paramref name="weapon"/> (W 10.1): read from <c>weapons.json</c> by its family's
+    /// <c>strengthClass</c> (none if absent), or null for <see cref="WeaponStrengthClass.None"/>.
+    /// </summary>
+    public static int? Threshold(RulesContext rules, ItemDefinition weapon) =>
+        rules.Weapons.Threshold(FamilyOf(rules, weapon).StrengthClass ?? WeaponStrengthClass.None);
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> is Strained with <paramref name="weapon"/> (W 10.1): its Strength excluding conditions
+    /// is below the weapon's threshold. Gear counts, as for pack capacity (plan call 7; open owner question (a)). Never
+    /// Strained without a threshold.
+    /// </summary>
+    public static bool IsStrained(RulesContext rules, GameState s, UnitId unit, ItemDefinition weapon)
+    {
+        if (Threshold(rules, weapon) is not { } threshold)
+        {
+            return false;
+        }
+
+        long strength = Effects.Effects.NumberExcludingConditions(rules, s, unit, StatIds.Number(Ability.Strength));
+        return strength < threshold;
+    }
+
+    /// <summary><see cref="StrainedReason"/> if <see cref="IsStrained"/>, else null: a warning, never a refusal.</summary>
+    public static string? StrengthWarning(RulesContext rules, GameState s, UnitId unit, ItemDefinition weapon) =>
+        IsStrained(rules, s, unit, weapon) ? StrainedReason : null;
+
+    /// <summary>
+    /// The improvised attack of <paramref name="weapon"/> (W 13): its family's <c>improvised</c>, always bludgeoning, reach 1
+    /// and Strength. Throws <see cref="ArgumentException"/> if the family has none (W 21.1 rule 15 forbids that in content).
+    /// </summary>
+    public static ImprovisedAttack Improvised(RulesContext rules, ItemDefinition weapon)
+    {
+        var family = FamilyOf(rules, weapon);
+        return family.Improvised
+            ?? throw new ArgumentException($"The family \"{family.Id}\" of \"{weapon.Id}\" has no improvised attack.", nameof(weapon));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="verb"/> is inert on a minion (W 21.1 rule 7, the half 16a builds): a guard verb, or one that
+    /// uses a condition. M1-22 counts these under ENM 9.1–9.2.
+    /// </summary>
+    public static bool InertOnMinion(VerbDefinition verb)
+    {
+        ArgumentNullException.ThrowIfNull(verb);
+        return verb.Kind == VerbKind.Guard || !verb.ConditionsUsed.IsEmpty;
+    }
+
+    // The weapon{} block of a weapon record; throws if the item is not a weapon.
+    private static WeaponDefinition WeaponOf(ItemDefinition weapon)
+    {
+        ArgumentNullException.ThrowIfNull(weapon);
+        return weapon is { Category: ItemCategory.Weapon, Weapon: { } block }
+            ? block
+            : throw new ArgumentException($"The item \"{weapon.Id}\" is not a weapon.", nameof(weapon));
+    }
+}

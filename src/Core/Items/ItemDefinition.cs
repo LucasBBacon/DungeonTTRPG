@@ -102,32 +102,56 @@ public enum EquipSlot
 }
 
 /// <summary>
-/// An item family, <c>items/families.json</c>: <c>{id, category, tags?, basePrice?}</c>. Ids start <c>family.</c>.
-/// <see cref="BasePrice"/> is null when absent (M1-33 makes it required where Scrap needs it).
+/// An item family, <c>items/families.json</c>: <c>{id, category, tags?, basePrice?, wave?, training?, strengthClass?, verb?,
+/// improvised?, focus?, srd?, srdSource?, adapted?}</c>. Ids start <c>family.</c>. <see cref="BasePrice"/> is null when
+/// absent (M1-33 makes it required where Scrap needs it). The trailing fields are the weapon and focus family facts
+/// (W 20.1, W-6; M1-16a plan call 3), null or false on any other family: <see cref="Wave"/> (required on a weapon or focus
+/// family), <see cref="Training"/> (required on a weapon family), <see cref="StrengthClass"/> (the threshold itself is read
+/// from <c>weapons.json</c>), <see cref="Verb"/> (the one verb the family's items carry), <see cref="Improvised"/> (W 13),
+/// <see cref="Focus"/> (focus families only) and the SRD flags (W 19).
 /// </summary>
 public sealed record FamilyDefinition(
     string File,
     string Id,
     ItemCategory Category,
     ImmutableArray<string> Tags,
-    int? BasePrice) : ContentRecord(File, Id)
+    int? BasePrice,
+    Wave? Wave = null,
+    WeaponTraining? Training = null,
+    WeaponStrengthClass? StrengthClass = null,
+    string? Verb = null,
+    ImprovisedAttack? Improvised = null,
+    FocusFacts? Focus = null,
+    bool Srd = false,
+    string? SrdSource = null,
+    bool Adapted = false) : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(4);
+        w.BeginRecord(13);
         w.String(0, Id);
         w.Enum(1, Category);
         w.List(2, Tags, (iw, t) => iw.String(0, t));
         w.OptionalInt32(3, BasePrice);
+        w.OptionalString(4, Wave?.ToString());
+        w.OptionalString(5, Training?.ToString());
+        w.OptionalString(6, StrengthClass?.ToString());
+        w.OptionalString(7, Verb);
+        w.OptionalRecord(8, Improvised);
+        w.OptionalRecord(9, Focus);
+        w.Bool(10, Srd);
+        w.OptionalString(11, SrdSource);
+        w.Bool(12, Adapted);
         w.EndRecord();
     }
 }
 
 /// <summary>
 /// An item record, <c>items/items.json</c>: <c>{id, family, category, kind?, tags?, rarity, size, equip: {slot},
-/// beltable}</c>. Ids start <c>item.</c>. <see cref="Kind"/> is present exactly for a consumable; the rules a record
-/// must keep are <see cref="ItemRules.Check"/>.
+/// beltable, weapon?}</c>. Ids start <c>item.</c>. <see cref="Kind"/> is present exactly for a consumable, and
+/// <see cref="Weapon"/> exactly for a weapon (M1-16a plan call 2); the rules a record must keep are
+/// <see cref="ItemRules.Check"/>.
 /// </summary>
 public sealed record ItemDefinition(
     string File,
@@ -139,12 +163,13 @@ public sealed record ItemDefinition(
     Rarity Rarity,
     int Size,
     EquipSlot Slot,
-    bool Beltable) : ContentRecord(File, Id)
+    bool Beltable,
+    WeaponDefinition? Weapon = null) : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(9);
+        w.BeginRecord(10);
         w.String(0, Id);
         w.String(1, Family);
         w.Enum(2, Category);
@@ -154,6 +179,7 @@ public sealed record ItemDefinition(
         w.Int32(6, Size);
         w.Enum(7, Slot);
         w.Bool(8, Beltable);
+        w.OptionalRecord(9, Weapon);
         w.EndRecord();
     }
 }

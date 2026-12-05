@@ -16,7 +16,7 @@ namespace Dungeon.Core.AbilityModel;
 /// A record is <c>{id, kind, cost, pool?, target?, resolve?, damage?, effects?, reaction?, forcedMovement?, hook?, combatOnly?}</c>.
 /// <list type="bullet">
 /// <item><c>kind</c>: <c>atWill</c>, <c>limited</c> or <c>reaction</c>; <c>passive</c>, <c>toggle</c> and <c>sustained</c> are reserved.</item>
-/// <item><c>cost</c>: <c>action</c>, <c>attack</c> (M1-14a), <c>bonus</c>, <c>free</c>, <c>none</c>, <c>reaction</c> or <c>move:N</c> (N at least 1); <c>onHit</c> (M1-16) and <c>onEvent:&lt;id&gt;</c> (M1-20) are reserved.</item>
+/// <item><c>cost</c>: <c>action</c>, <c>attack</c> (M1-14a), <c>bonus</c>, <c>free</c>, <c>none</c>, <c>reaction</c> or <c>move:N</c> (N at least 1); <c>onHit</c> (M1-16b) and <c>onEvent:&lt;id&gt;</c> (M1-20) are reserved.</item>
 /// <item><c>pool</c>: <c>{id, count}</c>, count at least 1.</item>
 /// <item><c>target</c>: <c>{shape: single, range, count?, who?}</c> (<c>who</c>: <c>any</c>, the default, <c>foe</c> or
 /// <c>allyOrSelf</c>), <c>{shape: burst, radius, range?}</c>, <c>{shape: cone, length}</c> or <c>{shape: line, length}</c>,
@@ -98,13 +98,13 @@ public sealed class AbilitiesKind : ContentKind
             case "reaction": return new AbilityCost(CostKind.Reaction);
             case "free": return new AbilityCost(CostKind.Free);
             case "none": return new AbilityCost(CostKind.None);
-            case "onHit": return new AbilityCost(CostKind.OnHit); // reserved to M1-16; refused by AbilityRules
+            case "onHit": return new AbilityCost(CostKind.OnHit); // reserved to M1-16b; refused by AbilityRules
         }
 
         if (s.StartsWith("move:", StringComparison.Ordinal))
         {
             string digits = s.Substring("move:".Length);
-            if (Digits(digits, maxLength: 4) is int n && n >= 1)
+            if (ContentJson.Digits(digits, maxLength: 4) is int n && n >= 1)
             {
                 return new AbilityCost(CostKind.Move, n);
             }
@@ -263,7 +263,7 @@ public sealed class AbilitiesKind : ContentKind
             int sides = 0;
             if (d.Dice is not null)
             {
-                (dice, sides) = Dice(file, Member(at, "dice"), d.Dice);
+                (dice, sides) = ContentJson.Dice(file, Member(at, "dice"), d.Dice);
             }
 
             result.Add(new DamagePart(type, dice, sides, d.Flat ?? 0));
@@ -277,20 +277,6 @@ public sealed class AbilitiesKind : ContentKind
         }
 
         return parts;
-    }
-
-    // "NdS": two whole numbers of at least 1 around a lower-case d.
-    private static (int Dice, int Sides) Dice(ContentFile file, string field, string text)
-    {
-        string s = RuleString(file, field, text);
-        int d = s.IndexOf('d', StringComparison.Ordinal);
-        if (d > 0 && Digits(s.Substring(0, d), maxLength: 4) is int dice && dice >= 1
-            && Digits(s.Substring(d + 1), maxLength: 4) is int sides && sides >= 1)
-        {
-            return (dice, sides);
-        }
-
-        throw Fail(file, field, $"\"{s}\" is not dice; write NdS, such as \"2d6\", with N and S whole numbers of at least 1.");
     }
 
     private static ImmutableArray<AbilityEffect> Effects(ContentFile file, string field, EffectDto?[]? items)
@@ -390,28 +376,6 @@ public sealed class AbilitiesKind : ContentKind
 
     private static int AtLeast(ContentFile file, string field, int value, int min) =>
         value >= min ? value : throw Fail(file, field, $"the value is at least {min}.");
-
-    // A whole number written in ASCII digits only, or null.
-    private static int? Digits(string s, int maxLength)
-    {
-        if (s.Length == 0 || s.Length > maxLength)
-        {
-            return null;
-        }
-
-        int n = 0;
-        foreach (char c in s)
-        {
-            if (c is < '0' or > '9')
-            {
-                return null;
-            }
-
-            n = n * 10 + (c - '0');
-        }
-
-        return n;
-    }
 
     private static ContentLoadException Fail(ContentFile file, string field, string problem) => new(file.Name, field, problem);
 

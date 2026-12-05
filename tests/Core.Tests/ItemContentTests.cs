@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Dungeon.Core.Content;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Xunit;
@@ -125,6 +126,13 @@ public class ItemContentTests
     [InlineData("unbeltable potion", "beltable")]
     [InlineData("beltable weapon", "beltable")]
     [InlineData("repeated tag", "tags")]
+    [InlineData("weapon without weapon block", "weapon")]
+    [InlineData("shield with weapon block", "weapon")]
+    [InlineData("light tag", "tags")]
+    [InlineData("heavy tag", "tags")]
+    [InlineData("dagger in either hand", "equip.slot")]
+    [InlineData("greataxe in the main hand at size 1", "equip.slot")]
+    [InlineData("light two-hander", "weapon.light")]
     public void Item_rule_refusals(string name, string field)
     {
         var potion = new ItemDefinition(
@@ -132,8 +140,9 @@ public class ItemContentTests
         var longsword = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Longsword);
         var shield = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Shield);
         var greataxe = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Greataxe);
+        var dagger = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Dagger);
         var key = new ItemDefinition("t", "item.t.key", "family.key", ItemCategory.Key, null, [], Rarity.Mundane, 0, EquipSlot.None, false);
-        Assert.All(new[] { potion, longsword, shield, greataxe, key }, d => Assert.Null(ItemRules.Check(d, InventoryTuning.Default)));
+        Assert.All(new[] { potion, longsword, shield, greataxe, dagger, key }, d => Assert.Null(ItemRules.Check(d, InventoryTuning.Default)));
 
         var item = name switch
         {
@@ -149,6 +158,13 @@ public class ItemContentTests
             "unbeltable potion" => potion with { Beltable = false },
             "beltable weapon" => longsword with { Beltable = true },
             "repeated tag" => longsword with { Tags = ["heavy", "heavy"] },
+            "weapon without weapon block" => longsword with { Weapon = null },
+            "shield with weapon block" => shield with { Weapon = longsword.Weapon },
+            "light tag" => longsword with { Tags = ["light"] },
+            "heavy tag" => greataxe with { Tags = ["heavy"] },
+            "dagger in either hand" => dagger with { Slot = EquipSlot.Either },
+            "greataxe in the main hand at size 1" => greataxe with { Slot = EquipSlot.MainHand, Size = 1 },
+            "light two-hander" => greataxe with { Weapon = greataxe.Weapon! with { Light = true } },
             _ => throw new ArgumentException(name),
         };
 
@@ -178,7 +194,7 @@ public class ItemContentTests
     [InlineData("value", "10")]
     [InlineData("channels", "[\"shop\"]")]
     [InlineData("use", "{}")]
-    [InlineData("weapon", "{}")]
+    [InlineData("focus", "{}")]
     public void An_item_with_a_later_field_is_refused(string key, string value)
     {
         var ex = LoadFails(Items(Potion.Replace("\"beltable\": true", $"\"beltable\": true, \"{key}\": {value}", StringComparison.Ordinal)));
@@ -220,23 +236,42 @@ public class ItemContentTests
     // --- Light ---
 
     [Fact]
-    public void IsLight_reads_the_light_tag()
+    public void IsLight_reads_the_weapon_light_field()
     {
         var rules = ItemFixtures.Rules();
         Assert.True(ItemRules.IsLight(rules.FindItem(ItemFixtures.Dagger)!));
         Assert.True(ItemRules.IsLight(rules.FindItem(ItemFixtures.Handaxe)!));
         Assert.False(ItemRules.IsLight(rules.FindItem(ItemFixtures.Longsword)!));
+        Assert.False(ItemRules.IsLight(rules.FindItem(ItemFixtures.Greataxe)!));
         Assert.False(ItemRules.IsLight(rules.FindItem(ItemFixtures.Shield)!));
+        Assert.False(ItemRules.IsLight(rules.FindItem(ItemFixtures.HealingPotion)!));
+
+        // The field alone decides: a light weapon with no tags is light.
+        var sickle = ItemFixtures.Weapon(
+            "item.test.sickle",
+            EquipSlot.MainHand,
+            1,
+            new WeaponDefinition([new WeaponDice(1, 4)], null, DamageType.Slashing, null, false, WeaponHands.OneHanded, true, false, 1, 1, null, null, false, false, "verb.nick"));
+        Assert.Empty(sickle.Tags);
+        Assert.True(ItemRules.IsLight(sickle));
     }
 
     [Fact]
-    public void A_light_tag_on_a_two_hander_or_a_shield_is_refused()
+    public void Chassis_tags_and_light_two_handers_are_refused()
     {
-        var greataxe = ItemFixtures.Gear("item.test.lightaxe", ItemCategory.Weapon, EquipSlot.TwoHand, 2, ItemRules.LightTag);
-        var shield = ItemFixtures.Gear("item.test.lightshield", ItemCategory.Shield, EquipSlot.OffHand, 2, ItemRules.LightTag);
-        Assert.Equal("tags", ItemRules.Problem(greataxe, InventoryTuning.Default)!.Value.Field);
-        Assert.Equal("tags", ItemRules.Problem(shield, InventoryTuning.Default)!.Value.Field);
-        Assert.Throws<ArgumentException>(() => RulesContext.Create(ItemFixtures.Repository(), items: [greataxe]));
+        var longsword = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Longsword);
+        var greataxe = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Greataxe);
+        foreach (string tag in new[] { "light", "heavy", "finesse", "reach" })
+        {
+            Assert.Equal("tags", ItemRules.Problem(longsword with { Tags = [tag] }, InventoryTuning.Default)!.Value.Field);
+        }
+
+        var lightAxe = greataxe with { Id = "item.test.lightaxe", Weapon = greataxe.Weapon! with { Light = true } };
+        Assert.Equal("weapon.light", ItemRules.Problem(lightAxe, InventoryTuning.Default)!.Value.Field);
+        Assert.Throws<ArgumentException>(() => RulesContext.Create(ItemFixtures.Repository(), items: [lightAxe]));
+
+        var taggedSword = longsword with { Id = "item.test.taggedsword", Tags = ["finesse"] };
+        Assert.Throws<ArgumentException>(() => RulesContext.Create(ItemFixtures.Repository(), items: [taggedSword]));
     }
 
     // --- Kinds ---
