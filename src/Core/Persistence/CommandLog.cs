@@ -32,6 +32,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string MoveItemType = "moveItem";
     private const string SwapWeaponSetsType = "swapWeaponSets";
     private const string RetrieveType = "retrieve";
+    private const string PickUpType = "pickUp";
 
     // A moveItem's or retrieve's place kinds, as the log writes them (M1-15a plan call 6, M1-15b plan call 5).
     private static readonly ImmutableArray<(PlaceKind Kind, string Name)> PlaceNames =
@@ -105,6 +106,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         SwapWeaponSetsCommand sw => new CommandDto { Type = SwapWeaponSetsType, Unit = sw.Unit.Value },
         MoveItemCommand mi => PlaceDto(MoveItemType, mi.Item, mi.To),
         RetrieveCommand rt => PlaceDto(RetrieveType, rt.Item, rt.To),
+        PickUpCommand pu => new CommandDto { Type = PickUpType, Unit = pu.Unit.Value, Item = pu.Item },
         UseAbilityCommand u => UseDto(u),
         SetReactionPolicyCommand p when p.AbilityId is null =>
             throw new InvalidOperationException("Cannot save a reaction policy with no ability id."),
@@ -276,6 +278,16 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
                 var retrieve = PlaceFromDto(type, c);
                 return new RetrieveCommand(retrieve.Item, retrieve.To);
 
+            case PickUpType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a pickUp command carries move or answer fields.");
+                }
+
+                return new PickUpCommand(
+                    new UnitId(PersistenceJson.Need(c.Unit, "pickUp unit")),
+                    PersistenceJson.Need(c.Item, "pickUp item"));
+
             case SwapWeaponSetsType:
                 if (c.Dir is not null || c.Decision is not null || c.Option is not null)
                 {
@@ -301,11 +313,12 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     }
 
     // The item fields a line may carry (M1-15b plan call 4): each item command accepts exactly its own, and every other
-    // type refuses all of them. PickUp (Task 6) adds its row here.
+    // type refuses all of them.
     private static ItemFields ItemFieldsAllowed(string type) => type switch
     {
         MoveItemType or RetrieveType =>
             ItemFields.Item | ItemFields.Place | ItemFields.Owner | ItemFields.Set | ItemFields.Hand | ItemFields.Index,
+        PickUpType => ItemFields.Item,
         _ => ItemFields.None,
     };
 
@@ -444,7 +457,8 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Skill { get; set; }
 
-        // A moveItem's fields (M1-15a plan call 6): written only for a moveItem, so other lines are unchanged.
+        // The item fields (M1-15a plan call 6, M1-15b plan calls 5 and 6): written only for the item commands that read
+        // them (ItemFieldsAllowed), so other lines are unchanged.
         [JsonPropertyName("item"), JsonPropertyOrder(12)]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? Item { get; set; }

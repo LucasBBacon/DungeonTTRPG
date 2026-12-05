@@ -267,7 +267,8 @@ internal static class PartyView
         && stack.StackMax == item.StackMax
         && Transitions.Allows(item.Location.Kind, stack.Location.Kind, s.CombatActive, TransitionEvent.Merged);
 
-    private static ItemDefinition Record(RulesContext rules, ItemInstance item) =>
+    // An item's record, which the rules must hold. Shared with CombatItems (M1-15b).
+    internal static ItemDefinition Record(RulesContext rules, ItemInstance item) =>
         rules.FindItem(item.Record)
         ?? throw new InvalidOperationException($"Item {item.Id} has the record \"{item.Record}\", which the rules do not hold.");
 

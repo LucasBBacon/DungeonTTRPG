@@ -132,3 +132,15 @@ public sealed record SwapWeaponSetsCommand(UnitId Unit) : Command;
 /// <see cref="System.ArgumentOutOfRangeException"/>.
 /// </summary>
 public sealed record RetrieveCommand(int Item, ItemPlace To) : Command;
+
+/// <summary>
+/// <see cref="Unit"/> picks up item <see cref="Item"/> from the ground in or next to its square (M1-15b plan call 6;
+/// ITEMS 7.1: the free interaction in combat, and "it always succeeds"). The destination is automatic: a beltable item
+/// first fills the unit's matching belt stacks, lowest index first, then takes the lowest free belt slot unless the belt
+/// is over capacity; a weapon goes to the empty spare set's main hand; anything else, and any remainder, is claimed for
+/// the fight. It spends the free interaction and takes no tick. Refused, in order: <see cref="CommandError.UnknownItem"/>;
+/// <see cref="CommandError.UnknownUnit"/>; <see cref="CommandError.NotInCombat"/>; <see cref="CommandError.NotYourTurn"/>;
+/// <see cref="CommandError.InvalidTarget"/> (the unit is not of the party, the item is not on the ground, or it is a key);
+/// <see cref="CommandError.NotAdjacent"/> (more than one square away); <see cref="CommandError.NoFreeInteraction"/>.
+/// </summary>
+public sealed record PickUpCommand(UnitId Unit, int Item) : Command;

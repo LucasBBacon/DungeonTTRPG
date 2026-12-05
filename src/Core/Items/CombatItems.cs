@@ -107,7 +107,7 @@ internal static class CombatItems
             return Reject(s, CommandError.InvalidTarget);
         }
 
-        var record = Record(rules, item);
+        var record = PartyView.Record(rules, item);
         if (s.Combat is { } combat)
         {
             // 4. A failsafe is never retrieved in combat (ITEMS 7.1): a property of the item, read before the turn.
@@ -182,6 +182,122 @@ internal static class CombatItems
         return new StepResult(next, events, CommandError.None);
     }
 
+    /// <summary>
+    /// <paramref name="command"/> on <paramref name="s"/> (plan call 6; ITEMS 7.1: "Free interaction (settled); it always
+    /// succeeds"). A refusal returns <paramref name="s"/> itself with no events and the first reason that applies, in this
+    /// order: <see cref="CommandError.UnknownItem"/>; <see cref="CommandError.UnknownUnit"/>;
+    /// <see cref="CommandError.NotInCombat"/>; <see cref="CommandError.NotYourTurn"/>; <see cref="CommandError.InvalidTarget"/>
+    /// (the unit is not of the party, ENM:2901; the item is not on the ground; or it is a key, M1-30's and D-06's);
+    /// <see cref="CommandError.NotAdjacent"/> (a Chebyshev distance over 1, with no line-of-sight test); then
+    /// <see cref="CommandError.NoFreeInteraction"/>. There is no condition-denial step: <see cref="AbilityUse.Denied"/> reads
+    /// no free interaction. Room and requirements never refuse (ITEMS 7.1, 12.9). Otherwise it emits the events of
+    /// <see cref="Destination"/>, folds them and sets <see cref="TurnBudget.FreeUsed"/>.
+    /// </summary>
+    internal static StepResult PickUp(GameState s, PickUpCommand command, RulesContext rules)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(rules);
+
+        if (Inventory.Find(s, command.Item) is not { } item)
+        {
+            return Reject(s, CommandError.UnknownItem);
+        }
+
+        if (s.FindUnit(command.Unit) is not { } unit)
+        {
+            return Reject(s, CommandError.UnknownUnit);
+        }
+
+        // ITEMS 7.1: out of combat a pickup is "n/a".
+        if (s.Combat is not { } combat)
+        {
+            return Reject(s, CommandError.NotInCombat);
+        }
+
+        if (!combat.HoldsTurn(unit.Id))
+        {
+            return Reject(s, CommandError.NotYourTurn);
+        }
+
+        var record = PartyView.Record(rules, item);
+        if (unit.Faction != Faction.Party || item.Location is not GroundSpot ground || record.Category == ItemCategory.Key)
+        {
+            return Reject(s, CommandError.InvalidTarget);
+        }
+
+        // "In or next to your square" (ITEMS 7.1).
+        if (GridPos.Distance(unit.Pos, ground.Square) > 1)
+        {
+            return Reject(s, CommandError.NotAdjacent);
+        }
+
+        if (unit.Budget.FreeUsed)
+        {
+            return Reject(s, CommandError.NoFreeInteraction);
+        }
+
+        var events = Destination(s, rules, record, item, unit.Id);
+        return new StepResult(SpendFree(InventoryFold.ApplyAll(s, events), unit.Id), events, CommandError.None);
+    }
+
+    // Plan call 6's automatic destination (ITEMS 6.2, 7.1; owner rulings 4 and 5). A beltable item first fills the unit's
+    // matching belt stacks, lowest index first, ties by id, each with ItemMerged; what is left then takes the lowest free
+    // belt index below the capacity with ItemMoved, unless the belt is over capacity. A weapon takes the empty spare set's
+    // main hand. Whatever is still on the ground is claimed for this fight (the current fight's id is FightCount), whole:
+    // merged doses leave the ground instance, so no split is needed.
+    private static ImmutableArray<GameEvent> Destination(
+        GameState s, RulesContext rules, ItemDefinition record, ItemInstance item, UnitId unit)
+    {
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        if (record.Beltable)
+        {
+            int left = item.Count;
+            foreach (var stack in Inventory.In(s, unit, LocationKind.Belt))
+            {
+                if (stack.Spent > 0 && PartyView.Matches(s, record, item, stack))
+                {
+                    int doses = Math.Min(left, stack.Spent);
+                    events.Add(new ItemMerged(item.Id, stack.Id, doses));
+                    left = checked(left - doses);
+                    if (left == 0)
+                    {
+                        return events.ToImmutable();
+                    }
+                }
+            }
+
+            if (!Inventory.BeltOver(rules, s, unit) && FreeBeltIndex(rules, s, unit) is { } free)
+            {
+                events.Add(new ItemMoved(item.Id, item.Location, new BeltSlot(unit, free)));
+                return events.ToImmutable();
+            }
+        }
+        else if (record.Category == ItemCategory.Weapon && Inventory.IsSpareEmpty(s, unit))
+        {
+            events.Add(new ItemMoved(item.Id, item.Location, new WeaponSetSlot(unit, Inventory.Spare(s, unit), Hand.Main)));
+            return events.ToImmutable();
+        }
+
+        events.Add(new ItemClaimed(item.Id, item.Location, new ClaimedBy(unit, s.FightCount)));
+        return events.ToImmutable();
+    }
+
+    // The lowest belt index below the unit's capacity that holds nothing, or null.
+    private static int? FreeBeltIndex(RulesContext rules, GameState s, UnitId unit)
+    {
+        int capacity = Inventory.BeltCapacity(rules, s, unit);
+        for (int i = 0; i < capacity; i++)
+        {
+            if (Inventory.At(s, new BeltSlot(unit, i)) is null)
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
     // Step 3's place tests: a belt or weapon-set kind, no non-default field the kind does not read, a belt index of 0 or
     // more, and for a weapon set the owner's spare set, empty (ITEMS 5.2: both hands empty).
     private static bool InvalidPlace(GameState s, ItemPlace to) => to.Kind switch
@@ -246,9 +362,12 @@ internal static class CombatItems
         return s with { Units = s.Units.SetItem(index, unit with { Budget = unit.Budget with { BonusUsed = true } }) };
     }
 
-    private static ItemDefinition Record(RulesContext rules, ItemInstance item) =>
-        rules.FindItem(item.Record)
-        ?? throw new InvalidOperationException($"Item {item.Id} has the record \"{item.Record}\", which the rules do not hold.");
+    private static GameState SpendFree(GameState s, UnitId id)
+    {
+        var unit = s.FindUnit(id)!;
+        int index = s.Units.IndexOf(unit);
+        return s with { Units = s.Units.SetItem(index, unit with { Budget = unit.Budget with { FreeUsed = true } }) };
+    }
 
     private static StepResult Reject(GameState s, CommandError error) => new(s, ImmutableArray<GameEvent>.Empty, error);
 }

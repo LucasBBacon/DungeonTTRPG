@@ -219,6 +219,17 @@ public enum CommandError
 
     /// <summary>The place is taken. Reserved for M2's worn items (ITEMS 7.3); nothing returns it in M1-15a.</summary>
     LocationOccupied,
+
+    // M1-15b plan call 6: pickup's distance, and a reserved requirement reason. Greyed rows use doc "items".
+
+    /// <summary>A pickup names a ground item more than one square from the unit (ITEMS 7.1: "in or next to your square").</summary>
+    NotAdjacent,
+
+    /// <summary>
+    /// A hard requirement is not met. Reserved (M1-15b owner ruling 7); nothing returns it: requirements gate wearing,
+    /// never carrying (ITEMS 12.9).
+    /// </summary>
+    HardRequirement,
 }
 
 /// <summary>
@@ -318,6 +329,7 @@ public static class Engine
             MoveItemCommand moveItem => PartyView.Apply(state, moveItem, rules),
             SwapWeaponSetsCommand swap => CombatItems.Swap(state, swap, rules),
             RetrieveCommand retrieve => CombatItems.Retrieve(state, retrieve, rules),
+            PickUpCommand pickUp => CombatItems.PickUp(state, pickUp, rules),
             AnswerDecisionCommand answer => ApplyAnswer(state, answer, rules),
             _ => throw new NotSupportedException($"Unsupported command type {command.GetType().Name}."),
         };
