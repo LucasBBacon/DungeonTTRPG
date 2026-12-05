@@ -1,0 +1,159 @@
+using System.Collections.Immutable;
+using Dungeon.Core.Canonical;
+using Dungeon.Core.Content;
+
+namespace Dungeon.Core.Items;
+
+/// <summary>An item's category (ITEMS 5.1, 5.2). Written lower-camel in JSON (<c>"weapon"</c>, <c>"consumable"</c>, ...).</summary>
+public enum ItemCategory
+{
+    /// <summary>A weapon.</summary>
+    Weapon,
+
+    /// <summary>A spellcasting focus (rod, orb, tome, holy symbol, tipstaff, staff, instrument).</summary>
+    Focus,
+
+    /// <summary>A shield.</summary>
+    Shield,
+
+    /// <summary>Body armour.</summary>
+    Armour,
+
+    /// <summary>A worn trinket.</summary>
+    Trinket,
+
+    /// <summary>A consumable; its <see cref="ConsumableKind"/> is required.</summary>
+    Consumable,
+
+    /// <summary>A scroll.</summary>
+    Scroll,
+
+    /// <summary>A wand.</summary>
+    Wand,
+
+    /// <summary>A talisman (failsafe).</summary>
+    Talisman,
+
+    /// <summary>A key: size 0.</summary>
+    Key,
+}
+
+/// <summary>A consumable's kind, which picks its <c>stackMax</c> (ITEMS 5.1). Written lower-camel in JSON.</summary>
+public enum ConsumableKind
+{
+    /// <summary>A potion.</summary>
+    Potion,
+
+    /// <summary>A tonic.</summary>
+    Tonic,
+
+    /// <summary>A flask.</summary>
+    Flask,
+
+    /// <summary>A weapon coating.</summary>
+    Coating,
+
+    /// <summary>A remedy: the one consumable that is not beltable.</summary>
+    Remedy,
+}
+
+/// <summary>An item's rarity. Written lower-camel in JSON (<c>"veryRare"</c>).</summary>
+public enum Rarity
+{
+    /// <summary>Mundane.</summary>
+    Mundane,
+
+    /// <summary>Common.</summary>
+    Common,
+
+    /// <summary>Uncommon.</summary>
+    Uncommon,
+
+    /// <summary>Rare.</summary>
+    Rare,
+
+    /// <summary>Very rare.</summary>
+    VeryRare,
+}
+
+/// <summary>Where an item is equipped (W 11.1; ITEMS 5.2). Written lower-camel in JSON (<c>"mainHand"</c>).</summary>
+public enum EquipSlot
+{
+    /// <summary>The main hand.</summary>
+    MainHand,
+
+    /// <summary>The off hand.</summary>
+    OffHand,
+
+    /// <summary>Either hand.</summary>
+    Either,
+
+    /// <summary>Both hands: sits at main, and off is blocked.</summary>
+    TwoHand,
+
+    /// <summary>The armour slot.</summary>
+    Armour,
+
+    /// <summary>A trinket slot.</summary>
+    Trinket,
+
+    /// <summary>Not equipped.</summary>
+    None,
+}
+
+/// <summary>
+/// An item family, <c>items/families.json</c>: <c>{id, category, tags?, basePrice?}</c>. Ids start <c>family.</c>.
+/// <see cref="BasePrice"/> is null when absent (M1-33 makes it required where Scrap needs it).
+/// </summary>
+public sealed record FamilyDefinition(
+    string File,
+    string Id,
+    ItemCategory Category,
+    ImmutableArray<string> Tags,
+    int? BasePrice) : ContentRecord(File, Id)
+{
+    /// <inheritdoc />
+    public override void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(4);
+        w.String(0, Id);
+        w.Enum(1, Category);
+        w.List(2, Tags, (iw, t) => iw.String(0, t));
+        w.OptionalInt32(3, BasePrice);
+        w.EndRecord();
+    }
+}
+
+/// <summary>
+/// An item record, <c>items/items.json</c>: <c>{id, family, category, kind?, tags?, rarity, size, equip: {slot},
+/// beltable}</c>. Ids start <c>item.</c>. <see cref="Kind"/> is present exactly for a consumable; the rules a record
+/// must keep are <see cref="ItemRules.Check"/>.
+/// </summary>
+public sealed record ItemDefinition(
+    string File,
+    string Id,
+    string Family,
+    ItemCategory Category,
+    ConsumableKind? Kind,
+    ImmutableArray<string> Tags,
+    Rarity Rarity,
+    int Size,
+    EquipSlot Slot,
+    bool Beltable) : ContentRecord(File, Id)
+{
+    /// <inheritdoc />
+    public override void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(9);
+        w.String(0, Id);
+        w.String(1, Family);
+        w.Enum(2, Category);
+        w.OptionalString(3, Kind?.ToString());
+        w.List(4, Tags, (iw, t) => iw.String(0, t));
+        w.Enum(5, Rarity);
+        w.Int32(6, Size);
+        w.Enum(7, Slot);
+        w.Bool(8, Beltable);
+        w.EndRecord();
+    }
+}

@@ -66,6 +66,8 @@
     {"key": "cond.steeled.name", "text": "Steeled", "field": "name"},
     {"key": "cond.stunned.name", "text": "Stunned", "field": "name"},
     {"key": "cond.surprised.name", "text": "Surprised", "field": "name"},
-    {"key": "cond.unyielding.name", "text": "Unyielding", "field": "name"}
+    {"key": "cond.unyielding.name", "text": "Unyielding", "field": "name"},
+    {"key": "item.key.floor.name", "text": "Floor Key", "field": "name"},
+    {"key": "item.potion.healing.name", "text": "Healing Potion", "field": "name"}
   ]
 }

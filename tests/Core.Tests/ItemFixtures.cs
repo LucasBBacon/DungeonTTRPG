@@ -1,0 +1,60 @@
+using System.Collections.Immutable;
+using Dungeon.Core.Content;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
+using Dungeon.Sim.Tools;
+
+namespace Dungeon.Core.Tests;
+
+/// <summary>
+/// Fixture item records for the inventory tests (M1-15a Task 1): gear arrives as content with M1-16 and M1-17, so the
+/// tests use these, merged into the rules context with <see cref="Rules"/>. Their families are not content families.
+/// </summary>
+internal static class ItemFixtures
+{
+    public const string File = "test/items";
+
+    public const string Longsword = "item.test.longsword";
+    public const string Dagger = "item.test.dagger";
+    public const string Handaxe = "item.test.handaxe";
+    public const string Greataxe = "item.test.greataxe";
+    public const string Shield = "item.test.shield";
+    public const string ChainMail = "item.test.chainmail";
+    public const string Orb = "item.test.orb";
+
+    /// <summary>The repository's own records: the Healing Potion and the floor key.</summary>
+    public const string HealingPotion = "item.potion.healing";
+    public const string FloorKey = "item.key.floor";
+
+    /// <summary>Every fixture item.</summary>
+    public static readonly ImmutableArray<ItemDefinition> All =
+    [
+        Gear(Longsword, ItemCategory.Weapon, EquipSlot.MainHand, 1),
+        Gear(Dagger, ItemCategory.Weapon, EquipSlot.Either, 1, ItemRules.LightTag),
+        Gear(Handaxe, ItemCategory.Weapon, EquipSlot.Either, 1, ItemRules.LightTag),
+        Gear(Greataxe, ItemCategory.Weapon, EquipSlot.TwoHand, 2),
+        Gear(Shield, ItemCategory.Shield, EquipSlot.OffHand, 2),
+        Gear(ChainMail, ItemCategory.Armour, EquipSlot.Armour, 2),
+        Gear(Orb, ItemCategory.Focus, EquipSlot.OffHand, 1),
+    ];
+
+    private static readonly ImmutableArray<ContentFile> RepositoryFiles =
+        [.. ContentDirectory.Read(Path.Combine(RepoRoot.Find(), "content"))];
+
+    /// <summary>
+    /// The repository content with <paramref name="effects"/> (JSON effect records, such as <c>ContestKit.Def(...)</c>) as
+    /// its effects file, and <see cref="All"/> as fixture items.
+    /// </summary>
+    public static RulesContext Rules(params string[] effects) =>
+        RulesContext.Create(Repository(effects), items: All);
+
+    /// <summary>The repository content with <paramref name="effects"/> as its effects file.</summary>
+    public static ContentSet Repository(params string[] effects) =>
+        ContentLoader.Load(RepositoryFiles.Select(f => effects.Length > 0 && f.Name == "effects/effects.json"
+            ? f with { Text = "{\"effects\": [" + string.Join(", ", effects) + "]}" }
+            : f));
+
+    /// <summary>A gear record (mundane, not beltable) of the given shape.</summary>
+    public static ItemDefinition Gear(string id, ItemCategory category, EquipSlot slot, int size, params string[] tags) =>
+        new(File, id, "family.test." + id.Split('.')[^1], category, null, [.. tags], Rarity.Mundane, size, slot, false);
+}

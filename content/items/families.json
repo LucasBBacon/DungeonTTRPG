@@ -1,0 +1,6 @@
+{
+  "families": [
+    {"id": "family.potion", "category": "consumable"},
+    {"id": "family.key", "category": "key"}
+  ]
+}

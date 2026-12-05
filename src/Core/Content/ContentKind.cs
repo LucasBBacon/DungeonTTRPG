@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Validation;
 
 namespace Dungeon.Core.Content;
@@ -51,6 +52,9 @@ public static class ContentKinds
             new AbilitiesKind(),
             new ConditionsKind(),
             new EffectsKind(),
+            new FamiliesKind(),
+            new InventoryKind(),
+            new ItemsKind(),
             new GreyedReasonKind(),
             new NameListKind(),
             new RetiredNamesKind(),
