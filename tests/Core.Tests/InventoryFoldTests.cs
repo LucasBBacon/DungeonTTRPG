@@ -1,0 +1,353 @@
+using System.Collections.Immutable;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
+using Xunit;
+
+namespace Dungeon.Core.Tests;
+
+/// <summary>
+/// The item events, the transition table and the inventory fold, the only writer of item state (M1-15a Task 4, plan
+/// call 4).
+/// </summary>
+public class InventoryFoldTests
+{
+    private static readonly UnitId Hero = new(1);
+    private static readonly UnitId Ally = new(2);
+    private static readonly RulesContext Rules = ItemFixtures.Rules();
+    private static readonly ItemOrigin Found = new(ItemChannel.Container, 1);
+
+    private static GameState Empty() =>
+        GameState.Create(GridMap.Parse("..."), [Fixtures.U(1, 0, 0), Fixtures.U(2, 1, 0)], 7);
+
+    private static GameState InCombat(GameState s) => s with { Combat = new CombatState([Hero, Ally], 0, 1) };
+
+    private static GameState Seed(params (string record, ItemLocation at, int count)[] items) =>
+        ItemFixtures.Seed(Rules, Empty(), items).State;
+
+    private static ItemInstance Item(GameState s, int id) => s.Items.Single(i => i.Id == id);
+
+    private static ItemInstance New(int id, string record, ItemLocation at, int stackMax = 1, int spent = 0) =>
+        new(id, record, at, stackMax, spent, true, Found);
+
+    private static void Refused<TEvent>(GameState s, TEvent e, string because = "")
+        where TEvent : GameEvent
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => InventoryFold.Apply(s, e));
+        Assert.StartsWith(typeof(TEvent).Name, ex.Message, StringComparison.Ordinal);
+        Assert.Contains(because, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ItemCreated_adds_the_instance_and_advances_the_counter()
+    {
+        var s = Empty();
+        var potion = New(1, ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), stackMax: 3, spent: 1);
+
+        var after = InventoryFold.Apply(s, new ItemCreated(potion));
+
+        Assert.Equal<ItemInstance>([potion], after.Items);
+        Assert.Equal(2, after.NextItemId);
+        Assert.Equal(0, after.Coin);
+        Assert.Empty(s.Items);
+        Assert.Equal(1, s.NextItemId);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void ItemCreated_with_the_wrong_id_throws(int id) =>
+        Refused(Empty(), new ItemCreated(New(id, ItemFixtures.Longsword, new PackSlot(Hero, 0))));
+
+    [Theory]
+    [InlineData(0, -1)]
+    [InlineData(0, 0)]
+    [InlineData(3, 3)]
+    [InlineData(3, 4)]
+    public void ItemCreated_with_spent_outside_the_stack_throws(int stackMax, int spent) =>
+        Refused(Empty(), new ItemCreated(New(1, ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), stackMax, spent)));
+
+    [Theory]
+    [InlineData("weaponSet")]
+    [InlineData("armour")]
+    [InlineData("belt")]
+    [InlineData("pack")]
+    public void ItemCreated_into_an_occupied_slot_throws(string kind)
+    {
+        ItemLocation at = kind switch
+        {
+            "weaponSet" => new WeaponSetSlot(Hero, WeaponSetId.B, Hand.Off),
+            "armour" => new ArmourSlot(Hero),
+            "belt" => new BeltSlot(Hero, 1),
+            _ => new PackSlot(Hero, 2),
+        };
+        var record = kind == "belt" ? ItemFixtures.HealingPotion : ItemFixtures.Dagger;
+        var s = Seed((record, at, 1));
+
+        Refused(s, new ItemCreated(New(s.NextItemId, ItemFixtures.Handaxe, at)));
+    }
+
+    [Fact]
+    public void ItemCreated_beside_occupied_slots_and_on_the_key_ring_succeeds()
+    {
+        var s = Seed(
+            (ItemFixtures.Dagger, new PackSlot(Hero, 0), 1),
+            (ItemFixtures.FloorKey, PartyKeys.Instance, 1));
+
+        var after = InventoryFold.ApplyAll(s,
+        [
+            new ItemCreated(New(3, ItemFixtures.Dagger, new PackSlot(Ally, 0))),
+            new ItemCreated(New(4, ItemFixtures.Dagger, new PackSlot(Hero, 1))),
+            new ItemCreated(New(5, ItemFixtures.FloorKey, PartyKeys.Instance)),
+        ]);
+
+        Assert.Equal([1, 2, 3, 4, 5], after.Items.Select(i => i.Id));
+        Assert.Equal(6, after.NextItemId);
+    }
+
+    [Fact]
+    public void ItemMoved_changes_only_the_location()
+    {
+        var s = Seed((ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 2));
+        var before = Item(s, 1);
+        var to = new PackSlot(Hero, 4);
+
+        var after = InventoryFold.Apply(s, new ItemMoved(1, before.Location, to));
+
+        Assert.Equal(before with { Location = to }, Item(after, 1));
+        Assert.Equal(s.NextItemId, after.NextItemId);
+        Assert.Equal(s.Coin, after.Coin);
+        Assert.Equal(before, Item(s, 1));
+    }
+
+    [Fact]
+    public void ItemMoved_with_a_stale_from_throws()
+    {
+        var s = Seed((ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 2));
+
+        Refused(s, new ItemMoved(1, new BeltSlot(Hero, 1), new PackSlot(Hero, 0)));
+    }
+
+    [Fact]
+    public void ItemMoved_of_a_missing_item_or_to_its_own_place_throws()
+    {
+        var s = Seed((ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 2));
+
+        Refused(s, new ItemMoved(2, new BeltSlot(Hero, 0), new PackSlot(Hero, 0)));
+        Refused(s, new ItemMoved(1, new BeltSlot(Hero, 0), new BeltSlot(Hero, 0)));
+    }
+
+    [Theory]
+    [InlineData("beltToArmour", "moves Belt to Armour, which")]
+    [InlineData("packToPartyKeys", "moves Pack to PartyKeys, which")]
+    [InlineData("inCombat", "moves Belt to Pack in combat")]
+    public void ItemMoved_outside_the_table_throws(string row, string because)
+    {
+        var s = Seed((ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 1));
+        var from = new BeltSlot(Hero, 0);
+        switch (row)
+        {
+            case "beltToArmour":
+                Refused(s, new ItemMoved(1, from, new ArmourSlot(Hero)), because);
+                break;
+            case "packToPartyKeys":
+                var inPack = Seed((ItemFixtures.FloorKey, new PackSlot(Hero, 0), 1));
+                Refused(inPack, new ItemMoved(1, new PackSlot(Hero, 0), PartyKeys.Instance), because);
+                break;
+            default:
+                Refused(InCombat(s), new ItemMoved(1, from, new PackSlot(Hero, 0)), because);
+                break;
+        }
+    }
+
+    [Fact]
+    public void ItemMerged_moves_doses()
+    {
+        var s = Seed(
+            (ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 1),
+            (ItemFixtures.HealingPotion, new BeltSlot(Hero, 1), 1));
+
+        var after = InventoryFold.Apply(s, new ItemMerged(2, 1, 1));
+
+        var target = Assert.Single(after.Items);
+        Assert.Equal(1, target.Id);
+        Assert.Equal(2, target.Count);
+        Assert.Equal(new BeltSlot(Hero, 0), target.Location);
+        Assert.Equal(3, after.NextItemId);
+    }
+
+    [Fact]
+    public void A_partial_merge_keeps_both()
+    {
+        var s = Seed(
+            (ItemFixtures.HealingPotion, new PackSlot(Hero, 0), 2),
+            (ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 2));
+
+        var after = InventoryFold.Apply(s, new ItemMerged(1, 2, 1));
+
+        Assert.Equal([1, 2], after.Items.Select(i => i.Id));
+        Assert.Equal(1, Item(after, 1).Count);
+        Assert.Equal(3, Item(after, 2).Count);
+        Assert.Equal(new PackSlot(Hero, 0), Item(after, 1).Location);
+        Assert.Equal(new BeltSlot(Hero, 0), Item(after, 2).Location);
+    }
+
+    [Theory]
+    [InlineData("differentRecords", "into \"item.test.other.potion\"")]
+    [InlineData("differentStackMax", "a stack of 3 into a stack of 4")]
+    [InlineData("zeroDoses", "moves 0 doses")]
+    [InlineData("aboveTargetRoom", "moves 3 doses from a count of 3 into room for 2")]
+    [InlineData("aboveSourceCount", "moves 2 doses from a count of 1 into room for 2")]
+    [InlineData("itself", "into itself")]
+    [InlineData("missing", "names item 3")]
+    [InlineData("outsideTheTable", "merges Pack into WeaponSet, which")]
+    [InlineData("inCombat", "merges Pack into Belt in combat")]
+    public void ItemMerged_refusals_throw(string refusal, string because)
+    {
+        var source = New(1, ItemFixtures.HealingPotion, new PackSlot(Hero, 0), stackMax: 3, spent: 1);
+        var target = New(2, ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), stackMax: 3, spent: 2);
+        var doses = 1;
+        var from = 1;
+        var to = 2;
+        switch (refusal)
+        {
+            case "differentRecords":
+                target = target with { Record = "item.test.other.potion" };
+                break;
+            case "differentStackMax":
+                target = target with { StackMax = 4, Spent = 3 };
+                break;
+            case "zeroDoses":
+                doses = 0;
+                break;
+            case "aboveTargetRoom":
+                // The target holds 1 of 3 (room 2); the source holds 3.
+                source = source with { Spent = 0 };
+                doses = 3;
+                break;
+            case "aboveSourceCount":
+                // The source holds 1; the target holds 1 of 3 (room 2).
+                source = source with { Spent = 2 };
+                doses = 2;
+                break;
+            case "itself":
+                to = 1;
+                break;
+            case "missing":
+                to = 3;
+                break;
+            case "outsideTheTable":
+                target = target with { Location = new WeaponSetSlot(Hero, WeaponSetId.A, Hand.Main) };
+                break;
+        }
+
+        var s = InventoryFold.ApplyAll(Empty(), [new ItemCreated(source), new ItemCreated(target)]);
+        if (refusal == "inCombat")
+        {
+            s = InCombat(s);
+        }
+
+        Refused(s, new ItemMerged(from, to, doses), because);
+    }
+
+    [Fact]
+    public void Items_stay_in_increasing_id_order()
+    {
+        var s = Seed(
+            (ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 1),
+            (ItemFixtures.Longsword, new PackSlot(Hero, 0), 1),
+            (ItemFixtures.HealingPotion, new PackSlot(Hero, 1), 1));
+
+        var after = InventoryFold.ApplyAll(s,
+        [
+            new ItemCreated(New(4, ItemFixtures.Dagger, new WeaponSetSlot(Hero, WeaponSetId.A, Hand.Main))),
+            new ItemMoved(2, new PackSlot(Hero, 0), new WeaponSetSlot(Hero, WeaponSetId.B, Hand.Main)),
+            new ItemMerged(1, 3, 1),
+            new ItemCreated(New(5, ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), stackMax: 3, spent: 2)),
+        ]);
+
+        Assert.Equal([2, 3, 4, 5], after.Items.Select(i => i.Id));
+        for (var i = 1; i < after.Items.Length; i++)
+        {
+            Assert.True(after.Items[i - 1].Id < after.Items[i].Id);
+        }
+
+        Assert.Equal(6, after.NextItemId);
+    }
+
+    [Fact]
+    public void CoinChanged_adds_and_never_goes_below_zero()
+    {
+        var s = InventoryFold.Apply(Empty(), new CoinChanged(12, CoinSource.Found));
+        Assert.Equal(12, s.Coin);
+
+        s = InventoryFold.Apply(s, new CoinChanged(-12, CoinSource.Buy));
+        Assert.Equal(0, s.Coin);
+
+        Refused(s, new CoinChanged(-1, CoinSource.Buy));
+    }
+
+    [Fact]
+    public void Other_events_leave_the_state_unchanged()
+    {
+        var s = Seed((ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 2));
+
+        Assert.Same(s, InventoryFold.Apply(s, new TickAdvanced(5)));
+    }
+
+    [Fact]
+    public void None_of_the_item_events_is_a_rule_event()
+    {
+        Type[] item = [typeof(ItemCreated), typeof(ItemMoved), typeof(ItemMerged), typeof(CoinChanged)];
+
+        Assert.DoesNotContain(RuleEvents.Core, r => item.Contains(r.EventType));
+    }
+
+    [Fact]
+    public void Seed_builds_created_events_from_the_records()
+    {
+        var (state, events) = ItemFixtures.Seed(Rules, Empty(),
+            (ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 2),
+            (ItemFixtures.Longsword, new PackSlot(Hero, 0), 1));
+
+        Assert.Equal(2, events.Length);
+        var potion = Assert.IsType<ItemCreated>(events[0]).Item;
+        Assert.Equal((1, 3, 1, Found), (potion.Id, potion.StackMax, potion.Spent, potion.Origin));
+        var sword = Assert.IsType<ItemCreated>(events[1]).Item;
+        Assert.Equal((2, 1, 0), (sword.Id, sword.StackMax, sword.Spent));
+        Assert.Equal<ItemInstance>([potion, sword], state.Items);
+        Assert.Equal(3, state.NextItemId);
+    }
+
+    [Theory]
+    [InlineData(LocationKind.WeaponSet, LocationKind.Belt, true)]
+    [InlineData(LocationKind.Belt, LocationKind.Pack, true)]
+    [InlineData(LocationKind.Pack, LocationKind.WeaponSet, true)]
+    [InlineData(LocationKind.Pack, LocationKind.Pack, true)]
+    [InlineData(LocationKind.WeaponSet, LocationKind.WeaponSet, true)]
+    [InlineData(LocationKind.Belt, LocationKind.Belt, true)]
+    [InlineData(LocationKind.Armour, LocationKind.Pack, false)]
+    [InlineData(LocationKind.Pack, LocationKind.Armour, false)]
+    [InlineData(LocationKind.PartyKeys, LocationKind.Pack, false)]
+    [InlineData(LocationKind.Belt, LocationKind.PartyKeys, false)]
+    public void Moved_rows_out_of_combat(LocationKind from, LocationKind to, bool allowed)
+    {
+        Assert.Equal(allowed, Transitions.Allows(from, to, false, TransitionEvent.Moved));
+        Assert.False(Transitions.Allows(from, to, true, TransitionEvent.Moved));
+    }
+
+    [Theory]
+    [InlineData(LocationKind.Belt, LocationKind.Pack, true)]
+    [InlineData(LocationKind.Pack, LocationKind.Belt, true)]
+    [InlineData(LocationKind.Belt, LocationKind.Belt, true)]
+    [InlineData(LocationKind.Pack, LocationKind.Pack, true)]
+    [InlineData(LocationKind.WeaponSet, LocationKind.Pack, false)]
+    [InlineData(LocationKind.Belt, LocationKind.WeaponSet, false)]
+    [InlineData(LocationKind.Armour, LocationKind.Belt, false)]
+    [InlineData(LocationKind.PartyKeys, LocationKind.PartyKeys, false)]
+    public void Merged_rows_out_of_combat(LocationKind from, LocationKind to, bool allowed)
+    {
+        Assert.Equal(allowed, Transitions.Allows(from, to, false, TransitionEvent.Merged));
+        Assert.False(Transitions.Allows(from, to, true, TransitionEvent.Merged));
+    }
+}

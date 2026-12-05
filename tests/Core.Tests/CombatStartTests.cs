@@ -308,7 +308,7 @@ public class CombatStartTests
     {
         var s = Saved();
         var json = Snapshot.Save(s);
-        Assert.StartsWith("{\"version\":13,", json);
+        Assert.StartsWith("{\"version\":14,", json);
         Assert.Contains("\"turnVacated\":false,\"beforeRound1\":true}", json);
         Assert.Contains(
             "\"opener\":{\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,"
@@ -329,7 +329,7 @@ public class CombatStartTests
     [Fact]
     public void A_v7_save_is_refused()
     {
-        var v7 = Snapshot.Save(ShrineState()).Replace("\"version\":13", "\"version\":7");
+        var v7 = Snapshot.Save(ShrineState()).Replace("\"version\":14", "\"version\":7");
         Assert.Equal(7, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v7)).Found);
     }
 

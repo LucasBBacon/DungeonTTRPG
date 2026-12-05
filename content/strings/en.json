@@ -42,6 +42,16 @@
     {"key": "ab.greyed.AlreadyRallied", "text": "Already rallied this fight", "field": "label"},
     {"key": "ab.greyed.NothingToCure", "text": "Nothing to rally", "field": "label"},
     {"key": "ab.greyed.PolicyNeedsRoll", "text": "Needs a roll to judge", "field": "label"},
+    {"key": "items.greyed.WrongHand", "text": "Can't be held there", "field": "label"},
+    {"key": "items.greyed.HandBlocked", "text": "The other hand is in the way", "field": "label"},
+    {"key": "items.greyed.UnknownItem", "text": "Unknown item", "field": "label"},
+    {"key": "items.greyed.InCombat", "text": "Not during combat", "field": "label"},
+    {"key": "items.greyed.RestOnly", "text": "Only at a rest", "field": "label"},
+    {"key": "items.greyed.NotBeltable", "text": "Can't go on the belt", "field": "label"},
+    {"key": "items.greyed.BeltFull", "text": "Belt full", "field": "label"},
+    {"key": "items.greyed.PackFull", "text": "Pack full", "field": "label"},
+    {"key": "items.greyed.OverCapacity", "text": "Over capacity", "field": "label"},
+    {"key": "items.greyed.LocationOccupied", "text": "That place is taken", "field": "label"},
     {"key": "ability.act.dash.name", "text": "Dash", "field": "name"},
     {"key": "ability.act.disengage.name", "text": "Disengage", "field": "name"},
     {"key": "ability.act.dodge.name", "text": "Dodge", "field": "name"},
@@ -66,6 +76,8 @@
     {"key": "cond.steeled.name", "text": "Steeled", "field": "name"},
     {"key": "cond.stunned.name", "text": "Stunned", "field": "name"},
     {"key": "cond.surprised.name", "text": "Surprised", "field": "name"},
-    {"key": "cond.unyielding.name", "text": "Unyielding", "field": "name"}
+    {"key": "cond.unyielding.name", "text": "Unyielding", "field": "name"},
+    {"key": "item.key.floor.name", "text": "Floor Key", "field": "name"},
+    {"key": "item.potion.healing.name", "text": "Healing Potion", "field": "name"}
   ]
 }

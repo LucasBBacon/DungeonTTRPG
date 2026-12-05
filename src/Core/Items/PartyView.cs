@@ -1,0 +1,278 @@
+using System;
+using System.Collections.Immutable;
+using Dungeon.Core.Effects;
+
+namespace Dungeon.Core.Items;
+
+/// <summary>
+/// The out-of-combat party view's one command, <see cref="MoveItemCommand"/> (M1-15a plan call 6; ITEMS 7.1, 18.1 row
+/// 19). It decides legality with the <see cref="Inventory"/> queries, emits item events and folds them with
+/// <see cref="InventoryFold"/>, the only writer of item state. It has no actor and takes no tick, so nothing but item
+/// state changes, and no stream is drawn.
+/// </summary>
+internal static class PartyView
+{
+    /// <summary>
+    /// <paramref name="command"/> on <paramref name="s"/>. A refusal returns <paramref name="s"/> itself with no events and
+    /// the first reason that applies, in this order: <see cref="CommandError.UnknownItem"/>,
+    /// <see cref="CommandError.UnknownUnit"/>, <see cref="CommandError.InCombat"/>, <see cref="CommandError.InvalidTarget"/>,
+    /// <see cref="CommandError.RestOnly"/>, the legality reasons (<see cref="CommandError.NotBeltable"/>, then
+    /// <see cref="Inventory.CheckSet"/> on every weapon set the command changes, the destination set first) and the room
+    /// reasons (<see cref="CommandError.OverCapacity"/>, <see cref="CommandError.BeltFull"/>,
+    /// <see cref="CommandError.PackFull"/>). Throws <see cref="ArgumentOutOfRangeException"/> for an undefined place kind,
+    /// set or hand.
+    /// </summary>
+    internal static StepResult Apply(GameState s, MoveItemCommand command, RulesContext rules)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(rules);
+        var to = command.To;
+        if (!Enum.IsDefined(to.Kind) || !Enum.IsDefined(to.Set) || !Enum.IsDefined(to.Hand))
+        {
+            throw new ArgumentOutOfRangeException(nameof(command), to, "Unknown place kind, weapon set or hand.");
+        }
+
+        // 1 to 3.
+        if (Inventory.Find(s, command.Item) is not { } item)
+        {
+            return Reject(s, CommandError.UnknownItem);
+        }
+
+        if (s.FindUnit(to.Owner) is not { } owner)
+        {
+            return Reject(s, CommandError.UnknownUnit);
+        }
+
+        if (s.CombatActive)
+        {
+            return Reject(s, CommandError.InCombat);
+        }
+
+        var record = Record(rules, item);
+
+        // The one-slot destination (a hand, the armour slot or a belt slot); null for a pack, whose index is the next free.
+        ItemLocation? dest = to.Kind switch
+        {
+            PlaceKind.WeaponSet => new WeaponSetSlot(owner.Id, to.Set, to.Hand),
+            PlaceKind.Armour => new ArmourSlot(owner.Id),
+            PlaceKind.Belt => new BeltSlot(owner.Id, to.Index),
+            _ => null,
+        };
+
+        // 4.
+        if (!InPartyPlace(s, item)
+            || owner.Faction != Faction.Party
+            || (to.Kind != PlaceKind.WeaponSet && (to.Set != WeaponSetId.A || to.Hand != Hand.Main))
+            || (to.Kind != PlaceKind.Belt && to.Index != 0)
+            || (to.Kind == PlaceKind.Belt && to.Index < 0)
+            || record.Category == ItemCategory.Key
+            || (dest is null ? item.Location is PackSlot p && p.Unit == owner.Id : item.Location == dest))
+        {
+            return Reject(s, CommandError.InvalidTarget);
+        }
+
+        // 5. An exchange can only move an armour-slot item when the destination is the armour slot, so the two tests
+        // cover it. M1-18 opens the gate and moves armour with ItemEquipped.
+        if (!Inventory.ArmourChangeAllowed(s) && (item.Location.Kind == LocationKind.Armour || to.Kind == PlaceKind.Armour))
+        {
+            return Reject(s, CommandError.RestOnly);
+        }
+
+        // A one-slot destination's occupant: merged into when it is a matching stack with room and the merge row allows
+        // both kinds (Belt and Pack only, so a stackable leaving or entering a hand moves whole); otherwise exchanged.
+        var occupant = dest is null ? null : Inventory.At(s, dest);
+        bool merge = occupant is not null && occupant.Spent > 0 && Matches(s, record, item, occupant);
+        var exchanged = merge ? null : occupant;
+
+        // 6. Legality: NotBeltable, then W 11.1 on the destination set and the source set.
+        if ((to.Kind == PlaceKind.Belt && !record.Beltable)
+            || (exchanged is not null && item.Location.Kind == LocationKind.Belt && !Record(rules, exchanged).Beltable))
+        {
+            return Reject(s, CommandError.NotBeltable);
+        }
+
+        var setError = CheckSets(s, rules, item, dest, exchanged);
+        if (setError != CommandError.None)
+        {
+            return Reject(s, setError);
+        }
+
+        // 7. Room, against the state before the command.
+        var roomError = CheckRoom(s, rules, item, to, exchanged);
+        if (roomError != CommandError.None)
+        {
+            return Reject(s, roomError);
+        }
+
+        ImmutableArray<GameEvent> events;
+        if (dest is null)
+        {
+            events = IntoPack(s, rules, record, item, owner.Id);
+            if (events.IsEmpty)
+            {
+                return Reject(s, CommandError.PackFull);
+            }
+        }
+        else if (merge)
+        {
+            events = [new ItemMerged(item.Id, occupant!.Id, Math.Min(item.Count, occupant.Spent))];
+        }
+        else if (exchanged is not null)
+        {
+            events = [new ItemMoved(exchanged.Id, dest, item.Location), new ItemMoved(item.Id, item.Location, dest)];
+        }
+        else
+        {
+            events = [new ItemMoved(item.Id, item.Location, dest)];
+        }
+
+        return new StepResult(InventoryFold.ApplyAll(s, events), events, CommandError.None);
+    }
+
+    // Into a pack: fill matching stacks there, lowest index first (ties by id), each with ItemMerged; any remainder takes
+    // the next pack index with ItemMoved if it fits, and otherwise stays at its source. Empty if not one dose can move.
+    private static ImmutableArray<GameEvent> IntoPack(GameState s, RulesContext rules, ItemDefinition record, ItemInstance item, UnitId owner)
+    {
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        var pack = Inventory.In(s, owner, LocationKind.Pack);
+        int remaining = item.Count;
+        foreach (var stack in pack)
+        {
+            if (remaining == 0)
+            {
+                break;
+            }
+
+            if (stack.Spent > 0 && Matches(s, record, item, stack))
+            {
+                int doses = Math.Min(remaining, stack.Spent);
+                events.Add(new ItemMerged(item.Id, stack.Id, doses));
+                remaining = checked(remaining - doses);
+            }
+        }
+
+        int used = Inventory.PackUsed(rules, s, owner);
+        if (remaining > 0 && checked(used + Inventory.PackCost(rules, item)) <= Inventory.PackCapacity(rules, s, owner))
+        {
+            int next = pack.IsEmpty ? 0 : checked(((PackSlot)pack[^1].Location).Index + 1);
+            events.Add(new ItemMoved(item.Id, item.Location, new PackSlot(owner, next)));
+        }
+
+        return events.ToImmutable();
+    }
+
+    // W 11.1 on the final contents of each weapon set the command changes: the destination set (dest a hand), then the
+    // source set (the item leaves a hand, exchange or not), once if they are the same set.
+    private static CommandError CheckSets(
+        GameState s, RulesContext rules, ItemInstance item, ItemLocation? dest, ItemInstance? exchanged)
+    {
+        if (dest is WeaponSetSlot d)
+        {
+            var error = CheckSet(s, rules, item, dest, exchanged, d.Unit, d.Set);
+            if (error != CommandError.None)
+            {
+                return error;
+            }
+        }
+
+        if (item.Location is WeaponSetSlot from && !(dest is WeaponSetSlot same && same.Unit == from.Unit && same.Set == from.Set))
+        {
+            return CheckSet(s, rules, item, dest, exchanged, from.Unit, from.Set);
+        }
+
+        return CommandError.None;
+    }
+
+    private static CommandError CheckSet(
+        GameState s, RulesContext rules, ItemInstance item, ItemLocation? dest, ItemInstance? exchanged, UnitId unit, WeaponSetId set)
+    {
+        var main = FinalAt(s, item, dest, exchanged, new WeaponSetSlot(unit, set, Hand.Main));
+        var off = FinalAt(s, item, dest, exchanged, new WeaponSetSlot(unit, set, Hand.Off));
+        return Inventory.CheckSet(
+            rules,
+            main is null ? null : Record(rules, main),
+            off is null ? null : Record(rules, off));
+    }
+
+    // What holds a weapon-set slot after the command: the item at its destination, the exchanged occupant (or nothing) at
+    // the item's old place, otherwise what holds it now. Items enter and leave hands whole, so this is exact for hands.
+    private static ItemInstance? FinalAt(GameState s, ItemInstance item, ItemLocation? dest, ItemInstance? exchanged, ItemLocation slot)
+    {
+        if (dest is not null && ItemLocation.SameSlot(slot, dest))
+        {
+            return item;
+        }
+
+        if (ItemLocation.SameSlot(slot, item.Location))
+        {
+            return exchanged;
+        }
+
+        return Inventory.At(s, slot);
+    }
+
+    // The receiving places are the destination pack or belt and, in an exchange, the pack or belt the occupant lands in.
+    // OverCapacity if the destination is over before the command, or if an exchange would grow an over-capacity source
+    // pack; BeltFull for a belt index at or past the capacity; PackFull if the
+    // pack the occupant lands in cannot take it once the item has left. A pack destination's own PackFull (not one dose
+    // placeable) comes from IntoPack.
+    private static CommandError CheckRoom(GameState s, RulesContext rules, ItemInstance item, ItemPlace to, ItemInstance? exchanged)
+    {
+        bool over = to.Kind switch
+        {
+            PlaceKind.Pack => Inventory.PackOver(rules, s, to.Owner),
+            PlaceKind.Belt => Inventory.BeltOver(rules, s, to.Owner),
+            _ => false,
+        };
+        // The source place in an exchange (owner ruling, 2026-12-05): an over-capacity pack refuses only an exchange
+        // that grows its use (the occupant costs more than the item); an equal or lighter one is allowed. A belt's use
+        // is its slot count, which an exchange never grows.
+        if (exchanged is not null && item.Location is PackSlot p && Inventory.PackOver(rules, s, p.Unit))
+        {
+            over |= Inventory.PackCost(rules, exchanged) > Inventory.PackCost(rules, item);
+        }
+
+        if (over)
+        {
+            return CommandError.OverCapacity;
+        }
+
+        if (to.Kind == PlaceKind.Belt && to.Index >= Inventory.BeltCapacity(rules, s, to.Owner))
+        {
+            return CommandError.BeltFull;
+        }
+
+        if (exchanged is not null && item.Location is PackSlot pack)
+        {
+            int before = Inventory.PackUsed(rules, s, pack.Unit);
+            int used = checked(before - Inventory.PackCost(rules, item) + Inventory.PackCost(rules, exchanged));
+            // Past capacity and growing: a pack under capacity before cannot be pushed over; an over pack that does
+            // not grow was allowed above.
+            if (used > Inventory.PackCapacity(rules, s, pack.Unit) && used > before)
+            {
+                return CommandError.PackFull;
+            }
+        }
+
+        return CommandError.None;
+    }
+
+    // A stack that item's doses may merge into (ITEMS 12.8): stackable, the same record and stored stackMax, and the merge
+    // row of the transition table allows the two kinds of place.
+    private static bool Matches(GameState s, ItemDefinition record, ItemInstance item, ItemInstance stack) =>
+        ItemRules.Stackable(record)
+        && string.Equals(stack.Record, item.Record, StringComparison.Ordinal)
+        && stack.StackMax == item.StackMax
+        && Transitions.Allows(item.Location.Kind, stack.Location.Kind, s.CombatActive, TransitionEvent.Merged);
+
+    // Whether the item is in a place a party unit holds (not the party key ring, not an enemy's).
+    private static bool InPartyPlace(GameState s, ItemInstance item) =>
+        item.Location.Holder is { } holder && s.FindUnit(holder) is { Faction: Faction.Party };
+
+    private static ItemDefinition Record(RulesContext rules, ItemInstance item) =>
+        rules.FindItem(item.Record)
+        ?? throw new InvalidOperationException($"Item {item.Id} has the record \"{item.Record}\", which the rules do not hold.");
+
+    private static StepResult Reject(GameState s, CommandError error) => new(s, ImmutableArray<GameEvent>.Empty, error);
+}

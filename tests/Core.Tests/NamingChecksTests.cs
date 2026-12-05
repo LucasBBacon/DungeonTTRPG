@@ -461,12 +461,13 @@ public class NamingChecksTests
         var protocol = new[] { CommandError.None, CommandError.DecisionPending, CommandError.NoDecisionPending, CommandError.WrongDecision, CommandError.RunEnded };
         string root = Path.Combine(RepoRoot.Find(), "content");
         using var rows = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "naming", "greyed_reasons.json")));
-        var ids = rows.RootElement.GetProperty("reasons").EnumerateArray().Select(r => r.GetProperty("id").GetString()!).ToList();
+        var docs = rows.RootElement.GetProperty("reasons").EnumerateArray()
+            .ToDictionary(r => r.GetProperty("id").GetString()!, r => r.GetProperty("doc").GetString()!);
         string strings = File.ReadAllText(Path.Combine(root, "strings", "en.json"));
         foreach (var e in Enum.GetValues<CommandError>().Except(protocol))
         {
-            Assert.Contains(e.ToString(), ids);
-            Assert.Contains("\"ab.greyed." + e + "\"", strings);
+            Assert.True(docs.TryGetValue(e.ToString(), out var doc), $"No greyed row for {e}.");
+            Assert.Contains("\"" + doc + ".greyed." + e + "\"", strings);
         }
     }
 

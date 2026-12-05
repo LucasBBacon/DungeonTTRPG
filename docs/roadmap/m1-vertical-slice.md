@@ -632,20 +632,62 @@ I-1, I-5, I-7; W 11.1–11.2; SV-15.
 **Delivers:**
 - `inventory.json`, family and record schema, `ItemInstance` with a
   single `location`, `instanceId` counter, `everHeld`, `stackMax`.
-- Item events (`ItemCreated` … `ItemDestroyed`, `CoinChanged`,
-  `MarkerCreated`) and the transition table.
+- Item events (`ItemCreated` … `ItemDestroyed`, `CoinChanged`) and the
+  transition table. `MarkerCreated` moved to
+  [M1-33](#m1-33-floor-1-loot-and-floor-commit), which makes the
+  leftovers and flee-pile markers it records (README rule 5; M1-15a). The
+  events whose commands belong to later steps are carried there (see
+  below).
 - Active and spare weapon sets, body armour, belt of 2, pack = max(2, 3 +
   Strength).
 - Combat costs: set swap (bonus action), Retrieve (action), free pickup,
   no armour change in combat; greyed reasons.
 - Coin purse counter.
+- Planned as two PRs (owner ruling 4, 2026-12-05): **M1-15a** (item
+  content, instances and locations, the item events' fold and the
+  transition table, capacity, and the out-of-combat party view's
+  `MoveItemCommand`; rules version 10, save version 14; see the
+  [README notes](README.md#m1-15a-notes-for-owners)) and **M1-15b** (the
+  in-combat commands).
+- Carried from M1-15a to M1-15b: `SwapWeaponSetsCommand` and
+  `WeaponSetsSwapped`; Retrieve; pickup, `ground(square, fightId)`,
+  `claimed(unit, fightId)`, the fight-id counter, `carried(monster)` and
+  `ItemDropped`; the holder-death drop; the remaining M1 greyed reasons
+  (`NotAdjacent`, `HardRequirement`, `StrengthThreshold` as a warning);
+  the full ITEMS 19.2 property tests over every command in and out of
+  combat; the client's quiet event cases; the fold's combat flag across
+  a stream (`InventoryFold` checks `Transitions.Allows` against
+  `s.CombatActive`, which `ApplyAll` never updates on
+  `CombatStarted`/`CombatEnded`. Once in-combat rows land, either the fold
+  tracks combat or each item event carries the flag, plus a replay test
+  that crosses a combat boundary).
+- Carried from M1-15a to later steps (each listed in that step):
+  M1-16 (`light` into `weapon{}`, `IsLight`), M1-17 (armour and shield
+  records), M1-18 (`ItemEquipped`, the armour gate, drinking, supply),
+  M1-19 (kit issue's events), M1-33 and M1-37 (`MarkerCreated`,
+  `ItemTaken`, `ItemLeft`, Equip now, `basePrice`, loot fields). To M2
+  ([M2-03](m2-full-run.md#m2-03-items-second-wave) and the steps that
+  build each): `ItemRevealed`, `ItemSold`, `ItemBought`, `ItemSplit`,
+  Hand over, Administer, Take from Downed, and trinkets (with the
+  worn-items reason `LocationOccupied`, reserved in M1-15a).
 
 **Done when:**
 - [ ] ITEMS 19.2 invariants pass (one location per instance; belt rules;
   over capacity only from a capacity loss).
+  - 15a evidence (the party view):
+    `InventoryReplayTests.Random_party_view_sequences_keep_the_invariants`
+    (`InventoryAssert.Holds` after every step), `PartyViewTests`,
+    `ItemModelTests`. 15b extends them to every in-combat command.
 - [ ] No inventory command draws a random number (test).
+  - 15a evidence: `PartyViewTests.MoveItem_draws_nothing_and_takes_no_tick`,
+    `InventoryReplayTests.Every_step_of_the_script_draws_nothing_and_takes_no_tick`.
+    15b adds the set swap, Retrieve and pickup.
 - [ ] Replay rebuilds inventory from events.
+  - 15a evidence:
+    `InventoryReplayTests.Folding_every_event_from_an_empty_inventory_rebuilds_the_final_state`.
 - [ ] Capacity reads Strength without conditions (test).
+  - 15a evidence: `CapacityTests.Capacity_ignores_a_condition_that_raises_Strength`,
+    `CapacityTests.Capacity_counts_gear_that_raises_Strength`.
 
 ### M1-16 Weapons and attacks
 
@@ -701,6 +743,11 @@ families and verbs.
     exclusion (owner answer Q1), the reactor's `Hp > 0` and `CheckMove`. Today a hand-made save
     with `Drag` set and the dragged unit as reactor would resolve an
     opportunity attack Q1 forbids; no save the engine writes reaches it.
+- Carried from M1-15a: `light` moves into `weapon{}` and the one query
+  `ItemRules.IsLight` is rewired to read it (until then a weapon is
+  light if and only if its tags hold `light`); the weapon records
+  themselves (tests use fixture records until then); W 11.2 grips beyond
+  the blocked off hand; W 11.3's hand swap in combat.
 
 **Done when:**
 - [ ] W 21.2 unit tests pass (including Skewer in 8 directions).
@@ -721,6 +768,9 @@ AR-8, AR-40, AR-41, AR-51.
 chain mail; unarmoured and natural armour; training and `CanWear`;
 Clatter, Weighty, Stiff; verbs Supple, Sure-Footed, Ringed; shield bash,
 Raise, Interpose; roll-mode and crit caps.
+- Carried from M1-15a: the armour and shield records (`armour{}`,
+  `shield{}`); tests use fixture records until then. `CanWear` and
+  `Untrained` for armour.
 
 **Done when:**
 - [ ] AR 17.2 tests pass (AC query, caps, gear prevention, shield in
@@ -747,6 +797,17 @@ DH-37, DH-39, DH-40, HE-1.
   (M1-13a), so heal cures such as Bleeding end. Carried from M1-13a:
   decide whether `Healing.Gain` refuses an ended run (today it does not,
   so a caller could append events after `RunEnded`).
+- Carried from M1-15a:
+  - Defines `ItemEquipped`, the armour move, with its fold case and its
+    transition rows (M1-15a's table has no `armour` rows), and emits it
+    at a short rest. The party view refuses armour `RestOnly` through
+    `Inventory.ArmourChangeAllowed`, which returns false; this step makes
+    it read the short rest, and the handler must then route armour
+    through `ItemEquipped`, never `ItemMoved` (the fold refuses an armour
+    `ItemMoved`).
+  - Drinking: `ItemUsed` and `ItemDestroyed{usedUp}` (a stack at count 0
+    is deleted), with their fold cases and transition rows.
+  - Supply (`SupplyChanged`) and its ITEMS 19.2 bound.
 
 **Done when:**
 - [ ] CN 19.2: heal equals Recovery without the Medicine bonus (test).
@@ -779,6 +840,11 @@ DH-37, DH-39, DH-40, HE-1.
 - Carried from M1-14b: granting heroes the opportunity-attack record (a
   `leaveZone` reaction, from M1-16's weapon choice; no content OA record
   ships, owner answer Q2 of 2026-12-05) and Disengage (`act.disengage`).
+- Carried from M1-15a: kit issue emits `ItemCreated{kit}` (origin
+  `{kit, 0}`, `everHeld` true), then `ItemEquipped` (M1-18's event), and
+  `CoinChanged{delta: 15, source: kit}`, in ITEMS 18.1's creation order.
+  The second kit potion is `ItemCreated` at belt 1, then `ItemMerged`
+  into belt 0, which M1-15a's Belt → Belt merge row already allows.
 
 **Done when:**
 - [ ] `content.*` class rows pass (`MissingRestDefensiveTool`,
@@ -1239,6 +1305,16 @@ with no sink; Descend from floor 1 is victory.)
   (`runId`, `seq`, versions); replay header with key, `rulesVersion`,
   hero inputs and rolling state hashes every 64 commands.
 - Pinned `FloorStatic` vector in `KeyAlgebraVectors`.
+- `MarkerCreated{kind: leftovers | pile | trader, room}` (ITEMS 18.3),
+  moved here from M1-15 (README rule 5; M1-15a).
+- Carried from M1-15a (with M1-37, whichever builds the summary's
+  commands): `ItemTaken` and `ItemLeft` with the summary, leftovers and
+  flee-pile rows of the transition table, the first `ItemTaken` setting
+  `everHeld`; Equip now through `ItemEquipped`; `basePrice` required
+  where Scrap reads it (`FamiliesKind` accepts it as optional today); the
+  loot fields on item records (`channels`, `minFloor`, `value`,
+  `lootLane`), which the strict item schema refuses until this step adds
+  them.
 
 **Done when:**
 - [ ] V13 (a)(c), (g)(i) on F1 pass; V13 (m) passes with its WO1 clause
@@ -1417,6 +1493,11 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
 - Hero creation screen.
 - Rebinding (with OS-reserved chord check), text scale to 150%, glyph
   scale, hold-or-toggle overlays, reduced motion.
+- Carried from M1-15a, with M1-33 (whichever builds the summary's
+  commands): `ItemTaken` and `ItemLeft` with the summary, leftovers and
+  flee-pile rows of the transition table (ITEMS 18.1), the first
+  `ItemTaken` setting `everHeld`; Equip now through `ItemEquipped`
+  (M1-18's event).
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays

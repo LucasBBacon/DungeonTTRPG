@@ -5,6 +5,7 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
+using Dungeon.Core.Items;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.Effects;
@@ -37,6 +38,8 @@ public sealed class RulesContext
     private readonly ImmutableArray<RuleEvent> _events;
     private readonly ImmutableArray<PoolDefinition> _pools;
     private readonly ImmutableArray<AbilityDefinition> _abilities;
+    private readonly ImmutableArray<ItemDefinition> _items;
+    private readonly ImmutableArray<FamilyDefinition> _families;
 
     // The ids any condition's implies names, ordinal, each once (M1-13a plan call 5: implied-only records).
     private readonly ImmutableArray<string> _implied;
@@ -51,7 +54,10 @@ public sealed class RulesContext
         ImmutableArray<RuleEvent> events,
         HookRegistry hooks,
         ImmutableArray<PoolDefinition> pools,
-        ImmutableArray<AbilityDefinition> abilities)
+        ImmutableArray<AbilityDefinition> abilities,
+        InventoryTuning inventory,
+        ImmutableArray<ItemDefinition> items,
+        ImmutableArray<FamilyDefinition> families)
     {
         _conditions = conditions;
         _definitions = SortedDefinitions(definitions, conditions);
@@ -63,6 +69,9 @@ public sealed class RulesContext
         Hooks = hooks;
         _pools = pools;
         _abilities = abilities;
+        Inventory = inventory;
+        _items = items;
+        _families = families;
         _implied = ImpliedIds(conditions);
         StopShortSquares = ImmutableArray<GridPos>.Empty;
     }
@@ -82,6 +91,9 @@ public sealed class RulesContext
         Hooks = other.Hooks;
         _pools = other._pools;
         _abilities = other._abilities;
+        Inventory = other.Inventory;
+        _items = other._items;
+        _families = other._families;
         _implied = other._implied;
         StopShortSquares = stopShortSquares.IsDefault ? ImmutableArray<GridPos>.Empty : stopShortSquares;
     }
@@ -99,7 +111,10 @@ public sealed class RulesContext
         SortedEvents(RuleEvents.Core),
         HookRegistry.Core,
         ImmutableArray<PoolDefinition>.Empty,
-        ImmutableArray<AbilityDefinition>.Empty);
+        ImmutableArray<AbilityDefinition>.Empty,
+        InventoryTuning.Default,
+        ImmutableArray<ItemDefinition>.Empty,
+        ImmutableArray<FamilyDefinition>.Empty);
 
     /// <summary>
     /// Builds the context for <paramref name="content"/>'s effect definitions. Each registry defaults to its core
@@ -136,6 +151,9 @@ public sealed class RulesContext
     /// <c>implies</c> named by an ability's <c>effects</c>, a trigger's <c>applyEffect</c>, an <c>onApply</c>,
     /// <c>onEnd</c> or <c>transform</c>, a <c>boss.downgrade</c> or a staged <c>then</c>, or carrying a <c>when</c> gate on
     /// a modifier; and <c>cond.grappling</c> named anywhere but in an <c>onApply</c> of <c>cond.grappled</c>.
+    /// Items (M1-15a plan call 1): the item table is the content's item records plus the fixture <paramref name="items"/>,
+    /// ordinal by id; <see cref="ArgumentException"/> if a fixture item is null or breaks <see cref="ItemRules.Check"/>
+    /// against <see cref="Inventory"/>, or an item id repeats.
     /// </summary>
     public static RulesContext Create(
         ContentSet content,
@@ -145,10 +163,12 @@ public sealed class RulesContext
         HookRegistry? hooks = null,
         ImmutableArray<string>? flags = null,
         ImmutableArray<PoolDefinition>? pools = null,
-        ImmutableArray<AbilityDefinition>? abilities = null)
+        ImmutableArray<AbilityDefinition>? abilities = null,
+        ImmutableArray<ItemDefinition>? items = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         CheckConditionIds(content);
+        var inventory = content.Find<InventoryTuning>(InventoryTuning.RecordId) ?? InventoryTuning.Default;
         var context = new RulesContext(
             content.All<EffectDefinition>(),
             SortedConditions(content.All<ConditionDefinition>()),
@@ -158,7 +178,10 @@ public sealed class RulesContext
             SortedEvents(events ?? RuleEvents.Core),
             hooks ?? HookRegistry.Core,
             SortedPools(pools ?? ImmutableArray<PoolDefinition>.Empty),
-            SortedAbilities(content.All<AbilityDefinition>(), abilities ?? ImmutableArray<AbilityDefinition>.Empty));
+            SortedAbilities(content.All<AbilityDefinition>(), abilities ?? ImmutableArray<AbilityDefinition>.Empty),
+            inventory,
+            SortedItems(content.All<ItemDefinition>(), items ?? ImmutableArray<ItemDefinition>.Empty, inventory),
+            content.All<FamilyDefinition>());
         context.Validate(content);
         return context;
     }
@@ -191,6 +214,15 @@ public sealed class RulesContext
 
     /// <summary>The ability table, ordinal by id.</summary>
     public ImmutableArray<AbilityDefinition> Abilities => _abilities;
+
+    /// <summary>The inventory tuning: the loaded <c>items/inventory.json</c>, else <see cref="InventoryTuning.Default"/> (ITEMS 5.1).</summary>
+    public InventoryTuning Inventory { get; }
+
+    /// <summary>The item record <paramref name="id"/> (content or fixture), or null if there is none.</summary>
+    public ItemDefinition? FindItem(string id) => Find(_items, id, i => i.Id);
+
+    /// <summary>The item family <paramref name="id"/>, or null if there is none.</summary>
+    public FamilyDefinition? FindFamily(string id) => Find(_families, id, f => f.Id);
 
     /// <summary>The derived number <paramref name="id"/>. Throws <see cref="ArgumentException"/> if there is none.</summary>
     public DerivedNumber Number(string id) =>
@@ -1073,6 +1105,39 @@ public sealed class RulesContext
             if (string.Equals(sorted[i - 1].Id, sorted[i].Id, StringComparison.Ordinal))
             {
                 throw new ArgumentException($"Ability \"{sorted[i].Id}\" is registered twice.", nameof(built));
+            }
+        }
+
+        return sorted;
+    }
+
+    // The content's item records and the fixture ones, ordinal by id; a fixture item is checked with ItemRules.Check (its
+    // family is not looked up: fixture families need not exist), and a repeated id is refused.
+    private static ImmutableArray<ItemDefinition> SortedItems(
+        ImmutableArray<ItemDefinition> fromContent, ImmutableArray<ItemDefinition> fixtures, InventoryTuning inventory)
+    {
+        foreach (var item in fixtures)
+        {
+            if (item is null)
+            {
+                throw new ArgumentException("An item is null.", nameof(fixtures));
+            }
+
+            if (ItemRules.Check(item, inventory) is { } problem)
+            {
+                throw new ArgumentException($"Item \"{item.Id}\": {problem}", nameof(fixtures));
+            }
+        }
+
+        var sorted = fromContent
+            .Concat(fixtures)
+            .OrderBy(i => i.Id, StringComparer.Ordinal)
+            .ToImmutableArray();
+        for (int i = 1; i < sorted.Length; i++)
+        {
+            if (string.Equals(sorted[i - 1].Id, sorted[i].Id, StringComparison.Ordinal))
+            {
+                throw new ArgumentException($"Item \"{sorted[i].Id}\" is registered twice.", nameof(fixtures));
             }
         }
 

@@ -502,7 +502,7 @@ per unit). Only the placement rule and two sentences of enemies 15.5 and
 | **Take from a Downed adjacent ally** | The taker's free interaction. Belt or weapon-set items only; never a failsafe in combat **(change CN-3; change DH-34)**. Lets the party recover the last heal. | Free |
 | **Retrieve**: pack to belt or to an empty spare set | **Action** (`packInCombat: action`, a client decision). Were `freeOncePerFight` ever approved, the unit's fight state carries `retrieveFreeUsed`, cleared at combat start. Never a failsafe in combat **(change CN-3; change DH-34)**. | Free |
 | Belt to pack; reshuffling | Not allowed | Free |
-| Equip or remove armour or trinkets | Not allowed (`NotInCombat`) | **Only at a short rest, at camp, or with "Equip now" on a newly taken item at its summary** **(agreed)**. "Newly taken" means the item's first entry into the party this run (8.3). |
+| Equip or remove armour or trinkets | Not allowed (`InCombat`, "Not during combat"; the ability model's `NotInCombat` means "only in combat") **(M1-15a, owner 2026-12-05)** | **Only at a short rest, at camp, or with "Equip now" on a newly taken item at its summary** **(agreed)**. "Newly taken" means the item's first entry into the party this run (8.3). |
 | Drop | **No command** | No command. Items are shed by Leave or Swap at a summary, Sold at camp, or bartered (Later). |
 | Party unit Disarmed (Later) | The weapon falls into its square. A bonus action re-wields it from there or swaps sets (settled). **At combat end it returns to its owner** (change I-4): to its original weapon-set slot if that slot is empty; otherwise placed through 6.2 with the owner as the chosen unit; otherwise it joins the summary as a card. A Downed owner still receives it. Only a weapon still at `ground(*)` at combat end returns. **(lead's call)** | n/a |
 
@@ -536,12 +536,18 @@ design 6.11 and 6.13 as written.
 ### 7.3 Greyed reasons
 
 Every greyed button names one reason **(settled, ability model 15.4)**:
-`NotInCombat`, `BeltFull`, `PackFull`, `NotBeltable`, `NotAdjacent`,
+`InCombat` (not allowed in combat; it replaces `NotInCombat` in this
+sense, which keeps the ability model's "only in combat") **(M1-15a,
+owner 2026-12-05)**, `UnknownItem` (the command names no instance),
+`WrongHand` and `HandBlocked` (weapons design 11.1's "one reason code":
+the item cannot be held in that hand, or the other hand's contents
+forbid it) **(M1-15a plan calls 5 and 6)**, `BeltFull`, `PackFull`, `NotBeltable`, `NotAdjacent`,
 `NoFreeInteraction`, `StrengthThreshold`, `HardRequirement`, `Untrained`,
 `OverCapacity`, `RestOnly`, `Clinging` (Later), `NoCoin`, `Unsellable`,
 `SupplyFull`, `OutOfStock`, `WaxKeysFull` (M2; traps and locks design
 6.11) **(change TL-25)** (cross-document comparison 2026-11-23, CC-40),
-`CampChoiceMade`, `LocationOccupied`,
+`CampChoiceMade`, `LocationOccupied` (the worn-items reason: the place
+is taken; M2, reserved in M1-15a) **(M1-15a plan call 6)**,
 `ReactionCap`, `ButtonCap`, `DuplicateAnswer`, `AlreadyWarded`,
 `AlreadyWardedThisFight`, `TrinketHelpedLimit` (trinkets design 15)
 **(change TK-10)**, `FlaskThisTurn` (consumables design 18.4) **(change
@@ -1033,7 +1039,7 @@ and one service, for coin or barter.
   unit.** It cannot be attacked, stolen from, cowed or intimidated; it
   never notices the party, makes no noise and never joins a fight; it is
   not in the encounter budget or the cluster budget. Trading is closed
-  while combat is active anywhere on the floor (greyed: `NotInCombat`).
+  while combat is active anywhere on the floor (greyed: `InCombat`; M1-15a, owner 2026-12-05).
   Opening it and trading cost no ticks, as a loot summary does.
 
 **Stock (agreed):**
@@ -1291,7 +1297,7 @@ family: { id: "family.longsword", category: "weapon", improvised: {...},
 | `base` | item ID or null | The mundane base it builds on. Null for mundanes and consumables. |
 | `category` | enum | weapon, focus, shield, armour, trinket, consumable, scroll, wand, talisman (**change CN-1**; death and healing design 15, 16; **change DH-35**), key; `supply` is a counter record only, never instantiated (5.3); so is `waxKey` (M2), which is not `key` (5.3; traps and locks design 6.11) **(change TL-24)**; so are `lodestring` (M3) and `earTrumpet` (M3, conditional) (5.3; exploration and information design 4.5.2, 4.6.2) **(change XI-23; change XI-26)** (cross-document comparison 2026-11-23, CC-44) |
 | `kind` | enum (consumables) | potion, tonic, flask, coating, remedy |
-| `tags[]` | strings | Read by effects and offers: `twoHanded`, `versatile`, `thrown`, `fire`, `bulky`… |
+| `tags[]` | strings | Read by effects and offers: `twoHanded`, `versatile`, `thrown`, `fire`, `bulky`… Until M1-16's `weapon{}`, a weapon is light if and only if its tags hold `light`, allowed only on a weapon whose slot is `mainHand` or `either` **(M1-15a plan call 1)**. |
 | `rarity` | enum | mundane, common, uncommon, rare, veryRare (12.5) |
 | `channels[]` | enum | container, carried, boss, camp (the shop and the camp reward card, 10.4), `campReward` (the camp reward card only, never the notables shop) **(change CN-1)**, vendor, kit, boon; `trader` (Later, 10.9) |
 | `minFloor`, `maxFloor?` | int | Depth gates |
@@ -1481,6 +1487,8 @@ to a container in that room.
 - Stacks merge only when the record, rolled properties, known state and
   `boundToUnitId` are identical, so two companions' kit potions stay two
   stacks (companions design 7.6) **(change CMP-21)**. Gear never stacks.
+  Stacks with different stored `stackMax` never merge, so a stack made
+  before a patch keeps its size **(M1-15a plan call 6)**.
 - **Wands:** charges are pre-rolled at generation (enemies 10.5 step 3),
   stored as `spent = max − rolled`, and refill at camp (settled `camp`
   tag; `ItemRecharged`). Vendor and shop wands start full (10.3). The one
@@ -1818,12 +1826,13 @@ ItemInstance {
   instanceId         // run-state integer counter, incremented by every creation event; never an RNG draw
   recordId
   rolledProperties[] // fixed at floor generation (enemies 15.3 step 5); never rerolled
+  stackMax           // the stack size in force at creation; the count reads it (12.8; change SV-15) (M1-15a plan call 2)
   spent { poolId: n }
   known [propId]     // revealed untold properties; only grows
   everHeld           // set by the first ItemTaken this run; gates Equip now (8.3)
   curseKnown         // Later
   location           // exactly one of:
-                     //   weaponSet(unit, active|spare, main|off) | armour(unit) | trinket(unit, i) |
+                     //   weaponSet(unit, A|B, main|off) | armour(unit) | trinket(unit, i) |
                      //   belt(unit, i) | pack(unit, i) | party(keys) |
                      //   container(containerId) | carried(monsterId) | ground(square, fightId) |
                      //   claimed(unit, fightId) | summary(summaryId) | leftovers(markerId) |
@@ -1849,6 +1858,14 @@ consumes no `instanceId`. A hero's kit coin is issued in the same step as
 `boundToUnitId`, and hero kits have no trinket. No given-name or kit-line
 field is added to the instance (12.3; change SK-5). (Starting kits design
 4.1, 4.2, 7.)
+
+**Weapon sets A and B (M1-15a, owner 2026-12-05).** A `weaponSet`
+location names the set, A or B, and the hand, `main` or `off`; each unit
+also stores its active set (A or B), and "active" and "spare" are
+derived from it. The set swap changes no location: it flips the unit's
+active set and emits `WeaponSetsSwapped{unit}` (M1-15b). Where this
+document says "active set" or "spare set", read the set the unit's active
+set names, or the other one.
 
 `trader(markerId)` is Later. A two-hander sits at `main`, and `off` is
 derived as blocked. A slot index `i` in the pack is an ordering key only:
@@ -1897,6 +1914,8 @@ no other occurs.
 | `pack` | `belt`, empty spare set | Retrieve | combat (action) or out of combat | `ItemMoved` |
 | `belt`, `weaponSet` | adjacent ally's `belt` or empty spare set | Hand over, take-from-Downed | combat (free interaction) | `ItemMoved` or `ItemSplit` |
 | any party place | any party place | party view | out of combat (armour and trinkets only at a rest, camp or Equip now) | `ItemMoved`, `ItemEquipped` |
+| `belt`, `pack` | a matching stack (12.8) in a `belt` or `pack` | party view, onto a matching stack | out of combat | `ItemMerged`; the source is deleted when its count reaches 0 **(M1-15a plan call 4)** |
+| (no location change) | (no location change) | set swap: the unit's active set flips between A and B | combat (bonus action) or out of combat | `WeaponSetsSwapped{unit}` **(M1-15a, owner 2026-12-05; built in M1-15b)** |
 | `shop`, `trader` | 6.2 placement (armour and trinkets to a pack at a trader) | Buy, barter | camp; trader (Later) | `ItemBought`, `CoinChanged` |
 | party place | deleted | use to 0, Sell, barter offer | any; camp; trader | `ItemDestroyed{usedUp}`, `ItemSold`, `ItemBartered` |
 | unequipped carried item | deleted | offered as a Curiosity's price (events design 4.4.4) **(change EV-9, M2)** | out of combat | `ItemDestroyed{offered}` |

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json.Serialization;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core;
@@ -28,6 +29,16 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string StandType = "stand";
     private const string EscapeType = "escape";
     private const string ReleaseType = "release";
+    private const string MoveItemType = "moveItem";
+
+    // A moveItem's place kinds, as the log writes them (M1-15a plan call 6).
+    private static readonly ImmutableArray<(PlaceKind Kind, string Name)> PlaceNames =
+    [
+        (PlaceKind.WeaponSet, "weaponSet"),
+        (PlaceKind.Armour, "armour"),
+        (PlaceKind.Belt, "belt"),
+        (PlaceKind.Pack, "pack"),
+    ];
 
     public string Save()
     {
@@ -89,6 +100,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new InvalidOperationException($"Cannot save an escape with undefined skill {(int)x.Skill}."),
         EscapeCommand x => new CommandDto { Type = EscapeType, Unit = x.Unit.Value, Skill = x.Skill.ToString() },
         ReleaseCommand rl => new CommandDto { Type = ReleaseType, Unit = rl.Unit.Value },
+        MoveItemCommand mi => MoveItemDto(mi),
         UseAbilityCommand u => UseDto(u),
         SetReactionPolicyCommand p when p.AbilityId is null =>
             throw new InvalidOperationException("Cannot save a reaction policy with no ability id."),
@@ -104,6 +116,30 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         null => throw new InvalidOperationException("Cannot save a null command."),
         _ => throw new NotSupportedException($"Unsupported command type {command.GetType().Name}."),
     };
+
+    // A moveItem (M1-15a plan call 6): set, hand and index are written exactly when they differ from A, Main and 0,
+    // whatever the place kind (as drag is), so a line names only what the command set; a mismatch with the kind is the
+    // engine's InvalidTarget, not the log's.
+    private static CommandDto MoveItemDto(MoveItemCommand m)
+    {
+        var to = m.To;
+        if (!Enum.IsDefined(to.Kind) || !Enum.IsDefined(to.Set) || !Enum.IsDefined(to.Hand))
+        {
+            throw new InvalidOperationException(
+                $"Cannot save a moveItem with undefined place kind, set or hand ({(int)to.Kind}, {(int)to.Set}, {(int)to.Hand}).");
+        }
+
+        return new CommandDto
+        {
+            Type = MoveItemType,
+            Item = m.Item,
+            Place = PlaceNames.Single(p => p.Kind == to.Kind).Name,
+            Owner = to.Owner.Value,
+            Set = to.Set != WeaponSetId.A ? to.Set.ToString() : null,
+            Hand = to.Hand != Hand.Main ? to.Hand.ToString() : null,
+            Index = to.Index != 0 ? to.Index : null,
+        };
+    }
 
     // A use's target is written as exactly one of targets (units), point, dir (an aim) or "self": true (M1-14a plan call 2).
     private static CommandDto UseDto(UseAbilityCommand u)
@@ -161,6 +197,12 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         if (type != EscapeType && c.Skill is not null)
         {
             throw new SnapshotFormatException($"Invalid save: a {type} command carries a skill.");
+        }
+
+        if (type != MoveItemType
+            && (c.Item is not null || c.Place is not null || c.Owner is not null || c.Set is not null || c.Hand is not null || c.Index is not null))
+        {
+            throw new SnapshotFormatException($"Invalid save: a {type} command carries moveItem fields.");
         }
 
         switch (type)
@@ -223,6 +265,9 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             case UseAbilityType:
                 return UseFromDto(c);
 
+            case MoveItemType:
+                return MoveItemFromDto(c);
+
             case SetReactionPolicyType:
                 if (c.Dir is not null || c.Decision is not null || c.Option is not null)
                 {
@@ -237,6 +282,30 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             default:
                 throw new SnapshotFormatException($"Invalid save: unknown command type '{type}'.");
         }
+    }
+
+    private static MoveItemCommand MoveItemFromDto(CommandDto c)
+    {
+        if (c.Unit is not null || c.Dir is not null || c.Decision is not null || c.Option is not null)
+        {
+            throw new SnapshotFormatException("Invalid save: a moveItem command carries move, unit or answer fields.");
+        }
+
+        string place = PersistenceJson.Need(c.Place, "moveItem place");
+        var kind = PlaceNames.FirstOrDefault(p => string.Equals(p.Name, place, StringComparison.Ordinal));
+        if (kind.Name is null)
+        {
+            throw new SnapshotFormatException($"Invalid save: unknown moveItem place '{place}'.");
+        }
+
+        return new MoveItemCommand(
+            PersistenceJson.Need(c.Item, "moveItem item"),
+            new ItemPlace(
+                kind.Kind,
+                new UnitId(PersistenceJson.Need(c.Owner, "moveItem owner")),
+                c.Set is null ? WeaponSetId.A : PersistenceJson.ParseEnum<WeaponSetId>(c.Set, "moveItem set"),
+                c.Hand is null ? Hand.Main : PersistenceJson.ParseEnum<Hand>(c.Hand, "moveItem hand"),
+                c.Index ?? 0));
     }
 
     private static UseAbilityCommand UseFromDto(CommandDto c)
@@ -327,6 +396,31 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         [JsonPropertyName("skill"), JsonPropertyOrder(11)]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Skill { get; set; }
+
+        // A moveItem's fields (M1-15a plan call 6): written only for a moveItem, so other lines are unchanged.
+        [JsonPropertyName("item"), JsonPropertyOrder(12)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? Item { get; set; }
+
+        [JsonPropertyName("place"), JsonPropertyOrder(13)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Place { get; set; }
+
+        [JsonPropertyName("owner"), JsonPropertyOrder(14)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? Owner { get; set; }
+
+        [JsonPropertyName("set"), JsonPropertyOrder(15)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Set { get; set; }
+
+        [JsonPropertyName("hand"), JsonPropertyOrder(16)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Hand { get; set; }
+
+        [JsonPropertyName("index"), JsonPropertyOrder(17)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? Index { get; set; }
     }
 
     /// <summary>A burst's point.</summary>

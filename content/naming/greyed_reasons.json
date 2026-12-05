@@ -41,6 +41,16 @@
     {"id": "AlreadyHidden", "doc": "ab"},
     {"id": "AlreadyRallied", "doc": "ab"},
     {"id": "NothingToCure", "doc": "ab"},
-    {"id": "PolicyNeedsRoll", "doc": "ab"}
+    {"id": "PolicyNeedsRoll", "doc": "ab"},
+    {"id": "WrongHand", "doc": "items"},
+    {"id": "HandBlocked", "doc": "items"},
+    {"id": "UnknownItem", "doc": "items"},
+    {"id": "InCombat", "doc": "items"},
+    {"id": "RestOnly", "doc": "items"},
+    {"id": "NotBeltable", "doc": "items"},
+    {"id": "BeltFull", "doc": "items"},
+    {"id": "PackFull", "doc": "items"},
+    {"id": "OverCapacity", "doc": "items"},
+    {"id": "LocationOccupied", "doc": "items"}
   ]
 }

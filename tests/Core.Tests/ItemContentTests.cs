@@ -1,0 +1,262 @@
+using System.Collections.Immutable;
+using Dungeon.Core.Content;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
+using Xunit;
+
+namespace Dungeon.Core.Tests;
+
+/// <summary>
+/// The item content (M1-15a Task 1, plan call 1): the inventory tuning file, families and item records, their
+/// validation, and the rules-context lookups. Every refusal names its file and JSON path (MAIN 6.5).
+/// </summary>
+public class ItemContentTests
+{
+    private const string InventoryJson =
+        """
+        {"packBase": 3, "packMin": 2, "bulkySize": 2, "beltSlots": 2, "beltSlotsMax": 3, "trinketSlots": 2, "weaponSets": 2,
+         "stackMax": {"potion": 3, "tonic": 3, "flask": 2, "coating": 2, "remedy": 1, "scroll": 1, "wand": 1, "talisman": 1},
+         "packInCombat": "action"}
+        """;
+
+    private const string Families =
+        """{"families": [{"id": "family.potion", "category": "consumable"}, {"id": "family.key", "category": "key"}]}""";
+
+    private const string Potion =
+        """{"id": "item.potion.healing", "family": "family.potion", "category": "consumable", "kind": "potion", "rarity": "common", "size": 1, "equip": {"slot": "none"}, "beltable": true}""";
+
+    private const string Strings =
+        """{"strings": [{"key": "item.potion.healing.name", "text": "Healing Potion", "field": "name"}]}""";
+
+    // --- The inventory file ---
+
+    [Fact]
+    public void The_repository_inventory_file_loads_with_the_ITEMS_5_1_values()
+    {
+        var tuning = ItemFixtures.Repository().Find<InventoryTuning>(InventoryTuning.RecordId)!;
+
+        Assert.Equal((3, 2, 2, 2, 3, 2, 2), (tuning.PackBase, tuning.PackMin, tuning.BulkySize, tuning.BeltSlots, tuning.BeltSlotsMax, tuning.TrinketSlots, tuning.WeaponSets));
+        Assert.Equal(
+            [3, 3, 2, 2, 1, 1, 1, 1],
+            InventoryTuning.StackKeys.Select(tuning.StackMax).ToArray());
+        Assert.Equal(3, tuning.StackMax("potion"));
+        Assert.Equal(PackInCombat.Action, tuning.PackInCombat);
+
+        // The default is the same values, and the rules context reads the loaded record.
+        var d = InventoryTuning.Default;
+        Assert.Equal((3, 2, 2, 2, 3, 2, 2), (d.PackBase, d.PackMin, d.BulkySize, d.BeltSlots, d.BeltSlotsMax, d.TrinketSlots, d.WeaponSets));
+        Assert.Equal(tuning.StackMaxes.ToArray(), d.StackMaxes.ToArray());
+        Assert.Equal(PackInCombat.Action, d.PackInCombat);
+        Assert.Equal(tuning.Id, ItemFixtures.Rules().Inventory.Id);
+        Assert.Same(InventoryTuning.Default, RulesContext.Empty.Inventory);
+    }
+
+    [Theory]
+    [InlineData("\"packBase\": 3, ", "", "$.packBase")]
+    [InlineData("\"packBase\": 3, ", "\"packBase\": 3, \"extra\": 1, ", "$.extra")]
+    [InlineData("\"packMin\": 2", "\"packMin\": 0", "$.packMin")]
+    [InlineData("\"beltSlots\": 2", "\"beltSlots\": 4", "$.beltSlots")]
+    [InlineData("\"weaponSets\": 2", "\"weaponSets\": 3", "$.weaponSets")]
+    [InlineData(", \"wand\": 1", "", "$.stackMax.wand")]
+    [InlineData("\"flask\": 2", "\"flask\": 0", "$.stackMax.flask")]
+    [InlineData("\"packInCombat\": \"action\"", "\"packInCombat\": \"freeOncePerFight\"", "$.packInCombat")]
+    public void Inventory_file_refusals(string from, string to, string field)
+    {
+        string text = InventoryJson.Replace(from, to, StringComparison.Ordinal);
+        Assert.NotEqual(InventoryJson, text);
+
+        var ex = Assert.Throws<ContentLoadException>(
+            () => ContentLoader.Load([new ContentFile(InventoryKind.File, text)], [new InventoryKind()]));
+
+        Assert.Equal((InventoryKind.File, field), (ex.File, ex.Field));
+        if (field == "$.packInCombat")
+        {
+            Assert.Contains("client approval (ITEMS 5.1)", ex.Message, StringComparison.Ordinal);
+        }
+    }
+
+    // --- The repository records ---
+
+    [Fact]
+    public void The_healing_potion_and_floor_key_load()
+    {
+        var content = ItemFixtures.Repository();
+        var tuning = content.Find<InventoryTuning>(InventoryTuning.RecordId)!;
+
+        var potion = content.Find<ItemDefinition>(ItemFixtures.HealingPotion)!;
+        Assert.Equal(
+            ("items/items.json", "family.potion", ItemCategory.Consumable, (ConsumableKind?)ConsumableKind.Potion, Rarity.Common, 1, EquipSlot.None, true),
+            (potion.File, potion.Family, potion.Category, potion.Kind, potion.Rarity, potion.Size, potion.Slot, potion.Beltable));
+        Assert.Empty(potion.Tags);
+        Assert.Equal(3, ItemRules.StackMaxOf(potion, tuning));
+        Assert.True(ItemRules.Stackable(potion));
+
+        var key = content.Find<ItemDefinition>(ItemFixtures.FloorKey)!;
+        Assert.Equal(
+            ("items/items.json", "family.key", ItemCategory.Key, (ConsumableKind?)null, Rarity.Mundane, 0, EquipSlot.None, false),
+            (key.File, key.Family, key.Category, key.Kind, key.Rarity, key.Size, key.Slot, key.Beltable));
+        Assert.Empty(key.Tags);
+        Assert.Equal(1, ItemRules.StackMaxOf(key, tuning));
+        Assert.False(ItemRules.Stackable(key));
+        Assert.Equal(0, ItemRules.PackCost(key));
+
+        var rules = RulesContext.Create(content);
+        Assert.Same(potion, rules.FindItem(ItemFixtures.HealingPotion));
+        Assert.Same(key, rules.FindItem(ItemFixtures.FloorKey));
+        Assert.Equal(ItemCategory.Consumable, rules.FindFamily("family.potion")!.Category);
+        Assert.Equal(ItemCategory.Key, rules.FindFamily("family.key")!.Category);
+        Assert.Null(rules.FindItem("item.none"));
+        Assert.Null(rules.FindFamily("family.none"));
+        Assert.Null(RulesContext.Empty.FindItem(ItemFixtures.HealingPotion));
+    }
+
+    // --- The item rules ---
+
+    [Theory]
+    [InlineData("consumable without kind", "kind")]
+    [InlineData("weapon with kind", "kind")]
+    [InlineData("shield in the main hand", "equip.slot")]
+    [InlineData("potion in either hand", "equip.slot")]
+    [InlineData("shield of size 1", "size")]
+    [InlineData("two-hander of size 1", "size")]
+    [InlineData("longsword of size 2", "size")]
+    [InlineData("key of size 1", "size")]
+    [InlineData("beltable remedy", "beltable")]
+    [InlineData("unbeltable potion", "beltable")]
+    [InlineData("beltable weapon", "beltable")]
+    [InlineData("repeated tag", "tags")]
+    public void Item_rule_refusals(string name, string field)
+    {
+        var potion = new ItemDefinition(
+            "t", "item.t.potion", "family.potion", ItemCategory.Consumable, ConsumableKind.Potion, [], Rarity.Common, 1, EquipSlot.None, true);
+        var longsword = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Longsword);
+        var shield = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Shield);
+        var greataxe = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Greataxe);
+        var key = new ItemDefinition("t", "item.t.key", "family.key", ItemCategory.Key, null, [], Rarity.Mundane, 0, EquipSlot.None, false);
+        Assert.All(new[] { potion, longsword, shield, greataxe, key }, d => Assert.Null(ItemRules.Check(d, InventoryTuning.Default)));
+
+        var item = name switch
+        {
+            "consumable without kind" => potion with { Kind = null },
+            "weapon with kind" => longsword with { Kind = ConsumableKind.Potion },
+            "shield in the main hand" => shield with { Slot = EquipSlot.MainHand },
+            "potion in either hand" => potion with { Slot = EquipSlot.Either },
+            "shield of size 1" => shield with { Size = 1 },
+            "two-hander of size 1" => greataxe with { Size = 1 },
+            "longsword of size 2" => longsword with { Size = 2 },
+            "key of size 1" => key with { Size = 1 },
+            "beltable remedy" => potion with { Kind = ConsumableKind.Remedy },
+            "unbeltable potion" => potion with { Beltable = false },
+            "beltable weapon" => longsword with { Beltable = true },
+            "repeated tag" => longsword with { Tags = ["heavy", "heavy"] },
+            _ => throw new ArgumentException(name),
+        };
+
+        Assert.NotNull(ItemRules.Check(item, InventoryTuning.Default));
+        Assert.Equal(field, ItemRules.Problem(item, InventoryTuning.Default)!.Value.Field);
+    }
+
+    [Fact]
+    public void An_item_with_an_unknown_family_or_a_family_of_another_category_is_refused()
+    {
+        var unknown = LoadFails(Items(Potion.Replace("\"family.potion\"", "\"family.tonic\"", StringComparison.Ordinal)));
+        Assert.Equal(("items/items.json", "$.items[0].family"), (unknown.File, unknown.Field));
+
+        var other = LoadFails(Items(Potion.Replace("\"family.potion\"", "\"family.key\"", StringComparison.Ordinal)));
+        Assert.Equal(("items/items.json", "$.items[0].category"), (other.File, other.Field));
+    }
+
+    [Fact]
+    public void An_item_without_a_name_string_is_refused()
+    {
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(
+            [new ContentFile(FamiliesKind.File, Families), Items(Potion), new ContentFile("strings/en.json", """{"strings": []}""")]));
+        Assert.Equal(("items/items.json", "$.items[0].id"), (ex.File, ex.Field));
+    }
+
+    [Theory]
+    [InlineData("value", "10")]
+    [InlineData("channels", "[\"shop\"]")]
+    [InlineData("use", "{}")]
+    [InlineData("weapon", "{}")]
+    public void An_item_with_a_later_field_is_refused(string key, string value)
+    {
+        var ex = LoadFails(Items(Potion.Replace("\"beltable\": true", $"\"beltable\": true, \"{key}\": {value}", StringComparison.Ordinal)));
+        Assert.Equal(("items/items.json", $"$.items[0].{key}"), (ex.File, ex.Field));
+    }
+
+    [Fact]
+    public void A_content_item_breaking_a_rule_is_refused_at_its_field()
+    {
+        var ex = LoadFails(Items(Potion.Replace("\"size\": 1", "\"size\": 2", StringComparison.Ordinal)));
+        Assert.Equal(("items/items.json", "$.items[0].size"), (ex.File, ex.Field));
+    }
+
+    // --- Fixture items in the rules context ---
+
+    [Fact]
+    public void Fixture_items_are_checked_when_the_rules_context_is_built()
+    {
+        var rules = ItemFixtures.Rules();
+        foreach (var item in ItemFixtures.All)
+        {
+            Assert.Same(item, rules.FindItem(item.Id));
+        }
+
+        var bad = ItemFixtures.Gear("item.test.buckler", ItemCategory.Shield, EquipSlot.OffHand, 1);
+        var ex = Assert.Throws<ArgumentException>(() => RulesContext.Create(ItemFixtures.Repository(), items: [bad]));
+        Assert.Contains("item.test.buckler", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_fixture_item_repeating_a_content_id_is_refused()
+    {
+        var copy = new ItemDefinition(
+            "t", ItemFixtures.HealingPotion, "family.potion", ItemCategory.Consumable, ConsumableKind.Potion, [], Rarity.Common, 1, EquipSlot.None, true);
+        var ex = Assert.Throws<ArgumentException>(() => RulesContext.Create(ItemFixtures.Repository(), items: [copy]));
+        Assert.Contains("registered twice", ex.Message, StringComparison.Ordinal);
+    }
+
+    // --- Light ---
+
+    [Fact]
+    public void IsLight_reads_the_light_tag()
+    {
+        var rules = ItemFixtures.Rules();
+        Assert.True(ItemRules.IsLight(rules.FindItem(ItemFixtures.Dagger)!));
+        Assert.True(ItemRules.IsLight(rules.FindItem(ItemFixtures.Handaxe)!));
+        Assert.False(ItemRules.IsLight(rules.FindItem(ItemFixtures.Longsword)!));
+        Assert.False(ItemRules.IsLight(rules.FindItem(ItemFixtures.Shield)!));
+    }
+
+    [Fact]
+    public void A_light_tag_on_a_two_hander_or_a_shield_is_refused()
+    {
+        var greataxe = ItemFixtures.Gear("item.test.lightaxe", ItemCategory.Weapon, EquipSlot.TwoHand, 2, ItemRules.LightTag);
+        var shield = ItemFixtures.Gear("item.test.lightshield", ItemCategory.Shield, EquipSlot.OffHand, 2, ItemRules.LightTag);
+        Assert.Equal("tags", ItemRules.Problem(greataxe, InventoryTuning.Default)!.Value.Field);
+        Assert.Equal("tags", ItemRules.Problem(shield, InventoryTuning.Default)!.Value.Field);
+        Assert.Throws<ArgumentException>(() => RulesContext.Create(ItemFixtures.Repository(), items: [greataxe]));
+    }
+
+    // --- Kinds ---
+
+    [Fact]
+    public void The_item_and_family_kinds_hold_content_ids()
+    {
+        Assert.True(new ItemsKind().IdsAreContentIds);
+        Assert.True(new FamiliesKind().IdsAreContentIds);
+        Assert.False(new InventoryKind().IdsAreContentIds);
+        Assert.False(new ItemsKind().ReadByGeneration);
+        Assert.False(new FamiliesKind().ReadByGeneration);
+        Assert.False(new InventoryKind().ReadByGeneration);
+    }
+
+    private static ContentFile Items(params string[] records) =>
+        new(ItemsKind.File, "{\"items\": [" + string.Join(", ", records) + "]}");
+
+    // The families, the strings and the given items file; no inventory file, so the default tuning applies.
+    private static ContentLoadException LoadFails(ContentFile items) =>
+        Assert.Throws<ContentLoadException>(() => ContentLoader.Load(
+            [new ContentFile(FamiliesKind.File, Families), items, new ContentFile("strings/en.json", Strings)]));
+}

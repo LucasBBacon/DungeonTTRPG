@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
+using Dungeon.Core.Items;
 
 namespace Dungeon.Core.Effects;
 
@@ -59,6 +60,17 @@ public sealed class NumberBaseArgs
     /// <see cref="InvalidOperationException"/> naming the path if the read closes a cycle of bases.
     /// </summary>
     public long Number(string numberId) => Effects.Fold(_rules, State, Unit.Id, numberId, _path);
+
+    /// <summary>
+    /// As <see cref="Number"/>, leaving out the modifiers of every condition-kind definition, as
+    /// <see cref="Effects.NumberExcludingConditions"/> gives it (M1-15a plan call 5: capacity reads Strength excluding
+    /// conditions, ITEMS 5.4).
+    /// </summary>
+    public long NumberExcludingConditions(string numberId) =>
+        Effects.Fold(_rules, State, Unit.Id, numberId, _path, skipConditions: true);
+
+    /// <summary>The inventory tuning in force (<see cref="RulesContext.Inventory"/>), for the capacity base.</summary>
+    public InventoryTuning Inventory => _rules.Inventory;
 }
 
 /// <summary>

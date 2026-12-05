@@ -4,6 +4,7 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core;
@@ -184,6 +185,40 @@ public enum CommandError
     /// reaction (M1-14b plan call 1): the policy needs a roll to judge (AB 7.3), and an opportunity attack wards none.
     /// </summary>
     PolicyNeedsRoll,
+
+    // M1-15a plan call 5: W 11.1's set reasons, which Inventory.CheckSet returns. Greyed rows use doc "items".
+
+    /// <summary>An item cannot be held in that hand of a weapon set (W 11.1).</summary>
+    WrongHand,
+
+    /// <summary>The other hand of the weapon set is in the way: a two-hander's off hand, or an off-hand weapon without a light main (W 11.1).</summary>
+    HandBlocked,
+
+    // M1-15a plan call 6: the party view's refusals (ITEMS 7.3). Greyed rows use doc "items".
+
+    /// <summary>No item instance has the id the command names.</summary>
+    UnknownItem,
+
+    /// <summary>Not allowed during combat (ITEMS 7.1; owner ruling 5). <see cref="NotInCombat"/> is its opposite.</summary>
+    InCombat,
+
+    /// <summary>Armour goes on or comes off only at a rest (ITEMS 5.2, 7.1; owner ruling 6).</summary>
+    RestOnly,
+
+    /// <summary>An item that is not beltable would land on a belt (ITEMS 5.2).</summary>
+    NotBeltable,
+
+    /// <summary>The belt slot is beyond the unit's belt capacity (ITEMS 5.4).</summary>
+    BeltFull,
+
+    /// <summary>The pack has no room for what would enter it (ITEMS 5.4: the cap is hard).</summary>
+    PackFull,
+
+    /// <summary>The receiving pack or belt is over its capacity and takes nothing until it is back under (ITEMS 5.4).</summary>
+    OverCapacity,
+
+    /// <summary>The place is taken. Reserved for M2's worn items (ITEMS 7.3); nothing returns it in M1-15a.</summary>
+    LocationOccupied,
 }
 
 /// <summary>
@@ -280,6 +315,7 @@ public static class Engine
             EndTurnCommand end => ApplyEndTurn(state, end, rules),
             UseAbilityCommand use => ApplyUseAbility(state, use, rules),
             SetReactionPolicyCommand policy => ApplySetReactionPolicy(state, policy, rules),
+            MoveItemCommand moveItem => PartyView.Apply(state, moveItem, rules),
             AnswerDecisionCommand answer => ApplyAnswer(state, answer, rules),
             _ => throw new NotSupportedException($"Unsupported command type {command.GetType().Name}."),
         };
