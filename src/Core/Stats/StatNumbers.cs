@@ -11,9 +11,15 @@ namespace Dungeon.Core.Stats;
 /// </summary>
 public static class StatNumbers
 {
+    /// <summary>The pack-capacity number's id (ITEMS 5.4): pack capacity in slots.</summary>
+    public const string PackSlotsId = "packSlots";
+
     private const string Proficiency = "proficiency";
 
-    /// <summary>The rows: six abilities, proficiency, three saves, ability difficulty, nine skills, two passives, AC, initiative, attack, Medicine rest bonus, max HP, Recovery.</summary>
+    /// <summary>
+    /// The rows: six abilities, proficiency, three saves, ability difficulty, nine skills, two passives, AC, initiative,
+    /// attack, Medicine rest bonus, max HP, Recovery, pack slots.
+    /// </summary>
     public static ImmutableArray<DerivedNumber> Rows { get; } = BuildRows();
 
     /// <summary>The roll targets: <c>saveRoll</c>, one per save, <c>skillCheck</c>, one per skill.</summary>
@@ -98,6 +104,16 @@ public static class StatNumbers
                 + a.Number(StatIds.Number(Ability.Constitution)),
             null,
             1));
+
+        // ITEMS 5.4 (M1-15a plan call 5; SM 6's capacity row): max(packMin, packBase + Strength excluding conditions).
+        // Equipped capacity grants (M2) are gear-kind adds on this number.
+        rows.Add(new DerivedNumber(
+            PackSlotsId,
+            NumberRule.Stack,
+            a => Math.Max(
+                a.Inventory.PackMin,
+                checked(a.Inventory.PackBase + a.NumberExcludingConditions(StatIds.Number(Ability.Strength)))),
+            null));
         return rows.ToImmutable();
     }
 

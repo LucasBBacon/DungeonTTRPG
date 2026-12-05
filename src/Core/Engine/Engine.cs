@@ -184,6 +184,14 @@ public enum CommandError
     /// reaction (M1-14b plan call 1): the policy needs a roll to judge (AB 7.3), and an opportunity attack wards none.
     /// </summary>
     PolicyNeedsRoll,
+
+    // M1-15a plan call 5: W 11.1's set reasons, which Inventory.CheckSet returns. Greyed rows use doc "items".
+
+    /// <summary>An item cannot be held in that hand of a weapon set (W 11.1).</summary>
+    WrongHand,
+
+    /// <summary>The other hand of the weapon set is in the way: a two-hander's off hand, or an off-hand weapon without a light main (W 11.1).</summary>
+    HandBlocked,
 }
 
 /// <summary>

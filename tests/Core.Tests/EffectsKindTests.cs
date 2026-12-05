@@ -235,7 +235,7 @@ public class EffectsKindTests
                 "speed", "strength", "dexterity", "constitution", "intelligence", "wisdom", "presence", "proficiency",
                 "fortitude", "reflex", "will", "abilityDifficulty", "athletics", "acrobatics", "stealth", "mechanics",
                 "perception", "intimidation", "leadership", "medicine", "lore", "passivePerception", "passiveStealth",
-                "armourClass", "initiative", "attack", "medicineRestBonus", "maxHp", "recovery",
+                "armourClass", "initiative", "attack", "medicineRestBonus", "maxHp", "recovery", "packSlots",
             ],
             DerivedNumbers.Core.Select(n => n.Id).ToArray());
         Assert.All(

@@ -41,6 +41,8 @@
     {"id": "AlreadyHidden", "doc": "ab"},
     {"id": "AlreadyRallied", "doc": "ab"},
     {"id": "NothingToCure", "doc": "ab"},
-    {"id": "PolicyNeedsRoll", "doc": "ab"}
+    {"id": "PolicyNeedsRoll", "doc": "ab"},
+    {"id": "WrongHand", "doc": "items"},
+    {"id": "HandBlocked", "doc": "items"}
   ]
 }

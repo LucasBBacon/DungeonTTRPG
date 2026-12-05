@@ -36,8 +36,19 @@ public static class Effects
     public static long Number(RulesContext rules, GameState s, UnitId unit, string numberId) =>
         Fold(rules, s, unit, numberId, ImmutableArray<string>.Empty);
 
-    // Number, with the ids of the numbers whose bases are being computed, outermost first, to catch a cycle.
-    internal static long Fold(RulesContext rules, GameState s, UnitId unit, string numberId, ImmutableArray<string> path)
+    /// <summary>
+    /// <see cref="Number"/> with every modifier of a <see cref="EffectSourceKind.Condition"/>-kind definition left out of
+    /// this number's fold (M1-15a plan call 5; ITEMS 5.4: "Capacity reads Strength excluding conditions. Gear, level and
+    /// offers count; a condition does not."). Only this number's own modifiers are filtered: a base that reads another
+    /// number through <see cref="NumberBaseArgs.Number"/> reads it with its conditions. Throws as <see cref="Number"/>.
+    /// </summary>
+    public static long NumberExcludingConditions(RulesContext rules, GameState s, UnitId unit, string numberId) =>
+        Fold(rules, s, unit, numberId, ImmutableArray<string>.Empty, skipConditions: true);
+
+    // Number, with the ids of the numbers whose bases are being computed, outermost first, to catch a cycle; with
+    // skipConditions, every condition-kind definition's modifiers are left out of this fold.
+    internal static long Fold(
+        RulesContext rules, GameState s, UnitId unit, string numberId, ImmutableArray<string> path, bool skipConditions = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -60,6 +71,11 @@ public static class Effects
         bool zero = false;
         foreach (var (definition, _) in Held(rules, s, unit))
         {
+            if (skipConditions && definition.Kind == EffectSourceKind.Condition)
+            {
+                continue;
+            }
+
             foreach (var m in definition.Modifiers)
             {
                 if (!string.Equals(m.Target, numberId, StringComparison.Ordinal))
