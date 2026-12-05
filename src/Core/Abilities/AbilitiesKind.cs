@@ -104,7 +104,7 @@ public sealed class AbilitiesKind : ContentKind
         if (s.StartsWith("move:", StringComparison.Ordinal))
         {
             string digits = s.Substring("move:".Length);
-            if (Digits(digits, maxLength: 4) is int n && n >= 1)
+            if (ContentJson.Digits(digits, maxLength: 4) is int n && n >= 1)
             {
                 return new AbilityCost(CostKind.Move, n);
             }
@@ -263,7 +263,7 @@ public sealed class AbilitiesKind : ContentKind
             int sides = 0;
             if (d.Dice is not null)
             {
-                (dice, sides) = Dice(file, Member(at, "dice"), d.Dice);
+                (dice, sides) = ContentJson.Dice(file, Member(at, "dice"), d.Dice);
             }
 
             result.Add(new DamagePart(type, dice, sides, d.Flat ?? 0));
@@ -277,20 +277,6 @@ public sealed class AbilitiesKind : ContentKind
         }
 
         return parts;
-    }
-
-    // "NdS": two whole numbers of at least 1 around a lower-case d.
-    private static (int Dice, int Sides) Dice(ContentFile file, string field, string text)
-    {
-        string s = RuleString(file, field, text);
-        int d = s.IndexOf('d', StringComparison.Ordinal);
-        if (d > 0 && Digits(s.Substring(0, d), maxLength: 4) is int dice && dice >= 1
-            && Digits(s.Substring(d + 1), maxLength: 4) is int sides && sides >= 1)
-        {
-            return (dice, sides);
-        }
-
-        throw Fail(file, field, $"\"{s}\" is not dice; write NdS, such as \"2d6\", with N and S whole numbers of at least 1.");
     }
 
     private static ImmutableArray<AbilityEffect> Effects(ContentFile file, string field, EffectDto?[]? items)
@@ -390,28 +376,6 @@ public sealed class AbilitiesKind : ContentKind
 
     private static int AtLeast(ContentFile file, string field, int value, int min) =>
         value >= min ? value : throw Fail(file, field, $"the value is at least {min}.");
-
-    // A whole number written in ASCII digits only, or null.
-    private static int? Digits(string s, int maxLength)
-    {
-        if (s.Length == 0 || s.Length > maxLength)
-        {
-            return null;
-        }
-
-        int n = 0;
-        foreach (char c in s)
-        {
-            if (c is < '0' or > '9')
-            {
-                return null;
-            }
-
-            n = n * 10 + (c - '0');
-        }
-
-        return n;
-    }
 
     private static ContentLoadException Fail(ContentFile file, string field, string problem) => new(file.Name, field, problem);
 

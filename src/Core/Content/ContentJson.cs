@@ -97,6 +97,25 @@ internal static class ContentJson
         return n;
     }
 
+    /// <summary>
+    /// Dice written <c>NdS</c>: two whole numbers of at least 1 (at most 4 digits each) around a lower-case <c>d</c>, such as
+    /// <c>"2d6"</c>. The one dice parser of the content kinds: abilities read damage dice with it, and weapon and improvised
+    /// dice read it and then refuse other sides than 4, 6, 8, 10 and 12.
+    /// </summary>
+    internal static (int Dice, int Sides) Dice(ContentFile file, string field, string? text)
+    {
+        string s = RuleString(file, field, text);
+        int d = s.IndexOf('d', StringComparison.Ordinal);
+        if (d > 0 && Digits(s.Substring(0, d), maxLength: 4) is int dice && dice >= 1
+            && Digits(s.Substring(d + 1), maxLength: 4) is int sides && sides >= 1)
+        {
+            return (dice, sides);
+        }
+
+        throw new ContentLoadException(
+            file.Name, field, $"\"{s}\" is not dice; write NdS, such as \"2d6\", with N and S whole numbers of at least 1.");
+    }
+
     /// <summary>A required value.</summary>
     public static T Need<T>(ContentFile file, string field, T? value)
         where T : struct =>
