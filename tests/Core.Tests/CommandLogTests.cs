@@ -1,0 +1,155 @@
+using System.Collections.Immutable;
+using Dungeon.Core.Items;
+using Xunit;
+
+namespace Dungeon.Core.Tests;
+
+/// <summary>
+/// The command log's <c>moveItem</c> line (M1-15a Task 6, plan call 6): its fields, written only for a moveItem, with
+/// <c>set</c>, <c>hand</c> and <c>index</c> written exactly when they differ from A, Main and 0.
+/// </summary>
+public class CommandLogTests
+{
+    private static readonly UnitId Hero = new(1);
+    private static readonly UnitId Ally = new(2);
+
+    private static string Log(string command) => "{\"version\":14,\"seed\":7,\"commands\":[" + command + "]}";
+
+    [Fact]
+    public void A_moveItem_command_round_trips()
+    {
+        Command[] commands =
+        [
+            new MoveItemCommand(1, new ItemPlace(PlaceKind.WeaponSet, Hero)),
+            new MoveItemCommand(2, new ItemPlace(PlaceKind.WeaponSet, Ally, WeaponSetId.B, Hand.Off)),
+            new MoveItemCommand(3, new ItemPlace(PlaceKind.Armour, Hero)),
+            new MoveItemCommand(4, new ItemPlace(PlaceKind.Belt, Hero)),
+            new MoveItemCommand(5, new ItemPlace(PlaceKind.Belt, Ally, Index: 2)),
+            new MoveItemCommand(6, new ItemPlace(PlaceKind.Pack, Hero)),
+
+            // A field the kind does not read is still written when set; the engine refuses it, not the log.
+            new MoveItemCommand(7, new ItemPlace(PlaceKind.Pack, Hero, WeaponSetId.B, Hand.Off, 3)),
+        ];
+        var log = new CommandLog(7, [.. commands]);
+
+        string json = log.Save();
+
+        Assert.Contains("{\"type\":\"moveItem\",\"item\":1,\"place\":\"weaponSet\",\"owner\":1}", json);
+        Assert.Contains("{\"type\":\"moveItem\",\"item\":2,\"place\":\"weaponSet\",\"owner\":2,\"set\":\"B\",\"hand\":\"Off\"}", json);
+        Assert.Contains("{\"type\":\"moveItem\",\"item\":3,\"place\":\"armour\",\"owner\":1}", json);
+        Assert.Contains("{\"type\":\"moveItem\",\"item\":4,\"place\":\"belt\",\"owner\":1}", json);
+        Assert.Contains("{\"type\":\"moveItem\",\"item\":5,\"place\":\"belt\",\"owner\":2,\"index\":2}", json);
+        Assert.Contains("{\"type\":\"moveItem\",\"item\":6,\"place\":\"pack\",\"owner\":1}", json);
+        Assert.Contains("{\"type\":\"moveItem\",\"item\":7,\"place\":\"pack\",\"owner\":1,\"set\":\"B\",\"hand\":\"Off\",\"index\":3}", json);
+
+        var loaded = CommandLog.Load(json);
+        Assert.Equal(commands, loaded.Commands.ToArray());
+        Assert.Equal(json, loaded.Save());
+    }
+
+    [Fact]
+    public void A_moveItem_with_an_undefined_enum_is_not_saved()
+    {
+        Assert.Throws<InvalidOperationException>(
+            () => new CommandLog(7, [new MoveItemCommand(1, new ItemPlace((PlaceKind)9, Hero))]).Save());
+        Assert.Throws<InvalidOperationException>(
+            () => new CommandLog(7, [new MoveItemCommand(1, new ItemPlace(PlaceKind.WeaponSet, Hero, (WeaponSetId)9))]).Save());
+        Assert.Throws<InvalidOperationException>(
+            () => new CommandLog(7, [new MoveItemCommand(1, new ItemPlace(PlaceKind.WeaponSet, Hero, Hand: (Hand)9))]).Save());
+    }
+
+    [Theory]
+    [InlineData("{\"type\":\"moveItem\",\"place\":\"pack\",\"owner\":1}")]
+    [InlineData("{\"type\":\"moveItem\",\"item\":1,\"owner\":1}")]
+    [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\"}")]
+    [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"partyKeys\",\"owner\":1}")]
+    [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"Pack\",\"owner\":1}")]
+    [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"weaponSet\",\"owner\":1,\"set\":\"C\"}")]
+    [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"weaponSet\",\"owner\":1,\"hand\":\"Left\"}")]
+    public void A_moveItem_missing_or_misspelling_a_field_is_refused(string command) =>
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(command)));
+
+    [Theory]
+    [InlineData("\"item\":1")]
+    [InlineData("\"place\":\"pack\"")]
+    [InlineData("\"owner\":1")]
+    [InlineData("\"set\":\"B\"")]
+    [InlineData("\"hand\":\"Off\"")]
+    [InlineData("\"index\":1")]
+    public void MoveItem_fields_on_another_command_are_refused(string field)
+    {
+        foreach (var command in new[]
+        {
+            "{\"type\":\"move\",\"unit\":1,\"dir\":\"E\"," + field + "}",
+            "{\"type\":\"answer\",\"decision\":1,\"option\":0," + field + "}",
+            "{\"type\":\"endTurn\",\"unit\":1," + field + "}",
+            "{\"type\":\"stand\",\"unit\":1," + field + "}",
+            "{\"type\":\"release\",\"unit\":1," + field + "}",
+            "{\"type\":\"escape\",\"unit\":1,\"skill\":\"Athletics\"," + field + "}",
+            "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"a.x\",\"self\":true," + field + "}",
+            "{\"type\":\"setReactionPolicy\",\"unit\":1,\"ability\":\"a.x\",\"mode\":\"Always\"," + field + "}",
+        })
+        {
+            // The line itself loads without the field.
+            CommandLog.Load(Log(command.Replace("," + field, "", StringComparison.Ordinal)));
+            Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(command)));
+        }
+    }
+
+    [Theory]
+    [InlineData("\"unit\":1")]
+    [InlineData("\"dir\":\"E\"")]
+    [InlineData("\"decision\":1")]
+    [InlineData("\"option\":0")]
+    [InlineData("\"ability\":\"a.x\"")]
+    [InlineData("\"targets\":[1]")]
+    [InlineData("\"point\":{\"x\":1,\"y\":1}")]
+    [InlineData("\"mode\":\"Always\"")]
+    [InlineData("\"drag\":true")]
+    [InlineData("\"self\":true")]
+    [InlineData("\"skill\":\"Athletics\"")]
+    public void Another_commands_fields_on_moveItem_are_refused(string field)
+    {
+        // The line itself loads without the field.
+        CommandLog.Load(Log("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1}"));
+
+        Assert.Throws<SnapshotFormatException>(
+            () => CommandLog.Load(Log("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1," + field + "}")));
+    }
+
+    [Fact]
+    public void A_moveItem_replays_to_the_same_digest()
+    {
+        var rules = ItemFixtures.Rules();
+        var start = ItemFixtures.Seed(
+            rules,
+            GameState.Create(GridMap.Parse(".."), [Fixtures.U(1, 0, 0), Fixtures.U(2, 1, 0)], 7),
+            (ItemFixtures.Longsword, new PackSlot(Hero, 0), 1),
+            (ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 2),
+            (ItemFixtures.HealingPotion, new PackSlot(Hero, 1), 3),
+            (ItemFixtures.Dagger, new WeaponSetSlot(Hero, WeaponSetId.A, Hand.Main), 1)).State;
+        Command[] commands =
+        [
+            new MoveItemCommand(1, new ItemPlace(PlaceKind.WeaponSet, Hero)),
+            new MoveItemCommand(3, new ItemPlace(PlaceKind.Belt, Hero)),
+            new MoveItemCommand(4, new ItemPlace(PlaceKind.Pack, Ally)),
+            new MoveItemCommand(2, new ItemPlace(PlaceKind.Belt, Ally, Index: 1)),
+            new MoveItemCommand(1, new ItemPlace(PlaceKind.WeaponSet, Ally, WeaponSetId.B)),
+        ];
+
+        var live = start;
+        foreach (var command in commands)
+        {
+            var r = Engine.Apply(live, command, rules);
+            Assert.True(r.Ok, $"{command} was refused with {r.Error}.");
+            live = r.State;
+        }
+
+        var loaded = CommandLog.Load(new CommandLog(7, [.. commands]).Save());
+        var replayed = Replay.Run(start, loaded.Commands, rules);
+
+        Assert.Equal(StateDigest.Of(live), StateDigest.Of(replayed));
+        Assert.NotEqual(StateDigest.Of(start), StateDigest.Of(replayed));
+        Assert.Equal(new WeaponSetSlot(Ally, WeaponSetId.B, Hand.Main), Inventory.Find(replayed, 1)!.Location);
+    }
+}

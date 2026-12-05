@@ -1,3 +1,5 @@
+using Dungeon.Core.Items;
+
 namespace Dungeon.Core;
 
 /// <summary>A request to change the game state. Applied by <see cref="Engine.Apply(GameState, Command)"/>.</summary>
@@ -74,3 +76,29 @@ public sealed record EscapeCommand(UnitId Unit, Stats.Skill Skill) : Command;
 /// <see cref="ConditionEndReason.Ended"/>; Grappling follows through its link.
 /// </summary>
 public sealed record ReleaseCommand(UnitId Unit) : Command;
+
+/// <summary>The kind of place a <see cref="MoveItemCommand"/> sends an item to (M1-15a plan call 6).</summary>
+public enum PlaceKind { WeaponSet, Armour, Belt, Pack }
+
+/// <summary>
+/// Where a <see cref="MoveItemCommand"/> sends an item: a place of kind <see cref="Kind"/> held by <see cref="Owner"/>.
+/// <see cref="Set"/> and <see cref="Hand"/> are read only for <see cref="PlaceKind.WeaponSet"/>, and <see cref="Index"/>
+/// (the belt slot) only for <see cref="PlaceKind.Belt"/>; a pack place takes the next pack index itself. A non-default
+/// value in a field the kind does not read is refused <see cref="CommandError.InvalidTarget"/>.
+/// </summary>
+public readonly record struct ItemPlace(PlaceKind Kind, UnitId Owner, WeaponSetId Set = WeaponSetId.A, Hand Hand = Hand.Main, int Index = 0);
+
+/// <summary>
+/// The out-of-combat party view moves item <see cref="Item"/> to <see cref="To"/> (M1-15a plan call 6; ITEMS 7.1, 18.1
+/// row 19): any party unit's item to any party unit's place. It has no actor and takes no tick: <c>Tick</c>,
+/// <c>Phase</c>, <c>Step</c> and <c>NextEventSeq</c> are unchanged and no stream is drawn. Into a pack, a stack first
+/// fills matching stacks there and any remainder takes the next pack index if it fits; into a one-slot place it moves,
+/// merges into a matching belt stack with room, or exchanges with the occupant. Refused, in order, with
+/// <see cref="CommandError.UnknownItem"/>, <see cref="CommandError.UnknownUnit"/>, <see cref="CommandError.InCombat"/>,
+/// <see cref="CommandError.InvalidTarget"/>, <see cref="CommandError.RestOnly"/>, then the legality reasons
+/// (<see cref="CommandError.NotBeltable"/>, <see cref="CommandError.WrongHand"/>, <see cref="CommandError.HandBlocked"/>)
+/// and the room reasons (<see cref="CommandError.OverCapacity"/>, <see cref="CommandError.BeltFull"/>,
+/// <see cref="CommandError.PackFull"/>). An undefined <see cref="PlaceKind"/>, set or hand is a programming error and
+/// <see cref="Engine.Apply(GameState, Command)"/> throws <see cref="System.ArgumentOutOfRangeException"/>.
+/// </summary>
+public sealed record MoveItemCommand(int Item, ItemPlace To) : Command;
