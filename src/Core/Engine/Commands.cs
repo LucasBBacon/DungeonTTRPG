@@ -113,3 +113,22 @@ public sealed record MoveItemCommand(int Item, ItemPlace To) : Command;
 /// action (<see cref="CommandError.BonusActionDenied"/>) and once it is spent (<see cref="CommandError.NoBonusActionLeft"/>).
 /// </summary>
 public sealed record SwapWeaponSetsCommand(UnitId Unit) : Command;
+
+/// <summary>
+/// <see cref="ItemPlace.Owner"/> retrieves item <see cref="Item"/> from its own pack to its belt or to its empty spare
+/// weapon set (M1-15b plan call 5; ITEMS 7.1, 7.2): <see cref="To"/> names a belt slot (<see cref="ItemPlace.Index"/>) or
+/// the spare set and a hand, read as <see cref="MoveItemCommand"/>'s place is. Onto a belt slot holding a matching stack
+/// with room it merges as many doses as fit and leaves the rest in the pack; otherwise the item moves whole. Retrieve
+/// never exchanges. In combat it spends the action (<c>packInCombat: action</c>); out of combat it is free. Neither takes
+/// a tick. Refused, in order: <see cref="CommandError.UnknownItem"/>; <see cref="CommandError.UnknownUnit"/> (the owner);
+/// <see cref="CommandError.InvalidTarget"/> (the owner is not of the party, the item is not in its pack, the place is
+/// not a belt or weapon set, a field the kind does not read is set, the belt index is negative, the set is not the spare
+/// or the spare is not empty); <see cref="CommandError.InCombat"/> for a failsafe (a talisman) in combat; in combat only,
+/// <see cref="CommandError.NotYourTurn"/>, <see cref="CommandError.ActionDenied"/> and
+/// <see cref="CommandError.NoActionLeft"/>; <see cref="CommandError.NotBeltable"/>; <see cref="CommandError.WrongHand"/>
+/// and <see cref="CommandError.HandBlocked"/>; then, for a belt, <see cref="CommandError.OverCapacity"/> and
+/// <see cref="CommandError.BeltFull"/> (an index past capacity, or a slot no dose can enter). An undefined
+/// <see cref="PlaceKind"/>, set or hand is a programming error and <see cref="Engine.Apply(GameState, Command)"/> throws
+/// <see cref="System.ArgumentOutOfRangeException"/>.
+/// </summary>
+public sealed record RetrieveCommand(int Item, ItemPlace To) : Command;

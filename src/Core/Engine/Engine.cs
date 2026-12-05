@@ -317,6 +317,7 @@ public static class Engine
             SetReactionPolicyCommand policy => ApplySetReactionPolicy(state, policy, rules),
             MoveItemCommand moveItem => PartyView.Apply(state, moveItem, rules),
             SwapWeaponSetsCommand swap => CombatItems.Swap(state, swap, rules),
+            RetrieveCommand retrieve => CombatItems.Retrieve(state, retrieve, rules),
             AnswerDecisionCommand answer => ApplyAnswer(state, answer, rules),
             _ => throw new NotSupportedException($"Unsupported command type {command.GetType().Name}."),
         };

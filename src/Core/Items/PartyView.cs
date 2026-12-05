@@ -184,7 +184,8 @@ internal static class PartyView
         return CommandError.None;
     }
 
-    private static CommandError CheckSet(
+    // W 11.1 on the final contents of unit's weapon set: shared with Retrieve (M1-15b plan call 5).
+    internal static CommandError CheckSet(
         GameState s, RulesContext rules, ItemInstance item, ItemLocation? dest, ItemInstance? exchanged, UnitId unit, WeaponSetId set)
     {
         var main = FinalAt(s, item, dest, exchanged, new WeaponSetSlot(unit, set, Hand.Main));
@@ -259,8 +260,8 @@ internal static class PartyView
     }
 
     // A stack that item's doses may merge into (ITEMS 12.8): stackable, the same record and stored stackMax, and the merge
-    // row of the transition table allows the two kinds of place.
-    private static bool Matches(GameState s, ItemDefinition record, ItemInstance item, ItemInstance stack) =>
+    // row of the transition table allows the two kinds of place. Shared with Retrieve (M1-15b plan call 5).
+    internal static bool Matches(GameState s, ItemDefinition record, ItemInstance item, ItemInstance stack) =>
         ItemRules.Stackable(record)
         && string.Equals(stack.Record, item.Record, StringComparison.Ordinal)
         && stack.StackMax == item.StackMax
