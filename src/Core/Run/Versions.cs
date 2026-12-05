@@ -17,10 +17,11 @@ public static class GenVersion
 public static class RulesVersion
 {
     /// <summary>
-    /// The rules version this build implements. Version 11 (M1-15b): the weapon-set swap. Version 10 (M1-15a): item
-    /// instances and the out-of-combat party view's MoveItem command. Version 9 (M1-14b): threatened zones and automatic opportunity attacks
-    /// on a unit's own step; Disengage. Version 8 (M1-14a): universal and skill actions: self targets, skill
-    /// contests, the attack cost, Escape and Release. Version 7 (M1-13b): per-step movement cost and granted movement; Stand;
+    /// The rules version this build implements. Version 11 (M1-15b): the weapon-set swap and Retrieve, in and out of
+    /// combat, and PickUp in combat; a dying non-hero drops everything it holds to the ground. Version 10 (M1-15a):
+    /// item instances and the out-of-combat party view's MoveItem command. Version 9 (M1-14b): threatened zones and
+    /// automatic opportunity attacks on a unit's own step; Disengage. Version 8 (M1-14a): universal and skill actions:
+    /// self targets, skill contests, the attack cost, Escape and Release. Version 7 (M1-13b): per-step movement cost and granted movement; Stand;
     /// forced movement, collisions and drags. Version 6 (M1-13a): M1 conditions as content; flags for incapacitation
     /// and denials; the capped tick batch; the Surprised grant. Version 5 (M1-12b): conditions go through the CO 9.2 pipeline; condition
     /// events raise rule events; event-driven ends. Version 4 (M1-12a): suspended uses hold their events; the condition clock

@@ -176,6 +176,7 @@ here.
 | ~~D-22~~ | ~~The first content with a half-on-success save~~ | **Resolved 2026-11-28 (client): halve each part before the ladder (DH 20.3 step 2), round down, minimum of 1; effects failure only unless marked; riders kept (AB 9.2).** The ruling covers traps, locks, hazards, Keg `reflexHalf` (ROOM 11.1) and death bursts, not only abilities. M1-11 refuses `half` at load until the D-22 step; built by M2-03 with D-23 as one refactor (**lead's call**). See the [rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1. | AB 14.1; DH 20.3 |
 | ~~D-23~~ | ~~M1-35~~ | **Resolved 2026-11-28 (client): M1 keeps `NotInCombat`; from the D-23 wave, the keyed `checks` set `h:roll` (SV 4.3).** Drawing `combat` out of combat would break V19t `ExplorationCombatIsolation` (SV 1002), so M1-11's `NotInCombat` refusal stays and flat-damage abilities still work (M1-11 plan call 5). The ruling also covers trap damage dice, rider saves, concentration checks and item-use checks. M1-35 is unblocked (its Depends-on never listed D-23). See the [rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2. | SV 4.3, V19t; AB 6.8; DH 10.4 |
 | ~~D-24~~ | ~~M1-14b~~ | **Resolved 2026-12-04 (owner; was M1-13a owner question O4): while its source is in sight, a Frightened mover provokes no opportunity attack from anyone.** O4 asked whether Frightened's "no opportunity attacks" means the Frightened unit makes none; the ruling is the exemption above. Built in M1-14b with opportunity attacks (`Conditions.FearExempt`, read by `Queries.Provokers`); see the [M1-14b notes](#m1-14b-notes-for-owners). | CO 18.1; W 8 |
+| D-25 | M1-33 | No step builds the party's flee. M1-33 delivers flee piles and ITEMS 7.1 sends claimed items to the flee pile when the party flees, but M1 has no flee command (`CombatEndReason` has only `Win`). Which step builds flee, and does M1 ship it? Until then the claimed→pile row of ITEMS 18.1 and the flee clause of ITEMS 19.2 are unbuilt (raised by M1-15b; see the [M1-15b notes](#m1-15b-notes-for-owners)). | ITEMS 7.1, 9, 18.1, 19.2 |
 | D-30 | M3-06 | How many class and aspect unlocks ship in M3. | CL 9.4 |
 | D-40 | M4-02 | Multiclass model: (a) level split or (b) cross-training card. | CL 7.7 |
 
@@ -648,6 +649,162 @@ Owner rulings of 2026-12-05, plan calls and calls made while building, for the o
   14 (`items`, `nextItemId`, `coin` and `activeSet`). The content hashes were regenerated with the three item files,
   the item strings and the greyed rows.
 
+### M1-15b notes for owners
+
+Owner rulings of 2026-12-05, plan calls and calls made while building, for the owners to read; the plan is
+`docs/superpowers/plans/2026-12-05-m1-15b-combat-items.md`. Rules version 11, save version 15. ITEMS 7.1, 7.2, 7.3,
+18.1, 18.3 and 19.2 and consumables 14.5 are amended, each change marked **(M1-15b, owner 2026-12-05)** or **(M1-15b
+plan call N)**.
+
+- Ruling 1: the fight id is a counter, `GameState.FightCount`. It starts at 0 and `Turns.BeginCombat` raises it by 1
+  (it draws nothing); while `Combat` is set, the current fight's id is `FightCount`. `CombatState` is unchanged.
+- Ruling 2: the fold tracks combat across a stream. `InventoryFold.ApplyAll` seeds an in-combat flag from the state,
+  sets it on `CombatStarted`, clears it on `CombatEnded`, and passes it to each item event's transition check. No
+  event's shape changed for this. `InventoryFold.Apply(state, event)` still reads `state.CombatActive`.
+- Ruling 3: a party unit other than the hero that dies drops everything it holds, claimed items included, to the
+  ground with `ItemDropped{death}`, just as a monster does. ITEMS 18.1 gains the death rows from the party places
+  (weapon sets, armour, belt, pack, claimed) to `ground`; flagged for the ITEMS owner.
+- Ruling 4: a mid-fight pickup puts only weapons in the spare set (the literal ITEMS 7.1). Shields, foci, armour,
+  non-beltable consumables and anything else are claimed. **Contradiction for the AB and ENM owners:** AB 7.2
+  (AB:496) and ENM 15.8 (ENM:2991) send any pickup to "an empty spare set". ITEMS owns the row; ITEMS 7.1 records the
+  contradiction.
+- Ruling 5: pickup and Retrieve top up matching belt stacks (ITEMS 6.2, 7.1), with new in-combat merge rows in ITEMS
+  18.1. A partial Retrieve still costs the action; a Retrieve that would move no dose is refused `BeltFull`.
+- Ruling 6: Retrieve out of combat is free. `RetrieveCommand(Item, ItemPlace To)` names its destination as
+  `MoveItemCommand` does (a belt index, or the spare set and a hand) and shares the party view's placement checks
+  (`PartyView.Matches`, `PartyView.CheckSet`).
+- Ruling 7: `HardRequirement` is a `CommandError` with a greyed row and string, returned by nothing (the
+  `LocationOccupied` precedent). `StrengthThreshold` is a greyed row and string only, with no `CommandError` member: it
+  is a warning (AR 16.3, W 10.1), and M1-16 builds the warning query.
+- Ruling 8: a holder drops on death whenever it dies; out of combat the ground item's fight id is 0. The drop square
+  is the holder's square if it is passable, else the nearest passable square by grid distance, then by the direction
+  order N, NE, E, SE, S, SW, W, NW, then by square index (ENM 15.6). In M1 "safe" means passable (in bounds and not a
+  wall); M1-30 adds the hazard test.
+- Locations (plan call 1): `LocationKind` appends `Ground`, `Claimed` and `Carried`, with the records
+  `GroundSpot(Square, FightId)` (no holder), `ClaimedBy(Unit, FightId)` and `CarriedBy(Monster)`. None has slots, so
+  any number of items share a square or a holder. `GameState.CheckItems` now takes the map and the fight count and
+  refuses a ground square out of bounds or on a wall, a ground fight id outside `0..fightCount`, a claimed fight id
+  outside `1..fightCount`, a carried holder that is not an existing enemy, any other held kind whose holder is not an
+  existing party unit, and a negative fight count. `Inventory.InPartyPlace` (moved from `PartyView`) is true only for
+  weapon sets, armour, belt and pack, so `MoveItemCommand` on a ground, claimed or carried item is `InvalidTarget` and
+  never throws. `Inventory.IsSpareEmpty` is ITEMS 5.2's "empty only when both hands are empty".
+- **Known gap (plan call 1): no load check ties `Combat != null` to `FightCount ≥ 1`.** About 80 existing tests build a
+  fight by hand with `FightCount` 0 and hold no claimed or ground items; core code never clamps or defaults a fight id.
+  A hand-made save with a fight on and `fightCount` 0 loads, and a pickup claim in it would write fight id 0, which
+  the next load refuses. No save the engine writes reaches it (`Turns.BeginCombat` raises the count, and the 15b tests
+  use `ItemFixtures.Fight`, which does too). Closing it means migrating those tests to `ItemFixtures.Fight`.
+- The transition table (plan call 2) is now rows of (from kinds, to kinds, phase, event), with the new events
+  `Dropped` and `Claimed`: in combat, pack to belt or weapon set (`Moved`) and pack to belt (`Merged`) for Retrieve;
+  ground to belt or weapon set (`Moved`), ground to belt (`Merged`) and ground to claimed (`Claimed`) for pickup; in any
+  phase, carried, weapon set, armour, belt, pack and claimed to ground (`Dropped`) for the death drop. Every other
+  combination is forbidden, and `PartyKeys` is in no row. Armour leaves its slot only by a death drop.
+- **The set swap** (plan call 4): `SwapWeaponSetsCommand(Unit)`. Refusals, in order and at no cost: `UnknownUnit`,
+  `InvalidTarget` (not a party unit), then in combat only `NotYourTurn`, the bonus-action denial of a held condition
+  (`BonusActionDenied`) and `NoBonusActionLeft`. It emits `WeaponSetsSwapped{unit}`, which the fold applies by
+  flipping `Unit.ActiveSet` (ruling 2 of M1-15a widened to `ActiveSet`). In combat it spends the bonus action (the
+  handler writes the budget, as `ApplyStand` does; no cost event); out of combat it is free. Swapping to an empty set
+  is allowed.
+- **Retrieve** (plan call 5): `RetrieveCommand(Item, ItemPlace To)`, from `To.Owner`'s pack to its belt or its spare
+  set. Refusals, in order and at no cost: `UnknownItem`; `UnknownUnit` (the owner); `InvalidTarget` (the owner is not a
+  party unit, the item is not in the owner's pack, the place is not a belt or weapon set, a field the kind does not
+  read is non-default, the belt index is negative, the set is not the spare, or the spare set is not empty: Retrieve
+  never exchanges, and `LocationOccupied` stays reserved); **the failsafe check**: in combat, a failsafe (category
+  `talisman`) is refused `InCombat`, before the turn checks, because ITEMS 7.1, AB 7.2 and consumables 14.5 all say
+  it is never retrieved in combat; then in combat only `NotYourTurn`, the action denial (`ActionDenied`) and
+  `NoActionLeft`; `NotBeltable`; `WrongHand` or `HandBlocked` on the spare set's final contents; then, for a belt only,
+  `OverCapacity` (the belt is over before the command) and `BeltFull` (an index at or past the capacity, or a slot
+  holding a non-matching item or a matching stack with no room). Cost: the action in combat (`packInCombat: action`),
+  free out of combat. **Retrieve merges only into the named slot:** a belt slot holding a matching stack takes
+  `ItemMerged` of as many doses as it has room for, and the remainder stays in the pack, even when another belt slot
+  holds a matching stack with room. This is the party view's one-slot rule (M1-15a); ITEMS 6.2's "fill matching stacks
+  first, lowest index first" applies to pickup's automatic destination. Otherwise the item moves whole with
+  `ItemMoved`.
+- **Pickup** (plan call 6): `PickUpCommand(Unit, Item)`, in combat only, for party units only (ENM:2901). Refusals, in
+  order and at no cost: `UnknownItem`, `UnknownUnit`, `NotInCombat` (ITEMS 7.1's "n/a" out of combat), `NotYourTurn`,
+  `InvalidTarget` (not a party unit, the item is not on the ground, or it is a key: keys are M1-30's and D-06's),
+  `NotAdjacent` (Chebyshev distance over 1, with no line-of-sight test) and `NoFreeInteraction`. Cost: the turn's free
+  interaction. It never refuses for room or requirements (ITEMS 7.1, 12.9). Destination, automatic: a beltable item
+  first fills the unit's matching belt stacks (lowest index, then id; `ItemMerged`), then any remainder takes the
+  lowest free belt index below the capacity unless the belt is over capacity (`ItemMoved`); a weapon takes the empty
+  spare set's main hand (`ItemMoved`); whatever is still on the ground is claimed whole (`ItemClaimed` to
+  `claimed(unit, FightCount)`), so no `ItemSplit` is needed. Ground items from an earlier fight, fight id 0 included,
+  can be picked up.
+- **Wording amendment for the ITEMS owner (plan call 6):** ITEMS 7.1's "A consumable goes to a free belt slot or a
+  matching stack" now reads "A beltable item": any consumable but a remedy, and every scroll, wand and talisman
+  (`ItemRules` rule 4). ITEMS 5.2 makes the belt the only in-combat place for all four, so the beltable scroll, wand
+  and talisman are read as consumables here; a remedy is claimed.
+- **Owner question for the ITEMS owner (controller ruling while building, Task 6):** on a belt that is over capacity,
+  pickup still merges doses into matching stacks; only the free-slot placement is skipped. Belt capacity counts
+  stacks, so a merge adds none, and plan call 6 places "unless over capacity" on the free-slot step only. Retrieve, by
+  contrast, refuses `OverCapacity` outright on an over-capacity belt. Unreachable in M1, where belt capacity is fixed
+  (`min(beltSlots, beltSlotsMax)`, belt grants are M2's). Should pickup refuse to merge too? The cost of "yes" is a
+  one-line guard in `CombatItems.Destination` and a flipped test
+  (`PickUpTests.An_over_capacity_belt_still_takes_doses_into_matching_stacks`).
+- **Owner question for the conditions owner (plan call 6):** pickup has no condition-denial step.
+  `AbilityUse.Denied` returns nothing for `CostKind.Free`, and `Denies` has no free-interaction field, so in M1 an
+  Incapacitated unit (Stunned, Held, Asleep, Frozen, Petrified) or a Surprised one can still pick up on its turn
+  (`PickUpTests.A_stunned_unit_can_pick_up_in_M1` pins this and points here). Should `Denies` gain a free-interaction
+  flag, or should Incapacitated imply no free interaction? The answer also covers M2's Hand over and Take from Downed.
+- **Owner question for the ITEMS and consumables owners (found while documenting):** ITEMS 7.1 and consumables 14.5
+  forbid a failsafe only for Hand over, Take from Downed and Retrieve in combat, so a failsafe on the ground (dropped by
+  a dead ally) can be picked up to the belt in combat, although 14.5 says the phial changes place only out of combat.
+  Unreachable in M1 (no failsafe content; the phial is M2). Should pickup refuse a failsafe in combat?
+- **The holder-death drop** (plan call 7): in `Harm.Deal`'s non-hero branch, after `UnitDied` and before the removal,
+  every item whose location's holder is the dying unit (carried, every party place, claimed) gets one
+  `ItemDropped(item, unit, from, GroundSpot(square, fightId), Death)`, in id order, each folded at once. The events
+  come in the order `UnitDied`, the drops, then the removal's source-tied ends. The drop happens while `Combat` is
+  still set (the win check comes later, in the settle loop), so a fight won by that kill drops with the fight's id.
+  The fight id is `FightCount` in combat and 0 out of it. `PartyKeys` items have no holder and stay. The hero's death
+  ends the run and drops nothing (DH 20.3 step 7). A party unit cannot die out of combat in M1 (the `OutOfCombat` floor
+  stops its HP at 1 while no fight is on), so only monsters make fight-id-0 death drops in M1. **Ring order beyond ring
+  1 (plan call 7):** `Drops.Square` searches rings at Chebyshev distance 1, 2, …; within a ring the lowest direction
+  whose offset equals the signs of the square's offset wins, so (+1,−2) and (+2,−1) are both NE and (0,−2) is N, then
+  the lowest square index. ENM 15.6 names directions for ring 1 only, so this is a plan-level reading, recorded in
+  ITEMS 18.1 for the ENM owner. In M1 a dying unit always stands on a walkable square, so only the `Drops_Square`
+  test reaches the ring search. A map with no walkable square throws.
+- **Note for the ENM owner:** ENM 19.3 (ENM:3748) lists `ItemDropped {unit, item, square, reason}`. The built event is
+  `ItemDropped(Item, Unit, From, To = ground(square, fightId), Reason)`, with `DropReason { Death }` (M2 appends
+  `Routed`, `Yield`, `Disarmed`); the source location and the fight id are there so a replay rebuilds the state
+  (ITEMS 18.3). `ItemClaimed(Item, From, To = claimed(unit, fightId))` and `WeaponSetsSwapped(Unit)` complete the new
+  events. None is a rule event.
+- Saves (plan call 3): save version 15 adds `fightCount` (required) and the location kinds `ground` (`x`, `y`,
+  `fightId`), `claimed` (`unit`, `fightId`) and `carried` (`unit`). Each kind writes only the fields it uses, and a
+  field its kind does not use is a format error, so the 15a kinds now refuse `x`, `y` and `fightId` too. Version 14
+  saves are refused. The digest's `StateRecord` is 24 fields (field 23 `FightCount`) and `LocationRecord` 8 (fields 5
+  `x`, 6 `y`, 7 `fightId`, each written where the kind uses it).
+- Rules version 11: the weapon-set swap and Retrieve, in and out of combat, pickup in combat, and the holder-death
+  drop. None of the three commands takes a tick or draws from a stream: `Tick`, `Phase` and both stream counters are
+  unchanged, and a refusal returns the same state with no events.
+- Command log: `swapWeaponSets` writes `unit`; `retrieve` writes `item`, `place` (`belt` or `weaponSet`), `owner`,
+  and `set`, `hand` and `index` exactly when they differ from `A`, `Main` and 0 (the 15a rule); `pickUp` writes `unit`
+  and `item`. `CommandLog.FromDto`'s item-field guard is a per-type allow-list: `moveItem` and `retrieve` accept the
+  place fields, `pickUp` accepts `item`, and every other type refuses all of them. Each new type refuses every field
+  it does not read (`dir`, `decision`, `option`, `skill`, `ability`, `mode`, `drag`, and `unit` on `retrieve`).
+- New `CommandError` members, appended after `LocationOccupied`: `NotAdjacent` ("Not next to it") and
+  `HardRequirement` ("Requirement not met"; reserved, returned by nothing). One more greyed row has no member:
+  `StrengthThreshold` ("Too heavy to wield well"). All three rows use `"doc": "items"` and the strings
+  `items.greyed.<Id>`. The content hashes were regenerated.
+- What 15b proves (plan call 8): `InventoryAssert.Holds` now also checks that every key is on the key ring, on the
+  ground or carried; that in combat no pack's contents change except by Retrieve or a death drop; that no armour
+  moves except by a death drop; and the fight-id bounds. A death drop counts as one only when the holder is gone, the
+  item is on the ground, and its fight id is the current fight's, or 0 out of combat.
+  `InventoryReplayTests.Random_sequences_over_every_item_command_keep_the_invariants` mixes every item command,
+  `EndTurnCommand`, fixture kills and combat starts over fixed seeds, checks `Holds` and the fold after every step,
+  and fails naming any path it never reached. `Folding_a_whole_fight_from_an_empty_inventory_rebuilds_items_and_active_sets`
+  replays a scripted fight (a monster's drop, pickups, a Retrieve, a swap, a save and load, an ally's death, the win,
+  an out-of-combat move) by folding every event.
+- Client: `GameController` gives `ItemCreated`, `ItemMoved`, `ItemMerged`, `CoinChanged`, `ItemDropped`,
+  `ItemClaimed` and `WeaponSetsSwapped` quiet cases; no client screen sends the new commands (M1-25).
+- Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md): M1-33 (the claimed→pile row, the
+  flee pile and 19.2's flee clause; no step builds flee, raised as D-25); M1-33 and M1-37 (the rows from `ground` and
+  `claimed` to the summary, and the ENM 15.8 auto-gather); M1-30 and D-06 (key pickup and drop, and hazards in
+  `Drops.Square`); M1-16 (the `StrengthThreshold` warning query, and attacks reading `ActiveSet`); M1-17 (shield AC
+  from the active set); M1-25 (the pickup and Retrieve UI, and a ground-pile marker). M2: routed, yield and disarmed
+  drops, Hand over, Administer, Take from Downed, `ItemSplit` and Steal.
+- Follow-up from M1-15a: consumables 14.5 now says `InCombat` for the phial's in-combat Retrieve refusal. Consumables
+  line 589 and the EVENTS design line 517 still say `NotInCombat` in the "not allowed in combat" sense; they move when
+  those systems are built.
+
 ### CO 20.1 on the M1 data
 
 M1-13a plan call 14 (owner ruling 3 of 2026-12-03): every CO 20.1 bullet is a load refusal, a static check that passes on
@@ -718,4 +875,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-15b (the in-combat item commands: set swap, Retrieve, pickup and `claimed`), once M1-15a (in review) is merged.
+**Next step to start:** M1-16 (weapons and attacks), once M1-15b (in review) is merged.

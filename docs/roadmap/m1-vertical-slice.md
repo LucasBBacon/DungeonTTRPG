@@ -649,18 +649,25 @@ I-1, I-5, I-7; W 11.1–11.2; SV-15.
   `MoveItemCommand`; rules version 10, save version 14; see the
   [README notes](README.md#m1-15a-notes-for-owners)) and **M1-15b** (the
   in-combat commands).
-- Carried from M1-15a to M1-15b: `SwapWeaponSetsCommand` and
+- M1-15b built what M1-15a carried to it: `SwapWeaponSetsCommand` and
   `WeaponSetsSwapped`; Retrieve; pickup, `ground(square, fightId)`,
-  `claimed(unit, fightId)`, the fight-id counter, `carried(monster)` and
-  `ItemDropped`; the holder-death drop; the remaining M1 greyed reasons
-  (`NotAdjacent`, `HardRequirement`, `StrengthThreshold` as a warning);
-  the full ITEMS 19.2 property tests over every command in and out of
-  combat; the client's quiet event cases; the fold's combat flag across
-  a stream (`InventoryFold` checks `Transitions.Allows` against
-  `s.CombatActive`, which `ApplyAll` never updates on
-  `CombatStarted`/`CombatEnded`. Once in-combat rows land, either the fold
-  tracks combat or each item event carries the flag, plus a replay test
-  that crosses a combat boundary).
+  `claimed(unit, fightId)`, the fight count, `carried(monster)`,
+  `ItemDropped` and `ItemClaimed`; the holder-death drop; the greyed
+  reasons `NotAdjacent`, `HardRequirement` (reserved) and
+  `StrengthThreshold` (a row only); the ITEMS 19.2 property tests over
+  every command; the client's quiet event cases; and the fold's combat
+  flag across a stream, with a replay across a fight. Rules version 11,
+  save version 15; see the
+  [README notes](README.md#m1-15b-notes-for-owners).
+- Carried from M1-15b to later steps (each listed in that step): M1-33
+  (the claimed→pile row, the flee pile and the flee clause of ITEMS
+  19.2; no step builds flee, raised as
+  [D-25](README.md#open-decisions)); M1-33 and M1-37 (the rows from
+  `ground` and `claimed` to the summary, and the auto-gather); M1-30
+  and D-06 (key pickup and drop, and hazards in `Drops.Square`); M1-16
+  (the `StrengthThreshold` warning query, and attacks reading
+  `ActiveSet`); M1-17 (shield AC from the active set); M1-25 (the pickup
+  and Retrieve UI, and a ground-pile marker).
 - Carried from M1-15a to later steps (each listed in that step):
   M1-16 (`light` into `weapon{}`, `IsLight`), M1-17 (armour and shield
   records), M1-18 (`ItemEquipped`, the armour gate, drinking, supply),
@@ -672,22 +679,67 @@ I-1, I-5, I-7; W 11.1–11.2; SV-15.
   worn-items reason `LocationOccupied`, reserved in M1-15a).
 
 **Done when:**
-- [ ] ITEMS 19.2 invariants pass (one location per instance; belt rules;
+- [x] ITEMS 19.2 invariants pass (one location per instance; belt rules;
   over capacity only from a capacity loss).
   - 15a evidence (the party view):
     `InventoryReplayTests.Random_party_view_sequences_keep_the_invariants`
     (`InventoryAssert.Holds` after every step), `PartyViewTests`,
-    `ItemModelTests`. 15b extends them to every in-combat command.
-- [ ] No inventory command draws a random number (test).
+    `ItemModelTests`.
+  - 15b evidence (every command, in and out of combat):
+    `InventoryReplayTests.Random_sequences_over_every_item_command_keep_the_invariants`
+    (moves, swaps, Retrieves, pickups, end turns, fixture kills and
+    combat starts over fixed seeds; `InventoryAssert.Holds`, now with the
+    key, in-combat pack, armour and fight-id checks, and the fold after
+    every step; it fails naming any path it never reached, such as a
+    pickup merge, a claim, a death drop or a refused talisman Retrieve),
+    `RetrieveTests.No_in_combat_command_but_retrieve_moves_a_pack_item`,
+    `TransitionTableTests.Every_row_of_the_table`,
+    `TransitionTableTests.Every_combination_outside_the_table_is_forbidden`,
+    `TransitionTableTests.Nothing_reaches_the_key_ring_from_the_ground`,
+    `ItemLocationTests.CheckItems_refusals_for_the_new_kinds`,
+    `DeathDropTests.A_killed_ally_drops_its_sets_armour_belt_pack_and_claimed_items`,
+    `DeathDropTests.A_killed_monster_drops_what_it_carries_in_id_order`,
+    `PickUpTests.A_partial_merge_then_claim` (doses conserved, nothing
+    left on the ground at count 0),
+    `PickUpTests.A_claimed_item_cannot_be_picked_up_by_its_claimant_or_another`,
+    and the `Refusals` theories of `SwapWeaponSetsTests`,
+    `RetrieveTests` and `PickUpTests` (same state, no events, budget
+    unchanged).
+- [x] No inventory command draws a random number (test).
   - 15a evidence: `PartyViewTests.MoveItem_draws_nothing_and_takes_no_tick`,
     `InventoryReplayTests.Every_step_of_the_script_draws_nothing_and_takes_no_tick`.
-    15b adds the set swap, Retrieve and pickup.
-- [ ] Replay rebuilds inventory from events.
+  - 15b evidence: `InventoryReplayTests.Every_item_command_draws_nothing_and_takes_no_tick`
+    (swap, Retrieve and pickup, accepted and refused, in and out of
+    combat), `SwapWeaponSetsTests.Out_of_combat_the_swap_is_free_and_takes_no_tick`,
+    `RetrieveTests.Out_of_combat_retrieve_is_free_and_takes_no_tick`,
+    `PickUpTests.A_pickup_spends_the_free_interaction_and_draws_nothing`,
+    `DeathDropTests.A_death_drop_draws_nothing`,
+    `ItemLocationTests.BeginCombat_raises_the_fight_count_and_draws_nothing`;
+    the random walk also asserts both stream counters unchanged after
+    every item command.
+- [x] Replay rebuilds inventory from events.
   - 15a evidence:
     `InventoryReplayTests.Folding_every_event_from_an_empty_inventory_rebuilds_the_final_state`.
-- [ ] Capacity reads Strength without conditions (test).
+  - 15b evidence (across a fight boundary):
+    `InventoryReplayTests.Folding_a_whole_fight_from_an_empty_inventory_rebuilds_items_and_active_sets`
+    (a monster's drop, pickups that merge, move and claim, a Retrieve, a
+    swap, a save and load, an ally's death drop, the win and an
+    out-of-combat move),
+    `InventoryReplayTests.Folding_from_a_state_saved_mid_fight_rebuilds_the_rest`,
+    `InventoryFoldTests.ApplyAll_tracks_combat_across_the_stream`,
+    `ItemPersistenceTests.Ground_claimed_and_carried_items_round_trip`,
+    `ItemPersistenceTests.FightCount_round_trips_and_reaches_the_digest`,
+    `CommandLogTests.swapWeaponSets_round_trips`,
+    `CommandLogTests.A_logged_retrieve_replays`,
+    `CommandLogTests.A_logged_pickUp_replays`.
+- [x] Capacity reads Strength without conditions (test).
   - 15a evidence: `CapacityTests.Capacity_ignores_a_condition_that_raises_Strength`,
     `CapacityTests.Capacity_counts_gear_that_raises_Strength`.
+  - 15b changes no capacity rule. Pickup and Retrieve read the same belt
+    capacity: `PickUpTests.A_pickup_on_an_over_capacity_belt_is_claimed`,
+    `PickUpTests.An_over_capacity_belt_still_takes_doses_into_matching_stacks`
+    (an owner question in the README notes), and the `RetrieveTests.Refusals`
+    row "belt over capacity" (`OverCapacity`).
 
 ### M1-16 Weapons and attacks
 
@@ -748,6 +800,11 @@ families and verbs.
   light if and only if its tags hold `light`); the weapon records
   themselves (tests use fixture records until then); W 11.2 grips beyond
   the blocked off hand; W 11.3's hand swap in combat.
+- Carried from M1-15b: the `StrengthThreshold` warning query (a
+  warning, never a refusal: M1-15b added only its greyed row and string,
+  with no `CommandError` member; AR 16.3, W 10.1); attacks read the
+  active set (`Unit.ActiveSet`, `Inventory.Active`), which
+  `SwapWeaponSetsCommand` flips.
 
 **Done when:**
 - [ ] W 21.2 unit tests pass (including Skewer in 8 directions).
@@ -771,6 +828,8 @@ Raise, Interpose; roll-mode and crit caps.
 - Carried from M1-15a: the armour and shield records (`armour{}`,
   `shield{}`); tests use fixture records until then. `CanWear` and
   `Untrained` for armour.
+- Carried from M1-15b: a shield's AC counts only while it is in the
+  active set (`Inventory.Active`), so the set swap changes AC.
 
 **Done when:**
 - [ ] AR 17.2 tests pass (AC query, caps, gear prevention, shield in
@@ -1055,6 +1114,9 @@ Old Ragged in a hand-built room.
   - The decision panel answers the move frame too: a `DecisionKind.Reaction` decision pending with `GameState.Moving` set (an "ask me" opportunity attack, asked before its roll).
   - The DH 17.6 move preview flags opportunity attacks from `Queries.Provokers`, filtered through `PartyKnowledge` and leaving out "ask me" reactors (AB:690-693, 703-704). The query itself is rules-true and ignores what the party knows.
   - A display for `OpportunityAttacked`, `AttackRolled`, `ReactionTaken` and `DamageDealt`; the M0 demo gives the marker a quiet case and warns on the rest.
+- Carried from M1-15b:
+  - The pickup and Retrieve UI: buttons that send `PickUpCommand` and `RetrieveCommand` (and the set swap), greyed with their reasons (`NotAdjacent`, `NoFreeInteraction`, `InCombat` for a failsafe, `BeltFull`…).
+  - A ground-pile marker on squares holding `ground` items. Today the M0 demo gives every item event a quiet case.
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -1196,6 +1258,11 @@ damaging F1 trap; none under TL 12; **lead's call**, [M1-11 rulings record](../s
   with fallbacks.
 - Pushes stop before F1 trigger squares, using M1-13's stop-short
   check; no M1 F1 trap applies a condition ([M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 3).
+- Carried from M1-15b (with D-06): keys reaching or leaving the key ring
+  by pickup or a drop (M1-15b refuses a key pickup `InvalidTarget`, and
+  `party(keys)` items stay put when their finder dies); hazards in the
+  drop-square search (`Drops.Square`, which treats "safe" as passable
+  in M1; ENM 15.6).
 
 **Done when:**
 - [ ] V9 M1 rows pass: `ClearwayConnected`, `ProtectedIntact`,
@@ -1315,6 +1382,12 @@ with no sink; Descend from floor 1 is victory.)
   loot fields on item records (`channels`, `minFloor`, `value`,
   `lootLane`), which the strict item schema refuses until this step adds
   them.
+- Carried from M1-15b: the `claimed` → `pile` row (ITEMS 7.1, 18.1),
+  the flee pile and the flee clause of ITEMS 19.2. **Roadmap gap:** no
+  step builds the party's flee (`CombatEndReason` has only `Win`); see
+  [D-25](README.md#open-decisions). With M1-37 (whichever builds the
+  summary): the rows from `ground` and `claimed` to `summary` (ITEMS
+  18.1) and the ENM 15.8 auto-gather of the fight's ground items.
 
 **Done when:**
 - [ ] V13 (a)(c), (g)(i) on F1 pass; V13 (m) passes with its WO1 clause
@@ -1498,6 +1571,9 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
   flee-pile rows of the transition table (ITEMS 18.1), the first
   `ItemTaken` setting `everHeld`; Equip now through `ItemEquipped`
   (M1-18's event).
+- Carried from M1-15b, with M1-33 (whichever builds the summary): the
+  rows from `ground` and `claimed` to `summary` (ITEMS 18.1) and the ENM
+  15.8 auto-gather.
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays

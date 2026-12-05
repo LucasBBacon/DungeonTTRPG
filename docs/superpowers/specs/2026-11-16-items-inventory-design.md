@@ -496,11 +496,11 @@ per unit). Only the placement rule and two sentences of enemies 15.5 and
 | Use a belt item | Its declared cost. **(settled)** Potion: bonus action. Tonic on yourself: bonus action (minor) or action (major). Tonic thrown at an ally: action, range `throwAllyRange`, minor only. Scroll or wand in class (the reader's class is in `classTags`, any spell on its list): its ability's cost; no slot is spent; a scroll casts at its own tier and is never upcast. Outside your class: action + trained Arcana against 10 + tier; a failure uses it up. **(change CN-3)** | As any exploration action. Buffs obey the 10-turn cap. |
 | **Administer** a belt potion or tonic to an adjacent ally (a trinket reach step may extend "adjacent" to 2 squares; trinkets design 6.1) **(change TK-28)** | The giver's **action**. The receiver spends nothing. Tonics are **minor only**, as when thrown. A potion does **not** lift Downed. Not on a Downed unit (a potion or healing scroll; a tonic stays legal, minor only) **(change CN-3)**. **Its purpose** is a receiver that cannot act or whose bonus action is committed; when the receiver could drink a handed-over dose itself, the button carries the hint "Hand over is cheaper". **(lead's call)** | As above |
 | **Potion thrown at an ally** | The thrower's **action**, range 5 (`potionThrowRange`), line of sight, no roll, a willing ally only, never yourself; heals `thrownPotionPermille`. It never lifts Downed and is not used on a Downed unit (consumables design 11). **(change CN-4, agreed 2026-11-17, Q4; change CN-3)** | Not offered (Hand over is free) |
-| Swap weapon sets | Bonus action **(settled)** | Free |
-| Pick up or seize an item in or next to your square | **Free interaction (settled); it always succeeds.** A consumable goes to a free belt slot or a matching stack. A weapon goes to an empty spare set; wielding it is the set swap (bonus action, settled). Otherwise the item (or a stack's remainder, 6.2) becomes **claimed**: the unit holds it, it is unusable this fight, and it is resolved at the summary. Disarm seizure (enemies 15.5) therefore always works for a full unit. **If the party flees**, every claimed item goes to the flee pile in its room (`ItemLeft`); belt and spare-set pickups stay where they are. **(lead's call)** | n/a (out-of-combat loot comes through a summary) |
+| Swap weapon sets | Bonus action **(settled)**. Swapping to an empty set is allowed **(M1-15b plan call 4)**. | Free |
+| Pick up or seize an item in or next to your square | **Free interaction (settled); it always succeeds.** A beltable item (was "A consumable": any consumable but a remedy, and every scroll, wand and talisman, the four kinds whose only in-combat place is the belt, 5.2) **(M1-15b plan call 6; a wording amendment for the items owner)** goes to a free belt slot or a matching stack: it first tops up the unit's matching belt stacks, lowest slot index first (ties by instanceId), then any remainder takes the lowest free belt slot, unless the belt is over capacity (6.2) **(M1-15b, owner 2026-12-05, ruling 5)**. A weapon goes to an empty spare set (its main hand); wielding it is the set swap (bonus action, settled). Only a weapon does: a shield, a focus, armour, a non-beltable consumable or anything else is claimed even with the spare set empty **(M1-15b, owner 2026-12-05, ruling 4)**. Otherwise the item (or a stack's remainder, 6.2) becomes **claimed**: the unit holds it, it is unusable this fight, and it is resolved at the summary. Disarm seizure (enemies 15.5) therefore always works for a full unit. **If the party flees**, every claimed item goes to the flee pile in its room (`ItemLeft`); belt and spare-set pickups stay where they are. **(lead's call)** As built **(M1-15b plan call 6)**: party units only (ENM:2901); "next to" is Chebyshev distance 1, with no line-of-sight test; keys are not picked up in M1 (`InvalidTarget`; M1-30 and D-06); room and requirements never refuse (12.9). The flee clause is not built: M1 has no flee command (carried to M1-33). | n/a (out-of-combat loot comes through a summary); refused `NotInCombat` **(M1-15b plan call 6)** |
 | **Hand over** to an adjacent ally (a trinket reach step may extend "adjacent" to 2 squares; trinkets design 6.1) **(change TK-28)** | The giver's free interaction. **Only from the belt or the weapon sets, never from the pack.** Never a failsafe in combat **(change CN-3; change DH-34)**. One dose moves at a time. It lands on the receiver's belt or empty spare set, or is refused with a reason. | Free, at any distance, through the party view |
 | **Take from a Downed adjacent ally** | The taker's free interaction. Belt or weapon-set items only; never a failsafe in combat **(change CN-3; change DH-34)**. Lets the party recover the last heal. | Free |
-| **Retrieve**: pack to belt or to an empty spare set | **Action** (`packInCombat: action`, a client decision). Were `freeOncePerFight` ever approved, the unit's fight state carries `retrieveFreeUsed`, cleared at combat start. Never a failsafe in combat **(change CN-3; change DH-34)**. | Free |
+| **Retrieve**: pack to belt or to an empty spare set | **Action** (`packInCombat: action`, a client decision). Were `freeOncePerFight` ever approved, the unit's fight state carries `retrieveFreeUsed`, cleared at combat start. Never a failsafe in combat **(change CN-3; change DH-34)**; refused `InCombat` (M1-15a ruling 5) **(M1-15b plan call 5)**. As built: the command names its destination, a belt slot or a hand of the spare set; the spare set must be empty, so Retrieve never exchanges. A belt slot holding a matching stack with room takes as many doses as it has room for, and the rest stay in the pack; a partial Retrieve still costs the action, and one that would move no dose is refused `BeltFull` **(M1-15b, owner 2026-12-05, ruling 5)**. Retrieve merges only into the named slot's occupant, as the party view's one-slot rule does; 6.2's "fill matching stacks first" is pickup's automatic destination **(M1-15b plan call 5)**. | Free: the same command and placement checks as in combat, at no cost **(M1-15b, owner 2026-12-05, ruling 6)** |
 | Belt to pack; reshuffling | Not allowed | Free |
 | Equip or remove armour or trinkets | Not allowed (`InCombat`, "Not during combat"; the ability model's `NotInCombat` means "only in combat") **(M1-15a, owner 2026-12-05)** | **Only at a short rest, at camp, or with "Equip now" on a newly taken item at its summary** **(agreed)**. "Newly taken" means the item's first entry into the party this run (8.3). |
 | Drop | **No command** | No command. Items are shed by Leave or Swap at a summary, Sold at camp, or bartered (Later). |
@@ -516,10 +516,30 @@ design 4.6) **(change LP-8; M2)**. **Pending request (loot sources design
 combat; until it rules, container work in combat follows traps and locks
 design 6.11 and 6.13 as written.
 
+**Notes for other owners (M1-15b, owner 2026-12-05).** ITEMS owns the
+pickup row, and these documents read otherwise:
+
+- **Contradiction, AB 7.2 (AB:496) and enemies 15.8 (ENM:2991):** both
+  send a mid-fight pickup to "an empty spare set" with no weapon
+  restriction. ITEMS 7.1 sends only a weapon there (ruling 4); a shield or
+  focus is claimed.
+- **Enemies 19.3 (ENM:3748):** lists `ItemDropped {unit, item, square,
+  reason}`. The built event also carries the source location and the
+  fight id (18.3), as 18.3's replay line requires.
+- **Enemies 15.6:** the drop square's order (grid distance, then the
+  fixed neighbour order N to NW, then square index) names directions for
+  ring 1 only. M1-15b reads
+  it beyond ring 1 as stated in 18.1 (the holder-death drop) **(M1-15b
+  plan call 7)**.
+
 ### 7.2 Why these rules
 
 - **Retrieve has no bypass.** No in-combat command moves an item between a
-  pack and any other place except Retrieve. This is a run-time invariant
+  pack and any other place except Retrieve. The holder-death drop
+  (`ItemDropped{reason: death}`) is not an exception to this rule: it is
+  not a command, it happens because a unit died, and its moves are
+  checked against the death rows of 18.1 **(M1-15b, owner 2026-12-05,
+  ruling 3)**. This is a run-time invariant
   (19.2). It closes both bypass routes: dropping an item and picking it
   up, and handing a pack item to a neighbour's belt. That is also why there
   is no Drop command: dropping only ever loses value.
@@ -541,8 +561,16 @@ sense, which keeps the ability model's "only in combat") **(M1-15a,
 owner 2026-12-05)**, `UnknownItem` (the command names no instance),
 `WrongHand` and `HandBlocked` (weapons design 11.1's "one reason code":
 the item cannot be held in that hand, or the other hand's contents
-forbid it) **(M1-15a plan calls 5 and 6)**, `BeltFull`, `PackFull`, `NotBeltable`, `NotAdjacent`,
-`NoFreeInteraction`, `StrengthThreshold`, `HardRequirement`, `Untrained`,
+forbid it) **(M1-15a plan calls 5 and 6)**, `BeltFull`, `PackFull`, `NotBeltable`, `NotAdjacent`
+(a pickup more than one square away by Chebyshev distance; there is no
+line-of-sight test) **(M1-15b plan call 6)**,
+`NoFreeInteraction`, `StrengthThreshold` (a warning, never a refusal:
+a greyed row and string only, with no `CommandError` member; M1-16
+builds the warning query, armour design 16.3, weapons design 10.1)
+**(M1-15b, owner 2026-12-05, ruling 7)**, `HardRequirement` (reserved:
+a `CommandError` member with a greyed row, returned by nothing in M1,
+since requirements gate wearing, never carrying, 12.9) **(M1-15b, owner
+2026-12-05, ruling 7)**, `Untrained`,
 `OverCapacity`, `RestOnly`, `Clinging` (Later), `NoCoin`, `Unsellable`,
 `SupplyFull`, `OutOfStock`, `WaxKeysFull` (M2; traps and locks design
 6.11) **(change TL-25)** (cross-document comparison 2026-11-23, CC-40),
@@ -1867,6 +1895,42 @@ active set and emits `WeaponSetsSwapped{unit}` (M1-15b). Where this
 document says "active set" or "spare set", read the set the unit's active
 set names, or the other one.
 
+**Ground, claimed and carried (M1-15b, owner 2026-12-05).** The three
+locations M1-15b builds have these fields, and none has slots: any number
+of items may share a square or a holder.
+
+- `ground(square, fightId)`: a square of the floor map, in bounds and not
+  a wall, and the id of the fight the item reached the ground in. An item
+  that reaches the ground out of combat has fight id **0** (ruling 8). It
+  has no holder.
+- `claimed(unit, fightId)`: the party unit that claimed it (its holder)
+  and the fight it was claimed in.
+- `carried(monsterId)`: the enemy unit carrying it (its holder).
+
+**The fight id is `FightCount`** (ruling 1): a run counter that starts at
+0 and rises by 1 at each combat start; while a fight is on, its id is
+`FightCount`. It draws nothing. A save holds `fightCount`, and a load
+refuses a ground fight id outside `0..fightCount` or a claimed one outside
+`1..fightCount` **(M1-15b plan calls 1 and 3)**.
+
+**The holder-death drop (M1-15b, owner 2026-12-05, rulings 3 and 8).**
+When a unit other than the hero dies, in combat or out of it, every item
+whose location names it as the holder (carried items, its weapon sets,
+armour, belt and pack, and its claimed items) falls to the ground: one
+`ItemDropped{reason: death}` per item, in instanceId order, right after
+`UnitDied` and before the unit is removed. `party(keys)` items have no
+holder and stay. The hero's death ends the run and drops nothing (death
+and healing design 20.3 step 7). The fight id is `FightCount` if combat
+is on, else 0. The drop square is the holder's square if it is safe;
+otherwise the nearest safe square by grid distance (Chebyshev rings 1,
+2, …), then by the direction order N, NE, E, SE, S, SW, W, NW, then by
+square index (`y * width + x`) (enemies 15.6). **Beyond ring 1** a
+square's direction is the one whose offset equals the signs of the
+square's offset from the holder, so (+1,−2) and (+2,−1) are both NE and
+(0,−2) is N **(M1-15b plan call 7; enemies 15.6 is silent beyond ring
+1)**. In M1 "safe" means passable (in bounds and not a wall); M1-30 adds
+the hazard test.
+
 `trader(markerId)` is Later. A two-hander sits at `main`, and `off` is
 derived as blocked. A slot index `i` in the pack is an ordering key only:
 occupancy is the sum of sizes. An instance that leaves the run (used up,
@@ -1898,7 +1962,8 @@ no other occurs.
 | generation | `container`, `carried`, `shop`, `trader`, `windfall` **(change LP-2; M3)** | floor loot draw | generation | `ItemCreated` |
 | vendor (unlimited goods) | 6.2 placement | Buy | camp | `ItemCreated`, `ItemBought` |
 | kit issue | the `KitRecord.slotRef` locations (weaponSet active/spare main/off, armour, belt 0); a piece an heirloom displaces to 6.2 placement (section 14; M3) **(change SK-12)** | run start, WO1, before F1 generation; on hire (companions design 7.6) **(change CMP-21)**; Old Friend at run start | run start; camp (hire) | `ItemCreated{kit}`, `ItemEquipped` **(change SK-3; M1)** |
-| `carried` | `ground` | the monster dies or drops it (enemies 15.6) | combat | `ItemDropped` |
+| `carried` | `ground` | the monster dies or drops it (enemies 15.6) | any phase (a death out of combat drops with fight id 0) **(M1-15b, owner 2026-12-05, ruling 8)** | `ItemDropped` (death: `ItemDropped{reason: death}`, M1-15b) |
+| `weaponSet`, `armour`, `belt`, `pack`, `claimed` | `ground` | a party unit other than the hero dies (the holder-death drop, above) | any phase | `ItemDropped{reason: death}` **(M1-15b, owner 2026-12-05, rulings 3 and 8)** |
 | `container`, `leftovers`, `pile`, `ground`, `claimed` | `summary` | summary opens (8.1) | out of combat | `ItemMoved` |
 | `carried` | thief's `pack`, else `leftovers` | Steal (8.1) | out of combat | `ItemTaken` or `ItemLeft` |
 | `windfall` | `ground` | nab (loot sources design 4.7.5) **(change LP-2; M3)** | combat | `ItemDropped` |
@@ -1908,10 +1973,12 @@ no other occurs.
 | `summary` | `leftovers` | Leave, Swap displacement, Done | out of combat | `ItemLeft` |
 | pack, belt or spare set | `leftovers` | Swap or Equip-now displacement (dungeon only) | out of combat | `ItemLeft` |
 | `ground` | `belt`, spare `weaponSet`, `claimed` | pickup or seizure (7.1) | combat | `ItemMoved`, `ItemClaimed` |
-| `claimed` | `pile` | the party flees (7.1) | combat end | `ItemLeft` |
+| `ground` | a matching stack (12.8) in a `belt` | pickup of a beltable item, before any free slot (7.1, 6.2) | combat | `ItemMerged`; the ground source is deleted when its count reaches 0 **(M1-15b, owner 2026-12-05, ruling 5)** |
+| `claimed` | `pile` | the party flees (7.1) | combat end | `ItemLeft` (not built: M1 has no flee command; carried to M1-33) **(M1-15b)** |
 | `weaponSet` | `ground` | Disarmed (Later) | combat | `ItemDropped` |
 | `ground` | owner (7.1 Disarmed row) | combat end | combat end | `ItemReturned` |
 | `pack` | `belt`, empty spare set | Retrieve | combat (action) or out of combat | `ItemMoved` |
+| `pack` | a matching stack (12.8) in the named `belt` slot | Retrieve onto that stack; the remainder stays in the pack (7.1) | combat (action) or out of combat | `ItemMerged` **(M1-15b, owner 2026-12-05, ruling 5)** |
 | `belt`, `weaponSet` | adjacent ally's `belt` or empty spare set | Hand over, take-from-Downed | combat (free interaction) | `ItemMoved` or `ItemSplit` |
 | any party place | any party place | party view | out of combat (armour and trinkets only at a rest, camp or Equip now) | `ItemMoved`, `ItemEquipped` |
 | `belt`, `pack` | a matching stack (12.8) in a `belt` or `pack` | party view, onto a matching stack | out of combat | `ItemMerged`; the source is deleted when its count reaches 0 **(M1-15a plan call 4)** |
@@ -1969,8 +2036,19 @@ comparison 2026-11-23, CC-40), `ItemRecharged` (camp, and Later
   `TraderServiceUsed{service, target}`.
 - Each event carries the instanceIds, units and locations it changes, so a
   replay rebuilds the state exactly (19.2).
-- Existing, unchanged: `ItemDropped` (enemy drops, and party Disarmed
-  through the existing `disarmed` reason) and `LootSummary` (enemies 19.3).
+- `ItemDropped{item, unit, from, to = ground(square, fightId), reason}`:
+  item `item`, held by `unit` at `from`, falls to the ground. `reason` is
+  `DropReason`, which has `death` only in M1; M2 appends `routed`, `yield`
+  and `disarmed` (enemy drops, and party Disarmed through the `disarmed`
+  reason) **(M1-15b plan call 2)**. Enemies 19.3 lists fewer fields (7.1,
+  notes for other owners).
+- `ItemClaimed{item, from, to = claimed(unit, fightId)}`, a mid-fight
+  pickup's claimed item or remainder (7.1) **(M1-15b plan call 2)**.
+- `WeaponSetsSwapped{unit}`: the unit's active set flips between A and B;
+  no item moves **(M1-15a, owner 2026-12-05; built in M1-15b)**.
+- None of the item events is a rule event: none fires triggers or is
+  held **(M1-15a plan call 4; M1-15b plan call 2)**.
+- Existing, unchanged: `LootSummary` (enemies 19.3).
 
 ### 18.4 Determinism
 
@@ -2155,6 +2233,12 @@ Invariants, asserted as property tests:
 - no armour or trinket move in combat, and none out of combat except at a
   short rest, at camp, or an item's first Take (Equip now, or Take's
   auto-equip, with `everHeld` unset);
+- neither of the two clauses above covers the holder-death drop
+  (`ItemDropped{reason: death}`, 18.1): it happens because a unit died,
+  and it is not a moving command. Those moves are checked against the
+  18.1 death rows instead: the holder is gone, the item is on the ground,
+  and its fight id is the current fight's, or 0 out of combat **(M1-15b,
+  owner 2026-12-05, ruling 3)**;
 - `known` only grows; supply stays within 0 and `supplyCap`;
 - at most `trinketRarePerFloorMax` Rare trinkets per floor across all
   channels; once the floor's count is reached, Rare trinket draws are
@@ -2182,7 +2266,8 @@ Tests:
   the undiscounted base; the trader price is strictly above the camp price
   for every item (Later); an unidentified item's price does not depend on
   its untold property;
-- flee sends claimed items to the pile; a Disarmed weapon returns to the
+- flee sends claimed items to the pile (carried to M1-33: M1 has no flee
+  command) **(M1-15b)**; a Disarmed weapon returns to the
   right slot (Later); a trader barter is all or nothing (Later);
 - replay tests across summaries, camp purchases and sales, rebuilt from
   the 18.3 events; the same seed gives the same camp stock (and, Later,
