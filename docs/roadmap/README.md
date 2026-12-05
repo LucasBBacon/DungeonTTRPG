@@ -836,6 +836,39 @@ the ability `effects` object form in `abilities/abilities.json` included) and
 | 18 | Condition ids are not unique | refusal | the content loader's unique ids and `RulesContext.CheckConditionIds` |
 | 19 | A condition lacks AI, `controlRank`, `denies` or display data, or a boss lacks `resolveThreshold` | deferral | M1-23 (`ai`, `controlRank`), M1-24 (`resolveThreshold`), M1-25 (`display`); the keys are refused at load until then. `denies` passes: CO 17.1 makes it optional, so a missing `denies` means "denies nothing", and the loader reads it as `Denies.None`. The names are `content.CO201.ConditionNames` |
 
+### W 21.1 on the M1 data
+
+M1-16a plan call 6 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the weapons design: every W 21.1 rule
+is a load refusal, a static check that passes on `content/`, or a named deferral. Each `content.W211.*` check is in
+`StaticChecks.All` and has a row in `content/registry/checks.json`; its failing fixture still loads, so the check is
+what catches it. `W211CheckTests` parses this table.
+
+| # | W 21.1 rule | Kind | Where |
+|---|---|---|---|
+| 1 | A weapon family has other than one verb | check | `content.W211.OneVerb`: a weapon family of any wave, stubs included, without `verb`, or an item whose `weapon.verb` differs from its family's |
+| 2 | A verb references a condition of a later wave than its own, or a family's `wave` is earlier than its verb's | check | `content.W211.VerbWave`: a weapon family, stubs included, earlier than its verb; a verb of wave ≤ `Waves.Build` naming a condition neither in `conditions/conditions.json` nor among the core definitions |
+| 3 | Reach above 3, `minReach` above reach, `minReach` above 1 without a close attack, or reach 3 reachable with `minReach` 1 | check + deferral | `content.W211.Reach`, against `reachMax` in `items/weapons.json`; reach 3 made reachable by a property (Long Haft) waits for the property engine (D-28) |
+| 4 | A two-handed weapon is not bulky | refusal | `ItemRules` rule 3 (bulky size for `twoHand`) and rule 8 (`twoHanded` ⇔ `twoHand`) |
+| 5 | A family with `range` lacks the `launcher` tag or the reverse, or a record stores an attack ability | check + refusal | `content.W211.LauncherRange` (`range` ⇔ `launcher`, `thrown{}` ⇔ the `thrown` tag); the strict item and family DTOs refuse an `ability` key |
+| 6 | A monster weapon's flat or band EV is out of band, or a non-boss unit fails the 6.4 or Receive guards | deferral | M1-22 runs it on monster records; 16a builds `MonsterWeapons.Die`, `BandEvPermille`, `FlatOk` and `InBand` on fixtures (ruling 4); the Precision term is carried to M1-16b |
+| 7 | A condition or guard verb on a minion is not inert, or not counted under ENM 9.1–9.2 | deferral | M1-22 counts guard and condition verbs; 16a builds `Weapons.InertOnMinion` |
+| 8 | A soft threshold does not name the Strained penalty, or a record writes a threshold or training | refusal + check | the strict DTOs refuse a threshold or training on an item and a threshold on a family; `content.W211.StrainedNamed`: a built-wave weapon family without `strengthClass`, or a threshold with no `StrengthThreshold` greyed reason |
+| 9 | A focus lacks a tradition or an improvised bash | check | `content.W211.FocusShape` |
+| 10 | A property is a bare number, or an always-on property copies an effect kind of the item's verb | deferral | property records do not exist (D-28, the property-engine step); 16a builds `WeaponPropertyRules.Rule10` on fixture `PropertyFacts`; the focus-verb half waits for `focusVerb` (M2) |
+| 11 | Quickdraw shares an item with a `type` property | deferral | the same (D-28): `WeaponPropertyRules.Rule11` on fixtures |
+| 12 | More than two families have a per-attack type choice | check + deferral | `content.W211.AltTypeCap`, against `altDamageTypeFamiliesMax`; a type choice from a property waits for the property engine (D-28) |
+| 13 | A family is strictly dominated by another, training ignored | check | `content.W211.StrictDominance` (plan call 6a) |
+| 14 | A top-level group tag has fewer than 3 families across waves | check | `content.W211.GroupTagFamilies`: weapon and focus families, stubs counted, subtags `bow` and `crossbow` not |
+| 15 | A weapon family lacks `improvised` | check | `content.W211.Improvised`, over every weapon family, stubs included |
+| 16 | A record flagged `srd` lacks `srdSource`, or an adapted verb lacks `adapted` | check | `content.W211.SrdSource`, with `W211Checks.SrdAdaptedVerbs` (Cleave, Graze, Push, Topple, Vex) and `W211Checks.SrdVerbs` (those and Nick) |
+| 17 | A Notched source is on floor 1 or not visible from its type | deferral | Later (Notched) |
+
+Rules 6 (guard half) and 7 (counting) run on real records in M1-22; 10 and 11 when property records exist (D-28).
+
+Review checklist (values the checks do not pin; `WeaponContentTests` pins them on today's data): the W 13 and W 14
+improvised dice (one size smaller than the weapon's one-handed die, d4 floor; 1d4 for launchers and foci); `riderFlag`
+false on every mundane base (W 12); and no reach weapon carries Topple (W 8).
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.

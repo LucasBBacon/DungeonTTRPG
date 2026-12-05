@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
@@ -406,6 +407,304 @@ public sealed class ImprovisedCheck : WeaponRecordCheck
             {
                 fail(FamiliesFile, Member(FamilyAt(i), "improvised"), $"the weapon family \"{families[i].Id}\" has no improvised attack (W 21.1 rule 15).");
             }
+        }
+    }
+}
+
+/// <summary>The W 21.1 lists the checks share (W 19 as amended by the M1-16a SRD check).</summary>
+public static class W211Checks
+{
+    /// <summary>The verbs W 19 lists as adapted from the SRD 5.2.1 masteries, ordinal: each carries <c>srd</c> and <c>adapted</c>.</summary>
+    public static readonly ImmutableArray<string> SrdAdaptedVerbs =
+        ["verb.cleave", "verb.graze", "verb.push", "verb.topple", "verb.vex"];
+
+    /// <summary>
+    /// The verbs that may carry <c>srd</c>, ordinal: <see cref="SrdAdaptedVerbs"/> plus Nick, which is taken from the SRD
+    /// unadapted. An M1 verb outside this list is original.
+    /// </summary>
+    public static readonly ImmutableArray<string> SrdVerbs =
+        ["verb.cleave", "verb.graze", "verb.nick", "verb.push", "verb.topple", "verb.vex"];
+}
+
+/// <summary>
+/// W 21.1 rule 9: a focus family, of any wave, without <c>focus{}</c> (its tradition, at <c>$.families[i].focus</c>) or
+/// without <c>improvised</c> (its bash, at <c>$.families[i].improvised</c>). The loader requires <c>tradition</c> and
+/// <c>hands</c> inside <c>focus{}</c>, so a missing tradition is a missing <c>focus</c>.
+/// </summary>
+public sealed class FocusShapeCheck : WeaponRecordCheck
+{
+    /// <summary>The check, reading the family records.</summary>
+    public FocusShapeCheck()
+        : base("content.W211.FocusShape")
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
+    {
+        for (int i = 0; i < families.Length; i++)
+        {
+            var family = families[i];
+            if (family.Category != ItemCategory.Focus)
+            {
+                continue;
+            }
+
+            if (family.Focus is null)
+            {
+                fail(FamiliesFile, Member(FamilyAt(i), "focus"), $"the focus family \"{family.Id}\" has no tradition (W 21.1 rule 9).");
+            }
+
+            if (family.Improvised is null)
+            {
+                fail(FamiliesFile, Member(FamilyAt(i), "improvised"), $"the focus family \"{family.Id}\" has no improvised bash (W 21.1 rule 9).");
+            }
+        }
+    }
+}
+
+/// <summary>
+/// W 21.1 rule 12: no more than the tuning's <c>altDamageTypeFamiliesMax</c> families have an item whose
+/// <c>altDamageType</c> is set. Walking those items by id, the first whose family goes over the cap fails, once, at its
+/// <c>weapon.altDamageType</c>. A type choice from a property is deferred to the property engine (D-28).
+/// </summary>
+public sealed class AltTypeCapCheck : WeaponRecordCheck
+{
+    /// <summary>The check, reading the family and item records and the weapon tuning.</summary>
+    public AltTypeCapCheck()
+        : base("content.W211.AltTypeCap", ItemsFile, WeaponsFile)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
+    {
+        int max = Tuning(content).AltDamageTypeFamiliesMax;
+        var counted = ImmutableArray.CreateBuilder<string>();
+        var items = WeaponItems(content)
+            .Where(x => x.Weapon.AltDamageType is not null)
+            .OrderBy(x => x.Item.Id, StringComparer.Ordinal);
+        foreach (var (i, item, _, _) in items)
+        {
+            if (counted.Contains(item.Family, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            counted.Add(item.Family);
+            if (counted.Count > max)
+            {
+                fail(
+                    ItemsFile,
+                    WeaponAt(i, "altDamageType"),
+                    $"item \"{item.Id}\" makes \"{item.Family}\" family {counted.Count} with a per-attack type choice, above altDamageTypeFamiliesMax {max} (W 21.1 rule 12).");
+                return;
+            }
+        }
+    }
+}
+
+/// <summary>
+/// W 21.1 rule 13 (plan call 6a), strict dominance. For two families A ≠ B, each with an item, the first item of each by
+/// id is compared: A fails, once, at <c>$.families[i]</c> when its verb, <c>hands</c>, <c>dice</c> and
+/// <c>versatileDice</c> equal B's and its chassis features are a strict subset of B's. The features are light, finesse,
+/// thrown, reach ≥ 2, point-blank, not loading, <c>minReach</c> 1 and no Strength threshold. Training is ignored ("as
+/// seen by a unit trained in both").
+/// </summary>
+public sealed class StrictDominanceCheck : WeaponRecordCheck
+{
+    /// <summary>The check, reading the family and item records and the weapon tuning.</summary>
+    public StrictDominanceCheck()
+        : base("content.W211.StrictDominance", ItemsFile, WeaponsFile)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
+    {
+        var tuning = Tuning(content);
+        var items = WeaponItems(content);
+        var firsts = new WeaponDefinition?[families.Length];
+        for (int i = 0; i < families.Length; i++)
+        {
+            ItemDefinition? first = null;
+            foreach (var (_, item, weapon, _) in items)
+            {
+                if (string.Equals(item.Family, families[i].Id, StringComparison.Ordinal)
+                    && (first is null || string.CompareOrdinal(item.Id, first.Id) < 0))
+                {
+                    first = item;
+                    firsts[i] = weapon;
+                }
+            }
+        }
+
+        for (int a = 0; a < families.Length; a++)
+        {
+            if (firsts[a] is not { } weaponA)
+            {
+                continue;
+            }
+
+            int featuresA = Features(weaponA, families[a], tuning);
+            for (int b = 0; b < families.Length; b++)
+            {
+                if (b == a || firsts[b] is not { } weaponB || !SameShape(weaponA, weaponB))
+                {
+                    continue;
+                }
+
+                int featuresB = Features(weaponB, families[b], tuning);
+                if ((featuresA & featuresB) == featuresA && featuresA != featuresB)
+                {
+                    fail(
+                        FamiliesFile,
+                        FamilyAt(a),
+                        $"the family \"{families[a].Id}\" matches \"{families[b].Id}\" in verb, hands and dice, but lacks a chassis feature it has (W 21.1 rule 13).");
+                    break;
+                }
+            }
+        }
+    }
+
+    private static bool SameShape(WeaponDefinition a, WeaponDefinition b)
+    {
+        if (!string.Equals(a.Verb, b.Verb, StringComparison.Ordinal) || a.Hands != b.Hands
+            || a.VersatileDice != b.VersatileDice || a.Dice.Length != b.Dice.Length)
+        {
+            return false;
+        }
+
+        for (int k = 0; k < a.Dice.Length; k++)
+        {
+            if (a.Dice[k] != b.Dice[k])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static int Features(WeaponDefinition weapon, FamilyDefinition family, WeaponsTuning tuning)
+    {
+        int features = 0;
+        features |= weapon.Light ? 1 : 0;
+        features |= weapon.Finesse ? 2 : 0;
+        features |= weapon.ThrownRange is not null ? 4 : 0;
+        features |= weapon.Reach >= 2 ? 8 : 0;
+        features |= weapon.PointBlank ? 16 : 0;
+        features |= !weapon.Loading ? 32 : 0;
+        features |= (weapon.MinReach ?? 1) == 1 ? 64 : 0;
+        features |= family.StrengthClass is not { } strengthClass || tuning.Threshold(strengthClass) is null ? 128 : 0;
+        return features;
+    }
+}
+
+/// <summary>
+/// W 21.1 rule 14: a top-level group tag (<see cref="FamiliesKind.TopLevelGroupTags"/>; the subtags <c>bow</c> and
+/// <c>crossbow</c> are not counted) borne by fewer than 3 weapon or focus families, all waves counted. It fails at
+/// <c>$.families[i].tags</c> of the first family, by id, bearing the tag, or at <c>$.families</c> when none does.
+/// </summary>
+public sealed class GroupTagFamiliesCheck : WeaponRecordCheck
+{
+    /// <summary>The fewest families a top-level group tag needs (W 21.1 rule 14).</summary>
+    public const int MinFamilies = 3;
+
+    /// <summary>The check, reading the family records.</summary>
+    public GroupTagFamiliesCheck()
+        : base("content.W211.GroupTagFamilies")
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
+    {
+        foreach (string tag in FamiliesKind.TopLevelGroupTags)
+        {
+            int count = 0;
+            int first = -1;
+            for (int i = 0; i < families.Length; i++)
+            {
+                var family = families[i];
+                if ((family.Category is ItemCategory.Weapon or ItemCategory.Focus) && HasTag(family, tag))
+                {
+                    count++;
+                    if (first < 0 || string.CompareOrdinal(family.Id, families[first].Id) < 0)
+                    {
+                        first = i;
+                    }
+                }
+            }
+
+            if (count < MinFamilies)
+            {
+                fail(
+                    FamiliesFile,
+                    first < 0 ? "$.families" : Member(FamilyAt(first), "tags"),
+                    $"the group tag \"{tag}\" is borne by {count} weapon or focus families, fewer than {MinFamilies} (W 21.1 rule 14).");
+            }
+        }
+    }
+}
+
+/// <summary>
+/// W 21.1 rule 16, on the family and verb records: <c>srd</c> without <c>srdSource</c> (at <c>.srdSource</c>);
+/// <c>adapted</c> without <c>srd</c> (at <c>.adapted</c>); a verb of <see cref="W211Checks.SrdAdaptedVerbs"/> without
+/// <c>srd</c> (at <c>.srd</c>) or, carrying it, without <c>adapted</c> (at <c>.adapted</c>); and an M1 verb outside
+/// <see cref="W211Checks.SrdVerbs"/> that carries <c>srd</c> (at <c>.srd</c>).
+/// </summary>
+public sealed class SrdSourceCheck : WeaponRecordCheck
+{
+    /// <summary>The check, reading the family and verb records.</summary>
+    public SrdSourceCheck()
+        : base("content.W211.SrdSource", VerbsFile)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
+    {
+        for (int i = 0; i < families.Length; i++)
+        {
+            var family = families[i];
+            Flags(FamiliesFile, FamilyAt(i), "family", family.Id, family.Srd, family.SrdSource, family.Adapted, fail);
+        }
+
+        var verbs = content.RecordsIn(VerbsFile);
+        for (int i = 0; i < verbs.Length; i++)
+        {
+            var verb = (VerbDefinition)verbs[i];
+            string at = VerbAt(i);
+            Flags(VerbsFile, at, "verb", verb.Id, verb.Srd, verb.SrdSource, verb.Adapted, fail);
+            if (W211Checks.SrdAdaptedVerbs.Contains(verb.Id, StringComparer.Ordinal))
+            {
+                if (!verb.Srd)
+                {
+                    fail(VerbsFile, Member(at, "srd"), $"the verb \"{verb.Id}\" is adapted from the SRD (W 19) but has no srd flag (W 21.1 rule 16).");
+                }
+                else if (!verb.Adapted)
+                {
+                    fail(VerbsFile, Member(at, "adapted"), $"the verb \"{verb.Id}\" is adapted from the SRD (W 19) but has no adapted flag (W 21.1 rule 16).");
+                }
+            }
+            else if (verb.Srd && verb.Wave == Wave.M1 && !W211Checks.SrdVerbs.Contains(verb.Id, StringComparer.Ordinal))
+            {
+                fail(VerbsFile, Member(at, "srd"), $"the M1 verb \"{verb.Id}\" is original (W 19) but carries srd (W 21.1 rule 16).");
+            }
+        }
+    }
+
+    private static void Flags(string file, string at, string what, string id, bool srd, string? srdSource, bool adapted, Action<string, string, string> fail)
+    {
+        if (srd && srdSource is null)
+        {
+            fail(file, Member(at, "srdSource"), $"the {what} \"{id}\" is flagged srd but has no srdSource (W 21.1 rule 16).");
+        }
+
+        if (adapted && !srd)
+        {
+            fail(file, Member(at, "adapted"), $"the {what} \"{id}\" is flagged adapted but not srd (W 21.1 rule 16).");
         }
     }
 }

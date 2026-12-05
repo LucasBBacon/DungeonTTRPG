@@ -34,5 +34,10 @@ public static class StaticChecks
             new LauncherRangeCheck(),
             new StrainedNamedCheck(),
             new ImprovisedCheck(),
+            new FocusShapeCheck(),
+            new AltTypeCapCheck(),
+            new StrictDominanceCheck(),
+            new GroupTagFamiliesCheck(),
+            new SrdSourceCheck(),
         ];
 }
