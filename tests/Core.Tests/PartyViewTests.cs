@@ -494,6 +494,41 @@ public class PartyViewTests
     }
 
     [Fact]
+    public void An_exchange_out_of_an_over_capacity_pack_is_refused_only_when_it_grows_the_pack()
+    {
+        // Owner ruling (2026-12-05): an exchange whose source is an over-capacity pack is allowed when the pack's
+        // use does not grow (equal or lighter), and refused OverCapacity when it would.
+        var full = Seed(
+            Effects.Apply(Empty(), GearStrength, Hero, new EffectSource(Hero)),
+            (Shield, PackAt(Hero, 0), 1),
+            (Sword, PackAt(Hero, 1), 1),
+            (Dagger, PackAt(Hero, 2), 1),
+            (Handaxe, HandAt(Hero, WeaponSetId.A, Hand.Main), 1),
+            (ItemFixtures.Orb, HandAt(Hero, WeaponSetId.A, Hand.Off), 1),
+            (ItemFixtures.Greataxe, HandAt(Hero, WeaponSetId.B, Hand.Main), 1));
+        var s = Effects.Remove(full, full.Effects.Single(e => e.EffectId == GearStrength).Seq);
+        Assert.Equal(4, Inventory.PackUsed(Rules, s, Hero));
+        Assert.True(Inventory.PackOver(Rules, s, Hero));
+
+        // Heavier: the dagger (1) out, the greataxe (2) in, 4 -> 5.
+        Refused(s, Move(3, ToHand(Hero, WeaponSetId.B, Hand.Main)), CommandError.OverCapacity);
+
+        // Equal: the longsword (1) out, the handaxe (1) in; the pack stays 4/3.
+        var equal = Accepted(s, Move(2, ToHand(Hero, WeaponSetId.A, Hand.Main))).State;
+        Assert.Equal((WeaponSetId.A, Hand.Main), WeaponSetSlotOf(equal, 2));
+        Assert.Equal(4, Inventory.PackUsed(Rules, equal, Hero));
+        Assert.True(Inventory.PackOver(Rules, equal, Hero));
+
+        // Lighter: the shield (2) out, the orb (1) in, 4 -> 3, and the pack is no longer over.
+        var lighter = Accepted(s, Move(1, ToHand(Hero, WeaponSetId.A, Hand.Off))).State;
+        Assert.Equal(3, Inventory.PackUsed(Rules, lighter, Hero));
+        Assert.False(Inventory.PackOver(Rules, lighter, Hero));
+    }
+
+    private static (WeaponSetId, Hand) WeaponSetSlotOf(GameState s, int item) =>
+        Inventory.Find(s, item)!.Location is WeaponSetSlot w ? (w.Set, w.Hand) : throw new InvalidOperationException("not in a hand");
+
+    [Fact]
     public void OverCapacity()
     {
         // Strength 1 from gear: pack 4, filled; then the gear effect goes and the pack is 4/3.
@@ -508,11 +543,11 @@ public class PartyViewTests
         var s = Effects.Remove(full, full.Effects.Single(e => e.EffectId == GearStrength).Seq);
         Assert.True(Inventory.PackOver(Rules, s, Hero));
 
-        // Nothing is ejected, nothing moves in, not even by exchange.
+        // Nothing is ejected, and nothing moves in (an exchange that would grow the pack is pinned by
+        // An_exchange_out_of_an_over_capacity_pack_is_refused_only_when_it_grows_the_pack).
         Assert.True(full.Items.SequenceEqual(s.Items));
         Refused(s, Move(4, ToPack(Hero)), CommandError.OverCapacity);
         Refused(s, Move(5, ToPack(Hero)), CommandError.OverCapacity);
-        Refused(s, Move(2, ToHand(Hero, WeaponSetId.A, Hand.Main)), CommandError.OverCapacity);
 
         // Moving out still works, and once back under the pack takes items again.
         var r = Accepted(s, Move(3, ToHand(Hero, WeaponSetId.B, Hand.Main))).State;

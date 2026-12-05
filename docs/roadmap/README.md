@@ -606,12 +606,15 @@ Owner rulings of 2026-12-05, plan calls and calls made while building, for the o
   leaving or entering a hand always moves whole. Refusals, in this order and at no cost: `UnknownItem`, `UnknownUnit`,
   `InCombat`, `InvalidTarget`, `RestOnly`, `NotBeltable`, `WrongHand`/`HandBlocked` (the destination set, then the
   source set), `OverCapacity`, `BeltFull`, `PackFull`.
-- **The over-capacity pack, a deliberate reading (flagged for the owner).** An item in an over-capacity pack (after a
-  capacity loss, ITEMS 5.4) can leave by any move except an exchange: to an empty place, into a matching belt stack,
-  or into another unit's pack with room. An exchange from an over-capacity source pack is refused `OverCapacity`, because the occupant would enter that pack, even when the pack's use would not grow (a
-  longsword out, a handaxe in). Plan call 6 counts the pack the occupant lands in as a receiving place, and "over
-  capacity" is measured before the command. If the intent was "nothing is added beyond what leaves", this needs a
-  ruling; it is one condition in `PartyView.CheckRoom` and one test (`PartyViewTests.OverCapacity`).
+- **The over-capacity pack (owner ruling, 2026-12-05).** An item in an over-capacity pack (after a capacity loss,
+  ITEMS 5.4) can leave by any move: to an empty place, into a matching belt stack, into another unit's pack with
+  room, or by an exchange that does not grow the pack (the occupant costs the same or less than the item: a longsword
+  out and a handaxe in keeps the pack over; a shield out and an orb in brings it under). An exchange that would grow
+  an over-capacity pack (a dagger out, a greataxe in) is refused `OverCapacity`, and nothing may move into one
+  otherwise. A pack under capacity still refuses an exchange that would push it over (`PackFull`). Plan call 6 had
+  counted the occupant's pack as a receiving place measured before the command, which refused even equal swaps;
+  that could strand a held weapon while 15a has no drop. Built in `PartyView.CheckRoom`; pinned by
+  `PartyViewTests.An_exchange_out_of_an_over_capacity_pack_is_refused_only_when_it_grows_the_pack`.
 - New `CommandError` members and their greyed rows (`"doc": "items"`, strings `items.greyed.<Id>`): `WrongHand` ("Can't
   be held there"), `HandBlocked` ("The other hand is in the way"), `UnknownItem` ("Unknown item"), `InCombat` ("Not
   during combat"), `RestOnly` ("Only at a rest"), `NotBeltable` ("Can't go on the belt"), `BeltFull` ("Belt full"),

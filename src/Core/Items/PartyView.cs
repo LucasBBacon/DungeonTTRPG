@@ -213,7 +213,8 @@ internal static class PartyView
     }
 
     // The receiving places are the destination pack or belt and, in an exchange, the pack or belt the occupant lands in.
-    // OverCapacity if one is over before the command; BeltFull for a belt index at or past the capacity; PackFull if the
+    // OverCapacity if the destination is over before the command, or if an exchange would grow an over-capacity source
+    // pack; BeltFull for a belt index at or past the capacity; PackFull if the
     // pack the occupant lands in cannot take it once the item has left. A pack destination's own PackFull (not one dose
     // placeable) comes from IntoPack.
     private static CommandError CheckRoom(GameState s, RulesContext rules, ItemInstance item, ItemPlace to, ItemInstance? exchanged)
@@ -224,14 +225,12 @@ internal static class PartyView
             PlaceKind.Belt => Inventory.BeltOver(rules, s, to.Owner),
             _ => false,
         };
-        if (exchanged is not null)
+        // The source place in an exchange (owner ruling, 2026-12-05): an over-capacity pack refuses only an exchange
+        // that grows its use (the occupant costs more than the item); an equal or lighter one is allowed. A belt's use
+        // is its slot count, which an exchange never grows.
+        if (exchanged is not null && item.Location is PackSlot p && Inventory.PackOver(rules, s, p.Unit))
         {
-            over |= item.Location switch
-            {
-                PackSlot p => Inventory.PackOver(rules, s, p.Unit),
-                BeltSlot b => Inventory.BeltOver(rules, s, b.Unit),
-                _ => false,
-            };
+            over |= Inventory.PackCost(rules, exchanged) > Inventory.PackCost(rules, item);
         }
 
         if (over)
@@ -246,8 +245,11 @@ internal static class PartyView
 
         if (exchanged is not null && item.Location is PackSlot pack)
         {
-            int used = checked(Inventory.PackUsed(rules, s, pack.Unit) - Inventory.PackCost(rules, item) + Inventory.PackCost(rules, exchanged));
-            if (used > Inventory.PackCapacity(rules, s, pack.Unit))
+            int before = Inventory.PackUsed(rules, s, pack.Unit);
+            int used = checked(before - Inventory.PackCost(rules, item) + Inventory.PackCost(rules, exchanged));
+            // Past capacity and growing: a pack under capacity before cannot be pushed over; an over pack that does
+            // not grow was allowed above.
+            if (used > Inventory.PackCapacity(rules, s, pack.Unit) && used > before)
             {
                 return CommandError.PackFull;
             }
