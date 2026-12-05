@@ -54,6 +54,30 @@ internal static class ItemFixtures
             ? f with { Text = "{\"effects\": [" + string.Join(", ", effects) + "]}" }
             : f));
 
+    /// <summary>
+    /// Seeds <paramref name="s"/> with <paramref name="items"/> (ruling P2): one <see cref="ItemCreated"/> per entry, ids from
+    /// <see cref="GameState.NextItemId"/> upward, origin <c>{Container, 1}</c>, <see cref="ItemInstance.StackMax"/> read from
+    /// the record and <see cref="ItemInstance.Spent"/> = StackMax − count, folded through <see cref="InventoryFold.Apply"/>.
+    /// Returns the seeded state and the events.
+    /// </summary>
+    public static (GameState State, ImmutableArray<GameEvent> Events) Seed(
+        RulesContext rules, GameState s, params (string record, ItemLocation at, int count)[] items)
+    {
+        var events = ImmutableArray.CreateBuilder<GameEvent>(items.Length);
+        var state = s;
+        foreach (var (record, at, count) in items)
+        {
+            var stackMax = ItemRules.StackMaxOf(
+                rules.FindItem(record) ?? throw new ArgumentException($"Unknown item \"{record}\".", nameof(items)), rules.Inventory);
+            var created = new ItemCreated(new ItemInstance(
+                state.NextItemId, record, at, stackMax, stackMax - count, true, new ItemOrigin(ItemChannel.Container, 1)));
+            events.Add(created);
+            state = InventoryFold.Apply(state, created);
+        }
+
+        return (state, events.MoveToImmutable());
+    }
+
     /// <summary>A gear record (mundane, not beltable) of the given shape.</summary>
     public static ItemDefinition Gear(string id, ItemCategory category, EquipSlot slot, int size, params string[] tags) =>
         new(File, id, "family.test." + id.Split('.')[^1], category, null, [.. tags], Rarity.Mundane, size, slot, false);

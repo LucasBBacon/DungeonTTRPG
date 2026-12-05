@@ -4,6 +4,7 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core;
@@ -276,3 +277,32 @@ public sealed record ForcedMoved(
 /// collision. It raises no rule event.
 /// </summary>
 public sealed record Collided(UnitId Causer, UnitId Moved, UnitId? Struck, GridPos At, int Amount) : GameEvent;
+
+/// <summary>
+/// <paramref name="Item"/> came into the run (M1-15a plan call 4; ITEMS 18.3). The instance carries its id (the run's
+/// <see cref="GameState.NextItemId"/>), its place and its origin, so a kit issue is <c>Item.Origin.Channel</c>. Folded by
+/// <see cref="InventoryFold"/>; it raises no rule event.
+/// </summary>
+public sealed record ItemCreated(ItemInstance Item) : GameEvent;
+
+/// <summary>
+/// Item <paramref name="Item"/> moved from <paramref name="From"/> to <paramref name="To"/> (M1-15a plan call 4). Moving
+/// never costs ticks (ITEMS 7.2). Folded by <see cref="InventoryFold"/>; it raises no rule event.
+/// </summary>
+public sealed record ItemMoved(int Item, ItemLocation From, ItemLocation To) : GameEvent;
+
+/// <summary>
+/// <paramref name="Doses"/> doses moved from stack <paramref name="From"/> into stack <paramref name="To"/> (M1-15a plan
+/// call 4; ITEMS 12.8); a source left with none is deleted. Folded by <see cref="InventoryFold"/>; it raises no rule
+/// event.
+/// </summary>
+public sealed record ItemMerged(int From, int To, int Doses) : GameEvent;
+
+/// <summary>Where a coin change came from (M1 scope ruling 3.2).</summary>
+public enum CoinSource { Found, Salvage, Sell, Scrap, Buy, Barter, Service, TicketLock, Kit }
+
+/// <summary>
+/// The party's coin changed by <paramref name="Delta"/>, from <paramref name="Source"/> (M1 scope ruling 3.2). Folded by
+/// <see cref="InventoryFold"/>; it raises no rule event.
+/// </summary>
+public sealed record CoinChanged(int Delta, CoinSource Source) : GameEvent;
