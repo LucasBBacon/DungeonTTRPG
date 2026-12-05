@@ -148,7 +148,7 @@ public class AbilityRecordTests
     // --- Reserved and refused ---
 
     [Theory]
-    [InlineData("onHit", "M1-16")]
+    [InlineData("onHit", "M1-16b")]
     [InlineData("onEvent:ally.fell", "M1-20")]
     public void A_reserved_cost_is_refused_naming_its_step(string token, string step)
     {

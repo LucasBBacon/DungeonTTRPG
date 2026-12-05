@@ -16,7 +16,7 @@ namespace Dungeon.Core.AbilityModel;
 /// A record is <c>{id, kind, cost, pool?, target?, resolve?, damage?, effects?, reaction?, forcedMovement?, hook?, combatOnly?}</c>.
 /// <list type="bullet">
 /// <item><c>kind</c>: <c>atWill</c>, <c>limited</c> or <c>reaction</c>; <c>passive</c>, <c>toggle</c> and <c>sustained</c> are reserved.</item>
-/// <item><c>cost</c>: <c>action</c>, <c>attack</c> (M1-14a), <c>bonus</c>, <c>free</c>, <c>none</c>, <c>reaction</c> or <c>move:N</c> (N at least 1); <c>onHit</c> (M1-16) and <c>onEvent:&lt;id&gt;</c> (M1-20) are reserved.</item>
+/// <item><c>cost</c>: <c>action</c>, <c>attack</c> (M1-14a), <c>bonus</c>, <c>free</c>, <c>none</c>, <c>reaction</c> or <c>move:N</c> (N at least 1); <c>onHit</c> (M1-16b) and <c>onEvent:&lt;id&gt;</c> (M1-20) are reserved.</item>
 /// <item><c>pool</c>: <c>{id, count}</c>, count at least 1.</item>
 /// <item><c>target</c>: <c>{shape: single, range, count?, who?}</c> (<c>who</c>: <c>any</c>, the default, <c>foe</c> or
 /// <c>allyOrSelf</c>), <c>{shape: burst, radius, range?}</c>, <c>{shape: cone, length}</c> or <c>{shape: line, length}</c>,
@@ -98,7 +98,7 @@ public sealed class AbilitiesKind : ContentKind
             case "reaction": return new AbilityCost(CostKind.Reaction);
             case "free": return new AbilityCost(CostKind.Free);
             case "none": return new AbilityCost(CostKind.None);
-            case "onHit": return new AbilityCost(CostKind.OnHit); // reserved to M1-16; refused by AbilityRules
+            case "onHit": return new AbilityCost(CostKind.OnHit); // reserved to M1-16b; refused by AbilityRules
         }
 
         if (s.StartsWith("move:", StringComparison.Ordinal))

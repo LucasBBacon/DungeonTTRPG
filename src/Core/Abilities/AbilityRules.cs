@@ -272,7 +272,7 @@ internal static class AbilityRules
     {
         switch (cost.Kind)
         {
-            case CostKind.OnHit: return "the \"onHit\" cost is reserved to M1-16.";
+            case CostKind.OnHit: return "the \"onHit\" cost is reserved to M1-16b.";
             case CostKind.OnEvent: return "the \"onEvent:<id>\" cost is reserved to M1-20.";
             case CostKind.Move:
                 return cost.Move >= 1 && cost.Event is null ? null : "a movement cost is move:N with N a whole number of at least 1.";

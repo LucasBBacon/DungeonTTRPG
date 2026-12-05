@@ -278,7 +278,7 @@ public static partial class AbilityUse
             CostKind.Move => Turns.MovementLeft(rules, s, user) < cost.Move ? CommandError.NoMovementLeft : CommandError.None,
             CostKind.None => CommandError.None,
             _ => throw new InvalidOperationException(
-                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-16, M1-20)."),
+                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-16b, M1-20)."),
         };
         if (error != CommandError.None)
         {

@@ -58,7 +58,7 @@ public static partial class Queries
 /// <summary>The threatened zone (W 8; M1-14b plan call 3).</summary>
 internal static class Threat
 {
-    /// <summary>The largest reach: 1 until M1-16's weapons.</summary>
+    /// <summary>The largest reach: 1 until M1-16d's weapons.</summary>
     internal const int Reach = 1;
 
     /// <summary>
