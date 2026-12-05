@@ -2,6 +2,7 @@ using System;
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using Dungeon.Core.Content;
+using Dungeon.Core.Damage;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.Items;
@@ -245,10 +246,21 @@ public sealed class FamiliesKind : ContentKind
 
 /// <summary>
 /// The item records, <c>items/items.json</c>: <c>{id, family, category, kind?, tags?, rarity, size, equip: {slot},
-/// beltable}</c> with content ids that start <c>item.</c>. Strict JSON, so every later field (<c>channels</c>,
-/// <c>value</c>, <c>use</c>, <c>weapon{}</c> ...) is refused until its step adds it. <see cref="Resolve"/> checks each
-/// record with <see cref="ItemRules.Check"/> against the loaded tuning (else <see cref="InventoryTuning.Default"/>), that
-/// its family exists with the same category, and that it has the name string <c>&lt;id&gt;.name</c>.
+/// beltable, weapon?}</c> with content ids that start <c>item.</c>. Strict JSON, so every later field (<c>channels</c>,
+/// <c>value</c>, <c>use</c>, <c>focus{}</c> ...) is refused until its step adds it, and so is any key of <c>weapon{}</c>
+/// outside W 20.1 (<c>strengthClass</c>, <c>training</c>, <c>ability</c>: W 21.1 rules 5 and 8).
+/// <c>weapon{dice, versatileDice?, damageType, altDamageType?, riderFlag?, hands, light?, finesse?, reach?, minReach?,
+/// range?, thrown? {range}, loading?, pointBlank?, verb}</c> (M1-16a plan call 2) is refused, at
+/// <c>$.items[i].weapon.&lt;field&gt;</c>, when: <c>dice</c> is empty or a die is not <c>NdS</c> with S in {4, 6, 8, 10,
+/// 12}; <c>versatileDice</c> is present other than exactly when <c>hands</c> is <c>versatile</c>; not exactly one of
+/// <c>reach</c> and <c>range</c> is present; <c>minReach</c> or <c>thrown</c> appears without <c>reach</c>;
+/// <c>reach</c>, <c>minReach</c>, <c>range</c> or <c>thrown.range</c> is below 1; <c>loading</c> or <c>pointBlank</c> is
+/// true without <c>range</c>; <c>altDamageType</c> equals <c>damageType</c>. A melee weapon without <c>minReach</c> reads 1
+/// (W 20.1). Reach above <c>reachMax</c> and <c>minReach</c> above <c>reach</c> are left to the W 21.1 static check.
+/// <see cref="Resolve"/> checks each record with <see cref="ItemRules.Check"/> against the loaded tuning (else
+/// <see cref="InventoryTuning.Default"/>); that its family exists with the same category, is not a focus family (focus
+/// items are M2) and is not a stub of a wave later than <see cref="Waves.Build"/>; that <c>weapon.verb</c> names a verb;
+/// and that it has the name string <c>&lt;id&gt;.name</c>.
 /// </summary>
 public sealed class ItemsKind : ContentKind
 {
@@ -285,7 +297,8 @@ public sealed class ItemsKind : ContentKind
             var equip = Need(file, Member(at, "equip"), r.Equip);
             var slot = ParseLowerEnum<EquipSlot>(file, Member(Member(at, "equip"), "slot"), equip.Slot);
             bool beltable = Need(file, Member(at, "beltable"), r.Beltable);
-            result.Add(new ItemDefinition(file.Name, id, family, category, kind, tags, rarity, size, slot, beltable));
+            var weapon = r.Weapon is null ? null : Weapon(file, Member(at, "weapon"), r.Weapon);
+            result.Add(new ItemDefinition(file.Name, id, family, category, kind, tags, rarity, size, slot, beltable, weapon));
         }
 
         return result.MoveToImmutable();
@@ -311,6 +324,24 @@ public sealed class ItemsKind : ContentKind
             {
                 throw new ContentLoadException(
                     FileName, Member(at, "category"), $"the family \"{family.Id}\" is a {family.Category}, not a {item.Category}.");
+            }
+
+            if (family.Category == ItemCategory.Weapon && family.Wave is { } wave && wave > Waves.Build)
+            {
+                throw new ContentLoadException(
+                    FileName, Member(at, "family"), $"the family \"{family.Id}\" is a {wave} stub; its step fills it.");
+            }
+
+            if (family.Category == ItemCategory.Focus)
+            {
+                throw new ContentLoadException(
+                    FileName, Member(at, "family"), $"the family \"{family.Id}\" is a focus family; focus items are M2.");
+            }
+
+            if (item.Weapon is { } weapon && set.Find<VerbDefinition>(weapon.Verb) is null)
+            {
+                throw new ContentLoadException(
+                    FileName, Member(Member(at, "weapon"), "verb"), $"\"{weapon.Verb}\" names no verb.");
             }
 
             string key = item.Id + ".name";
@@ -354,6 +385,104 @@ public sealed class ItemsKind : ContentKind
         return tags;
     }
 
+    // The weapon{} block at field (plan call 2).
+    private static WeaponDefinition Weapon(ContentFile file, string field, WeaponDto dto)
+    {
+        string diceField = Member(field, "dice");
+        var items = Need(file, diceField, dto.Dice);
+        if (items.Length == 0)
+        {
+            throw new ContentLoadException(file.Name, diceField, "the list is empty; a weapon has at least one die.");
+        }
+
+        var dice = ImmutableArray.CreateBuilder<WeaponDice>(items.Length);
+        for (int j = 0; j < items.Length; j++)
+        {
+            dice.Add(WeaponDice.Read(file, Item(diceField, j), items[j]));
+        }
+
+        var damageType = ParseLowerEnum<DamageType>(file, Member(field, "damageType"), dto.DamageType);
+        DamageType? altDamageType = dto.AltDamageType is null
+            ? null
+            : ParseLowerEnum<DamageType>(file, Member(field, "altDamageType"), dto.AltDamageType);
+        var hands = ParseLowerEnum<WeaponHands>(file, Member(field, "hands"), dto.Hands);
+        string verb = Id(file, Member(field, "verb"), dto.Verb).Value;
+
+        bool versatile = hands == WeaponHands.Versatile;
+        if (versatile != dto.VersatileDice is not null)
+        {
+            throw new ContentLoadException(file.Name, Member(field, "versatileDice"), versatile
+                ? "a versatile weapon has versatileDice."
+                : $"only a versatile weapon has versatileDice; this weapon is {dto.Hands}.");
+        }
+
+        WeaponDice? versatileDice = versatile ? WeaponDice.Read(file, Member(field, "versatileDice"), dto.VersatileDice) : null;
+
+        if (dto.Reach is not null && dto.Range is not null)
+        {
+            throw new ContentLoadException(file.Name, Member(field, "range"), "a weapon has reach or range, not both.");
+        }
+
+        if (dto.Reach is null && dto.Range is null)
+        {
+            throw new ContentLoadException(file.Name, Member(field, "reach"), "a weapon has reach (melee) or range (a launcher).");
+        }
+
+        bool melee = dto.Reach is not null;
+        if (!melee && dto.MinReach is not null)
+        {
+            throw new ContentLoadException(file.Name, Member(field, "minReach"), "only a melee weapon (one with reach) has minReach.");
+        }
+
+        if (!melee && dto.Thrown is not null)
+        {
+            throw new ContentLoadException(file.Name, Member(field, "thrown"), "only a melee weapon (one with reach) is thrown.");
+        }
+
+        if (melee && dto.Loading == true)
+        {
+            throw new ContentLoadException(file.Name, Member(field, "loading"), "only a launcher (a weapon with range) has loading.");
+        }
+
+        if (melee && dto.PointBlank == true)
+        {
+            throw new ContentLoadException(file.Name, Member(field, "pointBlank"), "only a launcher (a weapon with range) has pointBlank.");
+        }
+
+        if (altDamageType == damageType)
+        {
+            throw new ContentLoadException(file.Name, Member(field, "altDamageType"), $"altDamageType repeats damageType ({dto.DamageType}).");
+        }
+
+        int? reach = AtLeastOne(file, Member(field, "reach"), dto.Reach);
+        int? minReach = melee ? AtLeastOne(file, Member(field, "minReach"), dto.MinReach) ?? 1 : null;
+        int? range = AtLeastOne(file, Member(field, "range"), dto.Range);
+        int? thrownRange = dto.Thrown is null
+            ? null
+            : AtLeastOne(file, Member(Member(field, "thrown"), "range"), Need(file, Member(Member(field, "thrown"), "range"), dto.Thrown.Range));
+
+        return new WeaponDefinition(
+            dice.MoveToImmutable(),
+            versatileDice,
+            damageType,
+            altDamageType,
+            dto.RiderFlag ?? false,
+            hands,
+            dto.Light ?? false,
+            dto.Finesse ?? false,
+            reach,
+            minReach,
+            range,
+            thrownRange,
+            dto.Loading ?? false,
+            dto.PointBlank ?? false,
+            verb);
+    }
+
+    // An optional distance that, when present, is at least 1.
+    private static int? AtLeastOne(ContentFile file, string field, int? value) =>
+        value < 1 ? throw new ContentLoadException(file.Name, field, $"the value is {value}; it is at least 1.") : value;
+
     private sealed class ItemsDto
     {
         [JsonPropertyName("items")] public ItemDto?[]? Items { get; set; }
@@ -370,6 +499,31 @@ public sealed class ItemsKind : ContentKind
         [JsonPropertyName("size")] public int? Size { get; set; }
         [JsonPropertyName("equip")] public EquipDto? Equip { get; set; }
         [JsonPropertyName("beltable")] public bool? Beltable { get; set; }
+        [JsonPropertyName("weapon")] public WeaponDto? Weapon { get; set; }
+    }
+
+    private sealed class WeaponDto
+    {
+        [JsonPropertyName("dice")] public string?[]? Dice { get; set; }
+        [JsonPropertyName("versatileDice")] public string? VersatileDice { get; set; }
+        [JsonPropertyName("damageType")] public string? DamageType { get; set; }
+        [JsonPropertyName("altDamageType")] public string? AltDamageType { get; set; }
+        [JsonPropertyName("riderFlag")] public bool? RiderFlag { get; set; }
+        [JsonPropertyName("hands")] public string? Hands { get; set; }
+        [JsonPropertyName("light")] public bool? Light { get; set; }
+        [JsonPropertyName("finesse")] public bool? Finesse { get; set; }
+        [JsonPropertyName("reach")] public int? Reach { get; set; }
+        [JsonPropertyName("minReach")] public int? MinReach { get; set; }
+        [JsonPropertyName("range")] public int? Range { get; set; }
+        [JsonPropertyName("thrown")] public ThrownDto? Thrown { get; set; }
+        [JsonPropertyName("loading")] public bool? Loading { get; set; }
+        [JsonPropertyName("pointBlank")] public bool? PointBlank { get; set; }
+        [JsonPropertyName("verb")] public string? Verb { get; set; }
+    }
+
+    private sealed class ThrownDto
+    {
+        [JsonPropertyName("range")] public int? Range { get; set; }
     }
 
     private sealed class EquipDto

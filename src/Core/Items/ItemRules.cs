@@ -5,20 +5,24 @@ using System.Linq;
 namespace Dungeon.Core.Items;
 
 /// <summary>
-/// The rules an item record keeps (M1-15a plan call 1) and the queries read from a record: stack size, light, stacking and
-/// pack cost.
+/// The rules an item record keeps (M1-15a plan call 1; rules 6–9 M1-16a plan call 2) and the queries read from a record:
+/// stack size, light, stacking and pack cost.
 /// </summary>
 public static class ItemRules
 {
-    /// <summary>The tag that makes a weapon light (until M1-16 moves light into <c>weapon{}</c>).</summary>
-    public const string LightTag = "light";
+    // W 10.2: chassis facts are fields of weapon{}, never tags of a weapon or focus item.
+    private static readonly ImmutableArray<string> ChassisTags = ["finesse", "heavy", "light", "reach"];
 
     /// <summary>
     /// The first rule <paramref name="item"/> breaks, as a message, or null if it keeps them all: (1) <c>kind</c> is present
-    /// exactly for a consumable; (2) <c>equip.slot</c> fits the category; (3) <c>size</c> is 0 for a key,
+    /// exactly for a consumable; (2) <c>equip.slot</c> fits the category (a weapon's is <c>mainHand</c> or <c>twoHand</c>:
+    /// <c>either</c> is retired for weapons, owner ruling 8); (3) <c>size</c> is 0 for a key,
     /// <see cref="InventoryTuning.BulkySize"/> for armour, a shield or a two-hander, and 1 otherwise; (4) <c>beltable</c> is
     /// true exactly for a consumable (not a remedy), a scroll, a wand and a talisman; (5) the tags are distinct, non-empty
-    /// ASCII; (6) a <c>light</c> tag is only on a weapon whose slot is main hand or either.
+    /// ASCII; (6) <c>weapon{}</c> is present exactly on a weapon; (7) no weapon or focus item has a chassis-fact tag
+    /// (<c>light</c>, <c>heavy</c>, <c>finesse</c> or <c>reach</c>; W 10.2); (8) a weapon's slot is <c>twoHand</c> exactly
+    /// when its <c>weapon.hands</c> is <c>twoHanded</c>, and <c>mainHand</c> otherwise; (9) <c>weapon.light</c> is never set
+    /// on a two-handed weapon.
     /// </summary>
     public static string? Check(ItemDefinition item, InventoryTuning tuning) => Problem(item, tuning)?.Message;
 
@@ -35,11 +39,11 @@ public static class ItemRules
         };
     }
 
-    /// <summary>True if <paramref name="item"/> is a light weapon: a weapon tagged <c>light</c>.</summary>
+    /// <summary>True if <paramref name="item"/> is a light weapon: a weapon whose <c>weapon.light</c> is set.</summary>
     public static bool IsLight(ItemDefinition item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return item.Category == ItemCategory.Weapon && item.Tags.Contains(LightTag, StringComparer.Ordinal);
+        return item.Category == ItemCategory.Weapon && item.Weapon?.Light == true;
     }
 
     /// <summary>True if <paramref name="item"/> stacks: a consumable, scroll, wand or talisman. Gear never stacks.</summary>
@@ -56,7 +60,7 @@ public static class ItemRules
         return item.Size;
     }
 
-    /// <summary>As <see cref="Check"/>, with the record field that breaks the rule (<c>kind</c>, <c>equip.slot</c>, <c>size</c>, <c>beltable</c> or <c>tags</c>).</summary>
+    /// <summary>As <see cref="Check"/>, with the record field that breaks the rule (<c>kind</c>, <c>equip.slot</c>, <c>size</c>, <c>beltable</c>, <c>tags</c>, <c>weapon</c> or <c>weapon.light</c>).</summary>
     internal static (string Field, string Message)? Problem(ItemDefinition item, InventoryTuning tuning)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -115,11 +119,41 @@ public static class ItemRules
             }
         }
 
-        // 6. light only on a one-handed weapon.
-        if (tags.Contains(LightTag, StringComparer.Ordinal)
-            && !(item.Category == ItemCategory.Weapon && item.Slot is EquipSlot.MainHand or EquipSlot.Either))
+        // 6. weapon{} if and only if a weapon.
+        bool weapon = item.Category == ItemCategory.Weapon;
+        if (weapon != item.Weapon is not null)
         {
-            return ("tags", "light is only on a weapon whose slot is mainHand or either.");
+            return ("weapon", weapon
+                ? "a weapon has a weapon block."
+                : $"only a weapon has a weapon block; this item is a {category}.");
+        }
+
+        // 7. no chassis-fact tag on a weapon or focus item (W 10.2).
+        if (item.Category is ItemCategory.Weapon or ItemCategory.Focus)
+        {
+            foreach (var tag in tags)
+            {
+                if (ChassisTags.Contains(tag, StringComparer.Ordinal))
+                {
+                    return ("tags", $"\"{tag}\" is a chassis fact, a field of the weapon block, never a tag (W 10.2).");
+                }
+            }
+        }
+
+        if (item.Weapon is { } w)
+        {
+            // 8. twoHand if and only if twoHanded; mainHand otherwise.
+            var slot = w.Hands == WeaponHands.TwoHanded ? EquipSlot.TwoHand : EquipSlot.MainHand;
+            if (item.Slot != slot)
+            {
+                return ("equip.slot", $"a {Lower(w.Hands)} weapon has the slot {Lower(slot)}, not {Lower(item.Slot)}.");
+            }
+
+            // 9. never light and two-handed.
+            if (w.Light && w.Hands == WeaponHands.TwoHanded)
+            {
+                return ("weapon.light", "a two-handed weapon is never light.");
+            }
         }
 
         return null;
@@ -127,7 +161,7 @@ public static class ItemRules
 
     private static bool SlotFits(ItemCategory category, EquipSlot slot) => category switch
     {
-        ItemCategory.Weapon => slot is EquipSlot.MainHand or EquipSlot.Either or EquipSlot.TwoHand,
+        ItemCategory.Weapon => slot is EquipSlot.MainHand or EquipSlot.TwoHand,
         ItemCategory.Focus => slot is EquipSlot.MainHand or EquipSlot.OffHand or EquipSlot.TwoHand,
         ItemCategory.Shield => slot == EquipSlot.OffHand,
         ItemCategory.Armour => slot == EquipSlot.Armour,

@@ -149,8 +149,9 @@ public sealed record FamilyDefinition(
 
 /// <summary>
 /// An item record, <c>items/items.json</c>: <c>{id, family, category, kind?, tags?, rarity, size, equip: {slot},
-/// beltable}</c>. Ids start <c>item.</c>. <see cref="Kind"/> is present exactly for a consumable; the rules a record
-/// must keep are <see cref="ItemRules.Check"/>.
+/// beltable, weapon?}</c>. Ids start <c>item.</c>. <see cref="Kind"/> is present exactly for a consumable, and
+/// <see cref="Weapon"/> exactly for a weapon (M1-16a plan call 2); the rules a record must keep are
+/// <see cref="ItemRules.Check"/>.
 /// </summary>
 public sealed record ItemDefinition(
     string File,
@@ -162,12 +163,13 @@ public sealed record ItemDefinition(
     Rarity Rarity,
     int Size,
     EquipSlot Slot,
-    bool Beltable) : ContentRecord(File, Id)
+    bool Beltable,
+    WeaponDefinition? Weapon = null) : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(9);
+        w.BeginRecord(10);
         w.String(0, Id);
         w.String(1, Family);
         w.Enum(2, Category);
@@ -177,6 +179,7 @@ public sealed record ItemDefinition(
         w.Int32(6, Size);
         w.Enum(7, Slot);
         w.Bool(8, Beltable);
+        w.OptionalRecord(9, Weapon);
         w.EndRecord();
     }
 }
