@@ -54,7 +54,8 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// v13 (M1-14b) adds the Disengage bit (<c>budget.disengaged</c>);
+    /// v13 (M1-14b) adds the Disengage bit (<c>budget.disengaged</c>) and the suspended step (<c>moving</c>, with its held
+    /// events);
     /// version 12 (M1-14a) added each unit's size, the Frighten repeat set and the Rally record (<c>size</c> by name,
     /// <c>frightenedBy</c>, <c>rallied</c>) and the frame's <c>self</c> target form (M1-14a Task 2);
     /// version 11 (M1-13b) added granted movement (budget.movementGranted) and the frame's harmful bit;
@@ -177,6 +178,7 @@ public static class Snapshot
             Phase = s.Phase,
             Step = s.Step.ToString(),
             Floor = s.Floor,
+            Moving = s.Moving is null ? null : MoveFrameDto.From(s.Moving),
         });
     }
 
@@ -193,9 +195,9 @@ public static class Snapshot
     /// The hero, each unit's budget, spent counts, opener charge, abilities and reaction settings are checked by <see cref="GameState.Create"/>, and the
     /// combat state (the before-round-1 marker included), the opener marks, the run end and <c>nextEventSeq</c> by the
     /// same rules the core holds them to (M1-10 task 1; M1-11 task 1). A pending decision is checked by its kind: a shrine
-    /// boon against the shrine it stands on, a reaction decision with its suspended use (M1-11 plan call 12), whose
-    /// structure only is checked here, its held events (M1-12a plan call 12) included; the rules-dependent part waits for
-    /// the answer.
+    /// boon against the shrine it stands on, a reaction decision with its suspended use (M1-11 plan call 12) or suspended
+    /// step (M1-14b plan call 7), whose structure only is checked here, its held events (M1-12a plan call 12) included; the
+    /// rules-dependent part waits for the answer.
     /// </summary>
     public static GameState Load(string json) => PersistenceJson.Read<StateDto, GameState>(json, FromDto);
 
@@ -347,12 +349,13 @@ public static class Snapshot
             : null;
 
         var resolution = dto.Resolution?.ToFrame();
+        var moving = dto.Moving?.ToFrame();
         long phase = PersistenceJson.Need(dto.Phase, "phase");
         var step = PersistenceJson.ParseEnum<ClockStep>(dto.Step, "step");
         int floor = PersistenceJson.Need(dto.Floor, "floor");
 
         // The same rules the core holds these fields to; a breach surfaces as a format error.
-        GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution);
+        GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution, moving);
         GameState.CheckClock(phase, step, effects, nextEffectSeq);
         GameState.CheckFloor(floor, state.Config);
 
@@ -371,6 +374,7 @@ public static class Snapshot
             Phase = phase,
             Step = step,
             Floor = floor,
+            Moving = moving,
         };
     }
 
@@ -508,6 +512,9 @@ public static class Snapshot
 
         // The floor the run is on (M1-12b owner ruling 1), 1 to the route's floor count.
         [JsonPropertyName("floor"), JsonPropertyOrder(24), JsonRequired] public int? Floor { get; set; }
+
+        // Required: Save always writes it (as null when no step is suspended; M1-14b plan call 8, version 13).
+        [JsonPropertyName("moving"), JsonPropertyOrder(25), JsonRequired] public MoveFrameDto? Moving { get; set; }
 
         public SaveHeader ToHeader() => new(
             PersistenceJson.Need(Version, "version"),
@@ -1066,8 +1073,49 @@ public static class Snapshot
     }
 
     /// <summary>
-    /// A held event of a suspended use (M1-12a plan call 12), tagged by <see cref="Type"/>, its rule-event id (the
-    /// event name in lower camel case for the condition events). The held types are a closed set: <c>unitDied</c>
+    /// A combat step suspended on an "ask me" opportunity attack (M1-14b plan call 7): the mover, the step's direction by
+    /// name, the drag bit, the asked reactor and candidate, and the held events in held order, written as a suspended
+    /// use's are.
+    /// </summary>
+    private sealed class MoveFrameDto
+    {
+        [JsonPropertyName("mover"), JsonPropertyOrder(0), JsonRequired] public int? Mover { get; set; }
+        [JsonPropertyName("dir"), JsonPropertyOrder(1), JsonRequired] public string? Dir { get; set; }
+        [JsonPropertyName("drag"), JsonPropertyOrder(2), JsonRequired] public bool? Drag { get; set; }
+        [JsonPropertyName("reactor"), JsonPropertyOrder(3), JsonRequired] public int? Reactor { get; set; }
+        [JsonPropertyName("candidate"), JsonPropertyOrder(4), JsonRequired] public string? Candidate { get; set; }
+        [JsonPropertyName("held"), JsonPropertyOrder(5), JsonRequired] public HeldEventDto?[]? Held { get; set; }
+
+        public static MoveFrameDto From(MoveFrame f)
+        {
+            if (f.Held.IsDefault)
+            {
+                throw new InvalidOperationException("Cannot save a suspended step whose held events are uninitialised.");
+            }
+
+            return new MoveFrameDto
+            {
+                Mover = f.Mover.Value,
+                Dir = f.Dir.ToString(),
+                Drag = f.Drag,
+                Reactor = f.Reactor.Value,
+                Candidate = f.Candidate,
+                Held = f.Held.Select(HeldEventDto.Of).ToArray(),
+            };
+        }
+
+        public MoveFrame ToFrame() => new(
+            new UnitId(PersistenceJson.Need(Mover, "moving mover")),
+            PersistenceJson.ParseEnum<Direction>(Dir, "moving dir"),
+            PersistenceJson.Need(Drag, "moving drag"),
+            new UnitId(PersistenceJson.Need(Reactor, "moving reactor")),
+            PersistenceJson.Need(Candidate, "moving candidate"),
+            [.. PersistenceJson.Need(Held, "moving held").Select(e => PersistenceJson.Need(e, "moving held event").ToEvent())]);
+    }
+
+    /// <summary>
+    /// A held event of a suspended use (M1-12a plan call 12) or step (M1-14b plan call 7), tagged by <see cref="Type"/>,
+    /// its rule-event id (the event name in lower camel case for the condition events). The held types are a closed set: <c>unitDied</c>
     /// (<c>unit</c>, <c>at</c>), <c>unitMoved</c> (<c>unit</c>, <c>from</c>, <c>to</c>), <c>abilityResolved</c>
     /// (<c>unit</c> is the user, <c>ability</c>), and the condition events of Task 3: <c>conditionApplied</c> (<c>unit</c>
     /// is the holder, <c>seq</c>, <c>condition</c>, <c>source</c> as <c>{unit}</c> with null for the environment,
@@ -1153,7 +1201,7 @@ public static class Snapshot
             },
             TurnStartLost l => new HeldEventDto { Type = TurnStartLostType, Unit = l.Unit.Value, ThisFight = l.ThisFight },
             _ => throw new InvalidOperationException(
-                $"Cannot save a suspended ability use holding a {e?.GetType().Name ?? "null"} event; a held event is one of unitDied, "
+                $"Cannot save a suspended command holding a {e?.GetType().Name ?? "null"} event; a held event is one of unitDied, "
                 + "unitMoved, abilityResolved, conditionApplied, conditionEnded and turnStartLost."),
         };
 

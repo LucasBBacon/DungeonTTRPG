@@ -1,0 +1,361 @@
+using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Conditions;
+using Dungeon.Core.Effects;
+using Xunit;
+using static Dungeon.Core.Tests.Fixtures;
+
+namespace Dungeon.Core.Tests;
+
+// The classes share their names with their namespaces, so name them explicitly inside this namespace.
+using Conditions = Dungeon.Core.Conditions.Conditions;
+using Effects = Dungeon.Core.Effects.Effects;
+
+/// <summary>
+/// M1-14b Task 6 (plan calls 7 and 8): the suspended step (<see cref="GameState.Moving"/>) saves, loads and digests, and
+/// its rules-free structure is checked on load (<c>GameState.CheckRunState</c>); the rules-dependent part throws when the
+/// decision is answered. Unless a test says otherwise P1 (the hero) at (3,2) is a Hidden <c>always</c> holder, P2 at
+/// (3,1) holds the fixture "ask me" opportunity attack, E3 (Guarded) steps W from (2,2) to (1,2) on its turn, and P4 far
+/// off holds a conditionEnded watcher that marks it: P1's attack ends its Hidden, which the frame holds while P2 is asked.
+/// </summary>
+public class MoveFramePersistenceTests
+{
+    private static readonly UnitId P1 = new(1);
+    private static readonly UnitId P2 = new(2);
+    private static readonly UnitId P3 = new(3);
+    private static readonly UnitId E3 = new(3);
+    private static readonly UnitId P4 = new(4);
+    private static readonly UnitId E4 = new(4);
+    private static readonly UnitId P5 = new(5);
+
+    private const string Oa = AbilityFixtures.OpportunityAttack;
+    private const string OaAsk = "test.oa_ask";
+    private const string Guarded = AbilityFixtures.Guarded;
+    private const string Watch = "test.watch";
+    private const string Mark = "test.mark";
+
+    private static RulesContext R => OpportunityAttackTests.R;
+
+    private static readonly GridMap Open = GridMap.Parse(".........", ".........", ".........", ".........", ".........", ".........");
+
+    private static GridPos P(int x, int y) => new(x, y);
+
+    private static ImmutableArray<string> Sorted(string[] abilities) => [.. abilities.OrderBy(a => a, StringComparer.Ordinal)];
+
+    private static Unit Hero(int id, int x, int y, params string[] abilities) => U(id, x, y) with { Abilities = Sorted(abilities) };
+
+    private static Unit Foe(int id, int x, int y, int hp, params string[] abilities) =>
+        new(new UnitId(id), P(x, y), Faction.Enemy, [], EnemyStats, hp) { Abilities = Sorted(abilities) };
+
+    // The units in a fight in id order, `first`'s turn, P1 the hero.
+    private static GameState Fight(UnitId first, params Unit[] units)
+    {
+        var s = GameState.Create(Open, [.. units], 7, hero: P1);
+        var order = s.Units.Select(u => u.Id).ToImmutableArray();
+        return s with { Combat = new CombatState(order, order.IndexOf(first), 1), Step = ClockStep.Act, Phase = 5 };
+    }
+
+    private static GameState With(GameState s, UnitId unit, string effect) =>
+        Effects.Apply(s, effect, unit, new EffectSource(unit));
+
+    private static GameState Hidden(GameState s, UnitId unit) =>
+        Conditions.Insert(R, s, Catalogue.Hidden, unit, new EffectSource(unit), ConditionInsert.None).Next;
+
+    private static GameState Scene()
+    {
+        var s = Fight(E3, Hero(1, 3, 2, Oa), Hero(2, 3, 1, OaAsk), Foe(3, 2, 2, 40), Hero(4, 7, 5));
+        return Hidden(With(With(s, E3, Guarded), P4, Watch), P1);
+    }
+
+    private static StepResult Ok(GameState s, Command c)
+    {
+        var r = Engine.Apply(s, c, R);
+        Assert.True(r.Ok, r.Error.ToString());
+        return r;
+    }
+
+    private static MoveCommand Step(UnitId mover) => new(mover, Direction.W);
+
+    private static AnswerDecisionCommand Answer(GameState s, bool take) => new(s.Pending!.Id, take ? Resolution.Take : Resolution.Decline);
+
+    // The scene asked: P2 holds the decision, the frame holds P1's Hidden end.
+    private static GameState Asked() => Ok(Scene(), Step(E3)).State;
+
+    private static void Check(GameState s) =>
+        GameState.CheckRunState(s.Units, s.Hero, s.Combat, s.Ended, s.NextEventSeq, s.Pending, s.Resolution, s.Moving);
+
+    private static GameState WithUnit(GameState s, UnitId id, Func<Unit, Unit> change)
+    {
+        var u = s.FindUnit(id)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(u), change(u)) };
+    }
+
+    // An event as text; a damage roll holds an array, so it is spelled out.
+    private static string Text(GameEvent e) => e is DamageRolled d
+        ? $"DamageRolled {d.Target.Value} {d.Roll.Crit} {string.Join(";", d.Roll.Parts.Select(p => p.ToString()))}"
+        : e.ToString()!;
+
+    private static string[] Texts(IEnumerable<GameEvent> events) => [.. events.Select(Text)];
+
+    // --- Round trip ---
+
+    [Fact]
+    public void A_pending_move_frame_saves_loads_and_resumes_to_the_same_result()
+    {
+        var asked = Asked();
+        var frame = asked.Moving!;
+        Assert.Equal((E3, Direction.W, false, P2, OaAsk), (frame.Mover, frame.Dir, frame.Drag, frame.Reactor, frame.Candidate));
+        var ended = Assert.Single(frame.Held);
+        Assert.Equal(new ConditionEnded(((ConditionEnded)ended).Seq, Catalogue.Hidden, P1, ((ConditionEnded)ended).Reason), ended);
+
+        var json = Snapshot.Save(asked);
+        Assert.Contains("\"moving\":{\"mover\":3,\"dir\":\"W\",\"drag\":false,\"reactor\":2,\"candidate\":\"test.oa_ask\",\"held\":[{\"type\":\"conditionEnded\",\"unit\":1,", json);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+        Assert.Equal(StateDigest.Of(asked), StateDigest.Of(loaded));
+        Assert.Equal(frame.Held.ToArray(), loaded.Moving!.Held.ToArray());
+        Assert.Null(loaded.Resolution);
+
+        foreach (bool take in new[] { false, true })
+        {
+            var live = Ok(asked, Answer(asked, take));
+            var resumed = Ok(loaded, Answer(loaded, take));
+            Assert.Equal(Snapshot.Save(live.State), Snapshot.Save(resumed.State));
+            Assert.Equal(StateDigest.Of(live.State), StateDigest.Of(resumed.State));
+            Assert.Equal(Texts(live.Events), Texts(resumed.Events));
+
+            // The held Hidden end dispatched once, after the step: P4 is marked once.
+            Assert.Null(resumed.State.Moving);
+            Assert.Single(resumed.Events.OfType<EffectApplied>(), e => e.EffectId == Mark && e.Holder == P4);
+        }
+    }
+
+    [Fact]
+    public void The_move_frame_changes_the_digest()
+    {
+        var asked = Asked();
+        var f = asked.Moving!;
+        var variants = new[]
+        {
+            asked with { Moving = null },
+            asked,
+            asked with { Moving = f with { Mover = P1 } },
+            asked with { Moving = f with { Dir = Direction.N } },
+            asked with { Moving = f with { Drag = true } },
+            asked with { Moving = f with { Reactor = P4 } },
+            asked with { Moving = f with { Candidate = Oa } },
+            asked with { Moving = f with { Held = [] } },
+            asked with { Moving = f with { Held = [.. f.Held, .. f.Held] } },
+        };
+        var digests = variants.Select(StateDigest.Of).ToArray();
+        Assert.Equal(digests.Length, digests.Distinct().Count());
+
+        // A frame with uninitialised held events is refused, as a suspended use's is.
+        var unset = asked with { Moving = f with { Held = default } };
+        Assert.Throws<ArgumentException>(() => StateDigest.Of(unset));
+        Assert.Throws<InvalidOperationException>(() => Snapshot.Save(unset));
+    }
+
+    // --- Load-time invariants ---
+
+    [Fact]
+    public void Bad_move_frames_are_format_errors()
+    {
+        var asked = Asked();
+        var f = asked.Moving!;
+        var combat = asked.Combat!;
+        var pending = asked.Pending!;
+        var strike = Engine.Apply(HeldEventsTests.AskFight(), HeldEventsTests.StrikeBoth, AbilityFixtures.HeldRules).State.Resolution!;
+
+        var cases = new (string Name, GameState State)[]
+        {
+            ("both frames set", asked with { Resolution = strike }),
+            ("no pending decision", asked with { Pending = null }),
+            ("out of combat", asked with { Combat = null }),
+            ("before round 1", asked with { Combat = combat with { Current = 0, BeforeRound1 = true } }),
+            ("unknown direction", asked with { Moving = f with { Dir = (Direction)99 } }),
+            ("the mover gone", asked with { Moving = f with { Mover = new UnitId(99) } }),
+            ("the mover not on its turn", asked with { Combat = combat with { Current = 0 } }),
+            ("the mover's turn vacated", asked with { Combat = combat with { TurnVacated = true } }),
+            ("the reactor gone", asked with { Moving = f with { Reactor = new UnitId(99) } }),
+            ("the reactor not party", asked with { Moving = f with { Reactor = E3 } }),
+            ("the reactor of the mover's faction", asked with { Moving = f with { Mover = P1 }, Combat = combat with { Current = 0 } }),
+            ("the reaction used", WithUnit(asked, P2, u => u with { Budget = u.Budget with { ReactionUsed = true } })),
+            ("the candidate not held", asked with { Moving = f with { Candidate = Oa } }),
+            ("the candidate not a content id", asked with { Moving = f with { Candidate = "Not An Id" } }),
+            ("the decision off the reactor's square", asked with { Pending = pending with { Source = P(0, 0) } }),
+            ("the decision naming another unit", asked with { Pending = pending with { Unit = P1, Source = P(3, 2) } }),
+            ("a bad held event", asked with { Moving = f with { Held = [new ConditionEnded(0, Catalogue.Hidden, P1, ConditionEndReason.Triggered)] } }),
+        };
+
+        foreach (var (name, s) in cases)
+        {
+            var thrown = Assert.Throws<ArgumentException>(() => Check(s));
+            Assert.True(thrown.ParamName == "moving", $"{name}: {thrown.Message}");
+            Assert.True(Throws<SnapshotFormatException>(() => Snapshot.Load(Snapshot.Save(s))), name);
+        }
+
+        // An uninitialised held list, and a held event the save cannot carry.
+        Assert.Equal("moving", Assert.Throws<ArgumentException>(() => Check(asked with { Moving = f with { Held = default } })).ParamName);
+        var json = Snapshot.Save(asked);
+        var held = json[json.IndexOf("\"held\":[{\"type\":\"conditionEnded\"", StringComparison.Ordinal)..];
+        held = held[..(held.IndexOf(']') + 1)];
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(held, "\"held\":[{\"type\":\"unitStood\",\"unit\":1}]")));
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(held, "\"held\":[null]")));
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"dir\":\"W\"", "\"dir\":\"99\"")));
+
+        // The sound frame passes.
+        Check(asked);
+    }
+
+    private static bool Throws<T>(Action act)
+        where T : Exception
+    {
+        try
+        {
+            act();
+            return false;
+        }
+        catch (T)
+        {
+            return true;
+        }
+    }
+
+    [Fact]
+    public void A_save_missing_moving_is_a_format_error()
+    {
+        foreach (var s in new[] { Scene(), Asked() })
+        {
+            var json = Snapshot.Save(s);
+            var moving = s.Moving is null ? "\"moving\":null" : json[json.IndexOf("\"moving\":", StringComparison.Ordinal)..^1];
+            Assert.EndsWith(moving + "}", json);
+            Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("," + moving, string.Empty)));
+        }
+
+        // Each of the frame's fields is required too.
+        var asked = Snapshot.Save(Asked());
+        foreach (var field in new[] { "\"mover\":3,", "\"dir\":\"W\",", "\"drag\":false,", "\"reactor\":2,", "\"candidate\":\"test.oa_ask\"," })
+        {
+            Assert.Contains(field, asked);
+            Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(asked.Replace(field, string.Empty)));
+        }
+    }
+
+    // --- The rules-dependent part, checked on the answer ---
+
+    [Fact]
+    public void A_resumed_frame_whose_candidate_is_not_a_leaveZone_reaction_throws()
+    {
+        // P2 also holds a ward, and a hand-edited frame asks about it: the load takes it (the structure is sound), the
+        // answer refuses it.
+        var asked = Asked();
+        var ward = WithUnit(asked, P2, u => u with { Abilities = Sorted([.. u.Abilities, AbilityFixtures.ShieldWard]) });
+        ward = ward with { Moving = ward.Moving! with { Candidate = AbilityFixtures.ShieldWard } };
+        var loaded = Snapshot.Load(Snapshot.Save(ward));
+        Assert.Equal(AbilityFixtures.ShieldWard, loaded.Moving!.Candidate);
+        foreach (bool take in new[] { false, true })
+        {
+            Assert.Throws<InvalidOperationException>(() => Engine.Apply(loaded, Answer(loaded, take), R));
+        }
+
+        // The reactor no longer in the zone: P2 moved off to (3,0), its decision with it.
+        var away = WithUnit(asked, P2, u => u with { Pos = P(3, 0) });
+        away = away with { Pending = away.Pending! with { Source = P(3, 0) } };
+        Assert.Throws<InvalidOperationException>(() => Engine.Apply(Snapshot.Load(Snapshot.Save(away)), Answer(away, false), R));
+
+        // The mover exempt: E3 has Disengaged.
+        var exempt = WithUnit(asked, E3, u => u with { Budget = u.Budget with { Disengaged = true } });
+        Assert.Throws<InvalidOperationException>(() => Engine.Apply(Snapshot.Load(Snapshot.Save(exempt)), Answer(exempt, true), R));
+    }
+
+    // --- The held set ---
+
+    [Fact]
+    public void The_move_frame_held_set_is_the_suspended_use_held_set()
+    {
+        var asked = Asked();
+        var frame = asked.Moving!;
+        GameState Holding(GameEvent e) => asked with { Moving = frame with { Held = [e] } };
+
+        // What Provoke holds in 14b: the Hidden end of an attacking reactor (Task 5's report), within the set.
+        Assert.All(frame.Held, e => Assert.IsType<ConditionEnded>(e));
+
+        // Not held, as for a suspended use: Stand and Escape are commands, never raised inside a walk.
+        foreach (var e in new GameEvent[] { new UnitStood(P1, StandRoute.Movement), new GrappleEscaped(P1, E3) })
+        {
+            var s = Holding(e);
+            Assert.Throws<ArgumentException>(() => Check(s));
+            Assert.Throws<InvalidOperationException>(() => Snapshot.Save(s));
+            Assert.Throws<ArgumentException>(() => StateDigest.Of(s));
+        }
+
+        // Every other core rule event is in the held set: validated, saved, loaded and digested. An opportunity attack
+        // starts no fight and no turn, so the excluded events cannot reach a move frame either. A new rule event must join
+        // the held set or this exclusion list.
+        var excluded = new[] { typeof(CombatStarted), typeof(TurnStarted), typeof(TurnEnded), typeof(UnitStood), typeof(GrappleEscaped) };
+        var samples = new GameEvent[]
+        {
+            new AbilityResolved(P2, AbilityFixtures.TwoStrike),
+            new ConditionApplied(4, "cond.prone", P1, new EffectSource(P2), 1, true),
+            new ConditionEnded(4, "cond.prone", P1, ConditionEndReason.Triggered),
+            new UnitDied(P1, new GridPos(0, 1)),
+            new UnitMoved(P2, new GridPos(2, 1), new GridPos(3, 1)),
+            new TurnStartLost(P1, 1),
+        };
+        foreach (var rule in RuleEvents.Core.Where(r => !excluded.Contains(r.EventType)))
+        {
+            var sample = samples.SingleOrDefault(e => e.GetType() == rule.EventType);
+            Assert.True(sample is not null, $"Rule event {rule.Id} ({rule.EventType.Name}) is neither held nor excluded.");
+            var s = Holding(sample);
+            Check(s);
+            Assert.Equal([sample], Snapshot.Load(Snapshot.Save(s)).Moving!.Held.ToArray());
+            Assert.NotEqual(StateDigest.Of(asked), StateDigest.Of(s));
+        }
+    }
+
+    // --- Two asks in one step (controller ruling R3) ---
+
+    [Fact]
+    public void A_second_ask_in_the_same_step_carries_the_held_events_and_they_dispatch_once()
+    {
+        // A = P1 at (3,1), Hidden, on always; B = P2 at (3,2) and C = P3 at (3,3) on "ask me"; E4 (Guarded, 40 HP) steps
+        // W from (2,2), leaving all three zones; P5 far off holds the conditionEnded watcher.
+        var start = Fight(E4, Hero(1, 3, 1, Oa), Hero(2, 3, 2, OaAsk), Hero(3, 3, 3, OaAsk), Foe(4, 2, 2, 40), Hero(5, 7, 5));
+        start = Hidden(With(With(start, E4, Guarded), P5, Watch), P1);
+
+        var first = Ok(start, Step(E4));
+        var hiddenEnded = Assert.Single(first.Events.OfType<ConditionEnded>(), e => e.Holder == P1 && e.ConditionId == Catalogue.Hidden);
+        Assert.Equal(P2, first.State.Moving!.Reactor);
+        Assert.Equal([hiddenEnded], first.State.Moving.Held.ToArray());
+
+        // Decline B: the walk reaches C, which is asked; the second frame carries A's held end.
+        var second = Ok(first.State, Answer(first.State, take: false));
+        Assert.IsType<DecisionRequested>(second.Events[^1]);
+        Assert.Equal(P3, second.State.Moving!.Reactor);
+        Assert.Equal(P3, second.State.Pending!.Unit);
+        Assert.Equal([hiddenEnded], second.State.Moving.Held.ToArray());
+        Assert.DoesNotContain(second.Events, e => e is EffectApplied or UnitMoved or ConditionEnded);
+
+        // Saved and loaded, it is still there.
+        var loaded = Snapshot.Load(Snapshot.Save(second.State));
+        Assert.Equal([hiddenEnded], loaded.Moving!.Held.ToArray());
+        Assert.Equal(StateDigest.Of(second.State), StateDigest.Of(loaded));
+
+        foreach (bool take in new[] { false, true })
+        {
+            var r = Ok(loaded, Answer(loaded, take));
+            Assert.Null(r.State.Moving);
+            Assert.Null(r.State.Pending);
+            var marked = Assert.Single(r.Events.OfType<EffectApplied>(), e => e.EffectId == Mark);
+            Assert.Equal(P5, marked.Holder);
+            int moved = r.Events.IndexOf(Assert.Single(r.Events.OfType<UnitMoved>()));
+            Assert.True(r.Events.IndexOf(marked) > moved);
+            Assert.DoesNotContain(r.Events, e => e is ConditionEnded);
+            Assert.Single(r.State.Effects, e => e.EffectId == Mark && e.Holder == P5);
+            Assert.Equal(take, r.State.FindUnit(P3)!.Budget.ReactionUsed);
+            Assert.False(r.State.FindUnit(P2)!.Budget.ReactionUsed);
+        }
+    }
+}
