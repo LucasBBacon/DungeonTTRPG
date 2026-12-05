@@ -154,8 +154,8 @@ public class VerbRecordTests
     [InlineData("verb.lunge", "Lunge", "On your own turn: if you moved at least 2 squares this turn and are adjacent to a target you were not adjacent to at turn start, your first attack against it after that movement has advantage.")]
     [InlineData("verb.flourish", "Flourish", "On your own turn, once per turn, after a melee hit, you may step 1 square without spending speed. The unit you hit makes no opportunity attack for that step; other units do.")]
     [InlineData("verb.aim", "Aim", "On your own turn, your first attack made before you move counts as having advantage for Exploit (it does not gain advantage).")]
-    [InlineData("verb.parry", "Parry", "Reaction, policy ifItChangesOutcome with target filter nonMinion: +2 AC against one melee attack roll.")]
-    [InlineData("verb.receive", "Receive", "Reaction: when a hostile enters your threatened zone from outside it by its own movement, make one attack with this weapon. Default policy always with target filter nonMinion.")]
+    [InlineData("verb.parry", "Parry", "Reaction: +2 AC against one melee attack roll. By default, used only when it changes the outcome. Not against minions.")]
+    [InlineData("verb.receive", "Receive", "Reaction: when a hostile enters your threatened zone from outside it by its own movement, make one attack with this weapon. Used every time by default. Not against minions.")]
     [InlineData("verb.graze", "Graze", "Once per turn, when a Strength attack with this weapon misses, the target takes your Strength modifier (if positive) as the weapon's damage type. No rider, no verb. Never on a miss caused by a reaction (Parry, Interpose or any reaction AC bonus). A natural 1 allows it. Minions take none.")]
     [InlineData("verb.pry", "Pry", "This attack ignores the target's shield bonus and Interpose.")]
     [InlineData("verb.puncture", "Puncture", "This attack doubles piercing's armour reduction.")]
@@ -175,6 +175,13 @@ public class VerbRecordTests
         Assert.DoesNotContain("7.6", textEntry.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("*", textEntry.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("`", textEntry.Text, StringComparison.Ordinal);
+
+        // Player-facing English: no record field or enum value (Parry's and Receive's W 7.1 policy and filter are
+        // reworded).
+        foreach (string code in new[] { "policy", "ifItChangesOutcome", "nonMinion", "always", "isReaction" })
+        {
+            Assert.DoesNotContain(code, textEntry.Text, StringComparison.Ordinal);
+        }
     }
 
     // --- The load refusals ---

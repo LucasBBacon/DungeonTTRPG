@@ -887,6 +887,9 @@ Calls made while building, flagged for review:
 - Any item in the active set's off hand, not only a weapon, blocks the versatile die (`Weapons.DamageDice`; W 11.2).
 - The Strained warning reads Strength excluding conditions, with gear counted (owner question (a)).
 - `WeaponContentTests.No_reach_weapon_carries_Topple` pins the W 8 review-checklist value under the W 21.1 table.
+- Parry's and Receive's `<id>.text` strings say their policy and target filter in plain English ("by default", "Not
+  against minions") rather than W 7.1's `ifItChangesOutcome`, `always` and `nonMinion`; `VerbRecordTests` refuses a
+  record field or enum value in any verb text.
 
 Versions and evidence:
 - Rules version 12 (the item schema, the weapon tuning, verb records, and `light` read from `weapon{}`); save version
