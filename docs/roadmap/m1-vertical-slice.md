@@ -606,9 +606,14 @@ version of its own; M1-14a raises them for its own state (rules version
   `An_OA_and_a_ward_share_one_reaction_both_ways`),
   `AskMeMoveTests` (including `Declined_equals_never_and_taken_equals_always`,
   `Held_events_dispatch_once_on_completion`),
-  `MoveFramePersistenceTests`, `DisengageTests` and
-  `OpportunityRecordTests` (the `leaveZone` load rules and
-  `PolicyNeedsRoll`).
+  `MoveFramePersistenceTests` (including
+  `A_pending_move_frame_saves_loads_and_resumes_to_the_same_result` and
+  `A_second_ask_in_the_same_step_carries_the_held_events_and_they_dispatch_once`),
+  `DisengageTests` (including
+  `Disengaged_clears_at_the_units_next_turn_start_and_at_fight_start_and_end`)
+  and `OpportunityRecordTests` (the `leaveZone` load rules and
+  `PolicyNeedsRoll`, including
+  `Setting_ifItChangesOutcome_on_a_leaveZone_reaction_is_PolicyNeedsRoll_at_no_cost`).
 
 ---
 
@@ -693,7 +698,7 @@ families and verbs.
     `MoveFrame` or re-verify it.
   - Hardening note: when the resume checks after a loaded move frame
     (`ResolveMoveReaction`) change, also re-check the dragged-unit
-    exclusion (owner answer Q1) and `CheckMove`. Today a hand-made save
+    exclusion (owner answer Q1), the reactor's `Hp > 0` and `CheckMove`. Today a hand-made save
     with `Drag` set and the dragged unit as reactor would resolve an
     opportunity attack Q1 forbids; no save the engine writes reaches it.
 

@@ -511,9 +511,10 @@ read; the plan is `docs/superpowers/plans/2026-12-05-m1-14b-opportunity.md`. Rul
   with `MoveFrameDto`); `StateRecord` is now 20 fields, the move frame digested as field 19. `CheckRunState` validates
   the frame's rules-free part (17 refused shapes); the rules-dependent part (the candidate is a `leaveZone` reaction,
   the reactor's zone holds the leaving step, the mover is not exempt) throws on resume, as `Continue` does.
-- Built call (ledger R1, Task 5): the halves are internal, `Engine.Provoke(rules, s, move, provokers, from, after,
-  events)` and `Engine.Step(rules, s, move)`; `Provoke` takes the `MoveCommand`, not just the mover, because the frame
-  needs its direction and drag bit.
+- Built call (ledger R1, pre-flight): Task 4 names the provoke and step halves, which stay internal:
+  `Engine.Provoke(rules, s, move, provokers, from, after, events)` and `Engine.Step(rules, s, move)`.
+- Built call (Task 5 ruling): `Provoke` takes the `MoveCommand`, not just the mover, because the frame needs its
+  direction and drag bit.
 - **Built call (Task 5), flagged for M1-16:** a resumed move frame recomputes the provokers after the reactor
   (`Queries.Provokers` on the resumed state) instead of storing them. That equals the step-start set only while no
   reaction moves a unit or changes the mover's exemption, which holds in 14b. M1-16's push and Topple on reactions must
@@ -526,7 +527,15 @@ read; the plan is `docs/superpowers/plans/2026-12-05-m1-14b-opportunity.md`. Rul
   `ConditionEnded` (a reactor's Hidden ending), and `MoveFramePersistenceTests` pins that set.
 - Built calls in tests: a Grappled mover (speed 0) is refused `NoMovementLeft`, not `MovementDenied` (Surprised covers
   `MovementDenied`); when an OA kills a non-hero mover, its turn ends and the next unit's turn start refreshes that
-  unit's reaction, so "the second provoker spent nothing" is read as the absence of its `ReactionTaken`.
+  unit's reaction, so "the second provoker spent nothing" is read as the absence of its `ReactionTaken`. The plan's
+  test name `whilePoolAtLeastHalf_with_an_empty_pool` was wrong, since an empty pool fails `Legal`; the test pins a
+  below-half but spendable pool and is named
+  `ThreatTests.A_holder_whose_only_OA_is_whilePoolAtLeastHalf_with_a_below_half_pool_is_still_a_provoker` (Task 3 ruling). The "reference-equal
+  before and after" half of the id-order test holds by construction (the state is immutable) and stays as
+  documentation; the real "draws nothing" proof is the engine-level test that a refused or exempt step leaves the
+  combat counter unchanged (Task 3 ruling). Ledger R3:
+  `MoveFramePersistenceTests.A_second_ask_in_the_same_step_carries_the_held_events_and_they_dispatch_once` saves and
+  loads between two asks in one step, the only path that exercises a non-empty `Held`.
 - Client: `OpportunityAttacked` has a quiet case in `GameController.Play`. `DamageDealt`, `AttackRolled` and
   `ReactionTaken` still fall to the default warning; the demo has no monsters, so HP display stays a client carry.
 - Versions: rules version 9 ("threatened zones and automatic opportunity attacks on a unit's own step; Disengage") and
