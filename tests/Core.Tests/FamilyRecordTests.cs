@@ -24,9 +24,13 @@ public class FamilyRecordTests
     private const string Orb =
         """{"id": "family.orb", "category": "focus", "tags": ["focus"], "wave": "M2", "focus": {"tradition": "arcane", "hands": "off"}, "improvised": {"dice": ["1d4"]}}""";
 
-    // The pike at [0], the potion at [1], the key at [2] and the orb at [3]: the repository items still name the potion
-    // and the key, so the whole repository loads with this as its families file.
+    // The pike at [0], the potion at [1], the key at [2] and the orb at [3]. The repository's weapon items name its own
+    // weapon families, which this fixture replaces, so Load pairs it with Items: the repository's potion and key items
+    // only, which name families the fixture keeps. The rest of the repository loads unchanged.
     private static readonly string Fixture = "{\"families\": [" + string.Join(", ", Pike, Potion, Key, Orb) + "]}";
+
+    private const string Items =
+        """{"items": [{"id": "item.key.floor", "family": "family.key", "category": "key", "rarity": "mundane", "size": 0, "equip": {"slot": "none"}, "beltable": false}, {"id": "item.potion.healing", "family": "family.potion", "category": "consumable", "kind": "potion", "rarity": "common", "size": 1, "equip": {"slot": "none"}, "beltable": true}]}""";
 
     private static readonly ImmutableArray<ContentFile> RepositoryFiles =
         [.. ContentDirectory.Read(Path.Combine(RepoRoot.Find(), "content"))];
@@ -218,5 +222,10 @@ public class FamilyRecordTests
     }
 
     private static ContentSet Load(string families) =>
-        ContentLoader.Load(RepositoryFiles.Select(f => f.Name == FamiliesKind.File ? f with { Text = families } : f));
+        ContentLoader.Load(RepositoryFiles.Select(f => f.Name switch
+        {
+            FamiliesKind.File => f with { Text = families },
+            ItemsKind.File => f with { Text = Items },
+            _ => f,
+        }));
 }
