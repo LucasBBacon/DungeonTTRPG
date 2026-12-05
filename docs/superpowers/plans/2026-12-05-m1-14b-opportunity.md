@@ -268,7 +268,7 @@ Earlier rulings that still bind:
   - `Allies_units_without_the_record_and_dead_units_never_provoke`.
   - `A_noReaction_holder_never_provokes`: covers Dazed, Stunned and Surprised.
   - `A_holder_whose_reaction_is_used_never_provokes`.
-  - `A_holder_whose_only_OA_is_whilePoolAtLeastHalf_with_an_empty_pool_is_still_a_provoker`: the query reads no policy.
+  - `A_holder_whose_only_OA_is_whilePoolAtLeastHalf_with_a_below_half_pool_is_still_a_provoker` (a below-half pool that can still be spent; a pool spent to 0 fails `Reactions.Legal`): the query reads no policy.
   - `A_Hidden_mover_provokes_nobody`, `A_Disengaged_mover_provokes_nobody`.
   - `O4_a_Frightened_mover_with_its_source_in_sight_provokes_nobody`: neither the source nor a third hostile.
   - `O4_with_the_source_out_of_sight_suppressed_or_gone_the_mover_provokes`.
