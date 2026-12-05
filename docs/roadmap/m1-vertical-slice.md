@@ -506,7 +506,8 @@ version of its own; M1-14a raises them for its own state (rules version
   actions and the skill contest; rules version 8, save version 12; done,
   see the [README notes](README.md#m1-14a-notes-for-owners)) and
   **M1-14b** (threatened zones, opportunity attacks, Disengage and "ask
-  me" opportunity attacks; rules version 9, save version 13).
+  me" opportunity attacks; rules version 9, save version 13; done, see
+  the [README notes](README.md#m1-14b-notes-for-owners)).
 - **Done in M1-12a (see its Delivers):** hold a suspended
   ability use's earlier events until the use completes, so a pending
   "ask me" frame stays valid and the reaction policy alone cannot change
@@ -525,7 +526,10 @@ version of its own; M1-14a raises them for its own state (rules version
   neither event is raisable inside a suspended use, the held-event set is
   not widened and the `StandTests` guard comment says so. Opportunity
   attacks key on the mover's own `MoveCommand` step, never on
-  `UnitMoved` (forced movement never provokes): **M1-14b's**. A grapple
+  `UnitMoved` (forced movement never provokes): done in M1-14b, where
+  `Engine.ApplyMove` is check, then provoke, then step, and only the
+  mover's own step reaches it
+  (`OpportunityAttackTests.Push_pull_shift_drag_follow_Stand_and_Escape_never_provoke`). A grapple
   holder's multi-grapple drag moved to Later with multi-grabs
   ([m4-breadth Later list](m4-breadth.md#later-not-scheduled)).
 - Carried from M1-13a: raise `GrappleEscaped`; the Release, Hide,
@@ -535,19 +539,27 @@ version of its own; M1-14a raises them for its own state (rules version
   (one grapple per holder; a second grapple is refused `AlreadyGrappling`
   and a content grab by a grappler is resisted `AlreadyGrappling`). Owner
   question O4 is resolved as [D-24](README.md#open-decisions) and built
-  in **M1-14b**.
+  in M1-14b (`Conditions.FearExempt`, read by `Queries.Provokers`).
 - Carried on from M1-14a: an attacks-per-action counter (Nick, Extra
   Attack) to M1-16; the reaction target filter `nonMinion` to M1-22;
   boss Frighten persistence across fights and the save-advantage half of
   Frightened's repeat rule to M1-24; granting the actions to heroes
   (M1-19) and monsters (M1-22).
+- Carried on from M1-14b (no content OA record ships, owner answer Q2 of
+  2026-12-05, so in a real game no unit makes opportunity attacks yet):
+  reach 2+, Receive, a ward window on an OA roll, push or Topple on
+  reactions and the move-frame resume checks to M1-16; the OA record and
+  Disengage to heroes (M1-19) and monsters (M1-22); Bar the Way's stop
+  inside the provoke stage to M1-20; `nonMinion` to M1-22; moving with
+  `Queries.Provokers` and planning through `Engine.Step` to M1-23; the
+  move-frame panel and the move preview's OA flags to M1-25.
 
 **Done when:**
 - [x] Grapple and shove size-rule tests pass (M1-14a:
   `ShoveGrappleTests.Shove_and_grapple_size_rule_refuses_two_sizes_larger_and_binds_every_faction`,
   `SkillContestTests.Size_rule`).
-- [ ] Each action has a test for success, failure and its greyed reason.
-  M1-14a's share is done: `BasicActionTests` (Dash, Dodge, drop prone,
+- [x] Each action has a test for success, failure and its greyed reason.
+  M1-14a's share: `BasicActionTests` (Dash, Dodge, drop prone,
   `Drop_prone_while_Prone_is_AlreadyProne`,
   `Each_action_out_of_combat_is_refused_NotInCombat_at_no_cost`),
   `ShoveGrappleTests` (`Shove_success_pushes_1_and_a_blocked_push_collides_for_2`,
@@ -568,7 +580,12 @@ version of its own; M1-14a raises them for its own state (rules version
   `Frighten_at_range_7_is_OutOfRange`, `Frighten_an_ally_is_InvalidTarget`,
   `Rally_cures_Frightened_on_self_once_per_fight`,
   `Rally_with_nothing_to_cure_is_NothingToCure`); every refusal has a
-  greyed row (`NamingChecksTests.Every_CommandError_has_a_greyed_row_and_string`). Disengage is **M1-14b's**.
+  greyed row (`NamingChecksTests.Every_CommandError_has_a_greyed_row_and_string`). M1-14b's share,
+  Disengage: `DisengageTests` (`Disengage_spends_the_action_and_sets_Disengaged`,
+  `Disengage_twice_needs_two_actions`, `Disengage_refusals`,
+  `Disengaged_clears_at_the_units_next_turn_start_and_at_fight_start_and_end`),
+  `OpportunityAttackTests.Disengage_then_leaving_provokes_nothing_over_two_steps_and_provokes_again_next_turn`;
+  `PolicyNeedsRoll` has its greyed row too.
 - [x] The M1-14 Escape and Dash tests of the [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 6.3 pass
   (`EscapeReleaseTests.Escape_in_the_same_turn_gives_back_speed_minus_movement_used`,
   `EscapeReleaseTests.The_grant_counts_again_after_Escape`,
@@ -578,8 +595,20 @@ version of its own; M1-14a raises them for its own state (rules version
   the combat counter unchanged
   (`ActionRoutingTests.Out_of_combat_each_M1_14_contest_or_check_that_does_not_start_a_fight_leaves_the_combat_counter_unchanged`;
   the guard itself, `SkillContestTests.Every_combat_draw_throws_out_of_combat`).
-- [ ] M1-14b: threatened zones, opportunity attacks, Disengage, "ask me"
-  opportunity attacks and the O4 exemption (D-24) have their tests.
+- [x] M1-14b: threatened zones, opportunity attacks, Disengage, "ask me"
+  opportunity attacks and the O4 exemption (D-24) have their tests:
+  `ThreatTests` (the zone, the exemptions, including
+  `O4_a_Frightened_mover_with_its_source_in_sight_provokes_nobody` and
+  `A_drag_step_does_not_provoke_the_dragged_unit_but_does_provoke_other_hostiles`),
+  `OpportunityAttackTests` (including
+  `An_OA_that_kills_the_hero_ends_with_RunEnded_last_and_does_not_throw`,
+  `A_refused_step_provokes_nothing_and_draws_nothing`,
+  `An_OA_and_a_ward_share_one_reaction_both_ways`),
+  `AskMeMoveTests` (including `Declined_equals_never_and_taken_equals_always`,
+  `Held_events_dispatch_once_on_completion`),
+  `MoveFramePersistenceTests`, `DisengageTests` and
+  `OpportunityRecordTests` (the `leaveZone` load rules and
+  `PolicyNeedsRoll`).
 
 ---
 
@@ -641,6 +670,32 @@ families and verbs.
   Attack). M1-14a pays the `attack` cost exactly as `action` (one attack
   per Attack action at levels 1–3; AB 7.1), and the derived Attack
   ability is M1-16's.
+- Carried from M1-14b (opportunity attacks at reach 1 from a held
+  `leaveZone` record, owner ruling 6 of 2026-12-04; W 8's weapon choice
+  replaces the record here):
+  - Reach 2+. It wakes the dormant "not seen" branch of the `to` test in
+    `Queries.Provokers`, which follows W 8 literally but cannot fire at
+    reach 1.
+  - Receive, on the enter trigger (W 8); it shares the one reaction with
+    the opportunity attack, and Disengage stops both (AB 7.2).
+  - A ward window on an opportunity attack's roll (Parry). M1-14b's
+    `Resolution.Opportunity` opens none, since reactions do not nest
+    (AB 7.3).
+  - Push or Topple on reactions. They replace plan call 6's throw in
+    `Engine.Step` with W 8's segment end: when a reaction displaces the
+    mover or sets its speed to 0, the command ends where it stands,
+    accepted, with no `UnitMoved` and no movement spent, and the mover
+    keeps its unspent movement (RR10 2.1 item 4).
+  - With them, the resumed move frame: it recomputes the provokers after
+    the reactor (`Queries.Provokers` on the resumed state) instead of
+    storing them. That is safe only while no reaction moves a unit or
+    changes the mover's exemption, so this step must store the list in
+    `MoveFrame` or re-verify it.
+  - Hardening note: when the resume checks after a loaded move frame
+    (`ResolveMoveReaction`) change, also re-check the dragged-unit
+    exclusion (owner answer Q1) and `CheckMove`. Today a hand-made save
+    with `Drag` set and the dragged unit as reactor would resolve an
+    opportunity attack Q1 forbids; no save the engine writes reaches it.
 
 **Done when:**
 - [ ] W 21.2 unit tests pass (including Skewer in 8 directions).
@@ -716,6 +771,9 @@ DH-37, DH-39, DH-40, HE-1.
 - Carried from M1-14a: granting the universal and skill actions
   (`act.*` records) to heroes. Actions are held per unit
   (`Unit.Abilities`); the engine grants them to no one.
+- Carried from M1-14b: granting heroes the opportunity-attack record (a
+  `leaveZone` reaction, from M1-16's weapon choice; no content OA record
+  ships, owner answer Q2 of 2026-12-05) and Disengage (`act.disengage`).
 
 **Done when:**
 - [ ] `content.*` class rows pass (`MissingRestDefensiveTool`,
@@ -744,6 +802,9 @@ RulesVersion rise after M1-11's. Patch Up routes every HP gain through
 `Healing.Gain` (M1-13a), so heal cures such as Bleeding end. Carried
 from M1-13a: the `techniquePush` tag, and Techniques as real sources of
 the M1-13a condition records (through the ability `effects` object form).
+Carried from M1-14b: Bar the Way's stop applies inside the provoke stage
+(`Engine.Provoke`), when the opportunity attack hits and before the
+leaving step (VG 7.4, W 8), not through end-of-command trigger dispatch.
 
 **Done when:**
 - [ ] `HewCeiling` and `TechniquePickerSize` pass.
@@ -820,6 +881,10 @@ Carried from M1-14a: granting the actions to monsters (ENM 5.5: every
 monster has Dash, Disengage, Dodge and Search; Shove, grapple, Hide and
 Frighten only when the kit declares them); the reaction target filter
 `nonMinion` (needs ranks).
+Carried from M1-14b: granting monsters the opportunity-attack record (a
+`leaveZone` reaction, from M1-16's weapon choice; owner answer Q2 of
+2026-12-05) and Disengage (`act.disengage`); `nonMinion` on the
+opportunity attack too. Monsters have no "ask me" (AB 7.3).
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -846,6 +911,10 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 - Carried from M1-13b: the AI's pick among tied forced-movement squares
   (CO 10.1). The core always takes the default (nearest the straight line, then
   fixed order).
+- Carried from M1-14b: the AI moves with `Queries.Provokers` (the
+  rules-true provoker set for a step), and plans a move without
+  opportunity attacks through `Engine.Step`, the step half that runs
+  without the provoke stage (ENM:2024-2025).
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -911,6 +980,10 @@ Old Ragged in a hand-built room.
   - The player's pick among tied forced-movement squares (CO 10.1). The core always takes the default: the line nearest the straight path, then the fixed order.
   - A cause field on collision damage. Today the `Collided` event just before it identifies the damage.
   - Planning a multi-target push in `AbilityUse.Opens` against the state as it stands after the earlier targets moved. See the README's M1-13b notes.
+- Carried from M1-14b:
+  - The decision panel answers the move frame too: a `DecisionKind.Reaction` decision pending with `GameState.Moving` set (an "ask me" opportunity attack, asked before its roll).
+  - The DH 17.6 move preview flags opportunity attacks from `Queries.Provokers`, filtered through `PartyKnowledge` and leaving out "ask me" reactors (AB:690-693, 703-704). The query itself is rules-true and ignores what the party knows.
+  - A display for `OpportunityAttacked`, `AttackRolled`, `ReactionTaken` and `DamageDealt`; the M0 demo gives the marker a quiet case and warns on the rest.
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss

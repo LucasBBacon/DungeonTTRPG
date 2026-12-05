@@ -175,7 +175,7 @@ here.
 | D-21 | M2-10 | Rulings EP-6 (Billets), BR-6 (Rhythm), BR-7, TR-15, TL-16 (AI terms). | ENM; EP; BR |
 | ~~D-22~~ | ~~The first content with a half-on-success save~~ | **Resolved 2026-11-28 (client): halve each part before the ladder (DH 20.3 step 2), round down, minimum of 1; effects failure only unless marked; riders kept (AB 9.2).** The ruling covers traps, locks, hazards, Keg `reflexHalf` (ROOM 11.1) and death bursts, not only abilities. M1-11 refuses `half` at load until the D-22 step; built by M2-03 with D-23 as one refactor (**lead's call**). See the [rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1. | AB 14.1; DH 20.3 |
 | ~~D-23~~ | ~~M1-35~~ | **Resolved 2026-11-28 (client): M1 keeps `NotInCombat`; from the D-23 wave, the keyed `checks` set `h:roll` (SV 4.3).** Drawing `combat` out of combat would break V19t `ExplorationCombatIsolation` (SV 1002), so M1-11's `NotInCombat` refusal stays and flat-damage abilities still work (M1-11 plan call 5). The ruling also covers trap damage dice, rider saves, concentration checks and item-use checks. M1-35 is unblocked (its Depends-on never listed D-23). See the [rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2. | SV 4.3, V19t; AB 6.8; DH 10.4 |
-| ~~D-24~~ | ~~M1-14b~~ | **Resolved 2026-12-04 (owner; was M1-13a owner question O4): while its source is in sight, a Frightened mover provokes no opportunity attack from anyone.** O4 asked whether Frightened's "no opportunity attacks" means the Frightened unit makes none; the ruling is the exemption above. Built in M1-14b with opportunity attacks. | CO 18.1; W 8 |
+| ~~D-24~~ | ~~M1-14b~~ | **Resolved 2026-12-04 (owner; was M1-13a owner question O4): while its source is in sight, a Frightened mover provokes no opportunity attack from anyone.** O4 asked whether Frightened's "no opportunity attacks" means the Frightened unit makes none; the ruling is the exemption above. Built in M1-14b with opportunity attacks (`Conditions.FearExempt`, read by `Queries.Provokers`); see the [M1-14b notes](#m1-14b-notes-for-owners). | CO 18.1; W 8 |
 | D-30 | M3-06 | How many class and aspect unlocks ship in M3. | CL 9.4 |
 | D-40 | M4-02 | Multiclass model: (a) level split or (b) cross-training card. | CL 7.7 |
 
@@ -445,6 +445,94 @@ Owner rulings of 2026-12-04, plan calls and calls made while building, for the o
   and Release") and save version 12 ("unit size, the Frighten repeat set and the Rally record"). The content hashes were
   regenerated with the action records and with the greyed rows.
 
+### M1-14b notes for owners
+
+Owner rulings of 2026-12-04 and answers of 2026-12-05, plan calls and calls made while building, for the owners to
+read; the plan is `docs/superpowers/plans/2026-12-05-m1-14b-opportunity.md`. Rules version 9, save version 13.
+
+- Rulings 1, 4 and 6 of 2026-12-04 (see the [M1-14a notes](#m1-14a-notes-for-owners)) bind this step: M1-14b is
+  threatened zones, opportunity attacks (OAs), Disengage and "ask me" OAs; O4 is D-24 (struck through above); the OA
+  comes from a held OA reaction record at reach 1, and the "ask me" move frame is M1-14b's.
+- Answer Q1 (2026-12-05), the drag: when a grappler drags its Grappled unit, the dragged unit gets no OA on its holder
+  for that step. Other hostiles still get OAs on the holder, because the holder's drag step is its own movement.
+- **Answer Q2 (2026-12-05), the record: no content OA record ships, so in a real game no unit makes OAs yet.** M1-14b
+  builds the trigger, the load rules, the engine path and the move frame, and tests them with fixture records
+  (`AbilityFixtures.Opportunity`). Heroes get the record in M1-19 and monsters in M1-22, by then from M1-16's weapon
+  choice.
+- The `leaveZone` trigger (plan call 1): `ReactionTrigger.LeaveZone`, JSON `leaveZone` (VG:840-852). A `leaveZone`
+  record must have an attack `resolve` and damage, `bonus` 0, no `effects` and no forced movement, and no `target`
+  (as every reaction). It may not use `ifItChangesOutcome`, which needs a roll to judge (AB 7.3): `AbilityRules`
+  refuses it at load, and setting it is refused with the new `CommandError.PolicyNeedsRoll` (greyed row "Needs a roll
+  to judge") at no cost. `content.ABL145.ReactionHasPolicy` now demands a bonus of 1 or more only of wards
+  (`attackRoll`, `ownSave`). A unit may hold several `leaveZone` records; each is a candidate, walked in ordinal order,
+  and all share the one reaction.
+- Disengage (plan call 2): `act.disengage` (action, `self`, hook `disengage`, `combatOnly`; "Disengage" is approved in
+  `name_list.json`). `ActionHook.Disengage` sets a new trailing `TurnBudget.Disengaged` bit,
+  cleared with the budget at the unit's own turn start and at fight start and end, so it lasts the rest of the turn. A
+  second Disengage in a turn is `NoActionLeft` at no cost, like a second Dash. The bit is never carried in an opener
+  charge; it is saved in `BudgetDto` and digested in `BudgetRecord`. No unit is granted it yet: heroes in M1-19,
+  monsters in M1-22.
+- Who provokes (plan call 3): `Queries.Provokers(rules, s, mover, dir, drag)` in `src/Core/Queries/Threat.cs`, the
+  rules-true set in unit-id order: a living unit of the other faction holding a legal `leaveZone` reaction (reaction
+  unused, no `noReaction`, pool spendable: `Reactions.Legal`, now internal), whose zone (Chebyshev 1, seen) holds the
+  mover's square and not the square it steps to; on a drag, not the dragged unit (Q1). It is empty when the mover is
+  exempt: Hidden (M1-13a ruling 4), `Disengaged`, or O4. It reads no policy, draws nothing and ignores party knowledge,
+  so the player-facing preview must filter it (carried to M1-25). The "not seen" half of the `to` test follows W 8
+  literally but is dormant at reach 1 (a distance-1 `to` from an in-zone `from` is always seen); reach 2+ wakes it in
+  M1-16.
+- The O4 reader (plan call 4; D-24): `Conditions.FearExempt` holds when the mover has an unsuppressed `fearMovement`
+  instance whose source is a present unit it can see from its own square (`StepTowardFear` without the distance test).
+  No `ConditionFlags` member was added, so the conditions canonical golden did not move; the `fearMovement` row in
+  [`effects-vocabulary.md`](../effects-vocabulary.md) says the flag carries all of Frightened's source rules.
+- The OA's resolution (plan call 5): `Resolution.Opportunity` takes the reaction, rolls through
+  `Contests.PrepareAttack` and `CombatDraw.D20`, lands on a hit (damage, death, `RunEnded`), and ends the reactor's
+  Hidden unless the run ended. It opens no ward window (reactions do not nest, AB 7.3; W:1010-1011), pays nothing and
+  raises no `AbilityUsed`, `AbilityCostPaid`, `TargetsLocked` or `AbilityResolved` (`abilityResolved` means "own action
+  resolved", AB:1235). Its events: `OpportunityAttacked(Reactor, Mover, AbilityId)`, a marker that is **not** a rule
+  event, then `ReactionTaken`, `AttackRolled`, on a hit `DamageRolled`, `DamageDealt` and any `UnitDied`/`RunEnded`, then
+  the reactor's Hidden `ConditionEnded`. The roll mode is the usual fold (a crawling mover gives advantage, a Dodging
+  one disadvantage, a Hidden reactor advantage, a Frightened reactor with its source in sight disadvantage).
+- The move (plan call 6): `ApplyMove` is check, then provoke (`Engine.Provoke`), then step (`Engine.Step`). A refused
+  step provokes and draws nothing. The walk visits the provokers fixed at the step's start, in id order, stops when the
+  mover is gone or the run ended, re-checks each provoker, and judges its candidates by policy: `always` fires;
+  `whilePoolAtLeastHalf` fires while `Reactions.PoolAtLeastHalf` holds; `askMe` on a party provoker suspends; any other
+  mode counts as `never`. A killed mover ends the command with no `UnitMoved`, no movement spent and no shrine check.
+  Triggers dispatch only at the command's end, after the step, for automatic OAs too, so "never" equals "ask me, then
+  decline" and "always" equals "ask me, then take". `Engine.Step` runs alone for the M1-23 planner. No 14b OA can
+  displace or slow the mover, so `Step`'s re-check cannot fail and throws if it does: that throw marks W 8's
+  segment-end seam, carried to M1-16. Only the mover's own `MoveCommand` step provokes: push, pull, shift, a drag's
+  follow, Stand and Escape never do, and out of combat nothing provokes (`ApplyMove` is combat-only).
+- The "ask me" move frame (plan call 7): `MoveFrame(Mover, Dir, Drag, Reactor, Candidate, Held)` in
+  `GameState.Moving`, beside the M1-11 `Resolution`; at most one is set, and one is set exactly while a `Reaction`
+  decision is pending. The decision is asked before any d20, on the reactor's square. Take resolves the OA and walks
+  on; decline walks to the reactor's next candidate, then the next provoker. A reactor that declined is asked again on a
+  later leaving step. Monsters are never asked (AB:593): `askMe` on a non-party unit counts as `never`.
+- Persistence (plan call 8): save version 13 covers `budget.disengaged` and `StateDto.moving` (a required nullable,
+  with `MoveFrameDto`); `StateRecord` is now 20 fields, the move frame digested as field 19. `CheckRunState` validates
+  the frame's rules-free part (17 refused shapes); the rules-dependent part (the candidate is a `leaveZone` reaction,
+  the reactor's zone holds the leaving step, the mover is not exempt) throws on resume, as `Continue` does.
+- Built call (ledger R1, Task 5): the halves are internal, `Engine.Provoke(rules, s, move, provokers, from, after,
+  events)` and `Engine.Step(rules, s, move)`; `Provoke` takes the `MoveCommand`, not just the mover, because the frame
+  needs its direction and drag bit.
+- **Built call (Task 5), flagged for M1-16:** a resumed move frame recomputes the provokers after the reactor
+  (`Queries.Provokers` on the resumed state) instead of storing them. That equals the step-start set only while no
+  reaction moves a unit or changes the mover's exemption, which holds in 14b. M1-16's push and Topple on reactions must
+  store the list in the frame or re-verify it.
+- **Hardening note (Task 6 review), for M1-16:** the resume checks after a loaded frame do not re-check the Q1
+  dragged-unit exclusion, the reactor's `Hp > 0` or `CheckMove`. A hand-made save with `Drag` set and the dragged unit
+  as reactor would resolve an OA that Q1 forbids. No save the engine writes reaches it. When M1-16 touches the resume
+  checks, it should also require that `Queries.Provokers` holds the reactor and that `CheckMove` passes.
+- Built call (ledger R2): the move frame's held set is the suspended use's held set. In 14b `Provoke` holds only
+  `ConditionEnded` (a reactor's Hidden ending), and `MoveFramePersistenceTests` pins that set.
+- Built calls in tests: a Grappled mover (speed 0) is refused `NoMovementLeft`, not `MovementDenied` (Surprised covers
+  `MovementDenied`); when an OA kills a non-hero mover, its turn ends and the next unit's turn start refreshes that
+  unit's reaction, so "the second provoker spent nothing" is read as the absence of its `ReactionTaken`.
+- Client: `OpportunityAttacked` has a quiet case in `GameController.Play`. `DamageDealt`, `AttackRolled` and
+  `ReactionTaken` still fall to the default warning; the demo has no monsters, so HP display stays a client carry.
+- Versions: rules version 9 ("threatened zones and automatic opportunity attacks on a unit's own step; Disengage") and
+  save version 13 (`budget.disengaged` and `moving`). The content hashes were regenerated with `act.disengage` and the
+  `PolicyNeedsRoll` greyed row.
+
 ### CO 20.1 on the M1 data
 
 M1-13a plan call 14 (owner ruling 3 of 2026-12-03): every CO 20.1 bullet is a load refusal, a static check that passes on
@@ -515,4 +603,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-14b (threatened zones, opportunity attacks, Disengage), once M1-14a (in review) is merged.
+**Next step to start:** M1-15 (items and inventory), once M1-14b (in review) is merged.
