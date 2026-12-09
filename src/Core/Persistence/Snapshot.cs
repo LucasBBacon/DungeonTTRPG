@@ -55,7 +55,8 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// v15 (M1-15b) adds the fight count (<c>fightCount</c>) and the ground, claimed and carried item locations (the
+    /// v16 (M1-16b-2) adds the turn id (<c>turnId</c>);
+    /// version 15 (M1-15b) added the fight count (<c>fightCount</c>) and the ground, claimed and carried item locations (the
     /// location kinds <c>ground</c>, <c>claimed</c> and <c>carried</c>, with the fields <c>x</c>, <c>y</c> and
     /// <c>fightId</c>);
     /// version 14 (M1-15a) added the run's items, the next item id and the coin (<c>items</c>, <c>nextItemId</c>,
@@ -79,7 +80,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 15;
+    public const int CurrentVersion = 16;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -190,6 +191,7 @@ public static class Snapshot
             NextItemId = s.NextItemId,
             Coin = s.Coin,
             FightCount = s.FightCount,
+            TurnId = s.TurnId,
         });
     }
 
@@ -372,12 +374,14 @@ public static class Snapshot
         int nextItemId = PersistenceJson.Need(dto.NextItemId, "nextItemId");
         int coin = PersistenceJson.Need(dto.Coin, "coin");
         int fightCount = PersistenceJson.Need(dto.FightCount, "fightCount");
+        long turnId = PersistenceJson.Need(dto.TurnId, "turnId");
 
         // The same rules the core holds these fields to; a breach surfaces as a format error.
         GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution, moving);
         GameState.CheckClock(phase, step, effects, nextEffectSeq);
         GameState.CheckFloor(floor, state.Config);
         GameState.CheckItems(state.Map, state.Units, items, nextItemId, coin, fightCount);
+        GameState.CheckTurnIds(turnId, state.Units);
 
         return state with
         {
@@ -399,6 +403,7 @@ public static class Snapshot
             NextItemId = nextItemId,
             Coin = coin,
             FightCount = fightCount,
+            TurnId = turnId,
         };
     }
 
@@ -547,6 +552,7 @@ public static class Snapshot
 
         // The fights begun so far, the current fight's id while one is in progress (M1-15b plan call 3, version 15).
         [JsonPropertyName("fightCount"), JsonPropertyOrder(29), JsonRequired] public int? FightCount { get; set; }
+        [JsonPropertyName("turnId"), JsonPropertyOrder(30), JsonRequired] public long? TurnId { get; set; }
 
         public SaveHeader ToHeader() => new(
             PersistenceJson.Need(Version, "version"),

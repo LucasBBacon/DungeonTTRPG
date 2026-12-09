@@ -134,7 +134,9 @@ public sealed record PendingDecision(
 /// <see cref="NextItemId"/> is the id the next one gets (never reused, never an RNG draw); <see cref="Coin"/> is the
 /// party's coin, a counter with nothing to spend in M1 (M1-15a plan call 2). <see cref="FightCount"/> counts the fights
 /// begun this run (M1-15b owner ruling 1): it starts at 0 and <c>Turns.BeginCombat</c> raises it by 1, so while
-/// <see cref="Combat"/> is set the current fight's id is <see cref="FightCount"/>.
+/// <see cref="Combat"/> is set the current fight's id is <see cref="FightCount"/>. <see cref="TurnId"/> (M1-16b-2 lead's
+/// call 5) is the turn counter that per-turn limits are keyed on: from 0, it rises by 1 at each turn start (a lost turn
+/// included) and by 1 at combat declaration (<c>Turns.FightReady</c>), never falls, and ticks and combat end leave it.
 /// Two states with the same contents are not equal
 /// with <c>==</c> or <c>Equals</c> (the map and the arrays compare by reference); compare
 /// their <see cref="Snapshot.Save"/> text instead.
@@ -163,7 +165,8 @@ public sealed record GameState(
     ImmutableArray<ItemInstance> Items = default,
     int NextItemId = 1,
     int Coin = 0,
-    int FightCount = 0)
+    int FightCount = 0,
+    long TurnId = 0)
 {
     private readonly ImmutableArray<ItemInstance> _items = Items.IsDefault ? [] : Items;
 
@@ -769,6 +772,18 @@ public sealed record GameState(
         if (coin < 0)
         {
             throw new ArgumentException($"Invalid run: coin {coin} is negative.", nameof(coin));
+        }
+    }
+
+    /// <summary>
+    /// Refuses a negative turn id (M1-16b-2); <paramref name="units"/> is here for the per-unit bound later tasks add.
+    /// </summary>
+    internal static void CheckTurnIds(long turnId, ImmutableArray<Unit> units)
+    {
+        _ = units;
+        if (turnId < 0)
+        {
+            throw new ArgumentException("Invalid save: the turn id is negative.", nameof(turnId));
         }
     }
 

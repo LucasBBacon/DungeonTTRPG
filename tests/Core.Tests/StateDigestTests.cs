@@ -120,6 +120,7 @@ public class StateDigestTests
             atShrine with { Unlocks = new UnlockSnapshot(["unlock.a"]) },
             atShrine with { Effects = [new EffectInstance(1, "test.effect", Hero, EffectSource.Environment)] },
             atShrine with { NextEffectSeq = atShrine.NextEffectSeq + 1 },
+            atShrine with { TurnId = 1 },
         ];
         var baseline = StateDigest.Of(atShrine);
         for (int i = 0; i < changed.Length; i++)

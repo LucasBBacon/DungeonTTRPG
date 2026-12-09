@@ -171,11 +171,12 @@ public static class Turns
     /// <summary>
     /// Combat start's step 4 (M1-10 rulings record 5): every unit's turn budget made fresh, then every
     /// <see cref="RefillTag.Fight"/> pool refilled; <see cref="RefillTag.Turn"/> pools are not refilled (M1-11 owner
-    /// ruling 2). <see cref="BeginCombat"/> runs it, after the combat-start condition step; an opener is validated on
+    /// ruling 2). It also raises <see cref="GameState.TurnId"/> by 1, the declaration's id (M1-16b-2 lead's call 5), so
+    /// the opener's view and the fight see one id. <see cref="BeginCombat"/> runs it, after the combat-start condition step; an opener is validated on
     /// <see cref="CombatStartView"/>, which ends with it.
     /// </summary>
     internal static GameState FightReady(RulesContext rules, GameState s) =>
-        Pools.RefillAll(rules, FreshBudgets(s), RefillTag.Fight);
+        Pools.RefillAll(rules, FreshBudgets(s), RefillTag.Fight) with { TurnId = checked(s.TurnId + 1) };
 
     /// <summary>
     /// Marks <paramref name="striker"/> as "opener charged, first turn not yet started" (M1-11 plan call 6). It sets only
@@ -239,7 +240,8 @@ public static class Turns
     /// <summary>
     /// The current unit's turn start (plan call 6; M1-12a plan call 9; CO 5.4), in this order:
     /// <list type="number">
-    /// <item><see cref="GameState.Phase"/> + 1, into the turn-start step (<see cref="ClockStep.TurnStart"/>);</item>
+    /// <item><see cref="GameState.Phase"/> + 1, into the turn-start step (<see cref="ClockStep.TurnStart"/>), and
+    /// <see cref="GameState.TurnId"/> + 1 (M1-16b-2 lead's call 5; a lost turn raises it too);</item>
     /// <item>item 1: the unit's budget becomes fresh, its <see cref="RefillTag.Turn"/> pools refill, and every unit's
     /// <see cref="TurnBudget.CampSpent"/> clears (AB 6.4). A unit marked with an opener (M1-11 plan call 6; M1-10 rulings
     /// record 5, step 9) instead gets <see cref="OpenerCharge.Charged"/> as its budget and its charged turn-pool counts
@@ -263,7 +265,7 @@ public static class Turns
         var combat = LiveTurn(s);
         var unit = combat.CurrentUnit;
         var opener = s.FindUnit(unit)!.Opener;
-        s = s with { Phase = checked(s.Phase + 1), Step = ClockStep.TurnStart };
+        s = s with { Phase = checked(s.Phase + 1), Step = ClockStep.TurnStart, TurnId = checked(s.TurnId + 1) };
 
         // The striker's first turn keeps what its opener charged; any other turn starts fresh.
         var fresh = opener?.Charged ?? default;

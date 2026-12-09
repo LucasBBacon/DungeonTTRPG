@@ -22,7 +22,7 @@ namespace Dungeon.Core;
 /// id, each with every instance field and its location (the kind tag, then the fields the kind uses, absent for the
 /// others), followed by the next item id and the coin; each unit writes its active weapon set (M1-15a plan call 3). The
 /// fight count follows the coin, and a location writes a ground square's x and y and a ground or claimed item's fight id
-/// where its kind uses them (M1-15b plan call 3).
+/// where its kind uses them (M1-15b plan call 3). The turn id follows the fight count (M1-16b-2).
 /// Stream keys are derived from the run seed and are not written; a state whose keys disagree with its seed is refused.
 /// </summary>
 public static class StateDigest
@@ -69,7 +69,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(24);
+            w.BeginRecord(25);
             w.UInt64(0, s.RunSeed);
             w.List(1, s.Map.ToRows(), (e, row) => e.String(0, row));
             w.SetByKey(2, s.Units, u => IdKey(u.Id), (e, u) => e.Record(0, new UnitRecord(u)));
@@ -94,6 +94,7 @@ public static class StateDigest
             w.Int32(21, s.NextItemId);
             w.Int32(22, s.Coin);
             w.Int32(23, s.FightCount);
+            w.Int64(24, s.TurnId);
             w.EndRecord();
         }
     }
