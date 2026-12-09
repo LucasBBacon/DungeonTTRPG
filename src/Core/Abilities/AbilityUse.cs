@@ -143,7 +143,10 @@ public static partial class AbilityUse
     /// <c>cond.hidden</c>). A Search is never refused for having nothing to find. Last, for the Rally hook (owner ruling 2,
     /// D-16): <see cref="CommandError.AlreadyRallied"/> (a named unit is in the user's <see cref="Unit.Rallied"/>), then
     /// <see cref="CommandError.NothingToCure"/> (a named unit holds no instance whose record lists the <c>rally</c> cure).
-    /// The command refuses with this code.
+    /// The command refuses with this code. A weapon attack (M1-16b-2; <paramref name="mode"/> null is melee) is checked
+    /// by <see cref="WeaponAttack.Ready"/> before the shape (<see cref="CommandError.NoWeapon"/>, then
+    /// <see cref="CommandError.LoadingSpent"/>), and its range is its source's (<see cref="WeaponAttack.Source"/>:
+    /// <see cref="CommandError.TooClose"/>, then <see cref="CommandError.OutOfRange"/>); the rest is unchanged.
     /// </summary>
     public static CommandError CheckTarget(
         RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
@@ -348,9 +351,16 @@ public static partial class AbilityUse
             return CommandError.InvalidOption;
         }
 
+        // M1-16b-2 plan calls 3 and 4: a weapon attack's mode is melee unless given; NoWeapon and LoadingSpent are
+        // target-free and cost-like (AB 14.3 step 2), so they come before the shape.
+        var attackMode = mode ?? AttackMode.Melee;
         if (ability.WeaponAttack)
         {
-            throw new NotSupportedException("weapon targeting is built in M1-16b-2 Task 10");
+            var ready = WeaponAttack.Ready(rules, s, user, ability, attackMode);
+            if (ready != CommandError.None)
+            {
+                return ready;
+            }
         }
 
         var spec = ability.Target;
@@ -359,11 +369,20 @@ public static partial class AbilityUse
             return CommandError.InvalidTarget;
         }
 
-        // Range, then sight, to each named unit or to the point; cones and lines start at the user and have neither.
+        // Range, then sight, to each named unit or to the point; cones and lines start at the user and have neither. A
+        // weapon attack's range is its source's (WA-13, lead's call 10): per named unit, TooClose then OutOfRange.
         var aimed = Aimed(s, target);
         foreach (var at in aimed)
         {
-            if (GridPos.Distance(holder.Pos, at) > spec.Range)
+            if (ability.WeaponAttack)
+            {
+                var (error, _) = WeaponAttack.Source(rules, s, user, ability, attackMode, GridPos.Distance(holder.Pos, at));
+                if (error != CommandError.None)
+                {
+                    return error;
+                }
+            }
+            else if (GridPos.Distance(holder.Pos, at) > spec.Range)
             {
                 return CommandError.OutOfRange;
             }

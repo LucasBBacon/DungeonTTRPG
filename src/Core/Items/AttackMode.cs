@@ -21,6 +21,32 @@ public enum AttackMode
     Unarmed,
 }
 
+/// <summary>
+/// What an attack is, once the weapon and the distance are read (M1-16b-2 plan call 1): the kind <c>WeaponAttack.Source</c>
+/// selects from an <see cref="AttackMode"/> input. A melee input with a launcher is <see cref="Launcher"/>, a melee input at
+/// distance 2 or more is <see cref="Reach"/>, and the haft strike is <see cref="Improvised"/>. M1-16c and M1-16d append to it.
+/// </summary>
+public enum AttackKind
+{
+    /// <summary>A melee weapon's attack at distance 1.</summary>
+    Melee,
+
+    /// <summary>A melee weapon's attack at distance 2 or more, within its reach.</summary>
+    Reach,
+
+    /// <summary>A throw of a weapon with a thrown range.</summary>
+    Throw,
+
+    /// <summary>A launcher's shot.</summary>
+    Launcher,
+
+    /// <summary>A weapon used as a club (W 13), the haft strike included.</summary>
+    Improvised,
+
+    /// <summary>The unarmed strike (W 13).</summary>
+    Unarmed,
+}
+
 /// <summary>The command log's spelling of an <see cref="AttackMode"/>: its lower-camel name, matched exactly.</summary>
 internal static class AttackModes
 {

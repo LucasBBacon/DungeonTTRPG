@@ -106,6 +106,11 @@ public static partial class AbilityUse
         }
 
         var ability = rules.Ability(abilityId);
+        if (ability.WeaponAttack)
+        {
+            throw new NotSupportedException("the weapon preview is built in M1-16b-2 Task 12");
+        }
+
         var paid = Resolution.Pay(rules, view, user, ability).Next;
 
         // Out of combat the use is an opener or a tick: an opener closes the Attack action it opened (M1-16b-2 lead's

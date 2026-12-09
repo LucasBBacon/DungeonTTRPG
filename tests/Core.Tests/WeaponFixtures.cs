@@ -1,0 +1,182 @@
+using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Content;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
+using Xunit;
+
+namespace Dungeon.Core.Tests;
+
+/// <summary>
+/// The weapon-attack fixtures shared by the M1-16b-2 tests (Tasks 10 to 19): rules on the repository content (so the
+/// weapons are the real <c>item.weapon.*</c> records and the unit holds the real <c>act.attack</c>), with the fixture
+/// effects of <see cref="EffectRecords"/> as the effects file; units; arming; and the use helpers.
+/// </summary>
+internal static class WeaponFixtures
+{
+    /// <summary>The derived Attack ability.</summary>
+    public const string Attack = "act.attack";
+
+    /// <summary>A main-hand focus (no M1 focus item exists): <see cref="Weapons.Held"/> reads null for it.</summary>
+    public static readonly ItemDefinition Wand = ItemFixtures.Gear("item.test.wand", ItemCategory.Focus, EquipSlot.MainHand, 1);
+
+    /// <summary>The id of <see cref="Keen"/>.</summary>
+    public const string KeenId = "test.keen";
+
+    /// <summary>The id of <see cref="Shaky"/>.</summary>
+    public const string ShakyId = "test.shaky";
+
+    /// <summary>The id of <see cref="Open"/>.</summary>
+    public const string OpenId = "test.open";
+
+    /// <summary><see cref="AbilityFixtures.Exposed"/>: armour class −50, so every attack hits but a natural 1.</summary>
+    public static readonly string Exposed = ContestKit.Def(AbilityFixtures.Exposed, "condition", ContestKit.Add("armourClass", -50));
+
+    /// <summary><see cref="AbilityFixtures.Guarded"/>: armour class +50, so every attack misses but a natural 20.</summary>
+    public static readonly string Guarded = ContestKit.Def(AbilityFixtures.Guarded, "condition", ContestKit.Add("armourClass", 50));
+
+    /// <summary><see cref="KeenId"/>: the holder's attack rolls have advantage.</summary>
+    public static readonly string Keen = ContestKit.Def(KeenId, "condition", ContestKit.Roll("attackRoll", "advantage"));
+
+    /// <summary><see cref="ShakyId"/>: the holder's attack rolls have disadvantage.</summary>
+    public static readonly string Shaky = ContestKit.Def(ShakyId, "condition", ContestKit.Roll("attackRoll", "disadvantage"));
+
+    /// <summary><see cref="OpenId"/>: attacks against the holder have advantage.</summary>
+    public static readonly string Open = ContestKit.Def(OpenId, "condition", ContestKit.Roll("attacksAgainst", "advantage"));
+
+    /// <summary>
+    /// <see cref="AbilityFixtures.Clumsy"/>: reflex −50. An effect definition, not a condition record, so applying it
+    /// raises <c>EffectApplied</c>, never <c>ConditionApplied</c>.
+    /// </summary>
+    public static readonly string Clumsy = ContestKit.Def(AbilityFixtures.Clumsy, "condition", ContestKit.Add("reflex", -50));
+
+    // The repository's action ids (act.attack among them), ordinal: what a Hero holds.
+    private static readonly ImmutableArray<string> ActionIds =
+        [.. ItemFixtures.Repository().All<AbilityDefinition>().Select(a => a.Id)
+            .Where(id => id.StartsWith("act.", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
+
+    /// <summary>
+    /// The fixture effect records, then <paramref name="extraEffects"/>. <see cref="ItemFixtures.Repository"/> replaces
+    /// the whole effects file, so every fixture effect a weapon test applies must be in this list.
+    /// </summary>
+    public static string[] EffectRecords(params string[] extraEffects) =>
+        [Exposed, Guarded, Keen, Shaky, Open, Clumsy, .. extraEffects];
+
+    /// <summary>
+    /// The repository content with <see cref="EffectRecords"/> as its effects file, <see cref="AbilityFixtures.PoolTable"/>,
+    /// and <see cref="ItemFixtures.All"/> and <see cref="Wand"/> as fixture items.
+    /// </summary>
+    public static RulesContext Rules(params string[] extraEffects) =>
+        RulesContext.Create(
+            ItemFixtures.Repository([.. EffectRecords(extraEffects)]),
+            pools: AbilityFixtures.PoolTable,
+            items: [.. ItemFixtures.All, Wand]);
+
+    /// <summary>
+    /// As <see cref="Rules"/>, with <paramref name="extra"/> abilities, on <paramref name="content"/> when given (else
+    /// the repository with <see cref="EffectRecords"/>).
+    /// </summary>
+    public static RulesContext RulesWith(ImmutableArray<AbilityDefinition> extra, ContentSet? content = null) =>
+        RulesContext.Create(
+            content ?? ItemFixtures.Repository([.. EffectRecords()]),
+            pools: AbilityFixtures.PoolTable,
+            abilities: extra,
+            items: [.. ItemFixtures.All, Wand]);
+
+    /// <summary>
+    /// As <see cref="Rules"/>, with the pike's family stripped of <c>haftStrike</c>: a <c>minReach</c> 2 weapon with no
+    /// haft strike, which no M1 record is (the <see cref="CommandError.TooClose"/> fixture).
+    /// </summary>
+    public static RulesContext HaftlessPikeRules(params string[] extraEffects) =>
+        RulesContext.Create(
+            ItemFixtures.RepositoryWith(
+                ("items/families.json", t => t.Replace(
+                    "\"improvised\": {\"dice\": [\"1d6\"], \"haftStrike\": true}", "\"improvised\": {\"dice\": [\"1d6\"]}")),
+                EffectsEdit(extraEffects)),
+            pools: AbilityFixtures.PoolTable,
+            items: [.. ItemFixtures.All, Wand]);
+
+    /// <summary>
+    /// As <see cref="Rules"/>, with the rapier given a thrown range of 5: a thrown, finesse, non-light weapon, which no M1
+    /// record is (WA-54).
+    /// </summary>
+    public static RulesContext ThrownRapierRules(params string[] extraEffects) =>
+        RulesContext.Create(
+            ItemFixtures.RepositoryWith(
+                ("items/items.json", t => t.Replace(
+                    "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.lunge\"",
+                    "\"finesse\": true, \"reach\": 1, \"thrown\": {\"range\": 5}, \"verb\": \"verb.lunge\"")),
+                EffectsEdit(extraEffects)),
+            pools: AbilityFixtures.PoolTable,
+            items: [.. ItemFixtures.All, Wand]);
+
+    /// <summary>
+    /// A party unit with stats from <see cref="ContestKit.Block"/> (Strength <paramref name="str"/>, Dexterity
+    /// <paramref name="dex"/>, the rest 0), full HP, holding <c>act.attack</c> and every other <c>act.*</c> record.
+    /// </summary>
+    public static Unit Hero(int id, int x, int y, int str = 0, int dex = 0, int level = 1) =>
+        new(new UnitId(id), new GridPos(x, y), Faction.Party, [], ContestKit.Block(new Abilities(str, dex, 0, 0, 0, 0), level),
+            Fixtures.FullHp)
+        { Abilities = ActionIds };
+
+    /// <summary>An enemy on <see cref="Fixtures.EnemyStats"/> (table HP 12), holding nothing.</summary>
+    public static Unit Foe(int id, int x, int y) =>
+        new(new UnitId(id), new GridPos(x, y), Faction.Enemy, [], Fixtures.EnemyStats, 12);
+
+    /// <summary>
+    /// <paramref name="s"/> with <paramref name="main"/> in <paramref name="unit"/>'s main hand and <paramref name="off"/>
+    /// in its off hand of <paramref name="set"/> (each when given), seeded through <see cref="ItemFixtures.Seed"/>.
+    /// </summary>
+    public static GameState Arm(
+        RulesContext rules, GameState s, UnitId unit, string? main, string? off = null, WeaponSetId set = WeaponSetId.A)
+    {
+        var items = new List<(string, ItemLocation, int)>();
+        if (main is not null)
+        {
+            items.Add((main, new WeaponSetSlot(unit, set, Hand.Main), 1));
+        }
+
+        if (off is not null)
+        {
+            items.Add((off, new WeaponSetSlot(unit, set, Hand.Off), 1));
+        }
+
+        return ItemFixtures.Seed(rules, s, [.. items]).State;
+    }
+
+    /// <summary><paramref name="s"/> in a new fight in <paramref name="order"/> (<see cref="ItemFixtures.Fight"/>).</summary>
+    public static GameState InFight(GameState s, params UnitId[] order) => ItemFixtures.Fight(s, order);
+
+    /// <summary>The command <paramref name="user"/> attacking <paramref name="target"/> with <c>act.attack</c>.</summary>
+    public static UseAbilityCommand Command(UnitId user, UnitId target, AttackMode? mode = null) =>
+        new(user, Attack, new UnitsTarget([target]), mode);
+
+    /// <summary><see cref="Command"/> through <see cref="Engine.Apply(GameState, Command, RulesContext)"/>.</summary>
+    public static StepResult Use(RulesContext rules, GameState s, UnitId user, UnitId target, AttackMode? mode = null) =>
+        Engine.Apply(s, Command(user, target, mode), rules);
+
+    /// <summary>
+    /// Asserts <see cref="AbilityUse.CheckTarget"/> accepts the attack. Not <see cref="Engine.Apply(GameState, Command, RulesContext)"/>:
+    /// that reaches <c>Resolution.Use</c>, which throws for a weapon attack until M1-16b-2 Task 13.
+    /// </summary>
+    public static void Ok(RulesContext rules, GameState s, UnitId user, UnitId target, AttackMode? mode = null) =>
+        Assert.Equal(CommandError.None, AbilityUse.CheckTarget(rules, s, user, Attack, new UnitsTarget([target]), mode));
+
+    /// <summary>
+    /// Asserts <paramref name="command"/> is refused with <paramref name="error"/> through
+    /// <see cref="Engine.Apply(GameState, Command, RulesContext)"/>: no events, and the state unchanged.
+    /// </summary>
+    public static void AssertRefused(RulesContext rules, GameState s, UseAbilityCommand command, CommandError error)
+    {
+        var r = Engine.Apply(s, command, rules);
+        Assert.Equal(error, r.Error);
+        Assert.Empty(r.Events);
+        Assert.Same(s, r.State);
+    }
+
+    // The effects file as an edit, so RepositoryWith's changed-text check holds.
+    private static (string, Func<string, string>) EffectsEdit(string[] extraEffects) =>
+        ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", EffectRecords(extraEffects)) + "]}");
+}
