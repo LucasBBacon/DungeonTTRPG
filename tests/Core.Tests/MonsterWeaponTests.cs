@@ -90,6 +90,23 @@ public class MonsterWeaponTests
     public void The_smaller_die_refuses_a_non_weapon_die(int sides) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => MonsterWeapons.SmallerDie(sides));
 
+    [Theory]
+    [InlineData(0, true, 4)]
+    [InlineData(1, true, 4)]
+    [InlineData(2, true, 4)]
+    [InlineData(5, true, 6)]
+    [InlineData(8, true, 8)]
+    [InlineData(11, true, 10)]
+    [InlineData(0, false, 4)]
+    [InlineData(5, false, 8)]
+    [InlineData(10, false, 12)]
+    public void Natural_attacks_take_the_row_die_stepped_down_for_minions(int level, bool minion, int expected) =>
+        Assert.Equal(expected, MonsterWeapons.NaturalDie(Tuning, level, minion));
+
+    [Fact]
+    public void A_negative_level_throws_through_the_row_die() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => Tuning.RowDieSides(-1));
+
     [Fact]
     public void Band_EV_matches_the_W_15_1_worked_checks()
     {

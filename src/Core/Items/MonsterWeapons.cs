@@ -58,6 +58,19 @@ public static class MonsterWeapons
     }
 
     /// <summary>
+    /// The die a natural attack rolls at <paramref name="level"/> (W 17.10): the row die, one size smaller for a minion.
+    /// Natural attacks count as trained (ruling 1). They never take Exploit, even when the template declares Dexterity;
+    /// 16b-2's Exploit gate tests <c>natural.*</c> by id (owner answers, item 4). Both rules are enforced by 16b-2's attack
+    /// builder, not here. No combat code reads this until M1-16b-2.
+    /// </summary>
+    public static int NaturalDie(WeaponsTuning tuning, int level, bool minion)
+    {
+        ArgumentNullException.ThrowIfNull(tuning);
+        int sides = tuning.RowDieSides(level);
+        return minion ? SmallerDie(sides) : sides;
+    }
+
+    /// <summary>
     /// The band value of one attack, in permille, at <paramref name="level"/> (W 15.1; plan call 8): the die average
     /// <c>(sides + 1) × 500</c>; the flat <c>flat × 1000</c>; Exploit when Dexterity-rolled,
     /// <c>ExploitDiceAt(level) × FloorDiv(rate × (sides + 1), 2)</c> at the self-advantage rate if
