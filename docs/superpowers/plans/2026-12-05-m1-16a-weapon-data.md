@@ -1148,7 +1148,7 @@ Focus stubs (category `focus`, tag `focus`, `improvised` [1d4]), as wave and `fo
     - the versions line (rules 12, save 15; content hashes regenerated; `genContentHash` unchanged);
     - the golden list from call 10, with "unchanged" evidence;
     - the owner questions:
-      - (a) W 10.1 Strength with gear, against AR 7.1 without (call 7; cross-spec B2; the AB 7.2 weapon-Strained row);
+      - (a) W 10.1 Strength with gear, against AR 7.1 without (call 7; cross-spec B2);
       - (b) "Receive" has no approved-final name row (`naming/name_list.json:5544` is a rename row; cross-spec N1);
       - (c) the `effectKinds` list: six M1 verbs (Topple, Cleave, Skewer, Nick, Aim, Graze) declare none of W 20.1's 10 example kinds, so rule 10's copy rule is blind for them. Add kinds such as `condition`, `secondTarget` and `extraAttack`, or accept the blind spot;
       - (d) CO 18.4 and CO:2088-2092 still word Topple as automatic (ruling 7), for the conditions owner;

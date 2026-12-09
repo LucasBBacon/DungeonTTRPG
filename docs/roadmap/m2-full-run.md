@@ -97,6 +97,10 @@ VG-4, VG-12, VG-17, VG-19, VG-20; SM 7.2.
 
 **Depends on:** M2-03.
 
+**Delivers:** the `attackAgainstOther` trigger kind for the Redoubt's
+Retort Strike (level 6), hooked after W 7.5 step 15 as AB 7.2 sets it
+(M1-16b ruling 4; [M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md) 1.4).
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -121,6 +125,10 @@ VG-4, VG-12, VG-17, VG-19, VG-20; SM 7.2.
 **Implements:** SH 11, 14; SH-4, SH-9; NM-1, NM-2.
 
 **Depends on:** M2-05.
+
+**Delivers:** the `missedBy` trigger kind for Counterstroke, hooked at
+W 7.5 step 6b, after step 6 / 6a in AB 7.2's order (M1-16b ruling 4;
+[M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md) 1.4).
 
 **Done when:**
 - [ ] SH 12.1 named tests pass; `OpeningCeiling`, `HideLimit`,
@@ -387,6 +395,10 @@ M2 set work.
 **Implements:** XI 10 (M2 rows); XI-4, XI-6, XI-7, XI-9, XI-18, XI-21.
 
 **Depends on:** M2-21.
+
+**Delivers:** Study an enemy (Lore) reveals traits and resistances for
+the preview (AB 8.3; M1-16b ruling 6; **lead's call** on the step,
+[M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md) 8 item 18).
 
 **Done when:**
 - [ ] V18 complete passes; `TravelNeverEntersKnownHazard` passes.

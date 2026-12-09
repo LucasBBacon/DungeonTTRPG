@@ -430,7 +430,7 @@ Every ability declares exactly one cost **(lead's call)**:
 | `attack` | Replaces one attack of the Attack action |
 | `move:N` | Spends N squares of movement; `move:0` happens during movement |
 | `free` | The turn's one free interaction |
-| `onHit` | Spent after a hit is known and before damage is rolled; no action |
+| `onHit` | Spent after a hit is known and before damage is rolled; no action. On the user's own turn it is a pending decision; on another unit's turn it follows the unit's policy (`never`, `ifKills`, `always`, `ask`; classes design 8.3) **(agreed 2026-12-09, M1-16b ruling 4)** |
 | `onEvent:<id>` | Spent when the named event occurs (a Shove or grapple succeeds, a Graze fires, turn start), and never before it; no action **(change VG-7, Vanguard design 7.11, 8.2)** |
 | `none` | A passive check or threshold; nothing is spent |
 
@@ -440,6 +440,20 @@ Every ability declares exactly one cost **(lead's call)**:
   **(change BN-4, Arcanist design 9.1)**.
 - A feature or offer may change an ability's declared cost. The cost offer
   in 10.2 makes it a bonus action once per rest.
+- The basic weapon attack is the derived Attack ability `act.attack`:
+  cost `attack`, paid as the opening of the Attack action, single target,
+  `weaponAttack: true`. Its dice, type, reach or range, ability and verb
+  come from the active main hand when it is used, and its declaration
+  carries the mode (weapons design 7.5). **(agreed 2026-12-09, M1-16b
+  ruling 1)**
+- An Attack action stays open after its first attack (or an
+  `attack`-cost use) until the unit starts another action or its turn
+  ends; starting any other action closes it, and its unused attacks
+  lapse. **(agreed 2026-12-09, M1-16b ruling 5)** Movement, bonus actions
+  and free interactions may come between its attacks (SRD 5.2.1, 'Moving
+  Between Attacks') **(lead's call; M1-16b record 8 item 16)**. On an
+  opener the action is spent (M1-10 rulings 4.1) and its remaining
+  attacks lapse **(lead's call; M1-16b record 8 item 15)**.
 
 ### 7.2 Universal and skill actions
 
@@ -447,7 +461,7 @@ Every ability declares exactly one cost **(lead's call)**:
 
 | Use | Cost |
 |---|---|
-| Attack (Extra Attack at level 5 for martial classes) | Action |
+| Attack, through the derived Attack ability `act.attack` (Extra Attack at level 5 for martial classes) **(agreed 2026-12-09, M1-16b ruling 1)** | Action |
 | Dash, Disengage, Dodge, Help. Dash adds granted movement equal to the unit's current speed at the moment of the Dash, fixed then; a later speed change does not alter it **(agreed 2026-11-27, roadmap D-18; M1-10 rulings 2.2)** | Action |
 | Shove or grapple: Athletics against 10 + Fortitude **(settled)**; cannot target a unit more than one size larger than the user **(change A-10, enemies design 5.1)**. A successful Shove: push 1 or Prone **(change VG-9, Vanguard design 7.1)** | Replaces one attack |
 | Slip past an enemy: Acrobatics against 10 + Reflex **(settled)** | Part of movement, once per turn |
@@ -507,8 +521,8 @@ Every ability declares exactly one cost **(lead's call)**:
 | Loading weapon: at most one attack with it per action, bonus action or reaction **(change W-2, weapons design 9.3)** | Replaces one attack |
 | Throw: an attack mode of a thrown-capable melee weapon; it stays with the thrower, no pickup **(change W-2, weapons design 9.3)** | Replaces one attack |
 | Reach attack: passes over units, needs line of sight **(change W-2, weapons design 8)** | Replaces one attack |
-| Unarmed strike: 1 + Strength bludgeoning, no verb **(change W-2, weapons design 13)** | Replaces one attack |
-| Improvised attack: bludgeoning, each die one size smaller (minimum d4), reach 1, Strength; no verb, rider, Exploit or properties **(change W-2, weapons design 13)** | Replaces one attack |
+| Unarmed strike: 1 + Strength bludgeoning, no verb **(change W-2, weapons design 13)**; adds proficiency **(agreed 2026-12-09, M1-16b ruling 3)** | Replaces one attack |
+| Improvised attack: bludgeoning, each die one size smaller (minimum d4), reach 1, Strength; no verb, rider, Exploit or properties **(change W-2, weapons design 13)**; no proficiency, except the pike's haft strike, which counts as a trained blow of the pike **(agreed 2026-12-09, M1-16b ruling 3)** | Replaces one attack |
 
 There is no Drop command, and armour and trinkets cannot be changed in
 combat. **(change I-5, items design 7.1)**
@@ -694,7 +708,9 @@ its marker. **(agreed 2026-11-28, roadmap D-22; M1-11 rulings 1.3, 1.4,
 - The preview uses only what the party knows. A trait, resistance or
   weakness not yet revealed by Lore or seen in play is treated as unknown:
   damage is shown as normal and marked uncertain. Otherwise the preview
-  would give away what Lore exists to reveal.
+  would give away what Lore exists to reveal. Built in M1-34. In M1 the
+  only reveal route is 'seen in play': Study an enemy (Lore) is M2
+  (M1-14a owner ruling 3). **(agreed 2026-12-09, M1-16b ruling 6)**
 - Intent reading (enemies design 13.3) is the one place the display shows
   the monster AI's own output: gated by guile, computed live from the true
   state filtered by the awareness record, with no roll and no commitment.

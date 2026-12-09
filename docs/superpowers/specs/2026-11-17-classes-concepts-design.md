@@ -1168,7 +1168,9 @@ saves.
     start) uses the `onEvent:<id>` cost timing (VG-7). Usable on reaction
     attacks. On another unit's turn a Technique follows a per-unit policy
     {never, ifKills, always, ask}, default `never`; companions and the
-    automatic flows use the same policy.
+    automatic flows use the same policy. `onHit` charge properties follow
+    the same policy on another unit's turn (weapons design 7.5 step 7)
+    **(agreed 2026-12-09, M1-16b ruling 4)**.
   - **Onslaught:** `camp` 1, 2 from level 5 (VG-6). One extra action, using
     the turn's camp spend.
   - These are 3 named pools, the martial maximum.

@@ -244,7 +244,7 @@ Formulas give the shape. Exact values are left to the builders.
 | Proficiency bonus | +2 at levels 0–4, +3 at 5–8, +4 at 9–12 (levels 0, 11 and 12 are monster-only) |
 | Hit points | Flat adventurer bonus (11) + class amount per level (HP tier 6 / 7 / 8) + Constitution per level, at least 1 per level in total; never rolled; at least 1 per level; heroes and companions alike (death and healing design 7) |
 | Armour class | Unarmoured: 10 + Dexterity. Light: armour value + Dexterity. Medium: armour value + Dexterity up to +2. Heavy: flat armour value; heavy ignores Dexterity, negative included; below the Strength threshold the wearer is Strained. Values by category and proficiency band (armour design 6.2). A shield adds on top. |
-| Attack bonus | Ability + proficiency if trained in the weapon |
+| Attack bonus | Ability + proficiency if trained in the weapon (an improvised blow never adds proficiency, except the pike's haft strike; the unarmed strike always does: weapons design 13, M1-16b ruling 3) **(agreed 2026-12-09, M1-16b ruling 3)** |
 | Ability difficulty | 8 + proficiency + the class's main ability. One formula for spells and martial abilities. |
 | Fortitude | Better of Strength and Constitution |
 | Reflex | Better of Dexterity and Intelligence |
