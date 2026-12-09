@@ -16,6 +16,7 @@ public static class Training
     /// have no family: the attack builder (16b-2, ruling 1) answers them "trained" without calling this. M1-19 (the class
     /// <c>weaponTraining</c>) and M1-22 (loadouts) replace the default. Throws <see cref="ArgumentException"/> for a unit
     /// not in the state or a family with no training (a focus family).
+    /// No combat code reads this until M1-16b-2.
     /// </summary>
     public static bool IsTrained(RulesContext rules, GameState s, UnitId unit, FamilyDefinition family)
     {
