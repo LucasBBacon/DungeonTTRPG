@@ -547,8 +547,9 @@ version of its own; M1-14a raises them for its own state (rules version
   (M1-19) and monsters (M1-22).
 - Carried on from M1-14b (no content OA record ships, owner answer Q2 of
   2026-12-05, so in a real game no unit makes opportunity attacks yet):
-  reach 2+, Receive, a ward window on an OA roll, push or Topple on
-  reactions and the move-frame resume checks to M1-16; the OA record and
+  reach 2+, Receive, a ward window on an OA roll, Push on reactions
+  (Topple never fires on a reaction, W 7.2 rule 3; CO:2091-2092) and the
+  move-frame resume checks to M1-16; the OA record and
   Disengage to heroes (M1-19) and monsters (M1-22); Bar the Way's stop
   inside the provoke stage to M1-20; `nonMinion` to M1-22; moving with
   `Queries.Provokers` and planning through `Engine.Step` to M1-23; the
@@ -780,7 +781,8 @@ families and verbs.
   - A ward window on an opportunity attack's roll (Parry). M1-14b's
     `Resolution.Opportunity` opens none, since reactions do not nest
     (AB 7.3).
-  - Push or Topple on reactions. They replace plan call 6's throw in
+  - Push on reactions (Topple never fires on a reaction, W 7.2 rule 3;
+    CO:2091-2092). It replaces plan call 6's throw in
     `Engine.Step` with W 8's segment end: when a reaction displaces the
     mover or sets its speed to 0, the command ends where it stands,
     accepted, with no `UnitMoved` and no movement spent, and the mover
@@ -806,10 +808,153 @@ families and verbs.
   active set (`Unit.ActiveSet`, `Inventory.Active`), which
   `SwapWeaponSetsCommand` flips.
 
+**Split (owner answer 1, 2026-12-05).** M1-16 ships as four PRs, each
+with its own plan. W 21.2's unit tests are numbered here by their order
+in W 21.2, one per semicolon-separated item: 1–17 from the first list
+(1 the ability choice ... 17 Notched), 18–32 from "Further unit tests"
+(18 the pipeline order ... 32 Lunge and Aim movement facts).
+- **M1-16a, weapon data and content rules**
+  ([plan](../superpowers/plans/2026-12-05-m1-16a-weapon-data.md)): the
+  SRD 5.2.1 check (W 19.1) and `CREDITS.md`; the `weapon{}` block, the
+  family fields and `weapons.json`; the 11 M1 verbs and 4 data-only M2
+  stub verbs; the 15 M1 families with one mundane item each, and the
+  wave-gated stubs; `light` read from `weapon{}`; W 21.1 rules 1–16 as
+  refusals, checks or named deferrals; the pure queries (`Weapons`,
+  `MonsterWeapons`). Done-when share: box 2 (below); box 1's tests 12,
+  13 (data), 15 and 25 (pure) and 16 (data).
+- **M1-16b, the weapon attack:** the attack command and pipeline (W
+  7.5), the derived ability choice, Exploit and `turnId`, ranged in
+  melee, thrown, Loading, Strained disadvantage, training, improvised,
+  unarmed and haft attacks, own-turn reach, `minReach` and reach over
+  units, the attacks-per-action counter. Done-when share: tests 1, 2, 3
+  (its "Exploit by band, once per turn" half, where Exploit ships), 4,
+  8 (reach over units, for own-turn attacks), 9, 10, 11, 22, 23 (its
+  Exploit half), 27, the runtime halves of 12, 13, 15, 16
+  and 25; box 3 for the attack itself.
+- **M1-16c, verbs and dual wielding:** the verb pipeline steps, the
+  eleven M1 verbs' behaviour, `VerbFired`, the opt-out input, Nick and
+  the off-hand attack, the hand swap. Done-when share: tests 5, 14, 18,
+  19, 21, 24, 26, 28, 29, 32; box 3 for every verb.
+- **M1-16d, threat and reactions:** per-holder reach and threat, the
+  opportunity-attack weapon choice, Receive, the Parry window, Push on
+  reactions with the segment end, the move frame. Done-when share: tests
+  3 (its "on reactions" half) and 31 (its "turn ids across reactions"
+  half), as weapon reactions arrive here (critique A7), 7; the W 21.2
+  replay tests; box 3 for reach on opportunity attacks and Receive.
+  Test 31's "shared minion slot" half goes to M1-22 (carried there).
+- Test 20 (the shift path) is covered by M1-13b's `ForcedPlanTests.cs:198,
+  240, 252, 272`. Tests 6 (Topple and the rider save slot; riders are
+  M2), 17 (Notched, Later) and 30 (the staff) are M2 or Later (carried
+  below).
+
 **Done when:**
 - [ ] W 21.2 unit tests pass (including Skewer in 8 directions).
-- [ ] W 21.1 content rules 1–16 pass.
+  - M1-16a's share: tests 12 (`WeaponQueryTests.Strained_reads_Strength_excluding_conditions`),
+    13 (data; `WeaponQueryTests.Versatile_is_derived_from_the_off_hand`),
+    15 and 25 (pure; `MonsterWeaponTests`) and 16 (data;
+    `WeaponQueryTests.Improvised_profiles` and
+    `The_unarmed_profile_is_one_plus_Strength_bludgeoning_at_reach_1`).
+- [x] W 21.1 content rules 1–16 pass. M1-16a: `W211CheckTests`,
+  `WeaponRecordTests`, `FamilyRecordTests`, the README W 21.1 table;
+  rule 6's guard half and rule 7's counting run on real records in
+  M1-22, rules 10 and 11 when property records exist (owner answer 4,
+  D-28). Partial halves, each a named deferral in the table: rule 3's
+  property-raised reach and rule 12's property type choice (D-28), rule
+  6's Precision term (16b, test 4), rule 10's focus verb (M2).
 - [ ] Preview equals resolution for every family (property test).
+
+**Carries from M1-16a**, by name (each sub-step's plan takes its list):
+- **M1-16b:**
+  - the attack command (Q2) and the reuse of the opener and targeting
+    machinery (critique B6);
+  - the derived ability choice;
+  - the min-1-per-part question (critique C1);
+  - Exploit and `turnId`, with W 21.2 test 3's "Exploit by band, once
+    per turn" half;
+  - ranged in melee, thrown, Loading;
+  - Strained disadvantage;
+  - unit training and proficiency (Q7; critique C7), and the W 10.1
+    versus AR Strength question (call 7; README owner question (a));
+  - improvised, unarmed and haft attacks;
+  - own-turn reach and `minReach`;
+  - the attacks-per-action counter and its six `ActionsUsed` readers
+    (critique A3);
+  - `weaponAttack: true` (critique B3);
+  - `AttackDeclared` and `ExploitApplied`, with their quiet client
+    cases and `CommandLog` allow-lists (critique B5);
+  - `onHit`, `missedBy`, `attackAgainstOther` (critique B2);
+  - W 21.2 test 4 (Precision on, by a tuning fixture), with the
+    Precision term of `BandEvPermille`, and the runtime half of test 15;
+  - attacks read `Unit.ActiveSet` (the M1-15b carry);
+  - a weapon die-count bound at `.dice[i]` that keeps Exploit and crit
+    doubling inside the M1-11 damage-part bound of 20 dice
+    (code-carries §7);
+  - the ability-choice seam reads the true state; party knowledge is
+    M1-34 (synth §4).
+- **M1-16c:**
+  - the verb pipeline steps 6, 9, 10 and 12, and `VerbFired`;
+  - `hook` ids;
+  - the opt-out input for Push, Topple and Cleave (ruling 7);
+  - the provisional verb fields of plan call 4 (trigger, modes, preview
+    hint, policy, `ownTurnOnly`, `optional`, `effectKinds`), reshaped
+    if the 16c answers need it;
+  - Nick and the attack counter (cross-spec B9);
+  - the hand swap and its ITEMS 18.1 row (cross-spec B10);
+  - the Cleave anchor (critique C6);
+  - Graze's damage path (critique C5);
+  - Skewer test 19, and Skewer's SK-2 next-square rule (synth §4);
+  - Shove's Prone does not share Topple's count (N2, synth §4);
+  - the secondary-target F1 / boss-group guard (B11, synth §4);
+  - Topple's Prone as the first real Prone source, and the verb-moved
+    mark (the M1-13a and M1-13b carries above);
+  - the opener and `turnId` (Q8): settled by RR10 4.1 except Aim and
+    Lunge on the opener (critique D1).
+- **M1-16d:**
+  - per-holder reach and threat (the `Threat.cs:61` comment);
+  - the OA weapon choice and the `leaveZone` record (critique A4:
+    `OpportunityRecordTests.cs:40, :59-63`; a record storing
+    `resolve.attack` against rule 5);
+  - Receive and its exemptions (critique B4, C3, C4);
+  - the Parry window (cross-spec B1), and whether Parry's "melee attack
+    roll" includes reach attacks and monster melee at-wills (critique
+    C8);
+  - the held-event set, its DTO and the digest if an ask-me Parry
+    suspends after `AttackDeclared` (critique B5;
+    `MoveFramePersistenceTests`, the `StandTests` guard);
+  - `effects-vocabulary.md:382` (`nonMinion`) and the AB 7.3 named
+    exception that goes with the Parry window (critique B8);
+  - W 9.5 settles Q4's launcher case; unarmed threat is an amendment
+    (critique D3);
+  - W 21.2 test 3's "on reactions" half and test 31's "turn ids across
+    reactions" half (critique A7);
+  - Push on reactions with the segment end;
+  - the move frame and its hardening;
+  - `nonMinion` (critique C10: moving it from M1-22 needs owner
+    sign-off; 16a ships it as data with no reader).
+- **M1-17, M1-22, M1-37 and M1-39:** in those steps' carry lists.
+- **D-28 (the property-engine step):** rules 10 and 11 on real property
+  records; rule 3's property-raised reach; rule 12's property type
+  choice.
+- **M2:**
+  - the stubs' dice and items, and the SRD flags of the stubs other
+    than the trident and heavy crossbow, among them the citations still
+    owed for the staff (the SRD 5.2.1 Weapons table's Quarterstaff row)
+    and the sabre (its Scimitar row);
+  - the behaviour of Hook, Vex, Flourish and Puncture (16a ships them as
+    data-only stub verb records);
+  - focus items with `focusVerb`;
+  - condition records' `wave` for rule 2 (critique B7);
+  - W 21.2 test 30 (staff);
+  - test 6 (Topple and the rider save slot; riders are M2);
+  - "W 11.2 grips beyond the blocked off hand", re-carried explicitly
+    (the buckler is M2; critique B8).
+- **Roadmap gaps** (critique B7, cross-spec S1). No step builds:
+  - the M1 property engine (Thunderous, Forestroke, Quickdraw, Parrying,
+    Lunging, Kiter's Step, Ricochet, Long Haft, Far-flight, Converted,
+    Edge, the M1 verb signatures): open decision D-28;
+  - the M1-wave W 21.3 simulator reports (damage per round by family,
+    verb trigger rate, lockout watch, Receive stalls, swaps per fight);
+  - a `wave` on condition records.
 
 ### M1-17 Armour, AC and shields
 
@@ -830,6 +975,12 @@ Raise, Interpose; roll-mode and crit caps.
   `Untrained` for armour.
 - Carried from M1-15b: a shield's AC counts only while it is in the
   active set (`Inventory.Active`), so the set swap changes AC.
+- Carried from M1-16a: Pry against the shield bonus; the shield bash
+  mode. Armour family `training`, `wave`, `strengthClass` (`heavyPlus`)
+  and `verb` (`averb.*`) share the family record; M1-16a's refusal of
+  the new family keys on other categories, `WeaponStrengthClass` and the
+  `verb.*`-only resolve are weapon-only, so this step gives armour
+  families their own typed fields (M1-16a plan call 3).
 
 **Done when:**
 - [ ] AR 17.2 tests pass (AC query, caps, gear prevention, shield in
@@ -1015,6 +1166,27 @@ Carried from M1-14b: granting monsters the opportunity-attack record (a
 `leaveZone` reaction, from M1-16's weapon choice; owner answer Q2 of
 2026-12-05) and Disengage (`act.disengage`); `nonMinion` on the
 opportunity attack too. Monsters have no "ask me" (AB 7.3).
+Carried from M1-16a (owner answer 4 of 2026-12-05; see the
+[README W 21.1 table](README.md#w-211-on-the-m1-data)):
+- W 21.1 rule 6's guard half and the band on real monster rows, with
+  the ENM 6.2 band table (M1-16a built `MonsterWeapons.Die`,
+  `BandEvPermille`, `FlatOk` and `InBand` on fixtures);
+- rule 7's counting of guard and condition verbs under ENM 9.1–9.2
+  (`Weapons.InertOnMinion` is built);
+- `defaultMonsterProfile` on the family record (W 20.1);
+- the monster at-will ↔ item link (cross-spec B4);
+- monsters are bound by Strength thresholds at authoring (W:1142);
+- improvised attacks for monsters at the enemies 15.5 −30% (W:1269);
+- `selfAdvantage` set for kits with Aim, Lunge or another own advantage
+  source (M1-16a plan call 8);
+- the W 21.2 test 10 exceptions with no M1 content (hand-crossbow
+  `pointBlank`, Seeking; Downed, Asleep and Blinded), as named
+  deferrals (to M2 where the content is M2) (critique A7);
+- W 21.2 test 31's "shared minion slot" half: minion slot code lives
+  here (its "turn ids across reactions" half is M1-16d's);
+- README owner question (h): whether the W-17 level 0 waiver covers the
+  verb terms (Cleave or Skewer second target, Graze) or only the bare
+  die, as built in `MonsterWeapons.InBand`.
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -1574,6 +1746,10 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
 - Carried from M1-15b, with M1-33 (whichever builds the summary): the
   rows from `ground` and `claimed` to `summary` (ITEMS 18.1) and the ENM
   15.8 auto-gather.
+- Carried from M1-16a, with M1-39 (owner ruling 10 of 2026-12-05): the
+  SRD 5.2.1 statement is visible in the shipped build, read from the
+  same text `CreditsTests` checks (`CREDITS.md` at the repository root
+  is not in the Godot export). The SRD 5.1 half waits for D-27.
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays
@@ -1629,6 +1805,9 @@ release seed set.
 
 **Delivers:** 16 floor-1 golden fixtures and 4 replays chosen by set
 cover; the F1 release set (2,000 runs per cap); the digest manifest.
+- Carried from M1-16a, with M1-37 (owner ruling 10 of 2026-12-05): the
+  release set ships the SRD 5.2.1 statement visibly, read from the same
+  text `CreditsTests` checks. The SRD 5.1 half waits for D-27.
 
 **Done when:**
 - [ ] A digest change without a `genVersion` bump fails CI.

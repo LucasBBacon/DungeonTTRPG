@@ -1,0 +1,631 @@
+using System.Collections.Immutable;
+using System.Text.RegularExpressions;
+using Dungeon.Core.Content;
+using Dungeon.Core.Items;
+using Dungeon.Core.Validation;
+using Dungeon.Core.Validation.Checks;
+using Xunit;
+
+namespace Dungeon.Core.Tests;
+
+/// <summary>
+/// M1-16a Tasks 7a and 7b (plan call 6; W 21.1 on the M1 data): rules 1, 2, 3, 5, 8, 9, 12, 13, 14, 15 and 16 as
+/// <c>content.W211.*</c> static checks, each passing on the repository's <c>content/</c> and failing on a fixture that
+/// still loads; rules 4, 5 (the stored attack ability) and 8 (a written threshold or training) as load refusals; rules 10
+/// and 11 on fixture properties (D-28); and the README table that maps all 17 rules.
+/// </summary>
+public class W211CheckTests
+{
+    private const string Families = FamiliesKind.File;
+    private const string Items = ItemsKind.File;
+    private const string Verbs = VerbsKind.File;
+    private const string Strings = "strings/en.json";
+    private const string Greyed = "naming/greyed_reasons.json";
+
+    public static TheoryData<string> Checks => new()
+    {
+        "content.W211.OneVerb",
+        "content.W211.VerbWave",
+        "content.W211.Reach",
+        "content.W211.LauncherRange",
+        "content.W211.StrainedNamed",
+        "content.W211.Improvised",
+        "content.W211.FocusShape",
+        "content.W211.AltTypeCap",
+        "content.W211.StrictDominance",
+        "content.W211.GroupTagFamilies",
+        "content.W211.SrdSource",
+    };
+
+    [Theory]
+    [MemberData(nameof(Checks))]
+    public void Each_check_is_registered_and_passes_on_the_repository_content(string id)
+    {
+        var check = Assert.Single(StaticChecks.All, c => c.Id.Value == id);
+        Assert.NotNull(Catalogue.Content.Find<CheckRow>(id));
+        Assert.Empty(check.Run(Catalogue.Content));
+    }
+
+    // --- Rule 1 ---
+
+    [Fact]
+    public void Rule_1_a_built_family_without_a_verb_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Families, "family.mace", ", \"verb\": \"verb.topple\"", ""));
+        Fails(new OneVerbCheck(), set, Families, $"$.families[{Index(Families, "family.mace")}].verb");
+    }
+
+    [Fact]
+    public void Rule_1_an_item_with_another_verb_than_its_family_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Items, "item.weapon.mace", "\"verb.topple\"", "\"verb.push\""));
+        Fails(new OneVerbCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.mace")}].weapon.verb");
+    }
+
+    [Fact]
+    public void Rule_1_runs_over_stubs()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Families, "family.battleaxe", ", \"verb\": \"verb.cleave\"", ""));
+        Fails(new OneVerbCheck(), set, Families, $"$.families[{Index(Families, "family.battleaxe")}].verb");
+    }
+
+    // --- Rule 2 ---
+
+    [Fact]
+    public void Rule_2_a_family_earlier_than_its_verb_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(
+            [.. TestVerb("M2"),
+            On(Families, "family.mace", "\"verb.topple\"", "\"verb.test\""),
+            On(Items, "item.weapon.mace", "\"verb.topple\"", "\"verb.test\"")]);
+        Fails(new VerbWaveCheck(), set, Families, $"$.families[{Index(Families, "family.mace")}].verb");
+    }
+
+    [Fact]
+    public void Rule_2_a_verb_naming_an_unloaded_condition_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Verbs, "verb.topple", "\"cond.prone\"", "\"cond.helped\""));
+        Fails(new VerbWaveCheck(), set, Verbs, $"$.verbs[{Index(Verbs, "verb.topple")}].conditionsUsed[0]");
+    }
+
+    [Fact]
+    public void Rule_2_counts_core_conditions_as_loaded()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Verbs, "verb.topple", "\"cond.prone\"", "\"cond.steeled\""));
+        Assert.Empty(new VerbWaveCheck().Run(set));
+    }
+
+    [Fact]
+    public void Rule_2_reads_stubs()
+    {
+        // The battleaxe stub (M2) names the M1 Cleave, and the whip stub (M2) the stub verb Hook (M2): both pass.
+        Assert.Equal(Wave.M2, Catalogue.Content.Find<FamilyDefinition>("family.battleaxe")!.Wave);
+        Assert.Equal("verb.cleave", Catalogue.Content.Find<FamilyDefinition>("family.battleaxe")!.Verb);
+        Assert.Equal("verb.hook", Catalogue.Content.Find<FamilyDefinition>("family.whip")!.Verb);
+        Assert.Equal(Wave.M2, Catalogue.Content.Find<VerbDefinition>("verb.hook")!.Wave);
+        Assert.Empty(new VerbWaveCheck().Run(Catalogue.Content));
+
+        // A stub of wave M2 naming a verb of wave Later fails.
+        var set = ItemFixtures.RepositoryWith(
+            [.. TestVerb("Later"), On(Families, "family.battleaxe", "\"verb.cleave\"", "\"verb.test\"")]);
+        Fails(new VerbWaveCheck(), set, Families, $"$.families[{Index(Families, "family.battleaxe")}].verb");
+    }
+
+    // --- Rule 3 ---
+
+    [Fact]
+    public void Rule_3_reach_above_reachMax_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Items, "item.weapon.pike", "\"reach\": 2", "\"reach\": 4"));
+        Fails(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.reach");
+    }
+
+    [Fact]
+    public void Rule_3_minReach_above_reach_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Items, "item.weapon.pike", "\"minReach\": 2", "\"minReach\": 3"));
+        Fails(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.minReach");
+    }
+
+    [Fact]
+    public void Rule_3_minReach_2_without_an_improvised_close_attack_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(
+            On(Families, "family.pike", ", \"improvised\": {\"dice\": [\"1d6\"], \"haftStrike\": true}", ""));
+        Fails(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.minReach");
+    }
+
+    [Fact]
+    public void Rule_3_reach_3_with_minReach_1_fails()
+    {
+        // Base reach above 2 fails at reach (W 8), and reach 3 with minReach 1 at minReach.
+        var set = ItemFixtures.RepositoryWith(
+            On(Items, "item.weapon.pike", "\"reach\": 2, \"minReach\": 2", "\"reach\": 3, \"minReach\": 1"));
+        FailsAt(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.reach", $"$.items[{Index(Items, "item.weapon.pike")}].weapon.minReach");
+    }
+
+    [Fact]
+    public void Rule_3_a_base_reach_of_3_fails_even_with_minReach_2()
+    {
+        // W 8: base reach is 1 or 2; reach 3 comes only from the Long Haft property on a minReach 2 weapon (D-28).
+        var set = ItemFixtures.RepositoryWith(On(Items, "item.weapon.pike", "\"reach\": 2", "\"reach\": 3"));
+        var failure = Fails(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.reach");
+        Assert.Contains("(W 8", failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rule_3_reach_above_3_with_minReach_1_fails_at_minReach_too()
+    {
+        var set = ItemFixtures.RepositoryWith(
+            On(Items, "item.weapon.pike", "\"reach\": 2, \"minReach\": 2", "\"reach\": 4, \"minReach\": 1"));
+        FailsAt(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.reach", $"$.items[{Index(Items, "item.weapon.pike")}].weapon.minReach");
+    }
+
+    // --- Rule 4 (load refusals) ---
+
+    [Fact]
+    public void Rule_4_a_two_hander_that_is_not_bulky_is_refused()
+    {
+        string at = $"$.items[{Index(Items, "item.weapon.greataxe")}]";
+        Refused(Items, at + ".size", On(Items, "item.weapon.greataxe", "\"size\": 2", "\"size\": 1"));
+        Refused(
+            Items,
+            at + ".equip.slot",
+            On(Items, "item.weapon.greataxe", "\"size\": 2, \"equip\": {\"slot\": \"twoHand\"}", "\"size\": 1, \"equip\": {\"slot\": \"mainHand\"}"));
+    }
+
+    // --- Rule 5 ---
+
+    [Fact]
+    public void Rule_5_a_launcher_without_range_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Items, "item.weapon.sling", "\"range\": 8", "\"reach\": 1"));
+        Fails(new LauncherRangeCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.sling")}].weapon.range");
+    }
+
+    [Fact]
+    public void Rule_5_range_without_the_launcher_tag_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Families, "family.sling", "\"tags\": [\"launcher\"]", "\"tags\": []"));
+        Fails(new LauncherRangeCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.sling")}].weapon.range");
+    }
+
+    [Fact]
+    public void Rule_5_thrown_without_the_thrown_tag_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Families, "family.dagger", "\"tags\": [\"blade\", \"thrown\"]", "\"tags\": [\"blade\"]"));
+        Fails(new LauncherRangeCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.dagger")}].weapon.thrown");
+    }
+
+    [Fact]
+    public void Rule_5_a_stored_attack_ability_is_refused()
+    {
+        Refused(
+            Items,
+            $"$.items[{Index(Items, "item.weapon.mace")}].weapon.ability",
+            On(Items, "item.weapon.mace", "\"verb\": \"verb.topple\"", "\"verb\": \"verb.topple\", \"ability\": \"strength\""));
+        Refused(
+            Families,
+            $"$.families[{Index(Families, "family.mace")}].ability",
+            On(Families, "family.mace", "\"verb\": \"verb.topple\"", "\"verb\": \"verb.topple\", \"ability\": \"strength\""));
+    }
+
+    // --- Rule 8 ---
+
+    [Fact]
+    public void Rule_8_a_strength_class_with_no_Strained_row_fails()
+    {
+        // The row is the file's last, so the comma before it goes with it.
+        var set = ItemFixtures.RepositoryWith((Greyed, text =>
+        {
+            int start = text.IndexOf("{\"id\": \"StrengthThreshold\"", StringComparison.Ordinal);
+            Assert.True(start >= 0);
+            return text[..text.LastIndexOf(',', start)] + text[(text.IndexOf('}', start) + 1)..];
+        }));
+        Fails(new StrainedNamedCheck(), set, Greyed, "$.reasons");
+    }
+
+    [Fact]
+    public void Rule_8_a_built_family_without_a_strength_class_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Families, "family.greataxe", ", \"strengthClass\": \"heavy\"", ""));
+        Fails(new StrainedNamedCheck(), set, Families, $"$.families[{Index(Families, "family.greataxe")}].strengthClass");
+    }
+
+    [Fact]
+    public void Rule_8_a_threshold_or_training_written_on_a_record_is_refused()
+    {
+        string item = $"$.items[{Index(Items, "item.weapon.greataxe")}].weapon";
+        Refused(
+            Items,
+            item + ".strengthThreshold",
+            On(Items, "item.weapon.greataxe", "\"verb\": \"verb.cleave\"", "\"verb\": \"verb.cleave\", \"strengthThreshold\": 1"));
+        Refused(
+            Items,
+            item + ".training",
+            On(Items, "item.weapon.greataxe", "\"verb\": \"verb.cleave\"", "\"verb\": \"verb.cleave\", \"training\": \"martial\""));
+        Refused(
+            Families,
+            $"$.families[{Index(Families, "family.greataxe")}].strengthThreshold",
+            On(Families, "family.greataxe", "\"strengthClass\": \"heavy\"", "\"strengthClass\": \"heavy\", \"strengthThreshold\": 1"));
+    }
+
+    // --- Rule 15 ---
+
+    [Theory]
+    [InlineData("family.mace")]
+    [InlineData("family.whip")]
+    public void Rule_15_a_weapon_family_without_improvised_fails(string family)
+    {
+        var set = ItemFixtures.RepositoryWith(On(Families, family, ", \"improvised\": {\"dice\": [\"1d4\"]}", ""));
+        Fails(new ImprovisedCheck(), set, Families, $"$.families[{Index(Families, family)}].improvised");
+    }
+
+    // --- Rule 9 ---
+
+    [Fact]
+    public void Rule_9_a_focus_without_a_tradition_fails()
+    {
+        // `tradition` is required inside focus{}, so the whole key goes.
+        var set = ItemFixtures.RepositoryWith(On(Families, "family.orb", ", \"focus\": {\"tradition\": \"arcane\", \"hands\": \"off\"}", ""));
+        Fails(new FocusShapeCheck(), set, Families, $"$.families[{Index(Families, "family.orb")}].focus");
+    }
+
+    [Fact]
+    public void Rule_9_a_focus_without_a_bash_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Families, "family.orb", ", \"improvised\": {\"dice\": [\"1d4\"]}", ""));
+        Fails(new FocusShapeCheck(), set, Families, $"$.families[{Index(Families, "family.orb")}].improvised");
+    }
+
+    // --- Rule 10 (fixtures, D-28) ---
+
+    [Fact]
+    public void Rule_10_on_fixtures()
+    {
+        var push = Catalogue.Content.Find<VerbDefinition>("verb.push");
+        Assert.NotNull(push);
+        Assert.Contains(EffectKind.ForcedMove, push.EffectKinds);
+        Assert.DoesNotContain(EffectKind.Advantage, push.EffectKinds);
+
+        Assert.NotNull(WeaponPropertyRules.Rule10(Property("prop.bare", bareNumber: true), push));
+        Assert.NotNull(WeaponPropertyRules.Rule10(Property("prop.shove", alwaysOn: true, kinds: [EffectKind.ForcedMove]), push));
+        Assert.Null(WeaponPropertyRules.Rule10(Property("prop.charge", kinds: [EffectKind.ForcedMove]), push));
+        Assert.Null(WeaponPropertyRules.Rule10(Property("prop.keen", alwaysOn: true, kinds: [EffectKind.Advantage]), push));
+    }
+
+    // --- Rule 11 (fixtures, D-28) ---
+
+    [Fact]
+    public void Rule_11_on_fixtures()
+    {
+        var quickdraw = Property("prop.quickdraw", quickdraw: true);
+        var flame = Property("prop.flame", typeProperty: true);
+        var frost = Property("prop.frost", typeProperty: true);
+
+        Assert.NotNull(WeaponPropertyRules.Rule11([quickdraw, flame]));
+        Assert.Null(WeaponPropertyRules.Rule11([quickdraw]));
+        Assert.Null(WeaponPropertyRules.Rule11([flame, frost]));
+    }
+
+    // --- Rule 12 ---
+
+    [Fact]
+    public void Rule_12_a_third_alt_type_family_fails()
+    {
+        var dagger = On(Items, "item.weapon.dagger", "\"damageType\": \"piercing\"", "\"damageType\": \"piercing\", \"altDamageType\": \"slashing\"");
+        var flail = On(Items, "item.weapon.flail", "\"damageType\": \"bludgeoning\"", "\"damageType\": \"bludgeoning\", \"altDamageType\": \"piercing\"");
+        var greataxe = On(Items, "item.weapon.greataxe", "\"damageType\": \"slashing\"", "\"damageType\": \"slashing\", \"altDamageType\": \"piercing\"");
+
+        Assert.Empty(new AltTypeCapCheck().Run(ItemFixtures.RepositoryWith(dagger, flail)));
+        Fails(
+            new AltTypeCapCheck(),
+            ItemFixtures.RepositoryWith(dagger, flail, greataxe),
+            Items,
+            $"$.items[{Index(Items, "item.weapon.greataxe")}].weapon.altDamageType");
+    }
+
+    // --- Rule 13 ---
+
+    [Fact]
+    public void Rule_13_a_strictly_dominated_family_fails()
+    {
+        var set = ItemFixtures.RepositoryWith([.. Club("simple", "1d6"), LightMace]);
+        Fails(new StrictDominanceCheck(), set, Families, $"$.families[{IndexIn(set, Families, "family.club")}]");
+    }
+
+    [Fact]
+    public void Rule_13_training_does_not_distinguish()
+    {
+        var set = ItemFixtures.RepositoryWith([.. Club("martial", "1d6"), LightMace]);
+        Fails(new StrictDominanceCheck(), set, Families, $"$.families[{IndexIn(set, Families, "family.club")}]");
+    }
+
+    [Fact]
+    public void Rule_13_a_different_die_passes()
+    {
+        var set = ItemFixtures.RepositoryWith([.. Club("simple", "1d8"), LightMace]);
+        Assert.Empty(new StrictDominanceCheck().Run(set));
+    }
+
+    // --- Rule 14 ---
+
+    [Fact]
+    public void Rule_14_a_top_level_tag_with_two_families_fails()
+    {
+        var set = ItemFixtures.RepositoryWith((Families, text => RemoveLines(text, l => l.Contains("\"id\": \"family.whip\"", StringComparison.Ordinal))));
+        var failure = Fails(new GroupTagFamiliesCheck(), set, Families, $"$.families[{IndexIn(set, Families, "family.bolas")}].tags");
+        Assert.Contains("\"flexible\"", failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rule_14_subtags_are_not_counted()
+    {
+        // `bow` is left on the longbow alone.
+        var set = ItemFixtures.RepositoryWith(On(Families, "family.shortbow", "\"tags\": [\"launcher\", \"bow\"]", "\"tags\": [\"launcher\"]"));
+        Assert.Single(set.RecordsIn(Families), r => r is FamilyDefinition f && f.Tags.Contains("bow"));
+        Assert.Empty(new GroupTagFamiliesCheck().Run(set));
+    }
+
+    [Fact]
+    public void Rule_14_counts_stubs_across_waves()
+    {
+        var set = ItemFixtures.RepositoryWith((Families, text => RemoveLines(
+            text, l => l.Contains("\"wave\": \"M2\"", StringComparison.Ordinal) || l.Contains("\"wave\": \"Later\"", StringComparison.Ordinal))));
+        var failures = new GroupTagFamiliesCheck().Run(set);
+
+        Assert.All(failures, f => Assert.Equal(Families, f.File));
+        Assert.Equal(
+            new[]
+            {
+                ("axe", $"$.families[{IndexIn(set, Families, "family.greataxe")}].tags"),
+                ("flexible", $"$.families[{IndexIn(set, Families, "family.flail")}].tags"),
+                ("focus", "$.families"),
+                ("polearm", $"$.families[{IndexIn(set, Families, "family.pike")}].tags"),
+                ("spear", $"$.families[{IndexIn(set, Families, "family.pike")}].tags"),
+            },
+            failures.Select(f => (Regex.Match(f.Problem, "\"([a-z]+)\"").Groups[1].Value, f.Field)).ToArray());
+    }
+
+    // --- Rule 16 ---
+
+    [Theory]
+    [InlineData(Families, "family.mace", ", \"srdSource\": \"SRD 5.2.1, Weapons table (p. 91): Mace\"")]
+    [InlineData(Verbs, "verb.nick", ", \"srdSource\": \"SRD 5.2.1, Weapon Mastery Properties (p. 90): Nick\"")]
+    public void Rule_16_srd_without_srdSource_fails(string file, string id, string srdSource)
+    {
+        var set = ItemFixtures.RepositoryWith(On(file, id, srdSource, ""));
+        Fails(new SrdSourceCheck(), set, file, $"{RecordPath(file, id)}.srdSource");
+    }
+
+    [Fact]
+    public void Rule_16_an_SRD_adapted_verb_without_adapted_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Verbs, "verb.topple", ", \"adapted\": true", ""));
+        Fails(new SrdSourceCheck(), set, Verbs, $"{RecordPath(Verbs, "verb.topple")}.adapted");
+    }
+
+    [Fact]
+    public void Rule_16_an_SRD_adapted_verb_without_srd_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(
+            On(Verbs, "verb.push", "\"srd\": true, ", ""),
+            On(Verbs, "verb.push", ", \"adapted\": true", ""));
+        Fails(new SrdSourceCheck(), set, Verbs, $"{RecordPath(Verbs, "verb.push")}.srd");
+    }
+
+    [Fact]
+    public void Rule_16_an_original_verb_with_srd_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(
+            On(Verbs, "verb.skewer", "\"previewHint\": \"secondTarget\"", "\"previewHint\": \"secondTarget\", \"srd\": true, \"srdSource\": \"SRD 5.2.1\""));
+        Fails(new SrdSourceCheck(), set, Verbs, $"{RecordPath(Verbs, "verb.skewer")}.srd");
+    }
+
+    [Fact]
+    public void Rule_16_adapted_without_srd_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(
+            On(Families, "family.whip", "\"improvised\": {\"dice\": [\"1d4\"]}", "\"improvised\": {\"dice\": [\"1d4\"]}, \"adapted\": true"));
+        Fails(new SrdSourceCheck(), set, Families, $"{RecordPath(Families, "family.whip")}.adapted");
+    }
+
+    [Fact]
+    public void The_SRD_verb_lists_follow_W_19()
+    {
+        Assert.Equal<string>(["verb.cleave", "verb.graze", "verb.push", "verb.topple", "verb.vex"], W211Checks.SrdAdaptedVerbs);
+        Assert.Equal<string>(["verb.cleave", "verb.graze", "verb.nick", "verb.push", "verb.topple", "verb.vex"], W211Checks.SrdVerbs);
+    }
+
+    // --- The README table ---
+
+    [Fact]
+    public void Every_W_21_1_rule_is_a_refusal_a_check_or_a_named_deferral()
+    {
+        var lines = File.ReadAllLines(Path.Combine(RepoRoot.Find(), "docs", "roadmap", "README.md"));
+        int start = Array.FindIndex(lines, l => l.StartsWith("### W 21.1 on the M1 data", StringComparison.Ordinal));
+        Assert.True(start >= 0, "The README has no W 21.1 table.");
+
+        var rows = lines
+            .Skip(start + 1)
+            .TakeWhile(l => !l.StartsWith('#'))
+            .Where(l => l.StartsWith("| ", StringComparison.Ordinal))
+            .Skip(1)
+            .Select(l => l.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray())
+            .ToArray();
+
+        Assert.Equal(17, rows.Length);
+        string[] kinds = ["refusal", "check", "refusal + check", "check + refusal", "check + deferral", "deferral"];
+        var checkIds = StaticChecks.All.Select(c => c.Id.Value).ToHashSet(StringComparer.Ordinal);
+        var named = new HashSet<string>(StringComparer.Ordinal);
+        for (int r = 0; r < rows.Length; r++)
+        {
+            var row = rows[r];
+            Assert.Equal(4, row.Length);
+            Assert.All(row, cell => Assert.False(string.IsNullOrWhiteSpace(cell)));
+            Assert.Equal((r + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), row[0]);
+            Assert.Contains(row[2], kinds);
+
+            var ids = Regex.Matches(row[3], @"`(content\.W211\.[A-Za-z0-9]+)`").Select(m => m.Groups[1].Value).ToArray();
+            Assert.All(ids, id => Assert.Contains(id, checkIds));
+            named.UnionWith(ids);
+            if (row[2].Contains("check", StringComparison.Ordinal))
+            {
+                Assert.NotEmpty(ids);
+            }
+
+            if (row[2].Contains("deferral", StringComparison.Ordinal))
+            {
+                Assert.Matches(@"M1-22|D-28|M2|Later", row[3]);
+            }
+        }
+
+        Assert.Equal(11, named.Count);
+        Assert.Equal(checkIds.Where(id => id.StartsWith("content.W211.", StringComparison.Ordinal)).Order(StringComparer.Ordinal), named.Order(StringComparer.Ordinal));
+        foreach (int deferred in new[] { 6, 7, 10, 11 })
+        {
+            Assert.Equal("deferral", rows[deferred - 1][2]);
+        }
+
+        Assert.Equal("check + deferral", rows[2][2]);
+        Assert.Equal("check + deferral", rows[11][2]);
+        Assert.Equal("deferral", rows[16][2]);
+        Assert.Contains("Later", rows[16][3], StringComparison.Ordinal);
+    }
+
+    // --- Helpers ---
+
+    // A fixture property for rules 10 and 11.
+    private static PropertyFacts Property(
+        string id,
+        bool bareNumber = false,
+        bool alwaysOn = false,
+        ImmutableArray<EffectKind> kinds = default,
+        bool typeProperty = false,
+        bool quickdraw = false) =>
+        new(id, bareNumber, alwaysOn, kinds.IsDefault ? [] : kinds, typeProperty, quickdraw);
+
+    // The mace item made light, so the mace has a chassis feature a plain club lacks.
+    private static (string File, Func<string, string> Edit) LightMace =>
+        On(Items, "item.weapon.mace", "\"hands\": \"oneHanded\"", "\"hands\": \"oneHanded\", \"light\": true");
+
+    // A fixture family `family.club` (Topple, no Strength class) of <paramref name="training"/>, with one one-handed
+    // reach-1 bludgeoning item `item.weapon.club` of <paramref name="die"/> and its name string.
+    private static (string File, Func<string, string> Edit)[] Club(string training, string die) =>
+    [
+        (Families, text => Insert(
+            text,
+            "{\"id\": \"family.dagger\"",
+            $"{{\"id\": \"family.club\", \"category\": \"weapon\", \"tags\": [\"impact\"], \"wave\": \"M1\", \"training\": \"{training}\", \"strengthClass\": \"none\", \"verb\": \"verb.topple\", \"improvised\": {{\"dice\": [\"1d4\"]}}}},\n    ")),
+        (Items, text => Insert(
+            text,
+            "{\"id\": \"item.weapon.dagger\"",
+            $"{{\"id\": \"item.weapon.club\", \"family\": \"family.club\", \"category\": \"weapon\", \"rarity\": \"mundane\", \"size\": 1, \"equip\": {{\"slot\": \"mainHand\"}}, \"beltable\": false, \"weapon\": {{\"dice\": [\"{die}\"], \"damageType\": \"bludgeoning\", \"hands\": \"oneHanded\", \"reach\": 1, \"verb\": \"verb.topple\"}}}},\n    ")),
+        (Strings, text => Insert(
+            text,
+            "{\"key\": \"item.weapon.dagger.name\"",
+            "{\"key\": \"item.weapon.club.name\", \"text\": \"Club\", \"field\": \"name\"},\n    ")),
+    ];
+
+    // The text with every line matching <paramref name="remove"/> removed, and a comma left before the closing `]` dropped.
+    private static string RemoveLines(string text, Func<string, bool> remove)
+    {
+        var kept = text.Split('\n').Where(l => !remove(l)).ToList();
+        Assert.True(kept.Count < text.Split('\n').Length, "no line removed");
+        for (int i = 1; i < kept.Count; i++)
+        {
+            if (kept[i].TrimStart().StartsWith(']') && kept[i - 1].TrimEnd().EndsWith(','))
+            {
+                kept[i - 1] = kept[i - 1].TrimEnd()[..^1];
+            }
+        }
+
+        return string.Join('\n', kept);
+    }
+
+    // The path of the record <paramref name="id"/> in the repository's <paramref name="file"/>.
+    private static string RecordPath(string file, string id) =>
+        $"$.{(file == Families ? "families" : "verbs")}[{Index(file, id)}]";
+
+    // The index of the record with id <paramref name="id"/> in <paramref name="file"/> of <paramref name="set"/>.
+    private static int IndexIn(ContentSet set, string file, string id)
+    {
+        var records = set.RecordsIn(file);
+        for (int i = 0; i < records.Length; i++)
+        {
+            if (records[i].Id == id)
+            {
+                return i;
+            }
+        }
+
+        throw new ArgumentException($"No record \"{id}\" in {file}.", nameof(id));
+    }
+
+    // Asserts the check reports exactly one failure, its own, at the file and field.
+    private static CheckFailure Fails(IStaticCheck check, ContentSet set, string file, string field)
+    {
+        var failure = Assert.Single(check.Run(set));
+        Assert.Equal(check.Id, failure.Check);
+        Assert.Equal((file, field), (failure.File, failure.Field));
+        return failure;
+    }
+
+    // Asserts the check reports exactly the failures at <paramref name="fields"/> of <paramref name="file"/>, in order.
+    private static void FailsAt(IStaticCheck check, ContentSet set, string file, params string[] fields)
+    {
+        var failures = check.Run(set);
+        Assert.All(failures, f => Assert.Equal(check.Id, f.Check));
+        Assert.Equal(fields.Select(f => (file, f)), failures.Select(f => (f.File, f.Field)));
+    }
+
+    // Asserts the edited repository content is refused at load, at the file and field.
+    private static void Refused(string file, string field, params (string File, Func<string, string> Edit)[] edits)
+    {
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(ItemFixtures.EditedRepository(edits)));
+        Assert.Equal((file, field), (ex.File, ex.Field));
+    }
+
+    // The index of the record with id <paramref name="id"/> in the repository's <paramref name="file"/>.
+    private static int Index(string file, string id)
+    {
+        var records = Catalogue.Content.RecordsIn(file);
+        for (int i = 0; i < records.Length; i++)
+        {
+            if (records[i].Id == id)
+            {
+                return i;
+            }
+        }
+
+        throw new ArgumentException($"No record \"{id}\" in {file}.", nameof(id));
+    }
+
+    // An edit of <paramref name="file"/> replacing <paramref name="from"/> with <paramref name="to"/> on the one line
+    // holding the record <paramref name="id"/>.
+    private static (string File, Func<string, string> Edit) On(string file, string id, string from, string to) =>
+        (file, text =>
+        {
+            int start = text.IndexOf($"{{\"id\": \"{id}\"", StringComparison.Ordinal);
+            Assert.True(start >= 0, $"no record \"{id}\" in {file}");
+            int lineStart = text.LastIndexOf('\n', start) + 1;
+            int end = text.IndexOf('\n', start) + 1;
+            string line = text[lineStart..end];
+            Assert.Contains(from, line, StringComparison.Ordinal);
+            return text[..lineStart] + line.Replace(from, to, StringComparison.Ordinal) + text[end..];
+        });
+
+    // A fixture verb `verb.test` of <paramref name="wave"/>, with its name and text strings, placed before Topple.
+    private static (string File, Func<string, string> Edit)[] TestVerb(string wave) =>
+    [
+        On(Verbs, "verb.topple", "{\"id\": \"verb.topple\"", $"{{\"id\": \"verb.test\", \"kind\": \"tempo\", \"wave\": \"{wave}\", \"trigger\": \"onHit\", \"modes\": [\"melee\"]}},\n    {{\"id\": \"verb.topple\""),
+        (Strings, text => Insert(text, "{\"key\": \"verb.topple.name\"", "{\"key\": \"verb.test.name\", \"text\": \"Test\", \"field\": \"name\"},\n    {\"key\": \"verb.test.text\", \"text\": \"A test verb.\", \"field\": \"line\"},\n    ")),
+    ];
+
+    private static string Insert(string text, string before, string inserted)
+    {
+        int at = text.IndexOf(before, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"no \"{before}\"");
+        return text[..at] + inserted + text[at..];
+    }
+}

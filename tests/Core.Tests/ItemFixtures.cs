@@ -1,9 +1,11 @@
 using System.Collections.Immutable;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Sim.Tools;
+using Xunit;
 
 namespace Dungeon.Core.Tests;
 
@@ -30,10 +32,10 @@ internal static class ItemFixtures
     /// <summary>Every fixture item.</summary>
     public static readonly ImmutableArray<ItemDefinition> All =
     [
-        Gear(Longsword, ItemCategory.Weapon, EquipSlot.MainHand, 1),
-        Gear(Dagger, ItemCategory.Weapon, EquipSlot.Either, 1, ItemRules.LightTag),
-        Gear(Handaxe, ItemCategory.Weapon, EquipSlot.Either, 1, ItemRules.LightTag),
-        Gear(Greataxe, ItemCategory.Weapon, EquipSlot.TwoHand, 2),
+        Weapon(Longsword, EquipSlot.MainHand, 1, Melee([new(1, 8)], new(1, 10), DamageType.Slashing, WeaponHands.Versatile, light: false, thrown: null, "verb.parry")),
+        Weapon(Dagger, EquipSlot.MainHand, 1, Melee([new(1, 4)], null, DamageType.Piercing, WeaponHands.OneHanded, light: true, thrown: 5, "verb.nick")),
+        Weapon(Handaxe, EquipSlot.MainHand, 1, Melee([new(1, 6)], null, DamageType.Slashing, WeaponHands.OneHanded, light: true, thrown: 5, "verb.cleave")),
+        Weapon(Greataxe, EquipSlot.TwoHand, 2, Melee([new(1, 12)], null, DamageType.Slashing, WeaponHands.TwoHanded, light: false, thrown: null, "verb.cleave")),
         Gear(Shield, ItemCategory.Shield, EquipSlot.OffHand, 2),
         Gear(ChainMail, ItemCategory.Armour, EquipSlot.Armour, 2),
         Gear(Orb, ItemCategory.Focus, EquipSlot.OffHand, 1),
@@ -54,6 +56,45 @@ internal static class ItemFixtures
         ContentLoader.Load(RepositoryFiles.Select(f => effects.Length > 0 && f.Name == "effects/effects.json"
             ? f with { Text = "{\"effects\": [" + string.Join(", ", effects) + "]}" }
             : f));
+
+    /// <summary>
+    /// The repository content with each named file's text replaced by its <c>Edit</c> (M1-16a Task 7a, the W 21.1 check
+    /// fixtures). Asserts that every edit names a repository file and changes it, that the edited content loads, and
+    /// that <see cref="RulesContext.Create"/> accepts it, so a check's failing fixture is never a load refusal.
+    /// </summary>
+    public static ContentSet RepositoryWith(params (string File, Func<string, string> Edit)[] edits)
+    {
+        var set = ContentLoader.Load(EditedRepository(edits));
+        Assert.NotNull(RulesContext.Create(set));
+        return set;
+    }
+
+    /// <summary>
+    /// The repository files with each named file's text replaced by its <c>Edit</c>, not yet loaded; asserts that every
+    /// edit names a repository file and changes it.
+    /// </summary>
+    public static ImmutableArray<ContentFile> EditedRepository(params (string File, Func<string, string> Edit)[] edits)
+    {
+        foreach (var (file, _) in edits)
+        {
+            Assert.Contains(RepositoryFiles, f => f.Name == file);
+        }
+
+        return [.. RepositoryFiles.Select(f =>
+        {
+            foreach (var (file, edit) in edits)
+            {
+                if (f.Name == file)
+                {
+                    string text = edit(f.Text);
+                    Assert.NotEqual(f.Text, text);
+                    f = f with { Text = text };
+                }
+            }
+
+            return f;
+        })];
+    }
 
     /// <summary>
     /// Seeds <paramref name="s"/> with <paramref name="items"/> (ruling P2): one <see cref="ItemCreated"/> per entry, ids from
@@ -148,6 +189,15 @@ internal static class ItemFixtures
         (ChainMail, new ArmourSlot(SceneAlly), 1),
         (HealingPotion, new PackSlot(SceneAlly, 0), 1),
     ];
+
+    /// <summary>A weapon record (mundane, not beltable, untagged) with the given slot, size and <c>weapon{}</c> block.</summary>
+    public static ItemDefinition Weapon(string id, EquipSlot slot, int size, WeaponDefinition weapon) =>
+        new(File, id, "family.test." + id.Split('.')[^1], ItemCategory.Weapon, null, [], Rarity.Mundane, size, slot, false, weapon);
+
+    // A reach-1 melee weapon block with no other type, rider, finesse, loading or point blank.
+    private static WeaponDefinition Melee(
+        ImmutableArray<WeaponDice> dice, WeaponDice? versatile, DamageType type, WeaponHands hands, bool light, int? thrown, string verb) =>
+        new(dice, versatile, type, null, false, hands, light, false, 1, 1, null, thrown, false, false, verb);
 
     /// <summary>A gear record (mundane, not beltable) of the given shape.</summary>
     public static ItemDefinition Gear(string id, ItemCategory category, EquipSlot slot, int size, params string[] tags) =>

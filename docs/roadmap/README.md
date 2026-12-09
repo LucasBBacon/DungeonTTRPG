@@ -177,6 +177,9 @@ here.
 | ~~D-23~~ | ~~M1-35~~ | **Resolved 2026-11-28 (client): M1 keeps `NotInCombat`; from the D-23 wave, the keyed `checks` set `h:roll` (SV 4.3).** Drawing `combat` out of combat would break V19t `ExplorationCombatIsolation` (SV 1002), so M1-11's `NotInCombat` refusal stays and flat-damage abilities still work (M1-11 plan call 5). The ruling also covers trap damage dice, rider saves, concentration checks and item-use checks. M1-35 is unblocked (its Depends-on never listed D-23). See the [rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2. | SV 4.3, V19t; AB 6.8; DH 10.4 |
 | ~~D-24~~ | ~~M1-14b~~ | **Resolved 2026-12-04 (owner; was M1-13a owner question O4): while its source is in sight, a Frightened mover provokes no opportunity attack from anyone.** O4 asked whether Frightened's "no opportunity attacks" means the Frightened unit makes none; the ruling is the exemption above. Built in M1-14b with opportunity attacks (`Conditions.FearExempt`, read by `Queries.Provokers`); see the [M1-14b notes](#m1-14b-notes-for-owners). | CO 18.1; W 8 |
 | D-25 | M1-33 | No step builds the party's flee. M1-33 delivers flee piles and ITEMS 7.1 sends claimed items to the flee pile when the party flees, but M1 has no flee command (`CombatEndReason` has only `Win`). Which step builds flee, and does M1 ship it? Until then the claimed→pile row of ITEMS 18.1 and the flee clause of ITEMS 19.2 are unbuilt (raised by M1-15b; see the [M1-15b notes](#m1-15b-notes-for-owners)). | ITEMS 7.1, 9, 18.1, 19.2 |
+| ~~D-26~~ | ~~M1-16~~ | **Resolved 2026-12-05 (M1-16a):** weapon SRD 5.2.1 check before any weapon or verb record (W header, 19): checked, owner rulings 5–7, recorded in W 19.1. See the [M1-16a notes](#m1-16a-notes-for-owners). | W header, 19 |
+| D-27 | M1-37, M1-39 (the SRD 5.1 half of the credits) | The SRD 5.1 attribution for rarity names (W 19, W-14): add it beside the 5.2.1 statement, or not, given SRD 5.2.1's request that no other attribution to Wizards be added? M1-16a ships only the 5.2.1 statement in `CREDITS.md` (owner ruling 11 of 2026-12-05; M1-16a plan call 9), and `CreditsTests.The_credits_add_no_other_Wizards_attribution` pins that state until the owner rules. | W 19, W-14; ITEMS 12.5; MAIN 2 |
+| D-28 | W 21.1 rules 10 and 11 on real records; the property halves of rules 3 and 12 | The property-engine step: no roadmap step builds the M1 property records (Thunderous, Forestroke, Quickdraw, Parrying, Lunging, Kiter's Step, Ricochet, Long Haft, Far-flight, Converted, Edge, the M1 verb signatures). W 21.1 rules 10 and 11, rule 3's property-raised reach and rule 12's property type choice wait for it; M1-16a builds `WeaponPropertyRules.Rule10` and `Rule11` on fixtures. Which step owns it? (M1-16a critique B7.) | W 18, 21.1 |
 | D-30 | M3-06 | How many class and aspect unlocks ship in M3. | CL 9.4 |
 | D-40 | M4-02 | Multiclass model: (a) level split or (b) cross-training card. | CL 7.7 |
 
@@ -518,7 +521,7 @@ read; the plan is `docs/superpowers/plans/2026-12-05-m1-14b-opportunity.md`. Rul
   direction and drag bit.
 - **Built call (Task 5), flagged for M1-16:** a resumed move frame recomputes the provokers after the reactor
   (`Queries.Provokers` on the resumed state) instead of storing them. That equals the step-start set only while no
-  reaction moves a unit or changes the mover's exemption, which holds in 14b. M1-16's push and Topple on reactions must
+  reaction moves a unit or changes the mover's exemption, which holds in 14b. M1-16's Push on reactions (Topple never fires on one, W 7.2 rule 3) must
   store the list in the frame or re-verify it.
 - **Hardening note (Task 6 review), for M1-16:** the resume checks after a loaded frame do not re-check the Q1
   dragged-unit exclusion, the reactor's `Hp > 0` or `CheckMove`. A hand-made save with `Drag` set and the dragged unit
@@ -805,6 +808,131 @@ plan call N)**.
   line 589 and the EVENTS design line 517 still say `NotInCombat` in the "not allowed in combat" sense; they move when
   those systems are built.
 
+### M1-16a notes for owners
+
+Owner rulings of 2026-12-05, plan calls and calls made while building, for the owners to read; the plan is
+`docs/superpowers/plans/2026-12-05-m1-16a-weapon-data.md`. Rules version 12, save version 15. W 19, 20.1, 21.1 and 22,
+ITEMS 12.3 and 12.10, `effects-vocabulary.md` and MAIN 2 are amended, each change marked **(M1-16a, owner
+2026-12-05)** or **(M1-16a plan call N)**. M1-16a ships weapon data and content rules only: no attack reads a weapon
+yet, and no combat behaviour changes.
+
+Rulings (owner, 2026-12-05):
+- Ruling 1: M1-16 is four PRs: 16a weapon data and content rules, 16b the weapon attack, 16c verbs and dual wielding,
+  16d threat and reactions. The attack, verb and reaction questions are asked at the start of each later step.
+- Ruling 2: the SRD check came first. Every SRD-derived die, name and mastery was checked against the public SRD
+  5.2.1, and the table is in W 19.1 (D-26, struck through above). The check settled the adapted verb list: Push,
+  Topple, Cleave, Vex and Graze are adapted; Nick is not.
+- Ruling 3: W 21.1 rule 14 counts wave-gated stub family records. Every M2 and Later family of the W 17 catalogue
+  ships as a data-only stub (`wave`, `tags`, `training`; focus stubs a minimal `focus{}`), with no items.
+- Ruling 4: rules 6–11 are split. 16a builds and tests the runnable halves (rule 6's flat and the W-17 die and band
+  value on fixtures; rules 9–11 on fixtures); rule 6's guard half and rule 7's counting go to M1-22.
+- Ruling 5: the trident keeps 1d6 / v1d8, `srd` plus `adapted`, citing the SRD Trident row ("one die step lower
+  (9.3, Appendix A)").
+- Ruling 6: Push keeps 1 square, a documented adaptation (W 19).
+- Ruling 7: Topple and Cleave become optional ("may"), on by default like Push; the verb record carries `optional`.
+  The opt-out input arrives with the attack and verb input (M1-16c or later). Topple is relabelled adapted.
+- Ruling 8: `either` is retired for weapons. A weapon is `mainHand` or `twoHand`, and `weapon.light` governs the off
+  hand (ITEMS 12.3 and 12.10 amended).
+- Ruling 9: stubs carry the settled facts: the W 13 improvised die, the W 17 verb (an M1 verb, or a data-only M2 stub
+  verb record), and `srd` and `adapted` on the trident and heavy crossbow. Rules 1 and 15 run over every family.
+- Ruling 10: `CREDITS.md` ships at the repository root with `CreditsTests`; the in-game display is carried to M1-37
+  and M1-39.
+- Ruling 11: only the SRD 5.2.1 statement ships; the SRD 5.1 rarity-name statement is open decision D-27.
+
+Plan calls (lead's calls, flagged for review):
+- Call 1 (files and kinds): two new content kinds, `items/verbs.json` (`VerbsKind`, ids `verb.*`) and
+  `items/weapons.json` (`WeaponsKind`, one object, record id `weapons`), neither read by generation, so
+  `genContentHash` does not move. `RulesContext` gains `Weapons` (the loaded tuning, else `WeaponsTuning.Default`),
+  `FindVerb` and `Verbs`. The dice parser moved from `AbilitiesKind` to `ContentJson.Dice`, with no second parser.
+- Call 2 (the `weapon{}` block): `ItemDefinition.Weapon` (`WeaponDefinition`: dice, versatile dice, damage type and
+  alternate type, rider flag, hands, light, finesse, reach, `minReach`, range, thrown range, loading, `pointBlank`,
+  verb). The strict DTO refuses `strengthClass`, `training` and `ability` on an item (W 21.1 rules 5 and 8). `ItemRules`
+  rule 6 is "a weapon item has `weapon` exactly when its category is weapon"; rule 7 refuses chassis tags (`light`,
+  `heavy`, `finesse`, `reach`) on weapon and focus items; rule 8 ties `twoHanded` to `twoHand`; rule 9 refuses
+  `light` on a two-handed weapon. `ItemRules.IsLight` reads `weapon.light`, and `LightTag` is gone.
+- Call 3 (family fields): `wave`, `training`, `strengthClass` (family only), `verb`, `improvised {dice, haftStrike}`,
+  `focus {tradition, hands}`, `srd`, `srdSource`, `adapted`. An item naming a stub family, or a focus family, is
+  refused at load. The new keys are weapon and focus only for now; armour families get their own typed fields in
+  M1-17. `defaultMonsterProfile` is not built (M1-22).
+- Call 4 (verb records): the 11 M1 verbs, plus data-only stub records for the four M2 verbs the stub families name
+  (`verb.hook`, `verb.vex`, `verb.flourish`, `verb.puncture`), so rule 1 runs literally over every family; 15 verbs in
+  all. Each verb has `<id>.name` and `<id>.text` strings; `text` is not a record field. **The verb fields other than
+  `kind`, `wave`, `srd`, `srdSource` and `adapted` are provisional until M1-16c and M1-16d:** `trigger`, `modes`
+  (deliveries: `melee`, which includes reach, `thrown`, `launcher`), `previewHint`, `policy`, `ownTurnOnly`,
+  `optional` semantics and the per-verb `effectKinds`. They may be reshaped there with a rules-version bump and no
+  compatibility promise. `policy.filter: nonMinion` ships as data with no reader. `hook` is not built (M1-16c).
+- Call 5 (the tuning): `weapons.json` holds the W 20.2 values verbatim; `precisionLaunchers.enabled` is refused unless
+  false ("changes only through the W 6.5 gate").
+- Call 6 (W 21.1): the table [below](#w-211-on-the-m1-data); the checks share `WeaponRecordCheck`, and
+  `StrictDominanceCheck` reads the first item of each family (training ignored).
+- Call 7 (queries, `Weapons`): the attack ability, versatile and thrown dice, reach, the Strained warning, improvised
+  and unarmed profiles, `InertOnMinion`. No combat code reads them yet. Training is read from the family only.
+- Call 8 (`MonsterWeapons`): the W-17 die (the largest die of the grip in use), the band value in permille, the flat
+  check, the band check and the level-0 minion waiver; the Precision term is not built (M1-16b).
+- Call 9 (credits): `CREDITS.md` at the repository root, the SRD 5.2.1 statement word for word.
+- Call 10 (versions and evidence): below.
+- Call 11 (the `onHit` re-carry): the "M1-16" texts in `src/Core/Abilities` and `Threat.cs` now name 16b (the `onHit`
+  cost, the attacks-per-action counter) or 16d (per-holder reach); message and comment edits only.
+
+Record shapes and stubs:
+- Stubs are families whose `wave` is later than the build wave. Rules 1, 2 (its family-wave half) and 15 read every
+  weapon family, stubs included; **rule 8 reads built-wave families only** (`wave` at most `Waves.Build`), since a
+  stub's `strengthClass` arrives with its items. Stubs count for rule 14.
+- Stub verbs (M2/Later) ship as data-only records so rule 1 runs over every family (plan call 4).
+- `either` is retired for weapons (ruling 8). The `EquipSlot.Either` member stays; no category uses it now.
+
+Calls made while building, flagged for review:
+- The staff stub carries `verb.parry` (W 17.8; ruling 9). Its `srd` flags (the SRD Quarterstaff row) wait for M2 with
+  the other stubs' flags; so do the sabre's (the SRD Scimitar row).
+- Any item in the active set's off hand, not only a weapon, blocks the versatile die (`Weapons.DamageDice`; W 11.2).
+- The Strained warning reads Strength excluding conditions, with gear counted (owner question (a)).
+- `WeaponContentTests.No_reach_weapon_carries_Topple` pins the W 8 review-checklist value under the W 21.1 table.
+- Parry's and Receive's `<id>.text` strings say their policy and target filter in plain English ("by default", "Not
+  against minions") rather than W 7.1's `ifItChangesOutcome`, `always` and `nonMinion`; `VerbRecordTests` refuses a
+  record field or enum value in any verb text.
+
+Versions and evidence:
+- Rules version 12 (the item schema, the weapon tuning, verb records, and `light` read from `weapon{}`); save version
+  15, unchanged: `git diff main -- src/Core/Persistence src/Core/State` is empty. The content hashes were regenerated:
+  `Manifest` and `Display` changed, `genContentHash` did not.
+- The combat goldens pass unedited, and `git diff main` is empty for each: `CombatScenarioTests`
+  (`A_scripted_fight_replays_identically`), `DamageReplayTests` (`A_scripted_attack_and_damage_sequence_replays_identically`,
+  `Reserving_h_roll_moves_no_combat_draw`), `ContestReplayTests.The_seed_7_contest_dice_are_pinned`, `DecisionTests`
+  (`Shrine_step_for_seed_7_is_pinned`, `Shrine_step_for_seed_12345_is_pinned`),
+  `OpenerTests.Golden_N_initiative_dice_then_the_opener_roll` and
+  `RunStreamsTests.Seed_7_derives_the_pinned_keys_at_counter_zero`; so is `src/Core/{Persistence,State,Engine,Combat}`
+  and `src/Core/Abilities/Resolution.cs`. The 49-cell `WeaponSetVerdictTests` table was pinned in its own commit
+  before the light rewire and is unchanged since.
+
+Owner questions:
+- (a) W 10.1 reads Strength **with** gear for the threshold (excluding conditions, as pack capacity does), while AR
+  7.1 reads Strength without gear (call 7; cross-spec B2; the AB 7.2 weapon-Strained row). No M1 gear changes
+  Strength, so nothing behaves differently yet. Which one?
+- (b) "Receive" has no approved-final name row: `naming/name_list.json:5544` is a rename row (cross-spec N1).
+- (c) The `effectKinds` list: six M1 verbs (Topple, Cleave, Skewer, Nick, Aim, Graze) declare none of W 20.1's 10
+  example kinds, so rule 10's copy rule is blind for them. Add kinds such as `condition`, `secondTarget` and
+  `extraAttack`, or accept the blind spot? W 20.1's sentence is not amended until this is answered.
+- (d) For the conditions owner: CO 18.4 and CO:2088-2092 still word Topple as automatic; ruling 7 makes it optional.
+- (e) Drop W 6.4 from M1-16's Implements list (RM:750)? No M1 code reads it (critique A5). W 6.4 is not amended.
+- (f) C9: how do W 21.2 items naming non-M1 content (Vex, Executioner's Stroke, Notched, Thunderous, Hook, Keep Back,
+  Kiter's Step, Ready Shot, Settled Aim, the staff, the hand crossbow) count toward Done-when box 1? (The shared minion
+  slot of test 31 is not non-M1 content: it is a named M1-22 carry.)
+- (g) The M1-15b ruling 4 contradiction (a mid-fight pickup goes to the spare set: ITEMS 7.1 against AB 7.2 and ENM
+  15.8) is live once real weapon records ship (code-carries §7).
+- (h) The W-17 level 0 waiver (W 15.1: a level 0 minion "rolls d4 with flat 0 and passes the band"): does it cover
+  the verb terms (a Cleave or Skewer second target, Graze), or only the bare die? As built (plan call 8),
+  `MonsterWeapons.InBand` waives only a band value of exactly 2.5, so a level 0 handaxe, greataxe, spear or
+  Strength-above-0 greatsword minion at d4 flat 0 fails the band (a spear minion is 3.25). (A light crossbow minion
+  fails either way: it is Dexterity-rolled, and Exploit is never waived.)
+  `MonsterWeaponTests.A_level_0_Strength_spear_minion_at_d4_flat_0_is_not_waived_pending_owner_question_h` pins the
+  built reading. M1-22 consumes the answer.
+
+Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md#m1-16-weapons-and-attacks): M1-16b,
+M1-16c and M1-16d (the split list in M1-16); M1-17 (Pry and the shield, the shield bash, armour family fields); M1-22
+(rule 6's guard half, rule 7's counting, `defaultMonsterProfile`, the monster rows, test 31's shared minion slot,
+owner question (h)); M1-37 and M1-39 (the SRD 5.2.1 statement in the shipped build); D-28 (the property engine); M2
+(the stubs' dice, items, verbs and SRD flags, among them the staff's Quarterstaff and the sabre's Scimitar citations).
+
 ### CO 20.1 on the M1 data
 
 M1-13a plan call 14 (owner ruling 3 of 2026-12-03): every CO 20.1 bullet is a load refusal, a static check that passes on
@@ -835,6 +963,39 @@ the ability `effects` object form in `abilities/abilities.json` included) and
 | 17 | A terrain square's condition does not resolve, has no trigger or exceeds its floor's band | deferral | M2 (no condition terrain in M1) |
 | 18 | Condition ids are not unique | refusal | the content loader's unique ids and `RulesContext.CheckConditionIds` |
 | 19 | A condition lacks AI, `controlRank`, `denies` or display data, or a boss lacks `resolveThreshold` | deferral | M1-23 (`ai`, `controlRank`), M1-24 (`resolveThreshold`), M1-25 (`display`); the keys are refused at load until then. `denies` passes: CO 17.1 makes it optional, so a missing `denies` means "denies nothing", and the loader reads it as `Denies.None`. The names are `content.CO201.ConditionNames` |
+
+### W 21.1 on the M1 data
+
+M1-16a plan call 6 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the weapons design: every W 21.1 rule
+is a load refusal, a static check that passes on `content/`, or a named deferral. Each `content.W211.*` check is in
+`StaticChecks.All` and has a row in `content/registry/checks.json`; its failing fixture still loads, so the check is
+what catches it. `W211CheckTests` parses this table.
+
+| # | W 21.1 rule | Kind | Where |
+|---|---|---|---|
+| 1 | A weapon family has other than one verb | check | `content.W211.OneVerb`: a weapon family of any wave, stubs included, without `verb`, or an item whose `weapon.verb` differs from its family's |
+| 2 | A verb references a condition of a later wave than its own, or a family's `wave` is earlier than its verb's | check | `content.W211.VerbWave`: a weapon family, stubs included, earlier than its verb; a verb of wave ≤ `Waves.Build` naming a condition neither in `conditions/conditions.json` nor among the core definitions |
+| 3 | Reach above 3, `minReach` above reach, `minReach` above 1 without a close attack, or reach 3 reachable with `minReach` 1 | check + deferral | `content.W211.Reach`, against `reachMax` in `items/weapons.json`; a base reach above 2 also fails (W 8: reach 3 comes only from the Long Haft property on a `minReach` 2 weapon), and so does reach 3 or more with `minReach` 1; reach 3 made reachable by a property (Long Haft) waits for the property engine (D-28) |
+| 4 | A two-handed weapon is not bulky | refusal | `ItemRules` rule 3 (bulky size for `twoHand`) and rule 8 (`twoHanded` ⇔ `twoHand`) |
+| 5 | A family with `range` lacks the `launcher` tag or the reverse, or a record stores an attack ability | check + refusal | `content.W211.LauncherRange` (`range` ⇔ `launcher`, `thrown{}` ⇔ the `thrown` tag); the strict item and family DTOs refuse an `ability` key |
+| 6 | A monster weapon's flat or band EV is out of band, or a non-boss unit fails the 6.4 or Receive guards | deferral | M1-22 runs it on monster records; 16a builds `MonsterWeapons.Die`, `BandEvPermille`, `FlatOk` and `InBand` on fixtures (ruling 4); the Precision term is carried to M1-16b |
+| 7 | A condition or guard verb on a minion is not inert, or not counted under ENM 9.1–9.2 | deferral | M1-22 counts guard and condition verbs; 16a builds `Weapons.InertOnMinion` |
+| 8 | A soft threshold does not name the Strained penalty, or a record writes a threshold or training | refusal + check | the strict DTOs refuse a threshold or training on an item and a threshold on a family; `content.W211.StrainedNamed`: a built-wave weapon family without `strengthClass`, or a threshold with no `StrengthThreshold` greyed reason |
+| 9 | A focus lacks a tradition or an improvised bash | check + refusal | `content.W211.FocusShape`: a focus family without `focus{}` (its tradition) or without `improvised` (its bash); the family loader refuses a `focus{}` without `tradition` or `hands` |
+| 10 | A property is a bare number, or an always-on property copies an effect kind of the item's verb | deferral | property records do not exist (D-28, the property-engine step); 16a builds `WeaponPropertyRules.Rule10` on fixture `PropertyFacts`; the focus-verb half waits for `focusVerb` (M2) |
+| 11 | Quickdraw shares an item with a `type` property | deferral | the same (D-28): `WeaponPropertyRules.Rule11` on fixtures |
+| 12 | More than two families have a per-attack type choice | check + deferral | `content.W211.AltTypeCap`, against `altDamageTypeFamiliesMax`; a type choice from a property waits for the property engine (D-28) |
+| 13 | A family is strictly dominated by another, training ignored | check | `content.W211.StrictDominance` (plan call 6a) |
+| 14 | A top-level group tag has fewer than 3 families across waves | check | `content.W211.GroupTagFamilies`: weapon and focus families, stubs counted, subtags `bow` and `crossbow` not |
+| 15 | A weapon family lacks `improvised` | check | `content.W211.Improvised`, over every weapon family, stubs included |
+| 16 | A record flagged `srd` lacks `srdSource`, or an adapted verb lacks `adapted` | check | `content.W211.SrdSource`, with `W211Checks.SrdAdaptedVerbs` (Cleave, Graze, Push, Topple, Vex) and `W211Checks.SrdVerbs` (those and Nick) |
+| 17 | A Notched source is on floor 1 or not visible from its type | deferral | Later (Notched) |
+
+Rules 6 (guard half) and 7 (counting) run on real records in M1-22; 10 and 11 when property records exist (D-28).
+
+Review checklist (values the checks do not pin; `WeaponContentTests` pins them on today's data): the W 13 and W 14
+improvised dice (one size smaller than the weapon's one-handed die, d4 floor; 1d4 for launchers and foci); `riderFlag`
+false on every mundane base (W 12); and no reach weapon carries Topple (W 8).
 
 ## All steps in order
 
@@ -875,4 +1036,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16 (weapons and attacks), once M1-15b (in review) is merged.
+**Next step to start:** M1-16b (the weapon attack), once M1-16a is merged.

@@ -44,7 +44,7 @@ public enum CostKind
 
     /// <summary>
     /// The attack cost: "Replaces one attack of the Attack action" (AB 7.1). In M1 a unit has one attack per Attack
-    /// action, so it is paid exactly as <see cref="Action"/> (M1-14a plan call 2); an attacks-per-action counter is M1-16's.
+    /// action, so it is paid exactly as <see cref="Action"/> (M1-14a plan call 2); an attacks-per-action counter is M1-16b's.
     /// </summary>
     Attack,
 
@@ -54,7 +54,7 @@ public enum CostKind
     /// <summary>The free interaction.</summary>
     Free,
 
-    /// <summary>On a hit; reserved to M1-16.</summary>
+    /// <summary>On a hit; reserved to M1-16b.</summary>
     OnHit,
 
     /// <summary><c>onEvent:&lt;id&gt;</c>; reserved to M1-20.</summary>

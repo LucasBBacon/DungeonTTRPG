@@ -17,7 +17,8 @@ public static class GenVersion
 public static class RulesVersion
 {
     /// <summary>
-    /// The rules version this build implements. Version 11 (M1-15b): the weapon-set swap and Retrieve, in and out of
+    /// The rules version this build implements. Version 12 (M1-16a): weapon, family, verb and weapons-tuning records; a
+    /// weapon is light by its <c>weapon.light</c> field. Version 11 (M1-15b): the weapon-set swap and Retrieve, in and out of
     /// combat, and PickUp in combat; a dying non-hero drops everything it holds to the ground. Version 10 (M1-15a):
     /// item instances and the out-of-combat party view's MoveItem command. Version 9 (M1-14b): threatened zones and
     /// automatic opportunity attacks on a unit's own step; Disengage. Version 8 (M1-14a): universal and skill actions:
@@ -29,5 +30,5 @@ public static class RulesVersion
     /// round 1 for an opener; an opener is charged to its striker's round-1 turn and takes no tick. Version 2 (M1-10):
     /// commands are refused after a run end, and moves in combat change.
     /// </summary>
-    public const int Current = 11;
+    public const int Current = 12;
 }
