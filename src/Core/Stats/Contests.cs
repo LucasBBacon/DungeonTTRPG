@@ -45,6 +45,7 @@ public static class Contests
         var bonus = Effects.Number(rules, s, attacker, StatIds.Number(spec.Ability))
             + (spec.Trained ? Effects.Number(rules, s, attacker, Proficiency) : 0)
             + Effects.Number(rules, s, attacker, "attack");
+        // M1-17: verb.pry ignores the target's shield bonus and Interpose (W 7.1); no M1 unit has either.
         var target = Effects.Number(rules, s, defender, "armourClass");
         // Each pair carries its other party, for the condition gates (M1-13a plan call 3).
         var mode = Effects.RollModeOf(

@@ -39,6 +39,8 @@ internal sealed record AttackSource(
 /// into <see cref="Setup"/>.</item>
 /// <item><see cref="Parts"/>: <c>[part 0, Exploit?, ..the record's damage]</c>, every flat on part 0.</item>
 /// <item><see cref="ExploitDice"/>: the Exploit dice (W 6.3), 0 when not taken.</item>
+/// <item><see cref="Verb"/>: the wielded weapon's verb when it is on (W 7.2 rule 5), whatever its trigger; null when it
+/// is off (<see cref="WeaponAttack.VerbOf"/>).</item>
 /// </list>
 /// </summary>
 internal sealed record AttackPlan(
@@ -48,7 +50,8 @@ internal sealed record AttackPlan(
     bool RangedInMelee,
     ContestSetup Setup,
     ImmutableArray<DamagePart> Parts,
-    int ExploitDice);
+    int ExploitDice,
+    VerbDefinition? Verb = null);
 
 /// <summary>
 /// A part 0 die a weapon attack can build (M1-16b-2 final review RC-1; <see cref="WeaponAttack.DerivedBoundProblem"/>):
@@ -356,7 +359,54 @@ internal static class WeaponAttack
         }
 
         return new AttackPlan(
-            source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice);
+            source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice,
+            VerbOf(rules, paid, user, source, frame.Trained, frame.Strained));
+    }
+
+    /// <summary>
+    /// The verb of <paramref name="user"/>'s weapon attack from <paramref name="source"/> on the <paramref name="paid"/>
+    /// state when it is on (W 7.2 rule 5), whatever its trigger; null when it is off:
+    /// <list type="bullet">
+    /// <item>no item: an unarmed strike or a <c>natural.*</c> attack (W 13);</item>
+    /// <item>an improvised blow, the haft strike included (W 13);</item>
+    /// <item>untrained (W 10.2) or Strained (W 10.1);</item>
+    /// <item>no such verb, or one of a later wave (W 21.1);</item>
+    /// <item>a delivery outside the verb's <c>modes</c> (a melee or reach attack is <see cref="VerbDelivery.Melee"/>);</item>
+    /// <item>a minion wielder with a verb inert on a minion (W 21.1 rule 7, <see cref="Weapons.InertOnMinion"/>).</item>
+    /// </list>
+    /// It answers for an attack on the wielder's own turn or as an opener; W 7.2 rule 3's reaction gate is M1-16d's.
+    /// </summary>
+    internal static VerbDefinition? VerbOf(
+        RulesContext rules, GameState paid, UnitId user, AttackSource source, bool trained, bool strained)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(paid);
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.Item is null || source.Kind == AttackKind.Improvised || !trained || strained)
+        {
+            return null;
+        }
+
+        var verb = rules.FindVerb(source.Item.Weapon!.Verb);
+        if (verb is null || Waves.IsInert(verb.Wave))
+        {
+            return null;
+        }
+
+        VerbDelivery delivery = source.Kind switch
+        {
+            AttackKind.Melee or AttackKind.Reach => VerbDelivery.Melee,
+            AttackKind.Throw => VerbDelivery.Thrown,
+            AttackKind.Launcher => VerbDelivery.Launcher,
+            _ => throw new InvalidOperationException($"An attack of kind {source.Kind} with an item has no verb delivery."),
+        };
+        if (!verb.Modes.Contains(delivery))
+        {
+            return null;
+        }
+
+        var self = paid.FindUnit(user) ?? throw new ArgumentException($"Unit {user.Value} is not in the state.", nameof(user));
+        return self.Rank == UnitRank.Minion && Weapons.InertOnMinion(verb) ? null : verb;
     }
 
     /// <summary>

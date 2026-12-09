@@ -53,6 +53,7 @@ public sealed record TargetPreview(
 /// (RM:963-966): <see cref="Weapons.StrainedReason"/> when Strained, then <see cref="Weapons.UntrainedReason"/> when the
 /// unit is untrained in the weapon. An improvised blow is untrained by rule, so it never warns, except the haft strike, a
 /// trained blow of the pike (ruling 3, WA-23), which warns when the unit is untrained in the pike's family.
+/// <paramref name="Verb"/> is the id of the weapon's verb when it is on (<c>AttackPlan.Verb</c>, W 7.2 rule 5), else null.
 /// </summary>
 public sealed record WeaponAttackPreview(
     AttackKind Kind,
@@ -62,7 +63,8 @@ public sealed record WeaponAttackPreview(
     bool Strained,
     bool Trained,
     bool RangedInMelee,
-    ImmutableArray<string> Warnings);
+    ImmutableArray<string> Warnings,
+    string? Verb = null);
 
 /// <summary>
 /// A use previewed (AB 8.3): <see cref="AbilityUse.CheckTarget"/>'s code, and when it is
@@ -201,7 +203,7 @@ public static partial class AbilityUse
 
             var attack = new WeaponAttackPreview(
                 source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
-                plan.RangedInMelee, warnings.ToImmutable());
+                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id);
             targets.Add(new TargetPreview(unit, kind, plan.Setup, Ratio(normal + crits, faces), plan.Parts, damage, attack));
         }
 
