@@ -461,9 +461,11 @@ public static class Engine
     /// (<see cref="AbilityUse.Payable"/>), the opener is dropped: no <see cref="AbilityUsed"/>, no cost, no mark.</item>
     /// <item>Otherwise the opener resolves (<see cref="Resolution.Use"/>): the cost is paid on the step-4 budget, the
     /// striker is marked with it, the targets lock and resolve; then dispatched. A window that asks the party (plan call
-    /// 12) suspends it on a reaction decision: its events are held in <see cref="AbilityFrame.Held"/> and not dispatched
-    /// (M1-12a plan call 12), the marker stays set, the settle loop does nothing, and the answer resolves the rest,
-    /// dispatches the held events and its own, and then starts round 1. Combat start's phase is never held.</item>
+    /// 12) suspends it on a reaction decision, and a weapon hit whose striker holds a payable <c>onHit</c> ability
+    /// suspends it on an on-hit decision (M1-16b-2 Task 17; owner answer 2: the opener is the striker's own turn): its
+    /// events are held in <see cref="AbilityFrame.Held"/> and not dispatched (M1-12a plan call 12), the marker stays set,
+    /// the settle loop does nothing, and the answer resolves the rest, dispatches the held events and its own, and then
+    /// starts round 1. Combat start's phase is never held.</item>
     /// <item>The settle loop: the win check (<see cref="CombatEnded"/>, and no turn event), else round 1 starts with
     /// slot 0's <see cref="TurnStarted"/>.</item>
     /// </list>
@@ -1354,6 +1356,7 @@ public static class Engine
         {
             DecisionKind.ShrineBoon => ResolveShrineBoon(state, pending, index, answer.OptionIndex),
             DecisionKind.Reaction => ResolveReaction(state, pending, answer.OptionIndex, rules),
+            DecisionKind.OnHit => ResolveOnHit(state, pending, answer.OptionIndex, rules),
             _ => throw new NotSupportedException($"Unsupported decision kind {pending.Kind}."),
         };
     }
@@ -1374,6 +1377,23 @@ public static class Engine
         }
 
         var (events, next) = Resolution.Continue(rules, state, option == Resolution.Take);
+        return new StepResult(
+            next,
+            [new DecisionResolved(pending.Id, pending.Unit, option), .. events],
+            CommandError.None);
+    }
+
+    /// <summary>
+    /// Answers a weapon attack's step-7 <c>onHit</c> choice (M1-16b-2 Task 17; ruling 4; plan call 18):
+    /// <see cref="DecisionResolved"/> with the chosen option, then the suspended attack continues
+    /// (<see cref="Resolution.ContinueOnHit"/>): take pays the asked ability and lands its effects with the hit, decline
+    /// asks about the next one or lands the hit alone. Nothing is drawn before the landing and no tick passes; the caller
+    /// then dispatches the held events and this command's, and runs the settle loop, which starts round 1 for an opener.
+    /// </summary>
+    private static StepResult ResolveOnHit(GameState state, PendingDecision pending, int optionIndex, RulesContext rules)
+    {
+        int option = pending.Options[optionIndex];
+        var (events, next) = Resolution.ContinueOnHit(rules, state, option == Resolution.Take);
         return new StepResult(
             next,
             [new DecisionResolved(pending.Id, pending.Unit, option), .. events],

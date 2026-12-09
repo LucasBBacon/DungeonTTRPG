@@ -686,7 +686,8 @@ public sealed record GameState(
             throw new ArgumentException($"Invalid frame: the on-hit user {user.Id.Value} does not hold '{f.Candidate}'.", param);
         }
 
-        bool turn = !combat.TurnVacated && combat.Current < combat.Order.Length && combat.Order[combat.Current] == user.Id;
+        // No unit holds the turn before round 1 (CombatState.HoldsTurn): there only the opener is asked.
+        bool turn = !combat.BeforeRound1 && !combat.TurnVacated && combat.Current < combat.Order.Length && combat.Order[combat.Current] == user.Id;
         bool opener = combat.BeforeRound1 && user.Opener is not null;
         if (!turn && !opener)
         {

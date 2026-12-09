@@ -94,6 +94,13 @@ public class OnHitFrameTests
         AssertRoundTrips(s);
     }
 
+    // Before round 1 (no unit holds the turn), the hero without its opener mark, the fight's order `order`.
+    private static GameState NotOpener(GameState s, UnitId[] order) => s with
+    {
+        Units = s.Units.SetItem(0, s.Units[0] with { Opener = null }),
+        Combat = s.Combat! with { Order = [.. order] },
+    };
+
     // Each breach and a fragment of the refusal it must give, so a row cannot pass on another check.
     public static TheoryData<string, string> BadRows => new()
     {
@@ -109,6 +116,9 @@ public class OnHitFrameTests
         { "a foe user", "only the party is asked" },
         { "three options", "on-hit decision's options are [0, 1]" },
         { "a Moving frame", "a step is suspended with no reaction decision pending" },
+        { "before round 1, a user who is not the opener", "neither holds the turn nor is the opener" },
+        { "before round 1, a user first in the order who is not the opener", "neither holds the turn nor is the opener" },
+        { "a Reaction decision on a frame with no window", "unknown reaction window" },
     };
 
     [Theory]
@@ -137,6 +147,10 @@ public class OnHitFrameTests
             "a user with neither the turn nor the opener" => Edit("\"current\":0,", "\"current\":1,"),
             "a foe user" => Snapshot.Save(OnHitPending(foe: true)),
             "three options" => Edit("\"options\":[0,1],", "\"options\":[0,1,2],"),
+            "before round 1, a user who is not the opener" => Snapshot.Save(NotOpener(OnHitPending(beforeRound1: true), [F, H])),
+            "before round 1, a user first in the order who is not the opener" =>
+                Snapshot.Save(NotOpener(OnHitPending(beforeRound1: true), [H, F])),
+            "a Reaction decision on a frame with no window" => Edit("\"kind\":\"OnHit\"", "\"kind\":\"Reaction\""),
             "a Moving frame" => Snapshot.Save(s with
             {
                 Resolution = null,
