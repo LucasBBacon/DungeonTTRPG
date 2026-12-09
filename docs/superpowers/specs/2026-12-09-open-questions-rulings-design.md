@@ -301,7 +301,8 @@ applied on one follow-up branch.
 11. **Item 11 is still open.** The mid-fight pickup contradiction (ITEMS
     7.1 against AB 7.2 and ENM 15.8) stays live until its research
     reports, and becomes reachable once real weapon records reach a
-    fight (M1-16b).
+    fight (M1-16b). **Superseded 2026-12-09:** ruled by open decisions
+    ruling 1.
 
 ---
 

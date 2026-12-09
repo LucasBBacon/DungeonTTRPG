@@ -825,6 +825,7 @@ yet, and no combat behaviour changes.
 Rulings (owner, 2026-12-05):
 - Ruling 1: M1-16 is four PRs: 16a weapon data and content rules, 16b the weapon attack, 16c verbs and dual wielding,
   16d threat and reactions. The attack, verb and reaction questions are asked at the start of each later step.
+  The M1-16b questions were ruled 2026-12-09 ([M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md)).
 - Ruling 2: the SRD check came first. Every SRD-derived die, name and mastery was checked against the public SRD
   5.2.1, and the table is in W 19.1 (D-26, struck through above). The check settled the adapted verb list: Push,
   Topple, Cleave, Vex and Graze are adapted; Nick is not.
@@ -913,7 +914,7 @@ Versions and evidence:
 
 Owner questions:
 - (a) W 10.1 reads Strength **with** gear for the threshold (excluding conditions, as pack capacity does), while AR
-  7.1 reads Strength without gear (call 7; cross-spec B2; the AB 7.2 weapon-Strained row). No M1 gear changes
+  7.1 reads Strength without gear (call 7; cross-spec B2). No M1 gear changes
   Strength, so nothing behaves differently yet. Which one? **Ruled 2026-12-09 (open questions ruling 1; [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md)
   1.1):** with gear, excluding conditions; AR 7.1 is amended to match.
 - (b) "Receive" has no approved-final name row: `naming/name_list.json:5544` is a rename row (cross-spec N1). **Ruled

@@ -376,10 +376,11 @@ These keys and ideas are named now so content does not invent its own, and are r
 | Instant death, save-or-die, set-HP-to-0 | No operation sets or zeroes current HP; such an operation is refused for party targets (DH 10.2). `content.DH21.PartyInstantDeath` fails if `ModifierOp` gains an unreviewed value or `maxHp` loses its floor of 1. | The step that adds such an operation, with its party refusal |
 | ~~Condition application pipeline, relations and exclusivity~~ | **Arrived in M1-12b.** An ability's `effects` and a trigger's `applyEffect` may name a condition record, which goes through the CO 9.2 pipeline (section 9, the M1-12b row). The ability `effects` object form (value, duration override, `worsen`) arrived in M1-13a (section 3.2). | M1-12b; M1-13a (the object form) |
 | Damage riders (AB 9.1) | Not in the schema. | M2 |
-| Ability costs `attack`, `onHit` and `onEvent:<id>` | Parse, but are load errors naming their step (plan call 1 of M1-11). | M1-14 (`attack`), M1-16b (`onHit`; M1-16a plan call 11), M1-20 (`onEvent`) |
+| Ability costs `attack`, `onHit` and `onEvent:<id>` | Parse, but are load errors naming their step (plan call 1 of M1-11). | M1-14 (`attack`), M1-16b (`onHit`: the own-turn choice; the off-turn policy in M1-16d and M1-16e; M1-16b ruling 4), M1-20 (`onEvent`) |
 | Save `onSuccess: half` | Refused at load until the D-22 step; ruled (D-22, [M1-11 rulings record](superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1). | M2-03 |
 | Out-of-combat ability rolls by a non-opener | Refused with `NotInCombat`; flat-damage and effect-only abilities still work. Ruled (D-23, [record](superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2): kept in M1; the reserved `h:roll` set (**lead's call**) from the D-23 wave (drawing `combat` would break V19t `ExplorationCombatIsolation`). | the D-23 wave |
 | Reaction filters other than `none` | Not in the schema (`nonMinion` needs ranks). | M1-22 |
+| Reaction trigger kinds `missedBy` and `attackAgainstOther` | Not in the schema; their hook points are AB 7.2's threatened-zone row | M2 (the Shade's Counterstroke, M2-06; the Redoubt's Retort Strike, M2-04; M1-16b ruling 4) |
 | The AR 10.4 AC window across allies | Not built; M1-11 reactions are the defender's own bonus wards. | M1-17 |
 
 ## 9. Which later step uses what

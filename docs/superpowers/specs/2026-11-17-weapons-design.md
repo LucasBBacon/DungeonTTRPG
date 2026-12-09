@@ -432,24 +432,32 @@ only on a critical hit, against a weak target, or when something flags it
     `avgHitX2` is twice the average damage of a hit (dice, ability term,
     Exploit if the attack qualifies for it (6.3), Precision if on) and
     `critExtraX2` twice the extra average a crit adds. Compared as
-    integers; no division is needed.
-  - **Knowledge:** a party unit uses the preview's knowledge state
-    (ability model 8.3: unrevealed resistances hidden); a monster uses the
-    true state.
+    integers; no division is needed. Hit and crit chances are counted in
+    faces out of 400, as the preview does, so there are no false ties.
+    Exploit counts only if the turn's Exploit allowance is unspent at
+    step 3. Precision cannot change the choice (launchers roll Dexterity
+    only) **(lead's call; M1-16b record 8 item 2)**.
+  - **Knowledge:** the choice reads no knowledge state. It ignores the
+    target's resistance ladder, so it never shows a hidden trait, and
+    party knowledge (M1-34) never changes it **(lead's call; told to the
+    client with M1-16b ruling 6; M1-16b record 8 item 2)**.
   - **Once per attack:** computed at step 3 of the pipeline (7.5), after
     the roll mode is fixed, and
     recorded in the `AttackDeclared` event; resolution reuses it, so the
     preview and the resolution can never pick differently.
   - **Monsters** do not choose: each monster at-will declares its
     `ability` in data (enemies 5.2 already speaks of "the attack's
-    ability"). A monster's flat damage comes from its row and is not
+    ability"); each monster weapon at-will is its own `weaponAttack: true`
+    record, with dice, reach and verb from the held item **(agreed
+    2026-12-09, M1-16b ruling 1)**. A monster's flat damage comes from its row and is not
     touched by the no-ability rule above (enemies 5.3). `natural.*`
     templates roll Strength unless the template declares Dexterity.
 - **Why Dexterity adds no Strength:** it stops a Dexterity +3 / Strength
   +2 build from taking both Dexterity accuracy and Strength damage, which
   review measured at 120–133% of the best Strength build. **(agreed)**
-- Total damage of a hit is at least 1 unless immune. **(settled, stat
-  model 8.3)**
+- Each damage part of a hit is at least 1 unless immune (DH 20.3), so a
+  non-immune Exploit hit deals at least 2. **(settled, stat model 8.3;
+  per part: lead's call; M1-16b record 8 item 3)**
 - The stat model's Dexterity row becomes "Attack rolls with ranged, light
   and finesse weapons" (W-1). **(agreed)** The Strength row and the 5.3
   sentence on Strength are reworded to match the same approved reading
@@ -635,8 +643,9 @@ CL-8)**.
   total. Aim changes no dice: it only makes an attack qualify for Exploit
   (6.3), whose dice follow the bullets above. **(agreed, client question
   4, for Aim)**
-- The total is at least 1 unless the target is immune (settled, stat model
-  8.3).
+- Each damage part of a hit is at least 1 unless the target is immune
+  (DH 20.3), so a non-immune Exploit hit deals at least 2 (settled, stat
+  model 8.3; per part: **lead's call; M1-16b record 8 item 3**).
 
 ## 7. Verbs
 
@@ -749,7 +758,10 @@ decline arrives with the attack and verb input (M1-16c or later).
 8. **Class abilities and spells.** A class ability that makes a weapon
    attack declares `weaponAttack: true` and inherits the active weapon's
    dice, type, reach, ability and verb. Spells never use weapon dice; they
-   use the focus (section 14).
+   use the focus (section 14). The basic weapon attack is the derived
+   Attack ability `act.attack` (cost `attack`, single target,
+   `weaponAttack: true`); it stores no dice, type, reach, ability or verb
+   **(agreed 2026-12-09, M1-16b ruling 1)**.
 9. **The at-will rider bound** (ability model 9.3, "an at-will's rider is
    attempted at most once per turn per attacker") covers Cleave and Skewer
    second targets: a flagged or critical-hit rider attempted on either
@@ -797,7 +809,11 @@ decline arrives with the attack and verb input (M1-16c or later).
 these steps, in this order:
 
 1. **Declare** the attack and its mode: melee, reach, throw, launcher,
-   off-hand, opportunity attack or Receive. **Grip (change AR-48; armour
+   off-hand, opportunity attack or Receive. `act.attack` takes the mode
+   as an input: `melee`, `throw`, `improvised` or `unarmed`; reach and
+   launcher follow from the weapon; off-hand, opportunity attack and
+   Receive are set by the pipeline (M1-16c, M1-16d) **(agreed 2026-12-09,
+   M1-16b ruling 1)**. **Grip (change AR-48; armour
    design 10.2):** declaration gains a `grip` input (`oneHand` or
    `twoHand`), legal only for a versatile weapon in a set whose off hand
    is empty or holds a buckler; it defaults to `oneHand` with a buckler,
@@ -822,11 +838,11 @@ these steps, in this order:
    - **2b. Cover (M2):** right after the net mode is fixed, cover is
      computed (9.5): −2 to the roll if the target is Covered, ignored if
      the net mode is disadvantage, suppressed against an active charged
-     AC bonus. It is recorded with the mode in `AttackDeclared`; the
+     AC bonus. It is recorded with the roll mode (`rollMode`) in `AttackDeclared`; the
      matching step sits in ability model 14.3 for spell attacks
      **(change TR-2; room terrain design 6.1 CV4)**.
-3. **Choose the ability** (6.2) and record it, with the mode, in
-   `AttackDeclared`.
+3. **Choose the ability** (6.2) and record it, with `attackMode` and
+   `rollMode`, in `AttackDeclared` (20.3).
 4. **Roll** the attack.
 5. **Reaction window:** the target side's reactions (Parry, Interpose)
    resolve here (ability model 14.3). **One reaction AC bonus per attack
@@ -865,11 +881,18 @@ these steps, in this order:
      SH-8; Shade design 8.3)**.
 7. **On-hit spends:** Techniques and `onHit` charge properties
    (Executioner's Stroke, Thunderous, Quake, Crushing, Pinning, Fracturing)
-   are chosen now, before damage.
+   are chosen now, before damage. On the attacker's own turn the choice
+   is a pending decision, saved and restored. On another unit's turn it
+   follows the unit's policy (`never`, `ifKills`, `always`, `ask`;
+   classes design 8.3), for charge properties and Techniques alike
+   **(agreed 2026-12-09, M1-16b ruling 4)**.
 8. **Damage** (6.6): the weapon dice with Executioner's Stroke, then
    Exploit dice (from net advantage or Aim), then Opening's dice, then crit doubling, then the ability term, Precision
-   and flat terms (Opening's rank-I flat +2 among them); minimum 1 **(change
-   SH-3; Shade design 6.4)**. Then step 8a, then any concentration check, which uses the
+   and flat terms (Opening's rank-I flat +2 among them); each part at
+   least 1 (DH 20.3); the ability term, Precision and every flat term sit
+   on the weapon-dice part, and Exploit is a dice-only part of the same
+   type **(change SH-3; Shade design 6.4; per part: lead's call; M1-16b
+   record 8 item 3)**. Then step 8a, then any concentration check, which uses the
    DH 20.3 step-3a value **(change SH-6; Shade design 7.4)**.
    - **8a. Duck marker:** when the attack hits, the damage event is only
      flagged as Duck-eligible and the attacker recorded; nothing is
@@ -903,7 +926,9 @@ these steps, in this order:
     with its own restrictions (7.6); Skewer reuses the step 4 roll.
 13. **Self-buffs:** Vex's Helped.
 14. **Self-movement:** Flourish, then Driving.
-15. **Events:** `VerbFired` and `ExploitApplied` (20.3). Read, not
+15. **Events:** `VerbFired` and `ExploitApplied` (20.3);
+    `ExploitApplied` is raised immediately before `AbilityResolved` for
+    that target **(lead's call; M1-16b record 8 item 6)**. Read, not
     changed, by the charm abilities design 4.6 item 4: charm catches
     resolve only after this step (M3).
 
@@ -1066,7 +1091,7 @@ One range ring per weapon, in squares; no long-range band *(illustr.)*:
 ### 9.2 Shooting in melee
 
 - Every ranged or thrown **weapon** attack made with a hostile adjacent has
-  disadvantage. Exceptions: the hand crossbow's `pointBlank` tag and the
+  disadvantage. Exceptions: the hand crossbow's `pointBlank` field (20.1) and the
   Seeking property.
 - A hostile counts if it is adjacent, not Incapacitated, and can see the
   attacker, as in 5E. A minion counts; a Downed, Asleep or Blinded hostile
@@ -1127,7 +1152,9 @@ Special arrows and bolts are `coating` consumables tagged `launcher`
   never face it **(change TR-2; agreed by the client 2026-11-21, Q1;
   room terrain design 6.1)**.
 - A unit holding only a launcher threatens adjacent squares through its
-  improvised stock or stave blow (13).
+  improvised stock or stave blow (13). Its improvised blow adds no
+  proficiency (13), which sets the threat it projects **(agreed
+  2026-12-09, M1-16b ruling 3)**.
 
 ## 10. Strength thresholds and training
 
@@ -1169,6 +1196,10 @@ Special arrows and bolts are `coating` consumables tagged `launcher`
 - Training is **soft** (items design 12.9): an untrained wielder gets no
   proficiency and **no verb**, and keeps the weapon's geometry (reach,
   range, thrown, hands).
+- Training is a query, never stored on the unit. Until class records
+  (M1-19) and monster loadouts (M1-22) exist, every unit counts as
+  trained in simple and martial families; `natural.*` attacks count as
+  trained **(agreed 2026-12-09, M1-16b ruling 2)**.
 - **Properties on an untrained or Strained weapon (lead's call):** its
   notable properties still work, except verb signature properties
   (18.4), which are off with the verb. A focus is the exception: untrained,
@@ -1227,7 +1258,8 @@ maps as `off` → `off`, `main` → `main`, `two` → `twoHand` (bulky).
   free interaction out of combat; in combat it counts as the set swap
   (bonus action).
 - Attacks of the Attack action, Extra Attack included, use the main-hand
-  weapon.
+  weapon; when an Attack action opens and lapses is ability model 7.1
+  **(agreed 2026-12-09, M1-16b ruling 5)**.
 - After at least one Attack-action attack this turn, the unit may make
   **one off-hand attack** with the off-hand weapon as its **bonus action**,
   once per turn. A class ability with `weaponAttack: true` and cost
@@ -1277,7 +1309,7 @@ maps as `off` → `off`, `main` → `main`, `two` → `twoHand` (bulky).
 ## 13. Improvised and unarmed attacks
 
 **(lead's call; `improvised` required on every family, settled, items
-design 12.2)**
+design 12.2)** (proficiency: **agreed 2026-12-09, M1-16b ruling 3**)
 
 - **Improvised:** **bludgeoning**, each die one size smaller (minimum d4),
   reach 1, Strength. No verb, rider, Exploit or properties.
@@ -1287,6 +1319,11 @@ design 12.2)**
   - Monsters: enemies 15.5's −30%.
 - **Unarmed strike:** 1 + Strength bludgeoning, universal, no verb. It
   keeps "slowed, never helpless" when both sets are empty (W-2).
+- **Proficiency:** the haft strike counts as a trained blow of the pike
+  and adds proficiency when the unit is trained in the pike's family;
+  other improvised blows never add proficiency (SRD 5.2.1); the unarmed
+  strike always adds it. Exploit, verbs, riders and properties stay off
+  for all three **(agreed 2026-12-09, M1-16b ruling 3)**.
 
 ## 14. Foci
 
@@ -1338,8 +1375,9 @@ design 12.2)**
   "with a crit" guard rows the Exploit expected value is doubled with the
   dice; Precision is flat and is not.
 - **Band value (lead's call),** in integer permille: band EV = die
-  average + flat + Σ (rate × verb EV per hit), with the rates in
-  `weapons.json` (20.2):
+  average + flat + Σ (rate × verb EV per hit) + Precision's byBand on a
+  launcher, when enabled (6.5; **lead's call; M1-16b record 8 item 14**),
+  with the rates in `weapons.json` (20.2):
   - Exploit: `exploitAdvantageRatePermille` (6.3);
   - Skewer and Cleave second targets: `secondTargetRatePermille` per
     verb, the second target taking the die average;
@@ -1720,6 +1758,10 @@ A natural template rolls its row's die as issue gear would, stepped down
 for minions. The Whelp's plain bite rolls d4 with flat 0 at L0–2
 **(agreed 2026-12-09, open decisions ruling 3)**.
 
+A natural template runs the 7.5 pipeline with no item, counts as
+trained, and never takes Exploit (it is Strength-rolled, 6.3)
+**(agreed 2026-12-09, M1-16b ruling 1)**.
+
 ### 17.11 Merged and cut
 
 | Cut | Why, and where it went |
@@ -1984,7 +2026,9 @@ call 4)**.
 
 - `hands` is `oneHanded`, `versatile` or `twoHanded`; `light` and
   `finesse` are separate flags. **The attack ability is derived, never
-  stored:** a launcher (`range` set, tag `launcher`) rolls Dexterity; a
+  stored** on an item, a family or a hero's ability record; heroes attack
+  through the derived Attack ability `act.attack` (7.2 rule 8) **(agreed
+  2026-12-09, M1-16b ruling 1)**. A launcher (`range` set, tag `launcher`) rolls Dexterity; a
   `light` or `finesse` weapon the better of the two (6.2); everything else
   Strength.
 - `thrown` holds only `range`; the thrown die is the one-handed `dice`
@@ -2032,9 +2076,14 @@ call 4)**.
 - **Property records** declare `effectKinds[]` from the same closed list
   (for example `advantage`, `extraDice`, `forcedMove`, `selfMove`,
   `reachUp`, `rangeUp`, `acIgnore`, `reaction`, `typeChange`, `rider`).
-- Monster at-wills declare `ability` (6.2).
+- Monster weapon at-wills are `weaponAttack: true` records and may
+  declare `ability` (6.2; enemies 5.2); dice, reach and verb come from the
+  held item **(agreed 2026-12-09, M1-16b ruling 1)**.
 - `natural.*` ability templates (17.10) are ability records, not items;
-  they roll Strength unless they declare Dexterity.
+  they roll Strength unless they declare Dexterity. A `natural.*`
+  template has no item: it runs the 7.5 pipeline, takes its row's die
+  stepped down for a minion (17.10), counts as trained and never takes
+  Exploit **(agreed 2026-12-09, M1-16b ruling 1)**.
 
 ### 20.2 Tuning file
 
@@ -2065,7 +2114,9 @@ for `inventory.json` (items design 5.1).
   ability, versatile dice and verb availability are queries. Notched and
   Disarmed are conditions on the unit.
 - **Turn ids (lead's call).** The core keeps a global `turnId` that rises
-  by one at the start of every unit's turn, a shared minion slot counting
+  by one at the start of every unit's turn, and once at combat
+  declaration before an opener resolves (M1-10 rulings 4.1) **(lead's
+  call; M1-16b record 8 item 5)**, a shared minion slot counting
   as one turn. **Once-per-turn uses** are stored as `lastUsedTurnId` per
   key and compared with the current `turnId`, so they reset at every
   unit's turn, as the camp-spend flag does (ability model 6.4, 14.2). The
@@ -2078,10 +2129,15 @@ for `inventory.json` (items design 5.1).
   Aim, Settled Aim, Lunge and Quick Lunge (7.6).
 - **Per-target round state** records Topple attempts and verb-sourced
   forced movement (7.2 rules 2 and 4), cleared at round start.
-- **Events:** `AttackDeclared{source, target, mode, ability, weapon}`,
-  `VerbFired{verb, source, targets, result}` and
-  `ExploitApplied{source, dice, viaAim}` for the log, replays and the preview
-  property test; Strained and Notched appear through the existing
+- **Events:** `AttackDeclared{source, target, attackMode, rollMode, aim,
+  ability, weapon}` (`weapon` null for unarmed), raised after the
+  roll-mode fold and before the reaction window and `AttackRolled`;
+  `VerbFired{verb, source, targets, result}`; and
+  `ExploitApplied{source, dice, dieSides, viaAim}`, raised at 7.5 step 15
+  immediately before `AbilityResolved` for that target; for the log,
+  replays and the preview property test. The fields `rollMode`, `aim`
+  and `dieSides` are added, and the single "mode" becomes `attackMode`
+  **(lead's call; M1-16b record 8 item 6)**; Strained and Notched appear through the existing
   attack-resolution events.
 
 ## 21. Validation, testing and simulator
@@ -2099,8 +2155,10 @@ The build fails when:
    without a haft strike or other improvised close attack; or reach 3 is
    reachable on a weapon whose `minReach` is 1;
 4. a two-handed weapon is not bulky (settled, items design 19.1 rule 5);
-5. a family with `range` lacks the `launcher` tag or the reverse, or any
-   record stores an attack ability for a weapon (it is derived, 20.1);
+5. a family with `range` lacks the `launcher` tag or the reverse, or an
+   item or family record, or a `weaponAttack` record held by a hero,
+   stores an attack ability (it is derived, 20.1); a monster weapon
+   at-will may declare one (6.2) **(agreed 2026-12-09, M1-16b ruling 1)**;
 6. a monster weapon has flat damage below 0, or a band EV outside its row
    band with verbs, Exploit and (if on) Precision included at the 15.1
    rates; or a non-boss unit fails the 6.4 guards or the round guard for
@@ -2496,7 +2554,7 @@ None. Approved by the client on 2026-11-17.
 | Reactions in mid-movement undefined | Step-wise movement, segments and triggers (8) |
 | Monster Exploit at maximum broke the floor-1 roster; no validation rates | Expected value in band and guards, as the client decided; `weapons.json` rates; worked checks for artillery (role renamed Marksman, naming pass NP-12) and minions (6.3, 15.1) |
 | Set plus the unit's turn unchecked | Round guard for Set (renamed Receive, naming pass NP-12); pike soldiers from room level 2 (15.1, W-5) |
-| Ability choice undefined | Integer formula, knowledge state, recorded once (6.2) |
+| Ability choice undefined | Integer formula, knowledge-blind, chances out of 400, recorded once (6.2) |
 | Turn scope of once-per-turn flags | Global turn ids; own-turn verbs listed (7.2 rules 3 and 10, 20.3) |
 | Movement facts too thin | Squares moved, adjacency at turn start, Lunge targets (7.6, 20.3) |
 | Dice rules overlapped | Damage dice (6.6) |

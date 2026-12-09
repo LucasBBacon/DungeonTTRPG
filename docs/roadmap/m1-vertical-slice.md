@@ -774,7 +774,8 @@ families and verbs.
 - Carried from M1-14a: an attacks-per-action counter (Nick, Extra
   Attack). M1-14a pays the `attack` cost exactly as `action` (one attack
   per Attack action at levels 1–3; AB 7.1), and the derived Attack
-  ability is M1-16's.
+  ability is M1-16's (ruled 2026-12-09, M1-16b ruling 5: the turn budget
+  stores one open Attack action).
 - Carried from M1-14b (opportunity attacks at reach 1 from a held
   `leaveZone` record, owner ruling 6 of 2026-12-04; W 8's weapon choice
   replaces the record here):
@@ -827,11 +828,15 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   refusals, checks or named deferrals; the pure queries (`Weapons`,
   `MonsterWeapons`). Done-when share: box 2 (below); box 1's tests 12,
   13 (data), 15 and 25 (pure) and 16 (data).
-- **M1-16b, the weapon attack:** the attack command and pipeline (W
-  7.5), the derived ability choice, Exploit and `turnId`, ranged in
+- **M1-16b, the weapon attack** (ruled 2026-12-09, [M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md)):
+  the derived Attack ability `act.attack` and the pipeline (W 7.5;
+  M1-16b ruling 1), the derived ability choice, Exploit and `turnId`, ranged in
   melee, thrown, Loading, Strained disadvantage, training, improvised,
   unarmed and haft attacks, own-turn reach, `minReach` and reach over
-  units, the attacks-per-action counter. Done-when share: tests 1, 2, 3
+  units, the attacks-per-action counter (the open Attack action, ruling
+  5); the `onHit` step-7 choice (ruling 4); the monster-attack profile
+  seam and `natural.*` attacks (ruling 1); the training query (ruling
+  2). Done-when share: tests 1, 2, 3
   (its "Exploit by band, once per turn" half, where Exploit ships), 4,
   8 (reach over units, for own-turn attacks), 9, 10, 11, 22, 23 (its
   Exploit half), 27, the runtime halves of 12, 13, 15, 16
@@ -842,7 +847,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   19, 21, 24, 26, 28, 29, 32; box 3 for every verb.
 - **M1-16d, threat and reactions:** per-holder reach and threat, the
   opportunity-attack weapon choice, Receive, the Parry window, Push on
-  reactions with the segment end, the move frame. Done-when share: tests
+  reactions with the segment end, the move frame; the off-turn `onHit`
+  policy (M1-16b ruling 4). Done-when share: tests
   3 (its "on reactions" half) and 31 (its "turn ids across reactions"
   half), as weapon reactions arrive here (critique A7), 7; the W 21.2
   replay tests; box 3 for reach on opportunity attacks and Receive.
@@ -852,7 +858,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   records (W 18.2, 18.3 M1 rows; 18.4 M1 verb signatures); W 21.1 rules
   10 and 11 on real records; rule 3's property-raised reach (Long Haft);
   rule 12's property type choice; the W 21.2 items of ruling 6
-  (Thunderous, Kiter's Step, Keep Back, Settled Aim). Depends on M1-16d.
+  (Thunderous, Kiter's Step, Keep Back, Settled Aim); Thunderous as the
+  first `onHit` content (M1-16b ruling 4). Depends on M1-16d.
 - Test 20 (the shift path) is covered by M1-13b's `ForcedPlanTests.cs:198,
   240, 252, 272`. Tests 6 (Topple and the rider save slot; riders are
   M2), 17 (Notched, Later) and 30 (the staff) are M2 or Later (carried
@@ -881,31 +888,56 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
 **Carries from M1-16a**, by name (each sub-step's plan takes its list):
 - **M1-16b:**
   - the attack command (Q2) and the reuse of the opener and targeting
-    machinery (critique B6);
-  - the derived ability choice;
-  - the min-1-per-part question (critique C1);
+    machinery (critique B6). **Ruled 2026-12-09 (M1-16b ruling 1):** the
+    derived Attack ability `act.attack`, used through `UseAbilityCommand`
+    with a mode input, reusing the opener and targeting machinery;
+  - the derived ability choice (M1-16b lead's call 2, section 8:
+    knowledge-blind, chances counted out of 400);
+  - min 1 per part (critique C1): flats on the weapon-dice part, Exploit
+    a dice-only part, each part at least 1 (M1-16b lead's call 3,
+    section 8);
   - Exploit and `turnId`, with W 21.2 test 3's "Exploit by band, once
-    per turn" half;
-  - ranged in melee, thrown, Loading;
-  - Strained disadvantage;
+    per turn" half; `turnId` is raised also at combat declaration,
+    before an opener, so the opener's Exploit allowance is fresh; this
+    takes Q8's `turnId` half from M1-16c (**lead's call**; M1-16b record 8 item 5);
+  - ranged in melee, thrown, Loading (M1-16b lead's calls 8, 11 and 12,
+    section 8);
+  - Strained disadvantage (M1-16b lead's call 9, section 8);
   - unit training and proficiency (Q7; critique C7), and the Strained
-    Strength (with gear, excluding conditions; open questions ruling 1);
-  - improvised, unarmed and haft attacks;
+    Strength (with gear, excluding conditions; open questions ruling 1).
+    **Ruled 2026-12-09 (M1-16b ruling 2):** a query, never stored; every
+    unit trained in simple and martial until M1-19 and M1-22; the
+    untrained rule built and tested on fixtures; no save bump for it;
+  - improvised, unarmed and haft attacks. **Ruled 2026-12-09 (M1-16b
+    ruling 3):** the haft strike counts as a trained blow of the pike;
+    other improvised blows never add proficiency; the unarmed strike
+    always does;
   - own-turn reach and `minReach`;
   - the attacks-per-action counter and its six `ActionsUsed` readers
-    (critique A3);
-  - `weaponAttack: true` (critique B3);
+    (critique A3). **Ruled (M1-16b ruling 5):** one open Attack action
+    with attacks used and allowed; starting another action closes it;
+    the six readers count actions, not attacks; whether an
+    `attack`-cost use counts for the off-hand trigger moved to M1-16c
+    (in its carries below);
+  - `weaponAttack: true` (critique B3); a hero-held record stores no
+    ability; a monster weapon at-will may declare one (M1-16b ruling 1);
   - `AttackDeclared` and `ExploitApplied`, with their quiet client
-    cases and `CommandLog` allow-lists (critique B5);
-  - `onHit`, `missedBy`, `attackAgainstOther` (critique B2);
+    cases and the `CommandLog` command field guard (critique B5; M1-16b
+    lead's call 6, section 8);
+  - `onHit`: the cost and the step-7 own-turn choice as a pending
+    decision, tested on one fixture effect (M1-16b ruling 4). `missedBy`
+    and `attackAgainstOther` are re-carried to M2 (M2-06, M2-04), hook
+    points unchanged (critique B2);
   - W 21.2 test 4 (Precision on, by a tuning fixture), with the
-    Precision term of `BandEvPermille`, and the runtime half of test 15;
+    Precision term of `BandEvPermille`, and the runtime half of test 15
+    (M1-16b lead's call 14, section 8);
   - attacks read `Unit.ActiveSet` (the M1-15b carry);
   - a weapon die-count bound at `.dice[i]` that keeps Exploit and crit
     doubling inside the M1-11 damage-part bound of 20 dice
-    (code-carries §7);
-  - the ability-choice seam reads the true state; party knowledge is
-    M1-34 (synth §4).
+    (code-carries §7; M1-16b lead's call 4, section 8);
+  - the ability choice ignores the target's ladder and reads no
+    knowledge state (W 6.2; M1-16b ruling 6); trait knowledge in the
+    preview is M1-34's.
 - **M1-16c:**
   - the verb pipeline steps 6, 9, 10 and 12, and `VerbFired`;
   - `hook` ids;
@@ -913,7 +945,9 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - the provisional verb fields of plan call 4 (trigger, modes, preview
     hint, policy, `ownTurnOnly`, `optional`, `effectKinds`), reshaped
     if the 16c answers need it;
-  - Nick and the attack counter (cross-spec B9);
+  - Nick and the attack counter (cross-spec B9); the counter is built in
+    M1-16b (M1-16b ruling 5); Nick adds its attack to the open Attack
+    action;
   - the hand swap and its ITEMS 18.1 row (cross-spec B10);
   - the Cleave anchor (critique C6);
   - Graze's damage path (critique C5);
@@ -922,9 +956,20 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - the secondary-target F1 / boss-group guard (B11, synth §4);
   - Topple's Prone as the first real Prone source, and the verb-moved
     mark (the M1-13a and M1-13b carries above);
-  - the opener and `turnId` (Q8): settled by RR10 4.1 except Aim and
-    Lunge on the opener (critique D1);
-  - the effect kinds of open questions ruling 3 (W 20.1).
+  - the opener and `turnId` (Q8): the raise at combat declaration is
+    M1-16b's (M1-16b lead's call 5); Aim and Lunge on the opener stay
+    here (critique D1), and so does Nick on an opener (M1-16b lead's
+    call 15);
+  - the effect kinds of open questions ruling 3 (W 20.1);
+  - whether an `attack`-cost use (Shove, grapple) counts as an
+    Attack-action attack for the off-hand trigger, moved here from
+    M1-16b (M1-16b ruling 5): read W 11.3's "at least one Attack-action
+    attack" against SRD 5.2.1's Light rule, with open questions ruling
+    15's SRD check;
+  - `attacksDeclaredOwnThisTurn` and the other W 20.3 own-turn movement
+    fields, built with Aim (**lead's call**; M1-16b record 8 item 7);
+  - the untrained rule's verb-off half (W 10.2), on M1-16b's
+    `Training.IsTrained` and its fixture seam (M1-16b ruling 2).
 - **M1-16d:**
   - per-holder reach and threat (the `Threat.cs:61` comment);
   - the OA weapon choice and the `leaveZone` record (critique A4:
@@ -940,13 +985,18 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - `effects-vocabulary.md:382` (`nonMinion`) and the AB 7.3 named
     exception that goes with the Parry window (critique B8);
   - W 9.5 settles Q4's launcher case; unarmed threat is an amendment
-    (critique D3);
+    (critique D3); the opportunity-attack EV of a launcher-only holder
+    reads M1-16b ruling 3 (no proficiency on its improvised blow);
   - W 21.2 test 3's "on reactions" half and test 31's "turn ids across
     reactions" half (critique A7);
   - Push on reactions with the segment end;
   - the move frame and its hardening;
   - `nonMinion` (critique C10: moving it from M1-22 needs owner
-    sign-off; 16a ships it as data with no reader).
+    sign-off; 16a ships it as data with no reader);
+  - the off-turn `onHit` policy (`never`, `ifKills`, `always`, `ask`;
+    CL 8.3), where an `onHit` charge first fires on an opportunity
+    attack, tested on a fixture charge (M1-16b ruling 4; **lead's call**
+    on the split with M1-16e; M1-16b record 8 item 17).
 - **M1-17, M1-22, M1-37 and M1-39:** in those steps' carry lists.
 - **M1-16e (the property-engine step):** rules 10 and 11 on real property
   records; rule 3's property-raised reach; rule 12's property type
@@ -993,6 +1043,9 @@ choice); open questions ruling 12 (D-28), [record](../superpowers/specs/2026-12-
   rule 12's property type choice.
 - Carried from M1-16a (open questions ruling 6): the W 21.2 items naming
   Thunderous, Kiter's Step, Keep Back and Settled Aim.
+- Thunderous is the first content `onHit` consumer: its step-7 choice
+  (M1-16b) and its off-turn policy (M1-16d) on a real record (M1-16b
+  ruling 4).
 
 **Done when:**
 - [ ] W 21.1 rules 10 and 11 pass on the real M1 property records, and
@@ -1097,7 +1150,11 @@ DH-37, DH-39, DH-40, HE-1.
   set B greataxe; 2 Healing Potions; coin 15; supply 2.
 - Carried from M1-14a: granting the universal and skill actions
   (`act.*` records) to heroes. Actions are held per unit
-  (`Unit.Abilities`); the engine grants them to no one.
+  (`Unit.Abilities`); the engine grants them to no one. `act.attack`,
+  the derived Attack ability, is granted with the other `act.*` actions
+  (M1-16b ruling 1). Training from the class record (`weaponTraining`,
+  CL 12.1) replaces M1-16b's default of simple and martial (M1-16b
+  ruling 2).
 - Carried from M1-14b: granting heroes the opportunity-attack record (a
   `leaveZone` reaction, from M1-16's weapon choice; no content OA record
   ships, owner answer Q2 of 2026-12-05) and Disengage (`act.disengage`).
@@ -1130,7 +1187,8 @@ VG-16, VG-23; CL-6.
 **Depends on:** M1-19.
 
 **Delivers:** Patch Up; Techniques (Press I, Hew I, Empower I on the M1
-verb lines); Onslaught; Momentum; Bar the Way stance;
+verb lines); M1-20 adds only the Techniques: the step-7 choice is
+M1-16b's and the off-turn policy M1-16d's (M1-16b ruling 4); Onslaught; Momentum; Bar the Way stance;
 `conditions.equiv.json`. Bar the Way sets a per-turn stopped marker that
 a later speed raise cannot undo (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2.2); the
 snapshot version, state digest shape, `GameState` validation and
@@ -1235,7 +1293,14 @@ Carried from M1-16a (owner answer 4 of 2026-12-05; see the
 - rule 7's counting of guard and condition verbs under ENM 9.1–9.2
   (`Weapons.InertOnMinion` is built);
 - `defaultMonsterProfile` on the family record (W 20.1);
-- the monster at-will ↔ item link (cross-spec B4);
+- the monster at-will ↔ item link (cross-spec B4), filling M1-16b's
+  monster-attack profile seam: each monster weapon at-will is a
+  `weaponAttack: true` record that may declare `ability`; `natural.*`
+  attacks run the W 7.5 pipeline with the row die stepped down for
+  minions (M1-16b ruling 1); training from the loadout (ENM line 2599)
+  replaces M1-16b's default (ruling 2); check AB 14.5's "fewer than two
+  at-wills" (AB line 1281) against the one-at-will Whelp (open
+  decisions ruling 3; M1-16b told plainly 5);
 - monsters are bound by Strength thresholds at authoring (W:1142);
 - improvised attacks for monsters at the enemies 15.5 −30% (W:1269);
 - `selfAdvantage` set for kits with Aim, Lunge or another own advantage
@@ -1729,6 +1794,9 @@ live), all ruled 2026-12-09 (open decisions rulings 5, 7 and 9).
   record.
 - `KnowledgeLeak` fuzz harness; `IKnowledgeQuery` as the only route for
   display.
+- The party's knowledge of traits and resistances for the preview (AB
+  8.3): an unrevealed trait previews as normal, marked uncertain; in M1
+  revealed only by being seen in play (M1-16b ruling 6).
 
 **Done when:**
 - [ ] V18t `LosSymmetric`, `LosVsLineAgree`, `FogEqualsRules`,
@@ -1738,6 +1806,8 @@ live), all ruled 2026-12-09 (open decisions rulings 5, 7 and 9).
 - [ ] `KnowledgeLeak` smoke runs in the PR tier, including a case for
   the left-behind warning data (it never names the contents of an
   unopened container or a living monster; D-08).
+- [ ] `KnowledgeLeak` covers trait knowledge in the preview (a case with
+  a hidden resistance).
 
 ### M1-35 Awareness, noticing and the explore–combat loop
 
