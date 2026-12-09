@@ -100,7 +100,8 @@ public class WeaponPreviewTests
         Cases().Select(row => ((string)row[0], (AttackMode)row[1], (int)row[2]));
 
     // The case of (item, mode, seed), from a System.Random seeded with a fixed integer (never string.GetHashCode).
-    private static Case Generate(string item, AttackMode mode, int seed)
+    // warningFree keeps every draw but turns off both warning sources: the untrained seam and Strength below the threshold.
+    private static Case Generate(string item, AttackMode mode, int seed, bool warningFree = false)
     {
         int fixedSeed = (Array.IndexOf(Items, item) * 1000) + ((int)mode * 100) + seed;
         var rng = new Random(fixedSeed);
@@ -118,8 +119,8 @@ public class WeaponPreviewTests
         bool hostile = rng.Next(2) == 0;
         int rollMode = rng.Next(4);
         bool exploitSpent = rng.Next(2) == 0;
-        bool untrained = rng.Next(2) == 0;
-        bool belowThreshold = rng.Next(2) == 0;
+        bool untrained = rng.Next(2) == 0 && !warningFree;
+        bool belowThreshold = rng.Next(2) == 0 && !warningFree;
         int ac = 6 + rng.Next(17);
         int flat = rng.Next(3);
         bool outOfCombat = rng.Next(4) == 0;
@@ -245,6 +246,11 @@ public class WeaponPreviewTests
         var r = c.Resolve();
 
         Assert.Equal(r.Error, p.Error);
+
+        // The warnings never change Error: the same case with neither warning source previews the same error.
+        var clean = Generate(item, mode, seed, warningFree: true).Preview();
+        Assert.Equal(p.Error, clean.Error);
+        Assert.All(clean.Targets, x => Assert.Empty(x.Attack!.Warnings));
         if (!r.Ok)
         {
             Assert.Empty(p.Targets);
@@ -280,6 +286,46 @@ public class WeaponPreviewTests
         Assert.Equal(attack.ExploitDice > 0, exploited);
         var dealt = r.Events.Skip(at).OfType<DamageDealt>().First(e => e.Target == F);
         Assert.Equal(Damage.Resolve(c.Rules, c.S, F, roll).Total, dealt.Total);
+    }
+
+    public static TheoryData<string, AttackMode, int, AttackKind> ExploitCases => new()
+    {
+        { "item.weapon.rapier", AttackMode.Melee, 1, AttackKind.Melee },
+        { "item.weapon.dagger", AttackMode.Melee, 1, AttackKind.Melee },
+        { "item.weapon.dagger", AttackMode.Throw, 3, AttackKind.Throw },
+        { "item.weapon.handaxe", AttackMode.Throw, 2, AttackKind.Throw },
+        { "item.weapon.longbow", AttackMode.Melee, 3, AttackKind.Launcher },
+        { "item.weapon.sling", AttackMode.Melee, 4, AttackKind.Launcher },
+    };
+
+    // A fixed exact Exploit case per kind: a level 1 hero (Strength 0, Dexterity 3), keen, in a fight on its turn, Exploit
+    // unspent, attacking the foe at distance, so a Dexterity attack at advantage takes one Exploit die of part 0's sides
+    // and the outcome count stays at or under MaxOutcomes.
+    [Theory]
+    [MemberData(nameof(ExploitCases))]
+    public void Exploit_preview_odds_are_exact(string weapon, AttackMode mode, int distance, AttackKind kind)
+    {
+        var s = GameState.Create(Open, [Hero(1, 0, 1, 0, 3, 1), Foe(2, distance, 1)], 7);
+        s = Arm(Base, s, H, weapon);
+        s = Give(s, H, KeenId);
+        long delta = 15 - Effects.Number(Base, s, F, "armourClass");
+        s = InFight(delta == 0 ? s : Give(s, F, AcId((int)delta)), H, F);
+
+        var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F]), mode);
+        Assert.Equal(CommandError.None, p.Error);
+        var t = Assert.Single(p.Targets);
+        var attack = t.Attack!;
+        Assert.Equal((kind, Ability.Dexterity, 1), (attack.Kind, attack.Ability, attack.ExploitDice));
+        Assert.Equal(RollMode.Advantage, t.Setup!.Value.Mode);
+        Assert.Equal(2, t.Parts.Length);
+        Assert.Equal(new DamagePart(t.Parts[0].Type, 1, t.Parts[0].Sides, 0), t.Parts[1]);
+        Assert.True(OutcomeCount(t) <= MaxOutcomes);
+
+        var (normal, crits, den) = PreviewKit.Faces(t);
+        Assert.Equal(PreviewKit.Ratio(normal + crits, den), t.Chance);
+        var expected = PreviewKit.Ratio(normal, den).Multiply(PreviewKit.Mean(Base, s, t, false))
+            .Add(PreviewKit.Ratio(crits, den).Multiply(PreviewKit.Mean(Base, s, t, true)));
+        Assert.Equal(expected, t.ExpectedDamage);
     }
 
     [Fact]
