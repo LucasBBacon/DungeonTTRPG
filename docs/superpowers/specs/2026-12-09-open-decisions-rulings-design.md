@@ -1,7 +1,7 @@
 # Open Decisions Rulings: Design (M1-16a owner question (g); roadmap decisions D-04, D-05, D-06, D-07, D-10, D-11, D-13 and new D-29)
 
 Date: 2026-12-09
-Status: Draft, 2026-12-09. The client chose every option below on 2026-12-09; the record awaits approval.
+Status: Approved, 2026-12-09. The client chose every option below and approved the record on 2026-12-09.
 Parents: the open decisions table of the roadmap index
 (`docs/roadmap/README.md` lines 146-184), the M1-15b notes for owners
 (lines 655-815), the M1-16a notes for owners (lines 816-950),
@@ -700,6 +700,3 @@ client separately; each is marked **(lead's call)** where it appears.
    silence leaves the value as now written (1.6; OD-49).
 7. The level-shift tint and the Whelp body ship in M1-25 (OD-27); the
    Dormant pose ships in M1-36 (OD-68).
-8. The M1 Den's `Mirror` is fixed rather than drawn, so the M1 arena
-   stamp reads no stream; the draw (`boss9`) arrives in M2 (1.4; OD-28,
-   OD-31, OD-35).
