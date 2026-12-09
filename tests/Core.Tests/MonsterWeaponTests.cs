@@ -20,8 +20,38 @@ public class MonsterWeaponTests
         ?? throw new ArgumentException($"No weapon for {family}.", nameof(family));
 
     private static long Ev(
-        int level, int sides, int flat, string? verb = null, bool dex = false, bool self = false, int strength = 0, int hit = Hit) =>
-        MonsterWeapons.BandEvPermille(Tuning, level, sides, flat, verb, dex, self, strength, hit);
+        int level,
+        int sides,
+        int flat,
+        string? verb = null,
+        bool dex = false,
+        bool launcher = false,
+        bool self = false,
+        int strength = 0,
+        int hit = Hit,
+        WeaponsTuning? tuning = null) =>
+        MonsterWeapons.BandEvPermille(
+            tuning ?? Tuning, level, sides, flat, verb, dexterityRolled: dex, launcher: launcher, selfAdvantage: self, strength, hit);
+
+    [Fact]
+    public void Precision_off_leaves_every_band_value_unchanged() =>
+        Assert.Equal(5125, Ev(1, 4, 2, Weapon("sling").Verb, dex: true, launcher: true));
+
+    [Fact]
+    public void Precision_on_adds_a_flat_per_band()
+    {
+        var on = WeaponsTuning.Default with { PrecisionEnabled = true };
+        string sling = Weapon("sling").Verb;
+
+        Assert.Equal(6125, Ev(1, 4, 2, sling, dex: true, launcher: true, tuning: on));
+
+        // Level 5: die 2500, Exploit 2 x 625, Precision 2000.
+        Assert.Equal(5750, Ev(5, 4, 0, sling, dex: true, launcher: true, tuning: on));
+
+        // Strength-rolled launcher, or a Dexterity non-launcher: no Precision term.
+        Assert.Equal(Ev(1, 4, 2, sling, launcher: true), Ev(1, 4, 2, sling, launcher: true, tuning: on));
+        Assert.Equal(Ev(1, 4, 2, sling, dex: true), Ev(1, 4, 2, sling, dex: true, tuning: on));
+    }
 
     [Theory]
     [InlineData("pike", 1, false, 4)]

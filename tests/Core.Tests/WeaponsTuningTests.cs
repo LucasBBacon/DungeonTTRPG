@@ -220,6 +220,36 @@ public class WeaponsTuningTests
     public void ExploitDiceAt_refuses_a_level_outside_0_to_12(int level) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => WeaponsTuning.Default.ExploitDiceAt(level));
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(12)]
+    public void PrecisionAt_is_0_while_disabled(int level) =>
+        Assert.Equal(0, WeaponsTuning.Default.PrecisionAt(level));
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(13)]
+    public void PrecisionAt_refuses_a_level_outside_0_to_12_even_while_disabled(int level) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => WeaponsTuning.Default.PrecisionAt(level));
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(4, 1)]
+    [InlineData(5, 2)]
+    [InlineData(8, 2)]
+    [InlineData(9, 3)]
+    [InlineData(12, 3)]
+    public void PrecisionAt_reads_the_band_when_enabled(int level, int expected)
+    {
+        var on = WeaponsTuning.Default with { PrecisionEnabled = true };
+
+        Assert.Equal(expected, on.PrecisionAt(level));
+    }
+
     // --- The rules context and the kind ---
 
     [Fact]

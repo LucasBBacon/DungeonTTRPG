@@ -112,6 +112,22 @@ public sealed record WeaponsTuning(
         return ExploitDiceByBand[level <= 4 ? 0 : level <= 8 ? 1 : 2];
     }
 
+    /// <summary>
+    /// The flat Precision a Dexterity-rolled launcher attack adds to its damage at <paramref name="level"/> (W 6.5; lead's
+    /// call 14): 0 while <see cref="PrecisionEnabled"/> is false, else <see cref="PrecisionByBand"/>[0] at levels 0–4, [1]
+    /// at 5–8 and [2] at 9–12. The level is checked first: it throws <see cref="ArgumentOutOfRangeException"/> outside
+    /// 0..12, as <see cref="ExploitDiceAt"/> does. No combat code reads this until M1-16b-2.
+    /// </summary>
+    public int PrecisionAt(int level)
+    {
+        if (level < 0 || level > MaxBandLevel)
+        {
+            throw new ArgumentOutOfRangeException(nameof(level), level, "The Precision bands cover levels 0 to 12 (W 6.5).");
+        }
+
+        return PrecisionEnabled ? PrecisionByBand[level <= 4 ? 0 : level <= 8 ? 1 : 2] : 0;
+    }
+
     /// <summary>The Strength threshold of <paramref name="strengthClass"/> (W 10.1), or null for <see cref="WeaponStrengthClass.None"/>.</summary>
     public int? Threshold(WeaponStrengthClass strengthClass) => strengthClass switch
     {

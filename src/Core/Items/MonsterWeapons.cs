@@ -5,7 +5,7 @@ namespace Dungeon.Core.Items;
 /// <summary>
 /// W-17 and the band value (M1-16a plan call 8; W 15.1, W 17), which M1-22 reads when it checks monster records (W 21.1
 /// rule 6). All pure and in integer permille. The band bounds are the ENM 6.2 row band, an input: no ENM tuning exists in
-/// Core. The Precision term (W 6.5) is not built (call 6, row 6; carried to M1-16b).
+/// Core. The Precision term (W 6.5) is built (lead's call 14): it is 0 while the tuning disables it.
 /// </summary>
 public static class MonsterWeapons
 {
@@ -62,7 +62,9 @@ public static class MonsterWeapons
     /// <c>(sides + 1) × 500</c>; the flat <c>flat × 1000</c>; Exploit when Dexterity-rolled,
     /// <c>ExploitDiceAt(level) × FloorDiv(rate × (sides + 1), 2)</c> at the self-advantage rate if
     /// <paramref name="selfAdvantage"/>, else the ordinary rate; a second target <c>FloorDiv(rate × (sides + 1), 2)</c> when
-    /// <paramref name="verb"/> has a <see cref="WeaponsTuning.SecondTargetRatePermille"/> entry; and Graze, when the verb is
+    /// <paramref name="verb"/> has a <see cref="WeaponsTuning.SecondTargetRatePermille"/> entry; Precision, when the attack
+    /// is Dexterity-rolled and <paramref name="launcher"/>, <c>PrecisionAt(level) × 1000</c>, flat and not doubled (lead's
+    /// call 14); and Graze, when the verb is
     /// <see cref="GrazeVerb"/>, the attack is Strength-rolled and <paramref name="strength"/> is positive,
     /// <c>FloorDiv(strength × (1000 − hit) × 1000, hit)</c>. Only Graze reads <paramref name="hitPermille"/>; it throws
     /// <see cref="ArgumentOutOfRangeException"/> outside 1..1000.
@@ -74,6 +76,7 @@ public static class MonsterWeapons
         int flat,
         string? verb,
         bool dexterityRolled,
+        bool launcher,
         bool selfAdvantage,
         int strength,
         int hitPermille)
@@ -93,6 +96,11 @@ public static class MonsterWeapons
             {
                 long rate = selfAdvantage ? tuning.ExploitAdvantageRateSelfPermille : tuning.ExploitAdvantageRatePermille;
                 ev += tuning.ExploitDiceAt(level) * IntMath.FloorDiv(rate * sidesPlusOne, 2L);
+            }
+
+            if (dexterityRolled && launcher)
+            {
+                ev += checked(tuning.PrecisionAt(level) * 1000L);
             }
 
             foreach (var entry in tuning.SecondTargetRatePermille)
