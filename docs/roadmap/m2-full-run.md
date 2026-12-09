@@ -71,13 +71,20 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that
-succeeds attempts a flagged rider (record 7 item 15).
+succeeds attempts a flagged rider (record 7 item 15). The M2 review of
+open decisions ruling 1: whether shields, foci and the staff (category
+Focus in code, `src/Core/Items/ItemDefinition.cs` line 13) may go to an
+empty spare set on pickup. It is decided with Hand over, the Arcanist
+and Herald kits and the training gate on swaps (**lead's call** on the
+step; [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.1, 8 item 2)
+**(agreed 2026-12-09, open decisions ruling 1)**.
 
 **Done when:**
 - [ ] ITEMS 19.1 rules 14–31, AR 17.2 M2 tests, TK 18.2,
   CN 19.1–19.2 pass.
 - [ ] Identification tests pass.
-- [ ] Reprieve Phial tests pass.
+- [ ] Reprieve Phial tests pass, including that the phial cannot be picked
+  up in combat ([open-questions rulings](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) OQ-25).
 - [ ] The D-22 tests of the [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 6.3 pass.
 
 ### M2-04 Offers and levels 4–10
@@ -244,6 +251,14 @@ TR-13, TR-25, TR-26; HZ-1, HZ-28; SV-31.
 
 **Depends on:** M2-13.
 
+**Delivers** (D-06; [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.5)
+**(agreed 2026-12-09, open decisions ruling 5)**:
+- The tin-can lesson trap and the Wire Loop.
+- Keys, Keyed locks and key pickup.
+- Keybearers and EP's guarantee.
+- Padlocked containers (the pen box).
+- Hazards in `Drops.Square`.
+
 **Done when:**
 - [ ] V11 full passes; `trapDigest` recorded.
 - [ ] The Barb halves per part, with its condition on a failure only
@@ -282,6 +297,13 @@ TR-13, TR-25, TR-26; HZ-1, HZ-28; SV-31.
 **Implements:** EP 6.6–6.12, 12; EP-9, EP-29, EP-31.
 
 **Depends on:** M2-16.
+
+**Delivers** (D-07; [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.7)
+**(agreed 2026-12-09, open decisions ruling 7)**:
+- Scavengers as the F1 patrol.
+- Busy, Revel, the Heap and activities.
+- `StealthOpenable` in force.
+- A `genVersion` bump, and the M1-39 goldens re-recorded.
 
 **Done when:**
 - [ ] V12 full passes; `V12FloorFallback` < 1% over the release set.
@@ -410,6 +432,21 @@ records); CL 12.3; ENM 14; XI 10.
   (target < 10%); "saves rolled per round"; `MarksPerScreen` (target
   ≤ 12); TL 11.4 reports. Misses go to the M2-G4 balance pass.
 
+### M2-25 Party flee
+
+**Goal:** The party can flee a fight.
+
+**Implements:** MAIN 4.3 (combat ends when no hostile is aware); ITEMS
+7.1 (flee clause), 9 (flee pile), 18.1 (`claimed` → `pile`), 19.2 (flee
+test); ENM 15.6 "Party flees"; DH 11.4 (the body after a flee); open
+questions ruling 13 (D-25), [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md)
+1.12. A new step (**lead's call**): the M1 slice is win or die.
+
+**Depends on:** M2-22.
+
+**Done when:**
+- [ ] ITEMS 19.2's "flee sends claimed items to the pile" passes.
+
 ---
 
 ## Phase D: Balance gates (SV 7 internal sequence)
@@ -438,7 +475,8 @@ ESC Arcanist novice row; CAL `F1DeathShare` reported.
 **Done when:** every remaining REL, HOLD, SW, SHIP and BIND row is read
 in precedence order (SV 6.9) and has a recorded verdict, including
 Vanguard parity ≤ 110% at the worst legal build (VG-12's parity
-measure).
+measure), and W 6.4's parity targets read (open questions ruling 5;
+**lead's call**).
 
 ### M2-END Sign-off and playtest
 

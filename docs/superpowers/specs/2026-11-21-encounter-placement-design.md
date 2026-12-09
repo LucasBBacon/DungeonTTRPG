@@ -714,7 +714,7 @@ attempt-invariant `checks` child (seeds and validation design 4.2, 4.3).
 | 9 | Cluster pass (within host or `equivalentHosts`); any change re-runs 5b–8 for that slot (below) | 0 |
 | 9b | **Floor allocation** (below): forced states, Busy caps, joiner levers | 0 |
 | 10a | Start state within the group's legal state set, for slots the allocation left open (6.5) | 1 per slot |
-| 10b | Activity and its start shape (6.7), filtered to keep every floor maximum | 1 per slot |
+| 10b | Activity and its start shape (6.7), filtered to keep every floor maximum. In M1 a dummy draw, 1 per slot: M1 has no activities, and the start shape is the formation (6.6.6) **(agreed 2026-12-09, open decisions ruling 7)** | 1 per slot |
 | 10c | Terrain Pairings (6.6.8) and the defensive variant | 0 |
 | 10d | Start-square solver and Billets: deterministic, draw-free; fixed role priority; ties by fixed square order (ABL 8.1) | 0 |
 | 10e | Patrol File order and Circuit phase (the `layout` pass's phase); the tell square (the first legal socket by id that satisfies `TellSight`) | 0 |
@@ -847,7 +847,9 @@ chain cannot repair them, so:
    state: the terminal Picket for Patrolling or Stationary, and the
    theme's cheapest legal Pack, role-blind in the Heap, for Dormant
    (every theme roster has a Pack fill, a content test), which by
-   construction meets them.
+   construction meets them. In M1 the Dormant fallback reads "the
+   theme's cheapest legal Pack, Dormant, on its Crescent": the Heap is
+   M2 **(agreed 2026-12-09, open decisions ruling 7)**.
 
 **On the one ladder (seeds and validation design 5.5; change SV-10;
 M1; this policy kept):** the slot chain, the cluster re-run 5b–8, 9b
@@ -1114,13 +1116,13 @@ non-fearless, 0 mindless, 0 hard control.
   also be Dormant on any floor (ENM 17.4), and from F2 so may a Warband
   (a Gauntlet is a lair-only template, ENM 17.4, so it never holds a
   Dormant guard post; cross-document comparison 2026-11-23, CC-100); the
-  first fight host never is (it is Posted or Busy, 6.17). **Told
+  first fight host never is (it is Posted, or Busy from M2, 6.17). **Told
   plainly, after the check:** the proposal's "no F1 guard template can be
   Dormant" was wrong; ET20 is corrected.
 
 | Floor | Patrolling | Stationary | Dormant | Ambush forms *(illustr.)* | Busy share of Stationary *(illustr.)* |
 |---|---|---|---|---|---|
-| F1 | 1 (Circuit) | 2–3 | 1 (the lair Pack) | Cuckoo ≤ 1 (6.17) | 600‰ |
+| F1 | 1 (Circuit) | 2–3 | 1 (the lair Pack) | Cuckoo ≤ 1 (6.17) | 600‰; 0 in M1 (no Busy in M1) **(agreed 2026-12-09, open decisions ruling 7)** |
 | F2 | 1 | 2–3 | 1–2 | ≤ 1 | 500‰ |
 | F3 | 1 | 2–3 | 1–2 | ≤ 1 generated (+ boxed lurker, M3) | 300‰ (cap from F3, XF13) |
 | F4–5 | 1 | 3 | 1 | ≤ 1 generated, 2 only on untrimmed F5 (+ boxed lurker, M3) | 300‰ |
@@ -1144,7 +1146,9 @@ call, after the check).
   party can Surprise by a path out of their line of sight; at least 1
   before the lair on F2–5, counted only if a party-median sneak chance is
   ≥ 50% *(illustr.)* (Dormant, or Busy with backs turned). Counted after
-  10f and repaired by the 10g pass (6.1).
+  10f and repaired by the 10g pass (6.1). Not in force in M1: it
+  depends on M2 content (Busy groups, Lurker Stealth) **(agreed
+  2026-12-09, open decisions ruling 7)**.
 - **The awareness mix** (ENM 10.4) is asserted after step 10, never
   assumed (a Stationary Honour Guard lair forces a Dormant guard post: a
   Pack, or a Warband from F2).
@@ -1379,7 +1383,9 @@ Billets, the Keystone and breaks from the moment its group is Engaged;
 every group draws one at step 5b. A start shape gives only the start squares
 of a Busy, Dormant or Afoot group; a Posted group's start shape is its battle
 formation. `GroupPlacement` carries both (`startShapeId`, `formationId`;
-6.13). Tiers rate battle formations only (6.2).
+6.13). Tiers rate battle formations only (6.2). In M1 every Posted or
+Dormant group's start shape is its battle formation (`startShapeId` =
+`formationId`) **(agreed 2026-12-09, open decisions ruling 7)**.
 
 **Battle formations:**
 
@@ -1409,6 +1415,11 @@ formation. `GroupPlacement` carries both (`startShapeId`, `formationId`;
 | **Revel** (the brief's "feast") | Any Busy group whose template is Stationary-capable; "gorged Revel" for a Dormant Pack or Sleeper | M2 | Members on table sockets round a Low piece or Furnishing; marksmen *not* on cover | Surprise it; areas on the clump |
 | **Bout** | Busy Picket, Line and Bow or Warband | M2 | 2 members shadow-sparring mid-room (same type, or a solo loop facing each other with no contact; 8), the rest watching | Surprise; split the pair from the watchers |
 | **The Heap** (the brief's "sleeping ward") | Any Dormant group; the Annex | M2 | Sleepers beside the Clearway; mother or elite deepest | Sneak line (two band rolls at Dormant −5); Steal; silent kill; areas on the cluster |
+
+In M1, Patrol File is the only start shape. A Dormant group starts on
+its battle formation's squares (the F1 lair Pack on its Crescent), shown
+in the Dormant pose (8). The Revel, the Bout and the Heap are M2
+**(agreed 2026-12-09, open decisions ruling 7)**.
 
 **Counters V12 can prove (lead's call, after the check).** Each battle
 formation's `counter.guarantees[]` is drawn from a closed predicate
@@ -1846,7 +1857,11 @@ party-Surprise rounds *(illustr.)*.
   (XB-M1). Ticks count toward the clock, not as a rest.
 - **F1:** Scavengers in Patrol File (Scramble on contact) on the
   Circuit through Q room 3 (CL-10, **settled**); clear of rooms 0–2 for
-  20 ticks (**settled**).
+  20 ticks (**settled**). **M1:** one Kennel Mastiff at −1 (a Picket of
+  one standard, shifted to level 0, cost 7 of 8, chosen in a fixed order
+  with no draw), in Patrol File on the same Circuit, taking Picket Line
+  on contact; the rooms 0–2 window holds. Scavengers from M2, with its
+  types **(agreed 2026-12-09, open decisions ruling 7)**.
 - **F2–5:** the Forecourt patrol (homed and paid at n − 2, **settled**)
   is never Kill Box, Crossfire or an elite group, because it may join the
   boss fight (FL-21 (e), pending).
@@ -1967,11 +1982,13 @@ check are lead's calls, after the check):
 - **Keybearer (one owner: TL; lead's call, after the check):** segment 6
   writes only the ordered `keybearerCandidates[]`, and `trapsResolve`
   binds, as TL 6.22 says. Segment 6 guarantees a candidate: for each
-  lock, the last slot within 2 rooms of it (in the fixed slot order of
+  Keyed lock, the last slot within 2 rooms of it (in the fixed slot order of
   9b) admits at step 5 only templates with a Keybearer-capable role,
   unless an earlier slot within 2 rooms already holds one, and the Gaol
   Turnkey stands within 1 room of its lock and of the keyring cache (FL 7.2). `KeyReachable`'s fallback
-  stays.
+  stays. The guarantee is M2: M1 ships no key and no Keyed lock (its one
+  locked Portal is a plain pen gate), so M1 has no Keybearers **(agreed
+  2026-12-09, open decisions ruling 5)**.
 - **Tattle:** binds to the floor's **Annex** (F2–5). TL's "a Dormant
   group beyond" stays as written, but no slot host ever lies beyond a
   Tattle (ET9). Otherwise it resolves to a Crier (approved). TP10 and the
@@ -2095,7 +2112,8 @@ group of 6.14 (boss rooms design 4.7.4).
   ranged ≤ ½; leaders only as a Picket's leader-role standard, a boss
   escort or a Champion elite; the 2.5% cumulative budget.
 - **This design:**
-  - the first fight host: Picket Line or Door Line, Posted or Busy, FT1,
+  - the first fight host: Picket Line or Door Line, Posted (Busy from
+    M2; M1 has no Busy) **(agreed 2026-12-09, open decisions ruling 7)**, FT1,
     at the 850‰ fill minimum (11 of 12 at the expected solo weight; G1
     and W1 are recast to 11, 7; on the Kennel the first G is the
     Huntsman +0 with one minion, 12, because K1 moved to room level 2,
@@ -2139,7 +2157,10 @@ group of 6.14 (boss rooms design 4.7.4).
     through Q room 3 and at least one more: a leaderless Picket or the
     lair Pack);
   - V12: ≥ 3 legal (template, formation, activity) triples per F1 theme;
-    `FormationFallbackRate` < 5% on F1.
+    `FormationFallbackRate` < 5% on F1. In M1 the activity counts as
+    Posted, so the Kennel has 4 triples: Picket/Picket Line,
+    Picket/Door Line, Pack/Crescent, Line and Bow/Door Line
+    **(agreed 2026-12-09, open decisions ruling 7)**.
 
 ### 6.18 The clock (lead's call, told plainly; EP-33)
 
@@ -2352,7 +2373,8 @@ close".
 
 Roster: Whelp (swarmer), Gaunt Hound (skirmisher), Kennel Mastiff
 (brute), Huntsman (soldier), Poacher (marksman), Houndmaster (leader),
-Ghillie (lurker). M1: Mastiff, Huntsman, Poacher, Old Ragged.
+Ghillie (lurker). M1: Mastiff, Huntsman, Poacher, Whelp, Old Ragged
+**(agreed 2026-12-09, open decisions ruling 3)**.
 
 - **K1 The Huntsman's Stand** (guard post; **M1**): Line and Bow,
   Huntsman −1 (7) + Poacher −2 (5) = 12 of 12, **at a guard post of room
@@ -2366,17 +2388,20 @@ Ghillie (lurker). M1: Mastiff, Huntsman, Poacher, Old Ragged.
   +0 (10) + Poacher −1 (7) = 17) overruns the budget of 12, so the K1
   room is raised (lead's call): the first G takes the 6.3 solo table's
   B 12 cell instead, the Huntsman +0 (10) + one minion at −1 (2) = 12 on
-  Picket Line (the ENM 21 minion template in M1; a Whelp from M2);
+  Picket Line (a Whelp) **(agreed 2026-12-09, open decisions ruling 3)**;
   **Door Line**: the Huntsman at
   the 1-wide trail mouth, the Poacher on the log line 6–8 back,
   uncovered; the glade's second mouth is the `BacklineReach` lane. "Go
   around"; ≤ 1 marksman per F1 solo encounter (O15).
-- **K2 Kennel Run** (the lair; M1 with the ENM 21 minion template, M2
-  with Whelps): Pack, Mastiff +0 (10) + 2 Whelps +0 (6) = 16; **a gorged
+- **K2 Kennel Run** (the lair; **M1**, with Whelps **(agreed 2026-12-09, open decisions ruling 3)**):
+  Pack, Mastiff +0 (10) + 2 Whelps +0 (6) = 16; **a gorged
   Revel start shape at a hay manger (Dormant)** (the proposal's carcass is not
-  an RT piece; after the check), a Crescent round logs when awake. Back
-  to a log; kill the Mastiff (T3 Demoralises the Whelps;
-  `PackMoraleEarly` must hold).
+  an RT piece; after the check), a Crescent round logs when awake. In
+  M1 the Pack starts Dormant on its Crescent squares, in the Dormant
+  pose; the Revel is M2 **(agreed 2026-12-09, open decisions ruling 7)**. Back
+  to a log; kill the Mastiff (from M2: T3 Demoralises the Whelps;
+  `PackMoraleEarly` must hold; morale is data only in M1
+  **(agreed 2026-12-09, open decisions ruling 3)**).
 - **K3 Horn and Hounds** (the last G, the horn near pair at index ≥ 4):
   Picket with the leader-role standard, Houndmaster −2 (5) + Gaunt Hound
   −3 (4) + Whelp −1 (2) = 11; Picket Line with the Houndmaster behind but
@@ -2384,7 +2409,9 @@ Ghillie (lurker). M1: Mastiff, Huntsman, Poacher, Old Ragged.
   RS 8.2 (g).*
 - **K4 The Strays** (the patrol): Scavengers, Gaunt Hound −3 (4) + 2
   Whelps −1 (4) = 8; Patrol File on the ring trail; the fallen-log
-  window.
+  window. This is the M2 patrol. **M1:** a lone Kennel Mastiff Picket
+  at −1 (7 of 8), in Patrol File, taking Picket Line on contact (6.9)
+  **(agreed 2026-12-09, open decisions ruling 7)**.
 - **K5 Bracken Blind** (the last G, L-G order, 300‰, never on K3's
   seed): Cuckoo, Poacher −1 bait (7) + Ghillie −3 (4) = 11 of 12
   **(new lead's call:** the proposal's Poacher −2 (5) + Ghillie −2 (5) =
@@ -2717,8 +2744,12 @@ knitting idle; cower and flee, never a pratfall.
 families:** biped, quadruped (hounds, the Carousel Horse), multi-leg
 (spiders), amorphous (oozes, the Gutworm), object-mount (bait caches,
 boxed-lurker hosts).
+- **M1:** a Dormant pose for the Kennel Mastiff and the Whelp only,
+  brought forward from M2 so the F1 lair Pack can sleep on its Crescent
+  (6.6.6) **(agreed 2026-12-09, open decisions ruling 7)**.
 - **M2:** per rig family, **per-position Posted idles** (front, back or
-  overwatch, flank, ward or leader, watch), a Dormant pose, a "lean on
+  overwatch, flank, ward or leader, watch), a Dormant pose (the other
+  types; the Mastiff and the Whelp have theirs from M1), a "lean on
   an adjacent Low piece" pose and "to Billet"; per type, its RC2 prop
   orientation in each; the F1 activities (≥ 3 per F1 theme) and 1–2
   bespoke activities per F2–5 theme (`animReady`, 6.7); generic loops
@@ -3084,8 +3115,8 @@ never collides with another owner's baseline; `PatrolFightRate` reads
 
 | Wave | Contents |
 |---|---|
-| **M1** | EP-1 pipeline and stream; EP-4 static formations (Picket Line, Door Line and Crescent, and the Patrol File start shape) with front and back sockets, no AI term; the derived start sockets; `FirstSight`, `LandingShooters`; constructive TP2 and the Keybearer candidate guarantee; EP-2 recorded (M1 has no lurkers, so no party Surprise); the solo table with its formation column; the V12 core with the fallback chain (V12s static and the chain; the `encounters/plan` and `/place` keys, the LR2 `retry1` child and `StageRetried` logging; `h:lurkStealth` registered as a reserved, inert domain, used from M2; seeds and validation design 4.3, 5.2, 5.5; SV-2, SV-6, SV-10, SV-20) |
-| **M2** | Billets, Stung, fall-back, Keystone, breaks; the fairness bundle; activities (F1 themes ≥ 3; 1–2 bespoke per F2–5 theme, `animReady`); per-position Posted idles per rig family (8); the remaining formations and start shapes except the Ritual; the Cuckoo and the Baited Room (after DH 21.1 step 1); the Waylay with Spoor marks (after its gate); Hold the Hide and the window; the Hedgehog; the rest preview; arrival arrows; Terrain Pairings on approved rules; the Heap sneak line; the tier ladder and variety assertions; the Read card and overlays; the class matrix; join levers; per-theme eligibility; V12 full; reports |
+| **M1** | EP-1 pipeline and stream; EP-4 static formations (Picket Line, Door Line and Crescent, and the Patrol File start shape) with front and back sockets, no AI term; the derived start sockets; `FirstSight`, `LandingShooters`; constructive TP2; the M1 start rule: every Posted or Dormant group's start shape is its battle formation (`startShapeId` = `formationId`), the F1 lair a Dormant Pack on its Crescent in the Dormant pose (Mastiff and Whelp only), step 10b a dummy draw **(agreed 2026-12-09, open decisions ruling 7)**; EP-2 recorded (M1 has no lurkers, so no party Surprise); the solo table with its formation column; the V12 core with the fallback chain (V12s static and the chain; the `encounters/plan` and `/place` keys, the LR2 `retry1` child and `StageRetried` logging; `h:lurkStealth` registered as a reserved, inert domain, used from M2; seeds and validation design 4.3, 5.2, 5.5; SV-2, SV-6, SV-10, SV-20) |
+| **M2** | Billets, Stung, fall-back, Keystone, breaks; the fairness bundle; activities (F1 themes ≥ 3; 1–2 bespoke per F2–5 theme, `animReady`); per-position Posted idles per rig family (8); the remaining formations and start shapes except the Ritual; the Cuckoo and the Baited Room (after DH 21.1 step 1); the Waylay with Spoor marks (after its gate); Hold the Hide and the window; the Hedgehog; the Revel, the Heap and activities as start shapes, and Busy **(agreed 2026-12-09, open decisions ruling 7)**; the Keybearer candidate guarantee, with keys and Keyed locks (M2-14) **(agreed 2026-12-09, open decisions ruling 5)**; the rest preview; arrival arrows; Terrain Pairings on approved rules; the Heap sneak line; the tier ladder and variety assertions; the Read card and overlays; the class matrix; join levers; per-theme eligibility; V12 full; reports |
 | **M3** | The Annex (Wager guard, Dare garrison, boxed lurker, Tattle beyond; until then every Tattle is a Crier, told plainly); the Ritual; Messenger, Call Post, Alarm Order (if per-member state is cheap); natives in device areas (after TL-16); TR-15 pairings; `roleHint`; the full activity art; two-group "watched sleep" rooms on F4–5; the approach band (client) |
 | **M4** | The Cathedral roster and shapes |
 | **Later** | Errant; Captive with Pledges; Standoff/Riot; Rival Party fit; the "Busy −2" lever; the 2024-style surprise fallback; any Rumour-like escalation only by explicit client override of FL 9.1 |

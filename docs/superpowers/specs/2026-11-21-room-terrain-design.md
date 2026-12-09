@@ -1086,8 +1086,8 @@ PhaseSocket { socket: Socket, phase, off: PieceKind|SquareClass|none, on: PieceK
   bounded draw by `Bound` (change SV-1; M1; seeds and validation design
   4.1, 4.3); it is registered as a `leaf-formula` row, its approved
   count unchanged (change SV-2; M1; seeds and validation design 4.2).
-  It runs at stage GS5, after LS13, EventDraw (GS3) and, **conditional
-  on the pending stamp request below**, the arena stamp (GS4)
+  It runs at stage GS5, after LS13, EventDraw (GS3) and the arena
+  stamp (GS4; confirmed by D-05, 2026-12-09) **(agreed 2026-12-09, open decisions ruling 4)**
   (cross-document comparison 2026-11-23, CC-68), and before hazards (GS6), traps (GS7), AP1 and enemies 10.5
   step 2 (change SV-9; M1; seeds and validation design 4.4). It
   draws, in this order **(lead's call, after the check)**:
@@ -1099,26 +1099,23 @@ PhaseSocket { socket: Socket, phase, off: PieceKind|SquareClass|none, on: PieceK
      R-SEED-3 bounded draw over the still-untagged slots whose template
      has a candidate layer carrying that tag (any cluttered layer, for `cluttered`); if
      no such slot is left, the draw is a dummy. A slot takes at most one
-     tag. The count is fixed at 2 + ⌊0.3 ×
+     tag. The arena node is not a fight-room slot: it takes no
+     reservation tag and is not counted in `maxFightSlots` **(agreed 2026-12-09, open decisions ruling 4)**.
+     The count is fixed at 2 + ⌊0.3 ×
      `maxFightSlots`⌋ draws per floor, plus **`hzTagMax`** draws for
      segment 4's tags, reserved and spent as dummies **from M1**, so no
      M1 terrain draw shifts when hazards ship in M2 (change SV-3; M1;
-     seeds and validation design 4.3; **pending request:** HZ declares
-     `hzTagMax` before the M1 goldens; fallback, a padded maximum from
-     HZ's approved tag table, seeds and validation design 14.2); unused ones are dummies.
+     seeds and validation design 4.3). `hzTagMax` = `maxFightSlots` + 1
+     (D-10; the +1 is padding, not the arena) **(agreed 2026-12-09, open decisions ruling 6)**; the
+     earlier request that HZ declare it is closed. Unused ones are dummies.
   2. **Per node slot up to `maxNodes`:** 1 layer pick; `maxSockets`
      on/off draws; `maxSockets` skin draws. Unused slots and sockets
      spend dummy draws (R-SEED-3).
-     **Pending request (segments 11–12 ask; BR and ROOM confirm; M1;
-     seeds and validation design 4.4, 11, 14.2):** the arena stamp runs
-     at GS4, before terrain, and the arena node's terrain slot is spent
-     as dummies, so counts stay fixed and the arena interior has one
-     source. Nothing changes until this owner rules; if refused, the
-     stamp runs after GS6 and overwrites (BR 4.1.3 as it reads today),
-     and the arena node's slot draws stay fixed. Until the BR and ROOM
-     owners confirm SV-9, every GS4 stamp reading in this document is
-     conditional on this request (cross-document comparison 2026-11-23,
-     CC-68).
+     **Confirmed 2026-12-09 (D-05)** (was a request of segments 11–12;
+     M1; seeds and validation design 4.4, 11, 14.2): the arena stamp
+     runs at GS4, before terrain, and the arena node's terrain slot is
+     spent as dummies, so counts stay fixed and the arena interior has
+     one source (cross-document comparison 2026-11-23, CC-68) **(agreed 2026-12-09, open decisions ruling 4)**.
 - **Layer candidates:** the layers for (`templateId`, orientation) with
   `minFloor` ≤ floor ≤ `maxFloor`, the room's wetness band, and the
   slot's reserved tag if it has one; an untagged slot never takes a
@@ -2010,10 +2007,10 @@ locks design 7.8), of kind `arenaDevice`, one per boss (F5: two)
   from an authored `ArenaTemplate` Guise at one authored size per
   (Guise, floor band), inside these caps; generated arena fill is
   rejected; the stamp runs V9 (with `PhaseSocketsBoth`) before V17g
-  (boss rooms design 4.1). **Pending request (segments 11–12; BR and
-  ROOM confirm):** the stamp runs before terrain, with the arena node's
-  terrain slot spent as dummies (6.2.5; seeds and validation design
-  4.4). **M1 reading (told plainly):** Old Ragged's
+  (boss rooms design 4.1). **Confirmed 2026-12-09 (D-05)** (was a
+  request of segments 11–12): the stamp runs before terrain, with the
+  arena node's terrain slot spent as dummies (6.2.5; seeds and
+  validation design 4.4) **(agreed 2026-12-09, open decisions ruling 4)**. **M1 reading (told plainly):** Old Ragged's
   root-columns are template walls, not RT pieces, and count as its Tall
   clusters and line-of-sight Deny; RS 12's M1 terrain is Tall and Low
   pieces as blockers only, per 12 (change TR-31; cross-document
@@ -2793,7 +2790,7 @@ Segment 3 takes the knock-into *system*, not drop hazards.
 | 8 Events | Furnishing kinds by id. **Pending request (change EV-2; segment 8 asks; M2):** wall-mounted (RC1+) Alcove set pieces that can host the floor-1 Curiosity, first in the F1 host order; such a set piece takes the set-piece slot LP-11 prefers, never empties a leaf, never displaces a container 7c's cap needs and never sits on a walkable square; if none are offered, the F1 host falls to a free leaf side room, then none, logged; `F1CuriosityPresence` is reported to FL and segment 3 before F1 pool sizes freeze (events design 4.2, 14.2). **Taken up by the events design (segment 8, approved 2026-11-22; changes EV-n)** (cross-document comparison 2026-11-23, CC-93) | Events that name a Furnishing kind; Curiosity content and placement |
 | 9 Boss rooms | 6.11's caps, phase sockets and `PhaseSocketsBoth`. **Taken up by the boss rooms design (segment 9, approved 2026-11-22; changes BR-n)** (cross-document comparison 2026-11-23, CC-93) | Interiors, counterplay identity, each boss's one authored terrain move (arena templates and Guises, change BR-1; boss rooms design 4.1, 5) |
 | 10 Exploration and information | The previews and chips of 6.12; the "Needs a tall piece to hide" reason; glyphs. **Answered by the exploration and information design (segment 10, approved 2026-11-23; its 5, 9.2):** every 6.12 surface placed in its catalogue; `PreviewExactness` extended to the noise preview and Detour quote; the `CanSee` corner reading (XI-2; 6.2.1) | Overlays, chips and UI |
-| 11–12 Seeds and validation | The `terrain` stream and its draw counts, `terrainDigest`, V9 enumeration, `PreviewExactness`. **Answered by the seeds and validation design (segments 11–12, approved 2026-11-23; its 4.3, 5.2, 11, SV-3):** `terrain` registered under `attempt/{a}` as a `leaf-formula` row with `hzTagMax` reserved (6.2.5); `terrainDigest` as a GS5 stage digest; V9 phased in the consolidated suite (11.2); `PreviewExactness` with its V18t partner (11.3). **Pending request (BR and ROOM):** the stamp before terrain and the arena-node dummies (6.2.5) | The stream tree (its 4.3), release seed set (its 4.11), retry logging (`GenerationRetried`, `StageRetried`, `GenerationFallback`, `GenerationDefect`; its 5.7) |
+| 11–12 Seeds and validation | The `terrain` stream and its draw counts, `terrainDigest`, V9 enumeration, `PreviewExactness`. **Answered by the seeds and validation design (segments 11–12, approved 2026-11-23; its 4.3, 5.2, 11, SV-3):** `terrain` registered under `attempt/{a}` as a `leaf-formula` row with `hzTagMax` reserved (6.2.5); `terrainDigest` as a GS5 stage digest; V9 phased in the consolidated suite (11.2); `PreviewExactness` with its V18t partner (11.3). **Confirmed 2026-12-09 (D-05):** the stamp before terrain and the arena-node dummies (6.2.5) **(agreed 2026-12-09, open decisions ruling 4)** | The stream tree (its 4.3), release seed set (its 4.11), retry logging (`GenerationRetried`, `StageRetried`, `GenerationFallback`, `GenerationDefect`; its 5.7) |
 
 ---
 
@@ -2982,7 +2979,7 @@ The owed rows are the single list in 17; by owner:
 - **Dungeon generation segments 4–12:** every hook in 13 (segments
   4–9 taken up by their approved designs, 13; segments
   11–12's answered by the seeds and validation design 11, with its
-  pending stamp request in 6.2.5; cross-document comparison 2026-11-23,
+  stamp request in 6.2.5 confirmed by D-05, 2026-12-09 **(agreed 2026-12-09, open decisions ruling 4)**; cross-document comparison 2026-11-23,
   CC-93), including
   segment 4's catalogues, drops and vents, segment 5's DC ladder,
   segment 6's start sockets, and segment 9's arena interiors and

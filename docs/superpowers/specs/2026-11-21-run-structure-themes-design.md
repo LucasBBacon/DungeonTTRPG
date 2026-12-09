@@ -1769,8 +1769,11 @@ Every floor-1 theme meets all of these:
 - **(d)** 0 mindless types; no hard control; at most 1 hinderer, never
   in rooms 1–2; lurkers never in main-path rooms 0–2; ambushes only after
   room 2; no surprise at `mainPathIndex` 0–1 **(settled)**.
-- **(e)** Content tests: Scavengers fills at the floor-1 solo patrol
-  budget (7–8); `SeedHasTarget`; the cowable group before the boss.
+- **(e)** Content tests: `SeedHasTarget`; the cowable group before the
+  boss. From M2: Scavengers fills at the floor-1 solo patrol budget
+  (7–8). In M1 the floor-1 patrol is one Kennel Mastiff shifted to
+  level 0, and Scavengers returns in M2 with its types **(agreed
+  2026-12-09, open decisions ruling 7)**.
 - **(f) Distinct lesson axes (binding contrast rule):** Kennel teaches
   **morale and positioning**; Gaol teaches **doors, noise and keys**;
   Wake teaches **reading tells and the sleeping house** (Perception,
@@ -2011,7 +2014,10 @@ rare counts); otherwise 8.5 stands.
     **Lord's Gallery** Guise (dressing only), not a Rendition.
   - Escorts: Whelps and a Gaunt Hound (breakable).
 - **M1 subset:** Kennel Mastiff, Huntsman, Poacher and Old Ragged: the
-  approved "3 types plus 1 boss" **(settled, enemies 21)**. In M1 the
+  approved "3 types plus 1 boss" **(settled, enemies 21)**. Also the
+  Whelp (the minion; swarmer, `natural.bite`; Help from M2), outside
+  the 3-type count **(agreed 2026-12-09,
+  open decisions ruling 3)**. In M1 the
   Huntsman is the weapons M1 warhammer-and-shield soldier and the
   Poacher the M1 sling marksman, dressed as above (weapons 15.3, 15.4;
   armour 12.3, 13.6) (change RT-22; cross-document comparison 2026-11-23, CC-2).
@@ -3129,7 +3135,7 @@ Two Doors switch agreed, Q2)**
 
 | Wave | Content | Structure |
 |---|---|---|
-| **M1** | Kennel Wood subset: Kennel Mastiff (the settled Bleeding-claw brute), Huntsman (the M1 warhammer-and-shield soldier), Poacher (the M1 sling marksman), and Old Ragged (the approved M1 boss kit) (change RT-22; cross-document comparison 2026-11-23, CC-2). Terrain: Tall and Low pieces as blockers only, per room terrain design 12 M1 (change TR-31; cross-document comparison 2026-11-23, CC-86); Old Ragged's architectural root-columns are template walls that are not terrain pieces, the Den's line-of-sight blockers (change BR-1, told plainly; boss rooms design 4.1, 5.3) | One floor, with the floor-1 Forecourt Top-up and its F1 guard (9.4; `antechamberCatchUpApplied`; agreed 2026-11-24, roadmap D-03). Descending the floor-1 Downstair ends the run in victory (`route.floorCount` 1; 6.1; agreed 2026-11-24, roadmap D-08). The route pre-roll code ships returning the single theme, so determinism tests start early. The M1 art and kit carry into M2 |
+| **M1** | Kennel Wood subset: Kennel Mastiff (the settled Bleeding-claw brute), Huntsman (the M1 warhammer-and-shield soldier), Poacher (the M1 sling marksman), and Old Ragged (the approved M1 boss kit) (change RT-22; cross-document comparison 2026-11-23, CC-2); the Whelp (the minion; swarmer, `natural.bite`; Help from M2) **(agreed 2026-12-09, open decisions ruling 3)**. Terrain: Tall and Low pieces as blockers only, per room terrain design 12 M1 (change TR-31; cross-document comparison 2026-11-23, CC-86); Old Ragged's architectural root-columns are template walls that are not terrain pieces, the Den's line-of-sight blockers (change BR-1, told plainly; boss rooms design 4.1, 5.3) | One floor, with the floor-1 Forecourt Top-up and its F1 guard (9.4; `antechamberCatchUpApplied`; agreed 2026-11-24, roadmap D-03). Descending the floor-1 Downstair ends the run in victory (`route.floorCount` 1; 6.1; agreed 2026-11-24, roadmap D-08). The route pre-roll code ships returning the single theme, so determinism tests start early. The M1 art and kit carry into M2 |
 | **M2, first** | Build order: **the Heart and the Gut first** (they carry the companions "M2 first" floors 4–5 slice), then Kennel, Gaol, the Midwater themes, the Supper. The Wake only if gated in (8.2) | The floor-time slice (companions 7.4) runs on the Heart and the slowest floor-4 theme |
 | **M2** | 8 themes (8.1) **(agreed, Q4)** | Strata Draw; per-class `AntechamberCatchUpRate` (the Top-up itself moves to M1; agreed 2026-11-24, roadmap D-03); cards and dream track; Souvenirs; the RT-7 lever form (only in lever order); V1–V7; ThemeParity, ClassThemeSpread, FloorTimeByTheme, LevelAtDoorByFloor; readability gates; **Two Doors and the Last Hollow choice built, switched on only if their gates pass (agreed, Q2)** |
 | **M2 prerequisites owed by other owners, before rosters freeze** | RT-3 (enemies 10.5 steps 1 and 6), RT-4, RT-6, RT-7, RT-8 (enemies 16), the RT-9 rows in enemies 17.5 and 20.1, RT-17's enemies rows (enemies owner); RT-8 (classes 7.3: classes owner; companions 7.1 and 7.11: companions owner); RT-9's Herald 7.16 sentence (Herald owner); RT-13, RT-14, RT-16 (conditions owner); RT-12 and the DH 19.3 row of RT-10 (DH owner); RT-20 (trinkets owner). **Applied by their owners:** every row listed here except RT-14 and RT-16, which stay pending rulings (cross-document comparison 2026-11-23, CC-87) | — |

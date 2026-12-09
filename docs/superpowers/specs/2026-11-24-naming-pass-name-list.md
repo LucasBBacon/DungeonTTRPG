@@ -5,7 +5,7 @@ Status: Approved, 2026-11-24 (with the design; approved by the client as a whole
 Companion to `2026-11-24-naming-pass-design.md` (its Appendix B, kept in its own file for size). The client answered the design's six questions on 2026-11-24, each with the recommended option A **(agreed, Q1–Q6; design 0.2, 14.1)**; every outcome marked "(client)" below is that answer or follows it. **After the design check (2026-11-24), the matcher was re-run sense-aware** (lead's call, after the check; design 14.4; confirmed by the client on 2026-11-24, with the design): each " / " or comma part of a grouped entry, and each parenthetical sense (affix, kit, item family, hub station, property, check grade, boss action), is matched against the row of section 5 that names that sense in that source document, against the internal families of 4.8, against W-DREAM-1 (4.7) and against the waivers of 9.3. 127 outcomes were corrected (the entries the check listed among them), every waiver outcome now names its waiver id, every W-DREAM-1 entry reads "final under W-DREAM-1 (a)" or "(b)", and outcomes marked "(after the check)" carry the lead's calls of design 14.4, confirmed by the client on 2026-11-24. A script check now holds: no entry whose harvested sense matches a renamed sense in 5 reads "final as written".
 
 
-All 2,893 harvested entries, by source document, in the harvest's order: **name · category · harvest status · naming-pass outcome**. Outcomes: "final as written" (the name becomes final unchanged); "renamed" or "renamed in part" (each renamed part named); "final under W-DREAM-1 (a)/(b)" or "kept with a recorded waiver (W-n)"; "internal only, never printed"; "retired", "deleted" or "held". A line (a sentence, not a name) is final under T4 and is not a W-DREAM-1 entry. The design's counts in 8.2 are computed from this file. **Section 5 governs any difference**; a difference found later is corrected here, not read past.
+All 2,893 harvested entries and one row added by ruling (Receive, 2026-12-09), by source document, in the harvest's order: **name · category · harvest status · naming-pass outcome**. Outcomes: "final as written" (the name becomes final unchanged); "renamed" or "renamed in part" (each renamed part named); "final under W-DREAM-1 (a)/(b)" or "kept with a recorded waiver (W-n)"; "internal only, never printed"; "retired", "deleted" or "held". A line (a sentence, not a name) is final under T4 and is not a W-DREAM-1 entry. The design's counts in 8.2 are computed from this file. **Section 5 governs any difference**; a difference found later is corrected here, not read past.
 
 #### B.1 dungeon-rpg (33)
 
@@ -628,7 +628,7 @@ All 2,893 harvested entries, by source document, in the harvest's order: **name 
 - Vestments (Composed) / Serene · item family · unclear · **final as written**
 - Turning, Cushioned, Lined, Steadfast, Windcloak, Punch Buckler, Lookout Rim, Turn the Blow, Vigilant, Watchful, Quiver · weapon or armour property · unclear · **final as written**
 
-#### B.8 weapons (173)
+#### B.8 weapons (174)
 
 - Verb (weapon verb) · system term · approved-final · **final as written**
 - Verb signature · system term · approved-final · **final as written**
@@ -803,6 +803,7 @@ All 2,893 harvested entries, by source document, in the harvest's order: **name 
 - throwing knives / darts / throwing hammer (dagger skins) · item · unclear · **final as written**
 - Scimitar, cutlass, falchion, gladius, estoc, partisan, bo staff, khopesh, hookblade, katana, arming sword, bastard sword, zweihander, claymore, harpoon, morningstar · item · unclear · **final as written**
 - Soldier / Brute / Artillery / Minion / Skirmisher / Leader / raider / duellist / cultist minion / pike soldier / claw brute · enemy type · unclear · **renamed in part: Artillery → Marksman (client); Minion as a role → Swarmer, Minion stays the rank (client); the rest final as written**
+- Receive · verb or action · approved-final · **final as written** (agreed 2026-12-09, open questions ruling 2)
 
 #### B.9 consumables (60)
 

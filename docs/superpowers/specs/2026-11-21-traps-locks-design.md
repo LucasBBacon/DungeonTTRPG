@@ -2077,6 +2077,8 @@ change LE-10; M2).
 
 ### 6.19 Floor 1 (lead's call; change TL-19)
 
+M1 places no trap on floor 1; this section applies from M2 **(agreed 2026-12-09, open decisions ruling 5)**.
+
 - 1–2 traps, including the **lesson trap**: the first trap on the main
   path, `alwaysKnown`, labelled, noise only (Gaol keyring tripwire, Kennel
   tin-can tripwire, Wake creaking board). The lesson trap is excluded
@@ -2128,6 +2130,9 @@ change LE-10; M2).
 | Keybearer | ≤ 1 (the Gaol's guaranteed; Kennel and Wake may place theirs) | ≤ 1 | ≤ 1 |
 | Boxed lurker (M3) | 0 | ≤ 1 (Archive) | ≤ 1 (Gut) |
 | Dare-or-Wager (M3) | 0 | ≤ 1 | ≤ 1 |
+
+The F1 counts are M2. In M1, floor 1 places no trap and one lock, the
+Kennel pen gate (12) **(agreed 2026-12-09, open decisions ruling 5)**.
 
 Lock counts are read with one quota card per floor: at most one locked
 or trapped socket holds a notable (6.17; loot economy design 6.4 item 9;
@@ -2275,6 +2280,13 @@ distance and guard, and the boxed-lurker budget.
      checks
      TP2, TP8's hearing clause, TP10, `KeyReachable` and the Wager
      distance and guard.
+  - **Draw blocks (D-10):** `traps` and `trapsResolve` use
+    fixed-per-data formulas. Each socket has a fixed draw block that
+    covers every draw kind listed above, the M2 and M3 kinds included,
+    as dummies or as their own keyed sub-blocks. The formulas do not
+    depend on what M1 places. The lead writes them before M1-30.
+    `trapsResolve`'s count is fixed now and validated end to end after
+    M1-31 (**lead's call**) **(agreed 2026-12-09, open decisions ruling 6)**.
   - **Failure actions, per rule:** TP2: segment 6 re-places that group
     draw-free (encounter placement design 6.13; change EP-25), else the
     trap is dropped. TP8: the trap is dropped. TP10: the lock
@@ -2445,7 +2457,7 @@ and device bodies, listed per theme below as "Reserved".
 | Theme (floors) | Traps | Locks and keys | Boxed lurker | Wager room |
 |---|---|---|---|---|
 | Gaol (F1) | keyring tripwire (lesson), Appeals trapdoor, Clock-Weight (off-path on F1), Confession Box, portcullis (damage only) | Plain cell padlocks (M1), 1 Crier, Jailer's keyring, Hour lock (M3) | — | — (F1) |
-| Kennel (F1; M1 subset) | Wire Loop (M1 record), tin-can tripwire (lesson), Gin Jaw; Scent Sack, Deadfall (M3) | Plain pen padlock (M1), Huntsman's chest (Keyed) | — | — |
+| Kennel (F1; M1 subset) | Wire Loop, tin-can tripwire (lesson), Gin Jaw (all M2: M1 places no trap); Scent Sack, Deadfall (M3) | Plain locked pen gate (M1; Force, the third try opens), Huntsman's chest (Keyed, M2) **(agreed 2026-12-09, open decisions ruling 5)** | — | — |
 | Wake (F1, conditional) | creaking board (lesson), Closing Coffin, Crepe Veil (rune), Gramophone, Lid Rack | Plain, the Will-Box (Keyed), Viewing Door (Tattle, after room 2), Hour lock (M3) | — | — |
 | Choir (F2–3) | Sluice, Drowning Grate, Belfry Wire, Responsory (rune), Drowned Chandelier (set piece) | Plain, Barb, Vestry door (Keyed), Hymn Riddle lock (M3) | — | the Loft of Responses |
 | Archive (F2–3) | Shelf-Pull, Ink-Pot Plate, Paper-Cut Tray, Whispering Catalogue; Shush Glyph (M3) | Plain, Crier, web seal (fire), Closed-Stack cage (Keyed), Index Riddle lock (M3) | Margin-Crawler drawer | the Chained Shelves |
@@ -2524,6 +2536,8 @@ Dazed.
   - **M1 known-armed DH-32 record**, if D-06 keeps it: shipped in M1
     without its Grappled effect; the grab and its end at combat start
     arrive in M2 **(agreed 2026-11-27, roadmap D-19; M1-10 rulings 3.1)**.
+    Lapses for M1: D-06 places no trap; the Wire Loop ships in M2 with
+    the floor-1 package **(agreed 2026-12-09, open decisions ruling 5)**.
 - **Tin-can tripwire** (wire; lesson trap; re-told from RS 8.4's "horn
   tripwire", **lead's call, after the check**; TL-43):
   - Tell: a string of tin cans on a branch above head height.
@@ -2541,8 +2555,10 @@ Dazed.
   - **Scent Sack:** `scent` trigger, noise 8 heard by hound families
     only.
   - **Deadfall:** device; leaves a Low cover log; F2+ grammar only.
-- **Locks:** pen padlock (Plain, M1); the Huntsman's lodge chest (Keyed;
-  the Keybearer is the Huntsman).
+- **Locks:** the pen gate's padlock (a Plain Locked Portal, M1); the
+  pen box is an unlocked Plain container in M1; the Huntsman's lodge
+  chest (Keyed, M2; the Keybearer is the Huntsman) **(agreed
+  2026-12-09, open decisions ruling 5)**.
 - **Reserved:** bent saplings, tin cans on string, staking chains.
 
 ### 7.4 The Endless Wake (F1; with the Wake's wave)
@@ -3205,7 +3221,10 @@ after the check)**
   the TL owner publishes the `traps` and `trapsResolve` draw-count
   formulas (count class `fixed-per-data`) before the M1 goldens.
   Fallback: TL's own padded maxima declared as caps, with the
-  DrawLedger checking counter = cap.
+  DrawLedger checking counter = cap. **Closed by D-10:** the lead
+  writes the per-socket draw blocks (6.22); this owner may supply its
+  own by the start of M1-30, and silence by then counts as a refusal
+  **(agreed 2026-12-09, open decisions ruling 6)**.
 - `checks`: object checks keyed by `(floorSeed, objectId, checkKind,
   attemptIndex, die)`, no unit, with `attemptIndex` defined per kind in
   6.22; out-of-combat trap and lock saves keyed by `(floorSeed,
@@ -3332,8 +3351,8 @@ catalogue.
 
 | Wave | Contents |
 |---|---|
-| **M1** | Check charter; ladder; `traps`, `trapsResolve` and `checks` streams; Margin rule for locks; Take time for locks; Plain Locked Portals with retryable force (no Splinter on F1); TrapRecord skeleton with DH-32 ids and `detectionAtFire`; optionally the Kennel tin-can tripwire lesson trap, and optionally the Wire Loop as the M1 known-armed DH-32 record off the main path (each known, armed; a hazard for pathing and previews under TL-19); if D-06 keeps the Wire Loop, it ships in M1 as a known, armed DH-32 record and pathing hazard without its Grappled effect **(agreed 2026-11-27, roadmap D-19; M1-10 rulings 3.1)**; any damaging F1 trap needs D-06, D-22 and D-23 decided together, and under this row M1 ships none **(lead's call, confirmed by the client 2026-11-28; M1-11 rulings 8 item 3)**; V11 skeleton (`LockNeverCritical`, `HeNoLock`, `KeyReachable`). The solo Vanguard forces; nothing is gated |
-| **M2** | Detection (trap sense with proficiency, Hunch −5, Probe stop, count line, Medicine, Arcana); Warned or floored (Q1); Margin rule for traps; Take time for traps; Bear it; universal hand-trigger, Trigger Shot (with the improvised throw if TL-42 is accepted), handles, Pole it, pressure slabs, re-arm; K1/K2 knowledge with Once Bitten and the first-spring rule; caps and bounds; floor-1 package; density and placement; Crier, Barb and Tattle locks; Splinter from F2; Keybearers; Lockside Listen; Wax Key, with the vendor stock when no Mechanics member (Q3); containers; alarm limits; trapdoor Voids in V10-proven Void rooms of themes with a Void skin (Choir, Archive); paper burns; High-Striker; door close verb; the catalogue for the M2 themes; clock allowance; RT-16 ruling; reports (Trapwright reports included) |
+| **M1** | Check charter; ladder; `traps`, `trapsResolve` and `checks` streams; Margin rule for locks; Take time for locks; Plain Locked Portals with retryable force (no Splinter on F1); TrapRecord skeleton with DH-32 ids and `detectionAtFire`; no trap placed on floor 1; one Plain Locked Portal, the Kennel pen gate (F1 Middling 12, Force 14, retryable, the third try opens), on optional content, off the Forecourt and the arena path; no key **(agreed 2026-12-09, open decisions ruling 5)**; any damaging F1 trap needs D-06, D-22 and D-23 decided together, and under this row M1 ships none **(lead's call, confirmed by the client 2026-11-28; M1-11 rulings 8 item 3)**; V11 skeleton (`LockNeverCritical`, `HeNoLock`, `KeyReachable`). The solo Vanguard forces; nothing is gated |
+| **M2** | The Kennel tin-can tripwire lesson trap and the Wire Loop, with the floor-1 package **(agreed 2026-12-09, open decisions ruling 5)**; Detection (trap sense with proficiency, Hunch −5, Probe stop, count line, Medicine, Arcana); Warned or floored (Q1); Margin rule for traps; Take time for traps; Bear it; universal hand-trigger, Trigger Shot (with the improvised throw if TL-42 is accepted), handles, Pole it, pressure slabs, re-arm; K1/K2 knowledge with Once Bitten and the first-spring rule; caps and bounds; floor-1 package; density and placement; Crier, Barb and Tattle locks; Splinter from F2; Keybearers; Lockside Listen; Wax Key, with the vendor stock when no Mechanics member (Q3); containers; alarm limits; trapdoor Voids in V10-proven Void rooms of themes with a Void skin (Choir, Archive); paper burns; High-Striker; door close verb; the catalogue for the M2 themes; clock allowance; RT-16 ruling; reports (Trapwright reports included) |
 | **M3** | Boxed lurker (Q2: Archive and Gut); Wager rooms; Runed and Hour locks; Unbolting; Riddle locks; Fed sphincter; Ticket lock; locked and trapped Hairline; readings; Swollen door; relocation traps and the Mirror Glyph (with the ability model's teleport rule); scent and room triggers; debris leave-behinds; portcullis Bar (if adopted); Oil the Works; per-group belief and witness secrecy; **the Trapwright** with its density gate; Drop-bar if the client agrees |
 | **M4** | Inverted Cathedral traps |
 | **Later** | Monster trap use; chained springs; summon and wanderer knowledge; party-placed traps (Sapper); party relock (only after a safe-rest ruling); boxed lurkers for themes that gain a lurker (Q2) |
@@ -3903,7 +3922,9 @@ later design triggers them:
 - **If the TL owner does not publish the `traps` and `trapsResolve`
   formulas (seeds and validation design 14.2; M1):** TL's own padded
   maxima are declared as caps, and the DrawLedger checks counter = cap
-  (11.2).
+  (11.2). **Closed by D-10:** the lead writes the per-socket draw
+  blocks (6.22) instead, since TL has declared no padded maxima
+  **(agreed 2026-12-09, open decisions ruling 6)**.
 - **If the TL owner refuses the `arenaDevice` reading (boss rooms design
   4.7.1, 14.2; BR-16; M2):** arena Devices are authored as segment-9
   pieces with their own preview record, same rules (6.20, TL-40).
@@ -3982,7 +4003,7 @@ later design triggers them:
 | KK22 | Portcullis Bar against RS | Damage-only in M2 |
 | KK23 | DEP-S1 parity reruns; "places traps" | M3 gate item; rejected |
 | KK24 | M3 dependencies leaking | Hour, scent, relocation are M3 only |
-| KK25 | M1 lesson trap as a hazard | Stated in the M1 row |
+| KK25 | M1 lesson trap as a hazard | M2, with the floor-1 package (D-06) **(agreed 2026-12-09, open decisions ruling 5)** |
 
 ### A.4 Judges' grafts and toy fixes
 

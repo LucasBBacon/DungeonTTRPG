@@ -6958,6 +6958,16 @@
       "outcomeKind": "renamed"
     },
     {
+      "id": "weapons:173",
+      "doc": "weapons",
+      "name": "Receive",
+      "category": "verb or action",
+      "status": "approved-final",
+      "outcome": "final as written",
+      "outcomeKind": "final",
+      "note": "(agreed 2026-12-09, open questions ruling 2)"
+    },
+    {
       "id": "consumables:0",
       "doc": "consumables",
       "name": "Reprieve Phial",

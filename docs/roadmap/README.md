@@ -153,18 +153,18 @@ here.
 | ID | Blocks | Question | Source |
 |---|---|---|---|
 | ~~D-01~~ | ~~M1-01~~ | **Resolved 2026-11-24 (client):** MAIN 6.1 amended to name `dungeon-ttrpg/`; `content/` and `src/Sim` are created by M1-01. See the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings-design.md) 1. | MAIN 6.1 |
-| D-02 | M1-09, M1-19 | SRD 5.2.1 check of class wording (Patch Up, Onslaught, Extra Attack, Shove, crit wording) before any class record is written. A required check, not a choice; recorded here so it is not skipped. | CL front matter; VG 18; DH header |
+| D-02 | M1-19 | SRD 5.2.1 check of class wording (Patch Up, Onslaught, Extra Attack, Shove, crit wording) before any class record is written. A required check, not a choice; recorded here so it is not skipped. **Confirmed 2026-12-09 (client, open questions ruling 15):** a required task, a Done-when box of M1-19. The crit-wording half was done for M1-09 on 2026-11-27 (M1-09 plan). See the [open questions rulings record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.14. | CL front matter; VG 18; DH header |
 | ~~D-03~~ | ~~M1-21~~ | **Resolved 2026-11-24:** the floor-1 Forecourt Top-up (RS 9.4, RT-8) and its F1 guard (BR-3) move from M2 to M1, with level scaling; every M1 hero meets Old Ragged at level 3. No numbers change. Built in M1-21 (rule) and M1-35 (trigger and guard). See the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings-design.md) 2. | RS 9.4; BR 4.2.1; DH 21.1; VG-24 |
-| D-04 | M1-22, M1-31 | Base type of the M1 generic minion (EP names only "the ENM 21 minion template"). | EP 7.3; ENM 9.5 |
-| D-05 | M1-27 | Arena stamp position: GS4 (before terrain) needs BR and ROOM to confirm; otherwise adopt the fallback (stamp after GS6). Changes floor-1 terrain draws, so it must be fixed before goldens. | SV-9; CC-68 |
-| D-06 | M1-30 | Floor-1 traps, locks and keys in the slice. TL staging calls traps optional, but TL 6.20 gives floor 1 one or two traps and locks, and DH-32 needs trap ids. Does M1 ship the lesson trap, and any key? Two further questions from the M1-10 rulings ([record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 7 item 3): (i) are known traps pathing hazards in M1, or only from M2 (TL 12 against CO 11.3 and TL 14)? (ii) how does a known lesson trap spring in M1, when every way to spring a known trap is M2 (TL 0.3 row 9) yet M1-30's goal names lesson traps? From the M1-11 rulings ([record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1.1 and 2.2): a damaging F1 trap needs D-22 and D-23 beside D-06 (co-gates); TL 12's M1 traps deal none (**lead's call**). | TL 6.20, 12; DH-32 |
-| D-07 | M1-31 | M1 patrol composition (the Kennel patrol uses M2 types) and plain start shapes for the lair and first fight (the designs use M2-only Revel and activities). | EP 6.17, 7.3, 12 |
+| ~~D-04~~ | ~~M1-22, M1-31~~ | **Resolved 2026-12-09 (client): the Kennel Whelp** (hound family, swarmer, `natural.bite` d4, AC 13, native level 1, shift −1 to +1); one attack in M1, Help in M2. See the [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.3. Was: base type of the M1 generic minion (EP names only "the ENM 21 minion template"). | EP 7.3; ENM 9.5 |
+| ~~D-05~~ | ~~M1-27~~ | **Resolved 2026-12-09 (client): GS4**, draw-free, before terrain; the arena is not a fight-room slot; the M1 Den has a fixed Mirror. See the [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.4. Was: arena stamp position: GS4 (before terrain) needs BR and ROOM to confirm; otherwise adopt the fallback (stamp after GS6). The choice changes stage placement and digests; draw counts are fixed. It must be fixed before goldens. | SV-9; CC-68 |
+| ~~D-06~~ | ~~M1-30~~ | **Resolved 2026-12-09 (client):** no trap placed on floor 1; one plain locked pen gate (Force; the third try opens) on optional content; no key; the pen box unlocked; Keybearers to M2. TL 6.20 is M2. See the [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.5. Was: floor-1 traps, locks and keys in the slice. TL staging calls traps optional, but TL 6.20 gives floor 1 one or two traps and locks, and DH-32 needs trap ids. Does M1 ship the lesson trap, and any key? Two further questions from the M1-10 rulings ([record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 7 item 3): (i) are known traps pathing hazards in M1, or only from M2 (TL 12 against CO 11.3 and TL 14)? (ii) how does a known lesson trap spring in M1, when every way to spring a known trap is M2 (TL 0.3 row 9) yet M1-30's goal names lesson traps? From the M1-11 rulings ([record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1.1 and 2.2): a damaging F1 trap needs D-22 and D-23 beside D-06 (co-gates); TL 12's M1 traps deal none (**lead's call**). | TL 6.20, 12; DH-32 |
+| ~~D-07~~ | ~~M1-31~~ | **Resolved 2026-12-09 (client):** a lone Mastiff Picket at −1 in Patrol File; the first fight Posted; start shape = formation; the lair a Dormant Pack on its Crescent in a Dormant pose. See the [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.7. Was: M1 patrol composition (the Kennel patrol uses M2 types) and plain start shapes for the lair and first fight (the designs use M2-only Revel and activities). | EP 6.17, 7.3, 12 |
 | ~~D-08~~ | ~~M1-33~~ | **Resolved 2026-11-24:** no boss reward card in M1 (kind, field, ledger line and stream reserved and inert); coin drops as approved with no sink; LE-14 is one floor-commit routine (WO1 in M1, WO5 in M2); taking the floor-1 stairs runs the full warning and Scrap and is victory (`route.floorCount` = 1). See the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings-design.md) 3. | LE 6.3, 6.10, 11; LP 4.1; ITEMS 9, 20; SV 4.8.3 |
 | ~~D-09~~ | ~~M1-13~~ | **Resolved 2026-12-03:** a collision deals a flat 2 bludgeoning in M1, with no roll. 2/3/3 by pusher level is the base band for non-verb pushes (ROOM 3.4/11.1, VG 10.1), not the Wrecker's; it arrives in M2 with its L5+ boundaries. Built in M1-13b. | VG 11; CO 10.1 |
-| D-10 | M1-30, M1-33, M1-39 | Owner deliverables before M1 goldens: HZ `hzTagMax`; TL `traps` and `trapsResolve` draw formulas; LP V15 M1 rows; phial pre-roll 3 draws confirmed; IR filter-first; DH reshuffle; SV-5 and SV-8 applied. Each has a fallback in SV 14.2 except as noted there. | SV 4.5, 7, 14.2 |
-| D-11 | M1-34 | Which Afterimage states (Fresh, Persisting, Old, Short) are "basic" in M1. | XI 4.2 |
+| ~~D-10~~ | ~~M1-30, M1-33, M1-39~~ | **Resolved 2026-12-09 (client):** closed now with generous reserves; owners have until the start of M1-30 (HZ, TL) and M1-33 (LP), and silence counts as a refusal; `hzTagMax` = `maxFightSlots` + 1 (the +1 is padding, not the arena). See the [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.6. Was: owner deliverables before M1 goldens: HZ `hzTagMax`; TL `traps` and `trapsResolve` draw formulas; LP V15 M1 rows; phial pre-roll 3 draws confirmed; IR filter-first; DH reshuffle; SV-5 and SV-8 applied. Each has a fallback in SV 14.2 except as noted there. | SV 4.5, 7, 14.2 |
+| ~~D-11~~ | ~~M1-34~~ | **Resolved 2026-12-09 (client):** three looks in M1 (Fresh, Persisting, Short); Core derives all four states from raw facts; Old drawn as Persisting with age in hover. The patrol (D-07) is live; the Keybearer pip (D-06) is M2. See the [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.9. Was: which Afterimage states (Fresh, Persisting, Old, Short) are "basic" in M1. | XI 4.2 |
 | ~~D-12~~ | ~~M1-04~~ | **Resolved 2026-11-28 (client):** content record ids are `[a-z0-9_.:-]`; stream and domain labels (code constants passed to `LabelId`) may also use capitals, `[A-Za-z0-9_.:-]`, so every SV 4.1 vector stays valid. Recorded in SV 4.1 K-rule 3. | SV 4.1 K-rule 3, 4.3 |
-| D-13 | M1-33 | The `lineRoll:{source}` source kinds (IR) and the `loot/floor` boss-channel block label (LE) are not named; M1-05 registers neither. | SV 4.3; IR; LE |
+| ~~D-13~~ | ~~M1-33~~ | **Resolved 2026-12-09 (client):** five inert `lineRoll` rows in M1-33, the full source list written down; the boss channel draw-free, with no label and no row; the bossCard entry reading goes to the IR owner before M2. See the [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.8. Was: the `lineRoll:{source}` source kinds (IR) and the `loot/floor` boss-channel block label (LE) are not named; M1-05 registers neither. | SV 4.3; IR; LE |
 | D-14 | M2-23 | V19s `CoreNoProfileRef` (SV 4.6): an analyzer rule that Core cannot reference Profile types. M1-06 builds no rule because no Profile type exists yet; the step that introduces the profile adds it. | SV 4.6, 5.2 V19s |
 | ~~D-15~~ | ~~M1-07~~ | **Resolved 2026-11-28 (client):** advantage netting follows the 5E rule: any number of advantage sources give advantage, any number of disadvantage sources give disadvantage, and one of each cancels to a normal roll, whatever the counts. Weapons 7.5 ("net them (one cancels one)") is amended to fold them as conditions 6.7 does, and Overlap and Vex read the folded mode. Recorded in [`docs/effects-vocabulary.md`](../effects-vocabulary.md). | CO 6.7; W 7.5 |
 | ~~D-16~~ | ~~M1-14~~ | **Resolved 2026-12-04 (owner): neither.** Rally has no roll and needs no training; it applies the `rally` cure directly. A party unit may Rally itself, and the limit is once per unit per fight (the CO and AB wording changes from "once per ally" to "once per unit"). Built in M1-14a (`act.rally`); see the [M1-14a notes](#m1-14a-notes-for-owners). | SM 7.1; CO 18.1; AB |
@@ -176,10 +176,11 @@ here.
 | ~~D-22~~ | ~~The first content with a half-on-success save~~ | **Resolved 2026-11-28 (client): halve each part before the ladder (DH 20.3 step 2), round down, minimum of 1; effects failure only unless marked; riders kept (AB 9.2).** The ruling covers traps, locks, hazards, Keg `reflexHalf` (ROOM 11.1) and death bursts, not only abilities. M1-11 refuses `half` at load until the D-22 step; built by M2-03 with D-23 as one refactor (**lead's call**). See the [rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1. | AB 14.1; DH 20.3 |
 | ~~D-23~~ | ~~M1-35~~ | **Resolved 2026-11-28 (client): M1 keeps `NotInCombat`; from the D-23 wave, the keyed `checks` set `h:roll` (SV 4.3).** Drawing `combat` out of combat would break V19t `ExplorationCombatIsolation` (SV 1002), so M1-11's `NotInCombat` refusal stays and flat-damage abilities still work (M1-11 plan call 5). The ruling also covers trap damage dice, rider saves, concentration checks and item-use checks. M1-35 is unblocked (its Depends-on never listed D-23). See the [rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2. | SV 4.3, V19t; AB 6.8; DH 10.4 |
 | ~~D-24~~ | ~~M1-14b~~ | **Resolved 2026-12-04 (owner; was M1-13a owner question O4): while its source is in sight, a Frightened mover provokes no opportunity attack from anyone.** O4 asked whether Frightened's "no opportunity attacks" means the Frightened unit makes none; the ruling is the exemption above. Built in M1-14b with opportunity attacks (`Conditions.FearExempt`, read by `Queries.Provokers`); see the [M1-14b notes](#m1-14b-notes-for-owners). | CO 18.1; W 8 |
-| D-25 | M1-33 | No step builds the party's flee. M1-33 delivers flee piles and ITEMS 7.1 sends claimed items to the flee pile when the party flees, but M1 has no flee command (`CombatEndReason` has only `Win`). Which step builds flee, and does M1 ship it? Until then the claimed→pile row of ITEMS 18.1 and the flee clause of ITEMS 19.2 are unbuilt (raised by M1-15b; see the [M1-15b notes](#m1-15b-notes-for-owners)). | ITEMS 7.1, 9, 18.1, 19.2 |
+| ~~D-25~~ | ~~M1-33~~ | **Resolved 2026-12-09 (client): M1 ships no party flee (solo run: win or die); the flee rows wait for [M2-25](m2-full-run.md#m2-25-party-flee).** See the [open questions rulings record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.12. Was: no step builds the party's flee. M1-33 delivers flee piles and ITEMS 7.1 sends claimed items to the flee pile when the party flees, but M1 has no flee command (`CombatEndReason` has only `Win`). Which step builds flee, and does M1 ship it? Until then the claimed→pile row of ITEMS 18.1 and the flee clause of ITEMS 19.2 are unbuilt (raised by M1-15b; see the [M1-15b notes](#m1-15b-notes-for-owners)). | ITEMS 7.1, 9, 18.1, 19.2 |
 | ~~D-26~~ | ~~M1-16~~ | **Resolved 2026-12-05 (M1-16a):** weapon SRD 5.2.1 check before any weapon or verb record (W header, 19): checked, owner rulings 5–7, recorded in W 19.1. See the [M1-16a notes](#m1-16a-notes-for-owners). | W header, 19 |
-| D-27 | M1-37, M1-39 (the SRD 5.1 half of the credits) | The SRD 5.1 attribution for rarity names (W 19, W-14): add it beside the 5.2.1 statement, or not, given SRD 5.2.1's request that no other attribution to Wizards be added? M1-16a ships only the 5.2.1 statement in `CREDITS.md` (owner ruling 11 of 2026-12-05; M1-16a plan call 9), and `CreditsTests.The_credits_add_no_other_Wizards_attribution` pins that state until the owner rules. | W 19, W-14; ITEMS 12.5; MAIN 2 |
-| D-28 | W 21.1 rules 10 and 11 on real records; the property halves of rules 3 and 12 | The property-engine step: no roadmap step builds the M1 property records (Thunderous, Forestroke, Quickdraw, Parrying, Lunging, Kiter's Step, Ricochet, Long Haft, Far-flight, Converted, Edge, the M1 verb signatures). W 21.1 rules 10 and 11, rule 3's property-raised reach and rule 12's property type choice wait for it; M1-16a builds `WeaponPropertyRules.Rule10` and `Rule11` on fixtures. Which step owns it? (M1-16a critique B7.) | W 18, 21.1 |
+| ~~D-27~~ | ~~M1-37, M1-39 (the SRD 5.1 half of the credits)~~ | **Resolved 2026-12-09 (client): no SRD 5.1 statement.** All six rarity names (Common, Uncommon, Rare, Very Rare, Legendary, Artifact) appear in SRD 5.2.1 ('Magic Item Rarities and Values', pp. 205-206), which asks that no other attribution to Wizards be added. See the [open questions rulings record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.13. Was: the SRD 5.1 attribution for rarity names (W 19, W-14): add it beside the 5.2.1 statement, or not, given SRD 5.2.1's request that no other attribution to Wizards be added? M1-16a ships only the 5.2.1 statement in `CREDITS.md` (owner ruling 11 of 2026-12-05; M1-16a plan call 9), and `CreditsTests.The_credits_add_no_other_Wizards_attribution` pins that state until the owner rules. | W 19, W-14; ITEMS 12.5; MAIN 2 |
+| ~~D-28~~ | ~~W 21.1 rules 10 and 11 on real records; the property halves of rules 3 and 12~~ | **Resolved 2026-12-09 (client): a new step, [M1-16e Weapon property engine](m1-vertical-slice.md#m1-16e-weapon-property-engine), after M1-16d and before M1-22.** See the [open questions rulings record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.11. Was: the property-engine step: no roadmap step builds the M1 property records (Thunderous, Forestroke, Quickdraw, Parrying, Lunging, Kiter's Step, Ricochet, Long Haft, Far-flight, Converted, Edge, the M1 verb signatures). W 21.1 rules 10 and 11, rule 3's property-raised reach and rule 12's property type choice wait for it; M1-16a builds `WeaponPropertyRules.Rule10` and `Rule11` on fixtures. Which step owns it? (M1-16a critique B7.) | W 18, 21.1 |
+| ~~D-29~~ | ~~M1-22, M1-31~~ | **Resolved 2026-12-09 (client): level shift (ENM 7.3) comes into M1**, with its tint and arrow cue; the AC band check applies. Was: one record has one level in M1, so the patrol and the lair cannot both be Mastiffs (raised by the open decisions cross-check). See the [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.2. | ENM 5.1, 7.3; AR 12.3 |
 | D-30 | M3-06 | How many class and aspect unlocks ship in M3. | CL 9.4 |
 | D-40 | M4-02 | Multiclass model: (a) level split or (b) cross-training card. | CL 7.7 |
 
@@ -669,8 +670,8 @@ plan call N)**.
   (weapon sets, armour, belt, pack, claimed) to `ground`; flagged for the ITEMS owner.
 - Ruling 4: a mid-fight pickup puts only weapons in the spare set (the literal ITEMS 7.1). Shields, foci, armour,
   non-beltable consumables and anything else are claimed. **Contradiction for the AB and ENM owners:** AB 7.2
-  (AB:496) and ENM 15.8 (ENM:2991) send any pickup to "an empty spare set". ITEMS owns the row; ITEMS 7.1 records the
-  contradiction.
+  (AB:496) and ENM 15.8 (ENM:2993-2994) send any pickup to "an empty spare set". ITEMS owns the row; ITEMS 7.1 records the
+  contradiction. **Confirmed 2026-12-09 (open decisions ruling 1):** AB 7.2, ENM 15.8, I-8 and W 3.1 corrected.
 - Ruling 5: pickup and Retrieve top up matching belt stacks (ITEMS 6.2, 7.1), with new in-combat merge rows in ITEMS
   18.1. A partial Retrieve still costs the action; a Retrieve that would move no dose is refused `BeltFull`.
 - Ruling 6: Retrieve out of combat is free. `RetrieveCommand(Item, ItemPlace To)` names its destination as
@@ -724,7 +725,7 @@ plan call N)**.
   `ItemMoved`.
 - **Pickup** (plan call 6): `PickUpCommand(Unit, Item)`, in combat only, for party units only (ENM:2901). Refusals, in
   order and at no cost: `UnknownItem`, `UnknownUnit`, `NotInCombat` (ITEMS 7.1's "n/a" out of combat), `NotYourTurn`,
-  `InvalidTarget` (not a party unit, the item is not on the ground, or it is a key: keys are M1-30's and D-06's),
+  `InvalidTarget` (not a party unit, the item is not on the ground, or it is a key: keys are M2-14's (D-06)),
   `NotAdjacent` (Chebyshev distance over 1, with no line-of-sight test) and `NoFreeInteraction`. Cost: the turn's free
   interaction. It never refuses for room or requirements (ITEMS 7.1, 12.9). Destination, automatic: a beltable item
   first fills the unit's matching belt stacks (lowest index, then id; `ItemMerged`), then any remainder takes the
@@ -742,16 +743,21 @@ plan call N)**.
   contrast, refuses `OverCapacity` outright on an over-capacity belt. Unreachable in M1, where belt capacity is fixed
   (`min(beltSlots, beltSlotsMax)`, belt grants are M2's). Should pickup refuse to merge too? The cost of "yes" is a
   one-line guard in `CombatItems.Destination` and a flipped test
-  (`PickUpTests.An_over_capacity_belt_still_takes_doses_into_matching_stacks`).
+  (`PickUpTests.An_over_capacity_belt_still_takes_doses_into_matching_stacks`). **Ruled 2026-12-09: kept as built (open
+  questions ruling 8; [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.8).**
 - **Owner question for the conditions owner (plan call 6):** pickup has no condition-denial step.
   `AbilityUse.Denied` returns nothing for `CostKind.Free`, and `Denies` has no free-interaction field, so in M1 an
   Incapacitated unit (Stunned, Held, Asleep, Frozen, Petrified) or a Surprised one can still pick up on its turn
   (`PickUpTests.A_stunned_unit_can_pick_up_in_M1` pins this and points here). Should `Denies` gain a free-interaction
   flag, or should Incapacitated imply no free interaction? The answer also covers M2's Hand over and Take from Downed.
+  **Ruled 2026-12-09 (open questions ruling 9; [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.9):** Incapacitated and Surprised deny the free
+  interaction, and `denies` gains it; built by M1-25 at the latest (**lead's call**).
 - **Owner question for the ITEMS and consumables owners (found while documenting):** ITEMS 7.1 and consumables 14.5
   forbid a failsafe only for Hand over, Take from Downed and Retrieve in combat, so a failsafe on the ground (dropped by
   a dead ally) can be picked up to the belt in combat, although 14.5 says the phial changes place only out of combat.
-  Unreachable in M1 (no failsafe content; the phial is M2). Should pickup refuse a failsafe in combat?
+  Unreachable in M1 (no failsafe content; the phial is M2). Should pickup refuse a failsafe in combat? **Ruled
+  2026-12-09 (open questions ruling 10; [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.10):** refused, as CN 14.5; built with ruling 9, tested by
+  M2-03.
 - **The holder-death drop** (plan call 7): in `Harm.Deal`'s non-hero branch, after `UnitDied` and before the removal,
   every item whose location's holder is the dying unit (carried, every party place, claimed) gets one
   `ItemDropped(item, unit, from, GroundSpot(square, fightId), Death)`, in id order, each folded at once. The events
@@ -799,9 +805,9 @@ plan call N)**.
 - Client: `GameController` gives `ItemCreated`, `ItemMoved`, `ItemMerged`, `CoinChanged`, `ItemDropped`,
   `ItemClaimed` and `WeaponSetsSwapped` quiet cases; no client screen sends the new commands (M1-25).
 - Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md): M1-33 (the claimed→pile row, the
-  flee pile and 19.2's flee clause; no step builds flee, raised as D-25); M1-33 and M1-37 (the rows from `ground` and
-  `claimed` to the summary, and the ENM 15.8 auto-gather); M1-30 and D-06 (key pickup and drop, and hazards in
-  `Drops.Square`); M1-16 (the `StrengthThreshold` warning query, and attacks reading `ActiveSet`); M1-17 (shield AC
+  flee pile and 19.2's flee clause; M2-25; M1 ships no party flee (open questions ruling 13)); M1-33 and M1-37 (the rows from `ground` and
+  `claimed` to the summary, and the ENM 15.8 auto-gather); M2-14 (key pickup and drop, and hazards in
+  `Drops.Square`; D-06); M1-16 (the `StrengthThreshold` warning query, and attacks reading `ActiveSet`); M1-17 (shield AC
   from the active set); M1-25 (the pickup and Retrieve UI, and a ground-pile marker). M2: routed, yield and disarmed
   drops, Hand over, Administer, Take from Downed, `ItemSplit` and Steal.
 - Follow-up from M1-15a: consumables 14.5 now says `InCombat` for the phial's in-combat Retrieve refusal. Consumables
@@ -837,7 +843,7 @@ Rulings (owner, 2026-12-05):
   verb record), and `srd` and `adapted` on the trident and heavy crossbow. Rules 1 and 15 run over every family.
 - Ruling 10: `CREDITS.md` ships at the repository root with `CreditsTests`; the in-game display is carried to M1-37
   and M1-39.
-- Ruling 11: only the SRD 5.2.1 statement ships; the SRD 5.1 rarity-name statement is open decision D-27.
+- Ruling 11: only the SRD 5.2.1 statement ships; the SRD 5.1 rarity-name statement is not added (D-27, ruled 2026-12-09).
 
 Plan calls (lead's calls, flagged for review):
 - Call 1 (files and kinds): two new content kinds, `items/verbs.json` (`VerbsKind`, ids `verb.*`) and
@@ -885,7 +891,8 @@ Calls made while building, flagged for review:
 - The staff stub carries `verb.parry` (W 17.8; ruling 9). Its `srd` flags (the SRD Quarterstaff row) wait for M2 with
   the other stubs' flags; so do the sabre's (the SRD Scimitar row).
 - Any item in the active set's off hand, not only a weapon, blocks the versatile die (`Weapons.DamageDice`; W 11.2).
-- The Strained warning reads Strength excluding conditions, with gear counted (owner question (a)).
+- The Strained warning reads Strength excluding conditions, with gear counted (owner question (a); ruled 2026-12-09,
+  open questions ruling 1).
 - `WeaponContentTests.No_reach_weapon_carries_Topple` pins the W 8 review-checklist value under the W 21.1 table.
 - Parry's and Receive's `<id>.text` strings say their policy and target filter in plain English ("by default", "Not
   against minions") rather than W 7.1's `ifItChangesOutcome`, `always` and `nonMinion`; `VerbRecordTests` refuses a
@@ -907,30 +914,39 @@ Versions and evidence:
 Owner questions:
 - (a) W 10.1 reads Strength **with** gear for the threshold (excluding conditions, as pack capacity does), while AR
   7.1 reads Strength without gear (call 7; cross-spec B2; the AB 7.2 weapon-Strained row). No M1 gear changes
-  Strength, so nothing behaves differently yet. Which one?
-- (b) "Receive" has no approved-final name row: `naming/name_list.json:5544` is a rename row (cross-spec N1).
+  Strength, so nothing behaves differently yet. Which one? **Ruled 2026-12-09 (open questions ruling 1; [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md)
+  1.1):** with gear, excluding conditions; AR 7.1 is amended to match.
+- (b) "Receive" has no approved-final name row: `naming/name_list.json:5544` is a rename row (cross-spec N1). **Ruled
+  2026-12-09 (open questions ruling 2; [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.2):** a row is added to NP appendix B.8.
 - (c) The `effectKinds` list: six M1 verbs (Topple, Cleave, Skewer, Nick, Aim, Graze) declare none of W 20.1's 10
   example kinds, so rule 10's copy rule is blind for them. Add kinds such as `condition`, `secondTarget` and
-  `extraAttack`, or accept the blind spot? W 20.1's sentence is not amended until this is answered.
+  `extraAttack`, or accept the blind spot? W 20.1's sentence is not amended until this is answered. **Ruled 2026-12-09
+  (open questions ruling 3; [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.3):** W 20.1 gains `condition`, `secondTarget`, `extraAttack` and
+  `missDamage`.
 - (d) For the conditions owner: CO 18.4 and CO:2088-2092 still word Topple as automatic; ruling 7 makes it optional.
+  **Ruled 2026-12-09 (open questions ruling 4; [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.4):** CO 18.4 amended.
 - (e) Drop W 6.4 from M1-16's Implements list (RM:750)? No M1 code reads it (critique A5). W 6.4 is not amended.
+  **Ruled 2026-12-09 (open questions ruling 5; [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.5):** dropped; read in M2-G4.
 - (f) C9: how do W 21.2 items naming non-M1 content (Vex, Executioner's Stroke, Notched, Thunderous, Hook, Keep Back,
   Kiter's Step, Ready Shot, Settled Aim, the staff, the hand crossbow) count toward Done-when box 1? (The shared minion
-  slot of test 31 is not non-M1 content: it is a named M1-22 carry.)
+  slot of test 31 is not non-M1 content: it is a named M1-22 carry.) **Ruled 2026-12-09 (open questions ruling 6;
+  [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.6):** they do not count toward box 1; each carries to its own wave (Thunderous, Kiter's Step,
+  Keep Back and Settled Aim to M1-16e).
 - (g) The M1-15b ruling 4 contradiction (a mid-fight pickup goes to the spare set: ITEMS 7.1 against AB 7.2 and ENM
-  15.8) is live once real weapon records ship (code-carries §7).
+  15.8) is live once real weapon records ship (code-carries §7). **Ruled 2026-12-09 (open decisions ruling 1; [record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.1):** only a weapon goes to the spare set; M1-15b ruling 4 stands.
 - (h) The W-17 level 0 waiver (W 15.1: a level 0 minion "rolls d4 with flat 0 and passes the band"): does it cover
   the verb terms (a Cleave or Skewer second target, Graze), or only the bare die? As built (plan call 8),
   `MonsterWeapons.InBand` waives only a band value of exactly 2.5, so a level 0 handaxe, greataxe, spear or
   Strength-above-0 greatsword minion at d4 flat 0 fails the band (a spear minion is 3.25). (A light crossbow minion
   fails either way: it is Dexterity-rolled, and Exploit is never waived.)
   `MonsterWeaponTests.A_level_0_Strength_spear_minion_at_d4_flat_0_is_not_waived_pending_owner_question_h` pins the
-  built reading. M1-22 consumes the answer.
+  built reading. M1-22 consumes the answer. **Ruled 2026-12-09 (open questions ruling 7; [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.7):** the
+  whole weapon at d4 flat 0, verb terms included; Exploit is never waived. M1-22 flips the test.
 
 Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md#m1-16-weapons-and-attacks): M1-16b,
 M1-16c and M1-16d (the split list in M1-16); M1-17 (Pry and the shield, the shield bash, armour family fields); M1-22
 (rule 6's guard half, rule 7's counting, `defaultMonsterProfile`, the monster rows, test 31's shared minion slot,
-owner question (h)); M1-37 and M1-39 (the SRD 5.2.1 statement in the shipped build); D-28 (the property engine); M2
+owner question (h)); M1-37 and M1-39 (the SRD 5.2.1 statement in the shipped build); M1-16e (the property engine); M2
 (the stubs' dice, items, verbs and SRD flags, among them the staff's Quarterstaff and the sabre's Scimitar citations).
 
 ### CO 20.1 on the M1 data
@@ -975,23 +991,23 @@ what catches it. `W211CheckTests` parses this table.
 |---|---|---|---|
 | 1 | A weapon family has other than one verb | check | `content.W211.OneVerb`: a weapon family of any wave, stubs included, without `verb`, or an item whose `weapon.verb` differs from its family's |
 | 2 | A verb references a condition of a later wave than its own, or a family's `wave` is earlier than its verb's | check | `content.W211.VerbWave`: a weapon family, stubs included, earlier than its verb; a verb of wave ≤ `Waves.Build` naming a condition neither in `conditions/conditions.json` nor among the core definitions |
-| 3 | Reach above 3, `minReach` above reach, `minReach` above 1 without a close attack, or reach 3 reachable with `minReach` 1 | check + deferral | `content.W211.Reach`, against `reachMax` in `items/weapons.json`; a base reach above 2 also fails (W 8: reach 3 comes only from the Long Haft property on a `minReach` 2 weapon), and so does reach 3 or more with `minReach` 1; reach 3 made reachable by a property (Long Haft) waits for the property engine (D-28) |
+| 3 | Reach above 3, `minReach` above reach, `minReach` above 1 without a close attack, or reach 3 reachable with `minReach` 1 | check + deferral | `content.W211.Reach`, against `reachMax` in `items/weapons.json`; a base reach above 2 also fails (W 8: reach 3 comes only from the Long Haft property on a `minReach` 2 weapon), and so does reach 3 or more with `minReach` 1; reach 3 made reachable by a property (Long Haft) waits for the property engine (M1-16e) |
 | 4 | A two-handed weapon is not bulky | refusal | `ItemRules` rule 3 (bulky size for `twoHand`) and rule 8 (`twoHanded` ⇔ `twoHand`) |
 | 5 | A family with `range` lacks the `launcher` tag or the reverse, or a record stores an attack ability | check + refusal | `content.W211.LauncherRange` (`range` ⇔ `launcher`, `thrown{}` ⇔ the `thrown` tag); the strict item and family DTOs refuse an `ability` key |
 | 6 | A monster weapon's flat or band EV is out of band, or a non-boss unit fails the 6.4 or Receive guards | deferral | M1-22 runs it on monster records; 16a builds `MonsterWeapons.Die`, `BandEvPermille`, `FlatOk` and `InBand` on fixtures (ruling 4); the Precision term is carried to M1-16b |
 | 7 | A condition or guard verb on a minion is not inert, or not counted under ENM 9.1–9.2 | deferral | M1-22 counts guard and condition verbs; 16a builds `Weapons.InertOnMinion` |
 | 8 | A soft threshold does not name the Strained penalty, or a record writes a threshold or training | refusal + check | the strict DTOs refuse a threshold or training on an item and a threshold on a family; `content.W211.StrainedNamed`: a built-wave weapon family without `strengthClass`, or a threshold with no `StrengthThreshold` greyed reason |
 | 9 | A focus lacks a tradition or an improvised bash | check + refusal | `content.W211.FocusShape`: a focus family without `focus{}` (its tradition) or without `improvised` (its bash); the family loader refuses a `focus{}` without `tradition` or `hands` |
-| 10 | A property is a bare number, or an always-on property copies an effect kind of the item's verb | deferral | property records do not exist (D-28, the property-engine step); 16a builds `WeaponPropertyRules.Rule10` on fixture `PropertyFacts`; the focus-verb half waits for `focusVerb` (M2) |
-| 11 | Quickdraw shares an item with a `type` property | deferral | the same (D-28): `WeaponPropertyRules.Rule11` on fixtures |
-| 12 | More than two families have a per-attack type choice | check + deferral | `content.W211.AltTypeCap`, against `altDamageTypeFamiliesMax`; a type choice from a property waits for the property engine (D-28) |
+| 10 | A property is a bare number, or an always-on property copies an effect kind of the item's verb | deferral | property records do not exist (M1-16e, the property-engine step); 16a builds `WeaponPropertyRules.Rule10` on fixture `PropertyFacts`; the focus-verb half waits for `focusVerb` (M2) |
+| 11 | Quickdraw shares an item with a `type` property | deferral | the same (M1-16e): `WeaponPropertyRules.Rule11` on fixtures |
+| 12 | More than two families have a per-attack type choice | check + deferral | `content.W211.AltTypeCap`, against `altDamageTypeFamiliesMax`; a type choice from a property waits for the property engine (M1-16e) |
 | 13 | A family is strictly dominated by another, training ignored | check | `content.W211.StrictDominance` (plan call 6a) |
 | 14 | A top-level group tag has fewer than 3 families across waves | check | `content.W211.GroupTagFamilies`: weapon and focus families, stubs counted, subtags `bow` and `crossbow` not |
 | 15 | A weapon family lacks `improvised` | check | `content.W211.Improvised`, over every weapon family, stubs included |
 | 16 | A record flagged `srd` lacks `srdSource`, or an adapted verb lacks `adapted` | check | `content.W211.SrdSource`, with `W211Checks.SrdAdaptedVerbs` (Cleave, Graze, Push, Topple, Vex) and `W211Checks.SrdVerbs` (those and Nick) |
 | 17 | A Notched source is on floor 1 or not visible from its type | deferral | Later (Notched) |
 
-Rules 6 (guard half) and 7 (counting) run on real records in M1-22; 10 and 11 when property records exist (D-28).
+Rules 6 (guard half) and 7 (counting) run on real records in M1-22; 10 and 11 when property records exist (M1-16e).
 
 Review checklist (values the checks do not pin; `WeaponContentTests` pins them on today's data): the W 13 and W 14
 improvised dice (one size smaller than the weapon's one-handed die, d4 floor; 1d4 for launchers and foci); `riderFlag`
@@ -1007,7 +1023,7 @@ false on every mundane base (W 12); and no reach weapon carries Topple (W 8).
 |---|---|
 | A Foundations | [M1-01](m1-vertical-slice.md#m1-01-project-layout-and-build-guards) Project layout and build guards · [M1-02](m1-vertical-slice.md#m1-02-key-algebra) Key algebra · [M1-03](m1-vertical-slice.md#m1-03-canonical-writer-and-digests) Canonical writer · [M1-04](m1-vertical-slice.md#m1-04-content-pipeline-and-validator-framework) Content pipeline and validators · [M1-05](m1-vertical-slice.md#m1-05-stream-registry-and-draw-ledger) Stream registry · [M1-06](m1-vertical-slice.md#m1-06-reproducibility-key-and-run-configuration) Reproducibility key |
 | B Rules core | [M1-07](m1-vertical-slice.md#m1-07-effects-system) Effects system · [M1-08](m1-vertical-slice.md#m1-08-stats-and-contests) Stats and contests · [M1-09](m1-vertical-slice.md#m1-09-damage-and-hp) Damage and HP · [M1-10](m1-vertical-slice.md#m1-10-turns-combat-lifecycle-and-death) Turns, combat lifecycle, death · [M1-11](m1-vertical-slice.md#m1-11-abilities-reactions-and-areas) Abilities, reactions, areas · [M1-12](m1-vertical-slice.md#m1-12-conditions-core) Conditions core · [M1-13](m1-vertical-slice.md#m1-13-m1-conditions-and-forced-movement) M1 conditions, forced movement · [M1-14](m1-vertical-slice.md#m1-14-universal-and-skill-actions) Universal and skill actions |
-| C Equipment | [M1-15](m1-vertical-slice.md#m1-15-items-and-inventory) Items and inventory · [M1-16](m1-vertical-slice.md#m1-16-weapons-and-attacks) Weapons · [M1-17](m1-vertical-slice.md#m1-17-armour-ac-and-shields) Armour and shields · [M1-18](m1-vertical-slice.md#m1-18-healing-rests-and-supply) Healing, rests, supply |
+| C Equipment | [M1-15](m1-vertical-slice.md#m1-15-items-and-inventory) Items and inventory · [M1-16](m1-vertical-slice.md#m1-16-weapons-and-attacks) Weapons · [M1-16e](m1-vertical-slice.md#m1-16e-weapon-property-engine) Weapon property engine · [M1-17](m1-vertical-slice.md#m1-17-armour-ac-and-shields) Armour and shields · [M1-18](m1-vertical-slice.md#m1-18-healing-rests-and-supply) Healing, rests, supply |
 | D Vanguard | [M1-19](m1-vertical-slice.md#m1-19-class-records-and-hero-creation) Class records, creation · [M1-20](m1-vertical-slice.md#m1-20-vanguard-level-1-kit) Vanguard level 1 · [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23) Experience, levels 2–3 |
 | E Enemies | [M1-22](m1-vertical-slice.md#m1-22-monsters-and-the-kennel-roster) Kennel roster · [M1-23](m1-vertical-slice.md#m1-23-enemy-ai) Enemy AI · [M1-24](m1-vertical-slice.md#m1-24-old-ragged) Old Ragged · [M1-25](m1-vertical-slice.md#m1-25-playable-combat-in-godot) Playable combat in Godot |
 | F Generation | [M1-26](m1-vertical-slice.md#m1-26-den-arena-template) Den arena template · [M1-27](m1-vertical-slice.md#m1-27-generation-pipeline-and-route-stub) Pipeline and route stub · [M1-28](m1-vertical-slice.md#m1-28-floor-layout) Floor layout · [M1-29](m1-vertical-slice.md#m1-29-arena-stamp) Arena stamp · [M1-30](m1-vertical-slice.md#m1-30-terrain-traps-and-locks) Terrain, traps, locks · [M1-31](m1-vertical-slice.md#m1-31-encounter-placement) Encounter placement · [M1-32](m1-vertical-slice.md#m1-32-curiosity-stub) Curiosity stub · [M1-33](m1-vertical-slice.md#m1-33-floor-1-loot-and-floor-commit) Loot and floor commit |
@@ -1023,7 +1039,7 @@ M2-12 Layout, terrain, Portals · M2-13 Condition terrain and hazards ·
 M2-14 Traps and locks · M2-15 Curiosities · M2-16 Bosses and arenas ·
 M2-17 Encounter placement · M2-18 Loot · M2-19 Five-floor run · M2-20
 Camp and simple hub · M2-21 Companions · M2-22 Exploration · M2-23
-Saves, profile, run codes · M2-24 Simulator and CI · M2-G1 Planning
+Saves, profile, run codes · M2-24 Simulator and CI · M2-25 Party flee · M2-G1 Planning
 gate · M2-G2 Cap decision · M2-G3 Floor-1 balance freeze · M2-G4 Full
 balance pass · M2-END. See [m2-full-run.md](m2-full-run.md).
 

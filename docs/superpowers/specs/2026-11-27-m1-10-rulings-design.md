@@ -263,7 +263,8 @@ shape now so neither step invents its own way of tracking movement.
     tripwire, TL 7.3).
   - The Wire Loop, if D-06 keeps it, ships as a known, armed DH-32
     record and a pathing hazard **without** its Grappled effect (TL 7.3;
-    TL 12).
+    TL 12). Lapses for M1: D-06 places no trap **(agreed 2026-12-09,
+    open decisions ruling 5)**.
 - **M1-30 builds only the M1 part of TL-19**: pushes stop before F1
   trigger squares (TL 6.19: "the M1 rule kept on F1"), using M1-13's
   stop-short check. It adds a **guard check: no M1 F1 trap record
@@ -640,7 +641,8 @@ five questions.
    universal spring rows) is M2 (TL 0.3, row 9), yet M1-30's goal names
    lesson traps. If nothing springs it, its noise lesson never plays.
    Both questions are added to D-06 (MR-25), which still decides whether
-   M1 ships traps at all.
+   M1 ships traps at all. Closed by D-06: no trap ships in M1 **(agreed
+   2026-12-09, open decisions ruling 5)**.
 4. **`F1TrapRules` is in the wrong wave in the roadmap.** M1-30 asks for
    it, but the M1 V11 skeleton is only `LockNeverCritical`, `HeNoLock`
    and `KeyReachable` (RS V11; TL 12). MR-43 replaces it with the guard

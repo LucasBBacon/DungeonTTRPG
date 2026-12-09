@@ -100,16 +100,13 @@ These would make the game a failure even if everything works.
   script defeats the architecture.
 - **Protected content.** No D&D name, and nothing outside the 5E SRD
   (CC-BY-4.0). Anything taken from the SRD carries the required attribution.
-  The credits carry the verbatim SRD 5.2.1 (weapon masteries) and SRD 5.1
-  (rarity names) CC-BY-4.0 attributions, and confirm they cover the armour
+  The credits carry the verbatim SRD 5.2.1 (weapon masteries) CC-BY-4.0
+  attribution **(agreed 2026-12-09, open questions ruling 14)**, and confirm it covers the armour
   table, the adapted magic-item mechanisms, the adapted trinket
   mechanisms and the adapted consumable, scroll and wand mechanisms;
   adapted SRD records, armour and trinkets included, carry an `adapted`
   flag (weapons design 19, armour design 15, trinkets design 16,
-  consumables design 17). (M1-16a: `CREDITS.md` ships the SRD 5.2.1
-  statement; the SRD 5.1 statement is pending open decision D-27, since
-  SRD 5.2.1 asks that no other attribution to Wizards be added; weapons
-  design 19.) **(M1-16a, owner 2026-12-05)**
+  consumables design 17). **(M1-16a, owner 2026-12-05)**
 
 ## 3. Constraints
 
@@ -239,7 +236,8 @@ These would make the game a failure even if everything works.
   only as a Later item for the client (encounter placement design 9.1;
   EP-38, Later). Combat ends when no hostile
   unit is aware of the party, so fleeing by breaking line of sight is
-  possible. Combat also ends as a win when every hostile still in the
+  possible (from M2; the M1 slice is win or die) **(agreed 2026-12-09,
+  open questions ruling 13)**. Combat also ends as a win when every hostile still in the
   fight is Routed (enemies design 12.4, 14.6). **(decided)** A Windfall
   Truant is never a hostile unit, so this rule holds as written (loot
   sources design 4.7.4; change LP-5, read, M3).

@@ -1128,9 +1128,9 @@ usual.
 ### 14.5 Placement
 
 **(lead's call, a balance fix)** The phial changes place **only out of
-combat**. In combat it cannot be handed over, taken from a Downed ally or
-Retrieved (greyed `InCombat`, "Not during combat"; items design 7.3)
-**(M1-15a, owner 2026-12-05, ruling 5)**. Built for Retrieve in M1-15b,
+combat**. In combat it cannot be handed over, taken from a Downed ally,
+Retrieved or picked up (greyed `InCombat`, "Not during combat"; items
+design 7.3) **(M1-15a, owner 2026-12-05, ruling 5)** **(agreed 2026-12-09, open questions ruling 10)**. Built for Retrieve in M1-15b,
 which refuses any failsafe in combat with `InCombat`; Hand over and Take
 from a Downed ally stay M2 **(M1-15b plan call 5)**. Otherwise a free Hand over would pass
 one phial to whoever is lowest each round. This narrows the approved Hand
@@ -1180,14 +1180,21 @@ channels and placement lead's call; CN-1, CN-2, CN-27)**
   11)**. **Pending request (segments 11–12, to this design's owner):**
   "phial always 3 draws" is not settled until this owner confirms it; if
   refused, `loot/run` becomes per-entry with 1 or 3 draws on its own
-  key and nothing else moves (seeds and validation design 14.2):
+  key and nothing else moves (seeds and validation design 14.2).
+  **Closed with no M1 effect (D-10):** `loot/run` stays a 3-draw
+  vector registered in wave M1. It is not drawn in M1, because the
+  phial is not in M1. This owner may still confirm or refuse; under
+  either answer no M1 output moves **(agreed 2026-12-09, open decisions
+  ruling 6)**. The draws:
   1. roll `talisman.offerChancePermille` *(illustr. 500)*; on a failure
      the run has no phial;
   2. otherwise roll its floor, uniform over `talisman.minFloor` to the
      last floor *(illustr.)*, and its channel by
      `talisman.channelWeights` *(illustr. container 2, boss 1,
      campReward 1)*, leaving out a channel the floor does not offer (the
-     last floor has no camp after it and no boss reward card; LE-5);
+     last floor has no camp after it and no boss reward card; LE-5).
+     When the floor range is empty, there is no phial **(agreed
+     2026-12-09, open decisions ruling 6)**;
   3. on that floor, one notable draw of that channel is replaced by the
      phial. For `campReward`, one of that floor's container draws moves to
      the camp reward card as the phial, so the notables shop's stock is

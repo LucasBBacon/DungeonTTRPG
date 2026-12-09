@@ -599,8 +599,10 @@ Corrected for F9; monster hit chance against the enemies 6.2 table attack.
   (+2: splint, plate; SRD-shaped).
 - **`IsStrained(unit)`** reads only the worn body armour and a shield in
   the **active** set, against Strength from base, species and ability
-  increases (no conditions, no gear). A tower shield in the spare set or
-  armour in the pack never strains. **(lead's call)**
+  increases (gear counted, no conditions; as weapons 10.1 and items
+  design 5.4) **(agreed 2026-12-09, open questions ruling 1)**. A tower
+  shield in the spare set or armour in the pack never strains.
+  **(lead's call)**
 - **Strained:** below the threshold, the unit takes speed −2 (on top of
   Weighty), the item's verb is off (tower shield: Interpose off), verb
   signatures are off; AC and other properties are kept.
@@ -1063,9 +1065,10 @@ outside the band; the author narrows `levelShift` or changes the loadout
 
 ### 12.3 Verified M1 loadouts
 
-Band = table AC + role step ±1. M1 has no level shift (enemies 5.1), so
-the legal levels below are the levels a type may be authored at; from M2
-they are its native level plus `levelShift`. **(lead's call)**
+Band = table AC + role step ±1. The legal levels below are a type's
+native level plus `levelShift` (from M1, open decisions ruling 2); a
+shift whose AC leaves the band is illegal (enemies 7.3) **(agreed 2026-12-09, open decisions ruling 2)**.
+**(lead's call)**
 
 | Unit | Loadout | Dexterity slot | AC by level | Verb |
 |---|---|---|---|---|
@@ -1076,6 +1079,7 @@ they are its native level plus `levelShift`. **(lead's call)**
 | Pike soldier (room level 2+) | Chain mail, Strength +2 (main) | — (heavy ignores it) | 16 at L1–4: in band; legal at L1–4 only; authored speed 6, derived 5 (Weighty) | Ringed (left off the M1 gear line) |
 | Sling marksman | Unarmoured | `main` (+2 at L0–2, +3 at L3–4) | 12 at L0–2, 13 at L3–4 (bands 10–12, 11–13, 12–14): in band | — |
 | Swarmers | Leather | `other` +1 | 13 at L0–2: in band | Supple, inert (left off the gear line) |
+| Whelp (swarmer, unarmed) | Natural | — | 13 at L0–2: in band | — **(agreed 2026-12-09, open decisions ruling 3)** |
 
 ### 12.4 M2 patterns (checked)
 
@@ -1632,8 +1636,9 @@ The build fails when **(lead's call)**:
   downgraded natural 20 still hits with no rider or doubling.
 - **Gear prevention:** Ringed and Unbowed after a failed save and before
   the ward; no use or ward spent on a successful save.
-- **Requirements:** Strained derivation (active set only; no gear or
-  condition Strength) and its one-penalty rule; `CanWear` priority
+- **Requirements:** Strained derivation (active set only; gear Strength
+  counted, condition Strength not **(agreed 2026-12-09, open questions
+  ruling 1)**) and its one-penalty rule; `CanWear` priority
   (`Untrained`, then `LocationOccupied`); Strained as a warning; reaction
   cap suppression by slot order.
 - **Location rule:** two rings legal, two helms refused, replacing into

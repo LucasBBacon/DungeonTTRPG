@@ -1742,7 +1742,9 @@ sidegrades (ITEMS 2 goal) and never break +5 (STAT 2).
    grammar and `Bound` of seeds and validation design 4.1–4.2), one per
    floor, so no two floors share a plan (the run-level phial pre-roll is
    on its own key, `loot/run`, a vector of always 3 draws, change SV-5;
-   seeds and validation design 4.3). Every consumer draws from its
+   seeds and validation design 4.3; in M1 it is registered as a vector
+   of length 3 and not drawn, since the phial is not in M1 **(agreed
+   2026-12-09, open decisions ruling 6)**). Every consumer draws from its
    own keyed grandchild, `loot/lootPlan/{N}/{kind}/{entryIndex}` =
    `Derive(lootPlan, kind, entryIndex)` (the label hashed by `LabelId`
    inside `Derive`; each a registry row, change SV-2),
@@ -1791,7 +1793,8 @@ sidegrades (ITEMS 2 goal) and never break +5 (STAT 2).
    approved by the client, 2026-11-23; M1): step 3 is keyed per floor
    and per entry block, `loot/floor/{N}/{block}/{entry}`, 9 draws per
    identity entry (filter-first), blocks in approved order:
-   `containers`, `carried`, the boss channel, `trader` (Later), then any
+   `containers`, `carried`, the boss channel (draw-free, with no label
+   and no registry row; open decisions ruling 8), `trader` (Later), then any
    returned trader slots on `containers` (Later), `dhBlock` (the DH 12.5
    block), `resistant`, `wandCharges`, `camp` (the next camp's notables),
    `vendorPotions`, `traderService` (the trader's service draw, Later)
@@ -1805,10 +1808,12 @@ sidegrades (ITEMS 2 goal) and never break +5 (STAT 2).
    - **ordinary identities** are drawn there, channel slot *i* on the
      *i*-th socket of that channel in allocation order, filtered to that
      socket's tier;
-   - the **boss channel** draws only the signature; every option, the
-     first included, is drawn on `lootPlan`, and no parent draw is made
-     for the options (read by change IR-13: the signature's form is
-     chosen draw-free; item rolls design 4.13);
+   - the **boss channel** draws nothing: the signature is chosen
+     draw-free, the offers are drawn on `lootPlan`, the phial is a
+     ghost, and it has no key. It keeps its place in the evaluation
+     order, in every wave. A future boss-channel draw gets a new key
+     under DS6 (read by change IR-13; item rolls design 4.13) **(agreed
+     2026-12-09, open decisions ruling 8)**;
    - the **DH block** keeps its place in the block order, after the
      notables, and may share an HE-7 socket with the Due (6.6).
    *(Retired: SV-5 was approved by the client on 2026-11-23, so the
@@ -2753,7 +2758,8 @@ each with its named action:
   entry consumes its declared count and perturbing one block's entry
   count moves no other block (V19t block independence; the ghost and
   dummy count draws are retired, change SV-5); `loot/run` always 3
-  draws; every `lootPlan` grandchild consumes its reserved count (a
+  draws (in M1: registered as a vector of length 3, since the phial is
+  not in M1 **(agreed 2026-12-09, open decisions ruling 6)**); every `lootPlan` grandchild consumes its reserved count (a
   reserved and inert kind, such as `bossCard` in M1, consumes 0 until its
   wave); the fourth
   dreamed option drawn on every width-3 offer from M2, door or no door;
