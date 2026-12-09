@@ -5,7 +5,8 @@
 
 **Scope:** one class (the Vanguard, Weaponmaster subclass) at levels 1–3,
 solo; one generated floor (floor 1, the Kennel Wood); three enemy types
-(Kennel Mastiff, Huntsman, Poacher) plus the generic minion; one boss (Old
+(Kennel Mastiff, Huntsman, Poacher) plus the minion (the Kennel Whelp;
+open decisions ruling 3); one boss (Old
 Ragged in the Den); basic loot; permadeath. No companions, camp, hub,
 species, multiclassing, riders or mid-floor resume.
 
@@ -154,7 +155,8 @@ handle, with its draw count checked.
   `trapsResolve` (+`retry1`), `checks` (`h:object`, `h:save`, `h:notice`,
   `h:steal`, `h:lurkStealth` reserved and inert; `h:roll` reserved and
   inert ([M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 2.1; **lead's call**)), `combat`,
-  `loot/floor` blocks, `lootPlan` (`lineRoll` reserved and inert;
+  `loot/floor` blocks, `lootPlan` (`lineRoll` registered in M1-33,
+  D-13, open decisions ruling 8;
   `bossCard` registered with `wave: M2`, inert, per D-08), `loot/run`.
 - Inert rows: a row whose registry wave is later than the build's wave
   is expected to draw 0 (R-SEED-3 as amended by D-08).
@@ -172,8 +174,8 @@ handle, with its draw count checked.
 - [ ] V19t `StreamIndependence` passes.
 
 **Out of scope:** V19s completeness over stages, checks and reports
-(M1-27, once the stages exist); stream counts owed by other owners
-(`hzTagMax` in M1-30; traps formulas in M1-30).
+(M1-27, once the stages exist); stream counts fixed by D-10 (open
+decisions ruling 6; `hzTagMax` in M1-30; traps formulas in M1-30).
 
 ### M1-06 Reproducibility key and run configuration
 
@@ -664,8 +666,9 @@ I-1, I-5, I-7; W 11.1–11.2; SV-15.
   (the claimed→pile row, the flee pile and the flee clause of ITEMS
   19.2; M1 ships no flee ([open questions ruling 13](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.12); built in
   [M2-25](m2-full-run.md#m2-25-party-flee)); M1-33 and M1-37 (the rows from
-  `ground` and `claimed` to the summary, and the auto-gather); M1-30
-  and D-06 (key pickup and drop, and hazards in `Drops.Square`); M1-16
+  `ground` and `claimed` to the summary, and the auto-gather); M2-14
+  (key pickup and drop, and hazards in `Drops.Square`; D-06, open
+  decisions ruling 5); M1-16
   (the `StrengthThreshold` warning query, and attacks reading
   `ActiveSet`); M1-17 (shield AC from the active set); M1-25 (the pickup
   and Retrieve UI, and a ground-pile marker; at the latest, the
@@ -1024,6 +1027,11 @@ Raise, Interpose; roll-mode and crit caps.
   families their own typed fields (M1-16a plan call 3).
 - Armour `IsStrained` reads Strength with gear, excluding conditions
   (AR 7.1; open questions ruling 1).
+- Whether `CanWear` (shield training) gates moving a shield into a
+  weapon set by Retrieve, the party view or a swap; `PartyView.CheckSets`
+  and `CheckSet` (`src/Core/Items/PartyView.cs` lines 167-199) check no
+  training today (open decisions ruling 1, told plainly; **lead's call**
+  on the step). The Vanguard is trained, so M1 play is unaffected.
 
 **Done when:**
 - [ ] AR 17.2 tests pass (AC query, caps, gear prevention, shield in
@@ -1189,18 +1197,23 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
 ### M1-22 Monsters and the Kennel roster
 
 **Goal:** Monsters are data, checked against permadeath guards, and the
-three Kennel types plus the minion exist.
+three Kennel types plus the minion (the Kennel Whelp) exist.
 
 **Implements:** ENM 5, 6.4, 6.5, 7.1, 9.1–9.5, 10.1, 17.1, 19.1; RS 8.4,
 12; RT-22; CC-2; DH-26.
 
 **Depends on:** M1-21; M1-16e (**lead's call**, open questions ruling
-12); decision D-04 (minion base type).
+12); decisions D-04 (minion), D-29 (level shift) and D-07 (patrol and
+lair), all ruled 2026-12-09 (open decisions rulings 2, 3 and 7).
 
 **Delivers:** monster record and derived values, including guile (SM 6;
 moved here from M1-08); ranks; `readyAt`;
 guard checks against the reference hero; Kennel Mastiff, Huntsman,
-Poacher and the minion template as content. Carried from M1-13a: the
+Poacher and the Kennel Whelp (minion, `natural.bite`, one attack; Help
+in M2; open decisions ruling 3) as content. Level shift (ENM 7.3; D-29,
+open decisions ruling 2): the derivation, the AC recheck, every guard
+run at each shifted level, `earliestRoomLevel` per level, and the tint
+data. Carried from M1-13a: the
 monster sources of the M1-13a records (the Mastiff's bleeding claw); any
 M1 monster that carries a stun or Frightened source must use the object
 form, limited or cooldown; the CO 20.1 rows deferred here (depth-gate
@@ -1339,6 +1352,9 @@ Old Ragged in a hand-built room.
 - Carried from M1-15b:
   - The pickup and Retrieve UI: buttons that send `PickUpCommand` and `RetrieveCommand` (and the set swap), greyed with their reasons (`NotAdjacent`, `NoFreeInteraction`, `InCombat` for a failsafe, `BeltFull`…).
   - A ground-pile marker on squares holding `ground` items. Today the M0 demo gives every item event a quiet case.
+  - The pickup button previews where the item goes: "to belt", "to spare set (swap: bonus action)" or "claimed: unusable this fight" (open decisions ruling 1).
+- The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
+  D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:
   - The free-interaction denial (ruling 9): `Denies` gains a free-interaction flag, read for `CostKind.Free`, so an Incapacitated or Surprised unit cannot pick up; pickup gets the denial step, and `PickUpTests.A_stunned_unit_can_pick_up_in_M1` flips. The lockout test still reads only the action and bonus action.
   - With it, pickup refuses a failsafe in combat with `InCombat` (ruling 10; tested with the phial in M2-03).
@@ -1350,6 +1366,8 @@ Old Ragged in a hand-built room.
 - [ ] The CI display-layer rule grep passes.
 - [ ] The striker's spent-action pip shows after an opener (noted in the
   issue).
+- [ ] The Whelp passes a minimum-zoom silhouette check against the
+  Mastiff (RS lines 1299, 1310; open decisions ruling 3).
 
 ---
 
@@ -1381,7 +1399,8 @@ assertion points and a retry ladder.
 **Implements:** SV 4.4, 5.4, 5.5, 5.6; RS 6.4 (R-SEED-1/2/3/5), 11.1;
 SV-4, SV-9, SV-10, SV-11, SV-20; RT-3.
 
-**Depends on:** M1-26; decision D-05 (arena stamp position).
+**Depends on:** M1-26; decision D-05 (ruled 2026-12-09: GS4; open
+decisions ruling 4).
 
 **Delivers:**
 - Stages GS0–GS17 in canonical order (stubs until their step);
@@ -1449,57 +1468,69 @@ FL-2 to FL-6, FL-8 to FL-11, FL-13 to FL-15; DH 12.4 (HE-4, HE-7).
 
 **Goal:** The Den is stamped into every floor 1 at its pipeline position.
 
-**Implements:** BR 4.1.1; SV-9; CC-68.
+**Implements:** BR 4.1.1, 4.1.3; SV-9; CC-68.
 
 **Depends on:** M1-28.
 
-**Delivers:** the stamp at the position fixed by D-05; AP1 stamp check.
+**Delivers:** the stamp at stage GS4, draw-free, with the Den's Mirror
+fixed (D-05, open decisions ruling 4); AP1 stamp check.
 
 **Done when:**
 - [ ] `V17g.StampProven` passes at AP1.
 - [ ] `ArenaStampFallback` = 0 over 1,000 seeds.
+- [ ] No generated terrain, hazard or trap lands in the `arenaCell`
+  (test).
 
 ### M1-30 Terrain, traps and locks
 
-**Goal:** Floor 1 has its blocking terrain, locks and lesson traps, with
+**Goal:** Floor 1 has its blocking terrain, locks and trap records, with
 hazard draws reserved.
 
 **Implements:** ROOM 6.2.1–6.2.5, 7.3, 12; TR-3, TR-5, TR-17, TR-19;
-HZ 11.2, 12; SV-3; TL 6.1, 6.2, 6.6, 6.11, 6.19, 6.22, 7.3, 12; TL-1 to
+HZ 11.2, 12; SV-3; TL 6.1, 6.2, 6.6, 6.11, 6.22, 7.3, 12; TL-1 to
 TL-5, TL-19 (M1 part: pushes stop before F1 trigger squares; the
-condition end is M2), TL-20, TL-21; DH-32.
+condition end is M2), TL-21; DH-32. (TL 6.19 and TL-20 move to M2 with
+the floor-1 trap package; open decisions ruling 5.)
 
-**Depends on:** M1-29; decisions D-06 (with D-22 and D-23 for any
-damaging F1 trap; none under TL 12; **lead's call**, [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 8 item 3) and D-10
-(`hzTagMax`, traps formulas).
+**Depends on:** M1-29; decisions D-06 (ruled 2026-12-09, open decisions
+ruling 5: no trap placed, so D-22 and D-23 do not touch M1) and D-10
+(ruled 2026-12-09, open decisions ruling 6: `hzTagMax` =
+`maxFightSlots` + 1; the trap formulas are D-10 item (4)).
 
 **Delivers:**
 - Tall and Low pieces as blockers; Clearway; clutter bands; reservation
-  tags with `hzTagMax` dummy draws.
+  tags with `hzTagMax` dummy draws; no reservation tag on the arena.
+- The arena node's terrain slot spent as dummies (open decisions
+  ruling 4).
 - Keyed object checks on `checks` (`h:object`); floor-1 DC ladder.
-- Plain Locked Portals: Pick, Take time, Force (third try opens);
-  party door open-by-moving.
-- Trap records with `detectionAtFire`; `traps` and `trapsResolve` passes
-  with fallbacks.
+- One pen gate, a Plain Locked Portal (F1 Middling 12, Force 14,
+  retryable, the third try opens; open decisions ruling 5); party door
+  open-by-moving. Pick and Take time are built and fixture-tested only,
+  since the solo Vanguard cannot use them.
+- Trap records with `detectionAtFire` on fixtures; `traps` and
+  `trapsResolve` passes with fixed draws and no placed trap (open
+  decisions rulings 5 and 6).
 - Pushes stop before F1 trigger squares, using M1-13's stop-short
   check; no M1 F1 trap applies a condition ([M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 3).
-- Carried from M1-15b (with D-06): keys reaching or leaving the key ring
-  by pickup or a drop (M1-15b refuses a key pickup `InvalidTarget`, and
-  `party(keys)` items stay put when their finder dies); hazards in the
-  drop-square search (`Drops.Square`, which treats "safe" as passable
-  in M1; ENM 15.6).
+- The M1-15b carry for keys and `Drops.Square` hazards moved to
+  [M2-14](m2-full-run.md#m2-14-traps-and-locks-full) (D-06, open decisions ruling 5).
 
 **Done when:**
 - [ ] V9 M1 rows pass: `ClearwayConnected`, `ProtectedIntact`,
   `FreeSpaceAfterClutter`, `RoomMixAfterClutter`, `ClutterBand`,
   `ReservationCapacity`, `WayRound`, `CutawayWithTall`,
   `TerrainDrawCount`.
+- [ ] No reservation tag lands on the arena, and the GS5 draw count
+  matches the `TerrainDrawCount` row (ROOM line 2690) (test).
 - [ ] V11 skeleton passes (`LockNeverCritical`, `HeNoLock`,
   `KeyReachable`). (`F1TrapRules` is M2, RS V11.)
 - [ ] Guard check: no M1 F1 trap record applies a condition.
 - [ ] A push toward an F1 trigger square stops before it (test).
-- [ ] Swapping party members gives the same check roll (test).
+- [ ] Swapping party members gives the same check roll (fixture test).
+- [ ] Pick and Take time work on a fixture lock (fixture test).
 - [ ] The solo Vanguard can always force every lock (test).
+- [ ] The pen gate is on optional content, off the Forecourt and the
+  arena path (LG14).
 
 ### M1-31 Encounter placement
 
@@ -1508,8 +1539,9 @@ damaging F1 trap; none under TL 12; **lead's call**, [M1-11 rulings record](../s
 **Implements:** ENM 10.1–10.5, 16, 17.4; EP 6.1, 6.2, 6.6.1, 6.6.6,
 6.17, 6.19, 7.3, 12; EP-1, EP-4, EP-11, EP-13, EP-32.
 
-**Depends on:** M1-30; decisions D-04 and D-07 (M1 patrol and start
-shapes).
+**Depends on:** M1-30; decisions D-04 (minion), D-07 (M1 patrol and
+start shapes) and D-29 (level shift), all ruled 2026-12-09 (open
+decisions rulings 2, 3 and 7).
 
 **Delivers:**
 - Party weight 15; floor-1 budgets (patrol 8, guard post 12, lair 16);
@@ -1517,12 +1549,33 @@ shapes).
 - Templates Picket, Pack, Line and Bow, Boss Court; formations Picket
   Line, Door Line, Crescent; Patrol File start shape; the solo table
   with its formation column.
-- The floor-1 placement package; Keybearer candidate guarantee.
+- The floor-1 placement package. (EP's Keybearer candidate guarantee is
+  M2: M1 has no key; open decisions ruling 5.)
+- Composition with level shifts (D-29); the M1 start rule
+  (`startShapeId` = `formationId`); step 10b as a dummy draw, one per
+  slot (open decisions ruling 7).
+- The `trapsResolve` TP10 check: a force point at path distance ≥ 7
+  from Dormant homes and Circuit rooms (FL lines 2096-2098), testable
+  once encounters exist (open decisions ruling 5).
 - `encounters/plan` and `encounters/place` with K = 4 tries and
   fallbacks.
 
 **Done when:**
-- [ ] ENM 10.2 worked examples pass as content tests.
+- [ ] The ENM 10.2 M1 rows (patrol, guard post, lair) pass as content
+  tests.
+- [ ] The patrol is one Kennel Mastiff at −1 in Patrol File (test).
+- [ ] The first fight is a Posted Picket Line costing 11-12 (test).
+- [ ] The lair is a Dormant Pack filled 14-16 in both floor orders (the
+  two legal floor-1 room orders, FL line 886) (test).
+- [ ] A Posted Picket at Gb is legal (test).
+- [ ] The F1 patrol home room is at room level 1 over 1,000 seeds.
+- [ ] `startShapeId` = `formationId` for every group not walking (test).
+- [ ] The awareness mix and every F1 cap hold (test).
+- [ ] Step 10b spends 1 draw per slot (test).
+- [ ] The patrol stays clear of rooms 0-2 for its opening window (EP
+  lines 1847-1848) (test).
+- [ ] The 2.5% cumulative round-1 ceiling holds with a patrol that can
+  join (test).
 - [ ] V12 static checks pass, including `FirstSight`, `LandingShooters`
   and `Floor1NoCoveredStarts`; V12g floor-1 assertions pass.
 - [ ] "The M1 floor fills from M1 templates alone" passes.
@@ -1563,13 +1616,15 @@ LE-13, LE-14 (WO1 form); IR-1, IR-10, IR-13, IR-14; LP-1 (`bossCard`
 kind enumerated, inert); LP-11, LP-12; SV-5, SV-14 (M1 part), SV-17;
 DH-27; HE-3; rulings record 3 (D-08).
 
-**Depends on:** M1-32; decision D-10 (LP V15 rows, IR filter-first, DH
-reshuffle, phial draws). (D-08 ruled: no boss card in M1; coin drops
+**Depends on:** M1-32; decision D-10 (ruled 2026-12-09, open decisions
+ruling 6: LP V15 M1 rows by the start of M1-33, else the SV fallback;
+the other items closed), D-13 (`lineRoll` rows; open decisions ruling 8)
+and D-06 (the pen box; open decisions ruling 5). (D-08 ruled: no boss card in M1; coin drops
 with no sink; Descend from floor 1 is victory.)
 
 **Delivers:**
 - Loot keys; SocketPlan, LootPlan, step 3, LootBind.
-- Plain containers and the pen box; rarity deck C C U U U; item pipeline
+- Plain containers and the pen box (unlocked, D-06); rarity deck C C U U U; item pipeline
   (filter-first identity draw).
 - Dream's Due for the hero; coin pool 35 (salvage 4, found 31, main-path
   floor 17).
@@ -1599,6 +1654,9 @@ with no sink; Descend from floor 1 is victory.)
   (`runId`, `seq`, versions); replay header with key, `rulesVersion`,
   hero inputs and rolling state hashes every 64 commands.
 - Pinned `FloorStatic` vector in `KeyAlgebraVectors`.
+- The five inert `lineRoll` rows (D-13, open decisions ruling 8):
+  `lineRoll:dreamsDue`, `lineRoll:bossCard`, `lineRoll:parent.container`,
+  `lineRoll:parent.carried` and `lineRoll:parent.camp`.
 - `MarkerCreated{kind: leftovers | pile | trader, room}` (ITEMS 18.3),
   moved here from M1-15 (README rule 5; M1-15a).
 - Carried from M1-15a (with M1-37, whichever builds the summary's
@@ -1621,8 +1679,8 @@ with no sink; Descend from floor 1 is victory.)
   and the inert `bossCard` (its WO5 clause is M2-19).
 - [ ] `LootLedger` F1: Ledger A 6, Floor VP 11, `bossCard` line 0,
   Ledger C = 35 (salvage 4 + found 31), kit 15 on its own line (test).
-- [ ] No `loot/lootPlan/1/bossCard` key is drawn; the field round-trips
-  empty (test).
+- [ ] No `loot/lootPlan/1/bossCard` key and no `lineRoll:*` key is
+  drawn; the field round-trips empty (test).
 - [ ] A crash injected after the static file but before `run.save`
   seq 1 leaves no run; load deletes the orphan (test).
 - [ ] Descend scraps the sum, per instance, of FloorDiv(base × count ×
@@ -1632,7 +1690,8 @@ with no sink; Descend from floor 1 is victory.)
   only on Descend from floor `route.floorCount`, never at `BossDefeated`
   (test).
 - [ ] V14 (a)(b)(d)(h)(j) and the draw test pass.
-- [ ] V15 M1 rows listed in LP 9.2 (or the D-10 fallback) pass.
+- [ ] V15 M1 rows listed in LP 9.2 (or the D-10 fallback, adopted if LP
+  is silent by the start of M1-33) pass.
 - [ ] V17g start zones and lanes pass.
 - [ ] V19t `AP1EarlyEquivalence`, block independence and the
   `LootDoorInvariant` harness pass.
@@ -1655,14 +1714,19 @@ only from what it has seen and entered.
 
 **Implements:** XI 4.1.1–4.1.4, 4.2, 4.11, 4.13; XI-1, XI-2, XI-3, XI-5.
 
-**Depends on:** M1-33; decision D-11 (M1 Afterimage states).
+**Depends on:** M1-33; decisions D-11 (M1 Afterimage states), D-06 (no
+Keybearer pip in M1) and D-07 (the patrol makes Patrolling Afterimages
+live), all ruled 2026-12-09 (open decisions rulings 5, 7 and 9).
 
 **Delivers:**
 - `KnownCanSee`, `KnownNoiseReach` (`CanSee` is built in M1-11; M1-34
   extends its blockers to doors and pieces).
 - `PartyKnowledge`: Unknown, Chalked, Remembered, Seen; `entered`.
 - `KnowledgePass` in fixed order (Hairline step stubbed).
-- Chalk on entry; remembered rows; the D-11 Afterimage states.
+- Chalk on entry; remembered rows; the four Afterimage states derived
+  from stored raw facts (D-11, open decisions ruling 9); the age clock
+  (ticks out of combat, rounds in combat); the `afterimage` content
+  record.
 - `KnowledgeLeak` fuzz harness; `IKnowledgeQuery` as the only route for
   display.
 
@@ -1712,6 +1776,11 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
   replace M1-13a's whole-unit instance (owner ruling 4 of 2026-12-03, CO
   24 C21), with `TargetHidden` on openers and Hidden's out-of-combat
   turn-end check.
+- The patrol walks its loop (1 square per tick, 2-tick pauses; ENM line
+  1614); Afterimage keying on the last-seen activity (Watchful as
+  Stationary; Engaged takes Short for `combatKeepRounds`, then Pursuing;
+  Patrolling as Searching); the Short round stamp (open decisions
+  rulings 7 and 9).
 
 **Done when:**
 - [ ] V19t `ExplorationCombatIsolation` passes.
@@ -1737,6 +1806,8 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
 - [ ] The M1-35 tests of the [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 6.3 pass:
   V19t `ExplorationCombatIsolation` with the opener clause; a drawing
   non-opener out of combat is refused before any noticing roll.
+- [ ] The patrol walks its loop at 1 square per tick with 2-tick pauses
+  (test).
 
 ---
 
@@ -1757,13 +1828,17 @@ from every camera angle.
   assembled from `FloorStatic`.
 - Cutaway and stub walls at 4 rotations.
 - Knowledge-state looks (fog bank, chalk, remembered, seen edge);
-  Afterimage cut-outs.
+  Afterimage cut-outs in three looks (Fresh, Persisting, Short
+  half-height; D-11, open decisions ruling 9); the Dormant pose for the
+  Mastiff and the Whelp (D-07, open decisions ruling 7; **lead's call**
+  on the step).
 - Minimap; dressing from the display-side `dressing` stream only.
 
 **Done when:**
 - [ ] `CutawayPockets` and `TemplateReadability` pass.
 - [ ] Greyscale pair checks (RS 7.4) pass at all 4 rotations
-  (screenshots attached to the issue).
+  (screenshots attached to the issue), including "Afterimage vs unit"
+  (half-height included) and "Short vs Fresh" (open decisions ruling 9).
 - [ ] Clicks map to the right square at all 4 rotations on a generated
   floor.
 
@@ -1856,7 +1931,8 @@ release seed set.
 **Implements:** SV 4.11, 5.6; SV-18.
 
 **Depends on:** M1-38; every SV 4.5 lock applied or its fallback adopted
-(D-10).
+(D-10, ruled 2026-12-09, open decisions ruling 6; the other locks by
+their dated owners).
 
 **Delivers:** 16 floor-1 golden fixtures and 4 replays chosen by set
 cover; the F1 release set (2,000 runs per cap); the digest manifest.

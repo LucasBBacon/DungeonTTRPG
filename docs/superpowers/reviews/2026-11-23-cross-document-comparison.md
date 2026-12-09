@@ -268,7 +268,7 @@ Each entry gives the target, the fix and the authority in brackets. "→" means 
 **BR**
 - CC-66: BR 4.7 Vanguard row. Brink fires beside a harm square, never beside a contact hazard (TR-10).
 - CC-67: BR 5.4 Weaver Device → one handle with 3 charges, cutting one lane per use (BR 4.7.1, V17s f).
-- CC-68: GS4 stamp (merged BR / ROOM / SV).
+- CC-68: GS4 stamp (merged BR / ROOM / SV). **Resolved 2026-12-09 (D-05; open decisions ruling 4): GS4 confirmed.** BR 4.1.3, ROOM 6.2.5 and SV 4.4 drop the pending text.
   - The ROOM and BR owners confirm SV-9 now, and all three docs drop the pending text.
   - Until then, make BR 4.1.3, ROOM 6.2.5 and the SV 4.4 rows conditional, and move "stamp at GS4" in BR 4.17 and 11 to pending.
 - CC-69: BR-16 extension. RS 8.4 "horn" → "View Halloo". RS 8.8 and RS 13 "cage" → "Menagerie Wagon (wagon bolt)".

@@ -44,6 +44,7 @@
   - **M1-28:** Blueprint `GenerationLog` choices.
   - **M1-33:** the other `lootPlan` kinds and the loot block caps.
   - **M2:** the `lineRoll` source rows.
+    - Superseded by D-13 **(agreed 2026-12-09, open decisions ruling 8)**: M1-33 registers five inert `lineRoll` rows. See the [open decisions rulings record](../specs/2026-12-09-open-decisions-rulings-design.md) 1.8.
   - **M1-27:** V19s completeness over every `Derive` call site, stages, checks and reports.
 
 ## Plan-level calls (mine, flagged for review)
@@ -60,6 +61,7 @@
 5. **`h:steal` is live (wave M1), as SV 4.3 says;** the designs win. Task 6 corrects the roadmap line that calls it "reserved". `h:lurkStealth` is registered with `wave: M2` (inert).
 6. **The M0 shrine stream is registered** as `loot/shrine` (class `sequential-saved`, owner MAIN, wave M1, consumer "M0 demo shrine boons"). SV 4.3 gets a footnote saying it lives until M1-33 replaces shrines. `combat` is registered as `sequential-saved` too. `RunStreams` now builds both through handles, with the keys unchanged.
 7. **`lineRoll` and the boss-channel block are not registered.** The source kinds (IR) and the boss-channel label (LE) are not named anywhere, so registering them would invent names. They become open decision **D-13** (blocks M1-33). `lineRoll` is inert in M1 anyway, and its reservation stands as a declaration (DS7).
+   - Superseded by D-13 **(agreed 2026-12-09, open decisions ruling 8)**: M1-33 registers five inert `lineRoll` rows, and the full source list is written down. The boss channel is draw-free, with no label and no row. See the [open decisions rulings record](../specs/2026-12-09-open-decisions-rulings-design.md) 1.8.
 8. **The `lootPlan` kinds:** only `bossCard` (`wave: M2`, inert, per-entry 9 × 4) is registered with the `lootPlan` node now, as the roadmap asks. The live M1 kinds arrive with their consumer in M1-33.
    - The `loot/floor` blocks the roadmap lists are registered as `per-entry` rows: `containers`, `carried`, `dhBlock`, `resistant`, `wandCharges`, `camp`, `vendorPotions`.
    - Counts come from SV 4.3 where it gives them; caps are `owed:LE`.

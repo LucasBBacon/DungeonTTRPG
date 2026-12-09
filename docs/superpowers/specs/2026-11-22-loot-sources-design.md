@@ -964,7 +964,7 @@ The open square is walkable, safe, and reachable from the walk line (4.2) withou
 | Theme (floors) | Plain family | Named containers and locks | M3 prizes | Activity | Truant (M3 pilot / M4) | Ebb (M4) | Signature loot moment |
 |---|---|---|---|---|---|---|---|
 | Gaol (F1) | Confiscation tins | Cell padlocks, 1 Crier, Confession Box clasp, Hour lock (M3) | — | Dice pot | none (F1) | none | The keyring cell cache seen through a Grille |
-| Kennel (F1) | Poacher's creels | Pen box (M1), Huntsman's lodge chest | — | — | none | none | Old Ragged guarding Hound-Collar Mail (M1) |
+| Kennel (F1) | Poacher's creels | The pen box, an unlocked Plain container in M1; the padlock is on the pen gate, and padlocked containers are M2 **(agreed 2026-12-09, open decisions ruling 5)**; Huntsman's lodge chest | — | — | none | none | Old Ragged guarding Hound-Collar Mail (M1) |
 | Wake (F1 cond.) | Burial caskets | Will-Box, Viewing Door (Tattle) | — | — | none | none | The Will-Box in the Undertaker's reach |
 | Choir (F2–3) | Alms chests | Barb, Vestry door | Loft of Responses; Sacristy | — | **Pew Crab (pilot)** | Offertory Dish | The Vestry door cache (M2); the Sacristy treasury (M3) |
 | Archive (F2–3) | Archive chests | Web seal, Crier, Closed-Stack cage | The Chained Shelves; Rare Books Room | — | Silverfish (M4) | none | The Closed-Stack cage key from the Chief Archivist |
@@ -1021,7 +1021,7 @@ The open square is walkable, safe, and reachable from the walk line (4.2) withou
 
 **The Kennel Wood (F1; M1 subset).** A dead lord's hunting effects and the poachers' takings. Hounds hold nothing.
 - **Plain: the poacher's creel** (M1). Strapped wicker, never hung on a sapling (Reserved).
-- **Pen box** (M1).
+- **Pen box** (M1): an unlocked Plain container in M1; the padlock is on the pen gate, and padlocked containers are M2 **(agreed 2026-12-09, open decisions ruling 5)**.
 - **The Huntsman's lodge chest** (Keyed; Keybearer the Huntsman).
 - **Elite cache.** A creel in the Trophy Room.
 - **Signature cache.** Old Ragged's moss-wood cache, "Guards: Hound-Collar Mail".
@@ -1315,7 +1315,7 @@ Events: LootBindRemap{reason}, LootBindUnplaceable{socketId}, WindfallMoved{from
 Split like V13 and run at the shared assertion point (AP2) after V13g and `V16g.SlotLegal`:
 
 - **Phase model and assertion point (SV-9, SV-20; M1 model, M2 complete; seeds and validation design 5.1, 5.2, 5.4).** Checks carry qualified ids (`V15.CheckName`) with one phase each; `s` and `t` parts fail the build; V15g runs at AP2 after V13g and `V16g.SlotLegal`, and acts by its failure class: `repair` (7c's LP fallbacks: square fallbacks, remaps, Windfall move or drop, `ProprietorFallback`, offer trim; LR1), then `waivable(LootBindDegrade)` (LR4, 4.3); on an HE or Due socket, `defect` (LR5). Waves: M1 rows (below); M2; M3 Windfall rows.
-- **Pending request (segments 11–12; SV-20, M1):** the 7c owner itemises V15's M1 rows before the M1 goldens. Not a rule until the 7c owner rules; fallback: segments 11–12 itemise the M1 subset from this section (the rows touching F1 binding), and the 7c owner confirms it on the M1 checklist (seeds and validation design 14.2).
+- **Pending request (segments 11–12; SV-20, M1):** the 7c owner itemises V15's M1 rows before the M1 goldens. Not a rule until the 7c owner rules; fallback: segments 11–12 itemise the M1 subset from this section (the rows touching F1 binding), and the 7c owner confirms it on the M1 checklist (seeds and validation design 14.2). **Settled for M1 (D-10):** the V15 M1 rows are the V15g and V15s rows below, filtered by the M1 staging row (10). The HE/Due binding proof is a `defect` assert, with the soak at 0. The 7c owner may itemise its own rows until the start of M1-33. Silence by then counts as a refusal, and this fallback stands **(agreed 2026-12-09, open decisions ruling 6)**.
 
 - **V15s (static).**
   - Every theme has a skin for every container kind it hosts.
@@ -1413,7 +1413,7 @@ Split like V13 and run at the shared assertion point (AP2) after V13g and `V16g.
 
 | Wave | 7c content |
 |---|---|
-| **M1** | F1 role-table subset (Kennel), LootBind square legality, Plain containers and the pen box, the Due on the first HE-7, HE-3/7, the coin floor, ≤ 1 carried notable, Old Ragged's signature cache, V15 M1 rows (itemised by the 7c owner, a pending request; 9.2) |
+| **M1** | F1 role-table subset (Kennel), LootBind square legality, Plain containers and the pen box (unlocked in M1; the padlock is on the pen gate, and padlocked containers are M2) **(agreed 2026-12-09, open decisions ruling 5)**, the Due on the first HE-7, HE-3/7, the coin floor, ≤ 1 carried notable, Old Ragged's signature cache, V15 M1 rows: the V15g and V15s rows filtered by this M1 row, unless the 7c owner itemises them by the start of M1-33 (9.2) **(agreed 2026-12-09, open decisions ruling 6)** |
 | **M2** | Full socket table and ranks; all LootBind rules and remaps; Keybearer and key target; secrets and Alcoves; bait-cache placement with the Baited Room (EP 6.8.1; moved from M3 after the check); the Heavy Purse; Steal targets; the Parting Fare lair-room binding and the Washstand (agreed, Q5); tier marks, Proprietor tags and the Treasure field by source (cross-document comparison 2026-11-23, CC-115); the numbered click table and auto-close; optional Glean; inset containers; the container count and cap; the 7c clock line (after the walker re-baseline); catalogue CT1–CT15, the inset forms and the signature loot moments, and LP-15 to LP-25; Uncorked (if agreed); V15s and V15g; M2 reports |
 | **M3** | **Windfall Truant pilot** (Rabbit, Crumb Mouse, Pew Crab; party ≥ 3; agreed, Q1, Q2, Q4); the solo arm and, if it passes, solo at C = 4; Wager, Dare, Strongroom, boxed lurker and Twin Coffer placement; offer pacing; the "Got away" line; held candidates Blocked Hairline and Chained Key if the clock allows |
 | **M4** | Ebb (forking only) and the exploration Truant (agreed, Q3); remaining Truant skins (Silverfish, Rent Snail) and Ebb skins; the width-2 offer lever; the Void-exit Ebb at Peril tier; the Inverted Cathedral family. **No F1 teaching Ebb** (agreed, Q4) |

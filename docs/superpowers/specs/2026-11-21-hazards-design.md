@@ -2717,12 +2717,13 @@ record FloorHazardState(int MoodStage, int MoodCounter, int MenuIndex, int CapRo
   after **all** terrain (GS5), and the arena node's slot is spent as
   dummies (seeds and validation design 4.3, 4.4; changes SV-4, SV-9,
   SV-31; M2).
-- **Pending request (SV-3, M1; seeds and validation design 4.3, 4.5):**
-  the HZ owner declares `hzTagMax`, the most draws its reservation tags
-  take, before the M1 goldens, so RT 6.2.5's reservation reserves them
-  as dummies from M1 and no M1 terrain draw shifts when hazards ship.
-  Fallback: segments 11–12 reserve a padded maximum from the approved
-  tag table (their 14.2).
+- **Closed 2026-12-09 (D-10)** (was a pending request, SV-3, M1; seeds
+  and validation design 4.3, 4.5): `hzTagMax`, the most draws the
+  reservation tags take, is `maxFightSlots` + 1 (the +1 is padding, not
+  the arena). RT 6.2.5's reservation reserves them as dummies from M1,
+  so no M1 terrain draw shifts when hazards ship. The HZ owner may
+  supply its own value by the start of M1-30; silence by then counts as
+  a refusal, and this value stands **(agreed 2026-12-09, open decisions ruling 6)**.
 - **Pending request (M2; seeds and validation design 4.3, 11):** the HZ
   owner publishes the `hazards` draw-count formula (fixed per data)
   before the M2 goldens; fallback as for `hzTagMax`.
@@ -2888,7 +2889,7 @@ booked in the one human-session calendar (seeds and validation design
 
 | Wave | Contents |
 |---|---|
-| **M1** | Nothing. Pushes stop before hazards (C 10.1) **(settled)**. `hzTagMax` declared for the terrain reservation (pending request, SV-3; 11.2) |
+| **M1** | Nothing. Pushes stop before hazards (C 10.1) **(settled)**. `hzTagMax` = `maxFightSlots` + 1 for the terrain reservation (D-10, open decisions ruling 6; the +1 is padding, not the arena; SV-3; 11.2) |
 | **M2** | The HZ-1 line; hazard points, roles and quotas; VP1–VP10; bile and the RS 8.10 reading; the RT-14 request with both guards; the EnvRound cap; Tableaux; the `hazardKit` field; V10, reports and the `hazards` stream; the clock allowance and cut order |
 | **M2 (gated, Q2)** | Void, Freefall, Snag, FallFloor, Clutch with the hold, the landing-failure branch, the `voidFall` trigger, the arena Void line; pilots in the Archive (the Stacks Have No Bottom) and the Choir (the Drowned Crypt, F3); the Void backdrop shaft, fall and Snag VFX. Gates: the Shade hook delivered (pending request, HZ-31; CC-7), `VoidClassDeathGap` ≤ BASE + 2 (SV-24), `FightRoundsDelta` ≤ 0, `DropRemovalShare` ≤ 15%, `TeeteringUptimeOnBosses` ≤ 25%, `PartyFallsPerFight` ≤ 0.25, `PreviewExactness` 100%; `ZeroHpAfterDreamfall` 0 solo (added after the check; renamed and redefined, CC-96) |
 | **M2 (gated, Q1)** | The Dream step for at most one signature Stir per F2–5 floor (the Organ Swells and Pit Breathes, each shipping on its own theme gates, so only Choir and Carnival floors); the countdown; latent footprints and due squares; Warned or floored; bound Cords Now and Sustain; the charter; two RC7 cue pairs and the Dream tick. Gates: the client's (the reading-time playtest, the TR-27 written pass, `StirRoundsDelta` ≤ 0, `HazardMinutesDelta` ≤ +0.3 with `StirMinutesDelta` ≤ +0.1 and the combined gate) and the lead's `StirBothWaysShare` ≥ 30% |

@@ -351,7 +351,9 @@ economy design 6.6).
   (17.4). The suggester is **not** a hoarding guard for the hero: the hero
   never gets suggestions **(settled, ability 11.3)**.
 - **Seed reshuffle.** Drawing the minimum first changes every seed's loot
-  once. Acceptable before M1 content lock; logged.
+  once. Acceptable before M1 content lock; logged in the open decisions
+  rulings record (D-10, 2026-12-09), absorbed before any golden existed
+  **(agreed 2026-12-09, open decisions ruling 6)**.
 - **Substitution.** A guaranteed draw is never substituted away: a narrow
   exception to the settled fallback (enemies 15.3; DH-27).
 - **Stream order.** The loot stream never alters the floor plan (enemies
@@ -2422,7 +2424,7 @@ parties on floors 2–5.
 | **Late-floor guarantee is thin** (0.70× at party size 4) | Pre-authorised raise to 2 on floors 4–5 |
 | **Availability is not delivery** (a low-HP party may not reach the potion or rest safely) | First-half placement; announced counts; interrupted-rest report; the safe-spot rule reopens only if that report fires |
 | **Calibration targets missed** (Q11) | Reports (21.5); the lever order of 18.2; the client is told |
-| **Seed reshuffle** | Once, before M1 content lock; logged |
+| **Seed reshuffle** | Once, before M1 content lock; logged in the open decisions rulings record (D-10, 2026-12-09) **(agreed 2026-12-09, open decisions ruling 6)** |
 | **Inert bodies look odd** (an explosion skips a body) | Accepted for fairness; tooltip |
 | **Late deaths cost 1–2 hours** | Telegraphs, the phial; the legacy hook, answered at M3 as the Deed bequest (change HL-7) |
 | **Under-levelled stealth heroes** void the guards | Level-gap report; the XP design keeps it at 0 or above |

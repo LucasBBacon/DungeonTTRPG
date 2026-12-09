@@ -71,7 +71,13 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that
-succeeds attempts a flagged rider (record 7 item 15).
+succeeds attempts a flagged rider (record 7 item 15). The M2 review of
+open decisions ruling 1: whether shields, foci and the staff (category
+Focus in code, `src/Core/Items/ItemDefinition.cs` line 13) may go to an
+empty spare set on pickup. It is decided with Hand over, the Arcanist
+and Herald kits and the training gate on swaps (**lead's call** on the
+step; [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.1, 8 item 2)
+**(agreed 2026-12-09, open decisions ruling 1)**.
 
 **Done when:**
 - [ ] ITEMS 19.1 rules 14–31, AR 17.2 M2 tests, TK 18.2,
@@ -245,6 +251,14 @@ TR-13, TR-25, TR-26; HZ-1, HZ-28; SV-31.
 
 **Depends on:** M2-13.
 
+**Delivers** (D-06; [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.5)
+**(agreed 2026-12-09, open decisions ruling 5)**:
+- The tin-can lesson trap and the Wire Loop.
+- Keys, Keyed locks and key pickup.
+- Keybearers and EP's guarantee.
+- Padlocked containers (the pen box).
+- Hazards in `Drops.Square`.
+
 **Done when:**
 - [ ] V11 full passes; `trapDigest` recorded.
 - [ ] The Barb halves per part, with its condition on a failure only
@@ -283,6 +297,13 @@ TR-13, TR-25, TR-26; HZ-1, HZ-28; SV-31.
 **Implements:** EP 6.6–6.12, 12; EP-9, EP-29, EP-31.
 
 **Depends on:** M2-16.
+
+**Delivers** (D-07; [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.7)
+**(agreed 2026-12-09, open decisions ruling 7)**:
+- Scavengers as the F1 patrol.
+- Busy, Revel, the Heap and activities.
+- `StealthOpenable` in force.
+- A `genVersion` bump, and the M1-39 goldens re-recorded.
 
 **Done when:**
 - [ ] V12 full passes; `V12FloorFallback` < 1% over the release set.

@@ -215,7 +215,7 @@ Authored on the base type. The composed unit exists only at runtime.
 
 | Field | Rule | Wave |
 |---|---|---|
-| `nativeLevel` 0–12 | Plus a legal `levelShift` range of −2 to +2 | M1 (shift M2) |
+| `nativeLevel` 0–12 | Plus a legal `levelShift` range of −2 to +2 | M1 (shift M1) **(agreed 2026-12-09, open decisions ruling 2)** |
 | `role` | Brute, soldier, skirmisher, marksman, hinderer, leader, lurker or swarmer (17.1) | M1: brute, soldier, marksman, swarmer |
 | `rank` | Minion, standard, elite or boss (7) | M1: minion, standard, boss |
 | `abilities` | Main and secondary follow the spread table (5.3). Intelligence (initiative) and Wisdom (perception and guile) are authored; the others default to 0. Range −3 to +5. The type declares Dexterity's spread slot (`main`, `secondary` or `other`), which armour validation reads at every shift (armour design 12.2). **(change AR-53)** | M1 |
@@ -235,6 +235,7 @@ Authored on the base type. The composed unit exists only at runtime.
 | `armed`, `loadout`, `improvised`, `notableSlot`, `promotable` | Gear (15) and elite promotion (7.2) | M1 (promotion M2) |
 | `earliestRoomLevel` | **Computed by guard validation, not authored.** The generator never places the unit in an earlier room. | M1 |
 | `themes` | Which floor themes may field the type | M1 |
+| `family` | The monster family a Pack's members share (EP 6.1, 'Pack one family'); the Kennel Mastiff and the Whelp are `hound` **(agreed 2026-12-09, open decisions ruling 3)** | M1 |
 
 ### 5.2 Derived and never stored
 
@@ -646,7 +647,7 @@ gates read the **source unit's rank at the moment a condition is applied**.
 
 | Rank | Definition | Cost multiplier | Wave |
 |---|---|---|---|
-| **Minion** | HP 1. Any damage kills it, including ticks. It takes no damage from a miss, and none on a successful save against "half on success" effects. This is a rank rule, not a resistance; it is checked before the halving (death and healing design 20.3 step 2): a Minion that succeeds takes 0, with no minimum of 1 **(lead's call, confirmed by the client 2026-11-28; M1-11 rulings 8 item 7)**. Damage is 50% of the row; it rolls the 5.4 die one size smaller, minimum d4, with the flat set to keep that band (level 0: d4, flat 0, the stated exception) **(change W-17)**. Two at-wills; no limited abilities, no harmful conditions, no reaction beyond the opportunity attack, no bonus-action ability. **Same-type minions in one group share one initiative slot** and act in unit order. Never an elite, an item carrier, affixed or a concentrator. Morale profile `normal` by default. **At most 2 minions in a solo encounter.** | max(2, `FloorDiv(levelCost, 3)`) + costAdd (always 0) | M1 |
+| **Minion** | HP 1. Any damage kills it, including ticks. It takes no damage from a miss, and none on a successful save against "half on success" effects. This is a rank rule, not a resistance; it is checked before the halving (death and healing design 20.3 step 2): a Minion that succeeds takes 0, with no minimum of 1 **(lead's call, confirmed by the client 2026-11-28; M1-11 rulings 8 item 7)**. Damage is 50% of the row; it rolls the 5.4 die one size smaller, minimum d4, with the flat set to keep that band (level 0: d4, flat 0, the stated exception) **(change W-17)**. At most two at-wills (the M1 Whelp has one) **(agreed 2026-12-09, open decisions ruling 3)**; no limited abilities, no harmful conditions, no reaction beyond the opportunity attack, no bonus-action ability. **Same-type minions in one group share one initiative slot** and act in unit order. Never an elite, an item carrier, affixed or a concentrator. Morale profile `normal` by default. **At most 2 minions in a solo encounter.** | max(2, `FloorDiv(levelCost, 3)`) + costAdd (always 0) | M1 |
 | **Standard** | The table row, shaped by its role | ×1 | M1 |
 | **Elite** | The template in 7.2 | ×2, including the first affix; a second affix ×1.2 | M2 |
 | **Boss** | Hand-designed, from a pool per floor **(settled)** (17.5) | Authored budget | M1 |
@@ -720,7 +721,7 @@ square law), so about 2.0, which matches ×2 under the ±20% validator. ×3 and
 
 ### 7.3 Level shift
 
-M2. A deterministic transform by k rows, −2 to +2:
+M1 **(agreed 2026-12-09, open decisions ruling 2)**. A deterministic transform by k rows, −2 to +2:
 
 - proficiency comes from the new level;
 - the main and secondary abilities follow the spread table;
@@ -732,7 +733,7 @@ M2. A deterministic transform by k rows, −2 to +2:
 - at −2 the type also drops its second limited ability, which is the
   difference the player notices.
 
-Shifts show a wordless tint plus arrow: downward (tooltip "weaker than usual") or upward (tooltip "stronger than usual"). A shift
+Shifts show a wordless tint plus arrow, from M1 **(agreed 2026-12-09, open decisions ruling 2)**: downward (tooltip "weaker than usual") or upward (tooltip "stronger than usual"). A shift
 beyond ±2 needs a newly authored variant.
 
 ## 8. Roles and composition
@@ -1018,10 +1019,10 @@ comparison 2026-11-23, CC-35)**.
 
 | Case | Budget (fill range) | Template: composition | Cost |
 |---|---|---|---|
-| Floor 1, solo, patrol, room 1 | 8 (7–8) | Picket: one level 0 soldier (−1: 7) | 7 |
+| Floor 1, solo, patrol, room 1 | 8 (7–8) | Picket: one level 0 brute (the Kennel Mastiff shifted −1: 7) **(agreed 2026-12-09, open decisions ruling 7)** | 7 |
 | Floor 1, solo, guard post, room 1 | 12 (11–12) | Picket: level 1 soldier (10) + 1 level 0 minion (2) | 12 |
 | Floor 1, solo, lair, room 2 | 16 (15–16 on the M2 curve) | Pack: level 2 brute (10) + a level 2 minion (3) and the same minion type shifted to level 1 (2) | 15 |
-| Floor 1, solo, elite room, room 2 | 19 (19 on the M2 curve) | Champion: level 1 elite soldier with one gentle affix (7 × 2 = 14) + a level 2 minion (3) and the same minion type shifted to level 1 (2) | 19 |
+| Floor 1, solo, elite room, room 2 (M2) **(agreed 2026-12-09, open decisions ruling 7)** | 19 (19 on the M2 curve) | Champion: level 1 elite soldier with one gentle affix (7 × 2 = 14) + a level 2 minion (3) and the same minion type shifted to level 1 (2) | 19 |
 | Floor 3, trio, guard post, room 5 | 31 (27–31) | Warband: level 5 leader (10) + level 5 soldier (10) + the same soldier type shifted to level 4 (7) + 2 level 3 minions (2 + 2) | 31; 3 types; 4 units (minions count ½) |
 | Floor 3, trio, lair, room 5 | 43 (40–43 on the M2 curve) | Honour Guard: level 5 elite soldier with Challenger (20) + level 6 marksman (14) + 2 level 5 minions (3 + 3) | 40 |
 | Floor 5, four, lair, room 9 | 60 (56–60 on the M2 curve) | Gauntlet: level 10 elite hinderer with one affix (`FloorDiv(14 × 2000 × 1000, 1,000,000)` = 28) + two level 10 brutes of one type (14 + 14) | 56 |
@@ -1132,7 +1133,9 @@ uses its one near pair.
 
 **Variety:** no template twice in a row on the main path; each template at
 most 2 times per floor (Picket is exempt on floor 1, where the solo budgets
-allow little else; **lead's call**); each type in at most 3 encounters per
+allow little else; **lead's call**). On floor 1 the Picket exemption
+also covers "no template twice in a row", so the Gb guard post may be a
+second Posted Picket **(agreed 2026-12-09, open decisions ruling 7)**; each type in at most 3 encounters per
 floor (the theme's minion type is exempt); the theme's signature type
 appears at least twice. Also no (template, battle formation) pair twice
 in a row on the main path; each battle formation at most 2 times per
@@ -1205,10 +1208,11 @@ Deterministic:
    block and a floor retry re-runs loot from identical keys. The deck of
    step 3a fixes the counts, so the count draws are not drawn; channel slot *i* draws its
    ordinary identity on the *i*-th socket of that channel in allocation
-   order, filtered to that socket's tier; the boss channel draws only the
-   signature (the reward card's options are drawn in step 3a; in M1 the
-   `bossCard` row is registered with `wave: M2`, so it is inert and takes
-   no draw **(agreed 2026-11-24, roadmap D-08)**). The Due's
+   order, filtered to that socket's tier; the boss channel draws nothing: the
+   signature is chosen draw-free, the offers are drawn on lootPlan (step
+   3a; in M1 the `bossCard` row is registered with `wave: M2`, so it is
+   inert and takes no draw **(agreed 2026-11-24, roadmap D-08)**), the
+   phial is a ghost, and it has no key **(agreed 2026-12-09, open decisions ruling 8)**. The Due's
    slot takes no ghost draw: the count dummies and the Due and arms-floor
    ghost draws are retired, since keyed blocks have no positions to hold
    **(change SV-5; seeds and validation design 4.3 Loot; M1)**. The party snapshot at generation
@@ -2990,8 +2994,8 @@ floor (read: heirlooms and curses design 4.1.1).
   core-suggested recipient, and pack placement is party-wide. When slots
   are full, a **swap** sends the displaced item to the leftovers. **This
   is the only place in the dungeon where found items are sorted into
-  packs; mid-fight pickups go only to a free belt slot, an empty spare set
-  or `claimed`, and purchases at camp or a trader use the same Take
+  packs; mid-fight pickups go only to a free belt slot, a weapon to an
+  empty spare set (its main hand) **(agreed 2026-12-09, open decisions ruling 1)** or `claimed`, and purchases at camp or a trader use the same Take
   placement. Out of combat the party view rearranges weapon sets and belts
   at any time, and armour and trinkets at a short rest or camp.**
   **(change I-8; items design 6, 8)**
@@ -3168,7 +3172,7 @@ lair" skippable; not yet ruled.
 | **Brute** | 130% / 120% / −2 / −1 | Heavy or two-handed weapon + Shove **(change W-5)** | **Charge** (cooldown 3: a straight-line move, then its at-will with advantage; from floor 2 a type may instead add +1 die, guards permitting; 6.4). Conditions under 9.2, at most 2, Shove's Prone included: the M1 brute is Bleeding claw + Shove (Prone); an M2 brute keeps Shove plus one of Grapple (Grappled) or Staggered on its limited ability, never both, and takes Bleeding only if it drops Shove. Earliest room level by guard. At most 2 per floor 1 encounter. | Kite it, use opportunity-attack zones, Prone it, punish its low AC and Will | Charger | −2 | M1 |
 | **Soldier** | 100% / 90% / +2 / 0 | Reach weapon or shield + Shove | **Interpose** reaction (`ifItChangesOutcome`: +2 AC for an adjacent ally against one attack), **or** a Guard-verb weapon (Parry, Receive) instead, never both **(change W-5)**. Challenge only as an elite (Challenger) **(settled source)**. At most 1 per floor 1 encounter. | Go around it (slip past), Shove it out of the doorway, piercing or acid, kill what it guards | Holder | 0 | M1 |
 | **Marksman** | 70% / 110% / −1 / 0 | Ranged (8–12; 8–14 from floor 2, **change W-5**) + weak melee | M2: a limited area on cooldown 3 (burst 1 or line 4), not selective; elemental riders. Never hard control. | Close distance, break line of sight, spread out, dive past the soldier | Kiter | 0 | M1 |
-| **Swarmer** | Rank rule (minion) | Attack + a second attack or Help | Packs share one initiative slot; at most 4 per pack (2 in a solo encounter) | Areas, cleaves, chokepoints | Mob | −2 | M1 (template) |
+| **Swarmer** | Rank rule (minion) | An attack, + a second attack or Help (M2) **(agreed 2026-12-09, open decisions ruling 3)** | Packs share one initiative slot; at most 4 per pack (2 in a solo encounter) | Areas, cleaves, chokepoints | Mob | −2 | M1 (template) |
 | **Skirmisher** | 80% / 100% / +1 / 0; speed 8 | Melee + thrown | Slips past; Disengage as its bonus action; M2 Help sets up allies (Helped) | Reach, opportunity-attack zones, Grapple, Chilled, close formation | Raider | 0 | M2 |
 | **Hinderer** | 90% / 70% / 0 / 0; concentrates | Damage + a minor (Chilled, Poisoned or Corroded) | One limited control ability. Hard control only where the gates allow. Carries the type's 2 conditions. At most 1 per encounter on floors 1–2. | Focus it, psychic rider, Treat, Rally | Disruptor | +2 | M2 |
 | **Leader** | 110% / 80% / 0 / 0; trained Will and Intimidation | Weapon + Frighten | **Command** (Rally or Order, cooldown 3); Emboldened aura; Quarry | Kill it first; Frighten the Demoralised; Frighten the leader to stop its Rally | Commander | +2 | M2 |
@@ -3904,7 +3908,8 @@ The build fails when:
 
 - **M1** (the slice):
   - **Types:** 3 (brute with the settled Bleeding claw, soldier,
-    marksman), the minion template and one boss.
+    marksman), the minion (the Kennel Whelp)
+    **(agreed 2026-12-09, open decisions ruling 3)** and one boss.
   - **AI:** profiles Charger, Holder, Kiter, Mob, Automaton and Boss; the
     M1 scorer terms; the awareness record and Hidden rule; awareness states
     Dormant to Watchful; noticing triggers; noise and joining with warnings,
@@ -3913,7 +3918,8 @@ The build fails when:
   - **Telegraphs (the baseline):** threat-reach overlay, turn log,
     announced boss signature moves, reinforcement warnings.
   - **Budget:** ranks minion, standard and boss; target table, guards,
-    `earliestRoomLevel`, cost, budget and depth %.
+    `earliestRoomLevel`, cost, budget and depth %; level shifts and tints
+    **(agreed 2026-12-09, open decisions ruling 2)**.
   - **Generation:** templates Picket, Pack, Line and Bow (Pack and Line
     and Bow fill the lair), Boss Court (boss alone); the generator and its
     fallback; room levels and homeRooms (6.3); the computed-threat
@@ -3928,7 +3934,7 @@ The build fails when:
     fields only**; guile derived (unused until M2).
 - **M2:**
   - **Types and ranks:** roles skirmisher, hinderer, leader and lurker;
-    elite rank and promotion; the M2 affixes; level shifts and tints;
+    elite rank and promotion; the M2 affixes;
     themes (8 themes of 5–7 types, 56 types, and 15 bosses; the floor-5
     deep overlay retires and returns as Peril tier 3 in M3)
     **(change RT-5; run structure design 8.1, 12)**.
@@ -3959,7 +3965,7 @@ The build fails when:
   next-camp Pledges, never mid-floor joins **(change CMP-10)**; intent reads feeding companion suggestions; **the rival
   adventuring party (stretch goal, section 18)**.
 
-Content volume: M1 = 3 types and 1 boss. M2 = 8 themes of 5–7 types (56
+Content volume: M1 = 3 types, the Whelp (the minion) and 1 boss **(agreed 2026-12-09, open decisions ruling 3)**. M2 = 8 themes of 5–7 types (56
 types) and 15 bosses, with the pre-authorised Cut 1 and Cut 2 as the
 lever; the floor-5 deep overlay retires (Peril tier 3, M3). **(change
 RT-5; client agreed 2026-11-21, Q4; run structure design 8.1, 12)**

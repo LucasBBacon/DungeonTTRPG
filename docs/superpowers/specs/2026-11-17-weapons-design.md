@@ -159,7 +159,7 @@ All **(settled)**:
 | Enemies 6.2, 6.4 | Target table and permadeath guards | Every monster weapon is checked against them (15) |
 | Enemies 9.1, 9.2 | One reaction beyond the opportunity attack; at most 2 harmful conditions per type | Guard and condition verbs count (15.2) |
 | Enemies 15.1, 15.9; items design 2, 3.1 | "No durability, wear or weights" | Stands (section 5) |
-| Items design 5.2, 7.1 | Active and spare weapon set; swap is a bonus action; pickup to an empty spare set | Hands and grips (11) |
+| Items design 5.2, 7.1 | Active and spare weapon set; swap is a bonus action; a weapon picked up goes to an empty spare set **(agreed 2026-12-09, open decisions ruling 1)** | Hands and grips (11) |
 | Items design 12.2, 12.3, 12.9 | Family record with `improvised`; `weapon{}` sub-record owned by this design; requirements `hard` or `soft` | Data shape (20.1) |
 | Items design 12.4–12.6 | Buff test; rarity is a value budget; at most 3 properties | Property tables (18) |
 | Items design 17, row 1 | "No ammunition tracking; thrown weapons stay with the thrower; ammunition effects are properties on the weapon" | Adopted (9.4) |
@@ -1432,7 +1432,7 @@ design 12.2)**
 | Brute | The approved M1 brute is the **Bleeding claw + Shove** beast; an armed variant uses a greatclub (Topple, Prone counted once with Shove's) + Shove | Maul (Topple, counts as a condition); greataxe or greatsword |
 | Soldier | **Warhammer and shield (Push) + Interpose + Shove.** A pike soldier (Receive instead of Interpose; from room level 2, 15.1) is the optional second soldier. | Spear and shield (Skewer), once a party gives Skewer a second target; glaive or halberd elite (Challenger affix) |
 | Marksman | **Sling (Push)** + dagger (level 0 from room level 1, level 1 from room level 2; 15.1) | Light crossbow (Skewer); shortbow. Longbow from floor 2, with the marksman band widened to 8–14 (W-5). |
-| Swarmer | Dagger or spear, Strength-rolled (condition-free; their verbs rarely fire against a solo hero, which is accepted) | — |
+| Swarmer | Dagger or spear, Strength-rolled (condition-free; their verbs rarely fire against a solo hero, which is accepted); or, unarmed, `natural.bite` **(agreed 2026-12-09, open decisions ruling 3)** | — |
 | Skirmisher (M2) | — | Handaxe (thrown + Cleave), javelin (thrown + Pry), trident (thrown + Hook), sabre (Flourish) |
 | Leader (M2) | — | Longsword (Parry) instead of other reactions; whip (Hook) for slaver types |
 
@@ -1715,6 +1715,10 @@ No two launchers share a verb.
 
 Templates are `natural.*` ability records, used by unarmed types (enemies
 15.2) (W-5).
+
+A natural template rolls its row's die as issue gear would, stepped down
+for minions. The Whelp's plain bite rolls d4 with flat 0 at L0–2
+**(agreed 2026-12-09, open decisions ruling 3)**.
 
 ### 17.11 Merged and cut
 

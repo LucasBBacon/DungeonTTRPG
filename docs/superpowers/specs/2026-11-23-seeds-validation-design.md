@@ -562,12 +562,12 @@ Model A's `combat/floor/{N}` re-keying is **dropped**. It fixed no conflict and 
 |---|---|---|---|---|---|---|
 | `loot/lootPlan/{N}` (approved `Derive(lootStreamSeed,"lootPlan",N)`) | LE | node | 0 | GS10 | attempt-invariant | M1 |
 | `loot/lootPlan/{N}/{kind}/{entryIndex}` | LE, IR, LP | fixed per kind (table below) | | GS10 | attempt-invariant | M1–M3 |
-| `loot/lootPlan/{N}/lineRoll:{source}/{entry·16+option}` | IR | fixed 4 (line, alternate, element, wand charges); options 0–3, fallbacks 4–7, hero redraw 8 | | GS10 | attempt-invariant | reserved M1, used M2 (IR-14) |
+| `loot/lootPlan/{N}/lineRoll:{source}/{entry·16+option}` | IR | fixed 4 (line, alternate, element, wand charges); options 0–3, fallbacks 4–7, hero redraw 8 | | GS10 for lootPlan sources; GS11 for `parent.*` sources **(agreed 2026-12-09, open decisions ruling 8)** | attempt-invariant | reserved M1, used M2 (IR-14) |
 | `loot/lootPlan/{N}/curseGate/0` | IR | fixed 2 | | GS10 | — | Later use; M4 by change HL-29 |
 | `loot/lootPlan/{N}/windfall/0` | LP | fixed 4 (presence by `Bound(d,1000)`, host, pad, pad) | | GS10, at the start of step 8 inside 3a | — | M3 |
 | `loot/lootPlan/{N}/dealShuffle/retry1` | LE | as `dealShuffle` | | GS10 | the LR2 child for V13g (e) (request: LE confirms the key) | M2 |
 | `loot/floor/{N}` | LE | node | 0 | GS11 | attempt-invariant | M1 |
-| `loot/floor/{N}/{block}/{entry}` | LE (ENM 10.5 step 3 order) | per-entry; **9 draws per identity entry** (filter-first) | blocks in approved order: `containers`, `carried`, the boss channel, `trader` (Later), then any returned trader slots on `containers` (Later), `dhBlock` (DH 12.5 items 2–7, item 7 per sundry entry), `resistant` (r ∈ [0,720) per authored element-proof notable; IR confirms the owning entry), `wandCharges` (per wand entry), `camp` (next camp's notables), `vendorPotions` (**always `max(table)` entries, a fixed draw count; Core trims the stock to the party table's count for `partyCountAtGeneration` and discards the rest**; change CH-16 ⚑, camp and hub design 7.2; V20t `VendorStockTrimmedInCore`), `traderService` (the trader's service draw, Later) (ITEMS 10.9, ENM 10.5, as SV-32 wrote them; cross-document comparison 2026-11-23, CC-45) | GS11 | attempt-invariant | M1 |
+| `loot/floor/{N}/{block}/{entry}` | LE (ENM 10.5 step 3 order) | per-entry; **9 draws per identity entry** (filter-first) | blocks in approved order: `containers`, `carried`, the boss channel (draw-free in every wave: it keeps its place in the GS11 order but has no label, no registry row and no key; the signature is chosen draw-free, the offers are drawn on lootPlan and the phial is a ghost **(agreed 2026-12-09, open decisions ruling 8)**), `trader` (Later), then any returned trader slots on `containers` (Later), `dhBlock` (DH 12.5 items 2–7, item 7 per sundry entry), `resistant` (r ∈ [0,720) per authored element-proof notable; IR confirms the owning entry), `wandCharges` (per wand entry), `camp` (next camp's notables), `vendorPotions` (**always `max(table)` entries, a fixed draw count; Core trims the stock to the party table's count for `partyCountAtGeneration` and discards the rest**; change CH-16 ⚑, camp and hub design 7.2; V20t `VendorStockTrimmedInCore`), `traderService` (the trader's service draw, Later) (ITEMS 10.9, ENM 10.5, as SV-32 wrote them; cross-document comparison 2026-11-23, CC-45) | GS11 | attempt-invariant | M1 |
 
 **Footnote (M1-05 plan call 6, 2026-11-28):** `loot/shrine` (class sequential-saved, owner MAIN, wave M1) is a registered row for the M0 demo: it was added by M1-02 for the demo shrine boons and is not otherwise in this table. (`combat` is registered too, as the approved run-level row above.) It lives until M1-33 replaces shrines, and its key stays `Derive(Derive(runSeed, "loot"), "shrine")`.
 
@@ -646,8 +646,8 @@ F1 is generated at GS0.5. **F(N+1) is generated from the camp-exit state, as app
 | | **Attempt loop, a = 0; the next attempt on LR3 or on the defect path (5.5)** | | |
 | GS2 | Layout LS1–LS13, with the HE-7 reservation at LS11 (3 draws) and the LS12 hearing repair (LR1). Dressing is display side, not a Core stage (4.3) | `layout` | — |
 | GS3 | EventDraw (computed once per floor; reused on any retry) | `curiosities` | — |
-| GS4 | Arena stamp geometry (BR 4.1.3 steps 1–3); reads the arenaCell and `boss9` indices 0–1 (Rendition, mirror; 0-based, corrected after the check). **Conditional: pending the BR and ROOM owners' confirmation of SV-9 (request); until both confirm, the 14.2 fallback holds and the stamp runs after GS6 and overwrites** (cross-document comparison 2026-11-23, CC-68) | — | yes, proven offline (V17s) |
-| GS5 | Terrain: reservation (with `hzTagMax`), then per node; arena node dummies (conditional on the GS4 stamp, CC-68) | `terrain` | — |
+| GS4 | Arena stamp geometry (BR 4.1.3 steps 1–3); draw-free; reads the arenaCell and, from M2, `boss9` indices 0–1 (Rendition, mirror; 0-based, corrected after the check). In M1 the Den's Mirror is fixed, so the M1 stamp reads no stream. The arena node is not a fight-room slot. Confirmed by the client 2026-12-09 (roadmap D-05; cross-document comparison 2026-11-23, CC-68) **(agreed 2026-12-09, open decisions ruling 4)** | — | yes, proven offline (V17s) |
+| GS5 | Terrain: reservation (with `hzTagMax`), then per node; arena node dummies (the GS4 stamp, CC-68; confirmed 2026-12-09, roadmap D-05) **(agreed 2026-12-09, open decisions ruling 4)** | `terrain` | — |
 | GS6 | Hazards, after **all** terrain | `terrain/hazards` | — |
 | GS7 | Traps, TL pass 1 | `traps` | — |
 | **AP1** | Structural assertion point (5.4) | — | — |
@@ -669,7 +669,7 @@ Card A (`recruit/camp/{k}/gap`) is drawn at camp k entry. It is keyed, so it has
 - **EventDraw** runs after layout and before terrain. That satisfies MAIN 6.3's "after layout, before hazards" and EV's "right after layout". It reads nothing positional; one written place stops drift.
 - **Hazards** run after **all** terrain, because hazard sockets live in terrain layers. That satisfies HZ's "after the reservation step".
 - **SocketPlan** runs after 2a. EP's 10b activity props are read by LootBind, not SocketPlan.
-- **The arena stamp** runs at GS4. The arena node's terrain and hazard slots are spent as dummies, so counts stay fixed and the interior has one source (request: BR and ROOM confirm; **pending**: until both confirm, this order is conditional and the 14.2 fallback applies; cross-document comparison 2026-11-23, CC-68). BR's stamp step 5 ("run V9, V10, V13g, then V17g") splits into `V17g.StampProven` at AP1 and the rest of V17g at AP2.
+- **The arena stamp** runs at GS4. The arena node's terrain and hazard slots are spent as dummies, so counts stay fixed and the interior has one source (cross-document comparison 2026-11-23, CC-68; confirmed by the client 2026-12-09, roadmap D-05) **(agreed 2026-12-09, open decisions ruling 4)**. BR's stamp step 5 ("run V9, V10, V13g, then V17g") splits into `V17g.StampProven` at AP1 and the rest of V17g at AP2.
 - **Windfall** draws are "at the start of step 8 inside 3a" (LP 4.7.10, LE). LP 4.2's "SocketPlan … apart from the Windfall" is a text fix; the stream is keyed, so values do not differ.
 - **BR 4.17 (hook):** the stamp is stored in `FloorStatic` in **template-local coordinates plus its transform**, and BR's event order is a V17t replay row.
 
@@ -693,7 +693,7 @@ Card A (`recruit/camp/{k}/gap`) is drawn at camp k entry. It is keyed, so it has
 | DS14 | Generation reads only its frozen `GenInputs` and no mutable shared state. A background job freezes a **candidate** `GenInputs` before it starts; **its floor is valid only if the candidate digest equals the authoritative digest frozen at GS1** (Travel on for F(N+1)). A mismatch is not an error: the speculative floor is discarded and generation runs synchronously (4.4) |
 | DS15 | Every stage run opens fresh stream instances at counter 0, and the DrawLedger closes per stage run, so a rerun (LR2, LR3, an AP2 act's span) reproduces the same draws from the same key. `vector` keys are read by absolute index and have no counter. Draw indices are 0-based everywhere |
 
-**Locks before the M1 goldens:** the SV-1 constants; the 4.2 path grammar; `CanonicalWriter` and the digest function (below); maxSockets 16; maxSocketsPerRank 12; floorCap and maxSlots; EP K = 4; the ambush cap; `hzTagMax` (request to HZ); TL's traps and trapsResolve formulas (request); IR filter-first (IR 4.1, settled); the DH seed reshuffle (approved); SV-5 and SV-8 applied by their owners, or their fallbacks adopted (14.2).
+**Locks before the M1 goldens:** the SV-1 constants; the 4.2 path grammar; `CanonicalWriter` and the digest function (below); maxSockets 16; maxSocketsPerRank 12; floorCap and maxSlots; EP K = 4; the ambush cap; `hzTagMax` = `maxFightSlots` + 1 (D-10); TL's traps and trapsResolve formulas (the lead's per-socket blocks, D-10); IR filter-first (IR 4.1, settled); the DH seed reshuffle (approved); SV-5 and SV-8 applied by their owners, or their fallbacks adopted (14.2); the arena stamp at GS4 (D-05) **(agreed 2026-12-09, open decisions ruling 4)**. IR filter-first, the DH reshuffle, SV-5 and SV-8 are closed as applied (D-10, 2026-12-09) **(agreed 2026-12-09, open decisions ruling 6)**. The other locks each have an owner and a date: the EP owner for the ambush cap, floorCap, maxSlots and EP K = 4, the room terrain owner for maxSockets 16, and the LE owner for maxSocketsPerRank 12, each by the start of M1-39. Silence by that date leaves the value as written here (**lead's call**) **(agreed 2026-12-09, open decisions ruling 6)**.
 
 **The canonical byte serialisation and the digest function (lead's call, after the check).** One canonical binary writer, `CanonicalWriter`, is used for every digest (stage digests, the `GenInputs` digest, the static-file content hash, replay core-state hashes) and for journal deltas. It writes little-endian fixed-width integers, fields in a declared schema ordinal (never reflection order), collections in their DS4 sorted order with a length prefix, and an explicit tag for an absent or optional field. Every digest is SHA-256 over those bytes, stored in full and shown truncated to 128 bits. A vector for one small `FloorStatic` is pinned in `KeyAlgebraVectors` when the M1 schema locks. Without this, a refactor that reordered fields would "change generation" and force rebaselines with no real output change.
 
@@ -911,7 +911,7 @@ The check character, the build tag, the mismatch notices and where the code is s
 - **Release runs:** `Derive(simRoot, "release", cap, i)` for i < `releaseSet.runsPerCap`. **Extension trials** keep their own label, `Derive(simRoot, "trial", i)`, so no extension can duplicate a frozen run. Generation-only fixtures: `Derive(simRoot, "fixture", floor, partySize, cap, i)`.
 - **Stored versus live:** the golden digests, the nightly digest manifest and every BUDGET read use **stored `GenInputs` fixtures**, captured once per set version from a Reference WholeRun (and, for F1, with the hero-creation inputs pinned). DH 18.2 and other WholeRun readings **regenerate F2+ from live play** off the same `runSeed`s. Stored fixtures are refreshed only at a set version bump (for example `RS-M2.v1` → `RS-M2.v2`), so a balance change never moves the digest manifest without a version bump.
 
-**Golden preconditions:** the 4.5 locks; IR filter-first; the DH reshuffle; SV-1, SV-5 and SV-8 applied, or their fallbacks adopted (14.2); TL formulas published (M1) and HZ's (M2).
+**Golden preconditions:** the 4.5 locks; SV-1 applied, or its fallback adopted (14.2); IR filter-first, the DH reshuffle, SV-5 and SV-8 (closed as applied, D-10, 2026-12-09) **(agreed 2026-12-09, open decisions ruling 6)**; TL formulas published (M1) and HZ's (M2).
 
 **Nightly release-set digest manifest:** a digest change between commits without a `genVersion` bump fails. This catches generator changes the goldens miss.
 
@@ -1485,8 +1485,8 @@ One playtest calendar covers every H gate. A session may serve several gates, bu
 **Seeds**
 - [ ] SV-1 key algebra and the 4.2 path grammar frozen; `KeyAlgebraVectors` pass on two OSs and under a checked-arithmetic debug build; the analyzer (DS11, with the `unchecked` key-algebra file) and DS13 loader green; `CanonicalWriter` and the SHA-256 digest locked with their `FloorStatic` vector.
 - [ ] Streams registered: `route` stub, `floor`, `attempt`, `layout`, `dressing` (display side), `terrain` (with `hzTagMax` reserved), `traps` (+`retry1`), `encounters/plan`, `encounters/place` (+`retry1`), `trapsResolve` (+`retry1`), `checks` (`h:object`, `h:save`, `h:notice`, `h:steal`; `h:lurkStealth` **reserved and inert**, live in M2; `h:roll` **reserved and inert**, live in the D-23 wave (lead's call, confirmed by the client 2026-11-28; M1-11 rulings 8 item 1)), `combat`, `loot/floor` blocks, `lootPlan` (`lineRoll` reserved and inert; `bossCard` registered with `wave: M2` and inert, agreed 2026-11-24, roadmap D-08), `loot/run` key.
-- [ ] **Owner deliverables:** TL traps and trapsResolve formulas; HZ `hzTagMax`; LP's V15 M1 rows and the HE/Due binding proof.
-- [ ] The 4.5 locks; IR filter-first; DH reshuffle; SV-5 and SV-8 applied by their owners, or their fallbacks adopted (14.2).
+- [ ] **Owner deliverables:** TL traps and trapsResolve formulas; HZ `hzTagMax` (the D-10 values stand if the owner is silent by the start of M1-30); LP's V15 M1 rows and the HE/Due binding proof (in M1 an assert at severity `defect` with the soak at 0, 14.2) **(agreed 2026-12-09, open decisions ruling 6)**.
+- [ ] The 4.5 locks; IR filter-first, DH reshuffle, SV-5 and SV-8 closed as applied (D-10, 2026-12-09) **(agreed 2026-12-09, open decisions ruling 6)**; the other locks by their owners' dates (4.5).
 - [ ] Pipeline GS0–GS17 (M1 stages); AP1 and AP2 with act-then-assert; LE-14's floor commit in its WO1 form (static file, then `run.save` seq 1; a crash before `run.save` lands leaves no run; the WO5 call is M2; agreed 2026-11-24, roadmap D-08).
 - [ ] Ladder LR0–LR3; LR4 for the V11 and V12 M1 rows; one ladder in every build (`GenMaxAttempts`), LR5 a hard failure in dev and CI after the output is recorded; `DevReleaseParity` green.
 - [ ] Reproducibility key with `genVersion`, canonical `manifestHash`, `displayHash`, profile-grant fields reserved.
@@ -1839,7 +1839,7 @@ Source generators emit `StreamId`, `StageId`, `CheckId`, `ReportId` and `ArmId` 
 - **EP:** accept the signature-twice authority and the V12t sample row (fallback V19t); `ProtectedIntact`'s group part; with CMP, confirm the `content.CMP8.*` rows (added after the check).
 - **LE:** the `dealShuffle/retry1` key; the V13g (f) quantity.
 - **IR:** the element-proof draw's owning entry; the `DormantAtChoice` proof.
-- **BR and ROOM:** the stamp before terrain, arena-node dummies.
+- **BR and ROOM:** the stamp before terrain, arena-node dummies (**closed**: confirmed by the client 2026-12-09, roadmap D-05) **(agreed 2026-12-09, open decisions ruling 4)**.
 - **RS:** the pending launcher-exhaustion reading, precisely the clause of R-SEED-6 "if no candidate passed the theme rule, it keeps the original seed" (RS 6.4, marked there as a reading the RS owner confirms).
 - **XI, FL and EV:** walker equivalences.
 - **ARC:** generalised skill arms (fallback: per-class scripts).
@@ -1994,12 +1994,12 @@ These come back to the client only if a report, an owner's refusal, a wave or a 
 | **Charm reports, arms and minimum N** (CA-18, request from the charm abilities design 9.1, 9.4, 10; pending) | M2, or the SV owner's ruling | The charm abilities design names no fallback; the lead rules | SV owner |
 | **Difficulty tiers** | M3 | Should any DH 18.2 target hold per tier, or only at the base tier with the other tiers reported? (Reported per tier from M3 either way) | Client |
 | **Spread gates** | The observed-spread rule's measured compute proves too high (6.4, 8.4) | Ask whether ≤ 5 / ≤ 10 may be read on the noise-corrected spread | Client |
-| **Owner refusals** | Any request below | Its fallback applies; it returns to the client only if the fallback touches a client number or an agreed answer | Lead |
-| TL refuses the traps and trapsResolve formulas | — | TL's own padded maxima declared as caps; the DrawLedger checks counter = cap | TL owner |
-| HZ refuses the hazards formula or `hzTagMax` | — | Segments 11–12 reserve a padded maximum from HZ's approved tag table at the lock; it changes only with a `genVersion` bump and a rebaseline | HZ owner |
+| **Owner refusals** | Any request below | Its fallback applies; it returns to the client only if the fallback touches a client number or an agreed answer. From 2026-12-09 (D-10), an owner's silence by its deadline counts as a refusal **(agreed 2026-12-09, open decisions ruling 6)** | Lead |
+| TL refuses the traps and trapsResolve formulas | — | TL's own padded maxima declared as caps; the DrawLedger checks counter = cap. **Adopted (D-10): the lead writes per-socket blocks** (**lead's call**) **(agreed 2026-12-09, open decisions ruling 6)** | TL owner |
+| HZ refuses the hazards formula or `hzTagMax` | — | Segments 11–12 reserve a padded maximum from HZ's approved tag table at the lock; it changes only with a `genVersion` bump and a rebaseline. **Adopted (D-10): `hzTagMax` = `maxFightSlots` + 1 (the +1 is padding, not the arena)** **(agreed 2026-12-09, open decisions ruling 6)** | HZ owner |
 | HZ does not state the F1 environment scope | — | "Environment" reads as every non-unit damage source (hazards, traps, falls), so V10 `F1NoHazards`, the V9 push-lane rows and V11 `F1TrapRules` are all required partners | HZ owner |
 | HZ refuses the Void zero-gate proofs | — | `EliteRemovedBeforeFirstTurn` and `ZeroHpAfterDreamfall` (renamed from `DownedAfterDreamfall`: party units reaching 0 HP within one round of placement; cross-document comparison 2026-11-23, CC-96) are read as SHIP rows on the Void package at 30,000 floors; any non-zero holds the package | HZ owner |
-| LP refuses itemising the V15 M1 rows | — | Segments 11–12 itemise the M1 subset from LP 9.2 (the rows touching F1 binding); LP confirms on the M1 checklist | LP owner |
+| LP refuses itemising the V15 M1 rows | — | Segments 11–12 itemise the M1 subset from LP 9.2 (the rows touching F1 binding); LP confirms on the M1 checklist. **Adopted unless LP itemises by the start of M1-33** **(agreed 2026-12-09, open decisions ruling 6)** | LP owner |
 | LP refuses the HE/Due binding proof | — | M1 ships with V15g's assert as `defect` and the soak at 0; **M2 sign-off stays blocked until the proof exists (told plainly: no M2 fallback)** | LP owner |
 | LP does not name a default `LootPolicy` | — | `LootPolicy.Balanced` | LP owner |
 | EP refuses the signature-twice authority or the V12t sample row | — | V19t runs the sample row | EP owner |
@@ -2008,7 +2008,7 @@ These come back to the client only if a report, an owner's refusal, a wave or a 
 | LE does not confirm the `dealShuffle/retry1` key or the V13g (f) quantity | — | The key as written in 4.3; (f) stays TL's REP row | LE owner |
 | IR does not name the element-proof draw's owning entry | — | The authored element-proof notable's own identity entry | IR owner |
 | IR refuses the `DormantAtChoice` proof | — | The PB row is read at 30,000 floors (≤ 0.01%) with no structural partner; told plainly that this bounds a rate, not impossibility | IR owner |
-| BR or ROOM refuse the stamp before terrain and the arena-node dummies | — | The stamp runs after GS6 and overwrites, as BR 4.1.3 reads today; the arena node's slot draws stay fixed-per-data, so no count moves | BR, ROOM owners |
+| BR or ROOM refuse the stamp before terrain and the arena-node dummies | — | **Not triggered: confirmed (D-05, 2026-12-09)** **(agreed 2026-12-09, open decisions ruling 4)**. Was: the stamp runs after GS6 and overwrites, as BR 4.1.3 reads today; the arena node's slot draws stay fixed-per-data, so no count moves | BR, ROOM owners |
 | RS rules the launcher-exhaustion reading otherwise | — | R-SEED-6's ranked best-candidate rule applies as approved (keep the best candidate by theme rule, Fallow, boss rule, onboarding, earliest); if the RS owner rejects the pending clause "keep the original seed when none passes the theme rule", the best-ranked candidate is kept in that case too (corrected after the check) | RS owner |
 | CMP or EP do not confirm the `content.CMP8.*` rows (added after the check) | — | The rows run as EP 13 words them, under CMP 11.2's suite | CMP, EP owners |
 | LP does not confirm `LootBindDegrade`'s merge-or-coin rule (added after the check) | — | LP's own failure order applies to the socket, ending in coin-only; the row stays a BUDGET ≤ 0.3% | LP owner |
@@ -2016,7 +2016,7 @@ These come back to the client only if a report, an owner's refusal, a wave or a 
 | RS refuses the profile grants in `configHash` (SV-12) | — | A separate key field `grantsHash` beside `configHash`, with the same effect | RS owner |
 | XI, FL and EV do not rule on walker equivalences | — | No mapping; each gate reads its own owner's arm | XI, FL, EV owners |
 | ARC refuses the generalised `Skill.*` arms | — | Per-class novice scripts delivered by the M2 planning gate | ARC and class owners |
-| CN refuses "phial always 3 draws" | — | `loot/run` becomes per-entry with 1 or 3 draws on its own key; nothing else moves | CN owner |
+| CN refuses "phial always 3 draws" | — | `loot/run` becomes per-entry with 1 or 3 draws on its own key; nothing else moves. **No M1 effect (D-10)** **(agreed 2026-12-09, open decisions ruling 6)** | CN owner |
 | ENM refuses SV-6 | — | The status quo; `ExplorationCombatIsolation` carries a named known exception (risk 15) | Enemies owner |
 | EV refuses SV-30 | — | `ForecastSurvivesRetry` asserts identity only; the forecast's presence becomes a REP row (told plainly) | EV owner |
 | **FL refuses storing `FloorStatic`** (SV-14) | — | **Returns to the client:** Q3 (agreed) needs stored floors | FL owner; client |
@@ -2139,7 +2139,7 @@ The owed rows are the single list in 13 and the requests in 11; by owner:
 - **The main design owner:** SV-1, SV-5, SV-6 (MAIN 6.3), SV-9 (pointer sentence), SV-12 and SV-15 ("version number"), SV-13, SV-14 (MAIN 6.6, agreed Q4), SV-16 (profile save and the `runHistory[]` record), SV-31; the telemetry consent setting for bug reports.
 - **The RS owner:** SV-8, SV-10 (R-SEED-6: the F1 defect redraw), SV-12, SV-19 (the V19 row), SV-20 (the 11.2 header and wave column), SV-23, SV-24 (`LauncherCheckMs`); the launcher-exhaustion reading.
 - **The FL owner:** SV-1, SV-4, SV-9, SV-14 (FL 11.1), SV-20, SV-23 (the walker "gate"), SV-31; walker equivalences.
-- **The room terrain owner (segment 3):** SV-3, SV-4, SV-24; the stamp before terrain.
+- **The room terrain owner (segment 3):** SV-3, SV-4, SV-24; the stamp before terrain (**closed**, D-05, 2026-12-09) **(agreed 2026-12-09, open decisions ruling 4)**.
 - **The HZ owner:** SV-3 (`hzTagMax`), SV-4, SV-6 (`h:envSave`), SV-24 (`VoidClassDeathGap`); the hazards formula, the F1 environment scope, the Void proofs, the VP note.
 - **The TL owner:** SV-1, SV-4, SV-6 (form kept), SV-7, SV-10, SV-11; the traps and trapsResolve formulas.
 - **The EP owner:** SV-1, SV-2 (`encounters/plan` and `/place`), SV-6 (`lurkStealth` die), SV-10, SV-11, SV-20 (V7 → V12g; `ProtectedIntact`'s group part); with CMP, the `content.CMP8.*` rows.
@@ -2147,7 +2147,7 @@ The owed rows are the single list in 13 and the requests in 11; by owner:
 - **The IR owner:** SV-1, SV-5 (the element-proof entry); the `DormantAtChoice` proof.
 - **The LP owner:** SV-1, SV-6, SV-10 (`LootBindDegrade`), SV-20; the V15 M1 rows, the HE/Due binding proof, the default `LootPolicy`, the merge-or-coin rule of `LootBindDegrade`.
 - **The EV owner:** SV-1, SV-4, SV-6 (`h:curiosity`), SV-8 (EV 4.10 step 3), SV-13, SV-25 (200 profiles), SV-30, SV-31.
-- **The BR owner:** SV-1, SV-2 (`boss9` as a `vector`), SV-9 (stamp step 5), SV-10 (`ArenaStampFallback` in every build), SV-12 ("logged in the key"); the stamp before terrain; template-local coordinates.
+- **The BR owner:** SV-1, SV-2 (`boss9` as a `vector`), SV-9 (stamp step 5), SV-10 (`ArenaStampFallback` in every build), SV-12 ("logged in the key"); the stamp before terrain (**closed**, D-05, 2026-12-09) **(agreed 2026-12-09, open decisions ruling 4)**; template-local coordinates.
 - **The XI owner:** SV-20 (V18r), SV-24 (`SecretFoundRate`); walker equivalences.
 - **The DH owner:** SV-4, SV-9, SV-10 (agreed Q2), SV-18, SV-23 (reading), SV-31.
 - **The enemies owner:** SV-5, SV-6 (ENM 12.2), SV-31.
