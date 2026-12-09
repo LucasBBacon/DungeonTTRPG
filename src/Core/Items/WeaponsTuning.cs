@@ -112,6 +112,22 @@ public sealed record WeaponsTuning(
         return ExploitDiceByBand[level <= 4 ? 0 : level <= 8 ? 1 : 2];
     }
 
+    /// <summary>
+    /// The flat Precision a Dexterity-rolled launcher attack adds to its damage at <paramref name="level"/> (W 6.5; lead's
+    /// call 14): 0 while <see cref="PrecisionEnabled"/> is false, else <see cref="PrecisionByBand"/>[0] at levels 0–4, [1]
+    /// at 5–8 and [2] at 9–12. The level is checked first: it throws <see cref="ArgumentOutOfRangeException"/> outside
+    /// 0..12, as <see cref="ExploitDiceAt"/> does. No combat code reads this until M1-16b-2.
+    /// </summary>
+    public int PrecisionAt(int level)
+    {
+        if (level < 0 || level > MaxBandLevel)
+        {
+            throw new ArgumentOutOfRangeException(nameof(level), level, "The Precision bands cover levels 0 to 12 (W 6.5).");
+        }
+
+        return PrecisionEnabled ? PrecisionByBand[level <= 4 ? 0 : level <= 8 ? 1 : 2] : 0;
+    }
+
     /// <summary>The Strength threshold of <paramref name="strengthClass"/> (W 10.1), or null for <see cref="WeaponStrengthClass.None"/>.</summary>
     public int? Threshold(WeaponStrengthClass strengthClass) => strengthClass switch
     {
@@ -196,7 +212,7 @@ public sealed class WeaponsKind : ContentKind
     public override ImmutableArray<ContentRecord> Read(ContentFile file)
     {
         var dto = ContentJson.Read<WeaponsDto>(file);
-        var exploit = Bands(file, "$.exploitDiceByBand", dto.ExploitDiceByBand);
+        var exploit = Bands(file, "$.exploitDiceByBand", dto.ExploitDiceByBand, [20, 20, 20]);
 
         var precision = Need(file, "$.precisionLaunchers", dto.PrecisionLaunchers);
         bool enabled = Need(file, "$.precisionLaunchers.enabled", precision.Enabled);
@@ -206,7 +222,7 @@ public sealed class WeaponsKind : ContentKind
                 file.Name, "$.precisionLaunchers.enabled", "precisionLaunchers.enabled is false; it changes only through the W 6.5 gate.");
         }
 
-        var precisionBands = Bands(file, "$.precisionLaunchers.byBand", precision.ByBand);
+        var precisionBands = Bands(file, "$.precisionLaunchers.byBand", precision.ByBand, [1, 2, 3]);
         var rows = RowDice(file, "$.monsterRowDie", dto.MonsterRowDie);
         var (heavy, longbow) = StrengthByClass(file, "$.strengthByClass", dto.StrengthByClass);
         int forcedMoveCap = AtLeast(file, "$.forcedMoveCapPerHit", dto.ForcedMoveCapPerHit, 1);
@@ -264,8 +280,9 @@ public sealed class WeaponsKind : ContentKind
         }
     }
 
-    // Exactly three bands (W 6.3), each at least 1.
-    private static ImmutableArray<int> Bands(ContentFile file, string field, int[]? values)
+    // Exactly three bands (W 6.3), each at least 1 and at most its cap (M1-16b WA-53: Exploit 20, the die-count bound;
+    // Precision [1, 2, 3], the W 6.5 ceiling).
+    private static ImmutableArray<int> Bands(ContentFile file, string field, int[]? values, int[] caps)
     {
         var array = Need(file, field, values);
         if (array.Length != 3)
@@ -273,11 +290,21 @@ public sealed class WeaponsKind : ContentKind
             throw new ContentLoadException(file.Name, field, $"there are {array.Length} entries; there are exactly 3, one per band (W 6.3).");
         }
 
-        foreach (int v in array)
+        for (int i = 0; i < array.Length; i++)
         {
+            int v = array[i];
             if (v < 1)
             {
                 throw new ContentLoadException(file.Name, field, $"an entry is {v}; each is at least 1.");
+            }
+
+            if (v > caps[i])
+            {
+                string cap = caps[0] == caps[1] && caps[1] == caps[2]
+                    ? caps[0].ToString(CultureInfo.InvariantCulture)
+                    : "[" + string.Join(", ", caps.Select(c => c.ToString(CultureInfo.InvariantCulture))) + "]";
+                throw new ContentLoadException(
+                    file.Name, field, $"entry {i} is {v}; at most {cap}.");
             }
         }
 

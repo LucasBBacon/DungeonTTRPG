@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Canonical;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
@@ -13,6 +14,12 @@ namespace Dungeon.Core.Items;
 /// </summary>
 public readonly record struct WeaponDice(int Count, int Sides)
 {
+    /// <summary>
+    /// The most dice one weapon die group may roll: the M1-11 damage-part bound, <see cref="AbilityUse.MaxPartDice"/>, so an
+    /// attack's weapon part always passes the preview's part check (M1-16b WA-53).
+    /// </summary>
+    public const int MaxDiceCount = AbilityUse.MaxPartDice;
+
     /// <summary>True if <paramref name="sides"/> is a weapon die size: 4, 6, 8, 10 or 12.</summary>
     public static bool IsWeaponSides(int sides) => sides is 4 or 6 or 8 or 10 or 12;
 
@@ -22,14 +29,19 @@ public readonly record struct WeaponDice(int Count, int Sides)
 
     /// <summary>
     /// A required weapon die group at <paramref name="field"/>: read by <see cref="ContentJson.Dice"/> (the one dice parser),
-    /// then refused at the same path unless its sides are a weapon die size.
+    /// then refused at the same path unless its sides are a weapon die size and its count is at most <see cref="MaxDiceCount"/>.
     /// </summary>
     internal static WeaponDice Read(ContentFile file, string field, string? text)
     {
         var (count, sides) = ContentJson.Dice(file, field, text);
-        return IsWeaponSides(sides)
+        if (!IsWeaponSides(sides))
+        {
+            throw new ContentLoadException(file.Name, field, $"a weapon die has 4, 6, 8, 10 or 12 sides, not {sides}.");
+        }
+
+        return count <= MaxDiceCount
             ? new WeaponDice(count, sides)
-            : throw new ContentLoadException(file.Name, field, $"a weapon die has 4, 6, 8, 10 or 12 sides, not {sides}.");
+            : throw new ContentLoadException(file.Name, field, $"a weapon die group has at most {MaxDiceCount} dice, not {count}.");
     }
 }
 

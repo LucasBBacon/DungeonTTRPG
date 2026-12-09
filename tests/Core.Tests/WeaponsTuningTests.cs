@@ -58,6 +58,8 @@ public class WeaponsTuningTests
     [InlineData("\"reachMax\": 3, ", "", "$.reachMax")]
     [InlineData("\"reachMax\": 3, ", "\"reachMax\": 3, \"extra\": 1, ", "$.extra")]
     [InlineData("\"exploitDiceByBand\": [1, 2, 3]", "\"exploitDiceByBand\": [1, 2]", "$.exploitDiceByBand")]
+    [InlineData("\"exploitDiceByBand\": [1, 2, 3]", "\"exploitDiceByBand\": [1, 2, 21]", "$.exploitDiceByBand")]
+    [InlineData("\"byBand\": [1, 2, 3]", "\"byBand\": [1, 2, 4]", "$.precisionLaunchers.byBand")]
     [InlineData("\"exploitDiceByBand\": [1, 2, 3]", "\"exploitDiceByBand\": [0, 2, 3]", "$.exploitDiceByBand")]
     [InlineData("\"byBand\": [1, 2, 3]", "\"byBand\": [1, 2, 3, 4]", "$.precisionLaunchers.byBand")]
     [InlineData("\"enabled\": false", "\"enabled\": true", "$.precisionLaunchers.enabled")]
@@ -95,6 +97,40 @@ public class WeaponsTuningTests
         {
             Assert.Contains("changes only through the W 6.5 gate", ex.Message, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public void Exploit_band_above_20_is_refused()
+    {
+        var ex = Assert.Throws<ContentLoadException>(
+            () => Load(WeaponsJson.Replace("\"exploitDiceByBand\": [1, 2, 3]", "\"exploitDiceByBand\": [1, 2, 21]", StringComparison.Ordinal)));
+
+        Assert.Contains("at most 20", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Precision_band_above_the_cap_is_refused()
+    {
+        var ex = Assert.Throws<ContentLoadException>(
+            () => Load(WeaponsJson.Replace("\"byBand\": [1, 2, 3]", "\"byBand\": [1, 2, 4]", StringComparison.Ordinal)));
+
+        Assert.Contains("at most [1, 2, 3]", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Precision_bands_at_or_below_the_cap_load()
+    {
+        var t = Load(WeaponsJson.Replace("\"byBand\": [1, 2, 3]", "\"byBand\": [1, 1, 1]", StringComparison.Ordinal));
+
+        Assert.Equal([1, 1, 1], t.PrecisionByBand.ToArray());
+    }
+
+    [Fact]
+    public void Exploit_bands_of_20_load()
+    {
+        var t = Load(WeaponsJson.Replace("\"exploitDiceByBand\": [1, 2, 3]", "\"exploitDiceByBand\": [20, 20, 20]", StringComparison.Ordinal));
+
+        Assert.Equal([20, 20, 20], t.ExploitDiceByBand.ToArray());
     }
 
     [Fact]
@@ -183,6 +219,36 @@ public class WeaponsTuningTests
     [InlineData(13)]
     public void ExploitDiceAt_refuses_a_level_outside_0_to_12(int level) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => WeaponsTuning.Default.ExploitDiceAt(level));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(12)]
+    public void PrecisionAt_is_0_while_disabled(int level) =>
+        Assert.Equal(0, WeaponsTuning.Default.PrecisionAt(level));
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(13)]
+    public void PrecisionAt_refuses_a_level_outside_0_to_12_even_while_disabled(int level) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => WeaponsTuning.Default.PrecisionAt(level));
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(4, 1)]
+    [InlineData(5, 2)]
+    [InlineData(8, 2)]
+    [InlineData(9, 3)]
+    [InlineData(12, 3)]
+    public void PrecisionAt_reads_the_band_when_enabled(int level, int expected)
+    {
+        var on = WeaponsTuning.Default with { PrecisionEnabled = true };
+
+        Assert.Equal(expected, on.PrecisionAt(level));
+    }
 
     // --- The rules context and the kind ---
 

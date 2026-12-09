@@ -10,7 +10,7 @@ namespace Dungeon.Core.Items;
 /// The weapon queries (M1-16a plan call 7; W 20.1, W 20.3), which 16b–16d read. All are pure and derived: the attack
 /// ability, the versatile dice, the Strained warning and verb availability are never stored on an item instance (W 20.3).
 /// Training and the Strength threshold are read from the family, never the item (W 20.1, W 10.1). No combat code reads
-/// these in 16a.
+/// these in 16a or 16b-1.
 /// </summary>
 public static class Weapons
 {
@@ -58,18 +58,47 @@ public static class Weapons
     }
 
     /// <summary>
-    /// The abilities a weapon may attack with (W 20.1): Dexterity for a launcher (<c>range</c> set; W 21.1 rule 5 ties it to
-    /// the <c>launcher</c> tag), Strength or Dexterity for a light or finesse weapon, else Strength.
+    /// The abilities an attack of <paramref name="mode"/> may roll with (W 20.1, W 6.2). <see cref="AttackMode.Unarmed"/> is
+    /// Strength whatever is held and needs no weapon. <see cref="AttackMode.Improvised"/> is Strength. <see cref="AttackMode.Throw"/>
+    /// needs a thrown range and is Strength or Dexterity for a light weapon, else Strength. <see cref="AttackMode.Melee"/> is
+    /// Dexterity for a launcher (<c>range</c> set; W 21.1 rule 5 ties it to the <c>launcher</c> tag), Strength or Dexterity for
+    /// a light or finesse weapon, else Strength. Throws <see cref="ArgumentException"/> for any other mode with no weapon, a
+    /// non-weapon, or a throw with no thrown range. No combat code reads this until M1-16b-2.
     /// </summary>
-    public static ImmutableArray<Ability> AttackAbilities(ItemDefinition weapon)
+    public static ImmutableArray<Ability> AttackAbilities(ItemDefinition? weapon, AttackMode mode)
     {
-        var block = WeaponOf(weapon);
-        if (block.Range is not null)
+        if (mode == AttackMode.Unarmed)
         {
-            return [Ability.Dexterity];
+            return [Ability.Strength];
         }
 
-        return block.Light || block.Finesse ? [Ability.Strength, Ability.Dexterity] : [Ability.Strength];
+        if (weapon is null)
+        {
+            throw new ArgumentException($"A {mode} attack needs a weapon.", nameof(weapon));
+        }
+
+        var block = WeaponOf(weapon);
+        switch (mode)
+        {
+            case AttackMode.Improvised:
+                return [Ability.Strength];
+            case AttackMode.Throw:
+                if (block.ThrownRange is null)
+                {
+                    throw new ArgumentException($"The weapon \"{weapon.Id}\" has no thrown range.", nameof(weapon));
+                }
+
+                return block.Light ? [Ability.Strength, Ability.Dexterity] : [Ability.Strength];
+            case AttackMode.Melee:
+                if (block.Range is not null)
+                {
+                    return [Ability.Dexterity];
+                }
+
+                return block.Light || block.Finesse ? [Ability.Strength, Ability.Dexterity] : [Ability.Strength];
+            default:
+                throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown attack mode.");
+        }
     }
 
     /// <summary>
@@ -119,7 +148,7 @@ public static class Weapons
 
     /// <summary>
     /// Whether <paramref name="unit"/> is Strained with <paramref name="weapon"/> (W 10.1): its Strength excluding conditions
-    /// is below the weapon's threshold. Gear counts, as for pack capacity (plan call 7; open owner question (a)). Never
+    /// is below the weapon's threshold. Gear counts, as for pack capacity (open questions ruling 1). Never
     /// Strained without a threshold.
     /// </summary>
     public static bool IsStrained(RulesContext rules, GameState s, UnitId unit, ItemDefinition weapon)

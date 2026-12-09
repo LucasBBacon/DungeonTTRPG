@@ -20,8 +20,38 @@ public class MonsterWeaponTests
         ?? throw new ArgumentException($"No weapon for {family}.", nameof(family));
 
     private static long Ev(
-        int level, int sides, int flat, string? verb = null, bool dex = false, bool self = false, int strength = 0, int hit = Hit) =>
-        MonsterWeapons.BandEvPermille(Tuning, level, sides, flat, verb, dex, self, strength, hit);
+        int level,
+        int sides,
+        int flat,
+        string? verb = null,
+        bool dex = false,
+        bool launcher = false,
+        bool self = false,
+        int strength = 0,
+        int hit = Hit,
+        WeaponsTuning? tuning = null) =>
+        MonsterWeapons.BandEvPermille(
+            tuning ?? Tuning, level, sides, flat, verb, dexterityRolled: dex, launcher: launcher, selfAdvantage: self, strength, hit);
+
+    [Fact]
+    public void Precision_off_leaves_every_band_value_unchanged() =>
+        Assert.Equal(5125, Ev(1, 4, 2, Weapon("sling").Verb, dex: true, launcher: true));
+
+    [Fact]
+    public void Precision_on_adds_a_flat_per_band()
+    {
+        var on = WeaponsTuning.Default with { PrecisionEnabled = true };
+        string sling = Weapon("sling").Verb;
+
+        Assert.Equal(6125, Ev(1, 4, 2, sling, dex: true, launcher: true, tuning: on));
+
+        // Level 5: die 2500, Exploit 2 x 625, Precision 2000.
+        Assert.Equal(5750, Ev(5, 4, 0, sling, dex: true, launcher: true, tuning: on));
+
+        // Strength-rolled launcher, or a Dexterity non-launcher: no Precision term.
+        Assert.Equal(Ev(1, 4, 2, sling, launcher: true), Ev(1, 4, 2, sling, launcher: true, tuning: on));
+        Assert.Equal(Ev(1, 4, 2, sling, dex: true), Ev(1, 4, 2, sling, dex: true, tuning: on));
+    }
 
     [Theory]
     [InlineData("pike", 1, false, 4)]
@@ -59,6 +89,25 @@ public class MonsterWeaponTests
     [InlineData(20)]
     public void The_smaller_die_refuses_a_non_weapon_die(int sides) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => MonsterWeapons.SmallerDie(sides));
+
+    [Theory]
+    [InlineData(0, true, 4)]
+    [InlineData(1, true, 4)]
+    [InlineData(2, true, 4)]
+    [InlineData(5, true, 6)]
+    [InlineData(8, true, 8)]
+    [InlineData(11, true, 10)]
+    [InlineData(0, false, 4)]
+    [InlineData(5, false, 8)]
+    [InlineData(10, false, 12)]
+    public void Natural_attacks_take_the_row_die_stepped_down_for_minions(int level, bool minion, int expected) =>
+        Assert.Equal(expected, MonsterWeapons.NaturalDie(Tuning, level, minion));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_negative_level_throws_from_NaturalDie(bool minion) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => MonsterWeapons.NaturalDie(Tuning, -1, minion));
 
     [Fact]
     public void Band_EV_matches_the_W_15_1_worked_checks()

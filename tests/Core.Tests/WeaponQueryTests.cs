@@ -89,7 +89,63 @@ public class WeaponQueryTests
     [InlineData("light_crossbow", new[] { Ability.Dexterity })]
     [InlineData("sling", new[] { Ability.Dexterity })]
     public void Attack_abilities_follow_W_20_1(string family, Ability[] abilities) =>
-        Assert.Equal(abilities, Weapons.AttackAbilities(Record(family)).ToArray());
+        Assert.Equal(abilities, Weapons.AttackAbilities(Record(family), AttackMode.Melee).ToArray());
+
+    private static readonly Ability[] Str = [Ability.Strength];
+    private static readonly Ability[] StrDex = [Ability.Strength, Ability.Dexterity];
+    private static readonly Ability[] Dex = [Ability.Dexterity];
+
+    private static ItemDefinition ThrownRapier()
+    {
+        var r = Record("rapier");
+        return r with { Weapon = r.Weapon! with { ThrownRange = 5 } };
+    }
+
+    public static TheoryData<string, AttackMode, Ability[]> ModeRows => new()
+    {
+        { "sling", AttackMode.Melee, Dex },
+        { "dagger", AttackMode.Melee, StrDex },
+        { "rapier", AttackMode.Melee, StrDex },
+        { "longsword", AttackMode.Melee, Str },
+        { "dagger", AttackMode.Throw, StrDex },
+        { "spear", AttackMode.Throw, Str },
+        { "thrown_rapier", AttackMode.Throw, Str },
+        { "thrown_rapier", AttackMode.Melee, StrDex },
+        { "longsword", AttackMode.Improvised, Str },
+        { "", AttackMode.Unarmed, Str },
+        { "longsword", AttackMode.Unarmed, Str },
+    };
+
+    [Theory]
+    [MemberData(nameof(ModeRows))]
+    public void Attack_abilities_by_mode(string family, AttackMode mode, Ability[] abilities)
+    {
+        ItemDefinition? weapon = family switch
+        {
+            "" => null,
+            "thrown_rapier" => ThrownRapier(),
+            _ => Record(family),
+        };
+        Assert.Equal(abilities, Weapons.AttackAbilities(weapon, mode).ToArray());
+    }
+
+    [Fact]
+    public void AttackAbilities_throws_for_a_throw_with_no_thrown_range() =>
+        Assert.Throws<ArgumentException>(() => Weapons.AttackAbilities(Record("longsword"), AttackMode.Throw));
+
+    [Theory]
+    [InlineData(AttackMode.Melee)]
+    [InlineData(AttackMode.Throw)]
+    [InlineData(AttackMode.Improvised)]
+    public void AttackAbilities_throws_for_a_melee_throw_or_improvised_with_no_weapon(AttackMode mode) =>
+        Assert.Throws<ArgumentException>(() => Weapons.AttackAbilities(null, mode));
+
+    [Theory]
+    [InlineData(AttackMode.Melee)]
+    [InlineData(AttackMode.Improvised)]
+    public void AttackAbilities_throws_for_a_non_weapon(AttackMode mode) =>
+        Assert.Throws<ArgumentException>(() =>
+            Weapons.AttackAbilities(Rules.FindItem(ItemFixtures.Shield), mode));
 
     [Theory]
     [InlineData("longsword", null, new[] { "1d10" })]
@@ -142,9 +198,8 @@ public class WeaponQueryTests
     [InlineData("strength_0_with_a_plus_2_condition", 0, ConditionStrength, true)]
     [InlineData("strength_1", 1, null, false)]
 
-    // Gear counts (call 7, W 10.1 read literally, as pack capacity counts it). This flips if the owner picks AR 7.1's
-    // "no gear" Strength (open owner question (a)).
-    [InlineData("strength_0_with_plus_1_gear_pending_owner_question_a", 0, GearStrength, false)]
+    // Gear counts (open questions ruling 1, W 10.1 read literally, as pack capacity counts it).
+    [InlineData("strength_0_with_plus_1_gear", 0, GearStrength, false)]
     public void Strained_reads_Strength_excluding_conditions(string name, int strength, string? effect, bool strained)
     {
         _ = name;

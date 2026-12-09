@@ -79,12 +79,16 @@ public sealed class RulesContext
         _verbs = verbs;
         _implied = ImpliedIds(conditions);
         StopShortSquares = ImmutableArray<GridPos>.Empty;
+        UntrainedUnits = ImmutableArray<UnitId>.Empty;
     }
 
-    // A copy of other with the stop-short squares replaced (M1-13b plan call 9). Every table is taken as built, so
+    // A copy of other with the stop-short squares and the untrained units replaced (M1-13b plan call 9). Every table is taken as built, so
     // nothing is sorted, synthesised or validated again. Keep in step with the constructor above: every field it sets is
     // copied here.
-    private RulesContext(RulesContext other, ImmutableArray<GridPos> stopShortSquares)
+    private RulesContext(
+        RulesContext other,
+        ImmutableArray<GridPos> stopShortSquares,
+        ImmutableArray<UnitId> untrainedUnits)
     {
         _definitions = other._definitions;
         _conditions = other._conditions;
@@ -103,6 +107,7 @@ public sealed class RulesContext
         _verbs = other._verbs;
         _implied = other._implied;
         StopShortSquares = stopShortSquares.IsDefault ? ImmutableArray<GridPos>.Empty : stopShortSquares;
+        UntrainedUnits = untrainedUnits.IsDefault ? ImmutableArray<UnitId>.Empty : untrainedUnits;
     }
 
     /// <summary>
@@ -206,7 +211,18 @@ public sealed class RulesContext
     internal ImmutableArray<GridPos> StopShortSquares { get; }
 
     /// <summary>This context with <see cref="StopShortSquares"/> set to <paramref name="squares"/> (a default array reads as empty).</summary>
-    internal RulesContext WithStopShortSquares(ImmutableArray<GridPos> squares) => new(this, squares);
+    internal RulesContext WithStopShortSquares(ImmutableArray<GridPos> squares) =>
+        new(this, squares, UntrainedUnits);
+
+    /// <summary>
+    /// The training test seam (M1-16b-1 WA-17, ruling 2): units that are untrained in every weapon family. Internal and
+    /// data-only: rules, never state, so no digest or save carries it. Empty unless set by <see cref="WithUntrainedUnits"/>;
+    /// M1-19 and M1-22 replace it with data.
+    /// </summary>
+    internal ImmutableArray<UnitId> UntrainedUnits { get; }
+
+    /// <summary>This context with <see cref="UntrainedUnits"/> set to <paramref name="units"/> (a default array reads as empty).</summary>
+    internal RulesContext WithUntrainedUnits(ImmutableArray<UnitId> units) => new(this, StopShortSquares, units);
 
     /// <summary>The effect definition <paramref name="id"/>. Throws <see cref="ArgumentException"/> if there is none.</summary>
     public EffectDefinition Definition(string id) =>

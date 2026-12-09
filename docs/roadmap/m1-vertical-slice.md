@@ -810,12 +810,13 @@ families and verbs.
   the blocked off hand; W 11.3's hand swap in combat.
 - Carried from M1-15b: the `StrengthThreshold` warning query (a
   warning, never a refusal: M1-15b added only its greyed row and string,
-  with no `CommandError` member; AR 16.3, W 10.1); attacks read the
-  active set (`Unit.ActiveSet`, `Inventory.Active`), which
-  `SwapWeaponSetsCommand` flips.
+  with no `CommandError` member; AR 16.3, W 10.1) (assigned to
+  M1-16b-2); attacks read the active set (`Unit.ActiveSet`,
+  `Inventory.Active`), which `SwapWeaponSetsCommand` flips.
 
 **Split (owner answer 1, 2026-12-05).** M1-16 ships as four PRs, each
-with its own plan. W 21.2's unit tests are numbered here by their order
+with its own plan. 16b ships as two PRs, 16b-1 and 16b-2, under one save
+bump (owner answer, 2026-12-09). W 21.2's unit tests are numbered here by their order
 in W 21.2, one per semicolon-separated item: 1–17 from the first list
 (1 the ability choice ... 17 Notched), 18–32 from "Further unit tests"
 (18 the pipeline order ... 32 Lunge and Aim movement facts).
@@ -841,6 +842,11 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   8 (reach over units, for own-turn attacks), 9, 10, 11, 22, 23 (its
   Exploit half), 27, the runtime halves of 12, 13, 15, 16
   and 25; box 3 for the attack itself.
+  **Ships as two PRs, one save bump (owner answer, 2026-12-09):** 16b-1 ([plan](../superpowers/plans/2026-12-09-m1-16b-1-attack-groundwork.md))
+  is the pure and loader half (WA-53's loader bounds and `PrecisionAt`,
+  `AttackAbilities` by mode, `Training.IsTrained`,
+  `MonsterWeapons.NaturalDie`, WA-56) with no save change; 16b-2 is the
+  attack and all 16b state under one save bump.
 - **M1-16c, verbs and dual wielding:** the verb pipeline steps, the
   eleven M1 verbs' behaviour, `VerbFired`, the opt-out input, Nick and
   the off-hand attack, the hand swap. Done-when share: tests 5, 14, 18,
@@ -876,13 +882,19 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     15 and 25 (pure; `MonsterWeaponTests`) and 16 (data;
     `WeaponQueryTests.Improvised_profiles` and
     `The_unarmed_profile_is_one_plus_Strength_bludgeoning_at_reach_1`).
+  - M1-16b-1's share: test 4's pure "on" half
+    (`MonsterWeaponTests.Precision_on_adds_a_flat_per_band`) and test 25's
+    natural-die half
+    (`MonsterWeaponTests.Natural_attacks_take_the_row_die_stepped_down_for_minions`).
 - [x] W 21.1 content rules 1–16 pass. M1-16a: `W211CheckTests`,
   `WeaponRecordTests`, `FamilyRecordTests`, the README W 21.1 table;
   rule 6's guard half and rule 7's counting run on real records in
   M1-22, rules 10 and 11 when property records exist (owner answer 4,
   M1-16e). Partial halves, each a named deferral in the table: rule 3's
   property-raised reach and rule 12's property type choice (M1-16e), rule
-  6's Precision term (16b, test 4), rule 10's focus verb (M2).
+  6's Precision term (built in M1-16b-1: `PrecisionAt` and
+  `BandEvPermille`'s launcher input; its runtime half, test 4, in 16b-2),
+  rule 10's focus verb (M2).
 - [ ] Preview equals resolution for every family (property test).
 
 **Carries from M1-16a**, by name (each sub-step's plan takes its list):
@@ -901,10 +913,13 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     before an opener, so the opener's Exploit allowance is fresh; this
     takes Q8's `turnId` half from M1-16c (**lead's call**; M1-16b record 8 item 5);
   - ranged in melee, thrown, Loading (M1-16b lead's calls 8, 11 and 12,
-    section 8);
+    section 8) (lead's call 11, the thrown ability: built in 16b-1; calls
+    8 and 12 stay open);
   - Strained disadvantage (M1-16b lead's call 9, section 8);
-  - unit training and proficiency (Q7; critique C7), and the Strained
-    Strength (with gear, excluding conditions; open questions ruling 1).
+  - unit training and proficiency (Q7; critique C7) (`Training.IsTrained`
+    and its fixture seam built in 16b-1; its callers in 16b-2), and the
+    Strained Strength (with gear, excluding conditions; open questions
+    ruling 1).
     **Ruled 2026-12-09 (M1-16b ruling 2):** a query, never stored; every
     unit trained in simple and martial until M1-19 and M1-22; the
     untrained rule built and tested on fixtures; no save bump for it;
@@ -930,14 +945,27 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     points unchanged (critique B2);
   - W 21.2 test 4 (Precision on, by a tuning fixture), with the
     Precision term of `BandEvPermille`, and the runtime half of test 15
-    (M1-16b lead's call 14, section 8);
+    (M1-16b lead's call 14, section 8) (`PrecisionAt` and the launcher
+    input built in 16b-1; test 4's runtime half in 16b-2) (`NaturalDie`
+    built in 16b-1; the profile seam, lead's call 13, stays in 16b-2);
   - attacks read `Unit.ActiveSet` (the M1-15b carry);
   - a weapon die-count bound at `.dice[i]` that keeps Exploit and crit
     doubling inside the M1-11 damage-part bound of 20 dice
-    (code-carries §7; M1-16b lead's call 4, section 8);
+    (code-carries §7; M1-16b lead's call 4, section 8) (loader bounds
+    built in 16b-1; the part-list check or static worst-case test stays
+    in 16b-2);
   - the ability choice ignores the target's ladder and reads no
     knowledge state (W 6.2; M1-16b ruling 6); trait knowledge in the
-    preview is M1-34's.
+    preview is M1-34's;
+  - the step-7 `onHit` choice is offered on an opener as a pending
+    decision; widen the before-round-1 check (`GameState.CheckRunState`)
+    to the new kind; fixture-only in 16b (owner answer, 2026-12-09);
+  - the `StrengthThreshold` warning query (M1-15b carry, RM:811-813)
+    shows in the attack preview as a warning, never a refusal, with an
+    untrained-weapon warning beside it (a new warning id, not
+    `CommandError.Untrained`) (lead's call; critique 7);
+  - the Exploit gate refuses `natural.*` by id, not by the roll ability
+    (owner answers 2026-12-09, item 4).
 - **M1-16c:**
   - the verb pipeline steps 6, 9, 10 and 12, and `VerbFired`;
   - `hook` ids;
@@ -1311,7 +1339,10 @@ Carried from M1-16a (owner answer 4 of 2026-12-05; see the
 - W 21.2 test 31's "shared minion slot" half: minion slot code lives
   here (its "turn ids across reactions" half is M1-16d's);
 - the level 0 waiver over the whole weapon, verb terms included, Exploit
-  never (open questions ruling 7), in `MonsterWeapons.InBand`.
+  never (open questions ruling 7), in `MonsterWeapons.InBand`;
+- a Dexterity-declared natural template's band value passes
+  `dexterityRolled: false` to `BandEvPermille` (no Exploit; M1-16b-1
+  owner answers, item 4).
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -1345,6 +1376,8 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   rules-true provoker set for a step), and plans a move without
   opportunity attacks through `Engine.Step`, the step half that runs
   without the provoke stage (ENM:2024-2025).
+- the scorer scores the improvised and unarmed attack modes (M1-16b lead's
+  call 10; owner answer, 2026-12-09).
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.

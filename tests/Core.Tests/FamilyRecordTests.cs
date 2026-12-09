@@ -178,6 +178,8 @@ public class FamilyRecordTests
     [InlineData(Pike, "[\"1d6\"]", "[\"1d5\"]", "$.families[0].improvised.dice[0]")]
     [InlineData(Pike, "[\"1d6\"]", "[\"d6\"]", "$.families[0].improvised.dice[0]")]
     [InlineData(Pike, "[\"1d6\"]", "[]", "$.families[0].improvised.dice")]
+    [InlineData(Pike, "[\"1d6\"]", "[\"21d6\"]", "$.families[0].improvised.dice[0]")]
+    [InlineData(Pike, "[\"1d6\"]", "[\"1d6\", \"1d4\"]", "$.families[0].improvised.dice")]
     [InlineData(Pike, "\"haftStrike\": true", "\"haftStrike\": true, \"reach\": 1", "$.families[0].improvised.reach")]
     [InlineData(Orb, "\"tradition\": \"arcane\"", "\"tradition\": \"fire\"", "$.families[3].focus.tradition")]
     [InlineData(Orb, "\"tradition\": \"arcane\", ", "", "$.families[3].focus.tradition")]

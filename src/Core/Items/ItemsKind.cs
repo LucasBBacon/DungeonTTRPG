@@ -200,6 +200,12 @@ public sealed class FamiliesKind : ContentKind
             throw new ContentLoadException(file.Name, diceField, "the list is empty; an improvised attack has at least one die.");
         }
 
+        if (items.Length > 1)
+        {
+            throw new ContentLoadException(
+                file.Name, diceField, "a weapon has one die group; several groups have no meaning yet (M1-16b lead's call 4).");
+        }
+
         var dice = ImmutableArray.CreateBuilder<WeaponDice>(items.Length);
         for (int j = 0; j < items.Length; j++)
         {
@@ -393,6 +399,12 @@ public sealed class ItemsKind : ContentKind
         if (items.Length == 0)
         {
             throw new ContentLoadException(file.Name, diceField, "the list is empty; a weapon has at least one die.");
+        }
+
+        if (items.Length > 1)
+        {
+            throw new ContentLoadException(
+                file.Name, diceField, "a weapon has one die group; several groups have no meaning yet (M1-16b lead's call 4).");
         }
 
         var dice = ImmutableArray.CreateBuilder<WeaponDice>(items.Length);
