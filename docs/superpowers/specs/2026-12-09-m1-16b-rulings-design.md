@@ -1,7 +1,7 @@
 # M1-16b Rulings: Design (the weapon attack: the Attack ability, training, improvised proficiency, onHit, the open Attack action, trait knowledge)
 
 Date: 2026-12-09
-Status: Draft, 2026-12-09. The client chose every option below on 2026-12-09; the record awaits approval.
+Status: Approved, 2026-12-09. The client chose every option below and approved the record on 2026-12-09.
 Parents: the M1-16 entry of `docs/roadmap/m1-vertical-slice.md` (lines
 750-974; the M1-16b split entry at lines 830-838 and its carries at
 lines 882-908), the M1-16a notes for owners in `docs/roadmap/README.md`
