@@ -4,6 +4,7 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 using Dungeon.Sim.Tools;
 using Xunit;
@@ -476,6 +477,23 @@ public class UseAbilityTests
         Assert.Equal(commands, loaded.Commands.ToArray(), CommandComparer.Instance);
         Assert.Equal(Snapshot.Save(live), Snapshot.Save(Replay.Run(s, loaded.Commands, Rules)));
     }
+
+    [Fact]
+    public void A_mode_on_a_non_weapon_ability_is_InvalidOption()
+    {
+        var s = Fight();
+        var target = Units(Two);
+
+        Assert.Equal(CommandError.InvalidOption, AbilityUse.CheckTarget(Rules, s, Hero, Strike, target, AttackMode.Throw));
+        Assert.Equal(CommandError.InvalidOption, AbilityUse.Preview(Rules, s, Hero, Strike, target, AttackMode.Throw).Error);
+        AssertRefused(s, new UseAbilityCommand(Hero, Strike, target, AttackMode.Throw), CommandError.InvalidOption);
+        Assert.NotEqual(CommandError.InvalidOption, AbilityUse.CheckTarget(Rules, s, Hero, Strike, target));
+    }
+
+    [Fact]
+    public void An_undefined_mode_throws() =>
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => AbilityUse.CheckTarget(Rules, Fight(), Hero, Strike, Units(Two), (AttackMode)99));
 
     [Fact]
     public void The_use_log_tag_has_its_fields()

@@ -57,7 +57,7 @@ public static class Snapshot
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
     /// v16 (M1-16b-2) adds the turn id (<c>turnId</c>) and the budget's Attack counters and weapon ids (<c>budget.attacksUsed</c>,
     /// <c>attacksAllowed</c>, <c>actionWeapon</c>, <c>bonusWeapon</c>) and each unit's last-used turn ids (<c>lastUsed</c>, an
-    /// array of <c>{key, turnId}</c>);
+    /// array of <c>{key, turnId}</c>) and the log's weapon-attack mode on a use (<c>attackMode</c>);
     /// version 15 (M1-15b) added the fight count (<c>fightCount</c>) and the ground, claimed and carried item locations (the
     /// location kinds <c>ground</c>, <c>claimed</c> and <c>carried</c>, with the fields <c>x</c>, <c>y</c> and
     /// <c>fightId</c>);

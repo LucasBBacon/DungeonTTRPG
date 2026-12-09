@@ -4,6 +4,7 @@ using System.Linq;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 
 namespace Dungeon.Core.AbilityModel;
 
@@ -145,11 +146,11 @@ public static partial class AbilityUse
     /// The command refuses with this code.
     /// </summary>
     public static CommandError CheckTarget(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        return Targetable(rules, View(rules, s, user, abilityId, target), user, abilityId, target);
+        return Targetable(rules, View(rules, s, user, abilityId, target), user, abilityId, target, mode);
     }
 
     /// <summary>
@@ -327,7 +328,7 @@ public static partial class AbilityUse
 
     /// <summary><see cref="CheckTarget"/> on a view already taken.</summary>
     internal static CommandError Targetable(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
     {
         var usable = Usable(rules, s, user, abilityId);
         if (usable != CommandError.None)
@@ -335,8 +336,18 @@ public static partial class AbilityUse
             return usable;
         }
 
+        if (mode is { } m && !Enum.IsDefined(m))
+        {
+            throw new ArgumentOutOfRangeException(nameof(mode));
+        }
+
         var holder = s.FindUnit(user)!;
         var ability = rules.Ability(abilityId);
+        if (mode is not null && !ability.WeaponAttack)
+        {
+            return CommandError.InvalidOption;
+        }
+
         if (ability.WeaponAttack)
         {
             throw new NotSupportedException("weapon targeting is built in M1-16b-2 Task 10");

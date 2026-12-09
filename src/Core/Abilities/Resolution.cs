@@ -2,6 +2,7 @@ using System;
 using System.Collections.Immutable;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
@@ -72,7 +73,8 @@ internal static class Resolution
     /// </para>
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) Use(
-        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AbilityTarget target, bool opener = false)
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AbilityTarget target, bool opener = false,
+        AttackMode? mode = null)
     {
         if (ability.WeaponAttack)
         {
@@ -91,7 +93,7 @@ internal static class Resolution
         long difficulty = Difficulty(rules, s, user, ability);
         events.Add(new TargetsLocked(user, locked));
 
-        s = Targets(rules, s, new InFlight(user, ability, target, locked, difficulty, Harmful: false), 0, events, before, []);
+        s = Targets(rules, s, new InFlight(user, ability, target, locked, difficulty, Harmful: false, Mode: mode), 0, events, before, []);
         return (events.ToImmutable(), s);
     }
 
@@ -238,7 +240,7 @@ internal static class Resolution
     // Harmful is carried from an earlier suspension of the use (M1-13b plan call 10): false from Use, the frame's bit
     // from Continue.
     private sealed record InFlight(
-        UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful);
+        UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful, AttackMode? Mode = null);
 
     // The locked targets from `from` on, then AbilityResolved and the Hidden end (EndHidden); stops at a suspension or a
     // run end. `before` is the state the use's factions are judged on, `prior` the use's events raised before `events`.

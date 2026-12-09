@@ -4,6 +4,7 @@ using System.Numerics;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
@@ -93,12 +94,12 @@ public static partial class AbilityUse
     /// not the turn-start condition steps (tick damage, windows ending) that run before the use resolves.
     /// </remarks>
     public static AbilityPreview Preview(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         var view = View(rules, s, user, abilityId, target);
-        var error = Targetable(rules, view, user, abilityId, target);
+        var error = Targetable(rules, view, user, abilityId, target, mode);
         if (error != CommandError.None)
         {
             return new AbilityPreview(error, [], [], []);
