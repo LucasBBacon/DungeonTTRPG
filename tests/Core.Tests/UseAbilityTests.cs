@@ -541,7 +541,7 @@ public class UseAbilityTests
         public bool Equals(Command? x, Command? y) => (x, y) switch
         {
             (UseAbilityCommand a, UseAbilityCommand b) =>
-                a.User == b.User && a.AbilityId == b.AbilityId && (a.Target, b.Target) switch
+                a.User == b.User && a.AbilityId == b.AbilityId && a.Mode == b.Mode && (a.Target, b.Target) switch
                 {
                     (UnitsTarget p, UnitsTarget q) => p.Units.SequenceEqual(q.Units),
                     var (p, q) => object.Equals(p, q),

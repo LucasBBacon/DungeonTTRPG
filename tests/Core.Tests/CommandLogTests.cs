@@ -167,11 +167,16 @@ public class CommandLogTests
     [InlineData("{\"type\":\"escape\",\"unit\":1,\"skill\":\"Athletics\"")]
     [InlineData("{\"type\":\"setReactionPolicy\",\"unit\":1,\"ability\":\"a.x\",\"mode\":\"Always\"")]
     [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1")]
-    [InlineData("{\"type\":\"retrieve\",\"unit\":1,\"item\":1")]
+    [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1")]
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1")]
     [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1")]
-    public void Attack_mode_on_another_command_is_refused(string open) =>
+    public void Attack_mode_on_another_command_is_refused(string open)
+    {
+        // The line itself loads without the field.
+        CommandLog.Load(Log(open + "}"));
+
         Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(open + ",\"attackMode\":\"throw\"}")));
+    }
 
     [Fact]
     public void An_undefined_mode_refuses_to_save() =>
