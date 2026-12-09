@@ -51,6 +51,13 @@ internal sealed record AttackPlan(
     int ExploitDice);
 
 /// <summary>
+/// A part 0 die a weapon attack can build (M1-16b-2 final review RC-1; <see cref="WeaponAttack.DerivedBoundProblem"/>):
+/// the <see cref="Die"/>, and whether an Exploit part can follow it (<see cref="Exploit"/>: a melee, reach, throw or
+/// launcher source; never the unarmed strike, an improvised blow or the haft).
+/// </summary>
+internal readonly record struct DerivedDie(WeaponDice Die, bool Exploit);
+
+/// <summary>
 /// The weapon-attack builder (M1-16b-2). Stage A, target-free and draw-free, serves <c>AbilityUse.Targetable</c>:
 /// <see cref="Ready"/> (<see cref="CommandError.NoWeapon"/>, then <see cref="CommandError.LoadingSpent"/>) and
 /// <see cref="Source"/> (the selection table, then <see cref="CommandError.TooClose"/> or
@@ -301,7 +308,8 @@ internal static class WeaponAttack
     /// <see cref="GameState.TurnId"/>), takes <see cref="WeaponsTuning.ExploitDiceAt"/> dice of part 0's type and sides.</item>
     /// </list>
     /// Throws <see cref="InvalidOperationException"/> when <see cref="Source"/> refuses (the caller's <c>Targetable</c>
-    /// has accepted) or the parts fail <see cref="AbilityUse.CheckPreviewable"/>.
+    /// has accepted) or the parts fail <see cref="AbilityUse.CheckPreviewable"/>, which <see cref="DerivedBoundProblem"/>
+    /// rules out for every ability a <see cref="RulesContext"/> holds (final review RC-1).
     /// </summary>
     internal static AttackPlan Plan(
         RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, UnitId target, Ability? pinned = null)
@@ -350,6 +358,72 @@ internal static class WeaponAttack
         return new AttackPlan(
             source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice);
     }
+
+    /// <summary>
+    /// The load-time derived-part bound (M1-16b-2 plan call 8, lead's call 4, WA-53; final review RC-1): the first part 0
+    /// die of <paramref name="dice"/>, Exploit die count and part 0 flat behind which <see cref="Plan"/> could build
+    /// <c>[part 0, Exploit?, ..stored]</c> parts that fail <see cref="AbilityUse.CheckPreviewable"/>; null when it never
+    /// can. <see cref="RulesContext"/> refuses an ability for which this is not null, so <see cref="Plan"/> never throws on
+    /// the parts of an ability the rules hold.
+    /// <para>
+    /// Plan's part 0 is n dice of s sides with a flat f; its Exploit part is e dice of the same s sides with flat 0, where
+    /// e is 0 or an entry of <paramref name="exploitDice"/>, never for a <c>natural.*</c> ability nor behind a die that
+    /// cannot take Exploit. Each (n, s) and each e is tried exactly. The flat f is tried at -MaxPartFlat and +MaxPartFlat
+    /// only, which covers every f: a flat past them fails CheckPreviewable on part 0 alone, whatever is stored, and inside
+    /// them the A term grows with |f| while part 0's L(n) · L(2n) is s^n · s^2n at f = -MaxPartFlat (f + 2n &lt; 2), 4 · 4 at
+    /// f = +MaxPartFlat for even s, and at most the larger of those for any f between: an odd s gives s^n · s^2n at any
+    /// f, and an even s gives 4 · 4 (f + n &gt;= 2), s^n · 4 &lt;= s^n · s^2n (f + n &lt; 2 &lt;= f + 2n, as s^2n &gt;= 4) or
+    /// s^n · s^2n. So when every tried list passes, every list Plan can build passes.
+    /// </para>
+    /// </summary>
+    internal static (WeaponDice Die, int ExploitDice, int Flat)? DerivedBoundProblem(
+        AbilityDefinition ability, ImmutableArray<DerivedDie> dice, ImmutableArray<int> exploitDice)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        if (!ability.WeaponAttack)
+        {
+            return null;
+        }
+
+        bool natural = ability.Id.StartsWith(MonsterWeapons.NaturalPrefix, StringComparison.Ordinal);
+        foreach (var derived in dice)
+        {
+            var die = derived.Die;
+            for (int x = -1; x < exploitDice.Length; x++)
+            {
+                int exploit = x < 0 ? 0 : exploitDice[x];
+                if (exploit > 0 && (natural || !derived.Exploit))
+                {
+                    continue;
+                }
+
+                foreach (int flat in ExtremeFlats)
+                {
+                    var parts = ImmutableArray.CreateBuilder<DamagePart>();
+                    parts.Add(new DamagePart(DamageType.Bludgeoning, die.Count, die.Sides, flat));
+                    if (exploit > 0)
+                    {
+                        parts.Add(new DamagePart(DamageType.Bludgeoning, exploit, die.Sides, 0));
+                    }
+
+                    if (!ability.Damage.IsDefault)
+                    {
+                        parts.AddRange(ability.Damage);
+                    }
+
+                    if (AbilityUse.CheckPreviewable(parts.ToImmutable()) is not null)
+                    {
+                        return (die, exploit, flat);
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // The part 0 flats DerivedBoundProblem tries: the extremes CheckPreviewable accepts.
+    private static readonly ImmutableArray<int> ExtremeFlats = [-AbilityUse.MaxPartFlat, AbilityUse.MaxPartFlat];
 
     /// <summary>
     /// The ability choice's value of rolling <paramref name="candidate"/> (W 6.2; lead's call 2, plan call 9), the number

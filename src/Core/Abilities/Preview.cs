@@ -225,7 +225,9 @@ public static partial class AbilityUse
     /// Whether <paramref name="parts"/> can be previewed exactly (plan call 14). Null when they can; otherwise the index
     /// of the offending part (-1 for the list as a whole), the part's field (<c>dice</c> or <c>flat</c>; empty for the
     /// list) and the problem. The ability loader and <see cref="RulesContext"/> (for code-built definitions) refuse what
-    /// this refuses, so <see cref="Preview"/> never throws on an ability the rules hold.
+    /// this refuses, and <see cref="RulesContext"/> refuses a weapon attack whose stored parts this refuses behind any
+    /// part 0 and Exploit part its weapons can build (<see cref="WeaponAttack.DerivedBoundProblem"/>, final review RC-1),
+    /// so <see cref="Preview"/> never throws on an ability the rules hold.
     /// <para>
     /// Each part needs 0 to <see cref="MaxPartDice"/> dice of 1 to <see cref="MaxPartSides"/> sides and a flat of
     /// magnitude at most <see cref="MaxPartFlat"/>. Then the list must fit a <c>long</c> rational, by this bound. Over m

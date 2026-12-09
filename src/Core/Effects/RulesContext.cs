@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
@@ -254,8 +255,12 @@ public sealed class RulesContext
             ? throw new ArgumentOutOfRangeException(nameof(n), n, $"Actions per turn run 1 to {TurnBudget.MaxActionsPerTurn}.")
             : new(this, _seams with { ActionsPerTurn = n });
 
-    /// <summary>This context with <see cref="Weapons"/> replaced by <paramref name="tuning"/> (a test seam, e.g. Precision switched on).</summary>
-    internal RulesContext WithWeaponsTuning(WeaponsTuning tuning) => new(this, _seams with { Weapons = tuning });
+    /// <summary>
+    /// This context with <see cref="Weapons"/> replaced by <paramref name="tuning"/> (a test seam, e.g. Precision switched
+    /// on). Throws <see cref="ArgumentException"/> when a weapon attack's stored damage no longer fits the derived-part
+    /// bound under the new Exploit dice or monster row dice (final review RC-1).
+    /// </summary>
+    internal RulesContext WithWeaponsTuning(WeaponsTuning tuning) => Rechecked(new(this, _seams with { Weapons = tuning }), nameof(tuning));
 
     /// <summary>
     /// The monster-attack profiles (M1-16b-2 ruling 1, WA-14, lead's call 13): what each (unit, ability) monster attack is
@@ -268,7 +273,8 @@ public sealed class RulesContext
     /// This context with <see cref="MonsterProfiles"/> set to <paramref name="profiles"/> (a default array reads as empty).
     /// Throws <see cref="ArgumentException"/> unless the profiles are sorted by (unit, ordinal ability id) with no pair
     /// twice, each names an ability of this context that is a <c>weaponAttack</c>, and an item profile's record declares
-    /// its roll ability (so <c>act.attack</c> never has one) and its item's family resolves.
+    /// its roll ability (so <c>act.attack</c> never has one) and its item's family resolves; and unless every weapon
+    /// attack's stored damage still fits the derived-part bound behind the profiles' dice (final review RC-1).
     /// </summary>
     internal RulesContext WithMonsterProfiles(ImmutableArray<MonsterAttackProfile> profiles)
     {
@@ -312,7 +318,126 @@ public sealed class RulesContext
             }
         }
 
-        return new(this, _seams with { MonsterProfiles = profiles });
+        return Rechecked(new(this, _seams with { MonsterProfiles = profiles }), nameof(profiles));
+    }
+
+    // Final review RC-1: a seam that changes the derived dice (the profiles, or the tuning's Exploit dice and row dice)
+    // checks the derived-part bound again, so no seam lets WeaponAttack.Plan build unpreviewable parts.
+    private static RulesContext Rechecked(RulesContext next, string paramName)
+    {
+        foreach (var ability in next._abilities)
+        {
+            if (next.DerivedBoundMessage(ability) is { } problem)
+            {
+                throw new ArgumentException($"The weapon attack {ability.Id}: {problem}", paramName);
+            }
+        }
+
+        return next;
+    }
+
+    // The derived-part bound (M1-16b-2 plan call 8, lead's call 4, WA-53; final review RC-1): null when every part list
+    // WeaponAttack.Plan can build for the ability in this context passes AbilityUse.CheckPreviewable; else the problem.
+    private string? DerivedBoundMessage(AbilityDefinition ability)
+    {
+        if (!ability.WeaponAttack
+            || WeaponAttack.DerivedBoundProblem(ability, DerivedDice(ability.Id), Weapons.ExploitDiceByBand) is not { } problem)
+        {
+            return null;
+        }
+
+        string flat = problem.Flat.ToString("+0;-0", CultureInfo.InvariantCulture);
+        return $"the stored parts exceed the preview bound behind the weapon part {problem.Die}{flat} and {problem.ExploitDice} "
+            + "Exploit dice this context can build (lead's call 4; final review RC-1).";
+    }
+
+    // Every part 0 die a weapon attack of abilityId can build here (final review RC-1): the unarmed strike's none; each
+    // item's weapon dice and versatile dice, which Exploit can follow (melee, reach, throw or launcher); each family's
+    // improvised dice, which it cannot (an improvised blow or the haft); and one die per monster profile of abilityId at
+    // each row die level, as a minion too (MonsterWeapons.Die or NaturalDie), which Exploit can follow for an item.
+    private ImmutableArray<DerivedDie> DerivedDice(string abilityId)
+    {
+        var dice = ImmutableArray.CreateBuilder<DerivedDie>();
+        void Add(WeaponDice die, bool exploit)
+        {
+            var derived = new DerivedDie(die, exploit);
+            if (!dice.Contains(derived))
+            {
+                dice.Add(derived);
+            }
+        }
+
+        Add(new WeaponDice(0, 0), false);
+        foreach (var item in _items)
+        {
+            if (item.Weapon is { } weapon)
+            {
+                foreach (var die in weapon.Dice)
+                {
+                    Add(die, true);
+                }
+
+                if (weapon.VersatileDice is { } versatile)
+                {
+                    Add(versatile, true);
+                }
+            }
+        }
+
+        foreach (var family in _families)
+        {
+            if (family.Improvised is { } improvised)
+            {
+                foreach (var die in improvised.Dice)
+                {
+                    Add(die, false);
+                }
+            }
+        }
+
+        // The row die changes only at a row's level, so level 0 and each row's level reach every row die.
+        var levels = ImmutableArray.CreateBuilder<int>();
+        levels.Add(0);
+        foreach (var row in Weapons.MonsterRowDie)
+        {
+            if (row.FromLevel > 0)
+            {
+                levels.Add(row.FromLevel);
+            }
+        }
+
+        foreach (var profile in _seams.MonsterProfiles)
+        {
+            if (!string.Equals(profile.AbilityId, abilityId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (int level in levels)
+            {
+                if (profile.Item is { Weapon: { } block })
+                {
+                    AddMonsterDie(MonsterWeapons.Die(Weapons, block, level, false, false), true);
+                    AddMonsterDie(MonsterWeapons.Die(Weapons, block, level, false, true), true);
+                }
+                else
+                {
+                    AddMonsterDie(MonsterWeapons.NaturalDie(Weapons, level, false), false);
+                }
+            }
+        }
+
+        return dice.ToImmutable();
+
+        // A monster's one die, and its minion die when the sides have one (SmallerDie throws for the rest, as Source would).
+        void AddMonsterDie(int sides, bool exploit)
+        {
+            Add(new WeaponDice(1, sides), exploit);
+            if (WeaponDice.IsWeaponSides(sides))
+            {
+                Add(new WeaponDice(1, MonsterWeapons.SmallerDie(sides)), exploit);
+            }
+        }
     }
 
     /// <summary>The profile of <paramref name="unit"/>'s attack <paramref name="abilityId"/>, or null if there is none.</summary>
@@ -486,6 +611,12 @@ public sealed class RulesContext
             string damage = Member(at, "damage");
             throw new ContentLoadException(
                 ability.File, bad.Part < 0 ? damage : Member(Item(damage, bad.Part), bad.Field), bad.Problem);
+        }
+
+        // A weapon attack's stored parts behind every derived part this context can build (final review RC-1).
+        if (DerivedBoundMessage(ability) is { } derived)
+        {
+            throw new ContentLoadException(ability.File, Member(at, "damage"), derived);
         }
 
         bool limited = IsLimited(ability);

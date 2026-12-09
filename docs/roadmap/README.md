@@ -1069,8 +1069,11 @@ Plan calls (one line each; the plan has the detail):
    Carried to M1-19.
 7. Names: the record field `AbilityDefinition.DeclaredAbility` (JSON `ability`), the frame field
    `AbilityFrame.AttackAbility`, the command field `UseAbilityCommand.Mode` (log and frame key `attackMode`).
-8. The derived-part bound is checked twice: at load (`[20d12 + MaxPartFlat, 20d12, ..stored]`) and at build time on
-   the plan's parts (throws `InvalidOperationException`).
+8. The derived-part bound is checked twice: at load and at build time on the plan's parts (throws
+   `InvalidOperationException`). The load check (final review RC-1) runs in `RulesContext`, and again when the profiles
+   or the weapons tuning change: the stored parts behind every part 0 die the loaded weapons, improvised dice, unarmed
+   strike and monster profiles give, at flat ±`MaxPartFlat`, with every Exploit die count, so build never throws. It
+   replaced the `[20d12 + MaxPartFlat, 20d12, ..stored]` stand-ins, which a negative flat or a 1-die Exploit could beat.
 9. The ability choice: faces scaled to 400, hits include crits, raw linear averages (no min-1 clamp, no ladder), Exploit
    counted only when unspent under folded advantage, ties to Dexterity; profiles and pinned resumes skip it.
 10. Part order `[part0, exploit?, ..record.Damage]`: every flat on part 0; Exploit is dice-only with part 0's type and die.

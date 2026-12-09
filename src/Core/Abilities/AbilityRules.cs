@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Immutable;
 using Dungeon.Core.Combat;
-using Dungeon.Core.Damage;
 using Dungeon.Core.Stats;
 using static Dungeon.Core.Content.ContentJson;
 
@@ -34,10 +32,12 @@ namespace Dungeon.Core.AbilityModel;
 /// <item>the damage and effects lists are not default; a damage part has dice and sides both at least 1 or both 0;</item>
 /// <item>a declared ability (<c>ability</c>) is on a weapon attack only, and is Strength or Dexterity (W 6.2); a weapon
 /// attack (M1-16b-2 plan call 6, lead's call 1) has no resolve, a single target of count 1 and range 0 (the weapon's
-/// range is used), no hook, the cost <c>attack</c>, <c>action</c> or <c>bonus</c>, and stored damage that still fits the
-/// preview bound behind the largest derived parts (lead's call 4). Effects and forced movement are allowed.</item>
+/// range is used), no hook, and the cost <c>attack</c>, <c>action</c> or <c>bonus</c>. Effects and forced movement are
+/// allowed.</item>
 /// </list>
-/// Pool and effect references, the preview bound and the AB 14.5 static checks are separate.
+/// Pool and effect references, the preview bound (a weapon attack's behind its derived parts: lead's call 4, checked by
+/// <see cref="Effects.RulesContext"/> against the loaded weapons and tuning, final review RC-1) and the AB 14.5 static
+/// checks are separate.
 /// </summary>
 internal static class AbilityRules
 {
@@ -206,8 +206,8 @@ internal static class AbilityRules
         return null;
     }
 
-    // A weapon attack (M1-16b-2 plan call 6; lead's calls 1 and 4): what the weapon supplies is never stored. The bound
-    // spreads the damage list, so it runs after the default-list checks.
+    // A weapon attack (M1-16b-2 plan call 6; lead's call 1): what the weapon supplies is never stored. The derived-part
+    // bound (lead's call 4) needs the weapons and the tuning, so RulesContext checks it (final review RC-1).
     private static (string Field, string Problem)? CheckWeaponAttack(AbilityDefinition ability, string at)
     {
         if (ability.DeclaredAbility is { } declared)
@@ -254,20 +254,9 @@ internal static class AbilityRules
             return (Member(at, "hook"), "a weapon attack runs no hook.");
         }
 
-        if (ability.Cost.Kind is not (CostKind.Attack or CostKind.Action or CostKind.Bonus))
-        {
-            return (Member(at, "cost"), "a weapon attack costs attack, action or bonus.");
-        }
-
-        ImmutableArray<DamagePart> bound =
-        [
-            new DamagePart(DamageType.Bludgeoning, 20, 12, AbilityUse.MaxPartFlat),
-            new DamagePart(DamageType.Bludgeoning, 20, 12, 0),
-            .. ability.Damage,
-        ];
-        return AbilityUse.CheckPreviewable(bound) is null
-            ? null
-            : (Member(at, "damage"), "the derived weapon parts and the stored parts exceed the preview bound (lead's call 4).");
+        return ability.Cost.Kind is not (CostKind.Attack or CostKind.Action or CostKind.Bonus)
+            ? (Member(at, "cost"), "a weapon attack costs attack, action or bonus.")
+            : null;
     }
 
     // M1-14b plan call 1: a leaveZone reaction is an opportunity attack. It has an attack resolve and damage, bonus 0 and
