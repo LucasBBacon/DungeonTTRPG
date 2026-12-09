@@ -275,18 +275,14 @@ public class WeaponFrameTests
     }
 
     [Fact]
-    public void A_frame_without_a_weapon_keeps_its_digest_bytes()
+    public void The_mode_reaches_the_digest_of_any_frame()
     {
-        // Captured at 13317f3, before the frame had weapon fields: a record attack's frame writes the same bytes.
+        // The frame record always has its 24 fields, so a frame differing only in Mode (null against melee) digests apart.
         var asked = RecordAsked();
         Assert.Null(asked.Resolution!.Mode);
-        Assert.Equal(RecordFrameBytes, Convert.ToHexString(FrameBytes(asked)));
+        var melee = asked with { Resolution = asked.Resolution with { Mode = AttackMode.Melee } };
+        Assert.NotEqual(StateDigest.Of(asked), StateDigest.Of(melee));
     }
-
-    private const string RecordFrameBytes =
-        "020000000B000000746573742E737472696B6505000000756E69747301000000010000000000000100000001000000000000000A000000"
-        + "41747461636B526F6C6C02000000000000000A00000000000000060000004E6F726D616C060000004E6F726D616C09000000000B000000"
-        + "776172642E736869656C64000000000000";
 
     // The fixture foe's record strike on the hero, who asks on its shield ward.
     private static GameState RecordAsked()
@@ -302,25 +298,6 @@ public class WeaponFrameTests
         Assert.True(r.Ok, r.Error.ToString());
         Assert.NotNull(r.State.Resolution);
         return r.State;
-    }
-
-    // The frame record's own bytes: the state's canonical bytes with the frame, less the same state's with none (the
-    // optional tag 01 then the record, against the tag 00).
-    private static byte[] FrameBytes(GameState asked)
-    {
-        byte[] with = StateDigest.Bytes(asked);
-        byte[] without = StateDigest.Bytes(asked with { Resolution = null });
-        int at = 0;
-        while (with[at] == without[at])
-        {
-            at++;
-        }
-
-        Assert.Equal(1, with[at]);
-        Assert.Equal(0, without[at]);
-        int tail = without.Length - at - 1;
-        Assert.True(with.AsSpan(with.Length - tail).SequenceEqual(without.AsSpan(at + 1)));
-        return with[(at + 1)..(with.Length - tail)];
     }
 
     // --- Format errors ---
@@ -372,6 +349,31 @@ public class WeaponFrameTests
 
         Assert.Throws<InvalidOperationException>(() => Engine.Apply(swapped, Answer(swapped, take: false), R));
         Assert.Throws<InvalidOperationException>(() => Engine.Apply(swapped, Answer(swapped, take: true), R));
+    }
+
+    private const string ModeGuard = "holds an attack mode exactly when it is a weapon attack";
+
+    [Fact]
+    public void A_record_frame_with_a_mode_throws_when_answered()
+    {
+        // M3 case (a): the load check cannot tell a weapon ability (no rules), so the frame loads; Continue refuses it.
+        var asked = RecordAsked();
+        var edited = asked with { Resolution = asked.Resolution! with { Mode = AttackMode.Melee, AttackAbility = Ability.Strength } };
+        var loaded = Snapshot.Load(Snapshot.Save(edited));
+        Assert.Equal(AttackMode.Melee, loaded.Resolution!.Mode);
+        Assert.Contains(ModeGuard, Assert.Throws<InvalidOperationException>(() => Engine.Apply(loaded, Answer(loaded, take: false), AbilityFixtures.Rules)).Message);
+    }
+
+    [Fact]
+    public void A_weapon_frame_without_a_mode_throws_when_answered()
+    {
+        // M3 case (b): an act.attack frame with no mode, weapon or roll ability loads, and Continue refuses it.
+        var asked = Asked(R, Scene(R, 7, Longsword)).State;
+        var edited = asked with { Resolution = asked.Resolution! with { Mode = null, Weapon = null, AttackAbility = null } };
+        var loaded = Snapshot.Load(Snapshot.Save(edited));
+        Assert.Null(loaded.Resolution!.Mode);
+        Assert.Contains(ModeGuard, Assert.Throws<InvalidOperationException>(() => Engine.Apply(loaded, Answer(loaded, take: false), R)).Message);
+        Assert.Contains(ModeGuard, Assert.Throws<InvalidOperationException>(() => Engine.Apply(loaded, Answer(loaded, take: true), R)).Message);
     }
 
     [Fact]

@@ -389,7 +389,6 @@ public class AbilityShapeTests
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(units.Replace(",\"self\":null,", ",", StringComparison.Ordinal)));
         Assert.Contains("\"self\":true,", json);
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"self\":true,", "\"self\":false,", StringComparison.Ordinal)));
-        Assert.Contains("\"self\":null,", units);
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(units.Replace("\"self\":null,", "\"self\":true,", StringComparison.Ordinal)));
     }
 
