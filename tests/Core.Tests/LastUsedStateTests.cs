@@ -5,7 +5,7 @@ namespace Dungeon.Core.Tests;
 
 /// <summary>
 /// M1-16b-2 Task 5 (WA-51, W 20.3): <see cref="Unit.LastUsed"/>, the turn id each key was last used on: its shape, save and
-/// load checks. Nothing writes it at runtime yet (Task 13), so these tests build the states by hand. The sort rule has no
+/// load checks, on states built by hand (Task 13 writes it at runtime: <c>ExploitTests</c>). The sort rule has no
 /// test of its own until a second key exists (M1-16c verbs): with one key, "unsorted" cannot be built apart from
 /// "duplicate".
 /// </summary>

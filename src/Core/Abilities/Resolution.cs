@@ -13,6 +13,7 @@ using ConditionPolarity = Dungeon.Core.Conditions.ConditionPolarity;
 using Conditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
 using DamageEvent = Dungeon.Core.Conditions.DamageEvent;
+using DamagePart = Dungeon.Core.Damage.DamagePart;
 using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
@@ -40,7 +41,10 @@ internal static class Resolution
     /// <see cref="Pools.Spend"/>); <see cref="TargetsLocked"/> (<see cref="AbilityUse.Affected"/>, in unit order; a save's
     /// DC is the user's <c>abilityDifficulty</c>, captured here); then per target, skipping units removed earlier in the
     /// same use: an attack (the attack-roll reaction window, then <see cref="AttackRolled"/>, and on a hit the damage, a
-    /// crit doubling the dice), a skill contest (no window, then <see cref="SkillContested"/>, and on a success the
+    /// crit doubling the dice), a weapon attack (M1-16b-2 Task 13, W 7.5; WA-52: <see cref="WeaponAttack.Plan"/> on the
+    /// paid state, <see cref="AttackDeclared"/>, the draw, the attack-roll window, <see cref="AttackRolled"/>, and on a hit
+    /// the landing of the plan's parts, then <see cref="ExploitApplied"/> when the hit took Exploit and the run goes on;
+    /// see <see cref="LandWeapon"/>), a skill contest (no window, then <see cref="SkillContested"/>, and on a success the
     /// landing a hit has, never a crit; M1-14a plan call 3), a save (the own-save window when the user is of another faction from the saver, then
     /// <see cref="SaveRolled"/>, and on a failure the damage; a target holding <c>autoFail.&lt;save&gt;</c> draws nothing,
     /// opens no window and fails, <see cref="SaveAutoFailed"/> in place of <see cref="SaveRolled"/>: M1-13a plan call 5); a fired reaction raises <see cref="ReactionTaken"/>
@@ -76,9 +80,10 @@ internal static class Resolution
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AbilityTarget target, bool opener = false,
         AttackMode? mode = null)
     {
+        // M1-16b-2 plan call 3: a null mode on a weapon attack is the melee input, normalised once here.
         if (ability.WeaponAttack)
         {
-            throw new NotSupportedException("weapon resolution is built in M1-16b-2 Task 13");
+            mode ??= AttackMode.Melee;
         }
 
         var before = s;
@@ -225,7 +230,7 @@ internal static class Resolution
         {
             // The record has no effects and no forced movement (plan call 1), so the landing is the damage alone.
             var use = new InFlight(reactor, ability, new UnitsTarget([mover]), [mover], 0, Harmful: false);
-            s = Land(rules, s, use, mover, result.Crit, events);
+            s = Land(rules, s, use, mover, result.Crit, events, ability.Damage);
         }
 
         if (s.Ended is null)
@@ -518,9 +523,14 @@ internal static class Resolution
             return Searched(rules, s, use, search, events);
         }
 
+        if (ability.WeaponAttack)
+        {
+            return ResolveWeapon(rules, s, use, target, events);
+        }
+
         if (Prepare(rules, s, use.User, ability, target, use.Difficulty) is not { } setup)
         {
-            s = Land(rules, s, use, target, crit: false, events);
+            s = Land(rules, s, use, target, crit: false, events, ability.Damage);
             return s.Ended is null && s.FindUnit(target) is not null ? Hook(rules, s, use, target, events) : s;
         }
 
@@ -528,7 +538,7 @@ internal static class Resolution
         if (ability.Resolve is SaveResolve auto && Conditions.AutoFails(rules, s, target, auto.Save))
         {
             events.Add(new SaveAutoFailed(target, auto.Save));
-            return Land(rules, s, use, target, crit: false, events);
+            return Land(rules, s, use, target, crit: false, events, ability.Damage);
         }
 
         // M1-14a plan call 3: the guarded draw; out of combat no contest reaches here (RR11 6.3).
@@ -563,6 +573,80 @@ internal static class Resolution
         }
 
         return Decide(rules, s, use, target, setup, roll, events);
+    }
+
+    // M1-16b-2 Task 13 (W 7.5; plan calls 20, 22 to 24): one target of a weapon attack. The plan on the paid state
+    // (before the draw), AttackDeclared, the d20 on the plan's mode, the attack-roll window on the plan's setup, then the
+    // outcome on the setup the window leaves, AttackRolled, and on a hit LandWeapon. A window that asks cannot suspend a
+    // weapon attack until Task 15.
+    private static GameState ResolveWeapon(
+        RulesContext rules, GameState s, InFlight use, UnitId target, ImmutableArray<GameEvent>.Builder events)
+    {
+        var plan = WeaponAttack.Plan(rules, s, use.User, use.Ability, use.Mode!.Value, target);
+        events.Add(new AttackDeclared(
+            use.User, target, plan.Source.Kind, plan.Setup.Mode, false, plan.Spec.Ability, plan.Source.Item?.Id));
+
+        D20Roll roll;
+        (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
+
+        var (fired, ask, setup, after) = Reactions.Window(rules, s, target, ReactionTrigger.AttackRoll, plan.Setup, roll);
+        if (ask is not null)
+        {
+            throw new NotSupportedException("suspending a weapon attack is built in M1-16b-2 Task 15");
+        }
+
+        if (fired is not null)
+        {
+            events.Add(new ReactionTaken(target, fired));
+        }
+
+        s = after;
+        var result = Contests.ResolveAttack(setup, roll);
+        events.Add(new AttackRolled(use.User, target, result));
+        return result.Hit ? LandWeapon(rules, s, use, target, plan, result.Crit, events) : s;
+    }
+
+    /// <summary>
+    /// A weapon hit (W 7.5 steps 8 to 11; WA-51, WA-52; plan call 22): when the plan took Exploit, the attacker's
+    /// <see cref="Unit.LastUsed"/> entry <see cref="TurnKeys.Exploit"/> is set to <see cref="GameState.TurnId"/> (only the
+    /// attacker's unit is rebuilt), before the damage is rolled; then <see cref="Land"/> with the plan's parts (the damage,
+    /// the record's forced movement and its effects); then <see cref="ExploitApplied"/> when the hit took Exploit and the run
+    /// has not ended, even if the target died.
+    /// </summary>
+    private static GameState LandWeapon(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, bool crit,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        if (plan.ExploitDice > 0)
+        {
+            s = MarkUsed(s, use.User, TurnKeys.Exploit);
+        }
+
+        s = Land(rules, s, use, target, crit, events, plan.Parts);
+        if (plan.ExploitDice > 0 && s.Ended is null)
+        {
+            events.Add(new ExploitApplied(use.User, plan.ExploitDice, plan.Source.Die.Sides, false));
+        }
+
+        return s;
+    }
+
+    // WA-51: the unit's last-used entry for key set to the current turn id, the entries kept key-sorted, each key once.
+    private static GameState MarkUsed(GameState s, UnitId user, string key)
+    {
+        var unit = s.FindUnit(user)!;
+        var used = new TurnKeyUse(key, s.TurnId);
+        var entries = unit.LastUsed;
+        int at = 0;
+        while (at < entries.Length && string.CompareOrdinal(entries[at].Key, key) < 0)
+        {
+            at++;
+        }
+
+        entries = at < entries.Length && string.Equals(entries[at].Key, key, StringComparison.Ordinal)
+            ? entries.SetItem(at, used)
+            : entries.Insert(at, used);
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { LastUsed = entries }) };
     }
 
     // M1-14a plan call 5 (owner ruling 7): a Search walks s.Units in id order, and for each living unit of another
@@ -634,7 +718,7 @@ internal static class Resolution
             {
                 var result = Contests.ResolveAttack(setup, roll);
                 events.Add(new AttackRolled(use.User, target, result));
-                return result.Hit ? Land(rules, s, use, target, result.Crit, events) : s;
+                return result.Hit ? Land(rules, s, use, target, result.Crit, events, use.Ability.Damage) : s;
             }
 
             case SaveResolve:
@@ -644,7 +728,7 @@ internal static class Resolution
                 // rulings record 1.3, 1.5).
                 var result = Contests.ResolveCheck(setup, roll);
                 events.Add(new SaveRolled(target, result));
-                return result.Success ? Saved(rules, s, use, target, events) : Land(rules, s, use, target, crit: false, events);
+                return result.Success ? Saved(rules, s, use, target, events) : Land(rules, s, use, target, crit: false, events, use.Ability.Damage);
             }
 
             case SkillResolve skill:
@@ -656,7 +740,7 @@ internal static class Resolution
                 UnitId? against = skill.Scope == SkillScope.Hide ? null : target;
                 events.Add(new SkillContested(
                     use.User, against, skill.Scope, skill.Skill, skill.Defence, roll.Kept, result.Total, result.Target, roll.Mode, result.Success));
-                return result.Success ? Land(rules, s, use, target, crit: false, events) : s;
+                return result.Success ? Land(rules, s, use, target, crit: false, events, use.Ability.Damage) : s;
             }
 
             default:
@@ -733,15 +817,16 @@ internal static class Resolution
             ? null
             : ForcedMovement.Plan(rules, s, user, holder.Pos, target, ability.ForcedMovement);
 
-    // The damage (a crit doubling the dice), then the forced movement (M1-13b plan call 8), then the ability's effects on
-    // a target that still stands.
+    // The damage of parts (the record's own, or a weapon plan's; a crit doubling the dice), then the forced movement
+    // (M1-13b plan call 8), then the ability's effects on a target that still stands.
     private static GameState Land(
-        RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events)
+        RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events,
+        ImmutableArray<DamagePart> parts)
     {
         var ability = use.Ability;
-        if (!ability.Damage.IsDefaultOrEmpty)
+        if (!parts.IsDefaultOrEmpty)
         {
-            var (damage, rolled) = Damage.Roll(s, ability.Damage, crit);
+            var (damage, rolled) = Damage.Roll(s, parts, crit);
             events.Add(new DamageRolled(target, damage));
             var (harm, next) = Harm.Deal(rules, rolled, target, damage);
             events.AddRange(harm.Events);

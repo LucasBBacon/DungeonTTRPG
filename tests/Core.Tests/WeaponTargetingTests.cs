@@ -11,8 +11,8 @@ namespace Dungeon.Core.Tests;
 /// M1-16b-2 Task 10 (WA-13, lead's call 10, plan calls 2 and 32): the weapon attack's targeting. Builder stage A
 /// (<see cref="WeaponAttack.Ready"/>, <see cref="WeaponAttack.Source"/>) and the <c>Targetable</c> weapon branch: reach,
 /// <c>minReach</c>, the haft strike, thrown and launcher range, <see cref="CommandError.NoWeapon"/>, and the refusal
-/// order. Accepted cases go through <see cref="AbilityUse.CheckTarget"/> (<see cref="Ok"/>), never
-/// <see cref="Engine.Apply(GameState, Command, RulesContext)"/>: resolution is built in Task 13.
+/// order. Accepted cases go through <see cref="AbilityUse.CheckTarget"/> (<see cref="Ok"/>); from Task 13 the accepted
+/// cases below the matrix also resolve through <see cref="Engine.Apply(GameState, Command, RulesContext)"/> (<see cref="Resolves"/>).
 /// </summary>
 public class WeaponTargetingTests
 {
@@ -42,6 +42,10 @@ public class WeaponTargetingTests
         return calm ? s : InFight(s, [H, F, .. extra.Select(u => u.Id)]);
     }
 
+    // M1-16b-2 Task 13: the attack resolves through Engine.Apply.
+    private static void Resolves(RulesContext rules, GameState s, UnitId target, AttackMode? mode = null) =>
+        Assert.Equal(CommandError.None, Use(rules, s, H, target, mode).Error);
+
     private static AttackSource? SourceAt(RulesContext rules, GameState s, AttackMode mode, int distance, CommandError expected)
     {
         var (error, source) = WeaponAttack.Source(rules, s, H, rules.Ability(Attack), mode, distance);
@@ -55,6 +59,7 @@ public class WeaponTargetingTests
         var s = Scene(R, 2, Pike, extra: Hero(3, 1, 0));
 
         Ok(R, s, H, F);
+        Resolves(R, s, F);
         Assert.Equal(AttackKind.Reach, SourceAt(R, s, AttackMode.Melee, 2, CommandError.None)!.Kind);
     }
 
@@ -106,6 +111,7 @@ public class WeaponTargetingTests
         Assert.Null(SourceAt(rules, Scene(rules, 1, Pike), AttackMode.Melee, 1, CommandError.TooClose));
         AssertRefused(rules, Scene(rules, 1, Pike), Command(H, F), CommandError.TooClose);
         Ok(rules, Scene(rules, 2, Pike), H, F);
+        Resolves(rules, Scene(rules, 2, Pike), F);
     }
 
     [Theory]
@@ -134,6 +140,7 @@ public class WeaponTargetingTests
         var s = Scene(R, 1, null);
 
         Ok(R, s, H, F, AttackMode.Unarmed);
+        Resolves(R, s, F, AttackMode.Unarmed);
         var fist = SourceAt(R, s, AttackMode.Unarmed, 1, CommandError.None)!;
         Assert.Equal(AttackKind.Unarmed, fist.Kind);
         Assert.Equal(new WeaponDice(0, 0), fist.Die);
@@ -149,6 +156,7 @@ public class WeaponTargetingTests
     public void A_longbow_reaches_its_range()
     {
         Ok(R, Scene(R, 14, Longbow), H, F);
+        Resolves(R, Scene(R, 14, Longbow), F);
         var shot = SourceAt(R, Scene(R, 14, Longbow), AttackMode.Melee, 14, CommandError.None)!;
         Assert.Equal(AttackKind.Launcher, shot.Kind);
         Assert.Equal((1, 14), (shot.MinRange, shot.MaxRange));
@@ -160,6 +168,7 @@ public class WeaponTargetingTests
     public void A_dagger_throws_to_its_thrown_range()
     {
         Ok(R, Scene(R, 5, Dagger), H, F, AttackMode.Throw);
+        Resolves(R, Scene(R, 5, Dagger), F, AttackMode.Throw);
         var thrown = SourceAt(R, Scene(R, 5, Dagger), AttackMode.Throw, 5, CommandError.None)!;
         Assert.Equal(AttackKind.Throw, thrown.Kind);
         Assert.Equal(new WeaponDice(1, 4), thrown.Die);
@@ -226,6 +235,7 @@ public class WeaponTargetingTests
     public void Attack_on_an_ally_is_legal_in_combat_and_NotInCombat_outside()
     {
         Ok(R, Scene(R, 3, Dagger, extra: Hero(3, 1, 0)), H, A);
+        Resolves(R, Scene(R, 3, Dagger, extra: Hero(3, 1, 0)), A);
         AssertRefused(R, Scene(R, 3, Dagger, calm: true, extra: Hero(3, 1, 0)), Command(H, A), CommandError.NotInCombat);
     }
 }

@@ -121,6 +121,43 @@ internal static class WeaponFixtures
             Fixtures.FullHp)
         { Abilities = ActionIds };
 
+    /// <summary>An enemy on <see cref="Fixtures.EnemyStats"/> with table HP 60, holding nothing: it outlasts several hits.</summary>
+    public static Unit ToughFoe(int id, int x, int y) =>
+        new(new UnitId(id), new GridPos(x, y), Faction.Enemy, [], Fixtures.EnemyStats with { TableHp = 60 }, 60);
+
+    /// <summary><paramref name="s"/> with <paramref name="effect"/> applied to <paramref name="unit"/>, from itself.</summary>
+    public static GameState Give(GameState s, UnitId unit, string effect) =>
+        Effects.Effects.Apply(s, effect, unit, new EffectSource(unit));
+
+    /// <summary>
+    /// The first seed from 1 on whose state (<paramref name="make"/>) the step <paramref name="act"/> gives a result that
+    /// is <paramref name="wanted"/> (the <c>SeedWhere</c> pattern of <c>AskMeTests</c>, judged on the step itself).
+    /// </summary>
+    public static ulong SeedWhere(Func<ulong, GameState> make, Func<GameState, StepResult> act, Func<StepResult, bool> wanted)
+    {
+        for (ulong seed = 1; seed < 2000; seed++)
+        {
+            if (wanted(act(make(seed))))
+            {
+                return seed;
+            }
+        }
+
+        throw new InvalidOperationException("No seed gives the wanted step.");
+    }
+
+    /// <summary>The one attack roll of <paramref name="r"/>.</summary>
+    public static AttackResult Rolled(StepResult r) => r.Events.OfType<AttackRolled>().Single().Result;
+
+    /// <summary>Whether <paramref name="r"/> was accepted and its one attack roll hit without a crit.</summary>
+    public static bool PlainHit(StepResult r) => r.Ok && Rolled(r) is { Hit: true, Crit: false };
+
+    /// <summary>Whether <paramref name="r"/> was accepted and its one attack roll missed.</summary>
+    public static bool Missed(StepResult r) => r.Ok && !Rolled(r).Hit;
+
+    /// <summary>The event types of <paramref name="r"/>, in order.</summary>
+    public static Type[] Types(StepResult r) => r.Events.Select(e => e.GetType()).ToArray();
+
     /// <summary>An enemy on <see cref="Fixtures.EnemyStats"/> (table HP 12), holding nothing.</summary>
     public static Unit Foe(int id, int x, int y) =>
         new(new UnitId(id), new GridPos(x, y), Faction.Enemy, [], Fixtures.EnemyStats, 12);
@@ -158,8 +195,7 @@ internal static class WeaponFixtures
         Engine.Apply(s, Command(user, target, mode), rules);
 
     /// <summary>
-    /// Asserts <see cref="AbilityUse.CheckTarget"/> accepts the attack. Not <see cref="Engine.Apply(GameState, Command, RulesContext)"/>:
-    /// that reaches <c>Resolution.Use</c>, which throws for a weapon attack until M1-16b-2 Task 13.
+    /// Asserts <see cref="AbilityUse.CheckTarget"/> accepts the attack (validation only; <see cref="Use"/> resolves it).
     /// </summary>
     public static void Ok(RulesContext rules, GameState s, UnitId user, UnitId target, AttackMode? mode = null) =>
         Assert.Equal(CommandError.None, AbilityUse.CheckTarget(rules, s, user, Attack, new UnitsTarget([target]), mode));

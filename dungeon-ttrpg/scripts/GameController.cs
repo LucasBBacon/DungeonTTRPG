@@ -180,6 +180,9 @@ public partial class GameController : Node3D
                 return false;   // M1-14a's skill contest roll; the demo shows no rolls yet
             case OpportunityAttacked:
                 return false;   // M1-14b's opportunity-attack marker; the demo has no monsters, so no OA can reach it yet
+            case AttackDeclared:
+            case ExploitApplied:
+                return false;   // M1-16b's attack markers; the demo shows no rolls yet
             case MoveDenied:
                 return false;   // the hero waited a tick where it stands; nothing to animate
             case ItemCreated:
