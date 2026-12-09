@@ -174,12 +174,12 @@ internal static class Resolution
         s = s with { Pending = null, Resolution = null };
         if (take)
         {
-            (setup, s) = Reactions.Take(rules, s, reactor, frame.Candidate, frame.Window, setup);
+            (setup, s) = Reactions.Take(rules, s, reactor, frame.Candidate, frame.Window!.Value, setup);
             events.Add(new ReactionTaken(reactor, frame.Candidate));
         }
         else
         {
-            var (fired, ask, next, after) = Reactions.Window(rules, s, reactor, frame.Window, setup, frame.Roll, frame.Candidate);
+            var (fired, ask, next, after) = Reactions.Window(rules, s, reactor, frame.Window!.Value, setup, frame.Roll, frame.Candidate);
             if (ask is not null)
             {
                 s = Suspend(s, frame with { Candidate = ask }, events);

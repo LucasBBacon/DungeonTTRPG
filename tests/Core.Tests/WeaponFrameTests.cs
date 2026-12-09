@@ -255,7 +255,7 @@ public class WeaponFrameTests
 
     // --- The digest ---
 
-    public static TheoryData<string> Fields => new() { "Mode", "Weapon", "AttackAbility", "Aim" };
+    public static TheoryData<string> Fields => new() { "Mode", "Weapon", "AttackAbility", "Aim", "Window" };
 
     [Theory]
     [MemberData(nameof(Fields))]
@@ -269,6 +269,7 @@ public class WeaponFrameTests
             "Weapon" => frame with { Weapon = frame.Weapon + 1 },
             "AttackAbility" => frame with { AttackAbility = Ability.Dexterity },
             "Aim" => frame with { Aim = true },
+            "Window" => frame with { Window = null },
             _ => throw new ArgumentOutOfRangeException(nameof(field)),
         };
         Assert.NotEqual(StateDigest.Of(asked), StateDigest.Of(asked with { Resolution = changed }));

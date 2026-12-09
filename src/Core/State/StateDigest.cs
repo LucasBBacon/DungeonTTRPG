@@ -318,7 +318,8 @@ public static class StateDigest
     }
 
     // The suspended use (M1-11 plan call 12). The target is a tagged union: the tag, then each shape's fields (absent or
-    // empty for the other shapes; a self target has its tag alone). The setup and roll are written field by field; a save difficulty is present only for
+    // empty for the other shapes; a self target has its tag alone). Field 9 is the window by name, absent for an OnHit
+    // frame (M1-16b-2 Task 16). The setup and roll are written field by field; a save difficulty is present only for
     // a save. Field 19 is the Harmful bit (M1-13b plan call 10). Fields 20 to 23 are a weapon attack's (M1-16b-2 Task 15):
     // 20 the mode by its log name, 21 the weapon instance, 22 the roll ability by name (each absent for another ability
     // and the weapon absent unarmed), 23 the aim bit (false for another ability).
@@ -344,7 +345,9 @@ public static class StateDigest
             w.OptionalString(6, aim is { } d ? Enum.GetName(d) ?? throw new ArgumentException($"Unknown aim {d}.", nameof(f)) : null);
             w.List(7, f.Locked, (e, id) => e.Int32(0, id.Value));
             w.Int32(8, f.Index);
-            w.Enum(9, f.Window);
+            w.OptionalString(9, f.Window is { } window
+                ? Enum.GetName(window) ?? throw new ArgumentException($"Unknown window {window}.", nameof(f))
+                : null);
             w.Int64(10, f.Setup.Bonus);
             w.Int64(11, f.Setup.Target);
             w.Enum(12, f.Setup.Mode);

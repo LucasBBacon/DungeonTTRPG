@@ -6,10 +6,12 @@ namespace Dungeon.Core.AbilityModel;
 
 /// <summary>
 /// An ability use suspended on an "ask me" reaction (M1-11 plan call 12; AB 7.3, 14.3), held in
-/// <see cref="GameState.Resolution"/> while a <see cref="DecisionKind.Reaction"/> decision is pending.
+/// <see cref="GameState.Resolution"/> while a <see cref="DecisionKind.Reaction"/> decision is pending, or a weapon attack
+/// suspended on its step-7 <c>onHit</c> choice while a <see cref="DecisionKind.OnHit"/> decision is pending (M1-16b-2
+/// plan call 17).
 /// <see cref="User"/> used <see cref="AbilityId"/> on <see cref="Target"/>; the cost is paid and <see cref="Locked"/> holds
 /// the targets in unit order. <see cref="Index"/> is the current target, <c>Locked[Index]</c>, whose reaction window
-/// <see cref="Window"/> is open: its d20 is drawn (<see cref="Roll"/>) and <see cref="Setup"/> is the contest it meets.
+/// <see cref="Window"/> is open (null for an OnHit frame, which opens no window): its d20 is drawn (<see cref="Roll"/>) and <see cref="Setup"/> is the contest it meets.
 /// <see cref="Candidate"/> is the ability id of the ward being asked; declining moves on to the next candidate after it
 /// in ability-id order. <see cref="SaveDifficulty"/> is the save DC captured when the targets locked, null for an attack.
 /// <see cref="Held"/> holds the events of the suspended command(s) that can fire triggers (M1-12a plan call 12; review
@@ -24,7 +26,8 @@ namespace Dungeon.Core.AbilityModel;
 /// A weapon attack's frame (M1-16b-2 Task 15; plan calls 7, 17 and 21) also holds its <see cref="Mode"/> input, the
 /// <see cref="Weapon"/> it is made with, its roll <see cref="AttackAbility"/> (the chosen or declared ability, which the
 /// resume pins) and the <see cref="Aim"/> bit (false in M1). For a Reaction frame, <see cref="Setup"/> is the setup before
-/// the window. <see cref="Weapon"/> is always a held instance: the main hand of the active set (a thrown weapon stays
+/// the window; an OnHit frame (Task 16) has a null <see cref="Window"/>, holds the setup after the window, which with
+/// <see cref="Roll"/> hit, and asks <see cref="User"/> about the <c>onHit</c> ability <see cref="Candidate"/>. <see cref="Weapon"/> is always a held instance: the main hand of the active set (a thrown weapon stays
 /// with the thrower), or null for an unarmed or profile attack. A frame of any other ability holds null, null, null and
 /// false.
 /// </para>
@@ -35,7 +38,7 @@ public sealed record AbilityFrame(
     AbilityTarget Target,
     ImmutableArray<UnitId> Locked,
     int Index,
-    ReactionTrigger Window,
+    ReactionTrigger? Window,
     ContestSetup Setup,
     D20Roll Roll,
     string Candidate,

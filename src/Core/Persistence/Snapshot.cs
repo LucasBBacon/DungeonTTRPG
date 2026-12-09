@@ -58,7 +58,8 @@ public static class Snapshot
     /// v16 (M1-16b-2) adds the turn id (<c>turnId</c>) and the budget's Attack counters and weapon ids (<c>budget.attacksUsed</c>,
     /// <c>attacksAllowed</c>, <c>actionWeapon</c>, <c>bonusWeapon</c>) and each unit's last-used turn ids (<c>lastUsed</c>, an
     /// array of <c>{key, turnId}</c>) and the log's weapon-attack mode on a use (<c>attackMode</c>) and the suspended use's
-    /// weapon-attack fields (<c>resolution.attackMode</c>, <c>weapon</c>, <c>attackAbility</c> and <c>aim</c>);
+    /// weapon-attack fields (<c>resolution.attackMode</c>, <c>weapon</c>, <c>attackAbility</c> and <c>aim</c>) and the on-hit
+    /// decision (the pending kind <c>OnHit</c>, whose frame writes <c>resolution.window</c> as null);
     /// version 15 (M1-15b) added the fight count (<c>fightCount</c>) and the ground, claimed and carried item locations (the
     /// location kinds <c>ground</c>, <c>claimed</c> and <c>carried</c>, with the fields <c>x</c>, <c>y</c> and
     /// <c>fightId</c>);
@@ -340,8 +341,8 @@ public static class Snapshot
             }
 
             // Only a decision the rules can produce may be loaded. A shrine boon is checked here, because answering it
-            // changes the source square and the unit; a reaction decision is checked with its suspended use by
-            // GameState.CheckRunState below (M1-11 plan call 12).
+            // changes the source square and the unit; a reaction decision (M1-11 plan call 12) and an on-hit decision (M1-16b-2
+            // Task 16) are checked with their suspended use by GameState.CheckRunState below.
             if (pending.Kind == DecisionKind.ShrineBoon)
             {
                 CheckShrineDecision(pending, state, map);
@@ -1234,7 +1235,7 @@ public static class Snapshot
                 Ability = f.AbilityId,
                 Locked = f.Locked.Select(id => id.Value).ToArray(),
                 Index = f.Index,
-                Window = f.Window.ToString(),
+                Window = f.Window?.ToString(),
                 Setup = new SetupDto { Bonus = f.Setup.Bonus, Target = f.Setup.Target, Mode = f.Setup.Mode.ToString() },
                 Roll = new RollDto { Mode = f.Roll.Mode.ToString(), First = f.Roll.First, Second = f.Roll.Second },
                 Candidate = f.Candidate,
@@ -1307,7 +1308,7 @@ public static class Snapshot
                 target,
                 [.. PersistenceJson.Need(Locked, "resolution locked").Select(id => new UnitId(id))],
                 PersistenceJson.Need(Index, "resolution index"),
-                PersistenceJson.ParseEnum<ReactionTrigger>(Window, "resolution window"),
+                Window is null ? null : PersistenceJson.ParseEnum<ReactionTrigger>(Window, "resolution window"),
                 new ContestSetup(
                     PersistenceJson.Need(setup.Bonus, "resolution setup bonus"),
                     PersistenceJson.Need(setup.Target, "resolution setup target"),

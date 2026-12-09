@@ -52,6 +52,18 @@ internal static class WeaponFixtures
     /// </summary>
     public static readonly string Clumsy = ContestKit.Def(AbilityFixtures.Clumsy, "condition", ContestKit.Add("reflex", -50));
 
+    /// <summary>The id of <see cref="OnHitFixture"/>.</summary>
+    public const string OnHitId = "test.onhit";
+
+    /// <summary>
+    /// The fixture <c>onHit</c> ability (Task 8's shape): cost <c>onHit</c>, one use of <c>pool.fight</c>, one effect
+    /// applying <see cref="AbilityFixtures.Clumsy"/> (held by <see cref="EffectRecords"/>). Register it through
+    /// <see cref="RulesWith"/>.
+    /// </summary>
+    public static readonly AbilityDefinition OnHitFixture = new(
+        AbilityFixtures.File, OnHitId, AbilityKind.Limited, new AbilityCost(CostKind.OnHit), new PoolUse("pool.fight", 1), null, null,
+        [], [new AbilityEffect(AbilityFixtures.Clumsy)], null);
+
     // The repository's action ids (act.attack among them), ordinal: what a Hero holds.
     private static readonly ImmutableArray<string> ActionIds =
         [.. ItemFixtures.Repository().All<AbilityDefinition>().Select(a => a.Id)
