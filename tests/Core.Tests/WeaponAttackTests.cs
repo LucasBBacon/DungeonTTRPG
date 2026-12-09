@@ -182,6 +182,7 @@ public class WeaponAttackTests
         var keen = PlanOf(R, Give(s, H, KeenId));
         Assert.True(keen.Strained);
         Assert.Equal(RollMode.Normal, keen.Setup.Mode);
+        AssertPlan(keen, Ability.Strength, 0, Part(DamageType.Slashing, 1, 12, 0));
 
         var unarmed = PlanOf(R, s, AttackMode.Unarmed);
         Assert.False(unarmed.Strained);
@@ -321,6 +322,29 @@ public class WeaponAttackTests
         // Exploit's sides always equal part 0's.
         var dagger = Give(Scene(R, Hero(1, 0, 0, 0, 3), 1, Dagger), H, KeenId);
         AssertPlan(PlanOf(R, dagger), Ability.Dexterity, 1, Part(DamageType.Piercing, 1, 4, 0), Part(DamageType.Piercing, 1, 4, 0));
+    }
+
+    [Fact]
+    public void Improvised_and_unarmed_never_take_Exploit_even_pinned_to_Dexterity()
+    {
+        // Their candidate lists are Strength only, so the kind gate is reached only through a pinned Dexterity (a resume):
+        // Dexterity at advantage with Exploit unspent, which a melee rapier takes Exploit on.
+        var s = Give(Scene(R, Hero(1, 0, 0, 0, 3), 1, Rapier), H, KeenId);
+        var ability = R.Ability(Attack);
+
+        var control = WeaponAttack.Plan(R, s, H, ability, AttackMode.Melee, F, Ability.Dexterity);
+        Assert.Equal(RollMode.Advantage, control.Setup.Mode);
+        AssertPlan(control, Ability.Dexterity, 1, Part(DamageType.Piercing, 1, 8, 0), Part(DamageType.Piercing, 1, 8, 0));
+
+        var blow = WeaponAttack.Plan(R, s, H, ability, AttackMode.Improvised, F, Ability.Dexterity);
+        Assert.Equal(AttackKind.Improvised, blow.Source.Kind);
+        Assert.Equal(RollMode.Advantage, blow.Setup.Mode);
+        AssertPlan(blow, Ability.Dexterity, 0, Part(DamageType.Bludgeoning, 1, 6, 0));
+
+        var unarmed = WeaponAttack.Plan(R, s, H, ability, AttackMode.Unarmed, F, Ability.Dexterity);
+        Assert.Equal(AttackKind.Unarmed, unarmed.Source.Kind);
+        Assert.Equal(RollMode.Advantage, unarmed.Setup.Mode);
+        AssertPlan(unarmed, Ability.Dexterity, 0, Part(DamageType.Bludgeoning, 0, 0, 1));
     }
 
     [Fact]
