@@ -432,7 +432,7 @@ internal static class Resolution
     /// (<see cref="TurnBudget.AttacksUsed"/> 1 of <c>Turns.AttacksPerAction</c>), closed at once when that is 1; the
     /// action is charged.</item>
     /// <item><c>action</c>: <see cref="TurnBudget.WithActionSpent"/>, which closes any open Attack action.</item>
-    /// <item><c>bonus</c>, <c>free</c>, <c>move:N</c> and <c>none</c>: their own bits, the Attack counters untouched.</item>
+    /// <item><c>bonus</c>, <c>free</c>, <c>move:N</c>, <c>none</c> and <c>onHit</c> (nothing): their own bits, the Attack counters untouched.</item>
     /// </list>
     /// The charged budget holds the cost's own bits only (plan call 11): never the Attack counters or a weapon id.
     /// </summary>
@@ -480,11 +480,12 @@ internal static class Resolution
                 budget = b with { MovementUsed = checked(b.MovementUsed + cost.Move) };
                 break;
             case CostKind.None:
+            case CostKind.OnHit:
                 charged = default;
                 budget = b;
                 break;
             default:
-                throw new InvalidOperationException($"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay.");
+                throw new InvalidOperationException($"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-20).");
         }
 
         s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = budget }) };

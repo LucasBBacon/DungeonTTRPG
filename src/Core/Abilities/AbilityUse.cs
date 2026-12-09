@@ -84,6 +84,7 @@ public static partial class AbilityUse
     /// The action-bar stage (AB 15.4; plan call 4): the reasons that do not depend on a target, in AB 14.3's order. The
     /// first failure: <see cref="CommandError.UnknownUnit"/>; <see cref="CommandError.UnknownAbility"/> (the unit does not
     /// hold it, or the rules lack it); <see cref="CommandError.ReactionOnly"/> (a reaction is never used by command);
+    /// <see cref="CommandError.OnHitOnly"/> (an onHit ability is offered by the hit, never used by command);
     /// <see cref="CommandError.NotYourTurn"/> (in combat, unless the user holds a live turn); the cost
     /// (<see cref="CommandError.NoActionLeft"/>, <see cref="CommandError.NoBonusActionLeft"/>,
     /// <see cref="CommandError.NoFreeInteraction"/>, <see cref="CommandError.NoMovementLeft"/>); then the pool spend
@@ -241,6 +242,11 @@ public static partial class AbilityUse
             return CommandError.ReactionOnly;
         }
 
+        if (ability.Cost.Kind == CostKind.OnHit)
+        {
+            return CommandError.OnHitOnly;
+        }
+
         if (s.Combat is { } combat && !combat.HoldsTurn(user))
         {
             return CommandError.NotYourTurn;
@@ -278,8 +284,9 @@ public static partial class AbilityUse
             CostKind.Free => budget.FreeUsed ? CommandError.NoFreeInteraction : CommandError.None,
             CostKind.Move => Turns.MovementLeft(rules, s, user) < cost.Move ? CommandError.NoMovementLeft : CommandError.None,
             CostKind.None => CommandError.None,
+            CostKind.OnHit => CommandError.None,
             _ => throw new InvalidOperationException(
-                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-16b-2 Task 8, M1-20)."),
+                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-20)."),
         };
         if (error != CommandError.None)
         {

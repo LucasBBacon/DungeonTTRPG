@@ -30,7 +30,7 @@ public enum AbilityKind
     Reaction,
 }
 
-/// <summary>The cost forms of AB 7.1. M1 content accepts <see cref="Action"/>, <see cref="Attack"/>, <see cref="Bonus"/>, <see cref="Free"/>, <see cref="Move"/>, <see cref="None"/> and <see cref="Reaction"/>.</summary>
+/// <summary>The cost forms of AB 7.1. M1 content accepts <see cref="Action"/>, <see cref="Attack"/>, <see cref="Bonus"/>, <see cref="Free"/>, <see cref="Move"/>, <see cref="None"/>, <see cref="OnHit"/> and <see cref="Reaction"/>.</summary>
 public enum CostKind
 {
     /// <summary>The action.</summary>
@@ -56,7 +56,7 @@ public enum CostKind
     /// <summary>The free interaction.</summary>
     Free,
 
-    /// <summary>On a hit; reserved to M1-16b.</summary>
+    /// <summary>Spent after a hit is known and before damage; a pending decision on the user's own turn (M1-16b ruling 4). Never used by command.</summary>
     OnHit,
 
     /// <summary><c>onEvent:&lt;id&gt;</c>; reserved to M1-20.</summary>

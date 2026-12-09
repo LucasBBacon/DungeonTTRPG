@@ -17,7 +17,7 @@ namespace Dungeon.Core.AbilityModel;
 /// weaponAttack?, ability?}</c>.
 /// <list type="bullet">
 /// <item><c>kind</c>: <c>atWill</c>, <c>limited</c> or <c>reaction</c>; <c>passive</c>, <c>toggle</c> and <c>sustained</c> are reserved.</item>
-/// <item><c>cost</c>: <c>action</c>, <c>attack</c> (M1-14a), <c>bonus</c>, <c>free</c>, <c>none</c>, <c>reaction</c> or <c>move:N</c> (N at least 1); <c>onHit</c> (M1-16b) and <c>onEvent:&lt;id&gt;</c> (M1-20) are reserved.</item>
+/// <item><c>cost</c>: <c>action</c>, <c>attack</c> (M1-14a), <c>bonus</c>, <c>free</c>, <c>none</c>, <c>reaction</c> or <c>onHit</c> (M1-16b-2: effects only, no target) or <c>move:N</c> (N at least 1); <c>onEvent:&lt;id&gt;</c> (M1-20) is reserved.</item>
 /// <item><c>pool</c>: <c>{id, count}</c>, count at least 1.</item>
 /// <item><c>target</c>: <c>{shape: single, range, count?, who?}</c> (<c>who</c>: <c>any</c>, the default, <c>foe</c> or
 /// <c>allyOrSelf</c>), <c>{shape: burst, radius, range?}</c>, <c>{shape: cone, length}</c> or <c>{shape: line, length}</c>,
@@ -114,7 +114,7 @@ public sealed class AbilitiesKind : ContentKind
             case "reaction": return new AbilityCost(CostKind.Reaction);
             case "free": return new AbilityCost(CostKind.Free);
             case "none": return new AbilityCost(CostKind.None);
-            case "onHit": return new AbilityCost(CostKind.OnHit); // reserved to M1-16b; refused by AbilityRules
+            case "onHit": return new AbilityCost(CostKind.OnHit); // effects only; AbilityRules.CheckOnHit
         }
 
         if (s.StartsWith("move:", StringComparison.Ordinal))
@@ -133,7 +133,7 @@ public sealed class AbilitiesKind : ContentKind
             return new AbilityCost(CostKind.OnEvent, 0, s.Substring("onEvent:".Length)); // reserved to M1-20; refused by AbilityRules
         }
 
-        throw Fail(file, field, $"unknown cost \"{s}\"; the costs are action, attack, bonus, reaction, free, none and move:N.");
+        throw Fail(file, field, $"unknown cost \"{s}\"; the costs are action, attack, bonus, reaction, free, none, onHit and move:N.");
     }
 
     private static PoolUse Pool(ContentFile file, string at, PoolDto p)

@@ -148,7 +148,6 @@ public class AbilityRecordTests
     // --- Reserved and refused ---
 
     [Theory]
-    [InlineData("onHit", "M1-16b")]
     [InlineData("onEvent:ally.fell", "M1-20")]
     public void A_reserved_cost_is_refused_naming_its_step(string token, string step)
     {
@@ -418,7 +417,7 @@ public class AbilityRecordTests
         { "passive", Built with { Kind = AbilityKind.Passive }, "kind" },
         { "undefined kind", Built with { Kind = (AbilityKind)99 }, "kind" },
         { "attack cost with a move count", Built with { Cost = new AbilityCost(CostKind.Attack, 1) }, "cost" },
-        { "onHit cost", Built with { Cost = new AbilityCost(CostKind.OnHit) }, "cost" },
+        { "onHit cost with a target", Built with { Cost = new AbilityCost(CostKind.OnHit) }, "target" },
         { "onEvent cost", Built with { Cost = new AbilityCost(CostKind.OnEvent, 0, "ally.fell") }, "cost" },
         { "move:0", Built with { Cost = new AbilityCost(CostKind.Move, 0) }, "cost" },
         { "action with a move count", Built with { Cost = new AbilityCost(CostKind.Action, 2) }, "cost" },

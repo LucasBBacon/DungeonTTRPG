@@ -14,8 +14,10 @@ namespace Dungeon.Core.AbilityModel;
 /// <c>$.abilities[id]</c> just as a record is at <c>$.abilities[i]</c>:
 /// <list type="bullet">
 /// <item>the kind is <c>atWill</c>, <c>limited</c> or <c>reaction</c> (the rest are reserved);</item>
-/// <item>the cost is an M1 cost (<c>onHit</c> and <c>onEvent</c> are reserved; <c>attack</c> is unreserved by M1-14a),
-/// <c>move:N</c> has N at least 1, and no other cost carries a move count or an event id;</item>
+/// <item>the cost is an M1 cost (<c>onEvent</c> is reserved; <c>attack</c> is unreserved by M1-14a and <c>onHit</c> by
+/// M1-16b-2), <c>move:N</c> has N at least 1, and no other cost carries a move count or an event id;</item>
+/// <item>an <c>onHit</c> ability (M1-16b-2 ruling 4, WA-33) has effects only: no reaction block, target, resolve, hook,
+/// <c>weaponAttack</c>, damage parts or forced movement (the last three until M1-20 and M1-16e);</item>
 /// <item>a reaction ability, and only one, has the <c>reaction</c> cost and a reaction block; a target is required
 /// unless the ability is a reaction, and absent for one;</item>
 /// <item>a pool use spends at least 1;</item>
@@ -59,6 +61,11 @@ internal static class AbilityRules
             return (Member(at, "cost"), costProblem);
         }
 
+        if (CheckOnHit(ability, at) is { } onHitProblem)
+        {
+            return onHitProblem;
+        }
+
         bool reaction = ability.Kind == AbilityKind.Reaction;
         if (reaction != (ability.Cost.Kind == CostKind.Reaction))
         {
@@ -84,7 +91,7 @@ internal static class AbilityRules
                 return (Member(at, "reaction"), "only a reaction ability has a reaction block.");
             }
 
-            if (ability.Target is null)
+            if (ability.Target is null && ability.Cost.Kind != CostKind.OnHit)
             {
                 return (Member(at, "target"), "the field is missing.");
             }
@@ -150,6 +157,53 @@ internal static class AbilityRules
         }
 
         return CheckForced(ability, Member(at, "forcedMovement"));
+    }
+
+    // An onHit ability (M1-16b-2 ruling 4, WA-33) acts on the unit an attack hit, so it names nothing and rolls nothing.
+    // Resolve, damage and forced movement are provisional: Thunderous (M1-16e) and Hew (M1-20) lift them.
+    private static (string Field, string Problem)? CheckOnHit(AbilityDefinition ability, string at)
+    {
+        if (ability.Cost.Kind != CostKind.OnHit)
+        {
+            return null;
+        }
+
+        if (ability.Reaction is not null)
+        {
+            return (Member(at, "reaction"), "only a reaction ability has a reaction block.");
+        }
+
+        if (ability.Target is not null)
+        {
+            return (Member(at, "target"), "an onHit ability has no target; it acts on the unit the attack hit.");
+        }
+
+        if (ability.Resolve is not null)
+        {
+            return (Member(at, "resolve"), "an onHit ability has no resolve.");
+        }
+
+        if (ability.Hook != ActionHook.None)
+        {
+            return (Member(at, "hook"), "an onHit ability runs no hook.");
+        }
+
+        if (ability.WeaponAttack)
+        {
+            return (Member(at, "weaponAttack"), "an onHit ability is not a weapon attack.");
+        }
+
+        if (!ability.Damage.IsDefault && !ability.Damage.IsEmpty)
+        {
+            return (Member(at, "damage"), "an onHit ability has no damage parts until M1-20 (Hew).");
+        }
+
+        if (!ability.ForcedMovement.IsEmpty)
+        {
+            return (Member(at, "forcedMovement"), "an onHit ability has no forced movement until M1-16e (Thunderous).");
+        }
+
+        return null;
     }
 
     // A weapon attack (M1-16b-2 plan call 6; lead's calls 1 and 4): what the weapon supplies is never stored. The bound
@@ -348,14 +402,13 @@ internal static class AbilityRules
     {
         switch (cost.Kind)
         {
-            case CostKind.OnHit: return "the \"onHit\" cost is reserved to M1-16b.";
             case CostKind.OnEvent: return "the \"onEvent:<id>\" cost is reserved to M1-20.";
             case CostKind.Move:
                 return cost.Move >= 1 && cost.Event is null ? null : "a movement cost is move:N with N a whole number of at least 1.";
-            case CostKind.Action or CostKind.Attack or CostKind.Bonus or CostKind.Reaction or CostKind.Free or CostKind.None:
+            case CostKind.Action or CostKind.Attack or CostKind.Bonus or CostKind.Reaction or CostKind.Free or CostKind.None or CostKind.OnHit:
                 return cost.Move == 0 && cost.Event is null ? null : "only move:N carries a count, and only onEvent an event id.";
             default:
-                return $"unknown cost {(int)cost.Kind}; the costs are action, attack, bonus, reaction, free, none and move:N.";
+                return $"unknown cost {(int)cost.Kind}; the costs are action, attack, bonus, reaction, free, none, onHit and move:N.";
         }
     }
 
