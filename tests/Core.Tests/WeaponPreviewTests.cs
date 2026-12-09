@@ -1,0 +1,388 @@
+using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Content;
+using Dungeon.Core.Damage;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
+using Xunit;
+using static Dungeon.Core.Tests.WeaponFixtures;
+
+namespace Dungeon.Core.Tests;
+
+// These classes share their names with their namespaces, so name them explicitly inside this namespace.
+using Damage = Dungeon.Core.Damage.Damage;
+using Effects = Dungeon.Core.Effects.Effects;
+
+/// <summary>
+/// M1-16b-2 Task 19, box 3 for the attack (AB 16; plan Review Focus 1): for every shipped weapon, unarmed, a monster
+/// profile's crossbow shot and a natural bite, under every mode input, the weapon preview equals the resolution, and its
+/// chance and expected damage equal brute force. Each case is generated from a fixed seed: the hero (1) at (0,1) attacks
+/// the foe (2) at (distance, 1); a second foe (3) at (0,0) is the adjacent hostile when present.
+/// </summary>
+public class WeaponPreviewTests
+{
+    private static readonly UnitId H = new(1);
+    private static readonly UnitId F = new(2);
+    private static readonly UnitId X = new(3);
+
+    private const int Seeds = 8;
+
+    // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
+    private const long MaxOutcomes = 100_000;
+
+    private const string LightCrossbow = "item.weapon.light_crossbow";
+    private const string Dagger = "item.weapon.dagger";
+
+    /// <summary>The "item" of an unarmed hero: both hands empty.</summary>
+    private const string None = "none";
+
+    /// <summary>The profile item group: <see cref="WeaponFixtures.MonsterShot"/> with a light crossbow (Task 18).</summary>
+    private const string ProfileShot = "profile.light_crossbow";
+
+    /// <summary>The 15 shipped <c>item.weapon.*</c> records, ordinal.</summary>
+    private static readonly string[] Shipped =
+    [
+        "item.weapon.dagger", "item.weapon.flail", "item.weapon.greataxe", "item.weapon.greatclub", "item.weapon.greatsword",
+        "item.weapon.handaxe", "item.weapon.light_crossbow", "item.weapon.longbow", "item.weapon.longsword", "item.weapon.mace",
+        "item.weapon.pike", "item.weapon.rapier", "item.weapon.sling", "item.weapon.spear", "item.weapon.warhammer",
+    ];
+
+    private static readonly string[] Items = [.. Shipped, None, ProfileShot, NaturalBite.Id];
+
+    private static readonly int[] Levels = [0, 1, 4, 5, 8, 9, 12];
+
+    // The target's armour class is set with one of these add effects.
+    private static string AcId(int delta) => $"test.wp.ac.{delta}";
+
+    private static readonly string[] AcEffects =
+        [.. Enumerable.Range(-30, 61).Where(n => n != 0).Select(n => ContestKit.Def(AcId(n), "gear", ContestKit.Add("armourClass", n)))];
+
+    private static readonly RulesContext Base =
+        RulesWith([MonsterShot, NaturalBite], ItemFixtures.Repository([.. EffectRecords(AcEffects)]));
+
+    private static readonly GridMap Open = GridMap.Parse(
+        ".................",
+        ".................",
+        ".................");
+
+    private sealed record Case(RulesContext Rules, GameState S, string AbilityId, AttackMode Mode, int Distance, bool OutOfCombat)
+    {
+        public UseAbilityCommand Command => new(H, AbilityId, new UnitsTarget([F]), Mode);
+
+        public AbilityPreview Preview() => AbilityUse.Preview(Rules, S, H, AbilityId, new UnitsTarget([F]), Mode);
+
+        public StepResult Resolve() => Engine.Apply(S, Command, Rules);
+
+        public (CommandError Error, AttackSource? Source) Source() =>
+            WeaponAttack.Source(Rules, S, H, Rules.Ability(AbilityId), Mode, Distance);
+    }
+
+    public static TheoryData<string, AttackMode, int> Cases()
+    {
+        var data = new TheoryData<string, AttackMode, int>();
+        foreach (var item in Items)
+        {
+            foreach (var mode in Enum.GetValues<AttackMode>())
+            {
+                for (int seed = 0; seed < Seeds; seed++)
+                {
+                    data.Add(item, mode, seed);
+                }
+            }
+        }
+
+        return data;
+    }
+
+    private static IEnumerable<(string Item, AttackMode Mode, int Seed)> Rows() =>
+        Cases().Select(row => ((string)row[0], (AttackMode)row[1], (int)row[2]));
+
+    // The case of (item, mode, seed), from a System.Random seeded with a fixed integer (never string.GetHashCode).
+    private static Case Generate(string item, AttackMode mode, int seed)
+    {
+        int fixedSeed = (Array.IndexOf(Items, item) * 1000) + ((int)mode * 100) + seed;
+        var rng = new Random(fixedSeed);
+
+        bool profile = item == ProfileShot || item == NaturalBite.Id;
+        var weapon = item == ProfileShot ? Base.FindItem(LightCrossbow) : profile || item == None ? null : Base.FindItem(item);
+        var block = weapon?.Weapon;
+
+        // Every draw happens on every case, in this order, so the cases stay independent of each other's branches.
+        int str = rng.Next(-3, 6);
+        int dex = rng.Next(-3, 6);
+        int level = Levels[rng.Next(Levels.Length)];
+        int offRoll = rng.Next(3);
+        int distanceRoll = rng.Next(5);
+        bool hostile = rng.Next(2) == 0;
+        int rollMode = rng.Next(4);
+        bool exploitSpent = rng.Next(2) == 0;
+        bool untrained = rng.Next(2) == 0;
+        bool belowThreshold = rng.Next(2) == 0;
+        int ac = 6 + rng.Next(17);
+        int flat = rng.Next(3);
+        bool outOfCombat = rng.Next(4) == 0;
+
+        // The off hand: empty, a shield or a dagger, only under a one-handed or versatile main hand.
+        string? off = block is not null && !profile && weapon!.Slot != EquipSlot.TwoHand
+            ? offRoll switch { 0 => null, 1 => ItemFixtures.Shield, _ => Dagger }
+            : null;
+
+        // Strength below the family threshold, or at least at it.
+        if (block is not null && Weapons.Threshold(Base, weapon!) is { } threshold)
+        {
+            str = belowThreshold ? Math.Min(str, threshold - 1) : Math.Max(str, threshold);
+        }
+
+        // The selected source's range: the item's reach, range or thrown range for its mode.
+        int range = item == NaturalBite.Id ? 2
+            : block is null ? 1
+            : mode switch
+            {
+                AttackMode.Melee => block.Range ?? block.Reach ?? 1,
+                AttackMode.Throw => block.ThrownRange ?? block.Range ?? block.Reach ?? 1,
+                _ => 1,
+            };
+        int distance = new[] { 1, 2, 3, range, range + 1 }[distanceRoll];
+
+        string abilityId = item == ProfileShot ? MonsterShot.Id : profile ? NaturalBite.Id : Attack;
+        var hero = Hero(1, 0, 1, str, dex, level);
+        if (profile)
+        {
+            hero = hero with { Abilities = [.. hero.Abilities.Append(abilityId).Order(StringComparer.Ordinal)] };
+        }
+
+        Unit[] units = hostile ? [hero, Foe(2, distance, 1), Foe(3, 0, 0)] : [hero, Foe(2, distance, 1)];
+        var s = GameState.Create(Open, units, (ulong)fixedSeed + 1);
+        if (!profile && item != None)
+        {
+            s = Arm(Base, s, H, item, off);
+        }
+
+        if (rollMode is 1 or 3)
+        {
+            s = Give(s, H, KeenId);
+        }
+
+        if (rollMode is 2 or 3)
+        {
+            s = Give(s, H, ShakyId);
+        }
+
+        long delta = ac - Effects.Number(Base, s, F, "armourClass");
+        if (delta != 0)
+        {
+            s = Give(s, F, AcId((int)delta));
+        }
+
+        if (!outOfCombat)
+        {
+            s = hostile ? InFight(s, H, F, X) : InFight(s, H, F);
+        }
+
+        if (exploitSpent)
+        {
+            var use = new TurnKeyUse(TurnKeys.Exploit, s.TurnId);
+            s = s with { Units = [.. s.Units.Select(u => u.Id == H ? u with { LastUsed = [use] } : u)] };
+        }
+
+        var rules = Base;
+        if (untrained)
+        {
+            rules = rules.WithUntrainedUnits([H]);
+        }
+
+        if (seed == 7)
+        {
+            rules = rules.WithWeaponsTuning(rules.Weapons with { PrecisionEnabled = true });
+        }
+
+        if (profile)
+        {
+            var record = item == ProfileShot
+                ? new MonsterAttackProfile(H, abilityId, flat, weapon, false, null)
+                : new MonsterAttackProfile(H, abilityId, flat, null, false, new NaturalAttack(DamageType.Piercing, 2));
+            rules = rules.WithMonsterProfiles([record]);
+        }
+
+        return new Case(rules, s, abilityId, mode, distance, outOfCombat);
+    }
+
+    // The brute force's outcome count for t's parts (the crit count, the larger), capped past MaxOutcomes.
+    private static long OutcomeCount(TargetPreview t)
+    {
+        long count = 1;
+        foreach (var part in t.Parts)
+        {
+            for (int i = 0; i < 2 * part.Dice; i++)
+            {
+                count *= part.Sides;
+                if (count > MaxOutcomes)
+                {
+                    return MaxOutcomes + 1;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    [Fact]
+    public void The_shipped_list_is_every_weapon_record()
+    {
+        var weapons = ItemFixtures.Repository().All<ItemDefinition>().Select(i => i.Id)
+            .Where(id => id.StartsWith("item.weapon.", StringComparison.Ordinal)).Order(StringComparer.Ordinal);
+        Assert.Equal(Shipped, weapons.ToArray());
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void Preview_equals_resolution(string item, AttackMode mode, int seed)
+    {
+        var c = Generate(item, mode, seed);
+        var p = c.Preview();
+        var r = c.Resolve();
+
+        Assert.Equal(r.Error, p.Error);
+        if (!r.Ok)
+        {
+            Assert.Empty(p.Targets);
+            return;
+        }
+
+        var t = Assert.Single(p.Targets);
+        Assert.Equal(F, t.Target);
+        Assert.Equal(ContestKind.Attack, t.Kind);
+        var attack = Assert.IsType<WeaponAttackPreview>(t.Attack);
+
+        var declared = r.Events.OfType<AttackDeclared>().Single();
+        Assert.Equal((declared.AttackMode, declared.Ability, declared.Weapon), (attack.Kind, attack.Ability, attack.Weapon));
+
+        // No wards: the rolled result is the preview's setup on the drawn d20.
+        var setup = Assert.NotNull(t.Setup);
+        var result = r.Events.OfType<AttackRolled>().Single().Result;
+        Assert.Equal(setup.Target, result.Target);
+        Assert.Equal(setup.Mode, result.Roll.Mode);
+        Assert.Equal(setup.Bonus, result.Total - result.Roll.Kept);
+
+        bool exploited = r.Events.OfType<ExploitApplied>().Any();
+        int at = r.Events.IndexOf(r.Events.OfType<DamageRolled>().SingleOrDefault()!);
+        if (!result.Hit)
+        {
+            Assert.True(at < 0);
+            Assert.False(exploited);
+            return;
+        }
+
+        var roll = ((DamageRolled)r.Events[at]).Roll;
+        Assert.Equal(t.Parts.ToArray(), roll.Parts.Select(x => x.Part).ToArray());
+        Assert.Equal(attack.ExploitDice > 0, exploited);
+        var dealt = r.Events.Skip(at).OfType<DamageDealt>().First(e => e.Target == F);
+        Assert.Equal(Damage.Resolve(c.Rules, c.S, F, roll).Total, dealt.Total);
+    }
+
+    [Fact]
+    public void Weapon_preview_odds_are_exact()
+    {
+        var exact = new int[Enum.GetValues<AttackMode>().Length];
+        int outOfCombat = 0, withExploit = 0, withCrits = 0;
+        foreach (var (item, mode, seed) in Rows())
+        {
+            var c = Generate(item, mode, seed);
+            var p = c.Preview();
+            if (p.Error != CommandError.None)
+            {
+                continue;
+            }
+
+            var t = Assert.Single(p.Targets);
+            if (OutcomeCount(t) > MaxOutcomes)
+            {
+                continue;
+            }
+
+            var (normal, crits, den) = PreviewKit.Faces(t);
+            Assert.Equal(PreviewKit.Ratio(normal + crits, den), t.Chance);
+
+            var expected = PreviewKit.Ratio(normal, den).Multiply(PreviewKit.Mean(c.Rules, c.S, t, false));
+            if (crits > 0)
+            {
+                expected = expected.Add(PreviewKit.Ratio(crits, den).Multiply(PreviewKit.Mean(c.Rules, c.S, t, true)));
+            }
+
+            Assert.Equal(expected, t.ExpectedDamage);
+            exact[(int)mode]++;
+            outOfCombat += c.OutOfCombat ? 1 : 0;
+            withExploit += t.Attack!.ExploitDice > 0 ? 1 : 0;
+            withCrits += crits > 0 ? 1 : 0;
+        }
+
+        foreach (var mode in Enum.GetValues<AttackMode>())
+        {
+            Assert.True(exact[(int)mode] >= 1, $"{mode}: no case with at most {MaxOutcomes} outcomes");
+        }
+
+        // The opener path (a preview made out of combat) and an Exploit part are among the exact cases.
+        Assert.True(outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1, $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits");
+    }
+
+    [Fact]
+    public void The_property_covers_every_kind()
+    {
+        var ok = new List<(AttackKind Kind, bool Haft)>();
+        var outOfRange = new List<AttackKind>();
+        bool crit = false, advantage = false, disadvantage = false, exploit = false, untrained = false, strained = false,
+            precision = false, opener = false;
+        foreach (var (item, mode, seed) in Rows())
+        {
+            var c = Generate(item, mode, seed);
+            var p = c.Preview();
+            var (error, source) = c.Source();
+            if (error == CommandError.OutOfRange)
+            {
+                outOfRange.Add(source!.Kind);
+            }
+
+            if (p.Error != CommandError.None)
+            {
+                continue;
+            }
+
+            var r = c.Resolve();
+            Assert.True(r.Ok);
+            var t = Assert.Single(p.Targets);
+            var attack = t.Attack!;
+            ok.Add((attack.Kind, source!.Haft));
+            crit |= r.Events.OfType<AttackRolled>().Single().Result.Crit;
+            advantage |= t.Setup!.Value.Mode == RollMode.Advantage;
+            disadvantage |= t.Setup!.Value.Mode == RollMode.Disadvantage;
+            exploit |= r.Events.OfType<ExploitApplied>().Any();
+            untrained |= attack.Warnings.Contains(Weapons.UntrainedReason);
+            strained |= attack.Strained;
+            precision |= c.Rules.Weapons.PrecisionEnabled && attack.Kind == AttackKind.Launcher && attack.Ability == Ability.Dexterity;
+            opener |= c.OutOfCombat;
+        }
+
+        AttackKind[] seenOk = [AttackKind.Melee, AttackKind.Reach, AttackKind.Throw, AttackKind.Launcher, AttackKind.Unarmed];
+        foreach (var kind in seenOk)
+        {
+            Assert.Contains(ok, o => o.Kind == kind);
+        }
+
+        Assert.Contains(ok, o => o.Kind == AttackKind.Improvised && !o.Haft);
+        Assert.Contains(ok, o => o.Kind == AttackKind.Improvised && o.Haft);
+
+        AttackKind[] seenOutOfRange =
+            [AttackKind.Melee, AttackKind.Reach, AttackKind.Throw, AttackKind.Launcher, AttackKind.Improvised, AttackKind.Unarmed];
+        foreach (var kind in seenOutOfRange)
+        {
+            Assert.Contains(kind, outOfRange);
+        }
+
+        Assert.True(
+            crit && advantage && disadvantage && exploit && untrained && strained && precision && opener,
+            $"crit {crit}, advantage {advantage}, disadvantage {disadvantage}, exploit {exploit}, untrained {untrained}, "
+            + $"strained {strained}, precision {precision}, opener {opener}");
+    }
+}
