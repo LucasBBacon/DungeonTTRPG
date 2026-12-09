@@ -84,7 +84,9 @@ public static partial class AbilityUse
     /// <summary>
     /// The action-bar stage (AB 15.4; plan call 4): the reasons that do not depend on a target, in AB 14.3's order. The
     /// first failure: <see cref="CommandError.UnknownUnit"/>; <see cref="CommandError.UnknownAbility"/> (the unit does not
-    /// hold it, or the rules lack it); <see cref="CommandError.ReactionOnly"/> (a reaction is never used by command);
+    /// hold it, or the rules lack it); <see cref="CommandError.InvalidOption"/> (M1-16b-2 Task 18: a weapon attack that
+    /// declares its roll ability, or a <c>natural.*</c> attack, with no monster profile for the user,
+    /// <see cref="RulesContext.MonsterProfile"/>); <see cref="CommandError.ReactionOnly"/> (a reaction is never used by command);
     /// <see cref="CommandError.OnHitOnly"/> (an onHit ability is offered by the hit, never used by command);
     /// <see cref="CommandError.NotYourTurn"/> (in combat, unless the user holds a live turn); the cost
     /// (<see cref="CommandError.NoActionLeft"/>, <see cref="CommandError.NoBonusActionLeft"/>,
@@ -239,6 +241,16 @@ public static partial class AbilityUse
         if (ability is null)
         {
             return CommandError.UnknownAbility;
+        }
+
+        // M1-16b-2 ruling 1, lead's calls 1 and 13: a weapon attack that declares its roll ability, and a natural.* attack,
+        // is made only through the user's monster profile, keyed on the unit, never on its faction. Without one (a hero
+        // holding such a record, or a monster with no profile for it) it is refused.
+        if (((ability.WeaponAttack && ability.DeclaredAbility is not null)
+                || ability.Id.StartsWith(MonsterWeapons.NaturalPrefix, StringComparison.Ordinal))
+            && rules.MonsterProfile(user, ability.Id) is null)
+        {
+            return CommandError.InvalidOption;
         }
 
         if (ability.Cost.Kind == CostKind.Reaction || ability.Kind == AbilityKind.Reaction)

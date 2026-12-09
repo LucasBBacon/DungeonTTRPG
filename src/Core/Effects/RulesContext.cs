@@ -52,7 +52,8 @@ public sealed class RulesContext
         ImmutableArray<UnitId> UntrainedUnits,
         int AttacksPerAction,
         int ActionsPerTurn,
-        WeaponsTuning Weapons);
+        WeaponsTuning Weapons,
+        ImmutableArray<MonsterAttackProfile> MonsterProfiles);
 
     private readonly Seams _seams;
 
@@ -88,7 +89,7 @@ public sealed class RulesContext
         _families = families;
         _verbs = verbs;
         _implied = ImpliedIds(conditions);
-        _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons);
+        _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty);
     }
 
     // A copy of other with the seams replaced (M1-13b plan call 9). Every table is taken as built, so
@@ -255,6 +256,78 @@ public sealed class RulesContext
 
     /// <summary>This context with <see cref="Weapons"/> replaced by <paramref name="tuning"/> (a test seam, e.g. Precision switched on).</summary>
     internal RulesContext WithWeaponsTuning(WeaponsTuning tuning) => new(this, _seams with { Weapons = tuning });
+
+    /// <summary>
+    /// The monster-attack profiles (M1-16b-2 ruling 1, WA-14, lead's call 13): what each (unit, ability) monster attack is
+    /// made with, sorted by unit, then ordinal by ability id, each pair once. A test seam, empty by default; M1-22 fills
+    /// it from monster data. Rules, never state: no digest or save carries it, so a fixture replay uses the same rules.
+    /// </summary>
+    internal ImmutableArray<MonsterAttackProfile> MonsterProfiles => _seams.MonsterProfiles;
+
+    /// <summary>
+    /// This context with <see cref="MonsterProfiles"/> set to <paramref name="profiles"/> (a default array reads as empty).
+    /// Throws <see cref="ArgumentException"/> unless the profiles are sorted by (unit, ordinal ability id) with no pair
+    /// twice, each names an ability of this context that is a <c>weaponAttack</c>, and an item profile's record declares
+    /// its roll ability (so <c>act.attack</c> never has one) and its item's family resolves.
+    /// </summary>
+    internal RulesContext WithMonsterProfiles(ImmutableArray<MonsterAttackProfile> profiles)
+    {
+        profiles = profiles.IsDefault ? ImmutableArray<MonsterAttackProfile>.Empty : profiles;
+        for (int i = 0; i < profiles.Length; i++)
+        {
+            var profile = profiles[i] ?? throw new ArgumentException($"Profile {i} is null.", nameof(profiles));
+            if (i > 0)
+            {
+                var before = profiles[i - 1];
+                int order = before.Unit.Value != profile.Unit.Value
+                    ? before.Unit.Value.CompareTo(profile.Unit.Value)
+                    : string.CompareOrdinal(before.AbilityId, profile.AbilityId);
+                if (order >= 0)
+                {
+                    throw new ArgumentException(
+                        $"Profile {i} ({profile.Unit.Value}, {profile.AbilityId}) is not after ({before.Unit.Value}, {before.AbilityId}): "
+                        + "profiles are sorted by unit, then ordinal by ability, each pair once.",
+                        nameof(profiles));
+                }
+            }
+
+            var ability = FindAbility(profile.AbilityId);
+            if (ability is not { WeaponAttack: true })
+            {
+                throw new ArgumentException($"Profile {i} names {profile.AbilityId}, which is not a weaponAttack ability.", nameof(profiles));
+            }
+
+            if (profile.Item is { } item)
+            {
+                if (ability.DeclaredAbility is null)
+                {
+                    throw new ArgumentException(
+                        $"Profile {i} gives {profile.AbilityId} an item, but the record declares no roll ability.", nameof(profiles));
+                }
+
+                if (FindFamily(item.Family) is null)
+                {
+                    throw new ArgumentException($"Profile {i}'s item {item.Id} names the unknown family {item.Family}.", nameof(profiles));
+                }
+            }
+        }
+
+        return new(this, _seams with { MonsterProfiles = profiles });
+    }
+
+    /// <summary>The profile of <paramref name="unit"/>'s attack <paramref name="abilityId"/>, or null if there is none.</summary>
+    internal MonsterAttackProfile? MonsterProfile(UnitId unit, string abilityId)
+    {
+        foreach (var profile in _seams.MonsterProfiles)
+        {
+            if (profile.Unit == unit && string.Equals(profile.AbilityId, abilityId, StringComparison.Ordinal))
+            {
+                return profile;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>The effect definition <paramref name="id"/>. Throws <see cref="ArgumentException"/> if there is none.</summary>
     public EffectDefinition Definition(string id) =>

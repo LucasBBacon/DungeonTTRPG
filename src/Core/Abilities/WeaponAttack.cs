@@ -13,7 +13,9 @@ namespace Dungeon.Core.AbilityModel;
 /// <see cref="Input"/> mode it was selected from, the <see cref="Item"/> record and the active set's main-hand
 /// <see cref="Instance"/> id (both null for an unarmed strike), the weapon <see cref="Die"/> of part 0 (<c>(0, 0)</c>
 /// unarmed), its damage <see cref="Type"/> (bludgeoning for an unarmed strike, an improvised blow and the haft, W 13), the
-/// distances it reaches, and whether it is the <see cref="Haft"/> strike or a <see cref="Natural"/> attack.
+/// distances it reaches, and whether it is the <see cref="Haft"/> strike or a <see cref="Natural"/> attack. A monster's
+/// attack (M1-16b-2 Task 18) carries its <see cref="Profile"/>: its <see cref="Instance"/> is null, and its
+/// <see cref="Item"/> is the profile's weapon record, null for a natural attack.
 /// </summary>
 internal sealed record AttackSource(
     AttackKind Kind,
@@ -25,7 +27,8 @@ internal sealed record AttackSource(
     int MinRange,
     int MaxRange,
     bool Haft,
-    bool Natural);
+    bool Natural,
+    MonsterAttackProfile? Profile = null);
 
 /// <summary>
 /// What a weapon attack on one target rolls and deals, on the paid state, before the draw (M1-16b-2 plan calls 9 and 10): <see cref="WeaponAttack.Plan"/>.
@@ -58,9 +61,11 @@ internal sealed record AttackPlan(
 internal static class WeaponAttack
 {
     /// <summary>
-    /// The target-free checks (plan call 4; AB 14.3 step 2, cost-like, so before the target shape). First, until
-    /// M1-16b-2 Task 18 builds the profile branch, <see cref="CommandError.InvalidOption"/> for a <c>natural.*</c> id or a
-    /// record with a declared ability. Then <see cref="CommandError.NoWeapon"/> (plan call 32): a melee, throw or
+    /// The target-free checks (plan call 4; AB 14.3 step 2, cost-like, so before the target shape). First a monster
+    /// profile's attack (M1-16b-2 Task 18; plan call 25): the melee input only, else <see cref="CommandError.InvalidOption"/>,
+    /// and nothing else is checked (no held weapon, no Loading). A <c>natural.*</c> id or a record with a declared ability
+    /// and no profile is <see cref="CommandError.InvalidOption"/> (<c>AbilityUse.Usable</c> refuses it first). Then
+    /// <see cref="CommandError.NoWeapon"/> (plan call 32): a melee, throw or
     /// improvised attack with no weapon in the main hand (empty, or a focus; a shield never sits there), or a throw with
     /// a weapon that has no thrown range or is a launcher. Then <see cref="CommandError.LoadingSpent"/> (WA-38): a
     /// <see cref="LoadingInstance"/> shot when the open Attack action's weapon (an attack cost) or this turn's bonus
@@ -73,7 +78,12 @@ internal static class WeaponAttack
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(ability);
-        if (ability.Id.StartsWith("natural.", StringComparison.Ordinal) || ability.DeclaredAbility is not null)
+        if (rules.MonsterProfile(user, ability.Id) is not null)
+        {
+            return mode == AttackMode.Melee ? CommandError.None : CommandError.InvalidOption;
+        }
+
+        if (ability.Id.StartsWith(MonsterWeapons.NaturalPrefix, StringComparison.Ordinal) || ability.DeclaredAbility is not null)
         {
             return CommandError.InvalidOption;
         }
@@ -115,12 +125,15 @@ internal static class WeaponAttack
     /// <summary>
     /// The main-hand instance id of the user's active set when the attack is a <see cref="AttackKind.Launcher"/> shot (a
     /// melee input) with a <c>Loading</c> weapon (W 9.3, plan call 12), otherwise null. An improvised blow with a crossbow
-    /// is not Loading-limited.
+    /// is not Loading-limited, and a monster profile's attack holds no instance and is never Loading-limited (plan call 25).
     /// </summary>
     internal static int? LoadingInstance(RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AttackMode mode)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(ability);
-        if (mode != AttackMode.Melee || Weapons.Held(rules, s, user, Hand.Main) is not { Weapon: { Range: not null, Loading: true } })
+        if (mode != AttackMode.Melee
+            || rules.MonsterProfile(user, ability.Id) is not null
+            || Weapons.Held(rules, s, user, Hand.Main) is not { Weapon: { Range: not null, Loading: true } })
         {
             return null;
         }
@@ -142,6 +155,12 @@ internal static class WeaponAttack
     /// <item>Throw: <see cref="AttackKind.Throw"/>, its thrown die, 1 to its thrown range. The weapon stays held (W 9.3).</item>
     /// <item>Improvised: <see cref="AttackKind.Improvised"/>, the family's improvised die, bludgeoning, distance 1; the haft
     /// iff the family has <c>haftStrike</c>.</item>
+    /// <item>A monster profile (always the melee input; plan calls 1 and 25): one die, <see cref="MonsterWeapons.Die"/> for
+    /// the profile's item or <see cref="MonsterWeapons.NaturalDie"/>, by the unit's level and minion rank. An item's type and
+    /// reach (1 to its range for a launcher, <see cref="AttackKind.Launcher"/>), else <see cref="AttackKind.Melee"/> at
+    /// distance 1 and <see cref="AttackKind.Reach"/> at 2 or more; a natural attack's type and 1 to its reach, with
+    /// <see cref="AttackSource.Natural"/>. No haft strike (inside a <c>minReach</c> is <see cref="CommandError.TooClose"/>)
+    /// and no instance.</item>
     /// </list>
     /// On <see cref="CommandError.None"/> and on <see cref="CommandError.OutOfRange"/> the selected source comes with the
     /// error, so a caller can tell which kind was refused; on a <see cref="Ready"/> refusal and on
@@ -156,15 +175,17 @@ internal static class WeaponAttack
             return (ready, null);
         }
 
-        AttackSource? source = mode switch
-        {
-            AttackMode.Unarmed => new AttackSource(
-                AttackKind.Unarmed, mode, null, null, new WeaponDice(0, 0), DamageType.Bludgeoning, 1, Weapons.Unarmed.Reach, false, false),
-            AttackMode.Melee => Melee(rules, s, user, distance),
-            AttackMode.Throw => Thrown(rules, s, user),
-            AttackMode.Improvised => Improvised(rules, s, user, mode),
-            _ => throw new ArgumentOutOfRangeException(nameof(mode)),
-        };
+        AttackSource? source = rules.MonsterProfile(user, ability.Id) is { } profile
+            ? Profiled(rules, s, user, profile, distance)
+            : mode switch
+            {
+                AttackMode.Unarmed => new AttackSource(
+                    AttackKind.Unarmed, mode, null, null, new WeaponDice(0, 0), DamageType.Bludgeoning, 1, Weapons.Unarmed.Reach, false, false),
+                AttackMode.Melee => Melee(rules, s, user, distance),
+                AttackMode.Throw => Thrown(rules, s, user),
+                AttackMode.Improvised => Improvised(rules, s, user, mode),
+                _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+            };
         if (source is null || distance < source.MinRange)
         {
             return (CommandError.TooClose, null);
@@ -195,6 +216,33 @@ internal static class WeaponAttack
         return new AttackSource(kind, AttackMode.Melee, item, instance, die, block.DamageType, min, max, false, false);
     }
 
+    // A monster profile's attack (plan calls 1 and 25): one die from the row, the item's or the natural attack's type and
+    // reach, no haft strike and no instance.
+    private static AttackSource Profiled(RulesContext rules, GameState s, UnitId user, MonsterAttackProfile profile, int distance)
+    {
+        var unit = s.FindUnit(user)!;
+        int level = unit.Stats.Level;
+        bool minion = unit.Rank == UnitRank.Minion;
+        if (profile.Natural is { } natural)
+        {
+            var bite = new WeaponDice(1, MonsterWeapons.NaturalDie(rules.Weapons, level, minion));
+            var biteKind = distance >= 2 ? AttackKind.Reach : AttackKind.Melee;
+            return new AttackSource(biteKind, AttackMode.Melee, null, null, bite, natural.Type, 1, natural.Reach, false, true, profile);
+        }
+
+        var item = profile.Item!;
+        var block = item.Weapon!;
+        var die = new WeaponDice(1, MonsterWeapons.Die(rules.Weapons, block, level, minion, profile.OffHandEmpty));
+        if (block.Range is { } range)
+        {
+            return new AttackSource(AttackKind.Launcher, AttackMode.Melee, item, null, die, block.DamageType, 1, range, false, false, profile);
+        }
+
+        var (min, max) = Weapons.Reach(item)!.Value;
+        var kind = distance >= 2 ? AttackKind.Reach : AttackKind.Melee;
+        return new AttackSource(kind, AttackMode.Melee, item, null, die, block.DamageType, min, max, false, false, profile);
+    }
+
     // The throw input: Ready has checked the thrown range.
     private static AttackSource Thrown(RulesContext rules, GameState s, UnitId user)
     {
@@ -221,10 +269,6 @@ internal static class WeaponAttack
 
     // --- Stage B: the plan (W 6.2-6.6, 9.2, 10.1) ---
 
-    // The natural-attack id prefix (owner answer 4: a natural.* attack never takes Exploit). M1-16b-2 Task 18 moves it to
-    // MonsterWeapons.NaturalPrefix.
-    private const string NaturalPrefix = "natural.";
-
     // The face scale of the ability choice (plan call 9): 20 faces, or 400 face pairs under advantage or disadvantage.
     private const long ChoiceFaces = 400;
 
@@ -238,18 +282,20 @@ internal static class WeaponAttack
     /// Builder stage B (M1-16b-2 Task 11): the plan of <paramref name="user"/>'s weapon attack of <paramref name="mode"/>
     /// on <paramref name="target"/>, on the <paramref name="paid"/> state. It draws nothing.
     /// <list type="bullet">
-    /// <item>Trained: <see cref="Training.IsTrained"/> in the weapon's family for a weapon, reach, throw or launcher attack;
-    /// the haft strike likewise, and never an improvised blow (W 13); always unarmed.</item>
+    /// <item>Trained: <see cref="Training.IsTrained"/> in the weapon's family for a weapon, reach, throw or launcher attack
+    /// (a profile's item included); the haft strike likewise, and never an improvised blow (W 13); always unarmed and
+    /// always a natural attack (ruling 1), which has no family to ask.</item>
     /// <item>Strained (W 10.1): any attack with an item whose holder is below its Strength threshold, the haft and an
     /// improvised blow included; never unarmed.</item>
     /// <item>Ranged in melee (W 9.2): a throw or launcher shot, not with a <c>pointBlank</c> weapon, while
     /// <see cref="HostileAdjacent"/>.</item>
-    /// <item>Candidates: the record's declared ability, else <paramref name="pinned"/> (a resume), else
+    /// <item>Candidates: for a monster profile, the record's declared ability, else Strength (plan call 25); otherwise the
+    /// record's declared ability, else <paramref name="pinned"/> (a resume), else
     /// <see cref="Weapons.AttackAbilities"/>. Each is prepared with Strained or ranged in melee as one extra
     /// disadvantage. With two, the higher <see cref="ChoiceValue"/> wins and a tie goes to Dexterity (W 6.2).</item>
     /// <item>Part 0's flat: Strength for a Strength roll (an improvised blow and the haft included), min(0, Strength) for
     /// a Dexterity melee or throw (W 6.2), Precision for a Dexterity launcher shot (W 6.5), and 1 + Strength unarmed
-    /// (W 13).</item>
+    /// (W 13). A monster profile's is its flat, plus Precision for a Dexterity launcher shot, with no ability term.</item>
     /// <item>Exploit (W 6.3, W 20.3): a melee, reach, throw or launcher attack, not <c>natural.*</c>, rolled with
     /// Dexterity at advantage, with Exploit not yet used this turn (<see cref="TurnKeys.Exploit"/> at
     /// <see cref="GameState.TurnId"/>), takes <see cref="WeaponsTuning.ExploitDiceAt"/> dice of part 0's type and sides.</item>
@@ -262,7 +308,8 @@ internal static class WeaponAttack
     {
         var frame = FrameOf(rules, paid, user, ability, mode, target);
         var source = frame.Source;
-        ImmutableArray<Ability> candidates = ability.DeclaredAbility is { } declared ? [declared]
+        ImmutableArray<Ability> candidates = source.Profile is not null ? [ability.DeclaredAbility ?? Ability.Strength]
+            : ability.DeclaredAbility is { } declared ? [declared]
             : pinned is { } pin ? [pin]
             : Weapons.AttackAbilities(source.Item, CandidateMode(source));
 
@@ -362,6 +409,7 @@ internal static class WeaponAttack
         var item = found.Item;
         bool trained = found.Kind switch
         {
+            _ when found.Natural => true,
             AttackKind.Unarmed => true,
             AttackKind.Improvised => found.Haft && Training.IsTrained(rules, paid, user, Weapons.FamilyOf(rules, item!)),
             _ => Training.IsTrained(rules, paid, user, Weapons.FamilyOf(rules, item!)),
@@ -388,6 +436,8 @@ internal static class WeaponAttack
         int strength = checked((int)Effects.Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
         int flat = (source.Kind, candidate) switch
         {
+            _ when source.Profile is { } profile => checked(profile.Flat
+                + (source.Kind == AttackKind.Launcher && candidate == Ability.Dexterity ? rules.Weapons.PrecisionAt(level) : 0)),
             (AttackKind.Unarmed, _) => checked(Weapons.Unarmed.Base + strength),
             (AttackKind.Launcher, Ability.Dexterity) => rules.Weapons.PrecisionAt(level),
             (_, Ability.Dexterity) => Math.Min(0, strength),
@@ -395,7 +445,7 @@ internal static class WeaponAttack
         };
 
         bool exploit = source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Throw or AttackKind.Launcher
-            && !ability.Id.StartsWith(NaturalPrefix, StringComparison.Ordinal)
+            && !ability.Id.StartsWith(MonsterWeapons.NaturalPrefix, StringComparison.Ordinal)
             && candidate == Ability.Dexterity
             && setup.Mode == RollMode.Advantage
             && !ExploitSpent(paid, user);

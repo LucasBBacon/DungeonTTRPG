@@ -95,9 +95,12 @@ public class TrainingTests
     public void Every_seam_keeps_every_table_and_every_other_seam()
     {
         var on = WeaponsTuning.Default with { PrecisionEnabled = true };
-        var forward = Rules.WithStopShortSquares([P(1, 1)]).WithUntrainedUnits([Enemy])
-            .WithAttacksPerAction(2).WithActionsPerTurn(2).WithWeaponsTuning(on);
-        var reverse = Rules.WithWeaponsTuning(on).WithActionsPerTurn(2).WithAttacksPerAction(2)
+        var rules = WeaponFixtures.RulesWith([WeaponFixtures.NaturalBite]);
+        ImmutableArray<MonsterAttackProfile> profiles =
+            [new(Enemy, WeaponFixtures.NaturalBite.Id, 1, null, false, new NaturalAttack(Damage.DamageType.Piercing, 2))];
+        var forward = rules.WithStopShortSquares([P(1, 1)]).WithUntrainedUnits([Enemy])
+            .WithAttacksPerAction(2).WithActionsPerTurn(2).WithWeaponsTuning(on).WithMonsterProfiles(profiles);
+        var reverse = rules.WithMonsterProfiles(profiles).WithWeaponsTuning(on).WithActionsPerTurn(2).WithAttacksPerAction(2)
             .WithUntrainedUnits([Enemy]).WithStopShortSquares([P(1, 1)]);
 
         foreach (var r in new[] { forward, reverse })
@@ -107,9 +110,11 @@ public class TrainingTests
             Assert.Equal(2, r.AttacksPerActionSeam);
             Assert.Equal(2, r.ActionsPerTurnSeam);
             Assert.Same(on, r.Weapons);
-            Assert.Same(Rules.Inventory, r.Inventory);
-            Assert.Same(Rules.FindFamily("family.dagger"), r.FindFamily("family.dagger"));
-            Assert.Same(Rules.Ability("act.shove"), r.Ability("act.shove"));
+            Assert.Equal(profiles.ToArray(), r.MonsterProfiles.ToArray());
+            Assert.Same(rules.Inventory, r.Inventory);
+            Assert.Same(rules.FindFamily("family.dagger"), r.FindFamily("family.dagger"));
+            Assert.Same(rules.Ability("act.shove"), r.Ability("act.shove"));
+            Assert.Same(rules.Ability(WeaponFixtures.NaturalBite.Id), r.Ability(WeaponFixtures.NaturalBite.Id));
         }
     }
 }

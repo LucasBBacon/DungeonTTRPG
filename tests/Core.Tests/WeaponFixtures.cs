@@ -64,6 +64,21 @@ internal static class WeaponFixtures
         AbilityFixtures.File, OnHitId, AbilityKind.Limited, new AbilityCost(CostKind.OnHit), new PoolUse("pool.fight", 1), null, null,
         [], [new AbilityEffect(AbilityFixtures.Clumsy)], null);
 
+    /// <summary>
+    /// A monster's item attack record (M1-16b-2 Task 18, lead's call 13): <c>weaponAttack</c>, cost <c>attack</c>, declares
+    /// Strength. Usable only with a <see cref="MonsterAttackProfile"/> (<see cref="RulesContext.WithMonsterProfiles"/>).
+    /// </summary>
+    public static readonly AbilityDefinition MonsterStrike = MonsterAttack("test.monster.strike", Ability.Strength);
+
+    /// <summary>As <see cref="MonsterStrike"/>, declaring Dexterity.</summary>
+    public static readonly AbilityDefinition MonsterShot = MonsterAttack("test.monster.shot", Ability.Dexterity);
+
+    /// <summary>A natural attack record (ruling 1): <c>natural.bite</c>, no declared ability, so Strength.</summary>
+    public static readonly AbilityDefinition NaturalBite = MonsterAttack("natural.bite", null);
+
+    /// <summary>A natural attack record declaring Dexterity (owner answer 4: it still never takes Exploit).</summary>
+    public static readonly AbilityDefinition NaturalDexBite = MonsterAttack("natural.test_dex_bite", Ability.Dexterity);
+
     // The repository's action ids (act.attack among them), ordinal: what a Hero holds.
     private static readonly ImmutableArray<string> ActionIds =
         [.. ItemFixtures.Repository().All<AbilityDefinition>().Select(a => a.Id)
@@ -223,6 +238,12 @@ internal static class WeaponFixtures
         Assert.Empty(r.Events);
         Assert.Same(s, r.State);
     }
+
+    // A single-target weaponAttack record of cost attack, as act.attack is, declaring `declared` when given.
+    private static AbilityDefinition MonsterAttack(string id, Ability? declared) =>
+        new(AbilityFixtures.File, id, AbilityKind.AtWill, new AbilityCost(CostKind.Attack), null,
+            new TargetSpec(TargetShape.Single, 0, 1, 0, false), null, [], [], null,
+            CombatOnly: true, WeaponAttack: true, DeclaredAbility: declared);
 
     // The effects file as an edit, so RepositoryWith's changed-text check holds.
     private static (string, Func<string, string>) EffectsEdit(string[] extraEffects) =>

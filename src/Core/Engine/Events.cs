@@ -105,7 +105,8 @@ public sealed record AttackRolled(UnitId Attacker, UnitId Target, AttackResult R
 /// <paramref name="Source"/> declares a weapon attack on <paramref name="Target"/> (W 7.5 step 3; WA-52; M1-16b-2 plan
 /// call 23), before the d20 is drawn: its <paramref name="AttackMode"/> (the attack kind), its folded
 /// <paramref name="RollMode"/>, whether it is aimed (<paramref name="Aim"/>, always false until Aim exists), the roll
-/// <paramref name="Ability"/>, and the <paramref name="Weapon"/> item record id (null for an unarmed strike). Raised only on
+/// <paramref name="Ability"/>, and the <paramref name="Weapon"/> item record id (null for an unarmed strike and a
+/// <c>natural.*</c> attack; a monster profile's item record id otherwise, plan call 23). Raised only on
 /// the weapon-attack path, never for an ability with an attack <c>resolve</c>; it fires no trigger.
 /// </summary>
 public sealed record AttackDeclared(

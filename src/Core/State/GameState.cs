@@ -17,8 +17,9 @@ public readonly record struct UnitId(int Value);
 public enum Faction { Party, Enemy }
 
 /// <summary>
-/// A unit's rank (owner ruling 1 of M1-12b; CO 6.6's depth gate): written by name. M1-22 fills it from monster data;
-/// until then every unit is <see cref="Standard"/>.
+/// A unit's rank (owner ruling 1 of M1-12b; CO 6.6's depth gate): written by name. A monster profile's attack reads it
+/// (M1-16b-2): a <see cref="Minion"/> rolls one die size smaller (W 17). M1-22 fills it from monster data; until then
+/// every unit is <see cref="Standard"/>.
 /// </summary>
 public enum UnitRank { Minion, Standard, Elite, Boss }
 
