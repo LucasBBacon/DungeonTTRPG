@@ -116,7 +116,7 @@ public sealed record WeaponsTuning(
     /// The flat Precision a Dexterity-rolled launcher attack adds to its damage at <paramref name="level"/> (W 6.5; lead's
     /// call 14): 0 while <see cref="PrecisionEnabled"/> is false, else <see cref="PrecisionByBand"/>[0] at levels 0–4, [1]
     /// at 5–8 and [2] at 9–12. The level is checked first: it throws <see cref="ArgumentOutOfRangeException"/> outside
-    /// 0..12, as <see cref="ExploitDiceAt"/> does. No combat code reads this until M1-16b-2.
+    /// 0..12, as <see cref="ExploitDiceAt"/> does. <c>WeaponAttack.Plan</c> adds it to part 0's flat (M1-16b-2).
     /// </summary>
     public int PrecisionAt(int level)
     {

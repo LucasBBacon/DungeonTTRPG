@@ -138,7 +138,7 @@ public static partial class AbilityUse
             // M1-13a plan call 5: an auto-failed save has no chance to succeed; it fails on every face.
             var (kind, normal, crits, faces) = ability.Resolve is SaveResolve auto && CoreConditions.AutoFails(rules, paid, unit, auto.Save)
                 ? (ContestKind.Save, 1L, 0L, 1L)
-                : Odds(ability, setup);
+                : Odds(KindOf(ability, setup), setup);
 
             // (normal · E[normal] + crits · E[crit]) / faces, exact.
             var expected = Scale(Mean(rules, paid, unit, parts, false), normal);
@@ -225,48 +225,82 @@ public static partial class AbilityUse
         return IntMath.FloorMod(part.Sides, 2) == 0 && (long)part.Flat + m >= 2 ? new BigInteger(4) : BigInteger.Pow(part.Sides, m);
     }
 
+    // The kind of a non-weapon ability's contest, read from its Resolve: Automatic with no setup.
+    private static ContestKind KindOf(AbilityDefinition ability, ContestSetup? setup) =>
+        setup is null ? ContestKind.Automatic
+        : ability.Resolve is AttackResolve ? ContestKind.Attack
+        : ability.Resolve is SkillResolve ? ContestKind.Skill
+        : ContestKind.Save;
+
+    /// <summary>
+    /// The d20 faces (or the 400 face pairs under advantage or disadvantage) of an attack with <paramref name="setup"/>
+    /// that hit (crits included), that crit, and the face count (M1-16b-2: the ability choice and the preview count the
+    /// same faces).
+    /// </summary>
+    internal static (long Hits, long Crits, long Faces) AttackFaces(ContestSetup setup)
+    {
+        long hits = 0;
+        long crits = 0;
+        long faces = 0;
+        ForEachFace(setup, roll =>
+        {
+            faces++;
+            var result = Contests.ResolveAttack(setup, roll);
+            if (result.Crit)
+            {
+                crits++;
+            }
+
+            if (result.Hit)
+            {
+                hits++;
+            }
+        });
+        return (hits, crits, faces);
+    }
+
     // The kind; the faces (or face pairs) for which the damage lands unmodified (a normal hit, a failed save) and as a
-    // crit; and the face count. Automatic is 1 of 1.
-    private static (ContestKind Kind, long Normal, long Crits, long Faces) Odds(AbilityDefinition ability, ContestSetup? setup)
+    // crit; and the face count. Automatic (no setup) is 1 of 1.
+    private static (ContestKind Kind, long Normal, long Crits, long Faces) Odds(ContestKind kind, ContestSetup? setup)
     {
         if (setup is not { } contest)
         {
             return (ContestKind.Automatic, 1, 0, 1);
         }
 
-        bool attack = ability.Resolve is AttackResolve;
-        bool skill = ability.Resolve is SkillResolve;
-        long normal = 0;
-        long crits = 0;
-        long faces = 0;
-        for (int first = 1; first <= D20Faces; first++)
+        if (kind == ContestKind.Attack)
         {
-            int seconds = contest.Mode == RollMode.Normal ? 1 : D20Faces;
-            for (int second = 1; second <= seconds; second++)
-            {
-                var roll = new D20Roll(contest.Mode, first, contest.Mode == RollMode.Normal ? null : second);
-                faces++;
-                if (attack)
-                {
-                    var result = Contests.ResolveAttack(contest, roll);
-                    if (result.Crit)
-                    {
-                        crits++;
-                    }
-                    else if (result.Hit)
-                    {
-                        normal++;
-                    }
-                }
-                else if (Contests.ResolveCheck(contest, roll).Success == skill)
-                {
-                    // A save lands on a failure; a skill contest on a success (M1-14a plan call 3).
-                    normal++;
-                }
-            }
+            var (hits, crits, attackFaces) = AttackFaces(contest);
+            return (kind, checked(hits - crits), crits, attackFaces);
         }
 
-        return (attack ? ContestKind.Attack : skill ? ContestKind.Skill : ContestKind.Save, normal, crits, faces);
+        bool skill = kind == ContestKind.Skill;
+        long normal = 0;
+        long faces = 0;
+        ForEachFace(contest, roll =>
+        {
+            faces++;
+
+            // A save lands on a failure; a skill contest on a success (M1-14a plan call 3).
+            if (Contests.ResolveCheck(contest, roll).Success == skill)
+            {
+                normal++;
+            }
+        });
+        return (kind, normal, 0, faces);
+    }
+
+    // Every d20 face, or every face pair under advantage or disadvantage, in order.
+    private static void ForEachFace(ContestSetup setup, Action<D20Roll> visit)
+    {
+        for (int first = 1; first <= D20Faces; first++)
+        {
+            int seconds = setup.Mode == RollMode.Normal ? 1 : D20Faces;
+            for (int second = 1; second <= seconds; second++)
+            {
+                visit(new D20Roll(setup.Mode, first, setup.Mode == RollMode.Normal ? null : second));
+            }
+        }
     }
 
     // The exact mean of the parts' dealt total on target, as an unreduced fraction: the sum of each part's mean, since

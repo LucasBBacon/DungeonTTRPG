@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Immutable;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
 
@@ -26,10 +28,32 @@ internal sealed record AttackSource(
     bool Natural);
 
 /// <summary>
+/// What a weapon attack on one target rolls and deals, on the paid state, before the draw (M1-16b-2 plan calls 9 and 10): <see cref="WeaponAttack.Plan"/>.
+/// <list type="bullet">
+/// <item><see cref="Source"/>: what the attack is made with.</item>
+/// <item><see cref="Spec"/>: the chosen (or declared, or pinned) roll ability and whether the user is trained.</item>
+/// <item><see cref="Strained"/> (W 10.1) and <see cref="RangedInMelee"/> (W 9.2): each one disadvantage, folded once
+/// into <see cref="Setup"/>.</item>
+/// <item><see cref="Parts"/>: <c>[part 0, Exploit?, ..the record's damage]</c>, every flat on part 0.</item>
+/// <item><see cref="ExploitDice"/>: the Exploit dice (W 6.3), 0 when not taken.</item>
+/// </list>
+/// </summary>
+internal sealed record AttackPlan(
+    AttackSource Source,
+    AttackSpec Spec,
+    bool Strained,
+    bool RangedInMelee,
+    ContestSetup Setup,
+    ImmutableArray<DamagePart> Parts,
+    int ExploitDice);
+
+/// <summary>
 /// The weapon-attack builder (M1-16b-2). Stage A, target-free and draw-free, serves <c>AbilityUse.Targetable</c>:
 /// <see cref="Ready"/> (<see cref="CommandError.NoWeapon"/>, then <see cref="CommandError.LoadingSpent"/>) and
 /// <see cref="Source"/> (the selection table, then <see cref="CommandError.TooClose"/> or
 /// <see cref="CommandError.OutOfRange"/>). It reads the main hand of the user's active set (<see cref="Weapons.Held"/>).
+/// Stage B, <see cref="Plan"/>, serves the preview, resolution and every resume on the paid state, before the draw: the
+/// ability choice, the parts, Exploit, Precision, Strained and a ranged attack made in melee.
 /// </summary>
 internal static class WeaponAttack
 {
@@ -192,4 +216,210 @@ internal static class WeaponAttack
     // The active set's main-hand instance id; Ready or the caller has checked it holds a weapon.
     private static int MainInstance(GameState s, UnitId user) =>
         Inventory.At(s, new WeaponSetSlot(user, Inventory.Active(s, user), Hand.Main))!.Id;
+
+    // --- Stage B: the plan (W 6.2-6.6, 9.2, 10.1) ---
+
+    // The natural-attack id prefix (owner answer 4: a natural.* attack never takes Exploit). M1-16b-2 Task 18 moves it to
+    // MonsterWeapons.NaturalPrefix.
+    private const string NaturalPrefix = "natural.";
+
+    // The face scale of the ability choice (plan call 9): 20 faces, or 400 face pairs under advantage or disadvantage.
+    private const long ChoiceFaces = 400;
+
+    // The candidate-free part of a plan: the source and the flags every candidate shares.
+    private readonly record struct Frame(AttackSource Source, bool Trained, bool Strained, bool RangedInMelee);
+
+    // One candidate ability: its setup, part 0's flat and its Exploit dice.
+    private readonly record struct Option(Ability Ability, ContestSetup Setup, int Flat, int ExploitDice);
+
+    /// <summary>
+    /// Builder stage B (M1-16b-2 Task 11): the plan of <paramref name="user"/>'s weapon attack of <paramref name="mode"/>
+    /// on <paramref name="target"/>, on the <paramref name="paid"/> state. It draws nothing.
+    /// <list type="bullet">
+    /// <item>Trained: <see cref="Training.IsTrained"/> in the weapon's family for a weapon, reach, throw or launcher attack;
+    /// the haft strike likewise, and never an improvised blow (W 13); always unarmed.</item>
+    /// <item>Strained (W 10.1): any attack with an item whose holder is below its Strength threshold, the haft and an
+    /// improvised blow included; never unarmed.</item>
+    /// <item>Ranged in melee (W 9.2): a throw or launcher shot, not with a <c>pointBlank</c> weapon, while
+    /// <see cref="HostileAdjacent"/>.</item>
+    /// <item>Candidates: the record's declared ability, else <paramref name="pinned"/> (a resume), else
+    /// <see cref="Weapons.AttackAbilities"/>. Each is prepared with Strained or ranged in melee as one extra
+    /// disadvantage. With two, the higher <see cref="ChoiceValue"/> wins and a tie goes to Dexterity (W 6.2).</item>
+    /// <item>Part 0's flat: Strength for a Strength roll (an improvised blow and the haft included), min(0, Strength) for
+    /// a Dexterity melee or throw (W 6.2), Precision for a Dexterity launcher shot (W 6.5), and 1 + Strength unarmed
+    /// (W 13).</item>
+    /// <item>Exploit (W 6.3, W 20.3): a melee, reach, throw or launcher attack, not <c>natural.*</c>, rolled with
+    /// Dexterity at advantage, with Exploit not yet used this turn (<see cref="TurnKeys.Exploit"/> at
+    /// <see cref="GameState.TurnId"/>), takes <see cref="WeaponsTuning.ExploitDiceAt"/> dice of part 0's type and sides.</item>
+    /// </list>
+    /// Throws <see cref="InvalidOperationException"/> when <see cref="Source"/> refuses (the caller's <c>Targetable</c>
+    /// has accepted) or the parts fail <see cref="AbilityUse.CheckPreviewable"/>.
+    /// </summary>
+    internal static AttackPlan Plan(
+        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, UnitId target, Ability? pinned = null)
+    {
+        var frame = FrameOf(rules, paid, user, ability, mode, target);
+        var source = frame.Source;
+        ImmutableArray<Ability> candidates = ability.DeclaredAbility is { } declared ? [declared]
+            : pinned is { } pin ? [pin]
+            : Weapons.AttackAbilities(source.Item, CandidateMode(source));
+
+        var best = OptionOf(rules, paid, user, ability, target, frame, candidates[0]);
+        if (candidates.Length > 1)
+        {
+            long bestValue = Value(best, source.Die);
+            for (int i = 1; i < candidates.Length; i++)
+            {
+                var option = OptionOf(rules, paid, user, ability, target, frame, candidates[i]);
+                long value = Value(option, source.Die);
+                if (value > bestValue || (value == bestValue && option.Ability == Ability.Dexterity))
+                {
+                    (best, bestValue) = (option, value);
+                }
+            }
+        }
+
+        var parts = ImmutableArray.CreateBuilder<DamagePart>();
+        parts.Add(new DamagePart(source.Type, source.Die.Count, source.Die.Sides, best.Flat));
+        if (best.ExploitDice > 0)
+        {
+            parts.Add(new DamagePart(source.Type, best.ExploitDice, source.Die.Sides, 0));
+        }
+
+        if (!ability.Damage.IsDefault)
+        {
+            parts.AddRange(ability.Damage);
+        }
+
+        var built = parts.ToImmutable();
+        if (AbilityUse.CheckPreviewable(built) is { } problem)
+        {
+            throw new InvalidOperationException(
+                $"The weapon attack {ability.Id} of unit {user.Value} builds unpreviewable parts: part {problem.Part} {problem.Field}: {problem.Problem}");
+        }
+
+        return new AttackPlan(
+            source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice);
+    }
+
+    /// <summary>
+    /// The ability choice's value of rolling <paramref name="candidate"/> (W 6.2; lead's call 2, plan call 9), the number
+    /// <see cref="Plan"/> compares: with (Hits, Crits, Faces) = <see cref="AbilityUse.AttackFaces"/> (hits include crits)
+    /// and k = 400 / Faces, E = k · Hits · ((n + e)(s + 1) + 2 · flat) + k · Crits · (n + e)(s + 1), for part 0's n dice of
+    /// s sides, the candidate's Exploit dice e and part 0's flat. Raw linear averages with no clamp and no ladder
+    /// (ruling 6), so the target's resistances never change it.
+    /// </summary>
+    internal static long ChoiceValue(
+        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, UnitId target, Ability candidate)
+    {
+        var frame = FrameOf(rules, paid, user, ability, mode, target);
+        return Value(OptionOf(rules, paid, user, ability, target, frame, candidate), frame.Source.Die);
+    }
+
+    /// <summary>
+    /// Whether a hostile is adjacent to <paramref name="user"/> for a ranged attack made in melee (W 9.2): some unit of
+    /// another faction, above 0 HP, not incapacitated, at distance 1, that can see the user (<see cref="Sight.CanSee"/>).
+    /// The W 21.2 test 10 exceptions with no M1 content stay deferred (RM:1336-1338).
+    /// </summary>
+    internal static bool HostileAdjacent(RulesContext rules, GameState s, UnitId user)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var self = s.FindUnit(user) ?? throw new ArgumentException($"Unit {user.Value} is not in the state.", nameof(user));
+        foreach (var h in s.Units)
+        {
+            if (h.Faction != self.Faction
+                && h.Hp > 0
+                && GridPos.Distance(h.Pos, self.Pos) == 1
+                && !Conditions.Conditions.Incapacitated(rules, s, h.Id)
+                && Sight.CanSee(s.Map, h.Pos, self.Pos))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The source at the target's distance and the flags every candidate shares.
+    private static Frame FrameOf(RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, UnitId target)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(paid);
+        ArgumentNullException.ThrowIfNull(ability);
+        var self = paid.FindUnit(user) ?? throw new ArgumentException($"Unit {user.Value} is not in the state.", nameof(user));
+        var them = paid.FindUnit(target) ?? throw new ArgumentException($"Unit {target.Value} is not in the state.", nameof(target));
+        var (error, found) = Source(rules, paid, user, ability, mode, GridPos.Distance(self.Pos, them.Pos));
+        if (error != CommandError.None || found is null)
+        {
+            throw new InvalidOperationException(
+                $"The weapon attack {ability.Id} of unit {user.Value} on unit {target.Value} has no source ({error}); Targetable accepts first.");
+        }
+
+        var item = found.Item;
+        bool trained = found.Kind switch
+        {
+            AttackKind.Unarmed => true,
+            AttackKind.Improvised => found.Haft && Training.IsTrained(rules, paid, user, Weapons.FamilyOf(rules, item!)),
+            _ => Training.IsTrained(rules, paid, user, Weapons.FamilyOf(rules, item!)),
+        };
+        bool strained = item is not null && Weapons.IsStrained(rules, paid, user, item);
+        bool rangedInMelee = found.Kind is AttackKind.Throw or AttackKind.Launcher
+            && !item!.Weapon!.PointBlank
+            && HostileAdjacent(rules, paid, user);
+        return new Frame(found, trained, strained, rangedInMelee);
+    }
+
+    // The mode whose abilities an attack of this source may roll: an improvised blow (the haft included) is Strength.
+    private static AttackMode CandidateMode(AttackSource source) =>
+        source.Kind == AttackKind.Improvised ? AttackMode.Improvised : source.Input;
+
+    // One candidate: its setup (Strained or ranged in melee as one extra disadvantage), part 0's flat and Exploit dice.
+    private static Option OptionOf(
+        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, UnitId target, Frame frame, Ability candidate)
+    {
+        var source = frame.Source;
+        var setup = Contests.PrepareAttack(
+            rules, paid, user, target, new AttackSpec(candidate, frame.Trained), frame.Strained || frame.RangedInMelee);
+        int level = paid.FindUnit(user)!.Stats.Level;
+        int strength = checked((int)Effects.Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
+        int flat = (source.Kind, candidate) switch
+        {
+            (AttackKind.Unarmed, _) => checked(Weapons.Unarmed.Base + strength),
+            (AttackKind.Launcher, Ability.Dexterity) => rules.Weapons.PrecisionAt(level),
+            (_, Ability.Dexterity) => Math.Min(0, strength),
+            _ => strength,
+        };
+
+        bool exploit = source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Throw or AttackKind.Launcher
+            && !ability.Id.StartsWith(NaturalPrefix, StringComparison.Ordinal)
+            && candidate == Ability.Dexterity
+            && setup.Mode == RollMode.Advantage
+            && !ExploitSpent(paid, user);
+        return new Option(candidate, setup, flat, exploit ? rules.Weapons.ExploitDiceAt(level) : 0);
+    }
+
+    // Whether the user has used Exploit this turn (W 20.3; plan call 14).
+    private static bool ExploitSpent(GameState s, UnitId user)
+    {
+        foreach (var use in s.FindUnit(user)!.LastUsed)
+        {
+            if (string.Equals(use.Key, TurnKeys.Exploit, StringComparison.Ordinal) && use.TurnId == s.TurnId)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // E of ChoiceValue, scaled to 400 faces.
+    private static long Value(Option option, WeaponDice die)
+    {
+        var (hits, crits, faces) = AbilityUse.AttackFaces(option.Setup);
+        long k = IntMath.FloorDiv(ChoiceFaces, faces);
+        long critExtraX2 = checked((long)(die.Count + option.ExploitDice) * (die.Sides + 1));
+        long avgHitX2 = checked(critExtraX2 + (2L * option.Flat));
+        return checked((k * hits * avgHitX2) + (k * crits * critExtraX2));
+    }
 }
