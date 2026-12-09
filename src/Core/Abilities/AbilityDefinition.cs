@@ -339,7 +339,11 @@ public sealed record AbilityEffect(string Id, int? Value, ImmutableArray<Duratio
 /// is derived, never stored). <see cref="Target"/> is required unless <see cref="Kind"/> is
 /// <see cref="AbilityKind.Reaction"/>, and null for one; <see cref="Reaction"/> is set exactly for a reaction.
 /// <see cref="Hook"/> is the engine step the ability runs (never beside a resolve), and <see cref="CombatOnly"/> refuses
-/// a use out of combat that opens no fight (M1-14a plan call 2).
+/// a use out of combat that opens no fight (M1-14a plan call 2). <see cref="WeaponAttack"/> (M1-16b-2 plan call 6; lead's
+/// call 1) marks an attack whose roll, range and leading damage come from the wielded weapon, built per use by
+/// <c>WeaponAttack</c>: its target is one unit with no range, it has no resolve and no hook, and its stored damage and
+/// effects follow the derived parts. <see cref="DeclaredAbility"/> (JSON <c>ability</c>) pins its roll to Strength or
+/// Dexterity; null lets the user's better ability be chosen (W 6.2).
 /// </summary>
 public sealed record AbilityDefinition(
     string File,
@@ -354,7 +358,9 @@ public sealed record AbilityDefinition(
     ReactionSpec? Reaction,
     ImmutableArray<ForcedPart> ForcedMovement = default,
     ActionHook Hook = ActionHook.None,
-    bool CombatOnly = false) : ContentRecord(File, Id)
+    bool CombatOnly = false,
+    bool WeaponAttack = false,
+    Ability? DeclaredAbility = null) : ContentRecord(File, Id)
 {
     private readonly ImmutableArray<ForcedPart> _forcedMovement = ForcedMovement.IsDefault ? [] : ForcedMovement;
 
@@ -368,7 +374,7 @@ public sealed record AbilityDefinition(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(12);
+        w.BeginRecord(14);
         w.String(0, Id);
         w.Enum(1, Kind);
         w.Record(2, Cost);
@@ -381,6 +387,8 @@ public sealed record AbilityDefinition(
         w.List(9, ForcedMovement, (iw, p) => iw.Record(0, p));
         w.Enum(10, Hook);
         w.Bool(11, CombatOnly);
+        w.Bool(12, WeaponAttack);
+        w.OptionalString(13, DeclaredAbility?.ToString());
         w.EndRecord();
     }
 

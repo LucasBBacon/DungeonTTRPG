@@ -74,6 +74,11 @@ internal static class Resolution
     public static (ImmutableArray<GameEvent> Events, GameState Next) Use(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AbilityTarget target, bool opener = false)
     {
+        if (ability.WeaponAttack)
+        {
+            throw new NotSupportedException("weapon resolution is built in M1-16b-2 Task 13");
+        }
+
         var before = s;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         events.Add(new AbilityUsed(user, ability.Id));
@@ -322,11 +327,18 @@ internal static class Resolution
     /// <see cref="SkillScope.Hide"/> against no unit (M1-14a plan calls 3 and 5), null with no <c>resolve</c>. A Search
     /// (<see cref="SkillScope.Search"/>) has no one setup, so it is null too: resolution rolls once per hidden enemy in
     /// sight (<see cref="Searched"/>) and the preview shows no chance. Resolution and the preview (plan call 14) both
-    /// build their setups here.
+    /// build their setups here. A weapon attack is never prepared here (M1-16b-2 plan call 24): <c>WeaponAttack.Plan</c>
+    /// prepares it, so a missed call site throws.
     /// </summary>
     internal static ContestSetup? Prepare(
-        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId target, long difficulty) =>
-        ability.Resolve switch
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId target, long difficulty)
+    {
+        if (ability.WeaponAttack)
+        {
+            throw new InvalidOperationException($"\"{ability.Id}\" is a weapon attack; WeaponAttack.Plan prepares it.");
+        }
+
+        return ability.Resolve switch
         {
             AttackResolve attack => Contests.PrepareAttack(rules, s, user, target, attack.Attack),
             SaveResolve save => Contests.PrepareSave(rules, s, target, save.Save, difficulty),
@@ -336,6 +348,7 @@ internal static class Resolution
             null => null,
             _ => throw new InvalidOperationException($"Ability \"{ability.Id}\" has an unknown resolve."),
         };
+    }
 
     /// <summary>
     /// The setup of <paramref name="user"/>'s skill contest (M1-14a plan call 3), shared by resolution, the preview and

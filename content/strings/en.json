@@ -60,6 +60,7 @@
     {"key": "items.greyed.HardRequirement", "text": "Requirement not met", "field": "label"},
     {"key": "items.greyed.StrengthThreshold", "text": "Too heavy to wield well", "field": "label"},
     {"key": "items.greyed.UntrainedWeapon", "text": "Not trained with this weapon", "field": "label"},
+    {"key": "ability.act.attack.name", "text": "Attack", "field": "name"},
     {"key": "ability.act.dash.name", "text": "Dash", "field": "name"},
     {"key": "ability.act.disengage.name", "text": "Disengage", "field": "name"},
     {"key": "ability.act.dodge.name", "text": "Dodge", "field": "name"},

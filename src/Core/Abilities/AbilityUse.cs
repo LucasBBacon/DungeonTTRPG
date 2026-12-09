@@ -330,6 +330,11 @@ public static partial class AbilityUse
 
         var holder = s.FindUnit(user)!;
         var ability = rules.Ability(abilityId);
+        if (ability.WeaponAttack)
+        {
+            throw new NotSupportedException("weapon targeting is built in M1-16b-2 Task 10");
+        }
+
         var spec = ability.Target;
         if (spec is null || !ShapeFits(s, holder, spec, target))
         {
@@ -463,12 +468,17 @@ public static partial class AbilityUse
     }
 
     /// <summary>
-    /// Whether resolving <paramref name="ability"/> draws: it has a <c>resolve</c> (an attack roll or a save) or dice in
-    /// its damage. Out of combat such a use has no stream (plan call 5; D-23 ruled 2026-11-28: the refusal stays in M1;
-    /// the D-23 wave uses <c>h:roll</c> (M1-11 rulings record 2)).
+    /// Whether resolving <paramref name="ability"/> draws: it is a weapon attack (M1-16b-2; it always rolls), it has a
+    /// <c>resolve</c> (an attack roll or a save) or dice in its damage. Out of combat such a use has no stream (plan call
+    /// 5; D-23 ruled 2026-11-28: the refusal stays in M1; the D-23 wave uses <c>h:roll</c> (M1-11 rulings record 2)).
     /// </summary>
     internal static bool Draws(AbilityDefinition ability)
     {
+        if (ability.WeaponAttack)
+        {
+            return true;
+        }
+
         if (ability.Resolve is not null)
         {
             return true;

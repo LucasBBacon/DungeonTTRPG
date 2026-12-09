@@ -13,7 +13,8 @@ namespace Dungeon.Core.AbilityModel;
 
 /// <summary>
 /// The ability records, <c>abilities/abilities.json</c> (AB 6.1, 7.1, 7.3, 8.1; M1-11 plan call 1): content ids, strict JSON.
-/// A record is <c>{id, kind, cost, pool?, target?, resolve?, damage?, effects?, reaction?, forcedMovement?, hook?, combatOnly?}</c>.
+/// A record is <c>{id, kind, cost, pool?, target?, resolve?, damage?, effects?, reaction?, forcedMovement?, hook?, combatOnly?,
+/// weaponAttack?, ability?}</c>.
 /// <list type="bullet">
 /// <item><c>kind</c>: <c>atWill</c>, <c>limited</c> or <c>reaction</c>; <c>passive</c>, <c>toggle</c> and <c>sustained</c> are reserved.</item>
 /// <item><c>cost</c>: <c>action</c>, <c>attack</c> (M1-14a), <c>bonus</c>, <c>free</c>, <c>none</c>, <c>reaction</c> or <c>move:N</c> (N at least 1); <c>onHit</c> (M1-16b) and <c>onEvent:&lt;id&gt;</c> (M1-20) are reserved.</item>
@@ -27,6 +28,10 @@ namespace Dungeon.Core.AbilityModel;
 /// <item><c>hook</c>: <c>none</c>, the default, <c>dash</c> or <c>rally</c> (M1-14a), or <c>disengage</c> (M1-14b), never
 /// beside a resolve.</item>
 /// <item><c>combatOnly</c>: a boolean, default false (M1-14a).</item>
+/// <item><c>weaponAttack</c>: a boolean, default false (M1-16b-2 plan call 6): the roll, range and leading damage come
+/// from the wielded weapon, so a single target writes no <c>range</c> (stored as 0). <c>ability</c>: <c>strength</c> or
+/// <c>dexterity</c>, the declared roll ability, only beside <c>weaponAttack: true</c>. The rest of the shape is
+/// <see cref="AbilityRules"/>'s.</item>
 /// <item><c>damage</c>: <c>[{type, dice?: "NdS", flat?}]</c>.</item>
 /// <item><c>effects</c>: each an effect or condition id, or for a condition <c>{condition, value?, duration?, worsen?}</c>
 /// (M1-13a plan call 8) with at least one of the overrides; <c>duration</c> is a non-empty term list and <c>worsen</c> at
@@ -67,20 +72,31 @@ public sealed class AbilitiesKind : ContentKind
         string id = Id(file, Member(at, "id"), a.Id).Value;
         var kind = ParseLowerEnum<AbilityKind>(file, Member(at, "kind"), a.Kind);
         var cost = Cost(file, Member(at, "cost"), a.Cost);
+
+        // A weapon attack (M1-16b-2 plan call 6): the declared ability belongs to one alone, and its range is the weapon's.
+        bool weaponAttack = a.WeaponAttack ?? false;
+        Ability? declared = a.Ability is null ? null : ParseLowerEnum<Ability>(file, Member(at, "ability"), a.Ability);
+        if (declared is not null && !weaponAttack)
+        {
+            throw Fail(file, Member(at, "ability"), "ability declares a weapon attack's roll; it needs weaponAttack: true.");
+        }
+
         var ability = new AbilityDefinition(
             file.Name,
             id,
             kind,
             cost,
             a.Pool is null ? null : Pool(file, Member(at, "pool"), a.Pool),
-            a.Target is null ? null : Target(file, Member(at, "target"), a.Target),
+            a.Target is null ? null : Target(file, Member(at, "target"), a.Target, weaponAttack),
             a.Resolve is null ? null : ReadResolve(file, Member(at, "resolve"), a.Resolve),
             Damage(file, Member(at, "damage"), a.Damage),
             Effects(file, Member(at, "effects"), a.Effects),
             a.Reaction is null ? null : Reaction(file, Member(at, "reaction"), a.Reaction),
             Forced(file, Member(at, "forcedMovement"), a.ForcedMovement),
             a.Hook is null ? ActionHook.None : ParseLowerEnum<ActionHook>(file, Member(at, "hook"), a.Hook),
-            a.CombatOnly ?? false);
+            a.CombatOnly ?? false,
+            weaponAttack,
+            declared);
 
         // The structural rules (reserved kinds and costs, kind/cost/reaction-block agreement, the target's sizes) are
         // shared with code-built definitions, which RulesContext.Create checks the same way.
@@ -127,7 +143,7 @@ public sealed class AbilitiesKind : ContentKind
         return new PoolUse(id, count); // a count below 1 is refused by AbilityRules
     }
 
-    private static TargetSpec Target(ContentFile file, string at, TargetDto t)
+    private static TargetSpec Target(ContentFile file, string at, TargetDto t, bool weaponAttack)
     {
         var shape = ParseLowerEnum<TargetShape>(file, Member(at, "shape"), t.Shape);
         bool selective = t.Selective ?? false;
@@ -140,7 +156,12 @@ public sealed class AbilitiesKind : ContentKind
             case TargetShape.Single:
                 Forbid(file, at, "radius", t.Radius);
                 Forbid(file, at, "length", t.Length);
-                int range = AtLeast(file, Member(at, "range"), Need(file, Member(at, "range"), t.Range), 0);
+                if (weaponAttack && t.Range is not null)
+                {
+                    throw Fail(file, Member(at, "range"), "a weapon attack's range comes from the weapon.");
+                }
+
+                int range = weaponAttack ? 0 : AtLeast(file, Member(at, "range"), Need(file, Member(at, "range"), t.Range), 0);
                 int count = t.Count is null ? 1 : AtLeast(file, Member(at, "count"), t.Count.Value, 1);
                 return new TargetSpec(shape, range, count, 0, selective, who);
             case TargetShape.Self:
@@ -398,6 +419,8 @@ public sealed class AbilitiesKind : ContentKind
         [JsonPropertyName("forcedMovement")] public ForcedDto?[]? ForcedMovement { get; set; }
         [JsonPropertyName("hook")] public string? Hook { get; set; }
         [JsonPropertyName("combatOnly")] public bool? CombatOnly { get; set; }
+        [JsonPropertyName("weaponAttack")] public bool? WeaponAttack { get; set; }
+        [JsonPropertyName("ability")] public string? Ability { get; set; }
     }
 
     private sealed class ForcedDto

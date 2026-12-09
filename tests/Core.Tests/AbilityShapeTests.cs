@@ -146,6 +146,7 @@ public class AbilityShapeTests
         string hide = Self("""{"skill": "stealth", "against": "passivePerception", "scope": "hide"}""");
         string plain = Single("");
         string self = """{"id": "test.a", "kind": "atWill", "cost": "action", "target": {"shape": "self"}}""";
+        string weapon = """{"id": "test.a", "kind": "atWill", "cost": "action", "target": {"shape": "single"}, "weaponAttack": true}""";
 
         (string Reference, string Variant)[] pairs =
         [
@@ -167,6 +168,9 @@ public class AbilityShapeTests
             (plain, Single("", ", \"combatOnly\": true")),
             // The attack cost.
             (plain, plain.Replace("\"action\"", "\"attack\"", StringComparison.Ordinal)),
+            // weaponAttack and its declared ability (M1-16b-2 Task 7): range 1 without the flag against range 0 with it.
+            (weapon, weapon.Replace("true}", "true, \"ability\": \"dexterity\"}", StringComparison.Ordinal)),
+            (plain, weapon),
         ];
         foreach (var (reference, variant) in pairs)
         {
@@ -175,6 +179,7 @@ public class AbilityShapeTests
 
         // The defaults write the same bytes as the fields written out.
         Assert.Equal(Bytes(plain), Bytes(Single(", \"who\": \"any\"", ", \"hook\": \"none\", \"combatOnly\": false")));
+        Assert.Equal(Bytes(plain), Bytes(Single("", ", \"weaponAttack\": false")));
         Assert.Equal(Bytes(skill), Bytes(skill.Replace("\"fortitude\"", "\"fortitude\", \"scope\": \"target\", \"trainedOnly\": false, \"sizeRule\": false", StringComparison.Ordinal)));
     }
 

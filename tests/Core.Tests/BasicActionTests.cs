@@ -16,9 +16,9 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
-/// M1-14a Task 4 (plan call 5): the ten action records of <c>content/abilities/abilities.json</c>, read from the
-/// repository's content; the Dash hook (D-18, RR10 6.3), Dodge, dropping prone (<see cref="CommandError.AlreadyProne"/>)
-/// and the <c>attack</c> cost paid as the action.
+/// M1-14a Task 4 (plan call 5): the action records of <c>content/abilities/abilities.json</c> (ten, and M1-16b-2's
+/// <c>act.attack</c>), read from the repository's content; the Dash hook (D-18, RR10 6.3), Dodge, dropping prone
+/// (<see cref="CommandError.AlreadyProne"/>) and the <c>attack</c> cost paid as the action.
 /// </summary>
 public class BasicActionTests
 {
@@ -26,6 +26,7 @@ public class BasicActionTests
     private static readonly UnitId P2 = new(2);
     private static readonly UnitId E3 = new(3);
 
+    private const string Attack = "act.attack";
     private const string Dash = "act.dash";
     private const string Dodge = "act.dodge";
     private const string DropProne = "act.drop_prone";
@@ -47,7 +48,7 @@ public class BasicActionTests
     private const string Slowed = "test.ba.slowed";
 
     private static readonly ImmutableArray<string> Actions =
-        [Dash, Dodge, DropProne, Frighten, Grapple, Hide, Rally, Search, Shove, ShoveProne];
+        [Attack, Dash, Dodge, DropProne, Frighten, Grapple, Hide, Rally, Search, Shove, ShoveProne];
 
     /// <summary>The repository's content, its effects file replaced by the two speed modifiers (it holds none).</summary>
     private static readonly ContentSet Content = ContentLoader.Load(
@@ -265,6 +266,17 @@ public class BasicActionTests
         Assert.Equal(new SkillResolve(Skill.Intimidation, Defence.Will, SkillScope.Target, false, false), R.Ability(Frighten).Resolve);
         Assert.Equal(new TargetSpec(TargetShape.Single, 6, 1, 0, false, TargetWho.Foe), R.Ability(Frighten).Target);
         Assert.Equal(new TargetSpec(TargetShape.Single, 6, 1, 0, false, TargetWho.AllyOrSelf), R.Ability(Rally).Target);
+        // The derived attack (M1-16b-2 Task 7): any unit, allies included (owner answer 5), its range the weapon's.
+        var attack = R.Ability(Attack);
+        Assert.Equal(new TargetSpec(TargetShape.Single, 0, 1, 0, false), attack.Target);
+        Assert.Equal(TargetWho.Any, attack.Target!.Who);
+        Assert.Equal(CostKind.Attack, attack.Cost.Kind);
+        Assert.True(attack.WeaponAttack);
+        Assert.Null(attack.Resolve);
+        Assert.True(attack.Damage.IsEmpty);
+        Assert.True(attack.CombatOnly);
+        Assert.Null(attack.DeclaredAbility);
+
         var push = Assert.Single(R.Ability(Shove).ForcedMovement);
         Assert.Equal(1, push.Squares);
         Assert.False(push.VerbSourced);
