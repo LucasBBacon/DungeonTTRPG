@@ -39,7 +39,9 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// repeat set, CO 18.1) and <see cref="Rallied"/> the units it has Rallied this fight (D-16); both are sorted by id with no
 /// duplicates, an uninitialised array is held as an empty one, and combat start and combat end clear them (M1-14a plan
 /// call 1). <see cref="ActiveSet"/> is the unit's active weapon set (M1-15a owner ruling 1), <see cref="WeaponSetId.A"/>
-/// by default.
+/// by default. <see cref="LastUsed"/> holds the turn id each once-per-turn key was last used on (WA-51, W 20.3): sorted
+/// ordinal by key, each key once, every key in <see cref="TurnKeys.All"/> and every id at least 0 and at most
+/// <see cref="GameState.TurnId"/>.
 /// </summary>
 public sealed record Unit(
     UnitId Id,
@@ -58,13 +60,15 @@ public sealed record Unit(
     UnitSize Size = UnitSize.Medium,
     ImmutableArray<UnitId> FrightenedBy = default,
     ImmutableArray<UnitId> Rallied = default,
-    WeaponSetId ActiveSet = WeaponSetId.A)
+    WeaponSetId ActiveSet = WeaponSetId.A,
+    ImmutableArray<TurnKeyUse> LastUsed = default)
 {
     private readonly ImmutableArray<PoolSpend> _spent = Spent.IsDefault ? [] : Spent;
     private readonly ImmutableArray<string> _abilities = Abilities.IsDefault ? [] : Abilities;
     private readonly ImmutableArray<ReactionSetting> _reactions = Reactions.IsDefault ? [] : Reactions;
     private readonly ImmutableArray<UnitId> _frightenedBy = FrightenedBy.IsDefault ? [] : FrightenedBy;
     private readonly ImmutableArray<UnitId> _rallied = Rallied.IsDefault ? [] : Rallied;
+    private readonly ImmutableArray<TurnKeyUse> _lastUsed = LastUsed.IsDefault ? [] : LastUsed;
 
     /// <summary>The unit's pool spent counts; never an uninitialised array.</summary>
     public ImmutableArray<PoolSpend> Spent
@@ -100,6 +104,26 @@ public sealed record Unit(
         get => _rallied;
         init => _rallied = value.IsDefault ? [] : value;
     }
+
+    /// <summary>The turn id each key was last used on: key-sorted, each key once; never an uninitialised array.</summary>
+    public ImmutableArray<TurnKeyUse> LastUsed
+    {
+        get => _lastUsed;
+        init => _lastUsed = value.IsDefault ? [] : value;
+    }
+}
+
+/// <summary>A once-per-turn key and the turn id it was last used on (WA-51).</summary>
+public readonly record struct TurnKeyUse(string Key, long TurnId);
+
+/// <summary>The keys <see cref="Unit.LastUsed"/> may hold.</summary>
+public static class TurnKeys
+{
+    /// <summary>The Exploit gate (W 20.3).</summary>
+    public const string Exploit = "exploit";
+
+    /// <summary>Every key.</summary>
+    public static ImmutableArray<string> All { get; } = [Exploit];
 }
 
 public readonly record struct DecisionId(int Value);
@@ -776,14 +800,26 @@ public sealed record GameState(
     }
 
     /// <summary>
-    /// Refuses a negative turn id (M1-16b-2); <paramref name="units"/> is here for the per-unit bound later tasks add.
+    /// Refuses a negative turn id (M1-16b-2) and a unit whose <see cref="Unit.LastUsed"/> holds an id above it.
     /// </summary>
     internal static void CheckTurnIds(long turnId, ImmutableArray<Unit> units)
     {
-        _ = units;
         if (turnId < 0)
         {
             throw new ArgumentException("Invalid save: the turn id is negative.", nameof(turnId));
+        }
+
+        foreach (var unit in units)
+        {
+            foreach (var use in unit.LastUsed)
+            {
+                if (use.TurnId > turnId)
+                {
+                    throw new ArgumentException(
+                        $"Invalid save: unit {unit.Id.Value} used '{use.Key}' on turn {use.TurnId}, after the current turn {turnId}.",
+                        nameof(units));
+                }
+            }
         }
     }
 
@@ -1147,6 +1183,28 @@ public sealed record GameState(
         }
 
         CheckIdSet(unit.Rallied, "rallied", who, units);
+
+        // M1-16b-2 WA-51: the last-used record is sorted by key, each key once, a known key, a non-negative turn id.
+        var lastUsed = unit.LastUsed;
+        for (int k = 0; k < lastUsed.Length; k++)
+        {
+            var use = lastUsed[k];
+            if (use.Key is null || !TurnKeys.All.Contains(use.Key))
+            {
+                throw new ArgumentException($"{who}has a last-used record for unknown key '{use.Key}'.", units);
+            }
+
+            if (use.TurnId < 0)
+            {
+                throw new ArgumentException($"{who}used '{use.Key}' on turn {use.TurnId}; a turn id must not be negative.", units);
+            }
+
+            if (k > 0 && string.CompareOrdinal(lastUsed[k - 1].Key, use.Key) >= 0)
+            {
+                throw new ArgumentException(
+                    $"{who}must list last-used keys in ordinal order, each key once ('{lastUsed[k - 1].Key}' then '{use.Key}').", units);
+            }
+        }
 
         // M1-11 plan call 2: the abilities the unit holds are content ids, ordinal-sorted and distinct.
         var abilities = unit.Abilities;

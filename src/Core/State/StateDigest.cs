@@ -103,7 +103,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(18);
+            w.BeginRecord(19);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -122,6 +122,7 @@ public static class StateDigest
             w.List(15, u.FrightenedBy, (e, id) => e.Int32(0, id.Value));
             w.List(16, u.Rallied, (e, id) => e.Int32(0, id.Value));
             w.Enum(17, u.ActiveSet);
+            w.List(18, u.LastUsed, (e, k) => e.Record(0, new TurnKeyRecord(k)));
             w.EndRecord();
         }
     }
@@ -218,6 +219,17 @@ public static class StateDigest
             w.Int32(9, b.AttacksAllowed);
             w.OptionalInt32(10, b.ActionWeapon);
             w.OptionalInt32(11, b.BonusWeapon);
+            w.EndRecord();
+        }
+    }
+
+    private sealed class TurnKeyRecord(TurnKeyUse k) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(2);
+            w.String(0, k.Key);
+            w.Int64(1, k.TurnId);
             w.EndRecord();
         }
     }

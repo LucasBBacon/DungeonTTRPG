@@ -56,7 +56,8 @@ public static class Snapshot
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
     /// v16 (M1-16b-2) adds the turn id (<c>turnId</c>) and the budget's Attack counters and weapon ids (<c>budget.attacksUsed</c>,
-    /// <c>attacksAllowed</c>, <c>actionWeapon</c>, <c>bonusWeapon</c>);
+    /// <c>attacksAllowed</c>, <c>actionWeapon</c>, <c>bonusWeapon</c>) and each unit's last-used turn ids (<c>lastUsed</c>, an
+    /// array of <c>{key, turnId}</c>);
     /// version 15 (M1-15b) added the fight count (<c>fightCount</c>) and the ground, claimed and carried item locations (the
     /// location kinds <c>ground</c>, <c>claimed</c> and <c>carried</c>, with the fields <c>x</c>, <c>y</c> and
     /// <c>fightId</c>);
@@ -142,6 +143,7 @@ public static class Snapshot
                 FrightenedBy = u.FrightenedBy.Select(id => id.Value).ToArray(),
                 Rallied = u.Rallied.Select(id => id.Value).ToArray(),
                 ActiveSet = u.ActiveSet.ToString(),
+                LastUsed = u.LastUsed.Select(k => new TurnKeyUseDto { Key = k.Key, TurnId = k.TurnId }).ToArray(),
             }).ToArray(),
             Rng = new RngStreamsDto
             {
@@ -249,7 +251,8 @@ public static class Snapshot
                 PersistenceJson.ParseEnum<UnitSize>(u.Size, "unit size"),
                 [.. PersistenceJson.Need(u.FrightenedBy, "unit frightenedBy").Select(id => new UnitId(id))],
                 [.. PersistenceJson.Need(u.Rallied, "unit rallied").Select(id => new UnitId(id))],
-                PersistenceJson.ParseEnum<WeaponSetId>(u.ActiveSet, "unit activeSet"));
+                PersistenceJson.ParseEnum<WeaponSetId>(u.ActiveSet, "unit activeSet"),
+                [.. PersistenceJson.Need(u.LastUsed, "unit lastUsed").Select(k => PersistenceJson.Need(k, "unit lastUsed entry").ToUse())]);
             NeedBoonIds(unit.Boons, $"unit {unit.Id.Value} boons");
             units.Add(unit);
         }
@@ -646,6 +649,18 @@ public static class Snapshot
 
         // The unit's active weapon set by name (M1-15a owner ruling 1).
         [JsonPropertyName("activeSet"), JsonPropertyOrder(17), JsonRequired] public string? ActiveSet { get; set; }
+
+        // The turn id each key was last used on, key-sorted (M1-16b-2 WA-51).
+        [JsonPropertyName("lastUsed"), JsonPropertyOrder(18), JsonRequired] public TurnKeyUseDto?[]? LastUsed { get; set; }
+    }
+
+    /// <summary>One last-used record: the key and the turn id it was last used on (WA-51).</summary>
+    private sealed class TurnKeyUseDto
+    {
+        [JsonPropertyName("key"), JsonPropertyOrder(0), JsonRequired] public string? Key { get; set; }
+        [JsonPropertyName("turnId"), JsonPropertyOrder(1), JsonRequired] public long? TurnId { get; set; }
+
+        public TurnKeyUse ToUse() => new(PersistenceJson.Need(Key, "lastUsed key"), PersistenceJson.Need(TurnId, "lastUsed turnId"));
     }
 
     /// <summary>
