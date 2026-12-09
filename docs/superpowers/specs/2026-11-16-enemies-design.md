@@ -301,8 +301,10 @@ Authored on the base type. The composed unit exists only at runtime.
 - **Minions** roll that die **one size smaller, minimum d4**, with the flat
   (≥ 0) set to keep the at-will in the minion's 50% band (6.2, ±15%).
   Exception: at level 0, where a d4 with flat 0 (2.5) is already above the
-  band (ceiling 2.01), the minion rolls d4 with flat 0 and passes the band;
-  the 6.4 guards still apply. **(change W-17; weapons 15.1)**
+  band (ceiling 2.01), the minion rolls d4 with flat 0 and passes the band,
+  whatever its verb terms add (a Cleave or Skewer second target, Graze);
+  Exploit is never waived, so a Dexterity-rolled level 0 minion still fails
+  **(agreed 2026-12-09, open questions ruling 7)**; the 6.4 guards still apply. **(change W-17; weapons 15.1)**
 - So a dropped weapon has the same type, properties and rider it had when
   it hit you. Its numbers depend on who wields it.
 

@@ -77,7 +77,8 @@ succeeds attempts a flagged rider (record 7 item 15).
 - [ ] ITEMS 19.1 rules 14–31, AR 17.2 M2 tests, TK 18.2,
   CN 19.1–19.2 pass.
 - [ ] Identification tests pass.
-- [ ] Reprieve Phial tests pass.
+- [ ] Reprieve Phial tests pass, including that the phial cannot be picked
+  up in combat ([open-questions rulings](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) OQ-25).
 - [ ] The D-22 tests of the [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 6.3 pass.
 
 ### M2-04 Offers and levels 4–10
@@ -410,6 +411,21 @@ records); CL 12.3; ENM 14; XI 10.
   (target < 10%); "saves rolled per round"; `MarksPerScreen` (target
   ≤ 12); TL 11.4 reports. Misses go to the M2-G4 balance pass.
 
+### M2-25 Party flee
+
+**Goal:** The party can flee a fight.
+
+**Implements:** MAIN 4.3 (combat ends when no hostile is aware); ITEMS
+7.1 (flee clause), 9 (flee pile), 18.1 (`claimed` → `pile`), 19.2 (flee
+test); ENM 15.6 "Party flees"; DH 11.4 (the body after a flee); open
+questions ruling 13 (D-25), [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md)
+1.12. A new step (**lead's call**): the M1 slice is win or die.
+
+**Depends on:** M2-22.
+
+**Done when:**
+- [ ] ITEMS 19.2's "flee sends claimed items to the pile" passes.
+
 ---
 
 ## Phase D: Balance gates (SV 7 internal sequence)
@@ -438,7 +454,8 @@ ESC Arcanist novice row; CAL `F1DeathShare` reported.
 **Done when:** every remaining REL, HOLD, SW, SHIP and BIND row is read
 in precedence order (SV 6.9) and has a recorded verdict, including
 Vanguard parity ≤ 110% at the worst legal build (VG-12's parity
-measure).
+measure), and W 6.4's parity targets read (open questions ruling 5;
+**lead's call**).
 
 ### M2-END Sign-off and playtest
 

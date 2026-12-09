@@ -4,8 +4,8 @@ using System.Collections.Immutable;
 namespace Dungeon.Core.Items;
 
 /// <summary>
-/// The facts W 21.1 rules 10 and 11 read from a weapon property (W 18). Property records do not exist yet (open decision
-/// D-28, the property-engine step), so these are fixture facts: the check over real records lands with that step.
+/// The facts W 21.1 rules 10 and 11 read from a weapon property (W 18). Property records do not exist yet
+/// (M1-16e, the property-engine step), so these are fixture facts: the check over real records lands with that step.
 /// </summary>
 /// <param name="Id">The property's id.</param>
 /// <param name="BareNumber">True if the property is a bare number (a flat bonus with no effect kind behind it).</param>

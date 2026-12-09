@@ -599,8 +599,10 @@ Corrected for F9; monster hit chance against the enemies 6.2 table attack.
   (+2: splint, plate; SRD-shaped).
 - **`IsStrained(unit)`** reads only the worn body armour and a shield in
   the **active** set, against Strength from base, species and ability
-  increases (no conditions, no gear). A tower shield in the spare set or
-  armour in the pack never strains. **(lead's call)**
+  increases (gear counted, no conditions; as weapons 10.1 and items
+  design 5.4) **(agreed 2026-12-09, open questions ruling 1)**. A tower
+  shield in the spare set or armour in the pack never strains.
+  **(lead's call)**
 - **Strained:** below the threshold, the unit takes speed −2 (on top of
   Weighty), the item's verb is off (tower shield: Interpose off), verb
   signatures are off; AC and other properties are kept.
@@ -1632,8 +1634,9 @@ The build fails when **(lead's call)**:
   downgraded natural 20 still hits with no rider or doubling.
 - **Gear prevention:** Ringed and Unbowed after a failed save and before
   the ward; no use or ward spent on a successful save.
-- **Requirements:** Strained derivation (active set only; no gear or
-  condition Strength) and its one-penalty rule; `CanWear` priority
+- **Requirements:** Strained derivation (active set only; gear Strength
+  counted, condition Strength not **(agreed 2026-12-09, open questions
+  ruling 1)**) and its one-penalty rule; `CanWear` priority
   (`Untrained`, then `LocationOccupied`); Strained as a warning; reaction
   cap suppression by slot order.
 - **Location rule:** two rings legal, two helms refused, replacing into

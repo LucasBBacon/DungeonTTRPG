@@ -554,6 +554,12 @@ above. **(lead's call)**
   hard: hard blocks, exclusivity, the depth gates, Unyielding (which
   resists it, reason `unyielding`), Steeled and the per-fight cap all
   apply, and the instance stays marked hard for its lifetime.
+  `denies` also takes `freeInteraction` (the turn's free interaction:
+  pickup; Hand over and Take from a Downed ally, M2), denied by
+  Incapacitated and Surprised (18.2; whether Incapacitated's parents
+  declare it or inherit it through `implies` is the building step's
+  call); the lockout test still reads only `action` and `bonus`
+  (**lead's call**) **(agreed 2026-12-09, open questions ruling 9)**.
 - **Depth gates for monster hard control against the party:** never on
   floor 1; on floor 2, elites and bosses only. They are checked at runtime
   in step 2 and the step 7 re-check, so a transform result (a Soaked hero
@@ -1749,8 +1755,9 @@ model and the step 7 re-check, so that the whole pipeline is proven in M1
 ### 18.2 A. Engine states
 
 - **Incapacitated** — hard (derived flag only) · **M1**
-  - Effect: no action, bonus action or reaction; own movement 0; forced
-    movement still moves it. Ends its concentration, its Hidden, the
+  - Effect: no action, bonus action, reaction or free interaction
+    **(agreed 2026-12-09, open questions ruling 9)**; own movement 0;
+    forced movement still moves it. Ends its concentration, its Hidden, the
     grapples it holds and the Challenged it imposes. Counts for hard
     exclusivity.
   - Intensity: binary, never stored.
@@ -1759,8 +1766,9 @@ model and the step 7 re-check, so that the whole pipeline is proven in M1
   - Sources: `implies` only.
   - Interactions: collapses into the parent's icon.
 - **Surprised** — state (outside Steeled and resolve) · **M1**
-  - Effect: no movement, action, bonus action or reaction until its first
-    turn ends. Does **not** end concentration or Hidden. Counts as hard for
+  - Effect: no movement, action, bonus action, reaction or free
+    interaction **(agreed 2026-12-09, open questions ruling 9)** until its
+    first turn ends. Does **not** end concentration or Hidden. Counts as hard for
     exclusivity.
   - Intensity: binary.
   - Duration: ends at the end of its first turn; grants Steeled.
@@ -2086,9 +2094,11 @@ model and the step 7 re-check, so that the whole pipeline is proven in M1
   - Duration: trigger until it stands (self-ended, no cap, 5.3);
     combatOnly.
   - Sources, tagged `shove`, `trip`, `collision` or `onApply`: Shove, trip
-    Techniques, the Topple verb (tagged `trip`), Asleep, Downed, Crouch;
-    kit riders (Barge), tagged `trip` **(change CMP-32; companions design
-    8.3)**. Topple applies at most once per round per target; condition
+    Techniques, the Topple verb (tagged `trip`; optional, on by default;
+    weapons 7.1), Asleep, Downed, Crouch; kit riders (Barge), tagged
+    `trip` **(change CMP-32; companions design 8.3)**. Topple, when not
+    declined, applies at most once per round per target **(agreed
+    2026-12-09, open questions ruling 4)**; condition
     verbs never fire on reactions **(change W-10; weapons design 7.2)**.
   - Interactions: `prone` immunity; Anchored blocks shove, trip and
     collision sources; Levitating blocks it.

@@ -5,8 +5,8 @@ namespace Dungeon.Core.Tests;
 
 /// <summary>
 /// W 19 and W-14: the credits carry the SRD 5.2.1 statement word for word (M1-16a plan call 9). SRD 5.2.1 asks
-/// that no other attribution to Wizards be added, so the SRD 5.1 statement waits on open decision D-27, and
-/// the second test pins today's state until that ruling.
+/// that no other attribution to Wizards be added, so no SRD 5.1 statement ships, and the second test pins the
+/// ruled state (D-27, ruled 2026-12-09).
 /// </summary>
 public class CreditsTests
 {

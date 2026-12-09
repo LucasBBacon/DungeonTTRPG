@@ -662,13 +662,15 @@ I-1, I-5, I-7; W 11.1–11.2; SV-15.
   [README notes](README.md#m1-15b-notes-for-owners).
 - Carried from M1-15b to later steps (each listed in that step): M1-33
   (the claimed→pile row, the flee pile and the flee clause of ITEMS
-  19.2; no step builds flee, raised as
-  [D-25](README.md#open-decisions)); M1-33 and M1-37 (the rows from
+  19.2; M1 ships no flee ([open questions ruling 13](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.12); built in
+  [M2-25](m2-full-run.md#m2-25-party-flee)); M1-33 and M1-37 (the rows from
   `ground` and `claimed` to the summary, and the auto-gather); M1-30
   and D-06 (key pickup and drop, and hazards in `Drops.Square`); M1-16
   (the `StrengthThreshold` warning query, and attacks reading
   `ActiveSet`); M1-17 (shield AC from the active set); M1-25 (the pickup
-  and Retrieve UI, and a ground-pile marker).
+  and Retrieve UI, and a ground-pile marker; at the latest, the
+  free-interaction denial of open questions ruling 9 and the in-combat
+  failsafe pickup refusal of ruling 10, **lead's call** on the step).
 - Carried from M1-15a to later steps (each listed in that step):
   M1-16 (`light` into `weapon{}`, `IsLight`), M1-17 (armour and shield
   records), M1-18 (`ItemEquipped`, the armour gate, drinking, supply),
@@ -747,7 +749,7 @@ I-1, I-5, I-7; W 11.1–11.2; SV-15.
 **Goal:** Weapon attacks run through the full pipeline with the M1
 families and verbs.
 
-**Implements:** W 6.1–6.4, 6.6, 7.1–7.6, 8, 9.1–9.3, 10, 11, 13, 15.1,
+**Implements:** W 6.1–6.3, 6.6, 7.1–7.6, 8, 9.1–9.3, 10, 11, 13, 15.1,
 20.1–20.3; W-17.
 
 **Depends on:** M1-15.
@@ -842,13 +844,23 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   half), as weapon reactions arrive here (critique A7), 7; the W 21.2
   replay tests; box 3 for reach on opportunity attacks and Receive.
   Test 31's "shared minion slot" half goes to M1-22 (carried there).
+- **M1-16e, weapon property engine** (open questions ruling 12; its own
+  step, [M1-16e](#m1-16e-weapon-property-engine)): the M1 property
+  records (W 18.2, 18.3 M1 rows; 18.4 M1 verb signatures); W 21.1 rules
+  10 and 11 on real records; rule 3's property-raised reach (Long Haft);
+  rule 12's property type choice; the W 21.2 items of ruling 6
+  (Thunderous, Kiter's Step, Keep Back, Settled Aim). Depends on M1-16d.
 - Test 20 (the shift path) is covered by M1-13b's `ForcedPlanTests.cs:198,
   240, 252, 272`. Tests 6 (Topple and the rider save slot; riders are
   M2), 17 (Notched, Later) and 30 (the staff) are M2 or Later (carried
   below).
 
 **Done when:**
-- [ ] W 21.2 unit tests pass (including Skewer in 8 directions).
+- [ ] W 21.2 unit tests pass (including Skewer in 8 directions). W 21.2
+  items naming non-M1 content do not count toward this box (open
+  questions ruling 6): Vex, Hook, Executioner's Stroke, Ready Shot, the
+  staff and the hand crossbow carry to M2; Notched to Later; Thunderous,
+  Kiter's Step, Keep Back and Settled Aim to M1-16e.
   - M1-16a's share: tests 12 (`WeaponQueryTests.Strained_reads_Strength_excluding_conditions`),
     13 (data; `WeaponQueryTests.Versatile_is_derived_from_the_off_hand`),
     15 and 25 (pure; `MonsterWeaponTests`) and 16 (data;
@@ -858,8 +870,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   `WeaponRecordTests`, `FamilyRecordTests`, the README W 21.1 table;
   rule 6's guard half and rule 7's counting run on real records in
   M1-22, rules 10 and 11 when property records exist (owner answer 4,
-  D-28). Partial halves, each a named deferral in the table: rule 3's
-  property-raised reach and rule 12's property type choice (D-28), rule
+  M1-16e). Partial halves, each a named deferral in the table: rule 3's
+  property-raised reach and rule 12's property type choice (M1-16e), rule
   6's Precision term (16b, test 4), rule 10's focus verb (M2).
 - [ ] Preview equals resolution for every family (property test).
 
@@ -873,8 +885,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     per turn" half;
   - ranged in melee, thrown, Loading;
   - Strained disadvantage;
-  - unit training and proficiency (Q7; critique C7), and the W 10.1
-    versus AR Strength question (call 7; README owner question (a));
+  - unit training and proficiency (Q7; critique C7), and the Strained
+    Strength (with gear, excluding conditions; open questions ruling 1);
   - improvised, unarmed and haft attacks;
   - own-turn reach and `minReach`;
   - the attacks-per-action counter and its six `ActionsUsed` readers
@@ -908,7 +920,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - Topple's Prone as the first real Prone source, and the verb-moved
     mark (the M1-13a and M1-13b carries above);
   - the opener and `turnId` (Q8): settled by RR10 4.1 except Aim and
-    Lunge on the opener (critique D1).
+    Lunge on the opener (critique D1);
+  - the effect kinds of open questions ruling 3 (W 20.1).
 - **M1-16d:**
   - per-holder reach and threat (the `Threat.cs:61` comment);
   - the OA weapon choice and the `leaveZone` record (critique A4:
@@ -932,7 +945,7 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - `nonMinion` (critique C10: moving it from M1-22 needs owner
     sign-off; 16a ships it as data with no reader).
 - **M1-17, M1-22, M1-37 and M1-39:** in those steps' carry lists.
-- **D-28 (the property-engine step):** rules 10 and 11 on real property
+- **M1-16e (the property-engine step):** rules 10 and 11 on real property
   records; rule 3's property-raised reach; rule 12's property type
   choice.
 - **M2:**
@@ -947,14 +960,42 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - W 21.2 test 30 (staff);
   - test 6 (Topple and the rider save slot; riders are M2);
   - "W 11.2 grips beyond the blocked off hand", re-carried explicitly
-    (the buckler is M2; critique B8).
+    (the buckler is M2; critique B8);
+  - the W 21.2 items naming Vex, Hook, Executioner's Stroke, Ready Shot
+    and the hand crossbow (open questions ruling 6).
+- **Later:** the W 21.2 item naming Notched (open questions ruling 6).
 - **Roadmap gaps** (critique B7, cross-spec S1). No step builds:
-  - the M1 property engine (Thunderous, Forestroke, Quickdraw, Parrying,
-    Lunging, Kiter's Step, Ricochet, Long Haft, Far-flight, Converted,
-    Edge, the M1 verb signatures): open decision D-28;
   - the M1-wave W 21.3 simulator reports (damage per round by family,
     verb trigger rate, lockout watch, Receive stalls, swaps per fight);
   - a `wave` on condition records.
+
+### M1-16e Weapon property engine
+
+**Goal:** The M1 weapon properties exist as records, and the W 21.1
+property rules run on them.
+
+**Implements:** W 18.2, 18.3 (M1 rows), 18.4 (M1 verb signatures);
+W 21.1 rules 3 (property-raised reach), 10, 11 and 12 (property type
+choice); open questions ruling 12 (D-28), [record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.11.
+
+**Depends on:** M1-16 (M1-16d).
+
+**Delivers:**
+- The M1 property records: Thunderous, Forestroke, Quickdraw, Parrying,
+  Lunging, Kiter's Step, Ricochet, Long Haft, Far-flight, Converted,
+  Edge, and the M1 verb signatures (Keep Back, Settled Aim among them).
+- W 21.1 rules 10 and 11 on real records (`WeaponPropertyRules.Rule10`
+  and `Rule11`, built on fixtures in M1-16a), with the verb effect kinds
+  of open questions ruling 3; rule 3's property-raised reach (Long Haft);
+  rule 12's property type choice.
+- Carried from M1-16a (open questions ruling 6): the W 21.2 items naming
+  Thunderous, Kiter's Step, Keep Back and Settled Aim.
+
+**Done when:**
+- [ ] W 21.1 rules 10 and 11 pass on the real M1 property records, and
+  the property halves of rules 3 and 12 are checks, not deferrals.
+- [ ] The W 21.2 items for Thunderous, Kiter's Step, Keep Back and
+  Settled Aim pass.
 
 ### M1-17 Armour, AC and shields
 
@@ -981,6 +1022,8 @@ Raise, Interpose; roll-mode and crit caps.
   the new family keys on other categories, `WeaponStrengthClass` and the
   `verb.*`-only resolve are weapon-only, so this step gives armour
   families their own typed fields (M1-16a plan call 3).
+- Armour `IsStrained` reads Strength with gear, excluding conditions
+  (AR 7.1; open questions ruling 1).
 
 **Done when:**
 - [ ] AR 17.2 tests pass (AC query, caps, gear prevention, shield in
@@ -1062,6 +1105,10 @@ DH-37, DH-39, DH-40, HE-1.
 - [ ] V21 (a)–(e) pass; V21t `KitIssueStable` (byte-identical across
   reload and replay).
 - [ ] `CoinChanged{kit, 15}` is emitted.
+- [ ] D-02: the wording of Patch Up, Onslaught, Extra Attack and Shove
+  checked against SRD 5.2.1 before any class record is written, recorded
+  in the plan and on the issue, as M1-09 recorded the crit check (open
+  questions ruling 15).
 
 **Out of scope:** kit issue before floor generation is wired in M1-27.
 
@@ -1147,7 +1194,8 @@ three Kennel types plus the minion exist.
 **Implements:** ENM 5, 6.4, 6.5, 7.1, 9.1–9.5, 10.1, 17.1, 19.1; RS 8.4,
 12; RT-22; CC-2; DH-26.
 
-**Depends on:** M1-21; decision D-04 (minion base type).
+**Depends on:** M1-21; M1-16e (**lead's call**, open questions ruling
+12); decision D-04 (minion base type).
 
 **Delivers:** monster record and derived values, including guile (SM 6;
 moved here from M1-08); ranks; `readyAt`;
@@ -1184,15 +1232,17 @@ Carried from M1-16a (owner answer 4 of 2026-12-05; see the
   deferrals (to M2 where the content is M2) (critique A7);
 - W 21.2 test 31's "shared minion slot" half: minion slot code lives
   here (its "turn ids across reactions" half is M1-16d's);
-- README owner question (h): whether the W-17 level 0 waiver covers the
-  verb terms (Cleave or Skewer second target, Graze) or only the bare
-  die, as built in `MonsterWeapons.InBand`.
+- the level 0 waiver over the whole weapon, verb terms included, Exploit
+  never (open questions ruling 7), in `MonsterWeapons.InBand`.
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
 - [ ] Every guard row passes at the lowest legal party AC (AR-20).
 - [ ] V1 `ThemeSix` (as called by V17s (a)) passes for the Kennel's M1
   kit space.
+- [ ] The pinned (h) test
+  (`MonsterWeaponTests.A_level_0_Strength_spear_minion_at_d4_flat_0_is_not_waived_pending_owner_question_h`)
+  is flipped and renamed (open questions ruling 7).
 
 ### M1-23 Enemy AI
 
@@ -1289,6 +1339,9 @@ Old Ragged in a hand-built room.
 - Carried from M1-15b:
   - The pickup and Retrieve UI: buttons that send `PickUpCommand` and `RetrieveCommand` (and the set swap), greyed with their reasons (`NotAdjacent`, `NoFreeInteraction`, `InCombat` for a failsafe, `BeltFull`…).
   - A ground-pile marker on squares holding `ground` items. Today the M0 demo gives every item event a quiet case.
+- Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:
+  - The free-interaction denial (ruling 9): `Denies` gains a free-interaction flag, read for `CostKind.Free`, so an Incapacitated or Surprised unit cannot pick up; pickup gets the denial step, and `PickUpTests.A_stunned_unit_can_pick_up_in_M1` flips. The lockout test still reads only the action and bonus action.
+  - With it, pickup refuses a failsafe in combat with `InCombat` (ruling 10; tested with the phial in M2-03).
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -1536,7 +1589,9 @@ with no sink; Descend from floor 1 is victory.)
   `route.floorCount`.
 - A placeholder `basePrice` > 0 on every family that can be scrapped in
   M1 (SK 8.4 scale).
-- Guaranteed main-path potion; leftovers and flee piles.
+- Guaranteed main-path potion; leftovers; the flee-pile marker kind
+  only, since no flee pile arises in M1 (**lead's call**, open questions
+  ruling 13).
 - M1 weapon and armour notables as content.
 - AP2 in its full order; `FloorStatic` named by content hash;
   `GenInputs` (hero class, species field reserved, kit).
@@ -1555,9 +1610,9 @@ with no sink; Descend from floor 1 is victory.)
   `lootLane`), which the strict item schema refuses until this step adds
   them.
 - Carried from M1-15b: the `claimed` → `pile` row (ITEMS 7.1, 18.1),
-  the flee pile and the flee clause of ITEMS 19.2. **Roadmap gap:** no
-  step builds the party's flee (`CombatEndReason` has only `Win`); see
-  [D-25](README.md#open-decisions). With M1-37 (whichever builds the
+  the flee pile and the flee clause of ITEMS 19.2: M1 ships no flee
+  (open questions ruling 13; D-25); built in
+  [M2-25](m2-full-run.md#m2-25-party-flee). With M1-37 (whichever builds the
   summary): the rows from `ground` and `claimed` to `summary` (ITEMS
   18.1) and the ENM 15.8 auto-gather of the fight's ground items.
 
@@ -1749,7 +1804,7 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
 - Carried from M1-16a, with M1-39 (owner ruling 10 of 2026-12-05): the
   SRD 5.2.1 statement is visible in the shipped build, read from the
   same text `CreditsTests` checks (`CREDITS.md` at the repository root
-  is not in the Godot export). The SRD 5.1 half waits for D-27.
+  is not in the Godot export).
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays
@@ -1807,7 +1862,7 @@ release seed set.
 cover; the F1 release set (2,000 runs per cap); the digest manifest.
 - Carried from M1-16a, with M1-37 (owner ruling 10 of 2026-12-05): the
   release set ships the SRD 5.2.1 statement visibly, read from the same
-  text `CreditsTests` checks. The SRD 5.1 half waits for D-27.
+  text `CreditsTests` checks.
 
 **Done when:**
 - [ ] A digest change without a `genVersion` bump fails CI.

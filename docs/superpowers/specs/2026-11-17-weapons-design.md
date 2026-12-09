@@ -1151,7 +1151,8 @@ Special arrows and bolts are `coating` consumables tagged `launcher`
   `StrengthThreshold` (items design 7.3).
 - Strained is a **derived penalty, not a condition**, so it uses no
   condition budget and is never stored.
-- The threshold reads **Strength excluding conditions**, so a potion
+- The threshold reads **Strength with gear counted, excluding conditions**
+  **(agreed 2026-12-09, open questions ruling 1)**, so a potion
   cannot unlock a weapon mid-fight (as capacity does, items design 5.4).
 - Soft beats hard because emergency pickups, hand-overs and Disarmed
   fallbacks keep working: "slowed, never locked out" (settled, stat
@@ -1319,7 +1320,10 @@ design 12.2)**
 - **Minions (W-17, lead's call)** roll that die **one size smaller,
   minimum d4**, with the flat set to keep their 50% band. At level 0, where
   a d4 with flat 0 is already above the band, the minion rolls d4 with
-  flat 0 and passes the band; the 6.4 guards still apply.
+  flat 0 and passes the band, whatever its verb terms add (a Cleave or
+  Skewer second target, Graze); Exploit is never waived, so a
+  Dexterity-rolled level 0 minion still fails **(agreed 2026-12-09, open questions ruling 7)**; the 6.4
+  guards still apply.
 - **Why:** under the unrevised rule plus "flat ≥ 0", the pike soldier
   (d10), the greatclub brute (d8) and d8 marksmen are illegal on floor 1
   under the 6.2 band and the 6.4 crit guard. The revised rule keeps every
@@ -1393,7 +1397,10 @@ design 12.2)**
   (2.5) is above its 50% band (target 1.75, ceiling 2.01), and a level 2
   minion's d6 (3.5) above its own (ceiling 3.16); W-17 settles both: the
   level 2 minion rolls d4 (2.5, in band) and the level 0 minion d4 with
-  flat 0 as the stated exception.
+  flat 0 as the stated exception, which passes the band whatever its verb
+  terms add (a Cleave or Skewer second target, Graze); Exploit is never
+  waived, so a Dexterity-rolled level 0 minion still fails
+  **(agreed 2026-12-09, open questions ruling 7)**.
 
 ### 15.2 Identity, caps and counting
 
@@ -1878,10 +1885,8 @@ Rider-free, M1 conditions only.
 **(lead's call; change W-14)**
 
 - The credits ship the verbatim **SRD 5.2.1** CC-BY-4.0 attribution (weapon
-  masteries) and the **SRD 5.1** one (rarity names, settled items design
-  12.5). (M1-16a: `CREDITS.md` ships the 5.2.1 statement; the 5.1
-  statement is pending D-27, since SRD 5.2.1 asks that no other
-  attribution to Wizards be added.) **(M1-16a, owner 2026-12-05)**
+  masteries) only; the rarity names are in SRD 5.2.1 too, so no SRD 5.1
+  statement ships **(agreed 2026-12-09, open questions ruling 14)**. **(M1-16a, owner 2026-12-05)**
 - `srd` verbs (Push, Topple, Cleave, Nick, Vex, Graze) cite the SRD 5.2.1
   "Weapon Mastery Properties" entry in `srdSource`. Push, Topple, Cleave,
   Vex and Graze carry `adapted`, for these reasons **(M1-16a, owner
@@ -2013,7 +2018,13 @@ call 4)**.
   `wave`, `srd`, `srdSource` and `adapted` (`trigger`, `modes`,
   `previewHint`, `policy`, `ownTurnOnly`, `optional` and the per-verb
   `effectKinds`) are provisional until M1-16c and M1-16d, and may be
-  reshaped there with a rules-version bump.
+  reshaped there with a rules-version bump. The closed list of effect
+  kinds gains `condition`, `secondTarget`, `extraAttack` and `missDamage`
+  (**lead's call** on `missDamage`), and the six verbs that declared none
+  declare: Topple `condition`; Cleave and Skewer `secondTarget`; Nick
+  `extraAttack`; Aim `advantage` (**lead's call**); Graze `missDamage`.
+  These stay provisional with the other per-verb `effectKinds`.
+  **(agreed 2026-12-09, open questions ruling 3)**
 - **Property records** declare `effectKinds[]` from the same closed list
   (for example `advantage`, `extraDice`, `forcedMove`, `selfMove`,
   `reachUp`, `rangeUp`, `acIgnore`, `reaction`, `typeChange`, `rider`).
@@ -2301,7 +2312,7 @@ the exact section it touches. W-1 and W-12 were approved by the client on
 | # | Section | Change | Approved by |
 |---|---|---|---|
 | W-5 | 5.3, Dexterity-main bullet; 5.4, first and second bullets; 5.6, gear line row; 6.4, guards table and notes; 9.1, reaction column; 9.2, "Counts toward the type's 2"; 11.1, Opportunity cost row; 15.2, first bullet; 15.4, first table row; 15.5, Disarm seizure, first bullet; 17.1, Brute, Soldier and Marksman rows | 5.4 first bullet adds: "Crit dice, Exploit and Precision are core rules outside this limit (weapons 15.1)." Monster die = min(weapon's largest die, row die); flat ≥ 0. Each monster at-will declares its attack ability; flat damage is unaffected by weapons 6.2. Exploit and (if on) Precision count at expected value, at the `weapons.json` rates, in the band and the guards. New 6.4 row: a non-boss unit's maximum damage to one hero across one round, its turn plus its Receive attack: ≤ 50% no crit, ≤ 70% with one crit; per-unit guards count one hero. The gear line shows the verb. Verb effects count in the band and guards; monster Graze uses the monster's Strength. Guard verbs are the reaction beyond the opportunity attack; condition verbs count toward the 2; both inert on minions. Receive-zone entry cost only while the reaction is unspent, for the first unit each round that would trigger Receive under its policy. Carried properties map pools to uses (weapons 15.2). Disarm seizure: a party unit on the square blocks recovery once the owner has moved off it. Unarmed types use `natural.*` templates (Strength unless declared). Brute: heavy **or two-handed** weapon. Soldier: Interpose **or** a Guard-verb weapon. Marksman range band 8–14 from floor 2. (weapons 6.2, 15, 16, 17.10) | Lead |
-| W-17 | 5.4, second bullet ("A monster rolls one die of the weapon's largest size", as revised by W-5); 7.1, ranks table, Minion row, "Damage is 50% of the row" | A minion rolls the W-5 die **one size smaller, minimum d4**, and its flat (≥ 0) is set to keep its at-will in the 50% band (6.2, ±15%). Exception: at level 0, where a d4 with flat 0 (2.5) is above the band (ceiling 2.01), the minion rolls d4 with flat 0 and passes the band; the 6.4 guards still apply. This fixes the level 0 minion (d4 above its band) and the level 2 minion (d6 above its band). (weapons 15.1) | Lead |
+| W-17 | 5.4, second bullet ("A monster rolls one die of the weapon's largest size", as revised by W-5); 7.1, ranks table, Minion row, "Damage is 50% of the row" | A minion rolls the W-5 die **one size smaller, minimum d4**, and its flat (≥ 0) is set to keep its at-will in the 50% band (6.2, ±15%). Exception: at level 0, where a d4 with flat 0 (2.5) is above the band (ceiling 2.01), the minion rolls d4 with flat 0 and passes the band, whatever its verb terms add (a Cleave or Skewer second target, Graze); Exploit is never waived, so a Dexterity-rolled level 0 minion still fails **(agreed 2026-12-09, open questions ruling 7)**; the 6.4 guards still apply. This fixes the level 0 minion (d4 above its band) and the level 2 minion (d6 above its band). (weapons 15.1) | Lead |
 
 **Items design (2026-11-16):**
 
@@ -2326,7 +2337,7 @@ the exact section it touches. W-1 and W-12 were approved by the client on
 
 | # | Section | Change | Approved by |
 |---|---|---|---|
-| W-14 | 2, Anti-goals, "Protected content" bullet | The credits carry the verbatim SRD 5.2.1 (weapon masteries) and SRD 5.1 (rarity names) CC-BY-4.0 attributions (5.1 half pending D-27); adapted SRD records carry an `adapted` flag (weapons 19) | Lead |
+| W-14 | 2, Anti-goals, "Protected content" bullet | The credits carry the verbatim SRD 5.2.1 (weapon masteries) CC-BY-4.0 attribution **(agreed 2026-12-09, open questions ruling 14)**; adapted SRD records carry an `adapted` flag (weapons 19) | Lead |
 
 **Dependency pointers (all six parents):**
 

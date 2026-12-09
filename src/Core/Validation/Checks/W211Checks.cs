@@ -222,7 +222,7 @@ public sealed class VerbWaveCheck : WeaponRecordCheck
 /// or else a base reach above <see cref="BaseReachMax"/> (W 8: base reach is 1 or 2; reach 3 comes only from the Long
 /// Haft property on a <c>minReach</c> 2 weapon); and, at <c>weapon.minReach</c>, <c>minReach</c> above <c>reach</c>,
 /// <c>minReach</c> above 1 on a family without <c>improvised</c> (no close attack), or reach 3 or more with
-/// <c>minReach</c> 1. Reach 3 made reachable by a property (Long Haft) is deferred to the property engine (D-28).
+/// <c>minReach</c> 1. Reach 3 made reachable by a property (Long Haft) is deferred to the property engine (M1-16e).
 /// </summary>
 public sealed class ReachCheck : WeaponRecordCheck
 {
@@ -256,7 +256,7 @@ public sealed class ReachCheck : WeaponRecordCheck
                 fail(
                     ItemsFile,
                     WeaponAt(i, "reach"),
-                    $"item \"{item.Id}\" has base reach {reach}, above {BaseReachMax}; reach 3 comes only from the Long Haft property (W 8; D-28).");
+                    $"item \"{item.Id}\" has base reach {reach}, above {BaseReachMax}; reach 3 comes only from the Long Haft property (W 8; M1-16e).");
             }
 
             if (minReach > reach)
@@ -477,7 +477,7 @@ public sealed class FocusShapeCheck : WeaponRecordCheck
 /// <summary>
 /// W 21.1 rule 12: no more than the tuning's <c>altDamageTypeFamiliesMax</c> families have an item whose
 /// <c>altDamageType</c> is set. Walking those items by id, the first whose family goes over the cap fails, once, at its
-/// <c>weapon.altDamageType</c>. A type choice from a property is deferred to the property engine (D-28).
+/// <c>weapon.altDamageType</c>. A type choice from a property is deferred to the property engine (M1-16e).
 /// </summary>
 public sealed class AltTypeCapCheck : WeaponRecordCheck
 {

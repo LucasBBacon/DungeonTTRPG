@@ -12,7 +12,7 @@ namespace Dungeon.Core.Tests;
 /// M1-16a Tasks 7a and 7b (plan call 6; W 21.1 on the M1 data): rules 1, 2, 3, 5, 8, 9, 12, 13, 14, 15 and 16 as
 /// <c>content.W211.*</c> static checks, each passing on the repository's <c>content/</c> and failing on a fixture that
 /// still loads; rules 4, 5 (the stored attack ability) and 8 (a written threshold or training) as load refusals; rules 10
-/// and 11 on fixture properties (D-28); and the README table that maps all 17 rules.
+/// and 11 on fixture properties (M1-16e); and the README table that maps all 17 rules.
 /// </summary>
 public class W211CheckTests
 {
@@ -147,7 +147,7 @@ public class W211CheckTests
     [Fact]
     public void Rule_3_a_base_reach_of_3_fails_even_with_minReach_2()
     {
-        // W 8: base reach is 1 or 2; reach 3 comes only from the Long Haft property on a minReach 2 weapon (D-28).
+        // W 8: base reach is 1 or 2; reach 3 comes only from the Long Haft property on a minReach 2 weapon (M1-16e).
         var set = ItemFixtures.RepositoryWith(On(Items, "item.weapon.pike", "\"reach\": 2", "\"reach\": 3"));
         var failure = Fails(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.reach");
         Assert.Contains("(W 8", failure.Problem, StringComparison.Ordinal);
@@ -278,7 +278,7 @@ public class W211CheckTests
         Fails(new FocusShapeCheck(), set, Families, $"$.families[{Index(Families, "family.orb")}].improvised");
     }
 
-    // --- Rule 10 (fixtures, D-28) ---
+    // --- Rule 10 (fixtures, M1-16e) ---
 
     [Fact]
     public void Rule_10_on_fixtures()
@@ -294,7 +294,7 @@ public class W211CheckTests
         Assert.Null(WeaponPropertyRules.Rule10(Property("prop.keen", alwaysOn: true, kinds: [EffectKind.Advantage]), push));
     }
 
-    // --- Rule 11 (fixtures, D-28) ---
+    // --- Rule 11 (fixtures, M1-16e) ---
 
     [Fact]
     public void Rule_11_on_fixtures()
@@ -476,7 +476,7 @@ public class W211CheckTests
 
             if (row[2].Contains("deferral", StringComparison.Ordinal))
             {
-                Assert.Matches(@"M1-22|D-28|M2|Later", row[3]);
+                Assert.Matches(@"M1-22|M1-16e|M2|Later", row[3]);
             }
         }
 
