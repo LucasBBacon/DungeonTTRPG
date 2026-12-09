@@ -826,6 +826,7 @@ Rulings (owner, 2026-12-05):
 - Ruling 1: M1-16 is four PRs: 16a weapon data and content rules, 16b the weapon attack, 16c verbs and dual wielding,
   16d threat and reactions. The attack, verb and reaction questions are asked at the start of each later step.
   The M1-16b questions were ruled 2026-12-09 ([M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md)).
+  16b ships as two PRs, 16b-1 and 16b-2, under one save bump (owner answer, 2026-12-09).
 - Ruling 2: the SRD check came first. Every SRD-derived die, name and mastery was checked against the public SRD
   5.2.1, and the table is in W 19.1 (D-26, struck through above). The check settled the adapted verb list: Push,
   Topple, Cleave, Vex and Graze are adapted; Nick is not.
@@ -875,7 +876,7 @@ Plan calls (lead's calls, flagged for review):
 - Call 7 (queries, `Weapons`): the attack ability, versatile and thrown dice, reach, the Strained warning, improvised
   and unarmed profiles, `InertOnMinion`. No combat code reads them yet. Training is read from the family only.
 - Call 8 (`MonsterWeapons`): the W-17 die (the largest die of the grip in use), the band value in permille, the flat
-  check, the band check and the level-0 minion waiver; the Precision term is not built (M1-16b).
+  check, the band check and the level-0 minion waiver; the Precision term is built in M1-16b-1 (`PrecisionAt`, `BandEvPermille`'s launcher input).
 - Call 9 (credits): `CREDITS.md` at the repository root, the SRD 5.2.1 statement word for word.
 - Call 10 (versions and evidence): below.
 - Call 11 (the `onHit` re-carry): the "M1-16" texts in `src/Core/Abilities` and `Threat.cs` now name 16b (the `onHit`
@@ -995,7 +996,7 @@ what catches it. `W211CheckTests` parses this table.
 | 3 | Reach above 3, `minReach` above reach, `minReach` above 1 without a close attack, or reach 3 reachable with `minReach` 1 | check + deferral | `content.W211.Reach`, against `reachMax` in `items/weapons.json`; a base reach above 2 also fails (W 8: reach 3 comes only from the Long Haft property on a `minReach` 2 weapon), and so does reach 3 or more with `minReach` 1; reach 3 made reachable by a property (Long Haft) waits for the property engine (M1-16e) |
 | 4 | A two-handed weapon is not bulky | refusal | `ItemRules` rule 3 (bulky size for `twoHand`) and rule 8 (`twoHanded` ⇔ `twoHand`) |
 | 5 | A family with `range` lacks the `launcher` tag or the reverse, or a record stores an attack ability | check + refusal | `content.W211.LauncherRange` (`range` ⇔ `launcher`, `thrown{}` ⇔ the `thrown` tag); the strict item and family DTOs refuse an `ability` key |
-| 6 | A monster weapon's flat or band EV is out of band, or a non-boss unit fails the 6.4 or Receive guards | deferral | M1-22 runs it on monster records; 16a builds `MonsterWeapons.Die`, `BandEvPermille`, `FlatOk` and `InBand` on fixtures (ruling 4); the Precision term is carried to M1-16b |
+| 6 | A monster weapon's flat or band EV is out of band, or a non-boss unit fails the 6.4 or Receive guards | deferral | M1-22 runs it on monster records; 16a builds `MonsterWeapons.Die`, `BandEvPermille`, `FlatOk` and `InBand` on fixtures (ruling 4); the Precision term is built in M1-16b-1 (`PrecisionAt`, `BandEvPermille`'s launcher input) |
 | 7 | A condition or guard verb on a minion is not inert, or not counted under ENM 9.1–9.2 | deferral | M1-22 counts guard and condition verbs; 16a builds `Weapons.InertOnMinion` |
 | 8 | A soft threshold does not name the Strained penalty, or a record writes a threshold or training | refusal + check | the strict DTOs refuse a threshold or training on an item and a threshold on a family; `content.W211.StrainedNamed`: a built-wave weapon family without `strengthClass`, or a threshold with no `StrengthThreshold` greyed reason |
 | 9 | A focus lacks a tradition or an improvised bash | check + refusal | `content.W211.FocusShape`: a focus family without `focus{}` (its tradition) or without `improvised` (its bash); the family loader refuses a `focus{}` without `tradition` or `hands` |
@@ -1013,6 +1014,25 @@ Rules 6 (guard half) and 7 (counting) run on real records in M1-22; 10 and 11 wh
 Review checklist (values the checks do not pin; `WeaponContentTests` pins them on today's data): the W 13 and W 14
 improvised dice (one size smaller than the weapon's one-handed die, d4 floor; 1d4 for launchers and foci); `riderFlag`
 false on every mundane base (W 12); and no reach weapon carries Topple (W 8).
+
+### M1-16b-1 notes for owners
+
+M1-16b-1 ([plan](../superpowers/plans/2026-12-09-m1-16b-1-attack-groundwork.md)) is the pure and loader half of the weapon attack. Owner answers, 2026-12-09:
+- 16b ships as two PRs with one save bump: 16b-1 is pure and loader work with no save change; 16b-2 carries all state (`turnId`, the open Attack action, `act.attack`, the `onHit` decision).
+- The step-7 `onHit` choice is offered on an opener as a pending decision. Built in 16b-2, carried there.
+- AI scoring of improvised and unarmed attacks is carried to M1-23. 16b makes both modes legal and previewable.
+- Item 4, settled without the owner: a `natural.*` attack never takes Exploit, even when its template declares Dexterity. 16b-2's Exploit gate tests `natural.*` by id, not by the roll ability, and M1-22 passes `dexterityRolled: false` for such a template.
+
+Plan calls:
+1. No rules version bump: nothing in combat reads the new queries yet, and the new load refusals reject no shipped record.
+2. The family improvised dice list also refuses more than one group (WA-53 names only the item `dice`).
+3. `PrecisionAt(level)` returns 0 when `PrecisionEnabled` is false, after the level check (0..12).
+4. `BandEvPermille` adds Precision only for a Dexterity-rolled launcher attack: `PrecisionAt(level) x 1000`, flat and not doubled, with the `launcher` parameter after `dexterityRolled`.
+5. `AttackMode` holds the four input modes only (`Melee`, `Throw`, `Improvised`, `Unarmed`); 16b-2 serializes the lower-camel names, never the ordinal.
+6. `Training.IsTrained` takes the family; a `natural.*` attack has no family, so 16b-2's attack builder answers "trained" for it.
+7. A family with no `training` throws `ArgumentException`; every weapon family has one (W 20.1).
+
+No version, save, digest, content-hash or golden change. Recorded command logs and saves stay valid. No combat code reads the new queries until 16b-2.
 
 ## All steps in order
 
@@ -1053,4 +1073,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16b (the weapon attack), once M1-16a is merged.
+**Next step to start:** M1-16b-2 (the weapon attack), once M1-16b-1 is merged.
