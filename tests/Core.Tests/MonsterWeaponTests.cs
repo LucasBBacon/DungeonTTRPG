@@ -103,9 +103,11 @@ public class MonsterWeaponTests
     public void Natural_attacks_take_the_row_die_stepped_down_for_minions(int level, bool minion, int expected) =>
         Assert.Equal(expected, MonsterWeapons.NaturalDie(Tuning, level, minion));
 
-    [Fact]
-    public void A_negative_level_throws_through_the_row_die() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => Tuning.RowDieSides(-1));
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_negative_level_throws_from_NaturalDie(bool minion) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => MonsterWeapons.NaturalDie(Tuning, -1, minion));
 
     [Fact]
     public void Band_EV_matches_the_W_15_1_worked_checks()
