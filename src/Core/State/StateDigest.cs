@@ -22,7 +22,7 @@ namespace Dungeon.Core;
 /// id, each with every instance field and its location (the kind tag, then the fields the kind uses, absent for the
 /// others), followed by the next item id and the coin; each unit writes its active weapon set (M1-15a plan call 3). The
 /// fight count follows the coin, and a location writes a ground square's x and y and a ground or claimed item's fight id
-/// where its kind uses them (M1-15b plan call 3).
+/// where its kind uses them (M1-15b plan call 3). The turn id follows the fight count (M1-16b-2).
 /// Stream keys are derived from the run seed and are not written; a state whose keys disagree with its seed is refused.
 /// </summary>
 public static class StateDigest
@@ -69,7 +69,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(24);
+            w.BeginRecord(25);
             w.UInt64(0, s.RunSeed);
             w.List(1, s.Map.ToRows(), (e, row) => e.String(0, row));
             w.SetByKey(2, s.Units, u => IdKey(u.Id), (e, u) => e.Record(0, new UnitRecord(u)));
@@ -94,6 +94,7 @@ public static class StateDigest
             w.Int32(21, s.NextItemId);
             w.Int32(22, s.Coin);
             w.Int32(23, s.FightCount);
+            w.Int64(24, s.TurnId);
             w.EndRecord();
         }
     }
@@ -102,7 +103,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(18);
+            w.BeginRecord(19);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -121,6 +122,7 @@ public static class StateDigest
             w.List(15, u.FrightenedBy, (e, id) => e.Int32(0, id.Value));
             w.List(16, u.Rallied, (e, id) => e.Int32(0, id.Value));
             w.Enum(17, u.ActiveSet);
+            w.List(18, u.LastUsed, (e, k) => e.Record(0, new TurnKeyRecord(k)));
             w.EndRecord();
         }
     }
@@ -204,7 +206,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(8);
+            w.BeginRecord(12);
             w.Int32(0, b.MovementUsed);
             w.Int32(1, b.ActionsUsed);
             w.Bool(2, b.BonusUsed);
@@ -213,6 +215,21 @@ public static class StateDigest
             w.Bool(5, b.CampSpent);
             w.Int32(6, b.MovementGranted);
             w.Bool(7, b.Disengaged);
+            w.Int32(8, b.AttacksUsed);
+            w.Int32(9, b.AttacksAllowed);
+            w.OptionalInt32(10, b.ActionWeapon);
+            w.OptionalInt32(11, b.BonusWeapon);
+            w.EndRecord();
+        }
+    }
+
+    private sealed class TurnKeyRecord(TurnKeyUse k) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(2);
+            w.String(0, k.Key);
+            w.Int64(1, k.TurnId);
             w.EndRecord();
         }
     }
@@ -301,13 +318,16 @@ public static class StateDigest
     }
 
     // The suspended use (M1-11 plan call 12). The target is a tagged union: the tag, then each shape's fields (absent or
-    // empty for the other shapes; a self target has its tag alone). The setup and roll are written field by field; a save difficulty is present only for
-    // a save. Field 19 is the Harmful bit (M1-13b plan call 10).
+    // empty for the other shapes; a self target has its tag alone). Field 9 is the window by name, absent for an OnHit
+    // frame (M1-16b-2 Task 16). The setup and roll are written field by field; a save difficulty is present only for
+    // a save. Field 19 is the Harmful bit (M1-13b plan call 10). Fields 20 to 23 are a weapon attack's (M1-16b-2 Task 15):
+    // 20 the mode by its log name, 21 the weapon instance, 22 the roll ability by name (each absent for another ability
+    // and the weapon absent unarmed), 23 the aim bit (false for another ability).
     private sealed class FrameRecord(AbilityFrame f) : ICanonical
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(20);
+            w.BeginRecord(24);
             w.Int32(0, f.User.Value);
             w.String(1, f.AbilityId);
             var (tag, units, point, aim) = f.Target switch
@@ -325,7 +345,9 @@ public static class StateDigest
             w.OptionalString(6, aim is { } d ? Enum.GetName(d) ?? throw new ArgumentException($"Unknown aim {d}.", nameof(f)) : null);
             w.List(7, f.Locked, (e, id) => e.Int32(0, id.Value));
             w.Int32(8, f.Index);
-            w.Enum(9, f.Window);
+            w.OptionalString(9, f.Window is { } window
+                ? Enum.GetName(window) ?? throw new ArgumentException($"Unknown window {window}.", nameof(f))
+                : null);
             w.Int64(10, f.Setup.Bonus);
             w.Int64(11, f.Setup.Target);
             w.Enum(12, f.Setup.Mode);
@@ -337,6 +359,13 @@ public static class StateDigest
             w.List(18, f.Held.IsDefault ? throw new ArgumentException("The held events are uninitialised.", nameof(f)) : f.Held,
                 (e, held) => e.Record(0, new HeldRecord(held)));
             w.Bool(19, f.Harmful);
+            w.OptionalString(20, f.Mode is { } mode ? AttackModes.Name(mode) : null);
+            w.OptionalInt32(21, f.Weapon);
+            w.OptionalString(22, f.AttackAbility is { } ability
+                ? Enum.GetName(ability) ?? throw new ArgumentException($"Unknown roll ability {ability}.", nameof(f))
+                : null);
+            w.Bool(23, f.Aim);
+
             w.EndRecord();
         }
     }

@@ -1,4 +1,5 @@
 {"abilities": [
+  {"id": "act.attack", "kind": "atWill", "cost": "attack", "target": {"shape": "single"}, "weaponAttack": true, "combatOnly": true},
   {"id": "act.dash", "kind": "atWill", "cost": "action", "target": {"shape": "self"}, "hook": "dash", "combatOnly": true},
   {"id": "act.disengage", "kind": "atWill", "cost": "action", "target": {"shape": "self"}, "hook": "disengage", "combatOnly": true},
   {"id": "act.dodge", "kind": "atWill", "cost": "action", "target": {"shape": "self"}, "effects": ["cond.dodging"], "combatOnly": true},

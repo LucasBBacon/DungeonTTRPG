@@ -12,6 +12,12 @@ public static class MonsterWeapons
     /// <summary>The Graze verb, whose term <see cref="BandEvPermille"/> adds for a Strength-rolled attack.</summary>
     public const string GrazeVerb = "verb.graze";
 
+    /// <summary>
+    /// The id prefix of a natural attack record (W 17.10; ruling 1): such a record needs a <see cref="MonsterAttackProfile"/>
+    /// with a <see cref="NaturalAttack"/>, is trained, and never takes Exploit (owner answer 4).
+    /// </summary>
+    public const string NaturalPrefix = "natural.";
+
     /// <summary>The W-17 waiver's band value: a level 0 minion's d4 with flat 0 and no other term (W:1302-1305).</summary>
     public const long WaiverEvPermille = 2500;
 
@@ -59,9 +65,10 @@ public static class MonsterWeapons
 
     /// <summary>
     /// The die a natural attack rolls at <paramref name="level"/> (W 17.10): the row die, one size smaller for a minion.
-    /// Natural attacks count as trained (ruling 1). They never take Exploit, even when the template declares Dexterity;
-    /// 16b-2's Exploit gate tests <c>natural.*</c> by id (owner answers, item 4). Both rules are enforced by 16b-2's attack
-    /// builder, not here. No combat code reads this until M1-16b-2.
+    /// <c>WeaponAttack.Source</c> reads it for a <see cref="MonsterAttackProfile"/> with a <see cref="NaturalAttack"/>
+    /// (M1-16b-2, ruling 1): one die, the profile's flat and no ability term. Natural attacks count as trained without
+    /// asking <see cref="Training.IsTrained"/>, and never take Exploit, even when the record declares Dexterity: the
+    /// Exploit gate tests the <see cref="NaturalPrefix"/> id (owner answer 4).
     /// </summary>
     public static int NaturalDie(WeaponsTuning tuning, int level, bool minion)
     {

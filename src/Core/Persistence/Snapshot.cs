@@ -55,7 +55,12 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// v15 (M1-15b) adds the fight count (<c>fightCount</c>) and the ground, claimed and carried item locations (the
+    /// v16 (M1-16b-2) adds the turn id (<c>turnId</c>) and the budget's Attack counters and weapon ids (<c>budget.attacksUsed</c>,
+    /// <c>attacksAllowed</c>, <c>actionWeapon</c>, <c>bonusWeapon</c>) and each unit's last-used turn ids (<c>lastUsed</c>, an
+    /// array of <c>{key, turnId}</c>) and the log's weapon-attack mode on a use (<c>attackMode</c>) and the suspended use's
+    /// weapon-attack fields (<c>resolution.attackMode</c>, <c>weapon</c>, <c>attackAbility</c> and <c>aim</c>) and the on-hit
+    /// decision (the pending kind <c>OnHit</c>, whose frame writes <c>resolution.window</c> as null);
+    /// version 15 (M1-15b) added the fight count (<c>fightCount</c>) and the ground, claimed and carried item locations (the
     /// location kinds <c>ground</c>, <c>claimed</c> and <c>carried</c>, with the fields <c>x</c>, <c>y</c> and
     /// <c>fightId</c>);
     /// version 14 (M1-15a) added the run's items, the next item id and the coin (<c>items</c>, <c>nextItemId</c>,
@@ -79,7 +84,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 15;
+    public const int CurrentVersion = 16;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -140,6 +145,7 @@ public static class Snapshot
                 FrightenedBy = u.FrightenedBy.Select(id => id.Value).ToArray(),
                 Rallied = u.Rallied.Select(id => id.Value).ToArray(),
                 ActiveSet = u.ActiveSet.ToString(),
+                LastUsed = u.LastUsed.Select(k => new TurnKeyUseDto { Key = k.Key, TurnId = k.TurnId }).ToArray(),
             }).ToArray(),
             Rng = new RngStreamsDto
             {
@@ -190,6 +196,7 @@ public static class Snapshot
             NextItemId = s.NextItemId,
             Coin = s.Coin,
             FightCount = s.FightCount,
+            TurnId = s.TurnId,
         });
     }
 
@@ -246,7 +253,8 @@ public static class Snapshot
                 PersistenceJson.ParseEnum<UnitSize>(u.Size, "unit size"),
                 [.. PersistenceJson.Need(u.FrightenedBy, "unit frightenedBy").Select(id => new UnitId(id))],
                 [.. PersistenceJson.Need(u.Rallied, "unit rallied").Select(id => new UnitId(id))],
-                PersistenceJson.ParseEnum<WeaponSetId>(u.ActiveSet, "unit activeSet"));
+                PersistenceJson.ParseEnum<WeaponSetId>(u.ActiveSet, "unit activeSet"),
+                [.. PersistenceJson.Need(u.LastUsed, "unit lastUsed").Select(k => PersistenceJson.Need(k, "unit lastUsed entry").ToUse())]);
             NeedBoonIds(unit.Boons, $"unit {unit.Id.Value} boons");
             units.Add(unit);
         }
@@ -333,8 +341,8 @@ public static class Snapshot
             }
 
             // Only a decision the rules can produce may be loaded. A shrine boon is checked here, because answering it
-            // changes the source square and the unit; a reaction decision is checked with its suspended use by
-            // GameState.CheckRunState below (M1-11 plan call 12).
+            // changes the source square and the unit; a reaction decision (M1-11 plan call 12) and an on-hit decision (M1-16b-2
+            // Task 16) are checked with their suspended use by GameState.CheckRunState below.
             if (pending.Kind == DecisionKind.ShrineBoon)
             {
                 CheckShrineDecision(pending, state, map);
@@ -372,12 +380,14 @@ public static class Snapshot
         int nextItemId = PersistenceJson.Need(dto.NextItemId, "nextItemId");
         int coin = PersistenceJson.Need(dto.Coin, "coin");
         int fightCount = PersistenceJson.Need(dto.FightCount, "fightCount");
+        long turnId = PersistenceJson.Need(dto.TurnId, "turnId");
 
         // The same rules the core holds these fields to; a breach surfaces as a format error.
         GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution, moving);
         GameState.CheckClock(phase, step, effects, nextEffectSeq);
         GameState.CheckFloor(floor, state.Config);
         GameState.CheckItems(state.Map, state.Units, items, nextItemId, coin, fightCount);
+        GameState.CheckTurnIds(turnId, state.Units);
 
         return state with
         {
@@ -399,6 +409,7 @@ public static class Snapshot
             NextItemId = nextItemId,
             Coin = coin,
             FightCount = fightCount,
+            TurnId = turnId,
         };
     }
 
@@ -547,6 +558,7 @@ public static class Snapshot
 
         // The fights begun so far, the current fight's id while one is in progress (M1-15b plan call 3, version 15).
         [JsonPropertyName("fightCount"), JsonPropertyOrder(29), JsonRequired] public int? FightCount { get; set; }
+        [JsonPropertyName("turnId"), JsonPropertyOrder(30), JsonRequired] public long? TurnId { get; set; }
 
         public SaveHeader ToHeader() => new(
             PersistenceJson.Need(Version, "version"),
@@ -639,6 +651,18 @@ public static class Snapshot
 
         // The unit's active weapon set by name (M1-15a owner ruling 1).
         [JsonPropertyName("activeSet"), JsonPropertyOrder(17), JsonRequired] public string? ActiveSet { get; set; }
+
+        // The turn id each key was last used on, key-sorted (M1-16b-2 WA-51).
+        [JsonPropertyName("lastUsed"), JsonPropertyOrder(18), JsonRequired] public TurnKeyUseDto?[]? LastUsed { get; set; }
+    }
+
+    /// <summary>One last-used record: the key and the turn id it was last used on (WA-51).</summary>
+    private sealed class TurnKeyUseDto
+    {
+        [JsonPropertyName("key"), JsonPropertyOrder(0), JsonRequired] public string? Key { get; set; }
+        [JsonPropertyName("turnId"), JsonPropertyOrder(1), JsonRequired] public long? TurnId { get; set; }
+
+        public TurnKeyUse ToUse() => new(PersistenceJson.Need(Key, "lastUsed key"), PersistenceJson.Need(TurnId, "lastUsed turnId"));
     }
 
     /// <summary>
@@ -833,6 +857,10 @@ public static class Snapshot
         [JsonPropertyName("campSpent"), JsonPropertyOrder(5), JsonRequired] public bool? CampSpent { get; set; }
         [JsonPropertyName("movementGranted"), JsonPropertyOrder(6), JsonRequired] public int? MovementGranted { get; set; }
         [JsonPropertyName("disengaged"), JsonPropertyOrder(7), JsonRequired] public bool? Disengaged { get; set; }
+        [JsonPropertyName("attacksUsed"), JsonPropertyOrder(8), JsonRequired] public int? AttacksUsed { get; set; }
+        [JsonPropertyName("attacksAllowed"), JsonPropertyOrder(9), JsonRequired] public int? AttacksAllowed { get; set; }
+        [JsonPropertyName("actionWeapon"), JsonPropertyOrder(10), JsonRequired] public int? ActionWeapon { get; set; }
+        [JsonPropertyName("bonusWeapon"), JsonPropertyOrder(11), JsonRequired] public int? BonusWeapon { get; set; }
 
         public static BudgetDto From(TurnBudget b) => new()
         {
@@ -844,6 +872,10 @@ public static class Snapshot
             CampSpent = b.CampSpent,
             MovementGranted = b.MovementGranted,
             Disengaged = b.Disengaged,
+            AttacksUsed = b.AttacksUsed,
+            AttacksAllowed = b.AttacksAllowed,
+            ActionWeapon = b.ActionWeapon,
+            BonusWeapon = b.BonusWeapon,
         };
 
         public TurnBudget ToBudget() => new(
@@ -854,7 +886,11 @@ public static class Snapshot
             PersistenceJson.Need(FreeUsed, "budget freeUsed"),
             PersistenceJson.Need(CampSpent, "budget campSpent"),
             PersistenceJson.Need(MovementGranted, "budget movementGranted"),
-            PersistenceJson.Need(Disengaged, "budget disengaged"));
+            PersistenceJson.Need(Disengaged, "budget disengaged"),
+            PersistenceJson.Need(AttacksUsed, "budget attacksUsed"),
+            PersistenceJson.Need(AttacksAllowed, "budget attacksAllowed"),
+            ActionWeapon,
+            BonusWeapon);
     }
 
     /// <summary>How much of one pool a unit has spent; the list is written in stored (pool id) order.</summary>
@@ -1179,6 +1215,12 @@ public static class Snapshot
         [JsonPropertyName("harmful"), JsonPropertyOrder(13), JsonRequired] public bool? Harmful { get; set; }
         // A self use's target (M1-14a plan call 2; version 12): true, or null for the other forms.
         [JsonPropertyName("self"), JsonPropertyOrder(14), JsonRequired] public bool? Self { get; set; }
+        // A weapon attack's mode by its log name, held weapon instance, roll ability by name and aim bit (M1-16b-2 Task 15;
+        // version 16): null, null, null and false for any other ability.
+        [JsonPropertyName("attackMode"), JsonPropertyOrder(15), JsonRequired] public string? AttackModeName { get; set; }
+        [JsonPropertyName("weapon"), JsonPropertyOrder(16), JsonRequired] public int? Weapon { get; set; }
+        [JsonPropertyName("attackAbility"), JsonPropertyOrder(17), JsonRequired] public string? AttackAbility { get; set; }
+        [JsonPropertyName("aim"), JsonPropertyOrder(18), JsonRequired] public bool? Aim { get; set; }
 
         public static FrameDto From(AbilityFrame f)
         {
@@ -1193,13 +1235,21 @@ public static class Snapshot
                 Ability = f.AbilityId,
                 Locked = f.Locked.Select(id => id.Value).ToArray(),
                 Index = f.Index,
-                Window = f.Window.ToString(),
+                Window = f.Window?.ToString(),
                 Setup = new SetupDto { Bonus = f.Setup.Bonus, Target = f.Setup.Target, Mode = f.Setup.Mode.ToString() },
                 Roll = new RollDto { Mode = f.Roll.Mode.ToString(), First = f.Roll.First, Second = f.Roll.Second },
                 Candidate = f.Candidate,
                 SaveDifficulty = f.SaveDifficulty,
                 Held = f.Held.Select(HeldEventDto.Of).ToArray(),
                 Harmful = f.Harmful,
+                AttackModeName = f.Mode is not { } mode ? null
+                    : Enum.IsDefined(mode) ? AttackModes.Name(mode)
+                    : throw new InvalidOperationException("Cannot save a suspended weapon attack whose attack mode is not defined."),
+                Weapon = f.Weapon,
+                AttackAbility = f.AttackAbility is not { } ability ? null
+                    : Enum.IsDefined(ability) ? ability.ToString()
+                    : throw new InvalidOperationException("Cannot save a suspended weapon attack whose roll ability is not defined."),
+                Aim = f.Aim,
             };
             switch (f.Target)
             {
@@ -1244,13 +1294,21 @@ public static class Snapshot
                         : new AimTarget(PersistenceJson.ParseEnum<Direction>(Dir, "resolution dir"));
             var setup = PersistenceJson.Need(Setup, "resolution setup");
             var roll = PersistenceJson.Need(Roll, "resolution roll");
+            AttackMode? mode = null;
+            if (AttackModeName is { } text)
+            {
+                mode = AttackModes.TryParse(text, out var parsed)
+                    ? parsed
+                    : throw new SnapshotFormatException($"Invalid save: \"{text}\" is not an attack mode.");
+            }
+
             return new AbilityFrame(
                 new UnitId(PersistenceJson.Need(User, "resolution user")),
                 PersistenceJson.Need(Ability, "resolution ability"),
                 target,
                 [.. PersistenceJson.Need(Locked, "resolution locked").Select(id => new UnitId(id))],
                 PersistenceJson.Need(Index, "resolution index"),
-                PersistenceJson.ParseEnum<ReactionTrigger>(Window, "resolution window"),
+                Window is null ? null : PersistenceJson.ParseEnum<ReactionTrigger>(Window, "resolution window"),
                 new ContestSetup(
                     PersistenceJson.Need(setup.Bonus, "resolution setup bonus"),
                     PersistenceJson.Need(setup.Target, "resolution setup target"),
@@ -1262,7 +1320,11 @@ public static class Snapshot
                 PersistenceJson.Need(Candidate, "resolution candidate"),
                 SaveDifficulty,
                 [.. PersistenceJson.Need(Held, "resolution held").Select(e => PersistenceJson.Need(e, "resolution held event").ToEvent())],
-                PersistenceJson.Need(Harmful, "resolution harmful"));
+                PersistenceJson.Need(Harmful, "resolution harmful"),
+                mode,
+                Weapon,
+                AttackAbility is null ? null : PersistenceJson.ParseEnum<Ability>(AttackAbility, "resolution attackAbility"),
+                PersistenceJson.Need(Aim, "resolution aim"));
         }
     }
 

@@ -886,6 +886,28 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     (`MonsterWeaponTests.Precision_on_adds_a_flat_per_band`) and test 25's
     natural-die half
     (`MonsterWeaponTests.Natural_attacks_take_the_row_die_stepped_down_for_minions`).
+  - M1-16b-2's share:
+    - 1: `WeaponAttackTests.The_ability_choice`;
+    - 2: `WeaponAttackTests.Dexterity_damage_with_negative_Strength`, and the minimum damage in
+      `WeaponResolutionTests.A_dagger_rolling_1_at_Str_minus_1_deals_1` and
+      `WeaponResolutionTests.An_Exploit_hit_deals_at_least_2`;
+    - 3 (its "Exploit by band, once per turn" half): `ExploitTests.*`;
+    - 4: `WeaponAttackTests.Precision_off_and_on`,
+      `MonsterAttackTests.A_Dexterity_crossbow_profile_takes_Precision`;
+    - 8: `WeaponTargetingTests.Reach_attacks_over_a_unit`;
+    - 9: `WeaponTargetingTests.The_pike_hafts_at_1_reaches_at_2_and_is_out_of_range_at_3`,
+      `WeaponTargetingTests.A_haftless_minReach_2_weapon_is_TooClose_at_1`;
+    - 10 and 27: `WeaponAttackTests.The_hostile_test_for_shooting_in_melee`;
+    - 11: `WeaponLoadingTests.Loading_refuses_a_second_shot_in_one_action`;
+    - 12: `WeaponAttackTests.Strained_is_one_disadvantage`;
+    - 13: `WeaponAttackTests.Versatile_follows_the_off_hand`;
+    - 15: `MonsterAttackTests.A_profile_attack_rolls_one_die_from_the_row_and_the_row_flat`;
+    - 16: `WeaponAttackTests.Improvised_and_unarmed`;
+    - 22: `WeaponAttackTests.Exploit_by_band`, `WeaponResolutionTests.A_crit_doubles_dice_not_flats`,
+      `MonsterAttackTests.A_Dexterity_profile_takes_Exploit_on_its_versatile_die`;
+    - 23 (its Exploit half): `WeaponAttackTests.Advantage_and_disadvantage_cancel_Exploit`;
+    - 25: `MonsterAttackTests.A_minion_profile_steps_its_die_down`,
+      `MonsterAttackTests.Natural_bites_by_level_and_rank`.
 - [x] W 21.1 content rules 1–16 pass. M1-16a: `W211CheckTests`,
   `WeaponRecordTests`, `FamilyRecordTests`, the README W 21.1 table;
   rule 6's guard half and rule 7's counting run on real records in
@@ -896,76 +918,120 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   `BandEvPermille`'s launcher input; its runtime half, test 4, in 16b-2),
   rule 10's focus verb (M2).
 - [ ] Preview equals resolution for every family (property test).
+  - The attack itself: `WeaponPreviewTests.Preview_equals_resolution` (every shipped family and mode, profile and
+    natural); verbs (16c) and reactions (16d) remain.
 
 **Carries from M1-16a**, by name (each sub-step's plan takes its list):
 - **M1-16b:**
   - the attack command (Q2) and the reuse of the opener and targeting
     machinery (critique B6). **Ruled 2026-12-09 (M1-16b ruling 1):** the
     derived Attack ability `act.attack`, used through `UseAbilityCommand`
-    with a mode input, reusing the opener and targeting machinery;
+    with a mode input, reusing the opener and targeting machinery.
+    **Built (16b-2 Tasks 7, 9 and 13):** `BasicActionTests` (the
+    `act.attack` record), `CommandLogTests.An_attack_mode_round_trips_through_the_log`,
+    `WeaponResolutionTests.An_act_attack_opener_starts_the_fight_and_hits`;
   - the derived ability choice (M1-16b lead's call 2, section 8:
-    knowledge-blind, chances counted out of 400);
+    knowledge-blind, chances counted out of 400). **Built (Task 11):**
+    `WeaponAttackTests.The_ability_choice`;
   - min 1 per part (critique C1): flats on the weapon-dice part, Exploit
     a dice-only part, each part at least 1 (M1-16b lead's call 3,
-    section 8);
+    section 8). **Built (Tasks 11 and 13):**
+    `WeaponResolutionTests.A_dagger_rolling_1_at_Str_minus_1_deals_1`,
+    `WeaponResolutionTests.An_Exploit_hit_deals_at_least_2`;
   - Exploit and `turnId`, with W 21.2 test 3's "Exploit by band, once
     per turn" half; `turnId` is raised also at combat declaration,
     before an opener, so the opener's Exploit allowance is fresh; this
-    takes Q8's `turnId` half from M1-16c (**lead's call**; M1-16b record 8 item 5);
+    takes Q8's `turnId` half from M1-16c (**lead's call**; M1-16b record 8 item 5).
+    **Built (Tasks 2, 5 and 13):**
+    `TurnIdTests.Starting_combat_raises_it_at_declaration_and_at_the_first_turn`,
+    `ExploitTests.Exploit_once_per_turn`,
+    `ExploitTests.An_opener_Exploit_does_not_block_the_first_turn_Exploit`;
   - ranged in melee, thrown, Loading (M1-16b lead's calls 8, 11 and 12,
     section 8) (lead's call 11, the thrown ability: built in 16b-1; calls
-    8 and 12 stay open);
-  - Strained disadvantage (M1-16b lead's call 9, section 8);
+    8 and 12 stay open). **Built (Tasks 11, 13 and 14):**
+    `WeaponAttackTests.The_hostile_test_for_shooting_in_melee`,
+    `WeaponResolutionTests.A_thrown_weapon_stays_with_the_thrower`,
+    `WeaponLoadingTests.Loading_refuses_a_second_shot_in_one_action`;
+  - Strained disadvantage (M1-16b lead's call 9, section 8). **Built
+    (Task 11):** `WeaponAttackTests.Strained_is_one_disadvantage`;
   - unit training and proficiency (Q7; critique C7) (`Training.IsTrained`
     and its fixture seam built in 16b-1; its callers in 16b-2), and the
     Strained Strength (with gear, excluding conditions; open questions
     ruling 1).
     **Ruled 2026-12-09 (M1-16b ruling 2):** a query, never stored; every
     unit trained in simple and martial until M1-19 and M1-22; the
-    untrained rule built and tested on fixtures; no save bump for it;
+    untrained rule built and tested on fixtures; no save bump for it.
+    **Built (Task 11):** `WeaponAttackTests.Untrained_drops_proficiency`;
   - improvised, unarmed and haft attacks. **Ruled 2026-12-09 (M1-16b
     ruling 3):** the haft strike counts as a trained blow of the pike;
     other improvised blows never add proficiency; the unarmed strike
-    always does;
-  - own-turn reach and `minReach`;
+    always does. **Built (Tasks 10 and 11):**
+    `WeaponAttackTests.Improvised_and_unarmed`,
+    `WeaponTargetingTests.The_pike_hafts_at_1_reaches_at_2_and_is_out_of_range_at_3`;
+  - own-turn reach and `minReach`. **Built (Task 10):**
+    `WeaponTargetingTests.Reach_attacks_over_a_unit`,
+    `WeaponTargetingTests.A_haftless_minReach_2_weapon_is_TooClose_at_1`;
   - the attacks-per-action counter and its six `ActionsUsed` readers
     (critique A3). **Ruled (M1-16b ruling 5):** one open Attack action
     with attacks used and allowed; starting another action closes it;
     the six readers count actions, not attacks; whether an
     `attack`-cost use counts for the off-hand trigger moved to M1-16c
-    (in its carries below);
+    (in its carries below). **Built (Tasks 3 and 4):**
+    `OpenAttackActionTests.Two_attacks_share_one_action`,
+    `OpenAttackActionTests.Another_action_closes_it`;
   - `weaponAttack: true` (critique B3); a hero-held record stores no
-    ability; a monster weapon at-will may declare one (M1-16b ruling 1);
+    ability; a monster weapon at-will may declare one (M1-16b ruling 1).
+    **Built (Tasks 7 and 18):**
+    `WeaponRecordShapeTests.A_dexterity_declaring_weapon_attack_loads`,
+    `MonsterAttackTests.A_hero_held_weapon_attack_that_declares_an_ability_is_refused`;
   - `AttackDeclared` and `ExploitApplied`, with their quiet client
     cases and the `CommandLog` command field guard (critique B5; M1-16b
-    lead's call 6, section 8);
+    lead's call 6, section 8). **Built (Tasks 9 and 13):**
+    `WeaponResolutionTests.A_hit_raises_the_events_in_order`,
+    `CommandLogTests.Attack_mode_on_another_command_is_refused`;
   - `onHit`: the cost and the step-7 own-turn choice as a pending
     decision, tested on one fixture effect (M1-16b ruling 4). `missedBy`
     and `attackAgainstOther` are re-carried to M2 (M2-06, M2-04), hook
-    points unchanged (critique B2);
+    points unchanged (critique B2). **Built (Tasks 8, 16 and 17):**
+    `OnHitRecordTests.A_target_less_onHit_record_loads`,
+    `OnHitDecisionTests.An_own_turn_hit_asks`,
+    `OnHitDecisionTests.Take_pays_and_lands_the_effect`;
   - W 21.2 test 4 (Precision on, by a tuning fixture), with the
     Precision term of `BandEvPermille`, and the runtime half of test 15
     (M1-16b lead's call 14, section 8) (`PrecisionAt` and the launcher
     input built in 16b-1; test 4's runtime half in 16b-2) (`NaturalDie`
-    built in 16b-1; the profile seam, lead's call 13, stays in 16b-2);
-  - attacks read `Unit.ActiveSet` (the M1-15b carry);
+    built in 16b-1; the profile seam, lead's call 13, stays in 16b-2).
+    **Built (Tasks 11 and 18):** `WeaponAttackTests.Precision_off_and_on`,
+    `MonsterAttackTests.A_Dexterity_crossbow_profile_takes_Precision`,
+    `MonsterAttackTests.A_profile_attack_rolls_one_die_from_the_row_and_the_row_flat`;
+  - attacks read `Unit.ActiveSet` (the M1-15b carry). **Built (Task
+    13):** `WeaponResolutionTests.Attacks_read_the_active_set`;
   - a weapon die-count bound at `.dice[i]` that keeps Exploit and crit
     doubling inside the M1-11 damage-part bound of 20 dice
     (code-carries §7; M1-16b lead's call 4, section 8) (loader bounds
     built in 16b-1; the part-list check or static worst-case test stays
-    in 16b-2);
+    in 16b-2). **Built (Tasks 7 and 11):** the load check's rule-9 row in
+    `AbilityRecordTests.A_code_built_definition_breaking_a_structural_rule_is_refused`
+    and `AbilityRecordTests.The_derived_bound_row_uses_eight_fire_copies`;
+    the build-time check in `WeaponAttack.Plan`;
   - the ability choice ignores the target's ladder and reads no
     knowledge state (W 6.2; M1-16b ruling 6); trait knowledge in the
-    preview is M1-34's;
+    preview is M1-34's. **Built (Task 11):**
+    `WeaponAttackTests.A_resistant_target_gives_identical_choice_values`;
   - the step-7 `onHit` choice is offered on an opener as a pending
     decision; widen the before-round-1 check (`GameState.CheckRunState`)
-    to the new kind; fixture-only in 16b (owner answer, 2026-12-09);
+    to the new kind; fixture-only in 16b (owner answer, 2026-12-09).
+    **Built (Tasks 16 and 17):**
+    `OnHitFrameTests.A_marker_with_an_OnHit_decision_loads`,
+    `OnHitDecisionTests.An_opener_hit_asks_before_round_1`;
   - the `StrengthThreshold` warning query (M1-15b carry, RM:811-813)
     shows in the attack preview as a warning, never a refusal, with an
     untrained-weapon warning beside it (a new warning id, not
-    `CommandError.Untrained`) (lead's call; critique 7);
+    `CommandError.Untrained`) (lead's call; critique 7). **Built (Tasks 6
+    and 12):** `WeaponPreviewBasicsTests.Strained_and_untrained_warn_but_do_not_refuse`;
   - the Exploit gate refuses `natural.*` by id, not by the roll ability
-    (owner answers 2026-12-09, item 4).
+    (owner answers 2026-12-09, item 4). **Built (Task 18):**
+    `MonsterAttackTests.A_natural_attack_never_takes_Exploit_even_declared_Dexterity`.
 - **M1-16c:**
   - the verb pipeline steps 6, 9, 10 and 12, and `VerbFired`;
   - `hook` ids;
@@ -997,7 +1063,9 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - `attacksDeclaredOwnThisTurn` and the other W 20.3 own-turn movement
     fields, built with Aim (**lead's call**; M1-16b record 8 item 7);
   - the untrained rule's verb-off half (W 10.2), on M1-16b's
-    `Training.IsTrained` and its fixture seam (M1-16b ruling 2).
+    `Training.IsTrained` and its fixture seam (M1-16b ruling 2);
+  - the off-hand trigger needs its own record of an Attack-action attack
+    this turn: the 16b-2 budget closes to (0, 0) (M1-16b-2 plan call 11).
 - **M1-16d:**
   - per-holder reach and threat (the `Threat.cs:61` comment);
   - the OA weapon choice and the `leaveZone` record (critique A4:
@@ -1024,7 +1092,10 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - the off-turn `onHit` policy (`never`, `ifKills`, `always`, `ask`;
     CL 8.3), where an `onHit` charge first fires on an opportunity
     attack, tested on a fixture charge (M1-16b ruling 4; **lead's call**
-    on the split with M1-16e; M1-16b record 8 item 17).
+    on the split with M1-16e; M1-16b record 8 item 17);
+  - `Resolution.Opportunity` runs through `WeaponAttack` (16b-2 left it
+    `AttackResolve`), where the step-7 off-turn guard (16b-2: `never`)
+    reads the policy of the off-turn `onHit` carry above (RM:1092-1095).
 - **M1-17, M1-22, M1-37 and M1-39:** in those steps' carry lists.
 - **M1-16e (the property-engine step):** rules 10 and 11 on real property
   records; rule 3's property-raised reach; rule 12's property type
@@ -1074,6 +1145,16 @@ choice); open questions ruling 12 (D-28), [record](../superpowers/specs/2026-12-
 - Thunderous is the first content `onHit` consumer: its step-7 choice
   (M1-16b) and its off-turn policy (M1-16d) on a real record (M1-16b
   ruling 4).
+- Carried from M1-16b-2:
+  - lift `AbilityRules.CheckOnHit` rules 3 (resolve) and 7
+    (forcedMovement) for Thunderous's push and Fortitude save at W 7.5
+    steps 10-11 (M1-16b-2 Task 8);
+  - revisit plan call 18's "at most one `onHit` taken per hit" (owner
+    answer 2026-12-09, provisional): CL 8.3 caps Techniques only, so a
+    charge property may join a Technique on one hit;
+  - reread the step-7 order: a taken `onHit` is chosen and paid before
+    the damage roll, so if the damage kills the target its effects never
+    land but its cost is spent (W 7.5's order; M1-16b-2 Task 17).
 
 **Done when:**
 - [ ] W 21.1 rules 10 and 11 pass on the real M1 property records, and
@@ -1191,6 +1272,15 @@ DH-37, DH-39, DH-40, HE-1.
   `CoinChanged{delta: 15, source: kit}`, in ITEMS 18.1's creation order.
   The second kit potion is `ItemCreated` at belt 1, then `ItemMerged`
   into belt 0, which M1-15a's Belt → Belt merge row already allows.
+- Carried from M1-16b-2 (or to the first step with a class weaponAttack
+  ability):
+  - `weaponAttack` records accept only `{shape: single}` with no range
+    or count (M1-16b-2 plan call 6); lift `AbilityRules.CheckWeaponAttack`
+    rules 4-6 when a class weaponAttack ability needs its own target spec
+    (REC lead's call 1);
+  - the budget stores one `ActionWeapon` id, so a second Loading weapon
+    in the same action overwrites the first (M1-16b-2 plan call 12);
+    revisit if Extra Attack lets two Loading weapons share an action.
 
 **Done when:**
 - [ ] `content.*` class rows pass (`MissingRestDefensiveTool`,
@@ -1227,6 +1317,14 @@ the M1-13a condition records (through the ability `effects` object form).
 Carried from M1-14b: Bar the Way's stop applies inside the provoke stage
 (`Engine.Provoke`), when the opportunity attack hits and before the
 leaving step (VG 7.4, W 8), not through end-of-command trigger dispatch.
+Carried from M1-16b-2:
+- lift `CheckOnHit` rule 6 (damage parts) for Hew, a separate damage part
+  doubled on a crit (CL 8.3; M1-16b-2 Task 8);
+- reread plan call 18's "at most one `onHit` taken per hit" (owner answer
+  2026-12-09, provisional) once Techniques are real `onHit` abilities;
+- reread the step-7 order: a taken `onHit` is chosen and paid before the
+  damage roll, so if the damage kills the target its effects never land
+  but its cost is spent (W 7.5's order; M1-16b-2 Task 17).
 
 **Done when:**
 - [ ] `HewCeiling` and `TechniquePickerSize` pass.
@@ -1343,6 +1441,14 @@ Carried from M1-16a (owner answer 4 of 2026-12-05; see the
 - a Dexterity-declared natural template's band value passes
   `dexterityRolled: false` to `BandEvPermille` (no Exploit; M1-16b-1
   owner answers, item 4).
+Carried from M1-16b-2 (the W 21.2 test 10 exceptions are carried above,
+RM:1434-1436; not repeated here):
+- the natural attack's damage type and reach come from the monster
+  record (in 16b-2 they come from the test profile, `NaturalAttack`);
+- throw, Loading and the haft strike on profiles (16b-2 profiles are
+  `Melee` only, with no auto-haft and no Loading; plan call 25);
+- the monster at-will cost (16b-2 fixtures use `attack`);
+- `RulesContext.WithMonsterProfiles` is the seam monster data replaces.
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -1378,6 +1484,8 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   without the provoke stage (ENM:2024-2025).
 - the scorer scores the improvised and unarmed attack modes (M1-16b lead's
   call 10; owner answer, 2026-12-09).
+- the scorer answers a foe's own-turn step-7 `onHit` choice (M1-16b-2
+  plan call 19; 16b-2 skips it, `never`).
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.

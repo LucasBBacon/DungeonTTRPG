@@ -1,5 +1,6 @@
 using System;
 using Dungeon.Core.Combat;
+using Dungeon.Core.Stats;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.AbilityModel;
@@ -11,8 +12,10 @@ namespace Dungeon.Core.AbilityModel;
 /// <c>$.abilities[id]</c> just as a record is at <c>$.abilities[i]</c>:
 /// <list type="bullet">
 /// <item>the kind is <c>atWill</c>, <c>limited</c> or <c>reaction</c> (the rest are reserved);</item>
-/// <item>the cost is an M1 cost (<c>onHit</c> and <c>onEvent</c> are reserved; <c>attack</c> is unreserved by M1-14a),
-/// <c>move:N</c> has N at least 1, and no other cost carries a move count or an event id;</item>
+/// <item>the cost is an M1 cost (<c>onEvent</c> is reserved; <c>attack</c> is unreserved by M1-14a and <c>onHit</c> by
+/// M1-16b-2), <c>move:N</c> has N at least 1, and no other cost carries a move count or an event id;</item>
+/// <item>an <c>onHit</c> ability (M1-16b-2 ruling 4, WA-33) has effects only: no reaction block, target, resolve, hook,
+/// <c>weaponAttack</c>, damage parts or forced movement (the last three until M1-20 and M1-16e);</item>
 /// <item>a reaction ability, and only one, has the <c>reaction</c> cost and a reaction block; a target is required
 /// unless the ability is a reaction, and absent for one;</item>
 /// <item>a pool use spends at least 1;</item>
@@ -26,9 +29,15 @@ namespace Dungeon.Core.AbilityModel;
 /// <item>a hook is never beside a resolve, and <c>rally</c> needs a single target with <c>who: allyOrSelf</c>;</item>
 /// <item>a <c>leaveZone</c> reaction (M1-14b plan call 1) has an attack resolve and damage, bonus 0, no effects, and a
 /// policy other than <c>ifItChangesOutcome</c>;</item>
-/// <item>the damage and effects lists are not default; a damage part has dice and sides both at least 1 or both 0.</item>
+/// <item>the damage and effects lists are not default; a damage part has dice and sides both at least 1 or both 0;</item>
+/// <item>a declared ability (<c>ability</c>) is on a weapon attack only, and is Strength or Dexterity (W 6.2); a weapon
+/// attack (M1-16b-2 plan call 6, lead's call 1) has no resolve, a single target of count 1 and range 0 (the weapon's
+/// range is used), no hook, and the cost <c>attack</c>, <c>action</c> or <c>bonus</c>. Effects and forced movement are
+/// allowed.</item>
 /// </list>
-/// Pool and effect references, the preview bound and the AB 14.5 static checks are separate.
+/// Pool and effect references, the preview bound (a weapon attack's behind its derived parts: lead's call 4, checked by
+/// <see cref="Effects.RulesContext"/> against the loaded weapons and tuning, final review RC-1) and the AB 14.5 static
+/// checks are separate.
 /// </summary>
 internal static class AbilityRules
 {
@@ -50,6 +59,11 @@ internal static class AbilityRules
         if (CheckCost(ability.Cost) is { } costProblem)
         {
             return (Member(at, "cost"), costProblem);
+        }
+
+        if (CheckOnHit(ability, at) is { } onHitProblem)
+        {
+            return onHitProblem;
         }
 
         bool reaction = ability.Kind == AbilityKind.Reaction;
@@ -77,7 +91,7 @@ internal static class AbilityRules
                 return (Member(at, "reaction"), "only a reaction ability has a reaction block.");
             }
 
-            if (ability.Target is null)
+            if (ability.Target is null && ability.Cost.Kind != CostKind.OnHit)
             {
                 return (Member(at, "target"), "the field is missing.");
             }
@@ -118,6 +132,11 @@ internal static class AbilityRules
             return (Member(at, "effects"), "the effects list is default; give an empty list instead.");
         }
 
+        if (CheckWeaponAttack(ability, at) is { } weaponProblem)
+        {
+            return weaponProblem;
+        }
+
         for (int i = 0; i < ability.Damage.Length; i++)
         {
             var part = ability.Damage[i];
@@ -138,6 +157,106 @@ internal static class AbilityRules
         }
 
         return CheckForced(ability, Member(at, "forcedMovement"));
+    }
+
+    // An onHit ability (M1-16b-2 ruling 4, WA-33) acts on the unit an attack hit, so it names nothing and rolls nothing.
+    // Resolve, damage and forced movement are provisional: Thunderous (M1-16e) and Hew (M1-20) lift them.
+    private static (string Field, string Problem)? CheckOnHit(AbilityDefinition ability, string at)
+    {
+        if (ability.Cost.Kind != CostKind.OnHit)
+        {
+            return null;
+        }
+
+        if (ability.Reaction is not null)
+        {
+            return (Member(at, "reaction"), "only a reaction ability has a reaction block.");
+        }
+
+        if (ability.Target is not null)
+        {
+            return (Member(at, "target"), "an onHit ability has no target; it acts on the unit the attack hit.");
+        }
+
+        if (ability.Resolve is not null)
+        {
+            return (Member(at, "resolve"), "an onHit ability has no resolve.");
+        }
+
+        if (ability.Hook != ActionHook.None)
+        {
+            return (Member(at, "hook"), "an onHit ability runs no hook.");
+        }
+
+        if (ability.WeaponAttack)
+        {
+            return (Member(at, "weaponAttack"), "an onHit ability is not a weapon attack.");
+        }
+
+        if (!ability.Damage.IsDefault && !ability.Damage.IsEmpty)
+        {
+            return (Member(at, "damage"), "an onHit ability has no damage parts until M1-20 (Hew).");
+        }
+
+        if (!ability.ForcedMovement.IsEmpty)
+        {
+            return (Member(at, "forcedMovement"), "an onHit ability has no forced movement until M1-16e (Thunderous).");
+        }
+
+        return null;
+    }
+
+    // A weapon attack (M1-16b-2 plan call 6; lead's call 1): what the weapon supplies is never stored. The derived-part
+    // bound (lead's call 4) needs the weapons and the tuning, so RulesContext checks it (final review RC-1).
+    private static (string Field, string Problem)? CheckWeaponAttack(AbilityDefinition ability, string at)
+    {
+        if (ability.DeclaredAbility is { } declared)
+        {
+            if (!ability.WeaponAttack)
+            {
+                return (Member(at, "ability"), "ability declares a weapon attack's roll; it needs weaponAttack.");
+            }
+
+            if (declared is not (Ability.Strength or Ability.Dexterity))
+            {
+                return (Member(at, "ability"), "a weapon attack rolls strength or dexterity (W 6.2).");
+            }
+        }
+
+        if (!ability.WeaponAttack)
+        {
+            return null;
+        }
+
+        if (ability.Resolve is not null)
+        {
+            return (Member(at, "resolve"), "a weapon attack rolls against the weapon's target; it has no resolve.");
+        }
+
+        string targetAt = Member(at, "target");
+        if (ability.Target is not { Shape: TargetShape.Single } target)
+        {
+            return (Member(targetAt, "shape"), "a weapon attack names a single target.");
+        }
+
+        if (target.Count != 1)
+        {
+            return (Member(targetAt, "count"), "a weapon attack names one target.");
+        }
+
+        if (target.Range != 0)
+        {
+            return (Member(targetAt, "range"), "a weapon attack's range comes from the weapon.");
+        }
+
+        if (ability.Hook != ActionHook.None)
+        {
+            return (Member(at, "hook"), "a weapon attack runs no hook.");
+        }
+
+        return ability.Cost.Kind is not (CostKind.Attack or CostKind.Action or CostKind.Bonus)
+            ? (Member(at, "cost"), "a weapon attack costs attack, action or bonus.")
+            : null;
     }
 
     // M1-14b plan call 1: a leaveZone reaction is an opportunity attack. It has an attack resolve and damage, bonus 0 and
@@ -272,14 +391,13 @@ internal static class AbilityRules
     {
         switch (cost.Kind)
         {
-            case CostKind.OnHit: return "the \"onHit\" cost is reserved to M1-16b.";
             case CostKind.OnEvent: return "the \"onEvent:<id>\" cost is reserved to M1-20.";
             case CostKind.Move:
                 return cost.Move >= 1 && cost.Event is null ? null : "a movement cost is move:N with N a whole number of at least 1.";
-            case CostKind.Action or CostKind.Attack or CostKind.Bonus or CostKind.Reaction or CostKind.Free or CostKind.None:
+            case CostKind.Action or CostKind.Attack or CostKind.Bonus or CostKind.Reaction or CostKind.Free or CostKind.None or CostKind.OnHit:
                 return cost.Move == 0 && cost.Event is null ? null : "only move:N carries a count, and only onEvent an event id.";
             default:
-                return $"unknown cost {(int)cost.Kind}; the costs are action, attack, bonus, reaction, free, none and move:N.";
+                return $"unknown cost {(int)cost.Kind}; the costs are action, attack, bonus, reaction, free, none, onHit and move:N.";
         }
     }
 

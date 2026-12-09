@@ -27,9 +27,13 @@ public sealed record EndTurnCommand(UnitId Unit) : Command;
 /// <see cref="User"/> uses the ability <see cref="AbilityId"/> on <see cref="Target"/> (AB 14.3; M1-11 plan calls 3 to 5
 /// and 10). In combat only the unit holding a live turn may use one; out of combat a use that affects no unit of another
 /// faction takes one tick, as a step does (AB 6.8). The first failing check, in AB 14.3's order, is the refusal's
-/// <see cref="CommandError"/> (<see cref="AbilityModel.AbilityUse.CheckTarget"/>).
+/// <see cref="CommandError"/> (<see cref="AbilityModel.AbilityUse.CheckTarget"/>). <see cref="Mode"/> is the attack's mode
+/// (WA-4) and is read only by a weapon attack: any other ability refuses a mode with <see cref="CommandError.InvalidOption"/>,
+/// and an undefined value throws <see cref="ArgumentOutOfRangeException"/>. It is null for every other use, and the log
+/// writes it (<c>attackMode</c>) only when set.
 /// </summary>
-public sealed record UseAbilityCommand(UnitId User, string AbilityId, AbilityModel.AbilityTarget Target) : Command;
+public sealed record UseAbilityCommand(
+    UnitId User, string AbilityId, AbilityModel.AbilityTarget Target, AttackMode? Mode = null) : Command;
 
 /// <summary>
 /// Sets <see cref="Unit"/>'s policy for its reaction <see cref="AbilityId"/> to <see cref="Mode"/> (AB 7.3; M1-11 plan

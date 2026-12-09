@@ -155,6 +155,13 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         }
 
         var dto = new CommandDto { Type = UseAbilityType, Unit = u.User.Value, Ability = u.AbilityId };
+        if (u.Mode is { } mode)
+        {
+            dto.AttackMode = Enum.IsDefined(mode)
+                ? AttackModes.Name(mode)
+                : throw new InvalidOperationException("Cannot save an ability use whose attack mode is not defined.");
+        }
+
         switch (u.Target)
         {
             case UnitsTarget { Units.IsDefault: false } units:
@@ -192,6 +199,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         if (type != SetReactionPolicyType && c.Mode is not null)
         {
             throw new SnapshotFormatException($"Invalid save: a {type} command carries a reaction mode.");
+        }
+
+        if (type != UseAbilityType && c.AttackMode is not null)
+        {
+            throw new SnapshotFormatException($"Invalid save: a {type} command carries an attack mode.");
         }
 
         if (type != MoveType && c.Drag is not null)
@@ -380,10 +392,19 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
                 : c.Self is not null
                     ? new SelfTarget()
                     : new AimTarget(PersistenceJson.ParseEnum<Direction>(c.Dir, "useAbility dir"));
+        AttackMode? mode = null;
+        if (c.AttackMode is { } text)
+        {
+            mode = AttackModes.TryParse(text, out var parsed)
+                ? parsed
+                : throw new SnapshotFormatException($"Invalid save: \"{text}\" is not an attack mode.");
+        }
+
         return new UseAbilityCommand(
             new UnitId(PersistenceJson.Need(c.Unit, "useAbility unit")),
             PersistenceJson.Need(c.Ability, "useAbility ability"),
-            target);
+            target,
+            mode);
     }
 
     /// <summary>The item fields of a <see cref="CommandDto"/>, for the per-type allow-list.</summary>
@@ -482,6 +503,10 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         [JsonPropertyName("index"), JsonPropertyOrder(17)]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? Index { get; set; }
+
+        [JsonPropertyName("attackMode"), JsonPropertyOrder(18)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? AttackMode { get; set; }
     }
 
     /// <summary>A burst's point.</summary>

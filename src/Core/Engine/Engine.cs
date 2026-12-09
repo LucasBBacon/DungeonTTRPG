@@ -230,6 +230,20 @@ public enum CommandError
     /// never carrying (ITEMS 12.9).
     /// </summary>
     HardRequirement,
+
+    // M1-16b-2: the weapon attack's refusals (REC WA-13, lead's calls 8 and 10) and the onHit refusal (ruling 4). Greyed rows use doc "ab".
+
+    /// <summary>The target is closer than the weapon allows (a ranged weapon's minimum range, W 6).</summary>
+    TooClose,
+
+    /// <summary>The attack names a weapon the unit does not hold (or holds none and has no unarmed fallback).</summary>
+    NoWeapon,
+
+    /// <summary>The Loading weapon already shot in this action: the open Attack action, or this turn's bonus action, for a bonus-cost shot (W 9.3).</summary>
+    LoadingSpent,
+
+    /// <summary>The action only exists as a follow-up to a hit (ruling 4), and no hit opened it.</summary>
+    OnHitOnly,
 }
 
 /// <summary>
@@ -447,9 +461,11 @@ public static class Engine
     /// (<see cref="AbilityUse.Payable"/>), the opener is dropped: no <see cref="AbilityUsed"/>, no cost, no mark.</item>
     /// <item>Otherwise the opener resolves (<see cref="Resolution.Use"/>): the cost is paid on the step-4 budget, the
     /// striker is marked with it, the targets lock and resolve; then dispatched. A window that asks the party (plan call
-    /// 12) suspends it on a reaction decision: its events are held in <see cref="AbilityFrame.Held"/> and not dispatched
-    /// (M1-12a plan call 12), the marker stays set, the settle loop does nothing, and the answer resolves the rest,
-    /// dispatches the held events and its own, and then starts round 1. Combat start's phase is never held.</item>
+    /// 12) suspends it on a reaction decision, and a weapon hit whose striker holds a payable <c>onHit</c> ability
+    /// suspends it on an on-hit decision (M1-16b-2 Task 17; owner answer 2: the opener is the striker's own turn): its
+    /// events are held in <see cref="AbilityFrame.Held"/> and not dispatched (M1-12a plan call 12), the marker stays set,
+    /// the settle loop does nothing, and the answer resolves the rest, dispatches the held events and its own, and then
+    /// starts round 1. Combat start's phase is never held.</item>
     /// <item>The settle loop: the win check (<see cref="CombatEnded"/>, and no turn event), else round 1 starts with
     /// slot 0's <see cref="TurnStarted"/>.</item>
     /// </list>
@@ -458,7 +474,7 @@ public static class Engine
     private static StepResult ApplyOpener(GameState state, UseAbilityCommand use, RulesContext rules)
     {
         var view = AbilityUse.View(rules, state, use.User, use.AbilityId, use.Target);
-        var error = AbilityUse.Targetable(rules, view, use.User, use.AbilityId, use.Target);
+        var error = AbilityUse.Targetable(rules, view, use.User, use.AbilityId, use.Target, use.Mode);
         if (error != CommandError.None)
         {
             return Reject(state, error);
@@ -476,7 +492,7 @@ public static class Engine
 
         if (s.FindUnit(use.User) is not null && AbilityUse.Payable(rules, s, use.User, ability) == CommandError.None)
         {
-            var (used, resolved) = Resolution.Use(rules, s, use.User, ability, use.Target, opener: true);
+            var (used, resolved) = Resolution.Use(rules, s, use.User, ability, use.Target, opener: true, mode: use.Mode);
             if (resolved.Resolution is { } frame)
             {
                 // Suspended: the use's events are held, not dispatched (M1-12a plan call 12); combat start's were above.
@@ -508,7 +524,7 @@ public static class Engine
             return Reject(state, error);
         }
 
-        var (events, next) = Resolution.Use(rules, state, use.User, rules.Ability(use.AbilityId), use.Target);
+        var (events, next) = Resolution.Use(rules, state, use.User, rules.Ability(use.AbilityId), use.Target, mode: use.Mode);
         return new StepResult(next, events, CommandError.None);
     }
 
@@ -610,7 +626,7 @@ public static class Engine
         else
         {
             var use = (UseAbilityCommand)command;
-            (own, s) = Resolution.Use(rules, s, use.User, rules.Ability(use.AbilityId), use.Target);
+            (own, s) = Resolution.Use(rules, s, use.User, rules.Ability(use.AbilityId), use.Target, mode: use.Mode);
             if (s.Resolution is not null)
             {
                 // A use out of combat draws nothing (it is refused NotInCombat if it would), so no reaction window opens.
@@ -696,7 +712,7 @@ public static class Engine
     };
 
     private static CommandError CheckUse(RulesContext rules, GameState s, UseAbilityCommand use) =>
-        AbilityUse.Targetable(rules, AbilityUse.View(rules, s, use.User, use.AbilityId, use.Target), use.User, use.AbilityId, use.Target);
+        AbilityUse.Targetable(rules, AbilityUse.View(rules, s, use.User, use.AbilityId, use.Target), use.User, use.AbilityId, use.Target, use.Mode);
 
     // Every unit's id, in id order (the units are kept sorted by id).
     private static ImmutableArray<UnitId> UnitIds(GameState s)
@@ -1021,8 +1037,8 @@ public static class Engine
 
     /// <summary>
     /// A stand in combat (M1-13b plan call 4; CO 6.7; D-18): <see cref="CheckStand"/> picks the route; the movement route
-    /// adds the stand cost to <see cref="TurnBudget.MovementUsed"/>, the action route spends the action and leaves movement
-    /// unchanged. It emits <see cref="UnitStood"/>, which <see cref="Apply(GameState, Command, RulesContext)"/> dispatches:
+    /// adds the stand cost to <see cref="TurnBudget.MovementUsed"/>, the action route spends the action (<see cref="TurnBudget.WithActionSpent"/>, which
+    /// closes an open Attack action; M1-16b-2 ruling 5) and leaves movement unchanged. It emits <see cref="UnitStood"/>, which <see cref="Apply(GameState, Command, RulesContext)"/> dispatches:
     /// <c>unitStood</c> fires its triggers, then Prone's <c>trigger</c> term ends it (<see cref="ConditionEndReason.Triggered"/>).
     /// Out of combat a stand is a tick (<see cref="ApplyTick"/>).
     /// </summary>
@@ -1037,7 +1053,7 @@ public static class Engine
         int index = IndexOfUnit(state, stand.Unit);
         var unit = state.Units[index];
         var budget = route == StandRoute.Action
-            ? unit.Budget with { ActionsUsed = checked(unit.Budget.ActionsUsed + 1) }
+            ? unit.Budget.WithActionSpent()
             : unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + (int)Turns.StandCost(rules, state, unit.Id)) };
         var next = state with { Units = state.Units.SetItem(index, unit with { Budget = budget }) };
         return new StepResult(next, [new UnitStood(unit.Id, route)], CommandError.None);
@@ -1089,14 +1105,14 @@ public static class Engine
             return (denied, default);
         }
 
-        return unit.Budget.ActionsUsed >= AbilityUse.ActionsPerTurn
+        return unit.Budget.ActionsUsed >= Turns.ActionsPerTurn(rules, state, unit.Id)
             ? (CommandError.NoActionLeft, default)
             : (CommandError.None, StandRoute.Action);
     }
 
     /// <summary>
     /// An Escape (M1-14a plan call 7; CO 18.4): <see cref="CheckEscape"/>, then the action is paid
-    /// (<see cref="TurnBudget.ActionsUsed"/> + 1) and the unit's <see cref="EscapeCommand.Skill"/> is contested against
+    /// (<see cref="TurnBudget.WithActionSpent"/>, which closes an open Attack action; M1-16b-2 ruling 5) and the unit's <see cref="EscapeCommand.Skill"/> is contested against
     /// 10 + the holder's Fortitude through the shared skill contest (<see cref="Contests.SkillVsUnit"/>, which draws on
     /// the combat stream), raising <see cref="SkillContested"/> of scope <see cref="SkillScope.Target"/> against the
     /// holder. On a success it raises <see cref="GrappleEscaped"/>, whose <c>grappleEscaped</c> rule event ends Grappled
@@ -1118,7 +1134,7 @@ public static class Engine
         var unit = state.Units[index];
         var paid = state with
         {
-            Units = state.Units.SetItem(index, unit with { Budget = unit.Budget with { ActionsUsed = checked(unit.Budget.ActionsUsed + 1) } }),
+            Units = state.Units.SetItem(index, unit with { Budget = unit.Budget.WithActionSpent() }),
         };
         var (result, next) = Contests.SkillVsUnit(rules, paid, unit.Id, escape.Skill, grappler, Defence.Fortitude);
         var events = ImmutableArray.CreateBuilder<GameEvent>();
@@ -1179,7 +1195,7 @@ public static class Engine
             return (denied, default);
         }
 
-        return unit.Budget.ActionsUsed >= AbilityUse.ActionsPerTurn
+        return unit.Budget.ActionsUsed >= Turns.ActionsPerTurn(rules, state, unit.Id)
             ? (CommandError.NoActionLeft, default)
             : (CommandError.None, grappler);
     }
@@ -1340,6 +1356,7 @@ public static class Engine
         {
             DecisionKind.ShrineBoon => ResolveShrineBoon(state, pending, index, answer.OptionIndex),
             DecisionKind.Reaction => ResolveReaction(state, pending, answer.OptionIndex, rules),
+            DecisionKind.OnHit => ResolveOnHit(state, pending, answer.OptionIndex, rules),
             _ => throw new NotSupportedException($"Unsupported decision kind {pending.Kind}."),
         };
     }
@@ -1360,6 +1377,23 @@ public static class Engine
         }
 
         var (events, next) = Resolution.Continue(rules, state, option == Resolution.Take);
+        return new StepResult(
+            next,
+            [new DecisionResolved(pending.Id, pending.Unit, option), .. events],
+            CommandError.None);
+    }
+
+    /// <summary>
+    /// Answers a weapon attack's step-7 <c>onHit</c> choice (M1-16b-2 Task 17; ruling 4; plan call 18):
+    /// <see cref="DecisionResolved"/> with the chosen option, then the suspended attack continues
+    /// (<see cref="Resolution.ContinueOnHit"/>): take pays the asked ability and lands its effects with the hit, decline
+    /// asks about the next one or lands the hit alone. Nothing is drawn before the landing and no tick passes; the caller
+    /// then dispatches the held events and this command's, and runs the settle loop, which starts round 1 for an opener.
+    /// </summary>
+    private static StepResult ResolveOnHit(GameState state, PendingDecision pending, int optionIndex, RulesContext rules)
+    {
+        int option = pending.Options[optionIndex];
+        var (events, next) = Resolution.ContinueOnHit(rules, state, option == Resolution.Take);
         return new StepResult(
             next,
             [new DecisionResolved(pending.Id, pending.Unit, option), .. events],

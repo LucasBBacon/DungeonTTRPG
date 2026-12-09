@@ -23,20 +23,30 @@ public partial class DecisionPanel : Control
         Visible = false;
     }
 
-    /// <summary>Shows one button per option of <paramref name="decision"/>, labelled with the boon id.</summary>
+    /// <summary>
+    /// Shows one button per option of <paramref name="decision"/>, labelled by its kind: a shrine boon by its id, a
+    /// reaction or an on-hit choice as "Decline" (option 0) or "Take" (option 1).
+    /// </summary>
     public void Open(PendingDecision decision)
     {
         Clear();
         for (int i = 0; i < decision.Options.Length; i++)
         {
             int index = i;
-            var button = new Button { Text = $"Boon {decision.Options[i]}", FocusMode = FocusModeEnum.None };
+            var button = new Button { Text = Label(decision.Kind, decision.Options[i]), FocusMode = FocusModeEnum.None };
             button.Pressed += () => EmitSignal(SignalName.OptionChosen, index);
             _buttons.AddChild(button);
         }
 
         Visible = true;
     }
+
+    private static string Label(DecisionKind kind, int option) => kind switch
+    {
+        DecisionKind.ShrineBoon => $"Boon {option}",
+        DecisionKind.Reaction or DecisionKind.OnHit => option == 0 ? "Decline" : "Take",
+        _ => $"Option {option}",
+    };
 
     public void Close()
     {

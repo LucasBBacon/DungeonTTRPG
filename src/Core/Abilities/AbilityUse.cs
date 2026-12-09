@@ -4,6 +4,7 @@ using System.Linq;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 
 namespace Dungeon.Core.AbilityModel;
 
@@ -18,9 +19,6 @@ namespace Dungeon.Core.AbilityModel;
 /// </summary>
 public static partial class AbilityUse
 {
-    // AB 14.2: one action a turn. Stand's action route reads it too (M1-13b plan call 4).
-    internal const int ActionsPerTurn = 1;
-
     /// <summary>
     /// The squares and units <paramref name="ability"/> used by <paramref name="user"/> on <paramref name="target"/>
     /// covers and affects, on <paramref name="s"/> as given (no view is taken). For a single-target ability: no squares,
@@ -86,7 +84,10 @@ public static partial class AbilityUse
     /// <summary>
     /// The action-bar stage (AB 15.4; plan call 4): the reasons that do not depend on a target, in AB 14.3's order. The
     /// first failure: <see cref="CommandError.UnknownUnit"/>; <see cref="CommandError.UnknownAbility"/> (the unit does not
-    /// hold it, or the rules lack it); <see cref="CommandError.ReactionOnly"/> (a reaction is never used by command);
+    /// hold it, or the rules lack it); <see cref="CommandError.InvalidOption"/> (M1-16b-2 Task 18: a weapon attack that
+    /// declares its roll ability, or a <c>natural.*</c> attack, with no monster profile for the user,
+    /// <see cref="RulesContext.MonsterProfile"/>); <see cref="CommandError.ReactionOnly"/> (a reaction is never used by command);
+    /// <see cref="CommandError.OnHitOnly"/> (an onHit ability is offered by the hit, never used by command);
     /// <see cref="CommandError.NotYourTurn"/> (in combat, unless the user holds a live turn); the cost
     /// (<see cref="CommandError.NoActionLeft"/>, <see cref="CommandError.NoBonusActionLeft"/>,
     /// <see cref="CommandError.NoFreeInteraction"/>, <see cref="CommandError.NoMovementLeft"/>); then the pool spend
@@ -144,14 +145,17 @@ public static partial class AbilityUse
     /// <c>cond.hidden</c>). A Search is never refused for having nothing to find. Last, for the Rally hook (owner ruling 2,
     /// D-16): <see cref="CommandError.AlreadyRallied"/> (a named unit is in the user's <see cref="Unit.Rallied"/>), then
     /// <see cref="CommandError.NothingToCure"/> (a named unit holds no instance whose record lists the <c>rally</c> cure).
-    /// The command refuses with this code.
+    /// The command refuses with this code. A weapon attack (M1-16b-2; <paramref name="mode"/> null is melee) is checked
+    /// by <see cref="WeaponAttack.Ready"/> before the shape (<see cref="CommandError.NoWeapon"/>, then
+    /// <see cref="CommandError.LoadingSpent"/>), and its range is its source's (<see cref="WeaponAttack.Source"/>:
+    /// <see cref="CommandError.TooClose"/>, then <see cref="CommandError.OutOfRange"/>); the rest is unchanged.
     /// </summary>
     public static CommandError CheckTarget(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        return Targetable(rules, View(rules, s, user, abilityId, target), user, abilityId, target);
+        return Targetable(rules, View(rules, s, user, abilityId, target), user, abilityId, target, mode);
     }
 
     /// <summary>
@@ -239,9 +243,24 @@ public static partial class AbilityUse
             return CommandError.UnknownAbility;
         }
 
+        // M1-16b-2 ruling 1, lead's calls 1 and 13: a weapon attack that declares its roll ability, and a natural.* attack,
+        // is made only through the user's monster profile, keyed on the unit, never on its faction. Without one (a hero
+        // holding such a record, or a monster with no profile for it) it is refused.
+        if (((ability.WeaponAttack && ability.DeclaredAbility is not null)
+                || ability.Id.StartsWith(MonsterWeapons.NaturalPrefix, StringComparison.Ordinal))
+            && rules.MonsterProfile(user, ability.Id) is null)
+        {
+            return CommandError.InvalidOption;
+        }
+
         if (ability.Cost.Kind == CostKind.Reaction || ability.Kind == AbilityKind.Reaction)
         {
             return CommandError.ReactionOnly;
+        }
+
+        if (ability.Cost.Kind == CostKind.OnHit)
+        {
+            return CommandError.OnHitOnly;
         }
 
         if (s.Combat is { } combat && !combat.HoldsTurn(user))
@@ -269,16 +288,21 @@ public static partial class AbilityUse
             return denied;
         }
 
-        // M1-14a plan call 2: the attack cost is paid exactly as the action (one attack per Attack action in M1).
+        // Ruling 5, WA-38 (M1-16b-2): an attack-cost use continues an open Attack action at no further cost, or opens one
+        // with an action, as an action-cost use spends one; the actions a turn are Turns.ActionsPerTurn. The denial above
+        // runs first, so oneOf refuses a continuing attack after a bonus action (B9).
         var error = cost.Kind switch
         {
-            CostKind.Action or CostKind.Attack => budget.ActionsUsed >= ActionsPerTurn ? CommandError.NoActionLeft : CommandError.None,
+            CostKind.Attack => budget.IsAttackOpen ? CommandError.None
+                : budget.ActionsUsed >= Turns.ActionsPerTurn(rules, s, user) ? CommandError.NoActionLeft : CommandError.None,
+            CostKind.Action => budget.ActionsUsed >= Turns.ActionsPerTurn(rules, s, user) ? CommandError.NoActionLeft : CommandError.None,
             CostKind.Bonus => budget.BonusUsed ? CommandError.NoBonusActionLeft : CommandError.None,
             CostKind.Free => budget.FreeUsed ? CommandError.NoFreeInteraction : CommandError.None,
             CostKind.Move => Turns.MovementLeft(rules, s, user) < cost.Move ? CommandError.NoMovementLeft : CommandError.None,
             CostKind.None => CommandError.None,
+            CostKind.OnHit => CommandError.None,
             _ => throw new InvalidOperationException(
-                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-16b, M1-20)."),
+                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-20)."),
         };
         if (error != CommandError.None)
         {
@@ -289,7 +313,8 @@ public static partial class AbilityUse
     }
 
     // Plan call 22: the turn part an action or bonus-action use spends, refused while a held condition denies it. Stand's
-    // action route asks it for the action (M1-13b plan call 4). The attack cost spends the action (M1-14a plan call 2).
+    // action route asks it for the action (M1-13b plan call 4). An attack-cost use is denied as the action, whether it
+    // opens an Attack action or continues an open one (M1-16b-2 ruling 5, WA-55).
     internal static CommandError? Denied(RulesContext rules, GameState s, UnitId user, CostKind kind, TurnBudget budget)
     {
         if (kind is not (CostKind.Action or CostKind.Attack or CostKind.Bonus))
@@ -318,7 +343,7 @@ public static partial class AbilityUse
 
     /// <summary><see cref="CheckTarget"/> on a view already taken.</summary>
     internal static CommandError Targetable(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
     {
         var usable = Usable(rules, s, user, abilityId);
         if (usable != CommandError.None)
@@ -326,19 +351,50 @@ public static partial class AbilityUse
             return usable;
         }
 
+        if (mode is { } m && !Enum.IsDefined(m))
+        {
+            throw new ArgumentOutOfRangeException(nameof(mode));
+        }
+
         var holder = s.FindUnit(user)!;
         var ability = rules.Ability(abilityId);
+        if (mode is not null && !ability.WeaponAttack)
+        {
+            return CommandError.InvalidOption;
+        }
+
+        // M1-16b-2 plan calls 3 and 4: a weapon attack's mode is melee unless given; NoWeapon and LoadingSpent are
+        // target-free and cost-like (AB 14.3 step 2), so they come before the shape.
+        var attackMode = mode ?? AttackMode.Melee;
+        if (ability.WeaponAttack)
+        {
+            var ready = WeaponAttack.Ready(rules, s, user, ability, attackMode);
+            if (ready != CommandError.None)
+            {
+                return ready;
+            }
+        }
+
         var spec = ability.Target;
         if (spec is null || !ShapeFits(s, holder, spec, target))
         {
             return CommandError.InvalidTarget;
         }
 
-        // Range, then sight, to each named unit or to the point; cones and lines start at the user and have neither.
+        // Range, then sight, to each named unit or to the point; cones and lines start at the user and have neither. A
+        // weapon attack's range is its source's (WA-13, lead's call 10): per named unit, TooClose then OutOfRange.
         var aimed = Aimed(s, target);
         foreach (var at in aimed)
         {
-            if (GridPos.Distance(holder.Pos, at) > spec.Range)
+            if (ability.WeaponAttack)
+            {
+                var (error, _) = WeaponAttack.Source(rules, s, user, ability, attackMode, GridPos.Distance(holder.Pos, at));
+                if (error != CommandError.None)
+                {
+                    return error;
+                }
+            }
+            else if (GridPos.Distance(holder.Pos, at) > spec.Range)
             {
                 return CommandError.OutOfRange;
             }
@@ -461,12 +517,17 @@ public static partial class AbilityUse
     }
 
     /// <summary>
-    /// Whether resolving <paramref name="ability"/> draws: it has a <c>resolve</c> (an attack roll or a save) or dice in
-    /// its damage. Out of combat such a use has no stream (plan call 5; D-23 ruled 2026-11-28: the refusal stays in M1;
-    /// the D-23 wave uses <c>h:roll</c> (M1-11 rulings record 2)).
+    /// Whether resolving <paramref name="ability"/> draws: it is a weapon attack (M1-16b-2; it always rolls), it has a
+    /// <c>resolve</c> (an attack roll or a save) or dice in its damage. Out of combat such a use has no stream (plan call
+    /// 5; D-23 ruled 2026-11-28: the refusal stays in M1; the D-23 wave uses <c>h:roll</c> (M1-11 rulings record 2)).
     /// </summary>
     internal static bool Draws(AbilityDefinition ability)
     {
+        if (ability.WeaponAttack)
+        {
+            return true;
+        }
+
         if (ability.Resolve is not null)
         {
             return true;

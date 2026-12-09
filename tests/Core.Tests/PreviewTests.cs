@@ -234,7 +234,7 @@ public class PreviewTests
 
         Assert.Null(AbilityUse.CheckPreviewable(Rules.Ability(abilityId).Damage));
         var t = Assert.Single(AbilityUse.Preview(Rules, s, Hero, abilityId, new UnitsTarget([Two])).Targets);
-        var (normal, crits, den) = Faces(t);
+        var (normal, crits, den) = PreviewKit.Faces(t);
         Assert.True(crits > 0 && normal > 0);
 
         // An independent oracle, in BigInteger: per part, the naive dice-sum distribution and Damage.Resolve on a
@@ -276,13 +276,13 @@ public class PreviewTests
                     for (int flat = -6; flat <= 3; flat++)
                     {
                         long total = 0, outcomes = 0;
-                        foreach (var faces in Outcomes(m, sides))
+                        foreach (var faces in PreviewKit.Outcomes(m, sides))
                         {
                             total += Ladder.Apply(lstep, flat + faces.Sum());
                             outcomes++;
                         }
 
-                        var mean = Ratio(total, outcomes);
+                        var mean = PreviewKit.Ratio(total, outcomes);
                         long bound = 1;
                         if (m > 0 && sides > 1)
                         {
@@ -561,8 +561,8 @@ public class PreviewTests
             previewed += p.Targets.Length;
             foreach (var t in p.Targets)
             {
-                var (normal, crits, den) = Faces(t);
-                Assert.Equal(Ratio(normal + crits, den), t.Chance);
+                var (normal, crits, den) = PreviewKit.Faces(t);
+                Assert.Equal(PreviewKit.Ratio(normal + crits, den), t.Chance);
                 crit |= crits > 0;
                 save |= t.Kind == ContestKind.Save;
                 advantage |= t.Setup?.Mode == RollMode.Advantage;
@@ -574,10 +574,10 @@ public class PreviewTests
                     weak |= step == LadderStep.Weak;
                 }
 
-                var expected = Ratio(normal, den).Multiply(Mean(s, t, false));
+                var expected = PreviewKit.Ratio(normal, den).Multiply(PreviewKit.Mean(Rules, s, t, false));
                 if (crits > 0)
                 {
-                    expected = expected.Add(Ratio(crits, den).Multiply(Mean(s, t, true)));
+                    expected = expected.Add(PreviewKit.Ratio(crits, den).Multiply(PreviewKit.Mean(Rules, s, t, true)));
                 }
 
                 Assert.Equal(expected, t.ExpectedDamage);
@@ -587,86 +587,4 @@ public class PreviewTests
         Assert.True(resistant && weak && advantage && disadvantage && crit && save, $"{resistant} {weak} {advantage} {disadvantage} {crit} {save}");
         Assert.True(used >= 100 && refused >= 30 && previewed >= 130, $"{used} uses with targets, {refused} refused, {previewed} targets");
     }
-
-    // The faces (or face pairs) that land a normal hit or fail the save, those that crit, and the face count.
-    private static (long Normal, long Crits, long Den) Faces(TargetPreview t)
-    {
-        if (t.Kind == ContestKind.Automatic)
-        {
-            return (1, 0, 1);
-        }
-
-        var setup = t.Setup!.Value;
-        var rolls = setup.Mode == RollMode.Normal
-            ? Enumerable.Range(1, 20).Select(f => new D20Roll(RollMode.Normal, f, null)).ToList()
-            : Enumerable.Range(1, 20).SelectMany(a => Enumerable.Range(1, 20).Select(b => new D20Roll(setup.Mode, a, b))).ToList();
-        long normal = 0, crits = 0;
-        foreach (var roll in rolls)
-        {
-            if (t.Kind == ContestKind.Attack)
-            {
-                var res = Contests.ResolveAttack(setup, roll);
-                crits += res.Crit ? 1 : 0;
-                normal += res.Hit && !res.Crit ? 1 : 0;
-            }
-            else
-            {
-                normal += Contests.ResolveCheck(setup, roll).Success ? 0 : 1;
-            }
-        }
-
-        return (normal, crits, rolls.Count);
-    }
-
-    // The mean of Damage.Resolve's total over every dice outcome of every part jointly, by brute force.
-    private static Rational Mean(GameState s, TargetPreview t, bool crit)
-    {
-        if (t.Parts.IsEmpty)
-        {
-            return Rational.Of(0, 1);
-        }
-
-        var faces = t.Parts.Select(part => Outcomes(crit ? 2 * part.Dice : part.Dice, part.Sides)).ToArray();
-        long sum = 0, count = 0;
-        foreach (var combo in Product(faces, 0))
-        {
-            var parts = t.Parts.Select((part, i) => new PartRoll(part, combo[i], part.Flat + combo[i].Sum())).ToImmutableArray();
-            sum += Damage.Resolve(Rules, s, t.Target, new DamageRoll(parts, crit)).Total;
-            count++;
-        }
-
-        return Ratio(sum, count);
-    }
-
-    private static List<ImmutableArray<int>> Outcomes(int dice, int sides)
-    {
-        var all = new List<ImmutableArray<int>> { ImmutableArray<int>.Empty };
-        for (int d = 0; d < dice; d++)
-        {
-            all = [.. all.SelectMany(prefix => Enumerable.Range(1, sides).Select(f => prefix.Add(f)))];
-        }
-
-        return all;
-    }
-
-    private static IEnumerable<ImmutableArray<int>[]> Product(List<ImmutableArray<int>>[] faces, int i)
-    {
-        if (i == faces.Length)
-        {
-            yield return new ImmutableArray<int>[faces.Length];
-            yield break;
-        }
-
-        foreach (var rest in Product(faces, i + 1))
-        {
-            foreach (var f in faces[i])
-            {
-                var copy = (ImmutableArray<int>[])rest.Clone();
-                copy[i] = f;
-                yield return copy;
-            }
-        }
-    }
-
-    private static Rational Ratio(long p, long q) => Rational.Of(p, 1).Multiply(Rational.Of(1, q));
 }

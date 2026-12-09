@@ -42,6 +42,10 @@
     {"id": "AlreadyRallied", "doc": "ab"},
     {"id": "NothingToCure", "doc": "ab"},
     {"id": "PolicyNeedsRoll", "doc": "ab"},
+    {"id": "TooClose", "doc": "ab"},
+    {"id": "NoWeapon", "doc": "ab"},
+    {"id": "LoadingSpent", "doc": "ab"},
+    {"id": "OnHitOnly", "doc": "ab"},
     {"id": "WrongHand", "doc": "items"},
     {"id": "HandBlocked", "doc": "items"},
     {"id": "UnknownItem", "doc": "items"},
@@ -54,6 +58,7 @@
     {"id": "LocationOccupied", "doc": "items"},
     {"id": "NotAdjacent", "doc": "items"},
     {"id": "HardRequirement", "doc": "items"},
-    {"id": "StrengthThreshold", "doc": "items"}
+    {"id": "StrengthThreshold", "doc": "items"},
+    {"id": "UntrainedWeapon", "doc": "items"}
   ]
 }

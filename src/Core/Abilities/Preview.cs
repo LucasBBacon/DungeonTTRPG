@@ -4,6 +4,7 @@ using System.Numerics;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
@@ -30,8 +31,10 @@ public enum ContestKind
 /// <summary>
 /// One target's odds (AB 8.3; M1-11 plan call 14). <paramref name="Setup"/> is the contest resolution would build, null
 /// for <see cref="ContestKind.Automatic"/>. <paramref name="Chance"/> is P(hit) for an attack, P(the save fails) for a
-/// save, P(success) for a skill contest, and 1 for automatic. <paramref name="Parts"/> are the ability's damage parts; <paramref name="ExpectedDamage"/>
-/// is the exact mean of <see cref="DamageOutcome.Total"/> before the HP floors, weighted by the normal and crit chances.
+/// save, P(success) for a skill contest, and 1 for automatic. <paramref name="Parts"/> are the ability's damage parts, or
+/// for a weapon attack the parts its plan builds (<c>[part 0, Exploit?, ..the record's damage]</c>, M1-16b-2);
+/// <paramref name="ExpectedDamage"/> is the exact mean of <see cref="DamageOutcome.Total"/> before the HP floors, weighted
+/// by the normal and crit chances. <paramref name="Attack"/> is the weapon attack's preview, null for any other ability.
 /// </summary>
 public sealed record TargetPreview(
     UnitId Target,
@@ -39,7 +42,27 @@ public sealed record TargetPreview(
     ContestSetup? Setup,
     Rational Chance,
     ImmutableArray<DamagePart> Parts,
-    Rational ExpectedDamage);
+    Rational ExpectedDamage,
+    WeaponAttackPreview? Attack = null);
+
+/// <summary>
+/// A weapon attack previewed on one target (M1-16b-2): its <paramref name="Kind"/>, the roll <paramref name="Ability"/>
+/// chosen, the <paramref name="Weapon"/> item id (null for an unarmed strike), the <paramref name="ExploitDice"/> taken
+/// (0 when none), whether it is <paramref name="Strained"/> (W 10.1), <paramref name="Trained"/> and made
+/// <paramref name="RangedInMelee"/> (W 9.2). <paramref name="Warnings"/> are greyed-reason ids that never refuse
+/// (RM:963-966): <see cref="Weapons.StrainedReason"/> when Strained, then <see cref="Weapons.UntrainedReason"/> when the
+/// unit is untrained in the weapon. An improvised blow is untrained by rule, so it never warns, except the haft strike, a
+/// trained blow of the pike (ruling 3, WA-23), which warns when the unit is untrained in the pike's family.
+/// </summary>
+public sealed record WeaponAttackPreview(
+    AttackKind Kind,
+    Ability Ability,
+    string? Weapon,
+    int ExploitDice,
+    bool Strained,
+    bool Trained,
+    bool RangedInMelee,
+    ImmutableArray<string> Warnings);
 
 /// <summary>
 /// A use previewed (AB 8.3): <see cref="AbilityUse.CheckTarget"/>'s code, and when it is
@@ -72,7 +95,9 @@ public static partial class AbilityUse
     /// Previews <paramref name="abilityId"/> used by <paramref name="user"/> on <paramref name="target"/> (AB 8.3; plan
     /// call 14). It draws nothing and changes nothing. It reads the same view as <see cref="CheckTarget"/> (plan call 4),
     /// pays the cost on it as resolution does, locks the targets with <see cref="Affected"/>, and builds each setup with
-    /// the code resolution uses. Chances count the d20 faces (or the 400 face pairs under advantage or disadvantage) for
+    /// the code resolution uses; a weapon attack's (M1-16b-2) with <see cref="WeaponAttack.Plan"/>, a null mode read as
+    /// <see cref="AttackMode.Melee"/>, whose setup and parts the preview shows. Chances count the d20 faces (or the 400
+    /// face pairs under advantage or disadvantage) for
     /// which <see cref="Contests.ResolveAttack"/> hits, <see cref="Contests.ResolveCheck"/> fails (a save) or
     /// <see cref="Contests.ResolveCheck"/> succeeds (a skill contest; M1-14a plan call 3). Expected damage is
     /// exact: each part's dice-sum distribution (an integer convolution) through the ladder step
@@ -93,20 +118,35 @@ public static partial class AbilityUse
     /// not the turn-start condition steps (tick damage, windows ending) that run before the use resolves.
     /// </remarks>
     public static AbilityPreview Preview(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         var view = View(rules, s, user, abilityId, target);
-        var error = Targetable(rules, view, user, abilityId, target);
+        var error = Targetable(rules, view, user, abilityId, target, mode);
         if (error != CommandError.None)
         {
             return new AbilityPreview(error, [], [], []);
         }
 
         var ability = rules.Ability(abilityId);
-        var paid = Resolution.Pay(rules, view, user, ability).Next;
+        int? weapon = ability.WeaponAttack ? WeaponAttack.LoadingInstance(rules, view, user, ability, mode ?? AttackMode.Melee) : null;
+        var paid = Resolution.Pay(rules, view, user, ability, weapon).Next;
+
+        // Out of combat the use is an opener or a tick: an opener closes the Attack action it opened (M1-16b-2 lead's
+        // call 15), so the preview's paid state is resolution's.
+        if (!view.CombatActive)
+        {
+            paid = Resolution.CloseAttack(paid, user);
+        }
+
         var (squares, units) = Affected(rules, paid, user, ability, target);
+        if (ability.WeaponAttack)
+        {
+            return new AbilityPreview(
+                CommandError.None, squares, units, WeaponTargets(rules, paid, user, ability, mode ?? AttackMode.Melee, units));
+        }
+
         long difficulty = Resolution.Difficulty(rules, paid, user, ability);
         ImmutableArray<DamagePart> parts = ability.Damage.IsDefault ? [] : ability.Damage;
 
@@ -124,27 +164,70 @@ public static partial class AbilityUse
             // M1-13a plan call 5: an auto-failed save has no chance to succeed; it fails on every face.
             var (kind, normal, crits, faces) = ability.Resolve is SaveResolve auto && CoreConditions.AutoFails(rules, paid, unit, auto.Save)
                 ? (ContestKind.Save, 1L, 0L, 1L)
-                : Odds(ability, setup);
+                : Odds(KindOf(ability, setup), setup);
 
-            // (normal · E[normal] + crits · E[crit]) / faces, exact.
-            var expected = Scale(Mean(rules, paid, unit, parts, false), normal);
-            if (crits != 0)
-            {
-                expected = Sum(expected, Scale(Mean(rules, paid, unit, parts, true), crits));
-            }
-
-            var damage = Reduce(expected.Num, expected.Den * faces);
+            var damage = Expected(rules, paid, unit, parts, normal, crits, faces);
             targets.Add(new TargetPreview(unit, kind, setup, Ratio(normal + crits, faces), parts, damage));
         }
 
         return new AbilityPreview(CommandError.None, squares, units, targets.ToImmutable());
     }
 
+    // A weapon attack's targets (M1-16b-2): each one's plan on the paid state (WeaponAttack.Plan, the builder resolution
+    // uses), its attack odds and its parts, with the weapon preview and its warnings.
+    private static ImmutableArray<TargetPreview> WeaponTargets(
+        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, ImmutableArray<UnitId> units)
+    {
+        var targets = ImmutableArray.CreateBuilder<TargetPreview>(units.Length);
+        foreach (var unit in units)
+        {
+            var plan = WeaponAttack.Plan(rules, paid, user, ability, mode, unit);
+            var (kind, normal, crits, faces) = Odds(ContestKind.Attack, plan.Setup);
+            var damage = Expected(rules, paid, unit, plan.Parts, normal, crits, faces);
+
+            var warnings = ImmutableArray.CreateBuilder<string>();
+            if (plan.Strained)
+            {
+                warnings.Add(Weapons.StrainedReason);
+            }
+
+            // An improvised blow or an unarmed strike is untrained by rule, not by the unit; the haft strike is a trained
+            // blow of the pike (ruling 3, WA-23).
+            var source = plan.Source;
+            if (!plan.Spec.Trained && (source.Kind is not (AttackKind.Improvised or AttackKind.Unarmed) || source.Haft))
+            {
+                warnings.Add(Weapons.UntrainedReason);
+            }
+
+            var attack = new WeaponAttackPreview(
+                source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
+                plan.RangedInMelee, warnings.ToImmutable());
+            targets.Add(new TargetPreview(unit, kind, plan.Setup, Ratio(normal + crits, faces), plan.Parts, damage, attack));
+        }
+
+        return targets.ToImmutable();
+    }
+
+    // (normal · E[normal] + crits · E[crit]) / faces, exact.
+    private static Rational Expected(
+        RulesContext rules, GameState paid, UnitId unit, ImmutableArray<DamagePart> parts, long normal, long crits, long faces)
+    {
+        var expected = Scale(Mean(rules, paid, unit, parts, false), normal);
+        if (crits != 0)
+        {
+            expected = Sum(expected, Scale(Mean(rules, paid, unit, parts, true), crits));
+        }
+
+        return Reduce(expected.Num, expected.Den * faces);
+    }
+
     /// <summary>
     /// Whether <paramref name="parts"/> can be previewed exactly (plan call 14). Null when they can; otherwise the index
     /// of the offending part (-1 for the list as a whole), the part's field (<c>dice</c> or <c>flat</c>; empty for the
     /// list) and the problem. The ability loader and <see cref="RulesContext"/> (for code-built definitions) refuse what
-    /// this refuses, so <see cref="Preview"/> never throws on an ability the rules hold.
+    /// this refuses, and <see cref="RulesContext"/> refuses a weapon attack whose stored parts this refuses behind any
+    /// part 0 and Exploit part its weapons can build (<see cref="WeaponAttack.DerivedBoundProblem"/>, final review RC-1),
+    /// so <see cref="Preview"/> never throws on an ability the rules hold.
     /// <para>
     /// Each part needs 0 to <see cref="MaxPartDice"/> dice of 1 to <see cref="MaxPartSides"/> sides and a flat of
     /// magnitude at most <see cref="MaxPartFlat"/>. Then the list must fit a <c>long</c> rational, by this bound. Over m
@@ -211,48 +294,82 @@ public static partial class AbilityUse
         return IntMath.FloorMod(part.Sides, 2) == 0 && (long)part.Flat + m >= 2 ? new BigInteger(4) : BigInteger.Pow(part.Sides, m);
     }
 
+    // The kind of a non-weapon ability's contest, read from its Resolve: Automatic with no setup.
+    private static ContestKind KindOf(AbilityDefinition ability, ContestSetup? setup) =>
+        setup is null ? ContestKind.Automatic
+        : ability.Resolve is AttackResolve ? ContestKind.Attack
+        : ability.Resolve is SkillResolve ? ContestKind.Skill
+        : ContestKind.Save;
+
+    /// <summary>
+    /// The d20 faces (or the 400 face pairs under advantage or disadvantage) of an attack with <paramref name="setup"/>
+    /// that hit (crits included), that crit, and the face count (M1-16b-2: the ability choice and the preview count the
+    /// same faces).
+    /// </summary>
+    internal static (long Hits, long Crits, long Faces) AttackFaces(ContestSetup setup)
+    {
+        long hits = 0;
+        long crits = 0;
+        long faces = 0;
+        ForEachFace(setup, roll =>
+        {
+            faces++;
+            var result = Contests.ResolveAttack(setup, roll);
+            if (result.Crit)
+            {
+                crits++;
+            }
+
+            if (result.Hit)
+            {
+                hits++;
+            }
+        });
+        return (hits, crits, faces);
+    }
+
     // The kind; the faces (or face pairs) for which the damage lands unmodified (a normal hit, a failed save) and as a
-    // crit; and the face count. Automatic is 1 of 1.
-    private static (ContestKind Kind, long Normal, long Crits, long Faces) Odds(AbilityDefinition ability, ContestSetup? setup)
+    // crit; and the face count. Automatic (no setup) is 1 of 1.
+    private static (ContestKind Kind, long Normal, long Crits, long Faces) Odds(ContestKind kind, ContestSetup? setup)
     {
         if (setup is not { } contest)
         {
             return (ContestKind.Automatic, 1, 0, 1);
         }
 
-        bool attack = ability.Resolve is AttackResolve;
-        bool skill = ability.Resolve is SkillResolve;
-        long normal = 0;
-        long crits = 0;
-        long faces = 0;
-        for (int first = 1; first <= D20Faces; first++)
+        if (kind == ContestKind.Attack)
         {
-            int seconds = contest.Mode == RollMode.Normal ? 1 : D20Faces;
-            for (int second = 1; second <= seconds; second++)
-            {
-                var roll = new D20Roll(contest.Mode, first, contest.Mode == RollMode.Normal ? null : second);
-                faces++;
-                if (attack)
-                {
-                    var result = Contests.ResolveAttack(contest, roll);
-                    if (result.Crit)
-                    {
-                        crits++;
-                    }
-                    else if (result.Hit)
-                    {
-                        normal++;
-                    }
-                }
-                else if (Contests.ResolveCheck(contest, roll).Success == skill)
-                {
-                    // A save lands on a failure; a skill contest on a success (M1-14a plan call 3).
-                    normal++;
-                }
-            }
+            var (hits, crits, attackFaces) = AttackFaces(contest);
+            return (kind, checked(hits - crits), crits, attackFaces);
         }
 
-        return (attack ? ContestKind.Attack : skill ? ContestKind.Skill : ContestKind.Save, normal, crits, faces);
+        bool skill = kind == ContestKind.Skill;
+        long normal = 0;
+        long faces = 0;
+        ForEachFace(contest, roll =>
+        {
+            faces++;
+
+            // A save lands on a failure; a skill contest on a success (M1-14a plan call 3).
+            if (Contests.ResolveCheck(contest, roll).Success == skill)
+            {
+                normal++;
+            }
+        });
+        return (kind, normal, 0, faces);
+    }
+
+    // Every d20 face, or every face pair under advantage or disadvantage, in order.
+    private static void ForEachFace(ContestSetup setup, Action<D20Roll> visit)
+    {
+        for (int first = 1; first <= D20Faces; first++)
+        {
+            int seconds = setup.Mode == RollMode.Normal ? 1 : D20Faces;
+            for (int second = 1; second <= seconds; second++)
+            {
+                visit(new D20Roll(setup.Mode, first, setup.Mode == RollMode.Normal ? null : second));
+            }
+        }
     }
 
     // The exact mean of the parts' dealt total on target, as an unreduced fraction: the sum of each part's mean, since

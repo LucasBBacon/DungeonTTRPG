@@ -146,6 +146,7 @@ public class AbilityShapeTests
         string hide = Self("""{"skill": "stealth", "against": "passivePerception", "scope": "hide"}""");
         string plain = Single("");
         string self = """{"id": "test.a", "kind": "atWill", "cost": "action", "target": {"shape": "self"}}""";
+        string weapon = """{"id": "test.a", "kind": "atWill", "cost": "action", "target": {"shape": "single"}, "weaponAttack": true}""";
 
         (string Reference, string Variant)[] pairs =
         [
@@ -167,6 +168,9 @@ public class AbilityShapeTests
             (plain, Single("", ", \"combatOnly\": true")),
             // The attack cost.
             (plain, plain.Replace("\"action\"", "\"attack\"", StringComparison.Ordinal)),
+            // weaponAttack and its declared ability (M1-16b-2 Task 7): range 1 without the flag against range 0 with it.
+            (weapon, weapon.Replace("true}", "true, \"ability\": \"dexterity\"}", StringComparison.Ordinal)),
+            (plain, weapon),
         ];
         foreach (var (reference, variant) in pairs)
         {
@@ -175,6 +179,7 @@ public class AbilityShapeTests
 
         // The defaults write the same bytes as the fields written out.
         Assert.Equal(Bytes(plain), Bytes(Single(", \"who\": \"any\"", ", \"hook\": \"none\", \"combatOnly\": false")));
+        Assert.Equal(Bytes(plain), Bytes(Single("", ", \"weaponAttack\": false")));
         Assert.Equal(Bytes(skill), Bytes(skill.Replace("\"fortitude\"", "\"fortitude\", \"scope\": \"target\", \"trainedOnly\": false, \"sizeRule\": false", StringComparison.Ordinal)));
     }
 
@@ -354,7 +359,7 @@ public class AbilityShapeTests
         Assert.Equal(text, loaded.Save());
 
         // The self form is exclusive, true when given, and belongs to useAbility only.
-        string head = "{\"version\":15,\"seed\":7,\"commands\":[";
+        string head = "{\"version\":16,\"seed\":7,\"commands\":[";
         foreach (string bad in new[]
         {
             "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"test.guard\",\"self\":true,\"targets\":[1]}",
@@ -370,7 +375,7 @@ public class AbilityShapeTests
         var asked = Asked(new SelfTarget());
         string json = Snapshot.Save(asked);
         Assert.Contains("\"targets\":null,\"point\":null,\"dir\":null,", json);
-        Assert.Contains("\"harmful\":false,\"self\":true}", json);
+        Assert.Contains("\"harmful\":false,\"self\":true,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false}", json);
         var back = Snapshot.Load(json);
         Assert.IsType<SelfTarget>(back.Resolution!.Target);
         Assert.Equal(json, Snapshot.Save(back));
@@ -379,10 +384,12 @@ public class AbilityShapeTests
 
         // Other frames write "self": null; a frame with no self key, or with "self": false, is refused.
         string units = Snapshot.Save(Asked(new UnitsTarget([Hero])));
-        Assert.Contains("\"harmful\":false,\"self\":null}", units);
-        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(units.Replace(",\"self\":null}", "}", StringComparison.Ordinal)));
-        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"self\":true}", "\"self\":false}", StringComparison.Ordinal)));
-        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(units.Replace("\"self\":null}", "\"self\":true}", StringComparison.Ordinal)));
+        Assert.Contains("\"harmful\":false,\"self\":null,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false}", units);
+        Assert.Contains(",\"self\":null,", units);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(units.Replace(",\"self\":null,", ",", StringComparison.Ordinal)));
+        Assert.Contains("\"self\":true,", json);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"self\":true,", "\"self\":false,", StringComparison.Ordinal)));
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(units.Replace("\"self\":null,", "\"self\":true,", StringComparison.Ordinal)));
     }
 
     // --- Fixtures ---

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
@@ -45,6 +46,18 @@ public sealed class RulesContext
     // The ids any condition's implies names, ordinal, each once (M1-13a plan call 5: implied-only records).
     private readonly ImmutableArray<string> _implied;
 
+    // The test and tuning seams (M1-16b-2 plan call 1), one record so a new seam is one field here and one With method.
+    // Rules, never state: no digest or save carries them.
+    private sealed record Seams(
+        ImmutableArray<GridPos> StopShortSquares,
+        ImmutableArray<UnitId> UntrainedUnits,
+        int AttacksPerAction,
+        int ActionsPerTurn,
+        WeaponsTuning Weapons,
+        ImmutableArray<MonsterAttackProfile> MonsterProfiles);
+
+    private readonly Seams _seams;
+
     // Keep in step with the copy constructor below: a field added here is copied there too.
     private RulesContext(
         ImmutableArray<EffectDefinition> definitions,
@@ -75,20 +88,15 @@ public sealed class RulesContext
         Inventory = inventory;
         _items = items;
         _families = families;
-        Weapons = weapons;
         _verbs = verbs;
         _implied = ImpliedIds(conditions);
-        StopShortSquares = ImmutableArray<GridPos>.Empty;
-        UntrainedUnits = ImmutableArray<UnitId>.Empty;
+        _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty);
     }
 
-    // A copy of other with the stop-short squares and the untrained units replaced (M1-13b plan call 9). Every table is taken as built, so
+    // A copy of other with the seams replaced (M1-13b plan call 9). Every table is taken as built, so
     // nothing is sorted, synthesised or validated again. Keep in step with the constructor above: every field it sets is
     // copied here.
-    private RulesContext(
-        RulesContext other,
-        ImmutableArray<GridPos> stopShortSquares,
-        ImmutableArray<UnitId> untrainedUnits)
+    private RulesContext(RulesContext other, Seams seams)
     {
         _definitions = other._definitions;
         _conditions = other._conditions;
@@ -103,11 +111,9 @@ public sealed class RulesContext
         Inventory = other.Inventory;
         _items = other._items;
         _families = other._families;
-        Weapons = other.Weapons;
         _verbs = other._verbs;
         _implied = other._implied;
-        StopShortSquares = stopShortSquares.IsDefault ? ImmutableArray<GridPos>.Empty : stopShortSquares;
-        UntrainedUnits = untrainedUnits.IsDefault ? ImmutableArray<UnitId>.Empty : untrainedUnits;
+        _seams = seams;
     }
 
     /// <summary>
@@ -208,21 +214,245 @@ public sealed class RulesContext
     /// Internal and data-only: no tile, map, content or save carries it. Empty unless set by
     /// <see cref="WithStopShortSquares"/>.
     /// </summary>
-    internal ImmutableArray<GridPos> StopShortSquares { get; }
+    internal ImmutableArray<GridPos> StopShortSquares => _seams.StopShortSquares;
 
     /// <summary>This context with <see cref="StopShortSquares"/> set to <paramref name="squares"/> (a default array reads as empty).</summary>
     internal RulesContext WithStopShortSquares(ImmutableArray<GridPos> squares) =>
-        new(this, squares, UntrainedUnits);
+        new(this, _seams with { StopShortSquares = squares.IsDefault ? ImmutableArray<GridPos>.Empty : squares });
 
     /// <summary>
     /// The training test seam (M1-16b-1 WA-17, ruling 2): units that are untrained in every weapon family. Internal and
     /// data-only: rules, never state, so no digest or save carries it. Empty unless set by <see cref="WithUntrainedUnits"/>;
     /// M1-19 and M1-22 replace it with data.
     /// </summary>
-    internal ImmutableArray<UnitId> UntrainedUnits { get; }
+    internal ImmutableArray<UnitId> UntrainedUnits => _seams.UntrainedUnits;
 
     /// <summary>This context with <see cref="UntrainedUnits"/> set to <paramref name="units"/> (a default array reads as empty).</summary>
-    internal RulesContext WithUntrainedUnits(ImmutableArray<UnitId> units) => new(this, StopShortSquares, units);
+    internal RulesContext WithUntrainedUnits(ImmutableArray<UnitId> units) =>
+        new(this, _seams with { UntrainedUnits = units.IsDefault ? ImmutableArray<UnitId>.Empty : units });
+
+    /// <summary>
+    /// The attacks one Attack action makes (M1-16b-2 WA-38): a test seam, 1 by default. Read only by
+    /// <c>Turns.AttacksPerAction</c>; M1-19 (Extra Attack) replaces it with data.
+    /// </summary>
+    internal int AttacksPerActionSeam => _seams.AttacksPerAction;
+
+    /// <summary>This context with <see cref="AttacksPerActionSeam"/> set to <paramref name="n"/>, 1 to <see cref="TurnBudget.MaxAttacksPerAction"/>.</summary>
+    internal RulesContext WithAttacksPerAction(int n) =>
+        n < 1 || n > TurnBudget.MaxAttacksPerAction
+            ? throw new ArgumentOutOfRangeException(nameof(n), n, $"Attacks per action run 1 to {TurnBudget.MaxAttacksPerAction}.")
+            : new(this, _seams with { AttacksPerAction = n });
+
+    /// <summary>
+    /// The actions a unit has each turn (M1-16b-2 WA-38): a test seam, 1 by default. Read only by
+    /// <c>Turns.ActionsPerTurn</c>; M1-20 (Onslaught) replaces it with data.
+    /// </summary>
+    internal int ActionsPerTurnSeam => _seams.ActionsPerTurn;
+
+    /// <summary>This context with <see cref="ActionsPerTurnSeam"/> set to <paramref name="n"/>, 1 to <see cref="TurnBudget.MaxActionsPerTurn"/>.</summary>
+    internal RulesContext WithActionsPerTurn(int n) =>
+        n < 1 || n > TurnBudget.MaxActionsPerTurn
+            ? throw new ArgumentOutOfRangeException(nameof(n), n, $"Actions per turn run 1 to {TurnBudget.MaxActionsPerTurn}.")
+            : new(this, _seams with { ActionsPerTurn = n });
+
+    /// <summary>
+    /// This context with <see cref="Weapons"/> replaced by <paramref name="tuning"/> (a test seam, e.g. Precision switched
+    /// on). Throws <see cref="ArgumentException"/> when a weapon attack's stored damage no longer fits the derived-part
+    /// bound under the new Exploit dice or monster row dice (final review RC-1).
+    /// </summary>
+    internal RulesContext WithWeaponsTuning(WeaponsTuning tuning) => Rechecked(new(this, _seams with { Weapons = tuning }), nameof(tuning));
+
+    /// <summary>
+    /// The monster-attack profiles (M1-16b-2 ruling 1, WA-14, lead's call 13): what each (unit, ability) monster attack is
+    /// made with, sorted by unit, then ordinal by ability id, each pair once. A test seam, empty by default; M1-22 fills
+    /// it from monster data. Rules, never state: no digest or save carries it, so a fixture replay uses the same rules.
+    /// </summary>
+    internal ImmutableArray<MonsterAttackProfile> MonsterProfiles => _seams.MonsterProfiles;
+
+    /// <summary>
+    /// This context with <see cref="MonsterProfiles"/> set to <paramref name="profiles"/> (a default array reads as empty).
+    /// Throws <see cref="ArgumentException"/> unless the profiles are sorted by (unit, ordinal ability id) with no pair
+    /// twice, each names an ability of this context that is a <c>weaponAttack</c>, and an item profile's record declares
+    /// its roll ability (so <c>act.attack</c> never has one) and its item's family resolves; and unless every weapon
+    /// attack's stored damage still fits the derived-part bound behind the profiles' dice (final review RC-1).
+    /// </summary>
+    internal RulesContext WithMonsterProfiles(ImmutableArray<MonsterAttackProfile> profiles)
+    {
+        profiles = profiles.IsDefault ? ImmutableArray<MonsterAttackProfile>.Empty : profiles;
+        for (int i = 0; i < profiles.Length; i++)
+        {
+            var profile = profiles[i] ?? throw new ArgumentException($"Profile {i} is null.", nameof(profiles));
+            if (i > 0)
+            {
+                var before = profiles[i - 1];
+                int order = before.Unit.Value != profile.Unit.Value
+                    ? before.Unit.Value.CompareTo(profile.Unit.Value)
+                    : string.CompareOrdinal(before.AbilityId, profile.AbilityId);
+                if (order >= 0)
+                {
+                    throw new ArgumentException(
+                        $"Profile {i} ({profile.Unit.Value}, {profile.AbilityId}) is not after ({before.Unit.Value}, {before.AbilityId}): "
+                        + "profiles are sorted by unit, then ordinal by ability, each pair once.",
+                        nameof(profiles));
+                }
+            }
+
+            var ability = FindAbility(profile.AbilityId);
+            if (ability is not { WeaponAttack: true })
+            {
+                throw new ArgumentException($"Profile {i} names {profile.AbilityId}, which is not a weaponAttack ability.", nameof(profiles));
+            }
+
+            if (profile.Item is { } item)
+            {
+                if (ability.DeclaredAbility is null)
+                {
+                    throw new ArgumentException(
+                        $"Profile {i} gives {profile.AbilityId} an item, but the record declares no roll ability.", nameof(profiles));
+                }
+
+                if (FindFamily(item.Family) is null)
+                {
+                    throw new ArgumentException($"Profile {i}'s item {item.Id} names the unknown family {item.Family}.", nameof(profiles));
+                }
+            }
+        }
+
+        return Rechecked(new(this, _seams with { MonsterProfiles = profiles }), nameof(profiles));
+    }
+
+    // Final review RC-1: a seam that changes the derived dice (the profiles, or the tuning's Exploit dice and row dice)
+    // checks the derived-part bound again, so no seam lets WeaponAttack.Plan build unpreviewable parts.
+    private static RulesContext Rechecked(RulesContext next, string paramName)
+    {
+        foreach (var ability in next._abilities)
+        {
+            if (next.DerivedBoundMessage(ability) is { } problem)
+            {
+                throw new ArgumentException($"The weapon attack {ability.Id}: {problem}", paramName);
+            }
+        }
+
+        return next;
+    }
+
+    // The derived-part bound (M1-16b-2 plan call 8, lead's call 4, WA-53; final review RC-1): null when every part list
+    // WeaponAttack.Plan can build for the ability in this context passes AbilityUse.CheckPreviewable; else the problem.
+    private string? DerivedBoundMessage(AbilityDefinition ability)
+    {
+        if (!ability.WeaponAttack
+            || WeaponAttack.DerivedBoundProblem(ability, DerivedDice(ability.Id), Weapons.ExploitDiceByBand) is not { } problem)
+        {
+            return null;
+        }
+
+        string flat = problem.Flat.ToString("+0;-0", CultureInfo.InvariantCulture);
+        return $"the stored parts exceed the preview bound behind the weapon part {problem.Die}{flat} and {problem.ExploitDice} "
+            + "Exploit dice this context can build (lead's call 4; final review RC-1).";
+    }
+
+    // Every part 0 die a weapon attack of abilityId can build here (final review RC-1): the unarmed strike's none; each
+    // item's weapon dice and versatile dice, which Exploit can follow (melee, reach, throw or launcher); each family's
+    // improvised dice, which it cannot (an improvised blow or the haft); and one die per monster profile of abilityId at
+    // each row die level, as a minion too (MonsterWeapons.Die or NaturalDie), which Exploit can follow for an item.
+    private ImmutableArray<DerivedDie> DerivedDice(string abilityId)
+    {
+        var dice = ImmutableArray.CreateBuilder<DerivedDie>();
+        void Add(WeaponDice die, bool exploit)
+        {
+            var derived = new DerivedDie(die, exploit);
+            if (!dice.Contains(derived))
+            {
+                dice.Add(derived);
+            }
+        }
+
+        Add(new WeaponDice(0, 0), false);
+        foreach (var item in _items)
+        {
+            if (item.Weapon is { } weapon)
+            {
+                foreach (var die in weapon.Dice)
+                {
+                    Add(die, true);
+                }
+
+                if (weapon.VersatileDice is { } versatile)
+                {
+                    Add(versatile, true);
+                }
+            }
+        }
+
+        foreach (var family in _families)
+        {
+            if (family.Improvised is { } improvised)
+            {
+                foreach (var die in improvised.Dice)
+                {
+                    Add(die, false);
+                }
+            }
+        }
+
+        // The row die changes only at a row's level, so level 0 and each row's level reach every row die.
+        var levels = ImmutableArray.CreateBuilder<int>();
+        levels.Add(0);
+        foreach (var row in Weapons.MonsterRowDie)
+        {
+            if (row.FromLevel > 0)
+            {
+                levels.Add(row.FromLevel);
+            }
+        }
+
+        foreach (var profile in _seams.MonsterProfiles)
+        {
+            if (!string.Equals(profile.AbilityId, abilityId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (int level in levels)
+            {
+                if (profile.Item is { Weapon: { } block })
+                {
+                    AddMonsterDie(MonsterWeapons.Die(Weapons, block, level, false, false), true);
+                    AddMonsterDie(MonsterWeapons.Die(Weapons, block, level, false, true), true);
+                }
+                else
+                {
+                    AddMonsterDie(MonsterWeapons.NaturalDie(Weapons, level, false), false);
+                }
+            }
+        }
+
+        return dice.ToImmutable();
+
+        // A monster's one die, and its minion die when the sides have one (SmallerDie throws for the rest, as Source would).
+        void AddMonsterDie(int sides, bool exploit)
+        {
+            Add(new WeaponDice(1, sides), exploit);
+            if (WeaponDice.IsWeaponSides(sides))
+            {
+                Add(new WeaponDice(1, MonsterWeapons.SmallerDie(sides)), exploit);
+            }
+        }
+    }
+
+    /// <summary>The profile of <paramref name="unit"/>'s attack <paramref name="abilityId"/>, or null if there is none.</summary>
+    internal MonsterAttackProfile? MonsterProfile(UnitId unit, string abilityId)
+    {
+        foreach (var profile in _seams.MonsterProfiles)
+        {
+            if (profile.Unit == unit && string.Equals(profile.AbilityId, abilityId, StringComparison.Ordinal))
+            {
+                return profile;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>The effect definition <paramref name="id"/>. Throws <see cref="ArgumentException"/> if there is none.</summary>
     public EffectDefinition Definition(string id) =>
@@ -246,7 +476,7 @@ public sealed class RulesContext
     public InventoryTuning Inventory { get; }
 
     /// <summary>The weapon tuning: the loaded <c>items/weapons.json</c>, else <see cref="WeaponsTuning.Default"/> (W 20.2).</summary>
-    public WeaponsTuning Weapons { get; }
+    public WeaponsTuning Weapons => _seams.Weapons;
 
     /// <summary>The item record <paramref name="id"/> (content or fixture), or null if there is none.</summary>
     public ItemDefinition? FindItem(string id) => Find(_items, id, i => i.Id);
@@ -381,6 +611,12 @@ public sealed class RulesContext
             string damage = Member(at, "damage");
             throw new ContentLoadException(
                 ability.File, bad.Part < 0 ? damage : Member(Item(damage, bad.Part), bad.Field), bad.Problem);
+        }
+
+        // A weapon attack's stored parts behind every derived part this context can build (final review RC-1).
+        if (DerivedBoundMessage(ability) is { } derived)
+        {
+            throw new ContentLoadException(ability.File, Member(at, "damage"), derived);
         }
 
         bool limited = IsLimited(ability);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Immutable;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
@@ -12,6 +13,7 @@ using ConditionPolarity = Dungeon.Core.Conditions.ConditionPolarity;
 using Conditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
 using DamageEvent = Dungeon.Core.Conditions.DamageEvent;
+using DamagePart = Dungeon.Core.Damage.DamagePart;
 using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
@@ -19,7 +21,10 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// and each target resolves in turn. Triggers run only after the use completes, so nothing between two targets but the
 /// resolution itself changes the state. A reaction window that reaches an "ask me" candidate suspends the use on a
 /// <see cref="DecisionKind.Reaction"/> decision, holding it in <see cref="GameState.Resolution"/>, and
-/// <see cref="Continue"/> takes it up again from there (M1-11 plan call 12). A suspension changes nothing about when
+/// <see cref="Continue"/> takes it up again from there (M1-11 plan call 12). A weapon hit whose party user holds a
+/// payable <c>onHit</c> ability, on its own turn or as the opener, suspends the same way on a
+/// <see cref="DecisionKind.OnHit"/> decision at W 7.5 step 7, and <see cref="ContinueOnHit"/> takes it up (M1-16b-2
+/// Task 17; ruling 4; WA-52); an answered ward ask may lead to that second ask. A suspension changes nothing about when
 /// triggers fire (M1-12a plan call 12; review finding C1): the engine holds the suspending command's events that can fire
 /// triggers in <see cref="AbilityFrame.Held"/>, dispatches nothing, and the command that completes the use dispatches the
 /// held events, then its own, so "ask me" ends where an automatic policy does.
@@ -39,7 +44,10 @@ internal static class Resolution
     /// <see cref="Pools.Spend"/>); <see cref="TargetsLocked"/> (<see cref="AbilityUse.Affected"/>, in unit order; a save's
     /// DC is the user's <c>abilityDifficulty</c>, captured here); then per target, skipping units removed earlier in the
     /// same use: an attack (the attack-roll reaction window, then <see cref="AttackRolled"/>, and on a hit the damage, a
-    /// crit doubling the dice), a skill contest (no window, then <see cref="SkillContested"/>, and on a success the
+    /// crit doubling the dice), a weapon attack (M1-16b-2 Task 13, W 7.5; WA-52: <see cref="WeaponAttack.Plan"/> on the
+    /// paid state, <see cref="AttackDeclared"/>, the draw, the attack-roll window, <see cref="AttackRolled"/>, and on a hit
+    /// the landing of the plan's parts, then <see cref="ExploitApplied"/> when the hit took Exploit and the run goes on;
+    /// see <see cref="LandWeapon"/>), a skill contest (no window, then <see cref="SkillContested"/>, and on a success the
     /// landing a hit has, never a crit; M1-14a plan call 3), a save (the own-save window when the user is of another faction from the saver, then
     /// <see cref="SaveRolled"/>, and on a failure the damage; a target holding <c>autoFail.&lt;save&gt;</c> draws nothing,
     /// opens no window and fails, <see cref="SaveAutoFailed"/> in place of <see cref="SaveRolled"/>: M1-13a plan call 5); a fired reaction raises <see cref="ReactionTaken"/>
@@ -61,31 +69,43 @@ internal static class Resolution
     /// When a window reaches an "ask me" candidate (plan call 12), the use suspends with the d20 drawn: the state holds
     /// the <see cref="AbilityFrame"/> and a <see cref="DecisionKind.Reaction"/> decision for the reactor (options
     /// <c>[0 = decline, 1 = take]</c>, source the reactor's square), <see cref="DecisionRequested"/> is the last event, and
-    /// the target's roll event and everything after it wait for <see cref="Continue"/>.
+    /// the target's roll event and everything after it wait for <see cref="Continue"/>. A weapon hit may suspend at step 7
+    /// instead, after <see cref="AttackRolled"/>, on a <see cref="DecisionKind.OnHit"/> decision for the user (same
+    /// options, source the user's square); its damage and everything after it wait for <see cref="ContinueOnHit"/>.
     /// </para>
     /// <para>
     /// For an <paramref name="opener"/> (plan calls 6 and 8; M1-10 rulings record 5, step 8), <paramref name="s"/> is the
     /// fight held before round 1, and once the cost is paid the user is marked (<see cref="Turns.MarkOpener"/>) with what
     /// was paid: <see cref="OpenerCharge.Charged"/> is the cost's own bits, and <see cref="OpenerCharge.TurnPools"/> the
-    /// spend if its pool is a <see cref="RefillTag.Turn"/> pool. The mark adds no event.
+    /// spend if its pool is a <see cref="RefillTag.Turn"/> pool. The mark adds no event. An Attack action the opener
+    /// opened is closed first (<see cref="CloseAttack"/>; M1-16b-2 lead's call 15): the opener spends the whole action.
     /// </para>
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) Use(
-        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AbilityTarget target, bool opener = false)
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AbilityTarget target, bool opener = false,
+        AttackMode? mode = null)
     {
+        // M1-16b-2 plan call 3: a null mode on a weapon attack is the melee input, normalised once here.
+        if (ability.WeaponAttack)
+        {
+            mode ??= AttackMode.Melee;
+        }
+
         var before = s;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         events.Add(new AbilityUsed(user, ability.Id));
 
-        var (charged, pools, paid) = Pay(rules, s, user, ability);
+        // W 9.3, plan call 12: a Loading weapon's launcher shot records its instance on the budget.
+        int? weapon = ability.WeaponAttack ? WeaponAttack.LoadingInstance(rules, s, user, ability, mode!.Value) : null;
+        var (charged, pools, paid) = Pay(rules, s, user, ability, weapon);
         events.Add(new AbilityCostPaid(user, ability.Id, charged, pools));
-        s = opener ? Turns.MarkOpener(paid, user, new OpenerCharge(charged, TurnPools(rules, pools))) : paid;
+        s = opener ? Turns.MarkOpener(CloseAttack(paid, user), user, new OpenerCharge(charged, TurnPools(rules, pools))) : paid;
 
         var locked = AbilityUse.Affected(rules, s, user, ability, target).Units;
         long difficulty = Difficulty(rules, s, user, ability);
         events.Add(new TargetsLocked(user, locked));
 
-        s = Targets(rules, s, new InFlight(user, ability, target, locked, difficulty, Harmful: false), 0, events, before, []);
+        s = Targets(rules, s, new InFlight(user, ability, target, locked, difficulty, Harmful: false, Mode: mode), 0, events, before, []);
         return (events.ToImmutable(), s);
     }
 
@@ -100,8 +120,16 @@ internal static class Resolution
     /// <para>
     /// Loading checks the frame's structure only. The rules-dependent part is checked here, and a mismatch throws
     /// <see cref="InvalidOperationException"/>: the ability and the candidate are known, the candidate is a reaction with
-    /// the frame's trigger, the trigger is the ability's window (an attack's or a save's), and a save difficulty is held
-    /// exactly for a save.
+    /// the frame's trigger, the trigger is the ability's window (an attack's or a save's; a weapon attack's is the attack
+    /// roll's), a save difficulty is held exactly for a save, and an attack mode exactly for a weapon attack.
+    /// </para>
+    /// <para>
+    /// A weapon attack (M1-16b-2 Task 15; plan calls 17 and 21) resumes in <c>DecideWeapon</c>: the plan is built again
+    /// on the state after the window, pinned to the frame's roll ability, and must use the frame's weapon instance and roll
+    /// mode, or <see cref="InvalidOperationException"/>. <see cref="AttackDeclared"/> is not raised again. Its hit may
+    /// suspend again at step 7 on a <see cref="DecisionKind.OnHit"/> decision (M1-16b-2 Task 17; Review Focus 3): the
+    /// continuation then stops there, with <see cref="DecisionRequested"/> last and the frame's Harmful bit written, and
+    /// <see cref="ContinueOnHit"/> goes on.
     /// </para>
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) Continue(RulesContext rules, GameState s, bool take)
@@ -120,6 +148,7 @@ internal static class Resolution
         {
             AttackResolve => ReactionTrigger.AttackRoll,
             SaveResolve => ReactionTrigger.OwnSave,
+            _ when ability.WeaponAttack => ReactionTrigger.AttackRoll,
             _ => throw new InvalidOperationException($"The suspended ability \"{ability.Id}\" rolls nothing; it has no reaction window."),
         };
         if (frame.Window != window)
@@ -130,6 +159,11 @@ internal static class Resolution
         if ((ability.Resolve is SaveResolve) != frame.SaveDifficulty.HasValue)
         {
             throw new InvalidOperationException($"The suspended ability \"{ability.Id}\" holds a save difficulty exactly when it is a save.");
+        }
+
+        if (ability.WeaponAttack != frame.Mode.HasValue)
+        {
+            throw new InvalidOperationException($"The suspended ability \"{ability.Id}\" holds an attack mode exactly when it is a weapon attack.");
         }
 
         if (rules.FindAbility(frame.Candidate) is not { Reaction: { } spec } || spec.Trigger != frame.Window)
@@ -148,15 +182,15 @@ internal static class Resolution
         s = s with { Pending = null, Resolution = null };
         if (take)
         {
-            (setup, s) = Reactions.Take(rules, s, reactor, frame.Candidate, frame.Window, setup);
+            (setup, s) = Reactions.Take(rules, s, reactor, frame.Candidate, frame.Window!.Value, setup);
             events.Add(new ReactionTaken(reactor, frame.Candidate));
         }
         else
         {
-            var (fired, ask, next, after) = Reactions.Window(rules, s, reactor, frame.Window, setup, frame.Roll, frame.Candidate);
+            var (fired, ask, next, after) = Reactions.Window(rules, s, reactor, frame.Window!.Value, setup, frame.Roll, frame.Candidate);
             if (ask is not null)
             {
-                s = Suspend(s, frame with { Candidate = ask }, events);
+                s = Suspend(s, frame with { Candidate = ask }, events, DecisionKind.Reaction, reactor);
                 return (events.ToImmutable(), s);
             }
 
@@ -168,14 +202,171 @@ internal static class Resolution
             (setup, s) = (next, after);
         }
 
-        var use = new InFlight(frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0, frame.Harmful);
-        s = Decide(rules, s, use, reactor, setup, frame.Roll, events);
+        var use = new InFlight(
+            frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0, frame.Harmful, frame.Mode, frame.AttackAbility);
+        s = ability.WeaponAttack
+            ? DecideWeapon(rules, s, use, reactor, frame, setup, events)
+            : Decide(rules, s, use, reactor, setup, frame.Roll, events);
+        if (s.Resolution is { } again && s.Ended is null)
+        {
+            // M1-16b-2 Task 17 (Review Focus 3): the weapon attack suspended again at step 7. It stops here, as Targets
+            // stops, with the frame's Harmful bit written from the use so far; the answer to the new decision goes on.
+            return (events.ToImmutable(), s with { Resolution = again with { Harmful = use.Harmful || IsHarmful(rules, before, use.User, [.. prior, .. events]) } });
+        }
+
         if (s.Ended is null)
         {
             s = Targets(rules, s, use, frame.Index + 1, events, before, prior);
         }
 
         return (events.ToImmutable(), s);
+    }
+
+    /// <summary>
+    /// Answers the pending <see cref="DecisionKind.OnHit"/> decision (M1-16b-2 Task 17; ruling 4, W 7.5 step 7; WA-33;
+    /// plan call 18) and takes up the weapon attack suspended in <see cref="GameState.Resolution"/> after its hit. The
+    /// decision and the frame are cleared, and the plan is built again on the state as it stands, as
+    /// <see cref="Continue"/> builds it. Taking pays the candidate (<see cref="Pay"/>: no budget bits, then its pool spend)
+    /// and raises <see cref="AbilityCostPaid"/> with the default charge and no second <see cref="AbilityUsed"/>; for an
+    /// opener before round 1, a <see cref="RefillTag.Turn"/> pool spend is merged into
+    /// <see cref="OpenerCharge.TurnPools"/> (sorted by pool id, counts summed). The hit then lands
+    /// (<see cref="LandWeapon"/>) with the candidate's effects after the weapon's own (step 11). Declining asks about
+    /// the next payable <c>onHit</c> ability the user holds after the candidate in ordinal order (a new decision and frame,
+    /// <see cref="DecisionRequested"/> last), or else lands the hit with nothing more: at most one is taken per hit (plan
+    /// call 18). Nothing is drawn before the landing. Then the remaining targets and <see cref="AbilityResolved"/> follow
+    /// as in <see cref="Use"/>. The caller raises <see cref="DecisionResolved"/> first.
+    /// <para>
+    /// The rules-dependent part of the frame is checked here, and a mismatch throws <see cref="InvalidOperationException"/>:
+    /// the ability is a weapon attack with an attack mode, the candidate's cost is <c>onHit</c>, and the plan uses the
+    /// frame's weapon instance, roll mode and roll ability.
+    /// </para>
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) ContinueOnHit(RulesContext rules, GameState s, bool take)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var frame = s.Resolution ?? throw new InvalidOperationException("No ability use is suspended.");
+        if (s.Pending is not { Kind: DecisionKind.OnHit })
+        {
+            throw new InvalidOperationException("A weapon attack suspended at its hit needs a pending on-hit decision.");
+        }
+
+        var ability = rules.FindAbility(frame.AbilityId)
+            ?? throw new InvalidOperationException($"The suspended ability \"{frame.AbilityId}\" is not in the rules.");
+        if (!ability.WeaponAttack || frame.Mode is null)
+        {
+            throw new InvalidOperationException($"The suspended ability \"{ability.Id}\" is not a weapon attack; it has no on-hit choice.");
+        }
+
+        if (rules.FindAbility(frame.Candidate) is not { Cost.Kind: CostKind.OnHit } onHit)
+        {
+            throw new InvalidOperationException($"The asked candidate \"{frame.Candidate}\" is not an onHit ability.");
+        }
+
+        var result = Contests.ResolveAttack(frame.Setup, frame.Roll);
+        if (!result.Hit)
+        {
+            throw new InvalidOperationException($"The suspended weapon attack of unit {frame.User.Value} did not hit.");
+        }
+
+        var before = s;
+        var prior = frame.Held.IsDefault ? ImmutableArray<GameEvent>.Empty : frame.Held;
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        var target = frame.Locked[frame.Index];
+        var use = new InFlight(frame.User, ability, frame.Target, frame.Locked, 0, frame.Harmful, frame.Mode, frame.AttackAbility);
+        s = s with { Pending = null, Resolution = null };
+        var plan = Replan(rules, s, use, target, frame);
+
+        var extra = default(ImmutableArray<AbilityEffect>);
+        if (take)
+        {
+            var (_, pools, paid) = Pay(rules, s, frame.User, onHit);
+            events.Add(new AbilityCostPaid(frame.User, onHit.Id, default, pools));
+            s = ChargeOpener(rules, paid, frame.User, pools);
+            extra = onHit.Effects;
+        }
+        else if (NextOnHit(rules, s, frame.User, frame.Candidate) is { } next)
+        {
+            s = Suspend(s, frame with { Candidate = next }, events, DecisionKind.OnHit, frame.User);
+            return (events.ToImmutable(), s);
+        }
+
+        s = LandWeapon(rules, s, use, target, plan, result.Crit, events, extra);
+        if (s.Ended is null)
+        {
+            s = Targets(rules, s, use, frame.Index + 1, events, before, prior);
+        }
+
+        return (events.ToImmutable(), s);
+    }
+
+    // M1-16b-2 Task 17 (owner answer 2; plan call 18): an opener's turn-pool spend made after its mark (the step-7 onHit
+    // choice) joins the charge, kept sorted by pool id with each pool once, so the striker's round-1 turn keeps it.
+    private static GameState ChargeOpener(RulesContext rules, GameState s, UnitId user, ImmutableArray<PoolSpend> pools)
+    {
+        var unit = s.FindUnit(user)!;
+        var turn = TurnPools(rules, pools);
+        if (s.Combat is not { BeforeRound1: true } || unit.Opener is not { } charge || turn.IsEmpty)
+        {
+            return s;
+        }
+
+        var merged = charge.TurnPools.ToBuilder();
+        foreach (var spend in turn)
+        {
+            int at = 0;
+            while (at < merged.Count && string.CompareOrdinal(merged[at].PoolId, spend.PoolId) < 0)
+            {
+                at++;
+            }
+
+            if (at < merged.Count && string.Equals(merged[at].PoolId, spend.PoolId, StringComparison.Ordinal))
+            {
+                merged[at] = merged[at] with { Spent = checked(merged[at].Spent + spend.Spent) };
+            }
+            else
+            {
+                merged.Insert(at, spend);
+            }
+        }
+
+        var opener = charge with { TurnPools = merged.ToImmutable() };
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Opener = opener }) };
+    }
+
+    /// <summary>
+    /// The step-7 gate (M1-16b-2 Task 17; ruling 4; plan calls 18 and 19, the owner's 2026-12-09 answers): the first
+    /// ability <paramref name="user"/> holds after <paramref name="after"/> (from the start when null) in ordinal order
+    /// whose cost is <c>onHit</c> and that it can pay (<see cref="AbilityUse.Payable"/>), when the user is a party unit
+    /// in a fight that has not ended, on its own turn or as the opener before round 1; null otherwise. A foe is never
+    /// asked (until M1-23), and off its own turn no unit is (until M1-16d).
+    /// </summary>
+    private static string? NextOnHit(RulesContext rules, GameState s, UnitId user, string? after)
+    {
+        if (s.Ended is not null || s.Combat is not { } combat || s.FindUnit(user) is not { Faction: Faction.Party } holder)
+        {
+            return null;
+        }
+
+        if (!combat.HoldsTurn(user) && !(combat.BeforeRound1 && holder.Opener is not null))
+        {
+            return null;
+        }
+
+        foreach (var id in holder.Abilities)
+        {
+            if (after is not null && string.CompareOrdinal(id, after) <= 0)
+            {
+                continue;
+            }
+
+            if (rules.FindAbility(id) is { Cost.Kind: CostKind.OnHit } ability && AbilityUse.Payable(rules, s, user, ability) == CommandError.None)
+            {
+                return id;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -217,7 +408,7 @@ internal static class Resolution
         {
             // The record has no effects and no forced movement (plan call 1), so the landing is the damage alone.
             var use = new InFlight(reactor, ability, new UnitsTarget([mover]), [mover], 0, Harmful: false);
-            s = Land(rules, s, use, mover, result.Crit, events);
+            s = Land(rules, s, use, mover, result.Crit, events, ability.Damage);
         }
 
         if (s.Ended is null)
@@ -230,9 +421,12 @@ internal static class Resolution
 
     // One use in flight: who, what, aimed where, the locked targets and the save DC captured at the lock (0 for none).
     // Harmful is carried from an earlier suspension of the use (M1-13b plan call 10): false from Use, the frame's bit
-    // from Continue.
+    // from Continue. Mode is a weapon attack's input (M1-16b-2), and PinnedAbility the roll ability a resumed weapon
+    // attack keeps (the frame's AttackAbility, M1-16b-2 Task 15): Continue's plan for the frame's target reads it, and a
+    // later target chooses afresh.
     private sealed record InFlight(
-        UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful);
+        UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful,
+        AttackMode? Mode = null, Ability? PinnedAbility = null);
 
     // The locked targets from `from` on, then AbilityResolved and the Hidden end (EndHidden); stops at a suspension or a
     // run end. `before` is the state the use's factions are judged on, `prior` the use's events raised before `events`.
@@ -321,11 +515,18 @@ internal static class Resolution
     /// <see cref="SkillScope.Hide"/> against no unit (M1-14a plan calls 3 and 5), null with no <c>resolve</c>. A Search
     /// (<see cref="SkillScope.Search"/>) has no one setup, so it is null too: resolution rolls once per hidden enemy in
     /// sight (<see cref="Searched"/>) and the preview shows no chance. Resolution and the preview (plan call 14) both
-    /// build their setups here.
+    /// build their setups here. A weapon attack is never prepared here (M1-16b-2 plan call 24): <c>WeaponAttack.Plan</c>
+    /// prepares it, so a missed call site throws.
     /// </summary>
     internal static ContestSetup? Prepare(
-        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId target, long difficulty) =>
-        ability.Resolve switch
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId target, long difficulty)
+    {
+        if (ability.WeaponAttack)
+        {
+            throw new InvalidOperationException($"\"{ability.Id}\" is a weapon attack; WeaponAttack.Plan prepares it.");
+        }
+
+        return ability.Resolve switch
         {
             AttackResolve attack => Contests.PrepareAttack(rules, s, user, target, attack.Attack),
             SaveResolve save => Contests.PrepareSave(rules, s, target, save.Save, difficulty),
@@ -335,6 +536,7 @@ internal static class Resolution
             null => null,
             _ => throw new InvalidOperationException($"Ability \"{ability.Id}\" has an unknown resolve."),
         };
+    }
 
     /// <summary>
     /// The setup of <paramref name="user"/>'s skill contest (M1-14a plan call 3), shared by resolution, the preview and
@@ -397,33 +599,91 @@ internal static class Resolution
     }
 
     /// <summary>
-    /// The cost's own bits on the user's budget, then the pool spend, separate from the cost (AB 7.1). Pure: the preview
-    /// reads the paid state the targets lock on.
+    /// <paramref name="s"/> with <paramref name="user"/>'s open Attack action closed (<see cref="TurnBudget.Closed"/>), as
+    /// an opener leaves it (M1-16b-2 lead's call 15): resolution before <see cref="Turns.MarkOpener"/>, and the preview of
+    /// a use out of combat, so both read the same paid state.
+    /// </summary>
+    internal static GameState CloseAttack(GameState s, UnitId user)
+    {
+        var unit = s.FindUnit(user)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget.Closed() }) };
+    }
+
+    /// <summary>
+    /// The cost on the user's budget, then the pool spend, separate from the cost (AB 7.1). Pure: the preview reads the
+    /// paid state the targets lock on. By cost (M1-16b-2 ruling 5, WA-38; plan call 11):
+    /// <list type="bullet">
+    /// <item><c>attack</c> with an Attack action open: one more attack (<see cref="TurnBudget.AttacksUsed"/> + 1), and
+    /// the action closes (<see cref="TurnBudget.Closed"/>) when that reaches <see cref="TurnBudget.AttacksAllowed"/>;
+    /// nothing is charged.</item>
+    /// <item><c>attack</c> with none open: an action is spent and one opens with its first attack made
+    /// (<see cref="TurnBudget.AttacksUsed"/> 1 of <c>Turns.AttacksPerAction</c>), closed at once when that is 1; the
+    /// action is charged.</item>
+    /// <item><c>action</c>: <see cref="TurnBudget.WithActionSpent"/>, which closes any open Attack action.</item>
+    /// <item><c>bonus</c>, <c>free</c>, <c>move:N</c>, <c>none</c> and <c>onHit</c> (nothing): their own bits, the Attack counters untouched.</item>
+    /// </list>
+    /// A non-null <paramref name="weaponInstance"/> (<see cref="WeaponAttack.LoadingInstance"/>: a <c>Loading</c> weapon's
+    /// launcher shot; W 9.3, plan call 12) is recorded: <see cref="TurnBudget.ActionWeapon"/> for an attack cost while the
+    /// action stays open (the close clears it), <see cref="TurnBudget.BonusWeapon"/> for a bonus cost.
+    /// The charged budget holds the cost's own bits only (plan call 11): never the Attack counters or a weapon id.
     /// </summary>
     internal static (TurnBudget Charged, ImmutableArray<PoolSpend> Pools, GameState Next) Pay(
-        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability)
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, int? weaponInstance = null)
     {
         var cost = ability.Cost;
-        var charged = cost.Kind switch
-        {
-            // M1-14a plan call 2: the attack cost is charged as one action.
-            CostKind.Action or CostKind.Attack => new TurnBudget(0, 1, false, false, false, false),
-            CostKind.Bonus => new TurnBudget(0, 0, true, false, false, false),
-            CostKind.Free => new TurnBudget(0, 0, false, false, true, false),
-            CostKind.Move => new TurnBudget(cost.Move, 0, false, false, false, false),
-            CostKind.None => default,
-            _ => throw new InvalidOperationException($"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay."),
-        };
-
         var unit = s.FindUnit(user)!;
         var b = unit.Budget;
-        var budget = b with
+        TurnBudget charged;
+        TurnBudget budget;
+        switch (cost.Kind)
         {
-            MovementUsed = checked(b.MovementUsed + charged.MovementUsed),
-            ActionsUsed = checked(b.ActionsUsed + charged.ActionsUsed),
-            BonusUsed = b.BonusUsed || charged.BonusUsed,
-            FreeUsed = b.FreeUsed || charged.FreeUsed,
-        };
+            case CostKind.Attack when b.IsAttackOpen:
+            {
+                charged = default;
+                int used = checked(b.AttacksUsed + 1);
+                budget = used >= b.AttacksAllowed
+                    ? b.Closed()
+                    : b with { AttacksUsed = used, ActionWeapon = weaponInstance ?? b.ActionWeapon };
+                break;
+            }
+
+            case CostKind.Attack:
+            {
+                charged = new TurnBudget(0, 1, false, false, false, false);
+                int allowed = Turns.AttacksPerAction(rules, s, user);
+                var opened = b with
+                {
+                    ActionsUsed = checked(b.ActionsUsed + 1), AttacksUsed = 1, AttacksAllowed = allowed, ActionWeapon = weaponInstance,
+                };
+                budget = allowed == 1 ? opened.Closed() : opened;
+                break;
+            }
+
+            case CostKind.Action:
+                charged = new TurnBudget(0, 1, false, false, false, false);
+                budget = b.WithActionSpent();
+                break;
+            case CostKind.Bonus:
+                charged = new TurnBudget(0, 0, true, false, false, false);
+                budget = b with { BonusUsed = true, BonusWeapon = weaponInstance ?? b.BonusWeapon };
+                break;
+            case CostKind.Free:
+                charged = new TurnBudget(0, 0, false, false, true, false);
+                budget = b with { FreeUsed = true };
+                break;
+            case CostKind.Move:
+                charged = new TurnBudget(cost.Move, 0, false, false, false, false);
+                budget = b with { MovementUsed = checked(b.MovementUsed + cost.Move) };
+                break;
+            case CostKind.None:
+            case CostKind.OnHit:
+                charged = default;
+                budget = b;
+                break;
+            default:
+                throw new InvalidOperationException($"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-20).");
+        }
+
         s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = budget }) };
 
         if (ability.Pool is not { } use)
@@ -452,9 +712,14 @@ internal static class Resolution
             return Searched(rules, s, use, search, events);
         }
 
+        if (ability.WeaponAttack)
+        {
+            return ResolveWeapon(rules, s, use, index, events);
+        }
+
         if (Prepare(rules, s, use.User, ability, target, use.Difficulty) is not { } setup)
         {
-            s = Land(rules, s, use, target, crit: false, events);
+            s = Land(rules, s, use, target, crit: false, events, ability.Damage);
             return s.Ended is null && s.FindUnit(target) is not null ? Hook(rules, s, use, target, events) : s;
         }
 
@@ -462,7 +727,7 @@ internal static class Resolution
         if (ability.Resolve is SaveResolve auto && Conditions.AutoFails(rules, s, target, auto.Save))
         {
             events.Add(new SaveAutoFailed(target, auto.Save));
-            return Land(rules, s, use, target, crit: false, events);
+            return Land(rules, s, use, target, crit: false, events, ability.Damage);
         }
 
         // M1-14a plan call 3: the guarded draw; out of combat no contest reaches here (RR11 6.3).
@@ -485,7 +750,7 @@ internal static class Resolution
             {
                 long? difficulty = ability.Resolve is SaveResolve ? use.Difficulty : null;
                 var frame = new AbilityFrame(use.User, ability.Id, use.Target, use.Locked, index, trigger, setup, roll, ask, difficulty, [], Harmful: false);
-                return Suspend(s, frame, events);
+                return Suspend(s, frame, events, DecisionKind.Reaction, target);
             }
 
             if (fired is not null)
@@ -497,6 +762,140 @@ internal static class Resolution
         }
 
         return Decide(rules, s, use, target, setup, roll, events);
+    }
+
+    // M1-16b-2 Task 13 (W 7.5; plan calls 20, 22 to 24): one target of a weapon attack. The plan on the paid state
+    // (before the draw), AttackDeclared, the d20 on the plan's mode, the attack-roll window on the plan's setup, then the
+    // outcome on the setup the window leaves (Struck). A window that asks suspends the attack (Task 15; plan calls 17 and
+    // 21): the frame holds the plan's pre-window setup, the mode, the held weapon instance and the roll ability, and
+    // DecideWeapon takes it up again.
+    private static GameState ResolveWeapon(
+        RulesContext rules, GameState s, InFlight use, int index, ImmutableArray<GameEvent>.Builder events)
+    {
+        var target = use.Locked[index];
+        var plan = WeaponAttack.Plan(rules, s, use.User, use.Ability, use.Mode!.Value, target);
+        events.Add(new AttackDeclared(
+            use.User, target, plan.Source.Kind, plan.Setup.Mode, false, plan.Spec.Ability, plan.Source.Item?.Id));
+
+        D20Roll roll;
+        (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
+
+        var (fired, ask, setup, after) = Reactions.Window(rules, s, target, ReactionTrigger.AttackRoll, plan.Setup, roll);
+        if (ask is not null)
+        {
+            var frame = new AbilityFrame(
+                use.User, use.Ability.Id, use.Target, use.Locked, index, ReactionTrigger.AttackRoll, plan.Setup, roll, ask, null, [],
+                Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: false);
+            return Suspend(s, frame, events, DecisionKind.Reaction, target);
+        }
+
+        if (fired is not null)
+        {
+            events.Add(new ReactionTaken(target, fired));
+        }
+
+        return Struck(rules, after, use, index, plan, setup, roll, events);
+    }
+
+    // M1-16b-2 Task 15 (plan calls 17 and 21; Review Focus 1): the window of a suspended weapon attack closed on
+    // `setup`. The plan is built again on the state after the window, pinned to the frame's roll ability (no choice is
+    // made twice); it must be made with the frame's weapon instance and fold the frame's roll mode (no M1 ward changes a
+    // fold input), or InvalidOperationException. AttackDeclared is not raised again and nothing is drawn: the outcome is
+    // the frame's roll against the window's setup (Struck).
+    private static GameState DecideWeapon(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup,
+        ImmutableArray<GameEvent>.Builder events) =>
+        Struck(rules, s, use, frame.Index, Replan(rules, s, use, target, frame), setup, frame.Roll, events);
+
+    // The plan of a suspended weapon attack built again on `s` (Continue and ContinueOnHit), pinned to the frame's roll
+    // ability; it must use the frame's weapon instance, roll mode and roll ability, or InvalidOperationException.
+    private static AttackPlan Replan(RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame)
+    {
+        var plan = WeaponAttack.Plan(rules, s, use.User, use.Ability, use.Mode!.Value, target, use.PinnedAbility);
+        if (plan.Source.Instance != frame.Weapon)
+        {
+            throw new InvalidOperationException(
+                $"The suspended weapon attack of unit {use.User.Value} was made with instance [{frame.Weapon}], not [{plan.Source.Instance}].");
+        }
+
+        if (plan.Setup.Mode != frame.Roll.Mode || plan.Spec.Ability != frame.AttackAbility)
+        {
+            throw new InvalidOperationException(
+                $"The suspended weapon attack of unit {use.User.Value} rolled {frame.AttackAbility} at {frame.Roll.Mode}; its plan now rolls {plan.Spec.Ability} at {plan.Setup.Mode}.");
+        }
+
+        return plan;
+    }
+
+    // A weapon attack's outcome (W 7.5 steps 5 to 7): the roll against the setup the window left, AttackRolled, and on a
+    // hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for the
+    // user, its frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up);
+    // otherwise LandWeapon.
+    private static GameState Struck(
+        RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup setup, D20Roll roll,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        var target = use.Locked[index];
+        var result = Contests.ResolveAttack(setup, roll);
+        events.Add(new AttackRolled(use.User, target, result));
+        if (!result.Hit)
+        {
+            return s;
+        }
+
+        if (NextOnHit(rules, s, use.User, after: null) is { } candidate)
+        {
+            var frame = new AbilityFrame(
+                use.User, use.Ability.Id, use.Target, use.Locked, index, null, setup, roll, candidate, null, [],
+                Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: false);
+            return Suspend(s, frame, events, DecisionKind.OnHit, use.User);
+        }
+
+        return LandWeapon(rules, s, use, target, plan, result.Crit, events);
+    }
+
+    /// <summary>
+    /// A weapon hit (W 7.5 steps 8 to 11; WA-51, WA-52; plan call 22): when the plan took Exploit, the attacker's
+    /// <see cref="Unit.LastUsed"/> entry <see cref="TurnKeys.Exploit"/> is set to <see cref="GameState.TurnId"/> (only the
+    /// attacker's unit is rebuilt), before the damage is rolled; then <see cref="Land"/> with the plan's parts (the damage,
+    /// the record's forced movement and its effects); then <see cref="ExploitApplied"/> when the hit took Exploit and the run
+    /// has not ended, even if the target died. <paramref name="extraEffects"/>, when given (a taken step-7 <c>onHit</c>
+    /// ability's, M1-16b-2 Task 17), land after the record's effects with the same damage event (W 7.5 step 11).
+    /// </summary>
+    private static GameState LandWeapon(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, bool crit,
+        ImmutableArray<GameEvent>.Builder events, ImmutableArray<AbilityEffect> extraEffects = default)
+    {
+        if (plan.ExploitDice > 0)
+        {
+            s = MarkUsed(s, use.User, TurnKeys.Exploit);
+        }
+
+        s = Land(rules, s, use, target, crit, events, plan.Parts, extraEffects);
+        if (plan.ExploitDice > 0 && s.Ended is null)
+        {
+            events.Add(new ExploitApplied(use.User, plan.ExploitDice, plan.Source.Die.Sides, false));
+        }
+
+        return s;
+    }
+
+    // WA-51: the unit's last-used entry for key set to the current turn id, the entries kept key-sorted, each key once.
+    private static GameState MarkUsed(GameState s, UnitId user, string key)
+    {
+        var unit = s.FindUnit(user)!;
+        var used = new TurnKeyUse(key, s.TurnId);
+        var entries = unit.LastUsed;
+        int at = 0;
+        while (at < entries.Length && string.CompareOrdinal(entries[at].Key, key) < 0)
+        {
+            at++;
+        }
+
+        entries = at < entries.Length && string.Equals(entries[at].Key, key, StringComparison.Ordinal)
+            ? entries.SetItem(at, used)
+            : entries.Insert(at, used);
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { LastUsed = entries }) };
     }
 
     // M1-14a plan call 5 (owner ruling 7): a Search walks s.Units in id order, and for each living unit of another
@@ -547,12 +946,14 @@ internal static class Resolution
         return s;
     }
 
-    // The use held on an "ask me" candidate (plan call 12): the frame, and a reaction decision for the reactor.
-    private static GameState Suspend(GameState s, AbilityFrame frame, ImmutableArray<GameEvent>.Builder events)
+    // The use held (plan call 12): the frame, and a decision of `kind` for `decider`, on its square, options
+    // [0 = decline, 1 = take]: a reaction decision for the asked reactor (the frame's locked unit at its index), or an
+    // on-hit decision for the user (M1-16b-2 Task 17; WA-52).
+    private static GameState Suspend(
+        GameState s, AbilityFrame frame, ImmutableArray<GameEvent>.Builder events, DecisionKind kind, UnitId decider)
     {
-        var reactor = s.FindUnit(frame.Locked[frame.Index])!;
-        var decision = new PendingDecision(
-            new DecisionId(s.NextDecisionId), reactor.Id, DecisionKind.Reaction, [Decline, Take], reactor.Pos);
+        var unit = s.FindUnit(decider)!;
+        var decision = new PendingDecision(new DecisionId(s.NextDecisionId), unit.Id, kind, [Decline, Take], unit.Pos);
         events.Add(new DecisionRequested(decision));
         return s with { Pending = decision, Resolution = frame, NextDecisionId = checked(s.NextDecisionId + 1) };
     }
@@ -568,7 +969,7 @@ internal static class Resolution
             {
                 var result = Contests.ResolveAttack(setup, roll);
                 events.Add(new AttackRolled(use.User, target, result));
-                return result.Hit ? Land(rules, s, use, target, result.Crit, events) : s;
+                return result.Hit ? Land(rules, s, use, target, result.Crit, events, use.Ability.Damage) : s;
             }
 
             case SaveResolve:
@@ -578,7 +979,7 @@ internal static class Resolution
                 // rulings record 1.3, 1.5).
                 var result = Contests.ResolveCheck(setup, roll);
                 events.Add(new SaveRolled(target, result));
-                return result.Success ? Saved(rules, s, use, target, events) : Land(rules, s, use, target, crit: false, events);
+                return result.Success ? Saved(rules, s, use, target, events) : Land(rules, s, use, target, crit: false, events, use.Ability.Damage);
             }
 
             case SkillResolve skill:
@@ -590,7 +991,7 @@ internal static class Resolution
                 UnitId? against = skill.Scope == SkillScope.Hide ? null : target;
                 events.Add(new SkillContested(
                     use.User, against, skill.Scope, skill.Skill, skill.Defence, roll.Kept, result.Total, result.Target, roll.Mode, result.Success));
-                return result.Success ? Land(rules, s, use, target, crit: false, events) : s;
+                return result.Success ? Land(rules, s, use, target, crit: false, events, use.Ability.Damage) : s;
             }
 
             default:
@@ -667,15 +1068,17 @@ internal static class Resolution
             ? null
             : ForcedMovement.Plan(rules, s, user, holder.Pos, target, ability.ForcedMovement);
 
-    // The damage (a crit doubling the dice), then the forced movement (M1-13b plan call 8), then the ability's effects on
-    // a target that still stands.
+    // The damage of parts (the record's own, or a weapon plan's; a crit doubling the dice), then the forced movement
+    // (M1-13b plan call 8), then the ability's effects on a target that still stands, then extraEffects (a taken onHit
+    // ability's, M1-16b-2 Task 17) with the same damage event.
     private static GameState Land(
-        RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events)
+        RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events,
+        ImmutableArray<DamagePart> parts, ImmutableArray<AbilityEffect> extraEffects = default)
     {
         var ability = use.Ability;
-        if (!ability.Damage.IsDefaultOrEmpty)
+        if (!parts.IsDefaultOrEmpty)
         {
-            var (damage, rolled) = Damage.Roll(s, ability.Damage, crit);
+            var (damage, rolled) = Damage.Roll(s, parts, crit);
             events.Add(new DamageRolled(target, damage));
             var (harm, next) = Harm.Deal(rules, rolled, target, damage);
             events.AddRange(harm.Events);
@@ -699,8 +1102,24 @@ internal static class Resolution
         }
 
         var source = new EffectSource(use.User);
-        var damageEvent = new DamageEvent(TransformUsed: false);
-        foreach (var effect in ability.Effects.IsDefault ? [] : ability.Effects)
+        var mark = new DamageEvent(TransformUsed: false);
+        (s, mark) = ApplyEffects(rules, s, use, target, ability.Effects, source, mark, events);
+        if (!extraEffects.IsDefault && s.Ended is null && s.FindUnit(target) is not null)
+        {
+            (s, _) = ApplyEffects(rules, s, use, target, extraEffects, source, mark, events);
+        }
+
+        return s;
+    }
+
+    // Effects on the target, from `source`: a plain effect is applied (EffectApplied); a condition goes through the CO 9.2
+    // pipeline with the damage event `mark`, passed from one application to the next and returned (plan call 9: one
+    // damage event per use and target). Stops when the run ends or the target is gone.
+    private static (GameState Next, DamageEvent Mark) ApplyEffects(
+        RulesContext rules, GameState s, InFlight use, UnitId target, ImmutableArray<AbilityEffect> effects, EffectSource source,
+        DamageEvent mark, ImmutableArray<GameEvent>.Builder events)
+    {
+        foreach (var effect in effects.IsDefault ? [] : effects)
         {
             string effectId = effect.Id;
             if (rules.FindCondition(effectId) is null)
@@ -718,17 +1137,17 @@ internal static class Resolution
                 new ConditionApplication(
                     effectId, target, source, ConditionEntry.AbilityUse,
                     Value: effect.Value, Worsen: effect.Worsen, Duration: effect.Duration,
-                    RecordedDifficulty: RecordedDifficulty(rules, s, use), DamageEvent: damageEvent));
+                    RecordedDifficulty: RecordedDifficulty(rules, s, use), DamageEvent: mark));
             events.AddRange(applied);
             s = next;
-            damageEvent = new DamageEvent(outcome.TransformUsed);
+            mark = new DamageEvent(outcome.TransformUsed);
             if (s.Ended is not null || s.FindUnit(target) is null)
             {
-                return s;
+                return (s, mark);
             }
         }
 
-        return s;
+        return (s, mark);
     }
 
     // A passed save (plan call 9): each condition among the effects enters the pipeline with its contest lost, so it is

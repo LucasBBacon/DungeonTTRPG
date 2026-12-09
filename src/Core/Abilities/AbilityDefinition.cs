@@ -30,7 +30,7 @@ public enum AbilityKind
     Reaction,
 }
 
-/// <summary>The cost forms of AB 7.1. M1 content accepts <see cref="Action"/>, <see cref="Attack"/>, <see cref="Bonus"/>, <see cref="Free"/>, <see cref="Move"/>, <see cref="None"/> and <see cref="Reaction"/>.</summary>
+/// <summary>The cost forms of AB 7.1. M1 content accepts <see cref="Action"/>, <see cref="Attack"/>, <see cref="Bonus"/>, <see cref="Free"/>, <see cref="Move"/>, <see cref="None"/>, <see cref="OnHit"/> and <see cref="Reaction"/>.</summary>
 public enum CostKind
 {
     /// <summary>The action.</summary>
@@ -43,8 +43,10 @@ public enum CostKind
     Reaction,
 
     /// <summary>
-    /// The attack cost: "Replaces one attack of the Attack action" (AB 7.1). In M1 a unit has one attack per Attack
-    /// action, so it is paid exactly as <see cref="Action"/> (M1-14a plan call 2); an attacks-per-action counter is M1-16b's.
+    /// The attack cost: "Replaces one attack of the Attack action" (AB 7.1). The open Attack action is built here
+    /// (M1-16b-2 ruling 5, WA-38, WA-55): a use with no Attack action open spends an action and opens one with
+    /// <c>Turns.AttacksPerAction</c> attacks, its first made; a use while one is open makes the next attack at no further
+    /// cost; another action closes it. At the default one attack per action it is paid exactly as <see cref="Action"/>.
     /// </summary>
     Attack,
 
@@ -54,7 +56,7 @@ public enum CostKind
     /// <summary>The free interaction.</summary>
     Free,
 
-    /// <summary>On a hit; reserved to M1-16b.</summary>
+    /// <summary>Spent after a hit is known and before damage; a pending decision on the user's own turn (M1-16b ruling 4). Never used by command.</summary>
     OnHit,
 
     /// <summary><c>onEvent:&lt;id&gt;</c>; reserved to M1-20.</summary>
@@ -337,7 +339,11 @@ public sealed record AbilityEffect(string Id, int? Value, ImmutableArray<Duratio
 /// is derived, never stored). <see cref="Target"/> is required unless <see cref="Kind"/> is
 /// <see cref="AbilityKind.Reaction"/>, and null for one; <see cref="Reaction"/> is set exactly for a reaction.
 /// <see cref="Hook"/> is the engine step the ability runs (never beside a resolve), and <see cref="CombatOnly"/> refuses
-/// a use out of combat that opens no fight (M1-14a plan call 2).
+/// a use out of combat that opens no fight (M1-14a plan call 2). <see cref="WeaponAttack"/> (M1-16b-2 plan call 6; lead's
+/// call 1) marks an attack whose roll, range and leading damage come from the wielded weapon, built per use by
+/// <c>WeaponAttack</c>: its target is one unit with no range, it has no resolve and no hook, and its stored damage and
+/// effects follow the derived parts. <see cref="DeclaredAbility"/> (JSON <c>ability</c>) pins its roll to Strength or
+/// Dexterity; null lets the user's better ability be chosen (W 6.2).
 /// </summary>
 public sealed record AbilityDefinition(
     string File,
@@ -352,7 +358,9 @@ public sealed record AbilityDefinition(
     ReactionSpec? Reaction,
     ImmutableArray<ForcedPart> ForcedMovement = default,
     ActionHook Hook = ActionHook.None,
-    bool CombatOnly = false) : ContentRecord(File, Id)
+    bool CombatOnly = false,
+    bool WeaponAttack = false,
+    Ability? DeclaredAbility = null) : ContentRecord(File, Id)
 {
     private readonly ImmutableArray<ForcedPart> _forcedMovement = ForcedMovement.IsDefault ? [] : ForcedMovement;
 
@@ -366,7 +374,7 @@ public sealed record AbilityDefinition(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(12);
+        w.BeginRecord(14);
         w.String(0, Id);
         w.Enum(1, Kind);
         w.Record(2, Cost);
@@ -379,6 +387,8 @@ public sealed record AbilityDefinition(
         w.List(9, ForcedMovement, (iw, p) => iw.Record(0, p));
         w.Enum(10, Hook);
         w.Bool(11, CombatOnly);
+        w.Bool(12, WeaponAttack);
+        w.OptionalString(13, DeclaredAbility?.ToString());
         w.EndRecord();
     }
 

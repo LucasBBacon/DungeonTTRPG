@@ -4,6 +4,7 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 using Dungeon.Sim.Tools;
 using Xunit;
@@ -478,6 +479,23 @@ public class UseAbilityTests
     }
 
     [Fact]
+    public void A_mode_on_a_non_weapon_ability_is_InvalidOption()
+    {
+        var s = Fight();
+        var target = Units(Two);
+
+        Assert.Equal(CommandError.InvalidOption, AbilityUse.CheckTarget(Rules, s, Hero, Strike, target, AttackMode.Throw));
+        Assert.Equal(CommandError.InvalidOption, AbilityUse.Preview(Rules, s, Hero, Strike, target, AttackMode.Throw).Error);
+        AssertRefused(s, new UseAbilityCommand(Hero, Strike, target, AttackMode.Throw), CommandError.InvalidOption);
+        Assert.NotEqual(CommandError.InvalidOption, AbilityUse.CheckTarget(Rules, s, Hero, Strike, target));
+    }
+
+    [Fact]
+    public void An_undefined_mode_throws() =>
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => AbilityUse.CheckTarget(Rules, Fight(), Hero, Strike, Units(Two), (AttackMode)99));
+
+    [Fact]
     public void The_use_log_tag_has_its_fields()
     {
         var json = new CommandLog(7, [Use(Hero, Strike, Units(Two, Three)), Use(Hero, SaveBurst, new PointTarget(new GridPos(2, 3))), Use(Hero, SaveLine, new AimTarget(Direction.NE))]).Save();
@@ -500,7 +518,7 @@ public class UseAbilityTests
     [InlineData("{\"type\":\"answer\",\"decision\":1,\"option\":0,\"point\":{\"x\":1,\"y\":1}}")]
     [InlineData("{\"type\":\"endTurn\",\"unit\":1,\"ability\":\"test.strike\"}")]
     public void Each_log_tag_rejects_foreign_fields(string command) =>
-        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load("{\"version\":15,\"seed\":7,\"commands\":[" + command + "]}"));
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load("{\"version\":16,\"seed\":7,\"commands\":[" + command + "]}"));
 
     private static void AssertSameRoll(DamageRoll expected, DamageRolled actual, UnitId target)
     {
@@ -523,7 +541,7 @@ public class UseAbilityTests
         public bool Equals(Command? x, Command? y) => (x, y) switch
         {
             (UseAbilityCommand a, UseAbilityCommand b) =>
-                a.User == b.User && a.AbilityId == b.AbilityId && (a.Target, b.Target) switch
+                a.User == b.User && a.AbilityId == b.AbilityId && a.Mode == b.Mode && (a.Target, b.Target) switch
                 {
                     (UnitsTarget p, UnitsTarget q) => p.Units.SequenceEqual(q.Units),
                     var (p, q) => object.Equals(p, q),

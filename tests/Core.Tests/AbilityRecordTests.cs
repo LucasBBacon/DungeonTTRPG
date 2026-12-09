@@ -148,7 +148,6 @@ public class AbilityRecordTests
     // --- Reserved and refused ---
 
     [Theory]
-    [InlineData("onHit", "M1-16b")]
     [InlineData("onEvent:ally.fell", "M1-20")]
     public void A_reserved_cost_is_refused_naming_its_step(string token, string step)
     {
@@ -418,7 +417,7 @@ public class AbilityRecordTests
         { "passive", Built with { Kind = AbilityKind.Passive }, "kind" },
         { "undefined kind", Built with { Kind = (AbilityKind)99 }, "kind" },
         { "attack cost with a move count", Built with { Cost = new AbilityCost(CostKind.Attack, 1) }, "cost" },
-        { "onHit cost", Built with { Cost = new AbilityCost(CostKind.OnHit) }, "cost" },
+        { "onHit cost with a target", Built with { Cost = new AbilityCost(CostKind.OnHit) }, "target" },
         { "onEvent cost", Built with { Cost = new AbilityCost(CostKind.OnEvent, 0, "ally.fell") }, "cost" },
         { "move:0", Built with { Cost = new AbilityCost(CostKind.Move, 0) }, "cost" },
         { "action with a move count", Built with { Cost = new AbilityCost(CostKind.Action, 2) }, "cost" },
@@ -450,7 +449,85 @@ public class AbilityRecordTests
         { "default damage", Built with { Damage = default }, "damage" },
         { "default effects", Built with { Effects = default }, "effects" },
         { "dice without sides", Built with { Damage = [new DamagePart(DamageType.Fire, 1, 0, 0)] }, "damage[0].dice" },
+
+        // The weaponAttack shape (M1-16b-2 Task 7; plan call 6, lead's call 1), rules 1 to 8 in order. The derived-part
+        // bound needs the weapons, so it has its own test below (final review RC-1).
+        { "ability without weaponAttack", Built with { DeclaredAbility = Ability.Strength }, "ability" },
+        { "a presence weapon attack", BuiltWeapon with { DeclaredAbility = Ability.Presence }, "ability" },
+        { "a weapon attack with a resolve", BuiltWeapon with { Resolve = new AttackResolve(new AttackSpec(Ability.Strength, true)) }, "resolve" },
+        { "a burst weapon attack", BuiltWeapon with { Target = new TargetSpec(TargetShape.Burst, 0, 0, 1, false) }, "target.shape" },
+        { "a weapon attack on two targets", BuiltWeapon with { Target = new TargetSpec(TargetShape.Single, 0, 2, 0, false) }, "target.count" },
+        { "a weapon attack with a range", BuiltWeapon with { Target = new TargetSpec(TargetShape.Single, 1, 1, 0, false) }, "target.range" },
+        { "a weapon attack with a hook", BuiltWeapon with { Hook = ActionHook.Dash }, "hook" },
+        { "a free weapon attack", BuiltWeapon with { Cost = new AbilityCost(CostKind.Free) }, "cost" },
     };
+
+    private static readonly AbilityDefinition BuiltWeapon = Built with
+    {
+        Cost = new AbilityCost(CostKind.Attack),
+        Target = new TargetSpec(TargetShape.Single, 0, 1, 0, false),
+        WeaponAttack = true,
+    };
+
+    // The repository content: its weapons, families and tuning give the derived parts the stored damage follows.
+    private static readonly ContentSet Repository = ItemFixtures.Repository();
+
+    private static ImmutableArray<DamagePart> FireCopies(int k) =>
+        [.. Enumerable.Repeat(new DamagePart(DamageType.Fire, 20, 100, 9999), k)];
+
+    private static bool LoadsBehindTheWeapons(ImmutableArray<DamagePart> damage)
+    {
+        try
+        {
+            RulesContext.Create(Repository, abilities: [BuiltWeapon with { Damage = damage }]);
+            return true;
+        }
+        catch (ContentLoadException)
+        {
+            return false;
+        }
+    }
+
+    // The smallest k for which k copies pass the per-list bound alone but are refused behind the repository's derived
+    // parts; 0 for none.
+    private static int BoundBreakingCopies()
+    {
+        for (int k = 1; k <= 16; k++)
+        {
+            var copies = FireCopies(k);
+            if (AbilityUse.CheckPreviewable(copies) is null && !LoadsBehindTheWeapons(copies))
+            {
+                return k;
+            }
+        }
+
+        return 0;
+    }
+
+    [Fact]
+    public void The_derived_bound_row_uses_five_fire_copies()
+    {
+        // Final review RC-1: the worst derived pair over the repository is a 2d6 part 0 at flat -9999 (6^2 · 6^4) with a
+        // 1-die d6 Exploit (6 · 4), so each copy (L = 4 for m and 2m: 16) and its flat-9999 A term leave room for 4
+        // copies; 5 fail. The old stand-ins, [20d12 + 9999, 20d12], allowed 7.
+        int k = BoundBreakingCopies();
+        Assert.Equal(5, k);
+        Assert.Null(AbilityUse.CheckPreviewable(FireCopies(k)));
+        Assert.True(LoadsBehindTheWeapons(FireCopies(k - 1)));
+
+        var ex = Assert.Throws<ContentLoadException>(
+            () => RulesContext.Create(Repository, abilities: [BuiltWeapon with { Damage = FireCopies(k) }]));
+        Assert.Equal("code", ex.File);
+        Assert.Equal("$.abilities[test.built].damage", ex.Field);
+    }
+
+    [Fact]
+    public void A_code_built_weapon_attack_is_accepted()
+    {
+        Assert.NotNull(RulesContext.Create(Load(), abilities: [BuiltWeapon]));
+        Assert.NotNull(RulesContext.Create(Load(), abilities: [BuiltWeapon with { DeclaredAbility = Ability.Dexterity, Cost = new AbilityCost(CostKind.Bonus) }]));
+        Assert.NotNull(RulesContext.Create(Repository, abilities: [BuiltWeapon with { Damage = FireCopies(BoundBreakingCopies() - 1) }]));
+    }
 
     private sealed record ForeignResolve : ResolveSpec
     {

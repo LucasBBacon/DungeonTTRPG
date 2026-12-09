@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Items;
 using Xunit;
 
@@ -13,7 +14,7 @@ public class CommandLogTests
     private static readonly UnitId Hero = new(1);
     private static readonly UnitId Ally = new(2);
 
-    private static string Log(string command) => "{\"version\":15,\"seed\":7,\"commands\":[" + command + "]}";
+    private static string Log(string command) => "{\"version\":16,\"seed\":7,\"commands\":[" + command + "]}";
 
     [Fact]
     public void A_moveItem_command_round_trips()
@@ -108,6 +109,7 @@ public class CommandLogTests
     [InlineData("\"drag\":true")]
     [InlineData("\"self\":true")]
     [InlineData("\"skill\":\"Athletics\"")]
+    [InlineData("\"attackMode\":\"throw\"")]
     public void Another_commands_fields_on_moveItem_are_refused(string field)
     {
         // The line itself loads without the field.
@@ -116,6 +118,70 @@ public class CommandLogTests
         Assert.Throws<SnapshotFormatException>(
             () => CommandLog.Load(Log("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1," + field + "}")));
     }
+
+    [Theory]
+    [InlineData(AttackMode.Melee, "melee")]
+    [InlineData(AttackMode.Throw, "throw")]
+    [InlineData(AttackMode.Improvised, "improvised")]
+    [InlineData(AttackMode.Unarmed, "unarmed")]
+    public void An_attack_mode_round_trips_through_the_log(AttackMode mode, string name)
+    {
+        var command = new UseAbilityCommand(Hero, "act.attack", new UnitsTarget([Ally]), mode);
+        string json = new CommandLog(7, [command]).Save();
+
+        Assert.Contains("{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"act.attack\",\"targets\":[2],\"attackMode\":\"" + name + "\"}", json);
+        var loaded = CommandLog.Load(json);
+        var back = Assert.IsType<UseAbilityCommand>(Assert.Single(loaded.Commands));
+        Assert.Equal(mode, back.Mode);
+        Assert.Equal(Ally, Assert.Single(Assert.IsType<UnitsTarget>(back.Target).Units));
+        Assert.Equal(json, loaded.Save());
+    }
+
+    [Fact]
+    public void A_plain_use_line_is_unchanged()
+    {
+        string json = new CommandLog(7, [new UseAbilityCommand(Hero, "act.attack", new UnitsTarget([Ally]))]).Save();
+
+        Assert.Contains("{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"act.attack\",\"targets\":[2]}", json);
+        Assert.DoesNotContain("attackMode", json);
+        Assert.Null(Assert.IsType<UseAbilityCommand>(Assert.Single(CommandLog.Load(json).Commands)).Mode);
+    }
+
+    [Theory]
+    [InlineData("\"Throw\"")]
+    [InlineData("\"0\"")]
+    [InlineData("0")]
+    [InlineData("\"reach\"")]
+    [InlineData("\"launcher\"")]
+    [InlineData("\"\"")]
+    public void A_bad_attack_mode_is_refused(string value) =>
+        Assert.Throws<SnapshotFormatException>(
+            () => CommandLog.Load(Log("{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"act.attack\",\"targets\":[2],\"attackMode\":" + value + "}")));
+
+    [Theory]
+    [InlineData("{\"type\":\"move\",\"unit\":1,\"dir\":\"E\"")]
+    [InlineData("{\"type\":\"answer\",\"decision\":1,\"option\":0")]
+    [InlineData("{\"type\":\"endTurn\",\"unit\":1")]
+    [InlineData("{\"type\":\"stand\",\"unit\":1")]
+    [InlineData("{\"type\":\"release\",\"unit\":1")]
+    [InlineData("{\"type\":\"escape\",\"unit\":1,\"skill\":\"Athletics\"")]
+    [InlineData("{\"type\":\"setReactionPolicy\",\"unit\":1,\"ability\":\"a.x\",\"mode\":\"Always\"")]
+    [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1")]
+    [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1")]
+    [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1")]
+    public void Attack_mode_on_another_command_is_refused(string open)
+    {
+        // The line itself loads without the field.
+        CommandLog.Load(Log(open + "}"));
+
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(open + ",\"attackMode\":\"throw\"}")));
+    }
+
+    [Fact]
+    public void An_undefined_mode_refuses_to_save() =>
+        Assert.Throws<InvalidOperationException>(
+            () => new CommandLog(7, [new UseAbilityCommand(Hero, "act.attack", new UnitsTarget([Ally]), (AttackMode)99)]).Save());
 
     [Fact]
     public void A_moveItem_replays_to_the_same_digest()
@@ -182,6 +248,7 @@ public class CommandLogTests
     [InlineData("\"drag\":true")]
     [InlineData("\"self\":true")]
     [InlineData("\"skill\":\"Athletics\"")]
+    [InlineData("\"attackMode\":\"throw\"")]
     public void Another_commands_fields_on_swapWeaponSets_are_refused(string field)
     {
         // The line itself loads without the field.

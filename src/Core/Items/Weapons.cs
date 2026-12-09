@@ -9,8 +9,8 @@ namespace Dungeon.Core.Items;
 /// <summary>
 /// The weapon queries (M1-16a plan call 7; W 20.1, W 20.3), which 16b–16d read. All are pure and derived: the attack
 /// ability, the versatile dice, the Strained warning and verb availability are never stored on an item instance (W 20.3).
-/// Training and the Strength threshold are read from the family, never the item (W 20.1, W 10.1). No combat code reads
-/// these in 16a or 16b-1.
+/// Training and the Strength threshold are read from the family, never the item (W 20.1, W 10.1). The weapon-attack
+/// builder reads them from M1-16b-2 (<c>WeaponAttack</c>: the source, the ability choice, Strained).
 /// </summary>
 public static class Weapons
 {
@@ -19,6 +19,12 @@ public static class Weapons
     /// row in <c>naming/greyed_reasons.json</c> and no <see cref="CommandError"/> member (M1-15b ruling 7).
     /// </summary>
     public const string StrainedReason = "StrengthThreshold";
+
+    /// <summary>
+    /// The greyed-reason id of the untrained-weapon warning (WA-13). Like <see cref="StrainedReason"/> it is a warning,
+    /// never a refusal: it has a greyed row and no <see cref="CommandError"/> member.
+    /// </summary>
+    public const string UntrainedReason = "UntrainedWeapon";
 
     /// <summary>The unarmed strike (W 13): <see cref="Base"/> + Strength, of <see cref="Type"/>, at <see cref="Reach"/>.</summary>
     public sealed record UnarmedStrike(int Base, DamageType Type, int Reach);
@@ -63,7 +69,8 @@ public static class Weapons
     /// needs a thrown range and is Strength or Dexterity for a light weapon, else Strength. <see cref="AttackMode.Melee"/> is
     /// Dexterity for a launcher (<c>range</c> set; W 21.1 rule 5 ties it to the <c>launcher</c> tag), Strength or Dexterity for
     /// a light or finesse weapon, else Strength. Throws <see cref="ArgumentException"/> for any other mode with no weapon, a
-    /// non-weapon, or a throw with no thrown range. No combat code reads this until M1-16b-2.
+    /// non-weapon, or a throw with no thrown range. <c>WeaponAttack.Plan</c> reads it for the ability choice (M1-16b-2; an
+    /// improvised blow or the haft strike asks with <see cref="AttackMode.Improvised"/>).
     /// </summary>
     public static ImmutableArray<Ability> AttackAbilities(ItemDefinition? weapon, AttackMode mode)
     {
