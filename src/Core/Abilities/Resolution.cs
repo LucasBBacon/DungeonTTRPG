@@ -67,7 +67,8 @@ internal static class Resolution
     /// For an <paramref name="opener"/> (plan calls 6 and 8; M1-10 rulings record 5, step 8), <paramref name="s"/> is the
     /// fight held before round 1, and once the cost is paid the user is marked (<see cref="Turns.MarkOpener"/>) with what
     /// was paid: <see cref="OpenerCharge.Charged"/> is the cost's own bits, and <see cref="OpenerCharge.TurnPools"/> the
-    /// spend if its pool is a <see cref="RefillTag.Turn"/> pool. The mark adds no event.
+    /// spend if its pool is a <see cref="RefillTag.Turn"/> pool. The mark adds no event. An Attack action the opener
+    /// opened is closed first (<see cref="CloseAttack"/>; M1-16b-2 lead's call 15): the opener spends the whole action.
     /// </para>
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) Use(
@@ -79,7 +80,7 @@ internal static class Resolution
 
         var (charged, pools, paid) = Pay(rules, s, user, ability);
         events.Add(new AbilityCostPaid(user, ability.Id, charged, pools));
-        s = opener ? Turns.MarkOpener(paid, user, new OpenerCharge(charged, TurnPools(rules, pools))) : paid;
+        s = opener ? Turns.MarkOpener(CloseAttack(paid, user), user, new OpenerCharge(charged, TurnPools(rules, pools))) : paid;
 
         var locked = AbilityUse.Affected(rules, s, user, ability, target).Units;
         long difficulty = Difficulty(rules, s, user, ability);
@@ -397,33 +398,82 @@ internal static class Resolution
     }
 
     /// <summary>
-    /// The cost's own bits on the user's budget, then the pool spend, separate from the cost (AB 7.1). Pure: the preview
-    /// reads the paid state the targets lock on.
+    /// <paramref name="s"/> with <paramref name="user"/>'s open Attack action closed (<see cref="TurnBudget.Closed"/>), as
+    /// an opener leaves it (M1-16b-2 lead's call 15): resolution before <see cref="Turns.MarkOpener"/>, and the preview of
+    /// a use out of combat, so both read the same paid state.
+    /// </summary>
+    internal static GameState CloseAttack(GameState s, UnitId user)
+    {
+        var unit = s.FindUnit(user)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget.Closed() }) };
+    }
+
+    /// <summary>
+    /// The cost on the user's budget, then the pool spend, separate from the cost (AB 7.1). Pure: the preview reads the
+    /// paid state the targets lock on. By cost (M1-16b-2 ruling 5, WA-38; plan call 11):
+    /// <list type="bullet">
+    /// <item><c>attack</c> with an Attack action open: one more attack (<see cref="TurnBudget.AttacksUsed"/> + 1), and
+    /// the action closes (<see cref="TurnBudget.Closed"/>) when that reaches <see cref="TurnBudget.AttacksAllowed"/>;
+    /// nothing is charged.</item>
+    /// <item><c>attack</c> with none open: an action is spent and one opens with its first attack made
+    /// (<see cref="TurnBudget.AttacksUsed"/> 1 of <c>Turns.AttacksPerAction</c>), closed at once when that is 1; the
+    /// action is charged.</item>
+    /// <item><c>action</c>: <see cref="TurnBudget.WithActionSpent"/>, which closes any open Attack action.</item>
+    /// <item><c>bonus</c>, <c>free</c>, <c>move:N</c> and <c>none</c>: their own bits, the Attack counters untouched.</item>
+    /// </list>
+    /// The charged budget holds the cost's own bits only (plan call 11): never the Attack counters or a weapon id.
     /// </summary>
     internal static (TurnBudget Charged, ImmutableArray<PoolSpend> Pools, GameState Next) Pay(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability)
     {
         var cost = ability.Cost;
-        var charged = cost.Kind switch
-        {
-            // M1-14a plan call 2: the attack cost is charged as one action.
-            CostKind.Action or CostKind.Attack => new TurnBudget(0, 1, false, false, false, false),
-            CostKind.Bonus => new TurnBudget(0, 0, true, false, false, false),
-            CostKind.Free => new TurnBudget(0, 0, false, false, true, false),
-            CostKind.Move => new TurnBudget(cost.Move, 0, false, false, false, false),
-            CostKind.None => default,
-            _ => throw new InvalidOperationException($"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay."),
-        };
-
         var unit = s.FindUnit(user)!;
         var b = unit.Budget;
-        var budget = b with
+        TurnBudget charged;
+        TurnBudget budget;
+        switch (cost.Kind)
         {
-            MovementUsed = checked(b.MovementUsed + charged.MovementUsed),
-            ActionsUsed = checked(b.ActionsUsed + charged.ActionsUsed),
-            BonusUsed = b.BonusUsed || charged.BonusUsed,
-            FreeUsed = b.FreeUsed || charged.FreeUsed,
-        };
+            case CostKind.Attack when b.IsAttackOpen:
+            {
+                charged = default;
+                int used = checked(b.AttacksUsed + 1);
+                budget = used >= b.AttacksAllowed ? b.Closed() : b with { AttacksUsed = used };
+                break;
+            }
+
+            case CostKind.Attack:
+            {
+                charged = new TurnBudget(0, 1, false, false, false, false);
+                int allowed = Turns.AttacksPerAction(rules, s, user);
+                var opened = b with { ActionsUsed = checked(b.ActionsUsed + 1), AttacksUsed = 1, AttacksAllowed = allowed };
+                budget = allowed == 1 ? opened.Closed() : opened;
+                break;
+            }
+
+            case CostKind.Action:
+                charged = new TurnBudget(0, 1, false, false, false, false);
+                budget = b.WithActionSpent();
+                break;
+            case CostKind.Bonus:
+                charged = new TurnBudget(0, 0, true, false, false, false);
+                budget = b with { BonusUsed = true };
+                break;
+            case CostKind.Free:
+                charged = new TurnBudget(0, 0, false, false, true, false);
+                budget = b with { FreeUsed = true };
+                break;
+            case CostKind.Move:
+                charged = new TurnBudget(cost.Move, 0, false, false, false, false);
+                budget = b with { MovementUsed = checked(b.MovementUsed + cost.Move) };
+                break;
+            case CostKind.None:
+                charged = default;
+                budget = b;
+                break;
+            default:
+                throw new InvalidOperationException($"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay.");
+        }
+
         s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = budget }) };
 
         if (ability.Pool is not { } use)

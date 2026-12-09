@@ -43,8 +43,10 @@ public enum CostKind
     Reaction,
 
     /// <summary>
-    /// The attack cost: "Replaces one attack of the Attack action" (AB 7.1). In M1 a unit has one attack per Attack
-    /// action, so it is paid exactly as <see cref="Action"/> (M1-14a plan call 2); an attacks-per-action counter is M1-16b's.
+    /// The attack cost: "Replaces one attack of the Attack action" (AB 7.1). The open Attack action is built here
+    /// (M1-16b-2 ruling 5, WA-38, WA-55): a use with no Attack action open spends an action and opens one with
+    /// <c>Turns.AttacksPerAction</c> attacks, its first made; a use while one is open makes the next attack at no further
+    /// cost; another action closes it. At the default one attack per action it is paid exactly as <see cref="Action"/>.
     /// </summary>
     Attack,
 

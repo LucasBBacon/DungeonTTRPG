@@ -18,9 +18,6 @@ namespace Dungeon.Core.AbilityModel;
 /// </summary>
 public static partial class AbilityUse
 {
-    // AB 14.2: one action a turn. Stand's action route reads it too (M1-13b plan call 4).
-    internal const int ActionsPerTurn = 1;
-
     /// <summary>
     /// The squares and units <paramref name="ability"/> used by <paramref name="user"/> on <paramref name="target"/>
     /// covers and affects, on <paramref name="s"/> as given (no view is taken). For a single-target ability: no squares,
@@ -269,16 +266,20 @@ public static partial class AbilityUse
             return denied;
         }
 
-        // M1-14a plan call 2: the attack cost is paid exactly as the action (one attack per Attack action in M1).
+        // Ruling 5, WA-38 (M1-16b-2): an attack-cost use continues an open Attack action at no further cost, or opens one
+        // with an action, as an action-cost use spends one; the actions a turn are Turns.ActionsPerTurn. The denial above
+        // runs first, so oneOf refuses a continuing attack after a bonus action (B9).
         var error = cost.Kind switch
         {
-            CostKind.Action or CostKind.Attack => budget.ActionsUsed >= ActionsPerTurn ? CommandError.NoActionLeft : CommandError.None,
+            CostKind.Attack => budget.IsAttackOpen ? CommandError.None
+                : budget.ActionsUsed >= Turns.ActionsPerTurn(rules, s, user) ? CommandError.NoActionLeft : CommandError.None,
+            CostKind.Action => budget.ActionsUsed >= Turns.ActionsPerTurn(rules, s, user) ? CommandError.NoActionLeft : CommandError.None,
             CostKind.Bonus => budget.BonusUsed ? CommandError.NoBonusActionLeft : CommandError.None,
             CostKind.Free => budget.FreeUsed ? CommandError.NoFreeInteraction : CommandError.None,
             CostKind.Move => Turns.MovementLeft(rules, s, user) < cost.Move ? CommandError.NoMovementLeft : CommandError.None,
             CostKind.None => CommandError.None,
             _ => throw new InvalidOperationException(
-                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-16b, M1-20)."),
+                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-16b-2 Task 8, M1-20)."),
         };
         if (error != CommandError.None)
         {
@@ -289,7 +290,8 @@ public static partial class AbilityUse
     }
 
     // Plan call 22: the turn part an action or bonus-action use spends, refused while a held condition denies it. Stand's
-    // action route asks it for the action (M1-13b plan call 4). The attack cost spends the action (M1-14a plan call 2).
+    // action route asks it for the action (M1-13b plan call 4). An attack-cost use is denied as the action, whether it
+    // opens an Attack action or continues an open one (M1-16b-2 ruling 5, WA-55).
     internal static CommandError? Denied(RulesContext rules, GameState s, UnitId user, CostKind kind, TurnBudget budget)
     {
         if (kind is not (CostKind.Action or CostKind.Attack or CostKind.Bonus))

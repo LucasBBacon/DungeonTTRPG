@@ -73,8 +73,8 @@ internal static class CombatItems
     /// before the command) and <see cref="CommandError.BeltFull"/> (an index at or past the capacity, or a slot holding a
     /// non-matching item or a full matching stack, into which no dose would move). Otherwise a belt slot holding a
     /// matching stack takes <see cref="ItemMerged"/> of as many doses as it has room for, the rest staying in the pack;
-    /// anything else moves whole with <see cref="ItemMoved"/>. In combat it sets <see cref="TurnBudget.ActionsUsed"/> + 1,
-    /// a partial merge included. Throws <see cref="ArgumentOutOfRangeException"/> for an undefined place kind, set or hand.
+    /// anything else moves whole with <see cref="ItemMoved"/>. In combat it spends an action (<see cref="TurnBudget.WithActionSpent"/>,
+    /// which closes an open Attack action; M1-16b-2 ruling 5), a partial merge included. Throws <see cref="ArgumentOutOfRangeException"/> for an undefined place kind, set or hand.
     /// </summary>
     internal static StepResult Retrieve(GameState s, RetrieveCommand command, RulesContext rules)
     {
@@ -326,7 +326,7 @@ internal static class CombatItems
             return denied;
         }
 
-        return unit.Budget.ActionsUsed >= AbilityUse.ActionsPerTurn ? CommandError.NoActionLeft : CommandError.None;
+        return unit.Budget.ActionsUsed >= Turns.ActionsPerTurn(rules, s, unit.Id) ? CommandError.NoActionLeft : CommandError.None;
     }
 
     private static GameState SpendAction(GameState s, UnitId id)
@@ -335,7 +335,7 @@ internal static class CombatItems
         int index = s.Units.IndexOf(unit);
         return s with
         {
-            Units = s.Units.SetItem(index, unit with { Budget = unit.Budget with { ActionsUsed = checked(unit.Budget.ActionsUsed + 1) } }),
+            Units = s.Units.SetItem(index, unit with { Budget = unit.Budget.WithActionSpent() }),
         };
     }
 

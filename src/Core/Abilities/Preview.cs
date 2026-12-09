@@ -106,6 +106,14 @@ public static partial class AbilityUse
 
         var ability = rules.Ability(abilityId);
         var paid = Resolution.Pay(rules, view, user, ability).Next;
+
+        // Out of combat the use is an opener or a tick: an opener closes the Attack action it opened (M1-16b-2 lead's
+        // call 15), so the preview's paid state is resolution's.
+        if (!view.CombatActive)
+        {
+            paid = Resolution.CloseAttack(paid, user);
+        }
+
         var (squares, units) = Affected(rules, paid, user, ability, target);
         long difficulty = Resolution.Difficulty(rules, paid, user, ability);
         ImmutableArray<DamagePart> parts = ability.Damage.IsDefault ? [] : ability.Damage;

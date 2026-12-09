@@ -1021,8 +1021,8 @@ public static class Engine
 
     /// <summary>
     /// A stand in combat (M1-13b plan call 4; CO 6.7; D-18): <see cref="CheckStand"/> picks the route; the movement route
-    /// adds the stand cost to <see cref="TurnBudget.MovementUsed"/>, the action route spends the action and leaves movement
-    /// unchanged. It emits <see cref="UnitStood"/>, which <see cref="Apply(GameState, Command, RulesContext)"/> dispatches:
+    /// adds the stand cost to <see cref="TurnBudget.MovementUsed"/>, the action route spends the action (<see cref="TurnBudget.WithActionSpent"/>, which
+    /// closes an open Attack action; M1-16b-2 ruling 5) and leaves movement unchanged. It emits <see cref="UnitStood"/>, which <see cref="Apply(GameState, Command, RulesContext)"/> dispatches:
     /// <c>unitStood</c> fires its triggers, then Prone's <c>trigger</c> term ends it (<see cref="ConditionEndReason.Triggered"/>).
     /// Out of combat a stand is a tick (<see cref="ApplyTick"/>).
     /// </summary>
@@ -1037,7 +1037,7 @@ public static class Engine
         int index = IndexOfUnit(state, stand.Unit);
         var unit = state.Units[index];
         var budget = route == StandRoute.Action
-            ? unit.Budget with { ActionsUsed = checked(unit.Budget.ActionsUsed + 1) }
+            ? unit.Budget.WithActionSpent()
             : unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + (int)Turns.StandCost(rules, state, unit.Id)) };
         var next = state with { Units = state.Units.SetItem(index, unit with { Budget = budget }) };
         return new StepResult(next, [new UnitStood(unit.Id, route)], CommandError.None);
@@ -1089,14 +1089,14 @@ public static class Engine
             return (denied, default);
         }
 
-        return unit.Budget.ActionsUsed >= AbilityUse.ActionsPerTurn
+        return unit.Budget.ActionsUsed >= Turns.ActionsPerTurn(rules, state, unit.Id)
             ? (CommandError.NoActionLeft, default)
             : (CommandError.None, StandRoute.Action);
     }
 
     /// <summary>
     /// An Escape (M1-14a plan call 7; CO 18.4): <see cref="CheckEscape"/>, then the action is paid
-    /// (<see cref="TurnBudget.ActionsUsed"/> + 1) and the unit's <see cref="EscapeCommand.Skill"/> is contested against
+    /// (<see cref="TurnBudget.WithActionSpent"/>, which closes an open Attack action; M1-16b-2 ruling 5) and the unit's <see cref="EscapeCommand.Skill"/> is contested against
     /// 10 + the holder's Fortitude through the shared skill contest (<see cref="Contests.SkillVsUnit"/>, which draws on
     /// the combat stream), raising <see cref="SkillContested"/> of scope <see cref="SkillScope.Target"/> against the
     /// holder. On a success it raises <see cref="GrappleEscaped"/>, whose <c>grappleEscaped</c> rule event ends Grappled
@@ -1118,7 +1118,7 @@ public static class Engine
         var unit = state.Units[index];
         var paid = state with
         {
-            Units = state.Units.SetItem(index, unit with { Budget = unit.Budget with { ActionsUsed = checked(unit.Budget.ActionsUsed + 1) } }),
+            Units = state.Units.SetItem(index, unit with { Budget = unit.Budget.WithActionSpent() }),
         };
         var (result, next) = Contests.SkillVsUnit(rules, paid, unit.Id, escape.Skill, grappler, Defence.Fortitude);
         var events = ImmutableArray.CreateBuilder<GameEvent>();
@@ -1179,7 +1179,7 @@ public static class Engine
             return (denied, default);
         }
 
-        return unit.Budget.ActionsUsed >= AbilityUse.ActionsPerTurn
+        return unit.Budget.ActionsUsed >= Turns.ActionsPerTurn(rules, state, unit.Id)
             ? (CommandError.NoActionLeft, default)
             : (CommandError.None, grappler);
     }
