@@ -200,7 +200,7 @@ public class DisengageTests
         var s = Disengaged(plain, P1);
         var json = Snapshot.Save(s);
         Assert.StartsWith("{\"version\":16,", json);
-        Assert.Contains("\"movementGranted\":0,\"disengaged\":true}", json);
+        Assert.Contains("\"movementGranted\":0,\"disengaged\":true,\"attacksUsed\":0", json);
 
         var loaded = Snapshot.Load(json);
         Assert.True(Budget(loaded, P1).Disengaged);
@@ -246,10 +246,41 @@ public class DisengageTests
         var json = Snapshot.Save(later);
         Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
         const string Charged = "\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,"
-            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false}";
+            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null}";
         Assert.Contains(Charged, json);
         Assert.Throws<SnapshotFormatException>(
             () => Snapshot.Load(json.Replace(Charged, Charged.Replace("\"disengaged\":false", "\"disengaged\":true"))));
+    }
+
+    // M1-16b-2 WA-38: an opener charge never holds an open Attack action or a weapon id.
+    [Theory]
+    [InlineData(1, 2, null, null)]
+    [InlineData(0, 0, 4, null)]
+    [InlineData(0, 0, null, 4)]
+    public void An_opener_charge_holding_an_attack_counter_or_a_weapon_id_is_refused(
+        int used, int allowed, int? actionWeapon, int? bonusWeapon)
+    {
+        var held = Turns.BeginCombat(R, Calm()).Next;
+        var action = new TurnBudget(0, 1, false, false, false, false);
+        var bad = action with { AttacksUsed = used, AttacksAllowed = allowed, ActionWeapon = actionWeapon, BonusWeapon = bonusWeapon };
+        held = WithBudget(held, P1, action);
+
+        var ex = Assert.Throws<ArgumentException>(() => Turns.MarkOpener(held, P1, new OpenerCharge(bad, [])));
+        Assert.Contains("an opener charge holds an open Attack action or a weapon id", ex.Message);
+
+        var marked = Turns.MarkOpener(held, P1, new OpenerCharge(action, []));
+        var json = Snapshot.Save(marked with { Combat = new CombatState([P2, E3, P1], 0, 1) });
+        const string Tail = "\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null}";
+        string badTail = $"\"attacksUsed\":{used},\"attacksAllowed\":{allowed},\"actionWeapon\":{actionWeapon?.ToString() ?? "null"},"
+            + $"\"bonusWeapon\":{bonusWeapon?.ToString() ?? "null"}}}";
+        string charged = "\"charged\":{";
+        int at = json.IndexOf(charged, StringComparison.Ordinal);
+        Assert.True(at >= 0);
+        int tailAt = json.IndexOf(Tail, at, StringComparison.Ordinal);
+        Assert.True(tailAt >= 0);
+        var edited = json[..tailAt] + badTail + json[(tailAt + Tail.Length)..];
+        var load = Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(edited));
+        Assert.Contains("an opener charge holds an open Attack action or a weapon id", load.Message);
     }
 
     private static ContentSet LoadAbilities(string record) =>

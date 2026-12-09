@@ -39,6 +39,25 @@ public class RunStateTests
         AssertRejected(4, "actions used", null, U(4, 0, 0) with { Budget = new TurnBudget(0, -1, false, false, false, false) });
     }
 
+    // M1-16b-2 WA-38: the Attack counters and weapon ids.
+    [Fact]
+    public void Create_rejects_a_malformed_attack_counter_or_weapon_id()
+    {
+        static Unit With(TurnBudget b) => U(4, 0, 0) with { Budget = b };
+        var one = new TurnBudget(0, 1, false, false, false, false);
+        AssertRejected(4, "attacks used", null, With(one with { AttacksUsed = -1 }));
+        AssertRejected(4, "attacks allowed", null, With(one with { AttacksAllowed = -1 }));
+        AssertRejected(4, "attacks allowed", null, With(one with { AttacksUsed = 2, AttacksAllowed = 2 }));
+        AssertRejected(4, "attacks used", null, With(one with { AttacksUsed = 0, AttacksAllowed = 2 }));
+        AssertRejected(4, "attacks allowed", null, With(one with { AttacksUsed = 1, AttacksAllowed = 5 }));
+        AssertRejected(4, "actions used", null, With(new TurnBudget(0, 0, false, false, false, false, AttacksUsed: 1, AttacksAllowed: 2)));
+        AssertRejected(4, "action weapon", null, With(one with { ActionWeapon = 3 }));
+        AssertRejected(4, "action weapon", null, With(one with { AttacksUsed = 1, AttacksAllowed = 2, ActionWeapon = 0 }));
+        AssertRejected(4, "bonus weapon", null, With(one with { BonusWeapon = 3 }));
+        AssertRejected(4, "bonus weapon", null, With(one with { BonusUsed = true, BonusWeapon = 0 }));
+        Build(null, With(one with { AttacksUsed = 1, AttacksAllowed = 2, ActionWeapon = 3, BonusUsed = true, BonusWeapon = 4 }));
+    }
+
     [Fact]
     public void Create_rejects_unsorted_repeated_negative_or_zero_spent_counts()
     {

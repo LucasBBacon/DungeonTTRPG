@@ -312,7 +312,7 @@ public class CombatStartTests
         Assert.Contains("\"turnVacated\":false,\"beforeRound1\":true}", json);
         Assert.Contains(
             "\"opener\":{\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,"
-            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false},\"turnPools\":[{\"pool\":\"pool.turn\",\"spent\":1}]}",
+            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null},\"turnPools\":[{\"pool\":\"pool.turn\",\"spent\":1}]}",
             json);
         Assert.Contains("\"opener\":null", json);
 

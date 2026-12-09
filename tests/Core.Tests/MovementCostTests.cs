@@ -386,7 +386,7 @@ public class MovementCostTests
         var later = marked with { Combat = new CombatState([P2, E3, P1], 0, 1) };
         var json = Snapshot.Save(later);
         Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
-        const string Charged = "\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false}";
+        const string Charged = "\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null}";
         Assert.Contains(Charged, json);
         Assert.Throws<SnapshotFormatException>(
             () => Snapshot.Load(json.Replace(Charged, Charged.Replace("\"movementGranted\":0", "\"movementGranted\":1"))));

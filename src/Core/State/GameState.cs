@@ -1011,6 +1011,66 @@ public sealed record GameState(
         return at < set.Length && set[at] == id ? set : set.Insert(at, id);
     }
 
+    // M1-16b-2 WA-38: the Attack counters and weapon ids of a budget.
+    private static void CheckAttackState(TurnBudget b, string who, string units)
+    {
+        if (b.AttacksUsed < 0)
+        {
+            throw new ArgumentException($"{who}has attacks used {b.AttacksUsed}; it must not be negative.", units);
+        }
+
+        if (b.AttacksAllowed < 0)
+        {
+            throw new ArgumentException($"{who}has attacks allowed {b.AttacksAllowed}; it must not be negative.", units);
+        }
+
+        if (b.ActionWeapon is < 0)
+        {
+            throw new ArgumentException($"{who}has action weapon {b.ActionWeapon}; it must not be negative.", units);
+        }
+
+        if (b.BonusWeapon is < 0)
+        {
+            throw new ArgumentException($"{who}has bonus weapon {b.BonusWeapon}; it must not be negative.", units);
+        }
+
+        if (b.AttacksUsed != 0 || b.AttacksAllowed != 0)
+        {
+            if (b.AttacksUsed < 1)
+            {
+                throw new ArgumentException($"{who}has an open Attack action with attacks used {b.AttacksUsed}; it must be at least 1.", units);
+            }
+
+            if (b.AttacksAllowed > TurnBudget.MaxAttacksPerAction)
+            {
+                throw new ArgumentException(
+                    $"{who}has attacks allowed {b.AttacksAllowed}; it must be at most {TurnBudget.MaxAttacksPerAction}.", units);
+            }
+
+            if (b.AttacksUsed >= b.AttacksAllowed)
+            {
+                throw new ArgumentException(
+                    $"{who}has attacks used {b.AttacksUsed} with attacks allowed {b.AttacksAllowed}; an open action has attacks used below attacks allowed.",
+                    units);
+            }
+
+            if (b.ActionsUsed < 1)
+            {
+                throw new ArgumentException($"{who}has an open Attack action with actions used {b.ActionsUsed}; it must be at least 1.", units);
+            }
+        }
+
+        if (b.ActionWeapon is { } actionWeapon && (!b.IsAttackOpen || actionWeapon < 1))
+        {
+            throw new ArgumentException($"{who}has action weapon {actionWeapon}; it needs an open Attack action and an id of at least 1.", units);
+        }
+
+        if (b.BonusWeapon is { } bonusWeapon && (!b.BonusUsed || bonusWeapon < 1))
+        {
+            throw new ArgumentException($"{who}has bonus weapon {bonusWeapon}; it needs the bonus action used and an id of at least 1.", units);
+        }
+    }
+
     // M1-10 plan calls 5 and 7: the budget stores used counts; spent counts are sorted by pool id, positive, each pool once.
     private static void CheckTurnState(Unit unit, string who, string units)
     {
@@ -1028,6 +1088,8 @@ public sealed record GameState(
         {
             throw new ArgumentException($"{who}has movement granted {unit.Budget.MovementGranted}; it must not be negative.", units);
         }
+
+        CheckAttackState(unit.Budget, who, units);
 
         var spent = unit.Spent;
         for (int k = 0; k < spent.Length; k++)
@@ -1169,6 +1231,11 @@ public sealed record GameState(
             throw new ArgumentException($"{who}has an opener charge with a negative count.", param);
         }
 
+        if (charged.AttacksUsed != 0 || charged.AttacksAllowed != 0 || charged.ActionWeapon is not null || charged.BonusWeapon is not null)
+        {
+            throw new ArgumentException($"{who}has a refused opener charge: an opener charge holds an open Attack action or a weapon id.", param);
+        }
+
         if (charged.ReactionUsed || charged.CampSpent)
         {
             throw new ArgumentException($"{who}has an opener charge that sets the reaction or camp-spend flag.", param);
@@ -1223,6 +1290,8 @@ public sealed record GameState(
         budget.MovementUsed >= charged.MovementUsed
         && budget.MovementGranted >= charged.MovementGranted
         && budget.ActionsUsed >= charged.ActionsUsed
+        && budget.AttacksUsed >= charged.AttacksUsed
+        && budget.AttacksAllowed >= charged.AttacksAllowed
         && (!charged.BonusUsed || budget.BonusUsed)
         && (!charged.ReactionUsed || budget.ReactionUsed)
         && (!charged.FreeUsed || budget.FreeUsed)

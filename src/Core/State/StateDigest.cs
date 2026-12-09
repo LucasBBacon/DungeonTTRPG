@@ -205,7 +205,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(8);
+            w.BeginRecord(12);
             w.Int32(0, b.MovementUsed);
             w.Int32(1, b.ActionsUsed);
             w.Bool(2, b.BonusUsed);
@@ -214,6 +214,10 @@ public static class StateDigest
             w.Bool(5, b.CampSpent);
             w.Int32(6, b.MovementGranted);
             w.Bool(7, b.Disengaged);
+            w.Int32(8, b.AttacksUsed);
+            w.Int32(9, b.AttacksAllowed);
+            w.OptionalInt32(10, b.ActionWeapon);
+            w.OptionalInt32(11, b.BonusWeapon);
             w.EndRecord();
         }
     }

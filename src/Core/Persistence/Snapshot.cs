@@ -55,7 +55,8 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// v16 (M1-16b-2) adds the turn id (<c>turnId</c>);
+    /// v16 (M1-16b-2) adds the turn id (<c>turnId</c>) and the budget's Attack counters and weapon ids (<c>budget.attacksUsed</c>,
+    /// <c>attacksAllowed</c>, <c>actionWeapon</c>, <c>bonusWeapon</c>);
     /// version 15 (M1-15b) added the fight count (<c>fightCount</c>) and the ground, claimed and carried item locations (the
     /// location kinds <c>ground</c>, <c>claimed</c> and <c>carried</c>, with the fields <c>x</c>, <c>y</c> and
     /// <c>fightId</c>);
@@ -839,6 +840,10 @@ public static class Snapshot
         [JsonPropertyName("campSpent"), JsonPropertyOrder(5), JsonRequired] public bool? CampSpent { get; set; }
         [JsonPropertyName("movementGranted"), JsonPropertyOrder(6), JsonRequired] public int? MovementGranted { get; set; }
         [JsonPropertyName("disengaged"), JsonPropertyOrder(7), JsonRequired] public bool? Disengaged { get; set; }
+        [JsonPropertyName("attacksUsed"), JsonPropertyOrder(8), JsonRequired] public int? AttacksUsed { get; set; }
+        [JsonPropertyName("attacksAllowed"), JsonPropertyOrder(9), JsonRequired] public int? AttacksAllowed { get; set; }
+        [JsonPropertyName("actionWeapon"), JsonPropertyOrder(10), JsonRequired] public int? ActionWeapon { get; set; }
+        [JsonPropertyName("bonusWeapon"), JsonPropertyOrder(11), JsonRequired] public int? BonusWeapon { get; set; }
 
         public static BudgetDto From(TurnBudget b) => new()
         {
@@ -850,6 +855,10 @@ public static class Snapshot
             CampSpent = b.CampSpent,
             MovementGranted = b.MovementGranted,
             Disengaged = b.Disengaged,
+            AttacksUsed = b.AttacksUsed,
+            AttacksAllowed = b.AttacksAllowed,
+            ActionWeapon = b.ActionWeapon,
+            BonusWeapon = b.BonusWeapon,
         };
 
         public TurnBudget ToBudget() => new(
@@ -860,7 +869,11 @@ public static class Snapshot
             PersistenceJson.Need(FreeUsed, "budget freeUsed"),
             PersistenceJson.Need(CampSpent, "budget campSpent"),
             PersistenceJson.Need(MovementGranted, "budget movementGranted"),
-            PersistenceJson.Need(Disengaged, "budget disengaged"));
+            PersistenceJson.Need(Disengaged, "budget disengaged"),
+            PersistenceJson.Need(AttacksUsed, "budget attacksUsed"),
+            PersistenceJson.Need(AttacksAllowed, "budget attacksAllowed"),
+            ActionWeapon,
+            BonusWeapon);
     }
 
     /// <summary>How much of one pool a unit has spent; the list is written in stored (pool id) order.</summary>
