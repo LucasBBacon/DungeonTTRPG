@@ -90,4 +90,26 @@ public class TrainingTests
         Assert.Same(Rules.FindFamily("family.dagger"), a.FindFamily("family.dagger"));
         Assert.Equal("act.dash", a.Ability("act.dash").Id);
     }
+
+    [Fact]
+    public void Every_seam_keeps_every_table_and_every_other_seam()
+    {
+        var on = WeaponsTuning.Default with { PrecisionEnabled = true };
+        var forward = Rules.WithStopShortSquares([P(1, 1)]).WithUntrainedUnits([Enemy])
+            .WithAttacksPerAction(2).WithActionsPerTurn(2).WithWeaponsTuning(on);
+        var reverse = Rules.WithWeaponsTuning(on).WithActionsPerTurn(2).WithAttacksPerAction(2)
+            .WithUntrainedUnits([Enemy]).WithStopShortSquares([P(1, 1)]);
+
+        foreach (var r in new[] { forward, reverse })
+        {
+            Assert.Equal([P(1, 1)], r.StopShortSquares.ToArray());
+            Assert.Equal([Enemy], r.UntrainedUnits.ToArray());
+            Assert.Equal(2, r.AttacksPerActionSeam);
+            Assert.Equal(2, r.ActionsPerTurnSeam);
+            Assert.Same(on, r.Weapons);
+            Assert.Same(Rules.Inventory, r.Inventory);
+            Assert.Same(Rules.FindFamily("family.dagger"), r.FindFamily("family.dagger"));
+            Assert.Same(Rules.Ability("act.shove"), r.Ability("act.shove"));
+        }
+    }
 }

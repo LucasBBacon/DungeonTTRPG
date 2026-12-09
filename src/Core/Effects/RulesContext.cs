@@ -45,6 +45,17 @@ public sealed class RulesContext
     // The ids any condition's implies names, ordinal, each once (M1-13a plan call 5: implied-only records).
     private readonly ImmutableArray<string> _implied;
 
+    // The test and tuning seams (M1-16b-2 plan call 1), one record so a new seam is one field here and one With method.
+    // Rules, never state: no digest or save carries them.
+    private sealed record Seams(
+        ImmutableArray<GridPos> StopShortSquares,
+        ImmutableArray<UnitId> UntrainedUnits,
+        int AttacksPerAction,
+        int ActionsPerTurn,
+        WeaponsTuning Weapons);
+
+    private readonly Seams _seams;
+
     // Keep in step with the copy constructor below: a field added here is copied there too.
     private RulesContext(
         ImmutableArray<EffectDefinition> definitions,
@@ -75,20 +86,15 @@ public sealed class RulesContext
         Inventory = inventory;
         _items = items;
         _families = families;
-        Weapons = weapons;
         _verbs = verbs;
         _implied = ImpliedIds(conditions);
-        StopShortSquares = ImmutableArray<GridPos>.Empty;
-        UntrainedUnits = ImmutableArray<UnitId>.Empty;
+        _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons);
     }
 
-    // A copy of other with the stop-short squares and the untrained units replaced (M1-13b plan call 9). Every table is taken as built, so
+    // A copy of other with the seams replaced (M1-13b plan call 9). Every table is taken as built, so
     // nothing is sorted, synthesised or validated again. Keep in step with the constructor above: every field it sets is
     // copied here.
-    private RulesContext(
-        RulesContext other,
-        ImmutableArray<GridPos> stopShortSquares,
-        ImmutableArray<UnitId> untrainedUnits)
+    private RulesContext(RulesContext other, Seams seams)
     {
         _definitions = other._definitions;
         _conditions = other._conditions;
@@ -103,11 +109,9 @@ public sealed class RulesContext
         Inventory = other.Inventory;
         _items = other._items;
         _families = other._families;
-        Weapons = other.Weapons;
         _verbs = other._verbs;
         _implied = other._implied;
-        StopShortSquares = stopShortSquares.IsDefault ? ImmutableArray<GridPos>.Empty : stopShortSquares;
-        UntrainedUnits = untrainedUnits.IsDefault ? ImmutableArray<UnitId>.Empty : untrainedUnits;
+        _seams = seams;
     }
 
     /// <summary>
@@ -208,21 +212,49 @@ public sealed class RulesContext
     /// Internal and data-only: no tile, map, content or save carries it. Empty unless set by
     /// <see cref="WithStopShortSquares"/>.
     /// </summary>
-    internal ImmutableArray<GridPos> StopShortSquares { get; }
+    internal ImmutableArray<GridPos> StopShortSquares => _seams.StopShortSquares;
 
     /// <summary>This context with <see cref="StopShortSquares"/> set to <paramref name="squares"/> (a default array reads as empty).</summary>
     internal RulesContext WithStopShortSquares(ImmutableArray<GridPos> squares) =>
-        new(this, squares, UntrainedUnits);
+        new(this, _seams with { StopShortSquares = squares.IsDefault ? ImmutableArray<GridPos>.Empty : squares });
 
     /// <summary>
     /// The training test seam (M1-16b-1 WA-17, ruling 2): units that are untrained in every weapon family. Internal and
     /// data-only: rules, never state, so no digest or save carries it. Empty unless set by <see cref="WithUntrainedUnits"/>;
     /// M1-19 and M1-22 replace it with data.
     /// </summary>
-    internal ImmutableArray<UnitId> UntrainedUnits { get; }
+    internal ImmutableArray<UnitId> UntrainedUnits => _seams.UntrainedUnits;
 
     /// <summary>This context with <see cref="UntrainedUnits"/> set to <paramref name="units"/> (a default array reads as empty).</summary>
-    internal RulesContext WithUntrainedUnits(ImmutableArray<UnitId> units) => new(this, StopShortSquares, units);
+    internal RulesContext WithUntrainedUnits(ImmutableArray<UnitId> units) =>
+        new(this, _seams with { UntrainedUnits = units.IsDefault ? ImmutableArray<UnitId>.Empty : units });
+
+    /// <summary>
+    /// The attacks one Attack action makes (M1-16b-2 WA-38): a test seam, 1 by default. Read only by
+    /// <c>Turns.AttacksPerAction</c>; M1-19 (Extra Attack) replaces it with data.
+    /// </summary>
+    internal int AttacksPerActionSeam => _seams.AttacksPerAction;
+
+    /// <summary>This context with <see cref="AttacksPerActionSeam"/> set to <paramref name="n"/>, 1 to <see cref="TurnBudget.MaxAttacksPerAction"/>.</summary>
+    internal RulesContext WithAttacksPerAction(int n) =>
+        n < 1 || n > TurnBudget.MaxAttacksPerAction
+            ? throw new ArgumentOutOfRangeException(nameof(n), n, $"Attacks per action run 1 to {TurnBudget.MaxAttacksPerAction}.")
+            : new(this, _seams with { AttacksPerAction = n });
+
+    /// <summary>
+    /// The actions a unit has each turn (M1-16b-2 WA-38): a test seam, 1 by default. Read only by
+    /// <c>Turns.ActionsPerTurn</c>; M1-20 (Onslaught) replaces it with data.
+    /// </summary>
+    internal int ActionsPerTurnSeam => _seams.ActionsPerTurn;
+
+    /// <summary>This context with <see cref="ActionsPerTurnSeam"/> set to <paramref name="n"/>, 1 to <see cref="TurnBudget.MaxActionsPerTurn"/>.</summary>
+    internal RulesContext WithActionsPerTurn(int n) =>
+        n < 1 || n > TurnBudget.MaxActionsPerTurn
+            ? throw new ArgumentOutOfRangeException(nameof(n), n, $"Actions per turn run 1 to {TurnBudget.MaxActionsPerTurn}.")
+            : new(this, _seams with { ActionsPerTurn = n });
+
+    /// <summary>This context with <see cref="Weapons"/> replaced by <paramref name="tuning"/> (a test seam, e.g. Precision switched on).</summary>
+    internal RulesContext WithWeaponsTuning(WeaponsTuning tuning) => new(this, _seams with { Weapons = tuning });
 
     /// <summary>The effect definition <paramref name="id"/>. Throws <see cref="ArgumentException"/> if there is none.</summary>
     public EffectDefinition Definition(string id) =>
@@ -246,7 +278,7 @@ public sealed class RulesContext
     public InventoryTuning Inventory { get; }
 
     /// <summary>The weapon tuning: the loaded <c>items/weapons.json</c>, else <see cref="WeaponsTuning.Default"/> (W 20.2).</summary>
-    public WeaponsTuning Weapons { get; }
+    public WeaponsTuning Weapons => _seams.Weapons;
 
     /// <summary>The item record <paramref name="id"/> (content or fixture), or null if there is none.</summary>
     public ItemDefinition? FindItem(string id) => Find(_items, id, i => i.Id);

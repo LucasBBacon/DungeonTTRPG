@@ -22,6 +22,28 @@ using Effects = Dungeon.Core.Effects.Effects;
 public static class Turns
 {
     /// <summary>
+    /// The attacks one Attack action makes for <paramref name="unit"/> (M1-16b-2 WA-38): the rules seam, 1 by default.
+    /// M1-19 (Extra Attack) replaces it with a fold over the unit, which is why it takes the state and the unit.
+    /// </summary>
+    internal static int AttacksPerAction(RulesContext rules, GameState s, UnitId unit)
+    {
+        _ = s;
+        _ = unit;
+        return rules.AttacksPerActionSeam;
+    }
+
+    /// <summary>
+    /// The actions <paramref name="unit"/> has each turn (M1-16b-2 WA-38): the rules seam, 1 by default. M1-20
+    /// (Onslaught) replaces it with a fold over the unit, which is why it takes the state and the unit.
+    /// </summary>
+    internal static int ActionsPerTurn(RulesContext rules, GameState s, UnitId unit)
+    {
+        _ = s;
+        _ = unit;
+        return rules.ActionsPerTurnSeam;
+    }
+
+    /// <summary>
     /// Starts a fight with no opener: <see cref="BeginCombat"/>, then <c>BeginRound1</c> (M1-11 plan call 7), so its
     /// events are <see cref="CombatStarted"/> then the first unit's <see cref="TurnStarted"/>, and it draws one d20 per
     /// unit. Combat start's events are not dispatched; round 1's turn start dispatches its own, on a local counter.

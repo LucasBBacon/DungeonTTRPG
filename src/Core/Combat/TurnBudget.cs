@@ -13,7 +13,14 @@ namespace Dungeon.Core.Combat;
 /// </summary>
 public readonly record struct TurnBudget(
     int MovementUsed, int ActionsUsed, bool BonusUsed, bool ReactionUsed, bool FreeUsed, bool CampSpent,
-    int MovementGranted = 0, bool Disengaged = false);
+    int MovementGranted = 0, bool Disengaged = false)
+{
+    /// <summary>The most attacks one Attack action may make (M1-16b-2 WA-38); bounds <c>RulesContext.WithAttacksPerAction</c>.</summary>
+    public const int MaxAttacksPerAction = 4;
+
+    /// <summary>The most actions a unit may have each turn (M1-16b-2 WA-38); bounds <c>RulesContext.WithActionsPerTurn</c>.</summary>
+    public const int MaxActionsPerTurn = 2;
+}
 
 /// <summary>How much of one pool a unit has spent (AB 6.2: the state stores only spent counts).</summary>
 public readonly record struct PoolSpend(string PoolId, int Spent);
