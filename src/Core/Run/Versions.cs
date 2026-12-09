@@ -17,7 +17,7 @@ public static class GenVersion
 public static class RulesVersion
 {
     /// <summary>
-    /// The rules version this build implements. Version 13 (M1-16b-2): <c>turnId</c> rises at each turn start and once at combat declaration; an <c>attack</c>-cost use opens or continues one Attack action; another action closes it; <c>act.attack</c> resolves through W 7.5 with Exploit once per turn. Version 12 (M1-16a): weapon, family, verb and weapons-tuning records; a
+    /// The rules version this build implements. Version 13 (M1-16b-2): <c>turnId</c> rises at each turn start and once at combat declaration; an <c>attack</c>-cost use opens or continues one Attack action; another action closes it; <c>act.attack</c> resolves through W 7.5 with Exploit once per turn; a Loading weapon shoots once per action. Version 12 (M1-16a): weapon, family, verb and weapons-tuning records; a
     /// weapon is light by its <c>weapon.light</c> field. Version 11 (M1-15b): the weapon-set swap and Retrieve, in and out of
     /// combat, and PickUp in combat; a dying non-hero drops everything it holds to the ground. Version 10 (M1-15a):
     /// item instances and the out-of-combat party view's MoveItem command. Version 9 (M1-14b): threatened zones and

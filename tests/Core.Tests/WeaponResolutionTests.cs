@@ -241,6 +241,23 @@ public class WeaponResolutionTests
     }
 
     [Fact]
+    public void An_act_attack_opener_spends_the_round_1_action()
+    {
+        // Ruling 5 (M1-11): the opener is charged to the striker's round-1 turn, so at the default counts (one attack
+        // per action, one action per turn) that turn has no attack left.
+        var s = Scene(R, 7, 1, Dagger, foe: ToughFoe(2, 1, 0), calm: true);
+        var t = Ok(R, s, Command(H, F)).State;
+        while (t.Combat!.CurrentUnit != H)
+        {
+            t = Ok(R, t, new EndTurnCommand(t.Combat.CurrentUnit)).State;
+        }
+
+        Assert.Equal(1, t.Combat.Round);
+        Assert.Equal(1, t.FindUnit(H)!.Budget.ActionsUsed);
+        AssertRefused(R, t, Command(H, F), CommandError.NoActionLeft);
+    }
+
+    [Fact]
     public void Null_and_explicit_melee_replay_identically()
     {
         var s = Give(Scene(R, 7, 1, Rapier, Hero(1, 0, 0, dex: 3)), H, KeenId);

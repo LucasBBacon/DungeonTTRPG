@@ -239,7 +239,7 @@ public enum CommandError
     /// <summary>The attack names a weapon the unit does not hold (or holds none and has no unarmed fallback).</summary>
     NoWeapon,
 
-    /// <summary>A loading weapon was fired this turn and has not been reloaded (W 8).</summary>
+    /// <summary>The Loading weapon already shot in this action: the open Attack action, or this turn's bonus action, for a bonus-cost shot (W 9.3).</summary>
     LoadingSpent,
 
     /// <summary>The action only exists as a follow-up to a hit (ruling 4), and no hit opened it.</summary>

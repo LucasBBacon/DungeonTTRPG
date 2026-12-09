@@ -130,7 +130,8 @@ public static partial class AbilityUse
         }
 
         var ability = rules.Ability(abilityId);
-        var paid = Resolution.Pay(rules, view, user, ability).Next;
+        int? weapon = ability.WeaponAttack ? WeaponAttack.LoadingInstance(rules, view, user, ability, mode ?? AttackMode.Melee) : null;
+        var paid = Resolution.Pay(rules, view, user, ability, weapon).Next;
 
         // Out of combat the use is an opener or a tick: an opener closes the Attack action it opened (M1-16b-2 lead's
         // call 15), so the preview's paid state is resolution's.

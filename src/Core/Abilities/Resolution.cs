@@ -90,7 +90,9 @@ internal static class Resolution
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         events.Add(new AbilityUsed(user, ability.Id));
 
-        var (charged, pools, paid) = Pay(rules, s, user, ability);
+        // W 9.3, plan call 12: a Loading weapon's launcher shot records its instance on the budget.
+        int? weapon = ability.WeaponAttack ? WeaponAttack.LoadingInstance(rules, s, user, ability, mode!.Value) : null;
+        var (charged, pools, paid) = Pay(rules, s, user, ability, weapon);
         events.Add(new AbilityCostPaid(user, ability.Id, charged, pools));
         s = opener ? Turns.MarkOpener(CloseAttack(paid, user), user, new OpenerCharge(charged, TurnPools(rules, pools))) : paid;
 
@@ -441,10 +443,13 @@ internal static class Resolution
     /// <item><c>action</c>: <see cref="TurnBudget.WithActionSpent"/>, which closes any open Attack action.</item>
     /// <item><c>bonus</c>, <c>free</c>, <c>move:N</c>, <c>none</c> and <c>onHit</c> (nothing): their own bits, the Attack counters untouched.</item>
     /// </list>
+    /// A non-null <paramref name="weaponInstance"/> (<see cref="WeaponAttack.LoadingInstance"/>: a <c>Loading</c> weapon's
+    /// launcher shot; W 9.3, plan call 12) is recorded: <see cref="TurnBudget.ActionWeapon"/> for an attack cost while the
+    /// action stays open (the close clears it), <see cref="TurnBudget.BonusWeapon"/> for a bonus cost.
     /// The charged budget holds the cost's own bits only (plan call 11): never the Attack counters or a weapon id.
     /// </summary>
     internal static (TurnBudget Charged, ImmutableArray<PoolSpend> Pools, GameState Next) Pay(
-        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability)
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, int? weaponInstance = null)
     {
         var cost = ability.Cost;
         var unit = s.FindUnit(user)!;
@@ -457,7 +462,9 @@ internal static class Resolution
             {
                 charged = default;
                 int used = checked(b.AttacksUsed + 1);
-                budget = used >= b.AttacksAllowed ? b.Closed() : b with { AttacksUsed = used };
+                budget = used >= b.AttacksAllowed
+                    ? b.Closed()
+                    : b with { AttacksUsed = used, ActionWeapon = weaponInstance ?? b.ActionWeapon };
                 break;
             }
 
@@ -465,7 +472,10 @@ internal static class Resolution
             {
                 charged = new TurnBudget(0, 1, false, false, false, false);
                 int allowed = Turns.AttacksPerAction(rules, s, user);
-                var opened = b with { ActionsUsed = checked(b.ActionsUsed + 1), AttacksUsed = 1, AttacksAllowed = allowed };
+                var opened = b with
+                {
+                    ActionsUsed = checked(b.ActionsUsed + 1), AttacksUsed = 1, AttacksAllowed = allowed, ActionWeapon = weaponInstance,
+                };
                 budget = allowed == 1 ? opened.Closed() : opened;
                 break;
             }
@@ -476,7 +486,7 @@ internal static class Resolution
                 break;
             case CostKind.Bonus:
                 charged = new TurnBudget(0, 0, true, false, false, false);
-                budget = b with { BonusUsed = true };
+                budget = b with { BonusUsed = true, BonusWeapon = weaponInstance ?? b.BonusWeapon };
                 break;
             case CostKind.Free:
                 charged = new TurnBudget(0, 0, false, false, true, false);

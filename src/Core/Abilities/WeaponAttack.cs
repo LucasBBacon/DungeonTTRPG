@@ -64,9 +64,11 @@ internal static class WeaponAttack
     /// improvised attack with no weapon in the main hand (empty, or a focus; a shield never sits there), or a throw with
     /// a weapon that has no thrown range or is a launcher. Then <see cref="CommandError.LoadingSpent"/> (WA-38): a
     /// <see cref="LoadingInstance"/> shot when the open Attack action's weapon (an attack cost) or this turn's bonus
-    /// weapon (a bonus cost) is that instance.
+    /// weapon (a bonus cost) is that instance. <paramref name="loading"/> false skips that last check, for a caller on the
+    /// paid state (<see cref="Plan"/>), whose budget already holds this shot's own instance (M1-16b-2 Task 14).
     /// </summary>
-    internal static CommandError Ready(RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AttackMode mode)
+    internal static CommandError Ready(
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AttackMode mode, bool loading = true)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -92,7 +94,7 @@ internal static class WeaponAttack
             return CommandError.NoWeapon;
         }
 
-        if (LoadingInstance(rules, s, user, ability, mode) is { } instance)
+        if (loading && LoadingInstance(rules, s, user, ability, mode) is { } instance)
         {
             var budget = s.FindUnit(user)!.Budget;
             bool spent = ability.Cost.Kind switch
@@ -143,12 +145,12 @@ internal static class WeaponAttack
     /// </list>
     /// On <see cref="CommandError.None"/> and on <see cref="CommandError.OutOfRange"/> the selected source comes with the
     /// error, so a caller can tell which kind was refused; on a <see cref="Ready"/> refusal and on
-    /// <see cref="CommandError.TooClose"/> it is null.
+    /// <see cref="CommandError.TooClose"/> it is null. <paramref name="loading"/> is passed to <see cref="Ready"/>.
     /// </summary>
     internal static (CommandError Error, AttackSource? Source) Source(
-        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AttackMode mode, int distance)
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AttackMode mode, int distance, bool loading = true)
     {
-        var ready = Ready(rules, s, user, ability, mode);
+        var ready = Ready(rules, s, user, ability, mode, loading);
         if (ready != CommandError.None)
         {
             return (ready, null);
@@ -349,7 +351,8 @@ internal static class WeaponAttack
         ArgumentNullException.ThrowIfNull(ability);
         var self = paid.FindUnit(user) ?? throw new ArgumentException($"Unit {user.Value} is not in the state.", nameof(user));
         var them = paid.FindUnit(target) ?? throw new ArgumentException($"Unit {target.Value} is not in the state.", nameof(target));
-        var (error, found) = Source(rules, paid, user, ability, mode, GridPos.Distance(self.Pos, them.Pos));
+        // The paid budget already records this shot's Loading weapon (Task 14), so Loading was judged before the pay.
+        var (error, found) = Source(rules, paid, user, ability, mode, GridPos.Distance(self.Pos, them.Pos), loading: false);
         if (error != CommandError.None || found is null)
         {
             throw new InvalidOperationException(
