@@ -10,7 +10,7 @@ namespace Dungeon.Core.Items;
 /// The weapon queries (M1-16a plan call 7; W 20.1, W 20.3), which 16b–16d read. All are pure and derived: the attack
 /// ability, the versatile dice, the Strained warning and verb availability are never stored on an item instance (W 20.3).
 /// Training and the Strength threshold are read from the family, never the item (W 20.1, W 10.1). No combat code reads
-/// these in 16a.
+/// these in 16a or 16b-1.
 /// </summary>
 public static class Weapons
 {
