@@ -522,16 +522,16 @@ internal static class WeaponAttack
             && !ability.Id.StartsWith(MonsterWeapons.NaturalPrefix, StringComparison.Ordinal)
             && candidate == Ability.Dexterity
             && setup.Mode == RollMode.Advantage
-            && !ExploitSpent(paid, user);
+            && !Spent(paid, user, TurnKeys.Exploit);
         return new Option(candidate, setup, flat, exploit ? rules.Weapons.ExploitDiceAt(level) : 0);
     }
 
-    // Whether the user has used Exploit this turn (W 20.3; plan call 14).
-    private static bool ExploitSpent(GameState s, UnitId user)
+    // Whether the user's LastUsed holds key at the current turn id (W 20.3; plan call 14; W 7.2 rule 10).
+    internal static bool Spent(GameState s, UnitId user, string key)
     {
         foreach (var use in s.FindUnit(user)!.LastUsed)
         {
-            if (string.Equals(use.Key, TurnKeys.Exploit, StringComparison.Ordinal) && use.TurnId == s.TurnId)
+            if (string.Equals(use.Key, key, StringComparison.Ordinal) && use.TurnId == s.TurnId)
             {
                 return true;
             }

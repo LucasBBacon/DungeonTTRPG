@@ -881,7 +881,7 @@ internal static class Resolution
     }
 
     // WA-51: the unit's last-used entry for key set to the current turn id, the entries kept key-sorted, each key once.
-    private static GameState MarkUsed(GameState s, UnitId user, string key)
+    internal static GameState MarkUsed(GameState s, UnitId user, string key)
     {
         var unit = s.FindUnit(user)!;
         var used = new TurnKeyUse(key, s.TurnId);

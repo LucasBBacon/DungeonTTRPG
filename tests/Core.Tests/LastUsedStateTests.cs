@@ -28,6 +28,28 @@ public class LastUsedStateTests
     }
 
     [Fact]
+    public void A_verb_key_round_trips_and_reaches_the_digest()
+    {
+        var s = With(new TurnKeyUse("verb.graze", 3), new TurnKeyUse("verb.skewer", 2)) with { TurnId = 3 };
+        var json = Snapshot.Save(s);
+        Assert.Contains("\"lastUsed\":[{\"key\":\"verb.graze\",\"turnId\":3},{\"key\":\"verb.skewer\",\"turnId\":2}]", json);
+
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(s.Units[0].LastUsed.ToArray(), loaded.Units[0].LastUsed.ToArray());
+        Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
+        Assert.Equal(json, Snapshot.Save(loaded));
+
+        var changed = With(new TurnKeyUse("verb.graze", 3), new TurnKeyUse("verb.skewer", 1)) with { TurnId = 3 };
+        Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(changed));
+    }
+
+    [Fact]
+    public void TurnKeys_are_sorted_and_named()
+    {
+        Assert.Equal(new[] { "exploit", "verb.graze", "verb.skewer" }, TurnKeys.All.ToArray());
+    }
+
+    [Fact]
     public void An_unset_LastUsed_is_empty_and_saved_as_an_empty_array()
     {
         var s = With();
