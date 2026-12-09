@@ -31,8 +31,10 @@ public enum ContestKind
 /// <summary>
 /// One target's odds (AB 8.3; M1-11 plan call 14). <paramref name="Setup"/> is the contest resolution would build, null
 /// for <see cref="ContestKind.Automatic"/>. <paramref name="Chance"/> is P(hit) for an attack, P(the save fails) for a
-/// save, P(success) for a skill contest, and 1 for automatic. <paramref name="Parts"/> are the ability's damage parts; <paramref name="ExpectedDamage"/>
-/// is the exact mean of <see cref="DamageOutcome.Total"/> before the HP floors, weighted by the normal and crit chances.
+/// save, P(success) for a skill contest, and 1 for automatic. <paramref name="Parts"/> are the ability's damage parts, or
+/// for a weapon attack the parts its plan builds (<c>[part 0, Exploit?, ..the record's damage]</c>, M1-16b-2);
+/// <paramref name="ExpectedDamage"/> is the exact mean of <see cref="DamageOutcome.Total"/> before the HP floors, weighted
+/// by the normal and crit chances. <paramref name="Attack"/> is the weapon attack's preview, null for any other ability.
 /// </summary>
 public sealed record TargetPreview(
     UnitId Target,
@@ -40,7 +42,27 @@ public sealed record TargetPreview(
     ContestSetup? Setup,
     Rational Chance,
     ImmutableArray<DamagePart> Parts,
-    Rational ExpectedDamage);
+    Rational ExpectedDamage,
+    WeaponAttackPreview? Attack = null);
+
+/// <summary>
+/// A weapon attack previewed on one target (M1-16b-2): its <paramref name="Kind"/>, the roll <paramref name="Ability"/>
+/// chosen, the <paramref name="Weapon"/> item id (null for an unarmed strike), the <paramref name="ExploitDice"/> taken
+/// (0 when none), whether it is <paramref name="Strained"/> (W 10.1), <paramref name="Trained"/> and made
+/// <paramref name="RangedInMelee"/> (W 9.2). <paramref name="Warnings"/> are greyed-reason ids that never refuse
+/// (RM:963-966): <see cref="Weapons.StrainedReason"/> when Strained, then <see cref="Weapons.UntrainedReason"/> when the
+/// unit is untrained in the weapon. An improvised blow is untrained by rule, so it never warns, except the haft strike, a
+/// trained blow of the pike (ruling 3, WA-23), which warns when the unit is untrained in the pike's family.
+/// </summary>
+public sealed record WeaponAttackPreview(
+    AttackKind Kind,
+    Ability Ability,
+    string? Weapon,
+    int ExploitDice,
+    bool Strained,
+    bool Trained,
+    bool RangedInMelee,
+    ImmutableArray<string> Warnings);
 
 /// <summary>
 /// A use previewed (AB 8.3): <see cref="AbilityUse.CheckTarget"/>'s code, and when it is
@@ -73,7 +95,9 @@ public static partial class AbilityUse
     /// Previews <paramref name="abilityId"/> used by <paramref name="user"/> on <paramref name="target"/> (AB 8.3; plan
     /// call 14). It draws nothing and changes nothing. It reads the same view as <see cref="CheckTarget"/> (plan call 4),
     /// pays the cost on it as resolution does, locks the targets with <see cref="Affected"/>, and builds each setup with
-    /// the code resolution uses. Chances count the d20 faces (or the 400 face pairs under advantage or disadvantage) for
+    /// the code resolution uses; a weapon attack's (M1-16b-2) with <see cref="WeaponAttack.Plan"/>, a null mode read as
+    /// <see cref="AttackMode.Melee"/>, whose setup and parts the preview shows. Chances count the d20 faces (or the 400
+    /// face pairs under advantage or disadvantage) for
     /// which <see cref="Contests.ResolveAttack"/> hits, <see cref="Contests.ResolveCheck"/> fails (a save) or
     /// <see cref="Contests.ResolveCheck"/> succeeds (a skill contest; M1-14a plan call 3). Expected damage is
     /// exact: each part's dice-sum distribution (an integer convolution) through the ladder step
@@ -106,11 +130,6 @@ public static partial class AbilityUse
         }
 
         var ability = rules.Ability(abilityId);
-        if (ability.WeaponAttack)
-        {
-            throw new NotSupportedException("the weapon preview is built in M1-16b-2 Task 12");
-        }
-
         var paid = Resolution.Pay(rules, view, user, ability).Next;
 
         // Out of combat the use is an opener or a tick: an opener closes the Attack action it opened (M1-16b-2 lead's
@@ -121,6 +140,12 @@ public static partial class AbilityUse
         }
 
         var (squares, units) = Affected(rules, paid, user, ability, target);
+        if (ability.WeaponAttack)
+        {
+            return new AbilityPreview(
+                CommandError.None, squares, units, WeaponTargets(rules, paid, user, ability, mode ?? AttackMode.Melee, units));
+        }
+
         long difficulty = Resolution.Difficulty(rules, paid, user, ability);
         ImmutableArray<DamagePart> parts = ability.Damage.IsDefault ? [] : ability.Damage;
 
@@ -140,18 +165,59 @@ public static partial class AbilityUse
                 ? (ContestKind.Save, 1L, 0L, 1L)
                 : Odds(KindOf(ability, setup), setup);
 
-            // (normal · E[normal] + crits · E[crit]) / faces, exact.
-            var expected = Scale(Mean(rules, paid, unit, parts, false), normal);
-            if (crits != 0)
-            {
-                expected = Sum(expected, Scale(Mean(rules, paid, unit, parts, true), crits));
-            }
-
-            var damage = Reduce(expected.Num, expected.Den * faces);
+            var damage = Expected(rules, paid, unit, parts, normal, crits, faces);
             targets.Add(new TargetPreview(unit, kind, setup, Ratio(normal + crits, faces), parts, damage));
         }
 
         return new AbilityPreview(CommandError.None, squares, units, targets.ToImmutable());
+    }
+
+    // A weapon attack's targets (M1-16b-2): each one's plan on the paid state (WeaponAttack.Plan, the builder resolution
+    // uses), its attack odds and its parts, with the weapon preview and its warnings.
+    private static ImmutableArray<TargetPreview> WeaponTargets(
+        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, ImmutableArray<UnitId> units)
+    {
+        var targets = ImmutableArray.CreateBuilder<TargetPreview>(units.Length);
+        foreach (var unit in units)
+        {
+            var plan = WeaponAttack.Plan(rules, paid, user, ability, mode, unit);
+            var (kind, normal, crits, faces) = Odds(ContestKind.Attack, plan.Setup);
+            var damage = Expected(rules, paid, unit, plan.Parts, normal, crits, faces);
+
+            var warnings = ImmutableArray.CreateBuilder<string>();
+            if (plan.Strained)
+            {
+                warnings.Add(Weapons.StrainedReason);
+            }
+
+            // An improvised blow or an unarmed strike is untrained by rule, not by the unit; the haft strike is a trained
+            // blow of the pike (ruling 3, WA-23).
+            var source = plan.Source;
+            if (!plan.Spec.Trained && (source.Kind is not (AttackKind.Improvised or AttackKind.Unarmed) || source.Haft))
+            {
+                warnings.Add(Weapons.UntrainedReason);
+            }
+
+            var attack = new WeaponAttackPreview(
+                source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
+                plan.RangedInMelee, warnings.ToImmutable());
+            targets.Add(new TargetPreview(unit, kind, plan.Setup, Ratio(normal + crits, faces), plan.Parts, damage, attack));
+        }
+
+        return targets.ToImmutable();
+    }
+
+    // (normal · E[normal] + crits · E[crit]) / faces, exact.
+    private static Rational Expected(
+        RulesContext rules, GameState paid, UnitId unit, ImmutableArray<DamagePart> parts, long normal, long crits, long faces)
+    {
+        var expected = Scale(Mean(rules, paid, unit, parts, false), normal);
+        if (crits != 0)
+        {
+            expected = Sum(expected, Scale(Mean(rules, paid, unit, parts, true), crits));
+        }
+
+        return Reduce(expected.Num, expected.Den * faces);
     }
 
     /// <summary>
