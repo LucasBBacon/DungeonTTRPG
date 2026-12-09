@@ -1029,7 +1029,7 @@ Each call gives its recommendation first, then its source. "DECISION" marks a ca
   - `WeaponFixtures.OnHitFixture`: `test.onhit` redefined on `WeaponFixtures` (cost onHit, pool `pool.fight`, one effect applying `AbilityFixtures.Clumsy`, which `WeaponFixtures.EffectRecords` holds). Register it through `RulesWith`. Task 17 uses it too.
   - `OnHitFrameTests.OnHitPending(...)`: a hand-built valid OnHit state. A hero holding `act.attack`, a dagger and `test.onhit` holds the turn; the foe is `Exposed`; `Pending` is an OnHit decision (`Unit == hero`, `Source == hero.Pos`, options `[0, 1]`); the frame has `Window == null`, a setup and roll that hit, `Candidate == "test.onhit"`, `Mode == Melee`, `Weapon == daggerInstance` and `AttackAbility` set.
 
-Do not start this task until the owner has answered plan call 19.
+Plan call 19 is answered (party only, 2026-12-09): the foe-user row below follows it.
 
 - [ ] **Step 1: Write the failing tests** (`OnHitFrameTests`, on `OnHitPending`).
   - `A_hand_built_OnHit_state_loads_and_round_trips`: `GameState.Create` accepts it; the JSON contains `"kind":"OnHit"` and `"window":null`; `Save(Load(json)) == json`; the digest is equal.
