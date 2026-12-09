@@ -357,6 +357,7 @@ public class MovementCostTests
     public void A_negative_movementGranted_is_refused()
     {
         var json = Snapshot.Save(Granted(Calm(), P1, 3));
+        Assert.Contains("\"movementGranted\":3", json);
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"movementGranted\":3", "\"movementGranted\":-1")));
         Assert.Throws<ArgumentException>(() => GameState.Create(Open, [U(1, 0, 1) with { Budget = default(TurnBudget) with { MovementGranted = -1 } }], 7));
     }

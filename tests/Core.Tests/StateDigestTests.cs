@@ -169,13 +169,35 @@ public class StateDigestTests
             WithHero(hero with { Budget = budget with { ReactionUsed = true } }),
             WithHero(hero with { Budget = budget with { FreeUsed = true } }),
             WithHero(hero with { Budget = budget with { CampSpent = true } }),
-            WithHero(hero with { Budget = budget with { AttacksUsed = 1, AttacksAllowed = 2 } }),
-            WithHero(hero with { Budget = budget with { AttacksAllowed = 3 } }),
-            WithHero(hero with { Budget = budget with { ActionWeapon = 5 } }),
-            WithHero(hero with { Budget = budget with { BonusUsed = true, BonusWeapon = 5 } }),
             WithHero(hero with { Spent = [new PoolSpend("pool.a", 1)] }),
             WithHero(hero with { Spent = [new PoolSpend("pool.a", 1), new PoolSpend("pool.c", 2)] }),
             WithHero(hero with { Spent = [new PoolSpend("pool.a", 2), new PoolSpend("pool.b", 2)] }),
+        ];
+        var baseline = StateDigest.Of(s);
+        for (int i = 0; i < changed.Length; i++)
+        {
+            Assert.True(baseline != StateDigest.Of(changed[i]), $"Change {i} did not reach the digest.");
+        }
+    }
+
+    // M1-16b-2 WA-38: each Attack counter and weapon id reaches the digest, each row a valid state differing in one field.
+    [Fact]
+    public void The_attack_counters_and_weapon_ids_reach_the_digest()
+    {
+        var hero = Fixtures.U(1, 1, 1) with
+        {
+            Budget = new TurnBudget(0, 1, true, false, false, false, AttacksUsed: 1, AttacksAllowed: 3, ActionWeapon: 4, BonusWeapon: 4),
+        };
+        var foe = new Unit(new UnitId(2), new(3, 3), Faction.Enemy, [], EnemyStats, 12);
+        var s = GameState.Create(GridMap.Parse("#####", "#...#", "#.#.#", "#...#", "#####"), [hero, foe], 7, hero: Hero);
+        var budget = hero.Budget;
+        GameState WithBudget(TurnBudget b) => GameState.Create(s.Map, [hero with { Budget = b }, foe], 7, hero: Hero);
+        GameState[] changed =
+        [
+            WithBudget(budget with { AttacksUsed = 2 }),
+            WithBudget(budget with { AttacksAllowed = 4 }),
+            WithBudget(budget with { ActionWeapon = 5 }),
+            WithBudget(budget with { BonusWeapon = 5 }),
         ];
         var baseline = StateDigest.Of(s);
         for (int i = 0; i < changed.Length; i++)
