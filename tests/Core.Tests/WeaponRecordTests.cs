@@ -165,6 +165,49 @@ public class WeaponRecordTests
     }
 
     [Fact]
+    public void A_weapon_die_count_above_20_is_refused()
+    {
+        string weapon = LongswordWeapon.Replace("[\"1d8\"]", "[\"21d8\"]", StringComparison.Ordinal);
+
+        var ex = Assert.Throws<ContentLoadException>(() => Load(Longsword(weapon)));
+
+        Assert.Equal((ItemsKind.File, "$.items[0].weapon.dice[0]"), (ex.File, ex.Field));
+        Assert.Contains("at most 20", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_weapon_die_count_of_20_loads()
+    {
+        string weapon = LongswordWeapon.Replace("[\"1d8\"]", "[\"20d8\"]", StringComparison.Ordinal);
+
+        var item = Load(Longsword(weapon)).Find<ItemDefinition>(ItemId)!;
+
+        Assert.Equal(new WeaponDice(20, 8), item.Weapon!.Dice[0]);
+    }
+
+    [Fact]
+    public void A_versatile_die_count_above_20_is_refused()
+    {
+        string weapon = LongswordWeapon.Replace("\"1d10\"", "\"21d10\"", StringComparison.Ordinal);
+
+        var ex = Assert.Throws<ContentLoadException>(() => Load(Longsword(weapon)));
+
+        Assert.Equal((ItemsKind.File, "$.items[0].weapon.versatileDice"), (ex.File, ex.Field));
+        Assert.Contains("at most 20", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Two_weapon_die_groups_are_refused()
+    {
+        string weapon = LongswordWeapon.Replace("[\"1d8\"]", "[\"1d8\", \"1d6\"]", StringComparison.Ordinal);
+
+        var ex = Assert.Throws<ContentLoadException>(() => Load(Longsword(weapon)));
+
+        Assert.Equal((ItemsKind.File, "$.items[0].weapon.dice"), (ex.File, ex.Field));
+        Assert.Contains("one die group", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_weapon_naming_no_verb_is_refused()
     {
         string weapon = LongswordWeapon.Replace("verb.parry", "verb.none", StringComparison.Ordinal);

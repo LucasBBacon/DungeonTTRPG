@@ -196,7 +196,7 @@ public sealed class WeaponsKind : ContentKind
     public override ImmutableArray<ContentRecord> Read(ContentFile file)
     {
         var dto = ContentJson.Read<WeaponsDto>(file);
-        var exploit = Bands(file, "$.exploitDiceByBand", dto.ExploitDiceByBand);
+        var exploit = Bands(file, "$.exploitDiceByBand", dto.ExploitDiceByBand, [20, 20, 20]);
 
         var precision = Need(file, "$.precisionLaunchers", dto.PrecisionLaunchers);
         bool enabled = Need(file, "$.precisionLaunchers.enabled", precision.Enabled);
@@ -206,7 +206,7 @@ public sealed class WeaponsKind : ContentKind
                 file.Name, "$.precisionLaunchers.enabled", "precisionLaunchers.enabled is false; it changes only through the W 6.5 gate.");
         }
 
-        var precisionBands = Bands(file, "$.precisionLaunchers.byBand", precision.ByBand);
+        var precisionBands = Bands(file, "$.precisionLaunchers.byBand", precision.ByBand, [1, 2, 3]);
         var rows = RowDice(file, "$.monsterRowDie", dto.MonsterRowDie);
         var (heavy, longbow) = StrengthByClass(file, "$.strengthByClass", dto.StrengthByClass);
         int forcedMoveCap = AtLeast(file, "$.forcedMoveCapPerHit", dto.ForcedMoveCapPerHit, 1);
@@ -264,8 +264,9 @@ public sealed class WeaponsKind : ContentKind
         }
     }
 
-    // Exactly three bands (W 6.3), each at least 1.
-    private static ImmutableArray<int> Bands(ContentFile file, string field, int[]? values)
+    // Exactly three bands (W 6.3), each at least 1 and at most its cap (M1-16b WA-53: Exploit 20, the die-count bound;
+    // Precision [1, 2, 3], the W 6.5 ceiling).
+    private static ImmutableArray<int> Bands(ContentFile file, string field, int[]? values, int[] caps)
     {
         var array = Need(file, field, values);
         if (array.Length != 3)
@@ -273,11 +274,21 @@ public sealed class WeaponsKind : ContentKind
             throw new ContentLoadException(file.Name, field, $"there are {array.Length} entries; there are exactly 3, one per band (W 6.3).");
         }
 
-        foreach (int v in array)
+        for (int i = 0; i < array.Length; i++)
         {
+            int v = array[i];
             if (v < 1)
             {
                 throw new ContentLoadException(file.Name, field, $"an entry is {v}; each is at least 1.");
+            }
+
+            if (v > caps[i])
+            {
+                string cap = caps[0] == caps[1] && caps[1] == caps[2]
+                    ? caps[0].ToString(CultureInfo.InvariantCulture)
+                    : "[" + string.Join(", ", caps.Select(c => c.ToString(CultureInfo.InvariantCulture))) + "]";
+                throw new ContentLoadException(
+                    file.Name, field, $"entry {i} is {v}; at most {cap}.");
             }
         }
 
