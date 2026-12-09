@@ -995,7 +995,7 @@ what catches it. `W211CheckTests` parses this table.
 | 2 | A verb references a condition of a later wave than its own, or a family's `wave` is earlier than its verb's | check | `content.W211.VerbWave`: a weapon family, stubs included, earlier than its verb; a verb of wave ≤ `Waves.Build` naming a condition neither in `conditions/conditions.json` nor among the core definitions |
 | 3 | Reach above 3, `minReach` above reach, `minReach` above 1 without a close attack, or reach 3 reachable with `minReach` 1 | check + deferral | `content.W211.Reach`, against `reachMax` in `items/weapons.json`; a base reach above 2 also fails (W 8: reach 3 comes only from the Long Haft property on a `minReach` 2 weapon), and so does reach 3 or more with `minReach` 1; reach 3 made reachable by a property (Long Haft) waits for the property engine (M1-16e) |
 | 4 | A two-handed weapon is not bulky | refusal | `ItemRules` rule 3 (bulky size for `twoHand`) and rule 8 (`twoHanded` ⇔ `twoHand`) |
-| 5 | A family with `range` lacks the `launcher` tag or the reverse, or a record stores an attack ability | check + refusal | `content.W211.LauncherRange` (`range` ⇔ `launcher`, `thrown{}` ⇔ the `thrown` tag); the strict item and family DTOs refuse an `ability` key |
+| 5 | A family with `range` lacks the `launcher` tag or the reverse, or a record stores an attack ability | check + refusal | `content.W211.LauncherRange` (`range` ⇔ `launcher`, `thrown{}` ⇔ the `thrown` tag); the strict item and family DTOs refuse an `ability` key; a `weaponAttack` record that declares `ability` is refused when held by a unit with no monster profile (`AbilityUse.Usable`, `InvalidOption`; `MonsterAttackTests.A_hero_held_weapon_attack_that_declares_an_ability_is_refused`) |
 | 6 | A monster weapon's flat or band EV is out of band, or a non-boss unit fails the 6.4 or Receive guards | deferral | M1-22 runs it on monster records; 16a builds `MonsterWeapons.Die`, `BandEvPermille`, `FlatOk` and `InBand` on fixtures (ruling 4); the Precision term is built in M1-16b-1 (`PrecisionAt`, `BandEvPermille`'s launcher input) |
 | 7 | A condition or guard verb on a minion is not inert, or not counted under ENM 9.1–9.2 | deferral | M1-22 counts guard and condition verbs; 16a builds `Weapons.InertOnMinion` |
 | 8 | A soft threshold does not name the Strained penalty, or a record writes a threshold or training | refusal + check | the strict DTOs refuse a threshold or training on an item and a threshold on a family; `content.W211.StrainedNamed`: a built-wave weapon family without `strengthClass`, or a threshold with no `StrengthThreshold` greyed reason |
@@ -1033,6 +1033,167 @@ Plan calls:
 7. A family with no `training` throws `ArgumentException`; every weapon family has one (W 20.1).
 
 No version, save, digest, content-hash or golden change. Recorded command logs and saves stay valid. No combat code reads the new queries until 16b-2.
+
+### M1-16b-2 notes for owners
+
+M1-16b-2 ([plan](../superpowers/plans/2026-12-09-m1-16b-2-weapon-attack.md)) is the weapon attack and all M1-16b state,
+bound by the [M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md) (rulings 1–6, its code
+rows and lead's calls 1–17). Owner answers, 2026-12-09:
+1. One PR carries all 16b state under one save bump (15 → 16) and one rules bump (12 → 13).
+2. The step-7 `onHit` choice is offered on an opener as a pending decision; the before-round-1 check widens to the new
+   kind. Fixture-only in 16b.
+3. AI scoring of improvised and unarmed attacks is M1-23's (the carry already there); 16b-2 makes both modes legal and
+   previewable.
+4. A `natural.*` attack never takes Exploit, even when its record declares Dexterity: the Exploit gate tests the
+   `natural.` id prefix, not the roll ability.
+5. `act.attack` may target any unit, allies included: its target spec omits `who`, as `act.shove` does. Out of combat,
+   `combatOnly` still refuses an attack on an ally (`NotInCombat`).
+6. Only party users are asked the own-turn step-7 `onHit` choice. A foe's own-turn step 7 is skipped (`never`) until
+   M1-23's scorer answers it (carried to M1-23).
+7. At most one `onHit` ability is taken per hit, offered in ordinal id order. **Provisional:** reread in M1-16e and
+   M1-20 (carried there).
+
+Plan calls (one line each; the plan has the detail):
+1. `AttackKind { Melee, Reach, Throw, Launcher, Improvised, Unarmed }` is derived from the mode input, the weapon and the
+   distance; `AttackMode` stays the four-value input. 16c and 16d append kinds.
+2. At distance 1 a pike gives the haft strike on both the `melee` and `improvised` inputs; `TooClose` comes only from a
+   `minReach` 2 weapon with no `haftStrike` (a fixture: no shipped weapon is one).
+3. A null mode means `Melee`, normalised once; an undefined mode throws `ArgumentOutOfRangeException`; a mode on a
+   non-`weaponAttack` ability is `InvalidOption`; a weaponless `melee` is `NoWeapon`, with no silent unarmed fallback.
+4. The refusal order: `NoWeapon` and `LoadingSpent` come before the target shape, then `TooClose`, `OutOfRange` and the
+   rest; neither ever greys the bar (`CheckUsable` stays mode-free).
+5. `act.attack` omits `who` (owner answer 5) and is `combatOnly`.
+6. **Departure, flagged:** a `weaponAttack` record accepts only `{shape: single}` with no `range` and no `count`, against
+   REC lead's call 1 / WA-13 ("target spec allowed"); the cost is `attack`, `action` or `bonus`; the declared ability
+   is Strength or Dexterity. M1 has no multi-target or ranged weaponAttack content; widening later needs no save change.
+   Carried to M1-19.
+7. Names: the record field `AbilityDefinition.DeclaredAbility` (JSON `ability`), the frame field
+   `AbilityFrame.AttackAbility`, the command field `UseAbilityCommand.Mode` (log and frame key `attackMode`).
+8. The derived-part bound is checked twice: at load (`[20d12 + MaxPartFlat, 20d12, ..stored]`) and at build time on
+   the plan's parts (throws `InvalidOperationException`).
+9. The ability choice: faces scaled to 400, hits include crits, raw linear averages (no min-1 clamp, no ladder), Exploit
+   counted only when unspent under folded advantage, ties to Dexterity; profiles and pinned resumes skip it.
+10. Part order `[part0, exploit?, ..record.Damage]`: every flat on part 0; Exploit is dice-only with part 0's type and die.
+11. The open Attack action: closed is `(AttacksUsed, AttacksAllowed) = (0, 0)`, open is `1 ≤ used < allowed`; charges
+    hold cost bits only; the opener closes the action; `oneOf` refuses a continuing attack after a bonus action;
+    `TurnBudget.MaxAttacksPerAction` is 4.
+12. **Reading, flagged:** the budget holds `ActionWeapon` and `BonusWeapon` (`int?`), written only for a Loading
+    weapon's launcher shot, so **Loading limits shots, not blows**: an improvised blow with a crossbow is not
+    Loading-limited (W 9.3, which REC lead's call 8 does not state). One stored id means a second Loading weapon in the
+    same action overwrites the first (carried to M1-19).
+13. **Departure (harmless), flagged:** `GameState.TurnId` (a `long`) rises at every `StartTurn` (a lost turn included)
+    and in `Turns.FightReady`, which also runs at a declaration with no opener; W 20.3 (REC lead's call 5, WA-47) names
+    only the opener. Only monotonicity matters.
+14. `Unit.LastUsed`: string keys from `TurnKeys.All = ["exploit"]`, absence means never used, ids `0..TurnId`, never
+    cleared; spent iff the key's entry equals the current `TurnId`.
+15. Test seams live on `RulesContext` in one private record (stop-short squares, untrained units, attacks per action
+    1..4, actions per turn 1..2, weapons tuning, monster profiles keyed by unit and ability id); none is saved.
+16. Spelling: modes lower-camel through `AttackModes`; the frame's `attackAbility` PascalCase; `DecisionKind` by name.
+17. Step 7 reuses `GameState.Resolution` and `AbilityFrame`; the frame's `Window` is nullable, null only for OnHit; a
+    Reaction frame holds the pre-window setup, an OnHit frame the post-window setup that hit.
+18. **Provisional, flagged (owner answer 7):** the step-7 walk offers `[0 decline, 1 take]` over held `onHit` abilities
+    in ordinal order, **at most one taken per hit**; on the user's own turn or an opener, `never` off-turn until M1-16d.
+    CL 8.3 caps only Techniques at one per hit, and W 7.5 step 7 says "charge properties" (plural). The spend raises
+    `AbilityCostPaid` with no second `AbilityUsed`; an opener's turn-pool spend merges into `Unit.Opener.TurnPools`.
+19. **Departure, flagged (owner answer 6):** only party users are asked the `onHit` choice; ruling 4 and WA-25 name no
+    faction, so this narrows ruling 4 for M1. A foe's own-turn step 7 is `never` (carried to M1-23).
+20. Steps 7 and later run only for `weaponAttack`, never for an `AttackResolve` record, so every existing event pin
+    stays green.
+21. The frame's weapon is always a held instance (null for unarmed and profile attacks); every resume re-derives the
+    source and throws if its instance differs.
+22. `ExploitApplied(Source, Dice, DieSides, ViaAim)`, raised after the landing iff Exploit dice were rolled and the run
+    has not ended, even if the target died; the `exploit` key is written on such a hit before the damage roll.
+23. `AttackDeclared.Weapon` is the item record id: null for unarmed and `natural.*`.
+24. Weapon attacks open the existing `AttackRoll` window; `Resolution.Prepare` throws for a `weaponAttack` permanently.
+25. Profiles: a declared ability is required except on `natural.*` (Strength by default), no choice, `Melee` only, no
+    auto-haft, no Loading, Strained and training judged by the item, Precision on Dexterity launchers, the flat from the
+    profile with no ability term; `act.attack` never reads a profile.
+26. Warnings: `Weapons.StrainedReason` (`StrengthThreshold`) and the new `Weapons.UntrainedReason` (`UntrainedWeapon`)
+    ride in the preview's warnings and never refuse.
+27. Client: quiet `GameController.Play` cases for `AttackDeclared` and `ExploitApplied`; `DecisionPanel` labels
+    ("Boon n"; "Decline"/"Take" for Reaction and OnHit).
+28. Precision on is tested through `WithWeaponsTuning`; the loader still refuses `precisionLaunchers.enabled`.
+29. Tests use real `item.weapon.*` records; a weapon no M1 record matches (the haft-less pike, the thrown rapier) is an
+    `ItemFixtures.RepositoryWith` edit; `WeaponFixtures` and `PreviewKit` are shared.
+30. The off-turn step-7 guard is tested by calling `Resolution.Use` directly.
+31. A thrown weapon stays with the thrower (W 9.3): a throw moves no item, on a hit or a miss.
+32. A focus in the main hand gives `NoWeapon` for `melee`, `throw` and `improvised` (the focus bash is M2; no M1 focus
+    item exists).
+
+Calls made while building, flagged for review:
+- **A taken `onHit` is paid before the damage.** It is chosen at W 7.5 step 7, before the damage roll (step 8). If the
+  damage kills the target, the `onHit`'s effects (step 11) never land, but its cost is still paid. This follows W 7.5's
+  order. Carried to M1-16e and M1-20, to reread when real `onHit` abilities exist.
+- The frame's mode and the ability's `weaponAttack`-ness are checked when the decision is answered (`Continue` throws),
+  not at `Snapshot.Load`, which has no rules context: a crafted save with a mismatched frame loads, then throws when
+  answered.
+- An `onHit` frame loads when its user holds the turn (never before round 1, as `CombatState.HoldsTurn` reads it) or,
+  before round 1, is the opener; an opener's ask loads through the opener path only.
+- A launcher's `throw` input keeps its `NoWeapon` refusal although the loader makes it unreachable (defence in depth).
+- `FrameRecord` was first built with fields 20–23 written only for a weapon frame; that was reversed in review (the
+  encoding was not injective over loadable states). The record is a fixed 24 fields.
+
+Versions and evidence:
+- Save version 16 and rules version 13, both bumped once (Task 2); later format changes extended the v16 history line in
+  place. **Recorded version-15 saves and logs are refused.** `GenVersion` stays 1.
+- Digest record field counts: `StateRecord` 25 (`turnId`), `UnitRecord` 19 (`lastUsed`), `BudgetRecord` 12 (the
+  attack counters and the two weapon ids), `FrameRecord` 24 (mode, weapon, attack ability, aim). `FrameRecord` field 9
+  is now `OptionalString` (tag `01` and the name for a Reaction frame, `00` for OnHit; Task 16), so every Reaction
+  frame's digest bytes moved; no test pins one.
+- Content hashes regenerated: `Manifest` and `Display` moved (the new `CommandError` greyed rows, the `UntrainedWeapon`
+  warning, `act.attack` and their strings); `GenContent` did not.
+- **Goldens moved: none.** `git diff 4cbc4d9..HEAD` is empty for `OpenerTests.cs` (`Seed7OpenerD20 = 3`),
+  `CombatScenarioTests.cs`, `DamageReplayTests.cs`, `ContestReplayTests.cs` and `DecisionTests.cs`, and each passes
+  unedited.
+- The intended interim steps between Tasks 7 and 18 no longer exist at the end of the PR: the
+  `NotSupportedException`s for weapon targeting, the preview, resolution and suspension; `WeaponAttack.Ready`'s
+  `InvalidOption` for a `natural.*` id or a declared ability (replaced by the profile branch); and the unsupported-kind
+  throw for an OnHit answer. `Resolution.Prepare`'s `InvalidOperationException` for a weapon attack stays (plan call
+  24).
+- W 21.2 test 22's versatile-Exploit half: no M1 hero weapon is both versatile and Dexterity-rollable, so it is pinned on
+  a monster profile (`MonsterAttackTests.A_Dexterity_profile_takes_Exploit_on_its_versatile_die`).
+- Re-pinned literals, by test (no assertion changed but the literal):
+  - Task 2, the save version 15 → 16 (newer-version literals 16 → 17, the "reads version" messages, the header pin):
+    `AbilityShapeTests.A_self_use_round_trips_through_the_command_log_and_a_frame`;
+    `AskMeTests.A_v8_shrine_decision_still_loads`; `CombatStartTests.A_v7_save_is_refused` and
+    `Snapshot_v8_round_trips_the_marker_and_the_mark`; the `CommandLogTests.Log` helper (every test in the class);
+    `DisengageTests.A_budget_with_Disengaged_saves_loads_and_digests_differently` and `A_v12_save_is_refused`;
+    `HeldEventsTests.A_v8_save_is_refused` and `Held_events_round_trip_and_reach_the_digest`;
+    `HitPointStateTests.A_v5_save_is_refused` and `Hp_and_the_hp_basis_survive_save_and_load`;
+    `ItemPersistenceTests.A_v13_save_is_refused` and `A_version_14_save_is_refused`;
+    `LockoutStateTests.A_v9_save_is_refused`; `MovementCostTests.A_v10_save_is_refused` and
+    `MovementGranted_round_trips_and_reaches_the_digest`; `PersistenceTests.Load_rejects_malformed_input`,
+    `Load_rejects_newer_version`, `M0_snapshot_and_log_are_refused_as_version_1`,
+    `Load_rejects_an_out_of_range_run_seed`, `Save_is_single_line_json_with_version_first_and_plain_map_rows`,
+    `Newer_version_is_reported_before_content_is_validated`, `Load_rejects_duplicate_and_missing_properties`,
+    `Command_log_load_rejects_duplicate_properties`, `Version_too_large_for_an_int_is_still_a_newer_version`,
+    `Command_log_load_rejects_malformed_input`, `Command_log_load_rejects_newer_version`,
+    `A_version_2_save_is_a_version_error`, `A_version_3_save_is_a_version_error`, `A_version_4_save_is_a_version_error`
+    and `The_header_reads_without_loading_the_state` (`Assert.Equal(16, header.SaveVersion)`);
+    `ReactionTests.The_policy_log_tag_has_only_its_fields`; `RunStateTests.A_v6_save_is_refused` and
+    `The_run_state_survives_save_and_load`; `TurnTests.An_end_turn_with_missing_or_foreign_fields_is_refused`;
+    `UnitStateTests.A_v11_save_is_refused`; `UseAbilityTests.Each_log_tag_rejects_foreign_fields`.
+  - Task 2, the rules version: `RunConfigTests.Gen_version_is_one_and_rules_version_is_twelve` renamed
+    `..._thirteen`, asserting 13.
+  - Task 2, the state tail `"fightCount":N}` gains `,"turnId":0`: `ItemPersistenceTests.A_new_state_round_trips_with_no_items`,
+    `A_state_with_items_coin_and_active_set_B_round_trips` and `Ground_claimed_and_carried_items_round_trip`.
+  - Task 3, the budget tail gains `"attacksUsed":0,"attacksAllowed":0,"actionWeapon":null,"bonusWeapon":null`:
+    `CombatStartTests.Snapshot_v8_round_trips_the_marker_and_the_mark` (the opener JSON),
+    `DisengageTests.A_budget_with_Disengaged_saves_loads_and_digests_differently`,
+    `DisengageTests.An_opener_charge_carrying_Disengaged_is_refused` and
+    `MovementCostTests.An_opener_charge_with_granted_movement_is_refused` (the `Charged` const). Its fix round added an
+    `Assert.Contains` guard to `MovementCostTests.A_negative_movementGranted_is_refused`.
+  - Task 5, `"activeSet":"B"}` → `"activeSet":"B","lastUsed":[]}`:
+    `ItemPersistenceTests.A_state_with_items_coin_and_active_set_B_round_trips`.
+  - Task 15, the frame tails gain `,"attackMode":null,"weapon":null,"attackAbility":null,"aim":false}`:
+    `AbilityShapeTests.A_self_use_round_trips_through_the_command_log_and_a_frame` (its three Replace-then-Throws now
+    guarded by `Assert.Contains`) and `HiddenTests.Harmful_round_trips_and_reaches_the_digest`.
+
+Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md): M1-16c (the off-hand trigger's own
+record of an Attack-action attack), M1-16d (`Resolution.Opportunity` through `WeaponAttack`), M1-16e (`CheckOnHit` rules
+3 and 7 for Thunderous; plan call 18; the paid-before-damage order), M1-19 (plan calls 6 and 12), M1-20 (`CheckOnHit`
+rule 6 for Hew; plan call 18; the paid-before-damage order), M1-22 (the natural attack's type and reach source; throw,
+Loading and the haft strike on profiles; the monster at-will cost; the profile seam), M1-23 (a foe's step-7 choice).
 
 ## All steps in order
 
@@ -1073,4 +1234,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16b-2 (the weapon attack), once M1-16b-1 is merged.
+**Next step to start:** M1-16c (verbs and dual wielding), once M1-16b-2 is merged.
