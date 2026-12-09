@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Dungeon.Core.Canonical;
 using Dungeon.Core.Content;
+using Dungeon.Core.Items;
 using Dungeon.Sim.Tools;
 using Dungeon.Core.Validation;
 using Dungeon.Core.Validation.Checks;
@@ -484,6 +485,21 @@ public class NamingChecksTests
         Assert.Equal("items", row.GetProperty("doc").GetString());
         string strings = File.ReadAllText(Path.Combine(root, "strings", "en.json"));
         Assert.Contains("{\"key\": \"items.greyed.StrengthThreshold\", \"text\": \"Too heavy to wield well\", \"field\": \"label\"}", strings);
+    }
+
+    [Fact]
+    public void Untrained_weapon_has_a_greyed_row_and_string()
+    {
+        // M1-16b-2 (WA-13): UntrainedWeapon is a warning, like StrengthThreshold: a row and a string, no CommandError member.
+        Assert.Equal("UntrainedWeapon", Weapons.UntrainedReason);
+        Assert.False(Enum.IsDefined(typeof(CommandError), "UntrainedWeapon"));
+        string root = Path.Combine(RepoRoot.Find(), "content");
+        using var rows = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "naming", "greyed_reasons.json")));
+        var row = rows.RootElement.GetProperty("reasons").EnumerateArray()
+            .Single(r => r.GetProperty("id").GetString() == "UntrainedWeapon");
+        Assert.Equal("items", row.GetProperty("doc").GetString());
+        string strings = File.ReadAllText(Path.Combine(root, "strings", "en.json"));
+        Assert.Contains("{\"key\": \"items.greyed.UntrainedWeapon\", \"text\": \"Not trained with this weapon\", \"field\": \"label\"}", strings);
     }
 
     private sealed record NamedFixture(

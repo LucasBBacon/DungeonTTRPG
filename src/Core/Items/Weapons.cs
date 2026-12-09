@@ -20,6 +20,12 @@ public static class Weapons
     /// </summary>
     public const string StrainedReason = "StrengthThreshold";
 
+    /// <summary>
+    /// The greyed-reason id of the untrained-weapon warning (WA-13). Like <see cref="StrainedReason"/> it is a warning,
+    /// never a refusal: it has a greyed row and no <see cref="CommandError"/> member.
+    /// </summary>
+    public const string UntrainedReason = "UntrainedWeapon";
+
     /// <summary>The unarmed strike (W 13): <see cref="Base"/> + Strength, of <see cref="Type"/>, at <see cref="Reach"/>.</summary>
     public sealed record UnarmedStrike(int Base, DamageType Type, int Reach);
 

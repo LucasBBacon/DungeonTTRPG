@@ -230,6 +230,20 @@ public enum CommandError
     /// never carrying (ITEMS 12.9).
     /// </summary>
     HardRequirement,
+
+    // M1-16b-2: the weapon attack's refusals (REC WA-13, lead's calls 8 and 10) and the onHit refusal (ruling 4). Greyed rows use doc "ab".
+
+    /// <summary>The target is closer than the weapon allows (a ranged weapon's minimum range, W 6).</summary>
+    TooClose,
+
+    /// <summary>The attack names a weapon the unit does not hold (or holds none and has no unarmed fallback).</summary>
+    NoWeapon,
+
+    /// <summary>A loading weapon was fired this turn and has not been reloaded (W 8).</summary>
+    LoadingSpent,
+
+    /// <summary>The action only exists as a follow-up to a hit (ruling 4), and no hit opened it.</summary>
+    OnHitOnly,
 }
 
 /// <summary>
