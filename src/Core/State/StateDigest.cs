@@ -319,12 +319,15 @@ public static class StateDigest
 
     // The suspended use (M1-11 plan call 12). The target is a tagged union: the tag, then each shape's fields (absent or
     // empty for the other shapes; a self target has its tag alone). The setup and roll are written field by field; a save difficulty is present only for
-    // a save. Field 19 is the Harmful bit (M1-13b plan call 10).
+    // a save. Field 19 is the Harmful bit (M1-13b plan call 10). A weapon attack's frame (M1-16b-2 Task 15) has four
+    // fields more: 20 the mode by its log name, 21 the weapon instance, 22 the roll ability by name and 23 the aim bit.
+    // Any other frame has the first 20 fields alone, so its bytes are those it had before weapon attacks.
     private sealed class FrameRecord(AbilityFrame f) : ICanonical
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(20);
+            bool weapon = f.Mode is not null;
+            w.BeginRecord(weapon ? 24 : 20);
             w.Int32(0, f.User.Value);
             w.String(1, f.AbilityId);
             var (tag, units, point, aim) = f.Target switch
@@ -354,6 +357,16 @@ public static class StateDigest
             w.List(18, f.Held.IsDefault ? throw new ArgumentException("The held events are uninitialised.", nameof(f)) : f.Held,
                 (e, held) => e.Record(0, new HeldRecord(held)));
             w.Bool(19, f.Harmful);
+            if (weapon)
+            {
+                w.OptionalString(20, AttackModes.Name(f.Mode!.Value));
+                w.OptionalInt32(21, f.Weapon);
+                w.OptionalString(22, f.AttackAbility is { } ability
+                    ? Enum.GetName(ability) ?? throw new ArgumentException($"Unknown roll ability {ability}.", nameof(f))
+                    : null);
+                w.Bool(23, f.Aim);
+            }
+
             w.EndRecord();
         }
     }

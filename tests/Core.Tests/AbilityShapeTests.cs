@@ -375,7 +375,7 @@ public class AbilityShapeTests
         var asked = Asked(new SelfTarget());
         string json = Snapshot.Save(asked);
         Assert.Contains("\"targets\":null,\"point\":null,\"dir\":null,", json);
-        Assert.Contains("\"harmful\":false,\"self\":true}", json);
+        Assert.Contains("\"harmful\":false,\"self\":true,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false}", json);
         var back = Snapshot.Load(json);
         Assert.IsType<SelfTarget>(back.Resolution!.Target);
         Assert.Equal(json, Snapshot.Save(back));
@@ -384,10 +384,13 @@ public class AbilityShapeTests
 
         // Other frames write "self": null; a frame with no self key, or with "self": false, is refused.
         string units = Snapshot.Save(Asked(new UnitsTarget([Hero])));
-        Assert.Contains("\"harmful\":false,\"self\":null}", units);
-        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(units.Replace(",\"self\":null}", "}", StringComparison.Ordinal)));
-        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"self\":true}", "\"self\":false}", StringComparison.Ordinal)));
-        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(units.Replace("\"self\":null}", "\"self\":true}", StringComparison.Ordinal)));
+        Assert.Contains("\"harmful\":false,\"self\":null,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false}", units);
+        Assert.Contains(",\"self\":null,", units);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(units.Replace(",\"self\":null,", ",", StringComparison.Ordinal)));
+        Assert.Contains("\"self\":true,", json);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"self\":true,", "\"self\":false,", StringComparison.Ordinal)));
+        Assert.Contains("\"self\":null,", units);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(units.Replace("\"self\":null,", "\"self\":true,", StringComparison.Ordinal)));
     }
 
     // --- Fixtures ---

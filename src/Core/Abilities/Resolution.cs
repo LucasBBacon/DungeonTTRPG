@@ -115,8 +115,13 @@ internal static class Resolution
     /// <para>
     /// Loading checks the frame's structure only. The rules-dependent part is checked here, and a mismatch throws
     /// <see cref="InvalidOperationException"/>: the ability and the candidate are known, the candidate is a reaction with
-    /// the frame's trigger, the trigger is the ability's window (an attack's or a save's), and a save difficulty is held
-    /// exactly for a save.
+    /// the frame's trigger, the trigger is the ability's window (an attack's or a save's; a weapon attack's is the attack
+    /// roll's), a save difficulty is held exactly for a save, and an attack mode exactly for a weapon attack.
+    /// </para>
+    /// <para>
+    /// A weapon attack (M1-16b-2 Task 15; plan calls 17 and 21) resumes in <c>DecideWeapon</c>: the plan is built again
+    /// on the state after the window, pinned to the frame's roll ability, and must use the frame's weapon instance and roll
+    /// mode, or <see cref="InvalidOperationException"/>. <see cref="AttackDeclared"/> is not raised again.
     /// </para>
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) Continue(RulesContext rules, GameState s, bool take)
@@ -135,6 +140,7 @@ internal static class Resolution
         {
             AttackResolve => ReactionTrigger.AttackRoll,
             SaveResolve => ReactionTrigger.OwnSave,
+            _ when ability.WeaponAttack => ReactionTrigger.AttackRoll,
             _ => throw new InvalidOperationException($"The suspended ability \"{ability.Id}\" rolls nothing; it has no reaction window."),
         };
         if (frame.Window != window)
@@ -145,6 +151,11 @@ internal static class Resolution
         if ((ability.Resolve is SaveResolve) != frame.SaveDifficulty.HasValue)
         {
             throw new InvalidOperationException($"The suspended ability \"{ability.Id}\" holds a save difficulty exactly when it is a save.");
+        }
+
+        if (ability.WeaponAttack != frame.Mode.HasValue)
+        {
+            throw new InvalidOperationException($"The suspended ability \"{ability.Id}\" holds an attack mode exactly when it is a weapon attack.");
         }
 
         if (rules.FindAbility(frame.Candidate) is not { Reaction: { } spec } || spec.Trigger != frame.Window)
@@ -183,8 +194,11 @@ internal static class Resolution
             (setup, s) = (next, after);
         }
 
-        var use = new InFlight(frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0, frame.Harmful);
-        s = Decide(rules, s, use, reactor, setup, frame.Roll, events);
+        var use = new InFlight(
+            frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0, frame.Harmful, frame.Mode, frame.AttackAbility);
+        s = ability.WeaponAttack
+            ? DecideWeapon(rules, s, use, reactor, frame, setup, events)
+            : Decide(rules, s, use, reactor, setup, frame.Roll, events);
         if (s.Ended is null)
         {
             s = Targets(rules, s, use, frame.Index + 1, events, before, prior);
@@ -245,9 +259,12 @@ internal static class Resolution
 
     // One use in flight: who, what, aimed where, the locked targets and the save DC captured at the lock (0 for none).
     // Harmful is carried from an earlier suspension of the use (M1-13b plan call 10): false from Use, the frame's bit
-    // from Continue.
+    // from Continue. Mode is a weapon attack's input (M1-16b-2), and PinnedAbility the roll ability a resumed weapon
+    // attack keeps (the frame's AttackAbility, M1-16b-2 Task 15): Continue's plan for the frame's target reads it, and a
+    // later target chooses afresh.
     private sealed record InFlight(
-        UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful, AttackMode? Mode = null);
+        UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful,
+        AttackMode? Mode = null, Ability? PinnedAbility = null);
 
     // The locked targets from `from` on, then AbilityResolved and the Hidden end (EndHidden); stops at a suspension or a
     // run end. `before` is the state the use's factions are judged on, `prior` the use's events raised before `events`.
@@ -535,7 +552,7 @@ internal static class Resolution
 
         if (ability.WeaponAttack)
         {
-            return ResolveWeapon(rules, s, use, target, events);
+            return ResolveWeapon(rules, s, use, index, events);
         }
 
         if (Prepare(rules, s, use.User, ability, target, use.Difficulty) is not { } setup)
@@ -587,11 +604,13 @@ internal static class Resolution
 
     // M1-16b-2 Task 13 (W 7.5; plan calls 20, 22 to 24): one target of a weapon attack. The plan on the paid state
     // (before the draw), AttackDeclared, the d20 on the plan's mode, the attack-roll window on the plan's setup, then the
-    // outcome on the setup the window leaves, AttackRolled, and on a hit LandWeapon. A window that asks cannot suspend a
-    // weapon attack until Task 15.
+    // outcome on the setup the window leaves (Struck). A window that asks suspends the attack (Task 15; plan calls 17 and
+    // 21): the frame holds the plan's pre-window setup, the mode, the held weapon instance and the roll ability, and
+    // DecideWeapon takes it up again.
     private static GameState ResolveWeapon(
-        RulesContext rules, GameState s, InFlight use, UnitId target, ImmutableArray<GameEvent>.Builder events)
+        RulesContext rules, GameState s, InFlight use, int index, ImmutableArray<GameEvent>.Builder events)
     {
+        var target = use.Locked[index];
         var plan = WeaponAttack.Plan(rules, s, use.User, use.Ability, use.Mode!.Value, target);
         events.Add(new AttackDeclared(
             use.User, target, plan.Source.Kind, plan.Setup.Mode, false, plan.Spec.Ability, plan.Source.Item?.Id));
@@ -602,7 +621,10 @@ internal static class Resolution
         var (fired, ask, setup, after) = Reactions.Window(rules, s, target, ReactionTrigger.AttackRoll, plan.Setup, roll);
         if (ask is not null)
         {
-            throw new NotSupportedException("suspending a weapon attack is built in M1-16b-2 Task 15");
+            var frame = new AbilityFrame(
+                use.User, use.Ability.Id, use.Target, use.Locked, index, ReactionTrigger.AttackRoll, plan.Setup, roll, ask, null, [],
+                Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: false);
+            return Suspend(s, frame, events);
         }
 
         if (fired is not null)
@@ -610,7 +632,40 @@ internal static class Resolution
             events.Add(new ReactionTaken(target, fired));
         }
 
-        s = after;
+        return Struck(rules, after, use, target, plan, setup, roll, events);
+    }
+
+    // M1-16b-2 Task 15 (plan calls 17 and 21; Review Focus 1): the window of a suspended weapon attack closed on
+    // `setup`. The plan is built again on the state after the window, pinned to the frame's roll ability (no choice is
+    // made twice); it must be made with the frame's weapon instance and fold the frame's roll mode (no M1 ward changes a
+    // fold input), or InvalidOperationException. AttackDeclared is not raised again and nothing is drawn: the outcome is
+    // the frame's roll against the window's setup (Struck).
+    private static GameState DecideWeapon(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        var plan = WeaponAttack.Plan(rules, s, use.User, use.Ability, use.Mode!.Value, target, use.PinnedAbility);
+        if (plan.Source.Instance != frame.Weapon)
+        {
+            throw new InvalidOperationException(
+                $"The suspended weapon attack of unit {use.User.Value} was made with instance [{frame.Weapon}], not [{plan.Source.Instance}].");
+        }
+
+        if (plan.Setup.Mode != frame.Roll.Mode || plan.Spec.Ability != frame.AttackAbility)
+        {
+            throw new InvalidOperationException(
+                $"The suspended weapon attack of unit {use.User.Value} rolled {frame.AttackAbility} at {frame.Roll.Mode}; its plan now rolls {plan.Spec.Ability} at {plan.Setup.Mode}.");
+        }
+
+        return Struck(rules, s, use, target, plan, setup, frame.Roll, events);
+    }
+
+    // A weapon attack's outcome (W 7.5 steps 5 and 6): the roll against the setup the window left, AttackRolled, and on a
+    // hit LandWeapon.
+    private static GameState Struck(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, ContestSetup setup, D20Roll roll,
+        ImmutableArray<GameEvent>.Builder events)
+    {
         var result = Contests.ResolveAttack(setup, roll);
         events.Add(new AttackRolled(use.User, target, result));
         return result.Hit ? LandWeapon(rules, s, use, target, plan, result.Crit, events) : s;

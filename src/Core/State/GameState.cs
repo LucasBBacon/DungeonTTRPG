@@ -448,7 +448,9 @@ public sealed record GameState(
     /// hold (<see cref="UnitDied"/>, <see cref="UnitMoved"/>, <see cref="AbilityResolved"/> with a content id,
     /// <see cref="ConditionApplied"/> and <see cref="ConditionEnded"/> with a positive seq, a content id and, for an end, a
     /// defined reason, and <see cref="TurnStartLost"/> with a count of at least 1), whose units need not be in the state (a
-    /// held <see cref="UnitDied"/>'s unit is gone). Throws
+    /// held <see cref="UnitDied"/>'s unit is gone). A frame with an attack mode (M1-16b-2 Task 15) rolls Strength or
+    /// Dexterity, holds no weapon or one of id 1 or more, and does not aim; a frame without one holds no weapon, roll ability
+    /// or aim. Throws
     /// <see cref="ArgumentException"/> naming the problem.
     /// </summary>
     private static void CheckResolution(
@@ -581,6 +583,35 @@ public sealed record GameState(
         {
             throw new ArgumentException(
                 $"Invalid frame: the reaction decision must name the reactor {reactorId.Value} on its square ({reactor.Pos.X}, {reactor.Pos.Y}).", param);
+        }
+
+        // M1-16b-2 Task 15 (plan calls 7 and 21): a weapon attack's frame rolls Strength or Dexterity, with a held weapon
+        // instance or none, and no aim in M1; any other frame holds none of the weapon fields.
+        if (f.Mode is { } mode)
+        {
+            if (!Enum.IsDefined(mode))
+            {
+                throw new ArgumentException("Invalid frame: unknown attack mode.", param);
+            }
+
+            if (f.AttackAbility is not (Ability.Strength or Ability.Dexterity))
+            {
+                throw new ArgumentException($"Invalid frame: a weapon attack rolls Strength or Dexterity, not '{f.AttackAbility}'.", param);
+            }
+
+            if (f.Weapon is < 1)
+            {
+                throw new ArgumentException($"Invalid frame: weapon instance {f.Weapon} is below 1.", param);
+            }
+
+            if (f.Aim)
+            {
+                throw new ArgumentException("Invalid frame: a weapon attack does not aim in M1.", param);
+            }
+        }
+        else if (f.Weapon is not null || f.AttackAbility is not null || f.Aim)
+        {
+            throw new ArgumentException("Invalid frame: only a weapon attack's frame holds a weapon, a roll ability or an aim.", param);
         }
 
         CheckHeld(f.Held, param);

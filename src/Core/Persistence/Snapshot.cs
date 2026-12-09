@@ -57,7 +57,8 @@ public static class Snapshot
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
     /// v16 (M1-16b-2) adds the turn id (<c>turnId</c>) and the budget's Attack counters and weapon ids (<c>budget.attacksUsed</c>,
     /// <c>attacksAllowed</c>, <c>actionWeapon</c>, <c>bonusWeapon</c>) and each unit's last-used turn ids (<c>lastUsed</c>, an
-    /// array of <c>{key, turnId}</c>) and the log's weapon-attack mode on a use (<c>attackMode</c>);
+    /// array of <c>{key, turnId}</c>) and the log's weapon-attack mode on a use (<c>attackMode</c>) and the suspended use's
+    /// weapon-attack fields (<c>resolution.attackMode</c>, <c>weapon</c>, <c>attackAbility</c> and <c>aim</c>);
     /// version 15 (M1-15b) added the fight count (<c>fightCount</c>) and the ground, claimed and carried item locations (the
     /// location kinds <c>ground</c>, <c>claimed</c> and <c>carried</c>, with the fields <c>x</c>, <c>y</c> and
     /// <c>fightId</c>);
@@ -1213,6 +1214,12 @@ public static class Snapshot
         [JsonPropertyName("harmful"), JsonPropertyOrder(13), JsonRequired] public bool? Harmful { get; set; }
         // A self use's target (M1-14a plan call 2; version 12): true, or null for the other forms.
         [JsonPropertyName("self"), JsonPropertyOrder(14), JsonRequired] public bool? Self { get; set; }
+        // A weapon attack's mode by its log name, held weapon instance, roll ability by name and aim bit (M1-16b-2 Task 15;
+        // version 16): null, null, null and false for any other ability.
+        [JsonPropertyName("attackMode"), JsonPropertyOrder(15), JsonRequired] public string? AttackModeName { get; set; }
+        [JsonPropertyName("weapon"), JsonPropertyOrder(16), JsonRequired] public int? Weapon { get; set; }
+        [JsonPropertyName("attackAbility"), JsonPropertyOrder(17), JsonRequired] public string? AttackAbility { get; set; }
+        [JsonPropertyName("aim"), JsonPropertyOrder(18), JsonRequired] public bool? Aim { get; set; }
 
         public static FrameDto From(AbilityFrame f)
         {
@@ -1234,6 +1241,14 @@ public static class Snapshot
                 SaveDifficulty = f.SaveDifficulty,
                 Held = f.Held.Select(HeldEventDto.Of).ToArray(),
                 Harmful = f.Harmful,
+                AttackModeName = f.Mode is not { } mode ? null
+                    : Enum.IsDefined(mode) ? AttackModes.Name(mode)
+                    : throw new InvalidOperationException("Cannot save a suspended weapon attack whose attack mode is not defined."),
+                Weapon = f.Weapon,
+                AttackAbility = f.AttackAbility is not { } ability ? null
+                    : Enum.IsDefined(ability) ? ability.ToString()
+                    : throw new InvalidOperationException("Cannot save a suspended weapon attack whose roll ability is not defined."),
+                Aim = f.Aim,
             };
             switch (f.Target)
             {
@@ -1278,6 +1293,14 @@ public static class Snapshot
                         : new AimTarget(PersistenceJson.ParseEnum<Direction>(Dir, "resolution dir"));
             var setup = PersistenceJson.Need(Setup, "resolution setup");
             var roll = PersistenceJson.Need(Roll, "resolution roll");
+            AttackMode? mode = null;
+            if (AttackModeName is { } text)
+            {
+                mode = AttackModes.TryParse(text, out var parsed)
+                    ? parsed
+                    : throw new SnapshotFormatException($"Invalid save: \"{text}\" is not an attack mode.");
+            }
+
             return new AbilityFrame(
                 new UnitId(PersistenceJson.Need(User, "resolution user")),
                 PersistenceJson.Need(Ability, "resolution ability"),
@@ -1296,7 +1319,11 @@ public static class Snapshot
                 PersistenceJson.Need(Candidate, "resolution candidate"),
                 SaveDifficulty,
                 [.. PersistenceJson.Need(Held, "resolution held").Select(e => PersistenceJson.Need(e, "resolution held event").ToEvent())],
-                PersistenceJson.Need(Harmful, "resolution harmful"));
+                PersistenceJson.Need(Harmful, "resolution harmful"),
+                mode,
+                Weapon,
+                AttackAbility is null ? null : PersistenceJson.ParseEnum<Ability>(AttackAbility, "resolution attackAbility"),
+                PersistenceJson.Need(Aim, "resolution aim"));
         }
     }
 

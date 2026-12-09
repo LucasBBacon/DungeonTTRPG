@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
@@ -19,6 +20,14 @@ namespace Dungeon.Core.AbilityModel;
 /// <see cref="Harmful"/> (M1-13b plan call 10) records that the use was already harmful when it suspended
 /// (<c>Resolution.IsHarmful</c> over its events so far, or carried from an earlier suspension of the same use), so the
 /// Hidden end on the resumed path sees harm done before the suspension that is not held. <c>frame with { … }</c> keeps it.
+/// <para>
+/// A weapon attack's frame (M1-16b-2 Task 15; plan calls 7, 17 and 21) also holds its <see cref="Mode"/> input, the
+/// <see cref="Weapon"/> it is made with, its roll <see cref="AttackAbility"/> (the chosen or declared ability, which the
+/// resume pins) and the <see cref="Aim"/> bit (false in M1). For a Reaction frame, <see cref="Setup"/> is the setup before
+/// the window. <see cref="Weapon"/> is always a held instance: the main hand of the active set (a thrown weapon stays
+/// with the thrower), or null for an unarmed or profile attack. A frame of any other ability holds null, null, null and
+/// false.
+/// </para>
 /// </summary>
 public sealed record AbilityFrame(
     UnitId User,
@@ -32,4 +41,8 @@ public sealed record AbilityFrame(
     string Candidate,
     long? SaveDifficulty,
     ImmutableArray<GameEvent> Held,
-    bool Harmful);
+    bool Harmful,
+    AttackMode? Mode = null,
+    int? Weapon = null,
+    Ability? AttackAbility = null,
+    bool Aim = false);
