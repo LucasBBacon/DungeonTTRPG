@@ -75,7 +75,7 @@ public class ItemPersistenceTests
         Assert.Equal(json, Snapshot.Save(loaded));
 
         // The layout: each location writes only the fields its kind uses.
-        Assert.StartsWith("{\"version\":17,", json);
+        Assert.StartsWith("{\"version\":18,", json);
         Assert.Contains(
             "\"items\":[{\"id\":1,\"record\":\"item.test.longsword\",\"location\":{\"kind\":\"weaponSet\",\"unit\":1,\"set\":\"A\",\"hand\":\"Main\"},"
             + "\"stackMax\":1,\"spent\":0,\"everHeld\":true,\"origin\":{\"channel\":\"Kit\",\"floor\":0}},", json);
@@ -84,7 +84,7 @@ public class ItemPersistenceTests
         Assert.Contains("\"location\":{\"kind\":\"pack\",\"unit\":2,\"index\":3}", json);
         Assert.Contains("\"location\":{\"kind\":\"partyKeys\"}", json);
         Assert.EndsWith(",\"nextItemId\":12,\"coin\":37,\"fightCount\":0,\"turnId\":0}", json);
-        Assert.Contains("\"rallied\":[],\"activeSet\":\"B\",\"lastUsed\":[],\"roundMarks\":[]}", json);
+        Assert.Contains("\"rallied\":[],\"activeSet\":\"B\",\"lastUsed\":[],\"roundMarks\":[],\"offTurnOnHit\":\"Never\"}", json);
     }
 
     [Fact]
@@ -260,9 +260,9 @@ public class ItemPersistenceTests
     public void A_v13_save_is_refused()
     {
         var json = Snapshot.Save(Scene());
-        Assert.StartsWith("{\"version\":17,", json);
+        Assert.StartsWith("{\"version\":18,", json);
 
-        var v13 = json.Replace("{\"version\":17,", "{\"version\":13,");
+        var v13 = json.Replace("{\"version\":18,", "{\"version\":13,");
 
         Assert.Equal(13, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v13)).Found);
     }
@@ -304,7 +304,7 @@ public class ItemPersistenceTests
         Assert.Equal(json, Snapshot.Save(loaded));
 
         // Each new kind writes only the fields it uses; an out-of-combat ground item writes fight id 0.
-        Assert.StartsWith("{\"version\":17,", json);
+        Assert.StartsWith("{\"version\":18,", json);
         Assert.Contains("{\"id\":10,\"record\":\"item.test.handaxe\",\"location\":{\"kind\":\"ground\",\"x\":3,\"y\":1,\"fightId\":0},", json);
         Assert.Contains("\"location\":{\"kind\":\"ground\",\"x\":3,\"y\":1,\"fightId\":2}", json);
         Assert.Contains("\"location\":{\"kind\":\"claimed\",\"unit\":2,\"fightId\":1}", json);
@@ -404,9 +404,9 @@ public class ItemPersistenceTests
     public void A_version_14_save_is_refused()
     {
         var json = Snapshot.Save(Scene());
-        Assert.StartsWith("{\"version\":17,", json);
+        Assert.StartsWith("{\"version\":18,", json);
 
-        var v14 = json.Replace("{\"version\":17,", "{\"version\":14,");
+        var v14 = json.Replace("{\"version\":18,", "{\"version\":14,");
 
         Assert.Equal(14, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v14)).Found);
     }

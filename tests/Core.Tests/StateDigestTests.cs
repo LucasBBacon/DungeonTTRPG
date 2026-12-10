@@ -1,3 +1,4 @@
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Canonical;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
@@ -123,6 +124,7 @@ public class StateDigestTests
             atShrine with { TurnId = 1 },
             atShrine with { Units = [hero with { LastUsed = [new TurnKeyUse("exploit", 0)] }] },
             atShrine with { Units = [hero with { RoundMarks = [new RoundKeyUse("topple", 1)] }] },
+            atShrine with { Units = [hero with { OffTurnOnHit = OnHitPolicy.Always }] },
         ];
         var baseline = StateDigest.Of(atShrine);
         for (int i = 0; i < changed.Length; i++)

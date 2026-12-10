@@ -268,6 +268,19 @@ public enum ReactionMode
 }
 
 /// <summary>
+/// A unit's standing answer to the W 7.5 step-7 onHit choice on another unit's turn (M1-16b ruling 4; M1-16d owner
+/// answer 13). M1-16e appends IfKills and Ask. Stored by name, so appending moves no save or digest text.
+/// </summary>
+public enum OnHitPolicy
+{
+    /// <summary>Spends no onHit charge off the own turn.</summary>
+    Never,
+
+    /// <summary>Spends the first payable onHit charge whenever an off-turn attack hits.</summary>
+    Always,
+}
+
+/// <summary>
 /// The named points reactions hook into (AB 14.3). M1-11 has the two wards of AB 7.3's rule text; M1-14b adds
 /// <see cref="LeaveZone"/>, the opportunity attack's (W 8).
 /// </summary>

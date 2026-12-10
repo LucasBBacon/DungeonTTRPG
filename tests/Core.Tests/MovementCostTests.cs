@@ -335,7 +335,7 @@ public class MovementCostTests
     {
         var s = Granted(Calm(), P1, 3);
         var json = Snapshot.Save(s);
-        Assert.StartsWith("{\"version\":17,", json);
+        Assert.StartsWith("{\"version\":18,", json);
         Assert.Contains("\"movementGranted\":3", json);
         var loaded = Snapshot.Load(json);
         Assert.Equal(3, loaded.FindUnit(P1)!.Budget.MovementGranted);
@@ -365,10 +365,10 @@ public class MovementCostTests
     [Fact]
     public void A_v10_save_is_refused()
     {
-        var json = Snapshot.Save(Calm()).Replace("{\"version\":17,", "{\"version\":10,");
+        var json = Snapshot.Save(Calm()).Replace("{\"version\":18,", "{\"version\":10,");
         var ex = Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(json));
         Assert.Equal(10, ex.Found);
-        Assert.Contains("it reads version 17", ex.Message);
+        Assert.Contains("it reads version 18", ex.Message);
     }
 
     [Fact]

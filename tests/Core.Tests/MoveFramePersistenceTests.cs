@@ -3,6 +3,7 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Xunit;
 using static Dungeon.Core.Tests.Fixtures;
 
@@ -132,6 +133,42 @@ public class MoveFramePersistenceTests
     }
 
     [Fact]
+    public void A_new_frame_defaults_to_Leave() =>
+        Assert.Equal(MovePhase.Leave, new MoveFrame(E3, Direction.W, false, P2, OaAsk, []).Phase);
+
+    // M1-16d-2 Task 1 (lead's call 1): a hand-made Enter frame. E3 has stepped W onto (1,2) and holds the turn; P2, a party
+    // reactor with its reaction unused, is asked about Receive, which it holds as no ability; the decision is on P2's square.
+    private static GameState Entered()
+    {
+        var asked = Asked();
+        var s = WithUnit(asked, E3, u => u with { Pos = P(1, 2) });
+        return s with { Moving = asked.Moving! with { Phase = MovePhase.Enter, Candidate = VerbIds.Receive, Held = [] } };
+    }
+
+    [Fact]
+    public void An_enter_frame_round_trips()
+    {
+        var entered = Entered();
+        Check(entered);
+        var frame = entered.Moving!;
+        Assert.DoesNotContain(VerbIds.Receive, entered.FindUnit(P2)!.Abilities);
+        Assert.Equal(P(1, 2), entered.FindUnit(E3)!.Pos);
+        Assert.Equal(entered.FindUnit(P2)!.Pos, entered.Pending!.Source);
+
+        var json = Snapshot.Save(entered);
+        Assert.Contains("\"phase\":\"Enter\"", json);
+        Assert.Contains("\"candidate\":\"verb.receive\",\"held\":[],\"phase\":\"Enter\"}", json);
+        var loaded = Snapshot.Load(json);
+        var back = loaded.Moving!;
+        Assert.Equal(
+            (frame.Mover, frame.Dir, frame.Drag, frame.Reactor, frame.Candidate, frame.Phase),
+            (back.Mover, back.Dir, back.Drag, back.Reactor, back.Candidate, back.Phase));
+        Assert.Empty(back.Held);
+        Assert.Equal(StateDigest.Of(entered), StateDigest.Of(loaded));
+        Assert.Equal(json, Snapshot.Save(loaded));
+    }
+
+    [Fact]
     public void The_move_frame_changes_the_digest()
     {
         var asked = Asked();
@@ -147,6 +184,7 @@ public class MoveFramePersistenceTests
             asked with { Moving = f with { Candidate = Oa } },
             asked with { Moving = f with { Held = [] } },
             asked with { Moving = f with { Held = [.. f.Held, .. f.Held] } },
+            asked with { Moving = f with { Phase = MovePhase.Enter, Candidate = VerbIds.Receive } },
         };
         var digests = variants.Select(StateDigest.Of).ToArray();
         Assert.Equal(digests.Length, digests.Distinct().Count());
@@ -187,6 +225,12 @@ public class MoveFramePersistenceTests
             ("the decision off the reactor's square", asked with { Pending = pending with { Source = P(0, 0) } }),
             ("the decision naming another unit", asked with { Pending = pending with { Unit = P1, Source = P(3, 2) } }),
             ("a bad held event", asked with { Moving = f with { Held = [new ConditionEnded(0, Catalogue.Hidden, P1, ConditionEndReason.Triggered)] } }),
+
+            // M1-16d-2 Task 1 (lead's call 1): the phase is defined, and Enter if and only if the candidate is Receive. In the
+            // last row P2 holds verb.receive, so only the explicit Leave refusal can throw.
+            ("unknown phase", asked with { Moving = f with { Phase = (MovePhase)99 } }),
+            ("Enter with the OA candidate", asked with { Moving = f with { Phase = MovePhase.Enter } }),
+            ("Leave with Receive", WithUnit(asked, P2, u => u with { Abilities = Sorted([.. u.Abilities, VerbIds.Receive]) }) with { Moving = f with { Candidate = VerbIds.Receive } }),
         };
 
         foreach (var (name, s) in cases)
@@ -204,9 +248,16 @@ public class MoveFramePersistenceTests
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(held, "\"held\":[{\"type\":\"unitStood\",\"unit\":1}]")));
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(held, "\"held\":[null]")));
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"dir\":\"W\"", "\"dir\":\"99\"")));
+        Assert.Contains("\"phase\":\"Leave\"", json);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"phase\":\"Leave\"", "\"phase\":\"Sideways\"")));
 
-        // The sound frame passes.
+        // The sound frame passes, and so does an Enter frame asking about verb.receive, which the reactor holds as no
+        // ability (M1-16d-2 Task 1).
         Check(asked);
+        var entered = asked with { Moving = f with { Phase = MovePhase.Enter, Candidate = VerbIds.Receive } };
+        Assert.DoesNotContain(VerbIds.Receive, entered.FindUnit(P2)!.Abilities);
+        Check(entered);
+        Assert.Equal(MovePhase.Enter, Snapshot.Load(Snapshot.Save(entered)).Moving!.Phase);
     }
 
     private static bool Throws<T>(Action act)
@@ -244,6 +295,10 @@ public class MoveFramePersistenceTests
             Assert.Contains(field, asked);
             Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(asked.Replace(field, string.Empty)));
         }
+
+        // M1-16d-2 Task 1: the phase is the frame's last field, so its leading comma goes with it and the JSON stays valid.
+        Assert.Contains(",\"phase\":\"Leave\"}", asked);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(asked.Replace(",\"phase\":\"Leave\"", string.Empty)));
     }
 
     // --- The rules-dependent part, checked on the answer ---

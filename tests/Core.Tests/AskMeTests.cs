@@ -426,7 +426,7 @@ public class AskMeTests
         Assert.Null(r.State.Resolution);
 
         var json = Snapshot.Save(r.State);
-        Assert.StartsWith("{\"version\":17,", json);
+        Assert.StartsWith("{\"version\":18,", json);
         Assert.Contains("\"kind\":\"ShrineBoon\"", json);
         Assert.Contains("\"resolution\":null", json);
         var loaded = Snapshot.Load(json);

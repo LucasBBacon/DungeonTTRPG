@@ -25,6 +25,7 @@ namespace Dungeon.Core;
 /// where its kind uses them (M1-15b plan call 3). The turn id follows the fight count (M1-16b-2). M1-16c-2 adds each
 /// unit's round marks (a list of key and round, in stored order), the budget's movement fact and attack record, the
 /// fight's two own-turn id lists (in stored order) and a weapon frame's opt-out, second target and primary Exploit.
+/// M1-16d-2 adds each unit's off-turn onHit policy and the suspended step's phase, both by name.
 /// Stream keys are derived from the run seed and are not written; a state whose keys disagree with its seed is refused.
 /// </summary>
 public static class StateDigest
@@ -105,7 +106,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(20);
+            w.BeginRecord(21);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -126,6 +127,7 @@ public static class StateDigest
             w.Enum(17, u.ActiveSet);
             w.List(18, u.LastUsed, (e, k) => e.Record(0, new TurnKeyRecord(k)));
             w.List(19, u.RoundMarks, (e, k) => e.Record(0, new RoundKeyRecord(k)));
+            w.Enum(20, u.OffTurnOnHit);
             w.EndRecord();
         }
     }
@@ -396,12 +398,12 @@ public static class StateDigest
     }
 
     // The suspended step (M1-14b plan call 7): the mover, the direction, the drag bit, the asked reactor and candidate, and
-    // the held events, written as a suspended use's are.
+    // the held events, written as a suspended use's are, then the phase (M1-16d-2 lead's call 1).
     private sealed class MoveFrameRecord(MoveFrame f) : ICanonical
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(6);
+            w.BeginRecord(7);
             w.Int32(0, f.Mover.Value);
             w.Enum(1, f.Dir);
             w.Bool(2, f.Drag);
@@ -409,6 +411,7 @@ public static class StateDigest
             w.String(4, f.Candidate);
             w.List(5, f.Held.IsDefault ? throw new ArgumentException("The held events are uninitialised.", nameof(f)) : f.Held,
                 (e, held) => e.Record(0, new HeldRecord(held)));
+            w.Enum(6, f.Phase);
             w.EndRecord();
         }
     }
