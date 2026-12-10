@@ -45,6 +45,17 @@ public class ForcedPlanTests
         return GameState.Create(map, units, 7);
     }
 
+    // State in round `round` of a fight (order 1, 2, 3 as present), the moved unit (2) holding `marks`.
+    private static GameState Fought(GridMap map, GridPos source, GridPos t0, long round = 1, params RoundKeyUse[] marks)
+    {
+        var s = State(map, source, t0);
+        s = s with { Combat = new CombatState([.. s.Units.Select(u => u.Id)], 0, round) };
+        var moved = s.FindUnit(Moved)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(moved), moved with { RoundMarks = [.. marks] }) };
+    }
+
+    private static readonly RoundKeyUse VerbMovedThisRound = new(RoundKeys.VerbMoved, 1);
+
     private static ForcedPlan Plan(GameState s, params ForcedPart[] parts) =>
         Plan(RulesContext.Empty, s, parts);
 
@@ -361,5 +372,61 @@ public class ForcedPlanTests
         Assert.Equal<ForcedPart>(first.Contributing, second.Contributing);
         Assert.Equal(first.Stop, second.Stop);
         Assert.Equal(first.Struck, second.Struck);
+    }
+
+    // --- The verb-moved drop (M1-16c-2 Task 5; W 7.2 rule 4; lead's call 13) ---
+
+    [Fact]
+    public void A_verb_moved_target_drops_verb_parts_first()
+    {
+        var plan = Plan(Fought(Open(9, 1), P(0, 0), P(1, 0), 1, VerbMovedThisRound), Push(2), Push(1, verb: true));
+        Assert.Equal<ForcedPart>([Push(2)], plan.Contributing);
+        Assert.True(plan.VerbDropped);
+        Assert.Equal<GridPos>([P(2, 0), P(3, 0)], plan.Path);
+        Assert.Equal(ForcedStop.Full, plan.Stop);
+    }
+
+    [Fact]
+    public void A_fully_dropped_list_is_not_moved_and_not_stopped()
+    {
+        var plan = Plan(Fought(Open(9, 1), P(0, 0), P(1, 0), 1, VerbMovedThisRound), Push(1, verb: true));
+        Assert.Empty(plan.Contributing);
+        Assert.Empty(plan.Path);
+        Assert.Equal(ForcedStop.NotMoved, plan.Stop);
+        Assert.False(plan.StoppedEarly);
+        Assert.False(plan.Collides);
+        Assert.True(plan.VerbDropped);
+    }
+
+    [Fact]
+    public void The_drop_runs_before_the_cut()
+    {
+        var plan = Plan(Fought(Open(9, 1), P(0, 0), P(1, 0), 1, VerbMovedThisRound), Push(3), Push(1, verb: true));
+        Assert.Equal<ForcedPart>([Push(3)], plan.Contributing);
+        Assert.True(plan.VerbDropped);
+        Assert.Equal<GridPos>([P(2, 0), P(3, 0), P(4, 0)], plan.Path);
+    }
+
+    [Fact]
+    public void An_unmarked_target_drops_nothing()
+    {
+        var plan = Plan(Fought(Open(9, 1), P(0, 0), P(1, 0)), Push(1, verb: true));
+        Assert.Equal<ForcedPart>([Push(1, verb: true)], plan.Contributing);
+        Assert.Equal<GridPos>([P(2, 0)], plan.Path);
+        Assert.False(plan.VerbDropped);
+
+        // A stamp from an earlier round is not live.
+        var stale = Plan(Fought(Open(9, 1), P(0, 0), P(1, 0), 2, VerbMovedThisRound), Push(1, verb: true));
+        Assert.Equal<ForcedPart>([Push(1, verb: true)], stale.Contributing);
+        Assert.False(stale.VerbDropped);
+    }
+
+    [Fact]
+    public void A_marked_target_with_no_verb_part_drops_nothing()
+    {
+        var plan = Plan(Fought(Open(9, 1), P(0, 0), P(1, 0), 1, VerbMovedThisRound), Push(1));
+        Assert.Equal<ForcedPart>([Push(1)], plan.Contributing);
+        Assert.Equal<GridPos>([P(2, 0)], plan.Path);
+        Assert.False(plan.VerbDropped);
     }
 }

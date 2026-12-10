@@ -143,6 +143,22 @@ public class RoundMarkStateTests
         Assert.Equal(StateDigest.Of(next), StateDigest.Of(Snapshot.Load(Snapshot.Save(next))));
     }
 
+    [Fact]
+    public void Round_one_starts_with_no_round_marks()
+    {
+        // Owner answer 6: marks set during the opener (under BeforeRound1, round 1) are gone when round 1 starts. P2 and
+        // E3 are not in slot 0, whose budget and opener StartTurn rewrites.
+        var s = Calm() with { Combat = new CombatState([P1, P2, E3], 0, 1, BeforeRound1: true) };
+        s = With(s, P2, u => u with { RoundMarks = [new RoundKeyUse(RoundKeys.Topple, 1), new RoundKeyUse(RoundKeys.VerbMoved, 1)] });
+        s = With(s, E3, u => u with { RoundMarks = [new RoundKeyUse(RoundKeys.VerbMoved, 1)] });
+        var (_, next) = Turns.BeginRound1(Rules, s);
+        Assert.False(next.Combat!.BeforeRound1);
+        Assert.Equal(s.FindUnit(P2)! with { RoundMarks = [] }, next.FindUnit(P2));
+        Assert.Equal(s.FindUnit(E3)! with { RoundMarks = [] }, next.FindUnit(E3));
+        Assert.Empty(next.FindUnit(P2)!.RoundMarks);
+        Assert.Empty(next.FindUnit(E3)!.RoundMarks);
+    }
+
     // --- The own-turn id lists ---
 
     // Fight, with P2 and E3 adjacent at P1's turn start and E3 lunged at.

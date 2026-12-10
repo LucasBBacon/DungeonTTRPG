@@ -1263,7 +1263,8 @@ internal static class Resolution
     }
 
     // W 7.5 steps 10 and 11: the forced move of `parts` (M1-13b plan call 8: planned once, from the user's square now,
-    // before the effects; skipped when ForcedPlanOf gives null), then, on a target that still stands, the ability's
+    // before the effects; skipped when ForcedPlanOf gives null, or when the verb-moved drop left nothing, so no ForcedMoved
+    // is raised: M1-16c-2 lead's call 13), then, on a target that still stands, the ability's
     // effects and extraEffects (a taken onHit ability's, M1-16b-2 Task 17), passing the damage event `mark` from one
     // application to the next. Returns the forced plan (null when there was none) so a weapon landing can read it.
     private static (GameState Next, ForcedPlan? Plan) LandRest(
@@ -1271,7 +1272,7 @@ internal static class Resolution
         ImmutableArray<AbilityEffect> extraEffects, ImmutableArray<GameEvent>.Builder events)
     {
         var plan = ForcedPlanOf(rules, s, use.User, parts, target);
-        if (plan is not null)
+        if (plan is not null && !(plan.Contributing.IsEmpty && plan.VerbDropped))
         {
             var (moved, next) = ForcedMovement.Resolve(rules, s, plan);
             events.AddRange(moved);

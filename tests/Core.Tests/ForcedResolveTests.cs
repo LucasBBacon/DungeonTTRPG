@@ -262,6 +262,16 @@ public class ForcedResolveTests
     }
 
     [Fact]
+    public void An_out_of_combat_verb_shove_marks_nothing()
+    {
+        // M1-16c-2 Task 5: the verb-moved mark is a combat mark; out of combat the push moves and stamps nothing.
+        var r = Ok(Peace(FoeAt(3, P(6, 2))), Use(P1, VerbShove, P2));
+        Assert.False(r.State.CombatActive);
+        Assert.Equal(P(5, 1), r.State.FindUnit(P2)!.Pos);
+        Assert.All(r.State.Units, u => Assert.Empty(u.RoundMarks));
+    }
+
+    [Fact]
     public void An_out_of_combat_push_of_an_ally_into_an_ally_or_a_wall_opens_nothing()
     {
         // Into another ally: both take the collision damage, but no fight starts.
@@ -523,5 +533,93 @@ public class ForcedResolveTests
         Assert.True(Resolution.IsHarmful(R, before, P1, [Pushed(P1, E3)]));
         Assert.False(Resolution.IsHarmful(R, before, P1, [Pushed(P1, P2)]));
         Assert.False(Resolution.IsHarmful(R, before, P1, [Pushed(E3, P2)]));
+    }
+
+    // --- The verb-moved mark (M1-16c-2 Task 5; W 7.2 rule 4, W 20.3; lead's call 13) ---
+
+    private static readonly RoundKeyUse[] MarkedRound1 = [new(RoundKeys.VerbMoved, 1)];
+
+    // `s` with P1's action back and E3 standing on (2,1) again, its marks kept: ready for another shove.
+    private static GameState Again(GameState s) =>
+        WithUnit(WithUnit(s, P1, u => u with { Budget = u.Budget with { ActionsUsed = 0 } }), E3, u => u with { Pos = P(2, 1) });
+
+    [Fact]
+    public void A_verb_part_marks_the_target_in_combat()
+    {
+        var r = Ok(Line(P(6, 2)), Use(P1, VerbShove, E3));
+        Assert.Equal(P(5, 1), r.State.FindUnit(E3)!.Pos);
+        Assert.Equal(MarkedRound1, r.State.FindUnit(E3)!.RoundMarks.ToArray());
+        Assert.Empty(r.State.FindUnit(P1)!.RoundMarks);
+        Assert.Empty(r.State.FindUnit(E4)!.RoundMarks);
+    }
+
+    [Fact]
+    public void A_non_verb_push_does_not_mark()
+    {
+        var r = Ok(Line(P(6, 2)), Use(P1, Shove, E3));
+        Assert.Equal(P(5, 1), r.State.FindUnit(E3)!.Pos);
+        Assert.Empty(r.State.FindUnit(E3)!.RoundMarks);
+    }
+
+    [Fact]
+    public void A_second_verb_shove_in_the_same_round_does_not_move()
+    {
+        var first = Ok(Line(P(6, 2)), Use(P1, VerbShove, E3));
+        var r = Ok(Again(first.State), Use(P1, VerbShove, E3));
+        Assert.DoesNotContain(r.Events, e => e is ForcedMoved or UnitMoved);
+        Assert.Equal(new AbilityResolved(P1, VerbShove), r.Events[^1]);
+        Assert.Equal(P(2, 1), r.State.FindUnit(E3)!.Pos);
+        Assert.Equal(MarkedRound1, r.State.FindUnit(E3)!.RoundMarks.ToArray());
+    }
+
+    [Fact]
+    public void Another_target_is_unaffected()
+    {
+        // E3 is verb-moved; E4, beside P1 on (1,2), is still pushed by the same verb this round.
+        var first = Ok(Line(P(1, 2), Open(7, 5)), Use(P1, VerbShove, E3));
+        var r = Ok(WithUnit(first.State, P1, u => u with { Budget = u.Budget with { ActionsUsed = 0 } }), Use(P1, VerbShove, E4));
+        Assert.Equal(2, r.Events.OfType<ForcedMoved>().Single().Squares);
+        Assert.Equal(P(1, 4), r.State.FindUnit(E4)!.Pos);
+        Assert.Equal(MarkedRound1, r.State.FindUnit(E4)!.RoundMarks.ToArray());
+        Assert.Equal(MarkedRound1, r.State.FindUnit(E3)!.RoundMarks.ToArray());
+    }
+
+    [Fact]
+    public void The_next_round_moves_again()
+    {
+        var first = Ok(Line(P(6, 2)), Use(P1, VerbShove, E3));
+        var round2 = Again(first.State) with { Combat = first.State.Combat! with { Round = 2 } };
+        Assert.False(GameState.RoundMarked(round2, E3, RoundKeys.VerbMoved));
+        var r = Ok(round2, Use(P1, VerbShove, E3));
+        Assert.Equal(3, r.Events.OfType<ForcedMoved>().Single().Squares);
+        Assert.Equal(P(5, 1), r.State.FindUnit(E3)!.Pos);
+        Assert.Equal([new RoundKeyUse(RoundKeys.VerbMoved, 2)], r.State.FindUnit(E3)!.RoundMarks.ToArray());
+    }
+
+    [Fact]
+    public void A_blocked_contributing_verb_part_marks()
+    {
+        // A wall beside E3: the verb part contributes but moves 0 squares, and still marks (W 7.2 rule 4).
+        var wall = Line(P(6, 2), GridMap.Parse(".......", "...#...", "......."));
+        var r = Ok(wall, Use(P1, VerbShove, E3));
+        Assert.Equal(
+            new ForcedMoved(P1, E3, ForcedKind.Push, P(2, 1), P(2, 1), 0, ForcedStop.Wall, null),
+            r.Events.OfType<ForcedMoved>().Single());
+        Assert.Equal(MarkedRound1, r.State.FindUnit(E3)!.RoundMarks.ToArray());
+    }
+
+    [Fact]
+    public void Combat_end_clears_the_mark()
+    {
+        // P1 verb-shoves its ally P2 in the fight; the last foe falls, and the won fight leaves no mark.
+        var s = Fight(Open(7, 3), [PartyAt(1, P(1, 1)), PartyAt(2, P(2, 1)), FoeAt(3, P(6, 2))], P1);
+        var r = Ok(s, Use(P1, VerbShove, P2));
+        Assert.Equal(MarkedRound1, r.State.FindUnit(P2)!.RoundMarks.ToArray());
+
+        var (_, killed) = Harm.Deal(R, r.State, E3, new DamageRoll([new PartRoll(new DamagePart(DamageType.Slashing, 0, 0, 40), [], 40)], false));
+        var (events, next) = CombatEnd.EndIfWon(R, killed);
+        Assert.Contains(events, e => e is CombatEnded);
+        Assert.Null(next.Combat);
+        Assert.All(next.Units, u => Assert.Empty(u.RoundMarks));
     }
 }

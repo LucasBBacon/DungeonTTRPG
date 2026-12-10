@@ -81,6 +81,8 @@ public enum ForcedStop
 /// <paramref name="Stop"/>. <paramref name="StoppedEarly"/> for a wall, corner, edge or unit stop (a 0-square block
 /// included); <paramref name="Collides"/> when stopped early, not a shift, and some contributing part is not
 /// verb-sourced (CO 10.1); <paramref name="Struck"/> is the unit on the blocking square of a <see cref="ForcedStop.Unit"/> stop.
+/// <paramref name="VerbDropped"/> when the moved unit was already verb-moved this round and some part was verb-sourced:
+/// those parts were dropped before anything else (W 7.2 rule 4; M1-16c-2 lead's call 13).
 /// </summary>
 public sealed record ForcedPlan(
     UnitId Causer,
@@ -93,7 +95,8 @@ public sealed record ForcedPlan(
     StopShortReason? ShortReason,
     bool StoppedEarly,
     bool Collides,
-    UnitId? Struck);
+    UnitId? Struck,
+    bool VerbDropped);
 
 /// <summary>The collision numbers (CO 10.1; M1-13b plan call 8).</summary>
 public static class CollisionNumbers
@@ -121,7 +124,8 @@ internal static class ForcedMovement
     /// <summary>
     /// Carries out <paramref name="plan"/> (M1-13b plan call 8). Events, in order: <see cref="UnitMoved"/> for each square
     /// of <see cref="ForcedPlan.Path"/>; the grapple separation check once, after the whole move
-    /// (<see cref="Conditions.CheckSeparation"/>); <see cref="ForcedMoved"/>; then, when the plan
+    /// (<see cref="Conditions.CheckSeparation"/>); <see cref="ForcedMoved"/>, after which, in combat, a contributing
+    /// verb-sourced part stamps the moved unit's <see cref="RoundKeys.VerbMoved"/> mark (M1-16c-2); then, when the plan
     /// <see cref="ForcedPlan.Collides"/>, <see cref="Collided"/> and <see cref="Harm.Deal"/> of
     /// <see cref="CollisionRoll"/> on the moved unit, and then, if the run has not ended and the struck unit is still in the
     /// state, on the struck unit. Movement used is never changed, nothing provokes, a shrine raises no boon, and nothing
@@ -148,6 +152,13 @@ internal static class ForcedMovement
 
         var end = s.FindUnit(plan.Moved)!.Pos;
         events.Add(new ForcedMoved(plan.Causer, plan.Moved, plan.Kind, start, end, plan.Path.Length, plan.Stop, plan.ShortReason));
+
+        // W 7.2 rule 4 (M1-16c-2 lead's call 13): a contributing verb-sourced part marks the unit verb-moved for the round,
+        // a blocked part of 0 squares included. Out of combat nothing is marked.
+        if (s.Combat is not null && AnyVerb(plan.Contributing))
+        {
+            s = GameState.MarkRound(s, plan.Moved, RoundKeys.VerbMoved);
+        }
         if (!plan.Collides)
         {
             return (events.ToImmutable(), s);
@@ -234,7 +245,8 @@ internal static class ForcedMovement
     /// Plans <paramref name="causer"/>'s forced move of <paramref name="moved"/> from <paramref name="source"/> with
     /// <paramref name="parts"/> (M1-13b plan call 7). Pure: it draws nothing and changes no state.
     /// <list type="number">
-    /// <item>Parts: push cancels pull square for square (each kind trimmed from its last part); a shift with a push or
+    /// <item>Parts: when the moved unit is verb-moved this round (<see cref="RoundKeys.VerbMoved"/>), every verb-sourced
+    /// part is dropped first (W 7.2 rule 4; <see cref="ForcedPlan.VerbDropped"/>); then push cancels pull square for square (each kind trimmed from its last part); a shift with a push or
     /// pull is dropped; the total is cut to 3 from the last part; a part contributes if it keeps at least 1 square.</item>
     /// <item>Push and pull: each step goes to the neighbour (fixed row-major order) one farther from (push) or nearer to
     /// (pull) the source, the one nearest the line from the source through the moved unit's starting square, ties to the
@@ -261,7 +273,8 @@ internal static class ForcedMovement
         }
 
         var unit = s.FindUnit(moved) ?? throw new ArgumentException($"No unit {moved.Value}.", nameof(moved));
-        var contributing = Contributing(parts);
+        bool verbMoved = GameState.RoundMarked(s, moved, RoundKeys.VerbMoved);
+        var contributing = Contributing(parts, verbMoved);
         var kind = contributing.IsEmpty ? parts[0].Kind : contributing[0].Kind;
         int squares = 0;
         foreach (var p in contributing)
@@ -277,13 +290,16 @@ internal static class ForcedMovement
 
         bool early = walk.Stop is ForcedStop.Wall or ForcedStop.CornerCut or ForcedStop.Edge or ForcedStop.Unit;
         bool collides = early && kind != ForcedKind.Shift && AnyNonVerb(contributing);
-        return new ForcedPlan(causer, moved, source, kind, contributing, walk.Path, walk.Stop, walk.ShortReason, early, collides, walk.Struck);
+        return new ForcedPlan(
+            causer, moved, source, kind, contributing, walk.Path, walk.Stop, walk.ShortReason, early, collides, walk.Struck,
+            verbMoved && AnyVerb(parts));
     }
 
     private readonly record struct Walk(ImmutableArray<GridPos> Path, ForcedStop Stop, StopShortReason? ShortReason, UnitId? Struck);
 
-    // Cancel push against pull, drop a shift mixed with either, cut to 3 from the last part; the parts keeping >= 1.
-    private static ImmutableArray<ForcedPart> Contributing(ImmutableArray<ForcedPart> parts)
+    // Drop the verb-sourced parts of a verb-moved unit (first: W 7.2 rule 4), cancel push against pull, drop a shift mixed
+    // with either, cut to 3 from the last part; the parts keeping >= 1.
+    private static ImmutableArray<ForcedPart> Contributing(ImmutableArray<ForcedPart> parts, bool dropVerb)
     {
         var kept = new int[parts.Length];
         int push = 0, pull = 0;
@@ -296,7 +312,7 @@ internal static class ForcedMovement
                 throw new ArgumentException("A drag is not a planned forced move.", nameof(parts));
             }
 
-            kept[i] = Math.Max(0, p.Squares);
+            kept[i] = dropVerb && p.VerbSourced ? 0 : Math.Max(0, p.Squares);
             if (p.Kind == ForcedKind.Push)
             {
                 push += kept[i];
@@ -357,6 +373,19 @@ internal static class ForcedMovement
             kept[i] -= take;
             amount -= take;
         }
+    }
+
+    private static bool AnyVerb(ImmutableArray<ForcedPart> parts)
+    {
+        foreach (var p in parts)
+        {
+            if (p.VerbSourced)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool AnyNonVerb(ImmutableArray<ForcedPart> parts)

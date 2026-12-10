@@ -142,8 +142,9 @@ public static class Turns
     }
 
     /// <summary>
-    /// Clears the <see cref="CombatState.BeforeRound1"/> marker and starts slot 0's turn (<c>StartTurn</c>, which
-    /// dispatches on <paramref name="firings"/>; M1-10 rulings record 5, step 9). Throws
+    /// Clears the <see cref="CombatState.BeforeRound1"/> marker and every unit's <see cref="Unit.RoundMarks"/> (the
+    /// opener's marks do not carry into round 1: M1-16c-2 owner answer 6), then starts slot 0's turn (<c>StartTurn</c>,
+    /// which dispatches on <paramref name="firings"/>; M1-10 rulings record 5, step 9). Throws
     /// <see cref="InvalidOperationException"/> out of combat, on an ended run, or when the marker is not set.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) BeginRound1(RulesContext rules, GameState s, ref int firings)
@@ -161,7 +162,8 @@ public static class Turns
             throw new InvalidOperationException("Round 1 has already started.");
         }
 
-        return StartTurn(rules, s with { Combat = combat with { BeforeRound1 = false } }, ref firings);
+        var units = s.Units.Select(u => u.RoundMarks.IsEmpty ? u : u with { RoundMarks = [] }).ToImmutableArray();
+        return StartTurn(rules, s with { Combat = combat with { BeforeRound1 = false }, Units = units }, ref firings);
     }
 
     /// <summary>

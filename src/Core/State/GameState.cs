@@ -1281,6 +1281,57 @@ public sealed record GameState(
         return at < set.Length && set[at] == id ? set : set.Insert(at, id);
     }
 
+    /// <summary>
+    /// <paramref name="s"/> with <paramref name="unit"/>'s round mark for <paramref name="key"/> stamped on the fight's
+    /// current round (M1-16c-2 lead's call 2; W 20.3): the marks kept key-sorted, each key once, an older stamp of the key
+    /// replaced. Out of combat <paramref name="s"/> is returned unchanged: a round mark exists only within a fight.
+    /// </summary>
+    internal static GameState MarkRound(GameState s, UnitId unit, string key)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.Combat is not { } combat)
+        {
+            return s;
+        }
+
+        var holder = s.FindUnit(unit) ?? throw new ArgumentException($"No unit {unit.Value}.", nameof(unit));
+        var stamp = new RoundKeyUse(key, combat.Round);
+        var marks = holder.RoundMarks;
+        int at = 0;
+        while (at < marks.Length && string.CompareOrdinal(marks[at].Key, key) < 0)
+        {
+            at++;
+        }
+
+        marks = at < marks.Length && string.Equals(marks[at].Key, key, StringComparison.Ordinal)
+            ? marks.SetItem(at, stamp)
+            : marks.Insert(at, stamp);
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(holder), holder with { RoundMarks = marks }) };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> holds a live round mark for <paramref name="key"/>: one stamped on the fight's
+    /// current round (M1-16c-2 lead's call 2). Always false out of combat or for a unit not in the state.
+    /// </summary>
+    internal static bool RoundMarked(GameState s, UnitId unit, string key)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.Combat is not { } combat || s.FindUnit(unit) is not { } holder)
+        {
+            return false;
+        }
+
+        foreach (var mark in holder.RoundMarks)
+        {
+            if (mark.Round == combat.Round && string.Equals(mark.Key, key, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // M1-16b-2 WA-38: the Attack counters and weapon ids of a budget.
     private static void CheckAttackState(TurnBudget b, string who, string units)
     {
