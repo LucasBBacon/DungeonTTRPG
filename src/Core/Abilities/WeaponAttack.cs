@@ -648,6 +648,51 @@ internal static class WeaponAttack
         return Contests.PrepareSave(rules, s, target, Save.Fortitude, difficulty);
     }
 
+    /// <summary>
+    /// The squares Push moves its target (W 7.1 :659): 1 in M1. The seam M1-16e's Heavy Push widens.
+    /// </summary>
+    internal static int PushSquares(AttackPlan plan) => 1;
+
+    /// <summary>
+    /// The forced-movement parts of <paramref name="ability"/>'s hit on <paramref name="target"/> at W 7.5 step 10
+    /// (M1-16c-2 Task 7; W 7.1 :659, W 7.2 rule 4; lead's calls 13 and 15): the record's own parts, then Push's verb
+    /// part, a push of <see cref="PushSquares"/> verb-sourced as the verb's <c>verbSourcedMove</c> says. The verb part is
+    /// there when the plan's verb is <see cref="VerbIds.Push"/> (on, and not declined: <see cref="Plan"/>) and the target
+    /// is no more than one size larger than <paramref name="user"/> (<see cref="AbilityUse.TooLarge"/>); the verb-moved
+    /// drop and the cut to 3 are the plan's (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>).
+    /// Resolution reads it after step 9, and the preview on the paid state (assuming the target survives step 8).
+    /// </summary>
+    internal static ImmutableArray<ForcedPart> StepTenParts(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(ability);
+        ArgumentNullException.ThrowIfNull(plan);
+        ImmutableArray<ForcedPart> parts = ability.ForcedMovement.IsDefault ? [] : ability.ForcedMovement;
+        if (plan.Verb is not { } verb || !string.Equals(verb.Id, VerbIds.Push, StringComparison.Ordinal)
+            || s.FindUnit(user) is not { } wielder || s.FindUnit(target) is not { } moved
+            || AbilityUse.TooLarge(wielder.Size, moved.Size))
+        {
+            return parts;
+        }
+
+        return parts.Add(new ForcedPart(ForcedKind.Push, PushSquares(plan), VerbSourced: verb.VerbSourcedMove));
+    }
+
+    /// <summary>
+    /// Whether Push's verb part of <paramref name="parts"/> (<see cref="StepTenParts"/> of <paramref name="ability"/>)
+    /// contributes to <paramref name="forced"/>, their step-10 plan: the part is there (it is last, after the record's) and
+    /// keeps at least 1 square after the verb-moved drop and the cut to 3 (<see cref="ForcedMovement.Contributes"/>).
+    /// Only then does the hit raise Push's <see cref="VerbFired"/> or show its preview line (lead's call 13).
+    /// </summary>
+    internal static bool PushContributes(AbilityDefinition ability, ImmutableArray<ForcedPart> parts, ForcedPlan? forced)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        int record = ability.ForcedMovement.IsDefault ? 0 : ability.ForcedMovement.Length;
+        return forced is not null && parts.Length > record && ForcedMovement.Contributes(forced, parts, parts.Length - 1);
+    }
+
     // The target's rider save slot (W 7.2): a seam, always free in M1. M2's rider saves fill it.
     private static bool SaveSlotFree() => true;
 

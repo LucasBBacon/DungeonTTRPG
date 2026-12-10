@@ -94,7 +94,7 @@ public class WeaponPreviewTests
         ContestKit.Def(FumblingId, "trait", """{"target": "unit", "flag": "autoFail.fortitude"}""");
 
     private static readonly RulesContext Base =
-        RulesWith([MonsterShot, NaturalBite], ItemFixtures.Repository([.. EffectRecords([.. AcEffects, .. FortEffects, Fumbling])]));
+        RulesWith([MonsterShot, NaturalBite, PushOne], ItemFixtures.Repository([.. EffectRecords([.. AcEffects, .. FortEffects, Fumbling])]));
 
     private static readonly GridMap Open = GridMap.Parse(
         ".................",
@@ -451,7 +451,7 @@ public class WeaponPreviewTests
     public void Weapon_preview_odds_are_exact()
     {
         var exact = new int[Enum.GetValues<AttackMode>().Length];
-        int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0;
+        int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -481,6 +481,10 @@ public class WeaponPreviewTests
                     case VerbIds.Topple:
                         AssertToppleLine(c.Rules, c.S, t, line);
                         withTopple++;
+                        break;
+                    case VerbIds.Push:
+                        AssertPushLine(c, t, line, normal, crits, den);
+                        withPush++;
                         break;
                     default:
                         Assert.Fail($"no line check for {line.Verb}");
@@ -514,11 +518,12 @@ public class WeaponPreviewTests
         }
 
         // The opener path (a preview made out of combat) and an Exploit part are among the exact cases; a Graze line, a
-        // Skewer line and a Topple line are among the checked lines.
+        // Skewer line, a Topple line and a Push line are among the checked lines.
         Assert.True(
-            outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1,
+            outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
+                && withPush >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
-            + $"{withSkewer} with Skewer, {withTopple} with Topple");
+            + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push");
     }
 
     // A Topple line (M1-16c-2) against brute force: verb.topple, no second target, no parts and no expected damage, the
@@ -549,6 +554,26 @@ public class WeaponPreviewTests
         }
 
         Assert.Equal(PreviewKit.Ratio(both, pairs), line.Chance);
+    }
+
+    // A Push line (M1-16c-2 Task 7) against brute force: verb.push, no second target, no parts, no expected damage and no
+    // setup; the chance P(hit) of t's setup; the landing the end of the step-10 plan (WeaponAttack.StepTenParts through
+    // Resolution.ForcedPlanOf) on the case's state, the target's square when the path is empty.
+    private static void AssertPushLine(Case c, TargetPreview t, VerbPreview line, long normal, long crits, long den)
+    {
+        Assert.Equal(VerbIds.Push, line.Verb);
+        Assert.Null(line.Second);
+        Assert.Empty(line.Parts);
+        Assert.Equal(Rational.Of(0, 1), line.ExpectedDamage);
+        Assert.Null(line.Setup);
+        Assert.Equal(PreviewKit.Ratio(normal + crits, den), line.Chance);
+
+        var ability = c.Rules.Ability(c.AbilityId);
+        var plan = WeaponAttack.Plan(c.Rules, c.S, H, ability, c.Mode, t.Target);
+        var parts = WeaponAttack.StepTenParts(c.Rules, c.S, H, t.Target, ability, plan);
+        var forced = Resolution.ForcedPlanOf(c.Rules, c.S, H, parts, t.Target);
+        Assert.NotNull(forced);
+        Assert.Equal(forced.Path.IsEmpty ? c.S.FindUnit(t.Target)!.Pos : forced.Path[^1], line.Landing);
     }
 
     // Every d20 face, or every face pair under advantage or disadvantage.
@@ -759,6 +784,112 @@ public class WeaponPreviewTests
         var use = new TurnKeyUse(TurnKeys.Skewer, s.TurnId);
         var spent = s with { Units = [.. s.Units.Select(x => x.Id == H ? x with { LastUsed = [use] } : x)] };
         Assert.Empty(SkewerTarget(spent, mode).Attack!.Verbs);
+    }
+
+    private const string Warhammer = "item.weapon.warhammer";
+
+    // A Push scene (M1-16c-2 Task 7): the level 1 hero (1, Strength 2) at (0,1) with a warhammer; the exposed foe F at
+    // (1,1), of `size`; a wall at (2,1) when walled; F already verb-moved this round when marked. In a fight on the
+    // hero's turn.
+    private static GameState PushScene(ulong seed, UnitSize size = UnitSize.Medium, bool walled = false, bool marked = false)
+    {
+        var map = walled
+            ? GridMap.Parse(
+                ".................",
+                "..#..............",
+                ".................")
+            : Open;
+        var s = GameState.Create(map, [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1) with { Size = size }], seed);
+        s = Give(Arm(Base, s, H, Warhammer), F, AbilityFixtures.Exposed);
+        s = InFight(s, H, F);
+        return marked ? GameState.MarkRound(s, F, RoundKeys.VerbMoved) : s;
+    }
+
+    public static TheoryData<string> PushRows => ["plain", "blocked", "Large", "Huge", "marked"];
+
+    // Review Focus 1: the Push line shows iff resolution fires Push, and its landing is where resolution's ForcedMoved
+    // ends (the target's square for a blocked push). A Huge target is too large; a marked one drops the verb part.
+    [Theory]
+    [MemberData(nameof(PushRows))]
+    public void Push_preview_lands_where_resolution_does(string row)
+    {
+        GameState Make(ulong seed) => PushScene(
+            seed, row switch { "Large" => UnitSize.Large, "Huge" => UnitSize.Huge, _ => UnitSize.Medium },
+            walled: row == "blocked", marked: row == "marked");
+        StepResult Hit(GameState x) => Engine.Apply(x, Command(H, F), Base);
+        var s = Make(SeedWhere(Make, Hit, PlainHit));
+
+        var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F]));
+        Assert.Equal(CommandError.None, p.Error);
+        var t = Assert.Single(p.Targets);
+        Assert.Equal(VerbIds.Push, t.Attack!.Verb);
+        var line = t.Attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Push);
+
+        var r = Hit(s);
+        Assert.True(PlainHit(r));
+        var fired = r.Events.OfType<VerbFired>().SingleOrDefault(v => v.Verb == VerbIds.Push);
+        Assert.Equal(row is not ("Huge" or "marked"), line is not null);
+        Assert.Equal(line is not null, fired is not null);
+        if (line is null)
+        {
+            Assert.DoesNotContain(r.Events, e => e is ForcedMoved);
+            Assert.Equal(new GridPos(1, 1), r.State.FindUnit(F)!.Pos);
+            return;
+        }
+
+        var moved = Assert.Single(r.Events.OfType<ForcedMoved>());
+        Assert.Equal(row == "blocked" ? new GridPos(1, 1) : new GridPos(2, 1), line.Landing);
+        Assert.Equal(line.Landing, moved.To);
+        Assert.Equal(line.Landing, r.State.FindUnit(F)!.Pos);
+        Assert.Equal(row == "blocked" ? VerbResult.Blocked : VerbResult.Applied, fired!.Result);
+    }
+
+    // The Push line's chance is P(hit), by brute force over t's setup (AC 15, so neither 0 nor 1).
+    [Theory]
+    [InlineData(Warhammer, 1)]
+    [InlineData("item.weapon.sling", 4)]
+    public void Push_preview_is_exact(string weapon, int distance)
+    {
+        var s = GameState.Create(Open, [Hero(1, 0, 1, 2, 0, 1), Foe(2, distance, 1)], 7);
+        s = InFight(WithAc(Arm(Base, s, H, weapon), F, 15), H, F);
+        var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F]));
+        Assert.Equal(CommandError.None, p.Error);
+        var t = Assert.Single(p.Targets);
+        var line = Assert.Single(t.Attack!.Verbs);
+
+        var setup = t.Setup!.Value;
+        var rolls = Rolls(setup.Mode);
+        var hit = PreviewKit.Ratio(rolls.LongCount(roll => Contests.ResolveAttack(setup, roll).Hit), rolls.Count);
+        Assert.NotEqual(Rational.Of(0, 1), hit);
+        Assert.NotEqual(Rational.Of(1, 1), hit);
+        Assert.Equal(hit, line.Chance);
+        Assert.Equal(new GridPos(distance + 1, 1), line.Landing);
+
+        var (normal, crits, den) = PreviewKit.Faces(t);
+        AssertPushLine(new Case(Base, s, Attack, AttackMode.Melee, distance, false, false), t, line, normal, crits, den);
+    }
+
+    // Test 18's preview half (lead's call 15): the record's push moves F from (1,1) to (2,1) at step 10, so Skewer's line
+    // runs from (2,1) and reaches U at (3,1). With act.attack the line from (1,1) stops on the empty (2,1).
+    [Fact]
+    public void Skewer_preview_uses_the_pushed_anchor()
+    {
+        var plain = Hero(1, 0, 1, 2, 3);
+        var hero = plain with { Abilities = [.. plain.Abilities.Append(PushOneId).Order(StringComparer.Ordinal)] };
+        var s = GameState.Create(Open, [hero, Foe(2, 1, 1), Foe(4, 3, 1)], 7);
+        s = Arm(Base, s, H, Spear);
+        s = InFight(WithAc(WithAc(s, F, 10), U, 18), H, F, U);
+        Assert.Null(s.UnitAt(new GridPos(2, 1)));
+
+        var pushed = Assert.Single(AbilityUse.Preview(Base, s, H, PushOneId, new UnitsTarget([F])).Targets);
+        Assert.Equal(TurnKeys.Skewer, pushed.Attack!.Verb);
+        var line = Assert.Single(pushed.Attack.Verbs);
+        Assert.Equal(TurnKeys.Skewer, line.Verb);
+        Assert.Equal(U, line.Second);
+        AssertSkewerLine(Base, s, pushed, line);
+
+        var plainAttack = Assert.Single(AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F])).Targets);
+        Assert.Empty(plainAttack.Attack!.Verbs);
     }
 
     public static TheoryData<string> SkewerStops => ["empty", "wall", "edge", "unseen", "ally", "hidden", "non-participant"];

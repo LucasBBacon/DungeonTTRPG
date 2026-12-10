@@ -81,7 +81,8 @@ public sealed record WeaponAttackPreview(
 /// <see cref="DamageOutcome.Total"/> before the HP floors. Graze's chance is P(miss) on the attack's setup: the preview
 /// models no reaction window, so every miss qualifies. Topple's (M1-16c-2) is P(hit) times P(save fails), with no parts,
 /// an expected damage of 0 and its <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under
-/// <c>autoFail.fortitude</c>).
+/// <c>autoFail.fortitude</c>). Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
+/// <paramref name="Landing"/> the target's square after the step-10 forced move.
 /// </summary>
 public sealed record VerbPreview(
     string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage,
@@ -252,7 +253,18 @@ public static partial class AbilityUse
                     Setup: save));
             }
 
-            if (SkewerLine(rules, paid, user, unit, plan) is { } skewer)
+            // M1-16c-2 Task 7: Push's line, P(hit), landing where the step-10 plan on the paid state ends (the target's
+            // square when it moves none), shown when Push's verb part contributes to that plan. The preview assumes the
+            // target survives step 8 (lead's call 15).
+            var stepTen = WeaponAttack.StepTenParts(rules, paid, user, unit, ability, plan);
+            var forced = Resolution.ForcedPlanOf(rules, paid, user, stepTen, unit);
+            if (WeaponAttack.PushContributes(ability, stepTen, forced))
+            {
+                verbs.Add(new VerbPreview(
+                    VerbIds.Push, null, Ratio(normal + crits, faces), [], Rational.Of(0, 1), Landing: LandingOf(paid, unit, forced)));
+            }
+
+            if (SkewerLine(rules, paid, user, unit, ability, plan) is { } skewer)
             {
                 verbs.Add(skewer);
             }
@@ -266,17 +278,30 @@ public static partial class AbilityUse
         return targets.ToImmutable();
     }
 
+    // The target's square after `forced`, its step-10 plan: the last square of its path, or the target's square when the
+    // path is empty or there is no plan. Null when the target is not in the state.
+    private static GridPos? LandingOf(GameState paid, UnitId unit, ForcedPlan? forced) =>
+        forced is { Path.IsEmpty: false } ? forced.Path[^1] : paid.FindUnit(unit)?.Pos;
+
     // M1-16c-1: Skewer's line (W 7.5 step 12; W 7.6), or null. It shows when the plan's verb is verb.skewer, the key is
-    // unspent on the paid state and the line from the user through the target's current square (the anchor: no M1
-    // attack moves the primary before step 12) reaches a unit U (Skewer.SecondOf, the helper resolution reads). Its
-    // chance counts the d20 faces (or face pairs) on which the primary is hit and the same roll hits U: a natural 20 or
-    // a total meeting U's AC (Resolution.Skewered). It deals the weapon's dice only, never a crit. Lead's call: the
-    // preview models no run end, so a hit that would end the run still shows the line.
-    private static VerbPreview? SkewerLine(RulesContext rules, GameState paid, UnitId user, UnitId unit, AttackPlan plan)
+    // unspent on the paid state and the line from the user through the anchor reaches a unit U (Skewer.SecondOf, the
+    // helper resolution reads). The anchor is the target's step-10 landing (M1-16c-2 lead's call 15; owner answer 4):
+    // the end of the plan of WeaponAttack.StepTenParts (the record's forced movement) on the paid state, its square when
+    // that plan is null or moves it none; the preview assumes the target survives step 8. Its chance counts the d20
+    // faces (or face pairs) on which the primary is hit and the same roll hits U: a natural 20 or a total meeting U's AC
+    // (Resolution.Skewered). It deals the weapon's dice only, never a crit. Lead's call: the preview models no run end,
+    // so a hit that would end the run still shows the line.
+    private static VerbPreview? SkewerLine(
+        RulesContext rules, GameState paid, UnitId user, UnitId unit, AbilityDefinition ability, AttackPlan plan)
     {
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal)
-            || WeaponAttack.Spent(paid, user, TurnKeys.Skewer) || paid.FindUnit(unit) is not { } target
-            || Skewer.SecondOf(rules, paid, user, target.Pos) is not { } second)
+            || WeaponAttack.Spent(paid, user, TurnKeys.Skewer) || paid.FindUnit(unit) is null)
+        {
+            return null;
+        }
+
+        var forced = Resolution.ForcedPlanOf(rules, paid, user, WeaponAttack.StepTenParts(rules, paid, user, unit, ability, plan), unit);
+        if (LandingOf(paid, unit, forced) is not { } anchor || Skewer.SecondOf(rules, paid, user, anchor) is not { } second)
         {
             return null;
         }

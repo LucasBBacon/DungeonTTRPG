@@ -297,9 +297,40 @@ internal static class ForcedMovement
 
     private readonly record struct Walk(ImmutableArray<GridPos> Path, ForcedStop Stop, StopShortReason? ShortReason, UnitId? Struck);
 
-    // Drop the verb-sourced parts of a verb-moved unit (first: W 7.2 rule 4), cancel push against pull, drop a shift mixed
-    // with either, cut to 3 from the last part; the parts keeping >= 1.
+    /// <summary>
+    /// Whether <paramref name="parts"/>[<paramref name="index"/>] contributes to <paramref name="plan"/>, the plan
+    /// <see cref="Plan"/> made of <paramref name="parts"/> (M1-16c-2 Task 7): it keeps at least 1 square after the
+    /// verb-moved drop, the push/pull cancel, the shift drop and the cut to 3. <see cref="ForcedPlan.Contributing"/> holds
+    /// the kept parts without their indices, so a caller asking after one part (a weapon's verb part, which is last)
+    /// asks here. Pure.
+    /// </summary>
+    internal static bool Contributes(ForcedPlan plan, ImmutableArray<ForcedPart> parts, int index)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return Kept(parts, plan.VerbDropped)[index] >= 1;
+    }
+
+    // The parts keeping >= 1 square (Kept), in order.
     private static ImmutableArray<ForcedPart> Contributing(ImmutableArray<ForcedPart> parts, bool dropVerb)
+    {
+        var kept = Kept(parts, dropVerb);
+        var result = ImmutableArray.CreateBuilder<ForcedPart>();
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (kept[i] >= 1)
+            {
+                result.Add(parts[i] with { Squares = kept[i] });
+            }
+        }
+
+        return result.ToImmutable();
+    }
+
+    // Drop the verb-sourced parts of a verb-moved unit (first: W 7.2 rule 4), cancel push against pull, drop a shift mixed
+    // with either, cut to 3 from the last part; the squares each part keeps. A plan's VerbDropped is "verb-moved and some
+    // part verb-sourced", and with no verb-sourced part the drop changes nothing, so Kept(parts, plan.VerbDropped) gives
+    // the plan's own counts.
+    private static int[] Kept(ImmutableArray<ForcedPart> parts, bool dropVerb)
     {
         var kept = new int[parts.Length];
         int push = 0, pull = 0;
@@ -346,17 +377,7 @@ internal static class ForcedMovement
         }
 
         TrimFromLast(parts, kept, Math.Max(0, total - MaxSquares), null);
-
-        var result = ImmutableArray.CreateBuilder<ForcedPart>();
-        for (int i = 0; i < parts.Length; i++)
-        {
-            if (kept[i] >= 1)
-            {
-                result.Add(parts[i] with { Squares = kept[i] });
-            }
-        }
-
-        return result.ToImmutable();
+        return kept;
     }
 
     // Takes `amount` squares off the parts of `kind` (every part when null), from the last part back.

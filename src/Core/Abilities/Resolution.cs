@@ -879,6 +879,9 @@ internal static class Resolution
     /// the landing and <see cref="ExploitApplied"/>, Skewer (step 12, <see cref="Skewered"/>) on <paramref name="result"/>,
     /// the roll that hit; its crit is <paramref name="result"/>'s. On a target that stands after step 8, Topple (step 9,
     /// <see cref="Toppled"/>) runs between the damage and the forced movement, and its damage event goes on to the rest.
+    /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenParts"/>: the record's parts and Push's verb part,
+    /// one plan resolved once; Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
+    /// fills the step-15 slot only when its part contributed (<see cref="WeaponAttack.PushContributes"/>).
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
@@ -901,7 +904,16 @@ internal static class Resolution
             pending ??= topple;
             if (s.Ended is null && s.FindUnit(target) is not null)
             {
-                (s, _) = LandRest(rules, s, use, target, use.Ability.ForcedMovement, damage, extraEffects, events);
+                // W 7.5 step 10 (M1-16c-2 Task 7): the record's parts and Push's verb part, planned once from the user's
+                // square now. Push fires only when its part contributed: Applied when the target moved, else Blocked.
+                var parts = WeaponAttack.StepTenParts(rules, s, use.User, target, use.Ability, plan);
+                ForcedPlan? forced;
+                (s, forced) = LandRest(rules, s, use, target, parts, damage, extraEffects, events);
+                if (WeaponAttack.PushContributes(use.Ability, parts, forced))
+                {
+                    pending ??= new VerbFired(
+                        VerbIds.Push, use.User, [target], forced!.Path.Length >= 1 ? VerbResult.Applied : VerbResult.Blocked);
+                }
             }
         }
 

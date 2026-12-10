@@ -91,6 +91,28 @@ internal static class WeaponFixtures
     /// <summary>A natural attack record declaring Dexterity (owner answer 4: it still never takes Exploit).</summary>
     public static readonly AbilityDefinition NaturalDexBite = MonsterAttack("natural.test_dex_bite", Ability.Dexterity);
 
+    /// <summary>The id of <see cref="PushOne"/>.</summary>
+    public const string PushOneId = "test.wa.push1";
+
+    /// <summary>The id of <see cref="PushThree"/>.</summary>
+    public const string PushThreeId = "test.wa.push3";
+
+    /// <summary>
+    /// A weapon attack record with the record's own forced movement (M1-16c-2 Task 7): shaped as <see cref="MonsterStrike"/>
+    /// (no declared ability, so a hero makes it with the held weapon), pushing the target 1 square, not verb-sourced.
+    /// Register it through <see cref="RulesWith"/>.
+    /// </summary>
+    public static readonly AbilityDefinition PushOne = MonsterAttack(PushOneId, null) with
+    {
+        ForcedMovement = [new ForcedPart(ForcedKind.Push, 1, false)],
+    };
+
+    /// <summary>As <see cref="PushOne"/>, pushing 3 squares: the cut to 3 leaves no room for a verb part.</summary>
+    public static readonly AbilityDefinition PushThree = MonsterAttack(PushThreeId, null) with
+    {
+        ForcedMovement = [new ForcedPart(ForcedKind.Push, 3, false)],
+    };
+
     // The repository's action ids (act.attack among them), ordinal: what a Hero holds.
     private static readonly ImmutableArray<string> ActionIds =
         [.. ItemFixtures.Repository().All<AbilityDefinition>().Select(a => a.Id)

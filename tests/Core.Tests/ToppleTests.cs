@@ -276,6 +276,15 @@ public class ToppleTests
         Assert.True(Saved(opener, F));
         Assert.True(Toppling(opener));
 
+        // The opener's step settles into round 1, so its own state is already cleared. Its resolution, rebuilt from the
+        // calls the engine's opener path makes (combat start, then the opener's use, before the settle loop), wrote the
+        // mark under the before-round-1 marker: round 1's start is what clears it.
+        var (used, held) = Resolution.Use(
+            rules, Turns.BeginCombat(rules, s).Next, H, rules.Ability(Attack), new UnitsTarget([F]), opener: true, mode: AttackMode.Melee);
+        Assert.True(held.Combat!.BeforeRound1);
+        Assert.Equal(opener.Events.OfType<SaveRolled>().Single(), used.OfType<SaveRolled>().Single());
+        AssertMarked(held, F);
+
         var after = opener.State;
         while (after.Combat!.CurrentUnit != H)
         {
