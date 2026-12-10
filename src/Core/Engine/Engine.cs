@@ -810,8 +810,8 @@ public static class Engine
     /// (<see cref="ResolveMoveReaction"/>). When the walk finishes (<see cref="Walked"/>): if an attack removed the mover,
     /// ended the run, displaced the mover from the step's start square (a Push, W 8 :1034; M1-16d-1 lead's call 8) or
     /// left the step illegal (<see cref="CheckMove"/>, a dragged unit killed), the command ends there, accepted, with no
-    /// further <see cref="UnitMoved"/>, no movement spent and no shrine check. Otherwise the step (<see cref="Step"/>) on
-    /// the state after the attacks. Triggers dispatch once, after the step
+    /// further <see cref="UnitMoved"/>, no movement spent and no shrine check. Otherwise the step (<see cref="Moved"/>, then
+    /// <see cref="ShrineAfter"/>) on the state after the attacks. Triggers dispatch once, after the step
     /// (<see cref="Apply(GameState, Command, RulesContext)"/>), attacks included. Out of combat a move is a tick
     /// (<see cref="ApplyTick"/>), which never provokes.
     /// </summary>
@@ -834,15 +834,16 @@ public static class Engine
     // there with the frame set. The step is taken (its shrine check included) only while the run goes on, the mover still
     // stands on `start` and the step still passes CheckMove; otherwise (the mover gone or displaced, a dragged unit
     // killed) the command ends accepted: no further UnitMoved, no movement spent, no own square counted, no drag follow
-    // and no shrine check (M1-16d-1 lead's call 8; W 8 :1034). So Step's throw is never reached from here.
+    // and no shrine check (M1-16d-1 lead's call 8; W 8 :1034). So Moved's throw is never reached from here. The step is
+    // Moved, then the shrine check (ShrineAfter) on the square entered: the stages Step runs, in the same order.
     private static StepResult Walked(
         RulesContext rules, GameState s, MoveCommand move, GridPos start, ImmutableArray<GameEvent>.Builder events)
     {
         if (s.Moving is null && s.Ended is null && StillSteps(rules, s, move, start))
         {
-            var (stepped, next) = Step(rules, s, move);
+            var (stepped, next) = Moved(rules, s, move);
             events.AddRange(stepped);
-            s = next;
+            s = ShrineAfter(next, move.Unit, start.Step(move.Dir), events);
         }
 
         return new StepResult(s, events.ToImmutable(), CommandError.None);
@@ -961,17 +962,31 @@ public static class Engine
     }
 
     /// <summary>
-    /// The step half of a move in combat (plan call 8; M1-14b plan call 6), with no provoke stage: the M1-23 planner may
-    /// run it alone. The step must pass <see cref="CheckMove"/> on <paramref name="s"/>; otherwise this throws
-    /// <see cref="InvalidOperationException"/>. After the provoke stage <see cref="Walked"/> checks first and ends a
-    /// displaced or blocked segment itself, accepted, with no <see cref="UnitMoved"/> and no movement spent (W 8 :1034;
-    /// M1-16d-1 lead's call 8), so the throw guards only the planner's direct call. The step spends its cost
-    /// (<see cref="Turns.StepCost"/>: 2 for a crawl or a drag, otherwise 1; M1-13b plan call 3) and counts one own square
-    /// moved (<see cref="Turns.CountOwnStep"/>; M1-16c-2), and does not tick (ticks are out-of-combat time, CO 5.5); a
-    /// drag's held unit then follows (<see cref="ForcedMovement.Follow"/>; M1-13b plan call 5), before the one separation
-    /// check; a step onto a shrine raises its decision.
+    /// The step half of a move in combat (plan call 8; M1-14b plan call 6), as the M1-23 planner runs it alone: the step
+    /// itself (<see cref="Moved"/>), then the shrine check (<see cref="ShrineAfter"/>) on the square entered. It has no
+    /// reaction stages: no leave walk (opportunity attacks) and no enter walk (Receive). The step must pass
+    /// <see cref="CheckMove"/> on <paramref name="s"/>; otherwise this throws <see cref="InvalidOperationException"/>.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) Step(RulesContext rules, GameState s, MoveCommand move)
+    {
+        var (stepped, next) = Moved(rules, s, move);
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        events.AddRange(stepped);
+        next = ShrineAfter(next, move.Unit, s.FindUnit(move.Unit)!.Pos.Step(move.Dir), events);
+        return (events.ToImmutable(), next);
+    }
+
+    /// <summary>
+    /// The step itself (plan call 8; M1-14b plan call 6), with no reaction stage and no shrine check. The step must pass
+    /// <see cref="CheckMove"/> on <paramref name="s"/>; otherwise this throws <see cref="InvalidOperationException"/>.
+    /// After the provoke stage <see cref="Walked"/> checks first and ends a displaced or blocked segment itself, accepted,
+    /// with no <see cref="UnitMoved"/> and no movement spent (W 8 :1034; M1-16d-1 lead's call 8), so the throw guards only
+    /// the planner's direct call (<see cref="Step"/>). The step spends its cost (<see cref="Turns.StepCost"/>: 2 for a
+    /// crawl or a drag, otherwise 1; M1-13b plan call 3) and counts one own square moved (<see cref="Turns.CountOwnStep"/>;
+    /// M1-16c-2), and does not tick (ticks are out-of-combat time, CO 5.5); a drag's held unit then follows
+    /// (<see cref="ForcedMovement.Follow"/>; M1-13b plan call 5), before the one separation check.
+    /// </summary>
+    private static (ImmutableArray<GameEvent> Events, GameState Next) Moved(RulesContext rules, GameState s, MoveCommand move)
     {
         var error = CheckMove(rules, s, move);
         if (error != CommandError.None)
@@ -1003,15 +1018,27 @@ public static class Engine
         // M1-13a plan call 7: a move that separates a grappled pair ends the grapple.
         var (separated, apart) = CoreConditions.CheckSeparation(rules, next);
         events.AddRange(separated);
-        next = apart;
-        if (s.Map[to] == Tile.Shrine)
+        return (events.ToImmutable(), apart);
+    }
+
+    /// <summary>
+    /// A combat step's last stage, the shrine check: <paramref name="mover"/> having entered <paramref name="entered"/>
+    /// by its own step, a shrine there raises its decision (<see cref="DecisionRequested"/> added to
+    /// <paramref name="events"/>), but only while the run goes on, no decision is pending, no move frame is suspended
+    /// (<see cref="GameState.Moving"/>; a pending reaction's decision is never overwritten), and the mover still stands on
+    /// <paramref name="entered"/>. Otherwise returns <paramref name="s"/> unchanged.
+    /// </summary>
+    internal static GameState ShrineAfter(GameState s, UnitId mover, GridPos entered, ImmutableArray<GameEvent>.Builder events)
+    {
+        if (s.Ended is not null || s.Pending is not null || s.Moving is not null
+            || s.FindUnit(mover) is not { } unit || unit.Pos != entered || s.Map[entered] != Tile.Shrine)
         {
-            var (decision, requested) = RequestShrine(next, unit.Id, to);
-            next = requested;
-            events.Add(new DecisionRequested(decision));
+            return s;
         }
 
-        return (events.ToImmutable(), next);
+        var (decision, requested) = RequestShrine(s, mover, entered);
+        events.Add(new DecisionRequested(decision));
+        return requested;
     }
 
     // A drag's follow (M1-13b plan call 5): the held unit CheckMove found follows the holder into `from`.

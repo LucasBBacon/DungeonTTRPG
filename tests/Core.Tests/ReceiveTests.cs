@@ -19,6 +19,7 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// The pike hero H (1, Strength 1: the pike is heavy, and Strength 0 is Strained) stands at (2,2); the mover M (2, a tough
 /// foe holding nothing) has stepped to (4,2), distance 2, on its own turn. Every row is a distance-2 pike row: no legal M1
 /// step reaches a distance-1 (haft) Receive (the Task 4 ruling), so no resolution row here depends on one.
+/// Task 6a adds the engine-level split-drift guard <see cref="Step_matches_Walked_on_a_step_with_no_receiver"/>.
 /// </summary>
 public class ReceiveTests
 {
@@ -132,6 +133,41 @@ public class ReceiveTests
     }
 
     public static TheoryData<string> DeadGuards => ["not in the state", "no pike", "reaction used", "noReaction"];
+
+    // Task 6a (a split-drift guard; pin: passes at HEAD): with no receiver, the planner's direct step Engine.Step and the
+    // engine's move (Engine.Apply, the leave walk, Moved and ShrineAfter) give equal events and equal saves, on a plain step
+    // and on a step onto a shrine. H has no weapon and steps E from (4,2); the foe M stands far off at (0,0).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Step_matches_Walked_on_a_step_with_no_receiver(bool shrine)
+    {
+        var map = GridMap.Parse(".......", ".......", shrine ? ".....*." : ".......", ".......", ".......");
+        var s = InFight(GameState.Create(map, [Hero(1, 4, 2), ToughFoe(2, 0, 0)], 1), H, M);
+        var move = new MoveCommand(H, Direction.E);
+
+        var (events, stepped) = Engine.Step(R, s, move);
+        var applied = Step(R, s, H, Direction.E);
+
+        Assert.Equal(new GridPos(5, 2), stepped.FindUnit(H)!.Pos);
+        Assert.Equal(shrine, events.Any(e => e is DecisionRequested { Decision.Kind: DecisionKind.ShrineBoon }));
+        Assert.Equal(events.Length, applied.Events.Length);
+        for (int i = 0; i < events.Length; i++)
+        {
+            if (events[i] is DecisionRequested { Decision: var mine } && applied.Events[i] is DecisionRequested { Decision: var theirs })
+            {
+                // PendingDecision compares Options by reference.
+                Assert.Equal(mine.Options.ToArray(), theirs.Options.ToArray());
+                Assert.Equal(mine, theirs with { Options = mine.Options });
+            }
+            else
+            {
+                Assert.Equal(events[i], applied.Events[i]);
+            }
+        }
+
+        Assert.Equal(Snapshot.Save(applied.State), Snapshot.Save(stepped));
+    }
 
     [Theory]
     [MemberData(nameof(DeadGuards))]
