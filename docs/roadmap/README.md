@@ -1258,6 +1258,140 @@ reaction window is decided with M1-16d's reactions, and 16c-1 gives it none), M1
 bonus and Interpose), M1-22 (verbs on `natural.*` and profile attacks), M1-35 (the boss-group guard in
 `Skewer.SecondaryEligible`), M2 (room terrain and riders for Skewer).
 
+### M1-16c-2 notes for owners
+
+M1-16c-2 ([plan](../superpowers/plans/2026-12-10-m1-16c-2-verb-state.md)) is the verb state half: Topple (W 7.5 step 9),
+Push (step 10), Cleave (step 12), Aim and Lunge (step 2), Nick, the verb opt-out, the off-hand attack and the hand swap.
+All new saved state ships under one save bump (16 → 17) and one rules bump (14 → 15), both in Task 1. Owner answers 1–5
+of 2026-12-09 and 6–7 of 2026-12-10 (binding):
+1. M1-16c ships as two PRs; 16c-2 is one PR with all new state under one save bump.
+2. The off-hand and Nick trigger is an Attack-action attack made with the main-hand light weapon, melee or thrown;
+   Shove, grapple, improvised and unarmed attacks do not count.
+3. Cleave's second target is picked by the game, in a fixed order around the first target (the player's pick is
+   M1-25's, the AI's M1-23's).
+4. Cleave and Skewer fire on a kill. The anchor is the square where the first target fell, or its square after step 10
+   if it still stands.
+5. The opener counts as an own turn: Aim applies, and again on round 1's first attack. Lunge never applies on it, and
+   the opener never unlocks the off-hand attack or Nick, in the opener or in round 1.
+6. **Opener round marks.** Topple and Push once-per-round marks set during the opener are cleared when round 1 starts,
+   so round 1 is fresh.
+7. **The off-hand unlock survives a swap.** It survives a weapon-set swap and the hand swap: an earlier light main-hand
+   Attack-action attack this turn still unlocks the new set's light off-hand (W 11.3, "after at least one Attack-action
+   attack this turn").
+
+Lead's calls (one line each; the plan has the detail):
+1. Each attack's one `VerbFired` is raised at step 15 through one pending slot in `LandWeapon` (W 7.5 step 15, W 20.3).
+   Declined: raising it at each verb's step, which would need a W amendment.
+2. Round state is stamps: `Unit.RoundMarks` holds `RoundKeyUse(Key, Round)`, live while `Round == Combat.Round`, cleared
+   at combat start, at round 1's start (owner answer 6) and at combat end. Declined: a key set cleared at every round
+   wrap; `CombatState` id lists.
+3. The own-turn id lists (`TurnStartAdjacent`, `LungeUsed`) live on `CombatState`, for the turn holder only, reset in
+   `StartTurn`. Declined: two `Unit` lists (`UnitRecord` +2).
+4. Aim's and Lunge's `VerbFired` come at the attack's tail: on a hit through the step-15 slot, on a miss at the end of
+   step 6 (the Graze precedent); `Applied` means "qualified". Declined: raising it right after `AttackDeclared`;
+   raising none.
+5. Nick raises no `VerbFired`; its only effect is the cost (`AbilityCostPaid.Charged == default`). Declined: a Nick fact
+   carried in `InFlight`.
+6. The opt-out is one bool, `DeclineVerb`, on `UseAbilityCommand`: `InvalidOption` when the ability is not a weapon
+   attack or the weapon has no optional verb; a no-op when the verb is optional but off for this attack; the log writes
+   only `true`; the preview's `Declinable` does not depend on the input. Declined: accepting it anywhere as a no-op;
+   refusing it whenever the verb is off; a `VerbDeclined` preview field.
+7. Cleave re-enters at step 2 with its own reaction window, which may ask (the frame gains `Secondary` and
+   `PrimaryExploit`); no step 7; weapon dice plus `min(0, Strength)` only; the key is spent when the roll is made; one
+   `verb.cleave` key per wielder, so a handaxe pair cleaves once per turn. Candidates walk `Areas.BurstSquares(1,
+   anchor)` row-major. Declined: a window run by policy only (breaks W 7.6 for ask-me units); raising `ExploitApplied`
+   before step 12.
+8. Attack facts have one write site, `Resolution.RecordAttackFacts`, after the last `Replan`, guarded by `HoldsTurn`;
+   they count every own-turn weapon `AttackDeclared` (primary, off-hand, Nick, Cleave follow-up). **Reading of "attack"
+   for Aim and Lunge (W 7.6 :983-992), flagged:** an attack is a weapon `AttackDeclared`; an `attack`-cost skill
+   contest (Shove, Shove prone, grapple) is not one, so it neither spends Aim nor uses up a target's Lunge, the line
+   owner answer 2 draws for the trigger (AB 7.1 WA-34). Declined: counting every `attack`-cost use.
+9. No `SquaresMoved <= MovementUsed` load check, since Flourish, Driving and Lunging count steps that spend no speed;
+   only `>= 0` is checked.
+10. **The real departure from W, flagged.** The off-hand attack is a derived ability, `act.offhand` (cost `bonus`); its
+    hand travels on `AttackSource.Hand` and its role on `AttackDeclared.Role`. Off-hand is a role, not an `attackMode`
+    value: W 7.5 step 1 (:813-818) lists off-hand among an attack's modes, and W 20.3 :2133 fixes
+    `AttackDeclared{source, target, attackMode, rollMode, aim, ability, weapon}`; here `attackMode` stays the delivery
+    (melee or throw), and 16d appends opportunity and Receive roles. A W reading for the weapons owner. This amends RMR
+    16b-2 plan call 1 ("16c and 16d append kinds"): a new `enum AttackRole`, so `AttackKind` keeps its members. The
+    `offHand` key is written in `Pay`; Nick is automatic; neither form closes an open Attack action (Nick's attack is
+    added to the action, WA-37, and lapses when another action starts, REC ruling 5). Declined: a hand input on
+    `UseAbilityCommand` (log and frame fields); `AttackKind.OffHand` (loses the melee/throw delivery).
+11. The hand swap is a `SwapHandsCommand` that raises two `ItemMoved`, plus an in-combat `WeaponSet → WeaponSet` row in
+    `Transitions`; refusals follow Retrieve's order. Declined: a new `WeaponHandsSwapped` event, which needs a client
+    case.
+12. Topple: `ConditionEntry.Verb` enters at the blocks; no own-save window (M2); `VerbResult` gains `Resisted` and
+    `Blocked`; no `VerbFired` when the verb is off, declined, dropped, too large or has no candidate; the mark is written
+    on the attempt, pass or fail.
+13. Push: the verb-moved drop runs first, inside `ForcedMovement.Contributing`; a fully dropped list skips `Resolve`
+    (no `ForcedMoved`); `VerbSourced` comes from `verbSourcedMove`; `VerbFired` only when the verb part contributed.
+    Declined: `ForcedMoved(..., 0, NotMoved)` for a dropped list.
+14. Lunge reads `ownTurnOnly` too: `(!Verb.OwnTurnOnly || OwnTurn) && HoldsTurn`, the second term being owner answer
+    5's opener exclusion; 16d's reaction input switches Aim and Lunge off through the field.
+15. The preview assumes the primary survives step 8: the Skewer and Cleave anchors, the Push landing and the Topple and
+    Push lines come from the step-10 landing of `ForcedPlanOf` on the paid state. Topple's odds are exact only because no
+    M1 condition changes Fortitude or ends on damage; riders carry to M2.
+16. Shapes first: every saved shape is in Task 1. Declined: adding each field with its writer, re-pinning the tails 4–5
+    times.
+17. Test homes: per-verb suites plus `VerbPipelineOrderTests`; bounds rows stay in their verb's suite.
+18. `ExploitApplied.ViaAim = plan.Aim && plan.Setup.Mode != Advantage`: Exploit would not have applied without Aim.
+19. No UI in 16c-2: the decline toggle, the off-hand and hand-swap buttons and the hint overlays carry to M1-25; the AI
+    opt-out and Cleave pick to M1-23; no new `GameEvent` type, so `GameController` needs no case.
+20. Two new player-visible strings, `ab.greyed.OffHandNotReady` "Attack first" and `ab.greyed.OffHandUsed` "Already
+    used this turn", and the button name `ability.act.offhand.name` "Off-hand attack".
+
+Also: Hidden stops Cleave as it stops Skewer (16c-1 plan call 8): a Hidden unit is never a Cleave candidate.
+
+Calls made while building, flagged for review:
+- `AbilityUse.Opens` still reads only the record's own forced movement, so an opener whose weapon attack carries both a
+  record push and a Push weapon can misjudge a collision. Fixture-only in M1 (Task 7).
+- `ForcedMovement.Contributes` (index-based) was added because the contributing list cannot identify the verb part
+  (Task 7).
+- The preview's Cleave line uses the Cleave plan's own roll setup, not a forced normal roll (Task 10).
+- A unit with a monster attack profile has no off-hand: `act.offhand` is `NoWeapon` for it, refused before
+  `OffHandNotReady` (Tasks 12 and 13).
+- The in-combat `WeaponSet → WeaponSet` fold row is broader than the swap: commands are the validation boundary, so a
+  hand-crafted log could fold another set-to-set move (Task 14).
+- Test-only: `test.topple.mighty` gives a hero Athletics +100 so a shove prone can follow a Topple attempt (Task 6); the
+  W 21.2 property generator gained trailing draws and fixed rows so Aim, Lunge and Cleave cases are reachable (Tasks 9
+  and 15).
+
+From the spec, not calls:
+- A contributing verb part that moves 0 squares still marks its target (W 7.2 rule 4).
+- Push cannot move a unit more than one size larger than the wielder (W 7.1 :659).
+- Topple's DC is the wielder's ability difficulty, against a Fortitude save (W 19 :1943-1945).
+- The Cleave and Skewer anchor on a kill is where the first target fell (owner answer 4).
+
+Behaviour changes:
+- The M1-13b fixture `test.forced.verb_shove` now marks its target in combat (the verb-moved mark), so a second verb
+  shove on the same unit in the same round is dropped (`ForcedResolveTests.A_second_verb_shove_in_the_same_round_does_not_move`).
+- RNG drift: one d20 per mace or greatclub hit that attempts Topple, and a d20 plus dice per Cleave.
+
+What players see:
+- A mace or greatclub hit can knock the target Prone (a Fortitude save), once per target per round.
+- A warhammer or sling hit pushes the target 1 square, once per target per round.
+- A greataxe or handaxe hit can also strike a second foe beside the first.
+- A longbow's first shot before moving gets Exploit even without advantage.
+- A rapier gets advantage after moving 2 squares to a foe it was not next to.
+- Push, Topple and Cleave can be declined (no UI until M1-25).
+- After a light main-hand attack, an off-hand attack costs the bonus action, or nothing with a dagger (Nick).
+- The two weapons of a set can trade hands.
+- New strings: "Attack first" and "Already used this turn" (the off-hand's greyed reasons) and "Off-hand attack"
+  (`act.offhand`).
+
+Versions and evidence:
+- Save version 17 and rules version 15, both bumped once (Task 1). **Recorded version-16 saves and logs are refused.**
+  `GenVersion` stays 1.
+- Digest record field counts: `UnitRecord` 20 (`roundMarks`), `BudgetRecord` 15 (`squaresMoved`, `attacksDeclared`,
+  `lightAttackAction`), `CombatRecord` 7 (`turnStartAdjacent`, `lungeUsed`), `FrameRecord` 27 (`declineVerb`,
+  `secondary`, `primaryExploit`); `StateRecord` 25 and `HeldRecord` 14 unchanged.
+- `TurnKeys.All` is `exploit`, `offHand`, `verb.cleave`, `verb.graze`, `verb.skewer`; `RoundKeys.All` is `topple`,
+  `verbMoved`.
+- Box 3 for every 16c-2 verb and the off-hand attack is in `WeaponPreviewTests`.
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16d, M1-16e, M1-20, M1-23,
+M1-25, M2).
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.
@@ -1297,4 +1431,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16c-2 (the rest of the verbs and dual wielding), once M1-16c-1 is merged.
+**Next step to start:** M1-16d (threat and reactions), once M1-16c-2 is merged.

@@ -120,7 +120,7 @@ public sealed record AttackDeclared(
 /// </summary>
 public sealed record ExploitApplied(UnitId Source, int Dice, int DieSides, bool ViaAim) : GameEvent;
 
-/// <summary>The outcome of a weapon verb that fired (W 20.3). 16c-2 appends members.</summary>
+/// <summary>The outcome of a weapon verb that fired (W 20.3): 16c-1's two members and 16c-2's two (lead's call 12).</summary>
 public enum VerbResult
 {
     /// <summary>The verb's effect landed.</summary>
