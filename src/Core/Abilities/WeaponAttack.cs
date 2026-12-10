@@ -246,9 +246,18 @@ internal static class WeaponAttack
     /// the unit is trained with (<see cref="Training.IsTrained"/>), is not Strained with
     /// (<see cref="Weapons.IsStrained"/>), and that is not inert on it as a minion (W 21.1 rule 7,
     /// <see cref="Weapons.InertOnMinion"/>). Draws nothing. Throws <see cref="ArgumentException"/> for a unit not in the
-    /// state, or a held weapon whose family is not in the rules (<see cref="Weapons.FamilyOf"/>).
+    /// state, or a held weapon whose family is not in the rules (<see cref="Weapons.FamilyOf"/>). The hand is
+    /// <see cref="GuardHand"/>'s; this is that verb's record when it is not null.
     /// </summary>
-    internal static VerbDefinition? GuardVerb(RulesContext rules, GameState s, UnitId unit, string verbId)
+    internal static VerbDefinition? GuardVerb(RulesContext rules, GameState s, UnitId unit, string verbId) =>
+        GuardHand(rules, s, unit, verbId) is not null ? rules.FindVerb(verbId) : null;
+
+    /// <summary>
+    /// The hand of the active set whose weapon gives <paramref name="unit"/> the guard verb <paramref name="verbId"/> now
+    /// (M1-16d-2 lead's call 7: Receive strikes "with this weapon"), or null: <see cref="GuardVerb"/>'s tests, the main
+    /// hand before the off hand. Draws nothing. The same throws as <see cref="GuardVerb"/>, in the same order.
+    /// </summary>
+    internal static Hand? GuardHand(RulesContext rules, GameState s, UnitId unit, string verbId)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -260,7 +269,9 @@ internal static class WeaponAttack
             return null;
         }
 
-        return Guards(rules, s, unit, Hand.Main, verb) || Guards(rules, s, unit, Hand.Off, verb) ? verb : null;
+        return Guards(rules, s, unit, Hand.Main, verb) ? Hand.Main
+            : Guards(rules, s, unit, Hand.Off, verb) ? Hand.Off
+            : null;
     }
 
     // Whether the weapon in `hand` of `unit`'s active set carries `verb` and the unit is trained with it and not Strained.
@@ -469,6 +480,42 @@ internal static class WeaponAttack
 
         return Picked(rules, s, holder, attack, AttackMode.Improvised, distance)
             ?? Picked(rules, s, holder, attack, AttackMode.Unarmed, distance);
+    }
+
+    /// <summary>
+    /// The weapon <paramref name="holder"/> would Receive with at <paramref name="distance"/>, or null (M1-16d-2 lead's
+    /// calls 7 and 8; W 7.1 "with this weapon", W 8 :1009-1010): the one pick the Receive offer
+    /// (<c>Reactions.ReceiveOffered</c>), the ring (<see cref="Queries.ReceiveRing"/>), the walk and its preview read.
+    /// Null outside 1 to <see cref="WeaponsTuning.ReachMax"/>, for a monster (<see cref="IsMonster"/>; monster Receive is
+    /// M1-22's), and when no hand gives Receive (<see cref="GuardHand"/>: untrained, Strained, not in the active set, a
+    /// minion). Otherwise the Receive hand's own ability (<c>act.attack</c> for the main hand, <c>act.offhand</c> for the
+    /// off hand) in <see cref="AttackMode.Melee"/>, when its source (Loading not checked) is of kind
+    /// <see cref="AttackKind.Melee"/> or <see cref="AttackKind.Reach"/>, or the haft (<see cref="AttackKind.Improvised"/>
+    /// with <see cref="AttackSource.Haft"/>); never an improvised blow, a throw, a launcher shot or the unarmed strike.
+    /// So a pike Receives at 2 with its reach, at 1 with its haft, and a haftless pike not at 1. A Receive weapon at a
+    /// distance implies an opportunity weapon there (<see cref="OpportunityWeapon"/>), so the square is in the zone when
+    /// seen. Draws nothing. Throws <see cref="ArgumentException"/> for a holder not in the state.
+    /// </summary>
+    internal static ReactionWeapon? ReceiveWeapon(RulesContext rules, GameState s, UnitId holder, int distance)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(holder) is null)
+        {
+            throw new ArgumentException($"Unit {holder.Value} is not in the state.", nameof(holder));
+        }
+
+        if (distance < 1 || distance > rules.Weapons.ReachMax || IsMonster(rules, holder)
+            || GuardHand(rules, s, holder, VerbIds.Receive) is not { } hand)
+        {
+            return null;
+        }
+
+        var ability = rules.FindAbility(hand == Hand.Main ? AttackAbility : OffHandAbility);
+        return Reaching(rules, s, holder, ability, AttackMode.Melee, distance)
+            is { Kind: AttackKind.Melee or AttackKind.Reach } or { Kind: AttackKind.Improvised, Haft: true }
+            ? new ReactionWeapon(ability!, AttackMode.Melee)
+            : null;
     }
 
     // The source of `ability` with `mode` at `distance` when it is error-free (Loading not checked), else null.

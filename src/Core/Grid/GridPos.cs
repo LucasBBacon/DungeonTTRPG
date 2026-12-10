@@ -48,6 +48,23 @@ public static class DirectionExt
         _ => throw new ArgumentOutOfRangeException(nameof(d), d, "Unknown direction."),
     };
 
+    /// <summary>
+    /// The direction pointing back the way <paramref name="d"/> points (M1-16d-2): N and S, NE and SW, E and W, SE and NW.
+    /// A step <paramref name="d"/> then a step <c>d.Opposite()</c> returns to the start.
+    /// </summary>
+    public static Direction Opposite(this Direction d) => d switch
+    {
+        Direction.N => Direction.S,
+        Direction.NE => Direction.SW,
+        Direction.E => Direction.W,
+        Direction.SE => Direction.NW,
+        Direction.S => Direction.N,
+        Direction.SW => Direction.NE,
+        Direction.W => Direction.E,
+        Direction.NW => Direction.SE,
+        _ => throw new ArgumentOutOfRangeException(nameof(d), d, "Unknown direction."),
+    };
+
     public static bool IsDiagonal(this Direction d)
     {
         var o = d.Offset();

@@ -30,12 +30,8 @@ public class OpportunityWeaponTests
     private const string Longbow = "item.weapon.longbow";
     private const string Sling = "item.weapon.sling";
     private const string Dagger = "item.weapon.dagger";
-    private const string MonsterPikeId = "test.monster.pike";
 
     private static readonly GridMap Open = GridMap.Parse(".......", ".......", ".......");
-
-    /// <summary>The pike soldier's at-will attack (owner answer 15): <c>weaponAttack</c>, declaring Strength.</summary>
-    private static readonly AbilityDefinition MonsterPike = MonsterStrike with { Id = MonsterPikeId };
 
     private static readonly RulesContext R = RulesWith([AbilityFixtures.Opportunity(), MonsterPike, NaturalBite]);
 

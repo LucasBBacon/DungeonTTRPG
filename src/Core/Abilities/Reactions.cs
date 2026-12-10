@@ -84,6 +84,30 @@ public static class Reactions
     }
 
     /// <summary>
+    /// Whether <paramref name="holder"/> may Receive <paramref name="mover"/> where they stand now (M1-16d-2 lead's calls
+    /// 5 and 7; owner answer 10): the mover is in the state and of another faction, the holder's reaction is unused this
+    /// turn, no held effect sets <c>noReaction</c>, the holder has a Receive weapon at their distance
+    /// (<see cref="WeaponAttack.ReceiveWeapon"/>), and Receive's filter does not keep it from answering the mover
+    /// (<see cref="Filtered"/>: never a minion, so a minion never prompts and spends nothing). Whether the mover entered
+    /// the zone from outside, the sight test and the exemptions are <c>Threat.Receives</c>'s. Reads no policy and draws
+    /// nothing. Throws <see cref="ArgumentException"/> for a holder not in the state.
+    /// </summary>
+    internal static bool ReceiveOffered(RulesContext rules, GameState s, UnitId holder, UnitId mover)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var self = s.FindUnit(holder) ?? throw new ArgumentException($"Unit {holder.Value} is not in the state.", nameof(holder));
+        if (s.FindUnit(mover) is not { } other || other.Faction == self.Faction
+            || self.Budget.ReactionUsed || CoreConditions.HasFlag(rules, s, holder, CoreConditions.NoReactionFlag))
+        {
+            return false;
+        }
+
+        return WeaponAttack.ReceiveWeapon(rules, s, holder, GridPos.Distance(self.Pos, other.Pos)) is not null
+            && !Filtered(rules, s, rules.FindVerb(VerbIds.Receive)!, mover);
+    }
+
+    /// <summary>
     /// Whether a guard verb on <paramref name="mode"/> fires on <paramref name="roll"/> against <paramref name="setup"/>
     /// with <paramref name="bonus"/> to the target (M1-16d-1 lead's call 14): <see cref="ReactionMode.Always"/> fires;
     /// <see cref="ReactionMode.IfItChangesOutcome"/> fires when the roll hits <paramref name="setup"/> and misses it with

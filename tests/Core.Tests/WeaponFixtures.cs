@@ -103,6 +103,15 @@ internal static class WeaponFixtures
     /// </summary>
     public static readonly AbilityDefinition MonsterStrike = MonsterAttack("test.monster.strike", Ability.Strength);
 
+    /// <summary>The id of <see cref="MonsterPike"/>.</summary>
+    public const string MonsterPikeId = "test.monster.pike";
+
+    /// <summary>
+    /// The pike soldier's at-will attack (M1-16d-1 owner answer 15): <see cref="MonsterStrike"/> under its own id, used with
+    /// an item pike <see cref="MonsterAttackProfile"/>.
+    /// </summary>
+    public static readonly AbilityDefinition MonsterPike = MonsterStrike with { Id = MonsterPikeId };
+
     /// <summary>As <see cref="MonsterStrike"/>, declaring Dexterity.</summary>
     public static readonly AbilityDefinition MonsterShot = MonsterAttack("test.monster.shot", Ability.Dexterity);
 
