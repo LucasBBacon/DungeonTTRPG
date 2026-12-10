@@ -24,7 +24,7 @@ public enum AttackMode
 /// <summary>
 /// What an attack is, once the weapon and the distance are read (M1-16b-2 plan call 1): the kind <c>WeaponAttack.Source</c>
 /// selects from an <see cref="AttackMode"/> input. A melee input with a launcher is <see cref="Launcher"/>, a melee input at
-/// distance 2 or more is <see cref="Reach"/>, and the haft strike is <see cref="Improvised"/>. M1-16c and M1-16d append to it.
+/// distance 2 or more is <see cref="Reach"/>, and the haft strike is <see cref="Improvised"/>. Attack roles live in <see cref="AttackRole"/>.
 /// </summary>
 public enum AttackKind
 {
@@ -45,6 +45,22 @@ public enum AttackKind
 
     /// <summary>The unarmed strike (W 13).</summary>
     Unarmed,
+}
+
+/// <summary>
+/// Which of a unit's attacks a weapon attack is (M1-16c-2 plan call 10): the <see cref="Primary"/> attack, the
+/// <see cref="OffHand"/> attack, or <see cref="Cleave"/>'s second blow. M1-16d appends <c>Opportunity</c> and <c>Receive</c>.
+/// </summary>
+public enum AttackRole
+{
+    /// <summary>The attack the unit declared.</summary>
+    Primary,
+
+    /// <summary>The off-hand attack (W 11.3).</summary>
+    OffHand,
+
+    /// <summary>Cleave's second attack (W 7.2).</summary>
+    Cleave,
 }
 
 /// <summary>The command log's spelling of an <see cref="AttackMode"/>: its lower-camel name, matched exactly.</summary>

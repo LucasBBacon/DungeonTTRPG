@@ -608,7 +608,7 @@ public static partial class AbilityUse
     }
 
     // M1-14a plan call 4 (AB 7.2): a target more than one size larger than the user is refused.
-    private static bool TooLarge(UnitSize user, UnitSize target) => (int)target > (int)user + 1;
+    internal static bool TooLarge(UnitSize user, UnitSize target) => (int)target > (int)user + 1;
 
     // M1-14a plan call 2: the who filter on one named unit. Only allyOrSelf lets the user name itself.
     private static bool PassesWho(TargetWho who, Unit user, Unit named) => who switch

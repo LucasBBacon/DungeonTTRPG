@@ -57,7 +57,7 @@ public sealed record TargetPreview(
 /// trained blow of the pike (ruling 3, WA-23), which warns when the unit is untrained in the pike's family.
 /// <paramref name="Verb"/> is the id of the weapon's verb when it is on (<c>AttackPlan.Verb</c>, W 7.2 rule 5), else null.
 /// <paramref name="Verbs"/> are the lines of the verbs that can fire on this attack, in pipeline-step order (M1-16c-1):
-/// empty when none.
+/// one line per verb that fires, empty when none. <paramref name="Declinable"/> is whether the player may decline the verb.
 /// </summary>
 public sealed record WeaponAttackPreview(
     AttackKind Kind,
@@ -69,7 +69,8 @@ public sealed record WeaponAttackPreview(
     bool RangedInMelee,
     ImmutableArray<string> Warnings,
     string? Verb = null,
-    ImmutableArray<VerbPreview> Verbs = default);
+    ImmutableArray<VerbPreview> Verbs = default,
+    bool Declinable = false);
 
 /// <summary>
 /// One verb's preview line on a weapon attack (M1-16c-1): the <paramref name="Verb"/> id, its <paramref name="Second"/>
@@ -79,7 +80,8 @@ public sealed record WeaponAttackPreview(
 /// models no reaction window, so every miss qualifies.
 /// </summary>
 public sealed record VerbPreview(
-    string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage);
+    string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage,
+    GridPos? Landing = null, ContestSetup? Setup = null);
 
 /// <summary>
 /// A use previewed (AB 8.3): <see cref="AbilityUse.CheckTarget"/>'s code, and when it is

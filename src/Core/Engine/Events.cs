@@ -110,7 +110,7 @@ public sealed record AttackRolled(UnitId Attacker, UnitId Target, AttackResult R
 /// the weapon-attack path, never for an ability with an attack <c>resolve</c>; it fires no trigger.
 /// </summary>
 public sealed record AttackDeclared(
-    UnitId Source, UnitId Target, AttackKind AttackMode, RollMode RollMode, bool Aim, Ability Ability, string? Weapon) : GameEvent;
+    UnitId Source, UnitId Target, AttackKind AttackMode, RollMode RollMode, bool Aim, Ability Ability, string? Weapon, AttackRole Role = AttackRole.Primary) : GameEvent;
 
 /// <summary>
 /// <paramref name="Source"/>'s weapon hit took Exploit (W 6.3, W 7.5 step 8; WA-52; M1-16b-2 plan call 22):
@@ -128,6 +128,12 @@ public enum VerbResult
 
     /// <summary>The verb fired but its effect did not land.</summary>
     Missed,
+
+    /// <summary>The target resisted: a save passed.</summary>
+    Resisted,
+
+    /// <summary>Something stopped the verb, such as a wall or a unit in the way.</summary>
+    Blocked,
 }
 
 /// <summary>

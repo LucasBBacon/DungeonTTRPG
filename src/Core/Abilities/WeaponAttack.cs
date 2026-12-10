@@ -28,7 +28,8 @@ internal sealed record AttackSource(
     int MaxRange,
     bool Haft,
     bool Natural,
-    MonsterAttackProfile? Profile = null);
+    MonsterAttackProfile? Profile = null,
+    Hand Hand = Hand.Main);
 
 /// <summary>
 /// What a weapon attack on one target rolls and deals, on the paid state, before the draw (M1-16b-2 plan calls 9 and 10): <see cref="WeaponAttack.Plan"/>.
@@ -51,7 +52,10 @@ internal sealed record AttackPlan(
     ContestSetup Setup,
     ImmutableArray<DamagePart> Parts,
     int ExploitDice,
-    VerbDefinition? Verb = null);
+    VerbDefinition? Verb = null,
+    bool Aim = false,
+    bool Lunge = false,
+    AttackRole Role = AttackRole.Primary);
 
 /// <summary>
 /// A part 0 die a weapon attack can build (M1-16b-2 final review RC-1; <see cref="WeaponAttack.DerivedBoundProblem"/>):

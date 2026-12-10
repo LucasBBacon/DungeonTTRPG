@@ -343,12 +343,12 @@ internal static class Resolution
     /// </summary>
     private static string? NextOnHit(RulesContext rules, GameState s, UnitId user, string? after)
     {
-        if (s.Ended is not null || s.Combat is not { } combat || s.FindUnit(user) is not { Faction: Faction.Party } holder)
+        if (s.Ended is not null || s.Combat is null || s.FindUnit(user) is not { Faction: Faction.Party } holder)
         {
             return null;
         }
 
-        if (!combat.HoldsTurn(user) && !(combat.BeforeRound1 && holder.Opener is not null))
+        if (!Turns.OwnTurn(s, user))
         {
             return null;
         }

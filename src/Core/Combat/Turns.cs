@@ -22,6 +22,13 @@ using Effects = Dungeon.Core.Effects.Effects;
 public static class Turns
 {
     /// <summary>
+    /// Whether it is <paramref name="unit"/>'s own turn (M1-16c-2): no fight, the unit holds the turn, or the fight is held
+    /// before round 1 and the unit carries the opener mark.
+    /// </summary>
+    internal static bool OwnTurn(GameState s, UnitId unit) =>
+        s.Combat is not { } c || c.HoldsTurn(unit) || (c.BeforeRound1 && s.FindUnit(unit)?.Opener is not null);
+
+    /// <summary>
     /// The attacks one Attack action makes for <paramref name="unit"/> (M1-16b-2 WA-38): the rules seam, 1 by default.
     /// M1-19 (Extra Attack) replaces it with a fold over the unit, which is why it takes the state and the unit.
     /// </summary>

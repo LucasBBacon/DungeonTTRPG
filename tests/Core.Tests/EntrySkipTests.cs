@@ -102,6 +102,14 @@ public class EntrySkipTests
     }
 
     [Fact]
+    public void A_verb_enters_at_the_blocks_and_skips_nothing()
+    {
+        var (entersAt, skips) = EntryTable.Of(ConditionEntry.Verb);
+        Assert.Equal(PipelineStep.Blocks, entersAt);
+        Assert.Empty(skips);
+    }
+
+    [Fact]
     public void A_trigger_action_skips_the_contest()
     {
         // A contest that went the target's way: a skill action is resisted SavePassed; a trigger action never reads it.
