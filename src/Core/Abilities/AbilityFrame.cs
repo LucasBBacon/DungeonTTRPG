@@ -27,8 +27,10 @@ namespace Dungeon.Core.AbilityModel;
 /// <see cref="Weapon"/> it is made with, its roll <see cref="AttackAbility"/> (the chosen or declared ability, which the
 /// resume pins) and the <see cref="Aim"/> bit (the plan's, M1-16c-2 Task 9; the resume checks it). For a Reaction frame, <see cref="Setup"/> is the setup before
 /// the window; an OnHit frame (Task 16) has a null <see cref="Window"/>, holds the setup after the window, which with
-/// <see cref="Roll"/> hit, and asks <see cref="User"/> about the <c>onHit</c> ability <see cref="Candidate"/>. <see cref="Weapon"/> is always a held instance: the main hand of the active set (a thrown weapon stays
-/// with the thrower), or null for an unarmed or profile attack. A frame of any other ability holds null, null, null and
+/// <see cref="Roll"/> hit, and asks <see cref="User"/> about the <c>onHit</c> ability <see cref="Candidate"/>. <see cref="Weapon"/> is always a held instance: the active set's instance in the attack's hand, the off hand for
+/// <c>act.offhand</c> and the main hand otherwise (M1-16c-2 Task 12; <c>WeaponAttack.HandOf</c> reads it from
+/// <see cref="AbilityId"/>, so the frame needs no hand field; a thrown weapon stays with the thrower), or null for an
+/// unarmed or profile attack. A frame of any other ability holds null, null, null and
 /// false.
 /// </para>
 /// <para>

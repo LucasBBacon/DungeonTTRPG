@@ -11,12 +11,14 @@ namespace Dungeon.Core.AbilityModel;
 
 /// <summary>
 /// What a weapon attack is made with, at a distance (M1-16b-2 plan call 1): its <see cref="Kind"/>, the
-/// <see cref="Input"/> mode it was selected from, the <see cref="Item"/> record and the active set's main-hand
-/// <see cref="Instance"/> id (both null for an unarmed strike), the weapon <see cref="Die"/> of part 0 (<c>(0, 0)</c>
+/// <see cref="Input"/> mode it was selected from, the <see cref="Item"/> record and its <see cref="Instance"/> id in the
+/// active set's <see cref="Hand"/> (both null for an unarmed strike), the weapon <see cref="Die"/> of part 0 (<c>(0, 0)</c>
 /// unarmed), its damage <see cref="Type"/> (bludgeoning for an unarmed strike, an improvised blow and the haft, W 13), the
 /// distances it reaches, and whether it is the <see cref="Haft"/> strike or a <see cref="Natural"/> attack. A monster's
 /// attack (M1-16b-2 Task 18) carries its <see cref="Profile"/>: its <see cref="Instance"/> is null, and its
-/// <see cref="Item"/> is the profile's weapon record, null for a natural attack.
+/// <see cref="Item"/> is the profile's weapon record, null for a natural attack. <see cref="Hand"/> (M1-16c-2 Task 12;
+/// lead's call 10) is the hand the attack is made with, <see cref="WeaponAttack.HandOf"/> its ability: the off hand for
+/// <c>act.offhand</c>, else the main hand (always for an unarmed strike and a monster's attack).
 /// </summary>
 internal sealed record AttackSource(
     AttackKind Kind,
@@ -71,7 +73,8 @@ internal readonly record struct DerivedDie(WeaponDice Die, bool Exploit);
 /// The weapon-attack builder (M1-16b-2). Stage A, target-free and draw-free, serves <c>AbilityUse.Targetable</c>:
 /// <see cref="Ready"/> (<see cref="CommandError.NoWeapon"/>, then <see cref="CommandError.LoadingSpent"/>) and
 /// <see cref="Source"/> (the selection table, then <see cref="CommandError.TooClose"/> or
-/// <see cref="CommandError.OutOfRange"/>). It reads the main hand of the user's active set (<see cref="Weapons.Held"/>).
+/// <see cref="CommandError.OutOfRange"/>). It reads the ability's hand of the user's active set (<see cref="HandOf"/>,
+/// <see cref="Weapons.Held"/>): the off hand for <see cref="OffHandAbility"/> (M1-16c-2 Task 12), else the main hand.
 /// Stage B, <see cref="Plan"/>, serves the preview, resolution and every resume on the paid state, before the draw: the
 /// ability choice, the parts, Exploit, Precision, Strained and a ranged attack made in melee.
 /// </summary>
@@ -89,13 +92,16 @@ internal static class WeaponAttack
     internal const int LungeMinMoved = 2;
 
     /// <summary>
-    /// The target-free checks (plan call 4; AB 14.3 step 2, cost-like, so before the target shape). First a monster
+    /// The target-free checks (plan call 4; AB 14.3 step 2, cost-like, so before the target shape). First the off-hand
+    /// attack (<see cref="OffHandAbility"/>; M1-16c-2 Task 12, lead's call 10): an improvised or unarmed input is
+    /// <see cref="CommandError.InvalidOption"/>, and a monster (a unit with any monster profile) has none,
+    /// <see cref="CommandError.NoWeapon"/>. Otherwise a monster
     /// profile's attack (M1-16b-2 Task 18; plan call 25): the melee input only, else <see cref="CommandError.InvalidOption"/>,
     /// and nothing else is checked (no held weapon, no Loading). A <c>natural.*</c> id or a record with a declared ability
     /// and no profile is <see cref="CommandError.InvalidOption"/> (<c>AbilityUse.Usable</c> refuses it first). Then
     /// <see cref="CommandError.NoWeapon"/> (plan call 32): a melee, throw or
-    /// improvised attack with no weapon in the main hand (empty, or a focus; a shield never sits there), or a throw with
-    /// a weapon that has no thrown range or is a launcher. Then <see cref="CommandError.LoadingSpent"/> (WA-38): a
+    /// improvised attack with no weapon in the ability's hand (<see cref="HandOf"/>: empty, or a focus or shield), or a
+    /// throw with a weapon that has no thrown range or is a launcher. Then <see cref="CommandError.LoadingSpent"/> (WA-38): a
     /// <see cref="LoadingInstance"/> shot when the open Attack action's weapon (an attack cost) or this turn's bonus
     /// weapon (a bonus cost) is that instance. <paramref name="loading"/> false skips that last check, for a caller on the
     /// paid state (<see cref="Plan"/>), whose budget already holds this shot's own instance (M1-16b-2 Task 14).
@@ -106,7 +112,20 @@ internal static class WeaponAttack
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(ability);
-        if (rules.MonsterProfile(user, ability.Id) is not null)
+        var hand = HandOf(ability);
+        if (hand == Hand.Off)
+        {
+            if (mode is AttackMode.Improvised or AttackMode.Unarmed)
+            {
+                return CommandError.InvalidOption;
+            }
+
+            if (IsMonster(rules, user))
+            {
+                return CommandError.NoWeapon;
+            }
+        }
+        else if (rules.MonsterProfile(user, ability.Id) is not null)
         {
             return mode == AttackMode.Melee ? CommandError.None : CommandError.InvalidOption;
         }
@@ -121,7 +140,7 @@ internal static class WeaponAttack
             return CommandError.None;
         }
 
-        var held = Weapons.Held(rules, s, user, Hand.Main);
+        var held = Weapons.Held(rules, s, user, hand);
         if (held is null)
         {
             return CommandError.NoWeapon;
@@ -151,27 +170,64 @@ internal static class WeaponAttack
     }
 
     /// <summary>
-    /// The main-hand instance id of the user's active set when the attack is a <see cref="AttackKind.Launcher"/> shot (a
-    /// melee input) with a <c>Loading</c> weapon (W 9.3, plan call 12), otherwise null. An improvised blow with a crossbow
-    /// is not Loading-limited, and a monster profile's attack holds no instance and is never Loading-limited (plan call 25).
+    /// The instance id in the ability's hand (<see cref="HandOf"/>) of the user's active set when the attack is a
+    /// <see cref="AttackKind.Launcher"/> shot (a melee input) with a <c>Loading</c> weapon (W 9.3, plan call 12), otherwise
+    /// null. No M1 Loading weapon is light, so the off hand never reaches it before M2's hand crossbow. An improvised
+    /// blow with a crossbow is not Loading-limited, and a monster profile's attack holds no instance and is never
+    /// Loading-limited (plan call 25).
     /// </summary>
     internal static int? LoadingInstance(RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AttackMode mode)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(ability);
+        var hand = HandOf(ability);
         if (mode != AttackMode.Melee
-            || rules.MonsterProfile(user, ability.Id) is not null
-            || Weapons.Held(rules, s, user, Hand.Main) is not { Weapon: { Range: not null, Loading: true } })
+            || (hand == Hand.Main && rules.MonsterProfile(user, ability.Id) is not null)
+            || Weapons.Held(rules, s, user, hand) is not { Weapon: { Range: not null, Loading: true } })
         {
             return null;
         }
 
-        return MainInstance(s, user);
+        return InstanceIn(s, user, hand);
+    }
+
+    /// <summary>
+    /// The core id of the off-hand attack (M1-16c-2 Task 12; W 11.3; lead's call 10): the derived ability
+    /// <c>act.offhand</c>, a weapon attack at the bonus cost made with the off hand of the active set (<see cref="HandOf"/>).
+    /// </summary>
+    internal const string OffHandAbility = "act.offhand";
+
+    /// <summary>
+    /// The hand <paramref name="ability"/>'s weapon attack is made with (M1-16c-2 lead's call 10): <see cref="Hand.Off"/>
+    /// for <see cref="OffHandAbility"/>, <see cref="Hand.Main"/> for every other ability. The hand is read from the
+    /// ability, never input, so the command, its log and a suspended frame need no hand field.
+    /// </summary>
+    internal static Hand HandOf(AbilityDefinition ability)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        return string.Equals(ability.Id, OffHandAbility, StringComparison.Ordinal) ? Hand.Off : Hand.Main;
+    }
+
+    // Whether `user` is a monster: it has a monster attack profile (M1-16b-2 Task 18) for any ability. A monster has no
+    // off-hand attack (its profile folds the off hand into its die, MonsterAttackProfile.OffHandEmpty).
+    private static bool IsMonster(RulesContext rules, UnitId user)
+    {
+        foreach (var profile in rules.MonsterProfiles)
+        {
+            if (profile.Unit == user)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
     /// What the attack is made with at <paramref name="distance"/>: first <see cref="Ready"/>, then the selection table
     /// (plan calls 1 and 2; lead's call 10), then <see cref="CommandError.TooClose"/> or <see cref="CommandError.OutOfRange"/>.
+    /// Each weapon row reads the weapon in the ability's hand (<see cref="HandOf"/>; M1-16c-2 Task 12) and records that
+    /// hand in <see cref="AttackSource.Hand"/>.
     /// <list type="bullet">
     /// <item>Unarmed: <see cref="AttackKind.Unarmed"/>, die (0, 0), bludgeoning, distance 1.</item>
     /// <item>Melee with a launcher: <see cref="AttackKind.Launcher"/>, its damage die, 1 to its range.</item>
@@ -203,15 +259,17 @@ internal static class WeaponAttack
             return (ready, null);
         }
 
+        var hand = HandOf(ability);
         AttackSource? source = rules.MonsterProfile(user, ability.Id) is { } profile
             ? Profiled(rules, s, user, profile, distance)
             : mode switch
             {
                 AttackMode.Unarmed => new AttackSource(
-                    AttackKind.Unarmed, mode, null, null, new WeaponDice(0, 0), DamageType.Bludgeoning, 1, Weapons.Unarmed.Reach, false, false),
-                AttackMode.Melee => Melee(rules, s, user, distance),
-                AttackMode.Throw => Thrown(rules, s, user),
-                AttackMode.Improvised => Improvised(rules, s, user, mode),
+                    AttackKind.Unarmed, mode, null, null, new WeaponDice(0, 0), DamageType.Bludgeoning, 1, Weapons.Unarmed.Reach,
+                    false, false, Hand: hand),
+                AttackMode.Melee => Melee(rules, s, user, distance, hand),
+                AttackMode.Throw => Thrown(rules, s, user, hand),
+                AttackMode.Improvised => Improvised(rules, s, user, mode, hand),
                 _ => throw new ArgumentOutOfRangeException(nameof(mode)),
             };
         if (source is null || distance < source.MinRange)
@@ -222,30 +280,32 @@ internal static class WeaponAttack
         return (distance > source.MaxRange ? CommandError.OutOfRange : CommandError.None, source);
     }
 
-    // The melee input: a launcher's shot, the weapon at its reach, or inside a minReach the haft strike (null: TooClose).
-    private static AttackSource? Melee(RulesContext rules, GameState s, UnitId user, int distance)
+    // The melee input with the weapon in `hand`: a launcher's shot, the weapon at its reach, or inside a minReach the
+    // haft strike (null: TooClose). The die is the hand's (Weapons.DamageDice: versatile only in the main hand).
+    private static AttackSource? Melee(RulesContext rules, GameState s, UnitId user, int distance, Hand hand)
     {
-        var item = Weapons.Held(rules, s, user, Hand.Main)!;
+        var item = Weapons.Held(rules, s, user, hand)!;
         var block = item.Weapon!;
-        var die = Weapons.DamageDice(rules, s, user, Hand.Main)!.Value[0];
-        int instance = MainInstance(s, user);
+        var die = Weapons.DamageDice(rules, s, user, hand)!.Value[0];
+        int instance = InstanceIn(s, user, hand);
         if (block.Range is { } range)
         {
-            return new AttackSource(AttackKind.Launcher, AttackMode.Melee, item, instance, die, block.DamageType, 1, range, false, false);
+            return new AttackSource(
+                AttackKind.Launcher, AttackMode.Melee, item, instance, die, block.DamageType, 1, range, false, false, Hand: hand);
         }
 
         var (min, max) = Weapons.Reach(item)!.Value;
         if (distance < min)
         {
-            return Weapons.Improvised(rules, item).HaftStrike ? Improvised(rules, s, user, AttackMode.Melee) : null;
+            return Weapons.Improvised(rules, item).HaftStrike ? Improvised(rules, s, user, AttackMode.Melee, hand) : null;
         }
 
         var kind = distance >= 2 && max >= 2 ? AttackKind.Reach : AttackKind.Melee;
-        return new AttackSource(kind, AttackMode.Melee, item, instance, die, block.DamageType, min, max, false, false);
+        return new AttackSource(kind, AttackMode.Melee, item, instance, die, block.DamageType, min, max, false, false, Hand: hand);
     }
 
     // A monster profile's attack (plan calls 1 and 25): one die from the row, the item's or the natural attack's type and
-    // reach, no haft strike and no instance.
+    // reach, no haft strike and no instance; always the main hand (Ready refuses a monster's off-hand attack).
     private static AttackSource Profiled(RulesContext rules, GameState s, UnitId user, MonsterAttackProfile profile, int distance)
     {
         var unit = s.FindUnit(user)!;
@@ -255,7 +315,8 @@ internal static class WeaponAttack
         {
             var bite = new WeaponDice(1, MonsterWeapons.NaturalDie(rules.Weapons, level, minion));
             var biteKind = distance >= 2 ? AttackKind.Reach : AttackKind.Melee;
-            return new AttackSource(biteKind, AttackMode.Melee, null, null, bite, natural.Type, 1, natural.Reach, false, true, profile);
+            return new AttackSource(
+                biteKind, AttackMode.Melee, null, null, bite, natural.Type, 1, natural.Reach, false, true, profile, Hand.Main);
         }
 
         var item = profile.Item!;
@@ -263,37 +324,39 @@ internal static class WeaponAttack
         var die = new WeaponDice(1, MonsterWeapons.Die(rules.Weapons, block, level, minion, profile.OffHandEmpty));
         if (block.Range is { } range)
         {
-            return new AttackSource(AttackKind.Launcher, AttackMode.Melee, item, null, die, block.DamageType, 1, range, false, false, profile);
+            return new AttackSource(
+                AttackKind.Launcher, AttackMode.Melee, item, null, die, block.DamageType, 1, range, false, false, profile, Hand.Main);
         }
 
         var (min, max) = Weapons.Reach(item)!.Value;
         var kind = distance >= 2 ? AttackKind.Reach : AttackKind.Melee;
-        return new AttackSource(kind, AttackMode.Melee, item, null, die, block.DamageType, min, max, false, false, profile);
+        return new AttackSource(kind, AttackMode.Melee, item, null, die, block.DamageType, min, max, false, false, profile, Hand.Main);
     }
 
-    // The throw input: Ready has checked the thrown range.
-    private static AttackSource Thrown(RulesContext rules, GameState s, UnitId user)
+    // The throw input with the weapon in `hand`: Ready has checked the thrown range.
+    private static AttackSource Thrown(RulesContext rules, GameState s, UnitId user, Hand hand)
     {
-        var item = Weapons.Held(rules, s, user, Hand.Main)!;
+        var item = Weapons.Held(rules, s, user, hand)!;
         var block = item.Weapon!;
         return new AttackSource(
-            AttackKind.Throw, AttackMode.Throw, item, MainInstance(s, user), Weapons.ThrownDice(item)!.Value[0], block.DamageType,
-            1, block.ThrownRange!.Value, false, false);
+            AttackKind.Throw, AttackMode.Throw, item, InstanceIn(s, user, hand), Weapons.ThrownDice(item)!.Value[0], block.DamageType,
+            1, block.ThrownRange!.Value, false, false, Hand: hand);
     }
 
-    // An improvised blow (W 13): the family's die, bludgeoning, distance 1; the haft iff the family has haftStrike.
-    private static AttackSource Improvised(RulesContext rules, GameState s, UnitId user, AttackMode input)
+    // An improvised blow (W 13) with the weapon in `hand`: the family's die, bludgeoning, distance 1; the haft iff the
+    // family has haftStrike. The off hand reaches it only as a haft strike (Ready refuses an off-hand improvised input).
+    private static AttackSource Improvised(RulesContext rules, GameState s, UnitId user, AttackMode input, Hand hand)
     {
-        var item = Weapons.Held(rules, s, user, Hand.Main)!;
+        var item = Weapons.Held(rules, s, user, hand)!;
         var improvised = Weapons.Improvised(rules, item);
         return new AttackSource(
-            AttackKind.Improvised, input, item, MainInstance(s, user), improvised.Dice[0], DamageType.Bludgeoning, 1, 1,
-            improvised.HaftStrike, false);
+            AttackKind.Improvised, input, item, InstanceIn(s, user, hand), improvised.Dice[0], DamageType.Bludgeoning, 1, 1,
+            improvised.HaftStrike, false, Hand: hand);
     }
 
-    // The active set's main-hand instance id; Ready or the caller has checked it holds a weapon.
-    private static int MainInstance(GameState s, UnitId user) =>
-        Inventory.At(s, new WeaponSetSlot(user, Inventory.Active(s, user), Hand.Main))!.Id;
+    // The instance id in `hand` of the active set; Ready or the caller has checked it holds a weapon.
+    private static int InstanceIn(GameState s, UnitId user, Hand hand) =>
+        Inventory.At(s, new WeaponSetSlot(user, Inventory.Active(s, user), hand))!.Id;
 
     // --- Stage B: the plan (W 6.2-6.6, 9.2, 10.1) ---
 
@@ -325,7 +388,10 @@ internal static class WeaponAttack
     /// disadvantage. With two, the higher <see cref="ChoiceValue"/> wins and a tie goes to Dexterity (W 6.2).</item>
     /// <item>Part 0's flat: Strength for a Strength roll (an improvised blow and the haft included), min(0, Strength) for
     /// a Dexterity melee or throw (W 6.2), Precision for a Dexterity launcher shot (W 6.5), and 1 + Strength unarmed
-    /// (W 13). A monster profile's is its flat, plus Precision for a Dexterity launcher shot, with no ability term.</item>
+    /// (W 13). A monster profile's is its flat, plus Precision for a Dexterity launcher shot, with no ability term. An
+    /// off-hand attack (<see cref="AttackSource.Hand"/> <see cref="Hand.Off"/>; W 11.3, M1-16c-2 Task 12) adds no positive
+    /// modifier: min(0, Strength) whichever ability rolls, and 0 for a launcher shot. Its Exploit gate is the same, on
+    /// the shared <see cref="TurnKeys.Exploit"/> key.</item>
     /// <item>Aim and Lunge (M1-16c-2 Task 9; W 7.1, W 7.6 :983-992; <see cref="AimOf"/>, <see cref="LungeOf"/>): Lunge is
     /// one more advantage source in each candidate's setup, folded once with the rest (W 7.5 step 2); Aim changes no
     /// roll mode.</item>
@@ -345,6 +411,8 @@ internal static class WeaponAttack
     /// call 7) plans Cleave's second attack: the ability is chosen again (never pinned by the caller), each candidate's
     /// flat is min(0, Strength) with no Exploit and no Precision, the parts are part 0 alone (no record damage), and the
     /// plan has no verb, no Aim and no Lunge. The hand is the source's, as for any attack of the ability.
+    /// <see cref="AttackRole.OffHand"/> (M1-16c-2 Task 12) is only recorded on the plan: the off hand and its flat come
+    /// from the ability (<see cref="HandOf"/>), whatever the role.
     /// </para>
     /// </summary>
     internal static AttackPlan Plan(
@@ -412,10 +480,11 @@ internal static class WeaponAttack
     /// <summary>
     /// Whether <paramref name="user"/> may decline the verb of its weapon attack of <paramref name="mode"/> (M1-16c-2
     /// lead's call 6; W 7.1): its weapon's verb is <c>optional</c> (Push, Topple, Cleave). Never for an unarmed strike or
-    /// an improvised blow. A monster profile reads its item's verb (none for a natural attack); otherwise the main hand of
-    /// the active set (<see cref="Weapons.Held"/>). It reads the weapon, not whether the verb is on for this attack, so an
-    /// optional verb that is off (untrained, Strained, a delivery outside its modes) is still declinable, a no-op. Draws
-    /// nothing; the command boundary (<c>AbilityUse.Targetable</c>) and the preview both read it.
+    /// an improvised blow. A monster profile reads its item's verb (none for a natural attack); otherwise the ability's
+    /// hand of the active set (<see cref="HandOf"/>, <see cref="Weapons.Held"/>; M1-16c-2 Task 12). It reads the weapon,
+    /// not whether the verb is on for this attack, so an optional verb that is off (untrained, Strained, a delivery
+    /// outside its modes) is still declinable, a no-op. Draws nothing; the command boundary (<c>AbilityUse.Targetable</c>)
+    /// and the preview both read it.
     /// </summary>
     internal static bool Declinable(RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AttackMode mode)
     {
@@ -433,7 +502,7 @@ internal static class WeaponAttack
         }
         else
         {
-            verb = Weapons.Held(rules, s, user, Hand.Main)?.Weapon?.Verb;
+            verb = Weapons.Held(rules, s, user, HandOf(ability))?.Weapon?.Verb;
         }
 
         return verb is not null && rules.FindVerb(verb)?.Optional == true;
@@ -683,6 +752,7 @@ internal static class WeaponAttack
         {
             _ when source.Profile is { } profile => checked(profile.Flat
                 + (source.Kind == AttackKind.Launcher && candidate == Ability.Dexterity ? rules.Weapons.PrecisionAt(level) : 0)),
+            _ when source.Hand == Hand.Off => source.Kind == AttackKind.Launcher ? 0 : Math.Min(0, strength),
             (AttackKind.Unarmed, _) => checked(Weapons.Unarmed.Base + strength),
             (AttackKind.Launcher, Ability.Dexterity) => rules.Weapons.PrecisionAt(level),
             (_, Ability.Dexterity) => Math.Min(0, strength),

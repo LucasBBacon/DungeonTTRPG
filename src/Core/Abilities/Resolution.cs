@@ -294,7 +294,7 @@ internal static class Resolution
         var use = new InFlight(
             frame.User, ability, frame.Target, frame.Locked, 0, frame.Harmful, frame.Mode, frame.AttackAbility, frame.DeclineVerb);
         s = s with { Pending = null, Resolution = null };
-        var plan = Replan(rules, s, use, target, frame, AttackRole.Primary);
+        var plan = Replan(rules, s, use, target, frame, DeclaredRole(use));
 
         var extra = default(ImmutableArray<AbilityEffect>);
         if (take)
@@ -802,9 +802,9 @@ internal static class Resolution
     {
         var target = use.Locked[index];
         var plan = WeaponAttack.Plan(
-            rules, s, use.User, use.Ability, use.Mode!.Value, target, declineVerb: use.DeclineVerb, role: AttackRole.Primary);
+            rules, s, use.User, use.Ability, use.Mode!.Value, target, declineVerb: use.DeclineVerb, role: DeclaredRole(use));
         events.Add(new AttackDeclared(
-            use.User, target, plan.Source.Kind, plan.Setup.Mode, plan.Aim, plan.Spec.Ability, plan.Source.Item?.Id));
+            use.User, target, plan.Source.Kind, plan.Setup.Mode, plan.Aim, plan.Spec.Ability, plan.Source.Item?.Id, plan.Role));
 
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
@@ -836,7 +836,7 @@ internal static class Resolution
         RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup,
         ImmutableArray<GameEvent>.Builder events) =>
         Struck(
-            rules, s, use, frame.Index, Replan(rules, s, use, target, frame, AttackRole.Primary), frame.Setup, setup, frame.Roll,
+            rules, s, use, frame.Index, Replan(rules, s, use, target, frame, DeclaredRole(use)), frame.Setup, setup, frame.Roll,
             events);
 
     // M1-16c-2 Task 11 (W 7.6 :964-967; lead's call 7; Review Focus 2): the window of a suspended Cleave closed on `setup`.
@@ -862,6 +862,11 @@ internal static class Resolution
 
         return s;
     }
+
+    // The role of the attack a weapon use declares on each locked target (M1-16c-2 Task 12; lead's call 10): OffHand for
+    // the off-hand attack (WeaponAttack.HandOf), else Primary. A Cleave follow-up declares AttackRole.Cleave instead.
+    private static AttackRole DeclaredRole(InFlight use) =>
+        WeaponAttack.HandOf(use.Ability) == Hand.Off ? AttackRole.OffHand : AttackRole.Primary;
 
     // The plan of a suspended weapon attack built again on `s` (Continue and ContinueOnHit), pinned to the frame's roll
     // ability; it must use the frame's weapon instance, roll mode and roll ability, and aim as the frame does (M1-16c-2

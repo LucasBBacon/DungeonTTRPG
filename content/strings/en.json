@@ -68,6 +68,7 @@
     {"key": "ability.act.frighten.name", "text": "Frighten", "field": "name"},
     {"key": "ability.act.grapple.name", "text": "Grapple", "field": "name"},
     {"key": "ability.act.hide.name", "text": "Hide", "field": "name"},
+    {"key": "ability.act.offhand.name", "text": "Off-hand attack", "field": "name"},
     {"key": "ability.act.rally.name", "text": "Rally", "field": "name"},
     {"key": "ability.act.search.name", "text": "Search", "field": "name"},
     {"key": "ability.act.shove.name", "text": "Shove", "field": "name"},
