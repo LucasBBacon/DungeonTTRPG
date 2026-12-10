@@ -283,7 +283,7 @@ public class CombatStartTests
     // B (party) struck the opener and A (party) is asked whether to take its ward against it (Task 8: only a reaction
     // decision holds the fight before round 1); C (enemy) stands by. The fight is held before round 1 with order
     // [C, A, B]. The frame is built by hand: loading checks its structure only.
-    private static GameState Saved()
+    internal static GameState Saved()
     {
         var open = GameState.Create(
             GridMap.Parse(".........", ".........", "........."),
@@ -308,11 +308,11 @@ public class CombatStartTests
     {
         var s = Saved();
         var json = Snapshot.Save(s);
-        Assert.StartsWith("{\"version\":16,", json);
-        Assert.Contains("\"turnVacated\":false,\"beforeRound1\":true}", json);
+        Assert.StartsWith("{\"version\":17,", json);
+        Assert.Contains("\"turnVacated\":false,\"beforeRound1\":true,\"turnStartAdjacent\":[],\"lungeUsed\":[]}", json);
         Assert.Contains(
             "\"opener\":{\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,"
-            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null},\"turnPools\":[{\"pool\":\"pool.turn\",\"spent\":1}]}",
+            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0},\"turnPools\":[{\"pool\":\"pool.turn\",\"spent\":1}]}",
             json);
         Assert.Contains("\"opener\":null", json);
 
@@ -329,7 +329,7 @@ public class CombatStartTests
     [Fact]
     public void A_v7_save_is_refused()
     {
-        var v7 = Snapshot.Save(ShrineState()).Replace("\"version\":16", "\"version\":7");
+        var v7 = Snapshot.Save(ShrineState()).Replace("\"version\":17", "\"version\":7");
         Assert.Equal(7, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v7)).Found);
     }
 

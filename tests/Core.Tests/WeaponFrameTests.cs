@@ -110,7 +110,7 @@ public class WeaponFrameTests
         Assert.Null(frame.Weapon);
         Assert.Equal(Ability.Strength, frame.AttackAbility);
         string json = Snapshot.Save(r.State);
-        Assert.Contains("\"attackMode\":\"unarmed\",\"weapon\":null,\"attackAbility\":\"Strength\",\"aim\":false}", json);
+        Assert.Contains("\"attackMode\":\"unarmed\",\"weapon\":null,\"attackAbility\":\"Strength\",\"aim\":false,\"declineVerb\":false,\"secondary\":null,\"primaryExploit\":0}", json);
         Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
 
         var done = Ok(R, r.State, Answer(r.State, take: false));
@@ -228,7 +228,7 @@ public class WeaponFrameTests
         var asked = first.State;
 
         var json = Snapshot.Save(asked);
-        Assert.Contains($"\"attackMode\":\"melee\",\"weapon\":{MainInstance(start)},\"attackAbility\":\"Strength\",\"aim\":false}}", json);
+        Assert.Contains($"\"attackMode\":\"melee\",\"weapon\":{MainInstance(start)},\"attackAbility\":\"Strength\",\"aim\":false,\"declineVerb\":false,\"secondary\":null,\"primaryExploit\":0}}", json);
         var loaded = Snapshot.Load(json);
         Assert.Equal(json, Snapshot.Save(loaded));
         Assert.Equal(StateDigest.Of(asked), StateDigest.Of(loaded));
@@ -255,7 +255,7 @@ public class WeaponFrameTests
 
     // --- The digest ---
 
-    public static TheoryData<string> Fields => new() { "Mode", "Weapon", "AttackAbility", "Aim", "Window" };
+    public static TheoryData<string> Fields => new() { "Mode", "Weapon", "AttackAbility", "Aim", "Window", "DeclineVerb", "Secondary", "PrimaryExploit" };
 
     [Theory]
     [MemberData(nameof(Fields))]
@@ -270,6 +270,9 @@ public class WeaponFrameTests
             "AttackAbility" => frame with { AttackAbility = Ability.Dexterity },
             "Aim" => frame with { Aim = true },
             "Window" => frame with { Window = null },
+            "DeclineVerb" => frame with { DeclineVerb = true },
+            "Secondary" => frame with { Secondary = F },
+            "PrimaryExploit" => frame with { PrimaryExploit = 1 },
             _ => throw new ArgumentOutOfRangeException(nameof(field)),
         };
         Assert.NotEqual(StateDigest.Of(asked), StateDigest.Of(asked with { Resolution = changed }));
@@ -278,7 +281,7 @@ public class WeaponFrameTests
     [Fact]
     public void The_mode_reaches_the_digest_of_any_frame()
     {
-        // The frame record always has its 24 fields, so a frame differing only in Mode (null against melee) digests apart.
+        // The frame record always has its 27 fields, so a frame differing only in Mode (null against melee) digests apart.
         var asked = RecordAsked();
         Assert.Null(asked.Resolution!.Mode);
         var melee = asked with { Resolution = asked.Resolution with { Mode = AttackMode.Melee } };
@@ -306,16 +309,23 @@ public class WeaponFrameTests
     public static TheoryData<bool, string, string> BadFrames => new()
     {
         { true, "\"attackAbility\":\"Strength\"", "\"attackAbility\":null" },
-        { true, "\"aim\":false}", "\"aim\":true}" },
-        { true, "\"aim\":false}", "\"aim\":null}" },
+        { true, "\"aim\":false,", "\"aim\":true," },
+        { true, "\"aim\":false,", "\"aim\":null," },
         { true, "\"weapon\":{W},", "\"weapon\":0," },
         { true, "\"attackAbility\":\"Strength\"", "\"attackAbility\":\"Presence\"" },
         { true, "\"attackAbility\":\"Strength\"", "\"attackAbility\":\"strength\"" },
         { true, "\"attackMode\":\"melee\"", "\"attackMode\":\"Melee\"" },
         { false, "\"weapon\":null,", "\"weapon\":3," },
         { false, "\"attackAbility\":null", "\"attackAbility\":\"Strength\"" },
-        { false, "\"aim\":false}", "\"aim\":true}" },
-        { false, ",\"aim\":false}", "}" },
+        { false, "\"aim\":false,", "\"aim\":true," },
+        { false, ",\"aim\":false,", "," },
+        { true, "\"declineVerb\":false", "\"declineVerb\":null" },
+        { false, "\"declineVerb\":false", "\"declineVerb\":true" },
+        { false, "\"primaryExploit\":0", "\"primaryExploit\":1" },
+        { true, "\"secondary\":null", "\"secondary\":1" },
+        { true, "\"secondary\":null", "\"secondary\":2" },
+        { true, "\"primaryExploit\":0", "\"primaryExploit\":-1" },
+        { true, "\"primaryExploit\":0", "\"primaryExploit\":1" },
     };
 
     [Theory]
@@ -330,10 +340,39 @@ public class WeaponFrameTests
     }
 
     [Fact]
+    public void A_secondary_on_an_on_hit_frame_is_refused()
+    {
+        // Only a Cleave follow-up's reaction frame names a secondary target (lead's call 7); an on-hit frame never does.
+        string json = Snapshot.Save(OnHitFrameTests.OnHitPending());
+        Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
+        Assert.Contains("\"secondary\":null", json);
+        var ex = Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"secondary\":null", "\"secondary\":3", StringComparison.Ordinal)));
+        Assert.Contains("reaction frame", ex.Message);
+    }
+
+    [Fact]
+    public void A_weapon_frame_round_trips_its_new_fields()
+    {
+        // A Cleave follow-up's shape: F is the fallen primary, the asked ally A is the second target and the reactor, on
+        // its square as the decision already names it.
+        var asked = Asked(R, Scene(R, 7, Longsword)).State;
+        var s = asked with
+        {
+            Resolution = asked.Resolution! with { Locked = [F], Index = 0, Secondary = A, DeclineVerb = true, PrimaryExploit = 1 },
+        };
+        string json = Snapshot.Save(s);
+        Assert.Contains("\"aim\":false,\"declineVerb\":true,\"secondary\":2,\"primaryExploit\":1}", json);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+        Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
+        Assert.Equal((true, A, 1), (loaded.Resolution!.DeclineVerb, loaded.Resolution.Secondary, loaded.Resolution.PrimaryExploit));
+    }
+
+    [Fact]
     public void A_record_frame_saves_null_weapon_fields()
     {
         string json = Snapshot.Save(RecordAsked());
-        Assert.Contains("\"self\":null,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false}", json);
+        Assert.Contains("\"self\":null,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false,\"declineVerb\":false,\"secondary\":null,\"primaryExploit\":0}", json);
         Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
     }
 

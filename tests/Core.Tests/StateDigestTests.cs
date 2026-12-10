@@ -122,6 +122,7 @@ public class StateDigestTests
             atShrine with { NextEffectSeq = atShrine.NextEffectSeq + 1 },
             atShrine with { TurnId = 1 },
             atShrine with { Units = [hero with { LastUsed = [new TurnKeyUse("exploit", 0)] }] },
+            atShrine with { Units = [hero with { RoundMarks = [new RoundKeyUse("topple", 1)] }] },
         ];
         var baseline = StateDigest.Of(atShrine);
         for (int i = 0; i < changed.Length; i++)
@@ -159,6 +160,8 @@ public class StateDigestTests
             s with { Combat = combat with { Current = 0 } },
             s with { Combat = combat with { Round = 3 } },
             s with { Combat = combat with { TurnVacated = true } },
+            s with { Combat = combat with { TurnStartAdjacent = [new(1)] } },
+            s with { Combat = combat with { LungeUsed = [new(1)] } },
             s with { Ended = null },
             s with { Ended = new RunEnd(RunEndCause.Victory, 3) },
             s with { Ended = new RunEnd(RunEndCause.HeroDeath, 4) },
@@ -199,6 +202,9 @@ public class StateDigestTests
             WithBudget(budget with { AttacksAllowed = 4 }),
             WithBudget(budget with { ActionWeapon = 5 }),
             WithBudget(budget with { BonusWeapon = 5 }),
+            WithBudget(budget with { SquaresMoved = 1 }),
+            WithBudget(budget with { AttacksDeclared = 1 }),
+            WithBudget(budget with { LightAttackAction = 1 }),
         ];
         var baseline = StateDigest.Of(s);
         for (int i = 0; i < changed.Length; i++)

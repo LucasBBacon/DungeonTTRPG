@@ -22,7 +22,9 @@ namespace Dungeon.Core;
 /// id, each with every instance field and its location (the kind tag, then the fields the kind uses, absent for the
 /// others), followed by the next item id and the coin; each unit writes its active weapon set (M1-15a plan call 3). The
 /// fight count follows the coin, and a location writes a ground square's x and y and a ground or claimed item's fight id
-/// where its kind uses them (M1-15b plan call 3). The turn id follows the fight count (M1-16b-2).
+/// where its kind uses them (M1-15b plan call 3). The turn id follows the fight count (M1-16b-2). M1-16c-2 adds each
+/// unit's round marks (a list of key and round, in stored order), the budget's movement fact and attack record, the
+/// fight's two own-turn id lists (in stored order) and a weapon frame's opt-out, second target and primary Exploit.
 /// Stream keys are derived from the run seed and are not written; a state whose keys disagree with its seed is refused.
 /// </summary>
 public static class StateDigest
@@ -103,7 +105,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(19);
+            w.BeginRecord(20);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -123,6 +125,7 @@ public static class StateDigest
             w.List(16, u.Rallied, (e, id) => e.Int32(0, id.Value));
             w.Enum(17, u.ActiveSet);
             w.List(18, u.LastUsed, (e, k) => e.Record(0, new TurnKeyRecord(k)));
+            w.List(19, u.RoundMarks, (e, k) => e.Record(0, new RoundKeyRecord(k)));
             w.EndRecord();
         }
     }
@@ -206,7 +209,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(12);
+            w.BeginRecord(15);
             w.Int32(0, b.MovementUsed);
             w.Int32(1, b.ActionsUsed);
             w.Bool(2, b.BonusUsed);
@@ -219,6 +222,9 @@ public static class StateDigest
             w.Int32(9, b.AttacksAllowed);
             w.OptionalInt32(10, b.ActionWeapon);
             w.OptionalInt32(11, b.BonusWeapon);
+            w.Int32(12, b.SquaresMoved);
+            w.Int32(13, b.AttacksDeclared);
+            w.Int32(14, b.LightAttackAction);
             w.EndRecord();
         }
     }
@@ -230,6 +236,18 @@ public static class StateDigest
             w.BeginRecord(2);
             w.String(0, k.Key);
             w.Int64(1, k.TurnId);
+            w.EndRecord();
+        }
+    }
+
+    // A round mark (M1-16c-2 lead's call 2): the key and the round.
+    private sealed class RoundKeyRecord(RoundKeyUse k) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(2);
+            w.String(0, k.Key);
+            w.Int64(1, k.Round);
             w.EndRecord();
         }
     }
@@ -249,12 +267,14 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(5);
+            w.BeginRecord(7);
             w.List(0, c.Order, (e, id) => e.Int32(0, id.Value));
             w.Int32(1, c.Current);
             w.Int64(2, c.Round);
             w.Bool(3, c.TurnVacated);
             w.Bool(4, c.BeforeRound1);
+            w.List(5, c.TurnStartAdjacent, (e, id) => e.Int32(0, id.Value));
+            w.List(6, c.LungeUsed, (e, id) => e.Int32(0, id.Value));
             w.EndRecord();
         }
     }
@@ -322,12 +342,14 @@ public static class StateDigest
     // frame (M1-16b-2 Task 16). The setup and roll are written field by field; a save difficulty is present only for
     // a save. Field 19 is the Harmful bit (M1-13b plan call 10). Fields 20 to 23 are a weapon attack's (M1-16b-2 Task 15):
     // 20 the mode by its log name, 21 the weapon instance, 22 the roll ability by name (each absent for another ability
-    // and the weapon absent unarmed), 23 the aim bit (false for another ability).
+    // and the weapon absent unarmed), 23 the aim bit (false for another ability). Fields 24 to 26 are M1-16c-2's: 24 the
+    // verb opt-out bit, 25 Cleave's second target (absent unless set), 26 the primary's Exploit dice (false, absent and 0
+    // for a frame that does not set them).
     private sealed class FrameRecord(AbilityFrame f) : ICanonical
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(24);
+            w.BeginRecord(27);
             w.Int32(0, f.User.Value);
             w.String(1, f.AbilityId);
             var (tag, units, point, aim) = f.Target switch
@@ -365,6 +387,9 @@ public static class StateDigest
                 ? Enum.GetName(ability) ?? throw new ArgumentException($"Unknown roll ability {ability}.", nameof(f))
                 : null);
             w.Bool(23, f.Aim);
+            w.Bool(24, f.DeclineVerb);
+            w.OptionalInt32(25, f.Secondary?.Value);
+            w.Int32(26, f.PrimaryExploit);
 
             w.EndRecord();
         }

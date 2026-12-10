@@ -31,6 +31,13 @@ namespace Dungeon.Core.AbilityModel;
 /// with the thrower), or null for an unarmed or profile attack. A frame of any other ability holds null, null, null and
 /// false.
 /// </para>
+/// <para>
+/// M1-16c-2 adds three weapon-frame fields. <see cref="DeclineVerb"/> is the use's verb opt-out (lead's call 6), so a
+/// resume plans as the command did. <see cref="Secondary"/> is a Cleave follow-up's second target (lead's call 7), set
+/// only on a reaction frame: it is the asked reactor, and <c>Locked[Index]</c> stays the primary. <see cref="PrimaryExploit"/>
+/// is the primary's Exploit dice, which the resumed Cleave still raises (0 without a secondary). A frame of any other
+/// ability holds false, null and 0.
+/// </para>
 /// </summary>
 public sealed record AbilityFrame(
     UnitId User,
@@ -48,4 +55,7 @@ public sealed record AbilityFrame(
     AttackMode? Mode = null,
     int? Weapon = null,
     Ability? AttackAbility = null,
-    bool Aim = false);
+    bool Aim = false,
+    bool DeclineVerb = false,
+    UnitId? Secondary = null,
+    int PrimaryExploit = 0);

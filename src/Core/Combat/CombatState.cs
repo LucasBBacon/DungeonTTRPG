@@ -11,12 +11,34 @@ namespace Dungeon.Core.Combat;
 /// new round.
 /// <see cref="BeforeRound1"/> is the "before round 1" marker (M1-11 plan call 7; M1-10 rulings record 5, step 6): the
 /// fight is recorded but round 1 has not started, so no unit holds the turn; it is valid only with round 1, current 0,
-/// the turn not vacated and a non-empty order. The record compares <see cref="Order"/> by reference; compare orders
-/// with <c>SequenceEqual</c>.
+/// the turn not vacated and a non-empty order.
+/// <see cref="TurnStartAdjacent"/> and <see cref="LungeUsed"/> are the turn holder's own-turn lists (M1-16c-2 lead's
+/// call 3; W 7.6): the units adjacent to it when its turn started, and the units its Lunge has already been used against
+/// this turn. Each is id-sorted with no duplicates, empty before round 1, never names the unit holding the turn, and need
+/// not name units still in the state. An uninitialised list is held as an empty one. The record compares
+/// <see cref="Order"/> and both lists by reference; compare them with <c>SequenceEqual</c>.
 /// </summary>
 public sealed record CombatState(
-    ImmutableArray<UnitId> Order, int Current, long Round, bool TurnVacated = false, bool BeforeRound1 = false)
+    ImmutableArray<UnitId> Order, int Current, long Round, bool TurnVacated = false, bool BeforeRound1 = false,
+    ImmutableArray<UnitId> TurnStartAdjacent = default, ImmutableArray<UnitId> LungeUsed = default)
 {
+    private readonly ImmutableArray<UnitId> _turnStartAdjacent = TurnStartAdjacent.IsDefault ? [] : TurnStartAdjacent;
+    private readonly ImmutableArray<UnitId> _lungeUsed = LungeUsed.IsDefault ? [] : LungeUsed;
+
+    /// <summary>The units adjacent to the holder at its turn start: id-sorted; never an uninitialised array.</summary>
+    public ImmutableArray<UnitId> TurnStartAdjacent
+    {
+        get => _turnStartAdjacent;
+        init => _turnStartAdjacent = value.IsDefault ? [] : value;
+    }
+
+    /// <summary>The units the holder's Lunge has been used against this turn: id-sorted; never an uninitialised array.</summary>
+    public ImmutableArray<UnitId> LungeUsed
+    {
+        get => _lungeUsed;
+        init => _lungeUsed = value.IsDefault ? [] : value;
+    }
+
     /// <summary>
     /// The unit in the current slot: the unit whose turn it is, unless <see cref="TurnVacated"/> or
     /// <see cref="BeforeRound1"/> is set (then no unit holds the turn).

@@ -46,7 +46,13 @@ public class LastUsedStateTests
     [Fact]
     public void TurnKeys_are_sorted_and_named()
     {
-        Assert.Equal(new[] { "exploit", "verb.graze", "verb.skewer" }, TurnKeys.All.ToArray());
+        Assert.Equal(new[] { "exploit", "offHand", "verb.cleave", "verb.graze", "verb.skewer" }, TurnKeys.All.ToArray());
+    }
+
+    [Fact]
+    public void RoundKeys_are_sorted_and_named()
+    {
+        Assert.Equal(new[] { "topple", "verbMoved" }, RoundKeys.All.ToArray());
     }
 
     [Fact]

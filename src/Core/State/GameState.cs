@@ -42,7 +42,10 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// call 1). <see cref="ActiveSet"/> is the unit's active weapon set (M1-15a owner ruling 1), <see cref="WeaponSetId.A"/>
 /// by default. <see cref="LastUsed"/> holds the turn id each once-per-turn key was last used on (WA-51, W 20.3): sorted
 /// ordinal by key, each key once, every key in <see cref="TurnKeys.All"/> and every id at least 0 and at most
-/// <see cref="GameState.TurnId"/>.
+/// <see cref="GameState.TurnId"/>. <see cref="RoundMarks"/> holds the round each once-per-round key was last stamped on the
+/// unit (M1-16c-2 lead's call 2; W 20.3), live while that round is <see cref="CombatState.Round"/>: sorted ordinal by key,
+/// each key once, every key in <see cref="RoundKeys.All"/>, every round at least 1 and at most the fight's round; held only
+/// in combat, and cleared at combat start and combat end.
 /// </summary>
 public sealed record Unit(
     UnitId Id,
@@ -62,7 +65,8 @@ public sealed record Unit(
     ImmutableArray<UnitId> FrightenedBy = default,
     ImmutableArray<UnitId> Rallied = default,
     WeaponSetId ActiveSet = WeaponSetId.A,
-    ImmutableArray<TurnKeyUse> LastUsed = default)
+    ImmutableArray<TurnKeyUse> LastUsed = default,
+    ImmutableArray<RoundKeyUse> RoundMarks = default)
 {
     private readonly ImmutableArray<PoolSpend> _spent = Spent.IsDefault ? [] : Spent;
     private readonly ImmutableArray<string> _abilities = Abilities.IsDefault ? [] : Abilities;
@@ -70,6 +74,7 @@ public sealed record Unit(
     private readonly ImmutableArray<UnitId> _frightenedBy = FrightenedBy.IsDefault ? [] : FrightenedBy;
     private readonly ImmutableArray<UnitId> _rallied = Rallied.IsDefault ? [] : Rallied;
     private readonly ImmutableArray<TurnKeyUse> _lastUsed = LastUsed.IsDefault ? [] : LastUsed;
+    private readonly ImmutableArray<RoundKeyUse> _roundMarks = RoundMarks.IsDefault ? [] : RoundMarks;
 
     /// <summary>The unit's pool spent counts; never an uninitialised array.</summary>
     public ImmutableArray<PoolSpend> Spent
@@ -112,6 +117,13 @@ public sealed record Unit(
         get => _lastUsed;
         init => _lastUsed = value.IsDefault ? [] : value;
     }
+
+    /// <summary>The round each key was last stamped on: key-sorted, each key once; never an uninitialised array.</summary>
+    public ImmutableArray<RoundKeyUse> RoundMarks
+    {
+        get => _roundMarks;
+        init => _roundMarks = value.IsDefault ? [] : value;
+    }
 }
 
 /// <summary>A once-per-turn key and the turn id it was last used on (WA-51).</summary>
@@ -123,6 +135,12 @@ public static class TurnKeys
     /// <summary>The Exploit gate (W 20.3).</summary>
     public const string Exploit = "exploit";
 
+    /// <summary>The off-hand attack's once-per-turn key (W 11.3; M1-16c-2 lead's call 10).</summary>
+    public const string OffHand = "offHand";
+
+    /// <summary>The Cleave verb's once-per-turn key, one per wielder (W 20.3; M1-16c-2 lead's call 7).</summary>
+    public const string Cleave = "verb.cleave";
+
     /// <summary>The Graze verb's once-per-turn key (W 20.3; W 7.2 rule 10).</summary>
     public const string Graze = "verb.graze";
 
@@ -130,7 +148,23 @@ public static class TurnKeys
     public const string Skewer = "verb.skewer";
 
     /// <summary>Every key, ordinal-sorted.</summary>
-    public static ImmutableArray<string> All { get; } = [Exploit, Graze, Skewer];
+    public static ImmutableArray<string> All { get; } = [Exploit, OffHand, Cleave, Graze, Skewer];
+}
+
+/// <summary>A once-per-round key and the round it was last stamped on (M1-16c-2 lead's call 2; W 20.3).</summary>
+public readonly record struct RoundKeyUse(string Key, long Round);
+
+/// <summary>The keys <see cref="Unit.RoundMarks"/> may hold, stamped on the target (M1-16c-2 lead's call 2).</summary>
+public static class RoundKeys
+{
+    /// <summary>Topple's once-per-round mark: a Topple save was attempted against the unit this round (W 7.1).</summary>
+    public const string Topple = "topple";
+
+    /// <summary>The verb-moved mark: a verb-sourced forced move moved the unit this round (W 7.2 rule 4).</summary>
+    public const string VerbMoved = "verbMoved";
+
+    /// <summary>Every key, ordinal-sorted.</summary>
+    public static ImmutableArray<string> All { get; } = [Topple, VerbMoved];
 }
 
 public readonly record struct DecisionId(int Value);
@@ -317,8 +351,9 @@ public sealed record GameState(
     /// and that unit's round-1 turn not yet started (the marker is set, its slot is after the current one, or its slot is
     /// the current one and vacated); each faction has at most one. A run end has a defined cause and a killing event id
     /// exactly when the cause is <see cref="RunEndCause.HeroDeath"/>, from 1 to below <paramref name="nextEventSeq"/>; a
-    /// hero death also needs a <paramref name="hero"/>, on 0 HP. Throws <see cref="ArgumentException"/> naming the
-    /// problem.
+    /// hero death also needs a <paramref name="hero"/>, on 0 HP. The fight's own-turn lists (M1-16c-2 lead's call 3) are
+    /// id-sorted, empty before round 1, and never name the unit holding the turn; a round mark (lead's call 2) needs combat
+    /// and a round no later than the fight's. Throws <see cref="ArgumentException"/> naming the problem.
     /// </summary>
     internal static void CheckRunState(
         ImmutableArray<Unit> units, UnitId? hero, CombatState? combat, RunEnd? ended, long nextEventSeq,
@@ -356,6 +391,7 @@ public sealed record GameState(
             }
         }
 
+        CheckRoundMarks(units, combat);
         CheckOpenerMarks(units, combat);
         CheckResolution(units, combat, pending, resolution, moving);
 
@@ -445,6 +481,27 @@ public sealed record GameState(
                 + $"order (round {combat.Round}, current {combat.Current}, turnVacated {combat.TurnVacated}, order of {length}).",
                 nameof(combat));
         }
+
+        // M1-16c-2 lead's call 3: the turn holder's own-turn lists. Their units need not be in the state (a unit leaves the
+        // fight on death). Between turns no unit holds the turn, so the next unit may still sit in the lists the last
+        // holder left (Critic 1).
+        CheckOwnTurnList(combat, combat.TurnStartAdjacent, "turnStartAdjacent");
+        CheckOwnTurnList(combat, combat.LungeUsed, "lungeUsed");
+    }
+
+    private static void CheckOwnTurnList(CombatState combat, ImmutableArray<UnitId> list, string name)
+    {
+        CheckIdSet(list, name, "Invalid combat: ", nameof(combat));
+        if (combat.BeforeRound1 && list.Length > 0)
+        {
+            throw new ArgumentException($"Invalid combat: {name} must be empty before round 1; no unit has had a turn.", nameof(combat));
+        }
+
+        if (!combat.BeforeRound1 && !combat.TurnVacated && list.Contains(combat.CurrentUnit))
+        {
+            throw new ArgumentException(
+                $"Invalid combat: {name} lists unit {combat.CurrentUnit.Value}, which holds the turn.", nameof(combat));
+        }
     }
 
     /// <summary>
@@ -468,7 +525,10 @@ public sealed record GameState(
     /// defined reason, and <see cref="TurnStartLost"/> with a count of at least 1), whose units need not be in the state (a
     /// held <see cref="UnitDied"/>'s unit is gone). A frame with an attack mode (M1-16b-2 Task 15) rolls Strength or
     /// Dexterity, holds no weapon or one of id 1 or more, and does not aim; a frame without one holds no weapon, roll ability
-    /// or aim. Throws
+    /// or aim. A weapon frame's secondary target (M1-16c-2 lead's call 7) is held only under a reaction decision, is neither
+    /// the user nor <c>Locked[Index]</c>, and is the asked reactor (so a party unit in the state); its primary Exploit is
+    /// at least 0, and 0 without a secondary target. Any other frame holds no verb opt-out, secondary target or primary
+    /// Exploit. Throws
     /// <see cref="ArgumentException"/> naming the problem.
     /// </summary>
     private static void CheckResolution(
@@ -628,20 +688,48 @@ public sealed record GameState(
             {
                 throw new ArgumentException("Invalid frame: a weapon attack does not aim in M1.", param);
             }
+
+            // M1-16c-2 lead's call 7: a Cleave follow-up's frame names its second target, which is the asked reactor, and
+            // carries the primary's Exploit dice; any other weapon frame names none and carries 0.
+            if (f.Secondary is { } secondary)
+            {
+                if (!reaction)
+                {
+                    throw new ArgumentException("Invalid frame: only a reaction frame names a secondary target.", param);
+                }
+
+                if (secondary == f.User || secondary == f.Locked[f.Index])
+                {
+                    throw new ArgumentException(
+                        $"Invalid frame: the secondary target {secondary.Value} is the user or the primary target.", param);
+                }
+            }
+
+            if (f.PrimaryExploit < 0 || (f.PrimaryExploit != 0 && f.Secondary is null))
+            {
+                throw new ArgumentException(
+                    $"Invalid frame: primary Exploit {f.PrimaryExploit} must not be negative, and is 0 without a secondary target.", param);
+            }
         }
         else if (f.Weapon is not null || f.AttackAbility is not null || f.Aim)
         {
             throw new ArgumentException("Invalid frame: only a weapon attack's frame holds a weapon, a roll ability or an aim.", param);
+        }
+        else if (f.DeclineVerb || f.Secondary is not null || f.PrimaryExploit != 0)
+        {
+            throw new ArgumentException(
+                "Invalid frame: only a weapon attack's frame declines a verb, names a secondary target or carries a primary Exploit.", param);
         }
 
         CheckHeld(f.Held, param);
     }
 
     // The asked reactor of a reaction frame (AB 7.3): a party unit in the state, its reaction unused, holding the
-    // candidate, named by the decision on its square.
+    // candidate, named by the decision on its square. A Cleave follow-up's reactor is its secondary target (M1-16c-2
+    // lead's call 7), so this also holds that target to the state.
     private static void CheckReactor(ImmutableArray<Unit> units, PendingDecision pending, AbilityFrame f, string param)
     {
-        var reactorId = f.Locked[f.Index];
+        var reactorId = f.Secondary ?? f.Locked[f.Index];
         var reactor = units.FirstOrDefault(u => u.Id == reactorId)
             ?? throw new ArgumentException($"Invalid frame: the reactor {reactorId.Value} is not in the state.", param);
         if (reactor.Faction != Faction.Party)
@@ -1090,6 +1178,29 @@ public sealed record GameState(
         }
     }
 
+    // M1-16c-2 lead's call 2: a round mark exists only within a fight, stamped on a round the fight has reached.
+    private static void CheckRoundMarks(ImmutableArray<Unit> units, CombatState? combat)
+    {
+        foreach (var unit in units)
+        {
+            foreach (var mark in unit.RoundMarks)
+            {
+                if (combat is null)
+                {
+                    throw new ArgumentException(
+                        $"Invalid units: unit {unit.Id.Value} holds a '{mark.Key}' round mark outside combat.", nameof(units));
+                }
+
+                if (mark.Round > combat.Round)
+                {
+                    throw new ArgumentException(
+                        $"Invalid units: unit {unit.Id.Value} holds a '{mark.Key}' round mark on round {mark.Round}, after the current round {combat.Round}.",
+                        nameof(units));
+                }
+            }
+        }
+    }
+
     // M1-11 plan call 6: a mark lives only on a unit whose round-1 turn has not started, one per faction.
     private static void CheckOpenerMarks(ImmutableArray<Unit> units, CombatState? combat)
     {
@@ -1228,6 +1339,29 @@ public sealed record GameState(
         {
             throw new ArgumentException($"{who}has bonus weapon {bonusWeapon}; it needs the bonus action used and an id of at least 1.", units);
         }
+
+        // M1-16c-2: the own-turn movement fact and attack record. SquaresMoved is not bounded by MovementUsed: a step
+        // that spends no speed can still count (lead's call 9).
+        if (b.SquaresMoved < 0)
+        {
+            throw new ArgumentException($"{who}has squares moved {b.SquaresMoved}; it must not be negative.", units);
+        }
+
+        if (b.AttacksDeclared < 0)
+        {
+            throw new ArgumentException($"{who}has attacks declared {b.AttacksDeclared}; it must not be negative.", units);
+        }
+
+        if (b.LightAttackAction < 0)
+        {
+            throw new ArgumentException($"{who}has light attack action {b.LightAttackAction}; it must not be negative.", units);
+        }
+
+        if (b.LightAttackAction > b.ActionsUsed)
+        {
+            throw new ArgumentException(
+                $"{who}has light attack action {b.LightAttackAction} with actions used {b.ActionsUsed}; it names an action not yet taken.", units);
+        }
     }
 
     // M1-10 plan calls 5 and 7: the budget stores used counts; spent counts are sorted by pool id, positive, each pool once.
@@ -1329,6 +1463,29 @@ public sealed record GameState(
             }
         }
 
+        // M1-16c-2 lead's call 2: the round marks are sorted by key, each key once, a known key, a round of at least 1
+        // (CheckRoundMarks holds them to the fight).
+        var roundMarks = unit.RoundMarks;
+        for (int k = 0; k < roundMarks.Length; k++)
+        {
+            var mark = roundMarks[k];
+            if (mark.Key is null || !RoundKeys.All.Contains(mark.Key))
+            {
+                throw new ArgumentException($"{who}has a round mark for unknown key '{mark.Key}'.", units);
+            }
+
+            if (mark.Round < 1)
+            {
+                throw new ArgumentException($"{who}has a '{mark.Key}' round mark on round {mark.Round}; a round is at least 1.", units);
+            }
+
+            if (k > 0 && string.CompareOrdinal(roundMarks[k - 1].Key, mark.Key) >= 0)
+            {
+                throw new ArgumentException(
+                    $"{who}must list round marks in ordinal order, each key once ('{roundMarks[k - 1].Key}' then '{mark.Key}').", units);
+            }
+        }
+
         // M1-11 plan call 2: the abilities the unit holds are content ids, ordinal-sorted and distinct.
         var abilities = unit.Abilities;
         for (int k = 0; k < abilities.Length; k++)
@@ -1399,7 +1556,8 @@ public sealed record GameState(
 
     /// <summary>
     /// The shape of an opener charge, the part of the load check that needs no unit (M1-11 plan call 6): no negative
-    /// count; no reaction or camp-spend flag; no granted movement (M1-13b plan call 12); no Disengaged bit (M1-14b plan call 2); initialised turn pools, sorted by pool id in ordinal order, each pool once,
+    /// count; no reaction or camp-spend flag; no granted movement (M1-13b plan call 12); no Disengaged bit (M1-14b plan call 2); no
+    /// attack counter or weapon id (M1-16b-2); no movement fact or attack record (M1-16c-2); initialised turn pools, sorted by pool id in ordinal order, each pool once,
     /// each id a content id and each count at least 1. Throws <see cref="ArgumentException"/> naming
     /// <paramref name="param"/>, its message starting with <paramref name="who"/>. <c>Turns.MarkOpener</c> runs the same
     /// check, so a marked state always loads.
@@ -1415,6 +1573,12 @@ public sealed record GameState(
         if (charged.AttacksUsed != 0 || charged.AttacksAllowed != 0 || charged.ActionWeapon is not null || charged.BonusWeapon is not null)
         {
             throw new ArgumentException($"{who}has a refused opener charge: an opener charge holds an open Attack action or a weapon id.", param);
+        }
+
+        // M1-16c-2 (owner answer 5): the opener never records an own-turn movement fact or attack.
+        if (charged.SquaresMoved != 0 || charged.AttacksDeclared != 0 || charged.LightAttackAction != 0)
+        {
+            throw new ArgumentException($"{who}has a refused opener charge: an opener charge holds no movement fact or attack record.", param);
         }
 
         if (charged.ReactionUsed || charged.CampSpent)
