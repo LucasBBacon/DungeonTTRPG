@@ -9,6 +9,7 @@ namespace Dungeon.Core.AbilityModel;
 
 using ConditionApplication = Dungeon.Core.Conditions.ConditionApplication;
 using ConditionEntry = Dungeon.Core.Conditions.ConditionEntry;
+using ConditionOutcomeKind = Dungeon.Core.Conditions.ConditionOutcomeKind;
 using ConditionPolarity = Dungeon.Core.Conditions.ConditionPolarity;
 using Conditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
@@ -876,7 +877,8 @@ internal static class Resolution
     /// has not ended, even if the target died. <paramref name="extraEffects"/>, when given (a taken step-7 <c>onHit</c>
     /// ability's, M1-16b-2 Task 17), land after the record's effects with the same damage event (W 7.5 step 11). Between
     /// the landing and <see cref="ExploitApplied"/>, Skewer (step 12, <see cref="Skewered"/>) on <paramref name="result"/>,
-    /// the roll that hit; its crit is <paramref name="result"/>'s.
+    /// the roll that hit; its crit is <paramref name="result"/>'s. On a target that stands after step 8, Topple (step 9,
+    /// <see cref="Toppled"/>) runs between the damage and the forced movement, and its damage event goes on to the rest.
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
@@ -893,8 +895,14 @@ internal static class Resolution
         (s, alive) = LandDamage(rules, s, use, target, result.Crit, events, plan.Parts);
         if (alive)
         {
-            (s, _) = LandRest(
-                rules, s, use, target, use.Ability.ForcedMovement, new DamageEvent(TransformUsed: false), extraEffects, events);
+            DamageEvent damage;
+            VerbFired? topple;
+            (s, damage, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events);
+            pending ??= topple;
+            if (s.Ended is null && s.FindUnit(target) is not null)
+            {
+                (s, _) = LandRest(rules, s, use, target, use.Ability.ForcedMovement, damage, extraEffects, events);
+            }
         }
 
         (s, var skewer) = Skewered(rules, s, use.User, target, plan, result, events, mark);
@@ -915,6 +923,49 @@ internal static class Resolution
         }
 
         return s;
+    }
+
+    // W 7.5 step 9 (M1-16c-2 Task 6; W 7.1 :661, W 19 :1943-1945; lead's call 12): Topple on a target that stood after
+    // step 8, when WeaponAttack.ToppleSave gives a setup. The attempt is marked first (RoundKeys.Topple, pass or fail).
+    // The save is against the user's abilityDifficulty (the recorded difficulty): an autoFail.fortitude target raises
+    // SaveAutoFailed and draws nothing; otherwise one d20 on the setup's mode and SaveRolled. Then Prone goes through the
+    // CO 9.2 pipeline from the blocks (ConditionEntry.Verb), its contest passed unless the save succeeded, with the damage
+    // event `mark`. Returns the damage event after it (for LandRest) and the VerbFired (Applied, or Resisted when the
+    // pipeline stopped Prone) for LandWeapon to raise at step 15; with no attempt, `mark` and null.
+    private static (GameState Next, DamageEvent Mark, VerbFired? Fired) Toppled(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, DamageEvent mark,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        if (WeaponAttack.ToppleSave(rules, s, use.User, target, plan) is not { } setup)
+        {
+            return (s, mark, null);
+        }
+
+        s = GameState.MarkRound(s, target, RoundKeys.Topple);
+        long difficulty = Effects.Number(rules, s, use.User, "abilityDifficulty");
+        bool saved = false;
+        if (Conditions.AutoFails(rules, s, target, Save.Fortitude))
+        {
+            events.Add(new SaveAutoFailed(target, Save.Fortitude));
+        }
+        else
+        {
+            D20Roll roll;
+            (roll, s) = CombatDraw.D20(s, setup.Mode);
+            var check = Contests.ResolveCheck(setup, roll);
+            events.Add(new SaveRolled(target, check));
+            saved = check.Success;
+        }
+
+        var (applied, next, outcome, _) = Conditions.Run(
+            rules,
+            s,
+            new ConditionApplication(
+                Conditions.ProneId, target, new EffectSource(use.User), ConditionEntry.Verb, ContestPassed: !saved,
+                RecordedDifficulty: difficulty, DamageEvent: mark));
+        events.AddRange(applied);
+        var result = outcome.Kind == ConditionOutcomeKind.Resisted ? VerbResult.Resisted : VerbResult.Applied;
+        return (next, new DamageEvent(outcome.TransformUsed), new VerbFired(VerbIds.Topple, use.User, [target], result));
     }
 
     // W 7.5 step 12 (M1-16c-1 Task 6; W 7.6 "Skewer's line"; owner answer 4): Skewer after the primary's landing. The

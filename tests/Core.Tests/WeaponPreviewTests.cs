@@ -82,8 +82,19 @@ public class WeaponPreviewTests
     private static readonly string[] AcEffects =
         [.. Enumerable.Range(-30, 61).Where(n => n != 0).Select(n => ContestKit.Def(AcId(n), "gear", ContestKit.Add("armourClass", n)))];
 
+    // M1-16c-2: a target's Fortitude is set with one of these add effects; FumblingId auto-fails its Fortitude saves.
+    private static string FortId(int delta) => $"test.wp.fort.{delta}";
+
+    private static readonly string[] FortEffects =
+        [.. Enumerable.Range(-30, 61).Where(n => n != 0).Select(n => ContestKit.Def(FortId(n), "gear", ContestKit.Add("fortitude", n)))];
+
+    private const string FumblingId = "test.wp.fumbling";
+
+    private static readonly string Fumbling =
+        ContestKit.Def(FumblingId, "trait", """{"target": "unit", "flag": "autoFail.fortitude"}""");
+
     private static readonly RulesContext Base =
-        RulesWith([MonsterShot, NaturalBite], ItemFixtures.Repository([.. EffectRecords(AcEffects)]));
+        RulesWith([MonsterShot, NaturalBite], ItemFixtures.Repository([.. EffectRecords([.. AcEffects, .. FortEffects, Fumbling])]));
 
     private static readonly GridMap Open = GridMap.Parse(
         ".................",
@@ -440,7 +451,7 @@ public class WeaponPreviewTests
     public void Weapon_preview_odds_are_exact()
     {
         var exact = new int[Enum.GetValues<AttackMode>().Length];
-        int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0;
+        int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -454,18 +465,26 @@ public class WeaponPreviewTests
             var (normal, crits, den) = PreviewKit.Faces(t);
 
             // Every verb line against brute force (M1-16c-1). Its parts never roll a crit, so it is checked even when the
-            // attack's own parts are past the cap.
+            // attack's own parts are past the cap. Each verb has its own arm (M1-16c-2): a line with no arm fails.
             foreach (var line in t.Attack!.Verbs)
             {
-                if (line.Verb == MonsterWeapons.GrazeVerb)
+                switch (line.Verb)
                 {
-                    AssertGrazeLine(c.Rules, c.S, t, line, normal, crits, den);
-                    withGraze++;
-                }
-                else
-                {
-                    AssertSkewerLine(c.Rules, c.S, t, line);
-                    withSkewer++;
+                    case MonsterWeapons.GrazeVerb:
+                        AssertGrazeLine(c.Rules, c.S, t, line, normal, crits, den);
+                        withGraze++;
+                        break;
+                    case TurnKeys.Skewer:
+                        AssertSkewerLine(c.Rules, c.S, t, line);
+                        withSkewer++;
+                        break;
+                    case VerbIds.Topple:
+                        AssertToppleLine(c.Rules, c.S, t, line);
+                        withTopple++;
+                        break;
+                    default:
+                        Assert.Fail($"no line check for {line.Verb}");
+                        break;
                 }
             }
 
@@ -494,12 +513,112 @@ public class WeaponPreviewTests
             Assert.True(exact[(int)mode] >= 1, $"{mode}: no case with at most {MaxOutcomes} outcomes");
         }
 
-        // The opener path (a preview made out of combat) and an Exploit part are among the exact cases; a Graze line and
-        // a Skewer line are among the checked lines.
+        // The opener path (a preview made out of combat) and an Exploit part are among the exact cases; a Graze line, a
+        // Skewer line and a Topple line are among the checked lines.
         Assert.True(
-            outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1,
+            outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
-            + $"{withSkewer} with Skewer");
+            + $"{withSkewer} with Skewer, {withTopple} with Topple");
+    }
+
+    // A Topple line (M1-16c-2) against brute force: verb.topple, no second target, no parts and no expected damage, the
+    // setup the target's Fortitude save against the user's abilityDifficulty, and the chance the count of the pairs of
+    // an attack face (or face pair) of t's setup that hits and a save face (or face pair) that fails (every save face
+    // under autoFail.fortitude), over the pair count.
+    private static void AssertToppleLine(RulesContext rules, GameState s, TargetPreview t, VerbPreview line)
+    {
+        Assert.Equal(VerbIds.Topple, line.Verb);
+        Assert.Null(line.Second);
+        Assert.Empty(line.Parts);
+        Assert.Equal(Rational.Of(0, 1), line.ExpectedDamage);
+        var save = Contests.PrepareSave(rules, s, t.Target, Save.Fortitude, Effects.Number(rules, s, H, "abilityDifficulty"));
+        Assert.Equal(save, line.Setup);
+
+        bool autoFails = Conditions.AutoFails(rules, s, t.Target, Save.Fortitude);
+        var attack = t.Setup!.Value;
+        long both = 0;
+        long pairs = 0;
+        foreach (var hitRoll in Rolls(attack.Mode))
+        {
+            bool hit = Contests.ResolveAttack(attack, hitRoll).Hit;
+            foreach (var saveRoll in Rolls(save.Mode))
+            {
+                pairs++;
+                both += hit && (autoFails || !Contests.ResolveCheck(save, saveRoll).Success) ? 1 : 0;
+            }
+        }
+
+        Assert.Equal(PreviewKit.Ratio(both, pairs), line.Chance);
+    }
+
+    // Every d20 face, or every face pair under advantage or disadvantage.
+    private static List<D20Roll> Rolls(RollMode mode) => mode == RollMode.Normal
+        ? Enumerable.Range(1, 20).Select(f => new D20Roll(RollMode.Normal, f, null)).ToList()
+        : Enumerable.Range(1, 20).SelectMany(a => Enumerable.Range(1, 20).Select(b => new D20Roll(mode, a, b))).ToList();
+
+    // The P(save fails) of a Fortitude save setup, by brute force.
+    private static Rational SaveFails(ContestSetup save)
+    {
+        var rolls = Rolls(save.Mode);
+        return PreviewKit.Ratio(rolls.LongCount(roll => !Contests.ResolveCheck(save, roll).Success), rolls.Count);
+    }
+
+    [Fact]
+    public void Topple_preview_is_exact()
+    {
+        // A level 1 mace hero at Strength 2 (1) at (0,1); three foes at AC 15 beside it: M (2) at (1,1), whose Fortitude
+        // puts P(save fails) at one half; Weak (5) at (1,0), Fortitude −50 (every save fails); Dull (6) at (1,2), which
+        // auto-fails. In a fight on the hero's turn.
+        var mid = F;
+        var weak = new UnitId(5);
+        var dull = new UnitId(6);
+        var s = GameState.Create(Open, [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1), Foe(5, 1, 0), Foe(6, 1, 2)], 7);
+        s = Arm(Base, s, H, "item.weapon.mace");
+        s = WithAc(WithAc(WithAc(s, mid, 15), weak, 15), dull, 15);
+        long dc = Effects.Number(Base, s, H, "abilityDifficulty");
+        long fortitude = dc - 11 - Effects.Number(Base, s, mid, "fortitude");
+        s = fortitude == 0 ? s : Give(s, mid, FortId((int)fortitude));
+        s = Give(Give(s, weak, FrailId), dull, FumblingId);
+        s = InFight(s, H, mid, weak, dull);
+
+        TargetPreview Target(UnitId unit)
+        {
+            var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([unit]));
+            Assert.Equal(CommandError.None, p.Error);
+            var t = Assert.Single(p.Targets);
+            Assert.Equal(VerbIds.Topple, t.Attack!.Verb);
+            Assert.True(OutcomeCount(t) <= MaxOutcomes);
+            return t;
+        }
+
+        foreach (var (unit, fails) in new[] { (mid, (Rational?)null), (weak, Rational.Of(1, 1)), (dull, Rational.Of(1, 1)) })
+        {
+            var t = Target(unit);
+            var line = Assert.Single(t.Attack!.Verbs);
+            var save = Assert.NotNull(line.Setup);
+            Assert.Equal(Contests.PrepareSave(Base, s, unit, Save.Fortitude, dc), save);
+            var (normal, crits, den) = PreviewKit.Faces(t);
+            var hit = PreviewKit.Ratio(normal + crits, den);
+            Assert.NotEqual(Rational.Of(0, 1), hit);
+
+            // The mid target's save is a true coin, so a wrong save setup changes the chance.
+            var p = unit == dull ? Rational.Of(1, 1) : SaveFails(save);
+            if (fails is null)
+            {
+                Assert.True(4 * p.P > p.Q && 4 * p.P < 3 * p.Q, $"P(save fails) {p}");
+            }
+            else
+            {
+                Assert.Equal(fails, p);
+            }
+
+            Assert.Equal(hit.Multiply(p), line.Chance);
+            AssertToppleLine(Base, s, t, line);
+        }
+
+        // The auto-fail target's save setup alone would pass sometimes: the auto-fail sets its chance.
+        Assert.True(Conditions.AutoFails(Base, s, dull, Save.Fortitude));
+        Assert.NotEqual(Rational.Of(1, 1), SaveFails(Target(dull).Attack!.Verbs[0].Setup!.Value));
     }
 
     // A Graze line (M1-16c-1) against brute force: verb.graze, no second target, the chance P(miss) of t's setup, and the

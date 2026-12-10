@@ -5,6 +5,7 @@ using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
+using CoreConditions = Dungeon.Core.Conditions.Conditions;
 
 namespace Dungeon.Core.AbilityModel;
 
@@ -620,6 +621,35 @@ internal static class WeaponAttack
             && !Spent(paid, user, TurnKeys.Exploit);
         return new Option(candidate, setup, flat, exploit ? rules.Weapons.ExploitDiceAt(level) : 0);
     }
+
+    /// <summary>
+    /// Topple's save (M1-16c-2 Task 6; W 7.1 :661, W 7.5 step 9, W 19 :1943-1945; lead's call 12): the target's Fortitude
+    /// save against <paramref name="user"/>'s <c>abilityDifficulty</c> on <paramref name="s"/>, when Topple would be
+    /// attempted on <paramref name="target"/> after <paramref name="plan"/>'s hit; else null. It would when the plan's verb
+    /// is <see cref="VerbIds.Topple"/> (on, and not declined: <see cref="Plan"/>), the target is present (it survived
+    /// step 8), is not Prone, holds no live <see cref="RoundKeys.Topple"/> round mark (from any attacker: once per round
+    /// per target) and its save slot is free. No own-turn gate: no reaction makes a weapon attack before M1-16d. An
+    /// <c>autoFail.fortitude</c> target still gets the setup; the caller reads the auto-fail. The preview (on the paid
+    /// state) and resolution (after step 8) both read it.
+    /// </summary>
+    internal static ContestSetup? ToppleSave(RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(plan);
+        if (plan.Verb is not { } verb || !string.Equals(verb.Id, VerbIds.Topple, StringComparison.Ordinal)
+            || s.FindUnit(target) is null || CoreConditions.HoldsProne(s, target)
+            || GameState.RoundMarked(s, target, RoundKeys.Topple) || !SaveSlotFree())
+        {
+            return null;
+        }
+
+        long difficulty = Effects.Effects.Number(rules, s, user, "abilityDifficulty");
+        return Contests.PrepareSave(rules, s, target, Save.Fortitude, difficulty);
+    }
+
+    // The target's rider save slot (W 7.2): a seam, always free in M1. M2's rider saves fill it.
+    private static bool SaveSlotFree() => true;
 
     // Whether the user's LastUsed holds key at the current turn id (W 20.3; plan call 14; W 7.2 rule 10).
     internal static bool Spent(GameState s, UnitId user, string key)

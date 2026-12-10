@@ -79,7 +79,9 @@ public sealed record WeaponAttackPreview(
 /// target (a Skewer or Cleave second target; null for Graze), the exact <paramref name="Chance"/> that it fires, the
 /// <paramref name="Parts"/> it deals, and its <paramref name="ExpectedDamage"/>: the chance times the exact mean of
 /// <see cref="DamageOutcome.Total"/> before the HP floors. Graze's chance is P(miss) on the attack's setup: the preview
-/// models no reaction window, so every miss qualifies.
+/// models no reaction window, so every miss qualifies. Topple's (M1-16c-2) is P(hit) times P(save fails), with no parts,
+/// an expected damage of 0 and its <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under
+/// <c>autoFail.fortitude</c>).
 /// </summary>
 public sealed record VerbPreview(
     string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage,
@@ -232,6 +234,22 @@ public static partial class AbilityUse
                 verbs.Add(new VerbPreview(
                     MonsterWeapons.GrazeVerb, null, Ratio(misses, faces), grazeParts,
                     Expected(rules, paid, unit, grazeParts, misses, crits: 0, faces)));
+            }
+
+            // M1-16c-2: Topple's line, P(hit) times P(save fails) on the paid state's save (1 under autoFail.fortitude).
+            // The preview assumes the target survives step 8 (lead's call 15).
+            if (WeaponAttack.ToppleSave(rules, paid, user, unit, plan) is { } save)
+            {
+                long fails = 1;
+                long saveFaces = 1;
+                if (!CoreConditions.AutoFails(rules, paid, unit, Save.Fortitude))
+                {
+                    (_, fails, _, saveFaces) = Odds(ContestKind.Save, save);
+                }
+
+                verbs.Add(new VerbPreview(
+                    VerbIds.Topple, null, Ratio(normal + crits, faces).Multiply(Ratio(fails, saveFaces)), [], Rational.Of(0, 1),
+                    Setup: save));
             }
 
             if (SkewerLine(rules, paid, user, unit, plan) is { } skewer)

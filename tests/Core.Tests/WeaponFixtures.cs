@@ -52,6 +52,18 @@ internal static class WeaponFixtures
     /// </summary>
     public static readonly string Clumsy = ContestKit.Def(AbilityFixtures.Clumsy, "condition", ContestKit.Add("reflex", -50));
 
+    /// <summary>The id of <see cref="Sturdy"/>.</summary>
+    public const string SturdyId = "test.sturdy";
+
+    /// <summary>The id of <see cref="Frail"/>.</summary>
+    public const string FrailId = "test.frail";
+
+    /// <summary><see cref="SturdyId"/>: Fortitude +50, so every Fortitude save passes (M1-16c-2 Task 6).</summary>
+    public static readonly string Sturdy = ContestKit.Def(SturdyId, "condition", ContestKit.Add("fortitude", 50));
+
+    /// <summary><see cref="FrailId"/>: Fortitude −50, so every Fortitude save fails (M1-16c-2 Task 6).</summary>
+    public static readonly string Frail = ContestKit.Def(FrailId, "condition", ContestKit.Add("fortitude", -50));
+
     /// <summary>The id of <see cref="OnHitFixture"/>.</summary>
     public const string OnHitId = "test.onhit";
 
@@ -89,7 +101,7 @@ internal static class WeaponFixtures
     /// the whole effects file, so every fixture effect a weapon test applies must be in this list.
     /// </summary>
     public static string[] EffectRecords(params string[] extraEffects) =>
-        [Exposed, Guarded, Keen, Shaky, Open, Clumsy, .. extraEffects];
+        [Exposed, Guarded, Keen, Shaky, Open, Clumsy, Sturdy, Frail, .. extraEffects];
 
     /// <summary>
     /// The repository content with <see cref="EffectRecords"/> as its effects file, <see cref="AbilityFixtures.PoolTable"/>,
