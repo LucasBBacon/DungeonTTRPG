@@ -359,7 +359,7 @@ public class VerbRecordTests
         var rules = RulesContext.Create(ItemFixtures.Repository());
 
         Assert.NotNull(rules.FindVerb(id));
-        Assert.Equal(reaction, id is VerbIds.Parry or VerbIds.Receive);
+        Assert.Equal(reaction, rules.FindVerb(id)!.IsReaction);
     }
 
     [Fact]

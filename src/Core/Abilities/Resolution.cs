@@ -879,8 +879,8 @@ internal static class Resolution
     }
 
     // The role of the attack a weapon use declares on each locked target (M1-16c-2 Task 12; lead's call 10): OffHand for
-    // the off-hand attack (WeaponAttack.RoleOf), else Primary. A use that carries a Role (a Cleave follow-up's Cleave, a
-    // reaction's Opportunity or Receive) declares that instead.
+    // the off-hand attack (WeaponAttack.RoleOf), else Primary. A use that carries a Role (a reaction's Opportunity or
+    // Receive) declares that instead; a Cleave follow-up declares AttackRole.Cleave on its own path (DecideCleave).
     private static AttackRole DeclaredRole(InFlight use) => use.Role ?? WeaponAttack.RoleOf(use.Ability);
 
     // The plan of a suspended weapon attack built again on `s` (Continue and ContinueOnHit), pinned to the frame's roll
