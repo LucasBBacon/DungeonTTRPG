@@ -398,25 +398,28 @@ internal static class Resolution
     /// <summary>
     /// <paramref name="reactor"/>'s opportunity attack with its <see cref="ReactionTrigger.LeaveZone"/> reaction
     /// <paramref name="abilityId"/> on <paramref name="mover"/> (M1-14b plan call 5; W 8), resolved before the step with
-    /// the mover still on its old square. The caller has judged the candidate legal and its policy as firing. Events:
-    /// <see cref="OpportunityAttacked"/>; <see cref="ReactionTaken"/> (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/>,
-    /// no bonus); <see cref="AttackRolled"/> (<see cref="Contests.PrepareAttack"/> with the reactor attacking, the usual
-    /// mode fold, the d20 on <see cref="CombatDraw.D20"/>); on a hit the damage as an ability's (<see cref="DamageRolled"/>
-    /// and <see cref="Harm.Deal"/>'s events, a crit doubling the dice); then, unless the run has ended, the reactor's
-    /// Hidden end (<see cref="EndHidden"/>). No ward window opens on the roll (AB 7.3: reactions do not nest), nothing is
-    /// paid (<see cref="Pay"/>) and no <see cref="AbilityUsed"/>, <see cref="AbilityCostPaid"/>, <see cref="TargetsLocked"/>
-    /// or <see cref="AbilityResolved"/> is raised: <c>abilityResolved</c> means an own action resolved (AB:1235). When the
+    /// the mover still on its old square. The caller has judged the candidate legal (<see cref="Threat.Provokes"/>) and
+    /// its policy as firing. The record is a policy carrier only (M1-16d-1 lead's call 4): it says whether the unit takes
+    /// the OA, not what it hits with. Events: <see cref="OpportunityAttacked"/>; <see cref="ReactionTaken"/>
+    /// (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/>, no bonus); then, on the
+    /// paid state, the weapon <see cref="WeaponAttack.OpportunityWeapon"/> picks at the reactor's distance to the mover,
+    /// attacked with through <see cref="ReactionAttack"/> with <see cref="AttackRole.Opportunity"/> (M1-16d-1 Task 4: an
+    /// unarmed strike for an empty hand, owner answer 9); then, unless the run has ended, the reactor's Hidden end
+    /// (<see cref="EndHidden"/>), after the attack's <see cref="ExploitApplied"/>. Nothing is paid (<see cref="Pay"/>) and
+    /// no <see cref="AbilityUsed"/>, <see cref="AbilityCostPaid"/>, <see cref="TargetsLocked"/> or
+    /// <see cref="AbilityResolved"/> is raised: <c>abilityResolved</c> means an own action resolved (AB:1235). When the
     /// run ends, <see cref="RunEnded"/> is the last event. Throws <see cref="InvalidOperationException"/> when the ability
-    /// is not a <c>leaveZone</c> reaction with an attack, or when <see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/> does.
+    /// is not a <c>leaveZone</c> reaction, when the reactor has no opportunity weapon at that distance, or when
+    /// <see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/> does.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) Opportunity(
         RulesContext rules, GameState s, UnitId reactor, string abilityId, UnitId mover)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        if (rules.FindAbility(abilityId) is not { Reaction.Trigger: ReactionTrigger.LeaveZone, Resolve: AttackResolve attack } ability)
+        if (rules.FindAbility(abilityId) is not { Reaction.Trigger: ReactionTrigger.LeaveZone })
         {
-            throw new InvalidOperationException($"\"{abilityId}\" is not a leaveZone reaction with an attack.");
+            throw new InvalidOperationException($"\"{abilityId}\" is not a leaveZone reaction.");
         }
 
         var before = s;
@@ -425,18 +428,11 @@ internal static class Resolution
         s = Reactions.Take(rules, s, reactor, abilityId, ReactionTrigger.LeaveZone);
         events.Add(new ReactionTaken(reactor, abilityId));
 
-        var setup = Contests.PrepareAttack(rules, s, reactor, mover, attack.Attack);
-        D20Roll roll;
-        (roll, s) = CombatDraw.D20(s, setup.Mode);
-        var result = Contests.ResolveAttack(setup, roll);
-        events.Add(new AttackRolled(reactor, mover, result));
-        if (result.Hit)
-        {
-            // The record has no effects and no forced movement (plan call 1), so the landing is the damage alone.
-            // No reaction makes a weapon attack before M1-16d, so an opportunity attack declines nothing.
-            var use = new InFlight(reactor, ability, new UnitsTarget([mover]), [mover], 0, Harmful: false, DeclineVerb: false);
-            s = Land(rules, s, use, mover, result.Crit, events, ability.Damage);
-        }
+        int distance = GridPos.Distance(s.FindUnit(reactor)!.Pos, s.FindUnit(mover)!.Pos);
+        var pick = WeaponAttack.OpportunityWeapon(rules, s, reactor, distance)
+            ?? throw new InvalidOperationException(
+                $"Unit {reactor.Value} has no opportunity weapon at distance {distance} from unit {mover.Value}.");
+        s = ReactionAttack(rules, s, reactor, mover, pick, AttackRole.Opportunity, events);
 
         if (s.Ended is null)
         {
@@ -446,12 +442,45 @@ internal static class Resolution
         return (events.ToImmutable(), s);
     }
 
+    /// <summary>
+    /// <paramref name="reactor"/>'s reaction attack on <paramref name="mover"/> with <paramref name="pick"/> in
+    /// <paramref name="role"/> (M1-16d-1 Task 4; lead's calls 3, 4, 7 and 21; W 7.5): a surrogate own-turn weapon attack.
+    /// The pick's ability is stripped of its <c>damage</c>, <c>effects</c> and <c>forcedMovement</c>, so the hand, the
+    /// source and Cleave's candidate read as for any attack of that ability while a monster at-will's extras are dropped.
+    /// Then: the plan with the role (<see cref="WeaponAttack.Plan"/>: Topple, Aim, Lunge and Nick off; Graze, Skewer, Push,
+    /// Cleave and Exploit on), <see cref="AttackDeclared"/> with the role, one d20 on <see cref="CombatDraw.D20"/>, and
+    /// the outcome as an own-turn attack's (<see cref="Struck"/>) on the plan's setup. No reaction window opens on the
+    /// roll (AB 7.3: reactions do not nest; Parry's automatic one is Task 10's). The once-per-turn keys are the global
+    /// <see cref="GameState.TurnId"/>'s, the mover's turn on an OA. A reaction never suspends: the step-7 gate is shut
+    /// off the reactor's own turn, and the attack facts are written only by the unit holding the turn.
+    /// </summary>
+    internal static GameState ReactionAttack(
+        RulesContext rules, GameState s, UnitId reactor, UnitId mover, ReactionWeapon pick, AttackRole role,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(events);
+        var weapon = pick.Ability with { Damage = [], Effects = [], ForcedMovement = [] };
+        var use = new InFlight(
+            reactor, weapon, new UnitsTarget([mover]), [mover], 0, Harmful: false, Mode: pick.Mode, DeclineVerb: false, Role: role);
+        var plan = WeaponAttack.Plan(rules, s, reactor, weapon, pick.Mode, mover, role: role);
+        events.Add(new AttackDeclared(
+            reactor, mover, plan.Source.Kind, plan.Setup.Mode, plan.Aim, plan.Spec.Ability, plan.Source.Item?.Id, role));
+
+        D20Roll roll;
+        (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
+        return Struck(rules, s, use, 0, plan, plan.Setup, plan.Setup, roll, events);
+    }
+
     // One use in flight: who, what, aimed where, the locked targets and the save DC captured at the lock (0 for none).
     // Harmful is carried from an earlier suspension of the use (M1-13b plan call 10): false from Use, the frame's bit
     // from Continue. Mode is a weapon attack's input (M1-16b-2), and PinnedAbility the roll ability a resumed weapon
     // attack keeps (the frame's AttackAbility, M1-16b-2 Task 15): Continue's plan for the frame's target reads it, and a
     // later target chooses afresh. DeclineVerb is the use's verb opt-out (M1-16c-2 lead's call 6), rebuilt from the frame
-    // on a resume, so every target's plan, first or resumed, drops an optional verb.
+    // on a resume, so every target's plan, first or resumed, drops an optional verb. Role is a reaction attack's role
+    // (M1-16d-1 lead's call 3; ReactionAttack), held in memory only: a reaction attack never suspends, so no frame saves
+    // it; null for an own-turn use, whose role comes from its ability (DeclaredRole).
     private sealed record InFlight(
         UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful,
         AttackMode? Mode = null, Ability? PinnedAbility = null, bool DeclineVerb = false, AttackRole? Role = null);
@@ -1176,10 +1205,11 @@ internal static class Resolution
     // re-enters the pipeline at step 2: its plan with AttackRole.Cleave on the state now (the weapon's dice plus
     // min(0, Strength), no Exploit, Aim or Lunge), AttackDeclared with that role, the attack facts, its own d20, U's
     // attack-roll window (a fired reaction raises ReactionTaken and its setup is the one rolled against; an "ask me"
-    // window suspends the use on U's decision, Task 11), AttackRolled, and on a hit the damage through Harm, the crit the
-    // roll's. No step 7, no record damage, effects or forced movement, no Graze, and the Attack action's counters are
-    // untouched. Returns the VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no
-    // step 12, or when the use suspended (the state then holds the frame, and DecideCleave raises step 15).
+    // window suspends the use on U's decision, Task 11; no window when the primary is a reaction attack, M1-16d-1 lead's
+    // calls 16 and 17), AttackRolled, and on a hit the damage through Harm, the crit the roll's. No step 7, no record
+    // damage, effects or forced movement, no Graze, and the Attack action's counters are untouched. Returns the
+    // VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no step 12, or when the use
+    // suspended (the state then holds the frame, and DecideCleave raises step 15).
     private static (GameState Next, VerbFired? Fired) Cleaved(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events,
         int mark)
@@ -1202,7 +1232,12 @@ internal static class Resolution
 
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, cleave.Setup.Mode);
-        var (fired, ask, setup, after) = Reactions.Window(rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll);
+
+        // M1-16d-1 (lead's calls 16 and 17; AB 7.3): a Cleave that follows a reaction attack opens no window here (the
+        // Parry-only automatic one is Task 10's), so it never asks and never suspends.
+        var (fired, ask, setup, after) = WeaponAttack.IsReaction(DeclaredRole(use))
+            ? (null, null, cleave.Setup, s)
+            : Reactions.Window(rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll);
         if (ask is not null)
         {
             // M1-16c-2 Task 11 (W 7.6 :964-967): an "ask me" window suspends the Cleave. The frame stays on the primary's

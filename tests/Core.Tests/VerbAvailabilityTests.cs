@@ -71,6 +71,12 @@ public class VerbAvailabilityTests
         { "trained greataxe", AttackRole.Opportunity, "verb.cleave" },
         { "spear melee", AttackRole.Opportunity, "verb.skewer" },
         { "greatsword melee", AttackRole.Opportunity, "verb.graze" },
+
+        // M1-16d-1 Task 4 (the Task 2 review's carry; pin: passes at HEAD): Parry, Receive and Pry are none of the verbs
+        // VerbOf turns off on a reaction (W 7.2 rule 3), so each stays on a reaction plan. Pry stays on per the spec.
+        { "longsword melee", AttackRole.Opportunity, "verb.parry" },
+        { "pike reach", AttackRole.Opportunity, "verb.receive" },
+        { "flail", AttackRole.Opportunity, "verb.pry" },
         { "mace melee", AttackRole.Receive, null },
         { "rapier melee", AttackRole.Receive, null },
         { "aim melee", AttackRole.Receive, null },

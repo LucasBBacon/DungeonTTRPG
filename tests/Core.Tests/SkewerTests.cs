@@ -41,6 +41,14 @@ public class SkewerTests
         [MonsterShot, OnHitFixture, PushOne, AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null)],
         ItemFixtures.Repository([.. EffectRecords(AcEffects)]));
 
+    // M1-16d-1 Task 4: R with the fixture opportunity attack's record (the OA test rules of the Global Constraints).
+    private static readonly RulesContext OaR = RulesWith(
+        [
+            MonsterShot, OnHitFixture, PushOne, AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null),
+            AbilityFixtures.Opportunity(),
+        ],
+        ItemFixtures.Repository([.. EffectRecords(AcEffects)]));
+
     private static readonly GridMap Open = GridMap.Parse(
         "..........",
         "..........",
@@ -587,6 +595,37 @@ public class SkewerTests
         Assert.Equal(
             baseline.Events.OfType<DamageRolled>().Select(Describe),
             resumed.OfType<DamageRolled>().Select(Describe));
+    }
+
+    // --- M1-16d-1 Task 4: W 21.2 test 31, the reactions half (Skewer keyed on the global turn id) ---
+
+    [Fact]
+    public void A_Skewer_on_the_own_turn_does_not_block_a_Skewer_on_an_opportunity_attack()
+    {
+        // The hero skewers G through F on its turn; on F's turn F steps NE from (1,1) to (2,0), leaving the spear's zone,
+        // and the OA (on F's old square, G still behind it) skewers G again.
+        GameState Make(ulong seed) => Reacting(Scene(OaR, seed), H);
+        StepResult Away(GameState x) => Step(OaR, x, F, Direction.NE);
+        StepResult Both(GameState x)
+        {
+            var own = Use(OaR, x, H, F);
+            return PlainHit(own) ? Away(Ok(OaR, own.State, new EndTurnCommand(H)).State) : own;
+        }
+
+        var s = Make(SeedWhere(Make, Both, PlainHit));
+        var own = Use(OaR, s, H, F);
+        Assert.True(PlainHit(own));
+        AssertVerb(own, H, G, VerbResult.Applied);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Skewer, s.TurnId), own.State.FindUnit(H)!.LastUsed);
+
+        var t = Ok(OaR, own.State, new EndTurnCommand(H)).State;
+        Assert.Equal(F, t.Combat!.CurrentUnit);
+        Assert.True(t.TurnId > s.TurnId);
+        var r = Away(t);
+        Assert.True(PlainHit(r));
+        Assert.Equal(AttackRole.Opportunity, Opportunity(r, H).Role);
+        AssertVerb(r, H, G, VerbResult.Applied);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Skewer, t.TurnId), r.State.FindUnit(H)!.LastUsed);
     }
 
     // MonsterAttackTests' Describe, with VerbFired's targets written out.

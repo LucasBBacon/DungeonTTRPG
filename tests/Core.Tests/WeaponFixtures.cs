@@ -287,6 +287,36 @@ internal static class WeaponFixtures
         Assert.Same(s, r.State);
     }
 
+    /// <summary>
+    /// M1-16d-1 (Global Constraints, the OA test rules): <paramref name="unit"/> also holding the fixture opportunity
+    /// attack <see cref="AbilityFixtures.OpportunityAttack"/> (policy always), its abilities kept ordinal-sorted. The rules
+    /// must hold <see cref="AbilityFixtures.Opportunity"/>'s record.
+    /// </summary>
+    public static Unit Reacting(Unit unit) =>
+        unit with { Abilities = [.. unit.Abilities.Append(AbilityFixtures.OpportunityAttack).Order(StringComparer.Ordinal)] };
+
+    /// <summary><paramref name="s"/> with <paramref name="unit"/> made <see cref="Reacting"/>.</summary>
+    public static GameState Reacting(GameState s, UnitId unit)
+    {
+        var u = s.FindUnit(unit)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(u), Reacting(u)) };
+    }
+
+    /// <summary>
+    /// <paramref name="mover"/>'s own step <paramref name="dir"/> through <see cref="Engine.Apply(GameState, Command, RulesContext)"/>,
+    /// asserted accepted (an opportunity attack it provokes resolves inside it).
+    /// </summary>
+    public static StepResult Step(RulesContext rules, GameState s, UnitId mover, Direction dir)
+    {
+        var r = Engine.Apply(s, new MoveCommand(mover, dir), rules);
+        Assert.True(r.Ok, r.Error.ToString());
+        return r;
+    }
+
+    /// <summary>The opportunity attack <paramref name="reactor"/> declared in <paramref name="r"/>.</summary>
+    public static AttackDeclared Opportunity(StepResult r, UnitId reactor) =>
+        Assert.Single(r.Events.OfType<AttackDeclared>(), d => d.Source == reactor && d.Role == AttackRole.Opportunity);
+
     // A single-target weaponAttack record of cost attack, as act.attack is, declaring `declared` when given.
     private static AbilityDefinition MonsterAttack(string id, Ability? declared) =>
         new(AbilityFixtures.File, id, AbilityKind.AtWill, new AbilityCost(CostKind.Attack), null,

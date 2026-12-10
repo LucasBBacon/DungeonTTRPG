@@ -40,6 +40,11 @@ public class GrazeTests
         [MonsterStrike, AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null)],
         ItemFixtures.Repository([.. EffectRecords([Weak, .. AcEffects])]));
 
+    // M1-16d-1 Task 4: R with the fixture opportunity attack's record (the OA test rules of the Global Constraints).
+    private static readonly RulesContext OaR = RulesWith(
+        [MonsterStrike, AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null), AbilityFixtures.Opportunity()],
+        ItemFixtures.Repository([.. EffectRecords([Weak, .. AcEffects])]));
+
     private static readonly GridMap Open = GridMap.Parse(
         "........",
         "........",
@@ -472,6 +477,62 @@ public class GrazeTests
         Assert.Equal(baseline.Events.Select(Describe), resumed.Select(Describe));
         Assert.Equal(baseline.State.Units.Select(u => (u.Id, u.Hp)), answered.State.Units.Select(u => (u.Id, u.Hp)));
         Assert.Equal(baseline.State.FindUnit(H)!.LastUsed.ToArray(), answered.State.FindUnit(H)!.LastUsed.ToArray());
+    }
+
+    // --- M1-16d-1 Task 4: W 21.2 test 31, the reactions half (Graze keyed on the global turn id) ---
+
+    // Foe 2 steps E from (1,0) to (2,0) on its turn, leaving the hero's zone: the hero's OA.
+    private static StepResult Away(GameState s) => Step(OaR, s, F, Direction.E);
+
+    [Fact]
+    public void A_Graze_on_the_own_turn_does_not_block_a_Graze_on_an_opportunity_attack()
+    {
+        GameState Make(ulong seed) => Reacting(Scene(OaR, seed), H);
+        StepResult Both(GameState x)
+        {
+            var own = Use(OaR, x, H, F);
+            return Grazed(own) ? Away(Ok(OaR, own.State, new EndTurnCommand(H)).State) : own;
+        }
+
+        var s = Make(SeedWhere(Make, Both, r => Grazed(r) && r.Events.Any(e => e is OpportunityAttacked)));
+        var own = Use(OaR, s, H, F);
+        Assert.True(Grazed(own));
+        Assert.Equal([new TurnKeyUse(TurnKeys.Graze, s.TurnId)], own.State.FindUnit(H)!.LastUsed.ToArray());
+
+        var t = Ok(OaR, own.State, new EndTurnCommand(H)).State;
+        Assert.Equal(F, t.Combat!.CurrentUnit);
+        Assert.True(t.TurnId > s.TurnId);
+        var r = Away(t);
+        Assert.Equal(AttackRole.Opportunity, Opportunity(r, H).Role);
+        Assert.True(Missed(r));
+        AssertGraze(r, H, F, 2);
+        Assert.Equal([new TurnKeyUse(TurnKeys.Graze, t.TurnId)], r.State.FindUnit(H)!.LastUsed.ToArray());
+    }
+
+    [Fact]
+    public void A_Graze_on_a_reaction_does_not_block_the_next_own_turn_Graze()
+    {
+        // Foe 2's turn first: its step draws the OA, which grazes; on the hero's turn next, a miss on G (0,1) grazes again.
+        GameState Make(ulong seed) => InFight(Reacting(Scene(OaR, seed, calm: true), H), F, H, G);
+        StepResult Both(GameState x)
+        {
+            var oa = Away(x);
+            return Grazed(oa) ? Use(OaR, Ok(OaR, oa.State, new EndTurnCommand(F)).State, H, G) : oa;
+        }
+
+        var s = Make(SeedWhere(Make, Both, r => Missed(r) && Grazed(r)));
+        var oa = Away(s);
+        Assert.Equal(AttackRole.Opportunity, Opportunity(oa, H).Role);
+        AssertGraze(oa, H, F, 2);
+        Assert.Equal([new TurnKeyUse(TurnKeys.Graze, s.TurnId)], oa.State.FindUnit(H)!.LastUsed.ToArray());
+
+        var t = Ok(OaR, oa.State, new EndTurnCommand(F)).State;
+        Assert.Equal(H, t.Combat!.CurrentUnit);
+        Assert.True(t.TurnId > s.TurnId);
+        var r = Use(OaR, t, H, G);
+        Assert.True(Missed(r));
+        AssertGraze(r, H, G, 2);
+        Assert.Equal([new TurnKeyUse(TurnKeys.Graze, t.TurnId)], r.State.FindUnit(H)!.LastUsed.ToArray());
     }
 
     // MonsterAttackTests' Describe, with VerbFired's targets written out.

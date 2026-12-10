@@ -854,4 +854,54 @@ public class CleaveTests
         AssertNoCleave(r, H);
         Assert.Equal(typeof(AbilityResolved), Types(r)[^1]);
     }
+
+    // --- M1-16d-1 Task 4: W 21.2 test 31, the reactions half (Cleave keyed on the global turn id) ---
+
+    [Fact]
+    public void A_Cleave_on_the_own_turn_does_not_block_a_Cleave_on_an_opportunity_attack()
+    {
+        // The hero (greataxe, holding the OA) at (1,1); F (1 HP) at (2,1) and X at (2,0) as in Scene; Y (1 HP) at (1,2) and
+        // Z (a tough foe) at (2,2), all exposed. On its turn the hero kills F and cleaves X (row-major before Y and Z). On
+        // Y's turn Y steps S to (1,3), leaving the zone; the OA kills Y and cleaves Z, the one candidate beside (1,2).
+        var rules = RulesWith([AbilityFixtures.Opportunity()]);
+        var z = new UnitId(5);
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(
+                Open,
+                [Reacting(Hero(1, 1, 1, str: 2)), Foe(2, 2, 1) with { Hp = 1 }, ToughFoe(3, 2, 0), Foe(4, 1, 2) with { Hp = 1 }, ToughFoe(5, 2, 2)],
+                seed);
+            s = Arm(rules, s, H, Greataxe);
+            foreach (var unit in new[] { F, X, Y, z })
+            {
+                s = Give(s, unit, AbilityFixtures.Exposed);
+            }
+
+            return InFight(s, H, Y, F, X, z);
+        }
+
+        StepResult Away(GameState x) => Engine.Apply(x, new MoveCommand(Y, Direction.S), rules);
+        StepResult Both(GameState x)
+        {
+            var own = Use(rules, x, H, F);
+            return PrimaryHit(own) ? Away(Ok(rules, own.State, new EndTurnCommand(H)).State) : own;
+        }
+
+        var s = Make(SeedWhere(Make, Both, r => r.Ok && RollOn(r, Y) is { Hit: true, Crit: false }));
+        var own = Use(rules, s, H, F);
+        Assert.True(PrimaryHit(own));
+        Assert.Null(own.State.FindUnit(F));
+        Assert.Equal(X, Assert.Single(own.Events.OfType<AttackDeclared>(), d => d.Role == AttackRole.Cleave).Target);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, s.TurnId), own.State.FindUnit(H)!.LastUsed);
+
+        var t = Ok(rules, own.State, new EndTurnCommand(H)).State;
+        Assert.Equal(Y, t.Combat!.CurrentUnit);
+        Assert.True(t.TurnId > s.TurnId);
+        var r = Ok(rules, t, new MoveCommand(Y, Direction.S));
+        Assert.Equal(AttackRole.Opportunity, Opportunity(r, H).Role);
+        Assert.Null(r.State.FindUnit(Y));
+        Assert.Equal(z, Assert.Single(r.Events.OfType<AttackDeclared>(), d => d.Role == AttackRole.Cleave).Target);
+        Assert.Single(r.Events.OfType<VerbFired>(), v => v.Verb == TurnKeys.Cleave);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, t.TurnId), r.State.FindUnit(H)!.LastUsed);
+    }
 }

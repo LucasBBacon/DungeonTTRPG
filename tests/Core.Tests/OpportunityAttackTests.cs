@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;
@@ -162,26 +163,35 @@ public class OpportunityAttackTests
         var s = With(Fight(Hero(1, 2, 2), Foe(3, 3, 2)), P1, Exposed);
         var r = Ok(s, Move(Direction.W));
 
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9): AttackDeclared follows ReactionTaken, so the
+        // later indexes move by one.
         Assert.Equal(
-            [typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackRolled), typeof(DamageRolled), typeof(DamageDealt), typeof(UnitMoved)],
+            [
+                typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackDeclared), typeof(AttackRolled), typeof(DamageRolled),
+                typeof(DamageDealt), typeof(UnitMoved),
+            ],
             Kinds(r));
         Assert.Equal(new OpportunityAttacked(E3, P1, Oa), r.Events[0]);
         Assert.Equal(new ReactionTaken(E3, Oa), r.Events[1]);
-        var attack = (AttackRolled)r.Events[2];
+        var attack = (AttackRolled)r.Events[3];
         Assert.Equal((E3, P1), (attack.Attacker, attack.Target));
         Assert.True(attack.Result.Hit);
         Assert.False(attack.Result.Crit);
         Assert.Equal(RollMode.Normal, attack.Result.Roll.Mode);
-        Assert.Equal(new UnitMoved(P1, P(2, 2), P(1, 2)), r.Events[5]);
+        Assert.Equal(new UnitMoved(P1, P(2, 2), P(1, 2)), r.Events[6]);
 
-        // The damage landed on the mover, the step spent 1, the reaction is spent, and the d20 and the 1d4 were drawn.
-        var dealt = (DamageDealt)r.Events[4];
+        // The damage landed on the mover, the step spent 1, the reaction is spent, and the d20 only was drawn.
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9): the itemless foe's strike deals 1 + Strength
+        // (0) bludgeoning with no dice, where the record dealt 1d4 piercing.
+        var part = Assert.Single(((DamageRolled)r.Events[4]).Roll.Parts);
+        Assert.Equal(new DamagePart(DamageType.Bludgeoning, 0, 0, 1), part.Part);
+        var dealt = (DamageDealt)r.Events[5];
         Assert.Equal(P1, dealt.Target);
         Assert.Equal(r.State.FindUnit(P1)!.Hp, dealt.HpAfter);
-        Assert.True(dealt.HpAfter < FullHp);
+        Assert.Equal(FullHp - 1, dealt.HpAfter);
         Assert.Equal(1, r.State.FindUnit(P1)!.Budget.MovementUsed);
         Assert.True(Used(r.State, E3));
-        Assert.Equal(2UL, Counter(r.State) - Counter(s));
+        Assert.Equal(1UL, Counter(r.State) - Counter(s));
     }
 
     [Fact]
@@ -190,8 +200,9 @@ public class OpportunityAttackTests
         var s = With(Fight(Hero(1, 2, 2), Foe(3, 3, 2)), P1, Guarded);
         var r = Ok(s, Move(Direction.W));
 
-        Assert.Equal([typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackRolled), typeof(UnitMoved)], Kinds(r));
-        var attack = (AttackRolled)r.Events[2];
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9).
+        Assert.Equal([typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackDeclared), typeof(AttackRolled), typeof(UnitMoved)], Kinds(r));
+        var attack = (AttackRolled)r.Events[3];
         Assert.False(attack.Result.Hit);
         Assert.NotEqual(20, attack.Result.Roll.Kept);
         Assert.True(Used(r.State, E3));
@@ -234,9 +245,10 @@ public class OpportunityAttackTests
         // The vacated turn resumed with E3's turn start (which refreshed its own budget).
         Assert.Equal(E3, r.State.Combat!.CurrentUnit);
 
-        // No movement was spent by anyone left standing, and only E3's d20 and 1d4 were drawn.
+        // No movement was spent by anyone left standing, and only E3's d20 was drawn.
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9): the unarmed strike's part has no dice.
         Assert.All(r.State.Units, u => Assert.Equal(0, u.Budget.MovementUsed));
-        Assert.Equal(2UL, Counter(r.State) - Counter(s));
+        Assert.Equal(1UL, Counter(r.State) - Counter(s));
     }
 
     [Fact]
@@ -474,11 +486,12 @@ public class OpportunityAttackTests
         var s = Insert(With(Fight(Hero(1, 2, 2), Foe(3, 3, 2)), P1, Guarded), Catalogue.Hidden, E3, E3);
         var r = Ok(s, Move(Direction.W));
 
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9).
         Assert.Equal(
-            [typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackRolled), typeof(ConditionEnded), typeof(UnitMoved)],
+            [typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackDeclared), typeof(AttackRolled), typeof(ConditionEnded), typeof(UnitMoved)],
             Kinds(r));
-        Assert.Equal(RollMode.Advantage, ((AttackRolled)r.Events[2]).Result.Roll.Mode);
-        var ended = (ConditionEnded)r.Events[3];
+        Assert.Equal(RollMode.Advantage, ((AttackRolled)r.Events[3]).Result.Roll.Mode);
+        var ended = (ConditionEnded)r.Events[4];
         Assert.Equal((Catalogue.Hidden, E3, ConditionEndReason.Ended), (ended.ConditionId, ended.Holder, ended.Reason));
         Assert.False(Conditions.HoldsHidden(r.State, E3));
     }
@@ -625,7 +638,8 @@ public class OpportunityAttackTests
     [MemberData(nameof(Steps))]
     public void The_attackers_equal_Queries_Provokers_and_the_expected_set(string step)
     {
-        // Every policy is always; the mover's 17 HP outlasts two crits of 1d4 (8 each).
+        // Every policy is always; the mover's 17 HP outlasts two unarmed strikes (1 each, a crit too: no dice).
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9).
         var (s, dir, expected) = step switch
         {
             // P1 (2,2) orbits E3 (3,2) stepping N to (2,1), and leaves E4 (1,3).
