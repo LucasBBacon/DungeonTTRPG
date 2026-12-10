@@ -317,9 +317,14 @@ internal static class WeaponAttack
     /// Throws <see cref="InvalidOperationException"/> when <see cref="Source"/> refuses (the caller's <c>Targetable</c>
     /// has accepted) or the parts fail <see cref="AbilityUse.CheckPreviewable"/>, which <see cref="DerivedBoundProblem"/>
     /// rules out for every ability a <see cref="RulesContext"/> holds (final review RC-1).
+    /// <para>
+    /// The verb is <see cref="VerbOf"/>'s, dropped when <paramref name="declineVerb"/> and it is optional (M1-16c-2 lead's
+    /// call 6, W 7.1). The opt-out is applied here, not in <see cref="VerbOf"/>, which M1-16d gives a reaction input.
+    /// </para>
     /// </summary>
     internal static AttackPlan Plan(
-        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, UnitId target, Ability? pinned = null)
+        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, UnitId target, Ability? pinned = null,
+        bool declineVerb = false)
     {
         var frame = FrameOf(rules, paid, user, ability, mode, target);
         var source = frame.Source;
@@ -362,9 +367,45 @@ internal static class WeaponAttack
                 $"The weapon attack {ability.Id} of unit {user.Value} builds unpreviewable parts: part {problem.Part} {problem.Field}: {problem.Problem}");
         }
 
+        var verb = VerbOf(rules, paid, user, source, frame.Trained, frame.Strained);
+        if (declineVerb && verb is { Optional: true })
+        {
+            verb = null;
+        }
+
         return new AttackPlan(
             source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice,
-            VerbOf(rules, paid, user, source, frame.Trained, frame.Strained));
+            verb);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="user"/> may decline the verb of its weapon attack of <paramref name="mode"/> (M1-16c-2
+    /// lead's call 6; W 7.1): its weapon's verb is <c>optional</c> (Push, Topple, Cleave). Never for an unarmed strike or
+    /// an improvised blow. A monster profile reads its item's verb (none for a natural attack); otherwise the main hand of
+    /// the active set (<see cref="Weapons.Held"/>). It reads the weapon, not whether the verb is on for this attack, so an
+    /// optional verb that is off (untrained, Strained, a delivery outside its modes) is still declinable, a no-op. Draws
+    /// nothing; the command boundary (<c>AbilityUse.Targetable</c>) and the preview both read it.
+    /// </summary>
+    internal static bool Declinable(RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AttackMode mode)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(ability);
+        string? verb;
+        if (rules.MonsterProfile(user, ability.Id) is { } profile)
+        {
+            verb = profile.Item?.Weapon?.Verb;
+        }
+        else if (mode is AttackMode.Unarmed or AttackMode.Improvised)
+        {
+            return false;
+        }
+        else
+        {
+            verb = Weapons.Held(rules, s, user, Hand.Main)?.Weapon?.Verb;
+        }
+
+        return verb is not null && rules.FindVerb(verb)?.Optional == true;
     }
 
     /// <summary>

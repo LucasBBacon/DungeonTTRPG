@@ -148,14 +148,18 @@ public static partial class AbilityUse
     /// The command refuses with this code. A weapon attack (M1-16b-2; <paramref name="mode"/> null is melee) is checked
     /// by <see cref="WeaponAttack.Ready"/> before the shape (<see cref="CommandError.NoWeapon"/>, then
     /// <see cref="CommandError.LoadingSpent"/>), and its range is its source's (<see cref="WeaponAttack.Source"/>:
-    /// <see cref="CommandError.TooClose"/>, then <see cref="CommandError.OutOfRange"/>); the rest is unchanged.
+    /// <see cref="CommandError.TooClose"/>, then <see cref="CommandError.OutOfRange"/>); the rest is unchanged. The verb
+    /// opt-out (<paramref name="declineVerb"/>; M1-16c-2 lead's call 6) is <see cref="CommandError.InvalidOption"/> on an
+    /// ability that is not a weapon attack (with the mode's refusal), and, once <see cref="WeaponAttack.Ready"/> passes,
+    /// on a weapon attack that is not <see cref="WeaponAttack.Declinable"/>.
     /// </summary>
     public static CommandError CheckTarget(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null,
+        bool declineVerb = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        return Targetable(rules, View(rules, s, user, abilityId, target), user, abilityId, target, mode);
+        return Targetable(rules, View(rules, s, user, abilityId, target), user, abilityId, target, mode, declineVerb);
     }
 
     /// <summary>
@@ -343,7 +347,8 @@ public static partial class AbilityUse
 
     /// <summary><see cref="CheckTarget"/> on a view already taken.</summary>
     internal static CommandError Targetable(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null,
+        bool declineVerb = false)
     {
         var usable = Usable(rules, s, user, abilityId);
         if (usable != CommandError.None)
@@ -358,7 +363,7 @@ public static partial class AbilityUse
 
         var holder = s.FindUnit(user)!;
         var ability = rules.Ability(abilityId);
-        if (mode is not null && !ability.WeaponAttack)
+        if ((mode is not null || declineVerb) && !ability.WeaponAttack)
         {
             return CommandError.InvalidOption;
         }
@@ -372,6 +377,12 @@ public static partial class AbilityUse
             if (ready != CommandError.None)
             {
                 return ready;
+            }
+
+            // M1-16c-2 lead's call 6: the opt-out needs an optional verb, decided after NoWeapon and LoadingSpent.
+            if (declineVerb && !WeaponAttack.Declinable(rules, s, user, ability, attackMode))
+            {
+                return CommandError.InvalidOption;
             }
         }
 

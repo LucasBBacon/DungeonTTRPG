@@ -24,6 +24,7 @@ public class WeaponFrameTests
     private const string Longsword = "item.weapon.longsword";
     private const string Rapier = "item.weapon.rapier";
     private const string Crossbow = "item.weapon.light_crossbow";
+    private const string Warhammer = "item.weapon.warhammer";
 
     private static readonly RulesContext R = RulesWith([AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null)]);
 
@@ -246,6 +247,47 @@ public class WeaponFrameTests
             var reloaded = CommandLog.Load(log.Save());
             Assert.Equal(StateDigest.Of(fromOriginal.State), StateDigest.Of(Replay.Run(start, reloaded.Commands, R)));
         }
+    }
+
+    // M1-16c-2 Task 4 (lead's call 6; Review Focus 2): a declined warhammer attack (Push, optional) suspended on the
+    // ward saves its opt-out, and the resume rebuilds it from the frame: the step-7 frame the resumed hit builds carries
+    // it on, and the replanned verb stays dropped.
+    [Fact]
+    public void A_declined_attack_suspends_with_its_opt_out()
+    {
+        var rules = RulesWith([OnHitFixture, AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null)]);
+        var plain = Hero(1, 0, 0, str: 2);
+        var hero = plain with { Abilities = [.. plain.Abilities.Append(OnHitId).Order(StringComparer.Ordinal)] };
+        var declined = Command(H, A) with { DeclineVerb = true };
+        GameState Make(ulong seed) => Scene(rules, seed, Warhammer, hero);
+        StepResult Resumed(GameState x)
+        {
+            var asked = Engine.Apply(x, declined, rules);
+            return asked.State.Pending is { Kind: DecisionKind.Reaction } ? Engine.Apply(asked.State, Answer(asked.State, take: false), rules) : asked;
+        }
+
+        var s = Make(SeedWhere(Make, Resumed, r => PlainHit(r) && r.State.Pending is { Kind: DecisionKind.OnHit }));
+        var first = Ok(rules, s, declined);
+        var frame = first.State.Resolution!;
+        Assert.Equal(DecisionKind.Reaction, first.State.Pending!.Kind);
+        Assert.True(frame.DeclineVerb);
+        Assert.Equal("verb.push", WeaponAttack.Plan(rules, s, H, rules.Ability(Attack), AttackMode.Melee, A).Verb?.Id);
+
+        string json = Snapshot.Save(first.State);
+        Assert.Contains("\"aim\":false,\"declineVerb\":true,\"secondary\":null,\"primaryExploit\":0}", json);
+        var loaded = Snapshot.Load(json);
+        Assert.True(loaded.Resolution!.DeclineVerb);
+
+        // The resume's InFlight holds the opt-out: the on-hit frame it builds carries it, and Replan drops the verb.
+        var second = Ok(rules, loaded, Answer(loaded, take: false));
+        Assert.Equal(DecisionKind.OnHit, second.State.Pending!.Kind);
+        Assert.True(second.State.Resolution!.DeclineVerb);
+        Assert.Null(WeaponAttack.Plan(rules, second.State, H, rules.Ability(Attack), AttackMode.Melee, A, declineVerb: second.State.Resolution.DeclineVerb).Verb);
+        Assert.Equal(StateDigest.Of(Ok(rules, first.State, Answer(first.State, take: false)).State), StateDigest.Of(second.State));
+
+        var done = Ok(rules, second.State, Answer(second.State, take: false));
+        Assert.Null(done.State.Resolution);
+        Assert.Equal(typeof(AbilityResolved), Types(done)[^1]);
     }
 
     // An event as text, a damage roll's parts written out (the record compares its arrays by reference).

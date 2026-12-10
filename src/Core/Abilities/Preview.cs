@@ -57,7 +57,9 @@ public sealed record TargetPreview(
 /// trained blow of the pike (ruling 3, WA-23), which warns when the unit is untrained in the pike's family.
 /// <paramref name="Verb"/> is the id of the weapon's verb when it is on (<c>AttackPlan.Verb</c>, W 7.2 rule 5), else null.
 /// <paramref name="Verbs"/> are the lines of the verbs that can fire on this attack, in pipeline-step order (M1-16c-1):
-/// one line per verb that fires, empty when none. <paramref name="Declinable"/> is whether the player may decline the verb.
+/// one line per verb that fires, empty when none. <paramref name="Declinable"/> is whether the player may decline the verb
+/// (<c>WeaponAttack.Declinable</c>, M1-16c-2 lead's call 6), whatever the opt-out input; a declined verb shows as a null
+/// <paramref name="Verb"/>.
 /// </summary>
 public sealed record WeaponAttackPreview(
     AttackKind Kind,
@@ -137,12 +139,13 @@ public static partial class AbilityUse
     /// not the turn-start condition steps (tick damage, windows ending) that run before the use resolves.
     /// </remarks>
     public static AbilityPreview Preview(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null,
+        bool declineVerb = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         var view = View(rules, s, user, abilityId, target);
-        var error = Targetable(rules, view, user, abilityId, target, mode);
+        var error = Targetable(rules, view, user, abilityId, target, mode, declineVerb);
         if (error != CommandError.None)
         {
             return new AbilityPreview(error, [], [], []);
@@ -163,7 +166,7 @@ public static partial class AbilityUse
         if (ability.WeaponAttack)
         {
             return new AbilityPreview(
-                CommandError.None, squares, units, WeaponTargets(rules, paid, user, ability, mode ?? AttackMode.Melee, units));
+                CommandError.None, squares, units, WeaponTargets(rules, paid, user, ability, mode ?? AttackMode.Melee, units, declineVerb));
         }
 
         long difficulty = Resolution.Difficulty(rules, paid, user, ability);
@@ -193,14 +196,16 @@ public static partial class AbilityUse
     }
 
     // A weapon attack's targets (M1-16b-2): each one's plan on the paid state (WeaponAttack.Plan, the builder resolution
-    // uses), its attack odds and its parts, with the weapon preview and its warnings.
+    // uses, with the opt-out), its attack odds and its parts, with the weapon preview and its warnings.
     private static ImmutableArray<TargetPreview> WeaponTargets(
-        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, ImmutableArray<UnitId> units)
+        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, ImmutableArray<UnitId> units,
+        bool declineVerb)
     {
+        bool declinable = WeaponAttack.Declinable(rules, paid, user, ability, mode);
         var targets = ImmutableArray.CreateBuilder<TargetPreview>(units.Length);
         foreach (var unit in units)
         {
-            var plan = WeaponAttack.Plan(rules, paid, user, ability, mode, unit);
+            var plan = WeaponAttack.Plan(rules, paid, user, ability, mode, unit, declineVerb: declineVerb);
             var (kind, normal, crits, faces) = Odds(ContestKind.Attack, plan.Setup);
             var damage = Expected(rules, paid, unit, plan.Parts, normal, crits, faces);
 
@@ -236,7 +241,7 @@ public static partial class AbilityUse
 
             var attack = new WeaponAttackPreview(
                 source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
-                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable());
+                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable(), declinable);
             targets.Add(new TargetPreview(unit, kind, plan.Setup, Ratio(normal + crits, faces), plan.Parts, damage, attack));
         }
 

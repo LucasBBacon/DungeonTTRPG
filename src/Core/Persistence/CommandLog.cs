@@ -154,7 +154,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new InvalidOperationException("Cannot save an ability use with no ability id.");
         }
 
-        var dto = new CommandDto { Type = UseAbilityType, Unit = u.User.Value, Ability = u.AbilityId };
+        // "declineVerb" is written only when set (M1-16c-2 lead's call 6), so every older use line is unchanged.
+        var dto = new CommandDto
+        {
+            Type = UseAbilityType, Unit = u.User.Value, Ability = u.AbilityId, DeclineVerb = u.DeclineVerb ? true : null,
+        };
         if (u.Mode is { } mode)
         {
             dto.AttackMode = Enum.IsDefined(mode)
@@ -204,6 +208,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         if (type != UseAbilityType && c.AttackMode is not null)
         {
             throw new SnapshotFormatException($"Invalid save: a {type} command carries an attack mode.");
+        }
+
+        if (type != UseAbilityType && c.DeclineVerb is not null)
+        {
+            throw new SnapshotFormatException($"Invalid save: a {type} command carries a verb opt-out.");
         }
 
         if (type != MoveType && c.Drag is not null)
@@ -385,6 +394,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new SnapshotFormatException("Invalid save: a useAbility command's self is written only as true.");
         }
 
+        if (c.DeclineVerb == false)
+        {
+            throw new SnapshotFormatException("Invalid save: a useAbility command's declineVerb is written only as true.");
+        }
+
         AbilityTarget target = c.Targets is { } targets
             ? new UnitsTarget([.. targets.Select(id => new UnitId(id))])
             : c.Point is { } point
@@ -404,7 +418,8 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             new UnitId(PersistenceJson.Need(c.Unit, "useAbility unit")),
             PersistenceJson.Need(c.Ability, "useAbility ability"),
             target,
-            mode);
+            mode,
+            c.DeclineVerb ?? false);
     }
 
     /// <summary>The item fields of a <see cref="CommandDto"/>, for the per-type allow-list.</summary>
@@ -507,6 +522,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         [JsonPropertyName("attackMode"), JsonPropertyOrder(18)]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? AttackMode { get; set; }
+
+        // A use's verb opt-out (M1-16c-2 lead's call 6): written only as true, so other lines are unchanged.
+        [JsonPropertyName("declineVerb"), JsonPropertyOrder(19)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? DeclineVerb { get; set; }
     }
 
     /// <summary>A burst's point.</summary>

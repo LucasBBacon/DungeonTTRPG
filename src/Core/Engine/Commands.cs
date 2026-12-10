@@ -30,10 +30,14 @@ public sealed record EndTurnCommand(UnitId Unit) : Command;
 /// <see cref="CommandError"/> (<see cref="AbilityModel.AbilityUse.CheckTarget"/>). <see cref="Mode"/> is the attack's mode
 /// (WA-4) and is read only by a weapon attack: any other ability refuses a mode with <see cref="CommandError.InvalidOption"/>,
 /// and an undefined value throws <see cref="ArgumentOutOfRangeException"/>. It is null for every other use, and the log
-/// writes it (<c>attackMode</c>) only when set.
+/// writes it (<c>attackMode</c>) only when set. <see cref="DeclineVerb"/> is the verb opt-out (M1-16c-2 lead's call 6;
+/// W 7.1): the weapon attack drops its optional verb (Push, Topple, Cleave). It is refused with
+/// <see cref="CommandError.InvalidOption"/> on any other ability, and on a weapon attack whose weapon has no optional
+/// verb (unarmed and improvised included); on an optional verb that is off for this attack it changes nothing. The log
+/// writes it (<c>declineVerb</c>) only when true.
 /// </summary>
 public sealed record UseAbilityCommand(
-    UnitId User, string AbilityId, AbilityModel.AbilityTarget Target, AttackMode? Mode = null) : Command;
+    UnitId User, string AbilityId, AbilityModel.AbilityTarget Target, AttackMode? Mode = null, bool DeclineVerb = false) : Command;
 
 /// <summary>
 /// Sets <see cref="Unit"/>'s policy for its reaction <see cref="AbilityId"/> to <see cref="Mode"/> (AB 7.3; M1-11 plan
