@@ -411,4 +411,337 @@ public class AskMeMoveTests
         Assert.Equal(DecisionKind.ShrineBoon, r.State.Pending!.Kind);
         Assert.Null(r.State.Moving);
     }
+
+    // --- M1-16d-2 Task 7: ask-me Receive, the Enter frame (lead's calls 1, 2, 9 and 28; Review Focus 2 and 8) ---
+    //
+    // Unless a row says otherwise: H (1, the hero, a pike, Strength 1: the pike is heavy) at (2,2), its Receive on the
+    // policy the row names; M (2, a tough foe, 60 HP) at (5,2) steps W to (4,2) on its turn, entering H's reach from
+    // distance 3. Every step is one the engine accepts (no corner cut), and no row is a distance-1 Receive.
+
+    private static readonly UnitId H = new(1);
+    private static readonly UnitId M = new(2);
+    private static readonly UnitId P3 = new(3);
+    private static readonly UnitId P5 = new(5);
+
+    private const string Receive = "verb.receive";
+    private const string Pike = "item.weapon.pike";
+    private const string MovedWatch = "test.watch_moved";
+    private const string MovedMark = "test.moved_mark";
+    private const string EndedWatch = "test.watch_ended";
+    private const string EndedMark = "test.ended_mark";
+
+    // The weapon fixtures' rules with the fixture OAs (always and ask me) and two watchers: a unitMoved one and a
+    // conditionEnded one, each marking its holder.
+    private static readonly RulesContext RR = RulesContext.Create(
+        ItemFixtures.Repository(
+            [
+                .. WeaponFixtures.EffectRecords(
+                    ContestKit.Def(MovedMark, "trait"),
+                    ContestKit.Def(EndedMark, "trait"),
+                    $$"""{"id": "{{MovedWatch}}", "kind": "trait", "triggers": [{"on": "unitMoved", "scope": "any", "do": [{"applyEffect": "{{MovedMark}}", "to": "holder"}]}]}""",
+                    $$"""{"id": "{{EndedWatch}}", "kind": "trait", "triggers": [{"on": "conditionEnded", "scope": "any", "do": [{"applyEffect": "{{EndedMark}}", "to": "holder"}]}]}"""),
+            ]),
+        pools: AbilityFixtures.PoolTable,
+        abilities: [AbilityFixtures.Opportunity(), AbilityFixtures.Opportunity(OaAsk, ReactionMode.AskMe)],
+        items: [.. ItemFixtures.All, WeaponFixtures.Wand]);
+
+    private static readonly GridMap Field =
+        GridMap.Parse(".........", ".........", ".........", ".........", ".........", ".........", ".........");
+
+    private static readonly MoveCommand West = new(M, Direction.W);
+
+    private static StepResult Go(GameState s, Command c)
+    {
+        var r = Engine.Apply(s, c, RR);
+        Assert.True(r.Ok, r.Error.ToString());
+        return r;
+    }
+
+    private static GameState Policy(GameState s, UnitId unit, ReactionMode mode) =>
+        Go(s, new SetReactionPolicyCommand(unit, Receive, mode)).State;
+
+    private static GameState Edit(GameState s, UnitId unit, Func<Unit, Unit> edit)
+    {
+        var u = s.FindUnit(unit)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(u), edit(u)) };
+    }
+
+    private static Unit Holding(Unit unit, params string[] abilities) =>
+        unit with { Abilities = [.. unit.Abilities.Concat(abilities).Order(StringComparer.Ordinal)] };
+
+    // H, M, then `extra`, on `map`; a fight on M's turn, H next, then the extras; H's Receive on `policy`.
+    private static GameState Pikes(ReactionMode policy, GridMap? map = null, ulong seed = 1, params Unit[] extra)
+    {
+        var s = GameState.Create(
+            map ?? Field, [WeaponFixtures.Hero(1, 2, 2, str: 1), WeaponFixtures.ToughFoe(2, 5, 2), .. extra], seed, hero: H);
+        s = WeaponFixtures.InFight(WeaponFixtures.Arm(RR, s, H, Pike), [M, H, .. extra.Select(u => u.Id)]);
+        return Policy(s, H, policy);
+    }
+
+    private static bool Received(IEnumerable<GameEvent> events, UnitId holder) =>
+        events.Contains(new ReactionTaken(holder, Receive));
+
+    private static int Count(IEnumerable<GameEvent> events, string mark) =>
+        events.Count(e => e is EffectApplied a && a.EffectId == mark);
+
+    // The save with the runs' differences set aside: the ask consumes a decision id, and H's policy is the runs' input.
+    private static string ReceiveOutcome(GameState s) =>
+        Snapshot.Save(Edit(s, H, u => u with { Reactions = [] }) with { NextDecisionId = 1 });
+
+    [Fact]
+    public void An_ask_me_Receive_suspends_after_the_step_before_any_d20()
+    {
+        var s = Pikes(ReactionMode.AskMe);
+        Assert.Equal(ReactionMode.AskMe, Reactions.Mode(RR, s, H, Receive));
+        var before = s.FindUnit(M)!.Budget;
+
+        var r = Go(s, West);
+
+        var moved = new UnitMoved(M, P(5, 2), P(4, 2));
+        var pending = r.State.Pending!;
+        Assert.Equal([moved, new DecisionRequested(pending)], r.Events.ToArray());
+        Assert.Equal((DecisionKind.Reaction, H, P(2, 2)), (pending.Kind, pending.Unit, pending.Source));
+        Assert.Equal([Resolution.Decline, Resolution.Take], pending.Options.ToArray());
+
+        var frame = r.State.Moving!;
+        Assert.Equal(
+            (M, Direction.W, false, H, Receive, MovePhase.Enter),
+            (frame.Mover, frame.Dir, frame.Drag, frame.Reactor, frame.Candidate, frame.Phase));
+        Assert.Equal([moved], frame.Held.ToArray());
+        Assert.Null(r.State.Resolution);
+
+        // The step is taken and spent; no d20 is drawn (the step itself draws nothing, so the counter right after the
+        // step is the counter before it), and H's reaction is unspent.
+        var mover = r.State.FindUnit(M)!;
+        Assert.Equal(P(4, 2), mover.Pos);
+        Assert.Equal(before.MovementUsed + 1, mover.Budget.MovementUsed);
+        Assert.Equal(Counter(s), Counter(r.State));
+        Assert.False(Used(r.State, H));
+    }
+
+    [Fact]
+    public void A_declined_Receive_equals_never_and_a_taken_one_equals_always()
+    {
+        ulong seed = WeaponFixtures.SeedWhere(x => Pikes(ReactionMode.Always, seed: x), x => Go(x, West), WeaponFixtures.PlainHit);
+        foreach (bool take in new[] { false, true })
+        {
+            var auto = Go(Pikes(take ? ReactionMode.Always : ReactionMode.Never, seed: seed), West);
+            Assert.Null(auto.State.Pending);
+            Assert.Equal(take, Received(auto.Events, H));
+
+            var asked = Go(Pikes(ReactionMode.AskMe, seed: seed), West);
+            Assert.Equal(MovePhase.Enter, asked.State.Moving!.Phase);
+            var answered = Go(asked.State, Answer(asked.State, take));
+
+            Assert.Equal(new DecisionResolved(asked.State.Pending!.Id, H, take ? Resolution.Take : Resolution.Decline), answered.Events[0]);
+            Assert.Equal(Texts(auto.Events), Texts([.. asked.Events, .. answered.Events]));
+            Assert.Equal(ReceiveOutcome(auto.State), ReceiveOutcome(answered.State));
+        }
+    }
+
+    // H (1) at (2,3) on `first`, P3 (3) at (6,3) on always, both pikes; M (2) steps S from (4,0) to (4,1), entering both
+    // reach-2 zones from distance 3.
+    private static GameState TwoPikes(ReactionMode first, GridMap map)
+    {
+        var s = GameState.Create(
+            map,
+            [WeaponFixtures.Hero(1, 2, 3, str: 1), WeaponFixtures.ToughFoe(2, 4, 0), WeaponFixtures.Hero(3, 6, 3, str: 1)],
+            1,
+            hero: H);
+        s = WeaponFixtures.InFight(WeaponFixtures.Arm(RR, WeaponFixtures.Arm(RR, s, H, Pike), P3, Pike), M, H, P3);
+        return Policy(s, H, first);
+    }
+
+    [Fact]
+    public void A_resumed_Receive_walks_later_receivers_then_the_shrine()
+    {
+        // M steps S onto the shrine at (4,1). H is asked; on either answer P3 Receives after it, then the shrine asks.
+        var shrine = GridMap.Parse(".........", "....*....", ".........", ".........", ".........", ".........", ".........");
+        var asked = Go(TwoPikes(ReactionMode.AskMe, shrine), new MoveCommand(M, Direction.S));
+        Assert.Equal([H, P3], Queries.Receivers(RR, asked.State, M, Direction.S, false).ToArray());
+        Assert.Equal((H, MovePhase.Enter), (asked.State.Moving!.Reactor, asked.State.Moving.Phase));
+        Assert.False(Used(asked.State, P3));
+        Assert.DoesNotContain(asked.Events, e => e is DecisionRequested { Decision.Kind: DecisionKind.ShrineBoon });
+
+        foreach (bool take in new[] { false, true })
+        {
+            var r = Go(asked.State, Answer(asked.State, take));
+
+            Assert.IsType<DecisionResolved>(r.Events[0]);
+            Assert.Equal(take, Received(r.Events, H));
+            int p3 = r.Events.IndexOf(new ReactionTaken(P3, Receive));
+            Assert.True(p3 > 0, Names(r));
+            if (take)
+            {
+                Assert.True(r.Events.IndexOf(new ReactionTaken(H, Receive)) < p3);
+            }
+
+            var requested = Assert.IsType<DecisionRequested>(r.Events[^1]);
+            Assert.Equal((DecisionKind.ShrineBoon, M, P(4, 1)), (requested.Decision.Kind, requested.Decision.Unit, requested.Decision.Source));
+            Assert.Equal(DecisionKind.ShrineBoon, r.State.Pending!.Kind);
+            Assert.Null(r.State.Moving);
+            Assert.DoesNotContain(r.Events, e => e is UnitMoved);
+            Assert.Equal(take, Used(r.State, H));
+            Assert.True(Used(r.State, P3));
+        }
+    }
+
+    [Fact]
+    public void A_resumed_enter_frame_asks_no_receiver_at_or_below_the_reactor()
+    {
+        // P1 (2,3) on never, P2 (4,3) on ask me, P3 (6,3) on always, all pikes; E4 (a tough foe) steps S from (4,0) to
+        // (4,1), entering all three reach-2 zones from distance 3. P1 Receives but does not fire, and P2 is asked.
+        var s = GameState.Create(
+            Field,
+            [
+                WeaponFixtures.Hero(1, 2, 3, str: 1), WeaponFixtures.Hero(2, 4, 3, str: 1), WeaponFixtures.Hero(3, 6, 3, str: 1),
+                WeaponFixtures.ToughFoe(4, 4, 0),
+            ],
+            1,
+            hero: P1);
+        s = WeaponFixtures.InFight(
+            WeaponFixtures.Arm(RR, WeaponFixtures.Arm(RR, WeaponFixtures.Arm(RR, s, P1, Pike), P2, Pike), P3, Pike), E4, P1, P2, P3);
+        s = Policy(Policy(s, P1, ReactionMode.Never), P2, ReactionMode.AskMe);
+
+        var asked = Go(s, new MoveCommand(E4, Direction.S)).State;
+        Assert.Equal([P1, P2, P3], Queries.Receivers(RR, asked, E4, Direction.S, false).ToArray());
+        Assert.Equal((P2, MovePhase.Enter), (asked.Moving!.Reactor, asked.Moving.Phase));
+        Assert.False(Used(asked, P1));
+
+        // P1's override hand-edited to always while the step is suspended: the resume still asks no receiver at or below P2.
+        var edited = Edit(asked, P1, u => u with { Reactions = [new ReactionSetting(Receive, ReactionMode.Always)] });
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(RR, edited, P1, Receive));
+        var r = Go(edited, Answer(edited, take: false));
+
+        Assert.Equal([P3], r.Events.OfType<ReactionTaken>().Select(e => e.Reactor).ToArray());
+        Assert.False(Used(r.State, P1));
+        Assert.False(Used(r.State, P2));
+        Assert.True(Used(r.State, P3));
+        Assert.DoesNotContain(r.Events, e => e is UnitMoved);
+    }
+
+    [Fact]
+    public void An_ask_me_OA_then_an_ask_me_Receive_in_one_step_dispatch_held_events_once()
+    {
+        // Review Focus 8 (carry b): P3 (3) at (6,1), Hidden, holds the always OA; P4 (4) at (6,2) the ask-me OA; P5 far off
+        // holds both watchers. M leaves both zones: P3 attacks (its Hidden ends, held), P4 is asked (a Leave frame); the
+        // answer takes the step, and H, on ask me, is asked about Receive (an Enter frame) holding the Hidden end and the
+        // step. The last answer dispatches each held event exactly once.
+        GameState Make(ulong seed)
+        {
+            var s = Pikes(
+                ReactionMode.AskMe,
+                seed: seed,
+                extra: [Holding(WeaponFixtures.Hero(3, 6, 1), Oa), Holding(WeaponFixtures.Hero(4, 6, 2), OaAsk), WeaponFixtures.Hero(5, 8, 6)]);
+            s = WeaponFixtures.Give(WeaponFixtures.Give(s, P5, MovedWatch), P5, EndedWatch);
+            return Conditions.Insert(RR, s, Catalogue.Hidden, P3, new EffectSource(P3), ConditionInsert.None).Next;
+        }
+
+        foreach (bool take in new[] { false, true })
+        {
+            var first = Go(Make(1), West);
+            var leave = first.State.Moving!;
+            Assert.Equal((P4, OaAsk, MovePhase.Leave), (leave.Reactor, leave.Candidate, leave.Phase));
+            var ended = Assert.Single(first.Events.OfType<ConditionEnded>(), e => e.Holder == P3 && e.ConditionId == Catalogue.Hidden);
+            Assert.Contains(ended, leave.Held);
+            Assert.DoesNotContain(first.Events, e => e is UnitMoved);
+
+            var second = Go(first.State, Answer(first.State, take));
+            var enter = second.State.Moving!;
+            Assert.Equal((H, Receive, MovePhase.Enter), (enter.Reactor, enter.Candidate, enter.Phase));
+            var moved = Assert.Single(second.Events.OfType<UnitMoved>());
+            Assert.Equal(new UnitMoved(M, P(5, 2), P(4, 2)), moved);
+            Assert.Equal(take, second.Events.Any(e => e is OpportunityAttacked { Reactor: var a } && a == P4));
+            Assert.Contains(ended, enter.Held);
+            Assert.Contains(moved, enter.Held);
+            Assert.True(enter.Held.IndexOf(ended) < enter.Held.IndexOf(moved));
+            Assert.IsType<DecisionRequested>(second.Events[^1]);
+
+            var third = Go(second.State, Answer(second.State, take));
+            Assert.Null(third.State.Moving);
+            Assert.Null(third.State.Pending);
+            Assert.Equal(take, Received(third.Events, H));
+            Assert.DoesNotContain(third.Events, e => e is UnitMoved or ConditionEnded);
+
+            // Each held event dispatched once, by the command that completed the step, and by no other.
+            GameEvent[] all = [.. first.Events, .. second.Events, .. third.Events];
+            Assert.Equal(1, Count(all, MovedMark));
+            Assert.Equal(1, Count(all, EndedMark));
+            Assert.Equal(1, Count(third.Events, MovedMark));
+            Assert.Equal(1, Count(third.Events, EndedMark));
+            Assert.Single(third.State.Effects, e => e.EffectId == MovedMark && e.Holder == P5);
+            Assert.Single(third.State.Effects, e => e.EffectId == EndedMark && e.Holder == P5);
+        }
+    }
+
+    [Fact]
+    public void A_resumed_enter_frame_never_steps_again()
+    {
+        // A plain step (cost 1) and a drag (cost 2): M grapples the party X (3) at (6,2) and drags it W, X following into
+        // (5,2). The resume spends no movement and moves nobody.
+        GameState Dragging()
+        {
+            var s = Pikes(ReactionMode.AskMe, extra: [WeaponFixtures.Hero(3, 6, 2)]);
+            var (_, grappled, outcome, _) = Conditions.Run(
+                RR, s, new ConditionApplication(Catalogue.Grappled, P3, new EffectSource(M), ConditionEntry.SkillAction));
+            Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+            return grappled;
+        }
+
+        var cases = new (GameState Scene, MoveCommand Move, int Cost)[]
+        {
+            (Pikes(ReactionMode.AskMe), West, 1),
+            (Dragging(), new MoveCommand(M, Direction.W, Drag: true), 2),
+        };
+        foreach (var (s, move, cost) in cases)
+        {
+            foreach (bool take in new[] { false, true })
+            {
+                var before = s.FindUnit(M)!.Budget;
+                var asked = Go(s, move);
+                Assert.Equal((MovePhase.Enter, move.Drag), (asked.State.Moving!.Phase, asked.State.Moving.Drag));
+                var r = Go(asked.State, Answer(asked.State, take));
+
+                Assert.Single([.. asked.Events, .. r.Events], e => e is UnitMoved { Unit: var u } && u == M);
+                Assert.DoesNotContain(r.Events, e => e is UnitMoved or ForcedMoved);
+                Assert.Equal(take, Received(r.Events, H));
+                var after = r.State.FindUnit(M)!;
+                Assert.Equal(P(4, 2), after.Pos);
+                Assert.Equal(before.MovementUsed + cost, after.Budget.MovementUsed);
+                Assert.Equal(before.SquaresMoved + 1, after.Budget.SquaresMoved);
+                Assert.Equal(asked.State.FindUnit(M)!.Budget.MovementUsed, after.Budget.MovementUsed);
+                if (move.Drag)
+                {
+                    Assert.Equal(P(5, 2), r.State.FindUnit(P3)!.Pos);
+                }
+
+                Assert.Null(r.State.Moving);
+                Assert.Null(r.State.Pending);
+            }
+        }
+    }
+
+    [Fact]
+    public void An_ask_me_Receive_on_a_shrine_defers_the_shrine_to_the_answer()
+    {
+        // Review Focus 8 (carry c): M steps onto the shrine at (4,2), entering H's reach.
+        var shrine = GridMap.Parse(".........", ".........", "....*....", ".........", ".........", ".........", ".........");
+        var asked = Go(Pikes(ReactionMode.AskMe, shrine), West);
+
+        Assert.Equal(DecisionKind.Reaction, asked.State.Pending!.Kind);
+        Assert.Equal(MovePhase.Enter, asked.State.Moving!.Phase);
+        Assert.Single(asked.Events.OfType<DecisionRequested>());
+        Assert.DoesNotContain(asked.Events, e => e is DecisionRequested { Decision.Kind: DecisionKind.ShrineBoon });
+
+        foreach (bool take in new[] { false, true })
+        {
+            var r = Go(asked.State, Answer(asked.State, take));
+
+            Assert.Equal(take, Received(r.Events, H));
+            var requested = Assert.IsType<DecisionRequested>(r.Events[^1]);
+            Assert.Equal((DecisionKind.ShrineBoon, M, P(4, 2)), (requested.Decision.Kind, requested.Decision.Unit, requested.Decision.Source));
+            Assert.Equal(DecisionKind.ShrineBoon, r.State.Pending!.Kind);
+            Assert.Null(r.State.Moving);
+        }
+    }
 }

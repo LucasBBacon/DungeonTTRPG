@@ -813,8 +813,9 @@ public static class Engine
     /// unit killed), the command ends there, accepted, with no further <see cref="UnitMoved"/>, no movement spent, no
     /// enter walk and no shrine check. Otherwise, on the state after the attacks, the step itself (<see cref="Moved"/>),
     /// then the enter walk (<see cref="ReceiveWalk"/>: each unit in <see cref="Queries.Receivers"/> may Receive the mover
-    /// on the square it entered), then the shrine check (<see cref="ShrineAfter"/>), which a Receive that kills or
-    /// displaces the mover or ends the run skips. So on one step every opportunity attack comes before every Receive.
+    /// on the square it entered; a party receiver on "ask me" suspends the command after the step, and the answer takes
+    /// the walk up again, <see cref="ResolveMoveReceive"/>), then the shrine check (<see cref="ShrineAfter"/>), which a
+    /// Receive that kills or displaces the mover or ends the run skips. So on one step every opportunity attack comes before every Receive.
     /// Triggers dispatch once, after the step (<see cref="Apply(GameState, Command, RulesContext)"/>), attacks included.
     /// Out of combat a move is a tick (<see cref="ApplyTick"/>), which neither provokes nor is Received.
     /// </summary>
@@ -841,7 +842,8 @@ public static class Engine
     // no enter walk and no shrine check (M1-16d-1 lead's call 8; W 8 :1034). So Moved's throw is never reached from here.
     // The step is the last three of a combat step's four stages: the step itself (Moved), then the enter walk
     // (ReceiveWalk, over Queries.Receivers read on the state after the step), then the shrine check (ShrineAfter) on the
-    // square entered, which the enter walk's end (the mover killed or displaced, the run ended) skips.
+    // square entered, which the enter walk's end (the mover killed or displaced, the run ended) skips, and which waits
+    // behind an Enter frame the walk suspends on (an "ask me" Receive): ResolveMoveReceive runs it after the answer.
     private static StepResult Walked(
         RulesContext rules, GameState s, MoveCommand move, GridPos start, ImmutableArray<GameEvent>.Builder events)
     {
@@ -866,11 +868,15 @@ public static class Engine
     /// <see cref="Threat.Receives"/> no longer holds on the current state for the step from <paramref name="start"/> (the
     /// dragged unit recomputed; its reaction spent, its weapon gone, its HP 0), is skipped. Otherwise its policy for
     /// <c>verb.receive</c> (<see cref="Reactions.Mode"/>, lead's call 9, the OA rule): <c>always</c> fires through
-    /// <see cref="Resolution.Receive"/>, its events added to <paramref name="events"/>; a party <c>askMe</c> is skipped
-    /// here (M1-16d-2 Task 7 makes it suspend an Enter frame); every other mode (<c>never</c>, a non-party <c>askMe</c>,
-    /// a hand-made <c>ifItChangesOutcome</c> or <c>whilePoolAtLeastHalf</c>) is skipped, drawing and spending nothing.
-    /// A Receive never leaves a resolution frame: if one is left, this throws <see cref="InvalidOperationException"/>
-    /// (lead's call 30). Returns the state after the walk.
+    /// <see cref="Resolution.Receive"/>, its events added to <paramref name="events"/>; <c>askMe</c> on a party holder
+    /// suspends the step after it, before any d20: a <see cref="DecisionKind.Reaction"/> decision for the holder (options
+    /// <c>[0 = decline, 1 = take]</c>, source its square), <see cref="DecisionRequested"/> added to
+    /// <paramref name="events"/>, and a <see cref="MovePhase.Enter"/> <see cref="MoveFrame"/> asking about
+    /// <c>verb.receive</c> with an empty held list in <see cref="GameState.Moving"/>, and the walk returns at once (the
+    /// answer takes it up again, <see cref="ResolveMoveReceive"/>); every other mode (<c>never</c>, <c>askMe</c> on a
+    /// non-party holder, a hand-made <c>ifItChangesOutcome</c> or <c>whilePoolAtLeastHalf</c>) is skipped, drawing and
+    /// spending nothing. A Receive never leaves a resolution frame: if one is left, this throws
+    /// <see cref="InvalidOperationException"/> (lead's call 30). Returns the state after the walk.
     /// </summary>
     internal static GameState ReceiveWalk(
         RulesContext rules, GameState s, MoveCommand move, GridPos start, ImmutableArray<UnitId> receivers,
@@ -885,22 +891,42 @@ public static class Engine
             }
 
             UnitId? dragged = move.Drag ? ForcedMovement.Dragged(s, move.Unit)?.Id : null;
-            if (s.FindUnit(id) is not { } holder || !Threat.Receives(rules, s, mover, holder, start, dragged)
-                || Reactions.Mode(rules, s, holder.Id, VerbIds.Receive) != ReactionMode.Always)
+            if (s.FindUnit(id) is not { } holder || !Threat.Receives(rules, s, mover, holder, start, dragged))
             {
                 continue;
             }
 
-            var (received, next) = Resolution.Receive(rules, s, holder.Id, move.Unit);
-            events.AddRange(received);
-            s = next;
-            if (s.Resolution is not null)
+            var mode = Reactions.Mode(rules, s, holder.Id, VerbIds.Receive);
+            if (holder.Faction == Faction.Party && mode == ReactionMode.AskMe)
             {
-                throw new InvalidOperationException($"Unit {holder.Id.Value}'s Receive left a resolution frame.");
+                return SuspendMove(
+                    s, new MoveFrame(move.Unit, move.Dir, move.Drag, holder.Id, VerbIds.Receive, [], MovePhase.Enter), events);
             }
+
+            if (mode != ReactionMode.Always)
+            {
+                continue;
+            }
+
+            s = Received(rules, s, holder.Id, move.Unit, events);
         }
 
         return s;
+    }
+
+    // One Receive of the enter stage (lead's call 30): its events added to `events`; a Receive never leaves a resolution
+    // frame, so one left throws.
+    private static GameState Received(
+        RulesContext rules, GameState s, UnitId holder, UnitId mover, ImmutableArray<GameEvent>.Builder events)
+    {
+        var (received, next) = Resolution.Receive(rules, s, holder, mover);
+        events.AddRange(received);
+        if (next.Resolution is not null)
+        {
+            throw new InvalidOperationException($"Unit {holder.Value}'s Receive left a resolution frame.");
+        }
+
+        return next;
     }
 
     // Whether the step that began on `start` can still be taken (M1-16d-1 lead's call 8): the mover is in the state, still
@@ -1006,8 +1032,9 @@ public static class Engine
         }
     }
 
-    // The step held on an "ask me" opportunity attack (M1-14b plan call 7): the frame, and a reaction decision for the
-    // reactor, asked from its square.
+    // The step held on an "ask me" reaction: an opportunity attack before the step (a Leave frame, M1-14b plan call 7) or
+    // a Receive after it (an Enter frame, M1-16d-2 lead's call 9): the frame, and a reaction decision for the reactor,
+    // asked from its square.
     private static GameState SuspendMove(GameState s, MoveFrame frame, ImmutableArray<GameEvent>.Builder events)
     {
         var reactor = s.FindUnit(frame.Reactor)!;
@@ -1519,7 +1546,8 @@ public static class Engine
     /// suspended use continues (<see cref="Resolution.Continue"/>): take fires the reaction, decline walks on to the next
     /// candidate, which may ask again. Nothing is drawn before the window closes and no tick passes; the caller then
     /// dispatches the events and runs the settle loop, which starts round 1 for a suspended opener. A suspended step
-    /// (<see cref="GameState.Moving"/>) is taken up by <see cref="ResolveMoveReaction"/> instead (M1-14b plan call 7).
+    /// (<see cref="GameState.Moving"/>) is taken up by <see cref="ResolveMoveReaction"/> instead (M1-14b plan call 7), in
+    /// either phase (M1-16d-2).
     /// </summary>
     private static StepResult ResolveReaction(GameState state, PendingDecision pending, int optionIndex, RulesContext rules)
     {
@@ -1554,8 +1582,12 @@ public static class Engine
     }
 
     /// <summary>
-    /// Answers an "ask me" opportunity attack (M1-14b plan call 7): <see cref="DecisionResolved"/> with the chosen option,
-    /// the decision and the frame cleared, then the walk of the suspended step goes on. Take resolves the asked attack
+    /// Answers an "ask me" reaction on a suspended step (<see cref="GameState.Moving"/>). An <see cref="MovePhase.Enter"/>
+    /// frame (a Receive after the step, M1-16d-2) is answered by <see cref="ResolveMoveReceive"/>, which never steps; this
+    /// is checked first, so a frame saved and loaded in that phase never reaches the rest. The rest answers a
+    /// <see cref="MovePhase.Leave"/> frame, an "ask me" opportunity attack (M1-14b plan call 7):
+    /// <see cref="DecisionResolved"/> with the chosen option, the decision and the frame cleared, then the walk of the
+    /// suspended step goes on. Take resolves the asked attack
     /// (<see cref="Resolution.Opportunity"/>) and walks on to the provokers after the reactor; decline walks on to the
     /// reactor's candidates after the asked one in ordinal order, then the provokers after it (<see cref="Provoke"/>). The
     /// provokers after the reactor are recomputed (<see cref="Queries.Provokers"/>) on the resumed state and filtered to
@@ -1564,11 +1596,11 @@ public static class Engine
     /// step's start square is the mover's square before the answer, and both the walk and <see cref="Walked"/> read it:
     /// an attack that displaces the mover or leaves the step illegal ends the segment (lead's call 8). The walk may ask
     /// again (a new decision and frame, <see cref="DecisionRequested"/> last); when it finishes, the step is taken as in
-    /// <see cref="ApplyMove"/> (<see cref="Walked"/>), its shrine check included. The caller then dispatches the held events
-    /// and this command's, and runs the settle loop.
+    /// <see cref="ApplyMove"/> (<see cref="Walked"/>), its enter walk (which may ask again, an Enter frame) and shrine check
+    /// included. The caller then dispatches the held events and this command's, and runs the settle loop.
     /// <para>
-    /// The frame's rules-dependent part is checked here, as <see cref="Resolution.Continue"/> checks its own, and a mismatch
-    /// throws <see cref="InvalidOperationException"/>: the candidate is a <see cref="ReactionTrigger.LeaveZone"/> reaction;
+    /// The Leave frame's rules-dependent part is checked here, as <see cref="Resolution.Continue"/> checks its own, and a
+    /// mismatch throws <see cref="InvalidOperationException"/>: the candidate is a <see cref="ReactionTrigger.LeaveZone"/> reaction;
     /// the mover and the reactor are in the state; on the cleared state the reactor still provokes on the step
     /// (<see cref="Threat.Provokes"/>, M1-16d-1 lead's call 1: faction, the drag exclusion, HP, the zone, the mover's
     /// exemption and a legal record); and the step still passes <see cref="CheckMove"/>.
@@ -1577,6 +1609,11 @@ public static class Engine
     private static StepResult ResolveMoveReaction(
         GameState state, MoveFrame frame, PendingDecision pending, int option, RulesContext rules)
     {
+        if (frame.Phase == MovePhase.Enter)
+        {
+            return ResolveMoveReceive(state, frame, pending, option, rules);
+        }
+
         if (rules.FindAbility(frame.Candidate) is not { Reaction.Trigger: ReactionTrigger.LeaveZone })
         {
             throw new InvalidOperationException($"The asked candidate \"{frame.Candidate}\" is not a leaveZone reaction.");
@@ -1633,6 +1670,91 @@ public static class Engine
         }
 
         return Walked(rules, s, move, start, events);
+    }
+
+    /// <summary>
+    /// Answers an "ask me" Receive (M1-16d-2 lead's calls 2, 9 and 28; W 8 "Receive on entry"): the
+    /// <see cref="MovePhase.Enter"/> half of <see cref="ResolveMoveReaction"/>. The step has been taken and its movement
+    /// spent, so this never steps again: it calls neither <see cref="Moved"/>, <see cref="Step"/> nor
+    /// <see cref="CheckMove"/>. <see cref="DecisionResolved"/> with the chosen option, the decision and the frame cleared;
+    /// take resolves the asked Receive (<see cref="Resolution.Receive"/>), decline spends nothing. Then the enter walk goes
+    /// on (<see cref="ReceiveWalk"/>) over the receivers after the reactor: <see cref="Queries.Receivers"/> recomputed on
+    /// the cleared state and filtered to ids above the reactor's (re-verified, not stored, lead's call 2), each re-checked
+    /// when its turn comes; the walk may ask again (a new decision and Enter frame, <see cref="DecisionRequested"/> last).
+    /// Last, the shrine check on the square entered (<see cref="ShrineAfter"/>), which a frame still pending, the mover's
+    /// death or displacement, or the run's end skips. The caller then dispatches the held events and this command's, and
+    /// runs the settle loop.
+    /// <para>
+    /// The frame is re-checked first, and a mismatch throws <see cref="InvalidOperationException"/>, in this order:
+    /// <c>verb.receive</c> is a built reaction verb; the mover and the reactor are in the state; the step's start, rebuilt
+    /// as <c>start = mover.Pos.Step(frame.Dir.Opposite())</c>, is on the map and walkable (checked before anything reads
+    /// it); with <see cref="MoveFrame.Drag"/>, the mover drags a unit (<see cref="ForcedMovement.Dragged"/>) and it stands
+    /// on <c>start</c> (it followed into it); and on the cleared state the reactor still Receives the step from
+    /// <c>start</c> (<see cref="Threat.Receives"/>: faction, the drag exclusion, HP, entered from outside the zone, the
+    /// mover's exemption judged at <c>start</c>, and the offer).
+    /// </para>
+    /// </summary>
+    private static StepResult ResolveMoveReceive(
+        GameState state, MoveFrame frame, PendingDecision pending, int option, RulesContext rules)
+    {
+        if (rules.FindVerb(VerbIds.Receive) is not { IsReaction: true } verb || Waves.IsInert(verb.Wave))
+        {
+            throw new InvalidOperationException($"\"{VerbIds.Receive}\" is not a built reaction verb.");
+        }
+
+        var mover = state.FindUnit(frame.Mover)
+            ?? throw new InvalidOperationException($"The suspended step's mover {frame.Mover.Value} is not in the state.");
+        var reactor = state.FindUnit(frame.Reactor)
+            ?? throw new InvalidOperationException($"The asked reactor {frame.Reactor.Value} is not in the state.");
+
+        var entered = mover.Pos;
+        var start = entered.Step(frame.Dir.Opposite());
+        if (!state.Map.IsWalkable(start))
+        {
+            throw new InvalidOperationException(
+                $"The suspended step's start ({start.X}, {start.Y}) is off the map or not walkable.");
+        }
+
+        var s = state with { Pending = null, Moving = null };
+        UnitId? dragged = null;
+        if (frame.Drag)
+        {
+            var held = ForcedMovement.Dragged(s, mover.Id);
+            if (held is null || held.Pos != start)
+            {
+                throw new InvalidOperationException(
+                    $"The suspended drag of mover {mover.Id.Value} holds no unit on its start ({start.X}, {start.Y}).");
+            }
+
+            dragged = held.Id;
+        }
+
+        if (!Threat.Receives(rules, s, mover, reactor, start, dragged))
+        {
+            throw new InvalidOperationException(
+                $"Reactor {reactor.Id.Value} does not Receive the suspended step of mover {mover.Id.Value}.");
+        }
+
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        events.Add(new DecisionResolved(pending.Id, pending.Unit, option));
+
+        var later = ImmutableArray.CreateBuilder<UnitId>();
+        foreach (var id in Queries.Receivers(rules, s, mover.Id, frame.Dir, frame.Drag))
+        {
+            if (id.Value > reactor.Id.Value)
+            {
+                later.Add(id);
+            }
+        }
+
+        if (option == Resolution.Take)
+        {
+            s = Received(rules, s, reactor.Id, mover.Id, events);
+        }
+
+        s = ReceiveWalk(rules, s, new MoveCommand(mover.Id, frame.Dir, frame.Drag), start, later.ToImmutable(), events);
+        s = ShrineAfter(s, mover.Id, entered, events);
+        return new StepResult(s, events.ToImmutable(), CommandError.None);
     }
 
     /// <summary>The unit takes the chosen boon and the shrine it stood on becomes plain floor.</summary>

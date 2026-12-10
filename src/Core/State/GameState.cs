@@ -807,9 +807,15 @@ public sealed record GameState(
     }
 
     /// <summary>
-    /// The structure of a suspended step (M1-14b plan call 7), the part of the check that needs no rules (the rest is
-    /// checked when the decision is answered: the candidate is a leaveZone reaction, the reactor's zone holds the mover's
-    /// square and not the step's, and the mover is not exempt): a <see cref="DecisionKind.Reaction"/> decision is pending;
+    /// The structure of a suspended step (M1-14b plan call 7; M1-16d-2 lead's calls 1 and 28), in either phase, the part of
+    /// the check that needs no rules. The rest is checked when the decision is answered (<c>Engine.ResolveMoveReaction</c>).
+    /// A <see cref="MovePhase.Leave"/> frame (an opportunity attack, before the step): the candidate is a leaveZone
+    /// reaction, the reactor still provokes (its zone holds the mover's square and not the step's, the mover not exempt),
+    /// and the step still passes the move check. An <see cref="MovePhase.Enter"/> frame (a Receive, after the step):
+    /// <c>verb.receive</c> is a built reaction verb, the step's start rebuilt from the mover's square and the direction is
+    /// on the map and walkable and, for a drag, holds the dragged unit, and the reactor still Receives the step (its zone
+    /// holds the mover's square and not the start, the mover not exempt judged at the start, the Receive offered). Here:
+    /// a <see cref="DecisionKind.Reaction"/> decision is pending;
     /// the frame needs combat past the before-round-1 marker; its direction and phase are defined; its mover is in the
     /// state and holds the turn (the current, not vacated, slot); its reactor is a party unit in the state (AB 7.3: only the
     /// party is asked), not of the mover's faction, its reaction unused; its candidate is a content id, <c>verb.receive</c>
