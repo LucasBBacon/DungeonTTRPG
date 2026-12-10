@@ -21,8 +21,7 @@ public static partial class Queries
     /// (per holder, M1-16d-1) but not the square the step reaches. With <paramref name="drag"/> set, the unit the mover drags
     /// (<see cref="ForcedMovement.Dragged"/>) is left out (owner Q1). Empty when the mover is exempt: it holds Hidden, its
     /// budget is <see cref="TurnBudget.Disengaged"/>, or <see cref="CoreConditions.FearExempt(RulesContext, GameState, UnitId)"/>
-    /// holds (O4); and when the
-    /// mover is not in the state.
+    /// holds (O4); and when the mover is not in the state.
     /// <para>
     /// The query does not check that the step is legal, reads no reaction policy, draws nothing and ignores party
     /// knowledge: it is the rules-true provoker set. A player-facing preview must filter it (DH 17.6).

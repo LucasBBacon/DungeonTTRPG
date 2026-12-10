@@ -120,8 +120,10 @@ public class ReceiversTests
     [Fact]
     public void Entering_at_1_past_a_wall_corner_receives_with_the_haft()
     {
-        // H at (2,2), a wall at (3,2): (4,2) is at distance 2 straight behind it, unseen. M stepped NW from (4,2) to (3,1),
-        // adjacent to H: the only way into distance 1 from outside the zone is round a corner.
+        // A query-level pin on a state Engine.CheckStep never produces: H at (2,2), a wall at (3,2); (4,2) is at distance 2
+        // straight behind it, unseen, and M "stepped" NW from (4,2) to (3,1), adjacent to H. That step cuts the wall's
+        // corner, so the engine refuses it; no legal M1 own step enters distance 1 from outside a pike's zone, so a haft
+        // Receive at 1 is unreachable in play. The haft branch matches the OA pick and is pinned here at the query.
         var map = GridMap.Parse(".......", ".......", "...#...", ".......", ".......");
         var s = Scene(map, [PikeHero(1, 2, 2), Mover(3, 1)], H);
         Assert.False(Sight.CanSee(map, P(2, 2), P(4, 2)));

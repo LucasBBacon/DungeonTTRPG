@@ -110,7 +110,9 @@ public class ReceiveRingTests
     public void The_ring_is_where_an_entering_hostile_is_received()
     {
         // The open map, and a wall-corner map: a wall next to H at (5,4) hides (6,4), whose neighbours (5,3) and (5,5) are
-        // ring squares at distance 1, Received with the haft.
+        // ring squares at distance 1, Received with the haft. Those distance-1 cases are query-level pins on states
+        // Engine.CheckStep never produces: the step from (6,4) cuts the wall's corner, and no legal M1 own step enters
+        // distance 1 from outside a pike's zone.
         Assert.Equal(0, Property(OpenMap()));
         Assert.True(Property(Walled(new GridPos(5, 4))) >= 1);
     }
