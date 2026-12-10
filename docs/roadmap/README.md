@@ -1192,6 +1192,12 @@ Versions and evidence:
     `AbilityShapeTests.A_self_use_round_trips_through_the_command_log_and_a_frame` (its three Replace-then-Throws now
     guarded by `Assert.Contains`) and `HiddenTests.Harmful_round_trips_and_reaches_the_digest`.
 
+Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md): M1-16c (the off-hand trigger's own
+record of an Attack-action attack), M1-16d (`Resolution.Opportunity` through `WeaponAttack`), M1-16e (`CheckOnHit` rules
+3 and 7 for Thunderous; plan call 18; the paid-before-damage order), M1-19 (plan calls 6 and 12), M1-20 (`CheckOnHit`
+rule 6 for Hew; plan call 18; the paid-before-damage order), M1-22 (the natural attack's type and reach source; throw,
+Loading and the haft strike on profiles; the monster at-will cost; the profile seam), M1-23 (a foe's step-7 choice).
+
 ### M1-16c-1 notes for owners
 
 M1-16c-1 ([plan](../superpowers/plans/2026-12-09-m1-16c-1-verb-groundwork.md)) is the verb groundwork: verb data, the
@@ -1243,11 +1249,10 @@ Versions and evidence:
 - `Unit.LastUsed` keys are `TurnKeys.All`: `exploit`, `verb.graze` and `verb.skewer`.
 - Box 3 for Graze and Skewer is in `WeaponPreviewTests`.
 
-Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md): M1-16c (the off-hand trigger's own
-record of an Attack-action attack), M1-16d (`Resolution.Opportunity` through `WeaponAttack`), M1-16e (`CheckOnHit` rules
-3 and 7 for Thunderous; plan call 18; the paid-before-damage order), M1-19 (plan calls 6 and 12), M1-20 (`CheckOnHit`
-rule 6 for Hew; plan call 18; the paid-before-damage order), M1-22 (the natural attack's type and reach source; throw,
-Loading and the haft strike on profiles; the monster at-will cost; the profile seam), M1-23 (a foe's step-7 choice).
+Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md): M1-16c-2 (test 18's Skewer-after-push
+half), M1-16d (Graze, Skewer and Exploit on opportunity attacks; `VerbOf`'s reaction input), M1-17 (Pry against the shield
+bonus and Interpose), M1-22 (verbs on `natural.*` and profile attacks), M1-35 (the boss-group guard in
+`Skewer.SecondaryEligible`), M2 (room terrain and riders for Skewer).
 
 ## All steps in order
 

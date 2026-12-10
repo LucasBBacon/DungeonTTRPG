@@ -1049,7 +1049,7 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   M1-35. The provisional fields `modes`, `strengthOnly`, `oncePer` and
   `effectKinds` are read or settled in 16c-1; `ownTurnOnly`,
   `previewHint`, `verbSourcedMove` and `optional` stay for 16c-2.
-  **Open for M1-16c-2:** the items below, except the built ones.)
+  **Open for M1-16c-2:** the items below, each marked where 16c-1 built part of it.)
   - the verb pipeline steps 9 and 10, and step 12's Cleave (steps 6 and
     12's Skewer are built in 16c-1);
   - the opt-out input for Push, Topple and Cleave (ruling 7);
@@ -1061,17 +1061,16 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     action;
   - the hand swap and its ITEMS 18.1 row (cross-spec B10);
   - the Cleave anchor (critique C6);
-  - Graze's damage path (critique C5);
-  - Skewer test 19, and Skewer's SK-2 next-square rule (synth §4);
+  - (Graze's damage path, critique C5, and Skewer test 19 with SK-2 are built in 16c-1.)
   - Shove's Prone does not share Topple's count (N2, synth §4);
-  - the secondary-target F1 / boss-group guard (B11, synth §4);
+  - (the secondary-target seam, B11, is built in 16c-1; its guard is carried to M1-35;)
   - Topple's Prone as the first verb Prone source (`act.shove_prone`
     already applies Prone), and the verb-moved mark (the M1-13a and M1-13b carries above);
   - the opener and `turnId` (Q8): the raise at combat declaration is
     M1-16b's (M1-16b lead's call 5); Aim and Lunge on the opener stay
     here (critique D1), and so does Nick on an opener (M1-16b lead's
     call 15);
-  - the effect kinds of open questions ruling 3 (W 20.1);
+  - (the effect kinds of open questions ruling 3, W 20.1, are built in 16c-1;)
   - whether an `attack`-cost use (Shove, grapple) counts as an
     Attack-action attack for the off-hand trigger, moved here from
     M1-16b (M1-16b ruling 5): read W 11.3's "at least one Attack-action
@@ -1093,17 +1092,19 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     `A_hit_does_not_graze`, `A_minion_takes_no_Graze`,
     `A_ward_that_turns_a_hit_into_a_miss_denies_Graze`,
     `A_suspended_and_resumed_miss_grazes_as_an_unsuspended_one`);
-  - test 19 (Skewer's line): `SkewerLineTests` (`From_offset_origin`,
+  - test 19 (Skewer's line): `SkewerLineTests` (`Next_square_follows_the_line`
+    (8 directions, octants, knight's offsets), `From_offset_origin`,
     `Same_square_throws`, `Secondary_eligible_reads_the_order`) and
     `SkewerTests` (`A_natural_20_hits_the_second_beyond_its_AC_without_a_crit`,
     `A_knights_offset_past_a_wall_corner_stops_the_line`,
-    `A_killing_hit_skewers_from_the_square_the_primary_died_on`,
-    `A_miss_does_not_skewer`);
+    `A_miss_does_not_skewer`, `The_line_stops_without_a_key` (empty,
+    wall, edge, ally, Hidden, non-participant));
   - the 16c-1 halves of tests 5 and 18 (bounds and order): `SkewerTests`
     (`A_second_Skewer_in_the_same_turn_does_nothing`,
     `The_next_own_turn_skewers_again`,
     `An_opener_Skewer_does_not_block_the_first_turn_Skewer`,
-    `Skewers_VerbFired_comes_before_ExploitApplied`) and `GrazeTests`
+    `Skewers_VerbFired_comes_before_ExploitApplied`,
+    `A_killing_hit_skewers_from_the_square_the_primary_died_on`) and `GrazeTests`
     (`An_opener_Graze_does_not_block_the_first_turn_Graze`);
   - the verb-on query: `VerbAvailabilityTests.The_verb_is_on_or_off`; the
     records and keys: `VerbRecordTests`
@@ -1111,6 +1112,7 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     (`A_verb_key_round_trips_and_reaches_the_digest`);
   - box 3 for Graze and Skewer: `WeaponPreviewTests`
     (`Weapon_preview_odds_are_exact`, `Graze_preview_is_exact`,
+    `Skewer_preview_is_exact`, `A_stopped_Skewer_line_previews_no_line`,
     `The_property_covers_every_kind`).
 - **M1-16c-2:**
   - W 21.2 test 18's Skewer-after-push half: a fixture push of 1 plus a
