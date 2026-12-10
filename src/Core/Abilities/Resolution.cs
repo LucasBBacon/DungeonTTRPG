@@ -794,7 +794,7 @@ internal static class Resolution
             events.Add(new ReactionTaken(target, fired));
         }
 
-        return Struck(rules, after, use, index, plan, setup, roll, events);
+        return Struck(rules, after, use, index, plan, plan.Setup, setup, roll, events);
     }
 
     // M1-16b-2 Task 15 (plan calls 17 and 21; Review Focus 1): the window of a suspended weapon attack closed on
@@ -805,7 +805,7 @@ internal static class Resolution
     private static GameState DecideWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup,
         ImmutableArray<GameEvent>.Builder events) =>
-        Struck(rules, s, use, frame.Index, Replan(rules, s, use, target, frame), setup, frame.Roll, events);
+        Struck(rules, s, use, frame.Index, Replan(rules, s, use, target, frame), frame.Setup, setup, frame.Roll, events);
 
     // The plan of a suspended weapon attack built again on `s` (Continue and ContinueOnHit), pinned to the frame's roll
     // ability; it must use the frame's weapon instance, roll mode and roll ability, or InvalidOperationException.
@@ -827,20 +827,21 @@ internal static class Resolution
         return plan;
     }
 
-    // A weapon attack's outcome (W 7.5 steps 5 to 7): the roll against the setup the window left, AttackRolled, and on a
-    // hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for the
-    // user, its frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up);
-    // otherwise LandWeapon.
+    // A weapon attack's outcome (W 7.5 steps 5 to 7): the roll against the setup the window left, AttackRolled; on a miss
+    // Graze (step 6, Grazed) and the stop; on a hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends
+    // the attack on an OnHit decision for the user, its frame holding no window, the post-window setup and the roll that
+    // hit (ContinueOnHit takes it up); otherwise LandWeapon. `preWindow` is the setup before the reaction window (the
+    // plan's, or the suspended frame's), which Graze's reaction test reads (W 7.6).
     private static GameState Struck(
-        RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup setup, D20Roll roll,
-        ImmutableArray<GameEvent>.Builder events)
+        RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup preWindow, ContestSetup setup,
+        D20Roll roll, ImmutableArray<GameEvent>.Builder events)
     {
         var target = use.Locked[index];
         var result = Contests.ResolveAttack(setup, roll);
         events.Add(new AttackRolled(use.User, target, result));
         if (!result.Hit)
         {
-            return s;
+            return Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
         }
 
         if (NextOnHit(rules, s, use.User, after: null) is { } candidate)
@@ -875,6 +876,62 @@ internal static class Resolution
         if (plan.ExploitDice > 0 && s.Ended is null)
         {
             events.Add(new ExploitApplied(use.User, plan.ExploitDice, plan.Source.Die.Sides, false));
+        }
+
+        return s;
+    }
+
+    /// <summary>
+    /// Graze's flat (W 7.1; W 7.5 step 6; M1-16c-1) when it can fire on a miss of <paramref name="plan"/>'s attack by
+    /// <paramref name="user"/> on <paramref name="target"/> on the <paramref name="paid"/> state, else null. It can when
+    /// the plan's verb is <see cref="MonsterWeapons.GrazeVerb"/> (on: W 7.2 rule 5), the roll ability is Strength (its
+    /// <c>strengthOnly</c>), the user's Strength with its conditions is above 0 (the flat), the target is present and not
+    /// a minion, and Graze is not yet used this turn (<see cref="TurnKeys.Graze"/>). The reaction test (W 7.6) is the
+    /// caller's: the preview models no window. The preview and resolution both read it.
+    /// </summary>
+    internal static int? GrazeFlat(RulesContext rules, GameState paid, AttackPlan plan, UnitId user, UnitId target)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(paid);
+        ArgumentNullException.ThrowIfNull(plan);
+        if (plan.Verb is not { } verb || !string.Equals(verb.Id, MonsterWeapons.GrazeVerb, StringComparison.Ordinal)
+            || (verb.StrengthOnly && plan.Spec.Ability != Ability.Strength))
+        {
+            return null;
+        }
+
+        int strength = checked((int)Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
+        if (strength <= 0 || paid.FindUnit(target) is not { } unit || unit.Rank == UnitRank.Minion
+            || WeaponAttack.Spent(paid, user, TurnKeys.Graze))
+        {
+            return null;
+        }
+
+        return strength;
+    }
+
+    // W 7.5 step 6 (M1-16c-1): Graze on a miss. It fires when GrazeFlat allows it and the miss is not denied: the roll
+    // would have hit `preWindow`, the setup before the reaction window (W 7.6; a natural 1 never hits, so it never denies).
+    // Then: the key, the flat part of the weapon's type rolled (no crit) and dealt through Harm, and VerbFired unless the
+    // run ended. The miss stops either way.
+    private static GameState Grazed(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, ContestSetup preWindow, D20Roll roll,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        if (GrazeFlat(rules, s, plan, user, target) is not { } flat || Contests.ResolveAttack(preWindow, roll).Hit)
+        {
+            return s;
+        }
+
+        s = MarkUsed(s, user, TurnKeys.Graze);
+        var (damage, rolled) = Damage.Roll(s, [new DamagePart(plan.Source.Type, 0, 0, flat)], crit: false);
+        events.Add(new DamageRolled(target, damage));
+        var (harm, next) = Harm.Deal(rules, rolled, target, damage);
+        events.AddRange(harm.Events);
+        s = next;
+        if (s.Ended is null)
+        {
+            events.Add(new VerbFired(MonsterWeapons.GrazeVerb, user, [target], VerbResult.Applied));
         }
 
         return s;

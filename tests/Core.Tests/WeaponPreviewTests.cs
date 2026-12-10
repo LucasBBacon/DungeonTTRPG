@@ -29,6 +29,17 @@ public class WeaponPreviewTests
 
     private const int Seeds = 8;
 
+    /// <summary>
+    /// Extra rows past <see cref="Seeds"/> (M1-16c-1): a greatsword Graze is rare among the first seeds (a trained
+    /// Strength wielder at positive Strength that misses), so these seeds, each a generated case on which the attack
+    /// misses and Grazes, keep a resolved Graze among the cases. A seed stays under 100, so fixed seeds stay distinct.
+    /// </summary>
+    private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
+    [
+        ("item.weapon.greatsword", AttackMode.Melee, 39),
+        ("item.weapon.greatsword", AttackMode.Melee, 64),
+    ];
+
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
     private const long MaxOutcomes = 100_000;
 
@@ -91,6 +102,11 @@ public class WeaponPreviewTests
                     data.Add(item, mode, seed);
                 }
             }
+        }
+
+        foreach (var (item, mode, seed) in VerbRows)
+        {
+            data.Add(item, mode, seed);
         }
 
         return data;
@@ -262,26 +278,52 @@ public class WeaponPreviewTests
         Assert.Equal(ContestKind.Attack, t.Kind);
         var attack = Assert.IsType<WeaponAttackPreview>(t.Attack);
 
-        var declared = r.Events.OfType<AttackDeclared>().Single();
+        var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Target == F);
         Assert.Equal((declared.AttackMode, declared.Ability, declared.Weapon), (attack.Kind, attack.Ability, attack.Weapon));
 
         // No wards: the rolled result is the preview's setup on the drawn d20.
         var setup = Assert.NotNull(t.Setup);
-        var result = r.Events.OfType<AttackRolled>().Single().Result;
+        var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == F);
+        var result = rolled.Result;
         Assert.Equal(setup.Target, result.Target);
         Assert.Equal(setup.Mode, result.Roll.Mode);
         Assert.Equal(setup.Bonus, result.Total - result.Roll.Kept);
 
+        // M1-16c-1: a built preview's verb lines are never default; Graze has at most one.
+        Assert.False(attack.Verbs.IsDefault);
+        var graze = attack.Verbs.SingleOrDefault(v => v.Verb == MonsterWeapons.GrazeVerb);
+
         bool exploited = r.Events.OfType<ExploitApplied>().Any();
-        int at = r.Events.IndexOf(r.Events.OfType<DamageRolled>().SingleOrDefault()!);
+        var primary = r.Events.OfType<DamageRolled>().FirstOrDefault(d => d.Target == F);
+        int at = primary is null ? -1 : r.Events.IndexOf(primary);
         if (!result.Hit)
         {
-            Assert.True(at < 0);
             Assert.False(exploited);
+            if (graze is null)
+            {
+                Assert.True(at < 0);
+                Assert.DoesNotContain(r.Events, e => e is VerbFired);
+                return;
+            }
+
+            // The Graze line: the miss is followed by exactly one DamageRolled on F of the line's parts, its
+            // DamageDealt, then VerbFired.
+            var afterMiss = r.Events.Skip(r.Events.IndexOf(rolled) + 1).ToList();
+            var grazeRoll = Assert.Single(afterMiss.OfType<DamageRolled>(), d => d.Target == F);
+            Assert.Same(grazeRoll, afterMiss[0]);
+            Assert.Equal(graze.Parts.ToArray(), grazeRoll.Roll.Parts.Select(x => x.Part).ToArray());
+            var grazeDealt = Assert.IsType<DamageDealt>(afterMiss[1]);
+            Assert.Equal(F, grazeDealt.Target);
+            Assert.Equal(Damage.Resolve(c.Rules, c.S, F, grazeRoll.Roll).Total, grazeDealt.Total);
+            var fired = Assert.Single(afterMiss.OfType<VerbFired>());
+            Assert.True(afterMiss.IndexOf(fired) > 1);
+            Assert.Equal((MonsterWeapons.GrazeVerb, H, VerbResult.Applied), (fired.Verb, fired.Source, fired.Result));
+            Assert.Equal(new[] { F }, fired.Targets.ToArray());
             return;
         }
 
-        var roll = ((DamageRolled)r.Events[at]).Roll;
+        Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb == MonsterWeapons.GrazeVerb);
+        var roll = primary!.Roll;
         Assert.Equal(t.Parts.ToArray(), roll.Parts.Select(x => x.Part).ToArray());
         Assert.Equal(attack.ExploitDice > 0, exploited);
         var dealt = r.Events.Skip(at).OfType<DamageDealt>().First(e => e.Target == F);
@@ -332,7 +374,7 @@ public class WeaponPreviewTests
     public void Weapon_preview_odds_are_exact()
     {
         var exact = new int[Enum.GetValues<AttackMode>().Length];
-        int outOfCombat = 0, withExploit = 0, withCrits = 0;
+        int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -362,6 +404,13 @@ public class WeaponPreviewTests
             outOfCombat += c.OutOfCombat ? 1 : 0;
             withExploit += t.Attack!.ExploitDice > 0 ? 1 : 0;
             withCrits += crits > 0 ? 1 : 0;
+
+            // Every Graze line against brute force: P(miss) times the mean dealt of its parts.
+            foreach (var line in t.Attack!.Verbs)
+            {
+                AssertGrazeLine(c.Rules, c.S, t, line, normal, crits, den);
+                withGraze++;
+            }
         }
 
         foreach (var mode in Enum.GetValues<AttackMode>())
@@ -369,8 +418,50 @@ public class WeaponPreviewTests
             Assert.True(exact[(int)mode] >= 1, $"{mode}: no case with at most {MaxOutcomes} outcomes");
         }
 
-        // The opener path (a preview made out of combat) and an Exploit part are among the exact cases.
-        Assert.True(outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1, $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits");
+        // The opener path (a preview made out of combat), an Exploit part and a Graze line are among the exact cases.
+        Assert.True(
+            outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1,
+            $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze");
+    }
+
+    // A Graze line (M1-16c-1) against brute force: verb.graze, no second target, the chance P(miss) of t's setup, and the
+    // expected damage P(miss) times the brute-force mean of the line's parts on the target, no crit.
+    private static void AssertGrazeLine(
+        RulesContext rules, GameState s, TargetPreview t, VerbPreview line, long normal, long crits, long den)
+    {
+        Assert.Equal(MonsterWeapons.GrazeVerb, line.Verb);
+        Assert.Null(line.Second);
+        var miss = PreviewKit.Ratio(den - normal - crits, den);
+        Assert.Equal(miss, line.Chance);
+        Assert.Equal(miss.Multiply(PreviewKit.Mean(rules, s, t with { Parts = line.Parts }, false)), line.ExpectedDamage);
+    }
+
+    [Fact]
+    public void Graze_preview_is_exact()
+    {
+        // A level 1 greatsword hero at Strength 2 against a foe at AC 15, in a fight on its turn.
+        var s = GameState.Create(Open, [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1)], 7);
+        s = Arm(Base, s, H, "item.weapon.greatsword");
+        long delta = 15 - Effects.Number(Base, s, F, "armourClass");
+        s = InFight(delta == 0 ? s : Give(s, F, AcId((int)delta)), H, F);
+
+        var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F]));
+        Assert.Equal(CommandError.None, p.Error);
+        var t = Assert.Single(p.Targets);
+        var line = Assert.Single(t.Attack!.Verbs);
+        Assert.Equal(MonsterWeapons.GrazeVerb, line.Verb);
+        Assert.Null(line.Second);
+        Assert.Equal(new[] { new DamagePart(DamageType.Slashing, 0, 0, 2) }, line.Parts.ToArray());
+
+        var (hits, _, faces) = AbilityUse.AttackFaces(t.Setup!.Value);
+        var miss = PreviewKit.Ratio(faces - hits, faces);
+        Assert.NotEqual(Rational.Of(0, 1), miss);
+        Assert.Equal(miss, line.Chance);
+        Assert.Equal(miss.Multiply(PreviewKit.Mean(Base, s, t with { Target = F, Parts = line.Parts }, false)), line.ExpectedDamage);
+        Assert.Equal(miss.Multiply(Rational.Of(2, 1)), line.ExpectedDamage);
+
+        var (normal, crits, den) = PreviewKit.Faces(t);
+        AssertGrazeLine(Base, s, t, line, normal, crits, den);
     }
 
     [Fact]
@@ -379,7 +470,7 @@ public class WeaponPreviewTests
         var ok = new List<(AttackKind Kind, bool Haft)>();
         var outOfRange = new List<AttackKind>();
         bool crit = false, advantage = false, disadvantage = false, exploit = false, untrained = false, strained = false,
-            precision = false, opener = false;
+            precision = false, opener = false, graze = false;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -400,7 +491,7 @@ public class WeaponPreviewTests
             var t = Assert.Single(p.Targets);
             var attack = t.Attack!;
             ok.Add((attack.Kind, source!.Haft));
-            crit |= r.Events.OfType<AttackRolled>().Single().Result.Crit;
+            crit |= r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result.Crit;
             advantage |= t.Setup!.Value.Mode == RollMode.Advantage;
             disadvantage |= t.Setup!.Value.Mode == RollMode.Disadvantage;
             exploit |= r.Events.OfType<ExploitApplied>().Any();
@@ -408,6 +499,7 @@ public class WeaponPreviewTests
             strained |= attack.Strained;
             precision |= c.Rules.Weapons.PrecisionEnabled && attack.Kind == AttackKind.Launcher && attack.Ability == Ability.Dexterity;
             opener |= c.OutOfCombat;
+            graze |= r.Events.OfType<VerbFired>().Any(v => v.Verb == MonsterWeapons.GrazeVerb);
         }
 
         AttackKind[] seenOk = [AttackKind.Melee, AttackKind.Reach, AttackKind.Throw, AttackKind.Launcher, AttackKind.Unarmed];
@@ -427,8 +519,8 @@ public class WeaponPreviewTests
         }
 
         Assert.True(
-            crit && advantage && disadvantage && exploit && untrained && strained && precision && opener,
+            crit && advantage && disadvantage && exploit && untrained && strained && precision && opener && graze,
             $"crit {crit}, advantage {advantage}, disadvantage {disadvantage}, exploit {exploit}, untrained {untrained}, "
-            + $"strained {strained}, precision {precision}, opener {opener}");
+            + $"strained {strained}, precision {precision}, opener {opener}, graze {graze}");
     }
 }

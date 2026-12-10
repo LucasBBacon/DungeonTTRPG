@@ -54,6 +54,8 @@ public sealed record TargetPreview(
 /// unit is untrained in the weapon. An improvised blow is untrained by rule, so it never warns, except the haft strike, a
 /// trained blow of the pike (ruling 3, WA-23), which warns when the unit is untrained in the pike's family.
 /// <paramref name="Verb"/> is the id of the weapon's verb when it is on (<c>AttackPlan.Verb</c>, W 7.2 rule 5), else null.
+/// <paramref name="Verbs"/> are the lines of the verbs that can fire on this attack, in pipeline-step order (M1-16c-1):
+/// empty when none.
 /// </summary>
 public sealed record WeaponAttackPreview(
     AttackKind Kind,
@@ -64,7 +66,18 @@ public sealed record WeaponAttackPreview(
     bool Trained,
     bool RangedInMelee,
     ImmutableArray<string> Warnings,
-    string? Verb = null);
+    string? Verb = null,
+    ImmutableArray<VerbPreview> Verbs = default);
+
+/// <summary>
+/// One verb's preview line on a weapon attack (M1-16c-1): the <paramref name="Verb"/> id, its <paramref name="Second"/>
+/// target (a Skewer or Cleave second target; null for Graze), the exact <paramref name="Chance"/> that it fires, the
+/// <paramref name="Parts"/> it deals, and its <paramref name="ExpectedDamage"/>: the chance times the exact mean of
+/// <see cref="DamageOutcome.Total"/> before the HP floors. Graze's chance is P(miss) on the attack's setup: the preview
+/// models no reaction window, so every miss qualifies.
+/// </summary>
+public sealed record VerbPreview(
+    string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage);
 
 /// <summary>
 /// A use previewed (AB 8.3): <see cref="AbilityUse.CheckTarget"/>'s code, and when it is
@@ -201,9 +214,20 @@ public static partial class AbilityUse
                 warnings.Add(Weapons.UntrainedReason);
             }
 
+            // M1-16c-1: Graze's line, P(miss) on the plan's setup (the preview models no window, so every miss qualifies).
+            var verbs = ImmutableArray.CreateBuilder<VerbPreview>();
+            if (Resolution.GrazeFlat(rules, paid, plan, user, unit) is { } flat)
+            {
+                ImmutableArray<DamagePart> grazeParts = [new DamagePart(source.Type, 0, 0, flat)];
+                long misses = checked(faces - normal - crits);
+                verbs.Add(new VerbPreview(
+                    MonsterWeapons.GrazeVerb, null, Ratio(misses, faces), grazeParts,
+                    Expected(rules, paid, unit, grazeParts, misses, crits: 0, faces)));
+            }
+
             var attack = new WeaponAttackPreview(
                 source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
-                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id);
+                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable());
             targets.Add(new TargetPreview(unit, kind, plan.Setup, Ratio(normal + crits, faces), plan.Parts, damage, attack));
         }
 
