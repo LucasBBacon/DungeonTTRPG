@@ -1637,6 +1637,34 @@ public class WeaponPreviewTests
         Assert.Contains(AttackRole.Opportunity, roles);
         Assert.All([MonsterWeapons.GrazeVerb, TurnKeys.Exploit, VerbIds.Push, TurnKeys.Skewer, TurnKeys.Cleave], v => Assert.Contains(v, fired));
         Assert.True(oaParried);
+
+        // M1-16d-2 Task 9: the Receive rows, each previewed with its step's start square and resolved on the same
+        // post-step state, hit and miss, a Parry, an Exploit, a kill and a disadvantaged roll among them; every attack H
+        // declares is a Receive. No row is a distance-1 (haft) Receive: no legal M1 step reaches one (the Task 4 ruling).
+        bool rxHit = false, rxMiss = false, rxParried = false, rxExploit = false, rxKill = false, rxDisadvantage = false;
+        int rxDeclared = 0;
+        foreach (var (row, seed) in RxRows())
+        {
+            var c = GenerateReceive(row, seed);
+            Assert.Equal(CommandError.None, AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Receive, c.From).Error);
+            var events = Resolution.Receive(c.Rules, c.S, H, M).Events;
+            var mine = events.OfType<AttackDeclared>().Where(d => d.Source == H).ToList();
+            Assert.All(mine, d => Assert.Equal(AttackRole.Receive, d.Role));
+            rxDeclared += mine.Count;
+            bool hit = events.OfType<AttackRolled>().Single(a => a.Target == M).Result.Hit;
+            rxHit |= hit;
+            rxMiss |= !hit;
+            rxParried |= events.Contains(new ReactionTaken(M, VerbIds.Parry));
+            rxExploit |= events.OfType<ExploitApplied>().Any();
+            rxKill |= events.Any(e => e is UnitDied d && d.Unit == M);
+            rxDisadvantage |= mine.Any(d => d.RollMode == RollMode.Disadvantage);
+        }
+
+        Assert.True(rxDeclared > 0);
+        Assert.True(
+            rxHit && rxMiss && rxParried && rxExploit && rxKill && rxDisadvantage,
+            $"rxHit {rxHit}, rxMiss {rxMiss}, rxParried {rxParried}, rxExploit {rxExploit}, rxKill {rxKill}, "
+            + $"rxDisadvantage {rxDisadvantage}");
     }
 
     // --- M1-16d-1 Task 11: the reaction preview (W 21.2 box 3 for opportunity attacks; lead's calls 10, 16 and 22) ---
@@ -2049,8 +2077,9 @@ public class WeaponPreviewTests
         // No leaveZone record.
         Refused(Of(Scene(reactor: Hero(1, 1, 1, 2))), CommandError.NotAReaction);
 
-        // Receive is M1-16d-2's.
-        Assert.Throws<ArgumentOutOfRangeException>(() => AbilityUse.PreviewReaction(OaBase, Scene(), H, M, AttackRole.Receive));
+        // Only the reaction roles are previewed here (Receive since M1-16d-2: A_Receive_preview_is_refused_when_it_would_not_fire).
+        Assert.Throws<ArgumentOutOfRangeException>(() => AbilityUse.PreviewReaction(OaBase, Scene(), H, M, AttackRole.Cleave));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AbilityUse.PreviewReaction(OaBase, Scene(), H, M, AttackRole.OffHand));
         Assert.Throws<ArgumentOutOfRangeException>(() => AbilityUse.PreviewReaction(OaBase, Scene(), H, M, AttackRole.Primary));
     }
 
@@ -2102,5 +2131,360 @@ public class WeaponPreviewTests
         var paid = Assert.Single(Strike(hit, OnHitPolicy.Always).OfType<AbilityCostPaid>());
         Assert.Equal((H, TraitChargeId), (paid.User, paid.AbilityId));
         Assert.DoesNotContain(Strike(hit, OnHitPolicy.Never), e => e is AbilityCostPaid);
+    }
+
+    // --- M1-16d-2 Task 9: box 3 for Receive (lead's calls 19, 25 and 27; owner answers 10, 11, 12 and 16) ---
+
+    private const int RxSeeds = 8;
+
+    // The OA rules on the finesse pike (lead's call 25), with the AC effects WithAc needs, as OaHaftless has them.
+    private static readonly RulesContext OaFinesse = FinessePikeRulesWith(
+        OaAbilities, ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", EffectRecords(AcEffects)) + "]}"));
+
+    /// <summary>
+    /// The Receive rows (M1-16d-2 Task 9; Review Focus 3 and 6): the pike hero H (1) at (1,1); the mover M (2), a tough
+    /// foe, steps W from (4,1) (distance 3, outside the pike's zone) to (3,1) (distance 2) on its own turn through
+    /// <c>Engine.Step</c> (the step with no reaction stage), so every state is an engine-legal step's. The "parried"
+    /// rows arm M with a longsword: always, or the data default (ifItChangesOutcome). The finesse row is lead's call 25's
+    /// (a Hidden Dexterity +3 reactor on the finesse pike); the prone row's M crawls; the kill row's M has 1 HP. No row is
+    /// a distance-1 (haft) Receive: no legal M1 step reaches one (the Task 4 ruling), so the brief's "pike haft" row is
+    /// left to the query-level pins (<c>ReceiversTests</c>, <c>ReceiveWeaponTests</c>,
+    /// <see cref="The_Receive_preview_at_1_picks_the_haft"/>).
+    /// </summary>
+    private static readonly (string Row, AttackKind Kind)[] RxRowSpecs =
+    [
+        ("pike", AttackKind.Reach),
+        ("pike always parried", AttackKind.Reach),
+        ("pike if-changes parried", AttackKind.Reach),
+        ("finesse pike exploit", AttackKind.Reach),
+        ("pike prone", AttackKind.Reach),
+        ("pike kill", AttackKind.Reach),
+    ];
+
+    public static TheoryData<string, int> ReceiveRows()
+    {
+        var data = new TheoryData<string, int>();
+        foreach (var spec in RxRowSpecs)
+        {
+            for (int seed = 0; seed < RxSeeds; seed++)
+            {
+                data.Add(spec.Row, seed);
+            }
+        }
+
+        return data;
+    }
+
+    private static IEnumerable<(string Row, int Seed)> RxRows() =>
+        ReceiveRows().Select(row => ((string)row[0], (int)row[1]));
+
+    private sealed record ReceiveCase(RulesContext Rules, GameState S, AttackKind Kind, string? Weapon, GridPos From);
+
+    // The case of (row, seed), from a System.Random seeded with a fixed integer: H's Strength and Dexterity (Strength at
+    // least the pike's threshold, so H is never Strained) and M's AC; then M's step. The state is the one after the step.
+    private static ReceiveCase GenerateReceive(string row, int seed)
+    {
+        int index = Array.FindIndex(RxRowSpecs, x => x.Row == row);
+        var spec = RxRowSpecs[index];
+        int fixedSeed = 5000 + (index * 100) + seed;
+        var rng = new Random(fixedSeed);
+        int str = rng.Next(4);
+        int dex = rng.Next(4);
+        int moverAc = 8 + rng.Next(13);
+
+        bool finesse = row == "finesse pike exploit";
+        var rules = finesse ? OaFinesse : OaBase;
+
+        // A Hidden Dexterity reactor on the finesse pike: advantage, so Exploit (lead's call 25).
+        if (finesse)
+        {
+            (str, dex) = (0, 3);
+        }
+
+        if (Weapons.Threshold(rules, rules.FindItem(Pike)!) is { } threshold)
+        {
+            str = Math.Max(str, threshold);
+        }
+
+        var from = new GridPos(4, 1);
+        var mover = row == "pike kill" ? Foe(2, from.X, from.Y) with { Hp = 1 } : ToughFoe(2, from.X, from.Y);
+        var s = GameState.Create(Field, [Hero(1, 1, 1, str, dex), mover], (ulong)fixedSeed + 1);
+        s = Arm(rules, s, H, Pike);
+        if (row.EndsWith("parried", StringComparison.Ordinal))
+        {
+            s = Arm(rules, s, M, Longsword);
+        }
+
+        if (row == "pike always parried")
+        {
+            ImmutableArray<ReactionSetting> always = [new ReactionSetting(VerbIds.Parry, ReactionMode.Always)];
+            s = s with { Units = [.. s.Units.Select(u => u.Id == M ? u with { Reactions = always } : u)] };
+        }
+
+        s = InFight(WithAc(s, M, moverAc), M, H);
+        if (finesse)
+        {
+            s = Conditions.Insert(rules, s, Conditions.HiddenId, H, new EffectSource(H), ConditionInsert.None).Next;
+        }
+
+        if (row == "pike prone")
+        {
+            s = Conditions.Insert(rules, s, Conditions.ProneId, M, new EffectSource(M), ConditionInsert.None).Next;
+        }
+
+        s = Engine.Step(rules, s, new MoveCommand(M, Direction.W)).Next;
+        Assert.Equal(new GridPos(3, 1), s.FindUnit(M)!.Pos);
+        return new ReceiveCase(rules, s, spec.Kind, Pike, from);
+    }
+
+    // W 21.2 box 3 for Receive (M1-16d-2 Task 9; Global Constraints "preview equals resolution"; Review Focus 3 and 6):
+    // the reactor's preview with the step's start square equals Resolution.Receive on the same post-step state, as the
+    // enter walk calls it. The pick: AttackDeclared's kind, ability and weapon are the preview plan's, and the row's (the
+    // pike's reach, ReceiveWeapon at 2). The setup: the rolled target is the warded one when M parried; the Parry line
+    // exists exactly when M can parry, and M parries exactly when its policy fires (owner answer 11). No opt-out, no Aim,
+    // Lunge or Topple, no line for Receive itself, and on a hit the parts and Exploit are the preview's. The reactor's
+    // off-turn policy is never (lead's call 27).
+    [Theory]
+    [MemberData(nameof(ReceiveRows))]
+    public void Receive_preview_equals_resolution(string row, int seed)
+    {
+        var c = GenerateReceive(row, seed);
+        Assert.Equal(OnHitPolicy.Never, c.S.FindUnit(H)!.OffTurnOnHit);
+        var p = AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Receive, c.From);
+        var (events, _) = Resolution.Receive(c.Rules, c.S, H, M);
+
+        Assert.Equal(CommandError.None, p.Error);
+        Assert.Empty(p.Squares);
+        Assert.Equal(new[] { M }, p.Affected.ToArray());
+        var t = Assert.Single(p.Targets);
+        Assert.Equal((M, ContestKind.Attack), (t.Target, t.Kind));
+        var attack = Assert.IsType<WeaponAttackPreview>(t.Attack);
+        Assert.False(attack.Declinable);
+        Assert.False(attack.Verbs.IsDefault);
+
+        var declared = Assert.Single(events.OfType<AttackDeclared>());
+        Assert.Equal((H, M, AttackRole.Receive), (declared.Source, declared.Target, declared.Role));
+        Assert.Equal((declared.AttackMode, declared.Ability, declared.Weapon), (attack.Kind, attack.Ability, attack.Weapon));
+        Assert.Equal((c.Kind, c.Weapon), (attack.Kind, attack.Weapon));
+
+        var setup = Assert.NotNull(t.Setup);
+        Assert.Equal(setup.Mode, declared.RollMode);
+        var result = events.OfType<AttackRolled>().Single(a => a.Target == M).Result;
+        var parryLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
+        bool parried = events.Contains(new ReactionTaken(M, VerbIds.Parry));
+        var plain = parryLine?.Setup ?? setup;
+        Assert.Equal(parried ? setup.Target : plain.Target, result.Target);
+        Assert.Equal(setup.Mode, result.Roll.Mode);
+        Assert.Equal(setup.Bonus, result.Total - result.Roll.Kept);
+        Assert.Equal(
+            parryLine is not null && Reactions.GuardFires(ParryPolicy(c.Rules, c.S, M), plain, result.Roll, WeaponAttack.ParryBonus),
+            parried);
+        Assert.Equal(row.EndsWith("parried", StringComparison.Ordinal), parryLine is not null);
+        if (parryLine is not null)
+        {
+            AssertParryLine(c.Rules, c.S, M, t, parryLine);
+        }
+
+        var (normal, crits, den) = PreviewKit.Faces(t);
+        Assert.Equal(PreviewKit.Ratio(normal + crits, den), t.Chance);
+
+        string[] off = [VerbIds.Aim, VerbIds.Lunge, VerbIds.Topple, VerbIds.Receive];
+        Assert.DoesNotContain(attack.Verbs, v => off.Contains(v.Verb));
+        Assert.DoesNotContain(events, e => e is VerbFired);
+
+        var onM = events.OfType<DamageRolled>().Where(d => d.Target == M).ToList();
+        if (!result.Hit)
+        {
+            Assert.Empty(onM);
+            Assert.DoesNotContain(events, e => e is ExploitApplied);
+            return;
+        }
+
+        Assert.Equal(t.Parts.ToArray(), onM[0].Roll.Parts.Select(x => x.Part).ToArray());
+        Assert.Equal(attack.ExploitDice > 0, events.OfType<ExploitApplied>().Any());
+    }
+
+    // Lead's call 19's gate, after the shared head (Task 8), on engine-legal steps: each refusal has empty arrays.
+    [Fact]
+    public void A_Receive_preview_is_refused_when_it_would_not_fire()
+    {
+        static void Refused(AbilityPreview p, CommandError error)
+        {
+            Assert.Equal(error, p.Error);
+            Assert.Empty(p.Squares);
+            Assert.Empty(p.Affected);
+            Assert.Empty(p.Targets);
+        }
+
+        static GameState Edit(GameState s, UnitId id, Func<Unit, Unit> edit) =>
+            s with { Units = [.. s.Units.Select(u => u.Id == id ? edit(u) : u)] };
+
+        static AbilityPreview Of(ReceiveCase c) => AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Receive, c.From);
+
+        // The control: the plain row is previewed.
+        Assert.Equal(CommandError.None, Of(Scene()).Error);
+
+        // OutOfRange: M entered distance 3; a haftless pike's M stepped in to distance 1 (in its zone, its improvised
+        // blow; no Receive weapon there); M on a square at distance 2 that H does not see, past a wall corner.
+        Refused(Of(Scene(from: new GridPos(5, 1))), CommandError.OutOfRange);
+        Refused(Of(Scene(rules: OaHaftless, from: new GridPos(3, 1))), CommandError.OutOfRange);
+
+        // The gate's order: no Receive weapon at the distance is OutOfRange ahead of an exempt mover's InvalidTarget.
+        Refused(Of(Scene(rules: OaHaftless, from: new GridPos(3, 1), before: s => Insert(s, Conditions.HiddenId, M, M))), CommandError.OutOfRange);
+        var corner = GridMap.Parse(".......", ".......", ".......", "...#...", ".......");
+        var unseen = Scene(map: corner, reactorAt: new GridPos(2, 2), from: new GridPos(5, 4));
+        Assert.False(Sight.CanSee(corner, new GridPos(2, 2), unseen.S.FindUnit(M)!.Pos));
+        Refused(Of(unseen), CommandError.OutOfRange);
+
+        // InvalidTarget: an ally; a Disengaged, Hidden or minion M; a Frightened M that sees its source X from where its
+        // step began but not from where it stands (owner answer 16: the step is fleeing).
+        Refused(Of(Scene(mover: Hero(2, 4, 1))), CommandError.InvalidTarget);
+        Refused(Of(Scene(before: s => Edit(s, M, u => u with { Budget = u.Budget with { Disengaged = true } }))), CommandError.InvalidTarget);
+        Refused(Of(Scene(before: s => Insert(s, Conditions.HiddenId, M, M))), CommandError.InvalidTarget);
+        Refused(Of(Scene(before: s => Edit(s, M, u => u with { Rank = UnitRank.Minion }))), CommandError.InvalidTarget);
+        var fled = Feared(GridMap.Parse("....#..", "....#..", "....#..", ".......", "......."), new GridPos(5, 0));
+        Assert.True(Conditions.FearExempt(OaBase, fled.S, M, fled.From));
+        Assert.False(Conditions.FearExempt(OaBase, fled.S, M));
+        Refused(Of(fled), CommandError.InvalidTarget);
+
+        // The fear control: seen only from where M stands, not from where the step began: previewed.
+        var turned = Feared(GridMap.Parse(".....#.", ".....#.", ".....#.", ".......", "......."), new GridPos(4, 0));
+        Assert.False(Conditions.FearExempt(OaBase, turned.S, M, turned.From));
+        Assert.True(Conditions.FearExempt(OaBase, turned.S, M));
+        Assert.Equal(CommandError.None, Of(turned).Error);
+
+        // ReactionOnly: the reaction used; noReaction (Dazed); H downed.
+        Refused(Of(Scene(before: s => Edit(s, H, u => u with { Budget = u.Budget with { ReactionUsed = true } }))), CommandError.ReactionOnly);
+        var dazed = Scene(before: s => Insert(s, Catalogue.Dazed, H, M));
+        Assert.True(Conditions.HasFlag(OaBase, dazed.S, H, Conditions.NoReactionFlag));
+        Refused(Of(dazed), CommandError.ReactionOnly);
+        Refused(Of(Scene(before: s => Edit(s, H, u => u with { Hp = 0 }))), CommandError.ReactionOnly);
+
+        // NotAReaction (no Receive hand): no pike; a pike in the spare set; untrained; Strained; a monster reactor; a
+        // minion wielder.
+        Refused(Of(Scene(weapon: Longsword)), CommandError.NotAReaction);
+        Refused(Of(Scene(weapon: Longsword, before: s => Arm(OaBase, s, H, Pike, set: WeaponSetId.B))), CommandError.NotAReaction);
+        Refused(Of(Scene(rules: OaBase.WithUntrainedUnits([H]))), CommandError.NotAReaction);
+        var strained = Scene(str: 0);
+        Assert.True(Weapons.IsStrained(OaBase, strained.S, H, OaBase.FindItem(Pike)!));
+        Refused(Of(strained), CommandError.NotAReaction);
+        var monster = OaBase.WithMonsterProfiles([new MonsterAttackProfile(H, MonsterPikeId, 0, OaBase.FindItem(Pike), false, null)]);
+        var profiled = Hero(1, 1, 1, 1);
+        Refused(
+            Of(Scene(rules: monster, reactor: profiled with { Abilities = [.. profiled.Abilities.Append(MonsterPikeId).Order(StringComparer.Ordinal)] })),
+            CommandError.NotAReaction);
+        Refused(Of(Scene(before: s => Edit(s, H, u => u with { Rank = UnitRank.Minion }))), CommandError.NotAReaction);
+
+        // NotInCombat: the same step out of a fight.
+        Refused(Of(Scene(fight: false)), CommandError.NotInCombat);
+
+        // H (pike, Strength 1 unless given) at (1,1) or `reactorAt`; M steps W from (4,1) or `from` through Engine.Step,
+        // in a fight on its turn unless `fight` is false; `before` edits the state before the step.
+        static ReceiveCase Scene(
+            RulesContext? rules = null, GridMap? map = null, GridPos? reactorAt = null, GridPos? from = null, Unit? reactor = null,
+            Unit? mover = null, string? weapon = Pike, int str = 1, bool fight = true, Func<GameState, GameState>? before = null,
+            Unit[]? others = null)
+        {
+            rules ??= OaBase;
+            var at = reactorAt ?? new GridPos(1, 1);
+            var start = from ?? new GridPos(4, 1);
+            var s = GameState.Create(
+                map ?? Field,
+                [reactor ?? Hero(1, at.X, at.Y, str), mover ?? ToughFoe(2, start.X, start.Y), .. others ?? []],
+                7);
+            s = Arm(rules, s, H, weapon);
+            if (fight)
+            {
+                s = InFight(s, M, H);
+            }
+
+            if (before is not null)
+            {
+                s = before(s);
+            }
+
+            s = Engine.Step(rules, s, new MoveCommand(M, Direction.W)).Next;
+            return new ReceiveCase(rules, s, AttackKind.Reach, weapon, start);
+        }
+
+        // H at (2,3); M, Frightened of the itemless hero X at `source`, steps W from (5,3) to (4,3).
+        static ReceiveCase Feared(GridMap map, GridPos source) => Scene(
+            map: map, reactorAt: new GridPos(2, 3), from: new GridPos(5, 3), others: [Hero(3, source.X, source.Y)],
+            before: s => Insert(s, Catalogue.Frightened, M, X));
+
+        static GameState Insert(GameState s, string condition, UnitId holder, UnitId source) =>
+            Conditions.Insert(OaBase, s, condition, holder, new EffectSource(source), ConditionInsert.None).Next;
+    }
+
+    // Lead's call 19: Receive needs the step's start square (fear is judged there, owner answer 16), and an opportunity
+    // attack takes none (the mover stands on it). Both throw before anything else, the unit lookup included.
+    [Fact]
+    public void A_Receive_preview_needs_the_steps_start_square()
+    {
+        var c = GenerateReceive("pike", 0);
+        Assert.Equal(CommandError.None, AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Receive, c.From).Error);
+        Assert.Throws<ArgumentNullException>(() => AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Receive));
+        Assert.Throws<ArgumentNullException>(() => AbilityUse.PreviewReaction(c.Rules, c.S, new UnitId(99), M, AttackRole.Receive));
+        Assert.Throws<ArgumentException>(() => AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Opportunity, c.From));
+        Assert.Throws<ArgumentException>(
+            () => AbilityUse.PreviewReaction(c.Rules, c.S, new UnitId(99), M, AttackRole.Opportunity, c.From));
+    }
+
+    // A query-level pin on a state Engine.CheckStep never produces (the Task 4 ruling): no legal M1 own step enters
+    // distance 1 from outside a pike's zone, so a haft Receive is unreachable in play. H at (2,2), a wall at (3,2); M
+    // "stepped" NW from (4,2) (unseen, behind the wall) to (3,1), adjacent. The preview's pick at 1 is ReceiveWeapon's,
+    // the haft (an improvised, trained blow of the pike), never the OA pick drifting in.
+    [Fact]
+    public void The_Receive_preview_at_1_picks_the_haft()
+    {
+        var map = GridMap.Parse(".......", ".......", "...#...", ".......", ".......");
+        var s = Arm(OaBase, GameState.Create(map, [Hero(1, 2, 2, 1), ToughFoe(2, 3, 1)], 7), H, Pike);
+        s = InFight(s, M, H);
+        var from = new GridPos(4, 2);
+        Assert.Equal(new[] { H }, Queries.Receivers(OaBase, s, M, Direction.NW, false).ToArray());
+
+        var t = Assert.Single(AbilityUse.PreviewReaction(OaBase, s, H, M, AttackRole.Receive, from).Targets);
+        var w = WeaponAttack.ReceiveWeapon(OaBase, s, H, 1)!.Value;
+        Assert.True(WeaponAttack.Source(OaBase, s, H, w.Ability, w.Mode, 1, loading: false).Source!.Haft);
+        Assert.Equal((AttackKind.Improvised, (string?)Pike), (t.Attack!.Kind, t.Attack.Weapon));
+        Assert.DoesNotContain(Weapons.UntrainedReason, t.Attack.Warnings);
+    }
+
+    // M1-16d-2 lead's call 27 (the stated gap), for Receive: box 3 is the same whether H's off-turn onHit policy is
+    // always or never; resolution is not: on a hit, always pays TraitCharge inline.
+    [Fact]
+    public void A_Receive_preview_ignores_the_off_turn_charge()
+    {
+        var rules = RulesWith([.. OaAbilities, TraitCharge], ItemFixtures.Repository([.. EffectRecords(AcEffects)]));
+        var hero = Hero(1, 1, 1, 1);
+        hero = hero with { Abilities = [.. hero.Abilities.Append(TraitChargeId).Order(StringComparer.Ordinal)] };
+        var from = new GridPos(4, 1);
+        GameState Make(ulong seed, OnHitPolicy policy, int? ac = null)
+        {
+            var s = Arm(rules, GameState.Create(Field, [hero with { OffTurnOnHit = policy }, ToughFoe(2, from.X, from.Y)], seed), H, Pike);
+            s = ac is { } value ? WithAc(s, M, value) : s;
+            return Engine.Step(rules, InFight(s, M, H), new MoveCommand(M, Direction.W)).Next;
+        }
+
+        static string Verbs(WeaponAttackPreview a) => string.Join(
+            "; ", a.Verbs.Select(v => $"{v.Verb} {v.Second} {v.Chance} [{string.Join(",", v.Parts)}] {v.ExpectedDamage} {v.Landing} {v.Setup}"));
+        TargetPreview Of(GameState s) => Assert.Single(AbilityUse.PreviewReaction(rules, s, H, M, AttackRole.Receive, from).Targets);
+
+        var always = Of(Make(7, OnHitPolicy.Always));
+        var never = Of(Make(7, OnHitPolicy.Never));
+        Assert.Equal(never.Chance, always.Chance);
+        Assert.Equal(never.Parts.ToArray(), always.Parts.ToArray());
+        Assert.Equal(never.ExpectedDamage, always.ExpectedDamage);
+        Assert.Equal(Verbs(never.Attack!), Verbs(always.Attack!));
+
+        ImmutableArray<GameEvent> Strike(ulong seed, OnHitPolicy policy) =>
+            Resolution.Receive(rules, Make(seed, policy, ac: 1), H, M).Events;
+        int hit = Enumerable.Range(1, 1999)
+            .FirstOrDefault(seed => Strike((ulong)seed, OnHitPolicy.Never).OfType<AttackRolled>().Single().Result.Hit);
+        Assert.NotEqual(0, hit);
+
+        var paid = Assert.Single(Strike((ulong)hit, OnHitPolicy.Always).OfType<AbilityCostPaid>());
+        Assert.Equal((H, TraitChargeId), (paid.User, paid.AbilityId));
+        Assert.DoesNotContain(Strike((ulong)hit, OnHitPolicy.Never), e => e is AbilityCostPaid);
     }
 }

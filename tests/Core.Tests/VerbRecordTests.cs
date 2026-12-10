@@ -172,7 +172,7 @@ public class VerbRecordTests
     [InlineData("verb.parry", VerbPreviewHint.WardAc)] // VerbPreview with Verb == "verb.parry": its Setup the plain one, the target's the warded (M1-16d-1).
     [InlineData("verb.pry", VerbPreviewHint.None)] // M1-17 reads Pry's effect; no hint.
     [InlineData("verb.push", VerbPreviewHint.LandingSquare)] // VerbPreview.Landing.
-    [InlineData("verb.receive", VerbPreviewHint.ZoneRing)] // M1-16d: the threatened-zone ring.
+    [InlineData("verb.receive", VerbPreviewHint.ZoneRing)] // Queries.ReceiveRing (M1-16d-2); drawn in M1-25.
     [InlineData("verb.skewer", VerbPreviewHint.SecondTarget)] // VerbPreview.Second.
     [InlineData("verb.topple", VerbPreviewHint.None)] // No reader: the line's save setup is the preview.
     public void Each_built_verbs_preview_hint_has_a_reader(string id, VerbPreviewHint hint) =>
