@@ -35,10 +35,11 @@ public class DualWieldTests
         "........");
 
     // The hero (1) at (0,0) with `main` and `off` in set A, an exposed tough foe (2) at (1,0); with `ally`, a party unit
-    // (3) at (0,1), exposed, holding the shield ward (asking when `ward`, else not held at all). In a fight, the hero's turn.
-    private static GameState Scene(ulong seed, string? main, string? off, bool ally = false, bool ward = false)
+    // (3) at (0,1), exposed, holding the shield ward (asking when `ward`, else not held at all). The hero's Strength is
+    // `str`. In a fight, the hero's turn.
+    private static GameState Scene(ulong seed, string? main, string? off, bool ally = false, bool ward = false, int str = 0)
     {
-        var units = new List<Unit> { Hero(1, 0, 0), ToughFoe(2, 1, 0) };
+        var units = new List<Unit> { Hero(1, 0, 0, str), ToughFoe(2, 1, 0) };
         if (ally)
         {
             var plain = Hero(3, 0, 1);
@@ -137,12 +138,19 @@ public class DualWieldTests
     [Fact]
     public void A_monster_has_no_off_hand_attack()
     {
-        // A unit with a monster attack profile has no off-hand attack, even holding a weapon in the off hand.
+        // A unit with a monster attack profile has no off-hand attack, even holding a weapon in the off hand. NoWeapon
+        // comes before Task 13's trigger (AbilityUse.Payable): the monster has no off hand to wait on.
         var s = Scene(7, Dagger, Dagger);
-        Assert.Equal(CommandError.None, AbilityUse.CheckTarget(R, s, H, OffHand, new UnitsTarget([F])));
         var monster = R.WithMonsterProfiles([new MonsterAttackProfile(H, MonsterStrike.Id, 0, R.FindItem(Dagger), false, null)]);
+        Assert.Equal(CommandError.OffHandNotReady, AbilityUse.CheckTarget(R, s, H, OffHand, new UnitsTarget([F])));
         Assert.Equal(CommandError.NoWeapon, AbilityUse.CheckTarget(monster, s, H, OffHand, new UnitsTarget([F])));
+
+        // After a main-hand dagger attack the hero's off hand is ready, and the monster's still is not.
+        var main = Done(s, Command(H, F));
+        Assert.Equal(CommandError.None, AbilityUse.CheckTarget(R, main.State, H, OffHand, new UnitsTarget([F])));
+        Assert.Equal(CommandError.NoWeapon, AbilityUse.CheckTarget(monster, main.State, H, OffHand, new UnitsTarget([F])));
     }
+
     [Theory]
     [InlineData(AttackMode.Improvised)]
     [InlineData(AttackMode.Unarmed)]
@@ -198,5 +206,37 @@ public class DualWieldTests
         Assert.Equal(baseline.State.FindUnit(A)!.Hp, done.State.FindUnit(A)!.Hp);
         Assert.Equal(baseline.State.FindUnit(H)!.Budget, done.State.FindUnit(H)!.Budget);
         Assert.Equal(baseline.State.FindUnit(H)!.LastUsed.ToArray(), done.State.FindUnit(H)!.LastUsed.ToArray());
+    }
+
+    [Fact]
+    public void A_resumed_off_hand_attack_resolves_as_the_off_hand()
+    {
+        // Strength 2: the main dagger adds 2, the off-hand dagger min(0, 2) = 0. The off-hand dagger (Nick) on the warded
+        // ally asks; declined, the resume replans it as the off-hand attack.
+        GameState Make(ulong seed) => Scene(seed, Dagger, Dagger, ally: true, ward: true, str: 2);
+        StepResult Answered(GameState s)
+        {
+            var asked = Done(Done(s, Command(H, F)).State, OffHandCommand(A)).State;
+            return Engine.Apply(asked, new AnswerDecisionCommand(asked.Pending!.Id, Resolution.Decline), R);
+        }
+
+        var s = Make(SeedWhere(Make, Answered, PlainHit));
+        Assert.Equal(2, WeaponAttack.Plan(R, s, H, R.Ability(Attack), AttackMode.Melee, F).Parts[0].Flat);
+        var main = Done(s, Command(H, F));
+        var asked = Done(main.State, OffHandCommand(A));
+        Assert.NotNull(asked.State.Pending);
+        Assert.Equal(OffHand, asked.State.Resolution!.AbilityId);
+        var declared = asked.Events.OfType<AttackDeclared>().Single();
+        Assert.Equal((Dagger, AttackRole.OffHand), (declared.Weapon, declared.Role));
+        Assert.Equal(default, asked.Events.OfType<AbilityCostPaid>().Single().Charged);
+        Assert.Equal(1, asked.State.FindUnit(H)!.Budget.AttacksDeclared);
+
+        var done = Done(asked.State, new AnswerDecisionCommand(asked.State.Pending!.Id, Resolution.Decline));
+        Assert.True(PlainHit(done));
+        Assert.DoesNotContain(done.Events, e => e is AttackDeclared);
+        Assert.Equal(new DamagePart(DamageType.Piercing, 1, 4, 0), done.Events.OfType<DamageRolled>().Single().Roll.Parts[0].Part);
+        var budget = done.State.FindUnit(H)!.Budget;
+        Assert.Equal((2, 1, false), (budget.AttacksDeclared, budget.LightAttackAction, budget.BonusUsed));
+        Assert.Contains(new TurnKeyUse(TurnKeys.OffHand, s.TurnId), done.State.FindUnit(H)!.LastUsed);
     }
 }

@@ -208,9 +208,40 @@ internal static class WeaponAttack
         return string.Equals(ability.Id, OffHandAbility, StringComparison.Ordinal) ? Hand.Off : Hand.Main;
     }
 
+    /// <summary>
+    /// Whether <paramref name="user"/>'s off-hand attack is a Nick attack (W 7.1 :664, W 11.3; REC ruling 5; M1-16c-2
+    /// lead's calls 5 and 10): the weapon in the off hand of the active set has <see cref="VerbIds.Nick"/>, that verb is
+    /// on (<see cref="VerbOf"/>'s tests without the delivery: not of an inert wave, trained, not Strained, not inert on a
+    /// minion), and the off-hand attack comes in the action whose light Attack-action attack unlocked it
+    /// (<see cref="TurnBudget.LightAttackAction"/> is this turn's <see cref="TurnBudget.ActionsUsed"/>, so another action
+    /// lapses it). A Nick attack is part of the Attack action: <c>AbilityUse.Payable</c> denies it as the action and
+    /// <c>Resolution.Pay</c> charges nothing. It raises no <see cref="VerbFired"/> (lead's call 5). Draws nothing.
+    /// </summary>
+    internal static bool NickApplies(RulesContext rules, GameState s, UnitId user)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var self = s.FindUnit(user) ?? throw new ArgumentException($"Unit {user.Value} is not in the state.", nameof(user));
+        var b = self.Budget;
+        if (b.LightAttackAction <= 0 || b.LightAttackAction != b.ActionsUsed
+            || Weapons.Held(rules, s, user, Hand.Off) is not { } item
+            || !string.Equals(item.Weapon!.Verb, VerbIds.Nick, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var verb = rules.FindVerb(VerbIds.Nick);
+        return verb is not null
+            && !Waves.IsInert(verb.Wave)
+            && Training.IsTrained(rules, s, user, Weapons.FamilyOf(rules, item))
+            && !Weapons.IsStrained(rules, s, user, item)
+            && !(self.Rank == UnitRank.Minion && Weapons.InertOnMinion(verb));
+    }
+
     // Whether `user` is a monster: it has a monster attack profile (M1-16b-2 Task 18) for any ability. A monster has no
-    // off-hand attack (its profile folds the off hand into its die, MonsterAttackProfile.OffHandEmpty).
-    private static bool IsMonster(RulesContext rules, UnitId user)
+    // off-hand attack (its profile folds the off hand into its die, MonsterAttackProfile.OffHandEmpty); Ready and
+    // AbilityUse.Payable refuse it NoWeapon.
+    internal static bool IsMonster(RulesContext rules, UnitId user)
     {
         foreach (var profile in rules.MonsterProfiles)
         {

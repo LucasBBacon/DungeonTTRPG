@@ -34,6 +34,8 @@ public class CleaveTests
 
     private const string Greataxe = "item.weapon.greataxe";
     private const string Handaxe = "item.weapon.handaxe";
+    private const string Dagger = "item.weapon.dagger";
+    private const string OffHand = "act.offhand";
 
     /// <summary>The action-cost weapon attack (<c>WeaponResolutionTests.An_action_cost_weapon_attack_closes_and_never_opens</c>).</summary>
     private const string ActionId = "test.weapon_action";
@@ -517,6 +519,92 @@ public class CleaveTests
         Assert.DoesNotContain(answered.Events, e => e is DecisionRequested);
         Assert.Null(answered.State.Pending);
         AssertVerb(answered, H, X, VerbResult.Applied);
+    }
+
+    // --- The off hand (M1-16c-2 Task 13; lead's call 7) ---
+
+    [Fact]
+    public void An_off_hand_handaxe_cleaves_with_the_off_hand()
+    {
+        // A dagger in the main hand, a handaxe in the off hand. The dagger attacks the candidate first (any result), which
+        // unlocks the off hand; the off-hand handaxe then kills the primary and cleaves the candidate with the off hand.
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [Hero(1, 1, 1, str: 2), Foe(2, 2, 1) with { Hp = 1 }, ToughFoe(3, 2, 0)], seed);
+            s = Give(Give(Arm(R, s, H, Dagger, Handaxe), F, AbilityFixtures.Exposed), X, AbilityFixtures.Exposed);
+            return InFight(s, H, F, X);
+        }
+
+        StepResult Both(GameState x)
+        {
+            var main = Use(R, x, H, X);
+            return main.Ok ? With(R, main.State, OffHand, F) : main;
+        }
+
+        var (s, r) = Seeded(Make, Both, BothHit);
+        Assert.Equal(Dagger, Weapons.Held(R, s, H, Hand.Main)!.Id);
+        var cleave = r.Events.OfType<AttackDeclared>().Single(d => d.Role == AttackRole.Cleave);
+        Assert.Equal((X, Handaxe), (cleave.Target, cleave.Weapon));
+        var dealt = r.Events.OfType<DamageRolled>().Single(d => d.Target == X);
+        Assert.Equal(new DamagePart(DamageType.Slashing, 1, 6, 0), dealt.Roll.Parts[0].Part);
+        AssertVerb(r, H, X, VerbResult.Applied);
+        Assert.True(HasKey(r.State, H));
+    }
+
+    [Fact]
+    public void A_paired_handaxe_cleaves_once_per_turn()
+    {
+        // Lead's call 7: one verb.cleave key per wielder, not per hand. A handaxe in each hand. The main-hand kill on the
+        // primary (2,1) cleaves X (2,0); then the off-hand kill on Y (0,2), whose burst holds the tough Z (1,2), cleaves
+        // nothing.
+        var y = new UnitId(5);
+        var z = Y;
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(
+                Open,
+                [Hero(1, 1, 1, str: 2), Foe(2, 2, 1) with { Hp = 1 }, ToughFoe(3, 2, 0), ToughFoe(4, 1, 2), Foe(5, 0, 2) with { Hp = 1 }],
+                seed);
+            s = Arm(R, s, H, Handaxe, Handaxe);
+            foreach (var unit in new[] { F, X, z, y })
+            {
+                s = Give(s, unit, AbilityFixtures.Exposed);
+            }
+
+            return InFight(s, H, F, X, z, y);
+        }
+
+        StepResult Main(GameState x) => Use(R, x, H, F);
+        StepResult Both(GameState x)
+        {
+            var main = Main(x);
+            return BothHit(main) ? With(R, main.State, OffHand, y) : main;
+        }
+
+        var (s, r) = Seeded(Make, Both, b => b.Ok && RollOn(b, y) is { Hit: true });
+        var main = Main(s);
+        Assert.True(BothHit(main));
+        AssertVerb(main, H, X, VerbResult.Applied);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, s.TurnId), main.State.FindUnit(H)!.LastUsed);
+
+        Assert.Null(r.State.FindUnit(y));
+        Assert.Equal(AttackRole.OffHand, r.Events.OfType<AttackDeclared>().Single().Role);
+        Assert.Single(r.Events.OfType<AttackRolled>());
+        Assert.False(Cleaved(r));
+        Assert.Null(RollOn(r, z));
+        Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, s.TurnId), r.State.FindUnit(H)!.LastUsed);
+
+        // Not vacuous: with the key cleared, the same off-hand kill cleaves Z with the off hand.
+        var hero = main.State.FindUnit(H)!;
+        var cleared = main.State with
+        {
+            Units = main.State.Units.SetItem(
+                main.State.Units.IndexOf(hero), hero with { LastUsed = [.. hero.LastUsed.Where(u => u.Key != TurnKeys.Cleave)] }),
+        };
+        var again = With(R, cleared, OffHand, y);
+        Assert.True(Cleaved(again));
+        Assert.Equal(Handaxe, again.Events.OfType<AttackDeclared>().Single(d => d.Role == AttackRole.Cleave).Weapon);
+        Assert.NotNull(RollOn(again, z));
     }
 
     // --- The counters (lead's call 8; Review Focus 6) ---

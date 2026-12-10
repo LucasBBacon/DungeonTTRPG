@@ -244,6 +244,17 @@ public enum CommandError
 
     /// <summary>The action only exists as a follow-up to a hit (ruling 4), and no hit opened it.</summary>
     OnHitOnly,
+
+    // M1-16c-2: the off-hand attack's refusals (W 11.3; lead's call 10; Task 13). Greyed rows use doc "ab".
+
+    /// <summary>
+    /// The off-hand attack before its trigger: no Attack-action attack with the main-hand light weapon this turn
+    /// (<see cref="TurnBudget.LightAttackAction"/> 0; owner answer 2). The opener never sets it (owner answer 5).
+    /// </summary>
+    OffHandNotReady,
+
+    /// <summary>The off-hand attack was already made this turn (<see cref="TurnKeys.OffHand"/> at the turn id; W 11.3).</summary>
+    OffHandUsed,
 }
 
 /// <summary>

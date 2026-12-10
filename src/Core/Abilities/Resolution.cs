@@ -654,6 +654,11 @@ internal static class Resolution
     /// launcher shot; W 9.3, plan call 12) is recorded: <see cref="TurnBudget.ActionWeapon"/> for an attack cost while the
     /// action stays open (the close clears it), <see cref="TurnBudget.BonusWeapon"/> for a bonus cost.
     /// The charged budget holds the cost's own bits only (plan call 11): never the Attack counters or a weapon id.
+    /// The off-hand attack (<see cref="WeaponAttack.OffHandAbility"/>; M1-16c-2 Task 13, lead's call 10) writes
+    /// <see cref="TurnKeys.OffHand"/> at the turn id. Under Nick (<see cref="WeaponAttack.NickApplies"/>, read before the
+    /// pay) it is part of the Attack action: nothing is charged and the budget is unchanged, so neither the Attack counters,
+    /// <see cref="TurnBudget.ActionWeapon"/> nor the bonus action move; otherwise its <c>bonus</c> cost. Neither form
+    /// closes an open Attack action.
     /// </summary>
     internal static (TurnBudget Charged, ImmutableArray<PoolSpend> Pools, GameState Next) Pay(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, int? weaponInstance = null)
@@ -661,10 +666,16 @@ internal static class Resolution
         var cost = ability.Cost;
         var unit = s.FindUnit(user)!;
         var b = unit.Budget;
+        bool offHand = WeaponAttack.HandOf(ability) == Hand.Off;
+        bool nick = offHand && WeaponAttack.NickApplies(rules, s, user);
         TurnBudget charged;
         TurnBudget budget;
         switch (cost.Kind)
         {
+            case CostKind.Bonus when nick:
+                charged = default;
+                budget = b;
+                break;
             case CostKind.Attack when b.IsAttackOpen:
             {
                 charged = default;
@@ -713,6 +724,10 @@ internal static class Resolution
         }
 
         s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = budget }) };
+        if (offHand)
+        {
+            s = MarkUsed(s, user, TurnKeys.OffHand);
+        }
 
         if (ability.Pool is not { } use)
         {
