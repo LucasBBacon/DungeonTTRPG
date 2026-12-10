@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using System.Numerics;
+using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
@@ -11,6 +12,7 @@ namespace Dungeon.Core.AbilityModel;
 
 using CoreConditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
+using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>What decides whether a previewed target takes the ability's damage.</summary>
 public enum ContestKind
@@ -225,6 +227,11 @@ public static partial class AbilityUse
                     Expected(rules, paid, unit, grazeParts, misses, crits: 0, faces)));
             }
 
+            if (SkewerLine(rules, paid, user, unit, plan) is { } skewer)
+            {
+                verbs.Add(skewer);
+            }
+
             var attack = new WeaponAttackPreview(
                 source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
                 plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable());
@@ -232,6 +239,40 @@ public static partial class AbilityUse
         }
 
         return targets.ToImmutable();
+    }
+
+    // M1-16c-1: Skewer's line (W 7.5 step 12; W 7.6), or null. It shows when the plan's verb is verb.skewer, the key is
+    // unspent on the paid state and the line from the user through the target's current square (the anchor: no M1
+    // attack moves the primary before step 12) reaches a unit U (Skewer.SecondOf, the helper resolution reads). Its
+    // chance counts the d20 faces (or face pairs) on which the primary is hit and the same roll hits U: a natural 20 or
+    // a total meeting U's AC (Resolution.Skewered). It deals the weapon's dice only, never a crit. Lead's call: the
+    // preview models no run end, so a hit that would end the run still shows the line.
+    private static VerbPreview? SkewerLine(RulesContext rules, GameState paid, UnitId user, UnitId unit, AttackPlan plan)
+    {
+        if (plan.Verb is not { } verb || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal)
+            || WeaponAttack.Spent(paid, user, TurnKeys.Skewer) || paid.FindUnit(unit) is not { } target
+            || Skewer.SecondOf(rules, paid, user, target.Pos) is not { } second)
+        {
+            return null;
+        }
+
+        long secondAc = Effects.Number(rules, paid, second, "armourClass");
+        long both = 0;
+        long faces = 0;
+        ForEachFace(plan.Setup, roll =>
+        {
+            faces++;
+            var result = Contests.ResolveAttack(plan.Setup, roll);
+            if (result.Hit && (result.Roll.Kept == 20 || result.Total >= secondAc))
+            {
+                both++;
+            }
+        });
+
+        var die = plan.Source.Die;
+        ImmutableArray<DamagePart> parts = [new DamagePart(plan.Source.Type, die.Count, die.Sides, 0)];
+        return new VerbPreview(
+            TurnKeys.Skewer, second, Ratio(both, faces), parts, Expected(rules, paid, second, parts, both, crits: 0, faces));
     }
 
     // (normal · E[normal] + crits · E[crit]) / faces, exact.

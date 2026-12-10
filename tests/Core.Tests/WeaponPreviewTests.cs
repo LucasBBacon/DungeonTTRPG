@@ -12,6 +12,8 @@ using static Dungeon.Core.Tests.WeaponFixtures;
 namespace Dungeon.Core.Tests;
 
 // These classes share their names with their namespaces, so name them explicitly inside this namespace.
+using ConditionInsert = Dungeon.Core.Conditions.ConditionInsert;
+using Conditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
 using Effects = Dungeon.Core.Effects.Effects;
 
@@ -19,7 +21,8 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// M1-16b-2 Task 19, box 3 for the attack (AB 16; plan Review Focus 1): for every shipped weapon, unarmed, a monster
 /// profile's crossbow shot and a natural bite, under every mode input, the weapon preview equals the resolution, and its
 /// chance and expected damage equal brute force. Each case is generated from a fixed seed: the hero (1) at (0,1) attacks
-/// the foe (2) at (distance, 1); a second foe (3) at (0,0) is the adjacent hostile when present.
+/// the foe (2) at (distance, 1); a second foe (3) at (0,0) is the adjacent hostile when present; a third foe (4) stands
+/// behind the target on Skewer's line when drawn (M1-16c-1), in the fight's order.
 /// </summary>
 public class WeaponPreviewTests
 {
@@ -27,17 +30,26 @@ public class WeaponPreviewTests
     private static readonly UnitId F = new(2);
     private static readonly UnitId X = new(3);
 
+    /// <summary>The foe behind the target on Skewer's line, when a case places one (M1-16c-1).</summary>
+    private static readonly UnitId U = new(4);
+
     private const int Seeds = 8;
 
     /// <summary>
-    /// Extra rows past <see cref="Seeds"/> (M1-16c-1): a greatsword Graze is rare among the first seeds (a trained
-    /// Strength wielder at positive Strength that misses), so these seeds, each a generated case on which the attack
-    /// misses and Grazes, keep a resolved Graze among the cases. A seed stays under 100, so fixed seeds stay distinct.
+    /// Extra rows past <see cref="Seeds"/> (M1-16c-1). A greatsword Graze is rare among the first seeds (a trained
+    /// Strength wielder at positive Strength that misses), so the greatsword seeds, each a generated case on which the
+    /// attack misses and Grazes, keep a resolved Graze among the cases. A Skewer that reaches the unit behind and misses
+    /// it is rare too (a hit on the primary whose total falls short of the second's AC), so the spear and crossbow seeds,
+    /// each an in-fight case on which Skewer fires and misses, keep a Missed Skewer among the cases. A seed stays under
+    /// 100, so fixed seeds stay distinct. The Skewer seeds are in-fight cases, so an added unit's initiative d20 (an
+    /// opener's) cannot move their attack roll.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
         ("item.weapon.greatsword", AttackMode.Melee, 39),
         ("item.weapon.greatsword", AttackMode.Melee, 64),
+        ("item.weapon.spear", AttackMode.Throw, 9),
+        ("item.weapon.light_crossbow", AttackMode.Melee, 54),
     ];
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
@@ -78,7 +90,8 @@ public class WeaponPreviewTests
         ".................",
         ".................");
 
-    private sealed record Case(RulesContext Rules, GameState S, string AbilityId, AttackMode Mode, int Distance, bool OutOfCombat)
+    private sealed record Case(
+        RulesContext Rules, GameState S, string AbilityId, AttackMode Mode, int Distance, bool OutOfCombat, bool Behind)
     {
         public UseAbilityCommand Command => new(H, AbilityId, new UnitsTarget([F]), Mode);
 
@@ -141,6 +154,11 @@ public class WeaponPreviewTests
         int flat = rng.Next(3);
         bool outOfCombat = rng.Next(4) == 0;
 
+        // M1-16c-1: a foe (4) behind the target on Skewer's line, at its own AC. This draw trails every earlier one, so the
+        // earlier draws keep their values.
+        bool behind = rng.Next(2) == 0;
+        int behindAc = 6 + rng.Next(17);
+
         // The off hand: empty, a shield or a dagger, only under a one-handed or versatile main hand.
         string? off = block is not null && !profile && weapon!.Slot != EquipSlot.TwoHand
             ? offRoll switch { 0 => null, 1 => ItemFixtures.Shield, _ => Dagger }
@@ -171,6 +189,13 @@ public class WeaponPreviewTests
         }
 
         Unit[] units = hostile ? [hero, Foe(2, distance, 1), Foe(3, 0, 0)] : [hero, Foe(2, distance, 1)];
+        var next = Skewer.NextSquare(hero.Pos, new GridPos(distance, 1));
+        behind &= Open.IsWalkable(next);
+        if (behind)
+        {
+            units = [.. units, Foe(4, next.X, next.Y)];
+        }
+
         var s = GameState.Create(Open, units, (ulong)fixedSeed + 1);
         if (!profile && item != None)
         {
@@ -193,9 +218,19 @@ public class WeaponPreviewTests
             s = Give(s, F, AcId((int)delta));
         }
 
+        if (behind)
+        {
+            long behindDelta = behindAc - Effects.Number(Base, s, U, "armourClass");
+            if (behindDelta != 0)
+            {
+                s = Give(s, U, AcId((int)behindDelta));
+            }
+        }
+
         if (!outOfCombat)
         {
-            s = hostile ? InFight(s, H, F, X) : InFight(s, H, F);
+            UnitId[] order = hostile ? [H, F, X] : [H, F];
+            s = InFight(s, behind ? [.. order, U] : order);
         }
 
         if (exploitSpent)
@@ -223,7 +258,7 @@ public class WeaponPreviewTests
             rules = rules.WithMonsterProfiles([record]);
         }
 
-        return new Case(rules, s, abilityId, mode, distance, outOfCombat);
+        return new Case(rules, s, abilityId, mode, distance, outOfCombat, behind);
     }
 
     // The brute force's outcome count for t's parts (the crit count, the larger), capped past MaxOutcomes.
@@ -289,9 +324,11 @@ public class WeaponPreviewTests
         Assert.Equal(setup.Mode, result.Roll.Mode);
         Assert.Equal(setup.Bonus, result.Total - result.Roll.Kept);
 
-        // M1-16c-1: a built preview's verb lines are never default; Graze has at most one.
+        // M1-16c-1: a built preview's verb lines are never default; Graze and Skewer have at most one each.
         Assert.False(attack.Verbs.IsDefault);
         var graze = attack.Verbs.SingleOrDefault(v => v.Verb == MonsterWeapons.GrazeVerb);
+        var skewer = attack.Verbs.SingleOrDefault(v => v.Verb == TurnKeys.Skewer);
+        var skewered = r.Events.OfType<VerbFired>().SingleOrDefault(v => v.Verb == TurnKeys.Skewer);
 
         bool exploited = r.Events.OfType<ExploitApplied>().Any();
         var primary = r.Events.OfType<DamageRolled>().FirstOrDefault(d => d.Target == F);
@@ -299,6 +336,7 @@ public class WeaponPreviewTests
         if (!result.Hit)
         {
             Assert.False(exploited);
+            Assert.Null(skewered);
             if (graze is null)
             {
                 Assert.True(at < 0);
@@ -328,6 +366,34 @@ public class WeaponPreviewTests
         Assert.Equal(attack.ExploitDice > 0, exploited);
         var dealt = r.Events.Skip(at).OfType<DamageDealt>().First(e => e.Target == F);
         Assert.Equal(Damage.Resolve(c.Rules, c.S, F, roll).Total, dealt.Total);
+
+        // The Skewer line (W 7.5 step 12; box 3): on a hit, a line reaching U exists iff resolution fires Skewer on U. It
+        // applies iff the same roll is a natural 20 or meets U's AC; then U's DamageRolled has the line's parts and its
+        // DamageDealt is Damage.Resolve's total.
+        Assert.Equal(skewer is not null, skewered is not null);
+        if (skewer is null)
+        {
+            Assert.DoesNotContain(r.Events, e => e is DamageRolled d && d.Target == U);
+            return;
+        }
+
+        Assert.Equal(U, skewer.Second);
+        Assert.Equal((TurnKeys.Skewer, H), (skewered!.Verb, skewered.Source));
+        Assert.Equal(new[] { U }, skewered.Targets.ToArray());
+        bool applied = result.Roll.Kept == 20 || result.Total >= Effects.Number(c.Rules, c.S, U, "armourClass");
+        Assert.Equal(applied ? VerbResult.Applied : VerbResult.Missed, skewered.Result);
+        var second = r.Events.OfType<DamageRolled>().SingleOrDefault(d => d.Target == U);
+        if (!applied)
+        {
+            Assert.Null(second);
+            return;
+        }
+
+        Assert.NotNull(second);
+        Assert.False(second.Roll.Crit);
+        Assert.Equal(skewer.Parts.ToArray(), second.Roll.Parts.Select(x => x.Part).ToArray());
+        var secondDealt = r.Events.Skip(r.Events.IndexOf(second)).OfType<DamageDealt>().First(e => e.Target == U);
+        Assert.Equal(Damage.Resolve(c.Rules, c.S, U, second.Roll).Total, secondDealt.Total);
     }
 
     public static TheoryData<string, AttackMode, int, AttackKind> ExploitCases => new()
@@ -374,7 +440,7 @@ public class WeaponPreviewTests
     public void Weapon_preview_odds_are_exact()
     {
         var exact = new int[Enum.GetValues<AttackMode>().Length];
-        int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0;
+        int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -385,12 +451,29 @@ public class WeaponPreviewTests
             }
 
             var t = Assert.Single(p.Targets);
+            var (normal, crits, den) = PreviewKit.Faces(t);
+
+            // Every verb line against brute force (M1-16c-1). Its parts never roll a crit, so it is checked even when the
+            // attack's own parts are past the cap.
+            foreach (var line in t.Attack!.Verbs)
+            {
+                if (line.Verb == MonsterWeapons.GrazeVerb)
+                {
+                    AssertGrazeLine(c.Rules, c.S, t, line, normal, crits, den);
+                    withGraze++;
+                }
+                else
+                {
+                    AssertSkewerLine(c.Rules, c.S, t, line);
+                    withSkewer++;
+                }
+            }
+
             if (OutcomeCount(t) > MaxOutcomes)
             {
                 continue;
             }
 
-            var (normal, crits, den) = PreviewKit.Faces(t);
             Assert.Equal(PreviewKit.Ratio(normal + crits, den), t.Chance);
 
             var expected = PreviewKit.Ratio(normal, den).Multiply(PreviewKit.Mean(c.Rules, c.S, t, false));
@@ -404,13 +487,6 @@ public class WeaponPreviewTests
             outOfCombat += c.OutOfCombat ? 1 : 0;
             withExploit += t.Attack!.ExploitDice > 0 ? 1 : 0;
             withCrits += crits > 0 ? 1 : 0;
-
-            // Every Graze line against brute force: P(miss) times the mean dealt of its parts.
-            foreach (var line in t.Attack!.Verbs)
-            {
-                AssertGrazeLine(c.Rules, c.S, t, line, normal, crits, den);
-                withGraze++;
-            }
         }
 
         foreach (var mode in Enum.GetValues<AttackMode>())
@@ -418,10 +494,12 @@ public class WeaponPreviewTests
             Assert.True(exact[(int)mode] >= 1, $"{mode}: no case with at most {MaxOutcomes} outcomes");
         }
 
-        // The opener path (a preview made out of combat), an Exploit part and a Graze line are among the exact cases.
+        // The opener path (a preview made out of combat) and an Exploit part are among the exact cases; a Graze line and
+        // a Skewer line are among the checked lines.
         Assert.True(
-            outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1,
-            $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze");
+            outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1,
+            $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
+            + $"{withSkewer} with Skewer");
     }
 
     // A Graze line (M1-16c-1) against brute force: verb.graze, no second target, the chance P(miss) of t's setup, and the
@@ -434,6 +512,31 @@ public class WeaponPreviewTests
         var miss = PreviewKit.Ratio(den - normal - crits, den);
         Assert.Equal(miss, line.Chance);
         Assert.Equal(miss.Multiply(PreviewKit.Mean(rules, s, t with { Parts = line.Parts }, false)), line.ExpectedDamage);
+    }
+
+    // A Skewer line (M1-16c-1) against brute force: verb.skewer, a second target, the chance the joint count of the faces
+    // (or face pairs) of t's setup that hit the primary and whose natural 20 or total meets the second's AC, and the
+    // expected damage that chance times the brute-force mean of the line's parts (the weapon's dice, flat 0) on the second,
+    // no crit. The brute force stays at or under MaxOutcomes.
+    private static void AssertSkewerLine(RulesContext rules, GameState s, TargetPreview t, VerbPreview line)
+    {
+        Assert.Equal(TurnKeys.Skewer, line.Verb);
+        var second = Assert.NotNull(line.Second);
+        var part = Assert.Single(line.Parts);
+        Assert.Equal(0, part.Flat);
+        Assert.True(OutcomeCount(t with { Parts = line.Parts }) <= MaxOutcomes);
+
+        var setup = t.Setup!.Value;
+        long ac = Effects.Number(rules, s, second, "armourClass");
+        var rolls = setup.Mode == RollMode.Normal
+            ? Enumerable.Range(1, 20).Select(f => new D20Roll(RollMode.Normal, f, null)).ToList()
+            : Enumerable.Range(1, 20).SelectMany(a => Enumerable.Range(1, 20).Select(b => new D20Roll(setup.Mode, a, b))).ToList();
+        long both = rolls.Select(roll => Contests.ResolveAttack(setup, roll))
+            .LongCount(x => x.Hit && (x.Roll.Kept == 20 || x.Total >= ac));
+        var chance = PreviewKit.Ratio(both, rolls.Count);
+        Assert.Equal(chance, line.Chance);
+        Assert.Equal(
+            chance.Multiply(PreviewKit.Mean(rules, s, t with { Target = second, Parts = line.Parts }, false)), line.ExpectedDamage);
     }
 
     [Fact]
@@ -464,13 +567,148 @@ public class WeaponPreviewTests
         AssertGrazeLine(Base, s, t, line, normal, crits, den);
     }
 
+    private const string Spear = "item.weapon.spear";
+
+    // A Skewer scene (M1-16c-1; SkewerTests' scenes): the hero (1, Strength 2, Dexterity 3) at `at` (default (0,1)) with
+    // `weapon`; the primary F `distance` squares east at AC 10 (or `primary`); the second unit U one square east of it at
+    // AC 18 (or `second`), Hidden when asked, or none. In a fight on the hero's turn, U in the order unless `inOrder` is
+    // false.
+    private static GameState SkewerScene(
+        string weapon, int distance = 1, GridMap? map = null, GridPos? at = null, Unit? primary = null, Unit? second = null,
+        bool noSecond = false, bool hidden = false, bool inOrder = true)
+    {
+        var pos = at ?? new GridPos(0, 1);
+        var f = primary ?? Foe(2, pos.X + distance, pos.Y);
+        var u = noSecond ? null : second ?? Foe(4, f.Pos.X + 1, f.Pos.Y);
+        var s = GameState.Create(map ?? Open, u is null ? [Hero(1, pos.X, pos.Y, 2, 3), f] : [Hero(1, pos.X, pos.Y, 2, 3), f, u], 7);
+        s = Arm(Base, s, H, weapon);
+        s = WithAc(s, F, 10);
+        if (u is not null)
+        {
+            s = WithAc(s, U, 18);
+        }
+
+        if (hidden)
+        {
+            s = Conditions.Insert(Base, s, Conditions.HiddenId, U, new EffectSource(U), ConditionInsert.None).Next;
+        }
+
+        return u is not null && inOrder ? InFight(s, H, F, U) : InFight(s, H, F);
+    }
+
+    private static GameState WithAc(GameState s, UnitId unit, int ac)
+    {
+        long delta = ac - Effects.Number(Base, s, unit, "armourClass");
+        return delta == 0 ? s : Give(s, unit, AcId((int)delta));
+    }
+
+    private static TargetPreview SkewerTarget(GameState s, AttackMode mode)
+    {
+        var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F]), mode);
+        Assert.Equal(CommandError.None, p.Error);
+        var t = Assert.Single(p.Targets);
+        Assert.Equal(TurnKeys.Skewer, t.Attack!.Verb);
+        return t;
+    }
+
+    [Theory]
+    [InlineData(Spear, AttackMode.Melee, 1)]
+    [InlineData(Spear, AttackMode.Throw, 3)]
+    [InlineData(LightCrossbow, AttackMode.Melee, 4)]
+    public void Skewer_preview_is_exact(string weapon, AttackMode mode, int distance)
+    {
+        var s = SkewerScene(weapon, distance);
+        var t = SkewerTarget(s, mode);
+        var setup = t.Setup!.Value;
+        Assert.Equal(RollMode.Normal, setup.Mode);
+
+        var line = Assert.Single(t.Attack!.Verbs);
+        Assert.Equal(TurnKeys.Skewer, line.Verb);
+        Assert.Equal(U, line.Second);
+        var die = WeaponAttack.Plan(Base, s, H, Base.Ability(Attack), mode, F).Source.Die;
+        Assert.Equal(new[] { new DamagePart(DamageType.Piercing, die.Count, die.Sides, 0) }, line.Parts.ToArray());
+
+        // AC 18 is above AC 10, so the primary is hit whenever U is: on 20, and on each face whose total meets 18.
+        long need = 18 - setup.Bonus;
+        Assert.InRange(need, 2, 20);
+        var chance = PreviewKit.Ratio(21 - need, 20);
+        Assert.Equal(chance, line.Chance);
+        Assert.Equal(chance.Multiply(PreviewKit.Mean(Base, s, t with { Target = U, Parts = line.Parts }, false)), line.ExpectedDamage);
+        AssertSkewerLine(Base, s, t, line);
+
+        // Once Skewer is spent this turn, no line shows.
+        var use = new TurnKeyUse(TurnKeys.Skewer, s.TurnId);
+        var spent = s with { Units = [.. s.Units.Select(x => x.Id == H ? x with { LastUsed = [use] } : x)] };
+        Assert.Empty(SkewerTarget(spent, mode).Attack!.Verbs);
+    }
+
+    public static TheoryData<string> SkewerStops => ["empty", "wall", "edge", "unseen", "ally", "hidden", "non-participant"];
+
+    // Box 3 for Skewer's stop squares (W 7.6; Review Focus 3): each SkewerTests stop scene, with the same preconditions,
+    // previews no Skewer line.
+    [Theory]
+    [MemberData(nameof(SkewerStops))]
+    public void A_stopped_Skewer_line_previews_no_line(string stop)
+    {
+        var walled = GridMap.Parse(
+            "..........",
+            "..#.......",
+            "..........");
+        var corner = GridMap.Parse(
+            ".#........",
+            "..........",
+            "..........");
+        var edge = new GridPos(Open.Width - 2, 1);
+        string weapon = stop == "unseen" ? LightCrossbow : Spear;
+        var s = stop switch
+        {
+            "empty" => SkewerScene(weapon, second: Foe(4, 3, 1)),
+            "wall" => SkewerScene(weapon, map: walled, second: Foe(4, 3, 1)),
+            "edge" => SkewerScene(weapon, at: edge, noSecond: true),
+            "unseen" => SkewerScene(weapon, map: corner, at: new GridPos(0, 0), primary: Foe(2, 2, 1), second: Foe(4, 3, 1)),
+            "ally" => SkewerScene(weapon, second: Hero(4, 2, 1)),
+            "hidden" => SkewerScene(weapon, hidden: true),
+            _ => SkewerScene(weapon, inOrder: false),
+        };
+
+        switch (stop)
+        {
+            case "empty":
+                Assert.Null(s.UnitAt(new GridPos(2, 1)));
+                break;
+            case "wall":
+                Assert.False(s.Map.IsWalkable(new GridPos(2, 1)));
+                break;
+            case "edge":
+                Assert.False(s.Map.InBounds(Skewer.NextSquare(edge, new GridPos(edge.X + 1, 1))));
+                break;
+            case "unseen":
+                Assert.Equal(new GridPos(3, 1), Skewer.NextSquare(new GridPos(0, 0), new GridPos(2, 1)));
+                Assert.True(Sight.CanSee(s.Map, new GridPos(0, 0), new GridPos(2, 1)));
+                Assert.False(Sight.CanSee(s.Map, new GridPos(0, 0), new GridPos(3, 1)));
+                break;
+            case "ally":
+                Assert.Equal(Faction.Party, s.UnitAt(new GridPos(2, 1))!.Faction);
+                break;
+            case "hidden":
+                Assert.True(Conditions.HoldsHidden(s, U));
+                break;
+            case "non-participant":
+                Assert.DoesNotContain(U, s.Combat!.Order);
+                break;
+        }
+
+        var t = SkewerTarget(s, AttackMode.Melee);
+        Assert.DoesNotContain(t.Attack!.Verbs, v => v.Verb == TurnKeys.Skewer);
+    }
+
     [Fact]
     public void The_property_covers_every_kind()
     {
         var ok = new List<(AttackKind Kind, bool Haft)>();
         var outOfRange = new List<AttackKind>();
         bool crit = false, advantage = false, disadvantage = false, exploit = false, untrained = false, strained = false,
-            precision = false, opener = false, graze = false;
+            precision = false, opener = false, graze = false, skewerApplied = false, skewerMissed = false, skewerStopped = false;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -500,6 +738,14 @@ public class WeaponPreviewTests
             precision |= c.Rules.Weapons.PrecisionEnabled && attack.Kind == AttackKind.Launcher && attack.Ability == Ability.Dexterity;
             opener |= c.OutOfCombat;
             graze |= r.Events.OfType<VerbFired>().Any(v => v.Verb == MonsterWeapons.GrazeVerb);
+            var skewer = r.Events.OfType<VerbFired>().SingleOrDefault(v => v.Verb == TurnKeys.Skewer);
+            skewerApplied |= skewer is { Result: VerbResult.Applied };
+            skewerMissed |= skewer is { Result: VerbResult.Missed };
+
+            // A Skewer weapon's hit with a unit placed behind the target that fires no Skewer: the line stopped.
+            bool skewerWeapon = attack.Weapon is "item.weapon.spear" or LightCrossbow;
+            bool hit = r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result.Hit;
+            skewerStopped |= skewerWeapon && c.Behind && hit && skewer is null;
         }
 
         AttackKind[] seenOk = [AttackKind.Melee, AttackKind.Reach, AttackKind.Throw, AttackKind.Launcher, AttackKind.Unarmed];
@@ -519,8 +765,10 @@ public class WeaponPreviewTests
         }
 
         Assert.True(
-            crit && advantage && disadvantage && exploit && untrained && strained && precision && opener && graze,
+            crit && advantage && disadvantage && exploit && untrained && strained && precision && opener && graze
+                && skewerApplied && skewerMissed && skewerStopped,
             $"crit {crit}, advantage {advantage}, disadvantage {disadvantage}, exploit {exploit}, untrained {untrained}, "
-            + $"strained {strained}, precision {precision}, opener {opener}, graze {graze}");
+            + $"strained {strained}, precision {precision}, opener {opener}, graze {graze}, skewerApplied {skewerApplied}, "
+            + $"skewerMissed {skewerMissed}, skewerStopped {skewerStopped}");
     }
 }
