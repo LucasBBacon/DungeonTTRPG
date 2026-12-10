@@ -583,8 +583,9 @@ public class MoveFramePersistenceTests
             // The mover exempt.
             ("the mover Disengaged", WithUnit(asked, E2, u => u with { Budget = u.Budget with { Disengaged = true } })),
 
-            // E2 now on the east edge (8,2): the rebuilt start (9,2) is off the map.
-            ("the start off the map", WithUnit(asked, E2, u => u with { Pos = P(8, 2) })),
+            // E2 now on the west edge (0,2), inside P1's reach-2 zone, and the frame's step E: the rebuilt start (-1,2) is
+            // off the map. Only the walkable check stands between the resume and reading that square.
+            ("the start off the map", WithUnit(asked, E2, u => u with { Pos = P(0, 2) }) with { Moving = f with { Dir = Direction.E } }),
 
             // The rebuilt start (5,2) is a wall.
             ("the start a wall", asked with { Map = asked.Map.With(P(5, 2), Tile.Wall) }),
@@ -596,8 +597,9 @@ public class MoveFramePersistenceTests
             ("the held unit off the start", WithUnit(dragged, P3, u => u with { Pos = P(5, 3) })),
         };
 
-        Assert.Equal(P(9, 2), P(8, 2).Step(Direction.E));
-        Assert.False(asked.Map.InBounds(P(9, 2)));
+        Assert.Equal(P(-1, 2), P(0, 2).Step(Direction.E.Opposite()));
+        Assert.False(asked.Map.InBounds(P(-1, 2)));
+        Assert.True(Threat.InZone(WR, asked, asked.FindUnit(P1)!, P(0, 2)));
         foreach (var (name, s) in cases)
         {
             foreach (bool take in new[] { false, true })
@@ -607,6 +609,22 @@ public class MoveFramePersistenceTests
                     thrown?.GetType() == typeof(InvalidOperationException),
                     $"{name} ({(take ? "take" : "decline")}): {thrown?.GetType().Name ?? "no exception"}: {thrown?.Message}");
             }
+        }
+
+        // Check 1: the sound frame answered under rules where verb.receive is inert (its wave moved to M2, which gives no
+        // hook).
+        var inert = RulesContext.Create(
+            ItemFixtures.RepositoryWith(("items/verbs.json", t => t
+                .Replace("{\"id\": \"verb.receive\", \"kind\": \"guard\", \"wave\": \"M1\"", "{\"id\": \"verb.receive\", \"kind\": \"guard\", \"wave\": \"M2\"", StringComparison.Ordinal)
+                .Replace(", \"hook\": \"hook.verb.receive\"", string.Empty, StringComparison.Ordinal))),
+            pools: AbilityFixtures.PoolTable,
+            items: [.. ItemFixtures.All, WeaponFixtures.Wand]);
+        Assert.True(Waves.IsInert(inert.FindVerb(VerbIds.Receive)!.Wave));
+        foreach (bool take in new[] { false, true })
+        {
+            var thrown = Record.Exception(() => Engine.Apply(asked, Answer(asked, take), inert));
+            Assert.True(thrown?.GetType() == typeof(InvalidOperationException), $"inert verb: {thrown?.GetType().Name}: {thrown?.Message}");
+            Assert.Contains("built reaction verb", thrown!.Message, StringComparison.Ordinal);
         }
     }
 }
