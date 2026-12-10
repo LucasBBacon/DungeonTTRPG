@@ -904,7 +904,8 @@ public static class Engine
     /// so after the provoke stage the re-check cannot fail: the throw marks W 8's segment-end seam, where a later reaction
     /// that does must end the command, accepted, with no <see cref="UnitMoved"/> and no movement spent (RR10 2.1 item 4).
     /// The step spends its cost (<see cref="Turns.StepCost"/>: 2 for a crawl or a drag, otherwise 1; M1-13b plan call 3)
-    /// and does not tick (ticks are out-of-combat time, CO 5.5); a drag's held unit then follows
+    /// and counts one own square moved (<see cref="Turns.CountOwnStep"/>; M1-16c-2), and does not tick (ticks are
+    /// out-of-combat time, CO 5.5); a drag's held unit then follows
     /// (<see cref="ForcedMovement.Follow"/>; M1-13b plan call 5), before the one separation check; a step onto a shrine
     /// raises its decision.
     /// </summary>
@@ -925,7 +926,7 @@ public static class Engine
         events.Add(new UnitMoved(unit.Id, from, to));
         int cost = Turns.StepCost(rules, s, unit.Id, to, move.Drag);
         var budget = unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + cost) };
-        var next = s with { Units = s.Units.SetItem(index, unit with { Pos = to, Budget = budget }) };
+        var next = Turns.CountOwnStep(s with { Units = s.Units.SetItem(index, unit with { Pos = to, Budget = budget }) }, unit.Id);
 
         // M1-13b plan call 5: the held unit follows (budget untouched); the one separation check below follows it.
         if (move.Drag)

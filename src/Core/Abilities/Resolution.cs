@@ -854,6 +854,7 @@ internal static class Resolution
         events.Add(new AttackRolled(use.User, target, result));
         if (!result.Hit)
         {
+            s = RecordAttackFacts(rules, s, use, target, plan);
             return Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
         }
 
@@ -887,6 +888,7 @@ internal static class Resolution
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
         ImmutableArray<GameEvent>.Builder events, ImmutableArray<AbilityEffect> extraEffects = default)
     {
+        s = RecordAttackFacts(rules, s, use, target, plan);
         if (plan.ExploitDice > 0)
         {
             s = MarkUsed(s, use.User, TurnKeys.Exploit);
@@ -935,6 +937,40 @@ internal static class Resolution
         }
 
         return s;
+    }
+
+    // M1-16c-2 lead's call 8 (W 7.6 :975-992; owner answers 2 and 5): the attack facts of one weapon attack, written once,
+    // after the last Replan (Struck's miss branch, before Graze; the top of LandWeapon), and only by the unit holding
+    // the turn (so never by the opener, nor by a reaction). AttacksDeclared + 1; the target joins LungeUsed when the user
+    // has moved at least WeaponAttack.LungeMinMoved squares; and the off-hand trigger LightAttackAction becomes this
+    // action's ordinal when the attack is the primary one of an Attack action, made with the main-hand light weapon,
+    // melee, reach or thrown (untrained and Strained attacks count; a monster profile, an improvised or unarmed attack,
+    // an action-cost weapon attack and a skill contest do not). The Primary test guards 16d's roles: no M1 Cleave
+    // follow-up reaches it with the trigger unset.
+    private static GameState RecordAttackFacts(RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan)
+    {
+        _ = rules;
+        if (s.Combat is not { } c || !c.HoldsTurn(use.User))
+        {
+            return s;
+        }
+
+        var user = s.FindUnit(use.User)!;
+        var budget = user.Budget with { AttacksDeclared = checked(user.Budget.AttacksDeclared + 1) };
+        if (plan.Role == AttackRole.Primary
+            && use.Ability.Cost.Kind == CostKind.Attack
+            && plan.Source.Profile is null
+            && plan.Source.Hand == Hand.Main
+            && plan.Source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Throw
+            && ItemRules.IsLight(plan.Source.Item!))
+        {
+            budget = budget with { LightAttackAction = budget.ActionsUsed };
+        }
+
+        var combat = user.Budget.SquaresMoved >= WeaponAttack.LungeMinMoved
+            ? c with { LungeUsed = GameState.SortedInsert(c.LungeUsed, target) }
+            : c;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(user), user with { Budget = budget }), Combat = combat };
     }
 
     // W 7.5 step 9 (M1-16c-2 Task 6; W 7.1 :661, W 19 :1943-1945; lead's call 12): Topple on a target that stood after

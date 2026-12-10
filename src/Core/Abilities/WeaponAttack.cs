@@ -76,6 +76,17 @@ internal readonly record struct DerivedDie(WeaponDice Die, bool Exploit);
 internal static class WeaponAttack
 {
     /// <summary>
+    /// The most own-turn squares a unit may have moved for Aim (W 7.6 :983-986): none. The seam 16e's Settled Aim widens.
+    /// </summary>
+    internal const int AimMaxMoved = 0;
+
+    /// <summary>
+    /// The fewest own-turn squares a unit must have moved for Lunge (W 7.6 :987-992): 2. The seam 16e's Quick Lunge
+    /// narrows; <c>Resolution.RecordAttackFacts</c> reads it for <see cref="CombatState.LungeUsed"/>.
+    /// </summary>
+    internal const int LungeMinMoved = 2;
+
+    /// <summary>
     /// The target-free checks (plan call 4; AB 14.3 step 2, cost-like, so before the target shape). First a monster
     /// profile's attack (M1-16b-2 Task 18; plan call 25): the melee input only, else <see cref="CommandError.InvalidOption"/>,
     /// and nothing else is checked (no held weapon, no Loading). A <c>natural.*</c> id or a record with a declared ability
