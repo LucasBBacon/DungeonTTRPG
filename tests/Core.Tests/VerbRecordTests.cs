@@ -161,6 +161,32 @@ public class VerbRecordTests
         Assert.All(StubVerbs, id => Assert.Null(Verb(id).Hook));
     }
 
+    // W 21.2 box 3 (M1-16c-2 Task 15): each built verb's previewHint, and the reader that shows it. A hint read by a
+    // later milestone is pinned here so that milestone finds it unchanged.
+    [Theory]
+    [InlineData("verb.aim", VerbPreviewHint.PlantedBadge)] // M1-25: the badge; the preview already shows ExploitDice.
+    [InlineData("verb.cleave", VerbPreviewHint.SecondTarget)] // VerbPreview.Second.
+    [InlineData("verb.graze", VerbPreviewHint.None)] // No reader: the line's chance and parts say it all.
+    [InlineData("verb.lunge", VerbPreviewHint.QualifyingSquares)] // M1-25: the qualifying-square overlay.
+    [InlineData("verb.nick", VerbPreviewHint.None)] // No reader: Nick shows as the off-hand attack's cost.
+    [InlineData("verb.parry", VerbPreviewHint.WardAc)] // M1-16d: the ward's AC.
+    [InlineData("verb.pry", VerbPreviewHint.None)] // M1-17 reads Pry's effect; no hint.
+    [InlineData("verb.push", VerbPreviewHint.LandingSquare)] // VerbPreview.Landing.
+    [InlineData("verb.receive", VerbPreviewHint.ZoneRing)] // M1-16d: the threatened-zone ring.
+    [InlineData("verb.skewer", VerbPreviewHint.SecondTarget)] // VerbPreview.Second.
+    [InlineData("verb.topple", VerbPreviewHint.None)] // No reader: the line's save setup is the preview.
+    public void Each_built_verbs_preview_hint_has_a_reader(string id, VerbPreviewHint hint) =>
+        Assert.Equal(hint, Verb(id).PreviewHint);
+
+    [Fact]
+    public void The_preview_hint_rows_are_the_M1_verbs()
+    {
+        var rows = typeof(VerbRecordTests).GetMethod(nameof(Each_built_verbs_preview_hint_has_a_reader))!
+            .GetCustomAttributes(typeof(InlineDataAttribute), false).Cast<InlineDataAttribute>()
+            .Select(a => (string)a.GetData(null!).Single()[0]).ToArray();
+        Assert.Equal(M1Verbs, rows);
+    }
+
     [Theory]
     [InlineData("verb.push", "Push", "On a hit, you may push the target 1 square straight away. It cannot push a unit more than one size larger than you.")]
     [InlineData("verb.hook", "Hook", "On a hit, you may pull the target 1 square toward you. If it is already adjacent, you may instead shift it up to 2 squares around you, to another unoccupied square adjacent to you. Same size limit.")]

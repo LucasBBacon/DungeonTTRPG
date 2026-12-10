@@ -1,0 +1,133 @@
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Damage;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
+using Xunit;
+using static Dungeon.Core.Tests.WeaponFixtures;
+
+namespace Dungeon.Core.Tests;
+
+// The class shares its name with its namespace, so name it explicitly inside this namespace.
+using Conditions = Dungeon.Core.Conditions.Conditions;
+
+/// <summary>
+/// M1-16c-2 Task 15 (W 7.5, W 21.2 test 18; Review Focus 3; lead's calls 1 and 17): the step order across verbs. A hit's
+/// damage (step 8), then Topple's save and Prone (9), then the forced move (10), then Cleave's attack (12); then, at step
+/// 15, the attack's one <see cref="VerbFired"/>, <see cref="ExploitApplied"/> and <see cref="AbilityResolved"/>. Each scene
+/// is in a fight on the hero's turn.
+/// </summary>
+public class VerbPipelineOrderTests
+{
+    private static readonly UnitId H = new(1);
+    private static readonly UnitId F = new(2);
+    private static readonly UnitId X = new(3);
+
+    private const string Mace = "item.weapon.mace";
+    private const string Greataxe = "item.weapon.greataxe";
+    private const string Handaxe = "item.weapon.handaxe";
+
+    private static readonly RulesContext R = RulesWith([PushOne, MonsterShot]);
+
+    private static readonly GridMap Open = GridMap.Parse(
+        "........",
+        "........",
+        "........",
+        "........");
+
+    private static Unit Holding(Unit unit, string ability) =>
+        unit with { Abilities = [.. unit.Abilities.Append(ability).Order(StringComparer.Ordinal)] };
+
+    // The events from the first DamageRolled on, as types.
+    private static Type[] FromDamage(StepResult r) =>
+        [.. r.Events.SkipWhile(e => e is not DamageRolled).Select(e => e.GetType())];
+
+    // The hero (1, Strength 2) at (0,1) holding test.wa.push1, with a mace; the exposed, Frail tough foe F (2) at (1,1).
+    // test.wa.push1 is the record's own push, made with the mace, which topples: Topple's save comes before the push.
+    [Fact]
+    public void Topple_comes_before_the_push()
+    {
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [Holding(Hero(1, 0, 1, str: 2), PushOneId), ToughFoe(2, 1, 1)], seed);
+            s = Give(Give(Arm(R, s, H, Mace), F, AbilityFixtures.Exposed), F, FrailId);
+            return InFight(s, H, F);
+        }
+
+        StepResult Push(GameState s) => Engine.Apply(s, new UseAbilityCommand(H, PushOneId, new UnitsTarget([F])), R);
+        static bool Toppled(StepResult r) =>
+            PlainHit(r) && r.Events.Any(e => e is SaveRolled { Result.Success: false });
+        var r = Push(Make(SeedWhere(Make, Push, Toppled)));
+        Assert.True(Toppled(r));
+
+        Assert.Equal(
+            [
+                typeof(DamageRolled), typeof(DamageDealt), typeof(SaveRolled), typeof(ConditionApplied), typeof(UnitMoved),
+                typeof(ForcedMoved), typeof(VerbFired), typeof(AbilityResolved),
+            ],
+            FromDamage(r));
+        Assert.Equal((Conditions.ProneId, F), (r.Events.OfType<ConditionApplied>().Single().ConditionId, r.Events.OfType<ConditionApplied>().Single().Holder));
+        var moved = r.Events.OfType<ForcedMoved>().Single();
+        Assert.Equal((F, new GridPos(1, 1), new GridPos(2, 1)), (moved.Moved, moved.From, moved.To));
+        var fired = r.Events.OfType<VerbFired>().Single();
+        Assert.Equal((VerbIds.Topple, H, VerbResult.Applied), (fired.Verb, fired.Source, fired.Result));
+    }
+
+    // The hero (1) at (1,1); the exposed primary F (2) at (2,1) on 1 HP, so a hit kills it; the exposed tough foe X (3) at
+    // (2,0), the Cleave candidate.
+    private static GameState CleaveScene(ulong seed, Unit hero, string? weapon)
+    {
+        var s = GameState.Create(Open, [hero, Foe(2, 2, 1) with { Hp = 1 }, ToughFoe(3, 2, 0)], seed);
+        s = weapon is null ? s : Arm(R, s, H, weapon);
+        s = Give(Give(s, F, AbilityFixtures.Exposed), X, AbilityFixtures.Exposed);
+        return InFight(s, H, F, X);
+    }
+
+    private static bool BothHit(StepResult r) =>
+        r.Ok && r.Events.OfType<AttackRolled>().Select(a => a.Result).ToArray() is [{ Hit: true, Crit: false }, { Hit: true, Crit: false }];
+
+    private static readonly Type[] CleaveOrder =
+    [
+        typeof(DamageRolled), typeof(DamageDealt), typeof(UnitDied), typeof(AttackDeclared), typeof(AttackRolled), typeof(DamageRolled),
+        typeof(DamageDealt), typeof(VerbFired),
+    ];
+
+    // Cleave's attack comes after the primary's landing (its death square) and before the step-15 tail; with Exploit
+    // taken (a keen Dexterity handaxe, a monster profile on the hero), ExploitApplied sits between VerbFired and
+    // AbilityResolved.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Cleave_comes_after_the_landing_and_before_Exploit(bool exploit)
+    {
+        var rules = exploit
+            ? R.WithMonsterProfiles([new MonsterAttackProfile(H, MonsterShot.Id, 0, R.FindItem(Handaxe), false, null)])
+            : R;
+        string ability = exploit ? MonsterShot.Id : Attack;
+        GameState Make(ulong seed) => exploit
+            ? Give(CleaveScene(seed, Holding(Hero(1, 1, 1, 0, 3), MonsterShot.Id), null), H, KeenId)
+            : CleaveScene(seed, Hero(1, 1, 1, str: 2), Greataxe);
+        StepResult Strike(GameState s) => Engine.Apply(s, new UseAbilityCommand(H, ability, new UnitsTarget([F])), rules);
+
+        var s = Make(SeedWhere(Make, Strike, BothHit));
+        var plan = WeaponAttack.Plan(rules, s, H, rules.Ability(ability), AttackMode.Melee, F);
+        Assert.Equal((TurnKeys.Cleave, exploit ? 1 : 0), (plan.Verb?.Id, plan.ExploitDice));
+        var r = Strike(s);
+        Assert.True(BothHit(r));
+
+        Type[] tail = exploit ? [typeof(ExploitApplied), typeof(AbilityResolved)] : [typeof(AbilityResolved)];
+        Assert.Equal([.. CleaveOrder, .. tail], FromDamage(r));
+        Assert.Equal((F, new GridPos(2, 1)), (r.Events.OfType<UnitDied>().Single().Unit, r.Events.OfType<UnitDied>().Single().At));
+        var cleave = r.Events.OfType<AttackDeclared>().Single(d => d.Role == AttackRole.Cleave);
+        Assert.Equal((H, X), (cleave.Source, cleave.Target));
+        Assert.Equal([F, X], r.Events.OfType<DamageRolled>().Select(d => d.Target).ToArray());
+        Assert.Equal([F, X], r.Events.OfType<DamageDealt>().Select(d => d.Target).ToArray());
+        var fired = r.Events.OfType<VerbFired>().Single();
+        Assert.Equal((TurnKeys.Cleave, H, VerbResult.Applied), (fired.Verb, fired.Source, fired.Result));
+        Assert.Equal(new[] { X }, fired.Targets.ToArray());
+        if (exploit)
+        {
+            Assert.Equal(new ExploitApplied(H, 1, plan.Source.Die.Sides, false), r.Events.OfType<ExploitApplied>().Single());
+        }
+    }
+}

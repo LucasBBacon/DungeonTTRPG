@@ -45,7 +45,11 @@ public class WeaponPreviewTests
     /// opener's) cannot move their attack roll. An Aim (longbow) and a Lunge (rapier, moved 2) need a trained, unstrained
     /// wielder that has not moved or has moved 2 (M1-16c-2 Task 9), rare among the first seeds too, so the longbow and
     /// rapier seeds, each an in-fight case that aims or lunges, one hitting and one missing, keep both lines and both of
-    /// their VerbFired tails among the cases.
+    /// their VerbFired tails among the cases. A Topple that fires needs a trained, unstrained mace or greatclub hit on a
+    /// standing, unmarked, not Prone F, and a Cleave that fires a trained handaxe or greataxe hit with the adjacent hostile
+    /// present (M1-16c-2 Task 15), rare too, so the mace seeds (one Resisted, one Applied) and the handaxe seeds (one
+    /// Applied, one Missed) keep each outcome among the cases. No melee handaxe seed under 100 fires a Missed Cleave, so
+    /// that row's seed is 299: its fixed seed equals the handaxe's Improvised seed 99, which is no row, so it stays distinct.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -57,6 +61,10 @@ public class WeaponPreviewTests
         ("item.weapon.longbow", AttackMode.Melee, 55),
         ("item.weapon.rapier", AttackMode.Melee, 16),
         ("item.weapon.rapier", AttackMode.Melee, 90),
+        ("item.weapon.mace", AttackMode.Melee, 9),
+        ("item.weapon.mace", AttackMode.Melee, 83),
+        ("item.weapon.handaxe", AttackMode.Melee, 40),
+        ("item.weapon.handaxe", AttackMode.Melee, 299),
     ];
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
@@ -108,12 +116,15 @@ public class WeaponPreviewTests
         ".................",
         ".................");
 
+    // Decline is the use's verb opt-out (M1-16c-2 Task 15): set only on a case whose weapon is Declinable, and passed by
+    // both the preview and the command.
     private sealed record Case(
-        RulesContext Rules, GameState S, string AbilityId, AttackMode Mode, int Distance, bool OutOfCombat, bool Behind)
+        RulesContext Rules, GameState S, string AbilityId, AttackMode Mode, int Distance, bool OutOfCombat, bool Behind,
+        bool Decline = false)
     {
-        public UseAbilityCommand Command => new(H, AbilityId, new UnitsTarget([F]), Mode);
+        public UseAbilityCommand Command => new(H, AbilityId, new UnitsTarget([F]), Mode, Decline);
 
-        public AbilityPreview Preview() => AbilityUse.Preview(Rules, S, H, AbilityId, new UnitsTarget([F]), Mode);
+        public AbilityPreview Preview() => AbilityUse.Preview(Rules, S, H, AbilityId, new UnitsTarget([F]), Mode, Decline);
 
         public StepResult Resolve() => Engine.Apply(S, Command, Rules);
 
@@ -181,6 +192,19 @@ public class WeaponPreviewTests
         // earlier draw.
         int moved = rng.Next(3);
 
+        // M1-16c-2 Task 15 (box 3 for every verb): these draws trail every earlier one, in this order, and are drawn on
+        // every case; each applies only where gated. The opt-out (a Declinable weapon); F Prone (mace or greatclub); F
+        // marked toppled this round (mace or greatclub, in a fight); F verb-moved this round (warhammer or sling, in a
+        // fight); F Huge (warhammer or sling); F adjacent to the hero at turn start (in a fight).
+        bool decline = rng.Next(4) == 0;
+        bool prone = rng.Next(4) == 0;
+        bool toppleMarked = rng.Next(4) == 0;
+        bool verbMoved = rng.Next(4) == 0;
+        bool huge = rng.Next(6) == 0;
+        bool adjacentAtStart = rng.Next(2) == 0;
+        bool toppler = item is "item.weapon.mace" or "item.weapon.greatclub";
+        bool pusher = item is Warhammer or "item.weapon.sling";
+
         // The off hand: empty, a shield or a dagger, only under a one-handed or versatile main hand.
         string? off = block is not null && !profile && weapon!.Slot != EquipSlot.TwoHand
             ? offRoll switch { 0 => null, 1 => ItemFixtures.Shield, _ => Dagger }
@@ -210,7 +234,8 @@ public class WeaponPreviewTests
             hero = hero with { Abilities = [.. hero.Abilities.Append(abilityId).Order(StringComparer.Ordinal)] };
         }
 
-        Unit[] units = hostile ? [hero, Foe(2, distance, 1), Foe(3, 0, 0)] : [hero, Foe(2, distance, 1)];
+        var foe = huge && pusher ? Foe(2, distance, 1) with { Size = UnitSize.Huge } : Foe(2, distance, 1);
+        Unit[] units = hostile ? [hero, foe, Foe(3, 0, 0)] : [hero, foe];
         var next = Skewer.NextSquare(hero.Pos, new GridPos(distance, 1));
         behind &= Open.IsWalkable(next);
         if (behind)
@@ -249,6 +274,11 @@ public class WeaponPreviewTests
             }
         }
 
+        if (prone && toppler)
+        {
+            s = Conditions.Insert(Base, s, Conditions.ProneId, F, new EffectSource(F), ConditionInsert.None).Next;
+        }
+
         if (!outOfCombat)
         {
             UnitId[] order = hostile ? [H, F, X] : [H, F];
@@ -264,6 +294,25 @@ public class WeaponPreviewTests
         {
             var use = new TurnKeyUse(TurnKeys.Exploit, s.TurnId);
             s = s with { Units = [.. s.Units.Select(u => u.Id == H ? u with { LastUsed = [use] } : u)] };
+        }
+
+        // The fight-only verb state, after InFight: a round mark or an own-turn list exists only within a fight.
+        if (!outOfCombat)
+        {
+            if (toppleMarked && toppler)
+            {
+                s = GameState.MarkRound(s, F, RoundKeys.Topple);
+            }
+
+            if (verbMoved && pusher)
+            {
+                s = GameState.MarkRound(s, F, RoundKeys.VerbMoved);
+            }
+
+            if (adjacentAtStart)
+            {
+                s = s with { Combat = s.Combat! with { TurnStartAdjacent = [F] } };
+            }
         }
 
         var rules = Base;
@@ -285,7 +334,8 @@ public class WeaponPreviewTests
             rules = rules.WithMonsterProfiles([record]);
         }
 
-        return new Case(rules, s, abilityId, mode, distance, outOfCombat, behind);
+        decline &= WeaponAttack.Declinable(rules, s, H, rules.Ability(abilityId), mode);
+        return new Case(rules, s, abilityId, mode, distance, outOfCombat, behind, decline);
     }
 
     // The brute force's outcome count for t's parts (the crit count, the larger), capped past MaxOutcomes.
@@ -375,6 +425,13 @@ public class WeaponPreviewTests
             }
         }
 
+        // M1-16c-2 Task 15: the Aim line exists iff the attack is declared aimed; the declared roll mode (above) covers
+        // Lunge's advantage.
+        Assert.Equal(attack.Verbs.Any(v => v.Verb == VerbIds.Aim), declared.Aim);
+        AssertDeclinedVerb(c, attack, r);
+        AssertToppleAndPush(c, attack, r, result.Hit);
+        AssertCleave(c, attack, r, result.Hit);
+
         bool exploited = r.Events.OfType<ExploitApplied>().Any();
         var primary = r.Events.OfType<DamageRolled>().FirstOrDefault(d => d.Target == F);
         int at = primary is null ? -1 : r.Events.IndexOf(primary);
@@ -409,6 +466,11 @@ public class WeaponPreviewTests
         var roll = primary!.Roll;
         Assert.Equal(t.Parts.ToArray(), roll.Parts.Select(x => x.Part).ToArray());
         Assert.Equal(attack.ExploitDice > 0, exploited);
+        if (exploited)
+        {
+            Assert.Equal(attack.ExploitDice, Assert.Single(r.Events.OfType<ExploitApplied>()).Dice);
+        }
+
         var dealt = r.Events.Skip(at).OfType<DamageDealt>().First(e => e.Target == F);
         Assert.Equal(Damage.Resolve(c.Rules, c.S, F, roll).Total, dealt.Total);
 
@@ -439,6 +501,241 @@ public class WeaponPreviewTests
         Assert.Equal(skewer.Parts.ToArray(), second.Roll.Parts.Select(x => x.Part).ToArray());
         var secondDealt = r.Events.Skip(r.Events.IndexOf(second)).OfType<DamageDealt>().First(e => e.Target == U);
         Assert.Equal(Damage.Resolve(c.Rules, c.S, U, second.Roll).Total, secondDealt.Total);
+    }
+
+    // The opt-out (M1-16c-2 Task 15; lead's call 6): the preview's Declinable is the command boundary's; a declined verb
+    // shows as a null Verb, with no line and no VerbFired of the weapon's verb.
+    private static void AssertDeclinedVerb(Case c, WeaponAttackPreview attack, StepResult r)
+    {
+        Assert.Equal(WeaponAttack.Declinable(c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode), attack.Declinable);
+        if (!c.Decline)
+        {
+            return;
+        }
+
+        Assert.True(attack.Declinable);
+        Assert.Null(attack.Verb);
+        string verb = Assert.IsType<string>(c.Rules.FindItem(attack.Weapon!)!.Weapon!.Verb);
+        Assert.DoesNotContain(attack.Verbs, v => v.Verb == verb);
+        Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb == verb);
+    }
+
+    // The Topple and Push lines (M1-16c-2 Task 15; W 7.5 steps 9-10; lead's call 15). The preview assumes F survives step
+    // 8; when F died at step 8, or the attack missed, resolution raises no Topple save and no forced move. Otherwise a
+    // Topple line exists iff F makes the save (rolled or auto-failed), on the line's setup, and the save's outcome sets the
+    // Topple VerbFired's result (Resisted on a pass, Applied with Prone on a fail); a Push line exists iff Push fires, its
+    // landing is ForcedMoved's To, and it is Blocked iff the landing is F's square.
+    private static void AssertToppleAndPush(Case c, WeaponAttackPreview attack, StepResult r, bool hit)
+    {
+        var toppleLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Topple);
+        var pushLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Push);
+        var rolledSave = r.Events.OfType<SaveRolled>().SingleOrDefault(e => e.Target == F);
+        var autoFailed = r.Events.OfType<SaveAutoFailed>().SingleOrDefault(e => e.Unit == F);
+        var toppled = r.Events.OfType<VerbFired>().SingleOrDefault(v => v.Verb == VerbIds.Topple);
+        var pushed = r.Events.OfType<VerbFired>().SingleOrDefault(v => v.Verb == VerbIds.Push);
+        var forced = r.Events.OfType<ForcedMoved>().SingleOrDefault(m => m.Moved == F);
+        bool died = r.Events.Any(e => e is UnitDied d && d.Unit == F);
+        if (!hit || died)
+        {
+            Assert.Null(rolledSave);
+            Assert.Null(autoFailed);
+            Assert.Null(toppled);
+            Assert.Null(pushed);
+            Assert.DoesNotContain(r.Events, e => e is ForcedMoved);
+            return;
+        }
+
+        bool saved = rolledSave is not null || autoFailed is not null;
+        Assert.Equal(toppleLine is not null, saved);
+        if (toppleLine is not null)
+        {
+            var setup = Assert.NotNull(toppleLine.Setup);
+            bool proneApplied = r.Events.Any(e => e is ConditionApplied a && a.Holder == F && a.ConditionId == Conditions.ProneId);
+            if (rolledSave is not null)
+            {
+                var save = rolledSave.Result;
+                Assert.Equal((setup.Target, setup.Mode, setup.Bonus), (save.Target, save.Roll.Mode, save.Total - save.Roll.Kept));
+                Assert.Equal(!save.Success, proneApplied);
+            }
+            else
+            {
+                Assert.Equal(Save.Fortitude, autoFailed!.Save);
+                Assert.True(Conditions.AutoFails(c.Rules, c.S, F, Save.Fortitude));
+                Assert.True(proneApplied);
+            }
+
+            if (r.State.Ended is null)
+            {
+                Assert.NotNull(toppled);
+                Assert.Equal((H, proneApplied ? VerbResult.Applied : VerbResult.Resisted), (toppled.Source, toppled.Result));
+                Assert.Equal(new[] { F }, toppled.Targets.ToArray());
+            }
+        }
+        else
+        {
+            Assert.Null(toppled);
+        }
+
+        Assert.Equal(pushLine is not null, forced is not null);
+        if (r.State.Ended is null)
+        {
+            Assert.Equal(pushLine is not null, pushed is not null);
+        }
+
+        if (pushLine is null)
+        {
+            return;
+        }
+
+        var landing = Assert.NotNull(pushLine.Landing);
+        Assert.Equal(landing, forced!.To);
+        if (pushed is not null)
+        {
+            bool blocked = landing == c.S.FindUnit(F)!.Pos;
+            Assert.Equal((H, blocked ? VerbResult.Blocked : VerbResult.Applied), (pushed.Source, pushed.Result));
+            Assert.Equal(new[] { F }, pushed.Targets.ToArray());
+        }
+    }
+
+    // The Cleave line (M1-16c-2 Task 15; W 7.5 step 12; owner answer 4): on a hit, a line exists iff resolution declares
+    // a Cleave attack, on the line's second target; that attack's roll is the line's setup on the drawn d20, and on a hit
+    // its damage is the line's parts. The Cleave VerbFired is Applied iff that roll hits.
+    private static void AssertCleave(Case c, WeaponAttackPreview attack, StepResult r, bool hit)
+    {
+        var line = attack.Verbs.SingleOrDefault(v => v.Verb == TurnKeys.Cleave);
+        var declared = r.Events.OfType<AttackDeclared>().SingleOrDefault(d => d.Role == AttackRole.Cleave);
+        var cleaved = r.Events.OfType<VerbFired>().SingleOrDefault(v => v.Verb == TurnKeys.Cleave);
+        if (!hit)
+        {
+            Assert.Null(declared);
+            Assert.Null(cleaved);
+            return;
+        }
+
+        Assert.Equal(line is not null, declared is not null);
+        if (line is null)
+        {
+            Assert.Null(cleaved);
+            return;
+        }
+
+        var second = Assert.NotNull(line.Second);
+        Assert.Equal((H, second), (declared!.Source, declared.Target));
+        var setup = Assert.NotNull(line.Setup);
+        var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == second).Result;
+        Assert.Equal((setup.Target, setup.Mode, setup.Bonus), (rolled.Target, rolled.Roll.Mode, rolled.Total - rolled.Roll.Kept));
+        Assert.Equal(setup.Mode, declared.RollMode);
+        var damage = r.Events.OfType<DamageRolled>().SingleOrDefault(d => d.Target == second);
+        Assert.Equal(rolled.Hit, damage is not null);
+        if (damage is not null)
+        {
+            Assert.Equal(line.Parts.ToArray(), damage.Roll.Parts.Select(x => x.Part).ToArray());
+            var dealt = r.Events.Skip(r.Events.IndexOf(damage)).OfType<DamageDealt>().First(e => e.Target == second);
+            Assert.Equal(Damage.Resolve(c.Rules, c.S, second, damage.Roll).Total, dealt.Total);
+        }
+
+        if (r.State.Ended is null)
+        {
+            Assert.NotNull(cleaved);
+            Assert.Equal((H, rolled.Hit ? VerbResult.Applied : VerbResult.Missed), (cleaved.Source, cleaved.Result));
+            Assert.Equal(new[] { second }, cleaved.Targets.ToArray());
+        }
+    }
+
+    private const string Handaxe = "item.weapon.handaxe";
+    private const string OffHandId = "act.offhand";
+
+    private static readonly string[] LightPair = [Dagger, Handaxe];
+
+    public static TheoryData<string, string, int, AttackMode> OffHandCases()
+    {
+        var data = new TheoryData<string, string, int, AttackMode>();
+        foreach (var main in LightPair)
+        {
+            foreach (var off in LightPair)
+            {
+                for (int seed = 0; seed < 10; seed++)
+                {
+                    data.Add(main, off, seed, AttackMode.Melee);
+                    data.Add(main, off, seed, AttackMode.Throw);
+                }
+            }
+        }
+
+        return data;
+    }
+
+    // Box 3 for the off-hand attack (M1-16c-2 Task 15; W 11.3; Review Focus 1 and 6): a level 1 hero (1) at (0,1) with a
+    // light main and a light off hand, Strength and Dexterity 0 to 3, keen, shaky, both or neither; the tough foe F (2)
+    // at (1,1) at AC 6 to 22. In a fight on the hero's turn, the main-hand melee Attack-action attack on F unlocks the
+    // off hand; then the off-hand attack's preview, melee or thrown, equals its resolution: the setup is the drawn roll's,
+    // the chance and expected damage are brute force's, and on a hit the parts are the rolled ones. Its cost is
+    // AbilityCostPaid.Charged: nothing under Nick (a dagger off hand, in the Attack action that unlocked it), else the
+    // bonus action, which the budget then shows spent.
+    [Theory]
+    [MemberData(nameof(OffHandCases))]
+    public void OffHand_preview_equals_resolution(string main, string off, int seed, AttackMode mode)
+    {
+        int fixedSeed = (Array.IndexOf(LightPair, main) * 1000) + (Array.IndexOf(LightPair, off) * 100) + ((int)mode * 10) + seed;
+        var rng = new Random(fixedSeed);
+        int str = rng.Next(4);
+        int dex = rng.Next(4);
+        int rollMode = rng.Next(4);
+        int ac = 6 + rng.Next(17);
+
+        var s = GameState.Create(Open, [Hero(1, 0, 1, str, dex), ToughFoe(2, 1, 1)], (ulong)fixedSeed + 1);
+        s = Arm(Base, s, H, main, off);
+        s = rollMode is 1 or 3 ? Give(s, H, KeenId) : s;
+        s = rollMode is 2 or 3 ? Give(s, H, ShakyId) : s;
+        s = InFight(WithAc(s, F, ac), H, F);
+        var opened = Engine.Apply(s, Command(H, F), Base);
+        Assert.True(opened.Ok, opened.Error.ToString());
+        s = opened.State;
+        var before = s.FindUnit(H)!.Budget;
+        Assert.Equal((1, 1, false), (before.ActionsUsed, before.LightAttackAction, before.BonusUsed));
+
+        var p = AbilityUse.Preview(Base, s, H, OffHandId, new UnitsTarget([F]), mode);
+        var r = Engine.Apply(s, new UseAbilityCommand(H, OffHandId, new UnitsTarget([F]), mode), Base);
+        Assert.Equal(CommandError.None, p.Error);
+        Assert.True(r.Ok, r.Error.ToString());
+
+        var t = Assert.Single(p.Targets);
+        var attack = Assert.IsType<WeaponAttackPreview>(t.Attack);
+        var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Target == F);
+        Assert.Equal((AttackRole.OffHand, off), (declared.Role, declared.Weapon));
+        Assert.Equal((declared.AttackMode, declared.Ability, declared.Weapon), (attack.Kind, attack.Ability, attack.Weapon));
+        Assert.Equal(mode == AttackMode.Throw ? AttackKind.Throw : AttackKind.Melee, attack.Kind);
+
+        // The odds: the drawn roll is the preview's setup, and the chance and expected damage are brute force's.
+        var setup = Assert.NotNull(t.Setup);
+        var result = r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result;
+        Assert.Equal((setup.Target, setup.Mode, setup.Bonus), (result.Target, result.Roll.Mode, result.Total - result.Roll.Kept));
+        Assert.Equal(setup.Mode, declared.RollMode);
+        Assert.True(OutcomeCount(t) <= MaxOutcomes);
+        var (normal, crits, den) = PreviewKit.Faces(t);
+        Assert.Equal(PreviewKit.Ratio(normal + crits, den), t.Chance);
+        var expected = PreviewKit.Ratio(normal, den).Multiply(PreviewKit.Mean(Base, s, t, false));
+        if (crits > 0)
+        {
+            expected = expected.Add(PreviewKit.Ratio(crits, den).Multiply(PreviewKit.Mean(Base, s, t, true)));
+        }
+
+        Assert.Equal(expected, t.ExpectedDamage);
+
+        // The parts: on a hit, the rolled parts are the preview's; on a miss, nothing is rolled on F.
+        var rolledDamage = r.Events.OfType<DamageRolled>().SingleOrDefault(d => d.Target == F);
+        Assert.Equal(result.Hit, rolledDamage is not null);
+        if (rolledDamage is not null)
+        {
+            Assert.Equal(t.Parts.ToArray(), rolledDamage.Roll.Parts.Select(x => x.Part).ToArray());
+        }
+
+        // The cost: nothing under Nick, else the bonus action.
+        bool nick = off == Dagger;
+        var charged = r.Events.OfType<AbilityCostPaid>().Single(e => e.AbilityId == OffHandId).Charged;
+        Assert.Equal(nick ? default : default(TurnBudget) with { BonusUsed = true }, charged);
+        var after = r.State.FindUnit(H)!.Budget;
+        Assert.Equal((!nick, before.ActionsUsed), (after.BonusUsed, after.ActionsUsed));
     }
 
     public static TheoryData<string, AttackMode, int, AttackKind> ExploitCases => new()
@@ -1129,6 +1426,11 @@ public class WeaponPreviewTests
         var outOfRange = new List<AttackKind>();
         bool crit = false, advantage = false, disadvantage = false, exploit = false, untrained = false, strained = false,
             precision = false, opener = false, graze = false, skewerApplied = false, skewerMissed = false, skewerStopped = false;
+
+        // M1-16c-2 Task 15: each built verb's outcomes, and each optional verb declined at least once.
+        bool toppleApplied = false, toppleResisted = false, pushApplied = false, pushBlocked = false, cleaveApplied = false,
+            cleaveMissed = false, aim = false, lunge = false;
+        var declined = new List<string>();
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -1166,6 +1468,20 @@ public class WeaponPreviewTests
             bool skewerWeapon = attack.Weapon is "item.weapon.spear" or LightCrossbow;
             bool hit = r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result.Hit;
             skewerStopped |= skewerWeapon && c.Behind && hit && skewer is null;
+
+            bool Fired(string verb, VerbResult result) => r.Events.Any(e => e is VerbFired v && v.Verb == verb && v.Result == result);
+            toppleApplied |= Fired(VerbIds.Topple, VerbResult.Applied);
+            toppleResisted |= Fired(VerbIds.Topple, VerbResult.Resisted);
+            pushApplied |= Fired(VerbIds.Push, VerbResult.Applied);
+            pushBlocked |= Fired(VerbIds.Push, VerbResult.Blocked);
+            cleaveApplied |= Fired(TurnKeys.Cleave, VerbResult.Applied);
+            cleaveMissed |= Fired(TurnKeys.Cleave, VerbResult.Missed);
+            aim |= Fired(VerbIds.Aim, VerbResult.Applied);
+            lunge |= Fired(VerbIds.Lunge, VerbResult.Applied);
+            if (c.Decline)
+            {
+                declined.Add(c.Rules.FindItem(attack.Weapon!)!.Weapon!.Verb!);
+            }
         }
 
         AttackKind[] seenOk = [AttackKind.Melee, AttackKind.Reach, AttackKind.Throw, AttackKind.Launcher, AttackKind.Unarmed];
@@ -1190,5 +1506,12 @@ public class WeaponPreviewTests
             $"crit {crit}, advantage {advantage}, disadvantage {disadvantage}, exploit {exploit}, untrained {untrained}, "
             + $"strained {strained}, precision {precision}, opener {opener}, graze {graze}, skewerApplied {skewerApplied}, "
             + $"skewerMissed {skewerMissed}, skewerStopped {skewerStopped}");
+        Assert.True(
+            toppleApplied && toppleResisted && pushApplied && pushBlocked && cleaveApplied && cleaveMissed && aim && lunge,
+            $"toppleApplied {toppleApplied}, toppleResisted {toppleResisted}, pushApplied {pushApplied}, pushBlocked {pushBlocked}, "
+            + $"cleaveApplied {cleaveApplied}, cleaveMissed {cleaveMissed}, aim {aim}, lunge {lunge}");
+        Assert.Contains(VerbIds.Topple, declined);
+        Assert.Contains(VerbIds.Push, declined);
+        Assert.Contains(TurnKeys.Cleave, declined);
     }
 }
