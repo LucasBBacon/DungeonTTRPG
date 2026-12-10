@@ -364,4 +364,170 @@ public class ParryTests
         AssertParried(r, plain);
         Assert.False(Rolled(r).Hit);
     }
+
+    // --- M1-16d-1 Task 9: ask-me Parry (lead's calls 2 and 22; Review Focus 3 and 6) ---
+
+    private static Unit HeroSet(params (string Id, ReactionMode Mode)[] settings)
+    {
+        var plain = Hero(1, 0, 0);
+        return plain with { Reactions = [.. settings.OrderBy(x => x.Id, StringComparer.Ordinal).Select(x => new ReactionSetting(x.Id, x.Mode))] };
+    }
+
+    private static AnswerDecisionCommand Answer(GameState s, bool take) =>
+        new(s.Pending!.Id, take ? Resolution.Take : Resolution.Decline);
+
+    private static StepResult Ok(RulesContext rules, GameState s, Command command)
+    {
+        var r = Engine.Apply(s, command, rules);
+        Assert.True(r.Ok, r.Error.ToString());
+        return r;
+    }
+
+    // An event as text, a damage roll's parts written out (the record compares its arrays by reference).
+    private static string Describe(GameEvent e) => e is DamageRolled d
+        ? $"DamageRolled {d.Target} {d.Roll.Crit} " + string.Join("; ", d.Roll.Parts.Select(p => $"{p.Part} [{string.Join(",", p.Faces)}] {p.Raw}"))
+        : e.ToString();
+
+    // The foe's strike on an ask-me Parry hero, suspended on the hero's decision about "verb.parry".
+    private static StepResult AskedParry(RulesContext rules, GameState s)
+    {
+        var r = Ok(rules, s, new UseAbilityCommand(F, Attack, new UnitsTarget([H]), AttackMode.Unarmed));
+        Assert.Equal(Parry, r.State.Resolution!.Candidate);
+        Assert.Equal((DecisionKind.Reaction, H), (r.State.Pending!.Kind, r.State.Pending.Unit));
+        return r;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_ask_me_parry_suspends_and_both_answers_finish(bool take)
+    {
+        // The roll is one Parry would change (seeded on the Never run; the d20 is drawn before the window, so the
+        // AskMe run draws the same). Take is the Always run, decline the Never run, less the decision events.
+        GameState Make(ulong seed, ReactionMode mode) => Scene(R, seed, hero: HeroSet((Parry, mode)));
+        long plain = PlanOf(R, Make(1, ReactionMode.Never)).Setup.Target;
+        ulong seed = SeedWhere(x => Make(x, ReactionMode.Never), x => Strike(R, x), Changeable(plain));
+
+        var asked = AskedParry(R, Make(seed, ReactionMode.AskMe));
+        Assert.Equal([typeof(AttackDeclared), typeof(DecisionRequested)], Types(asked)[^2..]);
+        Assert.DoesNotContain(asked.Events, e => e is AttackRolled or ReactionTaken);
+        var frame = asked.State.Resolution!;
+        Assert.Equal((ReactionTrigger.AttackRoll, AttackMode.Unarmed, (UnitId?)null), (frame.Window!.Value, frame.Mode!.Value, frame.Secondary));
+        Assert.Equal(plain, frame.Setup.Target);
+        Assert.False(ReactionUsed(asked, H));
+
+        var answered = Ok(R, asked.State, Answer(asked.State, take));
+        Assert.Null(answered.State.Resolution);
+        Assert.Null(answered.State.Pending);
+        Assert.Equal(take, ReactionUsed(answered, H));
+        Assert.Equal(!take, Rolled(answered).Hit);
+        Assert.Equal(plain + (take ? WeaponAttack.ParryBonus : 0), Rolled(answered).Target);
+        Assert.Equal(take ? [new ReactionTaken(H, Parry)] : Array.Empty<ReactionTaken>(), answered.Events.OfType<ReactionTaken>().ToArray());
+        Assert.DoesNotContain(answered.Events, e => e is VerbFired or AttackDeclared);
+
+        // The unsuspended run with the same roll.
+        var baseline = Strike(R, Make(seed, take ? ReactionMode.Always : ReactionMode.Never));
+        Type[] window = [typeof(DecisionRequested), typeof(DecisionResolved)];
+        var resumed = asked.Events.Concat(answered.Events).Where(e => !window.Contains(e.GetType()));
+        Assert.Equal(baseline.Events.Select(Describe), resumed.Select(Describe));
+        Assert.Equal(
+            baseline.State.Units.Select(u => (u.Id, u.Hp, u.Budget)), answered.State.Units.Select(u => (u.Id, u.Hp, u.Budget)));
+
+        // Across a save and load.
+        string json = Snapshot.Save(asked.State);
+        Assert.Contains("\"candidate\":\"verb.parry\"", json);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+        var fromLoaded = Ok(R, loaded, Answer(loaded, take));
+        Assert.Equal(Snapshot.Save(answered.State), Snapshot.Save(fromLoaded.State));
+        Assert.Equal(answered.Events.Select(Describe), fromLoaded.Events.Select(Describe));
+    }
+
+    [Fact]
+    public void A_declined_parry_walks_on_to_the_wards()
+    {
+        // Lead's call 12: Parry first, then the pool-free wards from the start of the id order (Review Focus 6: none
+        // skipped, Parry not re-offered).
+        var plainHero = HeroSet((Parry, ReactionMode.AskMe), (AbilityFixtures.AskWard, ReactionMode.AskMe));
+        var hero = plainHero with
+        {
+            Abilities = [.. plainHero.Abilities.Append(AbilityFixtures.AskWard).Order(StringComparer.Ordinal)],
+        };
+        var asked = AskedParry(R, Scene(R, 7, hero: hero));
+
+        var again = Ok(R, asked.State, Answer(asked.State, take: false));
+        Assert.Equal(AbilityFixtures.AskWard, again.State.Resolution!.Candidate);
+        Assert.Equal((DecisionKind.Reaction, H), (again.State.Pending!.Kind, again.State.Pending.Unit));
+        Assert.Equal(typeof(DecisionRequested), Types(again)[^1]);
+        Assert.DoesNotContain(again.Events, e => e is AttackRolled or ReactionTaken);
+
+        // Taking the ward fires it, not Parry; declining it too ends the window with nothing taken.
+        var took = Ok(R, again.State, Answer(again.State, take: true));
+        Assert.Equal(new ReactionTaken(H, AbilityFixtures.AskWard), Assert.Single(took.Events.OfType<ReactionTaken>()));
+        Assert.Null(took.State.Resolution);
+        var declined = Ok(R, again.State, Answer(again.State, take: false));
+        Assert.DoesNotContain(declined.Events, e => e is ReactionTaken or DecisionRequested);
+        Assert.Null(declined.State.Resolution);
+        Assert.False(ReactionUsed(declined, H));
+    }
+
+    [Fact]
+    public void A_resumed_parry_frame_is_checked()
+    {
+        var asked = AskedParry(R, Scene(R, 7, hero: HeroSet((Parry, ReactionMode.AskMe)))).State;
+
+        // Load: "verb.parry" is a candidate only on a weapon frame (an attack mode held) of an attack roll. The weapon frame
+        // loads (the control); the same frame with its weapon fields cleared is refused.
+        string json = Snapshot.Save(asked);
+        Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
+        var record = asked with { Resolution = asked.Resolution! with { Mode = null, Weapon = null, AttackAbility = null } };
+        var ex = Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(Snapshot.Save(record)));
+        Assert.Contains("verb.parry", ex.Message);
+
+        // Resume: the hero swapped to its empty set holds no Parry weapon now, so either answer throws.
+        var hero = asked.FindUnit(H)!;
+        var swapped = asked with { Units = asked.Units.SetItem(asked.Units.IndexOf(hero), hero with { ActiveSet = WeaponSetId.B }) };
+        Assert.Null(WeaponAttack.GuardVerb(R, swapped, H, Parry));
+        Assert.Throws<InvalidOperationException>(() => Engine.Apply(swapped, Answer(swapped, take: true), R));
+        Assert.Throws<InvalidOperationException>(() => Engine.Apply(swapped, Answer(swapped, take: false), R));
+
+        // The control: unswapped, both answers resume.
+        Assert.True(Engine.Apply(asked, Answer(asked, take: true), R).Ok);
+        Assert.True(Engine.Apply(asked, Answer(asked, take: false), R).Ok);
+    }
+
+    public static TheoryData<string> NonPartyRows => ["a hit by 0 or 1", "a hit by 3"];
+
+    [Theory]
+    [MemberData(nameof(NonPartyRows))]
+    public void A_non_party_ask_me_parry_is_decided_as_ifItChangesOutcome(string row)
+    {
+        // Lead's call 22 (the Task 8 review's carry-in): an "ask me" Parry on a unit with no prompt (set directly; the
+        // command refuses it) never asks; it fires exactly where ifItChangesOutcome would. The hero (1, unarmed) strikes
+        // the longsword foe (2) on the hero's turn. Pin: passes at HEAD (Task 8's one-line fallback); the control is
+        // An_ask_me_parry_suspends_and_both_answers_finish (the same ask-me setting on a party unit asks).
+        GameState Make(ulong seed)
+        {
+            var s = InFight(Arm(R, GameState.Create(Open, [Hero(1, 0, 0), ToughFoe(2, 1, 0) with { Abilities = [Attack] }], seed), F, Longsword), H, F);
+            var foe = s.FindUnit(F)!;
+            return s with
+            {
+                Units = s.Units.SetItem(s.Units.IndexOf(foe), foe with { Reactions = [new ReactionSetting(Parry, ReactionMode.AskMe)] }),
+            };
+        }
+
+        StepResult Hit(GameState s) => Engine.Apply(s, new UseAbilityCommand(H, Attack, new UnitsTarget([F]), AttackMode.Unarmed), R);
+        long plain = WeaponAttack.Plan(R, Make(1), H, R.Ability(Attack), AttackMode.Unarmed, F).Setup.Target;
+        var wanted = row == "a hit by 3" ? HitBy(plain, 3, 3) : Changeable(plain);
+        var (_, r) = Seeded(Make, Hit, wanted);
+
+        Assert.Null(r.State.Pending);
+        Assert.Null(r.State.Resolution);
+        Assert.DoesNotContain(r.Events, e => e is DecisionRequested);
+        bool fires = row != "a hit by 3";
+        Assert.Equal(fires ? [new ReactionTaken(F, Parry)] : Array.Empty<ReactionTaken>(), r.Events.OfType<ReactionTaken>().ToArray());
+        Assert.Equal(plain + (fires ? WeaponAttack.ParryBonus : 0), Rolled(r).Target);
+        Assert.Equal(!fires, Rolled(r).Hit);
+        Assert.Equal(fires, ReactionUsed(r, F));
+    }
 }

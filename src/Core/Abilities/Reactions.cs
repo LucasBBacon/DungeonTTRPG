@@ -103,8 +103,10 @@ public static class Reactions
     /// by <paramref name="attacker"/> that is <paramref name="melee"/> (<see cref="WeaponAttack.IsMeleeRoll"/>: Parry's
     /// <c>melee</c> delivery is the incoming roll's, owner answer 14), with no <paramref name="after"/>, Parry is walked
     /// when it is offered (<see cref="ParryOffered"/>). It fires by its policy (<see cref="Mode"/> of
-    /// <c>"verb.parry"</c>, <see cref="GuardFires"/> with <see cref="WeaponAttack.ParryBonus"/>), an "ask me" Parry read
-    /// as <c>ifItChangesOutcome</c> until Task 9; firing is the Parry take (<see cref="Take"/>) and closes the window,
+    /// <c>"verb.parry"</c>, <see cref="GuardFires"/> with <see cref="WeaponAttack.ParryBonus"/>). An "ask me" Parry of a
+    /// party unit stops the walk and is returned as <c>Ask</c> (<c>"verb.parry"</c>), the state and setup untouched, as an
+    /// asked ward is; on a <paramref name="reactionAttack"/>, or for a non-party unit, it is read as
+    /// <c>ifItChangesOutcome</c> (lead's call 22). Firing is the Parry take (<see cref="Take"/>) and closes the window,
     /// returning <c>"verb.parry"</c> as the fired id. When <paramref name="reactionAttack"/> (the roll is itself a
     /// reaction's, owner answer 11, lead's call 16) the walk ends there. Then the ability wards: the abilities the
     /// defender holds that are reactions with that trigger, in ability-id order, starting after
@@ -130,8 +132,18 @@ public static class Reactions
             && ParryOffered(rules, s, defender, a))
         {
             var mode = Mode(rules, s, defender, VerbIds.Parry);
-            // M1-16d-1 Task 8: an "ask me" Parry is decided as ifItChangesOutcome here; Task 9 asks instead.
-            mode = mode == ReactionMode.AskMe ? ReactionMode.IfItChangesOutcome : mode;
+            if (mode == ReactionMode.AskMe)
+            {
+                // M1-16d-1 lead's call 22: a party unit is asked, except on a reaction attack (owner answer 11: decided
+                // automatically there); otherwise, and for a non-party unit, "ask me" is decided as ifItChangesOutcome.
+                if (!reactionAttack && holder.Faction == Faction.Party)
+                {
+                    return (null, VerbIds.Parry, setup, s);
+                }
+
+                mode = ReactionMode.IfItChangesOutcome;
+            }
+
             if (GuardFires(mode, setup, roll, WeaponAttack.ParryBonus))
             {
                 var (warded, next) = Take(rules, s, defender, VerbIds.Parry, trigger, setup);

@@ -132,6 +132,14 @@ internal static class Resolution
     /// roll's), a save difficulty is held exactly for a save, and an attack mode exactly for a weapon attack.
     /// </para>
     /// <para>
+    /// An asked Parry (M1-16d-1 lead's calls 2 and 22: the candidate <c>"verb.parry"</c>, not an ability) is accepted only
+    /// on a weapon attack's frame (an attack mode held) of an attack roll, while the reactor still has a usable Parry
+    /// weapon (<see cref="WeaponAttack.GuardVerb"/>), or <see cref="InvalidOperationException"/> for either answer.
+    /// Taking it is the Parry take (<see cref="Reactions.Take"/>: +2 to the target, the reaction spent) and raises
+    /// <see cref="ReactionTaken"/> with <c>"verb.parry"</c>; declining walks the reactor's ability wards from the start of
+    /// the id order (Parry is never offered again in the same window), which may fire one or ask again.
+    /// </para>
+    /// <para>
     /// A weapon attack (M1-16b-2 Task 15; plan calls 17 and 21) resumes in <c>DecideWeapon</c>: the plan is built again
     /// on the state after the window, pinned to the frame's roll ability, and must use the frame's weapon instance and roll
     /// mode, or <see cref="InvalidOperationException"/>. <see cref="AttackDeclared"/> is not raised again. Its hit may
@@ -182,7 +190,20 @@ internal static class Resolution
             throw new InvalidOperationException($"The suspended ability \"{ability.Id}\" holds an attack mode exactly when it is a weapon attack.");
         }
 
-        if (rules.FindAbility(frame.Candidate) is not { Reaction: { } spec } || spec.Trigger != frame.Window)
+        // M1-16c-2 lead's call 7: a Cleave follow-up's reactor is its second target; Locked[Index] stays the primary.
+        var reactor = frame.Secondary ?? frame.Locked[frame.Index];
+        if (string.Equals(frame.Candidate, VerbIds.Parry, StringComparison.Ordinal))
+        {
+            // M1-16d-1 lead's call 2 (Review Focus 6): Parry is asked only on a weapon attack's roll, and only while the
+            // reactor still has a usable Parry weapon.
+            if (frame.Window != ReactionTrigger.AttackRoll || frame.Mode is null || s.FindUnit(reactor) is null
+                || WeaponAttack.GuardVerb(rules, s, reactor, VerbIds.Parry) is null)
+            {
+                throw new InvalidOperationException(
+                    $"The asked candidate \"{frame.Candidate}\" needs a weapon attack roll and a usable Parry weapon on unit {reactor.Value}.");
+            }
+        }
+        else if (rules.FindAbility(frame.Candidate) is not { Reaction: { } spec } || spec.Trigger != frame.Window)
         {
             throw new InvalidOperationException($"The asked candidate \"{frame.Candidate}\" is not a {frame.Window} reaction.");
         }
@@ -193,8 +214,6 @@ internal static class Resolution
         var before = s;
         var prior = frame.Held.IsDefault ? ImmutableArray<GameEvent>.Empty : frame.Held;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
-        // M1-16c-2 lead's call 7: a Cleave follow-up's reactor is its second target; Locked[Index] stays the primary.
-        var reactor = frame.Secondary ?? frame.Locked[frame.Index];
         var setup = frame.Setup;
         s = s with { Pending = null, Resolution = null };
         if (take)

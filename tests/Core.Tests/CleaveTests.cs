@@ -969,4 +969,68 @@ public class CleaveTests
         Assert.False(r.State.FindUnit(X)!.Budget.ReactionUsed);
         AssertVerb(r, m, X, VerbResult.Applied);
     }
+
+    // --- M1-16d-1 Task 9: ask-me Parry in Cleave's window (lead's calls 2 and 22) ---
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_ask_me_Parry_suspends_the_Cleave_and_resumes_as_an_unsuspended_one(bool take)
+    {
+        // WardScene's monster and F, with X (not exposed, so its plain armour class) holding a longsword, its Parry on
+        // `mode`. The monster kills F and cleaves X; X is asked about "verb.parry". Seeded on the Never run with a Cleave
+        // roll Parry would change.
+        var rules = AxeRules;
+        GameState Make(ulong seed, ReactionMode mode)
+        {
+            var monster = Foe(1, 1, 1) with
+            {
+                Stats = Fixtures.EnemyStats with { Level = 4, Abilities = new Abilities(2, 0, 0, 0, 0, 0) },
+                Abilities = [MonsterStrike.Id],
+            };
+            var x = Hero(3, 2, 0) with { Reactions = [new ReactionSetting(VerbIds.Parry, mode)] };
+            var s = GameState.Create(Open, [monster, Hero(2, 2, 1) with { Hp = 1 }, x], seed, hero: X);
+            s = Arm(rules, Give(s, F, AbilityFixtures.Exposed), X, Longsword);
+            return InFight(s, H, F, X);
+        }
+
+        long plain = WeaponAttack.Plan(rules, Make(1, ReactionMode.Never), H, rules.Ability(MonsterStrike.Id), AttackMode.Melee, X, role: AttackRole.Cleave)
+            .Setup.Target;
+        ulong seed = SeedWhere(
+            x => Make(x, ReactionMode.Never), x => Strike(rules, x),
+            r => r.Ok && RollOn(r, F) is { Hit: true, Crit: false } && RollOn(r, X) is { Roll.Kept: > 1 and < 20 } a && a.Total - plain is 0 or 1);
+
+        var asked = Strike(rules, Make(seed, ReactionMode.AskMe));
+        Assert.True(AskedOnX(asked));
+        var frame = asked.State.Resolution!;
+        Assert.Equal(VerbIds.Parry, frame.Candidate);
+        Assert.Equal((X, F), (frame.Secondary, frame.Locked[frame.Index]));
+        Assert.Equal(plain, frame.Setup.Target);
+        Assert.Equal(typeof(DecisionRequested), Types(asked)[^1]);
+        Assert.DoesNotContain(asked.Events, e => e is ReactionTaken);
+
+        string json = Snapshot.Save(asked.State);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+
+        var answered = AnswerWard(rules, asked.State, take);
+        var fromLoaded = AnswerWard(rules, loaded, take);
+        Assert.Equal(Snapshot.Save(answered.State), Snapshot.Save(fromLoaded.State));
+        Assert.Equal(answered.Events.Select(Describe), fromLoaded.Events.Select(Describe));
+
+        var rolled = answered.Events.OfType<AttackRolled>().Single(a => a.Target == X);
+        Assert.Equal(plain + (take ? WeaponAttack.ParryBonus : 0), rolled.Result.Target);
+        Assert.Equal(!take, rolled.Result.Hit);
+        Assert.Equal(take, answered.State.FindUnit(X)!.Budget.ReactionUsed);
+        AssertVerb(answered, H, X, take ? VerbResult.Missed : VerbResult.Applied);
+
+        // The resume, less the decision events, is the unsuspended run: take as Always, decline as Never.
+        var baseline = Strike(rules, Make(seed, take ? ReactionMode.Always : ReactionMode.Never));
+        Type[] window = [typeof(DecisionRequested), typeof(DecisionResolved)];
+        var resumed = asked.Events.Concat(answered.Events).Where(e => !window.Contains(e.GetType()));
+        Assert.Equal(baseline.Events.Select(Describe), resumed.Select(Describe));
+        Assert.Equal(
+            baseline.State.Units.Select(u => (u.Id, u.Hp, u.Budget)), answered.State.Units.Select(u => (u.Id, u.Hp, u.Budget)));
+        Assert.Equal(baseline.State.FindUnit(H)!.LastUsed.ToArray(), answered.State.FindUnit(H)!.LastUsed.ToArray());
+    }
 }

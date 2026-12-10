@@ -170,8 +170,8 @@ public enum VerbTargetFilter
 /// A reaction verb's default policy (W 7.1): the reaction mode and the target filter. Read since M1-16d-1 (Task 7):
 /// <see cref="Kind"/> is the default <c>Reactions.Mode</c> gives when the unit has no override for the verb id, and
 /// <see cref="Filter"/> is applied by <c>Reactions.Filtered</c> before any ask (owner answer 10). Parry's policy is
-/// followed by the attack-roll window from Task 8 (<c>Reactions.Window</c>; a unit's "ask me" override is decided as
-/// <see cref="ReactionMode.IfItChangesOutcome"/> there until Task 9). The loader refuses a
+/// followed by the attack-roll window from Task 8 (<c>Reactions.Window</c>; from Task 9 a party unit's "ask me" override
+/// asks, and is decided as <see cref="ReactionMode.IfItChangesOutcome"/> on a reaction attack). The loader refuses a
 /// kind the verb could not follow on its own: <see cref="ReactionMode.AskMe"/>,
 /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/>, and <see cref="ReactionMode.IfItChangesOutcome"/> on an
 /// <see cref="VerbTrigger.EnemyEntersZone"/> verb.

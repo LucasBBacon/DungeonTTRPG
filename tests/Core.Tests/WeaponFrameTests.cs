@@ -290,6 +290,34 @@ public class WeaponFrameTests
         Assert.Equal(typeof(AbilityResolved), Types(done)[^1]);
     }
 
+    // M1-16d-1 Task 9 (critique B5; Review Focus 3): an ask-me Parry suspends after AttackDeclared, a non-rule event, so the
+    // frame's Held holds none and the held set, its DTO and the digest are unchanged. The foe F, unarmed, strikes the
+    // longsword hero H on F's turn.
+    [Fact]
+    public void A_suspended_Parry_frames_Held_holds_no_AttackDeclared()
+    {
+        var plain = Hero(1, 0, 0);
+        var hero = plain with { Reactions = [new ReactionSetting(VerbIds.Parry, ReactionMode.AskMe)] };
+        var foe = ToughFoe(3, 1, 0) with { Abilities = [Attack] };
+        var s = GameState.Create(Open, [hero, Hero(2, 7, 2), foe], 7);
+        s = InFight(Arm(R, s, H, Longsword), F, H, A);
+
+        var r = Ok(R, s, new UseAbilityCommand(F, Attack, new UnitsTarget([H]), AttackMode.Unarmed));
+        var frame = r.State.Resolution!;
+        Assert.Equal(VerbIds.Parry, frame.Candidate);
+        Assert.Contains(r.Events, e => e is AttackDeclared);
+        Assert.Equal(typeof(DecisionRequested), Types(r)[^1]);
+        Assert.DoesNotContain(frame.Held, e => e is AttackDeclared);
+        Assert.True(Engine.Dispatchable(R, [r.Events.OfType<AttackDeclared>().Single()]).IsEmpty);
+
+        string json = Snapshot.Save(r.State);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+        Assert.Equal(StateDigest.Of(r.State), StateDigest.Of(loaded));
+        Assert.Equal(frame.Held.Select(e => e.ToString()), loaded.Resolution!.Held.Select(e => e.ToString()));
+        Assert.DoesNotContain(loaded.Resolution.Held, e => e is AttackDeclared);
+    }
+
     // An event as text, a damage roll's parts written out (the record compares its arrays by reference).
     private static string Describe(GameEvent e) => e is DamageRolled d
         ? $"DamageRolled {d.Target} {d.Roll.Crit} " + string.Join("; ", d.Roll.Parts.Select(p => $"{p.Part} [{string.Join(",", p.Faces)}] {p.Raw}"))
