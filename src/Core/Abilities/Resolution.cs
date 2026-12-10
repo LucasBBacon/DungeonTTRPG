@@ -291,7 +291,7 @@ internal static class Resolution
             return (events.ToImmutable(), s);
         }
 
-        s = LandWeapon(rules, s, use, target, plan, result.Crit, events, extra);
+        s = LandWeapon(rules, s, use, target, plan, result, events, extra);
         if (s.Ended is null)
         {
             s = Targets(rules, s, use, frame.Index + 1, events, before, prior);
@@ -852,7 +852,7 @@ internal static class Resolution
             return Suspend(s, frame, events, DecisionKind.OnHit, use.User);
         }
 
-        return LandWeapon(rules, s, use, target, plan, result.Crit, events);
+        return LandWeapon(rules, s, use, target, plan, result, events);
     }
 
     /// <summary>
@@ -861,10 +861,12 @@ internal static class Resolution
     /// attacker's unit is rebuilt), before the damage is rolled; then <see cref="Land"/> with the plan's parts (the damage,
     /// the record's forced movement and its effects); then <see cref="ExploitApplied"/> when the hit took Exploit and the run
     /// has not ended, even if the target died. <paramref name="extraEffects"/>, when given (a taken step-7 <c>onHit</c>
-    /// ability's, M1-16b-2 Task 17), land after the record's effects with the same damage event (W 7.5 step 11).
+    /// ability's, M1-16b-2 Task 17), land after the record's effects with the same damage event (W 7.5 step 11). Between
+    /// the landing and <see cref="ExploitApplied"/>, Skewer (step 12, <see cref="Skewered"/>) on <paramref name="result"/>,
+    /// the roll that hit; its crit is <paramref name="result"/>'s.
     /// </summary>
     private static GameState LandWeapon(
-        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, bool crit,
+        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
         ImmutableArray<GameEvent>.Builder events, ImmutableArray<AbilityEffect> extraEffects = default)
     {
         if (plan.ExploitDice > 0)
@@ -872,13 +874,74 @@ internal static class Resolution
             s = MarkUsed(s, use.User, TurnKeys.Exploit);
         }
 
-        s = Land(rules, s, use, target, crit, events, plan.Parts, extraEffects);
+        int mark = events.Count;
+        s = Land(rules, s, use, target, result.Crit, events, plan.Parts, extraEffects);
+        s = Skewered(rules, s, use.User, target, plan, result, events, mark);
         if (plan.ExploitDice > 0 && s.Ended is null)
         {
             events.Add(new ExploitApplied(use.User, plan.ExploitDice, plan.Source.Die.Sides, false));
         }
 
         return s;
+    }
+
+    // W 7.5 step 12 (M1-16c-1 Task 6; W 7.6 "Skewer's line"; owner answer 4): Skewer after the primary's landing. The
+    // anchor is the target's square after step 10, or, when it fell, the At of its UnitDied among the events from `mark`
+    // on; with neither there is no step 12. It runs when the run goes on, the user is present, the plan's verb is
+    // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (Skewer.SecondOf). The key is then
+    // spent, hit or miss (lead's call). The second unit is hit when the same roll is a natural 20 or its total meets the
+    // unit's AC now (no new d20; lead's call: no AttackDeclared, no AttackRolled, no window, no verb, no effects); a hit
+    // rolls the weapon dice only, never a crit, through Harm. VerbFired (Applied or Missed) follows unless the run ended.
+    private static GameState Skewered(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, AttackResult result,
+        ImmutableArray<GameEvent>.Builder events, int mark)
+    {
+        if (s.Ended is not null || s.FindUnit(user) is null || plan.Verb is not { } verb
+            || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Skewer)
+            || AnchorOf(s, target, events, mark) is not { } anchor || Skewer.SecondOf(rules, s, user, anchor) is not { } second)
+        {
+            return s;
+        }
+
+        s = MarkUsed(s, user, TurnKeys.Skewer);
+        var setup = Contests.PrepareAttack(rules, s, user, second, plan.Spec, plan.Strained || plan.RangedInMelee);
+        bool hit = result.Roll.Kept == 20 || result.Total >= setup.Target;
+        if (hit)
+        {
+            var die = plan.Source.Die;
+            var (damage, rolled) = Damage.Roll(s, [new DamagePart(plan.Source.Type, die.Count, die.Sides, 0)], crit: false);
+            events.Add(new DamageRolled(second, damage));
+            var (harm, next) = Harm.Deal(rules, rolled, second, damage);
+            events.AddRange(harm.Events);
+            s = next;
+        }
+
+        if (s.Ended is null)
+        {
+            events.Add(new VerbFired(TurnKeys.Skewer, user, [second], hit ? VerbResult.Applied : VerbResult.Missed));
+        }
+
+        return s;
+    }
+
+    // Skewer's anchor (owner answer 4): the target's square if it still stands, else the square it died on (its UnitDied
+    // among the events from `mark` on), else null.
+    private static GridPos? AnchorOf(GameState s, UnitId target, ImmutableArray<GameEvent>.Builder events, int mark)
+    {
+        if (s.FindUnit(target) is { } unit)
+        {
+            return unit.Pos;
+        }
+
+        for (int i = mark; i < events.Count; i++)
+        {
+            if (events[i] is UnitDied died && died.Unit == target)
+            {
+                return died.At;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

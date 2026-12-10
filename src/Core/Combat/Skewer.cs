@@ -1,10 +1,11 @@
 using System;
+using Dungeon.Core.Effects;
 
 namespace Dungeon.Core.Combat;
 
 /// <summary>
-/// Skewer's geometry (W 7.6 "Skewer's line"; synth SK-2): the square behind the primary target, and who may stand in it.
-/// Pure; nothing here draws or reads the map.
+/// Skewer's geometry (W 7.6 "Skewer's line"; synth SK-2): the square behind the primary target, who may stand in it, and
+/// the unit the line reaches (<see cref="SecondOf"/>). Nothing here draws.
 /// </summary>
 internal static class Skewer
 {
@@ -28,6 +29,31 @@ internal static class Skewer
         return new GridPos(
             checked(target.X + (ax >= ay ? Math.Sign(dx) : 0)),
             checked(target.Y + (ay >= ax ? Math.Sign(dy) : 0)));
+    }
+
+    /// <summary>
+    /// Skewer's second target (W 7.6; M1-16c-1 Task 6): the unit on <see cref="NextSquare"/> from
+    /// <paramref name="user"/>'s square through <paramref name="anchor"/> (the primary's square after W 7.5 step 10, or the
+    /// square it died on), or null when the line stops there. It stops, in this order, on a square that is off the map or
+    /// a wall, one the user cannot see (<see cref="Sight.CanSee"/>), an empty one, one held by a unit of the user's
+    /// faction (an ally), one held by a unit holding <c>cond.hidden</c> (lead's call: it counts as unseen, so the line
+    /// leaks nothing; the test <c>Resolution</c>'s Search uses), or one held by a unit that is not
+    /// <see cref="SecondaryEligible"/>. The preview and resolution both read it, on the paid state and after the landing.
+    /// </summary>
+    internal static UnitId? SecondOf(RulesContext rules, GameState s, UnitId user, GridPos anchor)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var wielder = s.FindUnit(user) ?? throw new ArgumentException($"Unit {user.Value} is not on the map.", nameof(user));
+        var next = NextSquare(wielder.Pos, anchor);
+        if (!s.Map.IsWalkable(next) || !Sight.CanSee(s.Map, wielder.Pos, next) || s.UnitAt(next) is not { } second
+            || second.Faction == wielder.Faction || Conditions.Conditions.HoldsHidden(s, second.Id)
+            || !SecondaryEligible(s, second.Id))
+        {
+            return null;
+        }
+
+        return second.Id;
     }
 
     /// <summary>
