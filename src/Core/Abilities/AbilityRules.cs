@@ -27,13 +27,14 @@ namespace Dungeon.Core.AbilityModel;
 /// the D-22 step, written to the canonical form only when not <c>none</c> (lead's call)), or a skill contest whose scope
 /// fits the shape: <c>target</c> on a single target, <c>hide</c> and <c>search</c> on a self target;</item>
 /// <item>a hook is never beside a resolve, and <c>rally</c> needs a single target with <c>who: allyOrSelf</c>;</item>
-/// <item>a <c>leaveZone</c> reaction (M1-14b plan call 1) has an attack resolve and damage, bonus 0, no effects, and a
-/// policy other than <c>ifItChangesOutcome</c>;</item>
+/// <item>a <c>leaveZone</c> reaction (M1-14b plan call 1; M1-16d-1 Task 5) is a policy carrier: <c>weaponAttack</c>,
+/// with no resolve, no damage, no declared ability, bonus 0, no effects, and a policy other than
+/// <c>ifItChangesOutcome</c>;</item>
 /// <item>the damage and effects lists are not default; a damage part has dice and sides both at least 1 or both 0;</item>
 /// <item>a declared ability (<c>ability</c>) is on a weapon attack only, and is Strength or Dexterity (W 6.2); a weapon
 /// attack (M1-16b-2 plan call 6, lead's call 1) has no resolve, a single target of count 1 and range 0 (the weapon's
 /// range is used), no hook, and the cost <c>attack</c>, <c>action</c> or <c>bonus</c>. Effects and forced movement are
-/// allowed.</item>
+/// allowed. A weapon reaction is a <c>leaveZone</c> record, which names no target and costs a reaction.</item>
 /// </list>
 /// Pool and effect references, the preview bound (a weapon attack's behind its derived parts: lead's call 4, checked by
 /// <see cref="Effects.RulesContext"/> against the loaded weapons and tuning, final review RC-1) and the AB 14.5 static
@@ -233,6 +234,15 @@ internal static class AbilityRules
             return (Member(at, "resolve"), "a weapon attack rolls against the weapon's target; it has no resolve.");
         }
 
+        // A leaveZone record (M1-16d-1 Task 5) is a policy carrier: it names no target, runs no hook and costs a
+        // reaction, so the target, hook and cost rules below are an own-turn weapon attack's only.
+        if (ability.Kind == AbilityKind.Reaction)
+        {
+            return ability.Reaction is { Trigger: ReactionTrigger.LeaveZone }
+                ? null
+                : (Member(at, "weaponAttack"), "a weapon reaction is a leaveZone opportunity attack.");
+        }
+
         string targetAt = Member(at, "target");
         if (ability.Target is not { Shape: TargetShape.Single } target)
         {
@@ -259,19 +269,26 @@ internal static class AbilityRules
             : null;
     }
 
-    // M1-14b plan call 1: a leaveZone reaction is an opportunity attack. It has an attack resolve and damage, bonus 0 and
-    // no effects, and its policy is never ifItChangesOutcome, which needs a roll to judge (AB 7.3). No target and no
-    // forced movement are the rules every reaction meets.
+    // M1-14b plan call 1, M1-16d-1 Task 5 (W 21.1 rule 5; RMR 14b answer Q2): a leaveZone reaction is a policy carrier.
+    // It says whether and when its holder takes opportunity attacks; what they hit with is the weapon pick's
+    // (WeaponAttack.OpportunityWeapon). So it is a weapon attack with no declared ability and no damage (its resolve is
+    // CheckWeaponAttack's to refuse), bonus 0 and no effects, and its policy is never ifItChangesOutcome, which needs a
+    // roll to judge (AB 7.3). No target and no forced movement are the rules every reaction meets.
     private static (string Field, string Problem)? CheckLeaveZone(AbilityDefinition ability, ReactionSpec leave, string at)
     {
-        if (ability.Resolve is not AttackResolve)
+        if (ability.DeclaredAbility is not null)
         {
-            return (Member(at, "resolve"), "a leaveZone reaction is an opportunity attack and resolves by an attack roll.");
+            return (Member(at, "ability"), "a leaveZone reaction declares no roll ability; the weapon pick decides the attack.");
         }
 
-        if (ability.Damage.IsEmpty)
+        if (!ability.WeaponAttack)
         {
-            return (Member(at, "damage"), "a leaveZone reaction is an opportunity attack and deals damage.");
+            return (Member(at, "weaponAttack"), "a leaveZone reaction is an opportunity attack; it needs weaponAttack: true.");
+        }
+
+        if (!ability.Damage.IsEmpty)
+        {
+            return (Member(at, "damage"), "a leaveZone reaction carries no damage; the weapon pick supplies it.");
         }
 
         if (!ability.Effects.IsEmpty)

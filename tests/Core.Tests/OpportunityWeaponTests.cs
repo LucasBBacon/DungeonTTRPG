@@ -176,8 +176,8 @@ public class OpportunityWeaponTests
         Assert.Null(Pick(bite, b, 3));
 
         // Two profiles, walked in ordinal order: the reach-1 bite first at 1, the pike at 2 (the bite does not reach).
-        // The leaveZone record the monster holds is skipped: it has no profile and is a reaction. A weaponAttack leaveZone
-        // record (which could hold a profile) is refused by the content checks until Task 5, so that row carries there.
+        // The leaveZone record the monster holds is skipped: it has no profile and is a reaction. A profiled leaveZone
+        // record is A_profiled_leaveZone_record_sorted_first_is_never_picked's.
         var both = R.WithMonsterProfiles(
         [
             new MonsterAttackProfile(H, NaturalBite.Id, 0, null, false, new NaturalAttack(DamageType.Piercing, 1)),
@@ -187,6 +187,30 @@ public class OpportunityWeaponTests
         Assert.Equal((NaturalBite.Id, AttackMode.Melee), Pick(both, m, 1));
         Assert.Equal((MonsterPikeId, AttackMode.Melee), Pick(both, m, 2));
         Assert.Null(Pick(both, m, 3));
+    }
+
+    [Fact]
+    public void A_profiled_leaveZone_record_sorted_first_is_never_picked()
+    {
+        // M1-16d-1 Task 5 (the Task 3 carry): a leaveZone record is a weaponAttack policy carrier, so it can hold a
+        // profile. A natural one needs a natural.* id, which sorts before the pike. Its reach-2 bite reaches 1 and 2 (the
+        // positive control), but the walk skips reaction records: the pike's haft at 1 and its reach at 2.
+        const string NaturalOa = "natural.oa";
+        var rules = RulesWith([AbilityFixtures.Opportunity(NaturalOa), MonsterPike]).WithMonsterProfiles(
+        [
+            new MonsterAttackProfile(H, NaturalOa, 0, null, false, new NaturalAttack(DamageType.Piercing, 2)),
+            new MonsterAttackProfile(H, MonsterPikeId, 0, Item(R, Pike), false, null),
+        ]);
+        var s = Monster(NaturalOa, MonsterPikeId);
+        Assert.True(string.CompareOrdinal(NaturalOa, MonsterPikeId) < 0);
+        Assert.Equal(ReactionTrigger.LeaveZone, rules.Ability(NaturalOa).Reaction!.Trigger);
+        Assert.Equal(CommandError.None, WeaponAttack.Source(rules, s, H, rules.Ability(NaturalOa), AttackMode.Melee, 1).Error);
+        Assert.Equal(CommandError.None, WeaponAttack.Source(rules, s, H, rules.Ability(NaturalOa), AttackMode.Melee, 2).Error);
+
+        Assert.Equal((MonsterPikeId, AttackMode.Melee), Pick(rules, s, 1));
+        Assert.Equal((AttackKind.Improvised, true), (SourceOf(rules, s, 1).Kind, SourceOf(rules, s, 1).Haft));
+        Assert.Equal((MonsterPikeId, AttackMode.Melee), Pick(rules, s, 2));
+        Assert.Equal(AttackKind.Reach, SourceOf(rules, s, 2).Kind);
     }
 
     [Fact]

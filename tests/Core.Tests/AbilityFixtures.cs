@@ -213,15 +213,15 @@ public static class AbilityFixtures
     public const string Guarded = "test.guarded";
 
     /// <summary>
-    /// An opportunity-attack record (M1-14b plan call 1): cost <c>reaction</c>, trigger <c>leaveZone</c>, bonus 0, no
-    /// target, a trained Strength attack and 1d4 piercing, <paramref name="policy"/> by default. It is in
+    /// An opportunity-attack record (M1-14b plan call 1; M1-16d-1 Task 5, a policy carrier): cost <c>reaction</c>,
+    /// trigger <c>leaveZone</c>, bonus 0, <c>weaponAttack</c>, no target, no resolve and no damage (the weapon pick
+    /// supplies the attack), <paramref name="policy"/> by default. It is in
     /// <see cref="OpportunityRules"/> only, never in <see cref="Definitions"/>, so no <see cref="Party"/> or
     /// <see cref="Foe"/> unit holds one unless a test gives it (the seed-7 goldens stay unchanged).
     /// </summary>
     public static AbilityDefinition Opportunity(string id = OpportunityAttack, ReactionMode policy = ReactionMode.Always) =>
-        new(File, id, AbilityKind.Reaction, new AbilityCost(CostKind.Reaction), null, null,
-            new AttackResolve(new AttackSpec(Ability.Strength, true)), [Part(DamageType.Piercing, 1, 4, 0)], [],
-            new ReactionSpec(ReactionTrigger.LeaveZone, 0, policy));
+        new(File, id, AbilityKind.Reaction, new AbilityCost(CostKind.Reaction), null, null, null, [], [],
+            new ReactionSpec(ReactionTrigger.LeaveZone, 0, policy), WeaponAttack: true);
 
     /// <summary>
     /// The M1-14b rules: the repository content (so Frightened, Hidden, Grappled and Prone are the real records) with

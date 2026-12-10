@@ -2,9 +2,7 @@ using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
-using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
-using Dungeon.Core.Stats;
 using Dungeon.Core.Validation.Checks;
 using Xunit;
 using static Dungeon.Core.Tests.AbilityFixtures;
@@ -25,27 +23,33 @@ public class OpportunityRecordTests
 
     private static readonly GridMap Open = GridMap.Parse(".....", ".....", ".....");
 
-    // A leaveZone record: the attack, the damage, bonus 0 and policy "always" unless replaced.
+    private const string WeaponAttackText = """, "weaponAttack": true""";
+
+    // A leaveZone record (M1-16d-1 Task 5): a policy carrier, weaponAttack with no resolve and no damage, bonus 0 and
+    // policy "always" unless replaced.
     private static string Oa(
-        string resolve = """, "resolve": {"attack": "strength", "trained": true}""",
-        string damage = """, "damage": [{"type": "piercing", "dice": "1d4"}]""",
+        string resolve = "",
+        string damage = "",
         int bonus = 0,
         string policy = "always",
-        string extra = "") =>
-        $$$"""{"id": "test.oa", "kind": "reaction", "cost": "reaction"{{{resolve}}}{{{damage}}}, "reaction": {"trigger": "leaveZone", "bonus": {{{bonus}}}, "policy": {"kind": "{{{policy}}}"}}{{{extra}}}}""";
+        string extra = "",
+        string weaponAttack = WeaponAttackText) =>
+        $$$"""{"id": "test.oa", "kind": "reaction", "cost": "reaction"{{{weaponAttack}}}{{{resolve}}}{{{damage}}}, "reaction": {"trigger": "leaveZone", "bonus": {{{bonus}}}, "policy": {"kind": "{{{policy}}}"}}{{{extra}}}}""";
 
     // --- Load ---
 
     [Fact]
-    public void A_leaveZone_record_loads_with_attack_damage_and_bonus_0()
+    public void A_leaveZone_record_loads_as_a_weapon_policy_carrier()
     {
         var a = Load(Abilities(Oa())).Find<AbilityDefinition>("test.oa")!;
 
         Assert.Equal(AbilityKind.Reaction, a.Kind);
         Assert.Equal(new AbilityCost(CostKind.Reaction), a.Cost);
         Assert.Null(a.Target);
-        Assert.Equal(new AttackResolve(new AttackSpec(Ability.Strength, true)), a.Resolve);
-        Assert.Equal<DamagePart>([new DamagePart(DamageType.Piercing, 1, 4, 0)], a.Damage.ToArray());
+        Assert.True(a.WeaponAttack);
+        Assert.Null(a.DeclaredAbility);
+        Assert.Null(a.Resolve);
+        Assert.Empty(a.Damage);
         Assert.Empty(a.Effects);
         Assert.Empty(a.ForcedMovement);
         Assert.Equal(new ReactionSpec(ReactionTrigger.LeaveZone, 0, ReactionMode.Always), a.Reaction);
@@ -53,24 +57,39 @@ public class OpportunityRecordTests
         // The code-built fixture meets the same rules (RulesContext.Create runs them).
         Assert.Equal(new ReactionSpec(ReactionTrigger.LeaveZone, 0, ReactionMode.Always), OpportunityRules.Ability(OpportunityAttack).Reaction);
         Assert.Null(AbilityRules.Check(Opportunity(), "$.abilities[0]"));
+        Assert.True(Opportunity().WeaponAttack);
+        Assert.Null(Opportunity().Resolve);
+        Assert.Empty(Opportunity().Damage);
     }
 
     [Theory]
-    [InlineData("", false, "$.abilities[0].resolve")]
-    [InlineData(""", "resolve": {"save": "reflex", "onSuccess": "none"}""", false, "$.abilities[0].resolve")]
-    [InlineData(""", "resolve": {"skill": "athletics", "against": "fortitude"}""", false, "$.abilities[0].resolve.scope")] // the skill rule, first
-    [InlineData(""", "resolve": {"attack": "strength", "trained": true}""", true, "$.abilities[0].damage")]
-    public void A_leaveZone_record_without_an_attack_resolve_or_damage_is_refused(string resolve, bool noDamage, string field)
+    [InlineData(""", "resolve": {"attack": "strength", "trained": true}""", WeaponAttackText, "$.abilities[0].resolve")] // the weapon-attack rule
+    [InlineData(""", "damage": [{"type": "piercing", "dice": "1d4"}]""", WeaponAttackText, "$.abilities[0].damage")]
+    [InlineData(", \"ability\": \"strength\"", WeaponAttackText, "$.abilities[0].ability")]
+    [InlineData("", """, "weaponAttack": false""", "$.abilities[0].weaponAttack")]
+    [InlineData("", "", "$.abilities[0].weaponAttack")]
+    public void A_leaveZone_record_with_a_resolve_damage_or_declared_ability_or_without_weaponAttack_is_refused(
+        string extra, string weaponAttack, string field)
     {
-        string record = noDamage ? Oa(resolve: resolve, damage: "") : Oa(resolve: resolve);
+        Assert.Equal(field, LoadFails(Abilities(Oa(extra: extra, weaponAttack: weaponAttack))).Field);
+    }
 
-        Assert.Equal(field, LoadFails(Abilities(record)).Field);
+    [Fact]
+    public void A_weapon_reaction_that_is_not_leaveZone_is_refused()
+    {
+        const string Record = """{"id": "test.r", "kind": "reaction", "cost": "reaction", "weaponAttack": true, "reaction": {"trigger": "attackRoll", "bonus": 1}}""";
+
+        Assert.Equal("$.abilities[0].weaponAttack", LoadFails(Abilities(Record)).Field);
+
+        // The same record without weaponAttack loads (control).
+        Assert.NotNull(Load(Abilities(Record.Replace(""", "weaponAttack": true""", "", StringComparison.Ordinal))).Find<AbilityDefinition>("test.r"));
     }
 
     [Theory]
     [InlineData(""", "effects": ["test.fx"]""", 0, "$.abilities[0].effects")]
     [InlineData(""", "forcedMovement": [{"kind": "push", "squares": 1, "verbSourced": true}]""", 0, "$.abilities[0].forcedMovement")]
-    [InlineData(""", "target": {"shape": "single", "range": 1}""", 0, "$.abilities[0].target")]
+    // A weapon attack's target writes no range (the loader refuses one at target.range), so the carrier's target is bare.
+    [InlineData(""", "target": {"shape": "single"}""", 0, "$.abilities[0].target")]
     [InlineData("", 1, "$.abilities[0].reaction.bonus")]
     [InlineData("", -1, "$.abilities[0].reaction.bonus")]
     public void A_leaveZone_record_with_effects_forced_movement_a_target_or_a_bonus_is_refused(string extra, int bonus, string field)
