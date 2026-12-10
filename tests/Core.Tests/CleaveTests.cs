@@ -1,0 +1,580 @@
+using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Damage;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
+using Xunit;
+using static Dungeon.Core.Tests.WeaponFixtures;
+
+namespace Dungeon.Core.Tests;
+
+// The class shares its name with its namespace, so name it explicitly inside this namespace.
+using Conditions = Dungeon.Core.Conditions.Conditions;
+using ConditionInsert = Dungeon.Core.Conditions.ConditionInsert;
+using Effects = Dungeon.Core.Effects.Effects;
+
+/// <summary>
+/// M1-16c-2 Task 10 (W 7.1 :662, W 7.5 step 12, W 7.6 :964-967, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
+/// on a hit with a greataxe or handaxe whose verb is on, a kill included, the wielder makes a second attack against the
+/// first unit in row-major order around the primary's anchor (its square after step 10, or the square it fell on) that is
+/// of another faction, not Hidden, seen, in reach and a participant. The second attack is declared with
+/// <see cref="AttackRole.Cleave"/>, rolls its own d20 through its own reaction window, deals the weapon's dice plus
+/// min(0, Strength), offers no step 7, and spends <see cref="TurnKeys.Cleave"/> once per turn. The hero (1, Strength 2) at
+/// (1,1) unless named; the primary (2) at (2,1), exposed, on 1 HP unless named (a hit kills it); the candidate (3) at
+/// (2,0), an exposed tough foe, unless named. In a fight on the hero's turn, the candidate in the order.
+/// </summary>
+public class CleaveTests
+{
+    private static readonly UnitId H = new(1);
+    private static readonly UnitId F = new(2);
+    private static readonly UnitId X = new(3);
+    private static readonly UnitId Y = new(4);
+
+    private const string Greataxe = "item.weapon.greataxe";
+    private const string Handaxe = "item.weapon.handaxe";
+
+    /// <summary>The action-cost weapon attack (<c>WeaponResolutionTests.An_action_cost_weapon_attack_closes_and_never_opens</c>).</summary>
+    private const string ActionId = "test.weapon_action";
+
+    /// <summary>A weapon attack record with its own damage part, which a Cleave never deals.</summary>
+    private const string ExtraId = "test.cleave.extra";
+
+    private static readonly AbilityDefinition AttackRecord = ItemFixtures.Repository().All<AbilityDefinition>().Single(a => a.Id == Attack);
+
+    private static readonly RulesContext R = RulesWith(
+        [
+            MonsterStrike, OnHitFixture, PushOne,
+            AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null),
+            AttackRecord with { Id = ActionId, Cost = new AbilityCost(CostKind.Action) },
+            AttackRecord with { Id = ExtraId, Damage = [new DamagePart(DamageType.Fire, 1, 4, 1)] },
+        ]);
+
+    private static readonly GridMap Open = GridMap.Parse(
+        "........",
+        "........",
+        "........",
+        "........");
+
+    // The hero (default Strength 2 at (1,1)) armed with `weapon`; the primary (default a 1-HP foe at (2,1)), exposed; the
+    // candidate (default an exposed tough foe at (2,0)) given `secondAc` and Hidden when asked, or none; `extra` units
+    // after it. In a fight on the hero's turn (the candidate in the order unless `inOrder` is false) unless calm.
+    private static GameState Scene(
+        RulesContext rules, ulong seed, string weapon = Greataxe, Unit? hero = null, Unit? primary = null, Unit? second = null,
+        bool noSecond = false, string? secondAc = AbilityFixtures.Exposed, bool hidden = false, bool inOrder = true,
+        bool calm = false, Unit? extra = null)
+    {
+        var h = hero ?? Hero(1, 1, 1, str: 2);
+        var f = primary ?? Foe(2, 2, 1) with { Hp = 1 };
+        var x = noSecond ? null : second ?? ToughFoe(3, 2, 0);
+        Unit[] units = x is null ? [h, f] : [h, f, x];
+        if (extra is not null)
+        {
+            units = [.. units, extra];
+        }
+
+        var s = GameState.Create(Open, units, seed);
+        s = Give(Arm(rules, s, H, weapon), F, AbilityFixtures.Exposed);
+        if (x is not null && secondAc is not null)
+        {
+            s = Give(s, X, secondAc);
+        }
+
+        if (extra is not null)
+        {
+            s = Give(s, extra.Id, AbilityFixtures.Exposed);
+        }
+
+        if (hidden)
+        {
+            s = Conditions.Insert(rules, s, Conditions.HiddenId, X, new EffectSource(X), ConditionInsert.None).Next;
+        }
+
+        if (calm)
+        {
+            return s;
+        }
+
+        UnitId[] order = x is not null && inOrder ? [H, F, X] : [H, F];
+        return InFight(s, extra is null ? order : [.. order, extra.Id]);
+    }
+
+    private static Unit Holding(Unit unit, string ability) =>
+        unit with { Abilities = [.. unit.Abilities.Append(ability).Order(StringComparer.Ordinal)] };
+
+    private static StepResult Ok(RulesContext rules, GameState s, Command command)
+    {
+        var r = Engine.Apply(s, command, rules);
+        Assert.True(r.Ok, r.Error.ToString());
+        return r;
+    }
+
+    private static StepResult With(RulesContext rules, GameState s, string ability, UnitId target, AttackMode? mode = null) =>
+        Engine.Apply(s, new UseAbilityCommand(H, ability, new UnitsTarget([target]), mode), rules);
+
+    // The attack roll on `target`, if any.
+    private static AttackResult? RollOn(StepResult r, UnitId target) =>
+        r.Events.OfType<AttackRolled>().SingleOrDefault(a => a.Target == target)?.Result;
+
+    // Accepted, and the roll on the primary hit without a crit.
+    private static bool PrimaryHit(StepResult r) => r.Ok && RollOn(r, F) is { Hit: true, Crit: false };
+
+    // PrimaryHit, and the Cleave roll on `second` hit without a crit.
+    private static bool BothHit(StepResult r, UnitId second) => PrimaryHit(r) && RollOn(r, second) is { Hit: true, Crit: false };
+
+    private static bool BothHit(StepResult r) => BothHit(r, X);
+
+    private static bool Cleaved(StepResult r) => r.Events.OfType<VerbFired>().Any(v => v.Verb == TurnKeys.Cleave);
+
+    private static bool HasKey(GameState s, UnitId unit) => s.FindUnit(unit)!.LastUsed.Any(u => u.Key == TurnKeys.Cleave);
+
+    // The first seeded Scene (through `make`) whose step `act` is `wanted`, and that step.
+    private static (GameState State, StepResult Step) Seeded(
+        Func<ulong, GameState> make, Func<GameState, StepResult> act, Func<StepResult, bool> wanted)
+    {
+        var s = make(SeedWhere(make, act, wanted));
+        var r = act(s);
+        Assert.True(wanted(r));
+        return (s, r);
+    }
+
+    // The events after the primary's AttackRolled, as types.
+    private static Type[] After(StepResult r)
+    {
+        var types = Types(r);
+        return types[(Array.IndexOf(types, typeof(AttackRolled)) + 1)..];
+    }
+
+    private static void AssertVerb(StepResult r, UnitId source, UnitId second, VerbResult result)
+    {
+        var v = Assert.Single(r.Events.OfType<VerbFired>());
+        Assert.Equal((TurnKeys.Cleave, source, result), (v.Verb, v.Source, v.Result));
+        Assert.Equal(new[] { second }, v.Targets.ToArray());
+    }
+
+    private static void AssertNoCleave(StepResult r, UnitId user)
+    {
+        Assert.DoesNotContain(r.Events, e => e is AttackDeclared d && d.Role == AttackRole.Cleave);
+        Assert.Single(r.Events.OfType<AttackDeclared>());
+        Assert.Single(r.Events.OfType<AttackRolled>());
+        Assert.False(Cleaved(r));
+        Assert.False(HasKey(r.State, user));
+    }
+
+    // The Cleave plan of the hero's `ability` on `second`, on `s`.
+    private static AttackPlan CleavePlan(GameState s, UnitId second, string ability = Attack) =>
+        WeaponAttack.Plan(R, s, H, R.Ability(ability), AttackMode.Melee, second, role: AttackRole.Cleave);
+
+    // --- The second attack ---
+
+    // The greataxe rolls Strength only; the light handaxe may roll either, and against the exposed X both hit on every
+    // face but 1 with the same flat (min(0, Strength) is 0 for both), so the tie goes to Dexterity (W 6.2).
+    [Theory]
+    [InlineData(Greataxe, 12, Ability.Strength)]
+    [InlineData(Handaxe, 6, Ability.Dexterity)]
+    public void A_kill_cleaves_a_foe_beside_the_fallen_target(string weapon, int sides, Ability ability)
+    {
+        GameState Make(ulong seed) => Scene(R, seed, weapon);
+        var (s, r) = Seeded(Make, x => Use(R, x, H, F), BothHit);
+        Assert.Equal(TurnKeys.Cleave, WeaponAttack.Plan(R, s, H, R.Ability(Attack), AttackMode.Melee, F).Verb?.Id);
+
+        Assert.Equal(
+            [
+                typeof(DamageRolled), typeof(DamageDealt), typeof(UnitDied), typeof(AttackDeclared), typeof(AttackRolled),
+                typeof(DamageRolled), typeof(DamageDealt), typeof(VerbFired), typeof(AbilityResolved),
+            ],
+            After(r));
+        Assert.Null(r.State.FindUnit(F));
+        var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Target == X);
+        Assert.Equal(new AttackDeclared(H, X, AttackKind.Melee, RollMode.Normal, false, ability, weapon, AttackRole.Cleave), declared);
+
+        var rolled = Assert.Single(r.Events.OfType<DamageRolled>(), d => d.Target == X);
+        Assert.False(rolled.Roll.Crit);
+        var part = Assert.Single(rolled.Roll.Parts);
+        Assert.Equal(new DamagePart(DamageType.Slashing, 1, sides, 0), part.Part);
+        var dealt = r.Events.OfType<DamageDealt>().Single(d => d.Target == X);
+        Assert.Equal(dealt.HpAfter, r.State.FindUnit(X)!.Hp);
+        Assert.True(dealt.Total > 0);
+
+        AssertVerb(r, H, X, VerbResult.Applied);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, s.TurnId), r.State.FindUnit(H)!.LastUsed);
+
+        // Lead's call 8: the follow-up is an own-turn weapon AttackDeclared, so it counts.
+        Assert.Equal(2, r.State.FindUnit(H)!.Budget.AttacksDeclared);
+    }
+
+    [Fact]
+    public void A_Cleave_miss_spends_the_key()
+    {
+        GameState Make(ulong seed) => Scene(R, seed, secondAc: AbilityFixtures.Guarded);
+        var (s, r) = Seeded(Make, x => Use(R, x, H, F), x => PrimaryHit(x) && RollOn(x, X) is { Hit: false });
+
+        Assert.Equal(
+            [typeof(DamageRolled), typeof(DamageDealt), typeof(UnitDied), typeof(AttackDeclared), typeof(AttackRolled), typeof(VerbFired), typeof(AbilityResolved)],
+            After(r));
+        Assert.DoesNotContain(r.Events, e => e is DamageRolled d && d.Target == X);
+        AssertVerb(r, H, X, VerbResult.Missed);
+        Assert.Equal(60, r.State.FindUnit(X)!.Hp);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, s.TurnId), r.State.FindUnit(H)!.LastUsed);
+    }
+
+    // Test 18 (owner answer 4): the record's push moves the standing primary at step 10, so step 12's candidates are
+    // around its new square. F, a tough foe at (2,1), is pushed to (3,1).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_anchor_follows_the_push(bool besideNewSquare)
+    {
+        var hero = Holding(Hero(1, 1, 1, str: 2), PushOneId);
+        var second = besideNewSquare ? ToughFoe(3, 2, 0) : ToughFoe(3, 1, 0);
+        StepResult Pushed(GameState x) => With(R, x, PushOneId, F);
+        GameState Make(ulong seed) => Scene(R, seed, hero: hero, primary: ToughFoe(2, 2, 1), second: second);
+
+        var (s, r) = Seeded(Make, Pushed, x => PrimaryHit(x) && (!besideNewSquare || RollOn(x, X) is { Hit: true }));
+        Assert.Equal(TurnKeys.Cleave, WeaponAttack.Plan(R, s, H, R.Ability(PushOneId), AttackMode.Melee, F).Verb?.Id);
+        var moved = Assert.Single(r.Events.OfType<ForcedMoved>());
+        Assert.Equal((new GridPos(2, 1), new GridPos(3, 1)), (moved.From, moved.To));
+        Assert.Equal(new GridPos(3, 1), r.State.FindUnit(F)!.Pos);
+
+        if (!besideNewSquare)
+        {
+            // X at (1,0) is beside F's old square only: a candidate there, none at the new square.
+            Assert.Equal(X, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(PushOneId), F, new GridPos(2, 1)));
+            Assert.Null(WeaponAttack.CleaveCandidate(R, r.State, H, R.Ability(PushOneId), F, new GridPos(3, 1)));
+            AssertNoCleave(r, H);
+
+            // act.attack on the same seed pushes nothing, so X beside F's square is cleaved.
+            var plain = Use(R, s, H, F);
+            Assert.True(PrimaryHit(plain));
+            Assert.DoesNotContain(plain.Events, e => e is ForcedMoved);
+            Assert.True(Cleaved(plain));
+            return;
+        }
+
+        AssertVerb(r, H, X, VerbResult.Applied);
+        var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Role == AttackRole.Cleave);
+        Assert.Equal(X, declared.Target);
+        Assert.True(r.Events.IndexOf(moved) < r.Events.IndexOf(declared));
+    }
+
+    [Fact]
+    public void A_thrown_handaxe_does_not_cleave()
+    {
+        GameState Make(ulong seed) => Scene(R, seed, Handaxe);
+        var (s, r) = Seeded(Make, x => Use(R, x, H, F, AttackMode.Throw), PrimaryHit);
+        Assert.Null(WeaponAttack.Plan(R, s, H, R.Ability(Attack), AttackMode.Throw, F).Verb);
+        Assert.Equal(X, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1)));
+        Assert.Null(r.State.FindUnit(F));
+        AssertNoCleave(r, H);
+    }
+
+    [Fact]
+    public void A_declined_Cleave_spends_nothing()
+    {
+        StepResult Declined(GameState x) => Engine.Apply(x, new UseAbilityCommand(H, Attack, new UnitsTarget([F]), null, DeclineVerb: true), R);
+        GameState Make(ulong seed) => Scene(R, seed);
+        var (s, r) = Seeded(Make, Declined, PrimaryHit);
+        Assert.Equal(X, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1)));
+        Assert.Null(WeaponAttack.Plan(R, s, H, R.Ability(Attack), AttackMode.Melee, F, declineVerb: true).Verb);
+        Assert.Null(r.State.FindUnit(F));
+        AssertNoCleave(r, H);
+        Assert.Equal(1, r.State.FindUnit(H)!.Budget.AttacksDeclared);
+    }
+
+    // --- Once per turn (W 7.2 rule 10; W 20.3) ---
+
+    [Fact]
+    public void A_second_Cleave_in_the_same_turn_does_nothing()
+    {
+        var rules = R.WithAttacksPerAction(2);
+        GameState Make(ulong seed) => Scene(rules, seed, primary: ToughFoe(2, 2, 1));
+        StepResult Both(GameState x)
+        {
+            var first = Use(rules, x, H, F);
+            return BothHit(first) ? Use(rules, first.State, H, F) : first;
+        }
+
+        var s = Make(SeedWhere(Make, Both, PrimaryHit));
+        var first = Use(rules, s, H, F);
+        Assert.True(BothHit(first));
+        AssertVerb(first, H, X, VerbResult.Applied);
+        int hp = first.State.FindUnit(X)!.Hp;
+
+        var second = Use(rules, first.State, H, F);
+        Assert.True(PrimaryHit(second));
+        Assert.Equal(X, WeaponAttack.CleaveCandidate(rules, second.State, H, rules.Ability(Attack), F, new GridPos(2, 1)));
+        Assert.Single(second.Events.OfType<AttackDeclared>());
+        Assert.False(Cleaved(second));
+        Assert.Equal(hp, second.State.FindUnit(X)!.Hp);
+    }
+
+    [Fact]
+    public void The_next_own_turn_cleaves_again()
+    {
+        GameState Make(ulong seed) => Scene(R, seed, primary: ToughFoe(2, 2, 1));
+        GameState EndRound(GameState t)
+        {
+            foreach (var who in new[] { H, F, X })
+            {
+                t = Ok(R, t, new EndTurnCommand(who)).State;
+            }
+
+            return t;
+        }
+
+        StepResult Next(GameState x)
+        {
+            var first = Use(R, x, H, F);
+            return BothHit(first) ? Use(R, EndRound(first.State), H, F) : first;
+        }
+
+        var s = Make(SeedWhere(Make, Next, BothHit));
+        var r1 = Use(R, s, H, F);
+        Assert.True(BothHit(r1));
+        Assert.True(Cleaved(r1));
+
+        var t = EndRound(r1.State);
+        Assert.Equal(H, t.Combat!.CurrentUnit);
+        Assert.True(t.TurnId > s.TurnId);
+        var r2 = Use(R, t, H, F);
+        Assert.True(BothHit(r2));
+        AssertVerb(r2, H, X, VerbResult.Applied);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, t.TurnId), r2.State.FindUnit(H)!.LastUsed);
+    }
+
+    [Fact]
+    public void An_opener_Cleave_does_not_block_the_first_turn_Cleave()
+    {
+        // The opener is charged to the striker's round-1 turn (its one action), so a second action is the seam's.
+        var rules = R.WithActionsPerTurn(2);
+        GameState Make(ulong seed) => Scene(rules, seed, primary: ToughFoe(2, 2, 1), calm: true);
+        GameState ToHero(GameState t)
+        {
+            while (t.Combat!.CurrentUnit != H)
+            {
+                t = Ok(rules, t, new EndTurnCommand(t.Combat.CurrentUnit)).State;
+            }
+
+            return t;
+        }
+
+        StepResult Then(GameState x)
+        {
+            var opener = Use(rules, x, H, F);
+            return BothHit(opener) ? Use(rules, ToHero(opener.State), H, F) : opener;
+        }
+
+        var s = Make(SeedWhere(Make, Then, BothHit));
+        long declaration = Turns.CombatStartView(rules, s).TurnId;
+
+        // The opener cleaves, and spends the key at the declaration's turn id, before round 1.
+        var opener = Use(rules, s, H, F);
+        Assert.True(BothHit(opener));
+        AssertVerb(opener, H, X, VerbResult.Applied);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, declaration), opener.State.FindUnit(H)!.LastUsed);
+
+        var t = ToHero(opener.State);
+        Assert.True(t.TurnId > declaration);
+        Assert.False(WeaponAttack.Spent(t, H, TurnKeys.Cleave));
+        var first = Use(rules, t, H, F);
+        Assert.True(BothHit(first));
+        AssertVerb(first, H, X, VerbResult.Applied);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, t.TurnId), first.State.FindUnit(H)!.LastUsed);
+    }
+
+    // --- The candidate (owner answer 3; lead's call 7) ---
+
+    public static TheoryData<string> NotCandidates => ["ally", "hidden", "non-participant", "out of reach"];
+
+    [Theory]
+    [MemberData(nameof(NotCandidates))]
+    public void Only_a_seen_hostile_participant_in_reach_is_a_candidate(string row)
+    {
+        GameState Make(ulong seed) => row switch
+        {
+            "ally" => Scene(R, seed, second: Hero(3, 2, 0)),
+            "hidden" => Scene(R, seed, hidden: true),
+            "non-participant" => Scene(R, seed, inOrder: false),
+            _ => Scene(R, seed, second: ToughFoe(3, 3, 0)),
+        };
+
+        var (s, r) = Seeded(Make, x => Use(R, x, H, F), PrimaryHit);
+        switch (row)
+        {
+            case "ally":
+                Assert.Equal(s.FindUnit(H)!.Faction, s.FindUnit(X)!.Faction);
+                break;
+            case "hidden":
+                Assert.True(Conditions.HoldsHidden(s, X));
+                break;
+            case "non-participant":
+                Assert.DoesNotContain(X, s.Combat!.Order);
+                break;
+            default:
+                Assert.Equal(1, GridPos.Distance(s.FindUnit(X)!.Pos, new GridPos(2, 1)));
+                Assert.Equal(2, GridPos.Distance(s.FindUnit(X)!.Pos, s.FindUnit(H)!.Pos));
+                break;
+        }
+
+        Assert.Equal(TurnKeys.Cleave, WeaponAttack.Plan(R, s, H, R.Ability(Attack), AttackMode.Melee, F).Verb?.Id);
+        Assert.Null(WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1)));
+        Assert.Null(r.State.FindUnit(F));
+        AssertNoCleave(r, H);
+    }
+
+    [Fact]
+    public void Two_candidates_take_the_row_major_first()
+    {
+        // Y (4) at (1,0) is upper-left of X (3) at (2,2) around F's square (2,1): Y comes first, though its id is larger.
+        GameState Make(ulong seed) => Scene(R, seed, second: ToughFoe(3, 2, 2), extra: ToughFoe(4, 1, 0));
+        var (s, r) = Seeded(Make, x => Use(R, x, H, F), x => BothHit(x, Y));
+        Assert.Equal(Y, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1)));
+
+        AssertVerb(r, H, Y, VerbResult.Applied);
+        Assert.Equal(Y, r.Events.OfType<AttackDeclared>().Single(d => d.Role == AttackRole.Cleave).Target);
+        Assert.DoesNotContain(r.Events, e => e is AttackRolled a && a.Target == X);
+        Assert.Equal(60, r.State.FindUnit(X)!.Hp);
+    }
+
+    // --- The second attack's roll and damage (W 7.6 :964-967; W 19 :1946-1948) ---
+
+    [Theory]
+    [InlineData(Handaxe, -1, 3, Ability.Dexterity, 6, -1)]
+    [InlineData(Greataxe, 2, 0, Ability.Strength, 12, 0)]
+    public void Cleave_adds_only_a_negative_Strength(string weapon, int str, int dex, Ability ability, int sides, int flat)
+    {
+        GameState Make(ulong seed) => Scene(R, seed, weapon, hero: Holding(Hero(1, 1, 1, str, dex), ExtraId));
+        var (s, r) = Seeded(Make, x => With(R, x, ExtraId, F), BothHit);
+
+        var plan = CleavePlan(s, X, ExtraId);
+        var part = new DamagePart(DamageType.Slashing, 1, sides, flat);
+        Assert.Equal((ability, AttackRole.Cleave, 0), (plan.Spec.Ability, plan.Role, plan.ExploitDice));
+        Assert.Equal(new[] { part }, plan.Parts.ToArray());
+        Assert.Null(plan.Verb);
+        Assert.False(plan.Aim || plan.Lunge);
+
+        // The primary deals the record's own part too; the Cleave never does.
+        Assert.Contains(R.Ability(ExtraId).Damage[0], r.Events.OfType<DamageRolled>().Single(d => d.Target == F).Roll.Parts.Select(p => p.Part));
+        Assert.Equal(ability, r.Events.OfType<AttackDeclared>().Single(d => d.Target == X).Ability);
+        var rolled = r.Events.OfType<DamageRolled>().Single(d => d.Target == X);
+        Assert.Equal(new[] { part }, rolled.Roll.Parts.Select(p => p.Part).ToArray());
+    }
+
+    [Fact]
+    public void A_natural_20_Cleave_crits()
+    {
+        GameState Make(ulong seed) => Scene(R, seed);
+        var (_, r) = Seeded(Make, x => Use(R, x, H, F), x => PrimaryHit(x) && RollOn(x, X) is { Roll.Kept: 20 });
+        Assert.True(RollOn(r, X)!.Value.Crit);
+        var rolled = r.Events.OfType<DamageRolled>().Single(d => d.Target == X);
+        Assert.True(rolled.Roll.Crit);
+        var part = Assert.Single(rolled.Roll.Parts);
+        Assert.Equal(new DamagePart(DamageType.Slashing, 1, 12, 0), part.Part);
+        Assert.Equal(2, part.Faces.Length);
+        AssertVerb(r, H, X, VerbResult.Applied);
+    }
+
+    [Fact]
+    public void An_automatic_reaction_to_the_Cleave_roll_applies()
+    {
+        // X holds the shield ward (+2 to the attack's target, always): it fires on the Cleave's roll.
+        GameState Make(ulong seed) => Scene(R, seed, second: Holding(ToughFoe(3, 2, 0), AbilityFixtures.ShieldWard));
+        var (s, r) = Seeded(Make, x => Use(R, x, H, F), x => PrimaryHit(x) && RollOn(x, X) is not null);
+
+        var taken = Assert.Single(r.Events.OfType<ReactionTaken>());
+        Assert.Equal(new ReactionTaken(X, AbilityFixtures.ShieldWard), taken);
+        var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Target == X);
+        var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == X);
+        Assert.InRange(r.Events.IndexOf(taken), r.Events.IndexOf(declared) + 1, r.Events.IndexOf(rolled) - 1);
+
+        var setup = CleavePlan(s, X).Setup;
+        Assert.Equal(setup.Target + 2, rolled.Result.Target);
+        Assert.True(r.State.FindUnit(X)!.Budget.ReactionUsed);
+    }
+
+    [Fact]
+    public void A_Cleave_hit_offers_no_step_7()
+    {
+        // The hero holds the onHit fixture: the primary's hit asks; declined, the Cleave hits and asks nothing.
+        GameState Make(ulong seed) => Scene(R, seed, hero: Holding(Hero(1, 1, 1, str: 2), OnHitId), primary: ToughFoe(2, 2, 1));
+        StepResult Both(GameState x)
+        {
+            var asked = Use(R, x, H, F);
+            return asked.State.Pending is { Kind: DecisionKind.OnHit }
+                ? Engine.Apply(asked.State, new AnswerDecisionCommand(asked.State.Pending.Id, Resolution.Decline), R)
+                : asked;
+        }
+
+        var s = Make(SeedWhere(Make, Both, x => x.Ok && RollOn(x, X) is { Hit: true }));
+        var asked = Use(R, s, H, F);
+        Assert.True(PrimaryHit(asked));
+        Assert.Single(asked.Events.OfType<DecisionRequested>());
+        Assert.Equal(DecisionKind.OnHit, asked.State.Pending!.Kind);
+
+        var answered = Ok(R, asked.State, new AnswerDecisionCommand(asked.State.Pending.Id, Resolution.Decline));
+        Assert.True(RollOn(answered, X) is { Hit: true });
+        Assert.DoesNotContain(answered.Events, e => e is DecisionRequested);
+        Assert.Null(answered.State.Pending);
+        AssertVerb(answered, H, X, VerbResult.Applied);
+    }
+
+    // --- The counters (lead's call 8; Review Focus 6) ---
+
+    [Fact]
+    public void A_Cleave_counts_as_an_attack_but_not_an_Attack_action_attack()
+    {
+        var hero = Holding(Hero(1, 1, 1, str: 2), ActionId);
+        GameState Make(ulong seed) => Scene(R, seed, Handaxe, hero: hero);
+        // The baseline's X stands out of reach, so the fight goes on after F falls but nothing is cleaved.
+        GameState Alone(ulong seed) => Scene(R, seed, Handaxe, hero: hero, second: ToughFoe(3, 5, 0));
+        StepResult Strike(GameState x) => With(R, x, ActionId, F);
+
+        var (s, r) = Seeded(Make, Strike, BothHit);
+        AssertVerb(r, H, X, VerbResult.Applied);
+        var baseline = Strike(Alone(SeedWhere(Make, Strike, BothHit)));
+        Assert.True(PrimaryHit(baseline));
+        Assert.Single(baseline.Events.OfType<AttackDeclared>());
+
+        var with = r.State.FindUnit(H)!.Budget;
+        var without = baseline.State.FindUnit(H)!.Budget;
+        Assert.Equal(without.AttacksUsed, with.AttacksUsed);
+        Assert.Equal((1, 2), (without.AttacksDeclared, with.AttacksDeclared));
+        Assert.Equal((0, 0), (without.LightAttackAction, with.LightAttackAction));
+        Assert.Equal(s.FindUnit(H)!.Budget.AttacksUsed, with.AttacksUsed);
+    }
+
+    // --- The run (Global Constraints: nothing after s.Ended) ---
+
+    [Fact]
+    public void A_Cleave_that_ends_the_run_raises_nothing_after()
+    {
+        // The monster (1, Strength 2) at (1,1) with a greataxe profile; a party unit (2) at (2,1), exposed, its primary;
+        // the run's hero (3) at (2,0) on 1 HP, exposed, its Cleave candidate.
+        var m = H;
+        var a = F;
+        var t = X;
+        var rules = R.WithMonsterProfiles([new MonsterAttackProfile(m, MonsterStrike.Id, 0, R.FindItem(Greataxe), false, null)]);
+        var monster = Foe(1, 1, 1) with
+        {
+            Stats = Fixtures.EnemyStats with { Level = 4, Abilities = new Abilities(2, 0, 0, 0, 0, 0) },
+            Abilities = [MonsterStrike.Id],
+        };
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [monster, Hero(2, 2, 1), Hero(3, 2, 0) with { Hp = 1 }], seed, hero: t);
+            return InFight(Give(Give(s, a, AbilityFixtures.Exposed), t, AbilityFixtures.Exposed), m, a, t);
+        }
+
+        StepResult Strike(GameState s) => Engine.Apply(s, new UseAbilityCommand(m, MonsterStrike.Id, new UnitsTarget([a])), rules);
+        var (s, r) = Seeded(Make, Strike, x => x.Ok && RollOn(x, a) is { Hit: true } && x.State.Ended is not null);
+        Assert.Equal(TurnKeys.Cleave, WeaponAttack.Plan(rules, s, m, rules.Ability(MonsterStrike.Id), AttackMode.Melee, a).Verb?.Id);
+        Assert.Equal(t, WeaponAttack.CleaveCandidate(rules, s, m, rules.Ability(MonsterStrike.Id), a, new GridPos(2, 1)));
+
+        Assert.NotNull(r.Events.OfType<AttackDeclared>().SingleOrDefault(d => d.Target == t && d.Role == AttackRole.Cleave));
+        Assert.True(RollOn(r, t) is { Hit: true });
+        Assert.Equal(0, r.Events.OfType<DamageDealt>().Single(d => d.Target == t).HpAfter);
+        Assert.Equal(typeof(RunEnded), Types(r)[^1]);
+        Assert.DoesNotContain(r.Events, e => e is VerbFired or ExploitApplied or AbilityResolved);
+    }
+}

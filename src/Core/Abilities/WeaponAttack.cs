@@ -340,25 +340,37 @@ internal static class WeaponAttack
     /// The verb is <see cref="VerbOf"/>'s, dropped when <paramref name="declineVerb"/> and it is optional (M1-16c-2 lead's
     /// call 6, W 7.1). The opt-out is applied here, not in <see cref="VerbOf"/>, which M1-16d gives a reaction input.
     /// </para>
+    /// <para>
+    /// <paramref name="role"/> <see cref="AttackRole.Cleave"/> (M1-16c-2 Task 10; W 7.6 :964-967, W 19 :1946-1948; lead's
+    /// call 7) plans Cleave's second attack: the ability is chosen again (never pinned by the caller), each candidate's
+    /// flat is min(0, Strength) with no Exploit and no Precision, the parts are part 0 alone (no record damage), and the
+    /// plan has no verb, no Aim and no Lunge. The hand is the source's, as for any attack of the ability.
+    /// </para>
     /// </summary>
     internal static AttackPlan Plan(
         RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, UnitId target, Ability? pinned = null,
-        bool declineVerb = false)
+        bool declineVerb = false, AttackRole role = AttackRole.Primary)
     {
         var frame = FrameOf(rules, paid, user, ability, mode, target);
+        bool cleave = role == AttackRole.Cleave;
+        if (cleave)
+        {
+            frame = frame with { Verb = null, Aim = false, Lunge = false };
+        }
+
         var source = frame.Source;
         ImmutableArray<Ability> candidates = source.Profile is not null ? [ability.DeclaredAbility ?? Ability.Strength]
             : ability.DeclaredAbility is { } declared ? [declared]
             : pinned is { } pin ? [pin]
             : Weapons.AttackAbilities(source.Item, CandidateMode(source));
 
-        var best = OptionOf(rules, paid, user, ability, target, frame, candidates[0]);
+        var best = OptionOf(rules, paid, user, ability, target, frame, candidates[0], cleave);
         if (candidates.Length > 1)
         {
             long bestValue = Value(best, source.Die);
             for (int i = 1; i < candidates.Length; i++)
             {
-                var option = OptionOf(rules, paid, user, ability, target, frame, candidates[i]);
+                var option = OptionOf(rules, paid, user, ability, target, frame, candidates[i], cleave);
                 long value = Value(option, source.Die);
                 if (value > bestValue || (value == bestValue && option.Ability == Ability.Dexterity))
                 {
@@ -374,7 +386,7 @@ internal static class WeaponAttack
             parts.Add(new DamagePart(source.Type, best.ExploitDice, source.Die.Sides, 0));
         }
 
-        if (!ability.Damage.IsDefault)
+        if (!ability.Damage.IsDefault && !cleave)
         {
             parts.AddRange(ability.Damage);
         }
@@ -394,7 +406,7 @@ internal static class WeaponAttack
 
         return new AttackPlan(
             source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice,
-            verb, Aim: frame.Aim, Lunge: frame.Lunge);
+            verb, Aim: frame.Aim, Lunge: frame.Lunge, Role: role);
     }
 
     /// <summary>
@@ -652,14 +664,21 @@ internal static class WeaponAttack
         source.Kind == AttackKind.Improvised ? AttackMode.Improvised : source.Input;
 
     // One candidate: its setup (Strained or ranged in melee as one extra disadvantage), part 0's flat and Exploit dice.
+    // A Cleave candidate (cleave) has the flat min(0, Strength) and no Exploit (M1-16c-2 Task 10).
     private static Option OptionOf(
-        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, UnitId target, Frame frame, Ability candidate)
+        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, UnitId target, Frame frame, Ability candidate,
+        bool cleave = false)
     {
         var source = frame.Source;
         var setup = Contests.PrepareAttack(
             rules, paid, user, target, new AttackSpec(candidate, frame.Trained), frame.Strained || frame.RangedInMelee, frame.Lunge);
         int level = paid.FindUnit(user)!.Stats.Level;
         int strength = checked((int)Effects.Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
+        if (cleave)
+        {
+            return new Option(candidate, setup, Math.Min(0, strength), 0);
+        }
+
         int flat = (source.Kind, candidate) switch
         {
             _ when source.Profile is { } profile => checked(profile.Flat
@@ -747,6 +766,39 @@ internal static class WeaponAttack
         ArgumentNullException.ThrowIfNull(ability);
         int record = ability.ForcedMovement.IsDefault ? 0 : ability.ForcedMovement.Length;
         return forced is not null && parts.Length > record && ForcedMovement.Contributes(forced, parts, parts.Length - 1);
+    }
+
+    /// <summary>
+    /// Cleave's second target (M1-16c-2 Task 10; W 7.6 :964-967; owner answer 3; lead's call 7), the seam M1-16e's Wide
+    /// Cleave widens: the first unit, walking <see cref="Areas.BurstSquares"/>(1, <paramref name="anchor"/>) less the
+    /// anchor in row-major order, that is not <paramref name="primary"/>, is of another faction than
+    /// <paramref name="user"/>, does not hold <c>cond.hidden</c>, is seen from the user's square
+    /// (<see cref="Sight.CanSee"/>), is in reach of <paramref name="ability"/>'s melee attack (<see cref="Source"/> at
+    /// its distance gives <see cref="CommandError.None"/>) and is <see cref="Skewer.SecondaryEligible"/>; null when none
+    /// is. The anchor is the primary's square after W 7.5 step 10, or the square it fell on. The preview (on the paid
+    /// state, at the step-10 landing) and resolution (after the landing) both read it. Draws nothing.
+    /// </summary>
+    internal static UnitId? CleaveCandidate(
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId primary, GridPos anchor)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(ability);
+        var wielder = s.FindUnit(user) ?? throw new ArgumentException($"Unit {user.Value} is not in the state.", nameof(user));
+        foreach (var square in Areas.BurstSquares(1, anchor))
+        {
+            if (square == anchor || s.UnitAt(square) is not { } unit || unit.Id == primary || unit.Faction == wielder.Faction
+                || CoreConditions.HoldsHidden(s, unit.Id) || !Sight.CanSee(s.Map, wielder.Pos, square)
+                || Source(rules, s, user, ability, AttackMode.Melee, GridPos.Distance(wielder.Pos, square), loading: false).Error != CommandError.None
+                || !Skewer.SecondaryEligible(s, unit.Id))
+            {
+                continue;
+            }
+
+            return unit.Id;
+        }
+
+        return null;
     }
 
     // The target's rider save slot (W 7.2): a seam, always free in M1. M2's rider saves fill it.

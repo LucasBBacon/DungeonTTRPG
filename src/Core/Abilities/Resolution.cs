@@ -785,7 +785,8 @@ internal static class Resolution
         RulesContext rules, GameState s, InFlight use, int index, ImmutableArray<GameEvent>.Builder events)
     {
         var target = use.Locked[index];
-        var plan = WeaponAttack.Plan(rules, s, use.User, use.Ability, use.Mode!.Value, target, declineVerb: use.DeclineVerb);
+        var plan = WeaponAttack.Plan(
+            rules, s, use.User, use.Ability, use.Mode!.Value, target, declineVerb: use.DeclineVerb, role: AttackRole.Primary);
         events.Add(new AttackDeclared(
             use.User, target, plan.Source.Kind, plan.Setup.Mode, plan.Aim, plan.Spec.Ability, plan.Source.Item?.Id));
 
@@ -825,7 +826,9 @@ internal static class Resolution
     // Task 9; Lunge is pinned by the roll mode), or InvalidOperationException.
     private static AttackPlan Replan(RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame)
     {
-        var plan = WeaponAttack.Plan(rules, s, use.User, use.Ability, use.Mode!.Value, target, use.PinnedAbility, use.DeclineVerb);
+        var plan = WeaponAttack.Plan(
+            rules, s, use.User, use.Ability, use.Mode!.Value, target, pinned: use.PinnedAbility, declineVerb: use.DeclineVerb,
+            role: AttackRole.Primary);
         if (plan.Source.Instance != frame.Weapon)
         {
             throw new InvalidOperationException(
@@ -893,7 +896,8 @@ internal static class Resolution
     /// has not ended, even if the target died. <paramref name="extraEffects"/>, when given (a taken step-7 <c>onHit</c>
     /// ability's, M1-16b-2 Task 17), land after the record's effects with the same damage event (W 7.5 step 11). Between
     /// the landing and <see cref="ExploitApplied"/>, Skewer (step 12, <see cref="Skewered"/>) on <paramref name="result"/>,
-    /// the roll that hit; its crit is <paramref name="result"/>'s. On a target that stands after step 8, Topple (step 9,
+    /// the roll that hit; its crit is <paramref name="result"/>'s; then Cleave (step 12, <see cref="Cleaved"/>), a second
+    /// attack with its own roll from the same anchor, whose <see cref="VerbFired"/> fills the step-15 slot. On a target that stands after step 8, Topple (step 9,
     /// <see cref="Toppled"/>) runs between the damage and the forced movement, and its damage event goes on to the rest.
     /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenParts"/>: the record's parts and Push's verb part,
     /// one plan resolved once; Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
@@ -936,6 +940,19 @@ internal static class Resolution
 
         (s, var skewer) = Skewered(rules, s, use.User, target, plan, result, events, mark);
         pending ??= skewer;
+
+        (s, var cleave) = Cleaved(rules, s, use, target, plan, events, mark);
+        if (cleave is not null)
+        {
+            // One verb per attack (W 21.1 rule 1): a Cleave weapon has no other verb, so nothing else filled the slot.
+            if (pending is not null)
+            {
+                throw new InvalidOperationException(
+                    $"The weapon attack of unit {use.User.Value} cleaved, but its step-15 slot already holds {pending.Verb}.");
+            }
+
+            pending = cleave;
+        }
 
         // W 7.5 step 15: the attack's one VerbFired (W 21.1 rule 1), then ExploitApplied, unless the run ended.
         if (s.Ended is null)
@@ -1073,6 +1090,64 @@ internal static class Resolution
         }
 
         return (s, new VerbFired(TurnKeys.Skewer, user, [second], hit ? VerbResult.Applied : VerbResult.Missed));
+    }
+
+    // W 7.5 step 12 (M1-16c-2 Task 10; W 7.1 :662, W 7.6 :964-967, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
+    // Cleave after the primary's landing, from the same anchor as Skewer (AnchorOf). It runs when the run goes on, the
+    // user is present, the plan's verb is verb.cleave (on, not declined, melee only by its modes), the key is unspent and
+    // WeaponAttack.CleaveCandidate gives a unit U. The key is then spent (the roll is made), and the second attack
+    // re-enters the pipeline at step 2: its plan with AttackRole.Cleave on the state now (the weapon's dice plus
+    // min(0, Strength), no Exploit, Aim or Lunge), AttackDeclared with that role, the attack facts, its own d20, U's
+    // attack-roll window (a fired reaction raises ReactionTaken and its setup is the one rolled against; an "ask me"
+    // window is Task 11's), AttackRolled, and on a hit the damage through Harm, the crit the roll's. No step 7, no record
+    // damage, effects or forced movement, no Graze, and the Attack action's counters are untouched. Returns the
+    // VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no step 12.
+    private static (GameState Next, VerbFired? Fired) Cleaved(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events,
+        int mark)
+    {
+        var user = use.User;
+        if (s.Ended is not null || s.FindUnit(user) is null || plan.Verb is not { } verb
+            || !string.Equals(verb.Id, TurnKeys.Cleave, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Cleave)
+            || AnchorOf(s, target, events, mark) is not { } anchor
+            || WeaponAttack.CleaveCandidate(rules, s, user, use.Ability, target, anchor) is not { } second)
+        {
+            return (s, null);
+        }
+
+        s = MarkUsed(s, user, TurnKeys.Cleave);
+        var cleave = WeaponAttack.Plan(rules, s, user, use.Ability, use.Mode!.Value, second, role: AttackRole.Cleave);
+        events.Add(new AttackDeclared(
+            user, second, cleave.Source.Kind, cleave.Setup.Mode, cleave.Aim, cleave.Spec.Ability, cleave.Source.Item?.Id,
+            AttackRole.Cleave));
+        s = RecordAttackFacts(rules, s, use, second, cleave);
+
+        D20Roll roll;
+        (roll, s) = CombatDraw.D20(s, cleave.Setup.Mode);
+        var (fired, ask, setup, after) = Reactions.Window(rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll);
+        if (ask is not null)
+        {
+            throw new NotImplementedException("A Cleave's \"ask me\" window suspends in M1-16c-2 Task 11.");
+        }
+
+        if (fired is not null)
+        {
+            events.Add(new ReactionTaken(second, fired));
+        }
+
+        s = after;
+        var result = Contests.ResolveAttack(setup, roll);
+        events.Add(new AttackRolled(user, second, result));
+        if (result.Hit)
+        {
+            var (damage, rolled) = Damage.Roll(s, cleave.Parts, result.Crit);
+            events.Add(new DamageRolled(second, damage));
+            var (harm, next) = Harm.Deal(rules, rolled, second, damage);
+            events.AddRange(harm.Events);
+            s = next;
+        }
+
+        return (s, new VerbFired(TurnKeys.Cleave, user, [second], result.Hit ? VerbResult.Applied : VerbResult.Missed));
     }
 
     // Skewer's anchor (owner answer 4): the target's square if it still stands, else the square it died on (its UnitDied

@@ -486,7 +486,7 @@ public class WeaponPreviewTests
     {
         var exact = new int[Enum.GetValues<AttackMode>().Length];
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
-        int withLunge = 0;
+        int withLunge = 0, withCleave = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -529,6 +529,10 @@ public class WeaponPreviewTests
                         AssertQualifierLine(c, t, line);
                         withLunge++;
                         break;
+                    case TurnKeys.Cleave:
+                        AssertCleaveLine(c, t, line, normal, crits, den);
+                        withCleave++;
+                        break;
                     default:
                         Assert.Fail($"no line check for {line.Verb}");
                         break;
@@ -564,9 +568,10 @@ public class WeaponPreviewTests
         // Skewer line, a Topple line and a Push line are among the checked lines.
         Assert.True(
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
-                && withPush >= 1 && withAim >= 1 && withLunge >= 1,
+                && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
-            + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge");
+            + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
+            + $"{withCleave} with Cleave");
     }
 
     // An Aim or Lunge line (M1-16c-2 Task 9): the verb qualified on the paid state, so its chance is 1, with no second
@@ -632,6 +637,44 @@ public class WeaponPreviewTests
         var forced = Resolution.ForcedPlanOf(c.Rules, c.S, H, parts, t.Target);
         Assert.NotNull(forced);
         Assert.Equal(forced.Path.IsEmpty ? c.S.FindUnit(t.Target)!.Pos : forced.Path[^1], line.Landing);
+    }
+
+    // A Cleave line (M1-16c-2 Task 10) against brute force: verb.cleave; its second target the candidate
+    // (WeaponAttack.CleaveCandidate) around the target's step-10 landing on the case's state; its setup the Cleave plan's
+    // (WeaponAttack.Plan with AttackRole.Cleave), against the second's AC; its parts that plan's one part, the weapon's
+    // dice plus min(0, Strength); the chance P(hit) of t's setup times P(hit) of the line's setup; and the expected
+    // damage P(hit) of t's setup times the brute-force expected damage of the line's parts on the second, crits included.
+    private static void AssertCleaveLine(Case c, TargetPreview t, VerbPreview line, long normal, long crits, long den)
+    {
+        Assert.Equal(TurnKeys.Cleave, line.Verb);
+        var second = Assert.NotNull(line.Second);
+        Assert.Null(line.Landing);
+        var ability = c.Rules.Ability(c.AbilityId);
+        var plan = WeaponAttack.Plan(c.Rules, c.S, H, ability, c.Mode, t.Target);
+        var forced = Resolution.ForcedPlanOf(c.Rules, c.S, H, WeaponAttack.StepTenParts(c.Rules, c.S, H, t.Target, ability, plan), t.Target);
+        var anchor = forced is { Path.IsEmpty: false } ? forced.Path[^1] : c.S.FindUnit(t.Target)!.Pos;
+        Assert.Equal(WeaponAttack.CleaveCandidate(c.Rules, c.S, H, ability, t.Target, anchor), second);
+
+        var cleave = WeaponAttack.Plan(c.Rules, c.S, H, ability, c.Mode, second, role: AttackRole.Cleave);
+        var setup = Assert.NotNull(line.Setup);
+        Assert.Equal(cleave.Setup, setup);
+        Assert.Equal(Effects.Number(c.Rules, c.S, second, "armourClass"), setup.Target);
+        long strength = Effects.Number(c.Rules, c.S, H, StatIds.Number(Ability.Strength));
+        var die = plan.Source.Die;
+        Assert.Equal(new[] { new DamagePart(plan.Source.Type, die.Count, die.Sides, (int)Math.Min(0, strength)) }, line.Parts.ToArray());
+
+        var u = t with { Target = second, Setup = setup, Parts = line.Parts };
+        Assert.True(OutcomeCount(u) <= MaxOutcomes);
+        var (normal2, crits2, den2) = PreviewKit.Faces(u);
+        var first = PreviewKit.Ratio(normal + crits, den);
+        Assert.Equal(first.Multiply(PreviewKit.Ratio(normal2 + crits2, den2)), line.Chance);
+        var expected = PreviewKit.Ratio(normal2, den2).Multiply(PreviewKit.Mean(c.Rules, c.S, u, false));
+        if (crits2 > 0)
+        {
+            expected = expected.Add(PreviewKit.Ratio(crits2, den2).Multiply(PreviewKit.Mean(c.Rules, c.S, u, true)));
+        }
+
+        Assert.Equal(first.Multiply(expected), line.ExpectedDamage);
     }
 
     // Every d20 face, or every face pair under advantage or disadvantage.
@@ -842,6 +885,75 @@ public class WeaponPreviewTests
         var use = new TurnKeyUse(TurnKeys.Skewer, s.TurnId);
         var spent = s with { Units = [.. s.Units.Select(x => x.Id == H ? x with { LastUsed = [use] } : x)] };
         Assert.Empty(SkewerTarget(spent, mode).Attack!.Verbs);
+    }
+
+    [Fact]
+    public void Cleave_preview_is_exact()
+    {
+        // A level 1 greataxe hero at Strength 2 (1) at (0,1); the target F (2) at (1,1), AC 15; the candidate X (3) at
+        // (1,0), AC 12, beside F and in reach. In a fight on the hero's turn.
+        var s = GameState.Create(Open, [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1), Foe(3, 1, 0)], 7);
+        s = Arm(Base, s, H, "item.weapon.greataxe");
+        s = InFight(WithAc(WithAc(s, F, 15), X, 12), H, F, X);
+
+        var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F]));
+        Assert.Equal(CommandError.None, p.Error);
+        var t = Assert.Single(p.Targets);
+        Assert.Equal(TurnKeys.Cleave, t.Attack!.Verb);
+        var line = Assert.Single(t.Attack.Verbs);
+        Assert.Equal((TurnKeys.Cleave, (UnitId?)X), (line.Verb, line.Second));
+        Assert.Equal(new[] { new DamagePart(DamageType.Slashing, 1, 12, 0) }, line.Parts.ToArray());
+        var first = t.Setup!.Value;
+        var second = line.Setup!.Value;
+        Assert.Equal((RollMode.Normal, RollMode.Normal, 12L), (first.Mode, second.Mode, second.Target));
+
+        // The joint faces of the two d20s and, where both hit, of X's damage (doubled dice on the Cleave's crit).
+        var rolls1 = Rolls(first.Mode);
+        var rolls2 = Rolls(second.Mode);
+        var normalFaces = PreviewKit.Outcomes(1, 12);
+        var critFaces = PreviewKit.Outcomes(2, 12);
+        long outcomes = (long)rolls1.Count * rolls2.Count * critFaces.Count;
+        Assert.True(outcomes <= MaxOutcomes, $"{outcomes} outcomes");
+
+        long both = 0;
+        var sum = Rational.Of(0, 1);
+        foreach (var roll1 in rolls1)
+        {
+            if (!Contests.ResolveAttack(first, roll1).Hit)
+            {
+                continue;
+            }
+
+            foreach (var roll2 in rolls2)
+            {
+                var hit = Contests.ResolveAttack(second, roll2);
+                if (!hit.Hit)
+                {
+                    continue;
+                }
+
+                both++;
+                var faces = hit.Crit ? critFaces : normalFaces;
+                long dealt = 0;
+                foreach (var face in faces)
+                {
+                    var part = new PartRoll(line.Parts[0], face, line.Parts[0].Flat + face.Sum());
+                    dealt += Damage.Resolve(Base, s, X, new DamageRoll([part], hit.Crit)).Total;
+                }
+
+                sum = sum.Add(PreviewKit.Ratio(dealt, faces.Count));
+            }
+        }
+
+        long pairs = (long)rolls1.Count * rolls2.Count;
+        Assert.Equal(PreviewKit.Ratio(both, pairs), line.Chance);
+        Assert.Equal(sum.Multiply(PreviewKit.Ratio(1, pairs)), line.ExpectedDamage);
+        Assert.NotEqual(Rational.Of(0, 1), line.ExpectedDamage);
+
+        // Once Cleave is spent this turn, no line shows.
+        var use = new TurnKeyUse(TurnKeys.Cleave, s.TurnId);
+        var spent = s with { Units = [.. s.Units.Select(x => x.Id == H ? x with { LastUsed = [use] } : x)] };
+        Assert.Empty(Assert.Single(AbilityUse.Preview(Base, spent, H, Attack, new UnitsTarget([F])).Targets).Attack!.Verbs);
     }
 
     private const string Warhammer = "item.weapon.warhammer";

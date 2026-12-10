@@ -84,7 +84,10 @@ public sealed record WeaponAttackPreview(
 /// <c>autoFail.fortitude</c>). Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
 /// <paramref name="Landing"/> the target's square after the step-10 forced move. Aim's and Lunge's (M1-16c-2 Task 9) come
 /// first: the verb qualified on the paid state, so the chance is 1, with no second target, no parts, an expected damage
-/// of 0, no setup and no landing.
+/// of 0, no setup and no landing. Cleave's (M1-16c-2 Task 10) names its <paramref name="Second"/> target, its
+/// <paramref name="Setup"/> the second attack's (no reaction folded), its chance P(hit) times P(the second attack hits),
+/// its parts the weapon's dice plus min(0, Strength), and its expected damage P(hit) times that attack's expected
+/// damage on the second target, crits included.
 /// </summary>
 public sealed record VerbPreview(
     string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage,
@@ -278,6 +281,11 @@ public static partial class AbilityUse
                 verbs.Add(skewer);
             }
 
+            if (CleaveLine(rules, paid, user, unit, ability, mode, plan, normal + crits, faces) is { } cleave)
+            {
+                verbs.Add(cleave);
+            }
+
             var attack = new WeaponAttackPreview(
                 source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
                 plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable(), declinable);
@@ -332,6 +340,39 @@ public static partial class AbilityUse
         ImmutableArray<DamagePart> parts = [new DamagePart(plan.Source.Type, die.Count, die.Sides, 0)];
         return new VerbPreview(
             TurnKeys.Skewer, second, Ratio(both, faces), parts, Expected(rules, paid, second, parts, both, crits: 0, faces));
+    }
+
+    // M1-16c-2 Task 10: Cleave's line (W 7.5 step 12; W 7.6 :964-967), or null. It shows when the plan's verb is
+    // verb.cleave, the key is unspent on the paid state and WeaponAttack.CleaveCandidate (the helper resolution reads)
+    // gives a unit U around the anchor: the target's step-10 landing on the paid state (lead's call 15; owner answer 4),
+    // as for Skewer. Its setup is the Cleave plan's (WeaponAttack.Plan with AttackRole.Cleave, on the paid state): the
+    // preview folds no reaction, and Exploit and Aim never apply to it. Its chance is P(hit) of the primary (`hits` of
+    // `faces`) times P(hit) of that setup; its parts are the Cleave plan's (the weapon's dice plus min(0, Strength)); its
+    // expected damage is P(hit) of the primary times the expected damage of those parts on U, crits included. Like
+    // Skewer's, the line models no run end.
+    private static VerbPreview? CleaveLine(
+        RulesContext rules, GameState paid, UnitId user, UnitId unit, AbilityDefinition ability, AttackMode mode, AttackPlan plan,
+        long hits, long faces)
+    {
+        if (plan.Verb is not { } verb || !string.Equals(verb.Id, TurnKeys.Cleave, StringComparison.Ordinal)
+            || WeaponAttack.Spent(paid, user, TurnKeys.Cleave) || paid.FindUnit(unit) is null)
+        {
+            return null;
+        }
+
+        var forced = Resolution.ForcedPlanOf(rules, paid, user, WeaponAttack.StepTenParts(rules, paid, user, unit, ability, plan), unit);
+        if (LandingOf(paid, unit, forced) is not { } anchor
+            || WeaponAttack.CleaveCandidate(rules, paid, user, ability, unit, anchor) is not { } second)
+        {
+            return null;
+        }
+
+        var cleave = WeaponAttack.Plan(rules, paid, user, ability, mode, second, role: AttackRole.Cleave);
+        var (_, normal2, crits2, faces2) = Odds(ContestKind.Attack, cleave.Setup);
+        var first = Ratio(hits, faces);
+        return new VerbPreview(
+            TurnKeys.Cleave, second, first.Multiply(Ratio(normal2 + crits2, faces2)), cleave.Parts,
+            first.Multiply(Expected(rules, paid, second, cleave.Parts, normal2, crits2, faces2)), Setup: cleave.Setup);
     }
 
     // (normal · E[normal] + crits · E[crit]) / faces, exact.
