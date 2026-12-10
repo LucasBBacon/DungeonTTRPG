@@ -526,6 +526,48 @@ internal static class Resolution
     }
 
     /// <summary>
+    /// <paramref name="reactor"/>'s Receive on <paramref name="mover"/> (M1-16d-2 lead's calls 7, 10 and 11; W 7.1 :670,
+    /// W 8), resolved after the mover's step with the mover on the square it entered. The caller has judged the Receive
+    /// (<see cref="Threat.Receives"/>) and its policy as firing. Events: <see cref="ReactionTaken"/> with
+    /// <c>"verb.receive"</c> (the take, <see cref="Reactions.TakeGuard"/>: the reaction spent, no pool); then, on the paid
+    /// state, the weapon <see cref="WeaponAttack.ReceiveWeapon"/> picks at the reactor's distance to the mover, attacked
+    /// with through <see cref="ReactionAttack"/> with <see cref="AttackRole.Receive"/>. The mover may Parry the roll,
+    /// automatically (owner answer 11): a fired Parry raises <see cref="ReactionTaken"/> (<c>"verb.parry"</c>) between
+    /// <see cref="AttackDeclared"/> and <see cref="AttackRolled"/>. Then, unless the run has ended, the reactor's Hidden end
+    /// (<see cref="EndHidden"/>), after the attack's <see cref="ExploitApplied"/>. No marker event and no
+    /// <see cref="VerbFired"/> (<c>verb.receive</c> fires nothing on the hit), no <see cref="AbilityUsed"/>,
+    /// <see cref="TargetsLocked"/> or <see cref="AbilityResolved"/>; under the reactor's off-turn policy <c>always</c> a
+    /// hit pays one <c>onHit</c> charge inline (<see cref="OffTurnCharge"/>). Never suspends. When the run ends,
+    /// <see cref="RunEnded"/> is the last event. Throws <see cref="InvalidOperationException"/> when
+    /// <see cref="Reactions.TakeGuard"/> does, or when the reactor has no Receive weapon at that distance.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) Receive(
+        RulesContext rules, GameState s, UnitId reactor, UnitId mover)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var before = s;
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        s = Reactions.TakeGuard(rules, s, reactor, VerbIds.Receive);
+        events.Add(new ReactionTaken(reactor, VerbIds.Receive));
+
+        var target = s.FindUnit(mover)
+            ?? throw new InvalidOperationException($"Unit {mover.Value} is not in the state; it cannot be Received.");
+        int distance = GridPos.Distance(s.FindUnit(reactor)!.Pos, target.Pos);
+        var pick = WeaponAttack.ReceiveWeapon(rules, s, reactor, distance)
+            ?? throw new InvalidOperationException(
+                $"Unit {reactor.Value} has no Receive weapon at distance {distance} from unit {mover.Value}.");
+        s = ReactionAttack(rules, s, reactor, mover, pick, AttackRole.Receive, events);
+
+        if (s.Ended is null)
+        {
+            s = EndHidden(rules, s, reactor, carried: false, before, events.ToImmutable(), events);
+        }
+
+        return (events.ToImmutable(), s);
+    }
+
+    /// <summary>
     /// <paramref name="reactor"/>'s reaction attack on <paramref name="mover"/> with <paramref name="pick"/> in
     /// <paramref name="role"/> (M1-16d-1 Task 4; lead's calls 3, 4, 7 and 21; W 7.5): a surrogate own-turn weapon attack.
     /// The pick's ability is stripped of its <c>damage</c>, <c>effects</c> and <c>forcedMovement</c>, so the hand, the

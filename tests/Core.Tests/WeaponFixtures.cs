@@ -198,6 +198,36 @@ internal static class WeaponFixtures
             abilities: extra,
             items: [.. ItemFixtures.All, Wand]);
 
+    /// <summary>
+    /// As <see cref="Rules"/>, with the pike made finesse (M1-16d-2 lead's call 25): a Receive weapon a Dexterity wielder
+    /// can Exploit with, which no M1 record is. The loader makes no finesse check, and W 21.1 rule 13 compares only
+    /// families of one verb (the pike's is the only <c>verb.receive</c> family).
+    /// </summary>
+    public static RulesContext FinessePikeRules(params string[] extraEffects) =>
+        RulesContext.Create(
+            ItemFixtures.RepositoryWith(FinessePikeEdit, EffectsEdit(extraEffects)),
+            pools: AbilityFixtures.PoolTable,
+            items: [.. ItemFixtures.All, Wand]);
+
+    /// <summary>
+    /// As <see cref="FinessePikeRules"/>, with <paramref name="extra"/> abilities and the further content
+    /// <paramref name="edits"/>.
+    /// </summary>
+    public static RulesContext FinessePikeRulesWith(
+        ImmutableArray<AbilityDefinition> extra, params (string File, Func<string, string> Edit)[] edits) =>
+        RulesContext.Create(
+            ItemFixtures.RepositoryWith([FinessePikeEdit, EffectsEdit([]), .. edits]),
+            pools: AbilityFixtures.PoolTable,
+            abilities: extra,
+            items: [.. ItemFixtures.All, Wand]);
+
+    // The pike made finesse.
+    private static (string, Func<string, string>) FinessePikeEdit =>
+        ("items/items.json", t => t.Replace(
+            "\"hands\": \"twoHanded\", \"reach\": 2, \"minReach\": 2, \"verb\": \"verb.receive\"",
+            "\"hands\": \"twoHanded\", \"finesse\": true, \"reach\": 2, \"minReach\": 2, \"verb\": \"verb.receive\"",
+            StringComparison.Ordinal));
+
     // The pike's family stripped of haftStrike.
     private static (string, Func<string, string>) HaftlessPikeEdit =>
         ("items/families.json", t => t.Replace(

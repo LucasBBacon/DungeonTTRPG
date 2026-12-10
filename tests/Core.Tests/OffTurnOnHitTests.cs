@@ -352,4 +352,36 @@ public class OffTurnOnHitTests
         Assert.Equal(H, hTurn.State.Combat!.CurrentUnit);
         Assert.Equal(0, Spent(hTurn.State, H, TurnPool));
     }
+
+    // --- M1-16d-2 Task 5: the charge on a Receive ---
+
+    private const string Pike = "item.weapon.pike";
+
+    // H's Receive on the mover, called directly (no engine hook yet), as a step result.
+    private static StepResult Received(GameState s)
+    {
+        var (events, next) = Resolution.Receive(R, s, H, M);
+        return new StepResult(next, events, CommandError.None);
+    }
+
+    [Fact]
+    public void A_Receive_hit_under_always_pays_the_charge()
+    {
+        // H (Str 2, at least the pike's heavy threshold) holds a pike; the mover has stepped to (3,1), distance 2.
+        GameState Make(ulong seed) => Scene(seed, Reactor(OnHitPolicy.Always, TraitChargeId), ToughFoe(2, 3, 1), Pike);
+        var s = Seeded(Make, Received, r => Rolled(r) is { Hit: true, Crit: false });
+        Assert.Equal(0, Spent(s, H, FightPool));
+
+        var r = Received(s);
+        var events = r.Events;
+
+        Assert.Equal(AttackRole.Receive, events.OfType<AttackDeclared>().Single().Role);
+        AssertPaid(Assert.Single(events.OfType<AbilityCostPaid>()), H, TraitChargeId, FightPool);
+        var mark = Assert.Single(events.OfType<EffectApplied>(), e => e.EffectId == TraitMarkId);
+        Assert.Equal(M, mark.Holder);
+        Assert.Equal(1, Spent(r.State, H, FightPool));
+        Assert.DoesNotContain(events, e => e is AbilityUsed or AbilityResolved or DecisionRequested);
+        Assert.Null(r.State.Pending);
+        Assert.Null(r.State.Resolution);
+    }
 }
