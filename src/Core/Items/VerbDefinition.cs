@@ -186,9 +186,11 @@ public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : IC
 /// <see cref="EffectKinds"/> were settled in M1-16c-1. In M1-16c-2, <see cref="OwnTurnOnly"/> is read by Aim and Lunge,
 /// <see cref="VerbSourcedMove"/> by Push (a second verb-sourced move on a unit in the same round is dropped), and
 /// <see cref="Optional"/> by the opt-out: Push, Topple and Cleave are optional and can be declined with
-/// <c>UseAbilityCommand.DeclineVerb</c>. <see cref="PreviewHint"/> is read through <c>VerbPreview</c> for the built verbs;
-/// <see cref="Policy"/> stays provisional until 16d (Parry and Receive). <see cref="Hook"/> is the W 20.1 hook id, null for a
-/// verb of a later wave; <see cref="Trigger"/> is checked against it (<c>VerbHooks</c>).
+/// <c>UseAbilityCommand.DeclineVerb</c>. In M1-16d-1 (W 7.2 rule 3), <c>WeaponAttack.VerbOf</c> turns a verb off on a
+/// reaction attack when it is <see cref="OwnTurnOnly"/>, has a non-empty <see cref="ConditionsUsed"/> or the trigger
+/// <see cref="VerbTrigger.OffHandAttack"/>. <see cref="PreviewHint"/> is read through <c>VerbPreview</c> for the built
+/// verbs; <see cref="Policy"/> is read from 16d (Task 7: Parry and Receive). <see cref="Hook"/> is the W 20.1 hook id,
+/// null for a verb of a later wave; <see cref="Trigger"/> is checked against it (<c>VerbHooks</c>).
 /// </summary>
 public sealed record VerbDefinition(
     string File,
