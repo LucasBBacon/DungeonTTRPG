@@ -454,7 +454,7 @@ internal static class Resolution
     // on a resume, so every target's plan, first or resumed, drops an optional verb.
     private sealed record InFlight(
         UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful,
-        AttackMode? Mode = null, Ability? PinnedAbility = null, bool DeclineVerb = false);
+        AttackMode? Mode = null, Ability? PinnedAbility = null, bool DeclineVerb = false, AttackRole? Role = null);
 
     // The locked targets from `from` on, then AbilityResolved and the Hidden end (EndHidden); stops at a suspension or a
     // run end. `before` is the state the use's factions are judged on, `prior` the use's events raised before `events`.
@@ -879,9 +879,9 @@ internal static class Resolution
     }
 
     // The role of the attack a weapon use declares on each locked target (M1-16c-2 Task 12; lead's call 10): OffHand for
-    // the off-hand attack (WeaponAttack.HandOf), else Primary. A Cleave follow-up declares AttackRole.Cleave instead.
-    private static AttackRole DeclaredRole(InFlight use) =>
-        WeaponAttack.HandOf(use.Ability) == Hand.Off ? AttackRole.OffHand : AttackRole.Primary;
+    // the off-hand attack (WeaponAttack.RoleOf), else Primary. A use that carries a Role (a Cleave follow-up's Cleave, a
+    // reaction's Opportunity or Receive) declares that instead.
+    private static AttackRole DeclaredRole(InFlight use) => use.Role ?? WeaponAttack.RoleOf(use.Ability);
 
     // The plan of a suspended weapon attack built again on `s` (Continue and ContinueOnHit), pinned to the frame's roll
     // ability; it must use the frame's weapon instance, roll mode and roll ability, and aim as the frame does (M1-16c-2

@@ -346,6 +346,35 @@ public class VerbRecordTests
 
     // --- The rules context and the kind ---
 
+    [Theory]
+    [InlineData(VerbIds.Aim, false)]
+    [InlineData(VerbIds.Lunge, false)]
+    [InlineData(VerbIds.Nick, false)]
+    [InlineData(VerbIds.Push, false)]
+    [InlineData(VerbIds.Topple, false)]
+    [InlineData(VerbIds.Parry, true)]
+    [InlineData(VerbIds.Receive, true)]
+    public void Each_verb_id_names_a_shipped_verb(string id, bool reaction)
+    {
+        var rules = RulesContext.Create(ItemFixtures.Repository());
+
+        Assert.NotNull(rules.FindVerb(id));
+        Assert.Equal(reaction, id is VerbIds.Parry or VerbIds.Receive);
+    }
+
+    [Fact]
+    public void AttackRole_members_are_in_order()
+    {
+        Assert.Equal(
+            [AttackRole.Primary, AttackRole.OffHand, AttackRole.Cleave, AttackRole.Opportunity, AttackRole.Receive],
+            Enum.GetValues<AttackRole>());
+        Assert.False(WeaponAttack.IsReaction(AttackRole.Primary));
+        Assert.False(WeaponAttack.IsReaction(AttackRole.OffHand));
+        Assert.False(WeaponAttack.IsReaction(AttackRole.Cleave));
+        Assert.True(WeaponAttack.IsReaction(AttackRole.Opportunity));
+        Assert.True(WeaponAttack.IsReaction(AttackRole.Receive));
+    }
+
     [Fact]
     public void FindVerb_and_Verbs()
     {

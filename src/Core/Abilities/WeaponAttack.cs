@@ -197,6 +197,22 @@ internal static class WeaponAttack
     /// </summary>
     internal const string OffHandAbility = "act.offhand";
 
+    /// <summary>The id of the plain weapon attack ability (M1-16d-1).</summary>
+    internal const string AttackAbility = "act.attack";
+
+    /// <summary>Whether <paramref name="role"/> is a reaction's attack, an opportunity attack or a Receive (M1-16d-1).</summary>
+    internal static bool IsReaction(AttackRole role) => role is AttackRole.Opportunity or AttackRole.Receive;
+
+    /// <summary>
+    /// The role of the attack <paramref name="ability"/> declares: <see cref="AttackRole.OffHand"/> for the off-hand
+    /// attack (<see cref="HandOf"/>), else <see cref="AttackRole.Primary"/> (M1-16c-2 Task 12; lead's call 10).
+    /// </summary>
+    internal static AttackRole RoleOf(AbilityDefinition ability) =>
+        HandOf(ability) == Hand.Off ? AttackRole.OffHand : AttackRole.Primary;
+
+    /// <summary>The to-hit bonus a Parry reaction adds (M1-16d-1).</summary>
+    internal const int ParryBonus = 2;
+
     /// <summary>
     /// The hand <paramref name="ability"/>'s weapon attack is made with (M1-16c-2 lead's call 10): <see cref="Hand.Off"/>
     /// for <see cref="OffHandAbility"/>, <see cref="Hand.Main"/> for every other ability. The hand is read from the
