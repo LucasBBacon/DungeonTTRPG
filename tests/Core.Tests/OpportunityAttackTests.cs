@@ -5,6 +5,7 @@ using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 using Dungeon.Sim.Tools;
 using Xunit;
@@ -539,6 +540,81 @@ public class OpportunityAttackTests
         var strike = Ok(next, new UseAbilityCommand(P2, AbilityFixtures.Strike, new UnitsTarget([E3])));
         Assert.Contains(strike.Events, e => e is AttackRolled { Attacker: var a } && a == P2);
         Assert.DoesNotContain(strike.Events, e => e is ReactionTaken);
+    }
+
+    // M1-16d-1 Task 10: the units in a fight in id order, `first`'s turn, P1 holding a longsword (a Parry weapon).
+    private static GameState ArmedFight(ulong seed, UnitId first, params Unit[] units)
+    {
+        var s = WeaponFixtures.Arm(R, GameState.Create(Open, [.. units], seed, hero: P1), P1, "item.weapon.longsword");
+        var order = s.Units.Select(u => u.Id).ToImmutableArray();
+        return s with { Combat = new CombatState(order, order.IndexOf(first), 1), Step = ClockStep.Act, Phase = 5 };
+    }
+
+    // Whether `r`'s one attack roll by `attacker` hits its target by 0 or 1 on a face that is neither 1 nor 20: a roll
+    // Parry's +2 would change.
+    private static bool ParryChangeable(StepResult r, UnitId attacker) =>
+        r.Ok && r.Events.OfType<AttackRolled>().SingleOrDefault(a => a.Attacker == attacker)?.Result is { Roll.Kept: > 1 and < 20 } a
+        && a.Total - a.Target is 0 or 1;
+
+    [Fact]
+    public void An_OA_and_a_Parry_share_the_movers_reaction()
+    {
+        // M1-16d-1 Task 10 (owner answer 11; AB 7.3), extending An_OA_and_a_ward_share_one_reaction_both_ways.
+        // The Parry first: P1 (a longsword, holding the OA) steps W from (2,2) out of E3's zone and parries E3's OA; on E4's
+        // turn E4 steps S out of P1's zone, and P1, its reaction spent this round, takes no OA.
+        GameState Make(ulong seed, ReactionMode parry) => ArmedFight(
+            seed, P1, Hero(1, 2, 2, FullHp, Oa) with { Reactions = [new ReactionSetting(VerbIds.Parry, parry)] }, Foe(3, 3, 2),
+            Foe(4, 0, 3));
+        var seed = Enumerable.Range(1, 2000).Select(i => (ulong)i)
+            .First(x => ParryChangeable(Engine.Apply(Make(x, ReactionMode.Never), Move(Direction.W), R), E3));
+        var stepped = Ok(Make(seed, ReactionMode.IfItChangesOutcome), Move(Direction.W));
+        Assert.Equal(
+            new[] { new ReactionTaken(E3, Oa), new ReactionTaken(P1, VerbIds.Parry) }, stepped.Events.OfType<ReactionTaken>());
+        Assert.False(stepped.Events.OfType<AttackRolled>().Single().Result.Hit);
+        Assert.True(Used(stepped.State, P1));
+
+        var e3 = Ok(stepped.State, new EndTurnCommand(P1)).State;
+        var e4 = Ok(e3, new EndTurnCommand(E3)).State;
+        Assert.Equal(E4, e4.Combat!.CurrentUnit);
+        Assert.True(Used(e4, P1));
+        Assert.Empty(Queries.Provokers(R, e4, E4, Direction.S, false));
+        var away = Ok(e4, Move(Direction.S, E4));
+        Assert.Equal([typeof(UnitMoved)], Kinds(away));
+
+        // The control: with P1's reaction unspent, E4's step provokes it.
+        var fresh = Edit(e4, P1, u => u with { Budget = u.Budget with { ReactionUsed = false } });
+        Assert.Equal([P1], Queries.Provokers(R, fresh, E4, Direction.S, false).ToArray());
+
+        // The OA first: E3 (a tough foe, so P1's longsword OA never kills it) steps E out of P1's zone and P1 attacks;
+        // then E4, on its turn, makes an unarmed strike on P1 that Parry would change, and P1 has no reaction left to
+        // parry with. Pin: passes at HEAD (Task 8's Parry on own-turn attacks); the control is the same strike on P1 with
+        // its reaction unspent.
+        GameState Converse(ulong seed) =>
+            ArmedFight(
+                seed, E3, Hero(1, 2, 2, FullHp, Oa), Foe(3, 3, 2) with { Stats = EnemyStats with { TableHp = 60 }, Hp = 60 },
+                Foe(4, 2, 3, 12, WeaponFixtures.Attack));
+        StepResult Strike(GameState s) =>
+            Engine.Apply(s, new UseAbilityCommand(E4, WeaponFixtures.Attack, new UnitsTarget([P1]), AttackMode.Unarmed), R);
+        GameState Before(GameState s)
+        {
+            var oa = Ok(s, Move(Direction.E, E3));
+            Assert.Equal([P1], Attackers(oa));
+            return Ok(oa.State, new EndTurnCommand(E3)).State;
+        }
+
+        var cSeed = Enumerable.Range(1, 2000).Select(i => (ulong)i).First(x => ParryChangeable(Strike(Before(Converse(x))), E4));
+        var turn = Before(Converse(cSeed));
+        Assert.Equal(E4, turn.Combat!.CurrentUnit);
+        Assert.True(Used(turn, P1));
+        var struck = Strike(turn);
+        Assert.True(struck.Ok);
+        Assert.DoesNotContain(struck.Events, e => e is ReactionTaken);
+        Assert.True(struck.Events.OfType<AttackRolled>().Single().Result.Hit);
+
+        var unspent = Strike(Edit(turn, P1, u => u with { Budget = u.Budget with { ReactionUsed = false } }));
+        Assert.True(unspent.Ok);
+        Assert.Equal(new ReactionTaken(P1, VerbIds.Parry), Assert.Single(unspent.Events.OfType<ReactionTaken>()));
+        Assert.False(unspent.Events.OfType<AttackRolled>().Single().Result.Hit);
     }
 
     [Fact]

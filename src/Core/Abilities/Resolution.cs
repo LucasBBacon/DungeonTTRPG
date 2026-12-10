@@ -423,7 +423,11 @@ internal static class Resolution
     /// (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/>, no bonus); then, on the
     /// paid state, the weapon <see cref="WeaponAttack.OpportunityWeapon"/> picks at the reactor's distance to the mover,
     /// attacked with through <see cref="ReactionAttack"/> with <see cref="AttackRole.Opportunity"/> (M1-16d-1 Task 4: an
-    /// unarmed strike for an empty hand, owner answer 9); then, unless the run has ended, the reactor's Hidden end
+    /// unarmed strike for an empty hand, owner answer 9). The mover may Parry the OA roll (M1-16d-1 Task 10): the one
+    /// named exception to AB 7.3's "reactions do not nest" (owner answer 11), decided automatically, an "ask me" Parry as
+    /// <c>ifItChangesOutcome</c>; no other reaction answers it (lead's call 16), so the OA never asks. A fired Parry
+    /// spends the mover's own reaction and raises <see cref="ReactionTaken"/> (<c>"verb.parry"</c>) between
+    /// <see cref="AttackDeclared"/> and <see cref="AttackRolled"/>. Then, unless the run has ended, the reactor's Hidden end
     /// (<see cref="EndHidden"/>), after the attack's <see cref="ExploitApplied"/>. Nothing is paid (<see cref="Pay"/>) and
     /// no <see cref="AbilityUsed"/>, <see cref="AbilityCostPaid"/>, <see cref="TargetsLocked"/> or
     /// <see cref="AbilityResolved"/> is raised: <c>abilityResolved</c> means an own action resolved (AB:1235). When the
@@ -468,10 +472,14 @@ internal static class Resolution
     /// source and Cleave's candidate read as for any attack of that ability while a monster at-will's extras are dropped.
     /// Then: the plan with the role (<see cref="WeaponAttack.Plan"/>: Topple, Aim, Lunge and Nick off; Graze, Skewer, Push,
     /// Cleave and Exploit on), <see cref="AttackDeclared"/> with the role, one d20 on <see cref="CombatDraw.D20"/>, and
-    /// the outcome as an own-turn attack's (<see cref="Struck"/>) on the plan's setup. No reaction window opens on the
-    /// roll (AB 7.3: reactions do not nest; Parry's automatic one is Task 10's). The once-per-turn keys are the global
-    /// <see cref="GameState.TurnId"/>'s, the mover's turn on an OA. A reaction never suspends: the step-7 gate is shut
-    /// off the reactor's own turn, and the attack facts are written only by the unit holding the turn.
+    /// then the target's attack-roll window (<see cref="Reactions.Window"/> with <c>reactionAttack</c>; M1-16d-1 Task 10):
+    /// AB 7.3 says reactions do not nest, and Parry is its one named exception (owner answer 11), so the window walks
+    /// Parry only, decided automatically (an "ask me" Parry as <c>ifItChangesOutcome</c>), never asks, and walks no
+    /// ability ward (lead's call 16); a fired Parry raises <see cref="ReactionTaken"/> before <see cref="AttackRolled"/>.
+    /// Then the outcome as an own-turn attack's (<see cref="Struck"/>), Graze reading the plan's pre-window setup. A
+    /// Cleave that follows opens the same Parry-only window on its second target (lead's call 17). The once-per-turn
+    /// keys are the global <see cref="GameState.TurnId"/>'s, the mover's turn on an OA. A reaction never suspends: the
+    /// step-7 gate is shut off the reactor's own turn, and the attack facts are written only by the unit holding the turn.
     /// </summary>
     internal static GameState ReactionAttack(
         RulesContext rules, GameState s, UnitId reactor, UnitId mover, ReactionWeapon pick, AttackRole role,
@@ -489,7 +497,18 @@ internal static class Resolution
 
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
-        return Struck(rules, s, use, 0, plan, plan.Setup, plan.Setup, roll, events);
+
+        // M1-16d-1 Task 10 (owner answer 11; lead's call 16): the target's Parry-only window, decided automatically, so
+        // it never asks (Window's ask needs !reactionAttack) and nothing suspends.
+        var (fired, _, setup, after) = Reactions.Window(
+            rules, s, mover, ReactionTrigger.AttackRoll, plan.Setup, roll, attacker: reactor,
+            melee: WeaponAttack.IsMeleeRoll(plan.Source), reactionAttack: true);
+        if (fired is not null)
+        {
+            events.Add(new ReactionTaken(mover, fired));
+        }
+
+        return Struck(rules, after, use, 0, plan, plan.Setup, setup, roll, events);
     }
 
     // One use in flight: who, what, aimed where, the locked targets and the save DC captured at the lock (0 for none).
@@ -1226,8 +1245,9 @@ internal static class Resolution
     // re-enters the pipeline at step 2: its plan with AttackRole.Cleave on the state now (the weapon's dice plus
     // min(0, Strength), no Exploit, Aim or Lunge), AttackDeclared with that role, the attack facts, its own d20, U's
     // attack-roll window (Parry first, M1-16d-1 Task 8; a fired reaction raises ReactionTaken and its setup is the one
-    // rolled against; an "ask me" window suspends the use on U's decision, Task 11; no window when the primary is a
-    // reaction attack, M1-16d-1 lead's calls 16 and 17), AttackRolled, and on a hit the damage through Harm, the crit the roll's. No step 7, no record
+    // rolled against; an "ask me" window suspends the use on U's decision, Task 11; when the primary is a reaction
+    // attack, the Parry-only automatic window, M1-16d-1 Task 10, lead's calls 16 and 17), AttackRolled, and on a hit the
+    // damage through Harm, the crit the roll's. No step 7, no record
     // damage, effects or forced movement, no Graze, and the Attack action's counters are untouched. Returns the
     // VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no step 12, or when the use
     // suspended (the state then holds the frame, and DecideCleave raises step 15).
@@ -1254,14 +1274,12 @@ internal static class Resolution
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, cleave.Setup.Mode);
 
-        // M1-16d-1 (lead's calls 16 and 17; AB 7.3): a Cleave that follows a reaction attack opens no window here (the
-        // Parry-only automatic one is Task 10's), so it never asks and never suspends. On an own-turn primary, U's Parry
-        // is walked first (Task 8; lead's call 12), the Cleave roll a close one when its source is.
-        var (fired, ask, setup, after) = WeaponAttack.IsReaction(DeclaredRole(use))
-            ? (null, null, cleave.Setup, s)
-            : Reactions.Window(
-                rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll, attacker: user,
-                melee: WeaponAttack.IsMeleeRoll(cleave.Source));
+        // U's Parry is walked first (M1-16d-1 Task 8; lead's call 12), the Cleave roll a close one when its source is. A
+        // Cleave that follows a reaction attack opens the Parry-only window, decided automatically (Task 10; owner answer
+        // 11; lead's calls 16 and 17; AB 7.3): no ability ward is walked, so it never asks and never suspends.
+        var (fired, ask, setup, after) = Reactions.Window(
+            rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll, attacker: user,
+            melee: WeaponAttack.IsMeleeRoll(cleave.Source), reactionAttack: WeaponAttack.IsReaction(DeclaredRole(use)));
         if (ask is not null)
         {
             // M1-16c-2 Task 11 (W 7.6 :964-967): an "ask me" window suspends the Cleave. The frame stays on the primary's

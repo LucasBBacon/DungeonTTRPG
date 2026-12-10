@@ -46,8 +46,14 @@ public class ParryTests
     [
         AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null),
         AbilityFixtures.Reaction(AbilityFixtures.AskWard, ReactionTrigger.AttackRoll, null),
+        AbilityFixtures.Reaction(EarlyWard, ReactionTrigger.AttackRoll, null),
         NaturalBite,
+        AbilityFixtures.Opportunity(),
     ];
+
+    // M1-16d-1 Task 10: an always attack-roll ward whose id sorts before "verb.parry" ('t' < 'v'), so a ward walk that
+    // wrongly resumed after "verb.parry" would skip it.
+    private const string EarlyWard = "test.parry.ward";
 
     private static readonly (string, Func<string, string>) EffectsEdit =
         ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", EffectRecords(Extra)) + "]}");
@@ -529,5 +535,182 @@ public class ParryTests
         Assert.Equal(plain + (fires ? WeaponAttack.ParryBonus : 0), Rolled(r).Target);
         Assert.Equal(!fires, Rolled(r).Hit);
         Assert.Equal(fires, ReactionUsed(r, F));
+    }
+
+    // --- M1-16d-1 Task 9 review carry-ins: the ward walk after "verb.parry" and the Parry take's throws ---
+
+    [Fact]
+    public void A_declined_parry_walks_on_to_a_ward_that_sorts_before_it()
+    {
+        // Lead's call 12 (the Task 9 review's carry-in): after a declined Parry the wards are walked from the start of the
+        // id order, so the always ward test.parry.ward (before "verb.parry" by id) is walked and fires. Pin: passes at
+        // HEAD; a walk resumed after "verb.parry" (from = after) would skip the ward and fail it.
+        var plainHero = HeroSet((Parry, ReactionMode.AskMe));
+        var hero = plainHero with { Abilities = [.. plainHero.Abilities.Append(EarlyWard).Order(StringComparer.Ordinal)] };
+        Assert.True(string.CompareOrdinal(EarlyWard, Parry) < 0);
+        var start = Scene(R, 7, hero: hero);
+        long plain = PlanOf(R, start).Setup.Target;
+        var asked = AskedParry(R, start);
+
+        var declined = Ok(R, asked.State, Answer(asked.State, take: false));
+        Assert.Equal(new ReactionTaken(H, EarlyWard), Assert.Single(declined.Events.OfType<ReactionTaken>()));
+        Assert.DoesNotContain(declined.Events, e => e is DecisionRequested);
+        Assert.Null(declined.State.Resolution);
+        Assert.Equal(plain + 2, Rolled(declined).Target);
+        Assert.True(ReactionUsed(declined, H));
+    }
+
+    [Fact]
+    public void The_Parry_take_throws_when_it_cannot_be_taken()
+    {
+        // The Task 8 review's carry-in. Reachable through a resume (Continue checks the frame and the weapon, not the
+        // reaction): an asked Parry whose hero has since spent its reaction, or holds noReaction, throws on take.
+        var asked = AskedParry(R, Scene(R, 7, hero: HeroSet((Parry, ReactionMode.AskMe)))).State;
+        var hero = asked.FindUnit(H)!;
+        var spent = asked with
+        {
+            Units = asked.Units.SetItem(asked.Units.IndexOf(hero), hero with { Budget = hero.Budget with { ReactionUsed = true } }),
+        };
+        var denied = Give(asked, H, NoReactId);
+        foreach (var s in new[] { spent, denied })
+        {
+            var ex = Assert.Throws<InvalidOperationException>(() => Engine.Apply(s, Answer(s, take: true), R));
+            Assert.Contains("its reaction is used or denied", ex.Message);
+        }
+
+        // The control: the unedited frame takes.
+        Assert.True(Engine.Apply(asked, Answer(asked, take: true), R).Ok);
+
+        // The guards Continue's own checks shadow, called directly: a window that is not an attack roll's, a defender not
+        // in the state, and a defender with no usable Parry weapon (a rapier).
+        var setup = asked.Resolution!.Setup;
+        var wrongWindow = Assert.Throws<InvalidOperationException>(
+            () => Reactions.Take(R, asked, H, Parry, ReactionTrigger.OwnSave, setup));
+        Assert.Contains("cannot Parry on a OwnSave window", wrongWindow.Message);
+        var gone = Assert.Throws<InvalidOperationException>(
+            () => Reactions.Take(R, asked, new UnitId(9), Parry, ReactionTrigger.AttackRoll, setup));
+        Assert.Contains("is not in the state", gone.Message);
+        var rapier = Scene(R, 7, weapon: Rapier);
+        Assert.Null(WeaponAttack.GuardVerb(R, rapier, H, Parry));
+        var unarmed = Assert.Throws<InvalidOperationException>(
+            () => Reactions.Take(R, rapier, H, Parry, ReactionTrigger.AttackRoll, setup));
+        Assert.Contains("cannot Parry on a AttackRoll window", unarmed.Message);
+        Assert.True(Reactions.Take(R, asked, H, Parry, ReactionTrigger.AttackRoll, setup).Next.FindUnit(H)!.Budget.ReactionUsed);
+    }
+
+    // --- M1-16d-1 Task 10: Parry on reaction attacks (owner answer 11; lead's calls 16 and 17; Review Focus 3) ---
+
+    // The hero (default Hero(1, 1, 1)) with a longsword, on its turn, beside the itemless foe (2) at (2,1), which holds
+    // the fixture opportunity attack (always). The hero steps W to (0,1), out of the foe's zone; the foe's OA is its
+    // unarmed strike (lead's call 19).
+    private static GameState OaScene(ulong seed, Unit? hero = null)
+    {
+        var s = GameState.Create(Open, [hero ?? Hero(1, 1, 1), Reacting(Attacker(2, 2, 1))], seed);
+        return InFight(Arm(R, s, H, Longsword), H, F);
+    }
+
+    private static Unit OaHero(params (string Id, ReactionMode Mode)[] settings) => HeroSet(settings) with { Pos = new GridPos(1, 1) };
+
+    private static StepResult Away(GameState s) => Engine.Apply(s, new MoveCommand(H, Direction.W), R);
+
+    // The OA's plain target: the foe's unarmed strike planned with the Opportunity role.
+    private static long OaTarget(GameState s) =>
+        WeaponAttack.Plan(R, s, F, R.Ability(Attack), AttackMode.Unarmed, H, role: AttackRole.Opportunity).Setup.Target;
+
+    [Fact]
+    public void Parry_answers_an_opportunity_attack()
+    {
+        // Owner answer 11: the one named exception to "reactions do not nest" (AB 7.3). The OA (the foe's reaction) and
+        // the Parry (the hero's) each spend their own unit's reaction.
+        long plain = OaTarget(OaScene(1));
+        var (_, r) = Seeded(x => OaScene(x), Away, Changeable(plain));
+
+        Assert.Equal(
+            [
+                typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackDeclared), typeof(ReactionTaken), typeof(AttackRolled),
+                typeof(UnitMoved),
+            ],
+            Types(r));
+        Assert.Equal(
+            new[] { new ReactionTaken(F, AbilityFixtures.OpportunityAttack), new ReactionTaken(H, Parry) }, r.Events.OfType<ReactionTaken>());
+        var declared = Opportunity(r, F);
+        Assert.Equal(AttackKind.Unarmed, declared.AttackMode);
+        Assert.Equal(plain + WeaponAttack.ParryBonus, Rolled(r).Target);
+        Assert.False(Rolled(r).Hit);
+        Assert.True(ReactionUsed(r, F));
+        Assert.True(ReactionUsed(r, H));
+        Assert.Equal(Fixtures.FullHp, r.State.FindUnit(H)!.Hp);
+        Assert.Equal(new GridPos(0, 1), r.State.FindUnit(H)!.Pos);
+        Assert.DoesNotContain(r.Events, e => e is VerbFired);
+    }
+
+    [Fact]
+    public void Only_Parry_answers_an_OA_roll()
+    {
+        // Lead's call 16: on a reaction attack the window walks Parry only. The hero holds a longsword and two always
+        // wards (ward.shield, and test.parry.ward before "verb.parry" by id), on a roll each could change.
+        var plainHero = Hero(1, 1, 1);
+        Unit Warded(ReactionMode parry) => plainHero with
+        {
+            Abilities = [.. plainHero.Abilities.Append(AbilityFixtures.ShieldWard).Append(EarlyWard).Order(StringComparer.Ordinal)],
+            Reactions = [new ReactionSetting(Parry, parry)],
+        };
+
+        long plain = OaTarget(OaScene(1));
+        var seed = SeedWhere(x => OaScene(x, Warded(ReactionMode.Never)), Away, Changeable(plain));
+
+        var parried = Away(OaScene(seed, Warded(ReactionMode.IfItChangesOutcome)));
+        Assert.Equal(
+            new[] { new ReactionTaken(F, AbilityFixtures.OpportunityAttack), new ReactionTaken(H, Parry) },
+            parried.Events.OfType<ReactionTaken>());
+        Assert.False(Rolled(parried).Hit);
+
+        // Review Focus 3 (the Task 9 review's carry-in): with Parry off, no ward is walked on the OA roll, though each
+        // could change it. Pin: passes at HEAD (no window on an OA roll); a window opened without reactionAttack would
+        // fire test.parry.ward, as the own-turn control below shows.
+        var never = Away(OaScene(seed, Warded(ReactionMode.Never)));
+        Assert.Equal(new[] { new ReactionTaken(F, AbilityFixtures.OpportunityAttack) }, never.Events.OfType<ReactionTaken>());
+        Assert.Equal(plain, Rolled(never).Target);
+        Assert.True(Rolled(never).Hit);
+        Assert.False(ReactionUsed(never, H));
+
+        // The control: the same hero struck on the foe's own turn walks the wards (the first by id fires).
+        var own = Strike(R, Scene(R, 7, hero: Warded(ReactionMode.Never) with { Pos = new GridPos(0, 0) }));
+        Assert.Equal(new ReactionTaken(H, EarlyWard), Assert.Single(own.Events.OfType<ReactionTaken>()));
+    }
+
+    public static TheoryData<string> AskMeOaRows => ["a hit by 0 or 1", "a hit by 3"];
+
+    [Theory]
+    [MemberData(nameof(AskMeOaRows))]
+    public void An_ask_me_Parry_on_an_OA_resolves_as_if_it_changes_outcome(string row)
+    {
+        // Owner answer 11 (lead's call 22): on a reaction attack an "ask me" Parry is decided automatically, as
+        // ifItChangesOutcome: no decision, the move frame and the resolution stay empty, and the step is the
+        // ifItChangesOutcome run's. Seeded on the Never run (the d20 is drawn before the window).
+        GameState Make(ulong seed, ReactionMode mode) => OaScene(seed, OaHero((Parry, mode)));
+        long plain = OaTarget(Make(1, ReactionMode.Never));
+        var wanted = row == "a hit by 3" ? HitBy(plain, 3, 3) : Changeable(plain);
+        ulong seed = SeedWhere(x => Make(x, ReactionMode.Never), Away, wanted);
+
+        var asked = Away(Make(seed, ReactionMode.AskMe));
+        Assert.True(asked.Ok);
+        Assert.DoesNotContain(asked.Events, e => e is DecisionRequested);
+        Assert.Null(asked.State.Moving);
+        Assert.Null(asked.State.Resolution);
+        Assert.Null(asked.State.Pending);
+        Assert.Equal(new GridPos(0, 1), asked.State.FindUnit(H)!.Pos);
+
+        var baseline = Away(Make(seed, ReactionMode.IfItChangesOutcome));
+        Assert.Equal(baseline.Events.Select(Describe), asked.Events.Select(Describe));
+        Assert.Equal(
+            baseline.State.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Budget)),
+            asked.State.Units.Select(u => (u.Id, u.Pos, u.Hp, u.Budget)));
+
+        bool fires = row != "a hit by 3";
+        Assert.Equal(fires, asked.Events.Contains(new ReactionTaken(H, Parry)));
+        Assert.Equal(fires, ReactionUsed(asked, H));
+        Assert.Equal(!fires, Rolled(asked).Hit);
+        Assert.Equal(plain + (fires ? WeaponAttack.ParryBonus : 0), Rolled(asked).Target);
     }
 }
