@@ -123,6 +123,20 @@ public sealed record MoveItemCommand(int Item, ItemPlace To) : Command;
 public sealed record SwapWeaponSetsCommand(UnitId Unit) : Command;
 
 /// <summary>
+/// <see cref="Unit"/> exchanges the main-hand and off-hand items of its active weapon set (M1-16c-2 lead's call 11;
+/// W 11.3 :1256-1259; ITEMS 7.1, 18.1). It raises two <see cref="ItemMoved"/>, the off-hand item to the main hand
+/// first, then the main-hand item to the off hand. Out of combat it is free; in combat it spends the bonus action and
+/// does not close an open Attack action. Neither takes a tick: <c>Tick</c>, <c>Phase</c>, <c>NextEventSeq</c> and the
+/// stream counters are unchanged. Refused, in order, for an unknown unit (<see cref="CommandError.UnknownUnit"/>), a unit
+/// not of the party or an active set with an empty hand (<see cref="CommandError.InvalidTarget"/>), in combat only out of
+/// turn (<see cref="CommandError.NotYourTurn"/>), while a held condition denies the bonus action
+/// (<see cref="CommandError.BonusActionDenied"/>) and once it is spent (<see cref="CommandError.NoBonusActionLeft"/>),
+/// then by <see cref="Inventory.CheckSet"/> on the exchanged set (<see cref="CommandError.WrongHand"/>,
+/// <see cref="CommandError.HandBlocked"/>).
+/// </summary>
+public sealed record SwapHandsCommand(UnitId Unit) : Command;
+
+/// <summary>
 /// <see cref="ItemPlace.Owner"/> retrieves item <see cref="Item"/> from its own pack to its belt or to its empty spare
 /// weapon set (M1-15b plan call 5; ITEMS 7.1, 7.2): <see cref="To"/> names a belt slot (<see cref="ItemPlace.Index"/>) or
 /// the spare set and a hand, read as <see cref="MoveItemCommand"/>'s place is. Onto a belt slot holding a matching stack

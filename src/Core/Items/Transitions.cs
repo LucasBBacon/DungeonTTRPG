@@ -9,7 +9,8 @@ internal enum TransitionEvent { Moved, Merged, Dropped, Claimed }
 /// The item transition table (ITEMS 18.1; M1-15a plan call 4, restructured as rows by M1-15b plan call 2): which events
 /// may take an item from one kind of place to another, in which phase. Every combination no row names is forbidden;
 /// <see cref="LocationKind.PartyKeys"/> is in no row, and armour leaves its slot only by a death drop (armour changes are
-/// <c>ItemEquipped</c>, M1-18).
+/// <c>ItemEquipped</c>, M1-18). In combat a weapon-set item moves to another weapon-set place only by the hand swap
+/// (<see cref="SwapHandsCommand"/>; M1-16c-2 lead's call 11).
 /// </summary>
 internal static class Transitions
 {
@@ -33,6 +34,9 @@ internal static class Transitions
         new([LocationKind.Ground], [LocationKind.Belt, LocationKind.WeaponSet], Phase.InCombat, TransitionEvent.Moved),
         new([LocationKind.Ground], [LocationKind.Belt], Phase.InCombat, TransitionEvent.Merged),
         new([LocationKind.Ground], [LocationKind.Claimed], Phase.InCombat, TransitionEvent.Claimed),
+
+        // The hand swap (W 11.3, ITEMS 18.1): the active set's main-hand and off-hand items exchange places in combat.
+        new([LocationKind.WeaponSet], [LocationKind.WeaponSet], Phase.InCombat, TransitionEvent.Moved),
 
         // The death drop (ITEMS:1901; owner ruling 3): everything a dying holder holds falls to the ground.
         new(

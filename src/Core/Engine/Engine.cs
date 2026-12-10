@@ -353,6 +353,7 @@ public static class Engine
             SetReactionPolicyCommand policy => ApplySetReactionPolicy(state, policy, rules),
             MoveItemCommand moveItem => PartyView.Apply(state, moveItem, rules),
             SwapWeaponSetsCommand swap => CombatItems.Swap(state, swap, rules),
+            SwapHandsCommand swapHands => CombatItems.SwapHands(state, swapHands, rules),
             RetrieveCommand retrieve => CombatItems.Retrieve(state, retrieve, rules),
             PickUpCommand pickUp => CombatItems.PickUp(state, pickUp, rules),
             AnswerDecisionCommand answer => ApplyAnswer(state, answer, rules),

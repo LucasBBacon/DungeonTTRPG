@@ -31,6 +31,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string ReleaseType = "release";
     private const string MoveItemType = "moveItem";
     private const string SwapWeaponSetsType = "swapWeaponSets";
+    private const string SwapHandsType = "swapHands";
     private const string RetrieveType = "retrieve";
     private const string PickUpType = "pickUp";
 
@@ -104,6 +105,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         EscapeCommand x => new CommandDto { Type = EscapeType, Unit = x.Unit.Value, Skill = x.Skill.ToString() },
         ReleaseCommand rl => new CommandDto { Type = ReleaseType, Unit = rl.Unit.Value },
         SwapWeaponSetsCommand sw => new CommandDto { Type = SwapWeaponSetsType, Unit = sw.Unit.Value },
+        SwapHandsCommand sh => new CommandDto { Type = SwapHandsType, Unit = sh.Unit.Value },
         MoveItemCommand mi => PlaceDto(MoveItemType, mi.Item, mi.To),
         RetrieveCommand rt => PlaceDto(RetrieveType, rt.Item, rt.To),
         PickUpCommand pu => new CommandDto { Type = PickUpType, Unit = pu.Unit.Value, Item = pu.Item },
@@ -316,6 +318,14 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
                 }
 
                 return new SwapWeaponSetsCommand(new UnitId(PersistenceJson.Need(c.Unit, "swapWeaponSets unit")));
+
+            case SwapHandsType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a swapHands command carries move or answer fields.");
+                }
+
+                return new SwapHandsCommand(new UnitId(PersistenceJson.Need(c.Unit, "swapHands unit")));
 
             case SetReactionPolicyType:
                 if (c.Dir is not null || c.Decision is not null || c.Option is not null)

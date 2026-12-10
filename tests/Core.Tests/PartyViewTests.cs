@@ -271,6 +271,24 @@ public class PartyViewTests
             r.Events);
     }
 
+    [Fact]
+    public void A_same_set_main_and_off_exchange_is_allowed_out_of_combat()
+    {
+        // The party view's form of the hand swap (M1-16c-2 Task 14): the main hand moved onto the off hand gives the swap's two ItemMoved, in its order.
+        var s = Seed((Dagger, HandAt(Hero, WeaponSetId.A, Hand.Main), 1), (Handaxe, HandAt(Hero, WeaponSetId.A, Hand.Off), 1));
+
+        var r = Accepted(s, Move(1, ToHand(Hero, WeaponSetId.A, Hand.Off)));
+
+        Assert.Equal<GameEvent>(
+            [
+                new ItemMoved(2, HandAt(Hero, WeaponSetId.A, Hand.Off), HandAt(Hero, WeaponSetId.A, Hand.Main)),
+                new ItemMoved(1, HandAt(Hero, WeaponSetId.A, Hand.Main), HandAt(Hero, WeaponSetId.A, Hand.Off)),
+            ],
+            r.Events);
+        Assert.Equal(HandAt(Hero, WeaponSetId.A, Hand.Off), Item(r.State, 1).Location);
+        Assert.Equal(HandAt(Hero, WeaponSetId.A, Hand.Main), Item(r.State, 2).Location);
+    }
+
     [Theory]
     [InlineData("pack")]
     [InlineData("setB")]
