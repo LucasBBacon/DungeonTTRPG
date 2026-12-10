@@ -107,6 +107,29 @@ public class OffHandAttackTests
         }
     }
 
+    // M1-16d-1 Task 2 (W 11.3 :1265-1269, W 7.5 step 1; lead's call 7): the off-hand flat is keyed on the role, not the
+    // hand. An opportunity attack made with the off-hand dagger is no off-hand attack: it adds the full Strength to a
+    // Strength roll, and still no Dexterity to a melee flat.
+    [Theory]
+    [InlineData(3, 0, AttackRole.OffHand, 0)]
+    [InlineData(3, 0, AttackRole.Opportunity, 3)]
+    [InlineData(0, 3, AttackRole.OffHand, 0)]
+    [InlineData(0, 3, AttackRole.Opportunity, 0)]
+    public void An_off_hand_role_adds_no_positive_modifier_but_an_off_hand_reaction_does(int str, int dex, AttackRole role, int flat)
+    {
+        var s = Scene(7, str, dex);
+        var plan = WeaponAttack.Plan(R, s, H, R.Ability(OffHand), AttackMode.Melee, F, role: role);
+
+        Assert.Equal(Hand.Off, plan.Source.Hand);
+        Assert.Equal(Dagger, plan.Source.Item!.Id);
+        Assert.Equal(role, plan.Role);
+        Assert.Equal(flat, plan.Parts[0].Flat);
+        if (str > 0)
+        {
+            Assert.Equal(Ability.Strength, plan.Spec.Ability);
+        }
+    }
+
     [Fact]
     public void A_low_off_hand_roll_still_deals_1_per_part()
     {

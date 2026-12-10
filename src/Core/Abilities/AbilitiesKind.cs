@@ -38,7 +38,8 @@ namespace Dungeon.Core.AbilityModel;
 /// least 1. That the id names a condition, the band, the value cap and the limited-only rules are the rules context's.</item>
 /// <item><c>forcedMovement</c>: <c>[{kind: push|pull|shift, squares: 1..3, verbSourced}]</c> (M1-13b plan call 6), non-empty when present, never on a reaction.</item>
 /// <item><c>reaction</c>: <c>{trigger, bonus, policy?: {kind, filter?: "none"}}</c>, present exactly when the kind and the cost are <c>reaction</c>;
-/// <c>trigger</c> is <c>attackRoll</c>, <c>ownSave</c> or <c>leaveZone</c> (M1-14b; an opportunity attack, whose shape rules are <see cref="AbilityRules"/>'s).</item>
+/// <c>trigger</c> is <c>attackRoll</c>, <c>ownSave</c> or <c>leaveZone</c> (M1-14b; the opportunity attack's policy carrier, written
+/// with <c>weaponAttack: true</c> and no target, M1-16d-1 Task 5; its shape rules are <see cref="AbilityRules"/>'s).</item>
 /// </list>
 /// The structural rules are <see cref="AbilityRules"/>, shared with code-built definitions. Pool and effect references
 /// are checked when the rules context is built (<c>RulesContext.Create</c>).

@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.AbilityFixtures;
@@ -184,9 +185,10 @@ public class ReactionTests
     }
 
     [Fact]
-    public void The_preview_leaves_reactions_out()
+    public void The_preview_leaves_ability_wards_out()
     {
-        // AB 8.3: the preview shows the odds with reactions off, even against an "always" ward; and it spends nothing.
+        // AB 8.3: the preview shows the odds with ability wards off, even against an "always" ward; and it spends nothing.
+        // M1-16d-1 Task 11: Parry, a weapon verb, is folded in (wardAc); an ability ward never is.
         var s = Duel(7, ShieldWard);
         var p = AbilityUse.Preview(Rules, s, Two, Strike, new UnitsTarget([Hero]));
 
@@ -463,6 +465,84 @@ public class ReactionTests
         AssertRefused(s, new SetReactionPolicyCommand(new UnitId(99), ShieldWard, ReactionMode.Always), CommandError.UnknownUnit);
     }
 
+    // --- Reaction verb policies (M1-16d-1 Task 7; lead's calls 2, 11 and 15) ---
+
+    private static readonly RulesContext VerbRules = WeaponFixtures.Rules();
+
+    private const string Longsword = "item.weapon.longsword";
+
+    // A repository hero (1,1) with no items and a foe (2,1) beside it; the foe's turn of round 1.
+    private static GameState VerbDuel(UnitRank foeRank = UnitRank.Standard) =>
+        InCombat(
+            GameState.Create(Open, [WeaponFixtures.Hero(1, 1, 1), WeaponFixtures.ToughFoe(2, 2, 1) with { Rank = foeRank }], 7, hero: Hero),
+            2,
+            1);
+
+    [Theory]
+    [InlineData(ReactionMode.AskMe)]
+    [InlineData(ReactionMode.Never)]
+    [InlineData(ReactionMode.Always)]
+    [InlineData(ReactionMode.IfItChangesOutcome)]
+    public void A_policy_for_Parry_is_accepted(ReactionMode mode)
+    {
+        // Holding a Parry weapon (the longsword) and holding none: a setting lasts for the run (AB 7.3).
+        var bare = VerbDuel();
+        var armed = WeaponFixtures.Arm(VerbRules, bare, Hero, Longsword);
+        Assert.Equal(VerbIds.Parry, VerbRules.FindItem(Longsword)!.Weapon!.Verb);
+        Assert.Null(bare.FindUnit(Hero)!.Abilities.FirstOrDefault(id => id.StartsWith("verb.", StringComparison.Ordinal)));
+
+        foreach (var s in new[] { armed, bare })
+        {
+            var r = Ok(s, new SetReactionPolicyCommand(Hero, VerbIds.Parry, mode), VerbRules);
+            Assert.Empty(r.Events);
+            Assert.Equal([new ReactionSetting(VerbIds.Parry, mode)], r.State.FindUnit(Hero)!.Reactions.ToArray());
+            Assert.Equal(mode, Reactions.Mode(VerbRules, r.State, Hero, VerbIds.Parry));
+        }
+    }
+
+    [Fact]
+    public void Parrys_default_policy_is_ifItChangesOutcome()
+    {
+        var s = VerbDuel();
+        Assert.Empty(s.FindUnit(Hero)!.Reactions);
+        Assert.Equal(ReactionMode.IfItChangesOutcome, Reactions.Mode(VerbRules, s, Hero, VerbIds.Parry));
+        Assert.Equal(ReactionMode.IfItChangesOutcome, Reactions.Mode(VerbRules, WeaponFixtures.Arm(VerbRules, s, Hero, Longsword), Hero, VerbIds.Parry));
+
+        // Receive's data default is always, read the same way.
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(VerbRules, s, Hero, VerbIds.Receive));
+    }
+
+    [Fact]
+    public void Policy_refusals_for_verbs()
+    {
+        var s = VerbDuel();
+        AssertRefused(s, new SetReactionPolicyCommand(Hero, VerbIds.Topple, ReactionMode.Always), CommandError.NotAReaction, VerbRules);
+        AssertRefused(s, new SetReactionPolicyCommand(Hero, VerbIds.Parry, ReactionMode.WhilePoolAtLeastHalf), CommandError.PolicyNeedsPool, VerbRules);
+        AssertRefused(s, new SetReactionPolicyCommand(Two, VerbIds.Parry, ReactionMode.AskMe), CommandError.AskMeIsPartyOnly, VerbRules);
+        AssertRefused(s, new SetReactionPolicyCommand(Hero, VerbIds.Receive, ReactionMode.IfItChangesOutcome), CommandError.PolicyNeedsRoll, VerbRules);
+        AssertRefused(s, new SetReactionPolicyCommand(Hero, "verb.unknown", ReactionMode.Always), CommandError.UnknownAbility, VerbRules);
+        AssertRefused(s, new SetReactionPolicyCommand(new UnitId(99), VerbIds.Parry, ReactionMode.Always), CommandError.UnknownUnit, VerbRules);
+
+        // Controls: a foe takes an automatic Parry policy, and Receive takes always and never.
+        Assert.Equal(ReactionMode.Never, Reactions.Mode(VerbRules, Ok(s, new SetReactionPolicyCommand(Two, VerbIds.Parry, ReactionMode.Never), VerbRules).State, Two, VerbIds.Parry));
+        Ok(s, new SetReactionPolicyCommand(Hero, VerbIds.Receive, ReactionMode.Never), VerbRules);
+        Ok(s, new SetReactionPolicyCommand(Hero, VerbIds.Receive, ReactionMode.Always), VerbRules);
+    }
+
+    [Fact]
+    public void A_minion_is_filtered_for_Parry()
+    {
+        var parry = VerbRules.FindVerb(VerbIds.Parry)!;
+        Assert.Equal(VerbTargetFilter.NonMinion, parry.Policy!.Filter);
+
+        Assert.True(Reactions.Filtered(VerbRules, VerbDuel(UnitRank.Minion), parry, Two));
+        Assert.False(Reactions.Filtered(VerbRules, VerbDuel(UnitRank.Standard), parry, Two));
+
+        // A verb whose filter is none filters no one.
+        var unfiltered = parry with { Policy = parry.Policy with { Filter = VerbTargetFilter.None } };
+        Assert.False(Reactions.Filtered(VerbRules, VerbDuel(UnitRank.Minion), unfiltered, Two));
+    }
+
     [Fact]
     public void A_policy_change_takes_no_tick()
     {
@@ -484,9 +564,9 @@ public class ReactionTests
         Assert.Equal(fight.FindUnit(Hero)!.Budget, f.State.FindUnit(Hero)!.Budget);
     }
 
-    private static void AssertRefused(GameState s, Command c, CommandError e)
+    private static void AssertRefused(GameState s, Command c, CommandError e, RulesContext? rules = null)
     {
-        var r = Apply(s, c);
+        var r = Apply(s, c, rules);
         Assert.Equal(e, r.Error);
         Assert.Empty(r.Events);
         Assert.Same(s, r.State);

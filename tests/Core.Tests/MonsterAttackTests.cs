@@ -274,12 +274,17 @@ public class MonsterAttackTests
     // --- Targeting (plan call 25) ---
 
     [Fact]
-    public void A_profile_pike_is_TooClose_at_1()
+    public void A_profile_pike_strikes_with_the_haft_at_1()
     {
+        // Re-pinned in M1-16d-1 (owner answer 15; lead's call 6): at 1, inside its minReach, a profile pike makes the haft
+        // strike a hero's pike makes (it was TooClose): the family's improvised die, bludgeoning, the profile kept.
         var rules = With(ItemProfile(MonsterStrike, Pike));
         var near = Scene(Monster(4), distance: 1);
-        Assert.Equal(CommandError.TooClose, AbilityUse.CheckTarget(rules, near, M, MonsterStrike.Id, new UnitsTarget([T])));
-        AssertRefused(rules, near, Strike(MonsterStrike, M, T), CommandError.TooClose);
+        Assert.Equal(CommandError.None, AbilityUse.CheckTarget(rules, near, M, MonsterStrike.Id, new UnitsTarget([T])));
+        var haft = PlanOf(rules, near, MonsterStrike);
+        Assert.Equal((AttackKind.Improvised, true), (haft.Source.Kind, haft.Source.Haft));
+        Assert.NotNull(haft.Source.Profile);
+        Assert.Equal(new DamagePart(DamageType.Bludgeoning, 1, 6, 0), haft.Parts[0]);
 
         var far = Scene(Monster(4), distance: 2);
         Assert.Equal(CommandError.None, AbilityUse.CheckTarget(rules, far, M, MonsterStrike.Id, new UnitsTarget([T])));
@@ -287,6 +292,38 @@ public class MonsterAttackTests
         Assert.Equal(AttackKind.Reach, plan.Source.Kind);
         Assert.False(plan.Source.Haft);
         Assert.Equal(new DamagePart(DamageType.Piercing, 1, 8, 0), plan.Parts[0]);
+    }
+
+    [Theory]
+    [InlineData(0, UnitRank.Standard, 4)]
+    [InlineData(1, UnitRank.Standard, 4)]
+    [InlineData(2, UnitRank.Minion, 4)]
+    [InlineData(3, UnitRank.Minion, 4)]
+    [InlineData(2, UnitRank.Standard, 6)]
+    [InlineData(4, UnitRank.Standard, 6)]
+    [InlineData(4, UnitRank.Minion, 6)]
+    public void A_profile_pike_haft_is_capped_at_the_profile_die(int level, UnitRank rank, int sides)
+    {
+        // M1-16d-1 final ruling (TP-1): a monster's haft die is min(the family's improvised d6, MonsterWeapons.Die for the
+        // profile, minion step-down included), so the answer at 1 never out-damages the pike it replaces (W 13 :1324).
+        var rules = With(ItemProfile(MonsterStrike, Pike));
+        var near = Scene(Monster(level, rank), distance: 1);
+        var haft = PlanOf(rules, near, MonsterStrike);
+        Assert.Equal((AttackKind.Improvised, true), (haft.Source.Kind, haft.Source.Haft));
+        Assert.NotNull(haft.Source.Profile);
+        Assert.Equal(new DamagePart(DamageType.Bludgeoning, 1, sides, 0), haft.Parts[0]);
+        Assert.True(sides <= MonsterWeapons.Die(rules.Weapons, Item(Pike).Weapon!, level, rank == UnitRank.Minion, false));
+    }
+
+    [Fact]
+    public void A_haftless_profile_pike_is_TooClose_at_1()
+    {
+        // The TooClose pin moves to a pike family with no haftStrike (WeaponFixtures.HaftlessPikeRules).
+        var bare = HaftlessPikeRulesWith([MonsterStrike, MonsterShot, NaturalBite, NaturalDexBite]);
+        var rules = bare.WithMonsterProfiles([new MonsterAttackProfile(M, MonsterStrike.Id, 0, bare.FindItem(Pike)!, false, null)]);
+        var near = Scene(Monster(4), distance: 1);
+        Assert.Equal(CommandError.TooClose, AbilityUse.CheckTarget(rules, near, M, MonsterStrike.Id, new UnitsTarget([T])));
+        AssertRefused(rules, near, Strike(MonsterStrike, M, T), CommandError.TooClose);
     }
 
     [Theory]

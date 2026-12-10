@@ -152,12 +152,26 @@ internal static class WeaponFixtures
     /// </summary>
     public static RulesContext HaftlessPikeRules(params string[] extraEffects) =>
         RulesContext.Create(
-            ItemFixtures.RepositoryWith(
-                ("items/families.json", t => t.Replace(
-                    "\"improvised\": {\"dice\": [\"1d6\"], \"haftStrike\": true}", "\"improvised\": {\"dice\": [\"1d6\"]}")),
-                EffectsEdit(extraEffects)),
+            ItemFixtures.RepositoryWith(HaftlessPikeEdit, EffectsEdit(extraEffects)),
             pools: AbilityFixtures.PoolTable,
             items: [.. ItemFixtures.All, Wand]);
+
+    /// <summary>
+    /// As <see cref="HaftlessPikeRules"/>, with <paramref name="extra"/> abilities and the further content
+    /// <paramref name="edits"/> (M1-16d-1: the pike soldier's haftless profile).
+    /// </summary>
+    public static RulesContext HaftlessPikeRulesWith(
+        ImmutableArray<AbilityDefinition> extra, params (string File, Func<string, string> Edit)[] edits) =>
+        RulesContext.Create(
+            ItemFixtures.RepositoryWith([HaftlessPikeEdit, EffectsEdit([]), .. edits]),
+            pools: AbilityFixtures.PoolTable,
+            abilities: extra,
+            items: [.. ItemFixtures.All, Wand]);
+
+    // The pike's family stripped of haftStrike.
+    private static (string, Func<string, string>) HaftlessPikeEdit =>
+        ("items/families.json", t => t.Replace(
+            "\"improvised\": {\"dice\": [\"1d6\"], \"haftStrike\": true}", "\"improvised\": {\"dice\": [\"1d6\"]}"));
 
     /// <summary>
     /// As <see cref="Rules"/>, with the rapier given a thrown range of 5: a thrown, finesse, non-light weapon, which no M1
@@ -272,6 +286,36 @@ internal static class WeaponFixtures
         Assert.Empty(r.Events);
         Assert.Same(s, r.State);
     }
+
+    /// <summary>
+    /// M1-16d-1 (Global Constraints, the OA test rules): <paramref name="unit"/> also holding the fixture opportunity
+    /// attack <see cref="AbilityFixtures.OpportunityAttack"/> (policy always), its abilities kept ordinal-sorted. The rules
+    /// must hold <see cref="AbilityFixtures.Opportunity"/>'s record.
+    /// </summary>
+    public static Unit Reacting(Unit unit) =>
+        unit with { Abilities = [.. unit.Abilities.Append(AbilityFixtures.OpportunityAttack).Order(StringComparer.Ordinal)] };
+
+    /// <summary><paramref name="s"/> with <paramref name="unit"/> made <see cref="Reacting"/>.</summary>
+    public static GameState Reacting(GameState s, UnitId unit)
+    {
+        var u = s.FindUnit(unit)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(u), Reacting(u)) };
+    }
+
+    /// <summary>
+    /// <paramref name="mover"/>'s own step <paramref name="dir"/> through <see cref="Engine.Apply(GameState, Command, RulesContext)"/>,
+    /// asserted accepted (an opportunity attack it provokes resolves inside it).
+    /// </summary>
+    public static StepResult Step(RulesContext rules, GameState s, UnitId mover, Direction dir)
+    {
+        var r = Engine.Apply(s, new MoveCommand(mover, dir), rules);
+        Assert.True(r.Ok, r.Error.ToString());
+        return r;
+    }
+
+    /// <summary>The opportunity attack <paramref name="reactor"/> declared in <paramref name="r"/>.</summary>
+    public static AttackDeclared Opportunity(StepResult r, UnitId reactor) =>
+        Assert.Single(r.Events.OfType<AttackDeclared>(), d => d.Source == reactor && d.Role == AttackRole.Opportunity);
 
     // A single-target weaponAttack record of cost attack, as act.attack is, declaring `declared` when given.
     private static AbilityDefinition MonsterAttack(string id, Ability? declared) =>

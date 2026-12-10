@@ -281,8 +281,10 @@ public enum ReactionTrigger
 
     /// <summary>
     /// A hostile leaving the holder's threatened zone by its own movement (W 8; M1-14b plan call 1), before the step
-    /// that leaves. JSON <c>leaveZone</c>. Its record is an opportunity attack: an attack resolve and damage, bonus 0,
-    /// no effects, no forced movement, and never <see cref="ReactionMode.IfItChangesOutcome"/>.
+    /// that leaves. JSON <c>leaveZone</c>. Its record is the opportunity attack's policy carrier (M1-16d-1 Task 5):
+    /// <c>weaponAttack</c>, with no resolve, no damage, no declared ability, bonus 0, no effects, no forced movement, and
+    /// never <see cref="ReactionMode.IfItChangesOutcome"/>. The attack itself is the weapon pick's
+    /// (<c>WeaponAttack.OpportunityWeapon</c>).
     /// </summary>
     LeaveZone,
 }

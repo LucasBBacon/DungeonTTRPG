@@ -271,6 +271,75 @@ public class MoveFramePersistenceTests
         // The mover exempt: E3 has Disengaged.
         var exempt = WithUnit(asked, E3, u => u with { Budget = u.Budget with { Disengaged = true } });
         Assert.Throws<InvalidOperationException>(() => Engine.Apply(Snapshot.Load(Snapshot.Save(exempt)), Answer(exempt, true), R));
+
+        // M1-16d-1 Task 6 (lead's call 1; Review Focus 5): the resumed reactor is re-checked through Threat.Provokes and
+        // the step through CheckMove, on both answers. The hand-edited states are answered as they stand.
+        void Refused(GameState s, string? message = null)
+        {
+            foreach (bool take in new[] { false, true })
+            {
+                var thrown = Assert.Throws<InvalidOperationException>(() => Engine.Apply(s, Answer(s, take), R));
+                if (message is not null)
+                {
+                    Assert.Contains(message, thrown.Message, StringComparison.Ordinal);
+                }
+            }
+        }
+
+        // Pin: passes at HEAD (Task 3's Provokes). The reactor is the unit the step drags: E3 grapples P2 (beside it), and
+        // the frame drags. The control: the same state with an undragged frame resumes.
+        var (_, grappled, outcome, _) = Conditions.Run(
+            R, asked, new ConditionApplication(Catalogue.Grappled, P2, new EffectSource(E3), ConditionEntry.SkillAction));
+        Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+        Ok(grappled, Answer(grappled, take: false));
+        Refused(grappled with { Moving = grappled.Moving! with { Drag = true } }, "does not provoke");
+
+        // Pin: passes at HEAD (Task 3's Provokes). The reactor at 0 HP.
+        Refused(WithUnit(asked, P2, u => u with { Hp = 0 }), "does not provoke");
+
+        // Pin: passes at HEAD (Task 3's Provokes). The reactor of the mover's faction (hand-edited).
+        Refused(WithUnit(asked, P2, u => u with { Faction = Faction.Enemy }), "does not provoke");
+
+        // The step no longer legal: P4 now stands on (1,2), the square the step reaches. Before Task 6 the walk went on and
+        // the throw came from Step's re-check; now the resume refuses the frame.
+        var blocked = WithUnit(asked, P4, u => u with { Pos = P(1, 2) });
+        Assert.Equal(P(1, 2), E3Pos(blocked).Step(Direction.W));
+        Refused(blocked, "can no longer be taken");
+
+        // Pin: passes at HEAD (Task 3's Provokes). The reactor no longer provokes: E3 now at (4,0), so its square and the
+        // square W of it, (3,0), are both next to P2 at (3,1).
+        Refused(WithUnit(asked, E3, u => u with { Pos = P(4, 0) }), "does not provoke");
+    }
+
+    private static GridPos E3Pos(GameState s) => s.FindUnit(E3)!.Pos;
+
+    [Fact]
+    public void A_resume_asks_no_provoker_at_or_below_the_reactor()
+    {
+        // Pin: passes at HEAD (Engine.cs ResolveMoveReaction's id filter); it guards the filter through Task 6's rewrite.
+        // P1 (3,1) holds the always record set to never, P2 (3,2) the ask-me one, P3 (3,3) the always one; E4 (Guarded,
+        // 40 HP) steps W from (2,2), leaving all three zones. P1 provokes but does not fire, and P2 is asked.
+        var start = Fight(
+            E4,
+            Hero(1, 3, 1, Oa) with { Reactions = [new ReactionSetting(Oa, ReactionMode.Never)] },
+            Hero(2, 3, 2, OaAsk),
+            Hero(3, 3, 3, Oa),
+            Foe(4, 2, 2, 40));
+        start = With(start, E4, Guarded);
+        Assert.Equal([P1, P2, P3], Queries.Provokers(R, start, E4, Direction.W, false).ToArray());
+
+        var asked = Ok(start, Step(E4)).State;
+        Assert.Equal(P2, asked.Moving!.Reactor);
+        Assert.False(asked.FindUnit(P1)!.Budget.ReactionUsed);
+
+        // P1's override hand-edited to always while the step is suspended: the resume still asks no provoker at or below
+        // P2.
+        var edited = WithUnit(asked, P1, u => u with { Reactions = [new ReactionSetting(Oa, ReactionMode.Always)] });
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(R, edited, P1, Oa));
+        var r = Ok(edited, Answer(edited, take: false));
+        Assert.Equal([P3], r.Events.OfType<OpportunityAttacked>().Select(e => e.Reactor).ToArray());
+        Assert.False(r.State.FindUnit(P1)!.Budget.ReactionUsed);
+        Assert.Equal(new UnitMoved(E4, P(2, 2), P(1, 2)), Assert.Single(r.Events.OfType<UnitMoved>()));
     }
 
     // --- The held set ---

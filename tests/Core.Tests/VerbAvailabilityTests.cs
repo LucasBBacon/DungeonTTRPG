@@ -29,33 +29,67 @@ public class VerbAvailabilityTests
 
     private static readonly RulesContext Monsters = RulesWith([MonsterStrike, NaturalBite]);
 
-    /// <summary>The case name and the verb id expected on the plan and the preview.</summary>
-    public static TheoryData<string, string?> Cases => new()
+    /// <summary>
+    /// The case name, the attack's role and the verb id expected on the plan (and on the preview, for a
+    /// <see cref="AttackRole.Primary"/> row). M1-16d-1 Task 2 (W 7.2 rule 3; lead's call 21): on a reaction
+    /// (<see cref="AttackRole.Opportunity"/>, <see cref="AttackRole.Receive"/>) Topple (it applies Prone), Aim and Lunge
+    /// (<c>ownTurnOnly</c>) and Nick (<c>offHandAttack</c>) are off; Push, Cleave, Skewer and Graze stay on.
+    /// </summary>
+    public static TheoryData<string, AttackRole, string?> Cases => new()
     {
-        { "trained greataxe", "verb.cleave" },
-        { "untrained greataxe", null },
-        { "strained greataxe", null },
-        { "pike haft", null },
-        { "pike reach", "verb.receive" },
-        { "improvised mace", null },
-        { "unarmed", null },
-        { "handaxe thrown", null },
-        { "handaxe melee", "verb.cleave" },
-        { "dagger melee", "verb.nick" },
-        { "longsword melee", "verb.parry" },
-        { "spear thrown", "verb.skewer" },
-        { "light crossbow", "verb.skewer" },
-        { "longbow", "verb.aim" },
-        { "flail", "verb.pry" },
-        { "natural bite", null },
-        { "profile greatsword", "verb.graze" },
-        { "minion mace", null },
-        { "minion warhammer", "verb.push" },
+        { "trained greataxe", AttackRole.Primary, "verb.cleave" },
+        { "untrained greataxe", AttackRole.Primary, null },
+        { "strained greataxe", AttackRole.Primary, null },
+        { "pike haft", AttackRole.Primary, null },
+        { "pike reach", AttackRole.Primary, "verb.receive" },
+        { "improvised mace", AttackRole.Primary, null },
+        { "unarmed", AttackRole.Primary, null },
+        { "handaxe thrown", AttackRole.Primary, null },
+        { "handaxe melee", AttackRole.Primary, "verb.cleave" },
+        { "dagger melee", AttackRole.Primary, "verb.nick" },
+        { "longsword melee", AttackRole.Primary, "verb.parry" },
+        { "spear thrown", AttackRole.Primary, "verb.skewer" },
+        { "light crossbow", AttackRole.Primary, "verb.skewer" },
+        { "longbow", AttackRole.Primary, "verb.aim" },
+        { "flail", AttackRole.Primary, "verb.pry" },
+        { "natural bite", AttackRole.Primary, null },
+        { "profile greatsword", AttackRole.Primary, "verb.graze" },
+        { "minion mace", AttackRole.Primary, null },
+        { "minion warhammer", AttackRole.Primary, "verb.push" },
+        { "mace melee", AttackRole.Primary, "verb.topple" },
+        { "warhammer melee", AttackRole.Primary, "verb.push" },
+        { "spear melee", AttackRole.Primary, "verb.skewer" },
+        { "greatsword melee", AttackRole.Primary, "verb.graze" },
+        { "rapier melee", AttackRole.Primary, "verb.lunge" },
+        { "aim melee", AttackRole.Primary, "verb.aim" },
+        { "dagger off hand", AttackRole.Primary, "verb.nick" },
+        { "mace melee", AttackRole.Opportunity, null },
+        { "rapier melee", AttackRole.Opportunity, null },
+        { "aim melee", AttackRole.Opportunity, null },
+        { "dagger off hand", AttackRole.Opportunity, null },
+        { "warhammer melee", AttackRole.Opportunity, "verb.push" },
+        { "trained greataxe", AttackRole.Opportunity, "verb.cleave" },
+        { "spear melee", AttackRole.Opportunity, "verb.skewer" },
+        { "greatsword melee", AttackRole.Opportunity, "verb.graze" },
+
+        // M1-16d-1 Task 4 (the Task 2 review's carry; pin: passes at HEAD): Parry, Receive and Pry are none of the verbs
+        // VerbOf turns off on a reaction (W 7.2 rule 3), so each stays on a reaction plan. Pry stays on per the spec.
+        { "longsword melee", AttackRole.Opportunity, "verb.parry" },
+        { "pike reach", AttackRole.Opportunity, "verb.receive" },
+        { "flail", AttackRole.Opportunity, "verb.pry" },
+        { "mace melee", AttackRole.Receive, null },
+        { "rapier melee", AttackRole.Receive, null },
+        { "aim melee", AttackRole.Receive, null },
+        { "dagger off hand", AttackRole.Receive, null },
+        { "warhammer melee", AttackRole.Receive, "verb.push" },
+        { "trained greataxe", AttackRole.Receive, "verb.cleave" },
+        { "spear melee", AttackRole.Receive, "verb.skewer" },
+        { "greatsword melee", AttackRole.Receive, "verb.graze" },
     };
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void The_verb_is_on_or_off(string name, string? expected)
+    public void The_verb_is_on_or_off(string name, AttackRole role, string? expected)
     {
         var (rules, s, ability, mode) = name switch
         {
@@ -78,17 +112,51 @@ public class VerbAvailabilityTests
             "profile greatsword" => ProfileCase("item.weapon.greatsword", UnitRank.Standard),
             "minion mace" => ProfileCase("item.weapon.mace", UnitRank.Minion),
             "minion warhammer" => ProfileCase("item.weapon.warhammer", UnitRank.Minion),
+            "mace melee" => HeroCase(R, 2, 1, "item.weapon.mace", null),
+            "warhammer melee" => HeroCase(R, 2, 1, "item.weapon.warhammer", null),
+            "spear melee" => HeroCase(R, 2, 1, "item.weapon.spear", null),
+            "greatsword melee" => HeroCase(R, 2, 1, "item.weapon.greatsword", null),
+            "rapier melee" => LungeCase(),
+            "aim melee" => HeroCase(AimRapier, 2, 1, "item.weapon.rapier", null),
+            "dagger off hand" => OffHandCase(),
             _ => throw new ArgumentException($"No case {name}.", nameof(name)),
         };
 
-        var plan = WeaponAttack.Plan(rules, Paid(rules, s, ability), A, rules.Ability(ability), mode ?? AttackMode.Melee, B);
+        var plan = WeaponAttack.Plan(rules, Paid(rules, s, ability), A, rules.Ability(ability), mode ?? AttackMode.Melee, B, role: role);
         Assert.Equal(expected, plan.Verb?.Id);
+
+        // The own-turn preview has no role; the reaction preview is Task 11's (Opportunity_preview_equals_resolution).
+        if (role != AttackRole.Primary)
+        {
+            return;
+        }
 
         var preview = AbilityUse.Preview(rules, s, A, ability, new UnitsTarget([B]), mode);
         Assert.Equal(CommandError.None, preview.Error);
         var attack = Assert.Single(preview.Targets).Attack;
         Assert.NotNull(attack);
         Assert.Equal(expected, attack.Verb);
+    }
+
+    [Fact]
+    public void WeaponAttack_Plan_on_a_reaction_has_no_aim_and_no_topple()
+    {
+        // Critic 12: Aim is already off on a reaction through AimOf's own-turn read; here the hero is on its own turn,
+        // so the plan's Aim and verb are off only through VerbOf's reaction input.
+        var (aimRules, aimScene, ability, _) = HeroCase(AimRapier, 2, 1, "item.weapon.rapier", null);
+        var paid = Paid(aimRules, aimScene, ability);
+        var own = WeaponAttack.Plan(aimRules, paid, A, aimRules.Ability(ability), AttackMode.Melee, B);
+        Assert.True(own.Aim);
+        Assert.Equal(VerbIds.Aim, own.Verb?.Id);
+
+        var aimed = WeaponAttack.Plan(aimRules, paid, A, aimRules.Ability(ability), AttackMode.Melee, B, role: AttackRole.Opportunity);
+        Assert.False(aimed.Aim);
+        Assert.Null(aimed.Verb);
+        Assert.Equal(AttackRole.Opportunity, aimed.Role);
+
+        var (rules, mace, _, _) = HeroCase(R, 2, 1, "item.weapon.mace", null);
+        var toppled = WeaponAttack.Plan(rules, Paid(rules, mace, Attack), A, rules.Ability(Attack), AttackMode.Melee, B, role: AttackRole.Opportunity);
+        Assert.Null(toppled.Verb);
     }
 
     // The hero (1) of Strength `str` at (0,0) holding `main`, the foe (2) at (distance, 0), in a fight; act.attack.
@@ -98,6 +166,44 @@ public class VerbAvailabilityTests
         var s = GameState.Create(Open, [Hero(1, 0, 0, str), Foe(2, distance, 0)], 7);
         s = Arm(rules, s, A, main);
         return (rules, InFight(s, A, B), Attack, mode);
+    }
+
+    // The rapier's verb is Aim instead of Lunge: a melee weapon with verb.aim, which no M1 record is.
+    private static readonly RulesContext AimRapier = RulesContext.Create(
+        ItemFixtures.RepositoryWith(("items/items.json", t => t.Replace(
+            "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.lunge\"",
+            "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.aim\"",
+            StringComparison.Ordinal))),
+        pools: AbilityFixtures.PoolTable,
+        items: [.. ItemFixtures.All, Wand]);
+
+    // The hero (1, Dexterity 3) with a rapier at (0,0), the foe (2) at (3,0); the hero has moved two squares east to
+    // (2,0), beside a foe it was not adjacent to at turn start: Lunge's facts are met (LungeTests).
+    private static (RulesContext, GameState, string, AttackMode?) LungeCase()
+    {
+        var s = GameState.Create(Open, [Hero(1, 0, 0, dex: 3), Foe(2, 3, 0)], 7);
+        s = InFight(Arm(R, s, A, "item.weapon.rapier"), A, B);
+        foreach (var step in new[] { Direction.E, Direction.E })
+        {
+            var r = Engine.Apply(s, new MoveCommand(A, step), R);
+            Assert.True(r.Ok, r.Error.ToString());
+            s = r.State;
+        }
+
+        return (R, s, Attack, null);
+    }
+
+    // The hero (1) with a light handaxe in the main hand and a dagger in the off hand, the foe (2) at (1,0); the off-hand
+    // trigger met (one action used, and it was the light Attack action, as in OffHandAttackTests); act.offhand.
+    private static (RulesContext, GameState, string, AttackMode?) OffHandCase()
+    {
+        var s = GameState.Create(Open, [Hero(1, 0, 0, 2), Foe(2, 1, 0)], 7);
+        s = InFight(Arm(R, s, A, "item.weapon.handaxe", "item.weapon.dagger"), A, B);
+        s = s with
+        {
+            Units = [.. s.Units.Select(u => u.Id == A ? u with { Budget = u.Budget with { ActionsUsed = 1, LightAttackAction = 1 } } : u)],
+        };
+        return (R, s, "act.offhand", null);
     }
 
     // The monster (1) of `rank` and Strength 2 at (0,0) with MonsterStrike profiled on `item`, the hero (2) at (1,0).

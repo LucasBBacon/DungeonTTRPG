@@ -13,7 +13,8 @@ namespace Dungeon.Core.AbilityModel;
 /// the targets in unit order. <see cref="Index"/> is the current target, <c>Locked[Index]</c>, whose reaction window
 /// <see cref="Window"/> is open (null for an OnHit frame, which opens no window): its d20 is drawn (<see cref="Roll"/>) and <see cref="Setup"/> is the contest it meets.
 /// <see cref="Candidate"/> is the ability id of the ward being asked; declining moves on to the next candidate after it
-/// in ability-id order. <see cref="SaveDifficulty"/> is the save DC captured when the targets locked, null for an attack.
+/// in ability-id order. On a weapon attack's frame it may instead be <c>"verb.parry"</c> (M1-16d-1 lead's call 2), the
+/// reactor's Parry, which comes first; declining it walks the wards from the start. <see cref="SaveDifficulty"/> is the save DC captured when the targets locked, null for an attack.
 /// <see cref="Held"/> holds the events of the suspended command(s) that can fire triggers (M1-12a plan call 12; review
 /// finding C1): nothing is dispatched while the use is suspended, and the command that completes it dispatches them
 /// first, then its own. <c>Resolution</c> creates it empty and <c>frame with { Candidate = … }</c> keeps it; the engine

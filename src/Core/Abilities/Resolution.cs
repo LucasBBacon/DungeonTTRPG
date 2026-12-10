@@ -132,6 +132,14 @@ internal static class Resolution
     /// roll's), a save difficulty is held exactly for a save, and an attack mode exactly for a weapon attack.
     /// </para>
     /// <para>
+    /// An asked Parry (M1-16d-1 lead's calls 2 and 22: the candidate <c>"verb.parry"</c>, not an ability) is accepted only
+    /// on a weapon attack's frame (an attack mode held) of an attack roll, while the reactor still has a usable Parry
+    /// weapon (<see cref="WeaponAttack.GuardVerb"/>), or <see cref="InvalidOperationException"/> for either answer.
+    /// Taking it is the Parry take (<see cref="Reactions.Take"/>: +2 to the target, the reaction spent) and raises
+    /// <see cref="ReactionTaken"/> with <c>"verb.parry"</c>; declining walks the reactor's ability wards from the start of
+    /// the id order (Parry is never offered again in the same window), which may fire one or ask again.
+    /// </para>
+    /// <para>
     /// A weapon attack (M1-16b-2 Task 15; plan calls 17 and 21) resumes in <c>DecideWeapon</c>: the plan is built again
     /// on the state after the window, pinned to the frame's roll ability, and must use the frame's weapon instance and roll
     /// mode, or <see cref="InvalidOperationException"/>. <see cref="AttackDeclared"/> is not raised again. Its hit may
@@ -182,7 +190,20 @@ internal static class Resolution
             throw new InvalidOperationException($"The suspended ability \"{ability.Id}\" holds an attack mode exactly when it is a weapon attack.");
         }
 
-        if (rules.FindAbility(frame.Candidate) is not { Reaction: { } spec } || spec.Trigger != frame.Window)
+        // M1-16c-2 lead's call 7: a Cleave follow-up's reactor is its second target; Locked[Index] stays the primary.
+        var reactor = frame.Secondary ?? frame.Locked[frame.Index];
+        if (string.Equals(frame.Candidate, VerbIds.Parry, StringComparison.Ordinal))
+        {
+            // M1-16d-1 lead's call 2 (Review Focus 6): Parry is asked only on a weapon attack's roll, and only while the
+            // reactor still has a usable Parry weapon.
+            if (frame.Window != ReactionTrigger.AttackRoll || frame.Mode is null || s.FindUnit(reactor) is null
+                || WeaponAttack.GuardVerb(rules, s, reactor, VerbIds.Parry) is null)
+            {
+                throw new InvalidOperationException(
+                    $"The asked candidate \"{frame.Candidate}\" needs a weapon attack roll and a usable Parry weapon on unit {reactor.Value}.");
+            }
+        }
+        else if (rules.FindAbility(frame.Candidate) is not { Reaction: { } spec } || spec.Trigger != frame.Window)
         {
             throw new InvalidOperationException($"The asked candidate \"{frame.Candidate}\" is not a {frame.Window} reaction.");
         }
@@ -193,8 +214,6 @@ internal static class Resolution
         var before = s;
         var prior = frame.Held.IsDefault ? ImmutableArray<GameEvent>.Empty : frame.Held;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
-        // M1-16c-2 lead's call 7: a Cleave follow-up's reactor is its second target; Locked[Index] stays the primary.
-        var reactor = frame.Secondary ?? frame.Locked[frame.Index];
         var setup = frame.Setup;
         s = s with { Pending = null, Resolution = null };
         if (take)
@@ -398,25 +417,32 @@ internal static class Resolution
     /// <summary>
     /// <paramref name="reactor"/>'s opportunity attack with its <see cref="ReactionTrigger.LeaveZone"/> reaction
     /// <paramref name="abilityId"/> on <paramref name="mover"/> (M1-14b plan call 5; W 8), resolved before the step with
-    /// the mover still on its old square. The caller has judged the candidate legal and its policy as firing. Events:
-    /// <see cref="OpportunityAttacked"/>; <see cref="ReactionTaken"/> (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/>,
-    /// no bonus); <see cref="AttackRolled"/> (<see cref="Contests.PrepareAttack"/> with the reactor attacking, the usual
-    /// mode fold, the d20 on <see cref="CombatDraw.D20"/>); on a hit the damage as an ability's (<see cref="DamageRolled"/>
-    /// and <see cref="Harm.Deal"/>'s events, a crit doubling the dice); then, unless the run has ended, the reactor's
-    /// Hidden end (<see cref="EndHidden"/>). No ward window opens on the roll (AB 7.3: reactions do not nest), nothing is
-    /// paid (<see cref="Pay"/>) and no <see cref="AbilityUsed"/>, <see cref="AbilityCostPaid"/>, <see cref="TargetsLocked"/>
-    /// or <see cref="AbilityResolved"/> is raised: <c>abilityResolved</c> means an own action resolved (AB:1235). When the
+    /// the mover still on its old square. The caller has judged the candidate legal (<see cref="Threat.Provokes"/>) and
+    /// its policy as firing. The record is a policy carrier only (M1-16d-1 lead's call 4): it says whether the unit takes
+    /// the OA, not what it hits with. Events: <see cref="OpportunityAttacked"/>; <see cref="ReactionTaken"/>
+    /// (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/>, no bonus); then, on the
+    /// paid state, the weapon <see cref="WeaponAttack.OpportunityWeapon"/> picks at the reactor's distance to the mover,
+    /// attacked with through <see cref="ReactionAttack"/> with <see cref="AttackRole.Opportunity"/> (M1-16d-1 Task 4: an
+    /// unarmed strike for an empty hand, owner answer 9). The mover may Parry the OA roll (M1-16d-1 Task 10): the one
+    /// named exception to AB 7.3's "reactions do not nest" (owner answer 11), decided automatically, an "ask me" Parry as
+    /// <c>ifItChangesOutcome</c>; no other reaction answers it (lead's call 16), so the OA never asks. A fired Parry
+    /// spends the mover's own reaction and raises <see cref="ReactionTaken"/> (<c>"verb.parry"</c>) between
+    /// <see cref="AttackDeclared"/> and <see cref="AttackRolled"/>. Then, unless the run has ended, the reactor's Hidden end
+    /// (<see cref="EndHidden"/>), after the attack's <see cref="ExploitApplied"/>. Nothing is paid (<see cref="Pay"/>) and
+    /// no <see cref="AbilityUsed"/>, <see cref="AbilityCostPaid"/>, <see cref="TargetsLocked"/> or
+    /// <see cref="AbilityResolved"/> is raised: <c>abilityResolved</c> means an own action resolved (AB:1235). When the
     /// run ends, <see cref="RunEnded"/> is the last event. Throws <see cref="InvalidOperationException"/> when the ability
-    /// is not a <c>leaveZone</c> reaction with an attack, or when <see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/> does.
+    /// is not a <c>leaveZone</c> reaction, when the reactor has no opportunity weapon at that distance, or when
+    /// <see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/> does.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) Opportunity(
         RulesContext rules, GameState s, UnitId reactor, string abilityId, UnitId mover)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        if (rules.FindAbility(abilityId) is not { Reaction.Trigger: ReactionTrigger.LeaveZone, Resolve: AttackResolve attack } ability)
+        if (rules.FindAbility(abilityId) is not { Reaction.Trigger: ReactionTrigger.LeaveZone })
         {
-            throw new InvalidOperationException($"\"{abilityId}\" is not a leaveZone reaction with an attack.");
+            throw new InvalidOperationException($"\"{abilityId}\" is not a leaveZone reaction.");
         }
 
         var before = s;
@@ -425,18 +451,11 @@ internal static class Resolution
         s = Reactions.Take(rules, s, reactor, abilityId, ReactionTrigger.LeaveZone);
         events.Add(new ReactionTaken(reactor, abilityId));
 
-        var setup = Contests.PrepareAttack(rules, s, reactor, mover, attack.Attack);
-        D20Roll roll;
-        (roll, s) = CombatDraw.D20(s, setup.Mode);
-        var result = Contests.ResolveAttack(setup, roll);
-        events.Add(new AttackRolled(reactor, mover, result));
-        if (result.Hit)
-        {
-            // The record has no effects and no forced movement (plan call 1), so the landing is the damage alone.
-            // No reaction makes a weapon attack before M1-16d, so an opportunity attack declines nothing.
-            var use = new InFlight(reactor, ability, new UnitsTarget([mover]), [mover], 0, Harmful: false, DeclineVerb: false);
-            s = Land(rules, s, use, mover, result.Crit, events, ability.Damage);
-        }
+        int distance = GridPos.Distance(s.FindUnit(reactor)!.Pos, s.FindUnit(mover)!.Pos);
+        var pick = WeaponAttack.OpportunityWeapon(rules, s, reactor, distance)
+            ?? throw new InvalidOperationException(
+                $"Unit {reactor.Value} has no opportunity weapon at distance {distance} from unit {mover.Value}.");
+        s = ReactionAttack(rules, s, reactor, mover, pick, AttackRole.Opportunity, events);
 
         if (s.Ended is null)
         {
@@ -446,15 +465,71 @@ internal static class Resolution
         return (events.ToImmutable(), s);
     }
 
+    /// <summary>
+    /// <paramref name="reactor"/>'s reaction attack on <paramref name="mover"/> with <paramref name="pick"/> in
+    /// <paramref name="role"/> (M1-16d-1 Task 4; lead's calls 3, 4, 7 and 21; W 7.5): a surrogate own-turn weapon attack.
+    /// The pick's ability is stripped of its <c>damage</c>, <c>effects</c> and <c>forcedMovement</c>, so the hand, the
+    /// source and Cleave's candidate read as for any attack of that ability while a monster at-will's extras are dropped.
+    /// Then: the plan with the role (<see cref="WeaponAttack.Plan"/>: Topple, Aim, Lunge and Nick off; Graze, Skewer, Push,
+    /// Cleave and Exploit on), <see cref="AttackDeclared"/> with the role, one d20 on <see cref="CombatDraw.D20"/>, and
+    /// then the target's attack-roll window (<see cref="Reactions.Window"/> with <c>reactionAttack</c>; M1-16d-1 Task 10):
+    /// AB 7.3 says reactions do not nest, and Parry is its one named exception (owner answer 11), so the window walks
+    /// Parry only, decided automatically (an "ask me" Parry as <c>ifItChangesOutcome</c>), never asks, and walks no
+    /// ability ward (lead's call 16); a fired Parry raises <see cref="ReactionTaken"/> before <see cref="AttackRolled"/>.
+    /// Then the outcome as an own-turn attack's (<see cref="Struck"/>), Graze reading the plan's pre-window setup. A
+    /// Cleave that follows opens the same Parry-only window on its second target (lead's call 17). The once-per-turn
+    /// keys are the global <see cref="GameState.TurnId"/>'s, the mover's turn on an OA. A reaction never suspends: the
+    /// step-7 gate is shut off the reactor's own turn, and the attack facts are written only by the unit holding the turn.
+    /// </summary>
+    internal static GameState ReactionAttack(
+        RulesContext rules, GameState s, UnitId reactor, UnitId mover, ReactionWeapon pick, AttackRole role,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(events);
+        var weapon = Surrogate(pick);
+        var use = new InFlight(
+            reactor, weapon, new UnitsTarget([mover]), [mover], 0, Harmful: false, Mode: pick.Mode, DeclineVerb: false, Role: role);
+        var plan = WeaponAttack.Plan(rules, s, reactor, weapon, pick.Mode, mover, role: role);
+        events.Add(new AttackDeclared(
+            reactor, mover, plan.Source.Kind, plan.Setup.Mode, plan.Aim, plan.Spec.Ability, plan.Source.Item?.Id, role));
+
+        D20Roll roll;
+        (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
+
+        // M1-16d-1 Task 10 (owner answer 11; lead's call 16): the target's Parry-only window, decided automatically, so
+        // it never asks (Window's ask needs !reactionAttack) and nothing suspends.
+        var (fired, _, setup, after) = Reactions.Window(
+            rules, s, mover, ReactionTrigger.AttackRoll, plan.Setup, roll, attacker: reactor,
+            melee: WeaponAttack.IsMeleeRoll(plan.Source), reactionAttack: true);
+        if (fired is not null)
+        {
+            events.Add(new ReactionTaken(mover, fired));
+        }
+
+        return Struck(rules, after, use, 0, plan, plan.Setup, setup, roll, events);
+    }
+
+    /// <summary>
+    /// The surrogate a reaction attack with <paramref name="pick"/> is made with (M1-16d-1 lead's call 4): the pick's
+    /// ability with its <c>damage</c>, <c>effects</c> and <c>forcedMovement</c> emptied. <see cref="ReactionAttack"/> and
+    /// <see cref="AbilityUse.PreviewReaction"/> both read it, so the preview's plan is resolution's.
+    /// </summary>
+    internal static AbilityDefinition Surrogate(ReactionWeapon pick) =>
+        pick.Ability with { Damage = [], Effects = [], ForcedMovement = [] };
+
     // One use in flight: who, what, aimed where, the locked targets and the save DC captured at the lock (0 for none).
     // Harmful is carried from an earlier suspension of the use (M1-13b plan call 10): false from Use, the frame's bit
     // from Continue. Mode is a weapon attack's input (M1-16b-2), and PinnedAbility the roll ability a resumed weapon
     // attack keeps (the frame's AttackAbility, M1-16b-2 Task 15): Continue's plan for the frame's target reads it, and a
     // later target chooses afresh. DeclineVerb is the use's verb opt-out (M1-16c-2 lead's call 6), rebuilt from the frame
-    // on a resume, so every target's plan, first or resumed, drops an optional verb.
+    // on a resume, so every target's plan, first or resumed, drops an optional verb. Role is a reaction attack's role
+    // (M1-16d-1 lead's call 3; ReactionAttack), held in memory only: a reaction attack never suspends, so no frame saves
+    // it; null for an own-turn use, whose role comes from its ability (DeclaredRole).
     private sealed record InFlight(
         UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful,
-        AttackMode? Mode = null, Ability? PinnedAbility = null, bool DeclineVerb = false);
+        AttackMode? Mode = null, Ability? PinnedAbility = null, bool DeclineVerb = false, AttackRole? Role = null);
 
     // The locked targets from `from` on, then AbilityResolved and the Hidden end (EndHidden); stops at a suspension or a
     // run end. `before` is the state the use's factions are judged on, `prior` the use's events raised before `events`.
@@ -824,7 +899,9 @@ internal static class Resolution
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
 
-        var (fired, ask, setup, after) = Reactions.Window(rules, s, target, ReactionTrigger.AttackRoll, plan.Setup, roll);
+        // M1-16d-1 Task 8 (lead's calls 12 and 13): the target's Parry is walked first when the roll is a close one.
+        var (fired, ask, setup, after) = Reactions.Window(
+            rules, s, target, ReactionTrigger.AttackRoll, plan.Setup, roll, attacker: use.User, melee: WeaponAttack.IsMeleeRoll(plan.Source));
         if (ask is not null)
         {
             var frame = new AbilityFrame(
@@ -879,9 +956,9 @@ internal static class Resolution
     }
 
     // The role of the attack a weapon use declares on each locked target (M1-16c-2 Task 12; lead's call 10): OffHand for
-    // the off-hand attack (WeaponAttack.HandOf), else Primary. A Cleave follow-up declares AttackRole.Cleave instead.
-    private static AttackRole DeclaredRole(InFlight use) =>
-        WeaponAttack.HandOf(use.Ability) == Hand.Off ? AttackRole.OffHand : AttackRole.Primary;
+    // the off-hand attack (WeaponAttack.RoleOf), else Primary. A use that carries a Role (a reaction's Opportunity or
+    // Receive) declares that instead; a Cleave follow-up declares AttackRole.Cleave on its own path (DecideCleave).
+    private static AttackRole DeclaredRole(InFlight use) => use.Role ?? WeaponAttack.RoleOf(use.Ability);
 
     // The plan of a suspended weapon attack built again on `s` (Continue and ContinueOnHit), pinned to the frame's roll
     // ability; it must use the frame's weapon instance, roll mode and roll ability, and aim as the frame does (M1-16c-2
@@ -1175,11 +1252,13 @@ internal static class Resolution
     // WeaponAttack.CleaveCandidate gives a unit U. The key is then spent (the roll is made), and the second attack
     // re-enters the pipeline at step 2: its plan with AttackRole.Cleave on the state now (the weapon's dice plus
     // min(0, Strength), no Exploit, Aim or Lunge), AttackDeclared with that role, the attack facts, its own d20, U's
-    // attack-roll window (a fired reaction raises ReactionTaken and its setup is the one rolled against; an "ask me"
-    // window suspends the use on U's decision, Task 11), AttackRolled, and on a hit the damage through Harm, the crit the
-    // roll's. No step 7, no record damage, effects or forced movement, no Graze, and the Attack action's counters are
-    // untouched. Returns the VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no
-    // step 12, or when the use suspended (the state then holds the frame, and DecideCleave raises step 15).
+    // attack-roll window (Parry first, M1-16d-1 Task 8; a fired reaction raises ReactionTaken and its setup is the one
+    // rolled against; an "ask me" window suspends the use on U's decision, Task 11; when the primary is a reaction
+    // attack, the Parry-only automatic window, M1-16d-1 Task 10, lead's calls 16 and 17), AttackRolled, and on a hit the
+    // damage through Harm, the crit the roll's. No step 7, no record
+    // damage, effects or forced movement, no Graze, and the Attack action's counters are untouched. Returns the
+    // VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no step 12, or when the use
+    // suspended (the state then holds the frame, and DecideCleave raises step 15).
     private static (GameState Next, VerbFired? Fired) Cleaved(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events,
         int mark)
@@ -1202,7 +1281,13 @@ internal static class Resolution
 
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, cleave.Setup.Mode);
-        var (fired, ask, setup, after) = Reactions.Window(rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll);
+
+        // U's Parry is walked first (M1-16d-1 Task 8; lead's call 12), the Cleave roll a close one when its source is. A
+        // Cleave that follows a reaction attack opens the Parry-only window, decided automatically (Task 10; owner answer
+        // 11; lead's calls 16 and 17; AB 7.3): no ability ward is walked, so it never asks and never suspends.
+        var (fired, ask, setup, after) = Reactions.Window(
+            rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll, attacker: user,
+            melee: WeaponAttack.IsMeleeRoll(cleave.Source), reactionAttack: WeaponAttack.IsReaction(DeclaredRole(use)));
         if (ask is not null)
         {
             // M1-16c-2 Task 11 (W 7.6 :964-967): an "ask me" window suspends the Cleave. The frame stays on the primary's

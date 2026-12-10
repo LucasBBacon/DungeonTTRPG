@@ -2,8 +2,10 @@ using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 using Dungeon.Sim.Tools;
 using Xunit;
@@ -162,26 +164,35 @@ public class OpportunityAttackTests
         var s = With(Fight(Hero(1, 2, 2), Foe(3, 3, 2)), P1, Exposed);
         var r = Ok(s, Move(Direction.W));
 
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9): AttackDeclared follows ReactionTaken, so the
+        // later indexes move by one.
         Assert.Equal(
-            [typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackRolled), typeof(DamageRolled), typeof(DamageDealt), typeof(UnitMoved)],
+            [
+                typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackDeclared), typeof(AttackRolled), typeof(DamageRolled),
+                typeof(DamageDealt), typeof(UnitMoved),
+            ],
             Kinds(r));
         Assert.Equal(new OpportunityAttacked(E3, P1, Oa), r.Events[0]);
         Assert.Equal(new ReactionTaken(E3, Oa), r.Events[1]);
-        var attack = (AttackRolled)r.Events[2];
+        var attack = (AttackRolled)r.Events[3];
         Assert.Equal((E3, P1), (attack.Attacker, attack.Target));
         Assert.True(attack.Result.Hit);
         Assert.False(attack.Result.Crit);
         Assert.Equal(RollMode.Normal, attack.Result.Roll.Mode);
-        Assert.Equal(new UnitMoved(P1, P(2, 2), P(1, 2)), r.Events[5]);
+        Assert.Equal(new UnitMoved(P1, P(2, 2), P(1, 2)), r.Events[6]);
 
-        // The damage landed on the mover, the step spent 1, the reaction is spent, and the d20 and the 1d4 were drawn.
-        var dealt = (DamageDealt)r.Events[4];
+        // The damage landed on the mover, the step spent 1, the reaction is spent, and the d20 only was drawn.
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9): the itemless foe's strike deals 1 + Strength
+        // (0) bludgeoning with no dice, where the record dealt 1d4 piercing.
+        var part = Assert.Single(((DamageRolled)r.Events[4]).Roll.Parts);
+        Assert.Equal(new DamagePart(DamageType.Bludgeoning, 0, 0, 1), part.Part);
+        var dealt = (DamageDealt)r.Events[5];
         Assert.Equal(P1, dealt.Target);
         Assert.Equal(r.State.FindUnit(P1)!.Hp, dealt.HpAfter);
-        Assert.True(dealt.HpAfter < FullHp);
+        Assert.Equal(FullHp - 1, dealt.HpAfter);
         Assert.Equal(1, r.State.FindUnit(P1)!.Budget.MovementUsed);
         Assert.True(Used(r.State, E3));
-        Assert.Equal(2UL, Counter(r.State) - Counter(s));
+        Assert.Equal(1UL, Counter(r.State) - Counter(s));
     }
 
     [Fact]
@@ -190,8 +201,9 @@ public class OpportunityAttackTests
         var s = With(Fight(Hero(1, 2, 2), Foe(3, 3, 2)), P1, Guarded);
         var r = Ok(s, Move(Direction.W));
 
-        Assert.Equal([typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackRolled), typeof(UnitMoved)], Kinds(r));
-        var attack = (AttackRolled)r.Events[2];
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9).
+        Assert.Equal([typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackDeclared), typeof(AttackRolled), typeof(UnitMoved)], Kinds(r));
+        var attack = (AttackRolled)r.Events[3];
         Assert.False(attack.Result.Hit);
         Assert.NotEqual(20, attack.Result.Roll.Kept);
         Assert.True(Used(r.State, E3));
@@ -234,9 +246,10 @@ public class OpportunityAttackTests
         // The vacated turn resumed with E3's turn start (which refreshed its own budget).
         Assert.Equal(E3, r.State.Combat!.CurrentUnit);
 
-        // No movement was spent by anyone left standing, and only E3's d20 and 1d4 were drawn.
+        // No movement was spent by anyone left standing, and only E3's d20 was drawn.
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9): the unarmed strike's part has no dice.
         Assert.All(r.State.Units, u => Assert.Equal(0, u.Budget.MovementUsed));
-        Assert.Equal(2UL, Counter(r.State) - Counter(s));
+        Assert.Equal(1UL, Counter(r.State) - Counter(s));
     }
 
     [Fact]
@@ -474,11 +487,12 @@ public class OpportunityAttackTests
         var s = Insert(With(Fight(Hero(1, 2, 2), Foe(3, 3, 2)), P1, Guarded), Catalogue.Hidden, E3, E3);
         var r = Ok(s, Move(Direction.W));
 
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9).
         Assert.Equal(
-            [typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackRolled), typeof(ConditionEnded), typeof(UnitMoved)],
+            [typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackDeclared), typeof(AttackRolled), typeof(ConditionEnded), typeof(UnitMoved)],
             Kinds(r));
-        Assert.Equal(RollMode.Advantage, ((AttackRolled)r.Events[2]).Result.Roll.Mode);
-        var ended = (ConditionEnded)r.Events[3];
+        Assert.Equal(RollMode.Advantage, ((AttackRolled)r.Events[3]).Result.Roll.Mode);
+        var ended = (ConditionEnded)r.Events[4];
         Assert.Equal((Catalogue.Hidden, E3, ConditionEndReason.Ended), (ended.ConditionId, ended.Holder, ended.Reason));
         Assert.False(Conditions.HoldsHidden(r.State, E3));
     }
@@ -526,6 +540,81 @@ public class OpportunityAttackTests
         var strike = Ok(next, new UseAbilityCommand(P2, AbilityFixtures.Strike, new UnitsTarget([E3])));
         Assert.Contains(strike.Events, e => e is AttackRolled { Attacker: var a } && a == P2);
         Assert.DoesNotContain(strike.Events, e => e is ReactionTaken);
+    }
+
+    // M1-16d-1 Task 10: the units in a fight in id order, `first`'s turn, P1 holding a longsword (a Parry weapon).
+    private static GameState ArmedFight(ulong seed, UnitId first, params Unit[] units)
+    {
+        var s = WeaponFixtures.Arm(R, GameState.Create(Open, [.. units], seed, hero: P1), P1, "item.weapon.longsword");
+        var order = s.Units.Select(u => u.Id).ToImmutableArray();
+        return s with { Combat = new CombatState(order, order.IndexOf(first), 1), Step = ClockStep.Act, Phase = 5 };
+    }
+
+    // Whether `r`'s one attack roll by `attacker` hits its target by 0 or 1 on a face that is neither 1 nor 20: a roll
+    // Parry's +2 would change.
+    private static bool ParryChangeable(StepResult r, UnitId attacker) =>
+        r.Ok && r.Events.OfType<AttackRolled>().SingleOrDefault(a => a.Attacker == attacker)?.Result is { Roll.Kept: > 1 and < 20 } a
+        && a.Total - a.Target is 0 or 1;
+
+    [Fact]
+    public void An_OA_and_a_Parry_share_the_movers_reaction()
+    {
+        // M1-16d-1 Task 10 (owner answer 11; AB 7.3), extending An_OA_and_a_ward_share_one_reaction_both_ways.
+        // The Parry first: P1 (a longsword, holding the OA) steps W from (2,2) out of E3's zone and parries E3's OA; on E4's
+        // turn E4 steps S out of P1's zone, and P1, its reaction spent this round, takes no OA.
+        GameState Make(ulong seed, ReactionMode parry) => ArmedFight(
+            seed, P1, Hero(1, 2, 2, FullHp, Oa) with { Reactions = [new ReactionSetting(VerbIds.Parry, parry)] }, Foe(3, 3, 2),
+            Foe(4, 0, 3));
+        var seed = Enumerable.Range(1, 2000).Select(i => (ulong)i)
+            .First(x => ParryChangeable(Engine.Apply(Make(x, ReactionMode.Never), Move(Direction.W), R), E3));
+        var stepped = Ok(Make(seed, ReactionMode.IfItChangesOutcome), Move(Direction.W));
+        Assert.Equal(
+            new[] { new ReactionTaken(E3, Oa), new ReactionTaken(P1, VerbIds.Parry) }, stepped.Events.OfType<ReactionTaken>());
+        Assert.False(stepped.Events.OfType<AttackRolled>().Single().Result.Hit);
+        Assert.True(Used(stepped.State, P1));
+
+        var e3 = Ok(stepped.State, new EndTurnCommand(P1)).State;
+        var e4 = Ok(e3, new EndTurnCommand(E3)).State;
+        Assert.Equal(E4, e4.Combat!.CurrentUnit);
+        Assert.True(Used(e4, P1));
+        Assert.Empty(Queries.Provokers(R, e4, E4, Direction.S, false));
+        var away = Ok(e4, Move(Direction.S, E4));
+        Assert.Equal([typeof(UnitMoved)], Kinds(away));
+
+        // The control: with P1's reaction unspent, E4's step provokes it.
+        var fresh = Edit(e4, P1, u => u with { Budget = u.Budget with { ReactionUsed = false } });
+        Assert.Equal([P1], Queries.Provokers(R, fresh, E4, Direction.S, false).ToArray());
+
+        // The OA first: E3 (a tough foe, so P1's longsword OA never kills it) steps E out of P1's zone and P1 attacks;
+        // then E4, on its turn, makes an unarmed strike on P1 that Parry would change, and P1 has no reaction left to
+        // parry with. Pin: passes at HEAD (Task 8's Parry on own-turn attacks); the control is the same strike on P1 with
+        // its reaction unspent.
+        GameState Converse(ulong seed) =>
+            ArmedFight(
+                seed, E3, Hero(1, 2, 2, FullHp, Oa), Foe(3, 3, 2) with { Stats = EnemyStats with { TableHp = 60 }, Hp = 60 },
+                Foe(4, 2, 3, 12, WeaponFixtures.Attack));
+        StepResult Strike(GameState s) =>
+            Engine.Apply(s, new UseAbilityCommand(E4, WeaponFixtures.Attack, new UnitsTarget([P1]), AttackMode.Unarmed), R);
+        GameState Before(GameState s)
+        {
+            var oa = Ok(s, Move(Direction.E, E3));
+            Assert.Equal([P1], Attackers(oa));
+            return Ok(oa.State, new EndTurnCommand(E3)).State;
+        }
+
+        var cSeed = Enumerable.Range(1, 2000).Select(i => (ulong)i).First(x => ParryChangeable(Strike(Before(Converse(x))), E4));
+        var turn = Before(Converse(cSeed));
+        Assert.Equal(E4, turn.Combat!.CurrentUnit);
+        Assert.True(Used(turn, P1));
+        var struck = Strike(turn);
+        Assert.True(struck.Ok);
+        Assert.DoesNotContain(struck.Events, e => e is ReactionTaken);
+        Assert.True(struck.Events.OfType<AttackRolled>().Single().Result.Hit);
+
+        var unspent = Strike(Edit(turn, P1, u => u with { Budget = u.Budget with { ReactionUsed = false } }));
+        Assert.True(unspent.Ok);
+        Assert.Equal(new ReactionTaken(P1, VerbIds.Parry), Assert.Single(unspent.Events.OfType<ReactionTaken>()));
+        Assert.False(unspent.Events.OfType<AttackRolled>().Single().Result.Hit);
     }
 
     [Fact]
@@ -617,6 +706,100 @@ public class OpportunityAttackTests
         Assert.False(Used(passed.State, E3));
     }
 
+    // --- The segment end (M1-16d-1 Task 6; W 8 :1034-1046; lead's call 8; Review Focus 4) ---
+    //
+    // Weapon rows: the rules are the weapon fixtures' with the fixture OA. P1 (the party mover, exposed) at (2,1) steps SE
+    // to (3,2); E3 (an enemy on the hero block, Strength 2, table HP 60, the fixture OA) at (1,1) holds the weapon; E4 (an
+    // itemless foe holding the fixture OA) at (2,0) provokes on the same step, after E3.
+
+    private static readonly RulesContext WR = WeaponFixtures.RulesWith([AbilityFixtures.Opportunity()]);
+
+    private static Unit WeaponFoe(int id, int x, int y)
+    {
+        var hero = WeaponFixtures.Hero(id, x, y, str: 2);
+        return WeaponFixtures.Reacting(
+            hero with { Faction = Faction.Enemy, Stats = hero.Stats with { HpTier = HpTier.Table, TableHp = 60 }, Hp = 60 });
+    }
+
+    // P1, the `extra` units, E3 armed with `weapon` and E4, in a fight on P1's turn; P1 (and each `exposed` unit) exposed.
+    private static GameState WeaponScene(ulong seed, string weapon, Unit[] extra, params UnitId[] exposed)
+    {
+        Unit[] units = [U(1, 2, 1), .. extra, WeaponFoe(3, 1, 1), Foe(4, 2, 0)];
+        var s = GameState.Create(Open, units, seed, hero: P1);
+        s = WeaponFixtures.Arm(WR, s, E3, weapon);
+        foreach (var unit in exposed.Prepend(P1))
+        {
+            s = WeaponFixtures.Give(s, unit, Exposed);
+        }
+
+        return WeaponFixtures.InFight(s, [.. units.Select(u => u.Id)]);
+    }
+
+    [Fact]
+    public void A_pushed_mover_provokes_no_later_provoker()
+    {
+        // E3's warhammer pushes P1 along (1,1) -> (2,1), to (3,1): the step's segment ends there, and E4 is not asked.
+        GameState Make(ulong seed) => WeaponScene(seed, "item.weapon.warhammer", []);
+        var move = new MoveCommand(P1, Direction.SE);
+        // The first roll (E3's) a plain hit: the seed is judged on it alone, as before Task 6 E4 rolled too.
+        static bool FirstHits(StepResult x) =>
+            x.Ok && x.Events.OfType<AttackRolled>().First().Result is { Hit: true, Crit: false };
+        var s = Make(WeaponFixtures.SeedWhere(Make, x => Engine.Apply(x, move, WR), FirstHits));
+        Assert.Equal([E3, E4], Queries.Provokers(WR, s, P1, Direction.SE, false).ToArray());
+
+        var r = Engine.Apply(s, move, WR);
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal([E3], Attackers(r));
+        Assert.Single(r.Events.OfType<VerbFired>(), v => v.Verb == Items.VerbIds.Push && v.Result == VerbResult.Applied);
+        Assert.Equal(new UnitMoved(P1, P(2, 1), P(3, 1)), Assert.Single(r.Events.OfType<UnitMoved>()));
+        Assert.Equal(P(3, 1), r.State.FindUnit(P1)!.Pos);
+        Assert.True(Used(r.State, E3));
+        Assert.False(Used(r.State, E4));
+    }
+
+    [Fact]
+    public void An_OA_that_kills_the_dragged_unit_ends_the_step()
+    {
+        // P1 grapples its ally P2 (1 HP, exposed) at (3,1), behind it on E3's line (1,1) -> (2,1), and drags it on the step
+        // SE. E3's spear hits P1 and its Skewer kills P2: the drag has nothing to drag (NothingToDrag), so the step can no
+        // longer be taken. Before Task 6 the walk went on to E4 and Walked reached Step's throw; now the command ends,
+        // accepted, with no step.
+        var drag = new MoveCommand(P1, Direction.SE, Drag: true);
+        GameState Make(ulong seed)
+        {
+            var s = WeaponScene(seed, "item.weapon.spear", [U(2, 3, 1) with { Hp = 1 }], P2);
+            var (_, next, outcome, _) = Conditions.Run(
+                WR, s, new ConditionApplication(Catalogue.Grappled, P2, new EffectSource(P1), ConditionEntry.SkillAction));
+            Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+            return next;
+        }
+
+        // The seed is found on E3's OA alone (before Task 6 the whole step threw).
+        var s = Make(WeaponFixtures.SeedWhere(
+            Make,
+            x =>
+            {
+                var (events, next) = Resolution.Opportunity(WR, x, E3, Oa, P1);
+                return new StepResult(next, events, CommandError.None);
+            },
+            x => x.Events.Contains(new UnitDied(P2, P(3, 1))) && x.State.FindUnit(P1) is not null));
+        Assert.Equal([E3, E4], Queries.Provokers(WR, s, P1, Direction.SE, true).ToArray());
+        var before = s.FindUnit(P1)!.Budget;
+
+        var r = Engine.Apply(s, drag, WR);
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal([E3], Attackers(r));
+        Assert.Single(r.Events.OfType<VerbFired>(), v => v.Verb == TurnKeys.Skewer && v.Result == VerbResult.Applied);
+        Assert.Contains(new UnitDied(P2, P(3, 1)), r.Events);
+        Assert.DoesNotContain(r.Events, e => e is UnitMoved or ForcedMoved);
+        var after = r.State.FindUnit(P1)!;
+        Assert.Equal(P(2, 1), after.Pos);
+        Assert.Equal((before.MovementUsed, before.SquaresMoved), (after.Budget.MovementUsed, after.Budget.SquaresMoved));
+        Assert.False(Used(r.State, E4));
+        Assert.Null(r.State.Pending);
+        Assert.Null(r.State.Ended);
+    }
+
     // --- Preview equals resolution (Review Focus 5) ---
 
     public static TheoryData<string> Steps => new() { "orbit", "diagonal", "ally" };
@@ -625,7 +808,8 @@ public class OpportunityAttackTests
     [MemberData(nameof(Steps))]
     public void The_attackers_equal_Queries_Provokers_and_the_expected_set(string step)
     {
-        // Every policy is always; the mover's 17 HP outlasts two crits of 1d4 (8 each).
+        // Every policy is always; the mover's 17 HP outlasts two unarmed strikes (1 each, a crit too: no dice).
+        // M1-16d-1: OAs are weapon attacks (unarmed strike, owner answer 9).
         var (s, dir, expected) = step switch
         {
             // P1 (2,2) orbits E3 (3,2) stepping N to (2,1), and leaves E4 (1,3).

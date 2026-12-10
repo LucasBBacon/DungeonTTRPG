@@ -2,7 +2,9 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Sim.Tools;
 using Xunit;
 using static Dungeon.Core.Tests.Fixtures;
@@ -69,11 +71,11 @@ public class ThreatTests
         Assert.Equal([E3], Provokers(s, Direction.W));
         Assert.Equal([E3], Provokers(s, Direction.NW));
         Assert.Equal([E3], Provokers(s, Direction.SW));
-        Assert.True(Threat.InZone(s, s.FindUnit(E3)!, P(2, 2)));
-        Assert.False(Threat.InZone(s, s.FindUnit(E3)!, P(1, 2)));
+        Assert.True(Threat.InZone(R, s, s.FindUnit(E3)!, P(2, 2)));
+        Assert.False(Threat.InZone(R, s, s.FindUnit(E3)!, P(1, 2)));
 
         // A unit's own square is not in its zone (distance 1 up to the reach).
-        Assert.False(Threat.InZone(s, s.FindUnit(E3)!, P(3, 2)));
+        Assert.False(Threat.InZone(R, s, s.FindUnit(E3)!, P(3, 2)));
     }
 
     [Fact]
@@ -115,11 +117,144 @@ public class ThreatTests
         var map = GridMap.Parse(".#.....", "#......", ".......", ".......", ".......");
         var s = Fight(map, Hero(1, 1, 1), Foe(3, 0, 0));
         Assert.False(Sight.CanSee(map, P(0, 0), P(1, 1)));
-        Assert.False(Threat.InZone(s, s.FindUnit(E3)!, P(1, 1)));
+        Assert.False(Threat.InZone(R, s, s.FindUnit(E3)!, P(1, 1)));
         Assert.Empty(Provokers(s, Direction.E));
 
         // Without the walls the same step provokes.
         Assert.Equal([E3], Provokers(Fight(Hero(1, 1, 1), Foe(3, 0, 0)), Direction.E));
+    }
+
+    // --- The per-holder zone (M1-16d-1 Task 3; lead's calls 5, 6 and 19; owner answers 9 and 15) ---
+
+    private const string Pike = "item.weapon.pike";
+    private const string Longsword = "item.weapon.longsword";
+    private const string Longbow = "item.weapon.longbow";
+    private const string MonsterPikeId = "test.monster.pike";
+
+    // The OA test rules (Global Constraints): the weapon fixture rules with the fixture OA record, the pike soldier's
+    // at-will attack and the natural bite.
+    private static readonly AbilityDefinition MonsterPike = WeaponFixtures.MonsterStrike with { Id = MonsterPikeId };
+
+    private static readonly RulesContext WR =
+        WeaponFixtures.RulesWith([AbilityFixtures.Opportunity(), MonsterPike, WeaponFixtures.NaturalBite]);
+
+    private static ItemDefinition Item(RulesContext rules, string id) =>
+        rules.FindItem(id) ?? throw new ArgumentException($"No item {id}.", nameof(id));
+
+    // P1 at (x,y), E3 at (2,2) holding `main` in its main hand.
+    private static GameState Armed(RulesContext rules, string? main, int x = 4, int y = 2, GridMap? map = null) =>
+        WeaponFixtures.Arm(rules, Fight(map ?? Open, Hero(1, x, y), Foe(3, 2, 2)), E3, main);
+
+    private static bool[] Zone(RulesContext rules, GameState s) =>
+        [.. Enumerable.Range(1, 3).Select(d => Threat.InZone(rules, s, s.FindUnit(E3)!, P(2 + d, 2)))];
+
+    [Fact]
+    public void A_pike_threatens_1_and_2()
+    {
+        Assert.Equal([true, true, false], Zone(WR, Armed(WR, Pike)));
+    }
+
+    [Fact]
+    public void A_haftless_pike_threatens_1_and_2()
+    {
+        var rules = WeaponFixtures.HaftlessPikeRules();
+        Assert.Equal([true, true, false], Zone(rules, Armed(rules, Pike)));
+    }
+
+    [Fact]
+    public void A_longbow_alone_threatens_only_1()
+    {
+        Assert.Equal([true, false, false], Zone(WR, Armed(WR, Longbow)));
+    }
+
+    [Fact]
+    public void An_itemless_unit_threatens_only_1()
+    {
+        // Lead's call 19 (owner answer 9): the unarmed strike.
+        Assert.Equal([true, false, false], Zone(WR, Armed(WR, null)));
+    }
+
+    [Fact]
+    public void A_set_swap_changes_the_zone()
+    {
+        var s = WeaponFixtures.Arm(WR, Armed(WR, Pike), E3, Longsword, set: WeaponSetId.B);
+        Assert.Equal([true, true, false], Zone(WR, s));
+        var swapped = Edit(s, E3, u => u with { ActiveSet = WeaponSetId.B });
+        Assert.Equal([true, false, false], Zone(WR, swapped));
+    }
+
+    [Fact]
+    public void Moving_2_to_1_next_to_a_pike_does_not_provoke()
+    {
+        var s = Armed(WR, Pike);
+        var pike = s.FindUnit(E3)!;
+        Assert.True(Threat.InZone(WR, s, pike, P(4, 2)));
+        Assert.True(Threat.InZone(WR, s, pike, P(3, 2)));
+        Assert.Empty(Provokers(s, Direction.W, rules: WR));
+    }
+
+    [Fact]
+    public void Leaving_reach_2_provokes()
+    {
+        Assert.Equal([E3], Provokers(Armed(WR, Pike), Direction.E, rules: WR));
+    }
+
+    [Fact]
+    public void An_unseen_square_at_reach_2_provokes()
+    {
+        // The pike at (2,2), a wall at (3,3): the mover steps E from (3,4) to (4,4), both at distance 2; (4,4) is behind
+        // the wall's corner, so unseen and out of the zone (the M1-14b "Reach 2+" carry).
+        var map = GridMap.Parse(".......", ".......", ".......", "...#...", ".......");
+        var s = Armed(WR, Pike, 3, 4, map);
+        Assert.True(Sight.CanSee(map, P(2, 2), P(3, 4)));
+        Assert.False(Sight.CanSee(map, P(2, 2), P(4, 4)));
+        Assert.Equal([E3], Provokers(s, Direction.E, rules: WR));
+
+        // Without the wall the same step stays in the zone.
+        Assert.Empty(Provokers(Armed(WR, Pike, 3, 4), Direction.E, rules: WR));
+    }
+
+    [Fact]
+    public void Disengage_stops_a_reach_2_leave()
+    {
+        var s = Armed(WR, Pike);
+        Assert.Equal([E3], Provokers(s, Direction.E, rules: WR));
+        Assert.Empty(Provokers(Edit(s, P1, u => u with { Budget = u.Budget with { Disengaged = true } }), Direction.E, rules: WR));
+    }
+
+    // E3 at (2,2) as a monster holding `ability` and the OA, with `profile`; P1 at (x, 2).
+    private static (RulesContext Rules, GameState State) MonsterScene(MonsterAttackProfile profile, int x = 4)
+    {
+        var rules = WR.WithMonsterProfiles([profile]);
+        var s = Fight(Hero(1, x, 2), Foe(3, 2, 2) with { Abilities = [.. new[] { profile.AbilityId, Oa }.Order(StringComparer.Ordinal)] });
+        return (rules, s);
+    }
+
+    [Fact]
+    public void A_natural_reach_2_profile_threatens_1_and_2()
+    {
+        var (rules, s) = MonsterScene(new MonsterAttackProfile(E3, WeaponFixtures.NaturalBite.Id, 0, null, false, new NaturalAttack(DamageType.Piercing, 2)));
+        Assert.Equal([true, true, false], Zone(rules, s));
+        Assert.Equal([E3], Provokers(s, Direction.E, rules: rules));
+    }
+
+    [Fact]
+    public void A_monster_pike_profile_threatens_1_and_2()
+    {
+        // Owner answer 15: the pike soldier threatens 1 with the haft.
+        var (rules, s) = MonsterScene(new MonsterAttackProfile(E3, MonsterPikeId, 0, Item(WR, Pike), false, null));
+        Assert.Equal([true, true, false], Zone(rules, s));
+        Assert.Equal([E3], Provokers(s, Direction.E, rules: rules));
+    }
+
+    [Fact]
+    public void Moving_2_to_1_next_to_a_monster_pike_does_not_provoke()
+    {
+        var (rules, s) = MonsterScene(new MonsterAttackProfile(E3, MonsterPikeId, 0, Item(WR, Pike), false, null));
+        var pike = s.FindUnit(E3)!;
+        Assert.True(Threat.InZone(rules, s, pike, P(4, 2)));
+        Assert.True(Threat.InZone(rules, s, pike, P(3, 2)));
+        Assert.Empty(Provokers(s, Direction.W, rules: rules));
     }
 
     // --- Who can provoke (plan call 3) ---
@@ -242,8 +377,11 @@ public class ThreatTests
         Assert.False(Conditions.FearExempt(R, environment, P1));
         Assert.Equal([E3], Provokers(environment, Direction.W));
 
-        // Suppressed: the denial fixtures' fear (fearMovement), under Stone (suppress all), on the mover.
-        var rules = DenialFixtures.Create([], [.. ConditionFixtures.Records, .. DenialFixtures.Extra], AbilityFixtures.Opportunity());
+        // Suppressed: the denial fixtures' fear (fearMovement), under Stone (suppress all), on the mover. The denial
+        // fixture content holds no act.attack, so it is added: from M1-16d-1 an itemless holder threatens through the
+        // unarmed strike of the rules' act.attack (owner answer 9; lead's call 19), and with none it threatens nothing.
+        var rules = DenialFixtures.Create(
+            [], [.. ConditionFixtures.Records, .. DenialFixtures.Extra], AbilityFixtures.Opportunity(), WR.Ability(WeaponFixtures.Attack));
         var feared = Insert(Fight(Hero(1, 2, 2), Foe(3, 3, 2), Foe(5, 6, 2)), DenialFixtures.Fear, P1, E5, rules);
         Assert.True(Conditions.FearExempt(rules, feared, P1));
         Assert.Empty(Provokers(feared, Direction.W, rules: rules));

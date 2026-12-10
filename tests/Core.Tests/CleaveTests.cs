@@ -854,4 +854,277 @@ public class CleaveTests
         AssertNoCleave(r, H);
         Assert.Equal(typeof(AbilityResolved), Types(r)[^1]);
     }
+
+    // --- M1-16d-1 Task 4: W 21.2 test 31, the reactions half (Cleave keyed on the global turn id) ---
+
+    [Fact]
+    public void A_Cleave_on_the_own_turn_does_not_block_a_Cleave_on_an_opportunity_attack()
+    {
+        // The hero (greataxe, holding the OA) at (1,1); F (1 HP) at (2,1) and X at (2,0) as in Scene; Y (1 HP) at (1,2) and
+        // Z (a tough foe) at (2,2), all exposed. On its turn the hero kills F and cleaves X (row-major before Y and Z). On
+        // Y's turn Y steps S to (1,3), leaving the zone; the OA kills Y and cleaves Z, the one candidate beside (1,2).
+        var rules = RulesWith([AbilityFixtures.Opportunity()]);
+        var z = new UnitId(5);
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(
+                Open,
+                [Reacting(Hero(1, 1, 1, str: 2)), Foe(2, 2, 1) with { Hp = 1 }, ToughFoe(3, 2, 0), Foe(4, 1, 2) with { Hp = 1 }, ToughFoe(5, 2, 2)],
+                seed);
+            s = Arm(rules, s, H, Greataxe);
+            foreach (var unit in new[] { F, X, Y, z })
+            {
+                s = Give(s, unit, AbilityFixtures.Exposed);
+            }
+
+            return InFight(s, H, Y, F, X, z);
+        }
+
+        StepResult Away(GameState x) => Engine.Apply(x, new MoveCommand(Y, Direction.S), rules);
+        StepResult Both(GameState x)
+        {
+            var own = Use(rules, x, H, F);
+            return PrimaryHit(own) ? Away(Ok(rules, own.State, new EndTurnCommand(H)).State) : own;
+        }
+
+        var s = Make(SeedWhere(Make, Both, r => r.Ok && RollOn(r, Y) is { Hit: true, Crit: false }));
+        var own = Use(rules, s, H, F);
+        Assert.True(PrimaryHit(own));
+        Assert.Null(own.State.FindUnit(F));
+        Assert.Equal(X, Assert.Single(own.Events.OfType<AttackDeclared>(), d => d.Role == AttackRole.Cleave).Target);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, s.TurnId), own.State.FindUnit(H)!.LastUsed);
+
+        var t = Ok(rules, own.State, new EndTurnCommand(H)).State;
+        Assert.Equal(Y, t.Combat!.CurrentUnit);
+        Assert.True(t.TurnId > s.TurnId);
+        var r = Ok(rules, t, new MoveCommand(Y, Direction.S));
+        Assert.Equal(AttackRole.Opportunity, Opportunity(r, H).Role);
+        Assert.Null(r.State.FindUnit(Y));
+        Assert.Equal(z, Assert.Single(r.Events.OfType<AttackDeclared>(), d => d.Role == AttackRole.Cleave).Target);
+        Assert.Single(r.Events.OfType<VerbFired>(), v => v.Verb == TurnKeys.Cleave);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, t.TurnId), r.State.FindUnit(H)!.LastUsed);
+    }
+
+    // --- M1-16d-1 Task 8: Parry in Cleave's window (lead's calls 12 and 13; owner answer 10) ---
+
+    private const string Longsword = "item.weapon.longsword";
+
+    // Whether the Cleave roll on `second` hits the plain target `plain` by 0 or 1 (a roll Parry's +2 would change).
+    private static bool CleaveChangeable(StepResult r, UnitId second, long plain) =>
+        PrimaryHit(r) && RollOn(r, second) is { Roll.Kept: > 1 and < 20 } a && a.Total - plain is 0 or 1;
+
+    [Fact]
+    public void A_Parry_on_the_Cleave_roll_turns_a_hit_into_a_miss()
+    {
+        // X (a tough foe at its plain armour class) holds a longsword: its Parry answers the Cleave roll.
+        GameState Make(ulong seed) => Arm(R, Scene(R, seed, secondAc: null), X, Longsword);
+        long plain = CleavePlan(Make(1), X).Setup.Target;
+        var (_, r) = Seeded(Make, x => Use(R, x, H, F), x => CleaveChangeable(x, X, plain));
+
+        var taken = Assert.Single(r.Events.OfType<ReactionTaken>());
+        Assert.Equal(new ReactionTaken(X, VerbIds.Parry), taken);
+        var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Target == X);
+        var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == X);
+        Assert.InRange(r.Events.IndexOf(taken), r.Events.IndexOf(declared) + 1, r.Events.IndexOf(rolled) - 1);
+        Assert.False(rolled.Result.Hit);
+        Assert.Equal(plain + WeaponAttack.ParryBonus, rolled.Result.Target);
+        Assert.DoesNotContain(r.Events, e => e is DamageRolled d && d.Target == X);
+        AssertVerb(r, H, X, VerbResult.Missed);
+        Assert.True(r.State.FindUnit(X)!.Budget.ReactionUsed);
+    }
+
+    [Fact]
+    public void A_minion_Cleave_follow_up_is_not_parried()
+    {
+        // Owner answer 10: the filter is on the attacker. A minion foe M (Strength 2, a greataxe) at (1,1) hits the exposed
+        // party unit P at (2,1) and cleaves the longsword hero X at (2,0). Pin: passes at HEAD;
+        // A_Parry_on_the_Cleave_roll_turns_a_hit_into_a_miss is the control.
+        var m = new UnitId(1);
+        var p = new UnitId(2);
+        var minion = Foe(1, 1, 1) with
+        {
+            Rank = UnitRank.Minion,
+            Stats = Fixtures.EnemyStats with { Abilities = new Abilities(2, 0, 0, 0, 0, 0) },
+            Abilities = [Attack],
+        };
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [minion, Hero(2, 2, 1), Hero(3, 2, 0)], seed, hero: X);
+            s = Arm(R, Arm(R, s, m, Greataxe), X, Longsword);
+            return InFight(Give(s, p, AbilityFixtures.Exposed), m, p, X);
+        }
+
+        StepResult Act(GameState x) => Engine.Apply(x, new UseAbilityCommand(m, Attack, new UnitsTarget([p])), R);
+        long plain = WeaponAttack.Plan(R, Make(1), m, R.Ability(Attack), AttackMode.Melee, X, role: AttackRole.Cleave).Setup.Target;
+        bool Wanted(StepResult r) =>
+            r.Ok && RollOn(r, p) is { Hit: true, Crit: false }
+            && RollOn(r, X) is { Roll.Kept: > 1 and < 20 } a && a.Total - plain is 0 or 1;
+        var (_, r) = Seeded(Make, Act, Wanted);
+
+        Assert.Equal(X, Assert.Single(r.Events.OfType<AttackDeclared>(), d => d.Role == AttackRole.Cleave).Target);
+        var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == X);
+        Assert.True(rolled.Result.Hit);
+        Assert.Equal(plain, rolled.Result.Target);
+        Assert.DoesNotContain(r.Events, e => e is ReactionTaken);
+        Assert.False(r.State.FindUnit(X)!.Budget.ReactionUsed);
+        AssertVerb(r, m, X, VerbResult.Applied);
+    }
+
+    // --- M1-16d-1 Task 9: ask-me Parry in Cleave's window (lead's calls 2 and 22) ---
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_ask_me_Parry_suspends_the_Cleave_and_resumes_as_an_unsuspended_one(bool take)
+    {
+        // WardScene's monster and F, with X (not exposed, so its plain armour class) holding a longsword, its Parry on
+        // `mode`. The monster kills F and cleaves X; X is asked about "verb.parry". Seeded on the Never run with a Cleave
+        // roll Parry would change.
+        var rules = AxeRules;
+        GameState Make(ulong seed, ReactionMode mode)
+        {
+            var monster = Foe(1, 1, 1) with
+            {
+                Stats = Fixtures.EnemyStats with { Level = 4, Abilities = new Abilities(2, 0, 0, 0, 0, 0) },
+                Abilities = [MonsterStrike.Id],
+            };
+            var x = Hero(3, 2, 0) with { Reactions = [new ReactionSetting(VerbIds.Parry, mode)] };
+            var s = GameState.Create(Open, [monster, Hero(2, 2, 1) with { Hp = 1 }, x], seed, hero: X);
+            s = Arm(rules, Give(s, F, AbilityFixtures.Exposed), X, Longsword);
+            return InFight(s, H, F, X);
+        }
+
+        long plain = WeaponAttack.Plan(rules, Make(1, ReactionMode.Never), H, rules.Ability(MonsterStrike.Id), AttackMode.Melee, X, role: AttackRole.Cleave)
+            .Setup.Target;
+        ulong seed = SeedWhere(
+            x => Make(x, ReactionMode.Never), x => Strike(rules, x),
+            r => r.Ok && RollOn(r, F) is { Hit: true, Crit: false } && RollOn(r, X) is { Roll.Kept: > 1 and < 20 } a && a.Total - plain is 0 or 1);
+
+        var asked = Strike(rules, Make(seed, ReactionMode.AskMe));
+        Assert.True(AskedOnX(asked));
+        var frame = asked.State.Resolution!;
+        Assert.Equal(VerbIds.Parry, frame.Candidate);
+        Assert.Equal((X, F), (frame.Secondary, frame.Locked[frame.Index]));
+        Assert.Equal(plain, frame.Setup.Target);
+        Assert.Equal(typeof(DecisionRequested), Types(asked)[^1]);
+        Assert.DoesNotContain(asked.Events, e => e is ReactionTaken);
+
+        string json = Snapshot.Save(asked.State);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+
+        var answered = AnswerWard(rules, asked.State, take);
+        var fromLoaded = AnswerWard(rules, loaded, take);
+        Assert.Equal(Snapshot.Save(answered.State), Snapshot.Save(fromLoaded.State));
+        Assert.Equal(answered.Events.Select(Describe), fromLoaded.Events.Select(Describe));
+
+        var rolled = answered.Events.OfType<AttackRolled>().Single(a => a.Target == X);
+        Assert.Equal(plain + (take ? WeaponAttack.ParryBonus : 0), rolled.Result.Target);
+        Assert.Equal(!take, rolled.Result.Hit);
+        Assert.Equal(take, answered.State.FindUnit(X)!.Budget.ReactionUsed);
+        AssertVerb(answered, H, X, take ? VerbResult.Missed : VerbResult.Applied);
+
+        // The resume, less the decision events, is the unsuspended run: take as Always, decline as Never.
+        var baseline = Strike(rules, Make(seed, take ? ReactionMode.Always : ReactionMode.Never));
+        Type[] window = [typeof(DecisionRequested), typeof(DecisionResolved)];
+        var resumed = asked.Events.Concat(answered.Events).Where(e => !window.Contains(e.GetType()));
+        Assert.Equal(baseline.Events.Select(Describe), resumed.Select(Describe));
+        Assert.Equal(
+            baseline.State.Units.Select(u => (u.Id, u.Hp, u.Budget)), answered.State.Units.Select(u => (u.Id, u.Hp, u.Budget)));
+        Assert.Equal(baseline.State.FindUnit(H)!.LastUsed.ToArray(), answered.State.FindUnit(H)!.LastUsed.ToArray());
+    }
+
+    // --- M1-16d-1 Task 10: a Cleave after an OA opens a Parry-only automatic window (lead's calls 16 and 17) ---
+
+    public static TheoryData<string> OaCleaveRows => ["wards", "Parry on ifItChangesOutcome", "Parry on ask me"];
+
+    [Theory]
+    [MemberData(nameof(OaCleaveRows))]
+    public void An_opportunity_attack_cleaves_with_a_Parry_only_window(string row)
+    {
+        // The enemy M (Strength 2, a greataxe, holding the OA) at (1,1); the party mover P at (1,2) steps S to (1,3), out of
+        // M's zone; the party hero Z at (2,2) is the one candidate beside P's square. M's OA hits P and cleaves Z, on a
+        // Cleave roll a +2 would change. "wards": Z holds an always ward.shield and an ask-me ward.ask, and neither is
+        // walked (no ReactionTaken, no decision). The Parry rows: Z holds a longsword, and its Parry answers the Cleave
+        // roll automatically, an "ask me" one as ifItChangesOutcome (owner answer 11). The Parry rows replace the window
+        // check An_opportunity_attack_cleaves (OpportunityWeaponTests) cannot make.
+        var rules = RulesWith(
+            [
+                AbilityFixtures.Opportunity(),
+                AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null),
+                AbilityFixtures.Reaction(AbilityFixtures.AskWard, ReactionTrigger.AttackRoll, null),
+            ]);
+        var m = new UnitId(1);
+        var p = new UnitId(2);
+        var z = new UnitId(3);
+        bool wards = row == "wards";
+        // `probe`: Z's Parry set to never, so the Cleave roll is against the plain target (the seed search).
+        GameState Make(ulong seed, bool ownTurn, bool probe = false)
+        {
+            var foe = Reacting(Foe(1, 1, 1) with
+            {
+                Stats = Fixtures.EnemyStats with { Abilities = new Abilities(2, 0, 0, 0, 0, 0) },
+                Abilities = [Attack],
+            });
+            var second = wards
+                ? Holding(Holding(Hero(3, 2, 2), AbilityFixtures.ShieldWard), AbilityFixtures.AskWard) with
+                {
+                    Reactions = [new ReactionSetting(AbilityFixtures.AskWard, ReactionMode.AskMe)],
+                }
+                : Hero(3, 2, 2) with
+                {
+                    Reactions = probe ? [new ReactionSetting(VerbIds.Parry, ReactionMode.Never)]
+                        : row == "Parry on ask me" ? [new ReactionSetting(VerbIds.Parry, ReactionMode.AskMe)] : [],
+                };
+            var s = GameState.Create(Open, [foe, Hero(2, 1, 2), second], seed, hero: z);
+            s = Arm(rules, s, m, Greataxe);
+            s = wards ? s : Arm(rules, s, z, Longsword);
+            return ownTurn ? InFight(s, m, p, z) : InFight(s, p, m, z);
+        }
+
+        StepResult Away(GameState x) => Engine.Apply(x, new MoveCommand(p, Direction.S), rules);
+        long plain = WeaponAttack.Plan(rules, Make(1, false), m, rules.Ability(Attack), AttackMode.Melee, z, role: AttackRole.Cleave)
+            .Setup.Target;
+        bool Wanted(StepResult r) =>
+            r.Ok && RollOn(r, p) is { Hit: true, Crit: false }
+            && RollOn(r, z) is { Roll.Kept: > 1 and < 20 } a && a.Total - a.Target is 0 or 1 && a.Target == plain;
+
+        ulong seed = SeedWhere(x => Make(x, false, probe: true), Away, Wanted);
+        var r = Away(Make(seed, false));
+
+        Assert.Equal(AttackRole.Opportunity, Opportunity(r, m).Role);
+        var declared = Assert.Single(r.Events.OfType<AttackDeclared>(), d => d.Role == AttackRole.Cleave);
+        Assert.Equal(z, declared.Target);
+        Assert.DoesNotContain(r.Events, e => e is DecisionRequested);
+        Assert.Null(r.State.Resolution);
+        Assert.Null(r.State.Pending);
+        Assert.Null(r.State.Moving);
+        var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == z);
+        if (wards)
+        {
+            // Pin: passes at HEAD (no window on a Cleave after an OA). The own-turn control below asks Z about ward.ask.
+            Assert.Equal(new[] { new ReactionTaken(m, AbilityFixtures.OpportunityAttack) }, r.Events.OfType<ReactionTaken>());
+            Assert.Equal(plain, rolled.Result.Target);
+            Assert.True(rolled.Result.Hit);
+            Assert.False(r.State.FindUnit(z)!.Budget.ReactionUsed);
+            AssertVerb(r, m, z, VerbResult.Applied);
+
+            var ownSeed = SeedWhere(
+                x => Make(x, true), x => Use(rules, x, m, p), x => x.Ok && RollOn(x, p) is { Hit: true, Crit: false });
+            var own = Use(rules, Make(ownSeed, true), m, p);
+            Assert.Equal(AbilityFixtures.AskWard, own.State.Resolution!.Candidate);
+            Assert.Equal(z, own.State.Resolution.Secondary);
+            Assert.Equal(typeof(DecisionRequested), Types(own)[^1]);
+            return;
+        }
+
+        var taken = Assert.Single(r.Events.OfType<ReactionTaken>(), t => t.Reactor == z);
+        Assert.Equal(new ReactionTaken(z, VerbIds.Parry), taken);
+        Assert.InRange(r.Events.IndexOf(taken), r.Events.IndexOf(declared) + 1, r.Events.IndexOf(rolled) - 1);
+        Assert.Equal(plain + WeaponAttack.ParryBonus, rolled.Result.Target);
+        Assert.False(rolled.Result.Hit);
+        Assert.True(r.State.FindUnit(z)!.Budget.ReactionUsed);
+        Assert.DoesNotContain(r.Events, e => e is DamageRolled d && d.Target == z);
+        AssertVerb(r, m, z, VerbResult.Missed);
+    }
 }

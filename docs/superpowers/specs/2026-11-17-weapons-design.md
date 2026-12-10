@@ -666,7 +666,7 @@ records reference a verb and cannot override its text.
 | Tempo | **Lunge** | original | On your own turn: if you moved at least 2 squares this turn and are adjacent to a target you were not adjacent to at turn start, your first attack against it after that movement has advantage (7.6). | M1 |
 | Tempo | **Flourish** | original | On your own turn, once per turn, after a melee hit, you may step 1 square without spending speed. The unit you hit makes no opportunity attack for that step; other units do. | M2 |
 | Tempo | **Aim** **(agreed)** | original | On your own turn, your first attack made **before you move** counts as having advantage for Exploit (it does not gain advantage) (6.3, 7.6). | M1 |
-| Guard | **Parry** | original | Reaction, policy `ifItChangesOutcome` with target filter `nonMinion`: +2 AC against one melee attack roll. | M1 |
+| Guard | **Parry** | original | Reaction, policy `ifItChangesOutcome` with target filter `nonMinion`: +2 AC against one melee attack roll ("melee": every close attack, reach, improvised, unarmed and natural included; answer 14) **(agreed 2026-12-10, M1-16d owner answer 14)**. | M1 |
 | Guard | **Receive** | original | Reaction: when a hostile enters your threatened zone from outside it by its own movement, make one attack with this weapon. Default policy `always` with target filter `nonMinion`. | M1 |
 | Penetrate | **Graze** | SRD 5.2.1, adapted | Once per turn, when a Strength attack with this weapon misses, the target takes your Strength modifier (if positive) as the weapon's damage type. No rider, no verb. Never on a miss caused by a reaction (Parry, Interpose or any reaction AC bonus; exact test in 7.6) **(change AR-42)**. A natural 1 allows it. Minions take none. | M1 |
 | Penetrate | **Pry** | original | This attack ignores the target's shield bonus and Interpose. | M1 |
@@ -1011,7 +1011,9 @@ attack of the same Attack action, a Nick attack included.
   and 3.
 - **Threatened zone:** the squares at distance 1 up to the unit's largest
   reach that the unit can see (symmetric visibility) and could attack with
-  some weapon in its active set, its improvised attack or its haft strike.
+  some weapon in its active set, its improvised attack or its haft strike,
+  or, with nothing usable in hand, its unarmed strike (1 + Strength
+  bludgeoning) (answer 9) **(agreed 2026-12-10, M1-16d owner answer 9)**.
   A trigger fires only if a legal attack on the mover exists at that
   moment; otherwise the reaction is not taken and not spent.
   - An **opportunity attack** triggers when a hostile **leaves** the zone
@@ -1022,8 +1024,9 @@ attack of the same Attack action, a Nick attack included.
     only when the hostile finally leaves the zone. Disengage prevents both.
   - Receive and the opportunity attack share the round's one reaction.
   - Which weapon: the main-hand weapon (11.3) if it can reach the mover;
-    otherwise the off-hand weapon, the haft strike or the improvised
-    attack, in that order.
+    otherwise the off-hand weapon, the haft strike, the improvised attack
+    or the unarmed strike, in that order **(agreed 2026-12-10, M1-16d
+    owner answer 9)**.
 - **Movement and reactions:**
   - Movement is a sequence of single-square steps. A **leave** trigger
     resolves before the step that leaves, with the mover still on its last
@@ -1041,8 +1044,10 @@ attack of the same Attack action, a Nick attack included.
     cut short by displacement.
   - Self-movement verbs never apply on another unit's turn (7.2 rule 3);
     the only self-step on another unit's turn is the Kiter's Step reaction,
-    which does not provoke. Reactions do not nest (ability model 7.3), so
-    a reaction's push or step cannot itself trigger a reaction.
+    which does not provoke. Reactions do not nest (ability model 7.3).
+    One named exception: Parry answers a reaction attack, automatically
+    (answer 11) **(agreed 2026-12-10, M1-16d owner answer 11)**. So a
+    reaction's push or step still cannot itself trigger a reaction.
   - A class reaction may set the mover's remaining movement for this
     turn to 0; its speed is unchanged and it keeps its action and bonus
     action. Movement granted afterwards by Dash (whatever its action cost)

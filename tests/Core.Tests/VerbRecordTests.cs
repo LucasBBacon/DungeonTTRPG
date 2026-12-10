@@ -97,7 +97,7 @@ public class VerbRecordTests
     [InlineData("verb.nick", VerbKind.Tempo, OncePer.Turn, VerbTrigger.OffHandAttack, "melee,thrown", false, false, false, VerbPreviewHint.None, "", "extraAttack", "", false, true, false)]
     [InlineData("verb.lunge", VerbKind.Tempo, OncePer.Turn, VerbTrigger.OnAttack, "melee,thrown,launcher", true, false, false, VerbPreviewHint.QualifyingSquares, "", "advantage", "", false, false, false)]
     [InlineData("verb.aim", VerbKind.Tempo, OncePer.Turn, VerbTrigger.OnAttack, "melee,thrown,launcher", true, false, false, VerbPreviewHint.PlantedBadge, "", "advantage", "", false, false, false)]
-    [InlineData("verb.parry", VerbKind.Guard, OncePer.None, VerbTrigger.EnemyMeleeRoll, "melee,thrown,launcher", false, false, false, VerbPreviewHint.WardAc, "", "reaction", "ifItChangesOutcome", false, false, false)]
+    [InlineData("verb.parry", VerbKind.Guard, OncePer.None, VerbTrigger.EnemyMeleeRoll, "melee", false, false, false, VerbPreviewHint.WardAc, "", "reaction", "ifItChangesOutcome", false, false, false)]
     [InlineData("verb.receive", VerbKind.Guard, OncePer.None, VerbTrigger.EnemyEntersZone, "melee,thrown,launcher", false, false, false, VerbPreviewHint.ZoneRing, "", "reaction", "always", false, false, false)]
     [InlineData("verb.graze", VerbKind.Penetrate, OncePer.Turn, VerbTrigger.OnMiss, "melee,thrown,launcher", false, true, false, VerbPreviewHint.None, "", "missDamage", "", false, true, true)]
     [InlineData("verb.pry", VerbKind.Penetrate, OncePer.None, VerbTrigger.OnAttack, "melee,thrown,launcher", false, false, false, VerbPreviewHint.None, "", "acIgnore", "", false, false, false)]
@@ -169,7 +169,7 @@ public class VerbRecordTests
     [InlineData("verb.graze", VerbPreviewHint.None)] // No reader: the line's chance and parts say it all.
     [InlineData("verb.lunge", VerbPreviewHint.QualifyingSquares)] // M1-25: the qualifying-square overlay.
     [InlineData("verb.nick", VerbPreviewHint.None)] // No reader: Nick shows as the off-hand attack's cost.
-    [InlineData("verb.parry", VerbPreviewHint.WardAc)] // M1-16d: the ward's AC.
+    [InlineData("verb.parry", VerbPreviewHint.WardAc)] // VerbPreview with Verb == "verb.parry": its Setup the plain one, the target's the warded (M1-16d-1).
     [InlineData("verb.pry", VerbPreviewHint.None)] // M1-17 reads Pry's effect; no hint.
     [InlineData("verb.push", VerbPreviewHint.LandingSquare)] // VerbPreview.Landing.
     [InlineData("verb.receive", VerbPreviewHint.ZoneRing)] // M1-16d: the threatened-zone ring.
@@ -251,14 +251,48 @@ public class VerbRecordTests
     [InlineData(", \"hook\": \"hook.verb.push\"", "", "$.verbs[0].hook")]
     [InlineData("hook.verb.push", "hook.verb.graze", "$.verbs[0].hook")]
     [InlineData("\"optional\": true", "\"optional\": true, \"mastery\": \"push\"", "$.verbs[0].mastery")]
+    [InlineData(OnHitBody, ParryBody + "askMe" + ParryTail, "$.verbs[0].policy.kind")]
+    [InlineData(OnHitBody, ParryBody + "whilePoolAtLeastHalf" + ParryTail, "$.verbs[0].policy.kind")]
+    [InlineData(OnHitBody, ReceiveBody + "ifItChangesOutcome" + ReceiveTail, "$.verbs[0].policy.kind")]
     public void Verb_file_refusals(string from, string to, string field)
     {
+        Assert.Contains(from, Fixture, StringComparison.Ordinal);
         string text = Fixture.Replace(from, to, StringComparison.Ordinal);
         Assert.NotEqual(Fixture, text);
 
         var ex = Assert.Throws<ContentLoadException>(() => Load(text));
 
         Assert.Equal((VerbsKind.File, field), (ex.File, ex.Field));
+    }
+
+    // The fixture's body from its trigger to its hook, and a Parry-shaped and a Receive-shaped reaction body to put in its
+    // place, each split at its policy kind (M1-16d-1 Task 7: the loader refuses a policy no verb can follow).
+    private const string OnHitBody =
+        "\"trigger\": \"onHit\", \"modes\": [\"melee\", \"thrown\"], \"previewHint\": \"landingSquare\", \"effectKinds\": [\"forcedMove\"], \"verbSourcedMove\": true, \"optional\": true, \"hook\": \"hook.verb.push\"";
+
+    private const string ParryBody =
+        "\"trigger\": \"enemyMeleeRoll\", \"modes\": [\"melee\"], \"previewHint\": \"wardAc\", \"effectKinds\": [\"reaction\"], \"isReaction\": true, \"policy\": {\"kind\": \"";
+
+    private const string ParryTail = "\", \"filter\": \"nonMinion\"}, \"hook\": \"hook.verb.parry\"";
+
+    private const string ReceiveBody =
+        "\"trigger\": \"enemyEntersZone\", \"modes\": [\"melee\"], \"previewHint\": \"zoneRing\", \"effectKinds\": [\"reaction\"], \"isReaction\": true, \"policy\": {\"kind\": \"";
+
+    private const string ReceiveTail = "\", \"filter\": \"nonMinion\"}, \"hook\": \"hook.verb.receive\"";
+
+    [Theory]
+    [InlineData(ParryBody + "ifItChangesOutcome" + ParryTail, ReactionMode.IfItChangesOutcome)]
+    [InlineData(ParryBody + "always" + ParryTail, ReactionMode.Always)]
+    [InlineData(ParryBody + "never" + ParryTail, ReactionMode.Never)]
+    [InlineData(ReceiveBody + "always" + ReceiveTail, ReactionMode.Always)]
+    [InlineData(ReceiveBody + "never" + ReceiveTail, ReactionMode.Never)]
+    public void A_reaction_verb_with_a_policy_it_can_follow_loads(string body, ReactionMode kind)
+    {
+        // The controls for the policy-kind refusals: the same bodies, with a kind the verb can follow.
+        string text = Fixture.Replace(OnHitBody, body, StringComparison.Ordinal);
+        Assert.NotEqual(Fixture, text);
+
+        Assert.Equal(new VerbPolicy(kind, VerbTargetFilter.NonMinion), Load(text).All<VerbDefinition>().Single().Policy);
     }
 
     [Fact]
@@ -318,7 +352,7 @@ public class VerbRecordTests
             d with { Wave = Wave.M2 },
             d with { OncePer = OncePer.Turn },
             d with { Trigger = VerbTrigger.EnemyEntersZone },
-            d with { Modes = [VerbDelivery.Melee] },
+            d with { Modes = [VerbDelivery.Melee, VerbDelivery.Thrown] }, // M1-16d-1: Parry's modes are melee only
             d with { OwnTurnOnly = true },
             d with { StrengthOnly = true },
             d with { VerbSourcedMove = true },
@@ -345,6 +379,35 @@ public class VerbRecordTests
     }
 
     // --- The rules context and the kind ---
+
+    [Theory]
+    [InlineData(VerbIds.Aim, false)]
+    [InlineData(VerbIds.Lunge, false)]
+    [InlineData(VerbIds.Nick, false)]
+    [InlineData(VerbIds.Push, false)]
+    [InlineData(VerbIds.Topple, false)]
+    [InlineData(VerbIds.Parry, true)]
+    [InlineData(VerbIds.Receive, true)]
+    public void Each_verb_id_names_a_shipped_verb(string id, bool reaction)
+    {
+        var rules = RulesContext.Create(ItemFixtures.Repository());
+
+        Assert.NotNull(rules.FindVerb(id));
+        Assert.Equal(reaction, rules.FindVerb(id)!.IsReaction);
+    }
+
+    [Fact]
+    public void AttackRole_members_are_in_order()
+    {
+        Assert.Equal(
+            [AttackRole.Primary, AttackRole.OffHand, AttackRole.Cleave, AttackRole.Opportunity, AttackRole.Receive],
+            Enum.GetValues<AttackRole>());
+        Assert.False(WeaponAttack.IsReaction(AttackRole.Primary));
+        Assert.False(WeaponAttack.IsReaction(AttackRole.OffHand));
+        Assert.False(WeaponAttack.IsReaction(AttackRole.Cleave));
+        Assert.True(WeaponAttack.IsReaction(AttackRole.Opportunity));
+        Assert.True(WeaponAttack.IsReaction(AttackRole.Receive));
+    }
 
     [Fact]
     public void FindVerb_and_Verbs()

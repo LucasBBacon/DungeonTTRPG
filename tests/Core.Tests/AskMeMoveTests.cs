@@ -337,6 +337,66 @@ public class AskMeMoveTests
         Assert.Equal(E4, r.State.Combat!.CurrentUnit);
     }
 
+    // M1-16d-1 Task 6 (W 8 :1034-1046; lead's call 8): the weapon fixtures' rules with the fixture OAs (always and ask me).
+    private static readonly RulesContext WR =
+        WeaponFixtures.RulesWith([AbilityFixtures.Opportunity(), AbilityFixtures.Opportunity(OaAsk, ReactionMode.AskMe)]);
+
+    private static void AssertRoundTrips(GameState s)
+    {
+        var json = Snapshot.Save(s);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+        Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
+    }
+
+    [Fact]
+    public void An_ask_me_opportunity_attack_that_pushes_ends_the_step()
+    {
+        // P1 (Strength 2, a warhammer, the ask-me OA) at (0,0); E2 (a tough foe, exposed) at (1,1) steps E to (2,1) on its
+        // turn. P1 is asked as in the first row; it takes, and the push along (0,0) -> (1,1) moves E2 to (2,2): the step
+        // ends there.
+        var e2 = new UnitId(2);
+        var move = new MoveCommand(e2, Direction.E);
+        GameState Make(ulong seed)
+        {
+            var hero = WeaponFixtures.Hero(1, 0, 0, str: 2);
+            Unit[] units = [hero with { Abilities = Sorted([.. hero.Abilities, OaAsk]) }, WeaponFixtures.ToughFoe(2, 1, 1)];
+            var s = GameState.Create(Open, units, seed, hero: P1);
+            s = WeaponFixtures.Give(WeaponFixtures.Arm(WR, s, P1, "item.weapon.warhammer"), e2, Exposed);
+            return WeaponFixtures.InFight(s, e2, P1);
+        }
+
+        StepResult Taken(GameState x)
+        {
+            var asked = Engine.Apply(x, move, WR);
+            return Engine.Apply(asked.State, Answer(asked.State, take: true), WR);
+        }
+
+        var s = Make(WeaponFixtures.SeedWhere(Make, Taken, WeaponFixtures.PlainHit));
+        var asked = Engine.Apply(s, move, WR);
+        Assert.True(asked.Ok, asked.Error.ToString());
+        var pending = asked.State.Pending!;
+        Assert.Equal((DecisionKind.Reaction, P1), (pending.Kind, pending.Unit));
+        Assert.Equal([new DecisionRequested(pending)], asked.Events.ToArray());
+        Assert.Equal(Counter(s), Counter(asked.State));
+        AssertRoundTrips(asked.State);
+
+        var r = Engine.Apply(asked.State, Answer(asked.State, take: true), WR);
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal(new DecisionResolved(pending.Id, P1, Resolution.Take), r.Events[0]);
+        Assert.Equal([(P1, OaAsk)], Attacks(r));
+        var verb = Assert.Single(r.Events.OfType<VerbFired>());
+        Assert.Equal((Items.VerbIds.Push, VerbResult.Applied), (verb.Verb, verb.Result));
+        Assert.Equal(new UnitMoved(e2, P(1, 1), P(2, 2)), Assert.Single(r.Events.OfType<UnitMoved>()));
+        Assert.DoesNotContain(r.Events.Skip(r.Events.IndexOf(verb) + 1), e => e is UnitMoved);
+        var mover = r.State.FindUnit(e2)!;
+        Assert.Equal(P(2, 2), mover.Pos);
+        Assert.Equal((0, 0), (mover.Budget.MovementUsed, mover.Budget.SquaresMoved));
+        Assert.Null(r.State.Pending);
+        Assert.Null(r.State.Moving);
+        AssertRoundTrips(r.State);
+    }
+
     [Fact]
     public void A_resumed_step_onto_a_shrine_raises_its_decision()
     {

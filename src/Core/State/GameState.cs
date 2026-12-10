@@ -722,7 +722,9 @@ public sealed record GameState(
 
     // The asked reactor of a reaction frame (AB 7.3): a party unit in the state, its reaction unused, holding the
     // candidate, named by the decision on its square. A Cleave follow-up's reactor is its secondary target (M1-16c-2
-    // lead's call 7), so this also holds that target to the state.
+    // lead's call 7), so this also holds that target to the state. The candidate "verb.parry" (M1-16d-1 lead's call 2) is
+    // a weapon verb, not a held ability: it is accepted only on a weapon attack's frame (an attack mode held) of an attack
+    // roll; whether the reactor still has a Parry weapon needs the rules, and Resolution.Continue checks it.
     private static void CheckReactor(ImmutableArray<Unit> units, PendingDecision pending, AbilityFrame f, string param)
     {
         var reactorId = f.Secondary ?? f.Locked[f.Index];
@@ -738,7 +740,15 @@ public sealed record GameState(
             throw new ArgumentException($"Invalid frame: the reactor {reactorId.Value} has used its reaction.", param);
         }
 
-        if (reactor.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)
+        if (string.Equals(f.Candidate, VerbIds.Parry, StringComparison.Ordinal))
+        {
+            if (f.Window != ReactionTrigger.AttackRoll || f.Mode is null)
+            {
+                throw new ArgumentException(
+                    $"Invalid frame: the candidate '{f.Candidate}' is asked only on a weapon attack's attack roll.", param);
+            }
+        }
+        else if (reactor.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)
         {
             throw new ArgumentException($"Invalid frame: the reactor {reactorId.Value} does not hold '{f.Candidate}'.", param);
         }

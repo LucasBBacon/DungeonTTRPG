@@ -614,6 +614,9 @@ each use costs a Technique. **(change VG-19, Vanguard design 8.1)**
   cannot be triggered while another reaction is resolving, and boss actions
   happen only between turns. So a pending decision is at most one level
   deep inside an ability's resolution. **(lead's call)**
+  Named exception (M1-16d-1, owner answer 11): Parry answers a reaction
+  attack, automatically; ask-me reads as ifItChangesOutcome. No other
+  reaction does. **(agreed 2026-12-10, M1-16d owner answer 11)**
 - At most one reaction AC bonus applies to any attack roll, resolved by the
   window algorithm in armour design 10.4. Step 0: window fills (a reaction
   AC bonus from a camp-pool ability, such as Stand Fast, that spends no

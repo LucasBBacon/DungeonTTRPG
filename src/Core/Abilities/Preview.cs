@@ -37,6 +37,9 @@ public enum ContestKind
 /// for a weapon attack the parts its plan builds (<c>[part 0, Exploit?, ..the record's damage]</c>, M1-16b-2);
 /// <paramref name="ExpectedDamage"/> is the exact mean of <see cref="DamageOutcome.Total"/> before the HP floors, weighted
 /// by the normal and crit chances. <paramref name="Attack"/> is the weapon attack's preview, null for any other ability.
+/// For a weapon attack whose target folds a Parry (M1-16d-1 lead's call 22), <paramref name="Setup"/> is the warded setup
+/// (the plain target plus <see cref="WeaponAttack.ParryBonus"/>), and <paramref name="Chance"/> and
+/// <paramref name="ExpectedDamage"/> are its odds; the plain setup is on the Parry line (<see cref="VerbPreview"/>).
 /// </summary>
 public sealed record TargetPreview(
     UnitId Target,
@@ -59,7 +62,8 @@ public sealed record TargetPreview(
 /// <paramref name="Verbs"/> are the lines of the verbs that can fire on this attack, in pipeline-step order (M1-16c-1):
 /// one line per verb that fires, empty when none. <paramref name="Declinable"/> is whether the player may decline the verb
 /// (<c>WeaponAttack.Declinable</c>, M1-16c-2 lead's call 6), whatever the opt-out input; a declined verb shows as a null
-/// <paramref name="Verb"/>.
+/// <paramref name="Verb"/>. A reaction attack (<see cref="AbilityUse.PreviewReaction"/>) is never declinable (M1-16d-1
+/// lead's call 10).
 /// </summary>
 public sealed record WeaponAttackPreview(
     AttackKind Kind,
@@ -78,14 +82,20 @@ public sealed record WeaponAttackPreview(
 /// One verb's preview line on a weapon attack (M1-16c-1): the <paramref name="Verb"/> id, its <paramref name="Second"/>
 /// target (a Skewer or Cleave second target; null for Graze), the exact <paramref name="Chance"/> that it fires, the
 /// <paramref name="Parts"/> it deals, and its <paramref name="ExpectedDamage"/>: the chance times the exact mean of
-/// <see cref="DamageOutcome.Total"/> before the HP floors. Graze's chance is P(miss) on the attack's setup: the preview
-/// models no reaction window, so every miss qualifies. Topple's (M1-16c-2) is P(hit) times P(save fails), with no parts,
-/// an expected damage of 0 and its <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under
+/// <see cref="DamageOutcome.Total"/> before the HP floors. Parry's (M1-16d-1 lead's call 22; its <c>wardAc</c> hint) comes
+/// after Aim's or Lunge's: the target's Parry folded into the attack, with no second target, no parts, an expected damage
+/// of 0 and its <paramref name="Setup"/> the plain setup (the target's own is the warded one); its chance is the chance it
+/// fires, 1 under <c>always</c> and P(the plain setup hits and the warded one misses) under <c>ifItChangesOutcome</c> (an
+/// "ask me" Parry is read as <c>ifItChangesOutcome</c>). Graze's chance is P(miss) on the plain setup: a miss a folded
+/// Parry causes is denied (W 7.6), and the preview models no ability ward, so every other miss qualifies. Topple's
+/// (M1-16c-2) is P(hit) times P(save fails), with no parts, an expected damage of 0 and its <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under
 /// <c>autoFail.fortitude</c>). Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
 /// <paramref name="Landing"/> the target's square after the step-10 forced move. Aim's and Lunge's (M1-16c-2 Task 9) come
 /// first: the verb qualified on the paid state, so the chance is 1, with no second target, no parts, an expected damage
-/// of 0, no setup and no landing. Cleave's (M1-16c-2 Task 10) names its <paramref name="Second"/> target, its
-/// <paramref name="Setup"/> the second attack's (no reaction folded), its chance P(hit) times P(the second attack hits),
+/// of 0, no setup and no landing. Topple, Push and Skewer read the primary's hit on the target's (warded) setup; Skewer
+/// compares the same roll's total with the second unit's AC unchanged (it gets no window, W 7.6). Cleave's (M1-16c-2
+/// Task 10) names its <paramref name="Second"/> target, its <paramref name="Setup"/> the second attack's (that target's
+/// Parry folded the same way, M1-16d-1), its chance P(hit) times P(the second attack hits),
 /// its parts the weapon's dice plus min(0, Strength), and its expected damage P(hit) times that attack's expected
 /// damage on the second target, crits included.
 /// </summary>
@@ -133,8 +143,9 @@ public static partial class AbilityUse
     /// <see cref="Damage.DealtByPart"/> applies, a crit doubling the dice, summed in <see cref="BigInteger"/> and reduced
     /// once. <see cref="CheckPreviewable"/>, which the loader and <see cref="RulesContext"/> enforce, guarantees the
     /// reduced result fits a <see cref="Rational"/>, so the preview never overflows on an ability the rules hold.
-    /// Reactions are left out; every target is previewed on the locked state, so damage dealt to an earlier target in
-    /// the same use is not reflected.
+    /// An ability ward on the target is left out; Parry is folded in (<c>wardAc</c>; M1-16d-1 lead's call 22: the
+    /// target's setup is the warded one, and a Parry line holds the plain one); every target is previewed on the locked
+    /// state, so damage dealt to an earlier target in the same use is not reflected.
     /// </summary>
     /// <remarks>
     /// For an opener the preview reads the combat-start view (<see cref="View"/>, <see cref="Turns.CombatStartView"/>:
@@ -174,7 +185,9 @@ public static partial class AbilityUse
         if (ability.WeaponAttack)
         {
             return new AbilityPreview(
-                CommandError.None, squares, units, WeaponTargets(rules, paid, user, ability, mode ?? AttackMode.Melee, units, declineVerb));
+                CommandError.None, squares, units,
+                WeaponTargets(
+                    rules, paid, user, ability, mode ?? AttackMode.Melee, units, declineVerb, WeaponAttack.RoleOf(ability)));
         }
 
         long difficulty = Resolution.Difficulty(rules, paid, user, ability);
@@ -203,18 +216,95 @@ public static partial class AbilityUse
         return new AbilityPreview(CommandError.None, squares, units, targets.ToImmutable());
     }
 
+    /// <summary>
+    /// Previews <paramref name="reactor"/>'s reaction attack of <paramref name="role"/> on <paramref name="mover"/> (M1-16d-1
+    /// Task 11; W 21.2 box 3), as resolution would make it now: for <see cref="AttackRole.Opportunity"/>, the opportunity
+    /// attack <c>Resolution.Opportunity</c> makes when the mover leaves the reactor's zone from its square. It draws
+    /// nothing and changes nothing. Refused, with empty arrays, unless the reactor can take this attack now:
+    /// <see cref="CommandError.UnknownUnit"/> for a unit not in the state; <see cref="CommandError.NotAReaction"/> when the
+    /// reactor holds no <see cref="ReactionTrigger.LeaveZone"/> reaction; <see cref="CommandError.ReactionOnly"/> when its
+    /// reaction is used or a held effect sets <c>noReaction</c>; <see cref="CommandError.NotAReaction"/> when none of its
+    /// leaveZone reactions is legal (<see cref="Threat.HoldsLegalOpportunity"/>: its pool cannot pay);
+    /// <see cref="CommandError.OutOfRange"/> when the mover's square is not in the reactor's zone (<see cref="Threat.InZone"/>);
+    /// <see cref="CommandError.InvalidTarget"/> when the mover is of the reactor's faction or exempt
+    /// (<see cref="Threat.Exempt"/>). The policy is not read: the preview shows the attack the reaction would make. The
+    /// paid state is resolution's: the first legal leaveZone reaction in ordinal order taken
+    /// (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/>). On it, the one target is
+    /// the mover, built as resolution builds it: the pick (<see cref="WeaponAttack.OpportunityWeapon"/> at the distance)
+    /// stripped to its surrogate (<c>Resolution.Surrogate</c>), planned with <paramref name="role"/>; so Topple, Aim, Lunge
+    /// and Nick are off, the verb is never declinable (lead's call 10), and the mover's Parry is folded in (lead's call 22;
+    /// on a reaction attack no ability ward answers, lead's call 16). Throws <see cref="ArgumentOutOfRangeException"/> for
+    /// any <paramref name="role"/> but <see cref="AttackRole.Opportunity"/>: Receive is M1-16d-2's.
+    /// </summary>
+    public static AbilityPreview PreviewReaction(RulesContext rules, GameState s, UnitId reactor, UnitId mover, AttackRole role)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (role != AttackRole.Opportunity)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(role), role, "Only the opportunity attack is previewed in M1-16d-1; Receive is M1-16d-2's.");
+        }
+
+        if (s.FindUnit(reactor) is not { } holder || s.FindUnit(mover) is not { } moving)
+        {
+            return new AbilityPreview(CommandError.UnknownUnit, [], [], []);
+        }
+
+        string? held = null;
+        string? legal = null;
+        foreach (var id in holder.Abilities)
+        {
+            if (rules.FindAbility(id) is { Reaction.Trigger: ReactionTrigger.LeaveZone } ability)
+            {
+                held ??= id;
+                if (legal is null && Reactions.Legal(rules, s, holder, ability))
+                {
+                    legal = id;
+                }
+            }
+        }
+
+        bool denied = holder.Budget.ReactionUsed || CoreConditions.HasFlag(rules, s, reactor, CoreConditions.NoReactionFlag);
+        var error = held is null ? CommandError.NotAReaction
+            : denied ? CommandError.ReactionOnly
+            : legal is null ? CommandError.NotAReaction
+            : !Threat.InZone(rules, s, holder, moving.Pos) ? CommandError.OutOfRange
+            : moving.Faction == holder.Faction || Threat.Exempt(rules, s, moving) ? CommandError.InvalidTarget
+            : CommandError.None;
+        if (error != CommandError.None)
+        {
+            return new AbilityPreview(error, [], [], []);
+        }
+
+        var paid = Reactions.Take(rules, s, reactor, legal!, ReactionTrigger.LeaveZone);
+        if (WeaponAttack.OpportunityWeapon(rules, paid, reactor, GridPos.Distance(holder.Pos, moving.Pos)) is not { } pick)
+        {
+            return new AbilityPreview(CommandError.OutOfRange, [], [], []);
+        }
+
+        return new AbilityPreview(
+            CommandError.None, [], [mover],
+            WeaponTargets(rules, paid, reactor, Resolution.Surrogate(pick), pick.Mode, [mover], declineVerb: false, role));
+    }
+
     // A weapon attack's targets (M1-16b-2): each one's plan on the paid state (WeaponAttack.Plan, the builder resolution
-    // uses, with the opt-out), its attack odds and its parts, with the weapon preview and its warnings.
+    // uses, with the opt-out and `role`), the target's Parry folded in (Warded), its attack odds and its parts, with the
+    // weapon preview and its warnings. A reaction role (M1-16d-1 lead's call 10) has no opt-out: it is never declinable,
+    // and the opt-out input is ignored.
     private static ImmutableArray<TargetPreview> WeaponTargets(
         RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, ImmutableArray<UnitId> units,
-        bool declineVerb)
+        bool declineVerb, AttackRole role)
     {
-        bool declinable = WeaponAttack.Declinable(rules, paid, user, ability, mode);
+        bool reaction = WeaponAttack.IsReaction(role);
+        bool declinable = !reaction && WeaponAttack.Declinable(rules, paid, user, ability, mode);
+        declineVerb &= !reaction;
         var targets = ImmutableArray.CreateBuilder<TargetPreview>(units.Length);
         foreach (var unit in units)
         {
-            var plan = WeaponAttack.Plan(rules, paid, user, ability, mode, unit, declineVerb: declineVerb);
-            var (kind, normal, crits, faces) = Odds(ContestKind.Attack, plan.Setup);
+            var plan = WeaponAttack.Plan(rules, paid, user, ability, mode, unit, declineVerb: declineVerb, role: role);
+            var (setup, parry) = Warded(rules, paid, user, unit, plan.Source, plan.Setup);
+            var (kind, normal, crits, faces) = Odds(ContestKind.Attack, setup);
             var damage = Expected(rules, paid, unit, plan.Parts, normal, crits, faces);
 
             var warnings = ImmutableArray.CreateBuilder<string>();
@@ -239,11 +329,18 @@ public static partial class AbilityUse
                 verbs.Add(new VerbPreview(plan.Aim ? VerbIds.Aim : VerbIds.Lunge, null, Rational.Of(1, 1), [], Rational.Of(0, 1)));
             }
 
-            // M1-16c-1: Graze's line, P(miss) on the plan's setup (the preview models no window, so every miss qualifies).
+            // M1-16d-1 Task 11: the folded Parry's line (step 5, the window), after Aim's or Lunge's.
+            if (parry is not null)
+            {
+                verbs.Add(parry);
+            }
+
+            // M1-16c-1: Graze's line, P(miss) on the plan's plain setup (W 7.6: a miss the folded Parry causes is denied,
+            // as resolution's preWindow test denies it; the preview models no ability ward, so every other miss qualifies).
             if (Resolution.GrazeFlat(rules, paid, plan, user, unit) is { } flat)
             {
                 ImmutableArray<DamagePart> grazeParts = [new DamagePart(source.Type, 0, 0, flat)];
-                long misses = checked(faces - normal - crits);
+                long misses = checked(faces - AttackFaces(plan.Setup).Hits);
                 verbs.Add(new VerbPreview(
                     MonsterWeapons.GrazeVerb, null, Ratio(misses, faces), grazeParts,
                     Expected(rules, paid, unit, grazeParts, misses, crits: 0, faces)));
@@ -276,7 +373,7 @@ public static partial class AbilityUse
                     VerbIds.Push, null, Ratio(normal + crits, faces), [], Rational.Of(0, 1), Landing: LandingOf(paid, unit, forced)));
             }
 
-            if (SkewerLine(rules, paid, user, unit, ability, plan) is { } skewer)
+            if (SkewerLine(rules, paid, user, unit, ability, plan, setup) is { } skewer)
             {
                 verbs.Add(skewer);
             }
@@ -289,10 +386,52 @@ public static partial class AbilityUse
             var attack = new WeaponAttackPreview(
                 source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
                 plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable(), declinable);
-            targets.Add(new TargetPreview(unit, kind, plan.Setup, Ratio(normal + crits, faces), plan.Parts, damage, attack));
+            targets.Add(new TargetPreview(unit, kind, setup, Ratio(normal + crits, faces), plan.Parts, damage, attack));
         }
 
         return targets.ToImmutable();
+    }
+
+    // M1-16d-1 lead's call 22 (wardAc): `defender`'s Parry folded into `attacker`'s attack from `source` on `plain`, the
+    // setup before the window. It folds when the roll is a close one (WeaponAttack.IsMeleeRoll), Parry is offered on the
+    // paid state (Reactions.ParryOffered, the test resolution's window reads) and its policy is always or
+    // ifItChangesOutcome ("ask me" is read as ifItChangesOutcome: on a reaction attack resolution decides it so, and on an
+    // own-turn attack the answer can match only one of the two runs). A natural 20 hits either setup, and
+    // ifItChangesOutcome fires exactly where the plain setup hits and the warded one misses, so under either policy the
+    // attack's hit and crit faces are the warded setup's. Returns the warded setup and the Parry line: its chance the
+    // faces on which Reactions.GuardFires fires (all under always), its setup the plain one. Otherwise `plain` and null.
+    private static (ContestSetup Setup, VerbPreview? Line) Warded(
+        RulesContext rules, GameState paid, UnitId attacker, UnitId defender, AttackSource source, ContestSetup plain)
+    {
+        if (!WeaponAttack.IsMeleeRoll(source) || paid.FindUnit(defender) is null
+            || !Reactions.ParryOffered(rules, paid, defender, attacker))
+        {
+            return (plain, null);
+        }
+
+        var mode = Reactions.Mode(rules, paid, defender, VerbIds.Parry);
+        if (mode == ReactionMode.AskMe)
+        {
+            mode = ReactionMode.IfItChangesOutcome;
+        }
+
+        if (mode is not (ReactionMode.Always or ReactionMode.IfItChangesOutcome))
+        {
+            return (plain, null);
+        }
+
+        long fires = 0;
+        long faces = 0;
+        ForEachFace(plain, roll =>
+        {
+            faces++;
+            if (Reactions.GuardFires(mode, plain, roll, WeaponAttack.ParryBonus))
+            {
+                fires++;
+            }
+        });
+        var warded = plain with { Target = checked(plain.Target + WeaponAttack.ParryBonus) };
+        return (warded, new VerbPreview(VerbIds.Parry, null, Ratio(fires, faces), [], Rational.Of(0, 1), Setup: plain));
     }
 
     // The target's square after `forced`, its step-10 plan: the last square of its path, or the target's square when the
@@ -305,11 +444,12 @@ public static partial class AbilityUse
     // helper resolution reads). The anchor is the target's step-10 landing (M1-16c-2 lead's call 15; owner answer 4):
     // the end of the plan of WeaponAttack.StepTenParts (the record's forced movement) on the paid state, its square when
     // that plan is null or moves it none; the preview assumes the target survives step 8. Its chance counts the d20
-    // faces (or face pairs) on which the primary is hit and the same roll hits U: a natural 20 or a total meeting U's AC
-    // (Resolution.Skewered). It deals the weapon's dice only, never a crit. Lead's call: the preview models no run end,
-    // so a hit that would end the run still shows the line.
+    // faces (or face pairs) on which the primary is hit on `setup` (the target's setup, warded when its Parry is folded,
+    // M1-16d-1) and the same roll hits U: a natural 20 or a total meeting U's AC, unchanged (U gets no window, W 7.6
+    // :961; Resolution.Skewered). It deals the weapon's dice only, never a crit. Lead's call: the preview models no run
+    // end, so a hit that would end the run still shows the line.
     private static VerbPreview? SkewerLine(
-        RulesContext rules, GameState paid, UnitId user, UnitId unit, AbilityDefinition ability, AttackPlan plan)
+        RulesContext rules, GameState paid, UnitId user, UnitId unit, AbilityDefinition ability, AttackPlan plan, ContestSetup setup)
     {
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal)
             || WeaponAttack.Spent(paid, user, TurnKeys.Skewer) || paid.FindUnit(unit) is null)
@@ -326,10 +466,10 @@ public static partial class AbilityUse
         long secondAc = Effects.Number(rules, paid, second, "armourClass");
         long both = 0;
         long faces = 0;
-        ForEachFace(plan.Setup, roll =>
+        ForEachFace(setup, roll =>
         {
             faces++;
-            var result = Contests.ResolveAttack(plan.Setup, roll);
+            var result = Contests.ResolveAttack(setup, roll);
             if (result.Hit && (result.Roll.Kept == 20 || result.Total >= secondAc))
             {
                 both++;
@@ -345,9 +485,10 @@ public static partial class AbilityUse
     // M1-16c-2 Task 10: Cleave's line (W 7.5 step 12; W 7.6 :964-967), or null. It shows when the plan's verb is
     // verb.cleave, the key is unspent on the paid state and WeaponAttack.CleaveCandidate (the helper resolution reads)
     // gives a unit U around the anchor: the target's step-10 landing on the paid state (lead's call 15; owner answer 4),
-    // as for Skewer. Its setup is the Cleave plan's (WeaponAttack.Plan with AttackRole.Cleave, on the paid state): the
-    // preview folds no reaction, and Exploit and Aim never apply to it. Its chance is P(hit) of the primary (`hits` of
-    // `faces`) times P(hit) of that setup; its parts are the Cleave plan's (the weapon's dice plus min(0, Strength)); its
+    // as for Skewer. Its setup is the Cleave plan's (WeaponAttack.Plan with AttackRole.Cleave, on the paid state), U's
+    // Parry folded as the primary's is (Warded; M1-16d-1 lead's call 22: resolution walks U's Parry on the Cleave roll,
+    // and only Parry after a reaction attack), and Exploit and Aim never apply to it. Its chance is P(hit) of the primary
+    // (`hits` of `faces`) times P(hit) of that setup; its parts are the Cleave plan's (the weapon's dice plus min(0, Strength)); its
     // expected damage is P(hit) of the primary times the expected damage of those parts on U, crits included. Like
     // Skewer's, the line models no run end.
     private static VerbPreview? CleaveLine(
@@ -368,11 +509,12 @@ public static partial class AbilityUse
         }
 
         var cleave = WeaponAttack.Plan(rules, paid, user, ability, mode, second, role: AttackRole.Cleave);
-        var (_, normal2, crits2, faces2) = Odds(ContestKind.Attack, cleave.Setup);
+        var (setup, _) = Warded(rules, paid, user, second, cleave.Source, cleave.Setup);
+        var (_, normal2, crits2, faces2) = Odds(ContestKind.Attack, setup);
         var first = Ratio(hits, faces);
         return new VerbPreview(
             TurnKeys.Cleave, second, first.Multiply(Ratio(normal2 + crits2, faces2)), cleave.Parts,
-            first.Multiply(Expected(rules, paid, second, cleave.Parts, normal2, crits2, faces2)), Setup: cleave.Setup);
+            first.Multiply(Expected(rules, paid, second, cleave.Parts, normal2, crits2, faces2)), Setup: setup);
     }
 
     // (normal · E[normal] + crits · E[crit]) / faces, exact.

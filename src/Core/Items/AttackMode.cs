@@ -49,7 +49,7 @@ public enum AttackKind
 
 /// <summary>
 /// Which of a unit's attacks a weapon attack is (M1-16c-2 plan call 10): the <see cref="Primary"/> attack, the
-/// <see cref="OffHand"/> attack, or <see cref="Cleave"/>'s second blow. M1-16d appends <c>Opportunity</c> and <c>Receive</c>.
+/// <see cref="OffHand"/> attack, or <see cref="Cleave"/>'s second blow, an <see cref="Opportunity"/> attack or a <see cref="Receive"/> (M1-16d).
 /// </summary>
 public enum AttackRole
 {
@@ -61,6 +61,12 @@ public enum AttackRole
 
     /// <summary>Cleave's second attack (W 7.2).</summary>
     Cleave,
+
+    /// <summary>An opportunity attack, a reaction made as a unit leaves a threatened square (M1-16d-1).</summary>
+    Opportunity,
+
+    /// <summary>A Receive, the reaction of a held Receive posture (M1-16d-2).</summary>
+    Receive,
 }
 
 /// <summary>The command log's spelling of an <see cref="AttackMode"/>: its lower-camel name, matched exactly.</summary>
