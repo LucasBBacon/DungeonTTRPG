@@ -13,10 +13,11 @@ public static partial class Queries
 {
     /// <summary>
     /// Who would make an opportunity attack on <paramref name="mover"/>'s own step <paramref name="dir"/> (M1-14b plan
-    /// call 3; W 8): in unit id order, every unit of the other faction with HP above 0 that holds a legal
+    /// call 3; W 8): in unit id order, every unit for which <see cref="Threat.Provokes"/> holds (M1-16d-1 lead's call 1),
+    /// that is every unit of the other faction with HP above 0 that holds a legal
     /// <see cref="ReactionTrigger.LeaveZone"/> reaction (<see cref="Reactions.Legal"/>: reaction unused, no
     /// <c>noReaction</c>, pool spendable) and whose threatened zone (<see cref="Threat.InZone"/>) holds the mover's square
-    /// but not the square the step reaches. With <paramref name="drag"/> set, the unit the mover drags
+    /// (per holder, M1-16d-1) but not the square the step reaches. With <paramref name="drag"/> set, the unit the mover drags
     /// (<see cref="ForcedMovement.Dragged"/>) is left out (owner Q1). Empty when the mover is exempt: it holds Hidden, its
     /// budget is <see cref="TurnBudget.Disengaged"/>, or <see cref="CoreConditions.FearExempt"/> holds (O4); and when the
     /// mover is not in the state.
@@ -40,12 +41,7 @@ public static partial class Queries
         var provokers = ImmutableArray.CreateBuilder<UnitId>();
         foreach (var holder in s.Units)
         {
-            if (holder.Faction == unit.Faction || holder.Hp <= 0 || holder.Id == dragged)
-            {
-                continue;
-            }
-
-            if (Threat.InZone(s, holder, from) && !Threat.InZone(s, holder, to) && Threat.HoldsLegalOpportunity(rules, s, holder))
+            if (Threat.Provokes(rules, s, unit, holder, from, to, dragged))
             {
                 provokers.Add(holder.Id);
             }
@@ -55,24 +51,53 @@ public static partial class Queries
     }
 }
 
-/// <summary>The threatened zone (W 8; M1-14b plan call 3).</summary>
+/// <summary>The threatened zone (W 8; M1-14b plan call 3; M1-16d-1 per-holder reach).</summary>
 internal static class Threat
 {
-    /// <summary>The largest reach: 1 until M1-16d's weapons.</summary>
-    internal const int Reach = 1;
-
     /// <summary>
-    /// Whether <paramref name="square"/> is in <paramref name="holder"/>'s threatened zone (W 8): at Chebyshev distance 1
-    /// up to <see cref="Reach"/> from the holder, and seen from the holder's square (<see cref="Sight.CanSee"/>,
-    /// symmetric). At reach 1 a distance-1 square next to an in-zone square is always seen, as a sealed diagonal has
-    /// both orthogonals walled; the sight term is kept to follow W 8.
+    /// Whether <paramref name="square"/> is in <paramref name="holder"/>'s threatened zone (W 8; M1-16d-1 lead's call 5): at
+    /// Chebyshev distance <c>d</c> of 1 up to <see cref="Items.WeaponsTuning.ReachMax"/> from the holder, seen from the
+    /// holder's square (<see cref="Sight.CanSee"/>, symmetric), and struck by the holder's opportunity weapon at
+    /// <c>d</c> (<see cref="WeaponAttack.OpportunityWeapon"/>): reach weapons threaten 2, the haft, an improvised blow and
+    /// the unarmed strike threaten 1, so an itemless unit still threatens 1 (owner answer 9). With reach 2 a square can be
+    /// in range but unseen, past a wall corner (the M1-14b "Reach 2+" carry); at distance 1 a square next to an in-zone
+    /// square is always seen, as a sealed diagonal has both orthogonals walled.
     /// </summary>
-    internal static bool InZone(GameState s, Unit holder, GridPos square)
+    internal static bool InZone(RulesContext rules, GameState s, Unit holder, GridPos square)
     {
+        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(holder);
         int distance = GridPos.Distance(holder.Pos, square);
-        return distance >= 1 && distance <= Reach && Sight.CanSee(s.Map, holder.Pos, square);
+        return distance >= 1
+            && distance <= rules.Weapons.ReachMax
+            && Sight.CanSee(s.Map, holder.Pos, square)
+            && WeaponAttack.OpportunityWeapon(rules, s, holder.Id, distance) is not null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="holder"/> would make an opportunity attack on <paramref name="mover"/>'s own step from
+    /// <paramref name="from"/> to <paramref name="to"/> (W 8; M1-16d-1 lead's call 1): the one predicate
+    /// <see cref="Queries.Provokers"/> and a resumed move frame (<c>Engine.ResolveMoveReaction</c>) share. It holds when the holder is of
+    /// another faction, is not <paramref name="dragged"/> (owner Q1), has HP above 0, has <paramref name="from"/> and not
+    /// <paramref name="to"/> in its zone (<see cref="InZone"/>), the mover is not <see cref="Exempt"/>, and the holder
+    /// holds a legal <see cref="ReactionTrigger.LeaveZone"/> reaction (<see cref="HoldsLegalOpportunity"/>). Each caller
+    /// computes <paramref name="dragged"/> once per step (<see cref="ForcedMovement.Dragged"/> when the step drags). Reads
+    /// no policy and draws nothing.
+    /// </summary>
+    internal static bool Provokes(RulesContext rules, GameState s, Unit mover, Unit holder, GridPos from, GridPos to, UnitId? dragged)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(mover);
+        ArgumentNullException.ThrowIfNull(holder);
+        return holder.Faction != mover.Faction
+            && holder.Id != dragged
+            && holder.Hp > 0
+            && InZone(rules, s, holder, from)
+            && !InZone(rules, s, holder, to)
+            && !Exempt(rules, s, mover)
+            && HoldsLegalOpportunity(rules, s, holder);
     }
 
     /// <summary>

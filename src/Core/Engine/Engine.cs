@@ -1430,8 +1430,8 @@ public static class Engine
     /// <para>
     /// The frame's rules-dependent part is checked here, as <see cref="Resolution.Continue"/> checks its own, and a mismatch
     /// throws <see cref="InvalidOperationException"/>: the candidate is a <see cref="ReactionTrigger.LeaveZone"/> reaction,
-    /// the mover and the reactor are in the state, the reactor's zone holds the mover's square and not the square the step
-    /// reaches, and the mover is not exempt (<see cref="Threat.Exempt"/>).
+    /// the mover and the reactor are in the state, and the reactor provokes on the step (<see cref="Threat.Provokes"/>,
+    /// M1-16d-1 lead's call 1: faction, the drag exclusion, HP, the zone, the mover's exemption and a legal record).
     /// </para>
     /// </summary>
     private static StepResult ResolveMoveReaction(
@@ -1446,14 +1446,11 @@ public static class Engine
             ?? throw new InvalidOperationException($"The suspended step's mover {frame.Mover.Value} is not in the state.");
         var reactor = state.FindUnit(frame.Reactor)
             ?? throw new InvalidOperationException($"The asked reactor {frame.Reactor.Value} is not in the state.");
-        if (!Threat.InZone(state, reactor, mover.Pos) || Threat.InZone(state, reactor, mover.Pos.Step(frame.Dir)))
+        UnitId? dragged = frame.Drag ? ForcedMovement.Dragged(state, mover.Id)?.Id : null;
+        if (!Threat.Provokes(rules, state, mover, reactor, mover.Pos, mover.Pos.Step(frame.Dir), dragged))
         {
-            throw new InvalidOperationException($"The suspended step does not leave reactor {reactor.Id.Value}'s zone.");
-        }
-
-        if (Threat.Exempt(rules, state, mover))
-        {
-            throw new InvalidOperationException($"The suspended step's mover {mover.Id.Value} provokes no opportunity attack.");
+            throw new InvalidOperationException(
+                $"The suspended step's mover {mover.Id.Value} does not provoke reactor {reactor.Id.Value}.");
         }
 
         var move = new MoveCommand(frame.Mover, frame.Dir, frame.Drag);

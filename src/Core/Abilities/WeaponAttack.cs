@@ -35,6 +35,13 @@ internal sealed record AttackSource(
     Hand Hand = Hand.Main);
 
 /// <summary>
+/// What an opportunity attack is made with (M1-16d-1 lead's calls 5 and 6): the attack <see cref="Ability"/>
+/// (<c>act.attack</c>, <c>act.offhand</c> or a monster's profile ability) and the input <see cref="Mode"/>
+/// (<see cref="WeaponAttack.OpportunityWeapon"/>).
+/// </summary>
+internal readonly record struct ReactionWeapon(AbilityDefinition Ability, AttackMode Mode);
+
+/// <summary>
 /// What a weapon attack on one target rolls and deals, on the paid state, before the draw (M1-16b-2 plan calls 9 and 10): <see cref="WeaponAttack.Plan"/>.
 /// <list type="bullet">
 /// <item><see cref="Source"/>: what the attack is made with.</item>
@@ -96,8 +103,8 @@ internal static class WeaponAttack
     /// attack (<see cref="OffHandAbility"/>; M1-16c-2 Task 12, lead's call 10): an improvised or unarmed input is
     /// <see cref="CommandError.InvalidOption"/>, and a monster (a unit with any monster profile) has none,
     /// <see cref="CommandError.NoWeapon"/>. Otherwise a monster
-    /// profile's attack (M1-16b-2 Task 18; plan call 25): the melee input only, else <see cref="CommandError.InvalidOption"/>,
-    /// and nothing else is checked (no held weapon, no Loading). A <c>natural.*</c> id or a record with a declared ability
+    /// profile's attack (M1-16b-2 Task 18; plan call 25): the melee input only (and the unarmed input on a profile keyed to
+    /// <see cref="AttackAbility"/>, M1-16d-1), else <see cref="CommandError.InvalidOption"/>, and nothing else is checked (no held weapon, no Loading). A <c>natural.*</c> id or a record with a declared ability
     /// and no profile is <see cref="CommandError.InvalidOption"/> (<c>AbilityUse.Usable</c> refuses it first). Then
     /// <see cref="CommandError.NoWeapon"/> (plan call 32): a melee, throw or
     /// improvised attack with no weapon in the ability's hand (<see cref="HandOf"/>: empty, or a focus or shield), or a
@@ -127,7 +134,10 @@ internal static class WeaponAttack
         }
         else if (rules.MonsterProfile(user, ability.Id) is not null)
         {
-            return mode == AttackMode.Melee ? CommandError.None : CommandError.InvalidOption;
+            // A profile keyed to act.attack itself leaves the unarmed punch open (M1-16d-1 owner answer 15; lead's call 6).
+            return mode == AttackMode.Melee || (mode == AttackMode.Unarmed && string.Equals(ability.Id, AttackAbility, StringComparison.Ordinal))
+                ? CommandError.None
+                : CommandError.InvalidOption;
         }
 
         if (ability.Id.StartsWith(MonsterWeapons.NaturalPrefix, StringComparison.Ordinal) || ability.DeclaredAbility is not null)
@@ -290,8 +300,9 @@ internal static class WeaponAttack
     /// the profile's item or <see cref="MonsterWeapons.NaturalDie"/>, by the unit's level and minion rank. An item's type and
     /// reach (1 to its range for a launcher, <see cref="AttackKind.Launcher"/>), else <see cref="AttackKind.Melee"/> at
     /// distance 1 and <see cref="AttackKind.Reach"/> at 2 or more; a natural attack's type and 1 to its reach, with
-    /// <see cref="AttackSource.Natural"/>. No haft strike (inside a <c>minReach</c> is <see cref="CommandError.TooClose"/>)
-    /// and no instance.</item>
+    /// <see cref="AttackSource.Natural"/>. Inside an item's <c>minReach</c>, the haft strike as for a hero's weapon (the
+    /// profile kept; M1-16d-1 owner answer 15), else <see cref="CommandError.TooClose"/>. No instance. A profile keyed to
+    /// <see cref="AttackAbility"/> leaves the unarmed input to the unarmed row.</item>
     /// </list>
     /// On <see cref="CommandError.None"/> and on <see cref="CommandError.OutOfRange"/> the selected source comes with the
     /// error, so a caller can tell which kind was refused; on a <see cref="Ready"/> refusal and on
@@ -307,7 +318,7 @@ internal static class WeaponAttack
         }
 
         var hand = HandOf(ability);
-        AttackSource? source = rules.MonsterProfile(user, ability.Id) is { } profile
+        AttackSource? source = mode != AttackMode.Unarmed && rules.MonsterProfile(user, ability.Id) is { } profile
             ? Profiled(rules, s, user, profile, distance)
             : mode switch
             {
@@ -326,6 +337,116 @@ internal static class WeaponAttack
 
         return (distance > source.MaxRange ? CommandError.OutOfRange : CommandError.None, source);
     }
+
+    /// <summary>
+    /// The weapon <paramref name="holder"/> would strike with at <paramref name="distance"/> on an opportunity attack, or
+    /// null (M1-16d-1 lead's calls 5 and 6; W 8 :1012-1026; owner answers 9 and 15): the one pick the threatened zone
+    /// (<c>Threat.InZone</c>), the attack and its preview read. Null outside 1 to <see cref="WeaponsTuning.ReachMax"/>.
+    /// Every step needs <see cref="Source"/> (Loading not checked) to give <see cref="CommandError.None"/>; the abilities are
+    /// the rules' records, which the holder need not hold. A hero tries, in order:
+    /// <list type="number">
+    /// <item><c>act.attack</c> with <see cref="AttackMode.Melee"/>, of kind <see cref="AttackKind.Melee"/> or
+    /// <see cref="AttackKind.Reach"/> (not a launcher, not the haft);</item>
+    /// <item><c>act.offhand</c> with <see cref="AttackMode.Melee"/>, likewise;</item>
+    /// <item>at distance 1, the haft: <c>act.attack</c> with <see cref="AttackMode.Melee"/>, an
+    /// <see cref="AttackKind.Improvised"/> source with <see cref="AttackSource.Haft"/>;</item>
+    /// <item>at distance 1, an improvised blow: <c>act.attack</c> with <see cref="AttackMode.Improvised"/> (a launcher
+    /// included, W 9.5);</item>
+    /// <item>at distance 1, the unarmed strike: <c>act.attack</c> with <see cref="AttackMode.Unarmed"/>.</item>
+    /// </list>
+    /// A focus or shield holder falls to the unarmed strike: the focus bash (W 14) and the shield bash (W 17.9) are not
+    /// built. A monster (<see cref="IsMonster"/>) walks its <see cref="Unit.Abilities"/> in their ordinal order, skipping
+    /// <see cref="AbilityKind.Reaction"/> records and abilities with no profile, and takes the first whose melee source is
+    /// of kind Melee or Reach; at distance 1 with none, the first whose melee source is the haft (an item profile inside
+    /// its <c>minReach</c>), then the unarmed punch (<c>act.attack</c>, <see cref="AttackMode.Unarmed"/>). Draws nothing.
+    /// </summary>
+    internal static ReactionWeapon? OpportunityWeapon(RulesContext rules, GameState s, UnitId holder, int distance)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var unit = s.FindUnit(holder) ?? throw new ArgumentException($"Unit {holder.Value} is not in the state.", nameof(holder));
+        if (distance < 1 || distance > rules.Weapons.ReachMax)
+        {
+            return null;
+        }
+
+        var attack = rules.FindAbility(AttackAbility);
+        if (IsMonster(rules, holder))
+        {
+            foreach (var id in unit.Abilities)
+            {
+                if (ProfiledAttack(rules, holder, id) is { } ability
+                    && Reaching(rules, s, holder, ability, AttackMode.Melee, distance) is { Kind: AttackKind.Melee or AttackKind.Reach })
+                {
+                    return new ReactionWeapon(ability, AttackMode.Melee);
+                }
+            }
+
+            if (distance != 1)
+            {
+                return null;
+            }
+
+            foreach (var id in unit.Abilities)
+            {
+                if (ProfiledAttack(rules, holder, id) is { } ability
+                    && Reaching(rules, s, holder, ability, AttackMode.Melee, distance) is { Kind: AttackKind.Improvised, Haft: true })
+                {
+                    return new ReactionWeapon(ability, AttackMode.Melee);
+                }
+            }
+
+            return Picked(rules, s, holder, attack, AttackMode.Unarmed, distance);
+        }
+
+        if (Reaching(rules, s, holder, attack, AttackMode.Melee, distance) is { Kind: AttackKind.Melee or AttackKind.Reach })
+        {
+            return new ReactionWeapon(attack!, AttackMode.Melee);
+        }
+
+        var offHand = rules.FindAbility(OffHandAbility);
+        if (Reaching(rules, s, holder, offHand, AttackMode.Melee, distance) is { Kind: AttackKind.Melee or AttackKind.Reach })
+        {
+            return new ReactionWeapon(offHand!, AttackMode.Melee);
+        }
+
+        if (distance != 1)
+        {
+            return null;
+        }
+
+        if (Reaching(rules, s, holder, attack, AttackMode.Melee, distance) is { Kind: AttackKind.Improvised, Haft: true })
+        {
+            return new ReactionWeapon(attack!, AttackMode.Melee);
+        }
+
+        return Picked(rules, s, holder, attack, AttackMode.Improvised, distance)
+            ?? Picked(rules, s, holder, attack, AttackMode.Unarmed, distance);
+    }
+
+    // The source of `ability` with `mode` at `distance` when it is error-free (Loading not checked), else null.
+    private static AttackSource? Reaching(
+        RulesContext rules, GameState s, UnitId holder, AbilityDefinition? ability, AttackMode mode, int distance)
+    {
+        if (ability is null)
+        {
+            return null;
+        }
+
+        var (error, source) = Source(rules, s, holder, ability, mode, distance, loading: false);
+        return error == CommandError.None ? source : null;
+    }
+
+    // `ability` with `mode` when its source at `distance` is error-free, else null.
+    private static ReactionWeapon? Picked(
+        RulesContext rules, GameState s, UnitId holder, AbilityDefinition? ability, AttackMode mode, int distance) =>
+        Reaching(rules, s, holder, ability, mode, distance) is not null ? new ReactionWeapon(ability!, mode) : null;
+
+    // A monster's attack record `id` when it has a profile and is not a reaction record, else null.
+    private static AbilityDefinition? ProfiledAttack(RulesContext rules, UnitId holder, string id) =>
+        rules.MonsterProfile(holder, id) is not null && rules.FindAbility(id) is { } ability && ability.Kind != AbilityKind.Reaction
+            ? ability
+            : null;
 
     // The melee input with the weapon in `hand`: a launcher's shot, the weapon at its reach, or inside a minReach the
     // haft strike (null: TooClose). The die is the hand's (Weapons.DamageDice: versatile only in the main hand).
@@ -352,8 +473,9 @@ internal static class WeaponAttack
     }
 
     // A monster profile's attack (plan calls 1 and 25): one die from the row, the item's or the natural attack's type and
-    // reach, no haft strike and no instance; always the main hand (Ready refuses a monster's off-hand attack).
-    private static AttackSource Profiled(RulesContext rules, GameState s, UnitId user, MonsterAttackProfile profile, int distance)
+    // reach, and no instance; inside an item's minReach the haft strike, or null (TooClose) with no haftStrike (M1-16d-1);
+    // always the main hand (Ready refuses a monster's off-hand attack).
+    private static AttackSource? Profiled(RulesContext rules, GameState s, UnitId user, MonsterAttackProfile profile, int distance)
     {
         var unit = s.FindUnit(user)!;
         int level = unit.Stats.Level;
@@ -376,6 +498,18 @@ internal static class WeaponAttack
         }
 
         var (min, max) = Weapons.Reach(item)!.Value;
+        if (distance < min)
+        {
+            // Inside a minReach, the haft strike a hero's weapon gets (M1-16d-1 owner answer 15; lead's call 6): the
+            // family's improvised die, bludgeoning, distance 1, the profile kept; with no haftStrike, null (TooClose).
+            var improvised = Weapons.Improvised(rules, item);
+            return improvised.HaftStrike
+                ? new AttackSource(
+                    AttackKind.Improvised, AttackMode.Melee, item, null, improvised.Dice[0], DamageType.Bludgeoning, 1, 1, true, false,
+                    profile, Hand.Main)
+                : null;
+        }
+
         var kind = distance >= 2 ? AttackKind.Reach : AttackKind.Melee;
         return new AttackSource(kind, AttackMode.Melee, item, null, die, block.DamageType, min, max, false, false, profile, Hand.Main);
     }

@@ -274,12 +274,17 @@ public class MonsterAttackTests
     // --- Targeting (plan call 25) ---
 
     [Fact]
-    public void A_profile_pike_is_TooClose_at_1()
+    public void A_profile_pike_strikes_with_the_haft_at_1()
     {
+        // Re-pinned in M1-16d-1 (owner answer 15; lead's call 6): at 1, inside its minReach, a profile pike makes the haft
+        // strike a hero's pike makes (it was TooClose): the family's improvised die, bludgeoning, the profile kept.
         var rules = With(ItemProfile(MonsterStrike, Pike));
         var near = Scene(Monster(4), distance: 1);
-        Assert.Equal(CommandError.TooClose, AbilityUse.CheckTarget(rules, near, M, MonsterStrike.Id, new UnitsTarget([T])));
-        AssertRefused(rules, near, Strike(MonsterStrike, M, T), CommandError.TooClose);
+        Assert.Equal(CommandError.None, AbilityUse.CheckTarget(rules, near, M, MonsterStrike.Id, new UnitsTarget([T])));
+        var haft = PlanOf(rules, near, MonsterStrike);
+        Assert.Equal((AttackKind.Improvised, true), (haft.Source.Kind, haft.Source.Haft));
+        Assert.NotNull(haft.Source.Profile);
+        Assert.Equal(new DamagePart(DamageType.Bludgeoning, 1, 6, 0), haft.Parts[0]);
 
         var far = Scene(Monster(4), distance: 2);
         Assert.Equal(CommandError.None, AbilityUse.CheckTarget(rules, far, M, MonsterStrike.Id, new UnitsTarget([T])));
@@ -287,6 +292,17 @@ public class MonsterAttackTests
         Assert.Equal(AttackKind.Reach, plan.Source.Kind);
         Assert.False(plan.Source.Haft);
         Assert.Equal(new DamagePart(DamageType.Piercing, 1, 8, 0), plan.Parts[0]);
+    }
+
+    [Fact]
+    public void A_haftless_profile_pike_is_TooClose_at_1()
+    {
+        // The TooClose pin moves to a pike family with no haftStrike (WeaponFixtures.HaftlessPikeRules).
+        var bare = HaftlessPikeRulesWith([MonsterStrike, MonsterShot, NaturalBite, NaturalDexBite]);
+        var rules = bare.WithMonsterProfiles([new MonsterAttackProfile(M, MonsterStrike.Id, 0, bare.FindItem(Pike)!, false, null)]);
+        var near = Scene(Monster(4), distance: 1);
+        Assert.Equal(CommandError.TooClose, AbilityUse.CheckTarget(rules, near, M, MonsterStrike.Id, new UnitsTarget([T])));
+        AssertRefused(rules, near, Strike(MonsterStrike, M, T), CommandError.TooClose);
     }
 
     [Theory]

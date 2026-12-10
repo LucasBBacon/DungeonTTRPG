@@ -152,12 +152,26 @@ internal static class WeaponFixtures
     /// </summary>
     public static RulesContext HaftlessPikeRules(params string[] extraEffects) =>
         RulesContext.Create(
-            ItemFixtures.RepositoryWith(
-                ("items/families.json", t => t.Replace(
-                    "\"improvised\": {\"dice\": [\"1d6\"], \"haftStrike\": true}", "\"improvised\": {\"dice\": [\"1d6\"]}")),
-                EffectsEdit(extraEffects)),
+            ItemFixtures.RepositoryWith(HaftlessPikeEdit, EffectsEdit(extraEffects)),
             pools: AbilityFixtures.PoolTable,
             items: [.. ItemFixtures.All, Wand]);
+
+    /// <summary>
+    /// As <see cref="HaftlessPikeRules"/>, with <paramref name="extra"/> abilities and the further content
+    /// <paramref name="edits"/> (M1-16d-1: the pike soldier's haftless profile).
+    /// </summary>
+    public static RulesContext HaftlessPikeRulesWith(
+        ImmutableArray<AbilityDefinition> extra, params (string File, Func<string, string> Edit)[] edits) =>
+        RulesContext.Create(
+            ItemFixtures.RepositoryWith([HaftlessPikeEdit, EffectsEdit([]), .. edits]),
+            pools: AbilityFixtures.PoolTable,
+            abilities: extra,
+            items: [.. ItemFixtures.All, Wand]);
+
+    // The pike's family stripped of haftStrike.
+    private static (string, Func<string, string>) HaftlessPikeEdit =>
+        ("items/families.json", t => t.Replace(
+            "\"improvised\": {\"dice\": [\"1d6\"], \"haftStrike\": true}", "\"improvised\": {\"dice\": [\"1d6\"]}"));
 
     /// <summary>
     /// As <see cref="Rules"/>, with the rapier given a thrown range of 5: a thrown, finesse, non-light weapon, which no M1
