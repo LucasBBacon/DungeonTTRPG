@@ -255,6 +255,10 @@ public enum CommandError
 
     /// <summary>The off-hand attack was already made this turn (<see cref="TurnKeys.OffHand"/> at the turn id; W 11.3).</summary>
     OffHandUsed,
+
+    /// <summary>
+    /// <see cref="AbilityModel.OnHitPolicy.Always"/> on a non-party unit (M1-16d-2 lead's call 16; M1-23 lifts it).</summary>
+    OnHitPolicyIsPartyOnly,
 }
 
 /// <summary>
@@ -351,6 +355,7 @@ public static class Engine
             EndTurnCommand end => ApplyEndTurn(state, end, rules),
             UseAbilityCommand use => ApplyUseAbility(state, use, rules),
             SetReactionPolicyCommand policy => ApplySetReactionPolicy(state, policy, rules),
+            SetOnHitPolicyCommand onHit => ApplySetOnHitPolicy(state, onHit),
             MoveItemCommand moveItem => PartyView.Apply(state, moveItem, rules),
             SwapWeaponSetsCommand swap => CombatItems.Swap(state, swap, rules),
             SwapHandsCommand swapHands => CombatItems.SwapHands(state, swapHands, rules),
@@ -765,6 +770,33 @@ public static class Engine
         {
             Units = state.Units.SetItem(index, unit with { Reactions = Reactions.With(unit.Reactions, set.AbilityId, set.Mode) }),
         };
+        return new StepResult(next, ImmutableArray<GameEvent>.Empty, CommandError.None);
+    }
+
+    /// <summary>
+    /// Stores a unit's off-turn onHit policy (M1-16d-2 lead's calls 16-18): no tick, no budget, no event, in or out of
+    /// combat and on any unit's turn. An undefined policy throws first; then an unknown unit and "always" on a non-party
+    /// unit are refused.
+    /// </summary>
+    private static StepResult ApplySetOnHitPolicy(GameState state, SetOnHitPolicyCommand set)
+    {
+        if (!Enum.IsDefined(set.Policy))
+        {
+            throw new ArgumentOutOfRangeException(nameof(set), set.Policy, "Unknown onHit policy.");
+        }
+
+        if (state.FindUnit(set.Unit) is not { } unit)
+        {
+            return Reject(state, CommandError.UnknownUnit);
+        }
+
+        if (set.Policy == OnHitPolicy.Always && unit.Faction != Faction.Party)
+        {
+            return Reject(state, CommandError.OnHitPolicyIsPartyOnly);
+        }
+
+        int index = IndexOfUnit(state, set.Unit);
+        var next = state with { Units = state.Units.SetItem(index, unit with { OffTurnOnHit = set.Policy }) };
         return new StepResult(next, ImmutableArray<GameEvent>.Empty, CommandError.None);
     }
 

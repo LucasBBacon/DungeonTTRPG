@@ -89,6 +89,7 @@ public class CommandLogTests
             "{\"type\":\"escape\",\"unit\":1,\"skill\":\"Athletics\"," + field + "}",
             "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"a.x\",\"self\":true," + field + "}",
             "{\"type\":\"setReactionPolicy\",\"unit\":1,\"ability\":\"a.x\",\"mode\":\"Always\"," + field + "}",
+            "{\"type\":\"setOnHitPolicy\",\"unit\":1,\"mode\":\"Always\"," + field + "}",
         })
         {
             // The line itself loads without the field.
@@ -188,6 +189,7 @@ public class CommandLogTests
     [InlineData("{\"type\":\"release\",\"unit\":1")]
     [InlineData("{\"type\":\"escape\",\"unit\":1,\"skill\":\"Athletics\"")]
     [InlineData("{\"type\":\"setReactionPolicy\",\"unit\":1,\"ability\":\"a.x\",\"mode\":\"Always\"")]
+    [InlineData("{\"type\":\"setOnHitPolicy\",\"unit\":1,\"mode\":\"Always\"")]
     [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1")]
     [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1")]
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1")]
@@ -221,6 +223,7 @@ public class CommandLogTests
     [InlineData("{\"type\":\"release\",\"unit\":1")]
     [InlineData("{\"type\":\"escape\",\"unit\":1,\"skill\":\"Athletics\"")]
     [InlineData("{\"type\":\"setReactionPolicy\",\"unit\":1,\"ability\":\"a.x\",\"mode\":\"Always\"")]
+    [InlineData("{\"type\":\"setOnHitPolicy\",\"unit\":1,\"mode\":\"Always\"")]
     [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1")]
     [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1")]
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1")]
@@ -233,6 +236,54 @@ public class CommandLogTests
 
         Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(open + ",\"attackMode\":\"throw\"}")));
     }
+
+    [Fact]
+    public void SetOnHitPolicy_round_trips()
+    {
+        var command = new SetOnHitPolicyCommand(Hero, OnHitPolicy.Always);
+        string json = new CommandLog(7, [command]).Save();
+
+        Assert.Contains("{\"type\":\"setOnHitPolicy\",\"unit\":1,\"mode\":\"Always\"}", json);
+        var loaded = CommandLog.Load(json);
+        Assert.Equal<Command>([command], loaded.Commands.ToArray());
+        Assert.Equal(json, loaded.Save());
+
+        var never = new SetOnHitPolicyCommand(Ally, OnHitPolicy.Never);
+        Assert.Equal<Command>([never], CommandLog.Load(new CommandLog(7, [never]).Save()).Commands.ToArray());
+    }
+
+    [Theory]
+    [InlineData("\"dir\":\"E\"")]
+    [InlineData("\"decision\":1")]
+    [InlineData("\"option\":0")]
+    [InlineData("\"ability\":\"a.x\"")]
+    public void Another_commands_fields_on_setOnHitPolicy_are_refused(string field)
+    {
+        // The line itself loads without the field.
+        CommandLog.Load(Log("{\"type\":\"setOnHitPolicy\",\"unit\":1,\"mode\":\"Always\"}"));
+
+        Assert.Throws<SnapshotFormatException>(
+            () => CommandLog.Load(Log("{\"type\":\"setOnHitPolicy\",\"unit\":1,\"mode\":\"Always\"," + field + "}")));
+    }
+
+    [Fact]
+    public void A_mode_on_a_move_is_still_refused() =>
+        Assert.Throws<SnapshotFormatException>(
+            () => CommandLog.Load(Log("{\"type\":\"move\",\"unit\":1,\"dir\":\"E\",\"mode\":\"Always\"}")));
+
+    // The mode is read per type: "AskMe" is a ReactionMode name, not an OnHitPolicy one.
+    [Theory]
+    [InlineData("Sometimes")]
+    [InlineData("IfKills")]
+    [InlineData("AskMe")]
+    public void A_bad_onHit_policy_is_refused(string name) =>
+        Assert.Throws<SnapshotFormatException>(
+            () => CommandLog.Load(Log("{\"type\":\"setOnHitPolicy\",\"unit\":1,\"mode\":\"" + name + "\"}")));
+
+    [Fact]
+    public void Saving_an_undefined_onHit_policy_throws() =>
+        Assert.Throws<InvalidOperationException>(
+            () => new CommandLog(7, [new SetOnHitPolicyCommand(Hero, (OnHitPolicy)7)]).Save());
 
     [Fact]
     public void An_undefined_mode_refuses_to_save() =>
