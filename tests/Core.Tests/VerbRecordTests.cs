@@ -31,7 +31,7 @@ public class VerbRecordTests
     // One verb that passes every load rule, so each refusal case changes exactly one thing.
     private const string Fixture =
         """
-        {"verbs": [{"id": "verb.test", "kind": "position", "wave": "M1", "oncePer": "round", "trigger": "onHit", "modes": ["melee", "thrown"], "previewHint": "landingSquare", "effectKinds": ["forcedMove"], "verbSourcedMove": true, "optional": true}]}
+        {"verbs": [{"id": "verb.test", "kind": "position", "wave": "M1", "oncePer": "round", "trigger": "onHit", "modes": ["melee", "thrown"], "previewHint": "landingSquare", "effectKinds": ["forcedMove"], "verbSourcedMove": true, "optional": true, "hook": "hook.verb.push"}]}
         """;
 
     private const string FixtureStrings =
@@ -86,19 +86,20 @@ public class VerbRecordTests
         Assert.False(v.IsReaction);
         Assert.Null(v.Policy);
         Assert.False(v.Optional);
+        Assert.Null(v.Hook);
     }
 
     [Theory]
     [InlineData("verb.push", VerbKind.Position, OncePer.Round, VerbTrigger.OnHit, "melee,thrown,launcher", false, false, true, VerbPreviewHint.LandingSquare, "", "forcedMove", "", true, true, true)]
-    [InlineData("verb.topple", VerbKind.Position, OncePer.Round, VerbTrigger.OnHit, "melee,thrown,launcher", false, false, false, VerbPreviewHint.None, "cond.prone", "", "", true, true, true)]
-    [InlineData("verb.cleave", VerbKind.ReachOut, OncePer.Turn, VerbTrigger.OnHit, "melee", false, false, false, VerbPreviewHint.SecondTarget, "", "", "", true, true, true)]
-    [InlineData("verb.skewer", VerbKind.ReachOut, OncePer.Turn, VerbTrigger.OnHit, "melee,thrown,launcher", false, false, false, VerbPreviewHint.SecondTarget, "", "", "", false, false, false)]
-    [InlineData("verb.nick", VerbKind.Tempo, OncePer.Turn, VerbTrigger.OffHandAttack, "melee,thrown", false, false, false, VerbPreviewHint.None, "", "", "", false, true, false)]
+    [InlineData("verb.topple", VerbKind.Position, OncePer.Round, VerbTrigger.OnHit, "melee,thrown,launcher", false, false, false, VerbPreviewHint.None, "cond.prone", "condition", "", true, true, true)]
+    [InlineData("verb.cleave", VerbKind.ReachOut, OncePer.Turn, VerbTrigger.OnHit, "melee", false, false, false, VerbPreviewHint.SecondTarget, "", "secondTarget", "", true, true, true)]
+    [InlineData("verb.skewer", VerbKind.ReachOut, OncePer.Turn, VerbTrigger.OnHit, "melee,thrown,launcher", false, false, false, VerbPreviewHint.SecondTarget, "", "secondTarget", "", false, false, false)]
+    [InlineData("verb.nick", VerbKind.Tempo, OncePer.Turn, VerbTrigger.OffHandAttack, "melee,thrown", false, false, false, VerbPreviewHint.None, "", "extraAttack", "", false, true, false)]
     [InlineData("verb.lunge", VerbKind.Tempo, OncePer.Turn, VerbTrigger.OnAttack, "melee,thrown,launcher", true, false, false, VerbPreviewHint.QualifyingSquares, "", "advantage", "", false, false, false)]
-    [InlineData("verb.aim", VerbKind.Tempo, OncePer.Turn, VerbTrigger.OnAttack, "melee,thrown,launcher", true, false, false, VerbPreviewHint.PlantedBadge, "", "", "", false, false, false)]
+    [InlineData("verb.aim", VerbKind.Tempo, OncePer.Turn, VerbTrigger.OnAttack, "melee,thrown,launcher", true, false, false, VerbPreviewHint.PlantedBadge, "", "advantage", "", false, false, false)]
     [InlineData("verb.parry", VerbKind.Guard, OncePer.None, VerbTrigger.EnemyMeleeRoll, "melee,thrown,launcher", false, false, false, VerbPreviewHint.WardAc, "", "reaction", "ifItChangesOutcome", false, false, false)]
     [InlineData("verb.receive", VerbKind.Guard, OncePer.None, VerbTrigger.EnemyEntersZone, "melee,thrown,launcher", false, false, false, VerbPreviewHint.ZoneRing, "", "reaction", "always", false, false, false)]
-    [InlineData("verb.graze", VerbKind.Penetrate, OncePer.Turn, VerbTrigger.OnMiss, "melee,thrown,launcher", false, true, false, VerbPreviewHint.None, "", "", "", false, true, true)]
+    [InlineData("verb.graze", VerbKind.Penetrate, OncePer.Turn, VerbTrigger.OnMiss, "melee,thrown,launcher", false, true, false, VerbPreviewHint.None, "", "missDamage", "", false, true, true)]
     [InlineData("verb.pry", VerbKind.Penetrate, OncePer.None, VerbTrigger.OnAttack, "melee,thrown,launcher", false, false, false, VerbPreviewHint.None, "", "acIgnore", "", false, false, false)]
     public void Each_verb_matches_W_7_1(
         string id,
@@ -141,6 +142,23 @@ public class VerbRecordTests
         Assert.Equal(optional, v.Optional);
         Assert.Equal((srd, adapted), (v.Srd, v.Adapted));
         Assert.Equal(srd ? SrdPrefix + Capitalised(id) : null, v.SrdSource);
+    }
+
+    [Fact]
+    public void Each_built_verb_names_its_hook()
+    {
+        foreach (string id in M1Verbs)
+        {
+            var v = Verb(id);
+            Assert.Equal("hook." + id, v.Hook);
+
+            // The hook's trigger is the record's own.
+            Assert.Equal(v.Trigger, VerbHooks.TriggerOf(v.Hook!));
+        }
+
+        Assert.Equal(M1Verbs.Select(id => "hook." + id).Order(StringComparer.Ordinal).ToArray(), VerbHooks.Known.ToArray());
+        Assert.Null(VerbHooks.TriggerOf("hook.verb.test"));
+        Assert.All(StubVerbs, id => Assert.Null(Verb(id).Hook));
     }
 
     [Theory]
@@ -202,7 +220,10 @@ public class VerbRecordTests
     [InlineData("\"effectKinds\": [\"forcedMove\"]", "\"effectKinds\": [\"stun\"]", "$.verbs[0].effectKinds[0]")]
     [InlineData("\"wave\": \"M1\"", "\"wave\": \"m1\"", "$.verbs[0].wave")]
     [InlineData("\"kind\": \"position\"", "\"kind\": \"Position\"", "$.verbs[0].kind")]
-    [InlineData("\"optional\": true", "\"optional\": true, \"hook\": \"hook.verb.test\"", "$.verbs[0].hook")]
+    [InlineData("\"hook\": \"hook.verb.push\"", "\"hook\": \"hook.verb.test\"", "$.verbs[0].hook")]
+    [InlineData("\"wave\": \"M1\"", "\"wave\": \"M2\"", "$.verbs[0].hook")]
+    [InlineData(", \"hook\": \"hook.verb.push\"", "", "$.verbs[0].hook")]
+    [InlineData("hook.verb.push", "hook.verb.graze", "$.verbs[0].hook")]
     [InlineData("\"optional\": true", "\"optional\": true, \"mastery\": \"push\"", "$.verbs[0].mastery")]
     public void Verb_file_refusals(string from, string to, string field)
     {
@@ -286,6 +307,8 @@ public class VerbRecordTests
             d with { Srd = true },
             d with { SrdSource = "x" },
             d with { Adapted = true },
+            d with { Hook = null },
+            d with { Hook = "hook.verb.receive" },
         ];
 
         byte[] bytes = CanonicalWriter.Serialize(d);

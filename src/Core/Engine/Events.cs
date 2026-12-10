@@ -120,6 +120,22 @@ public sealed record AttackDeclared(
 /// </summary>
 public sealed record ExploitApplied(UnitId Source, int Dice, int DieSides, bool ViaAim) : GameEvent;
 
+/// <summary>The outcome of a weapon verb that fired (W 20.3). 16c-2 appends members.</summary>
+public enum VerbResult
+{
+    /// <summary>The verb's effect landed.</summary>
+    Applied,
+
+    /// <summary>The verb fired but its effect did not land.</summary>
+    Missed,
+}
+
+/// <summary>
+/// <paramref name="Source"/>'s weapon verb <paramref name="Verb"/> fired on <paramref name="Targets"/> with
+/// <paramref name="Result"/> (W 7.5 step 15, W 20.3). It fires no trigger and is never held by a suspended use.
+/// </summary>
+public sealed record VerbFired(string Verb, UnitId Source, ImmutableArray<UnitId> Targets, VerbResult Result) : GameEvent;
+
 /// <summary><paramref name="Target"/>'s save against an ability and its outcome.</summary>
 public sealed record SaveRolled(UnitId Target, CheckResult Result) : GameEvent;
 

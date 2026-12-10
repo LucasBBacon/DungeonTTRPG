@@ -291,7 +291,7 @@ internal static class Resolution
             return (events.ToImmutable(), s);
         }
 
-        s = LandWeapon(rules, s, use, target, plan, result.Crit, events, extra);
+        s = LandWeapon(rules, s, use, target, plan, result, events, extra);
         if (s.Ended is null)
         {
             s = Targets(rules, s, use, frame.Index + 1, events, before, prior);
@@ -794,7 +794,7 @@ internal static class Resolution
             events.Add(new ReactionTaken(target, fired));
         }
 
-        return Struck(rules, after, use, index, plan, setup, roll, events);
+        return Struck(rules, after, use, index, plan, plan.Setup, setup, roll, events);
     }
 
     // M1-16b-2 Task 15 (plan calls 17 and 21; Review Focus 1): the window of a suspended weapon attack closed on
@@ -805,7 +805,7 @@ internal static class Resolution
     private static GameState DecideWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup,
         ImmutableArray<GameEvent>.Builder events) =>
-        Struck(rules, s, use, frame.Index, Replan(rules, s, use, target, frame), setup, frame.Roll, events);
+        Struck(rules, s, use, frame.Index, Replan(rules, s, use, target, frame), frame.Setup, setup, frame.Roll, events);
 
     // The plan of a suspended weapon attack built again on `s` (Continue and ContinueOnHit), pinned to the frame's roll
     // ability; it must use the frame's weapon instance, roll mode and roll ability, or InvalidOperationException.
@@ -827,20 +827,21 @@ internal static class Resolution
         return plan;
     }
 
-    // A weapon attack's outcome (W 7.5 steps 5 to 7): the roll against the setup the window left, AttackRolled, and on a
-    // hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for the
-    // user, its frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up);
-    // otherwise LandWeapon.
+    // A weapon attack's outcome (W 7.5 steps 5 to 7): the roll against the setup the window left, AttackRolled; on a miss
+    // Graze (step 6, Grazed) and the stop; on a hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends
+    // the attack on an OnHit decision for the user, its frame holding no window, the post-window setup and the roll that
+    // hit (ContinueOnHit takes it up); otherwise LandWeapon. `preWindow` is the setup before the reaction window (the
+    // plan's, or the suspended frame's), which Graze's reaction test reads (W 7.6).
     private static GameState Struck(
-        RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup setup, D20Roll roll,
-        ImmutableArray<GameEvent>.Builder events)
+        RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup preWindow, ContestSetup setup,
+        D20Roll roll, ImmutableArray<GameEvent>.Builder events)
     {
         var target = use.Locked[index];
         var result = Contests.ResolveAttack(setup, roll);
         events.Add(new AttackRolled(use.User, target, result));
         if (!result.Hit)
         {
-            return s;
+            return Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
         }
 
         if (NextOnHit(rules, s, use.User, after: null) is { } candidate)
@@ -851,7 +852,7 @@ internal static class Resolution
             return Suspend(s, frame, events, DecisionKind.OnHit, use.User);
         }
 
-        return LandWeapon(rules, s, use, target, plan, result.Crit, events);
+        return LandWeapon(rules, s, use, target, plan, result, events);
     }
 
     /// <summary>
@@ -860,10 +861,12 @@ internal static class Resolution
     /// attacker's unit is rebuilt), before the damage is rolled; then <see cref="Land"/> with the plan's parts (the damage,
     /// the record's forced movement and its effects); then <see cref="ExploitApplied"/> when the hit took Exploit and the run
     /// has not ended, even if the target died. <paramref name="extraEffects"/>, when given (a taken step-7 <c>onHit</c>
-    /// ability's, M1-16b-2 Task 17), land after the record's effects with the same damage event (W 7.5 step 11).
+    /// ability's, M1-16b-2 Task 17), land after the record's effects with the same damage event (W 7.5 step 11). Between
+    /// the landing and <see cref="ExploitApplied"/>, Skewer (step 12, <see cref="Skewered"/>) on <paramref name="result"/>,
+    /// the roll that hit; its crit is <paramref name="result"/>'s.
     /// </summary>
     private static GameState LandWeapon(
-        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, bool crit,
+        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
         ImmutableArray<GameEvent>.Builder events, ImmutableArray<AbilityEffect> extraEffects = default)
     {
         if (plan.ExploitDice > 0)
@@ -871,7 +874,9 @@ internal static class Resolution
             s = MarkUsed(s, use.User, TurnKeys.Exploit);
         }
 
-        s = Land(rules, s, use, target, crit, events, plan.Parts, extraEffects);
+        int mark = events.Count;
+        s = Land(rules, s, use, target, result.Crit, events, plan.Parts, extraEffects);
+        s = Skewered(rules, s, use.User, target, plan, result, events, mark);
         if (plan.ExploitDice > 0 && s.Ended is null)
         {
             events.Add(new ExploitApplied(use.User, plan.ExploitDice, plan.Source.Die.Sides, false));
@@ -880,8 +885,123 @@ internal static class Resolution
         return s;
     }
 
+    // W 7.5 step 12 (M1-16c-1 Task 6; W 7.6 "Skewer's line"; owner answer 4): Skewer after the primary's landing. The
+    // anchor is the target's square after step 10, or, when it fell, the At of its UnitDied among the events from `mark`
+    // on; with neither there is no step 12. It runs when the run goes on, the user is present, the plan's verb is
+    // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (Skewer.SecondOf). The key is then
+    // spent, hit or miss (lead's call). The second unit is hit when the same roll is a natural 20 or its total meets the
+    // unit's AC now (no new d20; lead's call: no AttackDeclared, no AttackRolled, no window, no verb, no effects); a hit
+    // rolls the weapon dice only, never a crit, through Harm. VerbFired (Applied or Missed) follows unless the run ended.
+    private static GameState Skewered(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, AttackResult result,
+        ImmutableArray<GameEvent>.Builder events, int mark)
+    {
+        if (s.Ended is not null || s.FindUnit(user) is null || plan.Verb is not { } verb
+            || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Skewer)
+            || AnchorOf(s, target, events, mark) is not { } anchor || Skewer.SecondOf(rules, s, user, anchor) is not { } second)
+        {
+            return s;
+        }
+
+        s = MarkUsed(s, user, TurnKeys.Skewer);
+        var setup = Contests.PrepareAttack(rules, s, user, second, plan.Spec, plan.Strained || plan.RangedInMelee);
+        bool hit = result.Roll.Kept == 20 || result.Total >= setup.Target;
+        if (hit)
+        {
+            var die = plan.Source.Die;
+            var (damage, rolled) = Damage.Roll(s, [new DamagePart(plan.Source.Type, die.Count, die.Sides, 0)], crit: false);
+            events.Add(new DamageRolled(second, damage));
+            var (harm, next) = Harm.Deal(rules, rolled, second, damage);
+            events.AddRange(harm.Events);
+            s = next;
+        }
+
+        if (s.Ended is null)
+        {
+            events.Add(new VerbFired(TurnKeys.Skewer, user, [second], hit ? VerbResult.Applied : VerbResult.Missed));
+        }
+
+        return s;
+    }
+
+    // Skewer's anchor (owner answer 4): the target's square if it still stands, else the square it died on (its UnitDied
+    // among the events from `mark` on), else null.
+    private static GridPos? AnchorOf(GameState s, UnitId target, ImmutableArray<GameEvent>.Builder events, int mark)
+    {
+        if (s.FindUnit(target) is { } unit)
+        {
+            return unit.Pos;
+        }
+
+        for (int i = mark; i < events.Count; i++)
+        {
+            if (events[i] is UnitDied died && died.Unit == target)
+            {
+                return died.At;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Graze's flat (W 7.1; W 7.5 step 6; M1-16c-1) when it can fire on a miss of <paramref name="plan"/>'s attack by
+    /// <paramref name="user"/> on <paramref name="target"/> on the <paramref name="paid"/> state, else null. It can when
+    /// the plan's verb is <see cref="MonsterWeapons.GrazeVerb"/> (on: W 7.2 rule 5), the roll ability is Strength (its
+    /// <c>strengthOnly</c>), the user's Strength with its conditions is above 0 (the flat), the target is present and not
+    /// a minion, and Graze is not yet used this turn (<see cref="TurnKeys.Graze"/>). The reaction test (W 7.6) is the
+    /// caller's: the preview models no window. The preview and resolution both read it.
+    /// </summary>
+    internal static int? GrazeFlat(RulesContext rules, GameState paid, AttackPlan plan, UnitId user, UnitId target)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(paid);
+        ArgumentNullException.ThrowIfNull(plan);
+        if (plan.Verb is not { } verb || !string.Equals(verb.Id, MonsterWeapons.GrazeVerb, StringComparison.Ordinal)
+            || (verb.StrengthOnly && plan.Spec.Ability != Ability.Strength))
+        {
+            return null;
+        }
+
+        int strength = checked((int)Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
+        if (strength <= 0 || paid.FindUnit(target) is not { } unit || unit.Rank == UnitRank.Minion
+            || WeaponAttack.Spent(paid, user, TurnKeys.Graze))
+        {
+            return null;
+        }
+
+        return strength;
+    }
+
+    // W 7.5 step 6 (M1-16c-1): Graze on a miss. It fires when GrazeFlat allows it and the miss is not denied: the roll
+    // would have hit `preWindow`, the setup before the reaction window (W 7.6; a natural 1 never hits, so it never denies).
+    // Then: the key, the flat part of the weapon's type rolled (no crit) and dealt through Harm, and VerbFired unless the
+    // run ended. The miss stops either way.
+    private static GameState Grazed(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, ContestSetup preWindow, D20Roll roll,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        if (GrazeFlat(rules, s, plan, user, target) is not { } flat || Contests.ResolveAttack(preWindow, roll).Hit)
+        {
+            return s;
+        }
+
+        s = MarkUsed(s, user, TurnKeys.Graze);
+        var (damage, rolled) = Damage.Roll(s, [new DamagePart(plan.Source.Type, 0, 0, flat)], crit: false);
+        events.Add(new DamageRolled(target, damage));
+        var (harm, next) = Harm.Deal(rules, rolled, target, damage);
+        events.AddRange(harm.Events);
+        s = next;
+        if (s.Ended is null)
+        {
+            events.Add(new VerbFired(MonsterWeapons.GrazeVerb, user, [target], VerbResult.Applied));
+        }
+
+        return s;
+    }
+
     // WA-51: the unit's last-used entry for key set to the current turn id, the entries kept key-sorted, each key once.
-    private static GameState MarkUsed(GameState s, UnitId user, string key)
+    internal static GameState MarkUsed(GameState s, UnitId user, string key)
     {
         var unit = s.FindUnit(user)!;
         var used = new TurnKeyUse(key, s.TurnId);

@@ -123,8 +123,14 @@ public static class TurnKeys
     /// <summary>The Exploit gate (W 20.3).</summary>
     public const string Exploit = "exploit";
 
-    /// <summary>Every key.</summary>
-    public static ImmutableArray<string> All { get; } = [Exploit];
+    /// <summary>The Graze verb's once-per-turn key (W 20.3; W 7.2 rule 10).</summary>
+    public const string Graze = "verb.graze";
+
+    /// <summary>The Skewer verb's once-per-turn key (W 20.3; W 7.2 rule 10).</summary>
+    public const string Skewer = "verb.skewer";
+
+    /// <summary>Every key, ordinal-sorted.</summary>
+    public static ImmutableArray<string> All { get; } = [Exploit, Graze, Skewer];
 }
 
 public readonly record struct DecisionId(int Value);

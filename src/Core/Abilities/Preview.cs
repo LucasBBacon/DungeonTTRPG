@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using System.Numerics;
+using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
@@ -11,6 +12,7 @@ namespace Dungeon.Core.AbilityModel;
 
 using CoreConditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
+using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>What decides whether a previewed target takes the ability's damage.</summary>
 public enum ContestKind
@@ -53,6 +55,9 @@ public sealed record TargetPreview(
 /// (RM:963-966): <see cref="Weapons.StrainedReason"/> when Strained, then <see cref="Weapons.UntrainedReason"/> when the
 /// unit is untrained in the weapon. An improvised blow is untrained by rule, so it never warns, except the haft strike, a
 /// trained blow of the pike (ruling 3, WA-23), which warns when the unit is untrained in the pike's family.
+/// <paramref name="Verb"/> is the id of the weapon's verb when it is on (<c>AttackPlan.Verb</c>, W 7.2 rule 5), else null.
+/// <paramref name="Verbs"/> are the lines of the verbs that can fire on this attack, in pipeline-step order (M1-16c-1):
+/// empty when none.
 /// </summary>
 public sealed record WeaponAttackPreview(
     AttackKind Kind,
@@ -62,7 +67,19 @@ public sealed record WeaponAttackPreview(
     bool Strained,
     bool Trained,
     bool RangedInMelee,
-    ImmutableArray<string> Warnings);
+    ImmutableArray<string> Warnings,
+    string? Verb = null,
+    ImmutableArray<VerbPreview> Verbs = default);
+
+/// <summary>
+/// One verb's preview line on a weapon attack (M1-16c-1): the <paramref name="Verb"/> id, its <paramref name="Second"/>
+/// target (a Skewer or Cleave second target; null for Graze), the exact <paramref name="Chance"/> that it fires, the
+/// <paramref name="Parts"/> it deals, and its <paramref name="ExpectedDamage"/>: the chance times the exact mean of
+/// <see cref="DamageOutcome.Total"/> before the HP floors. Graze's chance is P(miss) on the attack's setup: the preview
+/// models no reaction window, so every miss qualifies.
+/// </summary>
+public sealed record VerbPreview(
+    string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage);
 
 /// <summary>
 /// A use previewed (AB 8.3): <see cref="AbilityUse.CheckTarget"/>'s code, and when it is
@@ -199,13 +216,63 @@ public static partial class AbilityUse
                 warnings.Add(Weapons.UntrainedReason);
             }
 
+            // M1-16c-1: Graze's line, P(miss) on the plan's setup (the preview models no window, so every miss qualifies).
+            var verbs = ImmutableArray.CreateBuilder<VerbPreview>();
+            if (Resolution.GrazeFlat(rules, paid, plan, user, unit) is { } flat)
+            {
+                ImmutableArray<DamagePart> grazeParts = [new DamagePart(source.Type, 0, 0, flat)];
+                long misses = checked(faces - normal - crits);
+                verbs.Add(new VerbPreview(
+                    MonsterWeapons.GrazeVerb, null, Ratio(misses, faces), grazeParts,
+                    Expected(rules, paid, unit, grazeParts, misses, crits: 0, faces)));
+            }
+
+            if (SkewerLine(rules, paid, user, unit, plan) is { } skewer)
+            {
+                verbs.Add(skewer);
+            }
+
             var attack = new WeaponAttackPreview(
                 source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
-                plan.RangedInMelee, warnings.ToImmutable());
+                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable());
             targets.Add(new TargetPreview(unit, kind, plan.Setup, Ratio(normal + crits, faces), plan.Parts, damage, attack));
         }
 
         return targets.ToImmutable();
+    }
+
+    // M1-16c-1: Skewer's line (W 7.5 step 12; W 7.6), or null. It shows when the plan's verb is verb.skewer, the key is
+    // unspent on the paid state and the line from the user through the target's current square (the anchor: no M1
+    // attack moves the primary before step 12) reaches a unit U (Skewer.SecondOf, the helper resolution reads). Its
+    // chance counts the d20 faces (or face pairs) on which the primary is hit and the same roll hits U: a natural 20 or
+    // a total meeting U's AC (Resolution.Skewered). It deals the weapon's dice only, never a crit. Lead's call: the
+    // preview models no run end, so a hit that would end the run still shows the line.
+    private static VerbPreview? SkewerLine(RulesContext rules, GameState paid, UnitId user, UnitId unit, AttackPlan plan)
+    {
+        if (plan.Verb is not { } verb || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal)
+            || WeaponAttack.Spent(paid, user, TurnKeys.Skewer) || paid.FindUnit(unit) is not { } target
+            || Skewer.SecondOf(rules, paid, user, target.Pos) is not { } second)
+        {
+            return null;
+        }
+
+        long secondAc = Effects.Number(rules, paid, second, "armourClass");
+        long both = 0;
+        long faces = 0;
+        ForEachFace(plan.Setup, roll =>
+        {
+            faces++;
+            var result = Contests.ResolveAttack(plan.Setup, roll);
+            if (result.Hit && (result.Roll.Kept == 20 || result.Total >= secondAc))
+            {
+                both++;
+            }
+        });
+
+        var die = plan.Source.Die;
+        ImmutableArray<DamagePart> parts = [new DamagePart(plan.Source.Type, die.Count, die.Sides, 0)];
+        return new VerbPreview(
+            TurnKeys.Skewer, second, Ratio(both, faces), parts, Expected(rules, paid, second, parts, both, crits: 0, faces));
     }
 
     // (normal · E[normal] + crits · E[crit]) / faces, exact.

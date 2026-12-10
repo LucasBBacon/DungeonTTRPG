@@ -27,16 +27,23 @@ public enum VerbKind
     Penetrate,
 }
 
-/// <summary>How often a verb may fire. Lunge's <see cref="Turn"/> reads "each target once per turn" (W 7.6).</summary>
+/// <summary>
+/// How often a verb may fire. Aim's and Lunge's limits come from W 7.6's movement facts, not from this field.
+/// </summary>
 public enum OncePer
 {
     /// <summary>No limit of its own.</summary>
     None,
 
-    /// <summary>Once per turn.</summary>
+    /// <summary>
+    /// Once per turn: the wielder's <c>verb.&lt;id&gt;</c> key in <c>Unit.LastUsed</c>, compared with <c>TurnId</c> (Cleave,
+    /// Skewer, Graze). Nick's limit is the off-hand key (16c-2).
+    /// </summary>
     Turn,
 
-    /// <summary>Once per round (Topple, per target: W 7.2 rule 2).</summary>
+    /// <summary>
+    /// Once per round, as per-target round state: Topple's attempt (W 7.2 rule 2), and for Push the verb-moved mark (16c-2).
+    /// </summary>
     Round,
 }
 
@@ -101,8 +108,8 @@ public enum VerbPreviewHint
 }
 
 /// <summary>
-/// The effect kinds W 20.1 names "for example". The code enum is closed: a new member is a rules-version change (owner
-/// question (c) asks whether to add kinds such as <c>condition</c>, <c>secondTarget</c> and <c>extraAttack</c>).
+/// The effect kinds: the closed list of W 20.1, extended by open questions ruling 3. A new member is a rules-version
+/// change.
 /// </summary>
 public enum EffectKind
 {
@@ -135,6 +142,18 @@ public enum EffectKind
 
     /// <summary>Carries a rider.</summary>
     Rider,
+
+    /// <summary>Imposes a condition (Topple).</summary>
+    Condition,
+
+    /// <summary>Reaches a second target (Cleave, Skewer).</summary>
+    SecondTarget,
+
+    /// <summary>Grants an extra attack (Nick).</summary>
+    ExtraAttack,
+
+    /// <summary>Deals damage on a miss (Graze).</summary>
+    MissDamage,
 }
 
 /// <summary>Which targets a reaction verb's policy fires against.</summary>
@@ -165,7 +184,8 @@ public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : IC
 /// are the strings <c>&lt;id&gt;.name</c> and <c>&lt;id&gt;.text</c>, not record fields. <see cref="ConditionsUsed"/> is not
 /// resolved at load (<c>content.W211.VerbWave</c> checks it). <see cref="Trigger"/>, <see cref="Modes"/>,
 /// <see cref="PreviewHint"/>, <see cref="Policy"/>, <see cref="OwnTurnOnly"/>, <see cref="Optional"/> and
-/// <see cref="EffectKinds"/> are provisional until 16c and 16d.
+/// <see cref="EffectKinds"/> are provisional until 16c and 16d. <see cref="Hook"/> is the W 20.1 hook id, null for a verb of
+/// a later wave; <see cref="Trigger"/> is checked against it (<c>VerbHooks</c>).
 /// </summary>
 public sealed record VerbDefinition(
     string File,
@@ -186,12 +206,13 @@ public sealed record VerbDefinition(
     bool Optional,
     bool Srd,
     string? SrdSource,
-    bool Adapted) : ContentRecord(File, Id)
+    bool Adapted,
+    string? Hook) : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(18);
+        w.BeginRecord(19);
         w.String(0, Id);
         w.Enum(1, Kind);
         w.Enum(2, Wave);
@@ -210,6 +231,7 @@ public sealed record VerbDefinition(
         w.Bool(15, Srd);
         w.OptionalString(16, SrdSource);
         w.Bool(17, Adapted);
+        w.OptionalString(18, Hook);
         w.EndRecord();
     }
 }
@@ -221,7 +243,9 @@ public sealed record VerbDefinition(
 /// <c>policy</c> without <c>isReaction</c> or the reverse; a reaction trigger (<c>enemyMeleeRoll</c>,
 /// <c>enemyEntersZone</c>) without <c>isReaction</c> or the reverse; <c>modes</c> empty or repeated; <c>optional</c> on a
 /// trigger other than <c>onHit</c>; <c>verbSourcedMove</c> without <c>forcedMove</c> in <c>effectKinds</c>; unknown keys
-/// (strict JSON, so <c>hook</c> and <c>mastery</c> are refused). <see cref="Resolve"/> refuses a verb without its
+/// (strict JSON, so <c>mastery</c> is refused). Refused at <c>$.verbs[i].hook</c>: a hook on a verb whose wave is after
+/// the build wave; no hook on a built-wave verb; a hook id not in <c>VerbHooks.Known</c>; a hook whose trigger is not the
+/// record's <c>trigger</c>. <see cref="Resolve"/> refuses a verb without its
 /// <c>&lt;id&gt;.name</c> (field <c>name</c>) or <c>&lt;id&gt;.text</c> (field <c>line</c>) string in <c>strings/en.json</c>.
 /// </summary>
 public sealed class VerbsKind : ContentKind
@@ -332,6 +356,8 @@ public sealed class VerbsKind : ContentKind
                 file.Name, Member(at, "verbSourcedMove"), "a verb-sourced move needs forcedMove in effectKinds.");
         }
 
+        string? hook = Hook(file, Member(at, "hook"), v.Hook, wave, trigger);
+
         return new VerbDefinition(
             file.Name,
             id,
@@ -351,7 +377,36 @@ public sealed class VerbsKind : ContentKind
             optional,
             v.Srd ?? false,
             OptionalRuleString(file, Member(at, "srdSource"), v.SrdSource),
-            v.Adapted ?? false);
+            v.Adapted ?? false,
+            hook);
+    }
+
+    // Checked last, so every other refusal keeps its own field.
+    private static string? Hook(ContentFile file, string field, string? raw, Wave wave, VerbTrigger trigger)
+    {
+        string? hook = OptionalRuleString(file, field, raw);
+        if (Waves.IsInert(wave))
+        {
+            return hook is null
+                ? null
+                : throw new ContentLoadException(
+                    file.Name, field, $"a verb of wave {wave} has no hook; only a verb of the build wave {Waves.Build} gives one.");
+        }
+
+        if (hook is null)
+        {
+            throw new ContentLoadException(file.Name, field, $"a verb of the build wave {Waves.Build} gives its hook.");
+        }
+
+        var hookTrigger = VerbHooks.TriggerOf(hook)
+            ?? throw new ContentLoadException(file.Name, field, $"unknown hook \"{hook}\".");
+        if (hookTrigger != trigger)
+        {
+            throw new ContentLoadException(
+                file.Name, field, $"the hook \"{hook}\" runs on {Lower(hookTrigger)}, not the verb's trigger {Lower(trigger)}.");
+        }
+
+        return hook;
     }
 
     // At least one delivery, none repeated.
@@ -448,6 +503,7 @@ public sealed class VerbsKind : ContentKind
         [JsonPropertyName("srd")] public bool? Srd { get; set; }
         [JsonPropertyName("srdSource")] public string? SrdSource { get; set; }
         [JsonPropertyName("adapted")] public bool? Adapted { get; set; }
+        [JsonPropertyName("hook")] public string? Hook { get; set; }
     }
 
     private sealed class PolicyDto

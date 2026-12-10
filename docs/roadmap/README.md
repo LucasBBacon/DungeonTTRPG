@@ -1198,6 +1198,66 @@ record of an Attack-action attack), M1-16d (`Resolution.Opportunity` through `We
 rule 6 for Hew; plan call 18; the paid-before-damage order), M1-22 (the natural attack's type and reach source; throw,
 Loading and the haft strike on profiles; the monster at-will cost; the profile seam), M1-23 (a foe's step-7 choice).
 
+### M1-16c-1 notes for owners
+
+M1-16c-1 ([plan](../superpowers/plans/2026-12-09-m1-16c-1-verb-groundwork.md)) is the verb groundwork: verb data, the
+query that tells whether a weapon attack's verb is on, Graze (W 7.5 step 6) and Skewer (step 12). It has a rules bump
+(13 → 14) and no save change (save version stays 16). Owner answers, 2026-12-09:
+1. M1-16c ships as two PRs. 16c-1 is this one. 16c-2 carries all new saved state under one save bump.
+2. Off-hand and Nick: only an Attack-action attack with the main-hand light weapon unlocks them (16c-2).
+3. Cleave's second target is picked automatically in M1 (16c-2).
+4. **Cleave and Skewer fire on a kill.** The anchor is the square where the first target fell, or the target's square
+   after step 10 if it still stands.
+5. The opener counts as an own turn, and nothing is carried from it (16c-2).
+
+Plan calls (lead's calls, one line each; the plan has the detail):
+1. `VerbHooks` is a closed table of the hook ids. A verb record's `hook` must be in it, and its trigger must match the
+   verb's.
+2. `oncePer` has three readings. `none` has no limit of its own. `turn` is the wielder's `verb.<id>` key against
+   `GameState.TurnId` (Graze, Skewer, and later Cleave). `round` is per-target round state, read in 16c-2 (Topple, and
+   Push's verb-moved mark).
+3. A verb's once-per-turn key is the string `verb.<id>` in `Unit.LastUsed` (`verb.graze`, `verb.skewer`). A key is
+   written only when the verb fires, so a verb that did not fire spends nothing.
+4. `VerbResult` has two members for now (`Applied` and `Missed`); 16c-2 adds the rest.
+5. `AttackPlan.Verb` reports any non-off verb, whatever its trigger. The preview and resolution both read that field,
+   so they cannot disagree on whether a verb is on.
+6. Graze's `VerbFired` comes at the end of step 6, after its damage events. W 7.5 step 6 stops before step 15 is
+   reached, so this is a call.
+7. Skewer spends its key on reaching an eligible unit, hit or miss.
+8. A Hidden unit, or a unit not in `Combat.Order`, stops Skewer's line, and no key is spent. A Hidden unit counts as
+   unseen, so the line leaks no knowledge. The declined alternative was to hit it, as W 7.6's square-sight test
+   literally allows, and end its Hidden.
+9. Skewer raises no `AttackDeclared` or `AttackRolled` for the second unit. It reuses the primary's roll against the
+   second unit's AC (a natural 20 hits, without a crit), and `VerbFired.Result` carries the hit or miss. The second
+   unit also gets no reaction window (no ward, Parry or Interpose), no step 7, no verb and no effects. This is the real
+   departure from the spec: W 7.5 step 12's "a secondary attack re-enters the pipeline at step 2" is read as applying to
+   Cleave only, since Skewer reuses the step-4 roll (`Resolution.Skewered`).
+10. The preview does not model a run end. A Graze or Skewer line shows its damage as if the run goes on.
+11. Pry does nothing until M1-17.
+
+From the spec, not a lead's call: Graze deals the Strength modifier only when it is positive (W 7.1). For a monster that
+is its own Strength (W 15.2).
+
+What players see:
+- A greatsword miss can still deal Strength damage.
+- A spear, thrown spear or light crossbow hit also damages the foe behind the target if the same roll meets or beats that
+  foe's AC (a natural 20 always hits), even when the first target dies.
+
+Correction: M1-13a and M1-13b called Topple "the first real Prone source". `act.shove_prone` already applies Prone, so
+Topple will be the first **verb** Prone source (M1-16c-2).
+
+Versions and evidence:
+- Rules version 14, bumped once (Task 1). The save version stays 16, and the digest field counts stay `StateRecord` 25,
+  `UnitRecord` 19, `BudgetRecord` 12 and `FrameRecord` 24.
+- `Unit.LastUsed` keys are `TurnKeys.All`: `exploit`, `verb.graze` and `verb.skewer`.
+- Box 3 for Graze and Skewer is in `WeaponPreviewTests`.
+
+Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md): M1-16c-2 (test 18's Skewer-after-push
+half), M1-16d (Graze, Skewer and Exploit on opportunity attacks; `VerbOf`'s reaction input; whether Skewer's second unit gets a
+reaction window is decided with M1-16d's reactions, and 16c-1 gives it none), M1-17 (Pry against the shield
+bonus and Interpose), M1-22 (verbs on `natural.*` and profile attacks), M1-35 (the boss-group guard in
+`Skewer.SecondaryEligible`), M2 (room terrain and riders for Skewer).
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.
@@ -1237,4 +1297,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16c (verbs and dual wielding), once M1-16b-2 is merged.
+**Next step to start:** M1-16c-2 (the rest of the verbs and dual wielding), once M1-16c-1 is merged.
