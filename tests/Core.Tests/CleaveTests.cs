@@ -45,7 +45,7 @@ public class CleaveTests
 
     private static readonly RulesContext R = RulesWith(
         [
-            MonsterStrike, OnHitFixture, PushOne,
+            MonsterStrike, MonsterShot, OnHitFixture, PushOne,
             AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null),
             AttackRecord with { Id = ActionId, Cost = new AbilityCost(CostKind.Action) },
             AttackRecord with { Id = ExtraId, Damage = [new DamagePart(DamageType.Fire, 1, 4, 1)] },
@@ -576,5 +576,194 @@ public class CleaveTests
         Assert.Equal(0, r.Events.OfType<DamageDealt>().Single(d => d.Target == t).HpAfter);
         Assert.Equal(typeof(RunEnded), Types(r)[^1]);
         Assert.DoesNotContain(r.Events, e => e is VerbFired or ExploitApplied or AbilityResolved);
+    }
+
+    // --- The ask-me window (M1-16c-2 Task 11; W 7.6 :964-967; owner answer 3; Review Focus 2) ---
+
+    // The monster (1) at (1,1) with a greataxe profile (Strength 2), or with `shot` a Dexterity handaxe profile
+    // (Dexterity 3, Keen, so Exploit); the party unit F (2) at (2,1) on 1 HP, exposed, its primary; the run's hero X (3)
+    // at (2,0), exposed, on `xHp`, holding the shield ward on "ask me" when `ward`, its Cleave candidate. In a fight on the
+    // monster's turn.
+    private static RulesContext WardRules(bool shot) =>
+        R.WithMonsterProfiles(
+            [new MonsterAttackProfile(H, shot ? MonsterShot.Id : MonsterStrike.Id, 0, R.FindItem(shot ? Handaxe : Greataxe), false, null)]);
+
+    private static readonly RulesContext AxeRules = WardRules(shot: false);
+    private static readonly RulesContext ShotRules = WardRules(shot: true);
+
+    private static GameState WardScene(ulong seed, bool ward, bool shot = false, int xHp = Fixtures.FullHp)
+    {
+        var monster = Foe(1, 1, 1) with
+        {
+            Stats = Fixtures.EnemyStats with { Level = 4, Abilities = shot ? new Abilities(0, 3, 0, 0, 0, 0) : new Abilities(2, 0, 0, 0, 0, 0) },
+            Abilities = [shot ? MonsterShot.Id : MonsterStrike.Id],
+        };
+        var plain = Hero(3, 2, 0) with { Hp = xHp };
+        var x = ward
+            ? Holding(plain, AbilityFixtures.ShieldWard) with { Reactions = [new ReactionSetting(AbilityFixtures.ShieldWard, ReactionMode.AskMe)] }
+            : plain;
+        var s = GameState.Create(Open, [monster, Hero(2, 2, 1) with { Hp = 1 }, x], seed, hero: X);
+        s = Give(Give(s, F, AbilityFixtures.Exposed), X, AbilityFixtures.Exposed);
+        if (shot)
+        {
+            s = Give(s, H, KeenId);
+        }
+
+        return InFight(s, H, F, X);
+    }
+
+    // The monster's attack on F under `rules` (ShotRules for the handaxe profile).
+    private static StepResult Strike(RulesContext rules, GameState s, bool decline = false) =>
+        Engine.Apply(
+            s,
+            new UseAbilityCommand(H, ReferenceEquals(rules, ShotRules) ? MonsterShot.Id : MonsterStrike.Id, new UnitsTarget([F]), null, DeclineVerb: decline),
+            rules);
+
+    private static StepResult AnswerWard(RulesContext rules, GameState asked, bool take) =>
+        Ok(rules, asked, new AnswerDecisionCommand(asked.Pending!.Id, take ? Resolution.Take : Resolution.Decline));
+
+    // Suspended on X's ward, asked about the Cleave's roll after the primary's kill.
+    private static bool AskedOnX(StepResult r) =>
+        r.Ok && RollOn(r, F) is { Hit: true, Crit: false } && r.State.Pending is { Kind: DecisionKind.Reaction } p && p.Unit == X;
+
+    // SkewerTests' Describe, with VerbFired's targets written out.
+    private static string Describe(GameEvent e) => e switch
+    {
+        DamageRolled d => $"DamageRolled {d.Target} {d.Roll.Crit} "
+            + string.Join("; ", d.Roll.Parts.Select(p => $"{p.Part} [{string.Join(",", p.Faces)}] {p.Raw}")),
+        VerbFired v => $"VerbFired {v.Verb} {v.Source} [{string.Join(",", v.Targets)}] {v.Result}",
+        _ => e.ToString(),
+    };
+
+    [Fact]
+    public void A_warded_Cleave_suspends_and_resumes_as_an_unsuspended_one()
+    {
+        var rules = AxeRules;
+        GameState Make(ulong seed) => WardScene(seed, ward: true);
+        StepResult Resumed(GameState x)
+        {
+            var asked = Strike(rules, x);
+            return AskedOnX(asked) ? AnswerWard(rules, asked.State, take: false) : asked;
+        }
+
+        ulong seed = SeedWhere(Make, Resumed, x => x.Ok && RollOn(x, X) is { Hit: true, Crit: false });
+        var asked = Strike(rules, Make(seed));
+        Assert.True(AskedOnX(asked));
+
+        // The frame: the dead primary stays Locked[Index]; the reactor is the secondary target; the primary took no Exploit.
+        var frame = asked.State.Resolution!;
+        Assert.Null(asked.State.FindUnit(F));
+        Assert.Equal(F, frame.Locked[frame.Index]);
+        Assert.Equal((X, 0), (frame.Secondary, frame.PrimaryExploit));
+        Assert.Equal(Ability.Strength, frame.AttackAbility);
+        Assert.Equal(typeof(DecisionRequested), Types(asked)[^1]);
+        Assert.Single(asked.Events.OfType<AttackDeclared>(), d => d.Role == AttackRole.Cleave && d.Target == X);
+        Assert.Contains(frame.Held, e => e is UnitDied d && d.Unit == F);
+
+        // Lead's call 8: the Cleave counted when it was declared, before the suspension.
+        Assert.Equal(2, asked.State.FindUnit(H)!.Budget.AttacksDeclared);
+
+        // The save round-trips byte for byte, the held UnitDied and the Cleave fields included.
+        string json = Snapshot.Save(asked.State);
+        Assert.Contains("\"secondary\":3,", json);
+        Assert.Contains("\"primaryExploit\":0", json);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+        Assert.Contains(loaded.Resolution!.Held, e => e is UnitDied d && d.Unit == F);
+
+        var answered = AnswerWard(rules, asked.State, take: false);
+        var fromLoaded = AnswerWard(rules, loaded, take: false);
+        Assert.Equal(Snapshot.Save(answered.State), Snapshot.Save(fromLoaded.State));
+        Assert.Equal(answered.Events.Select(Describe), fromLoaded.Events.Select(Describe));
+
+        // P1's definition: the resume, less the window's events, is the unsuspended run (X without the ward).
+        var baseline = Strike(rules, WardScene(seed, ward: false));
+        Assert.True(RollOn(baseline, X) is { Hit: true });
+        Type[] window = [typeof(DecisionRequested), typeof(DecisionResolved), typeof(ReactionTaken)];
+        var resumed = asked.Events.Concat(answered.Events).Where(e => !window.Contains(e.GetType()));
+        Assert.Equal(baseline.Events.Select(Describe), resumed.Select(Describe));
+        Assert.Equal(baseline.State.Units.Select(u => (u.Id, u.Hp)), answered.State.Units.Select(u => (u.Id, u.Hp)));
+        Assert.Equal(baseline.State.FindUnit(H)!.LastUsed.ToArray(), answered.State.FindUnit(H)!.LastUsed.ToArray());
+        AssertVerb(answered, H, X, VerbResult.Applied);
+        Assert.Equal([typeof(VerbFired), typeof(AbilityResolved)], Types(answered)[^2..]);
+
+        // Lead's call 8: counted once across the suspension and the resume.
+        Assert.Equal(2, answered.State.FindUnit(H)!.Budget.AttacksDeclared);
+        Assert.Equal(baseline.State.FindUnit(H)!.Budget, answered.State.FindUnit(H)!.Budget);
+    }
+
+    [Fact]
+    public void A_warded_Cleave_keeps_the_primarys_Exploit()
+    {
+        var rules = ShotRules;
+        GameState Make(ulong seed) => WardScene(seed, ward: true, shot: true);
+        StepResult Resumed(GameState x)
+        {
+            var asked = Strike(rules, x);
+            return AskedOnX(asked) ? AnswerWard(rules, asked.State, take: true) : asked;
+        }
+
+        ulong seed = SeedWhere(Make, Resumed, x => x.Ok && RollOn(x, X) is not null);
+        var s = Make(seed);
+        var plan = WeaponAttack.Plan(rules, s, H, rules.Ability(MonsterShot.Id), AttackMode.Melee, F);
+        Assert.Equal((TurnKeys.Cleave, Ability.Dexterity, 1, 6), (plan.Verb?.Id, plan.Spec.Ability, plan.ExploitDice, plan.Source.Die.Sides));
+
+        var asked = Strike(rules, s);
+        Assert.True(AskedOnX(asked));
+        Assert.DoesNotContain(asked.Events, e => e is ExploitApplied or VerbFired);
+        Assert.Equal((X, 1), (asked.State.Resolution!.Secondary, asked.State.Resolution.PrimaryExploit));
+        string json = Snapshot.Save(asked.State);
+        Assert.Contains("\"primaryExploit\":1", json);
+        Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
+
+        var answered = AnswerWard(rules, asked.State, take: true);
+        Assert.Equal(new ReactionTaken(X, AbilityFixtures.ShieldWard), Assert.Single(answered.Events.OfType<ReactionTaken>()));
+        var tail = answered.Events.TakeLast(3).ToArray();
+        var fired = Assert.IsType<VerbFired>(tail[0]);
+        Assert.Equal((TurnKeys.Cleave, H), (fired.Verb, fired.Source));
+        Assert.Equal(new[] { X }, fired.Targets.ToArray());
+        Assert.Equal(new ExploitApplied(H, 1, 6, false), tail[1]);
+        Assert.Equal(new AbilityResolved(H, MonsterShot.Id), tail[2]);
+        Assert.Single(answered.Events.OfType<ExploitApplied>());
+    }
+
+    [Fact]
+    public void A_resumed_Cleave_that_ends_the_run_raises_nothing_after()
+    {
+        var rules = AxeRules;
+        GameState Make(ulong seed) => WardScene(seed, ward: true, xHp: 1);
+        StepResult Resumed(GameState x)
+        {
+            var asked = Strike(rules, x);
+            return AskedOnX(asked) ? AnswerWard(rules, asked.State, take: false) : asked;
+        }
+
+        ulong seed = SeedWhere(Make, Resumed, x => x.Ok && RollOn(x, X) is { Hit: true } && x.State.Ended is not null);
+        var asked = Strike(rules, Make(seed));
+        Assert.True(AskedOnX(asked));
+        Assert.Null(asked.State.Ended);
+
+        var answered = AnswerWard(rules, asked.State, take: false);
+        Assert.NotNull(answered.State.Ended);
+        Assert.Equal(0, answered.Events.OfType<DamageDealt>().Single(d => d.Target == X).HpAfter);
+        Assert.Equal(typeof(RunEnded), Types(answered)[^1]);
+        Assert.DoesNotContain(answered.Events, e => e is VerbFired or ExploitApplied or AbilityResolved);
+    }
+
+    [Fact]
+    public void A_declined_attack_never_suspends_for_a_Cleave()
+    {
+        var rules = AxeRules;
+        GameState Make(ulong seed) => WardScene(seed, ward: true);
+        var (s, r) = Seeded(Make, x => Strike(rules, x, decline: true), x => x.Ok && RollOn(x, F) is { Hit: true });
+        Assert.Equal(X, WeaponAttack.CleaveCandidate(rules, s, H, rules.Ability(MonsterStrike.Id), F, new GridPos(2, 1)));
+        Assert.True(WeaponAttack.Declinable(rules, s, H, rules.Ability(MonsterStrike.Id), AttackMode.Melee));
+
+        Assert.Null(r.State.FindUnit(F));
+        Assert.Null(r.State.Pending);
+        Assert.Null(r.State.Resolution);
+        Assert.DoesNotContain(r.Events, e => e is DecisionRequested);
+        AssertNoCleave(r, H);
+        Assert.Equal(typeof(AbilityResolved), Types(r)[^1]);
     }
 }
