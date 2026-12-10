@@ -1053,9 +1053,10 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - the verb pipeline steps 9 and 10, and step 12's Cleave (steps 6 and
     12's Skewer are built in 16c-1);
   - the opt-out input for Push, Topple and Cleave (ruling 7);
-  - the provisional verb fields of plan call 4 (trigger, modes, preview
-    hint, policy, `ownTurnOnly`, `optional`, `effectKinds`), reshaped
-    if the 16c answers need it;
+  - the provisional verb fields of plan call 4 (trigger, policy, preview
+    hint, `ownTurnOnly`, `verbSourcedMove`, `optional`; `modes` and
+    `effectKinds` were settled in 16c-1), reshaped if the 16c answers
+    need it;
   - Nick and the attack counter (cross-spec B9); the counter is built in
     M1-16b (M1-16b ruling 5); Nick adds its attack to the open Attack
     action;
@@ -1091,11 +1092,14 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     `The_next_own_turn_grazes_again`, `A_natural_1_grazes`,
     `A_hit_does_not_graze`, `A_minion_takes_no_Graze`,
     `A_ward_that_turns_a_hit_into_a_miss_denies_Graze`,
+    `A_ward_taken_on_a_roll_that_missed_anyway_allows_Graze`,
     `A_suspended_and_resumed_miss_grazes_as_an_unsuspended_one`);
   - test 19 (Skewer's line): `SkewerLineTests` (`Next_square_follows_the_line`
     (8 directions, octants, knight's offsets), `From_offset_origin`,
     `Same_square_throws`, `Secondary_eligible_reads_the_order`) and
-    `SkewerTests` (`A_natural_20_hits_the_second_beyond_its_AC_without_a_crit`,
+    `SkewerTests` (`A_foe_behind_the_target_whose_AC_the_roll_meets_is_skewered`,
+    `A_foe_behind_whose_AC_the_roll_does_not_meet_is_missed_and_the_key_is_spent`,
+    `A_natural_20_hits_the_second_beyond_its_AC_without_a_crit`,
     `A_knights_offset_past_a_wall_corner_stops_the_line`,
     `A_miss_does_not_skewer`, `The_line_stops_without_a_key` (empty,
     wall, edge, ally, Hidden, non-participant));
@@ -1120,6 +1124,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     answer 4's "after step 10".
 - **M1-16d:**
   - per-holder reach and threat (the `Threat.cs:61` comment);
+  - whether Skewer's second unit gets a reaction window (Interpose, wards)
+    is decided with M1-16d's reactions; 16c-1 gives it none;
   - Graze, Skewer and Exploit apply when `Resolution.Opportunity` and
     Receive run through `WeaponAttack` (W 7.2 rule 3). Test rule 10: a
     Graze or Skewer spent on the wielder's own turn fires again on an
@@ -1244,8 +1250,9 @@ Raise, Interpose; roll-mode and crit caps.
 - Carried from M1-15b: a shield's AC counts only while it is in the
   active set (`Inventory.Active`), so the set swap changes AC.
 - Carried from M1-16a and M1-16c-1: Pry against the shield bonus and
-  Interpose, including the AC of Skewer's second unit (W 7.6), with Pry's
-  preview line and box-3 row; the shield bash mode. Armour family `training`, `wave`, `strengthClass` (`heavyPlus`)
+  Interpose, with Pry's preview line and box-3 row. Pry on Skewer's second
+  unit (W 7.6) covers the shield bonus to AC only, since 16c-1 gives that
+  unit no reaction window; the shield bash mode. Armour family `training`, `wave`, `strengthClass` (`heavyPlus`)
   and `verb` (`averb.*`) share the family record; M1-16a's refusal of
   the new family keys on other categories, `WeaponStrengthClass` and the
   `verb.*`-only resolve are weapon-only, so this step gives armour

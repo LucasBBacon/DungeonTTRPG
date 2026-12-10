@@ -1228,7 +1228,10 @@ Plan calls (lead's calls, one line each; the plan has the detail):
    unseen, so the line leaks no knowledge. The declined alternative was to hit it, as W 7.6's square-sight test
    literally allows, and end its Hidden.
 9. Skewer raises no `AttackDeclared` or `AttackRolled` for the second unit. It reuses the primary's roll against the
-   second unit's AC (a natural 20 hits, without a crit), and `VerbFired.Result` carries the hit or miss.
+   second unit's AC (a natural 20 hits, without a crit), and `VerbFired.Result` carries the hit or miss. The second
+   unit also gets no reaction window (no ward, Parry or Interpose), no step 7, no verb and no effects. This is the real
+   departure from the spec: W 7.5 step 12's "a secondary attack re-enters the pipeline at step 2" is read as applying to
+   Cleave only, since Skewer reuses the step-4 roll (`Resolution.Skewered`).
 10. The preview does not model a run end. A Graze or Skewer line shows its damage as if the run goes on.
 11. Pry does nothing until M1-17.
 
@@ -1237,8 +1240,8 @@ is its own Strength (W 15.2).
 
 What players see:
 - A greatsword miss can still deal Strength damage.
-- A spear, thrown spear or light crossbow hit also damages the foe behind the target if the same roll beats that foe's
-  AC, even when the first target dies.
+- A spear, thrown spear or light crossbow hit also damages the foe behind the target if the same roll meets or beats that
+  foe's AC (a natural 20 always hits), even when the first target dies.
 
 Correction: M1-13a and M1-13b called Topple "the first real Prone source". `act.shove_prone` already applies Prone, so
 Topple will be the first **verb** Prone source (M1-16c-2).
@@ -1250,7 +1253,8 @@ Versions and evidence:
 - Box 3 for Graze and Skewer is in `WeaponPreviewTests`.
 
 Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md): M1-16c-2 (test 18's Skewer-after-push
-half), M1-16d (Graze, Skewer and Exploit on opportunity attacks; `VerbOf`'s reaction input), M1-17 (Pry against the shield
+half), M1-16d (Graze, Skewer and Exploit on opportunity attacks; `VerbOf`'s reaction input; whether Skewer's second unit gets a
+reaction window is decided with M1-16d's reactions, and 16c-1 gives it none), M1-17 (Pry against the shield
 bonus and Interpose), M1-22 (verbs on `natural.*` and profile attacks), M1-35 (the boss-group guard in
 `Skewer.SecondaryEligible`), M2 (room terrain and riders for Skewer).
 
