@@ -78,11 +78,12 @@ internal static class Threat
     /// <summary>
     /// Whether <paramref name="holder"/> would make an opportunity attack on <paramref name="mover"/>'s own step from
     /// <paramref name="from"/> to <paramref name="to"/> (W 8; M1-16d-1 lead's call 1): the one predicate
-    /// <see cref="Queries.Provokers"/> and a resumed move frame (<c>Engine.ResolveMoveReaction</c>) share. It holds when the holder is of
-    /// another faction, is not <paramref name="dragged"/> (owner Q1), has HP above 0, has <paramref name="from"/> and not
-    /// <paramref name="to"/> in its zone (<see cref="InZone"/>), the mover is not <see cref="Exempt"/>, and the holder
-    /// holds a legal <see cref="ReactionTrigger.LeaveZone"/> reaction (<see cref="HoldsLegalOpportunity"/>). Each caller
-    /// computes <paramref name="dragged"/> once per step (<see cref="ForcedMovement.Dragged"/> when the step drags). Reads
+    /// <see cref="Queries.Provokers"/>, the engine's walk before each provoker (<c>Engine.Provoke</c>) and a resumed move
+    /// frame (<c>Engine.ResolveMoveReaction</c>) share. It holds when the holder is of another faction, is not
+    /// <paramref name="dragged"/> (owner Q1), has HP above 0, has <paramref name="from"/> and not <paramref name="to"/> in
+    /// its zone (<see cref="InZone"/>), the mover is not <see cref="Exempt"/>, and the holder holds a legal
+    /// <see cref="ReactionTrigger.LeaveZone"/> reaction (<see cref="HoldsLegalOpportunity"/>). Each caller computes
+    /// <paramref name="dragged"/> on the state it passes (<see cref="ForcedMovement.Dragged"/> when the step drags). Reads
     /// no policy and draws nothing.
     /// </summary>
     internal static bool Provokes(RulesContext rules, GameState s, Unit mover, Unit holder, GridPos from, GridPos to, UnitId? dragged)

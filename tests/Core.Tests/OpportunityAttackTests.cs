@@ -630,6 +630,100 @@ public class OpportunityAttackTests
         Assert.False(Used(passed.State, E3));
     }
 
+    // --- The segment end (M1-16d-1 Task 6; W 8 :1034-1046; lead's call 8; Review Focus 4) ---
+    //
+    // Weapon rows: the rules are the weapon fixtures' with the fixture OA. P1 (the party mover, exposed) at (2,1) steps SE
+    // to (3,2); E3 (an enemy on the hero block, Strength 2, table HP 60, the fixture OA) at (1,1) holds the weapon; E4 (an
+    // itemless foe holding the fixture OA) at (2,0) provokes on the same step, after E3.
+
+    private static readonly RulesContext WR = WeaponFixtures.RulesWith([AbilityFixtures.Opportunity()]);
+
+    private static Unit WeaponFoe(int id, int x, int y)
+    {
+        var hero = WeaponFixtures.Hero(id, x, y, str: 2);
+        return WeaponFixtures.Reacting(
+            hero with { Faction = Faction.Enemy, Stats = hero.Stats with { HpTier = HpTier.Table, TableHp = 60 }, Hp = 60 });
+    }
+
+    // P1, the `extra` units, E3 armed with `weapon` and E4, in a fight on P1's turn; P1 (and each `exposed` unit) exposed.
+    private static GameState WeaponScene(ulong seed, string weapon, Unit[] extra, params UnitId[] exposed)
+    {
+        Unit[] units = [U(1, 2, 1), .. extra, WeaponFoe(3, 1, 1), Foe(4, 2, 0)];
+        var s = GameState.Create(Open, units, seed, hero: P1);
+        s = WeaponFixtures.Arm(WR, s, E3, weapon);
+        foreach (var unit in exposed.Prepend(P1))
+        {
+            s = WeaponFixtures.Give(s, unit, Exposed);
+        }
+
+        return WeaponFixtures.InFight(s, [.. units.Select(u => u.Id)]);
+    }
+
+    [Fact]
+    public void A_pushed_mover_provokes_no_later_provoker()
+    {
+        // E3's warhammer pushes P1 along (1,1) -> (2,1), to (3,1): the step's segment ends there, and E4 is not asked.
+        GameState Make(ulong seed) => WeaponScene(seed, "item.weapon.warhammer", []);
+        var move = new MoveCommand(P1, Direction.SE);
+        // The first roll (E3's) a plain hit: the seed is judged on it alone, as before Task 6 E4 rolled too.
+        static bool FirstHits(StepResult x) =>
+            x.Ok && x.Events.OfType<AttackRolled>().First().Result is { Hit: true, Crit: false };
+        var s = Make(WeaponFixtures.SeedWhere(Make, x => Engine.Apply(x, move, WR), FirstHits));
+        Assert.Equal([E3, E4], Queries.Provokers(WR, s, P1, Direction.SE, false).ToArray());
+
+        var r = Engine.Apply(s, move, WR);
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal([E3], Attackers(r));
+        Assert.Single(r.Events.OfType<VerbFired>(), v => v.Verb == Items.VerbIds.Push && v.Result == VerbResult.Applied);
+        Assert.Equal(new UnitMoved(P1, P(2, 1), P(3, 1)), Assert.Single(r.Events.OfType<UnitMoved>()));
+        Assert.Equal(P(3, 1), r.State.FindUnit(P1)!.Pos);
+        Assert.True(Used(r.State, E3));
+        Assert.False(Used(r.State, E4));
+    }
+
+    [Fact]
+    public void An_OA_that_kills_the_dragged_unit_ends_the_step()
+    {
+        // P1 grapples its ally P2 (1 HP, exposed) at (3,1), behind it on E3's line (1,1) -> (2,1), and drags it on the step
+        // SE. E3's spear hits P1 and its Skewer kills P2: the drag has nothing to drag (NothingToDrag), so the step can no
+        // longer be taken. Before Task 6 the walk went on to E4 and Walked reached Step's throw; now the command ends,
+        // accepted, with no step.
+        var drag = new MoveCommand(P1, Direction.SE, Drag: true);
+        GameState Make(ulong seed)
+        {
+            var s = WeaponScene(seed, "item.weapon.spear", [U(2, 3, 1) with { Hp = 1 }], P2);
+            var (_, next, outcome, _) = Conditions.Run(
+                WR, s, new ConditionApplication(Catalogue.Grappled, P2, new EffectSource(P1), ConditionEntry.SkillAction));
+            Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+            return next;
+        }
+
+        // The seed is found on E3's OA alone (before Task 6 the whole step threw).
+        var s = Make(WeaponFixtures.SeedWhere(
+            Make,
+            x =>
+            {
+                var (events, next) = Resolution.Opportunity(WR, x, E3, Oa, P1);
+                return new StepResult(next, events, CommandError.None);
+            },
+            x => x.Events.Contains(new UnitDied(P2, P(3, 1))) && x.State.FindUnit(P1) is not null));
+        Assert.Equal([E3, E4], Queries.Provokers(WR, s, P1, Direction.SE, true).ToArray());
+        var before = s.FindUnit(P1)!.Budget;
+
+        var r = Engine.Apply(s, drag, WR);
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal([E3], Attackers(r));
+        Assert.Single(r.Events.OfType<VerbFired>(), v => v.Verb == TurnKeys.Skewer && v.Result == VerbResult.Applied);
+        Assert.Contains(new UnitDied(P2, P(3, 1)), r.Events);
+        Assert.DoesNotContain(r.Events, e => e is UnitMoved or ForcedMoved);
+        var after = r.State.FindUnit(P1)!;
+        Assert.Equal(P(2, 1), after.Pos);
+        Assert.Equal((before.MovementUsed, before.SquaresMoved), (after.Budget.MovementUsed, after.Budget.SquaresMoved));
+        Assert.False(Used(r.State, E4));
+        Assert.Null(r.State.Pending);
+        Assert.Null(r.State.Ended);
+    }
+
     // --- Preview equals resolution (Review Focus 5) ---
 
     public static TheoryData<string> Steps => new() { "orbit", "diagonal", "ally" };

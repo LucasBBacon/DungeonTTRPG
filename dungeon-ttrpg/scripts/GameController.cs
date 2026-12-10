@@ -90,9 +90,11 @@ public partial class GameController : Node3D
                 break;
             }
 
-            // Out of combat a hero denied movement (Stunned, say) waits the tick out in place (MoveDenied): the rest of
-            // the path no longer starts where the hero stands, so stop here; the next click waits or walks again.
-            if (_state.Pending is not null || _state.FindUnit(DemoLevel.Hero)?.Pos == from)
+            // The step did not land where the path expects: out of combat a hero denied movement (Stunned, say) waits the
+            // tick out in place (MoveDenied); in combat an opportunity attack may displace the hero (a Push) or kill it,
+            // which ends the step's segment. The rest of the path no longer starts where the hero stands, so stop here;
+            // the next click waits or walks again.
+            if (_state.Pending is not null || from is not { } start || _state.FindUnit(DemoLevel.Hero)?.Pos != start.Step(dir))
             {
                 break;
             }

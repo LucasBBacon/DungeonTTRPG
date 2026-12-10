@@ -410,4 +410,112 @@ public class PushTests
         AssertMoved(undeclined, target, new GridPos(1, 0), 1);
         AssertVerb(undeclined, target, VerbResult.Applied);
     }
+
+    // --- Push on an opportunity attack (M1-16d-1 Task 6; W 8 :1034-1046; lead's call 8) ---
+    //
+    // The hero (1, Strength 2, a warhammer, the fixture OA on always) at (0,0); the exposed tough foe (2) at (1,1), on its
+    // turn, steps E to (2,1), leaving the hero's zone. The push runs along the line (0,0) -> (1,1), so it moves the foe to
+    // (2,2). (The line is diagonal so a wall behind the foe leaves an orthogonal step open: a diagonal step past an
+    // orthogonal wall would be a corner cut.)
+
+    private static readonly RulesContext OaR = RulesWith([AbilityFixtures.Opportunity()]);
+
+    /// <summary>A wall at (2,2), behind the foe on the push's line.</summary>
+    private static readonly GridMap WalledDiagonal = GridMap.Parse(
+        "..........",
+        "..........",
+        "..#.......");
+
+    private static readonly GridPos OaStart = new(1, 1);
+    private static readonly GridPos OaTo = new(2, 1);
+    private static readonly GridPos OaPushed = new(2, 2);
+
+    private static GameState OaScene(ulong seed, GridMap? map = null, Func<Unit, Unit>? foe = null)
+    {
+        var f = ToughFoe(2, 1, 1);
+        var s = GameState.Create(map ?? Open, [Reacting(Hero(1, 0, 0, str: 2)), foe is null ? f : foe(f)], seed);
+        s = Give(Arm(OaR, s, H, Warhammer), F, AbilityFixtures.Exposed);
+        return InFight(s, F, H);
+    }
+
+    private static StepResult Leave(GameState s) => Ok(OaR, s, new MoveCommand(F, Direction.E));
+
+    // The first OaScene (through `make`) on which the foe's step draws a plain OA hit.
+    private static GameState OaHitting(Func<ulong, GameState> make) =>
+        make(SeedWhere(make, x => Engine.Apply(x, new MoveCommand(F, Direction.E), OaR), PlainHit));
+
+    private static VerbFired PushVerb(StepResult r, VerbResult result)
+    {
+        var v = Assert.Single(r.Events.OfType<VerbFired>());
+        Assert.Equal((VerbIds.Push, H, result), (v.Verb, v.Source, v.Result));
+        Assert.Equal(new[] { F }, v.Targets.ToArray());
+        return v;
+    }
+
+    [Fact]
+    public void An_opportunity_attack_with_Push_ends_the_movers_segment()
+    {
+        var s = OaHitting(x => OaScene(x));
+        var before = s.FindUnit(F)!.Budget;
+        var r = Leave(s);
+
+        Assert.Equal(AttackRole.Opportunity, Opportunity(r, H).Role);
+        var forced = Assert.Single(r.Events.OfType<ForcedMoved>());
+        Assert.Equal(new ForcedMoved(H, F, ForcedKind.Push, OaStart, OaPushed, 1, ForcedStop.Full, null), forced);
+
+        // Exactly one UnitMoved for the mover, the push's, raised before its ForcedMoved; nothing moves after the OA's
+        // last event, its Push VerbFired.
+        var moved = Assert.Single(r.Events.OfType<UnitMoved>(), m => m.Unit == F);
+        Assert.Equal(new UnitMoved(F, OaStart, OaPushed), moved);
+        Assert.True(r.Events.IndexOf(moved) < r.Events.IndexOf(forced));
+        int verb = r.Events.IndexOf(PushVerb(r, VerbResult.Applied));
+        Assert.DoesNotContain(r.Events.Skip(verb + 1), e => e is UnitMoved);
+
+        // No movement spent, no own square counted; the push's mark is set.
+        var after = r.State.FindUnit(F)!;
+        Assert.Equal(OaPushed, after.Pos);
+        Assert.Equal((before.MovementUsed, before.SquaresMoved), (after.Budget.MovementUsed, after.Budget.SquaresMoved));
+        AssertMarked(r.State, F);
+    }
+
+    [Fact]
+    public void A_blocked_Push_on_an_opportunity_attack_lets_the_step_go_on()
+    {
+        // Pin: passes at HEAD (the walk always stepped); it guards lead's call 8: a 0-square push does not displace, so
+        // the step goes on (precedent A_verb_only_push_into_a_wall_is_blocked).
+        var s = OaHitting(x => OaScene(x, WalledDiagonal));
+        var before = s.FindUnit(F)!.Budget;
+        var r = Leave(s);
+
+        var forced = Assert.Single(r.Events.OfType<ForcedMoved>());
+        Assert.Equal(new ForcedMoved(H, F, ForcedKind.Push, OaStart, OaStart, 0, ForcedStop.Wall, null), forced);
+        int verb = r.Events.IndexOf(PushVerb(r, VerbResult.Blocked));
+        var moved = Assert.Single(r.Events.OfType<UnitMoved>(), m => m.Unit == F);
+        Assert.Equal(new UnitMoved(F, OaStart, OaTo), moved);
+        Assert.True(r.Events.IndexOf(moved) > verb);
+        var after = r.State.FindUnit(F)!;
+        Assert.Equal(OaTo, after.Pos);
+        Assert.Equal(before.MovementUsed + 1, after.Budget.MovementUsed);
+        Assert.Equal(before.SquaresMoved + 1, after.Budget.SquaresMoved);
+    }
+
+    [Fact]
+    public void A_second_verb_push_in_the_round_is_dropped_on_a_reaction()
+    {
+        // Pin: passes at HEAD (W 7.2 rule 4 reads the round mark on any attack). The foe was verb-moved earlier this round
+        // (the mark set by hand): the OA's hit pushes nothing, and the step's UnitMoved follows.
+        var s = OaHitting(x => OaScene(x, foe: f => f with { RoundMarks = [new RoundKeyUse(RoundKeys.VerbMoved, 1)] }));
+        Assert.Equal(1, s.Combat!.Round);
+        var r = Leave(s);
+
+        Assert.True(PlainHit(r));
+        Assert.DoesNotContain(r.Events, e => e is ForcedMoved or Collided);
+        Assert.False(Pushing(r));
+        int rolled = r.Events.IndexOf(r.Events.OfType<AttackRolled>().Single());
+        var moved = Assert.Single(r.Events.OfType<UnitMoved>());
+        Assert.Equal(new UnitMoved(F, OaStart, OaTo), moved);
+        Assert.True(r.Events.IndexOf(moved) > rolled);
+        Assert.Equal(OaTo, At(r.State, F));
+        AssertMarked(r.State, F);
+    }
 }
