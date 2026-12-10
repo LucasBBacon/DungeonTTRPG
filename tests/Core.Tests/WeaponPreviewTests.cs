@@ -1967,6 +1967,49 @@ public class WeaponPreviewTests
     }
 
     [Fact]
+    public void An_opportunity_preview_is_refused_for_a_downed_reactor_or_out_of_combat()
+    {
+        GameState Scene(Unit? reactor = null, Unit? mover = null) =>
+            Arm(OaBase, GameState.Create(Field, [reactor ?? Reacting(Hero(1, 1, 1, 2)), mover ?? ToughFoe(2, 2, 1)], 7), H, Longsword);
+
+        GameState Fight(Unit? reactor = null, Unit? mover = null) => InFight(Scene(reactor, mover), M, H);
+
+        AbilityPreview Of(GameState s) => AbilityUse.PreviewReaction(OaBase, s, H, M, AttackRole.Opportunity);
+
+        static void Refused(AbilityPreview p, CommandError error)
+        {
+            Assert.Equal(error, p.Error);
+            Assert.Empty(p.Squares);
+            Assert.Empty(p.Affected);
+            Assert.Empty(p.Targets);
+        }
+
+        static GameState Edit(GameState s, UnitId id, Func<Unit, Unit> edit) =>
+            s with { Units = [.. s.Units.Select(u => u.Id == id ? edit(u) : u)] };
+
+        static Unit Down(Unit u) => u with { Hp = 0 };
+
+        // Out of combat: NotInCombat, ahead of out-of-zone, a used reaction and a missing record.
+        Assert.Null(Scene().Combat);
+        Refused(Of(Scene()), CommandError.NotInCombat);
+        Refused(Of(Scene(mover: ToughFoe(2, 4, 1))), CommandError.NotInCombat);
+        Refused(Of(Edit(Scene(), H, u => u with { Budget = u.Budget with { ReactionUsed = true } })), CommandError.NotInCombat);
+        Refused(Of(Scene(reactor: Hero(1, 1, 1, 2))), CommandError.NotInCombat);
+
+        // In a fight, a downed reactor: ReactionOnly, ahead of out-of-zone.
+        Refused(Of(Edit(Fight(), H, Down)), CommandError.ReactionOnly);
+        Refused(Of(Edit(Fight(mover: ToughFoe(2, 4, 1)), H, Down)), CommandError.ReactionOnly);
+
+        // A downed reactor with no record: NotAReaction (the downed check sits after it).
+        Refused(Of(Edit(Fight(reactor: Hero(1, 1, 1, 2)), H, Down)), CommandError.NotAReaction);
+
+        // Controls: the same scenes in a fight with H alive.
+        Assert.Equal(CommandError.None, Of(Fight()).Error);
+        Refused(Of(Fight(mover: ToughFoe(2, 4, 1))), CommandError.OutOfRange);
+        Refused(Of(Fight(reactor: Hero(1, 1, 1, 2))), CommandError.NotAReaction);
+    }
+
+    [Fact]
     public void An_opportunity_preview_is_refused_out_of_zone_or_exempt()
     {
         // H (longsword, holding the OA) at (1,1); the mover M at (moverX, 1); in a fight on M's turn.

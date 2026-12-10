@@ -221,9 +221,10 @@ public static partial class AbilityUse
     /// Task 11; W 21.2 box 3), as resolution would make it now: for <see cref="AttackRole.Opportunity"/>, the opportunity
     /// attack <c>Resolution.Opportunity</c> makes when the mover leaves the reactor's zone from its square. It draws
     /// nothing and changes nothing. Refused, with empty arrays, unless the reactor can take this attack now:
-    /// <see cref="CommandError.UnknownUnit"/> for a unit not in the state; <see cref="CommandError.NotAReaction"/> when the
+    /// <see cref="CommandError.UnknownUnit"/> for a unit not in the state; <see cref="CommandError.NotInCombat"/> when the
+    /// state is not in a fight (checked before anything else below); <see cref="CommandError.NotAReaction"/> when the
     /// reactor holds no <see cref="ReactionTrigger.LeaveZone"/> reaction; <see cref="CommandError.ReactionOnly"/> when its
-    /// reaction is used or a held effect sets <c>noReaction</c>; <see cref="CommandError.NotAReaction"/> when none of its
+    /// reaction is used, a held effect sets <c>noReaction</c> or it is downed (Hp 0; after the no-record check); <see cref="CommandError.NotAReaction"/> when none of its
     /// leaveZone reactions is legal (<see cref="Threat.HoldsLegalOpportunity"/>: its pool cannot pay);
     /// <see cref="CommandError.OutOfRange"/> when the mover's square is not in the reactor's zone (<see cref="Threat.InZone"/>);
     /// <see cref="CommandError.InvalidTarget"/> when the mover is of the reactor's faction or exempt
@@ -251,6 +252,11 @@ public static partial class AbilityUse
             return new AbilityPreview(CommandError.UnknownUnit, [], [], []);
         }
 
+        if (s.Combat is null)
+        {
+            return new AbilityPreview(CommandError.NotInCombat, [], [], []);
+        }
+
         string? held = null;
         string? legal = null;
         foreach (var id in holder.Abilities)
@@ -265,7 +271,7 @@ public static partial class AbilityUse
             }
         }
 
-        bool denied = holder.Budget.ReactionUsed || CoreConditions.HasFlag(rules, s, reactor, CoreConditions.NoReactionFlag);
+        bool denied = holder.Budget.ReactionUsed || holder.Hp <= 0 || CoreConditions.HasFlag(rules, s, reactor, CoreConditions.NoReactionFlag);
         var error = held is null ? CommandError.NotAReaction
             : denied ? CommandError.ReactionOnly
             : legal is null ? CommandError.NotAReaction
