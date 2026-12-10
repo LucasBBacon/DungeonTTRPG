@@ -1392,6 +1392,110 @@ Versions and evidence:
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16d, M1-16e, M1-20, M1-23,
 M1-25, M2).
 
+### M1-16d-1 notes for owners
+
+M1-16d-1 ([plan](../superpowers/plans/2026-12-10-m1-16d-1-threat-reactions.md)) is the threat and weapon reaction
+half of M1-16d: per-holder reach and threat, the opportunity-attack (OA) weapon pick, OAs as real weapon attacks,
+verbs on reactions, Parry and the move-frame hardening. One rules bump (15 → 16, Task 3). The save stays at 17.
+
+Owner answers of 2026-12-10 (binding; 1–7 are the 16c answers above):
+8. M1-16d ships as two PRs. 16d-1 (this one) has no save bump; 16d-2 (save 18) has Receive and the off-turn `onHit`
+   policy.
+9. An empty-handed unit still threatens adjacent squares. Its OA is an unarmed strike: 1 + Strength, bludgeoning.
+10. `nonMinion` applies from 16d: a minion's attack is never parried, and the reaction stays unspent. The Receive half
+    is 16d-2's; the player-facing filter setting is M1-25's.
+11. Parry may answer an attack that is itself a reaction, the one named exception to "reactions do not nest". There it
+    is decided automatically: an ask-me Parry acts as `ifItChangesOutcome`.
+12. Receive's exemptions: 16d-2/16e (16d-2 builds them).
+13. The off-turn `onHit` policy: 16d-2/16e (`never` and `always` in 16d-2, `ifKills` and `ask` in M1-16e).
+14. Parry's "melee" means every close attack: adjacent and reach weapons, improvised and unarmed blows, and monster
+    claws and bites.
+15. A monster whose only weapon profile has minimum reach 2 still threatens distance 1 (M1's pike soldier). Like a
+    hero's pike, it uses a haft strike there, or the unarmed punch if no haft strike applies.
+
+Lead's calls (one line each; the plan has the detail):
+1. The move frame is hardened by re-verifying, not storing: each provoker is re-checked through one predicate,
+   `Threat.Provokes`, when its turn comes and on resume. Declined: storing the later provokers in `MoveFrame` (a save
+   change).
+2. Parry is verb-native: live from the active set's weapon, its policy keyed by `"verb.parry"` in `Unit.Reactions`, and
+   an ask-me frame's `Candidate` is `"verb.parry"`. Declined: a derived `act.parry` ability record (duplicated policy,
+   no hero Parry until M1-19, a new load rule).
+3. The attack role lives in memory only (`InFlight.Role`), never saved, since a reaction attack never suspends.
+   Declined: deriving the role from `use.Ability.Reaction`, which the surrogate does not have.
+4. The OA's ability is a stripped surrogate (`act.attack`, `act.offhand` or a monster at-will with damage, effects and
+   forced movement emptied); a claw's extras are dropped on an OA. Declined: threading a hand override through
+   `Ready`, `Source`, `Plan`, `FrameOf` and `CleaveCandidate`.
+5. The OA weapon order (W 8; answer 9): main hand, off hand, then at distance 1 the haft, an improvised blow, the
+   unarmed strike. A monster takes its first reaching profile; M1-22 owns the real monster order.
+6. A monster falls back at distance 1 like a hero, following owner answer 15: a pike-profile monster threatens
+   distance 1 with its haft, or with the unarmed punch. It reverses the synthesis's "no threat at 1".
+7. The off-hand flat is keyed on the role, and `Plan`'s role defaults from the ability, so an off-hand OA adds the
+   full ability modifier. Declined: keying on the hand (an off-hand OA would lose its modifier); defaulting to
+   `Primary` (every off-hand caller that passes no role would break).
+8. "Displaced" means the position changed: a 0-square blocked push does not end the step. No segment state, no
+   segment event.
+9. Monster Parry: never in 16d (a unit with a monster attack profile never parries). Carried to M1-22.
+10. No opt-out on reactions: Push and Cleave fire on automatic and asked OAs when they qualify (see behaviour
+    changes).
+11. The `nonMinion` filter is data only and is applied before any ask; a minion wielder never parries either
+    (W 21.1 rule 7). The per-unit override is M1-25's.
+12. Parry's place in the window is AR 10.4's, not a call: it is a pool-free tier-1 reaction. Only the order inside
+    tier 1 is a call: Parry first, then pool-free ability wards in id order.
+13. Parry's `modes` become `["melee"]`, read as the incoming roll's delivery (every close roll); it answers only an
+    attacker of another faction and raises `ReactionTaken(defender, "verb.parry")`, no `VerbFired`.
+14. `ParryBonus = 2` is a constant, and Parry fires through `Reactions.GuardFires`, sharing the outcome test with
+    ability wards.
+15. The policy reader accepts reaction verb ids, whether or not the unit holds the weapon now (a setting lasts for the
+    run). `setReactionPolicy` in the command log already accepts any id.
+16. Only Parry answers a reaction attack: on an OA roll the window walks Parry only. Declined: letting automatic
+    ability wards answer too (a second, unnamed exception).
+17. A Cleave that follows an OA opens a Parry-only automatic window on its second target. Declined: the synthesis's
+    "no window".
+18. Skewer's second unit gets no window on any attack (W 7.6 :961). No code change.
+19. An itemless 14b fixture unit's OA is now the unarmed strike (1 + Strength bludgeoning, no dice); only
+    `OpportunityAttackTests` re-pins.
+20. No new `GameEvent` and no client event case: `AttackDeclared`, `ReactionTaken` and `VerbFired` cover it.
+21. Nick is off on reactions (W 7.2 rule 3; W 11.3): `VerbOf(reaction: true)` returns null for Topple, Aim, Lunge and
+    Nick.
+22. A folded Parry previews as one warded setup (target + 2) under `always` and `ifItChangesOutcome`; a party ask-me
+    Parry previews as `ifItChangesOutcome`. Ability wards stay out of the preview.
+
+Behaviour changes:
+- An itemless fixture unit's OA is now an unarmed strike: 1 + Strength bludgeoning, no dice, so one draw fewer per OA
+  hit (it was the record's 1d4 piercing).
+- Every OA raises `AttackDeclared` (role `Opportunity`).
+- Parry can now change outcomes for a target holding a Parry weapon. The Task 8 audit found no existing test that
+  reaches an offered Parry, so no existing test was re-pinned for it.
+- RMR 14b's "It opens no ward window" (the M1-14b notes, plan call 5) still holds for ability wards; it is amended for
+  Parry, which answers an OA automatically (owner answer 11).
+- Lead's call 10: on reaction attacks Push and Cleave are not optional. This departs from W 7.1's "optional" until
+  M1-25 adds a third ask option. Automatic OAs fire Push and Cleave when they qualify.
+- A monster pike profile now haft-strikes at distance 1 on its own turn too (it was `TooClose`), as a hero's pike does
+  (owner answer 15).
+
+What players see:
+- A pike threatens 2 squares, and its haft 1.
+- Stepping away from a pike's reach draws an attack.
+- A bare-handed or bow-only fighter still swings at a foe leaving.
+- OAs graze, skewer, push and cleave, but never topple, aim, lunge or nick.
+- A warhammer OA can stop a foe's step.
+- A longsword wielder parries (+2 AC) a close attack when it changes the outcome, never against minions, and
+  automatically against opportunity attacks.
+- The reaction-settings screen can set Parry (M1-25 UI).
+
+Versions and evidence:
+- Rules version 16 (Task 3); save version 17, unchanged. `GenVersion` stays 1.
+- Digest record field counts are unchanged (`StateDigestTests` untouched).
+- Box 3 for OAs is `WeaponPreviewTests.Opportunity_preview_equals_resolution`.
+
+Open (to be asked separately; not 16d-1's):
+- **The two open 16c-2 questions.** Does a Cleave second attack keep a Hidden attacker's advantage? Do spell attacks
+  spend Aim or use up Lunge? Both are own-turn rules that nothing here reads. A Cleave after an OA from Hidden inherits
+  whatever the own-turn answer is.
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16d-2, M1-16e, M1-17, M1-22,
+M1-23, M1-25, M2).
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.
@@ -1431,4 +1535,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16d (threat and reactions), once M1-16c-2 is merged.
+**Next step to start:** M1-16d-2 (Receive and the off-turn onHit policy), once M1-16d-1 is merged.
