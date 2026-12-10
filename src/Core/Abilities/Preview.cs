@@ -133,8 +133,8 @@ public static partial class AbilityUse
     /// <see cref="Damage.DealtByPart"/> applies, a crit doubling the dice, summed in <see cref="BigInteger"/> and reduced
     /// once. <see cref="CheckPreviewable"/>, which the loader and <see cref="RulesContext"/> enforce, guarantees the
     /// reduced result fits a <see cref="Rational"/>, so the preview never overflows on an ability the rules hold.
-    /// Reactions are left out; every target is previewed on the locked state, so damage dealt to an earlier target in
-    /// the same use is not reflected.
+    /// Reactions are left out (Parry is left out of the preview until M1-16d-1 Task 11, though resolution walks it); every
+    /// target is previewed on the locked state, so damage dealt to an earlier target in the same use is not reflected.
     /// </summary>
     /// <remarks>
     /// For an opener the preview reads the combat-start view (<see cref="View"/>, <see cref="Turns.CombatStartView"/>:

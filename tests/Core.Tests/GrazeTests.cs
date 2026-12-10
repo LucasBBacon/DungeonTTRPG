@@ -479,6 +479,49 @@ public class GrazeTests
         Assert.Equal(baseline.State.FindUnit(H)!.LastUsed.ToArray(), answered.State.FindUnit(H)!.LastUsed.ToArray());
     }
 
+    // --- M1-16d-1 Task 8: Parry and Graze (W 7.6: a miss a reaction caused never grazes) ---
+
+    private const string Longsword = "item.weapon.longsword";
+
+    // Scene, with the foe F armed with a longsword (its Parry weapon), on `policy` when given.
+    private static GameState ParryScene(ulong seed, bool guarded, ReactionMode? policy = null)
+    {
+        var foe = ToughFoe(2, 1, 0);
+        foe = policy is { } mode ? foe with { Reactions = [new ReactionSetting(VerbIds.Parry, mode)] } : foe;
+        return Arm(R, Scene(R, seed, foe: foe, guarded: guarded), F, Longsword);
+    }
+
+    [Fact]
+    public void A_Parry_on_a_would_miss_roll_does_not_deny_Graze()
+    {
+        GameState Make(ulong seed) => ParryScene(seed, guarded: true, ReactionMode.Always);
+        var s = Make(SeedWhere(Make, x => Use(R, x, H, F), r => Missed(r) && Rolled(r).Roll.Kept > 1));
+
+        var r = Use(R, s, H, F);
+        var taken = Assert.Single(r.Events.OfType<ReactionTaken>());
+        Assert.Equal(new ReactionTaken(F, VerbIds.Parry), taken);
+        Assert.True(r.Events.IndexOf(taken) < r.Events.IndexOf(r.Events.OfType<AttackRolled>().Single()));
+        Assert.True(Missed(r));
+        Assert.Equal([typeof(DamageRolled), typeof(DamageDealt), typeof(VerbFired), typeof(AbilityResolved)], After(r));
+        AssertGraze(r, H, F, 2);
+    }
+
+    [Fact]
+    public void A_Parry_that_causes_the_miss_denies_Graze()
+    {
+        GameState Make(ulong seed) => ParryScene(seed, guarded: false);
+        long plain = WeaponAttack.Plan(R, Make(1), H, R.Ability(Attack), AttackMode.Melee, F).Setup.Target;
+        var s = Make(SeedWhere(
+            Make, x => Use(R, x, H, F), r => r.Ok && Rolled(r) is { Roll.Kept: > 1 and < 20 } a && a.Total - plain is 0 or 1));
+
+        var r = Use(R, s, H, F);
+        Assert.Equal(new ReactionTaken(F, VerbIds.Parry), Assert.Single(r.Events.OfType<ReactionTaken>()));
+        Assert.True(Missed(r));
+        Assert.Equal(plain + WeaponAttack.ParryBonus, Rolled(r).Target);
+        AssertNoGraze(r, H);
+        Assert.Equal(typeof(AbilityResolved), Types(r)[^1]);
+    }
+
     // --- M1-16d-1 Task 4: W 21.2 test 31, the reactions half (Graze keyed on the global turn id) ---
 
     // Foe 2 steps E from (1,0) to (2,0) on its turn, leaving the hero's zone: the hero's OA.

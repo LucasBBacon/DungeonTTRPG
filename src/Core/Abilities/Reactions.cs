@@ -19,7 +19,8 @@ public sealed record ReactionSetting(string AbilityId, ReactionMode Mode);
 /// Reactions in M1-11 (plan call 11; AB 7.3, 14.3): bonus wards on an attack roll against the holder or on the holder's
 /// own save. A window walks the defender's own reaction abilities with the window's trigger in ability-id order; an
 /// illegal candidate is skipped, a legal one is judged by its policy, and the first that fires closes the window. A ward
-/// resolves no pipeline, so reactions cannot nest.
+/// resolves no pipeline, so reactions cannot nest. Since M1-16d-1 an attack-roll window walks Parry first, read from the
+/// defender's held weapon (a verb, not an ability record).
 /// </summary>
 public static class Reactions
 {
@@ -61,13 +62,58 @@ public static class Reactions
     }
 
     /// <summary>
+    /// Whether <paramref name="defender"/> may Parry an attack roll by <paramref name="attacker"/> now (M1-16d-1 lead's
+    /// calls 2, 9, 11 and 13; owner answer 10): the attacker is in the state and of another faction, the defender's
+    /// reaction is unused this turn, no held effect sets <c>noReaction</c>, it has a Parry weapon it can use
+    /// (<see cref="WeaponAttack.GuardVerb"/>), and Parry's filter does not keep it from answering the attacker
+    /// (<see cref="Filtered"/>: never a minion). Whether the roll is a close one is the caller's (<see cref="Window"/>'s
+    /// <c>melee</c>). Read by the window and, from Task 11, by the preview. Draws nothing.
+    /// </summary>
+    internal static bool ParryOffered(RulesContext rules, GameState s, UnitId defender, UnitId attacker)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var holder = s.FindUnit(defender) ?? throw new ArgumentException($"Unit {defender.Value} is not in the state.", nameof(defender));
+        if (s.FindUnit(attacker) is not { } other || other.Faction == holder.Faction
+            || holder.Budget.ReactionUsed || CoreConditions.HasFlag(rules, s, defender, CoreConditions.NoReactionFlag))
+        {
+            return false;
+        }
+
+        return WeaponAttack.GuardVerb(rules, s, defender, VerbIds.Parry) is { } parry && !Filtered(rules, s, parry, attacker);
+    }
+
+    /// <summary>
+    /// Whether a guard verb on <paramref name="mode"/> fires on <paramref name="roll"/> against <paramref name="setup"/>
+    /// with <paramref name="bonus"/> to the target (M1-16d-1 lead's call 14): <see cref="ReactionMode.Always"/> fires;
+    /// <see cref="ReactionMode.IfItChangesOutcome"/> fires when the roll hits <paramref name="setup"/> and misses it with
+    /// the bonus (a natural 20 hits both, so it never fires); every other mode does not. The same outcome compare as an
+    /// ability ward's. Draws nothing.
+    /// </summary>
+    internal static bool GuardFires(ReactionMode mode, ContestSetup setup, D20Roll roll, int bonus) => mode switch
+    {
+        ReactionMode.Always => true,
+        ReactionMode.IfItChangesOutcome => ChangesOutcome(setup, roll, ReactionTrigger.AttackRoll, bonus),
+        _ => false,
+    };
+
+    /// <summary>
     /// The window for <paramref name="trigger"/> on <paramref name="defender"/>, opened after the d20 is drawn and before
-    /// the outcome is decided (plan calls 10 to 12). Candidates are the abilities the defender holds that are reactions
-    /// with that trigger, in ability-id order, starting after <paramref name="after"/> when it is given (the candidate an
-    /// "ask me" answer declined). Each is checked for legality first: the reaction unused this turn, no held effect
-    /// setting <c>noReaction</c> (M1-13a plan call 5), and its pool, if any, spendable (<see cref="Pools.CheckSpend"/>: enough left, and the camp rule); an illegal candidate is skipped,
-    /// not judged and not spent. A legal one on <c>askMe</c> (a party unit's only; AB 7.3) stops the walk and is returned
-    /// as <c>Ask</c>, with the state and setup untouched: the caller suspends the use on it. Otherwise it fires by its
+    /// the outcome is decided (plan calls 10 to 12). Tier 1 first (AR 10.4; M1-16d-1 lead's call 12): on an attack roll
+    /// by <paramref name="attacker"/> that is <paramref name="melee"/> (<see cref="WeaponAttack.IsMeleeRoll"/>: Parry's
+    /// <c>melee</c> delivery is the incoming roll's, owner answer 14), with no <paramref name="after"/>, Parry is walked
+    /// when it is offered (<see cref="ParryOffered"/>). It fires by its policy (<see cref="Mode"/> of
+    /// <c>"verb.parry"</c>, <see cref="GuardFires"/> with <see cref="WeaponAttack.ParryBonus"/>), an "ask me" Parry read
+    /// as <c>ifItChangesOutcome</c> until Task 9; firing is the Parry take (<see cref="Take"/>) and closes the window,
+    /// returning <c>"verb.parry"</c> as the fired id. When <paramref name="reactionAttack"/> (the roll is itself a
+    /// reaction's, owner answer 11, lead's call 16) the walk ends there. Then the ability wards: the abilities the
+    /// defender holds that are reactions with that trigger, in ability-id order, starting after
+    /// <paramref name="after"/> when it is an ability id (the candidate an "ask me" answer declined; after
+    /// <c>"verb.parry"</c> they are walked from the start). Each is checked for legality first: the reaction unused this
+    /// turn, no held effect setting <c>noReaction</c> (M1-13a plan call 5), and its pool, if any, spendable
+    /// (<see cref="Pools.CheckSpend"/>: enough left, and the camp rule); an illegal candidate is skipped, not judged and
+    /// not spent. A legal one on <c>askMe</c> (a party unit's only; AB 7.3) stops the walk and is returned as
+    /// <c>Ask</c>, with the state and setup untouched: the caller suspends the use on it. Otherwise it fires by its
     /// policy (<see cref="Mode"/>): <c>always</c>; <c>never</c> does not; <c>whilePoolAtLeastHalf</c> while the pool's
     /// current is at least <c>ceil(max / 2)</c>; <c>ifItChangesOutcome</c> when the bonus, judged on
     /// <paramref name="roll"/> already drawn, turns a hit into a miss or a failed save into a success. Firing is
@@ -76,13 +122,32 @@ public static class Reactions
     /// </summary>
     internal static (string? Fired, string? Ask, ContestSetup Setup, GameState Next) Window(
         RulesContext rules, GameState s, UnitId defender, ReactionTrigger trigger, ContestSetup setup, D20Roll roll,
-        string? after = null)
+        string? after = null, UnitId? attacker = null, bool melee = false, bool reactionAttack = false)
     {
         var holder = s.FindUnit(defender)
             ?? throw new InvalidOperationException($"Unit {defender.Value} is not in the state; no window can open on it.");
+        if (trigger == ReactionTrigger.AttackRoll && melee && after is null && attacker is { } a
+            && ParryOffered(rules, s, defender, a))
+        {
+            var mode = Mode(rules, s, defender, VerbIds.Parry);
+            // M1-16d-1 Task 8: an "ask me" Parry is decided as ifItChangesOutcome here; Task 9 asks instead.
+            mode = mode == ReactionMode.AskMe ? ReactionMode.IfItChangesOutcome : mode;
+            if (GuardFires(mode, setup, roll, WeaponAttack.ParryBonus))
+            {
+                var (warded, next) = Take(rules, s, defender, VerbIds.Parry, trigger, setup);
+                return (VerbIds.Parry, null, warded, next);
+            }
+        }
+
+        if (reactionAttack)
+        {
+            return (null, null, setup, s);
+        }
+
+        string? from = after is not null && !string.Equals(after, VerbIds.Parry, StringComparison.Ordinal) ? after : null;
         foreach (var id in holder.Abilities)
         {
-            if (after is not null && string.CompareOrdinal(id, after) <= 0)
+            if (from is not null && string.CompareOrdinal(id, from) <= 0)
             {
                 continue;
             }
@@ -120,13 +185,45 @@ public static class Reactions
     /// (which sets <see cref="TurnBudget.CampSpent"/> for a camp pool) and adds the bonus to <paramref name="setup"/> (the
     /// attack's target, or the save's bonus). Throws <see cref="InvalidOperationException"/> when the defender is gone,
     /// does not hold the ability, the ability is not a reaction with that trigger, or it is not legal now. Draws nothing
-    /// and raises no event.
+    /// and raises no event. <paramref name="abilityId"/> <c>"verb.parry"</c> is the Parry take (M1-16d-1): it sets
+    /// <see cref="TurnBudget.ReactionUsed"/> and adds <see cref="WeaponAttack.ParryBonus"/> to the target; it throws
+    /// unless the trigger is an attack roll and the defender has a usable Parry weapon, its reaction unused and no
+    /// <c>noReaction</c>.
     /// </summary>
     internal static (ContestSetup Setup, GameState Next) Take(
         RulesContext rules, GameState s, UnitId defender, string abilityId, ReactionTrigger trigger, ContestSetup setup)
     {
+        ArgumentNullException.ThrowIfNull(abilityId);
+        if (string.Equals(abilityId, VerbIds.Parry, StringComparison.Ordinal))
+        {
+            return (WithBonus(setup, trigger, WeaponAttack.ParryBonus), TakeParry(rules, s, defender, trigger));
+        }
+
         var next = Take(rules, s, defender, abilityId, trigger, out var spec);
         return (WithBonus(setup, trigger, spec.Bonus), next);
+    }
+
+    // The Parry take (M1-16d-1 lead's calls 2 and 14): ReactionUsed set; no pool, and no VerbFired (the caller raises
+    // ReactionTaken with "verb.parry"). Throws when the trigger is not an attack roll, the defender is gone, or it has no
+    // usable Parry weapon, a used reaction or noReaction (the attacker-side checks are ParryOffered's, in the window).
+    private static GameState TakeParry(RulesContext rules, GameState s, UnitId defender, ReactionTrigger trigger)
+    {
+        var unit = s.FindUnit(defender)
+            ?? throw new InvalidOperationException($"Unit {defender.Value} is not in the state; it cannot react.");
+        if (trigger != ReactionTrigger.AttackRoll || WeaponAttack.GuardVerb(rules, s, defender, VerbIds.Parry) is null)
+        {
+            throw new InvalidOperationException($"Unit {defender.Value} cannot Parry on a {trigger} window.");
+        }
+
+        if (unit.Budget.ReactionUsed || CoreConditions.HasFlag(rules, s, defender, CoreConditions.NoReactionFlag))
+        {
+            throw new InvalidOperationException($"Unit {defender.Value} cannot Parry now: its reaction is used or denied.");
+        }
+
+        return s with
+        {
+            Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget with { ReactionUsed = true } }),
+        };
     }
 
     /// <summary>
@@ -195,10 +292,7 @@ public static class Reactions
                 return PoolAtLeastHalf(rules, s, holder, ability);
 
             case ReactionMode.IfItChangesOutcome:
-                var with = WithBonus(setup, spec.Trigger, spec.Bonus);
-                return spec.Trigger == ReactionTrigger.AttackRoll
-                    ? Contests.ResolveAttack(setup, roll).Hit && !Contests.ResolveAttack(with, roll).Hit
-                    : !Contests.ResolveCheck(setup, roll).Success && Contests.ResolveCheck(with, roll).Success;
+                return ChangesOutcome(setup, roll, spec.Trigger, spec.Bonus);
 
             // "Ask me" never fires on its own: Window asks a party unit first, and a non-party unit has no prompt.
             case ReactionMode.AskMe:
@@ -221,6 +315,16 @@ public static class Reactions
 
         long max = Pools.Max(rules, s, holder.Id, pool.PoolId);
         return Pools.Current(rules, s, holder.Id, pool.PoolId) >= IntMath.FloorDiv(checked(max + 1), 2);
+    }
+
+    // The ifItChangesOutcome test, shared by ability wards (Fires) and guard verbs (GuardFires): the bonus, judged on the
+    // roll already drawn, turns a hit into a miss (an attack roll) or a failed save into a success.
+    private static bool ChangesOutcome(ContestSetup setup, D20Roll roll, ReactionTrigger trigger, int bonus)
+    {
+        var with = WithBonus(setup, trigger, bonus);
+        return trigger == ReactionTrigger.AttackRoll
+            ? Contests.ResolveAttack(setup, roll).Hit && !Contests.ResolveAttack(with, roll).Hit
+            : !Contests.ResolveCheck(setup, roll).Success && Contests.ResolveCheck(with, roll).Success;
     }
 
     private static ContestSetup WithBonus(ContestSetup setup, ReactionTrigger trigger, int bonus) =>

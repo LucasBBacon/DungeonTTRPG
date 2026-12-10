@@ -169,7 +169,9 @@ public enum VerbTargetFilter
 /// <summary>
 /// A reaction verb's default policy (W 7.1): the reaction mode and the target filter. Read since M1-16d-1 (Task 7):
 /// <see cref="Kind"/> is the default <c>Reactions.Mode</c> gives when the unit has no override for the verb id, and
-/// <see cref="Filter"/> is applied by <c>Reactions.Filtered</c> before any ask (owner answer 10). The loader refuses a
+/// <see cref="Filter"/> is applied by <c>Reactions.Filtered</c> before any ask (owner answer 10). Parry's policy is
+/// followed by the attack-roll window from Task 8 (<c>Reactions.Window</c>; a unit's "ask me" override is decided as
+/// <see cref="ReactionMode.IfItChangesOutcome"/> there until Task 9). The loader refuses a
 /// kind the verb could not follow on its own: <see cref="ReactionMode.AskMe"/>,
 /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/>, and <see cref="ReactionMode.IfItChangesOutcome"/> on an
 /// <see cref="VerbTrigger.EnemyEntersZone"/> verb.
@@ -197,8 +199,11 @@ public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : IC
 /// reaction attack when it is <see cref="OwnTurnOnly"/>, has a non-empty <see cref="ConditionsUsed"/> or the trigger
 /// <see cref="VerbTrigger.OffHandAttack"/>. <see cref="PreviewHint"/> is read through <c>VerbPreview</c> for the built
 /// verbs. Since M1-16d-1 (Task 7) <see cref="Policy"/> is read by <c>Reactions.Mode</c>, <c>Reactions.CheckSetting</c>
-/// and <c>Reactions.Filtered</c> (Parry is walked from Task 8; Receive comes in 16d-2), and Parry's
-/// <see cref="Modes"/> (<c>melee</c> only) are the deliveries it answers (lead's call 13). <see cref="Hook"/> is the
+/// and <c>Reactions.Filtered</c> (Receive comes in 16d-2). Since Task 8 the attack-roll window walks Parry
+/// (<c>Reactions.ParryOffered</c>, <c>Reactions.GuardFires</c>) from the wielder's held weapon. <see cref="Modes"/> has
+/// two readings: for a verb the wielder's attack carries, the wielder's own delivery (<c>WeaponAttack.VerbOf</c>); for
+/// Parry, a guard, the delivery of the incoming roll it answers (lead's call 13), its <c>melee</c> read as every close
+/// attack (<c>WeaponAttack.IsMeleeRoll</c>; owner answer 14). <see cref="Hook"/> is the
 /// W 20.1 hook id, null for a verb of a later wave; <see cref="Trigger"/> is checked against it (<c>VerbHooks</c>).
 /// </summary>
 public sealed record VerbDefinition(

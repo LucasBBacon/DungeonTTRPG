@@ -853,7 +853,9 @@ internal static class Resolution
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
 
-        var (fired, ask, setup, after) = Reactions.Window(rules, s, target, ReactionTrigger.AttackRoll, plan.Setup, roll);
+        // M1-16d-1 Task 8 (lead's calls 12 and 13): the target's Parry is walked first when the roll is a close one.
+        var (fired, ask, setup, after) = Reactions.Window(
+            rules, s, target, ReactionTrigger.AttackRoll, plan.Setup, roll, attacker: use.User, melee: WeaponAttack.IsMeleeRoll(plan.Source));
         if (ask is not null)
         {
             var frame = new AbilityFrame(
@@ -1204,9 +1206,9 @@ internal static class Resolution
     // WeaponAttack.CleaveCandidate gives a unit U. The key is then spent (the roll is made), and the second attack
     // re-enters the pipeline at step 2: its plan with AttackRole.Cleave on the state now (the weapon's dice plus
     // min(0, Strength), no Exploit, Aim or Lunge), AttackDeclared with that role, the attack facts, its own d20, U's
-    // attack-roll window (a fired reaction raises ReactionTaken and its setup is the one rolled against; an "ask me"
-    // window suspends the use on U's decision, Task 11; no window when the primary is a reaction attack, M1-16d-1 lead's
-    // calls 16 and 17), AttackRolled, and on a hit the damage through Harm, the crit the roll's. No step 7, no record
+    // attack-roll window (Parry first, M1-16d-1 Task 8; a fired reaction raises ReactionTaken and its setup is the one
+    // rolled against; an "ask me" window suspends the use on U's decision, Task 11; no window when the primary is a
+    // reaction attack, M1-16d-1 lead's calls 16 and 17), AttackRolled, and on a hit the damage through Harm, the crit the roll's. No step 7, no record
     // damage, effects or forced movement, no Graze, and the Attack action's counters are untouched. Returns the
     // VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no step 12, or when the use
     // suspended (the state then holds the frame, and DecideCleave raises step 15).
@@ -1234,10 +1236,13 @@ internal static class Resolution
         (roll, s) = CombatDraw.D20(s, cleave.Setup.Mode);
 
         // M1-16d-1 (lead's calls 16 and 17; AB 7.3): a Cleave that follows a reaction attack opens no window here (the
-        // Parry-only automatic one is Task 10's), so it never asks and never suspends.
+        // Parry-only automatic one is Task 10's), so it never asks and never suspends. On an own-turn primary, U's Parry
+        // is walked first (Task 8; lead's call 12), the Cleave roll a close one when its source is.
         var (fired, ask, setup, after) = WeaponAttack.IsReaction(DeclaredRole(use))
             ? (null, null, cleave.Setup, s)
-            : Reactions.Window(rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll);
+            : Reactions.Window(
+                rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll, attacker: user,
+                melee: WeaponAttack.IsMeleeRoll(cleave.Source));
         if (ask is not null)
         {
             // M1-16c-2 Task 11 (W 7.6 :964-967): an "ask me" window suspends the Cleave. The frame stays on the primary's

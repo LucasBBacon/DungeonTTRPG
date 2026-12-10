@@ -904,4 +904,69 @@ public class CleaveTests
         Assert.Single(r.Events.OfType<VerbFired>(), v => v.Verb == TurnKeys.Cleave);
         Assert.Contains(new TurnKeyUse(TurnKeys.Cleave, t.TurnId), r.State.FindUnit(H)!.LastUsed);
     }
+
+    // --- M1-16d-1 Task 8: Parry in Cleave's window (lead's calls 12 and 13; owner answer 10) ---
+
+    private const string Longsword = "item.weapon.longsword";
+
+    // Whether the Cleave roll on `second` hits the plain target `plain` by 0 or 1 (a roll Parry's +2 would change).
+    private static bool CleaveChangeable(StepResult r, UnitId second, long plain) =>
+        PrimaryHit(r) && RollOn(r, second) is { Roll.Kept: > 1 and < 20 } a && a.Total - plain is 0 or 1;
+
+    [Fact]
+    public void A_Parry_on_the_Cleave_roll_turns_a_hit_into_a_miss()
+    {
+        // X (a tough foe at its plain armour class) holds a longsword: its Parry answers the Cleave roll.
+        GameState Make(ulong seed) => Arm(R, Scene(R, seed, secondAc: null), X, Longsword);
+        long plain = CleavePlan(Make(1), X).Setup.Target;
+        var (_, r) = Seeded(Make, x => Use(R, x, H, F), x => CleaveChangeable(x, X, plain));
+
+        var taken = Assert.Single(r.Events.OfType<ReactionTaken>());
+        Assert.Equal(new ReactionTaken(X, VerbIds.Parry), taken);
+        var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Target == X);
+        var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == X);
+        Assert.InRange(r.Events.IndexOf(taken), r.Events.IndexOf(declared) + 1, r.Events.IndexOf(rolled) - 1);
+        Assert.False(rolled.Result.Hit);
+        Assert.Equal(plain + WeaponAttack.ParryBonus, rolled.Result.Target);
+        Assert.DoesNotContain(r.Events, e => e is DamageRolled d && d.Target == X);
+        AssertVerb(r, H, X, VerbResult.Missed);
+        Assert.True(r.State.FindUnit(X)!.Budget.ReactionUsed);
+    }
+
+    [Fact]
+    public void A_minion_Cleave_follow_up_is_not_parried()
+    {
+        // Owner answer 10: the filter is on the attacker. A minion foe M (Strength 2, a greataxe) at (1,1) hits the exposed
+        // party unit P at (2,1) and cleaves the longsword hero X at (2,0). Pin: passes at HEAD;
+        // A_Parry_on_the_Cleave_roll_turns_a_hit_into_a_miss is the control.
+        var m = new UnitId(1);
+        var p = new UnitId(2);
+        var minion = Foe(1, 1, 1) with
+        {
+            Rank = UnitRank.Minion,
+            Stats = Fixtures.EnemyStats with { Abilities = new Abilities(2, 0, 0, 0, 0, 0) },
+            Abilities = [Attack],
+        };
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [minion, Hero(2, 2, 1), Hero(3, 2, 0)], seed, hero: X);
+            s = Arm(R, Arm(R, s, m, Greataxe), X, Longsword);
+            return InFight(Give(s, p, AbilityFixtures.Exposed), m, p, X);
+        }
+
+        StepResult Act(GameState x) => Engine.Apply(x, new UseAbilityCommand(m, Attack, new UnitsTarget([p])), R);
+        long plain = WeaponAttack.Plan(R, Make(1), m, R.Ability(Attack), AttackMode.Melee, X, role: AttackRole.Cleave).Setup.Target;
+        bool Wanted(StepResult r) =>
+            r.Ok && RollOn(r, p) is { Hit: true, Crit: false }
+            && RollOn(r, X) is { Roll.Kept: > 1 and < 20 } a && a.Total - plain is 0 or 1;
+        var (_, r) = Seeded(Make, Act, Wanted);
+
+        Assert.Equal(X, Assert.Single(r.Events.OfType<AttackDeclared>(), d => d.Role == AttackRole.Cleave).Target);
+        var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == X);
+        Assert.True(rolled.Result.Hit);
+        Assert.Equal(plain, rolled.Result.Target);
+        Assert.DoesNotContain(r.Events, e => e is ReactionTaken);
+        Assert.False(r.State.FindUnit(X)!.Budget.ReactionUsed);
+        AssertVerb(r, m, X, VerbResult.Applied);
+    }
 }

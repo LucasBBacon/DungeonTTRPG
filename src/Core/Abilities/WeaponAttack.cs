@@ -220,8 +220,55 @@ internal static class WeaponAttack
     internal static AttackRole RoleOf(AbilityDefinition ability) =>
         HandOf(ability) == Hand.Off ? AttackRole.OffHand : AttackRole.Primary;
 
-    /// <summary>The to-hit bonus a Parry reaction adds (M1-16d-1).</summary>
+    /// <summary>The armour-class bonus a Parry adds to the attack's target (W 7.1 :669; M1-16d-1 lead's call 14).</summary>
     internal const int ParryBonus = 2;
+
+    /// <summary>
+    /// Whether an attack from <paramref name="source"/> is a close attack, the delivery Parry answers (M1-16d-1 lead's call
+    /// 13; owner answer 14: Parry's "melee" is every close attack): a melee or reach weapon, an improvised blow (the haft
+    /// strike included: kind <see cref="AttackKind.Improvised"/> with <see cref="AttackSource.Haft"/>), or an unarmed
+    /// strike; a natural attack takes these kinds through <c>Profiled</c>. A throw and a launcher's shot are not. This is
+    /// how Parry's data <see cref="VerbDefinition.Modes"/> (<c>["melee"]</c>) is read: as the delivery of the incoming
+    /// roll against the parrier, not as the wielder's own delivery (<see cref="VerbOf"/>'s reading, which Parry's trigger
+    /// never acts on).
+    /// </summary>
+    internal static bool IsMeleeRoll(AttackSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Improvised or AttackKind.Unarmed;
+    }
+
+    /// <summary>
+    /// The guard verb <paramref name="verbId"/> <paramref name="unit"/> can use now (M1-16d-1 lead's calls 2, 9 and 11;
+    /// W 7.1 "this weapon", W 11.2), or null. A unit with a monster attack profile (<see cref="IsMonster"/>) never has one
+    /// (lead's call 9: no M1 monster parries). Otherwise the active set's main hand, then its off hand
+    /// (<see cref="Weapons.Held"/>), is the first weapon whose verb is <paramref name="verbId"/>, of a built wave, that
+    /// the unit is trained with (<see cref="Training.IsTrained"/>), is not Strained with
+    /// (<see cref="Weapons.IsStrained"/>), and that is not inert on it as a minion (W 21.1 rule 7,
+    /// <see cref="Weapons.InertOnMinion"/>). Draws nothing. Throws <see cref="ArgumentException"/> for a unit not in the
+    /// state, or a held weapon whose family is not in the rules (<see cref="Weapons.FamilyOf"/>).
+    /// </summary>
+    internal static VerbDefinition? GuardVerb(RulesContext rules, GameState s, UnitId unit, string verbId)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(verbId);
+        var self = s.FindUnit(unit) ?? throw new ArgumentException($"Unit {unit.Value} is not in the state.", nameof(unit));
+        if (IsMonster(rules, unit) || rules.FindVerb(verbId) is not { } verb || Waves.IsInert(verb.Wave)
+            || (self.Rank == UnitRank.Minion && Weapons.InertOnMinion(verb)))
+        {
+            return null;
+        }
+
+        return Guards(rules, s, unit, Hand.Main, verb) || Guards(rules, s, unit, Hand.Off, verb) ? verb : null;
+    }
+
+    // Whether the weapon in `hand` of `unit`'s active set carries `verb` and the unit is trained with it and not Strained.
+    private static bool Guards(RulesContext rules, GameState s, UnitId unit, Hand hand, VerbDefinition verb) =>
+        Weapons.Held(rules, s, unit, hand) is { } item
+        && string.Equals(item.Weapon!.Verb, verb.Id, StringComparison.Ordinal)
+        && Training.IsTrained(rules, s, unit, Weapons.FamilyOf(rules, item))
+        && !Weapons.IsStrained(rules, s, unit, item);
 
     /// <summary>
     /// The hand <paramref name="ability"/>'s weapon attack is made with (M1-16c-2 lead's call 10): <see cref="Hand.Off"/>
