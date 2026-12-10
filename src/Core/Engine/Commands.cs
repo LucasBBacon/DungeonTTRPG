@@ -30,10 +30,14 @@ public sealed record EndTurnCommand(UnitId Unit) : Command;
 /// <see cref="CommandError"/> (<see cref="AbilityModel.AbilityUse.CheckTarget"/>). <see cref="Mode"/> is the attack's mode
 /// (WA-4) and is read only by a weapon attack: any other ability refuses a mode with <see cref="CommandError.InvalidOption"/>,
 /// and an undefined value throws <see cref="ArgumentOutOfRangeException"/>. It is null for every other use, and the log
-/// writes it (<c>attackMode</c>) only when set.
+/// writes it (<c>attackMode</c>) only when set. <see cref="DeclineVerb"/> is the verb opt-out (M1-16c-2 lead's call 6;
+/// W 7.1): the weapon attack drops its optional verb (Push, Topple, Cleave). It is refused with
+/// <see cref="CommandError.InvalidOption"/> on any other ability, and on a weapon attack whose weapon has no optional
+/// verb (unarmed and improvised included); on an optional verb that is off for this attack it changes nothing. The log
+/// writes it (<c>declineVerb</c>) only when true.
 /// </summary>
 public sealed record UseAbilityCommand(
-    UnitId User, string AbilityId, AbilityModel.AbilityTarget Target, AttackMode? Mode = null) : Command;
+    UnitId User, string AbilityId, AbilityModel.AbilityTarget Target, AttackMode? Mode = null, bool DeclineVerb = false) : Command;
 
 /// <summary>
 /// Sets <see cref="Unit"/>'s policy for its reaction <see cref="AbilityId"/> to <see cref="Mode"/> (AB 7.3; M1-11 plan
@@ -117,6 +121,20 @@ public sealed record MoveItemCommand(int Item, ItemPlace To) : Command;
 /// action (<see cref="CommandError.BonusActionDenied"/>) and once it is spent (<see cref="CommandError.NoBonusActionLeft"/>).
 /// </summary>
 public sealed record SwapWeaponSetsCommand(UnitId Unit) : Command;
+
+/// <summary>
+/// <see cref="Unit"/> exchanges the main-hand and off-hand items of its active weapon set (M1-16c-2 lead's call 11;
+/// W 11.3 :1256-1259; ITEMS 7.1, 18.1). It raises two <see cref="ItemMoved"/>, the off-hand item to the main hand
+/// first, then the main-hand item to the off hand. Out of combat it is free; in combat it spends the bonus action and
+/// does not close an open Attack action. Neither takes a tick: <c>Tick</c>, <c>Phase</c>, <c>NextEventSeq</c> and the
+/// stream counters are unchanged. Refused, in order, for an unknown unit (<see cref="CommandError.UnknownUnit"/>), a unit
+/// not of the party or an active set with an empty hand (<see cref="CommandError.InvalidTarget"/>), in combat only out of
+/// turn (<see cref="CommandError.NotYourTurn"/>), while a held condition denies the bonus action
+/// (<see cref="CommandError.BonusActionDenied"/>) and once it is spent (<see cref="CommandError.NoBonusActionLeft"/>),
+/// then by <see cref="Inventory.CheckSet"/> on the exchanged set (<see cref="CommandError.WrongHand"/>,
+/// <see cref="CommandError.HandBlocked"/>).
+/// </summary>
+public sealed record SwapHandsCommand(UnitId Unit) : Command;
 
 /// <summary>
 /// <see cref="ItemPlace.Owner"/> retrieves item <see cref="Item"/> from its own pack to its belt or to its empty spare

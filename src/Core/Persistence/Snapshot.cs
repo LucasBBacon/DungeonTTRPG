@@ -55,7 +55,10 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// v16 (M1-16b-2) adds the turn id (<c>turnId</c>) and the budget's Attack counters and weapon ids (<c>budget.attacksUsed</c>,
+    /// Version 17 (M1-16c-2): units carry round marks; budgets carry <c>squaresMoved</c>, <c>attacksDeclared</c> and
+    /// <c>lightAttackAction</c>; the fight carries <c>turnStartAdjacent</c> and <c>lungeUsed</c>; weapon frames carry
+    /// <c>declineVerb</c>, <c>secondary</c> and <c>primaryExploit</c>; the log gains <c>declineVerb</c> and <c>swapHands</c>.
+    /// Version 16 (M1-16b-2) added the turn id (<c>turnId</c>) and the budget's Attack counters and weapon ids (<c>budget.attacksUsed</c>,
     /// <c>attacksAllowed</c>, <c>actionWeapon</c>, <c>bonusWeapon</c>) and each unit's last-used turn ids (<c>lastUsed</c>, an
     /// array of <c>{key, turnId}</c>) and the log's weapon-attack mode on a use (<c>attackMode</c>) and the suspended use's
     /// weapon-attack fields (<c>resolution.attackMode</c>, <c>weapon</c>, <c>attackAbility</c> and <c>aim</c>) and the on-hit
@@ -84,7 +87,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 16;
+    public const int CurrentVersion = 17;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -146,6 +149,7 @@ public static class Snapshot
                 Rallied = u.Rallied.Select(id => id.Value).ToArray(),
                 ActiveSet = u.ActiveSet.ToString(),
                 LastUsed = u.LastUsed.Select(k => new TurnKeyUseDto { Key = k.Key, TurnId = k.TurnId }).ToArray(),
+                RoundMarks = u.RoundMarks.Select(k => new RoundKeyUseDto { Key = k.Key, Round = k.Round }).ToArray(),
             }).ToArray(),
             Rng = new RngStreamsDto
             {
@@ -180,6 +184,8 @@ public static class Snapshot
                 Round = s.Combat.Round,
                 TurnVacated = s.Combat.TurnVacated,
                 BeforeRound1 = s.Combat.BeforeRound1,
+                TurnStartAdjacent = s.Combat.TurnStartAdjacent.Select(id => id.Value).ToArray(),
+                LungeUsed = s.Combat.LungeUsed.Select(id => id.Value).ToArray(),
             },
             Ended = s.Ended is null ? null : new RunEndDto
             {
@@ -254,7 +260,8 @@ public static class Snapshot
                 [.. PersistenceJson.Need(u.FrightenedBy, "unit frightenedBy").Select(id => new UnitId(id))],
                 [.. PersistenceJson.Need(u.Rallied, "unit rallied").Select(id => new UnitId(id))],
                 PersistenceJson.ParseEnum<WeaponSetId>(u.ActiveSet, "unit activeSet"),
-                [.. PersistenceJson.Need(u.LastUsed, "unit lastUsed").Select(k => PersistenceJson.Need(k, "unit lastUsed entry").ToUse())]);
+                [.. PersistenceJson.Need(u.LastUsed, "unit lastUsed").Select(k => PersistenceJson.Need(k, "unit lastUsed entry").ToUse())],
+                [.. PersistenceJson.Need(u.RoundMarks, "unit roundMarks").Select(k => PersistenceJson.Need(k, "unit roundMarks entry").ToUse())]);
             NeedBoonIds(unit.Boons, $"unit {unit.Id.Value} boons");
             units.Add(unit);
         }
@@ -364,7 +371,9 @@ public static class Snapshot
                 PersistenceJson.Need(c.Current, "combat current"),
                 PersistenceJson.Need(c.Round, "combat round"),
                 PersistenceJson.Need(c.TurnVacated, "combat turnVacated"),
-                PersistenceJson.Need(c.BeforeRound1, "combat beforeRound1"))
+                PersistenceJson.Need(c.BeforeRound1, "combat beforeRound1"),
+                [.. PersistenceJson.Need(c.TurnStartAdjacent, "combat turnStartAdjacent").Select(id => new UnitId(id))],
+                [.. PersistenceJson.Need(c.LungeUsed, "combat lungeUsed").Select(id => new UnitId(id))])
             : null;
         var ended = dto.Ended is { } e
             ? new RunEnd(PersistenceJson.ParseEnum<RunEndCause>(e.Cause, "run end cause"), e.KillingEventId)
@@ -654,6 +663,9 @@ public static class Snapshot
 
         // The turn id each key was last used on, key-sorted (M1-16b-2 WA-51).
         [JsonPropertyName("lastUsed"), JsonPropertyOrder(18), JsonRequired] public TurnKeyUseDto?[]? LastUsed { get; set; }
+
+        // The round each once-per-round key was last stamped on the unit, key-sorted (M1-16c-2 lead's call 2).
+        [JsonPropertyName("roundMarks"), JsonPropertyOrder(19), JsonRequired] public RoundKeyUseDto?[]? RoundMarks { get; set; }
     }
 
     /// <summary>One last-used record: the key and the turn id it was last used on (WA-51).</summary>
@@ -663,6 +675,15 @@ public static class Snapshot
         [JsonPropertyName("turnId"), JsonPropertyOrder(1), JsonRequired] public long? TurnId { get; set; }
 
         public TurnKeyUse ToUse() => new(PersistenceJson.Need(Key, "lastUsed key"), PersistenceJson.Need(TurnId, "lastUsed turnId"));
+    }
+
+    /// <summary>One round mark: the key and the round it was last stamped on (M1-16c-2 lead's call 2).</summary>
+    private sealed class RoundKeyUseDto
+    {
+        [JsonPropertyName("key"), JsonPropertyOrder(0), JsonRequired] public string? Key { get; set; }
+        [JsonPropertyName("round"), JsonPropertyOrder(1), JsonRequired] public long? Round { get; set; }
+
+        public RoundKeyUse ToUse() => new(PersistenceJson.Need(Key, "roundMarks key"), PersistenceJson.Need(Round, "roundMarks round"));
     }
 
     /// <summary>
@@ -862,6 +883,11 @@ public static class Snapshot
         [JsonPropertyName("actionWeapon"), JsonPropertyOrder(10), JsonRequired] public int? ActionWeapon { get; set; }
         [JsonPropertyName("bonusWeapon"), JsonPropertyOrder(11), JsonRequired] public int? BonusWeapon { get; set; }
 
+        // The own-turn movement fact and attack record (M1-16c-2; version 17).
+        [JsonPropertyName("squaresMoved"), JsonPropertyOrder(12), JsonRequired] public int? SquaresMoved { get; set; }
+        [JsonPropertyName("attacksDeclared"), JsonPropertyOrder(13), JsonRequired] public int? AttacksDeclared { get; set; }
+        [JsonPropertyName("lightAttackAction"), JsonPropertyOrder(14), JsonRequired] public int? LightAttackAction { get; set; }
+
         public static BudgetDto From(TurnBudget b) => new()
         {
             MovementUsed = b.MovementUsed,
@@ -876,6 +902,9 @@ public static class Snapshot
             AttacksAllowed = b.AttacksAllowed,
             ActionWeapon = b.ActionWeapon,
             BonusWeapon = b.BonusWeapon,
+            SquaresMoved = b.SquaresMoved,
+            AttacksDeclared = b.AttacksDeclared,
+            LightAttackAction = b.LightAttackAction,
         };
 
         public TurnBudget ToBudget() => new(
@@ -890,7 +919,10 @@ public static class Snapshot
             PersistenceJson.Need(AttacksUsed, "budget attacksUsed"),
             PersistenceJson.Need(AttacksAllowed, "budget attacksAllowed"),
             ActionWeapon,
-            BonusWeapon);
+            BonusWeapon,
+            PersistenceJson.Need(SquaresMoved, "budget squaresMoved"),
+            PersistenceJson.Need(AttacksDeclared, "budget attacksDeclared"),
+            PersistenceJson.Need(LightAttackAction, "budget lightAttackAction"));
     }
 
     /// <summary>How much of one pool a unit has spent; the list is written in stored (pool id) order.</summary>
@@ -910,8 +942,8 @@ public static class Snapshot
     }
 
     /// <summary>
-    /// The fight in progress: the initiative order as unit ids, the current slot, the round, and the vacated-turn and
-    /// before-round-1 markers.
+    /// The fight in progress: the initiative order as unit ids, the current slot, the round, the vacated-turn and
+    /// before-round-1 markers, and the turn holder's own-turn id lists (M1-16c-2 lead's call 3), each id-sorted.
     /// </summary>
     private sealed class CombatDto
     {
@@ -920,6 +952,8 @@ public static class Snapshot
         [JsonPropertyName("round"), JsonPropertyOrder(2), JsonRequired] public long? Round { get; set; }
         [JsonPropertyName("turnVacated"), JsonPropertyOrder(3), JsonRequired] public bool? TurnVacated { get; set; }
         [JsonPropertyName("beforeRound1"), JsonPropertyOrder(4), JsonRequired] public bool? BeforeRound1 { get; set; }
+        [JsonPropertyName("turnStartAdjacent"), JsonPropertyOrder(5), JsonRequired] public int[]? TurnStartAdjacent { get; set; }
+        [JsonPropertyName("lungeUsed"), JsonPropertyOrder(6), JsonRequired] public int[]? LungeUsed { get; set; }
     }
 
     /// <summary>The run end; the cause by name, the killing event id null unless the hero died.</summary>
@@ -1221,6 +1255,11 @@ public static class Snapshot
         [JsonPropertyName("weapon"), JsonPropertyOrder(16), JsonRequired] public int? Weapon { get; set; }
         [JsonPropertyName("attackAbility"), JsonPropertyOrder(17), JsonRequired] public string? AttackAbility { get; set; }
         [JsonPropertyName("aim"), JsonPropertyOrder(18), JsonRequired] public bool? Aim { get; set; }
+        // A weapon attack's verb opt-out, Cleave's second target and the primary's Exploit dice (M1-16c-2 lead's calls 6
+        // and 7; version 17): false, null and 0 for any frame that does not set them.
+        [JsonPropertyName("declineVerb"), JsonPropertyOrder(19), JsonRequired] public bool? DeclineVerb { get; set; }
+        [JsonPropertyName("secondary"), JsonPropertyOrder(20), JsonRequired] public int? Secondary { get; set; }
+        [JsonPropertyName("primaryExploit"), JsonPropertyOrder(21), JsonRequired] public int? PrimaryExploit { get; set; }
 
         public static FrameDto From(AbilityFrame f)
         {
@@ -1250,6 +1289,9 @@ public static class Snapshot
                     : Enum.IsDefined(ability) ? ability.ToString()
                     : throw new InvalidOperationException("Cannot save a suspended weapon attack whose roll ability is not defined."),
                 Aim = f.Aim,
+                DeclineVerb = f.DeclineVerb,
+                Secondary = f.Secondary?.Value,
+                PrimaryExploit = f.PrimaryExploit,
             };
             switch (f.Target)
             {
@@ -1324,7 +1366,10 @@ public static class Snapshot
                 mode,
                 Weapon,
                 AttackAbility is null ? null : PersistenceJson.ParseEnum<Ability>(AttackAbility, "resolution attackAbility"),
-                PersistenceJson.Need(Aim, "resolution aim"));
+                PersistenceJson.Need(Aim, "resolution aim"),
+                PersistenceJson.Need(DeclineVerb, "resolution declineVerb"),
+                Secondary is { } secondary ? new UnitId(secondary) : null,
+                PersistenceJson.Need(PrimaryExploit, "resolution primaryExploit"));
         }
     }
 

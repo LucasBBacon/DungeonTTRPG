@@ -148,14 +148,18 @@ public static partial class AbilityUse
     /// The command refuses with this code. A weapon attack (M1-16b-2; <paramref name="mode"/> null is melee) is checked
     /// by <see cref="WeaponAttack.Ready"/> before the shape (<see cref="CommandError.NoWeapon"/>, then
     /// <see cref="CommandError.LoadingSpent"/>), and its range is its source's (<see cref="WeaponAttack.Source"/>:
-    /// <see cref="CommandError.TooClose"/>, then <see cref="CommandError.OutOfRange"/>); the rest is unchanged.
+    /// <see cref="CommandError.TooClose"/>, then <see cref="CommandError.OutOfRange"/>); the rest is unchanged. The verb
+    /// opt-out (<paramref name="declineVerb"/>; M1-16c-2 lead's call 6) is <see cref="CommandError.InvalidOption"/> on an
+    /// ability that is not a weapon attack (with the mode's refusal), and, once <see cref="WeaponAttack.Ready"/> passes,
+    /// on a weapon attack that is not <see cref="WeaponAttack.Declinable"/>.
     /// </summary>
     public static CommandError CheckTarget(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null,
+        bool declineVerb = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        return Targetable(rules, View(rules, s, user, abilityId, target), user, abilityId, target, mode);
+        return Targetable(rules, View(rules, s, user, abilityId, target), user, abilityId, target, mode, declineVerb);
     }
 
     /// <summary>
@@ -277,11 +281,26 @@ public static partial class AbilityUse
     /// <c>combatStarted</c> triggers, while no unit holds the turn (plan call 8). First the user's conditions' turn-part
     /// denials (CO 7.1; M1-12b plan call 22): an action-costing use is refused (<see cref="CommandError.ActionDenied"/>)
     /// while a held instance denies the action, or denies <c>oneOf</c> and the bonus action is already spent; a bonus-action
-    /// use likewise (<see cref="CommandError.BonusActionDenied"/>). Movement is not denied here.
+    /// use likewise (<see cref="CommandError.BonusActionDenied"/>). Movement is not denied here. The off-hand attack
+    /// (<see cref="WeaponAttack.OffHandAbility"/>; M1-16c-2 Task 13) has its own cost stage first:
+    /// <see cref="CommandError.NoWeapon"/>, the denial (as the action under Nick, <see cref="WeaponAttack.NickApplies"/>),
+    /// <see cref="CommandError.OffHandNotReady"/>, <see cref="CommandError.OffHandUsed"/>, then
+    /// <see cref="CommandError.NoBonusActionLeft"/> unless Nick.
     /// </summary>
     internal static CommandError Payable(RulesContext rules, GameState s, UnitId user, AbilityDefinition ability)
     {
         var budget = s.FindUnit(user)!.Budget;
+        if (WeaponAttack.HandOf(ability) == Hand.Off)
+        {
+            var offHand = OffHandPayable(rules, s, user, budget);
+            if (offHand != CommandError.None)
+            {
+                return offHand;
+            }
+
+            return ability.Pool is { } offHandPool ? Pools.CheckSpend(rules, s, user, offHandPool.PoolId, offHandPool.Count) : CommandError.None;
+        }
+
         var cost = ability.Cost;
         if (Denied(rules, s, user, cost.Kind, budget) is { } denied)
         {
@@ -310,6 +329,39 @@ public static partial class AbilityUse
         }
 
         return ability.Pool is { } pool ? Pools.CheckSpend(rules, s, user, pool.PoolId, pool.Count) : CommandError.None;
+    }
+
+    // M1-16c-2 Task 13 (W 11.3 :1263-1276; owner answers 2, 5 and 7; lead's call 10): the off-hand attack's cost stage,
+    // in this order. NoWeapon first: no weapon in the off hand of the active set, or a monster, which has no off-hand
+    // attack at all (WeaponAttack.Ready repeats both). Then the turn-part denial, as the action for a Nick attack
+    // (WeaponAttack.NickApplies; it is part of the Attack action) and as the bonus action otherwise. Then the trigger:
+    // no light Attack-action attack this turn (TurnBudget.LightAttackAction 0; never set by the opener, and kept across a
+    // set or hand swap). Then once per turn (TurnKeys.OffHand). Then, for the bonus form only, the bonus action itself.
+    // Payable checks a pool after it, as for any ability (act.offhand holds none).
+    private static CommandError OffHandPayable(RulesContext rules, GameState s, UnitId user, TurnBudget budget)
+    {
+        if (Weapons.Held(rules, s, user, Hand.Off) is null || WeaponAttack.IsMonster(rules, user))
+        {
+            return CommandError.NoWeapon;
+        }
+
+        bool nick = WeaponAttack.NickApplies(rules, s, user);
+        if (Denied(rules, s, user, nick ? CostKind.Attack : CostKind.Bonus, budget) is { } denied)
+        {
+            return denied;
+        }
+
+        if (budget.LightAttackAction == 0)
+        {
+            return CommandError.OffHandNotReady;
+        }
+
+        if (WeaponAttack.Spent(s, user, TurnKeys.OffHand))
+        {
+            return CommandError.OffHandUsed;
+        }
+
+        return !nick && budget.BonusUsed ? CommandError.NoBonusActionLeft : CommandError.None;
     }
 
     // Plan call 22: the turn part an action or bonus-action use spends, refused while a held condition denies it. Stand's
@@ -343,7 +395,8 @@ public static partial class AbilityUse
 
     /// <summary><see cref="CheckTarget"/> on a view already taken.</summary>
     internal static CommandError Targetable(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null,
+        bool declineVerb = false)
     {
         var usable = Usable(rules, s, user, abilityId);
         if (usable != CommandError.None)
@@ -358,7 +411,7 @@ public static partial class AbilityUse
 
         var holder = s.FindUnit(user)!;
         var ability = rules.Ability(abilityId);
-        if (mode is not null && !ability.WeaponAttack)
+        if ((mode is not null || declineVerb) && !ability.WeaponAttack)
         {
             return CommandError.InvalidOption;
         }
@@ -372,6 +425,12 @@ public static partial class AbilityUse
             if (ready != CommandError.None)
             {
                 return ready;
+            }
+
+            // M1-16c-2 lead's call 6: the opt-out needs an optional verb, decided after NoWeapon and LoadingSpent.
+            if (declineVerb && !WeaponAttack.Declinable(rules, s, user, ability, attackMode))
+            {
+                return CommandError.InvalidOption;
             }
         }
 
@@ -608,7 +667,7 @@ public static partial class AbilityUse
     }
 
     // M1-14a plan call 4 (AB 7.2): a target more than one size larger than the user is refused.
-    private static bool TooLarge(UnitSize user, UnitSize target) => (int)target > (int)user + 1;
+    internal static bool TooLarge(UnitSize user, UnitSize target) => (int)target > (int)user + 1;
 
     // M1-14a plan call 2: the who filter on one named unit. Only allyOrSelf lets the user name itself.
     private static bool PassesWho(TargetWho who, Unit user, Unit named) => who switch

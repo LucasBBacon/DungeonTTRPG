@@ -244,6 +244,17 @@ public enum CommandError
 
     /// <summary>The action only exists as a follow-up to a hit (ruling 4), and no hit opened it.</summary>
     OnHitOnly,
+
+    // M1-16c-2: the off-hand attack's refusals (W 11.3; lead's call 10; Task 13). Greyed rows use doc "ab".
+
+    /// <summary>
+    /// The off-hand attack before its trigger: no Attack-action attack with the main-hand light weapon this turn
+    /// (<see cref="TurnBudget.LightAttackAction"/> 0; owner answer 2). The opener never sets it (owner answer 5).
+    /// </summary>
+    OffHandNotReady,
+
+    /// <summary>The off-hand attack was already made this turn (<see cref="TurnKeys.OffHand"/> at the turn id; W 11.3).</summary>
+    OffHandUsed,
 }
 
 /// <summary>
@@ -342,6 +353,7 @@ public static class Engine
             SetReactionPolicyCommand policy => ApplySetReactionPolicy(state, policy, rules),
             MoveItemCommand moveItem => PartyView.Apply(state, moveItem, rules),
             SwapWeaponSetsCommand swap => CombatItems.Swap(state, swap, rules),
+            SwapHandsCommand swapHands => CombatItems.SwapHands(state, swapHands, rules),
             RetrieveCommand retrieve => CombatItems.Retrieve(state, retrieve, rules),
             PickUpCommand pickUp => CombatItems.PickUp(state, pickUp, rules),
             AnswerDecisionCommand answer => ApplyAnswer(state, answer, rules),
@@ -474,7 +486,7 @@ public static class Engine
     private static StepResult ApplyOpener(GameState state, UseAbilityCommand use, RulesContext rules)
     {
         var view = AbilityUse.View(rules, state, use.User, use.AbilityId, use.Target);
-        var error = AbilityUse.Targetable(rules, view, use.User, use.AbilityId, use.Target, use.Mode);
+        var error = AbilityUse.Targetable(rules, view, use.User, use.AbilityId, use.Target, use.Mode, use.DeclineVerb);
         if (error != CommandError.None)
         {
             return Reject(state, error);
@@ -492,7 +504,7 @@ public static class Engine
 
         if (s.FindUnit(use.User) is not null && AbilityUse.Payable(rules, s, use.User, ability) == CommandError.None)
         {
-            var (used, resolved) = Resolution.Use(rules, s, use.User, ability, use.Target, opener: true, mode: use.Mode);
+            var (used, resolved) = Resolution.Use(rules, s, use.User, ability, use.Target, opener: true, mode: use.Mode, declineVerb: use.DeclineVerb);
             if (resolved.Resolution is { } frame)
             {
                 // Suspended: the use's events are held, not dispatched (M1-12a plan call 12); combat start's were above.
@@ -524,7 +536,8 @@ public static class Engine
             return Reject(state, error);
         }
 
-        var (events, next) = Resolution.Use(rules, state, use.User, rules.Ability(use.AbilityId), use.Target, mode: use.Mode);
+        var (events, next) = Resolution.Use(
+            rules, state, use.User, rules.Ability(use.AbilityId), use.Target, mode: use.Mode, declineVerb: use.DeclineVerb);
         return new StepResult(next, events, CommandError.None);
     }
 
@@ -626,7 +639,8 @@ public static class Engine
         else
         {
             var use = (UseAbilityCommand)command;
-            (own, s) = Resolution.Use(rules, s, use.User, rules.Ability(use.AbilityId), use.Target, mode: use.Mode);
+            (own, s) = Resolution.Use(
+                rules, s, use.User, rules.Ability(use.AbilityId), use.Target, mode: use.Mode, declineVerb: use.DeclineVerb);
             if (s.Resolution is not null)
             {
                 // A use out of combat draws nothing (it is refused NotInCombat if it would), so no reaction window opens.
@@ -712,7 +726,9 @@ public static class Engine
     };
 
     private static CommandError CheckUse(RulesContext rules, GameState s, UseAbilityCommand use) =>
-        AbilityUse.Targetable(rules, AbilityUse.View(rules, s, use.User, use.AbilityId, use.Target), use.User, use.AbilityId, use.Target, use.Mode);
+        AbilityUse.Targetable(
+            rules, AbilityUse.View(rules, s, use.User, use.AbilityId, use.Target), use.User, use.AbilityId, use.Target, use.Mode,
+            use.DeclineVerb);
 
     // Every unit's id, in id order (the units are kept sorted by id).
     private static ImmutableArray<UnitId> UnitIds(GameState s)
@@ -900,7 +916,8 @@ public static class Engine
     /// so after the provoke stage the re-check cannot fail: the throw marks W 8's segment-end seam, where a later reaction
     /// that does must end the command, accepted, with no <see cref="UnitMoved"/> and no movement spent (RR10 2.1 item 4).
     /// The step spends its cost (<see cref="Turns.StepCost"/>: 2 for a crawl or a drag, otherwise 1; M1-13b plan call 3)
-    /// and does not tick (ticks are out-of-combat time, CO 5.5); a drag's held unit then follows
+    /// and counts one own square moved (<see cref="Turns.CountOwnStep"/>; M1-16c-2), and does not tick (ticks are
+    /// out-of-combat time, CO 5.5); a drag's held unit then follows
     /// (<see cref="ForcedMovement.Follow"/>; M1-13b plan call 5), before the one separation check; a step onto a shrine
     /// raises its decision.
     /// </summary>
@@ -921,7 +938,7 @@ public static class Engine
         events.Add(new UnitMoved(unit.Id, from, to));
         int cost = Turns.StepCost(rules, s, unit.Id, to, move.Drag);
         var budget = unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + cost) };
-        var next = s with { Units = s.Units.SetItem(index, unit with { Pos = to, Budget = budget }) };
+        var next = Turns.CountOwnStep(s with { Units = s.Units.SetItem(index, unit with { Pos = to, Budget = budget }) }, unit.Id);
 
         // M1-13b plan call 5: the held unit follows (budget untouched); the one separation check below follows it.
         if (move.Drag)

@@ -359,7 +359,7 @@ public class AbilityShapeTests
         Assert.Equal(text, loaded.Save());
 
         // The self form is exclusive, true when given, and belongs to useAbility only.
-        string head = "{\"version\":16,\"seed\":7,\"commands\":[";
+        string head = "{\"version\":17,\"seed\":7,\"commands\":[";
         foreach (string bad in new[]
         {
             "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"test.guard\",\"self\":true,\"targets\":[1]}",
@@ -375,7 +375,7 @@ public class AbilityShapeTests
         var asked = Asked(new SelfTarget());
         string json = Snapshot.Save(asked);
         Assert.Contains("\"targets\":null,\"point\":null,\"dir\":null,", json);
-        Assert.Contains("\"harmful\":false,\"self\":true,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false}", json);
+        Assert.Contains("\"harmful\":false,\"self\":true,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false,\"declineVerb\":false,\"secondary\":null,\"primaryExploit\":0}", json);
         var back = Snapshot.Load(json);
         Assert.IsType<SelfTarget>(back.Resolution!.Target);
         Assert.Equal(json, Snapshot.Save(back));
@@ -384,7 +384,7 @@ public class AbilityShapeTests
 
         // Other frames write "self": null; a frame with no self key, or with "self": false, is refused.
         string units = Snapshot.Save(Asked(new UnitsTarget([Hero])));
-        Assert.Contains("\"harmful\":false,\"self\":null,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false}", units);
+        Assert.Contains("\"harmful\":false,\"self\":null,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false,\"declineVerb\":false,\"secondary\":null,\"primaryExploit\":0}", units);
         Assert.Contains(",\"self\":null,", units);
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(units.Replace(",\"self\":null,", ",", StringComparison.Ordinal)));
         Assert.Contains("\"self\":true,", json);

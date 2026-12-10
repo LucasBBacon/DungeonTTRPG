@@ -37,6 +37,7 @@ public class BasicActionTests
     private const string Search = "act.search";
     private const string Frighten = "act.frighten";
     private const string Rally = "act.rally";
+    private const string OffHand = "act.offhand";
 
     /// <summary>The plan's fixture for the <c>attack</c> cost: single, range 1, a flat 1 bludgeoning, no roll.</summary>
     private const string Strike = "test.attack_cost_strike";
@@ -48,7 +49,7 @@ public class BasicActionTests
     private const string Slowed = "test.ba.slowed";
 
     private static readonly ImmutableArray<string> Actions =
-        [Attack, Dash, Dodge, DropProne, Frighten, Grapple, Hide, Rally, Search, Shove, ShoveProne];
+        [Attack, Dash, Dodge, DropProne, Frighten, Grapple, Hide, OffHand, Rally, Search, Shove, ShoveProne];
 
     /// <summary>The repository's content, its effects file replaced by the two speed modifiers (it holds none).</summary>
     private static readonly ContentSet Content = ContentLoader.Load(
@@ -276,6 +277,17 @@ public class BasicActionTests
         Assert.True(attack.Damage.IsEmpty);
         Assert.True(attack.CombatOnly);
         Assert.Null(attack.DeclaredAbility);
+
+        // The off-hand attack (M1-16c-2 Task 12; W 11.3, lead's call 10): act.attack's shape at the bonus cost.
+        var offHand = R.Ability(OffHand);
+        Assert.Equal(new TargetSpec(TargetShape.Single, 0, 1, 0, false), offHand.Target);
+        Assert.Equal(TargetWho.Any, offHand.Target!.Who);
+        Assert.Equal(CostKind.Bonus, offHand.Cost.Kind);
+        Assert.True(offHand.WeaponAttack);
+        Assert.Null(offHand.Resolve);
+        Assert.True(offHand.Damage.IsEmpty);
+        Assert.True(offHand.CombatOnly);
+        Assert.Null(offHand.DeclaredAbility);
 
         var push = Assert.Single(R.Ability(Shove).ForcedMovement);
         Assert.Equal(1, push.Squares);

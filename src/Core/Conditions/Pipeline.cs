@@ -40,6 +40,9 @@ public enum ConditionEntry
 
     /// <summary>A talisman: applied at once, every step skipped.</summary>
     Talisman,
+
+    /// <summary>A weapon verb (Topple): enters at the blocks. Not persisted.</summary>
+    Verb,
 }
 
 /// <summary>The CO 9.2 pipeline steps, in order (M1-12b plan call 2).</summary>
@@ -167,7 +170,7 @@ public static class EntryTable
     public static (PipelineStep EntersAt, ImmutableArray<PipelineStep> Skips) Of(ConditionEntry entry) => entry switch
     {
         ConditionEntry.AbilityUse => (PipelineStep.RiderGate, None),
-        ConditionEntry.SkillAction or ConditionEntry.AuraPulse or ConditionEntry.Terrain or ConditionEntry.BurningSpread => (PipelineStep.Blocks, None),
+        ConditionEntry.SkillAction or ConditionEntry.AuraPulse or ConditionEntry.Terrain or ConditionEntry.BurningSpread or ConditionEntry.Verb => (PipelineStep.Blocks, None),
         ConditionEntry.TriggerAction => (PipelineStep.Blocks, Contest),
         ConditionEntry.Relation or ConditionEntry.StagedLastStage => (PipelineStep.Blocks, ContestGearWard),
         ConditionEntry.EngineGrant => (PipelineStep.Stacking, BeforeStacking),

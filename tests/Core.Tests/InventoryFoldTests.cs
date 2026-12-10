@@ -329,7 +329,7 @@ public class InventoryFoldTests
     [InlineData(LocationKind.Belt, LocationKind.Pack, true, false)]
     [InlineData(LocationKind.Pack, LocationKind.WeaponSet, true, true)]
     [InlineData(LocationKind.Pack, LocationKind.Pack, true, false)]
-    [InlineData(LocationKind.WeaponSet, LocationKind.WeaponSet, true, false)]
+    [InlineData(LocationKind.WeaponSet, LocationKind.WeaponSet, true, true)]
     [InlineData(LocationKind.Belt, LocationKind.Belt, true, false)]
     [InlineData(LocationKind.Pack, LocationKind.Belt, true, true)]
     [InlineData(LocationKind.Armour, LocationKind.Pack, false, false)]

@@ -60,6 +60,67 @@ internal static class CombatItems
     }
 
     /// <summary>
+    /// <paramref name="command"/> on <paramref name="s"/> (M1-16c-2 lead's call 11; W 11.3 :1256-1259; ITEMS 7.1, 18.1):
+    /// the main-hand and off-hand items of the unit's active set exchange places. A refusal returns <paramref name="s"/>
+    /// itself with no events and the first reason that applies, in Retrieve's order (costs before the set check):
+    /// <see cref="CommandError.UnknownUnit"/>; <see cref="CommandError.InvalidTarget"/> (not a party unit, or either hand
+    /// of the active set empty); in combat only <see cref="CommandError.NotYourTurn"/>, the bonus-action denial
+    /// (<see cref="CommandError.BonusActionDenied"/>) and <see cref="CommandError.NoBonusActionLeft"/>; then
+    /// <see cref="Inventory.CheckSet"/> on the exchanged set, read from the item records so a shield or focus is checked
+    /// too (<see cref="CommandError.WrongHand"/>, <see cref="CommandError.HandBlocked"/>). Otherwise it emits
+    /// <see cref="ItemMoved"/> of the off-hand item to the main hand, then of the main-hand item to the off hand (the
+    /// party view's exchange order), folds them, and in combat sets <see cref="TurnBudget.BonusUsed"/>. It does not close
+    /// an open Attack action and leaves the turn's attack facts alone, so an earlier unlock of the off hand survives it
+    /// (owner answer 7).
+    /// </summary>
+    internal static StepResult SwapHands(GameState s, SwapHandsCommand command, RulesContext rules)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(rules);
+
+        if (s.FindUnit(command.Unit) is not { } unit)
+        {
+            return Reject(s, CommandError.UnknownUnit);
+        }
+
+        var set = Inventory.Active(s, unit.Id);
+        var mainSlot = new WeaponSetSlot(unit.Id, set, Hand.Main);
+        var offSlot = new WeaponSetSlot(unit.Id, set, Hand.Off);
+        if (unit.Faction != Faction.Party
+            || Inventory.At(s, mainSlot) is not { } main
+            || Inventory.At(s, offSlot) is not { } off)
+        {
+            return Reject(s, CommandError.InvalidTarget);
+        }
+
+        if (s.Combat is { } combat)
+        {
+            var error = CheckBonus(s, rules, combat, unit);
+            if (error != CommandError.None)
+            {
+                return Reject(s, error);
+            }
+        }
+
+        // The exchanged set: the off-hand item in the main hand, the main-hand item in the off hand.
+        var setError = Inventory.CheckSet(rules, PartyView.Record(rules, off), PartyView.Record(rules, main));
+        if (setError != CommandError.None)
+        {
+            return Reject(s, setError);
+        }
+
+        ImmutableArray<GameEvent> events = [new ItemMoved(off.Id, offSlot, mainSlot), new ItemMoved(main.Id, mainSlot, offSlot)];
+        var next = InventoryFold.ApplyAll(s, events);
+        if (s.Combat is not null)
+        {
+            next = SpendBonus(next, unit.Id);
+        }
+
+        return new StepResult(next, events, CommandError.None);
+    }
+
+    /// <summary>
     /// <paramref name="command"/> on <paramref name="s"/> (plan call 5; ITEMS 7.1: pack to belt or to an empty spare set,
     /// the action in combat (<c>packInCombat: action</c>), "Free" out of it). A refusal returns <paramref name="s"/> itself
     /// with no events and the first reason that applies, in this order: <see cref="CommandError.UnknownItem"/>;

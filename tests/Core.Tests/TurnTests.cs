@@ -57,6 +57,31 @@ public class TurnTests
     private static readonly TurnBudget Used = new(3, 1, true, true, true, true);
 
     [Fact]
+    public void Own_turn_is_the_holder_an_opener_or_no_fight()
+    {
+        var open = Open();
+        var one = new UnitId(1);
+        var two = new UnitId(2);
+
+        // No combat: every unit's own turn.
+        Assert.True(Turns.OwnTurn(open, one));
+
+        // The holder, and not another unit.
+        var fight = InCombat();
+        var holder = fight.Combat!.CurrentUnit;
+        var other = fight.Combat.Order.First(u => u != holder);
+        Assert.True(Turns.OwnTurn(fight, holder));
+        Assert.False(Turns.OwnTurn(fight, other));
+
+        // Before round 1, a unit holding an opener mark: true. One without: false.
+        var held = open with { Combat = new CombatState([one, two, new UnitId(3)], 0, 1, BeforeRound1: true) };
+        var charge = new OpenerCharge(new TurnBudget(0, 1, false, false, false, false), []);
+        var marked = held with { Units = held.Units.SetItem(held.Units.IndexOf(held.FindUnit(two)!), held.FindUnit(two)! with { Opener = charge }) };
+        Assert.True(Turns.OwnTurn(marked, two));
+        Assert.False(Turns.OwnTurn(marked, one));
+    }
+
+    [Fact]
     public void Starting_combat_rolls_initiative_and_starts_the_first_turn()
     {
         var s = Open();
@@ -347,10 +372,10 @@ public class TurnTests
     }
 
     [Theory]
-    [InlineData("{\"version\":16,\"seed\":7,\"commands\":[{\"type\":\"endTurn\"}]}")]
-    [InlineData("{\"version\":16,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"dir\":\"E\"}]}")]
-    [InlineData("{\"version\":16,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"decision\":1}]}")]
-    [InlineData("{\"version\":16,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"option\":0}]}")]
+    [InlineData("{\"version\":17,\"seed\":7,\"commands\":[{\"type\":\"endTurn\"}]}")]
+    [InlineData("{\"version\":17,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"dir\":\"E\"}]}")]
+    [InlineData("{\"version\":17,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"decision\":1}]}")]
+    [InlineData("{\"version\":17,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"option\":0}]}")]
     public void An_end_turn_with_missing_or_foreign_fields_is_refused(string json) =>
         Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(json));
 

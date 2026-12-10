@@ -177,12 +177,14 @@ public static class Effects
 
     /// <summary>
     /// <see cref="RollModeOf(RulesContext, GameState, IEnumerable{ValueTuple{UnitId, string, UnitId?}})"/> with one more
-    /// disadvantage source when <paramref name="extraDisadvantage"/> is set (M1-14a plan call 3: Frighten's repeat rule).
-    /// The flag joins the sources before the D-15 fold, which runs once: with an advantage already present the roll is
+    /// disadvantage source when <paramref name="extraDisadvantage"/> is set (M1-14a plan call 3: Frighten's repeat rule),
+    /// and one more advantage source when <paramref name="extraAdvantage"/> is set (M1-16c-2: Lunge, W 7.5 step 2).
+    /// The flags join the sources before the D-15 fold, which runs once: with an advantage already present the roll is
     /// <see cref="RollMode.Normal"/>, and with both already present it stays Normal.
     /// </summary>
     internal static RollMode RollModeOf(
-        RulesContext rules, GameState s, IEnumerable<(UnitId Unit, string Target, UnitId? Other)> sources, bool extraDisadvantage)
+        RulesContext rules, GameState s, IEnumerable<(UnitId Unit, string Target, UnitId? Other)> sources, bool extraDisadvantage,
+        bool extraAdvantage = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -193,7 +195,7 @@ public static class Effects
             throw new ArgumentException("A roll mode needs at least one source.", nameof(sources));
         }
 
-        bool advantage = false;
+        bool advantage = extraAdvantage;
         bool disadvantage = extraDisadvantage;
         foreach (var (unit, rollTarget, other) in pairs)
         {

@@ -767,15 +767,21 @@ families and verbs.
   Graze, Pry.
 - Carried from M1-13a: the verb rules are the first real sources of the
   M1-13a records (Topple's Prone) and of M1-13b's forced movement.
+  **Built in M1-16c-2:** Topple is the first verb Prone source
+  (`ToppleTests.A_hit_topples_a_target_that_fails_its_save`).
 - Carried from M1-13b: the verb-moved-this-round mark (a per-unit state
   change; a push or pull by a verb is a verb-sourced part, so it never
   collides) is M1-16's. M1-13b's `ForcedMovement.Plan` already takes the
-  `VerbSourced` flag on each part.
+  `VerbSourced` flag on each part. **Built in M1-16c-2:**
+  `ForcedResolveTests.A_verb_part_marks_the_target_in_combat`,
+  `PushTests.A_verb_only_push_into_a_wall_is_blocked`.
 - Carried from M1-14a: an attacks-per-action counter (Nick, Extra
   Attack). M1-14a pays the `attack` cost exactly as `action` (one attack
   per Attack action at levels 1–3; AB 7.1), and the derived Attack
   ability is M1-16's (ruled 2026-12-09, M1-16b ruling 5: the turn budget
-  stores one open Attack action).
+  stores one open Attack action). **Nick's half built in M1-16c-2:**
+  `NickTests.Nick_keeps_the_Attack_action_open`; Extra Attack stays
+  M1-20.
 - Carried from M1-14b (opportunity attacks at reach 1 from a held
   `leaveZone` record, owner ruling 6 of 2026-12-04; W 8's weapon choice
   replaces the record here):
@@ -856,11 +862,13 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     Done-when share: W 21.2 tests 19 and 26 and the 16c-1 halves of 5 and
     18 (bounds and order for Graze and Skewer); box 3 for Graze and
     Skewer. The tests are named in the share line under the carries.
-  - **M1-16c-2, the rest:** steps 9 and 10 and the other verbs'
+  - **M1-16c-2, the rest** ([plan](../superpowers/plans/2026-12-10-m1-16c-2-verb-state.md); **built**; the
+    [README notes](README.md#m1-16c-2-notes-for-owners)): steps 9 and 10 and the other verbs'
     behaviour (Push, Topple, Cleave, Aim, Lunge, Nick), the opt-out input,
     the off-hand attack, the hand swap, and all new saved state under one
-    save bump. Done-when share: tests 14, 21, 24, 28, 29, 32, the
-    16c-2 halves of 5 and 18; box 3 for every other verb.
+    save bump (save 17, rules 15). Done-when share: tests 14, 21, 24, 28, 29, 32, the
+    16c-2 halves of 5 and 18; box 3 for Push, Topple, Cleave, Aim, Lunge
+    and Nick (Parry and Receive get theirs in M1-16d, Pry in M1-17).
 - **M1-16d, threat and reactions:** per-holder reach and threat, the
   opportunity-attack weapon choice, Receive, the Parry window, Push on
   reactions with the segment end, the move frame; the off-turn `onHit`
@@ -896,6 +904,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     (`MonsterWeaponTests.Precision_on_adds_a_flat_per_band`) and test 25's
     natural-die half
     (`MonsterWeaponTests.Natural_attacks_take_the_row_die_stepped_down_for_minions`).
+  - M1-16c-1's and M1-16c-2's shares: in their share lines under the
+    carries below.
   - M1-16b-2's share:
     - 1: `WeaponAttackTests.The_ability_choice`;
     - 2: `WeaponAttackTests.Dexterity_damage_with_negative_Strength`, and the minimum damage in
@@ -929,7 +939,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   rule 10's focus verb (M2).
 - [ ] Preview equals resolution for every family (property test).
   - The attack itself: `WeaponPreviewTests.Preview_equals_resolution` (every shipped family and mode, profile and
-    natural); verbs (16c) and reactions (16d) remain.
+    natural); the verbs are built (16c-1 and 16c-2: box 3 in
+    `WeaponPreviewTests`, named in the share lines under the carries); reactions (16d) remain.
 
 **Carries from M1-16a**, by name (each sub-step's plan takes its list):
 - **M1-16b:**
@@ -1048,37 +1059,66 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   The B11 `SecondaryEligible` seam is built; its guard is carried to
   M1-35. The provisional fields `modes`, `strengthOnly`, `oncePer` and
   `effectKinds` are read or settled in 16c-1; `ownTurnOnly`,
-  `previewHint`, `verbSourcedMove` and `optional` stay for 16c-2.
-  **Open for M1-16c-2:** the items below, each marked where 16c-1 built part of it.)
+  `previewHint`, `verbSourcedMove` and `optional` were left for 16c-2.
+  **Built in M1-16c-2** ([plan](../superpowers/plans/2026-12-10-m1-16c-2-verb-state.md)):
+  the items below, each marked with what built it.)
   - the verb pipeline steps 9 and 10, and step 12's Cleave (steps 6 and
-    12's Skewer are built in 16c-1);
-  - the opt-out input for Push, Topple and Cleave (ruling 7);
-  - the provisional verb fields of plan call 4 (trigger, policy, preview
-    hint, `ownTurnOnly`, `verbSourcedMove`, `optional`; `modes` and
-    `effectKinds` were settled in 16c-1), reshaped if the 16c answers
-    need it;
+    12's Skewer are built in 16c-1). **Built:** Topple (step 9), Push
+    (step 10) and Cleave (step 12), in W 7.5's order
+    (`VerbPipelineOrderTests`);
+  - the opt-out input for Push, Topple and Cleave (ruling 7). **Built:**
+    `UseAbilityCommand.DeclineVerb` (lead's call 6;
+    `OptOutTests.Declining_an_optional_verb_is_accepted`);
+  - the provisional verb fields of plan call 4 (`modes` and `effectKinds`
+    were settled in 16c-1). **Closed, field by field:**
+    - `trigger`: settled in 16c-1, by `VerbHooks` and the loader's trigger
+      check (16c-1 Task 1);
+    - `policy`: M1-16d (Parry and Receive), unchanged here;
+    - `previewHint`: read through `VerbPreview.Second` and `Landing`,
+      pinned by `VerbRecordTests.Each_built_verbs_preview_hint_has_a_reader`;
+      `plantedBadge` and `qualifyingSquares` carry to M1-25, `wardAc` and
+      `zoneRing` to M1-16d;
+    - `ownTurnOnly`: read by Aim and Lunge (16c-2 Task 9);
+    - `verbSourcedMove`: read by Push (16c-2 Task 7): a second
+      verb-sourced move on the same unit in the same round is dropped;
+    - `optional`: read by the opt-out (16c-2 Task 4);
   - Nick and the attack counter (cross-spec B9); the counter is built in
-    M1-16b (M1-16b ruling 5); Nick adds its attack to the open Attack
-    action;
-  - the hand swap and its ITEMS 18.1 row (cross-spec B10);
-  - the Cleave anchor (critique C6);
+    M1-16b (M1-16b ruling 5). **Built** as lead's call 10 reads WA-37's
+    "Nick adds its attack to the open Attack action": Nick's attack
+    spends none of the action's attacks and lapses when another action
+    starts (REC ruling 5) (`NickTests.Nick_keeps_the_Attack_action_open`,
+    `NickTests.Nick_lapses_after_another_action`);
+  - the hand swap and its ITEMS 18.1 row (cross-spec B10). **Built:**
+    `SwapHandsCommand` (lead's call 11; `HandSwapTests`), the ITEMS 18.1
+    row and the 7.1 note;
+  - the Cleave anchor (critique C6). **Built** (owner answer 4):
+    `CleaveTests.The_anchor_follows_the_push`;
   - (Graze's damage path, critique C5, and Skewer test 19 with SK-2 are built in 16c-1.)
-  - Shove's Prone does not share Topple's count (N2, synth §4);
+  - Shove's Prone does not share Topple's count (N2, synth §4). **Built:**
+    `ToppleTests.Shove_prone_after_a_Topple_attempt_lands`
+    (`sharesToppleCount` is M2's);
   - (the secondary-target seam, B11, is built in 16c-1; its guard is carried to M1-35;)
   - Topple's Prone as the first verb Prone source (`act.shove_prone`
-    already applies Prone), and the verb-moved mark (the M1-13a and M1-13b carries above);
+    already applies Prone), and the verb-moved mark. **Built** (the
+    M1-13a and M1-13b carries above);
   - the opener and `turnId` (Q8): the raise at combat declaration is
-    M1-16b's (M1-16b lead's call 5); Aim and Lunge on the opener stay
-    here (critique D1), and so does Nick on an opener (M1-16b lead's
-    call 15);
+    M1-16b's (M1-16b lead's call 5). **Built** (owner answer 5): Aim on
+    the opener (`AimTests.An_opener_aims_and_round_one_aims_again`), no
+    Lunge (`LungeTests.An_opener_never_lunges`), and no off-hand unlock
+    or Nick (`OffHandAttackTests.An_opener_never_unlocks_the_off_hand`);
   - (the effect kinds of open questions ruling 3, W 20.1, are built in 16c-1;)
   - whether an `attack`-cost use (Shove, grapple) counts as an
     Attack-action attack for the off-hand trigger, moved here from
-    M1-16b (M1-16b ruling 5): read W 11.3's "at least one Attack-action
-    attack" against SRD 5.2.1's Light rule, with open questions ruling
-    15's SRD check;
+    M1-16b (M1-16b ruling 5). **Answered** by owner answer 2: it does not
+    (`OffHandAttackTests.Other_attacks_do_not_unlock_it`). Lead's call 8
+    reads Aim's and Lunge's "attack" the same way
+    (`AimTests.A_shove_does_not_spend_Aim`,
+    `LungeTests.A_shove_does_not_use_up_the_lunge`);
   - `attacksDeclaredOwnThisTurn` and the other W 20.3 own-turn movement
-    fields, built with Aim (**lead's call**; M1-16b record 8 item 7);
+    fields, built with Aim (**lead's call**; M1-16b record 8 item 7).
+    **Built:** `TurnBudget.SquaresMoved`, `AttacksDeclared` and
+    `LightAttackAction`, and `CombatState.TurnStartAdjacent` and
+    `LungeUsed` (`MovementFactsTests`);
   - the untrained rule's verb-off half (W 10.2), on M1-16b's
     `Training.IsTrained` and its fixture seam (M1-16b ruling 2). **Built
     in 16c-1:** `GrazeTests.An_untrained_wielder_does_not_graze`,
@@ -1086,6 +1126,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     `VerbAvailabilityTests.The_verb_is_on_or_off`;
   - the off-hand trigger needs its own record of an Attack-action attack
     this turn: the 16b-2 budget closes to (0, 0) (M1-16b-2 plan call 11).
+    **Built:** `TurnBudget.LightAttackAction` (lead's call 8;
+    `OffHandAttackTests.The_off_hand_waits_for_an_attack`).
 - **M1-16c-1's share of W 21.2** (built; tests in `tests/Core.Tests`):
   - test 26 (Graze): `GrazeTests` (`A_miss_grazes_for_the_wielders_Strength`,
     `A_second_miss_in_the_same_turn_does_not_graze`,
@@ -1118,10 +1160,86 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     (`Weapon_preview_odds_are_exact`, `Graze_preview_is_exact`,
     `Skewer_preview_is_exact`, `A_stopped_Skewer_line_previews_no_line`,
     `The_property_covers_every_kind`).
+- **M1-16c-2's share of W 21.2** (built; tests in `tests/Core.Tests`):
+  - test 5 (each verb's text, then its bounds):
+    - text: `ToppleTests` (`A_hit_topples_a_target_that_fails_its_save`,
+      `A_passed_save_resists_and_still_marks`, `An_auto_failed_save_topples`);
+      `PushTests` (`A_hit_pushes_one_square`, `Size_limits_the_push`,
+      `A_sling_pushes_at_range`); `CleaveTests`
+      (`A_kill_cleaves_a_foe_beside_the_fallen_target`,
+      `Cleave_adds_only_a_negative_Strength`,
+      `A_thrown_handaxe_does_not_cleave`);
+      `AimTests.The_first_unmoved_attack_aims`;
+      `LungeTests.Moving_two_squares_to_a_new_foe_lunges`; `NickTests`
+      (`Nick_frees_the_bonus_action`,
+      `A_Nick_throw_keeps_ranged_in_melee_disadvantage`);
+      `OptOutTests.Declining_an_optional_verb_is_accepted` (W 7.1's "may");
+    - bounds: `CleaveTests` (`A_second_Cleave_in_the_same_turn_does_nothing`,
+      `A_paired_handaxe_cleaves_once_per_turn`,
+      `The_next_own_turn_cleaves_again`,
+      `An_opener_Cleave_does_not_block_the_first_turn_Cleave`);
+      `ToppleTests` (`A_second_attacker_in_the_same_round_does_not_topple`,
+      `The_next_round_topples_again`, `A_prone_target_is_not_attempted`,
+      `An_opener_Topple_does_not_block_round_ones_Topple`); `PushTests`
+      (`A_second_Push_in_the_same_round_is_dropped`,
+      `The_next_round_pushes_again`,
+      `An_opener_Push_does_not_block_round_ones_Push`);
+      `NickTests.Nick_is_once_per_turn`;
+      `OffHandAttackTests.An_attack_unlocks_one_off_hand_attack`;
+      `AimTests.An_earlier_attack_spends_Aim`;
+      `LungeTests.A_second_attack_on_the_same_foe_does_not_lunge`;
+  - test 14: `OffHandAttackTests` (`The_off_hand_waits_for_an_attack`,
+    `Other_attacks_do_not_unlock_it`, `The_unlock_survives_a_set_swap`,
+    `The_unlock_survives_a_set_swap_to_a_bonus_off_hand`,
+    `An_off_hand_attack_keeps_the_Attack_action_open`,
+    `An_opener_never_unlocks_the_off_hand`); `NickTests`
+    (`Nick_frees_the_bonus_action`, `An_off_Nick_costs_the_bonus`,
+    `Nick_lapses_after_another_action`,
+    `Dazed_allows_Nick_but_not_the_bonus_off_hand`,
+    `Nick_keeps_the_Attack_action_open`);
+  - test 18 (the 16c-2 half): `VerbPipelineOrderTests`
+    (`Topple_comes_before_the_push`,
+    `Cleave_comes_after_the_landing_and_before_Exploit`);
+    `SkewerTests.A_pushed_primary_is_skewered_from_its_new_square`;
+    `CleaveTests.The_anchor_follows_the_push`. "Vex's Helped before a Nick
+    attack" carries to M2;
+  - test 21: `PushTests` (`A_fixture_push_and_Push_sum`,
+    `A_fixture_push_into_a_wall_collides`,
+    `A_verb_only_push_into_a_wall_is_blocked`,
+    `A_cut_verb_part_does_not_fire`); `ForcedPlanTests`
+    (`A_verb_moved_target_drops_verb_parts_first`,
+    `The_drop_runs_before_the_cut`);
+    `ForcedResolveTests.A_second_verb_shove_in_the_same_round_does_not_move`.
+    This is with the fixture `test.wa.push1`; the Thunderous case carries
+    to M1-16e;
+  - test 24: `AimTests` (`The_first_unmoved_attack_aims`,
+    `Aim_under_disadvantage_still_exploits`,
+    `An_earlier_attack_spends_Aim`, `Moving_one_square_spends_Aim`,
+    `An_opener_aims_and_round_one_aims_again`). Vex carries to M2; Settled
+    Aim to M1-16e;
+  - test 28: `OffHandAttackTests` (`The_off_hand_adds_no_positive_modifier`,
+    `A_low_off_hand_roll_still_deals_1_per_part`). The hand crossbow
+    carries to M2;
+  - test 29: `DualWieldTests.Each_hand_attacks_with_its_own_weapon`;
+    `HandSwapTests` (`Out_of_combat_the_swap_is_free_and_takes_no_tick`,
+    `In_combat_the_swap_spends_the_bonus_action`,
+    `A_swap_after_a_dagger_attack_lets_Nick_apply`, `Refusals`);
+  - test 32: `MovementFactsTests` (`Own_steps_count_one_square_each`,
+    `A_crawl_counts_one_square_for_its_cost`,
+    `A_drag_counts_for_the_dragger_only`, `Adjacency_is_taken_at_turn_start`,
+    `An_opener_writes_no_facts`); `LungeTests`
+    (`Moving_two_squares_to_a_new_foe_lunges`,
+    `A_foe_adjacent_at_turn_start_is_not_lunged`,
+    `Being_pushed_two_squares_does_not_lunge`, `An_opener_never_lunges`);
+  - box 3: `WeaponPreviewTests` (`Preview_equals_resolution`,
+    `Weapon_preview_odds_are_exact`, `Topple_preview_is_exact`,
+    `Push_preview_lands_where_resolution_does`, `Cleave_preview_is_exact`,
+    `OffHand_preview_equals_resolution`, `The_property_covers_every_kind`).
 - **M1-16c-2:**
   - W 21.2 test 18's Skewer-after-push half: a fixture push of 1 plus a
     spear, with the line running from the pushed square. This pins owner
-    answer 4's "after step 10".
+    answer 4's "after step 10". **Built:**
+    `SkewerTests.A_pushed_primary_is_skewered_from_its_new_square`.
 - **M1-16d:**
   - per-holder reach and threat (the `Threat.cs:61` comment);
   - whether Skewer's second unit gets a reaction window (Interpose, wards)
@@ -1160,6 +1278,14 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - `Resolution.Opportunity` runs through `WeaponAttack` (16b-2 left it
     `AttackResolve`), where the step-7 off-turn guard (16b-2: `never`)
     reads the policy of the off-turn `onHit` carry above (RM:1092-1095).
+  - Carried from M1-16c-2:
+    - the opt-out, Topple, Aim and Lunge off on reactions through
+      `VerbOf`'s reaction input (Aim and Lunge read `ownTurnOnly`);
+    - Push on reactions;
+    - Parry on Cleave's reaction window;
+    - off-hand reactions (W 11.3 :1277);
+    - the verb `policy` field (Parry and Receive), unchanged in 16c-2,
+      and the `wardAc` and `zoneRing` preview hints.
 - **M1-17, M1-22, M1-37 and M1-39:** in those steps' carry lists.
 - **M1-16e (the property-engine step):** rules 10 and 11 on real property
   records; rule 3's property-raised reach; rule 12's property type
@@ -1183,6 +1309,17 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     (the buckler is M2; critique B8);
   - the W 21.2 items naming Vex, Hook, Executioner's Stroke, Ready Shot
     and the hand crossbow (open questions ruling 6).
+  - Carried from M1-16c-2:
+    - Topple's own-save window at step 9;
+    - `sharesToppleCount`;
+    - Prone tags and Anchored;
+    - the rider save slot;
+    - verb borrowing (the opt-out bit becomes a list; a pending-`VerbFired`
+      list in the frame);
+    - the off-hand hand crossbow (test 28's half);
+    - the Vex halves of tests 18 ("Vex's Helped before a Nick attack") and
+      24;
+    - Topple preview exactness under riders (M1-16c-2 lead's call 15).
 - **Later:** the W 21.2 item naming Notched (open questions ruling 6).
 - **Roadmap gaps** (critique B7, cross-spec S1). No step builds:
   - the M1-wave W 21.3 simulator reports (damage per round by family,
@@ -1223,6 +1360,18 @@ choice); open questions ruling 12 (D-28), [record](../superpowers/specs/2026-12-
   - reread the step-7 order: a taken `onHit` is chosen and paid before
     the damage roll, so if the damage kills the target its effects never
     land but its cost is spent (W 7.5's order; M1-16b-2 Task 17).
+- Carried from M1-16c-2:
+  - non-verb `onHit` forced movement in `AbilityUse.Opens` and in the
+    step-10 sum;
+  - step 7 on a Cleave hit;
+  - record damage and effects on a Cleave hit (with M1-20);
+  - Heavy Push (`PushSquares`);
+  - Floorer;
+  - Wide Cleave and Reaping (`CleaveCandidate`);
+  - Driving and Lunging (`Turns.CountOwnStep`);
+  - Settled Aim and Quick Lunge (`AimMaxMoved`, `LungeMinMoved`);
+  - Paired Throw;
+  - W 21.2 test 21's Thunderous case.
 
 **Done when:**
 - [ ] W 21.1 rules 10 and 11 pass on the real M1 property records, and
@@ -1395,6 +1544,8 @@ Carried from M1-16b-2:
 - reread the step-7 order: a taken `onHit` is chosen and paid before the
   damage roll, so if the damage kills the target its effects never land
   but its cost is spent (W 7.5's order; M1-16b-2 Task 17).
+Carried from M1-16c-2: record damage and effects on a Cleave hit (with
+M1-16e).
 
 **Done when:**
 - [ ] `HewCeiling` and `TechniquePickerSize` pass.
@@ -1560,6 +1711,9 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   call 10; owner answer, 2026-12-09).
 - the scorer answers a foe's own-turn step-7 `onHit` choice (M1-16b-2
   plan call 19; 16b-2 skips it, `never`).
+- Carried from M1-16c-2: the AI's verb opt-out (`DeclineVerb`); the AI's
+  pick of Cleave's second target (16c-2 takes the first in the fixed
+  order, owner answer 3).
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -1633,6 +1787,12 @@ Old Ragged in a hand-built room.
   - The pickup and Retrieve UI: buttons that send `PickUpCommand` and `RetrieveCommand` (and the set swap), greyed with their reasons (`NotAdjacent`, `NoFreeInteraction`, `InCombat` for a failsafe, `BeltFull`…).
   - A ground-pile marker on squares holding `ground` items. Today the M0 demo gives every item event a quiet case.
   - The pickup button previews where the item goes: "to belt", "to spare set (swap: bonus action)" or "claimed: unusable this fight" (open decisions ruling 1).
+- Carried from M1-16c-2 (lead's call 19):
+  - The decline toggle for Push, Topple and Cleave, from the preview's `Declinable`.
+  - The off-hand and hand-swap buttons, greyed with their reasons (`OffHandNotReady` "Attack first", `OffHandUsed` "Already used this turn").
+  - The Push landing and Cleave second-target highlights.
+  - Lunge's qualifying squares and Aim's badge (the `qualifyingSquares` and `plantedBadge` preview hints).
+  - The player's pick of Cleave's second target (owner answer 3).
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
   D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:

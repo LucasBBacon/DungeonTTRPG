@@ -10,6 +10,7 @@
    "resolve": {"skill": "athletics", "against": "fortitude", "sizeRule": true}, "effects": ["cond.grappled"], "combatOnly": true},
   {"id": "act.hide", "kind": "atWill", "cost": "action", "target": {"shape": "self"},
    "resolve": {"skill": "stealth", "against": "passivePerception", "scope": "hide"}, "effects": ["cond.hidden"], "combatOnly": true},
+  {"id": "act.offhand", "kind": "atWill", "cost": "bonus", "target": {"shape": "single"}, "weaponAttack": true, "combatOnly": true},
   {"id": "act.rally", "kind": "atWill", "cost": "bonus", "target": {"shape": "single", "range": 6, "who": "allyOrSelf"}, "hook": "rally", "combatOnly": true},
   {"id": "act.search", "kind": "atWill", "cost": "action", "target": {"shape": "self"},
    "resolve": {"skill": "perception", "against": "passiveStealth", "scope": "search"}, "combatOnly": true},

@@ -46,6 +46,8 @@
     {"id": "NoWeapon", "doc": "ab"},
     {"id": "LoadingSpent", "doc": "ab"},
     {"id": "OnHitOnly", "doc": "ab"},
+    {"id": "OffHandNotReady", "doc": "ab"},
+    {"id": "OffHandUsed", "doc": "ab"},
     {"id": "WrongHand", "doc": "items"},
     {"id": "HandBlocked", "doc": "items"},
     {"id": "UnknownItem", "doc": "items"},

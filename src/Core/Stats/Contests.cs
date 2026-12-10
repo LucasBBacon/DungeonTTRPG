@@ -37,10 +37,13 @@ public static class Contests
     /// <summary>
     /// <see cref="PrepareAttack(RulesContext, GameState, UnitId, UnitId, AttackSpec)"/> with one more disadvantage source
     /// when <paramref name="extraDisadvantage"/> is set (M1-16b-2: a Strained weapon, W 10.1, or a ranged attack made in
-    /// melee, W 9.2). It joins the <c>attackRoll</c> and <c>attacksAgainst</c> pairs before the one D-15 fold.
+    /// melee, W 9.2), and one more advantage source when <paramref name="extraAdvantage"/> is set (M1-16c-2: Lunge, W 7.1,
+    /// W 7.5 step 2; only <c>WeaponAttack</c>'s plan passes it). Both join the <c>attackRoll</c> and <c>attacksAgainst</c>
+    /// pairs before the one D-15 fold.
     /// </summary>
     internal static ContestSetup PrepareAttack(
-        RulesContext rules, GameState s, UnitId attacker, UnitId defender, AttackSpec spec, bool extraDisadvantage)
+        RulesContext rules, GameState s, UnitId attacker, UnitId defender, AttackSpec spec, bool extraDisadvantage,
+        bool extraAdvantage = false)
     {
         var bonus = Effects.Number(rules, s, attacker, StatIds.Number(spec.Ability))
             + (spec.Trained ? Effects.Number(rules, s, attacker, Proficiency) : 0)
@@ -49,7 +52,8 @@ public static class Contests
         var target = Effects.Number(rules, s, defender, "armourClass");
         // Each pair carries its other party, for the condition gates (M1-13a plan call 3).
         var mode = Effects.RollModeOf(
-            rules, s, [(attacker, "attackRoll", (UnitId?)defender), (defender, "attacksAgainst", (UnitId?)attacker)], extraDisadvantage);
+            rules, s, [(attacker, "attackRoll", (UnitId?)defender), (defender, "attacksAgainst", (UnitId?)attacker)], extraDisadvantage,
+            extraAdvantage);
         return new ContestSetup(bonus, target, mode);
     }
 

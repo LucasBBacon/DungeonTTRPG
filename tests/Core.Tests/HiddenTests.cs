@@ -340,7 +340,7 @@ public class HiddenTests
         Assert.True(frame.Harmful);
 
         var json = Snapshot.Save(asked);
-        Assert.Contains("\"held\":[],\"harmful\":true,\"self\":null,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false}", json);
+        Assert.Contains("\"held\":[],\"harmful\":true,\"self\":null,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false,\"declineVerb\":false,\"secondary\":null,\"primaryExploit\":0}", json);
         var loaded = Snapshot.Load(json);
         Assert.True(loaded.Resolution!.Harmful);
         Assert.Equal(json, Snapshot.Save(loaded));
@@ -348,7 +348,7 @@ public class HiddenTests
 
         var harmless = asked with { Resolution = frame with { Harmful = false } };
         var harmlessJson = Snapshot.Save(harmless);
-        Assert.Contains("\"held\":[],\"harmful\":false,\"self\":null,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false}", harmlessJson);
+        Assert.Contains("\"held\":[],\"harmful\":false,\"self\":null,\"attackMode\":null,\"weapon\":null,\"attackAbility\":null,\"aim\":false,\"declineVerb\":false,\"secondary\":null,\"primaryExploit\":0}", harmlessJson);
         Assert.False(Snapshot.Load(harmlessJson).Resolution!.Harmful);
         Assert.NotEqual(StateDigest.Of(asked), StateDigest.Of(harmless));
 

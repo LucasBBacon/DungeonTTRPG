@@ -38,7 +38,7 @@ public class SkewerTests
         [.. Enumerable.Range(-30, 61).Where(n => n != 0).Select(n => ContestKit.Def(AcId(n), "gear", ContestKit.Add("armourClass", n)))];
 
     private static readonly RulesContext R = RulesWith(
-        [MonsterShot, OnHitFixture, AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null)],
+        [MonsterShot, OnHitFixture, PushOne, AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null)],
         ItemFixtures.Repository([.. EffectRecords(AcEffects)]));
 
     private static readonly GridMap Open = GridMap.Parse(
@@ -373,6 +373,51 @@ public class SkewerTests
         Assert.Null(r.State.FindUnit(F));
         AssertSkewerDamage(r, G, PlanOf(R, s).Source);
         AssertVerb(r, H, G, VerbResult.Applied);
+    }
+
+    // M1-16c-2 Task 7 (test 18; RM's M1-16c-2 carry; owner answer 4): the record's push moves the primary at step 10, so
+    // step 12's line runs from its new square. A regression pin: Land already resolved a record's forced movement before
+    // Skewered.
+    [Fact]
+    public void A_pushed_primary_is_skewered_from_its_new_square()
+    {
+        var map = GridMap.Parse(
+            "......",
+            "......",
+            "......");
+        var plain = Hero(1, 0, 1, str: 2, dex: 3);
+        var hero = plain with { Abilities = [.. plain.Abilities.Append(PushOneId).Order(StringComparer.Ordinal)] };
+        StepResult Pushed(GameState x) => Engine.Apply(x, new UseAbilityCommand(H, PushOneId, new UnitsTarget([F])), R);
+        GameState Make(ulong seed, Unit? primary = null) =>
+            Scene(R, seed, map: map, hero: hero, primary: primary, second: ToughFoe(3, 3, 1));
+
+        var s = Make(SeedWhere(x => Make(x), Pushed, PlainHit));
+        Assert.Equal(TurnKeys.Skewer, WeaponAttack.Plan(R, s, H, R.Ability(PushOneId), AttackMode.Melee, F).Verb?.Id);
+        Assert.Null(Skewer.SecondOf(R, s, H, new GridPos(1, 1)));
+
+        var r = Pushed(s);
+        Assert.True(PlainHit(r));
+        var moved = Assert.Single(r.Events.OfType<ForcedMoved>());
+        Assert.Equal(new ForcedMoved(H, F, ForcedKind.Push, new GridPos(1, 1), new GridPos(2, 1), 1, ForcedStop.Full, null), moved);
+        Assert.Equal(new GridPos(2, 1), r.State.FindUnit(F)!.Pos);
+        AssertVerb(r, H, G, VerbResult.Applied);
+        Assert.True(r.Events.IndexOf(moved) < r.Events.IndexOf(r.Events.OfType<VerbFired>().Single()));
+        AssertSkewerDamage(r, G, WeaponAttack.Plan(R, s, H, R.Ability(PushOneId), AttackMode.Melee, F).Source);
+
+        // act.attack on the same seed: F stays at (1,1), the square beyond it is empty, so no Skewer.
+        var plainAttack = Use(R, s, H, F);
+        Assert.True(PlainHit(plainAttack));
+        Assert.DoesNotContain(plainAttack.Events, e => e is ForcedMoved);
+        AssertNoSkewer(plainAttack, H, G);
+
+        // A killing push hit: F falls on (1,1), the anchor, so the line stops on the empty (2,1).
+        GameState Killing(ulong seed) => Make(seed, Foe(2, 1, 1) with { Hp = 1 });
+        var k = Killing(SeedWhere(Killing, Pushed, PlainHit));
+        var killed = Pushed(k);
+        Assert.True(PlainHit(killed));
+        Assert.Equal(new GridPos(1, 1), killed.Events.OfType<UnitDied>().Single(d => d.Unit == F).At);
+        Assert.DoesNotContain(killed.Events, e => e is ForcedMoved);
+        AssertNoSkewer(killed, H, G);
     }
 
     [Fact]

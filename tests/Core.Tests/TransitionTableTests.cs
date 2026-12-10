@@ -24,6 +24,8 @@ public class TransitionTableTests
         ([Ground], [Belt, WeaponSet], [true], TransitionEvent.Moved),
         ([Ground], [Belt], [true], TransitionEvent.Merged),
         ([Ground], [Claimed], [true], TransitionEvent.Claimed),
+        // The hand swap (M1-16c-2 Task 14; W 11.3, ITEMS 18.1).
+        ([WeaponSet], [WeaponSet], [true], TransitionEvent.Moved),
         ([Carried, WeaponSet, Armour, Belt, Pack, Claimed], [Ground], [false, true], TransitionEvent.Dropped),
     ];
 
@@ -90,7 +92,8 @@ public class TransitionTableTests
     [Theory]
     [InlineData(Pack, Belt, true, "Moved", true)]
     [InlineData(Belt, Pack, true, "Moved", false)]
-    [InlineData(WeaponSet, WeaponSet, true, "Moved", false)]
+    [InlineData(WeaponSet, WeaponSet, true, "Moved", true)]
+    [InlineData(WeaponSet, Pack, true, "Moved", false)]
     [InlineData(Ground, Belt, false, "Moved", false)]
     [InlineData(Armour, Ground, false, "Dropped", true)]
     [InlineData(Armour, Ground, true, "Dropped", true)]

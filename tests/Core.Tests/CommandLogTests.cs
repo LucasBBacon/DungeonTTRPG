@@ -14,7 +14,7 @@ public class CommandLogTests
     private static readonly UnitId Hero = new(1);
     private static readonly UnitId Ally = new(2);
 
-    private static string Log(string command) => "{\"version\":16,\"seed\":7,\"commands\":[" + command + "]}";
+    private static string Log(string command) => "{\"version\":17,\"seed\":7,\"commands\":[" + command + "]}";
 
     [Fact]
     public void A_moveItem_command_round_trips()
@@ -110,6 +110,7 @@ public class CommandLogTests
     [InlineData("\"self\":true")]
     [InlineData("\"skill\":\"Athletics\"")]
     [InlineData("\"attackMode\":\"throw\"")]
+    [InlineData("\"declineVerb\":true")]
     public void Another_commands_fields_on_moveItem_are_refused(string field)
     {
         // The line itself loads without the field.
@@ -144,7 +145,61 @@ public class CommandLogTests
 
         Assert.Contains("{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"act.attack\",\"targets\":[2]}", json);
         Assert.DoesNotContain("attackMode", json);
-        Assert.Null(Assert.IsType<UseAbilityCommand>(Assert.Single(CommandLog.Load(json).Commands)).Mode);
+        Assert.DoesNotContain("declineVerb", json);
+        var back = Assert.IsType<UseAbilityCommand>(Assert.Single(CommandLog.Load(json).Commands));
+        Assert.Null(back.Mode);
+        Assert.False(back.DeclineVerb);
+    }
+
+    // --- The verb opt-out (M1-16c-2 Task 4, lead's call 6) ---
+
+    [Theory]
+    [InlineData(null, "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"act.attack\",\"targets\":[2],\"declineVerb\":true}")]
+    [InlineData(AttackMode.Melee, "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"act.attack\",\"targets\":[2],\"attackMode\":\"melee\",\"declineVerb\":true}")]
+    public void A_verb_opt_out_round_trips_through_the_log(AttackMode? mode, string line)
+    {
+        var command = new UseAbilityCommand(Hero, "act.attack", new UnitsTarget([Ally]), mode, DeclineVerb: true);
+        string json = new CommandLog(7, [command]).Save();
+
+        Assert.Contains(line, json);
+        var loaded = CommandLog.Load(json);
+        var back = Assert.IsType<UseAbilityCommand>(Assert.Single(loaded.Commands));
+        Assert.True(back.DeclineVerb);
+        Assert.Equal(mode, back.Mode);
+        Assert.Equal(json, loaded.Save());
+    }
+
+    [Fact]
+    public void A_false_opt_out_is_refused()
+    {
+        string line = "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"act.attack\",\"targets\":[2],\"declineVerb\":true}";
+        CommandLog.Load(Log(line));
+
+        var ex = Assert.Throws<SnapshotFormatException>(
+            () => CommandLog.Load(Log(line.Replace("\"declineVerb\":true", "\"declineVerb\":false", StringComparison.Ordinal))));
+        Assert.Contains("declineVerb", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("{\"type\":\"move\",\"unit\":1,\"dir\":\"E\"")]
+    [InlineData("{\"type\":\"answer\",\"decision\":1,\"option\":0")]
+    [InlineData("{\"type\":\"endTurn\",\"unit\":1")]
+    [InlineData("{\"type\":\"stand\",\"unit\":1")]
+    [InlineData("{\"type\":\"release\",\"unit\":1")]
+    [InlineData("{\"type\":\"escape\",\"unit\":1,\"skill\":\"Athletics\"")]
+    [InlineData("{\"type\":\"setReactionPolicy\",\"unit\":1,\"ability\":\"a.x\",\"mode\":\"Always\"")]
+    [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1")]
+    [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1")]
+    [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1")]
+    [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1")]
+    [InlineData("{\"type\":\"swapHands\",\"unit\":1")]
+    public void Verb_opt_out_on_another_command_is_refused(string open)
+    {
+        // The line itself loads without the field.
+        CommandLog.Load(Log(open + "}"));
+
+        var ex = Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(open + ",\"declineVerb\":true}")));
+        Assert.Contains("verb opt-out", ex.Message);
     }
 
     [Theory]
@@ -170,6 +225,7 @@ public class CommandLogTests
     [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1")]
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1")]
     [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1")]
+    [InlineData("{\"type\":\"swapHands\",\"unit\":1")]
     public void Attack_mode_on_another_command_is_refused(string open)
     {
         // The line itself loads without the field.
@@ -249,6 +305,7 @@ public class CommandLogTests
     [InlineData("\"self\":true")]
     [InlineData("\"skill\":\"Athletics\"")]
     [InlineData("\"attackMode\":\"throw\"")]
+    [InlineData("\"declineVerb\":true")]
     public void Another_commands_fields_on_swapWeaponSets_are_refused(string field)
     {
         // The line itself loads without the field.
@@ -256,6 +313,48 @@ public class CommandLogTests
 
         Assert.Throws<SnapshotFormatException>(
             () => CommandLog.Load(Log("{\"type\":\"swapWeaponSets\",\"unit\":1," + field + "}")));
+    }
+
+    // --- swapHands (M1-16c-2 Task 14, lead's call 11) ---
+
+    [Fact]
+    public void swapHands_round_trips()
+    {
+        var log = new CommandLog(7, [new SwapHandsCommand(Hero), new SwapHandsCommand(Ally)]);
+        string json = log.Save();
+
+        Assert.Contains("{\"type\":\"swapHands\",\"unit\":1}", json);
+        Assert.Contains("{\"type\":\"swapHands\",\"unit\":2}", json);
+        var loaded = CommandLog.Load(json);
+        Assert.Equal<Command>([new SwapHandsCommand(Hero), new SwapHandsCommand(Ally)], loaded.Commands);
+        Assert.Equal(json, loaded.Save());
+    }
+
+    [Fact]
+    public void A_swapHands_line_without_a_unit_is_refused() =>
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log("{\"type\":\"swapHands\"}")));
+
+    [Theory]
+    [InlineData("\"dir\":\"E\"")]
+    [InlineData("\"decision\":1")]
+    [InlineData("\"option\":0")]
+    [InlineData("\"ability\":\"a.x\"")]
+    [InlineData("\"targets\":[1]")]
+    [InlineData("\"point\":{\"x\":1,\"y\":1}")]
+    [InlineData("\"mode\":\"Always\"")]
+    [InlineData("\"drag\":true")]
+    [InlineData("\"self\":true")]
+    [InlineData("\"skill\":\"Athletics\"")]
+    [InlineData("\"attackMode\":\"throw\"")]
+    [InlineData("\"declineVerb\":true")]
+    [InlineData("\"item\":1")]
+    public void Another_commands_fields_on_swapHands_are_refused(string field)
+    {
+        // The line itself loads without the field.
+        CommandLog.Load(Log("{\"type\":\"swapHands\",\"unit\":1}"));
+
+        Assert.Throws<SnapshotFormatException>(
+            () => CommandLog.Load(Log("{\"type\":\"swapHands\",\"unit\":1," + field + "}")));
     }
 
     /// <summary>
@@ -276,6 +375,12 @@ public class CommandLogTests
     [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1}", "\"decision\":1")]
     [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1}", "\"option\":0")]
     [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1}", "\"place\":\"belt\"")]
+    [InlineData("{\"type\":\"swapHands\",\"unit\":1}", "\"item\":1")]
+    [InlineData("{\"type\":\"swapHands\",\"unit\":1}", "\"place\":\"pack\"")]
+    [InlineData("{\"type\":\"swapHands\",\"unit\":1}", "\"owner\":1")]
+    [InlineData("{\"type\":\"swapHands\",\"unit\":1}", "\"set\":\"B\"")]
+    [InlineData("{\"type\":\"swapHands\",\"unit\":1}", "\"hand\":\"Off\"")]
+    [InlineData("{\"type\":\"swapHands\",\"unit\":1}", "\"index\":1")]
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"place\":\"belt\"")]
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"owner\":1")]
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"set\":\"B\"")]

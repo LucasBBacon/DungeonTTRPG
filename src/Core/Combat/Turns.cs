@@ -22,6 +22,28 @@ using Effects = Dungeon.Core.Effects.Effects;
 public static class Turns
 {
     /// <summary>
+    /// Whether it is <paramref name="unit"/>'s own turn (M1-16c-2): no fight, the unit holds the turn, or the fight is held
+    /// before round 1 and the unit carries the opener mark.
+    /// </summary>
+    internal static bool OwnTurn(GameState s, UnitId unit) =>
+        s.Combat is not { } c || c.HoldsTurn(unit) || (c.BeforeRound1 && s.FindUnit(unit)?.Opener is not null);
+
+    /// <summary>
+    /// One own-turn square moved by <paramref name="unit"/> (M1-16c-2; W 7.6 :975-980): its
+    /// <see cref="TurnBudget.SquaresMoved"/> + 1, whatever the square cost. <c>Engine.Step</c> calls it once per own step
+    /// in combat (a crawl or a drag step counts 1, the dragger only); a follow, a forced move, a stand, a <c>move:N</c>
+    /// cost and an out-of-combat step never do. The seam for 16e's Driving and Lunging, which count as moved without a
+    /// step (lead's call 9).
+    /// </summary>
+    internal static GameState CountOwnStep(GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        var u = s.FindUnit(unit) ?? throw new ArgumentException($"Unknown unit {unit.Value}.", nameof(unit));
+        var budget = u.Budget with { SquaresMoved = checked(u.Budget.SquaresMoved + 1) };
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(u), u with { Budget = budget }) };
+    }
+
+    /// <summary>
     /// The attacks one Attack action makes for <paramref name="unit"/> (M1-16b-2 WA-38): the rules seam, 1 by default.
     /// M1-19 (Extra Attack) replaces it with a fold over the unit, which is why it takes the state and the unit.
     /// </summary>
@@ -135,8 +157,9 @@ public static class Turns
     }
 
     /// <summary>
-    /// Clears the <see cref="CombatState.BeforeRound1"/> marker and starts slot 0's turn (<c>StartTurn</c>, which
-    /// dispatches on <paramref name="firings"/>; M1-10 rulings record 5, step 9). Throws
+    /// Clears the <see cref="CombatState.BeforeRound1"/> marker and every unit's <see cref="Unit.RoundMarks"/> (the
+    /// opener's marks do not carry into round 1: M1-16c-2 owner answer 6), then starts slot 0's turn (<c>StartTurn</c>,
+    /// which dispatches on <paramref name="firings"/>; M1-10 rulings record 5, step 9). Throws
     /// <see cref="InvalidOperationException"/> out of combat, on an ended run, or when the marker is not set.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) BeginRound1(RulesContext rules, GameState s, ref int firings)
@@ -154,7 +177,8 @@ public static class Turns
             throw new InvalidOperationException("Round 1 has already started.");
         }
 
-        return StartTurn(rules, s with { Combat = combat with { BeforeRound1 = false } }, ref firings);
+        var units = s.Units.Select(u => u.RoundMarks.IsEmpty ? u : u with { RoundMarks = [] }).ToImmutableArray();
+        return StartTurn(rules, s with { Combat = combat with { BeforeRound1 = false }, Units = units }, ref firings);
     }
 
     /// <summary>
@@ -245,7 +269,9 @@ public static class Turns
     /// <item>item 1: the unit's budget becomes fresh, its <see cref="RefillTag.Turn"/> pools refill, and every unit's
     /// <see cref="TurnBudget.CampSpent"/> clears (AB 6.4). A unit marked with an opener (M1-11 plan call 6; M1-10 rulings
     /// record 5, step 9) instead gets <see cref="OpenerCharge.Charged"/> as its budget and its charged turn-pool counts
-    /// written back after the refill, and the mark clears;</item>
+    /// written back after the refill, and the mark clears. The fight's own-turn lists start over (M1-16c-2 lead's call
+    /// 3): <see cref="CombatState.TurnStartAdjacent"/> is every other unit adjacent to the holder, any faction, Hidden
+    /// included, in id order, and <see cref="CombatState.LungeUsed"/> is empty;</item>
     /// <item>the condition step (<see cref="Clock.TurnStart"/>): <see cref="TurnStarted"/> first, then item 0 (the
     /// unit's <c>untilSourceTurnStart</c> windows end), item 3 (the tick batch), item 4 (a unit the batch killed skips
     /// the rest), item 7 (the events so far, <see cref="TurnStarted"/> included, are dispatched on
@@ -286,7 +312,23 @@ public static class Turns
             }
         }
 
-        var next = s with { Units = units.ToImmutable() };
+        // M1-16c-2 lead's call 3 (W 20.3 :2126-2129): the holder's own-turn lists start over. Every other unit next to
+        // it now, of any faction, Hidden or not, in id order; no Lunge used yet.
+        var at = s.FindUnit(unit)!.Pos;
+        var adjacent = ImmutableArray.CreateBuilder<UnitId>();
+        foreach (var u in units)
+        {
+            if (u.Id != unit && GridPos.Distance(u.Pos, at) == 1)
+            {
+                adjacent.Add(u.Id);
+            }
+        }
+
+        var next = s with
+        {
+            Units = units.ToImmutable(),
+            Combat = combat with { TurnStartAdjacent = adjacent.ToImmutable(), LungeUsed = [] },
+        };
         next = opener is null
             ? Pools.Refill(rules, next, unit, RefillTag.Turn)
             : Pools.RefillKeeping(rules, next, unit, RefillTag.Turn, opener.TurnPools);

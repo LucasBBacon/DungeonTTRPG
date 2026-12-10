@@ -57,7 +57,9 @@ public sealed record TargetPreview(
 /// trained blow of the pike (ruling 3, WA-23), which warns when the unit is untrained in the pike's family.
 /// <paramref name="Verb"/> is the id of the weapon's verb when it is on (<c>AttackPlan.Verb</c>, W 7.2 rule 5), else null.
 /// <paramref name="Verbs"/> are the lines of the verbs that can fire on this attack, in pipeline-step order (M1-16c-1):
-/// empty when none.
+/// one line per verb that fires, empty when none. <paramref name="Declinable"/> is whether the player may decline the verb
+/// (<c>WeaponAttack.Declinable</c>, M1-16c-2 lead's call 6), whatever the opt-out input; a declined verb shows as a null
+/// <paramref name="Verb"/>.
 /// </summary>
 public sealed record WeaponAttackPreview(
     AttackKind Kind,
@@ -69,17 +71,27 @@ public sealed record WeaponAttackPreview(
     bool RangedInMelee,
     ImmutableArray<string> Warnings,
     string? Verb = null,
-    ImmutableArray<VerbPreview> Verbs = default);
+    ImmutableArray<VerbPreview> Verbs = default,
+    bool Declinable = false);
 
 /// <summary>
 /// One verb's preview line on a weapon attack (M1-16c-1): the <paramref name="Verb"/> id, its <paramref name="Second"/>
 /// target (a Skewer or Cleave second target; null for Graze), the exact <paramref name="Chance"/> that it fires, the
 /// <paramref name="Parts"/> it deals, and its <paramref name="ExpectedDamage"/>: the chance times the exact mean of
 /// <see cref="DamageOutcome.Total"/> before the HP floors. Graze's chance is P(miss) on the attack's setup: the preview
-/// models no reaction window, so every miss qualifies.
+/// models no reaction window, so every miss qualifies. Topple's (M1-16c-2) is P(hit) times P(save fails), with no parts,
+/// an expected damage of 0 and its <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under
+/// <c>autoFail.fortitude</c>). Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
+/// <paramref name="Landing"/> the target's square after the step-10 forced move. Aim's and Lunge's (M1-16c-2 Task 9) come
+/// first: the verb qualified on the paid state, so the chance is 1, with no second target, no parts, an expected damage
+/// of 0, no setup and no landing. Cleave's (M1-16c-2 Task 10) names its <paramref name="Second"/> target, its
+/// <paramref name="Setup"/> the second attack's (no reaction folded), its chance P(hit) times P(the second attack hits),
+/// its parts the weapon's dice plus min(0, Strength), and its expected damage P(hit) times that attack's expected
+/// damage on the second target, crits included.
 /// </summary>
 public sealed record VerbPreview(
-    string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage);
+    string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage,
+    GridPos? Landing = null, ContestSetup? Setup = null);
 
 /// <summary>
 /// A use previewed (AB 8.3): <see cref="AbilityUse.CheckTarget"/>'s code, and when it is
@@ -135,12 +147,13 @@ public static partial class AbilityUse
     /// not the turn-start condition steps (tick damage, windows ending) that run before the use resolves.
     /// </remarks>
     public static AbilityPreview Preview(
-        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null)
+        RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null,
+        bool declineVerb = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         var view = View(rules, s, user, abilityId, target);
-        var error = Targetable(rules, view, user, abilityId, target, mode);
+        var error = Targetable(rules, view, user, abilityId, target, mode, declineVerb);
         if (error != CommandError.None)
         {
             return new AbilityPreview(error, [], [], []);
@@ -161,7 +174,7 @@ public static partial class AbilityUse
         if (ability.WeaponAttack)
         {
             return new AbilityPreview(
-                CommandError.None, squares, units, WeaponTargets(rules, paid, user, ability, mode ?? AttackMode.Melee, units));
+                CommandError.None, squares, units, WeaponTargets(rules, paid, user, ability, mode ?? AttackMode.Melee, units, declineVerb));
         }
 
         long difficulty = Resolution.Difficulty(rules, paid, user, ability);
@@ -191,14 +204,16 @@ public static partial class AbilityUse
     }
 
     // A weapon attack's targets (M1-16b-2): each one's plan on the paid state (WeaponAttack.Plan, the builder resolution
-    // uses), its attack odds and its parts, with the weapon preview and its warnings.
+    // uses, with the opt-out), its attack odds and its parts, with the weapon preview and its warnings.
     private static ImmutableArray<TargetPreview> WeaponTargets(
-        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, ImmutableArray<UnitId> units)
+        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, ImmutableArray<UnitId> units,
+        bool declineVerb)
     {
+        bool declinable = WeaponAttack.Declinable(rules, paid, user, ability, mode);
         var targets = ImmutableArray.CreateBuilder<TargetPreview>(units.Length);
         foreach (var unit in units)
         {
-            var plan = WeaponAttack.Plan(rules, paid, user, ability, mode, unit);
+            var plan = WeaponAttack.Plan(rules, paid, user, ability, mode, unit, declineVerb: declineVerb);
             var (kind, normal, crits, faces) = Odds(ContestKind.Attack, plan.Setup);
             var damage = Expected(rules, paid, unit, plan.Parts, normal, crits, faces);
 
@@ -216,8 +231,15 @@ public static partial class AbilityUse
                 warnings.Add(Weapons.UntrainedReason);
             }
 
-            // M1-16c-1: Graze's line, P(miss) on the plan's setup (the preview models no window, so every miss qualifies).
+            // M1-16c-2 Task 9: Aim's or Lunge's line, ahead of the others. It qualified on the paid state, so its chance is
+            // 1, with no parts and no expected damage.
             var verbs = ImmutableArray.CreateBuilder<VerbPreview>();
+            if (plan.Aim || plan.Lunge)
+            {
+                verbs.Add(new VerbPreview(plan.Aim ? VerbIds.Aim : VerbIds.Lunge, null, Rational.Of(1, 1), [], Rational.Of(0, 1)));
+            }
+
+            // M1-16c-1: Graze's line, P(miss) on the plan's setup (the preview models no window, so every miss qualifies).
             if (Resolution.GrazeFlat(rules, paid, plan, user, unit) is { } flat)
             {
                 ImmutableArray<DamagePart> grazeParts = [new DamagePart(source.Type, 0, 0, flat)];
@@ -227,31 +249,76 @@ public static partial class AbilityUse
                     Expected(rules, paid, unit, grazeParts, misses, crits: 0, faces)));
             }
 
-            if (SkewerLine(rules, paid, user, unit, plan) is { } skewer)
+            // M1-16c-2: Topple's line, P(hit) times P(save fails) on the paid state's save (1 under autoFail.fortitude).
+            // The preview assumes the target survives step 8 (lead's call 15).
+            if (WeaponAttack.ToppleSave(rules, paid, user, unit, plan) is { } save)
+            {
+                long fails = 1;
+                long saveFaces = 1;
+                if (!CoreConditions.AutoFails(rules, paid, unit, Save.Fortitude))
+                {
+                    (_, fails, _, saveFaces) = Odds(ContestKind.Save, save);
+                }
+
+                verbs.Add(new VerbPreview(
+                    VerbIds.Topple, null, Ratio(normal + crits, faces).Multiply(Ratio(fails, saveFaces)), [], Rational.Of(0, 1),
+                    Setup: save));
+            }
+
+            // M1-16c-2 Task 7: Push's line, P(hit), landing where the step-10 plan on the paid state ends (the target's
+            // square when it moves none), shown when Push's verb part contributes to that plan. The preview assumes the
+            // target survives step 8 (lead's call 15).
+            var stepTen = WeaponAttack.StepTenParts(rules, paid, user, unit, ability, plan);
+            var forced = Resolution.ForcedPlanOf(rules, paid, user, stepTen, unit);
+            if (WeaponAttack.PushContributes(ability, stepTen, forced))
+            {
+                verbs.Add(new VerbPreview(
+                    VerbIds.Push, null, Ratio(normal + crits, faces), [], Rational.Of(0, 1), Landing: LandingOf(paid, unit, forced)));
+            }
+
+            if (SkewerLine(rules, paid, user, unit, ability, plan) is { } skewer)
             {
                 verbs.Add(skewer);
             }
 
+            if (CleaveLine(rules, paid, user, unit, ability, mode, plan, normal + crits, faces) is { } cleave)
+            {
+                verbs.Add(cleave);
+            }
+
             var attack = new WeaponAttackPreview(
                 source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
-                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable());
+                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable(), declinable);
             targets.Add(new TargetPreview(unit, kind, plan.Setup, Ratio(normal + crits, faces), plan.Parts, damage, attack));
         }
 
         return targets.ToImmutable();
     }
 
+    // The target's square after `forced`, its step-10 plan: the last square of its path, or the target's square when the
+    // path is empty or there is no plan. Null when the target is not in the state.
+    private static GridPos? LandingOf(GameState paid, UnitId unit, ForcedPlan? forced) =>
+        forced is { Path.IsEmpty: false } ? forced.Path[^1] : paid.FindUnit(unit)?.Pos;
+
     // M1-16c-1: Skewer's line (W 7.5 step 12; W 7.6), or null. It shows when the plan's verb is verb.skewer, the key is
-    // unspent on the paid state and the line from the user through the target's current square (the anchor: no M1
-    // attack moves the primary before step 12) reaches a unit U (Skewer.SecondOf, the helper resolution reads). Its
-    // chance counts the d20 faces (or face pairs) on which the primary is hit and the same roll hits U: a natural 20 or
-    // a total meeting U's AC (Resolution.Skewered). It deals the weapon's dice only, never a crit. Lead's call: the
-    // preview models no run end, so a hit that would end the run still shows the line.
-    private static VerbPreview? SkewerLine(RulesContext rules, GameState paid, UnitId user, UnitId unit, AttackPlan plan)
+    // unspent on the paid state and the line from the user through the anchor reaches a unit U (Skewer.SecondOf, the
+    // helper resolution reads). The anchor is the target's step-10 landing (M1-16c-2 lead's call 15; owner answer 4):
+    // the end of the plan of WeaponAttack.StepTenParts (the record's forced movement) on the paid state, its square when
+    // that plan is null or moves it none; the preview assumes the target survives step 8. Its chance counts the d20
+    // faces (or face pairs) on which the primary is hit and the same roll hits U: a natural 20 or a total meeting U's AC
+    // (Resolution.Skewered). It deals the weapon's dice only, never a crit. Lead's call: the preview models no run end,
+    // so a hit that would end the run still shows the line.
+    private static VerbPreview? SkewerLine(
+        RulesContext rules, GameState paid, UnitId user, UnitId unit, AbilityDefinition ability, AttackPlan plan)
     {
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal)
-            || WeaponAttack.Spent(paid, user, TurnKeys.Skewer) || paid.FindUnit(unit) is not { } target
-            || Skewer.SecondOf(rules, paid, user, target.Pos) is not { } second)
+            || WeaponAttack.Spent(paid, user, TurnKeys.Skewer) || paid.FindUnit(unit) is null)
+        {
+            return null;
+        }
+
+        var forced = Resolution.ForcedPlanOf(rules, paid, user, WeaponAttack.StepTenParts(rules, paid, user, unit, ability, plan), unit);
+        if (LandingOf(paid, unit, forced) is not { } anchor || Skewer.SecondOf(rules, paid, user, anchor) is not { } second)
         {
             return null;
         }
@@ -273,6 +340,39 @@ public static partial class AbilityUse
         ImmutableArray<DamagePart> parts = [new DamagePart(plan.Source.Type, die.Count, die.Sides, 0)];
         return new VerbPreview(
             TurnKeys.Skewer, second, Ratio(both, faces), parts, Expected(rules, paid, second, parts, both, crits: 0, faces));
+    }
+
+    // M1-16c-2 Task 10: Cleave's line (W 7.5 step 12; W 7.6 :964-967), or null. It shows when the plan's verb is
+    // verb.cleave, the key is unspent on the paid state and WeaponAttack.CleaveCandidate (the helper resolution reads)
+    // gives a unit U around the anchor: the target's step-10 landing on the paid state (lead's call 15; owner answer 4),
+    // as for Skewer. Its setup is the Cleave plan's (WeaponAttack.Plan with AttackRole.Cleave, on the paid state): the
+    // preview folds no reaction, and Exploit and Aim never apply to it. Its chance is P(hit) of the primary (`hits` of
+    // `faces`) times P(hit) of that setup; its parts are the Cleave plan's (the weapon's dice plus min(0, Strength)); its
+    // expected damage is P(hit) of the primary times the expected damage of those parts on U, crits included. Like
+    // Skewer's, the line models no run end.
+    private static VerbPreview? CleaveLine(
+        RulesContext rules, GameState paid, UnitId user, UnitId unit, AbilityDefinition ability, AttackMode mode, AttackPlan plan,
+        long hits, long faces)
+    {
+        if (plan.Verb is not { } verb || !string.Equals(verb.Id, TurnKeys.Cleave, StringComparison.Ordinal)
+            || WeaponAttack.Spent(paid, user, TurnKeys.Cleave) || paid.FindUnit(unit) is null)
+        {
+            return null;
+        }
+
+        var forced = Resolution.ForcedPlanOf(rules, paid, user, WeaponAttack.StepTenParts(rules, paid, user, unit, ability, plan), unit);
+        if (LandingOf(paid, unit, forced) is not { } anchor
+            || WeaponAttack.CleaveCandidate(rules, paid, user, ability, unit, anchor) is not { } second)
+        {
+            return null;
+        }
+
+        var cleave = WeaponAttack.Plan(rules, paid, user, ability, mode, second, role: AttackRole.Cleave);
+        var (_, normal2, crits2, faces2) = Odds(ContestKind.Attack, cleave.Setup);
+        var first = Ratio(hits, faces);
+        return new VerbPreview(
+            TurnKeys.Cleave, second, first.Multiply(Ratio(normal2 + crits2, faces2)), cleave.Parts,
+            first.Multiply(Expected(rules, paid, second, cleave.Parts, normal2, crits2, faces2)), Setup: cleave.Setup);
     }
 
     // (normal · E[normal] + crits · E[crit]) / faces, exact.

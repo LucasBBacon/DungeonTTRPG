@@ -111,7 +111,7 @@ public class WeaponResolutionTests
         Assert.Equal(attack.Weapon, declared.Weapon);
         Assert.Equal(weapon, declared.Weapon);
         Assert.Equal(RollMode.Advantage, declared.RollMode);
-        Assert.False(declared.Aim);
+        Assert.Equal(weapon == "item.weapon.longbow", declared.Aim);
         Assert.Equal((H, F), (declared.Source, declared.Target));
     }
 

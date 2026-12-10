@@ -9,6 +9,7 @@ namespace Dungeon.Core.AbilityModel;
 
 using ConditionApplication = Dungeon.Core.Conditions.ConditionApplication;
 using ConditionEntry = Dungeon.Core.Conditions.ConditionEntry;
+using ConditionOutcomeKind = Dungeon.Core.Conditions.ConditionOutcomeKind;
 using ConditionPolarity = Dungeon.Core.Conditions.ConditionPolarity;
 using Conditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
@@ -80,10 +81,15 @@ internal static class Resolution
     /// spend if its pool is a <see cref="RefillTag.Turn"/> pool. The mark adds no event. An Attack action the opener
     /// opened is closed first (<see cref="CloseAttack"/>; M1-16b-2 lead's call 15): the opener spends the whole action.
     /// </para>
+    /// <para>
+    /// <paramref name="declineVerb"/> is the use's verb opt-out (M1-16c-2 lead's call 6), which <see cref="AbilityUse.CheckTarget"/>
+    /// has accepted: each target's plan drops an optional verb (<see cref="WeaponAttack.Plan"/>), and a suspended frame
+    /// carries it (<see cref="AbilityFrame.DeclineVerb"/>) to the resume.
+    /// </para>
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) Use(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AbilityTarget target, bool opener = false,
-        AttackMode? mode = null)
+        AttackMode? mode = null, bool declineVerb = false)
     {
         // M1-16b-2 plan call 3: a null mode on a weapon attack is the melee input, normalised once here.
         if (ability.WeaponAttack)
@@ -105,7 +111,9 @@ internal static class Resolution
         long difficulty = Difficulty(rules, s, user, ability);
         events.Add(new TargetsLocked(user, locked));
 
-        s = Targets(rules, s, new InFlight(user, ability, target, locked, difficulty, Harmful: false, Mode: mode), 0, events, before, []);
+        s = Targets(
+            rules, s, new InFlight(user, ability, target, locked, difficulty, Harmful: false, Mode: mode, DeclineVerb: declineVerb), 0,
+            events, before, []);
         return (events.ToImmutable(), s);
     }
 
@@ -130,6 +138,14 @@ internal static class Resolution
     /// suspend again at step 7 on a <see cref="DecisionKind.OnHit"/> decision (M1-16b-2 Task 17; Review Focus 3): the
     /// continuation then stops there, with <see cref="DecisionRequested"/> last and the frame's Harmful bit written, and
     /// <see cref="ContinueOnHit"/> goes on.
+    /// </para>
+    /// <para>
+    /// A Cleave's second attack (M1-16c-2 Task 11; lead's call 7) suspended on its own window: the frame names its second
+    /// target (<see cref="AbilityFrame.Secondary"/>), which is the reactor, while <c>Locked[Index]</c> stays the primary,
+    /// dead or standing. It resumes in <c>DecideCleave</c>: the Cleave plan is built again against the second target and
+    /// checked as a weapon attack's is, the roll and its damage land, and, while the run goes on, the attack's
+    /// <see cref="VerbFired"/> and then the primary's <see cref="ExploitApplied"/> (<see cref="AbilityFrame.PrimaryExploit"/>
+    /// dice) close step 15 before the remaining targets.
     /// </para>
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) Continue(RulesContext rules, GameState s, bool take)
@@ -177,7 +193,8 @@ internal static class Resolution
         var before = s;
         var prior = frame.Held.IsDefault ? ImmutableArray<GameEvent>.Empty : frame.Held;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
-        var reactor = frame.Locked[frame.Index];
+        // M1-16c-2 lead's call 7: a Cleave follow-up's reactor is its second target; Locked[Index] stays the primary.
+        var reactor = frame.Secondary ?? frame.Locked[frame.Index];
         var setup = frame.Setup;
         s = s with { Pending = null, Resolution = null };
         if (take)
@@ -203,10 +220,11 @@ internal static class Resolution
         }
 
         var use = new InFlight(
-            frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0, frame.Harmful, frame.Mode, frame.AttackAbility);
-        s = ability.WeaponAttack
-            ? DecideWeapon(rules, s, use, reactor, frame, setup, events)
-            : Decide(rules, s, use, reactor, setup, frame.Roll, events);
+            frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0, frame.Harmful, frame.Mode, frame.AttackAbility,
+            frame.DeclineVerb);
+        s = !ability.WeaponAttack ? Decide(rules, s, use, reactor, setup, frame.Roll, events)
+            : frame.Secondary is not null ? DecideCleave(rules, s, use, frame, setup, events)
+            : DecideWeapon(rules, s, use, reactor, frame, setup, events);
         if (s.Resolution is { } again && s.Ended is null)
         {
             // M1-16b-2 Task 17 (Review Focus 3): the weapon attack suspended again at step 7. It stops here, as Targets
@@ -273,9 +291,10 @@ internal static class Resolution
         var prior = frame.Held.IsDefault ? ImmutableArray<GameEvent>.Empty : frame.Held;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         var target = frame.Locked[frame.Index];
-        var use = new InFlight(frame.User, ability, frame.Target, frame.Locked, 0, frame.Harmful, frame.Mode, frame.AttackAbility);
+        var use = new InFlight(
+            frame.User, ability, frame.Target, frame.Locked, 0, frame.Harmful, frame.Mode, frame.AttackAbility, frame.DeclineVerb);
         s = s with { Pending = null, Resolution = null };
-        var plan = Replan(rules, s, use, target, frame);
+        var plan = Replan(rules, s, use, target, frame, DeclaredRole(use));
 
         var extra = default(ImmutableArray<AbilityEffect>);
         if (take)
@@ -292,6 +311,13 @@ internal static class Resolution
         }
 
         s = LandWeapon(rules, s, use, target, plan, result, events, extra);
+        if (s.Resolution is { } again && s.Ended is null)
+        {
+            // M1-16c-2 Task 11 (defensive: no M1 on-hit fixture holds a Cleave weapon): the landing's Cleave asked, so the
+            // attack suspended again; it stops here as Continue stops.
+            return (events.ToImmutable(), s with { Resolution = again with { Harmful = use.Harmful || IsHarmful(rules, before, use.User, [.. prior, .. events]) } });
+        }
+
         if (s.Ended is null)
         {
             s = Targets(rules, s, use, frame.Index + 1, events, before, prior);
@@ -343,12 +369,12 @@ internal static class Resolution
     /// </summary>
     private static string? NextOnHit(RulesContext rules, GameState s, UnitId user, string? after)
     {
-        if (s.Ended is not null || s.Combat is not { } combat || s.FindUnit(user) is not { Faction: Faction.Party } holder)
+        if (s.Ended is not null || s.Combat is null || s.FindUnit(user) is not { Faction: Faction.Party } holder)
         {
             return null;
         }
 
-        if (!combat.HoldsTurn(user) && !(combat.BeforeRound1 && holder.Opener is not null))
+        if (!Turns.OwnTurn(s, user))
         {
             return null;
         }
@@ -407,7 +433,8 @@ internal static class Resolution
         if (result.Hit)
         {
             // The record has no effects and no forced movement (plan call 1), so the landing is the damage alone.
-            var use = new InFlight(reactor, ability, new UnitsTarget([mover]), [mover], 0, Harmful: false);
+            // No reaction makes a weapon attack before M1-16d, so an opportunity attack declines nothing.
+            var use = new InFlight(reactor, ability, new UnitsTarget([mover]), [mover], 0, Harmful: false, DeclineVerb: false);
             s = Land(rules, s, use, mover, result.Crit, events, ability.Damage);
         }
 
@@ -423,10 +450,11 @@ internal static class Resolution
     // Harmful is carried from an earlier suspension of the use (M1-13b plan call 10): false from Use, the frame's bit
     // from Continue. Mode is a weapon attack's input (M1-16b-2), and PinnedAbility the roll ability a resumed weapon
     // attack keeps (the frame's AttackAbility, M1-16b-2 Task 15): Continue's plan for the frame's target reads it, and a
-    // later target chooses afresh.
+    // later target chooses afresh. DeclineVerb is the use's verb opt-out (M1-16c-2 lead's call 6), rebuilt from the frame
+    // on a resume, so every target's plan, first or resumed, drops an optional verb.
     private sealed record InFlight(
         UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful,
-        AttackMode? Mode = null, Ability? PinnedAbility = null);
+        AttackMode? Mode = null, Ability? PinnedAbility = null, bool DeclineVerb = false);
 
     // The locked targets from `from` on, then AbilityResolved and the Hidden end (EndHidden); stops at a suspension or a
     // run end. `before` is the state the use's factions are judged on, `prior` the use's events raised before `events`.
@@ -626,6 +654,11 @@ internal static class Resolution
     /// launcher shot; W 9.3, plan call 12) is recorded: <see cref="TurnBudget.ActionWeapon"/> for an attack cost while the
     /// action stays open (the close clears it), <see cref="TurnBudget.BonusWeapon"/> for a bonus cost.
     /// The charged budget holds the cost's own bits only (plan call 11): never the Attack counters or a weapon id.
+    /// The off-hand attack (<see cref="WeaponAttack.OffHandAbility"/>; M1-16c-2 Task 13, lead's call 10) writes
+    /// <see cref="TurnKeys.OffHand"/> at the turn id. Under Nick (<see cref="WeaponAttack.NickApplies"/>, read before the
+    /// pay) it is part of the Attack action: nothing is charged and the budget is unchanged, so neither the Attack counters,
+    /// <see cref="TurnBudget.ActionWeapon"/> nor the bonus action move; otherwise its <c>bonus</c> cost. Neither form
+    /// closes an open Attack action.
     /// </summary>
     internal static (TurnBudget Charged, ImmutableArray<PoolSpend> Pools, GameState Next) Pay(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, int? weaponInstance = null)
@@ -633,10 +666,16 @@ internal static class Resolution
         var cost = ability.Cost;
         var unit = s.FindUnit(user)!;
         var b = unit.Budget;
+        bool offHand = WeaponAttack.HandOf(ability) == Hand.Off;
+        bool nick = offHand && WeaponAttack.NickApplies(rules, s, user);
         TurnBudget charged;
         TurnBudget budget;
         switch (cost.Kind)
         {
+            case CostKind.Bonus when nick:
+                charged = default;
+                budget = b;
+                break;
             case CostKind.Attack when b.IsAttackOpen:
             {
                 charged = default;
@@ -685,6 +724,10 @@ internal static class Resolution
         }
 
         s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = budget }) };
+        if (offHand)
+        {
+            s = MarkUsed(s, user, TurnKeys.OffHand);
+        }
 
         if (ability.Pool is not { } use)
         {
@@ -773,9 +816,10 @@ internal static class Resolution
         RulesContext rules, GameState s, InFlight use, int index, ImmutableArray<GameEvent>.Builder events)
     {
         var target = use.Locked[index];
-        var plan = WeaponAttack.Plan(rules, s, use.User, use.Ability, use.Mode!.Value, target);
+        var plan = WeaponAttack.Plan(
+            rules, s, use.User, use.Ability, use.Mode!.Value, target, declineVerb: use.DeclineVerb, role: DeclaredRole(use));
         events.Add(new AttackDeclared(
-            use.User, target, plan.Source.Kind, plan.Setup.Mode, false, plan.Spec.Ability, plan.Source.Item?.Id));
+            use.User, target, plan.Source.Kind, plan.Setup.Mode, plan.Aim, plan.Spec.Ability, plan.Source.Item?.Id, plan.Role));
 
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
@@ -785,7 +829,8 @@ internal static class Resolution
         {
             var frame = new AbilityFrame(
                 use.User, use.Ability.Id, use.Target, use.Locked, index, ReactionTrigger.AttackRoll, plan.Setup, roll, ask, null, [],
-                Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: false);
+                Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: plan.Aim,
+                DeclineVerb: use.DeclineVerb);
             return Suspend(s, frame, events, DecisionKind.Reaction, target);
         }
 
@@ -805,13 +850,54 @@ internal static class Resolution
     private static GameState DecideWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup,
         ImmutableArray<GameEvent>.Builder events) =>
-        Struck(rules, s, use, frame.Index, Replan(rules, s, use, target, frame), frame.Setup, setup, frame.Roll, events);
+        Struck(
+            rules, s, use, frame.Index, Replan(rules, s, use, target, frame, DeclaredRole(use)), frame.Setup, setup, frame.Roll,
+            events);
+
+    // M1-16c-2 Task 11 (W 7.6 :964-967; lead's call 7; Review Focus 2): the window of a suspended Cleave closed on `setup`.
+    // The Cleave plan is built again against the frame's second target (Replan), and the attack goes on from its roll
+    // (CleaveStruck: AttackRolled, and on a hit the damage). AttackDeclared and the attack facts are not raised or written
+    // again, and nothing is drawn. While the run goes on, step 15 closes as LandWeapon closes it for an unsuspended
+    // Cleave: its VerbFired, then the primary's ExploitApplied when it took Exploit (a Cleave weapon's primary has the
+    // verb, so it never aims: ViaAim false). Continue then goes on to the remaining targets.
+    private static GameState DecideCleave(
+        RulesContext rules, GameState s, InFlight use, AbilityFrame frame, ContestSetup setup, ImmutableArray<GameEvent>.Builder events)
+    {
+        var cleave = Replan(rules, s, use, frame.Locked[frame.Index], frame, AttackRole.Cleave);
+        VerbFired fired;
+        (s, fired) = CleaveStruck(rules, s, use.User, frame.Secondary!.Value, cleave, setup, frame.Roll, events);
+        if (s.Ended is null)
+        {
+            events.Add(fired);
+            if (frame.PrimaryExploit > 0)
+            {
+                events.Add(new ExploitApplied(use.User, frame.PrimaryExploit, cleave.Source.Die.Sides, ViaAim: false));
+            }
+        }
+
+        return s;
+    }
+
+    // The role of the attack a weapon use declares on each locked target (M1-16c-2 Task 12; lead's call 10): OffHand for
+    // the off-hand attack (WeaponAttack.HandOf), else Primary. A Cleave follow-up declares AttackRole.Cleave instead.
+    private static AttackRole DeclaredRole(InFlight use) =>
+        WeaponAttack.HandOf(use.Ability) == Hand.Off ? AttackRole.OffHand : AttackRole.Primary;
 
     // The plan of a suspended weapon attack built again on `s` (Continue and ContinueOnHit), pinned to the frame's roll
-    // ability; it must use the frame's weapon instance, roll mode and roll ability, or InvalidOperationException.
-    private static AttackPlan Replan(RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame)
+    // ability; it must use the frame's weapon instance, roll mode and roll ability, and aim as the frame does (M1-16c-2
+    // Task 9; Lunge is pinned by the roll mode), or InvalidOperationException. With `role` Cleave (M1-16c-2 Task 11) it
+    // is the Cleave's plan against the frame's second target instead of `target`, its ability chosen again (a Cleave is
+    // never pinned), and the same checks hold.
+    private static AttackPlan Replan(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, AttackRole role)
     {
-        var plan = WeaponAttack.Plan(rules, s, use.User, use.Ability, use.Mode!.Value, target, use.PinnedAbility);
+        bool cleave = role == AttackRole.Cleave;
+        var against = !cleave ? target
+            : frame.Secondary ?? throw new InvalidOperationException(
+                $"The suspended weapon attack of unit {use.User.Value} names no second target to cleave.");
+        var plan = WeaponAttack.Plan(
+            rules, s, use.User, use.Ability, use.Mode!.Value, against, pinned: cleave ? null : use.PinnedAbility,
+            declineVerb: use.DeclineVerb, role: role);
         if (plan.Source.Instance != frame.Weapon)
         {
             throw new InvalidOperationException(
@@ -822,6 +908,12 @@ internal static class Resolution
         {
             throw new InvalidOperationException(
                 $"The suspended weapon attack of unit {use.User.Value} rolled {frame.AttackAbility} at {frame.Roll.Mode}; its plan now rolls {plan.Spec.Ability} at {plan.Setup.Mode}.");
+        }
+
+        if (plan.Aim != frame.Aim)
+        {
+            throw new InvalidOperationException(
+                $"The suspended weapon attack of unit {use.User.Value} was declared with aim {frame.Aim}; its plan now has aim {plan.Aim}.");
         }
 
         return plan;
@@ -841,14 +933,24 @@ internal static class Resolution
         events.Add(new AttackRolled(use.User, target, result));
         if (!result.Hit)
         {
-            return Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
+            s = RecordAttackFacts(rules, s, use, target, plan);
+            s = Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
+
+            // Lead's call 4: Aim's or Lunge's VerbFired closes step 6 on a miss, unless the run ended.
+            if (s.Ended is null && Qualified(use.User, target, plan) is { } qualified)
+            {
+                events.Add(qualified);
+            }
+
+            return s;
         }
 
         if (NextOnHit(rules, s, use.User, after: null) is { } candidate)
         {
             var frame = new AbilityFrame(
                 use.User, use.Ability.Id, use.Target, use.Locked, index, null, setup, roll, candidate, null, [],
-                Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: false);
+                Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: plan.Aim,
+                DeclineVerb: use.DeclineVerb);
             return Suspend(s, frame, events, DecisionKind.OnHit, use.User);
         }
 
@@ -863,26 +965,173 @@ internal static class Resolution
     /// has not ended, even if the target died. <paramref name="extraEffects"/>, when given (a taken step-7 <c>onHit</c>
     /// ability's, M1-16b-2 Task 17), land after the record's effects with the same damage event (W 7.5 step 11). Between
     /// the landing and <see cref="ExploitApplied"/>, Skewer (step 12, <see cref="Skewered"/>) on <paramref name="result"/>,
-    /// the roll that hit; its crit is <paramref name="result"/>'s.
+    /// the roll that hit; its crit is <paramref name="result"/>'s; then Cleave (step 12, <see cref="Cleaved"/>), a second
+    /// attack with its own roll from the same anchor, whose <see cref="VerbFired"/> fills the step-15 slot. When the
+    /// Cleave's window asks (M1-16c-2 Task 11), the use suspends there and nothing of step 15 is raised: the resume
+    /// (<c>DecideCleave</c>) raises it. On a target that stands after step 8, Topple (step 9, <see cref="Toppled"/>) runs
+    /// between the damage and the forced movement, and its damage event goes on to the rest.
+    /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenParts"/>: the record's parts and Push's verb part,
+    /// one plan resolved once; Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
+    /// fills the step-15 slot only when its part contributed (<see cref="WeaponAttack.PushContributes"/>).
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
         ImmutableArray<GameEvent>.Builder events, ImmutableArray<AbilityEffect> extraEffects = default)
     {
+        s = RecordAttackFacts(rules, s, use, target, plan);
         if (plan.ExploitDice > 0)
         {
             s = MarkUsed(s, use.User, TurnKeys.Exploit);
         }
 
+        VerbFired? pending = Qualified(use.User, target, plan);
         int mark = events.Count;
-        s = Land(rules, s, use, target, result.Crit, events, plan.Parts, extraEffects);
-        s = Skewered(rules, s, use.User, target, plan, result, events, mark);
-        if (plan.ExploitDice > 0 && s.Ended is null)
+        bool alive;
+        (s, alive) = LandDamage(rules, s, use, target, result.Crit, events, plan.Parts);
+        if (alive)
         {
-            events.Add(new ExploitApplied(use.User, plan.ExploitDice, plan.Source.Die.Sides, false));
+            DamageEvent damage;
+            VerbFired? topple;
+            (s, damage, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events);
+            pending ??= topple;
+            if (s.Ended is null && s.FindUnit(target) is not null)
+            {
+                // W 7.5 step 10 (M1-16c-2 Task 7): the record's parts and Push's verb part, planned once from the user's
+                // square now. Push fires only when its part contributed: Applied when the target moved, else Blocked.
+                var parts = WeaponAttack.StepTenParts(rules, s, use.User, target, use.Ability, plan);
+                ForcedPlan? forced;
+                (s, forced) = LandRest(rules, s, use, target, parts, damage, extraEffects, events);
+                if (WeaponAttack.PushContributes(use.Ability, parts, forced))
+                {
+                    pending ??= new VerbFired(
+                        VerbIds.Push, use.User, [target], forced!.Path.Length >= 1 ? VerbResult.Applied : VerbResult.Blocked);
+                }
+            }
+        }
+
+        (s, var skewer) = Skewered(rules, s, use.User, target, plan, result, events, mark);
+        pending ??= skewer;
+
+        (s, var cleave) = Cleaved(rules, s, use, target, plan, events, mark);
+        if (s.Resolution is not null)
+        {
+            // M1-16c-2 Task 11: the Cleave's window asked, so the attack suspended; DecideCleave closes step 15.
+            return s;
+        }
+
+        if (cleave is not null)
+        {
+            // One verb per attack (W 21.1 rule 1): a Cleave weapon has no other verb, so nothing else filled the slot.
+            if (pending is not null)
+            {
+                throw new InvalidOperationException(
+                    $"The weapon attack of unit {use.User.Value} cleaved, but its step-15 slot already holds {pending.Verb}.");
+            }
+
+            pending = cleave;
+        }
+
+        // W 7.5 step 15: the attack's one VerbFired (W 21.1 rule 1), then ExploitApplied, unless the run ended.
+        if (s.Ended is null)
+        {
+            if (pending is not null)
+            {
+                events.Add(pending);
+            }
+
+            if (plan.ExploitDice > 0)
+            {
+                // Lead's call 18 (W 6.3 "qualifies once"): via Aim when Exploit would not have applied without it.
+                events.Add(new ExploitApplied(
+                    use.User, plan.ExploitDice, plan.Source.Die.Sides, ViaAim: plan.Aim && plan.Setup.Mode != RollMode.Advantage));
+            }
         }
 
         return s;
+    }
+
+    // M1-16c-2 Task 9 (lead's call 4): the VerbFired of a plan that aims or lunges, Applied ("qualified"), on the target;
+    // null for any other plan. Derived from the plan after the last Replan, so a suspension needs no field.
+    private static VerbFired? Qualified(UnitId user, UnitId target, AttackPlan plan) =>
+        plan.Aim ? new VerbFired(VerbIds.Aim, user, [target], VerbResult.Applied)
+        : plan.Lunge ? new VerbFired(VerbIds.Lunge, user, [target], VerbResult.Applied)
+        : null;
+
+    // M1-16c-2 lead's call 8 (W 7.6 :975-992; owner answers 2 and 5): the attack facts of one weapon attack, written once,
+    // after the last Replan (Struck's miss branch, before Graze; the top of LandWeapon), and only by the unit holding
+    // the turn (so never by the opener, nor by a reaction). AttacksDeclared + 1; the target joins LungeUsed when the user
+    // has moved at least WeaponAttack.LungeMinMoved squares; and the off-hand trigger LightAttackAction becomes this
+    // action's ordinal when the attack is the primary one of an Attack action, made with the main-hand light weapon,
+    // melee, reach or thrown (untrained and Strained attacks count; a monster profile, an improvised or unarmed attack,
+    // an action-cost weapon attack and a skill contest do not). The Primary test guards 16d's roles: no M1 Cleave
+    // follow-up reaches it with the trigger unset.
+    private static GameState RecordAttackFacts(RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan)
+    {
+        _ = rules;
+        if (s.Combat is not { } c || !c.HoldsTurn(use.User))
+        {
+            return s;
+        }
+
+        var user = s.FindUnit(use.User)!;
+        var budget = user.Budget with { AttacksDeclared = checked(user.Budget.AttacksDeclared + 1) };
+        if (plan.Role == AttackRole.Primary
+            && use.Ability.Cost.Kind == CostKind.Attack
+            && plan.Source.Profile is null
+            && plan.Source.Hand == Hand.Main
+            && plan.Source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Throw
+            && ItemRules.IsLight(plan.Source.Item!))
+        {
+            budget = budget with { LightAttackAction = budget.ActionsUsed };
+        }
+
+        var combat = user.Budget.SquaresMoved >= WeaponAttack.LungeMinMoved
+            ? c with { LungeUsed = GameState.SortedInsert(c.LungeUsed, target) }
+            : c;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(user), user with { Budget = budget }), Combat = combat };
+    }
+
+    // W 7.5 step 9 (M1-16c-2 Task 6; W 7.1 :661, W 19 :1943-1945; lead's call 12): Topple on a target that stood after
+    // step 8, when WeaponAttack.ToppleSave gives a setup. The attempt is marked first (RoundKeys.Topple, pass or fail).
+    // The save is against the user's abilityDifficulty (the recorded difficulty): an autoFail.fortitude target raises
+    // SaveAutoFailed and draws nothing; otherwise one d20 on the setup's mode and SaveRolled. Then Prone goes through the
+    // CO 9.2 pipeline from the blocks (ConditionEntry.Verb), its contest passed unless the save succeeded, with the damage
+    // event `mark`. Returns the damage event after it (for LandRest) and the VerbFired (Applied, or Resisted when the
+    // pipeline stopped Prone) for LandWeapon to raise at step 15; with no attempt, `mark` and null.
+    private static (GameState Next, DamageEvent Mark, VerbFired? Fired) Toppled(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, DamageEvent mark,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        if (WeaponAttack.ToppleSave(rules, s, use.User, target, plan) is not { } setup)
+        {
+            return (s, mark, null);
+        }
+
+        s = GameState.MarkRound(s, target, RoundKeys.Topple);
+        long difficulty = Effects.Number(rules, s, use.User, "abilityDifficulty");
+        bool saved = false;
+        if (Conditions.AutoFails(rules, s, target, Save.Fortitude))
+        {
+            events.Add(new SaveAutoFailed(target, Save.Fortitude));
+        }
+        else
+        {
+            D20Roll roll;
+            (roll, s) = CombatDraw.D20(s, setup.Mode);
+            var check = Contests.ResolveCheck(setup, roll);
+            events.Add(new SaveRolled(target, check));
+            saved = check.Success;
+        }
+
+        var (applied, next, outcome, _) = Conditions.Run(
+            rules,
+            s,
+            new ConditionApplication(
+                Conditions.ProneId, target, new EffectSource(use.User), ConditionEntry.Verb, ContestPassed: !saved,
+                RecordedDifficulty: difficulty, DamageEvent: mark));
+        events.AddRange(applied);
+        var result = outcome.Kind == ConditionOutcomeKind.Resisted ? VerbResult.Resisted : VerbResult.Applied;
+        return (next, new DamageEvent(outcome.TransformUsed), new VerbFired(VerbIds.Topple, use.User, [target], result));
     }
 
     // W 7.5 step 12 (M1-16c-1 Task 6; W 7.6 "Skewer's line"; owner answer 4): Skewer after the primary's landing. The
@@ -891,8 +1140,9 @@ internal static class Resolution
     // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (Skewer.SecondOf). The key is then
     // spent, hit or miss (lead's call). The second unit is hit when the same roll is a natural 20 or its total meets the
     // unit's AC now (no new d20; lead's call: no AttackDeclared, no AttackRolled, no window, no verb, no effects); a hit
-    // rolls the weapon dice only, never a crit, through Harm. VerbFired (Applied or Missed) follows unless the run ended.
-    private static GameState Skewered(
+    // rolls the weapon dice only, never a crit, through Harm. Returns the VerbFired (Applied or Missed) for LandWeapon to
+    // raise at step 15; null when there is no step 12.
+    private static (GameState Next, VerbFired? Fired) Skewered(
         RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, AttackResult result,
         ImmutableArray<GameEvent>.Builder events, int mark)
     {
@@ -900,7 +1150,7 @@ internal static class Resolution
             || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Skewer)
             || AnchorOf(s, target, events, mark) is not { } anchor || Skewer.SecondOf(rules, s, user, anchor) is not { } second)
         {
-            return s;
+            return (s, null);
         }
 
         s = MarkUsed(s, user, TurnKeys.Skewer);
@@ -916,12 +1166,82 @@ internal static class Resolution
             s = next;
         }
 
-        if (s.Ended is null)
+        return (s, new VerbFired(TurnKeys.Skewer, user, [second], hit ? VerbResult.Applied : VerbResult.Missed));
+    }
+
+    // W 7.5 step 12 (M1-16c-2 Task 10; W 7.1 :662, W 7.6 :964-967, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
+    // Cleave after the primary's landing, from the same anchor as Skewer (AnchorOf). It runs when the run goes on, the
+    // user is present, the plan's verb is verb.cleave (on, not declined, melee only by its modes), the key is unspent and
+    // WeaponAttack.CleaveCandidate gives a unit U. The key is then spent (the roll is made), and the second attack
+    // re-enters the pipeline at step 2: its plan with AttackRole.Cleave on the state now (the weapon's dice plus
+    // min(0, Strength), no Exploit, Aim or Lunge), AttackDeclared with that role, the attack facts, its own d20, U's
+    // attack-roll window (a fired reaction raises ReactionTaken and its setup is the one rolled against; an "ask me"
+    // window suspends the use on U's decision, Task 11), AttackRolled, and on a hit the damage through Harm, the crit the
+    // roll's. No step 7, no record damage, effects or forced movement, no Graze, and the Attack action's counters are
+    // untouched. Returns the VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no
+    // step 12, or when the use suspended (the state then holds the frame, and DecideCleave raises step 15).
+    private static (GameState Next, VerbFired? Fired) Cleaved(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events,
+        int mark)
+    {
+        var user = use.User;
+        if (s.Ended is not null || s.FindUnit(user) is null || plan.Verb is not { } verb
+            || !string.Equals(verb.Id, TurnKeys.Cleave, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Cleave)
+            || AnchorOf(s, target, events, mark) is not { } anchor
+            || WeaponAttack.CleaveCandidate(rules, s, user, use.Ability, target, anchor) is not { } second)
         {
-            events.Add(new VerbFired(TurnKeys.Skewer, user, [second], hit ? VerbResult.Applied : VerbResult.Missed));
+            return (s, null);
         }
 
-        return s;
+        s = MarkUsed(s, user, TurnKeys.Cleave);
+        var cleave = WeaponAttack.Plan(rules, s, user, use.Ability, use.Mode!.Value, second, role: AttackRole.Cleave);
+        events.Add(new AttackDeclared(
+            user, second, cleave.Source.Kind, cleave.Setup.Mode, cleave.Aim, cleave.Spec.Ability, cleave.Source.Item?.Id,
+            AttackRole.Cleave));
+        s = RecordAttackFacts(rules, s, use, second, cleave);
+
+        D20Roll roll;
+        (roll, s) = CombatDraw.D20(s, cleave.Setup.Mode);
+        var (fired, ask, setup, after) = Reactions.Window(rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll);
+        if (ask is not null)
+        {
+            // M1-16c-2 Task 11 (W 7.6 :964-967): an "ask me" window suspends the Cleave. The frame stays on the primary's
+            // index (dead or standing), names U as its second target and reactor, holds the Cleave plan's pre-window
+            // setup, instance and ability, and carries the primary's Exploit dice for step 15 (DecideCleave).
+            var frame = new AbilityFrame(
+                user, use.Ability.Id, use.Target, use.Locked, use.Locked.IndexOf(target), ReactionTrigger.AttackRoll, cleave.Setup, roll,
+                ask, null, [], Harmful: false, Mode: use.Mode, Weapon: cleave.Source.Instance, AttackAbility: cleave.Spec.Ability,
+                Aim: cleave.Aim, DeclineVerb: use.DeclineVerb, Secondary: second, PrimaryExploit: plan.ExploitDice);
+            return (Suspend(s, frame, events, DecisionKind.Reaction, second), null);
+        }
+
+        if (fired is not null)
+        {
+            events.Add(new ReactionTaken(second, fired));
+        }
+
+        return CleaveStruck(rules, after, user, second, cleave, setup, roll, events);
+    }
+
+    // A Cleave's outcome once its window has closed on `setup` (Cleaved, and DecideCleave after a suspension):
+    // AttackRolled on `second`, and on a hit the Cleave plan's parts through Harm, the crit the roll's. Returns the
+    // VerbFired (Applied or Missed) for step 15.
+    private static (GameState Next, VerbFired Fired) CleaveStruck(
+        RulesContext rules, GameState s, UnitId user, UnitId second, AttackPlan cleave, ContestSetup setup, D20Roll roll,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        var result = Contests.ResolveAttack(setup, roll);
+        events.Add(new AttackRolled(user, second, result));
+        if (result.Hit)
+        {
+            var (damage, rolled) = Damage.Roll(s, cleave.Parts, result.Crit);
+            events.Add(new DamageRolled(second, damage));
+            var (harm, next) = Harm.Deal(rules, rolled, second, damage);
+            events.AddRange(harm.Events);
+            s = next;
+        }
+
+        return (s, new VerbFired(TurnKeys.Cleave, user, [second], result.Hit ? VerbResult.Applied : VerbResult.Missed));
     }
 
     // Skewer's anchor (owner answer 4): the target's square if it still stands, else the square it died on (its UnitDied
@@ -1178,58 +1498,91 @@ internal static class Resolution
 
     /// <summary>
     /// The plan of <paramref name="ability"/>'s forced move of <paramref name="target"/> on <paramref name="s"/> (M1-13b
-    /// plan calls 7 and 8): caused by <paramref name="user"/>, from the user's square as it stands
-    /// (<see cref="ForcedMovement.Plan"/>). Null when the ability has no forced movement or the user is gone. Pure.
-    /// <see cref="Land"/> resolves it, and the opener rule reads the units it would strike (<see cref="AbilityUse.Opens"/>).
+    /// plan calls 7 and 8): <see cref="ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>
+    /// with the ability's <see cref="AbilityDefinition.ForcedMovement"/>. Pure. <see cref="Land"/> resolves it, and the
+    /// opener rule reads the units it would strike (<see cref="AbilityUse.Opens"/>).
     /// </summary>
     internal static ForcedPlan? ForcedPlanOf(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId target) =>
-        ability.ForcedMovement.IsEmpty || s.FindUnit(user) is not { } holder
+        ForcedPlanOf(rules, s, user, ability.ForcedMovement, target);
+
+    /// <summary>
+    /// The plan of the forced move <paramref name="parts"/> of <paramref name="target"/> on <paramref name="s"/>: caused
+    /// by <paramref name="user"/>, from the user's square as it stands (<see cref="ForcedMovement.Plan"/>). Null when
+    /// there are no parts (<see cref="ForcedMovement.Plan"/> refuses an empty list) or the user is gone. Pure.
+    /// </summary>
+    internal static ForcedPlan? ForcedPlanOf(
+        RulesContext rules, GameState s, UnitId user, ImmutableArray<ForcedPart> parts, UnitId target) =>
+        parts.IsDefaultOrEmpty || s.FindUnit(user) is not { } holder
             ? null
-            : ForcedMovement.Plan(rules, s, user, holder.Pos, target, ability.ForcedMovement);
+            : ForcedMovement.Plan(rules, s, user, holder.Pos, target, parts);
 
     // The damage of parts (the record's own, or a weapon plan's; a crit doubling the dice), then the forced movement
     // (M1-13b plan call 8), then the ability's effects on a target that still stands, then extraEffects (a taken onHit
-    // ability's, M1-16b-2 Task 17) with the same damage event.
+    // ability's, M1-16b-2 Task 17) with the same damage event: LandDamage, then, when the target stands, LandRest with the
+    // ability's forced movement and a fresh damage event.
     private static GameState Land(
         RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events,
         ImmutableArray<DamagePart> parts, ImmutableArray<AbilityEffect> extraEffects = default)
     {
-        var ability = use.Ability;
-        if (!parts.IsDefaultOrEmpty)
+        bool alive;
+        (s, alive) = LandDamage(rules, s, use, target, crit, events, parts);
+        if (alive)
         {
-            var (damage, rolled) = Damage.Roll(s, parts, crit);
-            events.Add(new DamageRolled(target, damage));
-            var (harm, next) = Harm.Deal(rules, rolled, target, damage);
-            events.AddRange(harm.Events);
-            s = next;
-            if (s.Ended is not null || s.FindUnit(target) is null)
-            {
-                return s;
-            }
+            (s, _) = LandRest(
+                rules, s, use, target, use.Ability.ForcedMovement, new DamageEvent(TransformUsed: false), extraEffects, events);
         }
 
-        // M1-13b plan call 8: the forced movement, from the user's square now, before the effects.
-        if (ForcedPlanOf(rules, s, use.User, ability, target) is { } plan)
+        return s;
+    }
+
+    // W 7.5 step 8: the damage of parts (a crit doubling the dice) through Harm. Alive when there were no parts (a record
+    // use with no damage goes on to its forced movement and effects) or the run goes on and the target stands.
+    private static (GameState Next, bool Alive) LandDamage(
+        RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events,
+        ImmutableArray<DamagePart> parts)
+    {
+        if (parts.IsDefaultOrEmpty)
+        {
+            return (s, true);
+        }
+
+        var (damage, rolled) = Damage.Roll(s, parts, crit);
+        events.Add(new DamageRolled(target, damage));
+        var (harm, next) = Harm.Deal(rules, rolled, target, damage);
+        events.AddRange(harm.Events);
+        return (next, next.Ended is null && next.FindUnit(target) is not null);
+    }
+
+    // W 7.5 steps 10 and 11: the forced move of `parts` (M1-13b plan call 8: planned once, from the user's square now,
+    // before the effects; skipped when ForcedPlanOf gives null, or when the verb-moved drop left nothing, so no ForcedMoved
+    // is raised: M1-16c-2 lead's call 13), then, on a target that still stands, the ability's
+    // effects and extraEffects (a taken onHit ability's, M1-16b-2 Task 17), passing the damage event `mark` from one
+    // application to the next. Returns the forced plan (null when there was none) so a weapon landing can read it.
+    private static (GameState Next, ForcedPlan? Plan) LandRest(
+        RulesContext rules, GameState s, InFlight use, UnitId target, ImmutableArray<ForcedPart> parts, DamageEvent mark,
+        ImmutableArray<AbilityEffect> extraEffects, ImmutableArray<GameEvent>.Builder events)
+    {
+        var plan = ForcedPlanOf(rules, s, use.User, parts, target);
+        if (plan is not null && !(plan.Contributing.IsEmpty && plan.VerbDropped))
         {
             var (moved, next) = ForcedMovement.Resolve(rules, s, plan);
             events.AddRange(moved);
             s = next;
             if (s.Ended is not null || s.FindUnit(target) is null)
             {
-                return s;
+                return (s, plan);
             }
         }
 
         var source = new EffectSource(use.User);
-        var mark = new DamageEvent(TransformUsed: false);
-        (s, mark) = ApplyEffects(rules, s, use, target, ability.Effects, source, mark, events);
+        (s, mark) = ApplyEffects(rules, s, use, target, use.Ability.Effects, source, mark, events);
         if (!extraEffects.IsDefault && s.Ended is null && s.FindUnit(target) is not null)
         {
             (s, _) = ApplyEffects(rules, s, use, target, extraEffects, source, mark, events);
         }
 
-        return s;
+        return (s, plan);
     }
 
     // Effects on the target, from `source`: a plain effect is applied (EffectApplied); a condition goes through the CO 9.2
