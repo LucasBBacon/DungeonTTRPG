@@ -847,10 +847,20 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   `AttackAbilities` by mode, `Training.IsTrained`,
   `MonsterWeapons.NaturalDie`, WA-56) with no save change; 16b-2 is the
   attack and all 16b state under one save bump.
-- **M1-16c, verbs and dual wielding:** the verb pipeline steps, the
-  eleven M1 verbs' behaviour, `VerbFired`, the opt-out input, Nick and
-  the off-hand attack, the hand swap. Done-when share: tests 5, 14, 18,
-  19, 21, 24, 26, 28, 29, 32; box 3 for every verb.
+- **M1-16c, verbs and dual wielding** (owner answer, 2026-12-09: two PRs; the
+  answers are in the [README notes](README.md#m1-16c-1-notes-for-owners)):
+  - **M1-16c-1, verb groundwork** ([plan](../superpowers/plans/2026-12-09-m1-16c-1-verb-groundwork.md)):
+    verb `hook` ids and the effect kinds of open questions ruling 3, the
+    query that tells whether a weapon attack's verb is on, `VerbFired`,
+    Graze (step 6) and Skewer (step 12). Rules bump 14, no save change.
+    Done-when share: W 21.2 tests 19 and 26 and the 16c-1 halves of 5 and
+    18 (bounds and order for Graze and Skewer); box 3 for Graze and
+    Skewer. The tests are named in the share line under the carries.
+  - **M1-16c-2, the rest:** steps 9 and 10 and the other verbs'
+    behaviour (Push, Topple, Cleave, Aim, Lunge, Nick), the opt-out input,
+    the off-hand attack, the hand swap, and all new saved state under one
+    save bump. Done-when share: tests 14, 21, 24, 28, 29, 32, the
+    16c-2 halves of 5 and 18; box 3 for every other verb.
 - **M1-16d, threat and reactions:** per-holder reach and threat, the
   opportunity-attack weapon choice, Receive, the Parry window, Push on
   reactions with the segment end, the move frame; the off-turn `onHit`
@@ -1032,9 +1042,16 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - the Exploit gate refuses `natural.*` by id, not by the roll ability
     (owner answers 2026-12-09, item 4). **Built (Task 18):**
     `MonsterAttackTests.A_natural_attack_never_takes_Exploit_even_declared_Dexterity`.
-- **M1-16c:**
-  - the verb pipeline steps 6, 9, 10 and 12, and `VerbFired`;
-  - `hook` ids;
+- **M1-16c:** (split by owner answer 1, 2026-12-09. **Built in M1-16c-1:**
+  step 6 (Graze), step 12's Skewer, `VerbFired`, `hook` ids, OQ ruling 3's
+  effect kinds, Skewer test 19 and SK-2, and the untrained verb-off half.
+  The B11 `SecondaryEligible` seam is built; its guard is carried to
+  M1-35. The provisional fields `modes`, `strengthOnly`, `oncePer` and
+  `effectKinds` are read or settled in 16c-1; `ownTurnOnly`,
+  `previewHint`, `verbSourcedMove` and `optional` stay for 16c-2.
+  **Open for M1-16c-2:** the items below, except the built ones.)
+  - the verb pipeline steps 9 and 10, and step 12's Cleave (steps 6 and
+    12's Skewer are built in 16c-1);
   - the opt-out input for Push, Topple and Cleave (ruling 7);
   - the provisional verb fields of plan call 4 (trigger, modes, preview
     hint, policy, `ownTurnOnly`, `optional`, `effectKinds`), reshaped
@@ -1048,8 +1065,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - Skewer test 19, and Skewer's SK-2 next-square rule (synth §4);
   - Shove's Prone does not share Topple's count (N2, synth §4);
   - the secondary-target F1 / boss-group guard (B11, synth §4);
-  - Topple's Prone as the first real Prone source, and the verb-moved
-    mark (the M1-13a and M1-13b carries above);
+  - Topple's Prone as the first verb Prone source (`act.shove_prone`
+    already applies Prone), and the verb-moved mark (the M1-13a and M1-13b carries above);
   - the opener and `turnId` (Q8): the raise at combat declaration is
     M1-16b's (M1-16b lead's call 5); Aim and Lunge on the opener stay
     here (critique D1), and so does Nick on an opener (M1-16b lead's
@@ -1063,11 +1080,50 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - `attacksDeclaredOwnThisTurn` and the other W 20.3 own-turn movement
     fields, built with Aim (**lead's call**; M1-16b record 8 item 7);
   - the untrained rule's verb-off half (W 10.2), on M1-16b's
-    `Training.IsTrained` and its fixture seam (M1-16b ruling 2);
+    `Training.IsTrained` and its fixture seam (M1-16b ruling 2). **Built
+    in 16c-1:** `GrazeTests.An_untrained_wielder_does_not_graze`,
+    `SkewerTests.An_untrained_wielder_does_not_skewer`,
+    `VerbAvailabilityTests.The_verb_is_on_or_off`;
   - the off-hand trigger needs its own record of an Attack-action attack
     this turn: the 16b-2 budget closes to (0, 0) (M1-16b-2 plan call 11).
+- **M1-16c-1's share of W 21.2** (built; tests in `tests/Core.Tests`):
+  - test 26 (Graze): `GrazeTests` (`A_miss_grazes_for_the_wielders_Strength`,
+    `A_second_miss_in_the_same_turn_does_not_graze`,
+    `The_next_own_turn_grazes_again`, `A_natural_1_grazes`,
+    `A_hit_does_not_graze`, `A_minion_takes_no_Graze`,
+    `A_ward_that_turns_a_hit_into_a_miss_denies_Graze`,
+    `A_suspended_and_resumed_miss_grazes_as_an_unsuspended_one`);
+  - test 19 (Skewer's line): `SkewerLineTests` (`From_offset_origin`,
+    `Same_square_throws`, `Secondary_eligible_reads_the_order`) and
+    `SkewerTests` (`A_natural_20_hits_the_second_beyond_its_AC_without_a_crit`,
+    `A_knights_offset_past_a_wall_corner_stops_the_line`,
+    `A_killing_hit_skewers_from_the_square_the_primary_died_on`,
+    `A_miss_does_not_skewer`);
+  - the 16c-1 halves of tests 5 and 18 (bounds and order): `SkewerTests`
+    (`A_second_Skewer_in_the_same_turn_does_nothing`,
+    `The_next_own_turn_skewers_again`,
+    `An_opener_Skewer_does_not_block_the_first_turn_Skewer`,
+    `Skewers_VerbFired_comes_before_ExploitApplied`) and `GrazeTests`
+    (`An_opener_Graze_does_not_block_the_first_turn_Graze`);
+  - the verb-on query: `VerbAvailabilityTests.The_verb_is_on_or_off`; the
+    records and keys: `VerbRecordTests`
+    (`Each_built_verb_names_its_hook`) and `LastUsedStateTests`
+    (`A_verb_key_round_trips_and_reaches_the_digest`);
+  - box 3 for Graze and Skewer: `WeaponPreviewTests`
+    (`Weapon_preview_odds_are_exact`, `Graze_preview_is_exact`,
+    `The_property_covers_every_kind`).
+- **M1-16c-2:**
+  - W 21.2 test 18's Skewer-after-push half: a fixture push of 1 plus a
+    spear, with the line running from the pushed square. This pins owner
+    answer 4's "after step 10".
 - **M1-16d:**
   - per-holder reach and threat (the `Threat.cs:61` comment);
+  - Graze, Skewer and Exploit apply when `Resolution.Opportunity` and
+    Receive run through `WeaponAttack` (W 7.2 rule 3). Test rule 10: a
+    Graze or Skewer spent on the wielder's own turn fires again on an
+    opportunity attack in another unit's turn. `VerbOf` gains a reaction
+    input, so Topple (`conditionsUsed`), Aim and Lunge (`ownTurnOnly`) are
+    off on reactions;
   - the OA weapon choice and the `leaveZone` record (critique A4:
     `OpportunityRecordTests.cs:40, :59-63`; a record storing
     `resolve.attack` against rule 5);
@@ -1101,6 +1157,10 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   records; rule 3's property-raised reach; rule 12's property type
   choice.
 - **M2:**
+  - room terrain for Skewer (W 7.6: Tall pieces stop the line; Low pieces,
+    Furnishings and hazards never do);
+  - riders: W 7.2 rule 9's at-will rider bound on Skewer's second unit,
+    and its weak-target rider;
   - the stubs' dice and items, and the SRD flags of the stubs other
     than the trident and heavy crossbow, among them the citations still
     owed for the staff (the SRD 5.2.1 Weapons table's Quarterstaff row)
@@ -1181,8 +1241,9 @@ Raise, Interpose; roll-mode and crit caps.
   `Untrained` for armour.
 - Carried from M1-15b: a shield's AC counts only while it is in the
   active set (`Inventory.Active`), so the set swap changes AC.
-- Carried from M1-16a: Pry against the shield bonus; the shield bash
-  mode. Armour family `training`, `wave`, `strengthClass` (`heavyPlus`)
+- Carried from M1-16a and M1-16c-1: Pry against the shield bonus and
+  Interpose, including the AC of Skewer's second unit (W 7.6), with Pry's
+  preview line and box-3 row; the shield bash mode. Armour family `training`, `wave`, `strengthClass` (`heavyPlus`)
   and `verb` (`averb.*`) share the family record; M1-16a's refusal of
   the new family keys on other categories, `WeaponStrengthClass` and the
   `verb.*`-only resolve are weapon-only, so this step gives armour
@@ -1441,6 +1502,10 @@ Carried from M1-16a (owner answer 4 of 2026-12-05; see the
 - a Dexterity-declared natural template's band value passes
   `dexterityRolled: false` to `BandEvPermille` (no Exploit; M1-16b-1
   owner answers, item 4).
+Carried from M1-16c-1: verbs on `natural.*` and profile item attacks
+follow W 15.2 as built there (an item's verb; none for natural). The
+preview also tells an inert-on-minion verb, shown greyed per W 15.2,
+apart from an off verb.
 Carried from M1-16b-2 (the W 21.2 test 10 exceptions are carried above,
 RM:1434-1436; not repeated here):
 - the natural attack's damage type and reach come from the monster
@@ -1972,6 +2037,11 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
   `AntechamberCatchUp` (or defers it to combat end if the pass started
   combat); arena squares refused at no cost while the lock holds; party
   forced movement stops short before arena squares.
+- Carried from M1-16c-1: the boss-group guard in
+  `Skewer.SecondaryEligible`. When not every unit joins a fight,
+  `SecondaryEligible` must give the same answer on the combat-start view
+  (`Combat` null) as at `BeforeRound1`, or an opener's Skewer preview and
+  its resolution disagree.
 - F1 guard (BR-3): while the flag is false the boss group cannot notice
   the party, ignores noise, cannot join a fight and stays in the arena.
   While `antechamberCatchUpApplied` is false or its level-up is pending,

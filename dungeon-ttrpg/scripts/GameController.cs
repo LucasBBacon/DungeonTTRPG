@@ -183,7 +183,7 @@ public partial class GameController : Node3D
             case AttackDeclared:
             case ExploitApplied:
             case VerbFired:
-                return false;   // M1-16b's attack markers; the demo shows no rolls yet
+                return false;   // M1-16b and M1-16c-1 attack markers; the demo shows no rolls yet
             case MoveDenied:
                 return false;   // the hero waited a tick where it stands; nothing to animate
             case ItemCreated:
