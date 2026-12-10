@@ -1823,6 +1823,9 @@ public class WeaponPreviewTests
     public void Opportunity_preview_equals_resolution(string row, int seed)
     {
         var c = GenerateOpportunity(row, seed);
+
+        // M1-16d-2 lead's call 27: box 3 shows the attack as if the policy were never, so the property pins it.
+        Assert.Equal(OnHitPolicy.Never, c.S.FindUnit(H)!.OffTurnOnHit);
         var p = AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Opportunity);
         var (events, _) = Resolution.Opportunity(c.Rules, c.S, H, Oa, M);
 
@@ -2023,5 +2026,38 @@ public class WeaponPreviewTests
 
         var own = Assert.Single(AbilityUse.Preview(OaBase, InFight(s, H, M), H, Attack, new UnitsTarget([M])).Targets).Attack!;
         Assert.True(own.Declinable);
+    }
+
+    // M1-16d-2 lead's call 27 (the stated gap): box 3 ignores the off-turn charge. The OA preview is the same whether H's
+    // off-turn onHit policy is always or never; the resolution is not: on a hit, always pays TraitCharge inline. The
+    // "will spend charge X" line is M1-25's, so nobody folds the charge into the property above.
+    [Fact]
+    public void A_reaction_preview_ignores_the_off_turn_charge()
+    {
+        var rules = RulesWith([.. OaAbilities, TraitCharge], ItemFixtures.Repository([.. EffectRecords(AcEffects)]));
+        var hero = Reacting(Hero(1, 1, 1, 2));
+        hero = hero with { Abilities = [.. hero.Abilities.Append(TraitChargeId).Order(StringComparer.Ordinal)] };
+        GameState Make(ulong seed, OnHitPolicy policy) =>
+            InFight(Arm(rules, GameState.Create(Field, [hero with { OffTurnOnHit = policy }, ToughFoe(2, 2, 1)], seed), H, Longsword), M, H);
+
+        static string Verbs(WeaponAttackPreview a) => string.Join(
+            "; ", a.Verbs.Select(v => $"{v.Verb} {v.Second} {v.Chance} [{string.Join(",", v.Parts)}] {v.ExpectedDamage} {v.Landing} {v.Setup}"));
+        TargetPreview Of(GameState s) => Assert.Single(AbilityUse.PreviewReaction(rules, s, H, M, AttackRole.Opportunity).Targets);
+
+        var always = Of(Make(7, OnHitPolicy.Always));
+        var never = Of(Make(7, OnHitPolicy.Never));
+        Assert.Equal(never.Chance, always.Chance);
+        Assert.Equal(never.Parts.ToArray(), always.Parts.ToArray());
+        Assert.Equal(never.ExpectedDamage, always.ExpectedDamage);
+        Assert.Equal(Verbs(never.Attack!), Verbs(always.Attack!));
+
+        ImmutableArray<GameEvent> Strike(ulong seed, OnHitPolicy policy) =>
+            Resolution.Opportunity(rules, WithAc(Make(seed, policy), M, 1), H, Oa, M).Events;
+        ulong hit = (ulong)Enumerable.Range(1, 1999)
+            .First(seed => Strike((ulong)seed, OnHitPolicy.Never).OfType<AttackRolled>().Single().Result.Hit);
+
+        var paid = Assert.Single(Strike(hit, OnHitPolicy.Always).OfType<AbilityCostPaid>());
+        Assert.Equal((H, TraitChargeId), (paid.User, paid.AbilityId));
+        Assert.DoesNotContain(Strike(hit, OnHitPolicy.Never), e => e is AbilityCostPaid);
     }
 }
