@@ -666,7 +666,8 @@ public sealed record GameState(
         }
 
         // M1-16b-2 Task 15 (plan calls 7 and 21): a weapon attack's frame rolls Strength or Dexterity, with a held weapon
-        // instance or none, and no aim in M1; any other frame holds none of the weapon fields.
+        // instance or none, and may aim (M1-16c-2 Task 9; the resume checks it against its plan); any other frame holds
+        // none of the weapon fields.
         if (f.Mode is { } mode)
         {
             if (!Enum.IsDefined(mode))
@@ -682,11 +683,6 @@ public sealed record GameState(
             if (f.Weapon is < 1)
             {
                 throw new ArgumentException($"Invalid frame: weapon instance {f.Weapon} is below 1.", param);
-            }
-
-            if (f.Aim)
-            {
-                throw new ArgumentException("Invalid frame: a weapon attack does not aim in M1.", param);
             }
 
             // M1-16c-2 lead's call 7: a Cleave follow-up's frame names its second target, which is the asked reactor, and

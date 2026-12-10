@@ -787,7 +787,7 @@ internal static class Resolution
         var target = use.Locked[index];
         var plan = WeaponAttack.Plan(rules, s, use.User, use.Ability, use.Mode!.Value, target, declineVerb: use.DeclineVerb);
         events.Add(new AttackDeclared(
-            use.User, target, plan.Source.Kind, plan.Setup.Mode, false, plan.Spec.Ability, plan.Source.Item?.Id));
+            use.User, target, plan.Source.Kind, plan.Setup.Mode, plan.Aim, plan.Spec.Ability, plan.Source.Item?.Id));
 
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
@@ -797,7 +797,7 @@ internal static class Resolution
         {
             var frame = new AbilityFrame(
                 use.User, use.Ability.Id, use.Target, use.Locked, index, ReactionTrigger.AttackRoll, plan.Setup, roll, ask, null, [],
-                Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: false,
+                Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: plan.Aim,
                 DeclineVerb: use.DeclineVerb);
             return Suspend(s, frame, events, DecisionKind.Reaction, target);
         }
@@ -821,7 +821,8 @@ internal static class Resolution
         Struck(rules, s, use, frame.Index, Replan(rules, s, use, target, frame), frame.Setup, setup, frame.Roll, events);
 
     // The plan of a suspended weapon attack built again on `s` (Continue and ContinueOnHit), pinned to the frame's roll
-    // ability; it must use the frame's weapon instance, roll mode and roll ability, or InvalidOperationException.
+    // ability; it must use the frame's weapon instance, roll mode and roll ability, and aim as the frame does (M1-16c-2
+    // Task 9; Lunge is pinned by the roll mode), or InvalidOperationException.
     private static AttackPlan Replan(RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame)
     {
         var plan = WeaponAttack.Plan(rules, s, use.User, use.Ability, use.Mode!.Value, target, use.PinnedAbility, use.DeclineVerb);
@@ -835,6 +836,12 @@ internal static class Resolution
         {
             throw new InvalidOperationException(
                 $"The suspended weapon attack of unit {use.User.Value} rolled {frame.AttackAbility} at {frame.Roll.Mode}; its plan now rolls {plan.Spec.Ability} at {plan.Setup.Mode}.");
+        }
+
+        if (plan.Aim != frame.Aim)
+        {
+            throw new InvalidOperationException(
+                $"The suspended weapon attack of unit {use.User.Value} was declared with aim {frame.Aim}; its plan now has aim {plan.Aim}.");
         }
 
         return plan;
@@ -855,14 +862,22 @@ internal static class Resolution
         if (!result.Hit)
         {
             s = RecordAttackFacts(rules, s, use, target, plan);
-            return Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
+            s = Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
+
+            // Lead's call 4: Aim's or Lunge's VerbFired closes step 6 on a miss, unless the run ended.
+            if (s.Ended is null && Qualified(use.User, target, plan) is { } qualified)
+            {
+                events.Add(qualified);
+            }
+
+            return s;
         }
 
         if (NextOnHit(rules, s, use.User, after: null) is { } candidate)
         {
             var frame = new AbilityFrame(
                 use.User, use.Ability.Id, use.Target, use.Locked, index, null, setup, roll, candidate, null, [],
-                Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: false,
+                Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: plan.Aim,
                 DeclineVerb: use.DeclineVerb);
             return Suspend(s, frame, events, DecisionKind.OnHit, use.User);
         }
@@ -894,7 +909,7 @@ internal static class Resolution
             s = MarkUsed(s, use.User, TurnKeys.Exploit);
         }
 
-        VerbFired? pending = null;
+        VerbFired? pending = Qualified(use.User, target, plan);
         int mark = events.Count;
         bool alive;
         (s, alive) = LandDamage(rules, s, use, target, result.Crit, events, plan.Parts);
@@ -932,12 +947,21 @@ internal static class Resolution
 
             if (plan.ExploitDice > 0)
             {
-                events.Add(new ExploitApplied(use.User, plan.ExploitDice, plan.Source.Die.Sides, false));
+                // Lead's call 18 (W 6.3 "qualifies once"): via Aim when Exploit would not have applied without it.
+                events.Add(new ExploitApplied(
+                    use.User, plan.ExploitDice, plan.Source.Die.Sides, ViaAim: plan.Aim && plan.Setup.Mode != RollMode.Advantage));
             }
         }
 
         return s;
     }
+
+    // M1-16c-2 Task 9 (lead's call 4): the VerbFired of a plan that aims or lunges, Applied ("qualified"), on the target;
+    // null for any other plan. Derived from the plan after the last Replan, so a suspension needs no field.
+    private static VerbFired? Qualified(UnitId user, UnitId target, AttackPlan plan) =>
+        plan.Aim ? new VerbFired(VerbIds.Aim, user, [target], VerbResult.Applied)
+        : plan.Lunge ? new VerbFired(VerbIds.Lunge, user, [target], VerbResult.Applied)
+        : null;
 
     // M1-16c-2 lead's call 8 (W 7.6 :975-992; owner answers 2 and 5): the attack facts of one weapon attack, written once,
     // after the last Replan (Struck's miss branch, before Graze; the top of LandWeapon), and only by the unit holding

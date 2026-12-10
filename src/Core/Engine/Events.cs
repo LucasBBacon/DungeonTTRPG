@@ -104,7 +104,7 @@ public sealed record AttackRolled(UnitId Attacker, UnitId Target, AttackResult R
 /// <summary>
 /// <paramref name="Source"/> declares a weapon attack on <paramref name="Target"/> (W 7.5 step 3; WA-52; M1-16b-2 plan
 /// call 23), before the d20 is drawn: its <paramref name="AttackMode"/> (the attack kind), its folded
-/// <paramref name="RollMode"/>, whether it is aimed (<paramref name="Aim"/>, always false until Aim exists), the roll
+/// <paramref name="RollMode"/>, whether it is aimed (<paramref name="Aim"/>, M1-16c-2: W 7.1's Aim qualified), the roll
 /// <paramref name="Ability"/>, and the <paramref name="Weapon"/> item record id (null for an unarmed strike and a
 /// <c>natural.*</c> attack; a monster profile's item record id otherwise, plan call 23). Raised only on
 /// the weapon-attack path, never for an ability with an attack <c>resolve</c>; it fires no trigger.
@@ -114,8 +114,8 @@ public sealed record AttackDeclared(
 
 /// <summary>
 /// <paramref name="Source"/>'s weapon hit took Exploit (W 6.3, W 7.5 step 8; WA-52; M1-16b-2 plan call 22):
-/// <paramref name="Dice"/> extra dice of <paramref name="DieSides"/> sides (part 0's die), <paramref name="ViaAim"/> false
-/// until Aim exists. Raised after the hit's damage, forced movement and effects, unless the run has ended, even when the
+/// <paramref name="Dice"/> extra dice of <paramref name="DieSides"/> sides (part 0's die), <paramref name="ViaAim"/> set when
+/// the attack aimed without net advantage, so Exploit applied only through Aim (M1-16c-2 lead's call 18). Raised after the hit's damage, forced movement and effects, unless the run has ended, even when the
 /// target died; it fires no trigger.
 /// </summary>
 public sealed record ExploitApplied(UnitId Source, int Dice, int DieSides, bool ViaAim) : GameEvent;

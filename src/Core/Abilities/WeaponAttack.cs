@@ -43,6 +43,8 @@ internal sealed record AttackSource(
 /// <item><see cref="ExploitDice"/>: the Exploit dice (W 6.3), 0 when not taken.</item>
 /// <item><see cref="Verb"/>: the wielded weapon's verb when it is on (W 7.2 rule 5), whatever its trigger; null when it
 /// is off (<see cref="WeaponAttack.VerbOf"/>).</item>
+/// <item><see cref="Aim"/> and <see cref="Lunge"/> (M1-16c-2 Task 9): whether the attack aims (advantage for Exploit
+/// only, W 6.3) or lunges (one more advantage source in <see cref="Setup"/>, W 7.1).</item>
 /// </list>
 /// </summary>
 internal sealed record AttackPlan(
@@ -298,8 +300,10 @@ internal static class WeaponAttack
     // The face scale of the ability choice (plan call 9): 20 faces, or 400 face pairs under advantage or disadvantage.
     private const long ChoiceFaces = 400;
 
-    // The candidate-free part of a plan: the source and the flags every candidate shares.
-    private readonly record struct Frame(AttackSource Source, bool Trained, bool Strained, bool RangedInMelee);
+    // The candidate-free part of a plan: the source, the flags every candidate shares, the verb when it is on (VerbOf),
+    // and whether the attack aims or lunges (AimOf, LungeOf; M1-16c-2 Task 9).
+    private readonly record struct Frame(
+        AttackSource Source, bool Trained, bool Strained, bool RangedInMelee, VerbDefinition? Verb, bool Aim, bool Lunge);
 
     // One candidate ability: its setup, part 0's flat and its Exploit dice.
     private readonly record struct Option(Ability Ability, ContestSetup Setup, int Flat, int ExploitDice);
@@ -322,8 +326,11 @@ internal static class WeaponAttack
     /// <item>Part 0's flat: Strength for a Strength roll (an improvised blow and the haft included), min(0, Strength) for
     /// a Dexterity melee or throw (W 6.2), Precision for a Dexterity launcher shot (W 6.5), and 1 + Strength unarmed
     /// (W 13). A monster profile's is its flat, plus Precision for a Dexterity launcher shot, with no ability term.</item>
+    /// <item>Aim and Lunge (M1-16c-2 Task 9; W 7.1, W 7.6 :983-992; <see cref="AimOf"/>, <see cref="LungeOf"/>): Lunge is
+    /// one more advantage source in each candidate's setup, folded once with the rest (W 7.5 step 2); Aim changes no
+    /// roll mode.</item>
     /// <item>Exploit (W 6.3, W 20.3): a melee, reach, throw or launcher attack, not <c>natural.*</c>, rolled with
-    /// Dexterity at advantage, with Exploit not yet used this turn (<see cref="TurnKeys.Exploit"/> at
+    /// Dexterity at advantage or aimed, with Exploit not yet used this turn (<see cref="TurnKeys.Exploit"/> at
     /// <see cref="GameState.TurnId"/>), takes <see cref="WeaponsTuning.ExploitDiceAt"/> dice of part 0's type and sides.</item>
     /// </list>
     /// Throws <see cref="InvalidOperationException"/> when <see cref="Source"/> refuses (the caller's <c>Targetable</c>
@@ -379,7 +386,7 @@ internal static class WeaponAttack
                 $"The weapon attack {ability.Id} of unit {user.Value} builds unpreviewable parts: part {problem.Part} {problem.Field}: {problem.Problem}");
         }
 
-        var verb = VerbOf(rules, paid, user, source, frame.Trained, frame.Strained);
+        var verb = frame.Verb;
         if (declineVerb && verb is { Optional: true })
         {
             verb = null;
@@ -387,7 +394,7 @@ internal static class WeaponAttack
 
         return new AttackPlan(
             source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice,
-            verb);
+            verb, Aim: frame.Aim, Lunge: frame.Lunge);
     }
 
     /// <summary>
@@ -431,7 +438,8 @@ internal static class WeaponAttack
     /// <item>a delivery outside the verb's <c>modes</c> (a melee or reach attack is <see cref="VerbDelivery.Melee"/>);</item>
     /// <item>a minion wielder with a verb inert on a minion (W 21.1 rule 7, <see cref="Weapons.InertOnMinion"/>).</item>
     /// </list>
-    /// It answers for an attack on the wielder's own turn or as an opener; W 7.2 rule 3's reaction gate is M1-16d's.
+    /// It answers for an attack on the wielder's own turn or as an opener; W 7.2 rule 3's reaction gate is M1-16d's,
+    /// through the <c>ownTurnOnly</c> reads of Aim and Lunge. <see cref="Plan"/> reads it once, through its frame.
     /// </summary>
     internal static VerbDefinition? VerbOf(
         RulesContext rules, GameState paid, UnitId user, AttackSource source, bool trained, bool strained)
@@ -599,7 +607,44 @@ internal static class WeaponAttack
         bool rangedInMelee = found.Kind is AttackKind.Throw or AttackKind.Launcher
             && !item!.Weapon!.PointBlank
             && HostileAdjacent(rules, paid, user);
-        return new Frame(found, trained, strained, rangedInMelee);
+        var verb = VerbOf(rules, paid, user, found, trained, strained);
+        return new Frame(
+            found, trained, strained, rangedInMelee, verb, AimOf(paid, user, verb), LungeOf(paid, user, target, verb, self.Pos, them.Pos));
+    }
+
+    // M1-16c-2 Task 9 (W 6.3, W 7.1 :666-668, W 7.6 :983-986; owner answer 5; lead's call 14): Aim is on when the verb is
+    // verb.aim, read on the wielder's own turn when ownTurnOnly (the opener counts, Turns.OwnTurn), and the attack is the
+    // first one declared this turn (TurnBudget.AttacksDeclared 0; a shove is no attack, lead's call 8) before the wielder
+    // has moved more than AimMaxMoved squares.
+    private static bool AimOf(GameState paid, UnitId user, VerbDefinition? verb)
+    {
+        if (verb is null || !string.Equals(verb.Id, VerbIds.Aim, StringComparison.Ordinal)
+            || (verb.OwnTurnOnly && !Turns.OwnTurn(paid, user)))
+        {
+            return false;
+        }
+
+        var budget = paid.FindUnit(user)!.Budget;
+        return budget.AttacksDeclared == 0 && budget.SquaresMoved <= AimMaxMoved;
+    }
+
+    // M1-16c-2 Task 9 (W 7.1 :666-668, W 7.2 rule 3, W 7.6 :987-992; owner answer 5; lead's call 14): Lunge is on when the
+    // verb is verb.lunge, read on the wielder's own turn when ownTurnOnly, while the wielder holds the turn (so never as
+    // the opener), after it has moved at least LungeMinMoved squares, on a target at distance 1 that is in neither
+    // CombatState.TurnStartAdjacent nor CombatState.LungeUsed.
+    private static bool LungeOf(GameState paid, UnitId user, UnitId target, VerbDefinition? verb, GridPos at, GridPos targetAt)
+    {
+        if (verb is null || !string.Equals(verb.Id, VerbIds.Lunge, StringComparison.Ordinal)
+            || (verb.OwnTurnOnly && !Turns.OwnTurn(paid, user))
+            || paid.Combat is not { } c || !c.HoldsTurn(user))
+        {
+            return false;
+        }
+
+        return paid.FindUnit(user)!.Budget.SquaresMoved >= LungeMinMoved
+            && GridPos.Distance(at, targetAt) == 1
+            && !c.TurnStartAdjacent.Contains(target)
+            && !c.LungeUsed.Contains(target);
     }
 
     // The mode whose abilities an attack of this source may roll: an improvised blow (the haft included) is Strength.
@@ -612,7 +657,7 @@ internal static class WeaponAttack
     {
         var source = frame.Source;
         var setup = Contests.PrepareAttack(
-            rules, paid, user, target, new AttackSpec(candidate, frame.Trained), frame.Strained || frame.RangedInMelee);
+            rules, paid, user, target, new AttackSpec(candidate, frame.Trained), frame.Strained || frame.RangedInMelee, frame.Lunge);
         int level = paid.FindUnit(user)!.Stats.Level;
         int strength = checked((int)Effects.Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
         int flat = (source.Kind, candidate) switch
@@ -628,7 +673,7 @@ internal static class WeaponAttack
         bool exploit = source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Throw or AttackKind.Launcher
             && !ability.Id.StartsWith(MonsterWeapons.NaturalPrefix, StringComparison.Ordinal)
             && candidate == Ability.Dexterity
-            && setup.Mode == RollMode.Advantage
+            && (setup.Mode == RollMode.Advantage || frame.Aim)
             && !Spent(paid, user, TurnKeys.Exploit);
         return new Option(candidate, setup, flat, exploit ? rules.Weapons.ExploitDiceAt(level) : 0);
     }

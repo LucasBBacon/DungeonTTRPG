@@ -351,7 +351,6 @@ public class WeaponFrameTests
     public static TheoryData<bool, string, string> BadFrames => new()
     {
         { true, "\"attackAbility\":\"Strength\"", "\"attackAbility\":null" },
-        { true, "\"aim\":false,", "\"aim\":true," },
         { true, "\"aim\":false,", "\"aim\":null," },
         { true, "\"weapon\":{W},", "\"weapon\":0," },
         { true, "\"attackAbility\":\"Strength\"", "\"attackAbility\":\"Presence\"" },

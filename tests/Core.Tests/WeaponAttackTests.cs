@@ -158,8 +158,11 @@ public class WeaponAttackTests
         foreach (var (level, precision) in new[] { (1, 1), (5, 2), (9, 3) })
         {
             var hero = Hero(1, 0, 0, 0, 3, level);
-            AssertPlan(PlanOf(R, Scene(R, hero, 3, Longbow)), Ability.Dexterity, 0, Part(DamageType.Piercing, 1, 8, 0));
-            AssertPlan(PlanOf(on, Scene(on, hero, 3, Longbow)), Ability.Dexterity, 0, Part(DamageType.Piercing, 1, 8, precision));
+
+            // M1-16c-2: Aim (W 7.1). The unmoved first shot aims, so Exploit is spent first to keep part 0 alone.
+            AssertPlan(PlanOf(R, SpendExploit(Scene(R, hero, 3, Longbow))), Ability.Dexterity, 0, Part(DamageType.Piercing, 1, 8, 0));
+            AssertPlan(
+                PlanOf(on, SpendExploit(Scene(on, hero, 3, Longbow))), Ability.Dexterity, 0, Part(DamageType.Piercing, 1, 8, precision));
         }
 
         // Precision is for a Dexterity-rolled launcher shot only: not a thrown dagger, not a blow with the longbow.

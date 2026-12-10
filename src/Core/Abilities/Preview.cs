@@ -82,7 +82,9 @@ public sealed record WeaponAttackPreview(
 /// models no reaction window, so every miss qualifies. Topple's (M1-16c-2) is P(hit) times P(save fails), with no parts,
 /// an expected damage of 0 and its <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under
 /// <c>autoFail.fortitude</c>). Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
-/// <paramref name="Landing"/> the target's square after the step-10 forced move.
+/// <paramref name="Landing"/> the target's square after the step-10 forced move. Aim's and Lunge's (M1-16c-2 Task 9) come
+/// first: the verb qualified on the paid state, so the chance is 1, with no second target, no parts, an expected damage
+/// of 0, no setup and no landing.
 /// </summary>
 public sealed record VerbPreview(
     string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage,
@@ -226,8 +228,15 @@ public static partial class AbilityUse
                 warnings.Add(Weapons.UntrainedReason);
             }
 
-            // M1-16c-1: Graze's line, P(miss) on the plan's setup (the preview models no window, so every miss qualifies).
+            // M1-16c-2 Task 9: Aim's or Lunge's line, ahead of the others. It qualified on the paid state, so its chance is
+            // 1, with no parts and no expected damage.
             var verbs = ImmutableArray.CreateBuilder<VerbPreview>();
+            if (plan.Aim || plan.Lunge)
+            {
+                verbs.Add(new VerbPreview(plan.Aim ? VerbIds.Aim : VerbIds.Lunge, null, Rational.Of(1, 1), [], Rational.Of(0, 1)));
+            }
+
+            // M1-16c-1: Graze's line, P(miss) on the plan's setup (the preview models no window, so every miss qualifies).
             if (Resolution.GrazeFlat(rules, paid, plan, user, unit) is { } flat)
             {
                 ImmutableArray<DamagePart> grazeParts = [new DamagePart(source.Type, 0, 0, flat)];
