@@ -166,7 +166,14 @@ public enum VerbTargetFilter
     NonMinion,
 }
 
-/// <summary>A reaction verb's default policy (W 7.1): the reaction mode and the target filter. Data only in 16a.</summary>
+/// <summary>
+/// A reaction verb's default policy (W 7.1): the reaction mode and the target filter. Read since M1-16d-1 (Task 7):
+/// <see cref="Kind"/> is the default <c>Reactions.Mode</c> gives when the unit has no override for the verb id, and
+/// <see cref="Filter"/> is applied by <c>Reactions.Filtered</c> before any ask (owner answer 10). The loader refuses a
+/// kind the verb could not follow on its own: <see cref="ReactionMode.AskMe"/>,
+/// <see cref="ReactionMode.WhilePoolAtLeastHalf"/>, and <see cref="ReactionMode.IfItChangesOutcome"/> on an
+/// <see cref="VerbTrigger.EnemyEntersZone"/> verb.
+/// </summary>
 public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : ICanonical
 {
     /// <inheritdoc />
@@ -189,8 +196,10 @@ public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : IC
 /// <c>UseAbilityCommand.DeclineVerb</c>. In M1-16d-1 (W 7.2 rule 3), <c>WeaponAttack.VerbOf</c> turns a verb off on a
 /// reaction attack when it is <see cref="OwnTurnOnly"/>, has a non-empty <see cref="ConditionsUsed"/> or the trigger
 /// <see cref="VerbTrigger.OffHandAttack"/>. <see cref="PreviewHint"/> is read through <c>VerbPreview</c> for the built
-/// verbs; <see cref="Policy"/> is read from 16d (Task 7: Parry and Receive). <see cref="Hook"/> is the W 20.1 hook id,
-/// null for a verb of a later wave; <see cref="Trigger"/> is checked against it (<c>VerbHooks</c>).
+/// verbs. Since M1-16d-1 (Task 7) <see cref="Policy"/> is read by <c>Reactions.Mode</c>, <c>Reactions.CheckSetting</c>
+/// and <c>Reactions.Filtered</c> (Parry is walked from Task 8; Receive comes in 16d-2), and Parry's
+/// <see cref="Modes"/> (<c>melee</c> only) are the deliveries it answers (lead's call 13). <see cref="Hook"/> is the
+/// W 20.1 hook id, null for a verb of a later wave; <see cref="Trigger"/> is checked against it (<c>VerbHooks</c>).
 /// </summary>
 public sealed record VerbDefinition(
     string File,
@@ -324,7 +333,7 @@ public sealed class VerbsKind : ContentKind
         var conditions = ConditionIds(file, Member(at, "conditionsUsed"), v.ConditionsUsed);
         var effectKinds = EffectKinds(file, Member(at, "effectKinds"), v.EffectKinds);
         bool isReaction = v.IsReaction ?? false;
-        VerbPolicy? policy = v.Policy is null ? null : Policy(file, Member(at, "policy"), v.Policy);
+        VerbPolicy? policy = v.Policy is null ? null : Policy(file, Member(at, "policy"), v.Policy, trigger);
 
         if (policy is not null && !isReaction)
         {
@@ -471,10 +480,27 @@ public sealed class VerbsKind : ContentKind
         return result.MoveToImmutable();
     }
 
-    private static VerbPolicy Policy(ContentFile file, string field, PolicyDto p) =>
-        new(
-            ParseLowerEnum<ReactionMode>(file, Member(field, "kind"), p.Kind),
-            ParseLowerEnum<VerbTargetFilter>(file, Member(field, "filter"), p.Filter));
+    // A data default the verb can follow on its own (M1-16d-1 lead's call 15): no askMe (a monster could not follow it),
+    // no whilePoolAtLeastHalf (no verb spends a pool), and no ifItChangesOutcome on enemyEntersZone (no roll to judge).
+    private static VerbPolicy Policy(ContentFile file, string field, PolicyDto p, VerbTrigger trigger)
+    {
+        string kindField = Member(field, "kind");
+        var kind = ParseLowerEnum<ReactionMode>(file, kindField, p.Kind);
+        string? refusal = kind switch
+        {
+            ReactionMode.AskMe => "a verb's data policy is automatic; askMe is a party unit's own setting.",
+            ReactionMode.WhilePoolAtLeastHalf => "a verb spends no pool, so whilePoolAtLeastHalf could never fire.",
+            ReactionMode.IfItChangesOutcome when trigger == VerbTrigger.EnemyEntersZone =>
+                "ifItChangesOutcome needs a roll to judge; an enemyEntersZone verb has none.",
+            _ => null,
+        };
+        if (refusal is not null)
+        {
+            throw new ContentLoadException(file.Name, kindField, refusal);
+        }
+
+        return new VerbPolicy(kind, ParseLowerEnum<VerbTargetFilter>(file, Member(field, "filter"), p.Filter));
+    }
 
     private static string Lower<T>(T value)
         where T : struct, Enum

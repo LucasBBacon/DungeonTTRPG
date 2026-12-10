@@ -2,6 +2,7 @@ using System;
 using System.Collections.Immutable;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
@@ -25,8 +26,11 @@ public static class Reactions
     /// <summary>
     /// The policy <paramref name="unit"/>'s reaction <paramref name="abilityId"/> follows: the unit's override if it has
     /// one, else the data default (a record with no policy is treated as <see cref="ReactionMode.Never"/>; content cannot
-    /// load one, <c>content.ABL145.ReactionHasPolicy</c>). Throws <see cref="ArgumentException"/> for an unknown unit, an
-    /// unknown ability, or an ability that is not a reaction.
+    /// load one, <c>content.ABL145.ReactionHasPolicy</c>). <paramref name="abilityId"/> may also name a reaction verb
+    /// (M1-16d-1 lead's calls 2 and 15: Parry's override is keyed by <c>"verb.parry"</c>), whose default is the verb's
+    /// data policy; it is read whether or not the unit holds that verb's weapon now (AB 7.3: a setting lasts for the run).
+    /// Throws <see cref="ArgumentException"/> for an unknown unit, an unknown ability, or an ability that is not a
+    /// reaction.
     /// </summary>
     public static ReactionMode Mode(RulesContext rules, GameState s, UnitId unit, string abilityId)
     {
@@ -34,9 +38,26 @@ public static class Reactions
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(abilityId);
         var holder = s.FindUnit(unit) ?? throw new ArgumentException($"Unit {unit.Value} is not in the state.", nameof(unit));
+        if (rules.FindVerb(abilityId) is { IsReaction: true } verb)
+        {
+            return ModeOf(holder, abilityId, verb.Policy!.Kind);
+        }
+
         var spec = rules.Ability(abilityId).Reaction
             ?? throw new ArgumentException($"Ability \"{abilityId}\" is not a reaction.", nameof(abilityId));
-        return ModeOf(holder, abilityId, spec);
+        return ModeOf(holder, abilityId, spec.Policy ?? ReactionMode.Never);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="verb"/>'s target filter keeps it from answering <paramref name="other"/> (M1-16d-1 lead's
+    /// call 11; owner answer 10): the filter is <see cref="VerbTargetFilter.NonMinion"/> and <paramref name="other"/> is a
+    /// <see cref="UnitRank.Minion"/>. Read from the verb record before any ask, so a filtered attack never prompts and
+    /// spends nothing. False for a verb with no policy, or a unit not in the state. Draws nothing.
+    /// </summary>
+    internal static bool Filtered(RulesContext rules, GameState s, VerbDefinition verb, UnitId other)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return verb.Policy is { Filter: VerbTargetFilter.NonMinion } && s.FindUnit(other)?.Rank == UnitRank.Minion;
     }
 
     /// <summary>
@@ -76,7 +97,7 @@ public static class Reactions
                 continue;
             }
 
-            if (ModeOf(holder, id, spec) == ReactionMode.AskMe && holder.Faction == Faction.Party)
+            if (ModeOf(holder, id, spec.Policy ?? ReactionMode.Never) == ReactionMode.AskMe && holder.Faction == Faction.Party)
             {
                 return (null, id, setup, s);
             }
@@ -165,7 +186,7 @@ public static class Reactions
     private static bool Fires(
         RulesContext rules, GameState s, Unit holder, AbilityDefinition ability, ReactionSpec spec, ContestSetup setup, D20Roll roll)
     {
-        switch (ModeOf(holder, ability.Id, spec))
+        switch (ModeOf(holder, ability.Id, spec.Policy ?? ReactionMode.Never))
         {
             case ReactionMode.Always:
                 return true;
@@ -207,7 +228,8 @@ public static class Reactions
             ? setup with { Target = checked(setup.Target + bonus) }
             : setup with { Bonus = checked(setup.Bonus + bonus) };
 
-    private static ReactionMode ModeOf(Unit holder, string abilityId, ReactionSpec spec)
+    // The unit's override for the reaction (an ability id or a reaction verb id), else the fallback (the data default).
+    private static ReactionMode ModeOf(Unit holder, string abilityId, ReactionMode fallback)
     {
         foreach (var setting in holder.Reactions)
         {
@@ -217,7 +239,7 @@ public static class Reactions
             }
         }
 
-        return spec.Policy ?? ReactionMode.Never;
+        return fallback;
     }
 
     /// <summary>
@@ -263,13 +285,24 @@ public static class Reactions
     /// <see cref="CommandError.PolicyNeedsRoll"/> for <see cref="ReactionMode.IfItChangesOutcome"/> on a
     /// <see cref="ReactionTrigger.LeaveZone"/> reaction (M1-14b plan call 1: the policy needs a roll to judge), in that
     /// order. A snapshot cannot refuse the last two on load, since it does not know an ability's pool or trigger
-    /// without the rules.
+    /// without the rules. A verb id (M1-16d-1 lead's call 15) is checked after <see cref="CommandError.UnknownUnit"/>:
+    /// <see cref="CommandError.NotAReaction"/> unless the verb is a reaction of a built wave, then
+    /// <see cref="CommandError.AskMeIsPartyOnly"/>, <see cref="CommandError.PolicyNeedsPool"/> for
+    /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/> (no verb spends a pool), and
+    /// <see cref="CommandError.PolicyNeedsRoll"/> for <see cref="ReactionMode.IfItChangesOutcome"/> on an
+    /// <see cref="VerbTrigger.EnemyEntersZone"/> verb. A reaction verb is accepted whether or not the unit holds its
+    /// weapon now (AB 7.3: a setting lasts for the run).
     /// </summary>
     internal static CommandError CheckSetting(RulesContext rules, GameState s, UnitId unit, string abilityId, ReactionMode mode)
     {
         if (s.FindUnit(unit) is not { } holder)
         {
             return CommandError.UnknownUnit;
+        }
+
+        if (abilityId is not null && rules.FindVerb(abilityId) is { } verb)
+        {
+            return CheckVerbSetting(holder, verb, mode);
         }
 
         if (abilityId is null || holder.Abilities.IndexOf(abilityId, StringComparer.Ordinal) < 0 || rules.FindAbility(abilityId) is not { } ability)
@@ -293,6 +326,29 @@ public static class Reactions
         }
 
         return mode == ReactionMode.IfItChangesOutcome && ability.Reaction.Trigger == ReactionTrigger.LeaveZone
+            ? CommandError.PolicyNeedsRoll
+            : CommandError.None;
+    }
+
+    // CheckSetting's verb branch, in the order of lead's call 15.
+    private static CommandError CheckVerbSetting(Unit holder, VerbDefinition verb, ReactionMode mode)
+    {
+        if (!verb.IsReaction || Waves.IsInert(verb.Wave))
+        {
+            return CommandError.NotAReaction;
+        }
+
+        if (mode == ReactionMode.AskMe && holder.Faction != Faction.Party)
+        {
+            return CommandError.AskMeIsPartyOnly;
+        }
+
+        if (mode == ReactionMode.WhilePoolAtLeastHalf)
+        {
+            return CommandError.PolicyNeedsPool;
+        }
+
+        return mode == ReactionMode.IfItChangesOutcome && verb.Trigger == VerbTrigger.EnemyEntersZone
             ? CommandError.PolicyNeedsRoll
             : CommandError.None;
     }
