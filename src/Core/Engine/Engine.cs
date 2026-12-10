@@ -801,19 +801,22 @@ public static class Engine
     }
 
     /// <summary>
-    /// A one-square move in combat (plan call 8), in three stages (M1-14b plan call 6). First the check
-    /// (<see cref="CheckMove"/>): only the current unit may move (no unit while the turn is vacated or the fight is held
-    /// before round 1, M1-11 plan call 7), and only with movement left for the step; a refused step provokes and draws
-    /// nothing. Then the provoke stage (<see cref="Provoke"/>): each unit in <see cref="Queries.Provokers"/>, fixed at the
-    /// step's start, may make an opportunity attack with the mover still on its old square; a party provoker on "ask me"
-    /// suspends the step instead (<see cref="MoveFrame"/>, M1-14b plan call 7), and the answer takes the walk up again
-    /// (<see cref="ResolveMoveReaction"/>). When the walk finishes (<see cref="Walked"/>): if an attack removed the mover,
-    /// ended the run, displaced the mover from the step's start square (a Push, W 8 :1034; M1-16d-1 lead's call 8) or
-    /// left the step illegal (<see cref="CheckMove"/>, a dragged unit killed), the command ends there, accepted, with no
-    /// further <see cref="UnitMoved"/>, no movement spent and no shrine check. Otherwise the step (<see cref="Moved"/>, then
-    /// <see cref="ShrineAfter"/>) on the state after the attacks. Triggers dispatch once, after the step
-    /// (<see cref="Apply(GameState, Command, RulesContext)"/>), attacks included. Out of combat a move is a tick
-    /// (<see cref="ApplyTick"/>), which never provokes.
+    /// A one-square move in combat (plan call 8): the check, then a combat step's four stages (M1-14b plan call 6;
+    /// M1-16d-2 lead's call 4; W 8 :1031-1035). First the check (<see cref="CheckMove"/>): only the current unit may move
+    /// (no unit while the turn is vacated or the fight is held before round 1, M1-11 plan call 7), and only with movement
+    /// left for the step; a refused step provokes and draws nothing. Then the leave walk (<see cref="Provoke"/>): each
+    /// unit in <see cref="Queries.Provokers"/>, fixed at the step's start, may make an opportunity attack with the mover
+    /// still on its old square; a party provoker on "ask me" suspends the step instead (<see cref="MoveFrame"/>, M1-14b
+    /// plan call 7), and the answer takes the walk up again (<see cref="ResolveMoveReaction"/>). When the walk finishes
+    /// (<see cref="Walked"/>): if an attack removed the mover, ended the run, displaced the mover from the step's start
+    /// square (a Push, W 8 :1034; M1-16d-1 lead's call 8) or left the step illegal (<see cref="CheckMove"/>, a dragged
+    /// unit killed), the command ends there, accepted, with no further <see cref="UnitMoved"/>, no movement spent, no
+    /// enter walk and no shrine check. Otherwise, on the state after the attacks, the step itself (<see cref="Moved"/>),
+    /// then the enter walk (<see cref="ReceiveWalk"/>: each unit in <see cref="Queries.Receivers"/> may Receive the mover
+    /// on the square it entered), then the shrine check (<see cref="ShrineAfter"/>), which a Receive that kills or
+    /// displaces the mover or ends the run skips. So on one step every opportunity attack comes before every Receive.
+    /// Triggers dispatch once, after the step (<see cref="Apply(GameState, Command, RulesContext)"/>), attacks included.
+    /// Out of combat a move is a tick (<see cref="ApplyTick"/>), which neither provokes nor is Received.
     /// </summary>
     private static StepResult ApplyMove(GameState state, MoveCommand move, RulesContext rules)
     {
@@ -830,12 +833,15 @@ public static class Engine
         return Walked(rules, s, move, start, events);
     }
 
-    // The provoke stage's walk has returned (M1-14b plan calls 6 and 7): still suspended on a move frame, the command ends
-    // there with the frame set. The step is taken (its shrine check included) only while the run goes on, the mover still
+    // The leave walk (Provoke) has returned, on a fresh move or on the Leave resume (ResolveMoveReaction), so the stages
+    // after it run here (M1-14b plan calls 6 and 7; M1-16d-2 lead's call 4; W 8 :1031-1035): still suspended on a move
+    // frame, the command ends there with the frame set. The step is taken only while the run goes on, the mover still
     // stands on `start` and the step still passes CheckMove; otherwise (the mover gone or displaced, a dragged unit
-    // killed) the command ends accepted: no further UnitMoved, no movement spent, no own square counted, no drag follow
-    // and no shrine check (M1-16d-1 lead's call 8; W 8 :1034). So Moved's throw is never reached from here. The step is
-    // Moved, then the shrine check (ShrineAfter) on the square entered: the stages Step runs, in the same order.
+    // killed) the command ends accepted: no further UnitMoved, no movement spent, no own square counted, no drag follow,
+    // no enter walk and no shrine check (M1-16d-1 lead's call 8; W 8 :1034). So Moved's throw is never reached from here.
+    // The step is the last three of a combat step's four stages: the step itself (Moved), then the enter walk
+    // (ReceiveWalk, over Queries.Receivers read on the state after the step), then the shrine check (ShrineAfter) on the
+    // square entered, which the enter walk's end (the mover killed or displaced, the run ended) skips.
     private static StepResult Walked(
         RulesContext rules, GameState s, MoveCommand move, GridPos start, ImmutableArray<GameEvent>.Builder events)
     {
@@ -843,10 +849,58 @@ public static class Engine
         {
             var (stepped, next) = Moved(rules, s, move);
             events.AddRange(stepped);
+            next = ReceiveWalk(rules, next, move, start, Queries.Receivers(rules, next, move.Unit, move.Dir, move.Drag), events);
             s = ShrineAfter(next, move.Unit, start.Step(move.Dir), events);
         }
 
         return new StepResult(s, events.ToImmutable(), CommandError.None);
+    }
+
+    /// <summary>
+    /// The enter stage of <paramref name="move"/>'s step (M1-16d-2 lead's calls 3, 4 and 9; W 7.1, W 8 "Receive on
+    /// entry"), run after the step itself (<see cref="Moved"/>) and before the shrine check (<see cref="ShrineAfter"/>):
+    /// walks <paramref name="receivers"/> (<see cref="Queries.Receivers"/> on the state after the step, in id order).
+    /// Before each receiver the walk stops if the run has ended, the mover is gone, or the mover no longer stands on the
+    /// square it entered, <c><paramref name="start"/>.Step(dir)</c> (displaced): the step's segment has ended (lead's
+    /// call 3), and the remaining receivers do nothing. A receiver no longer in the state, or for which
+    /// <see cref="Threat.Receives"/> no longer holds on the current state for the step from <paramref name="start"/> (the
+    /// dragged unit recomputed; its reaction spent, its weapon gone, its HP 0), is skipped. Otherwise its policy for
+    /// <c>verb.receive</c> (<see cref="Reactions.Mode"/>, lead's call 9, the OA rule): <c>always</c> fires through
+    /// <see cref="Resolution.Receive"/>, its events added to <paramref name="events"/>; a party <c>askMe</c> is skipped
+    /// here (M1-16d-2 Task 7 makes it suspend an Enter frame); every other mode (<c>never</c>, a non-party <c>askMe</c>,
+    /// a hand-made <c>ifItChangesOutcome</c> or <c>whilePoolAtLeastHalf</c>) is skipped, drawing and spending nothing.
+    /// A Receive never leaves a resolution frame: if one is left, this throws <see cref="InvalidOperationException"/>
+    /// (lead's call 30). Returns the state after the walk.
+    /// </summary>
+    internal static GameState ReceiveWalk(
+        RulesContext rules, GameState s, MoveCommand move, GridPos start, ImmutableArray<UnitId> receivers,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        var entered = start.Step(move.Dir);
+        foreach (var id in receivers)
+        {
+            if (s.Ended is not null || s.FindUnit(move.Unit) is not { } mover || mover.Pos != entered)
+            {
+                return s;
+            }
+
+            UnitId? dragged = move.Drag ? ForcedMovement.Dragged(s, move.Unit)?.Id : null;
+            if (s.FindUnit(id) is not { } holder || !Threat.Receives(rules, s, mover, holder, start, dragged)
+                || Reactions.Mode(rules, s, holder.Id, VerbIds.Receive) != ReactionMode.Always)
+            {
+                continue;
+            }
+
+            var (received, next) = Resolution.Receive(rules, s, holder.Id, move.Unit);
+            events.AddRange(received);
+            s = next;
+            if (s.Resolution is not null)
+            {
+                throw new InvalidOperationException($"Unit {holder.Id.Value}'s Receive left a resolution frame.");
+            }
+        }
+
+        return s;
     }
 
     // Whether the step that began on `start` can still be taken (M1-16d-1 lead's call 8): the mover is in the state, still
@@ -856,7 +910,9 @@ public static class Engine
         s.FindUnit(move.Unit) is { } mover && mover.Pos == start && CheckMove(rules, s, move) == CommandError.None;
 
     /// <summary>
-    /// The provoke stage of <paramref name="move"/>'s step (M1-14b plan call 6; W 8): walks <paramref name="provokers"/>
+    /// The provoke stage of <paramref name="move"/>'s step, the leave walk: the first of a combat step's four stages, before
+    /// the step itself, the enter walk (<see cref="ReceiveWalk"/>) and the shrine check (M1-14b plan call 6; M1-16d-2
+    /// lead's call 4; W 8). Walks <paramref name="provokers"/>
     /// (<see cref="Queries.Provokers"/> at the step's start, in id order) from index <paramref name="from"/>, and for the
     /// provoker at <paramref name="from"/> only, its candidates after <paramref name="after"/> in ordinal order when
     /// <paramref name="after"/> is given (the walk taken up again after a declined "ask me", plan call 7). Before each
@@ -963,8 +1019,9 @@ public static class Engine
 
     /// <summary>
     /// The step half of a move in combat (plan call 8; M1-14b plan call 6), as the M1-23 planner runs it alone: the step
-    /// itself (<see cref="Moved"/>), then the shrine check (<see cref="ShrineAfter"/>) on the square entered. It has no
-    /// reaction stages: no leave walk (opportunity attacks) and no enter walk (Receive). The step must pass
+    /// itself (<see cref="Moved"/>), then the shrine check (<see cref="ShrineAfter"/>) on the square entered: two of a
+    /// combat step's four stages. It has no reaction stages: no leave walk (<see cref="Provoke"/>, opportunity attacks)
+    /// and no enter walk (<see cref="ReceiveWalk"/>, Receive). The step must pass
     /// <see cref="CheckMove"/> on <paramref name="s"/>; otherwise this throws <see cref="InvalidOperationException"/>.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) Step(RulesContext rules, GameState s, MoveCommand move)
