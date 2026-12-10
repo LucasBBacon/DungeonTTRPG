@@ -222,9 +222,11 @@ public class OpportunityWeaponTests
         Assert.Equal((MonsterPikeId, AttackMode.Melee), Pick(rules, s, 1));
         var haft = SourceOf(rules, s, 1);
         Assert.Equal((AttackKind.Improvised, true), (haft.Kind, haft.Haft));
-        Assert.Equal(Weapons.Improvised(rules, Item(rules, Pike)).Dice[0], haft.Die);
         Assert.Equal(DamageType.Bludgeoning, haft.Type);
-        Assert.Equal(new WeaponDice(1, 6), haft.Die);
+
+        // The final ruling (TP-1): the family's improvised d6, capped at the level-1 profile's die (row d4).
+        Assert.Equal(new WeaponDice(1, 6), Weapons.Improvised(rules, Item(rules, Pike)).Dice[0]);
+        Assert.Equal(new WeaponDice(1, 4), haft.Die);
         Assert.NotNull(haft.Profile);
 
         Assert.Equal((MonsterPikeId, AttackMode.Melee), Pick(rules, s, 2));
@@ -416,8 +418,9 @@ public class OpportunityWeaponTests
     [Fact]
     public void A_monster_pike_OA_at_1_is_a_haft_strike()
     {
-        // Owner answer 15: the pike soldier (Strength 2, so not Strained) strikes with the haft at 1, the family's
-        // improvised die (bludgeoning), not its profile's row die (piercing); the profile's flat (0) is kept.
+        // Owner answer 15: the pike soldier (Strength 2, so not Strained) strikes with the haft at 1, bludgeoning, not
+        // piercing; the profile's flat (0) is kept. The family's improvised d6 is capped at the level-1 profile's die, the
+        // row d4 (final ruling TP-1).
         var rules = R.WithMonsterProfiles([new MonsterAttackProfile(H, MonsterPikeId, 0, Item(R, Pike), false, null)]);
         GameState Make(ulong seed) =>
             OaScene(rules, seed, Holding(EnemyHero(2), MonsterPikeId, Oa), null, mover: Hero(2, 2, 1));
@@ -427,7 +430,7 @@ public class OpportunityWeaponTests
         var d = Assert.Single(events.OfType<AttackDeclared>());
         Assert.Equal((AttackKind.Improvised, Pike), (d.AttackMode, d.Weapon));
         var part = events.OfType<DamageRolled>().Single().Roll.Parts[0];
-        Assert.Equal(new DamagePart(DamageType.Bludgeoning, 1, 6, 0), part.Part);
+        Assert.Equal(new DamagePart(DamageType.Bludgeoning, 1, 4, 0), part.Part);
         Assert.Equal(DamageType.Piercing, Item(rules, Pike).Weapon!.DamageType);
 
         // The d20 and the haft's one die.

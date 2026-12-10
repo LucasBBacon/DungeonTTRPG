@@ -294,6 +294,27 @@ public class MonsterAttackTests
         Assert.Equal(new DamagePart(DamageType.Piercing, 1, 8, 0), plan.Parts[0]);
     }
 
+    [Theory]
+    [InlineData(0, UnitRank.Standard, 4)]
+    [InlineData(1, UnitRank.Standard, 4)]
+    [InlineData(2, UnitRank.Minion, 4)]
+    [InlineData(3, UnitRank.Minion, 4)]
+    [InlineData(2, UnitRank.Standard, 6)]
+    [InlineData(4, UnitRank.Standard, 6)]
+    [InlineData(4, UnitRank.Minion, 6)]
+    public void A_profile_pike_haft_is_capped_at_the_profile_die(int level, UnitRank rank, int sides)
+    {
+        // M1-16d-1 final ruling (TP-1): a monster's haft die is min(the family's improvised d6, MonsterWeapons.Die for the
+        // profile, minion step-down included), so the answer at 1 never out-damages the pike it replaces (W 13 :1324).
+        var rules = With(ItemProfile(MonsterStrike, Pike));
+        var near = Scene(Monster(level, rank), distance: 1);
+        var haft = PlanOf(rules, near, MonsterStrike);
+        Assert.Equal((AttackKind.Improvised, true), (haft.Source.Kind, haft.Source.Haft));
+        Assert.NotNull(haft.Source.Profile);
+        Assert.Equal(new DamagePart(DamageType.Bludgeoning, 1, sides, 0), haft.Parts[0]);
+        Assert.True(sides <= MonsterWeapons.Die(rules.Weapons, Item(Pike).Weapon!, level, rank == UnitRank.Minion, false));
+    }
+
     [Fact]
     public void A_haftless_profile_pike_is_TooClose_at_1()
     {

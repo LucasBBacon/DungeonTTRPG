@@ -1428,7 +1428,9 @@ Lead's calls (one line each; the plan has the detail):
 5. The OA weapon order (W 8; answer 9): main hand, off hand, then at distance 1 the haft, an improvised blow, the
    unarmed strike. A monster takes its first reaching profile; M1-22 owns the real monster order.
 6. A monster falls back at distance 1 like a hero, following owner answer 15: a pike-profile monster threatens
-   distance 1 with its haft, or with the unarmed punch. It reverses the synthesis's "no threat at 1".
+   distance 1 with its haft, or with the unarmed punch. It reverses the synthesis's "no threat at 1". The haft die is
+   capped at the monster's row die (final ruling TP-1): the family's improvised die or the profile's own die, whichever
+   is smaller, minion step-down included.
 7. The off-hand flat is keyed on the role, and `Plan`'s role defaults from the ability, so an off-hand OA adds the
    full ability modifier. Declined: keying on the hand (an off-hand OA would lose its modifier); defaulting to
    `Primary` (every off-hand caller that passes no role would break).
@@ -1471,9 +1473,16 @@ Behaviour changes:
 - Lead's call 10: on reaction attacks Push and Cleave are not optional. This departs from W 7.1's "optional" until
   M1-25 adds a third ask option. Automatic OAs fire Push and Cleave when they qualify.
 - A monster pike profile now haft-strikes at distance 1 on its own turn too (it was `TooClose`), as a hero's pike does
-  (owner answer 15).
+  (owner answer 15). Its haft die is capped at the monster's row die: the family's improvised die or the profile's own
+  die, whichever is smaller, minion step-down included (W 13 :1324; the full monster improvised −30% is M1-22's). So a
+  level 0-1 pike soldier, or a level 2-3 minion, hafts for d4, not d6.
 
 What players see:
+
+The opportunity-attack lines apply once a unit holds the OA record: heroes get it in M1-19, monsters in M1-22. Until
+then they are tested on fixtures only. Parry on own-turn and Cleave attacks is live in play now, for a hero holding a
+longsword.
+
 - A pike threatens 2 squares, and its haft 1.
 - Stepping away from a pike's reach draws an attack.
 - A bare-handed or bow-only fighter still swings at a foe leaving.
@@ -1481,7 +1490,7 @@ What players see:
 - A warhammer OA can stop a foe's step.
 - A longsword wielder parries (+2 AC) a close attack when it changes the outcome, never against minions, and
   automatically against opportunity attacks.
-- The reaction-settings screen can set Parry (M1-25 UI).
+- The reaction-settings screen can set Parry. Coming with M1-25: there is no settings screen yet.
 
 Versions and evidence:
 - Rules version 16 (Task 3); save version 17, unchanged. `GenVersion` stays 1.

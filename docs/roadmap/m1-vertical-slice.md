@@ -1816,7 +1816,9 @@ Carried from M1-16d-1:
 - the haft fallback when a monster holds several item profiles (16d-1
   takes the first in id order);
 - a claw's extras (Bleeding, a push) on an OA (lead's call 4: 16d-1
-  drops them).
+  drops them);
+- monster improvised −30% (W 13): 16d-1 only caps a monster's haft die
+  at its profile's die (final ruling TP-1).
 - The pike soldier's distance-1 threat is built (owner answer 15): its
   M1-22 record only needs the `leaveZone` carrier.
 

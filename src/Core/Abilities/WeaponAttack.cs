@@ -550,11 +550,16 @@ internal static class WeaponAttack
             // Inside a minReach, the haft strike a hero's weapon gets (M1-16d-1 owner answer 15; lead's call 6): the
             // family's improvised die, bludgeoning, distance 1, the profile kept; with no haftStrike, null (TooClose).
             var improvised = Weapons.Improvised(rules, item);
-            return improvised.HaftStrike
-                ? new AttackSource(
-                    AttackKind.Improvised, AttackMode.Melee, item, null, improvised.Dice[0], DamageType.Bludgeoning, 1, 1, true, false,
-                    profile, Hand.Main)
-                : null;
+            if (!improvised.HaftStrike)
+            {
+                return null;
+            }
+
+            // Capped at the profile's own die, minion step-down included (final ruling TP-1): W 13 :1324 scales monster
+            // improvised attacks down, never up; its full -30% rule is M1-22's.
+            var haft = improvised.Dice[0] with { Sides = Math.Min(improvised.Dice[0].Sides, die.Sides) };
+            return new AttackSource(
+                AttackKind.Improvised, AttackMode.Melee, item, null, haft, DamageType.Bludgeoning, 1, 1, true, false, profile, Hand.Main);
         }
 
         var kind = distance >= 2 ? AttackKind.Reach : AttackKind.Melee;
