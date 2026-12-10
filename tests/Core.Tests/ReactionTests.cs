@@ -185,9 +185,10 @@ public class ReactionTests
     }
 
     [Fact]
-    public void The_preview_leaves_reactions_out()
+    public void The_preview_leaves_ability_wards_out()
     {
-        // AB 8.3: the preview shows the odds with reactions off, even against an "always" ward; and it spends nothing.
+        // AB 8.3: the preview shows the odds with ability wards off, even against an "always" ward; and it spends nothing.
+        // M1-16d-1 Task 11: Parry, a weapon verb, is folded in (wardAc); an ability ward never is.
         var s = Duel(7, ShieldWard);
         var p = AbilityUse.Preview(Rules, s, Two, Strike, new UnitsTarget([Hero]));
 

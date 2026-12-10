@@ -71,6 +71,7 @@ public class WeaponPreviewTests
     private const long MaxOutcomes = 100_000;
 
     private const string LightCrossbow = "item.weapon.light_crossbow";
+    private const string Longsword = "item.weapon.longsword";
     private const string Dagger = "item.weapon.dagger";
 
     /// <summary>The "item" of an unarmed hero: both hands empty.</summary>
@@ -202,6 +203,12 @@ public class WeaponPreviewTests
         bool verbMoved = rng.Next(4) == 0;
         bool huge = rng.Next(6) == 0;
         bool adjacentAtStart = rng.Next(2) == 0;
+
+        // M1-16d-1 Task 11 (lead's call 22): F's Parry. This draw trails every earlier one (the Task 15 draws above
+        // included), so no earlier value moves. 0: F holds no Parry weapon; 1, 2, 3: F holds a longsword, its Parry set
+        // to never, always or ifItChangesOutcome (written straight to Unit.Reactions). Ask me is not drawn: F is not party,
+        // and a non-party ask me resolves as ifItChangesOutcome, which 3 covers (the ask path is ParryTests').
+        int parry = rng.Next(4);
         bool toppler = item is "item.weapon.mace" or "item.weapon.greatclub";
         bool pusher = item is Warhammer or "item.weapon.sling";
 
@@ -247,6 +254,13 @@ public class WeaponPreviewTests
         if (!profile && item != None)
         {
             s = Arm(Base, s, H, item, off);
+        }
+
+        if (parry > 0)
+        {
+            var policy = parry switch { 1 => ReactionMode.Never, 2 => ReactionMode.Always, _ => ReactionMode.IfItChangesOutcome };
+            s = Arm(Base, s, F, Longsword);
+            s = s with { Units = [.. s.Units.Select(u => u.Id == F ? u with { Reactions = [new ReactionSetting(VerbIds.Parry, policy)] } : u)] };
         }
 
         if (rollMode is 1 or 3)
@@ -357,6 +371,16 @@ public class WeaponPreviewTests
         return count;
     }
 
+    // The policy F's folded Parry is judged by (M1-16d-1 lead's call 22): its setting, "ask me" read as
+    // ifItChangesOutcome.
+    private static ReactionMode ParryPolicy(Case c) => ParryPolicy(c.Rules, c.S, F);
+
+    private static ReactionMode ParryPolicy(RulesContext rules, GameState s, UnitId defender)
+    {
+        var mode = Reactions.Mode(rules, s, defender, VerbIds.Parry);
+        return mode == ReactionMode.AskMe ? ReactionMode.IfItChangesOutcome : mode;
+    }
+
     [Fact]
     public void The_shipped_list_is_every_weapon_record()
     {
@@ -393,13 +417,24 @@ public class WeaponPreviewTests
         var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Target == F);
         Assert.Equal((declared.AttackMode, declared.Ability, declared.Weapon), (attack.Kind, attack.Ability, attack.Weapon));
 
-        // No wards: the rolled result is the preview's setup on the drawn d20.
+        // No ability wards. M1-16d-1 Task 11 (lead's call 22): a folded Parry makes the preview's setup the warded one and
+        // adds a Parry line holding the plain setup. The rolled result is the warded setup when F parried, else the plain
+        // one, on the drawn d20; the Parry line exists whenever F parries, and F parries exactly when the line's policy
+        // fires on that d20.
         var setup = Assert.NotNull(t.Setup);
         var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == F);
         var result = rolled.Result;
-        Assert.Equal(setup.Target, result.Target);
+        var parryLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
+        bool parried = r.Events.Contains(new ReactionTaken(F, VerbIds.Parry));
+        var plain = parryLine?.Setup ?? setup;
+        Assert.Equal(parried ? setup.Target : plain.Target, result.Target);
         Assert.Equal(setup.Mode, result.Roll.Mode);
         Assert.Equal(setup.Bonus, result.Total - result.Roll.Kept);
+        Assert.Equal(parryLine is not null && Reactions.GuardFires(ParryPolicy(c), plain, result.Roll, WeaponAttack.ParryBonus), parried);
+        if (parryLine is not null)
+        {
+            Assert.Equal(plain with { Target = plain.Target + WeaponAttack.ParryBonus }, setup);
+        }
 
         // M1-16c-1: a built preview's verb lines are never default; Graze and Skewer have at most one each.
         Assert.False(attack.Verbs.IsDefault);
@@ -439,6 +474,18 @@ public class WeaponPreviewTests
         {
             Assert.False(exploited);
             Assert.Null(skewered);
+
+            // M1-16d-1 Task 11: a miss Parry caused (the plain setup hits) denies Graze (W 7.6), as resolution does.
+            if (Contests.ResolveAttack(plain, result.Roll).Hit)
+            {
+                Assert.True(parried);
+                Assert.True(at < 0);
+                Assert.DoesNotContain(r.Events, e => e is DamageRolled d && d.Target == F);
+                Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb == MonsterWeapons.GrazeVerb);
+                Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb != VerbIds.Aim && v.Verb != VerbIds.Lunge);
+                return;
+            }
+
             if (graze is null)
             {
                 Assert.True(at < 0);
@@ -783,7 +830,7 @@ public class WeaponPreviewTests
     {
         var exact = new int[Enum.GetValues<AttackMode>().Length];
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
-        int withLunge = 0, withCleave = 0;
+        int withLunge = 0, withCleave = 0, withParry = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -796,6 +843,10 @@ public class WeaponPreviewTests
             var t = Assert.Single(p.Targets);
             var (normal, crits, den) = PreviewKit.Faces(t);
 
+            // M1-16d-1 Task 11: with a folded Parry, Graze reads the plain setup's misses (the Parry line's setup).
+            var parryLine = t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
+            var (plainNormal, plainCrits, plainDen) = parryLine is null ? (normal, crits, den) : PreviewKit.Faces(t with { Setup = parryLine.Setup });
+
             // Every verb line against brute force (M1-16c-1). Its parts never roll a crit, so it is checked even when the
             // attack's own parts are past the cap. Each verb has its own arm (M1-16c-2): a line with no arm fails.
             foreach (var line in t.Attack!.Verbs)
@@ -803,8 +854,12 @@ public class WeaponPreviewTests
                 switch (line.Verb)
                 {
                     case MonsterWeapons.GrazeVerb:
-                        AssertGrazeLine(c.Rules, c.S, t, line, normal, crits, den);
+                        AssertGrazeLine(c.Rules, c.S, t, line, plainNormal, plainCrits, plainDen);
                         withGraze++;
+                        break;
+                    case VerbIds.Parry:
+                        AssertParryLine(c, t, line);
+                        withParry++;
                         break;
                     case TurnKeys.Skewer:
                         AssertSkewerLine(c.Rules, c.S, t, line);
@@ -865,10 +920,35 @@ public class WeaponPreviewTests
         // Skewer line, a Topple line and a Push line are among the checked lines.
         Assert.True(
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
-                && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1,
+                && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
-            + $"{withCleave} with Cleave");
+            + $"{withCleave} with Cleave, {withParry} with Parry");
+    }
+
+    // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
+    // expected damage and no landing; its setup the plain one, which t's setup wards by WeaponAttack.ParryBonus; and its
+    // chance the count of the faces (or face pairs) of the plain setup on which the policy fires (every face under
+    // always; under ifItChangesOutcome those the plain setup hits and the warded one misses), over the face count.
+    private static void AssertParryLine(Case c, TargetPreview t, VerbPreview line) => AssertParryLine(c.Rules, c.S, F, t, line);
+
+    private static void AssertParryLine(RulesContext rules, GameState s, UnitId defender, TargetPreview t, VerbPreview line)
+    {
+        Assert.Equal(VerbIds.Parry, line.Verb);
+        Assert.Null(line.Second);
+        Assert.Empty(line.Parts);
+        Assert.Equal(Rational.Of(0, 1), line.ExpectedDamage);
+        Assert.Null(line.Landing);
+        var plain = Assert.NotNull(line.Setup);
+        var warded = t.Setup!.Value;
+        Assert.Equal(plain with { Target = plain.Target + WeaponAttack.ParryBonus }, warded);
+
+        var policy = ParryPolicy(rules, s, defender);
+        Assert.True(policy is ReactionMode.Always or ReactionMode.IfItChangesOutcome);
+        var rolls = Rolls(plain.Mode);
+        long fires = rolls.LongCount(roll => policy == ReactionMode.Always
+            || (Contests.ResolveAttack(plain, roll).Hit && !Contests.ResolveAttack(warded, roll).Hit));
+        Assert.Equal(PreviewKit.Ratio(fires, rolls.Count), line.Chance);
     }
 
     // An Aim or Lunge line (M1-16c-2 Task 9): the verb qualified on the paid state, so its chance is 1, with no second
@@ -1205,47 +1285,65 @@ public class WeaponPreviewTests
         Assert.Equal((RollMode.Normal, RollMode.Normal, 12L), (first.Mode, second.Mode, second.Target));
 
         // The joint faces of the two d20s and, where both hit, of X's damage (doubled dice on the Cleave's crit).
-        var rolls1 = Rolls(first.Mode);
-        var rolls2 = Rolls(second.Mode);
-        var normalFaces = PreviewKit.Outcomes(1, 12);
-        var critFaces = PreviewKit.Outcomes(2, 12);
-        long outcomes = (long)rolls1.Count * rolls2.Count * critFaces.Count;
-        Assert.True(outcomes <= MaxOutcomes, $"{outcomes} outcomes");
-
-        long both = 0;
-        var sum = Rational.Of(0, 1);
-        foreach (var roll1 in rolls1)
+        (Rational Chance, Rational Expected) Brute(GameState state, VerbPreview cleaveLine, ContestSetup secondSetup)
         {
-            if (!Contests.ResolveAttack(first, roll1).Hit)
-            {
-                continue;
-            }
+            var rolls1 = Rolls(first.Mode);
+            var rolls2 = Rolls(secondSetup.Mode);
+            var normalFaces = PreviewKit.Outcomes(1, 12);
+            var critFaces = PreviewKit.Outcomes(2, 12);
+            long outcomes = (long)rolls1.Count * rolls2.Count * critFaces.Count;
+            Assert.True(outcomes <= MaxOutcomes, $"{outcomes} outcomes");
 
-            foreach (var roll2 in rolls2)
+            long both = 0;
+            var sum = Rational.Of(0, 1);
+            foreach (var roll1 in rolls1)
             {
-                var hit = Contests.ResolveAttack(second, roll2);
-                if (!hit.Hit)
+                if (!Contests.ResolveAttack(first, roll1).Hit)
                 {
                     continue;
                 }
 
-                both++;
-                var faces = hit.Crit ? critFaces : normalFaces;
-                long dealt = 0;
-                foreach (var face in faces)
+                foreach (var roll2 in rolls2)
                 {
-                    var part = new PartRoll(line.Parts[0], face, line.Parts[0].Flat + face.Sum());
-                    dealt += Damage.Resolve(Base, s, X, new DamageRoll([part], hit.Crit)).Total;
-                }
+                    var hit = Contests.ResolveAttack(secondSetup, roll2);
+                    if (!hit.Hit)
+                    {
+                        continue;
+                    }
 
-                sum = sum.Add(PreviewKit.Ratio(dealt, faces.Count));
+                    both++;
+                    var faces = hit.Crit ? critFaces : normalFaces;
+                    long dealt = 0;
+                    foreach (var face in faces)
+                    {
+                        var part = new PartRoll(cleaveLine.Parts[0], face, cleaveLine.Parts[0].Flat + face.Sum());
+                        dealt += Damage.Resolve(Base, state, X, new DamageRoll([part], hit.Crit)).Total;
+                    }
+
+                    sum = sum.Add(PreviewKit.Ratio(dealt, faces.Count));
+                }
             }
+
+            long pairs = (long)rolls1.Count * rolls2.Count;
+            return (PreviewKit.Ratio(both, pairs), sum.Multiply(PreviewKit.Ratio(1, pairs)));
         }
 
-        long pairs = (long)rolls1.Count * rolls2.Count;
-        Assert.Equal(PreviewKit.Ratio(both, pairs), line.Chance);
-        Assert.Equal(sum.Multiply(PreviewKit.Ratio(1, pairs)), line.ExpectedDamage);
+        Assert.Equal(Brute(s, line, second), (line.Chance, line.ExpectedDamage));
         Assert.NotEqual(Rational.Of(0, 1), line.ExpectedDamage);
+
+        // M1-16d-1 Task 11 (lead's call 22): a second target that parries. X holds a longsword, its Parry on the data
+        // default (ifItChangesOutcome), so the Cleave line folds it: its setup is X's AC plus WeaponAttack.ParryBonus, and
+        // its chance and expected damage are that warded setup's. The primary (F holds no Parry weapon) is unchanged.
+        var parrying = Arm(Base, s, X, Longsword);
+        Assert.Equal(ReactionMode.IfItChangesOutcome, Reactions.Mode(Base, parrying, X, VerbIds.Parry));
+        var wardedTarget = Assert.Single(AbilityUse.Preview(Base, parrying, H, Attack, new UnitsTarget([F])).Targets);
+        Assert.Equal(t.Setup, wardedTarget.Setup);
+        var wardedLine = Assert.Single(wardedTarget.Attack!.Verbs);
+        Assert.Equal((TurnKeys.Cleave, (UnitId?)X), (wardedLine.Verb, wardedLine.Second));
+        Assert.Equal(second with { Target = 12L + WeaponAttack.ParryBonus }, wardedLine.Setup);
+        Assert.Equal(line.Parts.ToArray(), wardedLine.Parts.ToArray());
+        Assert.Equal(Brute(parrying, wardedLine, wardedLine.Setup!.Value), (wardedLine.Chance, wardedLine.ExpectedDamage));
+        Assert.True(wardedLine.Chance.P * line.Chance.Q < line.Chance.P * wardedLine.Chance.Q, $"{wardedLine.Chance} < {line.Chance}");
 
         // Once Cleave is spent this turn, no line shows.
         var use = new TurnKeyUse(TurnKeys.Cleave, s.TurnId);
@@ -1430,6 +1528,9 @@ public class WeaponPreviewTests
         // M1-16c-2 Task 15: each built verb's outcomes, and each optional verb declined at least once.
         bool toppleApplied = false, toppleResisted = false, pushApplied = false, pushBlocked = false, cleaveApplied = false,
             cleaveMissed = false, aim = false, lunge = false;
+
+        // M1-16d-1 Task 11: a Parry line generated, and F parrying.
+        bool parryLine = false, parried = false;
         var declined = new List<string>();
         foreach (var (item, mode, seed) in Rows())
         {
@@ -1478,6 +1579,8 @@ public class WeaponPreviewTests
             cleaveMissed |= Fired(TurnKeys.Cleave, VerbResult.Missed);
             aim |= Fired(VerbIds.Aim, VerbResult.Applied);
             lunge |= Fired(VerbIds.Lunge, VerbResult.Applied);
+            parryLine |= attack.Verbs.Any(v => v.Verb == VerbIds.Parry);
+            parried |= r.Events.Contains(new ReactionTaken(F, VerbIds.Parry));
             if (c.Decline)
             {
                 declined.Add(c.Rules.FindItem(attack.Weapon!)!.Weapon!.Verb!);
@@ -1513,5 +1616,412 @@ public class WeaponPreviewTests
         Assert.Contains(VerbIds.Topple, declined);
         Assert.Contains(VerbIds.Push, declined);
         Assert.Contains(TurnKeys.Cleave, declined);
+        Assert.True(parryLine && parried, $"parryLine {parryLine}, parried {parried}");
+
+        // M1-16d-1 Task 11: the reaction preview's rows cover AttackRole.Opportunity, each declared and previewed, and
+        // every verb that can fire on an OA fires among them (Graze, Exploit, Push, Skewer, Cleave), as does Parry.
+        var roles = new List<AttackRole>();
+        var fired = new List<string>();
+        bool oaParried = false;
+        foreach (var (row, seed) in OaRows())
+        {
+            var c = GenerateOpportunity(row, seed);
+            Assert.Equal(CommandError.None, AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Opportunity).Error);
+            var events = Resolution.Opportunity(c.Rules, c.S, H, Oa, M).Events;
+            roles.AddRange(events.OfType<AttackDeclared>().Select(d => d.Role));
+            fired.AddRange(events.OfType<VerbFired>().Select(v => v.Verb));
+            fired.AddRange(events.OfType<ExploitApplied>().Select(_ => TurnKeys.Exploit));
+            oaParried |= events.Contains(new ReactionTaken(M, VerbIds.Parry));
+        }
+
+        Assert.Contains(AttackRole.Opportunity, roles);
+        Assert.All([MonsterWeapons.GrazeVerb, TurnKeys.Exploit, VerbIds.Push, TurnKeys.Skewer, TurnKeys.Cleave], v => Assert.Contains(v, fired));
+        Assert.True(oaParried);
+    }
+
+    // --- M1-16d-1 Task 11: the reaction preview (W 21.2 box 3 for opportunity attacks; lead's calls 10, 16 and 22) ---
+
+    /// <summary>The mover of an opportunity-attack row: id 2, as F.</summary>
+    private static readonly UnitId M = new(2);
+
+    private const string Oa = AbilityFixtures.OpportunityAttack;
+    private const string MonsterPikeId = "test.monster.pike";
+    private const string Pike = "item.weapon.pike";
+    private const string Greatsword = "item.weapon.greatsword";
+
+    private const int OaSeeds = 8;
+
+    private static readonly ImmutableArray<AbilityDefinition> OaAbilities =
+        [AbilityFixtures.Opportunity(), MonsterStrike with { Id = MonsterPikeId }, NaturalBite];
+
+    // The OA rules (Global Constraints, the OA test rules): the fixture leaveZone record, the pike soldier's at-will and a
+    // natural bite, with the AC effects; and the same on the haftless pike family.
+    private static readonly RulesContext OaBase = RulesWith(OaAbilities, ItemFixtures.Repository([.. EffectRecords(AcEffects)]));
+
+    private static readonly RulesContext OaHaftless = HaftlessPikeRulesWith(
+        OaAbilities, ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", EffectRecords(AcEffects)) + "]}"));
+
+    private static readonly GridMap Field = GridMap.Parse(".......", ".......", ".......", ".......");
+
+    /// <summary>
+    /// The opportunity-attack rows (M1-16d-1 Task 11; Review Focus 1 and 7): each names the mover's distance and the kind
+    /// and weapon the reactor's pick (<see cref="WeaponAttack.OpportunityWeapon"/>) strikes with. The reactor H (1) at
+    /// (1,1) holds the fixture OA; the mover M (2), a tough foe, stands at (1 + distance, 1); in a fight on the mover's
+    /// turn. The greataxe row places the Cleave candidate X (3) at (2,0); the spear rows the unit U (4) behind M on
+    /// Skewer's line. The "parried" rows arm M with a longsword: on the data default (ifItChangesOutcome) for the spear,
+    /// always for the greatsword. The monster rows give H a monster profile (owner answer 15).
+    /// </summary>
+    private static readonly (string Row, int Distance, AttackKind Kind, string? Weapon)[] OaRowSpecs =
+    [
+        ("longsword", 1, AttackKind.Melee, Longsword),
+        ("pike", 2, AttackKind.Reach, Pike),
+        ("pike haft", 1, AttackKind.Improvised, Pike),
+        ("haftless pike", 1, AttackKind.Improvised, Pike),
+        ("longbow", 1, AttackKind.Improvised, "item.weapon.longbow"),
+        ("sling and dagger", 1, AttackKind.Melee, Dagger),
+        ("empty hand", 1, AttackKind.Unarmed, null),
+        ("dagger exploit", 1, AttackKind.Melee, Dagger),
+        ("spear", 1, AttackKind.Melee, Spear),
+        ("spear parried", 1, AttackKind.Melee, Spear),
+        ("greataxe", 1, AttackKind.Melee, "item.weapon.greataxe"),
+        ("greatsword", 1, AttackKind.Melee, Greatsword),
+        ("greatsword parried", 1, AttackKind.Melee, Greatsword),
+        ("warhammer", 1, AttackKind.Melee, Warhammer),
+        ("monster pike", 2, AttackKind.Reach, Pike),
+        ("monster pike haft", 1, AttackKind.Improvised, Pike),
+        ("monster haftless pike", 1, AttackKind.Unarmed, null),
+        ("natural reach 2", 1, AttackKind.Melee, null),
+    ];
+
+    public static TheoryData<string, int> OpportunityRows()
+    {
+        var data = new TheoryData<string, int>();
+        foreach (var spec in OaRowSpecs)
+        {
+            for (int seed = 0; seed < OaSeeds; seed++)
+            {
+                data.Add(spec.Row, seed);
+            }
+        }
+
+        return data;
+    }
+
+    private static IEnumerable<(string Row, int Seed)> OaRows() =>
+        OpportunityRows().Select(row => ((string)row[0], (int)row[1]));
+
+    private sealed record OaCase(RulesContext Rules, GameState S, AttackKind Kind, string? Weapon);
+
+    // The case of (row, seed), from a System.Random seeded with a fixed integer: H's Strength and Dexterity (Strength at
+    // least the struck weapon's threshold, so no verb row is Strained), M's AC and the AC of X or U.
+    private static OaCase GenerateOpportunity(string row, int seed)
+    {
+        int index = Array.FindIndex(OaRowSpecs, x => x.Row == row);
+        var spec = OaRowSpecs[index];
+        int fixedSeed = (index * 100) + seed;
+        var rng = new Random(fixedSeed);
+        int str = rng.Next(4);
+        int dex = rng.Next(4);
+        int moverAc = 8 + rng.Next(13);
+        int otherAc = 8 + rng.Next(13);
+
+        var rules = row is "haftless pike" or "monster haftless pike" ? OaHaftless : OaBase;
+        (string? main, string? off) = row switch
+        {
+            "longsword" => (Longsword, null),
+            "pike" or "pike haft" or "haftless pike" => (Pike, null),
+            "longbow" => ("item.weapon.longbow", null),
+            "sling and dagger" => ("item.weapon.sling", Dagger),
+            "dagger exploit" => (Dagger, null),
+            "spear" or "spear parried" => (Spear, null),
+            "greataxe" => ("item.weapon.greataxe", null),
+            "greatsword" or "greatsword parried" => (Greatsword, null),
+            "warhammer" => (Warhammer, (string?)null),
+            _ => (null, null),
+        };
+        string? profile = row switch
+        {
+            "monster pike" or "monster pike haft" or "monster haftless pike" => MonsterPikeId,
+            "natural reach 2" => NaturalBite.Id,
+            _ => null,
+        };
+
+        // A Dexterity dagger against a Prone mover: advantage, so Exploit.
+        if (row == "dagger exploit")
+        {
+            (str, dex) = (0, 3);
+        }
+
+        string? struck = profile == MonsterPikeId ? Pike : main;
+        if (struck is not null && Weapons.Threshold(rules, rules.FindItem(struck)!) is { } threshold)
+        {
+            str = Math.Max(str, threshold);
+        }
+
+        var hero = Hero(1, 1, 1, str, dex);
+        var reactor = profile is null
+            ? Reacting(hero)
+            : hero with { Abilities = [.. hero.Abilities.Append(profile).Append(Oa).Order(StringComparer.Ordinal)] };
+        var mover = ToughFoe(2, 1 + spec.Distance, 1);
+        var units = new List<Unit> { reactor, mover };
+        var order = new List<UnitId> { M, H };
+        if (row == "greataxe")
+        {
+            units.Add(Foe(3, 2, 0));
+            order.Add(X);
+        }
+
+        bool skewer = row is "spear" or "spear parried";
+        if (skewer)
+        {
+            var behind = Skewer.NextSquare(reactor.Pos, mover.Pos);
+            units.Add(Foe(4, behind.X, behind.Y));
+            order.Add(U);
+        }
+
+        var s = GameState.Create(Field, [.. units], (ulong)fixedSeed + 1);
+        s = Arm(rules, s, H, main, off);
+        if (row is "spear parried" or "greatsword parried")
+        {
+            s = Arm(rules, s, M, Longsword);
+        }
+
+        if (row == "greatsword parried")
+        {
+            ImmutableArray<ReactionSetting> always = [new ReactionSetting(VerbIds.Parry, ReactionMode.Always)];
+            s = s with { Units = [.. s.Units.Select(u => u.Id == M ? u with { Reactions = always } : u)] };
+        }
+
+        s = WithAc(s, M, moverAc);
+        s = row == "greataxe" ? WithAc(s, X, otherAc) : skewer ? WithAc(s, U, otherAc) : s;
+        if (row == "dagger exploit")
+        {
+            s = Conditions.Insert(rules, s, Conditions.ProneId, M, new EffectSource(M), ConditionInsert.None).Next;
+        }
+
+        s = InFight(s, [.. order]);
+        if (profile is not null)
+        {
+            var record = profile == MonsterPikeId
+                ? new MonsterAttackProfile(H, MonsterPikeId, 0, rules.FindItem(Pike), false, null)
+                : new MonsterAttackProfile(H, NaturalBite.Id, 0, null, false, new NaturalAttack(DamageType.Piercing, 2));
+            rules = rules.WithMonsterProfiles([record]);
+        }
+
+        return new OaCase(rules, s, spec.Kind, spec.Weapon);
+    }
+
+    // W 21.2 box 3 for the opportunity attack (M1-16d-1 Task 11; Global Constraints "preview equals resolution"; Review
+    // Focus 1 and 7): the reactor's preview (AbilityUse.PreviewReaction) equals Resolution.Opportunity on the same state,
+    // as the engine's walk calls it. The pick: AttackDeclared's kind, ability and weapon are the preview plan's, and the
+    // row's. The setup: the rolled target is the warded one when M parried, else the plain one; the Parry line exists
+    // whenever M parries, and M parries exactly when its policy fires on the drawn d20. No opt-out (lead's call 10), and no
+    // Aim, Lunge or Topple (W 7.2 rule 3). Each verb line exists exactly when resolution fires it: Graze on a miss the plain
+    // setup misses too (a miss Parry caused is not grazed, W 7.6); Exploit, Push, Skewer and Cleave on a hit.
+    [Theory]
+    [MemberData(nameof(OpportunityRows))]
+    public void Opportunity_preview_equals_resolution(string row, int seed)
+    {
+        var c = GenerateOpportunity(row, seed);
+        var p = AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Opportunity);
+        var (events, _) = Resolution.Opportunity(c.Rules, c.S, H, Oa, M);
+
+        Assert.Equal(CommandError.None, p.Error);
+        Assert.Empty(p.Squares);
+        Assert.Equal(new[] { M }, p.Affected.ToArray());
+        var t = Assert.Single(p.Targets);
+        Assert.Equal((M, ContestKind.Attack), (t.Target, t.Kind));
+        var attack = Assert.IsType<WeaponAttackPreview>(t.Attack);
+        Assert.False(attack.Declinable);
+        Assert.False(attack.Verbs.IsDefault);
+
+        var declared = Assert.Single(events.OfType<AttackDeclared>(), d => d.Role == AttackRole.Opportunity);
+        Assert.Equal((H, M), (declared.Source, declared.Target));
+        Assert.Equal((declared.AttackMode, declared.Ability, declared.Weapon), (attack.Kind, attack.Ability, attack.Weapon));
+        Assert.Equal((c.Kind, c.Weapon), (attack.Kind, attack.Weapon));
+
+        var setup = Assert.NotNull(t.Setup);
+        Assert.Equal(setup.Mode, declared.RollMode);
+        var result = events.OfType<AttackRolled>().First(a => a.Target == M).Result;
+        var parryLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
+        bool parried = events.Contains(new ReactionTaken(M, VerbIds.Parry));
+        var plain = parryLine?.Setup ?? setup;
+        Assert.Equal(parried ? setup.Target : plain.Target, result.Target);
+        Assert.Equal(setup.Mode, result.Roll.Mode);
+        Assert.Equal(setup.Bonus, result.Total - result.Roll.Kept);
+        Assert.Equal(
+            parryLine is not null && Reactions.GuardFires(ParryPolicy(c.Rules, c.S, M), plain, result.Roll, WeaponAttack.ParryBonus),
+            parried);
+        Assert.Equal(row.EndsWith("parried", StringComparison.Ordinal), parryLine is not null);
+        if (parryLine is not null)
+        {
+            AssertParryLine(c.Rules, c.S, M, t, parryLine);
+        }
+
+        var (normal, crits, den) = PreviewKit.Faces(t);
+        Assert.Equal(PreviewKit.Ratio(normal + crits, den), t.Chance);
+
+        string[] off = [VerbIds.Aim, VerbIds.Lunge, VerbIds.Topple];
+        Assert.DoesNotContain(attack.Verbs, v => off.Contains(v.Verb));
+        Assert.DoesNotContain(events, e => e is VerbFired v && off.Contains(v.Verb));
+
+        var graze = attack.Verbs.SingleOrDefault(v => v.Verb == MonsterWeapons.GrazeVerb);
+        var push = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Push);
+        var skewer = attack.Verbs.SingleOrDefault(v => v.Verb == TurnKeys.Skewer);
+        var cleave = attack.Verbs.SingleOrDefault(v => v.Verb == TurnKeys.Cleave);
+        var onM = events.OfType<DamageRolled>().Where(d => d.Target == M).ToList();
+        var skewered = events.OfType<VerbFired>().SingleOrDefault(v => v.Verb == TurnKeys.Skewer);
+        var cleaved = events.OfType<AttackDeclared>().SingleOrDefault(d => d.Role == AttackRole.Cleave);
+        var forced = events.OfType<ForcedMoved>().SingleOrDefault(m => m.Moved == M);
+        bool grazed = events.Any(e => e is VerbFired v && v.Verb == MonsterWeapons.GrazeVerb);
+        if (!result.Hit)
+        {
+            bool grazes = graze is not null && !Contests.ResolveAttack(plain, result.Roll).Hit;
+            Assert.Equal(grazes, grazed);
+            if (grazes)
+            {
+                Assert.Equal(graze!.Parts.ToArray(), Assert.Single(onM).Roll.Parts.Select(x => x.Part).ToArray());
+            }
+            else
+            {
+                Assert.Empty(onM);
+            }
+
+            Assert.Null(skewered);
+            Assert.Null(cleaved);
+            Assert.Null(forced);
+            Assert.DoesNotContain(events, e => e is ExploitApplied);
+            return;
+        }
+
+        Assert.False(grazed);
+        Assert.Equal(t.Parts.ToArray(), onM[0].Roll.Parts.Select(x => x.Part).ToArray());
+        Assert.Equal(attack.ExploitDice > 0, events.OfType<ExploitApplied>().Any());
+        if (!events.Any(e => e is UnitDied d && d.Unit == M))
+        {
+            Assert.Equal(push is not null, forced is not null);
+            if (push is not null)
+            {
+                Assert.Equal(push.Landing, forced!.To);
+            }
+        }
+
+        Assert.Equal(skewer is not null, skewered is not null);
+        if (skewer is not null)
+        {
+            Assert.Equal(U, skewer.Second);
+            Assert.Equal(new[] { U }, skewered!.Targets.ToArray());
+        }
+
+        Assert.Equal(cleave is not null, cleaved is not null);
+        if (cleave is not null)
+        {
+            Assert.Equal(cleaved!.Target, cleave.Second);
+            var second = events.OfType<AttackRolled>().Single(a => a.Target == cleaved.Target).Result;
+            var cleaveSetup = Assert.NotNull(cleave.Setup);
+            Assert.Equal(
+                (cleaveSetup.Target, cleaveSetup.Mode, cleaveSetup.Bonus), (second.Target, second.Roll.Mode, second.Total - second.Roll.Kept));
+        }
+    }
+
+    // Carry-in T10-M1 (Review Focus 6): Graze reads the plain setup on a reaction attack too. A greatsword OA on a
+    // longsword mover (Parry on the data default, ifItChangesOutcome) at AC 15: on a roll the plain setup hits and the
+    // warded one misses, M parries and the miss is not grazed, while the preview's Graze line counts the plain setup's
+    // misses. The control: a plain miss is grazed.
+    [Fact]
+    public void A_parried_opportunity_miss_is_not_grazed()
+    {
+        int str = Math.Max(2, Weapons.Threshold(OaBase, OaBase.FindItem(Greatsword)!) ?? 0);
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Field, [Reacting(Hero(1, 1, 1, str)), ToughFoe(2, 2, 1)], seed);
+            s = Arm(OaBase, Arm(OaBase, s, H, Greatsword), M, Longsword);
+            return InFight(WithAc(s, M, 15), M, H);
+        }
+
+        ImmutableArray<GameEvent> Strike(GameState s) => Resolution.Opportunity(OaBase, s, H, Oa, M).Events;
+        GameState Find(Func<ImmutableArray<GameEvent>, bool> wanted) =>
+            Enumerable.Range(1, 1999).Select(seed => Make((ulong)seed)).First(s => wanted(Strike(s)));
+
+        var preview = Assert.Single(AbilityUse.PreviewReaction(OaBase, Make(1), H, M, AttackRole.Opportunity).Targets);
+        var parryLine = Assert.Single(preview.Attack!.Verbs, v => v.Verb == VerbIds.Parry);
+        var plain = parryLine.Setup!.Value;
+        var grazeLine = Assert.Single(preview.Attack.Verbs, v => v.Verb == MonsterWeapons.GrazeVerb);
+        var rolls = Rolls(plain.Mode);
+        Assert.Equal(PreviewKit.Ratio(rolls.LongCount(roll => !Contests.ResolveAttack(plain, roll).Hit), rolls.Count), grazeLine.Chance);
+
+        bool ParriedMiss(ImmutableArray<GameEvent> events) =>
+            events.Contains(new ReactionTaken(M, VerbIds.Parry)) && !events.OfType<AttackRolled>().Single().Result.Hit;
+        var parried = Strike(Find(ParriedMiss));
+        Assert.True(Contests.ResolveAttack(plain, parried.OfType<AttackRolled>().Single().Result.Roll).Hit);
+        Assert.DoesNotContain(parried, e => e is DamageRolled);
+        Assert.DoesNotContain(parried, e => e is VerbFired v && v.Verb == MonsterWeapons.GrazeVerb);
+
+        bool PlainMiss(ImmutableArray<GameEvent> events) =>
+            !events.OfType<AttackRolled>().Single().Result.Hit && !events.OfType<ReactionTaken>().Any(r => r.Reactor == M);
+        var missed = Strike(Find(PlainMiss));
+        Assert.Contains(missed, e => e is VerbFired v && v.Verb == MonsterWeapons.GrazeVerb);
+    }
+
+    [Fact]
+    public void An_opportunity_preview_is_refused_out_of_zone_or_exempt()
+    {
+        // H (longsword, holding the OA) at (1,1); the mover M at (moverX, 1); in a fight on M's turn.
+        GameState Scene(Unit? reactor = null, Unit? mover = null)
+        {
+            var s = GameState.Create(Field, [reactor ?? Reacting(Hero(1, 1, 1, 2)), mover ?? ToughFoe(2, 2, 1)], 7);
+            return InFight(Arm(OaBase, s, H, Longsword), M, H);
+        }
+
+        AbilityPreview Of(GameState s) => AbilityUse.PreviewReaction(OaBase, s, H, M, AttackRole.Opportunity);
+
+        static void Refused(AbilityPreview p, CommandError error)
+        {
+            Assert.Equal(error, p.Error);
+            Assert.Empty(p.Squares);
+            Assert.Empty(p.Affected);
+            Assert.Empty(p.Targets);
+        }
+
+        static GameState Edit(GameState s, UnitId id, Func<Unit, Unit> edit) =>
+            s with { Units = [.. s.Units.Select(u => u.Id == id ? edit(u) : u)] };
+
+        // The control: in zone, hostile, not exempt, the reaction unused.
+        Assert.Equal(CommandError.None, Of(Scene()).Error);
+
+        // Out of zone: a longsword threatens distance 1 only.
+        Refused(Of(Scene(mover: ToughFoe(2, 3, 1))), CommandError.OutOfRange);
+        Refused(Of(Scene(mover: ToughFoe(2, 4, 1))), CommandError.OutOfRange);
+
+        // Exempt (Disengaged), or not hostile.
+        Refused(Of(Edit(Scene(), M, u => u with { Budget = u.Budget with { Disengaged = true } })), CommandError.InvalidTarget);
+        Refused(Of(Scene(mover: Hero(2, 2, 1))), CommandError.InvalidTarget);
+
+        // The reactor's reaction used.
+        Refused(Of(Edit(Scene(), H, u => u with { Budget = u.Budget with { ReactionUsed = true } })), CommandError.ReactionOnly);
+
+        // No leaveZone record.
+        Refused(Of(Scene(reactor: Hero(1, 1, 1, 2))), CommandError.NotAReaction);
+
+        // Receive is M1-16d-2's.
+        Assert.Throws<ArgumentOutOfRangeException>(() => AbilityUse.PreviewReaction(OaBase, Scene(), H, M, AttackRole.Receive));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AbilityUse.PreviewReaction(OaBase, Scene(), H, M, AttackRole.Primary));
+    }
+
+    // Lead's call 10: a reaction attack offers no opt-out. A warhammer OA previews its Push, not declinable; the control:
+    // the same warhammer on H's own turn is declinable.
+    [Fact]
+    public void A_reaction_preview_offers_no_opt_out()
+    {
+        int str = Math.Max(2, Weapons.Threshold(OaBase, OaBase.FindItem(Warhammer)!) ?? 0);
+        var s = Arm(OaBase, GameState.Create(Field, [Reacting(Hero(1, 1, 1, str)), ToughFoe(2, 2, 1)], 7), H, Warhammer);
+
+        var reaction = Assert.Single(AbilityUse.PreviewReaction(OaBase, InFight(s, M, H), H, M, AttackRole.Opportunity).Targets).Attack!;
+        Assert.False(reaction.Declinable);
+        Assert.Equal(VerbIds.Push, reaction.Verb);
+        Assert.Contains(reaction.Verbs, v => v.Verb == VerbIds.Push);
+
+        var own = Assert.Single(AbilityUse.Preview(OaBase, InFight(s, H, M), H, Attack, new UnitsTarget([M])).Targets).Attack!;
+        Assert.True(own.Declinable);
     }
 }

@@ -488,7 +488,7 @@ internal static class Resolution
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(events);
-        var weapon = pick.Ability with { Damage = [], Effects = [], ForcedMovement = [] };
+        var weapon = Surrogate(pick);
         var use = new InFlight(
             reactor, weapon, new UnitsTarget([mover]), [mover], 0, Harmful: false, Mode: pick.Mode, DeclineVerb: false, Role: role);
         var plan = WeaponAttack.Plan(rules, s, reactor, weapon, pick.Mode, mover, role: role);
@@ -510,6 +510,14 @@ internal static class Resolution
 
         return Struck(rules, after, use, 0, plan, plan.Setup, setup, roll, events);
     }
+
+    /// <summary>
+    /// The surrogate a reaction attack with <paramref name="pick"/> is made with (M1-16d-1 lead's call 4): the pick's
+    /// ability with its <c>damage</c>, <c>effects</c> and <c>forcedMovement</c> emptied. <see cref="ReactionAttack"/> and
+    /// <see cref="AbilityUse.PreviewReaction"/> both read it, so the preview's plan is resolution's.
+    /// </summary>
+    internal static AbilityDefinition Surrogate(ReactionWeapon pick) =>
+        pick.Ability with { Damage = [], Effects = [], ForcedMovement = [] };
 
     // One use in flight: who, what, aimed where, the locked targets and the save DC captured at the lock (0 for none).
     // Harmful is carried from an earlier suspension of the use (M1-13b plan call 10): false from Use, the frame's bit

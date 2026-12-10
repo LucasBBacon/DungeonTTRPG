@@ -103,7 +103,10 @@ public enum VerbPreviewHint
     /// <summary>The threatened-zone ring.</summary>
     ZoneRing,
 
-    /// <summary>The warded AC.</summary>
+    /// <summary>
+    /// The warded AC (M1-16d-1 lead's call 22): read by the preview's Parry line (<c>VerbPreview</c> with <c>Verb</c>
+    /// <c>"verb.parry"</c>), whose setup is the plain one while the target's setup is the warded one.
+    /// </summary>
     WardAc,
 }
 
