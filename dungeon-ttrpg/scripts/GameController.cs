@@ -75,7 +75,7 @@ public partial class GameController : Node3D
 
         foreach (var dir in path.Value)
         {
-            var from = _state.FindUnit(DemoLevel.Hero)?.Pos;
+            var queued = _events.Count;
             var error = Submit(new MoveCommand(DemoLevel.Hero, dir));
             if (error is CommandError.NoMovementLeft or CommandError.MovementDenied or CommandError.MovingTowardFear)
             {
@@ -93,8 +93,8 @@ public partial class GameController : Node3D
             // The step did not land where the path expects: out of combat a hero denied movement (Stunned, say) waits the
             // tick out in place (MoveDenied); in combat an opportunity attack may displace the hero (a Push) or kill it,
             // which ends the step's segment. The rest of the path no longer starts where the hero stands, so stop here;
-            // the next click waits or walks again.
-            if (_state.Pending is not null || from is not { } start || _state.FindUnit(DemoLevel.Hero)?.Pos != start.Step(dir))
+            // the next click waits or walks again. The core's events say what happened; the display computes no step.
+            if (_state.Pending is not null || _state.FindUnit(DemoLevel.Hero) is null || !StepLanded(queued))
             {
                 break;
             }
@@ -121,6 +121,34 @@ public partial class GameController : Node3D
     /// Applies a command. If the core accepts it, adopts the new state and queues its events.
     /// Returns the core's verdict: <see cref="CommandError.None"/> when accepted.
     /// </summary>
+    /// <summary>
+    /// True when the events queued since <paramref name="queued"/> show the hero's own step and no forced move of the hero
+    /// (an opportunity attack's Push, say) after it.
+    /// </summary>
+    private bool StepLanded(int queued)
+    {
+        var moved = false;
+        var index = 0;
+        foreach (var e in _events)
+        {
+            if (index++ < queued)
+            {
+                continue;
+            }
+
+            if (e is UnitMoved step && step.Unit == DemoLevel.Hero)
+            {
+                moved = true;
+            }
+            else if (e is ForcedMoved forced && forced.Moved == DemoLevel.Hero)
+            {
+                return false;
+            }
+        }
+
+        return moved;
+    }
+
     private CommandError Submit(Command command)
     {
         var result = CoreEngine.Apply(_state, command);
