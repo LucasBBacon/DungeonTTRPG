@@ -874,12 +874,31 @@ internal static class Resolution
             s = MarkUsed(s, use.User, TurnKeys.Exploit);
         }
 
+        VerbFired? pending = null;
         int mark = events.Count;
-        s = Land(rules, s, use, target, result.Crit, events, plan.Parts, extraEffects);
-        s = Skewered(rules, s, use.User, target, plan, result, events, mark);
-        if (plan.ExploitDice > 0 && s.Ended is null)
+        bool alive;
+        (s, alive) = LandDamage(rules, s, use, target, result.Crit, events, plan.Parts);
+        if (alive)
         {
-            events.Add(new ExploitApplied(use.User, plan.ExploitDice, plan.Source.Die.Sides, false));
+            (s, _) = LandRest(
+                rules, s, use, target, use.Ability.ForcedMovement, new DamageEvent(TransformUsed: false), extraEffects, events);
+        }
+
+        (s, var skewer) = Skewered(rules, s, use.User, target, plan, result, events, mark);
+        pending ??= skewer;
+
+        // W 7.5 step 15: the attack's one VerbFired (W 21.1 rule 1), then ExploitApplied, unless the run ended.
+        if (s.Ended is null)
+        {
+            if (pending is not null)
+            {
+                events.Add(pending);
+            }
+
+            if (plan.ExploitDice > 0)
+            {
+                events.Add(new ExploitApplied(use.User, plan.ExploitDice, plan.Source.Die.Sides, false));
+            }
         }
 
         return s;
@@ -891,8 +910,9 @@ internal static class Resolution
     // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (Skewer.SecondOf). The key is then
     // spent, hit or miss (lead's call). The second unit is hit when the same roll is a natural 20 or its total meets the
     // unit's AC now (no new d20; lead's call: no AttackDeclared, no AttackRolled, no window, no verb, no effects); a hit
-    // rolls the weapon dice only, never a crit, through Harm. VerbFired (Applied or Missed) follows unless the run ended.
-    private static GameState Skewered(
+    // rolls the weapon dice only, never a crit, through Harm. Returns the VerbFired (Applied or Missed) for LandWeapon to
+    // raise at step 15; null when there is no step 12.
+    private static (GameState Next, VerbFired? Fired) Skewered(
         RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, AttackResult result,
         ImmutableArray<GameEvent>.Builder events, int mark)
     {
@@ -900,7 +920,7 @@ internal static class Resolution
             || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Skewer)
             || AnchorOf(s, target, events, mark) is not { } anchor || Skewer.SecondOf(rules, s, user, anchor) is not { } second)
         {
-            return s;
+            return (s, null);
         }
 
         s = MarkUsed(s, user, TurnKeys.Skewer);
@@ -916,12 +936,7 @@ internal static class Resolution
             s = next;
         }
 
-        if (s.Ended is null)
-        {
-            events.Add(new VerbFired(TurnKeys.Skewer, user, [second], hit ? VerbResult.Applied : VerbResult.Missed));
-        }
-
-        return s;
+        return (s, new VerbFired(TurnKeys.Skewer, user, [second], hit ? VerbResult.Applied : VerbResult.Missed));
     }
 
     // Skewer's anchor (owner answer 4): the target's square if it still stands, else the square it died on (its UnitDied
@@ -1178,58 +1193,90 @@ internal static class Resolution
 
     /// <summary>
     /// The plan of <paramref name="ability"/>'s forced move of <paramref name="target"/> on <paramref name="s"/> (M1-13b
-    /// plan calls 7 and 8): caused by <paramref name="user"/>, from the user's square as it stands
-    /// (<see cref="ForcedMovement.Plan"/>). Null when the ability has no forced movement or the user is gone. Pure.
-    /// <see cref="Land"/> resolves it, and the opener rule reads the units it would strike (<see cref="AbilityUse.Opens"/>).
+    /// plan calls 7 and 8): <see cref="ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>
+    /// with the ability's <see cref="AbilityDefinition.ForcedMovement"/>. Pure. <see cref="Land"/> resolves it, and the
+    /// opener rule reads the units it would strike (<see cref="AbilityUse.Opens"/>).
     /// </summary>
     internal static ForcedPlan? ForcedPlanOf(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId target) =>
-        ability.ForcedMovement.IsEmpty || s.FindUnit(user) is not { } holder
+        ForcedPlanOf(rules, s, user, ability.ForcedMovement, target);
+
+    /// <summary>
+    /// The plan of the forced move <paramref name="parts"/> of <paramref name="target"/> on <paramref name="s"/>: caused
+    /// by <paramref name="user"/>, from the user's square as it stands (<see cref="ForcedMovement.Plan"/>). Null when
+    /// there are no parts (<see cref="ForcedMovement.Plan"/> refuses an empty list) or the user is gone. Pure.
+    /// </summary>
+    internal static ForcedPlan? ForcedPlanOf(
+        RulesContext rules, GameState s, UnitId user, ImmutableArray<ForcedPart> parts, UnitId target) =>
+        parts.IsDefaultOrEmpty || s.FindUnit(user) is not { } holder
             ? null
-            : ForcedMovement.Plan(rules, s, user, holder.Pos, target, ability.ForcedMovement);
+            : ForcedMovement.Plan(rules, s, user, holder.Pos, target, parts);
 
     // The damage of parts (the record's own, or a weapon plan's; a crit doubling the dice), then the forced movement
     // (M1-13b plan call 8), then the ability's effects on a target that still stands, then extraEffects (a taken onHit
-    // ability's, M1-16b-2 Task 17) with the same damage event.
+    // ability's, M1-16b-2 Task 17) with the same damage event: LandDamage, then, when the target stands, LandRest with the
+    // ability's forced movement and a fresh damage event.
     private static GameState Land(
         RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events,
         ImmutableArray<DamagePart> parts, ImmutableArray<AbilityEffect> extraEffects = default)
     {
-        var ability = use.Ability;
-        if (!parts.IsDefaultOrEmpty)
+        bool alive;
+        (s, alive) = LandDamage(rules, s, use, target, crit, events, parts);
+        if (alive)
         {
-            var (damage, rolled) = Damage.Roll(s, parts, crit);
-            events.Add(new DamageRolled(target, damage));
-            var (harm, next) = Harm.Deal(rules, rolled, target, damage);
-            events.AddRange(harm.Events);
-            s = next;
-            if (s.Ended is not null || s.FindUnit(target) is null)
-            {
-                return s;
-            }
+            (s, _) = LandRest(
+                rules, s, use, target, use.Ability.ForcedMovement, new DamageEvent(TransformUsed: false), extraEffects, events);
         }
 
-        // M1-13b plan call 8: the forced movement, from the user's square now, before the effects.
-        if (ForcedPlanOf(rules, s, use.User, ability, target) is { } plan)
+        return s;
+    }
+
+    // W 7.5 step 8: the damage of parts (a crit doubling the dice) through Harm. Alive when there were no parts (a record
+    // use with no damage goes on to its forced movement and effects) or the run goes on and the target stands.
+    private static (GameState Next, bool Alive) LandDamage(
+        RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events,
+        ImmutableArray<DamagePart> parts)
+    {
+        if (parts.IsDefaultOrEmpty)
+        {
+            return (s, true);
+        }
+
+        var (damage, rolled) = Damage.Roll(s, parts, crit);
+        events.Add(new DamageRolled(target, damage));
+        var (harm, next) = Harm.Deal(rules, rolled, target, damage);
+        events.AddRange(harm.Events);
+        return (next, next.Ended is null && next.FindUnit(target) is not null);
+    }
+
+    // W 7.5 steps 10 and 11: the forced move of `parts` (M1-13b plan call 8: planned once, from the user's square now,
+    // before the effects; skipped when ForcedPlanOf gives null), then, on a target that still stands, the ability's
+    // effects and extraEffects (a taken onHit ability's, M1-16b-2 Task 17), passing the damage event `mark` from one
+    // application to the next. Returns the forced plan (null when there was none) so a weapon landing can read it.
+    private static (GameState Next, ForcedPlan? Plan) LandRest(
+        RulesContext rules, GameState s, InFlight use, UnitId target, ImmutableArray<ForcedPart> parts, DamageEvent mark,
+        ImmutableArray<AbilityEffect> extraEffects, ImmutableArray<GameEvent>.Builder events)
+    {
+        var plan = ForcedPlanOf(rules, s, use.User, parts, target);
+        if (plan is not null)
         {
             var (moved, next) = ForcedMovement.Resolve(rules, s, plan);
             events.AddRange(moved);
             s = next;
             if (s.Ended is not null || s.FindUnit(target) is null)
             {
-                return s;
+                return (s, plan);
             }
         }
 
         var source = new EffectSource(use.User);
-        var mark = new DamageEvent(TransformUsed: false);
-        (s, mark) = ApplyEffects(rules, s, use, target, ability.Effects, source, mark, events);
+        (s, mark) = ApplyEffects(rules, s, use, target, use.Ability.Effects, source, mark, events);
         if (!extraEffects.IsDefault && s.Ended is null && s.FindUnit(target) is not null)
         {
             (s, _) = ApplyEffects(rules, s, use, target, extraEffects, source, mark, events);
         }
 
-        return s;
+        return (s, plan);
     }
 
     // Effects on the target, from `source`: a plain effect is applied (EffectApplied); a condition goes through the CO 9.2
