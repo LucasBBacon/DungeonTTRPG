@@ -867,7 +867,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     behaviour (Push, Topple, Cleave, Aim, Lunge, Nick), the opt-out input,
     the off-hand attack, the hand swap, and all new saved state under one
     save bump (save 17, rules 15). Done-when share: tests 14, 21, 24, 28, 29, 32, the
-    16c-2 halves of 5 and 18; box 3 for every other verb.
+    16c-2 halves of 5 and 18; box 3 for Push, Topple, Cleave, Aim, Lunge
+    and Nick (Parry and Receive get theirs in M1-16d, Pry in M1-17).
 - **M1-16d, threat and reactions:** per-holder reach and threat, the
   opportunity-attack weapon choice, Receive, the Parry window, Push on
   reactions with the segment end, the move frame; the off-turn `onHit`

@@ -47,7 +47,7 @@ public enum OncePer
     Round,
 }
 
-/// <summary>When a verb is considered (provisional until 16c and 16d).</summary>
+/// <summary>When a verb is considered. The on-turn triggers are read since 16c; the two reaction triggers arrive with M1-16d.</summary>
 public enum VerbTrigger
 {
     /// <summary>On a hit with the weapon.</summary>
