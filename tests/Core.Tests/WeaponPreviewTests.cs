@@ -3084,4 +3084,47 @@ public class WeaponPreviewTests
         Assert.Equal((H, TraitChargeId), (paid.User, paid.AbilityId));
         Assert.DoesNotContain(Strike((ulong)hit, OnHitPolicy.Never), e => e is AbilityCostPaid);
     }
+
+    // M1-16e-3 Task 8 (16d-2 lead's call 27, the stated gap, for Keep Back): the OA rules with the charge fixtures, since
+    // OaBase holds no charge item. H holds the Keep Back pike: box 3 for the Receive is the same under always and never;
+    // resolution is not: on a hit, always pushes F 1 and spends the pike's pool.
+    private static readonly RulesContext OaCharge = ChargeFixtures.RulesWith(OaAbilities, AcEffects);
+
+    [Fact]
+    public void A_reaction_preview_ignores_Keep_Back()
+    {
+        var from = new GridPos(4, 1);
+        GameState Make(ulong seed, OnHitPolicy policy, int? ac = null)
+        {
+            var hero = Hero(1, 1, 1, 1) with { OffTurnOnHit = policy };
+            var s = Arm(OaCharge, GameState.Create(Field, [hero, ToughFoe(2, from.X, from.Y)], seed), H, ChargeFixtures.KeepBackPike);
+            s = ac is { } value ? WithAc(s, M, value) : s;
+            return Engine.Step(OaCharge, InFight(s, M, H), new MoveCommand(M, Direction.W)).Next;
+        }
+
+        Assert.False(Weapons.IsStrained(OaCharge, Make(7, OnHitPolicy.Always), H, OaCharge.FindItem(ChargeFixtures.KeepBackPike)!));
+
+        static string Verbs(WeaponAttackPreview a) => string.Join(
+            "; ", a.Verbs.Select(v => $"{v.Verb} {v.Second} {v.Chance} [{string.Join(",", v.Parts)}] {v.ExpectedDamage} {v.Landing} {v.Setup}"));
+        TargetPreview Of(GameState s) => Assert.Single(AbilityUse.PreviewReaction(OaCharge, s, H, M, AttackRole.Receive, from).Targets);
+
+        var always = Of(Make(7, OnHitPolicy.Always));
+        var never = Of(Make(7, OnHitPolicy.Never));
+        Assert.Equal(never.Chance, always.Chance);
+        Assert.Equal(never.Parts.ToArray(), always.Parts.ToArray());
+        Assert.Equal(never.ExpectedDamage, always.ExpectedDamage);
+        Assert.Equal(Verbs(never.Attack!), Verbs(always.Attack!));
+        Assert.Equal(never.Attack!.Warnings.ToArray(), always.Attack!.Warnings.ToArray());
+
+        ImmutableArray<GameEvent> Strike(ulong seed, OnHitPolicy policy) =>
+            Resolution.Receive(OaCharge, Make(seed, policy, ac: 1), H, M).Events;
+        int hit = Enumerable.Range(1, 1999)
+            .FirstOrDefault(seed => Strike((ulong)seed, OnHitPolicy.Never).OfType<AttackRolled>().Single().Result.Hit);
+        Assert.NotEqual(0, hit);
+
+        var pushed = Assert.Single(Strike((ulong)hit, OnHitPolicy.Always).OfType<ForcedMoved>());
+        Assert.Equal((H, M, 1), (pushed.Causer, pushed.Moved, pushed.Squares));
+        Assert.Single(Strike((ulong)hit, OnHitPolicy.Always).OfType<ItemChargeSpent>());
+        Assert.DoesNotContain(Strike((ulong)hit, OnHitPolicy.Never), e => e is ForcedMoved or ItemChargeSpent);
+    }
 }
