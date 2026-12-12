@@ -1536,6 +1536,41 @@ internal static class WeaponAttack
     }
 
     /// <summary>
+    /// Whether the <c>onHit</c> <paramref name="charge"/> would predictably do nothing on <paramref name="ability"/>'s hit
+    /// on <paramref name="target"/> (M1-16e-3 lead's call 11; 16d-2 call 14's pattern): it has no effects and no resolve,
+    /// and none of its forced parts contributes (<see cref="ForcedMovement.Contributes"/>) to the step-10 plan of
+    /// <see cref="StepTenOf"/> with it, planned on <paramref name="s"/> (the step-7 state; steps 8-9 move nobody, so only a
+    /// kill makes the prediction wrong, and a kill stays paid). No plan counts as void. Such a charge is not offered.
+    /// Pure; draws nothing.
+    /// </summary>
+    internal static bool ChargeVoid(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan,
+        AbilityDefinition charge)
+    {
+        ArgumentNullException.ThrowIfNull(charge);
+        if (!charge.Effects.IsDefaultOrEmpty || charge.Resolve is not null)
+        {
+            return false;
+        }
+
+        var stepTen = StepTenOf(rules, s, user, target, ability, plan, charge);
+        if (Resolution.ForcedPlanOf(rules, s, user, stepTen.Parts, target) is not { } forced)
+        {
+            return true;
+        }
+
+        foreach (int i in stepTen.ChargeParts)
+        {
+            if (ForcedMovement.Contributes(forced, stepTen.Parts, i))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Cleave's second target (M1-16c-2 Task 10; W 7.6 :964-967; owner answer 3; lead's call 7): the first unit, walking
     /// <see cref="Areas.BurstSquares"/>(1, <paramref name="anchor"/>) less the anchor in row-major order, that is not
     /// <paramref name="primary"/>, is of another faction than <paramref name="user"/>, does not hold <c>cond.hidden</c>,

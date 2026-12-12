@@ -272,16 +272,18 @@ internal static class Resolution
     /// <see cref="Continue"/> builds it. Taking pays the candidate (<see cref="Pay"/>: no budget bits, then its pool spend)
     /// and raises <see cref="AbilityCostPaid"/> with the default charge and no second <see cref="AbilityUsed"/>; for an
     /// opener before round 1, a <see cref="RefillTag.Turn"/> pool spend is merged into
-    /// <see cref="OpenerCharge.TurnPools"/> (sorted by pool id, counts summed). The hit then lands
+    /// <see cref="OpenerCharge.TurnPools"/> (sorted by pool id, counts summed); a candidate the frame's weapon grants
+    /// (M1-16e-3) is paid by the item too (<see cref="PayCharge"/>, <see cref="ItemChargeSpent"/>). The hit then lands
     /// (<see cref="LandWeapon"/>) with the candidate's effects after the weapon's own (step 11). Declining asks about
-    /// the next payable <c>onHit</c> ability the user holds after the candidate in ordinal order (a new decision and frame,
+    /// the next offered <c>onHit</c> ability after the candidate in the walk (<see cref="NextOnHit"/>; a new decision and frame,
     /// <see cref="DecisionRequested"/> last), or else lands the hit with nothing more: at most one is taken per hit (plan
     /// call 18). Nothing is drawn before the landing. Then the remaining targets and <see cref="AbilityResolved"/> follow
     /// as in <see cref="Use"/>. The caller raises <see cref="DecisionResolved"/> first.
     /// <para>
     /// The rules-dependent part of the frame is checked here, and a mismatch throws <see cref="InvalidOperationException"/>:
-    /// the ability is a weapon attack with an attack mode, the candidate's cost is <c>onHit</c>, and the plan uses the
-    /// frame's weapon instance, roll mode and roll ability.
+    /// the ability is a weapon attack with an attack mode, the candidate's cost is <c>onHit</c>, the plan uses the
+    /// frame's weapon instance, roll mode and roll ability, and the user holds the candidate or the frame's weapon grants
+    /// it on this plan (<see cref="ItemPools.Grants"/>; M1-16e-3 lead's call 20).
     /// </para>
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) ContinueOnHit(RulesContext rules, GameState s, bool take)
@@ -319,17 +321,24 @@ internal static class Resolution
         var use = new InFlight(
             frame.User, ability, frame.Target, frame.Locked, 0, frame.Harmful, frame.Mode, frame.AttackAbility, frame.DeclineVerb);
         s = s with { Pending = null, Resolution = null };
-        var plan = Replan(rules, s, use, target, frame, DeclaredRole(use));
+        var role = DeclaredRole(use);
+        var plan = Replan(rules, s, use, target, frame, role);
+        var user = s.FindUnit(frame.User)!;
+        if (!user.Abilities.Contains(frame.Candidate, StringComparer.Ordinal)
+            && !ItemPools.Grants(rules, s, frame.Weapon, plan, role).Contains(frame.Candidate, StringComparer.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"The asked candidate \"{frame.Candidate}\" is neither held by unit {frame.User.Value} nor granted by its weapon [{frame.Weapon}].");
+        }
 
         var extra = default(ImmutableArray<AbilityEffect>);
         if (take)
         {
-            var (_, pools, paid) = Pay(rules, s, frame.User, onHit);
-            events.Add(new AbilityCostPaid(frame.User, onHit.Id, default, pools));
-            s = ChargeOpener(rules, paid, frame.User, pools);
+            (s, var pools) = PayCharge(rules, s, frame.User, onHit, GrantorOf(rules, s, frame.User, onHit.Id, plan, role), events);
+            s = ChargeOpener(rules, s, frame.User, pools);
             extra = onHit.Effects;
         }
-        else if (NextOnHit(rules, s, frame.User, frame.Candidate) is { } next)
+        else if (NextOnHit(rules, s, frame.User, target, ability, plan, role, frame.Candidate) is { } next)
         {
             s = Suspend(s, frame with { Candidate = next }, events, DecisionKind.OnHit, frame.User);
             return (events.ToImmutable(), s);
@@ -387,12 +396,17 @@ internal static class Resolution
 
     /// <summary>
     /// The step-7 gate (M1-16b-2 Task 17; ruling 4; plan calls 18 and 19, the owner's 2026-12-09 answers): the first
-    /// ability <paramref name="user"/> holds after <paramref name="after"/> (from the start when null) in ordinal order
-    /// whose cost is <c>onHit</c> and that it can pay (<see cref="AbilityUse.Payable"/>), when the user is a party unit
+    /// ability after <paramref name="after"/> (from the start when null) in the walk (<see cref="Walk"/>: the abilities
+    /// <paramref name="user"/> holds and those the attack's source instance grants, M1-16e-3 lead's call 8) whose cost is
+    /// <c>onHit</c>, that it can pay (<see cref="AbilityUse.Payable"/>, from the item's pool for a grant:
+    /// <see cref="GrantorOf"/>) and that is not predictably void on <paramref name="attack"/>'s hit on
+    /// <paramref name="target"/> (<see cref="WeaponAttack.ChargeVoid"/>, lead's call 11), when the user is a party unit
     /// in a fight that has not ended, on its own turn or as the opener before round 1; null otherwise. A foe is never
     /// asked (until M1-23), and off its own turn the policy reader <see cref="OffTurnCharge"/> takes over (M1-16d-2).
     /// </summary>
-    private static string? NextOnHit(RulesContext rules, GameState s, UnitId user, string? after)
+    private static string? NextOnHit(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition attack, AttackPlan plan, AttackRole role,
+        string? after)
     {
         if (s.Ended is not null || s.Combat is null || s.FindUnit(user) is not { Faction: Faction.Party } holder)
         {
@@ -404,20 +418,83 @@ internal static class Resolution
             return null;
         }
 
-        foreach (var id in holder.Abilities)
+        foreach (var id in Walk(rules, s, holder, plan, role))
         {
             if (after is not null && string.CompareOrdinal(id, after) <= 0)
             {
                 continue;
             }
 
-            if (rules.FindAbility(id) is { Cost.Kind: CostKind.OnHit } ability && AbilityUse.Payable(rules, s, user, ability) == CommandError.None)
+            if (rules.FindAbility(id) is { Cost.Kind: CostKind.OnHit } ability
+                && AbilityUse.Payable(rules, s, user, ability, GrantorOf(rules, s, user, id, plan, role)) == CommandError.None
+                && !WeaponAttack.ChargeVoid(rules, s, user, target, attack, plan, ability))
             {
                 return id;
             }
         }
 
         return null;
+    }
+
+    // M1-16e-3 lead's call 8: the step-7 walk, one ordinal, distinct union of the abilities `holder` holds and those the
+    // attack's source instance grants (ItemPools.Grants), so the `after` cursor and a saved candidate keep working.
+    private static ImmutableArray<string> Walk(RulesContext rules, GameState s, Unit holder, AttackPlan plan, AttackRole role)
+    {
+        var grants = ItemPools.Grants(rules, s, plan.Source.Instance, plan, role);
+        if (grants.IsEmpty)
+        {
+            return holder.Abilities;
+        }
+
+        var walk = holder.Abilities.ToBuilder();
+        foreach (var id in grants)
+        {
+            ItemPools.InsertOrdinal(walk, id);
+        }
+
+        return walk.ToImmutable();
+    }
+
+    // M1-16e-3 lead's calls 7 and 8: the instance that pays the walked charge `id`: none when `user` holds it (the unit pays,
+    // from its own pool), else the attack's source instance, whose grant it is.
+    private static int? GrantorOf(RulesContext rules, GameState s, UnitId user, string id, AttackPlan plan, AttackRole role)
+    {
+        if (s.FindUnit(user)!.Abilities.Contains(id, StringComparer.Ordinal))
+        {
+            return null;
+        }
+
+        return ItemPools.Grants(rules, s, plan.Source.Instance, plan, role).Contains(id, StringComparer.Ordinal)
+            ? plan.Source.Instance
+            : throw new InvalidOperationException($"Unit {user.Value} neither holds \"{id}\" nor is granted it by its weapon.");
+    }
+
+    // M1-16e-3 lead's call 6: a taken onHit charge is paid: Pay (no budget bits, then the unit's pool spend), then
+    // AbilityCostPaid with the default charge, then, for a grant, the item's spend (ItemPools.Spend, after the emission
+    // check ItemPools.CheckSpend) and its ItemChargeSpent. Returns the state and Pay's unit pool spends.
+    private static (GameState Next, ImmutableArray<PoolSpend> Pools) PayCharge(
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition charge, int? grantor,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        var (_, pools, paid) = Pay(rules, s, user, charge);
+        events.Add(new AbilityCostPaid(user, charge.Id, default, pools));
+        if (grantor is not { } instance)
+        {
+            return (paid, pools);
+        }
+
+        var item = Inventory.Find(paid, instance)
+            ?? throw new InvalidOperationException($"The granting item [{instance}] of \"{charge.Id}\" is not in the state.");
+        var property = ItemPools.GrantingProperty(rules, item, charge.Id)
+            ?? throw new InvalidOperationException($"Item [{instance}] ({item.Record}) has no property granting \"{charge.Id}\".");
+        if (ItemPools.CheckSpend(rules, paid, item, property) != CommandError.None)
+        {
+            throw new InvalidOperationException($"Item [{instance}] has no use of '{property}' left to pay \"{charge.Id}\".");
+        }
+
+        var (next, spent) = ItemPools.Spend(paid, user, instance, property);
+        events.Add(spent);
+        return (next, pools);
     }
 
     /// <summary>
@@ -427,9 +504,12 @@ internal static class Resolution
     /// order whose cost is <c>onHit</c> and that it can pay (<see cref="AbilityUse.Payable"/>); on a reaction attack
     /// (<see cref="WeaponAttack.IsReaction"/>) one that applies a condition (<see cref="AppliesCondition"/>) is skipped
     /// whole (VG 6.4 rule 5). Null otherwise. Pure: it draws nothing. A foe never pays (lead's call 16, until M1-23), and
-    /// the own turn is <see cref="NextOnHit"/>'s ask.
+    /// the own turn is <see cref="NextOnHit"/>'s ask. M1-16e-3 (lead's calls 8 and 11): the walk is <see cref="Walk"/>, the
+    /// held and granted abilities in one ordinal union; a grant is paid from the item (the returned grantor,
+    /// <see cref="GrantorOf"/>), and a predictably void charge (<see cref="WeaponAttack.ChargeVoid"/>) is skipped.
     /// </summary>
-    private static AbilityDefinition? OffTurnCharge(RulesContext rules, GameState s, UnitId user, AttackRole role)
+    private static (AbilityDefinition Charge, int? Grantor)? OffTurnCharge(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition attack, AttackPlan plan, AttackRole role)
     {
         if (s.Ended is not null || s.Combat is null
             || s.FindUnit(user) is not { Faction: Faction.Party, OffTurnOnHit: OnHitPolicy.Always } holder)
@@ -443,7 +523,7 @@ internal static class Resolution
         }
 
         bool reaction = WeaponAttack.IsReaction(role);
-        foreach (var id in holder.Abilities)
+        foreach (var id in Walk(rules, s, holder, plan, role))
         {
             if (rules.FindAbility(id) is not { Cost.Kind: CostKind.OnHit } ability)
             {
@@ -455,9 +535,11 @@ internal static class Resolution
                 continue;
             }
 
-            if (AbilityUse.Payable(rules, s, user, ability) == CommandError.None)
+            var grantor = GrantorOf(rules, s, user, id, plan, role);
+            if (AbilityUse.Payable(rules, s, user, ability, grantor) == CommandError.None
+                && !WeaponAttack.ChargeVoid(rules, s, user, target, attack, plan, ability))
             {
-                return ability;
+                return (ability, grantor);
             }
         }
 
@@ -1152,7 +1234,8 @@ internal static class Resolution
             return s;
         }
 
-        if (NextOnHit(rules, s, use.User, after: null) is { } candidate)
+        var role = DeclaredRole(use);
+        if (NextOnHit(rules, s, use.User, target, use.Ability, plan, role, after: null) is { } candidate)
         {
             var frame = new AbilityFrame(
                 use.User, use.Ability.Id, use.Target, use.Locked, index, null, setup, roll, candidate, null, [],
@@ -1161,12 +1244,11 @@ internal static class Resolution
             return Suspend(s, frame, events, DecisionKind.OnHit, use.User);
         }
 
-        if (OffTurnCharge(rules, s, use.User, DeclaredRole(use)) is { } charge)
+        if (OffTurnCharge(rules, s, use.User, target, use.Ability, plan, role) is var (charge, grantor))
         {
             // M1-16d-2 lead's call 13: no ChargeOpener (off the own turn there is no opener) and no Suspend.
-            var (_, pools, paid) = Pay(rules, s, use.User, charge);
-            events.Add(new AbilityCostPaid(use.User, charge.Id, default, pools));
-            return LandWeapon(rules, paid, use, target, plan, result, events, charge.Effects);
+            (s, _) = PayCharge(rules, s, use.User, charge, grantor, events);
+            return LandWeapon(rules, s, use, target, plan, result, events, charge.Effects);
         }
 
         return LandWeapon(rules, s, use, target, plan, result, events);

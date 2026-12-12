@@ -66,6 +66,10 @@ public class WeaponPreviewTests
     /// line on a standing, unmarked, not Prone F and a miss by 1 or 2 that is no natural 1 and that no Parry caused. So
     /// one seed, an in-fight case whose miss floors (the save fails: Applied), keeps a resolved Floorer among the cases;
     /// it comes after every existing row. Its seed is 622 (fixed seed 18622), outside 100-107, 200-207 and 300-307.
+    /// Thunderous's step-7 ask (M1-16e-3 Task 6b; Critic S2) needs an in-fight, own-turn Thudding Greatclub melee hit, and
+    /// none of its melee seeds 0-7 hits in a fight, so one seed, an in-fight melee hit that asks (the harness declines it),
+    /// keeps the decline path among the cases; it comes after every existing row. Its seed is 108, the first such seed
+    /// from 108, outside 100-107, 200-207 and 300-307; its fixed seed is the greatclub's Throw seed 8, which is no row.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -86,6 +90,7 @@ public class WeaponPreviewTests
         ("item.weapon.gatebreaker", AttackMode.Melee, 14),
         ("item.weapon.wolfcleaver", AttackMode.Melee, 170),
         ("item.weapon.bonebreaker_mace", AttackMode.Melee, 622),
+        ("item.weapon.thudding_greatclub", AttackMode.Melee, 108),
     ];
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
@@ -469,6 +474,28 @@ public class WeaponPreviewTests
         Assert.Equal(shipped.Order(StringComparer.Ordinal), weapons.ToArray());
         Assert.Equal(15, Mundane.Length);
         Assert.Equal(12, Notables.Length);
+    }
+
+    [Fact]
+    public void Only_greatclub_cases_suspend_on_OnHit()
+    {
+        // M1-16e-3 Task 6b (Critic S2): no generated hero holds an onHit ability, and the Thudding Greatclub's Thunderous is
+        // the only grant among the Items, so only its own-turn hits ask at step 7, and the harness (Case.Resolve) declines
+        // them. At least one does (the seed-108 VerbRows row), so the decline path is exercised.
+        const string ThuddingGreatclub = "item.weapon.thudding_greatclub";
+        int asked = 0;
+        foreach (var (item, mode, seed) in Rows())
+        {
+            var c = Generate(item, mode, seed);
+            var r = Engine.Apply(c.S, c.Command, c.Rules);
+            if (r.Ok && r.State.Pending is { Kind: DecisionKind.OnHit })
+            {
+                Assert.Equal(ThuddingGreatclub, item);
+                asked++;
+            }
+        }
+
+        Assert.True(asked >= 1, "No Thudding Greatclub case asks at step 7.");
     }
 
     [Theory]

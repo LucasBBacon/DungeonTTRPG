@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;
@@ -107,6 +108,93 @@ internal static class ItemPools
     {
         var spent = new ItemChargeSpent(unit, item, propertyId);
         return (InventoryFold.Apply(s, spent), spent);
+    }
+
+    /// <summary>
+    /// The abilities the attack's source <paramref name="instance"/> grants on this attack (lead's call 12), ordinal and
+    /// distinct: each <see cref="PropertyDefinition.Grants"/> of the instance's property records whose pool has
+    /// <see cref="Current"/> at least 1, when every gate holds. The source is that item used as a weapon (kind
+    /// <see cref="AttackKind.Melee"/>, <see cref="AttackKind.Reach"/>, <see cref="AttackKind.Throw"/> or
+    /// <see cref="AttackKind.Launcher"/>, no monster profile: an improvised blow, the haft included, takes no charge). A
+    /// <see cref="PropertyTable.Verb"/> property grants only while the plan's verb is its verb (W 10.2: untrained,
+    /// Strained and Improvised turn it off). A <see cref="PropertyGrant.ReactionOnly"/> grant needs a reaction
+    /// <paramref name="role"/> (<see cref="WeaponAttack.IsReaction"/>). Nothing on <see cref="AttackRole.Cleave"/> (M1-16d-2
+    /// lead's call 26). Empty for no instance, or one not in the state. The party-only rule is the walk's. Pure.
+    /// </summary>
+    public static ImmutableArray<string> Grants(RulesContext rules, GameState s, int? instance, AttackPlan plan, AttackRole role)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(plan);
+        if (role == AttackRole.Cleave || instance is not { } id || Inventory.Find(s, id) is not { } item
+            || rules.FindItem(item.Record) is not { } record || plan.Source.Profile is not null
+            || plan.Source.Kind is not (AttackKind.Melee or AttackKind.Reach or AttackKind.Throw or AttackKind.Launcher))
+        {
+            return [];
+        }
+
+        var granted = ImmutableArray.CreateBuilder<string>();
+        foreach (var property in Properties.Of(rules, record))
+        {
+            if (property.Grants is not { } grant
+                || (property.Table == PropertyTable.Verb && !string.Equals(plan.Verb?.Id, property.Verb, StringComparison.Ordinal))
+                || (grant.ReactionOnly && !WeaponAttack.IsReaction(role))
+                || Current(rules, s, item, property.Id) is not >= 1)
+            {
+                continue;
+            }
+
+            InsertOrdinal(granted, grant.Ability);
+        }
+
+        return granted.ToImmutable();
+    }
+
+    /// <summary>
+    /// The property of <paramref name="item"/>'s record that grants <paramref name="abilityId"/>: the ordinal-first property
+    /// id whose <see cref="PropertyDefinition.Grants"/> names it; null when none does (or the record is unknown). The pool a
+    /// granted charge spends (lead's call 2: the pool key is the property id).
+    /// </summary>
+    public static string? GrantingProperty(RulesContext rules, ItemInstance item, string abilityId)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(abilityId);
+        if (rules.FindItem(item.Record) is not { } record)
+        {
+            return null;
+        }
+
+        string? first = null;
+        foreach (var property in Properties.Of(rules, record))
+        {
+            if (property.Grants is { } grant && string.Equals(grant.Ability, abilityId, StringComparison.Ordinal)
+                && (first is null || string.CompareOrdinal(property.Id, first) < 0))
+            {
+                first = property.Id;
+            }
+        }
+
+        return first;
+    }
+
+    /// <summary>
+    /// <paramref name="ids"/> with <paramref name="id"/> in ordinal place, once (the walk's distinct ordinal union, lead's
+    /// call 8). <paramref name="ids"/> must already be ordinal and distinct.
+    /// </summary>
+    internal static void InsertOrdinal(ImmutableArray<string>.Builder ids, string id)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        int at = 0;
+        while (at < ids.Count && string.CompareOrdinal(ids[at], id) < 0)
+        {
+            at++;
+        }
+
+        if (at == ids.Count || !string.Equals(ids[at], id, StringComparison.Ordinal))
+        {
+            ids.Insert(at, id);
+        }
     }
 
     /// <summary>
