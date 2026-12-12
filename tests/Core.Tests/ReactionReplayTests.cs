@@ -10,6 +10,10 @@ using static Dungeon.Core.Tests.WeaponFixtures;
 
 namespace Dungeon.Core.Tests;
 
+// The class shares its name with its namespace, so name it explicitly inside this namespace.
+using ConditionInsert = Dungeon.Core.Conditions.ConditionInsert;
+using Conditions = Dungeon.Core.Conditions.Conditions;
+
 /// <summary>
 /// M1-16d-1 Task 12 (W 21.2 :2232-2235; Review Focus 8; lead's call 15, Critic 11): reaction scripts replay identically.
 /// Each row plays a script live, then checks three replays against it: <see cref="Replay.Run(GameState, IEnumerable{Command}, RulesContext)"/>
@@ -20,6 +24,10 @@ namespace Dungeon.Core.Tests;
 /// <c>ContestReplayTests.A_contest_sequence_continues_identically_after_a_save_and_load</c>.
 /// All five rows are "pin: passes at HEAD" (Tasks 4-11 built the behaviour); each asserts in its live run that the
 /// behaviour it replays happened, and the report's mutation checks show the replay asserts can fail.
+/// M1-16d-2 Task 10 (lead's calls 22 and 25; W 21.2 :2237-2240) adds the Receive rows: hit, miss, kill, ask me taken and
+/// declined (the split at 1 saves the Enter frame), the off-turn always charge, the reaction shared across rounds, the
+/// policies across two fights, and Exploit on a Receive with the finesse pike (the harness takes those rules). Each is
+/// "pin: passes at HEAD" (Tasks 1-9 built the behaviour) and asserts in its live run that its Receive happened.
 /// </summary>
 public class ReactionReplayTests
 {
@@ -32,8 +40,9 @@ public class ReactionReplayTests
     private const string Parry = "verb.parry";
     private const string Oa = AbilityFixtures.OpportunityAttack;
 
-    // The OA test rules (Global Constraints): the fixture leaveZone record; the repository's items and verbs.
-    private static readonly RulesContext R = RulesWith([AbilityFixtures.Opportunity()]);
+    // The OA test rules (Global Constraints): the fixture leaveZone record; the repository's items and verbs; and (M1-16d-2
+    // lead's call 22) the trait-kind onHit charge TraitCharge, which only the Receive rows' heroes hold.
+    private static readonly RulesContext R = RulesWith([AbilityFixtures.Opportunity(), TraitCharge]);
 
     private static readonly GridMap Open = GridMap.Parse(
         "..........",
@@ -62,8 +71,9 @@ public class ReactionReplayTests
     private sealed record Played(GameState Initial, ImmutableArray<Command?> Commands, ImmutableArray<ImmutableArray<GameEvent>> Events, GameState Final);
 
     // Plays `script` from `initial`; null when a command is refused (a seed search moves on).
-    private static Played? TryPlay(GameState initial, Entry[] script)
+    private static Played? TryPlay(GameState initial, Entry[] script, RulesContext? rules = null)
     {
+        rules ??= R;
         var s = initial;
         var commands = ImmutableArray.CreateBuilder<Command?>();
         var events = ImmutableArray.CreateBuilder<ImmutableArray<GameEvent>>();
@@ -72,7 +82,7 @@ public class ReactionReplayTests
             if (entry.Command is { } make)
             {
                 var command = make(s);
-                var r = Engine.Apply(s, command, R);
+                var r = Engine.Apply(s, command, rules);
                 if (!r.Ok)
                 {
                     return null;
@@ -94,23 +104,25 @@ public class ReactionReplayTests
         return new Played(initial, commands.ToImmutable(), events.ToImmutable(), s);
     }
 
-    private static Played Play(GameState initial, Entry[] script)
+    private static Played Play(GameState initial, Entry[] script, RulesContext? rules = null)
     {
-        var played = TryPlay(initial, script);
+        var played = TryPlay(initial, script, rules);
         Assert.NotNull(played);
         return played;
     }
 
     // Applies the played entries [from, to) to `s` again: the recorded commands through Engine.Apply (each asserted
     // accepted), the fixtures re-run.
-    private static (List<GameEvent> Events, GameState Final) Apply(Played played, Entry[] script, GameState s, int from, int to)
+    private static (List<GameEvent> Events, GameState Final) Apply(
+        Played played, Entry[] script, GameState s, int from, int to, RulesContext? rules = null)
     {
+        rules ??= R;
         var events = new List<GameEvent>();
         for (int i = from; i < to; i++)
         {
             if (played.Commands[i] is { } command)
             {
-                var r = Engine.Apply(s, command, R);
+                var r = Engine.Apply(s, command, rules);
                 Assert.True(r.Ok, $"entry {i}: {r.Error}");
                 events.AddRange(r.Events);
                 s = r.State;
@@ -135,8 +147,9 @@ public class ReactionReplayTests
     private static List<string> Canonical(IEnumerable<GameEvent> events) => [.. events.Select(Canon)];
 
     // The three replays of `played` (see the class summary).
-    private static void AssertReplays(Played played, Entry[] script, ulong seed)
+    private static void AssertReplays(Played played, Entry[] script, ulong seed, RulesContext? rules = null)
     {
+        rules ??= R;
         string final = Snapshot.Save(played.Final);
         byte[] digest = StateDigest.Bytes(played.Final);
         var whole = Canonical(played.Events.SelectMany(e => e));
@@ -163,7 +176,7 @@ public class ReactionReplayTests
                 run++;
             }
 
-            replayed = Replay.Run(replayed, loadedLog.Commands.Skip(next).Take(run), R);
+            replayed = Replay.Run(replayed, loadedLog.Commands.Skip(next).Take(run), rules);
             next += run;
             i += run;
         }
@@ -175,12 +188,12 @@ public class ReactionReplayTests
         // 2. At each split index k: entries [0, k), a save and load, then entries [k, n).
         for (int k = 0; k <= script.Length; k++)
         {
-            var (head, mid) = Apply(played, script, played.Initial, 0, k);
+            var (head, mid) = Apply(played, script, played.Initial, 0, k, rules);
             string saved = Snapshot.Save(mid);
             var loaded = Snapshot.Load(saved);
             Assert.Equal(saved, Snapshot.Save(loaded));
             Assert.Equal(StateDigest.Bytes(mid), StateDigest.Bytes(loaded));
-            var (tail, split) = Apply(played, script, loaded, k, script.Length);
+            var (tail, split) = Apply(played, script, loaded, k, script.Length, rules);
 
             Assert.True(whole.SequenceEqual(Canonical(head.Concat(tail))), $"split at {k}: the events differ");
             Assert.True(final == Snapshot.Save(split), $"split at {k}: the save differs");
@@ -189,11 +202,12 @@ public class ReactionReplayTests
     }
 
     // The first seed from 1 whose live run of `script` is accepted and `wanted`, played.
-    private static (ulong Seed, Played Played) Seeded(Func<ulong, GameState> make, Entry[] script, Func<Played, bool> wanted)
+    private static (ulong Seed, Played Played) Seeded(
+        Func<ulong, GameState> make, Entry[] script, Func<Played, bool> wanted, RulesContext? rules = null)
     {
         for (ulong seed = 1; seed < 2000; seed++)
         {
-            if (TryPlay(make(seed), script) is { } played && wanted(played))
+            if (TryPlay(make(seed), script, rules) is { } played && wanted(played))
             {
                 return (seed, played);
             }
@@ -403,5 +417,317 @@ public class ReactionReplayTests
         var control = Play(Make(seed), [.. script.Skip(1)]);
         Assert.Empty(control.Events[6].OfType<ReactionTaken>());
         AssertReplays(played, script, seed);
+    }
+
+    // --- M1-16d-2 Task 10 (lead's calls 22 and 25; W 21.2 :2237-2240): Receive rows. The Receive scene: the hero H (1,
+    // Strength 2: the pike is heavy) at (0,0) with a pike; the tough foe F (2) at (3,0), on its turn. F's step W from
+    // (3,0) to (2,0) enters the pike's reach 2 from outside the zone. Every state comes from engine-legal orthogonal
+    // steps; no row reaches a distance-1 (haft) Receive (the Task 4 ruling). ---
+
+    private const string Pike = "item.weapon.pike";
+    private const string Receive = "verb.receive";
+    private static readonly GridPos Entered = new(2, 0);
+
+    private static GameState ReceiveScene(ulong seed, Func<Unit, Unit>? hero = null, Unit? foe = null)
+    {
+        var h = Hero(1, 0, 0, str: 2);
+        var s = GameState.Create(Open, [hero is null ? h : hero(h), foe ?? ToughFoe(2, 3, 0)], seed);
+        return InFight(Arm(R, s, H, Pike), F, H);
+    }
+
+    // `u` also holding TraitCharge (ordinal), on the off-turn onHit `policy`.
+    private static Unit Charged(Unit u, OnHitPolicy policy = OnHitPolicy.Never) =>
+        u with { Abilities = [.. u.Abilities.Append(TraitChargeId).Order(StringComparer.Ordinal)], OffTurnOnHit = policy };
+
+    // H's Receive in `entry`: its ReactionTaken, then an AttackDeclared with the Receive role and the pike, on F (or `target`).
+    private static bool Received(Played p, int entry, UnitId? target = null) =>
+        Of<ReactionTaken>(p, entry).Contains(new ReactionTaken(H, Receive))
+        && Of<AttackDeclared>(p, entry).SingleOrDefault(d => d.Source == H) is { Role: AttackRole.Receive, Weapon: Pike } d
+        && d.Target == (target ?? F);
+
+    // H's one attack roll in `entry`.
+    private static AttackResult HRoll(Played p, int entry) => Of<AttackRolled>(p, entry).Single(a => a.Attacker == H).Result;
+
+    // The Receive's event order (lead's call 10) in `entry`, unparried: ReactionTaken(H, verb.receive), AttackDeclared
+    // (Role: Receive), AttackRolled.
+    private static void AssertReceiveOrder(Played p, int entry)
+    {
+        var events = p.Events[entry];
+        int taken = events.IndexOf(new ReactionTaken(H, Receive));
+        Assert.True(taken >= 0);
+        Assert.Equal(AttackRole.Receive, Assert.IsType<AttackDeclared>(events[taken + 1]).Role);
+        Assert.Equal(H, Assert.IsType<AttackRolled>(events[taken + 2]).Attacker);
+    }
+
+    // F steps in and is Received; then F ends its turn, H strikes back at reach 2 and ends its turn.
+    private static readonly Entry[] ReceiveScript =
+    [
+        Cmd(new MoveCommand(F, Direction.W)),
+        Cmd(new EndTurnCommand(F)),
+        Cmd(Command(H, F)),
+        Cmd(new EndTurnCommand(H)),
+    ];
+
+    [Fact]
+    public void A_Receive_replays_identically()
+    {
+        // Pin: passes at HEAD (Tasks 4-9 built the Receive). A plain hit.
+        var (seed, played) = Seeded(x => ReceiveScene(x), ReceiveScript, p => Received(p, 0) && HRoll(p, 0) is { Hit: true, Crit: false });
+
+        AssertReceiveOrder(played, 0);
+        Assert.Contains(played.Events[0], e => e is DamageRolled);
+        Assert.Equal(Entered, Apply(played, ReceiveScript, played.Initial, 0, 1).Final.FindUnit(F)!.Pos);
+        Assert.True(Apply(played, ReceiveScript, played.Initial, 0, 1).Final.FindUnit(H)!.Budget.ReactionUsed);
+        AssertReplays(played, ReceiveScript, seed);
+    }
+
+    [Fact]
+    public void A_missed_Receive_replays_identically()
+    {
+        // Pin: passes at HEAD. A miss: the reaction is spent, no damage is rolled.
+        var (seed, played) = Seeded(x => ReceiveScene(x), ReceiveScript, p => Received(p, 0) && !HRoll(p, 0).Hit);
+
+        Assert.DoesNotContain(played.Events[0], e => e is DamageRolled);
+        Assert.True(Apply(played, ReceiveScript, played.Initial, 0, 1).Final.FindUnit(H)!.Budget.ReactionUsed);
+        AssertReplays(played, ReceiveScript, seed);
+    }
+
+    // No parried-Receive row (brief's A_parried_Receive_replays_identically): a Parry needs a weapon in the mover's active
+    // set, and only a party unit may hold a weapon-set item (GameState's item validation; Snapshot.Load refuses the state),
+    // while a Receive's mover must be hostile to its party reactor. So no saveable M1 state has a Receive the mover
+    // parries; ReceiveTests and WeaponPreviewTests pin the parried Receive on unsaved fixture states.
+
+    // The ask-me script: F's step suspends after it (an Enter frame); H answers.
+    private static Entry[] AskScript(bool take) =>
+    [
+        Cmd(new MoveCommand(F, Direction.W)),
+        Answer(take),
+        Cmd(new EndTurnCommand(F)),
+        Cmd(Command(H, F)),
+        Cmd(new EndTurnCommand(H)),
+    ];
+
+    // The split at k = 1 saves the Enter frame, F on the square it entered, and no d20 drawn in entry 0.
+    private static void AssertEnterFrame(Played played, Entry[] script)
+    {
+        Assert.Empty(played.Events[0].OfType<AttackRolled>());
+        Assert.Single(played.Events[0].OfType<DecisionRequested>());
+        var mid = Apply(played, script, played.Initial, 0, 1).Final;
+        string saved = Snapshot.Save(mid);
+        Assert.Contains("\"phase\":\"Enter\"", saved);
+        var frame = Snapshot.Load(saved).Moving!;
+        Assert.Equal((F, Direction.W, H, Receive, MovePhase.Enter), (frame.Mover, frame.Dir, frame.Reactor, frame.Candidate, frame.Phase));
+        Assert.Equal(Entered, mid.FindUnit(F)!.Pos);
+    }
+
+    [Fact]
+    public void An_ask_me_Receive_replays_identically()
+    {
+        // Pin: passes at HEAD (Task 7). H's Receive is on ask me; it takes the Receive and hits.
+        var script = AskScript(take: true);
+        var (seed, played) = Seeded(
+            x => ReceiveScene(x, h => Set(h, (Receive, ReactionMode.AskMe))),
+            script,
+            p => Of<DecisionRequested>(p, 0).Any() && Received(p, 1) && HRoll(p, 1).Hit);
+
+        AssertEnterFrame(played, script);
+        Assert.Equal(new ReactionTaken(H, Receive), Assert.Single(Of<ReactionTaken>(played, 1)));
+        AssertReplays(played, script, seed);
+    }
+
+    [Fact]
+    public void A_declined_ask_me_Receive_replays_identically()
+    {
+        // Pin: passes at HEAD (Task 7). H declines: no attack, the reaction is kept; H strikes on its own turn instead.
+        var script = AskScript(take: false);
+        var (seed, played) = Seeded(
+            x => ReceiveScene(x, h => Set(h, (Receive, ReactionMode.AskMe))),
+            script,
+            p => Of<DecisionRequested>(p, 0).Any() && Of<AttackDeclared>(p, 3).Any());
+
+        AssertEnterFrame(played, script);
+        Assert.Empty(Of<ReactionTaken>(played, 1));
+        Assert.Empty(Of<AttackDeclared>(played, 1));
+        Assert.False(Apply(played, script, played.Initial, 0, 2).Final.FindUnit(H)!.Budget.ReactionUsed);
+        AssertReplays(played, script, seed);
+    }
+
+    [Fact]
+    public void A_Receive_kill_replays_identically()
+    {
+        // Pin: passes at HEAD. A 1-HP foe dies to the Receive after its step, which ends the fight; H then walks off.
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new MoveCommand(H, Direction.S)),
+        ];
+
+        var (seed, played) = Seeded(
+            x => ReceiveScene(x, foe: Foe(2, 3, 0) with { Hp = 1 }),
+            script,
+            p => Received(p, 0) && Of<UnitDied>(p, 0).Any());
+
+        Assert.Equal(new UnitDied(F, Entered), Assert.Single(Of<UnitDied>(played, 0)));
+        Assert.Single(Of<CombatEnded>(played, 0));
+        Assert.Null(played.Final.Combat);
+        AssertReplays(played, script, seed);
+    }
+
+    [Fact]
+    public void An_off_turn_charge_on_a_Receive_replays_identically()
+    {
+        // Pin: passes at HEAD (Task 3). H holds TraitCharge; the policy command sets its off-turn onHit to always, so the
+        // Receive hit pays the charge inline (after its AttackRolled). The positive control: the same seed without the
+        // command Receives and pays nothing.
+        // H makes no own-turn attack: its own-turn hit would ask the onHit choice (W 7.5 step 7), which is not this row's.
+        Entry[] script =
+        [
+            Cmd(new SetOnHitPolicyCommand(H, OnHitPolicy.Always)),
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+
+        var (seed, played) = Seeded(
+            x => ReceiveScene(x, h => Charged(h)),
+            script,
+            p => Received(p, 1) && HRoll(p, 1) is { Hit: true, Crit: false });
+
+        var events = played.Events[1];
+        var paid = Assert.Single(events.OfType<AbilityCostPaid>());
+        Assert.Equal((H, TraitChargeId), (paid.User, paid.AbilityId));
+        Assert.True(events.IndexOf(events.OfType<AttackRolled>().Single()) < events.IndexOf(paid));
+        Assert.Contains("\"setOnHitPolicy\"", new CommandLog(seed, [.. played.Commands.OfType<Command>()]).Save());
+        var control = Play(ReceiveScene(seed, h => Charged(h)), [.. script.Skip(1)]);
+        Assert.True(Received(control, 0));
+        Assert.Empty(control.Events[0].OfType<AbilityCostPaid>());
+        AssertReplays(played, script, seed);
+    }
+
+    [Fact]
+    public void A_shared_reaction_replays_across_rounds()
+    {
+        // Pin: passes at HEAD (W 8: Receive and the OA share the round's one reaction). Round 1: F enters and is
+        // Received; F leaves with no OA (the reaction is spent); F enters again, no Receive. H's reaction resets at its
+        // turn start. Round 2: F leaves and the pike OA fires at reach 2.
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new MoveCommand(F, Direction.E)),
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(new EndTurnCommand(H)),
+            Cmd(new MoveCommand(F, Direction.E)),
+        ];
+
+        var (seed, played) = Seeded(
+            x => ReceiveScene(x, Reacting),
+            script,
+            p => Received(p, 0) && Of<AttackDeclared>(p, 5).Any(d => d.Source == H));
+
+        Assert.DoesNotContain(Of<AttackDeclared>(played, 1), d => d.Source == H);
+        Assert.DoesNotContain(Of<AttackDeclared>(played, 2), d => d.Source == H);
+        Assert.Empty(Of<ReactionTaken>(played, 1));
+        Assert.Empty(Of<ReactionTaken>(played, 2));
+        var oa = Of<AttackDeclared>(played, 5).Single(d => d.Source == H);
+        Assert.Equal((AttackRole.Opportunity, Pike, F), (oa.Role, oa.Weapon, oa.Target));
+        Assert.Equal(new GridPos(3, 0), played.Final.FindUnit(F)!.Pos);
+        AssertReplays(played, script, seed);
+    }
+
+    // Fight 2 of the Receive rows: a tough foe F2 (3) at (3,0), outside H's reach, then ItemFixtures.Fight on its turn.
+    // (SecondFight's foe stands at (0,1), inside the zone, so it could not enter the reach from outside.)
+    private static (ImmutableArray<GameEvent>, GameState) SecondReceiveFight(GameState s)
+    {
+        Assert.Null(s.Combat);
+        return ([], InFight(s with { Units = s.Units.Add(ToughFoe(3, 3, 0)) }, F2, H));
+    }
+
+    [Fact]
+    public void Receive_and_onHit_policies_replay_across_two_fights()
+    {
+        // Pin: passes at HEAD (W 21.2 :2237 "across fights with ... Receive"; AB 7.3: a setting lasts for the run). Fight
+        // 1, on the defaults: a 1-HP F is Received and dies, ending the fight; nothing is paid (onHit never). Between
+        // fights: Receive to never, onHit to always. Fight 2: F2 enters and is not Received; it leaves, and the OA hit pays
+        // TraitCharge inline (pool.fight is unspent: fight 1 paid nothing).
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new SetReactionPolicyCommand(H, Receive, ReactionMode.Never)),
+            Cmd(new SetOnHitPolicyCommand(H, OnHitPolicy.Always)),
+            new(Fixture: SecondReceiveFight),
+            Cmd(new MoveCommand(F2, Direction.W)),
+            Cmd(new MoveCommand(F2, Direction.E)),
+            Cmd(new EndTurnCommand(F2)),
+        ];
+
+        var (seed, played) = Seeded(
+            x => ReceiveScene(x, h => Charged(Reacting(h)), Foe(2, 3, 0) with { Hp = 1 }),
+            script,
+            p => Received(p, 0) && Of<UnitDied>(p, 0).Any()
+                && Of<AbilityCostPaid>(p, 5).Any(c => c.User == H && c.AbilityId == TraitChargeId));
+
+        Assert.Single(Of<CombatEnded>(played, 0));
+        Assert.Empty(Of<AbilityCostPaid>(played, 0));
+        Assert.Empty(Of<ReactionTaken>(played, 4));
+        Assert.Empty(Of<AttackDeclared>(played, 4));
+        Assert.False(Apply(played, script, played.Initial, 0, 5).Final.FindUnit(H)!.Budget.ReactionUsed);
+        var leave = played.Events[5];
+        Assert.Equal(AttackRole.Opportunity, leave.OfType<AttackDeclared>().Single(d => d.Source == H).Role);
+        var paid = leave.OfType<AbilityCostPaid>().Single();
+        Assert.True(leave.IndexOf(leave.OfType<AttackRolled>().Single()) < leave.IndexOf(paid));
+        var final = played.Final.FindUnit(H)!;
+        Assert.Equal(new ReactionSetting(Receive, ReactionMode.Never), Assert.Single(final.Reactions));
+        Assert.Equal(OnHitPolicy.Always, final.OffTurnOnHit);
+        Assert.Equal(played.Initial.FightCount + 1, played.Final.FightCount);
+        AssertReplays(played, script, seed);
+    }
+
+    // --- Exploit on a Receive (lead's call 25): the finesse pike, wielded by a Hidden hero (Dexterity +3, Strength 1)
+    // holding the fixture OA. Every attack by H ends its Hidden, so a fixture step re-inserts Hidden before each later
+    // attack that must Exploit. ---
+
+    private static readonly RulesContext PikeR = FinessePikeRulesWith([AbilityFixtures.Opportunity()]);
+
+    private static GameState HideH(GameState s) =>
+        Conditions.Insert(PikeR, s, Conditions.HiddenId, H, new EffectSource(H), ConditionInsert.None).Next;
+
+    private static GameState FinesseScene(ulong seed)
+    {
+        var s = GameState.Create(Open, [Reacting(Hero(1, 0, 0, str: 1, dex: 3)), ToughFoe(2, 3, 0)], seed);
+        return HideH(InFight(Arm(PikeR, s, H, Pike), F, H));
+    }
+
+    // H's attack in `entry` was a Dexterity roll at advantage with the pike, and applied Exploit.
+    private static bool Exploited(Played p, int entry) =>
+        Of<AttackDeclared>(p, entry).SingleOrDefault(d => d.Source == H) is { RollMode: RollMode.Advantage, Ability: Ability.Dexterity, Weapon: Pike }
+        && Of<ExploitApplied>(p, entry).Any(e => e.Source == H);
+
+    [Fact]
+    public void An_Exploit_on_a_Receive_replays_identically()
+    {
+        // Pin: passes at HEAD (Task 5). Round 1: the Hidden H Receives F with Exploit (keyed on F's turn). Hidden again,
+        // H Exploits on its own turn (its own turn id). Round 2: Hidden again, F leaves and H's OA Exploits (F's new turn).
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new EndTurnCommand(F)),
+            new(Fixture: s => ([], HideH(s))),
+            Cmd(Command(H, F)),
+            Cmd(new EndTurnCommand(H)),
+            new(Fixture: s => ([], HideH(s))),
+            Cmd(new MoveCommand(F, Direction.E)),
+        ];
+
+        var (seed, played) = Seeded(
+            FinesseScene,
+            script,
+            p => Received(p, 0) && Exploited(p, 0) && Exploited(p, 3) && Exploited(p, 6),
+            PikeR);
+
+        Assert.Equal(AttackRole.Receive, Of<AttackDeclared>(played, 0).Single().Role);
+        Assert.Equal(AttackRole.Opportunity, Of<AttackDeclared>(played, 6).Single().Role);
+        Assert.Contains(played.Events[0], e => e is ConditionEnded { ConditionId: Conditions.HiddenId, Holder.Value: 1 });
+        AssertReplays(played, script, seed, PikeR);
     }
 }

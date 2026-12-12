@@ -218,32 +218,72 @@ public static partial class AbilityUse
 
     /// <summary>
     /// Previews <paramref name="reactor"/>'s reaction attack of <paramref name="role"/> on <paramref name="mover"/> (M1-16d-1
-    /// Task 11; W 21.2 box 3), as resolution would make it now: for <see cref="AttackRole.Opportunity"/>, the opportunity
-    /// attack <c>Resolution.Opportunity</c> makes when the mover leaves the reactor's zone from its square. It draws
-    /// nothing and changes nothing. Refused, with empty arrays, unless the reactor can take this attack now:
-    /// <see cref="CommandError.UnknownUnit"/> for a unit not in the state; <see cref="CommandError.NotAReaction"/> when the
-    /// reactor holds no <see cref="ReactionTrigger.LeaveZone"/> reaction; <see cref="CommandError.ReactionOnly"/> when its
-    /// reaction is used or a held effect sets <c>noReaction</c>; <see cref="CommandError.NotAReaction"/> when none of its
-    /// leaveZone reactions is legal (<see cref="Threat.HoldsLegalOpportunity"/>: its pool cannot pay);
-    /// <see cref="CommandError.OutOfRange"/> when the mover's square is not in the reactor's zone (<see cref="Threat.InZone"/>);
-    /// <see cref="CommandError.InvalidTarget"/> when the mover is of the reactor's faction or exempt
-    /// (<see cref="Threat.Exempt"/>). The policy is not read: the preview shows the attack the reaction would make. The
-    /// paid state is resolution's: the first legal leaveZone reaction in ordinal order taken
-    /// (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/>). On it, the one target is
-    /// the mover, built as resolution builds it: the pick (<see cref="WeaponAttack.OpportunityWeapon"/> at the distance)
-    /// stripped to its surrogate (<c>Resolution.Surrogate</c>), planned with <paramref name="role"/>; so Topple, Aim, Lunge
-    /// and Nick are off, the verb is never declinable (lead's call 10), and the mover's Parry is folded in (lead's call 22;
-    /// on a reaction attack no ability ward answers, lead's call 16). Throws <see cref="ArgumentOutOfRangeException"/> for
-    /// any <paramref name="role"/> but <see cref="AttackRole.Opportunity"/>: Receive is M1-16d-2's.
+    /// Task 11, M1-16d-2 lead's call 19; W 21.2 box 3), as resolution would make it now: for
+    /// <see cref="AttackRole.Opportunity"/>, the opportunity attack <c>Resolution.Opportunity</c> makes when the mover
+    /// leaves the reactor's zone from its square; for <see cref="AttackRole.Receive"/>, the Receive
+    /// <c>Resolution.Receive</c> makes on the state after the mover's step, which began on <paramref name="from"/>. It
+    /// draws nothing and changes nothing. Refused, with empty arrays, unless the reactor can take this attack now. Both
+    /// roles share the head: <see cref="CommandError.UnknownUnit"/> for a unit not in the state, then
+    /// <see cref="CommandError.NotInCombat"/> when the state is not in a fight.
+    /// <para>
+    /// The opportunity attack, then: <see cref="CommandError.NotAReaction"/> when the reactor holds no
+    /// <see cref="ReactionTrigger.LeaveZone"/> reaction; <see cref="CommandError.ReactionOnly"/> when its reaction is used,
+    /// a held effect sets <c>noReaction</c> or it is downed (Hp 0; after the no-record check);
+    /// <see cref="CommandError.NotAReaction"/> when none of its leaveZone reactions is legal
+    /// (<see cref="Threat.HoldsLegalOpportunity"/>: its pool cannot pay); <see cref="CommandError.OutOfRange"/> when the
+    /// mover's square is not in the reactor's zone (<see cref="Threat.InZone"/>); <see cref="CommandError.InvalidTarget"/>
+    /// when the mover is of the reactor's faction or exempt (<see cref="Threat.Exempt(RulesContext, GameState, Unit)"/>).
+    /// The paid state is the first legal leaveZone reaction in ordinal order taken
+    /// (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/>), and the pick
+    /// <see cref="WeaponAttack.OpportunityWeapon"/> at the distance.
+    /// </para>
+    /// <para>
+    /// The Receive, then (lead's call 19): <see cref="CommandError.NotAReaction"/> when the reactor has no usable Receive
+    /// hand (<see cref="WeaponAttack.GuardHand"/>: no Receive weapon in the active set, untrained, Strained, a minion, or
+    /// a monster); <see cref="CommandError.ReactionOnly"/> when its reaction is used, a held effect sets <c>noReaction</c>
+    /// or it is downed; <see cref="CommandError.OutOfRange"/> when the mover's square is not in the reactor's zone or the
+    /// reactor has no Receive weapon at the distance (<see cref="WeaponAttack.ReceiveWeapon"/>);
+    /// <see cref="CommandError.InvalidTarget"/> when the mover is of the reactor's faction, exempt judged at
+    /// <paramref name="from"/> (<see cref="Threat.Exempt(RulesContext, GameState, Unit, GridPos)"/>; owner answer 16), or
+    /// a minion, whom Receive's filter keeps it from answering (<see cref="Reactions.Filtered"/>; owner answer 10).
+    /// Whether the mover entered the zone from outside is the caller's fact (<see cref="Queries.Receivers"/>): the preview
+    /// does not judge it. The paid state is the Receive taken (<see cref="Reactions.TakeGuard"/>), and the pick
+    /// <see cref="WeaponAttack.ReceiveWeapon"/> at the distance.
+    /// </para>
+    /// <para>
+    /// Neither role reads the policy: the preview shows the attack the reaction would make, and box 3 shows it without the
+    /// off-turn <c>onHit</c> charge (M1-16d-2 lead's call 27: as if the reactor's policy were never; the "will spend
+    /// charge" line is M1-25's). On the paid state the one target is the mover, built as resolution builds it: the pick
+    /// stripped to its surrogate (<c>Resolution.Surrogate</c>), planned with <paramref name="role"/>; so Topple, Aim,
+    /// Lunge and Nick are off, the verb is never declinable (lead's call 10), no line is shown for Receive itself, and the
+    /// mover's Parry is folded in (lead's call 22; on a reaction attack no ability ward answers, lead's call 16).
+    /// </para>
+    /// Throws, before anything else, <see cref="ArgumentOutOfRangeException"/> for a <paramref name="role"/> other than
+    /// <see cref="AttackRole.Opportunity"/> or <see cref="AttackRole.Receive"/>; <see cref="ArgumentNullException"/> for
+    /// <see cref="AttackRole.Receive"/> with no <paramref name="from"/> (the step's start square, where fear is judged);
+    /// and <see cref="ArgumentException"/> for <see cref="AttackRole.Opportunity"/> with <paramref name="from"/> set (the
+    /// mover still stands on the square it leaves).
     /// </summary>
-    public static AbilityPreview PreviewReaction(RulesContext rules, GameState s, UnitId reactor, UnitId mover, AttackRole role)
+    public static AbilityPreview PreviewReaction(
+        RulesContext rules, GameState s, UnitId reactor, UnitId mover, AttackRole role, GridPos? from = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        if (role != AttackRole.Opportunity)
+        if (role is not (AttackRole.Opportunity or AttackRole.Receive))
         {
             throw new ArgumentOutOfRangeException(
-                nameof(role), role, "Only the opportunity attack is previewed in M1-16d-1; Receive is M1-16d-2's.");
+                nameof(role), role, "Only the reaction attacks (Opportunity and Receive) are previewed here.");
+        }
+
+        if (role == AttackRole.Receive && from is null)
+        {
+            throw new ArgumentNullException(nameof(from), "A Receive preview needs the square the mover's step began on.");
+        }
+
+        if (role == AttackRole.Opportunity && from is not null)
+        {
+            throw new ArgumentException(
+                "An opportunity attack preview takes no start square: the mover still stands on the square it leaves.", nameof(from));
         }
 
         if (s.FindUnit(reactor) is not { } holder || s.FindUnit(mover) is not { } moving)
@@ -251,6 +291,28 @@ public static partial class AbilityUse
             return new AbilityPreview(CommandError.UnknownUnit, [], [], []);
         }
 
+        if (s.Combat is null)
+        {
+            return new AbilityPreview(CommandError.NotInCombat, [], [], []);
+        }
+
+        var (error, paid, pick) = role == AttackRole.Opportunity
+            ? OpportunityPaid(rules, s, holder, moving)
+            : ReceivePaid(rules, s, holder, moving, from!.Value);
+        if (error != CommandError.None)
+        {
+            return new AbilityPreview(error, [], [], []);
+        }
+
+        return new AbilityPreview(
+            CommandError.None, [], [mover],
+            WeaponTargets(rules, paid!, reactor, Resolution.Surrogate(pick), pick.Mode, [mover], declineVerb: false, role));
+    }
+
+    // The opportunity attack's gate, paid state and pick (M1-16d-1 Task 11; M1-16d-2 Task 8), after the shared head.
+    private static (CommandError Error, GameState? Paid, ReactionWeapon Pick) OpportunityPaid(
+        RulesContext rules, GameState s, Unit holder, Unit moving)
+    {
         string? held = null;
         string? legal = null;
         foreach (var id in holder.Abilities)
@@ -265,7 +327,7 @@ public static partial class AbilityUse
             }
         }
 
-        bool denied = holder.Budget.ReactionUsed || CoreConditions.HasFlag(rules, s, reactor, CoreConditions.NoReactionFlag);
+        bool denied = holder.Budget.ReactionUsed || holder.Hp <= 0 || CoreConditions.HasFlag(rules, s, holder.Id, CoreConditions.NoReactionFlag);
         var error = held is null ? CommandError.NotAReaction
             : denied ? CommandError.ReactionOnly
             : legal is null ? CommandError.NotAReaction
@@ -274,18 +336,38 @@ public static partial class AbilityUse
             : CommandError.None;
         if (error != CommandError.None)
         {
-            return new AbilityPreview(error, [], [], []);
+            return (error, null, default);
         }
 
-        var paid = Reactions.Take(rules, s, reactor, legal!, ReactionTrigger.LeaveZone);
-        if (WeaponAttack.OpportunityWeapon(rules, paid, reactor, GridPos.Distance(holder.Pos, moving.Pos)) is not { } pick)
+        var paid = Reactions.Take(rules, s, holder.Id, legal!, ReactionTrigger.LeaveZone);
+        return WeaponAttack.OpportunityWeapon(rules, paid, holder.Id, GridPos.Distance(holder.Pos, moving.Pos)) is { } pick
+            ? (CommandError.None, paid, pick)
+            : (CommandError.OutOfRange, null, default);
+    }
+
+    // The Receive's gate, paid state and pick (M1-16d-2 lead's call 19), after the shared head: resolution's take
+    // (Reactions.TakeGuard) and pick (WeaponAttack.ReceiveWeapon on the paid state), and the exemption judged at `from`.
+    private static (CommandError Error, GameState? Paid, ReactionWeapon Pick) ReceivePaid(
+        RulesContext rules, GameState s, Unit holder, Unit moving, GridPos from)
+    {
+        int distance = GridPos.Distance(holder.Pos, moving.Pos);
+        bool denied = holder.Budget.ReactionUsed || holder.Hp <= 0 || CoreConditions.HasFlag(rules, s, holder.Id, CoreConditions.NoReactionFlag);
+        var error = WeaponAttack.GuardHand(rules, s, holder.Id, VerbIds.Receive) is null ? CommandError.NotAReaction
+            : denied ? CommandError.ReactionOnly
+            : !Threat.InZone(rules, s, holder, moving.Pos) || WeaponAttack.ReceiveWeapon(rules, s, holder.Id, distance) is null
+                ? CommandError.OutOfRange
+            : moving.Faction == holder.Faction || Threat.Exempt(rules, s, moving, from)
+                || Reactions.Filtered(rules, s, rules.FindVerb(VerbIds.Receive)!, moving.Id) ? CommandError.InvalidTarget
+            : CommandError.None;
+        if (error != CommandError.None)
         {
-            return new AbilityPreview(CommandError.OutOfRange, [], [], []);
+            return (error, null, default);
         }
 
-        return new AbilityPreview(
-            CommandError.None, [], [mover],
-            WeaponTargets(rules, paid, reactor, Resolution.Surrogate(pick), pick.Mode, [mover], declineVerb: false, role));
+        var paid = Reactions.TakeGuard(rules, s, holder.Id, VerbIds.Receive);
+        return WeaponAttack.ReceiveWeapon(rules, paid, holder.Id, distance) is { } pick
+            ? (CommandError.None, paid, pick)
+            : (CommandError.OutOfRange, null, default);
     }
 
     // A weapon attack's targets (M1-16b-2): each one's plan on the paid state (WeaponAttack.Plan, the builder resolution

@@ -45,7 +45,9 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// <see cref="GameState.TurnId"/>. <see cref="RoundMarks"/> holds the round each once-per-round key was last stamped on the
 /// unit (M1-16c-2 lead's call 2; W 20.3), live while that round is <see cref="CombatState.Round"/>: sorted ordinal by key,
 /// each key once, every key in <see cref="RoundKeys.All"/>, every round at least 1 and at most the fight's round; held only
-/// in combat, and cleared at combat start and combat end.
+/// in combat, and cleared at combat start and combat end. <see cref="OffTurnOnHit"/> is the unit's standing answer to the
+/// onHit choice on another unit's turn (M1-16d-2; owner answer 13), <see cref="OnHitPolicy.Never"/> by default; only a
+/// party unit may hold another policy (lead's call 16; foes stay never until M1-23), and it lasts for the run (AB 7.3).
 /// </summary>
 public sealed record Unit(
     UnitId Id,
@@ -66,7 +68,8 @@ public sealed record Unit(
     ImmutableArray<UnitId> Rallied = default,
     WeaponSetId ActiveSet = WeaponSetId.A,
     ImmutableArray<TurnKeyUse> LastUsed = default,
-    ImmutableArray<RoundKeyUse> RoundMarks = default)
+    ImmutableArray<RoundKeyUse> RoundMarks = default,
+    OnHitPolicy OffTurnOnHit = OnHitPolicy.Never)
 {
     private readonly ImmutableArray<PoolSpend> _spent = Spent.IsDefault ? [] : Spent;
     private readonly ImmutableArray<string> _abilities = Abilities.IsDefault ? [] : Abilities;
@@ -804,14 +807,22 @@ public sealed record GameState(
     }
 
     /// <summary>
-    /// The structure of a suspended step (M1-14b plan call 7), the part of the check that needs no rules (the rest is
-    /// checked when the decision is answered: the candidate is a leaveZone reaction, the reactor's zone holds the mover's
-    /// square and not the step's, and the mover is not exempt): a <see cref="DecisionKind.Reaction"/> decision is pending;
-    /// the frame needs combat past the before-round-1 marker; its direction is defined; its mover is in the state and holds
-    /// the turn (the current, not vacated, slot); its reactor is a party unit in the state (AB 7.3: only the party is
-    /// asked), not of the mover's faction, its reaction unused, holding the candidate, a content id; the decision names the
-    /// reactor, on its square; and the held events are the closed set a suspended use holds (<see cref="CheckHeld"/>).
-    /// Throws <see cref="ArgumentException"/> naming the problem.
+    /// The structure of a suspended step (M1-14b plan call 7; M1-16d-2 lead's calls 1 and 28), in either phase, the part of
+    /// the check that needs no rules. The rest is checked when the decision is answered (<c>Engine.ResolveMoveReaction</c>).
+    /// A <see cref="MovePhase.Leave"/> frame (an opportunity attack, before the step): the candidate is a leaveZone
+    /// reaction, the reactor still provokes (its zone holds the mover's square and not the step's, the mover not exempt),
+    /// and the step still passes the move check. An <see cref="MovePhase.Enter"/> frame (a Receive, after the step):
+    /// <c>verb.receive</c> is a built reaction verb, the step's start rebuilt from the mover's square and the direction is
+    /// on the map and walkable and, for a drag, holds the dragged unit, and the reactor still Receives the step (its zone
+    /// holds the mover's square and not the start, the mover not exempt judged at the start, the Receive offered). Here:
+    /// a <see cref="DecisionKind.Reaction"/> decision is pending;
+    /// the frame needs combat past the before-round-1 marker; its direction and phase are defined; its mover is in the
+    /// state and holds the turn (the current, not vacated, slot); its reactor is a party unit in the state (AB 7.3: only the
+    /// party is asked), not of the mover's faction, its reaction unused; its candidate is a content id, <c>verb.receive</c>
+    /// if and only if the phase is <see cref="MovePhase.Enter"/> (M1-16d-2 lead's call 1), and in the
+    /// <see cref="MovePhase.Leave"/> phase held by the reactor (Receive is a weapon verb, held as no ability); the decision
+    /// names the reactor, on its square; and the held events are the closed set a suspended use holds
+    /// (<see cref="CheckHeld"/>). Throws <see cref="ArgumentException"/> naming the problem.
     /// </summary>
     private static void CheckMoving(ImmutableArray<Unit> units, CombatState? combat, PendingDecision? pending, MoveFrame f)
     {
@@ -834,6 +845,11 @@ public sealed record GameState(
         if (!Enum.IsDefined(f.Dir))
         {
             throw new ArgumentException("Invalid move frame: unknown direction.", param);
+        }
+
+        if (!Enum.IsDefined(f.Phase))
+        {
+            throw new ArgumentException("Invalid move frame: unknown phase.", param);
         }
 
         var mover = units.FirstOrDefault(u => u.Id == f.Mover)
@@ -865,9 +881,27 @@ public sealed record GameState(
             throw new ArgumentException($"Invalid move frame: candidate '{f.Candidate}' is not a content id ([a-z0-9_.:-]).", param);
         }
 
-        if (reactor.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)
+        bool receive = string.Equals(f.Candidate, VerbIds.Receive, StringComparison.Ordinal);
+        if (f.Phase == MovePhase.Enter)
         {
-            throw new ArgumentException($"Invalid move frame: the reactor {reactor.Id.Value} does not hold '{f.Candidate}'.", param);
+            // M1-16d-2 lead's call 1: an Enter frame asks about Receive, a weapon verb the reactor holds as no ability.
+            if (!receive)
+            {
+                throw new ArgumentException(
+                    $"Invalid move frame: an Enter frame must ask about '{VerbIds.Receive}', not '{f.Candidate}'.", param);
+            }
+        }
+        else
+        {
+            if (receive)
+            {
+                throw new ArgumentException($"Invalid move frame: a Leave frame cannot ask about '{VerbIds.Receive}'.", param);
+            }
+
+            if (reactor.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)
+            {
+                throw new ArgumentException($"Invalid move frame: the reactor {reactor.Id.Value} does not hold '{f.Candidate}'.", param);
+            }
         }
 
         if (pending.Unit != reactor.Id || pending.Source != reactor.Pos)
@@ -1766,6 +1800,18 @@ public sealed record GameState(
 
         CheckHp(unit, st, who, units);
         CheckTurnState(unit, who, units);
+
+        // M1-16d-2 lead's call 16: the off-turn onHit policy is defined, and party only.
+        if (!Enum.IsDefined(unit.OffTurnOnHit))
+        {
+            throw new ArgumentException($"{who}has an unknown off-turn onHit policy.", units);
+        }
+
+        if (unit.Faction != Faction.Party && unit.OffTurnOnHit != OnHitPolicy.Never)
+        {
+            throw new ArgumentException(
+                $"{who}is a {unit.Faction} unit on off-turn onHit policy {unit.OffTurnOnHit}; foes stay never until M1-23.", units);
+        }
     }
 
     // M1-09 plan call 2: the HP basis matches the faction, and current HP is not negative.

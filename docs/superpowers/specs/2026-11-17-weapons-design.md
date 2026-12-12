@@ -667,7 +667,7 @@ records reference a verb and cannot override its text.
 | Tempo | **Flourish** | original | On your own turn, once per turn, after a melee hit, you may step 1 square without spending speed. The unit you hit makes no opportunity attack for that step; other units do. | M2 |
 | Tempo | **Aim** **(agreed)** | original | On your own turn, your first attack made **before you move** counts as having advantage for Exploit (it does not gain advantage) (6.3, 7.6). | M1 |
 | Guard | **Parry** | original | Reaction, policy `ifItChangesOutcome` with target filter `nonMinion`: +2 AC against one melee attack roll ("melee": every close attack, reach, improvised, unarmed and natural included; answer 14) **(agreed 2026-12-10, M1-16d owner answer 14)**. | M1 |
-| Guard | **Receive** | original | Reaction: when a hostile enters your threatened zone from outside it by its own movement, make one attack with this weapon. Default policy `always` with target filter `nonMinion`. | M1 |
+| Guard | **Receive** | original | Reaction: when a hostile enters your threatened zone from outside it by its own movement, make one attack with this weapon. Default policy `always` with target filter `nonMinion` (a minion entering is never struck; the reaction is kept; answer 10) **(agreed 2026-12-10, M1-16d owner answer 10)**. | M1 |
 | Penetrate | **Graze** | SRD 5.2.1, adapted | Once per turn, when a Strength attack with this weapon misses, the target takes your Strength modifier (if positive) as the weapon's damage type. No rider, no verb. Never on a miss caused by a reaction (Parry, Interpose or any reaction AC bonus; exact test in 7.6) **(change AR-42)**. A natural 1 allows it. Minions take none. | M1 |
 | Penetrate | **Pry** | original | This attack ignores the target's shield bonus and Interpose. | M1 |
 | Penetrate | **Puncture** | original | This attack doubles piercing's armour reduction. | M2 (with riders) |
@@ -1022,11 +1022,19 @@ attack of the same Attack action, a Nick attack included.
     its own movement.
   - So stepping away from next to a pike does not trigger Receive; it provokes
     only when the hostile finally leaves the zone. Disengage prevents both.
+    So do Hidden and fleeing fear (Frightened) (answer 12); a Frightened
+    step is judged from the square it began on (answer 16) **(agreed
+    2026-12-10, M1-16d owner answers 12 and 16)**.
   - Receive and the opportunity attack share the round's one reaction.
   - Which weapon: the main-hand weapon (11.3) if it can reach the mover;
     otherwise the off-hand weapon, the haft strike, the improvised attack
     or the unarmed strike, in that order **(agreed 2026-12-10, M1-16d
-    owner answer 9)**.
+    owner answer 9)** (the opportunity attack's pick; Receive attacks with
+    the Receive weapon itself, or its haft strike at distance 1, never an
+    improvised blow or unarmed strike; M1-16d-2 lead's call 7, an owner
+    FYI). No legal M1 step enters distance 1 from outside a pike's zone,
+    so in play a pike Receives only at distance 2; the haft branch keeps
+    Receive's pick in line with the opportunity attack's.
 - **Movement and reactions:**
   - Movement is a sequence of single-square steps. A **leave** trigger
     resolves before the step that leaves, with the mover still on its last

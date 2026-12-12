@@ -85,6 +85,12 @@ public class VerbAvailabilityTests
         { "trained greataxe", AttackRole.Receive, "verb.cleave" },
         { "spear melee", AttackRole.Receive, "verb.skewer" },
         { "greatsword melee", AttackRole.Receive, "verb.graze" },
+
+        // M1-16d-2 Task 9 (pin: passes at HEAD; VerbOf has no Receive-role branch, and W 7.2 rule 3 turns off only Topple,
+        // Aim, Lunge and Nick): a Receive with the pike's reach carries its verb; the haft is an improvised blow, so none.
+        // The haft row is a plan-level pin: no legal M1 step reaches a distance-1 Receive (the Task 4 ruling).
+        { "pike reach", AttackRole.Receive, "verb.receive" },
+        { "pike haft", AttackRole.Receive, null },
     };
 
     [Theory]
@@ -125,7 +131,8 @@ public class VerbAvailabilityTests
         var plan = WeaponAttack.Plan(rules, Paid(rules, s, ability), A, rules.Ability(ability), mode ?? AttackMode.Melee, B, role: role);
         Assert.Equal(expected, plan.Verb?.Id);
 
-        // The own-turn preview has no role; the reaction preview is Task 11's (Opportunity_preview_equals_resolution).
+        // The own-turn preview has no role; the reaction previews are WeaponPreviewTests' (M1-16d-1 Task 11's
+        // Opportunity_preview_equals_resolution, M1-16d-2 Task 9's Receive_preview_equals_resolution).
         if (role != AttackRole.Primary)
         {
             return;

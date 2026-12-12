@@ -713,4 +713,62 @@ public class ParryTests
         Assert.Equal(!fires, Rolled(asked).Hit);
         Assert.Equal(plain + (fires ? WeaponAttack.ParryBonus : 0), Rolled(asked).Target);
     }
+
+    // --- M1-16d-2 Task 5: Parry answers a Receive (owner answer 11) ---
+
+    // The hero (the mover, a longsword, Parry on `parry`) has stepped to (0,1) on its turn, entering the zone of the pike
+    // foe (2, an enemy on the hero block, Strength 1 so the heavy pike is not Strained) at (2,1), distance 2.
+    private static GameState ReceiveScene(ulong seed, ReactionMode parry)
+    {
+        var pikeFoe = Hero(2, 2, 1, str: 1);
+        pikeFoe = pikeFoe with { Faction = Faction.Enemy, Stats = pikeFoe.Stats with { HpTier = HpTier.Table, TableHp = 60 }, Hp = 60 };
+        var s = GameState.Create(Open, [HeroSet((Parry, parry)) with { Pos = new GridPos(0, 1) }, pikeFoe], seed);
+        return InFight(Arm(R, Arm(R, s, H, Longsword), F, Pike), H, F);
+    }
+
+    // The foe's Receive on the hero, called directly (no engine hook yet), as a step result.
+    private static StepResult Received(GameState s)
+    {
+        var (events, next) = Resolution.Receive(R, s, F, H);
+        return new StepResult(next, events, CommandError.None);
+    }
+
+    // The Receive's plain target: the pike planned with the Receive role.
+    private static long ReceiveTarget(GameState s)
+    {
+        var pick = WeaponAttack.ReceiveWeapon(R, s, F, 2)!.Value;
+        return WeaponAttack.Plan(R, s, F, Resolution.Surrogate(pick), pick.Mode, H, role: AttackRole.Receive).Setup.Target;
+    }
+
+    [Fact]
+    public void Parry_answers_a_Receive()
+    {
+        // Owner answer 11: Parry answers a Receive as it answers an OA, decided automatically; the party mover's "ask me"
+        // Parry acts as ifItChangesOutcome, so nothing asks. Seeded on the Never run (the d20 is drawn before the window).
+        long plain = ReceiveTarget(ReceiveScene(1, ReactionMode.Never));
+        ulong seed = SeedWhere(x => ReceiveScene(x, ReactionMode.Never), Received, Changeable(plain));
+
+        var r = Received(ReceiveScene(seed, ReactionMode.AskMe));
+
+        Assert.Equal(
+            [typeof(ReactionTaken), typeof(AttackDeclared), typeof(ReactionTaken), typeof(AttackRolled)],
+            Types(r).Take(4).ToArray());
+        Assert.Equal(new[] { new ReactionTaken(F, "verb.receive"), new ReactionTaken(H, Parry) }, r.Events.OfType<ReactionTaken>());
+        var declared = Assert.Single(r.Events.OfType<AttackDeclared>());
+        Assert.Equal((F, AttackRole.Receive, Pike), (declared.Source, declared.Role, declared.Weapon));
+        Assert.Equal(plain + WeaponAttack.ParryBonus, Rolled(r).Target);
+        Assert.False(Rolled(r).Hit);
+        Assert.DoesNotContain(r.Events, e => e is DecisionRequested or VerbFired);
+        Assert.Null(r.State.Pending);
+        Assert.Null(r.State.Resolution);
+        Assert.True(ReactionUsed(r, F));
+        Assert.True(ReactionUsed(r, H));
+        Assert.Equal(Fixtures.FullHp, r.State.FindUnit(H)!.Hp);
+
+        // The control: the same roll under Never hits, unparried.
+        var never = Received(ReceiveScene(seed, ReactionMode.Never));
+        Assert.Equal(new[] { new ReactionTaken(F, "verb.receive") }, never.Events.OfType<ReactionTaken>());
+        Assert.True(Rolled(never).Hit);
+        Assert.False(ReactionUsed(never, H));
+    }
 }

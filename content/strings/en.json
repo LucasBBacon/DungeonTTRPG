@@ -17,6 +17,7 @@
     {"key": "ab.greyed.NotInCombat", "text": "Only in combat", "field": "label"},
     {"key": "ab.greyed.NotAReaction", "text": "Not a reaction", "field": "label"},
     {"key": "ab.greyed.AskMeIsPartyOnly", "text": "Only party members can be asked", "field": "label"},
+    {"key": "ab.greyed.OnHitPolicyIsPartyOnly", "text": "Only party members can set this", "field": "label"},
     {"key": "ab.greyed.PolicyNeedsPool", "text": "Needs a uses pool", "field": "label"},
     {"key": "ab.greyed.OutOfBounds", "text": "Out of bounds", "field": "label"},
     {"key": "ab.greyed.Blocked", "text": "The way is blocked", "field": "label"},

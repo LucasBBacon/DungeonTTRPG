@@ -17,6 +17,7 @@
     {"id": "NotInCombat", "doc": "ab"},
     {"id": "NotAReaction", "doc": "ab"},
     {"id": "AskMeIsPartyOnly", "doc": "ab"},
+    {"id": "OnHitPolicyIsPartyOnly", "doc": "ab"},
     {"id": "PolicyNeedsPool", "doc": "ab"},
     {"id": "OutOfBounds", "doc": "ab"},
     {"id": "Blocked", "doc": "ab"},

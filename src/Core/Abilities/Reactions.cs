@@ -84,6 +84,30 @@ public static class Reactions
     }
 
     /// <summary>
+    /// Whether <paramref name="holder"/> may Receive <paramref name="mover"/> where they stand now (M1-16d-2 lead's calls
+    /// 5 and 7; owner answer 10): the mover is in the state and of another faction, the holder's reaction is unused this
+    /// turn, no held effect sets <c>noReaction</c>, the holder has a Receive weapon at their distance
+    /// (<see cref="WeaponAttack.ReceiveWeapon"/>), and Receive's filter does not keep it from answering the mover
+    /// (<see cref="Filtered"/>: never a minion, so a minion never prompts and spends nothing). Whether the mover entered
+    /// the zone from outside, the sight test and the exemptions are <c>Threat.Receives</c>'s. Reads no policy and draws
+    /// nothing. Throws <see cref="ArgumentException"/> for a holder not in the state.
+    /// </summary>
+    internal static bool ReceiveOffered(RulesContext rules, GameState s, UnitId holder, UnitId mover)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var self = s.FindUnit(holder) ?? throw new ArgumentException($"Unit {holder.Value} is not in the state.", nameof(holder));
+        if (s.FindUnit(mover) is not { } other || other.Faction == self.Faction
+            || self.Budget.ReactionUsed || CoreConditions.HasFlag(rules, s, holder, CoreConditions.NoReactionFlag))
+        {
+            return false;
+        }
+
+        return WeaponAttack.ReceiveWeapon(rules, s, holder, GridPos.Distance(self.Pos, other.Pos)) is not null
+            && !Filtered(rules, s, rules.FindVerb(VerbIds.Receive)!, mover);
+    }
+
+    /// <summary>
     /// Whether a guard verb on <paramref name="mode"/> fires on <paramref name="roll"/> against <paramref name="setup"/>
     /// with <paramref name="bonus"/> to the target (M1-16d-1 lead's call 14): <see cref="ReactionMode.Always"/> fires;
     /// <see cref="ReactionMode.IfItChangesOutcome"/> fires when the roll hits <paramref name="setup"/> and misses it with
@@ -216,25 +240,48 @@ public static class Reactions
     }
 
     // The Parry take (M1-16d-1 lead's calls 2 and 14): ReactionUsed set; no pool, and no VerbFired (the caller raises
-    // ReactionTaken with "verb.parry"). Throws when the trigger is not an attack roll, the defender is gone, or it has no
-    // usable Parry weapon, a used reaction or noReaction (the attacker-side checks are ParryOffered's, in the window).
+    // ReactionTaken with "verb.parry"). Throws as at M1-16d-1, in the same order and words: a defender not in the state
+    // (TakeGuard's), then a trigger that is not an attack roll or no usable Parry weapon, then a used reaction or
+    // noReaction (TakeGuard's). The attacker-side checks are ParryOffered's, in the window.
     private static GameState TakeParry(RulesContext rules, GameState s, UnitId defender, ReactionTrigger trigger)
     {
-        var unit = s.FindUnit(defender)
-            ?? throw new InvalidOperationException($"Unit {defender.Value} is not in the state; it cannot react.");
-        if (trigger != ReactionTrigger.AttackRoll || WeaponAttack.GuardVerb(rules, s, defender, VerbIds.Parry) is null)
+        if (s.FindUnit(defender) is not null
+            && (trigger != ReactionTrigger.AttackRoll || WeaponAttack.GuardHand(rules, s, defender, VerbIds.Parry) is null))
         {
             throw new InvalidOperationException($"Unit {defender.Value} cannot Parry on a {trigger} window.");
         }
 
-        if (unit.Budget.ReactionUsed || CoreConditions.HasFlag(rules, s, defender, CoreConditions.NoReactionFlag))
+        return TakeGuard(rules, s, defender, VerbIds.Parry);
+    }
+
+    /// <summary>
+    /// Takes <paramref name="unit"/>'s guard verb <paramref name="verbId"/> (Parry or Receive; M1-16d-2 lead's call 11):
+    /// sets <see cref="TurnBudget.ReactionUsed"/>; pays no pool and raises no event (the caller raises
+    /// <see cref="ReactionTaken"/> with the verb id). Throws <see cref="InvalidOperationException"/>, in this order, when the
+    /// unit is not in the state, when it has no usable hand for the verb (<see cref="WeaponAttack.GuardHand"/>), and when
+    /// its reaction is used or a held effect sets <c>noReaction</c>. The other-side checks (faction, filter, distance) are
+    /// the offer's (<see cref="ParryOffered"/>, <see cref="ReceiveOffered"/>). Draws nothing.
+    /// </summary>
+    internal static GameState TakeGuard(RulesContext rules, GameState s, UnitId unit, string verbId)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(verbId);
+        var holder = s.FindUnit(unit)
+            ?? throw new InvalidOperationException($"Unit {unit.Value} is not in the state; it cannot react.");
+        if (WeaponAttack.GuardHand(rules, s, unit, verbId) is null)
         {
-            throw new InvalidOperationException($"Unit {defender.Value} cannot Parry now: its reaction is used or denied.");
+            throw new InvalidOperationException($"Unit {unit.Value} has no usable \"{verbId}\" weapon.");
+        }
+
+        if (holder.Budget.ReactionUsed || CoreConditions.HasFlag(rules, s, unit, CoreConditions.NoReactionFlag))
+        {
+            throw new InvalidOperationException($"Unit {unit.Value} cannot take \"{verbId}\" now: its reaction is used or denied.");
         }
 
         return s with
         {
-            Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget with { ReactionUsed = true } }),
+            Units = s.Units.SetItem(s.Units.IndexOf(holder), holder with { Budget = holder.Budget with { ReactionUsed = true } }),
         };
     }
 

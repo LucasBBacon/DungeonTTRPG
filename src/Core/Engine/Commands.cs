@@ -52,6 +52,17 @@ public sealed record UseAbilityCommand(
 public sealed record SetReactionPolicyCommand(UnitId Unit, string AbilityId, AbilityModel.ReactionMode Mode) : Command;
 
 /// <summary>
+/// Sets <see cref="Unit"/>'s off-turn <c>onHit</c> policy to <see cref="Policy"/> (M1-16d-2 owner answer 13; lead's calls 16
+/// and 17): whether a charge ability is spent automatically when the unit's opportunity attack or Receive hits
+/// (<see cref="Unit.OffTurnOnHit"/>). It replaces any earlier setting, takes no tick and no budget, raises no event, and
+/// works in or out of combat and on any unit's turn; it lasts for the run. Refused for an unknown unit
+/// (<see cref="CommandError.UnknownUnit"/>) and for <see cref="AbilityModel.OnHitPolicy.Always"/> on a non-party unit
+/// (<see cref="CommandError.OnHitPolicyIsPartyOnly"/>; M1-23 lifts it). An undefined <see cref="Policy"/> is a programming
+/// error and <see cref="Engine.Apply(GameState, Command)"/> throws <see cref="System.ArgumentOutOfRangeException"/>.
+/// </summary>
+public sealed record SetOnHitPolicyCommand(UnitId Unit, AbilityModel.OnHitPolicy Policy) : Command;
+
+/// <summary>
 /// <see cref="Unit"/> stands up from prone (M1-13b plan call 4; CO 6.7; D-18). Refused for an unknown unit
 /// (<see cref="CommandError.UnknownUnit"/>), in combat out of turn (<see cref="CommandError.NotYourTurn"/>), for a unit
 /// holding no Prone (<see cref="CommandError.NotProne"/>) and under a <c>noOwnMovement</c> flag

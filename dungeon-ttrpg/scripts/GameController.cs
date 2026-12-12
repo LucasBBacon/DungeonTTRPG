@@ -93,8 +93,11 @@ public partial class GameController : Node3D
             // The step did not land where the path expects: out of combat a hero denied movement (Stunned, say) waits the
             // tick out in place (MoveDenied); in combat an opportunity attack may displace the hero (a Push) or kill it,
             // which ends the step's segment. The rest of the path no longer starts where the hero stands, so stop here;
-            // the next click waits or walks again. The core's events say what happened; the display computes no step.
-            if (_state.Pending is not null || _state.FindUnit(DemoLevel.Hero) is null || !StepLanded(queued))
+            // the next click waits or walks again. A Receive comes after the step has landed: one that kills the hero ends
+            // the run, so stop then too (the core refuses every command after it). The core's events say what happened;
+            // the display computes no step.
+            if (_state.Pending is not null || _state.Ended is not null || _state.FindUnit(DemoLevel.Hero) is null
+                || !StepLanded(queued))
             {
                 break;
             }

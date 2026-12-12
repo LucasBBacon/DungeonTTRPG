@@ -64,6 +64,15 @@ internal static class WeaponFixtures
     /// <summary><see cref="FrailId"/>: Fortitude −50, so every Fortitude save fails (M1-16c-2 Task 6).</summary>
     public static readonly string Frail = ContestKit.Def(FrailId, "condition", ContestKit.Add("fortitude", -50));
 
+    /// <summary>The id of <see cref="TraitMark"/>.</summary>
+    public const string TraitMarkId = "test.trait_mark";
+
+    /// <summary>
+    /// <see cref="TraitMarkId"/>: a <c>trait</c>-kind mark with no modifier (M1-16d-2 Task 3), so an <c>onHit</c> charge
+    /// applying it is not condition-applying and may fire on a reaction attack (VG 6.4 rule 5; lead's call 22).
+    /// </summary>
+    public static readonly string TraitMark = ContestKit.Def(TraitMarkId, "trait");
+
     /// <summary>The id of <see cref="OnHitFixture"/>.</summary>
     public const string OnHitId = "test.onhit";
 
@@ -76,11 +85,32 @@ internal static class WeaponFixtures
         AbilityFixtures.File, OnHitId, AbilityKind.Limited, new AbilityCost(CostKind.OnHit), new PoolUse("pool.fight", 1), null, null,
         [], [new AbilityEffect(AbilityFixtures.Clumsy)], null);
 
+    /// <summary>The id of <see cref="TraitCharge"/>.</summary>
+    public const string TraitChargeId = "test.onhit.trait";
+
+    /// <summary>
+    /// As <see cref="OnHitFixture"/>, applying <see cref="TraitMarkId"/> (a trait, not a condition): the off-turn charge a
+    /// reaction attack may take (M1-16d-2 Task 3; lead's call 22). One use of <c>pool.fight</c> (refill fight).
+    /// </summary>
+    public static readonly AbilityDefinition TraitCharge = OnHitFixture with { Id = TraitChargeId, Effects = [new AbilityEffect(TraitMarkId)] };
+
+    /// <summary>As <see cref="TraitCharge"/>, spending one use of <c>pool.turn</c> (refill turn; lead's call 29).</summary>
+    public static readonly AbilityDefinition TurnCharge = TraitCharge with { Id = "test.onhit.turn", Pool = new PoolUse("pool.turn", 1) };
+
     /// <summary>
     /// A monster's item attack record (M1-16b-2 Task 18, lead's call 13): <c>weaponAttack</c>, cost <c>attack</c>, declares
     /// Strength. Usable only with a <see cref="MonsterAttackProfile"/> (<see cref="RulesContext.WithMonsterProfiles"/>).
     /// </summary>
     public static readonly AbilityDefinition MonsterStrike = MonsterAttack("test.monster.strike", Ability.Strength);
+
+    /// <summary>The id of <see cref="MonsterPike"/>.</summary>
+    public const string MonsterPikeId = "test.monster.pike";
+
+    /// <summary>
+    /// The pike soldier's at-will attack (M1-16d-1 owner answer 15): <see cref="MonsterStrike"/> under its own id, used with
+    /// an item pike <see cref="MonsterAttackProfile"/>.
+    /// </summary>
+    public static readonly AbilityDefinition MonsterPike = MonsterStrike with { Id = MonsterPikeId };
 
     /// <summary>As <see cref="MonsterStrike"/>, declaring Dexterity.</summary>
     public static readonly AbilityDefinition MonsterShot = MonsterAttack("test.monster.shot", Ability.Dexterity);
@@ -123,7 +153,7 @@ internal static class WeaponFixtures
     /// the whole effects file, so every fixture effect a weapon test applies must be in this list.
     /// </summary>
     public static string[] EffectRecords(params string[] extraEffects) =>
-        [Exposed, Guarded, Keen, Shaky, Open, Clumsy, Sturdy, Frail, .. extraEffects];
+        [Exposed, Guarded, Keen, Shaky, Open, Clumsy, Sturdy, Frail, TraitMark, .. extraEffects];
 
     /// <summary>
     /// The repository content with <see cref="EffectRecords"/> as its effects file, <see cref="AbilityFixtures.PoolTable"/>,
@@ -167,6 +197,36 @@ internal static class WeaponFixtures
             pools: AbilityFixtures.PoolTable,
             abilities: extra,
             items: [.. ItemFixtures.All, Wand]);
+
+    /// <summary>
+    /// As <see cref="Rules"/>, with the pike made finesse (M1-16d-2 lead's call 25): a Receive weapon a Dexterity wielder
+    /// can Exploit with, which no M1 record is. The loader makes no finesse check, and W 21.1 rule 13 compares only
+    /// families of one verb (the pike's is the only <c>verb.receive</c> family).
+    /// </summary>
+    public static RulesContext FinessePikeRules(params string[] extraEffects) =>
+        RulesContext.Create(
+            ItemFixtures.RepositoryWith(FinessePikeEdit, EffectsEdit(extraEffects)),
+            pools: AbilityFixtures.PoolTable,
+            items: [.. ItemFixtures.All, Wand]);
+
+    /// <summary>
+    /// As <see cref="FinessePikeRules"/>, with <paramref name="extra"/> abilities and the further content
+    /// <paramref name="edits"/>.
+    /// </summary>
+    public static RulesContext FinessePikeRulesWith(
+        ImmutableArray<AbilityDefinition> extra, params (string File, Func<string, string> Edit)[] edits) =>
+        RulesContext.Create(
+            ItemFixtures.RepositoryWith([FinessePikeEdit, EffectsEdit([]), .. edits]),
+            pools: AbilityFixtures.PoolTable,
+            abilities: extra,
+            items: [.. ItemFixtures.All, Wand]);
+
+    // The pike made finesse.
+    private static (string, Func<string, string>) FinessePikeEdit =>
+        ("items/items.json", t => t.Replace(
+            "\"hands\": \"twoHanded\", \"reach\": 2, \"minReach\": 2, \"verb\": \"verb.receive\"",
+            "\"hands\": \"twoHanded\", \"finesse\": true, \"reach\": 2, \"minReach\": 2, \"verb\": \"verb.receive\"",
+            StringComparison.Ordinal));
 
     // The pike's family stripped of haftStrike.
     private static (string, Func<string, string>) HaftlessPikeEdit =>

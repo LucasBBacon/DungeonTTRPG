@@ -17,7 +17,7 @@ public static class GenVersion
 public static class RulesVersion
 {
     /// <summary>
-    /// The rules version this build implements. Version 16 (M1-16d-1): per-holder threat zones (reach, haft, improvised, unarmed); OAs are weapon attacks; Parry. Version 15 (M1-16c-2): Topple, Push, Cleave, Aim, Lunge and Nick resolve; the verb opt-out; the off-hand attack and the hand swap; per-target round marks and own-turn movement facts. Version 14 (M1-16c-1): verb records carry hook ids and open questions ruling 3's effect kinds; a weapon attack's verb is a query; Graze and Skewer resolve. Version 13 (M1-16b-2): <c>turnId</c> rises at each turn start and once at combat declaration; an <c>attack</c>-cost use opens or continues one Attack action; another action closes it; <c>act.attack</c> resolves through W 7.5 with Exploit once per turn; a Loading weapon shoots once per action; a party user's weapon hit on its own turn or opener asks the own-turn <c>onHit</c> choice at W 7.5 step 7; monster profile and <c>natural.*</c> attacks (fixture seam) roll one die with the profile's flat. Version 12 (M1-16a): weapon, family, verb and weapons-tuning records; a
+    /// The rules version this build implements. Version 17 (M1-16d-2): Receive; the off-turn onHit policy (never, always). Version 16 (M1-16d-1): per-holder threat zones (reach, haft, improvised, unarmed); OAs are weapon attacks; Parry. Version 15 (M1-16c-2): Topple, Push, Cleave, Aim, Lunge and Nick resolve; the verb opt-out; the off-hand attack and the hand swap; per-target round marks and own-turn movement facts. Version 14 (M1-16c-1): verb records carry hook ids and open questions ruling 3's effect kinds; a weapon attack's verb is a query; Graze and Skewer resolve. Version 13 (M1-16b-2): <c>turnId</c> rises at each turn start and once at combat declaration; an <c>attack</c>-cost use opens or continues one Attack action; another action closes it; <c>act.attack</c> resolves through W 7.5 with Exploit once per turn; a Loading weapon shoots once per action; a party user's weapon hit on its own turn or opener asks the own-turn <c>onHit</c> choice at W 7.5 step 7; monster profile and <c>natural.*</c> attacks (fixture seam) roll one die with the profile's flat. Version 12 (M1-16a): weapon, family, verb and weapons-tuning records; a
     /// weapon is light by its <c>weapon.light</c> field. Version 11 (M1-15b): the weapon-set swap and Retrieve, in and out of
     /// combat, and PickUp in combat; a dying non-hero drops everything it holds to the ground. Version 10 (M1-15a):
     /// item instances and the out-of-combat party view's MoveItem command. Version 9 (M1-14b): threatened zones and
@@ -30,5 +30,5 @@ public static class RulesVersion
     /// round 1 for an opener; an opener is charged to its striker's round-1 turn and takes no tick. Version 2 (M1-10):
     /// commands are refused after a run end, and moves in combat change.
     /// </summary>
-    public const int Current = 16;
+    public const int Current = 17;
 }

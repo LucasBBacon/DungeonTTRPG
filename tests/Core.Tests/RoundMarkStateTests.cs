@@ -48,7 +48,7 @@ public class RoundMarkStateTests
     {
         var s = Marked(Fight(), new RoundKeyUse("topple", 2), new RoundKeyUse("verbMoved", 1));
         var json = Snapshot.Save(s);
-        Assert.Contains("\"lastUsed\":[],\"roundMarks\":[{\"key\":\"topple\",\"round\":2},{\"key\":\"verbMoved\",\"round\":1}]}", json);
+        Assert.Contains("\"lastUsed\":[],\"roundMarks\":[{\"key\":\"topple\",\"round\":2},{\"key\":\"verbMoved\",\"round\":1}],\"offTurnOnHit\":\"Never\"}", json);
 
         var loaded = Snapshot.Load(json);
         Assert.Equal(s.FindUnit(P2)!.RoundMarks.ToArray(), loaded.FindUnit(P2)!.RoundMarks.ToArray());
@@ -66,7 +66,7 @@ public class RoundMarkStateTests
         var s = Calm();
         Assert.All(s.Units, u => Assert.False(u.RoundMarks.IsDefault));
         Assert.False((U(1, 0, 0) with { RoundMarks = default }).RoundMarks.IsDefault);
-        Assert.Contains("\"lastUsed\":[],\"roundMarks\":[]}", Snapshot.Save(s));
+        Assert.Contains("\"lastUsed\":[],\"roundMarks\":[],\"offTurnOnHit\":\"Never\"}", Snapshot.Save(s));
     }
 
     // P2 holds [verbMoved 1] in the save (in the round-2 fight, or out of combat when !inFight); the row's list replaces it.

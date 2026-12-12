@@ -55,6 +55,8 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 18 (M1-16d-2): units carry <c>offTurnOnHit</c>; move frames carry <c>phase</c>; the log gains
+    /// <c>setOnHitPolicy</c>.
     /// Version 17 (M1-16c-2): units carry round marks; budgets carry <c>squaresMoved</c>, <c>attacksDeclared</c> and
     /// <c>lightAttackAction</c>; the fight carries <c>turnStartAdjacent</c> and <c>lungeUsed</c>; weapon frames carry
     /// <c>declineVerb</c>, <c>secondary</c> and <c>primaryExploit</c>; the log gains <c>declineVerb</c> and <c>swapHands</c>.
@@ -87,7 +89,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 17;
+    public const int CurrentVersion = 18;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -150,6 +152,7 @@ public static class Snapshot
                 ActiveSet = u.ActiveSet.ToString(),
                 LastUsed = u.LastUsed.Select(k => new TurnKeyUseDto { Key = k.Key, TurnId = k.TurnId }).ToArray(),
                 RoundMarks = u.RoundMarks.Select(k => new RoundKeyUseDto { Key = k.Key, Round = k.Round }).ToArray(),
+                OffTurnOnHit = u.OffTurnOnHit.ToString(),
             }).ToArray(),
             Rng = new RngStreamsDto
             {
@@ -261,7 +264,8 @@ public static class Snapshot
                 [.. PersistenceJson.Need(u.Rallied, "unit rallied").Select(id => new UnitId(id))],
                 PersistenceJson.ParseEnum<WeaponSetId>(u.ActiveSet, "unit activeSet"),
                 [.. PersistenceJson.Need(u.LastUsed, "unit lastUsed").Select(k => PersistenceJson.Need(k, "unit lastUsed entry").ToUse())],
-                [.. PersistenceJson.Need(u.RoundMarks, "unit roundMarks").Select(k => PersistenceJson.Need(k, "unit roundMarks entry").ToUse())]);
+                [.. PersistenceJson.Need(u.RoundMarks, "unit roundMarks").Select(k => PersistenceJson.Need(k, "unit roundMarks entry").ToUse())],
+                PersistenceJson.ParseEnum<OnHitPolicy>(u.OffTurnOnHit, "unit offTurnOnHit"));
             NeedBoonIds(unit.Boons, $"unit {unit.Id.Value} boons");
             units.Add(unit);
         }
@@ -666,6 +670,9 @@ public static class Snapshot
 
         // The round each once-per-round key was last stamped on the unit, key-sorted (M1-16c-2 lead's call 2).
         [JsonPropertyName("roundMarks"), JsonPropertyOrder(19), JsonRequired] public RoundKeyUseDto?[]? RoundMarks { get; set; }
+
+        // The unit's off-turn onHit policy by name (M1-16d-2; owner answer 13).
+        [JsonPropertyName("offTurnOnHit"), JsonPropertyOrder(20), JsonRequired] public string? OffTurnOnHit { get; set; }
     }
 
     /// <summary>One last-used record: the key and the turn id it was last used on (WA-51).</summary>
@@ -1374,9 +1381,9 @@ public static class Snapshot
     }
 
     /// <summary>
-    /// A combat step suspended on an "ask me" opportunity attack (M1-14b plan call 7): the mover, the step's direction by
+    /// A combat step suspended on an "ask me" reaction (M1-14b plan call 7): the mover, the step's direction by
     /// name, the drag bit, the asked reactor and candidate, and the held events in held order, written as a suspended
-    /// use's are.
+    /// use's are, then the phase by name (M1-16d-2).
     /// </summary>
     private sealed class MoveFrameDto
     {
@@ -1386,6 +1393,9 @@ public static class Snapshot
         [JsonPropertyName("reactor"), JsonPropertyOrder(3), JsonRequired] public int? Reactor { get; set; }
         [JsonPropertyName("candidate"), JsonPropertyOrder(4), JsonRequired] public string? Candidate { get; set; }
         [JsonPropertyName("held"), JsonPropertyOrder(5), JsonRequired] public HeldEventDto?[]? Held { get; set; }
+
+        // The frame's phase by name (M1-16d-2 lead's call 1), written after the held events.
+        [JsonPropertyName("phase"), JsonPropertyOrder(6), JsonRequired] public string? Phase { get; set; }
 
         public static MoveFrameDto From(MoveFrame f)
         {
@@ -1402,6 +1412,7 @@ public static class Snapshot
                 Reactor = f.Reactor.Value,
                 Candidate = f.Candidate,
                 Held = f.Held.Select(HeldEventDto.Of).ToArray(),
+                Phase = f.Phase.ToString(),
             };
         }
 
@@ -1411,7 +1422,8 @@ public static class Snapshot
             PersistenceJson.Need(Drag, "moving drag"),
             new UnitId(PersistenceJson.Need(Reactor, "moving reactor")),
             PersistenceJson.Need(Candidate, "moving candidate"),
-            [.. PersistenceJson.Need(Held, "moving held").Select(e => PersistenceJson.Need(e, "moving held event").ToEvent())]);
+            [.. PersistenceJson.Need(Held, "moving held").Select(e => PersistenceJson.Need(e, "moving held event").ToEvent())],
+            PersistenceJson.ParseEnum<MovePhase>(Phase, "moving phase"));
     }
 
     /// <summary>

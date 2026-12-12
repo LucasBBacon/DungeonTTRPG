@@ -26,6 +26,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string EndTurnType = "endTurn";
     private const string UseAbilityType = "useAbility";
     private const string SetReactionPolicyType = "setReactionPolicy";
+    private const string SetOnHitPolicyType = "setOnHitPolicy";
     private const string StandType = "stand";
     private const string EscapeType = "escape";
     private const string ReleaseType = "release";
@@ -121,6 +122,10 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             Ability = p.AbilityId,
             Mode = p.Mode.ToString(),
         },
+        SetOnHitPolicyCommand p when !Enum.IsDefined(p.Policy) =>
+            throw new InvalidOperationException($"Cannot save an onHit policy with undefined value {(int)p.Policy}."),
+        // The log reuses its mode key (M1-16d-2 lead's call 18).
+        SetOnHitPolicyCommand p => new CommandDto { Type = SetOnHitPolicyType, Unit = p.Unit.Value, Mode = p.Policy.ToString() },
         null => throw new InvalidOperationException("Cannot save a null command."),
         _ => throw new NotSupportedException($"Unsupported command type {command.GetType().Name}."),
     };
@@ -202,9 +207,9 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new SnapshotFormatException($"Invalid save: a {type} command carries an ability.");
         }
 
-        if (type != SetReactionPolicyType && c.Mode is not null)
+        if (type != SetReactionPolicyType && type != SetOnHitPolicyType && c.Mode is not null)
         {
-            throw new SnapshotFormatException($"Invalid save: a {type} command carries a reaction mode.");
+            throw new SnapshotFormatException($"Invalid save: a {type} command carries a policy mode.");
         }
 
         if (type != UseAbilityType && c.AttackMode is not null)
@@ -337,6 +342,16 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
                     new UnitId(PersistenceJson.Need(c.Unit, "setReactionPolicy unit")),
                     PersistenceJson.Need(c.Ability, "setReactionPolicy ability"),
                     PersistenceJson.ParseEnum<ReactionMode>(c.Mode, "setReactionPolicy mode"));
+
+            case SetOnHitPolicyType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a setOnHitPolicy command carries move or answer fields.");
+                }
+
+                return new SetOnHitPolicyCommand(
+                    new UnitId(PersistenceJson.Need(c.Unit, "setOnHitPolicy unit")),
+                    PersistenceJson.ParseEnum<OnHitPolicy>(c.Mode, "setOnHitPolicy mode"));
 
             default:
                 throw new SnapshotFormatException($"Invalid save: unknown command type '{type}'.");

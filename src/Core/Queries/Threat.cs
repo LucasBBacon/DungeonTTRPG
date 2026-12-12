@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 
 namespace Dungeon.Core;
 
@@ -19,8 +20,8 @@ public static partial class Queries
     /// <c>noReaction</c>, pool spendable) and whose threatened zone (<see cref="Threat.InZone"/>) holds the mover's square
     /// (per holder, M1-16d-1) but not the square the step reaches. With <paramref name="drag"/> set, the unit the mover drags
     /// (<see cref="ForcedMovement.Dragged"/>) is left out (owner Q1). Empty when the mover is exempt: it holds Hidden, its
-    /// budget is <see cref="TurnBudget.Disengaged"/>, or <see cref="CoreConditions.FearExempt"/> holds (O4); and when the
-    /// mover is not in the state.
+    /// budget is <see cref="TurnBudget.Disengaged"/>, or <see cref="CoreConditions.FearExempt(RulesContext, GameState, UnitId)"/>
+    /// holds (O4); and when the mover is not in the state.
     /// <para>
     /// The query does not check that the step is legal, reads no reaction policy, draws nothing and ignores party
     /// knowledge: it is the rules-true provoker set. A player-facing preview must filter it (DH 17.6).
@@ -48,6 +49,81 @@ public static partial class Queries
         }
 
         return provokers.ToImmutable();
+    }
+
+    /// <summary>
+    /// Who Receives <paramref name="mover"/>'s own step <paramref name="dir"/> (W 7.1, W 8; M1-16d-2 lead's call 12),
+    /// read on the state <b>after</b> the step: the mover stands on the square it entered, and the step began on
+    /// <c>from = mover.Pos.Step(dir.Opposite())</c>. In unit id order, every unit for which <see cref="Threat.Receives"/>
+    /// holds. With <paramref name="drag"/> set, the unit the mover drags (<see cref="ForcedMovement.Dragged"/>, now on
+    /// <c>from</c>) is left out. Empty when the mover is not in the state. Applies the <c>nonMinion</c> filter but no
+    /// policy, does not check that the step was legal, draws nothing and ignores party knowledge (the rules-true set).
+    /// </summary>
+    public static ImmutableArray<UnitId> Receivers(RulesContext rules, GameState s, UnitId mover, Direction dir, bool drag)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(mover) is not { } unit)
+        {
+            return ImmutableArray<UnitId>.Empty;
+        }
+
+        var from = unit.Pos.Step(dir.Opposite());
+        UnitId? dragged = drag ? ForcedMovement.Dragged(s, mover)?.Id : null;
+        var receivers = ImmutableArray.CreateBuilder<UnitId>();
+        foreach (var holder in s.Units)
+        {
+            if (Threat.Receives(rules, s, unit, holder, from, dragged))
+            {
+                receivers.Add(holder.Id);
+            }
+        }
+
+        return receivers.ToImmutable();
+    }
+
+    /// <summary>
+    /// The squares where <paramref name="holder"/> would Receive a hostile entering from outside its zone (W 7.2 rule 7,
+    /// the <c>zoneRing</c> preview hint; M1-16d-2 lead's call 21; drawing it is M1-25's): row by row, then column by
+    /// column, every square at distance 1 to <see cref="Items.WeaponsTuning.ReachMax"/> that the holder sees
+    /// (<see cref="Sight.CanSee"/>: on the map, not a wall) and at whose distance it has a Receive weapon
+    /// (<see cref="WeaponAttack.ReceiveWeapon"/>). Empty when the holder is not in the state, has no Receive hand
+    /// (<see cref="WeaponAttack.GuardHand"/>), its reaction is used, it holds <c>noReaction</c>, or its HP is 0. Reads no
+    /// policy and no party knowledge, and draws nothing.
+    /// </summary>
+    public static ImmutableArray<GridPos> ReceiveRing(RulesContext rules, GameState s, UnitId holder)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(holder) is not { } unit || unit.Hp <= 0 || unit.Budget.ReactionUsed
+            || CoreConditions.HasFlag(rules, s, holder, CoreConditions.NoReactionFlag)
+            || WeaponAttack.GuardHand(rules, s, holder, VerbIds.Receive) is null)
+        {
+            return ImmutableArray<GridPos>.Empty;
+        }
+
+        int reach = rules.Weapons.ReachMax;
+        var ring = ImmutableArray.CreateBuilder<GridPos>();
+        for (long y = (long)unit.Pos.Y - reach; y <= (long)unit.Pos.Y + reach; y++)
+        {
+            for (long x = (long)unit.Pos.X - reach; x <= (long)unit.Pos.X + reach; x++)
+            {
+                if (x < 0 || y < 0 || x >= s.Map.Width || y >= s.Map.Height)
+                {
+                    continue;
+                }
+
+                var square = new GridPos(checked((int)x), checked((int)y));
+                int distance = GridPos.Distance(unit.Pos, square);
+                if (distance >= 1 && Sight.CanSee(s.Map, unit.Pos, square)
+                    && WeaponAttack.ReceiveWeapon(rules, s, holder, distance) is not null)
+                {
+                    ring.Add(square);
+                }
+            }
+        }
+
+        return ring.ToImmutable();
     }
 }
 
@@ -103,10 +179,54 @@ internal static class Threat
 
     /// <summary>
     /// Whether <paramref name="mover"/>'s own steps provoke no opportunity attack from anyone: it holds Hidden (M1-13a
-    /// ruling 4), its budget is <see cref="TurnBudget.Disengaged"/>, or <see cref="CoreConditions.FearExempt"/> holds (O4).
+    /// ruling 4), its budget is <see cref="TurnBudget.Disengaged"/>, or
+    /// <see cref="CoreConditions.FearExempt(RulesContext, GameState, UnitId)"/> holds (O4). As
+    /// <see cref="Exempt(RulesContext, GameState, Unit, GridPos)"/> judged from the mover's own square.
     /// </summary>
-    internal static bool Exempt(RulesContext rules, GameState s, Unit mover) =>
-        CoreConditions.HoldsHidden(s, mover.Id) || mover.Budget.Disengaged || CoreConditions.FearExempt(rules, s, mover.Id);
+    internal static bool Exempt(RulesContext rules, GameState s, Unit mover)
+    {
+        ArgumentNullException.ThrowIfNull(mover);
+        return Exempt(rules, s, mover, mover.Pos);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="mover"/>'s step that began on <paramref name="at"/> is exempt from the OA's and Receive's
+    /// strikes (owner answers 12 and 16; M1-16d-2 lead's call 6): it holds Hidden, its budget is
+    /// <see cref="TurnBudget.Disengaged"/> (neither depends on a square), or it is Frightened of a source it can see from
+    /// <paramref name="at"/> (<see cref="CoreConditions.FearExempt(RulesContext, GameState, UnitId, GridPos)"/>).
+    /// </summary>
+    internal static bool Exempt(RulesContext rules, GameState s, Unit mover, GridPos at)
+    {
+        ArgumentNullException.ThrowIfNull(mover);
+        return CoreConditions.HoldsHidden(s, mover.Id) || mover.Budget.Disengaged || CoreConditions.FearExempt(rules, s, mover.Id, at);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="holder"/> Receives <paramref name="mover"/>'s own step from <paramref name="from"/> (W 7.1,
+    /// W 8 "Receive on entry"; M1-16d-2 lead's call 5): the one predicate <see cref="Queries.Receivers"/> (and through it
+    /// the engine's enter walk and the Enter resume) and <see cref="Queries.ReceiveRing"/>'s reading share. It is judged
+    /// on the state <b>after</b> the step: the mover stands on the square it entered. It holds when the holder is of
+    /// another faction, is not <paramref name="dragged"/> (a dragged unit never Receives its dragger; it now stands on
+    /// <paramref name="from"/>), has HP above 0, has the mover's square and not <paramref name="from"/> in its zone
+    /// (<see cref="InZone"/>: it entered from outside), the mover is not <see cref="Exempt(RulesContext, GameState, Unit, GridPos)"/>
+    /// judged at <paramref name="from"/> (owner answer 16), and <see cref="Reactions.ReceiveOffered"/> holds (the
+    /// reaction, <c>noReaction</c>, the Receive weapon at the distance, and the <c>nonMinion</c> filter). Reads no policy
+    /// and draws nothing.
+    /// </summary>
+    internal static bool Receives(RulesContext rules, GameState s, Unit mover, Unit holder, GridPos from, UnitId? dragged)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(mover);
+        ArgumentNullException.ThrowIfNull(holder);
+        return holder.Faction != mover.Faction
+            && holder.Id != dragged
+            && holder.Hp > 0
+            && InZone(rules, s, holder, mover.Pos)
+            && !InZone(rules, s, holder, from)
+            && !Exempt(rules, s, mover, from)
+            && Reactions.ReceiveOffered(rules, s, holder.Id, mover.Id);
+    }
 
     /// <summary>
     /// Whether <paramref name="holder"/> holds a <see cref="ReactionTrigger.LeaveZone"/> reaction it may take now

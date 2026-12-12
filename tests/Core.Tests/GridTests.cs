@@ -39,6 +39,23 @@ public class GridTests
     [Fact] public void Indexer_rejects_out_of_bounds() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => GridMap.Parse(".")[new(1, 0)]);
 
+    [Fact]
+    public void Opposite_is_four_steps_round()
+    {
+        // M1-16d-2 Task 4: N<->S, NE<->SW, E<->W, SE<->NW, by four steps round the clockwise enum.
+        Assert.Equal(
+            new[] { Direction.S, Direction.SW, Direction.W, Direction.NW, Direction.N, Direction.NE, Direction.E, Direction.SE },
+            DirectionExt.All.Select(d => d.Opposite()));
+        var p = new GridPos(3, 4);
+        foreach (var d in DirectionExt.All)
+        {
+            Assert.Equal(d, d.Opposite().Opposite());
+            Assert.Equal(p, p.Step(d).Step(d.Opposite()));
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => ((Direction)9).Opposite());
+    }
+
     // Extra coverage beyond the brief: conventions and error messages.
 
     [Fact]

@@ -3,6 +3,7 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Xunit;
 using static Dungeon.Core.Tests.Fixtures;
 
@@ -132,6 +133,42 @@ public class MoveFramePersistenceTests
     }
 
     [Fact]
+    public void A_new_frame_defaults_to_Leave() =>
+        Assert.Equal(MovePhase.Leave, new MoveFrame(E3, Direction.W, false, P2, OaAsk, []).Phase);
+
+    // M1-16d-2 Task 1 (lead's call 1): a hand-made Enter frame. E3 has stepped W onto (1,2) and holds the turn; P2, a party
+    // reactor with its reaction unused, is asked about Receive, which it holds as no ability; the decision is on P2's square.
+    private static GameState Entered()
+    {
+        var asked = Asked();
+        var s = WithUnit(asked, E3, u => u with { Pos = P(1, 2) });
+        return s with { Moving = asked.Moving! with { Phase = MovePhase.Enter, Candidate = VerbIds.Receive, Held = [] } };
+    }
+
+    [Fact]
+    public void An_enter_frame_round_trips()
+    {
+        var entered = Entered();
+        Check(entered);
+        var frame = entered.Moving!;
+        Assert.DoesNotContain(VerbIds.Receive, entered.FindUnit(P2)!.Abilities);
+        Assert.Equal(P(1, 2), entered.FindUnit(E3)!.Pos);
+        Assert.Equal(entered.FindUnit(P2)!.Pos, entered.Pending!.Source);
+
+        var json = Snapshot.Save(entered);
+        Assert.Contains("\"phase\":\"Enter\"", json);
+        Assert.Contains("\"candidate\":\"verb.receive\",\"held\":[],\"phase\":\"Enter\"}", json);
+        var loaded = Snapshot.Load(json);
+        var back = loaded.Moving!;
+        Assert.Equal(
+            (frame.Mover, frame.Dir, frame.Drag, frame.Reactor, frame.Candidate, frame.Phase),
+            (back.Mover, back.Dir, back.Drag, back.Reactor, back.Candidate, back.Phase));
+        Assert.Empty(back.Held);
+        Assert.Equal(StateDigest.Of(entered), StateDigest.Of(loaded));
+        Assert.Equal(json, Snapshot.Save(loaded));
+    }
+
+    [Fact]
     public void The_move_frame_changes_the_digest()
     {
         var asked = Asked();
@@ -147,6 +184,7 @@ public class MoveFramePersistenceTests
             asked with { Moving = f with { Candidate = Oa } },
             asked with { Moving = f with { Held = [] } },
             asked with { Moving = f with { Held = [.. f.Held, .. f.Held] } },
+            asked with { Moving = f with { Phase = MovePhase.Enter, Candidate = VerbIds.Receive } },
         };
         var digests = variants.Select(StateDigest.Of).ToArray();
         Assert.Equal(digests.Length, digests.Distinct().Count());
@@ -187,6 +225,12 @@ public class MoveFramePersistenceTests
             ("the decision off the reactor's square", asked with { Pending = pending with { Source = P(0, 0) } }),
             ("the decision naming another unit", asked with { Pending = pending with { Unit = P1, Source = P(3, 2) } }),
             ("a bad held event", asked with { Moving = f with { Held = [new ConditionEnded(0, Catalogue.Hidden, P1, ConditionEndReason.Triggered)] } }),
+
+            // M1-16d-2 Task 1 (lead's call 1): the phase is defined, and Enter if and only if the candidate is Receive. In the
+            // last row P2 holds verb.receive, so only the explicit Leave refusal can throw.
+            ("unknown phase", asked with { Moving = f with { Phase = (MovePhase)99 } }),
+            ("Enter with the OA candidate", asked with { Moving = f with { Phase = MovePhase.Enter } }),
+            ("Leave with Receive", WithUnit(asked, P2, u => u with { Abilities = Sorted([.. u.Abilities, VerbIds.Receive]) }) with { Moving = f with { Candidate = VerbIds.Receive } }),
         };
 
         foreach (var (name, s) in cases)
@@ -204,9 +248,16 @@ public class MoveFramePersistenceTests
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(held, "\"held\":[{\"type\":\"unitStood\",\"unit\":1}]")));
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(held, "\"held\":[null]")));
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"dir\":\"W\"", "\"dir\":\"99\"")));
+        Assert.Contains("\"phase\":\"Leave\"", json);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"phase\":\"Leave\"", "\"phase\":\"Sideways\"")));
 
-        // The sound frame passes.
+        // The sound frame passes, and so does an Enter frame asking about verb.receive, which the reactor holds as no
+        // ability (M1-16d-2 Task 1).
         Check(asked);
+        var entered = asked with { Moving = f with { Phase = MovePhase.Enter, Candidate = VerbIds.Receive } };
+        Assert.DoesNotContain(VerbIds.Receive, entered.FindUnit(P2)!.Abilities);
+        Check(entered);
+        Assert.Equal(MovePhase.Enter, Snapshot.Load(Snapshot.Save(entered)).Moving!.Phase);
     }
 
     private static bool Throws<T>(Action act)
@@ -244,6 +295,10 @@ public class MoveFramePersistenceTests
             Assert.Contains(field, asked);
             Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(asked.Replace(field, string.Empty)));
         }
+
+        // M1-16d-2 Task 1: the phase is the frame's last field, so its leading comma goes with it and the JSON stays valid.
+        Assert.Contains(",\"phase\":\"Leave\"}", asked);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(asked.Replace(",\"phase\":\"Leave\"", string.Empty)));
     }
 
     // --- The rules-dependent part, checked on the answer ---
@@ -428,6 +483,148 @@ public class MoveFramePersistenceTests
             Assert.Single(r.State.Effects, e => e.EffectId == Mark && e.Holder == P5);
             Assert.Equal(take, r.State.FindUnit(P3)!.Budget.ReactionUsed);
             Assert.False(r.State.FindUnit(P2)!.Budget.ReactionUsed);
+        }
+    }
+
+    // --- M1-16d-2 Task 7: the Enter frame (lead's calls 2 and 28; Review Focus 2) ---
+    //
+    // On the weapon fixtures' rules: P1 (the hero, a pike, Strength 1) at (2,2), its Receive on ask me; E2 (a tough foe)
+    // at (5,2) steps W to (4,2) on its turn, entering P1's reach from distance 3, and P1 is asked (an Enter frame).
+
+    private static readonly UnitId E2 = new(2);
+    private const string Pike = "item.weapon.pike";
+    private static readonly RulesContext WR = WeaponFixtures.Rules();
+
+    private static GameState EnterScene(params Unit[] extra)
+    {
+        var s = GameState.Create(
+            Open, [WeaponFixtures.Hero(1, 2, 2, str: 1), WeaponFixtures.ToughFoe(2, 5, 2), .. extra], 7, hero: P1);
+        s = WeaponFixtures.InFight(WeaponFixtures.Arm(WR, s, P1, Pike), [E2, P1, .. extra.Select(u => u.Id)]);
+        var set = Engine.Apply(s, new SetReactionPolicyCommand(P1, VerbIds.Receive, ReactionMode.AskMe), WR);
+        Assert.True(set.Ok, set.Error.ToString());
+        return set.State;
+    }
+
+    private static GameState EnterAsked(GameState s, MoveCommand move)
+    {
+        var r = Engine.Apply(s, move, WR);
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal((MovePhase.Enter, P1), (r.State.Moving?.Phase, r.State.Moving?.Reactor));
+        return r.State;
+    }
+
+    private static readonly MoveCommand EnterWest = new(E2, Direction.W);
+
+    [Fact]
+    public void An_enter_frame_saves_loads_and_resumes_to_the_same_result()
+    {
+        var asked = EnterAsked(EnterScene(), EnterWest);
+        var json = Snapshot.Save(asked);
+        Assert.Contains("\"candidate\":\"verb.receive\",\"held\":[{\"type\":\"unitMoved\"", json);
+        Assert.Contains(",\"phase\":\"Enter\"}", json);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+        Assert.Equal(StateDigest.Of(asked), StateDigest.Of(loaded));
+        Assert.Equal(MovePhase.Enter, loaded.Moving!.Phase);
+
+        foreach (bool take in new[] { false, true })
+        {
+            var live = Engine.Apply(asked, Answer(asked, take), WR);
+            var resumed = Engine.Apply(loaded, Answer(loaded, take), WR);
+            Assert.True(live.Ok, live.Error.ToString());
+            Assert.True(resumed.Ok, resumed.Error.ToString());
+            Assert.Equal(Snapshot.Save(live.State), Snapshot.Save(resumed.State));
+            Assert.Equal(StateDigest.Of(live.State), StateDigest.Of(resumed.State));
+            Assert.Equal(Texts(live.Events), Texts(resumed.Events));
+
+            // Carry (a): the loaded Enter frame resumes through the Enter branch, never the Leave path (which would refuse
+            // verb.receive as no leaveZone reaction, or step again): no step, no opportunity attack, and the take is a
+            // Receive.
+            Assert.DoesNotContain(resumed.Events, e => e is UnitMoved or OpportunityAttacked);
+            Assert.Equal(take, resumed.Events.Contains(new ReactionTaken(P1, VerbIds.Receive)));
+            Assert.Equal(P(4, 2), resumed.State.FindUnit(E2)!.Pos);
+            Assert.Null(resumed.State.Moving);
+            Assert.Null(resumed.State.Pending);
+        }
+    }
+
+    [Fact]
+    public void A_resumed_enter_frame_whose_reactor_no_longer_receives_throws()
+    {
+        var asked = EnterAsked(EnterScene(), EnterWest);
+        var f = asked.Moving!;
+
+        // The drag scene: E2 grapples the party P3 at (6,2) and drags it W; P3 follows onto (5,2), the step's start.
+        var dragScene = EnterScene(WeaponFixtures.Hero(3, 6, 2));
+        var (_, grappled, outcome, _) = Conditions.Run(
+            WR, dragScene, new ConditionApplication(Catalogue.Grappled, P3, new EffectSource(E2), ConditionEntry.SkillAction));
+        Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+        var dragged = EnterAsked(grappled, new MoveCommand(E2, Direction.W, Drag: true));
+        Assert.Equal(P(5, 2), dragged.FindUnit(P3)!.Pos);
+
+        // The positive controls: both sound frames resume on either answer.
+        foreach (var sound in new[] { asked, dragged })
+        {
+            foreach (bool take in new[] { false, true })
+            {
+                var r = Engine.Apply(sound, Answer(sound, take), WR);
+                Assert.True(r.Ok, r.Error.ToString());
+            }
+        }
+
+        var cases = new (string Name, GameState State)[]
+        {
+            // The reactor's pike now in its spare set: no Receive weapon.
+            ("the pike in the spare set", WithUnit(asked, P1, u => u with { ActiveSet = WeaponSetId.B })),
+
+            // E2 now on (3,2): the rebuilt start (4,2) is inside P1's zone, so the step did not enter from outside.
+            ("the start inside the zone", WithUnit(asked, E2, u => u with { Pos = P(3, 2) })),
+
+            // The mover exempt.
+            ("the mover Disengaged", WithUnit(asked, E2, u => u with { Budget = u.Budget with { Disengaged = true } })),
+
+            // E2 now on the west edge (0,2), inside P1's reach-2 zone, and the frame's step E: the rebuilt start (-1,2) is
+            // off the map. Only the walkable check stands between the resume and reading that square.
+            ("the start off the map", WithUnit(asked, E2, u => u with { Pos = P(0, 2) }) with { Moving = f with { Dir = Direction.E } }),
+
+            // The rebuilt start (5,2) is a wall.
+            ("the start a wall", asked with { Map = asked.Map.With(P(5, 2), Tile.Wall) }),
+
+            // A drag with no held unit.
+            ("a drag holding no unit", asked with { Moving = f with { Drag = true } }),
+
+            // A drag whose held unit is not on the rebuilt start: P3 now on (5,3).
+            ("the held unit off the start", WithUnit(dragged, P3, u => u with { Pos = P(5, 3) })),
+        };
+
+        Assert.Equal(P(-1, 2), P(0, 2).Step(Direction.E.Opposite()));
+        Assert.False(asked.Map.InBounds(P(-1, 2)));
+        Assert.True(Threat.InZone(WR, asked, asked.FindUnit(P1)!, P(0, 2)));
+        foreach (var (name, s) in cases)
+        {
+            foreach (bool take in new[] { false, true })
+            {
+                var thrown = Record.Exception(() => Engine.Apply(s, Answer(s, take), WR));
+                Assert.True(
+                    thrown?.GetType() == typeof(InvalidOperationException),
+                    $"{name} ({(take ? "take" : "decline")}): {thrown?.GetType().Name ?? "no exception"}: {thrown?.Message}");
+            }
+        }
+
+        // Check 1: the sound frame answered under rules where verb.receive is inert (its wave moved to M2, which gives no
+        // hook).
+        var inert = RulesContext.Create(
+            ItemFixtures.RepositoryWith(("items/verbs.json", t => t
+                .Replace("{\"id\": \"verb.receive\", \"kind\": \"guard\", \"wave\": \"M1\"", "{\"id\": \"verb.receive\", \"kind\": \"guard\", \"wave\": \"M2\"", StringComparison.Ordinal)
+                .Replace(", \"hook\": \"hook.verb.receive\"", string.Empty, StringComparison.Ordinal))),
+            pools: AbilityFixtures.PoolTable,
+            items: [.. ItemFixtures.All, WeaponFixtures.Wand]);
+        Assert.True(Waves.IsInert(inert.FindVerb(VerbIds.Receive)!.Wave));
+        foreach (bool take in new[] { false, true })
+        {
+            var thrown = Record.Exception(() => Engine.Apply(asked, Answer(asked, take), inert));
+            Assert.True(thrown?.GetType() == typeof(InvalidOperationException), $"inert verb: {thrown?.GetType().Name}: {thrown?.Message}");
+            Assert.Contains("built reaction verb", thrown!.Message, StringComparison.Ordinal);
         }
     }
 }

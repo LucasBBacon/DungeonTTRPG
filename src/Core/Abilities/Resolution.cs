@@ -384,7 +384,7 @@ internal static class Resolution
     /// ability <paramref name="user"/> holds after <paramref name="after"/> (from the start when null) in ordinal order
     /// whose cost is <c>onHit</c> and that it can pay (<see cref="AbilityUse.Payable"/>), when the user is a party unit
     /// in a fight that has not ended, on its own turn or as the opener before round 1; null otherwise. A foe is never
-    /// asked (until M1-23), and off its own turn no unit is (until M1-16d).
+    /// asked (until M1-23), and off its own turn the policy reader <see cref="OffTurnCharge"/> takes over (M1-16d-2).
     /// </summary>
     private static string? NextOnHit(RulesContext rules, GameState s, UnitId user, string? after)
     {
@@ -415,6 +415,65 @@ internal static class Resolution
     }
 
     /// <summary>
+    /// The off-turn <c>onHit</c> charge (M1-16d-2 Task 3; lead's calls 13, 14 and 26; owner answer 13; W 7.5 step 7): when
+    /// <paramref name="user"/> is a party unit whose <see cref="Unit.OffTurnOnHit"/> is <see cref="OnHitPolicy.Always"/>,
+    /// in a fight that has not ended, off its own turn (<see cref="Turns.OwnTurn"/>), the first ability it holds in ordinal
+    /// order whose cost is <c>onHit</c> and that it can pay (<see cref="AbilityUse.Payable"/>); on a reaction attack
+    /// (<see cref="WeaponAttack.IsReaction"/>) one that applies a condition (<see cref="AppliesCondition"/>) is skipped
+    /// whole (VG 6.4 rule 5). Null otherwise. Pure: it draws nothing. A foe never pays (lead's call 16, until M1-23), and
+    /// the own turn is <see cref="NextOnHit"/>'s ask.
+    /// </summary>
+    private static AbilityDefinition? OffTurnCharge(RulesContext rules, GameState s, UnitId user, AttackRole role)
+    {
+        if (s.Ended is not null || s.Combat is null
+            || s.FindUnit(user) is not { Faction: Faction.Party, OffTurnOnHit: OnHitPolicy.Always } holder)
+        {
+            return null;
+        }
+
+        if (Turns.OwnTurn(s, user))
+        {
+            return null;
+        }
+
+        bool reaction = WeaponAttack.IsReaction(role);
+        foreach (var id in holder.Abilities)
+        {
+            if (rules.FindAbility(id) is not { Cost.Kind: CostKind.OnHit } ability)
+            {
+                continue;
+            }
+
+            if (reaction && AppliesCondition(rules, ability))
+            {
+                continue;
+            }
+
+            if (AbilityUse.Payable(rules, s, user, ability) == CommandError.None)
+            {
+                return ability;
+            }
+        }
+
+        return null;
+    }
+
+    // Lead's call 14: whether any of `a`'s effects is condition-kind (EffectSourceKind.Condition): a CO condition record or a
+    // condition-kind effect definition such as Clumsy.
+    private static bool AppliesCondition(RulesContext rules, AbilityDefinition a)
+    {
+        foreach (var e in a.Effects.IsDefault ? [] : a.Effects)
+        {
+            if (rules.Definition(e.Id).Kind == EffectSourceKind.Condition)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// <paramref name="reactor"/>'s opportunity attack with its <see cref="ReactionTrigger.LeaveZone"/> reaction
     /// <paramref name="abilityId"/> on <paramref name="mover"/> (M1-14b plan call 5; W 8), resolved before the step with
     /// the mover still on its old square. The caller has judged the candidate legal (<see cref="Threat.Provokes"/>) and
@@ -428,9 +487,10 @@ internal static class Resolution
     /// <c>ifItChangesOutcome</c>; no other reaction answers it (lead's call 16), so the OA never asks. A fired Parry
     /// spends the mover's own reaction and raises <see cref="ReactionTaken"/> (<c>"verb.parry"</c>) between
     /// <see cref="AttackDeclared"/> and <see cref="AttackRolled"/>. Then, unless the run has ended, the reactor's Hidden end
-    /// (<see cref="EndHidden"/>), after the attack's <see cref="ExploitApplied"/>. Nothing is paid (<see cref="Pay"/>) and
-    /// no <see cref="AbilityUsed"/>, <see cref="AbilityCostPaid"/>, <see cref="TargetsLocked"/> or
-    /// <see cref="AbilityResolved"/> is raised: <c>abilityResolved</c> means an own action resolved (AB:1235). When the
+    /// (<see cref="EndHidden"/>), after the attack's <see cref="ExploitApplied"/>. No ability use is paid: no
+    /// <see cref="AbilityUsed"/>, <see cref="TargetsLocked"/> or <see cref="AbilityResolved"/> is raised
+    /// (<c>abilityResolved</c> means an own action resolved, AB:1235); under the reactor's off-turn policy <c>always</c> a
+    /// hit pays one <c>onHit</c> charge inline (<see cref="AbilityCostPaid"/>, <see cref="OffTurnCharge"/>). When the
     /// run ends, <see cref="RunEnded"/> is the last event. Throws <see cref="InvalidOperationException"/> when the ability
     /// is not a <c>leaveZone</c> reaction, when the reactor has no opportunity weapon at that distance, or when
     /// <see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/> does.
@@ -466,6 +526,48 @@ internal static class Resolution
     }
 
     /// <summary>
+    /// <paramref name="reactor"/>'s Receive on <paramref name="mover"/> (M1-16d-2 lead's calls 7, 10 and 11; W 7.1 :670,
+    /// W 8), resolved after the mover's step with the mover on the square it entered. The caller has judged the Receive
+    /// (<see cref="Threat.Receives"/>) and its policy as firing. Events: <see cref="ReactionTaken"/> with
+    /// <c>"verb.receive"</c> (the take, <see cref="Reactions.TakeGuard"/>: the reaction spent, no pool); then, on the paid
+    /// state, the weapon <see cref="WeaponAttack.ReceiveWeapon"/> picks at the reactor's distance to the mover, attacked
+    /// with through <see cref="ReactionAttack"/> with <see cref="AttackRole.Receive"/>. The mover may Parry the roll,
+    /// automatically (owner answer 11): a fired Parry raises <see cref="ReactionTaken"/> (<c>"verb.parry"</c>) between
+    /// <see cref="AttackDeclared"/> and <see cref="AttackRolled"/>. Then, unless the run has ended, the reactor's Hidden end
+    /// (<see cref="EndHidden"/>), after the attack's <see cref="ExploitApplied"/>. No marker event and no
+    /// <see cref="VerbFired"/> (<c>verb.receive</c> fires nothing on the hit), no <see cref="AbilityUsed"/>,
+    /// <see cref="TargetsLocked"/> or <see cref="AbilityResolved"/>; under the reactor's off-turn policy <c>always</c> a
+    /// hit pays one <c>onHit</c> charge inline (<see cref="OffTurnCharge"/>). Never suspends. When the run ends,
+    /// <see cref="RunEnded"/> is the last event. Throws <see cref="InvalidOperationException"/> when
+    /// <see cref="Reactions.TakeGuard"/> does, or when the reactor has no Receive weapon at that distance.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) Receive(
+        RulesContext rules, GameState s, UnitId reactor, UnitId mover)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var before = s;
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        s = Reactions.TakeGuard(rules, s, reactor, VerbIds.Receive);
+        events.Add(new ReactionTaken(reactor, VerbIds.Receive));
+
+        var target = s.FindUnit(mover)
+            ?? throw new InvalidOperationException($"Unit {mover.Value} is not in the state; it cannot be Received.");
+        int distance = GridPos.Distance(s.FindUnit(reactor)!.Pos, target.Pos);
+        var pick = WeaponAttack.ReceiveWeapon(rules, s, reactor, distance)
+            ?? throw new InvalidOperationException(
+                $"Unit {reactor.Value} has no Receive weapon at distance {distance} from unit {mover.Value}.");
+        s = ReactionAttack(rules, s, reactor, mover, pick, AttackRole.Receive, events);
+
+        if (s.Ended is null)
+        {
+            s = EndHidden(rules, s, reactor, carried: false, before, events.ToImmutable(), events);
+        }
+
+        return (events.ToImmutable(), s);
+    }
+
+    /// <summary>
     /// <paramref name="reactor"/>'s reaction attack on <paramref name="mover"/> with <paramref name="pick"/> in
     /// <paramref name="role"/> (M1-16d-1 Task 4; lead's calls 3, 4, 7 and 21; W 7.5): a surrogate own-turn weapon attack.
     /// The pick's ability is stripped of its <c>damage</c>, <c>effects</c> and <c>forcedMovement</c>, so the hand, the
@@ -479,7 +581,8 @@ internal static class Resolution
     /// Then the outcome as an own-turn attack's (<see cref="Struck"/>), Graze reading the plan's pre-window setup. A
     /// Cleave that follows opens the same Parry-only window on its second target (lead's call 17). The once-per-turn
     /// keys are the global <see cref="GameState.TurnId"/>'s, the mover's turn on an OA. A reaction never suspends: the
-    /// step-7 gate is shut off the reactor's own turn, and the attack facts are written only by the unit holding the turn.
+    /// step-7 ask is shut off the reactor's own turn, and the off-turn charge is taken inline (<see cref="OffTurnCharge"/>,
+    /// M1-16d-2); the attack facts are written only by the unit holding the turn.
     /// </summary>
     internal static GameState ReactionAttack(
         RulesContext rules, GameState s, UnitId reactor, UnitId mover, ReactionWeapon pick, AttackRole role,
@@ -999,8 +1102,9 @@ internal static class Resolution
     // A weapon attack's outcome (W 7.5 steps 5 to 7): the roll against the setup the window left, AttackRolled; on a miss
     // Graze (step 6, Grazed) and the stop; on a hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends
     // the attack on an OnHit decision for the user, its frame holding no window, the post-window setup and the roll that
-    // hit (ContinueOnHit takes it up); otherwise LandWeapon. `preWindow` is the setup before the reaction window (the
-    // plan's, or the suspended frame's), which Graze's reaction test reads (W 7.6).
+    // hit (ContinueOnHit takes it up); else, off the user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2
+    // Task 3), its effects landing after the weapon's; otherwise LandWeapon. `preWindow` is the setup before the reaction
+    // window (the plan's, or the suspended frame's), which Graze's reaction test reads (W 7.6).
     private static GameState Struck(
         RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup preWindow, ContestSetup setup,
         D20Roll roll, ImmutableArray<GameEvent>.Builder events)
@@ -1029,6 +1133,14 @@ internal static class Resolution
                 Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: plan.Aim,
                 DeclineVerb: use.DeclineVerb);
             return Suspend(s, frame, events, DecisionKind.OnHit, use.User);
+        }
+
+        if (OffTurnCharge(rules, s, use.User, DeclaredRole(use)) is { } charge)
+        {
+            // M1-16d-2 lead's call 13: no ChargeOpener (off the own turn there is no opener) and no Suspend.
+            var (_, pools, paid) = Pay(rules, s, use.User, charge);
+            events.Add(new AbilityCostPaid(use.User, charge.Id, default, pools));
+            return LandWeapon(rules, paid, use, target, plan, result, events, charge.Effects);
         }
 
         return LandWeapon(rules, s, use, target, plan, result, events);

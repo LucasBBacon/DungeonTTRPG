@@ -283,13 +283,26 @@ public static partial class Conditions
     /// instance whose record is flagged <see cref="ConditionFlags.FearMovement"/> (not suppressed in its modifiers) and
     /// whose source is a present unit the mover, where it stands, can see (<see cref="Sight.CanSee"/>). Its own movement
     /// then provokes no opportunity attack from anyone. As <see cref="StepTowardFear"/>, without the distance test; a gone
-    /// or environment source exempts nothing, and an unknown mover is not exempt.
+    /// or environment source exempts nothing, and an unknown mover is not exempt. Judged from the mover's own square: the
+    /// overload with <c>at</c> judges it from another.
     /// </summary>
     internal static bool FearExempt(RulesContext rules, GameState s, UnitId mover)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        if (s.FindUnit(mover) is not { } unit)
+        return s.FindUnit(mover) is { } unit && FearExempt(rules, s, mover, unit.Pos);
+    }
+
+    /// <summary>
+    /// As <see cref="FearExempt(RulesContext, GameState, UnitId)"/>, with the sight to the fear source judged from
+    /// <paramref name="at"/> rather than the mover's square (M1-16d-2 lead's call 6; owner answer 16): a Receive judges a
+    /// Frightened step from the square it began on, wherever the mover now stands. An unknown mover is not exempt.
+    /// </summary>
+    internal static bool FearExempt(RulesContext rules, GameState s, UnitId mover, GridPos at)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(mover) is null)
         {
             return false;
         }
@@ -302,7 +315,7 @@ public static partial class Conditions
                 continue;
             }
 
-            if (Sight.CanSee(s.Map, unit.Pos, source.Pos) && !Relations.Suppressed(rules, s, e, SuppressPart.Modifiers))
+            if (Sight.CanSee(s.Map, at, source.Pos) && !Relations.Suppressed(rules, s, e, SuppressPart.Modifiers))
             {
                 return true;
             }
