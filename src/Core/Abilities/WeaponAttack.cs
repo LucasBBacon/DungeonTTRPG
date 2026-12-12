@@ -142,6 +142,27 @@ internal static class WeaponAttack
         return fewest;
     }
 
+    /// <summary>
+    /// The squares Push's verb part moves a target hit with <paramref name="item"/> (M1-16e-2 lead's call 10; W 18.4
+    /// Heavy Push, W 7.1 :659): the largest <see cref="PropertyDefinition.PushSquares"/> among the item's property
+    /// records, never below 1. The item's records count only when <paramref name="verb"/>, the attack's verb when it is
+    /// on, is <c>verb.push</c> (W 18.4 :1872-1873); otherwise, and for no item, 1. It keys off the attack's verb and
+    /// source item, not the family, so any Push source can carry it. Pure; draws nothing.
+    /// </summary>
+    internal static int PushSquaresFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int most = 1;
+        if (item is not null && IsVerb(verb, VerbIds.Push))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                most = property.PushSquares is { } m ? Math.Max(most, m) : most;
+            }
+        }
+
+        return most;
+    }
+
     private static bool IsVerb(VerbDefinition? verb, string id) =>
         verb is not null && string.Equals(verb.Id, id, StringComparison.Ordinal);
 
@@ -1153,9 +1174,14 @@ internal static class WeaponAttack
     }
 
     /// <summary>
-    /// The squares Push moves its target (W 7.1 :659): 1 in M1. The seam M1-16e's Heavy Push widens.
+    /// The squares Push moves its target (W 7.1 :659): 1, or the attack's item's <c>pushSquares</c> while Push is on
+    /// (Heavy Push, M1-16e-2): <see cref="PushSquaresFor"/> of the plan's source item and verb.
     /// </summary>
-    internal static int PushSquares(AttackPlan plan) => 1;
+    internal static int PushSquares(RulesContext rules, AttackPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return PushSquaresFor(rules, plan.Source.Item, plan.Verb);
+    }
 
     /// <summary>
     /// The forced-movement parts of <paramref name="ability"/>'s hit on <paramref name="target"/> at W 7.5 step 10
@@ -1181,7 +1207,7 @@ internal static class WeaponAttack
             return parts;
         }
 
-        return parts.Add(new ForcedPart(ForcedKind.Push, PushSquares(plan), VerbSourced: verb.VerbSourcedMove));
+        return parts.Add(new ForcedPart(ForcedKind.Push, PushSquares(rules, plan), VerbSourced: verb.VerbSourcedMove));
     }
 
     /// <summary>

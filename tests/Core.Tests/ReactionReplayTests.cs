@@ -229,11 +229,11 @@ public class ReactionReplayTests
     private static readonly GridPos OaStart = new(1, 1);
     private static readonly GridPos OaPushed = new(2, 2);
 
-    private static GameState OaScene(ulong seed, Func<Unit, Unit>? hero = null, Unit? foe = null)
+    private static GameState OaScene(ulong seed, Func<Unit, Unit>? hero = null, Unit? foe = null, string weapon = Warhammer)
     {
         var h = Reacting(Hero(1, 0, 0, str: 2));
         var s = GameState.Create(Open, [hero is null ? h : hero(h), foe ?? ToughFoe(2, 1, 1)], seed);
-        s = Give(Arm(R, s, H, Warhammer), F, AbilityFixtures.Exposed);
+        s = Give(Arm(R, s, H, weapon), F, AbilityFixtures.Exposed);
         return InFight(s, F, H);
     }
 
@@ -264,6 +264,41 @@ public class ReactionReplayTests
 
         Assert.Equal(AttackRole.Opportunity, Assert.Single(Of<AttackDeclared>(played, 0)).Role);
         Assert.Equal(new GridPos(3, 2), played.Final.FindUnit(F)!.Pos);
+        AssertReplays(played, script, seed);
+    }
+
+    // M1-16e-2 Task 3 (lead's call 10): Gatebreaker's Heavy Push on the OA moves the foe 2 squares along (0,0) -> (1,1),
+    // to (3,3), and ends the step: the foe's only UnitMoveds are the push's two.
+    private static readonly GridPos HeavyPushed = new(3, 3);
+
+    private static bool CutShortByHeavyPush(ImmutableArray<GameEvent> events) =>
+        events.OfType<AttackRolled>().SingleOrDefault() is { Result: { Hit: true, Crit: false } }
+        && events.OfType<VerbFired>().Any(v => v.Verb == VerbIds.Push && v.Result == VerbResult.Applied)
+        && events.OfType<UnitMoved>().Where(m => m.Unit == F).ToArray() is [{ From: var a, To: var b }, { From: var c, To: var d }]
+        && a == OaStart && b == OaPushed && c == OaPushed && d == HeavyPushed;
+
+    [Fact]
+    public void An_OA_with_Heavy_Push_replays_identically()
+    {
+        // The foe's step provokes the hero's Gatebreaker OA; its 2-square Push ends the step. The foe walks on from the
+        // pushed square to (4,3); on its turn the hero closes in to (3,2) and strikes.
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(F, Direction.E)),
+            Cmd(new MoveCommand(F, Direction.E)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(new MoveCommand(H, Direction.SE)),
+            Cmd(new MoveCommand(H, Direction.SE)),
+            Cmd(new MoveCommand(H, Direction.E)),
+            Cmd(Command(H, F)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+
+        var (seed, played) = Seeded(x => OaScene(x, weapon: "item.weapon.gatebreaker"), script, p => CutShortByHeavyPush(p.Events[0]));
+        Assert.False(Weapons.IsStrained(R, OaScene(seed, weapon: "item.weapon.gatebreaker"), H, R.FindItem("item.weapon.gatebreaker")!));
+
+        Assert.Equal(AttackRole.Opportunity, Assert.Single(Of<AttackDeclared>(played, 0)).Role);
+        Assert.Equal(new GridPos(4, 3), played.Final.FindUnit(F)!.Pos);
         AssertReplays(played, script, seed);
     }
 

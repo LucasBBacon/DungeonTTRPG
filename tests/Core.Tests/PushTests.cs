@@ -25,9 +25,10 @@ public class PushTests
 
     private const string Warhammer = "item.weapon.warhammer";
     private const string Sling = "item.weapon.sling";
+    private const string Gatebreaker = "item.weapon.gatebreaker";
 
     private static readonly RulesContext R = RulesWith(
-        [OnHitFixture, PushOne, PushThree, AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null)],
+        [OnHitFixture, PushOne, PushTwo, PushThree, AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null)],
         ItemFixtures.Repository([.. EffectRecords()]));
 
     private static readonly GridMap Open = GridMap.Parse(
@@ -45,9 +46,9 @@ public class PushTests
     // asked. In a fight in the hero, ally, foe order unless calm.
     private static GameState Scene(
         RulesContext rules, ulong seed, string weapon = Warhammer, Unit? foe = null, bool ally = false, bool calm = false,
-        GridMap? map = null, string[]? extra = null)
+        GridMap? map = null, string[]? extra = null, int level = 1)
     {
-        var plain = Hero(1, 0, 0, str: 2);
+        var plain = Hero(1, 0, 0, str: 2, level: level);
         var h = extra is null ? plain : plain with { Abilities = [.. plain.Abilities.Concat(extra).Order(StringComparer.Ordinal)] };
         var f = foe ?? ToughFoe(2, 1, 0);
         Unit[] units = ally ? [h, f, Hero(3, 3, 0, str: 2)] : [h, f];
@@ -430,11 +431,11 @@ public class PushTests
     private static readonly GridPos OaTo = new(2, 1);
     private static readonly GridPos OaPushed = new(2, 2);
 
-    private static GameState OaScene(ulong seed, GridMap? map = null, Func<Unit, Unit>? foe = null)
+    private static GameState OaScene(ulong seed, GridMap? map = null, Func<Unit, Unit>? foe = null, string weapon = Warhammer)
     {
         var f = ToughFoe(2, 1, 1);
         var s = GameState.Create(map ?? Open, [Reacting(Hero(1, 0, 0, str: 2)), foe is null ? f : foe(f)], seed);
-        s = Give(Arm(OaR, s, H, Warhammer), F, AbilityFixtures.Exposed);
+        s = Give(Arm(OaR, s, H, weapon), F, AbilityFixtures.Exposed);
         return InFight(s, F, H);
     }
 
@@ -517,5 +518,162 @@ public class PushTests
         Assert.True(r.Events.IndexOf(moved) > rolled);
         Assert.Equal(OaTo, At(r.State, F));
         AssertMarked(r.State, F);
+    }
+
+    // --- Heavy Push b1 (M1-16e-2 Task 3; W 18.4; lead's calls 1 and 10) ---
+    //
+    // Gatebreaker (a warhammer holding prop.heavy_push, pushSquares 2) pushes 2 squares while Push is on: one verb-sourced
+    // part through WeaponAttack.PushSquares, so the cut to 3, the verb-moved drop, the size limit and the reaction-attack
+    // Push apply unchanged. The warhammer has strengthClass none, so Gatebreaker is never Strained.
+
+    /// <summary>A wall at (3,0), 2 squares behind the foe: the first square of a 2-square push is open.</summary>
+    private static readonly GridMap WalledFar = GridMap.Parse(
+        "...#......",
+        "..........",
+        "..........");
+
+    /// <summary>As <see cref="Open"/>, two rows taller, so a diagonal OA push of 2 from (1,1) lands on (3,3).</summary>
+    private static readonly GridMap OpenTall = GridMap.Parse(
+        "..........",
+        "..........",
+        "..........",
+        "..........",
+        "..........");
+
+    [Fact]
+    public void A_Gatebreaker_hit_pushes_2()
+    {
+        var (s, r) = Hitting(x => Scene(R, x, Gatebreaker), x => Use(R, x, H, F));
+        Assert.False(Weapons.IsStrained(R, s, H, R.FindItem(Gatebreaker)!));
+        Assert.Equal(VerbIds.Push, WeaponAttack.Plan(R, s, H, R.Ability(Attack), AttackMode.Melee, F).Verb?.Id);
+
+        // One move of 2 squares: a UnitMoved per square, then one ForcedMoved, then Push's VerbFired.
+        AssertMoved(r, F, new GridPos(1, 0), 2);
+        Assert.Equal(
+            new[] { new UnitMoved(F, new GridPos(1, 0), new GridPos(2, 0)), new UnitMoved(F, new GridPos(2, 0), new GridPos(3, 0)) },
+            r.Events.OfType<UnitMoved>().Where(m => m.Unit == F).ToArray());
+        AssertVerb(r, F, VerbResult.Applied);
+        AssertMarked(r.State, F);
+    }
+
+    [Fact]
+    public void A_wall_after_1_square_is_Applied_without_collision()
+    {
+        // The verb part alone never collides (ForcedMovement's collision needs a part that is not verb-sourced).
+        var (_, r) = Hitting(x => Scene(R, x, Gatebreaker, map: WalledFar), x => Use(R, x, H, F));
+        AssertMoved(r, F, new GridPos(1, 0), 1, ForcedStop.Wall);
+        Assert.DoesNotContain(r.Events, e => e is Collided);
+        Assert.Single(r.Events.OfType<DamageDealt>(), d => d.Target == F);
+        AssertVerb(r, F, VerbResult.Applied);
+        AssertMarked(r.State, F);
+    }
+
+    [Fact]
+    public void A_fixture_push_plus_Heavy_Push_is_cut_to_3()
+    {
+        // The record's 2 and Heavy Push's 2 are cut to 3 from the last part: Push's part keeps 1, so it contributes.
+        var (s, r) = Hitting(x => Scene(R, x, Gatebreaker, extra: [PushTwoId]), x => UseRecord(R, x, PushTwoId));
+        var plan = WeaponAttack.Plan(R, s, H, R.Ability(PushTwoId), AttackMode.Melee, F);
+        Assert.Equal(VerbIds.Push, plan.Verb?.Id);
+        Assert.Equal(
+            new[] { new ForcedPart(ForcedKind.Push, 2, false), new ForcedPart(ForcedKind.Push, 2, true) },
+            WeaponAttack.StepTenParts(R, s, H, F, R.Ability(PushTwoId), plan).ToArray());
+        AssertMoved(r, F, new GridPos(1, 0), 3);
+        AssertVerb(r, F, VerbResult.Applied);
+        AssertMarked(r.State, F);
+    }
+
+    [Fact]
+    public void An_OA_with_Gatebreaker_pushes_2_and_ends_the_segment()
+    {
+        // As An_opportunity_attack_with_Push_ends_the_movers_segment: the push runs along (0,0) -> (1,1), 2 squares.
+        var s = OaHitting(x => OaScene(x, OpenTall, weapon: Gatebreaker));
+        Assert.False(Weapons.IsStrained(OaR, s, H, OaR.FindItem(Gatebreaker)!));
+        var before = s.FindUnit(F)!.Budget;
+        var r = Leave(s);
+
+        var pushedTo = new GridPos(3, 3);
+        Assert.Equal(AttackRole.Opportunity, Opportunity(r, H).Role);
+        var forced = Assert.Single(r.Events.OfType<ForcedMoved>());
+        Assert.Equal(new ForcedMoved(H, F, ForcedKind.Push, OaStart, pushedTo, 2, ForcedStop.Full, null), forced);
+
+        // The mover's only UnitMoveds are the push's two, raised before its ForcedMoved; nothing moves after Push's
+        // VerbFired.
+        var moved = r.Events.OfType<UnitMoved>().Where(m => m.Unit == F).ToArray();
+        Assert.Equal(new[] { new UnitMoved(F, OaStart, OaPushed), new UnitMoved(F, OaPushed, pushedTo) }, moved);
+        Assert.True(r.Events.IndexOf(moved[^1]) < r.Events.IndexOf(forced));
+        int verb = r.Events.IndexOf(PushVerb(r, VerbResult.Applied));
+        Assert.DoesNotContain(r.Events.Skip(verb + 1), e => e is UnitMoved);
+
+        var after = r.State.FindUnit(F)!;
+        Assert.Equal(pushedTo, after.Pos);
+        Assert.Equal((before.MovementUsed, before.SquaresMoved), (after.Budget.MovementUsed, after.Budget.SquaresMoved));
+        AssertMarked(r.State, F);
+    }
+
+    [Theory]
+    [InlineData(9)]
+    [InlineData(12)]
+    public void Levels_9_and_12_still_push_2(int level)
+    {
+        // Lead's call 10: the b3 "choose 1-3" has no input in M1, so every band pushes the record's 2.
+        var (s, r) = Hitting(x => Scene(R, x, Gatebreaker, level: level), x => Use(R, x, H, F));
+        Assert.Equal(level, s.FindUnit(H)!.Stats.Level);
+        Assert.False(Weapons.IsStrained(R, s, H, R.FindItem(Gatebreaker)!));
+        AssertMoved(r, F, new GridPos(1, 0), 2);
+        AssertVerb(r, F, VerbResult.Applied);
+    }
+
+    [Fact]
+    public void Heavy_Push_keeps_the_size_limit()
+    {
+        // Pin: passes at HEAD (the size limit drops the verb part whatever its squares); positive control
+        // A_Gatebreaker_hit_pushes_2.
+        var (s, r) = Hitting(x => Scene(R, x, Gatebreaker, foe: ToughFoe(2, 1, 0) with { Size = UnitSize.Huge }), x => Use(R, x, H, F));
+        Assert.False(Weapons.IsStrained(R, s, H, R.FindItem(Gatebreaker)!));
+        AssertNoPush(r, F);
+        Assert.Equal(new GridPos(1, 0), At(r.State, F));
+    }
+
+    [Fact]
+    public void An_already_verb_moved_target_drops_the_whole_part()
+    {
+        // Pin: passes at HEAD (the verb-moved drop takes the whole part, 1 square or 2).
+        var (s, r) = Hitting(x => GameState.MarkRound(Scene(R, x, Gatebreaker), F, RoundKeys.VerbMoved), x => Use(R, x, H, F));
+        Assert.False(Weapons.IsStrained(R, s, H, R.FindItem(Gatebreaker)!));
+        Assert.DoesNotContain(r.Events, e => e is ForcedMoved or Collided);
+        Assert.DoesNotContain(r.Events, e => e is UnitMoved m && m.Unit == F);
+        Assert.False(Pushing(r));
+        Assert.Equal(new GridPos(1, 0), At(r.State, F));
+        AssertMarked(r.State, F);
+    }
+
+    [Theory]
+    [InlineData("declined")]
+    [InlineData("untrained")]
+    public void A_declined_or_untrained_Gatebreaker_does_not_push(string row)
+    {
+        // Pin: passes at HEAD (the verb is off, so no verb part); positive control A_Gatebreaker_hit_pushes_2. No Strained
+        // row: the warhammer has strengthClass none, so Gatebreaker cannot be Strained.
+        var rules = row == "untrained" ? R.WithUntrainedUnits([H]) : R;
+        StepResult Act(GameState x) => Engine.Apply(x, Command(H, F) with { DeclineVerb = row == "declined" }, rules);
+        var (s, r) = Hitting(x => Scene(rules, x, Gatebreaker), Act);
+        Assert.False(Weapons.IsStrained(rules, s, H, rules.FindItem(Gatebreaker)!));
+        if (row == "untrained")
+        {
+            Assert.Null(WeaponAttack.Plan(rules, s, H, rules.Ability(Attack), AttackMode.Melee, F).Verb);
+        }
+
+        AssertNoPush(r, F);
+        Assert.Equal(new GridPos(1, 0), At(r.State, F));
+    }
+
+    [Fact]
+    public void A_plain_warhammer_still_pushes_1()
+    {
+        // Pin: passes at HEAD; it guards the default: an item with no pushSquares pushes 1.
+        var (_, r) = Hitting(x => Scene(R, x), x => Use(R, x, H, F));
+        AssertMoved(r, F, new GridPos(1, 0), 1);
+        AssertVerb(r, F, VerbResult.Applied);
     }
 }

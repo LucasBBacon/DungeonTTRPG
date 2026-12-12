@@ -53,6 +53,8 @@ public class WeaponPreviewTests
     /// Settled Aim (Fowler's Longbow) and Quick Lunge (Courtier's Rapier) after 1 square moved are not among the notables'
     /// first seeds either (M1-16e-1 Task 10), so one seed each, an in-fight case, trained and unstrained, moved 1, that
     /// aims or lunges, keeps both signatures among the cases. They come after every existing row.
+    /// Heavy Push (Gatebreaker) reaches no base seed (M1-16e-2 Task 3), so one seed, trained, at distance 1, not declined,
+    /// F not Huge or verb-moved, keeps a 2-square Push line among the cases; it comes after every existing row.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -70,6 +72,7 @@ public class WeaponPreviewTests
         ("item.weapon.handaxe", AttackMode.Melee, 299),
         ("item.weapon.courtiers_rapier", AttackMode.Melee, 13),
         ("item.weapon.fowlers_longbow", AttackMode.Melee, 20),
+        ("item.weapon.gatebreaker", AttackMode.Melee, 14),
     ];
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
@@ -225,7 +228,9 @@ public class WeaponPreviewTests
         // and a non-party ask me resolves as ifItChangesOutcome, which 3 covers (the ask path is ParryTests').
         int parry = rng.Next(4);
         bool toppler = item is "item.weapon.mace" or "item.weapon.greatclub";
-        bool pusher = item is Warhammer or "item.weapon.sling";
+        // M1-16e-2 lead's call 21: the Push gate reads the family, so it reaches Gatebreaker (a gate is not a draw, so no
+        // seed moves). weapon is null for None and the natural bite; ProfileShot's light crossbow is outside it.
+        bool pusher = weapon is not null && Weapons.FamilyOf(Base, weapon).Id is "family.warhammer" or "family.sling";
 
         // The off hand: empty, a shield or a dagger, only under a one-handed or versatile main hand.
         string? off = block is not null && !profile && weapon!.Slot != EquipSlot.TwoHand
@@ -849,7 +854,7 @@ public class WeaponPreviewTests
         var exact = new int[Enum.GetValues<AttackMode>().Length];
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
         int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0, withFarFlight = 0, withConverted = 0;
-        int withSettledAim = 0, withQuickLunge = 0;
+        int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -877,6 +882,11 @@ public class WeaponPreviewTests
             int moved = c.S.FindUnit(H)!.Budget.SquaresMoved;
             withSettledAim += item == FowlersLongbow && moved == 1 && t.Attack!.Verbs.Any(v => v.Verb == VerbIds.Aim) ? 1 : 0;
             withQuickLunge += item == CourtiersRapier && moved == 1 && t.Attack!.Verbs.Any(v => v.Verb == VerbIds.Lunge) ? 1 : 0;
+
+            // M1-16e-2 Task 3: Gatebreaker's Push line landing 2 squares from F's square, which only Heavy Push gives.
+            var fAt = c.S.FindUnit(F)!.Pos;
+            withHeavyPush += item == Gatebreaker && t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Push) is { Landing: { } l }
+                && Math.Max(Math.Abs(l.X - fAt.X), Math.Abs(l.Y - fAt.Y)) == 2 ? 1 : 0;
 
             var (normal, crits, den) = PreviewKit.Faces(t);
 
@@ -958,12 +968,12 @@ public class WeaponPreviewTests
         Assert.True(
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
                 && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1
-                && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1,
+                && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1 && withHeavyPush >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
             + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
             + $"{withFarFlight} with Far-flight, {withConverted} with Converted, {withSettledAim} with Settled Aim, "
-            + $"{withQuickLunge} with Quick Lunge");
+            + $"{withQuickLunge} with Quick Lunge, {withHeavyPush} with Heavy Push");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -1396,7 +1406,8 @@ public class WeaponPreviewTests
     // A Push scene (M1-16c-2 Task 7): the level 1 hero (1, Strength 2) at (0,1) with a warhammer; the exposed foe F at
     // (1,1), of `size`; a wall at (2,1) when walled; F already verb-moved this round when marked. In a fight on the
     // hero's turn.
-    private static GameState PushScene(ulong seed, UnitSize size = UnitSize.Medium, bool walled = false, bool marked = false)
+    private static GameState PushScene(
+        ulong seed, UnitSize size = UnitSize.Medium, bool walled = false, bool marked = false, string weapon = Warhammer)
     {
         var map = walled
             ? GridMap.Parse(
@@ -1405,7 +1416,7 @@ public class WeaponPreviewTests
                 ".................")
             : Open;
         var s = GameState.Create(map, [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1) with { Size = size }], seed);
-        s = Give(Arm(Base, s, H, Warhammer), F, AbilityFixtures.Exposed);
+        s = Give(Arm(Base, s, H, weapon), F, AbilityFixtures.Exposed);
         s = InFight(s, H, F);
         return marked ? GameState.MarkRound(s, F, RoundKeys.VerbMoved) : s;
     }
@@ -1472,6 +1483,26 @@ public class WeaponPreviewTests
 
         var (normal, crits, den) = PreviewKit.Faces(t);
         AssertPushLine(new Case(Base, s, Attack, AttackMode.Melee, distance, false, false), t, line, normal, crits, den);
+    }
+
+    // M1-16e-2 Task 3 (lead's call 10): Gatebreaker's Push line lands 2 squares on, at (3,1), where resolution's
+    // ForcedMoved ends.
+    [Fact]
+    public void Heavy_Push_landing_is_2()
+    {
+        GameState Make(ulong seed) => PushScene(seed, weapon: Gatebreaker);
+        StepResult Hit(GameState x) => Engine.Apply(x, Command(H, F), Base);
+        var s = Make(SeedWhere(Make, Hit, PlainHit));
+        Assert.False(Weapons.IsStrained(Base, s, H, Base.FindItem(Gatebreaker)!));
+
+        var t = Assert.Single(AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F])).Targets);
+        var line = Assert.Single(t.Attack!.Verbs, v => v.Verb == VerbIds.Push);
+        Assert.Equal(new GridPos(3, 1), line.Landing);
+
+        var r = Hit(s);
+        Assert.True(PlainHit(r));
+        Assert.Equal(line.Landing, Assert.Single(r.Events.OfType<ForcedMoved>()).To);
+        Assert.Equal(line.Landing, r.State.FindUnit(F)!.Pos);
     }
 
     // Test 18's preview half (lead's call 15): the record's push moves F from (1,1) to (2,1) at step 10, so Skewer's line
@@ -1720,6 +1751,7 @@ public class WeaponPreviewTests
     private const string Skullsplitter = "item.weapon.skullsplitter";
     private const string FowlersLongbow = "item.weapon.fowlers_longbow";
     private const string CourtiersRapier = "item.weapon.courtiers_rapier";
+    private const string Gatebreaker = "item.weapon.gatebreaker";
     private const string Greatsword = "item.weapon.greatsword";
 
     private const int OaSeeds = 8;

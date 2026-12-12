@@ -137,6 +137,18 @@ internal static class WeaponFixtures
         ForcedMovement = [new ForcedPart(ForcedKind.Push, 1, false)],
     };
 
+    /// <summary>The id of <see cref="PushTwo"/>.</summary>
+    public const string PushTwoId = "test.wa.push2";
+
+    /// <summary>
+    /// As <see cref="PushOne"/>, pushing 2 squares (M1-16e-2 Task 3): with Heavy Push's 2-square verb part the sum, 4, is
+    /// cut to 3 from the last part, so the verb part keeps 1 and contributes.
+    /// </summary>
+    public static readonly AbilityDefinition PushTwo = MonsterAttack(PushTwoId, null) with
+    {
+        ForcedMovement = [new ForcedPart(ForcedKind.Push, 2, false)],
+    };
+
     /// <summary>As <see cref="PushOne"/>, pushing 3 squares: the cut to 3 leaves no room for a verb part.</summary>
     public static readonly AbilityDefinition PushThree = MonsterAttack(PushThreeId, null) with
     {
