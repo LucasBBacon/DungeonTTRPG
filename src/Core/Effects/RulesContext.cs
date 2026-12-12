@@ -42,6 +42,7 @@ public sealed class RulesContext
     private readonly ImmutableArray<ItemDefinition> _items;
     private readonly ImmutableArray<FamilyDefinition> _families;
     private readonly ImmutableArray<VerbDefinition> _verbs;
+    private readonly ImmutableArray<PropertyDefinition> _properties;
 
     // The ids any condition's implies names, ordinal, each once (M1-13a plan call 5: implied-only records).
     private readonly ImmutableArray<string> _implied;
@@ -73,7 +74,8 @@ public sealed class RulesContext
         ImmutableArray<ItemDefinition> items,
         ImmutableArray<FamilyDefinition> families,
         WeaponsTuning weapons,
-        ImmutableArray<VerbDefinition> verbs)
+        ImmutableArray<VerbDefinition> verbs,
+        ImmutableArray<PropertyDefinition> properties)
     {
         _conditions = conditions;
         _definitions = SortedDefinitions(definitions, conditions);
@@ -89,6 +91,7 @@ public sealed class RulesContext
         _items = items;
         _families = families;
         _verbs = verbs;
+        _properties = properties;
         _implied = ImpliedIds(conditions);
         _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty);
     }
@@ -112,6 +115,7 @@ public sealed class RulesContext
         _items = other._items;
         _families = other._families;
         _verbs = other._verbs;
+        _properties = other._properties;
         _implied = other._implied;
         _seams = seams;
     }
@@ -134,7 +138,8 @@ public sealed class RulesContext
         ImmutableArray<ItemDefinition>.Empty,
         ImmutableArray<FamilyDefinition>.Empty,
         WeaponsTuning.Default,
-        ImmutableArray<VerbDefinition>.Empty);
+        ImmutableArray<VerbDefinition>.Empty,
+        ImmutableArray<PropertyDefinition>.Empty);
 
     /// <summary>
     /// Builds the context for <paramref name="content"/>'s effect definitions. Each registry defaults to its core
@@ -203,7 +208,8 @@ public sealed class RulesContext
             SortedItems(content.All<ItemDefinition>(), items ?? ImmutableArray<ItemDefinition>.Empty, inventory),
             content.All<FamilyDefinition>(),
             content.Find<WeaponsTuning>(WeaponsTuning.RecordId) ?? WeaponsTuning.Default,
-            content.All<VerbDefinition>());
+            content.All<VerbDefinition>(),
+            content.All<PropertyDefinition>());
         context.Validate(content);
         return context;
     }
@@ -489,6 +495,9 @@ public sealed class RulesContext
 
     /// <summary>The verb records of <c>items/verbs.json</c>, ordinal by id; data only in M1-16a.</summary>
     public ImmutableArray<VerbDefinition> Verbs => _verbs;
+
+    /// <summary>The property record <paramref name="id"/> of <c>items/properties.json</c> (W 18), or null if there is none.</summary>
+    public PropertyDefinition? FindProperty(string id) => Find(_properties, id, p => p.Id);
 
     /// <summary>The derived number <paramref name="id"/>. Throws <see cref="ArgumentException"/> if there is none.</summary>
     public DerivedNumber Number(string id) =>
