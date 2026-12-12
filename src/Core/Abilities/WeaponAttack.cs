@@ -164,6 +164,37 @@ internal static class WeaponAttack
     }
 
     /// <summary>
+    /// The most a miss made with <paramref name="item"/> may fall short of the target number and still attempt Topple
+    /// (M1-16e-2 lead's calls 2 and 5; W 18.4 Floorer): the largest <see cref="PropertyDefinition.ToppleMissBy"/> among
+    /// the item's property records, else 0 (no Floorer). The item's records count only when <paramref name="verb"/>, the
+    /// attack's verb when it is on, is <c>verb.topple</c> (W 18.4 :1872-1873); otherwise, and for no item, 0.
+    /// <see cref="FloorerQualifies"/> reads it. Pure; draws nothing.
+    /// </summary>
+    internal static int ToppleMissByFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int most = 0;
+        if (item is not null && IsVerb(verb, VerbIds.Topple))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                most = property.ToppleMissBy is { } m ? Math.Max(most, m) : most;
+            }
+        }
+
+        return most;
+    }
+
+    /// <summary>
+    /// Whether a weapon attack's <paramref name="result"/>, after the reaction window, floors (M1-16e-2 lead's call 5; owner
+    /// answer 24; W 18.4 Floorer): a <paramref name="margin"/> above 0 (<see cref="ToppleMissByFor"/>), the roll missed, no
+    /// Parry was applied to the attack (Graze's test for a miss a reaction caused, W 7.6 :994-997), the kept die is not a
+    /// natural 1, and the total fell short of the target by at most <paramref name="margin"/>. Resolution and the preview
+    /// (<c>AbilityUse.NearMissFaces</c>) both read it. Pure.
+    /// </summary>
+    internal static bool FloorerQualifies(AttackResult result, bool parried, int margin) =>
+        margin > 0 && !result.Hit && !parried && result.Roll.Kept != 1 && checked(result.Target - result.Total) <= margin;
+
+    /// <summary>
     /// The ally squares Skewer's line may pass over when made with <paramref name="item"/> (M1-16e-2 lead's call 12; W 18.4
     /// Long Skewer b1, W 7.6 :944-956): the largest <see cref="PropertyDefinition.SkewerAllySkips"/> among the item's
     /// property records, else 0. The item's records count only when <paramref name="verb"/>, the attack's verb when it is

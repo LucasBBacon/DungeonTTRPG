@@ -1109,12 +1109,19 @@ internal static class Resolution
         return plan;
     }
 
-    // A weapon attack's outcome (W 7.5 steps 5 to 7): the roll against the setup the window left, AttackRolled; on a miss
-    // Graze (step 6, Grazed) and the stop; on a hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends
-    // the attack on an OnHit decision for the user, its frame holding no window, the post-window setup and the roll that
-    // hit (ContinueOnHit takes it up); else, off the user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2
-    // Task 3), its effects landing after the weapon's; otherwise LandWeapon. `preWindow` is the setup before the reaction
-    // window (the plan's, or the suspended frame's), which Graze's reaction test reads (W 7.6).
+    // A weapon attack's outcome (W 7.5 steps 5 to 7): the roll against the setup the window left, AttackRolled; on a
+    // miss the miss branch (M1-16e-2 lead's call 3), in exactly this order: the attack facts (RecordAttackFacts); Graze
+    // (step 6, Grazed); Floorer (W 18.4; lead's calls 2, 4 and 5; owner answer 24), step 9's Topple (Toppled, which
+    // marks the round and returns its VerbFired without raising it, with a fresh damage event: no damage, no step 7, 10
+    // or 12, no Exploit) when the run goes on and WeaponAttack.FloorerQualifies holds on the post-window result with
+    // `parried` and the plan's WeaponAttack.ToppleMissByFor; Binding Parry (BindingParried); then exactly one closing
+    // event, unless the run ended: the topple's VerbFired, otherwise Aim's or Lunge's (Qualified). A Topple weapon
+    // never aims or lunges, so the two never compete; the miss is not a hit for any rule. Then the stop. On a hit the
+    // step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for the user, its
+    // frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up); else, off the
+    // user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3), its effects landing after the weapon's;
+    // otherwise LandWeapon. `preWindow` is the setup before the reaction window (the plan's, or the suspended frame's),
+    // which Graze's reaction test reads (W 7.6).
     private static GameState Struck(
         RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup preWindow, ContestSetup setup,
         D20Roll roll, bool parried, ImmutableArray<GameEvent>.Builder events)
@@ -1126,12 +1133,20 @@ internal static class Resolution
         {
             s = RecordAttackFacts(rules, s, use, target, plan);
             s = Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
+            VerbFired? topple = null;
+            if (s.Ended is null
+                && WeaponAttack.FloorerQualifies(result, parried, WeaponAttack.ToppleMissByFor(rules, plan.Source.Item, plan.Verb)))
+            {
+                (s, _, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events);
+            }
+
             s = BindingParried(rules, s, target, use.User, parried, events);
 
-            // Lead's call 4: Aim's or Lunge's VerbFired closes step 6 on a miss, unless the run ended.
-            if (s.Ended is null && Qualified(use.User, target, plan) is { } qualified)
+            // M1-16c-2 lead's call 4 and M1-16e-2 lead's call 3: the miss branch's one closing event, unless the run ended:
+            // the Floorer topple's VerbFired, otherwise Aim's or Lunge's.
+            if (s.Ended is null && (topple ?? Qualified(use.User, target, plan)) is { } closing)
             {
-                events.Add(qualified);
+                events.Add(closing);
             }
 
             return s;
@@ -1293,12 +1308,14 @@ internal static class Resolution
     }
 
     // W 7.5 step 9 (M1-16c-2 Task 6; W 7.1 :661, W 19 :1943-1945; lead's call 12): Topple on a target that stood after
-    // step 8, when WeaponAttack.ToppleSave gives a setup. The attempt is marked first (RoundKeys.Topple, pass or fail).
-    // The save is against the user's abilityDifficulty (the recorded difficulty): an autoFail.fortitude target raises
-    // SaveAutoFailed and draws nothing; otherwise one d20 on the setup's mode and SaveRolled. Then Prone goes through the
-    // CO 9.2 pipeline from the blocks (ConditionEntry.Verb), its contest passed unless the save succeeded, with the damage
-    // event `mark`. Returns the damage event after it (for LandRest) and the VerbFired (Applied, or Resisted when the
-    // pipeline stopped Prone) for LandWeapon to raise at step 15; with no attempt, `mark` and null.
+    // step 8, or, from Struck's miss branch, on a miss that floors (Floorer, M1-16e-2 lead's call 2: step 9's save slot
+    // and bounds, never a hit), when WeaponAttack.ToppleSave gives a setup. The attempt is marked first
+    // (RoundKeys.Topple, pass or fail). The save is against the user's abilityDifficulty (the recorded difficulty): an
+    // autoFail.fortitude target raises SaveAutoFailed and draws nothing; otherwise one d20 on the setup's mode and
+    // SaveRolled. Then Prone goes through the CO 9.2 pipeline from the blocks (ConditionEntry.Verb), its contest passed
+    // unless the save succeeded, with the damage event `mark`. Returns the damage event after it (for LandRest) and the
+    // VerbFired (Applied, or Resisted when the pipeline stopped Prone) for LandWeapon to raise at step 15, or Struck to
+    // raise as the miss branch's closing event; with no attempt, `mark` and null.
     private static (GameState Next, DamageEvent Mark, VerbFired? Fired) Toppled(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, DamageEvent mark,
         ImmutableArray<GameEvent>.Builder events)

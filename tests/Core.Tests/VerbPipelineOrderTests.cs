@@ -73,6 +73,37 @@ public class VerbPipelineOrderTests
         Assert.Equal((VerbIds.Topple, H, VerbResult.Applied), (fired.Verb, fired.Source, fired.Result));
     }
 
+    // M1-16e-2 Task 6b (lead's calls 2 and 3): the hero (1, Strength 2) at (0,1) holding test.wa.push1, with Bonebreaker
+    // Mace; the Frail tough foe F (2) at (1,1). A near miss (by 1 or 2, not a natural 1) floors: Topple's save and Prone,
+    // then Topple's VerbFired closes the miss branch. No damage (step 8), no forced move (step 10, the record's push) and
+    // no step 12 or Exploit: the miss is not a hit for any rule.
+    [Fact]
+    public void A_Floorer_miss_runs_no_step_10_or_12()
+    {
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [Holding(Hero(1, 0, 1, str: 2), PushOneId), ToughFoe(2, 1, 1)], seed);
+            s = Give(Arm(R, s, H, "item.weapon.bonebreaker_mace"), F, FrailId);
+            return InFight(s, H, F);
+        }
+
+        StepResult Push(GameState s) => Engine.Apply(s, new UseAbilityCommand(H, PushOneId, new UnitsTarget([F])), R);
+        static bool NearMiss(StepResult r) =>
+            r.Ok && Rolled(r) is { Hit: false, Roll.Kept: > 1 } a && a.Target - a.Total is 1 or 2;
+        var s = Make(SeedWhere(Make, Push, NearMiss));
+        Assert.False(Weapons.IsStrained(R, s, H, R.FindItem("item.weapon.bonebreaker_mace")!));
+        var r = Push(s);
+        Assert.True(NearMiss(r));
+
+        var types = Types(r);
+        Assert.Equal(
+            [typeof(AttackRolled), typeof(SaveRolled), typeof(ConditionApplied), typeof(VerbFired), typeof(AbilityResolved)],
+            types[Array.IndexOf(types, typeof(AttackRolled))..]);
+        Assert.DoesNotContain(r.Events, e => e is DamageRolled or ForcedMoved or ExploitApplied);
+        var fired = r.Events.OfType<VerbFired>().Single();
+        Assert.Equal((VerbIds.Topple, H, VerbResult.Applied), (fired.Verb, fired.Source, fired.Result));
+    }
+
     // The hero (1) at (1,1); the exposed primary F (2) at (2,1) on 1 HP, so a hit kills it; the exposed tough foe X (3) at
     // (2,0), the Cleave candidate.
     private static GameState CleaveScene(ulong seed, Unit hero, string? weapon)

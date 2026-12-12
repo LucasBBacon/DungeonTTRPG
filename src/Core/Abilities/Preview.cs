@@ -88,8 +88,9 @@ public sealed record WeaponAttackPreview(
 /// fires, 1 under <c>always</c> and P(the plain setup hits and the warded one misses) under <c>ifItChangesOutcome</c> (an
 /// "ask me" Parry is read as <c>ifItChangesOutcome</c>). Graze's chance is P(miss) on the plain setup: a miss a folded
 /// Parry causes is denied (W 7.6), and the preview models no ability ward, so every other miss qualifies. Topple's
-/// (M1-16c-2) is P(hit) times P(save fails), with no parts, an expected damage of 0 and its <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under
-/// <c>autoFail.fortitude</c>). Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
+/// (M1-16c-2) is P(hit or a Floorer near miss) times P(save fails); a face where the folded Parry fires never floors
+/// (M1-16e-2 lead's call 15, <see cref="AbilityUse.NearMissFaces"/>). It has no parts, an expected damage of 0 and its
+/// <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under <c>autoFail.fortitude</c>). Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
 /// <paramref name="Landing"/> the target's square after the step-10 forced move. Aim's and Lunge's (M1-16c-2 Task 9) come
 /// first: the verb qualified on the paid state, so the chance is 1, with no second target, no parts, an expected damage
 /// of 0, no setup and no landing. Topple, Push and Skewer read the primary's hit on the target's (warded) setup; Skewer
@@ -385,7 +386,7 @@ public static partial class AbilityUse
         foreach (var unit in units)
         {
             var plan = WeaponAttack.Plan(rules, paid, user, ability, mode, unit, declineVerb: declineVerb, role: role);
-            var (setup, parry) = Warded(rules, paid, user, unit, plan.Source, plan.Setup);
+            var (setup, parry, parryMode) = Warded(rules, paid, user, unit, plan.Source, plan.Setup);
             var (kind, normal, crits, faces) = Odds(ContestKind.Attack, setup);
             var damage = Expected(rules, paid, unit, plan.Parts, normal, crits, faces);
 
@@ -429,9 +430,12 @@ public static partial class AbilityUse
             }
 
             // M1-16c-2: Topple's line, P(hit) times P(save fails) on the paid state's save (1 under autoFail.fortitude).
-            // The preview assumes the target survives step 8 (lead's call 15).
+            // The preview assumes the target survives step 8 (lead's call 15). M1-16e-2 Task 6b (lead's call 15): the hit
+            // faces are the warded setup's, plus Floorer's near misses on the plain setup, Parry decided per face
+            // (NearMissFaces); with no toppleMissBy there are none.
             if (WeaponAttack.ToppleSave(rules, paid, user, unit, plan) is { } save)
             {
+                long near = NearMissFaces(plan.Setup, parryMode, WeaponAttack.ToppleMissByFor(rules, source.Item, plan.Verb));
                 long fails = 1;
                 long saveFaces = 1;
                 if (!CoreConditions.AutoFails(rules, paid, unit, Save.Fortitude))
@@ -440,8 +444,8 @@ public static partial class AbilityUse
                 }
 
                 verbs.Add(new VerbPreview(
-                    VerbIds.Topple, null, Ratio(normal + crits, faces).Multiply(Ratio(fails, saveFaces)), [], Rational.Of(0, 1),
-                    Setup: save));
+                    VerbIds.Topple, null, Ratio(checked(normal + crits + near), faces).Multiply(Ratio(fails, saveFaces)), [],
+                    Rational.Of(0, 1), Setup: save));
             }
 
             // M1-16c-2 Task 7: Push's line, P(hit), landing where the step-10 plan on the paid state ends (the target's
@@ -480,15 +484,16 @@ public static partial class AbilityUse
     // ifItChangesOutcome ("ask me" is read as ifItChangesOutcome: on a reaction attack resolution decides it so, and on an
     // own-turn attack the answer can match only one of the two runs). A natural 20 hits either setup, and
     // ifItChangesOutcome fires exactly where the plain setup hits and the warded one misses, so under either policy the
-    // attack's hit and crit faces are the warded setup's. Returns the warded setup and the Parry line: its chance the
-    // faces on which Reactions.GuardFires fires (all under always), its setup the plain one. Otherwise `plain` and null.
-    private static (ContestSetup Setup, VerbPreview? Line) Warded(
+    // attack's hit and crit faces are the warded setup's. Returns the warded setup, the Parry line (its chance the faces
+    // on which Reactions.GuardFires fires, all under always; its setup the plain one) and the folded policy, which
+    // Floorer's near misses read (NearMissFaces; M1-16e-2 lead's call 15). Otherwise `plain`, null and null.
+    private static (ContestSetup Setup, VerbPreview? Line, ReactionMode? Mode) Warded(
         RulesContext rules, GameState paid, UnitId attacker, UnitId defender, AttackSource source, ContestSetup plain)
     {
         if (!WeaponAttack.IsMeleeRoll(source) || paid.FindUnit(defender) is null
             || !Reactions.ParryOffered(rules, paid, defender, attacker))
         {
-            return (plain, null);
+            return (plain, null, null);
         }
 
         var mode = Reactions.Mode(rules, paid, defender, VerbIds.Parry);
@@ -499,7 +504,7 @@ public static partial class AbilityUse
 
         if (mode is not (ReactionMode.Always or ReactionMode.IfItChangesOutcome))
         {
-            return (plain, null);
+            return (plain, null, null);
         }
 
         long fires = 0;
@@ -513,7 +518,7 @@ public static partial class AbilityUse
             }
         });
         var warded = plain with { Target = checked(plain.Target + WeaponAttack.ParryBonus) };
-        return (warded, new VerbPreview(VerbIds.Parry, null, Ratio(fires, faces), [], Rational.Of(0, 1), Setup: plain));
+        return (warded, new VerbPreview(VerbIds.Parry, null, Ratio(fires, faces), [], Rational.Of(0, 1), Setup: plain), mode);
     }
 
     // The target's square after `forced`, its step-10 plan: the last square of its path, or the target's square when the
@@ -594,7 +599,7 @@ public static partial class AbilityUse
         }
 
         var cleave = WeaponAttack.Plan(rules, paid, user, ability, mode, second, role: AttackRole.Cleave);
-        var (setup, _) = Warded(rules, paid, user, second, cleave.Source, cleave.Setup);
+        var (setup, _, _) = Warded(rules, paid, user, second, cleave.Source, cleave.Setup);
         var (_, normal2, crits2, faces2) = Odds(ContestKind.Attack, setup);
         var first = Ratio(hits, faces);
         return new VerbPreview(
@@ -720,6 +725,35 @@ public static partial class AbilityUse
             }
         });
         return (hits, crits, faces);
+    }
+
+    /// <summary>
+    /// The d20 faces (or face pairs) of an attack with the <paramref name="plain"/> setup (before the reaction window) that
+    /// floor (M1-16e-2 lead's call 15; owner answer 24; W 18.4 Floorer): on each face the target's folded Parry, when
+    /// <paramref name="parry"/> names its policy, fires as the window decides it (<see cref="Reactions.GuardFires"/> on
+    /// the plain setup), and the face counts when <see cref="WeaponAttack.FloorerQualifies"/> holds on the result against
+    /// the warded setup when it fired, else the plain one. A face where Parry fires never floors, so this is the plain
+    /// setup's near misses within <paramref name="margin"/>, not natural 1s, on which Parry does not fire. 0 when
+    /// <paramref name="margin"/> is 0. Pure; draws nothing.
+    /// </summary>
+    internal static long NearMissFaces(ContestSetup plain, ReactionMode? parry, int margin)
+    {
+        if (margin <= 0)
+        {
+            return 0;
+        }
+
+        var warded = plain with { Target = checked(plain.Target + WeaponAttack.ParryBonus) };
+        long near = 0;
+        ForEachFace(plain, roll =>
+        {
+            bool fires = parry is { } mode && Reactions.GuardFires(mode, plain, roll, WeaponAttack.ParryBonus);
+            if (WeaponAttack.FloorerQualifies(Contests.ResolveAttack(fires ? warded : plain, roll), fires, margin))
+            {
+                near++;
+            }
+        });
+        return near;
     }
 
     // The kind; the faces (or face pairs) for which the damage lands unmodified (a normal hit, a failed save) and as a

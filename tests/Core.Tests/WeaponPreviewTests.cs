@@ -62,6 +62,10 @@ public class WeaponPreviewTests
     /// trained, unstrained, not declined, keeps a Cleave line into the wielder's ring among the cases; it comes after every
     /// existing row. Its seed is 170, as the handaxe's 299 is: seed 107 would share fixed seed 29107 with Wolfcleaver's
     /// Throw seed 7, while 170's fixed seed 29170 is no other row's.
+    /// Floorer (Bonebreaker Mace) floors on no seed under 100 (M1-16e-2 Task 6b): it needs a trained, in-fight Topple
+    /// line on a standing, unmarked, not Prone F and a miss by 1 or 2 that is no natural 1 and that no Parry caused. So
+    /// one seed, an in-fight case whose miss floors (the save fails: Applied), keeps a resolved Floorer among the cases;
+    /// it comes after every existing row. Its seed is 622 (fixed seed 18622), outside 100-107, 200-207 and 300-307.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -81,6 +85,7 @@ public class WeaponPreviewTests
         ("item.weapon.fowlers_longbow", AttackMode.Melee, 20),
         ("item.weapon.gatebreaker", AttackMode.Melee, 14),
         ("item.weapon.wolfcleaver", AttackMode.Melee, 170),
+        ("item.weapon.bonebreaker_mace", AttackMode.Melee, 622),
     ];
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
@@ -235,7 +240,9 @@ public class WeaponPreviewTests
         // to never, always or ifItChangesOutcome (written straight to Unit.Reactions). Ask me is not drawn: F is not party,
         // and a non-party ask me resolves as ifItChangesOutcome, which 3 covers (the ask path is ParryTests').
         int parry = rng.Next(4);
-        bool toppler = item is "item.weapon.mace" or "item.weapon.greatclub";
+        // M1-16e-2 lead's call 21 (Task 6b): the Topple gate reads the family, so it reaches Bonebreaker and Thudding
+        // Greatclub (a gate is not a draw, so no seed moves).
+        bool toppler = weapon is not null && Weapons.FamilyOf(Base, weapon).Id is "family.mace" or "family.greatclub";
         // M1-16e-2 lead's call 21: the Push gate reads the family, so it reaches Gatebreaker (a gate is not a draw, so no
         // seed moves). weapon is null for None and the natural bite; ProfileShot's light crossbow is outside it.
         bool pusher = weapon is not null && Weapons.FamilyOf(Base, weapon).Id is "family.warhammer" or "family.sling";
@@ -514,7 +521,7 @@ public class WeaponPreviewTests
         // Lunge's advantage.
         Assert.Equal(attack.Verbs.Any(v => v.Verb == VerbIds.Aim), declared.Aim);
         AssertDeclinedVerb(c, attack, r);
-        AssertToppleAndPush(c, attack, r, result.Hit);
+        bool floored = AssertToppleAndPush(c, attack, r, result, parried);
         AssertCleave(c, attack, r, result.Hit);
 
         bool exploited = r.Events.OfType<ExploitApplied>().Any();
@@ -532,14 +539,19 @@ public class WeaponPreviewTests
                 Assert.True(at < 0);
                 Assert.DoesNotContain(r.Events, e => e is DamageRolled d && d.Target == F);
                 Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb == MonsterWeapons.GrazeVerb);
-                Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb != VerbIds.Aim && v.Verb != VerbIds.Lunge);
+                Assert.DoesNotContain(
+                    r.Events,
+                    e => e is VerbFired v && v.Verb != VerbIds.Aim && v.Verb != VerbIds.Lunge && !(floored && v.Verb == VerbIds.Topple));
                 return;
             }
 
             if (graze is null)
             {
                 Assert.True(at < 0);
-                Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb != VerbIds.Aim && v.Verb != VerbIds.Lunge);
+                // M1-16e-2 Task 6b: a floored miss (AssertToppleAndPush) raises Topple's VerbFired.
+                Assert.DoesNotContain(
+                    r.Events,
+                    e => e is VerbFired v && v.Verb != VerbIds.Aim && v.Verb != VerbIds.Lunge && !(floored && v.Verb == VerbIds.Topple));
                 return;
             }
 
@@ -618,11 +630,14 @@ public class WeaponPreviewTests
     }
 
     // The Topple and Push lines (M1-16c-2 Task 15; W 7.5 steps 9-10; lead's call 15). The preview assumes F survives step
-    // 8; when F died at step 8, or the attack missed, resolution raises no Topple save and no forced move. Otherwise a
-    // Topple line exists iff F makes the save (rolled or auto-failed), on the line's setup, and the save's outcome sets the
+    // 8; when F died at step 8, or the attack missed and did not floor, resolution raises no Topple save and no forced
+    // move. M1-16e-2 Task 6b (lead's calls 3 and 5; owner answer 24; Critic B3): a miss floors when a Topple line exists
+    // and WeaponAttack.FloorerQualifies holds on the rolled result with `parried` and the weapon's toppleMissBy; then the
+    // save and Topple's VerbFired are checked as on a hit, and there is no Push and no forced move. Otherwise a Topple
+    // line exists iff F makes the save (rolled or auto-failed), on the line's setup, and the save's outcome sets the
     // Topple VerbFired's result (Resisted on a pass, Applied with Prone on a fail); a Push line exists iff Push fires, its
-    // landing is ForcedMoved's To, and it is Blocked iff the landing is F's square.
-    private static void AssertToppleAndPush(Case c, WeaponAttackPreview attack, StepResult r, bool hit)
+    // landing is ForcedMoved's To, and it is Blocked iff the landing is F's square. Returns whether the miss floored.
+    private static bool AssertToppleAndPush(Case c, WeaponAttackPreview attack, StepResult r, AttackResult result, bool parried)
     {
         var toppleLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Topple);
         var pushLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Push);
@@ -632,14 +647,18 @@ public class WeaponPreviewTests
         var pushed = r.Events.OfType<VerbFired>().SingleOrDefault(v => v.Verb == VerbIds.Push);
         var forced = r.Events.OfType<ForcedMoved>().SingleOrDefault(m => m.Moved == F);
         bool died = r.Events.Any(e => e is UnitDied d && d.Unit == F);
-        if (!hit || died)
+        int margin = attack.Weapon is { } weapon && attack.Verb is { } verb
+            ? WeaponAttack.ToppleMissByFor(c.Rules, c.Rules.FindItem(weapon), c.Rules.FindVerb(verb))
+            : 0;
+        bool floored = !result.Hit && toppleLine is not null && WeaponAttack.FloorerQualifies(result, parried, margin);
+        if ((!result.Hit && !floored) || died)
         {
             Assert.Null(rolledSave);
             Assert.Null(autoFailed);
             Assert.Null(toppled);
             Assert.Null(pushed);
             Assert.DoesNotContain(r.Events, e => e is ForcedMoved);
-            return;
+            return false;
         }
 
         bool saved = rolledSave is not null || autoFailed is not null;
@@ -673,6 +692,13 @@ public class WeaponPreviewTests
             Assert.Null(toppled);
         }
 
+        if (floored)
+        {
+            Assert.Null(pushed);
+            Assert.DoesNotContain(r.Events, e => e is ForcedMoved);
+            return true;
+        }
+
         Assert.Equal(pushLine is not null, forced is not null);
         if (r.State.Ended is null)
         {
@@ -681,7 +707,7 @@ public class WeaponPreviewTests
 
         if (pushLine is null)
         {
-            return;
+            return false;
         }
 
         var landing = Assert.NotNull(pushLine.Landing);
@@ -692,6 +718,8 @@ public class WeaponPreviewTests
             Assert.Equal((H, blocked ? VerbResult.Blocked : VerbResult.Applied), (pushed.Source, pushed.Result));
             Assert.Equal(new[] { F }, pushed.Targets.ToArray());
         }
+
+        return false;
     }
 
     // The Cleave line (M1-16c-2 Task 15; W 7.5 step 12; owner answer 4): on a hit, a line exists iff resolution declares
@@ -881,7 +909,7 @@ public class WeaponPreviewTests
         var exact = new int[Enum.GetValues<AttackMode>().Length];
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
         int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0, withFarFlight = 0, withConverted = 0;
-        int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0, withWideCleave = 0, withLongSkewer = 0;
+        int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0, withWideCleave = 0, withLongSkewer = 0, withFloorer = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -927,6 +955,14 @@ public class WeaponPreviewTests
 
             // M1-16d-1 Task 11: with a folded Parry, Graze reads the plain setup's misses (the Parry line's setup).
             var parryLine = t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
+
+            // M1-16e-2 Task 6b: a Bonebreaker Topple line with a near-miss face that floors, which only Floorer gives.
+            if (item == Bonebreaker && t.Attack!.Verbs.Any(v => v.Verb == VerbIds.Topple))
+            {
+                int margin = WeaponAttack.ToppleMissByFor(c.Rules, c.Rules.FindItem(Bonebreaker), c.Rules.FindVerb(t.Attack.Verb!));
+                ReactionMode? policy = parryLine is null ? null : ParryPolicy(c);
+                withFloorer += AbilityUse.NearMissFaces(parryLine?.Setup ?? t.Setup!.Value, policy, margin) > 0 ? 1 : 0;
+            }
             var (plainNormal, plainCrits, plainDen) = parryLine is null ? (normal, crits, den) : PreviewKit.Faces(t with { Setup = parryLine.Setup });
 
             // Every verb line against brute force (M1-16c-1). Its parts never roll a crit, so it is checked even when the
@@ -1004,13 +1040,13 @@ public class WeaponPreviewTests
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
                 && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1
                 && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1 && withHeavyPush >= 1
-                && withWideCleave >= 1 && withLongSkewer >= 1,
+                && withWideCleave >= 1 && withLongSkewer >= 1 && withFloorer >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
             + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
             + $"{withFarFlight} with Far-flight, {withConverted} with Converted, {withSettledAim} with Settled Aim, "
             + $"{withQuickLunge} with Quick Lunge, {withHeavyPush} with Heavy Push, {withWideCleave} with Wide Cleave, "
-            + $"{withLongSkewer} with Long Skewer");
+            + $"{withLongSkewer} with Long Skewer, {withFloorer} with Floorer");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -1055,8 +1091,12 @@ public class WeaponPreviewTests
 
     // A Topple line (M1-16c-2) against brute force: verb.topple, no second target, no parts and no expected damage, the
     // setup the target's Fortitude save against the user's abilityDifficulty, and the chance the count of the pairs of
-    // an attack face (or face pair) of t's setup that hits and a save face (or face pair) that fails (every save face
-    // under autoFail.fortitude), over the pair count.
+    // an attack face (or face pair) and a save face (or face pair) that fails (every save face under autoFail.fortitude),
+    // over the pair count. M1-16e-2 Task 6b (lead's call 15; Critic B3): the attack faces are the plain setup's (the
+    // Parry line's setup, else t's); on each, the folded Parry fires when a Parry line exists and
+    // Reactions.GuardFires holds on the plain setup under its policy, and the face counts when the attack hits the
+    // effective setup (warded when it fired, else plain) or WeaponAttack.FloorerQualifies holds on it with the weapon's
+    // toppleMissBy (counted per face, so a face where Parry fires never floors).
     private static void AssertToppleLine(RulesContext rules, GameState s, TargetPreview t, VerbPreview line)
     {
         Assert.Equal(VerbIds.Topple, line.Verb);
@@ -1067,16 +1107,22 @@ public class WeaponPreviewTests
         Assert.Equal(save, line.Setup);
 
         bool autoFails = Conditions.AutoFails(rules, s, t.Target, Save.Fortitude);
-        var attack = t.Setup!.Value;
+        var parryLine = t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
+        var plain = parryLine?.Setup ?? t.Setup!.Value;
+        var warded = plain with { Target = plain.Target + WeaponAttack.ParryBonus };
+        int margin = WeaponAttack.ToppleMissByFor(rules, rules.FindItem(t.Attack.Weapon!), rules.FindVerb(t.Attack.Verb!));
         long both = 0;
         long pairs = 0;
-        foreach (var hitRoll in Rolls(attack.Mode))
+        foreach (var hitRoll in Rolls(plain.Mode))
         {
-            bool hit = Contests.ResolveAttack(attack, hitRoll).Hit;
+            bool fires = parryLine is not null
+                && Reactions.GuardFires(ParryPolicy(rules, s, t.Target), plain, hitRoll, WeaponAttack.ParryBonus);
+            var result = Contests.ResolveAttack(fires ? warded : plain, hitRoll);
+            bool attempted = result.Hit || WeaponAttack.FloorerQualifies(result, fires, margin);
             foreach (var saveRoll in Rolls(save.Mode))
             {
                 pairs++;
-                both += hit && (autoFails || !Contests.ResolveCheck(save, saveRoll).Success) ? 1 : 0;
+                both += attempted && (autoFails || !Contests.ResolveCheck(save, saveRoll).Success) ? 1 : 0;
             }
         }
 
@@ -1217,6 +1263,122 @@ public class WeaponPreviewTests
         // The auto-fail target's save setup alone would pass sometimes: the auto-fail sets its chance.
         Assert.True(Conditions.AutoFails(Base, s, dull, Save.Fortitude));
         Assert.NotEqual(Rational.Of(1, 1), SaveFails(Target(dull).Attack!.Verbs[0].Setup!.Value));
+    }
+
+    // M1-16e-2 Task 6b (lead's call 15; owner answer 24): a level 1 Bonebreaker hero at Strength 2 (1) at (0,1) and the
+    // foe F (2) at (1,1), at armour class `ac` (or the hero's attack bonus plus `gap`), its Fortitude set so P(save
+    // fails) is a true coin, with `prepare` applied before the fight. In a fight on the hero's turn.
+    private static GameState FloorerScene(int? ac = null, int gap = 0, Func<GameState, GameState>? prepare = null)
+    {
+        var s = GameState.Create(Open, [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1)], 7);
+        s = Arm(Base, s, H, Bonebreaker);
+        s = prepare is null ? s : prepare(s);
+        long bonus = WeaponAttack.Plan(Base, s, H, Base.Ability(Attack), AttackMode.Melee, F).Setup.Bonus;
+        s = WithAc(s, F, ac ?? checked((int)bonus + gap));
+        long dc = Effects.Number(Base, s, H, "abilityDifficulty");
+        long fortitude = dc - 11 - Effects.Number(Base, s, F, "fortitude");
+        s = fortitude == 0 ? s : Give(s, F, FortId((int)fortitude));
+        s = InFight(s, H, F);
+        Assert.False(Weapons.IsStrained(Base, s, H, Base.FindItem(Bonebreaker)!));
+        return s;
+    }
+
+    private static TargetPreview FloorerTarget(GameState s)
+    {
+        var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F]));
+        Assert.Equal(CommandError.None, p.Error);
+        var t = Assert.Single(p.Targets);
+        Assert.Equal(VerbIds.Topple, t.Attack!.Verb);
+        Assert.Equal(2, WeaponAttack.ToppleMissByFor(Base, Base.FindItem(Bonebreaker), Base.FindVerb(VerbIds.Topple)));
+        return t;
+    }
+
+    [Theory]
+    [InlineData(12, 9, 2)]
+    [InlineData(3, 18, 1)]
+    public void Floorer_preview_counts_near_misses_not_natural_1s(int gap, long hits, long near)
+    {
+        // AC = the attack bonus + gap, a normal roll. Gap 12: faces 12 to 20 hit and faces 10 and 11 miss by 2 and 1. Gap 3:
+        // faces 3 to 20 hit, face 2 misses by 1 and face 1, a natural 1, misses by 2 and is not counted (without the
+        // natural-1 term the count would be 2).
+        var s = FloorerScene(gap: gap);
+        var t = FloorerTarget(s);
+        var (normal, crits, den) = PreviewKit.Faces(t);
+        Assert.Equal(RollMode.Normal, t.Setup!.Value.Mode);
+        Assert.Equal((hits, 20L), (normal + crits, den));
+        var line = Assert.Single(t.Attack!.Verbs);
+        var fails = SaveFails(line.Setup!.Value);
+        Assert.True(4 * fails.P > fails.Q && 4 * fails.P < 3 * fails.Q, $"P(save fails) {fails}");
+        Assert.Equal(PreviewKit.Ratio(hits + near, 20).Multiply(fails), line.Chance);
+        AssertToppleLine(Base, s, t, line);
+    }
+
+    public static TheoryData<int, int> FloorerRows()
+    {
+        var data = new TheoryData<int, int>();
+        for (int rollMode = 0; rollMode < 3; rollMode++)
+        {
+            for (int parry = 0; parry < 3; parry++)
+            {
+                data.Add(rollMode, parry);
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(FloorerRows))]
+    public void Floorer_preview_is_exact(int rollMode, int parry)
+    {
+        // The Topple_preview_is_exact scene with Bonebreaker against AC 15: a normal, advantage (Keen) or disadvantage
+        // (Shaky) roll; F with no Parry weapon, or a longsword whose Parry is always or ifItChangesOutcome (Review Focus 2:
+        // the preview decides Parry per face on the plain setup).
+        GameState Prepare(GameState s)
+        {
+            s = rollMode switch { 1 => Give(s, H, KeenId), 2 => Give(s, H, ShakyId), _ => s };
+            if (parry == 0)
+            {
+                return s;
+            }
+
+            var policy = parry == 1 ? ReactionMode.Always : ReactionMode.IfItChangesOutcome;
+            s = Arm(Base, s, F, Longsword);
+            return s with { Units = [.. s.Units.Select(u => u.Id == F ? u with { Reactions = [new ReactionSetting(VerbIds.Parry, policy)] } : u)] };
+        }
+
+        var s = FloorerScene(ac: 15, prepare: Prepare);
+        var t = FloorerTarget(s);
+        var parryLine = t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
+        Assert.Equal(parry > 0, parryLine is not null);
+        var plain = parryLine?.Setup ?? t.Setup!.Value;
+        Assert.Equal(rollMode switch { 1 => RollMode.Advantage, 2 => RollMode.Disadvantage, _ => RollMode.Normal }, plain.Mode);
+        var line = t.Attack.Verbs.Single(v => v.Verb == VerbIds.Topple);
+        AssertToppleLine(Base, s, t, line);
+
+        // An always Parry fires on every face, so no face floors; otherwise some near miss does.
+        ReactionMode? policy = parryLine is null ? null : ParryPolicy(Base, s, F);
+        long near = AbilityUse.NearMissFaces(plain, policy, 2);
+        Assert.Equal(parry == 1, near == 0);
+    }
+
+    [Fact]
+    public void Floorer_is_reached_in_box_3()
+    {
+        // M1-16e-2 Task 6b: among the generated Bonebreaker cases, one whose attack misses and still raises Topple's
+        // VerbFired (a resolved Floorer).
+        int floored = 0;
+        foreach (var (item, mode, seed) in Rows().Where(x => x.Item == Bonebreaker))
+        {
+            var r = Generate(item, mode, seed).Resolve();
+            if (r.Ok && r.Events.OfType<AttackRolled>().FirstOrDefault(a => a.Target == F) is { Result.Hit: false }
+                && r.Events.Any(e => e is VerbFired { Verb: VerbIds.Topple }))
+            {
+                floored++;
+            }
+        }
+
+        Assert.True(floored >= 1, $"{floored} floored Bonebreaker cases");
     }
 
     // A Graze line (M1-16c-1) against brute force: verb.graze, no second target, the chance P(miss) of t's setup, and the
@@ -1852,6 +2014,7 @@ public class WeaponPreviewTests
     private const string FowlersLongbow = "item.weapon.fowlers_longbow";
     private const string CourtiersRapier = "item.weapon.courtiers_rapier";
     private const string Gatebreaker = "item.weapon.gatebreaker";
+    private const string Bonebreaker = "item.weapon.bonebreaker_mace";
     private const string Wolfcleaver = "item.weapon.wolfcleaver";
     private const string CorridorCrossbow = "item.weapon.corridor_crossbow";
     private const string Greatsword = "item.weapon.greatsword";
