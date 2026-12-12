@@ -139,8 +139,19 @@ public static class Weapons
         return block.ThrownRange is not null ? block.Dice : null;
     }
 
-    /// <summary>A melee weapon's reach as (minimum, maximum), or null for a launcher.</summary>
-    public static (int Min, int Max)? Reach(ItemDefinition weapon)
+    /// <summary>
+    /// A melee weapon's effective reach as (minimum, maximum), or null for a launcher (M1-16e-1 lead's call 17): its
+    /// base reach raised by its property records (<see cref="Properties.Reach"/>; Long Haft, W 18.2). The one reach every
+    /// rule reads: the zone, the opportunity and Receive picks, the ring, targeting, the preview and resolution.
+    /// </summary>
+    public static (int Min, int Max)? Reach(RulesContext rules, ItemDefinition weapon) =>
+        Properties.Reach(WeaponOf(weapon), Properties.Of(rules, weapon));
+
+    /// <summary>
+    /// A melee weapon's base reach as (minimum, maximum) from its weapon block alone, or null for a launcher. No rule
+    /// reads it: every reach rule reads <see cref="Reach"/>, which adds the property records.
+    /// </summary>
+    public static (int Min, int Max)? BaseReach(ItemDefinition weapon)
     {
         var block = WeaponOf(weapon);
         return block.Reach is { } reach ? (block.MinReach ?? 1, reach) : null;

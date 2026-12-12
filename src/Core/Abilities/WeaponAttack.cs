@@ -492,9 +492,10 @@ internal static class WeaponAttack
     /// off hand) in <see cref="AttackMode.Melee"/>, when its source (Loading not checked) is of kind
     /// <see cref="AttackKind.Melee"/> or <see cref="AttackKind.Reach"/>, or the haft (<see cref="AttackKind.Improvised"/>
     /// with <see cref="AttackSource.Haft"/>); never an improvised blow, a throw, a launcher shot or the unarmed strike.
-    /// So a pike Receives at 2 with its reach, at 1 with its haft, and a haftless pike not at 1. A Receive weapon at a
-    /// distance implies an opportunity weapon there (<see cref="OpportunityWeapon"/>), so the square is in the zone when
-    /// seen. Draws nothing. Throws <see cref="ArgumentException"/> for a holder not in the state.
+    /// So a pike Receives at 2 with its reach (2 and 3 with Long Haft, through <c>Weapons.Reach(rules, item)</c>), at 1
+    /// with its haft, and a haftless pike not at 1. A Receive weapon at a distance implies an opportunity weapon there
+    /// (<see cref="OpportunityWeapon"/>), so the square is in the zone when seen. Draws nothing. Throws
+    /// <see cref="ArgumentException"/> for a holder not in the state.
     /// </summary>
     internal static ReactionWeapon? ReceiveWeapon(RulesContext rules, GameState s, UnitId holder, int distance)
     {
@@ -556,7 +557,7 @@ internal static class WeaponAttack
                 AttackKind.Launcher, AttackMode.Melee, item, instance, die, block.DamageType, 1, range, false, false, Hand: hand);
         }
 
-        var (min, max) = Weapons.Reach(item)!.Value;
+        var (min, max) = Weapons.Reach(rules, item)!.Value;
         if (distance < min)
         {
             return Weapons.Improvised(rules, item).HaftStrike ? Improvised(rules, s, user, AttackMode.Melee, hand) : null;
@@ -591,7 +592,7 @@ internal static class WeaponAttack
                 AttackKind.Launcher, AttackMode.Melee, item, null, die, block.DamageType, 1, range, false, false, profile, Hand.Main);
         }
 
-        var (min, max) = Weapons.Reach(item)!.Value;
+        var (min, max) = Weapons.Reach(rules, item)!.Value;
         if (distance < min)
         {
             // Inside a minReach, the haft strike a hero's weapon gets (M1-16d-1 owner answer 15; lead's call 6): the

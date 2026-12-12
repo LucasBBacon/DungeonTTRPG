@@ -188,9 +188,25 @@ public class WeaponQueryTests
     [Fact]
     public void Reach_and_minimum_reach()
     {
-        Assert.Equal((2, 2), Weapons.Reach(Record("pike")));
-        Assert.Equal((1, 1), Weapons.Reach(Record("longsword")));
-        Assert.Null(Weapons.Reach(Record("longbow")));
+        // M1-16e-1: base reach (lead's call 17: the one-argument form reads the weapon block alone).
+        Assert.Equal((2, 2), Weapons.BaseReach(Record("pike")));
+        Assert.Equal((1, 1), Weapons.BaseReach(Record("longsword")));
+        Assert.Null(Weapons.BaseReach(Record("longbow")));
+    }
+
+    [Fact]
+    public void Long_Haft_raises_the_effective_reach()
+    {
+        // M1-16e-1 Task 7 (lead's call 17): Doorwarden's Pike (Long Haft on a minReach 2 pike) reaches 3; Forager's Spear
+        // has no Long Haft; a Long Haft spear (minReach 1) reaches 2. The mundane rows pin: passes at HEAD.
+        Assert.Equal((2, 3), Weapons.Reach(Rules, Record("doorwardens_pike")));
+        Assert.Equal((2, 2), Weapons.BaseReach(Record("doorwardens_pike")));
+        Assert.Equal((1, 1), Weapons.Reach(Rules, Record("foragers_spear")));
+        Assert.Equal((2, 2), Weapons.Reach(Rules, Record("pike")));
+        Assert.Null(Weapons.Reach(Rules, Record("longbow")));
+
+        var spearRules = WeaponFixtures.LongHaftSpearRules();
+        Assert.Equal((1, 2), Weapons.Reach(spearRules, spearRules.FindItem(WeaponFixtures.LongHaftSpear)!));
     }
 
     [Theory]

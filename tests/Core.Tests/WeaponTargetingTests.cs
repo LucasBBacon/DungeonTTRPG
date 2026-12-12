@@ -24,6 +24,7 @@ public class WeaponTargetingTests
     private const string Longbow = "item.weapon.longbow";
     private const string Longsword = "item.weapon.longsword";
     private const string Dagger = "item.weapon.dagger";
+    private const string DoorwardensPike = "item.weapon.doorwardens_pike";
 
     private static readonly RulesContext R = Rules();
 
@@ -101,6 +102,63 @@ public class WeaponTargetingTests
 
         Assert.True(SourceAt(R, s, AttackMode.Improvised, 2, CommandError.OutOfRange)!.Haft);
         AssertRefused(R, Scene(R, 2, Pike), Command(H, F, AttackMode.Improvised), CommandError.OutOfRange);
+    }
+
+    // M1-16e-1 Task 7: as Scene, with the hero at Strength 1 (the pike family is heavy, so no Long Haft holder is Strained).
+    private static GameState StrongScene(RulesContext rules, int distance, string main, params Unit[] extra)
+    {
+        var s = GameState.Create(Open, [Hero(1, 0, 0, str: 1), Foe(2, distance, 0), .. extra], 7);
+        return InFight(Arm(rules, s, H, main), [H, F, .. extra.Select(u => u.Id)]);
+    }
+
+    [Fact]
+    public void A_Long_Haft_pike_hafts_at_1_and_reaches_at_2_and_3()
+    {
+        // M1-16e-1 Task 7 (lead's call 17): Doorwarden's Pike reaches 3 through Weapons.Reach(rules, item); inside its
+        // minReach the haft is unchanged.
+        var s = StrongScene(R, 1, DoorwardensPike);
+        var haft = SourceAt(R, s, AttackMode.Melee, 1, CommandError.None)!;
+        Assert.Equal((AttackKind.Improvised, true, 1, 1), (haft.Kind, haft.Haft, haft.MinRange, haft.MaxRange));
+        Ok(R, s, H, F);
+
+        foreach (int distance in new[] { 2, 3 })
+        {
+            var reach = SourceAt(R, s, AttackMode.Melee, distance, CommandError.None)!;
+            Assert.Equal((AttackKind.Reach, false, 2, 3), (reach.Kind, reach.Haft, reach.MinRange, reach.MaxRange));
+            var at = StrongScene(R, distance, DoorwardensPike);
+            Ok(R, at, H, F);
+            Resolves(R, at, F);
+        }
+
+        Assert.Equal(AttackKind.Reach, SourceAt(R, s, AttackMode.Melee, 4, CommandError.OutOfRange)!.Kind);
+        AssertRefused(R, StrongScene(R, 4, DoorwardensPike), Command(H, F), CommandError.OutOfRange);
+    }
+
+    [Fact]
+    public void A_Long_Haft_spear_reaches_2()
+    {
+        // M1-16e-1 Task 7: Long Haft on a minReach 1 spear raises its reach to 2 (cap 2), never 3.
+        var rules = LongHaftSpearRules();
+        var s = StrongScene(rules, 1, LongHaftSpear);
+        var melee = SourceAt(rules, s, AttackMode.Melee, 1, CommandError.None)!;
+        Assert.Equal((AttackKind.Melee, 1, 2), (melee.Kind, melee.MinRange, melee.MaxRange));
+        Assert.Equal(AttackKind.Reach, SourceAt(rules, s, AttackMode.Melee, 2, CommandError.None)!.Kind);
+        var at2 = StrongScene(rules, 2, LongHaftSpear);
+        Ok(rules, at2, H, F);
+        Resolves(rules, at2, F);
+
+        SourceAt(rules, s, AttackMode.Melee, 3, CommandError.OutOfRange);
+        AssertRefused(rules, StrongScene(rules, 3, LongHaftSpear), Command(H, F), CommandError.OutOfRange);
+    }
+
+    [Fact]
+    public void A_Long_Haft_pike_reaches_3_over_two_units()
+    {
+        // M1-16e-1 Task 7 (W 12; W 8 :1005-1007): a reach attack ignores the units between, here two heroes on the line.
+        var s = StrongScene(R, 3, DoorwardensPike, Hero(3, 1, 0), Hero(4, 2, 0));
+        Ok(R, s, H, F);
+        Resolves(R, s, F);
+        Assert.Equal(AttackKind.Reach, SourceAt(R, s, AttackMode.Melee, 3, CommandError.None)!.Kind);
     }
 
     [Fact]

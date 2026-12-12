@@ -127,6 +127,7 @@ public class ThreatTests
     // --- The per-holder zone (M1-16d-1 Task 3; lead's calls 5, 6 and 19; owner answers 9 and 15) ---
 
     private const string Pike = "item.weapon.pike";
+    private const string DoorwardensPike = "item.weapon.doorwardens_pike";
     private const string Longsword = "item.weapon.longsword";
     private const string Longbow = "item.weapon.longbow";
     private const string MonsterPikeId = "test.monster.pike";
@@ -152,6 +153,13 @@ public class ThreatTests
     public void A_pike_threatens_1_and_2()
     {
         Assert.Equal([true, true, false], Zone(WR, Armed(WR, Pike)));
+    }
+
+    [Fact]
+    public void A_Long_Haft_pike_threatens_1_2_and_3()
+    {
+        // M1-16e-1 Task 7 (lead's call 17): Doorwarden's Pike reaches 3 through Weapons.Reach(rules, item); the haft at 1.
+        Assert.Equal([true, true, true], Zone(WR, Armed(WR, DoorwardensPike)));
     }
 
     [Fact]
