@@ -22,7 +22,8 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// profile's crossbow shot and a natural bite, under every mode input, the weapon preview equals the resolution, and its
 /// chance and expected damage equal brute force. Each case is generated from a fixed seed: the hero (1) at (0,1) attacks
 /// the foe (2) at (distance, 1); a second foe (3) at (0,0) is the adjacent hostile when present; a third foe (4) stands
-/// behind the target on Skewer's line when drawn (M1-16c-1), in the fight's order.
+/// behind the target on Skewer's line when drawn (M1-16c-1), in the fight's order. A Wide Cleave weapon that draws
+/// `wide` moves the hero to (1,1) and the foe to (1 + distance, 1), so the second foe is beside the hero only (M1-16e-2).
 /// </summary>
 public class WeaponPreviewTests
 {
@@ -55,6 +56,10 @@ public class WeaponPreviewTests
     /// aims or lunges, keeps both signatures among the cases. They come after every existing row.
     /// Heavy Push (Gatebreaker) reaches no base seed (M1-16e-2 Task 3), so one seed, trained, at distance 1, not declined,
     /// F not Huge or verb-moved, keeps a 2-square Push line among the cases; it comes after every existing row.
+    /// Wide Cleave (Wolfcleaver) reaches no seed under 100 (M1-16e-2 Task 4), so one seed, hostile, wide, at distance 1,
+    /// trained, unstrained, not declined, keeps a Cleave line into the wielder's ring among the cases; it comes after every
+    /// existing row. Its seed is 170, as the handaxe's 299 is: seed 107 would share fixed seed 29107 with Wolfcleaver's
+    /// Throw seed 7, while 170's fixed seed 29170 is no other row's.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -73,6 +78,7 @@ public class WeaponPreviewTests
         ("item.weapon.courtiers_rapier", AttackMode.Melee, 13),
         ("item.weapon.fowlers_longbow", AttackMode.Melee, 20),
         ("item.weapon.gatebreaker", AttackMode.Melee, 14),
+        ("item.weapon.wolfcleaver", AttackMode.Melee, 170),
     ];
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
@@ -232,6 +238,12 @@ public class WeaponPreviewTests
         // seed moves). weapon is null for None and the natural bite; ProfileShot's light crossbow is outside it.
         bool pusher = weapon is not null && Weapons.FamilyOf(Base, weapon).Id is "family.warhammer" or "family.sling";
 
+        // M1-16e-2 Task 4 (lead's call 21): the hero one square in from the map edge, so the adjacent hostile X at (0,0) is
+        // beside the hero and, at distance 1, not beside F: only Wide Cleave's wielder ring reaches it. This draw trails
+        // parry, so no earlier value moves; it applies only to a weapon holding Wide Cleave.
+        bool wide = rng.Next(2) == 0;
+        bool wideAt = wide && weapon is not null && Properties.Of(Base, weapon).Any(p => p.Id == PropertyRules.WideCleaveId);
+
         // The off hand: empty, a shield or a dagger, only under a one-handed or versatile main hand.
         string? off = block is not null && !profile && weapon!.Slot != EquipSlot.TwoHand
             ? offRoll switch { 0 => null, 1 => ItemFixtures.Shield, _ => Dagger }
@@ -255,15 +267,16 @@ public class WeaponPreviewTests
         int distance = new[] { 1, 2, 3, range, range + 1 }[distanceRoll];
 
         string abilityId = item == ProfileShot ? MonsterShot.Id : profile ? NaturalBite.Id : Attack;
-        var hero = Hero(1, 0, 1, str, dex, level);
+        var hero = wideAt ? Hero(1, 1, 1, str, dex, level) : Hero(1, 0, 1, str, dex, level);
         if (profile)
         {
             hero = hero with { Abilities = [.. hero.Abilities.Append(abilityId).Order(StringComparer.Ordinal)] };
         }
 
-        var foe = huge && pusher ? Foe(2, distance, 1) with { Size = UnitSize.Huge } : Foe(2, distance, 1);
+        int foeX = wideAt ? 1 + distance : distance;
+        var foe = huge && pusher ? Foe(2, foeX, 1) with { Size = UnitSize.Huge } : Foe(2, foeX, 1);
         Unit[] units = hostile ? [hero, foe, Foe(3, 0, 0)] : [hero, foe];
-        var next = Skewer.NextSquare(hero.Pos, new GridPos(distance, 1));
+        var next = Skewer.NextSquare(hero.Pos, foe.Pos);
         behind &= Open.IsWalkable(next);
         if (behind)
         {
@@ -854,7 +867,7 @@ public class WeaponPreviewTests
         var exact = new int[Enum.GetValues<AttackMode>().Length];
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
         int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0, withFarFlight = 0, withConverted = 0;
-        int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0;
+        int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0, withWideCleave = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -887,6 +900,11 @@ public class WeaponPreviewTests
             var fAt = c.S.FindUnit(F)!.Pos;
             withHeavyPush += item == Gatebreaker && t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Push) is { Landing: { } l }
                 && Math.Max(Math.Abs(l.X - fAt.X), Math.Abs(l.Y - fAt.Y)) == 2 ? 1 : 0;
+
+            // M1-16e-2 Task 4: a Cleave line whose second target is not beside F's landing, which only Wide Cleave's
+            // wielder ring gives.
+            withWideCleave += t.Attack!.Verbs.SingleOrDefault(v => v.Verb == TurnKeys.Cleave) is { Second: { } second }
+                && GridPos.Distance(c.S.FindUnit(second)!.Pos, CleaveAnchor(c, t)) > 1 ? 1 : 0;
 
             var (normal, crits, den) = PreviewKit.Faces(t);
 
@@ -968,12 +986,13 @@ public class WeaponPreviewTests
         Assert.True(
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
                 && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1
-                && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1 && withHeavyPush >= 1,
+                && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1 && withHeavyPush >= 1
+                && withWideCleave >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
             + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
             + $"{withFarFlight} with Far-flight, {withConverted} with Converted, {withSettledAim} with Settled Aim, "
-            + $"{withQuickLunge} with Quick Lunge, {withHeavyPush} with Heavy Push");
+            + $"{withQuickLunge} with Quick Lunge, {withHeavyPush} with Heavy Push, {withWideCleave} with Wide Cleave");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -1066,6 +1085,15 @@ public class WeaponPreviewTests
         Assert.Equal(forced.Path.IsEmpty ? c.S.FindUnit(t.Target)!.Pos : forced.Path[^1], line.Landing);
     }
 
+    // The anchor of t's Cleave (owner answer 4): the target's step-10 landing on the case's state, or its square.
+    private static GridPos CleaveAnchor(Case c, TargetPreview t)
+    {
+        var ability = c.Rules.Ability(c.AbilityId);
+        var plan = WeaponAttack.Plan(c.Rules, c.S, H, ability, c.Mode, t.Target);
+        var forced = Resolution.ForcedPlanOf(c.Rules, c.S, H, WeaponAttack.StepTenParts(c.Rules, c.S, H, t.Target, ability, plan), t.Target);
+        return forced is { Path.IsEmpty: false } ? forced.Path[^1] : c.S.FindUnit(t.Target)!.Pos;
+    }
+
     // A Cleave line (M1-16c-2 Task 10) against brute force: verb.cleave; its second target the candidate
     // (WeaponAttack.CleaveCandidate) around the target's step-10 landing on the case's state; its setup the Cleave plan's
     // (WeaponAttack.Plan with AttackRole.Cleave), against the second's AC; its parts that plan's one part, the weapon's
@@ -1078,9 +1106,8 @@ public class WeaponPreviewTests
         Assert.Null(line.Landing);
         var ability = c.Rules.Ability(c.AbilityId);
         var plan = WeaponAttack.Plan(c.Rules, c.S, H, ability, c.Mode, t.Target);
-        var forced = Resolution.ForcedPlanOf(c.Rules, c.S, H, WeaponAttack.StepTenParts(c.Rules, c.S, H, t.Target, ability, plan), t.Target);
-        var anchor = forced is { Path.IsEmpty: false } ? forced.Path[^1] : c.S.FindUnit(t.Target)!.Pos;
-        Assert.Equal(WeaponAttack.CleaveCandidate(c.Rules, c.S, H, ability, t.Target, anchor), second);
+        Assert.Equal(
+            WeaponAttack.CleaveCandidate(c.Rules, c.S, H, ability, t.Target, CleaveAnchor(c, t), plan.Source.Item, plan.Verb), second);
 
         var cleave = WeaponAttack.Plan(c.Rules, c.S, H, ability, c.Mode, second, role: AttackRole.Cleave);
         var setup = Assert.NotNull(line.Setup);
@@ -1505,6 +1532,34 @@ public class WeaponPreviewTests
         Assert.Equal(line.Landing, r.State.FindUnit(F)!.Pos);
     }
 
+    // M1-16e-2 Task 4 (lead's call 11): Wolfcleaver's Cleave line names X at (0,1), beside the wielder at (1,1) only, and
+    // resolution cleaves the same unit.
+    [Fact]
+    public void Preview_names_the_wielder_ring_candidate()
+    {
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [Hero(1, 1, 1, str: 1), Foe(2, 2, 1), Foe(3, 0, 1)], seed);
+            s = Arm(Base, s, H, Wolfcleaver);
+            return InFight(s, H, F, X);
+        }
+
+        StepResult Hit(GameState x) => Engine.Apply(x, Command(H, F), Base);
+        static bool PrimaryHit(StepResult r) => r.Ok && r.Events.OfType<AttackRolled>().First(a => a.Target == F).Result.Hit;
+        var s = Make(SeedWhere(Make, Hit, PrimaryHit));
+        Assert.False(Weapons.IsStrained(Base, s, H, Base.FindItem(Wolfcleaver)!));
+
+        var t = Assert.Single(AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F])).Targets);
+        var line = Assert.Single(t.Attack!.Verbs, v => v.Verb == TurnKeys.Cleave);
+        Assert.Equal(X, line.Second);
+        var (normal, crits, den) = PreviewKit.Faces(t);
+        AssertCleaveLine(new Case(Base, s, Attack, AttackMode.Melee, 1, false, false), t, line, normal, crits, den);
+
+        var r = Hit(s);
+        Assert.True(PrimaryHit(r));
+        Assert.Equal(X, r.Events.OfType<AttackDeclared>().Single(d => d.Role == AttackRole.Cleave).Target);
+    }
+
     // Test 18's preview half (lead's call 15): the record's push moves F from (1,1) to (2,1) at step 10, so Skewer's line
     // runs from (2,1) and reaches U at (3,1). With act.attack the line from (1,1) stops on the empty (2,1).
     [Fact]
@@ -1752,6 +1807,7 @@ public class WeaponPreviewTests
     private const string FowlersLongbow = "item.weapon.fowlers_longbow";
     private const string CourtiersRapier = "item.weapon.courtiers_rapier";
     private const string Gatebreaker = "item.weapon.gatebreaker";
+    private const string Wolfcleaver = "item.weapon.wolfcleaver";
     private const string Greatsword = "item.weapon.greatsword";
 
     private const int OaSeeds = 8;

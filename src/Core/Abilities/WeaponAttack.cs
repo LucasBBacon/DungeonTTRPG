@@ -163,6 +163,30 @@ internal static class WeaponAttack
         return most;
     }
 
+    /// <summary>
+    /// Whether a Cleave made with <paramref name="item"/> may take its second target beside the wielder too (M1-16e-2
+    /// lead's call 11; W 18.4 Wide Cleave b1): the item holds <see cref="PropertyRules.WideCleaveId"/> and
+    /// <paramref name="verb"/>, the attack's verb when it is on, is <c>verb.cleave</c> (W 18.4 :1872-1873). False for no
+    /// item. <see cref="CleaveCandidate"/> reads it. Pure; draws nothing.
+    /// </summary>
+    internal static bool WideCleaveFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        if (item is null || !IsVerb(verb, TurnKeys.Cleave))
+        {
+            return false;
+        }
+
+        foreach (var property in Properties.Of(rules, item))
+        {
+            if (string.Equals(property.Id, PropertyRules.WideCleaveId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool IsVerb(VerbDefinition? verb, string id) =>
         verb is not null && string.Equals(verb.Id, id, StringComparison.Ordinal);
 
@@ -1224,27 +1248,41 @@ internal static class WeaponAttack
     }
 
     /// <summary>
-    /// Cleave's second target (M1-16c-2 Task 10; W 7.6 :964-967; owner answer 3; lead's call 7), the seam M1-16e's Wide
-    /// Cleave widens: the first unit, walking <see cref="Areas.BurstSquares"/>(1, <paramref name="anchor"/>) less the
-    /// anchor in row-major order, that is not <paramref name="primary"/>, is of another faction than
-    /// <paramref name="user"/>, does not hold <c>cond.hidden</c>, is seen from the user's square
-    /// (<see cref="Sight.CanSee"/>), is in reach of <paramref name="ability"/>'s melee attack (<see cref="Source"/> at
-    /// its distance gives <see cref="CommandError.None"/>) and is <see cref="Skewer.SecondaryEligible"/>; null when none
-    /// is. The anchor is the primary's square after W 7.5 step 10, or the square it fell on. The preview (on the paid
-    /// state, at the step-10 landing) and resolution (after the landing) both read it. Draws nothing.
+    /// Cleave's second target (M1-16c-2 Task 10; W 7.6 :964-967; owner answer 3; lead's call 7): the first unit, walking
+    /// <see cref="Areas.BurstSquares"/>(1, <paramref name="anchor"/>) less the anchor in row-major order, that is not
+    /// <paramref name="primary"/>, is of another faction than <paramref name="user"/>, does not hold <c>cond.hidden</c>,
+    /// is seen from the user's square (<see cref="Sight.CanSee"/>), is in reach of <paramref name="ability"/>'s melee
+    /// attack (<see cref="Source"/> at its distance gives <see cref="CommandError.None"/>) and is
+    /// <see cref="Skewer.SecondaryEligible"/>. The anchor is the primary's square after W 7.5 step 10, or the square it
+    /// fell on (owner answer 4). Wide Cleave b1 (M1-16e-2 lead's call 11; W 18.4) adds a second ring: when
+    /// <see cref="WideCleaveFor"/> <paramref name="item"/> and <paramref name="verb"/> (the attack plan's source item and
+    /// verb), and the anchor ring gives none, the first unit walking <see cref="Areas.BurstSquares"/>(1, the wielder's
+    /// square) less that square in row-major order, with the same filters. So the anchor's ring comes first, then the
+    /// wielder's, each row-major, the first match taken; reach still goes through <see cref="Source"/>, so Long Haft
+    /// composes. Null when neither ring gives one. The preview (on the paid state, at the step-10 landing) and resolution
+    /// (after the landing) both read it. Draws nothing.
     /// </summary>
     internal static UnitId? CleaveCandidate(
-        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId primary, GridPos anchor)
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId primary, GridPos anchor,
+        ItemDefinition? item, VerbDefinition? verb)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(ability);
         var wielder = s.FindUnit(user) ?? throw new ArgumentException($"Unit {user.Value} is not in the state.", nameof(user));
-        foreach (var square in Areas.BurstSquares(1, anchor))
+        return RingCandidate(rules, s, wielder, ability, primary, anchor)
+            ?? (WideCleaveFor(rules, item, verb) ? RingCandidate(rules, s, wielder, ability, primary, wielder.Pos) : null);
+    }
+
+    // The first Cleave candidate around centre, row-major, centre excluded, by CleaveCandidate's filters.
+    private static UnitId? RingCandidate(
+        RulesContext rules, GameState s, Unit wielder, AbilityDefinition ability, UnitId primary, GridPos centre)
+    {
+        foreach (var square in Areas.BurstSquares(1, centre))
         {
-            if (square == anchor || s.UnitAt(square) is not { } unit || unit.Id == primary || unit.Faction == wielder.Faction
+            if (square == centre || s.UnitAt(square) is not { } unit || unit.Id == primary || unit.Faction == wielder.Faction
                 || CoreConditions.HoldsHidden(s, unit.Id) || !Sight.CanSee(s.Map, wielder.Pos, square)
-                || Source(rules, s, user, ability, AttackMode.Melee, GridPos.Distance(wielder.Pos, square), loading: false).Error != CommandError.None
+                || Source(rules, s, wielder.Id, ability, AttackMode.Melee, GridPos.Distance(wielder.Pos, square), loading: false).Error != CommandError.None
                 || !Skewer.SecondaryEligible(s, unit.Id))
             {
                 continue;

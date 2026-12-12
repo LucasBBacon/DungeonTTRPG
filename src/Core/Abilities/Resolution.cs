@@ -1362,7 +1362,8 @@ internal static class Resolution
     // W 7.5 step 12 (M1-16c-2 Task 10; W 7.1 :662, W 7.6 :964-967, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
     // Cleave after the primary's landing, from the same anchor as Skewer (AnchorOf). It runs when the run goes on, the
     // user is present, the plan's verb is verb.cleave (on, not declined, melee only by its modes), the key is unspent and
-    // WeaponAttack.CleaveCandidate gives a unit U. The key is then spent (the roll is made), and the second attack
+    // WeaponAttack.CleaveCandidate gives a unit U (with the plan's item and verb, so Wide Cleave's wielder ring follows
+    // the anchor's, M1-16e-2 lead's call 11). The key is then spent (the roll is made), and the second attack
     // re-enters the pipeline at step 2: its plan with AttackRole.Cleave on the state now (the weapon's dice plus
     // min(0, Strength), no Exploit, Aim or Lunge), AttackDeclared with that role, the attack facts, its own d20, U's
     // attack-roll window (Parry first, M1-16d-1 Task 8; a fired reaction raises ReactionTaken and its setup is the one
@@ -1380,7 +1381,7 @@ internal static class Resolution
         if (s.Ended is not null || s.FindUnit(user) is null || plan.Verb is not { } verb
             || !string.Equals(verb.Id, TurnKeys.Cleave, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Cleave)
             || AnchorOf(s, target, events, mark) is not { } anchor
-            || WeaponAttack.CleaveCandidate(rules, s, user, use.Ability, target, anchor) is not { } second)
+            || WeaponAttack.CleaveCandidate(rules, s, user, use.Ability, target, anchor, plan.Source.Item, plan.Verb) is not { } second)
         {
             return (s, null);
         }

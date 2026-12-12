@@ -567,7 +567,8 @@ public static partial class AbilityUse
     // M1-16c-2 Task 10: Cleave's line (W 7.5 step 12; W 7.6 :964-967), or null. It shows when the plan's verb is
     // verb.cleave, the key is unspent on the paid state and WeaponAttack.CleaveCandidate (the helper resolution reads)
     // gives a unit U around the anchor: the target's step-10 landing on the paid state (lead's call 15; owner answer 4),
-    // as for Skewer. Its setup is the Cleave plan's (WeaponAttack.Plan with AttackRole.Cleave, on the paid state), U's
+    // as for Skewer, then around the wielder for Wide Cleave (the plan's item and verb; M1-16e-2 lead's call 11). Its
+    // setup is the Cleave plan's (WeaponAttack.Plan with AttackRole.Cleave, on the paid state), U's
     // Parry folded as the primary's is (Warded; M1-16d-1 lead's call 22: resolution walks U's Parry on the Cleave roll,
     // and only Parry after a reaction attack), and Exploit and Aim never apply to it. Its chance is P(hit) of the primary
     // (`hits` of `faces`) times P(hit) of that setup; its parts are the Cleave plan's (the weapon's dice plus min(0, Strength)); its
@@ -585,7 +586,7 @@ public static partial class AbilityUse
 
         var forced = Resolution.ForcedPlanOf(rules, paid, user, WeaponAttack.StepTenParts(rules, paid, user, unit, ability, plan), unit);
         if (LandingOf(paid, unit, forced) is not { } anchor
-            || WeaponAttack.CleaveCandidate(rules, paid, user, ability, unit, anchor) is not { } second)
+            || WeaponAttack.CleaveCandidate(rules, paid, user, ability, unit, anchor, plan.Source.Item, plan.Verb) is not { } second)
         {
             return null;
         }
