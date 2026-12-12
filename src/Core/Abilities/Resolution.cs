@@ -1214,7 +1214,7 @@ internal static class Resolution
         events.Add(new AttackRolled(use.User, target, result));
         if (!result.Hit)
         {
-            s = RecordAttackFacts(rules, s, use, target, plan);
+            s = RecordAttackFacts(rules, s, use, target, plan, events);
             s = Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
             VerbFired? topple = null;
             if (s.Ended is null
@@ -1283,7 +1283,7 @@ internal static class Resolution
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
         ImmutableArray<GameEvent>.Builder events, AbilityDefinition? charge = null)
     {
-        s = RecordAttackFacts(rules, s, use, target, plan);
+        s = RecordAttackFacts(rules, s, use, target, plan, events);
         if (plan.ExploitDice > 0)
         {
             s = MarkUsed(s, use.User, TurnKeys.Exploit);
@@ -1415,8 +1415,28 @@ internal static class Resolution
     // attacks count; a monster profile, an improvised or unarmed attack, an action-cost weapon attack and a skill contest
     // do not). The Primary test guards 16d's roles: no M1 Cleave
     // follow-up reaches it with the trigger unset.
-    private static GameState RecordAttackFacts(RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan)
+    // M1-16e-3 lead's call 21 (owner answer 26; Review Focus 1): first, before that guard, so the opener and every
+    // reaction spend too, a plan with Forestroke spends the source item's Forestroke pool (ItemChargeSpent, added to
+    // `events`). It runs after the last Replan, so a resumed attack is planned on the unspent pool and keeps its mode;
+    // the Cleave plan never has it.
+    private static GameState RecordAttackFacts(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events)
     {
+        if (plan.Forestroke)
+        {
+            int instance = plan.Source.Instance!.Value;
+            if (Inventory.Find(s, instance) is not { } item
+                || ItemPools.CheckSpend(rules, s, item, PropertyRules.ForestrokeId) != CommandError.None)
+            {
+                throw new InvalidOperationException(
+                    $"The Forestroke attack of unit {use.User.Value} cannot spend item [{instance}]'s Forestroke pool.");
+            }
+
+            ItemChargeSpent spent;
+            (s, spent) = ItemPools.Spend(s, use.User, instance, PropertyRules.ForestrokeId);
+            events.Add(spent);
+        }
+
         if (s.Combat is not { } c || !c.HoldsTurn(use.User))
         {
             return s;
@@ -1555,7 +1575,7 @@ internal static class Resolution
         events.Add(new AttackDeclared(
             user, second, cleave.Source.Kind, cleave.Setup.Mode, cleave.Aim, cleave.Spec.Ability, cleave.Source.Item?.Id,
             AttackRole.Cleave));
-        s = RecordAttackFacts(rules, s, use, second, cleave);
+        s = RecordAttackFacts(rules, s, use, second, cleave, events);
 
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, cleave.Setup.Mode);

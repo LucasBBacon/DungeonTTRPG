@@ -126,10 +126,11 @@ public class WeaponPreviewTests
     // The notables come after the existing entries, so every existing case keeps its seed (fixedSeed reads the index).
     // M1-16e-2 Task 9: the Short Grip fixture pike after them, for the same reason (it is in Base through
     // SignatureFixtures.Edits). M1-16e-2 Task 10: the two Driving fixture warhammers after it, for the same reason.
+    // M1-16e-3 Task 10: the Forestroke fixture dagger after them, for the same reason.
     private static readonly string[] Items =
     [
         .. Mundane, None, ProfileShot, NaturalBite.Id, .. Notables, SignatureFixtures.ShortGripPike,
-        SignatureFixtures.DrivingWarhammer, SignatureFixtures.HeavyDrivingWarhammer,
+        SignatureFixtures.DrivingWarhammer, SignatureFixtures.HeavyDrivingWarhammer, ChargeFixtures.ForestrokeDagger,
     ];
 
     private static readonly int[] Levels = [0, 1, 4, 5, 8, 9, 12];
@@ -2111,6 +2112,9 @@ public class WeaponPreviewTests
 
         // M1-16d-1 Task 11: a Parry line generated, and F parrying.
         bool parryLine = false, parried = false;
+
+        // M1-16e-3 Task 10: a Forestroke attack previewed and resolved at advantage.
+        int withForestroke = 0;
         var declined = new List<string>();
         foreach (var (item, mode, seed) in Rows())
         {
@@ -2161,6 +2165,14 @@ public class WeaponPreviewTests
             lunge |= Fired(VerbIds.Lunge, VerbResult.Applied);
             parryLine |= attack.Verbs.Any(v => v.Verb == VerbIds.Parry);
             parried |= r.Events.Contains(new ReactionTaken(F, VerbIds.Parry));
+            if (source.Instance is { } id
+                && ItemPools.Declared(c.Rules, Inventory.Find(c.S, id)!, PropertyRules.ForestrokeId) is not null
+                && t.Setup!.Value.Mode == RollMode.Advantage
+                && r.Events.OfType<AttackDeclared>().First(d => d.Source == H).RollMode == t.Setup.Value.Mode)
+            {
+                withForestroke++;
+            }
+
             if (c.Decline)
             {
                 declined.Add(c.Rules.FindItem(attack.Weapon!)!.Weapon!.Verb!);
@@ -2197,6 +2209,7 @@ public class WeaponPreviewTests
         Assert.Contains(VerbIds.Push, declined);
         Assert.Contains(TurnKeys.Cleave, declined);
         Assert.True(parryLine && parried, $"parryLine {parryLine}, parried {parried}");
+        Assert.True(withForestroke >= 1, $"withForestroke {withForestroke}");
 
         // M1-16d-1 Task 11: the reaction preview's rows cover AttackRole.Opportunity, each declared and previewed, and
         // every verb that can fire on an OA fires among them (Graze, Exploit, Push, Skewer, Cleave), as does Parry.

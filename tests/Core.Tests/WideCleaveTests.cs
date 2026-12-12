@@ -54,6 +54,12 @@ public class WideCleaveTests
         Unit[] units = [Hero(1, 1, 1, str: str), primary ?? ToughFoe(2, 2, 1), .. others];
         var s = GameState.Create(map ?? Open, units, seed);
         s = Arm(R, s, H, weapon);
+        if (weapon == Wolfcleaver)
+        {
+            // M1-16e-3: Forestroke spent so the row isolates Wide Cleave.
+            s = SpendForestroke(s);
+        }
+
         foreach (var unit in units.Where(u => u.Faction == Faction.Enemy))
         {
             s = Give(s, unit.Id, AbilityFixtures.Exposed);
@@ -61,6 +67,10 @@ public class WideCleaveTests
 
         return InFight(s, [.. units.Select(u => u.Id).Where(id => id != outOfOrder)]);
     }
+
+    // The hero's main-hand Forestroke pool spent (the fixture fight, ItemFixtures.Fight, runs no refill).
+    private static GameState SpendForestroke(GameState s) =>
+        ChargeFixtures.Spend(s, H, Inventory.At(s, new WeaponSetSlot(H, WeaponSetId.A, Hand.Main))!.Id, PropertyRules.ForestrokeId);
 
     private static Unit[] AtWest => [ToughFoe(3, 0, 1)];
 
@@ -256,6 +266,9 @@ public class WideCleaveTests
             var units = new[] { Reacting(Hero(1, 1, 1, str: 1)), Foe(2, 2, 1) with { Hp = 1 }, ToughFoe(3, 0, 1) };
             var s = GameState.Create(Open, units, seed);
             s = Arm(R, s, H, Wolfcleaver);
+
+            // M1-16e-3: Forestroke spent so the row isolates Wide Cleave.
+            s = SpendForestroke(s);
             s = Give(Give(s, F, AbilityFixtures.Exposed), X, AbilityFixtures.Exposed);
             return InFight(s, F, H, X);
         }

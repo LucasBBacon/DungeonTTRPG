@@ -58,6 +58,9 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// is off (<see cref="WeaponAttack.VerbOf"/>).</item>
 /// <item><see cref="Aim"/> and <see cref="Lunge"/> (M1-16c-2 Task 9): whether the attack aims (advantage for Exploit
 /// only, W 6.3) or lunges (one more advantage source in <see cref="Setup"/>, W 7.1).</item>
+/// <item><see cref="Forestroke"/> (M1-16e-3 lead's call 21; owner answer 26): whether the attack is the source item's
+/// first of the fight (one more advantage source in <see cref="Setup"/>, with Lunge's); <c>Resolution.RecordAttackFacts</c>
+/// spends its pool. Never on the Cleave plan.</item>
 /// </list>
 /// </summary>
 internal sealed record AttackPlan(
@@ -71,7 +74,8 @@ internal sealed record AttackPlan(
     VerbDefinition? Verb = null,
     bool Aim = false,
     bool Lunge = false,
-    AttackRole Role = AttackRole.Primary);
+    AttackRole Role = AttackRole.Primary,
+    bool Forestroke = false);
 
 /// <summary>
 /// A part 0 die a weapon attack can build (M1-16b-2 final review RC-1; <see cref="WeaponAttack.DerivedBoundProblem"/>):
@@ -954,9 +958,11 @@ internal static class WeaponAttack
     private const long ChoiceFaces = 400;
 
     // The candidate-free part of a plan: the source, the flags every candidate shares, the verb when it is on (VerbOf),
-    // and whether the attack aims or lunges (AimOf, LungeOf; M1-16c-2 Task 9).
+    // whether the attack aims or lunges (AimOf, LungeOf; M1-16c-2 Task 9), and whether it has Forestroke (ForestrokeOf;
+    // M1-16e-3 lead's call 21).
     private readonly record struct Frame(
-        AttackSource Source, bool Trained, bool Strained, bool RangedInMelee, VerbDefinition? Verb, bool Aim, bool Lunge);
+        AttackSource Source, bool Trained, bool Strained, bool RangedInMelee, VerbDefinition? Verb, bool Aim, bool Lunge,
+        bool Forestroke);
 
     // One candidate ability: its setup, part 0's flat and its Exploit dice.
     private readonly record struct Option(Ability Ability, ContestSetup Setup, int Flat, int ExploitDice);
@@ -985,7 +991,7 @@ internal static class WeaponAttack
     /// Its Exploit gate is the same, on the shared <see cref="TurnKeys.Exploit"/> key.</item>
     /// <item>Aim and Lunge (M1-16c-2 Task 9; W 7.1, W 7.6 :983-992; <see cref="AimOf"/>, <see cref="LungeOf"/>): Lunge is
     /// one more advantage source in each candidate's setup, folded once with the rest (W 7.5 step 2); Aim changes no
-    /// roll mode.</item>
+    /// roll mode. Forestroke (M1-16e-3 lead's call 21; <see cref="ForestrokeOf"/>) joins Lunge as that one source.</item>
     /// <item>Exploit (W 6.3, W 20.3): a melee, reach, throw or launcher attack, not <c>natural.*</c>, rolled with
     /// Dexterity at advantage or aimed, with Exploit not yet used this turn (<see cref="TurnKeys.Exploit"/> at
     /// <see cref="GameState.TurnId"/>), takes <see cref="WeaponsTuning.ExploitDiceAt"/> dice of part 0's type and sides.</item>
@@ -1003,7 +1009,7 @@ internal static class WeaponAttack
     /// caller that passes none keeps its role, the off-hand attack included. Role <see cref="AttackRole.Cleave"/> (M1-16c-2 Task 10; W 7.6 :964-967, W 19 :1946-1948; lead's
     /// call 7) plans Cleave's second attack: the ability is chosen again (never pinned by the caller), each candidate's
     /// flat is min(0, Strength) with no Exploit and no Precision, the parts are part 0 alone (no record damage), and the
-    /// plan has no verb, no Aim and no Lunge. The hand is the source's, as for any attack of the ability
+    /// plan has no verb, no Aim, no Lunge and no Forestroke. The hand is the source's, as for any attack of the ability
     /// (<see cref="HandOf"/>), whatever the role. Role <see cref="AttackRole.OffHand"/> (M1-16c-2 Task 12) gives the
     /// off-hand flat above. A reaction role (<see cref="AttackRole.Opportunity"/>, <see cref="AttackRole.Receive"/>)
     /// turns off the verbs <see cref="VerbOf"/> names for reactions.
@@ -1019,7 +1025,7 @@ internal static class WeaponAttack
         bool cleave = r == AttackRole.Cleave;
         if (cleave)
         {
-            frame = frame with { Verb = null, Aim = false, Lunge = false };
+            frame = frame with { Verb = null, Aim = false, Lunge = false, Forestroke = false };
         }
 
         var source = frame.Source;
@@ -1070,7 +1076,7 @@ internal static class WeaponAttack
 
         return new AttackPlan(
             source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice,
-            verb, Aim: frame.Aim, Lunge: frame.Lunge, Role: r);
+            verb, Aim: frame.Aim, Lunge: frame.Lunge, Role: r, Forestroke: frame.Forestroke);
     }
 
     /// <summary>
@@ -1310,8 +1316,20 @@ internal static class WeaponAttack
             && HostileAdjacent(rules, paid, user);
         return new Frame(
             found, trained, strained, rangedInMelee, verb, AimOf(rules, paid, user, verb, item),
-            LungeOf(rules, paid, user, target, verb, item, self.Pos, them.Pos));
+            LungeOf(rules, paid, user, target, verb, item, self.Pos, them.Pos), ForestrokeOf(rules, paid, found, role));
     }
+
+    // M1-16e-3 lead's call 21 (owner answer 26): Forestroke is on when the role is not Cleave, the source is the item used
+    // as a weapon (lead's call 12: kind melee, reach, throw or launcher, no monster profile; an improvised blow, the haft
+    // included, gets none), its instance holds PropertyRules.ForestrokeId and that pool's ItemPools.Current is at least 1.
+    // Not on the verb gate (W 10.2): it works untrained or Strained. Resolution.RecordAttackFacts spends it.
+    private static bool ForestrokeOf(RulesContext rules, GameState paid, AttackSource source, AttackRole role) =>
+        role != AttackRole.Cleave
+        && source.Profile is null
+        && source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Throw or AttackKind.Launcher
+        && source.Instance is { } id
+        && Inventory.Find(paid, id) is { } item
+        && ItemPools.Current(rules, paid, item, PropertyRules.ForestrokeId) is >= 1;
 
     // M1-16c-2 Task 9 (W 6.3, W 7.1 :666-668, W 7.6 :983-986; owner answer 5; lead's call 14): Aim is on when the verb is
     // verb.aim, read on the wielder's own turn when ownTurnOnly (the opener counts, Turns.OwnTurn), and the attack is the
@@ -1365,7 +1383,7 @@ internal static class WeaponAttack
         var source = frame.Source;
         var setup = Contests.PrepareAttack(
             rules, paid, user, target, new AttackSpec(candidate, frame.Trained),
-            frame.Strained || frame.RangedInMelee || source.ShortGrip, frame.Lunge);
+            frame.Strained || frame.RangedInMelee || source.ShortGrip, frame.Lunge || frame.Forestroke);
         int level = paid.FindUnit(user)!.Stats.Level;
         int strength = checked((int)Effects.Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
         if (role == AttackRole.Cleave)
