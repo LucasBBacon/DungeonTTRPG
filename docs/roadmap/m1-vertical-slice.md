@@ -790,8 +790,11 @@ families and verbs.
     reach 1. **Built in M1-16d-1:** `ThreatTests.Leaving_reach_2_provokes`,
     `ThreatTests.An_unseen_square_at_reach_2_provokes`.
   - Receive, on the enter trigger (W 8); it shares the one reaction with
-    the opportunity attack, and Disengage stops both (AB 7.2). **Carried
-    to M1-16d-2.**
+    the opportunity attack, and Disengage stops both (AB 7.2). **Built in
+    M1-16d-2:** `ReceiveTests.Entering_reach_2_is_received_after_the_step`,
+    `ReceiveTests.A_Receive_spent_on_entry_leaves_no_OA_on_leave`,
+    `ReceiveTests.An_OA_spent_on_leave_leaves_no_Receive_on_entry`,
+    `ReceiveTests.Disengage_frees_the_mover_from_Receive`.
   - A ward window on an opportunity attack's roll (Parry). M1-14b's
     `Resolution.Opportunity` opens none, since reactions do not nest
     (AB 7.3). **Built in M1-16d-1** as the one named exception (owner
@@ -879,7 +882,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     the off-hand attack, the hand swap, and all new saved state under one
     save bump (save 17, rules 15). Done-when share: tests 14, 21, 24, 28, 29, 32, the
     16c-2 halves of 5 and 18; box 3 for Push, Topple, Cleave, Aim, Lunge
-    and Nick (Parry gets its box 3 in M1-16d-1, Receive in M1-16d-2, Pry in M1-17).
+    and Nick (Parry gets its box 3 in M1-16d-1, Receive in M1-16d-2 (built:
+    `WeaponPreviewTests.Receive_preview_equals_resolution`), Pry in M1-17).
 - **M1-16d, threat and reactions** (owner answer 8, 2026-12-10: two PRs;
   the answers are in the [README notes](README.md#m1-16d-1-notes-for-owners)):
   - **M1-16d-1, threat and weapon reactions** ([plan](../superpowers/plans/2026-12-10-m1-16d-1-threat-reactions.md);
@@ -893,12 +897,16 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     (critique A7), the leave half of 7; the W 21.2 replay tests for OAs
     and Parry; box 3 for opportunity attacks and Parry. The tests are
     named in the share line under the carries.
-  - **M1-16d-2, Receive and the off-turn `onHit` policy:** Receive and
+  - **M1-16d-2, Receive and the off-turn `onHit` policy**
+    ([plan](../superpowers/plans/2026-12-10-m1-16d-2-receive.md); **built**;
+    the [README notes](README.md#m1-16d-2-notes-for-owners)): Receive and
     its exemptions, the off-turn `onHit` policy (`never`, `always`; M1-16b
-    ruling 4), and the new saved state under one save bump (save 18).
-    Done-when share: test 7's enter and shared-reaction rows; the Receive
-    replay rows; box 3 for Receive and `zoneRing`. The carries are listed
-    under the M1-16d-2 carries below.
+    ruling 4), and the new saved state under one save bump (save 18,
+    rules 17). Done-when share: test 7's enter and shared-reaction rows;
+    the Receive halves of tests 3 and 31 (through Exploit); the Receive
+    replay rows; box 3 for Receive and `zoneRing`. The tests are named in
+    the share line under the carries. The replay row "a Receive hit that
+    pushes the mover" moved to M1-16e (owner answer 17).
   Test 31's "shared minion slot" half goes to M1-22 (carried there).
 - **M1-16e, weapon property engine** (open questions ruling 12; its own
   step, [M1-16e](#m1-16e-weapon-property-engine)): the M1 property
@@ -917,7 +925,9 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   items naming non-M1 content do not count toward this box (open
   questions ruling 6): Vex, Hook, Executioner's Stroke, Ready Shot, the
   staff and the hand crossbow carry to M2; Notched to Later; Thunderous,
-  Kiter's Step, Keep Back and Settled Aim to M1-16e.
+  Kiter's Step, Keep Back and Settled Aim to M1-16e; the replay case "a
+  Receive hit that pushes the mover" to M1-16e with Keep Back (owner
+  answer 17; M1-16d-2 lead's call 23).
   - M1-16a's share: tests 12 (`WeaponQueryTests.Strained_reads_Strength_excluding_conditions`),
     13 (data; `WeaponQueryTests.Versatile_is_derived_from_the_off_hand`),
     15 and 25 (pure; `MonsterWeaponTests`) and 16 (data;
@@ -927,8 +937,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     (`MonsterWeaponTests.Precision_on_adds_a_flat_per_band`) and test 25's
     natural-die half
     (`MonsterWeaponTests.Natural_attacks_take_the_row_die_stepped_down_for_minions`).
-  - M1-16c-1's, M1-16c-2's and M1-16d-1's shares: in their share lines
-    under the carries below.
+  - M1-16c-1's, M1-16c-2's, M1-16d-1's and M1-16d-2's shares: in their
+    share lines under the carries below.
   - M1-16b-2's share:
     - 1: `WeaponAttackTests.The_ability_choice`;
     - 2: `WeaponAttackTests.Dexterity_damage_with_negative_Strength`, and the minimum damage in
@@ -964,7 +974,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - The attack itself: `WeaponPreviewTests.Preview_equals_resolution` (every shipped family and mode, profile and
     natural); the verbs are built (16c-1 and 16c-2: box 3 in
     `WeaponPreviewTests`, named in the share lines under the carries); reactions: opportunity attacks and Parry
-    built in 16d-1 (`Opportunity_preview_equals_resolution`); Receive remains (16d-2).
+    built in 16d-1 (`Opportunity_preview_equals_resolution`); Receive built in 16d-2
+    (`Receive_preview_equals_resolution`).
 
 **Carries from M1-16a**, by name (each sub-step's plan takes its list):
 - **M1-16b:**
@@ -1097,12 +1108,16 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     were settled in 16c-1). **Closed, field by field:**
     - `trigger`: settled in 16c-1, by `VerbHooks` and the loader's trigger
       check (16c-1 Task 1);
-    - `policy`: unchanged here; Parry built in 16d-1; Receive 16d-2;
+    - `policy`: unchanged here; Parry built in 16d-1; Receive built in
+      16d-2 (`ReceiveTests.A_Receive_kept_by_policy_never_spends_nothing`,
+      `ReceiveTests.A_non_party_ask_me_Receive_does_not_fire`,
+      `AskMeMoveTests.An_ask_me_Receive_suspends_after_the_step_before_any_d20`);
     - `previewHint`: read through `VerbPreview.Second` and `Landing`,
       pinned by `VerbRecordTests.Each_built_verbs_preview_hint_has_a_reader`;
       `plantedBadge` and `qualifyingSquares` carry to M1-25; `wardAc` is
       read in M1-16d-1 (the Parry preview line; its badge is M1-25's);
-      `zoneRing` to M1-16d-2;
+      `zoneRing` is read by `Queries.ReceiveRing` (built in M1-16d-2,
+      `ReceiveRingTests`) and drawn in M1-25;
     - `ownTurnOnly`: read by Aim and Lunge (16c-2 Task 9);
     - `verbSourcedMove`: read by Push (16c-2 Task 7): a second
       verb-sourced move on the same unit in the same round is dropped;
@@ -1269,7 +1284,7 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     `An_unseen_square_at_reach_2_provokes`,
     `Disengage_stops_a_reach_2_leave`, `A_set_swap_changes_the_zone`);
     `OpportunityWeaponTests` (the pick rows). The enter and
-    shared-reaction rows are M1-16d-2's;
+    shared-reaction rows are in M1-16d-2's share line;
   - test 31 (its reaction half): `GrazeTests`
     (`A_Graze_on_the_own_turn_does_not_block_a_Graze_on_an_opportunity_attack`,
     `A_Graze_on_a_reaction_does_not_block_the_next_own_turn_Graze`);
@@ -1288,6 +1303,53 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - box 3: `WeaponPreviewTests` (`Opportunity_preview_equals_resolution`,
     `Weapon_preview_odds_are_exact`, and the Parry cases of
     `Preview_equals_resolution`).
+- **M1-16d-2's share of W 21.2** (built; tests in `tests/Core.Tests`):
+  - test 7 (its enter and shared-reaction rows): `ReceiversTests`
+    (`Entering_reach_2_from_3_receives`, `A_step_from_2_to_1_does_not_receive`,
+    `Leaving_the_zone_does_not_receive`,
+    `Entering_from_an_unseen_square_at_2_receives`,
+    `Entering_at_1_past_a_wall_corner_receives_with_the_haft` (a query-level
+    pin only: no legal M1 step reaches a distance-1 Receive),
+    `Exempt_movers_are_not_received`,
+    `Fear_exemption_is_judged_where_the_step_began`,
+    `A_minion_mover_is_not_received`,
+    `A_dragged_pike_holder_never_receives_its_dragger`); `ReceiveTests`
+    (`Entering_reach_2_is_received_after_the_step`,
+    `Moving_2_to_1_inside_a_pike_zone_is_not_received`,
+    `An_OA_and_a_Receive_on_one_step_fire_in_that_order`,
+    `A_Receive_spent_on_entry_leaves_no_OA_on_leave`,
+    `An_OA_spent_on_leave_leaves_no_Receive_on_entry`,
+    `A_fleeing_frightened_mover_is_not_received`,
+    `A_minion_entering_is_not_received_and_the_reaction_is_kept`,
+    `The_drag_holders_step_is_received_and_the_follow_is_not`);
+  - test 3 (its Receive half): `ExploitTests`
+    (`Exploit_applies_on_a_Receive`,
+    `An_own_turn_Exploit_does_not_block_an_Exploit_on_a_Receive`);
+  - test 31 (its Receive half):
+    `ExploitTests.A_Receive_writes_its_turn_keys_under_the_movers_turn_id`.
+    A weapon has one verb, and the pike's is Receive, so no weapon can
+    carry Receive and Graze, Skewer or Cleave; Exploit is not a verb, so
+    these halves close through Exploit;
+  - replay: `ReactionReplayTests` (`A_Receive_replays_identically`,
+    `A_missed_Receive_replays_identically`,
+    `An_ask_me_Receive_replays_identically`,
+    `A_declined_ask_me_Receive_replays_identically`,
+    `A_Receive_kill_replays_identically`,
+    `An_off_turn_charge_on_a_Receive_replays_identically`,
+    `A_shared_reaction_replays_across_rounds`,
+    `Receive_and_onHit_policies_replay_across_two_fights` (a Receive fires
+    in fight 1; the policies hold in fight 2),
+    `An_Exploit_on_a_Receive_replays_identically`). Two replay rows wait:
+    "a Receive hit that pushes the mover" for M1-16e with Keep Back (owner
+    answer 17), and a parried Receive for M1-22 (no enemy holds a weapon
+    set before then);
+  - box 3: `WeaponPreviewTests` (`Receive_preview_equals_resolution`,
+    `A_Receive_preview_is_refused_when_it_would_not_fire`), and
+    `Queries.ReceiveRing` (`ReceiveRingTests`). Dropped in execution, since
+    no legal M1 step reaches a distance-1 Receive: the `pike haft` preview
+    property row and Task 5's `A_haft_Receive_at_1_is_bludgeoning`; the
+    haft pick is pinned at the query
+    (`ReceiveWeaponTests.A_pike_receives_with_the_haft_at_1`).
 - **M1-16c-2:**
   - W 21.2 test 18's Skewer-after-push half: a fixture push of 1 plus a
     spear, with the line running from the pushed square. This pins owner
@@ -1296,7 +1358,7 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
 - **M1-16d:** (split by owner answer 8, 2026-12-10. **Built in M1-16d-1**
   ([plan](../superpowers/plans/2026-12-10-m1-16d-1-threat-reactions.md)):
   the items below marked built, each with its test. The rest are carried
-  to M1-16d-2 or later, as marked.)
+  to M1-16d-2 (built, see its share line) or later, as marked.)
   - per-holder reach and threat (the `Threat.cs:61` comment). **Built:**
     `ThreatTests` (`A_pike_threatens_1_and_2`,
     `An_itemless_unit_threatens_only_1`, `Leaving_reach_2_provokes`);
@@ -1309,7 +1371,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     Graze or Skewer spent on the wielder's own turn fires again on an
     opportunity attack in another unit's turn. `VerbOf` gains a reaction
     input, so Topple (`conditionsUsed`), Aim and Lunge (`ownTurnOnly`) are
-    off on reactions. **Built for the OA** (Receive's half is M1-16d-2's):
+    off on reactions. **Built for the OA** (Receive's half: built in
+    M1-16d-2 through Exploit, see the share line):
     `GrazeTests.A_Graze_on_the_own_turn_does_not_block_a_Graze_on_an_opportunity_attack`,
     `SkewerTests.A_Skewer_on_the_own_turn_does_not_block_a_Skewer_on_an_opportunity_attack`,
     `ExploitTests.Exploit_applies_on_an_opportunity_attack`,
@@ -1320,8 +1383,11 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     (`OpportunityWeaponTests`, lead's call 5) and the record as a policy
     carrier only
     (`OpportunityRecordTests.A_leaveZone_record_loads_as_a_weapon_policy_carrier`);
-  - Receive and its exemptions (critique B4, C3, C4). **Carried to
-    M1-16d-2;**
+  - Receive and its exemptions (critique B4, C3, C4). **Built in
+    M1-16d-2:** `ReceiveTests` (`Disengage_frees_the_mover_from_Receive`,
+    `A_Hidden_mover_is_not_received`,
+    `A_fleeing_frightened_mover_is_not_received`),
+    `ReceiversTests.Fear_exemption_is_judged_where_the_step_began`;
   - the Parry window (cross-spec B1), and whether Parry's "melee attack
     roll" includes reach attacks and monster melee at-wills (critique
     C8). **Built** (owner answer 14: every close attack):
@@ -1354,19 +1420,27 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - `nonMinion` (critique C10: moving it from M1-22 needs owner
     sign-off; 16a ships it as data with no reader). **Built for Parry**
     (owner answer 10): `ReactionTests.A_minion_is_filtered_for_Parry`,
-    `ParryTests.A_minion_attack_is_not_parried`. Receive's half is
-    M1-16d-2's; the opportunity attack's half stays M1-22's;
+    `ParryTests.A_minion_attack_is_not_parried`. Receive's half is built
+    in M1-16d-2:
+    `ReceiveTests.A_minion_entering_is_not_received_and_the_reaction_is_kept`;
+    the opportunity attack's half stays M1-22's;
   - the off-turn `onHit` policy (`never`, `ifKills`, `always`, `ask`;
     CL 8.3), where an `onHit` charge first fires on an opportunity
     attack, tested on a fixture charge (M1-16b ruling 4; **lead's call**
     on the split with M1-16e; M1-16b record 8 item 17). **Carried:**
     `never` and `always` to M1-16d-2, `ifKills` and `ask` to M1-16e
-    (owner answer 13);
+    (owner answer 13). **Built in M1-16d-2** (`never`, `always`):
+    `OffTurnOnHitTests` (`Off_turn_never_spends_nothing`,
+    `Off_turn_always_takes_the_first_payable_charge_on_an_opportunity_attack`,
+    `A_condition_charge_never_fires_on_a_reaction_attack`,
+    `A_Receive_hit_under_always_pays_the_charge`),
+    `OffTurnOnHitCommandTests.SetOnHitPolicy_refusals`;
   - `Resolution.Opportunity` runs through `WeaponAttack` (16b-2 left it
     `AttackResolve`), where the step-7 off-turn guard (16b-2: `never`)
     reads the policy of the off-turn `onHit` carry above (RM:1092-1095).
     **Built:** `OpportunityWeaponTests.The_OA_is_declared_with_role_Opportunity`;
-    the guard's policy reader is M1-16d-2's.
+    the guard's policy reader is built in M1-16d-2 (`OffTurnCharge`;
+    `OffTurnOnHitTests.Off_turn_always_takes_at_most_one`).
   - Carried from M1-16c-2:
     - the opt-out, Topple, Aim and Lunge off on reactions through
       `VerbOf`'s reaction input (Aim and Lunge read `ownTurnOnly`).
@@ -1387,23 +1461,37 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
       `ReactionTests.Parrys_default_policy_is_ifItChangesOutcome`, and
       `wardAc` as the Parry preview line
       (`WeaponPreviewTests.Weapon_preview_odds_are_exact`). Receive's policy
-      and `zoneRing` are M1-16d-2's.
-- **M1-16d-2** (from the M1-16d-1 plan's "Open" section):
+      and `zoneRing` are built in M1-16d-2 (the `policy` and `zoneRing`
+      lines above).
+- **M1-16d-2** (from the M1-16d-1 plan's "Open" section; **built**
+  ([plan](../superpowers/plans/2026-12-10-m1-16d-2-receive.md)), item by
+  item):
   - Receive (critique B4, C3, C4) with its exemptions (owner answer 12)
     and its `nonMinion` half (owner answer 10: a minion entering is never
-    struck, the reaction is kept); C4's distance-1 weapon (the haft, or
-    none for a haftless pike), to be argued from W 7.1 "this weapon" plus
-    W 8 or asked of the owner; the off-turn `onHit` policy
-    `never`/`always` (`Unit.OffTurnOnHit`, `SetOnHitPolicyCommand`) with
-    the VG 6.4 rule 5 guard (the off-turn reader skips condition-applying
-    `onHit` abilities on reaction attacks, tested on a fixture);
-    `MoveFrame.Phase`; the save-18 pins; the `Received` event decision;
-    test 7's enter and shared-reaction (Receive + OA) rows; box 3 for
-    Receive and `zoneRing`; "a Receive hit that pushes the mover" (W 21.2
-    replay). `AttackRole.Receive` and `VerbIds.Receive` are appended here
-    so the enum moves once.
-  - Carried from M1-14b: the 14b Receive carry (above) is carried to
-    M1-16d-2.
+    struck, the reaction is kept). **Built:** in the share line above;
+  - C4's distance-1 weapon (the haft, or none for a haftless pike).
+    **Built** as lead's call 7 (W 7.1 "this weapon"; the W 8 note):
+    `ReceiveWeaponTests` (`A_pike_receives_with_the_haft_at_1`,
+    `A_haftless_pike_has_no_Receive_at_1`). No legal M1 step reaches a
+    distance-1 Receive, so the haft branch is pinned at the query only;
+  - the off-turn `onHit` policy `never`/`always` (`Unit.OffTurnOnHit`,
+    `SetOnHitPolicyCommand`) with the VG 6.4 rule 5 guard. **Built:**
+    `OffTurnOnHitTests.A_condition_charge_never_fires_on_a_reaction_attack`,
+    `OffTurnOnHitCommandTests.SetOnHitPolicy_refusals`;
+  - `MoveFrame.Phase` and the save-18 pins. **Built** (lead's call 1):
+    `MoveFramePersistenceTests.A_resumed_enter_frame_whose_reactor_no_longer_receives_throws`,
+    `AskMeMoveTests.A_resumed_enter_frame_never_steps_again`;
+  - the `Received` event decision. **Closed:** no new event (lead's call
+    10; `ReceiveTests.A_Receive_raises_no_VerbFired_and_no_marker`);
+  - test 7's enter and shared-reaction (Receive + OA) rows, box 3 for
+    Receive and `zoneRing`. **Built:** in the share line above;
+  - "a Receive hit that pushes the mover" (W 21.2 replay). **Carried to
+    M1-16e with Keep Back, owner-approved** (owner answer 17): Keep Back is
+    the only M1 way a Receive pushes, and `AbilityRules.cs:202-205`
+    refuses the other way;
+  - `AttackRole.Receive` and `VerbIds.Receive`. **Closed:** already
+    appended in 16d-1 Task 1.
+  - Carried from M1-14b: the 14b Receive carry (above). **Built** (above).
 - **M1-17, M1-22, M1-23, M1-25, M1-37 and M1-39:** in those steps' carry lists.
 - **M1-16e (the property-engine step):** rules 10 and 11 on real property
   records; rule 3's property-raised reach; rule 12's property type
@@ -1444,6 +1532,9 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
 - **Roadmap gaps** (critique B7, cross-spec S1). No step builds:
   - the M1-wave W 21.3 simulator reports (damage per round by family,
     verb trigger rate, lockout watch, Receive stalls, swaps per fight);
+    for the guard verbs (Parry, Receive), the trigger rate reads
+    `ReactionTaken` with a `verb.` id, since they raise no `VerbFired`
+    (M1-16d-2);
   - a `wave` on condition records.
 
 ### M1-16e Weapon property engine
@@ -1496,12 +1587,27 @@ choice); open questions ruling 12 (D-28), [record](../superpowers/specs/2026-12-
   - the off-turn `onHit` policy's `ifKills` and `ask` (owner answer 13);
   - Thunderous on a real record under the M1-16d-2 guard (VG 6.4 rule 5);
   - Short Grip.
+- Carried from M1-16d-2:
+  - the W 21.2 replay row "a Receive hit that pushes the mover", built
+    with Keep Back (W 18.4), owner-approved (owner answer 17);
+  - the enter walk after a displacing Receive (lead's call 3: today the
+    walk ends; store `From` if the owner wants later receivers to strike);
+  - Kiter's Step as a second Enter-phase reaction: relax `CheckMoving`'s
+    Enter rule, and set its order against Receive;
+  - Short Grip at distance 1 and Long Haft's distance-3 ring (re-run the
+    `ReceiveRing` property rows);
+  - `IfKills` and `Ask` (an `ask` inside a reaction needs a nested frame);
+  - Thunderous under the guard, with the owner's ruling on whether the
+    guard skips the whole charge or only its condition;
+  - the non-verb `onHit` push in the step-10 sum (carried from M1-16c-2
+    above).
 
 **Done when:**
 - [ ] W 21.1 rules 10 and 11 pass on the real M1 property records, and
   the property halves of rules 3 and 12 are checks, not deferrals.
-- [ ] The W 21.2 items for Thunderous, Kiter's Step, Keep Back and
-  Settled Aim pass.
+- [ ] The W 21.2 items for Thunderous, Kiter's Step, Keep Back (with the
+  replay case "a Receive hit that pushes the mover") and Settled Aim
+  pass.
 
 ### M1-17 Armour, AC and shields
 
@@ -1655,7 +1761,7 @@ VG-16, VG-23; CL-6.
 
 **Delivers:** Patch Up; Techniques (Press I, Hew I, Empower I on the M1
 verb lines); M1-20 adds only the Techniques: the step-7 choice is
-M1-16b's and the off-turn policy M1-16d-2's (M1-16b ruling 4); Onslaught; Momentum; Bar the Way stance;
+M1-16b's and the off-turn policy: built in M1-16d-2 (`never`, `always`); `ifKills` and `ask` M1-16e (M1-16b ruling 4); Onslaught; Momentum; Bar the Way stance;
 `conditions.equiv.json`. Bar the Way sets a per-turn stopped marker that
 a later speed raise cannot undo (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2.2); the
 snapshot version, state digest shape, `GameState` validation and
@@ -1757,13 +1863,12 @@ budgets; see the [README table](README.md#co-201-on-the-m1-data)).
 Carried from M1-14a: granting the actions to monsters (ENM 5.5: every
 monster has Dash, Disengage, Dodge and Search; Shove, grapple, Hide and
 Frighten only when the kit declares them); the reaction target filter
-`nonMinion` (needs ranks). `nonMinion`: built for Parry in M1-16d-1 (owner
-answer 10), Receive in 16d-2; on the opportunity attack it stays here.
+`nonMinion` (needs ranks). `nonMinion`: built for Parry (M1-16d-1) and
+Receive (M1-16d-2); on the opportunity attack it stays here.
 Carried from M1-14b: granting monsters the opportunity-attack record (a
 `leaveZone` reaction, from M1-16's weapon choice; owner answer Q2 of
 2026-12-05) and Disengage (`act.disengage`); `nonMinion` on the
-opportunity attack too (`nonMinion`: built for Parry in M1-16d-1, owner
-answer 10, Receive in 16d-2; on the opportunity attack it stays here). Monsters have no "ask me" (AB 7.3).
+opportunity attack too (see above). Monsters have no "ask me" (AB 7.3).
 Carried from M1-16a (owner answer 4 of 2026-12-05; see the
 [README W 21.1 table](README.md#w-211-on-the-m1-data)):
 - W 21.1 rule 6's guard half and the band on real monster rows, with
@@ -1821,6 +1926,22 @@ Carried from M1-16d-1:
   at its profile's die (final ruling TP-1).
 - The pike soldier's distance-1 threat is built (owner answer 15): its
   M1-22 record only needs the `leaveZone` carrier.
+Carried from M1-16d-2:
+- nothing for the client walk: the plan carried "`WalkTo` stops on
+  `_state.Ended is not null`" here (lead's call 31), but M1-16d-2 built
+  it (a Receive that kills the hero ends the run after the step lands).
+  M1-22's enemy pikes are the first content that can reach it;
+- the monster OA walk accepting Limited profiled abilities (TP-2, a
+  16d-1 deferred minor);
+- monster Receive on the profile path: the pike soldier is the first
+  profiled attack whose item verb is `verb.receive` (`GuardHand`'s monster
+  branch);
+- the replay row "a parried Receive": a party pike Receives only enemies,
+  and no enemy can hold a weapon set before M1-22, so it cannot happen in
+  play until then (M1-16d-2 Task 10);
+- the round guard "turn plus its Receive attack ≤ 50%" (already the
+  README W 21.1 table's row 6; not repeated here);
+- test 31's shared-minion-slot half (carried above).
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -1863,6 +1984,13 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   order, owner answer 3).
 - Carried from M1-16d-1: the AI's reaction policies (Parry, and the
   opportunity attack's `leaveZone` carrier).
+- Carried from M1-16d-2:
+  - foes' Receive and off-turn `onHit` policies (lift the three
+    party-only refusals: the command's `OnHitPolicyIsPartyOnly`, the
+    state check and the `OffTurnCharge` reader);
+  - the AI path cost of entering a live Receive zone (W 15.4);
+  - the planner uses `Queries.Receivers` on a simulated post-step state,
+    and `Engine.Step`.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -1948,6 +2076,18 @@ Old Ragged in a hand-built room.
     reaction attack's Push and Cleave can be declined.
   - The Parry policy UI on the reaction-settings screen.
   - The `wardAc` badge.
+- Carried from M1-16d-2:
+  - Draw `zoneRing` from `Queries.ReceiveRing`, and the general threat
+    ring over `Threat.InZone` (W 7.2 rule 7).
+  - The Receive policy UI and the ask-me Receive prompt.
+  - The off-turn `onHit` policy UI.
+  - The player's filter override (above) covers Receive too.
+  - DH 17.6 party-knowledge filtering of `Receivers`, `ReceiveRing` and
+    box 3.
+  - Quiet `Play` cases for `ReactionTaken`, `AttackRolled` and
+    `DamageRolled` once the demo has a fight.
+  - A "will spend charge X" preview line (lead's call 27).
+  - Hide a zero-chance Parry line in box 3 (a 16d-1 deferred minor).
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
   D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:

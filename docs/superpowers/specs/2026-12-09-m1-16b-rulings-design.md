@@ -513,5 +513,7 @@ and M1-16e split of ruling 4; the M2 step for the Lore reveal of ruling
 16. Movement, bonus actions and free interactions may come between the
     attacks of one Attack action (SRD 5.2.1) (1.5; WA-34).
 17. The off-turn `onHit` policy is built in M1-16d on a fixture charge;
-    Thunderous in M1-16e is its first content (1.4; WA-28, WA-29).
+    Thunderous in M1-16e is its first content (1.4; WA-28, WA-29). Built
+    in M1-16d-2 (`never`, `always`; `ifKills` and `ask` M1-16e, owner
+    answer 13) **(agreed 2026-12-10, M1-16d owner answer 13)**.
 18. The Lore reveal of traits goes to M2-22 (1.6; WA-43).

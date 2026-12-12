@@ -1403,11 +1403,12 @@ Owner answers of 2026-12-10 (binding; 1–7 are the 16c answers above):
    policy.
 9. An empty-handed unit still threatens adjacent squares. Its OA is an unarmed strike: 1 + Strength, bludgeoning.
 10. `nonMinion` applies from 16d: a minion's attack is never parried, and the reaction stays unspent. The Receive half
-    is 16d-2's; the player-facing filter setting is M1-25's.
+    is built in 16d-2 (a minion entering is never struck; the reaction is kept); the player-facing filter setting is
+    M1-25's.
 11. Parry may answer an attack that is itself a reaction, the one named exception to "reactions do not nest". There it
     is decided automatically: an ask-me Parry acts as `ifItChangesOutcome`.
-12. Receive's exemptions: 16d-2/16e (16d-2 builds them).
-13. The off-turn `onHit` policy: 16d-2/16e (`never` and `always` in 16d-2, `ifKills` and `ask` in M1-16e).
+12. Receive's exemptions: built in 16d-2 (fleeing fear, Hidden, Disengage).
+13. The off-turn `onHit` policy: `never` and `always` built in 16d-2, `ifKills` and `ask` in M1-16e.
 14. Parry's "melee" means every close attack: adjacent and reach weapons, improvised and unarmed blows, and monster
     claws and bites.
 15. A monster whose only weapon profile has minimum reach 2 still threatens distance 1 (M1's pike soldier). Like a
@@ -1462,6 +1463,10 @@ Lead's calls (one line each; the plan has the detail):
 22. A folded Parry previews as one warded setup (target + 2) under `always` and `ifItChangesOutcome`; a party ask-me
     Parry previews as `ifItChangesOutcome`. Ability wards stay out of the preview.
 
+The opportunity-attack record (`leaveZone`) is a policy carrier: `weaponAttack: true`, no `ability`, no damage, no
+effects, reaction bonus 0, policy `always`, `whilePoolAtLeastHalf` or `never`, never `ifItChangesOutcome`; what it hits
+with is the weapon pick (`AbilityRules.CheckLeaveZone`).
+
 Behaviour changes:
 - An itemless fixture unit's OA is now an unarmed strike: 1 + Strength bludgeoning, no dice, so one draw fewer per OA
   hit (it was the record's 1d4 piercing).
@@ -1505,6 +1510,145 @@ Open (to be asked separately; not 16d-1's):
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16d-2, M1-16e, M1-17, M1-22,
 M1-23, M1-25, M2).
 
+### M1-16d-2 notes for owners
+
+M1-16d-2 ([plan](../superpowers/plans/2026-12-10-m1-16d-2-receive.md)) is the second half of M1-16d: Receive and the
+off-turn `onHit` policy. A unit holding a usable Receive weapon (in M1, the pike) strikes a hostile that enters its
+threatened zone from outside by its own movement. The strike comes after the step and before the next step, and it
+shares the round's one reaction with the opportunity attack (OA). A party unit can also set an off-turn `onHit` policy
+(`never` or `always`). One rules bump (16 → 17) and one save bump (17 → 18), both in Task 1.
+
+Owner answers of 2026-12-10 that bind here (8-15 are listed in the 16d-1 notes above; 16 and 17 are new):
+10. `nonMinion` for Receive: a minion entering a pike's reach is never struck, and the reaction is kept unspent.
+11. Parry answers a Receive automatically: an ask-me Parry acts as `ifItChangesOutcome` (already built in 16d-1).
+12. Receive uses the OA's exemptions: fleeing fear (Frightened), Hidden and Disengage.
+13. The off-turn `onHit` policy is `never` and `always` only; `ifKills` and `ask` come with M1-16e.
+16. A Frightened unit's step is judged from the square where the step began. If it could see its fear source there, the
+    step is fleeing and no pike Receives it, wherever it lands. This is the square the OA uses.
+17. "A Receive hit that pushes the mover" (the W 21.2 replay row) moves to M1-16e, where it is built with Keep Back.
+
+Lead's calls (one line each; the plan has the detail):
+1. The move frame stores its phase (`MoveFrame.Phase`: `Leave` or `Enter`). In 16d-2, `Enter` holds exactly when the
+   frame's candidate is `verb.receive`. Declined: working the phase out from the candidate (Kiter's Step in 16e would
+   make that ambiguous and force a save bump).
+2. The Enter frame re-verifies, as the Leave frame does: it stores no start square and no list of later receivers. On
+   resume the start square is rebuilt from the step's direction and checked again. Declined: storing `From`.
+3. A displacing Receive, the mover's death or the run's end ends the enter walk and skips the shrine. The step's
+   `UnitMoved`, movement and own-square count stand. No 16d-2 content can push on a Receive.
+4. The stage order of a combat step is W 8's: the move check, the leave walk (OAs), the step itself, the enter walk
+   (Receive), then the shrine.
+5. One predicate, `Threat.Receives`, serves the query, the enter walk and the Enter resume. A dragged unit never
+   Receives its dragger (this extends the OA's 14b owner Q1).
+6. The exemptions are the OA's, judged on the square where the step began (owner answers 12 and 16), through a new
+   `Conditions.FearExempt` overload that takes a square.
+7. The Receive weapon is "this weapon" (W 7.1): the Receive hand's own attack, or its haft strike at distance 1; never
+   an improvised blow, a throw, a launcher shot or the unarmed strike. A pike Receives at 2 with 1d10 piercing. The haft
+   branch exists for parity with the OA pick: no legal M1 step reaches a distance-1 Receive (a brute-force check of
+   540,000 steps against the engine's corner rule found none), so it is pinned at the query only. Untrained or Strained
+   pikes threaten but do not Receive.
+8. Monster Receive is M1-22's. A profile-less unit of any faction holding a pike Receives (the tests use one).
+9. Policy in the enter walk: `always` fires; a party `askMe` pauses before any d20; anything else skips and spends
+   nothing. This is the OA rule, not Parry's.
+10. No new events. A Receive is `ReactionTaken(reactor, "verb.receive")` plus the attack's own events.
+11. `Reactions.TakeGuard` is shared by Parry and Receive: it checks the guard is live and the reaction unused, then sets
+    `ReactionUsed`.
+12. `Queries.Receivers` is public and reads the state after the step. Declined: a pre-step variant (it would have to
+    move the mover and the dragged unit in its head).
+13. The off-turn charge is its own reader (`OffTurnCharge`), taken inline in `Struck`; the own-turn ask (`NextOnHit`)
+    is unchanged. Declined: changing `NextOnHit` (it would pause inside a move frame).
+14. "Condition-applying" means any effect of the condition kind. Such an ability is skipped whole on a reaction, and
+    the reader goes on to the next payable charge.
+15. `OnHitPolicy` holds only `Never` and `Always` (owner answer 13). Declined: adding `IfKills` and `Ask` now, behind a
+    refusal no player could reach.
+16. Party only: the command refuses `Always` on a non-party unit with the new `OnHitPolicyIsPartyOnly`, and the state
+    check refuses it too. Declined: reusing `AskMeIsPartyOnly` (a wrong label). M1-23 lifts this.
+17. The policy lasts for the run (AB 7.3): it is not cleared when a fight starts or ends.
+18. The command log line reuses the `mode` key: `{"type":"setOnHitPolicy","unit":1,"mode":"Always"}`. Declined: a new
+    `policy` key.
+19. Box 3: `PreviewReaction` accepts `Receive` with the step's start square, where fear is judged. Declined: judging
+    fear on the entered square, which would disagree with play round a corner.
+20. The reaction preview's refusal order changes (Task 8): `NotInCombat` first after `UnknownUnit`, and a downed
+    reactor is `ReactionOnly`. It has its own pins and a behaviour line below.
+21. The `zoneRing` reader (`Queries.ReceiveRing`) is built now; drawing it is M1-25's. Declined: moving all of
+    `zoneRing` to M1-25 (it would break the roadmap's done-when text).
+22. The replay harness gains a non-condition `onHit` fixture (`TraitCharge`), since the guard skips the Clumsy fixture
+    on a reaction.
+23. "A Receive hit that pushes the mover" moves to M1-16e with Keep Back (owner answer 17). Keep Back is the only M1 way
+    a Receive pushes; `onHit` forced movement is refused at load until 16e.
+24. Test 31's Receive half is the Exploit turn-key rows only: a weapon has one verb, and the pike's is Receive.
+25. Exploit on a Receive is tested with a "finesse pike" fixture held by a Hidden reactor, because the real pike is not
+    finesse and cannot Exploit.
+26. A Cleave's second hit takes no charge, on any turn.
+27. Box 3 ignores the off-turn charge: it shows the attack as if the policy were `never`. One row shows the gap on
+    purpose. The "will spend charge X" line is M1-25's.
+28. The Enter resume checks the rebuilt start square first: on the map, walkable, and (when dragging) where the
+    dragged unit stands.
+29. An off-turn charge paid from a turn pool stays spent until the reactor's own turn starts.
+30. A Receive that leaves a resolution frame open throws, so at most one of `Resolution` and `Moving` is ever set.
+31. One client line, against the plan's "no client change": `GameController.WalkTo` also stops when the run has ended
+    (`_state.Ended is not null`). A Receive comes after the step has landed, so one that kills the last hero ends the
+    run with the hero on the entered square, and the walk must not send another move. No enemy holds a pike before
+    M1-22, so the case first arises there; the plan's M1-22 carry for it is dropped.
+32. Next step after merge: M1-16e.
+
+FYIs (no answer needed):
+- Fear is built as owner answer 16 says. A unit that could see its fear source when the step began is not struck,
+  wherever it lands.
+- As for OAs, a unit being dragged never Receives its dragger (call 5 extends 14b owner Q1).
+- A pike's haft strike would Receive at distance 1, and a pike with no haft strike would not. But no legal M1 step
+  enters distance 1 from outside a pike's zone (the engine refuses a step that cuts a wall's corner), so in play a pike
+  Receives only at 2. 16e's Short Grip revisits this.
+- Under `always`, an off-turn charge is spent even when the weapon damage alone kills (its effect is then lost). This
+  is the literal `always`, and it is the input to the 16e `ifKills` ruling.
+- A condition-applying charge never fires on an OA or a Receive (VG 6.4 rule 5). Thunderous needs a 16e ruling on
+  whether the guard skips the whole charge or only its condition.
+- Receive is live in play from 16d-2 for any hero with a pike (OAs still need M1-19's record). It pauses an enemy's
+  move only when set to "ask me", between steps.
+- Monster pike soldiers get Receive in M1-22.
+- A parried Receive cannot happen in play before M1-22: a party pike Receives only enemies, and no enemy can hold a
+  weapon set yet. Its replay row waits for M1-22.
+
+Behaviour changes:
+- Receive is the first threat reaction live in play. It is verb-native, and heroes hold no OA record until M1-19: a
+  pike hero strikes entering foes by default.
+- A party unit can set its off-turn charge policy. Under `always`, an OA or Receive hit spends the first payable charge
+  inline. Off its own turn the charge also pays on an attack that is not a reaction (no M1 path makes one); only
+  reaction attacks skip condition-applying charges.
+- Box 3 (the reaction preview, OA and Receive) now refuses out of combat with `NotInCombat`, checked first after
+  `UnknownUnit`, and refuses a downed reactor with `ReactionOnly` (lead's call 20).
+- `PreviewReaction` takes the step's start square for Receive.
+- Box 3 does not show the off-turn charge (lead's call 27).
+- An off-turn charge paid from a turn pool stays spent until the reactor's own turn (lead's call 29).
+- The client's click walk stops when the run has ended (lead's call 31).
+
+What players see:
+- A pike strikes a foe stepping into its reach, once a round, sharing your reaction with opportunity attacks.
+- Disengaging, hidden or fleeing-in-fear foes are not struck.
+- Minions are never struck, and your reaction is kept.
+- A longsword foe can Parry your Receive (once foes hold weapons, M1-22).
+- Your Receive and off-turn charge settings come with M1-25's screen.
+
+Versions and evidence:
+- Rules version 17 and save version 18, both bumped once (Task 1). **Recorded version-17 saves and logs are refused.**
+  `GenVersion` stays 1.
+- Digest record field counts: `UnitRecord` 21 (`offTurnOnHit`), `MoveFrameRecord` 7 (`phase`); `UnitDto` 21 and
+  `MoveFrameDto` 7; `StateRecord` 25 unchanged.
+- `CommandError.OnHitPolicyIsPartyOnly` is appended. The command log type is `setOnHitPolicy`, reusing `mode`.
+- Content hashes are regenerated for `greyed_reasons.json` and `en.json`.
+- Box 3 for Receive is `WeaponPreviewTests.Receive_preview_equals_resolution`.
+- Rows dropped in execution, because no legal M1 step reaches a distance-1 Receive (call 7): Task 5's
+  `A_haft_Receive_at_1_is_bludgeoning` and Task 9's `pike haft` preview property row. The haft pick is pinned at the
+  query (`ReceiveWeaponTests.A_pike_receives_with_the_haft_at_1`,
+  `ReceiversTests.Entering_at_1_past_a_wall_corner_receives_with_the_haft`). Task 10's
+  `A_parried_Receive_replays_identically` was dropped too: it waits for M1-22 (see the FYIs).
+
+Open (to be asked separately; not 16d-2's):
+- **The two open 16c-2 questions.** Does a Cleave second attack keep a Hidden attacker's advantage? Do spell attacks
+  spend Aim or use up Lunge?
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16e, M1-22, M1-23, M1-25; the
+W 21.3 simulator gap).
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.
@@ -1544,4 +1688,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16d-2 (Receive and the off-turn onHit policy), once M1-16d-1 is merged.
+**Next step to start:** M1-16e (weapon property engine), once M1-16d-2 is merged.
