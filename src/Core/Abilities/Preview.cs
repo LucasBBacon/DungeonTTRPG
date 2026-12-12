@@ -529,7 +529,8 @@ public static partial class AbilityUse
     // faces (or face pairs) on which the primary is hit on `setup` (the target's setup, warded when its Parry is folded,
     // M1-16d-1) and the same roll hits U: a natural 20 or a total meeting U's AC, unchanged (U gets no window, W 7.6
     // :961; Resolution.Skewered). It deals the weapon's dice only, never a crit. Lead's call: the preview models no run
-    // end, so a hit that would end the run still shows the line.
+    // end, so a hit that would end the run still shows the line. Both read WeaponAttack.SkewerAllySkipsFor of the plan's
+    // item and verb, so the line passes over an ally as resolution does (Long Skewer, M1-16e-2 lead's call 12).
     private static VerbPreview? SkewerLine(
         RulesContext rules, GameState paid, UnitId user, UnitId unit, AbilityDefinition ability, AttackPlan plan, ContestSetup setup)
     {
@@ -540,7 +541,8 @@ public static partial class AbilityUse
         }
 
         var forced = Resolution.ForcedPlanOf(rules, paid, user, WeaponAttack.StepTenParts(rules, paid, user, unit, ability, plan), unit);
-        if (LandingOf(paid, unit, forced) is not { } anchor || Skewer.SecondOf(rules, paid, user, anchor) is not { } second)
+        int skips = WeaponAttack.SkewerAllySkipsFor(rules, plan.Source.Item, verb);
+        if (LandingOf(paid, unit, forced) is not { } anchor || Skewer.SecondOf(rules, paid, user, anchor, skips) is not { } second)
         {
             return null;
         }

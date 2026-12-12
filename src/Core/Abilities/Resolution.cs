@@ -1327,7 +1327,8 @@ internal static class Resolution
     // W 7.5 step 12 (M1-16c-1 Task 6; W 7.6 "Skewer's line"; owner answer 4): Skewer after the primary's landing. The
     // anchor is the target's square after step 10, or, when it fell, the At of its UnitDied among the events from `mark`
     // on; with neither there is no step 12. It runs when the run goes on, the user is present, the plan's verb is
-    // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (Skewer.SecondOf). The key is then
+    // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (Skewer.SecondOf, passing over the
+    // allies WeaponAttack.SkewerAllySkipsFor of the plan's item and verb allows: Long Skewer, M1-16e-2). The key is then
     // spent, hit or miss (lead's call). The second unit is hit when the same roll is a natural 20 or its total meets the
     // unit's AC now (no new d20; lead's call: no AttackDeclared, no AttackRolled, no window, no verb, no effects); a hit
     // rolls the weapon dice only, never a crit, through Harm. Returns the VerbFired (Applied or Missed) for LandWeapon to
@@ -1338,7 +1339,8 @@ internal static class Resolution
     {
         if (s.Ended is not null || s.FindUnit(user) is null || plan.Verb is not { } verb
             || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Skewer)
-            || AnchorOf(s, target, events, mark) is not { } anchor || Skewer.SecondOf(rules, s, user, anchor) is not { } second)
+            || AnchorOf(s, target, events, mark) is not { } anchor
+            || Skewer.SecondOf(rules, s, user, anchor, WeaponAttack.SkewerAllySkipsFor(rules, plan.Source.Item, verb)) is not { } second)
         {
             return (s, null);
         }

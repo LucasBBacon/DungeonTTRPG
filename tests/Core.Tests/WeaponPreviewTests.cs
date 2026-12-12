@@ -24,6 +24,8 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// the foe (2) at (distance, 1); a second foe (3) at (0,0) is the adjacent hostile when present; a third foe (4) stands
 /// behind the target on Skewer's line when drawn (M1-16c-1), in the fight's order. A Wide Cleave weapon that draws
 /// `wide` moves the hero to (1,1) and the foe to (1 + distance, 1), so the second foe is beside the hero only (M1-16e-2).
+/// A Long Skewer weapon that draws `allyBehind` puts a party ally (5) on the square behind the target and the third foe
+/// on the next square of Skewer's line (M1-16e-2).
 /// </summary>
 public class WeaponPreviewTests
 {
@@ -142,10 +144,10 @@ public class WeaponPreviewTests
         ".................");
 
     // Decline is the use's verb opt-out (M1-16c-2 Task 15): set only on a case whose weapon is Declinable, and passed by
-    // both the preview and the command.
+    // both the preview and the command. Ally is set when a party ally stands between the target and U (M1-16e-2 Task 5).
     private sealed record Case(
         RulesContext Rules, GameState S, string AbilityId, AttackMode Mode, int Distance, bool OutOfCombat, bool Behind,
-        bool Decline = false)
+        bool Decline = false, bool Ally = false)
     {
         public UseAbilityCommand Command => new(H, AbilityId, new UnitsTarget([F]), Mode, Decline);
 
@@ -244,6 +246,12 @@ public class WeaponPreviewTests
         bool wide = rng.Next(2) == 0;
         bool wideAt = wide && weapon is not null && Properties.Of(Base, weapon).Any(p => p.Id == PropertyRules.WideCleaveId);
 
+        // M1-16e-2 Task 5 (lead's calls 12 and 21): a party ally on the square behind the target and U on the next square
+        // of Skewer's line, which only Long Skewer's ally skip reaches. This draw trails wide, so no earlier value moves;
+        // it applies only to a case that places U and a weapon holding a skewerAllySkips record (Corridor Crossbow).
+        bool allyBehind = rng.Next(2) == 0;
+        bool skipper = weapon is not null && Properties.Of(Base, weapon).Any(p => p.SkewerAllySkips is not null);
+
         // The off hand: empty, a shield or a dagger, only under a one-handed or versatile main hand.
         string? off = block is not null && !profile && weapon!.Slot != EquipSlot.TwoHand
             ? offRoll switch { 0 => null, 1 => ItemFixtures.Shield, _ => Dagger }
@@ -278,7 +286,13 @@ public class WeaponPreviewTests
         Unit[] units = hostile ? [hero, foe, Foe(3, 0, 0)] : [hero, foe];
         var next = Skewer.NextSquare(hero.Pos, foe.Pos);
         behind &= Open.IsWalkable(next);
-        if (behind)
+        var past = Skewer.Line(hero.Pos, foe.Pos).ElementAt(1);
+        bool ally = behind && allyBehind && skipper && Open.IsWalkable(past);
+        if (ally)
+        {
+            units = [.. units, Foe(4, past.X, past.Y), Hero(5, next.X, next.Y, str, dex, level)];
+        }
+        else if (behind)
         {
             units = [.. units, Foe(4, next.X, next.Y)];
         }
@@ -382,7 +396,7 @@ public class WeaponPreviewTests
         }
 
         decline &= WeaponAttack.Declinable(rules, s, H, rules.Ability(abilityId), mode);
-        return new Case(rules, s, abilityId, mode, distance, outOfCombat, behind, decline);
+        return new Case(rules, s, abilityId, mode, distance, outOfCombat, behind, decline, ally);
     }
 
     // The brute force's outcome count for t's parts (the crit count, the larger), capped past MaxOutcomes.
@@ -867,7 +881,7 @@ public class WeaponPreviewTests
         var exact = new int[Enum.GetValues<AttackMode>().Length];
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
         int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0, withFarFlight = 0, withConverted = 0;
-        int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0, withWideCleave = 0;
+        int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0, withWideCleave = 0, withLongSkewer = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -905,6 +919,9 @@ public class WeaponPreviewTests
             // wielder ring gives.
             withWideCleave += t.Attack!.Verbs.SingleOrDefault(v => v.Verb == TurnKeys.Cleave) is { Second: { } second }
                 && GridPos.Distance(c.S.FindUnit(second)!.Pos, CleaveAnchor(c, t)) > 1 ? 1 : 0;
+
+            // M1-16e-2 Task 5: a Skewer line past a party ally, which only Long Skewer's ally skip gives.
+            withLongSkewer += c.Ally && t.Attack!.Verbs.Any(v => v.Verb == TurnKeys.Skewer) ? 1 : 0;
 
             var (normal, crits, den) = PreviewKit.Faces(t);
 
@@ -987,12 +1004,13 @@ public class WeaponPreviewTests
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
                 && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1
                 && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1 && withHeavyPush >= 1
-                && withWideCleave >= 1,
+                && withWideCleave >= 1 && withLongSkewer >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
             + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
             + $"{withFarFlight} with Far-flight, {withConverted} with Converted, {withSettledAim} with Settled Aim, "
-            + $"{withQuickLunge} with Quick Lunge, {withHeavyPush} with Heavy Push, {withWideCleave} with Wide Cleave");
+            + $"{withQuickLunge} with Quick Lunge, {withHeavyPush} with Heavy Push, {withWideCleave} with Wide Cleave, "
+            + $"{withLongSkewer} with Long Skewer");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -1560,6 +1578,33 @@ public class WeaponPreviewTests
         Assert.Equal(X, r.Events.OfType<AttackDeclared>().Single(d => d.Role == AttackRole.Cleave).Target);
     }
 
+    // M1-16e-2 Task 5 (lead's call 12): Corridor Crossbow's Skewer line passes the party ally A at (3,1) and names U at
+    // (4,1); resolution skewers the same unit. A plain light crossbow on the same scene shows no line.
+    [Fact]
+    public void Skewer_preview_names_the_unit_past_the_ally()
+    {
+        GameState Make(ulong seed, string weapon = CorridorCrossbow)
+        {
+            var s = GameState.Create(Open, [Hero(1, 0, 1, 2, 3), Foe(2, 2, 1), Hero(5, 3, 1), Foe(4, 4, 1)], seed);
+            return InFight(WithAc(WithAc(Arm(Base, s, H, weapon), F, 10), U, 18), H, F, U);
+        }
+
+        StepResult Shoot(GameState x) => Engine.Apply(x, Command(H, F), Base);
+        ulong seed = SeedWhere(x => Make(x), Shoot, PlainHit);
+        var s = Make(seed);
+        Assert.False(Weapons.IsStrained(Base, s, H, Base.FindItem(CorridorCrossbow)!));
+
+        var t = SkewerTarget(s, AttackMode.Melee);
+        var line = Assert.Single(t.Attack!.Verbs, v => v.Verb == TurnKeys.Skewer);
+        Assert.Equal(U, line.Second);
+        AssertSkewerLine(Base, s, t, line);
+        Assert.DoesNotContain(SkewerTarget(Make(seed, LightCrossbow), AttackMode.Melee).Attack!.Verbs, v => v.Verb == TurnKeys.Skewer);
+
+        var r = Shoot(s);
+        Assert.True(PlainHit(r));
+        Assert.Equal(new[] { U }, r.Events.OfType<VerbFired>().Single(v => v.Verb == TurnKeys.Skewer).Targets.ToArray());
+    }
+
     // Test 18's preview half (lead's call 15): the record's push moves F from (1,1) to (2,1) at step 10, so Skewer's line
     // runs from (2,1) and reaches U at (3,1). With act.attack the line from (1,1) stops on the empty (2,1).
     [Fact]
@@ -1808,6 +1853,7 @@ public class WeaponPreviewTests
     private const string CourtiersRapier = "item.weapon.courtiers_rapier";
     private const string Gatebreaker = "item.weapon.gatebreaker";
     private const string Wolfcleaver = "item.weapon.wolfcleaver";
+    private const string CorridorCrossbow = "item.weapon.corridor_crossbow";
     private const string Greatsword = "item.weapon.greatsword";
 
     private const int OaSeeds = 8;

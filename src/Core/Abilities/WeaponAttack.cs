@@ -164,6 +164,27 @@ internal static class WeaponAttack
     }
 
     /// <summary>
+    /// The ally squares Skewer's line may pass over when made with <paramref name="item"/> (M1-16e-2 lead's call 12; W 18.4
+    /// Long Skewer b1, W 7.6 :944-956): the largest <see cref="PropertyDefinition.SkewerAllySkips"/> among the item's
+    /// property records, else 0. The item's records count only when <paramref name="verb"/>, the attack's verb when it is
+    /// on, is <c>verb.skewer</c> (W 18.4 :1872-1873); otherwise, and for no item, 0. <see cref="Skewer.SecondOf"/> reads it.
+    /// Pure; draws nothing.
+    /// </summary>
+    internal static int SkewerAllySkipsFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int most = 0;
+        if (item is not null && IsVerb(verb, TurnKeys.Skewer))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                most = property.SkewerAllySkips is { } m ? Math.Max(most, m) : most;
+            }
+        }
+
+        return most;
+    }
+
+    /// <summary>
     /// Whether a Cleave made with <paramref name="item"/> may take its second target beside the wielder too (M1-16e-2
     /// lead's call 11; W 18.4 Wide Cleave b1): the item holds <see cref="PropertyRules.WideCleaveId"/> and
     /// <paramref name="verb"/>, the attack's verb when it is on, is <c>verb.cleave</c> (W 18.4 :1872-1873). False for no

@@ -401,7 +401,7 @@ public class SkewerTests
 
         var s = Make(SeedWhere(x => Make(x), Pushed, PlainHit));
         Assert.Equal(TurnKeys.Skewer, WeaponAttack.Plan(R, s, H, R.Ability(PushOneId), AttackMode.Melee, F).Verb?.Id);
-        Assert.Null(Skewer.SecondOf(R, s, H, new GridPos(1, 1)));
+        Assert.Null(Skewer.SecondOf(R, s, H, new GridPos(1, 1), 0));
 
         var r = Pushed(s);
         Assert.True(PlainHit(r));
@@ -451,7 +451,7 @@ public class SkewerTests
         StepResult Shoot(GameState s) => Engine.Apply(s, new UseAbilityCommand(m, MonsterShot.Id, new UnitsTarget([t]), null), rules);
         var s = Make(SeedWhere(Make, Shoot, PlainHit));
         Assert.Equal(TurnKeys.Skewer, WeaponAttack.Plan(rules, s, m, rules.Ability(MonsterShot.Id), AttackMode.Melee, t).Verb?.Id);
-        Assert.Equal(p, Skewer.SecondOf(rules, s, m, new GridPos(4, 1)));
+        Assert.Equal(p, Skewer.SecondOf(rules, s, m, new GridPos(4, 1), 0));
 
         var r = Shoot(s);
         Assert.True(PlainHit(r));
@@ -626,6 +626,196 @@ public class SkewerTests
         Assert.Equal(AttackRole.Opportunity, Opportunity(r, H).Role);
         AssertVerb(r, H, G, VerbResult.Applied);
         Assert.Contains(new TurnKeyUse(TurnKeys.Skewer, t.TurnId), r.State.FindUnit(H)!.LastUsed);
+    }
+
+    // --- M1-16e-2 Task 5: Long Skewer b1 (W 18.4; lead's call 12) ---
+
+    private const string CorridorCrossbow = "item.weapon.corridor_crossbow";
+    private static readonly UnitId Ally = new(4);
+    private static readonly UnitId Ally2 = new(5);
+
+    // The hero (1, Strength 2, Dexterity 3) at `at` (default (0,1)) with `weapon` (default Corridor Crossbow); the primary
+    // F (default an exposed tough foe at `primaryAt`, default (2,1)); `others` beside them, every foe exposed. In a fight on
+    // the hero's turn, every unit in the order but `outOfOrder`; `hidden` holds cond.hidden.
+    private static GameState LongScene(
+        RulesContext rules, ulong seed, Unit[] others, string weapon = CorridorCrossbow, GridPos? at = null, Unit? primary = null,
+        GridMap? map = null, UnitId? outOfOrder = null, UnitId? hidden = null)
+    {
+        var pos = at ?? new GridPos(0, 1);
+        Unit[] units = [Hero(1, pos.X, pos.Y, str: 2, dex: 3), primary ?? ToughFoe(2, 2, pos.Y), .. others];
+        var s = GameState.Create(map ?? Open, units, seed);
+        s = Arm(rules, s, H, weapon);
+        foreach (var unit in units.Where(u => u.Faction == Faction.Enemy))
+        {
+            s = Give(s, unit.Id, AbilityFixtures.Exposed);
+        }
+
+        if (hidden is { } h)
+        {
+            s = Conditions.Insert(rules, s, Conditions.HiddenId, h, new EffectSource(h), ConditionInsert.None).Next;
+        }
+
+        return InFight(s, [.. units.Select(u => u.Id).Where(id => id != outOfOrder)]);
+    }
+
+    // The first seeded LongScene (through `make`) whose attack on F is a plain hit, and that step; the hero is not
+    // Strained with `weapon`.
+    private static (GameState State, StepResult Step) LongHitting(
+        RulesContext rules, Func<ulong, GameState> make, string weapon = CorridorCrossbow)
+    {
+        var (s, r) = Hitting(rules, make);
+        Assert.False(Weapons.IsStrained(rules, s, H, rules.FindItem(weapon)!));
+        return (s, r);
+    }
+
+    // No event of `r` names `unit`: the skipped ally takes nothing and is named nowhere.
+    private static void AssertUnnamed(StepResult r, UnitId unit)
+    {
+        Assert.DoesNotContain(r.Events, e => e.ToString()!.Contains($"UnitId {{ Value = {unit.Value} }}", StringComparison.Ordinal));
+        Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Targets.Contains(unit));
+    }
+
+    [Fact]
+    public void A_Corridor_Crossbow_skewers_past_one_ally()
+    {
+        GameState Make(ulong seed) => LongScene(R, seed, [Hero(4, 3, 1), ToughFoe(3, 4, 1)]);
+        var (s, r) = LongHitting(R, Make);
+        var plan = PlanOf(R, s);
+        Assert.Equal(TurnKeys.Skewer, plan.Verb?.Id);
+        Assert.Equal(1, WeaponAttack.SkewerAllySkipsFor(R, plan.Source.Item, plan.Verb));
+        Assert.Equal(Faction.Party, s.FindUnit(Ally)!.Faction);
+
+        AssertVerb(r, H, G, VerbResult.Applied);
+        AssertSkewerDamage(r, G, plan.Source);
+        AssertUnnamed(r, Ally);
+        Assert.Equal(s.FindUnit(Ally)!.Hp, r.State.FindUnit(Ally)!.Hp);
+        Assert.Contains(new TurnKeyUse(TurnKeys.Skewer, s.TurnId), r.State.FindUnit(H)!.LastUsed);
+
+        // The skip is read on the plan's item and verb: zero skips stop on the ally, as before.
+        Assert.Null(Skewer.SecondOf(R, s, H, new GridPos(2, 1), 0));
+        Assert.Equal(G, Skewer.SecondOf(R, s, H, new GridPos(2, 1), 1));
+    }
+
+    [Theory]
+    [InlineData(3, 2, true)]
+    [InlineData(4, 1, false)]
+    public void Off_axis_skip_hits_the_true_line_square(int foeX, int foeY, bool skewered)
+    {
+        GameState Make(ulong seed) => LongScene(
+            R, seed, [Hero(4, 3, 1), ToughFoe(3, foeX, foeY)], at: new GridPos(0, 0), primary: ToughFoe(2, 2, 1));
+        var (_, r) = LongHitting(R, Make);
+        if (skewered)
+        {
+            AssertVerb(r, H, G, VerbResult.Applied);
+            AssertUnnamed(r, Ally);
+        }
+        else
+        {
+            AssertNoSkewer(r, H, G);
+        }
+    }
+
+    [Fact]
+    public void A_kill_skewers_past_an_ally()
+    {
+        GameState Make(ulong seed) => LongScene(R, seed, [Hero(4, 3, 1), ToughFoe(3, 4, 1)], primary: Foe(2, 2, 1) with { Hp = 1 });
+        var (_, r) = LongHitting(R, Make);
+        Assert.Equal(new GridPos(2, 1), r.Events.OfType<UnitDied>().Single().At);
+        Assert.Null(r.State.FindUnit(F));
+        AssertVerb(r, H, G, VerbResult.Applied);
+        AssertUnnamed(r, Ally);
+    }
+
+    // pin: passes at HEAD; the positive control is A_Corridor_Crossbow_skewers_past_one_ally.
+    [Fact]
+    public void Two_allies_stop_the_line()
+    {
+        GameState Make(ulong seed) => LongScene(R, seed, [Hero(4, 3, 1), Hero(5, 4, 1), ToughFoe(3, 5, 1)]);
+        var (_, r) = LongHitting(R, Make);
+        AssertNoSkewer(r, H, G);
+        AssertUnnamed(r, Ally);
+        AssertUnnamed(r, Ally2);
+    }
+
+    public static TheoryData<string> AllyStops => ["empty", "wall", "unseen", "hidden", "nonParticipant"];
+
+    // pin: passes at HEAD; the positive control is A_Corridor_Crossbow_skewers_past_one_ally.
+    [Theory]
+    [MemberData(nameof(AllyStops))]
+    public void Ally_then_a_stop_square_stops(string stop)
+    {
+        var walled = GridMap.Parse(
+            "..........",
+            "....#.....",
+            "..........");
+
+        // Hero (0,0), F (2,1): the line enters (3,1), then (3,2). One wall at (1,1) hides (3,2) but not (3,1).
+        var shadowed = GridMap.Parse(
+            "..........",
+            ".#........",
+            "..........");
+        GameState Make(ulong seed) => stop switch
+        {
+            "empty" => LongScene(R, seed, [Hero(4, 3, 1), ToughFoe(3, 5, 1)]),
+            "wall" => LongScene(R, seed, [Hero(4, 3, 1), ToughFoe(3, 5, 1)], map: walled),
+            "unseen" => LongScene(
+                R, seed, [Hero(4, 3, 1), ToughFoe(3, 3, 2)], at: new GridPos(0, 0), primary: ToughFoe(2, 2, 1), map: shadowed),
+            "hidden" => LongScene(R, seed, [Hero(4, 3, 1), ToughFoe(3, 4, 1)], hidden: G),
+            _ => LongScene(R, seed, [Hero(4, 3, 1), ToughFoe(3, 4, 1)], outOfOrder: G),
+        };
+
+        var (s, r) = LongHitting(R, Make);
+        switch (stop)
+        {
+            case "empty":
+                Assert.Null(s.UnitAt(new GridPos(4, 1)));
+                break;
+            case "wall":
+                Assert.False(s.Map.IsWalkable(new GridPos(4, 1)));
+                break;
+            case "unseen":
+                Assert.Equal(
+                    new[] { new GridPos(3, 1), new GridPos(3, 2) }, Skewer.Line(new GridPos(0, 0), new GridPos(2, 1)).Take(2).ToArray());
+                Assert.True(Sight.CanSee(s.Map, new GridPos(0, 0), new GridPos(2, 1)));
+                Assert.True(Sight.CanSee(s.Map, new GridPos(0, 0), new GridPos(3, 1)));
+                Assert.False(Sight.CanSee(s.Map, new GridPos(0, 0), new GridPos(3, 2)));
+                break;
+            case "hidden":
+                Assert.True(Conditions.HoldsHidden(s, G));
+                break;
+            default:
+                Assert.DoesNotContain(G, s.Combat!.Order);
+                break;
+        }
+
+        Assert.Equal(TurnKeys.Skewer, PlanOf(R, s).Verb?.Id);
+        AssertNoSkewer(r, H, G);
+        AssertUnnamed(r, Ally);
+    }
+
+    // pin: passes at HEAD (the :495 pattern): untrained, the verb is off, so Long Skewer is too.
+    [Fact]
+    public void An_untrained_Corridor_Crossbow_does_not_skip()
+    {
+        var rules = R.WithUntrainedUnits([H]);
+        GameState Make(ulong seed) => LongScene(rules, seed, [Hero(4, 3, 1), ToughFoe(3, 4, 1)]);
+        var (s, r) = LongHitting(rules, Make);
+        var plan = PlanOf(rules, s);
+        Assert.Null(plan.Verb);
+        Assert.Equal(0, WeaponAttack.SkewerAllySkipsFor(rules, plan.Source.Item, plan.Verb));
+        AssertNoSkewer(r, H, G);
+    }
+
+    // pin: passes at HEAD (the "ally" row of The_line_stops_without_a_key): a plain light crossbow skips no ally.
+    [Fact]
+    public void A_plain_light_crossbow_still_stops_at_an_ally()
+    {
+        GameState Make(ulong seed) => LongScene(R, seed, [Hero(4, 3, 1), ToughFoe(3, 4, 1)], weapon: LightCrossbow);
+        var (s, r) = LongHitting(R, Make, LightCrossbow);
+        var plan = PlanOf(R, s);
+        Assert.Equal(TurnKeys.Skewer, plan.Verb?.Id);
+        Assert.Equal(0, WeaponAttack.SkewerAllySkipsFor(R, plan.Source.Item, plan.Verb));
+        AssertNoSkewer(r, H, G);
     }
 
     // MonsterAttackTests' Describe, with VerbFired's targets written out.
