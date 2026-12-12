@@ -302,6 +302,80 @@ public class ReactionReplayTests
         AssertReplays(played, script, seed);
     }
 
+    // --- M1-16e-2 Task 7 (lead's calls 7 and 8): Binding Parry. The hero holds Vowkeeper (a longsword: never Strained);
+    // a successful Parry pushes the attacker 1 square away from the hero. ---
+
+    private const string Vowkeeper = "item.weapon.vowkeeper";
+
+    // ParryScene with Vowkeeper in place of the longsword.
+    private static GameState VowScene(ulong seed, params (string Id, ReactionMode Mode)[] settings)
+    {
+        var s = GameState.Create(Open, [Set(Hero(1, 0, 0), settings), ToughFoe(2, 1, 0) with { Abilities = [Attack] }], seed);
+        return InFight(Arm(R, s, H, Vowkeeper), F, H);
+    }
+
+    // The Binding Parry push in `entry`: one ForcedMoved of F by H, a Push of 1 from `from` to `to`.
+    private static bool BoundBack(Played p, int entry, GridPos from, GridPos to) =>
+        Of<ForcedMoved>(p, entry).SingleOrDefault() is { Kind: ForcedKind.Push, Squares: 1 } m
+        && m.Causer == H && m.Moved == F && m.From == from && m.To == to;
+
+    [Fact]
+    public void A_Binding_Parry_replays_identically()
+    {
+        // An ask-me Parry suspends the foe's strike; the hero takes it, the hit becomes a miss, and the foe is pushed from
+        // (1,0) to (2,0). The hero steps up and strikes on its turn.
+        Entry[] script =
+        [
+            Cmd(Strike(F, H)),
+            Answer(take: true),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(new MoveCommand(H, Direction.E)),
+            Cmd(Command(H, F)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+
+        var (seed, played) = Seeded(
+            x => VowScene(x, (Parry, ReactionMode.AskMe)),
+            script,
+            p => Of<DecisionRequested>(p, 0).Any() && ParriedHit(RollOf(p, 1)) && BoundBack(p, 1, new GridPos(1, 0), new GridPos(2, 0)));
+
+        Assert.Equal(new ReactionTaken(H, Parry), Assert.Single(Of<ReactionTaken>(played, 1)));
+        Assert.True(GameState.RoundMarked(Apply(played, script, played.Initial, 0, 2).Final, F, RoundKeys.VerbMoved));
+        AssertReplays(played, script, seed);
+    }
+
+    [Fact]
+    public void An_OA_Binding_Parry_replays_identically()
+    {
+        // The hero (on its turn) at (2,1) steps W out of the reacting foe's zone; the foe's OA is parried automatically
+        // (owner answer 11) and the foe is pushed from (3,1) to (4,1); the hero walks on, then the foe steps back W.
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(H, Direction.W)),
+            Cmd(new MoveCommand(H, Direction.W)),
+            Cmd(new EndTurnCommand(H)),
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new EndTurnCommand(F)),
+        ];
+
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [Hero(1, 2, 1), Reacting(ToughFoe(2, 3, 1) with { Abilities = [Attack] })], seed);
+            return InFight(Arm(R, s, H, Vowkeeper), H, F);
+        }
+
+        var (seed, played) = Seeded(
+            Make,
+            script,
+            p => Of<ReactionTaken>(p, 0).Contains(new ReactionTaken(H, Parry)) && !RollOf(p, 0).Hit
+                && BoundBack(p, 0, new GridPos(3, 1), new GridPos(4, 1)));
+
+        Assert.Equal(AttackRole.Opportunity, Assert.Single(Of<AttackDeclared>(played, 0)).Role);
+        Assert.Equal(new GridPos(0, 1), played.Final.FindUnit(H)!.Pos);
+        Assert.Equal(new GridPos(3, 1), played.Final.FindUnit(F)!.Pos);
+        AssertReplays(played, script, seed);
+    }
+
     // --- The Parry scene (ParryTests' Scene): the hero (1) at (0,0) with a longsword; the itemless tough foe (2) at (1,0)
     // holding act.attack, on its turn; its unarmed strike is a close attack Parry answers. ---
 

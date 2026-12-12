@@ -216,6 +216,27 @@ internal static class WeaponAttack
     }
 
     /// <summary>
+    /// The squares a successful Parry made with <paramref name="item"/> pushes the attacker (M1-16e-2 lead's calls 7 to 9;
+    /// W 18.4 Binding Parry, W 7.5 step 6b): the largest <see cref="PropertyDefinition.ParryPush"/> among the item's
+    /// property records, else 0. The item's records count only when <paramref name="verb"/>, the parrying weapon's verb
+    /// when it is on, is <c>verb.parry</c> (W 18.4 :1872-1873); otherwise, and for no item, 0. <c>Resolution</c>'s Binding
+    /// Parry reads it. Pure; draws nothing.
+    /// </summary>
+    internal static int ParryPushFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int most = 0;
+        if (item is not null && IsVerb(verb, VerbIds.Parry))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                most = property.ParryPush is { } m ? Math.Max(most, m) : most;
+            }
+        }
+
+        return most;
+    }
+
+    /// <summary>
     /// Whether a Cleave made with <paramref name="item"/> may take its second target beside the wielder too (M1-16e-2
     /// lead's call 11; W 18.4 Wide Cleave b1): the item holds <see cref="PropertyRules.WideCleaveId"/> and
     /// <paramref name="verb"/>, the attack's verb when it is on, is <c>verb.cleave</c> (W 18.4 :1872-1873). False for no

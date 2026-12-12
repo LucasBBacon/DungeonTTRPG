@@ -1454,8 +1454,8 @@ internal static class Resolution
     }
 
     // A Cleave's outcome once its window has closed on `setup` (Cleaved, and DecideCleave after a suspension):
-    // AttackRolled on `second`, and on a hit the Cleave plan's parts through Harm, the crit the roll's. Returns the
-    // VerbFired (Applied or Missed) for step 15.
+    // AttackRolled on `second`, and on a hit the Cleave plan's parts through Harm, the crit the roll's; on a miss, Binding
+    // Parry (BindingParried, `parried` from the caller). Returns the VerbFired (Applied or Missed) for step 15.
     private static (GameState Next, VerbFired Fired) CleaveStruck(
         RulesContext rules, GameState s, UnitId user, UnitId second, AttackPlan cleave, ContestSetup setup, D20Roll roll,
         bool parried, ImmutableArray<GameEvent>.Builder events)
@@ -1480,11 +1480,35 @@ internal static class Resolution
         return (s, new VerbFired(TurnKeys.Cleave, user, [second], result.Hit ? VerbResult.Applied : VerbResult.Missed));
     }
 
-    // M1-16e-2 lead's calls 3 and 7: Binding Parry at the enemy attack's step-6b point, on a parried miss. A stub until
-    // Task 7; Task 6a threads `parried` to it from every caller with no behaviour change.
+    // Binding Parry (W 18.4; W 7.5 step 6b; M1-16e-2 lead's calls 1, 3, 7, 8 and 9) at the enemy attack's step-6b point:
+    // the caller has a miss, and `parried` says a Parry was applied to it. Nothing when the run has ended or the parrier
+    // or the attacker is gone (checked before GuardHand, which throws for a unit not in the state: Graze can kill the
+    // parrier). The weapon is the one in the parrier's Parry hand now (GuardHand, read on this state, so "off when the
+    // verb is off"); WeaponAttack.ParryPushFor gives its squares, nothing at 0. Then a verb-sourced Push of the attacker
+    // from the parrier's square (no size limit: lead's call 9), skipped when the verb-moved drop left nothing (LandRest's
+    // skip, so no 0-square ForcedMoved), else ForcedMovement.Resolve: a UnitMoved per square, then ForcedMoved with the
+    // parrier as causer, and the attacker's verb-moved mark. No VerbFired for Parry.
     private static GameState BindingParried(
-        RulesContext rules, GameState s, UnitId parrier, UnitId attacker, bool parried, ImmutableArray<GameEvent>.Builder events) =>
-        s;
+        RulesContext rules, GameState s, UnitId parrier, UnitId attacker, bool parried, ImmutableArray<GameEvent>.Builder events)
+    {
+        if (!parried || s.Ended is not null || s.FindUnit(parrier) is null || s.FindUnit(attacker) is null
+            || WeaponAttack.GuardHand(rules, s, parrier, VerbIds.Parry) is not { } hand)
+        {
+            return s;
+        }
+
+        int squares = WeaponAttack.ParryPushFor(rules, Weapons.Held(rules, s, parrier, hand), rules.FindVerb(VerbIds.Parry));
+        if (squares == 0
+            || ForcedPlanOf(rules, s, parrier, [new ForcedPart(ForcedKind.Push, squares, VerbSourced: true)], attacker) is not { } plan
+            || (plan.Contributing.IsEmpty && plan.VerbDropped))
+        {
+            return s;
+        }
+
+        var (moved, next) = ForcedMovement.Resolve(rules, s, plan);
+        events.AddRange(moved);
+        return next;
+    }
 
     // Skewer's anchor (owner answer 4): the target's square if it still stands, else the square it died on (its UnitDied
     // among the events from `mark` on), else null.

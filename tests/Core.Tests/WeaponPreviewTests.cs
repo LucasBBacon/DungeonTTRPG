@@ -1608,6 +1608,38 @@ public class WeaponPreviewTests
         Assert.Empty(Assert.Single(AbilityUse.Preview(Base, spent, H, Attack, new UnitsTarget([F])).Targets).Attack!.Verbs);
     }
 
+    // M1-16e-2 Task 7 (lead's call 8): Binding Parry has no preview line. The hero's preview against F holding Vowkeeper
+    // equals its preview against F holding a plain longsword under the same Parry policy: the same warded setup and the
+    // same Parry line; no line is a Push and none has a landing. Pin: passes at HEAD (Task 7 changes no preview).
+    [Theory]
+    [InlineData(ReactionMode.Always)]
+    [InlineData(ReactionMode.IfItChangesOutcome)]
+    public void A_Binding_Parry_target_previews_as_a_plain_parry(ReactionMode policy)
+    {
+        TargetPreview Against(string weapon)
+        {
+            var s = GameState.Create(Open, [Hero(1, 0, 1), Foe(2, 1, 1) with { Reactions = [new ReactionSetting(VerbIds.Parry, policy)] }], 7);
+            s = InFight(Arm(Base, Arm(Base, s, H, Longsword), F, weapon), H, F);
+            Assert.False(Weapons.IsStrained(Base, s, F, Base.FindItem(weapon)!));
+            var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F]));
+            Assert.Equal(CommandError.None, p.Error);
+            return Assert.Single(p.Targets);
+        }
+
+        static object Line(VerbPreview v) => (v.Verb, v.Second, v.Chance, v.Parts.ToArray().Length, v.ExpectedDamage, v.Landing, v.Setup);
+
+        var binding = Against("item.weapon.vowkeeper");
+        var plain = Against(Longsword);
+
+        Assert.Equal(plain.Setup, binding.Setup);
+        Assert.Equal(plain.Attack!.Verbs.Select(Line), binding.Attack!.Verbs.Select(Line));
+        var parryLine = Assert.Single(binding.Attack.Verbs);
+        Assert.Equal(VerbIds.Parry, parryLine.Verb);
+        var lineSetup = parryLine.Setup!.Value;
+        Assert.Equal(binding.Setup, (ContestSetup?)(lineSetup with { Target = lineSetup.Target + WeaponAttack.ParryBonus }));
+        Assert.DoesNotContain(binding.Attack.Verbs, v => v.Verb == VerbIds.Push || v.Landing is not null);
+    }
+
     private const string Warhammer = "item.weapon.warhammer";
 
     // A Push scene (M1-16c-2 Task 7): the level 1 hero (1, Strength 2) at (0,1) with a warhammer; the exposed foe F at
