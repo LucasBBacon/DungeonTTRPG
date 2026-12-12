@@ -521,6 +521,53 @@ public class PropertyRecordTests
         Assert.Contains("does nothing; a granted charge acts.", ex.Message, StringComparison.Ordinal);
     }
 
+    // --- The reaction descriptor (M1-16e-4 Task 3; lead's call 12; owner answer 30) ---
+
+    [Fact]
+    public void Kiters_step_declares_an_always_reaction()
+    {
+        Assert.Equal(new PropertyReaction(ReactionMode.Always), Property(PropertyRules.KitersStepId).Reaction);
+        Assert.All(
+            Ids.Where(id => !string.Equals(id, PropertyRules.KitersStepId, StringComparison.Ordinal)),
+            id => Assert.Null(Property(id).Reaction));
+    }
+
+    [Theory]
+    [InlineData("prop.kiters_step", "\"effectKinds\": [\"reaction\", \"selfMove\"]", "\"effectKinds\": [\"selfMove\"]", "reaction")]
+    [InlineData("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"ifItChangesOutcome\"", "reaction.policy")]
+    [InlineData("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"sometimes\"", "reaction.policy")]
+    [InlineData("prop.kiters_step", "{\"policy\": \"always\"}", "{}", "reaction.policy")]
+    [InlineData("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"askMe\"", "reaction.policy")]
+    [InlineData("prop.parrying", "\"effectKinds\": [\"reaction\"]", "\"effectKinds\": [\"reaction\"], \"reaction\": {\"policy\": \"whilePoolAtLeastHalf\"}", "reaction.policy")]
+    public void A_reaction_descriptor_refusal_is_refused(string id, string from, string to, string field) =>
+        Refused(id, from, to, field);
+
+    [Fact]
+    public void The_reaction_refusals_name_their_rule()
+    {
+        Assert.Contains(
+            "a reaction policy needs the reaction effect kind.",
+            Throws("prop.kiters_step", "\"effectKinds\": [\"reaction\", \"selfMove\"]", "\"effectKinds\": [\"selfMove\"]").Message,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "a property reaction has no roll.",
+            Throws("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"ifItChangesOutcome\"").Message,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "a property's data policy is automatic; askMe is a party unit's own setting.",
+            Throws("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"askMe\"").Message,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "a property with no pool, so whilePoolAtLeastHalf could never fire.",
+            Throws("prop.parrying", "\"effectKinds\": [\"reaction\"]", "\"effectKinds\": [\"reaction\"], \"reaction\": {\"policy\": \"whilePoolAtLeastHalf\"}").Message,
+            StringComparison.Ordinal);
+
+        // Control: with its pool, Kiter's Step takes whilePoolAtLeastHalf, and Parrying loads with the kind and no descriptor.
+        var edited = Edited("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"whilePoolAtLeastHalf\"");
+        Assert.Equal(new PropertyReaction(ReactionMode.WhilePoolAtLeastHalf), edited.Find<PropertyDefinition>(PropertyRules.KitersStepId)!.Reaction);
+        Assert.Null(Property("prop.parrying").Reaction);
+    }
+
     [Fact]
     public void ChargeFixtures_load()
     {
@@ -595,6 +642,7 @@ public class PropertyRecordTests
             d with { Pool = new PropertyPool(RefillTag.Fight, 1) },
             d with { Pool = new PropertyPool(RefillTag.Rest, null) },
             d with { Grants = new PropertyGrant("ability.item.keep_back", false) },
+            d with { Reaction = new PropertyReaction(ReactionMode.Always) },
         ];
 
         byte[] bytes = CanonicalWriter.Serialize(d);
@@ -629,6 +677,12 @@ public class PropertyRecordTests
                 charged with { Grants = null },
             },
             c => Assert.NotEqual(chargedBytes, CanonicalWriter.Serialize(c)));
+
+        // M1-16e-4: the reaction descriptor (field 20) is written, its policy too.
+        var kiter = Property(PropertyRules.KitersStepId);
+        byte[] kiterBytes = CanonicalWriter.Serialize(kiter);
+        Assert.NotEqual(kiterBytes, CanonicalWriter.Serialize(kiter with { Reaction = new PropertyReaction(ReactionMode.Never) }));
+        Assert.NotEqual(kiterBytes, CanonicalWriter.Serialize(kiter with { Reaction = null }));
 
         // The file is not a rules field.
         Assert.Equal(bytes, CanonicalWriter.Serialize(d with { File = "elsewhere.json" }));

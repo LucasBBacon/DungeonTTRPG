@@ -19,7 +19,7 @@
     {"id": "prop.forestroke", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["charge"], "effectKinds": ["advantage"], "pool": {"refill": "fight", "uses": 1}},
     {"id": "prop.heavy_push", "table": "verb", "verb": "verb.push", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": [], "pushSquares": 2},
     {"id": "prop.keep_back", "table": "verb", "verb": "verb.receive", "value": 1, "wave": "M1", "test": ["charge", "prevent"], "effectKinds": ["forcedMove"], "pool": {"refill": "rest", "uses": 2}, "grants": {"ability": "ability.item.keep_back", "reactionOnly": true}},
-    {"id": "prop.kiters_step", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["prevent", "charge"], "effectKinds": ["reaction", "selfMove"], "eligible": {"familyTags": ["launcher"]}, "pool": {"refill": "rest"}, "bands": {"b1": {"uses": 1}, "b2": {"uses": 1}, "b3": {"uses": 2}}},
+    {"id": "prop.kiters_step", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["prevent", "charge"], "effectKinds": ["reaction", "selfMove"], "eligible": {"familyTags": ["launcher"]}, "pool": {"refill": "rest"}, "bands": {"b1": {"uses": 1}, "b2": {"uses": 1}, "b3": {"uses": 2}}, "reaction": {"policy": "always"}},
     {"id": "prop.long_haft", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": ["reachUp"], "eligible": {"familyTags": ["polearm", "spear"]}, "reachUp": {"cap": 2, "capMinReach2": 3}},
     {"id": "prop.long_skewer", "table": "verb", "verb": "verb.skewer", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": [], "skewerAllySkips": 1},
     {"id": "prop.lunge_guard", "table": "verb", "verb": "verb.lunge", "value": 1, "wave": "M1", "test": ["prevent"], "effectKinds": []},
