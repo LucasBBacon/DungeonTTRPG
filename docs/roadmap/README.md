@@ -1787,6 +1787,148 @@ Open (to be asked separately; not 16e-1's):
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16e-2 to M1-16e-4, M1-17,
 M1-18, M1-20, M1-22, M1-23, M1-25, M1-33; M2 and M3 in the M1-16e list).
 
+### M1-16e-2 notes for owners
+
+M1-16e-2 ([plan](../superpowers/plans/2026-12-12-m1-16e-2-signatures.md)) is the second of four PRs for M1-16e. Eight
+verb signatures now act: Heavy Push b1, Wide Cleave b1, Floorer, Long Skewer b1, Binding Parry, Paired Throw, Short Grip
+(with the `ReceiveRing` distance-1 rows) and Driving. An item holding two whole-weapon type changes is refused at load.
+One rules bump (18 → 19), in Task 1. The save version stays 18: no saved shape changes.
+
+Owner answers of 2026-12-12 (24 and 25 are new; 1-23 bind as before and are listed in the notes above):
+24. Floorer and Parry: if a Parry was applied to the attack, Floorer does not fire. This is Graze's test for a miss a
+    reaction caused (W 7.6). Floorer's test is: not parried, not a natural 1, and the roll missed by no more than its
+    margin (2). So Floorer and Binding Parry never fire on the same attack.
+25. Short Grip at distance 1: the main weapon is used whenever it can reach (W 8). The thrust, at disadvantage, is the
+    pick at distance 1 on the holder's own turn, for opportunity attacks and for Receive. On the holder's own turn the
+    haft stays one input away (the Improvised mode). Revisit with the M1-25 attack UI.
+
+Earlier answers that bind here: 3 and 4 (Wide Cleave's anchor and order, extended by call 11), 5 (the opener), 13 (the
+off-turn `onHit` policy), 18 (build only what M1 play reaches) and 19 (no loot channel; M1-33 places the notables).
+
+Lead's calls (one line each; the plan has the detail):
+1. Heavy Push's and Binding Parry's pushes are verb-sourced (W 7.2 rule 4 names both). Once per round per target, no
+   collision from these parts alone, and a contributing part marks the target verb-moved, even a 0-square part.
+2. Floorer runs step 9's Topple from the miss branch, not at step 6a. 6a has no save slot and Topple's whole effect is a
+   save. No damage, no step 7, 10 or 12, no Exploit spend; the miss is not a hit for any rule. Declined: Floorer at 6a.
+3. The miss branch of `Struck` runs in a fixed order: record the attack facts, Graze, Floorer's Topple, Binding Parry's
+   push, then the one closing `VerbFired`. `CleaveStruck` gets Binding Parry's push only, and only on a miss.
+4. Floorer sets Topple's round mark, before the save, pass or fail. A Prone target or a live mark refuses it.
+5. Floorer's test is owner answer 24: `FloorerQualifies(result, parried, margin)`. The natural-1 exclusion began as a lead's
+   call (Critic S9) that answer 24 confirmed; Graze, by contrast, allows a natural 1. Floorer reads only Parry in
+   16e-2; M1-17's Interpose must also deny it (carried).
+6. `parried` is threaded explicitly into `Struck`, `CleaveStruck`, `DecideWeapon` and `DecideCleave` by every caller; it
+   is never inferred from events.
+7. Binding Parry resolves at the enemy attack's step 6b point (`BindingParried`): "successful" means a Parry was applied
+   and the roll missed. It reads the parrying hand's own item and skips when either unit is gone. A `countsAsParry` ward
+   is M2. Declined: resolving it inside the reaction window (it would come before `AttackRolled` and break the
+   window's "raises no event" contract).
+8. Binding Parry pushes with `ForcedMovement` (`UnitMoved` per square, then `ForcedMoved` with the parrier as causer). A
+   dropped part raises nothing. No `VerbFired` for Parry. No preview change: monsters never parry. The Parry line's
+   `Landing` is carried to M1-23.
+9. Binding Parry has no size limit. The limit is Push's own sentence; Binding Parry's text is silent. Pinned by a Huge
+   attacker row. Cost if wrong: one `TooLarge` guard. It cannot matter in M1 (heroes are Medium; every M1-M2 boss is at
+   most Large). Declined: a size limit (no text asks for one). M1-16e-3's Keep Back takes the same reading.
+10. Heavy Push b1 is one verb part of 2 squares at every band in M1; the b3 "choose 1-3" is a player choice with no input
+    yet. The cut to 3, the verb-moved drop and the size limit apply unchanged. The reader keys off the attack's push verb
+    and source item, so M1-17's shield-bash Push can reuse it.
+11. Wide Cleave order: the anchor's ring, then the wielder's ring, each row-major, first match. It extends owner answer 3
+    without reordering it. With reach 1 (every M1 Cleave family) this means "any hostile adjacent to you"; the anchor-first
+    order only breaks ties. Worked example: hero (1,1), first target (2,1), A (0,0), B (2,2): Wide Cleave picks B, while
+    one merged row-major walk would pick A. Declined: one merged row-major walk. It applies on an opportunity-attack
+    Cleave too.
+12. Long Skewer walks the true centre line (`Skewer.Line`: the squares the line from the centre of the wielder through the
+    centre of the target enters, with W 7.6's corner rule). "Ally" is any unit of the wielder's faction. A skipped square
+    must be walkable and seen; the skipped ally takes nothing and is named nowhere. Declined: repeating the first step
+    vector.
+13. Four verb-gated ints sit on `PropertyDefinition`: `pushSquares` (`verb.push`, Heavy Push 2), `toppleMissBy`
+    (`verb.topple`, Floorer 2), `skewerAllySkips` (`verb.skewer`, Long Skewer 1) and `parryPush` (`verb.parry`, Binding
+    Parry 1). Each is refused off its verb and outside 1 to 3. Wide Cleave, Paired Throw, Short Grip and Driving are code
+    ids in `PropertyRules`. Declined: code ids for the numbered signatures (the numbers belong on the record).
+14. One pure reader per signature beside `AimMaxMovedFor`: `PushSquaresFor`, `ToppleMissByFor`, `SkewerAllySkipsFor`,
+    `ParryPushFor`, `WideCleaveFor`, `PairedThrowFor`, `DrivingFor`, each giving its value only while the attack's verb is
+    on. `ShortGripFor` is the exception: it is read through `GuardHand`, because Short Grip is decided before the verb is
+    known.
+15. Floorer's preview line decides Parry per face: `Ratio(normal + crits + nearMisses, faces) × P(save fails)`, with
+    `AbilityUse.NearMissFaces` counting near-miss faces where Parry does not fire. With margin 0 the line is unchanged.
+16. Paired Throw drops only the adjacent-hostile disadvantage, and only for the off-hand Nick throw while Nick applies.
+    A bonus-action off-hand throw after Nick has lapsed, and a main-hand throw, keep it. Seeking is M2. W 9.2 gets an
+    exception note.
+17. Short Grip never lowers `minReach`. With it on, `Melee()` inside `minReach` returns the weapon's own thrust (kind
+    `Melee`, range 1 to the reach's max, its own die) at one extra disadvantage. The opportunity-attack and Receive picks
+    keep their order, so the thrust is their pick at 1. The haft stays reachable as an Improvised attack. Declined: a
+    preview warning (the disadvantage already shows in the roll mode, as the adjacent-hostile one does).
+18. Driving: step 14 of `LandWeapon`, after a Push that moved the target at least 1 square. It spends no movement. No step
+    on a reaction, off the wielder's turn, from a vacated square not adjacent, or when the step is refused by bounds,
+    walls or a corner cut (`Occupied` passes: the target leaves at step 10); nor when the wielder is `noOwnMovement`,
+    crawling, afraid of the target, at speed 0 or holding a grapple. It raises one `UnitMoved`, counts as an own-turn
+    step in combat, and triggers no opportunity attack, Receive, shrine decision or Kiter's Step. It is unreachable out of
+    combat. On the opener the step counts 0. `strings/en.json` Driving drops "may"; Floorer's string states answer 24. The
+    opt-out is the push opt-out until M1-25. The preview's Push line gains `Drive`.
+19. An item holding two whole-weapon type changes is refused at load (`ItemsKind.CheckProperties`, after eligibility and
+    before the budget): the PR #122 deferred minor. `whole` with `largestDie` is left to M2 with Edge. Code-built fixture
+    items bypass the refusal; the `DamageTypeOf` doc says so.
+20. Multi-target and same-action re-picks are carried: a Binding Parry push can move the attacker out of reach of its
+    next attack (a later locked target, or Extra Attack's next attack). Carried to M1-19, M1-23 and the first
+    multi-target weapon ability (M2, Fan Throw).
+21. Box-3 reach: the `toppler` and `pusher` gates widen from four item ids to families (mace, greatclub; warhammer,
+    sling), so the Prone, round-mark, verb-moved and Huge rows reach Bonebreaker, Thudding Greatclub, Gatebreaker and the
+    Driving fixtures. Two trailing draws make the wielder ring and the ally pass-over reachable.
+22. Next step after merge: M1-16e-3 (item pools and charge properties).
+
+FYIs (no answer needed):
+- A Binding Parry push on an enemy's opportunity attack during the hero's move marks that enemy verb-moved. The hero's own
+  Push on it later that round is then dropped (W 7.2).
+- Floorer and Binding Parry never fire on the same attack (answer 24).
+- Floorer reads only Parry in 16e-2. M1-17's Interpose must also deny it (answer 24's Graze basis); carried.
+- Binding Parry's push has no size limit (call 9). It cannot matter in M1.
+- The Short Grip thrust (1d10 at disadvantage) is usually worse than the haft (1d6, normal roll): at +4 against AC 13,
+  about 2.7 against 3.3 expected damage. It is the default everywhere (answer 25). On the holder's own turn the haft is one
+  input away.
+- Wide Cleave b1 with reach 1 means "any hostile adjacent to you"; the anchor-first order only breaks ties (call 11).
+- Driving never triggers an opportunity attack, a Receive or a shrine, and it spends no movement.
+- `hook.verb.topple` is `OnHit` (`VerbHooks.cs`), but Floorer fires on a miss. Nothing reads the trigger for Topple today;
+  a later reader must not assume Topple only fires on a hit.
+- Code-built fixture items bypass the two-type refusal.
+- None of the eight is reachable in play before M1-33 (no loot channel, answer 19). Paired Throw, Short Grip and Driving
+  sit on no item at all, so they stay unreachable for all of M1 unless M1-33 authors an item with them; rolled lines are M2.
+- The Godot client needs no change: no new `GameEvent` exists.
+
+Behaviour changes:
+- Gatebreaker pushes 2 squares on a hit.
+- Wolfcleaver cleaves a hostile adjacent to its wielder, not only to the first target.
+- Bonebreaker topples on a miss by 2 or less, unless the attack was parried or the roll was a natural 1.
+- Corridor Crossbow's skewer passes one ally.
+- Vowkeeper's Parry pushes the attacker 1 when the parry caused the miss.
+- Paired Throw, Short Grip and Driving act on fixtures: a Nick off-hand throw has no adjacent disadvantage; a Short Grip
+  pike thrusts at distance 1 with disadvantage (and Receives and opportunity-attacks with it); a push steps the wielder
+  into the vacated square on their own turn.
+- An item holding two whole-weapon type changes (two Converted records) is refused at load; no content item does (the PR
+  #122 deferred minor, lead's call 19).
+- No notable is reachable in play until M1-33.
+
+What players see:
+- Nothing yet: no notable has a channel.
+- Later, once M1-33 places them: "the Gatebreaker drives the hound back 2 squares".
+
+Versions and evidence:
+- Rules version 19, bumped once (Task 1). Save version stays 18; `GenVersion` stays 1. No `GameState`, `Unit`,
+  `ItemInstance`, `StateDigest` or `CommandLog` change.
+- `PropertyDefinition` canonical record: 18 fields (four new verb-gated ints).
+- Content hashes are regenerated for `items/properties.json` and `strings/en.json`. `content/README.md` is not in the
+  manifest.
+- Box-3 counters in `WeaponPreviewTests.Weapon_preview_odds_are_exact`: `withHeavyPush`, `withWideCleave`,
+  `withLongSkewer`, `withFloorer`, `withShortGrip` and `withDrive`; dedicated parity rows for Binding Parry and Paired
+  Throw.
+- Pins: `PushTests`, `WideCleaveTests`, `SkewerTests`, `FloorerTests`, `BindingParryTests`, `NickTests`, `ShortGripTests`,
+  `ReceiveRingTests`, `DrivingTests` and `PropertyRecordTests`.
+
+Open (to be asked separately; not 16e-2's):
+- **The two open 16c-2 questions.** Does a Cleave second attack keep a Hidden attacker's advantage? Do spell attacks
+  spend Aim or use up Lunge?
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16e-3, M1-16e-4, M1-17, M1-19,
+M1-22, M1-23, M1-25, M1-30, M1-35; M2 and M3 in the M1-16e list).
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.
@@ -1826,4 +1968,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16e-2 (stateless verb signatures), once M1-16e-1 is merged.
+**Next step to start:** M1-16e-3 (item pools and charge properties), once M1-16e-2 is merged.

@@ -862,7 +862,11 @@ these steps, in this order:
    reaction or step-0 fill whose bonus is ≤ 2 is not offered (not spent,
    window not closed) **(change TR-2; room terrain design 6.1 CV4)**.
 6. **Hit or miss, and crit.** On a miss: Graze (7.6), then the target's
-   `answeredBy[]` is written, then step 6a, then step 6b, then stop. A
+   `answeredBy[]` is written, then Floorer (18.4: on a miss by 2 or less,
+   not a natural 1, with no Parry applied, Topple is attempted as at step
+   9, in the same slot and with the same bounds; no damage; the miss is not
+   a hit), then step 6a, then step 6b (Binding Parry's push, at 6b), then
+   stop **(M1-16e-2 lead's calls 2, 3 and 7; owner answer 24)**. A
    natural 20 hits and crits **(change SH-8; Shade design 8.3)**.
    - **6a. Verb on a miss** (Sure Form, Weaponmaster): on a qualifying
      miss, only the verb's own effect runs, at its normal step (forced
@@ -1030,7 +1034,10 @@ attack of the same Attack action, a Nick attack included.
     otherwise the off-hand weapon, the haft strike, the improvised attack
     or the unarmed strike, in that order **(agreed 2026-12-10, M1-16d
     owner answer 9)** (the opportunity attack's pick; Receive attacks with
-    the Receive weapon itself, or its haft strike at distance 1, never an
+    the Receive weapon itself, or its haft strike at distance 1 (with Short
+    Grip, 18.4, the weapon's own thrust at distance 1, with disadvantage, is
+    the pick for the opportunity attack and Receive **(M1-16e-2 lead's call
+    17; owner answer 25)**), never an
     improvised blow or unarmed strike; M1-16d-2 lead's call 7, an owner
     FYI). No legal M1 step enters distance 1 from outside a pike's zone,
     so in play a pike Receives only at distance 2; the haft branch keeps
@@ -1104,8 +1111,9 @@ One range ring per weapon, in squares; no long-range band *(illustr.)*:
 ### 9.2 Shooting in melee
 
 - Every ranged or thrown **weapon** attack made with a hostile adjacent has
-  disadvantage. Exceptions: the hand crossbow's `pointBlank` field (20.1) and the
-  Seeking property.
+  disadvantage. Exceptions: the hand crossbow's `pointBlank` field (20.1), the
+  Seeking property and Paired Throw's Nick throw (18.4) **(M1-16e-2 lead's
+  call 16)**.
 - A hostile counts if it is adjacent, not Incapacitated, and can see the
   attacker, as in 5E. A minion counts; a Downed, Asleep or Blinded hostile
   does not.
@@ -1875,18 +1883,18 @@ whenever the verb is off (10.2).
 
 | Verb | Signatures |
 |---|---|
-| Push | **Heavy Push**: Push and Hook move 2 (b3: choose 1–3). **Driving**: after a push, step into the vacated square without provoking. |
+| Push | **Heavy Push**: Push and Hook move 2 (b3: choose 1–3). **Driving**: after a push, step into the vacated square without provoking (automatic; spends no speed; own turn only; no reaction). |
 | Hook | **Long Hook**: pull 2. **Crack** (whip): push instead of pull. |
-| Topple | **Floorer**: also on a miss by 2 or less (bounds unchanged) |
-| Cleave | **Wide Cleave**: the second target may be any hostile adjacent to you or to the first target within reach; b3 chains once after a kill. **Biting Cleave** (M2): the Cleave hit may carry the rider (same use). **Reaping** (charge 1 / 1 / 2 per rest): on a kill, one more attack against a different adjacent hostile. |
-| Skewer | **Long Skewer**: b1 passes over one ally square; b3 also checks a third unit |
+| Topple | **Floorer**: also on a miss by 2 or less (bounds unchanged; at step 6, with step 9's save slot; any Parry blocks it, owner answer 24) |
+| Cleave | **Wide Cleave**: the second target may be any hostile adjacent to you or to the first target within reach (the first target's ring, then yours, row-major); b3 chains once after a kill. **Biting Cleave** (M2): the Cleave hit may carry the rider (same use). **Reaping** (charge 1 / 1 / 2 per rest): on a kill, one more attack against a different adjacent hostile. |
+| Skewer | **Long Skewer**: b1 passes over one ally square (along the true centre line); b3 also checks a third unit |
 | Nick | **Paired Throw**: the Nick throw has no adjacent disadvantage. **Fan Throw** (charge 1 / 1 / 2 per rest): as the Attack action, throw at up to 3 hostiles, dice only. |
 | Vex | **Shared Vex** (M2): give the Helped to an adjacent ally instead |
 | Lunge | **Quick Lunge**: needs 1 square of movement. **Lunge Guard**: the Lunge target makes no opportunity attack against you this turn. |
 | Flourish | **Long Flourish**: step 2; at b3 no one gets an opportunity attack |
 | Aim | **Settled Aim**: Aim survives 1 square of movement (the first attack still counts for Exploit after moving 1 square) |
 | Parry | **Deflect**: also against ranged weapon attacks. **Binding Parry**: a successful Parry pushes the attacker 1. **Riposte** (M2, charge 1 / 1 / 2 per rest): a successful Parry lets you attack the attacker in the same reaction; one reaction makes one attack, so where a Counterstroke is also offered the player picks one (the VG-18 echo ruling; change SH-8, Shade design 8.3). **Warding Staff** (staff): Parry may protect an adjacent ally. |
-| Receive | **Short Grip** (pike): may attack adjacent, with disadvantage. **Keep Back** (charge 2 per rest): a Receive or opportunity-attack hit pushes 1. |
+| Receive | **Short Grip** (pike): may attack adjacent, with disadvantage (the thrust is the pick at 1 everywhere; the haft stays an input; owner answer 25). **Keep Back** (charge 2 per rest): a Receive or opportunity-attack hit pushes 1. |
 | Graze | **Driving Graze**: a Graze may also push 1 |
 | Pry | **Pry Deep** (M2): also ignores Parry |
 | Puncture | **Bore** (M2): hits count as bludgeoning for breaking layers, Brittle and Frozen |
