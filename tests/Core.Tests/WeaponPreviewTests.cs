@@ -119,7 +119,10 @@ public class WeaponPreviewTests
     ];
 
     // The notables come after the existing entries, so every existing case keeps its seed (fixedSeed reads the index).
-    private static readonly string[] Items = [.. Mundane, None, ProfileShot, NaturalBite.Id, .. Notables];
+    // M1-16e-2 Task 9: the Short Grip fixture pike after them, for the same reason (it is in Base through
+    // SignatureFixtures.Edits).
+    private static readonly string[] Items =
+        [.. Mundane, None, ProfileShot, NaturalBite.Id, .. Notables, SignatureFixtures.ShortGripPike];
 
     private static readonly int[] Levels = [0, 1, 4, 5, 8, 9, 12];
 
@@ -900,6 +903,37 @@ public class WeaponPreviewTests
         Assert.Equal(RollMode.Normal, declared.RollMode);
     }
 
+    // M1-16e-2 Task 9 (lead's call 17; owner answer 25): the Short Grip thrust previews with no warning (trained, Strength 1,
+    // so neither the Strained nor the untrained reason), no RangedInMelee, kind Melee and the pike's die; its setup is
+    // resolution's: the drawn roll's setup and the declared roll mode, at disadvantage. The hero (1) at (0,1), the tough
+    // foe F (2) at (1,1).
+    [Fact]
+    public void Short_Grip_preview_matches()
+    {
+        var rules = SignatureFixtures.Rules();
+        var s = GameState.Create(Open, [Hero(1, 0, 1, str: 1), ToughFoe(2, 1, 1)], 11);
+        s = InFight(Arm(rules, s, H, SignatureFixtures.ShortGripPike), H, F);
+        Assert.False(Weapons.IsStrained(rules, s, H, Weapons.Held(rules, s, H, Hand.Main)!));
+
+        var p = AbilityUse.Preview(rules, s, H, Attack, new UnitsTarget([F]), AttackMode.Melee);
+        var r = Engine.Apply(s, new UseAbilityCommand(H, Attack, new UnitsTarget([F]), AttackMode.Melee), rules);
+        Assert.Equal(CommandError.None, p.Error);
+        Assert.True(r.Ok, r.Error.ToString());
+
+        var t = Assert.Single(p.Targets);
+        var attack = Assert.IsType<WeaponAttackPreview>(t.Attack);
+        Assert.Equal((AttackKind.Melee, SignatureFixtures.ShortGripPike, false), (attack.Kind, attack.Weapon, attack.RangedInMelee));
+        Assert.Empty(attack.Warnings);
+        Assert.Equal((DamageType.Piercing, 1, 10), (t.Parts[0].Type, t.Parts[0].Dice, t.Parts[0].Sides));
+        var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Target == F);
+        Assert.Equal(AttackKind.Melee, declared.AttackMode);
+        var setup = Assert.NotNull(t.Setup);
+        var result = r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result;
+        Assert.Equal((setup.Target, setup.Mode, setup.Bonus), (result.Target, result.Roll.Mode, result.Total - result.Roll.Kept));
+        Assert.Equal(setup.Mode, declared.RollMode);
+        Assert.Equal(RollMode.Disadvantage, declared.RollMode);
+    }
+
     public static TheoryData<string, AttackMode, int, AttackKind> ExploitCases => new()
     {
         { "item.weapon.rapier", AttackMode.Melee, 1, AttackKind.Melee },
@@ -947,6 +981,7 @@ public class WeaponPreviewTests
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
         int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0, withFarFlight = 0, withConverted = 0;
         int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0, withWideCleave = 0, withLongSkewer = 0, withFloorer = 0;
+        int withShortGrip = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -987,6 +1022,11 @@ public class WeaponPreviewTests
 
             // M1-16e-2 Task 5: a Skewer line past a party ally, which only Long Skewer's ally skip gives.
             withLongSkewer += c.Ally && t.Attack!.Verbs.Any(v => v.Verb == TurnKeys.Skewer) ? 1 : 0;
+
+            // M1-16e-2 Task 9: the Short Grip pike previewed in melee at distance 1 as a weapon (Melee) attack, which only
+            // Short Grip's thrust gives (the haft is Improvised).
+            withShortGrip += item == SignatureFixtures.ShortGripPike && mode == AttackMode.Melee && c.Distance == 1
+                && t.Attack!.Kind == AttackKind.Melee ? 1 : 0;
 
             var (normal, crits, den) = PreviewKit.Faces(t);
 
@@ -1077,13 +1117,13 @@ public class WeaponPreviewTests
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
                 && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1
                 && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1 && withHeavyPush >= 1
-                && withWideCleave >= 1 && withLongSkewer >= 1 && withFloorer >= 1,
+                && withWideCleave >= 1 && withLongSkewer >= 1 && withFloorer >= 1 && withShortGrip >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
             + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
             + $"{withFarFlight} with Far-flight, {withConverted} with Converted, {withSettledAim} with Settled Aim, "
             + $"{withQuickLunge} with Quick Lunge, {withHeavyPush} with Heavy Push, {withWideCleave} with Wide Cleave, "
-            + $"{withLongSkewer} with Long Skewer, {withFloorer} with Floorer");
+            + $"{withLongSkewer} with Long Skewer, {withFloorer} with Floorer, {withShortGrip} with Short Grip");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no

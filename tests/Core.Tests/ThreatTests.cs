@@ -169,6 +169,18 @@ public class ThreatTests
     }
 
     [Fact]
+    public void A_Short_Grip_pike_threatens_1_and_2()
+    {
+        // M1-16e-2 Task 9: the thrust at 1 is the OA pick's source where the haft was, so the zone is the plain pike's.
+        // Pin: passes at HEAD (the haft already threatened 1); the positive control is
+        // OpportunityWeaponTests.Short_Grip_is_the_OA_pick_at_1.
+        var rules = SignatureFixtures.RulesWith([AbilityFixtures.Opportunity(), MonsterPike, WeaponFixtures.NaturalBite]);
+        var s = Armed(rules, SignatureFixtures.ShortGripPike, str: 1);
+        Assert.False(Weapons.IsStrained(rules, s, E3, Item(rules, SignatureFixtures.ShortGripPike)));
+        Assert.Equal([true, true, false], Zone(rules, s));
+    }
+
+    [Fact]
     public void A_haftless_pike_threatens_1_and_2()
     {
         var rules = WeaponFixtures.HaftlessPikeRules();

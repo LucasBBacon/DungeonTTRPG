@@ -114,6 +114,25 @@ public class OpportunityWeaponTests
     }
 
     [Fact]
+    public void Short_Grip_is_the_OA_pick_at_1()
+    {
+        // M1-16e-2 Task 9 (owner answer 25; lead's call 17): the main hand's melee source at 1 is the thrust, of kind Melee,
+        // so step 1 of the pick takes it, as it took the haft at step 3: the pick (act.attack, Melee) is the same, its source
+        // is the pike's 1d10 piercing. Strength 1, so the heavy pike is not Strained.
+        var rules = SignatureFixtures.RulesWith([AbilityFixtures.Opportunity(), MonsterPike, NaturalBite]);
+        var s = Arm(rules, Alone(Hero(1, 0, 0, str: 1)), H, SignatureFixtures.ShortGripPike);
+        Assert.False(Weapons.IsStrained(rules, s, H, Item(rules, SignatureFixtures.ShortGripPike)));
+        Assert.Equal((Attack, AttackMode.Melee), Pick(rules, s, 1));
+        var thrust = SourceOf(rules, s, 1);
+        Assert.Equal((AttackKind.Melee, false, true), (thrust.Kind, thrust.Haft, thrust.ShortGrip));
+        Assert.Equal((1, 10, DamageType.Piercing), (thrust.Die.Count, thrust.Die.Sides, thrust.Type));
+
+        Assert.Equal((Attack, AttackMode.Melee), Pick(rules, s, 2));
+        Assert.Equal(AttackKind.Reach, SourceOf(rules, s, 2).Kind);
+        Assert.Null(Pick(rules, s, 3));
+    }
+
+    [Fact]
     public void A_haftless_pike_picks_an_improvised_blow_at_1()
     {
         var rules = HaftlessPikeRules();

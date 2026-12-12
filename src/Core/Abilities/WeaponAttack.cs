@@ -18,7 +18,9 @@ namespace Dungeon.Core.AbilityModel;
 /// attack (M1-16b-2 Task 18) carries its <see cref="Profile"/>: its <see cref="Instance"/> is null, and its
 /// <see cref="Item"/> is the profile's weapon record, null for a natural attack. <see cref="Hand"/> (M1-16c-2 Task 12;
 /// lead's call 10) is the hand the attack is made with, <see cref="WeaponAttack.HandOf"/> its ability: the off hand for
-/// <c>act.offhand</c>, else the main hand (always for an unarmed strike and a monster's attack).
+/// <c>act.offhand</c>, else the main hand (always for an unarmed strike and a monster's attack). <see cref="ShortGrip"/>
+/// (M1-16e-2 Task 9; lead's call 17; owner answer 25) marks Short Grip's thrust inside the weapon's <c>minReach</c>
+/// (<see cref="WeaponAttack.ShortGripFor"/>): one extra disadvantage, folded with Strained and ranged in melee.
 /// </summary>
 internal sealed record AttackSource(
     AttackKind Kind,
@@ -32,7 +34,8 @@ internal sealed record AttackSource(
     bool Haft,
     bool Natural,
     MonsterAttackProfile? Profile = null,
-    Hand Hand = Hand.Main);
+    Hand Hand = Hand.Main,
+    bool ShortGrip = false);
 
 /// <summary>
 /// What an opportunity attack is made with (M1-16d-1 lead's calls 5 and 6): the attack <see cref="Ability"/>
@@ -47,7 +50,8 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// <item><see cref="Source"/>: what the attack is made with.</item>
 /// <item><see cref="Spec"/>: the chosen (or declared, or pinned) roll ability and whether the user is trained.</item>
 /// <item><see cref="Strained"/> (W 10.1) and <see cref="RangedInMelee"/> (W 9.2): each one disadvantage, folded once
-/// into <see cref="Setup"/>.</item>
+/// into <see cref="Setup"/>, with Short Grip's thrust (<see cref="AttackSource.ShortGrip"/>; M1-16e-2 lead's call
+/// 17).</item>
 /// <item><see cref="Parts"/>: <c>[part 0, Exploit?, ..the record's damage]</c>, every flat on part 0.</item>
 /// <item><see cref="ExploitDice"/>: the Exploit dice (W 6.3), 0 when not taken.</item>
 /// <item><see cref="Verb"/>: the wielded weapon's verb when it is on (W 7.2 rule 5), whatever its trigger; null when it
@@ -277,6 +281,33 @@ internal static class WeaponAttack
         foreach (var property in Properties.Of(rules, item))
         {
             if (string.Equals(property.Id, PropertyRules.PairedThrowId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s weapon <paramref name="item"/> in <paramref name="hand"/> thrusts inside its
+    /// <c>minReach</c> (M1-16e-2 lead's calls 14 and 17; owner answer 25; W 18.4 Short Grip): <paramref name="hand"/> is
+    /// <see cref="GuardHand"/>'s for <c>verb.receive</c> and the item holds <see cref="PropertyRules.ShortGripId"/>. Short
+    /// Grip is decided in Stage A, before <see cref="VerbOf"/> runs, so "off when the verb is off" is read through
+    /// <see cref="GuardHand"/>: a monster, an untrained or Strained holder, a minion with an inert verb, and a weapon not
+    /// in the active set give false. Pure; draws nothing. The same throws as <see cref="GuardHand"/>.
+    /// </summary>
+    internal static bool ShortGripFor(RulesContext rules, GameState s, UnitId unit, ItemDefinition item, Hand hand)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (GuardHand(rules, s, unit, VerbIds.Receive) != hand)
+        {
+            return false;
+        }
+
+        foreach (var property in Properties.Of(rules, item))
+        {
+            if (string.Equals(property.Id, PropertyRules.ShortGripId, StringComparison.Ordinal))
             {
                 return true;
             }
@@ -538,7 +569,9 @@ internal static class WeaponAttack
     /// <item>Melee with a launcher: <see cref="AttackKind.Launcher"/>, its damage die, 1 to its range.</item>
     /// <item>Melee within reach: <see cref="AttackKind.Melee"/> at distance 1, <see cref="AttackKind.Reach"/> at 2 or more;
     /// the damage die (versatile when the off hand is empty), its reach.</item>
-    /// <item>Melee inside a <c>minReach</c>: the haft strike (<see cref="AttackKind.Improvised"/>, <see cref="AttackSource.Haft"/>)
+    /// <item>Melee inside a <c>minReach</c>: with Short Grip (<see cref="ShortGripFor"/>; M1-16e-2 lead's call 17, owner
+    /// answer 25) the thrust, <see cref="AttackKind.Melee"/> with <see cref="AttackSource.ShortGrip"/>, the weapon's die and
+    /// type, 1 to its reach's max; else the haft strike (<see cref="AttackKind.Improvised"/>, <see cref="AttackSource.Haft"/>)
     /// when the family has <c>haftStrike</c>, its improvised die, bludgeoning, distance 1; otherwise
     /// <see cref="CommandError.TooClose"/>.</item>
     /// <item>Throw: <see cref="AttackKind.Throw"/>, its thrown die, 1 to its thrown range. The weapon stays held (W 9.3).</item>
@@ -594,7 +627,8 @@ internal static class WeaponAttack
     /// the rules' records, which the holder need not hold. A hero tries, in order:
     /// <list type="number">
     /// <item><c>act.attack</c> with <see cref="AttackMode.Melee"/>, of kind <see cref="AttackKind.Melee"/> or
-    /// <see cref="AttackKind.Reach"/> (not a launcher, not the haft);</item>
+    /// <see cref="AttackKind.Reach"/> (not a launcher, not the haft; Short Grip's thrust at 1 included, M1-16e-2 owner
+    /// answer 25);</item>
     /// <item><c>act.offhand</c> with <see cref="AttackMode.Melee"/>, likewise;</item>
     /// <item>at distance 1, the haft: <c>act.attack</c> with <see cref="AttackMode.Melee"/>, an
     /// <see cref="AttackKind.Improvised"/> source with <see cref="AttackSource.Haft"/>;</item>
@@ -683,7 +717,8 @@ internal static class WeaponAttack
     /// <see cref="AttackKind.Melee"/> or <see cref="AttackKind.Reach"/>, or the haft (<see cref="AttackKind.Improvised"/>
     /// with <see cref="AttackSource.Haft"/>); never an improvised blow, a throw, a launcher shot or the unarmed strike.
     /// So a pike Receives at 2 with its reach (2 and 3 with Long Haft, through <c>Weapons.Reach(rules, item)</c>), at 1
-    /// with its haft, and a haftless pike not at 1. A Receive weapon at a distance implies an opportunity weapon there
+    /// with its haft or, with Short Grip, its thrust (M1-16e-2 Task 9: kind Melee, so a haftless Short Grip pike Receives
+    /// at 1 too), and a plain haftless pike not at 1. A Receive weapon at a distance implies an opportunity weapon there
     /// (<see cref="OpportunityWeapon"/>), so the square is in the zone when seen. Draws nothing. Throws
     /// <see cref="ArgumentException"/> for a holder not in the state.
     /// </summary>
@@ -734,9 +769,11 @@ internal static class WeaponAttack
             : null;
 
     // The melee input with the weapon in `hand`: a launcher's shot to its range (Far-flight by the user's band,
-    // Weapons.LauncherRange), the weapon at its reach, or inside a minReach the haft strike (null: TooClose). The die is
-    // the hand's (Weapons.DamageDice: versatile only in the main hand); the type is the weapon's (Converted,
-    // Weapons.DamageTypeOf), the haft strike's bludgeoning.
+    // Weapons.LauncherRange), the weapon at its reach, or inside a minReach Short Grip's thrust (ShortGripFor; M1-16e-2
+    // lead's call 17, owner answer 25: kind Melee, 1 to the reach's max, the weapon's die and type, ShortGrip set), else
+    // the haft strike (null: TooClose). Weapons.Reach and minReach never change. The die is the hand's
+    // (Weapons.DamageDice: versatile only in the main hand); the type is the weapon's (Converted, Weapons.DamageTypeOf),
+    // the haft strike's bludgeoning.
     private static AttackSource? Melee(RulesContext rules, GameState s, UnitId user, int distance, Hand hand)
     {
         var item = Weapons.Held(rules, s, user, hand)!;
@@ -752,6 +789,12 @@ internal static class WeaponAttack
         var (min, max) = Weapons.Reach(rules, item)!.Value;
         if (distance < min)
         {
+            if (ShortGripFor(rules, s, user, item, hand))
+            {
+                return new AttackSource(
+                    AttackKind.Melee, AttackMode.Melee, item, instance, die, type, 1, max, false, false, Hand: hand, ShortGrip: true);
+            }
+
             return Weapons.Improvised(rules, item).HaftStrike ? Improvised(rules, s, user, AttackMode.Melee, hand) : null;
         }
 
@@ -1240,7 +1283,8 @@ internal static class WeaponAttack
     private static AttackMode CandidateMode(AttackSource source) =>
         source.Kind == AttackKind.Improvised ? AttackMode.Improvised : source.Input;
 
-    // One candidate: its setup (Strained or ranged in melee as one extra disadvantage), part 0's flat and Exploit dice.
+    // One candidate: its setup (Strained, ranged in melee or Short Grip's thrust as one extra disadvantage; M1-16e-2 lead's
+    // call 17), part 0's flat and Exploit dice.
     // A Cleave candidate (role Cleave) has the flat min(0, Strength) and no Exploit (M1-16c-2 Task 10). The off-hand flat
     // is keyed on role OffHand, not on the hand (M1-16d-1 lead's call 7).
     private static Option OptionOf(
@@ -1249,7 +1293,8 @@ internal static class WeaponAttack
     {
         var source = frame.Source;
         var setup = Contests.PrepareAttack(
-            rules, paid, user, target, new AttackSpec(candidate, frame.Trained), frame.Strained || frame.RangedInMelee, frame.Lunge);
+            rules, paid, user, target, new AttackSpec(candidate, frame.Trained),
+            frame.Strained || frame.RangedInMelee || source.ShortGrip, frame.Lunge);
         int level = paid.FindUnit(user)!.Stats.Level;
         int strength = checked((int)Effects.Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
         if (role == AttackRole.Cleave)
