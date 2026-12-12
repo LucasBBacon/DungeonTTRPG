@@ -1569,7 +1569,7 @@ plan; the answers are in the [README notes](README.md#m1-16e-1-notes-for-owners)
   (the anchor's ring, then the wielder's ring, row-major); Floorer (a
   miss by 2 or less, not a natural 1, not parried); Long Skewer b1 (one
   ally skipped, along the true centre line); Binding Parry (a push of 1
-  on a parry-caused miss); Paired Throw; Short Grip (with the
+  when a Parry was applied and the attack missed); Paired Throw; Short Grip (with the
   `ReceiveRing` distance-1 rows); Driving (automatic, own turn, 1 step,
   through `Turns.CountOwnStep`, no movement spent); the load refusal for
   an item holding two whole-weapon type changes. The open calls are
@@ -1682,7 +1682,9 @@ past M1:
   `minReach` 2 (the haft-strike reach quirk, `WeaponAttack.Melee` with
   `Weapons.Reach`); `Whole` with `LargestDie` on one item, with Edge;
   Floorer with Upend and Sure Form (VG 6.4); Binding Parry on a
-  `countsAsParry` ward (W 7.5 step 6b).
+  `countsAsParry` ward (W 7.5 step 6b); the first multi-target weapon
+  ability (Fan Throw): an out-of-reach locked target after a Binding
+  Parry push (M1-16e-2 lead's call 20).
 - **M3:** Reaping and the Headsman's Greataxe.
 
 **Done when:**
@@ -1752,8 +1754,9 @@ Raise, Interpose; roll-mode and crit caps.
     `QuickdrawTypeConflict`;
   - armour budgets for signatures (Hound-Collar Mail).
 - Carried from M1-16e-2:
-  - Wicket Shield, and Heavy Push and Driving on the shield-bash Push
-    (AR-50): the readers key off the attack's push verb and source item;
+  - Wicket Shield (the Heavy Push and Driving readers key off the
+    attack's push verb and source item, so the AR-50 shield bash above
+    can reuse them);
   - Interpose, and any reaction AC bonus, denies Floorer (owner answer
     24's Graze basis, W 7.6): widen `parried` to "a reaction AC bonus was
     applied in the window" in `Struck`, `CleaveStruck` and
@@ -1823,6 +1826,10 @@ DH-37, DH-39, DH-40, HE-1.
   preview.
 - Kit issue at run start (WO1): chain mail; set A warhammer and shield;
   set B greataxe; 2 Healing Potions; coin 15; supply 2.
+- Carried from M1-16e-2: a Binding Parry push can move the attacker out
+  of reach of its next attack of the same Attack action once Extra Attack
+  exists (`Turns.AttacksPerAction`); the attack must be re-picked
+  (M1-16e-2 lead's call 20).
 - Carried from M1-14a: granting the universal and skill actions
   (`act.*` records) to heroes. Actions are held per unit
   (`Unit.Abilities`); the engine grants them to no one. `act.attack`,
@@ -1898,10 +1905,6 @@ Carried from M1-16e-1:
   own damage could turn the hit into a kill;
 - the rereads of "at most one `onHit` per hit" and "paid before the
   damage roll" above (W 7.5 followed literally; promoted call Q5).
-Carried from M1-16e-2: a Binding Parry push can move the attacker out of
-reach of its next attack of the same Attack action once Extra Attack
-exists (`Turns.AttacksPerAction`); the attack must be re-picked (M1-16e-2
-lead's call 20).
 
 **Done when:**
 - [ ] `HewCeiling` and `TechniquePickerSize` pass.
@@ -2233,7 +2236,6 @@ Old Ragged in a hand-built room.
   - the Keep Back policy UI.
 - Carried from M1-16e-2:
   - the player Cleave choice (Wide Cleave's anchor and ring);
-  - the Driving opt-out (the push opt-out until then);
   - the Short Grip attack choice (thrust or haft) and its "You may"
     string (`strings/en.json`).
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;

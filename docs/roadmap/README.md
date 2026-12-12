@@ -1802,8 +1802,11 @@ Owner answers of 2026-12-12 (24 and 25 are new; 1-23 bind as before and are list
     pick at distance 1 on the holder's own turn, for opportunity attacks and for Receive. On the holder's own turn the
     haft stays one input away (the Improvised mode). Revisit with the M1-25 attack UI.
 
-Earlier answers that bind here: 3 and 4 (Wide Cleave's anchor and order, extended by call 11), 5 (the opener), 13 (the
-off-turn `onHit` policy), 18 (build only what M1 play reaches) and 19 (no loot channel; M1-33 places the notables).
+Earlier answers that bind here: 3 (Cleave's second target is picked automatically; extended by call 11), 4 (Cleave and
+Skewer anchor where the first target fell), 5 (the opener counts as an own turn), 6 (round marks set on the opener are
+cleared when round 1 starts), 10 (`nonMinion`: a minion's attack is never parried), 11 (Parry may answer a reaction
+attack, decided automatically), 14 (Parry's "melee" means every close attack), 18 (build only what M1 play reaches), 19
+(no loot channel; M1-33 places the notables) and 23 (M1-16e ships as four PRs).
 
 Lead's calls (one line each; the plan has the detail):
 1. Heavy Push's and Binding Parry's pushes are verb-sourced (W 7.2 rule 4 names both). Once per round per target, no
@@ -1860,7 +1863,7 @@ Lead's calls (one line each; the plan has the detail):
 18. Driving: step 14 of `LandWeapon`, after a Push that moved the target at least 1 square. It spends no movement. No step
     on a reaction, off the wielder's turn, from a vacated square not adjacent, or when the step is refused by bounds,
     walls or a corner cut (`Occupied` passes: the target leaves at step 10); nor when the wielder is `noOwnMovement`,
-    crawling, afraid of the target, at speed 0 or holding a grapple. It raises one `UnitMoved`, counts as an own-turn
+    crawling, the step goes toward a feared source (`StepTowardFear`), at speed 0 or holding a grapple. It raises one `UnitMoved`, counts as an own-turn
     step in combat, and triggers no opportunity attack, Receive, shrine decision or Kiter's Step. It is unreachable out of
     combat. On the opener the step counts 0. `strings/en.json` Driving drops "may"; Floorer's string states answer 24. The
     opt-out is the push opt-out until M1-25. The preview's Push line gains `Drive`.
@@ -1898,7 +1901,7 @@ Behaviour changes:
 - Wolfcleaver cleaves a hostile adjacent to its wielder, not only to the first target.
 - Bonebreaker topples on a miss by 2 or less, unless the attack was parried or the roll was a natural 1.
 - Corridor Crossbow's skewer passes one ally.
-- Vowkeeper's Parry pushes the attacker 1 when the parry caused the miss.
+- Vowkeeper's Parry pushes the attacker 1 when a Parry was applied and the attack missed.
 - Paired Throw, Short Grip and Driving act on fixtures: a Nick off-hand throw has no adjacent disadvantage; a Short Grip
   pike thrusts at distance 1 with disadvantage (and Receives and opportunity-attacks with it); a push steps the wielder
   into the vacated square on their own turn.
