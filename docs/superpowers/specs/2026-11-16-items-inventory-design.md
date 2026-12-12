@@ -1378,6 +1378,12 @@ prop: { id, value, bands: {b1, b2, b3}, obvious, test[], tags[] }
 - At most 3 properties per item, each shown as one computed line; at
   most 1 of them rolled (item rolls design 4.6; change IR-4, read).
 
+**M1 records (M1-16e-1 lead's call 3):** `obvious` and `tags[]` wait for
+M2; pools are item-owned (M1-16e-3). The M1 record keeps `id`, `value`,
+`test[]` and `bands`, and adds `table`, `verb`, `wave`, `eligible`,
+`effectKinds` and typed descriptors (`content/README.md`,
+`items/properties.json`).
+
 ### 12.5 Rarity
 
 Rarity uses the SRD tier names, which SRD 5.2.1 also uses (CC-BY-4.0,
