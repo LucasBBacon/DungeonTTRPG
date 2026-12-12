@@ -42,6 +42,7 @@ public sealed class RulesContext
     private readonly ImmutableArray<ItemDefinition> _items;
     private readonly ImmutableArray<FamilyDefinition> _families;
     private readonly ImmutableArray<VerbDefinition> _verbs;
+    private readonly ImmutableArray<PropertyDefinition> _properties;
 
     // The ids any condition's implies names, ordinal, each once (M1-13a plan call 5: implied-only records).
     private readonly ImmutableArray<string> _implied;
@@ -73,7 +74,8 @@ public sealed class RulesContext
         ImmutableArray<ItemDefinition> items,
         ImmutableArray<FamilyDefinition> families,
         WeaponsTuning weapons,
-        ImmutableArray<VerbDefinition> verbs)
+        ImmutableArray<VerbDefinition> verbs,
+        ImmutableArray<PropertyDefinition> properties)
     {
         _conditions = conditions;
         _definitions = SortedDefinitions(definitions, conditions);
@@ -89,6 +91,7 @@ public sealed class RulesContext
         _items = items;
         _families = families;
         _verbs = verbs;
+        _properties = properties;
         _implied = ImpliedIds(conditions);
         _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty);
     }
@@ -112,6 +115,7 @@ public sealed class RulesContext
         _items = other._items;
         _families = other._families;
         _verbs = other._verbs;
+        _properties = other._properties;
         _implied = other._implied;
         _seams = seams;
     }
@@ -134,7 +138,8 @@ public sealed class RulesContext
         ImmutableArray<ItemDefinition>.Empty,
         ImmutableArray<FamilyDefinition>.Empty,
         WeaponsTuning.Default,
-        ImmutableArray<VerbDefinition>.Empty);
+        ImmutableArray<VerbDefinition>.Empty,
+        ImmutableArray<PropertyDefinition>.Empty);
 
     /// <summary>
     /// Builds the context for <paramref name="content"/>'s effect definitions. Each registry defaults to its core
@@ -173,7 +178,8 @@ public sealed class RulesContext
     /// a modifier; and <c>cond.grappling</c> named anywhere but in an <c>onApply</c> of <c>cond.grappled</c>.
     /// Items (M1-15a plan call 1): the item table is the content's item records plus the fixture <paramref name="items"/>,
     /// ordinal by id; <see cref="ArgumentException"/> if a fixture item is null or breaks <see cref="ItemRules.Check"/>
-    /// against <see cref="Inventory"/>, or an item id repeats.
+    /// against <see cref="Inventory"/>, an item id repeats, or a fixture item's <see cref="ItemDefinition.Properties"/>
+    /// names no property record (M1-16e-1 Task 3).
     /// </summary>
     public static RulesContext Create(
         ContentSet content,
@@ -203,9 +209,26 @@ public sealed class RulesContext
             SortedItems(content.All<ItemDefinition>(), items ?? ImmutableArray<ItemDefinition>.Empty, inventory),
             content.All<FamilyDefinition>(),
             content.Find<WeaponsTuning>(WeaponsTuning.RecordId) ?? WeaponsTuning.Default,
-            content.All<VerbDefinition>());
+            content.All<VerbDefinition>(),
+            content.All<PropertyDefinition>());
+        context.CheckFixtureProperties(items ?? ImmutableArray<ItemDefinition>.Empty);
         context.Validate(content);
         return context;
+    }
+
+    // A fixture item's property ids each name a property record (M1-16e-1 Task 3); content items are the loader's.
+    private void CheckFixtureProperties(ImmutableArray<ItemDefinition> fixtures)
+    {
+        foreach (var item in fixtures)
+        {
+            foreach (string id in item.Properties)
+            {
+                if (FindProperty(id) is null)
+                {
+                    throw new ArgumentException($"Item \"{item.Id}\" names the unknown property \"{id}\".", nameof(fixtures));
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -489,6 +512,9 @@ public sealed class RulesContext
 
     /// <summary>The verb records of <c>items/verbs.json</c>, ordinal by id; data only in M1-16a.</summary>
     public ImmutableArray<VerbDefinition> Verbs => _verbs;
+
+    /// <summary>The property record <paramref name="id"/> of <c>items/properties.json</c> (W 18), or null if there is none.</summary>
+    public PropertyDefinition? FindProperty(string id) => Find(_properties, id, p => p.Id);
 
     /// <summary>The derived number <paramref name="id"/>. Throws <see cref="ArgumentException"/> if there is none.</summary>
     public DerivedNumber Number(string id) =>

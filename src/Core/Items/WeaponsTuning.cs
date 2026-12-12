@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dungeon.Core.Canonical;
 using Dungeon.Core.Content;
+using Dungeon.Core.Stats;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.Items;
@@ -109,7 +110,7 @@ public sealed record WeaponsTuning(
             throw new ArgumentOutOfRangeException(nameof(level), level, "The Exploit bands cover levels 0 to 12 (W 6.3).");
         }
 
-        return ExploitDiceByBand[level <= 4 ? 0 : level <= 8 ? 1 : 2];
+        return ExploitDiceByBand[Bands.Of(level)];
     }
 
     /// <summary>
@@ -125,7 +126,7 @@ public sealed record WeaponsTuning(
             throw new ArgumentOutOfRangeException(nameof(level), level, "The Precision bands cover levels 0 to 12 (W 6.5).");
         }
 
-        return PrecisionEnabled ? PrecisionByBand[level <= 4 ? 0 : level <= 8 ? 1 : 2] : 0;
+        return PrecisionEnabled ? PrecisionByBand[Bands.Of(level)] : 0;
     }
 
     /// <summary>The Strength threshold of <paramref name="strengthClass"/> (W 10.1), or null for <see cref="WeaponStrengthClass.None"/>.</summary>

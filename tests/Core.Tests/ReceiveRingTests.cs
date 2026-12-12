@@ -22,6 +22,7 @@ public class ReceiveRingTests
 
     private const string Pike = "item.weapon.pike";
     private const string Longsword = "item.weapon.longsword";
+    private const string DoorwardensPike = "item.weapon.doorwardens_pike";
 
     private static readonly RulesContext R = WeaponFixtures.RulesWith([AbilityFixtures.Opportunity()]);
 
@@ -74,6 +75,15 @@ public class ReceiveRingTests
     }
 
     [Fact]
+    public void A_Long_Haft_pike_rings_distance_1_to_3()
+    {
+        // M1-16e-1 Task 7 (lead's call 17): Doorwarden's Pike Receives at 2 and 3 with its reach, at 1 with its haft.
+        var ring = Ring(Scene(OpenMap(), DoorwardensPike));
+        Assert.Equal(48, ring.Length);
+        Assert.Equal(Square(1, 3), ring);
+    }
+
+    [Fact]
     public void The_ring_honours_sight()
     {
         // A wall at (5,5): the wall itself and (6,6), at distance 2 behind its corner, are not seen.
@@ -113,14 +123,24 @@ public class ReceiveRingTests
         // ring squares at distance 1, Received with the haft. Those distance-1 cases are query-level pins on states
         // Engine.CheckStep never produces: the step from (6,4) cuts the wall's corner, and no legal M1 own step enters
         // distance 1 from outside a pike's zone.
-        Assert.Equal(0, Property(OpenMap()));
-        Assert.True(Property(Walled(new GridPos(5, 4))) >= 1);
+        Assert.Equal(0, Property(OpenMap(), Pike));
+        Assert.True(Property(Walled(new GridPos(5, 4)), Pike) >= 1);
     }
 
-    // Checks the ring against Receivers on `map` and returns the number of distance-1 cases.
-    private static int Property(GridMap map)
+    [Fact]
+    public void The_Long_Haft_ring_is_where_an_entering_hostile_is_received()
     {
-        var s = Scene(map, Pike, WeaponFixtures.Foe(3, 0, 0));
+        // M1-16e-1 Task 7: the same property for Doorwarden's Pike, whose ring reaches distance 3. Pin: passes at HEAD (the
+        // ring and the Receivers read one reach, so they agree either way); the positive control is
+        // A_Long_Haft_pike_rings_distance_1_to_3.
+        Assert.Equal(0, Property(OpenMap(), DoorwardensPike));
+        Assert.True(Property(Walled(new GridPos(5, 4)), DoorwardensPike) >= 1);
+    }
+
+    // Checks the ring of H holding `main` against Receivers on `map` and returns the number of distance-1 cases.
+    private static int Property(GridMap map, string main)
+    {
+        var s = Scene(map, main, WeaponFixtures.Foe(3, 0, 0));
         var ring = Queries.ReceiveRing(R, s, H);
         var holder = s.FindUnit(H)!;
         int adjacent = 0;

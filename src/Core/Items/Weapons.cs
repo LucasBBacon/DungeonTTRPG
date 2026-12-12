@@ -139,8 +139,93 @@ public static class Weapons
         return block.ThrownRange is not null ? block.Dice : null;
     }
 
-    /// <summary>A melee weapon's reach as (minimum, maximum), or null for a launcher.</summary>
-    public static (int Min, int Max)? Reach(ItemDefinition weapon)
+    /// <summary>
+    /// A melee weapon's effective reach as (minimum, maximum), or null for a launcher (M1-16e-1 lead's call 17): its
+    /// base reach raised by its property records (<see cref="Properties.Reach"/>; Long Haft, W 18.2). The one reach every
+    /// rule reads: the zone, the opportunity and Receive picks, the ring, targeting, the preview and resolution.
+    /// </summary>
+    public static (int Min, int Max)? Reach(RulesContext rules, ItemDefinition weapon) =>
+        Properties.Reach(WeaponOf(weapon), Properties.Of(rules, weapon));
+
+    /// <summary>
+    /// A launcher's effective range for a wielder of <paramref name="level"/> (M1-16e-1 lead's call 18; Far-flight, W 18.2),
+    /// or null for a weapon with no <c>range</c>: the base range raised, for each <see cref="PropertyDefinition.RangeUp"/>
+    /// record in listed order, by its band's <c>range</c> bonus, at most its cap. The cap never cuts a base range. The one
+    /// launcher range every rule reads: targeting, the preview and resolution.
+    /// </summary>
+    public static int? LauncherRange(RulesContext rules, ItemDefinition weapon, int level)
+    {
+        if (WeaponOf(weapon).Range is not { } total)
+        {
+            return null;
+        }
+
+        foreach (var property in Properties.Of(rules, weapon))
+        {
+            if (property.RangeUp is { } up)
+            {
+                int bonus = property.Bands!.At(Bands.Of(level)).Range ?? 0;
+                total = Math.Max(total, Math.Min(checked(total + bonus), up.Cap));
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// A weapon's effective thrown range for a wielder of <paramref name="level"/> (M1-16e-1 lead's call 18; Far-flight,
+    /// W 18.2), or null for a weapon with no <c>thrown</c> range: the base thrown range plus, for each
+    /// <see cref="PropertyDefinition.RangeUp"/> record in listed order, its band's <c>thrown</c> bonus, with no cap. The one
+    /// thrown range every rule reads: targeting, the preview and resolution.
+    /// </summary>
+    public static int? ThrownRange(RulesContext rules, ItemDefinition weapon, int level)
+    {
+        if (WeaponOf(weapon).ThrownRange is not { } total)
+        {
+            return null;
+        }
+
+        foreach (var property in Properties.Of(rules, weapon))
+        {
+            if (property.RangeUp is not null)
+            {
+                total = checked(total + (property.Bands!.At(Bands.Of(level)).Thrown ?? 0));
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// The damage type of <paramref name="weapon"/>'s own damage (M1-16e-1 lead's calls 11 and 19; Converted, W 18.2):
+    /// the first <see cref="PropertyDefinition.TypeChange"/> record of mode <see cref="TypeChangeMode.Whole"/> gives its
+    /// first named type; else the weapon block's <c>damageType</c>. A <see cref="TypeChangeMode.LargestDie"/> change
+    /// (Edge) throws <see cref="InvalidOperationException"/>: the loader refuses it on M1 items. The one weapon damage type
+    /// every rule reads: the weapon sources, so the parts, Exploit, the verbs, the preview and resolution. An improvised
+    /// blow or a haft strike is not the weapon's damage and stays bludgeoning (W 13).
+    /// </summary>
+    public static DamageType DamageTypeOf(RulesContext rules, ItemDefinition weapon)
+    {
+        var block = WeaponOf(weapon);
+        foreach (var property in Properties.Of(rules, weapon))
+        {
+            switch (property.TypeChange)
+            {
+                case { Mode: TypeChangeMode.Whole } change:
+                    return change.DamageTypes[0];
+                case { Mode: TypeChangeMode.LargestDie }:
+                    throw new InvalidOperationException("Edge is carried to M2; it is refused on M1 items.");
+            }
+        }
+
+        return block.DamageType;
+    }
+
+    /// <summary>
+    /// A melee weapon's base reach as (minimum, maximum) from its weapon block alone, or null for a launcher. No rule
+    /// reads it: every reach rule reads <see cref="Reach"/>, which adds the property records.
+    /// </summary>
+    public static (int Min, int Max)? BaseReach(ItemDefinition weapon)
     {
         var block = WeaponOf(weapon);
         return block.Reach is { } reach ? (block.MinReach ?? 1, reach) : null;

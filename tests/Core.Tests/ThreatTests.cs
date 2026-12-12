@@ -127,6 +127,7 @@ public class ThreatTests
     // --- The per-holder zone (M1-16d-1 Task 3; lead's calls 5, 6 and 19; owner answers 9 and 15) ---
 
     private const string Pike = "item.weapon.pike";
+    private const string DoorwardensPike = "item.weapon.doorwardens_pike";
     private const string Longsword = "item.weapon.longsword";
     private const string Longbow = "item.weapon.longbow";
     private const string MonsterPikeId = "test.monster.pike";
@@ -142,8 +143,12 @@ public class ThreatTests
         rules.FindItem(id) ?? throw new ArgumentException($"No item {id}.", nameof(id));
 
     // P1 at (x,y), E3 at (2,2) holding `main` in its main hand.
-    private static GameState Armed(RulesContext rules, string? main, int x = 4, int y = 2, GridMap? map = null) =>
-        WeaponFixtures.Arm(rules, Fight(map ?? Open, Hero(1, x, y), Foe(3, 2, 2)), E3, main);
+    // `str` sets E3's Strength (M1-16e-1 Task 7: a Long Haft pike holder has Strength 1, so the heavy pike is not Strained).
+    private static GameState Armed(RulesContext rules, string? main, int x = 4, int y = 2, GridMap? map = null, int str = 0) =>
+        WeaponFixtures.Arm(rules, Fight(map ?? Open, Hero(1, x, y), Strong(Foe(3, 2, 2), str)), E3, main);
+
+    private static Unit Strong(Unit unit, int str) =>
+        unit with { Stats = unit.Stats with { Abilities = unit.Stats.Abilities.With(Stats.Ability.Strength, str) } };
 
     private static bool[] Zone(RulesContext rules, GameState s) =>
         [.. Enumerable.Range(1, 3).Select(d => Threat.InZone(rules, s, s.FindUnit(E3)!, P(2 + d, 2)))];
@@ -152,6 +157,15 @@ public class ThreatTests
     public void A_pike_threatens_1_and_2()
     {
         Assert.Equal([true, true, false], Zone(WR, Armed(WR, Pike)));
+    }
+
+    [Fact]
+    public void A_Long_Haft_pike_threatens_1_2_and_3()
+    {
+        // M1-16e-1 Task 7 (lead's call 17): Doorwarden's Pike reaches 3 through Weapons.Reach(rules, item); the haft at 1.
+        var s = Armed(WR, DoorwardensPike, str: 1);
+        Assert.False(Weapons.IsStrained(WR, s, E3, Item(WR, DoorwardensPike)));
+        Assert.Equal([true, true, true], Zone(WR, s));
     }
 
     [Fact]

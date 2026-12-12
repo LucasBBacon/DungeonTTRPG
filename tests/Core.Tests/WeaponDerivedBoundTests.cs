@@ -103,7 +103,9 @@ public class WeaponDerivedBoundTests
     {
         var weapons = ItemFixtures.Repository().All<ItemDefinition>().Select(i => i.Id)
             .Where(id => id.StartsWith("item.weapon.", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToArray();
-        Assert.Equal(15, weapons.Length);
+
+        // M1-16e-1 Task 6: the notables. 15 mundane weapons and 12 notables.
+        Assert.Equal(27, weapons.Length);
 
         int built = 0;
         int exploited = 0;

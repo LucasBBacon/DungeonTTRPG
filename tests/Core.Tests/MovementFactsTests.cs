@@ -29,9 +29,11 @@ public class MovementFactsTests
     private static readonly UnitId X = new(3);
     private static readonly UnitId Y = new(4);
 
+    private const string CourtiersRapier = "item.weapon.courtiers_rapier";
     private const string Dagger = "item.weapon.dagger";
     private const string Handaxe = "item.weapon.handaxe";
     private const string Longsword = "item.weapon.longsword";
+    private const string Rapier = "item.weapon.rapier";
     private const string Spear = "item.weapon.spear";
     private const string Shove = "act.shove";
     private const string Grapple = "act.grapple";
@@ -224,6 +226,30 @@ public class MovementFactsTests
     public void An_attack_after_one_square_uses_no_lunge()
     {
         var s = Scene(R, 7, foe: ToughFoe(2, 2, 1));
+        s = Ok(R, s, new MoveCommand(H, Direction.E)).State;
+        s = Ok(R, s, Command(H, F)).State;
+        Assert.Equal((1, 1), (Budget(s, H).SquaresMoved, Budget(s, H).AttacksDeclared));
+        Assert.Empty(s.Combat!.LungeUsed);
+    }
+
+    // M1-16e-1 Task 10 (lead's call 20; Review Focus 3): the LungeUsed mark reads the attack's item. Courtier's Rapier
+    // (Quick Lunge) marks the target after 1 square. The rapier has Strength class none, so the hero is not Strained.
+    [Fact]
+    public void An_attack_after_one_square_with_Quick_Lunge_marks_the_target()
+    {
+        var s = Scene(R, 7, weapon: CourtiersRapier, foe: ToughFoe(2, 2, 1));
+        s = Ok(R, s, new MoveCommand(H, Direction.E)).State;
+        Assert.False(WeaponAttack.Plan(R, s, H, R.Ability(Attack), AttackMode.Melee, F).Strained);
+        s = Ok(R, s, Command(H, F)).State;
+        Assert.Equal((1, 1), (Budget(s, H).SquaresMoved, Budget(s, H).AttacksDeclared));
+        Assert.Equal([F], s.Combat!.LungeUsed.ToArray());
+    }
+
+    // Pin: passes at HEAD; its positive control is An_attack_after_one_square_with_Quick_Lunge_marks_the_target.
+    [Fact]
+    public void An_attack_after_one_square_with_a_plain_rapier_marks_nothing()
+    {
+        var s = Scene(R, 7, weapon: Rapier, foe: ToughFoe(2, 2, 1));
         s = Ok(R, s, new MoveCommand(H, Direction.E)).State;
         s = Ok(R, s, Command(H, F)).State;
         Assert.Equal((1, 1), (Budget(s, H).SquaresMoved, Budget(s, H).AttacksDeclared));

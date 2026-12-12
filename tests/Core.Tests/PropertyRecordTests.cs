@@ -1,0 +1,409 @@
+using System.Collections.Immutable;
+using Dungeon.Core.Canonical;
+using Dungeon.Core.Content;
+using Dungeon.Core.Damage;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
+using Xunit;
+
+namespace Dungeon.Core.Tests;
+
+/// <summary>
+/// The property records, <c>items/properties.json</c> (M1-16e-1 Task 2; lead's calls 2, 3, 5, 6, 7, 9, 11 and 12, owner
+/// answer 18): the 34 M1 <c>prop.*</c> records of W 18.2, 18.3 and 18.4, their strings, the load refusals, the code list
+/// of properties carried out of M1 and the rarity budgets. Every refusal names its file and JSON path (MAIN 6.5).
+/// </summary>
+public class PropertyRecordTests
+{
+    private const string File = PropertiesKind.File;
+
+    private static readonly string[] Ids =
+    [
+        "prop.binding_parry",
+        "prop.converted_bludgeoning",
+        "prop.converted_piercing",
+        "prop.converted_slashing",
+        "prop.deflect",
+        "prop.driving",
+        "prop.driving_graze",
+        "prop.edge_acid",
+        "prop.edge_cold",
+        "prop.edge_fire",
+        "prop.edge_lightning",
+        "prop.edge_necrotic",
+        "prop.edge_radiant",
+        "prop.fan_throw",
+        "prop.far_flight",
+        "prop.floorer",
+        "prop.forestroke",
+        "prop.heavy_push",
+        "prop.keep_back",
+        "prop.kiters_step",
+        "prop.long_haft",
+        "prop.long_skewer",
+        "prop.lunge_guard",
+        "prop.lunging",
+        "prop.paired_throw",
+        "prop.parrying",
+        "prop.quick_lunge",
+        "prop.quickdraw",
+        "prop.reaping",
+        "prop.ricochet",
+        "prop.settled_aim",
+        "prop.short_grip",
+        "prop.thunderous",
+        "prop.wide_cleave",
+    ];
+
+    // --- The repository content ---
+
+    [Fact]
+    public void Every_M1_property_loads()
+    {
+        var content = ItemFixtures.Repository();
+        var properties = content.All<PropertyDefinition>();
+
+        Assert.Equal(34, properties.Length);
+        Assert.Equal(Ids.Order(StringComparer.Ordinal).ToArray(), Ids);
+        Assert.Equal(Ids, properties.Select(p => p.Id).ToArray());
+
+        // The file itself is ordinal by id.
+        Assert.Equal(Ids, content.RecordsIn(File).Select(r => r.Id).ToArray());
+        Assert.All(properties, p => Assert.Equal(File, p.File));
+        Assert.All(properties, p => Assert.Equal(Wave.M1, p.Wave));
+
+        var longHaft = Property("prop.long_haft");
+        Assert.Equal(new ReachUp(2, 3), longHaft.ReachUp);
+        Assert.Equal(["polearm", "spear"], longHaft.Eligible!.FamilyTags.ToArray());
+        Assert.Equal([EffectKind.ReachUp], longHaft.EffectKinds.ToArray());
+
+        var farFlight = Property("prop.far_flight");
+        Assert.Equal(new PropertyBand(4, 3), farFlight.Bands!.At(0));
+        Assert.Equal(new PropertyBand(6, 4), farFlight.Bands.At(1));
+        Assert.Equal(new PropertyBand(8, 5), farFlight.Bands.At(2));
+        Assert.Equal(20, farFlight.RangeUp!.Cap);
+
+        var settledAim = Property("prop.settled_aim");
+        Assert.Equal(PropertyTable.Verb, settledAim.Table);
+        Assert.Equal("verb.aim", settledAim.Verb);
+        Assert.Equal(1, settledAim.AimMaxMoved);
+        Assert.Empty(settledAim.EffectKinds);
+
+        Assert.Equal(1, Property("prop.quick_lunge").LungeMinMoved);
+        Assert.Equal("verb.lunge", Property("prop.quick_lunge").Verb);
+
+        var thunderous = Property("prop.thunderous");
+        Assert.Equal(PropertyTable.WeaponMajor, thunderous.Table);
+        Assert.Equal(2, thunderous.Value);
+        Assert.All(properties.Where(p => p.Id != "prop.thunderous"), p => Assert.Equal(1, p.Value));
+
+        var converted = Property("prop.converted_bludgeoning");
+        Assert.Equal(TypeChangeMode.Whole, converted.TypeChange!.Mode);
+        Assert.Equal([DamageType.Bludgeoning], converted.TypeChange.DamageTypes.ToArray());
+        var edge = Property("prop.edge_fire");
+        Assert.Equal(TypeChangeMode.LargestDie, edge.TypeChange!.Mode);
+        Assert.Equal([DamageType.Fire], edge.TypeChange.DamageTypes.ToArray());
+
+        // Every type record names one type, so no M1 record is a per-attack type choice (lead's call 11).
+        Assert.All(properties.Where(p => p.TypeChange is not null), p => Assert.Single(p.TypeChange!.DamageTypes));
+
+        // Lead's call 6: Quickdraw is always on (no charge tag) with no kinds.
+        var quickdraw = Property(PropertyRules.QuickdrawId);
+        Assert.Equal([PropertyTest.Economy], quickdraw.Test.ToArray());
+        Assert.Empty(quickdraw.EffectKinds);
+
+        foreach (var p in properties)
+        {
+            Assert.Equal(StringField.Name, content.Find<StringEntry>(p.Id + ".name")?.Field);
+            Assert.Equal(StringField.Line, content.Find<StringEntry>(p.Id + ".text")?.Field);
+        }
+
+        Assert.Equal("Settled Aim", content.Find<StringEntry>("prop.settled_aim.name")!.Text);
+        Assert.Equal("Converted (bludgeoning)", content.Find<StringEntry>("prop.converted_bludgeoning.name")!.Text);
+        Assert.Equal("Edge (fire)", content.Find<StringEntry>("prop.edge_fire.name")!.Text);
+    }
+
+    [Fact]
+    public void Every_carried_property_has_a_record()
+    {
+        var content = ItemFixtures.Repository();
+
+        Assert.Equal(13, PropertyRules.NotInM1.Length);
+        Assert.Equal(PropertyRules.NotInM1.Order(StringComparer.Ordinal).ToArray(), PropertyRules.NotInM1.ToArray());
+        Assert.All(PropertyRules.NotInM1, id => Assert.NotNull(content.Find<PropertyDefinition>(id)));
+    }
+
+    [Fact]
+    public void FindProperty_reads_the_records()
+    {
+        var rules = RulesContext.Create(ItemFixtures.Repository());
+
+        Assert.Equal(new ReachUp(2, 3), rules.FindProperty("prop.long_haft")!.ReachUp);
+        Assert.Null(rules.FindProperty("prop.none"));
+        Assert.Null(RulesContext.Empty.FindProperty("prop.long_haft"));
+    }
+
+    [Fact]
+    public void The_properties_kind_is_a_content_id_kind_not_read_by_generation()
+    {
+        var kind = new PropertiesKind();
+
+        Assert.Equal("items/properties.json", kind.FileName);
+        Assert.Equal("properties", kind.ArrayName);
+        Assert.True(kind.IdsAreContentIds);
+        Assert.False(kind.ReadByGeneration);
+
+        var names = ContentKinds.All.Select(k => k.FileName).ToArray();
+        int at = Array.IndexOf(names, File);
+        Assert.Equal((ItemsKind.File, VerbsKind.File), (names[at - 1], names[at + 1]));
+    }
+
+    // --- The refusals ---
+
+    [Fact]
+    public void A_property_without_a_test_tag_is_refused() =>
+        Refused("prop.forestroke", "\"test\": [\"charge\"]", "\"test\": []", "test");
+
+    [Fact]
+    public void A_repeated_test_tag_is_refused() =>
+        Refused("prop.forestroke", "\"test\": [\"charge\"]", "\"test\": [\"charge\", \"charge\"]", "test[1]");
+
+    [Fact]
+    public void A_verb_table_record_must_name_a_verb()
+    {
+        Refused("prop.floorer", "\"verb\": \"verb.topple\", ", string.Empty, "verb");
+        Refused("prop.forestroke", "\"table\": \"weaponMinor\", ", "\"table\": \"weaponMinor\", \"verb\": \"verb.push\", ", "verb");
+    }
+
+    [Fact]
+    public void A_verb_naming_no_verb_record_is_refused()
+    {
+        // M1-16e-1 Task 6: the notables. Bonebreaker Mace holds Floorer, so a Floorer naming no verb makes it ineligible
+        // and the items file is refused first; Driving is on no notable.
+        Assert.DoesNotContain(Catalogue.Content.All<ItemDefinition>(), i => i.Properties.Contains("prop.driving", StringComparer.Ordinal));
+        Refused("prop.driving", "\"verb\": \"verb.push\"", "\"verb\": \"verb.none\"", "verb");
+    }
+
+    [Fact]
+    public void A_major_property_is_worth_2()
+    {
+        Refused("prop.thunderous", "\"value\": 2", "\"value\": 1", "value");
+        Refused("prop.forestroke", "\"value\": 1", "\"value\": 2", "value");
+    }
+
+    [Fact]
+    public void An_unknown_effect_kind_is_refused() =>
+        Refused("prop.forestroke", "\"effectKinds\": [\"advantage\"]", "\"effectKinds\": [\"economy\"]", "effectKinds[0]");
+
+    [Fact]
+    public void A_repeated_effect_kind_is_refused() =>
+        Refused("prop.forestroke", "\"effectKinds\": [\"advantage\"]", "\"effectKinds\": [\"advantage\", \"advantage\"]", "effectKinds[1]");
+
+    [Fact]
+    public void An_absent_effectKinds_is_refused() =>
+        Refused("prop.floorer", ", \"effectKinds\": []", string.Empty, "effectKinds");
+
+    [Fact]
+    public void An_id_without_the_prop_prefix_is_refused() =>
+        Refused("prop.forestroke", "\"id\": \"prop.forestroke\"", "\"id\": \"forestroke\"", "id");
+
+    // pin: passes once the kind exists (strict JSON); positive control Every_M1_property_loads.
+    [Theory]
+    [InlineData("toHit")]
+    [InlineData("damage")]
+    [InlineData("ac")]
+    public void A_numeric_bonus_key_is_refused(string key)
+    {
+        var ex = Throws("prop.long_haft", "\"id\": \"prop.long_haft\"", $"\"id\": \"prop.long_haft\", \"{key}\": 1");
+        Assert.StartsWith(At("prop.long_haft"), ex.Field, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("prop.long_haft", "\"effectKinds\": [\"reachUp\"]", "\"effectKinds\": []", "reachUp")]
+    [InlineData("prop.far_flight", "\"rangeUp\": {\"cap\": 20}, ", "", "effectKinds")]
+    [InlineData("prop.quickdraw", "\"effectKinds\": []", "\"effectKinds\": [], \"typeChange\": {\"mode\": \"whole\", \"damageTypes\": [\"fire\"]}", "typeChange")]
+    public void A_descriptor_and_its_effect_kind_go_together(string id, string from, string to, string field) =>
+        Refused(id, from, to, field);
+
+    [Fact]
+    public void A_typeChange_needs_the_type_tag() =>
+        Refused("prop.converted_piercing", "\"test\": [\"type\"]", "\"test\": [\"rider\"]", "typeChange");
+
+    [Theory]
+    [InlineData("\"damageTypes\": [\"piercing\"]", "\"damageTypes\": []", "typeChange.damageTypes")]
+    [InlineData("\"damageTypes\": [\"piercing\"]", "\"damageTypes\": [\"piercing\", \"piercing\"]", "typeChange.damageTypes[1]")]
+    public void A_typeChange_names_distinct_types(string from, string to, string field) =>
+        Refused("prop.converted_piercing", from, to, field);
+
+    [Fact]
+    public void A_two_type_typeChange_loads()
+    {
+        // Rule 12 counts a 2-type record as a per-attack choice, so its failing fixture must load (lead's call 11).
+        var set = Edited("prop.converted_piercing", "\"damageTypes\": [\"piercing\"]", "\"damageTypes\": [\"piercing\", \"fire\"]");
+
+        Assert.Equal([DamageType.Piercing, DamageType.Fire], set.Find<PropertyDefinition>("prop.converted_piercing")!.TypeChange!.DamageTypes.ToArray());
+    }
+
+    [Fact]
+    public void AimMaxMoved_off_Aim_is_refused()
+    {
+        Refused("prop.quick_lunge", "\"lungeMinMoved\": 1", "\"lungeMinMoved\": 1, \"aimMaxMoved\": 1", "aimMaxMoved");
+        Refused("prop.settled_aim", "\"aimMaxMoved\": 1", "\"aimMaxMoved\": 1, \"lungeMinMoved\": 1", "lungeMinMoved");
+        Refused("prop.settled_aim", "\"aimMaxMoved\": 1", "\"aimMaxMoved\": 0", "aimMaxMoved");
+        Refused("prop.quick_lunge", "\"lungeMinMoved\": 1", "\"lungeMinMoved\": 0", "lungeMinMoved");
+    }
+
+    [Theory]
+    [InlineData("prop.long_haft", "\"cap\": 2", "\"cap\": 0", "reachUp.cap")]
+    [InlineData("prop.long_haft", "\"capMinReach2\": 3", "\"capMinReach2\": 0", "reachUp.capMinReach2")]
+    [InlineData("prop.far_flight", "\"rangeUp\": {\"cap\": 20}", "\"rangeUp\": {\"cap\": 0}", "rangeUp.cap")]
+    public void A_descriptor_cap_below_1_is_refused(string id, string from, string to, string field) =>
+        Refused(id, from, to, field);
+
+    [Theory]
+    [InlineData(", \"b3\": {\"range\": 8, \"thrown\": 5}", "", "bands.b3")]
+    [InlineData("\"b2\": {\"range\": 6, \"thrown\": 4}", "\"b2\": {\"range\": 6}", "bands.b2")]
+    [InlineData("\"b2\": {\"range\": 6, \"thrown\": 4}", "\"b2\": {\"range\": 0, \"thrown\": 4}", "bands.b2.range")]
+    public void Bands_need_all_three_with_the_same_keys(string from, string to, string field) =>
+        Refused("prop.far_flight", from, to, field);
+
+    [Fact]
+    public void Bands_without_rangeUp_are_refused() =>
+        Refused("prop.lunging", "\"eligible\": {\"melee\": true}", "\"eligible\": {\"melee\": true}, \"bands\": {\"b1\": {}, \"b2\": {}, \"b3\": {}}", "bands");
+
+    // pin: passes once the kind exists (strict JSON); positive control Every_M1_property_loads.
+    [Theory]
+    [InlineData("\"obvious\": true")]
+    [InlineData("\"tags\": []")]
+    public void Obvious_and_tags_are_refused(string member)
+    {
+        var ex = Throws("prop.forestroke", "\"id\": \"prop.forestroke\"", "\"id\": \"prop.forestroke\", " + member);
+        Assert.StartsWith(At("prop.forestroke"), ex.Field, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(".name")]
+    [InlineData(".text")]
+    public void A_property_without_a_name_or_text_string_is_refused(string suffix)
+    {
+        string key = "prop.floorer" + suffix;
+        var files = ItemFixtures.EditedRepository(
+            ("strings/en.json", t => string.Join('\n', t.Split('\n').Where(l => !l.Contains($"\"key\": \"{key}\"", StringComparison.Ordinal)))));
+
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(files));
+
+        Assert.Equal((File, Member(At("prop.floorer"), "id")), (ex.File, ex.Field));
+        Assert.Contains(key, ex.Message, StringComparison.Ordinal);
+    }
+
+    // --- The canonical bytes ---
+
+    [Fact]
+    public void Every_field_changes_the_canonical_bytes()
+    {
+        var d = Property("prop.far_flight");
+        PropertyDefinition[] changed =
+        [
+            d with { Id = "prop.far_flighu" },
+            d with { Table = PropertyTable.WeaponMajor },
+            d with { Verb = "verb.aim" },
+            d with { Value = 2 },
+            d with { Wave = Wave.M2 },
+            d with { Test = [PropertyTest.Targeting, PropertyTest.Charge] },
+            d with { EffectKinds = [EffectKind.RangeUp, EffectKind.ReachUp] },
+            d with { Eligible = null },
+            d with { Eligible = d.Eligible! with { FamilyTags = ["launcher"] } },
+            d with { Eligible = d.Eligible! with { Melee = true } },
+            d with { Eligible = d.Eligible! with { NotVerb = "verb.parry" } },
+            d with { ReachUp = new ReachUp(2, 3) },
+            d with { RangeUp = null },
+            d with { RangeUp = new RangeUp(19) },
+            d with { TypeChange = new TypeChange(TypeChangeMode.Whole, [DamageType.Fire]) },
+            d with { AimMaxMoved = 1 },
+            d with { LungeMinMoved = 1 },
+            d with { Bands = null },
+            d with { Bands = d.Bands! with { B1 = new PropertyBand(5, 3) } },
+            d with { Bands = d.Bands! with { B2 = new PropertyBand(6, null) } },
+            d with { Bands = d.Bands! with { B3 = new PropertyBand(8, 6) } },
+        ];
+
+        byte[] bytes = CanonicalWriter.Serialize(d);
+        Assert.All(changed, c => Assert.NotEqual(bytes, CanonicalWriter.Serialize(c)));
+
+        var typed = Property("prop.edge_fire");
+        Assert.NotEqual(
+            CanonicalWriter.Serialize(typed),
+            CanonicalWriter.Serialize(typed with { TypeChange = typed.TypeChange! with { Mode = TypeChangeMode.Whole } }));
+        Assert.NotEqual(
+            CanonicalWriter.Serialize(typed),
+            CanonicalWriter.Serialize(typed with { TypeChange = typed.TypeChange! with { DamageTypes = [DamageType.Cold] } }));
+        var reach = Property("prop.long_haft");
+        Assert.NotEqual(CanonicalWriter.Serialize(reach), CanonicalWriter.Serialize(reach with { ReachUp = new ReachUp(3, 3) }));
+        Assert.NotEqual(CanonicalWriter.Serialize(reach), CanonicalWriter.Serialize(reach with { ReachUp = new ReachUp(2, 4) }));
+
+        // The file is not a rules field.
+        Assert.Equal(bytes, CanonicalWriter.Serialize(d with { File = "elsewhere.json" }));
+    }
+
+    [Fact]
+    public void Bands_At_reads_bands_0_to_2()
+    {
+        var bands = Property("prop.far_flight").Bands!;
+
+        Assert.Equal(bands.B1, bands.At(0));
+        Assert.Equal(bands.B2, bands.At(1));
+        Assert.Equal(bands.B3, bands.At(2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bands.At(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bands.At(3));
+    }
+
+    // --- The budgets ---
+
+    [Fact]
+    public void Budget_is_0_1_2_3_4_by_rarity()
+    {
+        Assert.Equal(0, PropertyRules.Budget(Rarity.Mundane));
+        Assert.Equal(1, PropertyRules.Budget(Rarity.Common));
+        Assert.Equal(2, PropertyRules.Budget(Rarity.Uncommon));
+        Assert.Equal(3, PropertyRules.Budget(Rarity.Rare));
+        Assert.Equal(4, PropertyRules.Budget(Rarity.VeryRare));
+    }
+
+    // --- Helpers ---
+
+    private static PropertyDefinition Property(string id) => ItemFixtures.Repository().Find<PropertyDefinition>(id)!;
+
+    // The path of record id in the repository file, which is ordinal by id.
+    private static string At(string id) => $"$.properties[{Array.IndexOf(Ids, id)}]";
+
+    private static string Member(string path, string name) => path + "." + name;
+
+    // The repository with the line of record id edited from -> to; asserts the line holds from.
+    private static ImmutableArray<ContentFile> EditedFiles(string id, string from, string to) =>
+        ItemFixtures.EditedRepository((File, t => string.Join('\n', t.Split('\n').Select(l =>
+        {
+            if (!l.Contains($"\"id\": \"{id}\"", StringComparison.Ordinal))
+            {
+                return l;
+            }
+
+            Assert.Contains(from, l, StringComparison.Ordinal);
+            return l.Replace(from, to, StringComparison.Ordinal);
+        }))));
+
+    private static ContentSet Edited(string id, string from, string to) => ContentLoader.Load(EditedFiles(id, from, to));
+
+    private static ContentLoadException Throws(string id, string from, string to)
+    {
+        var files = EditedFiles(id, from, to);
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(files));
+        Assert.Equal(File, ex.File);
+        return ex;
+    }
+
+    private static void Refused(string id, string from, string to, string field)
+    {
+        var ex = Throws(id, from, to);
+        Assert.Equal(Member(At(id), field), ex.Field);
+    }
+}

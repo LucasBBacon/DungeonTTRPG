@@ -1939,6 +1939,12 @@ Rider-free, M1 conditions only.
 
 "Vowkeeper" replaces "Oathkeeper", a protected name.
 
+**Shipped as item records with no channel in M1-16e-1 (owner answer 19);
+M1-33 places them.** These are the 12 rows above other than the Rowan
+Staff (the staff is M2) and the Headsman's Greataxe (M3, with Reaping). A
+notable names its `base` and takes the base's `weapon{}` (M1-16e-1 lead's
+call 14).
+
 ## 19. Licensing
 
 **(lead's call; change W-14)**

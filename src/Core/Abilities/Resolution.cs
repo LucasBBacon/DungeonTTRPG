@@ -1249,14 +1249,15 @@ internal static class Resolution
     // M1-16c-2 lead's call 8 (W 7.6 :975-992; owner answers 2 and 5): the attack facts of one weapon attack, written once,
     // after the last Replan (Struck's miss branch, before Graze; the top of LandWeapon), and only by the unit holding
     // the turn (so never by the opener, nor by a reaction). AttacksDeclared + 1; the target joins LungeUsed when the user
-    // has moved at least WeaponAttack.LungeMinMoved squares; and the off-hand trigger LightAttackAction becomes this
-    // action's ordinal when the attack is the primary one of an Attack action, made with the main-hand light weapon,
-    // melee, reach or thrown (untrained and Strained attacks count; a monster profile, an improvised or unarmed attack,
-    // an action-cost weapon attack and a skill contest do not). The Primary test guards 16d's roles: no M1 Cleave
+    // has moved at least WeaponAttack.LungeMinMovedFor(rules, plan.Source.Item, plan.Verb) squares (M1-16e-1 lead's call
+    // 20: Quick Lunge's 1 only while the plan's verb is verb.lunge, so a plain rapier and an untrained Courtier's Rapier
+    // keep 2); and the off-hand trigger LightAttackAction becomes this action's ordinal when the attack is the primary
+    // one of an Attack action, made with the main-hand light weapon, melee, reach or thrown (untrained and Strained
+    // attacks count; a monster profile, an improvised or unarmed attack, an action-cost weapon attack and a skill contest
+    // do not). The Primary test guards 16d's roles: no M1 Cleave
     // follow-up reaches it with the trigger unset.
     private static GameState RecordAttackFacts(RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan)
     {
-        _ = rules;
         if (s.Combat is not { } c || !c.HoldsTurn(use.User))
         {
             return s;
@@ -1274,7 +1275,7 @@ internal static class Resolution
             budget = budget with { LightAttackAction = budget.ActionsUsed };
         }
 
-        var combat = user.Budget.SquaresMoved >= WeaponAttack.LungeMinMoved
+        var combat = user.Budget.SquaresMoved >= WeaponAttack.LungeMinMovedFor(rules, plan.Source.Item, plan.Verb)
             ? c with { LungeUsed = GameState.SortedInsert(c.LungeUsed, target) }
             : c;
         return s with { Units = s.Units.SetItem(s.Units.IndexOf(user), user with { Budget = budget }), Combat = combat };

@@ -247,6 +247,23 @@ internal static class WeaponFixtures
             pools: AbilityFixtures.PoolTable,
             items: [.. ItemFixtures.All, Wand]);
 
+    /// <summary>A common spear notable holding Long Haft (<see cref="LongHaftSpearRules"/>), which no M1 record is.</summary>
+    public const string LongHaftSpear = "item.weapon.test_long_spear";
+
+    /// <summary>
+    /// As <see cref="Rules"/>, with <see cref="LongHaftSpear"/> (M1-16e-1 Task 7): a <c>minReach</c> 1 weapon whose
+    /// Long Haft raises its reach to 2.
+    /// </summary>
+    public static RulesContext LongHaftSpearRules(params string[] extraEffects) =>
+        RulesContext.Create(
+            ItemFixtures.RepositoryWith(
+            [
+                .. PropertyFixtures.Notable(LongHaftSpear, "item.weapon.spear", "common", "prop.long_haft"),
+                EffectsEdit(extraEffects),
+            ]),
+            pools: AbilityFixtures.PoolTable,
+            items: [.. ItemFixtures.All, Wand]);
+
     /// <summary>
     /// A party unit with stats from <see cref="ContestKit.Block"/> (Strength <paramref name="str"/>, Dexterity
     /// <paramref name="dex"/>, the rest 0), full HP, holding <c>act.attack</c> and every other <c>act.*</c> record.

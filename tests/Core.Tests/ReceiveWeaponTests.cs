@@ -22,6 +22,7 @@ public class ReceiveWeaponTests
     private const string Pike = "item.weapon.pike";
     private const string Longsword = "item.weapon.longsword";
     private const string Dagger = "item.weapon.dagger";
+    private const string DoorwardensPike = "item.weapon.doorwardens_pike";
 
     private static readonly GridMap Open = GridMap.Parse(".......", ".......", ".......");
 
@@ -79,6 +80,20 @@ public class ReceiveWeaponTests
 
         // The control: at 2 the haftless pike still Receives with its reach.
         Assert.Equal((Attack, AttackMode.Melee), Pick(rules, s, 2));
+    }
+
+    [Fact]
+    public void A_Long_Haft_pike_receives_at_3()
+    {
+        // M1-16e-1 Task 7 (lead's call 17): Doorwarden's Pike reaches 3 through Weapons.Reach(rules, item), so it Receives
+        // there with its own ability and its reach; the haft still answers at 1.
+        var s = Armed(R, DoorwardensPike);
+        Assert.Equal((Attack, AttackMode.Melee), Pick(R, s, 3));
+        Assert.Equal(AttackKind.Reach, SourceOf(R, s, 3).Kind);
+        Assert.Equal(AttackKind.Reach, SourceOf(R, s, 2).Kind);
+        var haft = SourceOf(R, s, 1);
+        Assert.Equal((AttackKind.Improvised, true), (haft.Kind, haft.Haft));
+        Assert.Null(Pick(R, s, 4));
     }
 
     [Fact]

@@ -134,10 +134,11 @@ internal static class Threat
     /// Whether <paramref name="square"/> is in <paramref name="holder"/>'s threatened zone (W 8; M1-16d-1 lead's call 5): at
     /// Chebyshev distance <c>d</c> of 1 up to <see cref="Items.WeaponsTuning.ReachMax"/> from the holder, seen from the
     /// holder's square (<see cref="Sight.CanSee"/>, symmetric), and struck by the holder's opportunity weapon at
-    /// <c>d</c> (<see cref="WeaponAttack.OpportunityWeapon"/>): reach weapons threaten 2, the haft, an improvised blow and
-    /// the unarmed strike threaten 1, so an itemless unit still threatens 1 (owner answer 9). With reach 2 a square can be
-    /// in range but unseen, past a wall corner (the M1-14b "Reach 2+" carry); at distance 1 a square next to an in-zone
-    /// square is always seen, as a sealed diagonal has both orthogonals walled.
+    /// <c>d</c> (<see cref="WeaponAttack.OpportunityWeapon"/>): reach weapons threaten their reach (2, or 3 with Long
+    /// Haft), the haft, an improvised blow and the unarmed strike threaten 1, so an itemless unit still threatens 1 (owner
+    /// answer 9). With reach 2 or more a square can be in range but unseen, past a wall corner (the M1-14b "Reach 2+"
+    /// carry); at distance 1 a square next to an in-zone square is always seen, as a sealed diagonal has both orthogonals
+    /// walled.
     /// </summary>
     internal static bool InZone(RulesContext rules, GameState s, Unit holder, GridPos square)
     {

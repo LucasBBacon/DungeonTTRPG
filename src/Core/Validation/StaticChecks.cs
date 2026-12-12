@@ -35,6 +35,8 @@ public static class StaticChecks
             new StrainedNamedCheck(),
             new ImprovisedCheck(),
             new FocusShapeCheck(),
+            new PropertyCopyCheck(),
+            new QuickdrawTypeCheck(),
             new AltTypeCapCheck(),
             new StrictDominanceCheck(),
             new GroupTagFamiliesCheck(),

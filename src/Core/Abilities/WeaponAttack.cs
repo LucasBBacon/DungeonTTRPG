@@ -88,15 +88,62 @@ internal readonly record struct DerivedDie(WeaponDice Die, bool Exploit);
 internal static class WeaponAttack
 {
     /// <summary>
-    /// The most own-turn squares a unit may have moved for Aim (W 7.6 :983-986): none. The seam 16e's Settled Aim widens.
+    /// The most own-turn squares a unit may have moved for Aim (W 7.6 :983-986): none. The default; Settled Aim widens it
+    /// per item (<see cref="AimMaxMovedFor"/>).
     /// </summary>
     internal const int AimMaxMoved = 0;
 
     /// <summary>
-    /// The fewest own-turn squares a unit must have moved for Lunge (W 7.6 :987-992): 2. The seam 16e's Quick Lunge
-    /// narrows; <c>Resolution.RecordAttackFacts</c> reads it for <see cref="CombatState.LungeUsed"/>.
+    /// The fewest own-turn squares a unit must have moved for Lunge (W 7.6 :987-992): 2. The default; Quick Lunge narrows
+    /// it per item (<see cref="LungeMinMovedFor"/>), which <c>Resolution.RecordAttackFacts</c> reads for
+    /// <see cref="CombatState.LungeUsed"/>.
     /// </summary>
     internal const int LungeMinMoved = 2;
+
+    /// <summary>
+    /// The most own-turn squares the wielder of <paramref name="item"/> may have moved for Aim (M1-16e-1 lead's call 20;
+    /// W 18.4 Settled Aim, W 7.6 :983-986): the largest <see cref="PropertyDefinition.AimMaxMoved"/> among the item's
+    /// property records, never below <see cref="AimMaxMoved"/>. A signature is off when its verb is off (W 18.4
+    /// :1872-1873), so the item's records count only when <paramref name="verb"/>, the attack's verb when it is on, is
+    /// <c>verb.aim</c>; otherwise, and for no item, the default. Pure; draws nothing.
+    /// </summary>
+    internal static int AimMaxMovedFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int most = AimMaxMoved;
+        if (item is not null && IsVerb(verb, VerbIds.Aim))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                most = property.AimMaxMoved is { } m ? Math.Max(most, m) : most;
+            }
+        }
+
+        return most;
+    }
+
+    /// <summary>
+    /// The fewest own-turn squares the wielder of <paramref name="item"/> must have moved for Lunge (M1-16e-1 lead's call
+    /// 20; W 18.4 Quick Lunge, W 7.6 :987-992): the smallest <see cref="PropertyDefinition.LungeMinMoved"/> among the
+    /// item's property records, never above <see cref="LungeMinMoved"/>. The item's records count only when
+    /// <paramref name="verb"/>, the attack's verb when it is on, is <c>verb.lunge</c> (W 18.4 :1872-1873); otherwise, and
+    /// for no item, the default. Pure; draws nothing.
+    /// </summary>
+    internal static int LungeMinMovedFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int fewest = LungeMinMoved;
+        if (item is not null && IsVerb(verb, VerbIds.Lunge))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                fewest = property.LungeMinMoved is { } m ? Math.Min(fewest, m) : fewest;
+            }
+        }
+
+        return fewest;
+    }
+
+    private static bool IsVerb(VerbDefinition? verb, string id) =>
+        verb is not null && string.Equals(verb.Id, id, StringComparison.Ordinal);
 
     /// <summary>
     /// The target-free checks (plan call 4; AB 14.3 step 2, cost-like, so before the target shape). First the off-hand
@@ -492,9 +539,10 @@ internal static class WeaponAttack
     /// off hand) in <see cref="AttackMode.Melee"/>, when its source (Loading not checked) is of kind
     /// <see cref="AttackKind.Melee"/> or <see cref="AttackKind.Reach"/>, or the haft (<see cref="AttackKind.Improvised"/>
     /// with <see cref="AttackSource.Haft"/>); never an improvised blow, a throw, a launcher shot or the unarmed strike.
-    /// So a pike Receives at 2 with its reach, at 1 with its haft, and a haftless pike not at 1. A Receive weapon at a
-    /// distance implies an opportunity weapon there (<see cref="OpportunityWeapon"/>), so the square is in the zone when
-    /// seen. Draws nothing. Throws <see cref="ArgumentException"/> for a holder not in the state.
+    /// So a pike Receives at 2 with its reach (2 and 3 with Long Haft, through <c>Weapons.Reach(rules, item)</c>), at 1
+    /// with its haft, and a haftless pike not at 1. A Receive weapon at a distance implies an opportunity weapon there
+    /// (<see cref="OpportunityWeapon"/>), so the square is in the zone when seen. Draws nothing. Throws
+    /// <see cref="ArgumentException"/> for a holder not in the state.
     /// </summary>
     internal static ReactionWeapon? ReceiveWeapon(RulesContext rules, GameState s, UnitId holder, int distance)
     {
@@ -542,33 +590,35 @@ internal static class WeaponAttack
             ? ability
             : null;
 
-    // The melee input with the weapon in `hand`: a launcher's shot, the weapon at its reach, or inside a minReach the
-    // haft strike (null: TooClose). The die is the hand's (Weapons.DamageDice: versatile only in the main hand).
+    // The melee input with the weapon in `hand`: a launcher's shot to its range (Far-flight by the user's band,
+    // Weapons.LauncherRange), the weapon at its reach, or inside a minReach the haft strike (null: TooClose). The die is
+    // the hand's (Weapons.DamageDice: versatile only in the main hand); the type is the weapon's (Converted,
+    // Weapons.DamageTypeOf), the haft strike's bludgeoning.
     private static AttackSource? Melee(RulesContext rules, GameState s, UnitId user, int distance, Hand hand)
     {
         var item = Weapons.Held(rules, s, user, hand)!;
-        var block = item.Weapon!;
+        var type = Weapons.DamageTypeOf(rules, item);
         var die = Weapons.DamageDice(rules, s, user, hand)!.Value[0];
         int instance = InstanceIn(s, user, hand);
-        if (block.Range is { } range)
+        if (Weapons.LauncherRange(rules, item, s.FindUnit(user)!.Stats.Level) is { } range)
         {
             return new AttackSource(
-                AttackKind.Launcher, AttackMode.Melee, item, instance, die, block.DamageType, 1, range, false, false, Hand: hand);
+                AttackKind.Launcher, AttackMode.Melee, item, instance, die, type, 1, range, false, false, Hand: hand);
         }
 
-        var (min, max) = Weapons.Reach(item)!.Value;
+        var (min, max) = Weapons.Reach(rules, item)!.Value;
         if (distance < min)
         {
             return Weapons.Improvised(rules, item).HaftStrike ? Improvised(rules, s, user, AttackMode.Melee, hand) : null;
         }
 
         var kind = distance >= 2 && max >= 2 ? AttackKind.Reach : AttackKind.Melee;
-        return new AttackSource(kind, AttackMode.Melee, item, instance, die, block.DamageType, min, max, false, false, Hand: hand);
+        return new AttackSource(kind, AttackMode.Melee, item, instance, die, type, min, max, false, false, Hand: hand);
     }
 
-    // A monster profile's attack (plan calls 1 and 25): one die from the row, the item's or the natural attack's type and
-    // reach, and no instance; inside an item's minReach the haft strike, or null (TooClose) with no haftStrike (M1-16d-1);
-    // always the main hand (Ready refuses a monster's off-hand attack).
+    // A monster profile's attack (plan calls 1 and 25): one die from the row, the item's (Weapons.DamageTypeOf) or the
+    // natural attack's type and reach, and no instance; inside an item's minReach the haft strike, or null (TooClose) with
+    // no haftStrike (M1-16d-1); always the main hand (Ready refuses a monster's off-hand attack).
     private static AttackSource? Profiled(RulesContext rules, GameState s, UnitId user, MonsterAttackProfile profile, int distance)
     {
         var unit = s.FindUnit(user)!;
@@ -584,14 +634,15 @@ internal static class WeaponAttack
 
         var item = profile.Item!;
         var block = item.Weapon!;
+        var type = Weapons.DamageTypeOf(rules, item);
         var die = new WeaponDice(1, MonsterWeapons.Die(rules.Weapons, block, level, minion, profile.OffHandEmpty));
-        if (block.Range is { } range)
+        if (Weapons.LauncherRange(rules, item, level) is { } range)
         {
             return new AttackSource(
-                AttackKind.Launcher, AttackMode.Melee, item, null, die, block.DamageType, 1, range, false, false, profile, Hand.Main);
+                AttackKind.Launcher, AttackMode.Melee, item, null, die, type, 1, range, false, false, profile, Hand.Main);
         }
 
-        var (min, max) = Weapons.Reach(item)!.Value;
+        var (min, max) = Weapons.Reach(rules, item)!.Value;
         if (distance < min)
         {
             // Inside a minReach, the haft strike a hero's weapon gets (M1-16d-1 owner answer 15; lead's call 6): the
@@ -610,17 +661,19 @@ internal static class WeaponAttack
         }
 
         var kind = distance >= 2 ? AttackKind.Reach : AttackKind.Melee;
-        return new AttackSource(kind, AttackMode.Melee, item, null, die, block.DamageType, min, max, false, false, profile, Hand.Main);
+        return new AttackSource(kind, AttackMode.Melee, item, null, die, type, min, max, false, false, profile, Hand.Main);
     }
 
-    // The throw input with the weapon in `hand`: Ready has checked the thrown range.
+    // The throw input with the weapon in `hand`: Ready has checked the thrown range. Far-flight raises it by the user's
+    // band (Weapons.ThrownRange); the type is the weapon's (Weapons.DamageTypeOf).
     private static AttackSource Thrown(RulesContext rules, GameState s, UnitId user, Hand hand)
     {
         var item = Weapons.Held(rules, s, user, hand)!;
-        var block = item.Weapon!;
+        var type = Weapons.DamageTypeOf(rules, item);
+        int range = Weapons.ThrownRange(rules, item, s.FindUnit(user)!.Stats.Level)!.Value;
         return new AttackSource(
-            AttackKind.Throw, AttackMode.Throw, item, InstanceIn(s, user, hand), Weapons.ThrownDice(item)!.Value[0], block.DamageType,
-            1, block.ThrownRange!.Value, false, false, Hand: hand);
+            AttackKind.Throw, AttackMode.Throw, item, InstanceIn(s, user, hand), Weapons.ThrownDice(item)!.Value[0], type,
+            1, range, false, false, Hand: hand);
     }
 
     // An improvised blow (W 13) with the weapon in `hand`: the family's die, bludgeoning, distance 1; the haft iff the
@@ -992,39 +1045,42 @@ internal static class WeaponAttack
             && HostileAdjacent(rules, paid, user);
         var verb = VerbOf(rules, paid, user, found, trained, strained, reaction: IsReaction(role));
         return new Frame(
-            found, trained, strained, rangedInMelee, verb, AimOf(paid, user, verb), LungeOf(paid, user, target, verb, self.Pos, them.Pos));
+            found, trained, strained, rangedInMelee, verb, AimOf(rules, paid, user, verb, item),
+            LungeOf(rules, paid, user, target, verb, item, self.Pos, them.Pos));
     }
 
     // M1-16c-2 Task 9 (W 6.3, W 7.1 :666-668, W 7.6 :983-986; owner answer 5; lead's call 14): Aim is on when the verb is
     // verb.aim, read on the wielder's own turn when ownTurnOnly (the opener counts, Turns.OwnTurn), and the attack is the
     // first one declared this turn (TurnBudget.AttacksDeclared 0; a shove is no attack, lead's call 8) before the wielder
-    // has moved more than AimMaxMoved squares.
-    private static bool AimOf(GameState paid, UnitId user, VerbDefinition? verb)
+    // has moved more than AimMaxMovedFor the attack's item squares (M1-16e-1 lead's call 20: Settled Aim).
+    private static bool AimOf(RulesContext rules, GameState paid, UnitId user, VerbDefinition? verb, ItemDefinition? item)
     {
-        if (verb is null || !string.Equals(verb.Id, VerbIds.Aim, StringComparison.Ordinal)
+        if (verb is null || !IsVerb(verb, VerbIds.Aim)
             || (verb.OwnTurnOnly && !Turns.OwnTurn(paid, user)))
         {
             return false;
         }
 
         var budget = paid.FindUnit(user)!.Budget;
-        return budget.AttacksDeclared == 0 && budget.SquaresMoved <= AimMaxMoved;
+        return budget.AttacksDeclared == 0 && budget.SquaresMoved <= AimMaxMovedFor(rules, item, verb);
     }
 
     // M1-16c-2 Task 9 (W 7.1 :666-668, W 7.2 rule 3, W 7.6 :987-992; owner answer 5; lead's call 14): Lunge is on when the
     // verb is verb.lunge, read on the wielder's own turn when ownTurnOnly, while the wielder holds the turn (so never as
-    // the opener), after it has moved at least LungeMinMoved squares, on a target at distance 1 that is in neither
-    // CombatState.TurnStartAdjacent nor CombatState.LungeUsed.
-    private static bool LungeOf(GameState paid, UnitId user, UnitId target, VerbDefinition? verb, GridPos at, GridPos targetAt)
+    // the opener), after it has moved at least LungeMinMovedFor the attack's item squares (M1-16e-1 lead's call 20: Quick
+    // Lunge), on a target at distance 1 that is in neither CombatState.TurnStartAdjacent nor CombatState.LungeUsed.
+    private static bool LungeOf(
+        RulesContext rules, GameState paid, UnitId user, UnitId target, VerbDefinition? verb, ItemDefinition? item, GridPos at,
+        GridPos targetAt)
     {
-        if (verb is null || !string.Equals(verb.Id, VerbIds.Lunge, StringComparison.Ordinal)
+        if (verb is null || !IsVerb(verb, VerbIds.Lunge)
             || (verb.OwnTurnOnly && !Turns.OwnTurn(paid, user))
             || paid.Combat is not { } c || !c.HoldsTurn(user))
         {
             return false;
         }
 
-        return paid.FindUnit(user)!.Budget.SquaresMoved >= LungeMinMoved
+        return paid.FindUnit(user)!.Budget.SquaresMoved >= LungeMinMovedFor(rules, item, verb)
             && GridPos.Distance(at, targetAt) == 1
             && !c.TurnStartAdjacent.Contains(target)
             && !c.LungeUsed.Contains(target);

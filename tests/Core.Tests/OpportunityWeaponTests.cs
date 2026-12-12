@@ -30,6 +30,7 @@ public class OpportunityWeaponTests
     private const string Longbow = "item.weapon.longbow";
     private const string Sling = "item.weapon.sling";
     private const string Dagger = "item.weapon.dagger";
+    private const string DoorwardensPike = "item.weapon.doorwardens_pike";
 
     private static readonly GridMap Open = GridMap.Parse(".......", ".......", ".......");
 
@@ -90,6 +91,26 @@ public class OpportunityWeaponTests
         Assert.True(haft.Haft);
 
         Assert.Null(Pick(R, s, 3));
+    }
+
+    [Fact]
+    public void A_Long_Haft_pike_OAs_at_3()
+    {
+        // M1-16e-1 Task 7 (lead's call 17): Doorwarden's Pike reaches 3 through Weapons.Reach(rules, item). Strength 1, so
+        // the heavy pike is not Strained. The reach at 3 is the positive control; null at 4 passes at HEAD.
+        var s = Arm(R, Alone(Hero(1, 0, 0, str: 1)), H, DoorwardensPike);
+        Assert.Equal((Attack, AttackMode.Melee), Pick(R, s, 3));
+        Assert.Equal(AttackKind.Reach, SourceOf(R, s, 3).Kind);
+        Assert.Equal((2, 3), (SourceOf(R, s, 3).MinRange, SourceOf(R, s, 3).MaxRange));
+
+        Assert.Equal((Attack, AttackMode.Melee), Pick(R, s, 2));
+        Assert.Equal(AttackKind.Reach, SourceOf(R, s, 2).Kind);
+
+        Assert.Equal((Attack, AttackMode.Melee), Pick(R, s, 1));
+        var haft = SourceOf(R, s, 1);
+        Assert.Equal((AttackKind.Improvised, true), (haft.Kind, haft.Haft));
+
+        Assert.Null(Pick(R, s, 4));
     }
 
     [Fact]
@@ -559,7 +580,13 @@ public class OpportunityWeaponTests
         {
             const string Lunge = "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.lunge\"";
             Assert.Contains(Lunge, t, StringComparison.Ordinal);
-            return t.Replace(Lunge, "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.aim\"", StringComparison.Ordinal);
+
+            // M1-16e-1 Task 6: a notable takes this base's block, and the edit would make its property ineligible:
+            // Courtier's Rapier holds Quick Lunge, Lunge's signature, so it trades it for Converted (piercing).
+            const string QuickLunge = "\"prop.quick_lunge\"";
+            Assert.Contains(QuickLunge, t, StringComparison.Ordinal);
+            return t.Replace(Lunge, "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.aim\"", StringComparison.Ordinal)
+                .Replace(QuickLunge, "\"prop.converted_piercing\"", StringComparison.Ordinal);
         })),
         pools: AbilityFixtures.PoolTable,
         abilities: [AbilityFixtures.Opportunity()],

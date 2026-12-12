@@ -24,6 +24,7 @@ public class LungeTests
     private static readonly UnitId G = new(3);
 
     private const string Rapier = "item.weapon.rapier";
+    private const string CourtiersRapier = "item.weapon.courtiers_rapier";
     private const string Shove = "act.shove";
 
     private static readonly RulesContext R = Rules();
@@ -33,15 +34,15 @@ public class LungeTests
         "..........",
         "..........");
 
-    // The hero (at `hero` when given) with a rapier, the foe (or `foe`) and `others` exposed. In a fight in `order` (the
+    // The hero (at `hero` when given) with `weapon` (a rapier by default), the foe (or `foe`) and `others` exposed. In a fight in `order` (the
     // id order by default) unless calm.
     private static GameState Scene(
         RulesContext rules, ulong seed = 7, GridPos? hero = null, Unit? foe = null, bool calm = false, UnitId[]? order = null,
-        params Unit[] others)
+        string weapon = Rapier, params Unit[] others)
     {
         var at = hero ?? new GridPos(0, 1);
         var s = GameState.Create(Open, [Hero(1, at.X, at.Y, dex: 3), foe ?? ToughFoe(2, 3, 1), .. others], seed);
-        s = Arm(rules, s, H, Rapier);
+        s = Arm(rules, s, H, weapon);
         foreach (var u in s.Units.Where(u => u.Id != H))
         {
             s = Give(s, u.Id, AbilityFixtures.Exposed);
@@ -116,6 +117,61 @@ public class LungeTests
         var r = Ok(R, s, Command(H, F));
         Assert.Equal(RollMode.Normal, ModeOf(r));
         AssertNoLunge(r);
+    }
+
+    // M1-16e-1 Task 10 (lead's call 20; W 18.4 Quick Lunge): Courtier's Rapier lunges after 1 square. The rapier has
+    // Strength class none, so the hero is not Strained.
+    [Fact]
+    public void Quick_Lunge_lunges_after_1_square()
+    {
+        var s = Moved(R, Scene(R, foe: ToughFoe(2, 2, 1), weapon: CourtiersRapier), Direction.E);
+        Assert.Equal(1, s.FindUnit(H)!.Budget.SquaresMoved);
+        var plan = PlanOf(R, s, F);
+        Assert.False(plan.Strained);
+        Assert.True(plan.Lunge);
+        Assert.Equal(RollMode.Advantage, plan.Setup.Mode);
+        Assert.Equal(VerbIds.Lunge, AbilityUse.Preview(R, s, H, Attack, new UnitsTarget([F])).Targets[0].Attack!.Verbs[0].Verb);
+
+        var r = Ok(R, s, Command(H, F));
+        Assert.Equal(RollMode.Advantage, ModeOf(r));
+        AssertLunged(r, F);
+        Assert.Equal([F], r.State.Combat!.LungeUsed.ToArray());
+    }
+
+    // Pin: passes at HEAD; its positive control is Quick_Lunge_lunges_after_1_square. The hero at (1,1) beside the foe
+    // at (2,1) at its turn start steps 1 north, still beside it.
+    [Fact]
+    public void Quick_Lunge_still_needs_a_new_foe()
+    {
+        var s = Scene(R, hero: new GridPos(1, 1), foe: ToughFoe(2, 2, 1), order: [F, H], weapon: CourtiersRapier);
+        s = Ok(R, s, new EndTurnCommand(F)).State;
+        Assert.Equal([F], s.Combat!.TurnStartAdjacent.ToArray());
+
+        s = Moved(R, s, Direction.N);
+        Assert.Equal(1, s.FindUnit(H)!.Budget.SquaresMoved);
+        var plan = PlanOf(R, s, F);
+        Assert.False(plan.Strained);
+        Assert.False(plan.Lunge);
+        var r = Ok(R, s, Command(H, F));
+        Assert.Equal(RollMode.Normal, ModeOf(r));
+        AssertNoLunge(r);
+    }
+
+    // Lead's call 20 (W 18.4 :1872-1873): a signature is off when its verb is off. Untrained, Courtier's Rapier keeps
+    // Lunge's 2 squares, so after 1 square nothing lunges and the target is not marked.
+    [Fact]
+    public void An_untrained_Courtiers_Rapier_does_not_lunge_after_1_square()
+    {
+        var rules = R.WithUntrainedUnits([H]);
+        var s = Moved(rules, Scene(rules, foe: ToughFoe(2, 2, 1), weapon: CourtiersRapier), Direction.E);
+        Assert.Equal(1, s.FindUnit(H)!.Budget.SquaresMoved);
+        var plan = PlanOf(rules, s, F);
+        Assert.Null(plan.Verb);
+        Assert.False(plan.Lunge);
+        var r = Ok(rules, s, Command(H, F));
+        Assert.Equal(RollMode.Normal, ModeOf(r));
+        AssertNoLunge(r);
+        Assert.Empty(r.State.Combat!.LungeUsed);
     }
 
     [Fact]

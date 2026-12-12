@@ -50,6 +50,9 @@ public class WeaponPreviewTests
     /// present (M1-16c-2 Task 15), rare too, so the mace seeds (one Resisted, one Applied) and the handaxe seeds (one
     /// Applied, one Missed) keep each outcome among the cases. No melee handaxe seed under 100 fires a Missed Cleave, so
     /// that row's seed is 299: its fixed seed equals the handaxe's Improvised seed 99, which is no row, so it stays distinct.
+    /// Settled Aim (Fowler's Longbow) and Quick Lunge (Courtier's Rapier) after 1 square moved are not among the notables'
+    /// first seeds either (M1-16e-1 Task 10), so one seed each, an in-fight case, trained and unstrained, moved 1, that
+    /// aims or lunges, keeps both signatures among the cases. They come after every existing row.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -65,6 +68,8 @@ public class WeaponPreviewTests
         ("item.weapon.mace", AttackMode.Melee, 83),
         ("item.weapon.handaxe", AttackMode.Melee, 40),
         ("item.weapon.handaxe", AttackMode.Melee, 299),
+        ("item.weapon.courtiers_rapier", AttackMode.Melee, 13),
+        ("item.weapon.fowlers_longbow", AttackMode.Melee, 20),
     ];
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
@@ -80,15 +85,25 @@ public class WeaponPreviewTests
     /// <summary>The profile item group: <see cref="WeaponFixtures.MonsterShot"/> with a light crossbow (Task 18).</summary>
     private const string ProfileShot = "profile.light_crossbow";
 
-    /// <summary>The 15 shipped <c>item.weapon.*</c> records, ordinal.</summary>
-    private static readonly string[] Shipped =
+    /// <summary>The 15 shipped mundane <c>item.weapon.*</c> records, ordinal.</summary>
+    private static readonly string[] Mundane =
     [
         "item.weapon.dagger", "item.weapon.flail", "item.weapon.greataxe", "item.weapon.greatclub", "item.weapon.greatsword",
         "item.weapon.handaxe", "item.weapon.light_crossbow", "item.weapon.longbow", "item.weapon.longsword", "item.weapon.mace",
         "item.weapon.pike", "item.weapon.rapier", "item.weapon.sling", "item.weapon.spear", "item.weapon.warhammer",
     ];
 
-    private static readonly string[] Items = [.. Shipped, None, ProfileShot, NaturalBite.Id];
+    /// <summary>The 12 shipped notables (M1-16e-1 Task 6), ordinal.</summary>
+    private static readonly string[] Notables =
+    [
+        "item.weapon.bonebreaker_mace", "item.weapon.corridor_crossbow", "item.weapon.courtiers_rapier",
+        "item.weapon.doorwardens_pike", "item.weapon.foragers_spear", "item.weapon.fowlers_longbow", "item.weapon.gatebreaker",
+        "item.weapon.magpies_knife", "item.weapon.skullsplitter", "item.weapon.thudding_greatclub", "item.weapon.vowkeeper",
+        "item.weapon.wolfcleaver",
+    ];
+
+    // The notables come after the existing entries, so every existing case keeps its seed (fixedSeed reads the index).
+    private static readonly string[] Items = [.. Mundane, None, ProfileShot, NaturalBite.Id, .. Notables];
 
     private static readonly int[] Levels = [0, 1, 4, 5, 8, 9, 12];
 
@@ -386,7 +401,10 @@ public class WeaponPreviewTests
     {
         var weapons = ItemFixtures.Repository().All<ItemDefinition>().Select(i => i.Id)
             .Where(id => id.StartsWith("item.weapon.", StringComparison.Ordinal)).Order(StringComparer.Ordinal);
-        Assert.Equal(Shipped, weapons.ToArray());
+        string[] shipped = [.. Mundane, .. Notables];
+        Assert.Equal(shipped.Order(StringComparer.Ordinal), weapons.ToArray());
+        Assert.Equal(15, Mundane.Length);
+        Assert.Equal(12, Notables.Length);
     }
 
     [Theory]
@@ -830,7 +848,8 @@ public class WeaponPreviewTests
     {
         var exact = new int[Enum.GetValues<AttackMode>().Length];
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
-        int withLunge = 0, withCleave = 0, withParry = 0;
+        int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0, withFarFlight = 0, withConverted = 0;
+        int withSettledAim = 0, withQuickLunge = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -840,7 +859,25 @@ public class WeaponPreviewTests
                 continue;
             }
 
+            // M1-16e-1 Task 7: Doorwarden's Pike previewed in melee at distance 3, which only Long Haft reaches.
+            withLongHaftAt3 += item == DoorwardensPike && mode == AttackMode.Melee && c.Distance == 3 ? 1 : 0;
+
+            // M1-16e-1 Task 8: Magpie's Knife previewed as a throw past the dagger's thrown range 5, which only Far-flight reaches.
+            withFarFlight += item == MagpiesKnife && mode == AttackMode.Throw && c.Distance > 5 ? 1 : 0;
+
             var t = Assert.Single(p.Targets);
+
+            // M1-16e-1 Task 9: Skullsplitter previewed as a weapon melee attack, every part bludgeoning (its longsword base
+            // is slashing; the mode and kind filters leave out the improvised, haft and unarmed sources).
+            withConverted += item == Skullsplitter && mode == AttackMode.Melee && t.Attack!.Kind == AttackKind.Melee
+                && t.Parts.All(part => part.Type == DamageType.Bludgeoning) ? 1 : 0;
+
+            // M1-16e-1 Task 10: Fowler's Longbow aiming and Courtier's Rapier lunging after 1 square, which only Settled Aim
+            // and Quick Lunge allow.
+            int moved = c.S.FindUnit(H)!.Budget.SquaresMoved;
+            withSettledAim += item == FowlersLongbow && moved == 1 && t.Attack!.Verbs.Any(v => v.Verb == VerbIds.Aim) ? 1 : 0;
+            withQuickLunge += item == CourtiersRapier && moved == 1 && t.Attack!.Verbs.Any(v => v.Verb == VerbIds.Lunge) ? 1 : 0;
+
             var (normal, crits, den) = PreviewKit.Faces(t);
 
             // M1-16d-1 Task 11: with a folded Parry, Graze reads the plain setup's misses (the Parry line's setup).
@@ -920,10 +957,13 @@ public class WeaponPreviewTests
         // Skewer line, a Topple line and a Push line are among the checked lines.
         Assert.True(
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
-                && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1,
+                && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1
+                && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
-            + $"{withCleave} with Cleave, {withParry} with Parry");
+            + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
+            + $"{withFarFlight} with Far-flight, {withConverted} with Converted, {withSettledAim} with Settled Aim, "
+            + $"{withQuickLunge} with Quick Lunge");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -1675,6 +1715,11 @@ public class WeaponPreviewTests
     private const string Oa = AbilityFixtures.OpportunityAttack;
     private const string MonsterPikeId = "test.monster.pike";
     private const string Pike = "item.weapon.pike";
+    private const string DoorwardensPike = "item.weapon.doorwardens_pike";
+    private const string MagpiesKnife = "item.weapon.magpies_knife";
+    private const string Skullsplitter = "item.weapon.skullsplitter";
+    private const string FowlersLongbow = "item.weapon.fowlers_longbow";
+    private const string CourtiersRapier = "item.weapon.courtiers_rapier";
     private const string Greatsword = "item.weapon.greatsword";
 
     private const int OaSeeds = 8;
@@ -1697,7 +1742,8 @@ public class WeaponPreviewTests
     /// (1,1) holds the fixture OA; the mover M (2), a tough foe, stands at (1 + distance, 1); in a fight on the mover's
     /// turn. The greataxe row places the Cleave candidate X (3) at (2,0); the spear rows the unit U (4) behind M on
     /// Skewer's line. The "parried" rows arm M with a longsword: on the data default (ifItChangesOutcome) for the spear,
-    /// always for the greatsword. The monster rows give H a monster profile (owner answer 15).
+    /// always for the greatsword. The monster rows give H a monster profile (owner answer 15). The long haft row (M1-16e-1
+    /// Task 7, appended so earlier rows keep their seeds) arms H with Doorwarden's Pike, which reaches M at 3.
     /// </summary>
     private static readonly (string Row, int Distance, AttackKind Kind, string? Weapon)[] OaRowSpecs =
     [
@@ -1719,6 +1765,7 @@ public class WeaponPreviewTests
         ("monster pike haft", 1, AttackKind.Improvised, Pike),
         ("monster haftless pike", 1, AttackKind.Unarmed, null),
         ("natural reach 2", 1, AttackKind.Melee, null),
+        ("long haft pike", 3, AttackKind.Reach, DoorwardensPike),
     ];
 
     public static TheoryData<string, int> OpportunityRows()
@@ -1765,6 +1812,7 @@ public class WeaponPreviewTests
             "greataxe" => ("item.weapon.greataxe", null),
             "greatsword" or "greatsword parried" => (Greatsword, null),
             "warhammer" => (Warhammer, (string?)null),
+            "long haft pike" => (DoorwardensPike, null),
             _ => (null, null),
         };
         string? profile = row switch
@@ -2149,7 +2197,8 @@ public class WeaponPreviewTests
     /// (a Hidden Dexterity +3 reactor on the finesse pike); the prone row's M crawls; the kill row's M has 1 HP. No row is
     /// a distance-1 (haft) Receive: no legal M1 step reaches one (the Task 4 ruling), so the brief's "pike haft" row is
     /// left to the query-level pins (<c>ReceiversTests</c>, <c>ReceiveWeaponTests</c>,
-    /// <see cref="The_Receive_preview_at_1_picks_the_haft"/>).
+    /// <see cref="The_Receive_preview_at_1_picks_the_haft"/>). The long haft row (M1-16e-1 Task 7, appended so earlier rows
+    /// keep their seeds) arms H with Doorwarden's Pike, and M steps W from (5,1) (distance 4) to (4,1) (distance 3).
     /// </summary>
     private static readonly (string Row, AttackKind Kind)[] RxRowSpecs =
     [
@@ -2159,6 +2208,7 @@ public class WeaponPreviewTests
         ("finesse pike exploit", AttackKind.Reach),
         ("pike prone", AttackKind.Reach),
         ("pike kill", AttackKind.Reach),
+        ("long haft pike", AttackKind.Reach),
     ];
 
     public static TheoryData<string, int> ReceiveRows()
@@ -2201,15 +2251,18 @@ public class WeaponPreviewTests
             (str, dex) = (0, 3);
         }
 
-        if (Weapons.Threshold(rules, rules.FindItem(Pike)!) is { } threshold)
+        // M1-16e-1 Task 7: Doorwarden's Pike, whose Long Haft reach 3 Receives M stepping from distance 4 to 3.
+        bool longHaft = row == "long haft pike";
+        string weapon = longHaft ? DoorwardensPike : Pike;
+        if (Weapons.Threshold(rules, rules.FindItem(weapon)!) is { } threshold)
         {
             str = Math.Max(str, threshold);
         }
 
-        var from = new GridPos(4, 1);
+        var from = new GridPos(longHaft ? 5 : 4, 1);
         var mover = row == "pike kill" ? Foe(2, from.X, from.Y) with { Hp = 1 } : ToughFoe(2, from.X, from.Y);
         var s = GameState.Create(Field, [Hero(1, 1, 1, str, dex), mover], (ulong)fixedSeed + 1);
-        s = Arm(rules, s, H, Pike);
+        s = Arm(rules, s, H, weapon);
         if (row.EndsWith("parried", StringComparison.Ordinal))
         {
             s = Arm(rules, s, M, Longsword);
@@ -2233,8 +2286,8 @@ public class WeaponPreviewTests
         }
 
         s = Engine.Step(rules, s, new MoveCommand(M, Direction.W)).Next;
-        Assert.Equal(new GridPos(3, 1), s.FindUnit(M)!.Pos);
-        return new ReceiveCase(rules, s, spec.Kind, Pike, from);
+        Assert.Equal(new GridPos(from.X - 1, 1), s.FindUnit(M)!.Pos);
+        return new ReceiveCase(rules, s, spec.Kind, weapon, from);
     }
 
     // W 21.2 box 3 for Receive (M1-16d-2 Task 9; Global Constraints "preview equals resolution"; Review Focus 3 and 6):

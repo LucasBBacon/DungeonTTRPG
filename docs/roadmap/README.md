@@ -993,23 +993,27 @@ what catches it. `W211CheckTests` parses this table.
 |---|---|---|---|
 | 1 | A weapon family has other than one verb | check | `content.W211.OneVerb`: a weapon family of any wave, stubs included, without `verb`, or an item whose `weapon.verb` differs from its family's |
 | 2 | A verb references a condition of a later wave than its own, or a family's `wave` is earlier than its verb's | check | `content.W211.VerbWave`: a weapon family, stubs included, earlier than its verb; a verb of wave ≤ `Waves.Build` naming a condition neither in `conditions/conditions.json` nor among the core definitions |
-| 3 | Reach above 3, `minReach` above reach, `minReach` above 1 without a close attack, or reach 3 reachable with `minReach` 1 | check + deferral | `content.W211.Reach`, against `reachMax` in `items/weapons.json`; a base reach above 2 also fails (W 8: reach 3 comes only from the Long Haft property on a `minReach` 2 weapon), and so does reach 3 or more with `minReach` 1; reach 3 made reachable by a property (Long Haft) waits for the property engine (M1-16e) |
+| 3 | Reach above 3, `minReach` above reach, `minReach` above 1 without a close attack, or reach 3 reachable with `minReach` 1 | check | `content.W211.Reach`, against `reachMax` in `items/weapons.json`; a base reach above 2 also fails (W 8: reach 3 comes only from the Long Haft property on a `minReach` 2 weapon), and so does reach 3 or more with `minReach` 1; with properties, the effective reach after each `reachUp` record (Long Haft: +1, at most 2, or 3 on `minReach` 2) fails at `properties.fixed[k]` when that record raised it above `reachMax` or to 3 or more with `minReach` 1 |
 | 4 | A two-handed weapon is not bulky | refusal | `ItemRules` rule 3 (bulky size for `twoHand`) and rule 8 (`twoHanded` ⇔ `twoHand`) |
 | 5 | A family with `range` lacks the `launcher` tag or the reverse, or a record stores an attack ability | check + refusal | `content.W211.LauncherRange` (`range` ⇔ `launcher`, `thrown{}` ⇔ the `thrown` tag); the strict item and family DTOs refuse an `ability` key; a `weaponAttack` record that declares `ability` is refused when held by a unit with no monster profile (`AbilityUse.Usable`, `InvalidOption`; `MonsterAttackTests.A_hero_held_weapon_attack_that_declares_an_ability_is_refused`) |
 | 6 | A monster weapon's flat or band EV is out of band, or a non-boss unit fails the 6.4 or Receive guards | deferral | M1-22 runs it on monster records; 16a builds `MonsterWeapons.Die`, `BandEvPermille`, `FlatOk` and `InBand` on fixtures (ruling 4); the Precision term is built in M1-16b-1 (`PrecisionAt`, `BandEvPermille`'s launcher input) |
 | 7 | A condition or guard verb on a minion is not inert, or not counted under ENM 9.1–9.2 | deferral | M1-22 counts guard and condition verbs; 16a builds `Weapons.InertOnMinion` |
 | 8 | A soft threshold does not name the Strained penalty, or a record writes a threshold or training | refusal + check | the strict DTOs refuse a threshold or training on an item and a threshold on a family; `content.W211.StrainedNamed`: a built-wave weapon family without `strengthClass`, or a threshold with no `StrengthThreshold` greyed reason |
 | 9 | A focus lacks a tradition or an improvised bash | check + refusal | `content.W211.FocusShape`: a focus family without `focus{}` (its tradition) or without `improvised` (its bash); the family loader refuses a `focus{}` without `tradition` or `hands` |
-| 10 | A property is a bare number, or an always-on property copies an effect kind of the item's verb | deferral | property records do not exist (M1-16e, the property-engine step); 16a builds `WeaponPropertyRules.Rule10` on fixture `PropertyFacts`; the focus-verb half waits for `focusVerb` (M2) |
-| 11 | Quickdraw shares an item with a `type` property | deferral | the same (M1-16e): `WeaponPropertyRules.Rule11` on fixtures |
-| 12 | More than two families have a per-attack type choice | check + deferral | `content.W211.AltTypeCap`, against `altDamageTypeFamiliesMax`; a type choice from a property waits for the property engine (M1-16e) |
+| 10 | A property is a bare number, or an always-on property copies an effect kind of the item's verb | refusal + check + deferral | the strict `PropertyDto` has no to-hit, damage or AC key (a bare number cannot be written); `content.W211.PropertyCopy`: an always-on property (no `charge` tag) on an item declares an effect kind the item's verb declares; signatures declare only what they add (M1-16e-1 lead's call 5); the focus-verb half waits for `focusVerb` (M2) |
+| 11 | Quickdraw shares an item with a `type` property | check | `content.W211.QuickdrawType`: Quickdraw and a `type`-tagged property on one item; the loader accepts it so the check catches it; the set-level rule (`QuickdrawTypeConflict`) is M1-16e-3's |
+| 12 | More than two families have a per-attack type choice | check | `content.W211.AltTypeCap`, against `altDamageTypeFamiliesMax`, counting `altDamageType` and a fixed property whose `typeChange` lists 2 or more types; Converted and Edge name one type, so they are not choices |
 | 13 | A family is strictly dominated by another, training ignored | check | `content.W211.StrictDominance` (plan call 6a) |
 | 14 | A top-level group tag has fewer than 3 families across waves | check | `content.W211.GroupTagFamilies`: weapon and focus families, stubs counted, subtags `bow` and `crossbow` not |
 | 15 | A weapon family lacks `improvised` | check | `content.W211.Improvised`, over every weapon family, stubs included |
 | 16 | A record flagged `srd` lacks `srdSource`, or an adapted verb lacks `adapted` | check | `content.W211.SrdSource`, with `W211Checks.SrdAdaptedVerbs` (Cleave, Graze, Push, Topple, Vex) and `W211Checks.SrdVerbs` (those and Nick) |
 | 17 | A Notched source is on floor 1 or not visible from its type | deferral | Later (Notched) |
 
-Rules 6 (guard half) and 7 (counting) run on real records in M1-22; 10 and 11 when property records exist (M1-16e).
+Rules 6 (guard half) and 7 (counting) run on real records in M1-22.
+
+The weapon-block halves read base items only, since a notable takes its base's `weapon{}`: rules 1 (item half), 3 (base
+half), 5, 12 (`altDamageType` half) and 13. So a base edit fails once, at the base. The property halves of rules 3,
+10, 11 and 12 read every weapon item, the 12 M1 notables included (M1-16e-1 lead's calls 14 and 15).
 
 Review checklist (values the checks do not pin; `WeaponContentTests` pins them on today's data): the W 13 and W 14
 improvised dice (one size smaller than the weapon's one-handed die, d4 floor; 1d4 for launchers and foci); `riderFlag`
@@ -1649,6 +1653,140 @@ Open (to be asked separately; not 16d-2's):
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16e, M1-22, M1-23, M1-25; the
 W 21.3 simulator gap).
 
+### M1-16e-1 notes for owners
+
+M1-16e-1 ([plan](../superpowers/plans/2026-12-12-m1-16e-1-property-records.md)) is the first of four PRs for M1-16e.
+Every M1 weapon property and verb signature is now a `prop.*` record in `items/properties.json`. The 12 shippable M1
+notables are item records. W 21.1 rules 3, 10, 11 and 12 run as real checks on them. Five properties act in play: Long
+Haft, Converted, Far-flight, Settled Aim and Quick Lunge. One rules bump (17 → 18), in Task 2. The save version stays
+18: no saved shape changes.
+
+Owner answers of 2026-12-12 (18-23 are new; 1-17 bind as before and are listed in the notes above). They bind here and
+in M1-16e-2 to M1-16e-4:
+18. Build behaviour only for what M1 play reaches. Every M1 property and signature has a record. Edge, Parrying,
+    Ricochet, Fan Throw, Lunge Guard, Deflect and Driving Graze go to M2, and Reaping to M3. The loader refuses any M1
+    item that holds one of these.
+19. The 12 shippable notables ship as item records now, with no loot channel. M1-33 places them.
+20. Thunderous on a reaction attack: the whole charge is skipped. Built in M1-16e-3.
+21. `ifKills` goes to M1-20 with Hew ("take the charge only when its own damage could turn the hit into a kill"). The
+    off-turn `ask` goes to M1-25.
+22. Lunging is a turn-scoped free 2-square grant. Built in M1-16e-4.
+23. M1-16e ships as four PRs. This one has the records, the notables, rules 3, 10, 11 and 12, and Long Haft,
+    Converted, Far-flight, Settled Aim and Quick Lunge. Rules 18, no save bump.
+
+Lead's calls promoted by the owner (binding):
+- Q5: W 7.5 is followed literally. A taken `onHit` is chosen and paid before the damage roll. M1-20 keeps the reread.
+- Keep Back (M1-16e-3) follows the off-turn policy. Under the default `Never` it stays silent.
+- Rule 10 is handled with no spec change (lead's call 5).
+
+Lead's calls (one line each; the plan has the detail):
+1. Properties are item-record data in M1: `properties: {fixed: [ids]}` (ITEMS 12.3). The strict DTO refuses `rollable`
+   and `hiddenMax` until M2.
+2. One kind, `items/properties.json`, holds all three W 18 tables through `table: weaponMinor | weaponMajor | verb`. A
+   `verb` record names its verb. In ordinal file order the kind sits between `items/items.json` and `items/verbs.json`.
+3. The record keeps ITEMS 12.4's `id`, `value`, `test[]` and `bands {b1, b2, b3}`. It leaves out `obvious` and `tags[]`,
+   which nothing reads, and it holds no pool (M1-16e-3 puts pools on the item). It adds `table`, `verb`, `wave`,
+   `eligible`, `effectKinds` and one typed descriptor per behaviour. Declined: conforming fully to ITEMS 12.4 (it would
+   add fields that no rule reads).
+4. Rule 10's halves take one route each. The bare-number half is a load refusal: the strict `PropertyDto` has no
+   to-hit, damage or AC key, so `PropertyFacts.BareNumber` is removed. The copy half is `content.W211.PropertyCopy`.
+   The focus-verb half waits for M2. Declined: a bare-number check (no fixture that loads could make it fail).
+5. Rule 10 with no spec change. A signature that only tunes its own verb declares `effectKinds: []`. One that adds
+   something declares only that (Binding Parry and Driving Graze `forcedMove`; Driving `selfMove`).
+6. Always-on means "no `charge` tag". There is no `activation` field and no new `EffectKind` member.
+7. The tags and kinds of each record are in the plan's Task 2 table. Only `type` (rule 11) and `charge` (call 6) change
+   any outcome.
+8. Rule 11 is a check only: `content.W211.QuickdrawType`. The loader accepts Quickdraw beside a `type` property, so the
+   check's fixture loads and the check fails the build. Declined: a load refusal (the check could then never fail). The
+   equip-time rule (`QuickdrawTypeConflict`) is M1-16e-3's.
+9. Long Haft is eligible on `familyTags: [polearm, spear]`. `reach` is not a tag.
+10. Rule 3's property half applies each `reachUp` record in listed order. It fails at `properties.fixed[k]` only when
+    record k raised the reach above `reachMax`, or to 3 or more with `minReach` 1. A base reach that already fails is
+    reported once, by the base half.
+11. Type properties are one record per named type (`prop.converted_<type>`, `prop.edge_<element>`), with
+    `typeChange {mode: whole | largestDie, damageTypes}`. Rule 12 counts a property as a per-attack type choice when it
+    lists 2 or more types. Every M1 record lists 1, so the repository count stays 0. Declined: a `typeChoice` flag (a
+    second field that says what the type count already says).
+12. Properties carried out of M1 are refused through a code list, `PropertyRules.NotInM1` (13 ids: the six Edge
+    records, Parrying, Ricochet, Fan Throw, Lunge Guard, Deflect, Driving Graze, Reaping). There is no item wave: the
+    wave gate compares the property's `wave` with the family's. Declined: a record field marking a property as unbuilt
+    (a field that no rule reads; the 16d-2 call 15 precedent).
+13. Properties pending M1-16e-2 to M1-16e-4 load and stay inert until their PR: Quickdraw, Forestroke, Thunderous,
+    Lunging, Kiter's Step, Heavy Push, Driving, Floorer, Wide Cleave, Long Skewer, Paired Throw, Binding Parry, Short
+    Grip and Keep Back.
+14. A notable carries `base` and takes its base's `weapon{}` (ITEMS 12.3). On a weapon item, `base` is present exactly
+    when the rarity is not mundane. The base is a mundane weapon of the same family with no `base` of its own. A notable
+    writes no `weapon` key: the loader copies its base's block, so the two cannot differ. Declined: restating the block
+    with an equality refusal (every fixture that edits a base line would become a load refusal).
+15. The weapon-block halves read base items only (`WeaponRecordCheck.BaseWeaponItems`): rules 1 (item half), 3 (base
+    half), 5, 12 (`altDamageType` half) and 13. The property halves of rules 3, 10, 11 and 12 read every weapon item.
+    So a base edit fails once, at the base.
+16. Rarity budgets are a code table, `PropertyRules.Budget`: Mundane 0, Common 1, Uncommon 2, Rare 3, Very rare 4. They
+    apply to weapon items only.
+17. Long Haft acts only through `Weapons.Reach(RulesContext, ItemDefinition)`. The one-argument form is now
+    `Weapons.BaseReach`, and no rule reads it. Declined: keeping a one-argument `Reach` (a caller could read the base
+    reach by mistake). `ReachMax` stays 3.
+18. Far-flight reads the wielder's band: launcher range +4 / +6 / +8, capped at 20; thrown range +3 / +4 / +5, with no
+    cap (W 18.2). A monster carrier gets it through the profile path; none exists in M1.
+19. Converted changes the weapon's own damage type, through `Weapons.DamageTypeOf`. An improvised blow and a haft
+    strike stay bludgeoning: they are not the weapon's damage (W 13).
+20. Settled Aim and Quick Lunge read the attack's item: Aim, Lunge and the `LungeUsed` mark. A signature is off when its
+    verb is off (W 18.4). So `WeaponAttack.AimMaxMovedFor` and `LungeMinMovedFor` take the attack's verb as a third
+    input, and give the signature's value only when that verb is on (the plan gave them two inputs; the third was added
+    in execution to keep the gate in one place). A plain rapier, and an untrained Courtier's Rapier, keep 2.
+21. `Bands.Of(level)` (b1 levels 0-4, b2 5-8, b3 9-12) replaces the two inline band expressions in `WeaponsTuning`.
+    b3-only behaviour is carried (M1 heroes are levels 1-3).
+22. RM:2385 is re-pointed: M1-33 places the weapon notables; the records ship here.
+23. Next step after merge: M1-16e-2 (stateless verb signatures).
+
+FYIs (no answer needed):
+- Rule 10 is handled with no spec change: signatures declare only what they add.
+- The notables ship as records with no channel. Their M1-16e-2 to M1-16e-4 properties are inert until those PRs.
+- The property record leaves out ITEMS 12.4's `obvious` and `tags[]` until M2 reads them, and holds no pool (M1-16e-3
+  puts pools on the item).
+- Rarity budgets (Mundane 0, Common 1, Uncommon 2, Rare 3, Very rare 4) are a code table, `PropertyRules.Budget`. ITEMS
+  12.5 puts them under the `rarity` key in `inventory.json`; they move there with the rarity tuning (M1-33 or M2).
+- A notable writes no `weapon{}`; it takes its base's (unlike the ITEMS 12.10 example).
+- Keep Back (M1-16e-3) follows the off-turn policy, so under the default `Never` it stays silent until the player
+  chooses `Always`.
+
+Behaviour changes:
+- A Long Haft pike (Doorwarden's Pike) threatens, makes opportunity attacks, Receives and attacks at distance 3. It
+  still hafts at 1. A Long Haft spear reaches 2. Every reader goes through `Weapons.Reach(rules, item)`.
+- Far-flight adds range by the wielder's band (lead's call 18).
+- Converted turns the weapon's own damage: Skullsplitter deals bludgeoning, its Exploit and verb parts too.
+- Settled Aim: Fowler's Longbow still aims after moving 1 square (not 2).
+- Quick Lunge: Courtier's Rapier lunges after 1 square, and marks the target as lunged.
+- No notable is reachable in play until M1-33.
+
+What players see:
+- Nothing yet: no notable has a channel.
+- Later, once M1-33 places them: "Doorwarden's Pike strikes at 3"; "Magpie's Knife throws to 8".
+
+Versions and evidence:
+- Rules version 18, bumped once (Task 2). Save version stays 18; `GenVersion` stays 1. No `GameState`, `Unit`,
+  `ItemInstance`, `StateDigest` or `CommandLog` change.
+- Canonical record field counts: `ItemDefinition` 12 (`properties`, `base`); `PropertyDefinition` 14. 17 content kinds
+  (`PropertiesKind` between `ItemsKind` and `VerbsKind`).
+- Two new checks, `content.W211.PropertyCopy` and `content.W211.QuickdrawType`, in `StaticChecks.All` and
+  `content/registry/checks.json`: 13 `content.W211.*` checks. The W 21.1 table above shows rules 3, 11 and 12 as
+  `check` and rule 10 as `refusal + check + deferral`.
+- Content hashes are regenerated for `items/properties.json`, `items/items.json`, `registry/checks.json` and
+  `strings/en.json`.
+  `genContentHash` does not move (generation does not read the property records).
+- Pins: `PropertyRecordTests`, `ItemPropertiesTests`, `NotableTests`, `W211CheckTests` (rules 3, 10, 11 and 12, and
+  `Base_weapon_items_leave_out_the_notables`); Long Haft in `ThreatTests`, `OpportunityWeaponTests`,
+  `ReceiveWeaponTests`, `ReceiveRingTests` and `WeaponTargetingTests`; Far-flight in `WeaponTargetingTests`;
+  Converted in `ConvertedTests`; Settled Aim in `AimTests`; Quick Lunge in `LungeTests` and `MovementFactsTests`. Each
+  behaviour has a counter in `WeaponPreviewTests.Weapon_preview_odds_are_exact`.
+
+Open (to be asked separately; not 16e-1's):
+- **The two open 16c-2 questions.** Does a Cleave second attack keep a Hidden attacker's advantage? Do spell attacks
+  spend Aim or use up Lunge?
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16e-2 to M1-16e-4, M1-17,
+M1-18, M1-20, M1-22, M1-23, M1-25, M1-33; M2 and M3 in the M1-16e list).
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.
@@ -1688,4 +1826,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16e (weapon property engine), once M1-16d-2 is merged.
+**Next step to start:** M1-16e-2 (stateless verb signatures), once M1-16e-1 is merged.
