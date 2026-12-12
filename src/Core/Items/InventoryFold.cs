@@ -84,6 +84,11 @@ public static class InventoryFold
             throw Refuse(e, $"has spent {item.Spent} outside a stack of {item.StackMax}");
         }
 
+        if (!item.Pools.IsEmpty)
+        {
+            throw Refuse(e, "has pool spends; a new item starts with every pool full");
+        }
+
         foreach (var other in s.Items)
         {
             if (ItemLocation.SameSlot(other.Location, item.Location))

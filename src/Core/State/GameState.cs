@@ -966,7 +966,8 @@ public sealed record GameState(
     /// <paramref name="nextItemId"/> is at least 1, and <paramref name="fightCount"/> is not negative. The items are
     /// initialised and none is null; their ids strictly increase, each from 1 to below <paramref name="nextItemId"/>; each
     /// record is a content id; each has a location; its stack size is at least 1, its spent count from 0 to below the stack
-    /// size, its origin channel defined and its origin floor not negative. A ground spot is a walkable square of
+    /// size, its origin channel defined and its origin floor not negative; its pool spends (M1-16e-3) are held as a unit's
+    /// are: each pool id a content id, each count at least 1, listed by pool id in ordinal order, each pool once. A ground spot is a walkable square of
     /// <paramref name="map"/> with a fight id from 0 to <paramref name="fightCount"/> (0 out of combat); a claim has a fight
     /// id from 1 to <paramref name="fightCount"/>; a carried item is held by an enemy unit in <paramref name="units"/>; any
     /// other unit-held location names a party unit there, with a defined set and hand and an index that is not negative;
@@ -1034,6 +1035,8 @@ public sealed record GameState(
                 throw new ArgumentException($"{who}origin floor {item.Origin.Floor} is negative.", nameof(items));
             }
 
+            CheckItemPools(item, who);
+
             CheckLocation(map, units, item, who, fightCount);
             for (int j = 0; j < i; j++)
             {
@@ -1082,6 +1085,40 @@ public sealed record GameState(
     {
         ArgumentNullException.ThrowIfNull(s);
         CheckItems(s.Map, s.Units, s.Items, s.NextItemId, s.Coin, s.FightCount);
+    }
+
+    // An item's pool spends, held to the rules of a unit's spent counts (M1-16e-3 lead's call 1).
+    private static void CheckItemPools(ItemInstance item, string who)
+    {
+        const string param = "items";
+        var pools = item.Pools;
+        for (int k = 0; k < pools.Length; k++)
+        {
+            var pool = pools[k];
+            if (pool.PoolId is null)
+            {
+                throw new ArgumentException($"{who}has a pool spend with no pool id.", param);
+            }
+
+            if (!ContentId.IsValid(pool.PoolId))
+            {
+                throw new ArgumentException(
+                    $"{who}has a pool spend for '{pool.PoolId}', which is not a content id ([a-z0-9_.:-]).", param);
+            }
+
+            if (pool.Spent < 1)
+            {
+                throw new ArgumentException(
+                    $"{who}has spent {pool.Spent} of pool '{pool.PoolId}'; a stored spent count must be at least 1.", param);
+            }
+
+            if (k > 0 && string.CompareOrdinal(pools[k - 1].PoolId, pool.PoolId) >= 0)
+            {
+                throw new ArgumentException(
+                    $"{who}must list pool spends by pool id in ordinal order, each pool once ('{pools[k - 1].PoolId}' then '{pool.PoolId}').",
+                    param);
+            }
+        }
     }
 
     private static void CheckLocation(GridMap map, ImmutableArray<Unit> units, ItemInstance item, string who, int fightCount)
