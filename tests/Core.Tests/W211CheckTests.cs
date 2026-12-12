@@ -12,7 +12,8 @@ namespace Dungeon.Core.Tests;
 /// M1-16a Tasks 7a and 7b (plan call 6; W 21.1 on the M1 data): rules 1, 2, 3, 5, 8, 9, 12, 13, 14, 15 and 16 as
 /// <c>content.W211.*</c> static checks, each passing on the repository's <c>content/</c> and failing on a fixture that
 /// still loads; rules 4, 5 (the stored attack ability) and 8 (a written threshold or training) as load refusals; rules 10
-/// and 11 on fixture properties (M1-16e); and the README table that maps all 17 rules.
+/// and 11 on property records (M1-16e-1 Task 4: <c>content.W211.PropertyCopy</c> and <c>content.W211.QuickdrawType</c>);
+/// and the README table that maps all 17 rules.
 /// </summary>
 public class W211CheckTests
 {
@@ -31,6 +32,8 @@ public class W211CheckTests
         "content.W211.StrainedNamed",
         "content.W211.Improvised",
         "content.W211.FocusShape",
+        "content.W211.PropertyCopy",
+        "content.W211.QuickdrawType",
         "content.W211.AltTypeCap",
         "content.W211.StrictDominance",
         "content.W211.GroupTagFamilies",
@@ -278,7 +281,7 @@ public class W211CheckTests
         Fails(new FocusShapeCheck(), set, Families, $"$.families[{Index(Families, "family.orb")}].improvised");
     }
 
-    // --- Rule 10 (fixtures, M1-16e) ---
+    // --- Rule 10 ---
 
     [Fact]
     public void Rule_10_on_fixtures()
@@ -288,24 +291,65 @@ public class W211CheckTests
         Assert.Contains(EffectKind.ForcedMove, push.EffectKinds);
         Assert.DoesNotContain(EffectKind.Advantage, push.EffectKinds);
 
-        Assert.NotNull(WeaponPropertyRules.Rule10(Property("prop.bare", bareNumber: true), push));
-        Assert.NotNull(WeaponPropertyRules.Rule10(Property("prop.shove", alwaysOn: true, kinds: [EffectKind.ForcedMove]), push));
-        Assert.Null(WeaponPropertyRules.Rule10(Property("prop.charge", kinds: [EffectKind.ForcedMove]), push));
-        Assert.Null(WeaponPropertyRules.Rule10(Property("prop.keen", alwaysOn: true, kinds: [EffectKind.Advantage]), push));
+        // The bare-number half is a load refusal, M1-16e-1 lead's call 4.
+        Assert.NotNull(WeaponPropertyRules.Rule10(Facts("prop.shove", alwaysOn: true, kinds: [EffectKind.ForcedMove]), push));
+        Assert.Null(WeaponPropertyRules.Rule10(Facts("prop.charge", kinds: [EffectKind.ForcedMove]), push));
+        Assert.Null(WeaponPropertyRules.Rule10(Facts("prop.keen", alwaysOn: true, kinds: [EffectKind.Advantage]), push));
     }
 
-    // --- Rule 11 (fixtures, M1-16e) ---
+    [Fact]
+    public void Rule_10_an_always_on_property_copying_the_verb_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(KeenBow("targeting"));
+        Assert.Contains(EffectKind.Advantage, Catalogue.Content.Find<VerbDefinition>("verb.aim")!.EffectKinds);
+        var failure = Fails(new PropertyCopyCheck(), set, Items, $"$.items[{IndexIn(set, Items, "item.weapon.test_keen_bow")}].properties.fixed[0]");
+        Assert.Contains("prop.test_keen", failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rule_10_a_charge_may_copy()
+    {
+        var set = ItemFixtures.RepositoryWith(KeenBow("charge"));
+        Assert.Empty(new PropertyCopyCheck().Run(set));
+    }
+
+    // pin: passes at HEAD (no check yet); positive control: Rule_10_an_always_on_property_copying_the_verb_fails.
+    [Fact]
+    public void Rule_10_a_signature_that_only_tunes_its_verb_passes()
+    {
+        var set = ItemFixtures.RepositoryWith(PropertyFixtures.Notable("item.weapon.test_aim_bow", "item.weapon.longbow", "common", "prop.settled_aim"));
+        Assert.Equal<string>(["prop.settled_aim"], set.Find<ItemDefinition>("item.weapon.test_aim_bow")!.Properties);
+        Assert.Empty(new PropertyCopyCheck().Run(set));
+    }
+
+    // --- Rule 11 ---
 
     [Fact]
     public void Rule_11_on_fixtures()
     {
-        var quickdraw = Property("prop.quickdraw", quickdraw: true);
-        var flame = Property("prop.flame", typeProperty: true);
-        var frost = Property("prop.frost", typeProperty: true);
+        var quickdraw = Facts("prop.quickdraw", quickdraw: true);
+        var flame = Facts("prop.flame", typeProperty: true);
+        var frost = Facts("prop.frost", typeProperty: true);
 
         Assert.NotNull(WeaponPropertyRules.Rule11([quickdraw, flame]));
         Assert.Null(WeaponPropertyRules.Rule11([quickdraw]));
         Assert.Null(WeaponPropertyRules.Rule11([flame, frost]));
+    }
+
+    [Fact]
+    public void Rule_11_Quickdraw_with_Converted_on_one_item_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(PropertyFixtures.QuickdrawConverted);
+        var failure = Fails(new QuickdrawTypeCheck(), set, Items, $"$.items[{IndexIn(set, Items, "item.weapon.test_quick")}].properties.fixed");
+        Assert.Contains("prop.converted_bludgeoning", failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rule_11_Quickdraw_alone_passes()
+    {
+        var set = ItemFixtures.RepositoryWith(PropertyFixtures.Notable("item.weapon.test_quick", "item.weapon.longsword", "common", PropertyRules.QuickdrawId));
+        Assert.Equal<string>([PropertyRules.QuickdrawId], set.Find<ItemDefinition>("item.weapon.test_quick")!.Properties);
+        Assert.Empty(new QuickdrawTypeCheck().Run(set));
     }
 
     // --- Rule 12 ---
@@ -455,7 +499,7 @@ public class W211CheckTests
             .ToArray();
 
         Assert.Equal(17, rows.Length);
-        string[] kinds = ["refusal", "check", "refusal + check", "check + refusal", "check + deferral", "deferral"];
+        string[] kinds = ["refusal", "check", "refusal + check", "check + refusal", "check + deferral", "refusal + check + deferral", "deferral"];
         var checkIds = StaticChecks.All.Select(c => c.Id.Value).ToHashSet(StringComparer.Ordinal);
         var named = new HashSet<string>(StringComparer.Ordinal);
         for (int r = 0; r < rows.Length; r++)
@@ -480,14 +524,16 @@ public class W211CheckTests
             }
         }
 
-        Assert.Equal(11, named.Count);
+        Assert.Equal(13, named.Count);
         Assert.Equal(checkIds.Where(id => id.StartsWith("content.W211.", StringComparison.Ordinal)).Order(StringComparer.Ordinal), named.Order(StringComparer.Ordinal));
-        foreach (int deferred in new[] { 6, 7, 10, 11 })
+        foreach (int deferred in new[] { 6, 7 })
         {
             Assert.Equal("deferral", rows[deferred - 1][2]);
         }
 
         Assert.Equal("check + deferral", rows[2][2]);
+        Assert.Equal("refusal + check + deferral", rows[9][2]);
+        Assert.Equal("check", rows[10][2]);
         Assert.Equal("check + deferral", rows[11][2]);
         Assert.Equal("deferral", rows[16][2]);
         Assert.Contains("Later", rows[16][3], StringComparison.Ordinal);
@@ -495,15 +541,24 @@ public class W211CheckTests
 
     // --- Helpers ---
 
-    // A fixture property for rules 10 and 11.
-    private static PropertyFacts Property(
+    // Fixture facts for rules 10 and 11.
+    private static PropertyFacts Facts(
         string id,
-        bool bareNumber = false,
         bool alwaysOn = false,
         ImmutableArray<EffectKind> kinds = default,
         bool typeProperty = false,
         bool quickdraw = false) =>
-        new(id, bareNumber, alwaysOn, kinds.IsDefault ? [] : kinds, typeProperty, quickdraw);
+        new(id, alwaysOn, kinds.IsDefault ? [] : kinds, typeProperty, quickdraw);
+
+    // Rule 10's fixture: `prop.test_keen` (a minor M1 property declaring Advantage, which Aim declares too), tagged
+    // <paramref name="test"/>, on a common longbow notable `item.weapon.test_keen_bow`.
+    private static (string File, Func<string, string> Edit)[] KeenBow(string test) =>
+    [
+        .. PropertyFixtures.Property(
+            $"{{\"id\": \"prop.test_keen\", \"table\": \"weaponMinor\", \"value\": 1, \"wave\": \"M1\", \"test\": [\"{test}\"], \"effectKinds\": [\"advantage\"]}}",
+            "Keen"),
+        .. PropertyFixtures.Notable("item.weapon.test_keen_bow", "item.weapon.longbow", "common", "prop.test_keen"),
+    ];
 
     // The mace item made light, so the mace has a chassis feature a plain club lacks.
     private static (string File, Func<string, string> Edit) LightMace =>

@@ -309,6 +309,28 @@
       "ciTier": "pr"
     },
     {
+      "id": "content.W211.PropertyCopy",
+      "owner": "weapons",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.W211.QuickdrawType",
+      "owner": "weapons",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
       "id": "content.W211.AltTypeCap",
       "owner": "weapons",
       "phase": "s",

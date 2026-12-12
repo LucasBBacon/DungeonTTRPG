@@ -1000,8 +1000,8 @@ what catches it. `W211CheckTests` parses this table.
 | 7 | A condition or guard verb on a minion is not inert, or not counted under ENM 9.1–9.2 | deferral | M1-22 counts guard and condition verbs; 16a builds `Weapons.InertOnMinion` |
 | 8 | A soft threshold does not name the Strained penalty, or a record writes a threshold or training | refusal + check | the strict DTOs refuse a threshold or training on an item and a threshold on a family; `content.W211.StrainedNamed`: a built-wave weapon family without `strengthClass`, or a threshold with no `StrengthThreshold` greyed reason |
 | 9 | A focus lacks a tradition or an improvised bash | check + refusal | `content.W211.FocusShape`: a focus family without `focus{}` (its tradition) or without `improvised` (its bash); the family loader refuses a `focus{}` without `tradition` or `hands` |
-| 10 | A property is a bare number, or an always-on property copies an effect kind of the item's verb | deferral | property records do not exist (M1-16e, the property-engine step); 16a builds `WeaponPropertyRules.Rule10` on fixture `PropertyFacts`; the focus-verb half waits for `focusVerb` (M2) |
-| 11 | Quickdraw shares an item with a `type` property | deferral | the same (M1-16e): `WeaponPropertyRules.Rule11` on fixtures |
+| 10 | A property is a bare number, or an always-on property copies an effect kind of the item's verb | refusal + check + deferral | the strict `PropertyDto` has no to-hit, damage or AC key (a bare number cannot be written); `content.W211.PropertyCopy`: an always-on property (no `charge` tag) on an item declares an effect kind the item's verb declares; signatures declare only what they add (M1-16e-1 lead's call 5); the focus-verb half waits for `focusVerb` (M2) |
+| 11 | Quickdraw shares an item with a `type` property | check | `content.W211.QuickdrawType`: Quickdraw and a `type`-tagged property on one item; the loader accepts it so the check catches it; the set-level rule (`QuickdrawTypeConflict`) is M1-16e-3's |
 | 12 | More than two families have a per-attack type choice | check + deferral | `content.W211.AltTypeCap`, against `altDamageTypeFamiliesMax`; a type choice from a property waits for the property engine (M1-16e) |
 | 13 | A family is strictly dominated by another, training ignored | check | `content.W211.StrictDominance` (plan call 6a) |
 | 14 | A top-level group tag has fewer than 3 families across waves | check | `content.W211.GroupTagFamilies`: weapon and focus families, stubs counted, subtags `bow` and `crossbow` not |
@@ -1009,7 +1009,7 @@ what catches it. `W211CheckTests` parses this table.
 | 16 | A record flagged `srd` lacks `srdSource`, or an adapted verb lacks `adapted` | check | `content.W211.SrdSource`, with `W211Checks.SrdAdaptedVerbs` (Cleave, Graze, Push, Topple, Vex) and `W211Checks.SrdVerbs` (those and Nick) |
 | 17 | A Notched source is on floor 1 or not visible from its type | deferral | Later (Notched) |
 
-Rules 6 (guard half) and 7 (counting) run on real records in M1-22; 10 and 11 when property records exist (M1-16e).
+Rules 6 (guard half) and 7 (counting) run on real records in M1-22.
 
 Review checklist (values the checks do not pin; `WeaponContentTests` pins them on today's data): the W 13 and W 14
 improvised dice (one size smaller than the weapon's one-handed die, d4 floor; 1d4 for launchers and foci); `riderFlag`

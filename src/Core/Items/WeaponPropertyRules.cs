@@ -4,41 +4,49 @@ using System.Collections.Immutable;
 namespace Dungeon.Core.Items;
 
 /// <summary>
-/// The facts W 21.1 rules 10 and 11 read from a weapon property (W 18). Property records do not exist yet
-/// (M1-16e, the property-engine step), so these are fixture facts: the check over real records lands with that step.
+/// The facts W 21.1 rules 10 and 11 read from a weapon property (W 18), taken from its record by <see cref="From"/>
+/// (M1-16e-1 Task 4). A bare number has no fact: the strict property record has no to-hit, damage or AC key, so it cannot
+/// be written (M1-16e-1 lead's call 4).
 /// </summary>
 /// <param name="Id">The property's id.</param>
-/// <param name="BareNumber">True if the property is a bare number (a flat bonus with no effect kind behind it).</param>
-/// <param name="AlwaysOn">True if the property is always on (not a charge, trigger or choice).</param>
+/// <param name="AlwaysOn">True if the property is always on: it has no <c>charge</c> test tag (M1-16e-1 lead's call 6).</param>
 /// <param name="EffectKinds">The effect kinds the property declares.</param>
 /// <param name="TypeProperty">True if the property is a <c>type</c> property (it changes or adds a damage type).</param>
 /// <param name="Quickdraw">True if the property is Quickdraw.</param>
 public sealed record PropertyFacts(
     string Id,
-    bool BareNumber,
     bool AlwaysOn,
     ImmutableArray<EffectKind> EffectKinds,
     bool TypeProperty,
-    bool Quickdraw);
+    bool Quickdraw)
+{
+    /// <summary>The facts of the property record <paramref name="p"/>.</summary>
+    public static PropertyFacts From(PropertyDefinition p)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        return new PropertyFacts(
+            p.Id,
+            !p.Test.Contains(PropertyTest.Charge),
+            p.EffectKinds,
+            p.Test.Contains(PropertyTest.Type),
+            string.Equals(p.Id, PropertyRules.QuickdrawId, StringComparison.Ordinal));
+    }
+}
 
 /// <summary>
-/// W 21.1 rules 10 and 11 on fixture properties (M1-16a plan call 6b). Each returns the problem, or null when the rule
-/// holds. The focus-verb half of rule 10 waits for <c>focusVerb</c> (M2).
+/// W 21.1 rules 10 and 11 on <see cref="PropertyFacts"/> (M1-16a plan call 6b), run on the property records by
+/// <c>content.W211.PropertyCopy</c> and <c>content.W211.QuickdrawType</c> (M1-16e-1 Task 4). Each returns the problem, or
+/// null when the rule holds. The focus-verb half of rule 10 waits for <c>focusVerb</c> (M2).
 /// </summary>
 public static class WeaponPropertyRules
 {
     /// <summary>
-    /// W 21.1 rule 10: <paramref name="property"/> fails when it is a bare number, or when it is always on and declares an
-    /// effect kind that the item's verb <paramref name="itemVerb"/> also declares (the copy rule, W 18.1).
+    /// W 21.1 rule 10, the copy half: <paramref name="property"/> fails when it is always on and declares an effect kind that
+    /// the item's verb <paramref name="itemVerb"/> also declares (W 18.1). The bare-number half is a load refusal.
     /// </summary>
     public static string? Rule10(PropertyFacts property, VerbDefinition? itemVerb)
     {
         ArgumentNullException.ThrowIfNull(property);
-        if (property.BareNumber)
-        {
-            return $"the property \"{property.Id}\" is a bare number (W 21.1 rule 10).";
-        }
-
         if (property.AlwaysOn && itemVerb is not null)
         {
             foreach (var kind in property.EffectKinds)

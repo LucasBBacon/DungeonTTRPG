@@ -26,6 +26,9 @@ public abstract class WeaponRecordCheck : IStaticCheck
     /// <summary>The verb records' file.</summary>
     protected const string VerbsFile = VerbsKind.File;
 
+    /// <summary>The property records' file.</summary>
+    protected const string PropertiesFile = PropertiesKind.File;
+
     /// <summary>The weapon tuning's file.</summary>
     protected const string WeaponsFile = WeaponsKind.File;
 
@@ -469,6 +472,72 @@ public sealed class FocusShapeCheck : WeaponRecordCheck
             if (family.Improvised is null)
             {
                 fail(FamiliesFile, Member(FamilyAt(i), "improvised"), $"the focus family \"{family.Id}\" has no improvised bash (W 21.1 rule 9).");
+            }
+        }
+    }
+}
+
+/// <summary>
+/// W 21.1 rule 10, the copy half (M1-16e-1 lead's calls 4-6): on each weapon item, each fixed property that is always on
+/// (no <c>charge</c> test tag) and declares an effect kind the item's verb declares fails, at
+/// <c>$.items[i].properties.fixed[k]</c>. A signature that only tunes its own verb declares no effect kind, so it passes.
+/// The bare-number half is a load refusal (the strict property record has no to-hit, damage or AC key); the focus-verb
+/// half waits for <c>focusVerb</c> (M2).
+/// </summary>
+public sealed class PropertyCopyCheck : WeaponRecordCheck
+{
+    /// <summary>The check, reading the family, item, verb and property records.</summary>
+    public PropertyCopyCheck()
+        : base("content.W211.PropertyCopy", ItemsFile, VerbsFile, PropertiesFile)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
+    {
+        foreach (var (i, item, weapon, _) in WeaponItems(content))
+        {
+            var verb = content.Find<VerbDefinition>(weapon.Verb);
+            var properties = Properties.Of(content, item);
+            for (int k = 0; k < properties.Length; k++)
+            {
+                if (WeaponPropertyRules.Rule10(PropertyFacts.From(properties[k]), verb) is { } problem)
+                {
+                    fail(ItemsFile, Item(Member(Member(ItemAt(i), "properties"), "fixed"), k), $"item \"{item.Id}\": {problem}");
+                }
+            }
+        }
+    }
+}
+
+/// <summary>
+/// W 21.1 rule 11 (M1-16e-1 lead's call 8): a weapon item holding Quickdraw and a <c>type</c>-tagged property fails, at
+/// <c>$.items[i].properties.fixed</c>. The loader accepts such an item, so this check is what catches it; the set-level
+/// rule at equip time (<c>QuickdrawTypeConflict</c>) is M1-16e-3's.
+/// </summary>
+public sealed class QuickdrawTypeCheck : WeaponRecordCheck
+{
+    /// <summary>The check, reading the family, item and property records.</summary>
+    public QuickdrawTypeCheck()
+        : base("content.W211.QuickdrawType", ItemsFile, PropertiesFile)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
+    {
+        foreach (var (i, item, _, _) in WeaponItems(content))
+        {
+            var properties = Properties.Of(content, item);
+            var facts = ImmutableArray.CreateBuilder<PropertyFacts>(properties.Length);
+            foreach (var property in properties)
+            {
+                facts.Add(PropertyFacts.From(property));
+            }
+
+            if (WeaponPropertyRules.Rule11(facts.MoveToImmutable()) is { } problem)
+            {
+                fail(ItemsFile, Member(Member(ItemAt(i), "properties"), "fixed"), $"item \"{item.Id}\": {problem}");
             }
         }
     }
