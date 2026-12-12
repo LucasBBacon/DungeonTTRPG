@@ -125,6 +125,93 @@ public static partial class Queries
 
         return ring.ToImmutable();
     }
+
+    /// <summary>
+    /// Who is offered Kiter's Step on <paramref name="mover"/>'s own step <paramref name="dir"/> (M1-16e-4 lead's calls
+    /// 6-9; W 8, W 18.2), read on the state <b>after</b> the step, as <see cref="Receivers"/>: the mover stands on the
+    /// square it entered, the step began on <c>from = mover.Pos.Step(dir.Opposite())</c>, and with <paramref name="drag"/>
+    /// set the unit the mover drags (<see cref="ForcedMovement.Dragged"/>, now on <c>from</c>) is left out. In unit id
+    /// order, every unit for which <see cref="Threat.KiterOffered"/> holds. Empty when the mover is not in the state.
+    /// Reads no policy, does not check that the step was legal and draws nothing.
+    /// </summary>
+    public static ImmutableArray<UnitId> KiterSteppers(RulesContext rules, GameState s, UnitId mover, Direction dir, bool drag)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(mover) is not { } unit)
+        {
+            return ImmutableArray<UnitId>.Empty;
+        }
+
+        var from = unit.Pos.Step(dir.Opposite());
+        UnitId? dragged = drag ? ForcedMovement.Dragged(s, mover)?.Id : null;
+        var steppers = ImmutableArray.CreateBuilder<UnitId>();
+        foreach (var holder in s.Units)
+        {
+            if (Threat.KiterOffered(rules, s, unit, holder, from, dragged))
+            {
+                steppers.Add(holder.Id);
+            }
+        }
+
+        return steppers.ToImmutable();
+    }
+
+    /// <summary>
+    /// The square <paramref name="holder"/>'s Kiter's Step goes to, away from <paramref name="mover"/> (M1-16e-4 lead's
+    /// call 9; picked automatically until M1-25, RM:2298), or null when there is none (the step is then not offered) or
+    /// either unit is not in the state. The candidates are the holder's 8 neighbours in row-major order
+    /// (<see cref="ForcedMovement.Neighbours"/>) that are legal (<c>Engine.CheckStep</c> gives
+    /// <see cref="CommandError.None"/>, and the step goes toward no feared source, <c>Conditions.StepTowardFear</c>) and at
+    /// distance 2 or more from the mover. The rank: a square adjacent to no other living unit of another faction first
+    /// (deliberately simpler than W 9.2's <see cref="WeaponAttack.HostileAdjacent"/>), then the one nearest the line from
+    /// the mover through the holder (the cross product <c>ForcedMovement</c>'s line walk scores), then row-major. Pure;
+    /// draws nothing.
+    /// </summary>
+    public static GridPos? KiterSquare(RulesContext rules, GameState s, UnitId holder, UnitId mover)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(holder) is not { } h || s.FindUnit(mover) is not { } m)
+        {
+            return null;
+        }
+
+        GridPos? pick = null;
+        bool pickClear = false;
+        long pickScore = long.MaxValue;
+        long dx = checked((long)h.Pos.X - m.Pos.X);
+        long dy = checked((long)h.Pos.Y - m.Pos.Y);
+        foreach (var n in ForcedMovement.Neighbours(h.Pos))
+        {
+            if (Engine.CheckStep(s, h, ForcedMovement.DirectionOf(h.Pos, n)) != CommandError.None
+                || CoreConditions.StepTowardFear(rules, s, h, n) || GridPos.Distance(n, m.Pos) < 2)
+            {
+                continue;
+            }
+
+            bool clear = true;
+            foreach (var u in s.Units)
+            {
+                if (u.Id != h.Id && u.Faction != h.Faction && u.Hp > 0 && GridPos.Distance(u.Pos, n) == 1)
+                {
+                    clear = false;
+                    break;
+                }
+            }
+
+            // Twice the area of the triangle mover-holder-n: 0 on the line, growing off it.
+            long score = Math.Abs(checked((dx * ((long)n.Y - m.Pos.Y)) - (dy * ((long)n.X - m.Pos.X))));
+            if (pick is null || (clear && !pickClear) || (clear == pickClear && score < pickScore))
+            {
+                pick = n;
+                pickClear = clear;
+                pickScore = score;
+            }
+        }
+
+        return pick;
+    }
 }
 
 /// <summary>The threatened zone (W 8; M1-14b plan call 3; M1-16d-1 per-holder reach).</summary>
@@ -228,6 +315,44 @@ internal static class Threat
             && !Exempt(rules, s, mover, from)
             && Reactions.ReceiveOffered(rules, s, holder.Id, mover.Id);
     }
+
+    /// <summary>
+    /// Whether <paramref name="holder"/> is offered Kiter's Step on <paramref name="mover"/>'s own step from
+    /// <paramref name="from"/> (M1-16e-4 lead's calls 6-8; W 8 "by its own movement", the step model W:1046-1051; W 18.2).
+    /// The one predicate <see cref="Queries.KiterSteppers"/> and the engine's walk share. It is judged on the state
+    /// <b>after</b> the step: the mover stands on the square it entered. The trigger: the mover is of another faction, has
+    /// HP above 0, is not Hidden (the holder cannot react to what it does not see; Disengage and fear exempt a mover only
+    /// from strikes, and this strikes nothing), and now stands at distance 1 from the holder, while <paramref name="from"/>
+    /// was not (the step that makes it adjacent); the holder is not <paramref name="dragged"/>. The holder: a party unit
+    /// with HP above 0, its reaction unused, no <c>noReaction</c>, a payer in its active set
+    /// (<see cref="ItemPools.HeldPayer"/>), Driving's step gates (<see cref="WeaponAttack.DriveSquare"/>: no
+    /// <c>noOwnMovement</c>, not <c>crawling</c>, speed not 0, holding no grapple), and a square
+    /// (<see cref="Queries.KiterSquare"/>). Reads no policy and draws nothing.
+    /// </summary>
+    internal static bool KiterOffered(RulesContext rules, GameState s, Unit mover, Unit holder, GridPos from, UnitId? dragged)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(mover);
+        ArgumentNullException.ThrowIfNull(holder);
+        return holder.Faction == Faction.Party
+            && holder.Faction != mover.Faction
+            && holder.Id != dragged
+            && mover.Hp > 0
+            && holder.Hp > 0
+            && GridPos.Distance(mover.Pos, holder.Pos) == 1
+            && GridPos.Distance(from, holder.Pos) != 1
+            && !CoreConditions.HoldsHidden(s, mover.Id)
+            && !holder.Budget.ReactionUsed
+            && !CoreConditions.HasFlag(rules, s, holder.Id, CoreConditions.NoReactionFlag)
+            && ItemPools.HeldPayer(rules, s, holder.Id, holder.ActiveSet, PropertyRules.KitersStepId) is not null
+            && !CoreConditions.HasFlag(rules, s, holder.Id, CoreConditions.NoOwnMovementFlag)
+            && !CoreConditions.HasFlag(rules, s, holder.Id, CoreConditions.CrawlingFlag)
+            && Effects.Effects.Number(rules, s, holder.Id, "speed") != 0
+            && ForcedMovement.Dragged(s, holder.Id) is null
+            && Queries.KiterSquare(rules, s, holder.Id, mover.Id) is not null;
+    }
+
 
     /// <summary>
     /// Whether <paramref name="holder"/> holds a <see cref="ReactionTrigger.LeaveZone"/> reaction it may take now
