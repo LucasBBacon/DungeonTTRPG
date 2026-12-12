@@ -906,7 +906,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     the Receive halves of tests 3 and 31 (through Exploit); the Receive
     replay rows; box 3 for Receive and `zoneRing`. The tests are named in
     the share line under the carries. The replay row "a Receive hit that
-    pushes the mover" moved to M1-16e-3 (owner answer 17).
+    pushes the mover" moved to M1-16e-3 (owner answer 17); **built in
+    M1-16e-3** (`ReactionReplayTests.A_Keep_Back_Receive_push_replays_identically`).
   Test 31's "shared minion slot" half goes to M1-22 (carried there).
 - **M1-16e, weapon property engine** (open questions ruling 12; its own
   step, [M1-16e](#m1-16e-weapon-property-engine)): the M1 property
@@ -917,7 +918,7 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   first `onHit` content (M1-16b ruling 4). Depends on M1-16d-2. Ships as
   four PRs (owner answer 23, 2026-12-12): M1-16e-1 property records
   (**built**), M1-16e-2 stateless verb signatures (**built**), M1-16e-3 item pools
-  and charge properties, M1-16e-4 movement grants.
+  and charge properties (**built**), M1-16e-4 movement grants.
 - Test 20 (the shift path) is covered by M1-13b's `ForcedPlanTests.cs:198,
   240, 252, 272`. Tests 6 (Topple and the rider save slot; riders are
   M2), 17 (Notched, Later) and 30 (the staff) are M2 or Later (carried
@@ -930,7 +931,10 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   staff and the hand crossbow carry to M2; Notched to Later; Settled Aim
   to M1-16e-1 (built); Thunderous and Keep Back, with the replay case "a
   Receive hit that pushes the mover", to M1-16e-3 (owner answer 17;
-  M1-16d-2 lead's call 23); Kiter's Step to M1-16e-4.
+  M1-16d-2 lead's call 23), **built in M1-16e-3**
+  (`ThunderousTests.Thunderous_and_Push_sum_to_3`,
+  `KeepBackTests.A_Receive_hit_under_always_pushes_1_and_spends`); Kiter's
+  Step to M1-16e-4.
   - M1-16a's share: tests 12 (`WeaponQueryTests.Strained_reads_Strength_excluding_conditions`),
     13 (data; `WeaponQueryTests.Versatile_is_derived_from_the_off_hand`),
     15 and 25 (pure; `MonsterWeaponTests`) and 16 (data;
@@ -1254,8 +1258,10 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     (`A_verb_moved_target_drops_verb_parts_first`,
     `The_drop_runs_before_the_cut`);
     `ForcedResolveTests.A_second_verb_shove_in_the_same_round_does_not_move`.
-    This is with the fixture `test.wa.push1`; the Thunderous case carries
-    to M1-16e-3;
+    This is with the fixture `test.wa.push1`; the Thunderous case:
+    **built in M1-16e-3** (`ThunderousTests.Thunderous_and_Push_sum_to_3`,
+    `.Thunderous_into_a_wall_collides`,
+    `.A_verb_moved_target_is_still_pushed_2`);
   - test 24: `AimTests` (`The_first_unmoved_attack_aims`,
     `Aim_under_disadvantage_still_exploits`,
     `An_earlier_attack_spends_Aim`, `Moving_one_square_spends_Aim`,
@@ -1347,7 +1353,9 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     in fight 1; the policies hold in fight 2),
     `An_Exploit_on_a_Receive_replays_identically`). Two replay rows wait:
     "a Receive hit that pushes the mover" for M1-16e-3 with Keep Back
-    (owner answer 17), and a parried Receive for M1-22 (no enemy holds a weapon
+    (owner answer 17; **built in M1-16e-3**,
+    `ReactionReplayTests.A_Keep_Back_Receive_push_replays_identically`),
+    and a parried Receive for M1-22 (no enemy holds a weapon
     set before then);
   - box 3: `WeaponPreviewTests` (`Receive_preview_equals_resolution`,
     `A_Receive_preview_is_refused_when_it_would_not_fire`), and
@@ -1494,7 +1502,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - "a Receive hit that pushes the mover" (W 21.2 replay). **Carried to
     M1-16e-3 with Keep Back, owner-approved** (owner answer 17): Keep Back is
     the only M1 way a Receive pushes, and `AbilityRules.cs:202-205`
-    refuses the other way;
+    refuses the other way. **Built in M1-16e-3**
+    (`ReactionReplayTests.A_Keep_Back_Receive_push_replays_identically`);
   - `AttackRole.Receive` and `VerbIds.Receive`. **Closed:** already
     appended in 16d-1 Task 1.
   - Carried from M1-14b: the 14b Receive carry (above). **Built** (above).
@@ -1577,7 +1586,10 @@ plan; the answers are in the [README notes](README.md#m1-16e-1-notes-for-owners)
   (lead's call 1); Floorer runs from the miss branch with step 9's save
   (call 2) in a fixed miss-branch order (call 3) and sets Topple's round
   mark (call 4); Binding Parry resolves at step 6b (call 7).
-- **M1-16e-3, item pools and charge properties** (rules 20, save 19):
+- **M1-16e-3, item pools and charge properties** (**built**,
+  [plan](../superpowers/plans/2026-12-12-m1-16e-3-pools-charges.md);
+  rules 20, save 19; the
+  [README notes](README.md#m1-16e-3-notes-for-owners)):
   item-owned pools on `ItemInstance` (ITEMS 12.8, 18.1 `spent`): `fight`
   pools refill at fight start, `rest` pools are spent but not refilled
   until M1-18, and the ITEMS refill vocabulary gains `fight`; held-item
@@ -1596,6 +1608,13 @@ plan; the answers are in the [README notes](README.md#m1-16e-1-notes-for-owners)
   attack; the walk order of held-item granted abilities merged with
   `Unit.Abilities` in `NextOnHit`. Carried from M1-16e-2: Keep Back's push
   takes Binding Parry's no-size-limit reading (M1-16e-2 lead's call 9).
+  The open calls are answered: the pool is declared on the property
+  record and spent on the instance (owner answer 28); Keep Back's push is
+  verb-sourced (lead's call 9); a charge whose step-10 part predictably
+  does nothing is not offered or spent (call 11); held abilities and
+  item grants walk as one ordinal, distinct union (call 8); Forestroke
+  is the item's first attack each fight, the opener, OA and Receive
+  included (owner answer 26); Quickdraw is automatic (owner answer 27).
 - **M1-16e-4, movement grants** (rules 21, save 20 for Lunging's
   turn-scoped grant field, owner answer 22): Kiter's Step (a second Enter
   walk after Receive; skipped when a Keep Back push displaced the mover;
@@ -1603,27 +1622,36 @@ plan; the answers are in the [README notes](README.md#m1-16e-1-notes-for-owners)
   turn-scoped free 2-square grant that ends at the holder's next attack,
   with no OA from the target (owner answer 22). Carried from M1-16e-2:
   Kiter's Step must not trigger on a Driving step (Driving spends no
-  movement and raises no `MovementUsed`).
+  movement and raises no `MovementUsed`). Carried from M1-16e-3: Kiter's
+  Step reads `Engine.StillOn` (the Keep Back displacement test); the
+  pools of Lunging and Kiter's Step (`pool` on their property records,
+  read through `ItemPools`).
 
 Carried into M1-16e, each pointed at the sub-step that builds it:
 - Carried from M1-16a (open questions ruling 6): the W 21.2 items naming
   Settled Aim (**built in M1-16e-1**, below), Thunderous and Keep Back
-  (M1-16e-3) and Kiter's Step (M1-16e-4).
+  (**built in M1-16e-3**: `ThunderousTests.Thunderous_and_Push_sum_to_3`,
+  `KeepBackTests.A_Receive_hit_under_always_pushes_1_and_spends`) and
+  Kiter's Step (M1-16e-4).
 - Thunderous as the first content `onHit` consumer, with its step-7
-  choice (M1-16b) on a real record (M1-16b ruling 4): M1-16e-3. Its
+  choice (M1-16b) on a real record (M1-16b ruling 4): **built in
+  M1-16e-3** (`ThunderousTests.Thunderous_and_Push_sum_to_3`). Its
   off-turn policy on a real record (M1-16d-2) is met there by the pinned
   skip under `Always` (owner answer 20) and by Keep Back as the off-turn
-  spender.
+  spender (`KeepBackTests.A_Receive_hit_under_always_pushes_1_and_spends`).
 - Carried from M1-16b-2:
   - lift `AbilityRules.CheckOnHit` rules 3 (resolve) and 7
     (forcedMovement) for Thunderous's push and Fortitude save at W 7.5
-    steps 10-11 (M1-16b-2 Task 8): M1-16e-3;
+    steps 10-11 (M1-16b-2 Task 8): **built in M1-16e-3**
+    (`OnHitRecordTests.An_onHit_save_resolve_loads`);
   - "at most one `onHit` taken per hit" and "a taken `onHit` is paid
     before the damage roll": dropped here. M1-20 keeps its copies of
     both (W 7.5 is followed literally; promoted call Q5).
 - Carried from M1-16c-2:
   - non-verb `onHit` forced movement in `AbilityUse.Opens` and in the
-    step-10 sum: M1-16e-3;
+    step-10 sum: **built in M1-16e-3**
+    (`ForcedResolveTests.An_out_of_combat_Thunderous_attack_on_an_ally_is_NotInCombat`,
+    `StepTenTests.The_push_part_index_is_returned_not_assumed_last`);
   - step 7, and record damage and effects, on a Cleave hit: M1-20 (in
     its list);
   - Heavy Push (`PushSquares`), Floorer, Wide Cleave (`CleaveCandidate`),
@@ -1639,19 +1667,23 @@ Carried into M1-16e, each pointed at the sub-step that builds it:
     **built in M1-16e-1** (`AimTests.Settled_Aim_aims_after_1_square`,
     `LungeTests.Quick_Lunge_lunges_after_1_square`,
     `MovementFactsTests.An_attack_after_one_square_with_Quick_Lunge_marks_the_target`);
-  - W 21.2 test 21's Thunderous case: M1-16e-3.
+  - W 21.2 test 21's Thunderous case: **built in M1-16e-3**
+    (`ThunderousTests.Thunderous_and_Push_sum_to_3`).
 - Carried from M1-16d-1:
   - the off-turn `onHit` policy's `ifKills` and `ask` (owner answer 13):
     `ifKills` to M1-20 with Hew, `ask` to M1-25 (owner answer 21);
-  - Thunderous under the M1-16d-2 guard (VG 6.4 rule 5): M1-16e-3, the
-    whole charge skipped (owner answer 20);
+  - Thunderous under the M1-16d-2 guard (VG 6.4 rule 5): **built in
+    M1-16e-3**, the whole charge skipped (owner answer 20;
+    `ThunderousTests.Thunderous_is_skipped_whole_on_a_reaction`);
   - Short Grip: **built in M1-16e-2**
     (`ShortGripTests.A_Short_Grip_pike_thrusts_at_1_with_disadvantage`).
 - Carried from M1-16d-2:
   - the W 21.2 replay row "a Receive hit that pushes the mover", built
-    with Keep Back (W 18.4; owner answer 17): M1-16e-3;
-  - the enter walk after a displacing Receive: M1-16e-3 keeps lead's
-    call 3 (the walk ends), an owner FYI;
+    with Keep Back (W 18.4; owner answer 17): **built in M1-16e-3**
+    (`ReactionReplayTests.A_Keep_Back_Receive_push_replays_identically`);
+  - the enter walk after a displacing Receive: **built in M1-16e-3**,
+    keeping lead's call 3 (the walk ends), an owner FYI
+    (`KeepBackTests.A_Keep_Back_Receive_ends_the_enter_walk_and_skips_the_shrine`);
   - Kiter's Step as a second Enter-phase reaction (relax `CheckMoving`'s
     Enter rule, and set its order against Receive): M1-16e-4;
   - Short Grip at distance 1 (re-run the `ReceiveRing` property rows):
@@ -1660,8 +1692,10 @@ Carried into M1-16e, each pointed at the sub-step that builds it:
     `ReceiveRingTests` rows above);
   - `IfKills` and `Ask`: `ifKills` to M1-20, `ask` to M1-25 (owner
     answer 21);
-  - Thunderous under the guard: M1-16e-3 (owner answer 20);
-  - the non-verb `onHit` push in the step-10 sum: M1-16e-3.
+  - Thunderous under the guard: **built in M1-16e-3** (owner answer 20;
+    `ThunderousTests.Thunderous_is_skipped_whole_on_a_reaction`);
+  - the non-verb `onHit` push in the step-10 sum: **built in M1-16e-3**
+    (`ThunderousTests.Thunderous_and_Push_sum_to_3`).
 
 Carries out of M1-16e-1, each also listed in its step: M1-17 and M1-33
 (properties on shields and armour), M1-18 (refill of `rest` pools),
@@ -1687,6 +1721,20 @@ past M1:
   Parry push (M1-16e-2 lead's call 20).
 - **M3:** Reaping and the Headsman's Greataxe.
 
+Carries out of M1-16e-3, each also listed in its step: M1-16e-4
+(`Engine.StillOn`; Lunging's and Kiter's Step's pools), M1-17 (the AR-40
+cap and Forestroke; `fightUses` against per-item pools), M1-18 (refill
+of item `rest` pools), M1-20 (`ifKills` and Keep Back), M1-22 (`uses:1`),
+M1-23 (monsters spending item charges), M1-25 (the charge line, the
+Thunderous Take preview, the Quickdraw swap surface and
+`QuickdrawTypeConflict`, a Quickdraw opt-in), M1-33 (no item carries
+Keep Back). Those past M1:
+- **M2:** unify the stack `Spent` and the property `Pools` into the
+  ITEMS 18.1 map; wands' `spent = max − rolled`; pools for rolled lines;
+  "limited" (CO 7.1) widened to item pools for a charge that applies a
+  hard condition; M2's rider gate lets a reserving save through (lead's
+  call 15).
+
 **Done when:**
 - [x] W 21.1 rules 10 and 11 pass on the real M1 property records, and
   the property halves of rules 3 and 12 are checks, not deferrals.
@@ -1700,7 +1748,9 @@ past M1:
   (`AimTests.Settled_Aim_aims_after_1_square`,
   `.Settled_Aim_does_not_aim_after_2`,
   `.Settled_Aim_still_exploits_under_disadvantage`); Thunderous and Keep
-  Back in M1-16e-3; Kiter's Step in M1-16e-4.
+  Back built in M1-16e-3 (`ThunderousTests.Thunderous_and_Push_sum_to_3`,
+  `ReactionReplayTests.A_Keep_Back_Receive_push_replays_identically`);
+  Kiter's Step in M1-16e-4.
 
 ### M1-17 Armour, AC and shields
 
@@ -1743,7 +1793,10 @@ Raise, Interpose; roll-mode and crit caps.
   - the skip for gear-sourced disadvantage in the window (AR 10.4);
   - the shield bash as the OA pick before the unarmed strike (W 17.9).
 - Carried from M1-16e-1 (with M1-33, whichever adds the records):
-  - Forestroke and the AR-40 cap;
+  - Forestroke and the AR-40 cap (M1-16e-3: Forestroke is spent in
+    `RecordAttackFacts` even when the roll folds or already has
+    advantage; the cap must skip the spend when it suppresses
+    Forestroke);
   - properties on shields and armour, lifting M1-16e-1's refusal of
     `base` and `properties` on a non-weapon item;
   - AR-50: Quickdraw and `props.verb.push` (Heavy Push, Driving) on a
@@ -1761,6 +1814,8 @@ Raise, Interpose; roll-mode and crit caps.
     24's Graze basis, W 7.6): widen `parried` to "a reaction AC bonus was
     applied in the window" in `Struck`, `CleaveStruck` and
     `AbilityUse.NearMissFaces`, or ask the owner then.
+- Carried from M1-16e-3: reconcile armour 16.3 `fightUses` (per unit)
+  with per-item weapon pools (lead's call 26).
 
 **Done when:**
 - [ ] AR 17.2 tests pass (AC query, caps, gear prevention, shield in
@@ -1799,7 +1854,11 @@ DH-37, DH-39, DH-40, HE-1.
     is deleted), with their fold cases and transition rows.
   - Supply (`SupplyChanged`) and its ITEMS 19.2 bound.
 - Carried from M1-16e (M1-16e-3): the refill of item-owned `rest` pools
-  at a rest (M1-16e-3 spends them but does not refill them).
+  at a rest (M1-16e-3 spends them but does not refill them). The reader
+  is built: `ItemPools.Refilled(rules, s, RefillTag.Rest)` drops `rest`
+  spends, and `RefillTag.Camp` drops `rest` spends too (as
+  `Pools.Refilled` does for unit pools, a ruling of M1-16e-3 Task 4); no
+  M1-16e-3 code calls either.
 
 **Done when:**
 - [ ] CN 19.2: heal equals Recovery without the Medicine bonus (test).
@@ -1902,7 +1961,8 @@ Carried from M1-16c-2 and M1-16e: step 7 and record damage and effects
 on a Cleave hit.
 Carried from M1-16e-1:
 - `IfKills` with Hew (owner answer 21): take the charge only when its
-  own damage could turn the hit into a kill;
+  own damage could turn the hit into a kill; carried from M1-16e-3:
+  `ifKills` never takes Keep Back, which deals no damage;
 - the rereads of "at most one `onHit` per hit" and "paid before the
   damage roll" above (W 7.5 followed literally; promoted call Q5).
 
@@ -2066,7 +2126,8 @@ Carried from M1-16d-2:
   README W 21.1 table's row 6; not repeated here);
 - test 31's shared-minion-slot half (carried above).
 Carried from M1-16e-1: monster carriers of properties. Forestroke and
-Quickdraw take `uses:1` from M1-16e-3's item pools; the profile path
+Quickdraw take `uses:1` from M1-16e-3's item pools (built: `ItemPools`,
+M1-16e-3); the profile path
 already picks up Long Haft, Far-flight and Converted (`Weapons.Reach`,
 `LauncherRange`, `ThrownRange` and `DamageTypeOf` serve it).
 Carried from M1-16e-2: monster carriers of every new signature (Heavy
@@ -2131,6 +2192,10 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   - a scorer for Binding Parry's `Landing` (the Parry preview line);
   - the re-pick after a push moves the attacker out of reach (lead's
     call 20).
+- Carried from M1-16e-3: monsters spending item charges. Grants are
+  offered to party users only (the party-only rule in `NextOnHit` and
+  `OffTurnCharge`), and a monster profile attack takes no charge or
+  Forestroke (lead's call 12); lifting either is this step's.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -2238,6 +2303,20 @@ Old Ragged in a hand-built room.
   - the player Cleave choice (Wide Cleave's anchor and ring);
   - the Short Grip attack choice (thrust or haft) and its "You may"
     string (`strings/en.json`).
+- Carried from M1-16e-3:
+  - the "will spend charge X" line (above) for Thunderous, Keep Back,
+    Quickdraw and Forestroke;
+  - a Take-path preview for Thunderous: the preview is the decline path,
+    so it shows Topple, and a taken Thunderous also moves the target 2
+    more squares than the preview's Push line, landing and anchors show
+    (fixture-only in M1;
+    `WeaponPreviewTests.A_taken_Thunderous_differs_from_the_preview`);
+  - the weapon-set swap's surface: no preview or client view shows the
+    free Quickdraw swap (no bonus action spent) or the
+    `QuickdrawTypeConflict` warning yet. The swap button reads
+    `CombatItems.SwapCost` for both, and the warning string is
+    `items.greyed.QuickdrawTypeConflict`;
+  - an optional Quickdraw opt-in (owner answer 27 makes it automatic).
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
   D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:
@@ -2543,6 +2622,8 @@ with no sink; Descend from floor 1 is victory.)
   properties on shields and armour (the M1-17 list names them); the
   rarity budgets move from the code table `PropertyRules.Budget` to
   `inventory.json` with the rarity tuning (or in M2).
+- Carried from M1-16e-3: no M1 item carries Keep Back, so it acts only
+  on fixtures until an item record (here or in M2) holds it.
 - AP2 in its full order; `FloorStatic` named by content hash;
   `GenInputs` (hero class, species field reserved, kit).
 - `run.save` with temp file, flush and atomic replace; `SaveHeader`

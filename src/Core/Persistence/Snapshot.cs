@@ -55,6 +55,7 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 19 (M1-16e-3): items carry <c>pools</c>.
     /// Version 18 (M1-16d-2): units carry <c>offTurnOnHit</c>; move frames carry <c>phase</c>; the log gains
     /// <c>setOnHitPolicy</c>.
     /// Version 17 (M1-16c-2): units carry round marks; budgets carry <c>squaresMoved</c>, <c>attacksDeclared</c> and
@@ -89,7 +90,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 18;
+    public const int CurrentVersion = 19;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -396,7 +397,7 @@ public static class Snapshot
         long turnId = PersistenceJson.Need(dto.TurnId, "turnId");
 
         // The same rules the core holds these fields to; a breach surfaces as a format error.
-        GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution, moving);
+        GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution, moving, items);
         GameState.CheckClock(phase, step, effects, nextEffectSeq);
         GameState.CheckFloor(floor, state.Config);
         GameState.CheckItems(state.Map, state.Units, items, nextItemId, coin, fightCount);
@@ -695,7 +696,8 @@ public static class Snapshot
 
     /// <summary>
     /// An item instance (M1-15a plan call 3): its id, record, location, the stack size in force at its creation, the stack
-    /// pool's spent count, whether the party has ever held it, and its origin. Its structure is checked by
+    /// pool's spent count, the property pools' spent counts (<c>pools</c>, M1-16e-3), whether the party has ever held it,
+    /// and its origin. Its structure is checked by
     /// <see cref="GameState.CheckItems"/>.
     /// </summary>
     private sealed class ItemDto
@@ -705,8 +707,9 @@ public static class Snapshot
         [JsonPropertyName("location"), JsonPropertyOrder(2), JsonRequired] public LocationDto? Location { get; set; }
         [JsonPropertyName("stackMax"), JsonPropertyOrder(3), JsonRequired] public int? StackMax { get; set; }
         [JsonPropertyName("spent"), JsonPropertyOrder(4), JsonRequired] public int? Spent { get; set; }
-        [JsonPropertyName("everHeld"), JsonPropertyOrder(5), JsonRequired] public bool? EverHeld { get; set; }
-        [JsonPropertyName("origin"), JsonPropertyOrder(6), JsonRequired] public OriginDto? Origin { get; set; }
+        [JsonPropertyName("pools"), JsonPropertyOrder(5), JsonRequired] public PoolSpendDto?[]? Pools { get; set; }
+        [JsonPropertyName("everHeld"), JsonPropertyOrder(6), JsonRequired] public bool? EverHeld { get; set; }
+        [JsonPropertyName("origin"), JsonPropertyOrder(7), JsonRequired] public OriginDto? Origin { get; set; }
 
         public static ItemDto From(ItemInstance i) => new()
         {
@@ -715,6 +718,7 @@ public static class Snapshot
             Location = LocationDto.From(i.Location),
             StackMax = i.StackMax,
             Spent = i.Spent,
+            Pools = PoolSpendDto.From(i.Pools),
             EverHeld = i.EverHeld,
             Origin = new OriginDto { Channel = i.Origin.Channel.ToString(), Floor = i.Origin.Floor },
         };
@@ -731,7 +735,8 @@ public static class Snapshot
                 PersistenceJson.Need(EverHeld, "item everHeld"),
                 new ItemOrigin(
                     PersistenceJson.ParseEnum<ItemChannel>(origin.Channel, "item origin channel"),
-                    PersistenceJson.Need(origin.Floor, "item origin floor")));
+                    PersistenceJson.Need(origin.Floor, "item origin floor")),
+                PoolSpendDto.ToSpends(PersistenceJson.Need(Pools, "item pools"), "item pool spend"));
         }
     }
 

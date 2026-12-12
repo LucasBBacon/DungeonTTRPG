@@ -371,3 +371,11 @@ public sealed record ItemClaimed(int Item, ItemLocation From, ClaimedBy To) : Ga
 /// event.
 /// </summary>
 public sealed record WeaponSetsSwapped(UnitId Unit) : GameEvent;
+
+/// <summary>
+/// <paramref name="Unit"/> spent one use of item <paramref name="Item"/>'s property pool <paramref name="Pool"/>, keyed by
+/// property id (M1-16e-3 lead's call 6): a charge, Quickdraw or Forestroke. The one writer of
+/// <see cref="ItemInstance.Pools"/>: folded by <see cref="InventoryFold"/>, which raises the count by 1. Legality is
+/// <c>ItemPools.CheckSpend</c>'s, at emission. It raises no rule event.
+/// </summary>
+public sealed record ItemChargeSpent(UnitId Unit, int Item, string Pool) : GameEvent;

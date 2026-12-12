@@ -1,16 +1,22 @@
 using System;
 using System.Collections.Generic;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Content;
 
 namespace Dungeon.Core.Items;
 
 /// <summary>
 /// The inventory fold (M1-15a plan call 4; owner ruling 2): the only writer of <see cref="GameState.Items"/>,
-/// <see cref="GameState.NextItemId"/> and <see cref="GameState.Coin"/>. Handlers emit item events and fold them here, and
-/// a replay rebuilds the inventory by folding the same events. <see cref="GameState.Items"/> stays sorted by id: a
-/// creation appends (its id is the new maximum) and a merge deletes in place. Slot overlap is checked on a final state by
+/// <see cref="GameState.NextItemId"/> and <see cref="GameState.Coin"/>, bar one. It owns existence, location, stack and
+/// charge spends; <see cref="Turns.FightReady"/> owns the fight refill (<see cref="ItemPools.Refilled"/>), as it does
+/// for unit pools (M1-16e-3 lead's call 5). Handlers emit item events and fold them here, and a replay rebuilds the
+/// inventory by folding the same events. <see cref="GameState.Items"/> stays sorted by id: a creation appends (its id is
+/// the new maximum) and a merge deletes in place. Slot overlap is checked on a final state by
 /// <see cref="GameState.CheckItems"/>, not per event, since an exchange passes through a state where two items name one
 /// slot; only a creation must land on a free slot. M1-15b (plan call 2) widens the rule to <see cref="Unit.ActiveSet"/>,
 /// which only <see cref="WeaponSetsSwapped"/> writes, and has <see cref="ApplyAll"/> track the phase across a stream.
+/// <see cref="ItemChargeSpent"/> (M1-16e-3 lead's call 6) raises an item's spent count of one property pool by 1; the fold
+/// has no rules, so legality is the emitter's (<see cref="ItemPools.CheckSpend"/>).
 /// </summary>
 public static class InventoryFold
 {
@@ -42,6 +48,7 @@ public static class InventoryFold
             ItemDropped dropped => Dropped(s, dropped, inCombat),
             ItemClaimed claimed => Claimed(s, claimed, inCombat),
             WeaponSetsSwapped swapped => Swapped(s, swapped),
+            ItemChargeSpent spent => ChargeSpent(s, spent),
             CoinChanged coin => CoinChange(s, coin),
             _ => s,
         };
@@ -82,6 +89,11 @@ public static class InventoryFold
         if (item.StackMax < 1 || item.Spent < 0 || item.Spent >= item.StackMax)
         {
             throw Refuse(e, $"has spent {item.Spent} outside a stack of {item.StackMax}");
+        }
+
+        if (!item.Pools.IsEmpty)
+        {
+            throw Refuse(e, "has pool spends; a new item starts with every pool full");
         }
 
         foreach (var other in s.Items)
@@ -197,6 +209,29 @@ public static class InventoryFold
         var unit = s.FindUnit(e.Unit) ?? throw Refuse(e, $"names unit {e.Unit.Value}, which does not exist");
         var flipped = unit with { ActiveSet = unit.ActiveSet == WeaponSetId.A ? WeaponSetId.B : WeaponSetId.A };
         return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), flipped) };
+    }
+
+    /// <summary>
+    /// One use of a property pool (M1-16e-3 lead's call 6; Critic N2): the item exists, <see cref="ItemChargeSpent.Unit"/>
+    /// holds it and the pool id is a content id; its spent count rises by 1. Whether the item declares the pool and has a
+    /// use left is <see cref="ItemPools.CheckSpend"/>'s, at emission: the fold has no rules.
+    /// </summary>
+    private static GameState ChargeSpent(GameState s, ItemChargeSpent e)
+    {
+        var index = IndexOf(s, e.Item) ?? throw Refuse(e, $"names no item {e.Item}");
+        var item = s.Items[index];
+        if (item.Location.Holder != e.Unit)
+        {
+            throw Refuse(e, $"spends item {e.Item} at {item.Location}, which is not held by unit {e.Unit.Value}");
+        }
+
+        if (e.Pool is null || !ContentId.IsValid(e.Pool))
+        {
+            throw Refuse(e, $"spends pool '{e.Pool}', but pool '{e.Pool}' is not a content id ([a-z0-9_.:-])");
+        }
+
+        var spent = Pools.WithSpent(item.Pools, e.Pool, checked(ItemPools.Spent(item, e.Pool) + 1));
+        return s with { Items = s.Items.SetItem(index, item with { Pools = spent }) };
     }
 
     private static (int Index, ItemInstance Item) Find(GameState s, GameEvent e, int id, ItemLocation? from)

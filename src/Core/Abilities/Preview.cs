@@ -454,9 +454,9 @@ public static partial class AbilityUse
             // square when it moves none), shown when Push's verb part contributes to that plan. The preview assumes the
             // target survives step 8 (lead's call 15). M1-16e-2 lead's call 18: its Drive is Driving's square for that
             // landing (null on a reaction role, which DriveSquare refuses).
-            var stepTen = WeaponAttack.StepTenParts(rules, paid, user, unit, ability, plan);
-            var forced = Resolution.ForcedPlanOf(rules, paid, user, stepTen, unit);
-            if (WeaponAttack.PushContributes(ability, stepTen, forced))
+            var stepTen = WeaponAttack.StepTenOf(rules, paid, user, unit, ability, plan);
+            var forced = Resolution.ForcedPlanOf(rules, paid, user, stepTen.Parts, unit);
+            if (WeaponAttack.PushContributes(stepTen, forced))
             {
                 var landing = LandingOf(paid, unit, forced);
                 var drive = landing is { } l ? WeaponAttack.DriveSquare(rules, paid, user, unit, plan, l) : null;

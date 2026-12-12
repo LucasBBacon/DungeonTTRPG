@@ -668,6 +668,13 @@ public sealed class RulesContext
 
             var condition = FindCondition(id);
 
+            // M1-16e-3 (lead's call 15): an onHit save gates condition records only, so the charge's save has no plain
+            // Effects.Apply branch. The record is what counts: a condition-kind definition with no record is refused too.
+            if (condition is null && ability.Cost.Kind == CostKind.OnHit && ability.Resolve is SaveResolve)
+            {
+                throw new ContentLoadException(ability.File, field, $"\"{id}\" is not a condition record; an onHit save gates conditions only.");
+            }
+
             // CO 7.1: no hard condition from an at-will or a reaction. M1-23's cooldowns widen "limited" later.
             if (condition is { IsHard: true } && !limited)
             {

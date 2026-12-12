@@ -272,16 +272,19 @@ internal static class Resolution
     /// <see cref="Continue"/> builds it. Taking pays the candidate (<see cref="Pay"/>: no budget bits, then its pool spend)
     /// and raises <see cref="AbilityCostPaid"/> with the default charge and no second <see cref="AbilityUsed"/>; for an
     /// opener before round 1, a <see cref="RefillTag.Turn"/> pool spend is merged into
-    /// <see cref="OpenerCharge.TurnPools"/> (sorted by pool id, counts summed). The hit then lands
-    /// (<see cref="LandWeapon"/>) with the candidate's effects after the weapon's own (step 11). Declining asks about
-    /// the next payable <c>onHit</c> ability the user holds after the candidate in ordinal order (a new decision and frame,
+    /// <see cref="OpenerCharge.TurnPools"/> (sorted by pool id, counts summed); a candidate the frame's weapon grants
+    /// (M1-16e-3) is paid by the item too (<see cref="PayCharge"/>, <see cref="ItemChargeSpent"/>). The hit then lands
+    /// (<see cref="LandWeapon"/>) with the candidate as its charge: its forced parts join step 10, and its save or its
+    /// effects come after the weapon's own effects (step 11). Declining asks about
+    /// the next offered <c>onHit</c> ability after the candidate in the walk (<see cref="NextOnHit"/>; a new decision and frame,
     /// <see cref="DecisionRequested"/> last), or else lands the hit with nothing more: at most one is taken per hit (plan
     /// call 18). Nothing is drawn before the landing. Then the remaining targets and <see cref="AbilityResolved"/> follow
     /// as in <see cref="Use"/>. The caller raises <see cref="DecisionResolved"/> first.
     /// <para>
     /// The rules-dependent part of the frame is checked here, and a mismatch throws <see cref="InvalidOperationException"/>:
-    /// the ability is a weapon attack with an attack mode, the candidate's cost is <c>onHit</c>, and the plan uses the
-    /// frame's weapon instance, roll mode and roll ability.
+    /// the ability is a weapon attack with an attack mode, the candidate's cost is <c>onHit</c>, the plan uses the
+    /// frame's weapon instance, roll mode and roll ability, and the user holds the candidate or the frame's weapon grants
+    /// it on this plan (<see cref="ItemPools.Grants"/>; M1-16e-3 lead's call 20).
     /// </para>
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) ContinueOnHit(RulesContext rules, GameState s, bool take)
@@ -319,23 +322,30 @@ internal static class Resolution
         var use = new InFlight(
             frame.User, ability, frame.Target, frame.Locked, 0, frame.Harmful, frame.Mode, frame.AttackAbility, frame.DeclineVerb);
         s = s with { Pending = null, Resolution = null };
-        var plan = Replan(rules, s, use, target, frame, DeclaredRole(use));
+        var role = DeclaredRole(use);
+        var plan = Replan(rules, s, use, target, frame, role);
+        var user = s.FindUnit(frame.User)!;
+        if (!user.Abilities.Contains(frame.Candidate, StringComparer.Ordinal)
+            && !ItemPools.Grants(rules, s, frame.Weapon, plan, role).Contains(frame.Candidate, StringComparer.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"The asked candidate \"{frame.Candidate}\" is neither held by unit {frame.User.Value} nor granted by its weapon [{frame.Weapon}].");
+        }
 
-        var extra = default(ImmutableArray<AbilityEffect>);
+        AbilityDefinition? charge = null;
         if (take)
         {
-            var (_, pools, paid) = Pay(rules, s, frame.User, onHit);
-            events.Add(new AbilityCostPaid(frame.User, onHit.Id, default, pools));
-            s = ChargeOpener(rules, paid, frame.User, pools);
-            extra = onHit.Effects;
+            (s, var pools) = PayCharge(rules, s, frame.User, onHit, GrantorOf(rules, s, frame.User, onHit.Id, plan, role), events);
+            s = ChargeOpener(rules, s, frame.User, pools);
+            charge = onHit;
         }
-        else if (NextOnHit(rules, s, frame.User, frame.Candidate) is { } next)
+        else if (NextOnHit(rules, s, frame.User, target, ability, plan, role, frame.Candidate) is { } next)
         {
             s = Suspend(s, frame with { Candidate = next }, events, DecisionKind.OnHit, frame.User);
             return (events.ToImmutable(), s);
         }
 
-        s = LandWeapon(rules, s, use, target, plan, result, events, extra);
+        s = LandWeapon(rules, s, use, target, plan, result, events, charge);
         if (s.Resolution is { } again && s.Ended is null)
         {
             // M1-16c-2 Task 11 (defensive: no M1 on-hit fixture holds a Cleave weapon): the landing's Cleave asked, so the
@@ -387,12 +397,17 @@ internal static class Resolution
 
     /// <summary>
     /// The step-7 gate (M1-16b-2 Task 17; ruling 4; plan calls 18 and 19, the owner's 2026-12-09 answers): the first
-    /// ability <paramref name="user"/> holds after <paramref name="after"/> (from the start when null) in ordinal order
-    /// whose cost is <c>onHit</c> and that it can pay (<see cref="AbilityUse.Payable"/>), when the user is a party unit
+    /// ability after <paramref name="after"/> (from the start when null) in the walk (<see cref="Walk"/>: the abilities
+    /// <paramref name="user"/> holds and those the attack's source instance grants, M1-16e-3 lead's call 8) whose cost is
+    /// <c>onHit</c>, that it can pay (<see cref="AbilityUse.Payable"/>, from the item's pool for a grant:
+    /// <see cref="GrantorOf"/>) and that is not predictably void on <paramref name="attack"/>'s hit on
+    /// <paramref name="target"/> (<see cref="WeaponAttack.ChargeVoid"/>, lead's call 11), when the user is a party unit
     /// in a fight that has not ended, on its own turn or as the opener before round 1; null otherwise. A foe is never
     /// asked (until M1-23), and off its own turn the policy reader <see cref="OffTurnCharge"/> takes over (M1-16d-2).
     /// </summary>
-    private static string? NextOnHit(RulesContext rules, GameState s, UnitId user, string? after)
+    private static string? NextOnHit(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition attack, AttackPlan plan, AttackRole role,
+        string? after)
     {
         if (s.Ended is not null || s.Combat is null || s.FindUnit(user) is not { Faction: Faction.Party } holder)
         {
@@ -404,20 +419,83 @@ internal static class Resolution
             return null;
         }
 
-        foreach (var id in holder.Abilities)
+        foreach (var id in Walk(rules, s, holder, plan, role))
         {
             if (after is not null && string.CompareOrdinal(id, after) <= 0)
             {
                 continue;
             }
 
-            if (rules.FindAbility(id) is { Cost.Kind: CostKind.OnHit } ability && AbilityUse.Payable(rules, s, user, ability) == CommandError.None)
+            if (rules.FindAbility(id) is { Cost.Kind: CostKind.OnHit } ability
+                && AbilityUse.Payable(rules, s, user, ability, GrantorOf(rules, s, user, id, plan, role)) == CommandError.None
+                && !WeaponAttack.ChargeVoid(rules, s, user, target, attack, plan, ability))
             {
                 return id;
             }
         }
 
         return null;
+    }
+
+    // M1-16e-3 lead's call 8: the step-7 walk, one ordinal, distinct union of the abilities `holder` holds and those the
+    // attack's source instance grants (ItemPools.Grants), so the `after` cursor and a saved candidate keep working.
+    private static ImmutableArray<string> Walk(RulesContext rules, GameState s, Unit holder, AttackPlan plan, AttackRole role)
+    {
+        var grants = ItemPools.Grants(rules, s, plan.Source.Instance, plan, role);
+        if (grants.IsEmpty)
+        {
+            return holder.Abilities;
+        }
+
+        var walk = holder.Abilities.ToBuilder();
+        foreach (var id in grants)
+        {
+            ItemPools.InsertOrdinal(walk, id);
+        }
+
+        return walk.ToImmutable();
+    }
+
+    // M1-16e-3 lead's calls 7 and 8: the instance that pays the walked charge `id`: none when `user` holds it (the unit pays,
+    // from its own pool), else the attack's source instance, whose grant it is.
+    private static int? GrantorOf(RulesContext rules, GameState s, UnitId user, string id, AttackPlan plan, AttackRole role)
+    {
+        if (s.FindUnit(user)!.Abilities.Contains(id, StringComparer.Ordinal))
+        {
+            return null;
+        }
+
+        return ItemPools.Grants(rules, s, plan.Source.Instance, plan, role).Contains(id, StringComparer.Ordinal)
+            ? plan.Source.Instance
+            : throw new InvalidOperationException($"Unit {user.Value} neither holds \"{id}\" nor is granted it by its weapon.");
+    }
+
+    // M1-16e-3 lead's call 6: a taken onHit charge is paid: Pay (no budget bits, then the unit's pool spend), then
+    // AbilityCostPaid with the default charge, then, for a grant, the item's spend (ItemPools.Spend, after the emission
+    // check ItemPools.CheckSpend) and its ItemChargeSpent. Returns the state and Pay's unit pool spends.
+    private static (GameState Next, ImmutableArray<PoolSpend> Pools) PayCharge(
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition charge, int? grantor,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        var (_, pools, paid) = Pay(rules, s, user, charge);
+        events.Add(new AbilityCostPaid(user, charge.Id, default, pools));
+        if (grantor is not { } instance)
+        {
+            return (paid, pools);
+        }
+
+        var item = Inventory.Find(paid, instance)
+            ?? throw new InvalidOperationException($"The granting item [{instance}] of \"{charge.Id}\" is not in the state.");
+        var property = ItemPools.GrantingProperty(rules, item, charge.Id)
+            ?? throw new InvalidOperationException($"Item [{instance}] ({item.Record}) has no property granting \"{charge.Id}\".");
+        if (ItemPools.CheckSpend(rules, paid, item, property) != CommandError.None)
+        {
+            throw new InvalidOperationException($"Item [{instance}] has no use of '{property}' left to pay \"{charge.Id}\".");
+        }
+
+        var (next, spent) = ItemPools.Spend(paid, user, instance, property);
+        events.Add(spent);
+        return (next, pools);
     }
 
     /// <summary>
@@ -427,9 +505,12 @@ internal static class Resolution
     /// order whose cost is <c>onHit</c> and that it can pay (<see cref="AbilityUse.Payable"/>); on a reaction attack
     /// (<see cref="WeaponAttack.IsReaction"/>) one that applies a condition (<see cref="AppliesCondition"/>) is skipped
     /// whole (VG 6.4 rule 5). Null otherwise. Pure: it draws nothing. A foe never pays (lead's call 16, until M1-23), and
-    /// the own turn is <see cref="NextOnHit"/>'s ask.
+    /// the own turn is <see cref="NextOnHit"/>'s ask. M1-16e-3 (lead's calls 8 and 11): the walk is <see cref="Walk"/>, the
+    /// held and granted abilities in one ordinal union; a grant is paid from the item (the returned grantor,
+    /// <see cref="GrantorOf"/>), and a predictably void charge (<see cref="WeaponAttack.ChargeVoid"/>) is skipped.
     /// </summary>
-    private static AbilityDefinition? OffTurnCharge(RulesContext rules, GameState s, UnitId user, AttackRole role)
+    private static (AbilityDefinition Charge, int? Grantor)? OffTurnCharge(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition attack, AttackPlan plan, AttackRole role)
     {
         if (s.Ended is not null || s.Combat is null
             || s.FindUnit(user) is not { Faction: Faction.Party, OffTurnOnHit: OnHitPolicy.Always } holder)
@@ -443,7 +524,7 @@ internal static class Resolution
         }
 
         bool reaction = WeaponAttack.IsReaction(role);
-        foreach (var id in holder.Abilities)
+        foreach (var id in Walk(rules, s, holder, plan, role))
         {
             if (rules.FindAbility(id) is not { Cost.Kind: CostKind.OnHit } ability)
             {
@@ -455,9 +536,11 @@ internal static class Resolution
                 continue;
             }
 
-            if (AbilityUse.Payable(rules, s, user, ability) == CommandError.None)
+            var grantor = GrantorOf(rules, s, user, id, plan, role);
+            if (AbilityUse.Payable(rules, s, user, ability, grantor) == CommandError.None
+                && !WeaponAttack.ChargeVoid(rules, s, user, target, attack, plan, ability))
             {
-                return ability;
+                return (ability, grantor);
             }
         }
 
@@ -1119,7 +1202,7 @@ internal static class Resolution
     // never aims or lunges, so the two never compete; the miss is not a hit for any rule. Then the stop. On a hit the
     // step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for the user, its
     // frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up); else, off the
-    // user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3), its effects landing after the weapon's;
+    // user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3) and LandWeapon lands it as the charge;
     // otherwise LandWeapon. `preWindow` is the setup before the reaction window (the plan's, or the suspended frame's),
     // which Graze's reaction test reads (W 7.6).
     private static GameState Struck(
@@ -1131,13 +1214,13 @@ internal static class Resolution
         events.Add(new AttackRolled(use.User, target, result));
         if (!result.Hit)
         {
-            s = RecordAttackFacts(rules, s, use, target, plan);
+            s = RecordAttackFacts(rules, s, use, target, plan, events);
             s = Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
             VerbFired? topple = null;
             if (s.Ended is null
                 && WeaponAttack.FloorerQualifies(result, parried, WeaponAttack.ToppleMissByFor(rules, plan.Source.Item, plan.Verb)))
             {
-                (s, _, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events);
+                (s, _, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events, reserved: false);
             }
 
             s = BindingParried(rules, s, target, use.User, parried, events);
@@ -1152,7 +1235,8 @@ internal static class Resolution
             return s;
         }
 
-        if (NextOnHit(rules, s, use.User, after: null) is { } candidate)
+        var role = DeclaredRole(use);
+        if (NextOnHit(rules, s, use.User, target, use.Ability, plan, role, after: null) is { } candidate)
         {
             var frame = new AbilityFrame(
                 use.User, use.Ability.Id, use.Target, use.Locked, index, null, setup, roll, candidate, null, [],
@@ -1161,12 +1245,11 @@ internal static class Resolution
             return Suspend(s, frame, events, DecisionKind.OnHit, use.User);
         }
 
-        if (OffTurnCharge(rules, s, use.User, DeclaredRole(use)) is { } charge)
+        if (OffTurnCharge(rules, s, use.User, target, use.Ability, plan, role) is var (charge, grantor))
         {
             // M1-16d-2 lead's call 13: no ChargeOpener (off the own turn there is no opener) and no Suspend.
-            var (_, pools, paid) = Pay(rules, s, use.User, charge);
-            events.Add(new AbilityCostPaid(use.User, charge.Id, default, pools));
-            return LandWeapon(rules, paid, use, target, plan, result, events, charge.Effects);
+            (s, _) = PayCharge(rules, s, use.User, charge, grantor, events);
+            return LandWeapon(rules, s, use, target, plan, result, events, charge);
         }
 
         return LandWeapon(rules, s, use, target, plan, result, events);
@@ -1177,16 +1260,20 @@ internal static class Resolution
     /// <see cref="Unit.LastUsed"/> entry <see cref="TurnKeys.Exploit"/> is set to <see cref="GameState.TurnId"/> (only the
     /// attacker's unit is rebuilt), before the damage is rolled; then <see cref="Land"/> with the plan's parts (the damage,
     /// the record's forced movement and its effects); then <see cref="ExploitApplied"/> when the hit took Exploit and the run
-    /// has not ended, even if the target died. <paramref name="extraEffects"/>, when given (a taken step-7 <c>onHit</c>
-    /// ability's, M1-16b-2 Task 17), land after the record's effects with the same damage event (W 7.5 step 11). Between
+    /// has not ended, even if the target died. <paramref name="charge"/>, when given, is the taken step-7 <c>onHit</c>
+    /// ability (M1-16b-2 Task 17; M1-16e-3 Task 7) and joins steps 9 to 11: a charge with a <c>resolve</c> reserves the
+    /// target's step-9 save slot, so no Topple (lead's call 14, <see cref="WeaponAttack.ToppleSave"/>); its forced parts
+    /// join step 10 in W 7.2 order (<see cref="WeaponAttack.StepTenOf"/>; lead's call 13); and at step 11, after the
+    /// record's effects and with the same damage event, its effects land, or, when it has a <c>resolve</c>, its save gates
+    /// them (<see cref="ChargeSave"/>; lead's call 15). Between
     /// the landing and <see cref="ExploitApplied"/>, Skewer (step 12, <see cref="Skewered"/>) on <paramref name="result"/>,
     /// the roll that hit; its crit is <paramref name="result"/>'s; then Cleave (step 12, <see cref="Cleaved"/>), a second
     /// attack with its own roll from the same anchor, whose <see cref="VerbFired"/> fills the step-15 slot. When the
     /// Cleave's window asks (M1-16c-2 Task 11), the use suspends there and nothing of step 15 is raised: the resume
     /// (<c>DecideCleave</c>) raises it. On a target that stands after step 8, Topple (step 9, <see cref="Toppled"/>) runs
     /// between the damage and the forced movement, and its damage event goes on to the rest.
-    /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenParts"/>: the record's parts and Push's verb part,
-    /// one plan resolved once; Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
+    /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenOf"/>: the record's parts, the charge's and Push's
+    /// verb part, one plan resolved once; Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
     /// fills the step-15 slot only when its part contributed (<see cref="WeaponAttack.PushContributes"/>). When it
     /// contributed and the target moved, Driving (step 14, M1-16e-2 lead's call 18) steps the user into the vacated square
     /// (<see cref="WeaponAttack.DriveSquare"/> on the state just before step 10, then <see cref="Driven"/>), after the
@@ -1194,9 +1281,9 @@ internal static class Resolution
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
-        ImmutableArray<GameEvent>.Builder events, ImmutableArray<AbilityEffect> extraEffects = default)
+        ImmutableArray<GameEvent>.Builder events, AbilityDefinition? charge = null)
     {
-        s = RecordAttackFacts(rules, s, use, target, plan);
+        s = RecordAttackFacts(rules, s, use, target, plan, events);
         if (plan.ExploitDice > 0)
         {
             s = MarkUsed(s, use.User, TurnKeys.Exploit);
@@ -1211,17 +1298,20 @@ internal static class Resolution
         {
             DamageEvent damage;
             VerbFired? topple;
-            (s, damage, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events);
+            (s, damage, topple) = Toppled(
+                rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events, reserved: charge?.Resolve is not null);
             pending ??= topple;
             if (s.Ended is null && s.FindUnit(target) is not null)
             {
-                // W 7.5 step 10 (M1-16c-2 Task 7): the record's parts and Push's verb part, planned once from the user's
-                // square now. Push fires only when its part contributed: Applied when the target moved, else Blocked.
-                var parts = WeaponAttack.StepTenParts(rules, s, use.User, target, use.Ability, plan);
+                // W 7.5 step 10 (M1-16c-2 Task 7; M1-16e-3 lead's call 13): the record's parts, the charge's and Push's
+                // verb part, planned once from the user's square now. Push fires only when its part (StepTen.PushPart)
+                // contributed: Applied when the target moved, else Blocked.
+                var stepTen = WeaponAttack.StepTenOf(rules, s, use.User, target, use.Ability, plan, charge);
+                var parts = stepTen.Parts;
                 var before = s;
                 ForcedPlan? forced;
-                (s, forced) = LandRest(rules, s, use, target, parts, damage, extraEffects, events);
-                if (WeaponAttack.PushContributes(use.Ability, parts, forced))
+                (s, forced) = LandRest(rules, s, use, target, parts, damage, charge, events);
+                if (WeaponAttack.PushContributes(stepTen, forced))
                 {
                     pending ??= new VerbFired(
                         VerbIds.Push, use.User, [target], forced!.Path.Length >= 1 ? VerbResult.Applied : VerbResult.Blocked);
@@ -1325,8 +1415,28 @@ internal static class Resolution
     // attacks count; a monster profile, an improvised or unarmed attack, an action-cost weapon attack and a skill contest
     // do not). The Primary test guards 16d's roles: no M1 Cleave
     // follow-up reaches it with the trigger unset.
-    private static GameState RecordAttackFacts(RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan)
+    // M1-16e-3 lead's call 21 (owner answer 26; Review Focus 1): first, before that guard, so the opener and every
+    // reaction spend too, a plan with Forestroke spends the source item's Forestroke pool (ItemChargeSpent, added to
+    // `events`). It runs after the last Replan, so a resumed attack is planned on the unspent pool and keeps its mode;
+    // the Cleave plan never has it.
+    private static GameState RecordAttackFacts(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events)
     {
+        if (plan.Forestroke)
+        {
+            int instance = plan.Source.Instance!.Value;
+            if (Inventory.Find(s, instance) is not { } item
+                || ItemPools.CheckSpend(rules, s, item, PropertyRules.ForestrokeId) != CommandError.None)
+            {
+                throw new InvalidOperationException(
+                    $"The Forestroke attack of unit {use.User.Value} cannot spend item [{instance}]'s Forestroke pool.");
+            }
+
+            ItemChargeSpent spent;
+            (s, spent) = ItemPools.Spend(s, use.User, instance, PropertyRules.ForestrokeId);
+            events.Add(spent);
+        }
+
         if (s.Combat is not { } c || !c.HoldsTurn(use.User))
         {
             return s;
@@ -1358,12 +1468,13 @@ internal static class Resolution
     // SaveRolled. Then Prone goes through the CO 9.2 pipeline from the blocks (ConditionEntry.Verb), its contest passed
     // unless the save succeeded, with the damage event `mark`. Returns the damage event after it (for LandRest) and the
     // VerbFired (Applied, or Resisted when the pipeline stopped Prone) for LandWeapon to raise at step 15, or Struck to
-    // raise as the miss branch's closing event; with no attempt, `mark` and null.
+    // raise as the miss branch's closing event; with no attempt, `mark` and null. `reserved` is true when a taken charge
+    // with a resolve holds the target's save slot (M1-16e-3 lead's call 14): then there is no attempt.
     private static (GameState Next, DamageEvent Mark, VerbFired? Fired) Toppled(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, DamageEvent mark,
-        ImmutableArray<GameEvent>.Builder events)
+        ImmutableArray<GameEvent>.Builder events, bool reserved)
     {
-        if (WeaponAttack.ToppleSave(rules, s, use.User, target, plan) is not { } setup)
+        if (WeaponAttack.ToppleSave(rules, s, use.User, target, plan, reserved) is not { } setup)
         {
             return (s, mark, null);
         }
@@ -1464,7 +1575,7 @@ internal static class Resolution
         events.Add(new AttackDeclared(
             user, second, cleave.Source.Kind, cleave.Setup.Mode, cleave.Aim, cleave.Spec.Ability, cleave.Source.Item?.Id,
             AttackRole.Cleave));
-        s = RecordAttackFacts(rules, s, use, second, cleave);
+        s = RecordAttackFacts(rules, s, use, second, cleave, events);
 
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, cleave.Setup.Mode);
@@ -1827,19 +1938,18 @@ internal static class Resolution
             : ForcedMovement.Plan(rules, s, user, holder.Pos, target, parts);
 
     // The damage of parts (the record's own, or a weapon plan's; a crit doubling the dice), then the forced movement
-    // (M1-13b plan call 8), then the ability's effects on a target that still stands, then extraEffects (a taken onHit
-    // ability's, M1-16b-2 Task 17) with the same damage event: LandDamage, then, when the target stands, LandRest with the
-    // ability's forced movement and a fresh damage event.
+    // (M1-13b plan call 8), then the ability's effects on a target that still stands: LandDamage, then, when the target
+    // stands, LandRest with the ability's forced movement, a fresh damage event and no charge.
     private static GameState Land(
         RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events,
-        ImmutableArray<DamagePart> parts, ImmutableArray<AbilityEffect> extraEffects = default)
+        ImmutableArray<DamagePart> parts)
     {
         bool alive;
         (s, alive) = LandDamage(rules, s, use, target, crit, events, parts);
         if (alive)
         {
             (s, _) = LandRest(
-                rules, s, use, target, use.Ability.ForcedMovement, new DamageEvent(TransformUsed: false), extraEffects, events);
+                rules, s, use, target, use.Ability.ForcedMovement, new DamageEvent(TransformUsed: false), charge: null, events);
         }
 
         return s;
@@ -1866,11 +1976,13 @@ internal static class Resolution
     // W 7.5 steps 10 and 11: the forced move of `parts` (M1-13b plan call 8: planned once, from the user's square now,
     // before the effects; skipped when ForcedPlanOf gives null, or when the verb-moved drop left nothing, so no ForcedMoved
     // is raised: M1-16c-2 lead's call 13), then, on a target that still stands, the ability's
-    // effects and extraEffects (a taken onHit ability's, M1-16b-2 Task 17), passing the damage event `mark` from one
-    // application to the next. Returns the forced plan (null when there was none) so a weapon landing can read it.
+    // effects and then the charge's (a taken onHit ability, M1-16b-2 Task 17), passing the damage event `mark` from one
+    // application to the next. A charge with no resolve lands its effects; one with a resolve lands them only through
+    // ChargeSave (M1-16e-3 lead's call 15; Review Focus 3), never also as plain effects, so Dazed is applied once.
+    // Returns the forced plan (null when there was none) so a weapon landing can read it.
     private static (GameState Next, ForcedPlan? Plan) LandRest(
         RulesContext rules, GameState s, InFlight use, UnitId target, ImmutableArray<ForcedPart> parts, DamageEvent mark,
-        ImmutableArray<AbilityEffect> extraEffects, ImmutableArray<GameEvent>.Builder events)
+        AbilityDefinition? charge, ImmutableArray<GameEvent>.Builder events)
     {
         var plan = ForcedPlanOf(rules, s, use.User, parts, target);
         if (plan is not null && !(plan.Contributing.IsEmpty && plan.VerbDropped))
@@ -1886,12 +1998,73 @@ internal static class Resolution
 
         var source = new EffectSource(use.User);
         (s, mark) = ApplyEffects(rules, s, use, target, use.Ability.Effects, source, mark, events);
-        if (!extraEffects.IsDefault && s.Ended is null && s.FindUnit(target) is not null)
+        if (charge is not null && s.Ended is null && s.FindUnit(target) is not null)
         {
-            (s, _) = ApplyEffects(rules, s, use, target, extraEffects, source, mark, events);
+            s = charge.Resolve is null
+                ? ApplyEffects(rules, s, use, target, charge.Effects, source, mark, events).Next
+                : ChargeSave(rules, s, use, target, charge, mark, events);
         }
 
         return (s, plan);
+    }
+
+    // W 7.5 step 11 for a taken charge with a resolve (M1-16e-3 lead's call 15; Critic S8; Review Focus 3): one save of
+    // the charge's SaveResolve (Thunderous: Fortitude) against the user's abilityDifficulty, as Toppled rolls it: an
+    // auto-failing target raises SaveAutoFailed and draws nothing; otherwise one d20 and SaveRolled. Then each of the
+    // charge's effects, every one a condition record (the load refuses others, Task 2), goes through the CO 9.2 pipeline
+    // on the AbilityUse entry, its contest passed unless the save succeeded, with the damage event `mark` passed from one
+    // application to the next. The forced movement has already landed (step 10), so a passed save gates the effects only;
+    // Decide and Saved are not reused, as they cancel forced movement on a pass. Stops when the run ends or the target
+    // is gone.
+    private static GameState ChargeSave(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityDefinition charge, DamageEvent mark,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        var save = charge.Resolve is SaveResolve r
+            ? r.Save
+            : throw new InvalidOperationException($"The charge \"{charge.Id}\" resolves by {charge.Resolve}, not by a save.");
+        long difficulty = Effects.Number(rules, s, use.User, "abilityDifficulty");
+        bool saved = false;
+        if (Conditions.AutoFails(rules, s, target, save))
+        {
+            events.Add(new SaveAutoFailed(target, save));
+        }
+        else
+        {
+            var setup = Contests.PrepareSave(rules, s, target, save, difficulty);
+            D20Roll roll;
+            (roll, s) = CombatDraw.D20(s, setup.Mode);
+            var check = Contests.ResolveCheck(setup, roll);
+            events.Add(new SaveRolled(target, check));
+            saved = check.Success;
+        }
+
+        var source = new EffectSource(use.User);
+        foreach (var effect in charge.Effects.IsDefault ? [] : charge.Effects)
+        {
+            if (rules.FindCondition(effect.Id) is null)
+            {
+                throw new InvalidOperationException(
+                    $"The charge \"{charge.Id}\" has a save, so its effect \"{effect.Id}\" must be a condition record.");
+            }
+
+            var (applied, next, outcome, _) = Conditions.Run(
+                rules,
+                s,
+                new ConditionApplication(
+                    effect.Id, target, source, ConditionEntry.AbilityUse, ContestPassed: !saved,
+                    Value: effect.Value, Worsen: effect.Worsen, Duration: effect.Duration,
+                    RecordedDifficulty: difficulty, DamageEvent: mark));
+            events.AddRange(applied);
+            s = next;
+            mark = new DamageEvent(outcome.TransformUsed);
+            if (s.Ended is not null || s.FindUnit(target) is null)
+            {
+                return s;
+            }
+        }
+
+        return s;
     }
 
     // Effects on the target, from `source`: a plain effect is applied (EffectApplied); a condition goes through the CO 9.2

@@ -537,21 +537,25 @@ public class ReactionReplayTests
     private const string Receive = "verb.receive";
     private static readonly GridPos Entered = new(2, 0);
 
-    private static GameState ReceiveScene(ulong seed, Func<Unit, Unit>? hero = null, Unit? foe = null)
+    // M1-16e-3 Task 9: `pike` and `rules` arm the Keep Back pike under KeepBackR.
+    private static GameState ReceiveScene(
+        ulong seed, Func<Unit, Unit>? hero = null, Unit? foe = null, string pike = Pike, RulesContext? rules = null)
     {
         var h = Hero(1, 0, 0, str: 2);
         var s = GameState.Create(Open, [hero is null ? h : hero(h), foe ?? ToughFoe(2, 3, 0)], seed);
-        return InFight(Arm(R, s, H, Pike), F, H);
+        return InFight(Arm(rules ?? R, s, H, pike), F, H);
     }
 
     // `u` also holding TraitCharge (ordinal), on the off-turn onHit `policy`.
     private static Unit Charged(Unit u, OnHitPolicy policy = OnHitPolicy.Never) =>
         u with { Abilities = [.. u.Abilities.Append(TraitChargeId).Order(StringComparer.Ordinal)], OffTurnOnHit = policy };
 
-    // H's Receive in `entry`: its ReactionTaken, then an AttackDeclared with the Receive role and the pike, on F (or `target`).
-    private static bool Received(Played p, int entry, UnitId? target = null) =>
+    // H's Receive in `entry`: its ReactionTaken, then an AttackDeclared with the Receive role and `weapon` (the pike), on F
+    // (or `target`).
+    private static bool Received(Played p, int entry, UnitId? target = null, string weapon = Pike) =>
         Of<ReactionTaken>(p, entry).Contains(new ReactionTaken(H, Receive))
-        && Of<AttackDeclared>(p, entry).SingleOrDefault(d => d.Source == H) is { Role: AttackRole.Receive, Weapon: Pike } d
+        && Of<AttackDeclared>(p, entry).SingleOrDefault(d => d.Source == H) is { Role: AttackRole.Receive, Weapon: var w } d
+        && w == weapon
         && d.Target == (target ?? F);
 
     // H's one attack roll in `entry`.
@@ -617,11 +621,11 @@ public class ReactionReplayTests
     ];
 
     // The split at k = 1 saves the Enter frame, F on the square it entered, and no d20 drawn in entry 0.
-    private static void AssertEnterFrame(Played played, Entry[] script)
+    private static void AssertEnterFrame(Played played, Entry[] script, RulesContext? rules = null)
     {
         Assert.Empty(played.Events[0].OfType<AttackRolled>());
         Assert.Single(played.Events[0].OfType<DecisionRequested>());
-        var mid = Apply(played, script, played.Initial, 0, 1).Final;
+        var mid = Apply(played, script, played.Initial, 0, 1, rules).Final;
         string saved = Snapshot.Save(mid);
         Assert.Contains("\"phase\":\"Enter\"", saved);
         var frame = Snapshot.Load(saved).Moving!;
@@ -838,5 +842,229 @@ public class ReactionReplayTests
         Assert.Equal(AttackRole.Opportunity, Of<AttackDeclared>(played, 6).Single().Role);
         Assert.Contains(played.Events[0], e => e is ConditionEnded { ConditionId: Conditions.HiddenId, Holder.Value: 1 });
         AssertReplays(played, script, seed, PikeR);
+    }
+
+    // --- M1-16e-3 Task 9 (W 21.2 :2259-2262; owner answer 17; lead's calls 9, 11 and 19; Q7): the Keep Back rows. The
+    // Receive scene with the Keep Back pike (ChargeFixtures.KeepBackPike: prop.keep_back, a rest pool of 2, granting the
+    // reactionOnly ability.item.keep_back, which pushes 1, verb-sourced). H's off-turn onHit policy is always (Q7), set by
+    // the policy command or on the unit. Each row is "pin: passes at HEAD" (Tasks 6b-8 built Keep Back); each first
+    // asserts its push (KeptBack), so it fails if Keep Back is off, and AssertReplays splits it at every k, so the item's
+    // pool spends round-trip through Snapshot and the command log. ---
+
+    private const string KeepBackId = "ability.item.keep_back";
+    private const string KeepBackPool = "prop.keep_back";
+
+    // The Keep Back rules: R's records on ChargeFixtures' content. Qualified: a bare RulesWith binds to WeaponFixtures.
+    private static readonly RulesContext KeepBackR = ChargeFixtures.RulesWith([AbilityFixtures.Opportunity(), TraitCharge]);
+
+    // F pushed 1 from Entered, away from H at (0,0).
+    private static readonly GridPos KeptBackTo = new(3, 0);
+
+    private static ItemInstance HMain(GameState s) => Inventory.At(s, new WeaponSetSlot(H, WeaponSetId.A, Hand.Main))!;
+
+    // The scene holds the Keep Back pike, unStrained (Global Constraints, test hygiene).
+    private static void AssertKeepBackPike(GameState s)
+    {
+        Assert.Equal(ChargeFixtures.KeepBackPike, HMain(s).Record);
+        Assert.False(Weapons.IsStrained(KeepBackR, s, H, KeepBackR.FindItem(ChargeFixtures.KeepBackPike)!));
+    }
+
+    // H's Keep Back in `entry` on `target`: right after H's AttackRolled, AbilityCostPaid(H, keep_back) then
+    // ItemChargeSpent on the pike `item`; then one ForcedMoved, a verb-sourced push of 1 from `from` to `to`.
+    private static void AssertKeptBack(Played p, int entry, UnitId target, int item, GridPos from, GridPos to)
+    {
+        var events = p.Events[entry];
+        var push = Assert.Single(events.OfType<ForcedMoved>());
+        Assert.Equal((H, target, ForcedKind.Push, from, to, 1), (push.Causer, push.Moved, push.Kind, push.From, push.To, push.Squares));
+        int rolled = events.IndexOf(events.OfType<AttackRolled>().Single(a => a.Attacker == H));
+        var paid = Assert.IsType<AbilityCostPaid>(events[rolled + 1]);
+        Assert.Equal((H, KeepBackId), (paid.User, paid.AbilityId));
+        Assert.Equal(new ItemChargeSpent(H, item, KeepBackPool), events[rolled + 2]);
+        Assert.True(rolled + 2 < events.IndexOf(push));
+    }
+
+    // No Keep Back in `entry`: no Keep Back cost, no item spend, no forced move.
+    private static void AssertNoKeepBack(Played p, int entry)
+    {
+        Assert.DoesNotContain(Of<AbilityCostPaid>(p, entry), c => c.AbilityId == KeepBackId);
+        Assert.Empty(Of<ItemChargeSpent>(p, entry));
+        Assert.Empty(Of<ForcedMoved>(p, entry));
+    }
+
+    // The pike's pools: Keep Back's alone, spent `spent` times (an ImmutableArray compares by reference, so as an array).
+    private static void AssertSpent(int spent, ImmutableArray<PoolSpend> pools) =>
+        Assert.Equal(new[] { new PoolSpend(KeepBackPool, spent) }, pools.ToArray());
+
+    private static ImmutableArray<PoolSpend> PoolsAt(Played p, Entry[] script, int k) =>
+        HMain(Apply(p, script, p.Initial, 0, k, KeepBackR).Final).Pools;
+
+    [Fact]
+    public void A_Keep_Back_Receive_push_replays_identically()
+    {
+        // Pin: passes at HEAD (Tasks 6b-8). W 21.2 "a Receive hit that pushes the mover": the policy command sets H's
+        // off-turn onHit to always; F steps W into the ring and H's Receive hit pays Keep Back and pushes F back to (3,0),
+        // which ends F's walk (lead's call 19). F moves on from the pushed square (no Receive: the reaction is spent), ends
+        // its turn, and H strikes on its turn (reactionOnly: no Keep Back) and ends it. The positive control: the same
+        // seed's step with no policy command Receives and pushes nothing.
+        Entry[] script =
+        [
+            Cmd(new SetOnHitPolicyCommand(H, OnHitPolicy.Always)),
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(Command(H, F)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+
+        var (seed, played) = Seeded(
+            x => ReceiveScene(x, pike: ChargeFixtures.KeepBackPike, rules: KeepBackR),
+            script,
+            p => Received(p, 1, weapon: ChargeFixtures.KeepBackPike) && HRoll(p, 1) is { Hit: true, Crit: false },
+            KeepBackR);
+
+        AssertKeepBackPike(played.Initial);
+        int pike = HMain(played.Initial).Id;
+        AssertReceiveOrder(played, 1);
+        AssertKeptBack(played, 1, F, pike, Entered, KeptBackTo);
+
+        // The ended walk: F's only moves in entry 1 are its step and the push.
+        Assert.Equal(
+            [new UnitMoved(F, new GridPos(3, 0), Entered), new UnitMoved(F, Entered, KeptBackTo)],
+            Of<UnitMoved>(played, 1).Where(m => m.Unit == F));
+        var pushed = Apply(played, script, played.Initial, 0, 2, KeepBackR).Final;
+        Assert.Equal(KeptBackTo, pushed.FindUnit(F)!.Pos);
+        Assert.True(GameState.RoundMarked(pushed, F, RoundKeys.VerbMoved));
+        Assert.Null(pushed.Pending);
+        Assert.Empty(PoolsAt(played, script, 1));
+        AssertSpent(1, PoolsAt(played, script, 2));
+
+        // F moves on; H's own-turn hit or miss never offers Keep Back.
+        Assert.Empty(Of<ReactionTaken>(played, 2));
+        Assert.Equal(Entered, played.Final.FindUnit(F)!.Pos);
+        Assert.Single(Of<AttackDeclared>(played, 4));
+        AssertNoKeepBack(played, 4);
+        AssertSpent(1, HMain(played.Final).Pools);
+
+        var control = Play(ReceiveScene(seed, pike: ChargeFixtures.KeepBackPike, rules: KeepBackR), [script[1]], KeepBackR);
+        Assert.True(Received(control, 0, weapon: ChargeFixtures.KeepBackPike) && HRoll(control, 0).Hit);
+        AssertNoKeepBack(control, 0);
+        AssertReplays(played, script, seed, KeepBackR);
+    }
+
+    // The OA scene of the two-fight row: F (2, 6 HP) starts at Entered, inside H's ring; F's step SE to (3,1) leaves it.
+    private static GameState KeepBackOaScene(ulong seed) =>
+        ReceiveScene(seed, Reacting, Foe(2, Entered.X, Entered.Y) with { Hp = 6 }, ChargeFixtures.KeepBackPike, KeepBackR);
+
+    // Fight 2's foe: the tough foe F2 (3) at (3,0), 2 squares from H on (1,0), added once fight 1 is over. No fixture
+    // starts fight 2 (InFight runs no FightReady): H's opener does.
+    private static (ImmutableArray<GameEvent>, GameState) KeepBackFoe2(GameState s)
+    {
+        // Still in fight 1 (F lived): F2 is not added, so H's opener is refused and the seed search moves on.
+        return ([], s.Combat is null ? s with { Units = s.Units.Add(ToughFoe(3, 3, 0)) } : s);
+    }
+
+    [Fact]
+    public void A_Keep_Back_OA_and_pool_replay_across_two_fights()
+    {
+        // Pin: passes at HEAD (Tasks 6b-8). W 21.2 "Keep Back" across fights. Fight 1: F leaves H's ring and H's pike OA
+        // hit pays Keep Back and pushes F to (3,0), which cancels the step (lead's call 19; F never reaches (3,1)). H
+        // closes to (1,0) and kills F, ending fight 1. Fight 2 is started by H's opener on F2, so Turns.BeginCombat runs
+        // FightReady inside the script: the rest pool keeps its spend. F2, first in initiative, leaves the ring; the OA
+        // hit spends the pool's second use and pushes F2 to (4,0), cancelling its step. In round 2, F2 steps back in and
+        // H's Receive hit pays nothing: the pool is empty.
+        Entry[] script =
+        [
+            Cmd(new SetOnHitPolicyCommand(H, OnHitPolicy.Always)),
+            Cmd(new MoveCommand(F, Direction.SE)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(new MoveCommand(H, Direction.E)),
+            Cmd(Command(H, F)),
+            new(Fixture: KeepBackFoe2),
+            Cmd(Command(H, F2)),
+            Cmd(new MoveCommand(F2, Direction.SE)),
+            Cmd(new EndTurnCommand(F2)),
+            Cmd(new EndTurnCommand(H)),
+            Cmd(new MoveCommand(F2, Direction.W)),
+        ];
+
+        static bool Oa(Played p, int entry, UnitId target) =>
+            Of<AttackDeclared>(p, entry).SingleOrDefault(d => d.Source == H) is { Role: AttackRole.Opportunity, Target: var t }
+            && t == target
+            && HRoll(p, entry) is { Hit: true, Crit: false };
+
+        var (seed, played) = Seeded(
+            KeepBackOaScene,
+            script,
+            p => Oa(p, 1, F) && !Of<UnitDied>(p, 1).Any()
+                && Of<UnitDied>(p, 4).Any()
+                && Oa(p, 7, F2)
+                && Received(p, 10, F2, ChargeFixtures.KeepBackPike) && HRoll(p, 10) is { Hit: true, Crit: false },
+            KeepBackR);
+
+        AssertKeepBackPike(played.Initial);
+        int pike = HMain(played.Initial).Id;
+
+        // Fight 1: the OA push is F's only move, and the step is not taken.
+        AssertKeptBack(played, 1, F, pike, Entered, KeptBackTo);
+        Assert.Equal([new UnitMoved(F, Entered, KeptBackTo)], Of<UnitMoved>(played, 1).Where(m => m.Unit == F));
+        AssertSpent(1, PoolsAt(played, script, 2));
+        Assert.Equal(new UnitDied(F, KeptBackTo), Assert.Single(Of<UnitDied>(played, 4)));
+        Assert.Single(Of<CombatEnded>(played, 4));
+
+        // Fight 2's opener begins combat in the script; the rest pool survives the real refill.
+        Assert.Null(Apply(played, script, played.Initial, 0, 5, KeepBackR).Final.Combat);
+        Assert.Single(Of<CombatStarted>(played, 6));
+        var opened = Apply(played, script, played.Initial, 0, 7, KeepBackR).Final;
+        // The initial state is already in fight 1 (InFight raises the count), so the opener's fight is the next one.
+        Assert.Equal(played.Initial.FightCount + 1, opened.FightCount);
+        AssertSpent(1, HMain(opened).Pools);
+        AssertNoKeepBack(played, 6);
+
+        // The second spend: F2's step is cancelled by the push.
+        AssertKeptBack(played, 7, F2, pike, new GridPos(3, 0), new GridPos(4, 0));
+        Assert.Equal([new UnitMoved(F2, new GridPos(3, 0), new GridPos(4, 0))], Of<UnitMoved>(played, 7).Where(m => m.Unit == F2));
+        AssertSpent(2, PoolsAt(played, script, 8));
+
+        // The third hit pays nothing and pushes nothing.
+        AssertNoKeepBack(played, 10);
+        Assert.Equal(new GridPos(3, 0), played.Final.FindUnit(F2)!.Pos);
+        AssertSpent(2, HMain(played.Final).Pools);
+        AssertReplays(played, script, seed, KeepBackR);
+    }
+
+    [Fact]
+    public void An_ask_me_Receive_with_Keep_Back_replays_identically()
+    {
+        // Pin: passes at HEAD (Tasks 6b-8). H's Receive is on ask me and its off-turn onHit on always: F's step suspends
+        // on the Enter frame (the split at k = 1 saves it, before the push, with the pool unspent); H takes the Receive,
+        // hits, pays Keep Back and pushes F. F moves on, and H strikes on its turn.
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(F, Direction.W)),
+            Answer(take: true),
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(Command(H, F)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+
+        var (seed, played) = Seeded(
+            x => ReceiveScene(
+                x, h => Set(h, (Receive, ReactionMode.AskMe)) with { OffTurnOnHit = OnHitPolicy.Always },
+                pike: ChargeFixtures.KeepBackPike, rules: KeepBackR),
+            script,
+            p => Of<DecisionRequested>(p, 0).Any()
+                && Received(p, 1, weapon: ChargeFixtures.KeepBackPike) && HRoll(p, 1) is { Hit: true, Crit: false },
+            KeepBackR);
+
+        AssertKeepBackPike(played.Initial);
+        AssertEnterFrame(played, script, KeepBackR);
+        AssertNoKeepBack(played, 0);
+        Assert.Empty(PoolsAt(played, script, 1));
+        AssertKeptBack(played, 1, F, HMain(played.Initial).Id, Entered, KeptBackTo);
+        Assert.Equal(KeptBackTo, Apply(played, script, played.Initial, 0, 2, KeepBackR).Final.FindUnit(F)!.Pos);
+        AssertSpent(1, HMain(played.Final).Pools);
+        AssertNoKeepBack(played, 4);
+        AssertReplays(played, script, seed, KeepBackR);
     }
 }

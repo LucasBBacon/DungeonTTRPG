@@ -1833,6 +1833,9 @@ trained, and never takes Exploit (it is Strength-rolled, 6.3)
 - Quickdraw never sits on the same item as a `type` property (build time).
   A set that holds both is legal, but Quickdraw is suppressed while it
   does, with the reason code `QuickdrawTypeConflict` (runtime equip rule).
+  **(M1-16e-3)** `QuickdrawTypeConflict` is a warning id
+  (`Weapons.QuickdrawConflictReason`), not a refusal: the swap costs the
+  bonus action and spends nothing.
 
 ### 18.2 `props.weapon_minor` (value 1)
 
@@ -1844,8 +1847,8 @@ trained, and never takes Exploit (it is Strength-rolled, 6.3)
 | Honed | rider | The weapon part carries its type's rider flag | any | M2 |
 | Long Haft | targeting | Reach +1: maximum 2, or 3 on a `minReach` 2 weapon (8) | reach families, spear | M1 |
 | Far-flight | targeting | Range +4 / +6 / +8 (cap 20); thrown range +3 / +4 / +5 | launchers, thrown | M1 |
-| Quickdraw | economy (`fight` pool, minor) | Swapping to this set is free once per fight | never with a `type` property; also shields, since it acts on the set (armour design 14.5; change AR-50) | M1 |
-| Forestroke | charge (`fight` pool, minor) | Your first attack each fight has advantage | any | M1 |
+| Quickdraw | economy (`fight` pool, minor) | Swapping to this set is free once per fight. **(M1-16e-3, owner answer 27)** automatic: the first in-combat swap into this set is free (no bonus action) and spends it; bonus-action denials still refuse; the hand swap never uses it. | never with a `type` property; also shields, since it acts on the set (armour design 14.5; change AR-50) | M1 |
+| Forestroke | charge (`fight` pool, minor) | Your first attack each fight has advantage. **(M1-16e-3, owner answer 26)** the first attack made with this item each fight, the opener, OA and Receive included; per item; never on a Cleave second attack or an improvised blow. | any | M1 |
 | Parrying | prevent, charge | Parry reaction 1 / 2 / 3 per rest | non-Parry families | M1 |
 | Lunging | charge, targeting | 1 / 2 / 2 per rest: move 2 squares as part of an attack; the target makes no opportunity attack | melee | M1 |
 | Kiter's Step | prevent, charge | 1 / 1 / 2 per rest: reaction when a hostile moves adjacent; step 1 without provoking | launchers | M1 |
@@ -1866,7 +1869,7 @@ A shield may also roll `props.verb.push` (18.4) through its bash's Push
 
 | Property | Tags | b1 / b2 / b3 | Eligible | Wave |
 |---|---|---|---|---|
-| Thunderous | charge | 1 / 1 / 2 per rest, `onHit`: push 2, then Fortitude save or Dazed | impact | M1 |
+| Thunderous | charge | 1 / 1 / 2 per rest, `onHit`: push 2, then Fortitude save or Dazed. **(M1-16e-3)** skipped whole on a reaction (owner answer 20); not verb-sourced; no size limit (lead's call 10); a taken charge reserves step 9's slot. | impact | M1 |
 | Quake | charge | 1 / 1 / 2 per rest, `onHit`: hostiles adjacent to the target make a Fortitude save or fall Prone | mace, maul | M2 |
 | Arrowfall | charge, targeting | 1 per rest: one roll against each hostile in a radius-1 burst within range | launchers | M2 |
 | Ready Shot | charge | 1 / 1 / 2 per rest: reaction when a hostile ends its own move within half range; one attack | launchers | M2 |
@@ -1894,7 +1897,7 @@ whenever the verb is off (10.2).
 | Flourish | **Long Flourish**: step 2; at b3 no one gets an opportunity attack |
 | Aim | **Settled Aim**: Aim survives 1 square of movement (the first attack still counts for Exploit after moving 1 square) |
 | Parry | **Deflect**: also against ranged weapon attacks. **Binding Parry**: a successful Parry pushes the attacker 1. **Riposte** (M2, charge 1 / 1 / 2 per rest): a successful Parry lets you attack the attacker in the same reaction; one reaction makes one attack, so where a Counterstroke is also offered the player picks one (the VG-18 echo ruling; change SH-8, Shade design 8.3). **Warding Staff** (staff): Parry may protect an adjacent ally. |
-| Receive | **Short Grip** (pike): may attack adjacent, with disadvantage (the thrust is the pick at 1 everywhere; the haft stays an input; owner answer 25). **Keep Back** (charge 2 per rest): a Receive or opportunity-attack hit pushes 1. |
+| Receive | **Short Grip** (pike): may attack adjacent, with disadvantage (the thrust is the pick at 1 everywhere; the haft stays an input; owner answer 25). **Keep Back** (charge 2 per rest): a Receive or opportunity-attack hit pushes 1. **(M1-16e-3)** an off-turn `onHit` charge under the holder's policy (Q7); verb-sourced; no size limit (lead's call 10). |
 | Graze | **Driving Graze**: a Graze may also push 1 |
 | Pry | **Pry Deep** (M2): also ignores Parry |
 | Puncture | **Bore** (M2): hits count as bludgeoning for breaking layers, Brittle and Frozen |
@@ -2139,7 +2142,8 @@ for `inventory.json` (items design 5.1).
 
 - **Nothing new is stored on an item instance.** Strained, the attack
   ability, versatile dice and verb availability are queries. Notched and
-  Disarmed are conditions on the unit.
+  Disarmed are conditions on the unit. Pool spends are ITEMS 18.1
+  `spent`, on the instance **(M1-16e-3)**.
 - **Turn ids (lead's call).** The core keeps a global `turnId` that rises
   by one at the start of every unit's turn, and once at combat
   declaration before an opener resolves (M1-10 rulings 4.1) **(lead's

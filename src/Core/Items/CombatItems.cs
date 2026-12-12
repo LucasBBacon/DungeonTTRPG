@@ -20,9 +20,12 @@ internal static class CombatItems
     /// "Free" out of it). A refusal returns <paramref name="s"/> itself with no events and the first reason that applies,
     /// in this order: <see cref="CommandError.UnknownUnit"/>, <see cref="CommandError.InvalidTarget"/> (not a party
     /// unit), then in combat only <see cref="CommandError.NotYourTurn"/>, the bonus-action denial
-    /// (<see cref="CommandError.BonusActionDenied"/>) and <see cref="CommandError.NoBonusActionLeft"/>. Otherwise it
-    /// emits <see cref="WeaponSetsSwapped"/> and folds it, and in combat sets <see cref="TurnBudget.BonusUsed"/>.
-    /// Swapping to an empty set is allowed.
+    /// (<see cref="CommandError.BonusActionDenied"/>) and <see cref="CommandError.NoBonusActionLeft"/>, the last only when
+    /// no Quickdraw pays (<see cref="SwapCost"/>; M1-16e-3 owner answer 27, lead's call 22). Otherwise it emits
+    /// <see cref="WeaponSetsSwapped"/> and folds it. In combat, when a Quickdraw item of the destination set pays, it then
+    /// emits <see cref="ItemChargeSpent"/> of that item's Quickdraw pool and folds it, leaving
+    /// <see cref="TurnBudget.BonusUsed"/> as it was (so two swaps in one turn are possible); else it sets
+    /// <see cref="TurnBudget.BonusUsed"/>. Out of combat nothing is spent. Swapping to an empty set is allowed.
     /// </summary>
     internal static StepResult Swap(GameState s, SwapWeaponSetsCommand command, RulesContext rules)
     {
@@ -40,23 +43,82 @@ internal static class CombatItems
             return Reject(s, CommandError.InvalidTarget);
         }
 
+        int? quickdraw = null;
         if (s.Combat is { } combat)
         {
-            var error = CheckBonus(s, rules, combat, unit);
+            quickdraw = SwapCost(rules, s, unit.Id).Quickdraw;
+            var error = CheckBonus(s, rules, combat, unit, free: quickdraw is not null);
             if (error != CommandError.None)
             {
                 return Reject(s, error);
             }
         }
 
-        ImmutableArray<GameEvent> events = [new WeaponSetsSwapped(unit.Id)];
+        ImmutableArray<GameEvent> events = quickdraw is { } paying
+            ? [new WeaponSetsSwapped(unit.Id), new ItemChargeSpent(unit.Id, paying, PropertyRules.QuickdrawId)]
+            : [new WeaponSetsSwapped(unit.Id)];
         var next = InventoryFold.ApplyAll(s, events);
-        if (s.Combat is not null)
+        if (s.Combat is not null && quickdraw is null)
         {
             next = SpendBonus(next, unit.Id);
         }
 
         return new StepResult(next, events, CommandError.None);
+    }
+
+    /// <summary>
+    /// What a weapon-set swap by <paramref name="unit"/> on <paramref name="s"/> would use instead of the bonus action
+    /// (M1-16e-3 owner answer 27, lead's calls 7, 22 and 23; W 18.1, 18.2). Out of combat, or for an unknown unit,
+    /// <c>(null, null)</c>: the swap is already free. In combat, the destination set (the one that is not active) is read:
+    /// when its two hands' property facts together fail <see cref="WeaponPropertyRules.Rule11"/> (Quickdraw beside a
+    /// <c>type</c> property), Quickdraw is suppressed, <c>(null, </c><see cref="Weapons.QuickdrawConflictReason"/><c>)</c>, a
+    /// warning and never a refusal; otherwise the id of the first Quickdraw item with a use left
+    /// (<see cref="ItemPools.Current"/> at least 1), the main hand first, then the off hand, and no reason; else
+    /// <c>(null, null)</c>. The hand swap never reads it: it swaps no set. Pure; draws nothing.
+    /// </summary>
+    internal static (int? Quickdraw, string? Suppressed) SwapCost(RulesContext rules, GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.Combat is null || s.FindUnit(unit) is not { } holder)
+        {
+            return (null, null);
+        }
+
+        var destination = holder.ActiveSet == WeaponSetId.A ? WeaponSetId.B : WeaponSetId.A;
+        var main = Inventory.At(s, new WeaponSetSlot(unit, destination, Hand.Main));
+        var off = Inventory.At(s, new WeaponSetSlot(unit, destination, Hand.Off));
+
+        var facts = ImmutableArray.CreateBuilder<PropertyFacts>();
+        AddFacts(rules, main, facts);
+        AddFacts(rules, off, facts);
+        if (WeaponPropertyRules.Rule11(facts.ToImmutable()) is not null)
+        {
+            return (null, Weapons.QuickdrawConflictReason);
+        }
+
+        foreach (var item in new[] { main, off })
+        {
+            if (item is not null && ItemPools.Current(rules, s, item, PropertyRules.QuickdrawId) is >= 1)
+            {
+                return (item.Id, null);
+            }
+        }
+
+        return (null, null);
+    }
+
+    private static void AddFacts(RulesContext rules, ItemInstance? item, ImmutableArray<PropertyFacts>.Builder facts)
+    {
+        if (item is null || rules.FindItem(item.Record) is not { } record)
+        {
+            return;
+        }
+
+        foreach (var property in Properties.Of(rules, record))
+        {
+            facts.Add(PropertyFacts.From(property));
+        }
     }
 
     /// <summary>
@@ -400,8 +462,9 @@ internal static class CombatItems
         };
     }
 
-    // In combat, a bonus-action command's turn checks, in order: the turn, a held condition's denial, then the spent bonus.
-    private static CommandError CheckBonus(GameState s, RulesContext rules, CombatState combat, Unit unit)
+    // In combat, a bonus-action command's turn checks, in order: the turn, a held condition's denial, then the spent bonus,
+    // unless the command is free (a set swap Quickdraw pays for: the denial is kept, M1-16e-3 lead's call 22).
+    private static CommandError CheckBonus(GameState s, RulesContext rules, CombatState combat, Unit unit, bool free = false)
     {
         if (!combat.HoldsTurn(unit.Id))
         {
@@ -413,7 +476,7 @@ internal static class CombatItems
             return denied;
         }
 
-        return unit.Budget.BonusUsed ? CommandError.NoBonusActionLeft : CommandError.None;
+        return unit.Budget.BonusUsed && !free ? CommandError.NoBonusActionLeft : CommandError.None;
     }
 
     private static GameState SpendBonus(GameState s, UnitId id)

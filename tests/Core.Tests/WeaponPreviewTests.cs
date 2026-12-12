@@ -66,6 +66,10 @@ public class WeaponPreviewTests
     /// line on a standing, unmarked, not Prone F and a miss by 1 or 2 that is no natural 1 and that no Parry caused. So
     /// one seed, an in-fight case whose miss floors (the save fails: Applied), keeps a resolved Floorer among the cases;
     /// it comes after every existing row. Its seed is 622 (fixed seed 18622), outside 100-107, 200-207 and 300-307.
+    /// Thunderous's step-7 ask (M1-16e-3 Task 6b; Critic S2) needs an in-fight, own-turn Thudding Greatclub melee hit, and
+    /// none of its melee seeds 0-7 hits in a fight, so one seed, an in-fight melee hit that asks (the harness declines it),
+    /// keeps the decline path among the cases; it comes after every existing row. Its seed is 108, the first such seed
+    /// from 108, outside 100-107, 200-207 and 300-307; its fixed seed is the greatclub's Throw seed 8, which is no row.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -86,6 +90,7 @@ public class WeaponPreviewTests
         ("item.weapon.gatebreaker", AttackMode.Melee, 14),
         ("item.weapon.wolfcleaver", AttackMode.Melee, 170),
         ("item.weapon.bonebreaker_mace", AttackMode.Melee, 622),
+        ("item.weapon.thudding_greatclub", AttackMode.Melee, 108),
     ];
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
@@ -121,10 +126,11 @@ public class WeaponPreviewTests
     // The notables come after the existing entries, so every existing case keeps its seed (fixedSeed reads the index).
     // M1-16e-2 Task 9: the Short Grip fixture pike after them, for the same reason (it is in Base through
     // SignatureFixtures.Edits). M1-16e-2 Task 10: the two Driving fixture warhammers after it, for the same reason.
+    // M1-16e-3 Task 10: the Forestroke fixture dagger after them, for the same reason.
     private static readonly string[] Items =
     [
         .. Mundane, None, ProfileShot, NaturalBite.Id, .. Notables, SignatureFixtures.ShortGripPike,
-        SignatureFixtures.DrivingWarhammer, SignatureFixtures.HeavyDrivingWarhammer,
+        SignatureFixtures.DrivingWarhammer, SignatureFixtures.HeavyDrivingWarhammer, ChargeFixtures.ForestrokeDagger,
     ];
 
     private static readonly int[] Levels = [0, 1, 4, 5, 8, 9, 12];
@@ -147,10 +153,12 @@ public class WeaponPreviewTests
         ContestKit.Def(FumblingId, "trait", """{"target": "unit", "flag": "autoFail.fortitude"}""");
 
     // M1-16e-2 Task 8: on SignatureFixtures.Edits, so every signature fixture item appended to Items exists here.
+    // M1-16e-3 Task 6a: and on ChargeFixtures.Edits, so every charge fixture item appended to Items exists here.
     private static readonly RulesContext Base =
         RulesWith(
             [MonsterShot, NaturalBite, PushOne],
-            ItemFixtures.RepositoryWith([EffectsEdit([.. AcEffects, .. FortEffects, Fumbling]), .. SignatureFixtures.Edits]));
+            ItemFixtures.RepositoryWith(
+                [EffectsEdit([.. AcEffects, .. FortEffects, Fumbling]), .. SignatureFixtures.Edits, .. ChargeFixtures.Edits]));
 
     private static readonly GridMap Open = GridMap.Parse(
         ".................",
@@ -167,7 +175,21 @@ public class WeaponPreviewTests
 
         public AbilityPreview Preview() => AbilityUse.Preview(Rules, S, H, AbilityId, new UnitsTarget([F]), Mode, Decline);
 
-        public StepResult Resolve() => Engine.Apply(S, Command, Rules);
+        // M1-16e-3 Task 6a (Global Constraints, "Preview equals resolution"): the own-turn preview is step 7's decline
+        // path, so every OnHit ask the command raises is declined, and the events of each answer are concatenated into
+        // one result. A refused command or answer returns as is.
+        public StepResult Resolve()
+        {
+            var r = Engine.Apply(S, Command, Rules);
+            var events = r.Events;
+            while (r.Ok && r.State.Pending is { Kind: DecisionKind.OnHit } p)
+            {
+                r = Engine.Apply(r.State, new AnswerDecisionCommand(p.Id, Resolution.Decline), Rules);
+                events = events.AddRange(r.Events);
+            }
+
+            return r with { Events = events };
+        }
 
         public (CommandError Error, AttackSource? Source) Source() =>
             WeaponAttack.Source(Rules, S, H, Rules.Ability(AbilityId), Mode, Distance);
@@ -453,6 +475,59 @@ public class WeaponPreviewTests
         Assert.Equal(shipped.Order(StringComparer.Ordinal), weapons.ToArray());
         Assert.Equal(15, Mundane.Length);
         Assert.Equal(12, Notables.Length);
+    }
+
+    [Fact]
+    public void Only_greatclub_cases_suspend_on_OnHit()
+    {
+        // M1-16e-3 Task 6b (Critic S2): no generated hero holds an onHit ability, and the Thudding Greatclub's Thunderous is
+        // the only grant among the Items, so only its own-turn hits ask at step 7, and the harness (Case.Resolve) declines
+        // them. At least one does (the seed-108 VerbRows row), so the decline path is exercised.
+        const string ThuddingGreatclub = "item.weapon.thudding_greatclub";
+        int asked = 0;
+        foreach (var (item, mode, seed) in Rows())
+        {
+            var c = Generate(item, mode, seed);
+            var r = Engine.Apply(c.S, c.Command, c.Rules);
+            if (r.Ok && r.State.Pending is { Kind: DecisionKind.OnHit })
+            {
+                Assert.Equal(ThuddingGreatclub, item);
+                asked++;
+            }
+        }
+
+        Assert.True(asked >= 1, "No Thudding Greatclub case asks at step 7.");
+    }
+
+    [Fact]
+    public void A_taken_Thunderous_differs_from_the_preview()
+    {
+        // M1-16e-3 Task 7 (lead's call 14; the stated gap, carried to M1-25): the preview is step 7's decline path, so on a
+        // Thudding Greatclub hit it shows a Topple line and no forced move. A taken Thunderous reserves the save slot (no
+        // Topple) and pushes 2; a declined one matches the preview. The seed-108 row is an opener, so its round marks are
+        // gone by round 1: the events alone are read.
+        var c = Generate("item.weapon.thudding_greatclub", AttackMode.Melee, 108);
+        var t = Assert.Single(c.Preview().Targets);
+        Assert.Contains(t.Attack!.Verbs, v => v.Verb == VerbIds.Topple);
+        Assert.DoesNotContain(t.Attack.Verbs, v => v.Verb == VerbIds.Push);
+
+        var asked = Engine.Apply(c.S, c.Command, c.Rules);
+        Assert.True(asked.Ok, asked.Error.ToString());
+        Assert.Equal("ability.item.thunderous", asked.State.Resolution!.Candidate);
+
+        var taken = Engine.Apply(asked.State, new AnswerDecisionCommand(asked.State.Pending!.Id, Resolution.Take), c.Rules);
+        Assert.True(taken.Ok, taken.Error.ToString());
+        Assert.DoesNotContain(taken.Events, e => e is VerbFired { Verb: VerbIds.Topple });
+        Assert.DoesNotContain(taken.Events, e => e is ConditionApplied { ConditionId: Conditions.ProneId });
+        var moved = Assert.Single(taken.Events.OfType<ForcedMoved>());
+        Assert.Equal((F, 2), (moved.Moved, moved.Squares));
+        Assert.True(taken.Events.IndexOf(moved) < taken.Events.IndexOf(Assert.Single(taken.Events.OfType<SaveRolled>())));
+
+        var declined = c.Resolve();
+        Assert.True(declined.Ok, declined.Error.ToString());
+        Assert.Contains(declined.Events, e => e is VerbFired { Verb: VerbIds.Topple });
+        Assert.Single(declined.Events.OfType<SaveRolled>());
+        Assert.DoesNotContain(declined.Events, e => e is ForcedMoved);
     }
 
     [Theory]
@@ -2037,6 +2112,9 @@ public class WeaponPreviewTests
 
         // M1-16d-1 Task 11: a Parry line generated, and F parrying.
         bool parryLine = false, parried = false;
+
+        // M1-16e-3 Task 10: a Forestroke attack previewed and resolved at advantage.
+        int withForestroke = 0;
         var declined = new List<string>();
         foreach (var (item, mode, seed) in Rows())
         {
@@ -2087,6 +2165,15 @@ public class WeaponPreviewTests
             lunge |= Fired(VerbIds.Lunge, VerbResult.Applied);
             parryLine |= attack.Verbs.Any(v => v.Verb == VerbIds.Parry);
             parried |= r.Events.Contains(new ReactionTaken(F, VerbIds.Parry));
+            if (source.Instance is { } id
+                && ItemPools.Declared(c.Rules, Inventory.Find(c.S, id)!, PropertyRules.ForestrokeId) is not null
+                && t.Setup!.Value.Mode == RollMode.Advantage
+                && r.Events.OfType<AttackDeclared>().First(d => d.Source == H).RollMode == t.Setup.Value.Mode
+                && r.Events.Contains(new ItemChargeSpent(H, id, PropertyRules.ForestrokeId)))
+            {
+                withForestroke++;
+            }
+
             if (c.Decline)
             {
                 declined.Add(c.Rules.FindItem(attack.Weapon!)!.Weapon!.Verb!);
@@ -2123,6 +2210,7 @@ public class WeaponPreviewTests
         Assert.Contains(VerbIds.Push, declined);
         Assert.Contains(TurnKeys.Cleave, declined);
         Assert.True(parryLine && parried, $"parryLine {parryLine}, parried {parried}");
+        Assert.True(withForestroke >= 1, $"withForestroke {withForestroke}");
 
         // M1-16d-1 Task 11: the reaction preview's rows cover AttackRole.Opportunity, each declared and previewed, and
         // every verb that can fire on an OA fires among them (Graze, Exploit, Push, Skewer, Cleave), as does Parry.
@@ -3009,5 +3097,48 @@ public class WeaponPreviewTests
         var paid = Assert.Single(Strike((ulong)hit, OnHitPolicy.Always).OfType<AbilityCostPaid>());
         Assert.Equal((H, TraitChargeId), (paid.User, paid.AbilityId));
         Assert.DoesNotContain(Strike((ulong)hit, OnHitPolicy.Never), e => e is AbilityCostPaid);
+    }
+
+    // M1-16e-3 Task 8 (16d-2 lead's call 27, the stated gap, for Keep Back): the OA rules with the charge fixtures, since
+    // OaBase holds no charge item. H holds the Keep Back pike: box 3 for the Receive is the same under always and never;
+    // resolution is not: on a hit, always pushes F 1 and spends the pike's pool.
+    private static readonly RulesContext OaCharge = ChargeFixtures.RulesWith(OaAbilities, AcEffects);
+
+    [Fact]
+    public void A_reaction_preview_ignores_Keep_Back()
+    {
+        var from = new GridPos(4, 1);
+        GameState Make(ulong seed, OnHitPolicy policy, int? ac = null)
+        {
+            var hero = Hero(1, 1, 1, 1) with { OffTurnOnHit = policy };
+            var s = Arm(OaCharge, GameState.Create(Field, [hero, ToughFoe(2, from.X, from.Y)], seed), H, ChargeFixtures.KeepBackPike);
+            s = ac is { } value ? WithAc(s, M, value) : s;
+            return Engine.Step(OaCharge, InFight(s, M, H), new MoveCommand(M, Direction.W)).Next;
+        }
+
+        Assert.False(Weapons.IsStrained(OaCharge, Make(7, OnHitPolicy.Always), H, OaCharge.FindItem(ChargeFixtures.KeepBackPike)!));
+
+        static string Verbs(WeaponAttackPreview a) => string.Join(
+            "; ", a.Verbs.Select(v => $"{v.Verb} {v.Second} {v.Chance} [{string.Join(",", v.Parts)}] {v.ExpectedDamage} {v.Landing} {v.Setup}"));
+        TargetPreview Of(GameState s) => Assert.Single(AbilityUse.PreviewReaction(OaCharge, s, H, M, AttackRole.Receive, from).Targets);
+
+        var always = Of(Make(7, OnHitPolicy.Always));
+        var never = Of(Make(7, OnHitPolicy.Never));
+        Assert.Equal(never.Chance, always.Chance);
+        Assert.Equal(never.Parts.ToArray(), always.Parts.ToArray());
+        Assert.Equal(never.ExpectedDamage, always.ExpectedDamage);
+        Assert.Equal(Verbs(never.Attack!), Verbs(always.Attack!));
+        Assert.Equal(never.Attack!.Warnings.ToArray(), always.Attack!.Warnings.ToArray());
+
+        ImmutableArray<GameEvent> Strike(ulong seed, OnHitPolicy policy) =>
+            Resolution.Receive(OaCharge, Make(seed, policy, ac: 1), H, M).Events;
+        int hit = Enumerable.Range(1, 1999)
+            .FirstOrDefault(seed => Strike((ulong)seed, OnHitPolicy.Never).OfType<AttackRolled>().Single().Result.Hit);
+        Assert.NotEqual(0, hit);
+
+        var pushed = Assert.Single(Strike((ulong)hit, OnHitPolicy.Always).OfType<ForcedMoved>());
+        Assert.Equal((H, M, 1), (pushed.Causer, pushed.Moved, pushed.Squares));
+        Assert.Single(Strike((ulong)hit, OnHitPolicy.Always).OfType<ItemChargeSpent>());
+        Assert.DoesNotContain(Strike((ulong)hit, OnHitPolicy.Never), e => e is ForcedMoved or ItemChargeSpent);
     }
 }

@@ -60,11 +60,13 @@ public class OnHitRecordTests
     {
         { "a reaction block", OnHit with { Reaction = new ReactionSpec(ReactionTrigger.AttackRoll, 2, ReactionMode.Always) }, "reaction" },
         { "a target", OnHit with { Target = new TargetSpec(TargetShape.Single, 1, 1, 0, false) }, "target" },
-        { "a resolve", OnHit with { Resolve = new SaveResolve(Save.Reflex) }, "resolve" },
+        { "an attack resolve", OnHit with { Resolve = new AttackResolve(new AttackSpec(Ability.Strength, true)) }, "resolve" },
+
+        // Pin: passes at HEAD (a skill resolve was refused at resolve before rule 3 was lifted for saves).
+        { "a skill resolve", OnHit with { Resolve = new SkillResolve(Skill.Athletics, Defence.Fortitude, SkillScope.Target, false, false) }, "resolve" },
         { "a hook", OnHit with { Hook = ActionHook.Dash }, "hook" },
         { "weaponAttack", OnHit with { WeaponAttack = true }, "weaponAttack" },
         { "damage parts", OnHit with { Damage = [new DamagePart(DamageType.Fire, 1, 6, 0)] }, "damage" },
-        { "forced movement", OnHit with { ForcedMovement = [new ForcedPart(ForcedKind.Push, 1, false)] }, "forcedMovement" },
     };
 
     [Theory]
@@ -84,6 +86,65 @@ public class OnHitRecordTests
     private static RulesContext Create(AbilityDefinition a) => RulesContext.Create(
         ContestKit.LoadEffects(ContestKit.Def(Clumsy, "condition", ContestKit.Add("reflex", -50))),
         pools: PoolTable, abilities: [a]);
+
+    // The condition fixtures (every record with its effect definition) plus a plain ability effect.
+    private static RulesContext CreateWithCondition(AbilityDefinition a) => RulesContext.Create(
+        ConditionFixtures.Load([.. ConditionFixtures.EffectRecords, ContestKit.Def("test.fx", "ability")], ConditionFixtures.Records),
+        pools: PoolTable, abilities: [a]);
+
+    // --- M1-16e-3 (lead's calls 15 and 16): an onHit ability may carry a save resolve and forced movement ---
+
+    [Fact]
+    public void An_onHit_save_resolve_loads()
+    {
+        // test.cond.slow is a minor record, so the hard-condition rule is not reached.
+        Assert.NotNull(CreateWithCondition(OnHit with
+        {
+            Resolve = new SaveResolve(Save.Fortitude),
+            Effects = [new AbilityEffect(ConditionFixtures.Slow)],
+        }));
+    }
+
+    [Fact]
+    public void An_onHit_non_verb_push_loads()
+    {
+        Assert.NotNull(Create(OnHit with { ForcedMovement = [new ForcedPart(ForcedKind.Push, 2, false)] }));
+    }
+
+    [Fact]
+    public void An_onHit_verb_push_loads()
+    {
+        Assert.NotNull(Create(OnHit with { ForcedMovement = [new ForcedPart(ForcedKind.Push, 1, true)] }));
+    }
+
+    [Fact]
+    public void An_onHit_save_with_a_plain_effect_is_refused()
+    {
+        var ex = Assert.Throws<ContentLoadException>(() => CreateWithCondition(OnHit with
+        {
+            Resolve = new SaveResolve(Save.Fortitude),
+            Effects = [new AbilityEffect("test.fx")],
+        }));
+        Assert.Equal($"$.abilities[{OnHitId}].effects[0]", ex.Field);
+        Assert.Contains("gates conditions only", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_onHit_save_with_a_condition_kind_definition_is_refused()
+    {
+        // Clumsy is a condition-kind effect definition with no condition record: the record is what counts.
+        var ex = Assert.Throws<ContentLoadException>(() => Create(OnHit with { Resolve = new SaveResolve(Save.Fortitude) }));
+        Assert.Equal($"$.abilities[{OnHitId}].effects[0]", ex.Field);
+        Assert.Contains("gates conditions only", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_onHit_push_of_4_is_refused()
+    {
+        var ex = Assert.Throws<ContentLoadException>(() => Create(OnHit with { ForcedMovement = [new ForcedPart(ForcedKind.Push, 4, false)] }));
+        Assert.Equal($"$.abilities[{OnHitId}].forcedMovement[0].squares", ex.Field);
+        Assert.Contains("1 to 3", ex.Message, StringComparison.Ordinal);
+    }
 
     // --- The command refusal ---
 

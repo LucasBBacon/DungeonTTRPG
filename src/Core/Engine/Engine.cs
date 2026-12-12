@@ -885,10 +885,12 @@ public static class Engine
         var entered = start.Step(move.Dir);
         foreach (var id in receivers)
         {
-            if (s.Ended is not null || s.FindUnit(move.Unit) is not { } mover || mover.Pos != entered)
+            if (s.Ended is not null || !StillOn(s, move.Unit, entered))
             {
                 return s;
             }
+
+            var mover = s.FindUnit(move.Unit)!;
 
             UnitId? dragged = move.Drag ? ForcedMovement.Dragged(s, move.Unit)?.Id : null;
             if (s.FindUnit(id) is not { } holder || !Threat.Receives(rules, s, mover, holder, start, dragged))
@@ -933,7 +935,16 @@ public static class Engine
     // on `start` (an opportunity attack's Push displaces it, W 8 :1034), and the step passes CheckMove (a dragged unit
     // killed leaves NothingToDrag). A 0-square blocked push leaves the mover on `start`, so the step goes on.
     private static bool StillSteps(RulesContext rules, GameState s, MoveCommand move, GridPos start) =>
-        s.FindUnit(move.Unit) is { } mover && mover.Pos == start && CheckMove(rules, s, move) == CommandError.None;
+        StillOn(s, move.Unit, start) && CheckMove(rules, s, move) == CommandError.None;
+
+    /// <summary>
+    /// Whether <paramref name="mover"/> is in <paramref name="s"/> and stands on <paramref name="square"/> (M1-16e-3 lead's
+    /// call 19): the one test of the three step guards, the leave walk's (<see cref="StillSteps"/>), the enter walk's
+    /// (<see cref="ReceiveWalk"/>) and the shrine check's (<see cref="ShrineAfter"/>). A reaction that displaces the mover
+    /// (a Push, Keep Back) or removes it ends the step's segment there. Pure.
+    /// </summary>
+    internal static bool StillOn(GameState s, UnitId mover, GridPos square) =>
+        s.FindUnit(mover) is { } unit && unit.Pos == square;
 
     /// <summary>
     /// The provoke stage of <paramref name="move"/>'s step, the leave walk: the first of a combat step's four stages, before
@@ -1115,7 +1126,7 @@ public static class Engine
     internal static GameState ShrineAfter(GameState s, UnitId mover, GridPos entered, ImmutableArray<GameEvent>.Builder events)
     {
         if (s.Ended is not null || s.Pending is not null || s.Moving is not null
-            || s.FindUnit(mover) is not { } unit || unit.Pos != entered || s.Map[entered] != Tile.Shrine)
+            || !StillOn(s, mover, entered) || s.Map[entered] != Tile.Shrine)
         {
             return s;
         }

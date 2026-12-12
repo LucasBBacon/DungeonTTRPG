@@ -1500,7 +1500,7 @@ CC-52).
 | `overlapCount` | integer 0–2 | Round start | Overlap, Tight Overlap |
 | `bullRushSpent` | bool | Start of the unit's own turn | Bowl Over |
 | `critDowngradesThisFight` | integer 0–2 | Fight start | Crit cap (8.1 rule 7) |
-| `fightUses` | integer per property or verb (Ringed 1, Double Ring 2, or 3 at b3; Proof 1, Twice-Proof 2; Shadowed, Warding Lining 1; trinket `fight` properties Visor's unseen branch, Runner, Oilskin, Duskhem, Lifeline, Helping and Tally 1, keyed by (unit, property id); trinkets design 17.3) | Fight start | `fight` uses |
+| `fightUses` | integer per property or verb (Ringed 1, Double Ring 2, or 3 at b3; Proof 1, Twice-Proof 2; Shadowed, Warding Lining 1; trinket `fight` properties Visor's unseen branch, Runner, Oilskin, Duskhem, Lifeline, Helping and Tally 1, keyed by (unit, property id); trinkets design 17.3). Weapon property pools are per item (M1-16e-3); M1-17 reconciles `fightUses` with them. | Fight start | `fight` uses |
 | `forewarnedOpen` | bool | Set at fight start, cleared at the unit's first own turn | Forewarned |
 | `trinketPreventionReceivedThisRound` | bool | Round start | One received trinket prevention per round (trinkets design 7.3) |
 | `trinketHelpedThisRound` | bool | Round start | One trinket Helped per round (trinkets design 7.1) |

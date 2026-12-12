@@ -286,8 +286,12 @@ public static partial class AbilityUse
     /// <see cref="CommandError.NoWeapon"/>, the denial (as the action under Nick, <see cref="WeaponAttack.NickApplies"/>),
     /// <see cref="CommandError.OffHandNotReady"/>, <see cref="CommandError.OffHandUsed"/>, then
     /// <see cref="CommandError.NoBonusActionLeft"/> unless Nick.
+    /// With a <paramref name="grantor"/> (M1-16e-3 lead's calls 6 and 7: an <c>onHit</c> charge the attack's source instance
+    /// grants), the pool stage is the item's instead: <see cref="ItemPools.CheckSpend"/> on that instance and the property
+    /// that grants the ability (<see cref="ItemPools.GrantingProperty"/>), <see cref="CommandError.NoUsesLeft"/> when the
+    /// instance is gone or grants nothing; a unit pool the ability also names is checked after it.
     /// </summary>
-    internal static CommandError Payable(RulesContext rules, GameState s, UnitId user, AbilityDefinition ability)
+    internal static CommandError Payable(RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, int? grantor = null)
     {
         var budget = s.FindUnit(user)!.Budget;
         if (WeaponAttack.HandOf(ability) == Hand.Off)
@@ -326,6 +330,17 @@ public static partial class AbilityUse
         if (error != CommandError.None)
         {
             return error;
+        }
+
+        if (grantor is { } instance)
+        {
+            var item = Inventory.Find(s, instance);
+            var property = item is null ? null : ItemPools.GrantingProperty(rules, item, ability.Id);
+            var spend = item is null || property is null ? CommandError.NoUsesLeft : ItemPools.CheckSpend(rules, s, item, property);
+            if (spend != CommandError.None)
+            {
+                return spend;
+            }
         }
 
         return ability.Pool is { } pool ? Pools.CheckSpend(rules, s, user, pool.PoolId, pool.Count) : CommandError.None;

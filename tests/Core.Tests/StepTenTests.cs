@@ -1,0 +1,100 @@
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
+using Xunit;
+using static Dungeon.Core.Tests.WeaponFixtures;
+
+namespace Dungeon.Core.Tests;
+
+/// <summary>
+/// M1-16e-3 Task 5 (lead's call 13; Critic S10): <see cref="WeaponAttack.StepTenOf"/> returns the step-10 parts with
+/// Push's part index and the charge's part indices, and <see cref="WeaponAttack.PushContributes"/> reads the index, not
+/// "the last part". No attack is resolved: the plans are read from a scene.
+/// </summary>
+public class StepTenTests
+{
+    private static readonly UnitId H = new(1);
+    private static readonly UnitId F = new(2);
+    private const string Warhammer = "item.weapon.warhammer";
+
+    private static readonly RulesContext R = RulesWith([PushTwo], ItemFixtures.Repository([.. EffectRecords()]));
+
+    private static readonly GridMap Open = GridMap.Parse(
+        "..........",
+        "..........",
+        "..........");
+
+    private static GameState Scene(Unit? foe = null)
+    {
+        var s = GameState.Create(Open, [Hero(1, 0, 0, str: 2), foe ?? ToughFoe(2, 1, 0)], 7UL);
+        s = Arm(R, s, H, Warhammer);
+        s = Give(s, F, AbilityFixtures.Exposed);
+        return InFight(s, H, F);
+    }
+
+    private static AttackPlan PlanOf(GameState s, AbilityDefinition ability, bool declineVerb = false) =>
+        WeaponAttack.Plan(R, s, H, ability, AttackMode.Melee, F, declineVerb: declineVerb);
+
+    private static AbilityDefinition Charge(params ForcedPart[] parts) => PushTwo with { ForcedMovement = [.. parts] };
+
+    private static readonly ForcedPart PushTwoNv = new(ForcedKind.Push, 2, false);
+    private static readonly ForcedPart PushOneV = new(ForcedKind.Push, 1, true);
+
+    [Fact]
+    public void The_push_part_index_is_returned_not_assumed_last()
+    {
+        var s = Scene();
+        var attack = R.Ability(Attack);
+
+        var plain = WeaponAttack.StepTenOf(R, s, H, F, attack, PlanOf(s, attack));
+        Assert.Equal(new[] { PushOneV }, plain.Parts.ToArray());
+        Assert.Equal(0, plain.PushPart);
+        Assert.Empty(plain.ChargeParts);
+
+        var record = R.Ability(PushTwoId);
+        var withRecord = WeaponAttack.StepTenOf(R, s, H, F, record, PlanOf(s, record));
+        Assert.Equal(new[] { PushTwoNv, PushOneV }, withRecord.Parts.ToArray());
+        Assert.Equal(1, withRecord.PushPart);
+
+        var declined = WeaponAttack.StepTenOf(R, s, H, F, record, PlanOf(s, record, declineVerb: true));
+        Assert.Equal(new[] { PushTwoNv }, declined.Parts.ToArray());
+        Assert.Null(declined.PushPart);
+
+        var huge = Scene(ToughFoe(2, 1, 0) with { Size = UnitSize.Huge });
+        var tooLarge = WeaponAttack.StepTenOf(R, huge, H, F, attack, PlanOf(huge, attack));
+        Assert.Null(tooLarge.PushPart);
+        Assert.Equal(WeaponAttack.StepTenParts(R, huge, H, F, attack, PlanOf(huge, attack)), tooLarge.Parts);
+    }
+
+    [Fact]
+    public void A_charge_part_comes_before_the_push_part()
+    {
+        var s = Scene();
+        var attack = R.Ability(Attack);
+        var plan = PlanOf(s, attack);
+
+        var nonVerb = WeaponAttack.StepTenOf(R, s, H, F, attack, plan, Charge(PushTwoNv));
+        Assert.Equal(new[] { PushTwoNv, PushOneV }, nonVerb.Parts.ToArray());
+        Assert.Equal(1, nonVerb.PushPart);
+        Assert.Equal(new[] { 0 }, nonVerb.ChargeParts.ToArray());
+
+        var record = R.Ability(PushTwoId);
+        var recordPlan = PlanOf(s, record);
+        var verbCharge = WeaponAttack.StepTenOf(R, s, H, F, record, recordPlan, Charge(PushOneV));
+        Assert.Equal(new[] { PushTwoNv, PushOneV, PushOneV }, verbCharge.Parts.ToArray());
+        Assert.Equal(2, verbCharge.PushPart);
+        Assert.Equal(new[] { 1 }, verbCharge.ChargeParts.ToArray());
+
+        var declinedPlan = PlanOf(s, record, declineVerb: true);
+        var declined = WeaponAttack.StepTenOf(R, s, H, F, record, declinedPlan, Charge(PushOneV));
+        Assert.Null(declined.PushPart);
+        Assert.Equal(new[] { 1 }, declined.ChargeParts.ToArray());
+
+        // Whatever the plan, a missing Push part never contributes (the old "last part" test would take the charge's).
+        var forced = Resolution.ForcedPlanOf(R, s, H, declined.Parts, F);
+        Assert.NotNull(forced);
+        Assert.False(WeaponAttack.PushContributes(declined, forced));
+        Assert.False(WeaponAttack.PushContributes(declined, null));
+    }
+}

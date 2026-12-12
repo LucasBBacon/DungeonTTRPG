@@ -132,12 +132,13 @@ public static class StateDigest
         }
     }
 
-    // An item instance (M1-15a plan call 3): every field, the origin as its channel and floor.
+    // An item instance (M1-15a plan call 3): every field, the origin as its channel and floor, then the property pools'
+    // spent counts (M1-16e-3).
     private sealed class ItemRecord(ItemInstance i) : ICanonical
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(8);
+            w.BeginRecord(9);
             w.Int32(0, i.Id);
             w.String(1, i.Record);
             w.Record(2, new LocationRecord(i.Location));
@@ -146,6 +147,7 @@ public static class StateDigest
             w.Bool(5, i.EverHeld);
             w.Enum(6, i.Origin.Channel);
             w.Int32(7, i.Origin.Floor);
+            w.List(8, i.Pools, (e, spend) => e.Record(0, new SpendRecord(spend)));
             w.EndRecord();
         }
     }

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dungeon.Core.Combat;
 using Dungeon.Core.Items;
 using Xunit;
 
@@ -75,10 +76,10 @@ public class ItemPersistenceTests
         Assert.Equal(json, Snapshot.Save(loaded));
 
         // The layout: each location writes only the fields its kind uses.
-        Assert.StartsWith("{\"version\":18,", json);
+        Assert.StartsWith("{\"version\":19,", json);
         Assert.Contains(
             "\"items\":[{\"id\":1,\"record\":\"item.test.longsword\",\"location\":{\"kind\":\"weaponSet\",\"unit\":1,\"set\":\"A\",\"hand\":\"Main\"},"
-            + "\"stackMax\":1,\"spent\":0,\"everHeld\":true,\"origin\":{\"channel\":\"Kit\",\"floor\":0}},", json);
+            + "\"stackMax\":1,\"spent\":0,\"pools\":[],\"everHeld\":true,\"origin\":{\"channel\":\"Kit\",\"floor\":0}},", json);
         Assert.Contains("\"location\":{\"kind\":\"armour\",\"unit\":1}", json);
         Assert.Contains("\"location\":{\"kind\":\"belt\",\"unit\":1,\"index\":0}", json);
         Assert.Contains("\"location\":{\"kind\":\"pack\",\"unit\":2,\"index\":3}", json);
@@ -118,6 +119,7 @@ public class ItemPersistenceTests
     [InlineData("kind keys to pack")]
     [InlineData("stackMax")]
     [InlineData("spent")]
+    [InlineData("pools")]
     [InlineData("everHeld")]
     [InlineData("origin channel")]
     [InlineData("origin floor")]
@@ -146,6 +148,7 @@ public class ItemPersistenceTests
             "kind keys to pack" => WithItem(s, 9, i => i with { Location = new PackSlot(P2, 0) }),
             "stackMax" => WithItem(s, 6, i => i with { StackMax = 2 }),
             "spent" => WithItem(s, 6, i => i with { Spent = 2 }),
+            "pools" => WithItem(s, 1, i => i with { Pools = [new PoolSpend("prop.forestroke", 1)] }),
             "everHeld" => WithItem(s, 1, i => i with { EverHeld = false }),
             "origin channel" => WithItem(s, 1, i => i with { Origin = i.Origin with { Channel = ItemChannel.Boon } }),
             "origin floor" => WithItem(s, 1, i => i with { Origin = i.Origin with { Floor = 4 } }),
@@ -221,6 +224,13 @@ public class ItemPersistenceTests
     [InlineData("held by an enemy")]
     [InlineData("held by an unknown unit")]
     [InlineData("negative coin")]
+    [InlineData("pools missing")]
+    [InlineData("pools null entry")]
+    [InlineData("pool id null")]
+    [InlineData("pool id not a content id")]
+    [InlineData("pool spent 0")]
+    [InlineData("pools unsorted")]
+    [InlineData("pools repeated")]
     public void Load_refuses_a_malformed_inventory(string name)
     {
         var s = Scene();
@@ -249,6 +259,19 @@ public class ItemPersistenceTests
             "held by an enemy" => Snapshot.Save(WithItem(s, 5, i => i with { Location = new PackSlot(E3, 0) })),
             "held by an unknown unit" => Snapshot.Save(WithItem(s, 5, i => i with { Location = new PackSlot(new UnitId(99), 0) })),
             "negative coin" => Snapshot.Save(s with { Coin = -1 }),
+            "pools missing" => ReplaceFirst(json, ",\"pools\":[]", string.Empty),
+            "pools null entry" => ReplaceFirst(json, "\"pools\":[]", "\"pools\":[null]"),
+            "pool id null" => ReplaceFirst(json, "\"pools\":[]", "\"pools\":[{\"pool\":null,\"spent\":1}]"),
+            "pool id not a content id" => Snapshot.Save(WithItem(s, 1, i => i with { Pools = [new PoolSpend("Prop Forestroke", 1)] })),
+            "pool spent 0" => Snapshot.Save(WithItem(s, 1, i => i with { Pools = [new PoolSpend("prop.forestroke", 0)] })),
+            "pools unsorted" => Snapshot.Save(WithItem(s, 1, i => i with
+            {
+                Pools = [new PoolSpend("prop.thunderous", 1), new PoolSpend("prop.forestroke", 1)],
+            })),
+            "pools repeated" => Snapshot.Save(WithItem(s, 1, i => i with
+            {
+                Pools = [new PoolSpend("prop.forestroke", 1), new PoolSpend("prop.forestroke", 1)],
+            })),
             _ => throw new ArgumentException(name, nameof(name)),
         };
 
@@ -260,9 +283,9 @@ public class ItemPersistenceTests
     public void A_v13_save_is_refused()
     {
         var json = Snapshot.Save(Scene());
-        Assert.StartsWith("{\"version\":18,", json);
+        Assert.StartsWith("{\"version\":19,", json);
 
-        var v13 = json.Replace("{\"version\":18,", "{\"version\":13,");
+        var v13 = json.Replace("{\"version\":19,", "{\"version\":13,");
 
         Assert.Equal(13, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v13)).Found);
     }
@@ -304,7 +327,7 @@ public class ItemPersistenceTests
         Assert.Equal(json, Snapshot.Save(loaded));
 
         // Each new kind writes only the fields it uses; an out-of-combat ground item writes fight id 0.
-        Assert.StartsWith("{\"version\":18,", json);
+        Assert.StartsWith("{\"version\":19,", json);
         Assert.Contains("{\"id\":10,\"record\":\"item.test.handaxe\",\"location\":{\"kind\":\"ground\",\"x\":3,\"y\":1,\"fightId\":0},", json);
         Assert.Contains("\"location\":{\"kind\":\"ground\",\"x\":3,\"y\":1,\"fightId\":2}", json);
         Assert.Contains("\"location\":{\"kind\":\"claimed\",\"unit\":2,\"fightId\":1}", json);
@@ -404,9 +427,9 @@ public class ItemPersistenceTests
     public void A_version_14_save_is_refused()
     {
         var json = Snapshot.Save(Scene());
-        Assert.StartsWith("{\"version\":18,", json);
+        Assert.StartsWith("{\"version\":19,", json);
 
-        var v14 = json.Replace("{\"version\":18,", "{\"version\":14,");
+        var v14 = json.Replace("{\"version\":19,", "{\"version\":14,");
 
         Assert.Equal(14, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v14)).Found);
     }

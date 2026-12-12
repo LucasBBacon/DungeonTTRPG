@@ -62,6 +62,7 @@
     {"id": "NotAdjacent", "doc": "items"},
     {"id": "HardRequirement", "doc": "items"},
     {"id": "StrengthThreshold", "doc": "items"},
-    {"id": "UntrainedWeapon", "doc": "items"}
+    {"id": "UntrainedWeapon", "doc": "items"},
+    {"id": "QuickdrawTypeConflict", "doc": "items"}
   ]
 }

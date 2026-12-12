@@ -58,6 +58,9 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// is off (<see cref="WeaponAttack.VerbOf"/>).</item>
 /// <item><see cref="Aim"/> and <see cref="Lunge"/> (M1-16c-2 Task 9): whether the attack aims (advantage for Exploit
 /// only, W 6.3) or lunges (one more advantage source in <see cref="Setup"/>, W 7.1).</item>
+/// <item><see cref="Forestroke"/> (M1-16e-3 lead's call 21; owner answer 26): whether the attack is the source item's
+/// first of the fight (one more advantage source in <see cref="Setup"/>, with Lunge's); <c>Resolution.RecordAttackFacts</c>
+/// spends its pool. Never on the Cleave plan.</item>
 /// </list>
 /// </summary>
 internal sealed record AttackPlan(
@@ -71,7 +74,8 @@ internal sealed record AttackPlan(
     VerbDefinition? Verb = null,
     bool Aim = false,
     bool Lunge = false,
-    AttackRole Role = AttackRole.Primary);
+    AttackRole Role = AttackRole.Primary,
+    bool Forestroke = false);
 
 /// <summary>
 /// A part 0 die a weapon attack can build (M1-16b-2 final review RC-1; <see cref="WeaponAttack.DerivedBoundProblem"/>):
@@ -954,9 +958,11 @@ internal static class WeaponAttack
     private const long ChoiceFaces = 400;
 
     // The candidate-free part of a plan: the source, the flags every candidate shares, the verb when it is on (VerbOf),
-    // and whether the attack aims or lunges (AimOf, LungeOf; M1-16c-2 Task 9).
+    // whether the attack aims or lunges (AimOf, LungeOf; M1-16c-2 Task 9), and whether it has Forestroke (ForestrokeOf;
+    // M1-16e-3 lead's call 21).
     private readonly record struct Frame(
-        AttackSource Source, bool Trained, bool Strained, bool RangedInMelee, VerbDefinition? Verb, bool Aim, bool Lunge);
+        AttackSource Source, bool Trained, bool Strained, bool RangedInMelee, VerbDefinition? Verb, bool Aim, bool Lunge,
+        bool Forestroke);
 
     // One candidate ability: its setup, part 0's flat and its Exploit dice.
     private readonly record struct Option(Ability Ability, ContestSetup Setup, int Flat, int ExploitDice);
@@ -985,7 +991,7 @@ internal static class WeaponAttack
     /// Its Exploit gate is the same, on the shared <see cref="TurnKeys.Exploit"/> key.</item>
     /// <item>Aim and Lunge (M1-16c-2 Task 9; W 7.1, W 7.6 :983-992; <see cref="AimOf"/>, <see cref="LungeOf"/>): Lunge is
     /// one more advantage source in each candidate's setup, folded once with the rest (W 7.5 step 2); Aim changes no
-    /// roll mode.</item>
+    /// roll mode. Forestroke (M1-16e-3 lead's call 21; <see cref="ForestrokeOf"/>) joins Lunge as that one source.</item>
     /// <item>Exploit (W 6.3, W 20.3): a melee, reach, throw or launcher attack, not <c>natural.*</c>, rolled with
     /// Dexterity at advantage or aimed, with Exploit not yet used this turn (<see cref="TurnKeys.Exploit"/> at
     /// <see cref="GameState.TurnId"/>), takes <see cref="WeaponsTuning.ExploitDiceAt"/> dice of part 0's type and sides.</item>
@@ -1003,7 +1009,7 @@ internal static class WeaponAttack
     /// caller that passes none keeps its role, the off-hand attack included. Role <see cref="AttackRole.Cleave"/> (M1-16c-2 Task 10; W 7.6 :964-967, W 19 :1946-1948; lead's
     /// call 7) plans Cleave's second attack: the ability is chosen again (never pinned by the caller), each candidate's
     /// flat is min(0, Strength) with no Exploit and no Precision, the parts are part 0 alone (no record damage), and the
-    /// plan has no verb, no Aim and no Lunge. The hand is the source's, as for any attack of the ability
+    /// plan has no verb, no Aim, no Lunge and no Forestroke. The hand is the source's, as for any attack of the ability
     /// (<see cref="HandOf"/>), whatever the role. Role <see cref="AttackRole.OffHand"/> (M1-16c-2 Task 12) gives the
     /// off-hand flat above. A reaction role (<see cref="AttackRole.Opportunity"/>, <see cref="AttackRole.Receive"/>)
     /// turns off the verbs <see cref="VerbOf"/> names for reactions.
@@ -1019,7 +1025,7 @@ internal static class WeaponAttack
         bool cleave = r == AttackRole.Cleave;
         if (cleave)
         {
-            frame = frame with { Verb = null, Aim = false, Lunge = false };
+            frame = frame with { Verb = null, Aim = false, Lunge = false, Forestroke = false };
         }
 
         var source = frame.Source;
@@ -1070,7 +1076,7 @@ internal static class WeaponAttack
 
         return new AttackPlan(
             source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice,
-            verb, Aim: frame.Aim, Lunge: frame.Lunge, Role: r);
+            verb, Aim: frame.Aim, Lunge: frame.Lunge, Role: r, Forestroke: frame.Forestroke);
     }
 
     /// <summary>
@@ -1310,8 +1316,20 @@ internal static class WeaponAttack
             && HostileAdjacent(rules, paid, user);
         return new Frame(
             found, trained, strained, rangedInMelee, verb, AimOf(rules, paid, user, verb, item),
-            LungeOf(rules, paid, user, target, verb, item, self.Pos, them.Pos));
+            LungeOf(rules, paid, user, target, verb, item, self.Pos, them.Pos), ForestrokeOf(rules, paid, found, role));
     }
+
+    // M1-16e-3 lead's call 21 (owner answer 26): Forestroke is on when the role is not Cleave, the source is the item used
+    // as a weapon (lead's call 12: kind melee, reach, throw or launcher, no monster profile; an improvised blow, the haft
+    // included, gets none), its instance holds PropertyRules.ForestrokeId and that pool's ItemPools.Current is at least 1.
+    // Not on the verb gate (W 10.2): it works untrained or Strained. Resolution.RecordAttackFacts spends it.
+    private static bool ForestrokeOf(RulesContext rules, GameState paid, AttackSource source, AttackRole role) =>
+        role != AttackRole.Cleave
+        && source.Profile is null
+        && source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Throw or AttackKind.Launcher
+        && source.Instance is { } id
+        && Inventory.Find(paid, id) is { } item
+        && ItemPools.Current(rules, paid, item, PropertyRules.ForestrokeId) is >= 1;
 
     // M1-16c-2 Task 9 (W 6.3, W 7.1 :666-668, W 7.6 :983-986; owner answer 5; lead's call 14): Aim is on when the verb is
     // verb.aim, read on the wielder's own turn when ownTurnOnly (the opener counts, Turns.OwnTurn), and the attack is the
@@ -1365,7 +1383,7 @@ internal static class WeaponAttack
         var source = frame.Source;
         var setup = Contests.PrepareAttack(
             rules, paid, user, target, new AttackSpec(candidate, frame.Trained),
-            frame.Strained || frame.RangedInMelee || source.ShortGrip, frame.Lunge);
+            frame.Strained || frame.RangedInMelee || source.ShortGrip, frame.Lunge || frame.Forestroke);
         int level = paid.FindUnit(user)!.Stats.Level;
         int strength = checked((int)Effects.Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
         if (role == AttackRole.Cleave)
@@ -1398,18 +1416,21 @@ internal static class WeaponAttack
     /// attempted on <paramref name="target"/> after <paramref name="plan"/>'s hit; else null. It would when the plan's verb
     /// is <see cref="VerbIds.Topple"/> (on, and not declined: <see cref="Plan"/>), the target is present (it survived
     /// step 8), is not Prone, holds no live <see cref="RoundKeys.Topple"/> round mark (from any attacker: once per round
-    /// per target) and its save slot is free. No own-turn gate here: Topple is off on reactions through <see cref="VerbOf"/>. An
+    /// per target) and its save slot is free: <paramref name="reserved"/> is true when a taken charge with a <c>resolve</c>
+    /// holds it (M1-16e-3 lead's call 14; W:905-910), and the preview, the decline path, never passes it. No own-turn gate
+    /// here: Topple is off on reactions through <see cref="VerbOf"/>. An
     /// <c>autoFail.fortitude</c> target still gets the setup; the caller reads the auto-fail. The preview (on the paid
     /// state) and resolution (after step 8) both read it.
     /// </summary>
-    internal static ContestSetup? ToppleSave(RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan)
+    internal static ContestSetup? ToppleSave(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, bool reserved = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(plan);
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, VerbIds.Topple, StringComparison.Ordinal)
             || s.FindUnit(target) is null || CoreConditions.HoldsProne(s, target)
-            || GameState.RoundMarked(s, target, RoundKeys.Topple) || !SaveSlotFree())
+            || GameState.RoundMarked(s, target, RoundKeys.Topple) || !SaveSlotFree(reserved))
         {
             return null;
         }
@@ -1429,43 +1450,145 @@ internal static class WeaponAttack
     }
 
     /// <summary>
-    /// The forced-movement parts of <paramref name="ability"/>'s hit on <paramref name="target"/> at W 7.5 step 10
-    /// (M1-16c-2 Task 7; W 7.1 :659, W 7.2 rule 4; lead's calls 13 and 15): the record's own parts, then Push's verb
-    /// part, a push of <see cref="PushSquares"/> verb-sourced as the verb's <c>verbSourcedMove</c> says. The verb part is
-    /// there when the plan's verb is <see cref="VerbIds.Push"/> (on, and not declined: <see cref="Plan"/>) and the target
-    /// is no more than one size larger than <paramref name="user"/> (<see cref="AbilityUse.TooLarge"/>); the verb-moved
-    /// drop and the cut to 3 are the plan's (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>).
-    /// Resolution reads it after step 9, and the preview on the paid state (assuming the target survives step 8).
+    /// W 7.5 step 10's forced-movement parts with where Push's part is (M1-16e-3 lead's call 13; Critic S10): see
+    /// <see cref="WeaponAttack.StepTenOf"/>. <see cref="PushPart"/> is Push's verb part's index in <see cref="Parts"/>
+    /// (null when the part is absent); <see cref="ChargeParts"/> are the ascending indices of the charge's parts (empty
+    /// without a charge; not contiguous, as the order interleaves the record's parts).
+    /// </summary>
+    internal sealed record StepTen(ImmutableArray<ForcedPart> Parts, int? PushPart, ImmutableArray<int> ChargeParts);
+
+    /// <summary>
+    /// The forced-movement parts of <paramref name="ability"/>'s hit on <paramref name="target"/> at W 7.5 step 10, as
+    /// <see cref="StepTenOf"/> gives them; kept for callers that want the parts alone.
     /// </summary>
     internal static ImmutableArray<ForcedPart> StepTenParts(
-        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan)
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan) =>
+        StepTenOf(rules, s, user, target, ability, plan).Parts;
+
+    /// <summary>
+    /// The forced-movement parts of <paramref name="ability"/>'s hit on <paramref name="target"/> at W 7.5 step 10
+    /// (M1-16c-2 Task 7; W 7.1 :659, W 7.2 rule 4; lead's calls 13 and 15), with Push's index. Without a
+    /// <paramref name="charge"/> the record's own parts come as stated, then Push's verb part. With one the order is W
+    /// 7.2's (:702-705): the record's non-verb parts, the charge's non-verb parts, the record's verb parts, the charge's
+    /// verb parts, then Push's verb part. Push's part, a push of <see cref="PushSquares"/> verb-sourced as the verb's
+    /// <c>verbSourcedMove</c> says, is there when the plan's verb is <see cref="VerbIds.Push"/> (on, and not declined:
+    /// <see cref="Plan"/>) and the target is no more than one size larger than <paramref name="user"/>
+    /// (<see cref="AbilityUse.TooLarge"/>); the verb-moved drop and the cut to 3 are the plan's
+    /// (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>).
+    /// Resolution reads it after step 9, and the preview on the paid state (assuming the target survives step 8).
+    /// </summary>
+    internal static StepTen StepTenOf(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan,
+        AbilityDefinition? charge = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(ability);
         ArgumentNullException.ThrowIfNull(plan);
-        ImmutableArray<ForcedPart> parts = ability.ForcedMovement.IsDefault ? [] : ability.ForcedMovement;
+        ImmutableArray<ForcedPart> record = ability.ForcedMovement.IsDefault ? [] : ability.ForcedMovement;
+        ImmutableArray<ForcedPart> parts = record;
+        var chargeParts = ImmutableArray<int>.Empty;
+        if (charge is not null && !charge.ForcedMovement.IsDefault && !charge.ForcedMovement.IsEmpty)
+        {
+            var own = charge.ForcedMovement;
+            var builder = ImmutableArray.CreateBuilder<ForcedPart>();
+            var marks = ImmutableArray.CreateBuilder<int>();
+            foreach (var part in record)
+            {
+                if (!part.VerbSourced)
+                {
+                    builder.Add(part);
+                }
+            }
+
+            foreach (var part in own)
+            {
+                if (!part.VerbSourced)
+                {
+                    marks.Add(builder.Count);
+                    builder.Add(part);
+                }
+            }
+
+            foreach (var part in record)
+            {
+                if (part.VerbSourced)
+                {
+                    builder.Add(part);
+                }
+            }
+
+            foreach (var part in own)
+            {
+                if (part.VerbSourced)
+                {
+                    marks.Add(builder.Count);
+                    builder.Add(part);
+                }
+            }
+
+            parts = builder.ToImmutable();
+            chargeParts = marks.ToImmutable();
+        }
+
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, VerbIds.Push, StringComparison.Ordinal)
             || s.FindUnit(user) is not { } wielder || s.FindUnit(target) is not { } moved
             || AbilityUse.TooLarge(wielder.Size, moved.Size))
         {
-            return parts;
+            return new StepTen(parts, null, chargeParts);
         }
 
-        return parts.Add(new ForcedPart(ForcedKind.Push, PushSquares(rules, plan), VerbSourced: verb.VerbSourcedMove));
+        return new StepTen(
+            parts.Add(new ForcedPart(ForcedKind.Push, PushSquares(rules, plan), VerbSourced: verb.VerbSourcedMove)),
+            parts.Length,
+            chargeParts);
     }
 
     /// <summary>
-    /// Whether Push's verb part of <paramref name="parts"/> (<see cref="StepTenParts"/> of <paramref name="ability"/>)
-    /// contributes to <paramref name="forced"/>, their step-10 plan: the part is there (it is last, after the record's) and
-    /// keeps at least 1 square after the verb-moved drop and the cut to 3 (<see cref="ForcedMovement.Contributes"/>).
-    /// Only then does the hit raise Push's <see cref="VerbFired"/> or show its preview line (lead's call 13).
+    /// Whether Push's verb part of <paramref name="stepTen"/> contributes to <paramref name="forced"/>, their step-10
+    /// plan: the part is there (<see cref="StepTen.PushPart"/>, wherever it sits among a charge's parts) and keeps at
+    /// least 1 square after the verb-moved drop and the cut to 3 (<see cref="ForcedMovement.Contributes"/>). Only then
+    /// does the hit raise Push's <see cref="VerbFired"/> or show its preview line (lead's call 13).
     /// </summary>
-    internal static bool PushContributes(AbilityDefinition ability, ImmutableArray<ForcedPart> parts, ForcedPlan? forced)
+    internal static bool PushContributes(StepTen stepTen, ForcedPlan? forced)
     {
-        ArgumentNullException.ThrowIfNull(ability);
-        int record = ability.ForcedMovement.IsDefault ? 0 : ability.ForcedMovement.Length;
-        return forced is not null && parts.Length > record && ForcedMovement.Contributes(forced, parts, parts.Length - 1);
+        ArgumentNullException.ThrowIfNull(stepTen);
+        return forced is not null && stepTen.PushPart is { } i && ForcedMovement.Contributes(forced, stepTen.Parts, i);
+    }
+
+    /// <summary>
+    /// Whether the <c>onHit</c> <paramref name="charge"/> would predictably do nothing on <paramref name="ability"/>'s hit
+    /// on <paramref name="target"/> (M1-16e-3 lead's call 11; 16d-2 call 14's pattern): it has no effects and no resolve,
+    /// and none of its forced parts contributes (<see cref="ForcedMovement.Contributes"/>) to the step-10 plan of
+    /// <see cref="StepTenOf"/> with it, planned on <paramref name="s"/> (the step-7 state; steps 8-9 move nobody, so only a
+    /// kill makes the prediction wrong, and a kill stays paid). No plan counts as void. Such a charge is not offered.
+    /// Pure; draws nothing.
+    /// </summary>
+    internal static bool ChargeVoid(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan,
+        AbilityDefinition charge)
+    {
+        ArgumentNullException.ThrowIfNull(charge);
+        if (!charge.Effects.IsDefaultOrEmpty || charge.Resolve is not null)
+        {
+            return false;
+        }
+
+        var stepTen = StepTenOf(rules, s, user, target, ability, plan, charge);
+        if (Resolution.ForcedPlanOf(rules, s, user, stepTen.Parts, target) is not { } forced)
+        {
+            return true;
+        }
+
+        foreach (int i in stepTen.ChargeParts)
+        {
+            if (ForcedMovement.Contributes(forced, stepTen.Parts, i))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -1515,8 +1638,9 @@ internal static class WeaponAttack
         return null;
     }
 
-    // The target's rider save slot (W 7.2): a seam, always free in M1. M2's rider saves fill it.
-    private static bool SaveSlotFree() => true;
+    // The target's rider save slot (W 7.2): free unless `reserved`, a taken charge with a resolve holding it for its
+    // step-11 save (M1-16e-3 lead's call 14; W:905-910: Thunderous gives up the hit's Topple). M2's rider saves fill it too.
+    private static bool SaveSlotFree(bool reserved) => !reserved;
 
     // Whether the user's LastUsed holds key at the current turn id (W 20.3; plan call 14; W 7.2 rule 10).
     internal static bool Spent(GameState s, UnitId user, string key)

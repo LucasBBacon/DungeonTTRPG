@@ -502,6 +502,24 @@ public class NamingChecksTests
         Assert.Contains("{\"key\": \"items.greyed.UntrainedWeapon\", \"text\": \"Not trained with this weapon\", \"field\": \"label\"}", strings);
     }
 
+    [Fact]
+    public void Quickdraw_type_conflict_has_a_greyed_row_and_string()
+    {
+        // M1-16e-3 lead's call 23: QuickdrawTypeConflict is a warning, like StrengthThreshold: a row and a string, no
+        // CommandError member.
+        Assert.Equal("QuickdrawTypeConflict", Weapons.QuickdrawConflictReason);
+        Assert.False(Enum.TryParse<CommandError>("QuickdrawTypeConflict", out _));
+        string root = Path.Combine(RepoRoot.Find(), "content");
+        using var rows = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "naming", "greyed_reasons.json")));
+        var row = rows.RootElement.GetProperty("reasons").EnumerateArray()
+            .Single(r => r.GetProperty("id").GetString() == "QuickdrawTypeConflict");
+        Assert.Equal("items", row.GetProperty("doc").GetString());
+        string strings = File.ReadAllText(Path.Combine(root, "strings", "en.json"));
+        Assert.Contains(
+            "{\"key\": \"items.greyed.QuickdrawTypeConflict\", \"text\": \"Quickdraw is off while this set holds a type-changing weapon\", \"field\": \"label\"}",
+            strings);
+    }
+
     private sealed record NamedFixture(
         string File, string Id, int Index, string Name, string Category, string? MeaningId, bool Internal, string? Key)
         : ContentRecord(File, Id), IDisplayCanonical
