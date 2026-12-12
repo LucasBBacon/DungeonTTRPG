@@ -216,10 +216,15 @@ internal static class Resolution
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         var setup = frame.Setup;
         s = s with { Pending = null, Resolution = null };
+
+        // M1-16e-2 lead's call 6 (Review Focus 1): whether a Parry was applied to the attack, passed to Struck and
+        // CleaveStruck. A taken "ask me" Parry is the frame's candidate; the window branch reads what fired.
+        bool parried;
         if (take)
         {
             (setup, s) = Reactions.Take(rules, s, reactor, frame.Candidate, frame.Window!.Value, setup);
             events.Add(new ReactionTaken(reactor, frame.Candidate));
+            parried = string.Equals(frame.Candidate, VerbIds.Parry, StringComparison.Ordinal);
         }
         else
         {
@@ -235,6 +240,7 @@ internal static class Resolution
                 events.Add(new ReactionTaken(reactor, fired));
             }
 
+            parried = string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal);
             (setup, s) = (next, after);
         }
 
@@ -242,8 +248,8 @@ internal static class Resolution
             frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0, frame.Harmful, frame.Mode, frame.AttackAbility,
             frame.DeclineVerb);
         s = !ability.WeaponAttack ? Decide(rules, s, use, reactor, setup, frame.Roll, events)
-            : frame.Secondary is not null ? DecideCleave(rules, s, use, frame, setup, events)
-            : DecideWeapon(rules, s, use, reactor, frame, setup, events);
+            : frame.Secondary is not null ? DecideCleave(rules, s, use, frame, setup, parried, events)
+            : DecideWeapon(rules, s, use, reactor, frame, setup, parried, events);
         if (s.Resolution is { } again && s.Ended is null)
         {
             // M1-16b-2 Task 17 (Review Focus 3): the weapon attack suspended again at step 7. It stops here, as Targets
@@ -611,7 +617,8 @@ internal static class Resolution
             events.Add(new ReactionTaken(mover, fired));
         }
 
-        return Struck(rules, after, use, 0, plan, plan.Setup, setup, roll, events);
+        return Struck(
+            rules, after, use, 0, plan, plan.Setup, setup, roll, string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal), events);
     }
 
     /// <summary>
@@ -1019,7 +1026,9 @@ internal static class Resolution
             events.Add(new ReactionTaken(target, fired));
         }
 
-        return Struck(rules, after, use, index, plan, plan.Setup, setup, roll, events);
+        return Struck(
+            rules, after, use, index, plan, plan.Setup, setup, roll, string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal),
+            events);
     }
 
     // M1-16b-2 Task 15 (plan calls 17 and 21; Review Focus 1): the window of a suspended weapon attack closed on
@@ -1028,11 +1037,11 @@ internal static class Resolution
     // fold input), or InvalidOperationException. AttackDeclared is not raised again and nothing is drawn: the outcome is
     // the frame's roll against the window's setup (Struck).
     private static GameState DecideWeapon(
-        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup,
+        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup, bool parried,
         ImmutableArray<GameEvent>.Builder events) =>
         Struck(
             rules, s, use, frame.Index, Replan(rules, s, use, target, frame, DeclaredRole(use)), frame.Setup, setup, frame.Roll,
-            events);
+            parried, events);
 
     // M1-16c-2 Task 11 (W 7.6 :964-967; lead's call 7; Review Focus 2): the window of a suspended Cleave closed on `setup`.
     // The Cleave plan is built again against the frame's second target (Replan), and the attack goes on from its roll
@@ -1041,11 +1050,12 @@ internal static class Resolution
     // Cleave: its VerbFired, then the primary's ExploitApplied when it took Exploit (a Cleave weapon's primary has the
     // verb, so it never aims: ViaAim false). Continue then goes on to the remaining targets.
     private static GameState DecideCleave(
-        RulesContext rules, GameState s, InFlight use, AbilityFrame frame, ContestSetup setup, ImmutableArray<GameEvent>.Builder events)
+        RulesContext rules, GameState s, InFlight use, AbilityFrame frame, ContestSetup setup, bool parried,
+        ImmutableArray<GameEvent>.Builder events)
     {
         var cleave = Replan(rules, s, use, frame.Locked[frame.Index], frame, AttackRole.Cleave);
         VerbFired fired;
-        (s, fired) = CleaveStruck(rules, s, use.User, frame.Secondary!.Value, cleave, setup, frame.Roll, events);
+        (s, fired) = CleaveStruck(rules, s, use.User, frame.Secondary!.Value, cleave, setup, frame.Roll, parried, events);
         if (s.Ended is null)
         {
             events.Add(fired);
@@ -1107,7 +1117,7 @@ internal static class Resolution
     // window (the plan's, or the suspended frame's), which Graze's reaction test reads (W 7.6).
     private static GameState Struck(
         RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup preWindow, ContestSetup setup,
-        D20Roll roll, ImmutableArray<GameEvent>.Builder events)
+        D20Roll roll, bool parried, ImmutableArray<GameEvent>.Builder events)
     {
         var target = use.Locked[index];
         var result = Contests.ResolveAttack(setup, roll);
@@ -1116,6 +1126,7 @@ internal static class Resolution
         {
             s = RecordAttackFacts(rules, s, use, target, plan);
             s = Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
+            s = BindingParried(rules, s, target, use.User, parried, events);
 
             // Lead's call 4: Aim's or Lunge's VerbFired closes step 6 on a miss, unless the run ended.
             if (s.Ended is null && Qualified(use.User, target, plan) is { } qualified)
@@ -1421,7 +1432,8 @@ internal static class Resolution
             events.Add(new ReactionTaken(second, fired));
         }
 
-        return CleaveStruck(rules, after, user, second, cleave, setup, roll, events);
+        return CleaveStruck(
+            rules, after, user, second, cleave, setup, roll, string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal), events);
     }
 
     // A Cleave's outcome once its window has closed on `setup` (Cleaved, and DecideCleave after a suspension):
@@ -1429,7 +1441,7 @@ internal static class Resolution
     // VerbFired (Applied or Missed) for step 15.
     private static (GameState Next, VerbFired Fired) CleaveStruck(
         RulesContext rules, GameState s, UnitId user, UnitId second, AttackPlan cleave, ContestSetup setup, D20Roll roll,
-        ImmutableArray<GameEvent>.Builder events)
+        bool parried, ImmutableArray<GameEvent>.Builder events)
     {
         var result = Contests.ResolveAttack(setup, roll);
         events.Add(new AttackRolled(user, second, result));
@@ -1442,8 +1454,20 @@ internal static class Resolution
             s = next;
         }
 
+        // Lead's call 3: a Cleave has no Topple, so its miss gets Binding Parry only (W 7.5 6b: applied and missed).
+        if (!result.Hit)
+        {
+            s = BindingParried(rules, s, second, user, parried, events);
+        }
+
         return (s, new VerbFired(TurnKeys.Cleave, user, [second], result.Hit ? VerbResult.Applied : VerbResult.Missed));
     }
+
+    // M1-16e-2 lead's calls 3 and 7: Binding Parry at the enemy attack's step-6b point, on a parried miss. A stub until
+    // Task 7; Task 6a threads `parried` to it from every caller with no behaviour change.
+    private static GameState BindingParried(
+        RulesContext rules, GameState s, UnitId parrier, UnitId attacker, bool parried, ImmutableArray<GameEvent>.Builder events) =>
+        s;
 
     // Skewer's anchor (owner answer 4): the target's square if it still stands, else the square it died on (its UnitDied
     // among the events from `mark` on), else null.
