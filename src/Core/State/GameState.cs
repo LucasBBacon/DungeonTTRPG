@@ -865,13 +865,17 @@ public sealed record GameState(
     /// and the step still passes the move check. An <see cref="MovePhase.Enter"/> frame (a Receive, after the step):
     /// <c>verb.receive</c> is a built reaction verb, the step's start rebuilt from the mover's square and the direction is
     /// on the map and walkable and, for a drag, holds the dragged unit, and the reactor still Receives the step (its zone
-    /// holds the mover's square and not the start, the mover not exempt judged at the start, the Receive offered). Here:
+    /// holds the mover's square and not the start, the mover not exempt judged at the start, the Receive offered). An
+    /// Enter frame asking about Kiter's Step (M1-16e-4 lead's call 13): <c>prop.kiters_step</c> is a property with a
+    /// reaction descriptor, the start rebuilt and the drag checked as for Receive, and the reactor is still offered the
+    /// step (<c>Threat.KiterOffered</c>: the trigger, the holder gates, a payer in its active set and a square). Here:
     /// a <see cref="DecisionKind.Reaction"/> decision is pending;
     /// the frame needs combat past the before-round-1 marker; its direction and phase are defined; its mover is in the
     /// state and holds the turn (the current, not vacated, slot); its reactor is a party unit in the state (AB 7.3: only the
-    /// party is asked), not of the mover's faction, its reaction unused; its candidate is a content id, <c>verb.receive</c>
-    /// if and only if the phase is <see cref="MovePhase.Enter"/> (M1-16d-2 lead's call 1), and in the
-    /// <see cref="MovePhase.Leave"/> phase held by the reactor (Receive is a weapon verb, held as no ability); the decision
+    /// party is asked), not of the mover's faction, its reaction unused; its candidate is a content id; an
+    /// <see cref="MovePhase.Enter"/> frame asks about <c>verb.receive</c> or <c>prop.kiters_step</c> (M1-16d-2 lead's call
+    /// 1; M1-16e-4 lead's call 13), with no item test (Critic B1); a <see cref="MovePhase.Leave"/> frame asks about
+    /// neither, and its candidate is held by the reactor (Receive is a weapon verb, held as no ability); the decision
     /// names the reactor, on its square; and the held events are the closed set a suspended use holds
     /// (<see cref="CheckHeld"/>). Throws <see cref="ArgumentException"/> naming the problem.
     /// </summary>
@@ -933,13 +937,17 @@ public sealed record GameState(
         }
 
         bool receive = string.Equals(f.Candidate, VerbIds.Receive, StringComparison.Ordinal);
+        bool kiter = string.Equals(f.Candidate, PropertyRules.KitersStepId, StringComparison.Ordinal);
         if (f.Phase == MovePhase.Enter)
         {
-            // M1-16d-2 lead's call 1: an Enter frame asks about Receive, a weapon verb the reactor holds as no ability.
-            if (!receive)
+            // M1-16d-2 lead's call 1: an Enter frame asks about Receive, a weapon verb the reactor holds as no ability; or
+            // (M1-16e-4 lead's call 13; Critic B1) about Kiter's Step, a property: structure only, no item test, since the
+            // save check has no rules. The answer re-checks the property, the payer and the square.
+            if (!receive && !kiter)
             {
                 throw new ArgumentException(
-                    $"Invalid move frame: an Enter frame must ask about '{VerbIds.Receive}', not '{f.Candidate}'.", param);
+                    $"Invalid move frame: an Enter frame must ask about '{VerbIds.Receive}' or '{PropertyRules.KitersStepId}', not '{f.Candidate}'.",
+                    param);
             }
         }
         else
@@ -947,6 +955,12 @@ public sealed record GameState(
             if (receive)
             {
                 throw new ArgumentException($"Invalid move frame: a Leave frame cannot ask about '{VerbIds.Receive}'.", param);
+            }
+
+            if (kiter)
+            {
+                throw new ArgumentException(
+                    $"Invalid move frame: a Leave frame cannot ask about '{PropertyRules.KitersStepId}'.", param);
             }
 
             if (reactor.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)

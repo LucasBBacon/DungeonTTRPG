@@ -3,6 +3,7 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.Fixtures;
@@ -740,6 +741,210 @@ public class AskMeMoveTests
             Assert.Equal(take, Received(r.Events, H));
             var requested = Assert.IsType<DecisionRequested>(r.Events[^1]);
             Assert.Equal((DecisionKind.ShrineBoon, M, P(4, 2)), (requested.Decision.Kind, requested.Decision.Unit, requested.Decision.Source));
+            Assert.Equal(DecisionKind.ShrineBoon, r.State.Pending!.Kind);
+            Assert.Null(r.State.Moving);
+        }
+    }
+    // --- M1-16e-4 Task 6: ask-me Kiter's Step, an Enter frame (lead's calls 12 and 13; Review Focus 1) ---
+    //
+    // Unless a row says otherwise: the archer K (1, the hero, Strength 1) at (3,2) holds the Kiter's crossbow in its active
+    // main hand, its Kiter's Step on ask me; the tough foe E (2) steps E from (1,2) to (2,2) on its turn, adjacent to K
+    // from distance 2. K's square is (4,2). The charge fixtures' rules hold the crossbow, the fixture OAs and the watchers.
+
+    private static readonly UnitId K = new(1);
+    private static readonly UnitId E = new(2);
+    private const string Kiter = PropertyRules.KitersStepId;
+
+    private static readonly RulesContext KR = ChargeFixtures.RulesWith(
+        [AbilityFixtures.Opportunity(), AbilityFixtures.Opportunity(OaAsk, ReactionMode.AskMe)],
+        ContestKit.Def(MovedMark, "trait"),
+        ContestKit.Def(EndedMark, "trait"),
+        $$"""{"id": "{{MovedWatch}}", "kind": "trait", "triggers": [{"on": "unitMoved", "scope": "any", "do": [{"applyEffect": "{{MovedMark}}", "to": "holder"}]}]}""",
+        $$"""{"id": "{{EndedWatch}}", "kind": "trait", "triggers": [{"on": "conditionEnded", "scope": "any", "do": [{"applyEffect": "{{EndedMark}}", "to": "holder"}]}]}""");
+
+    private static readonly MoveCommand East = new(E, Direction.E);
+
+    private static StepResult KGo(GameState s, Command c)
+    {
+        var r = Engine.Apply(s, c, KR);
+        Assert.True(r.Ok, r.Error.ToString());
+        return r;
+    }
+
+    // `holder` holding the Kiter's crossbow in its active main hand.
+    private static GameState Bow(GameState s, UnitId holder)
+    {
+        s = ItemFixtures.Seed(KR, s, [(ChargeFixtures.KitersCrossbow, new WeaponSetSlot(holder, WeaponSetId.A, Hand.Main), 1)]).State;
+        Assert.False(Weapons.IsStrained(KR, s, holder, KR.FindItem(ChargeFixtures.KitersCrossbow)!));
+        return s;
+    }
+
+    private static int? Uses(GameState s, UnitId holder) =>
+        ItemPools.Current(
+            KR, s, Inventory.At(s, new WeaponSetSlot(holder, WeaponSetId.A, Hand.Main))!, Kiter);
+
+    private static GameState KiterPolicy(GameState s, UnitId unit, ReactionMode mode) =>
+        KGo(s, new SetReactionPolicyCommand(unit, Kiter, mode)).State;
+
+    // K and E, then `extra`, on `map`; a fight on E's turn, K next, then the extras; K with the crossbow on `policy`.
+    private static GameState Kiters(ReactionMode policy, GridMap? map = null, params Unit[] extra)
+    {
+        var s = GameState.Create(
+            map ?? Field, [WeaponFixtures.Hero(1, 3, 2, str: 1), WeaponFixtures.ToughFoe(2, 1, 2), .. extra], 1, hero: K);
+        s = WeaponFixtures.InFight(Bow(s, K), [E, K, .. extra.Select(u => u.Id)]);
+        return KiterPolicy(s, K, policy);
+    }
+
+    private static bool Kited(IEnumerable<GameEvent> events, UnitId holder) =>
+        events.Contains(new ReactionTaken(holder, Kiter));
+
+    [Fact]
+    public void An_ask_me_Kiters_Step_suspends_after_the_step()
+    {
+        var s = Kiters(ReactionMode.AskMe);
+        Assert.Equal(ReactionMode.AskMe, Reactions.Mode(KR, s, K, Kiter));
+
+        var r = KGo(s, East);
+
+        var moved = new UnitMoved(E, P(1, 2), P(2, 2));
+        var pending = r.State.Pending!;
+        Assert.Equal([moved, new DecisionRequested(pending)], r.Events.ToArray());
+        Assert.Equal((DecisionKind.Reaction, K, P(3, 2)), (pending.Kind, pending.Unit, pending.Source));
+        Assert.Equal([Resolution.Decline, Resolution.Take], pending.Options.ToArray());
+
+        var frame = r.State.Moving!;
+        Assert.Equal(
+            (E, Direction.E, false, K, Kiter, MovePhase.Enter),
+            (frame.Mover, frame.Dir, frame.Drag, frame.Reactor, frame.Candidate, frame.Phase));
+        Assert.Equal([moved], frame.Held.ToArray());
+
+        // K has not stepped, spent or used its reaction.
+        Assert.DoesNotContain(r.Events, e => e is UnitMoved { Unit: var u } && u == K);
+        Assert.Equal(P(3, 2), r.State.FindUnit(K)!.Pos);
+        Assert.Equal(1, Uses(r.State, K));
+        Assert.False(Used(r.State, K));
+    }
+
+    [Fact]
+    public void Taking_it_steps_and_spends()
+    {
+        var asked = KGo(Kiters(ReactionMode.AskMe), East).State;
+        int bow = Inventory.At(asked, new WeaponSetSlot(K, WeaponSetId.A, Hand.Main))!.Id;
+
+        var r = KGo(asked, Answer(asked, take: true));
+
+        Assert.Equal(
+            new GameEvent[]
+            {
+                new DecisionResolved(asked.Pending!.Id, K, Resolution.Take),
+                new ReactionTaken(K, Kiter),
+                new ItemChargeSpent(K, bow, Kiter),
+                new UnitMoved(K, P(3, 2), P(4, 2)),
+            },
+            r.Events.ToArray());
+        Assert.Equal(P(4, 2), r.State.FindUnit(K)!.Pos);
+        Assert.True(Used(r.State, K));
+        Assert.Equal(0, Uses(r.State, K));
+        Assert.Null(r.State.Moving);
+        Assert.Null(r.State.Pending);
+    }
+
+    [Fact]
+    public void Declining_spends_nothing_and_walks_on()
+    {
+        // K (1) at (3,2) on ask me, K2 (3) at (3,3) on always: both adjacent to (2,2) from distance 2. Declining K leaves K
+        // as it was, and the walk goes on to K2, which steps.
+        var k2 = new UnitId(3);
+        var s = Kiters(ReactionMode.AskMe, extra: [WeaponFixtures.Hero(3, 3, 3, str: 1)]);
+        s = Bow(s, k2);
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(KR, s, k2, Kiter));
+        var asked = KGo(s, East).State;
+        Assert.Equal(K, asked.Moving!.Reactor);
+        Assert.False(Used(asked, k2));
+
+        var r = KGo(asked, Answer(asked, take: false));
+
+        Assert.Equal(new DecisionResolved(asked.Pending!.Id, K, Resolution.Decline), r.Events[0]);
+        Assert.False(Kited(r.Events, K));
+        Assert.DoesNotContain(r.Events, e => e is UnitMoved { Unit: var u } && u == K);
+        Assert.Equal(P(3, 2), r.State.FindUnit(K)!.Pos);
+        Assert.False(Used(r.State, K));
+        Assert.Equal(1, Uses(r.State, K));
+
+        Assert.True(Kited(r.Events, k2));
+        Assert.True(Used(r.State, k2));
+        Assert.Equal(0, Uses(r.State, k2));
+        Assert.NotEqual(P(3, 3), r.State.FindUnit(k2)!.Pos);
+        Assert.Null(r.State.Moving);
+        Assert.Null(r.State.Pending);
+    }
+
+    [Fact]
+    public void An_ask_me_Receive_then_an_ask_me_Kiters_Step_ask_in_turn()
+    {
+        // Review Focus 1: the pikeman X (3, Strength 1) at (4,4), on ask me for Receive (its reach-2 zone holds (2,2) and
+        // not (1,2)), and K on ask me. X is asked first (the Receive walk), then K (the Kiter walk), never over X's frame.
+        // P5 (5) far off holds both watchers: the held step and K's step each dispatch once, by the last answer.
+        var x = new UnitId(3);
+        GameState Make()
+        {
+            var s = Kiters(ReactionMode.AskMe, extra: [WeaponFixtures.Hero(3, 4, 4, str: 1), WeaponFixtures.Hero(4, 8, 6), WeaponFixtures.Hero(5, 8, 5)]);
+            s = WeaponFixtures.Arm(KR, s, x, Pike);
+            Assert.False(Weapons.IsStrained(KR, s, x, KR.FindItem(Pike)!));
+            s = KGo(s, new SetReactionPolicyCommand(x, Receive, ReactionMode.AskMe)).State;
+            return WeaponFixtures.Give(WeaponFixtures.Give(s, P5, MovedWatch), P5, EndedWatch);
+        }
+
+        foreach (bool take in new[] { false, true })
+        {
+            var first = KGo(Make(), East);
+            var receive = first.State.Moving!;
+            Assert.Equal((x, Receive, MovePhase.Enter), (receive.Reactor, receive.Candidate, receive.Phase));
+            Assert.False(Kited(first.Events, K));
+            Assert.Single(first.Events.OfType<DecisionRequested>());
+
+            var second = KGo(first.State, Answer(first.State, take));
+            var kiter = second.State.Moving!;
+            Assert.Equal((K, Kiter, MovePhase.Enter), (kiter.Reactor, kiter.Candidate, kiter.Phase));
+            Assert.Equal((DecisionKind.Reaction, K), (second.State.Pending!.Kind, second.State.Pending.Unit));
+            Assert.Equal(take, Received(second.Events, x));
+            Assert.IsType<DecisionRequested>(second.Events[^1]);
+            Assert.Contains(new UnitMoved(E, P(1, 2), P(2, 2)), kiter.Held);
+
+            var third = KGo(second.State, Answer(second.State, take));
+            Assert.Null(third.State.Moving);
+            Assert.Null(third.State.Pending);
+            Assert.Equal(take, Kited(third.Events, K));
+
+            // Each held event dispatched once, by the command that completed the step: E's step, and K's own on a take.
+            GameEvent[] all = [.. first.Events, .. second.Events, .. third.Events];
+            int moves = take ? 2 : 1;
+            Assert.Equal(moves, Count(all, MovedMark));
+            Assert.Equal(moves, Count(third.Events, MovedMark));
+            Assert.Equal(0, Count(first.Events, MovedMark) + Count(second.Events, MovedMark));
+        }
+    }
+
+    [Fact]
+    public void An_ask_me_Kiters_Step_on_a_shrine_defers_the_shrine_to_the_answer()
+    {
+        // Review Focus 1: E steps onto the shrine at (2,2), next to K.
+        var shrine = GridMap.Parse(".........", ".........", "..*......", ".........", ".........", ".........", ".........");
+        var asked = KGo(Kiters(ReactionMode.AskMe, shrine), East);
+
+        Assert.Equal((DecisionKind.Reaction, K), (asked.State.Pending!.Kind, asked.State.Pending.Unit));
+        Assert.Equal(Kiter, asked.State.Moving!.Candidate);
+        Assert.Single(asked.Events.OfType<DecisionRequested>());
+        Assert.DoesNotContain(asked.Events, e => e is DecisionRequested { Decision.Kind: DecisionKind.ShrineBoon });
+
+        foreach (bool take in new[] { false, true })
+        {
+            var r = KGo(asked.State, Answer(asked.State, take));
+
+            Assert.Equal(take, Kited(r.Events, K));
+            var requested = Assert.Single(r.Events.OfType<DecisionRequested>());
+            Assert.Same(requested, r.Events[^1]);
+            Assert.Equal((DecisionKind.ShrineBoon, E, P(2, 2)), (requested.Decision.Kind, requested.Decision.Unit, requested.Decision.Source));
             Assert.Equal(DecisionKind.ShrineBoon, r.State.Pending!.Kind);
             Assert.Null(r.State.Moving);
         }

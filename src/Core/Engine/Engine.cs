@@ -815,7 +815,9 @@ public static class Engine
     /// then the enter walk (<see cref="ReceiveWalk"/>: each unit in <see cref="Queries.Receivers"/> may Receive the mover
     /// on the square it entered; a party receiver on "ask me" suspends the command after the step, and the answer takes
     /// the walk up again, <see cref="ResolveMoveReceive"/>), then the Kiter walk (<see cref="KiterWalk"/>: each unit in
-    /// <see cref="Queries.KiterSteppers"/> may step 1 square away, M1-16e-4 lead's call 11), then the shrine check
+    /// <see cref="Queries.KiterSteppers"/> may step 1 square away, M1-16e-4 lead's call 11; a party holder on "ask me"
+    /// suspends the command after the step, and the answer takes the walk up again, <see cref="ResolveMoveKiter"/>), then
+    /// the shrine check
     /// (<see cref="ShrineAfter"/>); a Receive that kills or displaces the mover or ends the run skips both. So on one step
     /// every opportunity attack comes before every Receive, and every Receive before every Kiter's Step.
     /// Triggers dispatch once, after the step (<see cref="Apply(GameState, Command, RulesContext)"/>), attacks included.
@@ -847,7 +849,8 @@ public static class Engine
     // Queries.KiterSteppers read on the state after the enter walk; M1-16e-4 lead's call 11), then the shrine check
     // (ShrineAfter) on the square entered. The Kiter walk and the shrine check are skipped when the enter walk ends the
     // segment (the mover killed or displaced, the run ended), and wait behind an Enter frame the enter walk suspends on
-    // (an "ask me" Receive): ResolveMoveReceive runs both after the answer.
+    // (an "ask me" Receive): ResolveMoveReceive runs both after the answer. The shrine check likewise waits behind an
+    // Enter frame the Kiter walk suspends on (an "ask me" Kiter's Step): ResolveMoveKiter runs it after the answer.
     private static StepResult Walked(
         RulesContext rules, GameState s, MoveCommand move, GridPos start, ImmutableArray<GameEvent>.Builder events)
     {
@@ -946,15 +949,20 @@ public static class Engine
     /// in the state, or for which the whole offer (<see cref="Threat.KiterOffered"/>, square included) no longer holds on
     /// the current state, is skipped: an earlier holder's step can take a later holder's only square. Otherwise its policy
     /// for <c>prop.kiters_step</c> (<see cref="Reactions.Mode"/>): <c>always</c> fires; <c>whilePoolAtLeastHalf</c> fires
-    /// while the payer's pool is at least half (<see cref="Reactions.PropertyPoolAtLeastHalf"/>); every other mode
-    /// (<c>never</c>, <c>askMe</c>, a hand-made <c>ifItChangesOutcome</c>) is skipped, spending nothing. A firing holder
-    /// steps (<see cref="KiterStepped"/>). Returns the state after the walk.
+    /// while the payer's pool is at least half (<see cref="Reactions.PropertyPoolAtLeastHalf"/>); <c>askMe</c> on a party
+    /// holder suspends the step after it (M1-16e-4 lead's call 13): a <see cref="DecisionKind.Reaction"/> decision for the
+    /// holder (options <c>[0 = decline, 1 = take]</c>, source its square), <see cref="DecisionRequested"/> added to
+    /// <paramref name="events"/>, and a <see cref="MovePhase.Enter"/> <see cref="MoveFrame"/> asking about
+    /// <c>prop.kiters_step</c> with an empty held list in <see cref="GameState.Moving"/>, and the walk returns at once (the
+    /// answer takes it up again, <see cref="ResolveMoveKiter"/>); every other mode (<c>never</c>, a hand-made
+    /// <c>ifItChangesOutcome</c>) is skipped, spending nothing. A firing holder steps (<see cref="KiterStepped"/>). Returns
+    /// the state after the walk. It never asks over a pending decision: it returns at once while one is pending.
     /// </summary>
     internal static GameState KiterWalk(
         RulesContext rules, GameState s, MoveCommand move, GridPos start, ImmutableArray<UnitId> holders,
         ImmutableArray<GameEvent>.Builder events)
     {
-        if (s.Moving is not null)
+        if (s.Moving is not null || s.Pending is not null)
         {
             return s;
         }
@@ -974,7 +982,16 @@ public static class Engine
                 continue;
             }
 
-            bool fires = Reactions.Mode(rules, s, holder.Id, PropertyRules.KitersStepId) switch
+            var mode = Reactions.Mode(rules, s, holder.Id, PropertyRules.KitersStepId);
+            if (holder.Faction == Faction.Party && mode == ReactionMode.AskMe)
+            {
+                return SuspendMove(
+                    s,
+                    new MoveFrame(move.Unit, move.Dir, move.Drag, holder.Id, PropertyRules.KitersStepId, [], MovePhase.Enter),
+                    events);
+            }
+
+            bool fires = mode switch
             {
                 ReactionMode.Always => true,
                 ReactionMode.WhilePoolAtLeastHalf => Reactions.PropertyPoolAtLeastHalf(
@@ -1142,9 +1159,9 @@ public static class Engine
         }
     }
 
-    // The step held on an "ask me" reaction: an opportunity attack before the step (a Leave frame, M1-14b plan call 7) or
-    // a Receive after it (an Enter frame, M1-16d-2 lead's call 9): the frame, and a reaction decision for the reactor,
-    // asked from its square.
+    // The step held on an "ask me" reaction: an opportunity attack before the step (a Leave frame, M1-14b plan call 7), or
+    // a Receive or Kiter's Step after it (an Enter frame, M1-16d-2 lead's call 9; M1-16e-4 lead's call 13): the frame, and
+    // a reaction decision for the reactor, asked from its square.
     private static GameState SuspendMove(GameState s, MoveFrame frame, ImmutableArray<GameEvent>.Builder events)
     {
         var reactor = s.FindUnit(frame.Reactor)!;
@@ -1693,8 +1710,10 @@ public static class Engine
 
     /// <summary>
     /// Answers an "ask me" reaction on a suspended step (<see cref="GameState.Moving"/>). An <see cref="MovePhase.Enter"/>
-    /// frame (a Receive after the step, M1-16d-2) is answered by <see cref="ResolveMoveReceive"/>, which never steps; this
-    /// is checked first, so a frame saved and loaded in that phase never reaches the rest. The rest answers a
+    /// frame is dispatched on its candidate (M1-16e-4 lead's call 13; Review Focus 1): Kiter's Step
+    /// (<c>prop.kiters_step</c>) is answered by <see cref="ResolveMoveKiter"/>, any other (a Receive after the step,
+    /// M1-16d-2) by <see cref="ResolveMoveReceive"/>; neither steps the mover again. This is checked first, before any
+    /// throw, so a frame saved and loaded in that phase never reaches the rest. The rest answers a
     /// <see cref="MovePhase.Leave"/> frame, an "ask me" opportunity attack (M1-14b plan call 7):
     /// <see cref="DecisionResolved"/> with the chosen option, the decision and the frame cleared, then the walk of the
     /// suspended step goes on. Take resolves the asked attack
@@ -1721,7 +1740,9 @@ public static class Engine
     {
         if (frame.Phase == MovePhase.Enter)
         {
-            return ResolveMoveReceive(state, frame, pending, option, rules);
+            return string.Equals(frame.Candidate, PropertyRules.KitersStepId, StringComparison.Ordinal)
+                ? ResolveMoveKiter(state, frame, pending, option, rules)
+                : ResolveMoveReceive(state, frame, pending, option, rules);
         }
 
         if (rules.FindAbility(frame.Candidate) is not { Reaction.Trigger: ReactionTrigger.LeaveZone })
@@ -1819,26 +1840,8 @@ public static class Engine
             ?? throw new InvalidOperationException($"The asked reactor {frame.Reactor.Value} is not in the state.");
 
         var entered = mover.Pos;
-        var start = entered.Step(frame.Dir.Opposite());
-        if (!state.Map.IsWalkable(start))
-        {
-            throw new InvalidOperationException(
-                $"The suspended step's start ({start.X}, {start.Y}) is off the map or not walkable.");
-        }
-
         var s = state with { Pending = null, Moving = null };
-        UnitId? dragged = null;
-        if (frame.Drag)
-        {
-            var held = ForcedMovement.Dragged(s, mover.Id);
-            if (held is null || held.Pos != start)
-            {
-                throw new InvalidOperationException(
-                    $"The suspended drag of mover {mover.Id.Value} holds no unit on its start ({start.X}, {start.Y}).");
-            }
-
-            dragged = held.Id;
-        }
+        var (start, dragged) = EnteredFrom(s, frame, mover);
 
         if (!Threat.Receives(rules, s, mover, reactor, start, dragged))
         {
@@ -1866,6 +1869,99 @@ public static class Engine
         var move = new MoveCommand(mover.Id, frame.Dir, frame.Drag);
         s = ReceiveWalk(rules, s, move, start, later.ToImmutable(), events);
         s = KiterWalk(rules, s, move, start, Queries.KiterSteppers(rules, s, mover.Id, frame.Dir, frame.Drag), events);
+        s = ShrineAfter(s, mover.Id, entered, events);
+        return new StepResult(s, events.ToImmutable(), CommandError.None);
+    }
+
+    // The start of a suspended Enter frame's step (M1-16d-2 lead's call 28), rebuilt as the mover's square stepped against
+    // the frame's direction, and the unit it drags: the start must be on the map and walkable (checked before anything
+    // reads it), and with Drag set the mover must drag a unit (ForcedMovement.Dragged) standing on the start (it followed
+    // into it). A mismatch throws InvalidOperationException. Shared by the Receive and Kiter's Step answers.
+    private static (GridPos Start, UnitId? Dragged) EnteredFrom(GameState s, MoveFrame frame, Unit mover)
+    {
+        var start = mover.Pos.Step(frame.Dir.Opposite());
+        if (!s.Map.IsWalkable(start))
+        {
+            throw new InvalidOperationException(
+                $"The suspended step's start ({start.X}, {start.Y}) is off the map or not walkable.");
+        }
+
+        if (!frame.Drag)
+        {
+            return (start, null);
+        }
+
+        var held = ForcedMovement.Dragged(s, mover.Id);
+        if (held is null || held.Pos != start)
+        {
+            throw new InvalidOperationException(
+                $"The suspended drag of mover {mover.Id.Value} holds no unit on its start ({start.X}, {start.Y}).");
+        }
+
+        return (start, held.Id);
+    }
+
+    /// <summary>
+    /// Answers an "ask me" Kiter's Step (M1-16e-4 lead's calls 10-13; W 8, W 18.2): the Kiter half of the
+    /// <see cref="MovePhase.Enter"/> answer (<see cref="ResolveMoveReaction"/>). The mover's step has been taken and its
+    /// movement spent, so this never steps the mover again. <see cref="DecisionResolved"/> with the chosen option, the
+    /// decision and the frame cleared; take steps the reactor away (<see cref="KiterStepped"/>), decline spends nothing.
+    /// Then the Kiter walk goes on (<see cref="KiterWalk"/>) over the holders after the reactor:
+    /// <see cref="Queries.KiterSteppers"/> read on the cleared state and filtered to ids above the reactor's, each
+    /// re-checked when its turn comes; the walk may ask again (a new decision and Enter frame,
+    /// <see cref="DecisionRequested"/> last). Last, the shrine check on the square entered (<see cref="ShrineAfter"/>), which
+    /// a frame still pending or the run's end skips. The caller then dispatches the held events and this command's, and
+    /// runs the settle loop.
+    /// <para>
+    /// The frame is re-checked first, and a mismatch throws <see cref="InvalidOperationException"/>, in this order (the
+    /// load checked only its structure, Critic B1): <c>prop.kiters_step</c> is a property with a reaction descriptor; the
+    /// mover and the reactor are in the state; the step's start is rebuilt and the drag checked as for a Receive
+    /// (<c>EnteredFrom</c>); and on the cleared state the reactor is still offered Kiter's Step on the step from the start
+    /// (<see cref="Threat.KiterOffered"/>: the trigger, the holder gates, a payer in its active set and a square).
+    /// </para>
+    /// </summary>
+    private static StepResult ResolveMoveKiter(
+        GameState state, MoveFrame frame, PendingDecision pending, int option, RulesContext rules)
+    {
+        if (rules.FindProperty(PropertyRules.KitersStepId) is not { Reaction: not null })
+        {
+            throw new InvalidOperationException($"\"{PropertyRules.KitersStepId}\" is not a property with a reaction descriptor.");
+        }
+
+        var mover = state.FindUnit(frame.Mover)
+            ?? throw new InvalidOperationException($"The suspended step's mover {frame.Mover.Value} is not in the state.");
+        var reactor = state.FindUnit(frame.Reactor)
+            ?? throw new InvalidOperationException($"The asked reactor {frame.Reactor.Value} is not in the state.");
+
+        var entered = mover.Pos;
+        var s = state with { Pending = null, Moving = null };
+        var (start, dragged) = EnteredFrom(s, frame, mover);
+
+        if (!Threat.KiterOffered(rules, s, mover, reactor, start, dragged))
+        {
+            throw new InvalidOperationException(
+                $"Reactor {reactor.Id.Value} is not offered Kiter's Step on the suspended step of mover {mover.Id.Value}.");
+        }
+
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        events.Add(new DecisionResolved(pending.Id, pending.Unit, option));
+
+        var later = ImmutableArray.CreateBuilder<UnitId>();
+        foreach (var id in Queries.KiterSteppers(rules, s, mover.Id, frame.Dir, frame.Drag))
+        {
+            if (id.Value > reactor.Id.Value)
+            {
+                later.Add(id);
+            }
+        }
+
+        if (option == Resolution.Take)
+        {
+            s = KiterStepped(rules, s, reactor.Id, mover.Id, events);
+        }
+
+        var move = new MoveCommand(mover.Id, frame.Dir, frame.Drag);
+        s = KiterWalk(rules, s, move, start, later.ToImmutable(), events);
         s = ShrineAfter(s, mover.Id, entered, events);
         return new StepResult(s, events.ToImmutable(), CommandError.None);
     }
