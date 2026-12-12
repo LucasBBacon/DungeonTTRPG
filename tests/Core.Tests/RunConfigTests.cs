@@ -192,9 +192,9 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_eighteen()
+    public void Gen_version_is_one_and_rules_version_is_nineteen()
     {
         Assert.Equal(1, GenVersion.Current);
-        Assert.Equal(18, RulesVersion.Current);
+        Assert.Equal(19, RulesVersion.Current);
     }
 }

@@ -18,7 +18,9 @@ namespace Dungeon.Core.AbilityModel;
 /// attack (M1-16b-2 Task 18) carries its <see cref="Profile"/>: its <see cref="Instance"/> is null, and its
 /// <see cref="Item"/> is the profile's weapon record, null for a natural attack. <see cref="Hand"/> (M1-16c-2 Task 12;
 /// lead's call 10) is the hand the attack is made with, <see cref="WeaponAttack.HandOf"/> its ability: the off hand for
-/// <c>act.offhand</c>, else the main hand (always for an unarmed strike and a monster's attack).
+/// <c>act.offhand</c>, else the main hand (always for an unarmed strike and a monster's attack). <see cref="ShortGrip"/>
+/// (M1-16e-2 Task 9; lead's call 17; owner answer 25) marks Short Grip's thrust inside the weapon's <c>minReach</c>
+/// (<see cref="WeaponAttack.ShortGripFor"/>): one extra disadvantage, folded with Strained and ranged in melee.
 /// </summary>
 internal sealed record AttackSource(
     AttackKind Kind,
@@ -32,7 +34,8 @@ internal sealed record AttackSource(
     bool Haft,
     bool Natural,
     MonsterAttackProfile? Profile = null,
-    Hand Hand = Hand.Main);
+    Hand Hand = Hand.Main,
+    bool ShortGrip = false);
 
 /// <summary>
 /// What an opportunity attack is made with (M1-16d-1 lead's calls 5 and 6): the attack <see cref="Ability"/>
@@ -47,7 +50,8 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// <item><see cref="Source"/>: what the attack is made with.</item>
 /// <item><see cref="Spec"/>: the chosen (or declared, or pinned) roll ability and whether the user is trained.</item>
 /// <item><see cref="Strained"/> (W 10.1) and <see cref="RangedInMelee"/> (W 9.2): each one disadvantage, folded once
-/// into <see cref="Setup"/>.</item>
+/// into <see cref="Setup"/>, with Short Grip's thrust (<see cref="AttackSource.ShortGrip"/>; M1-16e-2 lead's call
+/// 17).</item>
 /// <item><see cref="Parts"/>: <c>[part 0, Exploit?, ..the record's damage]</c>, every flat on part 0.</item>
 /// <item><see cref="ExploitDice"/>: the Exploit dice (W 6.3), 0 when not taken.</item>
 /// <item><see cref="Verb"/>: the wielded weapon's verb when it is on (W 7.2 rule 5), whatever its trigger; null when it
@@ -140,6 +144,247 @@ internal static class WeaponAttack
         }
 
         return fewest;
+    }
+
+    /// <summary>
+    /// The squares Push's verb part moves a target hit with <paramref name="item"/> (M1-16e-2 lead's call 10; W 18.4
+    /// Heavy Push, W 7.1 :659): the largest <see cref="PropertyDefinition.PushSquares"/> among the item's property
+    /// records, never below 1. The item's records count only when <paramref name="verb"/>, the attack's verb when it is
+    /// on, is <c>verb.push</c> (W 18.4 :1872-1873); otherwise, and for no item, 1. It keys off the attack's verb and
+    /// source item, not the family, so any Push source can carry it. Pure; draws nothing.
+    /// </summary>
+    internal static int PushSquaresFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int most = 1;
+        if (item is not null && IsVerb(verb, VerbIds.Push))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                most = property.PushSquares is { } m ? Math.Max(most, m) : most;
+            }
+        }
+
+        return most;
+    }
+
+    /// <summary>
+    /// The most a miss made with <paramref name="item"/> may fall short of the target number and still attempt Topple
+    /// (M1-16e-2 lead's calls 2 and 5; W 18.4 Floorer): the largest <see cref="PropertyDefinition.ToppleMissBy"/> among
+    /// the item's property records, else 0 (no Floorer). The item's records count only when <paramref name="verb"/>, the
+    /// attack's verb when it is on, is <c>verb.topple</c> (W 18.4 :1872-1873); otherwise, and for no item, 0.
+    /// <see cref="FloorerQualifies"/> reads it. Pure; draws nothing.
+    /// </summary>
+    internal static int ToppleMissByFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int most = 0;
+        if (item is not null && IsVerb(verb, VerbIds.Topple))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                most = property.ToppleMissBy is { } m ? Math.Max(most, m) : most;
+            }
+        }
+
+        return most;
+    }
+
+    /// <summary>
+    /// Whether a weapon attack's <paramref name="result"/>, after the reaction window, floors (M1-16e-2 lead's call 5; owner
+    /// answer 24; W 18.4 Floorer): a <paramref name="margin"/> above 0 (<see cref="ToppleMissByFor"/>), the roll missed, no
+    /// Parry was applied to the attack (Graze's test for a miss a reaction caused, W 7.6 :994-997), the kept die is not a
+    /// natural 1, and the total fell short of the target by at most <paramref name="margin"/>. Resolution and the preview
+    /// (<c>AbilityUse.NearMissFaces</c>) both read it. Pure.
+    /// </summary>
+    internal static bool FloorerQualifies(AttackResult result, bool parried, int margin) =>
+        margin > 0 && !result.Hit && !parried && result.Roll.Kept != 1 && checked(result.Target - result.Total) <= margin;
+
+    /// <summary>
+    /// The ally squares Skewer's line may pass over when made with <paramref name="item"/> (M1-16e-2 lead's call 12; W 18.4
+    /// Long Skewer b1, W 7.6 :944-956): the largest <see cref="PropertyDefinition.SkewerAllySkips"/> among the item's
+    /// property records, else 0. The item's records count only when <paramref name="verb"/>, the attack's verb when it is
+    /// on, is <c>verb.skewer</c> (W 18.4 :1872-1873); otherwise, and for no item, 0. <see cref="Skewer.SecondOf"/> reads it.
+    /// Pure; draws nothing.
+    /// </summary>
+    internal static int SkewerAllySkipsFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int most = 0;
+        if (item is not null && IsVerb(verb, TurnKeys.Skewer))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                most = property.SkewerAllySkips is { } m ? Math.Max(most, m) : most;
+            }
+        }
+
+        return most;
+    }
+
+    /// <summary>
+    /// The squares a successful Parry made with <paramref name="item"/> pushes the attacker (M1-16e-2 lead's calls 7 to 9;
+    /// W 18.4 Binding Parry, W 7.5 step 6b): the largest <see cref="PropertyDefinition.ParryPush"/> among the item's
+    /// property records, else 0. The item's records count only when <paramref name="verb"/>, the parrying weapon's verb
+    /// when it is on, is <c>verb.parry</c> (W 18.4 :1872-1873); otherwise, and for no item, 0. <c>Resolution</c>'s Binding
+    /// Parry reads it. Pure; draws nothing.
+    /// </summary>
+    internal static int ParryPushFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int most = 0;
+        if (item is not null && IsVerb(verb, VerbIds.Parry))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                most = property.ParryPush is { } m ? Math.Max(most, m) : most;
+            }
+        }
+
+        return most;
+    }
+
+    /// <summary>
+    /// Whether a Cleave made with <paramref name="item"/> may take its second target beside the wielder too (M1-16e-2
+    /// lead's call 11; W 18.4 Wide Cleave b1): the item holds <see cref="PropertyRules.WideCleaveId"/> and
+    /// <paramref name="verb"/>, the attack's verb when it is on, is <c>verb.cleave</c> (W 18.4 :1872-1873). False for no
+    /// item. <see cref="CleaveCandidate"/> reads it. Pure; draws nothing.
+    /// </summary>
+    internal static bool WideCleaveFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        if (item is null || !IsVerb(verb, TurnKeys.Cleave))
+        {
+            return false;
+        }
+
+        foreach (var property in Properties.Of(rules, item))
+        {
+            if (string.Equals(property.Id, PropertyRules.WideCleaveId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether an off-hand Nick throw made with <paramref name="item"/> drops the ranged-in-melee disadvantage (M1-16e-2
+    /// lead's call 16; W 18.4 Paired Throw, W 9.2): the item holds <see cref="PropertyRules.PairedThrowId"/> and
+    /// <paramref name="verb"/>, the attack's verb when it is on, is <c>verb.nick</c> (W 18.4 :1872-1873). False for no
+    /// item. <see cref="FrameOf"/> reads it, only for an off-hand throw that <see cref="NickApplies"/> to. Pure; draws
+    /// nothing.
+    /// </summary>
+    internal static bool PairedThrowFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        if (item is null || !IsVerb(verb, VerbIds.Nick))
+        {
+            return false;
+        }
+
+        foreach (var property in Properties.Of(rules, item))
+        {
+            if (string.Equals(property.Id, PropertyRules.PairedThrowId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a push made with <paramref name="item"/> steps its wielder into the vacated square (M1-16e-2 lead's call
+    /// 18; W 18.4 Driving): the item holds <see cref="PropertyRules.DrivingId"/> and <paramref name="verb"/>, the attack's
+    /// verb when it is on, is <c>verb.push</c> (W 18.4 :1872-1873). False for no item. <see cref="DriveSquare"/> reads it.
+    /// Pure; draws nothing.
+    /// </summary>
+    internal static bool DrivingFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        if (item is null || !IsVerb(verb, VerbIds.Push))
+        {
+            return false;
+        }
+
+        foreach (var property in Properties.Of(rules, item))
+        {
+            if (string.Equals(property.Id, PropertyRules.DrivingId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The square Driving steps <paramref name="user"/> into after its push moves <paramref name="target"/> to
+    /// <paramref name="landing"/> (M1-16e-2 lead's call 18; W 18.4 Driving; W 7.5 step 14), judged on
+    /// <paramref name="before"/>, the state just before step 10: <paramref name="target"/>'s square there, or null. Null
+    /// when the run has ended; the plan's role is a reaction's (<see cref="IsReaction"/>); it is not the user's own turn
+    /// (<see cref="Turns.OwnTurn"/>: no fight, the turn held, or the opener); the plan's item and verb give no Driving
+    /// (<see cref="DrivingFor"/>); the user or the target is gone; <paramref name="landing"/> is the target's square (it
+    /// moved none); that square is not next to the user; <c>Engine.CheckStep</c> refuses the step for anything but
+    /// <see cref="CommandError.Occupied"/> (the target still stands there on <paramref name="before"/>; an edge, a wall or a
+    /// corner cut refuses); the user holds <c>noOwnMovement</c> or <c>crawling</c> (Prone: an automatic free crawl has no
+    /// spec text); the step goes toward a feared source (<c>Conditions.StepTowardFear</c>); the user's speed is 0
+    /// (Grappled); or the user holds a grapple (<see cref="ForcedMovement.Dragged"/>: an automatic step never breaks a
+    /// hold). Resolution and the preview's Push line both read it. Pure; draws nothing.
+    /// </summary>
+    internal static GridPos? DriveSquare(
+        RulesContext rules, GameState before, UnitId user, UnitId target, AttackPlan plan, GridPos landing)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(plan);
+        if (before.Ended is not null || IsReaction(plan.Role) || !Turns.OwnTurn(before, user)
+            || !DrivingFor(rules, plan.Source.Item, plan.Verb)
+            || before.FindUnit(user) is not { } wielder || before.FindUnit(target) is not { } moved)
+        {
+            return null;
+        }
+
+        var square = moved.Pos;
+        if (landing == square || GridPos.Distance(wielder.Pos, square) != 1
+            || Engine.CheckStep(before, wielder, ForcedMovement.DirectionOf(wielder.Pos, square))
+                is not (CommandError.None or CommandError.Occupied))
+        {
+            return null;
+        }
+
+        if (CoreConditions.HasFlag(rules, before, user, CoreConditions.NoOwnMovementFlag)
+            || CoreConditions.HasFlag(rules, before, user, CoreConditions.CrawlingFlag)
+            || CoreConditions.StepTowardFear(rules, before, wielder, square)
+            || Effects.Effects.Number(rules, before, user, "speed") == 0
+            || ForcedMovement.Dragged(before, user) is not null)
+        {
+            return null;
+        }
+
+        return square;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s weapon <paramref name="item"/> in <paramref name="hand"/> thrusts inside its
+    /// <c>minReach</c> (M1-16e-2 lead's calls 14 and 17; owner answer 25; W 18.4 Short Grip): <paramref name="hand"/> is
+    /// <see cref="GuardHand"/>'s for <c>verb.receive</c> and the item holds <see cref="PropertyRules.ShortGripId"/>. Short
+    /// Grip is decided in Stage A, before <see cref="VerbOf"/> runs, so "off when the verb is off" is read through
+    /// <see cref="GuardHand"/>: a monster, an untrained or Strained holder, a minion with an inert verb, and a weapon not
+    /// in the active set give false. Pure; draws nothing. The same throws as <see cref="GuardHand"/>.
+    /// </summary>
+    internal static bool ShortGripFor(RulesContext rules, GameState s, UnitId unit, ItemDefinition item, Hand hand)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (GuardHand(rules, s, unit, VerbIds.Receive) != hand)
+        {
+            return false;
+        }
+
+        foreach (var property in Properties.Of(rules, item))
+        {
+            if (string.Equals(property.Id, PropertyRules.ShortGripId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsVerb(VerbDefinition? verb, string id) =>
@@ -395,7 +640,9 @@ internal static class WeaponAttack
     /// <item>Melee with a launcher: <see cref="AttackKind.Launcher"/>, its damage die, 1 to its range.</item>
     /// <item>Melee within reach: <see cref="AttackKind.Melee"/> at distance 1, <see cref="AttackKind.Reach"/> at 2 or more;
     /// the damage die (versatile when the off hand is empty), its reach.</item>
-    /// <item>Melee inside a <c>minReach</c>: the haft strike (<see cref="AttackKind.Improvised"/>, <see cref="AttackSource.Haft"/>)
+    /// <item>Melee inside a <c>minReach</c>: with Short Grip (<see cref="ShortGripFor"/>; M1-16e-2 lead's call 17, owner
+    /// answer 25) the thrust, <see cref="AttackKind.Melee"/> with <see cref="AttackSource.ShortGrip"/>, the weapon's die and
+    /// type, 1 to its reach's max; else the haft strike (<see cref="AttackKind.Improvised"/>, <see cref="AttackSource.Haft"/>)
     /// when the family has <c>haftStrike</c>, its improvised die, bludgeoning, distance 1; otherwise
     /// <see cref="CommandError.TooClose"/>.</item>
     /// <item>Throw: <see cref="AttackKind.Throw"/>, its thrown die, 1 to its thrown range. The weapon stays held (W 9.3).</item>
@@ -451,7 +698,8 @@ internal static class WeaponAttack
     /// the rules' records, which the holder need not hold. A hero tries, in order:
     /// <list type="number">
     /// <item><c>act.attack</c> with <see cref="AttackMode.Melee"/>, of kind <see cref="AttackKind.Melee"/> or
-    /// <see cref="AttackKind.Reach"/> (not a launcher, not the haft);</item>
+    /// <see cref="AttackKind.Reach"/> (not a launcher, not the haft; Short Grip's thrust at 1 included, M1-16e-2 owner
+    /// answer 25);</item>
     /// <item><c>act.offhand</c> with <see cref="AttackMode.Melee"/>, likewise;</item>
     /// <item>at distance 1, the haft: <c>act.attack</c> with <see cref="AttackMode.Melee"/>, an
     /// <see cref="AttackKind.Improvised"/> source with <see cref="AttackSource.Haft"/>;</item>
@@ -540,7 +788,8 @@ internal static class WeaponAttack
     /// <see cref="AttackKind.Melee"/> or <see cref="AttackKind.Reach"/>, or the haft (<see cref="AttackKind.Improvised"/>
     /// with <see cref="AttackSource.Haft"/>); never an improvised blow, a throw, a launcher shot or the unarmed strike.
     /// So a pike Receives at 2 with its reach (2 and 3 with Long Haft, through <c>Weapons.Reach(rules, item)</c>), at 1
-    /// with its haft, and a haftless pike not at 1. A Receive weapon at a distance implies an opportunity weapon there
+    /// with its haft or, with Short Grip, its thrust (M1-16e-2 Task 9: kind Melee, so a haftless Short Grip pike Receives
+    /// at 1 too), and a plain haftless pike not at 1. A Receive weapon at a distance implies an opportunity weapon there
     /// (<see cref="OpportunityWeapon"/>), so the square is in the zone when seen. Draws nothing. Throws
     /// <see cref="ArgumentException"/> for a holder not in the state.
     /// </summary>
@@ -591,9 +840,11 @@ internal static class WeaponAttack
             : null;
 
     // The melee input with the weapon in `hand`: a launcher's shot to its range (Far-flight by the user's band,
-    // Weapons.LauncherRange), the weapon at its reach, or inside a minReach the haft strike (null: TooClose). The die is
-    // the hand's (Weapons.DamageDice: versatile only in the main hand); the type is the weapon's (Converted,
-    // Weapons.DamageTypeOf), the haft strike's bludgeoning.
+    // Weapons.LauncherRange), the weapon at its reach, or inside a minReach Short Grip's thrust (ShortGripFor; M1-16e-2
+    // lead's call 17, owner answer 25: kind Melee, 1 to the reach's max, the weapon's die and type, ShortGrip set), else
+    // the haft strike (null: TooClose). Weapons.Reach and minReach never change. The die is the hand's
+    // (Weapons.DamageDice: versatile only in the main hand); the type is the weapon's (Converted, Weapons.DamageTypeOf),
+    // the haft strike's bludgeoning.
     private static AttackSource? Melee(RulesContext rules, GameState s, UnitId user, int distance, Hand hand)
     {
         var item = Weapons.Held(rules, s, user, hand)!;
@@ -609,6 +860,12 @@ internal static class WeaponAttack
         var (min, max) = Weapons.Reach(rules, item)!.Value;
         if (distance < min)
         {
+            if (ShortGripFor(rules, s, user, item, hand))
+            {
+                return new AttackSource(
+                    AttackKind.Melee, AttackMode.Melee, item, instance, die, type, 1, max, false, false, Hand: hand, ShortGrip: true);
+            }
+
             return Weapons.Improvised(rules, item).HaftStrike ? Improvised(rules, s, user, AttackMode.Melee, hand) : null;
         }
 
@@ -1040,10 +1297,17 @@ internal static class WeaponAttack
             _ => Training.IsTrained(rules, paid, user, Weapons.FamilyOf(rules, item!)),
         };
         bool strained = item is not null && Weapons.IsStrained(rules, paid, user, item);
+        var verb = VerbOf(rules, paid, user, found, trained, strained, reaction: IsReaction(role));
+        // M1-16e-2 lead's call 16 (W 18.4 Paired Throw): the off-hand Nick throw of a Paired Throw weapon is not made
+        // ranged in melee. A main-hand throw, and an off-hand throw Nick does not apply to, keep W 9.2's disadvantage.
+        bool pairedThrow = role == AttackRole.OffHand
+            && found.Kind == AttackKind.Throw
+            && NickApplies(rules, paid, user)
+            && PairedThrowFor(rules, item, verb);
         bool rangedInMelee = found.Kind is AttackKind.Throw or AttackKind.Launcher
             && !item!.Weapon!.PointBlank
+            && !pairedThrow
             && HostileAdjacent(rules, paid, user);
-        var verb = VerbOf(rules, paid, user, found, trained, strained, reaction: IsReaction(role));
         return new Frame(
             found, trained, strained, rangedInMelee, verb, AimOf(rules, paid, user, verb, item),
             LungeOf(rules, paid, user, target, verb, item, self.Pos, them.Pos));
@@ -1090,7 +1354,8 @@ internal static class WeaponAttack
     private static AttackMode CandidateMode(AttackSource source) =>
         source.Kind == AttackKind.Improvised ? AttackMode.Improvised : source.Input;
 
-    // One candidate: its setup (Strained or ranged in melee as one extra disadvantage), part 0's flat and Exploit dice.
+    // One candidate: its setup (Strained, ranged in melee or Short Grip's thrust as one extra disadvantage; M1-16e-2 lead's
+    // call 17), part 0's flat and Exploit dice.
     // A Cleave candidate (role Cleave) has the flat min(0, Strength) and no Exploit (M1-16c-2 Task 10). The off-hand flat
     // is keyed on role OffHand, not on the hand (M1-16d-1 lead's call 7).
     private static Option OptionOf(
@@ -1099,7 +1364,8 @@ internal static class WeaponAttack
     {
         var source = frame.Source;
         var setup = Contests.PrepareAttack(
-            rules, paid, user, target, new AttackSpec(candidate, frame.Trained), frame.Strained || frame.RangedInMelee, frame.Lunge);
+            rules, paid, user, target, new AttackSpec(candidate, frame.Trained),
+            frame.Strained || frame.RangedInMelee || source.ShortGrip, frame.Lunge);
         int level = paid.FindUnit(user)!.Stats.Level;
         int strength = checked((int)Effects.Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
         if (role == AttackRole.Cleave)
@@ -1153,9 +1419,14 @@ internal static class WeaponAttack
     }
 
     /// <summary>
-    /// The squares Push moves its target (W 7.1 :659): 1 in M1. The seam M1-16e's Heavy Push widens.
+    /// The squares Push moves its target (W 7.1 :659): 1, or the attack's item's <c>pushSquares</c> while Push is on
+    /// (Heavy Push, M1-16e-2): <see cref="PushSquaresFor"/> of the plan's source item and verb.
     /// </summary>
-    internal static int PushSquares(AttackPlan plan) => 1;
+    internal static int PushSquares(RulesContext rules, AttackPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return PushSquaresFor(rules, plan.Source.Item, plan.Verb);
+    }
 
     /// <summary>
     /// The forced-movement parts of <paramref name="ability"/>'s hit on <paramref name="target"/> at W 7.5 step 10
@@ -1181,7 +1452,7 @@ internal static class WeaponAttack
             return parts;
         }
 
-        return parts.Add(new ForcedPart(ForcedKind.Push, PushSquares(plan), VerbSourced: verb.VerbSourcedMove));
+        return parts.Add(new ForcedPart(ForcedKind.Push, PushSquares(rules, plan), VerbSourced: verb.VerbSourcedMove));
     }
 
     /// <summary>
@@ -1198,27 +1469,41 @@ internal static class WeaponAttack
     }
 
     /// <summary>
-    /// Cleave's second target (M1-16c-2 Task 10; W 7.6 :964-967; owner answer 3; lead's call 7), the seam M1-16e's Wide
-    /// Cleave widens: the first unit, walking <see cref="Areas.BurstSquares"/>(1, <paramref name="anchor"/>) less the
-    /// anchor in row-major order, that is not <paramref name="primary"/>, is of another faction than
-    /// <paramref name="user"/>, does not hold <c>cond.hidden</c>, is seen from the user's square
-    /// (<see cref="Sight.CanSee"/>), is in reach of <paramref name="ability"/>'s melee attack (<see cref="Source"/> at
-    /// its distance gives <see cref="CommandError.None"/>) and is <see cref="Skewer.SecondaryEligible"/>; null when none
-    /// is. The anchor is the primary's square after W 7.5 step 10, or the square it fell on. The preview (on the paid
-    /// state, at the step-10 landing) and resolution (after the landing) both read it. Draws nothing.
+    /// Cleave's second target (M1-16c-2 Task 10; W 7.6 :964-967; owner answer 3; lead's call 7): the first unit, walking
+    /// <see cref="Areas.BurstSquares"/>(1, <paramref name="anchor"/>) less the anchor in row-major order, that is not
+    /// <paramref name="primary"/>, is of another faction than <paramref name="user"/>, does not hold <c>cond.hidden</c>,
+    /// is seen from the user's square (<see cref="Sight.CanSee"/>), is in reach of <paramref name="ability"/>'s melee
+    /// attack (<see cref="Source"/> at its distance gives <see cref="CommandError.None"/>) and is
+    /// <see cref="Skewer.SecondaryEligible"/>. The anchor is the primary's square after W 7.5 step 10, or the square it
+    /// fell on (owner answer 4). Wide Cleave b1 (M1-16e-2 lead's call 11; W 18.4) adds a second ring: when
+    /// <see cref="WideCleaveFor"/> <paramref name="item"/> and <paramref name="verb"/> (the attack plan's source item and
+    /// verb), and the anchor ring gives none, the first unit walking <see cref="Areas.BurstSquares"/>(1, the wielder's
+    /// square) less that square in row-major order, with the same filters. So the anchor's ring comes first, then the
+    /// wielder's, each row-major, the first match taken; reach still goes through <see cref="Source"/>, so Long Haft
+    /// composes. Null when neither ring gives one. The preview (on the paid state, at the step-10 landing) and resolution
+    /// (after the landing) both read it. Draws nothing.
     /// </summary>
     internal static UnitId? CleaveCandidate(
-        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId primary, GridPos anchor)
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId primary, GridPos anchor,
+        ItemDefinition? item, VerbDefinition? verb)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(ability);
         var wielder = s.FindUnit(user) ?? throw new ArgumentException($"Unit {user.Value} is not in the state.", nameof(user));
-        foreach (var square in Areas.BurstSquares(1, anchor))
+        return RingCandidate(rules, s, wielder, ability, primary, anchor)
+            ?? (WideCleaveFor(rules, item, verb) ? RingCandidate(rules, s, wielder, ability, primary, wielder.Pos) : null);
+    }
+
+    // The first Cleave candidate around centre, row-major, centre excluded, by CleaveCandidate's filters.
+    private static UnitId? RingCandidate(
+        RulesContext rules, GameState s, Unit wielder, AbilityDefinition ability, UnitId primary, GridPos centre)
+    {
+        foreach (var square in Areas.BurstSquares(1, centre))
         {
-            if (square == anchor || s.UnitAt(square) is not { } unit || unit.Id == primary || unit.Faction == wielder.Faction
+            if (square == centre || s.UnitAt(square) is not { } unit || unit.Id == primary || unit.Faction == wielder.Faction
                 || CoreConditions.HoldsHidden(s, unit.Id) || !Sight.CanSee(s.Map, wielder.Pos, square)
-                || Source(rules, s, user, ability, AttackMode.Melee, GridPos.Distance(wielder.Pos, square), loading: false).Error != CommandError.None
+                || Source(rules, s, wielder.Id, ability, AttackMode.Melee, GridPos.Distance(wielder.Pos, square), loading: false).Error != CommandError.None
                 || !Skewer.SecondaryEligible(s, unit.Id))
             {
                 continue;

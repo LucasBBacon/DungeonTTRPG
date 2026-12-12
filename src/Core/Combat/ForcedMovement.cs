@@ -585,8 +585,11 @@ internal static class ForcedMovement
         return result.MoveToImmutable();
     }
 
-    // The direction of the one-square step from -> to.
-    private static Direction DirectionOf(GridPos from, GridPos to)
+    /// <summary>
+    /// The direction of the one-square step <paramref name="from"/> → <paramref name="to"/> (also Driving's step,
+    /// <c>WeaponAttack.DriveSquare</c>; M1-16e-2). Throws <see cref="ArgumentException"/> when they are not adjacent.
+    /// </summary>
+    internal static Direction DirectionOf(GridPos from, GridPos to)
     {
         var offset = new GridPos(to.X - from.X, to.Y - from.Y);
         foreach (var d in DirectionExt.All)

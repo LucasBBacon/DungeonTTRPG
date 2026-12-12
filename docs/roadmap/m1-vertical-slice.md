@@ -916,7 +916,7 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   (Thunderous, Kiter's Step, Keep Back, Settled Aim); Thunderous as the
   first `onHit` content (M1-16b ruling 4). Depends on M1-16d-2. Ships as
   four PRs (owner answer 23, 2026-12-12): M1-16e-1 property records
-  (**built**), M1-16e-2 stateless verb signatures, M1-16e-3 item pools
+  (**built**), M1-16e-2 stateless verb signatures (**built**), M1-16e-3 item pools
   and charge properties, M1-16e-4 movement grants.
 - Test 20 (the shift path) is covered by M1-13b's `ForcedPlanTests.cs:198,
   240, 252, 272`. Tests 6 (Topple and the rider save slot; riders are
@@ -1563,14 +1563,20 @@ plan; the answers are in the [README notes](README.md#m1-16e-1-notes-for-owners)
   Settled Aim and Quick Lunge act in play; the Long Haft `ReceiveRing`
   rows (`ReceiveRingTests.A_Long_Haft_pike_rings_distance_1_to_3`,
   `ReceiveRingTests.The_Long_Haft_ring_is_where_an_entering_hostile_is_received`).
-- **M1-16e-2, stateless verb signatures** (rules 19): Heavy Push b1;
-  Wide Cleave b1 (call: the anchor's ring, then the wielder's ring,
-  row-major); Floorer; Long Skewer b1; Binding Parry; Paired Throw; Short
-  Grip (with the `ReceiveRing` distance-1 rows); Driving (automatic, own
-  turn, 1 step, through `Turns.CountOwnStep`). Open calls for its plan:
-  Floorer's miss path (step 6a or step 9; whether it sets Topple's round
-  mark); where Binding Parry's push resolves inside the enemy's attack;
-  whether Heavy Push's and Binding Parry's pushes are verb-sourced.
+- **M1-16e-2, stateless verb signatures** (**built**,
+  [plan](../superpowers/plans/2026-12-12-m1-16e-2-signatures.md);
+  rules 19, no save change): Heavy Push b1 (2 squares); Wide Cleave b1
+  (the anchor's ring, then the wielder's ring, row-major); Floorer (a
+  miss by 2 or less, not a natural 1, not parried); Long Skewer b1 (one
+  ally skipped, along the true centre line); Binding Parry (a push of 1
+  when a Parry was applied and the attack missed); Paired Throw; Short Grip (with the
+  `ReceiveRing` distance-1 rows); Driving (automatic, own turn, 1 step,
+  through `Turns.CountOwnStep`, no movement spent); the load refusal for
+  an item holding two whole-weapon type changes. The open calls are
+  answered: Heavy Push's and Binding Parry's pushes are verb-sourced
+  (lead's call 1); Floorer runs from the miss branch with step 9's save
+  (call 2) in a fixed miss-branch order (call 3) and sets Topple's round
+  mark (call 4); Binding Parry resolves at step 6b (call 7).
 - **M1-16e-3, item pools and charge properties** (rules 20, save 19):
   item-owned pools on `ItemInstance` (ITEMS 12.8, 18.1 `spent`): `fight`
   pools refill at fight start, `rest` pools are spent but not refilled
@@ -1588,13 +1594,16 @@ plan; the answers are in the [README notes](README.md#m1-16e-1-notes-for-owners)
   can be predicted gates the step-7 spend; Forestroke on the opener
   (owner answer 5) and on an OA or Receive that is the fight's first
   attack; the walk order of held-item granted abilities merged with
-  `Unit.Abilities` in `NextOnHit`.
+  `Unit.Abilities` in `NextOnHit`. Carried from M1-16e-2: Keep Back's push
+  takes Binding Parry's no-size-limit reading (M1-16e-2 lead's call 9).
 - **M1-16e-4, movement grants** (rules 21, save 20 for Lunging's
   turn-scoped grant field, owner answer 22): Kiter's Step (a second Enter
   walk after Receive; skipped when a Keep Back push displaced the mover;
   the W 21.2 replay row "Kiter's Step on a split move"); Lunging as a
   turn-scoped free 2-square grant that ends at the holder's next attack,
-  with no OA from the target (owner answer 22).
+  with no OA from the target (owner answer 22). Carried from M1-16e-2:
+  Kiter's Step must not trigger on a Driving step (Driving spends no
+  movement and raises no `MovementUsed`).
 
 Carried into M1-16e, each pointed at the sub-step that builds it:
 - Carried from M1-16a (open questions ruling 6): the W 21.2 items naming
@@ -1618,7 +1627,12 @@ Carried into M1-16e, each pointed at the sub-step that builds it:
   - step 7, and record damage and effects, on a Cleave hit: M1-20 (in
     its list);
   - Heavy Push (`PushSquares`), Floorer, Wide Cleave (`CleaveCandidate`),
-    Driving (`Turns.CountOwnStep`) and Paired Throw: M1-16e-2;
+    Driving (`Turns.CountOwnStep`) and Paired Throw: **built in
+    M1-16e-2** (`PushTests.A_Gatebreaker_hit_pushes_2`,
+    `FloorerTests.A_miss_by_2_topples`,
+    `WideCleaveTests.A_Wolfcleaver_cleaves_a_hostile_adjacent_only_to_the_wielder`,
+    `DrivingTests.A_push_steps_into_the_vacated_square`,
+    `NickTests.Paired_Throw_Nick_throw_has_no_adjacent_disadvantage`);
   - Reaping: M3, with the Headsman's Greataxe (W 18.6);
   - Lunging: M1-16e-4;
   - Settled Aim and Quick Lunge (`AimMaxMoved`, `LungeMinMoved`):
@@ -1631,7 +1645,8 @@ Carried into M1-16e, each pointed at the sub-step that builds it:
     `ifKills` to M1-20 with Hew, `ask` to M1-25 (owner answer 21);
   - Thunderous under the M1-16d-2 guard (VG 6.4 rule 5): M1-16e-3, the
     whole charge skipped (owner answer 20);
-  - Short Grip: M1-16e-2.
+  - Short Grip: **built in M1-16e-2**
+    (`ShortGripTests.A_Short_Grip_pike_thrusts_at_1_with_disadvantage`).
 - Carried from M1-16d-2:
   - the W 21.2 replay row "a Receive hit that pushes the mover", built
     with Keep Back (W 18.4; owner answer 17): M1-16e-3;
@@ -1640,7 +1655,8 @@ Carried into M1-16e, each pointed at the sub-step that builds it:
   - Kiter's Step as a second Enter-phase reaction (relax `CheckMoving`'s
     Enter rule, and set its order against Receive): M1-16e-4;
   - Short Grip at distance 1 (re-run the `ReceiveRing` property rows):
-    M1-16e-2. Long Haft's distance-3 ring: **built in M1-16e-1** (the
+    **built in M1-16e-2**
+    (`ReceiveRingTests.A_haftless_Short_Grip_pike_rings_1_and_2`). Long Haft's distance-3 ring: **built in M1-16e-1** (the
     `ReceiveRingTests` rows above);
   - `IfKills` and `Ask`: `ifKills` to M1-20, `ask` to M1-25 (owner
     answer 21);
@@ -1659,7 +1675,16 @@ past M1:
   and for a 2-type `typeChange` (until then the runtime deals the first
   type); the focus-verb half of W 21.1 rule 10; the Rowan Staff; records
   for the M2-verb signatures Long Hook, Crack, Long Flourish and Warding
-  Staff.
+  Staff; records for the M2 signatures with no record (Biting Cleave,
+  Shared Vex, Riposte, Pry Deep and Bore; W 18.4); the b3 halves of the
+  M1-16e-2 signatures (Heavy Push "choose 1-3", the Wide Cleave chain,
+  the Long Skewer third unit); Heavy Push on Hook; Wide Cleave with
+  `minReach` 2 (the haft-strike reach quirk, `WeaponAttack.Melee` with
+  `Weapons.Reach`); `Whole` with `LargestDie` on one item, with Edge;
+  Floorer with Upend and Sure Form (VG 6.4); Binding Parry on a
+  `countsAsParry` ward (W 7.5 step 6b); the first multi-target weapon
+  ability (Fan Throw): an out-of-reach locked target after a Binding
+  Parry push (M1-16e-2 lead's call 20).
 - **M3:** Reaping and the Headsman's Greataxe.
 
 **Done when:**
@@ -1728,6 +1753,14 @@ Raise, Interpose; roll-mode and crit caps.
     records; Spiked Boss joins W 21.1 rule 11 and
     `QuickdrawTypeConflict`;
   - armour budgets for signatures (Hound-Collar Mail).
+- Carried from M1-16e-2:
+  - Wicket Shield (the Heavy Push and Driving readers key off the
+    attack's push verb and source item, so the AR-50 shield bash above
+    can reuse them);
+  - Interpose, and any reaction AC bonus, denies Floorer (owner answer
+    24's Graze basis, W 7.6): widen `parried` to "a reaction AC bonus was
+    applied in the window" in `Struck`, `CleaveStruck` and
+    `AbilityUse.NearMissFaces`, or ask the owner then.
 
 **Done when:**
 - [ ] AR 17.2 tests pass (AC query, caps, gear prevention, shield in
@@ -1793,6 +1826,10 @@ DH-37, DH-39, DH-40, HE-1.
   preview.
 - Kit issue at run start (WO1): chain mail; set A warhammer and shield;
   set B greataxe; 2 Healing Potions; coin 15; supply 2.
+- Carried from M1-16e-2: a Binding Parry push can move the attacker out
+  of reach of its next attack of the same Attack action once Extra Attack
+  exists (`Turns.AttacksPerAction`); the attack must be re-picked
+  (M1-16e-2 lead's call 20).
 - Carried from M1-14a: granting the universal and skill actions
   (`act.*` records) to heroes. Actions are held per unit
   (`Unit.Abilities`); the engine grants them to no one. `act.attack`,
@@ -2032,6 +2069,9 @@ Carried from M1-16e-1: monster carriers of properties. Forestroke and
 Quickdraw take `uses:1` from M1-16e-3's item pools; the profile path
 already picks up Long Haft, Far-flight and Converted (`Weapons.Reach`,
 `LauncherRange`, `ThrownRange` and `DamageTypeOf` serve it).
+Carried from M1-16e-2: monster carriers of every new signature (Heavy
+Push, Wide Cleave, Floorer, Long Skewer, Binding Parry, Paired Throw,
+Short Grip, Driving), and monster Short Grip profiles.
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -2086,6 +2126,11 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
     opportunity weapon, or `Weapons.Reach(rules, item)`, never the weapon
     block's `reach` (Long Haft raises it to 3);
   - the scorer's Settled Aim destination (W:1510-1512).
+- Carried from M1-16e-2:
+  - the AI's Cleave pick (`CleaveCandidate`, the Wide Cleave rings);
+  - a scorer for Binding Parry's `Landing` (the Parry preview line);
+  - the re-pick after a push moves the attacker out of reach (lead's
+    call 20).
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -2189,6 +2234,10 @@ Old Ragged in a hand-built room.
   - the Driving opt-out;
   - the "will spend charge X" line (above), for item charges too;
   - the Keep Back policy UI.
+- Carried from M1-16e-2:
+  - the player Cleave choice (Wide Cleave's anchor and ring);
+  - the Short Grip attack choice (thrust or haft) and its "You may"
+    string (`strings/en.json`).
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
   D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:
@@ -2350,6 +2399,11 @@ ruling 5: no trap placed, so D-22 and D-23 do not touch M1) and D-10
   check; no M1 F1 trap applies a condition ([M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 3).
 - The M1-15b carry for keys and `Drops.Square` hazards moved to
   [M2-14](m2-full-run.md#m2-14-traps-and-locks-full) (D-06, open decisions ruling 5).
+
+- Carried from M1-16e-2: whether Driving's automatic step may enter a
+  trap trigger square or cross the arena lock (the `StopShort` reasons);
+  until then it checks only bounds, walkability and corner cuts
+  (`Engine.CheckStep`).
 
 **Done when:**
 - [ ] V9 M1 rows pass: `ClearwayConnected`, `ProtectedIntact`,
@@ -2632,6 +2686,9 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
   Stationary; Engaged takes Short for `combatKeepRounds`, then Pursuing;
   Patrolling as Searching); the Short round stamp (open decisions
   rulings 7 and 9).
+
+- Carried from M1-16e-2: Driving's step against the arena lock and trap
+  triggers (the `StopShort` reasons), with M1-30.
 
 **Done when:**
 - [ ] V19t `ExplorationCombatIsolation` passes.

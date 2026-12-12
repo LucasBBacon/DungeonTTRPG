@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Dungeon.Core.Canonical;
 using Dungeon.Core.Content;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Xunit;
@@ -116,6 +117,45 @@ public class ItemPropertiesTests
     {
         var ex = Refused(Haft, ".properties.fixed[1]", PropertyFixtures.Notable(Haft, Pike, "uncommon", "prop.quickdraw", "prop.quickdraw"));
         Assert.Contains("twice", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_second_whole_type_change_is_refused()
+    {
+        // Sum 2 is the uncommon budget, so only the two-type refusal can fire (lead's call 19).
+        const string Two = "item.weapon.test_two_types";
+        var ex = Refused(Two, ".properties.fixed[1]",
+            PropertyFixtures.Notable(Two, Longsword, "uncommon", "prop.converted_bludgeoning", "prop.converted_piercing"));
+        Assert.Contains("prop.converted_piercing", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("prop.converted_bludgeoning", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("second whole-weapon type change", ex.Message, StringComparison.Ordinal);
+    }
+
+    private static readonly (string File, Func<string, string> Edit)[] TwoTypeNotable =
+    [
+        .. PropertyFixtures.Property(
+            """{"id": "prop.test_two_types", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["type"], "effectKinds": ["typeChange"], "typeChange": {"mode": "whole", "damageTypes": ["bludgeoning", "piercing"]}}""",
+            "Test Two Types"),
+        .. PropertyFixtures.Notable("item.weapon.test_two_types", Longsword, "common", "prop.test_two_types"),
+    ];
+
+    [Fact]
+    public void A_two_type_record_deals_its_first_type()
+    {
+        // pin: passes at HEAD. A single record naming two types is one change; the first type is dealt.
+        var content = ItemFixtures.RepositoryWith(TwoTypeNotable);
+        var rules = RulesContext.Create(content);
+
+        Assert.Equal(DamageType.Bludgeoning, Weapons.DamageTypeOf(rules, rules.FindItem("item.weapon.test_two_types")!));
+    }
+
+    [Fact]
+    public void A_single_two_type_record_still_loads()
+    {
+        // pin: passes at HEAD; the positive control is A_second_whole_type_change_is_refused.
+        var content = ItemFixtures.RepositoryWith(TwoTypeNotable);
+
+        Assert.Equal(["prop.test_two_types"], content.Find<ItemDefinition>("item.weapon.test_two_types")!.Properties.ToArray());
     }
 
     [Fact]

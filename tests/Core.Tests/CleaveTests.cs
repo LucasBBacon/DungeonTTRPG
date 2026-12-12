@@ -242,8 +242,8 @@ public class CleaveTests
         if (!besideNewSquare)
         {
             // X at (1,0) is beside F's old square only: a candidate there, none at the new square.
-            Assert.Equal(X, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(PushOneId), F, new GridPos(2, 1)));
-            Assert.Null(WeaponAttack.CleaveCandidate(R, r.State, H, R.Ability(PushOneId), F, new GridPos(3, 1)));
+            Assert.Equal(X, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(PushOneId), F, new GridPos(2, 1), null, null));
+            Assert.Null(WeaponAttack.CleaveCandidate(R, r.State, H, R.Ability(PushOneId), F, new GridPos(3, 1), null, null));
             AssertNoCleave(r, H);
 
             // act.attack on the same seed pushes nothing, so X beside F's square is cleaved.
@@ -266,7 +266,7 @@ public class CleaveTests
         GameState Make(ulong seed) => Scene(R, seed, Handaxe);
         var (s, r) = Seeded(Make, x => Use(R, x, H, F, AttackMode.Throw), PrimaryHit);
         Assert.Null(WeaponAttack.Plan(R, s, H, R.Ability(Attack), AttackMode.Throw, F).Verb);
-        Assert.Equal(X, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1)));
+        Assert.Equal(X, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1), null, null));
         Assert.Null(r.State.FindUnit(F));
         AssertNoCleave(r, H);
     }
@@ -277,7 +277,7 @@ public class CleaveTests
         StepResult Declined(GameState x) => Engine.Apply(x, new UseAbilityCommand(H, Attack, new UnitsTarget([F]), null, DeclineVerb: true), R);
         GameState Make(ulong seed) => Scene(R, seed);
         var (s, r) = Seeded(Make, Declined, PrimaryHit);
-        Assert.Equal(X, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1)));
+        Assert.Equal(X, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1), null, null));
         Assert.Null(WeaponAttack.Plan(R, s, H, R.Ability(Attack), AttackMode.Melee, F, declineVerb: true).Verb);
         Assert.Null(r.State.FindUnit(F));
         AssertNoCleave(r, H);
@@ -305,7 +305,7 @@ public class CleaveTests
 
         var second = Use(rules, first.State, H, F);
         Assert.True(PrimaryHit(second));
-        Assert.Equal(X, WeaponAttack.CleaveCandidate(rules, second.State, H, rules.Ability(Attack), F, new GridPos(2, 1)));
+        Assert.Equal(X, WeaponAttack.CleaveCandidate(rules, second.State, H, rules.Ability(Attack), F, new GridPos(2, 1), null, null));
         Assert.Single(second.Events.OfType<AttackDeclared>());
         Assert.False(Cleaved(second));
         Assert.Equal(hp, second.State.FindUnit(X)!.Hp);
@@ -420,7 +420,7 @@ public class CleaveTests
         }
 
         Assert.Equal(TurnKeys.Cleave, WeaponAttack.Plan(R, s, H, R.Ability(Attack), AttackMode.Melee, F).Verb?.Id);
-        Assert.Null(WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1)));
+        Assert.Null(WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1), null, null));
         Assert.Null(r.State.FindUnit(F));
         AssertNoCleave(r, H);
     }
@@ -431,7 +431,7 @@ public class CleaveTests
         // Y (4) at (1,0) is upper-left of X (3) at (2,2) around F's square (2,1): Y comes first, though its id is larger.
         GameState Make(ulong seed) => Scene(R, seed, second: ToughFoe(3, 2, 2), extra: ToughFoe(4, 1, 0));
         var (s, r) = Seeded(Make, x => Use(R, x, H, F), x => BothHit(x, Y));
-        Assert.Equal(Y, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1)));
+        Assert.Equal(Y, WeaponAttack.CleaveCandidate(R, s, H, R.Ability(Attack), F, new GridPos(2, 1), null, null));
 
         AssertVerb(r, H, Y, VerbResult.Applied);
         Assert.Equal(Y, r.Events.OfType<AttackDeclared>().Single(d => d.Role == AttackRole.Cleave).Target);
@@ -657,7 +657,7 @@ public class CleaveTests
         StepResult Strike(GameState s) => Engine.Apply(s, new UseAbilityCommand(m, MonsterStrike.Id, new UnitsTarget([a])), rules);
         var (s, r) = Seeded(Make, Strike, x => x.Ok && RollOn(x, a) is { Hit: true } && x.State.Ended is not null);
         Assert.Equal(TurnKeys.Cleave, WeaponAttack.Plan(rules, s, m, rules.Ability(MonsterStrike.Id), AttackMode.Melee, a).Verb?.Id);
-        Assert.Equal(t, WeaponAttack.CleaveCandidate(rules, s, m, rules.Ability(MonsterStrike.Id), a, new GridPos(2, 1)));
+        Assert.Equal(t, WeaponAttack.CleaveCandidate(rules, s, m, rules.Ability(MonsterStrike.Id), a, new GridPos(2, 1), null, null));
 
         Assert.NotNull(r.Events.OfType<AttackDeclared>().SingleOrDefault(d => d.Target == t && d.Role == AttackRole.Cleave));
         Assert.True(RollOn(r, t) is { Hit: true });
@@ -844,7 +844,7 @@ public class CleaveTests
         var rules = AxeRules;
         GameState Make(ulong seed) => WardScene(seed, ward: true);
         var (s, r) = Seeded(Make, x => Strike(rules, x, decline: true), x => x.Ok && RollOn(x, F) is { Hit: true });
-        Assert.Equal(X, WeaponAttack.CleaveCandidate(rules, s, H, rules.Ability(MonsterStrike.Id), F, new GridPos(2, 1)));
+        Assert.Equal(X, WeaponAttack.CleaveCandidate(rules, s, H, rules.Ability(MonsterStrike.Id), F, new GridPos(2, 1), null, null));
         Assert.True(WeaponAttack.Declinable(rules, s, H, rules.Ability(MonsterStrike.Id), AttackMode.Melee));
 
         Assert.Null(r.State.FindUnit(F));

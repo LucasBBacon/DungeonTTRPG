@@ -33,7 +33,7 @@ public static class Turns
     /// <see cref="TurnBudget.SquaresMoved"/> + 1, whatever the square cost. <c>Engine.Step</c> calls it once per own step
     /// in combat (a crawl or a drag step counts 1, the dragger only); a follow, a forced move, a stand, a <c>move:N</c>
     /// cost and an out-of-combat step never do. The seam for 16e's Driving and Lunging, which count as moved without a
-    /// step (lead's call 9).
+    /// step (lead's call 9). Driving's step calls it while the unit holds the turn (M1-16e-2 lead's call 18).
     /// </summary>
     internal static GameState CountOwnStep(GameState s, UnitId unit)
     {

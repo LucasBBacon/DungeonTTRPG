@@ -4,13 +4,25 @@ using System.Collections.Immutable;
 namespace Dungeon.Core.Items;
 
 /// <summary>
-/// The code tables the property records are read against (M1-16e-1 lead's calls 12 and 16): Quickdraw's id, the
-/// properties carried out of M1 and the rarity budgets. The item loader reads them from Task 3.
+/// The code tables the property records are read against (M1-16e-1 lead's calls 12 and 16): Quickdraw's id, the ids of
+/// the qualitative verb signatures (M1-16e-2 lead's call 13), the properties carried out of M1 and the rarity budgets. The item loader reads them from Task 3.
 /// </summary>
 public static class PropertyRules
 {
     /// <summary>Quickdraw (W 18.2), which never sits on an item with a <c>type</c> property (W 21.1 rule 11).</summary>
     public const string QuickdrawId = "prop.quickdraw";
+
+    /// <summary>Wide Cleave (W 18.4), read by id: a Cleave b1 may take its second target next to the wielder too.</summary>
+    public const string WideCleaveId = "prop.wide_cleave";
+
+    /// <summary>Paired Throw (W 18.4), read by id: an off-hand Nick throw drops the ranged-in-melee disadvantage.</summary>
+    public const string PairedThrowId = "prop.paired_throw";
+
+    /// <summary>Short Grip (W 18.4), read by id: a Receive weapon may thrust at an adjacent unit, with disadvantage.</summary>
+    public const string ShortGripId = "prop.short_grip";
+
+    /// <summary>Driving (W 18.4), read by id: after a push, the wielder steps into the vacated square.</summary>
+    public const string DrivingId = "prop.driving";
 
     /// <summary>
     /// The properties carried out of M1 (owner answer 18; lead's call 12), ordinal: the six Edge records, Parrying,

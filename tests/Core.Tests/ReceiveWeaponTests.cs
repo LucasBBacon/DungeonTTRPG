@@ -83,6 +83,31 @@ public class ReceiveWeaponTests
     }
 
     [Fact]
+    public void Short_Grip_is_the_Receive_pick_at_1()
+    {
+        // M1-16e-2 Task 9 (owner answer 25; lead's call 17): the pick keeps its ability and input, act.attack in Melee, and
+        // its source at 1 is the thrust, not the haft: the pike's 1d10 piercing from 1 to its reach, at one disadvantage.
+        var rules = SignatureFixtures.RulesWith([AbilityFixtures.Opportunity()]);
+        var s = Armed(rules, SignatureFixtures.ShortGripPike);
+        Assert.False(Weapons.IsStrained(rules, s, H, Item(rules, SignatureFixtures.ShortGripPike)));
+        Assert.Equal((Attack, AttackMode.Melee), Pick(rules, s, 1));
+        var thrust = SourceOf(rules, s, 1);
+        Assert.Equal((AttackKind.Melee, false, true), (thrust.Kind, thrust.Haft, thrust.ShortGrip));
+        Assert.Equal((1, 10, DamageType.Piercing, 1, 2), (thrust.Die.Count, thrust.Die.Sides, thrust.Type, thrust.MinRange, thrust.MaxRange));
+
+        // The Receive plan against a hostile at 1: part 0 is the pike's die, rolled at disadvantage.
+        var target = Arm(rules, GameState.Create(Open, [Hero(1, 0, 0, str: 1), Foe(2, 1, 0)], 7), H, SignatureFixtures.ShortGripPike);
+        var plan = WeaponAttack.Plan(rules, target, H, rules.Ability(Attack), AttackMode.Melee, new UnitId(2), role: AttackRole.Receive);
+        var part = plan.Parts[0];
+        Assert.Equal((DamageType.Piercing, 1, 10), (part.Type, part.Dice, part.Sides));
+        Assert.Equal(RollMode.Disadvantage, plan.Setup.Mode);
+
+        // At 2 the reach, as for a plain pike.
+        Assert.Equal((Attack, AttackMode.Melee), Pick(rules, s, 2));
+        Assert.Equal((AttackKind.Reach, false), SourceOf(rules, s, 2) is var reach ? (reach.Kind, reach.ShortGrip) : default);
+    }
+
+    [Fact]
     public void A_Long_Haft_pike_receives_at_3()
     {
         // M1-16e-1 Task 7 (lead's call 17): Doorwarden's Pike reaches 3 through Weapons.Reach(rules, item), so it Receives

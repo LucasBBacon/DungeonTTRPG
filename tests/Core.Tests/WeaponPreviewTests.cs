@@ -22,7 +22,10 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// profile's crossbow shot and a natural bite, under every mode input, the weapon preview equals the resolution, and its
 /// chance and expected damage equal brute force. Each case is generated from a fixed seed: the hero (1) at (0,1) attacks
 /// the foe (2) at (distance, 1); a second foe (3) at (0,0) is the adjacent hostile when present; a third foe (4) stands
-/// behind the target on Skewer's line when drawn (M1-16c-1), in the fight's order.
+/// behind the target on Skewer's line when drawn (M1-16c-1), in the fight's order. A Wide Cleave weapon that draws
+/// `wide` moves the hero to (1,1) and the foe to (1 + distance, 1), so the second foe is beside the hero only (M1-16e-2).
+/// A Long Skewer weapon that draws `allyBehind` puts a party ally (5) on the square behind the target and the third foe
+/// on the next square of Skewer's line (M1-16e-2).
 /// </summary>
 public class WeaponPreviewTests
 {
@@ -53,6 +56,16 @@ public class WeaponPreviewTests
     /// Settled Aim (Fowler's Longbow) and Quick Lunge (Courtier's Rapier) after 1 square moved are not among the notables'
     /// first seeds either (M1-16e-1 Task 10), so one seed each, an in-fight case, trained and unstrained, moved 1, that
     /// aims or lunges, keeps both signatures among the cases. They come after every existing row.
+    /// Heavy Push (Gatebreaker) reaches no base seed (M1-16e-2 Task 3), so one seed, trained, at distance 1, not declined,
+    /// F not Huge or verb-moved, keeps a 2-square Push line among the cases; it comes after every existing row.
+    /// Wide Cleave (Wolfcleaver) reaches no seed under 100 (M1-16e-2 Task 4), so one seed, hostile, wide, at distance 1,
+    /// trained, unstrained, not declined, keeps a Cleave line into the wielder's ring among the cases; it comes after every
+    /// existing row. Its seed is 170, as the handaxe's 299 is: seed 107 would share fixed seed 29107 with Wolfcleaver's
+    /// Throw seed 7, while 170's fixed seed 29170 is no other row's.
+    /// Floorer (Bonebreaker Mace) floors on no seed under 100 (M1-16e-2 Task 6b): it needs a trained, in-fight Topple
+    /// line on a standing, unmarked, not Prone F and a miss by 1 or 2 that is no natural 1 and that no Parry caused. So
+    /// one seed, an in-fight case whose miss floors (the save fails: Applied), keeps a resolved Floorer among the cases;
+    /// it comes after every existing row. Its seed is 622 (fixed seed 18622), outside 100-107, 200-207 and 300-307.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -70,6 +83,9 @@ public class WeaponPreviewTests
         ("item.weapon.handaxe", AttackMode.Melee, 299),
         ("item.weapon.courtiers_rapier", AttackMode.Melee, 13),
         ("item.weapon.fowlers_longbow", AttackMode.Melee, 20),
+        ("item.weapon.gatebreaker", AttackMode.Melee, 14),
+        ("item.weapon.wolfcleaver", AttackMode.Melee, 170),
+        ("item.weapon.bonebreaker_mace", AttackMode.Melee, 622),
     ];
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
@@ -103,7 +119,13 @@ public class WeaponPreviewTests
     ];
 
     // The notables come after the existing entries, so every existing case keeps its seed (fixedSeed reads the index).
-    private static readonly string[] Items = [.. Mundane, None, ProfileShot, NaturalBite.Id, .. Notables];
+    // M1-16e-2 Task 9: the Short Grip fixture pike after them, for the same reason (it is in Base through
+    // SignatureFixtures.Edits). M1-16e-2 Task 10: the two Driving fixture warhammers after it, for the same reason.
+    private static readonly string[] Items =
+    [
+        .. Mundane, None, ProfileShot, NaturalBite.Id, .. Notables, SignatureFixtures.ShortGripPike,
+        SignatureFixtures.DrivingWarhammer, SignatureFixtures.HeavyDrivingWarhammer,
+    ];
 
     private static readonly int[] Levels = [0, 1, 4, 5, 8, 9, 12];
 
@@ -124,8 +146,11 @@ public class WeaponPreviewTests
     private static readonly string Fumbling =
         ContestKit.Def(FumblingId, "trait", """{"target": "unit", "flag": "autoFail.fortitude"}""");
 
+    // M1-16e-2 Task 8: on SignatureFixtures.Edits, so every signature fixture item appended to Items exists here.
     private static readonly RulesContext Base =
-        RulesWith([MonsterShot, NaturalBite, PushOne], ItemFixtures.Repository([.. EffectRecords([.. AcEffects, .. FortEffects, Fumbling])]));
+        RulesWith(
+            [MonsterShot, NaturalBite, PushOne],
+            ItemFixtures.RepositoryWith([EffectsEdit([.. AcEffects, .. FortEffects, Fumbling]), .. SignatureFixtures.Edits]));
 
     private static readonly GridMap Open = GridMap.Parse(
         ".................",
@@ -133,10 +158,10 @@ public class WeaponPreviewTests
         ".................");
 
     // Decline is the use's verb opt-out (M1-16c-2 Task 15): set only on a case whose weapon is Declinable, and passed by
-    // both the preview and the command.
+    // both the preview and the command. Ally is set when a party ally stands between the target and U (M1-16e-2 Task 5).
     private sealed record Case(
         RulesContext Rules, GameState S, string AbilityId, AttackMode Mode, int Distance, bool OutOfCombat, bool Behind,
-        bool Decline = false)
+        bool Decline = false, bool Ally = false)
     {
         public UseAbilityCommand Command => new(H, AbilityId, new UnitsTarget([F]), Mode, Decline);
 
@@ -224,8 +249,24 @@ public class WeaponPreviewTests
         // to never, always or ifItChangesOutcome (written straight to Unit.Reactions). Ask me is not drawn: F is not party,
         // and a non-party ask me resolves as ifItChangesOutcome, which 3 covers (the ask path is ParryTests').
         int parry = rng.Next(4);
-        bool toppler = item is "item.weapon.mace" or "item.weapon.greatclub";
-        bool pusher = item is Warhammer or "item.weapon.sling";
+        // M1-16e-2 lead's call 21 (Task 6b): the Topple gate reads the family, so it reaches Bonebreaker and Thudding
+        // Greatclub (a gate is not a draw, so no seed moves).
+        bool toppler = weapon is not null && Weapons.FamilyOf(Base, weapon).Id is "family.mace" or "family.greatclub";
+        // M1-16e-2 lead's call 21: the Push gate reads the family, so it reaches Gatebreaker (a gate is not a draw, so no
+        // seed moves). weapon is null for None and the natural bite; ProfileShot's light crossbow is outside it.
+        bool pusher = weapon is not null && Weapons.FamilyOf(Base, weapon).Id is "family.warhammer" or "family.sling";
+
+        // M1-16e-2 Task 4 (lead's call 21): the hero one square in from the map edge, so the adjacent hostile X at (0,0) is
+        // beside the hero and, at distance 1, not beside F: only Wide Cleave's wielder ring reaches it. This draw trails
+        // parry, so no earlier value moves; it applies only to a weapon holding Wide Cleave.
+        bool wide = rng.Next(2) == 0;
+        bool wideAt = wide && weapon is not null && Properties.Of(Base, weapon).Any(p => p.Id == PropertyRules.WideCleaveId);
+
+        // M1-16e-2 Task 5 (lead's calls 12 and 21): a party ally on the square behind the target and U on the next square
+        // of Skewer's line, which only Long Skewer's ally skip reaches. This draw trails wide, so no earlier value moves;
+        // it applies only to a case that places U and a weapon holding a skewerAllySkips record (Corridor Crossbow).
+        bool allyBehind = rng.Next(2) == 0;
+        bool skipper = weapon is not null && Properties.Of(Base, weapon).Any(p => p.SkewerAllySkips is not null);
 
         // The off hand: empty, a shield or a dagger, only under a one-handed or versatile main hand.
         string? off = block is not null && !profile && weapon!.Slot != EquipSlot.TwoHand
@@ -250,17 +291,24 @@ public class WeaponPreviewTests
         int distance = new[] { 1, 2, 3, range, range + 1 }[distanceRoll];
 
         string abilityId = item == ProfileShot ? MonsterShot.Id : profile ? NaturalBite.Id : Attack;
-        var hero = Hero(1, 0, 1, str, dex, level);
+        var hero = wideAt ? Hero(1, 1, 1, str, dex, level) : Hero(1, 0, 1, str, dex, level);
         if (profile)
         {
             hero = hero with { Abilities = [.. hero.Abilities.Append(abilityId).Order(StringComparer.Ordinal)] };
         }
 
-        var foe = huge && pusher ? Foe(2, distance, 1) with { Size = UnitSize.Huge } : Foe(2, distance, 1);
+        int foeX = wideAt ? 1 + distance : distance;
+        var foe = huge && pusher ? Foe(2, foeX, 1) with { Size = UnitSize.Huge } : Foe(2, foeX, 1);
         Unit[] units = hostile ? [hero, foe, Foe(3, 0, 0)] : [hero, foe];
-        var next = Skewer.NextSquare(hero.Pos, new GridPos(distance, 1));
+        var next = Skewer.NextSquare(hero.Pos, foe.Pos);
         behind &= Open.IsWalkable(next);
-        if (behind)
+        var past = Skewer.Line(hero.Pos, foe.Pos).ElementAt(1);
+        bool ally = behind && allyBehind && skipper && Open.IsWalkable(past);
+        if (ally)
+        {
+            units = [.. units, Foe(4, past.X, past.Y), Hero(5, next.X, next.Y, str, dex, level)];
+        }
+        else if (behind)
         {
             units = [.. units, Foe(4, next.X, next.Y)];
         }
@@ -364,7 +412,7 @@ public class WeaponPreviewTests
         }
 
         decline &= WeaponAttack.Declinable(rules, s, H, rules.Ability(abilityId), mode);
-        return new Case(rules, s, abilityId, mode, distance, outOfCombat, behind, decline);
+        return new Case(rules, s, abilityId, mode, distance, outOfCombat, behind, decline, ally);
     }
 
     // The brute force's outcome count for t's parts (the crit count, the larger), capped past MaxOutcomes.
@@ -482,7 +530,7 @@ public class WeaponPreviewTests
         // Lunge's advantage.
         Assert.Equal(attack.Verbs.Any(v => v.Verb == VerbIds.Aim), declared.Aim);
         AssertDeclinedVerb(c, attack, r);
-        AssertToppleAndPush(c, attack, r, result.Hit);
+        bool floored = AssertToppleAndPush(c, attack, r, result, parried);
         AssertCleave(c, attack, r, result.Hit);
 
         bool exploited = r.Events.OfType<ExploitApplied>().Any();
@@ -500,14 +548,19 @@ public class WeaponPreviewTests
                 Assert.True(at < 0);
                 Assert.DoesNotContain(r.Events, e => e is DamageRolled d && d.Target == F);
                 Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb == MonsterWeapons.GrazeVerb);
-                Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb != VerbIds.Aim && v.Verb != VerbIds.Lunge);
+                Assert.DoesNotContain(
+                    r.Events,
+                    e => e is VerbFired v && v.Verb != VerbIds.Aim && v.Verb != VerbIds.Lunge && !(floored && v.Verb == VerbIds.Topple));
                 return;
             }
 
             if (graze is null)
             {
                 Assert.True(at < 0);
-                Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb != VerbIds.Aim && v.Verb != VerbIds.Lunge);
+                // M1-16e-2 Task 6b: a floored miss (AssertToppleAndPush) raises Topple's VerbFired.
+                Assert.DoesNotContain(
+                    r.Events,
+                    e => e is VerbFired v && v.Verb != VerbIds.Aim && v.Verb != VerbIds.Lunge && !(floored && v.Verb == VerbIds.Topple));
                 return;
             }
 
@@ -586,11 +639,16 @@ public class WeaponPreviewTests
     }
 
     // The Topple and Push lines (M1-16c-2 Task 15; W 7.5 steps 9-10; lead's call 15). The preview assumes F survives step
-    // 8; when F died at step 8, or the attack missed, resolution raises no Topple save and no forced move. Otherwise a
-    // Topple line exists iff F makes the save (rolled or auto-failed), on the line's setup, and the save's outcome sets the
+    // 8; when F died at step 8, or the attack missed and did not floor, resolution raises no Topple save and no forced
+    // move. M1-16e-2 Task 6b (lead's calls 3 and 5; owner answer 24; Critic B3): a miss floors when a Topple line exists
+    // and WeaponAttack.FloorerQualifies holds on the rolled result with `parried` and the weapon's toppleMissBy; then the
+    // save and Topple's VerbFired are checked as on a hit, and there is no Push and no forced move. Otherwise a Topple
+    // line exists iff F makes the save (rolled or auto-failed), on the line's setup, and the save's outcome sets the
     // Topple VerbFired's result (Resisted on a pass, Applied with Prone on a fail); a Push line exists iff Push fires, its
-    // landing is ForcedMoved's To, and it is Blocked iff the landing is F's square.
-    private static void AssertToppleAndPush(Case c, WeaponAttackPreview attack, StepResult r, bool hit)
+    // landing is ForcedMoved's To, and it is Blocked iff the landing is F's square. M1-16e-2 Task 10: when the Push line
+    // has a Drive square and the run goes on, H's one UnitMoved is to that square, before Push's VerbFired, and H ends
+    // there; otherwise H does not move. Returns whether the miss floored.
+    private static bool AssertToppleAndPush(Case c, WeaponAttackPreview attack, StepResult r, AttackResult result, bool parried)
     {
         var toppleLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Topple);
         var pushLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Push);
@@ -600,14 +658,18 @@ public class WeaponPreviewTests
         var pushed = r.Events.OfType<VerbFired>().SingleOrDefault(v => v.Verb == VerbIds.Push);
         var forced = r.Events.OfType<ForcedMoved>().SingleOrDefault(m => m.Moved == F);
         bool died = r.Events.Any(e => e is UnitDied d && d.Unit == F);
-        if (!hit || died)
+        int margin = attack.Weapon is { } weapon && attack.Verb is { } verb
+            ? WeaponAttack.ToppleMissByFor(c.Rules, c.Rules.FindItem(weapon), c.Rules.FindVerb(verb))
+            : 0;
+        bool floored = !result.Hit && toppleLine is not null && WeaponAttack.FloorerQualifies(result, parried, margin);
+        if ((!result.Hit && !floored) || died)
         {
             Assert.Null(rolledSave);
             Assert.Null(autoFailed);
             Assert.Null(toppled);
             Assert.Null(pushed);
             Assert.DoesNotContain(r.Events, e => e is ForcedMoved);
-            return;
+            return false;
         }
 
         bool saved = rolledSave is not null || autoFailed is not null;
@@ -641,6 +703,13 @@ public class WeaponPreviewTests
             Assert.Null(toppled);
         }
 
+        if (floored)
+        {
+            Assert.Null(pushed);
+            Assert.DoesNotContain(r.Events, e => e is ForcedMoved);
+            return true;
+        }
+
         Assert.Equal(pushLine is not null, forced is not null);
         if (r.State.Ended is null)
         {
@@ -649,7 +718,7 @@ public class WeaponPreviewTests
 
         if (pushLine is null)
         {
-            return;
+            return false;
         }
 
         var landing = Assert.NotNull(pushLine.Landing);
@@ -660,6 +729,21 @@ public class WeaponPreviewTests
             Assert.Equal((H, blocked ? VerbResult.Blocked : VerbResult.Applied), (pushed.Source, pushed.Result));
             Assert.Equal(new[] { F }, pushed.Targets.ToArray());
         }
+
+        var heroMoved = r.Events.OfType<UnitMoved>().Where(m => m.Unit == H).ToArray();
+        if (pushLine.Drive is { } drive && r.State.Ended is null)
+        {
+            var step = Assert.Single(heroMoved);
+            Assert.Equal(new UnitMoved(H, c.S.FindUnit(H)!.Pos, drive), step);
+            Assert.Equal(drive, r.State.FindUnit(H)!.Pos);
+            Assert.True(r.Events.IndexOf(step) < r.Events.IndexOf(pushed!));
+        }
+        else
+        {
+            Assert.Empty(heroMoved);
+        }
+
+        return false;
     }
 
     // The Cleave line (M1-16c-2 Task 15; W 7.5 step 12; owner answer 4): on a hit, a line exists iff resolution declares
@@ -803,6 +887,71 @@ public class WeaponPreviewTests
         Assert.Equal((!nick, before.ActionsUsed), (after.BonusUsed, after.ActionsUsed));
     }
 
+    // M1-16e-2 Task 8 (lead's call 16; W 18.4 Paired Throw): the box-3 generator attacks with act.attack only, so this row
+    // is Paired Throw's parity evidence. The hero (1) at (0,1) holds a dagger in the main hand and the Paired Throw dagger
+    // in the off hand; the tough foe F (2) at (1,1). After the main-hand melee attack unlocks Nick, the off-hand throw at
+    // the adjacent F previews with no RangedInMelee and a normal roll, and its setup is resolution's: the drawn roll's
+    // setup and the declared roll mode.
+    [Fact]
+    public void Paired_Throw_preview_has_no_RangedInMelee()
+    {
+        var rules = SignatureFixtures.Rules();
+        var s = GameState.Create(Open, [Hero(1, 0, 1), ToughFoe(2, 1, 1)], 11);
+        s = InFight(Arm(rules, s, H, Dagger, SignatureFixtures.PairedDagger), H, F);
+        Assert.False(Weapons.IsStrained(rules, s, H, Weapons.Held(rules, s, H, Hand.Off)!));
+        var opened = Engine.Apply(s, Command(H, F), rules);
+        Assert.True(opened.Ok, opened.Error.ToString());
+        s = opened.State;
+        Assert.True(WeaponAttack.NickApplies(rules, s, H));
+
+        var p = AbilityUse.Preview(rules, s, H, OffHandId, new UnitsTarget([F]), AttackMode.Throw);
+        var r = Engine.Apply(s, new UseAbilityCommand(H, OffHandId, new UnitsTarget([F]), AttackMode.Throw), rules);
+        Assert.Equal(CommandError.None, p.Error);
+        Assert.True(r.Ok, r.Error.ToString());
+
+        var t = Assert.Single(p.Targets);
+        var attack = Assert.IsType<WeaponAttackPreview>(t.Attack);
+        Assert.Equal((AttackKind.Throw, SignatureFixtures.PairedDagger, false), (attack.Kind, attack.Weapon, attack.RangedInMelee));
+        var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Target == F);
+        Assert.Equal((AttackRole.OffHand, AttackKind.Throw), (declared.Role, declared.AttackMode));
+        var setup = Assert.NotNull(t.Setup);
+        var result = r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result;
+        Assert.Equal((setup.Target, setup.Mode, setup.Bonus), (result.Target, result.Roll.Mode, result.Total - result.Roll.Kept));
+        Assert.Equal(setup.Mode, declared.RollMode);
+        Assert.Equal(RollMode.Normal, declared.RollMode);
+    }
+
+    // M1-16e-2 Task 9 (lead's call 17; owner answer 25): the Short Grip thrust previews with no warning (trained, Strength 1,
+    // so neither the Strained nor the untrained reason), no RangedInMelee, kind Melee and the pike's die; its setup is
+    // resolution's: the drawn roll's setup and the declared roll mode, at disadvantage. The hero (1) at (0,1), the tough
+    // foe F (2) at (1,1).
+    [Fact]
+    public void Short_Grip_preview_matches()
+    {
+        var rules = SignatureFixtures.Rules();
+        var s = GameState.Create(Open, [Hero(1, 0, 1, str: 1), ToughFoe(2, 1, 1)], 11);
+        s = InFight(Arm(rules, s, H, SignatureFixtures.ShortGripPike), H, F);
+        Assert.False(Weapons.IsStrained(rules, s, H, Weapons.Held(rules, s, H, Hand.Main)!));
+
+        var p = AbilityUse.Preview(rules, s, H, Attack, new UnitsTarget([F]), AttackMode.Melee);
+        var r = Engine.Apply(s, new UseAbilityCommand(H, Attack, new UnitsTarget([F]), AttackMode.Melee), rules);
+        Assert.Equal(CommandError.None, p.Error);
+        Assert.True(r.Ok, r.Error.ToString());
+
+        var t = Assert.Single(p.Targets);
+        var attack = Assert.IsType<WeaponAttackPreview>(t.Attack);
+        Assert.Equal((AttackKind.Melee, SignatureFixtures.ShortGripPike, false), (attack.Kind, attack.Weapon, attack.RangedInMelee));
+        Assert.Empty(attack.Warnings);
+        Assert.Equal((DamageType.Piercing, 1, 10), (t.Parts[0].Type, t.Parts[0].Dice, t.Parts[0].Sides));
+        var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Target == F);
+        Assert.Equal(AttackKind.Melee, declared.AttackMode);
+        var setup = Assert.NotNull(t.Setup);
+        var result = r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result;
+        Assert.Equal((setup.Target, setup.Mode, setup.Bonus), (result.Target, result.Roll.Mode, result.Total - result.Roll.Kept));
+        Assert.Equal(setup.Mode, declared.RollMode);
+        Assert.Equal(RollMode.Disadvantage, declared.RollMode);
+    }
+
     public static TheoryData<string, AttackMode, int, AttackKind> ExploitCases => new()
     {
         { "item.weapon.rapier", AttackMode.Melee, 1, AttackKind.Melee },
@@ -849,7 +998,8 @@ public class WeaponPreviewTests
         var exact = new int[Enum.GetValues<AttackMode>().Length];
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
         int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0, withFarFlight = 0, withConverted = 0;
-        int withSettledAim = 0, withQuickLunge = 0;
+        int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0, withWideCleave = 0, withLongSkewer = 0, withFloorer = 0;
+        int withShortGrip = 0, withDrive = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -878,10 +1028,39 @@ public class WeaponPreviewTests
             withSettledAim += item == FowlersLongbow && moved == 1 && t.Attack!.Verbs.Any(v => v.Verb == VerbIds.Aim) ? 1 : 0;
             withQuickLunge += item == CourtiersRapier && moved == 1 && t.Attack!.Verbs.Any(v => v.Verb == VerbIds.Lunge) ? 1 : 0;
 
+            // M1-16e-2 Task 3: Gatebreaker's Push line landing 2 squares from F's square, which only Heavy Push gives.
+            var fAt = c.S.FindUnit(F)!.Pos;
+            withHeavyPush += item == Gatebreaker && t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Push) is { Landing: { } l }
+                && Math.Max(Math.Abs(l.X - fAt.X), Math.Abs(l.Y - fAt.Y)) == 2 ? 1 : 0;
+
+            // M1-16e-2 Task 4: a Cleave line whose second target is not beside F's landing, which only Wide Cleave's
+            // wielder ring gives.
+            withWideCleave += t.Attack!.Verbs.SingleOrDefault(v => v.Verb == TurnKeys.Cleave) is { Second: { } second }
+                && GridPos.Distance(c.S.FindUnit(second)!.Pos, CleaveAnchor(c, t)) > 1 ? 1 : 0;
+
+            // M1-16e-2 Task 5: a Skewer line past a party ally, which only Long Skewer's ally skip gives.
+            withLongSkewer += c.Ally && t.Attack!.Verbs.Any(v => v.Verb == TurnKeys.Skewer) ? 1 : 0;
+
+            // M1-16e-2 Task 9: the Short Grip pike previewed in melee at distance 1 as a weapon (Melee) attack, which only
+            // Short Grip's thrust gives (the haft is Improvised).
+            withShortGrip += item == SignatureFixtures.ShortGripPike && mode == AttackMode.Melee && c.Distance == 1
+                && t.Attack!.Kind == AttackKind.Melee ? 1 : 0;
+
+            // M1-16e-2 Task 10: a Push line with a Drive square, which only Driving gives.
+            withDrive += t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Push) is { Drive: not null } ? 1 : 0;
+
             var (normal, crits, den) = PreviewKit.Faces(t);
 
             // M1-16d-1 Task 11: with a folded Parry, Graze reads the plain setup's misses (the Parry line's setup).
             var parryLine = t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
+
+            // M1-16e-2 Task 6b: a Bonebreaker Topple line with a near-miss face that floors, which only Floorer gives.
+            if (item == Bonebreaker && t.Attack!.Verbs.Any(v => v.Verb == VerbIds.Topple))
+            {
+                int margin = WeaponAttack.ToppleMissByFor(c.Rules, c.Rules.FindItem(Bonebreaker), c.Rules.FindVerb(t.Attack.Verb!));
+                ReactionMode? policy = parryLine is null ? null : ParryPolicy(c);
+                withFloorer += AbilityUse.NearMissFaces(parryLine?.Setup ?? t.Setup!.Value, policy, margin) > 0 ? 1 : 0;
+            }
             var (plainNormal, plainCrits, plainDen) = parryLine is null ? (normal, crits, den) : PreviewKit.Faces(t with { Setup = parryLine.Setup });
 
             // Every verb line against brute force (M1-16c-1). Its parts never roll a crit, so it is checked even when the
@@ -958,12 +1137,15 @@ public class WeaponPreviewTests
         Assert.True(
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
                 && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1
-                && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1,
+                && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1 && withHeavyPush >= 1
+                && withWideCleave >= 1 && withLongSkewer >= 1 && withFloorer >= 1 && withShortGrip >= 1 && withDrive >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
             + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
             + $"{withFarFlight} with Far-flight, {withConverted} with Converted, {withSettledAim} with Settled Aim, "
-            + $"{withQuickLunge} with Quick Lunge");
+            + $"{withQuickLunge} with Quick Lunge, {withHeavyPush} with Heavy Push, {withWideCleave} with Wide Cleave, "
+            + $"{withLongSkewer} with Long Skewer, {withFloorer} with Floorer, {withShortGrip} with Short Grip, "
+            + $"{withDrive} with Drive");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -1008,8 +1190,12 @@ public class WeaponPreviewTests
 
     // A Topple line (M1-16c-2) against brute force: verb.topple, no second target, no parts and no expected damage, the
     // setup the target's Fortitude save against the user's abilityDifficulty, and the chance the count of the pairs of
-    // an attack face (or face pair) of t's setup that hits and a save face (or face pair) that fails (every save face
-    // under autoFail.fortitude), over the pair count.
+    // an attack face (or face pair) and a save face (or face pair) that fails (every save face under autoFail.fortitude),
+    // over the pair count. M1-16e-2 Task 6b (lead's call 15; Critic B3): the attack faces are the plain setup's (the
+    // Parry line's setup, else t's); on each, the folded Parry fires when a Parry line exists and
+    // Reactions.GuardFires holds on the plain setup under its policy, and the face counts when the attack hits the
+    // effective setup (warded when it fired, else plain) or WeaponAttack.FloorerQualifies holds on it with the weapon's
+    // toppleMissBy (counted per face, so a face where Parry fires never floors).
     private static void AssertToppleLine(RulesContext rules, GameState s, TargetPreview t, VerbPreview line)
     {
         Assert.Equal(VerbIds.Topple, line.Verb);
@@ -1020,16 +1206,22 @@ public class WeaponPreviewTests
         Assert.Equal(save, line.Setup);
 
         bool autoFails = Conditions.AutoFails(rules, s, t.Target, Save.Fortitude);
-        var attack = t.Setup!.Value;
+        var parryLine = t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
+        var plain = parryLine?.Setup ?? t.Setup!.Value;
+        var warded = plain with { Target = plain.Target + WeaponAttack.ParryBonus };
+        int margin = WeaponAttack.ToppleMissByFor(rules, rules.FindItem(t.Attack.Weapon!), rules.FindVerb(t.Attack.Verb!));
         long both = 0;
         long pairs = 0;
-        foreach (var hitRoll in Rolls(attack.Mode))
+        foreach (var hitRoll in Rolls(plain.Mode))
         {
-            bool hit = Contests.ResolveAttack(attack, hitRoll).Hit;
+            bool fires = parryLine is not null
+                && Reactions.GuardFires(ParryPolicy(rules, s, t.Target), plain, hitRoll, WeaponAttack.ParryBonus);
+            var result = Contests.ResolveAttack(fires ? warded : plain, hitRoll);
+            bool attempted = result.Hit || WeaponAttack.FloorerQualifies(result, fires, margin);
             foreach (var saveRoll in Rolls(save.Mode))
             {
                 pairs++;
-                both += hit && (autoFails || !Contests.ResolveCheck(save, saveRoll).Success) ? 1 : 0;
+                both += attempted && (autoFails || !Contests.ResolveCheck(save, saveRoll).Success) ? 1 : 0;
             }
         }
 
@@ -1038,7 +1230,8 @@ public class WeaponPreviewTests
 
     // A Push line (M1-16c-2 Task 7) against brute force: verb.push, no second target, no parts, no expected damage and no
     // setup; the chance P(hit) of t's setup; the landing the end of the step-10 plan (WeaponAttack.StepTenParts through
-    // Resolution.ForcedPlanOf) on the case's state, the target's square when the path is empty.
+    // Resolution.ForcedPlanOf) on the case's state, the target's square when the path is empty; M1-16e-2 Task 10: the
+    // Drive WeaponAttack.DriveSquare on the case's state with that landing.
     private static void AssertPushLine(Case c, TargetPreview t, VerbPreview line, long normal, long crits, long den)
     {
         Assert.Equal(VerbIds.Push, line.Verb);
@@ -1053,7 +1246,18 @@ public class WeaponPreviewTests
         var parts = WeaponAttack.StepTenParts(c.Rules, c.S, H, t.Target, ability, plan);
         var forced = Resolution.ForcedPlanOf(c.Rules, c.S, H, parts, t.Target);
         Assert.NotNull(forced);
-        Assert.Equal(forced.Path.IsEmpty ? c.S.FindUnit(t.Target)!.Pos : forced.Path[^1], line.Landing);
+        var landing = forced.Path.IsEmpty ? c.S.FindUnit(t.Target)!.Pos : forced.Path[^1];
+        Assert.Equal(landing, line.Landing);
+        Assert.Equal(WeaponAttack.DriveSquare(c.Rules, c.S, H, t.Target, plan, landing), line.Drive);
+    }
+
+    // The anchor of t's Cleave (owner answer 4): the target's step-10 landing on the case's state, or its square.
+    private static GridPos CleaveAnchor(Case c, TargetPreview t)
+    {
+        var ability = c.Rules.Ability(c.AbilityId);
+        var plan = WeaponAttack.Plan(c.Rules, c.S, H, ability, c.Mode, t.Target);
+        var forced = Resolution.ForcedPlanOf(c.Rules, c.S, H, WeaponAttack.StepTenParts(c.Rules, c.S, H, t.Target, ability, plan), t.Target);
+        return forced is { Path.IsEmpty: false } ? forced.Path[^1] : c.S.FindUnit(t.Target)!.Pos;
     }
 
     // A Cleave line (M1-16c-2 Task 10) against brute force: verb.cleave; its second target the candidate
@@ -1068,9 +1272,8 @@ public class WeaponPreviewTests
         Assert.Null(line.Landing);
         var ability = c.Rules.Ability(c.AbilityId);
         var plan = WeaponAttack.Plan(c.Rules, c.S, H, ability, c.Mode, t.Target);
-        var forced = Resolution.ForcedPlanOf(c.Rules, c.S, H, WeaponAttack.StepTenParts(c.Rules, c.S, H, t.Target, ability, plan), t.Target);
-        var anchor = forced is { Path.IsEmpty: false } ? forced.Path[^1] : c.S.FindUnit(t.Target)!.Pos;
-        Assert.Equal(WeaponAttack.CleaveCandidate(c.Rules, c.S, H, ability, t.Target, anchor), second);
+        Assert.Equal(
+            WeaponAttack.CleaveCandidate(c.Rules, c.S, H, ability, t.Target, CleaveAnchor(c, t), plan.Source.Item, plan.Verb), second);
 
         var cleave = WeaponAttack.Plan(c.Rules, c.S, H, ability, c.Mode, second, role: AttackRole.Cleave);
         var setup = Assert.NotNull(line.Setup);
@@ -1162,6 +1365,122 @@ public class WeaponPreviewTests
         // The auto-fail target's save setup alone would pass sometimes: the auto-fail sets its chance.
         Assert.True(Conditions.AutoFails(Base, s, dull, Save.Fortitude));
         Assert.NotEqual(Rational.Of(1, 1), SaveFails(Target(dull).Attack!.Verbs[0].Setup!.Value));
+    }
+
+    // M1-16e-2 Task 6b (lead's call 15; owner answer 24): a level 1 Bonebreaker hero at Strength 2 (1) at (0,1) and the
+    // foe F (2) at (1,1), at armour class `ac` (or the hero's attack bonus plus `gap`), its Fortitude set so P(save
+    // fails) is a true coin, with `prepare` applied before the fight. In a fight on the hero's turn.
+    private static GameState FloorerScene(int? ac = null, int gap = 0, Func<GameState, GameState>? prepare = null)
+    {
+        var s = GameState.Create(Open, [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1)], 7);
+        s = Arm(Base, s, H, Bonebreaker);
+        s = prepare is null ? s : prepare(s);
+        long bonus = WeaponAttack.Plan(Base, s, H, Base.Ability(Attack), AttackMode.Melee, F).Setup.Bonus;
+        s = WithAc(s, F, ac ?? checked((int)bonus + gap));
+        long dc = Effects.Number(Base, s, H, "abilityDifficulty");
+        long fortitude = dc - 11 - Effects.Number(Base, s, F, "fortitude");
+        s = fortitude == 0 ? s : Give(s, F, FortId((int)fortitude));
+        s = InFight(s, H, F);
+        Assert.False(Weapons.IsStrained(Base, s, H, Base.FindItem(Bonebreaker)!));
+        return s;
+    }
+
+    private static TargetPreview FloorerTarget(GameState s)
+    {
+        var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F]));
+        Assert.Equal(CommandError.None, p.Error);
+        var t = Assert.Single(p.Targets);
+        Assert.Equal(VerbIds.Topple, t.Attack!.Verb);
+        Assert.Equal(2, WeaponAttack.ToppleMissByFor(Base, Base.FindItem(Bonebreaker), Base.FindVerb(VerbIds.Topple)));
+        return t;
+    }
+
+    [Theory]
+    [InlineData(12, 9, 2)]
+    [InlineData(3, 18, 1)]
+    public void Floorer_preview_counts_near_misses_not_natural_1s(int gap, long hits, long near)
+    {
+        // AC = the attack bonus + gap, a normal roll. Gap 12: faces 12 to 20 hit and faces 10 and 11 miss by 2 and 1. Gap 3:
+        // faces 3 to 20 hit, face 2 misses by 1 and face 1, a natural 1, misses by 2 and is not counted (without the
+        // natural-1 term the count would be 2).
+        var s = FloorerScene(gap: gap);
+        var t = FloorerTarget(s);
+        var (normal, crits, den) = PreviewKit.Faces(t);
+        Assert.Equal(RollMode.Normal, t.Setup!.Value.Mode);
+        Assert.Equal((hits, 20L), (normal + crits, den));
+        var line = Assert.Single(t.Attack!.Verbs);
+        var fails = SaveFails(line.Setup!.Value);
+        Assert.True(4 * fails.P > fails.Q && 4 * fails.P < 3 * fails.Q, $"P(save fails) {fails}");
+        Assert.Equal(PreviewKit.Ratio(hits + near, 20).Multiply(fails), line.Chance);
+        AssertToppleLine(Base, s, t, line);
+    }
+
+    public static TheoryData<int, int> FloorerRows()
+    {
+        var data = new TheoryData<int, int>();
+        for (int rollMode = 0; rollMode < 3; rollMode++)
+        {
+            for (int parry = 0; parry < 3; parry++)
+            {
+                data.Add(rollMode, parry);
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(FloorerRows))]
+    public void Floorer_preview_is_exact(int rollMode, int parry)
+    {
+        // The Topple_preview_is_exact scene with Bonebreaker against AC 15: a normal, advantage (Keen) or disadvantage
+        // (Shaky) roll; F with no Parry weapon, or a longsword whose Parry is always or ifItChangesOutcome (Review Focus 2:
+        // the preview decides Parry per face on the plain setup).
+        GameState Prepare(GameState s)
+        {
+            s = rollMode switch { 1 => Give(s, H, KeenId), 2 => Give(s, H, ShakyId), _ => s };
+            if (parry == 0)
+            {
+                return s;
+            }
+
+            var policy = parry == 1 ? ReactionMode.Always : ReactionMode.IfItChangesOutcome;
+            s = Arm(Base, s, F, Longsword);
+            return s with { Units = [.. s.Units.Select(u => u.Id == F ? u with { Reactions = [new ReactionSetting(VerbIds.Parry, policy)] } : u)] };
+        }
+
+        var s = FloorerScene(ac: 15, prepare: Prepare);
+        var t = FloorerTarget(s);
+        var parryLine = t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
+        Assert.Equal(parry > 0, parryLine is not null);
+        var plain = parryLine?.Setup ?? t.Setup!.Value;
+        Assert.Equal(rollMode switch { 1 => RollMode.Advantage, 2 => RollMode.Disadvantage, _ => RollMode.Normal }, plain.Mode);
+        var line = t.Attack.Verbs.Single(v => v.Verb == VerbIds.Topple);
+        AssertToppleLine(Base, s, t, line);
+
+        // An always Parry fires on every face, so no face floors; otherwise some near miss does.
+        ReactionMode? policy = parryLine is null ? null : ParryPolicy(Base, s, F);
+        long near = AbilityUse.NearMissFaces(plain, policy, 2);
+        Assert.Equal(parry == 1, near == 0);
+    }
+
+    [Fact]
+    public void Floorer_is_reached_in_box_3()
+    {
+        // M1-16e-2 Task 6b: among the generated Bonebreaker cases, one whose attack misses and still raises Topple's
+        // VerbFired (a resolved Floorer).
+        int floored = 0;
+        foreach (var (item, mode, seed) in Rows().Where(x => x.Item == Bonebreaker))
+        {
+            var r = Generate(item, mode, seed).Resolve();
+            if (r.Ok && r.Events.OfType<AttackRolled>().FirstOrDefault(a => a.Target == F) is { Result.Hit: false }
+                && r.Events.Any(e => e is VerbFired { Verb: VerbIds.Topple }))
+            {
+                floored++;
+            }
+        }
+
+        Assert.True(floored >= 1, $"{floored} floored Bonebreaker cases");
     }
 
     // A Graze line (M1-16c-1) against brute force: verb.graze, no second target, the chance P(miss) of t's setup, and the
@@ -1391,12 +1710,45 @@ public class WeaponPreviewTests
         Assert.Empty(Assert.Single(AbilityUse.Preview(Base, spent, H, Attack, new UnitsTarget([F])).Targets).Attack!.Verbs);
     }
 
+    // M1-16e-2 Task 7 (lead's call 8): Binding Parry has no preview line. The hero's preview against F holding Vowkeeper
+    // equals its preview against F holding a plain longsword under the same Parry policy: the same warded setup and the
+    // same Parry line; no line is a Push and none has a landing. Pin: passes at HEAD (Task 7 changes no preview).
+    [Theory]
+    [InlineData(ReactionMode.Always)]
+    [InlineData(ReactionMode.IfItChangesOutcome)]
+    public void A_Binding_Parry_target_previews_as_a_plain_parry(ReactionMode policy)
+    {
+        TargetPreview Against(string weapon)
+        {
+            var s = GameState.Create(Open, [Hero(1, 0, 1), Foe(2, 1, 1) with { Reactions = [new ReactionSetting(VerbIds.Parry, policy)] }], 7);
+            s = InFight(Arm(Base, Arm(Base, s, H, Longsword), F, weapon), H, F);
+            Assert.False(Weapons.IsStrained(Base, s, F, Base.FindItem(weapon)!));
+            var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F]));
+            Assert.Equal(CommandError.None, p.Error);
+            return Assert.Single(p.Targets);
+        }
+
+        static object Line(VerbPreview v) => (v.Verb, v.Second, v.Chance, v.Parts.ToArray().Length, v.ExpectedDamage, v.Landing, v.Setup);
+
+        var binding = Against("item.weapon.vowkeeper");
+        var plain = Against(Longsword);
+
+        Assert.Equal(plain.Setup, binding.Setup);
+        Assert.Equal(plain.Attack!.Verbs.Select(Line), binding.Attack!.Verbs.Select(Line));
+        var parryLine = Assert.Single(binding.Attack.Verbs);
+        Assert.Equal(VerbIds.Parry, parryLine.Verb);
+        var lineSetup = parryLine.Setup!.Value;
+        Assert.Equal(binding.Setup, (ContestSetup?)(lineSetup with { Target = lineSetup.Target + WeaponAttack.ParryBonus }));
+        Assert.DoesNotContain(binding.Attack.Verbs, v => v.Verb == VerbIds.Push || v.Landing is not null);
+    }
+
     private const string Warhammer = "item.weapon.warhammer";
 
     // A Push scene (M1-16c-2 Task 7): the level 1 hero (1, Strength 2) at (0,1) with a warhammer; the exposed foe F at
     // (1,1), of `size`; a wall at (2,1) when walled; F already verb-moved this round when marked. In a fight on the
     // hero's turn.
-    private static GameState PushScene(ulong seed, UnitSize size = UnitSize.Medium, bool walled = false, bool marked = false)
+    private static GameState PushScene(
+        ulong seed, UnitSize size = UnitSize.Medium, bool walled = false, bool marked = false, string weapon = Warhammer)
     {
         var map = walled
             ? GridMap.Parse(
@@ -1405,7 +1757,7 @@ public class WeaponPreviewTests
                 ".................")
             : Open;
         var s = GameState.Create(map, [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1) with { Size = size }], seed);
-        s = Give(Arm(Base, s, H, Warhammer), F, AbilityFixtures.Exposed);
+        s = Give(Arm(Base, s, H, weapon), F, AbilityFixtures.Exposed);
         s = InFight(s, H, F);
         return marked ? GameState.MarkRound(s, F, RoundKeys.VerbMoved) : s;
     }
@@ -1472,6 +1824,120 @@ public class WeaponPreviewTests
 
         var (normal, crits, den) = PreviewKit.Faces(t);
         AssertPushLine(new Case(Base, s, Attack, AttackMode.Melee, distance, false, false), t, line, normal, crits, den);
+    }
+
+    // M1-16e-2 Task 3 (lead's call 10): Gatebreaker's Push line lands 2 squares on, at (3,1), where resolution's
+    // ForcedMoved ends.
+    [Fact]
+    public void Heavy_Push_landing_is_2()
+    {
+        GameState Make(ulong seed) => PushScene(seed, weapon: Gatebreaker);
+        StepResult Hit(GameState x) => Engine.Apply(x, Command(H, F), Base);
+        var s = Make(SeedWhere(Make, Hit, PlainHit));
+        Assert.False(Weapons.IsStrained(Base, s, H, Base.FindItem(Gatebreaker)!));
+
+        var t = Assert.Single(AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F])).Targets);
+        var line = Assert.Single(t.Attack!.Verbs, v => v.Verb == VerbIds.Push);
+        Assert.Equal(new GridPos(3, 1), line.Landing);
+
+        var r = Hit(s);
+        Assert.True(PlainHit(r));
+        Assert.Equal(line.Landing, Assert.Single(r.Events.OfType<ForcedMoved>()).To);
+        Assert.Equal(line.Landing, r.State.FindUnit(F)!.Pos);
+    }
+
+    // M1-16e-2 Task 10 (lead's call 18): the Driving warhammer's Push line drives into F's square, (1,1), where resolution
+    // steps the hero.
+    [Fact]
+    public void Drive_matches_resolution()
+    {
+        const string driving = SignatureFixtures.DrivingWarhammer;
+        GameState Make(ulong seed) => PushScene(seed, weapon: driving);
+        StepResult Hit(GameState x) => Engine.Apply(x, Command(H, F), Base);
+        var s = Make(SeedWhere(Make, Hit, PlainHit));
+        Assert.False(Weapons.IsStrained(Base, s, H, Base.FindItem(driving)!));
+
+        var t = Assert.Single(AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F])).Targets);
+        var line = Assert.Single(t.Attack!.Verbs, v => v.Verb == VerbIds.Push);
+        Assert.Equal(new GridPos(2, 1), line.Landing);
+        Assert.Equal(new GridPos(1, 1), line.Drive);
+
+        var r = Hit(s);
+        Assert.True(PlainHit(r));
+        Assert.Equal(line.Drive, r.State.FindUnit(H)!.Pos);
+    }
+
+    // M1-16e-2 Task 10 (lead's call 18; Review Focus 3): an OA with the Driving warhammer previews its Push line with no
+    // Drive. Pin: passes at HEAD; positive control Drive_matches_resolution.
+    [Fact]
+    public void Drive_is_null_on_a_reaction()
+    {
+        const string driving = SignatureFixtures.DrivingWarhammer;
+        var rules = SignatureFixtures.RulesWith([AbilityFixtures.Opportunity()]);
+        var s = GameState.Create(Open, [Reacting(Hero(1, 1, 1, 2, 0, 1)), ToughFoe(2, 2, 1)], 7);
+        s = InFight(Give(Arm(rules, s, H, driving), F, AbilityFixtures.Exposed), F, H);
+        Assert.False(Weapons.IsStrained(rules, s, H, rules.FindItem(driving)!));
+
+        var p = AbilityUse.PreviewReaction(rules, s, H, F, AttackRole.Opportunity);
+        Assert.Equal(CommandError.None, p.Error);
+        var line = Assert.Single(Assert.Single(p.Targets).Attack!.Verbs, v => v.Verb == VerbIds.Push);
+        Assert.Equal(new GridPos(3, 1), line.Landing);
+        Assert.Null(line.Drive);
+    }
+
+    // M1-16e-2 Task 4 (lead's call 11): Wolfcleaver's Cleave line names X at (0,1), beside the wielder at (1,1) only, and
+    // resolution cleaves the same unit.
+    [Fact]
+    public void Preview_names_the_wielder_ring_candidate()
+    {
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [Hero(1, 1, 1, str: 1), Foe(2, 2, 1), Foe(3, 0, 1)], seed);
+            s = Arm(Base, s, H, Wolfcleaver);
+            return InFight(s, H, F, X);
+        }
+
+        StepResult Hit(GameState x) => Engine.Apply(x, Command(H, F), Base);
+        static bool PrimaryHit(StepResult r) => r.Ok && r.Events.OfType<AttackRolled>().First(a => a.Target == F).Result.Hit;
+        var s = Make(SeedWhere(Make, Hit, PrimaryHit));
+        Assert.False(Weapons.IsStrained(Base, s, H, Base.FindItem(Wolfcleaver)!));
+
+        var t = Assert.Single(AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F])).Targets);
+        var line = Assert.Single(t.Attack!.Verbs, v => v.Verb == TurnKeys.Cleave);
+        Assert.Equal(X, line.Second);
+        var (normal, crits, den) = PreviewKit.Faces(t);
+        AssertCleaveLine(new Case(Base, s, Attack, AttackMode.Melee, 1, false, false), t, line, normal, crits, den);
+
+        var r = Hit(s);
+        Assert.True(PrimaryHit(r));
+        Assert.Equal(X, r.Events.OfType<AttackDeclared>().Single(d => d.Role == AttackRole.Cleave).Target);
+    }
+
+    // M1-16e-2 Task 5 (lead's call 12): Corridor Crossbow's Skewer line passes the party ally A at (3,1) and names U at
+    // (4,1); resolution skewers the same unit. A plain light crossbow on the same scene shows no line.
+    [Fact]
+    public void Skewer_preview_names_the_unit_past_the_ally()
+    {
+        GameState Make(ulong seed, string weapon = CorridorCrossbow)
+        {
+            var s = GameState.Create(Open, [Hero(1, 0, 1, 2, 3), Foe(2, 2, 1), Hero(5, 3, 1), Foe(4, 4, 1)], seed);
+            return InFight(WithAc(WithAc(Arm(Base, s, H, weapon), F, 10), U, 18), H, F, U);
+        }
+
+        StepResult Shoot(GameState x) => Engine.Apply(x, Command(H, F), Base);
+        ulong seed = SeedWhere(x => Make(x), Shoot, PlainHit);
+        var s = Make(seed);
+        Assert.False(Weapons.IsStrained(Base, s, H, Base.FindItem(CorridorCrossbow)!));
+
+        var t = SkewerTarget(s, AttackMode.Melee);
+        var line = Assert.Single(t.Attack!.Verbs, v => v.Verb == TurnKeys.Skewer);
+        Assert.Equal(U, line.Second);
+        AssertSkewerLine(Base, s, t, line);
+        Assert.DoesNotContain(SkewerTarget(Make(seed, LightCrossbow), AttackMode.Melee).Attack!.Verbs, v => v.Verb == TurnKeys.Skewer);
+
+        var r = Shoot(s);
+        Assert.True(PlainHit(r));
+        Assert.Equal(new[] { U }, r.Events.OfType<VerbFired>().Single(v => v.Verb == TurnKeys.Skewer).Targets.ToArray());
     }
 
     // Test 18's preview half (lead's call 15): the record's push moves F from (1,1) to (2,1) at step 10, so Skewer's line
@@ -1720,6 +2186,10 @@ public class WeaponPreviewTests
     private const string Skullsplitter = "item.weapon.skullsplitter";
     private const string FowlersLongbow = "item.weapon.fowlers_longbow";
     private const string CourtiersRapier = "item.weapon.courtiers_rapier";
+    private const string Gatebreaker = "item.weapon.gatebreaker";
+    private const string Bonebreaker = "item.weapon.bonebreaker_mace";
+    private const string Wolfcleaver = "item.weapon.wolfcleaver";
+    private const string CorridorCrossbow = "item.weapon.corridor_crossbow";
     private const string Greatsword = "item.weapon.greatsword";
 
     private const int OaSeeds = 8;

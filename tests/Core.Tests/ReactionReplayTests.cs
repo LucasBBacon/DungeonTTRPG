@@ -229,11 +229,11 @@ public class ReactionReplayTests
     private static readonly GridPos OaStart = new(1, 1);
     private static readonly GridPos OaPushed = new(2, 2);
 
-    private static GameState OaScene(ulong seed, Func<Unit, Unit>? hero = null, Unit? foe = null)
+    private static GameState OaScene(ulong seed, Func<Unit, Unit>? hero = null, Unit? foe = null, string weapon = Warhammer)
     {
         var h = Reacting(Hero(1, 0, 0, str: 2));
         var s = GameState.Create(Open, [hero is null ? h : hero(h), foe ?? ToughFoe(2, 1, 1)], seed);
-        s = Give(Arm(R, s, H, Warhammer), F, AbilityFixtures.Exposed);
+        s = Give(Arm(R, s, H, weapon), F, AbilityFixtures.Exposed);
         return InFight(s, F, H);
     }
 
@@ -264,6 +264,115 @@ public class ReactionReplayTests
 
         Assert.Equal(AttackRole.Opportunity, Assert.Single(Of<AttackDeclared>(played, 0)).Role);
         Assert.Equal(new GridPos(3, 2), played.Final.FindUnit(F)!.Pos);
+        AssertReplays(played, script, seed);
+    }
+
+    // M1-16e-2 Task 3 (lead's call 10): Gatebreaker's Heavy Push on the OA moves the foe 2 squares along (0,0) -> (1,1),
+    // to (3,3), and ends the step: the foe's only UnitMoveds are the push's two.
+    private static readonly GridPos HeavyPushed = new(3, 3);
+
+    private static bool CutShortByHeavyPush(ImmutableArray<GameEvent> events) =>
+        events.OfType<AttackRolled>().SingleOrDefault() is { Result: { Hit: true, Crit: false } }
+        && events.OfType<VerbFired>().Any(v => v.Verb == VerbIds.Push && v.Result == VerbResult.Applied)
+        && events.OfType<UnitMoved>().Where(m => m.Unit == F).ToArray() is [{ From: var a, To: var b }, { From: var c, To: var d }]
+        && a == OaStart && b == OaPushed && c == OaPushed && d == HeavyPushed;
+
+    [Fact]
+    public void An_OA_with_Heavy_Push_replays_identically()
+    {
+        // The foe's step provokes the hero's Gatebreaker OA; its 2-square Push ends the step. The foe walks on from the
+        // pushed square to (4,3); on its turn the hero closes in to (3,2) and strikes.
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(F, Direction.E)),
+            Cmd(new MoveCommand(F, Direction.E)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(new MoveCommand(H, Direction.SE)),
+            Cmd(new MoveCommand(H, Direction.SE)),
+            Cmd(new MoveCommand(H, Direction.E)),
+            Cmd(Command(H, F)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+
+        var (seed, played) = Seeded(x => OaScene(x, weapon: "item.weapon.gatebreaker"), script, p => CutShortByHeavyPush(p.Events[0]));
+        Assert.False(Weapons.IsStrained(R, OaScene(seed, weapon: "item.weapon.gatebreaker"), H, R.FindItem("item.weapon.gatebreaker")!));
+
+        Assert.Equal(AttackRole.Opportunity, Assert.Single(Of<AttackDeclared>(played, 0)).Role);
+        Assert.Equal(new GridPos(4, 3), played.Final.FindUnit(F)!.Pos);
+        AssertReplays(played, script, seed);
+    }
+
+    // --- M1-16e-2 Task 7 (lead's calls 7 and 8): Binding Parry. The hero holds Vowkeeper (a longsword: never Strained);
+    // a successful Parry pushes the attacker 1 square away from the hero. ---
+
+    private const string Vowkeeper = "item.weapon.vowkeeper";
+
+    // ParryScene with Vowkeeper in place of the longsword.
+    private static GameState VowScene(ulong seed, params (string Id, ReactionMode Mode)[] settings)
+    {
+        var s = GameState.Create(Open, [Set(Hero(1, 0, 0), settings), ToughFoe(2, 1, 0) with { Abilities = [Attack] }], seed);
+        return InFight(Arm(R, s, H, Vowkeeper), F, H);
+    }
+
+    // The Binding Parry push in `entry`: one ForcedMoved of F by H, a Push of 1 from `from` to `to`.
+    private static bool BoundBack(Played p, int entry, GridPos from, GridPos to) =>
+        Of<ForcedMoved>(p, entry).SingleOrDefault() is { Kind: ForcedKind.Push, Squares: 1 } m
+        && m.Causer == H && m.Moved == F && m.From == from && m.To == to;
+
+    [Fact]
+    public void A_Binding_Parry_replays_identically()
+    {
+        // An ask-me Parry suspends the foe's strike; the hero takes it, the hit becomes a miss, and the foe is pushed from
+        // (1,0) to (2,0). The hero steps up and strikes on its turn.
+        Entry[] script =
+        [
+            Cmd(Strike(F, H)),
+            Answer(take: true),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(new MoveCommand(H, Direction.E)),
+            Cmd(Command(H, F)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+
+        var (seed, played) = Seeded(
+            x => VowScene(x, (Parry, ReactionMode.AskMe)),
+            script,
+            p => Of<DecisionRequested>(p, 0).Any() && ParriedHit(RollOf(p, 1)) && BoundBack(p, 1, new GridPos(1, 0), new GridPos(2, 0)));
+
+        Assert.Equal(new ReactionTaken(H, Parry), Assert.Single(Of<ReactionTaken>(played, 1)));
+        Assert.True(GameState.RoundMarked(Apply(played, script, played.Initial, 0, 2).Final, F, RoundKeys.VerbMoved));
+        AssertReplays(played, script, seed);
+    }
+
+    [Fact]
+    public void An_OA_Binding_Parry_replays_identically()
+    {
+        // The hero (on its turn) at (2,1) steps W out of the reacting foe's zone; the foe's OA is parried automatically
+        // (owner answer 11) and the foe is pushed from (3,1) to (4,1); the hero walks on, then the foe steps back W.
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(H, Direction.W)),
+            Cmd(new MoveCommand(H, Direction.W)),
+            Cmd(new EndTurnCommand(H)),
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new EndTurnCommand(F)),
+        ];
+
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [Hero(1, 2, 1), Reacting(ToughFoe(2, 3, 1) with { Abilities = [Attack] })], seed);
+            return InFight(Arm(R, s, H, Vowkeeper), H, F);
+        }
+
+        var (seed, played) = Seeded(
+            Make,
+            script,
+            p => Of<ReactionTaken>(p, 0).Contains(new ReactionTaken(H, Parry)) && !RollOf(p, 0).Hit
+                && BoundBack(p, 0, new GridPos(3, 1), new GridPos(4, 1)));
+
+        Assert.Equal(AttackRole.Opportunity, Assert.Single(Of<AttackDeclared>(played, 0)).Role);
+        Assert.Equal(new GridPos(0, 1), played.Final.FindUnit(H)!.Pos);
+        Assert.Equal(new GridPos(3, 1), played.Final.FindUnit(F)!.Pos);
         AssertReplays(played, script, seed);
     }
 

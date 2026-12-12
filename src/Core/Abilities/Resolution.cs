@@ -216,10 +216,15 @@ internal static class Resolution
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         var setup = frame.Setup;
         s = s with { Pending = null, Resolution = null };
+
+        // M1-16e-2 lead's call 6 (Review Focus 1): whether a Parry was applied to the attack, passed to Struck and
+        // CleaveStruck. A taken "ask me" Parry is the frame's candidate; the window branch reads what fired.
+        bool parried;
         if (take)
         {
             (setup, s) = Reactions.Take(rules, s, reactor, frame.Candidate, frame.Window!.Value, setup);
             events.Add(new ReactionTaken(reactor, frame.Candidate));
+            parried = string.Equals(frame.Candidate, VerbIds.Parry, StringComparison.Ordinal);
         }
         else
         {
@@ -235,6 +240,7 @@ internal static class Resolution
                 events.Add(new ReactionTaken(reactor, fired));
             }
 
+            parried = string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal);
             (setup, s) = (next, after);
         }
 
@@ -242,8 +248,8 @@ internal static class Resolution
             frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0, frame.Harmful, frame.Mode, frame.AttackAbility,
             frame.DeclineVerb);
         s = !ability.WeaponAttack ? Decide(rules, s, use, reactor, setup, frame.Roll, events)
-            : frame.Secondary is not null ? DecideCleave(rules, s, use, frame, setup, events)
-            : DecideWeapon(rules, s, use, reactor, frame, setup, events);
+            : frame.Secondary is not null ? DecideCleave(rules, s, use, frame, setup, parried, events)
+            : DecideWeapon(rules, s, use, reactor, frame, setup, parried, events);
         if (s.Resolution is { } again && s.Ended is null)
         {
             // M1-16b-2 Task 17 (Review Focus 3): the weapon attack suspended again at step 7. It stops here, as Targets
@@ -611,7 +617,8 @@ internal static class Resolution
             events.Add(new ReactionTaken(mover, fired));
         }
 
-        return Struck(rules, after, use, 0, plan, plan.Setup, setup, roll, events);
+        return Struck(
+            rules, after, use, 0, plan, plan.Setup, setup, roll, string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal), events);
     }
 
     /// <summary>
@@ -1019,7 +1026,9 @@ internal static class Resolution
             events.Add(new ReactionTaken(target, fired));
         }
 
-        return Struck(rules, after, use, index, plan, plan.Setup, setup, roll, events);
+        return Struck(
+            rules, after, use, index, plan, plan.Setup, setup, roll, string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal),
+            events);
     }
 
     // M1-16b-2 Task 15 (plan calls 17 and 21; Review Focus 1): the window of a suspended weapon attack closed on
@@ -1028,11 +1037,11 @@ internal static class Resolution
     // fold input), or InvalidOperationException. AttackDeclared is not raised again and nothing is drawn: the outcome is
     // the frame's roll against the window's setup (Struck).
     private static GameState DecideWeapon(
-        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup,
+        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup, bool parried,
         ImmutableArray<GameEvent>.Builder events) =>
         Struck(
             rules, s, use, frame.Index, Replan(rules, s, use, target, frame, DeclaredRole(use)), frame.Setup, setup, frame.Roll,
-            events);
+            parried, events);
 
     // M1-16c-2 Task 11 (W 7.6 :964-967; lead's call 7; Review Focus 2): the window of a suspended Cleave closed on `setup`.
     // The Cleave plan is built again against the frame's second target (Replan), and the attack goes on from its roll
@@ -1041,11 +1050,12 @@ internal static class Resolution
     // Cleave: its VerbFired, then the primary's ExploitApplied when it took Exploit (a Cleave weapon's primary has the
     // verb, so it never aims: ViaAim false). Continue then goes on to the remaining targets.
     private static GameState DecideCleave(
-        RulesContext rules, GameState s, InFlight use, AbilityFrame frame, ContestSetup setup, ImmutableArray<GameEvent>.Builder events)
+        RulesContext rules, GameState s, InFlight use, AbilityFrame frame, ContestSetup setup, bool parried,
+        ImmutableArray<GameEvent>.Builder events)
     {
         var cleave = Replan(rules, s, use, frame.Locked[frame.Index], frame, AttackRole.Cleave);
         VerbFired fired;
-        (s, fired) = CleaveStruck(rules, s, use.User, frame.Secondary!.Value, cleave, setup, frame.Roll, events);
+        (s, fired) = CleaveStruck(rules, s, use.User, frame.Secondary!.Value, cleave, setup, frame.Roll, parried, events);
         if (s.Ended is null)
         {
             events.Add(fired);
@@ -1099,15 +1109,22 @@ internal static class Resolution
         return plan;
     }
 
-    // A weapon attack's outcome (W 7.5 steps 5 to 7): the roll against the setup the window left, AttackRolled; on a miss
-    // Graze (step 6, Grazed) and the stop; on a hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends
-    // the attack on an OnHit decision for the user, its frame holding no window, the post-window setup and the roll that
-    // hit (ContinueOnHit takes it up); else, off the user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2
-    // Task 3), its effects landing after the weapon's; otherwise LandWeapon. `preWindow` is the setup before the reaction
-    // window (the plan's, or the suspended frame's), which Graze's reaction test reads (W 7.6).
+    // A weapon attack's outcome (W 7.5 steps 5 to 7): the roll against the setup the window left, AttackRolled; on a
+    // miss the miss branch (M1-16e-2 lead's call 3), in exactly this order: the attack facts (RecordAttackFacts); Graze
+    // (step 6, Grazed); Floorer (W 18.4; lead's calls 2, 4 and 5; owner answer 24), step 9's Topple (Toppled, which
+    // marks the round and returns its VerbFired without raising it, with a fresh damage event: no damage, no step 7, 10
+    // or 12, no Exploit) when the run goes on and WeaponAttack.FloorerQualifies holds on the post-window result with
+    // `parried` and the plan's WeaponAttack.ToppleMissByFor; Binding Parry (BindingParried); then exactly one closing
+    // event, unless the run ended: the topple's VerbFired, otherwise Aim's or Lunge's (Qualified). A Topple weapon
+    // never aims or lunges, so the two never compete; the miss is not a hit for any rule. Then the stop. On a hit the
+    // step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for the user, its
+    // frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up); else, off the
+    // user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3), its effects landing after the weapon's;
+    // otherwise LandWeapon. `preWindow` is the setup before the reaction window (the plan's, or the suspended frame's),
+    // which Graze's reaction test reads (W 7.6).
     private static GameState Struck(
         RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup preWindow, ContestSetup setup,
-        D20Roll roll, ImmutableArray<GameEvent>.Builder events)
+        D20Roll roll, bool parried, ImmutableArray<GameEvent>.Builder events)
     {
         var target = use.Locked[index];
         var result = Contests.ResolveAttack(setup, roll);
@@ -1116,11 +1133,20 @@ internal static class Resolution
         {
             s = RecordAttackFacts(rules, s, use, target, plan);
             s = Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
-
-            // Lead's call 4: Aim's or Lunge's VerbFired closes step 6 on a miss, unless the run ended.
-            if (s.Ended is null && Qualified(use.User, target, plan) is { } qualified)
+            VerbFired? topple = null;
+            if (s.Ended is null
+                && WeaponAttack.FloorerQualifies(result, parried, WeaponAttack.ToppleMissByFor(rules, plan.Source.Item, plan.Verb)))
             {
-                events.Add(qualified);
+                (s, _, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events);
+            }
+
+            s = BindingParried(rules, s, target, use.User, parried, events);
+
+            // M1-16c-2 lead's call 4 and M1-16e-2 lead's call 3: the miss branch's one closing event, unless the run ended:
+            // the Floorer topple's VerbFired, otherwise Aim's or Lunge's.
+            if (s.Ended is null && (topple ?? Qualified(use.User, target, plan)) is { } closing)
+            {
+                events.Add(closing);
             }
 
             return s;
@@ -1161,7 +1187,10 @@ internal static class Resolution
     /// between the damage and the forced movement, and its damage event goes on to the rest.
     /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenParts"/>: the record's parts and Push's verb part,
     /// one plan resolved once; Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
-    /// fills the step-15 slot only when its part contributed (<see cref="WeaponAttack.PushContributes"/>).
+    /// fills the step-15 slot only when its part contributed (<see cref="WeaponAttack.PushContributes"/>). When it
+    /// contributed and the target moved, Driving (step 14, M1-16e-2 lead's call 18) steps the user into the vacated square
+    /// (<see cref="WeaponAttack.DriveSquare"/> on the state just before step 10, then <see cref="Driven"/>), after the
+    /// Cleave block and before step 15.
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
@@ -1174,6 +1203,7 @@ internal static class Resolution
         }
 
         VerbFired? pending = Qualified(use.User, target, plan);
+        GridPos? drive = null;
         int mark = events.Count;
         bool alive;
         (s, alive) = LandDamage(rules, s, use, target, result.Crit, events, plan.Parts);
@@ -1188,12 +1218,19 @@ internal static class Resolution
                 // W 7.5 step 10 (M1-16c-2 Task 7): the record's parts and Push's verb part, planned once from the user's
                 // square now. Push fires only when its part contributed: Applied when the target moved, else Blocked.
                 var parts = WeaponAttack.StepTenParts(rules, s, use.User, target, use.Ability, plan);
+                var before = s;
                 ForcedPlan? forced;
                 (s, forced) = LandRest(rules, s, use, target, parts, damage, extraEffects, events);
                 if (WeaponAttack.PushContributes(use.Ability, parts, forced))
                 {
                     pending ??= new VerbFired(
                         VerbIds.Push, use.User, [target], forced!.Path.Length >= 1 ? VerbResult.Applied : VerbResult.Blocked);
+
+                    // M1-16e-2 lead's call 18: Driving's square, judged on the state just before step 10.
+                    if (forced!.Path.Length >= 1)
+                    {
+                        drive = WeaponAttack.DriveSquare(rules, before, use.User, target, plan, forced.Path[^1]);
+                    }
                 }
             }
         }
@@ -1220,6 +1257,12 @@ internal static class Resolution
             pending = cleave;
         }
 
+        // W 7.5 step 14 (M1-16e-2 lead's call 18): Driving's step, before step 15's VerbFired.
+        if (drive is { } to)
+        {
+            s = Driven(rules, s, use.User, to, events);
+        }
+
         // W 7.5 step 15: the attack's one VerbFired (W 21.1 rule 1), then ExploitApplied, unless the run ended.
         if (s.Ended is null)
         {
@@ -1237,6 +1280,32 @@ internal static class Resolution
         }
 
         return s;
+    }
+
+    // Driving's step (W 7.5 step 14; W 18.4; M1-16e-2 lead's call 18): `user` steps into `to`, the square its push
+    // vacated (WeaponAttack.DriveSquare, judged before step 10). Nothing when the run has ended or the user is gone (judged
+    // again here), and nothing when `to` is no longer an empty square next to the user (an onHit effect after step 10
+    // could have moved a unit; no M1 one does). One UnitMoved; in combat, one own square counted (Turns.CountOwnStep) only
+    // while the user holds the turn (never on the opener, RecordAttackFacts' guard), so the opener charge stays loadable;
+    // then the grapple separation check. No movement spent, no OA, no Receive, no shrine decision, no tick.
+    private static GameState Driven(
+        RulesContext rules, GameState s, UnitId user, GridPos to, ImmutableArray<GameEvent>.Builder events)
+    {
+        if (s.Ended is not null || s.FindUnit(user) is not { } unit || GridPos.Distance(unit.Pos, to) != 1 || s.UnitAt(to) is not null)
+        {
+            return s;
+        }
+
+        events.Add(new UnitMoved(user, unit.Pos, to));
+        s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Pos = to }) };
+        if (s.Combat is { } c && c.HoldsTurn(user))
+        {
+            s = Turns.CountOwnStep(s, user);
+        }
+
+        var (separated, apart) = Conditions.CheckSeparation(rules, s);
+        events.AddRange(separated);
+        return apart;
     }
 
     // M1-16c-2 Task 9 (lead's call 4): the VerbFired of a plan that aims or lunges, Applied ("qualified"), on the target;
@@ -1282,12 +1351,14 @@ internal static class Resolution
     }
 
     // W 7.5 step 9 (M1-16c-2 Task 6; W 7.1 :661, W 19 :1943-1945; lead's call 12): Topple on a target that stood after
-    // step 8, when WeaponAttack.ToppleSave gives a setup. The attempt is marked first (RoundKeys.Topple, pass or fail).
-    // The save is against the user's abilityDifficulty (the recorded difficulty): an autoFail.fortitude target raises
-    // SaveAutoFailed and draws nothing; otherwise one d20 on the setup's mode and SaveRolled. Then Prone goes through the
-    // CO 9.2 pipeline from the blocks (ConditionEntry.Verb), its contest passed unless the save succeeded, with the damage
-    // event `mark`. Returns the damage event after it (for LandRest) and the VerbFired (Applied, or Resisted when the
-    // pipeline stopped Prone) for LandWeapon to raise at step 15; with no attempt, `mark` and null.
+    // step 8, or, from Struck's miss branch, on a miss that floors (Floorer, M1-16e-2 lead's call 2: step 9's save slot
+    // and bounds, never a hit), when WeaponAttack.ToppleSave gives a setup. The attempt is marked first
+    // (RoundKeys.Topple, pass or fail). The save is against the user's abilityDifficulty (the recorded difficulty): an
+    // autoFail.fortitude target raises SaveAutoFailed and draws nothing; otherwise one d20 on the setup's mode and
+    // SaveRolled. Then Prone goes through the CO 9.2 pipeline from the blocks (ConditionEntry.Verb), its contest passed
+    // unless the save succeeded, with the damage event `mark`. Returns the damage event after it (for LandRest) and the
+    // VerbFired (Applied, or Resisted when the pipeline stopped Prone) for LandWeapon to raise at step 15, or Struck to
+    // raise as the miss branch's closing event; with no attempt, `mark` and null.
     private static (GameState Next, DamageEvent Mark, VerbFired? Fired) Toppled(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, DamageEvent mark,
         ImmutableArray<GameEvent>.Builder events)
@@ -1327,7 +1398,8 @@ internal static class Resolution
     // W 7.5 step 12 (M1-16c-1 Task 6; W 7.6 "Skewer's line"; owner answer 4): Skewer after the primary's landing. The
     // anchor is the target's square after step 10, or, when it fell, the At of its UnitDied among the events from `mark`
     // on; with neither there is no step 12. It runs when the run goes on, the user is present, the plan's verb is
-    // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (Skewer.SecondOf). The key is then
+    // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (Skewer.SecondOf, passing over the
+    // allies WeaponAttack.SkewerAllySkipsFor of the plan's item and verb allows: Long Skewer, M1-16e-2). The key is then
     // spent, hit or miss (lead's call). The second unit is hit when the same roll is a natural 20 or its total meets the
     // unit's AC now (no new d20; lead's call: no AttackDeclared, no AttackRolled, no window, no verb, no effects); a hit
     // rolls the weapon dice only, never a crit, through Harm. Returns the VerbFired (Applied or Missed) for LandWeapon to
@@ -1338,7 +1410,8 @@ internal static class Resolution
     {
         if (s.Ended is not null || s.FindUnit(user) is null || plan.Verb is not { } verb
             || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Skewer)
-            || AnchorOf(s, target, events, mark) is not { } anchor || Skewer.SecondOf(rules, s, user, anchor) is not { } second)
+            || AnchorOf(s, target, events, mark) is not { } anchor
+            || Skewer.SecondOf(rules, s, user, anchor, WeaponAttack.SkewerAllySkipsFor(rules, plan.Source.Item, verb)) is not { } second)
         {
             return (s, null);
         }
@@ -1362,7 +1435,8 @@ internal static class Resolution
     // W 7.5 step 12 (M1-16c-2 Task 10; W 7.1 :662, W 7.6 :964-967, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
     // Cleave after the primary's landing, from the same anchor as Skewer (AnchorOf). It runs when the run goes on, the
     // user is present, the plan's verb is verb.cleave (on, not declined, melee only by its modes), the key is unspent and
-    // WeaponAttack.CleaveCandidate gives a unit U. The key is then spent (the roll is made), and the second attack
+    // WeaponAttack.CleaveCandidate gives a unit U (with the plan's item and verb, so Wide Cleave's wielder ring follows
+    // the anchor's, M1-16e-2 lead's call 11). The key is then spent (the roll is made), and the second attack
     // re-enters the pipeline at step 2: its plan with AttackRole.Cleave on the state now (the weapon's dice plus
     // min(0, Strength), no Exploit, Aim or Lunge), AttackDeclared with that role, the attack facts, its own d20, U's
     // attack-roll window (Parry first, M1-16d-1 Task 8; a fired reaction raises ReactionTaken and its setup is the one
@@ -1380,7 +1454,7 @@ internal static class Resolution
         if (s.Ended is not null || s.FindUnit(user) is null || plan.Verb is not { } verb
             || !string.Equals(verb.Id, TurnKeys.Cleave, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Cleave)
             || AnchorOf(s, target, events, mark) is not { } anchor
-            || WeaponAttack.CleaveCandidate(rules, s, user, use.Ability, target, anchor) is not { } second)
+            || WeaponAttack.CleaveCandidate(rules, s, user, use.Ability, target, anchor, plan.Source.Item, plan.Verb) is not { } second)
         {
             return (s, null);
         }
@@ -1418,15 +1492,16 @@ internal static class Resolution
             events.Add(new ReactionTaken(second, fired));
         }
 
-        return CleaveStruck(rules, after, user, second, cleave, setup, roll, events);
+        return CleaveStruck(
+            rules, after, user, second, cleave, setup, roll, string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal), events);
     }
 
     // A Cleave's outcome once its window has closed on `setup` (Cleaved, and DecideCleave after a suspension):
-    // AttackRolled on `second`, and on a hit the Cleave plan's parts through Harm, the crit the roll's. Returns the
-    // VerbFired (Applied or Missed) for step 15.
+    // AttackRolled on `second`, and on a hit the Cleave plan's parts through Harm, the crit the roll's; on a miss, Binding
+    // Parry (BindingParried, `parried` from the caller). Returns the VerbFired (Applied or Missed) for step 15.
     private static (GameState Next, VerbFired Fired) CleaveStruck(
         RulesContext rules, GameState s, UnitId user, UnitId second, AttackPlan cleave, ContestSetup setup, D20Roll roll,
-        ImmutableArray<GameEvent>.Builder events)
+        bool parried, ImmutableArray<GameEvent>.Builder events)
     {
         var result = Contests.ResolveAttack(setup, roll);
         events.Add(new AttackRolled(user, second, result));
@@ -1439,7 +1514,43 @@ internal static class Resolution
             s = next;
         }
 
+        // Lead's call 3: a Cleave has no Topple, so its miss gets Binding Parry only (W 7.5 6b: applied and missed).
+        if (!result.Hit)
+        {
+            s = BindingParried(rules, s, second, user, parried, events);
+        }
+
         return (s, new VerbFired(TurnKeys.Cleave, user, [second], result.Hit ? VerbResult.Applied : VerbResult.Missed));
+    }
+
+    // Binding Parry (W 18.4; W 7.5 step 6b; M1-16e-2 lead's calls 1, 3, 7, 8 and 9) at the enemy attack's step-6b point:
+    // the caller has a miss, and `parried` says a Parry was applied to it. Nothing when the run has ended or the parrier
+    // or the attacker is gone (checked before GuardHand, which throws for a unit not in the state: Graze can kill the
+    // parrier). The weapon is the one in the parrier's Parry hand now (GuardHand, read on this state, so "off when the
+    // verb is off"); WeaponAttack.ParryPushFor gives its squares, nothing at 0. Then a verb-sourced Push of the attacker
+    // from the parrier's square (no size limit: lead's call 9), skipped when the verb-moved drop left nothing (LandRest's
+    // skip, so no 0-square ForcedMoved), else ForcedMovement.Resolve: a UnitMoved per square, then ForcedMoved with the
+    // parrier as causer, and the attacker's verb-moved mark. No VerbFired for Parry.
+    private static GameState BindingParried(
+        RulesContext rules, GameState s, UnitId parrier, UnitId attacker, bool parried, ImmutableArray<GameEvent>.Builder events)
+    {
+        if (!parried || s.Ended is not null || s.FindUnit(parrier) is null || s.FindUnit(attacker) is null
+            || WeaponAttack.GuardHand(rules, s, parrier, VerbIds.Parry) is not { } hand)
+        {
+            return s;
+        }
+
+        int squares = WeaponAttack.ParryPushFor(rules, Weapons.Held(rules, s, parrier, hand), rules.FindVerb(VerbIds.Parry));
+        if (squares == 0
+            || ForcedPlanOf(rules, s, parrier, [new ForcedPart(ForcedKind.Push, squares, VerbSourced: true)], attacker) is not { } plan
+            || (plan.Contributing.IsEmpty && plan.VerbDropped))
+        {
+            return s;
+        }
+
+        var (moved, next) = ForcedMovement.Resolve(rules, s, plan);
+        events.AddRange(moved);
+        return next;
     }
 
     // Skewer's anchor (owner answer 4): the target's square if it still stands, else the square it died on (its UnitDied

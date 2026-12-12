@@ -253,6 +253,79 @@ public class PropertyRecordTests
         Refused("prop.quick_lunge", "\"lungeMinMoved\": 1", "\"lungeMinMoved\": 0", "lungeMinMoved");
     }
 
+    // M1-16e-2 lead's call 13: four verb-gated numbers, each on one signature record.
+    [Fact]
+    public void The_four_signature_numbers_load()
+    {
+        Assert.Equal(2, Property("prop.heavy_push").PushSquares);
+        Assert.Equal(2, Property("prop.floorer").ToppleMissBy);
+        Assert.Equal(1, Property("prop.long_skewer").SkewerAllySkips);
+        Assert.Equal(1, Property("prop.binding_parry").ParryPush);
+
+        string[] holders = ["prop.binding_parry", "prop.floorer", "prop.heavy_push", "prop.long_skewer"];
+        Assert.All(
+            ItemFixtures.Repository().All<PropertyDefinition>().Where(p => !holders.Contains(p.Id, StringComparer.Ordinal)),
+            p => Assert.Equal((null, null, null, null), (p.PushSquares, p.ToppleMissBy, p.SkewerAllySkips, p.ParryPush)));
+
+        // Each holder carries only its own number.
+        Assert.Equal((null, null, null), (Property("prop.heavy_push").ToppleMissBy, Property("prop.heavy_push").SkewerAllySkips, Property("prop.heavy_push").ParryPush));
+        Assert.Equal((null, null, null), (Property("prop.floorer").PushSquares, Property("prop.floorer").SkewerAllySkips, Property("prop.floorer").ParryPush));
+        Assert.Equal((null, null, null), (Property("prop.long_skewer").PushSquares, Property("prop.long_skewer").ToppleMissBy, Property("prop.long_skewer").ParryPush));
+        Assert.Equal((null, null, null), (Property("prop.binding_parry").PushSquares, Property("prop.binding_parry").ToppleMissBy, Property("prop.binding_parry").SkewerAllySkips));
+
+        Assert.Equal("prop.wide_cleave", PropertyRules.WideCleaveId);
+        Assert.Equal("prop.paired_throw", PropertyRules.PairedThrowId);
+        Assert.Equal("prop.short_grip", PropertyRules.ShortGripId);
+        Assert.Equal("prop.driving", PropertyRules.DrivingId);
+        Assert.All(
+            new[] { PropertyRules.WideCleaveId, PropertyRules.PairedThrowId, PropertyRules.ShortGripId, PropertyRules.DrivingId },
+            id => Assert.NotNull(Property(id)));
+    }
+
+    [Theory]
+    [InlineData("prop.floorer", "pushSquares")]
+    [InlineData("prop.heavy_push", "toppleMissBy")]
+    [InlineData("prop.floorer", "skewerAllySkips")]
+    [InlineData("prop.floorer", "parryPush")]
+    public void A_signature_number_off_its_verb_is_refused(string id, string key)
+    {
+        var ex = Throws(id, "\"effectKinds\": []", $"\"effectKinds\": [], \"{key}\": 1");
+
+        Assert.Equal(Member(At(id), key), ex.Field);
+        Assert.Contains("signature gives this number", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("prop.heavy_push", "pushSquares", 2, 0)]
+    [InlineData("prop.heavy_push", "pushSquares", 2, 4)]
+    [InlineData("prop.floorer", "toppleMissBy", 2, 0)]
+    [InlineData("prop.floorer", "toppleMissBy", 2, 4)]
+    [InlineData("prop.long_skewer", "skewerAllySkips", 1, 0)]
+    [InlineData("prop.long_skewer", "skewerAllySkips", 1, 4)]
+    [InlineData("prop.binding_parry", "parryPush", 1, 0)]
+    [InlineData("prop.binding_parry", "parryPush", 1, 4)]
+    public void A_signature_number_out_of_bounds_is_refused(string id, string key, int record, int value)
+    {
+        var ex = Throws(id, $"\"{key}\": {record}", $"\"{key}\": {value}");
+
+        Assert.Equal(Member(At(id), key), ex.Field);
+        Assert.Contains("from 1 to 3", ex.Message, StringComparison.Ordinal);
+    }
+
+    // The bound is inclusive: 3 loads on each key.
+    [Theory]
+    [InlineData("prop.heavy_push", "pushSquares", 2)]
+    [InlineData("prop.floorer", "toppleMissBy", 2)]
+    [InlineData("prop.long_skewer", "skewerAllySkips", 1)]
+    [InlineData("prop.binding_parry", "parryPush", 1)]
+    public void A_signature_number_of_3_loads(string id, string key, int record)
+    {
+        var set = Edited(id, $"\"{key}\": {record}", $"\"{key}\": 3");
+        var p = set.Find<PropertyDefinition>(id)!;
+
+        Assert.Equal(3, p.PushSquares ?? p.ToppleMissBy ?? p.SkewerAllySkips ?? p.ParryPush);
+    }
+
     [Theory]
     [InlineData("prop.long_haft", "\"cap\": 2", "\"cap\": 0", "reachUp.cap")]
     [InlineData("prop.long_haft", "\"capMinReach2\": 3", "\"capMinReach2\": 0", "reachUp.capMinReach2")]
@@ -321,6 +394,10 @@ public class PropertyRecordTests
             d with { TypeChange = new TypeChange(TypeChangeMode.Whole, [DamageType.Fire]) },
             d with { AimMaxMoved = 1 },
             d with { LungeMinMoved = 1 },
+            d with { PushSquares = 1 },
+            d with { ToppleMissBy = 1 },
+            d with { SkewerAllySkips = 1 },
+            d with { ParryPush = 1 },
             d with { Bands = null },
             d with { Bands = d.Bands! with { B1 = new PropertyBand(5, 3) } },
             d with { Bands = d.Bands! with { B2 = new PropertyBand(6, null) } },
@@ -329,6 +406,9 @@ public class PropertyRecordTests
 
         byte[] bytes = CanonicalWriter.Serialize(d);
         Assert.All(changed, c => Assert.NotEqual(bytes, CanonicalWriter.Serialize(c)));
+
+        // A present OptionalInt32 adds 4 bytes over an absent one.
+        Assert.Equal(bytes.Length + 4, CanonicalWriter.Serialize(d with { PushSquares = 1 }).Length);
 
         var typed = Property("prop.edge_fire");
         Assert.NotEqual(

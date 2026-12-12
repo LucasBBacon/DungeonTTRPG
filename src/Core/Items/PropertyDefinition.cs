@@ -172,12 +172,16 @@ public sealed record PropertyDefinition(
     TypeChange? TypeChange,
     int? AimMaxMoved,
     int? LungeMinMoved,
-    PropertyBands? Bands) : ContentRecord(File, Id)
+    PropertyBands? Bands,
+    int? PushSquares = null,
+    int? ToppleMissBy = null,
+    int? SkewerAllySkips = null,
+    int? ParryPush = null) : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(14);
+        w.BeginRecord(18);
         w.String(0, Id);
         w.Enum(1, Table);
         w.OptionalString(2, Verb);
@@ -192,6 +196,10 @@ public sealed record PropertyDefinition(
         w.OptionalInt32(11, AimMaxMoved);
         w.OptionalInt32(12, LungeMinMoved);
         w.OptionalRecord(13, Bands);
+        w.OptionalInt32(14, PushSquares);
+        w.OptionalInt32(15, ToppleMissBy);
+        w.OptionalInt32(16, SkewerAllySkips);
+        w.OptionalInt32(17, ParryPush);
         w.EndRecord();
     }
 }
@@ -200,14 +208,17 @@ public sealed record PropertyDefinition(
 /// The property records, <c>items/properties.json</c>: <c>{"properties": [...]}</c>, one <see cref="PropertyDefinition"/>
 /// per record, ids starting <c>prop.</c>: <c>{id, table, verb?, value, wave, test, effectKinds, eligible? {familyTags?,
 /// melee?, notVerb?}, reachUp? {cap, capMinReach2}, rangeUp? {cap}, typeChange? {mode, damageTypes}, aimMaxMoved?,
-/// lungeMinMoved?, bands? {b1, b2, b3}}</c>, each band <c>{range?, thrown?}</c>. Refused at
+/// lungeMinMoved?, bands? {b1, b2, b3}, pushSquares?, toppleMissBy?, skewerAllySkips?, parryPush?}</c>, each band <c>{range?, thrown?}</c>. Refused at
 /// <c>$.properties[i].&lt;key&gt;</c>, in this order: an id without the <c>prop.</c> prefix; <c>table</c> missing, or
 /// <c>verb</c> present other than exactly for <c>table: verb</c>; <c>value</c> missing or other than 1 (minor, verb) or
 /// 2 (major); <c>wave</c> missing or unknown; <c>test</c> missing, empty or repeated; <c>effectKinds</c> missing, unknown
 /// or repeated; each of <c>reachUp</c>, <c>rangeUp</c> and <c>typeChange</c> present without its effect kind (at the
 /// descriptor) or its kind without the descriptor (at <c>effectKinds</c>); a cap below 1; <c>typeChange.damageTypes</c>
 /// empty or repeated; <c>aimMaxMoved</c> other than on <c>verb: verb.aim</c>, <c>lungeMinMoved</c> other than on
-/// <c>verb: verb.lunge</c>, either below 1; <c>typeChange</c> without the <c>type</c> test tag; <c>bands</c> present
+/// <c>verb: verb.lunge</c>, either below 1; <c>pushSquares</c> other than on <c>verb: verb.push</c>,
+/// <c>toppleMissBy</c> other than on <c>verb: verb.topple</c>, <c>skewerAllySkips</c> other than on
+/// <c>verb: verb.skewer</c>, <c>parryPush</c> other than on <c>verb: verb.parry</c>, any of the four outside 1 to 3
+/// (M1-16e-2 lead's call 13); <c>typeChange</c> without the <c>type</c> test tag; <c>bands</c> present
 /// other than exactly with <c>rangeUp</c>, missing a band, a band key below 1, or bands with different keys; unknown
 /// keys (strict JSON, so a to-hit, damage or AC bonus, <c>obvious</c> and <c>tags</c> are refused). <see cref="Resolve"/>
 /// refuses a <c>verb</c> or <c>eligible.notVerb</c> naming no verb record, and a record without its <c>&lt;id&gt;.name</c>
@@ -322,8 +333,12 @@ public sealed class PropertiesKind : ContentKind
         NeedKind(file, at, effectKinds, EffectKind.TypeChange, "typeChange", p.TypeChange is not null);
         var typeChange = p.TypeChange is null ? null : ReadTypeChange(file, Member(at, "typeChange"), p.TypeChange);
 
-        int? aimMaxMoved = VerbNumber(file, Member(at, "aimMaxMoved"), p.AimMaxMoved, verb, VerbIds.Aim);
-        int? lungeMinMoved = VerbNumber(file, Member(at, "lungeMinMoved"), p.LungeMinMoved, verb, VerbIds.Lunge);
+        int? aimMaxMoved = VerbNumber(file, Member(at, "aimMaxMoved"), p.AimMaxMoved, verb, VerbIds.Aim, int.MaxValue);
+        int? lungeMinMoved = VerbNumber(file, Member(at, "lungeMinMoved"), p.LungeMinMoved, verb, VerbIds.Lunge, int.MaxValue);
+        int? pushSquares = VerbNumber(file, Member(at, "pushSquares"), p.PushSquares, verb, VerbIds.Push, SignatureMax);
+        int? toppleMissBy = VerbNumber(file, Member(at, "toppleMissBy"), p.ToppleMissBy, verb, VerbIds.Topple, SignatureMax);
+        int? skewerAllySkips = VerbNumber(file, Member(at, "skewerAllySkips"), p.SkewerAllySkips, verb, TurnKeys.Skewer, SignatureMax);
+        int? parryPush = VerbNumber(file, Member(at, "parryPush"), p.ParryPush, verb, VerbIds.Parry, SignatureMax);
 
         if (typeChange is not null && !test.Contains(PropertyTest.Type))
         {
@@ -347,7 +362,11 @@ public sealed class PropertiesKind : ContentKind
             typeChange,
             aimMaxMoved,
             lungeMinMoved,
-            bands);
+            bands,
+            pushSquares,
+            toppleMissBy,
+            skewerAllySkips,
+            parryPush);
     }
 
     // A descriptor without its kind fails at the descriptor; a kind without its descriptor at effectKinds.
@@ -372,8 +391,14 @@ public sealed class PropertiesKind : ContentKind
         return v >= 1 ? v : throw new ContentLoadException(file.Name, field, $"{v} is below 1.");
     }
 
-    // aimMaxMoved only on verb.aim and lungeMinMoved only on verb.lunge, each at least 1.
-    private static int? VerbNumber(ContentFile file, string field, int? value, string? verb, string needed)
+    // The bound of the four 16e-2 signature numbers (lead's call 13; Critic S8: an unbounded toppleMissBy would topple
+    // on nearly every miss).
+    private const int SignatureMax = 3;
+
+    // Each number only on its verb's signature (aimMaxMoved on verb.aim, lungeMinMoved on verb.lunge, pushSquares on
+    // verb.push, toppleMissBy on verb.topple, skewerAllySkips on verb.skewer, parryPush on verb.parry). With max
+    // int.MaxValue the number is at least 1; otherwise it is 1 to max.
+    private static int? VerbNumber(ContentFile file, string field, int? value, string? verb, string needed, int max)
     {
         if (value is null)
         {
@@ -385,7 +410,13 @@ public sealed class PropertiesKind : ContentKind
             throw new ContentLoadException(file.Name, field, $"only a {needed} signature gives this number.");
         }
 
-        return AtLeast1(file, field, value);
+        if (max == int.MaxValue)
+        {
+            return AtLeast1(file, field, value);
+        }
+
+        int v = value.Value;
+        return v >= 1 && v <= max ? v : throw new ContentLoadException(file.Name, field, $"{v} is not a number from 1 to {max}.");
     }
 
     // At least one tag, none repeated.
@@ -528,6 +559,10 @@ public sealed class PropertiesKind : ContentKind
         [JsonPropertyName("aimMaxMoved")] public int? AimMaxMoved { get; set; }
         [JsonPropertyName("lungeMinMoved")] public int? LungeMinMoved { get; set; }
         [JsonPropertyName("bands")] public BandsDto? Bands { get; set; }
+        [JsonPropertyName("pushSquares")] public int? PushSquares { get; set; }
+        [JsonPropertyName("toppleMissBy")] public int? ToppleMissBy { get; set; }
+        [JsonPropertyName("skewerAllySkips")] public int? SkewerAllySkips { get; set; }
+        [JsonPropertyName("parryPush")] public int? ParryPush { get; set; }
     }
 
     private sealed class EligibleDto
