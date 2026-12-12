@@ -100,7 +100,8 @@ public class WeaponContentTests
     [InlineData("sling", "Sling", false)]
     public void Every_M1_family_has_one_mundane_item(string f, string name, bool twoHanded)
     {
-        var items = Content.All<ItemDefinition>().Where(i => i.Family == "family." + f).ToArray();
+        // M1-16e-1 Task 6: the notables. A notable shares its base's family; the mundane item is the one with no base.
+        var items = Content.All<ItemDefinition>().Where(i => i.Family == "family." + f && i.Base is null).ToArray();
 
         var item = Assert.Single(items);
         Assert.Equal("item.weapon." + f, item.Id);
@@ -195,7 +196,9 @@ public class WeaponContentTests
         Assert.Equal(37, expected.Length);
         Assert.Equal(expected.Select(f => "family." + f).OrderBy(x => x, StringComparer.Ordinal), actual.OrderBy(x => x, StringComparer.Ordinal));
         Assert.Equal(15, Content.All<FamilyDefinition>().Count(f => f.Wave == Wave.M1));
-        Assert.Equal(15, Content.All<ItemDefinition>().Count(i => i.Category == ItemCategory.Weapon));
+        // M1-16e-1 Task 6: the notables. The 15 mundane items have no base; the 12 notables have one.
+        Assert.Equal(15, Content.All<ItemDefinition>().Count(i => i.Category == ItemCategory.Weapon && i.Base is null));
+        Assert.Equal(12, Content.All<ItemDefinition>().Count(i => i.Base is not null));
     }
 
     [Theory]

@@ -197,7 +197,11 @@ public class ItemPropertiesTests
     [Fact]
     public void A_non_mundane_weapon_without_a_base_is_refused()
     {
-        Refused(Pike, ".rarity", On(Items, Pike, "\"rarity\": \"mundane\"", "\"rarity\": \"common\""));
+        // M1-16e-1 Task 6: the notables. A common pike is also no base for Doorwarden's Pike, which sorts first and is
+        // refused at its base; the flail has no notable.
+        const string Flail = "item.weapon.flail";
+        Assert.DoesNotContain(Catalogue.Content.All<ItemDefinition>(), i => i.Base == Flail);
+        Refused(Flail, ".rarity", On(Items, Flail, "\"rarity\": \"mundane\"", "\"rarity\": \"common\""));
     }
 
     [Fact]

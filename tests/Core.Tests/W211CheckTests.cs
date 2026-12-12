@@ -62,8 +62,12 @@ public class W211CheckTests
     [Fact]
     public void Rule_1_an_item_with_another_verb_than_its_family_fails()
     {
-        var set = ItemFixtures.RepositoryWith(On(Items, "item.weapon.mace", "\"verb.topple\"", "\"verb.push\""));
-        Fails(new OneVerbCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.mace")}].weapon.verb");
+        // M1-16e-1 Task 6: a notable takes this base's block, and the edit would make its property ineligible. The row
+        // moves from the mace (Bonebreaker's Floorer needs Topple) to the pike: Doorwarden takes the edited block and
+        // still loads (Long Haft and Quickdraw are tied to no verb), and the check reports the base alone, once.
+        var set = ItemFixtures.RepositoryWith(On(Items, "item.weapon.pike", "\"verb.receive\"", "\"verb.push\""));
+        Assert.Equal("verb.push", set.Find<ItemDefinition>("item.weapon.doorwardens_pike")!.Weapon!.Verb);
+        Fails(new OneVerbCheck(), set, Items, $"$.items[{IndexIn(set, Items, "item.weapon.pike")}].weapon.verb");
     }
 
     [Fact]
@@ -78,11 +82,13 @@ public class W211CheckTests
     [Fact]
     public void Rule_2_a_family_earlier_than_its_verb_fails()
     {
+        // M1-16e-1 Task 6: a notable takes this base's block, and the edit would make its property ineligible. The row
+        // moves from the mace (Bonebreaker's Floorer needs Topple) to the flail, which has no notable.
         var set = ItemFixtures.RepositoryWith(
             [.. TestVerb("M2"),
-            On(Families, "family.mace", "\"verb.topple\"", "\"verb.test\""),
-            On(Items, "item.weapon.mace", "\"verb.topple\"", "\"verb.test\"")]);
-        Fails(new VerbWaveCheck(), set, Families, $"$.families[{Index(Families, "family.mace")}].verb");
+            On(Families, "family.flail", "\"verb.pry\"", "\"verb.test\""),
+            On(Items, "item.weapon.flail", "\"verb.pry\"", "\"verb.test\"")]);
+        Fails(new VerbWaveCheck(), set, Families, $"$.families[{Index(Families, "family.flail")}].verb");
     }
 
     [Fact]
@@ -211,6 +217,33 @@ public class W211CheckTests
     }
 
     [Fact]
+    public void Rule_3_a_base_failure_is_not_repeated_by_Long_Haft()
+    {
+        // The pike line at reach 4 fails once, at the base's reach. Doorwarden and the fixture haft take the block; Long
+        // Haft raises nothing from 4 (max(4, min(5, 3))), so the property half's "raised" guard keeps them silent, and
+        // the base half reads base items only (lead's call 15).
+        var set = ItemFixtures.RepositoryWith(
+        [
+            On(Items, "item.weapon.pike", "\"reach\": 2", "\"reach\": 4"),
+            .. PropertyFixtures.Notable("item.weapon.test_haft", "item.weapon.pike", "uncommon", "prop.long_haft", "prop.quickdraw"),
+        ]);
+        Assert.Equal((2, 4), ReachOf(set, "item.weapon.test_haft"));
+        Assert.Equal((2, 4), ReachOf(set, "item.weapon.doorwardens_pike"));
+        Fails(new ReachCheck(), set, Items, $"$.items[{IndexIn(set, Items, "item.weapon.pike")}].weapon.reach");
+    }
+
+    [Fact]
+    public void Base_weapon_items_leave_out_the_notables()
+    {
+        var bases = WeaponRecordCheck.BaseWeaponItems(Catalogue.Content);
+        Assert.Equal(15, bases.Length);
+        Assert.All(bases, b => Assert.Null(b.Item.Base));
+        Assert.Contains(bases, b => b.Item.Id == "item.weapon.pike");
+        Assert.DoesNotContain(bases, b => b.Item.Id == "item.weapon.doorwardens_pike");
+        Assert.Contains(Catalogue.Content.All<ItemDefinition>(), i => i.Id == "item.weapon.doorwardens_pike");
+    }
+
+    [Fact]
     public void Properties_reach_raises_once_per_record()
     {
         var longHaft = Catalogue.Content.Find<PropertyDefinition>("prop.long_haft")!.ReachUp!;
@@ -252,8 +285,10 @@ public class W211CheckTests
     [Fact]
     public void Rule_5_thrown_without_the_thrown_tag_fails()
     {
-        var set = ItemFixtures.RepositoryWith(On(Families, "family.dagger", "\"tags\": [\"blade\", \"thrown\"]", "\"tags\": [\"blade\"]"));
-        Fails(new LauncherRangeCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.dagger")}].weapon.thrown");
+        // M1-16e-1 Task 6: a notable takes this base's block, and the edit would make its property ineligible. The row
+        // moves from the dagger (Magpie's Far-flight needs launcher or thrown) to the handaxe, which has no notable.
+        var set = ItemFixtures.RepositoryWith(On(Families, "family.handaxe", "\"tags\": [\"axe\", \"thrown\"]", "\"tags\": [\"axe\"]"));
+        Fails(new LauncherRangeCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.handaxe")}].weapon.thrown");
     }
 
     [Fact]

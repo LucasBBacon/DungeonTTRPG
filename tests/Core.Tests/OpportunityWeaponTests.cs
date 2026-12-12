@@ -559,7 +559,13 @@ public class OpportunityWeaponTests
         {
             const string Lunge = "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.lunge\"";
             Assert.Contains(Lunge, t, StringComparison.Ordinal);
-            return t.Replace(Lunge, "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.aim\"", StringComparison.Ordinal);
+
+            // M1-16e-1 Task 6: a notable takes this base's block, and the edit would make its property ineligible:
+            // Courtier's Rapier holds Quick Lunge, Lunge's signature, so it trades it for Converted (piercing).
+            const string QuickLunge = "\"prop.quick_lunge\"";
+            Assert.Contains(QuickLunge, t, StringComparison.Ordinal);
+            return t.Replace(Lunge, "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.aim\"", StringComparison.Ordinal)
+                .Replace(QuickLunge, "\"prop.converted_piercing\"", StringComparison.Ordinal);
         })),
         pools: AbilityFixtures.PoolTable,
         abilities: [AbilityFixtures.Opportunity()],

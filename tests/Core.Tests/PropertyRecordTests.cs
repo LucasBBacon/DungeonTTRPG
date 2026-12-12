@@ -176,8 +176,13 @@ public class PropertyRecordTests
     }
 
     [Fact]
-    public void A_verb_naming_no_verb_record_is_refused() =>
-        Refused("prop.floorer", "\"verb\": \"verb.topple\"", "\"verb\": \"verb.none\"", "verb");
+    public void A_verb_naming_no_verb_record_is_refused()
+    {
+        // M1-16e-1 Task 6: the notables. Bonebreaker Mace holds Floorer, so a Floorer naming no verb makes it ineligible
+        // and the items file is refused first; Driving is on no notable.
+        Assert.DoesNotContain(Catalogue.Content.All<ItemDefinition>(), i => i.Properties.Contains("prop.driving", StringComparer.Ordinal));
+        Refused("prop.driving", "\"verb\": \"verb.push\"", "\"verb\": \"verb.none\"", "verb");
+    }
 
     [Fact]
     public void A_major_property_is_worth_2()

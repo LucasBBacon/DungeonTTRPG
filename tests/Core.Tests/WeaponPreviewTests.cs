@@ -80,15 +80,25 @@ public class WeaponPreviewTests
     /// <summary>The profile item group: <see cref="WeaponFixtures.MonsterShot"/> with a light crossbow (Task 18).</summary>
     private const string ProfileShot = "profile.light_crossbow";
 
-    /// <summary>The 15 shipped <c>item.weapon.*</c> records, ordinal.</summary>
-    private static readonly string[] Shipped =
+    /// <summary>The 15 shipped mundane <c>item.weapon.*</c> records, ordinal.</summary>
+    private static readonly string[] Mundane =
     [
         "item.weapon.dagger", "item.weapon.flail", "item.weapon.greataxe", "item.weapon.greatclub", "item.weapon.greatsword",
         "item.weapon.handaxe", "item.weapon.light_crossbow", "item.weapon.longbow", "item.weapon.longsword", "item.weapon.mace",
         "item.weapon.pike", "item.weapon.rapier", "item.weapon.sling", "item.weapon.spear", "item.weapon.warhammer",
     ];
 
-    private static readonly string[] Items = [.. Shipped, None, ProfileShot, NaturalBite.Id];
+    /// <summary>The 12 shipped notables (M1-16e-1 Task 6), ordinal.</summary>
+    private static readonly string[] Notables =
+    [
+        "item.weapon.bonebreaker_mace", "item.weapon.corridor_crossbow", "item.weapon.courtiers_rapier",
+        "item.weapon.doorwardens_pike", "item.weapon.foragers_spear", "item.weapon.fowlers_longbow", "item.weapon.gatebreaker",
+        "item.weapon.magpies_knife", "item.weapon.skullsplitter", "item.weapon.thudding_greatclub", "item.weapon.vowkeeper",
+        "item.weapon.wolfcleaver",
+    ];
+
+    // The notables come after the existing entries, so every existing case keeps its seed (fixedSeed reads the index).
+    private static readonly string[] Items = [.. Mundane, None, ProfileShot, NaturalBite.Id, .. Notables];
 
     private static readonly int[] Levels = [0, 1, 4, 5, 8, 9, 12];
 
@@ -386,7 +396,10 @@ public class WeaponPreviewTests
     {
         var weapons = ItemFixtures.Repository().All<ItemDefinition>().Select(i => i.Id)
             .Where(id => id.StartsWith("item.weapon.", StringComparison.Ordinal)).Order(StringComparer.Ordinal);
-        Assert.Equal(Shipped, weapons.ToArray());
+        string[] shipped = [.. Mundane, .. Notables];
+        Assert.Equal(shipped.Order(StringComparer.Ordinal), weapons.ToArray());
+        Assert.Equal(15, Mundane.Length);
+        Assert.Equal(12, Notables.Length);
     }
 
     [Theory]

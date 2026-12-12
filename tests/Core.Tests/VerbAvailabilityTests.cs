@@ -175,12 +175,19 @@ public class VerbAvailabilityTests
         return (rules, InFight(s, A, B), Attack, mode);
     }
 
-    // The rapier's verb is Aim instead of Lunge: a melee weapon with verb.aim, which no M1 record is.
+    // The rapier's verb is Aim instead of Lunge: a melee weapon with verb.aim, which no M1 record is. M1-16e-1 Task 6: a
+    // notable takes this base's block, and the edit would make its property ineligible: Courtier's Rapier holds Quick
+    // Lunge, Lunge's signature, so it trades it for Converted (piercing).
     private static readonly RulesContext AimRapier = RulesContext.Create(
-        ItemFixtures.RepositoryWith(("items/items.json", t => t.Replace(
-            "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.lunge\"",
-            "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.aim\"",
-            StringComparison.Ordinal))),
+        ItemFixtures.RepositoryWith(("items/items.json", t =>
+        {
+            const string Lunge = "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.lunge\"";
+            const string QuickLunge = "\"prop.quick_lunge\"";
+            Assert.Contains(Lunge, t, StringComparison.Ordinal);
+            Assert.Contains(QuickLunge, t, StringComparison.Ordinal);
+            return t.Replace(Lunge, "\"finesse\": true, \"reach\": 1, \"verb\": \"verb.aim\"", StringComparison.Ordinal)
+                .Replace(QuickLunge, "\"prop.converted_piercing\"", StringComparison.Ordinal);
+        })),
         pools: AbilityFixtures.PoolTable,
         items: [.. ItemFixtures.All, Wand]);
 
