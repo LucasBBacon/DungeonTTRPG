@@ -130,7 +130,9 @@ public class ReceiveRingTests
     [Fact]
     public void The_Long_Haft_ring_is_where_an_entering_hostile_is_received()
     {
-        // M1-16e-1 Task 7: the same property for Doorwarden's Pike, whose ring reaches distance 3.
+        // M1-16e-1 Task 7: the same property for Doorwarden's Pike, whose ring reaches distance 3. Pin: passes at HEAD (the
+        // ring and the Receivers read one reach, so they agree either way); the positive control is
+        // A_Long_Haft_pike_rings_distance_1_to_3.
         Assert.Equal(0, Property(OpenMap(), DoorwardensPike));
         Assert.True(Property(Walled(new GridPos(5, 4)), DoorwardensPike) >= 1);
     }
