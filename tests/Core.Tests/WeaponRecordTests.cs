@@ -130,6 +130,32 @@ public class WeaponRecordTests
         Assert.NotEqual(CanonicalWriter.Serialize(item), CanonicalWriter.Serialize(item with { Weapon = null }));
     }
 
+    [Fact]
+    public void Properties_and_base_change_the_canonical_bytes()
+    {
+        // M1-16e-1 Task 3: fields 10 (properties) and 11 (base) of the item record.
+        var item = Load(Longsword(LongswordWeapon)).Find<ItemDefinition>(ItemId)!;
+        byte[] bytes = CanonicalWriter.Serialize(item);
+
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(item with { Properties = ["prop.quickdraw"] }));
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(item with { Base = "item.weapon.longsword" }));
+        Assert.NotEqual(
+            CanonicalWriter.Serialize(item with { Properties = ["prop.quickdraw", "prop.forestroke"] }),
+            CanonicalWriter.Serialize(item with { Properties = ["prop.forestroke", "prop.quickdraw"] }));
+    }
+
+    [Fact]
+    public void A_positional_fixture_item_has_no_properties()
+    {
+        // The record normalises a default array once, so no reader checks IsDefault.
+        var item = ItemFixtures.Weapon("item.test.plain", EquipSlot.MainHand, 1, ItemFixtures.All[0].Weapon!);
+
+        Assert.False(item.Properties.IsDefault);
+        Assert.True(item.Properties.IsEmpty);
+        Assert.Null(item.Base);
+        Assert.NotEmpty(CanonicalWriter.Serialize(item));
+    }
+
     // --- The load refusals ---
 
     [Theory]

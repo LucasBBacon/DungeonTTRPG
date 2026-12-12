@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Text.Json.Serialization;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
@@ -252,7 +253,7 @@ public sealed class FamiliesKind : ContentKind
 
 /// <summary>
 /// The item records, <c>items/items.json</c>: <c>{id, family, category, kind?, tags?, rarity, size, equip: {slot},
-/// beltable, weapon?}</c> with content ids that start <c>item.</c>. Strict JSON, so every later field (<c>channels</c>,
+/// beltable, weapon?, base?, properties? {fixed}}</c> with content ids that start <c>item.</c>. Strict JSON, so every later field (<c>channels</c>,
 /// <c>value</c>, <c>use</c>, <c>focus{}</c> ...) is refused until its step adds it, and so is any key of <c>weapon{}</c>
 /// outside W 20.1 (<c>strengthClass</c>, <c>training</c>, <c>ability</c>: W 21.1 rules 5 and 8).
 /// <c>weapon{dice, versatileDice?, damageType, altDamageType?, riderFlag?, hands, light?, finesse?, reach?, minReach?,
@@ -267,6 +268,17 @@ public sealed class FamiliesKind : ContentKind
 /// <see cref="InventoryTuning.Default"/>); that its family exists with the same category, is not a focus family (focus
 /// items are M2) and is not a stub of a wave later than <see cref="Waves.Build"/>; that <c>weapon.verb</c> names a verb;
 /// and that it has the name string <c>&lt;id&gt;.name</c>.
+/// Notables and fixed properties (M1-16e-1 lead's calls 1, 12, 13, 14 and 16). <see cref="Read"/> makes a second pass
+/// after every row is read, refusing at <c>$.items[i].&lt;key&gt;</c>: <c>base</c> or <c>properties</c> on a non-weapon
+/// (they arrive with M1-17 and M1-33); a weapon with <c>base</c> that writes <c>weapon</c> (a notable takes its base's
+/// block); on a weapon, <c>base</c> present other than exactly when the rarity is not mundane (at <c>base</c>, or at
+/// <c>rarity</c> when missing); a <c>base</c> that is not a mundane, base-less weapon row of this file in the same family.
+/// The notable's <see cref="ItemDefinition.Weapon"/> is then its base's. <see cref="Resolve"/> refuses, for each weapon
+/// item, in this order: more than 3 properties (at <c>properties.fixed</c>); an id naming no property, or repeated; an id
+/// in <see cref="PropertyRules.NotInM1"/> (owner answer 18); a property of a wave later than the family's; an ineligible
+/// property (its signature verb, <c>eligible.familyTags</c>, <c>melee</c> or <c>notVerb</c>; all at
+/// <c>properties.fixed[k]</c>); and values that do not sum to <see cref="PropertyRules.Budget"/> (at <c>properties</c>).
+/// Quickdraw beside a <c>type</c> property loads: W 21.1 rule 11 is a static check (lead's call 8).
 /// </summary>
 public sealed class ItemsKind : ContentKind
 {
@@ -274,6 +286,9 @@ public sealed class ItemsKind : ContentKind
     public const string File = "items/items.json";
 
     private const string Strings = "strings/en.json";
+
+    // The most fixed properties an item holds.
+    private const int MaxProperties = 3;
 
     /// <inheritdoc />
     public override string FileName => File;
@@ -304,10 +319,14 @@ public sealed class ItemsKind : ContentKind
             var slot = ParseLowerEnum<EquipSlot>(file, Member(Member(at, "equip"), "slot"), equip.Slot);
             bool beltable = Need(file, Member(at, "beltable"), r.Beltable);
             var weapon = r.Weapon is null ? null : Weapon(file, Member(at, "weapon"), r.Weapon);
-            result.Add(new ItemDefinition(file.Name, id, family, category, kind, tags, rarity, size, slot, beltable, weapon));
+            var properties = r.PropertiesBlock is null
+                ? ImmutableArray<string>.Empty
+                : FixedProperties(file, Member(at, "properties"), r.PropertiesBlock);
+            string? @base = r.Base is null ? null : PrefixedId(file, Member(at, "base"), r.Base, "item.");
+            result.Add(new ItemDefinition(file.Name, id, family, category, kind, tags, rarity, size, slot, beltable, weapon, properties, @base));
         }
 
-        return result.MoveToImmutable();
+        return Notables(file, result.MoveToImmutable(), rows);
     }
 
     /// <inheritdoc />
@@ -350,6 +369,11 @@ public sealed class ItemsKind : ContentKind
                     FileName, Member(Member(at, "weapon"), "verb"), $"\"{weapon.Verb}\" names no verb.");
             }
 
+            if (item.Weapon is { } held)
+            {
+                CheckProperties(set, at, item, family, held);
+            }
+
             string key = item.Id + ".name";
             var name = set.Find<StringEntry>(key);
             if (name is null || name.Field != StringField.Name)
@@ -357,6 +381,204 @@ public sealed class ItemsKind : ContentKind
                 throw new ContentLoadException(FileName, Member(at, "id"), $"item \"{item.Id}\" has no name string \"{key}\" in {Strings}.");
             }
         }
+    }
+
+    // The second pass over the file (M1-16e-1 lead's call 14), after every row is read: base and properties only on a
+    // weapon; a notable writes no weapon block; on a weapon, base present exactly when the rarity is not mundane; the base
+    // is a mundane, base-less weapon of this file in the same family; and the notable takes its base's weapon block.
+    private static ImmutableArray<ContentRecord> Notables(ContentFile file, ImmutableArray<ContentRecord> records, ItemDto?[] rows)
+    {
+        var result = records.ToBuilder();
+        for (int i = 0; i < records.Length; i++)
+        {
+            string at = Item("$.items", i);
+            var item = (ItemDefinition)records[i];
+            var row = rows[i]!;
+            if (item.Category != ItemCategory.Weapon)
+            {
+                string? key = row.Base is not null ? "base" : row.PropertiesBlock is not null ? "properties" : null;
+                if (key is not null)
+                {
+                    throw new ContentLoadException(
+                        file.Name,
+                        Member(at, key),
+                        "properties on a non-weapon item arrive with the shield and armour records (M1-17) and the armour notables (M1-33).");
+                }
+
+                continue;
+            }
+
+            if (item.Base is not null && row.Weapon is not null)
+            {
+                throw new ContentLoadException(
+                    file.Name, Member(at, "weapon"), "a notable takes its base's weapon block; it writes no weapon key (lead's call 14).");
+            }
+
+            bool mundane = item.Rarity == Rarity.Mundane;
+            if (item.Base is null)
+            {
+                if (!mundane)
+                {
+                    throw new ContentLoadException(
+                        file.Name, Member(at, "rarity"), $"a {Lower(item.Rarity)} weapon is a notable, so it names its base.");
+                }
+
+                continue;
+            }
+
+            if (mundane)
+            {
+                throw new ContentLoadException(file.Name, Member(at, "base"), "a mundane weapon has no base; only a notable names one.");
+            }
+
+            var baseItem = Base(file, Member(at, "base"), records, item);
+            result[i] = item with { Weapon = baseItem.Weapon };
+        }
+
+        return result.MoveToImmutable();
+    }
+
+    // The base a notable names: a row of this file that is a mundane weapon of the notable's family with no base itself.
+    private static ItemDefinition Base(ContentFile file, string field, ImmutableArray<ContentRecord> records, ItemDefinition notable)
+    {
+        for (int j = 0; j < records.Length; j++)
+        {
+            var candidate = (ItemDefinition)records[j];
+            if (!string.Equals(candidate.Id, notable.Base, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string? problem =
+                candidate.Category != ItemCategory.Weapon ? $"is a {Lower(candidate.Category)}, not a weapon"
+                : !string.Equals(candidate.Family, notable.Family, StringComparison.Ordinal) ? $"is of the family \"{candidate.Family}\", not \"{notable.Family}\""
+                : candidate.Rarity != Rarity.Mundane ? $"is {Lower(candidate.Rarity)}, not mundane"
+                : candidate.Base is not null ? "is itself a notable"
+                : null;
+            return problem is null
+                ? candidate
+                : throw new ContentLoadException(file.Name, field, $"the base \"{candidate.Id}\" {problem}; a base is a mundane weapon of the same family.");
+        }
+
+        throw new ContentLoadException(file.Name, field, $"\"{notable.Base}\" names no item in {File}.");
+    }
+
+    // properties {fixed: [ids]} (lead's call 1): each entry a content id. Count, names and the rest are Resolve's.
+    private static ImmutableArray<string> FixedProperties(ContentFile file, string field, PropertiesDto dto)
+    {
+        string fixedField = Member(field, "fixed");
+        var items = Need(file, fixedField, dto.Fixed);
+        var ids = ImmutableArray.CreateBuilder<string>(items.Length);
+        for (int k = 0; k < items.Length; k++)
+        {
+            ids.Add(Id(file, Item(fixedField, k), items[k]).Value);
+        }
+
+        return ids.MoveToImmutable();
+    }
+
+    // The Resolve refusals for a weapon item's properties (M1-16e-1 lead's calls 12, 13 and 16), in this order: at most
+    // three; each names a property and none repeats; none is carried out of M1; none is of a wave later than the family's;
+    // each is eligible; and the values sum to the rarity's budget.
+    private void CheckProperties(ContentSet set, string at, ItemDefinition item, FamilyDefinition family, WeaponDefinition weapon)
+    {
+        string field = Member(at, "properties");
+        string fixedField = Member(field, "fixed");
+        var ids = item.Properties;
+        if (ids.Length > MaxProperties)
+        {
+            throw new ContentLoadException(
+                FileName, fixedField, $"an item holds at most {MaxProperties} properties; this one lists {ids.Length}.");
+        }
+
+        var records = ImmutableArray.CreateBuilder<PropertyDefinition>(ids.Length);
+        for (int k = 0; k < ids.Length; k++)
+        {
+            records.Add(set.Find<PropertyDefinition>(ids[k])
+                ?? throw new ContentLoadException(FileName, Item(fixedField, k), $"\"{ids[k]}\" names no property."));
+            for (int j = 0; j < k; j++)
+            {
+                if (string.Equals(ids[j], ids[k], StringComparison.Ordinal))
+                {
+                    throw new ContentLoadException(FileName, Item(fixedField, k), $"the property \"{ids[k]}\" appears twice.");
+                }
+            }
+        }
+
+        for (int k = 0; k < ids.Length; k++)
+        {
+            if (PropertyRules.NotInM1.Contains(ids[k], StringComparer.Ordinal))
+            {
+                string milestone = string.Equals(ids[k], "prop.reaping", StringComparison.Ordinal) ? "M3" : "M2";
+                throw new ContentLoadException(
+                    FileName, Item(fixedField, k), $"\"{ids[k]}\" is carried out of M1 (owner answer 18); it arrives in {milestone}.");
+            }
+        }
+
+        for (int k = 0; k < ids.Length; k++)
+        {
+            if (family.Wave is { } wave && records[k].Wave > wave)
+            {
+                throw new ContentLoadException(
+                    FileName, Item(fixedField, k), $"\"{ids[k]}\" is a {records[k].Wave} property; the family \"{family.Id}\" is {wave}.");
+            }
+        }
+
+        for (int k = 0; k < ids.Length; k++)
+        {
+            if (Ineligible(records[k], family, weapon) is { } reason)
+            {
+                throw new ContentLoadException(FileName, Item(fixedField, k), $"\"{ids[k]}\" {reason}.");
+            }
+        }
+
+        int sum = 0;
+        for (int k = 0; k < records.Count; k++)
+        {
+            sum = checked(sum + records[k].Value);
+        }
+
+        int budget = PropertyRules.Budget(item.Rarity);
+        if (sum != budget)
+        {
+            throw new ContentLoadException(
+                FileName, field, $"the property values sum to {sum}; a {Lower(item.Rarity)} item's budget is {budget} (ITEMS 12.5).");
+        }
+    }
+
+    // Why the property may not sit on this weapon (W 18.2's eligible column, W 18.4's verb), or null.
+    private static string? Ineligible(PropertyDefinition property, FamilyDefinition family, WeaponDefinition weapon)
+    {
+        if (property.Verb is { } verb && !string.Equals(verb, weapon.Verb, StringComparison.Ordinal))
+        {
+            return $"is a signature of {verb}; this weapon's verb is {weapon.Verb}";
+        }
+
+        if (property.Eligible is not { } eligible)
+        {
+            return null;
+        }
+
+        if (!eligible.FamilyTags.IsEmpty && !eligible.FamilyTags.Any(t => family.Tags.Contains(t, StringComparer.Ordinal)))
+        {
+            return $"needs a family tagged {string.Join(" or ", eligible.FamilyTags)}; \"{family.Id}\" is not";
+        }
+
+        if (eligible.Melee && weapon.Reach is null)
+        {
+            return "needs a melee weapon (one with reach)";
+        }
+
+        return eligible.NotVerb is { } notVerb && string.Equals(notVerb, weapon.Verb, StringComparison.Ordinal)
+            ? $"never sits on a weapon whose verb is {notVerb}"
+            : null;
+    }
+
+    private static string Lower<T>(T value)
+        where T : struct, Enum
+    {
+        string name = value.ToString();
+        return char.ToLowerInvariant(name[0]) + name.Substring(1);
     }
 
     /// <summary>A content id at <paramref name="field"/> that starts with <paramref name="prefix"/>.</summary>
@@ -512,6 +734,13 @@ public sealed class ItemsKind : ContentKind
         [JsonPropertyName("equip")] public EquipDto? Equip { get; set; }
         [JsonPropertyName("beltable")] public bool? Beltable { get; set; }
         [JsonPropertyName("weapon")] public WeaponDto? Weapon { get; set; }
+        [JsonPropertyName("base")] public string? Base { get; set; }
+        [JsonPropertyName("properties")] public PropertiesDto? PropertiesBlock { get; set; }
+    }
+
+    private sealed class PropertiesDto
+    {
+        [JsonPropertyName("fixed")] public string?[]? Fixed { get; set; }
     }
 
     private sealed class WeaponDto

@@ -178,7 +178,8 @@ public sealed class RulesContext
     /// a modifier; and <c>cond.grappling</c> named anywhere but in an <c>onApply</c> of <c>cond.grappled</c>.
     /// Items (M1-15a plan call 1): the item table is the content's item records plus the fixture <paramref name="items"/>,
     /// ordinal by id; <see cref="ArgumentException"/> if a fixture item is null or breaks <see cref="ItemRules.Check"/>
-    /// against <see cref="Inventory"/>, or an item id repeats.
+    /// against <see cref="Inventory"/>, an item id repeats, or a fixture item's <see cref="ItemDefinition.Properties"/>
+    /// names no property record (M1-16e-1 Task 3).
     /// </summary>
     public static RulesContext Create(
         ContentSet content,
@@ -210,8 +211,24 @@ public sealed class RulesContext
             content.Find<WeaponsTuning>(WeaponsTuning.RecordId) ?? WeaponsTuning.Default,
             content.All<VerbDefinition>(),
             content.All<PropertyDefinition>());
+        context.CheckFixtureProperties(items ?? ImmutableArray<ItemDefinition>.Empty);
         context.Validate(content);
         return context;
+    }
+
+    // A fixture item's property ids each name a property record (M1-16e-1 Task 3); content items are the loader's.
+    private void CheckFixtureProperties(ImmutableArray<ItemDefinition> fixtures)
+    {
+        foreach (var item in fixtures)
+        {
+            foreach (string id in item.Properties)
+            {
+                if (FindProperty(id) is null)
+                {
+                    throw new ArgumentException($"Item \"{item.Id}\" names the unknown property \"{id}\".", nameof(fixtures));
+                }
+            }
+        }
     }
 
     /// <summary>
