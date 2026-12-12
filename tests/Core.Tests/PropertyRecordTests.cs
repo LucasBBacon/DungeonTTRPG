@@ -1,9 +1,12 @@
 using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Canonical;
+using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
 using Xunit;
 
 namespace Dungeon.Core.Tests;
@@ -340,6 +343,8 @@ public class PropertyRecordTests
     public void Bands_need_all_three_with_the_same_keys(string from, string to, string field) =>
         Refused("prop.far_flight", from, to, field);
 
+    // pin: passes at HEAD (no pool on Lunging); its message is now "bands are given only with rangeUp or a pool."
+    // (The_pool_refusals_name_their_rule).
     [Fact]
     public void Bands_without_rangeUp_are_refused() =>
         Refused("prop.lunging", "\"eligible\": {\"melee\": true}", "\"eligible\": {\"melee\": true}, \"bands\": {\"b1\": {}, \"b2\": {}, \"b3\": {}}", "bands");
@@ -367,6 +372,153 @@ public class PropertyRecordTests
 
         Assert.Equal((File, Member(At("prop.floorer"), "id")), (ex.File, ex.Field));
         Assert.Contains(key, ex.Message, StringComparison.Ordinal);
+    }
+
+    // --- The pools and grants (M1-16e-3 Task 3; owner answer 28; lead's calls 3, 4 and 18) ---
+
+    [Fact]
+    public void The_four_charge_records_declare_their_pools()
+    {
+        var thunderous = Property("prop.thunderous");
+        Assert.Equal(new PropertyPool(RefillTag.Rest, null), thunderous.Pool);
+        Assert.Equal(new int?[] { 1, 1, 2 }, new[] { 0, 1, 2 }.Select(b => thunderous.Bands!.At(b).Uses).ToArray());
+        Assert.All(new[] { 0, 1, 2 }, b => Assert.Equal((null, null), (thunderous.Bands!.At(b).Range, thunderous.Bands.At(b).Thrown)));
+        Assert.Equal(new PropertyGrant("ability.item.thunderous", false), thunderous.Grants);
+
+        var keepBack = Property("prop.keep_back");
+        Assert.Equal(new PropertyPool(RefillTag.Rest, 2), keepBack.Pool);
+        Assert.Null(keepBack.Bands);
+        Assert.Equal(new PropertyGrant("ability.item.keep_back", true), keepBack.Grants);
+
+        Assert.Equal("prop.forestroke", PropertyRules.ForestrokeId);
+        foreach (var id in new[] { PropertyRules.QuickdrawId, PropertyRules.ForestrokeId })
+        {
+            Assert.Equal(new PropertyPool(RefillTag.Fight, 1), Property(id).Pool);
+            Assert.Null(Property(id).Grants);
+            Assert.Null(Property(id).Bands);
+        }
+
+        string[] holders = ["prop.forestroke", "prop.keep_back", "prop.quickdraw", "prop.thunderous"];
+        Assert.All(
+            ItemFixtures.Repository().All<PropertyDefinition>().Where(p => !holders.Contains(p.Id, StringComparer.Ordinal)),
+            p => Assert.Equal((null, null), (p.Pool, p.Grants)));
+
+        // Far-flight's bands give no uses.
+        Assert.All(new[] { 0, 1, 2 }, b => Assert.Null(Property("prop.far_flight").Bands!.At(b).Uses));
+    }
+
+    [Fact]
+    public void The_two_charge_abilities_load()
+    {
+        var rules = RulesContext.Create(ItemFixtures.Repository());
+
+        var thunderous = rules.Ability("ability.item.thunderous");
+        Assert.Equal(AbilityKind.Limited, thunderous.Kind);
+        Assert.Equal(CostKind.OnHit, thunderous.Cost.Kind);
+        Assert.Equal(new SaveResolve(Save.Fortitude), thunderous.Resolve);
+        Assert.Equal([new ForcedPart(ForcedKind.Push, 2, false)], thunderous.ForcedMovement.ToArray());
+        Assert.Equal(["cond.dazed"], thunderous.Effects.Select(e => e.Id).ToArray());
+        Assert.Null(thunderous.Pool);
+
+        var keepBack = rules.Ability("ability.item.keep_back");
+        Assert.Equal(AbilityKind.Limited, keepBack.Kind);
+        Assert.Equal(CostKind.OnHit, keepBack.Cost.Kind);
+        Assert.Null(keepBack.Resolve);
+        Assert.Equal([new ForcedPart(ForcedKind.Push, 1, true)], keepBack.ForcedMovement.ToArray());
+        Assert.True(keepBack.Effects.IsDefaultOrEmpty);
+        Assert.Null(keepBack.Pool);
+    }
+
+    // The far_flight row is pin: passes at HEAD (the strict DTO refused the unknown band key "uses" at the same path);
+    // every other row failed at HEAD.
+    [Theory]
+    [InlineData("prop.keep_back", "\"refill\": \"rest\", ", "", "pool.refill")]
+    [InlineData("prop.keep_back", "\"refill\": \"rest\"", "\"refill\": \"camp\"", "pool.refill")]
+    [InlineData("prop.keep_back", "\"refill\": \"rest\"", "\"refill\": \"never\"", "pool.refill")]
+    [InlineData("prop.keep_back", "\"refill\": \"rest\"", "\"refill\": \"turn\"", "pool.refill")]
+    [InlineData("prop.thunderous", "\"refill\": \"rest\"", "\"refill\": \"fight\"", "pool.refill")]
+    [InlineData("prop.keep_back", "\"uses\": 2", "\"uses\": 0", "pool.uses")]
+    [InlineData("prop.thunderous", "\"pool\": {\"refill\": \"rest\"}", "\"pool\": {\"refill\": \"rest\", \"uses\": 1}", "pool.uses")]
+    [InlineData("prop.quickdraw", "\"pool\": {\"refill\": \"fight\", \"uses\": 1}", "\"pool\": {\"refill\": \"fight\"}", "pool.uses")]
+    [InlineData("prop.quickdraw", "\"pool\": {\"refill\": \"fight\", \"uses\": 1}", "\"bands\": {\"b1\": {\"uses\": 1}, \"b2\": {\"uses\": 1}, \"b3\": {\"uses\": 1}}", "bands")]
+    [InlineData("prop.thunderous", "\"b3\": {\"uses\": 2}", "\"b3\": {\"uses\": 0}", "bands.b3.uses")]
+    [InlineData("prop.thunderous", "\"b2\": {\"uses\": 1}", "\"b2\": {}", "bands.b2")]
+    [InlineData("prop.thunderous", "\"b1\": {\"uses\": 1}", "\"b1\": {\"uses\": 1, \"range\": 1}", "bands.b1.range")]
+    [InlineData("prop.far_flight", "\"b1\": {\"range\": 4, \"thrown\": 3}", "\"b1\": {\"range\": 4, \"thrown\": 3, \"uses\": 1}", "bands.b1.uses")]
+    [InlineData("prop.forestroke", "\"pool\": {\"refill\": \"fight\", \"uses\": 1}", "\"grants\": {\"ability\": \"ability.item.keep_back\"}", "grants")]
+    [InlineData("prop.forestroke", "\"uses\": 1}", "\"uses\": 1}, \"grants\": {\"ability\": \"ability.item.keep_back\", \"reactionOnly\": true}", "grants.reactionOnly")]
+    [InlineData("prop.keep_back", "\"ability\": \"ability.item.keep_back\", ", "", "grants.ability")]
+    public void A_pool_refusal_is_refused(string id, string from, string to, string field) =>
+        Refused(id, from, to, field);
+
+    [Fact]
+    public void The_pool_refusals_name_their_rule()
+    {
+        Assert.Contains("`fight` or `rest`", Throws("prop.keep_back", "\"refill\": \"rest\"", "\"refill\": \"camp\"").Message, StringComparison.Ordinal);
+        Assert.Contains("AB 6.2", Throws("prop.thunderous", "\"refill\": \"rest\"", "\"refill\": \"fight\"").Message, StringComparison.Ordinal);
+        Assert.Contains(
+            "bands are given only with rangeUp or a pool.",
+            Throws("prop.lunging", "\"eligible\": {\"melee\": true}", "\"eligible\": {\"melee\": true}, \"bands\": {\"b1\": {}, \"b2\": {}, \"b3\": {}}").Message,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("act.attack")]
+    [InlineData("ability.item.none")]
+    public void A_grant_naming_no_onHit_ability_is_refused(string ability)
+    {
+        var ex = Throws("prop.keep_back", "\"ability\": \"ability.item.keep_back\"", $"\"ability\": \"{ability}\"");
+
+        Assert.Equal(Member(Member(At("prop.keep_back"), "grants"), "ability"), ex.Field);
+        Assert.Contains("names no onHit ability", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_grant_naming_an_ability_that_does_nothing_is_refused()
+    {
+        const string Push = ", \"forcedMovement\": [{\"kind\": \"push\", \"squares\": 1, \"verbSourced\": true}]";
+        var files = ItemFixtures.EditedRepository(("abilities/abilities.json", t => string.Join('\n', t.Split('\n').Select(l =>
+        {
+            if (!l.Contains("\"id\": \"ability.item.keep_back\"", StringComparison.Ordinal))
+            {
+                return l;
+            }
+
+            Assert.Contains(Push, l, StringComparison.Ordinal);
+            return l.Replace(Push, string.Empty, StringComparison.Ordinal);
+        }))));
+
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(files));
+
+        Assert.Equal((File, Member(Member(At("prop.keep_back"), "grants"), "ability")), (ex.File, ex.Field));
+        Assert.Contains("does nothing; a granted charge acts.", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ChargeFixtures_load()
+    {
+        var rules = ChargeFixtures.Rules();
+
+        string[] items =
+        [
+            ChargeFixtures.ThunderousWarhammer, ChargeFixtures.KeepBackPike, ChargeFixtures.KeepBackShortGripPike,
+            ChargeFixtures.ForestrokeDagger, ChargeFixtures.ForestrokePike, ChargeFixtures.QuickdrawDagger,
+            ChargeFixtures.ConvertedDagger, ChargeFixtures.MarkDagger, ChargeFixtures.MarkHandaxe,
+        ];
+        Assert.All(items, id => Assert.NotNull(rules.FindItem(id)));
+
+        var mark = rules.Ability(ChargeFixtures.MarkAbility);
+        Assert.Equal(CostKind.OnHit, mark.Cost.Kind);
+        Assert.Equal([WeaponFixtures.TraitMarkId], mark.Effects.Select(e => e.Id).ToArray());
+
+        var property = rules.FindProperty(ChargeFixtures.MarkProperty)!;
+        Assert.Equal(new PropertyPool(RefillTag.Rest, 2), property.Pool);
+        Assert.Equal(new PropertyGrant(ChargeFixtures.MarkAbility, false), property.Grants);
+
+        foreach (var id in new[] { ChargeFixtures.MarkDagger, ChargeFixtures.MarkHandaxe })
+        {
+            Assert.Equal([ChargeFixtures.MarkProperty], Properties.Of(rules, rules.FindItem(id)!).Select(p => p.Id).ToArray());
+        }
     }
 
     // --- The canonical bytes ---
@@ -402,6 +554,10 @@ public class PropertyRecordTests
             d with { Bands = d.Bands! with { B1 = new PropertyBand(5, 3) } },
             d with { Bands = d.Bands! with { B2 = new PropertyBand(6, null) } },
             d with { Bands = d.Bands! with { B3 = new PropertyBand(8, 6) } },
+            d with { Bands = d.Bands! with { B1 = new PropertyBand(4, 3, 1) } },
+            d with { Pool = new PropertyPool(RefillTag.Fight, 1) },
+            d with { Pool = new PropertyPool(RefillTag.Rest, null) },
+            d with { Grants = new PropertyGrant("ability.item.keep_back", false) },
         ];
 
         byte[] bytes = CanonicalWriter.Serialize(d);
@@ -420,6 +576,22 @@ public class PropertyRecordTests
         var reach = Property("prop.long_haft");
         Assert.NotEqual(CanonicalWriter.Serialize(reach), CanonicalWriter.Serialize(reach with { ReachUp = new ReachUp(3, 3) }));
         Assert.NotEqual(CanonicalWriter.Serialize(reach), CanonicalWriter.Serialize(reach with { ReachUp = new ReachUp(2, 4) }));
+
+        // M1-16e-3: the pool and the grant are written, each field of them too.
+        Assert.True(CanonicalWriter.Serialize(d with { Pool = new PropertyPool(RefillTag.Fight, 1) }).Length > bytes.Length);
+        var charged = Property("prop.keep_back");
+        byte[] chargedBytes = CanonicalWriter.Serialize(charged);
+        Assert.All(
+            new[]
+            {
+                charged with { Pool = charged.Pool! with { Refill = RefillTag.Fight } },
+                charged with { Pool = charged.Pool! with { Uses = 3 } },
+                charged with { Pool = charged.Pool! with { Uses = null } },
+                charged with { Grants = charged.Grants! with { Ability = "ability.item.thunderous" } },
+                charged with { Grants = charged.Grants! with { ReactionOnly = false } },
+                charged with { Grants = null },
+            },
+            c => Assert.NotEqual(chargedBytes, CanonicalWriter.Serialize(c)));
 
         // The file is not a rules field.
         Assert.Equal(bytes, CanonicalWriter.Serialize(d with { File = "elsewhere.json" }));

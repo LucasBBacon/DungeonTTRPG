@@ -95,7 +95,7 @@ internal static class PropertyFixtures
 
     // Inserts `line` (a record with `"name": value` first) before the first record line whose `name` shares value's first
     // segment and is ordinally greater, so the record sits in ordinal place among its kin.
-    private static string InsertOrdinal(string text, string name, string value, string line)
+    internal static string InsertOrdinal(string text, string name, string value, string line)
     {
         string prefix = $"{{\"{name}\": \"";
         string segment = value[..(value.IndexOf('.', StringComparison.Ordinal) + 1)];

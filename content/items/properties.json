@@ -16,9 +16,9 @@
     {"id": "prop.fan_throw", "table": "verb", "verb": "verb.nick", "value": 1, "wave": "M1", "test": ["charge", "targeting"], "effectKinds": ["secondTarget"]},
     {"id": "prop.far_flight", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": ["rangeUp"], "eligible": {"familyTags": ["launcher", "thrown"]}, "rangeUp": {"cap": 20}, "bands": {"b1": {"range": 4, "thrown": 3}, "b2": {"range": 6, "thrown": 4}, "b3": {"range": 8, "thrown": 5}}},
     {"id": "prop.floorer", "table": "verb", "verb": "verb.topple", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": [], "toppleMissBy": 2},
-    {"id": "prop.forestroke", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["charge"], "effectKinds": ["advantage"]},
+    {"id": "prop.forestroke", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["charge"], "effectKinds": ["advantage"], "pool": {"refill": "fight", "uses": 1}},
     {"id": "prop.heavy_push", "table": "verb", "verb": "verb.push", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": [], "pushSquares": 2},
-    {"id": "prop.keep_back", "table": "verb", "verb": "verb.receive", "value": 1, "wave": "M1", "test": ["charge", "prevent"], "effectKinds": ["forcedMove"]},
+    {"id": "prop.keep_back", "table": "verb", "verb": "verb.receive", "value": 1, "wave": "M1", "test": ["charge", "prevent"], "effectKinds": ["forcedMove"], "pool": {"refill": "rest", "uses": 2}, "grants": {"ability": "ability.item.keep_back", "reactionOnly": true}},
     {"id": "prop.kiters_step", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["prevent", "charge"], "effectKinds": ["reaction", "selfMove"], "eligible": {"familyTags": ["launcher"]}},
     {"id": "prop.long_haft", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": ["reachUp"], "eligible": {"familyTags": ["polearm", "spear"]}, "reachUp": {"cap": 2, "capMinReach2": 3}},
     {"id": "prop.long_skewer", "table": "verb", "verb": "verb.skewer", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": [], "skewerAllySkips": 1},
@@ -27,12 +27,12 @@
     {"id": "prop.paired_throw", "table": "verb", "verb": "verb.nick", "value": 1, "wave": "M1", "test": ["prevent"], "effectKinds": []},
     {"id": "prop.parrying", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["prevent", "charge"], "effectKinds": ["reaction"], "eligible": {"notVerb": "verb.parry"}},
     {"id": "prop.quick_lunge", "table": "verb", "verb": "verb.lunge", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": [], "lungeMinMoved": 1},
-    {"id": "prop.quickdraw", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["economy"], "effectKinds": []},
+    {"id": "prop.quickdraw", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["economy"], "effectKinds": [], "pool": {"refill": "fight", "uses": 1}},
     {"id": "prop.reaping", "table": "verb", "verb": "verb.cleave", "value": 1, "wave": "M1", "test": ["charge"], "effectKinds": ["extraAttack"]},
     {"id": "prop.ricochet", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["charge", "targeting"], "effectKinds": ["secondTarget"], "eligible": {"familyTags": ["launcher", "thrown"]}},
     {"id": "prop.settled_aim", "table": "verb", "verb": "verb.aim", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": [], "aimMaxMoved": 1},
     {"id": "prop.short_grip", "table": "verb", "verb": "verb.receive", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": []},
-    {"id": "prop.thunderous", "table": "weaponMajor", "value": 2, "wave": "M1", "test": ["charge"], "effectKinds": ["forcedMove", "condition"], "eligible": {"familyTags": ["impact"]}},
+    {"id": "prop.thunderous", "table": "weaponMajor", "value": 2, "wave": "M1", "test": ["charge"], "effectKinds": ["forcedMove", "condition"], "eligible": {"familyTags": ["impact"]}, "pool": {"refill": "rest"}, "bands": {"b1": {"uses": 1}, "b2": {"uses": 1}, "b3": {"uses": 2}}, "grants": {"ability": "ability.item.thunderous"}},
     {"id": "prop.wide_cleave", "table": "verb", "verb": "verb.cleave", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": []}
   ]
 }

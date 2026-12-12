@@ -12,6 +12,9 @@ public static class PropertyRules
     /// <summary>Quickdraw (W 18.2), which never sits on an item with a <c>type</c> property (W 21.1 rule 11).</summary>
     public const string QuickdrawId = "prop.quickdraw";
 
+    /// <summary>Forestroke (W 18.2), read by id: the first attack made with the item each fight has advantage (M1-16e-3).</summary>
+    public const string ForestrokeId = "prop.forestroke";
+
     /// <summary>Wide Cleave (W 18.4), read by id: a Cleave b1 may take its second target next to the wielder too.</summary>
     public const string WideCleaveId = "prop.wide_cleave";
 

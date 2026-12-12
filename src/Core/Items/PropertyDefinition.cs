@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Canonical;
+using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using static Dungeon.Core.Content.ContentJson;
@@ -114,15 +116,52 @@ public sealed record PropertyEligibility(ImmutableArray<string> FamilyTags, bool
     }
 }
 
-/// <summary>One band's numbers: the launcher range bonus and the thrown range bonus.</summary>
-public sealed record PropertyBand(int? Range, int? Thrown) : ICanonical
+/// <summary>
+/// One band's numbers: the launcher range bonus and the thrown range bonus (with <c>rangeUp</c>), and a pool's maximum
+/// uses (with <c>pool</c>; M1-16e-3 lead's call 3).
+/// </summary>
+public sealed record PropertyBand(int? Range, int? Thrown, int? Uses = null) : ICanonical
+{
+    /// <inheritdoc />
+    public void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(3);
+        w.OptionalInt32(0, Range);
+        w.OptionalInt32(1, Thrown);
+        w.OptionalInt32(2, Uses);
+        w.EndRecord();
+    }
+}
+
+/// <summary>
+/// A property's pool declaration (M1-16e-3 owner answer 28; lead's calls 3 and 4): when it refills, <see cref="RefillTag.Fight"/>
+/// or <see cref="RefillTag.Rest"/> in M1, and its flat maximum <see cref="Uses"/>, or null when the maximum is given per
+/// band (<see cref="PropertyBand.Uses"/>). The spent counts live on each item instance, never here.
+/// </summary>
+public sealed record PropertyPool(RefillTag Refill, int? Uses) : ICanonical
 {
     /// <inheritdoc />
     public void WriteCanonical(CanonicalWriter w)
     {
         w.BeginRecord(2);
-        w.OptionalInt32(0, Range);
-        w.OptionalInt32(1, Thrown);
+        w.Enum(0, Refill);
+        w.OptionalInt32(1, Uses);
+        w.EndRecord();
+    }
+}
+
+/// <summary>
+/// The ability a charge property grants its item (M1-16e-3 lead's call 18): an <c>onHit</c> ability record, offered only on
+/// a reaction attack (<see cref="AttackRole"/> Opportunity or Receive) when <see cref="ReactionOnly"/> (verb signatures only).
+/// </summary>
+public sealed record PropertyGrant(string Ability, bool ReactionOnly) : ICanonical
+{
+    /// <inheritdoc />
+    public void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(2);
+        w.String(0, Ability);
+        w.Bool(1, ReactionOnly);
         w.EndRecord();
     }
 }
@@ -155,7 +194,8 @@ public sealed record PropertyBands(PropertyBand B1, PropertyBand B2, PropertyBan
 /// <see cref="EffectKinds"/> from W 20.1's closed list, its buff-test tags, its eligibility, and one typed descriptor per
 /// behaviour, with band-scaled numbers under <see cref="Bands"/>. Its display name and text are the strings
 /// <c>&lt;id&gt;.name</c> and <c>&lt;id&gt;.text</c>. Behaviour arrives with each property's step; the records are data
-/// in Task 2.
+/// in Task 2. A charge property declares its <see cref="Pool"/> and the ability it <see cref="Grants"/> (M1-16e-3 owner
+/// answer 28); the spent counts live on each item instance.
 /// </summary>
 public sealed record PropertyDefinition(
     string File,
@@ -176,12 +216,14 @@ public sealed record PropertyDefinition(
     int? PushSquares = null,
     int? ToppleMissBy = null,
     int? SkewerAllySkips = null,
-    int? ParryPush = null) : ContentRecord(File, Id)
+    int? ParryPush = null,
+    PropertyPool? Pool = null,
+    PropertyGrant? Grants = null) : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(18);
+        w.BeginRecord(20);
         w.String(0, Id);
         w.Enum(1, Table);
         w.OptionalString(2, Verb);
@@ -200,6 +242,8 @@ public sealed record PropertyDefinition(
         w.OptionalInt32(15, ToppleMissBy);
         w.OptionalInt32(16, SkewerAllySkips);
         w.OptionalInt32(17, ParryPush);
+        w.OptionalRecord(18, Pool);
+        w.OptionalRecord(19, Grants);
         w.EndRecord();
     }
 }
@@ -208,7 +252,8 @@ public sealed record PropertyDefinition(
 /// The property records, <c>items/properties.json</c>: <c>{"properties": [...]}</c>, one <see cref="PropertyDefinition"/>
 /// per record, ids starting <c>prop.</c>: <c>{id, table, verb?, value, wave, test, effectKinds, eligible? {familyTags?,
 /// melee?, notVerb?}, reachUp? {cap, capMinReach2}, rangeUp? {cap}, typeChange? {mode, damageTypes}, aimMaxMoved?,
-/// lungeMinMoved?, bands? {b1, b2, b3}, pushSquares?, toppleMissBy?, skewerAllySkips?, parryPush?}</c>, each band <c>{range?, thrown?}</c>. Refused at
+/// lungeMinMoved?, bands? {b1, b2, b3}, pushSquares?, toppleMissBy?, skewerAllySkips?, parryPush?, pool? {refill, uses?},
+/// grants? {ability, reactionOnly?}}</c>, each band <c>{range?, thrown?, uses?}</c>. Refused at
 /// <c>$.properties[i].&lt;key&gt;</c>, in this order: an id without the <c>prop.</c> prefix; <c>table</c> missing, or
 /// <c>verb</c> present other than exactly for <c>table: verb</c>; <c>value</c> missing or other than 1 (minor, verb) or
 /// 2 (major); <c>wave</c> missing or unknown; <c>test</c> missing, empty or repeated; <c>effectKinds</c> missing, unknown
@@ -218,11 +263,17 @@ public sealed record PropertyDefinition(
 /// <c>verb: verb.lunge</c>, either below 1; <c>pushSquares</c> other than on <c>verb: verb.push</c>,
 /// <c>toppleMissBy</c> other than on <c>verb: verb.topple</c>, <c>skewerAllySkips</c> other than on
 /// <c>verb: verb.skewer</c>, <c>parryPush</c> other than on <c>verb: verb.parry</c>, any of the four outside 1 to 3
-/// (M1-16e-2 lead's call 13); <c>typeChange</c> without the <c>type</c> test tag; <c>bands</c> present
-/// other than exactly with <c>rangeUp</c>, missing a band, a band key below 1, or bands with different keys; unknown
+/// (M1-16e-2 lead's call 13); <c>typeChange</c> without the <c>type</c> test tag; <c>pool.refill</c> missing or other
+/// than <c>fight</c> or <c>rest</c>, or <c>fight</c> on a <c>weaponMajor</c> record (AB 6.2), and a flat
+/// <c>pool.uses</c> below 1 (M1-16e-3 lead's call 4); <c>bands</c> present with neither <c>rangeUp</c> nor <c>pool</c>,
+/// absent with <c>rangeUp</c>, missing a band, <c>range</c> or <c>thrown</c> without <c>rangeUp</c>, <c>uses</c> without a
+/// <c>pool</c>, a band key below 1, or bands with different keys; a pool giving its <c>uses</c> both flat and in bands, or
+/// neither; <c>grants</c> without a <c>pool</c>; <c>grants.reactionOnly</c> other than on <c>table: verb</c>; unknown
 /// keys (strict JSON, so a to-hit, damage or AC bonus, <c>obvious</c> and <c>tags</c> are refused). <see cref="Resolve"/>
-/// refuses a <c>verb</c> or <c>eligible.notVerb</c> naming no verb record, and a record without its <c>&lt;id&gt;.name</c>
-/// (field <c>name</c>) or <c>&lt;id&gt;.text</c> (field <c>line</c>) string in <c>strings/en.json</c>.
+/// refuses a <c>verb</c> or <c>eligible.notVerb</c> naming no verb record, a record without its <c>&lt;id&gt;.name</c>
+/// (field <c>name</c>) or <c>&lt;id&gt;.text</c> (field <c>line</c>) string in <c>strings/en.json</c>, and a
+/// <c>grants.ability</c> naming no <c>onHit</c> ability record, or one with no effects, resolve or forced movement
+/// (M1-16e-3 lead's call 18).
 /// </summary>
 public sealed class PropertiesKind : ContentKind
 {
@@ -266,6 +317,28 @@ public sealed class PropertiesKind : ContentKind
             NeedVerb(set, Member(Member(at, "eligible"), "notVerb"), property.Eligible?.NotVerb);
             NeedString(set, Member(at, "id"), property.Id, ".name", StringField.Name);
             NeedString(set, Member(at, "id"), property.Id, ".text", StringField.Line);
+            NeedGrant(set, Member(Member(at, "grants"), "ability"), property.Grants?.Ability);
+        }
+    }
+
+    // M1-16e-3 lead's call 18; Critic N5: a granted ability is an onHit ability record that acts (effects, a resolve or
+    // forced movement), so a grant can never be offered and do nothing.
+    private void NeedGrant(ContentSet set, string at, string? ability)
+    {
+        if (ability is null)
+        {
+            return;
+        }
+
+        var record = set.Find<AbilityDefinition>(ability);
+        if (record is null || record.Cost.Kind != CostKind.OnHit)
+        {
+            throw new ContentLoadException(FileName, at, $"\"{ability}\" names no onHit ability.");
+        }
+
+        if (record.Effects.IsDefaultOrEmpty && record.Resolve is null && record.ForcedMovement.IsEmpty)
+        {
+            throw new ContentLoadException(FileName, at, $"\"{ability}\" does nothing; a granted charge acts.");
         }
     }
 
@@ -345,7 +418,10 @@ public sealed class PropertiesKind : ContentKind
             throw new ContentLoadException(file.Name, Member(at, "typeChange"), "a type change needs the type test tag.");
         }
 
-        var bands = ReadBands(file, Member(at, "bands"), p.Bands, rangeUp is not null);
+        var pool = p.Pool is null ? null : ReadPool(file, Member(at, "pool"), p.Pool, table);
+        var bands = ReadBands(file, Member(at, "bands"), p.Bands, rangeUp is not null, pool is not null);
+        CheckUses(file, Member(at, "pool"), pool, bands);
+        var grants = p.Grants is null ? null : ReadGrant(file, at, p.Grants, pool is not null, table);
 
         return new PropertyDefinition(
             file.Name,
@@ -366,7 +442,9 @@ public sealed class PropertiesKind : ContentKind
             pushSquares,
             toppleMissBy,
             skewerAllySkips,
-            parryPush);
+            parryPush,
+            pool,
+            grants);
     }
 
     // A descriptor without its kind fails at the descriptor; a kind without its descriptor at effectKinds.
@@ -493,13 +571,79 @@ public sealed class PropertiesKind : ContentKind
         return new TypeChange(mode, types.MoveToImmutable());
     }
 
-    // Exactly with rangeUp: all three bands, each key at least 1, every band with b1's keys.
-    private static PropertyBands? ReadBands(ContentFile file, string field, BandsDto? b, bool withRangeUp)
+    // M1-16e-3 lead's call 4: the refill is fight or rest (camp and never wait for a record that needs them); no major
+    // power is per-fight (AB 6.2); a flat uses is at least 1. Whether uses is given at all is CheckUses's, once the bands
+    // are read.
+    private static PropertyPool ReadPool(ContentFile file, string field, PoolDto pool, PropertyTable table)
     {
-        if ((b is not null) != withRangeUp)
+        string refillField = Member(field, "refill");
+        var refill = pool.Refill switch
         {
-            throw new ContentLoadException(
-                file.Name, field, b is null ? "a rangeUp property gives its bands." : "bands are given only with rangeUp.");
+            "fight" => RefillTag.Fight,
+            "rest" => RefillTag.Rest,
+            _ => throw new ContentLoadException(file.Name, refillField, "M1 pools refill at `fight` or `rest`."),
+        };
+
+        if (refill == RefillTag.Fight && table == PropertyTable.WeaponMajor)
+        {
+            throw new ContentLoadException(file.Name, refillField, "a weaponMajor property has no fight pool: no major power is per-fight (AB 6.2).");
+        }
+
+        int? uses = pool.Uses is null ? null : AtLeast1(file, Member(field, "uses"), pool.Uses);
+        return new PropertyPool(refill, uses);
+    }
+
+    // A pool gives its maximum uses flat or in bands, exactly one of the two.
+    private static void CheckUses(ContentFile file, string field, PropertyPool? pool, PropertyBands? bands)
+    {
+        if (pool is null)
+        {
+            return;
+        }
+
+        bool banded = bands?.B1.Uses is not null;
+        if (pool.Uses is not null && banded)
+        {
+            throw new ContentLoadException(file.Name, Member(field, "uses"), "a pool gives its uses flat or in bands, not both.");
+        }
+
+        if (pool.Uses is null && !banded)
+        {
+            throw new ContentLoadException(file.Name, Member(field, "uses"), "a pool gives its uses, flat or in bands.");
+        }
+    }
+
+    // A grant needs a pool; reactionOnly only on a verb signature (the reaction attacks are Opportunity and Receive).
+    // Whether the ability exists, is onHit and acts is Resolve's.
+    private static PropertyGrant ReadGrant(ContentFile file, string at, GrantDto grant, bool withPool, PropertyTable table)
+    {
+        string field = Member(at, "grants");
+        if (!withPool)
+        {
+            throw new ContentLoadException(file.Name, field, "a property grants an ability only with a pool.");
+        }
+
+        if (grant.ReactionOnly is not null && table != PropertyTable.Verb)
+        {
+            throw new ContentLoadException(file.Name, Member(field, "reactionOnly"), "only a verb signature (table verb) gives reactionOnly.");
+        }
+
+        string ability = Id(file, Member(field, "ability"), grant.Ability).Value;
+        return new PropertyGrant(ability, grant.ReactionOnly ?? false);
+    }
+
+    // With rangeUp or a pool (a rangeUp property must give them): all three bands, range and thrown only with rangeUp,
+    // uses only with a pool, each key at least 1, every band with b1's keys.
+    private static PropertyBands? ReadBands(ContentFile file, string field, BandsDto? b, bool withRangeUp, bool withPool)
+    {
+        if (b is null && withRangeUp)
+        {
+            throw new ContentLoadException(file.Name, field, "a rangeUp property gives its bands.");
+        }
+
+        if (b is not null && !withRangeUp && !withPool)
+        {
+            throw new ContentLoadException(file.Name, field, "bands are given only with rangeUp or a pool.");
         }
 
         if (b is null)
@@ -507,25 +651,40 @@ public sealed class PropertiesKind : ContentKind
             return null;
         }
 
-        var b1 = ReadBand(file, Member(field, "b1"), b.B1);
-        var b2 = ReadBand(file, Member(field, "b2"), b.B2);
-        var b3 = ReadBand(file, Member(field, "b3"), b.B3);
+        var b1 = ReadBand(file, Member(field, "b1"), b.B1, withRangeUp, withPool);
+        var b2 = ReadBand(file, Member(field, "b2"), b.B2, withRangeUp, withPool);
+        var b3 = ReadBand(file, Member(field, "b3"), b.B3, withRangeUp, withPool);
         SameKeys(file, Member(field, "b2"), b1, b2);
         SameKeys(file, Member(field, "b3"), b1, b3);
         return new PropertyBands(b1, b2, b3);
     }
 
-    private static PropertyBand ReadBand(ContentFile file, string field, BandDto? b)
+    private static PropertyBand ReadBand(ContentFile file, string field, BandDto? b, bool withRangeUp, bool withPool)
     {
         var band = Need(file, field, b);
         return new PropertyBand(
-            band.Range is null ? null : AtLeast1(file, Member(field, "range"), band.Range),
-            band.Thrown is null ? null : AtLeast1(file, Member(field, "thrown"), band.Thrown));
+            BandKey(file, Member(field, "range"), band.Range, withRangeUp, "rangeUp"),
+            BandKey(file, Member(field, "thrown"), band.Thrown, withRangeUp, "rangeUp"),
+            BandKey(file, Member(field, "uses"), band.Uses, withPool, "a pool"));
+    }
+
+    private static int? BandKey(ContentFile file, string field, int? value, bool allowed, string with)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        return allowed
+            ? AtLeast1(file, field, value)
+            : throw new ContentLoadException(file.Name, field, $"this band key is given only with {with}.");
     }
 
     private static void SameKeys(ContentFile file, string field, PropertyBand b1, PropertyBand other)
     {
-        if ((b1.Range is null) != (other.Range is null) || (b1.Thrown is null) != (other.Thrown is null))
+        if ((b1.Range is null) != (other.Range is null)
+            || (b1.Thrown is null) != (other.Thrown is null)
+            || (b1.Uses is null) != (other.Uses is null))
         {
             throw new ContentLoadException(file.Name, field, "every band gives the same keys as b1.");
         }
@@ -563,6 +722,20 @@ public sealed class PropertiesKind : ContentKind
         [JsonPropertyName("toppleMissBy")] public int? ToppleMissBy { get; set; }
         [JsonPropertyName("skewerAllySkips")] public int? SkewerAllySkips { get; set; }
         [JsonPropertyName("parryPush")] public int? ParryPush { get; set; }
+        [JsonPropertyName("pool")] public PoolDto? Pool { get; set; }
+        [JsonPropertyName("grants")] public GrantDto? Grants { get; set; }
+    }
+
+    private sealed class PoolDto
+    {
+        [JsonPropertyName("refill")] public string? Refill { get; set; }
+        [JsonPropertyName("uses")] public int? Uses { get; set; }
+    }
+
+    private sealed class GrantDto
+    {
+        [JsonPropertyName("ability")] public string? Ability { get; set; }
+        [JsonPropertyName("reactionOnly")] public bool? ReactionOnly { get; set; }
     }
 
     private sealed class EligibleDto
@@ -600,5 +773,6 @@ public sealed class PropertiesKind : ContentKind
     {
         [JsonPropertyName("range")] public int? Range { get; set; }
         [JsonPropertyName("thrown")] public int? Thrown { get; set; }
+        [JsonPropertyName("uses")] public int? Uses { get; set; }
     }
 }
