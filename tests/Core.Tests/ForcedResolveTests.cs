@@ -4,6 +4,7 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.AbilityFixtures;
@@ -290,6 +291,57 @@ public class ForcedResolveTests
         Assert.DoesNotContain(w.Events, e => e is CombatStarted);
         Assert.Equal(new Collided(P1, P2, null, P(3, 1), CollisionNumbers.Flat), w.Events.OfType<Collided>().Single());
         Assert.Equal(12, w.State.FindUnit(E3)!.Hp);
+    }
+
+    // --- The `Opens` carry (M1-16e-3 Task 12; lead's call 24; RMR:1350) ---
+
+    private static readonly UnitId OpenH = new(1);
+    private static readonly UnitId OpenA = new(2);
+    private static readonly UnitId OpenG = new(4);
+
+    // Out of combat: hero H at (0,1) armed with the Thunderous warhammer (reach 1), ally A at (1,1), a foe F at (2,1) behind
+    // A on the push line, and a foe G at (1,2) when `withG`, diagonally adjacent to H and off A's line.
+    private static (RulesContext Rules, GameState State) OpenScene(bool withG)
+    {
+        var rules = ChargeFixtures.Rules();
+        var units = new List<Unit> { WeaponFixtures.Hero(1, 0, 1), WeaponFixtures.Hero(2, 1, 1), WeaponFixtures.Foe(3, 2, 1) };
+        if (withG)
+        {
+            units.Add(WeaponFixtures.Foe(4, 1, 2));
+        }
+
+        var s = WeaponFixtures.Arm(rules, GameState.Create(Open(5, 3), [.. units], 7, hero: OpenH), OpenH, ChargeFixtures.ThunderousWarhammer);
+        var item = Inventory.At(s, new WeaponSetSlot(OpenH, WeaponSetId.A, Hand.Main))!;
+        Assert.Equal(ChargeFixtures.ThunderousWarhammer, item.Record);
+        Assert.False(Weapons.IsStrained(rules, s, OpenH, rules.FindItem(item.Record)!));
+        Assert.False(s.CombatActive);
+        return (rules, s);
+    }
+
+    [Fact]
+    public void An_out_of_combat_Thunderous_attack_on_an_ally_is_NotInCombat()
+    {
+        // Pin: passes without Task 12 code changes. act.attack is single-target and combatOnly, and an attack on an ally
+        // affects no unit of another faction, so it opens nothing: the step-7 choice (after the roll) never needs planning.
+        var (rules, s) = OpenScene(withG: false);
+        Assert.False(AbilityUse.Opens(rules, s, OpenH, WeaponFixtures.Attack, new UnitsTarget([OpenA])));
+        var r = Engine.Apply(s, WeaponFixtures.Command(OpenH, OpenA), rules);
+        Assert.False(r.Ok);
+        Assert.Equal(CommandError.NotInCombat, r.Error);
+        Assert.False(r.State.CombatActive);
+    }
+
+    [Fact]
+    public void The_same_attack_on_a_foe_opens_by_its_target()
+    {
+        // Pin: passes without Task 12 code changes; the positive control of the row above. G, adjacent to H, is the only
+        // target (F, two squares off, would be OutOfRange first), and it is a foe, so the attack opens the fight.
+        var (rules, s) = OpenScene(withG: true);
+        Assert.True(AbilityUse.Opens(rules, s, OpenH, WeaponFixtures.Attack, new UnitsTarget([OpenG])));
+        var r = Engine.Apply(s, WeaponFixtures.Command(OpenH, OpenG), rules);
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Contains(r.Events, e => e is CombatStarted);
+        Assert.True(r.State.CombatActive);
     }
 
     // --- Movement and saves ---
