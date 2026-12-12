@@ -260,6 +260,31 @@ internal static class WeaponAttack
         return false;
     }
 
+    /// <summary>
+    /// Whether an off-hand Nick throw made with <paramref name="item"/> drops the ranged-in-melee disadvantage (M1-16e-2
+    /// lead's call 16; W 18.4 Paired Throw, W 9.2): the item holds <see cref="PropertyRules.PairedThrowId"/> and
+    /// <paramref name="verb"/>, the attack's verb when it is on, is <c>verb.nick</c> (W 18.4 :1872-1873). False for no
+    /// item. <see cref="FrameOf"/> reads it, only for an off-hand throw that <see cref="NickApplies"/> to. Pure; draws
+    /// nothing.
+    /// </summary>
+    internal static bool PairedThrowFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        if (item is null || !IsVerb(verb, VerbIds.Nick))
+        {
+            return false;
+        }
+
+        foreach (var property in Properties.Of(rules, item))
+        {
+            if (string.Equals(property.Id, PropertyRules.PairedThrowId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool IsVerb(VerbDefinition? verb, string id) =>
         verb is not null && string.Equals(verb.Id, id, StringComparison.Ordinal);
 
@@ -1158,10 +1183,17 @@ internal static class WeaponAttack
             _ => Training.IsTrained(rules, paid, user, Weapons.FamilyOf(rules, item!)),
         };
         bool strained = item is not null && Weapons.IsStrained(rules, paid, user, item);
+        var verb = VerbOf(rules, paid, user, found, trained, strained, reaction: IsReaction(role));
+        // M1-16e-2 lead's call 16 (W 18.4 Paired Throw): the off-hand Nick throw of a Paired Throw weapon is not made
+        // ranged in melee. A main-hand throw, and an off-hand throw Nick does not apply to, keep W 9.2's disadvantage.
+        bool pairedThrow = role == AttackRole.OffHand
+            && found.Kind == AttackKind.Throw
+            && NickApplies(rules, paid, user)
+            && PairedThrowFor(rules, item, verb);
         bool rangedInMelee = found.Kind is AttackKind.Throw or AttackKind.Launcher
             && !item!.Weapon!.PointBlank
+            && !pairedThrow
             && HostileAdjacent(rules, paid, user);
-        var verb = VerbOf(rules, paid, user, found, trained, strained, reaction: IsReaction(role));
         return new Frame(
             found, trained, strained, rangedInMelee, verb, AimOf(rules, paid, user, verb, item),
             LungeOf(rules, paid, user, target, verb, item, self.Pos, them.Pos));

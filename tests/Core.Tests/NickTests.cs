@@ -166,6 +166,112 @@ public class NickTests
             (declared.AttackMode, declared.RollMode, declared.Weapon, declared.Role));
     }
 
+    // M1-16e-2 Task 8 (lead's call 16; W 18.4 Paired Throw): the Paired Throw dagger's Nick throw drops only the
+    // ranged-in-melee disadvantage (W 9.2), and only for the off-hand Nick throw. The rules hold the signature fixtures.
+    private static readonly RulesContext P = SignatureFixtures.Rules();
+
+    private const string PairedDagger = SignatureFixtures.PairedDagger;
+
+    // The main-hand dagger's Attack-action attack on F, then the off-hand throw at the adjacent F: its AttackDeclared.
+    private static AttackDeclared NickThrow(RulesContext rules, GameState s)
+    {
+        Assert.False(Weapons.IsStrained(rules, s, H, Weapons.Held(rules, s, H, Hand.Off)!));
+        var main = Ok(rules, s, Command(H, F));
+        var off = Ok(rules, main.State, OffHandCommand(AttackMode.Throw));
+        var declared = off.Events.OfType<AttackDeclared>().Single();
+        Assert.Equal((AttackKind.Throw, AttackRole.OffHand), (declared.AttackMode, declared.Role));
+        return declared;
+    }
+
+    [Fact]
+    public void Paired_Throw_is_the_fixture_daggers_only_while_Nick_is_on()
+    {
+        var paired = P.FindItem(PairedDagger)!;
+        var nick = P.FindVerb(VerbIds.Nick);
+        Assert.True(WeaponAttack.PairedThrowFor(P, paired, nick));
+        Assert.False(WeaponAttack.PairedThrowFor(P, paired, null));
+        Assert.False(WeaponAttack.PairedThrowFor(P, paired, P.FindVerb(VerbIds.Parry)));
+        Assert.False(WeaponAttack.PairedThrowFor(P, P.FindItem(Dagger)!, nick));
+        Assert.False(WeaponAttack.PairedThrowFor(P, null, nick));
+    }
+
+    [Fact]
+    public void Paired_Throw_Nick_throw_has_no_adjacent_disadvantage()
+    {
+        var s = Scene(P, Dagger, PairedDagger);
+        var main = Ok(P, s, Command(H, F));
+        Assert.True(WeaponAttack.NickApplies(P, main.State, H));
+        var declared = NickThrow(P, s);
+        Assert.Equal((RollMode.Normal, PairedDagger), (declared.RollMode, declared.Weapon));
+    }
+
+    [Fact]
+    public void A_main_hand_Paired_Throw_throw_keeps_disadvantage()
+    {
+        // pin: passes at HEAD. Paired Throw names the off-hand Nick throw only. With two attacks per action, the first
+        // (melee) unlocks Nick, so the second, a main-hand throw, is made while Nick applies: only the role refuses it.
+        var rules = P.WithAttacksPerAction(2);
+        var s = Scene(rules, PairedDagger, Dagger);
+        Assert.False(Weapons.IsStrained(rules, s, H, Weapons.Held(rules, s, H, Hand.Main)!));
+        var first = Ok(rules, s, Command(H, F));
+        Assert.True(WeaponAttack.NickApplies(rules, first.State, H));
+        var r = Ok(rules, first.State, Command(H, F, AttackMode.Throw));
+        var declared = r.Events.OfType<AttackDeclared>().Single();
+        Assert.Equal((AttackKind.Throw, RollMode.Disadvantage, PairedDagger, AttackRole.Primary),
+            (declared.AttackMode, declared.RollMode, declared.Weapon, declared.Role));
+    }
+
+    [Fact]
+    public void A_lapsed_Nick_bonus_throw_keeps_disadvantage()
+    {
+        // pin: passes at HEAD. Another action lapses Nick, so the throw is the bonus off-hand attack.
+        var rules = P.WithActionsPerTurn(2);
+        var s = Scene(rules, Dagger, PairedDagger);
+        Assert.False(Weapons.IsStrained(rules, s, H, Weapons.Held(rules, s, H, Hand.Off)!));
+        var main = Ok(rules, s, Command(H, F));
+        var dodge = Ok(rules, main.State, new UseAbilityCommand(H, Dodge, new SelfTarget()));
+        Assert.False(WeaponAttack.NickApplies(rules, dodge.State, H));
+
+        var off = Ok(rules, dodge.State, OffHandCommand(AttackMode.Throw));
+        Assert.True(Charged(off).BonusUsed);
+        var declared = off.Events.OfType<AttackDeclared>().Single();
+        Assert.Equal((AttackKind.Throw, RollMode.Disadvantage, PairedDagger, AttackRole.OffHand),
+            (declared.AttackMode, declared.RollMode, declared.Weapon, declared.Role));
+    }
+
+    [Fact]
+    public void Paired_Throw_on_the_main_hand_only_does_not_help_the_off_hand()
+    {
+        // pin: passes at HEAD. The off-hand plain dagger's Nick throw reads its own item, not the main hand's.
+        var declared = NickThrow(P, Scene(P, PairedDagger, Dagger));
+        Assert.Equal((RollMode.Disadvantage, Dagger), (declared.RollMode, declared.Weapon));
+    }
+
+    [Fact]
+    public void Another_disadvantage_source_still_applies()
+    {
+        // pin: passes at HEAD (the throw is at disadvantage there for two reasons). Paired Throw drops only W 9.2's
+        // disadvantage; Shaky's stays. The positive control is Paired_Throw_Nick_throw_has_no_adjacent_disadvantage.
+        var declared = NickThrow(P, Give(Scene(P, Dagger, PairedDagger), H, ShakyId));
+        Assert.Equal((RollMode.Disadvantage, PairedDagger), (declared.RollMode, declared.Weapon));
+    }
+
+    [Fact]
+    public void Untrained_Nick_has_no_Paired_Throw()
+    {
+        // pin: passes at HEAD. Untrained, Nick is off, so the throw is the bonus off-hand attack and keeps disadvantage.
+        var rules = P.WithUntrainedUnits([H]);
+        var s = Scene(rules, Dagger, PairedDagger);
+        Assert.False(Weapons.IsStrained(rules, s, H, Weapons.Held(rules, s, H, Hand.Off)!));
+        var main = Ok(rules, s, Command(H, F));
+        Assert.False(WeaponAttack.NickApplies(rules, main.State, H));
+        var off = Ok(rules, main.State, OffHandCommand(AttackMode.Throw));
+        Assert.True(Charged(off).BonusUsed);
+        var declared = off.Events.OfType<AttackDeclared>().Single();
+        Assert.Equal((AttackKind.Throw, RollMode.Disadvantage, PairedDagger, AttackRole.OffHand),
+            (declared.AttackMode, declared.RollMode, declared.Weapon, declared.Role));
+    }
+
     [Fact]
     public void Nick_keeps_the_Attack_action_open()
     {

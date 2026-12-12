@@ -412,7 +412,10 @@ internal static class WeaponFixtures
             new TargetSpec(TargetShape.Single, 0, 1, 0, false), null, [], [], null,
             CombatOnly: true, WeaponAttack: true, DeclaredAbility: declared);
 
-    // The effects file as an edit, so RepositoryWith's changed-text check holds.
-    private static (string, Func<string, string>) EffectsEdit(string[] extraEffects) =>
+    /// <summary>
+    /// The effects file as <see cref="EffectRecords"/> with <paramref name="extraEffects"/>, as an edit, so
+    /// <see cref="ItemFixtures.RepositoryWith"/>'s changed-text check holds.
+    /// </summary>
+    internal static (string File, Func<string, string> Edit) EffectsEdit(string[] extraEffects) =>
         ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", EffectRecords(extraEffects)) + "]}");
 }

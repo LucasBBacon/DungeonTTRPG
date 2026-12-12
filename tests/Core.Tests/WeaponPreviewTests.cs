@@ -140,8 +140,11 @@ public class WeaponPreviewTests
     private static readonly string Fumbling =
         ContestKit.Def(FumblingId, "trait", """{"target": "unit", "flag": "autoFail.fortitude"}""");
 
+    // M1-16e-2 Task 8: on SignatureFixtures.Edits, so every signature fixture item appended to Items exists here.
     private static readonly RulesContext Base =
-        RulesWith([MonsterShot, NaturalBite, PushOne], ItemFixtures.Repository([.. EffectRecords([.. AcEffects, .. FortEffects, Fumbling])]));
+        RulesWith(
+            [MonsterShot, NaturalBite, PushOne],
+            ItemFixtures.RepositoryWith([EffectsEdit([.. AcEffects, .. FortEffects, Fumbling]), .. SignatureFixtures.Edits]));
 
     private static readonly GridMap Open = GridMap.Parse(
         ".................",
@@ -861,6 +864,40 @@ public class WeaponPreviewTests
         Assert.Equal(nick ? default : default(TurnBudget) with { BonusUsed = true }, charged);
         var after = r.State.FindUnit(H)!.Budget;
         Assert.Equal((!nick, before.ActionsUsed), (after.BonusUsed, after.ActionsUsed));
+    }
+
+    // M1-16e-2 Task 8 (lead's call 16; W 18.4 Paired Throw): the box-3 generator attacks with act.attack only, so this row
+    // is Paired Throw's parity evidence. The hero (1) at (0,1) holds a dagger in the main hand and the Paired Throw dagger
+    // in the off hand; the tough foe F (2) at (1,1). After the main-hand melee attack unlocks Nick, the off-hand throw at
+    // the adjacent F previews with no RangedInMelee and a normal roll, and its setup is resolution's: the drawn roll's
+    // setup and the declared roll mode.
+    [Fact]
+    public void Paired_Throw_preview_has_no_RangedInMelee()
+    {
+        var rules = SignatureFixtures.Rules();
+        var s = GameState.Create(Open, [Hero(1, 0, 1), ToughFoe(2, 1, 1)], 11);
+        s = InFight(Arm(rules, s, H, Dagger, SignatureFixtures.PairedDagger), H, F);
+        Assert.False(Weapons.IsStrained(rules, s, H, Weapons.Held(rules, s, H, Hand.Off)!));
+        var opened = Engine.Apply(s, Command(H, F), rules);
+        Assert.True(opened.Ok, opened.Error.ToString());
+        s = opened.State;
+        Assert.True(WeaponAttack.NickApplies(rules, s, H));
+
+        var p = AbilityUse.Preview(rules, s, H, OffHandId, new UnitsTarget([F]), AttackMode.Throw);
+        var r = Engine.Apply(s, new UseAbilityCommand(H, OffHandId, new UnitsTarget([F]), AttackMode.Throw), rules);
+        Assert.Equal(CommandError.None, p.Error);
+        Assert.True(r.Ok, r.Error.ToString());
+
+        var t = Assert.Single(p.Targets);
+        var attack = Assert.IsType<WeaponAttackPreview>(t.Attack);
+        Assert.Equal((AttackKind.Throw, SignatureFixtures.PairedDagger, false), (attack.Kind, attack.Weapon, attack.RangedInMelee));
+        var declared = r.Events.OfType<AttackDeclared>().Single(d => d.Target == F);
+        Assert.Equal((AttackRole.OffHand, AttackKind.Throw), (declared.Role, declared.AttackMode));
+        var setup = Assert.NotNull(t.Setup);
+        var result = r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result;
+        Assert.Equal((setup.Target, setup.Mode, setup.Bonus), (result.Target, result.Roll.Mode, result.Total - result.Roll.Kept));
+        Assert.Equal(setup.Mode, declared.RollMode);
+        Assert.Equal(RollMode.Normal, declared.RollMode);
     }
 
     public static TheoryData<string, AttackMode, int, AttackKind> ExploitCases => new()
