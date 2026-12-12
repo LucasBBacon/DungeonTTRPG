@@ -26,6 +26,42 @@ public static class Properties
         return Of(item, content.Find<PropertyDefinition>);
     }
 
+    /// <summary>
+    /// The reach after one <c>reachUp</c> record (M1-16e-1 lead's call 10): <paramref name="reach"/> + 1, at most
+    /// <see cref="ReachUp.CapMinReach2"/> on a <paramref name="minReach"/> 2 or more weapon and <see cref="ReachUp.Cap"/>
+    /// otherwise, and never below <paramref name="reach"/>.
+    /// </summary>
+    public static int RaiseReach(int minReach, int reach, ReachUp up)
+    {
+        ArgumentNullException.ThrowIfNull(up);
+        return Math.Max(reach, Math.Min(checked(reach + 1), minReach >= 2 ? up.CapMinReach2 : up.Cap));
+    }
+
+    /// <summary>
+    /// The effective <c>(minReach, reach)</c> of <paramref name="weapon"/> holding <paramref name="properties"/>: null for
+    /// a weapon with no reach (a launcher); else the base <c>(minReach ?? 1, reach)</c> raised by each
+    /// <see cref="PropertyDefinition.ReachUp"/> in listed order (<see cref="RaiseReach"/>).
+    /// </summary>
+    public static (int Min, int Max)? Reach(WeaponDefinition weapon, ImmutableArray<PropertyDefinition> properties)
+    {
+        ArgumentNullException.ThrowIfNull(weapon);
+        if (weapon.Reach is not { } reach)
+        {
+            return null;
+        }
+
+        int minReach = weapon.MinReach ?? 1;
+        foreach (var property in properties)
+        {
+            if (property.ReachUp is { } up)
+            {
+                reach = RaiseReach(minReach, reach, up);
+            }
+        }
+
+        return (minReach, reach);
+    }
+
     private static ImmutableArray<PropertyDefinition> Of(ItemDefinition item, Func<string, PropertyDefinition?> find)
     {
         ArgumentNullException.ThrowIfNull(item);

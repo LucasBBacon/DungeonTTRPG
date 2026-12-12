@@ -13,7 +13,8 @@ namespace Dungeon.Core.Tests;
 /// <c>content.W211.*</c> static checks, each passing on the repository's <c>content/</c> and failing on a fixture that
 /// still loads; rules 4, 5 (the stored attack ability) and 8 (a written threshold or training) as load refusals; rules 10
 /// and 11 on property records (M1-16e-1 Task 4: <c>content.W211.PropertyCopy</c> and <c>content.W211.QuickdrawType</c>);
-/// and the README table that maps all 17 rules.
+/// the property halves of rules 3 and 12 (M1-16e-1 Task 5: a <c>reachUp</c> record's raised reach, a <c>typeChange</c>
+/// listing 2 or more types); and the README table that maps all 17 rules.
 /// </summary>
 public class W211CheckTests
 {
@@ -150,7 +151,7 @@ public class W211CheckTests
     [Fact]
     public void Rule_3_a_base_reach_of_3_fails_even_with_minReach_2()
     {
-        // W 8: base reach is 1 or 2; reach 3 comes only from the Long Haft property on a minReach 2 weapon (M1-16e).
+        // W 8: base reach is 1 or 2; reach 3 comes only from the Long Haft property on a minReach 2 weapon.
         var set = ItemFixtures.RepositoryWith(On(Items, "item.weapon.pike", "\"reach\": 2", "\"reach\": 3"));
         var failure = Fails(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.reach");
         Assert.Contains("(W 8", failure.Problem, StringComparison.Ordinal);
@@ -162,6 +163,61 @@ public class W211CheckTests
         var set = ItemFixtures.RepositoryWith(
             On(Items, "item.weapon.pike", "\"reach\": 2, \"minReach\": 2", "\"reach\": 4, \"minReach\": 1"));
         FailsAt(new ReachCheck(), set, Items, $"$.items[{Index(Items, "item.weapon.pike")}].weapon.reach", $"$.items[{Index(Items, "item.weapon.pike")}].weapon.minReach");
+    }
+
+    [Fact]
+    public void Rule_3_a_Long_Haft_pike_reaches_3_and_passes()
+    {
+        var set = ItemFixtures.RepositoryWith(PropertyFixtures.Notable("item.weapon.test_long_pike", "item.weapon.pike", "common", "prop.long_haft"));
+        Assert.Equal((2, 3), ReachOf(set, "item.weapon.test_long_pike"));
+        Assert.Empty(new ReachCheck().Run(set));
+    }
+
+    [Fact]
+    public void Rule_3_Long_Haft_on_a_spear_reaches_2_and_passes()
+    {
+        var set = ItemFixtures.RepositoryWith(PropertyFixtures.Notable("item.weapon.test_long_spear", "item.weapon.spear", "common", "prop.long_haft"));
+        Assert.Equal((1, 2), ReachOf(set, "item.weapon.test_long_spear"));
+        Assert.Empty(new ReachCheck().Run(set));
+    }
+
+    [Fact]
+    public void Rule_3_a_fixture_raiser_reaching_3_with_minReach_1_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(
+        [
+            .. FarReach(capMinReach2: 3),
+            .. PropertyFixtures.Notable("item.weapon.test_far_spear", "item.weapon.spear", "uncommon", "prop.long_haft", "prop.test_far_reach"),
+        ]);
+        Assert.Equal((1, 3), ReachOf(set, "item.weapon.test_far_spear"));
+        var failure = Fails(new ReachCheck(), set, Items, $"$.items[{IndexIn(set, Items, "item.weapon.test_far_spear")}].properties.fixed[1]");
+        Assert.Contains("prop.test_far_reach", failure.Problem, StringComparison.Ordinal);
+        Assert.Contains("(W 21.1 rule 3)", failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rule_3_a_raiser_above_reachMax_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(
+        [
+            .. FarReach(capMinReach2: 4),
+            .. PropertyFixtures.Notable("item.weapon.test_far_pike", "item.weapon.pike", "uncommon", "prop.long_haft", "prop.test_far_reach"),
+        ]);
+        Assert.Equal((2, 4), ReachOf(set, "item.weapon.test_far_pike"));
+        Assert.Equal(3, set.Find<WeaponsTuning>(WeaponsTuning.RecordId)!.ReachMax);
+        var failure = Fails(new ReachCheck(), set, Items, $"$.items[{IndexIn(set, Items, "item.weapon.test_far_pike")}].properties.fixed[1]");
+        Assert.Contains("prop.test_far_reach", failure.Problem, StringComparison.Ordinal);
+        Assert.Contains("(W 21.1 rule 3)", failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Properties_reach_raises_once_per_record()
+    {
+        var longHaft = Catalogue.Content.Find<PropertyDefinition>("prop.long_haft")!.ReachUp!;
+        Assert.Equal(3, Properties.RaiseReach(2, 2, longHaft));
+        Assert.Equal(2, Properties.RaiseReach(1, 1, longHaft));
+        Assert.Equal(2, Properties.RaiseReach(1, 2, longHaft));
+        Assert.Null(Properties.Reach(Catalogue.Content.Find<ItemDefinition>("item.weapon.longbow")!.Weapon!, []));
     }
 
     // --- Rule 4 (load refusals) ---
@@ -369,6 +425,37 @@ public class W211CheckTests
             $"$.items[{Index(Items, "item.weapon.greataxe")}].weapon.altDamageType");
     }
 
+    [Fact]
+    public void Rule_12_a_property_type_choice_pushes_a_third_family_over_the_cap()
+    {
+        var set = ItemFixtures.RepositoryWith(
+        [
+            AltDagger,
+            AltFlail,
+            .. PropertyFixtures.Property(
+                "{\"id\": \"prop.test_two_types\", \"table\": \"weaponMinor\", \"value\": 1, \"wave\": \"M1\", \"test\": [\"type\"], \"effectKinds\": [\"typeChange\"], \"typeChange\": {\"mode\": \"whole\", \"damageTypes\": [\"bludgeoning\", \"piercing\"]}}",
+                "Two Types"),
+            .. PropertyFixtures.Notable("item.weapon.test_two_type_axe", "item.weapon.greataxe", "common", "prop.test_two_types"),
+        ]);
+        Assert.True(string.CompareOrdinal("item.weapon.test_two_type_axe", "item.weapon.flail") > 0);
+        var failure = Fails(new AltTypeCapCheck(), set, Items, $"$.items[{IndexIn(set, Items, "item.weapon.test_two_type_axe")}].properties.fixed[0]");
+        Assert.Contains("(W 21.1 rule 12)", failure.Problem, StringComparison.Ordinal);
+    }
+
+    // pin: passes at HEAD (no property half yet); positive control: Rule_12_a_property_type_choice_pushes_a_third_family_over_the_cap.
+    [Fact]
+    public void Rule_12_Converted_is_not_a_choice()
+    {
+        var set = ItemFixtures.RepositoryWith(
+        [
+            AltDagger,
+            AltFlail,
+            .. PropertyFixtures.Notable("item.weapon.test_converted", "item.weapon.longsword", "common", "prop.converted_bludgeoning"),
+        ]);
+        Assert.Single(set.Find<PropertyDefinition>("prop.converted_bludgeoning")!.TypeChange!.DamageTypes);
+        Assert.Empty(new AltTypeCapCheck().Run(set));
+    }
+
     // --- Rule 13 ---
 
     [Fact]
@@ -520,7 +607,7 @@ public class W211CheckTests
 
             if (row[2].Contains("deferral", StringComparison.Ordinal))
             {
-                Assert.Matches(@"M1-22|M1-16e|M2|Later", row[3]);
+                Assert.Matches(@"M1-22|M2|Later", row[3]);
             }
         }
 
@@ -531,10 +618,10 @@ public class W211CheckTests
             Assert.Equal("deferral", rows[deferred - 1][2]);
         }
 
-        Assert.Equal("check + deferral", rows[2][2]);
+        Assert.Equal("check", rows[2][2]);
         Assert.Equal("refusal + check + deferral", rows[9][2]);
         Assert.Equal("check", rows[10][2]);
-        Assert.Equal("check + deferral", rows[11][2]);
+        Assert.Equal("check", rows[11][2]);
         Assert.Equal("deferral", rows[16][2]);
         Assert.Contains("Later", rows[16][3], StringComparison.Ordinal);
     }
@@ -559,6 +646,27 @@ public class W211CheckTests
             "Keen"),
         .. PropertyFixtures.Notable("item.weapon.test_keen_bow", "item.weapon.longbow", "common", "prop.test_keen"),
     ];
+
+    // Rule 3's fixture raiser: `prop.test_far_reach`, a minor M1 `reachUp` record with cap 3 and
+    // <paramref name="capMinReach2"/> on a minReach 2 weapon.
+    private static (string File, Func<string, string> Edit)[] FarReach(int capMinReach2) =>
+        PropertyFixtures.Property(
+            $"{{\"id\": \"prop.test_far_reach\", \"table\": \"weaponMinor\", \"value\": 1, \"wave\": \"M1\", \"test\": [\"targeting\"], \"effectKinds\": [\"reachUp\"], \"reachUp\": {{\"cap\": 3, \"capMinReach2\": {capMinReach2}}}}}",
+            "Far Reach");
+
+    // The effective (minReach, reach) of the item <paramref name="id"/> in <paramref name="set"/>, after its properties.
+    private static (int Min, int Max)? ReachOf(ContentSet set, string id)
+    {
+        var item = set.Find<ItemDefinition>(id)!;
+        return Properties.Reach(item.Weapon!, Properties.Of(set, item));
+    }
+
+    // Rule 12's two alt-type families: the dagger and the flail with an `altDamageType`.
+    private static (string File, Func<string, string> Edit) AltDagger =>
+        On(Items, "item.weapon.dagger", "\"damageType\": \"piercing\"", "\"damageType\": \"piercing\", \"altDamageType\": \"slashing\"");
+
+    private static (string File, Func<string, string> Edit) AltFlail =>
+        On(Items, "item.weapon.flail", "\"damageType\": \"bludgeoning\"", "\"damageType\": \"bludgeoning\", \"altDamageType\": \"piercing\"");
 
     // The mace item made light, so the mace has a chassis feature a plain club lacks.
     private static (string File, Func<string, string> Edit) LightMace =>

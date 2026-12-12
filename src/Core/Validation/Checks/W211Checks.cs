@@ -225,16 +225,19 @@ public sealed class VerbWaveCheck : WeaponRecordCheck
 /// or else a base reach above <see cref="BaseReachMax"/> (W 8: base reach is 1 or 2; reach 3 comes only from the Long
 /// Haft property on a <c>minReach</c> 2 weapon); and, at <c>weapon.minReach</c>, <c>minReach</c> above <c>reach</c>,
 /// <c>minReach</c> above 1 on a family without <c>improvised</c> (no close attack), or reach 3 or more with
-/// <c>minReach</c> 1. Reach 3 made reachable by a property (Long Haft) is deferred to the property engine (M1-16e).
+/// <c>minReach</c> 1. The property half (M1-16e-1 lead's call 10) walks the item's fixed properties from the base reach
+/// with <see cref="Properties.RaiseReach"/>: the first record that raised the reach above <c>reachMax</c>, or to 3 or
+/// more with <c>minReach</c> 1, fails once at <c>properties.fixed[k]</c>. A record that leaves the reach as it is never
+/// fails, so a base reach that already fails is reported by the base half alone.
 /// </summary>
 public sealed class ReachCheck : WeaponRecordCheck
 {
     /// <summary>The largest base reach an item may carry (W 8): reach 3 is reached only through the Long Haft property.</summary>
     public const int BaseReachMax = 2;
 
-    /// <summary>The check, reading the family and item records and the weapon tuning.</summary>
+    /// <summary>The check, reading the family, item and property records and the weapon tuning.</summary>
     public ReachCheck()
-        : base("content.W211.Reach", ItemsFile, WeaponsFile)
+        : base("content.W211.Reach", ItemsFile, WeaponsFile, PropertiesFile)
     {
     }
 
@@ -259,7 +262,7 @@ public sealed class ReachCheck : WeaponRecordCheck
                 fail(
                     ItemsFile,
                     WeaponAt(i, "reach"),
-                    $"item \"{item.Id}\" has base reach {reach}, above {BaseReachMax}; reach 3 comes only from the Long Haft property (W 8; M1-16e).");
+                    $"item \"{item.Id}\" has base reach {reach}, above {BaseReachMax}; reach 3 comes only from the Long Haft property (W 8).");
             }
 
             if (minReach > reach)
@@ -277,6 +280,41 @@ public sealed class ReachCheck : WeaponRecordCheck
             {
                 fail(ItemsFile, WeaponAt(i, "minReach"), $"item \"{item.Id}\" has reach {reach} with minReach 1 (W 21.1 rule 3).");
             }
+
+            CheckProperties(content, i, item, minReach, reach, reachMax, fail);
+        }
+    }
+
+    // The property half: the first record that raised the reach past the rule fails, once.
+    private static void CheckProperties(
+        ContentSet content,
+        int i,
+        ItemDefinition item,
+        int minReach,
+        int reach,
+        int reachMax,
+        Action<string, string, string> fail)
+    {
+        var properties = Properties.Of(content, item);
+        for (int k = 0; k < properties.Length; k++)
+        {
+            if (properties[k].ReachUp is not { } up)
+            {
+                continue;
+            }
+
+            int next = Properties.RaiseReach(minReach, reach, up);
+            if (next > reach && (next > reachMax || (next >= 3 && minReach == 1)))
+            {
+                string why = next > reachMax ? $"above reachMax {reachMax}" : "with minReach 1";
+                fail(
+                    ItemsFile,
+                    Item(Member(Member(ItemAt(i), "properties"), "fixed"), k),
+                    $"item \"{item.Id}\": property \"{properties[k].Id}\" raises its reach to {next}, {why} (W 21.1 rule 3).");
+                return;
+            }
+
+            reach = next;
         }
     }
 }
@@ -544,15 +582,17 @@ public sealed class QuickdrawTypeCheck : WeaponRecordCheck
 }
 
 /// <summary>
-/// W 21.1 rule 12: no more than the tuning's <c>altDamageTypeFamiliesMax</c> families have an item whose
-/// <c>altDamageType</c> is set. Walking those items by id, the first whose family goes over the cap fails, once, at its
-/// <c>weapon.altDamageType</c>. A type choice from a property is deferred to the property engine (M1-16e).
+/// W 21.1 rule 12: no more than the tuning's <c>altDamageTypeFamiliesMax</c> families have an item with a per-attack
+/// type choice: an <c>altDamageType</c>, or a fixed property whose <c>typeChange</c> lists 2 or more damage types
+/// (M1-16e-1 lead's call 11; Converted and Edge name one type, so they are not choices). Walking those items by id, the
+/// first whose family goes over the cap fails, once, at its <c>weapon.altDamageType</c> when it has one, else at
+/// <c>properties.fixed[k]</c> of its first choice property.
 /// </summary>
 public sealed class AltTypeCapCheck : WeaponRecordCheck
 {
-    /// <summary>The check, reading the family and item records and the weapon tuning.</summary>
+    /// <summary>The check, reading the family, item and property records and the weapon tuning.</summary>
     public AltTypeCapCheck()
-        : base("content.W211.AltTypeCap", ItemsFile, WeaponsFile)
+        : base("content.W211.AltTypeCap", ItemsFile, WeaponsFile, PropertiesFile)
     {
     }
 
@@ -562,9 +602,10 @@ public sealed class AltTypeCapCheck : WeaponRecordCheck
         int max = Tuning(content).AltDamageTypeFamiliesMax;
         var counted = ImmutableArray.CreateBuilder<string>();
         var items = WeaponItems(content)
-            .Where(x => x.Weapon.AltDamageType is not null)
+            .Select(x => (x.Index, x.Item, Field: ChoiceField(content, x.Index, x.Item, x.Weapon)))
+            .Where(x => x.Field is not null)
             .OrderBy(x => x.Item.Id, StringComparer.Ordinal);
-        foreach (var (i, item, _, _) in items)
+        foreach (var (i, item, field) in items)
         {
             if (counted.Contains(item.Family, StringComparer.Ordinal))
             {
@@ -576,11 +617,32 @@ public sealed class AltTypeCapCheck : WeaponRecordCheck
             {
                 fail(
                     ItemsFile,
-                    WeaponAt(i, "altDamageType"),
+                    field!,
                     $"item \"{item.Id}\" makes \"{item.Family}\" family {counted.Count} with a per-attack type choice, above altDamageTypeFamiliesMax {max} (W 21.1 rule 12).");
                 return;
             }
         }
+    }
+
+    // Where item i's per-attack type choice is written: its `weapon.altDamageType`, else its first fixed property whose
+    // type change lists 2 or more types; null for no choice.
+    private static string? ChoiceField(ContentSet content, int i, ItemDefinition item, WeaponDefinition weapon)
+    {
+        if (weapon.AltDamageType is not null)
+        {
+            return WeaponAt(i, "altDamageType");
+        }
+
+        var properties = Properties.Of(content, item);
+        for (int k = 0; k < properties.Length; k++)
+        {
+            if (properties[k].TypeChange is { DamageTypes.Length: >= 2 })
+            {
+                return Item(Member(Member(ItemAt(i), "properties"), "fixed"), k);
+            }
+        }
+
+        return null;
     }
 }
 
