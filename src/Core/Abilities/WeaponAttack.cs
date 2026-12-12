@@ -1429,43 +1429,110 @@ internal static class WeaponAttack
     }
 
     /// <summary>
-    /// The forced-movement parts of <paramref name="ability"/>'s hit on <paramref name="target"/> at W 7.5 step 10
-    /// (M1-16c-2 Task 7; W 7.1 :659, W 7.2 rule 4; lead's calls 13 and 15): the record's own parts, then Push's verb
-    /// part, a push of <see cref="PushSquares"/> verb-sourced as the verb's <c>verbSourcedMove</c> says. The verb part is
-    /// there when the plan's verb is <see cref="VerbIds.Push"/> (on, and not declined: <see cref="Plan"/>) and the target
-    /// is no more than one size larger than <paramref name="user"/> (<see cref="AbilityUse.TooLarge"/>); the verb-moved
-    /// drop and the cut to 3 are the plan's (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>).
-    /// Resolution reads it after step 9, and the preview on the paid state (assuming the target survives step 8).
+    /// W 7.5 step 10's forced-movement parts with where Push's part is (M1-16e-3 lead's call 13; Critic S10): see
+    /// <see cref="WeaponAttack.StepTenOf"/>. <see cref="PushPart"/> is Push's verb part's index in <see cref="Parts"/>
+    /// (null when the part is absent); <see cref="ChargeParts"/> are the ascending indices of the charge's parts (empty
+    /// without a charge; not contiguous, as the order interleaves the record's parts).
+    /// </summary>
+    internal sealed record StepTen(ImmutableArray<ForcedPart> Parts, int? PushPart, ImmutableArray<int> ChargeParts);
+
+    /// <summary>
+    /// The forced-movement parts of <paramref name="ability"/>'s hit on <paramref name="target"/> at W 7.5 step 10, as
+    /// <see cref="StepTenOf"/> gives them; kept for callers that want the parts alone.
     /// </summary>
     internal static ImmutableArray<ForcedPart> StepTenParts(
-        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan)
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan) =>
+        StepTenOf(rules, s, user, target, ability, plan).Parts;
+
+    /// <summary>
+    /// The forced-movement parts of <paramref name="ability"/>'s hit on <paramref name="target"/> at W 7.5 step 10
+    /// (M1-16c-2 Task 7; W 7.1 :659, W 7.2 rule 4; lead's calls 13 and 15), with Push's index. Without a
+    /// <paramref name="charge"/> the record's own parts come as stated, then Push's verb part. With one the order is W
+    /// 7.2's (:702-705): the record's non-verb parts, the charge's non-verb parts, the record's verb parts, the charge's
+    /// verb parts, then Push's verb part. Push's part, a push of <see cref="PushSquares"/> verb-sourced as the verb's
+    /// <c>verbSourcedMove</c> says, is there when the plan's verb is <see cref="VerbIds.Push"/> (on, and not declined:
+    /// <see cref="Plan"/>) and the target is no more than one size larger than <paramref name="user"/>
+    /// (<see cref="AbilityUse.TooLarge"/>); the verb-moved drop and the cut to 3 are the plan's
+    /// (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>).
+    /// Resolution reads it after step 9, and the preview on the paid state (assuming the target survives step 8).
+    /// </summary>
+    internal static StepTen StepTenOf(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan,
+        AbilityDefinition? charge = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(ability);
         ArgumentNullException.ThrowIfNull(plan);
-        ImmutableArray<ForcedPart> parts = ability.ForcedMovement.IsDefault ? [] : ability.ForcedMovement;
+        ImmutableArray<ForcedPart> record = ability.ForcedMovement.IsDefault ? [] : ability.ForcedMovement;
+        ImmutableArray<ForcedPart> parts = record;
+        var chargeParts = ImmutableArray<int>.Empty;
+        if (charge is not null && !charge.ForcedMovement.IsDefault && !charge.ForcedMovement.IsEmpty)
+        {
+            var own = charge.ForcedMovement;
+            var builder = ImmutableArray.CreateBuilder<ForcedPart>();
+            var marks = ImmutableArray.CreateBuilder<int>();
+            foreach (var part in record)
+            {
+                if (!part.VerbSourced)
+                {
+                    builder.Add(part);
+                }
+            }
+
+            foreach (var part in own)
+            {
+                if (!part.VerbSourced)
+                {
+                    marks.Add(builder.Count);
+                    builder.Add(part);
+                }
+            }
+
+            foreach (var part in record)
+            {
+                if (part.VerbSourced)
+                {
+                    builder.Add(part);
+                }
+            }
+
+            foreach (var part in own)
+            {
+                if (part.VerbSourced)
+                {
+                    marks.Add(builder.Count);
+                    builder.Add(part);
+                }
+            }
+
+            parts = builder.ToImmutable();
+            chargeParts = marks.ToImmutable();
+        }
+
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, VerbIds.Push, StringComparison.Ordinal)
             || s.FindUnit(user) is not { } wielder || s.FindUnit(target) is not { } moved
             || AbilityUse.TooLarge(wielder.Size, moved.Size))
         {
-            return parts;
+            return new StepTen(parts, null, chargeParts);
         }
 
-        return parts.Add(new ForcedPart(ForcedKind.Push, PushSquares(rules, plan), VerbSourced: verb.VerbSourcedMove));
+        return new StepTen(
+            parts.Add(new ForcedPart(ForcedKind.Push, PushSquares(rules, plan), VerbSourced: verb.VerbSourcedMove)),
+            parts.Length,
+            chargeParts);
     }
 
     /// <summary>
-    /// Whether Push's verb part of <paramref name="parts"/> (<see cref="StepTenParts"/> of <paramref name="ability"/>)
-    /// contributes to <paramref name="forced"/>, their step-10 plan: the part is there (it is last, after the record's) and
-    /// keeps at least 1 square after the verb-moved drop and the cut to 3 (<see cref="ForcedMovement.Contributes"/>).
-    /// Only then does the hit raise Push's <see cref="VerbFired"/> or show its preview line (lead's call 13).
+    /// Whether Push's verb part of <paramref name="stepTen"/> contributes to <paramref name="forced"/>, their step-10
+    /// plan: the part is there (<see cref="StepTen.PushPart"/>, wherever it sits among a charge's parts) and keeps at
+    /// least 1 square after the verb-moved drop and the cut to 3 (<see cref="ForcedMovement.Contributes"/>). Only then
+    /// does the hit raise Push's <see cref="VerbFired"/> or show its preview line (lead's call 13).
     /// </summary>
-    internal static bool PushContributes(AbilityDefinition ability, ImmutableArray<ForcedPart> parts, ForcedPlan? forced)
+    internal static bool PushContributes(StepTen stepTen, ForcedPlan? forced)
     {
-        ArgumentNullException.ThrowIfNull(ability);
-        int record = ability.ForcedMovement.IsDefault ? 0 : ability.ForcedMovement.Length;
-        return forced is not null && parts.Length > record && ForcedMovement.Contributes(forced, parts, parts.Length - 1);
+        ArgumentNullException.ThrowIfNull(stepTen);
+        return forced is not null && stepTen.PushPart is { } i && ForcedMovement.Contributes(forced, stepTen.Parts, i);
     }
 
     /// <summary>

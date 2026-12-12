@@ -1217,11 +1217,12 @@ internal static class Resolution
             {
                 // W 7.5 step 10 (M1-16c-2 Task 7): the record's parts and Push's verb part, planned once from the user's
                 // square now. Push fires only when its part contributed: Applied when the target moved, else Blocked.
-                var parts = WeaponAttack.StepTenParts(rules, s, use.User, target, use.Ability, plan);
+                var stepTen = WeaponAttack.StepTenOf(rules, s, use.User, target, use.Ability, plan);
+                var parts = stepTen.Parts;
                 var before = s;
                 ForcedPlan? forced;
                 (s, forced) = LandRest(rules, s, use, target, parts, damage, extraEffects, events);
-                if (WeaponAttack.PushContributes(use.Ability, parts, forced))
+                if (WeaponAttack.PushContributes(stepTen, forced))
                 {
                     pending ??= new VerbFired(
                         VerbIds.Push, use.User, [target], forced!.Path.Length >= 1 ? VerbResult.Applied : VerbResult.Blocked);
