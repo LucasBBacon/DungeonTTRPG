@@ -230,7 +230,7 @@ public static class Pools
     }
 
     // The spent counts with poolId's set to value: sorted by ordinal pool id, a zero dropped.
-    private static ImmutableArray<PoolSpend> WithSpent(ImmutableArray<PoolSpend> spent, string poolId, int value)
+    internal static ImmutableArray<PoolSpend> WithSpent(ImmutableArray<PoolSpend> spent, string poolId, int value)
     {
         var builder = ImmutableArray.CreateBuilder<PoolSpend>(spent.Length + 1);
         bool placed = false;

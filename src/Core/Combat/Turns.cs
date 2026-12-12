@@ -195,12 +195,14 @@ public static class Turns
     /// <summary>
     /// Combat start's step 4 (M1-10 rulings record 5): every unit's turn budget made fresh, then every
     /// <see cref="RefillTag.Fight"/> pool refilled; <see cref="RefillTag.Turn"/> pools are not refilled (M1-11 owner
-    /// ruling 2). It also raises <see cref="GameState.TurnId"/> by 1, the declaration's id (M1-16b-2 lead's call 5), so
+    /// ruling 2); then every item <see cref="RefillTag.Fight"/> pool, <see cref="Items.ItemPools.Refilled"/>, on every
+    /// instance wherever it is, silently (M1-16e-3 lead's call 5). It also raises <see cref="GameState.TurnId"/> by 1, the declaration's id (M1-16b-2 lead's call 5), so
     /// the opener's view and the fight see one id. <see cref="BeginCombat"/> runs it, after the combat-start condition step; an opener is validated on
     /// <see cref="CombatStartView"/>, which ends with it.
     /// </summary>
     internal static GameState FightReady(RulesContext rules, GameState s) =>
-        Pools.RefillAll(rules, FreshBudgets(s), RefillTag.Fight) with { TurnId = checked(s.TurnId + 1) };
+        Items.ItemPools.Refilled(rules, Pools.RefillAll(rules, FreshBudgets(s), RefillTag.Fight), RefillTag.Fight)
+            with { TurnId = checked(s.TurnId + 1) };
 
     /// <summary>
     /// Marks <paramref name="striker"/> as "opener charged, first turn not yet started" (M1-11 plan call 6). It sets only

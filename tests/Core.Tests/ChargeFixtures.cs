@@ -88,6 +88,21 @@ internal static class ChargeFixtures
             pools: AbilityFixtures.PoolTable,
             items: [.. ItemFixtures.All, WeaponFixtures.Wand]);
 
+    /// <summary>
+    /// <paramref name="s"/> after <paramref name="times"/> spends of <paramref name="propertyId"/>'s pool on item
+    /// <paramref name="item"/>, held by <paramref name="unit"/> (<see cref="ItemPools.Spend"/>, folded): a scene's
+    /// starting spends, so it checks no legality (<see cref="ItemPools.CheckSpend"/> is the emitter's).
+    /// </summary>
+    public static GameState Spend(GameState s, UnitId unit, int item, string propertyId, int times = 1)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            s = ItemPools.Spend(s, unit, item, propertyId).Next;
+        }
+
+        return s;
+    }
+
     /// <summary>As <see cref="Rules"/>, with <paramref name="extra"/> abilities (as <see cref="SignatureFixtures.RulesWith"/>).</summary>
     public static RulesContext RulesWith(ImmutableArray<AbilityDefinition> extra, params string[] effects) =>
         RulesContext.Create(

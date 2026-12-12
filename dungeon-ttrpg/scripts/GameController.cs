@@ -227,6 +227,8 @@ public partial class GameController : Node3D
             case ItemClaimed:
             case WeaponSetsSwapped:
                 return false;   // the inventory and loot UI is M1-25's and M1-37's; the demo shows no items yet
+            case ItemChargeSpent:
+                return false;   // item charges show with M1-25's property UI
             default:
                 GD.PushWarning($"No display for event {e}");
                 return false;
