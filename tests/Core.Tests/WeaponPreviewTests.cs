@@ -498,6 +498,37 @@ public class WeaponPreviewTests
         Assert.True(asked >= 1, "No Thudding Greatclub case asks at step 7.");
     }
 
+    [Fact]
+    public void A_taken_Thunderous_differs_from_the_preview()
+    {
+        // M1-16e-3 Task 7 (lead's call 14; the stated gap, carried to M1-25): the preview is step 7's decline path, so on a
+        // Thudding Greatclub hit it shows a Topple line and no forced move. A taken Thunderous reserves the save slot (no
+        // Topple) and pushes 2; a declined one matches the preview. The seed-108 row is an opener, so its round marks are
+        // gone by round 1: the events alone are read.
+        var c = Generate("item.weapon.thudding_greatclub", AttackMode.Melee, 108);
+        var t = Assert.Single(c.Preview().Targets);
+        Assert.Contains(t.Attack!.Verbs, v => v.Verb == VerbIds.Topple);
+        Assert.DoesNotContain(t.Attack.Verbs, v => v.Verb == VerbIds.Push);
+
+        var asked = Engine.Apply(c.S, c.Command, c.Rules);
+        Assert.True(asked.Ok, asked.Error.ToString());
+        Assert.Equal("ability.item.thunderous", asked.State.Resolution!.Candidate);
+
+        var taken = Engine.Apply(asked.State, new AnswerDecisionCommand(asked.State.Pending!.Id, Resolution.Take), c.Rules);
+        Assert.True(taken.Ok, taken.Error.ToString());
+        Assert.DoesNotContain(taken.Events, e => e is VerbFired { Verb: VerbIds.Topple });
+        Assert.DoesNotContain(taken.Events, e => e is ConditionApplied { ConditionId: Conditions.ProneId });
+        var moved = Assert.Single(taken.Events.OfType<ForcedMoved>());
+        Assert.Equal((F, 2), (moved.Moved, moved.Squares));
+        Assert.True(taken.Events.IndexOf(moved) < taken.Events.IndexOf(Assert.Single(taken.Events.OfType<SaveRolled>())));
+
+        var declined = c.Resolve();
+        Assert.True(declined.Ok, declined.Error.ToString());
+        Assert.Contains(declined.Events, e => e is VerbFired { Verb: VerbIds.Topple });
+        Assert.Single(declined.Events.OfType<SaveRolled>());
+        Assert.DoesNotContain(declined.Events, e => e is ForcedMoved);
+    }
+
     [Theory]
     [MemberData(nameof(Cases))]
     public void Preview_equals_resolution(string item, AttackMode mode, int seed)

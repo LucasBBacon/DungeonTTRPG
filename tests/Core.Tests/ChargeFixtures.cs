@@ -17,6 +17,15 @@ internal static class ChargeFixtures
     /// <summary>An uncommon warhammer notable holding Thunderous.</summary>
     public const string ThunderousWarhammer = "item.weapon.test_thunderous_warhammer";
 
+    /// <summary>A rare warhammer notable holding Heavy Push and Thunderous (M1-16e-3 Task 7: value 3).</summary>
+    public const string HeavyThunderousWarhammer = "item.weapon.test_heavy_thunderous_warhammer";
+
+    /// <summary>
+    /// A rare warhammer notable holding Driving and Thunderous (M1-16e-3 Task 7, Review Focus 2: a declined Push with a
+    /// taken Thunderous raises no Driving step).
+    /// </summary>
+    public const string DrivingThunderousWarhammer = "item.weapon.test_driving_thunderous_warhammer";
+
     /// <summary>A common pike notable holding Keep Back.</summary>
     public const string KeepBackPike = "item.weapon.test_keep_back_pike";
 
@@ -68,6 +77,9 @@ internal static class ChargeFixtures
             MarkAbility,
             $"{{\"id\": \"{MarkAbility}\", \"kind\": \"limited\", \"cost\": \"onHit\", \"effects\": [\"{WeaponFixtures.TraitMarkId}\"]}}")),
         .. PropertyFixtures.Notable(ThunderousWarhammer, "item.weapon.warhammer", "uncommon", "prop.thunderous"),
+        .. PropertyFixtures.Notable(HeavyThunderousWarhammer, "item.weapon.warhammer", "rare", "prop.heavy_push", "prop.thunderous"),
+        .. PropertyFixtures.Notable(
+            DrivingThunderousWarhammer, "item.weapon.warhammer", "rare", PropertyRules.DrivingId, "prop.thunderous"),
         .. PropertyFixtures.Notable(KeepBackPike, "item.weapon.pike", "common", "prop.keep_back"),
         .. PropertyFixtures.Notable(KeepBackShortGripPike, "item.weapon.pike", "uncommon", PropertyRules.ShortGripId, "prop.keep_back"),
         .. PropertyFixtures.Notable(ForestrokeDagger, "item.weapon.dagger", "common", PropertyRules.ForestrokeId),

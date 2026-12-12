@@ -161,4 +161,39 @@ public class VerbPipelineOrderTests
             Assert.Equal(new ExploitApplied(H, 1, plan.Source.Die.Sides, false), r.Events.OfType<ExploitApplied>().Single());
         }
     }
+
+    // M1-16e-3 Task 7 (lead's calls 13-15): the hero (1, Strength 2, level 1) at (0,1) with the Thunderous fixture
+    // warhammer; the exposed, Frail tough foe F (2) at (1,1). Thunderous taken: the damage (step 8), no Topple, one forced
+    // move of Thunderous's 2 and Push's 1 (step 10, a UnitMoved per square), the save and Dazed (step 11), then Push's VerbFired (step 15).
+    [Fact]
+    public void A_Thunderous_hit_runs_steps_8_10_11_15_in_order()
+    {
+        var rules = ChargeFixtures.RulesWith([PushOne, MonsterShot]);
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [Hero(1, 0, 1, str: 2), ToughFoe(2, 1, 1)], seed);
+            return InFight(Give(Give(Arm(rules, s, H, ChargeFixtures.ThunderousWarhammer), F, AbilityFixtures.Exposed), F, FrailId), H, F);
+        }
+
+        static bool Asks(StepResult r) => PlainHit(r) && r.State.Pending is { Kind: DecisionKind.OnHit };
+        var asked = Use(rules, Make(SeedWhere(Make, x => Use(rules, x, H, F), Asks)), H, F);
+        Assert.True(Asks(asked));
+        Assert.Equal("ability.item.thunderous", asked.State.Resolution!.Candidate);
+        var hammer = Inventory.At(asked.State, new WeaponSetSlot(H, WeaponSetId.A, Hand.Main))!;
+        Assert.False(Weapons.IsStrained(rules, asked.State, H, rules.FindItem(hammer.Record)!));
+
+        var r = Engine.Apply(asked.State, new AnswerDecisionCommand(asked.State.Pending!.Id, Resolution.Take), rules);
+        Assert.True(r.Ok, r.Error.ToString());
+
+        Assert.Equal(
+            [
+                typeof(DamageRolled), typeof(DamageDealt), typeof(UnitMoved), typeof(UnitMoved), typeof(UnitMoved),
+                typeof(ForcedMoved), typeof(SaveRolled), typeof(ConditionApplied), typeof(VerbFired), typeof(AbilityResolved),
+            ],
+            FromDamage(r));
+        Assert.Equal((F, 3), (r.Events.OfType<ForcedMoved>().Single().Moved, r.Events.OfType<ForcedMoved>().Single().Squares));
+        Assert.Equal(("cond.dazed", F), (r.Events.OfType<ConditionApplied>().Single().ConditionId, r.Events.OfType<ConditionApplied>().Single().Holder));
+        var fired = r.Events.OfType<VerbFired>().Single();
+        Assert.Equal((VerbIds.Push, H, VerbResult.Applied), (fired.Verb, fired.Source, fired.Result));
+    }
 }

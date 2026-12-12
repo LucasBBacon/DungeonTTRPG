@@ -1398,18 +1398,21 @@ internal static class WeaponAttack
     /// attempted on <paramref name="target"/> after <paramref name="plan"/>'s hit; else null. It would when the plan's verb
     /// is <see cref="VerbIds.Topple"/> (on, and not declined: <see cref="Plan"/>), the target is present (it survived
     /// step 8), is not Prone, holds no live <see cref="RoundKeys.Topple"/> round mark (from any attacker: once per round
-    /// per target) and its save slot is free. No own-turn gate here: Topple is off on reactions through <see cref="VerbOf"/>. An
+    /// per target) and its save slot is free: <paramref name="reserved"/> is true when a taken charge with a <c>resolve</c>
+    /// holds it (M1-16e-3 lead's call 14; W:905-910), and the preview, the decline path, never passes it. No own-turn gate
+    /// here: Topple is off on reactions through <see cref="VerbOf"/>. An
     /// <c>autoFail.fortitude</c> target still gets the setup; the caller reads the auto-fail. The preview (on the paid
     /// state) and resolution (after step 8) both read it.
     /// </summary>
-    internal static ContestSetup? ToppleSave(RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan)
+    internal static ContestSetup? ToppleSave(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, bool reserved = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(plan);
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, VerbIds.Topple, StringComparison.Ordinal)
             || s.FindUnit(target) is null || CoreConditions.HoldsProne(s, target)
-            || GameState.RoundMarked(s, target, RoundKeys.Topple) || !SaveSlotFree())
+            || GameState.RoundMarked(s, target, RoundKeys.Topple) || !SaveSlotFree(reserved))
         {
             return null;
         }
@@ -1617,8 +1620,9 @@ internal static class WeaponAttack
         return null;
     }
 
-    // The target's rider save slot (W 7.2): a seam, always free in M1. M2's rider saves fill it.
-    private static bool SaveSlotFree() => true;
+    // The target's rider save slot (W 7.2): free unless `reserved`, a taken charge with a resolve holding it for its
+    // step-11 save (M1-16e-3 lead's call 14; W:905-910: Thunderous gives up the hit's Topple). M2's rider saves fill it too.
+    private static bool SaveSlotFree(bool reserved) => !reserved;
 
     // Whether the user's LastUsed holds key at the current turn id (W 20.3; plan call 14; W 7.2 rule 10).
     internal static bool Spent(GameState s, UnitId user, string key)

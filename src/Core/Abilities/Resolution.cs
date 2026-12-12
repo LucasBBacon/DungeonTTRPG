@@ -274,7 +274,8 @@ internal static class Resolution
     /// opener before round 1, a <see cref="RefillTag.Turn"/> pool spend is merged into
     /// <see cref="OpenerCharge.TurnPools"/> (sorted by pool id, counts summed); a candidate the frame's weapon grants
     /// (M1-16e-3) is paid by the item too (<see cref="PayCharge"/>, <see cref="ItemChargeSpent"/>). The hit then lands
-    /// (<see cref="LandWeapon"/>) with the candidate's effects after the weapon's own (step 11). Declining asks about
+    /// (<see cref="LandWeapon"/>) with the candidate as its charge: its forced parts join step 10, and its save or its
+    /// effects come after the weapon's own effects (step 11). Declining asks about
     /// the next offered <c>onHit</c> ability after the candidate in the walk (<see cref="NextOnHit"/>; a new decision and frame,
     /// <see cref="DecisionRequested"/> last), or else lands the hit with nothing more: at most one is taken per hit (plan
     /// call 18). Nothing is drawn before the landing. Then the remaining targets and <see cref="AbilityResolved"/> follow
@@ -331,12 +332,12 @@ internal static class Resolution
                 $"The asked candidate \"{frame.Candidate}\" is neither held by unit {frame.User.Value} nor granted by its weapon [{frame.Weapon}].");
         }
 
-        var extra = default(ImmutableArray<AbilityEffect>);
+        AbilityDefinition? charge = null;
         if (take)
         {
             (s, var pools) = PayCharge(rules, s, frame.User, onHit, GrantorOf(rules, s, frame.User, onHit.Id, plan, role), events);
             s = ChargeOpener(rules, s, frame.User, pools);
-            extra = onHit.Effects;
+            charge = onHit;
         }
         else if (NextOnHit(rules, s, frame.User, target, ability, plan, role, frame.Candidate) is { } next)
         {
@@ -344,7 +345,7 @@ internal static class Resolution
             return (events.ToImmutable(), s);
         }
 
-        s = LandWeapon(rules, s, use, target, plan, result, events, extra);
+        s = LandWeapon(rules, s, use, target, plan, result, events, charge);
         if (s.Resolution is { } again && s.Ended is null)
         {
             // M1-16c-2 Task 11 (defensive: no M1 on-hit fixture holds a Cleave weapon): the landing's Cleave asked, so the
@@ -1201,7 +1202,7 @@ internal static class Resolution
     // never aims or lunges, so the two never compete; the miss is not a hit for any rule. Then the stop. On a hit the
     // step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for the user, its
     // frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up); else, off the
-    // user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3), its effects landing after the weapon's;
+    // user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3) and LandWeapon lands it as the charge;
     // otherwise LandWeapon. `preWindow` is the setup before the reaction window (the plan's, or the suspended frame's),
     // which Graze's reaction test reads (W 7.6).
     private static GameState Struck(
@@ -1219,7 +1220,7 @@ internal static class Resolution
             if (s.Ended is null
                 && WeaponAttack.FloorerQualifies(result, parried, WeaponAttack.ToppleMissByFor(rules, plan.Source.Item, plan.Verb)))
             {
-                (s, _, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events);
+                (s, _, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events, reserved: false);
             }
 
             s = BindingParried(rules, s, target, use.User, parried, events);
@@ -1248,7 +1249,7 @@ internal static class Resolution
         {
             // M1-16d-2 lead's call 13: no ChargeOpener (off the own turn there is no opener) and no Suspend.
             (s, _) = PayCharge(rules, s, use.User, charge, grantor, events);
-            return LandWeapon(rules, s, use, target, plan, result, events, charge.Effects);
+            return LandWeapon(rules, s, use, target, plan, result, events, charge);
         }
 
         return LandWeapon(rules, s, use, target, plan, result, events);
@@ -1259,16 +1260,20 @@ internal static class Resolution
     /// <see cref="Unit.LastUsed"/> entry <see cref="TurnKeys.Exploit"/> is set to <see cref="GameState.TurnId"/> (only the
     /// attacker's unit is rebuilt), before the damage is rolled; then <see cref="Land"/> with the plan's parts (the damage,
     /// the record's forced movement and its effects); then <see cref="ExploitApplied"/> when the hit took Exploit and the run
-    /// has not ended, even if the target died. <paramref name="extraEffects"/>, when given (a taken step-7 <c>onHit</c>
-    /// ability's, M1-16b-2 Task 17), land after the record's effects with the same damage event (W 7.5 step 11). Between
+    /// has not ended, even if the target died. <paramref name="charge"/>, when given, is the taken step-7 <c>onHit</c>
+    /// ability (M1-16b-2 Task 17; M1-16e-3 Task 7) and joins steps 9 to 11: a charge with a <c>resolve</c> reserves the
+    /// target's step-9 save slot, so no Topple (lead's call 14, <see cref="WeaponAttack.ToppleSave"/>); its forced parts
+    /// join step 10 in W 7.2 order (<see cref="WeaponAttack.StepTenOf"/>; lead's call 13); and at step 11, after the
+    /// record's effects and with the same damage event, its effects land, or, when it has a <c>resolve</c>, its save gates
+    /// them (<see cref="ChargeSave"/>; lead's call 15). Between
     /// the landing and <see cref="ExploitApplied"/>, Skewer (step 12, <see cref="Skewered"/>) on <paramref name="result"/>,
     /// the roll that hit; its crit is <paramref name="result"/>'s; then Cleave (step 12, <see cref="Cleaved"/>), a second
     /// attack with its own roll from the same anchor, whose <see cref="VerbFired"/> fills the step-15 slot. When the
     /// Cleave's window asks (M1-16c-2 Task 11), the use suspends there and nothing of step 15 is raised: the resume
     /// (<c>DecideCleave</c>) raises it. On a target that stands after step 8, Topple (step 9, <see cref="Toppled"/>) runs
     /// between the damage and the forced movement, and its damage event goes on to the rest.
-    /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenParts"/>: the record's parts and Push's verb part,
-    /// one plan resolved once; Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
+    /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenOf"/>: the record's parts, the charge's and Push's
+    /// verb part, one plan resolved once; Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
     /// fills the step-15 slot only when its part contributed (<see cref="WeaponAttack.PushContributes"/>). When it
     /// contributed and the target moved, Driving (step 14, M1-16e-2 lead's call 18) steps the user into the vacated square
     /// (<see cref="WeaponAttack.DriveSquare"/> on the state just before step 10, then <see cref="Driven"/>), after the
@@ -1276,7 +1281,7 @@ internal static class Resolution
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
-        ImmutableArray<GameEvent>.Builder events, ImmutableArray<AbilityEffect> extraEffects = default)
+        ImmutableArray<GameEvent>.Builder events, AbilityDefinition? charge = null)
     {
         s = RecordAttackFacts(rules, s, use, target, plan);
         if (plan.ExploitDice > 0)
@@ -1293,17 +1298,19 @@ internal static class Resolution
         {
             DamageEvent damage;
             VerbFired? topple;
-            (s, damage, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events);
+            (s, damage, topple) = Toppled(
+                rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events, reserved: charge?.Resolve is not null);
             pending ??= topple;
             if (s.Ended is null && s.FindUnit(target) is not null)
             {
-                // W 7.5 step 10 (M1-16c-2 Task 7): the record's parts and Push's verb part, planned once from the user's
-                // square now. Push fires only when its part contributed: Applied when the target moved, else Blocked.
-                var stepTen = WeaponAttack.StepTenOf(rules, s, use.User, target, use.Ability, plan);
+                // W 7.5 step 10 (M1-16c-2 Task 7; M1-16e-3 lead's call 13): the record's parts, the charge's and Push's
+                // verb part, planned once from the user's square now. Push fires only when its part (StepTen.PushPart)
+                // contributed: Applied when the target moved, else Blocked.
+                var stepTen = WeaponAttack.StepTenOf(rules, s, use.User, target, use.Ability, plan, charge);
                 var parts = stepTen.Parts;
                 var before = s;
                 ForcedPlan? forced;
-                (s, forced) = LandRest(rules, s, use, target, parts, damage, extraEffects, events);
+                (s, forced) = LandRest(rules, s, use, target, parts, damage, charge, events);
                 if (WeaponAttack.PushContributes(stepTen, forced))
                 {
                     pending ??= new VerbFired(
@@ -1441,12 +1448,13 @@ internal static class Resolution
     // SaveRolled. Then Prone goes through the CO 9.2 pipeline from the blocks (ConditionEntry.Verb), its contest passed
     // unless the save succeeded, with the damage event `mark`. Returns the damage event after it (for LandRest) and the
     // VerbFired (Applied, or Resisted when the pipeline stopped Prone) for LandWeapon to raise at step 15, or Struck to
-    // raise as the miss branch's closing event; with no attempt, `mark` and null.
+    // raise as the miss branch's closing event; with no attempt, `mark` and null. `reserved` is true when a taken charge
+    // with a resolve holds the target's save slot (M1-16e-3 lead's call 14): then there is no attempt.
     private static (GameState Next, DamageEvent Mark, VerbFired? Fired) Toppled(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, DamageEvent mark,
-        ImmutableArray<GameEvent>.Builder events)
+        ImmutableArray<GameEvent>.Builder events, bool reserved)
     {
-        if (WeaponAttack.ToppleSave(rules, s, use.User, target, plan) is not { } setup)
+        if (WeaponAttack.ToppleSave(rules, s, use.User, target, plan, reserved) is not { } setup)
         {
             return (s, mark, null);
         }
@@ -1910,19 +1918,18 @@ internal static class Resolution
             : ForcedMovement.Plan(rules, s, user, holder.Pos, target, parts);
 
     // The damage of parts (the record's own, or a weapon plan's; a crit doubling the dice), then the forced movement
-    // (M1-13b plan call 8), then the ability's effects on a target that still stands, then extraEffects (a taken onHit
-    // ability's, M1-16b-2 Task 17) with the same damage event: LandDamage, then, when the target stands, LandRest with the
-    // ability's forced movement and a fresh damage event.
+    // (M1-13b plan call 8), then the ability's effects on a target that still stands: LandDamage, then, when the target
+    // stands, LandRest with the ability's forced movement, a fresh damage event and no charge.
     private static GameState Land(
         RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events,
-        ImmutableArray<DamagePart> parts, ImmutableArray<AbilityEffect> extraEffects = default)
+        ImmutableArray<DamagePart> parts)
     {
         bool alive;
         (s, alive) = LandDamage(rules, s, use, target, crit, events, parts);
         if (alive)
         {
             (s, _) = LandRest(
-                rules, s, use, target, use.Ability.ForcedMovement, new DamageEvent(TransformUsed: false), extraEffects, events);
+                rules, s, use, target, use.Ability.ForcedMovement, new DamageEvent(TransformUsed: false), charge: null, events);
         }
 
         return s;
@@ -1949,11 +1956,13 @@ internal static class Resolution
     // W 7.5 steps 10 and 11: the forced move of `parts` (M1-13b plan call 8: planned once, from the user's square now,
     // before the effects; skipped when ForcedPlanOf gives null, or when the verb-moved drop left nothing, so no ForcedMoved
     // is raised: M1-16c-2 lead's call 13), then, on a target that still stands, the ability's
-    // effects and extraEffects (a taken onHit ability's, M1-16b-2 Task 17), passing the damage event `mark` from one
-    // application to the next. Returns the forced plan (null when there was none) so a weapon landing can read it.
+    // effects and then the charge's (a taken onHit ability, M1-16b-2 Task 17), passing the damage event `mark` from one
+    // application to the next. A charge with no resolve lands its effects; one with a resolve lands them only through
+    // ChargeSave (M1-16e-3 lead's call 15; Review Focus 3), never also as plain effects, so Dazed is applied once.
+    // Returns the forced plan (null when there was none) so a weapon landing can read it.
     private static (GameState Next, ForcedPlan? Plan) LandRest(
         RulesContext rules, GameState s, InFlight use, UnitId target, ImmutableArray<ForcedPart> parts, DamageEvent mark,
-        ImmutableArray<AbilityEffect> extraEffects, ImmutableArray<GameEvent>.Builder events)
+        AbilityDefinition? charge, ImmutableArray<GameEvent>.Builder events)
     {
         var plan = ForcedPlanOf(rules, s, use.User, parts, target);
         if (plan is not null && !(plan.Contributing.IsEmpty && plan.VerbDropped))
@@ -1969,12 +1978,73 @@ internal static class Resolution
 
         var source = new EffectSource(use.User);
         (s, mark) = ApplyEffects(rules, s, use, target, use.Ability.Effects, source, mark, events);
-        if (!extraEffects.IsDefault && s.Ended is null && s.FindUnit(target) is not null)
+        if (charge is not null && s.Ended is null && s.FindUnit(target) is not null)
         {
-            (s, _) = ApplyEffects(rules, s, use, target, extraEffects, source, mark, events);
+            s = charge.Resolve is null
+                ? ApplyEffects(rules, s, use, target, charge.Effects, source, mark, events).Next
+                : ChargeSave(rules, s, use, target, charge, mark, events);
         }
 
         return (s, plan);
+    }
+
+    // W 7.5 step 11 for a taken charge with a resolve (M1-16e-3 lead's call 15; Critic S8; Review Focus 3): one save of
+    // the charge's SaveResolve (Thunderous: Fortitude) against the user's abilityDifficulty, as Toppled rolls it: an
+    // auto-failing target raises SaveAutoFailed and draws nothing; otherwise one d20 and SaveRolled. Then each of the
+    // charge's effects, every one a condition record (the load refuses others, Task 2), goes through the CO 9.2 pipeline
+    // on the AbilityUse entry, its contest passed unless the save succeeded, with the damage event `mark` passed from one
+    // application to the next. The forced movement has already landed (step 10), so a passed save gates the effects only;
+    // Decide and Saved are not reused, as they cancel forced movement on a pass. Stops when the run ends or the target
+    // is gone.
+    private static GameState ChargeSave(
+        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityDefinition charge, DamageEvent mark,
+        ImmutableArray<GameEvent>.Builder events)
+    {
+        var save = charge.Resolve is SaveResolve r
+            ? r.Save
+            : throw new InvalidOperationException($"The charge \"{charge.Id}\" resolves by {charge.Resolve}, not by a save.");
+        long difficulty = Effects.Number(rules, s, use.User, "abilityDifficulty");
+        bool saved = false;
+        if (Conditions.AutoFails(rules, s, target, save))
+        {
+            events.Add(new SaveAutoFailed(target, save));
+        }
+        else
+        {
+            var setup = Contests.PrepareSave(rules, s, target, save, difficulty);
+            D20Roll roll;
+            (roll, s) = CombatDraw.D20(s, setup.Mode);
+            var check = Contests.ResolveCheck(setup, roll);
+            events.Add(new SaveRolled(target, check));
+            saved = check.Success;
+        }
+
+        var source = new EffectSource(use.User);
+        foreach (var effect in charge.Effects.IsDefault ? [] : charge.Effects)
+        {
+            if (rules.FindCondition(effect.Id) is null)
+            {
+                throw new InvalidOperationException(
+                    $"The charge \"{charge.Id}\" has a save, so its effect \"{effect.Id}\" must be a condition record.");
+            }
+
+            var (applied, next, outcome, _) = Conditions.Run(
+                rules,
+                s,
+                new ConditionApplication(
+                    effect.Id, target, source, ConditionEntry.AbilityUse, ContestPassed: !saved,
+                    Value: effect.Value, Worsen: effect.Worsen, Duration: effect.Duration,
+                    RecordedDifficulty: difficulty, DamageEvent: mark));
+            events.AddRange(applied);
+            s = next;
+            mark = new DamageEvent(outcome.TransformUsed);
+            if (s.Ended is not null || s.FindUnit(target) is null)
+            {
+                return s;
+            }
+        }
+
+        return s;
     }
 
     // Effects on the target, from `source`: a plain effect is applied (EffectApplied); a condition goes through the CO 9.2
