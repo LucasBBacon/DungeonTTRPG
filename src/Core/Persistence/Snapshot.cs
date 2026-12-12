@@ -397,7 +397,7 @@ public static class Snapshot
         long turnId = PersistenceJson.Need(dto.TurnId, "turnId");
 
         // The same rules the core holds these fields to; a breach surfaces as a format error.
-        GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution, moving);
+        GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution, moving, items);
         GameState.CheckClock(phase, step, effects, nextEffectSeq);
         GameState.CheckFloor(floor, state.Config);
         GameState.CheckItems(state.Map, state.Units, items, nextItemId, coin, fightCount);

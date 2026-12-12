@@ -94,6 +94,32 @@ public class OnHitFrameTests
         AssertRoundTrips(s);
     }
 
+    // M1-16e-3 lead's call 20: the load holds no rules, so a candidate the user does not hold may be a grant of the
+    // frame's weapon while that weapon is in a hand of the user's active set (the runtime re-checks the grant, Task 6b).
+    [Fact]
+    public void A_candidate_the_user_does_not_hold_loads_when_its_weapon_is_in_hand()
+    {
+        var s = OnHitPending();
+        Assert.DoesNotContain("test.other", s.FindUnit(H)!.Abilities);
+        Assert.Equal(WeaponSetId.A, s.FindUnit(H)!.ActiveSet);
+        Assert.Equal(new WeaponSetSlot(H, WeaponSetId.A, Hand.Main), Inventory.Find(s, s.Resolution!.Weapon!.Value)!.Location);
+        AssertRoundTrips(s with { Resolution = s.Resolution with { Candidate = "test.other" } });
+    }
+
+    [Fact]
+    public void A_candidate_the_user_does_not_hold_is_refused_when_its_weapon_is_in_the_pack()
+    {
+        var s = OnHitPending();
+        string json = Snapshot.Save(s with { Resolution = s.Resolution! with { Candidate = "test.other" } });
+        const string Hand = "\"location\":{\"kind\":\"weaponSet\",\"unit\":1,\"set\":\"A\",\"hand\":\"Main\"}";
+        Assert.Contains(Hand, json);
+        string broken = json.Replace(Hand, "\"location\":{\"kind\":\"pack\",\"unit\":1,\"index\":0}", StringComparison.Ordinal);
+
+        var ex = Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(broken));
+        Assert.Contains("does not hold 'test.other'", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("is not in a hand of its active set", ex.Message, StringComparison.Ordinal);
+    }
+
     // Before round 1 (no unit holds the turn), the hero without its opener mark, the fight's order `order`.
     private static GameState NotOpener(GameState s, UnitId[] order) => s with
     {
@@ -111,7 +137,7 @@ public class OnHitFrameTests
         { "a miss", "setup and roll must hit" },
         { "a decision for another unit", "must name the user 1" },
         { "a source off the user's square", "must name the user 1" },
-        { "a user without the candidate", "does not hold 'test.other'" },
+        { "a user without the candidate", "does not hold 'test.other', and its frame names no weapon" },
         { "a user with neither the turn nor the opener", "neither holds the turn nor is the opener" },
         { "a foe user", "only the party is asked" },
         { "three options", "on-hit decision's options are [0, 1]" },
@@ -143,7 +169,9 @@ public class OnHitFrameTests
             "a miss" => Edit("\"roll\":{\"mode\":\"Normal\",\"first\":12,", "\"roll\":{\"mode\":\"Normal\",\"first\":4,"),
             "a decision for another unit" => Edit("\"pending\":{\"id\":1,\"unit\":1,", "\"pending\":{\"id\":1,\"unit\":2,"),
             "a source off the user's square" => Edit("\"options\":[0,1],\"x\":0,\"y\":1}", "\"options\":[0,1],\"x\":0,\"y\":2}"),
-            "a user without the candidate" => Edit("\"candidate\":\"test.onhit\"", "\"candidate\":\"test.other\""),
+            // M1-16e-3 lead's call 20: a weapon in a hand of the active set would make the candidate a possible grant, so
+            // the weapon is cleared.
+            "a user without the candidate" => Snapshot.Save(s with { Resolution = frame with { Candidate = "test.other", Weapon = null } }),
             "a user with neither the turn nor the opener" => Edit("\"current\":0,", "\"current\":1,"),
             "a foe user" => Snapshot.Save(OnHitPending(foe: true)),
             "three options" => Edit("\"options\":[0,1],", "\"options\":[0,1,2],"),

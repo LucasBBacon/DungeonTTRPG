@@ -147,10 +147,12 @@ public class WeaponPreviewTests
         ContestKit.Def(FumblingId, "trait", """{"target": "unit", "flag": "autoFail.fortitude"}""");
 
     // M1-16e-2 Task 8: on SignatureFixtures.Edits, so every signature fixture item appended to Items exists here.
+    // M1-16e-3 Task 6a: and on ChargeFixtures.Edits, so every charge fixture item appended to Items exists here.
     private static readonly RulesContext Base =
         RulesWith(
             [MonsterShot, NaturalBite, PushOne],
-            ItemFixtures.RepositoryWith([EffectsEdit([.. AcEffects, .. FortEffects, Fumbling]), .. SignatureFixtures.Edits]));
+            ItemFixtures.RepositoryWith(
+                [EffectsEdit([.. AcEffects, .. FortEffects, Fumbling]), .. SignatureFixtures.Edits, .. ChargeFixtures.Edits]));
 
     private static readonly GridMap Open = GridMap.Parse(
         ".................",
@@ -167,7 +169,21 @@ public class WeaponPreviewTests
 
         public AbilityPreview Preview() => AbilityUse.Preview(Rules, S, H, AbilityId, new UnitsTarget([F]), Mode, Decline);
 
-        public StepResult Resolve() => Engine.Apply(S, Command, Rules);
+        // M1-16e-3 Task 6a (Global Constraints, "Preview equals resolution"): the own-turn preview is step 7's decline
+        // path, so every OnHit ask the command raises is declined, and the events of each answer are concatenated into
+        // one result. A refused command or answer returns as is.
+        public StepResult Resolve()
+        {
+            var r = Engine.Apply(S, Command, Rules);
+            var events = r.Events;
+            while (r.Ok && r.State.Pending is { Kind: DecisionKind.OnHit } p)
+            {
+                r = Engine.Apply(r.State, new AnswerDecisionCommand(p.Id, Resolution.Decline), Rules);
+                events = events.AddRange(r.Events);
+            }
+
+            return r with { Events = events };
+        }
 
         public (CommandError Error, AttackSource? Source) Source() =>
             WeaponAttack.Source(Rules, S, H, Rules.Ability(AbilityId), Mode, Distance);

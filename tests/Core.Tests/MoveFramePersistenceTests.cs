@@ -84,7 +84,7 @@ public class MoveFramePersistenceTests
     private static GameState Asked() => Ok(Scene(), Step(E3)).State;
 
     private static void Check(GameState s) =>
-        GameState.CheckRunState(s.Units, s.Hero, s.Combat, s.Ended, s.NextEventSeq, s.Pending, s.Resolution, s.Moving);
+        GameState.CheckRunState(s.Units, s.Hero, s.Combat, s.Ended, s.NextEventSeq, s.Pending, s.Resolution, s.Moving, s.Items);
 
     private static GameState WithUnit(GameState s, UnitId id, Func<Unit, Unit> change)
     {

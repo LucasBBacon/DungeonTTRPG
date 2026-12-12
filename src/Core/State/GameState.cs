@@ -350,7 +350,8 @@ public sealed record GameState(
     /// suspended use, M1-11 plan call 12) or <see cref="DecisionKind.OnHit"/> decision (an opener's step-7 choice, M1-16b-2
     /// owner answer 2) or a run end (with neither, round 1 would already have started). The suspended
     /// use <paramref name="resolution"/> and the suspended step <paramref name="moving"/> are checked for structure only, as
-    /// <see cref="CheckResolution"/> and <see cref="CheckMoving"/> say. An opener mark (plan call 6) needs combat in round 1, its unit in the order
+    /// <see cref="CheckResolution"/> and <see cref="CheckMoving"/> say; an on-hit frame reads <paramref name="items"/> by id
+    /// for its weapon's hand (M1-16e-3 lead's call 20). An opener mark (plan call 6) needs combat in round 1, its unit in the order
     /// and that unit's round-1 turn not yet started (the marker is set, its slot is after the current one, or its slot is
     /// the current one and vacated); each faction has at most one. A run end has a defined cause and a killing event id
     /// exactly when the cause is <see cref="RunEndCause.HeroDeath"/>, from 1 to below <paramref name="nextEventSeq"/>; a
@@ -360,7 +361,7 @@ public sealed record GameState(
     /// </summary>
     internal static void CheckRunState(
         ImmutableArray<Unit> units, UnitId? hero, CombatState? combat, RunEnd? ended, long nextEventSeq,
-        PendingDecision? pending, AbilityFrame? resolution, MoveFrame? moving)
+        PendingDecision? pending, AbilityFrame? resolution, MoveFrame? moving, ImmutableArray<ItemInstance> items)
     {
         if (nextEventSeq < 1)
         {
@@ -396,7 +397,7 @@ public sealed record GameState(
 
         CheckRoundMarks(units, combat);
         CheckOpenerMarks(units, combat);
-        CheckResolution(units, combat, pending, resolution, moving);
+        CheckResolution(units, combat, pending, resolution, moving, items);
 
         if (ended is not null)
         {
@@ -535,7 +536,8 @@ public sealed record GameState(
     /// <see cref="ArgumentException"/> naming the problem.
     /// </summary>
     private static void CheckResolution(
-        ImmutableArray<Unit> units, CombatState? combat, PendingDecision? pending, AbilityFrame? resolution, MoveFrame? moving)
+        ImmutableArray<Unit> units, CombatState? combat, PendingDecision? pending, AbilityFrame? resolution, MoveFrame? moving,
+        ImmutableArray<ItemInstance> items)
     {
         const string param = "resolution";
         bool reaction = pending?.Kind == DecisionKind.Reaction;
@@ -665,7 +667,7 @@ public sealed record GameState(
         }
         else
         {
-            CheckOnHit(units, combat, pending!, f, param);
+            CheckOnHit(units, combat, pending!, f, items, param);
         }
 
         // M1-16b-2 Task 15 (plan calls 7 and 21): a weapon attack's frame rolls Strength or Dexterity, with a held weapon
@@ -766,8 +768,12 @@ public sealed record GameState(
     // The user of an on-hit frame (ruling 4; owner answer 2; the owner's 2026-12-09 answer on plan call 19): a weapon attack's
     // (an attack mode is held) whose setup and roll hit; the user is a party unit in the state holding the candidate, on
     // its own turn (it holds the current, not vacated, slot) or as the opener before round 1; the decision names the
-    // user, on its square.
-    private static void CheckOnHit(ImmutableArray<Unit> units, CombatState combat, PendingDecision pending, AbilityFrame f, string param)
+    // user, on its square. M1-16e-3 lead's call 20: the load holds no rules, so a candidate the user does not hold is
+    // accepted when the frame's weapon is an item (looked up by id among `items`, tolerantly: CheckItems runs after) in a
+    // hand of the user's active set, which may grant it; the runtime re-checks the grant with rules (ContinueOnHit).
+    private static void CheckOnHit(
+        ImmutableArray<Unit> units, CombatState combat, PendingDecision pending, AbilityFrame f, ImmutableArray<ItemInstance> items,
+        string param)
     {
         if (f.Mode is null)
         {
@@ -787,7 +793,28 @@ public sealed record GameState(
 
         if (user.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)
         {
-            throw new ArgumentException($"Invalid frame: the on-hit user {user.Id.Value} does not hold '{f.Candidate}'.", param);
+            if (f.Weapon is not { } weapon)
+            {
+                throw new ArgumentException(
+                    $"Invalid frame: the on-hit user {user.Id.Value} does not hold '{f.Candidate}', and its frame names no weapon.", param);
+            }
+
+            bool inHand = false;
+            foreach (var item in items)
+            {
+                if (item.Id == weapon)
+                {
+                    inHand = item.Location is WeaponSetSlot slot && slot.Unit == user.Id && slot.Set == user.ActiveSet;
+                    break;
+                }
+            }
+
+            if (!inHand)
+            {
+                throw new ArgumentException(
+                    $"Invalid frame: the on-hit user {user.Id.Value} does not hold '{f.Candidate}', and its weapon [{weapon}] is not in a hand of its active set.",
+                    param);
+            }
         }
 
         // No unit holds the turn before round 1 (CombatState.HoldsTurn): there only the opener is asked.
