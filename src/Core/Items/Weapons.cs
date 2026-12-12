@@ -26,6 +26,14 @@ public static class Weapons
     /// </summary>
     public const string UntrainedReason = "UntrainedWeapon";
 
+    /// <summary>
+    /// The greyed-reason id of the Quickdraw type-conflict warning (W 18.1 :1833-1835; M1-16e-3 lead's call 23): a set that
+    /// holds Quickdraw and a <c>type</c> property is legal, but Quickdraw is suppressed while it does. Like
+    /// <see cref="StrainedReason"/> it is a warning, never a refusal: it has a greyed row and no <see cref="CommandError"/>
+    /// member.
+    /// </summary>
+    public const string QuickdrawConflictReason = "QuickdrawTypeConflict";
+
     /// <summary>The unarmed strike (W 13): <see cref="Base"/> + Strength, of <see cref="Type"/>, at <see cref="Reach"/>.</summary>
     public sealed record UnarmedStrike(int Base, DamageType Type, int Reach);
 
