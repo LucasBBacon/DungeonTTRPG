@@ -236,6 +236,70 @@ public class WeaponTargetingTests
         Assert.Equal(AttackKind.Throw, SourceAt(R, Scene(R, 6, Dagger), AttackMode.Throw, 6, CommandError.OutOfRange)!.Kind);
     }
 
+    // M1-16e-1 Task 8 (lead's call 18): a common longbow notable holding Far-flight, which no M1 record is.
+    private const string FarLongbow = "item.weapon.test_far_longbow";
+    private const string MagpiesKnife = "item.weapon.magpies_knife";
+
+    private static readonly RulesContext FarFlightRules = RulesWith(
+        [], ItemFixtures.RepositoryWith(PropertyFixtures.Notable(FarLongbow, Longbow, "common", "prop.far_flight")));
+
+    // 24 columns: room for a launcher raised to 20 and the square past it.
+    private static readonly GridMap Wide = GridMap.Parse(
+        "........................",
+        "........................",
+        "........................");
+
+    // As Scene, with the hero at `level` on `map`, in a fight with the hero's turn. Every weapon here is light or under the
+    // longbow class (threshold 0), so a Strength 0 hero is not Strained.
+    private static GameState Scene(RulesContext rules, int distance, string? main, int level, GridMap map)
+    {
+        var s = GameState.Create(map, [Hero(1, 0, 0, level: level), Foe(2, distance, 0)], 7);
+        return InFight(Arm(rules, s, H, main), [H, F]);
+    }
+
+    // The attack with `main` in `mode` at `level` reaches exactly `range`: accepted and resolved at it, OutOfRange past it.
+    private static void ReachesExactly(RulesContext rules, string main, AttackMode mode, int level, int range)
+    {
+        var at = Scene(rules, range, main, level, Wide);
+        Assert.False(Weapons.IsStrained(rules, at, H, rules.FindItem(main)!));
+        Ok(rules, at, H, F, mode);
+        Resolves(rules, at, F, mode);
+        var source = SourceAt(rules, at, mode, range, CommandError.None)!;
+        Assert.Equal((1, range), (source.MinRange, source.MaxRange));
+
+        var past = Scene(rules, range + 1, main, level, Wide);
+        SourceAt(rules, past, mode, range + 1, CommandError.OutOfRange);
+        AssertRefused(rules, past, Command(H, F, mode), CommandError.OutOfRange);
+    }
+
+    [Fact]
+    public void Far_flight_adds_4_to_a_launcher_at_b1() => ReachesExactly(FarFlightRules, FarLongbow, AttackMode.Melee, 1, 18);
+
+    [Fact]
+    public void Far_flight_adds_8_at_b3_and_caps_at_20() => ReachesExactly(FarFlightRules, FarLongbow, AttackMode.Melee, 9, 20);
+
+    [Fact]
+    public void Far_flight_thrown_adds_3_at_b1() => ReachesExactly(R, MagpiesKnife, AttackMode.Throw, 1, 8);
+
+    [Theory]
+    [InlineData(4, 8)]
+    [InlineData(5, 9)]
+    [InlineData(8, 9)]
+    [InlineData(9, 10)]
+    public void Far_flight_follows_the_wielders_band(int level, int range) =>
+        ReachesExactly(R, MagpiesKnife, AttackMode.Throw, level, range);
+
+    [Fact]
+    public void Far_flight_leaves_the_melee_reach_alone()
+    {
+        // pin: passes at HEAD (Far-flight raises only range and thrown range); positive control
+        // Far_flight_thrown_adds_3_at_b1.
+        var melee = SourceAt(R, Scene(R, 1, MagpiesKnife), AttackMode.Melee, 1, CommandError.None)!;
+        Assert.Equal((AttackKind.Melee, 1, 1), (melee.Kind, melee.MinRange, melee.MaxRange));
+        SourceAt(R, Scene(R, 2, MagpiesKnife), AttackMode.Melee, 2, CommandError.OutOfRange);
+        AssertRefused(R, Scene(R, 2, MagpiesKnife), Command(H, F), CommandError.OutOfRange);
+    }
+
     // Each case breaks two rules at once and expects the first; the control fixes the first rule and expects the second,
     // so both rules are broken in the case.
     [Theory]

@@ -543,15 +543,16 @@ internal static class WeaponAttack
             ? ability
             : null;
 
-    // The melee input with the weapon in `hand`: a launcher's shot, the weapon at its reach, or inside a minReach the
-    // haft strike (null: TooClose). The die is the hand's (Weapons.DamageDice: versatile only in the main hand).
+    // The melee input with the weapon in `hand`: a launcher's shot to its range (Far-flight by the user's band,
+    // Weapons.LauncherRange), the weapon at its reach, or inside a minReach the haft strike (null: TooClose). The die is
+    // the hand's (Weapons.DamageDice: versatile only in the main hand).
     private static AttackSource? Melee(RulesContext rules, GameState s, UnitId user, int distance, Hand hand)
     {
         var item = Weapons.Held(rules, s, user, hand)!;
         var block = item.Weapon!;
         var die = Weapons.DamageDice(rules, s, user, hand)!.Value[0];
         int instance = InstanceIn(s, user, hand);
-        if (block.Range is { } range)
+        if (Weapons.LauncherRange(rules, item, s.FindUnit(user)!.Stats.Level) is { } range)
         {
             return new AttackSource(
                 AttackKind.Launcher, AttackMode.Melee, item, instance, die, block.DamageType, 1, range, false, false, Hand: hand);
@@ -586,7 +587,7 @@ internal static class WeaponAttack
         var item = profile.Item!;
         var block = item.Weapon!;
         var die = new WeaponDice(1, MonsterWeapons.Die(rules.Weapons, block, level, minion, profile.OffHandEmpty));
-        if (block.Range is { } range)
+        if (Weapons.LauncherRange(rules, item, level) is { } range)
         {
             return new AttackSource(
                 AttackKind.Launcher, AttackMode.Melee, item, null, die, block.DamageType, 1, range, false, false, profile, Hand.Main);
@@ -614,14 +615,16 @@ internal static class WeaponAttack
         return new AttackSource(kind, AttackMode.Melee, item, null, die, block.DamageType, min, max, false, false, profile, Hand.Main);
     }
 
-    // The throw input with the weapon in `hand`: Ready has checked the thrown range.
+    // The throw input with the weapon in `hand`: Ready has checked the thrown range. Far-flight raises it by the user's
+    // band (Weapons.ThrownRange).
     private static AttackSource Thrown(RulesContext rules, GameState s, UnitId user, Hand hand)
     {
         var item = Weapons.Held(rules, s, user, hand)!;
         var block = item.Weapon!;
+        int range = Weapons.ThrownRange(rules, item, s.FindUnit(user)!.Stats.Level)!.Value;
         return new AttackSource(
             AttackKind.Throw, AttackMode.Throw, item, InstanceIn(s, user, hand), Weapons.ThrownDice(item)!.Value[0], block.DamageType,
-            1, block.ThrownRange!.Value, false, false, Hand: hand);
+            1, range, false, false, Hand: hand);
     }
 
     // An improvised blow (W 13) with the weapon in `hand`: the family's die, bludgeoning, distance 1; the haft iff the

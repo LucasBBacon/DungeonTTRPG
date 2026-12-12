@@ -843,7 +843,7 @@ public class WeaponPreviewTests
     {
         var exact = new int[Enum.GetValues<AttackMode>().Length];
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
-        int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0;
+        int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0, withFarFlight = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -855,6 +855,9 @@ public class WeaponPreviewTests
 
             // M1-16e-1 Task 7: Doorwarden's Pike previewed in melee at distance 3, which only Long Haft reaches.
             withLongHaftAt3 += item == DoorwardensPike && mode == AttackMode.Melee && c.Distance == 3 ? 1 : 0;
+
+            // M1-16e-1 Task 8: Magpie's Knife previewed as a throw past the dagger's thrown range 5, which only Far-flight reaches.
+            withFarFlight += item == MagpiesKnife && mode == AttackMode.Throw && c.Distance > 5 ? 1 : 0;
 
             var t = Assert.Single(p.Targets);
             var (normal, crits, den) = PreviewKit.Faces(t);
@@ -936,10 +939,12 @@ public class WeaponPreviewTests
         // Skewer line, a Topple line and a Push line are among the checked lines.
         Assert.True(
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
-                && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1,
+                && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1
+                && withFarFlight >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
-            + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3");
+            + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
+            + $"{withFarFlight} with Far-flight");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -1692,6 +1697,7 @@ public class WeaponPreviewTests
     private const string MonsterPikeId = "test.monster.pike";
     private const string Pike = "item.weapon.pike";
     private const string DoorwardensPike = "item.weapon.doorwardens_pike";
+    private const string MagpiesKnife = "item.weapon.magpies_knife";
     private const string Greatsword = "item.weapon.greatsword";
 
     private const int OaSeeds = 8;

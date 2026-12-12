@@ -148,6 +148,55 @@ public static class Weapons
         Properties.Reach(WeaponOf(weapon), Properties.Of(rules, weapon));
 
     /// <summary>
+    /// A launcher's effective range for a wielder of <paramref name="level"/> (M1-16e-1 lead's call 18; Far-flight, W 18.2),
+    /// or null for a weapon with no <c>range</c>: the base range raised, for each <see cref="PropertyDefinition.RangeUp"/>
+    /// record in listed order, by its band's <c>range</c> bonus, at most its cap. The cap never cuts a base range. The one
+    /// launcher range every rule reads: targeting, the preview and resolution.
+    /// </summary>
+    public static int? LauncherRange(RulesContext rules, ItemDefinition weapon, int level)
+    {
+        if (WeaponOf(weapon).Range is not { } total)
+        {
+            return null;
+        }
+
+        foreach (var property in Properties.Of(rules, weapon))
+        {
+            if (property.RangeUp is { } up)
+            {
+                int bonus = property.Bands!.At(Bands.Of(level)).Range ?? 0;
+                total = Math.Max(total, Math.Min(checked(total + bonus), up.Cap));
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// A weapon's effective thrown range for a wielder of <paramref name="level"/> (M1-16e-1 lead's call 18; Far-flight,
+    /// W 18.2), or null for a weapon with no <c>thrown</c> range: the base thrown range plus, for each
+    /// <see cref="PropertyDefinition.RangeUp"/> record in listed order, its band's <c>thrown</c> bonus, with no cap. The one
+    /// thrown range every rule reads: targeting, the preview and resolution.
+    /// </summary>
+    public static int? ThrownRange(RulesContext rules, ItemDefinition weapon, int level)
+    {
+        if (WeaponOf(weapon).ThrownRange is not { } total)
+        {
+            return null;
+        }
+
+        foreach (var property in Properties.Of(rules, weapon))
+        {
+            if (property.RangeUp is not null)
+            {
+                total = checked(total + (property.Bands!.At(Bands.Of(level)).Thrown ?? 0));
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>
     /// A melee weapon's base reach as (minimum, maximum) from its weapon block alone, or null for a launcher. No rule
     /// reads it: every reach rule reads <see cref="Reach"/>, which adds the property records.
     /// </summary>
