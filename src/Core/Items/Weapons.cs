@@ -197,6 +197,31 @@ public static class Weapons
     }
 
     /// <summary>
+    /// The damage type of <paramref name="weapon"/>'s own damage (M1-16e-1 lead's calls 11 and 19; Converted, W 18.2):
+    /// the first <see cref="PropertyDefinition.TypeChange"/> record of mode <see cref="TypeChangeMode.Whole"/> gives its
+    /// first named type; else the weapon block's <c>damageType</c>. A <see cref="TypeChangeMode.LargestDie"/> change
+    /// (Edge) throws <see cref="InvalidOperationException"/>: the loader refuses it on M1 items. The one weapon damage type
+    /// every rule reads: the weapon sources, so the parts, Exploit, the verbs, the preview and resolution. An improvised
+    /// blow or a haft strike is not the weapon's damage and stays bludgeoning (W 13).
+    /// </summary>
+    public static DamageType DamageTypeOf(RulesContext rules, ItemDefinition weapon)
+    {
+        var block = WeaponOf(weapon);
+        foreach (var property in Properties.Of(rules, weapon))
+        {
+            switch (property.TypeChange)
+            {
+                case { Mode: TypeChangeMode.Whole } change:
+                    return change.DamageTypes[0];
+                case { Mode: TypeChangeMode.LargestDie }:
+                    throw new InvalidOperationException("Edge is carried to M2; it is refused on M1 items.");
+            }
+        }
+
+        return block.DamageType;
+    }
+
+    /// <summary>
     /// A melee weapon's base reach as (minimum, maximum) from its weapon block alone, or null for a launcher. No rule
     /// reads it: every reach rule reads <see cref="Reach"/>, which adds the property records.
     /// </summary>

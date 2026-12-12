@@ -545,17 +545,18 @@ internal static class WeaponAttack
 
     // The melee input with the weapon in `hand`: a launcher's shot to its range (Far-flight by the user's band,
     // Weapons.LauncherRange), the weapon at its reach, or inside a minReach the haft strike (null: TooClose). The die is
-    // the hand's (Weapons.DamageDice: versatile only in the main hand).
+    // the hand's (Weapons.DamageDice: versatile only in the main hand); the type is the weapon's (Converted,
+    // Weapons.DamageTypeOf), the haft strike's bludgeoning.
     private static AttackSource? Melee(RulesContext rules, GameState s, UnitId user, int distance, Hand hand)
     {
         var item = Weapons.Held(rules, s, user, hand)!;
-        var block = item.Weapon!;
+        var type = Weapons.DamageTypeOf(rules, item);
         var die = Weapons.DamageDice(rules, s, user, hand)!.Value[0];
         int instance = InstanceIn(s, user, hand);
         if (Weapons.LauncherRange(rules, item, s.FindUnit(user)!.Stats.Level) is { } range)
         {
             return new AttackSource(
-                AttackKind.Launcher, AttackMode.Melee, item, instance, die, block.DamageType, 1, range, false, false, Hand: hand);
+                AttackKind.Launcher, AttackMode.Melee, item, instance, die, type, 1, range, false, false, Hand: hand);
         }
 
         var (min, max) = Weapons.Reach(rules, item)!.Value;
@@ -565,12 +566,12 @@ internal static class WeaponAttack
         }
 
         var kind = distance >= 2 && max >= 2 ? AttackKind.Reach : AttackKind.Melee;
-        return new AttackSource(kind, AttackMode.Melee, item, instance, die, block.DamageType, min, max, false, false, Hand: hand);
+        return new AttackSource(kind, AttackMode.Melee, item, instance, die, type, min, max, false, false, Hand: hand);
     }
 
-    // A monster profile's attack (plan calls 1 and 25): one die from the row, the item's or the natural attack's type and
-    // reach, and no instance; inside an item's minReach the haft strike, or null (TooClose) with no haftStrike (M1-16d-1);
-    // always the main hand (Ready refuses a monster's off-hand attack).
+    // A monster profile's attack (plan calls 1 and 25): one die from the row, the item's (Weapons.DamageTypeOf) or the
+    // natural attack's type and reach, and no instance; inside an item's minReach the haft strike, or null (TooClose) with
+    // no haftStrike (M1-16d-1); always the main hand (Ready refuses a monster's off-hand attack).
     private static AttackSource? Profiled(RulesContext rules, GameState s, UnitId user, MonsterAttackProfile profile, int distance)
     {
         var unit = s.FindUnit(user)!;
@@ -586,11 +587,12 @@ internal static class WeaponAttack
 
         var item = profile.Item!;
         var block = item.Weapon!;
+        var type = Weapons.DamageTypeOf(rules, item);
         var die = new WeaponDice(1, MonsterWeapons.Die(rules.Weapons, block, level, minion, profile.OffHandEmpty));
         if (Weapons.LauncherRange(rules, item, level) is { } range)
         {
             return new AttackSource(
-                AttackKind.Launcher, AttackMode.Melee, item, null, die, block.DamageType, 1, range, false, false, profile, Hand.Main);
+                AttackKind.Launcher, AttackMode.Melee, item, null, die, type, 1, range, false, false, profile, Hand.Main);
         }
 
         var (min, max) = Weapons.Reach(rules, item)!.Value;
@@ -612,18 +614,18 @@ internal static class WeaponAttack
         }
 
         var kind = distance >= 2 ? AttackKind.Reach : AttackKind.Melee;
-        return new AttackSource(kind, AttackMode.Melee, item, null, die, block.DamageType, min, max, false, false, profile, Hand.Main);
+        return new AttackSource(kind, AttackMode.Melee, item, null, die, type, min, max, false, false, profile, Hand.Main);
     }
 
     // The throw input with the weapon in `hand`: Ready has checked the thrown range. Far-flight raises it by the user's
-    // band (Weapons.ThrownRange).
+    // band (Weapons.ThrownRange); the type is the weapon's (Weapons.DamageTypeOf).
     private static AttackSource Thrown(RulesContext rules, GameState s, UnitId user, Hand hand)
     {
         var item = Weapons.Held(rules, s, user, hand)!;
-        var block = item.Weapon!;
+        var type = Weapons.DamageTypeOf(rules, item);
         int range = Weapons.ThrownRange(rules, item, s.FindUnit(user)!.Stats.Level)!.Value;
         return new AttackSource(
-            AttackKind.Throw, AttackMode.Throw, item, InstanceIn(s, user, hand), Weapons.ThrownDice(item)!.Value[0], block.DamageType,
+            AttackKind.Throw, AttackMode.Throw, item, InstanceIn(s, user, hand), Weapons.ThrownDice(item)!.Value[0], type,
             1, range, false, false, Hand: hand);
     }
 
