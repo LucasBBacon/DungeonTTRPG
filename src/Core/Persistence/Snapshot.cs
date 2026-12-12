@@ -55,6 +55,7 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 20 (M1-16e-4): the fight carries <c>lunging</c>; the log gains <c>lunging</c>.
     /// Version 19 (M1-16e-3): items carry <c>pools</c>.
     /// Version 18 (M1-16d-2): units carry <c>offTurnOnHit</c>; move frames carry <c>phase</c>; the log gains
     /// <c>setOnHitPolicy</c>.
@@ -90,7 +91,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 19;
+    public const int CurrentVersion = 20;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -190,6 +191,7 @@ public static class Snapshot
                 BeforeRound1 = s.Combat.BeforeRound1,
                 TurnStartAdjacent = s.Combat.TurnStartAdjacent.Select(id => id.Value).ToArray(),
                 LungeUsed = s.Combat.LungeUsed.Select(id => id.Value).ToArray(),
+                Lunging = s.Combat.Lunging is { } g ? new LungingDto { Target = g.Target.Value, Used = g.Used } : null,
             },
             Ended = s.Ended is null ? null : new RunEndDto
             {
@@ -378,7 +380,8 @@ public static class Snapshot
                 PersistenceJson.Need(c.TurnVacated, "combat turnVacated"),
                 PersistenceJson.Need(c.BeforeRound1, "combat beforeRound1"),
                 [.. PersistenceJson.Need(c.TurnStartAdjacent, "combat turnStartAdjacent").Select(id => new UnitId(id))],
-                [.. PersistenceJson.Need(c.LungeUsed, "combat lungeUsed").Select(id => new UnitId(id))])
+                [.. PersistenceJson.Need(c.LungeUsed, "combat lungeUsed").Select(id => new UnitId(id))],
+                c.Lunging?.ToGrant())
             : null;
         var ended = dto.Ended is { } e
             ? new RunEnd(PersistenceJson.ParseEnum<RunEndCause>(e.Cause, "run end cause"), e.KillingEventId)
@@ -955,7 +958,8 @@ public static class Snapshot
 
     /// <summary>
     /// The fight in progress: the initiative order as unit ids, the current slot, the round, the vacated-turn and
-    /// before-round-1 markers, and the turn holder's own-turn id lists (M1-16c-2 lead's call 3), each id-sorted.
+    /// before-round-1 markers, the turn holder's own-turn id lists (M1-16c-2 lead's call 3), each id-sorted, and its
+    /// Lunging grant (M1-16e-4 lead's call 16), written as null when there is none.
     /// </summary>
     private sealed class CombatDto
     {
@@ -966,6 +970,18 @@ public static class Snapshot
         [JsonPropertyName("beforeRound1"), JsonPropertyOrder(4), JsonRequired] public bool? BeforeRound1 { get; set; }
         [JsonPropertyName("turnStartAdjacent"), JsonPropertyOrder(5), JsonRequired] public int[]? TurnStartAdjacent { get; set; }
         [JsonPropertyName("lungeUsed"), JsonPropertyOrder(6), JsonRequired] public int[]? LungeUsed { get; set; }
+        // Required: Save always writes it (as null when the holder has no grant).
+        [JsonPropertyName("lunging"), JsonPropertyOrder(7), JsonRequired] public LungingDto? Lunging { get; set; }
+    }
+
+    /// <summary>The turn holder's Lunging grant (M1-16e-4): the named target's unit id and the granted squares used.</summary>
+    private sealed class LungingDto
+    {
+        [JsonPropertyName("target"), JsonPropertyOrder(0), JsonRequired] public int? Target { get; set; }
+        [JsonPropertyName("used"), JsonPropertyOrder(1), JsonRequired] public int? Used { get; set; }
+
+        public LungingGrant ToGrant() => new(
+            new UnitId(PersistenceJson.Need(Target, "lunging target")), PersistenceJson.Need(Used, "lunging used"));
     }
 
     /// <summary>The run end; the cause by name, the killing event id null unless the hero died.</summary>

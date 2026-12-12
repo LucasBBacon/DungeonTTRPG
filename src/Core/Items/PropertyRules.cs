@@ -28,6 +28,15 @@ public static class PropertyRules
     public const string DrivingId = "prop.driving";
 
     /// <summary>
+    /// Lunging (W 18.2; owner answers 22 and 31), read by id: a free command spends a charge and grants a turn-scoped
+    /// free move of <see cref="LungingSquares"/> squares at a named target.
+    /// </summary>
+    public const string LungingId = "prop.lunging";
+
+    /// <summary>The squares a Lunging grant gives (W 18.2): the most <c>LungingGrant.Used</c> can reach.</summary>
+    public const int LungingSquares = 2;
+
+    /// <summary>
     /// The properties carried out of M1 (owner answer 18; lead's call 12), ordinal: the six Edge records, Parrying,
     /// Ricochet, Fan Throw, Lunge Guard, Deflect and Driving Graze (M2), and Reaping (M3). Each has a record; an M1 item
     /// holding one is refused. A code list, never a record field.

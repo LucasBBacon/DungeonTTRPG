@@ -164,6 +164,7 @@ public class StateDigestTests
             s with { Combat = combat with { TurnVacated = true } },
             s with { Combat = combat with { TurnStartAdjacent = [new(1)] } },
             s with { Combat = combat with { LungeUsed = [new(1)] } },
+            s with { Combat = combat with { Lunging = new LungingGrant(new(2), 0) } },
             s with { Ended = null },
             s with { Ended = new RunEnd(RunEndCause.Victory, 3) },
             s with { Ended = new RunEnd(RunEndCause.HeroDeath, 4) },

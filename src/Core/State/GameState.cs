@@ -491,6 +491,30 @@ public sealed record GameState(
         // holder left (Critic 1).
         CheckOwnTurnList(combat, combat.TurnStartAdjacent, "turnStartAdjacent");
         CheckOwnTurnList(combat, combat.LungeUsed, "lungeUsed");
+
+        // M1-16e-4 lead's call 16 (Critic S4): the holder's Lunging grant. Its target need not be in the state, and a grant
+        // may survive a vacated turn (a save between turns), when the next unit may be its target.
+        if (combat.Lunging is { } grant)
+        {
+            if (combat.BeforeRound1)
+            {
+                throw new ArgumentException(
+                    "Invalid combat: lunging must be null before round 1; no unit has had a turn.", nameof(combat));
+            }
+
+            if (grant.Used < 0 || grant.Used > PropertyRules.LungingSquares)
+            {
+                throw new ArgumentException(
+                    $"Invalid combat: lunging has used {grant.Used} squares; it is 0 to {PropertyRules.LungingSquares}.",
+                    nameof(combat));
+            }
+
+            if (!combat.TurnVacated && grant.Target == combat.CurrentUnit)
+            {
+                throw new ArgumentException(
+                    $"Invalid combat: lunging names unit {grant.Target.Value}, which holds the turn.", nameof(combat));
+            }
+        }
     }
 
     private static void CheckOwnTurnList(CombatState combat, ImmutableArray<UnitId> list, string name)

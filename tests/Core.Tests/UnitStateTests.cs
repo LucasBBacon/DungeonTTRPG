@@ -167,8 +167,8 @@ public class UnitStateTests
     public void A_v11_save_is_refused()
     {
         var json = Snapshot.Save(Calm());
-        Assert.StartsWith("{\"version\":19,", json);
-        var v11 = json.Replace("{\"version\":19,", "{\"version\":11,");
+        Assert.StartsWith("{\"version\":20,", json);
+        var v11 = json.Replace("{\"version\":20,", "{\"version\":11,");
         Assert.Equal(11, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v11)).Found);
     }
 }

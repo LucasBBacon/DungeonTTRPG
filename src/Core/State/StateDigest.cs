@@ -271,7 +271,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(7);
+            w.BeginRecord(8);
             w.List(0, c.Order, (e, id) => e.Int32(0, id.Value));
             w.Int32(1, c.Current);
             w.Int64(2, c.Round);
@@ -279,6 +279,18 @@ public static class StateDigest
             w.Bool(4, c.BeforeRound1);
             w.List(5, c.TurnStartAdjacent, (e, id) => e.Int32(0, id.Value));
             w.List(6, c.LungeUsed, (e, id) => e.Int32(0, id.Value));
+            w.OptionalRecord(7, c.Lunging is null ? null : new GrantRecord(c.Lunging));
+            w.EndRecord();
+        }
+    }
+
+    private sealed class GrantRecord(LungingGrant g) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(2);
+            w.Int32(0, g.Target.Value);
+            w.Int32(1, g.Used);
             w.EndRecord();
         }
     }

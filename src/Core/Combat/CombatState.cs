@@ -17,10 +17,12 @@ namespace Dungeon.Core.Combat;
 /// this turn. Each is id-sorted with no duplicates, empty before round 1, never names the unit holding the turn, and need
 /// not name units still in the state. An uninitialised list is held as an empty one. The record compares
 /// <see cref="Order"/> and both lists by reference; compare them with <c>SequenceEqual</c>.
+/// <see cref="Lunging"/> is the turn holder's Lunging grant (M1-16e-4): null before round 1; <c>Used</c> 0 to 2; it may
+/// survive a vacated turn until the next turn start.
 /// </summary>
 public sealed record CombatState(
     ImmutableArray<UnitId> Order, int Current, long Round, bool TurnVacated = false, bool BeforeRound1 = false,
-    ImmutableArray<UnitId> TurnStartAdjacent = default, ImmutableArray<UnitId> LungeUsed = default)
+    ImmutableArray<UnitId> TurnStartAdjacent = default, ImmutableArray<UnitId> LungeUsed = default, LungingGrant? Lunging = null)
 {
     private readonly ImmutableArray<UnitId> _turnStartAdjacent = TurnStartAdjacent.IsDefault ? [] : TurnStartAdjacent;
     private readonly ImmutableArray<UnitId> _lungeUsed = LungeUsed.IsDefault ? [] : LungeUsed;
@@ -52,6 +54,14 @@ public sealed record CombatState(
     /// </summary>
     internal bool HoldsTurn(UnitId unit) => !TurnVacated && !BeforeRound1 && CurrentUnit == unit;
 }
+
+/// <summary>
+/// A Lunging grant (M1-16e-4 lead's call 16; owner answers 22 and 31): the unit the holder named when it took the grant,
+/// and the granted squares used so far ("used, never left", as <see cref="TurnBudget"/> counts movement), 0 to
+/// <c>PropertyRules.LungingSquares</c> inclusive. A grant whose squares are all used stays live until the holder's next
+/// weapon attack or its turn end.
+/// </summary>
+public sealed record LungingGrant(UnitId Target, int Used);
 
 /// <summary>Why a run ended (DH 10.1, D-08). Only <see cref="HeroDeath"/> is produced in M1-10.</summary>
 public enum RunEndCause { HeroDeath, Victory, Unravelled }

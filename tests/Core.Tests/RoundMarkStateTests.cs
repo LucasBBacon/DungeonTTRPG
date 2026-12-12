@@ -170,7 +170,7 @@ public class RoundMarkStateTests
     {
         var s = Listed();
         var json = Snapshot.Save(s);
-        Assert.Contains("\"turnVacated\":false,\"beforeRound1\":false,\"turnStartAdjacent\":[2,3],\"lungeUsed\":[3]}", json);
+        Assert.Contains("\"turnVacated\":false,\"beforeRound1\":false,\"turnStartAdjacent\":[2,3],\"lungeUsed\":[3],\"lunging\":null}", json);
 
         var loaded = Snapshot.Load(json);
         Assert.Equal(Ids(2, 3).ToArray(), loaded.Combat!.TurnStartAdjacent.ToArray());
@@ -181,7 +181,7 @@ public class RoundMarkStateTests
         var combat = s.Combat!;
         Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(s with { Combat = combat with { TurnStartAdjacent = Ids(2) } }));
         Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(s with { Combat = combat with { LungeUsed = Ids(2) } }));
-        Assert.Contains("\"turnStartAdjacent\":[],\"lungeUsed\":[]}", Snapshot.Save(Fight()));
+        Assert.Contains("\"turnStartAdjacent\":[],\"lungeUsed\":[],\"lunging\":null}", Snapshot.Save(Fight()));
         Assert.False(new CombatState([P1], 0, 1).TurnStartAdjacent.IsDefault);
         Assert.False(new CombatState([P1], 0, 1).LungeUsed.IsDefault);
     }
@@ -219,6 +219,69 @@ public class RoundMarkStateTests
     {
         // Critic 1: P1's turn has ended and P2's has not started; P2 may sit in the lists P1 left behind.
         var s = Fight() with { Combat = new CombatState([P1, P2, E3], 1, 2, TurnVacated: true, TurnStartAdjacent: Ids(2), LungeUsed: Ids(2)) };
+        var json = Snapshot.Save(s);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
+        Assert.Equal(json, Snapshot.Save(loaded));
+    }
+
+    // --- The Lunging grant (M1-16e-4 Task 1; lead's call 16) ---
+
+    // Listed, with P1 holding a Lunging grant at E3 that has used 1 square.
+    private static GameState Granted() =>
+        Listed() with { Combat = Listed().Combat! with { Lunging = new LungingGrant(new UnitId(3), 1) } };
+
+    [Fact]
+    public void The_grant_round_trips_and_reaches_the_digest()
+    {
+        var s = Granted();
+        var json = Snapshot.Save(s);
+        Assert.Contains("\"lungeUsed\":[3],\"lunging\":{\"target\":3,\"used\":1}}", json);
+
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(new LungingGrant(E3, 1), loaded.Combat!.Lunging);
+        Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
+        Assert.Equal(json, Snapshot.Save(loaded));
+
+        var combat = s.Combat!;
+        Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(s with { Combat = combat with { Lunging = null } }));
+        Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(s with { Combat = combat with { Lunging = new LungingGrant(new UnitId(2), 1) } }));
+        Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(s with { Combat = combat with { Lunging = new LungingGrant(new UnitId(3), 2) } }));
+        Assert.Null(new CombatState([P1], 0, 1).Lunging);
+    }
+
+    // Each row edits Granted's save (or CombatStartTests' held opener, `held`, whose save holds "lunging":null), expecting
+    // the message to name lunging and, for the holder row, to say the unit holds the turn.
+    public static TheoryData<bool, string, string, bool> BadGrants => new()
+    {
+        { false, ",\"lunging\":{\"target\":3,\"used\":1}", "", false },
+        { false, "\"lunging\":{\"target\":3,\"used\":1}", "\"lunging\":{\"target\":3,\"used\":-1}", false },
+        { false, "\"lunging\":{\"target\":3,\"used\":1}", "\"lunging\":{\"target\":3,\"used\":3}", false },
+        { false, "\"lunging\":{\"target\":3,\"used\":1}", "\"lunging\":{\"target\":1,\"used\":1}", true },
+        { true, "\"lunging\":null", "\"lunging\":{\"target\":3,\"used\":0}", false },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadGrants))]
+    public void Bad_grants_are_refused(bool held, string find, string replace, bool holder)
+    {
+        var s = held ? CombatStartTests.Saved() : Granted();
+        var json = Snapshot.Save(s);
+        Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
+        Assert.Contains(find, json);
+        var ex = Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(find, replace, StringComparison.Ordinal)));
+        Assert.Contains("lunging", ex.Message);
+        if (holder)
+        {
+            Assert.Contains("holds the turn", ex.Message);
+        }
+    }
+
+    [Fact]
+    public void A_stale_grant_between_turns_loads()
+    {
+        // Critic S4: P1's turn has ended and P2's has not started; P2 may be the target of the grant P1 left behind.
+        var s = Fight() with { Combat = new CombatState([P1, P2, E3], 1, 2, TurnVacated: true, Lunging: new LungingGrant(P2, 2)) };
         var json = Snapshot.Save(s);
         var loaded = Snapshot.Load(json);
         Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
