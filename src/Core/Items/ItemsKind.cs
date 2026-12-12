@@ -277,7 +277,7 @@ public sealed class FamiliesKind : ContentKind
 /// item, in this order: more than 3 properties (at <c>properties.fixed</c>); an id naming no property, or repeated; an id
 /// in <see cref="PropertyRules.NotInM1"/> (owner answer 18); a property of a wave later than the family's; an ineligible
 /// property (its signature verb, <c>eligible.familyTags</c>, <c>melee</c> or <c>notVerb</c>; all at
-/// <c>properties.fixed[k]</c>); and values that do not sum to <see cref="PropertyRules.Budget"/> (at <c>properties</c>).
+/// <c>properties.fixed[k]</c>); a second whole-weapon type change (M1-16e-2 lead's call 19; at <c>properties.fixed[k]</c>); and values that do not sum to <see cref="PropertyRules.Budget"/> (at <c>properties</c>).
 /// Quickdraw beside a <c>type</c> property loads: W 21.1 rule 11 is a static check (lead's call 8).
 /// </summary>
 public sealed class ItemsKind : ContentKind
@@ -479,7 +479,7 @@ public sealed class ItemsKind : ContentKind
 
     // The Resolve refusals for a weapon item's properties (M1-16e-1 lead's calls 12, 13 and 16), in this order: at most
     // three; each names a property and none repeats; none is carried out of M1; none is of a wave later than the family's;
-    // each is eligible; and the values sum to the rarity's budget.
+    // each is eligible; at most one is a whole-weapon type change; and the values sum to the rarity's budget.
     private void CheckProperties(ContentSet set, string at, ItemDefinition item, FamilyDefinition family, WeaponDefinition weapon)
     {
         string field = Member(at, "properties");
@@ -530,6 +530,26 @@ public sealed class ItemsKind : ContentKind
             {
                 throw new ContentLoadException(FileName, Item(fixedField, k), $"\"{ids[k]}\" {reason}.");
             }
+        }
+
+        // Two whole-weapon type changes (Converted twice) would set the weapon's damage type twice (M1-16e-2 lead's call 19).
+        int firstWhole = -1;
+        for (int k = 0; k < records.Count; k++)
+        {
+            if (records[k].TypeChange is not { Mode: TypeChangeMode.Whole })
+            {
+                continue;
+            }
+
+            if (firstWhole >= 0)
+            {
+                throw new ContentLoadException(
+                    FileName,
+                    Item(fixedField, k),
+                    $"\"{ids[k]}\" is a second whole-weapon type change; \"{ids[firstWhole]}\" already sets this weapon's damage type (W 18.2 Converted).");
+            }
+
+            firstWhole = k;
         }
 
         int sum = 0;

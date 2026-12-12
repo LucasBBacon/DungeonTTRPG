@@ -198,8 +198,8 @@ public static class Weapons
 
     /// <summary>
     /// The damage type of <paramref name="weapon"/>'s own damage (M1-16e-1 lead's calls 11 and 19; Converted, W 18.2):
-    /// the first <see cref="PropertyDefinition.TypeChange"/> record of mode <see cref="TypeChangeMode.Whole"/> gives its
-    /// first named type; else the weapon block's <c>damageType</c>. A <see cref="TypeChangeMode.LargestDie"/> change
+    /// the one <see cref="PropertyDefinition.TypeChange"/> record of mode <see cref="TypeChangeMode.Whole"/> gives its
+    /// first named type (the loader refuses a second; a code-built fixture item bypasses that refusal and reads the first); else the weapon block's <c>damageType</c>. A <see cref="TypeChangeMode.LargestDie"/> change
     /// (Edge) throws <see cref="InvalidOperationException"/>: the loader refuses it on M1 items. The one weapon damage type
     /// every rule reads: the weapon sources, so the parts, Exploit, the verbs, the preview and resolution. An improvised
     /// blow or a haft strike is not the weapon's damage and stays bludgeoning (W 13).
