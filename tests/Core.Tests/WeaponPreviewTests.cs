@@ -2168,7 +2168,8 @@ public class WeaponPreviewTests
             if (source.Instance is { } id
                 && ItemPools.Declared(c.Rules, Inventory.Find(c.S, id)!, PropertyRules.ForestrokeId) is not null
                 && t.Setup!.Value.Mode == RollMode.Advantage
-                && r.Events.OfType<AttackDeclared>().First(d => d.Source == H).RollMode == t.Setup.Value.Mode)
+                && r.Events.OfType<AttackDeclared>().First(d => d.Source == H).RollMode == t.Setup.Value.Mode
+                && r.Events.Contains(new ItemChargeSpent(H, id, PropertyRules.ForestrokeId)))
             {
                 withForestroke++;
             }
