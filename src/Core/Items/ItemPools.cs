@@ -100,6 +100,34 @@ internal static class ItemPools
         Current(rules, s, item, propertyId) is >= 1 ? CommandError.None : CommandError.NoUsesLeft;
 
     /// <summary>
+    /// The item that pays one use of <paramref name="propertyId"/>'s pool for <paramref name="unit"/> from weapon set
+    /// <paramref name="set"/> (M1-16e-3 lead's call 7; M1-16e-4 lead's call 5): the item in the set's main hand, then its
+    /// off hand, whose <see cref="Current"/> is at least 1. Null for an unknown unit, or when neither hand has a use left.
+    /// Quickdraw reads the destination set (<see cref="CombatItems.SwapCost"/>); Kiter's Step and Lunging the active one.
+    /// Pure; draws nothing.
+    /// </summary>
+    internal static int? HeldPayer(RulesContext rules, GameState s, UnitId unit, WeaponSetId set, string propertyId)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(propertyId);
+        if (s.FindUnit(unit) is null)
+        {
+            return null;
+        }
+
+        foreach (var hand in new[] { Hand.Main, Hand.Off })
+        {
+            if (Inventory.At(s, new WeaponSetSlot(unit, set, hand)) is { } item && Current(rules, s, item, propertyId) is >= 1)
+            {
+                return item.Id;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// <paramref name="unit"/> spends one use of <paramref name="propertyId"/>'s pool on item <paramref name="item"/>: the
     /// <see cref="ItemChargeSpent"/> it emits, folded by <see cref="InventoryFold"/>. It checks no legality (the caller's
     /// <see cref="CheckSpend"/>); the fold throws when the unit does not hold the item.

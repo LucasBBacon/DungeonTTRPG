@@ -159,6 +159,63 @@ public class ItemPoolTests
         Assert.Equal(new[] { new PoolSpend(KeepBack, 1) }, Item(handed, 1).Pools.ToArray());
     }
 
+    // --- M1-16e-4 Task 2: Kiter's Step and Lunging pools (lead's call 2) and the held payer (lead's call 5) ---
+
+    // A lone party hero (1) at level, holding record in its active main hand; asserts it is not Strained.
+    private static GameState AtLevel(int level, string record)
+    {
+        var lone = GameState.Create(Open, [Hero(1, 0, 0, str: 1, level: level)], 7);
+        var s = ItemFixtures.Seed(R, lone, [(record, MainHand(Low), 1)]).State;
+        Assert.False(Weapons.IsStrained(R, s, Low, R.FindItem(record)!));
+        return s;
+    }
+
+    [Fact]
+    public void Kiters_step_max_is_1_1_2_by_band()
+    {
+        var max = new[] { 1, 5, 9 }.Select(level =>
+        {
+            var s = AtLevel(level, ChargeFixtures.KitersCrossbow);
+            return ItemPools.Max(R, s, Item(s, 1), PropertyRules.KitersStepId);
+        });
+
+        Assert.Equal(new int?[] { 1, 1, 2 }, max.ToArray());
+    }
+
+    [Fact]
+    public void Lunging_max_is_1_2_2_by_band()
+    {
+        var max = new[] { 1, 5, 9 }.Select(level =>
+        {
+            var s = AtLevel(level, "item.weapon.foragers_spear");
+            return ItemPools.Max(R, s, Item(s, 1), PropertyRules.LungingId);
+        });
+
+        Assert.Equal(new int?[] { 1, 2, 2 }, max.ToArray());
+    }
+
+    [Fact]
+    public void Held_payer_is_the_main_hand_then_the_off_hand()
+    {
+        var s = Scene(
+            (ChargeFixtures.LungingDagger, MainHand(Low)),
+            (ChargeFixtures.LungingDagger, new WeaponSetSlot(Low, WeaponSetId.A, Hand.Off)));
+        Assert.Equal(1, ItemPools.HeldPayer(R, s, Low, WeaponSetId.A, PropertyRules.LungingId));
+
+        s = ChargeFixtures.Spend(s, Low, 1, PropertyRules.LungingId);
+        Assert.Equal(2, ItemPools.HeldPayer(R, s, Low, WeaponSetId.A, PropertyRules.LungingId));
+
+        s = ChargeFixtures.Spend(s, Low, 2, PropertyRules.LungingId);
+        Assert.Null(ItemPools.HeldPayer(R, s, Low, WeaponSetId.A, PropertyRules.LungingId));
+
+        var fresh = Scene(
+            (ChargeFixtures.LungingDagger, MainHand(Low)),
+            (ChargeFixtures.LungingDagger, new WeaponSetSlot(Low, WeaponSetId.A, Hand.Off)));
+        Assert.Null(ItemPools.HeldPayer(R, fresh, Low, WeaponSetId.B, PropertyRules.LungingId));
+        Assert.Null(ItemPools.HeldPayer(R, fresh, Low, WeaponSetId.A, PropertyRules.KitersStepId));
+        Assert.Null(ItemPools.HeldPayer(R, fresh, new UnitId(9), WeaponSetId.A, PropertyRules.LungingId));
+    }
+
     // pin: passes once the type exists; the guard is that no future rule event names it (Critic N4).
     [Fact]
     public void ItemChargeSpent_raises_no_rule_event() =>

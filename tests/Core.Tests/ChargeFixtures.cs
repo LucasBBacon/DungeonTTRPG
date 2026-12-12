@@ -8,7 +8,8 @@ namespace Dungeon.Core.Tests;
 /// <summary>
 /// The M1-16e-3 charge fixture items (Task 3 onward): content edits that add a weapon notable for each charge property
 /// no shipped record holds where a test needs it (Thunderous on a warhammer, Keep Back, Forestroke, Quickdraw), a
-/// converted dagger for <c>QuickdrawTypeConflict</c>, and a fixture charge property, <see cref="MarkProperty"/>, whose
+/// converted dagger for <c>QuickdrawTypeConflict</c>, the M1-16e-4 movement notables (Kiter's Step on a light crossbow;
+/// Lunging on a dagger, a rapier and a handaxe), and a fixture charge property, <see cref="MarkProperty"/>, whose
 /// granted ability <see cref="MarkAbility"/> applies <see cref="WeaponFixtures.TraitMarkId"/>. <see cref="Edits"/> adds
 /// all of them, so <see cref="Rules"/> and <see cref="RulesWith"/> hold them, with <see cref="SignatureFixtures.Edits"/>.
 /// </summary>
@@ -59,6 +60,18 @@ internal static class ChargeFixtures
     /// <summary>A common handaxe notable holding <see cref="MarkProperty"/> (the handaxe's verb is Cleave).</summary>
     public const string MarkHandaxe = "item.weapon.test_mark_handaxe";
 
+    /// <summary>A common light crossbow notable holding Kiter's Step (<see cref="PropertyRules.KitersStepId"/>; M1-16e-4).</summary>
+    public const string KitersCrossbow = "item.weapon.test_kiters_crossbow";
+
+    /// <summary>A common dagger notable holding Lunging (<see cref="PropertyRules.LungingId"/>; M1-16e-4).</summary>
+    public const string LungingDagger = "item.weapon.test_lunging_dagger";
+
+    /// <summary>A common rapier notable holding Lunging (the rapier's verb is Lunge; M1-16e-4).</summary>
+    public const string LungingRapier = "item.weapon.test_lunging_rapier";
+
+    /// <summary>A common handaxe notable holding Lunging (the handaxe's verb is Cleave; M1-16e-4).</summary>
+    public const string LungingHandaxe = "item.weapon.test_lunging_handaxe";
+
     private const string Abilities = "abilities/abilities.json";
 
     /// <summary>
@@ -88,6 +101,10 @@ internal static class ChargeFixtures
         .. PropertyFixtures.Notable(ConvertedDagger, "item.weapon.dagger", "common", "prop.converted_bludgeoning"),
         .. PropertyFixtures.Notable(MarkDagger, "item.weapon.dagger", "common", MarkProperty),
         .. PropertyFixtures.Notable(MarkHandaxe, "item.weapon.handaxe", "common", MarkProperty),
+        .. PropertyFixtures.Notable(KitersCrossbow, "item.weapon.light_crossbow", "common", PropertyRules.KitersStepId),
+        .. PropertyFixtures.Notable(LungingDagger, "item.weapon.dagger", "common", PropertyRules.LungingId),
+        .. PropertyFixtures.Notable(LungingRapier, "item.weapon.rapier", "common", PropertyRules.LungingId),
+        .. PropertyFixtures.Notable(LungingHandaxe, "item.weapon.handaxe", "common", PropertyRules.LungingId),
     ];
 
     /// <summary>
