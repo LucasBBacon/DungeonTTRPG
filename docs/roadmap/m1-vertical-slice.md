@@ -916,7 +916,7 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   (Thunderous, Kiter's Step, Keep Back, Settled Aim); Thunderous as the
   first `onHit` content (M1-16b ruling 4). Depends on M1-16d-2. Ships as
   four PRs (owner answer 23, 2026-12-12): M1-16e-1 property records
-  (**built**), M1-16e-2 stateless verb signatures, M1-16e-3 item pools
+  (**built**), M1-16e-2 stateless verb signatures (**built**), M1-16e-3 item pools
   and charge properties, M1-16e-4 movement grants.
 - Test 20 (the shift path) is covered by M1-13b's `ForcedPlanTests.cs:198,
   240, 252, 272`. Tests 6 (Topple and the rider save slot; riders are

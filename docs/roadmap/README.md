@@ -1863,10 +1863,10 @@ Lead's calls (one line each; the plan has the detail):
 18. Driving: step 14 of `LandWeapon`, after a Push that moved the target at least 1 square. It spends no movement. No step
     on a reaction, off the wielder's turn, from a vacated square not adjacent, or when the step is refused by bounds,
     walls or a corner cut (`Occupied` passes: the target leaves at step 10); nor when the wielder is `noOwnMovement`,
-    crawling, the step goes toward a feared source (`StepTowardFear`), at speed 0 or holding a grapple. It raises one `UnitMoved`, counts as an own-turn
-    step in combat, and triggers no opportunity attack, Receive, shrine decision or Kiter's Step. It is unreachable out of
-    combat. On the opener the step counts 0. `strings/en.json` Driving drops "may"; Floorer's string states answer 24. The
-    opt-out is the push opt-out until M1-25. The preview's Push line gains `Drive`.
+    crawling, at speed 0 or holding a grapple, or when the step goes toward a feared source (`StepTowardFear`). It raises
+    one `UnitMoved`, counts as an own-turn step in combat, and triggers no opportunity attack, Receive, shrine decision
+    or Kiter's Step. It is unreachable out of combat. On the opener the step counts 0. `strings/en.json` Driving drops
+    "may"; Floorer's string states answer 24. The opt-out is the push opt-out until M1-25. The preview's Push line gains `Drive`.
 19. An item holding two whole-weapon type changes is refused at load (`ItemsKind.CheckProperties`, after eligibility and
     before the budget): the PR #122 deferred minor. `whole` with `largestDie` is left to M2 with Edge. Code-built fixture
     items bypass the refusal; the `DamageTypeOf` doc says so.
