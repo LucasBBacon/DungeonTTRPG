@@ -1342,7 +1342,7 @@ family: { id: "family.longsword", category: "weapon", improvised: {...},
 | `properties` | object | `fixed[]`, `rollable {table, count}`, `hiddenMax` (0 or 1; 0 below Uncommon). Every rollable table declares one `entryValue` that all its entries equal. |
 | `grants` | object | `whileEquipped[]` (effects), `whileCarried[]` (rare: party-wide), `abilities[] {ability, cost, pool}` |
 | `use` | object | `{ability, targets[] {mode: self \| adjacentAlly \| thrown, cost, tierLimit?}, difficulty: user \| fixed:N}`. One entry per way to use it, each with its own cost. Each entry also declares `side` (self \| ally \| enemy \| any) and `area` (unit \| burst:N), and optionally `range` and `potencyPermille` (`int` or a tuning-key reference); beneficial is derived from `side`. `use` gains `trigger` (talisman only; always automatic; death and healing design 15.2) **(change DH-35)**. `difficulty` is unchanged (consumables design 18.2). **(change CN-1)** |
-| `pools[]` | object | `{id, max, refill: never \| rest \| camp}` |
+| `pools[]` | object | `{id, max, refill: never \| rest \| camp}`. **(M1-16e-3, owner answer 28):** a weapon property's pool is declared on its property record (`pool {refill: fight \| rest, uses}`, `bands.bN.uses`, `grants {ability, reactionOnly}`) and spent on the instance, keyed by property id; this `pools[]` row stays for stacks and M2 wands. |
 | `charges` | `{min, max}` | Wands: the pre-rolled charge range |
 | `identifyDifficulty` | int | Compared with the party's passive Arcana (section 11) |
 | `curse?` | object (Later) | `{variant: clinging, cost: prop.*}` |
@@ -1361,6 +1361,8 @@ existing effects system (settled, main design 6.4).
 ```
 prop: { id, value, bands: {b1, b2, b3}, obvious, test[], tags[] }
 ```
+
+**(M1-16e-3, owner answer 28):** a weapon property's pool is declared on its property record (`pool {refill: fight | rest, uses}`, `bands.bN.uses`, `grants {ability, reactionOnly}`) and spent on the instance, keyed by property id; this `pools[]` row stays for stacks and M2 wands.
 
 - **Strength scales by proficiency band** (b1 for levels 0–4, b2 for 5–8,
   b3 for 9–12; settled bands, ability model 9.3). A floor-1 find stays
@@ -1536,6 +1538,8 @@ to a container in that room.
 - An item's `camp` spends count toward the one-camp-spend-per-turn rule
   (settled, ability model 6.4).
 - Equipping, unequipping or handing over an item never touches `spent`.
+- A property's `fight` pool refills at combat start, in `Turns.FightReady`,
+  on every instance **(M1-16e-3)**.
 - **Later (change W-6):** a weapon is destroyed when a `never` pool
   reaches 0 (Fracturing, weapons design 18.3).
 
@@ -2060,6 +2064,9 @@ comparison 2026-11-23, CC-40), `ItemRecharged` (camp, and Later
   pickup's claimed item or remainder (7.1) **(M1-15b plan call 2)**.
 - `WeaponSetsSwapped{unit}`: the unit's active set flips between A and B;
   no item moves **(M1-15a, owner 2026-12-05; built in M1-15b)**.
+- `ItemChargeSpent{unit, item, pool}`: one use of an item property pool
+  (`pool` is the property id); the fold raises the instance's spent count
+  by 1 **(M1-16e-3)**.
 - None of the item events is a rule event: none fires triggers or is
   held **(M1-15a plan call 4; M1-15b plan call 2)**.
 - Existing, unchanged: `LootSummary` (enemies 19.3).
@@ -2118,7 +2125,10 @@ The build fails on any violation:
    is the one named exception, Later, change I-16), `rest` only with an
    authoring reason. Trinkets: `rest` and `fight` by default; `camp` only
    at Rare; never `never`. Trinket `fight` uses use the armour 16.3
-   `fightUses` state (trinkets design 9.3) **(change TK-13)**.
+   `fightUses` state (trinkets design 9.3) **(change TK-13)**. Weapon
+   properties: `fight` on minor properties (refused on a `weaponMajor`
+   record: no major power is per-fight, AB 6.2), `rest` on charge
+   properties **(M1-16e-3)**.
 5. `size` ∈ {0, 1, `bulkySize`}. Two-handers, armour and shields are
    bulky. Size 0 only for party-counter categories (`supply`, `key`,
    `waxKey` **(change TL-24)**, `lodestring` and `earTrumpet` **(change

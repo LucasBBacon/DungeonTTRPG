@@ -1001,7 +1001,7 @@ what catches it. `W211CheckTests` parses this table.
 | 8 | A soft threshold does not name the Strained penalty, or a record writes a threshold or training | refusal + check | the strict DTOs refuse a threshold or training on an item and a threshold on a family; `content.W211.StrainedNamed`: a built-wave weapon family without `strengthClass`, or a threshold with no `StrengthThreshold` greyed reason |
 | 9 | A focus lacks a tradition or an improvised bash | check + refusal | `content.W211.FocusShape`: a focus family without `focus{}` (its tradition) or without `improvised` (its bash); the family loader refuses a `focus{}` without `tradition` or `hands` |
 | 10 | A property is a bare number, or an always-on property copies an effect kind of the item's verb | refusal + check + deferral | the strict `PropertyDto` has no to-hit, damage or AC key (a bare number cannot be written); `content.W211.PropertyCopy`: an always-on property (no `charge` tag) on an item declares an effect kind the item's verb declares; signatures declare only what they add (M1-16e-1 lead's call 5); the focus-verb half waits for `focusVerb` (M2) |
-| 11 | Quickdraw shares an item with a `type` property | check | `content.W211.QuickdrawType`: Quickdraw and a `type`-tagged property on one item; the loader accepts it so the check catches it; the set-level rule (`QuickdrawTypeConflict`) is M1-16e-3's |
+| 11 | Quickdraw shares an item with a `type` property | check | `content.W211.QuickdrawType`: Quickdraw and a `type`-tagged property on one item; the loader accepts it so the check catches it; the set-level rule (`QuickdrawTypeConflict`) is built in M1-16e-3 as a warning id (`Weapons.QuickdrawConflictReason`, `QuickdrawTests.A_type_conflict_set_costs_the_bonus_and_reports_QuickdrawTypeConflict`); Spiked Boss joins it in M1-17 |
 | 12 | More than two families have a per-attack type choice | check | `content.W211.AltTypeCap`, against `altDamageTypeFamiliesMax`, counting `altDamageType` and a fixed property whose `typeChange` lists 2 or more types; Converted and Edge name one type, so they are not choices |
 | 13 | A family is strictly dominated by another, training ignored | check | `content.W211.StrictDominance` (plan call 6a) |
 | 14 | A top-level group tag has fewer than 3 families across waves | check | `content.W211.GroupTagFamilies`: weapon and focus families, stubs counted, subtags `bow` and `crossbow` not |
@@ -1348,7 +1348,10 @@ Also: Hidden stops Cleave as it stops Skewer (16c-1 plan call 8): a Hidden unit 
 
 Calls made while building, flagged for review:
 - `AbilityUse.Opens` still reads only the record's own forced movement, so an opener whose weapon attack carries both a
-  record push and a Push weapon can misjudge a collision. Fixture-only in M1 (Task 7).
+  record push and a Push weapon can misjudge a collision. Fixture-only in M1 (Task 7). (Closed in M1-16e-3 with pins
+  only, lead's call 24: `act.attack` is single-target and `combatOnly`, out of combat an attack on an ally is
+  `NotInCombat`, and the step-7 charge is chosen after the roll, so `Opens` never plans it;
+  `ForcedResolveTests.An_out_of_combat_Thunderous_attack_on_an_ally_is_NotInCombat`.)
 - `ForcedMovement.Contributes` (index-based) was added because the contributing list cannot identify the verb part
   (Task 7).
 - The preview's Cleave line uses the Cleave plan's own roll setup, not a forced normal roll (Task 10).
@@ -1685,9 +1688,10 @@ Lead's calls (one line each; the plan has the detail):
 2. One kind, `items/properties.json`, holds all three W 18 tables through `table: weaponMinor | weaponMajor | verb`. A
    `verb` record names its verb. In ordinal file order the kind sits between `items/items.json` and `items/verbs.json`.
 3. The record keeps ITEMS 12.4's `id`, `value`, `test[]` and `bands {b1, b2, b3}`. It leaves out `obvious` and `tags[]`,
-   which nothing reads, and it holds no pool (M1-16e-3 puts pools on the item). It adds `table`, `verb`, `wave`,
-   `eligible`, `effectKinds` and one typed descriptor per behaviour. Declined: conforming fully to ITEMS 12.4 (it would
-   add fields that no rule reads).
+   which nothing reads, and it holds no pool (M1-16e-3 puts pools on the item) (M1-16e-3, owner answer 28: the pool
+   declaration is on the property record; spent counts are on the item). It adds `table`, `verb`, `wave`, `eligible`,
+   `effectKinds` and one typed descriptor per behaviour. Declined: conforming fully to ITEMS 12.4 (it would add fields
+   that no rule reads).
 4. Rule 10's halves take one route each. The bare-number half is a load refusal: the strict `PropertyDto` has no
    to-hit, damage or AC key, so `PropertyFacts.BareNumber` is removed. The copy half is `content.W211.PropertyCopy`.
    The focus-verb half waits for M2. Declined: a bare-number check (no fixture that loads could make it fail).
@@ -1698,7 +1702,8 @@ Lead's calls (one line each; the plan has the detail):
    any outcome.
 8. Rule 11 is a check only: `content.W211.QuickdrawType`. The loader accepts Quickdraw beside a `type` property, so the
    check's fixture loads and the check fails the build. Declined: a load refusal (the check could then never fail). The
-   equip-time rule (`QuickdrawTypeConflict`) is M1-16e-3's.
+   equip-time rule (`QuickdrawTypeConflict`) is M1-16e-3's (built there as a warning id,
+   `Weapons.QuickdrawConflictReason`).
 9. Long Haft is eligible on `familyTags: [polearm, spear]`. `reach` is not a tag.
 10. Rule 3's property half applies each `reachUp` record in listed order. It fails at `properties.fixed[k]` only when
     record k raised the reach above `reachMax`, or to 3 or more with `minReach` 1. A base reach that already fails is
@@ -1743,7 +1748,8 @@ FYIs (no answer needed):
 - Rule 10 is handled with no spec change: signatures declare only what they add.
 - The notables ship as records with no channel. Their M1-16e-2 to M1-16e-4 properties are inert until those PRs.
 - The property record leaves out ITEMS 12.4's `obvious` and `tags[]` until M2 reads them, and holds no pool (M1-16e-3
-  puts pools on the item).
+  puts pools on the item) (M1-16e-3, owner answer 28: the pool declaration is on the property record; spent counts are
+  on the item).
 - Rarity budgets (Mundane 0, Common 1, Uncommon 2, Rare 3, Very rare 4) are a code table, `PropertyRules.Budget`. ITEMS
   12.5 puts them under the `rarity` key in `inventory.json`; they move there with the rarity tuning (M1-33 or M2).
 - A notable writes no `weapon{}`; it takes its base's (unlike the ITEMS 12.10 example).
@@ -1932,6 +1938,145 @@ Open (to be asked separately; not 16e-2's):
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16e-3, M1-16e-4, M1-17, M1-19,
 M1-22, M1-23, M1-25, M1-30, M1-35; M2 and M3 in the M1-16e list).
 
+### M1-16e-3 notes for owners
+
+M1-16e-3 ([plan](../superpowers/plans/2026-12-12-m1-16e-3-pools-charges.md)) is the third of four PRs for M1-16e. Item
+instances now carry per-property pool spends. `fight` pools refill at combat start; `rest` pools are spent and stay
+spent until M1-18. Four charge properties act: Thunderous (push 2, then a Fortitude save or Dazed), Keep Back (a
+reaction hit pushes 1), Quickdraw (the first in-combat swap into the set is free) and Forestroke (the item's first
+attack each fight has advantage). An `onHit` ability may carry a save and forced movement. One rules bump (19 → 20)
+and one save bump (18 → 19), both in Task 1. One PR (owner answer 29).
+
+Owner answers of 2026-12-12 (26-29 are new; 1-25 bind as before and are listed in the notes above):
+26. Forestroke is the first attack made with the Forestroke item each fight. It uses the item's `fight` pool (1 use).
+    The opener and reactions (OA, Receive) are included. It is per item, so a set swap to a second Forestroke item gets
+    advantage again. This is a reading of owner answer 26, not a new rule: a blow that uses the item as an improvised
+    weapon is not an attack made with it as the weapon its properties describe. Cost if wrong: drop the kind test in
+    `ForestrokeOf` (one line) and the `An_improvised_blow_neither_has_nor_spends_it` pin.
+27. Quickdraw is automatic. The first in-combat swap into the Quickdraw set is free (no bonus action) and spends
+    Quickdraw. Bonus-action denials (Dazed, Stunned, Surprised) still refuse. The hand swap never uses it. No command
+    field.
+28. The pool declaration lives on the property record (`pool {refill, uses}`, `bands.bN.uses`, `grants`). Spent counts
+    live on each item instance. ITEMS 12.3 and 12.4 carry a spec note.
+29. One PR: rules 20, save 19. M1-16e-4 stays rules 21, save 20.
+
+Earlier answers that bind here: 5 (the opener counts as an own turn), 13 and 21 (the off-turn policy is `never |
+always`; `ask` and `ifKills` are deferred), 17 (the Receive-push replay row is built with Keep Back), 18 (build only
+what M1 reaches), 19 (notables have no channel), 20 (Thunderous on a reaction attack: the whole charge is skipped), 22
+(Lunging is M1-16e-4's) and 23 (M1-16e-3 is per-item charges). The promoted calls Q5 (a taken `onHit` is paid before
+damage) and Keep Back's policy (it follows the off-turn policy) bind too.
+
+Lead's calls (one line each; the plan has the detail):
+1. The spent counter is a new field, `ItemInstance.Pools` (`PoolSpend` entries, ordinal by pool id, each at least 1),
+   with `Unit.Spent`'s invariants; `int Spent` stays the stack pool. Declined: the ITEMS 18.1 map now (M2).
+2. The pool key is the property id: a property appears at most once per item, and the id serves M2 rolled lines.
+3. The declaration is on the property record (owner answer 28): `pool {refill, uses?}`, `grants {ability,
+   reactionOnly?}`, band-scaled maxes in `bands.bN.uses`, read at the holder's band. Declined: ITEMS 12.3 `pools[]` per
+   item record.
+4. `refill` is `fight | rest` in M1 (`camp` and `never` are refused until a record needs them); a `fight` pool on a
+   `weaponMajor` record is refused (AB 6.2); `uses` is at least 1, flat or in bands, never both. "Has a pool" is
+   `Pool is not null`, never the `charge` tag.
+5. The fight refill is silent, in `Turns.FightReady` (`ItemPools.Refilled(rules, s, RefillTag.Fight)`), on every
+   instance, so the opener's view and the fight agree. Declined: an `ItemRecharged{fight}` event (`ItemRecharged` stays
+   camp's).
+6. Spends are one folded event, `ItemChargeSpent(Unit, Item, Pool)`. Legality is `ItemPools.CheckSpend`'s, at emission;
+   the fold checks only existence, holder and a content pool id.
+7. The attack's source instance pays for Thunderous, Keep Back and Forestroke; Quickdraw's payer is the destination
+   set's Quickdraw item, main hand first, then the lower id.
+8. `NextOnHit` and `OffTurnCharge` walk one ordinal, distinct union of the unit's abilities and the source instance's
+   grants; an id both held and granted is paid by the unit. Declined: item abilities always first or always last.
+9. Keep Back's push is verb-sourced (W 7.2 rule 4): once per round per target, no collision alone.
+10. Neither Thunderous nor Keep Back has a size limit; the limit is Push's own sentence (extends M1-16e-2 call 9).
+11. A predictably void charge is not offered (Keep Back on a mover already verb-moved this round); a charge on a hit
+    that kills is still paid (Q5). A grant that could never act is refused at load. Declined: always spend.
+12. Charge gates (`ItemPools.Grants`): the property is on the source instance used as a weapon (`Melee`, `Reach`,
+    `Throw`, `Launcher`, no monster profile; an improvised blow takes no charge and no Forestroke); a `verb` property
+    only while its verb is on; `reactionOnly` only on OA and Receive; never on a Cleave second attack; party users only.
+13. Thunderous's step 10 places parts in W 7.2 order, and `WeaponAttack.StepTenOf` returns Push's part index, so a
+    charge part is never taken for Push's.
+14. A taken charge with a resolve reserves step 9's save slot, so Thunderous on a hit gives up that hit's Topple. The
+    preview is the decline path and still shows Topple: a stated gap.
+15. Thunderous's step 11 (`ChargeSave`): one Fortitude save against the user's ability difficulty, then each condition
+    through `Conditions.Run` with `ConditionEntry.AbilityUse`. Declined: `ConditionEntry.Verb`, and reusing
+    `Decide`/`Saved` (they cancel the push on a pass).
+16. `CheckOnHit` rule 3 is lifted for `SaveResolve` only; rule 7 is removed. Attack and skill resolves stay refused.
+17. The reaction skip (answer 20) is already met by `AppliesCondition`; one pin under `Always`.
+18. Two ability records: `ability.item.thunderous` (save Fortitude, push 2 not verb-sourced, `cond.dazed`) and
+    `ability.item.keep_back` (push 1, verb-sourced), both `limited`, `onHit`, no unit pool and no name string.
+19. Keep Back and the walk: a displacing Receive ends the enter walk and skips the shrine; a displacing OA cancels the
+    step. The guards are one predicate, `Engine.StillOn`, for M1-16e-4's Kiter's Step.
+20. The saved `onHit` frame check accepts a candidate the user holds or one its frame's weapon (in a hand of the active
+    set) could grant; `ContinueOnHit` re-checks the grant with rules.
+21. Forestroke (answer 26) is a step-2 roll-mode source (`ForestrokeOf`), spent in `RecordAttackFacts` after every
+    `Replan`, even when the roll folds to normal or already has advantage. It works untrained or Strained.
+22. Quickdraw (answer 27): "free" means no bonus action, with the denial kept. The refusal order is `NotYourTurn`,
+    `BonusActionDenied`, then `NoBonusActionLeft` only when no Quickdraw pays. Out of combat nothing is spent.
+23. `QuickdrawTypeConflict` is a warning id (`Weapons.QuickdrawConflictReason`), not a refusal: the swap costs the bonus
+    action and spends nothing. It shows even when the Quickdraw charge is already spent. Declined: a `CommandError`.
+24. The `Opens` carry closes with pins only: `act.attack` is single-target and `combatOnly`, out of combat an attack on
+    an ally is `NotInCombat`, and the step-7 choice comes after the roll
+    (`ForcedResolveTests.An_out_of_combat_Thunderous_attack_on_an_ally_is_NotInCombat`).
+25. `ItemInstance` equality compares `Pools` in order; `GetHashCode()` is the id (DUN004).
+26. Pools are per item, not per (unit, property): two Forestroke items give two advantaged attacks a fight. M1-17
+    reconciles armour 16.3 `fightUses` (carried).
+27. README history stays history: older notes gain a bracketed pointer to answer 28, not a rewrite.
+28. Next step after merge: M1-16e-4 (movement grants).
+
+Rulings made while building (each in the plan's ledger):
+- Camp also refills item `rest` pools (`ItemPools.Refilled` with `RefillTag.Camp`), as `Pools.Refilled` does for unit
+  pools; nothing calls it in M1. Cost if wrong: M1-18 adjusts one line.
+- A Strained Wolfcleaver's attack still spends Forestroke (answer 26: the first attack made with the item, Strained or
+  not; Wide Cleave is off, Forestroke is not).
+- `QuickdrawTypeConflict` is reported even when the Quickdraw charge is spent: the conflict is the set's content, not
+  its pool.
+- Keep Back raises no `VerbFired` and no Driving step
+  (`KeepBackTests.Keep_Back_raises_no_VerbFired_and_does_not_drive`).
+
+FYIs (no answer needed):
+- Thunderous on the Thudding Greatclub gives up that hit's Topple (W 7.5 step 9).
+- Rest pools never refill in M1, so Thunderous is once per run (twice at b3) and Keep Back twice, until M1-18.
+- Keep Back sits on no M1 item, and `QuickdrawTypeConflict` cannot arise on M1 content. Both are fixture-only.
+- Under the default `Never`, Keep Back stays silent until the player chooses `Always` (Q7).
+- A Keep Back push ends the mover's enter walk: later receivers lose their strike (call 19). On an OA it cancels the
+  step, which mainly reroutes the foe.
+- Forestroke is spent on an OA or Receive that is the item's first attack, and on an opener; round 1 does not get it
+  again (unlike Aim, answer 5). A swap to a second Forestroke item gets advantage again (answer 26).
+- Quickdraw spends on the first in-combat swap into its set even when the bonus action was unused (answer 27).
+- A charge that would do nothing (Keep Back on a mover already verb-moved this round) is not spent (call 11). A charge
+  on a hit that kills is still spent (Q5).
+- An improvised blow with a charge item takes no charge and no Forestroke (call 12).
+- No preview or client view shows the free Quickdraw swap or `QuickdrawTypeConflict` yet; carried to M1-25.
+
+Behaviour changes:
+- The Thudding Greatclub asks Thunderous on its owner's turn (push 2, then a Fortitude save or Dazed).
+- The Wolfcleaver's first attack each fight has advantage.
+- Doorwarden's Pike, Vowkeeper and the Corridor Crossbow swap in free once a fight.
+- Keep Back acts on fixtures.
+- No notable is reachable in play until M1-33.
+
+Versions and evidence:
+- Rules version 20 and save version 19, each bumped once (Task 1); `CommandLog` shares the save version. `GenVersion`
+  stays 1; no command field changes.
+- `ItemInstance` gains `Pools`; the saved item gains `pools`; the `ItemRecord` digest has 9 fields. `PropertyDefinition`
+  canonical record: 20 fields (`pool`, `grants`); `PropertyBand` gains `uses`.
+- Content hashes are regenerated for `items/properties.json`, `abilities/abilities.json`, `naming/greyed_reasons.json`
+  and `strings/en.json` (with `prop.thunderous.text` now naming its b3 uses). `content/README.md` is not in the
+  manifest.
+- Box-3 counters and gap rows in `WeaponPreviewTests`: `withForestroke` (it requires the `ItemChargeSpent`),
+  `Only_greatclub_cases_suspend_on_OnHit`, `A_taken_Thunderous_differs_from_the_preview` and
+  `A_reaction_preview_ignores_Keep_Back`.
+- Pins: `ItemPoolStateTests`, `ItemPoolTests`, `StepTenTests`, `OnHitFrameTests`, `HeldChargeTests`,
+  `ThunderousTests`, `KeepBackTests`, `ReactionReplayTests`, `ForestrokeTests`, `QuickdrawTests` and
+  `ForcedResolveTests`.
+- The Godot client gains one case: `ItemChargeSpent` in `GameController.cs`'s event switch (no display).
+
+Open (to be asked separately; not 16e-3's):
+- **The two open 16c-2 questions.** Does a Cleave second attack keep a Hidden attacker's advantage? Do spell attacks
+  spend Aim or use up Lunge?
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16e-4, M1-17, M1-18, M1-20,
+M1-22, M1-23, M1-25, M1-33; M2).
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.
@@ -1971,4 +2116,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16e-3 (item pools and charge properties), once M1-16e-2 is merged.
+**Next step to start:** M1-16e-4 (movement grants), once M1-16e-3 is merged.
