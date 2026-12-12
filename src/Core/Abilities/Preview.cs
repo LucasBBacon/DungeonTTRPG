@@ -91,7 +91,9 @@ public sealed record WeaponAttackPreview(
 /// (M1-16c-2) is P(hit or a Floorer near miss) times P(save fails); a face where the folded Parry fires never floors
 /// (M1-16e-2 lead's call 15, <see cref="AbilityUse.NearMissFaces"/>). It has no parts, an expected damage of 0 and its
 /// <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under <c>autoFail.fortitude</c>). Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
-/// <paramref name="Landing"/> the target's square after the step-10 forced move. Aim's and Lunge's (M1-16c-2 Task 9) come
+/// <paramref name="Landing"/> the target's square after the step-10 forced move, and its <paramref name="Drive"/> the
+/// square Driving steps the user into (M1-16e-2 lead's call 18, <see cref="WeaponAttack.DriveSquare"/> on the paid state
+/// with that landing; null when there is none, and always on a reaction). Aim's and Lunge's (M1-16c-2 Task 9) come
 /// first: the verb qualified on the paid state, so the chance is 1, with no second target, no parts, an expected damage
 /// of 0, no setup and no landing. Topple, Push and Skewer read the primary's hit on the target's (warded) setup; Skewer
 /// compares the same roll's total with the second unit's AC unchanged (it gets no window, W 7.6). Cleave's (M1-16c-2
@@ -102,7 +104,7 @@ public sealed record WeaponAttackPreview(
 /// </summary>
 public sealed record VerbPreview(
     string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage,
-    GridPos? Landing = null, ContestSetup? Setup = null);
+    GridPos? Landing = null, ContestSetup? Setup = null, GridPos? Drive = null);
 
 /// <summary>
 /// A use previewed (AB 8.3): <see cref="AbilityUse.CheckTarget"/>'s code, and when it is
@@ -450,13 +452,16 @@ public static partial class AbilityUse
 
             // M1-16c-2 Task 7: Push's line, P(hit), landing where the step-10 plan on the paid state ends (the target's
             // square when it moves none), shown when Push's verb part contributes to that plan. The preview assumes the
-            // target survives step 8 (lead's call 15).
+            // target survives step 8 (lead's call 15). M1-16e-2 lead's call 18: its Drive is Driving's square for that
+            // landing (null on a reaction role, which DriveSquare refuses).
             var stepTen = WeaponAttack.StepTenParts(rules, paid, user, unit, ability, plan);
             var forced = Resolution.ForcedPlanOf(rules, paid, user, stepTen, unit);
             if (WeaponAttack.PushContributes(ability, stepTen, forced))
             {
+                var landing = LandingOf(paid, unit, forced);
+                var drive = landing is { } l ? WeaponAttack.DriveSquare(rules, paid, user, unit, plan, l) : null;
                 verbs.Add(new VerbPreview(
-                    VerbIds.Push, null, Ratio(normal + crits, faces), [], Rational.Of(0, 1), Landing: LandingOf(paid, unit, forced)));
+                    VerbIds.Push, null, Ratio(normal + crits, faces), [], Rational.Of(0, 1), Landing: landing, Drive: drive));
             }
 
             if (SkewerLine(rules, paid, user, unit, ability, plan, setup) is { } skewer)

@@ -120,9 +120,12 @@ public class WeaponPreviewTests
 
     // The notables come after the existing entries, so every existing case keeps its seed (fixedSeed reads the index).
     // M1-16e-2 Task 9: the Short Grip fixture pike after them, for the same reason (it is in Base through
-    // SignatureFixtures.Edits).
+    // SignatureFixtures.Edits). M1-16e-2 Task 10: the two Driving fixture warhammers after it, for the same reason.
     private static readonly string[] Items =
-        [.. Mundane, None, ProfileShot, NaturalBite.Id, .. Notables, SignatureFixtures.ShortGripPike];
+    [
+        .. Mundane, None, ProfileShot, NaturalBite.Id, .. Notables, SignatureFixtures.ShortGripPike,
+        SignatureFixtures.DrivingWarhammer, SignatureFixtures.HeavyDrivingWarhammer,
+    ];
 
     private static readonly int[] Levels = [0, 1, 4, 5, 8, 9, 12];
 
@@ -642,7 +645,9 @@ public class WeaponPreviewTests
     // save and Topple's VerbFired are checked as on a hit, and there is no Push and no forced move. Otherwise a Topple
     // line exists iff F makes the save (rolled or auto-failed), on the line's setup, and the save's outcome sets the
     // Topple VerbFired's result (Resisted on a pass, Applied with Prone on a fail); a Push line exists iff Push fires, its
-    // landing is ForcedMoved's To, and it is Blocked iff the landing is F's square. Returns whether the miss floored.
+    // landing is ForcedMoved's To, and it is Blocked iff the landing is F's square. M1-16e-2 Task 10: when the Push line
+    // has a Drive square and the run goes on, H's one UnitMoved is to that square, before Push's VerbFired, and H ends
+    // there; otherwise H does not move. Returns whether the miss floored.
     private static bool AssertToppleAndPush(Case c, WeaponAttackPreview attack, StepResult r, AttackResult result, bool parried)
     {
         var toppleLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Topple);
@@ -723,6 +728,19 @@ public class WeaponPreviewTests
             bool blocked = landing == c.S.FindUnit(F)!.Pos;
             Assert.Equal((H, blocked ? VerbResult.Blocked : VerbResult.Applied), (pushed.Source, pushed.Result));
             Assert.Equal(new[] { F }, pushed.Targets.ToArray());
+        }
+
+        var heroMoved = r.Events.OfType<UnitMoved>().Where(m => m.Unit == H).ToArray();
+        if (pushLine.Drive is { } drive && r.State.Ended is null)
+        {
+            var step = Assert.Single(heroMoved);
+            Assert.Equal(new UnitMoved(H, c.S.FindUnit(H)!.Pos, drive), step);
+            Assert.Equal(drive, r.State.FindUnit(H)!.Pos);
+            Assert.True(r.Events.IndexOf(step) < r.Events.IndexOf(pushed!));
+        }
+        else
+        {
+            Assert.Empty(heroMoved);
         }
 
         return false;
@@ -981,7 +999,7 @@ public class WeaponPreviewTests
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
         int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0, withFarFlight = 0, withConverted = 0;
         int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0, withWideCleave = 0, withLongSkewer = 0, withFloorer = 0;
-        int withShortGrip = 0;
+        int withShortGrip = 0, withDrive = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -1027,6 +1045,9 @@ public class WeaponPreviewTests
             // Short Grip's thrust gives (the haft is Improvised).
             withShortGrip += item == SignatureFixtures.ShortGripPike && mode == AttackMode.Melee && c.Distance == 1
                 && t.Attack!.Kind == AttackKind.Melee ? 1 : 0;
+
+            // M1-16e-2 Task 10: a Push line with a Drive square, which only Driving gives.
+            withDrive += t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Push) is { Drive: not null } ? 1 : 0;
 
             var (normal, crits, den) = PreviewKit.Faces(t);
 
@@ -1117,13 +1138,14 @@ public class WeaponPreviewTests
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
                 && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1
                 && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1 && withHeavyPush >= 1
-                && withWideCleave >= 1 && withLongSkewer >= 1 && withFloorer >= 1 && withShortGrip >= 1,
+                && withWideCleave >= 1 && withLongSkewer >= 1 && withFloorer >= 1 && withShortGrip >= 1 && withDrive >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
             + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
             + $"{withFarFlight} with Far-flight, {withConverted} with Converted, {withSettledAim} with Settled Aim, "
             + $"{withQuickLunge} with Quick Lunge, {withHeavyPush} with Heavy Push, {withWideCleave} with Wide Cleave, "
-            + $"{withLongSkewer} with Long Skewer, {withFloorer} with Floorer, {withShortGrip} with Short Grip");
+            + $"{withLongSkewer} with Long Skewer, {withFloorer} with Floorer, {withShortGrip} with Short Grip, "
+            + $"{withDrive} with Drive");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -1208,7 +1230,8 @@ public class WeaponPreviewTests
 
     // A Push line (M1-16c-2 Task 7) against brute force: verb.push, no second target, no parts, no expected damage and no
     // setup; the chance P(hit) of t's setup; the landing the end of the step-10 plan (WeaponAttack.StepTenParts through
-    // Resolution.ForcedPlanOf) on the case's state, the target's square when the path is empty.
+    // Resolution.ForcedPlanOf) on the case's state, the target's square when the path is empty; M1-16e-2 Task 10: the
+    // Drive WeaponAttack.DriveSquare on the case's state with that landing.
     private static void AssertPushLine(Case c, TargetPreview t, VerbPreview line, long normal, long crits, long den)
     {
         Assert.Equal(VerbIds.Push, line.Verb);
@@ -1223,7 +1246,9 @@ public class WeaponPreviewTests
         var parts = WeaponAttack.StepTenParts(c.Rules, c.S, H, t.Target, ability, plan);
         var forced = Resolution.ForcedPlanOf(c.Rules, c.S, H, parts, t.Target);
         Assert.NotNull(forced);
-        Assert.Equal(forced.Path.IsEmpty ? c.S.FindUnit(t.Target)!.Pos : forced.Path[^1], line.Landing);
+        var landing = forced.Path.IsEmpty ? c.S.FindUnit(t.Target)!.Pos : forced.Path[^1];
+        Assert.Equal(landing, line.Landing);
+        Assert.Equal(WeaponAttack.DriveSquare(c.Rules, c.S, H, t.Target, plan, landing), line.Drive);
     }
 
     // The anchor of t's Cleave (owner answer 4): the target's step-10 landing on the case's state, or its square.
@@ -1819,6 +1844,45 @@ public class WeaponPreviewTests
         Assert.True(PlainHit(r));
         Assert.Equal(line.Landing, Assert.Single(r.Events.OfType<ForcedMoved>()).To);
         Assert.Equal(line.Landing, r.State.FindUnit(F)!.Pos);
+    }
+
+    // M1-16e-2 Task 10 (lead's call 18): the Driving warhammer's Push line drives into F's square, (1,1), where resolution
+    // steps the hero.
+    [Fact]
+    public void Drive_matches_resolution()
+    {
+        const string driving = SignatureFixtures.DrivingWarhammer;
+        GameState Make(ulong seed) => PushScene(seed, weapon: driving);
+        StepResult Hit(GameState x) => Engine.Apply(x, Command(H, F), Base);
+        var s = Make(SeedWhere(Make, Hit, PlainHit));
+        Assert.False(Weapons.IsStrained(Base, s, H, Base.FindItem(driving)!));
+
+        var t = Assert.Single(AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F])).Targets);
+        var line = Assert.Single(t.Attack!.Verbs, v => v.Verb == VerbIds.Push);
+        Assert.Equal(new GridPos(2, 1), line.Landing);
+        Assert.Equal(new GridPos(1, 1), line.Drive);
+
+        var r = Hit(s);
+        Assert.True(PlainHit(r));
+        Assert.Equal(line.Drive, r.State.FindUnit(H)!.Pos);
+    }
+
+    // M1-16e-2 Task 10 (lead's call 18; Review Focus 3): an OA with the Driving warhammer previews its Push line with no
+    // Drive. Pin: passes at HEAD; positive control Drive_matches_resolution.
+    [Fact]
+    public void Drive_is_null_on_a_reaction()
+    {
+        const string driving = SignatureFixtures.DrivingWarhammer;
+        var rules = SignatureFixtures.RulesWith([AbilityFixtures.Opportunity()]);
+        var s = GameState.Create(Open, [Reacting(Hero(1, 1, 1, 2, 0, 1)), ToughFoe(2, 2, 1)], 7);
+        s = InFight(Give(Arm(rules, s, H, driving), F, AbilityFixtures.Exposed), F, H);
+        Assert.False(Weapons.IsStrained(rules, s, H, rules.FindItem(driving)!));
+
+        var p = AbilityUse.PreviewReaction(rules, s, H, F, AttackRole.Opportunity);
+        Assert.Equal(CommandError.None, p.Error);
+        var line = Assert.Single(Assert.Single(p.Targets).Attack!.Verbs, v => v.Verb == VerbIds.Push);
+        Assert.Equal(new GridPos(3, 1), line.Landing);
+        Assert.Null(line.Drive);
     }
 
     // M1-16e-2 Task 4 (lead's call 11): Wolfcleaver's Cleave line names X at (0,1), beside the wielder at (1,1) only, and

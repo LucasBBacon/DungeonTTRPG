@@ -290,6 +290,77 @@ internal static class WeaponAttack
     }
 
     /// <summary>
+    /// Whether a push made with <paramref name="item"/> steps its wielder into the vacated square (M1-16e-2 lead's call
+    /// 18; W 18.4 Driving): the item holds <see cref="PropertyRules.DrivingId"/> and <paramref name="verb"/>, the attack's
+    /// verb when it is on, is <c>verb.push</c> (W 18.4 :1872-1873). False for no item. <see cref="DriveSquare"/> reads it.
+    /// Pure; draws nothing.
+    /// </summary>
+    internal static bool DrivingFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        if (item is null || !IsVerb(verb, VerbIds.Push))
+        {
+            return false;
+        }
+
+        foreach (var property in Properties.Of(rules, item))
+        {
+            if (string.Equals(property.Id, PropertyRules.DrivingId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The square Driving steps <paramref name="user"/> into after its push moves <paramref name="target"/> to
+    /// <paramref name="landing"/> (M1-16e-2 lead's call 18; W 18.4 Driving; W 7.5 step 14), judged on
+    /// <paramref name="before"/>, the state just before step 10: <paramref name="target"/>'s square there, or null. Null
+    /// when the run has ended; the plan's role is a reaction's (<see cref="IsReaction"/>); it is not the user's own turn
+    /// (<see cref="Turns.OwnTurn"/>: no fight, the turn held, or the opener); the plan's item and verb give no Driving
+    /// (<see cref="DrivingFor"/>); the user or the target is gone; <paramref name="landing"/> is the target's square (it
+    /// moved none); that square is not next to the user; <c>Engine.CheckStep</c> refuses the step for anything but
+    /// <see cref="CommandError.Occupied"/> (the target still stands there on <paramref name="before"/>; an edge, a wall or a
+    /// corner cut refuses); the user holds <c>noOwnMovement</c> or <c>crawling</c> (Prone: an automatic free crawl has no
+    /// spec text); the step goes toward a feared source (<c>Conditions.StepTowardFear</c>); the user's speed is 0
+    /// (Grappled); or the user holds a grapple (<see cref="ForcedMovement.Dragged"/>: an automatic step never breaks a
+    /// hold). Resolution and the preview's Push line both read it. Pure; draws nothing.
+    /// </summary>
+    internal static GridPos? DriveSquare(
+        RulesContext rules, GameState before, UnitId user, UnitId target, AttackPlan plan, GridPos landing)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(plan);
+        if (before.Ended is not null || IsReaction(plan.Role) || !Turns.OwnTurn(before, user)
+            || !DrivingFor(rules, plan.Source.Item, plan.Verb)
+            || before.FindUnit(user) is not { } wielder || before.FindUnit(target) is not { } moved)
+        {
+            return null;
+        }
+
+        var square = moved.Pos;
+        if (landing == square || GridPos.Distance(wielder.Pos, square) != 1
+            || Engine.CheckStep(before, wielder, ForcedMovement.DirectionOf(wielder.Pos, square))
+                is not (CommandError.None or CommandError.Occupied))
+        {
+            return null;
+        }
+
+        if (CoreConditions.HasFlag(rules, before, user, CoreConditions.NoOwnMovementFlag)
+            || CoreConditions.HasFlag(rules, before, user, CoreConditions.CrawlingFlag)
+            || CoreConditions.StepTowardFear(rules, before, wielder, square)
+            || Effects.Effects.Number(rules, before, user, "speed") == 0
+            || ForcedMovement.Dragged(before, user) is not null)
+        {
+            return null;
+        }
+
+        return square;
+    }
+
+    /// <summary>
     /// Whether <paramref name="unit"/>'s weapon <paramref name="item"/> in <paramref name="hand"/> thrusts inside its
     /// <c>minReach</c> (M1-16e-2 lead's calls 14 and 17; owner answer 25; W 18.4 Short Grip): <paramref name="hand"/> is
     /// <see cref="GuardHand"/>'s for <c>verb.receive</c> and the item holds <see cref="PropertyRules.ShortGripId"/>. Short

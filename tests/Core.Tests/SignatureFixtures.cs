@@ -24,6 +24,15 @@ internal static class SignatureFixtures
     /// </summary>
     public const string LongHaftShortGripPike = "item.weapon.test_long_short_pike";
 
+    /// <summary>A common warhammer notable holding Driving (<see cref="PropertyRules.DrivingId"/>; M1-16e-2 Task 10).</summary>
+    public const string DrivingWarhammer = "item.weapon.test_driving_warhammer";
+
+    /// <summary>An uncommon warhammer notable holding Heavy Push and Driving (M1-16e-2 Task 10): it pushes 2 and steps 1.</summary>
+    public const string HeavyDrivingWarhammer = "item.weapon.test_heavy_driving_warhammer";
+
+    /// <summary>A common sling notable holding Driving (M1-16e-2 Task 10): it pushes at range, where Driving cannot step.</summary>
+    public const string DrivingSling = "item.weapon.test_driving_sling";
+
     /// <summary>
     /// The edits that add every signature fixture item to <c>items/items.json</c>, each with its name string. Later tasks
     /// append to it.
@@ -33,6 +42,9 @@ internal static class SignatureFixtures
         .. PropertyFixtures.Notable(PairedDagger, "item.weapon.dagger", "common", PropertyRules.PairedThrowId),
         .. PropertyFixtures.Notable(ShortGripPike, "item.weapon.pike", "common", PropertyRules.ShortGripId),
         .. PropertyFixtures.Notable(LongHaftShortGripPike, "item.weapon.pike", "uncommon", "prop.long_haft", PropertyRules.ShortGripId),
+        .. PropertyFixtures.Notable(DrivingWarhammer, "item.weapon.warhammer", "common", PropertyRules.DrivingId),
+        .. PropertyFixtures.Notable(HeavyDrivingWarhammer, "item.weapon.warhammer", "uncommon", "prop.heavy_push", PropertyRules.DrivingId),
+        .. PropertyFixtures.Notable(DrivingSling, "item.weapon.sling", "common", PropertyRules.DrivingId),
     ];
 
     /// <summary>

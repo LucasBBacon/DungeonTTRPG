@@ -1187,7 +1187,10 @@ internal static class Resolution
     /// between the damage and the forced movement, and its damage event goes on to the rest.
     /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenParts"/>: the record's parts and Push's verb part,
     /// one plan resolved once; Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
-    /// fills the step-15 slot only when its part contributed (<see cref="WeaponAttack.PushContributes"/>).
+    /// fills the step-15 slot only when its part contributed (<see cref="WeaponAttack.PushContributes"/>). When it
+    /// contributed and the target moved, Driving (step 14, M1-16e-2 lead's call 18) steps the user into the vacated square
+    /// (<see cref="WeaponAttack.DriveSquare"/> on the state just before step 10, then <see cref="Driven"/>), after the
+    /// Cleave block and before step 15.
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
@@ -1200,6 +1203,7 @@ internal static class Resolution
         }
 
         VerbFired? pending = Qualified(use.User, target, plan);
+        GridPos? drive = null;
         int mark = events.Count;
         bool alive;
         (s, alive) = LandDamage(rules, s, use, target, result.Crit, events, plan.Parts);
@@ -1214,12 +1218,19 @@ internal static class Resolution
                 // W 7.5 step 10 (M1-16c-2 Task 7): the record's parts and Push's verb part, planned once from the user's
                 // square now. Push fires only when its part contributed: Applied when the target moved, else Blocked.
                 var parts = WeaponAttack.StepTenParts(rules, s, use.User, target, use.Ability, plan);
+                var before = s;
                 ForcedPlan? forced;
                 (s, forced) = LandRest(rules, s, use, target, parts, damage, extraEffects, events);
                 if (WeaponAttack.PushContributes(use.Ability, parts, forced))
                 {
                     pending ??= new VerbFired(
                         VerbIds.Push, use.User, [target], forced!.Path.Length >= 1 ? VerbResult.Applied : VerbResult.Blocked);
+
+                    // M1-16e-2 lead's call 18: Driving's square, judged on the state just before step 10.
+                    if (forced!.Path.Length >= 1)
+                    {
+                        drive = WeaponAttack.DriveSquare(rules, before, use.User, target, plan, forced.Path[^1]);
+                    }
                 }
             }
         }
@@ -1246,6 +1257,12 @@ internal static class Resolution
             pending = cleave;
         }
 
+        // W 7.5 step 14 (M1-16e-2 lead's call 18): Driving's step, before step 15's VerbFired.
+        if (drive is { } to)
+        {
+            s = Driven(rules, s, use.User, to, events);
+        }
+
         // W 7.5 step 15: the attack's one VerbFired (W 21.1 rule 1), then ExploitApplied, unless the run ended.
         if (s.Ended is null)
         {
@@ -1263,6 +1280,32 @@ internal static class Resolution
         }
 
         return s;
+    }
+
+    // Driving's step (W 7.5 step 14; W 18.4; M1-16e-2 lead's call 18): `user` steps into `to`, the square its push
+    // vacated (WeaponAttack.DriveSquare, judged before step 10). Nothing when the run has ended or the user is gone (judged
+    // again here), and nothing when `to` is no longer an empty square next to the user (an onHit effect after step 10
+    // could have moved a unit; no M1 one does). One UnitMoved; in combat, one own square counted (Turns.CountOwnStep) only
+    // while the user holds the turn (never on the opener, RecordAttackFacts' guard), so the opener charge stays loadable;
+    // then the grapple separation check. No movement spent, no OA, no Receive, no shrine decision, no tick.
+    private static GameState Driven(
+        RulesContext rules, GameState s, UnitId user, GridPos to, ImmutableArray<GameEvent>.Builder events)
+    {
+        if (s.Ended is not null || s.FindUnit(user) is not { } unit || GridPos.Distance(unit.Pos, to) != 1 || s.UnitAt(to) is not null)
+        {
+            return s;
+        }
+
+        events.Add(new UnitMoved(user, unit.Pos, to));
+        s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Pos = to }) };
+        if (s.Combat is { } c && c.HoldsTurn(user))
+        {
+            s = Turns.CountOwnStep(s, user);
+        }
+
+        var (separated, apart) = Conditions.CheckSeparation(rules, s);
+        events.AddRange(separated);
+        return apart;
     }
 
     // M1-16c-2 Task 9 (lead's call 4): the VerbFired of a plan that aims or lunges, Applied ("qualified"), on the target;

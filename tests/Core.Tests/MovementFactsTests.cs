@@ -179,6 +179,26 @@ public class MovementFactsTests
         Assert.Equal(0, Budget(r.State, H).SquaresMoved);
     }
 
+    // M1-16e-2 Task 10 (lead's call 18): Driving's step counts one own square through Turns.CountOwnStep and spends no
+    // movement. The hero pushes the foe from (1,1) to (2,1) with the Driving warhammer (strengthClass none, so not
+    // Strained) and steps into (1,1).
+    [Fact]
+    public void A_Driving_step_counts_as_moved()
+    {
+        var rules = SignatureFixtures.Rules();
+        GameState Make(ulong seed) => Scene(rules, seed, weapon: SignatureFixtures.DrivingWarhammer);
+        StepResult Act(GameState x) => Engine.Apply(x, Command(H, F), rules);
+        var s = Make(SeedWhere(Make, Act, PlainHit));
+        Assert.False(Weapons.IsStrained(rules, s, H, rules.FindItem(SignatureFixtures.DrivingWarhammer)!));
+        var before = Budget(s, H);
+
+        var r = Act(s);
+        Assert.True(PlainHit(r));
+        Assert.Equal(new GridPos(1, 1), r.State.FindUnit(H)!.Pos);
+        Assert.Equal(before.SquaresMoved + 1, Budget(r.State, H).SquaresMoved);
+        Assert.Equal(before.MovementUsed, Budget(r.State, H).MovementUsed);
+    }
+
     // --- TurnStartAdjacent (W 20.3 :2126-2129; lead's call 3) ---
 
     [Fact]
