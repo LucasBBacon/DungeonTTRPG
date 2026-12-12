@@ -28,6 +28,7 @@ public class AimTests
     private static readonly UnitId G = new(3);
 
     private const string Longbow = "item.weapon.longbow";
+    private const string FowlersLongbow = "item.weapon.fowlers_longbow";
     private const string Rapier = "item.weapon.rapier";
     private const string Shove = "act.shove";
 
@@ -153,6 +154,56 @@ public class AimTests
         var r = Ok(R, s, Command(H, F));
         Assert.False(Declared(r).Aim);
         Assert.DoesNotContain(r.Events, e => e is VerbFired);
+    }
+
+    // M1-16e-1 Task 10 (lead's call 20; W 18.4 Settled Aim, W 21.2 test 24): Fowler's Longbow aims after 1 square. The
+    // hero (Strength 0, at the longbow's threshold) is not Strained.
+    [Fact]
+    public void Settled_Aim_aims_after_1_square()
+    {
+        var s = Ok(R, Scene(R, 7, FowlersLongbow), new MoveCommand(H, Direction.E)).State;
+        Assert.Equal(1, s.FindUnit(H)!.Budget.SquaresMoved);
+        var plan = PlanOf(R, s, F);
+        Assert.False(plan.Strained);
+        Assert.True(plan.Aim);
+        Assert.Equal(1, plan.ExploitDice);
+
+        var attack = AbilityUse.Preview(R, s, H, Attack, new UnitsTarget([F])).Targets[0].Attack!;
+        Assert.Equal(VerbIds.Aim, attack.Verbs[0].Verb);
+        var r = Ok(R, s, Command(H, F));
+        Assert.True(Declared(r).Aim);
+        AssertAimed(r, F);
+    }
+
+    // Pin: passes at HEAD; its positive control is Settled_Aim_aims_after_1_square.
+    [Fact]
+    public void Settled_Aim_does_not_aim_after_2()
+    {
+        var s = Ok(R, Scene(R, 7, FowlersLongbow, foe: ToughFoe(2, 5, 1)), new MoveCommand(H, Direction.E)).State;
+        s = Ok(R, s, new MoveCommand(H, Direction.E)).State;
+        Assert.Equal(2, s.FindUnit(H)!.Budget.SquaresMoved);
+        var plan = PlanOf(R, s, F);
+        Assert.False(plan.Strained);
+        Assert.False(plan.Aim);
+        var r = Ok(R, s, Command(H, F));
+        Assert.False(Declared(r).Aim);
+        Assert.DoesNotContain(r.Events, e => e is VerbFired);
+    }
+
+    // W 21.2 test 24's Settled Aim item: after 1 square under disadvantage, one d20 roll mode (unchanged by Aim) and
+    // the Exploit dice via Aim.
+    [Fact]
+    public void Settled_Aim_still_exploits_under_disadvantage()
+    {
+        GameState Make(ulong seed) => Ok(R, Give(Scene(R, seed, FowlersLongbow), H, ShakyId), new MoveCommand(H, Direction.E)).State;
+        var (s, r) = Seeded(Make, x => Use(R, x, H, F));
+        Assert.Equal(1, s.FindUnit(H)!.Budget.SquaresMoved);
+        Assert.False(PlanOf(R, s, F).Strained);
+        var declared = Declared(r);
+        Assert.True(declared.Aim);
+        Assert.Equal(RollMode.Disadvantage, declared.RollMode);
+        Assert.Equal(new ExploitApplied(H, 1, 8, ViaAim: true), Assert.Single(r.Events.OfType<ExploitApplied>()));
+        AssertAimed(r, F);
     }
 
     [Fact]

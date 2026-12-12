@@ -50,6 +50,9 @@ public class WeaponPreviewTests
     /// present (M1-16c-2 Task 15), rare too, so the mace seeds (one Resisted, one Applied) and the handaxe seeds (one
     /// Applied, one Missed) keep each outcome among the cases. No melee handaxe seed under 100 fires a Missed Cleave, so
     /// that row's seed is 299: its fixed seed equals the handaxe's Improvised seed 99, which is no row, so it stays distinct.
+    /// Settled Aim (Fowler's Longbow) and Quick Lunge (Courtier's Rapier) after 1 square moved are not among the notables'
+    /// first seeds either (M1-16e-1 Task 10), so one seed each, an in-fight case, trained and unstrained, moved 1, that
+    /// aims or lunges, keeps both signatures among the cases. They come after every existing row.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -65,6 +68,8 @@ public class WeaponPreviewTests
         ("item.weapon.mace", AttackMode.Melee, 83),
         ("item.weapon.handaxe", AttackMode.Melee, 40),
         ("item.weapon.handaxe", AttackMode.Melee, 299),
+        ("item.weapon.courtiers_rapier", AttackMode.Melee, 13),
+        ("item.weapon.fowlers_longbow", AttackMode.Melee, 20),
     ];
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
@@ -844,6 +849,7 @@ public class WeaponPreviewTests
         var exact = new int[Enum.GetValues<AttackMode>().Length];
         int outOfCombat = 0, withExploit = 0, withCrits = 0, withGraze = 0, withSkewer = 0, withTopple = 0, withPush = 0, withAim = 0;
         int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0, withFarFlight = 0, withConverted = 0;
+        int withSettledAim = 0, withQuickLunge = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -865,6 +871,12 @@ public class WeaponPreviewTests
             // is slashing; the mode and kind filters leave out the improvised, haft and unarmed sources).
             withConverted += item == Skullsplitter && mode == AttackMode.Melee && t.Attack!.Kind == AttackKind.Melee
                 && t.Parts.All(part => part.Type == DamageType.Bludgeoning) ? 1 : 0;
+
+            // M1-16e-1 Task 10: Fowler's Longbow aiming and Courtier's Rapier lunging after 1 square, which only Settled Aim
+            // and Quick Lunge allow.
+            int moved = c.S.FindUnit(H)!.Budget.SquaresMoved;
+            withSettledAim += item == FowlersLongbow && moved == 1 && t.Attack!.Verbs.Any(v => v.Verb == VerbIds.Aim) ? 1 : 0;
+            withQuickLunge += item == CourtiersRapier && moved == 1 && t.Attack!.Verbs.Any(v => v.Verb == VerbIds.Lunge) ? 1 : 0;
 
             var (normal, crits, den) = PreviewKit.Faces(t);
 
@@ -946,11 +958,12 @@ public class WeaponPreviewTests
         Assert.True(
             outOfCombat >= 1 && withExploit >= 1 && withCrits >= 1 && withGraze >= 1 && withSkewer >= 1 && withTopple >= 1
                 && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1
-                && withFarFlight >= 1 && withConverted >= 1,
+                && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
             + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
-            + $"{withFarFlight} with Far-flight, {withConverted} with Converted");
+            + $"{withFarFlight} with Far-flight, {withConverted} with Converted, {withSettledAim} with Settled Aim, "
+            + $"{withQuickLunge} with Quick Lunge");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -1705,6 +1718,8 @@ public class WeaponPreviewTests
     private const string DoorwardensPike = "item.weapon.doorwardens_pike";
     private const string MagpiesKnife = "item.weapon.magpies_knife";
     private const string Skullsplitter = "item.weapon.skullsplitter";
+    private const string FowlersLongbow = "item.weapon.fowlers_longbow";
+    private const string CourtiersRapier = "item.weapon.courtiers_rapier";
     private const string Greatsword = "item.weapon.greatsword";
 
     private const int OaSeeds = 8;

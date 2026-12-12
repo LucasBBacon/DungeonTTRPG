@@ -88,15 +88,62 @@ internal readonly record struct DerivedDie(WeaponDice Die, bool Exploit);
 internal static class WeaponAttack
 {
     /// <summary>
-    /// The most own-turn squares a unit may have moved for Aim (W 7.6 :983-986): none. The seam 16e's Settled Aim widens.
+    /// The most own-turn squares a unit may have moved for Aim (W 7.6 :983-986): none. The default; Settled Aim widens it
+    /// per item (<see cref="AimMaxMovedFor"/>).
     /// </summary>
     internal const int AimMaxMoved = 0;
 
     /// <summary>
-    /// The fewest own-turn squares a unit must have moved for Lunge (W 7.6 :987-992): 2. The seam 16e's Quick Lunge
-    /// narrows; <c>Resolution.RecordAttackFacts</c> reads it for <see cref="CombatState.LungeUsed"/>.
+    /// The fewest own-turn squares a unit must have moved for Lunge (W 7.6 :987-992): 2. The default; Quick Lunge narrows
+    /// it per item (<see cref="LungeMinMovedFor"/>), which <c>Resolution.RecordAttackFacts</c> reads for
+    /// <see cref="CombatState.LungeUsed"/>.
     /// </summary>
     internal const int LungeMinMoved = 2;
+
+    /// <summary>
+    /// The most own-turn squares the wielder of <paramref name="item"/> may have moved for Aim (M1-16e-1 lead's call 20;
+    /// W 18.4 Settled Aim, W 7.6 :983-986): the largest <see cref="PropertyDefinition.AimMaxMoved"/> among the item's
+    /// property records, never below <see cref="AimMaxMoved"/>. A signature is off when its verb is off (W 18.4
+    /// :1872-1873), so the item's records count only when <paramref name="verb"/>, the attack's verb when it is on, is
+    /// <c>verb.aim</c>; otherwise, and for no item, the default. Pure; draws nothing.
+    /// </summary>
+    internal static int AimMaxMovedFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int most = AimMaxMoved;
+        if (item is not null && IsVerb(verb, VerbIds.Aim))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                most = property.AimMaxMoved is { } m ? Math.Max(most, m) : most;
+            }
+        }
+
+        return most;
+    }
+
+    /// <summary>
+    /// The fewest own-turn squares the wielder of <paramref name="item"/> must have moved for Lunge (M1-16e-1 lead's call
+    /// 20; W 18.4 Quick Lunge, W 7.6 :987-992): the smallest <see cref="PropertyDefinition.LungeMinMoved"/> among the
+    /// item's property records, never above <see cref="LungeMinMoved"/>. The item's records count only when
+    /// <paramref name="verb"/>, the attack's verb when it is on, is <c>verb.lunge</c> (W 18.4 :1872-1873); otherwise, and
+    /// for no item, the default. Pure; draws nothing.
+    /// </summary>
+    internal static int LungeMinMovedFor(RulesContext rules, ItemDefinition? item, VerbDefinition? verb)
+    {
+        int fewest = LungeMinMoved;
+        if (item is not null && IsVerb(verb, VerbIds.Lunge))
+        {
+            foreach (var property in Properties.Of(rules, item))
+            {
+                fewest = property.LungeMinMoved is { } m ? Math.Min(fewest, m) : fewest;
+            }
+        }
+
+        return fewest;
+    }
+
+    private static bool IsVerb(VerbDefinition? verb, string id) =>
+        verb is not null && string.Equals(verb.Id, id, StringComparison.Ordinal);
 
     /// <summary>
     /// The target-free checks (plan call 4; AB 14.3 step 2, cost-like, so before the target shape). First the off-hand
@@ -998,39 +1045,42 @@ internal static class WeaponAttack
             && HostileAdjacent(rules, paid, user);
         var verb = VerbOf(rules, paid, user, found, trained, strained, reaction: IsReaction(role));
         return new Frame(
-            found, trained, strained, rangedInMelee, verb, AimOf(paid, user, verb), LungeOf(paid, user, target, verb, self.Pos, them.Pos));
+            found, trained, strained, rangedInMelee, verb, AimOf(rules, paid, user, verb, item),
+            LungeOf(rules, paid, user, target, verb, item, self.Pos, them.Pos));
     }
 
     // M1-16c-2 Task 9 (W 6.3, W 7.1 :666-668, W 7.6 :983-986; owner answer 5; lead's call 14): Aim is on when the verb is
     // verb.aim, read on the wielder's own turn when ownTurnOnly (the opener counts, Turns.OwnTurn), and the attack is the
     // first one declared this turn (TurnBudget.AttacksDeclared 0; a shove is no attack, lead's call 8) before the wielder
-    // has moved more than AimMaxMoved squares.
-    private static bool AimOf(GameState paid, UnitId user, VerbDefinition? verb)
+    // has moved more than AimMaxMovedFor the attack's item squares (M1-16e-1 lead's call 20: Settled Aim).
+    private static bool AimOf(RulesContext rules, GameState paid, UnitId user, VerbDefinition? verb, ItemDefinition? item)
     {
-        if (verb is null || !string.Equals(verb.Id, VerbIds.Aim, StringComparison.Ordinal)
+        if (verb is null || !IsVerb(verb, VerbIds.Aim)
             || (verb.OwnTurnOnly && !Turns.OwnTurn(paid, user)))
         {
             return false;
         }
 
         var budget = paid.FindUnit(user)!.Budget;
-        return budget.AttacksDeclared == 0 && budget.SquaresMoved <= AimMaxMoved;
+        return budget.AttacksDeclared == 0 && budget.SquaresMoved <= AimMaxMovedFor(rules, item, verb);
     }
 
     // M1-16c-2 Task 9 (W 7.1 :666-668, W 7.2 rule 3, W 7.6 :987-992; owner answer 5; lead's call 14): Lunge is on when the
     // verb is verb.lunge, read on the wielder's own turn when ownTurnOnly, while the wielder holds the turn (so never as
-    // the opener), after it has moved at least LungeMinMoved squares, on a target at distance 1 that is in neither
-    // CombatState.TurnStartAdjacent nor CombatState.LungeUsed.
-    private static bool LungeOf(GameState paid, UnitId user, UnitId target, VerbDefinition? verb, GridPos at, GridPos targetAt)
+    // the opener), after it has moved at least LungeMinMovedFor the attack's item squares (M1-16e-1 lead's call 20: Quick
+    // Lunge), on a target at distance 1 that is in neither CombatState.TurnStartAdjacent nor CombatState.LungeUsed.
+    private static bool LungeOf(
+        RulesContext rules, GameState paid, UnitId user, UnitId target, VerbDefinition? verb, ItemDefinition? item, GridPos at,
+        GridPos targetAt)
     {
-        if (verb is null || !string.Equals(verb.Id, VerbIds.Lunge, StringComparison.Ordinal)
+        if (verb is null || !IsVerb(verb, VerbIds.Lunge)
             || (verb.OwnTurnOnly && !Turns.OwnTurn(paid, user))
             || paid.Combat is not { } c || !c.HoldsTurn(user))
         {
             return false;
         }
 
-        return paid.FindUnit(user)!.Budget.SquaresMoved >= LungeMinMoved
+        return paid.FindUnit(user)!.Budget.SquaresMoved >= LungeMinMovedFor(rules, item, verb)
             && GridPos.Distance(at, targetAt) == 1
             && !c.TurnStartAdjacent.Contains(target)
             && !c.LungeUsed.Contains(target);
