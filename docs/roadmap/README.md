@@ -1673,7 +1673,8 @@ in M1-16e-2 to M1-16e-4:
 20. Thunderous on a reaction attack: the whole charge is skipped. Built in M1-16e-3.
 21. `ifKills` goes to M1-20 with Hew ("take the charge only when its own damage could turn the hit into a kill"). The
     off-turn `ask` goes to M1-25.
-22. Lunging is a turn-scoped free 2-square grant. Built in M1-16e-4.
+22. Lunging is a turn-scoped free 2-square grant. Built in M1-16e-4 (owner answers 31 and 32 add the named target, its
+    lock and the target's Receive).
 23. M1-16e ships as four PRs. This one has the records, the notables, rules 3, 10, 11 and 12, and Long Haft,
     Converted, Far-flight, Settled Aim and Quick Lunge. Rules 18, no save bump.
 
@@ -1717,8 +1718,8 @@ Lead's calls (one line each; the plan has the detail):
     wave gate compares the property's `wave` with the family's. Declined: a record field marking a property as unbuilt
     (a field that no rule reads; the 16d-2 call 15 precedent).
 13. Properties pending M1-16e-2 to M1-16e-4 load and stay inert until their PR: Quickdraw, Forestroke, Thunderous,
-    Lunging, Kiter's Step, Heavy Push, Driving, Floorer, Wide Cleave, Long Skewer, Paired Throw, Binding Parry, Short
-    Grip and Keep Back.
+    Lunging [built in M1-16e-4], Kiter's Step [built in M1-16e-4], Heavy Push, Driving, Floorer, Wide Cleave, Long
+    Skewer, Paired Throw, Binding Parry, Short Grip and Keep Back.
 14. A notable carries `base` and takes its base's `weapon{}` (ITEMS 12.3). On a weapon item, `base` is present exactly
     when the rarity is not mundane. The base is a mundane weapon of the same family with no `base` of its own. A notable
     writes no `weapon` key: the loader copies its base's block, so the two cannot differ. Declined: restating the block
@@ -2077,6 +2078,151 @@ Open (to be asked separately; not 16e-3's):
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16e-4, M1-17, M1-18, M1-20,
 M1-22, M1-23, M1-25, M1-33; M2).
 
+### M1-16e-4 notes for owners
+
+M1-16e-4 ([plan](../superpowers/plans/2026-12-12-m1-16e-4-movement-grants.md)) is the fourth and last PR for M1-16e.
+Two movement properties act. Kiter's Step is a party reaction: after a hostile's own step makes it adjacent, the holder
+steps 1 square without provoking. Lunging is a free command that names a target and spends a charge for a turn-scoped
+free 2-square move; the target makes no OA on a granted step, and once a granted square is used the holder's weapon
+attacks must target it until the grant ends. Both take `rest` pools on their property records. The W 21.2 replay row
+"Kiter's Step on a split move" is built. One rules bump (20 → 21) and one save bump (19 → 20), both in Task 1. One PR
+(owner answer 29).
+
+Owner answers of 2026-12-12 (30-33 are new; 1-29 bind as before and are listed in the notes above):
+30. Kiter's Step defaults to `always` (AB 7.3: every reaction resolves automatically by default). The player can set
+    `never` or `askMe` (party). Built in M1-16e-4.
+31. Lunging names a target when taken. Once a granted square has been used, a weapon attack at any other unit is
+    refused until the grant ends (at the holder's next weapon attack, or turn end). Before any granted square is used,
+    the restriction does not apply. Built in M1-16e-4.
+32. Lunging's target still Receives the lunger. Only its opportunity attack is suppressed, and only on granted steps.
+    Built in M1-16e-4.
+33. The Lunging lock lifts when the target dies or leaves the fight, and holds when the target becomes Hidden. Built in
+    M1-16e-4.
+
+Earlier answers that bind here: 22 (Lunging is a turn-scoped free 2-square grant that ends at the holder's next
+attack; the target makes no OA; one saved field), 29 (16e-4 is rules 21, save 20; one PR), 18 (build only what M1
+reaches), 19 (notables have no loot channel) and 28 (pools are declared on the property record, spends live on the
+instance).
+
+Lead's calls (one line each; the plan has the detail):
+1. One PR, one bump (answer 29): rules 21 and save 20, both in Task 1. Save 20 is for `combat.lunging` and the
+   `lunging` log type; Kiter's Step needs no save shape (the frame's `Phase` and `Candidate` carry it).
+2. Pools on the records (answer 28): Kiter's Step `rest` 1 / 1 / 2 and Lunging `rest` 1 / 2 / 2 by band, Thunderous's
+   shape. Neither gets `grants` (`NeedGrant` takes only `onHit` abilities).
+3. Ids and squares by code: `PropertyRules.KitersStepId`, `LungingId`, `LungingSquares = 2` (the Driving, Forestroke
+   and Quickdraw precedent).
+4. The strings name the higher bands and the lock, as Thunderous's does.
+5. Both are party-only and work untrained or Strained. One payer reader, `ItemPools.HeldPayer` (the set's main hand,
+   then its off hand), shared with Quickdraw's `SwapCost`.
+6. The Kiter trigger is a hostile's own combat step through `ApplyMove` that makes it adjacent (W 8 "by its own
+   movement", the step model). Drag and crawl steps count; forced movement, shifts, pushes, a drag-follow, Driving and a
+   tick never do.
+7. The only mover exemption is Hidden: the holder cannot react to what it does not see. Declined: Disengage and fear
+   exemptions (they exempt from strikes; Kiter's Step strikes nothing) and a `nonMinion` filter.
+8. Holder gates (`Threat.KiterOffered`): party; HP above 0; reaction unused; no `noReaction`; a payer in the active
+   set; Driving's step gates; a legal square. Declined: reusing `Reactions.TakeGuard` (verb-specific).
+9. The square is picked automatically until M1-25 (no other hostile adjacent first, then nearest the mover-archer
+   line, then row-major); no square, no offer, nothing spent. Declined: direction options on the decision.
+10. The step (`Engine.KiterStepped`): `ReactionTaken`, `ItemChargeSpent`, `UnitMoved`, then separation; it sets
+    `ReactionUsed` and nothing else (no movement, not "moved", no reactions, no shrine). No new event.
+11. Order: `Moved` → Receive walk → Kiter walk → shrine, in `Walked` and in the Receive resume. Each holder is
+    re-checked (`StillOn`, then the whole offer); the walk waits while an ask is pending.
+12. The policy lives in data: a new `reaction {policy}` descriptor (field 21), keyed by the property id in
+    `Unit.Reactions`; a property with no descriptor is not a reaction. Declined: a code constant for the default; an
+    `ability.item.kiters_step` record through `grants`.
+13. The ask-me frame is an Enter `MoveFrame` whose `Candidate` is `prop.kiters_step`, options `[0, 1]`; the property,
+    pool, square and trigger are re-checked in `ResolveMoveKiter`. Declined: an item test in `CheckMoving`.
+14. Kiter's Step is fixture-only (`ChargeFixtures.KitersCrossbow`): no M1 item carries it. Carried to M1-33.
+15. Lunging is a free command, `LungingCommand(Unit, Target)`, log type `lunging` with `targets`; out of combat it is
+    `NotInCombat`. Declined: an `act.lunging` ability; a path on the attack command.
+16. The saved field is `CombatState.Lunging : LungingGrant? (Target, Used)`, holder-only turn state reset at
+    `StartTurn`; `Used` runs 0 to 2 and a fully used grant stays live for the lock. Declined: `TurnBudget` fields.
+17. Granted steps (`Lunging.GrantedStep`) raise `Used` instead of `MovementUsed` and still count as moved; a step
+    costing more than is left is paid from movement, with no split; Stand and `move:N` never spend the grant.
+18. The target's OA exemption is one conjunct in `Threat.Provokes`, read on the pre-step state; it covers the leave
+    walk, the Leave resume and `Queries.Provokers`.
+19. Activation refusals in order: `UnknownUnit`, `InvalidTarget` (non-party user), `NotInCombat`, `NotYourTurn`,
+    `LungingActive`, `NoUsesLeft`, `MovementDenied`, `NoMovementLeft`, then the target's `UnknownUnit`,
+    `InvalidTarget`, `TargetHidden`. No range or sight check.
+20. On take: `ItemChargeSpent`, then `LungingGranted` (not a rule event; the client's `return false` case). An unused
+    grant stays paid (Q5).
+21. The grant ends at the holder's next own-turn weapon attack, in `RecordAttackFacts`, or at turn end; skill contests
+    do not end it.
+22. The lock (`Lunging.LocksAttack`, refused as `LungingTargetOnly` in `AbilityUse.Targetable`) covers own-turn
+    declared weapon attacks while `Used > 0` and the target is in the state with HP above 0. Never a Cleave second, a
+    reaction, a Shove or a grapple.
+23. The target still Receives (answer 32): `Threat.Receives` is unchanged.
+24. Interplay: granted steps feed `SquaresMoved` (Aim, Lunge); Driving never spends the grant; a swap or drop keeps
+    it; the planner's `Engine.Step` is safe because the command is party-only.
+25. Next step after merge: M1-17, once every M1-16e box and M1-16 boxes 1 and 3 are ticked; otherwise the open box.
+    The check is below.
+
+Rulings made while building (each in the plan's ledger):
+- `LungingGranted` is folded in `Lunging.cs`, not in the inventory fold, because it writes combat state.
+- An enemy holding a weapon-set item is not a legal save. Task 8 therefore dropped one save round-trip (the persistence
+  of `Used` is pinned by `RoundMarkStateTests.The_grant_round_trips_and_reaches_the_digest`), and the replay rows'
+  foes attack unarmed (`ReactionReplayTests`).
+- A displacing OA (a Keep Back push on the step's own destination) cancels the step, so no Kiter's Step follows
+  (`KitersStepTests.A_displacing_OA_cancels_the_step_so_no_trigger`). Other Task 5 scene adaptations kept the rows'
+  intent.
+- A Hidden Lunging target is refused as `TargetHidden`, which `Targetable` checks before the lock; every other unit is
+  refused as `LungingTargetOnly`. Together there is no legal weapon attack (answer 33b;
+  `LungingTests.A_Hidden_target_keeps_the_lock`).
+- `KiterWalk` also returns while a decision is pending, beside `Moving` (belt and braces: never overwrite an ask).
+- The Lunging string reads "your next weapon attack must be against it" (it said "next attack"; the lock covers
+  only weapon attacks, call 22).
+
+FYIs (no answer needed):
+- Kiter's Step sits on no M1 item. It is fixture-only until M1-33 or M2's rolled lines (call 14). Forager's Spear has
+  no loot channel until M1-33 (answer 19).
+- `rest` pools never refill in M1 (M1-18), so at b1 each property is once per run.
+- The Kiter square is picked automatically until M1-25. The order is: a square with no other hostile adjacent first,
+  then the one nearest the line from the mover through the archer, then row-major (call 9).
+- Kiter's Step is not triggered by Driving, forced movement, an ally's push, a Hidden mover or another reaction (calls
+  6 and 7).
+- A Disengaged or frightened mover does trigger it. W:1028's "Disengage prevents both" covers the OA and Receive,
+  which strike; Kiter's Step strikes nothing.
+- Kiter's Step onto a shrine square raises no shrine decision (call 10, the Driving precedent).
+- `whilePoolAtLeastHalf` equals `always` for Kiter's Step in M1 (call 12).
+- Lunging's OA clause acts only when the lunger leaves the target's zone (call 18). The target still Receives (answer
+  32).
+- Swapping or dropping the Lunging item keeps a live grant (call 24).
+- Once a granted square is used, every own-turn weapon attack must target the named unit until the grant ends. A dead
+  or departed target lifts the lock; a Hidden one does not (answer 33, call 22).
+
+Behaviour changes:
+- Forager's Spear can lunge; Kiter's Step acts on fixtures. Neither is reachable in play until M1-33.
+
+Versions and evidence:
+- Rules version 21 and save version 20, each bumped once (Task 1); `CommandLog` shares the save version. `GenVersion`
+  stays 1.
+- `CombatState` gains `Lunging`; the saved fight gains `lunging`; the `CombatRecord` digest has 8 fields.
+  `PropertyDefinition` canonical record: 21 fields (`reaction`). `CommandError` gains `LungingActive` and
+  `LungingTargetOnly`; the log gains `lunging`; `GameEvent` gains `LungingGranted`.
+- Content hashes are regenerated for `items/properties.json`, `strings/en.json` (both texts) and
+  `naming/greyed_reasons.json`. `content/README.md` is not in the manifest.
+- Pins: `KitersStepTests`, `AskMeMoveTests`, `MoveFramePersistenceTests`, `LungingTests`, `ItemPoolTests`,
+  `PropertyRecordTests`, `ReactionTests`, `RoundMarkStateTests`, `CommandLogTests`, `DrivingTests`,
+  `MovementFactsTests` and `ReactionReplayTests` (`Kiters_Step_on_a_split_move_replays_identically`,
+  `A_granted_Lunging_move_past_an_OA_replays_identically`).
+- The Godot client gains one case: `LungingGranted` in `GameController.cs`'s event switch (no display).
+
+M1-16 Done-when check (lead's call 25; Critic S3). M1-16e's two boxes are ticked. M1-16 box 1 (W 21.2 unit tests):
+every share listed under it is marked built (M1-16a, 16b-1, 16b-2, 16c-1, 16c-2, 16d-1, 16d-2, and Settled Aim,
+Thunderous, Keep Back and now Kiter's Step through M1-16e), but W 21.2 test 31's "shared minion slot" half is carried
+to M1-22, so the box stays open. M1-16 box 3 (preview equals resolution): the attack, the verbs, OAs, Parry and
+Receive are built, but Pry's preview line and box-3 row are carried to M1-17, so the box stays open. Neither box can
+close inside M1-16: each waits on a later step's content.
+
+Open (to be asked separately; not 16e-4's):
+- **The two open 16c-2 questions.** Does a Cleave second attack keep a Hidden attacker's advantage? Do spell attacks
+  spend Aim, use up Lunge, or end a Lunging grant? (Call 21 ends the grant only on a weapon attack, per answer 31.)
+- **M1-16's open boxes.** Boxes 1 and 3 wait on M1-22 (test 31's minion half) and M1-17 (Pry's preview row). May
+  M1-17 start with these two shares carried, or should the boxes be re-scoped?
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-18, M1-20, M1-22, M1-23,
+M1-25, M1-30, M1-33, M1-35; M2).
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.
@@ -2116,4 +2262,7 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16e-4 (movement grants), once M1-16e-3 is merged.
+**Next step to start:** M1-16's open Done-when boxes 1 and 3, once M1-16e-4 is merged (M1-16e is complete). Box 1
+waits on W 21.2 test 31's shared-minion-slot half (carried to M1-22) and box 3 on Pry's preview row (carried to M1-17);
+see the M1-16e-4 notes. M1-17 (armour, AC and shields) depends on M1-16, so it starts once the owner accepts those two
+carried shares.

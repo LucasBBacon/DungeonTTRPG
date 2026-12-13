@@ -169,7 +169,7 @@
     {"key": "prop.lunge_guard.name", "text": "Lunge Guard", "field": "name"},
     {"key": "prop.lunge_guard.text", "text": "The Lunge target makes no opportunity attack against you this turn.", "field": "line"},
     {"key": "prop.lunging.name", "text": "Lunging", "field": "name"},
-    {"key": "prop.lunging.text", "text": "Once per rest (twice from level 5), choose a target and move up to 2 squares for free; it makes no opportunity attack against those squares, and once you have moved, your next attack must be against it.", "field": "line"},
+    {"key": "prop.lunging.text", "text": "Once per rest (twice from level 5), choose a target and move up to 2 squares for free; it makes no opportunity attack against those squares, and once you have moved, your next weapon attack must be against it.", "field": "line"},
     {"key": "prop.paired_throw.name", "text": "Paired Throw", "field": "name"},
     {"key": "prop.paired_throw.text", "text": "The Nick throw has no disadvantage for an adjacent hostile.", "field": "line"},
     {"key": "prop.parrying.name", "text": "Parrying", "field": "name"},

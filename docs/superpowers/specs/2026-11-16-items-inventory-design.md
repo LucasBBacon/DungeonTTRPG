@@ -1364,6 +1364,8 @@ prop: { id, value, bands: {b1, b2, b3}, obvious, test[], tags[] }
 
 **(M1-16e-3, owner answer 28):** a weapon property's pool is declared on its property record (`pool {refill: fight | rest, uses}`, `bands.bN.uses`, `grants {ability, reactionOnly}`) and spent on the instance, keyed by property id; this `pools[]` row stays for stacks and M2 wands.
 
+**(M1-16e-4, AB 7.3):** a reaction property's automatic policy is declared on its property record too (`reaction {policy}`; Kiter's Step declares `always`, owner answer 30); a party unit's own setting is keyed by the property id. Lunging and Kiter's Step take `rest` pools (1 / 2 / 2 and 1 / 1 / 2 uses by band).
+
 - **Strength scales by proficiency band** (b1 for levels 0–4, b2 for 5–8,
   b3 for 9–12; settled bands, ability model 9.3). A floor-1 find stays
   relevant on floor 4, and heirlooms scale without power creep from run
