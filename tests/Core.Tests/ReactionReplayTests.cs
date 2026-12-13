@@ -28,6 +28,11 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// declined (the split at 1 saves the Enter frame), the off-turn always charge, the reaction shared across rounds, the
 /// policies across two fights, and Exploit on a Receive with the finesse pike (the harness takes those rules). Each is
 /// "pin: passes at HEAD" (Tasks 1-9 built the behaviour) and asserts in its live run that its Receive happened.
+/// M1-16e-4 Task 10 (W 21.2 :2263-2266) adds Kiter's Step on a split move, with ask me (the split saves the Enter frame
+/// asking about <c>prop.kiters_step</c>), across two fights, and after a Keep Back push; and a granted Lunging move past
+/// an OA, whose <c>lunging</c> log line replays through <see cref="Replay.Run(GameState, IEnumerable{Command}, RulesContext)"/>.
+/// Each is "pin: passes at HEAD" (Tasks 5-9 built the behaviour), carries a positive control or a live-run assert, and
+/// the Task 10 report's mutation checks show its replay asserts can fail.
 /// </summary>
 public class ReactionReplayTests
 {
@@ -1066,5 +1071,327 @@ public class ReactionReplayTests
         AssertSpent(1, HMain(played.Final).Pools);
         AssertNoKeepBack(played, 4);
         AssertReplays(played, script, seed, KeepBackR);
+    }
+
+    // --- M1-16e-4 Task 10 (W 21.2 :2263-2266; RM:1621; Critic S5): Kiter's Step and Lunging. The Kiter scene: the party
+    // archer H (1, Strength 1) at (5,1) holds ChargeFixtures.KitersCrossbow in its active main hand; the tough foe F (2,
+    // holding act.attack) at (3,1), on its turn, steps E to (4,1), adjacent to H from distance 2, and H steps 1 square
+    // away. The party ally A (3) at (4,2) is a unit F can strike. Kiter's Step is on its default, always (answer 30). ---
+
+    private static readonly UnitId A = new(3);
+    private const string Kiter = PropertyRules.KitersStepId;
+
+    // The Kiter and Lunging rules: the fixture OA on ChargeFixtures' content (the Kiter crossbow; Forager's Spear is shipped).
+    private static readonly RulesContext KiterR = ChargeFixtures.RulesWith([AbilityFixtures.Opportunity()]);
+
+    private static readonly GridPos KiterFrom = new(5, 1);
+    private static readonly GridPos KiterTo = new(6, 1);
+
+    private static GameState KiterScene(ulong seed, Unit? foe = null)
+    {
+        var s = GameState.Create(
+            Open, [Hero(1, KiterFrom.X, KiterFrom.Y, str: 1), foe ?? ToughFoe(2, 3, 1) with { Abilities = [Attack] }, Hero(3, 4, 2)], seed);
+        s = Arm(KiterR, s, H, ChargeFixtures.KitersCrossbow);
+        return InFight(s, F, H, A);
+    }
+
+    private static ItemInstance Bow(GameState s) => HMain(s);
+
+    // The Kiter scene's crossbow, unStrained, and H's Kiter's Step on its default (asserted once per row).
+    private static void AssertKiterScene(GameState s, UnitId kiter)
+    {
+        var bow = Inventory.At(s, new WeaponSetSlot(kiter, WeaponSetId.A, Hand.Main))!;
+        Assert.Equal(ChargeFixtures.KitersCrossbow, bow.Record);
+        Assert.False(Weapons.IsStrained(KiterR, s, kiter, KiterR.FindItem(ChargeFixtures.KitersCrossbow)!));
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(KiterR, s, kiter, Kiter));
+    }
+
+    // `kiter`'s Kiter's Step in `entry`: exactly ReactionTaken, ItemChargeSpent on `bow`, UnitMoved(from, to), in a row.
+    private static void AssertKited(Played p, int entry, UnitId kiter, int bow, GridPos from, GridPos to)
+    {
+        var events = p.Events[entry];
+        int taken = events.IndexOf(new ReactionTaken(kiter, Kiter));
+        Assert.True(taken >= 0, $"entry {entry}: no Kiter's Step");
+        Assert.Equal(new ItemChargeSpent(kiter, bow, Kiter), events[taken + 1]);
+        Assert.Equal(new UnitMoved(kiter, from, to), events[taken + 2]);
+    }
+
+    private static int KiterCount(Played p, UnitId kiter) =>
+        p.Events.SelectMany(e => e).Count(e => e == new ReactionTaken(kiter, Kiter));
+
+    [Fact]
+    public void Kiters_Step_on_a_split_move_replays_identically()
+    {
+        // pin: passes at HEAD (Tasks 5-6 built the walk). W 21.2 "Kiter's Step on a split move": F steps E to (4,1), adjacent
+        // to H, and H steps to (6,1). F strikes A (the segment ends), then steps E to (5,1), adjacent to H again from
+        // distance 2: no second Kiter's Step, as the reaction is used and the rest pool is empty.
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(F, Direction.E)),
+            Cmd(Strike(F, A)),
+            Cmd(new MoveCommand(F, Direction.E)),
+            Cmd(new EndTurnCommand(F)),
+        ];
+
+        var (seed, played) = Seeded(x => KiterScene(x), script, p => Of<AttackDeclared>(p, 1).Any(d => d.Source == F), KiterR);
+
+        AssertKiterScene(played.Initial, H);
+        int bow = Bow(played.Initial).Id;
+        AssertKited(played, 0, H, bow, KiterFrom, KiterTo);
+        var kited = Apply(played, script, played.Initial, 0, 1, KiterR).Final;
+        Assert.True(kited.FindUnit(H)!.Budget.ReactionUsed);
+        Assert.Equal(0, ItemPools.Current(KiterR, kited, Bow(kited), Kiter));
+
+        // The second approach: F ends adjacent to H from distance 2, and nothing is offered.
+        Assert.Equal([new UnitMoved(F, new GridPos(4, 1), new GridPos(5, 1))], Of<UnitMoved>(played, 2));
+        Assert.Equal(2, GridPos.Distance(new GridPos(4, 1), KiterTo));
+        Assert.Equal(1, GridPos.Distance(new GridPos(5, 1), KiterTo));
+        Assert.Empty(Of<ReactionTaken>(played, 2));
+        Assert.Equal(1, KiterCount(played, H));
+        Assert.Equal(KiterTo, played.Final.FindUnit(H)!.Pos);
+        AssertReplays(played, script, seed, KiterR);
+    }
+
+    public static TheoryData<bool> TakeRows => [true, false];
+
+    [Theory]
+    [MemberData(nameof(TakeRows))]
+    public void An_ask_me_Kiters_Step_saved_mid_frame_replays_identically(bool take)
+    {
+        // pin: passes at HEAD (Task 6). H's Kiter's Step is set to ask me by the policy command; F's step suspends on the
+        // Enter frame asking about prop.kiters_step (the split at k = 2 saves it); H takes it (steps, spends) or declines
+        // (stays, keeps the pool and the reaction). F then ends its turn.
+        Entry[] script =
+        [
+            Cmd(new SetReactionPolicyCommand(H, Kiter, ReactionMode.AskMe)),
+            Cmd(new MoveCommand(F, Direction.E)),
+            Answer(take),
+            Cmd(new EndTurnCommand(F)),
+        ];
+
+        var (seed, played) = Seeded(x => KiterScene(x), script, p => Of<DecisionRequested>(p, 1).Any(), KiterR);
+
+        AssertKiterScene(played.Initial, H);
+        var asked = Apply(played, script, played.Initial, 0, 2, KiterR).Final;
+        Assert.Equal(ReactionMode.AskMe, Reactions.Mode(KiterR, asked, H, Kiter));
+        Assert.Equal([new UnitMoved(F, new GridPos(3, 1), new GridPos(4, 1))], Of<UnitMoved>(played, 1));
+        Assert.Empty(Of<ReactionTaken>(played, 1));
+        string saved = Snapshot.Save(asked);
+        Assert.Contains("\"phase\":\"Enter\"", saved);
+        var frame = Snapshot.Load(saved).Moving!;
+        Assert.Equal((F, Direction.E, H, Kiter, MovePhase.Enter), (frame.Mover, frame.Dir, frame.Reactor, frame.Candidate, frame.Phase));
+        Assert.Equal(KiterFrom, asked.FindUnit(H)!.Pos);
+
+        int bow = Bow(played.Initial).Id;
+        var answered = Apply(played, script, played.Initial, 0, 3, KiterR).Final;
+        if (take)
+        {
+            AssertKited(played, 2, H, bow, KiterFrom, KiterTo);
+            Assert.Equal(0, ItemPools.Current(KiterR, answered, Bow(answered), Kiter));
+        }
+        else
+        {
+            Assert.Empty(Of<ReactionTaken>(played, 2));
+            Assert.Empty(Of<ItemChargeSpent>(played, 2));
+            Assert.Equal(KiterFrom, answered.FindUnit(H)!.Pos);
+            Assert.False(answered.FindUnit(H)!.Budget.ReactionUsed);
+            Assert.Equal(1, ItemPools.Current(KiterR, answered, Bow(answered), Kiter));
+        }
+
+        Assert.Null(answered.Moving);
+        Assert.Null(answered.Pending);
+        AssertReplays(played, script, seed, KiterR);
+    }
+
+    // Fight 2 of the Kiter rows: the tough foe G (4) at (8,1), 2 squares from H on (6,1), added once fight 1 is over.
+    // H's opener starts fight 2 (Turns.BeginCombat runs FightReady in the script, so the rest pool meets the real refill).
+    private static readonly UnitId G = new(4);
+
+    private static (ImmutableArray<GameEvent>, GameState) KiterFoe2(GameState s) =>
+        ([], s.Combat is null ? s with { Units = s.Units.Add(ToughFoe(4, 8, 1)) } : s);
+
+    [Fact]
+    public void Kiters_Step_across_two_fights_keeps_the_rest_pool_spent()
+    {
+        // pin: passes at HEAD (Tasks 5-6). W 21.2 "Kiter's Step across fights". Fight 1, on the default always: the 1-HP F
+        // steps adjacent and H steps to (6,1), spending the pool; F and H end their turns and the ally A's unarmed strike
+        // kills F, ending fight 1.
+        // The policy command sets Kiter's Step to ask me. Fight 2 starts with H's opener on G; G, first in initiative,
+        // steps W to (7,1), adjacent to H from distance 2: the offer fails on the empty pool, so nothing is asked.
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(F, Direction.E)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(new EndTurnCommand(H)),
+            Cmd(Strike(A, F)),
+            Cmd(new SetReactionPolicyCommand(H, Kiter, ReactionMode.AskMe)),
+            new(Fixture: KiterFoe2),
+            Cmd(Command(H, G)),
+            Cmd(new MoveCommand(G, Direction.W)),
+        ];
+
+        // G must come first in fight 2's initiative: a refused step moves the seed search on.
+        var (seed, played) = Seeded(
+            x => KiterScene(x, Foe(2, 3, 1) with { Hp = 1 }),
+            script,
+            p => Of<UnitDied>(p, 3).Any() && Of<CombatEnded>(p, 3).Any() && Of<CombatStarted>(p, 6).Any(),
+            KiterR);
+
+        AssertKiterScene(played.Initial, H);
+        int bow = Bow(played.Initial).Id;
+
+        // Fight 1: one Kiter's Step, the pool spent.
+        AssertKited(played, 0, H, bow, KiterFrom, KiterTo);
+        Assert.Null(Apply(played, script, played.Initial, 0, 5, KiterR).Final.Combat);
+
+        // Fight 2: the setting is kept across fights, and the pool keeps its spend through FightReady.
+        var opened = Apply(played, script, played.Initial, 0, 7, KiterR).Final;
+        Assert.Equal(played.Initial.FightCount + 1, opened.FightCount);
+        Assert.Equal(ReactionMode.AskMe, Reactions.Mode(KiterR, opened, H, Kiter));
+        Assert.Equal(1, ItemPools.Spent(Bow(opened), Kiter));
+        Assert.Equal(0, ItemPools.Current(KiterR, opened, Bow(opened), Kiter));
+        Assert.False(opened.FindUnit(H)!.Budget.ReactionUsed);
+
+        // G's approach: adjacent from distance 2, and no ask, no Kiter's Step.
+        Assert.Equal([new UnitMoved(G, new GridPos(8, 1), new GridPos(7, 1))], Of<UnitMoved>(played, 7));
+        Assert.Equal(1, GridPos.Distance(new GridPos(7, 1), KiterTo));
+        Assert.Empty(Of<DecisionRequested>(played, 7));
+        Assert.Empty(Of<ReactionTaken>(played, 7));
+        Assert.Null(played.Final.Pending);
+        Assert.Equal(1, KiterCount(played, H));
+
+        // Positive control: the same state with the pool unspent asks H about Kiter's Step.
+        var full = opened with { Items = opened.Items.Replace(Bow(opened), Bow(opened) with { Pools = [] }) };
+        var control = Engine.Apply(full, new MoveCommand(G, Direction.W), KiterR);
+        Assert.True(control.Ok, control.Error.ToString());
+        Assert.Single(control.Events.OfType<DecisionRequested>());
+        Assert.Equal((H, Kiter, MovePhase.Enter), (control.State.Moving!.Reactor, control.State.Moving.Candidate, control.State.Moving.Phase));
+        AssertReplays(played, script, seed, KiterR);
+    }
+
+    // The Keep Back Receive scene plus the party archer K (3, Strength 1) at (1,1) with the Kiter crossbow: F's step W
+    // from (3,0) to (2,0) makes it adjacent to K from distance 2.
+    private static readonly UnitId K3 = new(3);
+    private static readonly GridPos K3At = new(1, 1);
+
+    private static GameState KeepBackKiterScene(ulong seed)
+    {
+        var s = GameState.Create(Open, [Hero(1, 0, 0, str: 2), ToughFoe(2, 3, 0), Hero(3, K3At.X, K3At.Y, str: 1)], seed);
+        s = Arm(KeepBackR, s, H, ChargeFixtures.KeepBackPike);
+        s = Arm(KeepBackR, s, K3, ChargeFixtures.KitersCrossbow);
+        return InFight(s, F, H, K3);
+    }
+
+    [Fact]
+    public void Kiters_Step_after_a_Keep_Back_Receive_replays_identically()
+    {
+        // pin: passes at HEAD (Task 5, lead's call 11). W 21.2 "Kiter's Step after Keep Back": H's off-turn onHit is set
+        // to always; F steps W into the pike's ring and next to K; H's Receive hit pays Keep Back and pushes F back to
+        // (3,0), which ends the walk before the Kiter stage: K does not step. F ends its turn. The positive control: the
+        // same seed's step with no policy command Receives without the push, and K steps.
+        Entry[] script =
+        [
+            Cmd(new SetOnHitPolicyCommand(H, OnHitPolicy.Always)),
+            Cmd(new MoveCommand(F, Direction.W)),
+            Cmd(new EndTurnCommand(F)),
+        ];
+
+        var (seed, played) = Seeded(
+            KeepBackKiterScene,
+            script,
+            p => Received(p, 1, weapon: ChargeFixtures.KeepBackPike) && HRoll(p, 1) is { Hit: true, Crit: false },
+            KeepBackR);
+
+        AssertKeepBackPike(played.Initial);
+        Assert.False(Weapons.IsStrained(KeepBackR, played.Initial, K3, KeepBackR.FindItem(ChargeFixtures.KitersCrossbow)!));
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(KeepBackR, played.Initial, K3, Kiter));
+        Assert.Equal(1, GridPos.Distance(Entered, K3At));
+        Assert.Equal(2, GridPos.Distance(new GridPos(3, 0), K3At));
+
+        AssertKeptBack(played, 1, F, HMain(played.Initial).Id, Entered, KeptBackTo);
+        Assert.DoesNotContain(new ReactionTaken(K3, Kiter), played.Events[1]);
+        Assert.DoesNotContain(Of<UnitMoved>(played, 1), m => m.Unit == K3);
+        var k = played.Final.FindUnit(K3)!;
+        Assert.Equal(K3At, k.Pos);
+        Assert.False(k.Budget.ReactionUsed);
+        var bow = Inventory.At(played.Final, new WeaponSetSlot(K3, WeaponSetId.A, Hand.Main))!;
+        Assert.Equal(1, ItemPools.Current(KeepBackR, played.Final, bow, Kiter));
+
+        var control = Play(KeepBackKiterScene(seed), [script[1]], KeepBackR);
+        Assert.True(Received(control, 0, weapon: ChargeFixtures.KeepBackPike) && HRoll(control, 0).Hit);
+        Assert.DoesNotContain(Of<AbilityCostPaid>(control, 0), c => c.AbilityId == KeepBackId);
+        Assert.Empty(Of<ForcedMoved>(control, 0));
+        Assert.Equal([new ItemChargeSpent(K3, bow.Id, Kiter)], Of<ItemChargeSpent>(control, 0));
+        Assert.Contains(new ReactionTaken(K3, Kiter), control.Events[0]);
+        Assert.NotEqual(K3At, control.Final.FindUnit(K3)!.Pos);
+        AssertReplays(played, script, seed, KeepBackR);
+    }
+
+    // --- The Lunging scene: the party H (1, Strength 1) at (2,1) with Forager's Spear (prop.lunging, reach 1); the tough
+    // foes T = F (2) at (3,2) and U = F2 (3) at (3,0), both holding act.attack and the fixture OA (always), adjacent to
+    // H. H holds the turn. ---
+
+    private const string Spear = "item.weapon.foragers_spear";
+
+    private static GameState LungingScene(ulong seed)
+    {
+        var s = GameState.Create(
+            Open,
+            [Hero(1, 2, 1, str: 1), Reacting(ToughFoe(2, 3, 2) with { Abilities = [Attack] }), Reacting(ToughFoe(3, 3, 0) with { Abilities = [Attack] })],
+            seed);
+        s = Arm(KiterR, s, H, Spear);
+        return InFight(s, H, F, F2);
+    }
+
+    [Fact]
+    public void A_granted_Lunging_move_past_an_OA_replays_identically()
+    {
+        // pin: passes at HEAD (Tasks 7-9). W 21.2 "Lunging": H takes Lunging naming T. Granted step 1, W to (1,1), leaves
+        // the zones of T and U: U's always OA resolves, T makes none. Granted step 2, SE to (2,2), re-enters a square next
+        // to T and outside U's reach 1 (Used == 2). H's attack on T is allowed under the lock and ends the grant. The
+        // replay runs the `lunging` log line through Replay.Run. The positive control: the same step with no grant draws
+        // T's OA too.
+        Entry[] script =
+        [
+            Cmd(new LungingCommand(H, F)),
+            Cmd(new MoveCommand(H, Direction.W)),
+            Cmd(new MoveCommand(H, Direction.SE)),
+            Cmd(Command(H, F)),
+        ];
+
+        var (seed, played) = Seeded(
+            LungingScene,
+            script,
+            p => Of<ReactionTaken>(p, 1).Contains(new ReactionTaken(F2, Oa)) && Of<AttackDeclared>(p, 3).Any(d => d.Source == H),
+            KiterR);
+
+        Assert.False(Weapons.IsStrained(KiterR, played.Initial, H, KiterR.FindItem(Spear)!));
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(KiterR, played.Initial, F2, Oa));
+        int spear = HMain(played.Initial).Id;
+
+        // The take: the charge, then the grant naming T.
+        Assert.Equal([new ItemChargeSpent(H, spear, PropertyRules.LungingId), new LungingGranted(H, F, spear)], played.Events[0].ToArray());
+
+        // Step 1: U's OA, none from T; both steps granted, so no movement is spent.
+        Assert.Equal(new LungingGrant(F, 1), Apply(played, script, played.Initial, 0, 2, KiterR).Final.Combat!.Lunging);
+        var stepped = Apply(played, script, played.Initial, 0, 3, KiterR).Final;
+        Assert.Equal(new GridPos(2, 2), stepped.FindUnit(H)!.Pos);
+        Assert.Equal(1, GridPos.Distance(stepped.FindUnit(H)!.Pos, stepped.FindUnit(F)!.Pos));
+        Assert.Equal(2, GridPos.Distance(stepped.FindUnit(H)!.Pos, stepped.FindUnit(F2)!.Pos));
+        Assert.Equal(new LungingGrant(F, 2), stepped.Combat!.Lunging);
+        Assert.Equal(0, stepped.FindUnit(H)!.Budget.MovementUsed);
+
+        // Exactly one reaction in the run, U's; the attack on T is H's and ends the grant.
+        Assert.Equal(new ReactionTaken(F2, Oa), Assert.Single(played.Events.SelectMany(e => e).OfType<ReactionTaken>()));
+        Assert.Equal(F, Of<AttackDeclared>(played, 3).Single(d => d.Source == H).Target);
+        Assert.Null(played.Final.Combat!.Lunging);
+
+        // The log carries the lunging line.
+        Assert.Contains("\"type\":\"lunging\"", new CommandLog(seed, [.. played.Commands.OfType<Command>()]).Save());
+
+        // Positive control: without the grant, step 1 draws T's OA as well.
+        var control = Play(LungingScene(seed), [script[1]], KiterR);
+        Assert.Contains(new ReactionTaken(F, Oa), control.Events[0]);
+        AssertReplays(played, script, seed, KiterR);
     }
 }

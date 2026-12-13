@@ -918,7 +918,7 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   first `onHit` content (M1-16b ruling 4). Depends on M1-16d-2. Ships as
   four PRs (owner answer 23, 2026-12-12): M1-16e-1 property records
   (**built**), M1-16e-2 stateless verb signatures (**built**), M1-16e-3 item pools
-  and charge properties (**built**), M1-16e-4 movement grants.
+  and charge properties (**built**), M1-16e-4 movement grants (**built**).
 - Test 20 (the shift path) is covered by M1-13b's `ForcedPlanTests.cs:198,
   240, 252, 272`. Tests 6 (Topple and the rider save slot; riders are
   M2), 17 (Notched, Later) and 30 (the staff) are M2 or Later (carried
@@ -934,7 +934,11 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   M1-16d-2 lead's call 23), **built in M1-16e-3**
   (`ThunderousTests.Thunderous_and_Push_sum_to_3`,
   `KeepBackTests.A_Receive_hit_under_always_pushes_1_and_spends`); Kiter's
-  Step to M1-16e-4.
+  Step **built in M1-16e-4**
+  (`ReactionReplayTests.Kiters_Step_on_a_split_move_replays_identically`).
+  Still open (M1-16e-4 check, README notes): every share listed below is
+  built; W 21.2 test 31's "shared minion slot" half is carried to M1-22,
+  so the box stays unticked until then.
   - M1-16a's share: tests 12 (`WeaponQueryTests.Strained_reads_Strength_excluding_conditions`),
     13 (data; `WeaponQueryTests.Versatile_is_derived_from_the_off_hand`),
     15 and 25 (pure; `MonsterWeaponTests`) and 16 (data;
@@ -984,6 +988,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     `WeaponPreviewTests`, named in the share lines under the carries); reactions: opportunity attacks and Parry
     built in 16d-1 (`Opportunity_preview_equals_resolution`); Receive built in 16d-2
     (`Receive_preview_equals_resolution`).
+  - Still open (M1-16e-4 check, README notes): every share listed above is built; Pry's preview line and box-3 row
+    are carried to M1-17 (16c-2's share line; M1-17's list), so the box stays unticked until then.
 
 **Carries from M1-16a**, by name (each sub-step's plan takes its list):
 - **M1-16b:**
@@ -1615,24 +1621,45 @@ plan; the answers are in the [README notes](README.md#m1-16e-1-notes-for-owners)
   item grants walk as one ordinal, distinct union (call 8); Forestroke
   is the item's first attack each fight, the opener, OA and Receive
   included (owner answer 26); Quickdraw is automatic (owner answer 27).
-- **M1-16e-4, movement grants** (rules 21, save 20 for Lunging's
-  turn-scoped grant field, owner answer 22): Kiter's Step (a second Enter
+- **M1-16e-4, movement grants** (**built**,
+  [plan](../superpowers/plans/2026-12-12-m1-16e-4-movement-grants.md);
+  rules 21, save 20 for Lunging's turn-scoped grant field, owner answer
+  22; owner answers 30-33 in the
+  [README notes](README.md#m1-16e-4-notes-for-owners)): Kiter's Step (a second Enter
   walk after Receive; skipped when a Keep Back push displaced the mover;
   the W 21.2 replay row "Kiter's Step on a split move"); Lunging as a
   turn-scoped free 2-square grant that ends at the holder's next attack,
   with no OA from the target (owner answer 22). Carried from M1-16e-2:
   Kiter's Step must not trigger on a Driving step (Driving spends no
-  movement and raises no `MovementUsed`). Carried from M1-16e-3: Kiter's
-  Step reads `Engine.StillOn` (the Keep Back displacement test); the
-  pools of Lunging and Kiter's Step (`pool` on their property records,
-  read through `ItemPools`).
+  movement and raises no `MovementUsed`): **built in M1-16e-4**
+  (`DrivingTests.Driving_never_triggers_Kiters_Step`). Carried from
+  M1-16e-3: Kiter's Step reads `Engine.StillOn` (the Keep Back
+  displacement test); the pools of Lunging and Kiter's Step (`pool` on
+  their property records, read through `ItemPools`): **built in
+  M1-16e-4** (`KitersStepTests.A_Keep_Back_push_skips_Kiters_Step_and_the_shrine`,
+  `ItemPoolTests.Lunging_max_is_1_2_2_by_band`,
+  `ItemPoolTests.Kiters_step_max_is_1_1_2_by_band`). Built: Kiter's Step
+  as a third enter walk after Receive and before the shrine, default
+  `always` (owner answer 30; `KitersStepTests.A_hostile_stepping_adjacent_is_stepped_away_from`,
+  `KitersStepTests.Receive_resolves_before_Kiters_Step`); Lunging as a
+  free command that names its target (owner answer 31), whose target
+  makes no OA on a granted step but still Receives (owner answer 32;
+  `LungingTests.The_target_makes_no_OA_on_a_granted_step`,
+  `LungingTests.The_target_still_Receives`), with the answer-31 lock
+  (`LungingTests.After_a_granted_square_an_attack_on_another_unit_is_refused`)
+  that lifts when the target dies or leaves and holds when it is Hidden
+  (owner answer 33; `LungingTests.A_target_gone_lifts_the_lock`,
+  `LungingTests.A_Hidden_target_keeps_the_lock`).
 
 Carried into M1-16e, each pointed at the sub-step that builds it:
 - Carried from M1-16a (open questions ruling 6): the W 21.2 items naming
   Settled Aim (**built in M1-16e-1**, below), Thunderous and Keep Back
   (**built in M1-16e-3**: `ThunderousTests.Thunderous_and_Push_sum_to_3`,
   `KeepBackTests.A_Receive_hit_under_always_pushes_1_and_spends`) and
-  Kiter's Step (M1-16e-4).
+  Kiter's Step (**built in M1-16e-4**:
+  `KitersStepTests.A_hostile_stepping_adjacent_is_stepped_away_from`, and
+  the replay row "Kiter's Step on a split move",
+  `ReactionReplayTests.Kiters_Step_on_a_split_move_replays_identically`).
 - Thunderous as the first content `onHit` consumer, with its step-7
   choice (M1-16b) on a real record (M1-16b ruling 4): **built in
   M1-16e-3** (`ThunderousTests.Thunderous_and_Push_sum_to_3`). Its
@@ -1662,7 +1689,9 @@ Carried into M1-16e, each pointed at the sub-step that builds it:
     `DrivingTests.A_push_steps_into_the_vacated_square`,
     `NickTests.Paired_Throw_Nick_throw_has_no_adjacent_disadvantage`);
   - Reaping: M3, with the Headsman's Greataxe (W 18.6);
-  - Lunging: M1-16e-4;
+  - Lunging: **built in M1-16e-4**
+    (`LungingTests.Two_granted_steps_spend_no_movement_and_count_as_moved`,
+    `MovementFactsTests.Two_granted_squares_qualify_Lunge`);
   - Settled Aim and Quick Lunge (`AimMaxMoved`, `LungeMinMoved`):
     **built in M1-16e-1** (`AimTests.Settled_Aim_aims_after_1_square`,
     `LungeTests.Quick_Lunge_lunges_after_1_square`,
@@ -1685,7 +1714,10 @@ Carried into M1-16e, each pointed at the sub-step that builds it:
     keeping lead's call 3 (the walk ends), an owner FYI
     (`KeepBackTests.A_Keep_Back_Receive_ends_the_enter_walk_and_skips_the_shrine`);
   - Kiter's Step as a second Enter-phase reaction (relax `CheckMoving`'s
-    Enter rule, and set its order against Receive): M1-16e-4;
+    Enter rule, and set its order against Receive): **built in M1-16e-4**,
+    Receive first (`KitersStepTests.Receive_resolves_before_Kiters_Step`,
+    `AskMeMoveTests.An_ask_me_Receive_then_an_ask_me_Kiters_Step_ask_in_turn`,
+    `MoveFramePersistenceTests.A_Kiter_frame_saves_loads_and_resumes_to_the_same_result`);
   - Short Grip at distance 1 (re-run the `ReceiveRing` property rows):
     **built in M1-16e-2**
     (`ReceiveRingTests.A_haftless_Short_Grip_pike_rings_1_and_2`). Long Haft's distance-3 ring: **built in M1-16e-1** (the
@@ -1722,7 +1754,8 @@ past M1:
 - **M3:** Reaping and the Headsman's Greataxe.
 
 Carries out of M1-16e-3, each also listed in its step: M1-16e-4
-(`Engine.StillOn`; Lunging's and Kiter's Step's pools), M1-17 (the AR-40
+(`Engine.StillOn`; Lunging's and Kiter's Step's pools; **built in
+M1-16e-4**, above), M1-17 (the AR-40
 cap and Forestroke; `fightUses` against per-item pools), M1-18 (refill
 of item `rest` pools), M1-20 (`ifKills` and Keep Back), M1-22 (`uses:1`),
 M1-23 (monsters spending item charges), M1-25 (the charge line, the
@@ -1735,6 +1768,18 @@ Keep Back). Those past M1:
   hard condition; M2's rider gate lets a reserving save through (lead's
   call 15).
 
+Carries out of M1-16e-4, each also listed in its step: M1-18 (refill of
+the Lunging and Kiter's Step `rest` pools), M1-20 (Bar the Way and the
+Lunging grant), M1-22 and M1-23 (monster and AI use; the AI reading
+`Queries.KiterSquare`), M1-25 (the Kiter square pick, policy UI and
+hint; Lunging's activation, target pick, preview line and the two greyed
+buttons; party-knowledge filtering of the two Kiter queries), M1-30 and
+M1-35 (traps and the arena lock on the Kiter step; M1-35 also a Lunging
+target outside the fight), M1-33 (no M1 item carries Kiter's Step).
+Those past M1:
+- **M2:** Rough terrain costs granted squares at the step cost; Ready
+  Shot's split-move replay row (W 21.2).
+
 **Done when:**
 - [x] W 21.1 rules 10 and 11 pass on the real M1 property records, and
   the property halves of rules 3 and 12 are checks, not deferrals.
@@ -1742,7 +1787,7 @@ Keep Back). Those past M1:
   rows and `Each_check_is_registered_and_passes_on_the_repository_content`)
   and the README W 21.1 table with its 13 named checks
   (`W211CheckTests.Every_W_21_1_rule_is_a_refusal_a_check_or_a_named_deferral`).
-- [ ] The W 21.2 items for Thunderous, Kiter's Step, Keep Back (with the
+- [x] The W 21.2 items for Thunderous, Kiter's Step, Keep Back (with the
   replay case "a Receive hit that pushes the mover") and Settled Aim
   pass. Settled Aim: built in M1-16e-1
   (`AimTests.Settled_Aim_aims_after_1_square`,
@@ -1750,7 +1795,9 @@ Keep Back). Those past M1:
   `.Settled_Aim_still_exploits_under_disadvantage`); Thunderous and Keep
   Back built in M1-16e-3 (`ThunderousTests.Thunderous_and_Push_sum_to_3`,
   `ReactionReplayTests.A_Keep_Back_Receive_push_replays_identically`);
-  Kiter's Step in M1-16e-4.
+  Kiter's Step built in M1-16e-4
+  (`KitersStepTests.A_hostile_stepping_adjacent_is_stepped_away_from`,
+  `ReactionReplayTests.Kiters_Step_on_a_split_move_replays_identically`).
 
 ### M1-17 Armour, AC and shields
 
@@ -1859,6 +1906,9 @@ DH-37, DH-39, DH-40, HE-1.
   spends, and `RefillTag.Camp` drops `rest` spends too (as
   `Pools.Refilled` does for unit pools, a ruling of M1-16e-3 Task 4); no
   M1-16e-3 code calls either.
+- Carried from M1-16e-4: the same refill for the Lunging and Kiter's Step
+  `rest` pools (1 / 2 / 2 and 1 / 1 / 2 uses by band); until then each is
+  once per run at b1.
 
 **Done when:**
 - [ ] CN 19.2: heal equals Recovery without the Medicine bonus (test).
@@ -1965,6 +2015,10 @@ Carried from M1-16e-1:
   `ifKills` never takes Keep Back, which deals no damage;
 - the rereads of "at most one `onHit` per hit" and "paid before the
   damage roll" above (W 7.5 followed literally; promoted call Q5).
+Carried from M1-16e-4: Bar the Way and Lunging (W:1066-1078). A grant
+taken before the stop: does the stop also end its unused squares? A
+grant taken after the stop adds, as Dash does. `Lunging.GrantedStep`
+must read the stopped marker accordingly.
 
 **Done when:**
 - [ ] `HewCeiling` and `TechniquePickerSize` pass.
@@ -2133,6 +2187,9 @@ already picks up Long Haft, Far-flight and Converted (`Weapons.Reach`,
 Carried from M1-16e-2: monster carriers of every new signature (Heavy
 Push, Wide Cleave, Floorer, Long Skewer, Binding Parry, Paired Throw,
 Short Grip, Driving), and monster Short Grip profiles.
+Carried from M1-16e-4: monster use of Lunging and Kiter's Step. Both are
+party-only (`Threat.KiterOffered`, `Lunging.Check`'s `InvalidTarget`),
+so no monster carrier acts until this step lifts it.
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -2196,6 +2253,12 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   offered to party users only (the party-only rule in `NextOnHit` and
   `OffTurnCharge`), and a monster profile attack takes no charge or
   Forestroke (lead's call 12); lifting either is this step's.
+- Carried from M1-16e-4:
+  - AI use of Lunging and Kiter's Step (both party-only until M1-22);
+  - the AI anticipating Kiter's Step through `Queries.KiterSquare`;
+  - the planner's `Engine.Step` runs no enter walk (no Receive or Kiter's
+    Step; the shrine check still runs); it is safe while no monster turn carries a Lunging
+    grant.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -2317,6 +2380,15 @@ Old Ragged in a hand-built room.
     `CombatItems.SwapCost` for both, and the warning string is
     `items.greyed.QuickdrawTypeConflict`;
   - an optional Quickdraw opt-in (owner answer 27 makes it automatic).
+- Carried from M1-16e-4:
+  - the Kiter's Step square pick (above), its policy UI and a "will
+    step" hint;
+  - Lunging's activation, target pick and preview line, and the
+    `LungingActive` and `LungingTargetOnly` greyed buttons
+    (`items.greyed.*`); the client's `LungingGranted` case has no
+    display yet;
+  - DH 17.6 party-knowledge filtering of `Queries.KiterSteppers` and
+    `Queries.KiterSquare`, beside `Receivers` (above).
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
   D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:
@@ -2483,6 +2555,8 @@ ruling 5: no trap placed, so D-22 and D-23 do not touch M1) and D-10
   trap trigger square or cross the arena lock (the `StopShort` reasons);
   until then it checks only bounds, walkability and corner cuts
   (`Engine.CheckStep`).
+- Carried from M1-16e-4: the same for the Kiter's Step square
+  (`Queries.KiterSquare` checks only `Engine.CheckStep` and fear).
 
 **Done when:**
 - [ ] V9 M1 rows pass: `ClearwayConnected`, `ProtectedIntact`,
@@ -2624,6 +2698,9 @@ with no sink; Descend from floor 1 is victory.)
   `inventory.json` with the rarity tuning (or in M2).
 - Carried from M1-16e-3: no M1 item carries Keep Back, so it acts only
   on fixtures until an item record (here or in M2) holds it.
+- Carried from M1-16e-4: no M1 item carries Kiter's Step, so it acts only
+  on fixtures until an item record (here or in M2) holds it; Forager's
+  Spear (Lunging) gains its loot channel here (owner answer 19).
 - AP2 in its full order; `FloorStatic` named by content hash;
   `GenInputs` (hero class, species field reserved, kit).
 - `run.save` with temp file, flush and atomic replace; `SaveHeader`
@@ -2770,6 +2847,16 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
 
 - Carried from M1-16e-2: Driving's step against the arena lock and trap
   triggers (the `StopShort` reasons), with M1-30.
+- Carried from M1-16e-4:
+  - the Kiter's Step square against the arena lock and trap triggers,
+    with M1-30;
+  - a Lunging target in `Units` with HP above 0 but outside
+    `Combat.Order` would keep the answer-31 lock
+    (`Lunging.LocksAttack` reads the state's units, not the order);
+    unreachable in M1, where every unit in the state joins the fight
+    (`Turns.cs:118`, who joins is this step's). Owner answer 33a says a
+    target that leaves the fight lifts the lock, so the reader moves to
+    the fight's order here.
 
 **Done when:**
 - [ ] V19t `ExplorationCombatIsolation` passes.

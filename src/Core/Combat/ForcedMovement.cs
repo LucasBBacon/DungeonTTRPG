@@ -570,7 +570,8 @@ internal static class ForcedMovement
     }
 
     // The 8 neighbours of c in the fixed row-major order (Y ascending, then X ascending): Areas.BurstSquares(1, c) less c.
-    private static ImmutableArray<GridPos> Neighbours(GridPos c)
+    // Also Kiter's Step's square pick (Queries.KiterSquare; M1-16e-4).
+    internal static ImmutableArray<GridPos> Neighbours(GridPos c)
     {
         var box = Areas.BurstSquares(1, c);
         var result = ImmutableArray.CreateBuilder<GridPos>(8);

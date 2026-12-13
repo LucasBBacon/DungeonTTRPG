@@ -231,6 +231,10 @@ public class MoveFramePersistenceTests
             ("unknown phase", asked with { Moving = f with { Phase = (MovePhase)99 } }),
             ("Enter with the OA candidate", asked with { Moving = f with { Phase = MovePhase.Enter } }),
             ("Leave with Receive", WithUnit(asked, P2, u => u with { Abilities = Sorted([.. u.Abilities, VerbIds.Receive]) }) with { Moving = f with { Candidate = VerbIds.Receive } }),
+
+            // M1-16e-4 Task 6 (lead's call 13): an Enter frame may ask about Kiter's Step, a Leave frame never. P2 holds the
+            // id, so only the explicit Leave refusal can throw.
+            ("Leave with Kiter's Step", LeaveKiter(asked)),
         };
 
         foreach (var (name, s) in cases)
@@ -239,6 +243,11 @@ public class MoveFramePersistenceTests
             Assert.True(thrown.ParamName == "moving", $"{name}: {thrown.Message}");
             Assert.True(Throws<SnapshotFormatException>(() => Snapshot.Load(Snapshot.Save(s))), name);
         }
+
+        Assert.Contains(
+            "a Leave frame cannot ask about 'prop.kiters_step'",
+            Assert.Throws<ArgumentException>(() => Check(LeaveKiter(asked))).Message,
+            StringComparison.Ordinal);
 
         // An uninitialised held list, and a held event the save cannot carry.
         Assert.Equal("moving", Assert.Throws<ArgumentException>(() => Check(asked with { Moving = f with { Held = default } })).ParamName);
@@ -258,7 +267,25 @@ public class MoveFramePersistenceTests
         Assert.DoesNotContain(VerbIds.Receive, entered.FindUnit(P2)!.Abilities);
         Check(entered);
         Assert.Equal(MovePhase.Enter, Snapshot.Load(Snapshot.Save(entered)).Moving!.Phase);
+
+        // M1-16e-4 Task 6 (lead's call 13; Critic B1): an Enter frame asking about Kiter's Step passes, though P2 holds no
+        // Kiter item: the load checks structure only, and the answer re-checks the rest.
+        var kiter = KiterEntered(asked);
+        Assert.Null(ItemPools.HeldPayer(R, kiter, P2, kiter.FindUnit(P2)!.ActiveSet, PropertyRules.KitersStepId));
+        Check(kiter);
+        var loadedKiter = Snapshot.Load(Snapshot.Save(kiter));
+        Assert.Equal((MovePhase.Enter, PropertyRules.KitersStepId), (loadedKiter.Moving!.Phase, loadedKiter.Moving.Candidate));
     }
+
+    // The asked scene's frame as a Leave frame asking about Kiter's Step, P2 holding the id as an ability.
+    private static GameState LeaveKiter(GameState asked) =>
+        WithUnit(asked, P2, u => u with { Abilities = Sorted([.. u.Abilities, PropertyRules.KitersStepId]) })
+            with { Moving = asked.Moving! with { Candidate = PropertyRules.KitersStepId } };
+
+    // The asked scene's frame as an Enter frame asking about Kiter's Step on E3's step E: the rebuilt start is (1,2), at
+    // distance 2 from P2 at (3,1), and E3 on (2,2) is next to P2.
+    private static GameState KiterEntered(GameState asked) =>
+        asked with { Moving = asked.Moving! with { Phase = MovePhase.Enter, Candidate = PropertyRules.KitersStepId, Dir = Direction.E } };
 
     private static bool Throws<T>(Action act)
         where T : Exception
@@ -625,6 +652,72 @@ public class MoveFramePersistenceTests
             var thrown = Record.Exception(() => Engine.Apply(asked, Answer(asked, take), inert));
             Assert.True(thrown?.GetType() == typeof(InvalidOperationException), $"inert verb: {thrown?.GetType().Name}: {thrown?.Message}");
             Assert.Contains("built reaction verb", thrown!.Message, StringComparison.Ordinal);
+        }
+    }
+    // --- M1-16e-4 Task 6: the Kiter's Step frame (lead's call 13; Critic B1; Review Focus 1) ---
+
+    [Fact]
+    public void A_resumed_Kiter_frame_whose_reactor_holds_no_Kiter_item_throws()
+    {
+        // The frame loads (structure only), and the answer re-runs the whole offer: P2 is party, unused, alive and ungated,
+        // E3 stepped from (1,2) (walkable, distance 2 from P2) to (2,2) (distance 1), so only the missing payer fails it.
+        var kiter = KiterEntered(Asked());
+        Assert.True(kiter.Map.IsWalkable(P(1, 2)));
+        Assert.Equal((2, 1), (GridPos.Distance(P(1, 2), P(3, 1)), GridPos.Distance(E3Pos(kiter), P(3, 1))));
+        var loaded = Snapshot.Load(Snapshot.Save(kiter));
+        foreach (bool take in new[] { false, true })
+        {
+            var thrown = Record.Exception(() => Engine.Apply(loaded, Answer(loaded, take), R));
+            Assert.True(thrown?.GetType() == typeof(InvalidOperationException), $"{take}: {thrown?.GetType().Name}: {thrown?.Message}");
+            Assert.Contains("is not offered Kiter's Step", thrown!.Message, StringComparison.Ordinal);
+        }
+    }
+
+    // On the charge fixtures' rules: the archer P1 (Strength 1) at (3,2) holds the Kiter's crossbow in its active main
+    // hand, on ask me; the tough foe E2 steps E from (1,2) to (2,2) on its turn and K is asked (an Enter frame).
+    private static readonly RulesContext KR = ChargeFixtures.Rules();
+
+    private static GameState KiterAsked()
+    {
+        var s = GameState.Create(Open, [WeaponFixtures.Hero(1, 3, 2, str: 1), WeaponFixtures.ToughFoe(2, 1, 2)], 7, hero: P1);
+        s = ItemFixtures.Seed(KR, s, [(ChargeFixtures.KitersCrossbow, new WeaponSetSlot(P1, WeaponSetId.A, Hand.Main), 1)]).State;
+        Assert.False(Weapons.IsStrained(KR, s, P1, KR.FindItem(ChargeFixtures.KitersCrossbow)!));
+        s = WeaponFixtures.InFight(s, E2, P1);
+        var set = Engine.Apply(s, new SetReactionPolicyCommand(P1, PropertyRules.KitersStepId, ReactionMode.AskMe), KR);
+        Assert.True(set.Ok, set.Error.ToString());
+        var r = Engine.Apply(set.State, new MoveCommand(E2, Direction.E), KR);
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal((MovePhase.Enter, P1, PropertyRules.KitersStepId), (r.State.Moving?.Phase, r.State.Moving?.Reactor, r.State.Moving?.Candidate));
+        return r.State;
+    }
+
+    [Fact]
+    public void A_Kiter_frame_saves_loads_and_resumes_to_the_same_result()
+    {
+        var asked = KiterAsked();
+        var json = Snapshot.Save(asked);
+        Assert.Contains("\"candidate\":\"prop.kiters_step\",\"held\":[{\"type\":\"unitMoved\"", json);
+        Assert.Contains(",\"phase\":\"Enter\"}", json);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+        Assert.Equal(StateDigest.Of(asked), StateDigest.Of(loaded));
+
+        foreach (bool take in new[] { false, true })
+        {
+            var live = Engine.Apply(asked, Answer(asked, take), KR);
+            var resumed = Engine.Apply(loaded, Answer(loaded, take), KR);
+            Assert.True(live.Ok, live.Error.ToString());
+            Assert.True(resumed.Ok, resumed.Error.ToString());
+            Assert.Equal(Snapshot.Save(live.State), Snapshot.Save(resumed.State));
+            Assert.Equal(StateDigest.Of(live.State), StateDigest.Of(resumed.State));
+            Assert.Equal(Texts(live.Events), Texts(resumed.Events));
+
+            // The loaded frame resumes through the Kiter branch: the take steps P1 away, the decline moves nobody.
+            Assert.Equal(take, resumed.Events.Contains(new ReactionTaken(P1, PropertyRules.KitersStepId)));
+            Assert.Equal(take ? P(4, 2) : P(3, 2), resumed.State.FindUnit(P1)!.Pos);
+            Assert.Equal(P(2, 2), resumed.State.FindUnit(E2)!.Pos);
+            Assert.Null(resumed.State.Moving);
+            Assert.Null(resumed.State.Pending);
         }
     }
 }

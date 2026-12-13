@@ -73,7 +73,7 @@ internal static class CombatItems
     /// when its two hands' property facts together fail <see cref="WeaponPropertyRules.Rule11"/> (Quickdraw beside a
     /// <c>type</c> property), Quickdraw is suppressed, <c>(null, </c><see cref="Weapons.QuickdrawConflictReason"/><c>)</c>, a
     /// warning and never a refusal; otherwise the id of the first Quickdraw item with a use left
-    /// (<see cref="ItemPools.Current"/> at least 1), the main hand first, then the off hand, and no reason; else
+    /// (<see cref="ItemPools.HeldPayer"/> on the destination set: the main hand first, then the off hand), and no reason; else
     /// <c>(null, null)</c>. The hand swap never reads it: it swaps no set. Pure; draws nothing.
     /// </summary>
     internal static (int? Quickdraw, string? Suppressed) SwapCost(RulesContext rules, GameState s, UnitId unit)
@@ -97,15 +97,7 @@ internal static class CombatItems
             return (null, Weapons.QuickdrawConflictReason);
         }
 
-        foreach (var item in new[] { main, off })
-        {
-            if (item is not null && ItemPools.Current(rules, s, item, PropertyRules.QuickdrawId) is >= 1)
-            {
-                return (item.Id, null);
-            }
-        }
-
-        return (null, null);
+        return (ItemPools.HeldPayer(rules, s, unit, destination, PropertyRules.QuickdrawId), null);
     }
 
     private static void AddFacts(RulesContext rules, ItemInstance? item, ImmutableArray<PropertyFacts>.Builder facts)

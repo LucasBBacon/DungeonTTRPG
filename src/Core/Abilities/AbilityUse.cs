@@ -130,7 +130,9 @@ public static partial class AbilityUse
     /// and 4) is <see cref="CommandError.NotInCombat"/> (plan call 5; D-23 ruled
     /// 2026-11-28: the refusal stays in M1; the D-23 wave uses <c>h:roll</c> (M1-11 rulings record 2)); an opener draws on
     /// the combat stream once combat has started. Out of combat it reads the combat-start view for an opener and the
-    /// tick view otherwise (<see cref="View"/>). Then the action refusals (M1-14a plan call 4), in order:
+    /// tick view otherwise (<see cref="View"/>). Then the Lunging lock (M1-16e-4 lead's call 22; owner answers 31 and 33):
+    /// <see cref="CommandError.LungingTargetOnly"/> for a weapon attack naming a unit other than the grant's target once a
+    /// granted square is used (<see cref="Lunging.LocksAttack"/>). Then the action refusals (M1-14a plan call 4), in order:
     /// <see cref="CommandError.TargetTooLarge"/> (a skill contest under <see cref="SkillResolve.SizeRule"/> naming a unit
     /// whose <see cref="Unit.Size"/> is more than the user's + 1) and <see cref="CommandError.Untrained"/> (a
     /// <see cref="SkillResolve.TrainedOnly"/> contest by a user not trained in its skill), then, for the grapple action
@@ -502,6 +504,13 @@ public static partial class AbilityUse
         if (!s.CombatActive && (Draws(ability) || ability.CombatOnly) && !Opens(rules, s, user, abilityId, target))
         {
             return CommandError.NotInCombat;
+        }
+
+        // M1-16e-4 lead's call 22 (owner answers 31 and 33): once a Lunging granted square is used, a declared weapon
+        // attack (the primary, the off-hand, Nick's) must name only the grant's target. The first fight-concept refusal.
+        if (ability.WeaponAttack && target is UnitsTarget locked && locked.Units.Any(u => Lunging.LocksAttack(s, user, u)))
+        {
+            return CommandError.LungingTargetOnly;
         }
 
         // M1-14a plan call 4: the action refusals, fight concepts all, so after NotInCombat. The size rule (AB 7.2) reads

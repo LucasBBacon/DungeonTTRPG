@@ -423,7 +423,7 @@ public class ReactionTests
     [InlineData("{\"type\":\"endTurn\",\"unit\":1,\"mode\":\"Never\"}")]
     [InlineData("{\"type\":\"move\",\"unit\":1,\"dir\":\"E\",\"ability\":\"ward.shield\"}")]
     public void The_policy_log_tag_has_only_its_fields(string command) =>
-        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load("{\"version\":19,\"seed\":7,\"commands\":[" + command + "]}"));
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load("{\"version\":20,\"seed\":7,\"commands\":[" + command + "]}"));
 
     [Fact]
     public void AskMe_is_party_only()
@@ -562,6 +562,125 @@ public class ReactionTests
         Assert.Equal(fight.Tick, f.State.Tick);
         Assert.Equal(fight.Combat, f.State.Combat);
         Assert.Equal(fight.FindUnit(Hero)!.Budget, f.State.FindUnit(Hero)!.Budget);
+    }
+
+    // --- Property reaction policies (M1-16e-4 Task 3; lead's call 12; owner answer 30; Critic B2, S6) ---
+
+    // The repository property records and ChargeFixtures.KitersCrossbow; the class default Rules holds no property record.
+    private static readonly RulesContext KiterRules = ChargeFixtures.Rules();
+
+    // A repository party hero (1,1) with no items and a tough foe (2,1) beside it; the foe's turn of round 1.
+    private static GameState KiterDuel() =>
+        InCombat(GameState.Create(Open, [WeaponFixtures.Hero(1, 1, 1), WeaponFixtures.ToughFoe(2, 2, 1)], 7, hero: Hero), 2, 1);
+
+    [Fact]
+    public void Mode_reads_the_property_default()
+    {
+        var s = KiterDuel();
+        Assert.Empty(s.FindUnit(Hero)!.Reactions);
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(KiterRules, s, Hero, PropertyRules.KitersStepId));
+        Assert.Equal(
+            ReactionMode.Never,
+            Reactions.Mode(KiterRules, Policy(s, Hero, PropertyRules.KitersStepId, ReactionMode.Never), Hero, PropertyRules.KitersStepId));
+
+        foreach (var id in new[] { PropertyRules.LungingId, "prop.parrying" })
+        {
+            var ex = Assert.Throws<ArgumentException>(() => Reactions.Mode(KiterRules, s, Hero, id));
+            Assert.Contains("is not a reaction", ex.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData(1, "prop.kiters_step", ReactionMode.Never, CommandError.None)]
+    [InlineData(1, "prop.kiters_step", ReactionMode.Always, CommandError.None)]
+    [InlineData(1, "prop.kiters_step", ReactionMode.AskMe, CommandError.None)]
+    [InlineData(1, "prop.kiters_step", ReactionMode.WhilePoolAtLeastHalf, CommandError.None)]
+    [InlineData(2, "prop.kiters_step", ReactionMode.AskMe, CommandError.AskMeIsPartyOnly)]
+    [InlineData(1, "prop.kiters_step", ReactionMode.IfItChangesOutcome, CommandError.PolicyNeedsRoll)]
+    [InlineData(1, "prop.lunging", ReactionMode.Always, CommandError.NotAReaction)]
+    [InlineData(1, "prop.parrying", ReactionMode.Always, CommandError.NotAReaction)]
+    // pin: passes at HEAD (an unknown id was already UnknownAbility); positive control: the prop.kiters_step rows above,
+    // which were UnknownAbility at HEAD too.
+    [InlineData(1, "prop.nonesuch", ReactionMode.Always, CommandError.UnknownAbility)]
+    public void Kiters_step_setting_rows(int unit, string id, ReactionMode mode, CommandError expected)
+    {
+        // The hero holds no Kiter's Step item: a setting lasts for the run (AB 7.3), as a verb's does.
+        var s = KiterDuel();
+        Assert.Empty(s.Items);
+        Assert.Equal(expected, Reactions.CheckSetting(KiterRules, s, new UnitId(unit), id, mode));
+    }
+
+    [Fact]
+    public void A_pool_less_property_reaction_refuses_whilePoolAtLeastHalf()
+    {
+        // Parrying given an always descriptor (it has the reaction kind and no pool): whilePoolAtLeastHalf could never fire.
+        const string From = "\"effectKinds\": [\"reaction\"]";
+        var rules = RulesContext.Create(ItemFixtures.RepositoryWith((PropertiesKind.File, t =>
+        {
+            Assert.Contains(From, t, StringComparison.Ordinal);
+            return t.Replace(From, From + ", \"reaction\": {\"policy\": \"always\"}", StringComparison.Ordinal);
+        })));
+        Assert.Null(rules.FindProperty("prop.parrying")!.Pool);
+
+        var s = KiterDuel();
+        Assert.Equal(CommandError.PolicyNeedsPool, Reactions.CheckSetting(rules, s, Hero, "prop.parrying", ReactionMode.WhilePoolAtLeastHalf));
+
+        // Control: the same record takes an automatic policy, and its data default is read.
+        Assert.Equal(CommandError.None, Reactions.CheckSetting(rules, s, Hero, "prop.parrying", ReactionMode.Never));
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(rules, s, Hero, "prop.parrying"));
+    }
+
+    [Fact]
+    public void A_Kiters_step_setting_is_stored_and_saved()
+    {
+        var s = KiterDuel();
+        var r = Ok(s, new SetReactionPolicyCommand(Hero, PropertyRules.KitersStepId, ReactionMode.Never), KiterRules);
+        Assert.Empty(r.Events);
+        Assert.Equal([new ReactionSetting(PropertyRules.KitersStepId, ReactionMode.Never)], r.State.FindUnit(Hero)!.Reactions.ToArray());
+        Assert.Equal(ReactionMode.Never, Reactions.Mode(KiterRules, r.State, Hero, PropertyRules.KitersStepId));
+
+        var loaded = Snapshot.Load(Snapshot.Save(r.State));
+        Assert.Equal(Snapshot.Save(r.State), Snapshot.Save(loaded));
+        Assert.Equal(r.State.FindUnit(Hero)!.Reactions.ToArray(), loaded.FindUnit(Hero)!.Reactions.ToArray());
+        Assert.Equal(StateDigest.Of(r.State), StateDigest.Of(loaded));
+    }
+
+    [Fact]
+    public void Property_pool_at_least_half_rounds_up()
+    {
+        static (GameState S, ItemInstance Item) Held(int level, int spent)
+        {
+            var lone = GameState.Create(Open, [WeaponFixtures.Hero(1, 1, 1, str: 1, level: level)], 7);
+            var s = ItemFixtures.Seed(KiterRules, lone, [(ChargeFixtures.KitersCrossbow, new WeaponSetSlot(Hero, WeaponSetId.A, Hand.Main), 1)]).State;
+            Assert.False(Weapons.IsStrained(KiterRules, s, Hero, KiterRules.FindItem(ChargeFixtures.KitersCrossbow)!));
+            if (spent > 0)
+            {
+                s = ChargeFixtures.Spend(s, Hero, 1, PropertyRules.KitersStepId, times: spent);
+            }
+
+            return (s, s.Items.Single(i => i.Id == 1));
+        }
+
+        bool Half(int level, int spent)
+        {
+            var (s, item) = Held(level, spent);
+            return Reactions.PropertyPoolAtLeastHalf(KiterRules, s, item, PropertyRules.KitersStepId);
+        }
+
+        // Level 9: max 2, so ceil(2 / 2) = 1.
+        Assert.Equal(2, ItemPools.Max(KiterRules, Held(9, 0).S, Held(9, 0).Item, PropertyRules.KitersStepId));
+        Assert.True(Half(9, 0));
+        Assert.True(Half(9, 1));
+        Assert.False(Half(9, 2));
+
+        // Level 1: max 1, so ceil(1 / 2) = 1.
+        Assert.Equal(1, ItemPools.Max(KiterRules, Held(1, 0).S, Held(1, 0).Item, PropertyRules.KitersStepId));
+        Assert.True(Half(1, 0));
+        Assert.False(Half(1, 1));
+
+        // An item that declares no such pool (Max is null) is never at half.
+        var (crossbow, held) = Held(9, 0);
+        Assert.False(Reactions.PropertyPoolAtLeastHalf(KiterRules, crossbow, held, PropertyRules.LungingId));
     }
 
     private static void AssertRefused(GameState s, Command c, CommandError e, RulesContext? rules = null)

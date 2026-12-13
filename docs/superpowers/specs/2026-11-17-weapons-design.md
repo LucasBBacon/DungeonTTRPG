@@ -982,7 +982,8 @@ attack of the same Attack action, a Nick attack included.
   its own movement on its own turn, verb and property steps included
   (Flourish, Driving, Lunging). Forced movement, a shift, standing up from
   Prone, and steps taken on another unit's turn (Kiter's Step) are
-  excluded.
+  excluded. **(M1-16e-4)** Lunging's granted steps count as moved and spend
+  no movement.
   - **Aim** applies to the first attack the unit declares on its own
     turn, if that count is 0 at declaration (Settled Aim: at most 1). Any
     earlier attack that turn, hit or miss, a class ability with
@@ -1850,8 +1851,8 @@ trained, and never takes Exploit (it is Strength-rolled, 6.3)
 | Quickdraw | economy (`fight` pool, minor) | Swapping to this set is free once per fight. **(M1-16e-3, owner answer 27)** automatic: the first in-combat swap into this set is free (no bonus action) and spends it; bonus-action denials still refuse; the hand swap never uses it. | never with a `type` property; also shields, since it acts on the set (armour design 14.5; change AR-50) | M1 |
 | Forestroke | charge (`fight` pool, minor) | Your first attack each fight has advantage. **(M1-16e-3, owner answer 26)** the first attack made with this item each fight, the opener, OA and Receive included; per item; never on a Cleave second attack or an improvised blow. | any | M1 |
 | Parrying | prevent, charge | Parry reaction 1 / 2 / 3 per rest | non-Parry families | M1 |
-| Lunging | charge, targeting | 1 / 2 / 2 per rest: move 2 squares as part of an attack; the target makes no opportunity attack | melee | M1 |
-| Kiter's Step | prevent, charge | 1 / 1 / 2 per rest: reaction when a hostile moves adjacent; step 1 without provoking | launchers | M1 |
+| Lunging | charge, targeting | 1 / 2 / 2 per rest: move 2 squares as part of an attack; the target makes no opportunity attack. **(M1-16e-4, owner answers 22, 31, 32)** a free command names the target and spends the charge; a turn-scoped 2-square grant, spent first by own steps; the target makes no OA on a granted step but still Receives; once a granted square is used, the holder's weapon attacks must target it; it ends at the holder's next own-turn weapon attack or at turn end. | melee | M1 |
+| Kiter's Step | prevent, charge | 1 / 1 / 2 per rest: reaction when a hostile moves adjacent; step 1 without provoking. **(M1-16e-4, owner answer 30)** default `always`. It triggers only on the hostile's own step that makes it adjacent: not on forced movement, a push, Driving or another reaction, and not when the mover is Hidden. It resolves after Receive and before the shrine. The square is the fixed-order pick until M1-25, and the step is not offered when no square is legal. The step provokes nothing, and no shrine decision follows it. | launchers | M1 |
 | Ricochet | charge, targeting | 1 / 1 / 2 per rest: after a hit, one roll against a different hostile within 2 squares of the target, dice only | launchers, thrown | M1 |
 | Seeking | targeting | No disadvantage for an adjacent hostile | launchers, thrown | M2 |
 | Repeater | economy | Ignores Loading once per turn | crossbows | M2 |

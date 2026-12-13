@@ -343,11 +343,17 @@ public class PropertyRecordTests
     public void Bands_need_all_three_with_the_same_keys(string from, string to, string field) =>
         Refused("prop.far_flight", from, to, field);
 
-    // pin: passes at HEAD (no pool on Lunging); its message is now "bands are given only with rangeUp or a pool."
-    // (The_pool_refusals_name_their_rule).
+    // pin: passes at HEAD (no pool on Long Haft); its message is now "bands are given only with rangeUp or a pool."
+    // (The_pool_refusals_name_their_rule). Retargeted from prop.lunging in M1-16e-4 Task 2: Lunging now declares its own
+    // rest pool and bands, so injecting bands into it no longer tests a bands-without-rangeUp-or-pool record. Positive
+    // control: the unedited prop.long_haft loads (Every_M1_property_loads).
     [Fact]
     public void Bands_without_rangeUp_are_refused() =>
-        Refused("prop.lunging", "\"eligible\": {\"melee\": true}", "\"eligible\": {\"melee\": true}, \"bands\": {\"b1\": {}, \"b2\": {}, \"b3\": {}}", "bands");
+        Refused(
+            "prop.long_haft",
+            "\"reachUp\": {\"cap\": 2, \"capMinReach2\": 3}",
+            "\"reachUp\": {\"cap\": 2, \"capMinReach2\": 3}, \"bands\": {\"b1\": {}, \"b2\": {}, \"b3\": {}}",
+            "bands");
 
     // pin: passes once the kind exists (strict JSON); positive control Every_M1_property_loads.
     [Theory]
@@ -377,7 +383,7 @@ public class PropertyRecordTests
     // --- The pools and grants (M1-16e-3 Task 3; owner answer 28; lead's calls 3, 4 and 18) ---
 
     [Fact]
-    public void The_four_charge_records_declare_their_pools()
+    public void The_charge_records_declare_their_pools()
     {
         var thunderous = Property("prop.thunderous");
         Assert.Equal(new PropertyPool(RefillTag.Rest, null), thunderous.Pool);
@@ -398,7 +404,23 @@ public class PropertyRecordTests
             Assert.Null(Property(id).Bands);
         }
 
-        string[] holders = ["prop.forestroke", "prop.keep_back", "prop.quickdraw", "prop.thunderous"];
+        // M1-16e-4 Task 2 (lead's calls 2 and 3): Kiter's Step and Lunging declare rest pools by band, and grant nothing.
+        var kiter = Property("prop.kiters_step");
+        Assert.Equal(new PropertyPool(RefillTag.Rest, null), kiter.Pool);
+        Assert.Equal(new int?[] { 1, 1, 2 }, new[] { 0, 1, 2 }.Select(b => kiter.Bands!.At(b).Uses).ToArray());
+        Assert.Null(kiter.Grants);
+
+        var lunging = Property("prop.lunging");
+        Assert.Equal(new PropertyPool(RefillTag.Rest, null), lunging.Pool);
+        Assert.Equal(new int?[] { 1, 2, 2 }, new[] { 0, 1, 2 }.Select(b => lunging.Bands!.At(b).Uses).ToArray());
+        Assert.Null(lunging.Grants);
+
+        Assert.Equal("prop.kiters_step", PropertyRules.KitersStepId);
+        Assert.Equal("prop.lunging", PropertyRules.LungingId);
+        Assert.Equal(2, PropertyRules.LungingSquares);
+
+        string[] holders =
+            ["prop.forestroke", "prop.keep_back", "prop.kiters_step", "prop.lunging", "prop.quickdraw", "prop.thunderous"];
         Assert.All(
             ItemFixtures.Repository().All<PropertyDefinition>().Where(p => !holders.Contains(p.Id, StringComparer.Ordinal)),
             p => Assert.Equal((null, null), (p.Pool, p.Grants)));
@@ -456,9 +478,14 @@ public class PropertyRecordTests
     {
         Assert.Contains("`fight` or `rest`", Throws("prop.keep_back", "\"refill\": \"rest\"", "\"refill\": \"camp\"").Message, StringComparison.Ordinal);
         Assert.Contains("AB 6.2", Throws("prop.thunderous", "\"refill\": \"rest\"", "\"refill\": \"fight\"").Message, StringComparison.Ordinal);
+        // Retargeted from prop.lunging in M1-16e-4 Task 2: Lunging now declares its own rest pool and bands. pin: passes at
+        // HEAD, as Bands_without_rangeUp_are_refused; positive control Every_M1_property_loads.
         Assert.Contains(
             "bands are given only with rangeUp or a pool.",
-            Throws("prop.lunging", "\"eligible\": {\"melee\": true}", "\"eligible\": {\"melee\": true}, \"bands\": {\"b1\": {}, \"b2\": {}, \"b3\": {}}").Message,
+            Throws(
+                "prop.long_haft",
+                "\"reachUp\": {\"cap\": 2, \"capMinReach2\": 3}",
+                "\"reachUp\": {\"cap\": 2, \"capMinReach2\": 3}, \"bands\": {\"b1\": {}, \"b2\": {}, \"b3\": {}}").Message,
             StringComparison.Ordinal);
     }
 
@@ -494,6 +521,53 @@ public class PropertyRecordTests
         Assert.Contains("does nothing; a granted charge acts.", ex.Message, StringComparison.Ordinal);
     }
 
+    // --- The reaction descriptor (M1-16e-4 Task 3; lead's call 12; owner answer 30) ---
+
+    [Fact]
+    public void Kiters_step_declares_an_always_reaction()
+    {
+        Assert.Equal(new PropertyReaction(ReactionMode.Always), Property(PropertyRules.KitersStepId).Reaction);
+        Assert.All(
+            Ids.Where(id => !string.Equals(id, PropertyRules.KitersStepId, StringComparison.Ordinal)),
+            id => Assert.Null(Property(id).Reaction));
+    }
+
+    [Theory]
+    [InlineData("prop.kiters_step", "\"effectKinds\": [\"reaction\", \"selfMove\"]", "\"effectKinds\": [\"selfMove\"]", "reaction")]
+    [InlineData("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"ifItChangesOutcome\"", "reaction.policy")]
+    [InlineData("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"sometimes\"", "reaction.policy")]
+    [InlineData("prop.kiters_step", "{\"policy\": \"always\"}", "{}", "reaction.policy")]
+    [InlineData("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"askMe\"", "reaction.policy")]
+    [InlineData("prop.parrying", "\"effectKinds\": [\"reaction\"]", "\"effectKinds\": [\"reaction\"], \"reaction\": {\"policy\": \"whilePoolAtLeastHalf\"}", "reaction.policy")]
+    public void A_reaction_descriptor_refusal_is_refused(string id, string from, string to, string field) =>
+        Refused(id, from, to, field);
+
+    [Fact]
+    public void The_reaction_refusals_name_their_rule()
+    {
+        Assert.Contains(
+            "a reaction policy needs the reaction effect kind.",
+            Throws("prop.kiters_step", "\"effectKinds\": [\"reaction\", \"selfMove\"]", "\"effectKinds\": [\"selfMove\"]").Message,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "a property reaction has no roll.",
+            Throws("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"ifItChangesOutcome\"").Message,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "a property's data policy is automatic; askMe is a party unit's own setting.",
+            Throws("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"askMe\"").Message,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "a property with no pool, so whilePoolAtLeastHalf could never fire.",
+            Throws("prop.parrying", "\"effectKinds\": [\"reaction\"]", "\"effectKinds\": [\"reaction\"], \"reaction\": {\"policy\": \"whilePoolAtLeastHalf\"}").Message,
+            StringComparison.Ordinal);
+
+        // Control: with its pool, Kiter's Step takes whilePoolAtLeastHalf, and Parrying loads with the kind and no descriptor.
+        var edited = Edited("prop.kiters_step", "\"policy\": \"always\"", "\"policy\": \"whilePoolAtLeastHalf\"");
+        Assert.Equal(new PropertyReaction(ReactionMode.WhilePoolAtLeastHalf), edited.Find<PropertyDefinition>(PropertyRules.KitersStepId)!.Reaction);
+        Assert.Null(Property("prop.parrying").Reaction);
+    }
+
     [Fact]
     public void ChargeFixtures_load()
     {
@@ -504,6 +578,8 @@ public class PropertyRecordTests
             ChargeFixtures.ThunderousWarhammer, ChargeFixtures.KeepBackPike, ChargeFixtures.KeepBackShortGripPike,
             ChargeFixtures.ForestrokeDagger, ChargeFixtures.ForestrokePike, ChargeFixtures.QuickdrawDagger,
             ChargeFixtures.ConvertedDagger, ChargeFixtures.MarkDagger, ChargeFixtures.MarkHandaxe,
+            ChargeFixtures.KitersCrossbow, ChargeFixtures.LungingDagger, ChargeFixtures.LungingRapier,
+            ChargeFixtures.LungingHandaxe,
         ];
         Assert.All(items, id => Assert.NotNull(rules.FindItem(id)));
 
@@ -518,6 +594,14 @@ public class PropertyRecordTests
         foreach (var id in new[] { ChargeFixtures.MarkDagger, ChargeFixtures.MarkHandaxe })
         {
             Assert.Equal([ChargeFixtures.MarkProperty], Properties.Of(rules, rules.FindItem(id)!).Select(p => p.Id).ToArray());
+        }
+
+        Assert.Equal(
+            [PropertyRules.KitersStepId],
+            Properties.Of(rules, rules.FindItem(ChargeFixtures.KitersCrossbow)!).Select(p => p.Id).ToArray());
+        foreach (var id in new[] { ChargeFixtures.LungingDagger, ChargeFixtures.LungingRapier, ChargeFixtures.LungingHandaxe })
+        {
+            Assert.Equal([PropertyRules.LungingId], Properties.Of(rules, rules.FindItem(id)!).Select(p => p.Id).ToArray());
         }
     }
 
@@ -558,6 +642,7 @@ public class PropertyRecordTests
             d with { Pool = new PropertyPool(RefillTag.Fight, 1) },
             d with { Pool = new PropertyPool(RefillTag.Rest, null) },
             d with { Grants = new PropertyGrant("ability.item.keep_back", false) },
+            d with { Reaction = new PropertyReaction(ReactionMode.Always) },
         ];
 
         byte[] bytes = CanonicalWriter.Serialize(d);
@@ -592,6 +677,12 @@ public class PropertyRecordTests
                 charged with { Grants = null },
             },
             c => Assert.NotEqual(chargedBytes, CanonicalWriter.Serialize(c)));
+
+        // M1-16e-4: the reaction descriptor (field 20) is written, its policy too.
+        var kiter = Property(PropertyRules.KitersStepId);
+        byte[] kiterBytes = CanonicalWriter.Serialize(kiter);
+        Assert.NotEqual(kiterBytes, CanonicalWriter.Serialize(kiter with { Reaction = new PropertyReaction(ReactionMode.Never) }));
+        Assert.NotEqual(kiterBytes, CanonicalWriter.Serialize(kiter with { Reaction = null }));
 
         // The file is not a rules field.
         Assert.Equal(bytes, CanonicalWriter.Serialize(d with { File = "elsewhere.json" }));

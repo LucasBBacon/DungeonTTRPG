@@ -308,8 +308,8 @@ public class CombatStartTests
     {
         var s = Saved();
         var json = Snapshot.Save(s);
-        Assert.StartsWith("{\"version\":19,", json);
-        Assert.Contains("\"turnVacated\":false,\"beforeRound1\":true,\"turnStartAdjacent\":[],\"lungeUsed\":[]}", json);
+        Assert.StartsWith("{\"version\":20,", json);
+        Assert.Contains("\"turnVacated\":false,\"beforeRound1\":true,\"turnStartAdjacent\":[],\"lungeUsed\":[],\"lunging\":null}", json);
         Assert.Contains(
             "\"opener\":{\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,"
             + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0},\"turnPools\":[{\"pool\":\"pool.turn\",\"spent\":1}]}",
@@ -329,7 +329,7 @@ public class CombatStartTests
     [Fact]
     public void A_v7_save_is_refused()
     {
-        var v7 = Snapshot.Save(ShrineState()).Replace("\"version\":19", "\"version\":7");
+        var v7 = Snapshot.Save(ShrineState()).Replace("\"version\":20", "\"version\":7");
         Assert.Equal(7, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v7)).Found);
     }
 

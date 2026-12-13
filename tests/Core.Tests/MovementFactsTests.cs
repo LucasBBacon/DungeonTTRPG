@@ -276,6 +276,32 @@ public class MovementFactsTests
         Assert.Empty(s.Combat!.LungeUsed);
     }
 
+    // M1-16e-4 Task 8 (lead's call 24; W 7.6 :983): Lunging's granted steps count as moved, so two of them qualify Lunge.
+    // The hero holds the Lunging rapier (strength class none) in its active main hand; the foe is 3 squares off at the
+    // turn start. Take naming the foe, two granted steps east to (2,1), next to it, then attack it.
+    [Fact]
+    public void Two_granted_squares_qualify_Lunge()
+    {
+        var rules = ChargeFixtures.Rules();
+        var s = Scene(rules, 7, weapon: ChargeFixtures.LungingRapier, foe: ToughFoe(2, 3, 1));
+        Assert.False(Weapons.IsStrained(rules, s, H, rules.FindItem(ChargeFixtures.LungingRapier)!));
+        Assert.True(Training.IsTrained(rules, s, H, rules.FindFamily("family.rapier")!));
+        Assert.DoesNotContain(F, s.Combat!.TurnStartAdjacent);
+
+        s = Ok(rules, s, new LungingCommand(H, F)).State;
+        s = Ok(rules, s, new MoveCommand(H, Direction.E)).State;
+        s = Ok(rules, s, new MoveCommand(H, Direction.E)).State;
+        Assert.Equal((2, 0), (Budget(s, H).SquaresMoved, Budget(s, H).MovementUsed));
+
+        var r = Ok(rules, s, Command(H, F));
+
+        var lunge = Assert.Single(r.Events.OfType<VerbFired>(), v => v.Verb == VerbIds.Lunge);
+        Assert.Equal((H, VerbResult.Applied), (lunge.Source, lunge.Result));
+        Assert.Equal([F], lunge.Targets.ToArray());
+        Assert.Contains(F, r.State.Combat!.LungeUsed);
+        Assert.Equal((2, 0, 1), (Budget(r.State, H).SquaresMoved, Budget(r.State, H).MovementUsed, Budget(r.State, H).AttacksDeclared));
+    }
+
     [Theory]
     [InlineData("hit")]
     [InlineData("miss")]

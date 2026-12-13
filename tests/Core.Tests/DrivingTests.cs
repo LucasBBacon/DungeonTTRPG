@@ -37,6 +37,9 @@ public class DrivingTests
 
     private static readonly RulesContext R = SignatureFixtures.RulesWith([AbilityFixtures.Opportunity()]);
 
+    // M1-16e-4 Task 5: R holds no Kiter item; these rules hold the charge fixtures (the crossbow) and the Driving warhammer.
+    private static readonly RulesContext KR = ChargeFixtures.RulesWith([AbilityFixtures.Opportunity()]);
+
     private static readonly GridMap Open = GridMap.Parse(
         ".......",
         ".......",
@@ -285,6 +288,59 @@ public class DrivingTests
                 Assert.Contains(walk.Events, e => e is DecisionRequested);
                 break;
         }
+    }
+
+    [Fact]
+    public void Driving_never_triggers_Kiters_Step()
+    {
+        // M1-16e-4 Task 5 (Critic S2; lead's call 6): Driving's step is not the mover's own MoveCommand step
+        // (Resolution.Driven never reaches ApplyMove), so it never triggers Kiter's Step. D (1), an enemy hero block
+        // (Strength 2) with the Driving warhammer at (2,2) on its turn, pushes the party target T (2) from (3,2) to
+        // (4,2) and drives into (3,2). The party archer K (3, level 1, KitersCrossbow) at (4,3) is next to (3,2) and at
+        // distance 2 from (2,2); its Kiter square is (5,4), on the D-K line.
+        var d = new UnitId(1);
+        var t = new UnitId(2);
+        var k = new UnitId(3);
+
+        GameState Make(ulong seed, bool target)
+        {
+            Unit[] units = target
+                ? [Enemy(1, Start.X, Start.Y, str: 2), Hero(2, FAt.X, FAt.Y), Hero(3, 4, 3)]
+                : [Enemy(1, Start.X, Start.Y, str: 2), Hero(3, 4, 3)];
+            var s = GameState.Create(Open, units, seed);
+            s = Arm(KR, Arm(KR, s, d, Driving), k, ChargeFixtures.KitersCrossbow);
+            return target ? InFight(Give(s, t, AbilityFixtures.Exposed), d, t, k) : InFight(s, d, k);
+        }
+
+        StepResult Drive(GameState s) => Use(KR, s, d, t);
+
+        // A plain hit that pushes T (T survives it).
+        var s = Make(SeedWhere(x => Make(x, true), Drive, x => PlainHit(x) && x.Events.Any(e => e is ForcedMoved { Moved: var m } && m == t)), true);
+        var r = Drive(s);
+        Assert.False(Weapons.IsStrained(KR, s, d, KR.FindItem(Driving)!));
+        Assert.False(Weapons.IsStrained(KR, s, k, KR.FindItem(ChargeFixtures.KitersCrossbow)!));
+        var bow = Inventory.At(s, new WeaponSetSlot(k, WeaponSetId.A, Hand.Main))!;
+
+        Assert.Contains(new UnitMoved(d, Start, FAt), r.Events);
+        Assert.Contains(r.Events, e => e is ForcedMoved { Moved: var m, To: var to } && m == t && to == new GridPos(4, 2));
+        Assert.DoesNotContain(new ReactionTaken(k, PropertyRules.KitersStepId), r.Events);
+        Assert.Equal(new GridPos(4, 3), At(r.State, k));
+        Assert.False(Budget(r.State, k).ReactionUsed);
+        Assert.Equal(1, ItemPools.Current(KR, r.State, bow, PropertyRules.KitersStepId));
+
+        // Control: without T, D's own MoveCommand E into (3,2) fires K's three events.
+        var walk = Engine.Apply(Make(1, false), new MoveCommand(d, Direction.E), KR);
+        Assert.True(walk.Ok, walk.Error.ToString());
+        int moved = walk.Events.IndexOf(new UnitMoved(d, Start, FAt));
+        Assert.True(moved >= 0);
+        Assert.Equal(
+            new GameEvent[]
+            {
+                new ReactionTaken(k, PropertyRules.KitersStepId),
+                new ItemChargeSpent(k, bow.Id, PropertyRules.KitersStepId),
+                new UnitMoved(k, new GridPos(4, 3), new GridPos(5, 4)),
+            },
+            walk.Events.Skip(moved + 1).ToArray());
     }
 
     // --- Guards (lead's call 18) ---

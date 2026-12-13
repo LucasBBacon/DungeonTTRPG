@@ -168,9 +168,9 @@ public class TurnIdTests
     public void A_version_15_save_is_refused()
     {
         var json = Snapshot.Save(Open());
-        Assert.StartsWith("{\"version\":19,", json);
+        Assert.StartsWith("{\"version\":20,", json);
 
-        var v15 = json.Replace("{\"version\":19,", "{\"version\":15,");
+        var v15 = json.Replace("{\"version\":20,", "{\"version\":15,");
 
         Assert.Equal(15, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v15)).Found);
     }
@@ -179,9 +179,9 @@ public class TurnIdTests
     public void A_version_16_save_is_refused()
     {
         var json = Snapshot.Save(Open());
-        Assert.StartsWith("{\"version\":19,", json);
+        Assert.StartsWith("{\"version\":20,", json);
 
-        var v16 = json.Replace("{\"version\":19,", "{\"version\":16,");
+        var v16 = json.Replace("{\"version\":20,", "{\"version\":16,");
 
         Assert.Equal(16, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v16)).Found);
     }
@@ -190,9 +190,9 @@ public class TurnIdTests
     public void A_version_17_save_is_refused()
     {
         var json = Snapshot.Save(Open());
-        Assert.StartsWith("{\"version\":19,", json);
+        Assert.StartsWith("{\"version\":20,", json);
 
-        var v17 = json.Replace("{\"version\":19,", "{\"version\":17,");
+        var v17 = json.Replace("{\"version\":20,", "{\"version\":17,");
 
         Assert.Equal(17, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v17)).Found);
     }
@@ -201,10 +201,21 @@ public class TurnIdTests
     public void A_version_18_save_is_refused()
     {
         var json = Snapshot.Save(Open());
-        Assert.StartsWith("{\"version\":19,", json);
+        Assert.StartsWith("{\"version\":20,", json);
 
-        var v18 = json.Replace("{\"version\":19,", "{\"version\":18,");
+        var v18 = json.Replace("{\"version\":20,", "{\"version\":18,");
 
         Assert.Equal(18, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v18)).Found);
+    }
+
+    [Fact]
+    public void A_version_19_save_is_refused()
+    {
+        var json = Snapshot.Save(Open());
+        Assert.StartsWith("{\"version\":20,", json);
+
+        var v19 = json.Replace("{\"version\":20,", "{\"version\":19,");
+
+        Assert.Equal(19, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v19)).Found);
     }
 }

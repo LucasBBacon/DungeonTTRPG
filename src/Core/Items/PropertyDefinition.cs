@@ -166,6 +166,24 @@ public sealed record PropertyGrant(string Ability, bool ReactionOnly) : ICanonic
     }
 }
 
+/// <summary>
+/// A property reaction's automatic policy (M1-16e-4 lead's call 12; owner answer 30; AB 7.3: "each reaction's data names
+/// its automatic policy"): the default a unit follows until it sets its own in <c>Unit.Reactions</c>, keyed by the
+/// property id. Content gives <see cref="ReactionMode.Always"/>, <see cref="ReactionMode.Never"/> or, with a pool,
+/// <see cref="ReactionMode.WhilePoolAtLeastHalf"/>; never <see cref="ReactionMode.AskMe"/> (a party unit's own setting)
+/// nor <see cref="ReactionMode.IfItChangesOutcome"/> (a property reaction has no roll).
+/// </summary>
+public sealed record PropertyReaction(ReactionMode Policy) : ICanonical
+{
+    /// <inheritdoc />
+    public void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(1);
+        w.Enum(0, Policy);
+        w.EndRecord();
+    }
+}
+
 /// <summary>A property's band-scaled numbers, b1 / b2 / b3 (W 18.1: levels 0-4 / 5-8 / 9-12).</summary>
 public sealed record PropertyBands(PropertyBand B1, PropertyBand B2, PropertyBand B3) : ICanonical
 {
@@ -195,7 +213,8 @@ public sealed record PropertyBands(PropertyBand B1, PropertyBand B2, PropertyBan
 /// behaviour, with band-scaled numbers under <see cref="Bands"/>. Its display name and text are the strings
 /// <c>&lt;id&gt;.name</c> and <c>&lt;id&gt;.text</c>. Behaviour arrives with each property's step; the records are data
 /// in Task 2. A charge property declares its <see cref="Pool"/> and the ability it <see cref="Grants"/> (M1-16e-3 owner
-/// answer 28); the spent counts live on each item instance.
+/// answer 28); the spent counts live on each item instance. A property reaction names its automatic policy in
+/// <see cref="Reaction"/> (M1-16e-4 lead's call 12); a property without one is not a reaction, whatever its kinds.
 /// </summary>
 public sealed record PropertyDefinition(
     string File,
@@ -218,12 +237,13 @@ public sealed record PropertyDefinition(
     int? SkewerAllySkips = null,
     int? ParryPush = null,
     PropertyPool? Pool = null,
-    PropertyGrant? Grants = null) : ContentRecord(File, Id)
+    PropertyGrant? Grants = null,
+    PropertyReaction? Reaction = null) : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(20);
+        w.BeginRecord(21);
         w.String(0, Id);
         w.Enum(1, Table);
         w.OptionalString(2, Verb);
@@ -244,6 +264,7 @@ public sealed record PropertyDefinition(
         w.OptionalInt32(17, ParryPush);
         w.OptionalRecord(18, Pool);
         w.OptionalRecord(19, Grants);
+        w.OptionalRecord(20, Reaction);
         w.EndRecord();
     }
 }
@@ -253,7 +274,7 @@ public sealed record PropertyDefinition(
 /// per record, ids starting <c>prop.</c>: <c>{id, table, verb?, value, wave, test, effectKinds, eligible? {familyTags?,
 /// melee?, notVerb?}, reachUp? {cap, capMinReach2}, rangeUp? {cap}, typeChange? {mode, damageTypes}, aimMaxMoved?,
 /// lungeMinMoved?, bands? {b1, b2, b3}, pushSquares?, toppleMissBy?, skewerAllySkips?, parryPush?, pool? {refill, uses?},
-/// grants? {ability, reactionOnly?}}</c>, each band <c>{range?, thrown?, uses?}</c>. Refused at
+/// grants? {ability, reactionOnly?}, reaction? {policy}}</c>, each band <c>{range?, thrown?, uses?}</c>. Refused at
 /// <c>$.properties[i].&lt;key&gt;</c>, in this order: an id without the <c>prop.</c> prefix; <c>table</c> missing, or
 /// <c>verb</c> present other than exactly for <c>table: verb</c>; <c>value</c> missing or other than 1 (minor, verb) or
 /// 2 (major); <c>wave</c> missing or unknown; <c>test</c> missing, empty or repeated; <c>effectKinds</c> missing, unknown
@@ -268,7 +289,10 @@ public sealed record PropertyDefinition(
 /// <c>pool.uses</c> below 1 (M1-16e-3 lead's call 4); <c>bands</c> present with neither <c>rangeUp</c> nor <c>pool</c>,
 /// absent with <c>rangeUp</c>, missing a band, <c>range</c> or <c>thrown</c> without <c>rangeUp</c>, <c>uses</c> without a
 /// <c>pool</c>, a band key below 1, or bands with different keys; a pool giving its <c>uses</c> both flat and in bands, or
-/// neither; <c>grants</c> without a <c>pool</c>; <c>grants.reactionOnly</c> other than on <c>table: verb</c>; unknown
+/// neither; <c>grants</c> without a <c>pool</c>; <c>grants.reactionOnly</c> other than on <c>table: verb</c>;
+/// <c>reaction</c> without the <c>reaction</c> effect kind, and <c>reaction.policy</c> missing, unknown,
+/// <c>ifItChangesOutcome</c> (no roll), <c>askMe</c> (a party unit's own setting) or <c>whilePoolAtLeastHalf</c> without a
+/// <c>pool</c> (M1-16e-4 lead's call 12; the kind without the descriptor loads, as Parrying's does); unknown
 /// keys (strict JSON, so a to-hit, damage or AC bonus, <c>obvious</c> and <c>tags</c> are refused). <see cref="Resolve"/>
 /// refuses a <c>verb</c> or <c>eligible.notVerb</c> naming no verb record, a record without its <c>&lt;id&gt;.name</c>
 /// (field <c>name</c>) or <c>&lt;id&gt;.text</c> (field <c>line</c>) string in <c>strings/en.json</c>, and a
@@ -422,6 +446,7 @@ public sealed class PropertiesKind : ContentKind
         var bands = ReadBands(file, Member(at, "bands"), p.Bands, rangeUp is not null, pool is not null);
         CheckUses(file, Member(at, "pool"), pool, bands);
         var grants = p.Grants is null ? null : ReadGrant(file, at, p.Grants, pool is not null, table);
+        var reaction = p.Reaction is null ? null : ReadReaction(file, at, p.Reaction, effectKinds, pool is not null);
 
         return new PropertyDefinition(
             file.Name,
@@ -444,7 +469,8 @@ public sealed class PropertiesKind : ContentKind
             skewerAllySkips,
             parryPush,
             pool,
-            grants);
+            grants,
+            reaction);
     }
 
     // A descriptor without its kind fails at the descriptor; a kind without its descriptor at effectKinds.
@@ -632,6 +658,30 @@ public sealed class PropertiesKind : ContentKind
         return new PropertyGrant(ability, grant.ReactionOnly ?? false);
     }
 
+    // M1-16e-4 lead's call 12: a reaction policy needs the reaction kind (the kind alone loads: Parrying's), and names an
+    // automatic policy a property reaction can follow, as the verb loader refuses data policies a holder cannot follow.
+    private static PropertyReaction ReadReaction(
+        ContentFile file, string at, ReactionDto reaction, ImmutableArray<EffectKind> kinds, bool withPool)
+    {
+        string field = Member(at, "reaction");
+        if (!kinds.Contains(EffectKind.Reaction))
+        {
+            throw new ContentLoadException(file.Name, field, "a reaction policy needs the reaction effect kind.");
+        }
+
+        string policyField = Member(field, "policy");
+        var policy = ParseLowerEnum<ReactionMode>(file, policyField, reaction.Policy);
+        string? refusal = policy switch
+        {
+            ReactionMode.IfItChangesOutcome => "a property reaction has no roll.",
+            ReactionMode.AskMe => "a property's data policy is automatic; askMe is a party unit's own setting.",
+            ReactionMode.WhilePoolAtLeastHalf when !withPool => "a property with no pool, so whilePoolAtLeastHalf could never fire.",
+            _ => null,
+        };
+
+        return refusal is null ? new PropertyReaction(policy) : throw new ContentLoadException(file.Name, policyField, refusal);
+    }
+
     // With rangeUp or a pool (a rangeUp property must give them): all three bands, range and thrown only with rangeUp,
     // uses only with a pool, each key at least 1, every band with b1's keys.
     private static PropertyBands? ReadBands(ContentFile file, string field, BandsDto? b, bool withRangeUp, bool withPool)
@@ -724,6 +774,12 @@ public sealed class PropertiesKind : ContentKind
         [JsonPropertyName("parryPush")] public int? ParryPush { get; set; }
         [JsonPropertyName("pool")] public PoolDto? Pool { get; set; }
         [JsonPropertyName("grants")] public GrantDto? Grants { get; set; }
+        [JsonPropertyName("reaction")] public ReactionDto? Reaction { get; set; }
+    }
+
+    private sealed class ReactionDto
+    {
+        [JsonPropertyName("policy")] public string? Policy { get; set; }
     }
 
     private sealed class PoolDto

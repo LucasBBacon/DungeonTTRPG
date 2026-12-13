@@ -30,8 +30,10 @@ public static class Reactions
     /// load one, <c>content.ABL145.ReactionHasPolicy</c>). <paramref name="abilityId"/> may also name a reaction verb
     /// (M1-16d-1 lead's calls 2 and 15: Parry's override is keyed by <c>"verb.parry"</c>), whose default is the verb's
     /// data policy; it is read whether or not the unit holds that verb's weapon now (AB 7.3: a setting lasts for the run).
-    /// Throws <see cref="ArgumentException"/> for an unknown unit, an unknown ability, or an ability that is not a
-    /// reaction.
+    /// It may also name a property (M1-16e-4 lead's call 12: Kiter's Step's override is keyed by
+    /// <c>"prop.kiters_step"</c>), whose default is its <see cref="PropertyDefinition.Reaction"/> policy, read the same way.
+    /// Throws <see cref="ArgumentException"/> for an unknown unit, an unknown ability, or an ability or property that is
+    /// not a reaction (a property with no reaction descriptor is not one, whatever its effect kinds).
     /// </summary>
     public static ReactionMode Mode(RulesContext rules, GameState s, UnitId unit, string abilityId)
     {
@@ -42,6 +44,13 @@ public static class Reactions
         if (rules.FindVerb(abilityId) is { IsReaction: true } verb)
         {
             return ModeOf(holder, abilityId, verb.Policy!.Kind);
+        }
+
+        if (rules.FindProperty(abilityId) is { } property)
+        {
+            var reaction = property.Reaction
+                ?? throw new ArgumentException($"Property \"{abilityId}\" is not a reaction.", nameof(abilityId));
+            return ModeOf(holder, abilityId, reaction.Policy);
         }
 
         var spec = rules.Ability(abilityId).Reaction
@@ -376,6 +385,21 @@ public static class Reactions
         return Pools.Current(rules, s, holder.Id, pool.PoolId) >= IntMath.FloorDiv(checked(max + 1), 2);
     }
 
+    /// <summary>
+    /// The <see cref="ReactionMode.WhilePoolAtLeastHalf"/> test for a property reaction (M1-16e-4 lead's call 12; Critic
+    /// B2): <paramref name="payer"/>'s current <paramref name="propertyId"/> is at least <c>ceil(max / 2)</c>, the
+    /// rounding <see cref="PoolAtLeastHalf"/> uses. False when the item declares no such pool (its maximum is null).
+    /// </summary>
+    internal static bool PropertyPoolAtLeastHalf(RulesContext rules, GameState s, ItemInstance payer, string propertyId)
+    {
+        if (ItemPools.Max(rules, s, payer, propertyId) is not { } max)
+        {
+            return false;
+        }
+
+        return ItemPools.Current(rules, s, payer, propertyId) >= IntMath.FloorDiv(checked(max + 1), 2);
+    }
+
     // The ifItChangesOutcome test, shared by ability wards (Fires) and guard verbs (GuardFires): the bonus, judged on the
     // roll already drawn, turns a hit into a miss (an attack roll) or a failed save into a success.
     private static bool ChangesOutcome(ContestSetup setup, D20Roll roll, ReactionTrigger trigger, int bonus)
@@ -454,7 +478,12 @@ public static class Reactions
     /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/> (no verb spends a pool), and
     /// <see cref="CommandError.PolicyNeedsRoll"/> for <see cref="ReactionMode.IfItChangesOutcome"/> on an
     /// <see cref="VerbTrigger.EnemyEntersZone"/> verb. A reaction verb is accepted whether or not the unit holds its
-    /// weapon now (AB 7.3: a setting lasts for the run).
+    /// weapon now (AB 7.3: a setting lasts for the run). A property id (M1-16e-4 lead's call 12) is checked after the
+    /// verb branch: <see cref="CommandError.NotAReaction"/> unless the property has a reaction descriptor and is of a
+    /// built wave, then <see cref="CommandError.AskMeIsPartyOnly"/>, <see cref="CommandError.PolicyNeedsPool"/> for
+    /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/> on a record with no pool, and
+    /// <see cref="CommandError.PolicyNeedsRoll"/> for <see cref="ReactionMode.IfItChangesOutcome"/> (a property reaction
+    /// has no roll). Like a verb's, it is accepted whether or not the unit holds the item now.
     /// </summary>
     internal static CommandError CheckSetting(RulesContext rules, GameState s, UnitId unit, string abilityId, ReactionMode mode)
     {
@@ -466,6 +495,11 @@ public static class Reactions
         if (abilityId is not null && rules.FindVerb(abilityId) is { } verb)
         {
             return CheckVerbSetting(holder, verb, mode);
+        }
+
+        if (abilityId is not null && rules.FindProperty(abilityId) is { } property)
+        {
+            return CheckPropertySetting(holder, property, mode);
         }
 
         if (abilityId is null || holder.Abilities.IndexOf(abilityId, StringComparer.Ordinal) < 0 || rules.FindAbility(abilityId) is not { } ability)
@@ -491,6 +525,27 @@ public static class Reactions
         return mode == ReactionMode.IfItChangesOutcome && ability.Reaction.Trigger == ReactionTrigger.LeaveZone
             ? CommandError.PolicyNeedsRoll
             : CommandError.None;
+    }
+
+    // CheckSetting's property branch, in the order of M1-16e-4 lead's call 12.
+    private static CommandError CheckPropertySetting(Unit holder, PropertyDefinition property, ReactionMode mode)
+    {
+        if (property.Reaction is null || Waves.IsInert(property.Wave))
+        {
+            return CommandError.NotAReaction;
+        }
+
+        if (mode == ReactionMode.AskMe && holder.Faction != Faction.Party)
+        {
+            return CommandError.AskMeIsPartyOnly;
+        }
+
+        if (mode == ReactionMode.WhilePoolAtLeastHalf && property.Pool is null)
+        {
+            return CommandError.PolicyNeedsPool;
+        }
+
+        return mode == ReactionMode.IfItChangesOutcome ? CommandError.PolicyNeedsRoll : CommandError.None;
     }
 
     // CheckSetting's verb branch, in the order of lead's call 15.
