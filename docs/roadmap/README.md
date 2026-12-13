@@ -2217,8 +2217,10 @@ close inside M1-16: each waits on a later step's content.
 Open (to be asked separately; not 16e-4's):
 - **The two open 16c-2 questions.** Does a Cleave second attack keep a Hidden attacker's advantage? Do spell attacks
   spend Aim, use up Lunge, or end a Lunging grant? (Call 21 ends the grant only on a weapon attack, per answer 31.)
-- **M1-16's open boxes.** Boxes 1 and 3 wait on M1-22 (test 31's minion half) and M1-17 (Pry's preview row). May
-  M1-17 start with these two shares carried, or should the boxes be re-scoped?
+
+Answered after the PR (2026-12-13): **M1-16's open boxes.** The owner carries both forward: box 1's share (W 21.2
+test 31's shared-minion-slot half) to M1-22 and box 3's share (Pry's preview row) to M1-17. M1-17 starts next; the two
+boxes tick when those steps land.
 
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-18, M1-20, M1-22, M1-23,
 M1-25, M1-30, M1-33, M1-35; M2).
@@ -2262,7 +2264,6 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-16's open Done-when boxes 1 and 3, once M1-16e-4 is merged (M1-16e is complete). Box 1
-waits on W 21.2 test 31's shared-minion-slot half (carried to M1-22) and box 3 on Pry's preview row (carried to M1-17);
-see the M1-16e-4 notes. M1-17 (armour, AC and shields) depends on M1-16, so it starts once the owner accepts those two
-carried shares.
+**Next step to start:** M1-17 (armour, AC and shields), once M1-16e-4 is merged (M1-16e is complete). The owner
+carried M1-16's two open Done-when shares forward (see the M1-16e-4 notes): box 1's test 31 minion half to M1-22 and
+box 3's Pry preview row to M1-17.
