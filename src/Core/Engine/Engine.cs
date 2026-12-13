@@ -1183,6 +1183,8 @@ public static class Engine
     /// combat step's four stages. It has no reaction stages: no leave walk (<see cref="Provoke"/>, opportunity attacks)
     /// and no enter walk (<see cref="ReceiveWalk"/>, Receive). The step must pass
     /// <see cref="CheckMove"/> on <paramref name="s"/>; otherwise this throws <see cref="InvalidOperationException"/>.
+    /// <see cref="Moved"/> spends a Lunging grant on a granted step (M1-16e-4 lead's call 24); no monster turn carries
+    /// one, as the Lunging command refuses any user but a party unit.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) Step(RulesContext rules, GameState s, MoveCommand move)
     {
@@ -1200,8 +1202,10 @@ public static class Engine
     /// with no <see cref="UnitMoved"/> and no movement spent (W 8 :1034; M1-16d-1 lead's call 8), so the throw guards only
     /// the planner's direct call (<see cref="Step"/>). The step spends its cost (<see cref="Turns.StepCost"/>: 2 for a
     /// crawl or a drag, otherwise 1; M1-13b plan call 3) and counts one own square moved (<see cref="Turns.CountOwnStep"/>;
-    /// M1-16c-2), and does not tick (ticks are out-of-combat time, CO 5.5); a drag's held unit then follows
-    /// (<see cref="ForcedMovement.Follow"/>; M1-13b plan call 5), before the one separation check.
+    /// M1-16c-2); a granted step (<see cref="Lunging.GrantedStep"/>, judged before the step; M1-16e-4 lead's call 17)
+    /// raises the grant's <see cref="LungingGrant.Used"/> instead of <see cref="TurnBudget.MovementUsed"/>, and still
+    /// counts one own square (W 7.6 :983). It does not tick (ticks are out-of-combat time, CO 5.5); a drag's held unit
+    /// then follows (<see cref="ForcedMovement.Follow"/>; M1-13b plan call 5), before the one separation check.
     /// </summary>
     private static (ImmutableArray<GameEvent> Events, GameState Next) Moved(RulesContext rules, GameState s, MoveCommand move)
     {
@@ -1221,8 +1225,21 @@ public static class Engine
         var events = ImmutableArray.CreateBuilder<GameEvent>();
         events.Add(new UnitMoved(unit.Id, from, to));
         int cost = Turns.StepCost(rules, s, unit.Id, to, move.Drag);
-        var budget = unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + cost) };
-        var next = Turns.CountOwnStep(s with { Units = s.Units.SetItem(index, unit with { Pos = to, Budget = budget }) }, unit.Id);
+        var next = s;
+        var moved = unit with { Pos = to };
+        if (Lunging.GrantedStep(rules, s, unit.Id, to, move.Drag))
+        {
+            // M1-16e-4 lead's call 17: judged on the state before the step; the grant's Used rises here only.
+            var combat = s.Combat!;
+            var grant = combat.Lunging!;
+            next = s with { Combat = combat with { Lunging = grant with { Used = checked(grant.Used + cost) } } };
+        }
+        else
+        {
+            moved = moved with { Budget = unit.Budget with { MovementUsed = checked(unit.Budget.MovementUsed + cost) } };
+        }
+
+        next = Turns.CountOwnStep(next with { Units = next.Units.SetItem(index, moved) }, unit.Id);
 
         // M1-13b plan call 5: the held unit follows (budget untouched); the one separation check below follows it.
         if (move.Drag)
@@ -1274,8 +1291,9 @@ public static class Engine
     /// 5; out of combat the tick then runs as a wait, <see cref="IsWait"/>); for a drag, a held unit
     /// (<see cref="ForcedMovement.Dragged"/>, exactly 1 square away; <see cref="CommandError.NothingToDrag"/>; M1-13b plan
     /// call 5); out of combat, current speed 0 (the budget is not read); in combat, the movement left against the step's
-    /// cost (<see cref="Turns.StepCost"/>, 2 for a drag; <see cref="CommandError.NoMovementLeft"/>; M1-13b plan call 3);
-    /// then the square (<see cref="CheckStep"/>); then, for a drag, the held unit's follow step
+    /// cost (<see cref="Turns.StepCost"/>, 2 for a drag; <see cref="CommandError.NoMovementLeft"/>; M1-13b plan call 3),
+    /// unless the step is a Lunging granted step (<see cref="Lunging.GrantedStep"/>; M1-16e-4 lead's call 17); then the
+    /// square (<see cref="CheckStep"/>); then, for a drag, the held unit's follow step
     /// (<see cref="ForcedMovement.FollowBlocked"/>; <see cref="CommandError.DragBlocked"/>).
     /// </summary>
     private static CommandError CheckMove(RulesContext rules, GameState state, MoveCommand move)
@@ -1324,7 +1342,9 @@ public static class Engine
 
         if (state.Combat is not null)
         {
-            if (Turns.MovementLeft(rules, state, unit.Id) < Turns.StepCost(rules, state, unit.Id, to, move.Drag))
+            // M1-16e-4 lead's call 17: a Lunging granted step needs no movement left.
+            if (Turns.MovementLeft(rules, state, unit.Id) < Turns.StepCost(rules, state, unit.Id, to, move.Drag)
+                && !Lunging.GrantedStep(rules, state, unit.Id, to, move.Drag))
             {
                 return CommandError.NoMovementLeft;
             }
@@ -1727,12 +1747,14 @@ public static class Engine
     /// reactor's candidates after the asked one in ordinal order, then the provokers after it (<see cref="Provoke"/>). The
     /// provokers after the reactor are recomputed (<see cref="Queries.Provokers"/>) on the resumed state and filtered to
     /// ids above the reactor's: re-verified, not stored (M1-16d-1 lead's call 1; W 8 asks for a legal attack at that
-    /// moment, and in M1 the set can only shrink), and <see cref="Provoke"/> re-checks each again when its turn comes. The
-    /// step's start square is the mover's square before the answer, and both the walk and <see cref="Walked"/> read it:
-    /// an attack that displaces the mover or leaves the step illegal ends the segment (lead's call 8). The walk may ask
-    /// again (a new decision and frame, <see cref="DecisionRequested"/> last); when it finishes, the step is taken as in
-    /// <see cref="ApplyMove"/> (<see cref="Walked"/>), its enter walk (which may ask again, an Enter frame) and shrine check
-    /// included. The caller then dispatches the held events and this command's, and runs the settle loop.
+    /// moment, and in M1 the set can only shrink: Topple is off on reactions, and no ask-me OA ever pauses a Lunging
+    /// granted step, whose target's exemption <see cref="Threat.Provokes"/> judges, since the lunger is party and only
+    /// party reactors are asked; M1-16e-4 lead's call 18), and <see cref="Provoke"/> re-checks each again when its turn
+    /// comes. The step's start square is the mover's square before the answer, and both the walk and
+    /// <see cref="Walked"/> read it: an attack that displaces the mover or leaves the step illegal ends the segment (lead's
+    /// call 8). The walk may ask again (a new decision and frame, <see cref="DecisionRequested"/> last); when it finishes,
+    /// the step is taken as in <see cref="ApplyMove"/> (<see cref="Walked"/>), its enter walk (which may ask again, an
+    /// Enter frame) and shrine check included. The caller then dispatches the held events and this command's, and runs the settle loop.
     /// <para>
     /// The Leave frame's rules-dependent part is checked here, as <see cref="Resolution.Continue"/> checks its own, and a
     /// mismatch throws <see cref="InvalidOperationException"/>: the candidate is a <see cref="ReactionTrigger.LeaveZone"/> reaction;

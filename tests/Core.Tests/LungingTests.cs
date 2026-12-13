@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.WeaponFixtures;
 
@@ -20,7 +22,9 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// holder <see cref="CombatState.Lunging"/> naming its target, with 0 squares used. The grant ends at the holder's turn
 /// end (<c>Turns.StartTurn</c> resets it). The party hero H (1, level 1, Strength 1) at (0,1) holds Forager's Spear in
 /// its active main hand; the ally A (2) at (0,0); the enemies T (3) at (3,1) and U (4) at (5,1); turn order H, T, U, A,
-/// H holding the turn in round 1, on an open 7×3 map.
+/// H holding the turn in round 1, on an open 7×3 map. Task 8 (lead's calls 17, 18, 21 and 24; owner answer 32): granted
+/// steps spend the grant, not movement; the target makes no OA on one but still Receives; the next own-turn weapon attack
+/// ends the grant. Its rows use the walking scene (<c>Walking</c>, below).
 /// </summary>
 public class LungingTests
 {
@@ -32,7 +36,9 @@ public class LungingTests
     private const string Spear = "item.weapon.foragers_spear";
     private const string NoMoveId = "test.lunging.no_own_movement";
 
-    private static readonly RulesContext R = ChargeFixtures.Rules(
+    // Task 8 adds the fixture opportunity attack record (AbilityFixtures.Opportunity, policy always) for its OA rows.
+    private static readonly RulesContext R = ChargeFixtures.RulesWith(
+        [AbilityFixtures.Opportunity()],
         ContestKit.Def(NoMoveId, "trait", """{"target": "unit", "flag": "noOwnMovement"}"""));
 
     private static readonly GridMap Open = GridMap.Parse(".......", ".......", ".......");
@@ -262,5 +268,330 @@ public class LungingTests
 
         Assert.Equal(new LungingGrant(U, 0), r.State.Combat!.Lunging);
         Assert.Equal(0, Current(r.State));
+    }
+
+    // --- M1-16e-4 Task 8 (lead's calls 17, 18, 21, 23 and 24; owner answer 32; Review Focus 3) ---
+    //
+    // The walking scene, on an open 7×5 map: H (1, level `level`, Strength 1) at `h` with the spear (item 1) in its active
+    // main hand; the ally A (2) at (0,4); T (3) at `t`, an enemy hero block (60 HP, Strength 1) holding `tWeapon` (a
+    // longsword by default; a pike for the reach-2 rows), reacting (the fixture OA, policy always) when `tReacts`; U (4)
+    // at `u`, an enemy hero block with empty hands, reacting when `uReacts`. Turn order H, T, U, A, H holding the turn.
+
+    private const string Longsword = "item.weapon.longsword";
+    private const string Pike = "item.weapon.pike";
+
+    private static readonly GridMap Wide = GridMap.Parse(".......", ".......", ".......", ".......", ".......");
+
+    private static GridPos P(int x, int y) => new(x, y);
+
+    // A hero block on the enemy side (so it takes OAs and Receives as a hero does), 60 HP.
+    private static Unit EnemyHero(int id, GridPos at, bool reacts)
+    {
+        var u = Hero(id, at.X, at.Y, str: 1);
+        u = u with { Faction = Faction.Enemy, Stats = u.Stats with { HpTier = HpTier.Table, TableHp = 60 }, Hp = 60 };
+        return reacts ? Reacting(u) : u;
+    }
+
+    private static GameState Walking(
+        GridPos h, GridPos t, GridPos? u = null, string tWeapon = Longsword, bool tReacts = true, bool uReacts = false,
+        int level = 1)
+    {
+        var s = GameState.Create(
+            Wide,
+            [Hero(1, h.X, h.Y, str: 1, level: level), Hero(2, 0, 4), EnemyHero(3, t, tReacts), EnemyHero(4, u ?? P(6, 0), uReacts)],
+            7,
+            hero: H);
+        s = ItemFixtures.Seed(R, s, [(Spear, new WeaponSetSlot(H, WeaponSetId.A, Hand.Main), 1)]).State;
+        s = Arm(R, s, T, tWeapon);
+        Assert.False(Weapons.IsStrained(R, s, H, R.FindItem(Spear)!));
+        Assert.False(Weapons.IsStrained(R, s, T, R.FindItem(tWeapon)!));
+        s = InFight(s, H, T, U, A);
+        Assert.Equal(6, Effects.Effects.Number(R, s, H, "speed"));
+        return s;
+    }
+
+    private static StepResult Move(GameState s, Direction dir, bool drag = false) =>
+        Engine.Apply(s, new MoveCommand(H, dir, drag), R);
+
+    private static GameState Moved(GameState s, Direction dir, bool drag = false)
+    {
+        var r = Move(s, dir, drag);
+        Assert.True(r.Ok, r.Error.ToString());
+        return r.State;
+    }
+
+    private static TurnBudget BudgetOf(GameState s, UnitId unit) => s.FindUnit(unit)!.Budget;
+
+    private static bool Provoked(StepResult r, UnitId reactor) =>
+        r.Events.Any(e => e is OpportunityAttacked { Reactor: var x } && x == reactor)
+        || r.Events.Any(e => e is ReactionTaken { Reactor: var y } && y == reactor);
+
+    [Fact]
+    public void Two_granted_steps_spend_no_movement_and_count_as_moved()
+    {
+        // H (2,2) next to T (3,2) steps W twice, out of T's zone; the third step is paid.
+        var s = Taken(Walking(P(2, 2), P(3, 2)), T).State;
+
+        s = Moved(s, Direction.W);
+        s = Moved(s, Direction.W);
+
+        Assert.Equal((0, 2), (BudgetOf(s, H).MovementUsed, BudgetOf(s, H).SquaresMoved));
+        Assert.Equal(new LungingGrant(T, 2), s.Combat!.Lunging);
+        Assert.Equal(6, Turns.MovementLeft(R, s, H));
+
+        s = Moved(s, Direction.N);
+
+        Assert.Equal((1, 3), (BudgetOf(s, H).MovementUsed, BudgetOf(s, H).SquaresMoved));
+        Assert.Equal(new LungingGrant(T, 2), s.Combat!.Lunging);
+    }
+
+    [Fact]
+    public void A_crawl_step_costs_2_granted()
+    {
+        var s = Insert(Walking(P(2, 2), P(6, 4)), Catalogue.Prone, H);
+        Assert.True(Conditions.HasFlag(R, s, H, Conditions.CrawlingFlag));
+        s = Taken(s, T).State;
+
+        s = Moved(s, Direction.W);
+        Assert.Equal(new LungingGrant(T, 2), s.Combat!.Lunging);
+        Assert.Equal((0, 1), (BudgetOf(s, H).MovementUsed, BudgetOf(s, H).SquaresMoved));
+
+        s = Moved(s, Direction.W);
+        Assert.Equal(new LungingGrant(T, 2), s.Combat!.Lunging);
+        Assert.Equal((2, 2), (BudgetOf(s, H).MovementUsed, BudgetOf(s, H).SquaresMoved));
+    }
+
+    [Fact]
+    public void A_step_costing_more_than_is_left_is_paid_from_movement()
+    {
+        // H at (2,2) holds U at (3,2) (U Grappled by H). One granted step N to (2,1) keeps U at distance 1, so the grapple
+        // holds. The drag step W then costs 2 with 1 granted square left: it is paid from movement, with no split.
+        var s = Grappled(Walking(P(2, 2), P(6, 4), u: P(3, 2)), U, H);
+        s = Taken(s, T).State;
+
+        s = Moved(s, Direction.N);
+        Assert.Equal(new LungingGrant(T, 1), s.Combat!.Lunging);
+        Assert.Equal(0, BudgetOf(s, H).MovementUsed);
+        Assert.Equal(U, ForcedMovement.Dragged(s, H)?.Id);
+
+        s = Moved(s, Direction.W, drag: true);
+        Assert.Equal(new LungingGrant(T, 1), s.Combat!.Lunging);
+        Assert.Equal((2, 2), (BudgetOf(s, H).MovementUsed, BudgetOf(s, H).SquaresMoved));
+        Assert.Equal(P(1, 1), s.FindUnit(H)!.Pos);
+        Assert.Equal(P(2, 1), s.FindUnit(U)!.Pos);
+    }
+
+    [Fact]
+    public void Speed_0_gives_no_granted_step()
+    {
+        // U beside H grapples it after the take: speed 0, so no granted step.
+        GameState Scene() => Taken(Walking(P(2, 2), P(6, 4), u: P(3, 2)), T).State;
+
+        // Positive control: with no grapple the same step is granted.
+        var control = Moved(Scene(), Direction.W);
+        Assert.Equal(new LungingGrant(T, 1), control.Combat!.Lunging);
+
+        var s = Grappled(Scene(), H, U);
+        Assert.Equal(0, Effects.Effects.Number(R, s, H, "speed"));
+
+        var r = Move(s, Direction.W);
+
+        Assert.Equal(CommandError.NoMovementLeft, r.Error);
+        Assert.Same(s, r.State);
+        Assert.Empty(r.Events);
+        Assert.Equal(new LungingGrant(T, 0), r.State.Combat!.Lunging);
+    }
+
+    [Fact]
+    public void Granted_steps_go_on_with_no_movement_left()
+    {
+        var s = Edit(Walking(P(2, 2), P(6, 4)), H, u => u with { Budget = u.Budget with { MovementUsed = 6 } });
+        Assert.Equal(0, Turns.MovementLeft(R, s, H));
+        s = Taken(s, T).State;
+
+        s = Moved(s, Direction.W);
+        s = Moved(s, Direction.W);
+        Assert.Equal(new LungingGrant(T, 2), s.Combat!.Lunging);
+        Assert.Equal(6, BudgetOf(s, H).MovementUsed);
+
+        var r = Move(s, Direction.N);
+
+        Assert.Equal(CommandError.NoMovementLeft, r.Error);
+        Assert.Same(s, r.State);
+    }
+
+    [Fact]
+    public void Stand_never_spends_the_grant()
+    {
+        // The stand is paid from movement as at HEAD (half speed, 3); the grant is untouched, so the next step is granted.
+        var s = Insert(Walking(P(2, 2), P(6, 4)), Catalogue.Prone, H);
+        s = Taken(s, T).State;
+        long stand = Turns.StandCost(R, s, H);
+
+        var stood = Engine.Apply(s, new StandCommand(H), R);
+        Assert.Equal(CommandError.None, stood.Error);
+        s = stood.State;
+        Assert.Equal(new LungingGrant(T, 0), s.Combat!.Lunging);
+        Assert.Equal(stand, BudgetOf(s, H).MovementUsed);
+
+        s = Moved(s, Direction.W);
+        Assert.Equal(new LungingGrant(T, 1), s.Combat!.Lunging);
+        Assert.Equal(stand, BudgetOf(s, H).MovementUsed);
+    }
+
+    [Fact]
+    public void The_target_makes_no_OA_on_a_granted_step()
+    {
+        var s = Taken(Walking(P(2, 2), P(3, 2)), T).State;
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(R, s, T, AbilityFixtures.OpportunityAttack));
+
+        var r = Move(s, Direction.W);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Contains(new UnitMoved(H, P(2, 2), P(1, 2)), r.Events);
+        Assert.False(Provoked(r, T));
+        Assert.False(r.State.FindUnit(T)!.Budget.ReactionUsed);
+        Assert.Equal(new LungingGrant(T, 1), r.State.Combat!.Lunging);
+    }
+
+    [Fact]
+    public void Without_the_grant_the_same_step_provokes_the_target()
+    {
+        // pin: passes at HEAD. It is the scene control of The_target_makes_no_OA_on_a_granted_step, which fails without
+        // the change (T's OA fires).
+        var r = Move(Walking(P(2, 2), P(3, 2)), Direction.W);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal(T, Opportunity(r, T).Source);
+        Assert.True(r.State.FindUnit(T)!.Budget.ReactionUsed);
+    }
+
+    [Fact]
+    public void Another_hostile_still_provokes()
+    {
+        // U (3,1) and T (3,2) are both next to H (2,2); the step W to (1,2) leaves both zones.
+        var s = Taken(Walking(P(2, 2), P(3, 2), u: P(3, 1), uReacts: true), T).State;
+
+        var r = Move(s, Direction.W);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Contains(new ReactionTaken(U, AbilityFixtures.OpportunityAttack), r.Events);
+        Assert.False(Provoked(r, T));
+    }
+
+    [Fact]
+    public void A_paid_step_with_the_grant_live_still_provokes_the_target()
+    {
+        // The pikeman T at (4,2): its reach-2 zone holds (2,2), (2,1) and (2,0), not (1,0). Two granted steps stay in it;
+        // the paid step out of it draws T's OA.
+        var s = Taken(Walking(P(2, 2), P(4, 2), tWeapon: Pike), T).State;
+
+        s = Moved(s, Direction.N);
+        s = Moved(s, Direction.N);
+        Assert.Equal(new LungingGrant(T, 2), s.Combat!.Lunging);
+        Assert.False(s.FindUnit(T)!.Budget.ReactionUsed);
+
+        var r = Move(s, Direction.W);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal(T, Opportunity(r, T).Source);
+        Assert.Equal(1, BudgetOf(r.State, H).MovementUsed);
+    }
+
+    [Fact]
+    public void Queries_Provokers_shows_the_exemption()
+    {
+        var scene = Walking(P(2, 2), P(3, 2), u: P(3, 1), uReacts: true);
+        Assert.Equal([T, U], Queries.Provokers(R, scene, H, Direction.W, false).ToArray());
+
+        var s = Taken(scene, T).State;
+        Assert.Equal([U], Queries.Provokers(R, s, H, Direction.W, false).ToArray());
+
+        var spent = s with { Combat = s.Combat! with { Lunging = new LungingGrant(T, 2) } };
+        Assert.Equal([T, U], Queries.Provokers(R, spent, H, Direction.W, false).ToArray());
+    }
+
+    [Fact]
+    public void The_target_still_Receives()
+    {
+        // Owner answer 32: the pikeman T at (5,2); H steps E from (2,2) into (3,2), in T's reach-2 ring, on a granted step.
+        var s = Taken(Walking(P(2, 2), P(5, 2), tWeapon: Pike, tReacts: false), T).State;
+
+        var r = Move(s, Direction.E);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Contains(new ReactionTaken(T, VerbIds.Receive), r.Events);
+        Assert.Equal(new LungingGrant(T, 1), r.State.Combat!.Lunging);
+        Assert.Equal(0, BudgetOf(r.State, H).MovementUsed);
+    }
+
+    [Fact]
+    public void The_next_weapon_attack_ends_the_grant()
+    {
+        // H (2,2) next to T (3,2) steps N to (2,1), still next to T (the spear has reach 1), and attacks it.
+        var s = Taken(Walking(P(2, 2), P(3, 2), tReacts: false), T).State;
+        s = Moved(s, Direction.N);
+        Assert.Equal(new LungingGrant(T, 1), s.Combat!.Lunging);
+
+        var r = Use(R, s, H, T);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Null(r.State.Combat!.Lunging);
+
+        s = Moved(r.State, Direction.N);
+        Assert.Equal(1, BudgetOf(s, H).MovementUsed);
+        Assert.Null(s.Combat!.Lunging);
+    }
+
+    [Fact]
+    public void An_attack_before_any_granted_square_ends_it_too()
+    {
+        // U at (2,1) next to H (2,2); the grant names T far off, with no square used.
+        var s = Taken(Walking(P(2, 2), P(6, 4), u: P(2, 1)), T).State;
+
+        var r = Use(R, s, H, U);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Null(r.State.Combat!.Lunging);
+    }
+
+    [Fact]
+    public void A_Shove_does_not_end_it()
+    {
+        // H (2,3) steps N to (2,2), next to T (3,2), and shoves it: a skill contest, not a weapon attack.
+        var s = Taken(Walking(P(2, 3), P(3, 2), tReacts: false), T).State;
+        s = Moved(s, Direction.N);
+
+        var r = Engine.Apply(s, new UseAbilityCommand(H, "act.shove", new UnitsTarget([T])), R);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal(new LungingGrant(T, 1), r.State.Combat!.Lunging);
+    }
+
+    [Theory]
+    [InlineData(5, CommandError.None)]
+    [InlineData(1, CommandError.NoUsesLeft)]
+    public void Taking_it_again_after_an_attack_is_allowed_from_b2(int level, CommandError second)
+    {
+        // H (2,2) next to T (3,2): take, attack T (no square used, so not locked), take again. Level 5 is b2 (two uses);
+        // at level 1 (b1, one use) the second take is refused for its pool.
+        var first = Taken(Walking(P(2, 2), P(3, 2), tReacts: false, level: level), T);
+        var attacked = Use(R, first.State, H, T);
+        Assert.True(attacked.Ok, attacked.Error.ToString());
+        Assert.Null(attacked.State.Combat!.Lunging);
+
+        var r = Take(attacked.State, H, T);
+
+        Assert.Equal(second, r.Error);
+        Assert.Equal(0, Current(r.State));
+        if (second == CommandError.None)
+        {
+            Assert.Equal(new LungingGrant(T, 0), r.State.Combat!.Lunging);
+            Assert.Equal(2, first.Events.Concat(r.Events).OfType<ItemChargeSpent>().Count());
+        }
+        else
+        {
+            Assert.Same(attacked.State, r.State);
+        }
     }
 }

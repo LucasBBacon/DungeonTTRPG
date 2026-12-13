@@ -18,10 +18,12 @@ public static partial class Queries
     /// that is every unit of the other faction with HP above 0 that holds a legal
     /// <see cref="ReactionTrigger.LeaveZone"/> reaction (<see cref="Reactions.Legal"/>: reaction unused, no
     /// <c>noReaction</c>, pool spendable) and whose threatened zone (<see cref="Threat.InZone"/>) holds the mover's square
-    /// (per holder, M1-16d-1) but not the square the step reaches. With <paramref name="drag"/> set, the unit the mover drags
-    /// (<see cref="ForcedMovement.Dragged"/>) is left out (owner Q1). Empty when the mover is exempt: it holds Hidden, its
-    /// budget is <see cref="TurnBudget.Disengaged"/>, or <see cref="CoreConditions.FearExempt(RulesContext, GameState, UnitId)"/>
-    /// holds (O4); and when the mover is not in the state.
+    /// (per holder, M1-16d-1) but not the square the step reaches, and, for the holder's Lunging target, not on a granted
+    /// step (<see cref="Lunging.GrantedStep"/>; M1-16e-4 lead's call 18). With <paramref name="drag"/> set, the unit the
+    /// mover drags (<see cref="ForcedMovement.Dragged"/>) is left out (owner Q1). Empty when the mover is exempt: it holds
+    /// Hidden, its budget is <see cref="TurnBudget.Disengaged"/>, or
+    /// <see cref="CoreConditions.FearExempt(RulesContext, GameState, UnitId)"/> holds (O4); and when the mover is not in
+    /// the state.
     /// <para>
     /// The query does not check that the step is legal, reads no reaction policy, draws nothing and ignores party
     /// knowledge: it is the rules-true provoker set. A player-facing preview must filter it (DH 17.6).
@@ -246,9 +248,14 @@ internal static class Threat
     /// frame (<c>Engine.ResolveMoveReaction</c>) share. It holds when the holder is of another faction, is not
     /// <paramref name="dragged"/> (owner Q1), has HP above 0, has <paramref name="from"/> and not <paramref name="to"/> in
     /// its zone (<see cref="InZone"/>), the mover is not <see cref="Exempt"/>, and the holder holds a legal
-    /// <see cref="ReactionTrigger.LeaveZone"/> reaction (<see cref="HoldsLegalOpportunity"/>). Each caller computes
-    /// <paramref name="dragged"/> on the state it passes (<see cref="ForcedMovement.Dragged"/> when the step drags). Reads
-    /// no policy and draws nothing.
+    /// <see cref="ReactionTrigger.LeaveZone"/> reaction (<see cref="HoldsLegalOpportunity"/>), and the holder is not the
+    /// mover's Lunging target on a granted step (<see cref="Lunging.GrantedStep"/>; M1-16e-4 lead's call 18; owner answer
+    /// 22), judged on the state before the step (the grant's <c>Used</c> rises only in <c>Engine.Moved</c>). An OA fires
+    /// only when the mover leaves a zone (W:1023), so that clause acts only when the lunger walks out of its target's
+    /// zone; the target still Receives (<see cref="Receives"/> is unchanged; owner answer 32). In M1 no ask-me OA pauses a
+    /// granted step: the lunger is party (the command refuses any other user) and only party reactors are asked, so the
+    /// Leave resume's "can only shrink" reading holds. Each caller computes <paramref name="dragged"/> on the state it
+    /// passes (<see cref="ForcedMovement.Dragged"/> when the step drags). Reads no policy and draws nothing.
     /// </summary>
     internal static bool Provokes(RulesContext rules, GameState s, Unit mover, Unit holder, GridPos from, GridPos to, UnitId? dragged)
     {
@@ -262,7 +269,9 @@ internal static class Threat
             && InZone(rules, s, holder, from)
             && !InZone(rules, s, holder, to)
             && !Exempt(rules, s, mover)
-            && HoldsLegalOpportunity(rules, s, holder);
+            && HoldsLegalOpportunity(rules, s, holder)
+            && !(s.Combat?.Lunging is { } g && holder.Id == g.Target
+                && Lunging.GrantedStep(rules, s, mover.Id, to, dragged is not null));
     }
 
     /// <summary>

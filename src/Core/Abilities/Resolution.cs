@@ -1419,6 +1419,9 @@ internal static class Resolution
     // reaction spend too, a plan with Forestroke spends the source item's Forestroke pool (ItemChargeSpent, added to
     // `events`). It runs after the last Replan, so a resumed attack is planned on the unspent pool and keeps its mode;
     // the Cleave plan never has it.
+    // M1-16e-4 lead's call 21 (owner answer 22): after the turn guard, the holder's Lunging grant ends
+    // (CombatState.Lunging becomes null), whatever the attack's target or weapon; a skill contest never reaches here. No
+    // step can happen while an attack's frame is pending, and a Cleave second finds the grant already gone.
     private static GameState RecordAttackFacts(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events)
     {
@@ -1454,9 +1457,13 @@ internal static class Resolution
             budget = budget with { LightAttackAction = budget.ActionsUsed };
         }
 
-        var combat = user.Budget.SquaresMoved >= WeaponAttack.LungeMinMovedFor(rules, plan.Source.Item, plan.Verb)
-            ? c with { LungeUsed = GameState.SortedInsert(c.LungeUsed, target) }
-            : c;
+        // M1-16e-4 lead's call 21: any own-turn weapon attack ends the holder's Lunging grant; unused squares are lost.
+        var combat = c with { Lunging = null };
+        if (user.Budget.SquaresMoved >= WeaponAttack.LungeMinMovedFor(rules, plan.Source.Item, plan.Verb))
+        {
+            combat = combat with { LungeUsed = GameState.SortedInsert(c.LungeUsed, target) };
+        }
+
         return s with { Units = s.Units.SetItem(s.Units.IndexOf(user), user with { Budget = budget }), Combat = combat };
     }
 

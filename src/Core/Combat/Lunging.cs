@@ -127,6 +127,26 @@ internal static class Lunging
         return new StepResult(next, events, CommandError.None);
     }
 
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s own step to <paramref name="to"/> (<paramref name="drag"/> set for a drag) is a
+    /// granted step (lead's call 17; W 18.2), judged on the state before the step: the unit holds the turn, a grant is live
+    /// (<see cref="CombatState.Lunging"/>), its speed is not 0, and the grant's squares left
+    /// (<see cref="PropertyRules.LungingSquares"/> minus <see cref="LungingGrant.Used"/>) cover the step's whole cost
+    /// (<see cref="Turns.StepCost"/>: 2 for a crawl or a drag). A step costing more than is left is not granted: it is
+    /// paid from movement, with no split. <c>Engine.CheckMove</c> lets a granted step through with no movement left,
+    /// <c>Engine.Moved</c> spends it, and <see cref="Threat.Provokes"/> exempts the grant's target from an opportunity
+    /// attack on it. Pure; draws nothing.
+    /// </summary>
+    internal static bool GrantedStep(RulesContext rules, GameState s, UnitId unit, GridPos to, bool drag)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        return s.Combat is { Lunging: { } grant } combat
+            && combat.HoldsTurn(unit)
+            && Effects.Effects.Number(rules, s, unit, "speed") != 0
+            && checked(PropertyRules.LungingSquares - grant.Used) >= Turns.StepCost(rules, s, unit, to, drag);
+    }
+
     // The grant's fold: LungingGranted sets the fight's grant; every other event leaves the state as it is.
     private static GameState Fold(GameState s, GameEvent e) => e switch
     {
