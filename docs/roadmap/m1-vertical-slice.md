@@ -2256,8 +2256,8 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 - Carried from M1-16e-4:
   - AI use of Lunging and Kiter's Step (both party-only until M1-22);
   - the AI anticipating Kiter's Step through `Queries.KiterSquare`;
-  - the planner's `Engine.Step` runs no enter walk (no Receive, Kiter's
-    Step or shrine); it is safe while no monster turn carries a Lunging
+  - the planner's `Engine.Step` runs no enter walk (no Receive or Kiter's
+    Step; the shrine check still runs); it is safe while no monster turn carries a Lunging
     grant.
 
 **Done when:**
