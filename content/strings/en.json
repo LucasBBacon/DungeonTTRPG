@@ -64,6 +64,7 @@
     {"key": "items.greyed.StrengthThreshold", "text": "Too heavy to wield well", "field": "label"},
     {"key": "items.greyed.UntrainedWeapon", "text": "Not trained with this weapon", "field": "label"},
     {"key": "items.greyed.QuickdrawTypeConflict", "text": "Quickdraw is off while this set holds a type-changing weapon", "field": "label"},
+    {"key": "items.greyed.LungingActive", "text": "Lunging is already active", "field": "label"},
     {"key": "ability.act.attack.name", "text": "Attack", "field": "name"},
     {"key": "ability.act.dash.name", "text": "Dash", "field": "name"},
     {"key": "ability.act.disengage.name", "text": "Disengage", "field": "name"},

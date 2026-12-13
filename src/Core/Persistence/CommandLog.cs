@@ -35,6 +35,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string SwapHandsType = "swapHands";
     private const string RetrieveType = "retrieve";
     private const string PickUpType = "pickUp";
+    private const string LungingType = "lunging";
 
     // A moveItem's or retrieve's place kinds, as the log writes them (M1-15a plan call 6, M1-15b plan call 5).
     private static readonly ImmutableArray<(PlaceKind Kind, string Name)> PlaceNames =
@@ -107,6 +108,8 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         ReleaseCommand rl => new CommandDto { Type = ReleaseType, Unit = rl.Unit.Value },
         SwapWeaponSetsCommand sw => new CommandDto { Type = SwapWeaponSetsType, Unit = sw.Unit.Value },
         SwapHandsCommand sh => new CommandDto { Type = SwapHandsType, Unit = sh.Unit.Value },
+        // The target is written in the use line's targets key (M1-16e-4 lead's call 15).
+        LungingCommand lg => new CommandDto { Type = LungingType, Unit = lg.Unit.Value, Targets = [lg.Target.Value] },
         MoveItemCommand mi => PlaceDto(MoveItemType, mi.Item, mi.To),
         RetrieveCommand rt => PlaceDto(RetrieveType, rt.Item, rt.To),
         PickUpCommand pu => new CommandDto { Type = PickUpType, Unit = pu.Unit.Value, Item = pu.Item },
@@ -197,7 +200,8 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private static Command FromDto(CommandDto c)
     {
         string type = PersistenceJson.Need(c.Type, "command type");
-        if (type != UseAbilityType && (c.Targets is not null || c.Point is not null || c.Self is not null))
+        // A lunging line reuses targets (M1-16e-4 lead's call 15); its own case refuses point and self.
+        if (type != UseAbilityType && ((c.Targets is not null && type != LungingType) || c.Point is not null || c.Self is not null))
         {
             throw new SnapshotFormatException($"Invalid save: a {type} command carries ability-use fields.");
         }
@@ -331,6 +335,19 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
                 }
 
                 return new SwapHandsCommand(new UnitId(PersistenceJson.Need(c.Unit, "swapHands unit")));
+
+            case LungingType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a lunging command carries move or answer fields.");
+                }
+
+                if (c.Targets is not { Length: 1 } target)
+                {
+                    throw new SnapshotFormatException("Invalid save: a lunging command names exactly one target.");
+                }
+
+                return new LungingCommand(new UnitId(PersistenceJson.Need(c.Unit, "lunging unit")), new UnitId(target[0]));
 
             case SetReactionPolicyType:
                 if (c.Dir is not null || c.Decision is not null || c.Option is not null)

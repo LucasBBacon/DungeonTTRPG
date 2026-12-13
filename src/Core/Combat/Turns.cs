@@ -273,7 +273,8 @@ public static class Turns
     /// record 5, step 9) instead gets <see cref="OpenerCharge.Charged"/> as its budget and its charged turn-pool counts
     /// written back after the refill, and the mark clears. The fight's own-turn lists start over (M1-16c-2 lead's call
     /// 3): <see cref="CombatState.TurnStartAdjacent"/> is every other unit adjacent to the holder, any faction, Hidden
-    /// included, in id order, and <see cref="CombatState.LungeUsed"/> is empty;</item>
+    /// included, in id order, <see cref="CombatState.LungeUsed"/> is empty and <see cref="CombatState.Lunging"/> is null
+    /// (M1-16e-4 lead's call 16: a grant ends at its holder's turn end);</item>
     /// <item>the condition step (<see cref="Clock.TurnStart"/>): <see cref="TurnStarted"/> first, then item 0 (the
     /// unit's <c>untilSourceTurnStart</c> windows end), item 3 (the tick batch), item 4 (a unit the batch killed skips
     /// the rest), item 7 (the events so far, <see cref="TurnStarted"/> included, are dispatched on
@@ -315,7 +316,8 @@ public static class Turns
         }
 
         // M1-16c-2 lead's call 3 (W 20.3 :2126-2129): the holder's own-turn lists start over. Every other unit next to
-        // it now, of any faction, Hidden or not, in id order; no Lunge used yet.
+        // it now, of any faction, Hidden or not, in id order; no Lunge used yet. M1-16e-4 lead's call 16: the last holder's
+        // Lunging grant ends with its turn.
         var at = s.FindUnit(unit)!.Pos;
         var adjacent = ImmutableArray.CreateBuilder<UnitId>();
         foreach (var u in units)
@@ -329,7 +331,7 @@ public static class Turns
         var next = s with
         {
             Units = units.ToImmutable(),
-            Combat = combat with { TurnStartAdjacent = adjacent.ToImmutable(), LungeUsed = [] },
+            Combat = combat with { TurnStartAdjacent = adjacent.ToImmutable(), LungeUsed = [], Lunging = null },
         };
         next = opener is null
             ? Pools.Refill(rules, next, unit, RefillTag.Turn)

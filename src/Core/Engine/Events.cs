@@ -379,3 +379,10 @@ public sealed record WeaponSetsSwapped(UnitId Unit) : GameEvent;
 /// <c>ItemPools.CheckSpend</c>'s, at emission. It raises no rule event.
 /// </summary>
 public sealed record ItemChargeSpent(UnitId Unit, int Item, string Pool) : GameEvent;
+
+/// <summary>
+/// <paramref name="Unit"/> took its Lunging grant naming <paramref name="Target"/>, paid by item <paramref name="Item"/>
+/// (M1-16e-4 lead's call 20). Raised by <c>Lunging.Apply</c> after the <see cref="ItemChargeSpent"/> that pays for it, and
+/// folded there: <see cref="Combat.CombatState.Lunging"/> becomes the target with 0 squares used. It raises no rule event.
+/// </summary>
+public sealed record LungingGranted(UnitId Unit, UnitId Target, int Item) : GameEvent;

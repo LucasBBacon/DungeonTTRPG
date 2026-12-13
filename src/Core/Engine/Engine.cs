@@ -259,6 +259,11 @@ public enum CommandError
     /// <summary>
     /// <see cref="AbilityModel.OnHitPolicy.Always"/> on a non-party unit (M1-16d-2 lead's call 16; M1-23 lifts it).</summary>
     OnHitPolicyIsPartyOnly,
+
+    // M1-16e-4: the Lunging command's refusal (lead's call 19). Greyed rows use doc "items".
+
+    /// <summary>The unit's Lunging grant is already live this turn (<see cref="Combat.CombatState.Lunging"/> is set).</summary>
+    LungingActive,
 }
 
 /// <summary>
@@ -358,6 +363,7 @@ public static class Engine
             SetOnHitPolicyCommand onHit => ApplySetOnHitPolicy(state, onHit),
             MoveItemCommand moveItem => PartyView.Apply(state, moveItem, rules),
             SwapWeaponSetsCommand swap => CombatItems.Swap(state, swap, rules),
+            LungingCommand lunging => Lunging.Apply(state, lunging, rules),
             SwapHandsCommand swapHands => CombatItems.SwapHands(state, swapHands, rules),
             RetrieveCommand retrieve => CombatItems.Retrieve(state, retrieve, rules),
             PickUpCommand pickUp => CombatItems.PickUp(state, pickUp, rules),

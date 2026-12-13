@@ -134,6 +134,22 @@ public sealed record MoveItemCommand(int Item, ItemPlace To) : Command;
 public sealed record SwapWeaponSetsCommand(UnitId Unit) : Command;
 
 /// <summary>
+/// <see cref="Unit"/> takes its Lunging grant naming <see cref="Target"/> (M1-16e-4 lead's calls 15, 19 and 20; owner
+/// answers 22 and 31; W 18.2). A free command: it costs no action, bonus action, free interaction or movement, and takes no
+/// tick. It spends one use of the <c>prop.lunging</c> pool of the item the unit holds in its active set (the main hand
+/// first), raising <see cref="ItemChargeSpent"/> then <see cref="LungingGranted"/>, and sets
+/// <see cref="Combat.CombatState.Lunging"/> to the target with 0 squares used. Refused, in order, for an unknown unit
+/// (<see cref="CommandError.UnknownUnit"/>), a unit not of the party (<see cref="CommandError.InvalidTarget"/>), out of
+/// combat (<see cref="CommandError.NotInCombat"/>), out of turn (<see cref="CommandError.NotYourTurn"/>), while a grant is
+/// live (<see cref="CommandError.LungingActive"/>), with no use left in the active set (<see cref="CommandError.NoUsesLeft"/>),
+/// under <c>noOwnMovement</c> (<see cref="CommandError.MovementDenied"/>), at speed 0
+/// (<see cref="CommandError.NoMovementLeft"/>), then for the target: unknown (<see cref="CommandError.UnknownUnit"/>), the
+/// unit itself, of its faction or at 0 HP (<see cref="CommandError.InvalidTarget"/>), or Hidden
+/// (<see cref="CommandError.TargetHidden"/>). There is no range or sight check.
+/// </summary>
+public sealed record LungingCommand(UnitId Unit, UnitId Target) : Command;
+
+/// <summary>
 /// <see cref="Unit"/> exchanges the main-hand and off-hand items of its active weapon set (M1-16c-2 lead's call 11;
 /// W 11.3 :1256-1259; ITEMS 7.1, 18.1). It raises two <see cref="ItemMoved"/>, the off-hand item to the main hand
 /// first, then the main-hand item to the off hand. Out of combat it is free; in combat it spends the bonus action and

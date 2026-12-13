@@ -573,4 +573,57 @@ public class CommandLogTests
         Assert.Equal(new BeltSlot(Hero, 0), Inventory.Find(replayed, 1)!.Location);
         Assert.Equal(new ClaimedBy(Ally, 1), Inventory.Find(replayed, 2)!.Location);
     }
+
+    // --- lunging (M1-16e-4 Task 7, lead's call 15) ---
+
+    [Fact]
+    public void A_lunging_line_round_trips()
+    {
+        var command = new LungingCommand(new UnitId(1), new UnitId(3));
+        string json = new CommandLog(7, [command]).Save();
+
+        Assert.Contains("{\"type\":\"lunging\",\"unit\":1,\"targets\":[3]}", json);
+        var loaded = CommandLog.Load(json);
+        Assert.Equal<Command>([command], loaded.Commands);
+        Assert.Equal(json, loaded.Save());
+    }
+
+    [Theory]
+    [InlineData("{\"type\":\"lunging\",\"unit\":1,\"targets\":[3,4]}")]
+    [InlineData("{\"type\":\"lunging\",\"unit\":1}")]
+    [InlineData("{\"type\":\"lunging\",\"unit\":1,\"targets\":[]}")]
+    [InlineData("{\"type\":\"lunging\",\"unit\":1,\"targets\":[3],\"point\":{\"x\":0,\"y\":0}}")]
+    [InlineData("{\"type\":\"lunging\",\"unit\":1,\"targets\":[3],\"dir\":\"E\"}")]
+    [InlineData("{\"type\":\"lunging\",\"unit\":1,\"targets\":[3],\"self\":true}")]
+    [InlineData("{\"type\":\"lunging\",\"unit\":1,\"targets\":[3],\"decision\":1}")]
+    [InlineData("{\"type\":\"lunging\",\"unit\":1,\"targets\":[3],\"option\":0}")]
+    [InlineData("{\"type\":\"lunging\",\"unit\":1,\"targets\":[3],\"item\":1}")]
+    [InlineData("{\"type\":\"lunging\",\"unit\":1,\"targets\":[3],\"ability\":\"a.x\"}")]
+    [InlineData("{\"type\":\"lunging\",\"targets\":[3]}")]
+    public void Bad_lunging_lines_are_refused(string line)
+    {
+        // The good line loads.
+        CommandLog.Load(Log("{\"type\":\"lunging\",\"unit\":1,\"targets\":[3]}"));
+
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(line)));
+    }
+
+    [Fact]
+    public void A_lunging_line_with_two_targets_names_the_rule()
+    {
+        var ex = Assert.Throws<SnapshotFormatException>(
+            () => CommandLog.Load(Log("{\"type\":\"lunging\",\"unit\":1,\"targets\":[3,4]}")));
+        Assert.Contains("a lunging command names exactly one target", ex.Message);
+    }
+
+    [Fact]
+    public void A_move_line_with_targets_is_still_refused()
+    {
+        // pin: passes at HEAD. The ability-use guard now lets targets through on lunging only; its positive control is
+        // A_lunging_line_round_trips, which fails without the change.
+        CommandLog.Load(Log("{\"type\":\"move\",\"unit\":1,\"dir\":\"E\"}"));
+
+        Assert.Throws<SnapshotFormatException>(
+            () => CommandLog.Load(Log("{\"type\":\"move\",\"unit\":1,\"dir\":\"E\",\"targets\":[3]}")));
+    }
 }
