@@ -260,10 +260,17 @@ public enum CommandError
     /// <see cref="AbilityModel.OnHitPolicy.Always"/> on a non-party unit (M1-16d-2 lead's call 16; M1-23 lifts it).</summary>
     OnHitPolicyIsPartyOnly,
 
-    // M1-16e-4: the Lunging command's refusal (lead's call 19). Greyed rows use doc "items".
+    // M1-16e-4: the Lunging command's refusal (lead's call 19) and the grant's target lock (lead's call 22). Greyed rows use
+    // doc "items".
 
     /// <summary>The unit's Lunging grant is already live this turn (<see cref="Combat.CombatState.Lunging"/> is set).</summary>
     LungingActive,
+
+    /// <summary>
+    /// A weapon attack naming a unit other than the Lunging grant's target, once a granted square is used and while the
+    /// target is in the fight (<see cref="Combat.Lunging.LocksAttack"/>; owner answers 31 and 33).
+    /// </summary>
+    LungingTargetOnly,
 }
 
 /// <summary>

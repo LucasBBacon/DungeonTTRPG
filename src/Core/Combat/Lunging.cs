@@ -147,6 +147,24 @@ internal static class Lunging
             && checked(PropertyRules.LungingSquares - grant.Used) >= Turns.StepCost(rules, s, unit, to, drag);
     }
 
+    /// <summary>
+    /// Whether the Lunging grant locks <paramref name="user"/>'s weapon attack at <paramref name="target"/> (lead's call 22;
+    /// owner answers 31 and 33): a grant is live with a granted square used (<see cref="LungingGrant.Used"/> above 0),
+    /// <paramref name="user"/> holds the turn, <paramref name="target"/> is not the grant's target, and the grant's target
+    /// is still in the state with HP above 0. A dead or departed target lifts the lock (answer 33a); a Hidden one does not
+    /// (answer 33b), so the holder then has no legal weapon attack until the grant ends. False out of combat, and on a stale
+    /// grant between turns (<see cref="CombatState.HoldsTurn"/>). <see cref="AbilityUse"/>'s target check reads it for
+    /// declared weapon attacks only; a Cleave second, a reaction, a Shove and a grapple are never checked. Pure.
+    /// </summary>
+    internal static bool LocksAttack(GameState s, UnitId user, UnitId target)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return s.Combat is { Lunging: { Used: > 0 } grant } combat
+            && combat.HoldsTurn(user)
+            && target != grant.Target
+            && s.FindUnit(grant.Target) is { Hp: > 0 };
+    }
+
     // The grant's fold: LungingGranted sets the fight's grant; every other event leaves the state as it is.
     private static GameState Fold(GameState s, GameEvent e) => e switch
     {

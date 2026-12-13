@@ -64,6 +64,7 @@
     {"id": "StrengthThreshold", "doc": "items"},
     {"id": "UntrainedWeapon", "doc": "items"},
     {"id": "QuickdrawTypeConflict", "doc": "items"},
-    {"id": "LungingActive", "doc": "items"}
+    {"id": "LungingActive", "doc": "items"},
+    {"id": "LungingTargetOnly", "doc": "items"}
   ]
 }

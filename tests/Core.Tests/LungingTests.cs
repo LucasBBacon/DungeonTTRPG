@@ -24,7 +24,10 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// its active main hand; the ally A (2) at (0,0); the enemies T (3) at (3,1) and U (4) at (5,1); turn order H, T, U, A,
 /// H holding the turn in round 1, on an open 7×3 map. Task 8 (lead's calls 17, 18, 21 and 24; owner answer 32): granted
 /// steps spend the grant, not movement; the target makes no OA on one but still Receives; the next own-turn weapon attack
-/// ends the grant. Its rows use the walking scene (<c>Walking</c>, below).
+/// ends the grant. Its rows use the walking scene (<c>Walking</c>, below). Task 9 (lead's call 22; owner answers 31 and 33):
+/// once a granted square is used, the holder's own-turn declared weapon attacks must name the grant's target
+/// (<see cref="CommandError.LungingTargetOnly"/>) until the grant ends; a dead or departed target lifts the lock, a Hidden
+/// one does not; a Cleave second, a Shove and a stale grant between turns are never locked.
 /// </summary>
 public class LungingTests
 {
@@ -294,16 +297,23 @@ public class LungingTests
 
     private static GameState Walking(
         GridPos h, GridPos t, GridPos? u = null, string tWeapon = Longsword, bool tReacts = true, bool uReacts = false,
-        int level = 1)
+        int level = 1, string main = Spear, string? off = null, ulong seed = 7)
     {
         var s = GameState.Create(
             Wide,
             [Hero(1, h.X, h.Y, str: 1, level: level), Hero(2, 0, 4), EnemyHero(3, t, tReacts), EnemyHero(4, u ?? P(6, 0), uReacts)],
-            7,
+            seed,
             hero: H);
-        s = ItemFixtures.Seed(R, s, [(Spear, new WeaponSetSlot(H, WeaponSetId.A, Hand.Main), 1)]).State;
+
+        // Task 9: H's main hand (item 1) is the spear unless named, and its off hand empty unless named.
+        s = Arm(R, s, H, main, off);
         s = Arm(R, s, T, tWeapon);
-        Assert.False(Weapons.IsStrained(R, s, H, R.FindItem(Spear)!));
+        Assert.False(Weapons.IsStrained(R, s, H, R.FindItem(main)!));
+        if (off is not null)
+        {
+            Assert.False(Weapons.IsStrained(R, s, H, R.FindItem(off)!));
+        }
+
         Assert.False(Weapons.IsStrained(R, s, T, R.FindItem(tWeapon)!));
         s = InFight(s, H, T, U, A);
         Assert.Equal(6, Effects.Effects.Number(R, s, H, "speed"));
@@ -593,5 +603,180 @@ public class LungingTests
         {
             Assert.Same(attacked.State, r.State);
         }
+    }
+
+    // ---- Task 9: the target lock (lead's call 22; owner answers 31 and 33) ----
+
+    private const string Dagger = "item.weapon.dagger";
+    private const string OffHand = "act.offhand";
+
+    // H (2,3) steps N to (2,2), next to both T (3,2) and U (3,1); from (2,3) U is 2 squares off. Neither reacts.
+    private static GameState Lock(string main = Spear, string? off = null, ulong seed = 7) =>
+        Walking(P(2, 3), P(3, 2), u: P(3, 1), tReacts: false, main: main, off: off, seed: seed);
+
+    // The grant naming T taken on `s`, then one granted step N.
+    private static GameState Stepped(GameState s)
+    {
+        s = Moved(Taken(s, T).State, Direction.N);
+        Assert.Equal(new LungingGrant(T, 1), s.Combat!.Lunging);
+        Assert.Equal(0, BudgetOf(s, H).MovementUsed);
+        return s;
+    }
+
+    private static UseAbilityCommand AttackOn(UnitId target, string ability = Attack) => new(H, ability, new UnitsTarget([target]));
+
+    [Fact]
+    public void After_a_granted_square_an_attack_on_another_unit_is_refused()
+    {
+        var s = Stepped(Lock());
+
+        AssertRefused(R, s, AttackOn(U), CommandError.LungingTargetOnly);
+        Assert.Equal(CommandError.LungingTargetOnly, AbilityUse.CheckTarget(R, s, H, Attack, new UnitsTarget([U])));
+        Assert.Equal(CommandError.LungingTargetOnly, AbilityUse.Preview(R, s, H, Attack, new UnitsTarget([U])).Error);
+
+        var r = Engine.Apply(s, AttackOn(T), R);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Null(r.State.Combat!.Lunging);
+    }
+
+    [Fact]
+    public void Before_any_granted_square_there_is_no_lock()
+    {
+        // pin: passes before Task 9. Its positive control is After_a_granted_square_an_attack_on_another_unit_is_refused,
+        // which fails without the change. H (2,2) is next to T (3,2) and U (3,1) from the start.
+        var s = Taken(Walking(P(2, 2), P(3, 2), u: P(3, 1), tReacts: false), T).State;
+        Assert.Equal(new LungingGrant(T, 0), s.Combat!.Lunging);
+        Assert.False(Lunging.LocksAttack(s, H, U));
+
+        var r = Engine.Apply(s, AttackOn(U), R);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Null(r.State.Combat!.Lunging);
+    }
+
+    [Fact]
+    public void The_lock_holds_with_both_squares_used()
+    {
+        // H (1,3) steps E to (2,3), then N to (2,2): two granted squares.
+        var s = Taken(Walking(P(1, 3), P(3, 2), u: P(3, 1), tReacts: false), T).State;
+        s = Moved(Moved(s, Direction.E), Direction.N);
+        Assert.Equal(new LungingGrant(T, 2), s.Combat!.Lunging);
+
+        AssertRefused(R, s, AttackOn(U), CommandError.LungingTargetOnly);
+        Assert.True(Engine.Apply(s, AttackOn(T), R).Ok);
+    }
+
+    [Fact]
+    public void The_off_hand_attack_is_locked_too()
+    {
+        // Two light weapons: a plain dagger in the main hand, the Lunging dagger in the off hand (the payer). H attacks T
+        // with the main hand before any grant (the off-hand trigger), then takes Lunging naming T and steps once.
+        var s = Lock(main: Dagger, off: ChargeFixtures.LungingDagger);
+        var main = Engine.Apply(s, AttackOn(T), R);
+        Assert.True(main.Ok, main.Error.ToString());
+        var payer = Assert.Single(Taken(main.State, T).Events.OfType<ItemChargeSpent>()).Item;
+        Assert.Equal(Inventory.At(main.State, new WeaponSetSlot(H, WeaponSetId.A, Hand.Off))!.Id, payer);
+        s = Stepped(main.State);
+
+        // The main-hand dagger's Nick is on, so this off-hand attack is Nick's (a command, locked as any declared attack).
+        Assert.True(WeaponAttack.NickApplies(R, s, H));
+        AssertRefused(R, s, AttackOn(U, OffHand), CommandError.LungingTargetOnly);
+        Assert.Equal(CommandError.LungingTargetOnly, AbilityUse.CheckTarget(R, s, H, OffHand, new UnitsTarget([U])));
+
+        var r = Engine.Apply(s, AttackOn(T, OffHand), R);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Null(r.State.Combat!.Lunging);
+    }
+
+    [Fact]
+    public void A_Cleave_second_at_another_unit_is_not_refused()
+    {
+        // pin: passes before Task 9. Its positive control is After_a_granted_square_an_attack_on_another_unit_is_refused.
+        // The Lunging handaxe (verb Cleave); after the step H (2,2) hits T (3,2), and the first candidate around T's square
+        // in row-major order is U (3,1), next to H.
+        static bool Hit(StepResult r) => r.Ok && r.Events.OfType<AttackRolled>().FirstOrDefault(a => a.Target == T)?.Result is { Hit: true };
+        GameState Make(ulong seed) => Stepped(Lock(main: ChargeFixtures.LungingHandaxe, seed: seed));
+        var s = Make(SeedWhere(Make, x => Engine.Apply(x, AttackOn(T), R), Hit));
+
+        var r = Engine.Apply(s, AttackOn(T), R);
+
+        Assert.True(Hit(r));
+        var cleave = Assert.Single(r.Events.OfType<AttackDeclared>(), d => d.Role == AttackRole.Cleave);
+        Assert.Equal(U, cleave.Target);
+        Assert.Null(r.State.Combat!.Lunging);
+    }
+
+    [Fact]
+    public void A_Shove_at_another_unit_is_not_locked()
+    {
+        // pin: passes before Task 9. Its positive control is After_a_granted_square_an_attack_on_another_unit_is_refused, on
+        // the same scene, where an attack on U is refused.
+        var s = Stepped(Lock());
+
+        var r = Engine.Apply(s, new UseAbilityCommand(H, "act.shove", new UnitsTarget([U])), R);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal(new LungingGrant(T, 1), r.State.Combat!.Lunging);
+    }
+
+    [Fact]
+    public void A_stale_grant_between_turns_locks_nothing()
+    {
+        var s = Stepped(Lock());
+        var combat = s.Combat!;
+
+        Assert.True(Lunging.LocksAttack(s, H, U));
+        Assert.False(Lunging.LocksAttack(s with { Combat = combat with { TurnVacated = true } }, H, U));
+        Assert.False(Lunging.LocksAttack(s with { Combat = combat with { Current = 1 } }, H, U));
+    }
+
+    [Fact]
+    public void The_target_itself_is_never_locked()
+    {
+        var s = Stepped(Lock());
+
+        Assert.True(Lunging.LocksAttack(s, H, U));
+        Assert.False(Lunging.LocksAttack(s, H, T));
+    }
+
+    [Fact]
+    public void No_fight_locks_nothing()
+    {
+        var s = Calm();
+        Assert.Null(s.Combat);
+
+        Assert.False(Lunging.LocksAttack(s, H, U));
+    }
+
+    [Fact]
+    public void A_target_gone_lifts_the_lock()
+    {
+        // Owner answer 33a: a target removed from the state, or at 0 HP, no longer locks.
+        var s = Stepped(Lock());
+        Assert.True(Lunging.LocksAttack(s, H, U));
+
+        var departed = s with { Units = s.Units.Remove(s.FindUnit(T)!) };
+        Assert.False(Lunging.LocksAttack(departed, H, U));
+
+        var dead = Edit(s, T, u => u with { Hp = 0 });
+        Assert.False(Lunging.LocksAttack(dead, H, U));
+
+        var r = Engine.Apply(dead, AttackOn(U), R);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Null(r.State.Combat!.Lunging);
+    }
+
+    [Fact]
+    public void A_Hidden_target_keeps_the_lock()
+    {
+        // Owner answer 33b: T turns Hidden; the lock holds, so H has no legal weapon attack until the grant ends.
+        var s = Insert(Stepped(Lock()), Catalogue.Hidden, T);
+        Assert.True(Conditions.HoldsHidden(s, T));
+
+        AssertRefused(R, s, AttackOn(U), CommandError.LungingTargetOnly);
+        AssertRefused(R, s, AttackOn(T), CommandError.TargetHidden);
     }
 }
