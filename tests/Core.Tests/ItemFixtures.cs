@@ -12,6 +12,8 @@ namespace Dungeon.Core.Tests;
 /// <summary>
 /// Fixture item records for the inventory tests (M1-15a Task 1): gear arrives as content with M1-16 and M1-17, so the
 /// tests use these, merged into the rules context with <see cref="Rules"/>. Their families are not content families.
+/// <see cref="Shield"/> and <see cref="ChainMail"/> are not fixtures: since M1-17a Task 5 (lead's call 20) they name the
+/// repository's own shield and chain mail, which every context built on the repository content resolves.
 /// </summary>
 internal static class ItemFixtures
 {
@@ -21,13 +23,13 @@ internal static class ItemFixtures
     public const string Dagger = "item.test.dagger";
     public const string Handaxe = "item.test.handaxe";
     public const string Greataxe = "item.test.greataxe";
-    public const string Shield = "item.test.shield";
-    public const string ChainMail = "item.test.chainmail";
     public const string Orb = "item.test.orb";
 
-    /// <summary>The repository's own records: the Healing Potion and the floor key.</summary>
+    /// <summary>The repository's own records: the Healing Potion, the floor key, the shield and the chain mail.</summary>
     public const string HealingPotion = "item.potion.healing";
     public const string FloorKey = "item.key.floor";
+    public const string Shield = "item.shield.shield";
+    public const string ChainMail = "item.armour.chain_mail";
 
     /// <summary>Every fixture item.</summary>
     public static readonly ImmutableArray<ItemDefinition> All =
@@ -36,12 +38,6 @@ internal static class ItemFixtures
         Weapon(Dagger, EquipSlot.MainHand, 1, Melee([new(1, 4)], null, DamageType.Piercing, WeaponHands.OneHanded, light: true, thrown: 5, "verb.nick")),
         Weapon(Handaxe, EquipSlot.MainHand, 1, Melee([new(1, 6)], null, DamageType.Slashing, WeaponHands.OneHanded, light: true, thrown: 5, "verb.cleave")),
         Weapon(Greataxe, EquipSlot.TwoHand, 2, Melee([new(1, 12)], null, DamageType.Slashing, WeaponHands.TwoHanded, light: false, thrown: null, "verb.cleave")),
-        // M1-17a Task 4: interim sub-records (ItemRules rules 10 and 11) until Task 5 re-points these ids to the content.
-        Gear(Shield, ItemCategory.Shield, EquipSlot.OffHand, 2) with
-        {
-            Shield = new ShieldItem(ShieldKind.Shield, new ShieldBash([new(1, 4)], DamageType.Bludgeoning, "verb.push")),
-        },
-        Gear(ChainMail, ItemCategory.Armour, EquipSlot.Armour, 2) with { Armour = new ArmourItem(ArmourCategory.Heavy, "averb.ringed") },
         Gear(Orb, ItemCategory.Focus, EquipSlot.OffHand, 1),
     ];
 

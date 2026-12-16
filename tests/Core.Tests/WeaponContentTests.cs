@@ -195,7 +195,9 @@ public class WeaponContentTests
 
         Assert.Equal(37, expected.Length);
         Assert.Equal(expected.Select(f => "family." + f).OrderBy(x => x, StringComparer.Ordinal), actual.OrderBy(x => x, StringComparer.Ordinal));
-        Assert.Equal(15, Content.All<FamilyDefinition>().Count(f => f.Wave == Wave.M1));
+        // M1-17a Task 5 re-pin: the five M1 armour and shield families (AR 13.1) are M1 too, so the W 17 count is over the
+        // weapon and focus families only.
+        Assert.Equal(15, Content.All<FamilyDefinition>().Count(f => f.Wave == Wave.M1 && f.Category is ItemCategory.Weapon or ItemCategory.Focus));
         // M1-16e-1 Task 6: the notables. The 15 mundane items have no base; the 12 notables have one.
         Assert.Equal(15, Content.All<ItemDefinition>().Count(i => i.Category == ItemCategory.Weapon && i.Base is null));
         Assert.Equal(12, Content.All<ItemDefinition>().Count(i => i.Base is not null));
