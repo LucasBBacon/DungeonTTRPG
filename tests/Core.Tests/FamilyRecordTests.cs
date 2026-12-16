@@ -234,12 +234,21 @@ public class FamilyRecordTests
     // pin: passes at HEAD (strict JSON refuses the unknown key; after Task 3 WeaponOrFocus refuses it by name); positive
     // control A_weapon_family_loads_with_its_W_20_1_fields.
     [InlineData(Pike, "\"strengthClass\": \"heavy\"", "\"strengthClass\": \"heavy\", \"armourCategory\": \"heavy\"", "$.families[0].armourCategory")]
-    // pin: passes at HEAD (WeaponStrengthClass has no heavyPlus); positive control
+    // pin: passes against the 4-row fixture at base 41d5875 (WeaponStrengthClass has no heavyPlus); with the 6-row
+    // fixture the base DTO refuses the leather row's armourCategory first. Positive control
     // A_weapon_family_loads_with_its_W_20_1_fields.
     [InlineData(Pike, "\"strengthClass\": \"heavy\"", "\"strengthClass\": \"heavyPlus\"", "$.families[0].strengthClass")]
     [InlineData(Pike, "\"verb\": \"verb.receive\"", "\"verb\": \"averb.supple\"", "$.families[0].verb")]
     // pin: passes at HEAD (as the pike row); positive control The_potion_and_key_families_load_with_the_new_fields_absent.
     [InlineData(Potion, "\"category\": \"consumable\"", "\"category\": \"consumable\", \"armourCategory\": \"light\"", "$.families[1].armourCategory")]
+    // pin: passes at base 41d5875 (strict JSON refuses the unknown key; now Read refuses it by name for every category);
+    // positive control A_weapon_family_loads_with_its_W_20_1_fields.
+    [InlineData(Pike, "\"strengthClass\": \"heavy\"", "\"strengthClass\": \"heavy\", \"defaultMonsterProfile\": {\"passive\": true}", "$.families[0].defaultMonsterProfile")]
+    // pin: passes at base 41d5875 (as the pike row); positive control The_potion_and_key_families_load_with_the_new_fields_absent.
+    [InlineData(Potion, "\"category\": \"consumable\"", "\"category\": \"consumable\", \"defaultMonsterProfile\": {\"passive\": true}", "$.families[1].defaultMonsterProfile")]
+    // An explicit null is still the key, refused (fix round 1, I1).
+    [InlineData(Leather, "\"strengthClass\": \"none\"", "\"strengthClass\": \"none\", \"defaultMonsterProfile\": null", "$.families[4].defaultMonsterProfile")]
+    [InlineData(Pike, "\"strengthClass\": \"heavy\"", "\"strengthClass\": \"heavy\", \"defaultMonsterProfile\": null", "$.families[0].defaultMonsterProfile")]
     public void Armour_and_shield_family_refusals(string record, string from, string to, string field)
     {
         string changed = record.Replace(from, to, StringComparison.Ordinal);
@@ -249,6 +258,17 @@ public class FamilyRecordTests
         var ex = Assert.Throws<ContentLoadException>(() => Load(text));
 
         Assert.Equal((FamiliesKind.File, field), (ex.File, ex.Field));
+    }
+
+    [Fact]
+    public void An_armour_or_shield_refusal_names_the_category_in_lower_case()
+    {
+        string changed = Leather.Replace("\"strengthClass\": \"none\"", "\"strengthClass\": \"none\", \"training\": \"light\"", StringComparison.Ordinal);
+        Assert.NotEqual(Leather, changed);
+
+        var ex = Assert.Throws<ContentLoadException>(() => Load(Fixture.Replace(Leather, changed, StringComparison.Ordinal)));
+
+        Assert.Contains("not an armour family", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

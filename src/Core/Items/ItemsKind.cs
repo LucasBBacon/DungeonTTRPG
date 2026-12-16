@@ -17,11 +17,10 @@ namespace Dungeon.Core.Items;
 /// (required, as <see cref="ArmourStrengthClass"/>), <c>armourCategory</c> (required on armour, refused on a shield),
 /// <c>verb</c> (an armour verb, optional on armour, refused on a shield), the SRD flags, and tags of <c>metal</c> only, into
 /// <see cref="FamilyDefinition.Armour"/> or <see cref="FamilyDefinition.Shield"/>; it refuses <c>training</c>,
-/// <c>improvised</c>, <c>focus</c> and <c>defaultMonsterProfile</c> (M1-22). The weapon and focus fields (M1-16a plan
-/// call 3) and <c>armourCategory</c> are refused, at <c>$.families[i].&lt;key&gt;</c>: on a family that is neither a weapon,
-/// focus, armour nor shield family; <c>armourCategory</c> on a weapon or focus family; <c>wave</c> missing on a weapon or
-/// focus family; <c>training</c>
-/// missing on a weapon family; <c>focus</c> on a weapon family; a weapon or focus family tag outside
+/// <c>improvised</c> and <c>focus</c>. <c>defaultMonsterProfile</c> (M1-22) is refused on every family, even as null. The
+/// weapon and focus fields (M1-16a plan call 3) and <c>armourCategory</c> are refused, at <c>$.families[i].&lt;key&gt;</c>:
+/// on a family that is neither a weapon, focus, armour nor shield family; <c>armourCategory</c> on a weapon or focus
+/// family; <c>wave</c> missing on a weapon or focus family; <c>training</c> missing on a weapon family; <c>focus</c> on a weapon family; a weapon or focus family tag outside
 /// <see cref="GroupTags"/> (W 10.2: chassis facts are fields, never tags); <c>bow</c> or <c>crossbow</c> without
 /// <c>launcher</c>; an <c>improvised</c> die that is not <c>NdS</c> with S in {4, 6, 8, 10, 12}; a <c>focus</c> without
 /// <c>tradition</c> or <c>hands</c>; unknown keys (strict JSON, so <c>strengthThreshold</c> and <c>ability</c> are refused,
@@ -74,6 +73,15 @@ public sealed class FamiliesKind : ContentKind
 
             string id = ItemsKind.PrefixedId(file, Member(at, "id"), f.Id, "family.");
             var category = ParseLowerEnum<ItemCategory>(file, Member(at, "category"), f.Category);
+            if (f.DefaultMonsterProfile.ValueKind != JsonValueKind.Undefined)
+            {
+                // Refused on every family, an explicit null included (AR 16.1; M1-17a lead's call 6).
+                throw new ContentLoadException(
+                    file.Name,
+                    Member(at, "defaultMonsterProfile"),
+                    "defaultMonsterProfile is read only by monster records, which M1-22 builds; it is not built yet.");
+            }
+
             var tags = ItemsKind.Tags(file, Member(at, "tags"), f.Tags);
             result.Add(category switch
             {
@@ -142,7 +150,7 @@ public sealed class FamiliesKind : ContentKind
         if (f.ArmourCategory is not null)
         {
             throw new ContentLoadException(
-                file.Name, Member(at, "armourCategory"), $"armourCategory belongs to an armour family, not a {category} family.");
+                file.Name, Member(at, "armourCategory"), $"armourCategory belongs to an armour family, not {(weapon ? "a weapon" : "a focus")} family.");
         }
 
         GroupTagsOnly(file, Member(at, "tags"), tags);
@@ -203,7 +211,6 @@ public sealed class FamiliesKind : ContentKind
             ("training", f.Training is not null, "a weapon family; armour training is the armour category"),
             ("improvised", f.Improvised is not null, "a weapon or focus family"),
             ("focus", f.Focus is not null, "a focus family"),
-            ("defaultMonsterProfile", f.DefaultMonsterProfile is not null, "M1-22's monster records; it is not built yet"),
             ("armourCategory", !armour && f.ArmourCategory is not null, "an armour family"),
             ("verb", !armour && f.Verb is not null, "an armour family"),
         ];
@@ -211,7 +218,8 @@ public sealed class FamiliesKind : ContentKind
         {
             if (present)
             {
-                throw new ContentLoadException(file.Name, Member(at, key), $"{key} belongs to {owner}, not a {category} family.");
+                throw new ContentLoadException(
+                    file.Name, Member(at, key), $"{key} belongs to {owner}, not {(armour ? "an armour" : "a shield")} family.");
             }
         }
 
@@ -333,8 +341,9 @@ public sealed class FamiliesKind : ContentKind
         [JsonPropertyName("adapted")] public bool? Adapted { get; set; }
         [JsonPropertyName("armourCategory")] public string? ArmourCategory { get; set; }
 
-        // Read only to refuse it by name (M1-17a lead's call 6): M1-22 builds it, with the monster records.
-        [JsonPropertyName("defaultMonsterProfile")] public JsonElement? DefaultMonsterProfile { get; set; }
+        // Read only to refuse it by name (M1-17a lead's call 6): M1-22 builds it, with the monster records. Not nullable,
+        // so an explicit null reads as JsonValueKind.Null and an absent key as Undefined.
+        [JsonPropertyName("defaultMonsterProfile")] public JsonElement DefaultMonsterProfile { get; set; }
     }
 
     private sealed class ImprovisedDto
