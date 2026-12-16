@@ -56,7 +56,8 @@ public sealed class RulesContext
         int ActionsPerTurn,
         WeaponsTuning Weapons,
         ImmutableArray<MonsterAttackProfile> MonsterProfiles,
-        ImmutableArray<UnitArmourTraining> ArmourTrainings);
+        ImmutableArray<UnitArmourTraining> ArmourTrainings,
+        ImmutableArray<MonsterArmour> MonsterArmours);
 
     private readonly Seams _seams;
 
@@ -97,7 +98,7 @@ public sealed class RulesContext
         _properties = properties;
         _implied = ImpliedIds(conditions);
         _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty,
-            ImmutableArray<UnitArmourTraining>.Empty);
+            ImmutableArray<UnitArmourTraining>.Empty, ImmutableArray<MonsterArmour>.Empty);
     }
 
     // A copy of other with the seams replaced (M1-13b plan call 9). Every table is taken as built, so
@@ -387,6 +388,78 @@ public sealed class RulesContext
         return Rechecked(new(this, _seams with { MonsterProfiles = profiles }), nameof(profiles));
     }
 
+    /// <summary>
+    /// The monster and natural armour seam (M1-17b lead's call 10; AR 12.1): each listed unit's worn armour or natural
+    /// offset and its shield, sorted by unit, each unit once. Keyed by unit, never faction; an entry decides alone, and a
+    /// unit not listed reads its inventory. A test seam, empty by default; M1-22 fills it from monster data. Rules, never
+    /// state: no digest or save carries it.
+    /// </summary>
+    internal ImmutableArray<MonsterArmour> MonsterArmours => _seams.MonsterArmours;
+
+    /// <summary>
+    /// This context with <see cref="MonsterArmours"/> set to <paramref name="entries"/> (a default array reads as empty).
+    /// Throws <see cref="ArgumentException"/> naming the entry unless no entry is null, the entries are sorted by unit with
+    /// each unit once, no entry has both worn armour and a natural offset, the worn item has an armour sub-record and the
+    /// shield a shield sub-record, each given item's family resolves, and the offset is from
+    /// <see cref="Items.Armour.NaturalOffsetMin"/> to <see cref="Items.Armour.NaturalOffsetMax"/>.
+    /// </summary>
+    internal RulesContext WithMonsterArmour(ImmutableArray<MonsterArmour> entries)
+    {
+        entries = entries.IsDefault ? ImmutableArray<MonsterArmour>.Empty : entries;
+        for (int i = 0; i < entries.Length; i++)
+        {
+            var entry = entries[i] ?? throw new ArgumentException($"Entry {i} is null.", nameof(entries));
+            if (i > 0 && entries[i - 1] is { } before && before.Unit.Value >= entry.Unit.Value)
+            {
+                throw new ArgumentException(
+                    $"Entry {i} ({entry.Unit.Value}) is not after ({before.Unit.Value}): entries are sorted by unit, each unit once.",
+                    nameof(entries));
+            }
+
+            if (entry.Worn is not null && entry.NaturalOffset is not null)
+            {
+                throw new ArgumentException(
+                    $"Entry {i} ({entry.Unit.Value}) has both worn armour {entry.Worn.Id} and a natural offset: at most one.", nameof(entries));
+            }
+
+            if (entry.Worn is { } worn)
+            {
+                if (worn.Armour is null)
+                {
+                    throw new ArgumentException($"Entry {i} ({entry.Unit.Value}) wears {worn.Id}, which is not armour.", nameof(entries));
+                }
+
+                if (FindFamily(worn.Family) is null)
+                {
+                    throw new ArgumentException($"Entry {i}'s worn {worn.Id} names the unknown family {worn.Family}.", nameof(entries));
+                }
+            }
+
+            if (entry.Shield is { } shield)
+            {
+                if (shield.Shield is null)
+                {
+                    throw new ArgumentException($"Entry {i} ({entry.Unit.Value}) holds {shield.Id} as a shield, which is not a shield.", nameof(entries));
+                }
+
+                if (FindFamily(shield.Family) is null)
+                {
+                    throw new ArgumentException($"Entry {i}'s shield {shield.Id} names the unknown family {shield.Family}.", nameof(entries));
+                }
+            }
+
+            if (entry.NaturalOffset is int offset && (offset < Items.Armour.NaturalOffsetMin || offset > Items.Armour.NaturalOffsetMax))
+            {
+                throw new ArgumentException(
+                    $"Entry {i} ({entry.Unit.Value}) has the natural offset {offset}, outside "
+                    + $"{Items.Armour.NaturalOffsetMin} to {Items.Armour.NaturalOffsetMax} (AR 12.1).",
+                    nameof(entries));
+            }
+        }
+
+        return new(this, _seams with { MonsterArmours = entries });
+    }
+
     // Final review RC-1: a seam that changes the derived dice (the profiles, or the tuning's Exploit dice and row dice)
     // checks the derived-part bound again, so no seam lets WeaponAttack.Plan build unpreviewable parts.
     private static RulesContext Rechecked(RulesContext next, string paramName)
@@ -514,6 +587,20 @@ public sealed class RulesContext
             if (profile.Unit == unit && string.Equals(profile.AbilityId, abilityId, StringComparison.Ordinal))
             {
                 return profile;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The <see cref="MonsterArmours"/> entry for <paramref name="unit"/>, or null if there is none.</summary>
+    internal MonsterArmour? MonsterArmourOf(UnitId unit)
+    {
+        foreach (var entry in _seams.MonsterArmours)
+        {
+            if (entry.Unit == unit)
+            {
+                return entry;
             }
         }
 

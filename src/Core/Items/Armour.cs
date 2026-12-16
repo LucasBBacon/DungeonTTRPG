@@ -29,6 +29,16 @@ public enum ArmourTraining
 public sealed record UnitArmourTraining(UnitId Unit, ArmourTraining Armour, bool Shields);
 
 /// <summary>
+/// One entry of the monster and natural armour seam (M1-17b lead's call 10; AR 12.1): what <paramref name="Unit"/> wears
+/// and holds for AC. <paramref name="Worn"/> is worn armour (an item with an <see cref="ItemDefinition.Armour"/>
+/// sub-record), or <paramref name="NaturalOffset"/> is natural armour (medium value plus the offset, from
+/// <see cref="Armour.NaturalOffsetMin"/> to <see cref="Armour.NaturalOffsetMax"/>), at most one of the two;
+/// <paramref name="Shield"/> is a held shield (an item with a <see cref="ItemDefinition.Shield"/> sub-record). An entry
+/// decides alone: the unit's inventory is not read. No <c>metal</c> until M1-22, which replaces the seam with data.
+/// </summary>
+public sealed record MonsterArmour(UnitId Unit, ItemDefinition? Worn, int? NaturalOffset, ItemDefinition? Shield);
+
+/// <summary>
 /// The armour queries (M1-17b). Training is derived, never stored on a unit, an item or the save: it is read from the
 /// <see cref="RulesContext.ArmourTrainings"/> seam, which M1-19 (the class <c>armourTraining</c>) and M1-22 (loadouts)
 /// replace with data. Never ask <see cref="Training.IsTrained"/> for armour or shields: it throws for a family with no
@@ -36,6 +46,12 @@ public sealed record UnitArmourTraining(UnitId Unit, ArmourTraining Armour, bool
 /// </summary>
 public static class Armour
 {
+    /// <summary>The lowest natural armour offset (AR 12.1).</summary>
+    public const int NaturalOffsetMin = -3;
+
+    /// <summary>The highest natural armour offset (AR 12.1).</summary>
+    public const int NaturalOffsetMax = 2;
+
     /// <summary>
     /// <paramref name="unit"/>'s armour training and shield training (AR 7.2): its <see cref="RulesContext.ArmourTrainings"/>
     /// entry, else <c>(Heavy, true)</c> for every unit, party or enemy, until M1-19 ("monsters are trained in their
