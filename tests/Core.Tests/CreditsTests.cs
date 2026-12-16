@@ -31,4 +31,13 @@ public class CreditsTests
     {
         Assert.Single(Regex.Matches(Credits(), "Wizards"));
     }
+
+    [Fact]
+    public void The_credits_name_the_armour_table()
+    {
+        Assert.Contains(
+            "the armour table (the `srd` armour and shield families)",
+            Collapse(Credits()),
+            StringComparison.Ordinal);
+    }
 }

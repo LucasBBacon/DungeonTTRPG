@@ -40,6 +40,9 @@ the rust monster), are written from memory. **Every SRD 5.2 name, value and
 magic-item mechanism must be checked against the SRD 5.2.1 document before
 any armour, shield or property record is written**, and every record
 flagged `srd` cites the entry it was checked against (section 15).
+**Done 2026-12-16 (M1-17a):** checked against the SRD 5.2.1 PDF (Armor
+table and Armor Training, p. 92). The record is 15.1; no divergence needed
+an owner ruling.
 
 **Waves:** M1 is the vertical slice (one class, levels 1–3, one floor,
 three enemy types, solo hero, basic loot). M2 is the full run with
@@ -1409,16 +1412,47 @@ Reliquary (Reliquary Shield, Uncommon): Raise, Guarding.
   splint, plate and shield.
 - **`adapted`, with the reason,** for: values banded by level; Strength 13
   and 15 mapped to +1 and +2, and soft; stealth disadvantage dropped for
-  Clatter; padded, ring mail and studded leather cut or folded.
+  Clatter; padded, ring mail and studded leather cut or folded; hard
+  training (cannot wear, greyed `Untrained`) for the SRD's untrained
+  penalties (Disadvantage on Strength and Dexterity D20 Tests, no
+  spellcasting) (7.2) **(M1-17a, SRD check 2026-12-16)**.
 - **Magic-item mechanisms cite SRD 5.1/5.2:** mithral (Fitted), adamantine
   (Adamant), arrow-catching (renamed Shelter), the rust monster (as a
   Pitted source).
 - **Original:** gambeson, brigandine, buckler, Reliquary Shield, tower
   shield and every armour verb. Ideas inspired by PF2e, DCSS, Lancer and
   others are labelled original and carry no names from those games.
-- **Credits** keep the verbatim SRD 5.2 and SRD 5.1 attributions (main
-  design 2) and confirm they cover the armour table and magic items.
+- **Credits** keep the verbatim SRD 5.2.1 and SRD 5.1 attributions (main
+  design 2) and confirm they cover the armour table and magic items (the
+  SRD 5.1 half: none, D-27; `CREDITS.md` names the armour table, M1-17a).
 - **Nothing is written to data before the SRD check** in the header.
+
+### 15.1 SRD 5.2.1 check (2026-12-16)
+
+**(M1-17a, SRD check 2026-12-16)** Checked against the SRD 5.2.1 PDF
+(Armor table and Armor Training, p. 92).
+
+| Family | SRD 5.2.1 | Verdict |
+|---|---|---|
+| Leather | Leather Armor: Light, 11 + Dex | Adapted: 12 + Dex, banded (6.2) |
+| Hide | Hide Armor: Medium, 12 + Dex (max 2) | Adapted: 13/14/15 + Dex (max +2), banded; shown "Hide Armour" |
+| Chain shirt | Chain Shirt: Medium, 13 + Dex (max 2) | Adapted: 13/14/15 + Dex (max +2), banded |
+| Chain mail | Chain Mail: Heavy, 16; Str 13; Stealth Disadvantage | Adapted: 16/17/18, banded; Str 13 as a soft +1 (7.1); Clatter for the Stealth Disadvantage and Weighty (speed −1 always) for the Strength speed reduction (7.3) |
+| Shield | Shield: +2; Utilize to don or doff | Match: +2, trained only; the bash is original (W 19) |
+
+Training is adapted for every category (7.2, AR 15). Stiff (7.3) on
+medium and heavy armour is an original cost, not an adaptation. Don and
+doff through the weapon sets is an inventory rule, not a record field, so
+the shield is not `adapted`.
+
+The magic-item mechanisms are present in SRD 5.2.1: Mithral Armor and
+Adamantine Armor (any medium or heavy except hide), Arrow-Catching Shield
+and the Rust Monster. The PR that ships the Fitted and Adamant records
+(M1-17d) cites Mithral and Adamantine and extends `CREDITS.md` to the
+adapted magic-item mechanisms (AR-45). Shelter (Arrow-Catching Shield) and
+Pitted (Rust Monster) cite theirs in M2 and Later.
+
+Every armour verb is original.
 
 ## 16. Data and the core
 
