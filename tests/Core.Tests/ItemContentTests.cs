@@ -133,16 +133,22 @@ public class ItemContentTests
     [InlineData("dagger in either hand", "equip.slot")]
     [InlineData("greataxe in the main hand at size 1", "equip.slot")]
     [InlineData("light two-hander", "weapon.light")]
+    [InlineData("armour without armour block", "armour")]
+    [InlineData("shield without shield block", "shield")]
+    [InlineData("shield block on a weapon", "shield")]
     public void Item_rule_refusals(string name, string field)
     {
         var potion = new ItemDefinition(
             "t", "item.t.potion", "family.potion", ItemCategory.Consumable, ConsumableKind.Potion, [], Rarity.Common, 1, EquipSlot.None, true);
         var longsword = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Longsword);
-        var shield = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Shield);
+        // M1-17a re-point: the shield and the mail come from the rules context, which holds the interim fixtures until
+        // Task 5 and the content records after it, so neither lookup needs an edit when the fixtures are re-pointed.
+        var shield = ItemFixtures.Rules().FindItem(ItemFixtures.Shield)!;
+        var mail = ItemFixtures.Rules().FindItem(ItemFixtures.ChainMail)!;
         var greataxe = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Greataxe);
         var dagger = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Dagger);
         var key = new ItemDefinition("t", "item.t.key", "family.key", ItemCategory.Key, null, [], Rarity.Mundane, 0, EquipSlot.None, false);
-        Assert.All(new[] { potion, longsword, shield, greataxe, dagger, key }, d => Assert.Null(ItemRules.Check(d, InventoryTuning.Default)));
+        Assert.All(new[] { potion, longsword, shield, mail, greataxe, dagger, key }, d => Assert.Null(ItemRules.Check(d, InventoryTuning.Default)));
 
         var item = name switch
         {
@@ -165,6 +171,9 @@ public class ItemContentTests
             "dagger in either hand" => dagger with { Slot = EquipSlot.Either },
             "greataxe in the main hand at size 1" => greataxe with { Slot = EquipSlot.MainHand, Size = 1 },
             "light two-hander" => greataxe with { Weapon = greataxe.Weapon! with { Light = true } },
+            "armour without armour block" => mail with { Armour = null },
+            "shield without shield block" => shield with { Shield = null },
+            "shield block on a weapon" => longsword with { Shield = shield.Shield },
             _ => throw new ArgumentException(name),
         };
 

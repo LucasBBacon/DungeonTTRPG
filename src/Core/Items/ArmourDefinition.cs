@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using Dungeon.Core.Canonical;
+using Dungeon.Core.Damage;
 
 namespace Dungeon.Core.Items;
 
@@ -74,6 +76,61 @@ public sealed record ShieldFamilyFacts(ArmourStrengthClass StrengthClass) : ICan
     {
         w.BeginRecord(1);
         w.Enum(0, StrengthClass);
+        w.EndRecord();
+    }
+}
+
+/// <summary>
+/// An armour item's sub-record (AR 16.1; M1-17a Task 4), on <see cref="ItemDefinition.Armour"/>, present exactly on
+/// armour (<see cref="ItemRules"/> rule 10): <c>armour{armourCategory, verb}</c>, both required. Each must equal its
+/// family's (<see cref="ArmourFamilyFacts"/>, "must equal", AR 16.1; lead's call 9); <c>ItemsKind.Resolve</c> refuses a
+/// difference. No value key is written here: the armour value, the Dexterity mode, the threshold, Clatter, Weighty and
+/// Stiff are derived from <c>armour.json</c> (AR 16.1; AR 17.1 rule 3).
+/// </summary>
+public sealed record ArmourItem(ArmourCategory Category, string Verb) : ICanonical
+{
+    /// <inheritdoc />
+    public void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(2);
+        w.Enum(0, Category);
+        w.String(1, Verb);
+        w.EndRecord();
+    }
+}
+
+/// <summary>
+/// A shield's bash (AR 10.2; M1-17a Task 4): <c>bash{dice, damageType, riderFlag?, verb}</c>. <see cref="Dice"/> is one
+/// die group, read as a weapon's is; <see cref="Verb"/> names a weapon verb (<c>verb.*</c>). <c>riderFlag</c> is refused
+/// unless false (W-9), so it is not stored.
+/// </summary>
+public sealed record ShieldBash(ImmutableArray<WeaponDice> Dice, DamageType DamageType, string Verb) : ICanonical
+{
+    /// <inheritdoc />
+    public void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(3);
+        w.List(0, Dice, (iw, d) => iw.String(0, d.ToString()));
+        w.Enum(1, DamageType);
+        w.String(2, Verb);
+        w.EndRecord();
+    }
+}
+
+/// <summary>
+/// A shield item's sub-record (AR 10.1–10.2; M1-17a lead's calls 7 and 8), on <see cref="ItemDefinition.Shield"/>,
+/// present exactly on a shield (<see cref="ItemRules"/> rule 11): <c>shield{kind, bash?}</c>. The kind and the bash sit
+/// on the item, the Strength class on the family (<see cref="ShieldFamilyFacts"/>). A <see cref="ShieldKind.Shield"/>
+/// has a <see cref="Bash"/> (AR 10.2).
+/// </summary>
+public sealed record ShieldItem(ShieldKind Kind, ShieldBash? Bash) : ICanonical
+{
+    /// <inheritdoc />
+    public void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(2);
+        w.Enum(0, Kind);
+        w.OptionalRecord(1, Bash);
         w.EndRecord();
     }
 }

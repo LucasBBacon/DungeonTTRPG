@@ -36,8 +36,12 @@ internal static class ItemFixtures
         Weapon(Dagger, EquipSlot.MainHand, 1, Melee([new(1, 4)], null, DamageType.Piercing, WeaponHands.OneHanded, light: true, thrown: 5, "verb.nick")),
         Weapon(Handaxe, EquipSlot.MainHand, 1, Melee([new(1, 6)], null, DamageType.Slashing, WeaponHands.OneHanded, light: true, thrown: 5, "verb.cleave")),
         Weapon(Greataxe, EquipSlot.TwoHand, 2, Melee([new(1, 12)], null, DamageType.Slashing, WeaponHands.TwoHanded, light: false, thrown: null, "verb.cleave")),
-        Gear(Shield, ItemCategory.Shield, EquipSlot.OffHand, 2),
-        Gear(ChainMail, ItemCategory.Armour, EquipSlot.Armour, 2),
+        // M1-17a Task 4: interim sub-records (ItemRules rules 10 and 11) until Task 5 re-points these ids to the content.
+        Gear(Shield, ItemCategory.Shield, EquipSlot.OffHand, 2) with
+        {
+            Shield = new ShieldItem(ShieldKind.Shield, new ShieldBash([new(1, 4)], DamageType.Bludgeoning, "verb.push")),
+        },
+        Gear(ChainMail, ItemCategory.Armour, EquipSlot.Armour, 2) with { Armour = new ArmourItem(ArmourCategory.Heavy, "averb.ringed") },
         Gear(Orb, ItemCategory.Focus, EquipSlot.OffHand, 1),
     ];
 

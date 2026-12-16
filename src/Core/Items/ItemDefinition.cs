@@ -156,8 +156,9 @@ public sealed record FamilyDefinition(
 
 /// <summary>
 /// An item record, <c>items/items.json</c>: <c>{id, family, category, kind?, tags?, rarity, size, equip: {slot},
-/// beltable, weapon?, base?, properties? {fixed}}</c>. Ids start <c>item.</c>. <see cref="Kind"/> is present exactly for
-/// a consumable, and <see cref="Weapon"/> exactly for a weapon (M1-16a plan call 2); the rules a record must keep are
+/// beltable, weapon?, base?, properties? {fixed}, armour?, shield?}</c>. Ids start <c>item.</c>. <see cref="Kind"/> is
+/// present exactly for a consumable, <see cref="Weapon"/> exactly for a weapon (M1-16a plan call 2), <see cref="Armour"/>
+/// exactly for armour and <see cref="Shield"/> exactly for a shield (AR 16.1; M1-17a Task 4); the rules a record must keep are
 /// <see cref="ItemRules.Check"/>. <see cref="Properties"/> holds the ids of the item's fixed <c>prop.*</c> records, in
 /// listed order (M1-16e-1 lead's call 1; empty for none, never default). <see cref="Base"/> names the mundane weapon a
 /// notable is built on; a notable's <see cref="Weapon"/> is its base's block, copied by the loader (lead's call 14).
@@ -175,7 +176,9 @@ public sealed record ItemDefinition(
     bool Beltable,
     WeaponDefinition? Weapon = null,
     ImmutableArray<string> Properties = default,
-    string? Base = null) : ContentRecord(File, Id)
+    string? Base = null,
+    ArmourItem? Armour = null,
+    ShieldItem? Shield = null) : ContentRecord(File, Id)
 {
     /// <summary>The ids of the item's fixed properties, in listed order; a default array reads as empty.</summary>
     public ImmutableArray<string> Properties { get; init; } = Properties.IsDefault ? ImmutableArray<string>.Empty : Properties;
@@ -183,7 +186,7 @@ public sealed record ItemDefinition(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(12);
+        w.BeginRecord(14);
         w.String(0, Id);
         w.String(1, Family);
         w.Enum(2, Category);
@@ -196,6 +199,8 @@ public sealed record ItemDefinition(
         w.OptionalRecord(9, Weapon);
         w.List(10, Properties, (iw, p) => iw.String(0, p));
         w.OptionalString(11, Base);
+        w.OptionalRecord(12, Armour);
+        w.OptionalRecord(13, Shield);
         w.EndRecord();
     }
 }

@@ -81,7 +81,7 @@ internal static class PropertyFixtures
         return index;
     }
 
-    private static string StringLine(string key, string text, string field) =>
+    internal static string StringLine(string key, string text, string field) =>
         $"{{\"key\": \"{key}\", \"text\": \"{text}\", \"field\": \"{field}\"}}";
 
     // The line holding the record whose `name` is `value`.

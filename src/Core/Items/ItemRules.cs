@@ -5,7 +5,7 @@ using System.Linq;
 namespace Dungeon.Core.Items;
 
 /// <summary>
-/// The rules an item record keeps (M1-15a plan call 1; rules 6–9 M1-16a plan call 2) and the queries read from a record:
+/// The rules an item record keeps (M1-15a plan call 1; rules 6–9 M1-16a plan call 2; rules 10 and 11 M1-17a Task 4) and the queries read from a record:
 /// stack size, light, stacking and pack cost.
 /// </summary>
 public static class ItemRules
@@ -22,7 +22,8 @@ public static class ItemRules
     /// ASCII; (6) <c>weapon{}</c> is present exactly on a weapon; (7) no weapon or focus item has a chassis-fact tag
     /// (<c>light</c>, <c>heavy</c>, <c>finesse</c> or <c>reach</c>; W 10.2); (8) a weapon's slot is <c>twoHand</c> exactly
     /// when its <c>weapon.hands</c> is <c>twoHanded</c>, and <c>mainHand</c> otherwise; (9) <c>weapon.light</c> is never set
-    /// on a two-handed weapon.
+    /// on a two-handed weapon; (10) <c>armour{}</c> is present exactly on armour; (11) <c>shield{}</c> is present exactly on a
+    /// shield (AR 16.1).
     /// </summary>
     public static string? Check(ItemDefinition item, InventoryTuning tuning) => Problem(item, tuning)?.Message;
 
@@ -60,7 +61,7 @@ public static class ItemRules
         return item.Size;
     }
 
-    /// <summary>As <see cref="Check"/>, with the record field that breaks the rule (<c>kind</c>, <c>equip.slot</c>, <c>size</c>, <c>beltable</c>, <c>tags</c>, <c>weapon</c> or <c>weapon.light</c>).</summary>
+    /// <summary>As <see cref="Check"/>, with the record field that breaks the rule (<c>kind</c>, <c>equip.slot</c>, <c>size</c>, <c>beltable</c>, <c>tags</c>, <c>weapon</c>, <c>weapon.light</c>, <c>armour</c> or <c>shield</c>).</summary>
     internal static (string Field, string Message)? Problem(ItemDefinition item, InventoryTuning tuning)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -154,6 +155,24 @@ public static class ItemRules
             {
                 return ("weapon.light", "a two-handed weapon is never light.");
             }
+        }
+
+        // 10. armour{} if and only if armour.
+        bool armour = item.Category == ItemCategory.Armour;
+        if (armour != item.Armour is not null)
+        {
+            return ("armour", armour
+                ? "armour has an armour block."
+                : $"only armour has an armour block; this item is a {category}.");
+        }
+
+        // 11. shield{} if and only if a shield.
+        bool shield = item.Category == ItemCategory.Shield;
+        if (shield != item.Shield is not null)
+        {
+            return ("shield", shield
+                ? "a shield has a shield block."
+                : $"only a shield has a shield block; this item is a {category}.");
         }
 
         return null;
