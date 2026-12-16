@@ -40,9 +40,9 @@ the rust monster), are written from memory. **Every SRD 5.2 name, value and
 magic-item mechanism must be checked against the SRD 5.2.1 document before
 any armour, shield or property record is written**, and every record
 flagged `srd` cites the entry it was checked against (section 15).
-**Done 2026-12-16 (M1-17a):** checked against the SRD 5.2.1 PDF (Armor
-table and Armor Training, p. 92). The record is 15.1; no divergence needed
-an owner ruling.
+**Done:** checked against the SRD 5.2.1 PDF (Armor table and Armor
+Training, p. 92). The record is 15.1; no divergence needed an owner
+ruling. **(M1-17a, SRD check 2026-12-16)**
 
 **Waves:** M1 is the vertical slice (one class, levels 1–3, one floor,
 three enemy types, solo hero, basic loot). M2 is the full run with
@@ -164,7 +164,7 @@ Errata found while designing; each is fixed by a change in section 21.
 
 | # | Finding | Fix |
 |---|---|---|
-| F1 | The enemies 19.1 raider (a level 2 soldier with a spear and no shield) breaks the soldier kit rule ("reach weapon or shield + Shove") | Add `offHand: item.shield`; armour becomes gambeson (M2). With Dexterity in the secondary slot, AC 12 + 1 + 2 = 15 at L0–2 and 12 + 2 + 2 = 16 at L3–4, in band at every shift from −2 to +2 (AR-28). |
+| F1 | The enemies 19.1 raider (a level 2 soldier with a spear and no shield) breaks the soldier kit rule ("reach weapon or shield + Shove") | Add `offHand: item.shield` (the item id is `item.shield.shield`, **M1-17a lead's call 10**); armour becomes gambeson (M2). With Dexterity in the secondary slot, AC 12 + 1 + 2 = 15 at L0–2 and 12 + 2 + 2 = 16 at L3–4, in band at every shift from −2 to +2 (AR-28). |
 | F2 | Enemies 5.6's gear line reads "Hide: light"; the SRD has hide as medium | Hide is medium: the non-metal medium armour (AR-19) |
 | F3 | Plated's "counts as heavy" could be read as switching the unit to the flat heavy formula, and its +2 AC has no place in the AC query | Category-reading rules only (Corroded, piercing, Clatter); the AC formula is unchanged; its +2 is the `traits` term of the AC query (6.1); its speed −1 is the heavy speed penalty, paid once (7.3, AR-27) |
 | F4 | Enemies 7.3 says "AC moves by the table's AC change", which does not fit loadout AC computed from a formula | AC is recomputed from the loadout; a legal shift whose AC leaves the band fails validation (AR-22) |
@@ -881,7 +881,7 @@ shield { kind: shield|buckler|reliquary|tower,
 |---|---|---|---|
 | **Shield** (round, heater and kite are skins) | **M1** | +2 | **Bash:** 1d4 B, Push, riderFlag false. Replaces one attack, like Shove; not an off-hand attack. Strength + proficiency to hit, Strength to damage, so it never qualifies for Exploit. The Push is verb-sourced (weapons 7.2 rule 4); Push signatures apply. Blocks the versatile die. |
 | **Buckler** | M2 | +1 | No bash, no Parry. **Grip rule:** see below. It counts as holding the off hand for every other rule (staff focus off; no light + light). **For versatile wielders** (longsword, battleaxe, warhammer, war pick, spear, trident); with mace, flail, sabre or rapier the shield is better, and the card says so. |
-| **Reliquary Shield** | M2 | +1 | **Notable only** (Uncommon and up; built on `item.shield`; never sold or in kits), so the mundane holy symbol is never dominated. `focus{tradition: divine, hands: off, focusVerb: fverb.spare}` plus the standard focus improvised bash, 1d4 B with no verb (weapons 21.1 rule 9); no shield bash. Rolls `props.shield_minor` only, never focus or `fverb` tables. Shield training gives the AC and the properties; the divine tradition gives Withhold. This is the one exception to weapons 14's rule that an untrained focus's properties are inert (AR-44). Notched can suppress Spare, never the AC. Rod + Reliquary is legal (weapons 11.1). Counts under the `shield` family cap. |
+| **Reliquary Shield** | M2 | +1 | **Notable only** (Uncommon and up; built on `item.shield`, the M1 item `item.shield.shield` **(M1-17a lead's call 10)**; never sold or in kits), so the mundane holy symbol is never dominated. `focus{tradition: divine, hands: off, focusVerb: fverb.spare}` plus the standard focus improvised bash, 1d4 B with no verb (weapons 21.1 rule 9); no shield bash. Rolls `props.shield_minor` only, never focus or `fverb` tables. Shield training gives the AC and the properties; the divine tradition gives Withhold. This is the one exception to weapons 14's rule that an untrained focus's properties are inert (AR-44). Notched can suppress Spare, never the AC. Rod + Reliquary is legal (weapons 11.1). Counts under the `shield` family cap. |
 | **Tower shield** | Later | +2 | Grants **Interpose**. Soft Strength +1 (Strained: speed −2, Interpose off). No bash. Falls back to +1 AC if it dominates the shield for Strength users. |
 
 **Buckler grip rule (lead's call; AR-43, AR-48).** The grip is declared,
@@ -1260,7 +1260,9 @@ or F2+ pike variant, never at room level 1 (cross-document comparison
 2026-11-23, CC-2).
 
 - **M1 families:** leather, hide, chain shirt, chain mail, shield,
-  unarmoured, natural.
+  unarmoured, natural. Unarmoured and natural are not family records:
+  unarmoured is an empty armour slot, and natural armour is a monster
+  input (the M1-17b seam; M1-22 data) **(M1-17a lead's call 16)**.
 - **M1 verbs:** Supple, Sure-Footed, Ringed. Supple fires against soldier
   and swarmer zones; Sure-Footed against the brute's Shove; Ringed against
   the claw brute's Bleeding.
@@ -1416,15 +1418,18 @@ Reliquary (Reliquary Shield, Uncommon): Raise, Guarding.
   training (cannot wear, greyed `Untrained`) for the SRD's untrained
   penalties (Disadvantage on Strength and Dexterity D20 Tests, no
   spellcasting) (7.2) **(M1-17a, SRD check 2026-12-16)**.
-- **Magic-item mechanisms cite SRD 5.1/5.2:** mithral (Fitted), adamantine
-  (Adamant), arrow-catching (renamed Shelter), the rust monster (as a
-  Pitted source).
+- **Magic-item mechanisms cite SRD 5.2.1** (the 15.1 table's notes):
+  mithral (Fitted), adamantine (Adamant), arrow-catching (renamed
+  Shelter), the rust monster (as a Pitted source). Each citation ships
+  with its record: Fitted and Adamant in M1-17d, Shelter in M2 and Pitted
+  Later (15.1) **(M1-17a, SRD check 2026-12-16)**.
 - **Original:** gambeson, brigandine, buckler, Reliquary Shield, tower
   shield and every armour verb. Ideas inspired by PF2e, DCSS, Lancer and
   others are labelled original and carry no names from those games.
 - **Credits** keep the verbatim SRD 5.2.1 and SRD 5.1 attributions (main
   design 2) and confirm they cover the armour table and magic items (the
-  SRD 5.1 half: none, D-27; `CREDITS.md` names the armour table, M1-17a).
+  SRD 5.1 half: none, D-27; `CREDITS.md` names the armour table)
+  **(M1-17a, SRD check 2026-12-16)**.
 - **Nothing is written to data before the SRD check** in the header.
 
 ### 15.1 SRD 5.2.1 check (2026-12-16)
@@ -1485,6 +1490,33 @@ Every armour verb is original.
 - **Monster types:** `{natural: offset, metal?}` (12.1) and the Dexterity
   spread slot (12.2).
 
+**As built in M1-17a:**
+- **No stored `training`.** Armour training is the family's
+  `armourCategory`, compared with the unit's training ordinal (7.2), and
+  shield training is the `shield` category; a stored key would only repeat
+  them. An optional key can be added if M2 needs a family-specific
+  training **(M1-17a lead's call 6)**.
+- **`shield{}` is split.** `kind` and `bash` sit on the item's
+  `shield{kind, bash}` sub-record, so a later sibling under the `shield`
+  family can differ by kind; `strengthClass` sits on the family. `grants`
+  (tower shield, Later) and `focus` (Reliquary, M2) are refused until
+  their wave, and `bash.riderFlag` unless false (W-9) **(M1-17a lead's
+  call 7)**.
+- **`strengthClass` is on the family only**, armour and shield alike
+  (`none | heavy | heavyPlus`, required); no item writes it **(M1-17a
+  lead's calls 6 and 7)**.
+- **Averb `effectKinds` use the shared closed list** of weapons 20.1,
+  which gains `incomingDisadvantage`, `saveAdvantage` and
+  `preventCondition` **(M1-17a lead's call 13)**.
+- **The averb record takes no `isReaction`, `srd` or `text`.** An armour
+  verb is never a reaction (8.1 rule 1) and always original (15), so the
+  strict record refuses `isReaction`, `srd`, `srdSource` and `adapted`;
+  its name and text are the strings `<id>.name` and `<id>.text`.
+  `previewHint` is `rollMode | prevention`, and `hook` names one of the
+  closed armour-verb hook ids **(M1-17a lead's call 12)**.
+- `defaultMonsterProfile` is not built: monster records read it, so it
+  arrives in M1-22 **(M1-17a lead's call 6)**.
+
 ### 16.2 Tuning file
 
 ```json
@@ -1514,6 +1546,25 @@ file's hash, as `inventory.json` does. **(lead's call)**
 `acEnvelope.coverMinHitPermille` 250 is 11 item 1's positional row (M2;
 TR-4, room terrain Q1, agreed) (cross-document comparison 2026-11-23,
 CC-52).
+
+**As built in M1-17a:**
+- **The allowlist names family ids.** No `armour.*` ids exist, so the
+  entry is `["family.chain_shirt", "family.chain_mail", "averb.ringed"]`;
+  it keeps its three elements. The loader checks the entry's shape and
+  that its verb is an armour verb; rule 1's check reads the two family ids
+  **(M1-17a lead's call 5)**.
+- **Only the keys M1 reads ship** in `items/armour.json`:
+  `unarmouredBase`, `valueByCategory`, `dexMode`, `mediumDexCap`,
+  `strengthByClass`, `heavySpeedPenalty`, `strainedSpeedPenalty`,
+  `heavyStealthPenalty`, `stiffCategories`, `shieldAc` (`shield` only),
+  `critDowngradeCapPerFight`, `reactionAcBonusesPerAttack`,
+  `gearRollModeEffectsPerAttack`, `sharedVerbAllowlist` and
+  `validation.verbDefencePermille` (the three M1 verbs). The rest are
+  refused until their step: `piercing`, `armourReductionCap`, `pittedCap`
+  and `pittedRepairDifficulty` (M2 or Later), `acEnvelope` (M1-22, with
+  17.1 rule 15) and `validation.controlValue` (Shoulder, M2); the
+  `buckler`, `reliquary` and `tower` rows of `shieldAc` arrive with their
+  kinds **(M1-17a lead's call 4)**.
 
 ### 16.3 State, queries and events
 
@@ -1584,7 +1635,8 @@ The build fails when **(lead's call)**:
 1. An armour family other than unarmoured or natural has other than one
    verb, or two armour families share a verb, in any categories, except a
    pair in `sharedVerbAllowlist` in `armour.json` (only chain shirt and
-   chain mail for Ringed).
+   chain mail for Ringed). Unarmoured and natural are not family records
+   (13.6) **(M1-17a lead's call 16)**.
 2. A verb uses a condition from a later wave than its own.
 3. A record writes an armour value, Dexterity cap, threshold, stealth,
    speed or Stiff.
@@ -1636,6 +1688,11 @@ The build fails when **(lead's call)**:
 18. A record flagged `srd` lacks `srdSource`, or an adapted record lacks
     `adapted`.
 19. An issued monster loadout is Strained at any legal level shift.
+
+Each rule's owner (a load refusal, a static check that passes on the M1
+data, or a named deferral) is the roadmap README table "AR 17.1 on the M1
+data" (`docs/roadmap/README.md`), which `AR171CheckTests` parses **(M1-17a
+lead's call 18)**.
 
 ### 17.2 Tests
 
@@ -1854,7 +1911,7 @@ the client and is applied only if the lead switches E+ on through the
 | AR-25 | 11.1, scorer terms; 17.3, Kiter and Raider targeting | Candidates are scored through the resolve preview with armour verbs and spent state; "lowest AC" means visible AC | Lead |
 | AR-26 | 15.3, step 4, "Legal means…" | For a notable armour or shield, legal also means: the carrier's worn issue armour has the same `armourCategory` (natural never matches) or the same shield kind; its derived AC is unchanged; its rolled properties pass the role-answer rule; reaction properties within the 9.1 caps (armour design 12.6). The agreed 15.4 table is unchanged. | Lead |
 | AR-27 | 17.2, Plated | "Counts as heavy" for category-reading rules only; its +2 AC is the `traits` term of the AC query, never part of the armour value; its speed −1 is the heavy speed penalty, paid once (F3; armour design 6.1, 7.3) | Lead |
-| AR-28 | 19.1, `monster.raider_spear` | `offHand: item.shield`, `armour: item.gambeson`; `levelShift` [−2, 2] is unchanged (in band throughout) (F1) | Lead |
+| AR-28 | 19.1, `monster.raider_spear` | `offHand: item.shield` (the item id is `item.shield.shield`, **M1-17a lead's call 10**), `armour: item.gambeson`; `levelShift` [−2, 2] is unchanged (in band throughout) (F1) | Lead |
 | AR-29 | 20.1, 20.3, 25 | Validation rules 4, 5, 6, 8, 15 and 19 of armour design 17.1; armour simulator rows; dependency pointer | Lead |
 
 **Items design (2026-11-16):**

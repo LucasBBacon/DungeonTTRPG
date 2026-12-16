@@ -2107,6 +2107,11 @@ call 4)**.
 - **Property records** declare `effectKinds[]` from the same closed list
   (for example `advantage`, `extraDice`, `forcedMove`, `selfMove`,
   `reachUp`, `rangeUp`, `acIgnore`, `reaction`, `typeChange`, `rider`).
+- **Armour verbs** (`averb.*`, armour design 16.1) declare `effectKinds[]`
+  from the same closed list, which gains `incomingDisadvantage` (Supple;
+  Sure-Footed's Shove half), `saveAdvantage` (Sure-Footed's Prone half)
+  and `preventCondition` (Ringed). No weapon verb or property declares
+  them **(M1-17a lead's call 13)**.
 - Monster weapon at-wills are `weaponAttack: true` records and may
   declare `ability` (6.2; enemies 5.2); dice, reach and verb come from the
   held item **(agreed 2026-12-09, M1-16b ruling 1)**.
