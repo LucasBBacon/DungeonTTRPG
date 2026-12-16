@@ -71,6 +71,7 @@ public sealed class RulesContext
         ImmutableArray<PoolDefinition> pools,
         ImmutableArray<AbilityDefinition> abilities,
         InventoryTuning inventory,
+        ArmourTuning armour,
         ImmutableArray<ItemDefinition> items,
         ImmutableArray<FamilyDefinition> families,
         WeaponsTuning weapons,
@@ -88,6 +89,7 @@ public sealed class RulesContext
         _pools = pools;
         _abilities = abilities;
         Inventory = inventory;
+        Armour = armour;
         _items = items;
         _families = families;
         _verbs = verbs;
@@ -112,6 +114,7 @@ public sealed class RulesContext
         _pools = other._pools;
         _abilities = other._abilities;
         Inventory = other.Inventory;
+        Armour = other.Armour;
         _items = other._items;
         _families = other._families;
         _verbs = other._verbs;
@@ -135,6 +138,7 @@ public sealed class RulesContext
         ImmutableArray<PoolDefinition>.Empty,
         ImmutableArray<AbilityDefinition>.Empty,
         InventoryTuning.Default,
+        ArmourTuning.Default,
         ImmutableArray<ItemDefinition>.Empty,
         ImmutableArray<FamilyDefinition>.Empty,
         WeaponsTuning.Default,
@@ -206,6 +210,7 @@ public sealed class RulesContext
             SortedPools(pools ?? ImmutableArray<PoolDefinition>.Empty),
             SortedAbilities(content.All<AbilityDefinition>(), abilities ?? ImmutableArray<AbilityDefinition>.Empty),
             inventory,
+            content.Find<ArmourTuning>(ArmourTuning.RecordId) ?? ArmourTuning.Default,
             SortedItems(content.All<ItemDefinition>(), items ?? ImmutableArray<ItemDefinition>.Empty, inventory),
             content.All<FamilyDefinition>(),
             content.Find<WeaponsTuning>(WeaponsTuning.RecordId) ?? WeaponsTuning.Default,
@@ -497,6 +502,12 @@ public sealed class RulesContext
 
     /// <summary>The inventory tuning: the loaded <c>items/inventory.json</c>, else <see cref="InventoryTuning.Default"/> (ITEMS 5.1).</summary>
     public InventoryTuning Inventory { get; }
+
+    /// <summary>
+    /// The armour tuning: the loaded <c>items/armour.json</c>, else <see cref="ArmourTuning.Default"/> (AR 16.2). Nothing
+    /// reads it until M1-17b.
+    /// </summary>
+    public ArmourTuning Armour { get; }
 
     /// <summary>The weapon tuning: the loaded <c>items/weapons.json</c>, else <see cref="WeaponsTuning.Default"/> (W 20.2).</summary>
     public WeaponsTuning Weapons => _seams.Weapons;

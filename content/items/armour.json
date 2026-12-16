@@ -1,0 +1,19 @@
+{
+  "unarmouredBase": 10,
+  "valueByCategory": { "light": [12, 12, 12], "medium": [13, 14, 15], "heavy": [16, 17, 18] },
+  "dexMode": { "unarmoured": "full", "light": "full", "medium": "capped", "heavy": "none" },
+  "mediumDexCap": 2,
+  "strengthByClass": { "none": null, "heavy": 1, "heavyPlus": 2 },
+  "heavySpeedPenalty": 1,
+  "strainedSpeedPenalty": 2,
+  "heavyStealthPenalty": 5,
+  "stiffCategories": ["medium", "heavy"],
+  "shieldAc": { "shield": 2 },
+  "critDowngradeCapPerFight": 2,
+  "reactionAcBonusesPerAttack": 1,
+  "gearRollModeEffectsPerAttack": 1,
+  "sharedVerbAllowlist": [["family.chain_shirt", "family.chain_mail", "averb.ringed"]],
+  "validation": {
+    "verbDefencePermille": { "averb.supple": 20, "averb.sure_footed": 15, "averb.ringed": 10 }
+  }
+}

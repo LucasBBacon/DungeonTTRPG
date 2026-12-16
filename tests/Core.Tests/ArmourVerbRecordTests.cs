@@ -167,10 +167,11 @@ public class ArmourVerbRecordTests
         Assert.True(kind.IdsAreContentIds);
         Assert.False(kind.ReadByGeneration);
 
-        // After the effects kind, before the families kind.
+        // After the armour tuning kind, before the families kind. Re-pinned by M1-17a Task 2: ArmourKind
+        // (items/armour.json) now sits between the effects kind and this one.
         var all = ContentKinds.All;
         int at = all.IndexOf(all.Single(k => k is ArmourVerbsKind));
-        Assert.IsType<EffectsKind>(all[at - 1]);
+        Assert.IsType<ArmourKind>(all[at - 1]);
         Assert.IsType<FamiliesKind>(all[at + 1]);
 
         var names = all.Select(k => k.FileName).ToArray();
