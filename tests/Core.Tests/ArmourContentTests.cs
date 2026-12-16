@@ -27,10 +27,10 @@ public class ArmourContentTests
 
     [Theory]
     //          f              category  armourCategory strengthClass verb                 tags     adapted srdSource
-    [InlineData("chain_mail",  "armour", "heavy",       "heavy",      "averb.ringed",      "metal", true,   "SRD 5.2.1, Armor table (p. 92): Chain Mail; adapted: AC banded by level (AR 6.2), Strength 13 as a soft +1 (AR 7.1), Clatter for Stealth Disadvantage, Weighty speed -1 for the Strength speed reduction (AR 7.3)")]
-    [InlineData("chain_shirt", "armour", "medium",      "none",       "averb.ringed",      "metal", true,   "SRD 5.2.1, Armor table (p. 92): Chain Shirt; adapted: AC banded by level (AR 6.2)")]
-    [InlineData("hide",        "armour", "medium",      "none",       "averb.sure_footed", "",      true,   "SRD 5.2.1, Armor table (p. 92): Hide Armor; adapted: AC banded by level (AR 6.2)")]
-    [InlineData("leather",     "armour", "light",       "none",       "averb.supple",      "",      true,   "SRD 5.2.1, Armor table (p. 92): Leather Armor; adapted: AC banded by level (AR 6.2)")]
+    [InlineData("chain_mail",  "armour", "heavy",       "heavy",      "averb.ringed",      "metal", true,   "SRD 5.2.1, Armor table (p. 92): Chain Mail; adapted: AC banded by level (AR 6.2), Strength 13 as a soft +1 (AR 7.1), Clatter for Stealth Disadvantage, Weighty speed -1 for the Strength speed reduction (AR 7.3), hard training for the untrained penalties (AR 7.2)")]
+    [InlineData("chain_shirt", "armour", "medium",      "none",       "averb.ringed",      "metal", true,   "SRD 5.2.1, Armor table (p. 92): Chain Shirt; adapted: AC banded by level (AR 6.2), hard training for the untrained penalties (AR 7.2)")]
+    [InlineData("hide",        "armour", "medium",      "none",       "averb.sure_footed", "",      true,   "SRD 5.2.1, Armor table (p. 92): Hide Armor; adapted: AC banded by level (AR 6.2), hard training for the untrained penalties (AR 7.2)")]
+    [InlineData("leather",     "armour", "light",       "none",       "averb.supple",      "",      true,   "SRD 5.2.1, Armor table (p. 92): Leather Armor; adapted: AC 12 + Dex for 11 + Dex (AR 6.2), hard training for the untrained penalties (AR 7.2)")]
     [InlineData("shield",      "shield", null,          "none",       null,                "",      false,  "SRD 5.2.1, Armor table (p. 92): Shield")]
     public void The_five_M1_families_carry_the_AR_13_1_facts(
         string f, string category, string? armourCategory, string strengthClass, string? verb, string tags, bool adapted, string srdSource)

@@ -117,6 +117,25 @@ public class ArmourItemTests
         Assert.Contains(fragment, ex.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("leather")]
+    [InlineData("shield")]
+    public void An_item_of_a_later_wave_armour_or_shield_family_is_refused(string record)
+    {
+        // Final review RL-2: the weapon stub refusal (WeaponRecordTests.An_item_of_a_later_wave_stub_family_is_refused)
+        // covers armour and shield families too, so an M2 family's item cannot load before its step.
+        string family = record == "leather" ? LeatherFamily : ShieldFamily;
+        string later = family.Replace("\"wave\": \"M1\"", "\"wave\": \"M2\"", StringComparison.Ordinal);
+        Assert.NotEqual(family, later);
+        string id = record == "leather" ? LeatherId : ShieldId;
+
+        var files = ItemFixtures.EditedRepository(record == "leather" ? Edits(leatherFamily: later) : Edits(shieldFamily: later));
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(files));
+
+        Assert.Equal((ItemsKind.File, $"$.items[{PropertyFixtures.ItemIndex(files, id)}].family"), (ex.File, ex.Field));
+        Assert.Contains("is a M2 stub; its step fills it", ex.Message, StringComparison.Ordinal);
+    }
+
     // --- The canonical bytes ---
 
     [Theory]
@@ -164,10 +183,10 @@ public class ArmourItemTests
 
     // The fixture families, items and name strings, each in ordinal place.
     private static (string File, Func<string, string> Edit)[] Edits(
-        string leatherFamily = LeatherFamily, string leather = Leather, string shield = Shield) =>
+        string leatherFamily = LeatherFamily, string leather = Leather, string shield = Shield, string shieldFamily = ShieldFamily) =>
     [
         (FamiliesKind.File, text => PropertyFixtures.InsertOrdinal(
-            PropertyFixtures.InsertOrdinal(text, "id", "family.test.leather", leatherFamily), "id", "family.test.shield", ShieldFamily)),
+            PropertyFixtures.InsertOrdinal(text, "id", "family.test.leather", leatherFamily), "id", "family.test.shield", shieldFamily)),
         (ItemsKind.File, text => PropertyFixtures.InsertOrdinal(
             PropertyFixtures.InsertOrdinal(text, "id", LeatherId, leather), "id", ShieldId, shield)),
         (Strings, text => PropertyFixtures.InsertOrdinal(

@@ -374,7 +374,7 @@ public sealed class FamiliesKind : ContentKind
 /// (W 20.1). Reach above <c>reachMax</c> and <c>minReach</c> above <c>reach</c> are left to the W 21.1 static check.
 /// <see cref="Resolve"/> checks each record with <see cref="ItemRules.Check"/> against the loaded tuning (else
 /// <see cref="InventoryTuning.Default"/>); that its family exists with the same category, is not a focus family (focus
-/// items are M2) and is not a stub of a wave later than <see cref="Waves.Build"/>; that <c>weapon.verb</c> names a verb;
+/// items are M2) and, for a weapon, armour or shield family, is not a stub of a wave later than <see cref="Waves.Build"/>; that <c>weapon.verb</c> names a verb;
 /// and that it has the name string <c>&lt;id&gt;.name</c>.
 /// The armour and shield sub-records (AR 16.1, AR 10.1–10.2; M1-17a lead's calls 7–9): <c>armour{armourCategory,
 /// verb}</c>, both required, and <c>shield{kind, bash?}</c> with <c>bash{dice, damageType, riderFlag?, verb}</c>. Strict
@@ -471,13 +471,16 @@ public sealed class ItemsKind : ContentKind
                     FileName, Member(at, "category"), $"the family \"{family.Id}\" is a {family.Category}, not a {item.Category}.");
             }
 
-            CheckArmourAndShield(set, at, item, family);
-
-            if (family.Category == ItemCategory.Weapon && family.Wave is { } wave && wave > Waves.Build)
+            // A weapon, armour or shield family of a later wave is a stub its step fills (final review RL-2 adds armour
+            // and shields); refused before the sub-record checks, which would only restate it.
+            if (family.Category is ItemCategory.Weapon or ItemCategory.Armour or ItemCategory.Shield
+                && family.Wave is { } wave && wave > Waves.Build)
             {
                 throw new ContentLoadException(
                     FileName, Member(at, "family"), $"the family \"{family.Id}\" is a {wave} stub; its step fills it.");
             }
+
+            CheckArmourAndShield(set, at, item, family);
 
             if (family.Category == ItemCategory.Focus)
             {
