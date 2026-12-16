@@ -1198,13 +1198,13 @@ internal static class Resolution
     // marks the round and returns its VerbFired without raising it, with a fresh damage event: no damage, no step 7, 10
     // or 12, no Exploit) when the run goes on and WeaponAttack.FloorerQualifies holds on the post-window result with
     // `parried` and the plan's WeaponAttack.ToppleMissByFor; Binding Parry (BindingParried); then exactly one closing
-    // event, unless the run ended: the topple's VerbFired, otherwise Aim's or Lunge's (Qualified). A Topple weapon
-    // never aims or lunges, so the two never compete; the miss is not a hit for any rule. Then the stop. On a hit the
-    // step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for the user, its
-    // frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up); else, off the
-    // user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3) and LandWeapon lands it as the charge;
-    // otherwise LandWeapon. `preWindow` is the setup before the reaction window (the plan's, or the suspended frame's),
-    // which Graze's reaction test reads (W 7.6).
+    // event, unless the run ended: the topple's VerbFired, otherwise Aim's, Lunge's or Pry's (Qualified). A Topple
+    // weapon never aims, lunges or pries, so the two never compete; the miss is not a hit for any rule. Then the stop.
+    // On a hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for
+    // the user, its frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up);
+    // else, off the user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3) and LandWeapon lands it as
+    // the charge; otherwise LandWeapon. `preWindow` is the setup before the reaction window (the plan's, or the
+    // suspended frame's), which Graze's reaction test reads (W 7.6).
     private static GameState Struck(
         RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup preWindow, ContestSetup setup,
         D20Roll roll, bool parried, ImmutableArray<GameEvent>.Builder events)
@@ -1226,7 +1226,7 @@ internal static class Resolution
             s = BindingParried(rules, s, target, use.User, parried, events);
 
             // M1-16c-2 lead's call 4 and M1-16e-2 lead's call 3: the miss branch's one closing event, unless the run ended:
-            // the Floorer topple's VerbFired, otherwise Aim's or Lunge's.
+            // the Floorer topple's VerbFired, otherwise Aim's, Lunge's or Pry's.
             if (s.Ended is null && (topple ?? Qualified(use.User, target, plan)) is { } closing)
             {
                 events.Add(closing);
