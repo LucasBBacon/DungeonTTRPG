@@ -192,9 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_twenty_two()
+    public void Gen_version_is_one_and_rules_version_is_twenty_three()
     {
         Assert.Equal(1, GenVersion.Current);
-        Assert.Equal(22, RulesVersion.Current);
+
+        // M1-17b: AC reads armour, the Dexterity modes and the active-set shield; Pry drops the shield part.
+        Assert.Equal(23, RulesVersion.Current);
     }
 }

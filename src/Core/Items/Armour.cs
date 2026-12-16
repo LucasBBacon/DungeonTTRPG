@@ -39,6 +39,14 @@ public sealed record UnitArmourTraining(UnitId Unit, ArmourTraining Armour, bool
 public sealed record MonsterArmour(UnitId Unit, ItemDefinition? Worn, int? NaturalOffset, ItemDefinition? Shield);
 
 /// <summary>
+/// What a unit's AC base reads (M1-17b lead's calls 1 and 2; AR 6.1): the armour <paramref name="Value"/> (worn, natural
+/// or unarmoured, by the wearer's band), the <paramref name="Dex"/> mode and its <paramref name="DexCap"/>, and the
+/// active set's <paramref name="Shield"/> part (0 without a trained shield there). It reads no derived number: Dexterity
+/// is folded by the caller through <see cref="Effects.NumberBaseArgs.Number"/>, so the cycle guard holds.
+/// </summary>
+internal readonly record struct ArmourParts(long Value, DexMode Dex, int DexCap, int Shield);
+
+/// <summary>
 /// The armour queries (M1-17b). Training is derived, never stored on a unit, an item or the save: it is read from the
 /// <see cref="RulesContext.ArmourTrainings"/> seam, which M1-19 (the class <c>armourTraining</c>) and M1-22 (loadouts)
 /// replace with data. Never ask <see cref="Training.IsTrained"/> for armour or shields: it throws for a family with no
@@ -46,6 +54,9 @@ public sealed record MonsterArmour(UnitId Unit, ItemDefinition? Worn, int? Natur
 /// </summary>
 public static class Armour
 {
+    /// <summary>The visible AC's derived-number id (AR 6.1). The only place the literal is written (lead's call 17).</summary>
+    public const string NumberId = "armourClass";
+
     /// <summary>The lowest natural armour offset (AR 12.1).</summary>
     public const int NaturalOffsetMin = -3;
 
@@ -104,4 +115,99 @@ public static class Armour
 
         return CommandError.None;
     }
+
+    /// <summary>
+    /// <paramref name="unit"/>'s visible AC (AR 6.1, Pry false): the <see cref="NumberId"/> number, its base
+    /// (<see cref="PartsOf"/>: value + Dexterity term + shield part) with traits and conditions folded on top. Throws
+    /// <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static long VisibleAC(RulesContext rules, GameState s, UnitId unit) =>
+        Effects.Effects.Number(rules, s, unit, NumberId);
+
+    /// <summary>
+    /// The AC <paramref name="unit"/>'s active-set shield gives (AR 10.1): the <see cref="ArmourParts.Shield"/> of
+    /// <see cref="PartsOf"/>, so the base and Pry read one number. Throws <see cref="ArgumentException"/> for a unit not in
+    /// the state.
+    /// </summary>
+    public static int ShieldPart(RulesContext rules, GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var u = s.FindUnit(unit) ?? throw new ArgumentException($"Unit {unit.Value} is not in the state.", nameof(unit));
+        return PartsOf(rules, s, u).Shield;
+    }
+
+    /// <summary>
+    /// The AC base's parts for <paramref name="unit"/> (AR 6.1, 6.2, 10.1, 12.1), in order: (1) a
+    /// <see cref="RulesContext.MonsterArmours"/> entry decides alone, no training asked: worn armour by its category,
+    /// natural armour as the medium value plus the offset with the medium Dexterity mode, neither unarmoured; its shield
+    /// gives its AC. (2) Otherwise the unit's inventory, any faction: the armour slot's record by its category, and the
+    /// active set's off hand when it holds a shield the unit is trained in (an untrained shield gives 0, lead's call 6).
+    /// (3) Otherwise unarmoured. The band is the unit's level. AR 6.2 values come from <see cref="RulesContext.Armour"/>.
+    /// Throws <see cref="InvalidOperationException"/> naming the item for an occupied slot whose record the rules lack,
+    /// and for a record in the armour slot that is not armour.
+    /// </summary>
+    internal static ArmourParts PartsOf(RulesContext rules, GameState s, Unit unit)
+    {
+        var tuning = rules.Armour;
+        int level = unit.Stats.Level;
+        if (rules.MonsterArmourOf(unit.Id) is { } entry)
+        {
+            long value;
+            DexMode dex;
+            if (entry.Worn is { } worn)
+            {
+                var category = worn.Armour!.Category;
+                value = tuning.Value(category, level);
+                dex = tuning.DexModeOf(category);
+            }
+            else if (entry.NaturalOffset is { } offset)
+            {
+                value = checked(tuning.Value(ArmourCategory.Medium, level) + offset);
+                dex = tuning.DexModeOf(ArmourCategory.Medium);
+            }
+            else
+            {
+                value = tuning.UnarmouredBase;
+                dex = tuning.DexModeOf(null);
+            }
+
+            int held = entry.Shield is { } shield ? tuning.ShieldAc(shield.Shield!.Kind) : 0;
+            return new ArmourParts(value, dex, tuning.MediumDexCap, held);
+        }
+
+        long armourValue = tuning.UnarmouredBase;
+        var mode = tuning.DexModeOf(null);
+        if (Inventory.At(s, new ArmourSlot(unit.Id)) is { } wornItem)
+        {
+            var record = PartyView.Record(rules, wornItem);
+            var armour = record.Armour ?? throw new InvalidOperationException(
+                $"Item {wornItem.Id} has the record \"{record.Id}\", which is worn in the armour slot but not armour.");
+            armourValue = tuning.Value(armour.Category, level);
+            mode = tuning.DexModeOf(armour.Category);
+        }
+
+        int shieldAc = 0;
+        if (Inventory.At(s, new WeaponSetSlot(unit.Id, unit.ActiveSet, Hand.Off)) is { } offItem
+            && PartyView.Record(rules, offItem).Shield is { } offShield
+            && IsShieldTrained(rules, s, unit.Id))
+        {
+            shieldAc = tuning.ShieldAc(offShield.Kind);
+        }
+
+        return new ArmourParts(armourValue, mode, tuning.MediumDexCap, shieldAc);
+    }
+
+    /// <summary>
+    /// The Dexterity term of AC (AR 6.1 <c>dex</c>; lead's call 4): the whole of <paramref name="dex"/> for
+    /// <see cref="DexMode.Full"/>, at most <paramref name="cap"/> for <see cref="DexMode.Capped"/> (a negative applies), 0
+    /// for <see cref="DexMode.None"/>. <paramref name="dex"/> is folded Dexterity, conditions included.
+    /// </summary>
+    internal static long DexTerm(DexMode mode, int cap, long dex) => mode switch
+    {
+        DexMode.Full => dex,
+        DexMode.Capped => Math.Min(dex, cap),
+        DexMode.None => 0,
+        _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Not a DexMode."),
+    };
 }
