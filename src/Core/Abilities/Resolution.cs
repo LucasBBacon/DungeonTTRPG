@@ -1399,10 +1399,12 @@ internal static class Resolution
     }
 
     // M1-16c-2 Task 9 (lead's call 4): the VerbFired of a plan that aims or lunges, Applied ("qualified"), on the target;
-    // null for any other plan. Derived from the plan after the last Replan, so a suspension needs no field.
+    // M1-17b Task 7 (lead's call 13): else Pry's, when the plan dropped a shield part (AttackPlan.Pried > 0); null for any
+    // other plan. Derived from the plan after the last Replan, so a suspension needs no field.
     private static VerbFired? Qualified(UnitId user, UnitId target, AttackPlan plan) =>
         plan.Aim ? new VerbFired(VerbIds.Aim, user, [target], VerbResult.Applied)
         : plan.Lunge ? new VerbFired(VerbIds.Lunge, user, [target], VerbResult.Applied)
+        : plan.Pried > 0 ? new VerbFired(VerbIds.Pry, user, [target], VerbResult.Applied)
         : null;
 
     // M1-16c-2 lead's call 8 (W 7.6 :975-992; owner answers 2 and 5): the attack facts of one weapon attack, written once,

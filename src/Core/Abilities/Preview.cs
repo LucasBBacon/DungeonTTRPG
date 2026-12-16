@@ -39,7 +39,8 @@ public enum ContestKind
 /// by the normal and crit chances. <paramref name="Attack"/> is the weapon attack's preview, null for any other ability.
 /// For a weapon attack whose target folds a Parry (M1-16d-1 lead's call 22), <paramref name="Setup"/> is the warded setup
 /// (the plain target plus <see cref="WeaponAttack.ParryBonus"/>), and <paramref name="Chance"/> and
-/// <paramref name="ExpectedDamage"/> are its odds; the plain setup is on the Parry line (<see cref="VerbPreview"/>).
+/// <paramref name="ExpectedDamage"/> are its odds; the plain setup (pried under Pry) is on the Parry line; the visible-AC
+/// setup is on the Pry line (<see cref="VerbPreview"/>).
 /// </summary>
 public sealed record TargetPreview(
     UnitId Target,
@@ -86,7 +87,10 @@ public sealed record WeaponAttackPreview(
 /// after Aim's or Lunge's: the target's Parry folded into the attack, with no second target, no parts, an expected damage
 /// of 0 and its <paramref name="Setup"/> the plain setup (the target's own is the warded one); its chance is the chance it
 /// fires, 1 under <c>always</c> and P(the plain setup hits and the warded one misses) under <c>ifItChangesOutcome</c> (an
-/// "ask me" Parry is read as <c>ifItChangesOutcome</c>). Graze's chance is P(miss) on the plain setup: a miss a folded
+/// "ask me" Parry is read as <c>ifItChangesOutcome</c>). Pry's (M1-17b) comes after Aim's or Lunge's, only when it drops
+/// a shield part: chance 1, no second target, no parts, an expected damage of 0, and its <paramref name="Setup"/> the
+/// unpried setup, so its target is the visible AC; the target's own setup is the pried one, plus Parry when Parry folds.
+/// Graze's chance is P(miss) on the plain setup: a miss a folded
 /// Parry causes is denied (W 7.6), and the preview models no ability ward, so every other miss qualifies. Topple's
 /// (M1-16c-2) is P(hit or a Floorer near miss) times P(save fails); a face where the folded Parry fires never floors
 /// (M1-16e-2 lead's call 15, <see cref="AbilityUse.NearMissFaces"/>). It has no parts, an expected damage of 0 and its
@@ -412,6 +416,15 @@ public static partial class AbilityUse
             if (plan.Aim || plan.Lunge)
             {
                 verbs.Add(new VerbPreview(plan.Aim ? VerbIds.Aim : VerbIds.Lunge, null, Rational.Of(1, 1), [], Rational.Of(0, 1)));
+            }
+
+            // M1-17b Task 7: Pry's line, after Aim's or Lunge's and before Parry's, only when the plan dropped a shield part;
+            // its setup is the unpried one (the visible AC).
+            if (plan.Pried > 0)
+            {
+                verbs.Add(new VerbPreview(
+                    VerbIds.Pry, null, Rational.Of(1, 1), [], Rational.Of(0, 1),
+                    Setup: plan.Setup with { Target = checked(plan.Setup.Target + plan.Pried) }));
             }
 
             // M1-16d-1 Task 11: the folded Parry's line (step 5, the window), after Aim's or Lunge's.
