@@ -55,7 +55,8 @@ public sealed class RulesContext
         int AttacksPerAction,
         int ActionsPerTurn,
         WeaponsTuning Weapons,
-        ImmutableArray<MonsterAttackProfile> MonsterProfiles);
+        ImmutableArray<MonsterAttackProfile> MonsterProfiles,
+        ImmutableArray<UnitArmourTraining> ArmourTrainings);
 
     private readonly Seams _seams;
 
@@ -95,7 +96,8 @@ public sealed class RulesContext
         _verbs = verbs;
         _properties = properties;
         _implied = ImpliedIds(conditions);
-        _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty);
+        _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty,
+            ImmutableArray<UnitArmourTraining>.Empty);
     }
 
     // A copy of other with the seams replaced (M1-13b plan call 9). Every table is taken as built, so
@@ -258,6 +260,42 @@ public sealed class RulesContext
     /// <summary>This context with <see cref="UntrainedUnits"/> set to <paramref name="units"/> (a default array reads as empty).</summary>
     internal RulesContext WithUntrainedUnits(ImmutableArray<UnitId> units) =>
         new(this, _seams with { UntrainedUnits = units.IsDefault ? ImmutableArray<UnitId>.Empty : units });
+
+    /// <summary>
+    /// The armour and shield training seam (M1-17b lead's call 5; AR 7.2): each listed unit's armour training and shield
+    /// training, sorted by unit, each unit once. A unit not listed is trained in heavy armour and shields
+    /// (<see cref="Items.Armour.TrainingOf"/>). Separate from the weapon seam <see cref="UntrainedUnits"/>. Internal and
+    /// data-only: rules, never state, so no digest or save carries it. Empty unless set by
+    /// <see cref="WithArmourTraining"/>; M1-19 and M1-22 replace it with data.
+    /// </summary>
+    internal ImmutableArray<UnitArmourTraining> ArmourTrainings => _seams.ArmourTrainings;
+
+    /// <summary>
+    /// This context with <see cref="ArmourTrainings"/> set to <paramref name="entries"/> (a default array reads as empty).
+    /// Throws <see cref="ArgumentException"/> unless no entry is null, each entry's armour training is a defined value, and
+    /// the entries are sorted by unit with each unit once.
+    /// </summary>
+    internal RulesContext WithArmourTraining(ImmutableArray<UnitArmourTraining> entries)
+    {
+        entries = entries.IsDefault ? ImmutableArray<UnitArmourTraining>.Empty : entries;
+        for (int i = 0; i < entries.Length; i++)
+        {
+            var entry = entries[i] ?? throw new ArgumentException($"Entry {i} is null.", nameof(entries));
+            if (entry.Armour is < ArmourTraining.None or > ArmourTraining.Heavy)
+            {
+                throw new ArgumentException($"Entry {i} ({entry.Unit.Value}) has the undefined armour training {(int)entry.Armour}.", nameof(entries));
+            }
+
+            if (i > 0 && entries[i - 1] is { } before && before.Unit.Value >= entry.Unit.Value)
+            {
+                throw new ArgumentException(
+                    $"Entry {i} ({entry.Unit.Value}) is not after ({before.Unit.Value}): entries are sorted by unit, each unit once.",
+                    nameof(entries));
+            }
+        }
+
+        return new(this, _seams with { ArmourTrainings = entries });
+    }
 
     /// <summary>
     /// The attacks one Attack action makes (M1-16b-2 WA-38): a test seam, 1 by default. Read only by
