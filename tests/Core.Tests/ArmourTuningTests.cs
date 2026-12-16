@@ -11,7 +11,7 @@ namespace Dungeon.Core.Tests;
 /// <summary>
 /// The armour tuning, <c>items/armour.json</c> (M1-17a Task 2; AR 16.2, AR 6.2; lead's calls 4, 5 and 15): the values,
 /// the load refusals, the pure queries and the rules-context default. Every refusal names its file and JSON path (MAIN 6.5).
-/// Inert in M1-17a: nothing outside the loader and these tests reads the record until M1-17b.
+/// Inert in M1-17a; read by <c>Armour.PartsOf</c> since M1-17b.
 /// </summary>
 public class ArmourTuningTests
 {

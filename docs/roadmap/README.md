@@ -2356,12 +2356,14 @@ Versions and evidence:
   `content.AR171.VerbWave`, `content.AR171.VerbPrice`, `content.AR171.VerbName`, `content.AR171.PropName` and
   `content.AR171.SrdAdapted`.
 - Pins (passing at HEAD, each with its positive control named): `VerbRecordTests.A_weapon_verb_refuses_oncePer_fight`;
-  `ArmourContentTests.Worn_mail_and_a_held_shield_leave_armourClass_at_ten_plus_Dexterity`;
+  `ArmourContentTests.Worn_mail_and_a_held_shield_give_eighteen_at_level_one` (17a's
+  `..._leave_armourClass_at_ten_plus_Dexterity`, asserting 12; renamed and re-pinned 12 → 18 in M1-17b);
   `AR171CheckTests` (`Rule_1_the_allowlisted_pair_passes_in_either_order`, `Rule_2_counts_core_conditions_as_loaded`,
   `Rule_10_no_armour_record_can_write_AC`); the weapon and potion rows of
   `FamilyRecordTests.Armour_and_shield_family_refusals`. `DerivedNumberTests.Armour_class_unarmoured_is_ten_plus_dexterity`
   is unedited.
-- Re-pins, each with a comment: `RunConfigTests.Gen_version_is_one_and_rules_version_is_twenty_two` (renamed);
+- Re-pins, each with a comment: `RunConfigTests.Gen_version_is_one_and_rules_version_is_twenty_three` (renamed to
+  `..._twenty_two` in 17a, and to `..._twenty_three` in M1-17b);
   `ArmourVerbRecordTests`' kind order (Task 2); `WeaponContentTests` (~:198, the W 17 count filtered to weapon and focus
   families, Task 5); the shield and mail lookups in `ItemContentTests.Item_rule_refusals` (Task 4).
 
@@ -2370,6 +2372,123 @@ carry map and the live map in M1-17); M1-19 (class training data, rule 16's clas
 (rules 4, 5, 6, 8, 15 and 19, rule 13's affix names, natural armour on monster rows, `defaultMonsterProfile`, AR 12.2–12.3); M1-23 and M1-35
 (rule 13's behaviour-profile and awareness-state names); M1-33 (the armour and shield notables in loot, the AR 16.4
 suggested recipient); M1-38 (rule 14's trigger rate); M2 (the buckler, Reliquary and the other Out-of-scope items).
+
+### M1-17b notes for owners
+
+M1-17b ([plan](../superpowers/plans/2026-12-16-m1-17b-ac-and-pry.md)) is the second of seven PRs for M1-17, and the
+first reader of 17a's records. Armour class is now a query: `armourClass` stays the visible AC, and its base is worn or
+natural armour by the wearer's band (else `unarmouredBase`), plus Dexterity by the category's mode, plus the active-set
+shield when the unit is trained (`Armour.PartsOf`, `Armour.VisibleAC`); `Armour.AC(unit, attack)` drops the shield part
+when the attack has Pry. Two rules seams ship: armour and shield training (`WithArmourTraining`, default
+`(heavy, true)` for every unit) with `Armour.CanWear` and `CommandError.Untrained`, and monster and natural armour
+(`WithMonsterArmour`). A shield entering a weapon set needs shield training (OD-9). Pry (the flail) drops the target's
+shield part, computed once per plan from its verb; Skewer's second unit reads the same helper. Pry has a preview line
+and a `VerbFired`, and M1-16 box 3 gains its shield-half rows. One rules bump (22 → 23), no save bump.
+
+Owner answers of 2026-12-16: 34–36 bind as listed in the M1-17a notes above.
+34. M1-17 ships as seven PRs, records first; 17b is the AC query and Pry, with no Interpose, Raise, Fortified, Strained,
+    Stiff or bash work.
+35. Every M1 armour and shield property and notable ships as a record within M1-17; 17b makes none live, and the armour
+    verbs stay inert.
+36. Interpose, or any reaction AC bonus, stops Floorer; built in 17e. 17b does not touch the reaction window.
+
+Lead's calls (one line each; the plan has the detail):
+1. AC shape: `armourClass` stays visible AC (base = value + Dex term + shield part, traits and conditions folded on
+   top); `AC = VisibleAC − (Pry ? ShieldPart : 0)`; the reaction term stays in the window.
+2. Critic B1: one internal `NumberBaseArgs.ArmourParts` that reads no derived number; Dexterity is still read through
+   `a.Number`, so the cycle guard holds.
+3. Naming: the static class is `Armour` (`Dungeon.Core.Items`), the args member `ArmourParts`; the literal
+   `"armourClass"` lives only in `Armour.cs` (`Armour.NumberId`).
+4. The medium Dexterity cap applies to folded Dexterity, conditions included; a negative applies under medium; heavy is
+   0 either way.
+5. The training seam defaults to `(heavy, true)` for every unit, party and enemy; it is separate from `UntrainedUnits`
+   (weapons); a unit with a monster armour entry is never asked.
+6. An untrained shield gives 0 AC but still fills the off hand, so it still blocks the versatile die and light + light.
+7. Untrained worn armour still gives its value (AR 6.1 has no training term; 17c turns its verb off), unlike the
+   shield, whose AC is trained-only.
+8. `CanWear(rules, s, unit, item)` has no slot parameter until M2; it reuses `Untrained`; a non-armour, non-shield item
+   is always `None`.
+9. OD-9: the gate sits in `PartyView.CheckSet` (MoveItem and Retrieve, both sets), shields only, entering items only;
+   `Untrained` comes before `WrongHand` and `HandBlocked`; no gate on `SwapHands` or `SwapWeaponSets` (OD-10, M2).
+10. The monster seam is keyed by unit, never faction: worn and shield items plus a natural offset (−3..+2), no `metal`;
+    an entry decides alone; without one the inventory is read for any faction.
+11. Pry's source: `Plan` computes `AcAttack.Of(frame.Verb)` once, after the Cleave null, passes it to every `OptionOf`
+    (and `ChoiceValue` passes it too), and stores `Ac` and `Pried` on the plan; the decline never recomputes it.
+12. Pry's line (`verb.pry`): only when `Pried > 0`; chance 1, no parts; its setup is the unpried one, so its target is
+    the visible AC; it sits after Aim's or Lunge's and before Parry's; the hint stays `none`.
+13. Pry raises `VerbFired(verb.pry, Applied)` on the target when `Pried > 0`, on a hit and on a miss, through
+    `Resolution.Qualified`.
+14. Skewer's second unit reads `WeaponAttack.SecondAc` (from `plan.Ac`) in both the preview and the resolution; Pry
+    there is unreachable in M1 (one verb per weapon, and the flail is the only M1 Pry family).
+15. The reaction window is not touched: Pry does not skip Parry; Pry against Interpose is 17e.
+16. No `Replan` hardening: a shield cannot move during a suspension in M1 (a risk named for 17e and 17f).
+17. A source-scan guard: only `src/Core/Items/Armour.cs` names the quoted literal `"armourClass"`
+    (`ArchitectureTests.Only_Armour_names_the_armourClass_literal`).
+18. Plated's `traits` term is pinned with a `trait`-kind fixture, not built (Plated is M2).
+19. AR 6.4 is not built: bands change only at levels 5 and 9, which M1 never reaches (carried to M2-04, M1-37, M1-22
+    and M1-25).
+20. No `WornCategory` query: nothing in 17b reads it; 17c's Stiff reads the armour slot itself.
+21. Next step after merge: M1-17c (requirements).
+
+Rulings made while building (each in the plan's ledger):
+- An all-null monster entry is accepted and reads as unarmoured with no shield: 10 + Dex, `ShieldPart` 0 (Task 2's
+  carry, pinned in `MonsterArmourTests.The_seam_wins_over_the_inventory`).
+- The Pry replay (`ReactionReplayTests.An_ask_me_Parry_on_a_Pry_strike_replays_identically`) arms the foe through a
+  `MonsterAttackProfile` carrying the flail, not a flail in its hands: `Snapshot.Load` refuses a weapon-set place held
+  by a non-party unit, so a held flail plays live but cannot be saved. The hero holds a longsword and the trained
+  shield, Parry on ask me; the strike suspends on the pried target (visible AC − 2), and the tail replayed from the
+  saved frame holds exactly one Pry `VerbFired`. It covers a monster-profile Pry strike; a party-held flail runs the
+  same `Plan` code.
+- The three new box-3 seeds, 9 (Parry `always`), 40 (`ifItChangesOutcome`) and 72 (no Parry), all reach Pry's line as
+  planned, so no seed search was needed. The odds gate counts 4 cases with Pry and 2 with Pry and Parry (seeds 1, 9,
+  40 and 72). F's new set-A shield draw could shift the existing `VerbRows` odds; none moved, and the gate's oracle is
+  preview equals resolution, not fixed odds.
+- Stale comments naming only Aim and Lunge now name Pry too (`Resolution.Struck`, the `VerbPreview` doc).
+
+FYIs (no answer needed):
+- (a) Every unit is trained in heavy armour and shields until M1-19. An untrained shield gives no AC and cannot be moved
+  into a set; untrained worn armour still gives its value (call 7).
+- (b) AC now rises for armour and shield holders. One test number moved, 12 → 18.
+- (c) Pry on Skewer's second unit is unreachable in M1 (call 14).
+- (d) AR 6.4's level-up line and card ladder are carried, because they cannot fire in M1 (call 19).
+- (e) Pry now raises a `VerbFired` (call 13).
+- (f) M1-16 box 3 stays unticked: 17b builds the shield half; 17e adds the Interposer row and ticks it.
+
+Behaviour changes: a unit wearing armour, or holding a trained shield in its active set, has a higher AC; a flail
+attack against a unit with a trained shield in its active set meets 2 less (and shows Pry's line and raises its
+`VerbFired`). No other number moves: every existing armoured or shielded unit is an attacker or is never attacked, and
+every tuned defender is delta-tuned against the number itself.
+
+Test numbers that moved (the complete list):
+- `ArmourContentTests.Worn_mail_and_a_held_shield_give_eighteen_at_level_one` (17a's
+  `..._leave_armourClass_at_ten_plus_Dexterity`): the geared assert 12 → 18 (heavy 16 at band 0, Dex ignored, trained
+  shield in set A +2); the bare assert stays 12. Renamed, with its cause comment.
+- `RunConfigTests.Gen_version_is_one_and_rules_version_is_twenty_three` (was `..._twenty_two`): 22 → 23, renamed.
+- Comment only: `VerbRecordTests` (Pry's line has no hint; its setup is the visible-AC setup).
+- Widened for the new event, no value moved: `WeaponPreviewTests.Preview_equals_resolution`'s qualifier loop gains
+  `verb.pry` (line iff `VerbFired`), its two miss-branch filters admit `verb.pry`, and `Weapon_preview_odds_are_exact`
+  gains the Pry counters (`withPry >= 3`, `withPryAndParry >= 2`).
+- Unedited and passing: `DerivedNumberTests.Armour_class_unarmoured_is_ten_plus_dexterity`, `EffectsKindTests`' AC
+  rows, every delta-tuned AC fixture, every attacker-side shield, every inventory-only mail or shield, the Skewer
+  oracles, golden digests.
+
+Versions and evidence:
+- Rules version 23 (Task 3; the history line names the AC query, Pry and the shield-training gate). Save version 20,
+  unchanged; `GenVersion` 1. No content file changed: `content-hashes` and `stream-handles` leave
+  `ContentHashes.g.cs` and `StreamHandles.g.cs` unchanged.
+- New tests: `ArmourTrainingTests`, `MonsterArmourTests`, `ArmourQueryTests`, `PryTests`, `PryLineTests`; rows in
+  `PartyViewTests`, `RetrieveTests`, `SwapWeaponSetsTests`, `HandSwapTests`, `SkewerTests`, `ArchitectureTests`,
+  `WeaponPreviewTests` (seeds 9, 40 and 72) and `ReactionReplayTests`. Pins passing at HEAD carry a comment naming
+  their positive control.
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17b": M1-17c
+(Strained, Weighty, Stiff, Clatter; `CanWear`'s `Untrained` half is built); M1-17e (the Interposer row, which ticks
+M1-16 box 3); M1-18 (`ItemEquipped` calls `CanWear`; `Untrained` against `RestOnly`); M1-19 (starting training replaces
+the seam default; kit issue asserts `CanWear`; the owner is asked for a class's starting `armourTraining`); M1-22
+(monster rows replace both seams for monsters, `metal`, `CountsAsHeavy`, the level-shift rechecks, the `OffHandEmpty`
+cross-check, AR 6.4's monster gear line); M1-25 (visible AC, Pry's line, the swap's AC change and `Untrained` greyed in
+the client); M1-37 (AR 6.4's card band ladder); M2-03 (`CanWear`'s slot and `LocationOccupied`; the swap gate beside
+OD-10) and M2-04 (AR 6.4's level-up line) in [m2-full-run.md](m2-full-run.md).
 
 ### AR 17.1 on the M1 data
 
@@ -2383,7 +2502,7 @@ failing fixture still loads, so the check is what catches it. `AR171CheckTests` 
 | 1 | An armour family has other than one verb, or two armour families share a verb outside `sharedVerbAllowlist` | check + refusal | `content.AR171.OneVerb`: an armour family without `verb`, or a later armour family (file order) sharing an earlier one's verb unless the two family ids, in either order, and the verb are an entry of `sharedVerbAllowlist` in `items/armour.json` (only chain shirt and chain mail for Ringed; a stale family id fails the pair); the item half (`armour.verb` equals the family's, when the family has one) is a load refusal in `ItemsKind.Resolve`; unarmoured and natural armour are not records |
 | 2 | A verb uses a condition from a later wave than its own | check | `content.AR171.VerbWave`: an armour verb of wave ≤ `Waves.Build` naming a condition neither in `conditions/conditions.json` nor among the core definitions |
 | 3 | A record writes an armour value, Dexterity cap, threshold, stealth, speed or Stiff | refusal | the strict family, item, averb and tuning DTOs carry no armour value, Dexterity cap, threshold, stealth, speed or Stiff key; each is derived from `items/armour.json` (AR 16.1) |
-| 4 | An issue loadout's formula AC leaves its role band, a type lacks its spread slot, or its derived speed leaves 3–8 | deferral | M1-22 (issue loadouts, type spread slots); the AC formula is built in M1-17b, Weighty in M1-17c |
+| 4 | An issue loadout's formula AC leaves its role band, a type lacks its spread slot, or its derived speed leaves 3–8 | deferral | M1-22 (issue loadouts, type spread slots); the AC formula is built (M1-17b), Weighty in M1-17c |
 | 5 | A type's armour verb and properties meet its role's "Party's answer" tags through `negates[]` | deferral | M1-22 (role answer tags); `negates[]` loads on averbs since M1-17a, on properties from M1-17d |
 | 6 | A carried armour or shield notable sits on a carrier of another category or kind, moves its AC, or breaks the enemies 9.1 caps | deferral | M1-22 (carriers) |
 | 7 | A Reliquary Shield has a mundane, vendor or kit channel, rolls focus tables, or lacks a tradition or bash | deferral | M2 (Reliquary; `shield.kind` refuses `reliquary`) |
@@ -2441,4 +2560,5 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-17b (AC query and Pry), once M1-17a is merged.
+**Next step to start:** M1-17c (requirements: armour `IsStrained`, Weighty, Stiff, Clatter, the verb switch-off), once
+M1-17b is merged.

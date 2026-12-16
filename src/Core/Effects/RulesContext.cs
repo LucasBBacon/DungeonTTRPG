@@ -629,8 +629,8 @@ public sealed class RulesContext
     public InventoryTuning Inventory { get; }
 
     /// <summary>
-    /// The armour tuning: the loaded <c>items/armour.json</c>, else <see cref="ArmourTuning.Default"/> (AR 16.2). Nothing
-    /// reads it until M1-17b.
+    /// The armour tuning: the loaded <c>items/armour.json</c>, else <see cref="ArmourTuning.Default"/> (AR 16.2). Read by
+    /// <see cref="Items.Armour.PartsOf"/> since M1-17b.
     /// </summary>
     public ArmourTuning Armour { get; }
 

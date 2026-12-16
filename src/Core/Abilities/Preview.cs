@@ -84,14 +84,14 @@ public sealed record WeaponAttackPreview(
 /// target (a Skewer or Cleave second target; null for Graze), the exact <paramref name="Chance"/> that it fires, the
 /// <paramref name="Parts"/> it deals, and its <paramref name="ExpectedDamage"/>: the chance times the exact mean of
 /// <see cref="DamageOutcome.Total"/> before the HP floors. Parry's (M1-16d-1 lead's call 22; its <c>wardAc</c> hint) comes
-/// after Aim's or Lunge's: the target's Parry folded into the attack, with no second target, no parts, an expected damage
-/// of 0 and its <paramref name="Setup"/> the plain setup (the target's own is the warded one); its chance is the chance it
-/// fires, 1 under <c>always</c> and P(the plain setup hits and the warded one misses) under <c>ifItChangesOutcome</c> (an
-/// "ask me" Parry is read as <c>ifItChangesOutcome</c>). Pry's (M1-17b) comes after Aim's or Lunge's, only when it drops
-/// a shield part: chance 1, no second target, no parts, an expected damage of 0, and its <paramref name="Setup"/> the
-/// unpried setup, so its target is the visible AC; the target's own setup is the pried one, plus Parry when Parry folds.
-/// Graze's chance is P(miss) on the plain setup: a miss a folded
-/// Parry causes is denied (W 7.6), and the preview models no ability ward, so every other miss qualifies. Topple's
+/// after Aim's, Lunge's or Pry's: the target's Parry folded into the attack, with no second target, no parts, an
+/// expected damage of 0 and its <paramref name="Setup"/> the plain setup (the target's own is the warded one); its
+/// chance is the chance it fires, 1 under <c>always</c> and P(the plain setup hits and the warded one misses) under
+/// <c>ifItChangesOutcome</c> (an "ask me" Parry is read as <c>ifItChangesOutcome</c>). Pry's (M1-17b) comes after Aim's
+/// or Lunge's, only when it drops a shield part: chance 1, no second target, no parts, an expected damage of 0, and its
+/// <paramref name="Setup"/> the unpried setup, so its target is the visible AC; the target's own setup is the pried
+/// one, plus Parry when Parry folds. Graze's chance is P(miss) on the plain setup: a miss a folded Parry causes is
+/// denied (W 7.6), and the preview models no ability ward, so every other miss qualifies. Topple's
 /// (M1-16c-2) is P(hit or a Floorer near miss) times P(save fails); a face where the folded Parry fires never floors
 /// (M1-16e-2 lead's call 15, <see cref="AbilityUse.NearMissFaces"/>). It has no parts, an expected damage of 0 and its
 /// <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under <c>autoFail.fortitude</c>). Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
