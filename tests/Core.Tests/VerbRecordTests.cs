@@ -327,6 +327,24 @@ public class VerbRecordTests
         Assert.Equal((WeaponsKind.File, "$.validation.secondTargetRatePermille.verb.none"), (ex.File, ex.Field));
     }
 
+    // M1-17a lead's call 3: Fight is an armour-verb limit only (ArmourVerbOncePer), so the weapon verbs' OncePer stays
+    // None, Turn and Round. Pin: passes at HEAD; its positive control is
+    // ArmourVerbRecordTests.The_three_M1_armour_verbs_load_with_their_fields (Ringed's "fight").
+    [Fact]
+    public void A_weapon_verb_refuses_oncePer_fight()
+    {
+        const string From = "{\"id\": \"verb.cleave\", \"kind\": \"reachOut\", \"wave\": \"M1\", \"oncePer\": \"turn\"";
+        var files = ItemFixtures.EditedRepository((VerbsKind.File, text =>
+        {
+            Assert.Contains(From, text, StringComparison.Ordinal);
+            return text.Replace(From, From.Replace("\"turn\"", "\"fight\"", StringComparison.Ordinal), StringComparison.Ordinal);
+        }));
+
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(files));
+
+        Assert.Equal((VerbsKind.File, "$.verbs[1].oncePer"), (ex.File, ex.Field));
+    }
+
     [Fact]
     public void Condition_ids_are_not_resolved_at_load()
     {

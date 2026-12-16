@@ -1,0 +1,7 @@
+{
+  "averbs": [
+    {"id": "averb.ringed", "wave": "M1", "oncePer": "fight", "conditionsUsed": ["cond.bleeding"], "effectKinds": ["preventCondition"], "previewHint": "prevention", "hook": "hook.averb.ringed"},
+    {"id": "averb.supple", "wave": "M1", "oncePer": "none", "effectKinds": ["incomingDisadvantage"], "negates": ["opportunityAttackZones"], "previewHint": "rollMode", "hook": "hook.averb.supple"},
+    {"id": "averb.sure_footed", "wave": "M1", "oncePer": "none", "conditionsUsed": ["cond.prone"], "effectKinds": ["incomingDisadvantage", "saveAdvantage"], "negates": ["prone", "shove"], "previewHint": "rollMode", "hook": "hook.averb.sure_footed"}
+  ]
+}

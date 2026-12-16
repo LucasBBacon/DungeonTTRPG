@@ -3692,7 +3692,7 @@ Illustrative:
   "limited": [], "reaction": "react.interpose",
   "behaviour": "holder", "allowedAwareness": ["stationary"], "morale": "normal",
   "armed": true,
-  "loadout": { "mainHand": "item.spear", "offHand": "item.shield", "armour": "item.gambeson", "carried": null },
+  "loadout": { "mainHand": "item.spear", "offHand": "item.shield.shield", "armour": "item.gambeson", "carried": null },
   "improvised": "atk.improvised_pierce", "notableSlot": true,
   "themes": ["theme.raiders"] }
 ```

@@ -989,7 +989,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     built in 16d-1 (`Opportunity_preview_equals_resolution`); Receive built in 16d-2
     (`Receive_preview_equals_resolution`).
   - Still open (M1-16e-4 check, README notes): every share listed above is built; Pry's preview line and box-3 row
-    are carried to M1-17 (16c-2's share line; M1-17's list), so the box stays unticked until then.
+    are carried to M1-17 (16c-2's share line; M1-17's list), so the box stays unticked until then. M1-17's split
+    (owner answer 34) builds the shield half in M1-17b and the Interposer row in M1-17e, which ticks this box.
 
 **Carries from M1-16a**, by name (each sub-step's plan takes its list):
 - **M1-16b:**
@@ -1804,70 +1805,178 @@ Those past M1:
 **Goal:** Armour class is a query, and armour and shields behave as
 designed.
 
-**Implements:** AR 6, 7, 8, 10.1, 10.3–10.5, 12.1–12.3, 16.1–16.3;
-AR-8, AR-40, AR-41, AR-51.
+**Implements:** AR 6, 7, 8, 10.1–10.5 (M1 rows), 12.1 (the natural-armour
+seam), 13 (M1 rows), 14.1–14.6 (M1 rows), 15, 16.1–16.3, 17.1, 17.2 (M1
+rows); AR-6, AR-7, AR-8, AR-14, AR-33, AR-35, AR-36, AR-40, AR-41, AR-42,
+AR-45, AR-50, AR-51. AR 12.2–12.3 (level shift and the verified loadouts)
+are M1-22's.
 
 **Depends on:** M1-16.
 
-**Delivers:** `AC()` and `VisibleAC()`; leather, hide, chain shirt,
-chain mail; unarmoured and natural armour; training and `CanWear`;
-Clatter, Weighty, Stiff; verbs Supple, Sure-Footed, Ringed; shield bash,
-Raise, Interpose; roll-mode and crit caps.
+**Out of scope:** the buckler and its grip rule; piercing and the
+reduction cap; Pitted Armour (Later); worn pieces and the location rule;
+the Reliquary and tower shields; the M2 armour verbs and signatures;
+Guarding, Bashing Rim and Shelter; Proof; steps 0 and 0b and tier 3b of
+the window; Pry Deep; Staggered; the AR 16.4 suggested recipient (M1-33).
+
+**Split (owner answer 34, 2026-12-16).** M1-17 ships as seven PRs, each
+with its own plan; the answers are in the
+[README notes](README.md#m1-17a-notes-for-owners). Like M1-16a, every
+M1-17 PR bumps the rules version once; only 17f bumps the save.
+- **M1-17a, armour and shield records**
+  ([plan](../superpowers/plans/2026-12-16-m1-17a-armour-records.md);
+  **built**; rules 22, no save change): the SRD 5.2.1 check (AR 15.1) and
+  `CREDITS.md`; `items/armour.json` and `items/averbs.json` (Supple,
+  Sure-Footed and Ringed, inert); the typed armour and shield family
+  fields; the item sub-records `armour{}` and `shield{}`; leather, hide,
+  chain shirt, chain mail and the shield as families and items;
+  `ItemFixtures.Shield` and `ChainMail` re-pointed to content; AR 17.1
+  rules 1–19 as refusals, checks or named deferrals (the
+  [README table](README.md#ar-171-on-the-m1-data)). Done-when share: box
+  2's table (ticked in 17g).
+- **M1-17b, AC query and Pry:** `VisibleAC` and `AC(unit, attack)`; the
+  band read from the wearer's level and the Dexterity modes; a shield
+  counts in the active set only, and only if the unit is trained; the
+  natural and monster armour seam; the armour and shield training seams
+  with `CanWear`; the OD-9 gate on moving a shield into a set; Pry drops
+  the shield part; every reader of `armourClass` migrates, Skewer's second
+  unit included; Pry's preview line and its box-3 row (shield half).
+  Done-when share: box 1's "AC query" M1 rows and "shield in active vs
+  spare set".
+- **M1-17c, requirements:** armour `IsStrained` (gear Strength counted,
+  conditions excluded); Strained speed −2, verb off, signatures off;
+  Weighty, Stiff and Clatter; armour verbs off when the wearer is
+  untrained, Strained or a minion. Done-when share: box 1's
+  "Requirements" M1 rows.
+- **M1-17d, shield bash and properties:** lifting the `base`/`properties`
+  refusal for shields and armour; the gear property tables and
+  eligibility; every M1 armour and shield `prop.*` record and the 11 AR
+  14.6 notables (owner answer 35; the live map below); the shield bash
+  (`AttackMode.Bash`) and the bash as an OA pick (owner Q6, asked at the
+  start of 17d); AR-50; AR 17.1 rule 11 and rule 14's property hooks
+  (rule 13's `prop.*` half is built in M1-17a: `content.AR171.PropName`
+  reads every `prop.*` record, so 17d's join it on load); AR 8.1 rule 8 over `averb.*`; AR-45's magic-item
+  citations. Done-when share: none of its own.
+- **M1-17e, reaction window with Interpose:** the AR 10.4 tiers (1, then
+  2 for allies and Interpose, then 3a); the Interpose record and trigger;
+  Pry skips Interpose; Interpose and any reaction AC bonus deny Floorer
+  (owner answer 36); the preview folds Interpose; Pry's box-3 row with an
+  Interposer. Done-when share: box 1's "Reaction AC rule". **Ticks M1-16
+  box 3.**
+- **M1-17f, Raise and the roll-mode cap** (the only save bump): Raise and
+  its saved unit state; the AR-40 cap (Supple, Forewarned, Hailguard) and
+  the Forestroke ruling (owner Q4, asked at the start of 17f); the charged
+  exclusion and the window skip after gear-sourced disadvantage;
+  Sure-Footed. Done-when share: box 1's "Roll-mode cap" and the Raise
+  half of "AC query".
+- **M1-17g, gear prevention, crit cap, close-out:** the gear step in the
+  condition pipeline (AR-51) with Ringed and its `fight` pool; Adamant
+  and the crit cap; `fightUses` reconciled with the per-item pools; a
+  replay row; the README "AR 17.2 on the M1 data" table. Done-when share:
+  box 1's "Crit cap", "Gear prevention" and replay rows; box 2 ticks.
+
+**Delivers** (each item names its PR; owner answer 34):
+- `AC()` and `VisibleAC()`; unarmoured and natural armour; training and
+  `CanWear` → **M1-17b**.
+- Leather, hide, chain shirt, chain mail (the four armour records) →
+  **M1-17a** (**built**).
+- Clatter, Weighty, Stiff → **M1-17c**.
+- Verbs Supple, Sure-Footed, Ringed → records **M1-17a** (**built**);
+  switched off when untrained, Strained or a minion **M1-17c**; Supple and
+  Sure-Footed live **M1-17f**; Ringed live **M1-17g**.
+- Shield bash → **M1-17d**. Raise → **M1-17f**. Interpose → **M1-17e**.
+- Roll-mode cap → **M1-17f**; crit cap → **M1-17g**.
 - Carried from M1-15a: the armour and shield records (`armour{}`,
-  `shield{}`); tests use fixture records until then. `CanWear` and
-  `Untrained` for armour.
+  `shield{}`) → **M1-17a** (**built**; tests use the content records).
+  `CanWear` and `Untrained` for armour → **M1-17b**.
 - Carried from M1-15b: a shield's AC counts only while it is in the
-  active set (`Inventory.Active`), so the set swap changes AC.
-- Carried from M1-16a and M1-16c-1: Pry against the shield bonus and
-  Interpose, with Pry's preview line and box-3 row. Pry on Skewer's second
-  unit (W 7.6) covers the shield bonus to AC only, since 16c-1 gives that
-  unit no reaction window; the shield bash mode. Armour family `training`, `wave`, `strengthClass` (`heavyPlus`)
-  and `verb` (`averb.*`) share the family record; M1-16a's refusal of
-  the new family keys on other categories, `WeaponStrengthClass` and the
-  `verb.*`-only resolve are weapon-only, so this step gives armour
-  families their own typed fields (M1-16a plan call 3).
+  active set (`Inventory.Active`), so the set swap changes AC →
+  **M1-17b**.
+- Carried from M1-16a and M1-16c-1:
+  - Pry against the shield bonus → **M1-17b**;
+  - Pry against Interpose, and Pry's box-3 row with an Interposer →
+    **M1-17e** (ticks M1-16 box 3);
+  - Pry's preview line → **M1-17b**;
+  - Pry on Skewer's second unit (W 7.6) covers the shield bonus to AC
+    only, since 16c-1 gives that unit no reaction window → **M1-17b**;
+  - the shield bash mode → **M1-17d**;
+  - armour family `wave`, `strengthClass` (`heavyPlus`) and `verb`
+    (`averb.*`) as typed armour family fields, with M1-16a's refusals,
+    `WeaponStrengthClass` and the `verb.*`-only resolve kept weapon-only
+    (M1-16a plan call 3) → **M1-17a** (**built**; no `training` key, told
+    plainly: armour training is the `armourCategory`, M1-17a lead's call
+    6).
 - Armour `IsStrained` reads Strength with gear, excluding conditions
-  (AR 7.1; open questions ruling 1).
+  (AR 7.1; open questions ruling 1) → **M1-17c**.
 - Whether `CanWear` (shield training) gates moving a shield into a
   weapon set by Retrieve, the party view or a swap; `PartyView.CheckSets`
   and `CheckSet` (`src/Core/Items/PartyView.cs` lines 167-199) check no
   training today (open decisions ruling 1, told plainly; **lead's call**
-  on the step). The Vanguard is trained, so M1 play is unaffected.
+  on the step). The Vanguard is trained, so M1 play is unaffected →
+  **M1-17b** (lead's call there).
 - Carried from M1-16d-1:
   - the full AR 10.4 tier 1/3a split of the reaction window (16d-1 walks
     Parry first, then the pool-free ability wards in id order, then the
-    pool-paid wards; lead's call 12);
-  - the skip for gear-sourced disadvantage in the window (AR 10.4);
-  - the shield bash as the OA pick before the unarmed strike (W 17.9).
-- Carried from M1-16e-1 (with M1-33, whichever adds the records):
+    pool-paid wards; lead's call 12) → **M1-17e**; the window text is
+    corrected there (the code walks one id pass, `Reactions.cs:192-222`);
+  - the skip for gear-sourced disadvantage in the window (AR 10.4) →
+    **M1-17f**;
+  - the shield bash as the OA pick before the unarmed strike (W 17.9) →
+    **M1-17d** (owner Q6, asked at the start of 17d).
+- Carried from M1-16e-1 (records in M1-17d, owner answer 35):
   - Forestroke and the AR-40 cap (M1-16e-3: Forestroke is spent in
     `RecordAttackFacts` even when the roll folds or already has
     advantage; the cap must skip the spend when it suppresses
-    Forestroke);
+    Forestroke) → **M1-17f** (owner Q4, asked at the start of 17f);
   - properties on shields and armour, lifting M1-16e-1's refusal of
-    `base` and `properties` on a non-weapon item;
+    `base` and `properties` on a non-weapon item → **M1-17d**;
   - AR-50: Quickdraw and `props.verb.push` (Heavy Push, Driving) on a
     shield through its bash's Push, so a verb signature may match a
-    shield bash verb (Wicket Shield);
+    shield bash verb (Wicket Shield) → **M1-17d**;
   - the armour 14.5 M1 rows (Spiked Boss, Raise, Hailguard) as `prop.*`
     records; Spiked Boss joins W 21.1 rule 11 and
-    `QuickdrawTypeConflict`;
-  - armour budgets for signatures (Hound-Collar Mail).
+    `QuickdrawTypeConflict` → records **M1-17d** (Spiked Boss live
+    **M1-17d**; Raise and Hailguard live **M1-17f**);
+  - armour budgets for signatures (Hound-Collar Mail) → **M1-17d**;
+  - AR 8.1 rule 8, the copy rule over `averb.*` (M1-17a lead's call 13)
+    → **M1-17d**;
+  - AR-45's magic-item half (the citations on Fitted and Adamant, and the
+    `CREDITS.md` line) → **M1-17d**.
 - Carried from M1-16e-2:
   - Wicket Shield (the Heavy Push and Driving readers key off the
     attack's push verb and source item, so the AR-50 shield bash above
-    can reuse them);
+    can reuse them) → **M1-17d**;
   - Interpose, and any reaction AC bonus, denies Floorer (owner answer
     24's Graze basis, W 7.6): widen `parried` to "a reaction AC bonus was
     applied in the window" in `Struck`, `CleaveStruck` and
-    `AbilityUse.NearMissFaces`, or ask the owner then.
+    `AbilityUse.NearMissFaces` → **M1-17e** (**owner answer 36**, 2026-12-16;
+    Binding Parry stays Parry-only).
 - Carried from M1-16e-3: reconcile armour 16.3 `fightUses` (per unit)
-  with per-item weapon pools (lead's call 26).
+  with per-item weapon pools (lead's call 26) → **M1-17g** (with Ringed's
+  pool).
+
+**Live map** (owner answer 35): each armour and shield record, the PR
+that ships it, and the PR that makes it live; until then it is inert.
+
+| Record | Ships | Live |
+|---|---|---|
+| Supple, Sure-Footed | 17a | 17f |
+| Ringed | 17a | 17g |
+| Fitted, Muffled | 17d | 17d: 17c builds Strained and Clatter with no exemption; 17d adds the Fitted and Muffled exemptions and their rule 14 outcome-change tests, one PR after their rule. **For 17c's plan to settle:** ship the two records in 17c instead, or keep this order. |
+| Forewarned, Ghost Step, Low Stance, Raise, Hailguard | 17d | 17f |
+| Shadowed | 17d | 17f (rides Raise's `grants.ability` widening; its pool is a 16e-3 per-item pool until 17g reconciles `fightUses`) |
+| Unbowed, Adamant, Double Ring | 17d | 17g |
+| Spiked Boss, Heavy Push and Driving on a shield, Quickdraw on a shield | 17d | 17d |
+| `<element>-proof` | 17d | 17d, through the M1-09 resistance ladder (`src/Core/Damage/Ladder.cs`), with its rule 14 outcome-change test; no M1 notable carries one, and M1-33 places theme-authored lines |
+| The 11 AR 14.6 notables | 17d | as their properties; loot channel M1-33 |
 
 **Done when:**
 - [ ] AR 17.2 tests pass (AC query, caps, gear prevention, shield in
-  active vs spare set).
-- [ ] AR 17.1 content rules pass on M1 data.
+  active vs spare set). Rows by PR: M1-17b, M1-17c, M1-17e, M1-17f and
+  M1-17g; the README "AR 17.2 on the M1 data" table in M1-17g.
+- [ ] AR 17.1 content rules pass on M1 data. The table is built in
+  M1-17a ([README](README.md#ar-171-on-the-m1-data)); rules 11 and 14
+  (property half) are owned inside M1-17, so the box ticks in M1-17g.
 
 ### M1-18 Healing, rests and supply
 
@@ -1954,6 +2063,11 @@ DH-37, DH-39, DH-40, HE-1.
   `CoinChanged{delta: 15, source: kit}`, in ITEMS 18.1's creation order.
   The second kit potion is `ItemCreated` at belt 1, then `ItemMerged`
   into belt 0, which M1-15a's Belt → Belt merge row already allows.
+- Carried from M1-17a (see the
+  [README AR 17.1 table](README.md#ar-171-on-the-m1-data)): the class
+  `armourTrainingCeiling` and `shieldTraining` (AR 7.2) replace M1-17b's
+  training default; AR 17.1 rule 16's class-data half; the kit names the
+  content ids `item.armour.chain_mail` and `item.shield.shield`.
 - Carried from M1-16b-2 (or to the first step with a class weaponAttack
   ability):
   - `weaponAttack` records accept only `{shape: single}` with no range
@@ -2078,7 +2192,8 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
 three Kennel types plus the minion (the Kennel Whelp) exist.
 
 **Implements:** ENM 5, 6.4, 6.5, 7.1, 9.1–9.5, 10.1, 17.1, 19.1; RS 8.4,
-12; RT-22; CC-2; DH-26.
+12; RT-22; CC-2; DH-26; AR 12.2–12.3 (level shift and the verified
+loadouts; moved from M1-17 by M1-17a).
 
 **Depends on:** M1-21; M1-16e (through M1-16e-4; M1-16e-3's item
 pools for `uses:1`) (**lead's call**, open questions ruling 12); decisions D-04 (minion), D-29 (level shift) and D-07 (patrol and
@@ -2190,6 +2305,17 @@ Short Grip, Driving), and monster Short Grip profiles.
 Carried from M1-16e-4: monster use of Lunging and Kiter's Step. Both are
 party-only (`Threat.KiterOffered`, `Lunging.Check`'s `InvalidTarget`),
 so no monster carrier acts until this step lifts it.
+Carried from M1-17a (see the
+[README AR 17.1 table](README.md#ar-171-on-the-m1-data)):
+- AR 17.1 rules 4, 5 (with the `negates[]` tag vocabulary, provisional on
+  the armour verbs since M1-17a), 6, 8, 15 (with `acEnvelope` in
+  `items/armour.json`) and 19;
+- AR 17.1 rule 13's affix half (an armour verb or property name matching
+  an affix's; `content.AR171.VerbName` and `content.AR171.PropName` gain
+  the affix source);
+- natural armour on monster rows (AR 12.1–12.3; M1-17b builds the seam);
+- the armour family's `defaultMonsterProfile` (AR 16.1; refused on every
+  family until here, M1-17a lead's call 6).
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -2259,6 +2385,9 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   - the planner's `Engine.Step` runs no enter walk (no Receive or Kiter's
     Step; the shrine check still runs); it is safe while no monster turn carries a Lunging
     grant.
+- Carried from M1-17a: AR 17.1 rule 13's behaviour-profile half (an armour
+  verb or armour property name matching a behaviour profile's; see the
+  [README AR 17.1 table](README.md#ar-171-on-the-m1-data)).
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -2690,9 +2819,11 @@ with no sink; Descend from floor 1 is victory.)
 - Guaranteed main-path potion; leftovers; the flee-pile marker kind
   only, since no flee pile arises in M1 (**lead's call**, open questions
   ruling 13).
-- M1 armour notables as content; place the 12 M1 weapon notables
-  (records since M1-16e-1, owner answer 19) in loot channels.
-- Carried from M1-16e-1 (with M1-17, whichever adds the records):
+- Place the 11 M1 armour and shield notables (records since M1-17d,
+  owner answer 35) in loot channels; the AR 16.4 suggested recipient;
+  place the 12 M1 weapon notables (records since M1-16e-1, owner answer
+  19) in loot channels.
+- Carried from M1-16e-1 (records in M1-17d):
   properties on shields and armour (the M1-17 list names them); the
   rarity budgets move from the code table `PropertyRules.Budget` to
   `inventory.json` with the rarity tuning (or in M2).
@@ -2857,6 +2988,9 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
     (`Turns.cs:118`, who joins is this step's). Owner answer 33a says a
     target that leaves the fight lifts the lock, so the reader moves to
     the fight's order here.
+- Carried from M1-17a: AR 17.1 rule 13's awareness-state half (an armour
+  verb or armour property name matching an awareness state's; see the
+  [README AR 17.1 table](README.md#ar-171-on-the-m1-data)).
 
 **Done when:**
 - [ ] V19t `ExplorationCombatIsolation` passes.
@@ -2991,6 +3125,10 @@ floor time, stage times, retry correlation and fsync latency. The bot
 descends once the boss is dead and its cache looted; outcomes are
 "cleared" (no placed group has a living member at Descend) and "left
 early"; win rate = Descend from floor 1 (D-08).
+- Carried from M1-17a: AR 17.1 rule 14's simulator half, a trigger rate
+  of zero for an armour verb or an armour or shield property reported as a
+  failure (AR 17.3; see the
+  [README AR 17.1 table](README.md#ar-171-on-the-m1-data)).
 
 **Done when:**
 - [ ] `Floor1BossSustain` passes (BUILD).

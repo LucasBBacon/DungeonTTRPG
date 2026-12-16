@@ -111,7 +111,8 @@ public enum VerbPreviewHint
 }
 
 /// <summary>
-/// The effect kinds: the closed list of W 20.1, extended by open questions ruling 3. A new member is a rules-version
+/// The effect kinds: the closed list of W 20.1, extended by open questions ruling 3 and by M1-17a (lead's call 13: the
+/// armour verbs' three kinds, appended last). Weapon verbs and armour verbs share it. A new member is a rules-version
 /// change.
 /// </summary>
 public enum EffectKind
@@ -157,6 +158,15 @@ public enum EffectKind
 
     /// <summary>Deals damage on a miss (Graze).</summary>
     MissDamage,
+
+    /// <summary>Gives an incoming roll disadvantage (Supple; Sure-Footed's Shove half). Read from M1-17f.</summary>
+    IncomingDisadvantage,
+
+    /// <summary>Gives the wearer advantage on a save (Sure-Footed's Prone half). Read from M1-17f.</summary>
+    SaveAdvantage,
+
+    /// <summary>Stops a condition from landing (Ringed). Read from M1-17g.</summary>
+    PreventCondition,
 }
 
 /// <summary>Which targets a reaction verb's policy fires against.</summary>
@@ -455,8 +465,9 @@ public sealed class VerbsKind : ContentKind
         return result.MoveToImmutable();
     }
 
-    // Content ids, not resolved here: content.W211.VerbWave checks them, so its failing fixture loads.
-    private static ImmutableArray<string> ConditionIds(ContentFile file, string field, string?[]? items)
+    // Content ids, not resolved here: content.W211.VerbWave checks them, so its failing fixture loads. Also read by
+    // ArmourVerbsKind (M1-17a).
+    internal static ImmutableArray<string> ConditionIds(ContentFile file, string field, string?[]? items)
     {
         if (items is null)
         {
@@ -472,7 +483,7 @@ public sealed class VerbsKind : ContentKind
         return result.MoveToImmutable();
     }
 
-    private static ImmutableArray<EffectKind> EffectKinds(ContentFile file, string field, string?[]? items)
+    internal static ImmutableArray<EffectKind> EffectKinds(ContentFile file, string field, string?[]? items)
     {
         if (items is null)
         {

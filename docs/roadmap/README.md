@@ -2225,6 +2225,183 @@ boxes tick when those steps land.
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-18, M1-20, M1-22, M1-23,
 M1-25, M1-30, M1-33, M1-35; M2).
 
+### M1-17a notes for owners
+
+M1-17a ([plan](../superpowers/plans/2026-12-16-m1-17a-armour-records.md)) is the first of seven PRs for M1-17, and it
+ships data only. The SRD 5.2.1 check of the armour table is recorded as AR 15.1, and `CREDITS.md` names the armour
+table. Two new tuning and record kinds ship: `items/armour.json` (the AR 16.2 keys M1 reads) and `items/averbs.json`
+(Supple, Sure-Footed and Ringed). Armour and shield families gain typed fields, and items gain the `armour{}` and
+`shield{}` sub-records. Leather, hide, chain shirt, chain mail and the shield ship as families and items with their SRD
+flags and strings. `ItemFixtures.Shield` and `ItemFixtures.ChainMail` now name those content records. AR 17.1 rules
+1–19 each have an owner in the table [below](#ar-171-on-the-m1-data). Nothing reads an armour record, an armour verb or
+the armour tuning yet: `armourClass` stays 10 + Dex, and no test number moves. One rules bump (21 → 22), no save bump.
+
+Owner answers of 2026-12-16 (34-36 are new; 1-33 bind as before and are listed in the notes above):
+34. **M1-17 ships as seven PRs, records first:** 17a records (data only); 17b AC query and Pry; 17c Strength strain,
+    Weighty, Stiff, Clatter; 17d shield bash and shield properties; 17e reaction window with Interpose; 17f Raise and
+    the roll-mode cap (the only save bump); 17g gear prevention, crit cap, close-out.
+35. **Every M1 armour and shield property and notable ships as a record within M1-17** (the 16e-1 precedent). Each is
+    made live in the PR that builds its rule, or marked inert until a named later step; M1-33 places them in loot.
+36. **Interpose, or any reaction AC bonus, stops Floorer** (answer 24's Graze basis); Binding Parry still needs an
+    actual Parry. Built in 17e.
+
+The SRD check (lead, 2026-12-16). Source: the SRD 5.2.1 PDF (CC-BY-4.0), p. 92, the "Armor" table and "Armor
+Training". The record is AR 15.1. Five rows:
+- Leather Armor (Light, 11 + Dex): adapted, 12 + Dex, banded.
+- Hide Armor (Medium, 12 + Dex, max 2): adapted, 13/14/15 + Dex (max +2), banded; shown "Hide Armour".
+- Chain Shirt (Medium, 13 + Dex, max 2): adapted, 13/14/15 + Dex (max +2), banded.
+- Chain Mail (Heavy, 16; Str 13; Stealth Disadvantage): adapted, 16/17/18 banded; Str 13 as a soft +1; Clatter for the
+  Stealth Disadvantage and Weighty for the Strength speed reduction. Its `srdSource` spells the penalty "speed -1" with
+  an ASCII hyphen, since rules strings are ASCII (SV 4.6).
+- Shield (+2; Utilize to don or doff): a match, +2 and trained only; the bash is original (W 19).
+
+Training is adapted for every category (hard training replaces the SRD's untrained penalties), and AR 15's adapted
+list now says so. The magic-item mechanisms (Mithral, Adamantine, Arrow-Catching Shield, the Rust Monster) are in SRD
+5.2.1; each is cited when its record ships (Fitted and Adamant in M1-17d). No divergence needed a ruling.
+
+Lead's calls (one line each; the plan has the detail):
+1. Seven PRs, records first (answer 34). 17a is data only: rules 22, no save bump. Every M1-17 PR bumps the rules
+   version once; only 17f bumps the save.
+2. The armour and shield property records and the 11 AR 14.6 notables ship in 17d, the PR that lifts the non-weapon
+   `base`/`properties` refusal (answer 35). This widens answer 34's 17d ("shield properties") to the armour property
+   records too. The refusal's message now names M1-17d.
+3. Two kinds, separate from the weapon verbs: `ArmourVerbsKind` (`ArmourVerbDefinition`, ids `averb.*`) and
+   `ArmourKind`; `ArmourVerbOncePer` is its own enum, so the weapon `OncePer` gains no `Fight`.
+4. `items/armour.json` holds only the AR 16.2 keys M1 reads. `piercing`, `armourReductionCap`, `pittedCap`,
+   `pittedRepairDifficulty`, `acEnvelope` and `validation.controlValue` are refused until their step.
+   `RulesContext.Armour` exposes it (default `ArmourTuning.Default`); nothing reads it until 17b.
+5. The allowlist keeps its three elements, with family ids: `["family.chain_shirt", "family.chain_mail",
+   "averb.ringed"]`. The loader checks the shape and the verb; rule 1's check reads the family ids.
+6. Family fields: `ArmourFamilyFacts {Category, StrengthClass, Verb}` and `ShieldFamilyFacts {StrengthClass}`;
+   `ArmourStrengthClass {None, Heavy, HeavyPlus}`; only the `metal` tag. No `training` key, told plainly: armour
+   training is the `armourCategory`, shield training the `shield` category. `defaultMonsterProfile` waits for M1-22.
+7. `shield{}` is split, told plainly: `kind` and `bash` on the item, `strengthClass` on the family; `grants` and
+   `focus` are refused, and so is `bash.riderFlag` unless false (W-9).
+8. The M1 shield kind is `shield` only: `buckler` and `reliquary` are refused ("arrives in M2"), `tower` ("arrives
+   Later"); a `shield`-kind item requires `bash`.
+9. An item's `armour{}` must equal its family's (AR 16.1), refused at load at `armour.armourCategory` or
+   `armour.verb`; the verb half applies only when the family has a verb.
+10. Ids: `family.leather`, `.hide`, `.chain_shirt`, `.chain_mail`, `.shield`; `item.armour.<name>` and
+    `item.shield.shield` (five sites in three specs said `item.shield`: the armour design 3.3 F1, 10.2 and AR-28,
+    starting kits :486 and enemies :3695; each now names the real id); `averb.supple`, `averb.sure_footed`,
+    `averb.ringed`.
+11. Display names in NP N3 Title Case: "Leather", "Hide Armour", "Chain Shirt", "Chain Mail" and "Shield". Hide shows
+    "Armour" because "Hide" is the universal action.
+12. Armour verb records: `text` lives in the strings; `previewHint` is required (`rollMode` for Supple and
+    Sure-Footed, `prevention` for Ringed); `hook` is from the closed `ArmourVerbHooks` table; `isReaction`, `srd`,
+    `srdSource` and `adapted` are refused.
+13. Three effect kinds join the shared closed list, appended last: `incomingDisadvantage`, `saveAdvantage` and
+    `preventCondition`. No weapon verb or property declares them. AR 8.1 rule 8 (the copy rule over `averb.*`) is 17d's.
+14. `negates[]` is distinct free strings: Sure-Footed `["prone", "shove"]`, Supple `["opportunityAttackZones"]`,
+    Ringed `[]`. The spelling is provisional until M1-22.
+15. Validation prices: Supple 20, Sure-Footed 15, Ringed 10. A price key naming no armour verb is refused.
+16. Unarmoured and natural are not records: unarmoured is an empty armour slot, natural a monster input (17b seam,
+    M1-22 data).
+17. No M2 armour stubs: rule 1 runs over the shipped (M1) families.
+18. AR 17.1 ownership: checks `content.AR171.OneVerb`, `.VerbWave`, `.VerbPrice`, `.VerbName` and `.SrdAdapted`, and
+    `.PropName` (rule 13's `prop.*` half, added in the final review); rule 10's AC half is a refusal (no record kind has
+    an AC key); rule 13's `prop.*` and `averb.*` halves are built for all their M1 sources; the rest are
+    named deferrals ([table](#ar-171-on-the-m1-data)).
+19. SRD sources follow 16a: `SRD 5.2.1, Armor table (p. 92): <SRD row name>`, with an adapted record's reason after
+    `; adapted: `. The shield is `srd` but not `adapted`.
+20. The fixtures point at content: `ItemFixtures.Shield` = `item.shield.shield`, `ItemFixtures.ChainMail` =
+    `item.armour.chain_mail`; their `Gear` rows are deleted.
+21. Next step after merge: M1-17b (AC query and Pry).
+
+Still-open owner questions (asked at the start of their PR, not now):
+- **Q4 (17f):** is Forestroke inside the AR-40 roll-mode cap? Recommended: outside.
+- **Q6 (17d):** where does the shield bash sit in the OA weapon order? Recommended: after the improvised blow and before
+  the unarmed strike.
+
+Rulings made while building (each in the plan's ledger):
+- Display names are Title Case ("Hide Armour"): NP N3 governs the case; NP-13 settled the "armour" form.
+- Chain mail's `srdSource` uses the ASCII "-1", not U+2212: the loader requires ASCII rules strings (SV 4.6).
+- `defaultMonsterProfile` is refused on every family, an explicit `null` included (Task 3 review).
+- `ShieldKind` has one member, so its canonical-bytes test shows the field is written by an undefined value throwing
+  in `CanonicalWriter.Enum`.
+- The averb kind sits before the families kind, so `ArmourVerbRecordTests`' kind-order test is re-pinned with a
+  comment (Task 2).
+
+The 23 test files that held the two fixture ids before 17a, each built on repository content and passing unedited
+except the named re-pins (Review Focus 1): `CapacityTests`, `CommandLogTests`, `DeathDropTests`, `DualWieldTests`,
+`HandSwapTests`, `InventoryReplayTests`, `ItemContentTests`, `ItemLocationTests`, `ItemModelTests`,
+`ItemPersistenceTests`, `MonsterAttackTests`, `OffHandAttackTests`, `OpportunityWeaponTests`, `PartyViewTests`,
+`PickUpTests`, `RetrieveTests`, `WeaponAttackTests`, `WeaponPreviewTests`, `WeaponQueryTests`,
+`WeaponResolutionTests`, `WeaponSetRulesTests`, `WeaponSetVerdictTests` and `WeaponTargetingTests`.
+`ArmourContentTests` (new in 17a) is the 24th.
+
+FYIs (no answer needed):
+- The armour verbs, the armour tuning and the five records are inert until 17b, the first reader.
+- The property records and notables land in 17d, each inert until the PR named in the live map (call 2).
+- Answer 34's 17d grows to the armour property records. Fitted and Muffled go live in 17d, one PR after 17c builds
+  Strained and Clatter. 17c's plan settles this: either 17c ships those two records, or their exemptions wait for 17d
+  (the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)).
+- Three effect kinds join the closed list (call 13); W 20.1 is amended.
+- There is no stored `training` key, and `shield{}` is split between item and family; both are told plainly (calls 6
+  and 7) and noted on AR 16.1 and ITEMS 12.3.
+- Box 2 ("AR 17.1 content rules pass on M1 data") cannot tick in 17a. Rule 11 and rule 14's property half are owned by
+  17d, and box 2 ticks in 17g.
+
+Behaviour changes: none. `git diff` against the base is empty for `src/Core/Stats`, `Abilities`, `Engine`, `Combat`,
+`State`, `Persistence`, `Conditions` and `Queries`; outside the loaders, `RulesContext.Armour` and the AR171 checks,
+nothing reads `ArmourVerbDefinition`, `ArmourTuning`, `ArmourItem` or `ShieldItem`.
+
+Versions and evidence:
+- Rules version 22 (Task 1; the history line names the records, the sub-records and the three effect kinds). Save
+  version 20, unchanged; `GenVersion` 1.
+- `FamilyDefinition`'s canonical record has 15 fields (`armour`, `shield`), `ItemDefinition`'s 14 (`armour`,
+  `shield`); every existing family's and item's bytes changed once, deliberately. Content hashes are regenerated;
+  `stream-handles` leaves `StreamHandles.g.cs` unchanged. `content/README.md` is not in the manifest.
+- Six checks, each in `StaticChecks.All` and `content/registry/checks.json`: `content.AR171.OneVerb`,
+  `content.AR171.VerbWave`, `content.AR171.VerbPrice`, `content.AR171.VerbName`, `content.AR171.PropName` and
+  `content.AR171.SrdAdapted`.
+- Pins (passing at HEAD, each with its positive control named): `VerbRecordTests.A_weapon_verb_refuses_oncePer_fight`;
+  `ArmourContentTests.Worn_mail_and_a_held_shield_leave_armourClass_at_ten_plus_Dexterity`;
+  `AR171CheckTests` (`Rule_1_the_allowlisted_pair_passes_in_either_order`, `Rule_2_counts_core_conditions_as_loaded`,
+  `Rule_10_no_armour_record_can_write_AC`); the weapon and potion rows of
+  `FamilyRecordTests.Armour_and_shield_family_refusals`. `DerivedNumberTests.Armour_class_unarmoured_is_ten_plus_dexterity`
+  is unedited.
+- Re-pins, each with a comment: `RunConfigTests.Gen_version_is_one_and_rules_version_is_twenty_two` (renamed);
+  `ArmourVerbRecordTests`' kind order (Task 2); `WeaponContentTests` (~:198, the W 17 count filtered to weapon and focus
+  families, Task 5); the shield and mail lookups in `ItemContentTests.Item_rule_refusals` (Task 4).
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md): M1-17b to M1-17g (the split, the
+carry map and the live map in M1-17); M1-19 (class training data, rule 16's class half, the kit's content ids); M1-22
+(rules 4, 5, 6, 8, 15 and 19, rule 13's affix names, natural armour on monster rows, `defaultMonsterProfile`, AR 12.2–12.3); M1-23 and M1-35
+(rule 13's behaviour-profile and awareness-state names); M1-33 (the armour and shield notables in loot, the AR 16.4
+suggested recipient); M1-38 (rule 14's trigger rate); M2 (the buckler, Reliquary and the other Out-of-scope items).
+
+### AR 17.1 on the M1 data
+
+M1-17a lead's call 18 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the armour design, as M1-16a plan
+call 6 did for the weapons: every AR 17.1 rule is a load refusal, a static check that passes on `content/`, or a named
+deferral. Each `content.AR171.*` check is in `StaticChecks.All` and has a row in `content/registry/checks.json`; its
+failing fixture still loads, so the check is what catches it. `AR171CheckTests` parses this table.
+
+| # | AR 17.1 rule | Kind | Where |
+|---|---|---|---|
+| 1 | An armour family has other than one verb, or two armour families share a verb outside `sharedVerbAllowlist` | check + refusal | `content.AR171.OneVerb`: an armour family without `verb`, or a later armour family (file order) sharing an earlier one's verb unless the two family ids, in either order, and the verb are an entry of `sharedVerbAllowlist` in `items/armour.json` (only chain shirt and chain mail for Ringed; a stale family id fails the pair); the item half (`armour.verb` equals the family's, when the family has one) is a load refusal in `ItemsKind.Resolve`; unarmoured and natural armour are not records |
+| 2 | A verb uses a condition from a later wave than its own | check | `content.AR171.VerbWave`: an armour verb of wave ≤ `Waves.Build` naming a condition neither in `conditions/conditions.json` nor among the core definitions |
+| 3 | A record writes an armour value, Dexterity cap, threshold, stealth, speed or Stiff | refusal | the strict family, item, averb and tuning DTOs carry no armour value, Dexterity cap, threshold, stealth, speed or Stiff key; each is derived from `items/armour.json` (AR 16.1) |
+| 4 | An issue loadout's formula AC leaves its role band, a type lacks its spread slot, or its derived speed leaves 3–8 | deferral | M1-22 (issue loadouts, type spread slots); the AC formula is built in M1-17b, Weighty in M1-17c |
+| 5 | A type's armour verb and properties meet its role's "Party's answer" tags through `negates[]` | deferral | M1-22 (role answer tags); `negates[]` loads on averbs since M1-17a, on properties from M1-17d |
+| 6 | A carried armour or shield notable sits on a carrier of another category or kind, moves its AC, or breaks the enemies 9.1 caps | deferral | M1-22 (carriers) |
+| 7 | A Reliquary Shield has a mundane, vendor or kit channel, rolls focus tables, or lacks a tradition or bash | deferral | M2 (Reliquary; `shield.kind` refuses `reliquary`) |
+| 8 | A minion's armour verb is not inert | deferral | M1-22 (the check); the runtime minion switch-off is built in M1-17c |
+| 9 | A monster-type Pitted source is on floor 1, not visible, or rusts non-metal armour | deferral | Later (Pitted) |
+| 10 | Armour or shields are not bulky, a property gives always-on AC, or a trinket or piece property declares an AC effect kind | refusal + deferral | bulky: `ItemRules` rule 3; always-on AC: no record kind has an AC key (the strict `PropertyDto`, pinned by `PropertyRecordTests.A_numeric_bonus_key_is_refused`, and the family, item and averb DTOs, pinned by `AR171CheckTests.Rule_10_no_armour_record_can_write_AC`), and Raise's charged +2 is read by id in M1-17f; trinket and piece AC kinds: M2 |
+| 11 | One table, one property: a property id in two tables, or two gear records declaring the same effect kinds and trigger | deferral | M1-17d (the gear property tables load there) |
+| 12 | An `averb.*` has no validation price | check | `content.AR171.VerbPrice`: an armour verb with no `validation.verbDefencePermille` key in `items/armour.json` (the loader refuses a price naming no armour verb) |
+| 13 | A `prop.*` or `averb.*` display name matches a condition, affix, awareness state, behaviour profile, universal action, verb or property | check + deferral | `content.AR171.VerbName`: an armour verb's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's or a property's; `content.AR171.PropName`: a property's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's, an armour verb's or an earlier property's (it reads every `prop.*` record, so the armour and shield ones join it when M1-17d loads them); affixes M1-22; behaviour profiles M1-23; awareness states M1-35 |
+| 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb without a known hook is refused (`items/averbs.json`, `ArmourVerbHooks`); property hooks M1-17d; each record's outcome-change test in the PR that makes it live (M1-17c, M1-17d, M1-17f, M1-17g; the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
+| 15 | The AC envelope fails at any level, or a 6.4 guard fails at the lowest legal party AC | deferral | M1-22 (the envelope and the 6.4 guards need the enemies attack table and monster rows; `acEnvelope` arrives then); class ceilings M1-19 |
+| 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19 (class `armourTrainingCeiling` and `shieldTraining` data); the training offer kinds and the check M2 |
+| 17 | Piece rules: location verb, `wornOn`, three families per location, nothing above Uncommon | deferral | M2 (pieces) |
+| 18 | A record flagged `srd` lacks `srdSource`, or an adapted record lacks `adapted` | check + refusal | `content.W211.SrdSource` (srd needs `srdSource`, adapted needs srd, on every family) and `content.AR171.SrdAdapted`, against the AR 15.1 lists `AR171Checks.SrdArmourFamilies` (leather, hide, chain shirt, chain mail, shield) and `AR171Checks.AdaptedArmourFamilies` (the four armours); averbs take no `srd`, `srdSource` or `adapted` keys (every armour verb is original, AR 15) |
+| 19 | An issued monster loadout is Strained at any legal level shift | deferral | M1-22 |
+
+Rules 11 and 14 (property half) are owned inside M1-17 (17d and the live PRs), so Done-when box 2 ticks in M1-17g.
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.
@@ -2264,6 +2441,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-17 (armour, AC and shields), once M1-16e-4 is merged (M1-16e is complete). The owner
-carried M1-16's two open Done-when shares forward (see the M1-16e-4 notes): box 1's test 31 minion half to M1-22 and
-box 3's Pry preview row to M1-17.
+**Next step to start:** M1-17b (AC query and Pry), once M1-17a is merged.

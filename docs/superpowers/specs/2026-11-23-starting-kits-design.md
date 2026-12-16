@@ -483,7 +483,7 @@ Every hero kit and every variant spends exactly this:
 
 #### 4.5.1 The named piece and its given name (SK-5; agreed, Q2)
 
-- **One named piece per kit** (hero and companion). The record stays `item.shield`, with the same stats, verbs, price, verdict and comparison.
+- **One named piece per kit** (hero and companion). The record stays `item.shield` (the item id is `item.shield.shield`, **M1-17a lead's call 10**), with the same stats, verbs, price, verdict and comparison.
 - **Storage (lead's call, after the check).** The given name, kit line and accent are **not** fields on the Core `ItemInstance` (ITEMS 18.1 has none, and Core would serialise, copy and delete them). They live in a display-side sidecar in `run.save`'s display section: `displayOverlay[instanceId] = {kitId, givenNameKey?, kitLineKey?, accentId?, bynameKey?, onceCalledKey?}`.
   - It is seeded at WO1 from the `KitRecord` (and on hire or Old Friend issue for companions), after the Core issue events.
   - The display layer updates it only by reacting to Core events: `ItemMoved`, `ItemEquipped`, `ItemTaken` and `ItemReturned` keep the entry; `ItemSold`, `ItemDestroyed` (any reason) and `ItemLeft` followed by `ItemScrapped` or `ItemDestroyed{lost}` close it.
