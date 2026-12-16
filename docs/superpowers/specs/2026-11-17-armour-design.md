@@ -1439,7 +1439,7 @@ Reliquary (Reliquary Shield, Uncommon): Raise, Guarding.
 
 | Family | SRD 5.2.1 | Verdict |
 |---|---|---|
-| Leather | Leather Armor: Light, 11 + Dex | Adapted: 12 + Dex, banded (6.2) |
+| Leather | Leather Armor: Light, 11 + Dex | Adapted: 12 + Dex in every band (6.2); hard training (7.2) |
 | Hide | Hide Armor: Medium, 12 + Dex (max 2) | Adapted: 13/14/15 + Dex (max +2), banded; shown "Hide Armour" |
 | Chain shirt | Chain Shirt: Medium, 13 + Dex (max 2) | Adapted: 13/14/15 + Dex (max +2), banded |
 | Chain mail | Chain Mail: Heavy, 16; Str 13; Stealth Disadvantage | Adapted: 16/17/18, banded; Str 13 as a soft +1 (7.1); Clatter for the Stealth Disadvantage and Weighty (speed −1 always) for the Strength speed reduction (7.3) |
