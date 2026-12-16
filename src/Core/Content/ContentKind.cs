@@ -52,6 +52,7 @@ public static class ContentKinds
             new AbilitiesKind(),
             new ConditionsKind(),
             new EffectsKind(),
+            new ArmourVerbsKind(),
             new FamiliesKind(),
             new InventoryKind(),
             new ItemsKind(),
