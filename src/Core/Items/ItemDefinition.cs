@@ -103,12 +103,15 @@ public enum EquipSlot
 
 /// <summary>
 /// An item family, <c>items/families.json</c>: <c>{id, category, tags?, basePrice?, wave?, training?, strengthClass?, verb?,
-/// improvised?, focus?, srd?, srdSource?, adapted?}</c>. Ids start <c>family.</c>. <see cref="BasePrice"/> is null when
-/// absent (M1-33 makes it required where Scrap needs it). The trailing fields are the weapon and focus family facts
-/// (W 20.1, W-6; M1-16a plan call 3), null or false on any other family: <see cref="Wave"/> (required on a weapon or focus
-/// family), <see cref="Training"/> (required on a weapon family), <see cref="StrengthClass"/> (the threshold itself is read
-/// from <c>weapons.json</c>), <see cref="Verb"/> (the one verb the family's items carry), <see cref="Improvised"/> (W 13),
-/// <see cref="Focus"/> (focus families only) and the SRD flags (W 19).
+/// improvised?, focus?, srd?, srdSource?, adapted?, armourCategory?}</c>. Ids start <c>family.</c>. <see cref="BasePrice"/>
+/// is null when absent (M1-33 makes it required where Scrap needs it). The trailing fields are the weapon and focus family
+/// facts (W 20.1, W-6; M1-16a plan call 3), null or false on any other family: <see cref="Wave"/> (required on a weapon,
+/// focus, armour or shield family), <see cref="Training"/> (required on a weapon family), <see cref="StrengthClass"/> (the
+/// threshold itself is read from <c>weapons.json</c>), <see cref="Verb"/> (the one weapon verb the family's items carry),
+/// <see cref="Improvised"/> (W 13), <see cref="Focus"/> (focus families only) and the SRD flags (W 19, and AR 15 on armour
+/// and shield families). <see cref="Armour"/> and <see cref="Shield"/> are the armour and shield family facts (AR 16.1;
+/// M1-17a lead's call 6), present exactly on an armour or a shield family: there the JSON keys <c>armourCategory</c>,
+/// <c>strengthClass</c> and <c>verb</c> are read into them, and the weapon fields stay null.
 /// </summary>
 public sealed record FamilyDefinition(
     string File,
@@ -124,12 +127,14 @@ public sealed record FamilyDefinition(
     FocusFacts? Focus = null,
     bool Srd = false,
     string? SrdSource = null,
-    bool Adapted = false) : ContentRecord(File, Id)
+    bool Adapted = false,
+    ArmourFamilyFacts? Armour = null,
+    ShieldFamilyFacts? Shield = null) : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(13);
+        w.BeginRecord(15);
         w.String(0, Id);
         w.Enum(1, Category);
         w.List(2, Tags, (iw, t) => iw.String(0, t));
@@ -143,6 +148,8 @@ public sealed record FamilyDefinition(
         w.Bool(10, Srd);
         w.OptionalString(11, SrdSource);
         w.Bool(12, Adapted);
+        w.OptionalRecord(13, Armour);
+        w.OptionalRecord(14, Shield);
         w.EndRecord();
     }
 }

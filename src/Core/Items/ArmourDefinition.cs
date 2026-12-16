@@ -1,3 +1,5 @@
+using Dungeon.Core.Canonical;
+
 namespace Dungeon.Core.Items;
 
 /// <summary>An armour family's category (AR 6.2, AR 16.1). Armour training is compared against it (AR 7.2).</summary>
@@ -38,4 +40,40 @@ public enum ShieldKind
 {
     /// <summary>The shield (<c>shieldAc.shield</c>).</summary>
     Shield,
+}
+
+/// <summary>
+/// An armour family's facts (AR 16.1; M1-17a lead's call 6), on <see cref="FamilyDefinition.Armour"/>:
+/// <see cref="Category"/> (required; armour training is compared against it, AR 7.2, so there is no stored
+/// <c>training</c>), <see cref="StrengthClass"/> (required; <c>none</c> is explicit) and <see cref="Verb"/>, the one armour
+/// verb (<c>averb.*</c>) the family's items carry. <see cref="Verb"/> is optional at load: AR 17.1 rule 1 is a static
+/// check, so its failing fixture loads. The armour value, the Dexterity mode, the threshold, Clatter, Weighty and Stiff are
+/// derived from <c>armour.json</c> and never written here (AR 16.1).
+/// </summary>
+public sealed record ArmourFamilyFacts(ArmourCategory Category, ArmourStrengthClass StrengthClass, string? Verb) : ICanonical
+{
+    /// <inheritdoc />
+    public void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(3);
+        w.Enum(0, Category);
+        w.Enum(1, StrengthClass);
+        w.OptionalString(2, Verb);
+        w.EndRecord();
+    }
+}
+
+/// <summary>
+/// A shield family's facts (AR 16.1; M1-17a lead's calls 6 and 7), on <see cref="FamilyDefinition.Shield"/>: its
+/// <see cref="StrengthClass"/> only (required; <c>none</c> is explicit). The shield's kind and bash sit on the item.
+/// </summary>
+public sealed record ShieldFamilyFacts(ArmourStrengthClass StrengthClass) : ICanonical
+{
+    /// <inheritdoc />
+    public void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(1);
+        w.Enum(0, StrengthClass);
+        w.EndRecord();
+    }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
@@ -10,17 +11,24 @@ namespace Dungeon.Core.Items;
 
 /// <summary>
 /// The item families, <c>items/families.json</c>: records <c>{id, category, tags?, basePrice?, wave?, training?,
-/// strengthClass?, verb?, improvised? {dice, haftStrike?}, focus? {tradition, hands}, srd?, srdSource?, adapted?}</c> with
-/// content ids that start <c>family.</c>. Tags are distinct; <c>basePrice</c>, if present, is at least 1. The weapon and
-/// focus fields (M1-16a plan call 3) are refused, at <c>$.families[i].&lt;key&gt;</c>: on a family that is neither a weapon
-/// nor a focus family (M1-17 adds the armour fields); <c>wave</c> missing on a weapon or focus family; <c>training</c>
+/// strengthClass?, verb?, improvised? {dice, haftStrike?}, focus? {tradition, hands}, srd?, srdSource?, adapted?,
+/// armourCategory?}</c> with content ids that start <c>family.</c>. Tags are distinct; <c>basePrice</c>, if present, is at
+/// least 1. An armour or shield family (AR 16.1; M1-17a lead's call 6) reads <c>wave</c> and <c>strengthClass</c>
+/// (required, as <see cref="ArmourStrengthClass"/>), <c>armourCategory</c> (required on armour, refused on a shield),
+/// <c>verb</c> (an armour verb, optional on armour, refused on a shield), the SRD flags, and tags of <c>metal</c> only, into
+/// <see cref="FamilyDefinition.Armour"/> or <see cref="FamilyDefinition.Shield"/>; it refuses <c>training</c>,
+/// <c>improvised</c>, <c>focus</c> and <c>defaultMonsterProfile</c> (M1-22). The weapon and focus fields (M1-16a plan
+/// call 3) and <c>armourCategory</c> are refused, at <c>$.families[i].&lt;key&gt;</c>: on a family that is neither a weapon,
+/// focus, armour nor shield family; <c>armourCategory</c> on a weapon or focus family; <c>wave</c> missing on a weapon or
+/// focus family; <c>training</c>
 /// missing on a weapon family; <c>focus</c> on a weapon family; a weapon or focus family tag outside
 /// <see cref="GroupTags"/> (W 10.2: chassis facts are fields, never tags); <c>bow</c> or <c>crossbow</c> without
 /// <c>launcher</c>; an <c>improvised</c> die that is not <c>NdS</c> with S in {4, 6, 8, 10, 12}; a <c>focus</c> without
 /// <c>tradition</c> or <c>hands</c>; unknown keys (strict JSON, so <c>strengthThreshold</c> and <c>ability</c> are refused,
 /// W 10.1, W 20.1). <c>verb</c>, <c>strengthClass</c>, <c>improvised</c> and <c>focus</c> are optional here: the W 21.1
-/// static checks enforce them, so their failing fixtures load. <see cref="Resolve"/> refuses a <c>verb</c> that names no
-/// verb record.
+/// static checks enforce them, so their failing fixtures load. <see cref="Resolve"/> refuses a weapon or focus family's
+/// <c>verb</c> that names no verb record, and an armour family's <c>verb</c> that names no armour verb record, so
+/// <c>verb.*</c> and <c>averb.*</c> never cross.
 /// </summary>
 public sealed class FamiliesKind : ContentKind
 {
@@ -34,6 +42,9 @@ public sealed class FamiliesKind : ContentKind
     /// <summary>The top-level group tags, ordinal: <see cref="GroupTags"/> without the subtags <c>bow</c> and <c>crossbow</c>.</summary>
     public static readonly ImmutableArray<string> TopLevelGroupTags =
         ["axe", "blade", "flexible", "focus", "impact", "launcher", "polearm", "spear", "thrown"];
+
+    /// <summary>The only tag an armour or shield family may carry (M1-17a lead's call 6).</summary>
+    public const string MetalTag = "metal";
 
     private const string Launcher = "launcher";
 
@@ -64,9 +75,12 @@ public sealed class FamiliesKind : ContentKind
             string id = ItemsKind.PrefixedId(file, Member(at, "id"), f.Id, "family.");
             var category = ParseLowerEnum<ItemCategory>(file, Member(at, "category"), f.Category);
             var tags = ItemsKind.Tags(file, Member(at, "tags"), f.Tags);
-            result.Add(category is ItemCategory.Weapon or ItemCategory.Focus
-                ? WeaponOrFocus(file, at, f, id, category, tags, basePrice)
-                : Plain(file, at, f, id, category, tags, basePrice));
+            result.Add(category switch
+            {
+                ItemCategory.Weapon or ItemCategory.Focus => WeaponOrFocus(file, at, f, id, category, tags, basePrice),
+                ItemCategory.Armour or ItemCategory.Shield => ArmourOrShield(file, at, f, id, category, tags, basePrice),
+                _ => Plain(file, at, f, id, category, tags, basePrice),
+            });
         }
 
         return result.MoveToImmutable();
@@ -83,10 +97,16 @@ public sealed class FamiliesKind : ContentKind
             {
                 throw new ContentLoadException(FileName, Member(Item("$.families", i), "verb"), $"\"{verb}\" names no verb.");
             }
+
+            if (family.Armour?.Verb is { } armourVerb && set.Find<ArmourVerbDefinition>(armourVerb) is null)
+            {
+                throw new ContentLoadException(
+                    FileName, Member(Item("$.families", i), "verb"), $"\"{armourVerb}\" names no armour verb.");
+            }
         }
     }
 
-    // A family that is neither a weapon nor a focus family: none of the weapon and focus keys.
+    // A family that is neither a weapon, focus, armour nor shield family: none of their keys.
     private static FamilyDefinition Plain(
         ContentFile file, string at, FamilyDto f, string id, ItemCategory category, ImmutableArray<string> tags, int? basePrice)
     {
@@ -101,13 +121,14 @@ public sealed class FamiliesKind : ContentKind
             ("srd", f.Srd is not null),
             ("srdSource", f.SrdSource is not null),
             ("adapted", f.Adapted is not null),
+            ("armourCategory", f.ArmourCategory is not null),
         ];
         foreach (var (key, present) in keys)
         {
             if (present)
             {
                 throw new ContentLoadException(
-                    file.Name, Member(at, key), $"{key} belongs to a weapon or focus family, not a {category} family.");
+                    file.Name, Member(at, key), $"{key} belongs to a weapon, focus, armour or shield family, not a {category} family.");
             }
         }
 
@@ -118,6 +139,12 @@ public sealed class FamiliesKind : ContentKind
         ContentFile file, string at, FamilyDto f, string id, ItemCategory category, ImmutableArray<string> tags, int? basePrice)
     {
         bool weapon = category == ItemCategory.Weapon;
+        if (f.ArmourCategory is not null)
+        {
+            throw new ContentLoadException(
+                file.Name, Member(at, "armourCategory"), $"armourCategory belongs to an armour family, not a {category} family.");
+        }
+
         GroupTagsOnly(file, Member(at, "tags"), tags);
 
         string waveText = RuleString(file, Member(at, "wave"), f.Wave);
@@ -162,6 +189,74 @@ public sealed class FamiliesKind : ContentKind
             f.Srd ?? false,
             OptionalRuleString(file, Member(at, "srdSource"), f.SrdSource),
             f.Adapted ?? false);
+    }
+
+    // An armour or shield family (AR 16.1; M1-17a lead's call 6): wave and strengthClass required, armourCategory required
+    // on armour, an optional armour verb on armour, the SRD flags, and the metal tag only. No stored training: armour
+    // training is the armourCategory, shield training the shield category.
+    private static FamilyDefinition ArmourOrShield(
+        ContentFile file, string at, FamilyDto f, string id, ItemCategory category, ImmutableArray<string> tags, int? basePrice)
+    {
+        bool armour = category == ItemCategory.Armour;
+        (string Key, bool Present, string Owner)[] refused =
+        [
+            ("training", f.Training is not null, "a weapon family; armour training is the armour category"),
+            ("improvised", f.Improvised is not null, "a weapon or focus family"),
+            ("focus", f.Focus is not null, "a focus family"),
+            ("defaultMonsterProfile", f.DefaultMonsterProfile is not null, "M1-22's monster records; it is not built yet"),
+            ("armourCategory", !armour && f.ArmourCategory is not null, "an armour family"),
+            ("verb", !armour && f.Verb is not null, "an armour family"),
+        ];
+        foreach (var (key, present, owner) in refused)
+        {
+            if (present)
+            {
+                throw new ContentLoadException(file.Name, Member(at, key), $"{key} belongs to {owner}, not a {category} family.");
+            }
+        }
+
+        for (int j = 0; j < tags.Length; j++)
+        {
+            if (!string.Equals(tags[j], MetalTag, StringComparison.Ordinal))
+            {
+                throw new ContentLoadException(
+                    file.Name,
+                    Item(Member(at, "tags"), j),
+                    $"\"{tags[j]}\" is not an armour or shield tag; the only one is {MetalTag}.");
+            }
+        }
+
+        string waveText = RuleString(file, Member(at, "wave"), f.Wave);
+        var wave = Waves.TryParse(waveText, out var w)
+            ? w
+            : throw new ContentLoadException(file.Name, Member(at, "wave"), $"unknown wave \"{waveText}\".");
+
+        var strengthClass = ParseLowerEnum<ArmourStrengthClass>(file, Member(at, "strengthClass"), f.StrengthClass);
+        ArmourFamilyFacts? armourFacts = null;
+        ShieldFamilyFacts? shieldFacts = null;
+        if (armour)
+        {
+            var armourCategory = ParseLowerEnum<ArmourCategory>(file, Member(at, "armourCategory"), f.ArmourCategory);
+            string? verb = f.Verb is null ? null : Id(file, Member(at, "verb"), f.Verb).Value;
+            armourFacts = new ArmourFamilyFacts(armourCategory, strengthClass, verb);
+        }
+        else
+        {
+            shieldFacts = new ShieldFamilyFacts(strengthClass);
+        }
+
+        return new FamilyDefinition(
+            file.Name,
+            id,
+            category,
+            tags,
+            basePrice,
+            wave,
+            Srd: f.Srd ?? false,
+            SrdSource: OptionalRuleString(file, Member(at, "srdSource"), f.SrdSource),
+            Adapted: f.Adapted ?? false,
+            Armour: armourFacts,
+            Shield: shieldFacts);
     }
 
     // Every tag is a W 10.2 group tag, and a bow or crossbow is also a launcher.
@@ -236,6 +331,10 @@ public sealed class FamiliesKind : ContentKind
         [JsonPropertyName("srd")] public bool? Srd { get; set; }
         [JsonPropertyName("srdSource")] public string? SrdSource { get; set; }
         [JsonPropertyName("adapted")] public bool? Adapted { get; set; }
+        [JsonPropertyName("armourCategory")] public string? ArmourCategory { get; set; }
+
+        // Read only to refuse it by name (M1-17a lead's call 6): M1-22 builds it, with the monster records.
+        [JsonPropertyName("defaultMonsterProfile")] public JsonElement? DefaultMonsterProfile { get; set; }
     }
 
     private sealed class ImprovisedDto
