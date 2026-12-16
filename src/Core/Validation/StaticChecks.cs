@@ -41,5 +41,10 @@ public static class StaticChecks
             new StrictDominanceCheck(),
             new GroupTagFamiliesCheck(),
             new SrdSourceCheck(),
+            new ArmourOneVerbCheck(),
+            new ArmourVerbWaveCheck(),
+            new ArmourVerbPriceCheck(),
+            new ArmourVerbNameCheck(),
+            new ArmourSrdCheck(),
         ];
 }
