@@ -210,6 +210,16 @@ internal static class WeaponAttack
         margin > 0 && !result.Hit && !parried && result.Roll.Kept != 1 && checked(result.Target - result.Total) <= margin;
 
     /// <summary>
+    /// The AC Skewer's second unit <paramref name="second"/> meets on <paramref name="s"/> (W 7.5 step 12; M1-17b lead's
+    /// call 14): <see cref="Armour.AC"/> with the plan's <see cref="AttackPlan.Ac"/>, so Pry would drop the second unit's
+    /// shield part as it drops the primary's, and a declined verb never disagrees with the primary. Resolution's
+    /// <c>Skewered</c> reads it on the state after the key is spent, the preview's <c>SkewerLine</c> on the paid state.
+    /// Unreachable under Pry in M1: a weapon has one verb, and the flail (Pry) has no Skewer.
+    /// </summary>
+    internal static long SecondAc(RulesContext rules, GameState s, UnitId second, AttackPlan plan) =>
+        Armour.AC(rules, s, second, plan.Ac);
+
+    /// <summary>
     /// The ally squares Skewer's line may pass over when made with <paramref name="item"/> (M1-16e-2 lead's call 12; W 18.4
     /// Long Skewer b1, W 7.6 :944-956): the largest <see cref="PropertyDefinition.SkewerAllySkips"/> among the item's
     /// property records, else 0. The item's records count only when <paramref name="verb"/>, the attack's verb when it is

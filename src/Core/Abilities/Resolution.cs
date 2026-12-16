@@ -1519,9 +1519,9 @@ internal static class Resolution
     // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (Skewer.SecondOf, passing over the
     // allies WeaponAttack.SkewerAllySkipsFor of the plan's item and verb allows: Long Skewer, M1-16e-2). The key is then
     // spent, hit or miss (lead's call). The second unit is hit when the same roll is a natural 20 or its total meets the
-    // unit's AC now (no new d20; lead's call: no AttackDeclared, no AttackRolled, no window, no verb, no effects); a hit
-    // rolls the weapon dice only, never a crit, through Harm. Returns the VerbFired (Applied or Missed) for LandWeapon to
-    // raise at step 15; null when there is no step 12.
+    // unit's AC now (WeaponAttack.SecondAc, with the plan's Ac; no new d20; lead's call: no AttackDeclared, no
+    // AttackRolled, no window, no verb, no effects); a hit rolls the weapon dice only, never a crit, through Harm. Returns
+    // the VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no step 12.
     private static (GameState Next, VerbFired? Fired) Skewered(
         RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, AttackResult result,
         ImmutableArray<GameEvent>.Builder events, int mark)
@@ -1535,8 +1535,7 @@ internal static class Resolution
         }
 
         s = MarkUsed(s, user, TurnKeys.Skewer);
-        var setup = Contests.PrepareAttack(rules, s, user, second, plan.Spec, plan.Strained || plan.RangedInMelee);
-        bool hit = result.Roll.Kept == 20 || result.Total >= setup.Target;
+        bool hit = result.Roll.Kept == 20 || result.Total >= WeaponAttack.SecondAc(rules, s, second, plan);
         if (hit)
         {
             var die = plan.Source.Die;
