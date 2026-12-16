@@ -61,6 +61,11 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// <item><see cref="Forestroke"/> (M1-16e-3 lead's call 21; owner answer 26): whether the attack is the source item's
 /// first of the fight (one more advantage source in <see cref="Setup"/>, with Lunge's); <c>Resolution.RecordAttackFacts</c>
 /// spends its pool. Never on the Cleave plan.</item>
+/// <item><see cref="Ac"/> (M1-17b lead's call 11): what the attack asks of the target's AC, <c>AcAttack.Of(frame.Verb)</c>,
+/// read once after the Cleave null and never recomputed after the decline; every candidate's <see cref="Setup"/> meets
+/// <see cref="Armour.AC"/> with it.</item>
+/// <item><see cref="Pried"/>: the shield part Pry removed from <see cref="Setup"/>'s target, <see cref="Armour.ShieldPart"/>
+/// on the paid state; 0 when not Pry.</item>
 /// </list>
 /// </summary>
 internal sealed record AttackPlan(
@@ -75,7 +80,9 @@ internal sealed record AttackPlan(
     bool Aim = false,
     bool Lunge = false,
     AttackRole Role = AttackRole.Primary,
-    bool Forestroke = false);
+    bool Forestroke = false,
+    AcAttack Ac = default,
+    int Pried = 0);
 
 /// <summary>
 /// A part 0 die a weapon attack can build (M1-16b-2 final review RC-1; <see cref="WeaponAttack.DerivedBoundProblem"/>):
@@ -1034,13 +1041,15 @@ internal static class WeaponAttack
             : pinned is { } pin ? [pin]
             : Weapons.AttackAbilities(source.Item, CandidateMode(source));
 
-        var best = OptionOf(rules, paid, user, ability, target, frame, candidates[0], r);
+        // M1-17b lead's call 11: the one Pry source, read after the Cleave null and before any option.
+        var ac = AcAttack.Of(frame.Verb);
+        var best = OptionOf(rules, paid, user, ability, target, frame, candidates[0], r, ac);
         if (candidates.Length > 1)
         {
             long bestValue = Value(best, source.Die);
             for (int i = 1; i < candidates.Length; i++)
             {
-                var option = OptionOf(rules, paid, user, ability, target, frame, candidates[i], r);
+                var option = OptionOf(rules, paid, user, ability, target, frame, candidates[i], r, ac);
                 long value = Value(option, source.Die);
                 if (value > bestValue || (value == bestValue && option.Ability == Ability.Dexterity))
                 {
@@ -1068,6 +1077,8 @@ internal static class WeaponAttack
                 $"The weapon attack {ability.Id} of unit {user.Value} builds unpreviewable parts: part {problem.Part} {problem.Field}: {problem.Problem}");
         }
 
+        // Pry is not optional (VerbRecordTests' optional column), so the decline never drops it and `ac` is never
+        // recomputed here (M1-17b lead's call 11).
         var verb = frame.Verb;
         if (declineVerb && verb is { Optional: true })
         {
@@ -1076,7 +1087,8 @@ internal static class WeaponAttack
 
         return new AttackPlan(
             source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice,
-            verb, Aim: frame.Aim, Lunge: frame.Lunge, Role: r, Forestroke: frame.Forestroke);
+            verb, Aim: frame.Aim, Lunge: frame.Lunge, Role: r, Forestroke: frame.Forestroke, Ac: ac,
+            Pried: ac.Pry ? Armour.ShieldPart(rules, paid, target) : 0);
     }
 
     /// <summary>
@@ -1249,7 +1261,9 @@ internal static class WeaponAttack
         ArgumentNullException.ThrowIfNull(ability);
         var role = RoleOf(ability);
         var frame = FrameOf(rules, paid, user, ability, mode, target, role);
-        return Value(OptionOf(rules, paid, user, ability, target, frame, candidate, role), frame.Source.Die);
+        // M1-17b lead's call 11: the same Pry source as Plan's, so the value Plan compares is the value reported here.
+        var ac = AcAttack.Of(frame.Verb);
+        return Value(OptionOf(rules, paid, user, ability, target, frame, candidate, role, ac), frame.Source.Die);
     }
 
     /// <summary>
@@ -1375,15 +1389,16 @@ internal static class WeaponAttack
     // One candidate: its setup (Strained, ranged in melee or Short Grip's thrust as one extra disadvantage; M1-16e-2 lead's
     // call 17), part 0's flat and Exploit dice.
     // A Cleave candidate (role Cleave) has the flat min(0, Strength) and no Exploit (M1-16c-2 Task 10). The off-hand flat
-    // is keyed on role OffHand, not on the hand (M1-16d-1 lead's call 7).
+    // is keyed on role OffHand, not on the hand (M1-16d-1 lead's call 7). `ac` is the plan's one Pry source (M1-17b lead's
+    // call 11): every caller passes AcAttack.Of(frame.Verb).
     private static Option OptionOf(
         RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, UnitId target, Frame frame, Ability candidate,
-        AttackRole role)
+        AttackRole role, AcAttack ac)
     {
         var source = frame.Source;
         var setup = Contests.PrepareAttack(
             rules, paid, user, target, new AttackSpec(candidate, frame.Trained),
-            frame.Strained || frame.RangedInMelee || source.ShortGrip, frame.Lunge || frame.Forestroke);
+            frame.Strained || frame.RangedInMelee || source.ShortGrip, frame.Lunge || frame.Forestroke, ac);
         int level = paid.FindUnit(user)!.Stats.Level;
         int strength = checked((int)Effects.Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
         if (role == AttackRole.Cleave)

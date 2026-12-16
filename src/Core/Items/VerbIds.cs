@@ -9,5 +9,6 @@ internal static class VerbIds
     internal const string Push = "verb.push";
     internal const string Topple = "verb.topple";
     internal const string Parry = "verb.parry";
+    internal const string Pry = "verb.pry";
     internal const string Receive = "verb.receive";
 }

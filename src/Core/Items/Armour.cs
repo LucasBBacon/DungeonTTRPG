@@ -47,6 +47,19 @@ public sealed record MonsterArmour(UnitId Unit, ItemDefinition? Worn, int? Natur
 internal readonly record struct ArmourParts(long Value, DexMode Dex, int DexCap, int Shield);
 
 /// <summary>
+/// What an attack asks of the defender's AC (M1-17b lead's call 11; AR 6.1): <paramref name="Pry"/> drops the shield part
+/// (W 7.1 :672). <see cref="Plain"/> is the visible AC's attack. M2 adds the piercing inputs (AR 9.1).
+/// </summary>
+public readonly record struct AcAttack(bool Pry)
+{
+    /// <summary>An attack with no AC input: it meets the visible AC.</summary>
+    public static AcAttack Plain => default;
+
+    /// <summary>The AC input of an attack whose verb is <paramref name="verb"/>: Pry iff it is <see cref="VerbIds.Pry"/>.</summary>
+    internal static AcAttack Of(VerbDefinition? verb) => new(verb is { Id: VerbIds.Pry });
+}
+
+/// <summary>
 /// The armour queries (M1-17b). Training is derived, never stored on a unit, an item or the save: it is read from the
 /// <see cref="RulesContext.ArmourTrainings"/> seam, which M1-19 (the class <c>armourTraining</c>) and M1-22 (loadouts)
 /// replace with data. Never ask <see cref="Training.IsTrained"/> for armour or shields: it throws for a family with no
@@ -123,6 +136,14 @@ public static class Armour
     /// </summary>
     public static long VisibleAC(RulesContext rules, GameState s, UnitId unit) =>
         Effects.Effects.Number(rules, s, unit, NumberId);
+
+    /// <summary>
+    /// The AC <paramref name="attack"/> meets on <paramref name="unit"/> (AR 6.1): <see cref="VisibleAC"/>, less the
+    /// <see cref="ShieldPart"/> when the attack is <see cref="AcAttack.Pry"/>. Throws <see cref="ArgumentException"/> for a
+    /// unit not in the state.
+    /// </summary>
+    public static long AC(RulesContext rules, GameState s, UnitId unit, AcAttack attack) =>
+        checked(VisibleAC(rules, s, unit) - (attack.Pry ? ShieldPart(rules, s, unit) : 0));
 
     /// <summary>
     /// The AC <paramref name="unit"/>'s active-set shield gives (AR 10.1): the <see cref="ArmourParts.Shield"/> of
