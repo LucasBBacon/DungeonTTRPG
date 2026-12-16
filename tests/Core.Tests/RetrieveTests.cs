@@ -112,10 +112,10 @@ public class RetrieveTests
         [.. s.Items.GroupBy(i => i.Record, StringComparer.Ordinal).Select(g => (g.Key, g.Sum(i => i.Count))).OrderBy(x => x.Key, StringComparer.Ordinal)];
 
     /// <summary>A refusal costs nothing: the same state, no events, the same digest, budget, counters, tick and phase.</summary>
-    private static void Refused(GameState s, Command command, CommandError error)
+    private static void Refused(GameState s, Command command, CommandError error, RulesContext? rules = null)
     {
         var digest = StateDigest.Of(s);
-        var r = Engine.Apply(s, command, Rules);
+        var r = Engine.Apply(s, command, rules ?? Rules);
         Assert.Equal(error, r.Error);
         Assert.Same(s, r.State);
         Assert.Empty(r.Events);
@@ -360,5 +360,16 @@ public class RetrieveTests
 
         Accepted(s, Retrieve(1, ToBelt(Hero, 0)));
         Accepted(s, Retrieve(2, ToHand(Hero, WeaponSetId.B, Hand.Main)));
+    }
+
+    [Fact]
+    public void An_untrained_Retrieve_of_a_shield_is_refused_and_keeps_its_action()
+    {
+        // OD-9 (M1-17b Task 4): a shield entering the spare set needs shield training; the check precedes the spend.
+        var rules = Rules.WithArmourTraining([new UnitArmourTraining(Hero, ArmourTraining.Heavy, false)]);
+        var s = Fight(Seed((Shield, PackAt(Hero, 0), 1)));
+
+        Refused(s, Retrieve(1, ToHand(Hero, WeaponSetId.B, Hand.Off)), CommandError.Untrained, rules);
+        Assert.Equal(0, Budget(s, Hero).ActionsUsed);
     }
 }

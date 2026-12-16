@@ -76,9 +76,9 @@ public class PartyViewTests
     /// state is the fold of the events; nothing else changed; the final items are well formed; and doses are conserved
     /// per record (nothing duplicated or lost).
     /// </summary>
-    private static StepResult Accepted(GameState s, MoveItemCommand command)
+    private static StepResult Accepted(GameState s, MoveItemCommand command, RulesContext? rules = null)
     {
-        var r = Engine.Apply(s, command, Rules);
+        var r = Engine.Apply(s, command, rules ?? Rules);
         Assert.Equal(CommandError.None, r.Error);
         Assert.NotEmpty(r.Events);
         Assert.All(r.Events, e => Assert.True(e is ItemMoved or ItemMerged, $"Unexpected event {e}."));
@@ -110,10 +110,10 @@ public class PartyViewTests
         [.. s.Items.GroupBy(i => i.Record, StringComparer.Ordinal).Select(g => (g.Key, g.Sum(i => i.Count))).OrderBy(x => x.Key, StringComparer.Ordinal)];
 
     /// <summary>A refusal costs nothing: the same state, no events, the same digest, counters, tick, phase and event seq.</summary>
-    private static void Refused(GameState s, MoveItemCommand command, CommandError error)
+    private static void Refused(GameState s, MoveItemCommand command, CommandError error, RulesContext? rules = null)
     {
         var digest = StateDigest.Of(s);
-        var r = Engine.Apply(s, command, Rules);
+        var r = Engine.Apply(s, command, rules ?? Rules);
         Assert.Equal(error, r.Error);
         Assert.Same(s, r.State);
         Assert.Empty(r.Events);
@@ -701,5 +701,84 @@ public class PartyViewTests
             Assert.Equal(s.Rng.Shrine.Counter, r.State.Rng.Shrine.Counter);
             Assert.Equal(s.Tick, r.State.Tick);
         }
+    }
+
+    // --- OD-9: a shield entering a set needs shield training (M1-17b Task 4; AR 10.1, AR 16.3, lead's call 9) ---
+
+    private static RulesContext Training(ArmourTraining armour, bool shields) =>
+        Rules.WithArmourTraining([new UnitArmourTraining(Hero, armour, shields)]);
+
+    private static readonly RulesContext NoShields = Training(ArmourTraining.Heavy, false);
+
+    [Theory]
+    [InlineData(WeaponSetId.A)]
+    [InlineData(WeaponSetId.B)]
+    public void An_untrained_unit_cannot_move_a_shield_into_a_set(WeaponSetId set)
+    {
+        var s = Seed((Shield, PackAt(Hero, 0), 1));
+
+        Refused(s, Move(1, ToHand(Hero, set, Hand.Off)), CommandError.Untrained, NoShields);
+    }
+
+    [Fact]
+    public void An_exchange_that_lands_a_shield_in_an_untrained_units_set_is_refused()
+    {
+        // The ally's set (dagger + dagger after the exchange) is checked first and passes; the hero's set is the source
+        // set, and the shield enters it as the exchanged occupant.
+        var s = Seed(
+            (Dagger, HandAt(Ally, WeaponSetId.A, Hand.Main), 1),
+            (Shield, HandAt(Ally, WeaponSetId.A, Hand.Off), 1),
+            (Dagger, HandAt(Hero, WeaponSetId.A, Hand.Main), 1),
+            (Dagger, HandAt(Hero, WeaponSetId.A, Hand.Off), 1));
+        var command = Move(4, ToHand(Ally, WeaponSetId.A, Hand.Off));
+
+        Refused(s, command, CommandError.Untrained, NoShields);
+
+        // Positive control: trained, the same exchange is accepted with two ItemMoved.
+        var r = Accepted(s, command);
+        Assert.Equal<GameEvent>(
+            [
+                new ItemMoved(2, HandAt(Ally, WeaponSetId.A, Hand.Off), HandAt(Hero, WeaponSetId.A, Hand.Off)),
+                new ItemMoved(4, HandAt(Hero, WeaponSetId.A, Hand.Off), HandAt(Ally, WeaponSetId.A, Hand.Off)),
+            ],
+            r.Events);
+    }
+
+    [Fact]
+    public void Untrained_comes_before_WrongHand()
+    {
+        var s = Seed((Shield, PackAt(Hero, 0), 1));
+
+        Refused(s, Move(1, ToHand(Hero, WeaponSetId.A, Hand.Main)), CommandError.Untrained, NoShields);
+    }
+
+    [Fact]
+    public void An_exchange_within_one_set_is_not_entering()
+    {
+        // pin: passes at HEAD; positive control Untrained_comes_before_WrongHand. The shield is already in set A, so the
+        // exchange does not make it enter: the set's own verdict (the shield in the main hand) applies.
+        var s = Seed((Shield, HandAt(Hero, WeaponSetId.A, Hand.Off), 1), (Dagger, HandAt(Hero, WeaponSetId.A, Hand.Main), 1));
+
+        Refused(s, Move(2, ToHand(Hero, WeaponSetId.A, Hand.Off)), CommandError.WrongHand, NoShields);
+    }
+
+    [Fact]
+    public void Armour_into_a_hand_is_WrongHand_even_untrained()
+    {
+        // pin: passes at HEAD; positive control Untrained_comes_before_WrongHand. Armour is never gated by the set check.
+        var s = Seed((Mail, PackAt(Hero, 0), 1));
+
+        Refused(s, Move(1, ToHand(Hero, WeaponSetId.A, Hand.Off)), CommandError.WrongHand, Training(ArmourTraining.None, false));
+    }
+
+    [Fact]
+    public void A_trained_unit_moves_a_shield_as_before()
+    {
+        // pin: passes at HEAD; positive control An_untrained_unit_cannot_move_a_shield_into_a_set.
+        var s = Seed((Shield, PackAt(Hero, 0), 1));
+
+        var r = Accepted(s, Move(1, ToHand(Hero, WeaponSetId.A, Hand.Off)));
+
+        Assert.Equal<GameEvent>([new ItemMoved(1, PackAt(Hero, 0), HandAt(Hero, WeaponSetId.A, Hand.Off))], r.Events);
     }
 }

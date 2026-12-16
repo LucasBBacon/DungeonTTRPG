@@ -16,8 +16,10 @@ internal static class PartyView
     /// <paramref name="command"/> on <paramref name="s"/>. A refusal returns <paramref name="s"/> itself with no events and
     /// the first reason that applies, in this order: <see cref="CommandError.UnknownItem"/>,
     /// <see cref="CommandError.UnknownUnit"/>, <see cref="CommandError.InCombat"/>, <see cref="CommandError.InvalidTarget"/>,
-    /// <see cref="CommandError.RestOnly"/>, the legality reasons (<see cref="CommandError.NotBeltable"/>, then
-    /// <see cref="Inventory.CheckSet"/> on every weapon set the command changes, the destination set first) and the room
+    /// <see cref="CommandError.RestOnly"/>, the legality reasons (<see cref="CommandError.NotBeltable"/>, then, per weapon
+    /// set the command changes, the destination set first: <see cref="CommandError.Untrained"/> (a shield entering the set
+    /// of a unit without shield training, OD-9), then <see cref="Inventory.CheckSet"/>'s
+    /// <see cref="CommandError.WrongHand"/> and <see cref="CommandError.HandBlocked"/>) and the room
     /// reasons (<see cref="CommandError.OverCapacity"/>, <see cref="CommandError.BeltFull"/>,
     /// <see cref="CommandError.PackFull"/>). Throws <see cref="ArgumentOutOfRangeException"/> for an undefined place kind,
     /// set or hand.
@@ -184,16 +186,39 @@ internal static class PartyView
         return CommandError.None;
     }
 
-    // W 11.1 on the final contents of unit's weapon set: shared with Retrieve (M1-15b plan call 5).
+    // W 11.1 on the final contents of unit's weapon set: shared with Retrieve (M1-15b plan call 5). First OD-9 (M1-17b
+    // lead's call 9; AR 10.1, AR 16.3's priority): Untrained for a shield entering the set of a unit without shield
+    // training. Entering is exact: the item when dest is a hand of (unit, set) and its current place is not; the exchanged
+    // occupant when the item's current place is a hand of (unit, set) and dest is not. An exchange within one set enters
+    // nothing, and armour is never gated here (it stays WrongHand). Inventory.CheckSet stays pure.
     internal static CommandError CheckSet(
         GameState s, RulesContext rules, ItemInstance item, ItemLocation? dest, ItemInstance? exchanged, UnitId unit, WeaponSetId set)
     {
+        bool destIn = InSet(dest, unit, set);
+        bool sourceIn = InSet(item.Location, unit, set);
+        if ((destIn && !sourceIn && Untrained(s, rules, unit, item))
+            || (sourceIn && !destIn && exchanged is not null && Untrained(s, rules, unit, exchanged)))
+        {
+            return CommandError.Untrained;
+        }
+
         var main = FinalAt(s, item, dest, exchanged, new WeaponSetSlot(unit, set, Hand.Main));
         var off = FinalAt(s, item, dest, exchanged, new WeaponSetSlot(unit, set, Hand.Off));
         return Inventory.CheckSet(
             rules,
             main is null ? null : Record(rules, main),
             off is null ? null : Record(rules, off));
+    }
+
+    // Whether place is a hand of unit's weapon set.
+    private static bool InSet(ItemLocation? place, UnitId unit, WeaponSetId set) =>
+        place is WeaponSetSlot w && w.Unit == unit && w.Set == set;
+
+    // Whether entering is a shield that unit lacks the training for (AR 16.3's CanWear; shields only, lead's call 9).
+    private static bool Untrained(GameState s, RulesContext rules, UnitId unit, ItemInstance entering)
+    {
+        var record = Record(rules, entering);
+        return record.Shield is not null && Armour.CanWear(rules, s, unit, record) != CommandError.None;
     }
 
     // What holds a weapon-set slot after the command: the item at its destination, the exchanged occupant (or nothing) at

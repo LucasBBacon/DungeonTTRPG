@@ -222,10 +222,10 @@ public class HandSwapTests
     }
 
     /// <summary>A refusal costs nothing: the same state, no events, the same digest, counters, tick and phase.</summary>
-    private static void Refused(GameState s, UnitId unit, CommandError error)
+    private static void Refused(GameState s, UnitId unit, CommandError error, RulesContext? rules = null)
     {
         var digest = StateDigest.Of(s);
-        var r = Engine.Apply(s, new SwapHandsCommand(unit), R);
+        var r = Engine.Apply(s, new SwapHandsCommand(unit), rules ?? R);
         Assert.Equal(error, r.Error);
         Assert.Same(s, r.State);
         Assert.Empty(r.Events);
@@ -233,5 +233,15 @@ public class HandSwapTests
         Assert.Equal(s.Rng.Combat.Counter, r.State.Rng.Combat.Counter);
         Assert.Equal(s.Tick, r.State.Tick);
         Assert.Equal(s.NextEventSeq, r.State.NextEventSeq);
+    }
+
+    [Fact]
+    public void An_untrained_shield_hand_swap_is_WrongHand_not_Untrained()
+    {
+        // pin: passes at HEAD. The hand swap has no training gate (OD-10): the shield in the main hand is WrongHand.
+        var rules = R.WithArmourTraining([new UnitArmourTraining(H, ArmourTraining.Heavy, false)]);
+
+        Refused(InFight(Calm(Longsword, ItemFixtures.Shield), H, A, F), H, CommandError.WrongHand, rules);
+        Refused(Calm(Longsword, ItemFixtures.Shield), H, CommandError.WrongHand, rules);
     }
 }
