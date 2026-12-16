@@ -45,6 +45,7 @@ public static class StaticChecks
             new ArmourVerbWaveCheck(),
             new ArmourVerbPriceCheck(),
             new ArmourVerbNameCheck(),
+            new ArmourPropertyNameCheck(),
             new ArmourSrdCheck(),
         ];
 }

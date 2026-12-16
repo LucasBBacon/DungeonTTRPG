@@ -83,6 +83,21 @@ public abstract class ArmourRecordCheck : IStaticCheck
     protected static ArmourTuning Tuning(ContentSet content) =>
         content.Find<ArmourTuning>(ArmourTuning.RecordId) ?? ArmourTuning.Default;
 
+    /// <summary>
+    /// AR 17.1 rule 13's M1 name sources other than the armour verbs and properties: conditions (<c>cond.*</c>), universal
+    /// actions (<c>ability.*</c>) and weapon verbs (<c>verb.*</c>), as key prefixes.
+    /// </summary>
+    protected static readonly ImmutableArray<string> NameSources = ["ability.", "cond.", "verb."];
+
+    /// <summary>
+    /// The display-name strings (<c>&lt;key&gt;.name</c>, field <c>name</c>) of <paramref name="content"/> whose key starts
+    /// with one of <paramref name="prefixes"/>, in the strings' load order.
+    /// </summary>
+    protected static ImmutableArray<StringEntry> Names(ContentSet content, ImmutableArray<string> prefixes) =>
+        content.All<StringEntry>()
+            .Where(e => e.Field == StringField.Name && e.Key.EndsWith(".name", StringComparison.Ordinal) && prefixes.Any(p => e.Key.StartsWith(p, StringComparison.Ordinal)))
+            .ToImmutableArray();
+
     /// <summary>True if <paramref name="family"/> is an armour family.</summary>
     protected static bool IsArmour(FamilyDefinition family) => family.Category == ItemCategory.Armour;
 
@@ -257,8 +272,8 @@ public sealed class ArmourVerbPriceCheck : ArmourRecordCheck
 /// <summary>
 /// AR 17.1 rule 13, for its M1 sources: an armour verb whose display name (<c>&lt;id&gt;.name</c>) equals, ignoring case,
 /// the display name of a condition (<c>cond.*</c>), a universal action (<c>ability.*</c>), a weapon verb (<c>verb.*</c>) or
-/// a property (<c>prop.*</c>) (at <c>$.averbs[i]</c>). Affixes, behaviour profiles and awareness states are named
-/// deferrals (M1-22, M1-23, M1-35); the armour and shield <c>prop.*</c> names join with their records in M1-17d.
+/// a property (<c>prop.*</c>) (at <c>$.averbs[i]</c>). The <c>prop.*</c> half is <see cref="ArmourPropertyNameCheck"/>.
+/// Affixes, behaviour profiles and awareness states are named deferrals (M1-22, M1-23, M1-35).
 /// </summary>
 public sealed class ArmourVerbNameCheck : ArmourRecordCheck
 {
@@ -268,15 +283,13 @@ public sealed class ArmourVerbNameCheck : ArmourRecordCheck
     {
     }
 
-    /// <summary>The key prefixes of the names rule 13 compares in M1: conditions, universal actions, weapon verbs and properties.</summary>
-    private static readonly ImmutableArray<string> Sources = ["ability.", "cond.", "prop.", "verb."];
+    /// <summary>The key prefixes of the names an armour verb's is compared with: <see cref="ArmourRecordCheck.NameSources"/> and properties.</summary>
+    private static readonly ImmutableArray<string> Sources = [.. NameSources, "prop."];
 
     /// <inheritdoc />
     protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
     {
-        var others = content.All<StringEntry>()
-            .Where(e => e.Field == StringField.Name && e.Key.EndsWith(".name", StringComparison.Ordinal) && Sources.Any(p => e.Key.StartsWith(p, StringComparison.Ordinal)))
-            .ToImmutableArray();
+        var others = Names(content, Sources);
         var verbs = ArmourVerbs(content);
         for (int i = 0; i < verbs.Length; i++)
         {
@@ -296,6 +309,72 @@ public sealed class ArmourVerbNameCheck : ArmourRecordCheck
                         $"the armour verb \"{id}\" is named \"{name.Text}\", as \"{other.Key}\" is (AR 17.1 rule 13).");
                     break;
                 }
+            }
+        }
+    }
+}
+
+/// <summary>
+/// AR 17.1 rule 13's <c>prop.*</c> half, for its M1 sources: a property record (<c>items/properties.json</c>) whose display
+/// name (<c>&lt;id&gt;.name</c>) equals, ignoring case, the display name of a condition (<c>cond.*</c>), a universal action
+/// (<c>ability.*</c>), a weapon verb (<c>verb.*</c>) or an armour verb (<c>averb.*</c>), or the name of an earlier property
+/// record in file order (at <c>$.properties[i]</c>, once per record). It reads every property record, so the armour and
+/// shield <c>prop.*</c> records join it when M1-17d loads them. Affixes, behaviour profiles and awareness states are named
+/// deferrals (M1-22, M1-23, M1-35).
+/// </summary>
+public sealed class ArmourPropertyNameCheck : ArmourRecordCheck
+{
+    /// <summary>The property records' file.</summary>
+    private const string PropertiesFile = PropertiesKind.File;
+
+    /// <summary>The check, reading the family, property and armour verb records and the display strings.</summary>
+    public ArmourPropertyNameCheck()
+        : base("content.AR171.PropName", PropertiesFile, ArmourVerbsFile, StringsFile)
+    {
+    }
+
+    /// <summary>The key prefixes of the names a property's is compared with, besides the other properties': <see cref="ArmourRecordCheck.NameSources"/> and armour verbs.</summary>
+    private static readonly ImmutableArray<string> Sources = [.. NameSources, "averb."];
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
+    {
+        var others = Names(content, Sources);
+        var records = content.RecordsIn(PropertiesFile);
+        var names = new string?[records.Length];
+        for (int i = 0; i < records.Length; i++)
+        {
+            string id = records[i].Id;
+            if (content.Find<StringEntry>(id + ".name") is not { Field: StringField.Name } name)
+            {
+                continue;
+            }
+
+            names[i] = name.Text;
+            string? clash = null;
+            foreach (var other in others)
+            {
+                if (string.Equals(other.Text, name.Text, StringComparison.OrdinalIgnoreCase))
+                {
+                    clash = other.Key;
+                    break;
+                }
+            }
+
+            for (int k = 0; clash is null && k < i; k++)
+            {
+                if (names[k] is { } earlier && string.Equals(earlier, name.Text, StringComparison.OrdinalIgnoreCase))
+                {
+                    clash = records[k].Id + ".name";
+                }
+            }
+
+            if (clash is not null)
+            {
+                fail(
+                    PropertiesFile,
+                    Item("$.properties", i),
+                    $"the property \"{id}\" is named \"{name.Text}\", as \"{clash}\" is (AR 17.1 rule 13).");
             }
         }
     }

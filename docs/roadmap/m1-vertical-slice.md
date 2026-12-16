@@ -1853,8 +1853,9 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
   eligibility; every M1 armour and shield `prop.*` record and the 11 AR
   14.6 notables (owner answer 35; the live map below); the shield bash
   (`AttackMode.Bash`) and the bash as an OA pick (owner Q6, asked at the
-  start of 17d); AR-50; AR 17.1 rule 11, rule 13's `prop.*` half and rule
-  14's property hooks; AR 8.1 rule 8 over `averb.*`; AR-45's magic-item
+  start of 17d); AR-50; AR 17.1 rule 11 and rule 14's property hooks
+  (rule 13's `prop.*` half is built in M1-17a: `content.AR171.PropName`
+  reads every `prop.*` record, so 17d's join it on load); AR 8.1 rule 8 over `averb.*`; AR-45's magic-item
   citations. Done-when share: none of its own.
 - **M1-17e, reaction window with Interpose:** the AR 10.4 tiers (1, then
   2 for allies and Interpose, then 3a); the Interpose record and trigger;
@@ -2309,6 +2310,9 @@ Carried from M1-17a (see the
 - AR 17.1 rules 4, 5 (with the `negates[]` tag vocabulary, provisional on
   the armour verbs since M1-17a), 6, 8, 15 (with `acEnvelope` in
   `items/armour.json`) and 19;
+- AR 17.1 rule 13's affix half (an armour verb or property name matching
+  an affix's; `content.AR171.VerbName` and `content.AR171.PropName` gain
+  the affix source);
 - natural armour on monster rows (AR 12.1–12.3; M1-17b builds the seam);
 - the armour family's `defaultMonsterProfile` (AR 16.1; refused on every
   family until here, M1-17a lead's call 6).

@@ -19,9 +19,10 @@ public class AR171CheckTests
     private const string Averbs = ArmourVerbsKind.File;
     private const string Armour = ArmourKind.File;
     private const string Strings = "strings/en.json";
+    private const string Properties = PropertiesKind.File;
 
     private static readonly string[] CheckIds =
-        ["content.AR171.OneVerb", "content.AR171.VerbWave", "content.AR171.VerbPrice", "content.AR171.VerbName", "content.AR171.SrdAdapted"];
+        ["content.AR171.OneVerb", "content.AR171.VerbWave", "content.AR171.VerbPrice", "content.AR171.VerbName", "content.AR171.PropName", "content.AR171.SrdAdapted"];
 
     public static TheoryData<string> Checks => new(CheckIds);
 
@@ -125,6 +126,35 @@ public class AR171CheckTests
     [Fact]
     public void Rule_13_an_armour_verb_named_like_a_weapon_verb_fails() =>
         NamedLike("Push"); // verb.push
+
+    [Fact]
+    public void Rule_13_a_property_named_like_a_condition_fails() =>
+        PropertyNamedLike("prone"); // cond.prone ("Prone"), matched case-blind
+
+    [Fact]
+    public void Rule_13_a_property_named_like_a_universal_action_fails() =>
+        PropertyNamedLike("Shove"); // ability.act.shove
+
+    [Fact]
+    public void Rule_13_a_property_named_like_a_weapon_verb_fails() =>
+        PropertyNamedLike("Topple"); // verb.topple
+
+    [Fact]
+    public void Rule_13_two_properties_sharing_a_name_fail_at_the_later()
+    {
+        // prop.deflect ("Deflect") comes before prop.floorer in file order, so only the later record fails.
+        Assert.True(Index(Properties, "prop.deflect") < Index(Properties, "prop.floorer"));
+        PropertyNamedLike("deflect");
+    }
+
+    [Fact]
+    public void Rule_13_a_property_named_like_an_armour_verb_fails_both_name_checks()
+    {
+        // The property half fails at the property; the armour verb half fails at Supple, through its prop.* source.
+        var set = PropertyRenamed("Supple");
+        Fails(new ArmourPropertyNameCheck(), set, Properties, $"$.properties[{Index(Properties, "prop.floorer")}]");
+        Fails(new ArmourVerbNameCheck(), set, Averbs, $"$.averbs[{Index(Averbs, "averb.supple")}]");
+    }
 
     // --- Rule 18 ---
 
@@ -238,7 +268,7 @@ public class AR171CheckTests
         Assert.Equal(
             checkIds.Where(id => id.StartsWith("content.AR171.", StringComparison.Ordinal)).Order(StringComparer.Ordinal),
             named.Where(id => id.StartsWith("content.AR171.", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
-        Assert.Equal(5, named.Count(id => id.StartsWith("content.AR171.", StringComparison.Ordinal)));
+        Assert.Equal(6, named.Count(id => id.StartsWith("content.AR171.", StringComparison.Ordinal)));
         foreach (int deferred in new[] { 4, 5, 6, 7, 8, 9, 11, 15, 16, 17, 19 })
         {
             Assert.Equal("deferral", rows[deferred - 1][2]);
@@ -258,6 +288,17 @@ public class AR171CheckTests
             $"{{\"key\": \"averb.supple.name\", \"text\": \"{name}\""));
         Fails(new ArmourVerbNameCheck(), set, Averbs, $"$.averbs[{Index(Averbs, "averb.supple")}]");
     }
+
+    // Floorer renamed <paramref name="name"/> fails rule 13's property half at its record, and only there.
+    private static void PropertyNamedLike(string name) =>
+        Fails(new ArmourPropertyNameCheck(), PropertyRenamed(name), Properties, $"$.properties[{Index(Properties, "prop.floorer")}]");
+
+    // The repository content with prop.floorer's display name set to <paramref name="name"/>.
+    private static ContentSet PropertyRenamed(string name) =>
+        ItemFixtures.RepositoryWith(Replace(
+            Strings,
+            "{\"key\": \"prop.floorer.name\", \"text\": \"Floorer\"",
+            $"{{\"key\": \"prop.floorer.name\", \"text\": \"{name}\""));
 
     // Asserts the check reports exactly one failure, its own, at the file and field.
     private static void Fails(IStaticCheck check, ContentSet set, string file, string field)
