@@ -427,7 +427,7 @@ public static partial class AbilityUse
                     Setup: plan.Setup with { Target = checked(plan.Setup.Target + plan.Pried) }));
             }
 
-            // M1-16d-1 Task 11: the folded Parry's line (step 5, the window), after Aim's or Lunge's.
+            // M1-16d-1 Task 11: the folded Parry's line (step 5, the window), after Aim's, Lunge's or Pry's.
             if (parry is not null)
             {
                 verbs.Add(parry);

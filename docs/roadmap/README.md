@@ -2441,8 +2441,8 @@ Rulings made while building (each in the plan's ledger):
   same `Plan` code.
 - The three new box-3 seeds, 9 (Parry `always`), 40 (`ifItChangesOutcome`) and 72 (no Parry), all reach Pry's line as
   planned, so no seed search was needed. The odds gate counts 4 cases with Pry and 2 with Pry and Parry (seeds 1, 9,
-  40 and 72). F's new set-A shield draw could shift the existing `VerbRows` odds; none moved, and the gate's oracle is
-  preview equals resolution, not fixed odds.
+  40 and 72). F's new set-A shield draw can shift the existing `VerbRows` odds; that was not measured, because the gate's
+  oracle is preview equals resolution, not fixed odds, and every existing row still passes it.
 - Stale comments naming only Aim and Lunge now name Pry too (`Resolution.Struck`, the `VerbPreview` doc).
 
 FYIs (no answer needed):
@@ -2451,7 +2451,8 @@ FYIs (no answer needed):
 - (b) AC now rises for armour and shield holders. One test number moved, 12 → 18.
 - (c) Pry on Skewer's second unit is unreachable in M1 (call 14).
 - (d) AR 6.4's level-up line and card ladder are carried, because they cannot fire in M1 (call 19).
-- (e) Pry now raises a `VerbFired` (call 13).
+- (e) Pry now raises a `VerbFired` (call 13). `LandWeapon` keeps one pending `VerbFired` and Pry's takes it first, so a
+  later weapon pairing Pry with Push, Topple or Skewer must emit both; carried to M2 (the javelin).
 - (f) M1-16 box 3 stays unticked: 17b builds the shield half; 17e adds the Interposer row and ticks it.
 
 Behaviour changes: a unit wearing armour, or holding a trained shield in its active set, has a higher AC; a flail

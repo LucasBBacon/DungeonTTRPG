@@ -1863,7 +1863,9 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
 - **M1-17e, reaction window with Interpose:** the AR 10.4 tiers (1, then
   2 for allies and Interpose, then 3a); the Interpose record and trigger;
   Pry skips Interpose; Interpose and any reaction AC bonus deny Floorer
-  (owner answer 36); the preview folds Interpose; Pry's box-3 row with an
+  (owner answer 36); carried from M1-17b (call 16): `Replan` is not
+  hardened against a shield moving during a suspension, so 17e and 17f
+  must recheck that once a reaction can move gear; the preview folds Interpose; Pry's box-3 row with an
   Interposer. Done-when share: box 1's "Reaction AC rule". **Ticks M1-16
   box 3.**
 - **M1-17f, Raise and the roll-mode cap** (the only save bump): Raise and
