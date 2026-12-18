@@ -746,12 +746,13 @@ internal static class WeaponAttack
     /// <item><c>act.offhand</c> with <see cref="AttackMode.Melee"/>, likewise;</item>
     /// <item>at distance 1, the haft: <c>act.attack</c> with <see cref="AttackMode.Melee"/>, an
     /// <see cref="AttackKind.Improvised"/> source with <see cref="AttackSource.Haft"/>;</item>
+    /// <item>at distance 1, the shield bash: <c>act.attack</c> with <see cref="AttackMode.Bash"/>, when the holder is
+    /// shield-trained (owner answer Q6 (b); M1-17d-2 lead's call 9);</item>
     /// <item>at distance 1, an improvised blow: <c>act.attack</c> with <see cref="AttackMode.Improvised"/> (a launcher
     /// included, W 9.5);</item>
     /// <item>at distance 1, the unarmed strike: <c>act.attack</c> with <see cref="AttackMode.Unarmed"/>.</item>
     /// </list>
-    /// A focus or shield holder falls to the unarmed strike: the focus bash (W 14) and the shield bash (W 17.9) are not
-    /// built. A monster (<see cref="IsMonster"/>) walks its <see cref="Unit.Abilities"/> in their ordinal order, skipping
+    /// A focus holder falls to the unarmed strike: the focus bash (W 14) is M2. A monster (<see cref="IsMonster"/>) walks its <see cref="Unit.Abilities"/> in their ordinal order, skipping
     /// <see cref="AbilityKind.Reaction"/> records and abilities with no profile, and takes the first whose melee source is
     /// of kind Melee or Reach; at distance 1 with none, the first whose melee source is the haft (an item profile inside
     /// its <c>minReach</c>), then the unarmed punch (<c>act.attack</c>, <see cref="AttackMode.Unarmed"/>). Draws nothing.
@@ -816,6 +817,14 @@ internal static class WeaponAttack
             return new ReactionWeapon(attack!, AttackMode.Melee);
         }
 
+        // The bash needs its own training gate: Ready accepts an untrained bash (lead's call 9). Source refuses NoWeapon
+        // with no bashing shield in the active set and InvalidOption for a seam unit; the monster branch has returned.
+        if (Armour.IsShieldTrained(rules, s, holder)
+            && Reaching(rules, s, holder, attack, AttackMode.Bash, distance) is { Kind: AttackKind.Bash })
+        {
+            return new ReactionWeapon(attack!, AttackMode.Bash);
+        }
+
         return Picked(rules, s, holder, attack, AttackMode.Improvised, distance)
             ?? Picked(rules, s, holder, attack, AttackMode.Unarmed, distance);
     }
@@ -829,7 +838,8 @@ internal static class WeaponAttack
     /// minion). Otherwise the Receive hand's own ability (<c>act.attack</c> for the main hand, <c>act.offhand</c> for the
     /// off hand) in <see cref="AttackMode.Melee"/>, when its source (Loading not checked) is of kind
     /// <see cref="AttackKind.Melee"/> or <see cref="AttackKind.Reach"/>, or the haft (<see cref="AttackKind.Improvised"/>
-    /// with <see cref="AttackSource.Haft"/>); never an improvised blow, a throw, a launcher shot or the unarmed strike.
+    /// with <see cref="AttackSource.Haft"/>); never an improvised blow, a throw, a launcher shot, a shield bash or the
+    /// unarmed strike.
     /// So a pike Receives at 2 with its reach (2 and 3 with Long Haft, through <c>Weapons.Reach(rules, item)</c>), at 1
     /// with its haft or, with Short Grip, its thrust (M1-16e-2 Task 9: kind Melee, so a haftless Short Grip pike Receives
     /// at 1 too), and a plain haftless pike not at 1. A Receive weapon at a distance implies an opportunity weapon there

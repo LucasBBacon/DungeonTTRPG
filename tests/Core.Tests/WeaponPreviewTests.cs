@@ -2362,7 +2362,10 @@ public class WeaponPreviewTests
     /// turn. The greataxe row places the Cleave candidate X (3) at (2,0); the spear rows the unit U (4) behind M on
     /// Skewer's line. The "parried" rows arm M with a longsword: on the data default (ifItChangesOutcome) for the spear,
     /// always for the greatsword. The monster rows give H a monster profile (owner answer 15). The long haft row (M1-16e-1
-    /// Task 7, appended so earlier rows keep their seeds) arms H with Doorwarden's Pike, which reaches M at 3.
+    /// Task 7, appended so earlier rows keep their seeds) arms H with Doorwarden's Pike, which reaches M at 3. The four
+    /// shield bash rows (M1-17d-2 Task 6, owner answer Q6 (b); appended so earlier rows keep their seeds) arm H with a
+    /// shield and no main-hand melee weapon: the plain shield, a sling beside it, the Wicket Shield (Heavy Push), and the
+    /// plain shield against a longsword M that parries on the data default.
     /// </summary>
     private static readonly (string Row, int Distance, AttackKind Kind, string? Weapon)[] OaRowSpecs =
     [
@@ -2385,6 +2388,10 @@ public class WeaponPreviewTests
         ("monster haftless pike", 1, AttackKind.Unarmed, null),
         ("natural reach 2", 1, AttackKind.Melee, null),
         ("long haft pike", 3, AttackKind.Reach, DoorwardensPike),
+        ("shield bash", 1, AttackKind.Bash, ItemFixtures.Shield),
+        ("sling and shield", 1, AttackKind.Bash, ItemFixtures.Shield),
+        ("wicket shield bash", 1, AttackKind.Bash, "item.shield.wicket_shield"),
+        ("shield bash parried", 1, AttackKind.Bash, ItemFixtures.Shield),
     ];
 
     public static TheoryData<string, int> OpportunityRows()
@@ -2432,6 +2439,9 @@ public class WeaponPreviewTests
             "greatsword" or "greatsword parried" => (Greatsword, null),
             "warhammer" => (Warhammer, (string?)null),
             "long haft pike" => (DoorwardensPike, null),
+            "shield bash" or "shield bash parried" => (null, ItemFixtures.Shield),
+            "sling and shield" => ("item.weapon.sling", ItemFixtures.Shield),
+            "wicket shield bash" => (null, "item.shield.wicket_shield"),
             _ => (null, null),
         };
         string? profile = row switch
@@ -2476,7 +2486,7 @@ public class WeaponPreviewTests
 
         var s = GameState.Create(Field, [.. units], (ulong)fixedSeed + 1);
         s = Arm(rules, s, H, main, off);
-        if (row is "spear parried" or "greatsword parried")
+        if (row is "spear parried" or "greatsword parried" or "shield bash parried")
         {
             s = Arm(rules, s, M, Longsword);
         }

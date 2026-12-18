@@ -144,8 +144,9 @@ public class ThreatTests
 
     // P1 at (x,y), E3 at (2,2) holding `main` in its main hand.
     // `str` sets E3's Strength (M1-16e-1 Task 7: a Long Haft pike holder has Strength 1, so the heavy pike is not Strained).
-    private static GameState Armed(RulesContext rules, string? main, int x = 4, int y = 2, GridMap? map = null, int str = 0) =>
-        WeaponFixtures.Arm(rules, Fight(map ?? Open, Hero(1, x, y), Strong(Foe(3, 2, 2), str)), E3, main);
+    private static GameState Armed(
+        RulesContext rules, string? main, int x = 4, int y = 2, GridMap? map = null, int str = 0, string? off = null) =>
+        WeaponFixtures.Arm(rules, Fight(map ?? Open, Hero(1, x, y), Strong(Foe(3, 2, 2), str)), E3, main, off);
 
     private static Unit Strong(Unit unit, int str) =>
         unit with { Stats = unit.Stats with { Abilities = unit.Stats.Abilities.With(Stats.Ability.Strength, str) } };
@@ -198,6 +199,17 @@ public class ThreatTests
     {
         // Lead's call 19 (owner answer 9): the unarmed strike.
         Assert.Equal([true, false, false], Zone(WR, Armed(WR, null)));
+    }
+
+    [Fact]
+    public void A_shield_bash_adds_no_threatened_square()
+    {
+        // M1-17d-2 (owner answer Q6 (b)): the bash strikes only at 1, which every unit already threatens.
+        var s = Armed(WR, null, off: ItemFixtures.Shield);
+        Assert.Equal([true, false, false], Zone(WR, s));
+
+        // The positive control: the pick changed (the bash, not the unarmed strike) and the zone did not.
+        Assert.Equal(AttackMode.Bash, WeaponAttack.OpportunityWeapon(WR, s, E3, 1)!.Value.Mode);
     }
 
     [Fact]

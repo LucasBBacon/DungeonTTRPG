@@ -228,4 +228,32 @@ public class ShieldBashPropertyTests
         Assert.Equal(0, r.State.FindUnit(H)!.Budget.SquaresMoved);
         Assert.Equal(0, r.State.FindUnit(H)!.Budget.MovementUsed);
     }
+
+    [Fact]
+    public void A_Wicket_bash_OA_pushes_2()
+    {
+        // A local twin of PushTests.An_OA_with_Gatebreaker_pushes_2_and_ends_the_segment: H at (0,0) bashes as its OA
+        // (owner answer Q6 (b)); F at (1,1) steps E and is pushed along (0,0) -> (1,1), 2 squares to (3,3).
+        var map = GridMap.Parse("..........", "..........", "..........", "..........", "..........");
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(map, [Reacting(Hero(1, 0, 0, str: 2)), ToughFoe(2, 1, 1)], seed);
+            s = Give(Arm(R, s, H, null, Wicket), F, AbilityFixtures.Exposed);
+            return InFight(s, F, H);
+        }
+
+        StepResult Leave(GameState x) => Engine.Apply(x, new MoveCommand(F, Direction.E), R);
+        var (_, r) = Hitting(Make, Leave);
+
+        Assert.Equal((AttackKind.Bash, AttackRole.Opportunity), (Opportunity(r, H).AttackMode, Opportunity(r, H).Role));
+        var forced = Assert.Single(r.Events.OfType<ForcedMoved>());
+        Assert.Equal(new ForcedMoved(H, F, ForcedKind.Push, new GridPos(1, 1), new GridPos(3, 3), 2, ForcedStop.Full, null), forced);
+
+        // F's two UnitMoveds are the push's, before its ForcedMoved; nothing moves after Push's VerbFired.
+        var moved = r.Events.OfType<UnitMoved>().Where(m => m.Unit == F).ToArray();
+        Assert.Equal(new[] { new UnitMoved(F, new GridPos(1, 1), new GridPos(2, 2)), new UnitMoved(F, new GridPos(2, 2), new GridPos(3, 3)) }, moved);
+        Assert.True(r.Events.IndexOf(moved[^1]) < r.Events.IndexOf(forced));
+        int verb = r.Events.IndexOf(r.Events.OfType<VerbFired>().Single(v => v.Verb == VerbIds.Push && v.Result == VerbResult.Applied));
+        Assert.DoesNotContain(r.Events.Skip(verb + 1), e => e is UnitMoved);
+    }
 }

@@ -237,11 +237,12 @@ public class ReactionReplayTests
     private static readonly GridPos OaStart = new(1, 1);
     private static readonly GridPos OaPushed = new(2, 2);
 
-    private static GameState OaScene(ulong seed, Func<Unit, Unit>? hero = null, Unit? foe = null, string weapon = Warhammer)
+    private static GameState OaScene(
+        ulong seed, Func<Unit, Unit>? hero = null, Unit? foe = null, string? weapon = Warhammer, string? off = null)
     {
         var h = Reacting(Hero(1, 0, 0, str: 2));
         var s = GameState.Create(Open, [hero is null ? h : hero(h), foe ?? ToughFoe(2, 1, 1)], seed);
-        s = Give(Arm(R, s, H, weapon), F, AbilityFixtures.Exposed);
+        s = Give(Arm(R, s, H, weapon, off), F, AbilityFixtures.Exposed);
         return InFight(s, F, H);
     }
 
@@ -306,6 +307,34 @@ public class ReactionReplayTests
         Assert.False(Weapons.IsStrained(R, OaScene(seed, weapon: "item.weapon.gatebreaker"), H, R.FindItem("item.weapon.gatebreaker")!));
 
         Assert.Equal(AttackRole.Opportunity, Assert.Single(Of<AttackDeclared>(played, 0)).Role);
+        Assert.Equal(new GridPos(4, 3), played.Final.FindUnit(F)!.Pos);
+        AssertReplays(played, script, seed);
+    }
+
+    [Fact]
+    public void An_OA_with_a_Wicket_Shield_bash_replays_identically()
+    {
+        // M1-17d-2 (owner answer Q6 (b)): the hero holds only the Wicket Shield, so its OA is the shield bash, whose Heavy
+        // Push moves the foe 2 squares to (3,3) and ends the step. The foe walks on to (4,3); on its turn the hero closes
+        // in to (3,2) and bashes.
+        const string Wicket = "item.shield.wicket_shield";
+        Entry[] script =
+        [
+            Cmd(new MoveCommand(F, Direction.E)),
+            Cmd(new MoveCommand(F, Direction.E)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(new MoveCommand(H, Direction.SE)),
+            Cmd(new MoveCommand(H, Direction.SE)),
+            Cmd(new MoveCommand(H, Direction.E)),
+            Cmd(Command(H, F, AttackMode.Bash)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+
+        var (seed, played) = Seeded(x => OaScene(x, weapon: null, off: Wicket), script, p => CutShortByHeavyPush(p.Events[0]));
+        Assert.False(Armour.IsStrainedBy(R, OaScene(seed, weapon: null, off: Wicket), H, R.FindItem(Wicket)!));
+
+        var declared = Assert.Single(Of<AttackDeclared>(played, 0));
+        Assert.Equal((AttackRole.Opportunity, AttackKind.Bash), (declared.Role, declared.AttackMode));
         Assert.Equal(new GridPos(4, 3), played.Final.FindUnit(F)!.Pos);
         AssertReplays(played, script, seed);
     }
