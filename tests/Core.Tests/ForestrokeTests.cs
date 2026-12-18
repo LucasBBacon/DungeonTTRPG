@@ -322,6 +322,107 @@ public class ForestrokeTests
         Assert.Equal(Once, Spent(second.State, H, WeaponSetId.B));
     }
 
+    // --- The four pins of M1-17f-2 (owner answer Q4): Forestroke is outside the AR-40 roll-mode cap and the charged exclusion ---
+    // Each is a pin: passes once written; its positive control is the Forestroke fact above that shows Advantage without
+    // gear (The_first_attack_has_advantage_and_spends, An_OA_first_attack_spends_it).
+
+    [Fact]
+    public void A_Forestroke_opener_against_Forewarned_folds_to_Normal_and_spends()
+    {
+        // H at Dex 3 with the Forestroke dagger opens out of combat on F in the Ironwood Vest. F is not exposed, so
+        // Forestroke is H's only advantage; Forewarned (open: no fight yet) is the one disadvantage. Combat is null.
+        var s = Scene(1, ChargeFixtures.ForestrokeDagger, exposed: false, calm: true, dex: 3);
+        s = ItemFixtures.Seed(R, s, (ForewarnedTests.IronwoodVest, new ArmourSlot(F), 1)).State;
+        Assert.Null(s.Combat);
+        AssertNotStrained(s, H);
+        int dagger = MainHand(s, H).Id;
+
+        var preview = Assert.Single(AbilityUse.Preview(R, s, H, Attack, new UnitsTarget([F])).Targets);
+        Assert.Equal(RollMode.Normal, preview.Setup!.Value.Mode);
+
+        var plan = WeaponAttack.Plan(
+            R, Turns.CombatStartView(R, s), H, R.Ability(Attack), AttackMode.Melee, F, role: AttackRole.Primary);
+        Assert.Equal(PropertyRules.ForewarnedId, plan.Gear?.Id);
+        Assert.False(plan.WindowShut);
+        Assert.Equal(0, plan.ExploitDice);
+
+        var r = Use(R, s, H, F);
+        Assert.Contains(r.Events, e => e is CombatStarted);
+        Assert.Equal(RollMode.Normal, Declared(r, H).RollMode);
+        Assert.Equal(new ItemChargeSpent(H, dagger, PropertyRules.ForestrokeId), Assert.Single(Spends(r)));
+    }
+
+    [Fact]
+    public void A_Forestroke_OA_against_a_Supple_wearer_folds_to_Normal_and_spends()
+    {
+        // The An_OA_first_attack_spends_it scene with F in leather, unexposed (Forestroke the only advantage).
+        var units = new[] { Reacting(Hero(1, 1, 1, str: 1)), ToughFoe(2, 2, 1) };
+        var s = Arm(R, GameState.Create(Open, units, 1), H, Wolfcleaver);
+        s = ItemFixtures.Seed(R, s, (RollModeCapTests.Leather, new ArmourSlot(F), 1)).State;
+        s = InFight(s, F, H);
+        AssertNotStrained(s, H);
+        int axe = MainHand(s, H).Id;
+
+        var r = Step(R, s, F, Direction.E);
+
+        Assert.Equal(RollMode.Normal, Opportunity(r, H).RollMode);
+        Assert.Equal(new ItemChargeSpent(H, axe, PropertyRules.ForestrokeId), Assert.Single(Spends(r)));
+    }
+
+    [Fact]
+    public void A_thrown_Forestroke_dagger_against_Hailguard_spends_both()
+    {
+        // Lead's call 16. F at (5,1) is out of melee, so the throw (range 5) is not ranged in melee.
+        var s = GameState.Create(Open, [Hero(1, 1, 1, str: 1, dex: 3), ToughFoe(2, 4, 1)], 1);
+        s = Arm(R, s, H, ChargeFixtures.ForestrokeDagger);
+        s = Arm(R, s, F, null, HailguardTests.Hailstruck);
+        s = InFight(s, H, F);
+        int dagger = MainHand(s, H).Id;
+        int shield = Inventory.At(s, new WeaponSetSlot(F, WeaponSetId.A, Hand.Off))!.Id;
+
+        var r = Ok(R, s, Command(H, F, AttackMode.Throw));
+
+        Assert.Equal(RollMode.Normal, Declared(r, H).RollMode);
+        Assert.Equal(
+            [new ItemChargeSpent(H, dagger, PropertyRules.ForestrokeId), new ItemChargeSpent(F, shield, PropertyRules.HailguardId)],
+            [.. r.Events.OfType<ItemChargeSpent>()]);
+    }
+
+    [Fact]
+    public void A_Forestroke_OA_against_a_raised_Supple_wearer_keeps_Advantage()
+    {
+        // Critic S2: F raised on its own turn (reachable) in leather, so its AC holds Raise's +2 and Supple is excluded;
+        // Forestroke is outside the exclusion and keeps its Advantage. F is unexposed.
+        GameState Make(ulong seed, bool raised)
+        {
+            var units = new[] { Reacting(Hero(1, 1, 1, str: 1, dex: 3)), ToughFoe(2, 2, 1) };
+            var s = Arm(R, GameState.Create(Open, units, seed), H, ChargeFixtures.ForestrokeDagger);
+            s = Arm(R, s, F, null, RaiseTests.TollTakers);
+            s = ItemFixtures.Seed(R, s, (RollModeCapTests.Leather, new ArmourSlot(F), 1)).State;
+            s = InFight(s, F, H);
+            return raised
+                ? s with { Units = [.. s.Units.Select(u => u.Id == F ? u with { Budget = u.Budget with { Raised = true } } : u)] }
+                : s;
+        }
+
+        static bool OaHits(StepResult r) =>
+            r.Ok && r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result.Hit;
+        ulong seed = SeedWhere(x => Make(x, true), x => Step(R, x, F, Direction.E), OaHits);
+        Assert.NotEqual(0UL, seed);
+        var s = Make(seed, true);
+        AssertNotStrained(s, H);
+
+        var r = Step(R, s, F, Direction.E);
+
+        Assert.Equal(RollMode.Advantage, Opportunity(r, H).RollMode);
+        Assert.Single(Spends(r));
+        Assert.True(r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result.Hit);
+        Assert.Single(r.Events.OfType<ExploitApplied>());
+
+        // The control: without Raise, Supple applies and the same attack folds to Normal.
+        Assert.Equal(RollMode.Normal, Opportunity(Step(R, Make(seed, false), F, Direction.E), H).RollMode);
+    }
+
     // --- Resumes (Critic B1; Review Focus 1: Replan compares the frame's roll mode, so the spend follows every Replan) ---
 
     // The first Scene (H holding the trait charge) on which H's attack on F asks, calm when `calm`.
