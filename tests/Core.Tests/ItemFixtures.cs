@@ -174,7 +174,8 @@ internal static class ItemFixtures
     /// The scene's items (plan call 8), seeded in this order by <see cref="Seed"/>: enemy 1 carries a 3-dose potion P (1)
     /// and a longsword (2); enemy 2 carries a shield (3) and a remedy (4); the hero's belt holds P with spent 1 (5), and
     /// its pack P×2 (6) and a talisman (7); the ally wields a dagger in set A (8), so its spare set B is empty, wears chain
-    /// mail (9) and has P×1 in its pack (10).
+    /// mail (9) and has P×1 in its pack (10). The ally, Str 0 in chain mail, is Strained at speed 3 (M1-17c); no scene
+    /// test moves it.
     /// </summary>
     public static (string record, ItemLocation at, int count)[] SceneItems() =>
     [

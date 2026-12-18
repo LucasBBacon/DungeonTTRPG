@@ -2491,6 +2491,130 @@ cross-check, AR 6.4's monster gear line); M1-25 (visible AC, Pry's line, the swa
 the client); M1-37 (AR 6.4's card band ladder); M2-03 (`CanWear`'s slot and `LocationOccupied`; the swap gate beside
 OD-10) and M2-04 (AR 6.4's level-up line) in [m2-full-run.md](m2-full-run.md).
 
+### M1-17c notes for owners
+
+M1-17c ([plan](../superpowers/plans/2026-12-18-m1-17c-requirements.md)) is the third of seven PRs for M1-17, and the
+first reader of the tuning's requirement keys. Armour now has costs, all derived and never stored. A unit is Strained
+(`Armour.IsStrained`) when its Strength, gear counted and conditions not, is below the threshold of its worn armour or
+its active set's shield (`Armour.Threshold`; `IsStrainedBy`, `StrengthWarning` and `StrainNeed` go with it). Worn heavy
+armour costs 1 speed (Weighty), and a Strained unit loses 2 more, once; both sit in the `speed` base (`Armour.LoadOf`).
+Worn heavy armour costs 5 Stealth, so the Stealth check and passive Stealth both pay (Clatter, on the `stealth` base;
+`Armour.CountsAsHeavy` is built for worn heavy armour). Worn medium or heavy armour gives disadvantage on Acrobatics
+checks (Stiff, `Armour.IsStiff`) at both skill-check chokepoints. The armour-verb gate is built (`Armour.VerbStatus`,
+`VerbOf`, `VerbOn`, `RulesContext.FindArmourVerb`): a verb is off when there is none, its wave is later, or the wearer
+is a minion, untrained or Strained by that armour. Nothing reads the gate yet. One rules bump (23 → 24), no save bump.
+
+Owner answers of 2026-12-18: the owner delegated every 17c question to the recommended answer and accepted the plan by
+default. Answers 34–36 bind as listed in the M1-17a notes above.
+- Q1. The `StrengthThreshold` label ("Too heavy to wield well", shared by weapons and armour) stays as it is in 17c.
+  M1-25, which first shows armour Strain, rewords it to "Too heavy to use well" and adds the verdict string "Strained:
+  needs Str +{n}". 17c's content hashes are unchanged.
+
+Lead's calls (one line each; the plan has the detail):
+1. Weighty and Strained live in the `speed` base, not in gear effects: penalties, then one halving, then `zero`, then
+   the floor 0. No new floor; the M1 worst case is 6 − 1 − 2 = 3.
+2. Strength for Strain is `NumberExcludingConditions`: ability-kind and item-kind Strength count, condition Strength
+   does not (parity with weapons and pack capacity).
+3. 17c builds the worn-heavy half of `CountsAsHeavy`, because Clatter needs a reader now; the `armoured` trait half is
+   M1-22 and Plated M2. Weighty reads worn heavy directly, never `CountsAsHeavy`.
+4. The monster seam is read as `PartsOf` reads it: `Worn` counts toward Weighty, Stiff, Clatter and Strain, `Shield`
+   toward Strain; natural armour and an all-null entry are never Weighty, Stiff, Clatter or Strained.
+5. An untrained active-set shield still strains: weight does not depend on training (unreachable in M1).
+6. Strain is per item for the verb (`IsStrainedBy(worn)`) and per unit for speed (−2 once, from the larger threshold).
+7. An armour verb is off on every minion, unconditionally, unlike a weapon verb (`Weapons.InertOnMinion`).
+8. Untrained wearers keep Weighty, Stiff, Clatter and AC; only the verb is off.
+9. Clatter is one −5 on the `stealth` skill base, so the Hide check, its preview, Search against a Hidden wearer and,
+   later, Steal and M1-35's party minimum all pay; no preview work was needed.
+10. Stiff is ORed into `extraDisadvantage` at `Contests.PrepareSkill` and `Resolution.SkillSetup`, before the one D-15
+    fold; outside the AR-40 cap; its only live M1 reader is Escape by Acrobatics.
+11. `StrengthThreshold` is reused as is (owner answer Q1); core exposes `StrainNeed` for M1-25.
+12. `StrainNeed` returns the threshold, not the gap: Str −1 in chain mail gives 1; with two unmet items, the larger.
+13. The verb gate is a query with no live consumer; Supple and Ringed carry inertness pins with positive controls, and
+    the outcome-change tests ride 17f and 17g.
+14. Off-reason precedence is NoVerb, LaterWave, Minion, Untrained, Strained (display only); a seam entry is never asked
+    about training; no `IsMonster` gate.
+15. `RulesContext.FindArmourVerb` is added now; an `ArmourVerbs` enumerable is not (nothing reads one).
+16. Fitted and Muffled keep the live-map order: both ship and go live in 17d, at `Armour.Threshold` and
+    `Armour.ClatterOf`.
+17. A weapon-set swap changes speed live through `Turns.MovementLeft`; a Dash grant already paid stays fixed
+    (unreachable in M1: no heavy shield).
+18. The `MovementLeft` quirk is accepted: it returns 0 whenever speed is 0, even with a Dash grant; armour alone cannot
+    reach 0.
+19. The reaction-cap suppression row of AR 17.2 Requirements is an M2 deferral beside `LocationOccupied` (FYI (e)).
+20. `ActiveShieldOf` reads `Hand.Off` only, as `PartsOf` does; no ruling covers a shield in `Hand.Main`.
+21. 17e's Interpose is the class or stance Interpose; a shield-granted Interpose is Later and will read
+    `IsStrainedBy(shield)` (not carried to 17e).
+22. Strain never turns off a weapon verb and never adds attack disadvantage; `VisibleAC` is unchanged when Strained
+    (pinned).
+23. Next step after merge: M1-17d (shield bash and properties).
+
+Rulings made while building (each in the plan's ledger):
+- Task 1's mover audit grep misses `WeaponFixtures.Step` movers (`PryTests.A_flail_opportunity_attack_is_pried`); the
+  full-suite run, not the grep, proved that no existing number moved.
+- Both content overlays were accepted by `RulesContext.Create`: the heavy shield (`family.shield` at `strengthClass:
+  heavy`) and the LaterWave row (Supple at wave M2, its hook dropped). No row was dropped, and nothing is untested.
+- Two outcome-change tests pin their seeds so drift fails loudly: Clatter in
+  `HideSearchTests.The_same_natural_hides_unarmoured_and_fails_in_chain_mail` (seed 9, natural 16: 16 hides
+  unarmoured, 11 fails in chain mail), and Stiff in `ArmourCostsTests.Stiff_changes_an_escape_outcome` (seed 3: the
+  unarmoured escape succeeds, the chain-shirt escape does not).
+- `Armour.VerbOn` refuses a null id (`ArgumentNullException`): with no verb on, a null id would otherwise read as on.
+- Doc fixes: `ActiveShieldOf`'s reader list names only AC and Strain (Weighty, Stiff, Clatter and the verb gate read
+  only `WornOf`), and `LoadOf`'s doc names `Threshold`'s throw for an armour or shield item whose family is missing.
+
+FYIs (no answer needed):
+- (a) The Vanguard (Str +3, chain mail kit) moves 5, not 6: Weighty, the SRD Strength-speed adaptation (AR 15.1). Dash
+  grants 5, and standing costs 2 (`StandCost` is half speed, rounded down).
+- (b) The Vanguard Hides at −5 in chain mail, and a Hidden Vanguard's passive Stealth is 5 lower against Search
+  (Clatter).
+- (c) Stiff barely binds in M1: Escape by Acrobatics is its only reader. Slip-past, Planks and Squeezes are M2.
+- (d) Strained and the verb switch-off have nothing live to act on in M1 play: no M1 hero can strain, armour changes
+  are rest-gated (`Inventory.ArmourChangeAllowed`), the M1 minion has natural armour, and every armour verb is inert
+  until 17f or 17g. They are built and tested as rules seams.
+- (e) AR 17.2's Requirements row also names "reaction cap suppression by slot order". It is deferred to M2 beside
+  `LocationOccupied`: M1 has no reaction-granting armour, shield or trinket property (call 19). Box 1 stays unticked.
+- The M1-22 carry is narrowed. M1-17b carried `CountsAsHeavy` to M1-22 (its carries paragraph above). 17c builds its
+  worn-heavy half; M1-22 keeps only the `armoured` trait half, and Plated stays M2 (call 3).
+
+Behaviour changes: a unit in worn heavy armour moves 1 less; a unit below its armour's or active shield's Strength
+threshold moves 2 less (once); a unit in worn heavy armour has 5 less Stealth, checks and passive; a unit in worn
+medium or heavy armour rolls Acrobatics checks with disadvantage. Bad records widen the throw surface: a non-armour or
+unknown record in the armour slot, or an unknown record in the active off hand, now throws on speed reads (and the
+armour slot on Stealth reads and on Acrobatics checks, the only skill Stiff reads), as it already did on AC; no
+existing test reaches one.
+
+Test numbers that moved: none. No existing test number moved. Every armoured fixture unit has Strength 0, so each
+chain-mail wearer is now Strained at speed 3 with Clatter and Stiff, and no existing test reads those values on them
+(the full suite proved it before the bump).
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_twenty_four` (was `..._twenty_three`): 23 → 24.
+- Extended, not moved: `MonsterArmourTests.The_AR_12_3_rows` gains Strength and speed columns (claw brute 6, soldier
+  6, pike 5 at Str 2, swarmer 6, whelp 6, sling 6) and a "pike, Str 0" row (AC 16, speed 3); its `Foe` helper takes a
+  Strength argument at every call site.
+- Comment only: the `ItemFixtures.SceneItems` doc (the ally is Strained at speed 3), `ArmourVerbRecordTests`' doc.
+- Unedited and passing: `EffectsKindTests.The_core_registries_hold_the_core_rows` (`speed` 6 under
+  `RulesContext.Empty`), `PryTests`, `EscapeReleaseTests`, every speed and Stealth test.
+
+Versions and evidence:
+- Rules version 24 (the history line names Weighty, Strained, Clatter, Stiff and the verb gate). Save version 20,
+  unchanged; `GenVersion` 1. No content file changed: `content-hashes` and `stream-handles` leave
+  `ContentHashes.g.cs` and `StreamHandles.g.cs` unchanged.
+- New tests: `ArmourStrainTests`, `ArmourCostsTests`, `ArmourVerbTests`; rows in `HideSearchTests` (Clatter on the
+  Hide preview and check, the outcome change, Search against a chain-mail wearer), `MonsterArmourTests` (the speed
+  column) and `ArchitectureTests` (`Only_Armour_reads_an_armour_verb_off_an_item`: only `Armour.cs`, `ItemsKind.cs`
+  and `AR171Checks.cs` read `.Armour.Verb`). Pins passing at HEAD carry a comment naming their positive control. The
+  LaterWave row runs (its overlay loads), so it is tested.
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17c": M1-17d
+(Fitted at `Armour.Threshold`, Muffled at `Armour.ClatterOf`, every `props.averb.*` reader gates on `Armour.VerbOn`,
+the bash gate reads `IsStrainedBy(shield)`, an untrained shield's bash is 17d's call); M1-17f (Supple and Sure-Footed
+read `VerbOf`; `Supple_is_inert_until_M1_17f` flips); M1-17g (Ringed reads `VerbOf`; `Ringed_is_inert_until_M1_17g`
+flips); M1-18 (`ItemEquipped` shows `StrengthWarning`); M1-19 (the Vanguard's speed 5 at hero creation and in the
+kit); M1-22 (the `armoured` trait half of `CountsAsHeavy`, authored speed before Weighty and Strained, rules 4, 8 and
+19 over the runtime queries, real ranks for the minion gate); M1-23 (AI move planning reads `speed`, never a literal
+6); M1-25 (the Strained icon from `StrainNeed`, the reworded label and verdict, greying from `VerbStatus`); M1-35 (the
+party-worst passive Stealth carries Clatter); M1-38 (the "Strained frequency: Rare" report); M2-03 (the reaction-cap
+suppression beside `LocationOccupied`, Plated, Hushed), M2-10 (Steal carries Clatter), M2-12 (slip-past, Planks and
+Squeezes read Stiff) and M2-13 (Stiff's named fallback) in [m2-full-run.md](m2-full-run.md).
+
 ### AR 17.1 on the M1 data
 
 M1-17a lead's call 18 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the armour design, as M1-16a plan
@@ -2503,17 +2627,17 @@ failing fixture still loads, so the check is what catches it. `AR171CheckTests` 
 | 1 | An armour family has other than one verb, or two armour families share a verb outside `sharedVerbAllowlist` | check + refusal | `content.AR171.OneVerb`: an armour family without `verb`, or a later armour family (file order) sharing an earlier one's verb unless the two family ids, in either order, and the verb are an entry of `sharedVerbAllowlist` in `items/armour.json` (only chain shirt and chain mail for Ringed; a stale family id fails the pair); the item half (`armour.verb` equals the family's, when the family has one) is a load refusal in `ItemsKind.Resolve`; unarmoured and natural armour are not records |
 | 2 | A verb uses a condition from a later wave than its own | check | `content.AR171.VerbWave`: an armour verb of wave ≤ `Waves.Build` naming a condition neither in `conditions/conditions.json` nor among the core definitions |
 | 3 | A record writes an armour value, Dexterity cap, threshold, stealth, speed or Stiff | refusal | the strict family, item, averb and tuning DTOs carry no armour value, Dexterity cap, threshold, stealth, speed or Stiff key; each is derived from `items/armour.json` (AR 16.1) |
-| 4 | An issue loadout's formula AC leaves its role band, a type lacks its spread slot, or its derived speed leaves 3–8 | deferral | M1-22 (issue loadouts, type spread slots); the AC formula is built (M1-17b), Weighty in M1-17c |
+| 4 | An issue loadout's formula AC leaves its role band, a type lacks its spread slot, or its derived speed leaves 3–8 | deferral | M1-22 (issue loadouts, type spread slots); the AC formula is built (M1-17b); Weighty and Strained speed are built (M1-17c) |
 | 5 | A type's armour verb and properties meet its role's "Party's answer" tags through `negates[]` | deferral | M1-22 (role answer tags); `negates[]` loads on averbs since M1-17a, on properties from M1-17d |
 | 6 | A carried armour or shield notable sits on a carrier of another category or kind, moves its AC, or breaks the enemies 9.1 caps | deferral | M1-22 (carriers) |
 | 7 | A Reliquary Shield has a mundane, vendor or kit channel, rolls focus tables, or lacks a tradition or bash | deferral | M2 (Reliquary; `shield.kind` refuses `reliquary`) |
-| 8 | A minion's armour verb is not inert | deferral | M1-22 (the check); the runtime minion switch-off is built in M1-17c |
+| 8 | A minion's armour verb is not inert | deferral | M1-22 (the check); the runtime minion switch-off is built (M1-17c, `Armour.VerbStatus`) |
 | 9 | A monster-type Pitted source is on floor 1, not visible, or rusts non-metal armour | deferral | Later (Pitted) |
 | 10 | Armour or shields are not bulky, a property gives always-on AC, or a trinket or piece property declares an AC effect kind | refusal + deferral | bulky: `ItemRules` rule 3; always-on AC: no record kind has an AC key (the strict `PropertyDto`, pinned by `PropertyRecordTests.A_numeric_bonus_key_is_refused`, and the family, item and averb DTOs, pinned by `AR171CheckTests.Rule_10_no_armour_record_can_write_AC`), and Raise's charged +2 is read by id in M1-17f; trinket and piece AC kinds: M2 |
 | 11 | One table, one property: a property id in two tables, or two gear records declaring the same effect kinds and trigger | deferral | M1-17d (the gear property tables load there) |
 | 12 | An `averb.*` has no validation price | check | `content.AR171.VerbPrice`: an armour verb with no `validation.verbDefencePermille` key in `items/armour.json` (the loader refuses a price naming no armour verb) |
 | 13 | A `prop.*` or `averb.*` display name matches a condition, affix, awareness state, behaviour profile, universal action, verb or property | check + deferral | `content.AR171.VerbName`: an armour verb's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's or a property's; `content.AR171.PropName`: a property's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's, an armour verb's or an earlier property's (it reads every `prop.*` record, so the armour and shield ones join it when M1-17d loads them); affixes M1-22; behaviour profiles M1-23; awareness states M1-35 |
-| 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb without a known hook is refused (`items/averbs.json`, `ArmourVerbHooks`); property hooks M1-17d; each record's outcome-change test in the PR that makes it live (M1-17c, M1-17d, M1-17f, M1-17g; the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
+| 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb without a known hook is refused (`items/averbs.json`, `ArmourVerbHooks`); property hooks M1-17d; each record's outcome-change test in the PR that makes it live (M1-17d, M1-17f, M1-17g; the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
 | 15 | The AC envelope fails at any level, or a 6.4 guard fails at the lowest legal party AC | deferral | M1-22 (the envelope and the 6.4 guards need the enemies attack table and monster rows; `acEnvelope` arrives then); class ceilings M1-19 |
 | 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19 (class `armourTrainingCeiling` and `shieldTraining` data); the training offer kinds and the check M2 |
 | 17 | Piece rules: location verb, `wornOn`, three families per location, nothing above Uncommon | deferral | M2 (pieces) |
@@ -2561,5 +2685,5 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-17c (requirements: armour `IsStrained`, Weighty, Stiff, Clatter, the verb switch-off), once
-M1-17b is merged.
+**Next step to start:** M1-17d (shield bash and properties: the bash, the gear property tables, every M1 armour and
+shield `prop.*` record and the 11 AR 14.6 notables, Fitted and Muffled live), once M1-17c is merged.

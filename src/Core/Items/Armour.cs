@@ -1,5 +1,6 @@
 using System;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.Items;
 
@@ -39,12 +40,46 @@ public sealed record UnitArmourTraining(UnitId Unit, ArmourTraining Armour, bool
 public sealed record MonsterArmour(UnitId Unit, ItemDefinition? Worn, int? NaturalOffset, ItemDefinition? Shield);
 
 /// <summary>
+/// Why a unit's armour verb is off (AR 8.1 rule 3; M1-17c lead's call 14), or <see cref="None"/> when it is on. The
+/// members after <see cref="None"/> are in <see cref="Armour.VerbStatus"/>'s order, the first that holds winning; the
+/// order affects display only (M1-25).
+/// </summary>
+public enum ArmourVerbOff
+{
+    /// <summary>The verb is on.</summary>
+    None,
+
+    /// <summary>No armour is worn, or the worn armour names no armour verb record.</summary>
+    NoVerb,
+
+    /// <summary>The verb's wave is later than the build (<see cref="Waves.IsInert"/>).</summary>
+    LaterWave,
+
+    /// <summary>The wearer is a minion: every armour verb is off on one (lead's call 7).</summary>
+    Minion,
+
+    /// <summary>The wearer is not trained in the armour's category (AR 7.2; never asked of a seam entry).</summary>
+    Untrained,
+
+    /// <summary>The wearer is Strained by the worn armour itself (AR 7.1; lead's call 6).</summary>
+    Strained,
+}
+
+/// <summary>
 /// What a unit's AC base reads (M1-17b lead's calls 1 and 2; AR 6.1): the armour <paramref name="Value"/> (worn, natural
 /// or unarmoured, by the wearer's band), the <paramref name="Dex"/> mode and its <paramref name="DexCap"/>, and the
 /// active set's <paramref name="Shield"/> part (0 without a trained shield there). It reads no derived number: Dexterity
 /// is folded by the caller through <see cref="Effects.NumberBaseArgs.Number"/>, so the cycle guard holds.
 /// </summary>
 internal readonly record struct ArmourParts(long Value, DexMode Dex, int DexCap, int Shield);
+
+/// <summary>
+/// What a unit's speed base reads of its armour (M1-17c lead's calls 1 and 6; AR 7.1, AR 7.3): the Weighty penalty, the
+/// larger Strength threshold of its worn armour and active-set shield (null with neither), and the Strained penalty, paid
+/// once when the unit's Strength excluding conditions is below the threshold (<see cref="Armour.Strains"/>). It reads no
+/// derived number: Strength is folded by the caller through <see cref="Effects.NumberBaseArgs.NumberExcludingConditions"/>.
+/// </summary>
+internal readonly record struct ArmourLoad(int WeightyPenalty, int? Threshold, int StrainedPenalty);
 
 /// <summary>
 /// What an attack asks of the defender's AC (M1-17b lead's call 11; AR 6.1): <paramref name="Pry"/> drops the shield part
@@ -159,6 +194,235 @@ public static class Armour
     }
 
     /// <summary>
+    /// The Strength threshold of <paramref name="item"/> (AR 7.1, AR 16.2): for armour, its family's
+    /// <see cref="ArmourFamilyFacts.StrengthClass"/>; for a shield, its family's <see cref="ShieldFamilyFacts.StrengthClass"/>;
+    /// read through <see cref="ArmourTuning.Threshold"/>, so null for <see cref="ArmourStrengthClass.None"/>. Null for any
+    /// item that is neither armour nor a shield. Throws <see cref="InvalidOperationException"/> naming the family when an
+    /// armour or shield item's family is missing or lacks the matching facts (critic S9).
+    /// </summary>
+    public static int? Threshold(RulesContext rules, ItemDefinition item)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.Armour is not null)
+        {
+            var facts = rules.FindFamily(item.Family)?.Armour ?? throw new InvalidOperationException(
+                $"Armour {item.Id} names the family \"{item.Family}\", which is missing or has no armour facts.");
+            return rules.Armour.Threshold(facts.StrengthClass);
+        }
+
+        if (item.Shield is not null)
+        {
+            var facts = rules.FindFamily(item.Family)?.Shield ?? throw new InvalidOperationException(
+                $"Shield {item.Id} names the family \"{item.Family}\", which is missing or has no shield facts.");
+            return rules.Armour.Threshold(facts.StrengthClass);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The one strain test (M1-17c Review Focus 1): <paramref name="strength"/> is below <paramref name="threshold"/>;
+    /// never with no threshold. <see cref="IsStrainedBy"/> and the speed base both call it, so they never disagree.
+    /// </summary>
+    internal static bool Strains(int? threshold, long strength) => threshold is { } t && strength < t;
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> is Strained by <paramref name="item"/> (AR 7.1; open questions ruling 1): its
+    /// Strength excluding conditions (gear counted, conditions not) is below the item's <see cref="Threshold"/>. Strength
+    /// is folded only when there is a threshold. False for weapons and other items. Never a condition; never a refusal.
+    /// Per item (lead's call 6): Strain turns off that item's verb (the verb gate reads it).
+    /// </summary>
+    public static bool IsStrainedBy(RulesContext rules, GameState s, UnitId unit, ItemDefinition item) =>
+        Threshold(rules, item) is { } threshold
+        && Strains(threshold, Effects.Effects.NumberExcludingConditions(rules, s, unit, StatIds.Number(Ability.Strength)));
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> is Strained (AR 7.1, AR 16.3 <c>IsStrained</c>; open questions ruling 1): by its
+    /// worn armour or its active-set shield (<see cref="WornOf"/>, <see cref="ActiveShieldOf"/>; a
+    /// <see cref="RulesContext.MonsterArmours"/> entry decides alone). Gear Strength counts, condition Strength does not.
+    /// Derived: never a condition; never a refusal. AC and other properties are kept (lead's call 22). Throws
+    /// <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static bool IsStrained(RulesContext rules, GameState s, UnitId unit)
+    {
+        var u = UnitOf(rules, s, unit);
+        return (WornOf(rules, s, u) is { } worn && IsStrainedBy(rules, s, unit, worn))
+            || (ActiveShieldOf(rules, s, u) is { } shield && IsStrainedBy(rules, s, unit, shield));
+    }
+
+    /// <summary>
+    /// <see cref="Weapons.StrainedReason"/> if <paramref name="unit"/> <see cref="IsStrainedBy"/> <paramref name="item"/>,
+    /// else null (AR 7.1, AR 16.3; open questions ruling 1): a warning, never a refusal and never a condition.
+    /// <see cref="CanWear"/> is unchanged.
+    /// </summary>
+    public static string? StrengthWarning(RulesContext rules, GameState s, UnitId unit, ItemDefinition item) =>
+        IsStrainedBy(rules, s, unit, item) ? Weapons.StrainedReason : null;
+
+    /// <summary>
+    /// The Strength <paramref name="unit"/> needs (AR 7.1's verdict "needs Str +1"; lead's call 12; open questions ruling
+    /// 1): the larger <see cref="Threshold"/> among its worn armour and active-set shield that it
+    /// <see cref="IsStrainedBy"/>, else null. The threshold, not the gap. Never a condition; never a refusal. Throws
+    /// <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static int? StrainNeed(RulesContext rules, GameState s, UnitId unit)
+    {
+        var u = UnitOf(rules, s, unit);
+        int? worn = WornOf(rules, s, u) is { } armour && IsStrainedBy(rules, s, unit, armour) ? Threshold(rules, armour) : null;
+        int? held = ActiveShieldOf(rules, s, u) is { } shield && IsStrainedBy(rules, s, unit, shield) ? Threshold(rules, shield) : null;
+        return worn is { } w && held is { } h ? Math.Max(w, h) : worn ?? held;
+    }
+
+    /// <summary>
+    /// <paramref name="unit"/>'s Weighty penalty (AR 7.3; AR 16.3 <c>heavySpeedPenalty(unit)</c>; lead's call 1):
+    /// <see cref="ArmourTuning.HeavySpeedPenalty"/> when its worn armour (<see cref="WornOf"/>; a
+    /// <see cref="RulesContext.MonsterArmours"/> entry decides alone, monsters included) is heavy, else 0. It never reads
+    /// <see cref="CountsAsHeavy"/>: the <c>armoured</c> trait never costs speed (AR 6.1). Throws
+    /// <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static int HeavySpeedPenalty(RulesContext rules, GameState s, UnitId unit) =>
+        WeightyOf(rules, s, UnitOf(rules, s, unit));
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> counts as heavy (AR 6.1, AR 16.3 <c>CountsAsHeavy(unit)</c>): its worn armour is
+    /// heavy (<see cref="CountsAsHeavyOf"/>). Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static bool CountsAsHeavy(RulesContext rules, GameState s, UnitId unit) =>
+        CountsAsHeavyOf(rules, s, UnitOf(rules, s, unit));
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s worn armour (<see cref="WornOf"/>: the inventory's armour slot or the seam's
+    /// <see cref="MonsterArmour.Worn"/>) is heavy (lead's call 3). 17c builds the worn-heavy half; M1-22 adds the
+    /// <c>armoured</c> trait here, so Clatter picks it up; Weighty (<see cref="WeightyOf"/>) must not read this.
+    /// </summary>
+    internal static bool CountsAsHeavyOf(RulesContext rules, GameState s, Unit unit) =>
+        WornOf(rules, s, unit)?.Armour!.Category == ArmourCategory.Heavy;
+
+    /// <summary>
+    /// <paramref name="unit"/>'s Clatter (AR 7.3; M1-17c lead's call 9): <see cref="ArmourTuning.HeavyStealthPenalty"/> when
+    /// it counts as heavy (<see cref="CountsAsHeavy"/>), else 0; the <c>stealth</c> skill base subtracts it, so the Stealth
+    /// check and passive Stealth both pay. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static int Clatter(RulesContext rules, GameState s, UnitId unit) =>
+        ClatterOf(rules, s, UnitOf(rules, s, unit));
+
+    /// <summary>
+    /// The Clatter of <paramref name="unit"/>: <see cref="ArmourTuning.HeavyStealthPenalty"/> when
+    /// <see cref="CountsAsHeavyOf"/>, else 0. It reads no derived number. 17d adds Muffled here (lead's call 16).
+    /// </summary>
+    internal static int ClatterOf(RulesContext rules, GameState s, Unit unit) =>
+        CountsAsHeavyOf(rules, s, unit) ? rules.Armour.HeavyStealthPenalty : 0;
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> is Stiff (AR 6.1, AR 7.3; M1-17c lead's calls 8 and 10): the category of its worn
+    /// armour (<see cref="WornOf"/>: the inventory's armour slot or the seam's <see cref="MonsterArmour.Worn"/>) is in
+    /// <see cref="ArmourTuning.StiffCategories"/>. Natural armour is never Stiff; an untrained wearer still is. Derived:
+    /// never a condition. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static bool IsStiff(RulesContext rules, GameState s, UnitId unit) =>
+        WornOf(rules, s, UnitOf(rules, s, unit)) is { } worn && rules.Armour.StiffCategories.Contains(worn.Armour!.Category);
+
+    /// <summary>
+    /// Stiff's disadvantage flag (AR 7.3; M1-17c lead's call 10): <paramref name="skill"/> is Acrobatics and
+    /// <paramref name="unit"/> <see cref="IsStiff"/>. Both skill-check chokepoints, <c>Contests.PrepareSkill</c> and
+    /// <c>Resolution.SkillSetup</c>, OR it into the <c>extraDisadvantage</c> of the one D-15 fold, so an Acrobatics
+    /// advantage cancels it. Outside the AR-40 cap, which covers attacks only.
+    /// </summary>
+    internal static bool StiffDisadvantage(RulesContext rules, GameState s, UnitId unit, Skill skill) =>
+        skill == Skill.Acrobatics && IsStiff(rules, s, unit);
+
+    /// <summary>
+    /// <paramref name="unit"/>'s armour verb and whether it is off (AR 8.1 rule 3; M1-17c lead's calls 6, 7, 14 and 15),
+    /// checked in this order: (1) <see cref="ArmourVerbOff.NoVerb"/> when nothing is worn (<see cref="WornOf"/>; a
+    /// <see cref="RulesContext.MonsterArmours"/> entry decides alone) or its verb names no record
+    /// (<see cref="RulesContext.FindArmourVerb"/>), with a null verb; (2) <see cref="ArmourVerbOff.LaterWave"/> when the
+    /// record's wave is later than the build; (3) <see cref="ArmourVerbOff.Minion"/> when the wearer is a minion, for every
+    /// verb; (4) <see cref="ArmourVerbOff.Untrained"/> when the unit has no seam entry and is not trained in the armour's
+    /// category (<see cref="IsTrained"/>); (5) <see cref="ArmourVerbOff.Strained"/> when it <see cref="IsStrainedBy"/> the
+    /// worn armour (the item's own threshold); else <see cref="ArmourVerbOff.None"/>. From (2) on the verb is the record.
+    /// Derived, never stored. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static (ArmourVerbDefinition? Verb, ArmourVerbOff Off) VerbStatus(RulesContext rules, GameState s, UnitId unit)
+    {
+        var u = UnitOf(rules, s, unit);
+        if (WornOf(rules, s, u) is not { } worn || rules.FindArmourVerb(worn.Armour!.Verb) is not { } verb)
+        {
+            return (null, ArmourVerbOff.NoVerb);
+        }
+
+        if (Waves.IsInert(verb.Wave))
+        {
+            return (verb, ArmourVerbOff.LaterWave);
+        }
+
+        if (u.Rank == UnitRank.Minion)
+        {
+            return (verb, ArmourVerbOff.Minion);
+        }
+
+        if (rules.MonsterArmourOf(unit) is null && !IsTrained(rules, s, unit, worn.Armour.Category))
+        {
+            return (verb, ArmourVerbOff.Untrained);
+        }
+
+        return IsStrainedBy(rules, s, unit, worn) ? (verb, ArmourVerbOff.Strained) : (verb, ArmourVerbOff.None);
+    }
+
+    /// <summary>
+    /// <paramref name="unit"/>'s armour verb when it is on (<see cref="VerbStatus"/> is <see cref="ArmourVerbOff.None"/>),
+    /// else null. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static ArmourVerbDefinition? VerbOf(RulesContext rules, GameState s, UnitId unit) =>
+        VerbStatus(rules, s, unit) is ({ } verb, ArmourVerbOff.None) ? verb : null;
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s armour verb is on and is <paramref name="averbId"/> (ordinal;
+    /// <see cref="VerbOf"/>). Every reader of an armour verb or its <c>props.averb.*</c> signature gates on this (17d,
+    /// 17f, 17g; AR 14.1: verb signatures are off whenever the verb is off). The shield bash gate is not an armour verb:
+    /// 17d decides it, reading <see cref="IsStrainedBy"/> of the shield for AR 7.1's "the item's verb is off" and never
+    /// <see cref="Training.IsTrained"/>. Throws <see cref="ArgumentException"/> for a unit not in the state, and
+    /// <see cref="ArgumentNullException"/> for a null <paramref name="averbId"/>: with no verb on, <see cref="VerbOf"/> is
+    /// null, so a null id would otherwise read as on.
+    /// </summary>
+    public static bool VerbOn(RulesContext rules, GameState s, UnitId unit, string averbId)
+    {
+        ArgumentNullException.ThrowIfNull(averbId);
+        return string.Equals(VerbOf(rules, s, unit)?.Id, averbId, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The Weighty penalty of <paramref name="unit"/> (critic S4): <see cref="ArmourTuning.HeavySpeedPenalty"/> when its
+    /// worn armour is heavy, else 0. Reads worn heavy directly, never <see cref="CountsAsHeavyOf"/>.
+    /// </summary>
+    internal static int WeightyOf(RulesContext rules, GameState s, Unit unit) =>
+        WornOf(rules, s, unit)?.Armour!.Category == ArmourCategory.Heavy ? rules.Armour.HeavySpeedPenalty : 0;
+
+    /// <summary>
+    /// What <paramref name="unit"/>'s speed base reads of its armour (lead's calls 1 and 6): the <see cref="WeightyOf"/>
+    /// penalty, the larger non-null <see cref="Threshold"/> of its worn armour and active-set shield
+    /// (<see cref="WornOf"/>, <see cref="ActiveShieldOf"/>), and <see cref="ArmourTuning.StrainedSpeedPenalty"/>. It reads no
+    /// derived number: Strength is folded by the caller (<see cref="Effects.NumberBaseArgs.ArmourSpeedPenalty"/>), so the
+    /// cycle guard holds. Throws <see cref="InvalidOperationException"/> as <see cref="WornOf"/> and
+    /// <see cref="ActiveShieldOf"/> do, and as <see cref="Threshold"/> does for an armour or shield item whose family is
+    /// missing.
+    /// </summary>
+    internal static ArmourLoad LoadOf(RulesContext rules, GameState s, Unit unit)
+    {
+        int? worn = WornOf(rules, s, unit) is { } armour ? Threshold(rules, armour) : null;
+        int? held = ActiveShieldOf(rules, s, unit) is { } shield ? Threshold(rules, shield) : null;
+        int? threshold = worn is { } w && held is { } h ? Math.Max(w, h) : worn ?? held;
+        return new ArmourLoad(WeightyOf(rules, s, unit), threshold, rules.Armour.StrainedSpeedPenalty);
+    }
+
+    // The unit, after the null guards; throws ArgumentException for a unit not in the state.
+    private static Unit UnitOf(RulesContext rules, GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        return s.FindUnit(unit) ?? throw new ArgumentException($"Unit {unit.Value} is not in the state.", nameof(unit));
+    }
+
+    /// <summary>
     /// The AC base's parts for <paramref name="unit"/> (AR 6.1, 6.2, 10.1, 12.1), in order: (1) a
     /// <see cref="RulesContext.MonsterArmours"/> entry decides alone, no training asked: worn armour by its category,
     /// natural armour as the medium value plus the offset with the medium Dexterity mode, neither unarmoured; its shield
@@ -172,51 +436,77 @@ public static class Armour
     {
         var tuning = rules.Armour;
         int level = unit.Stats.Level;
+        var entry = rules.MonsterArmourOf(unit.Id);
+        var worn = WornOf(rules, s, unit);
+        long value;
+        DexMode dex;
+        if (worn is not null)
+        {
+            var category = worn.Armour!.Category;
+            value = tuning.Value(category, level);
+            dex = tuning.DexModeOf(category);
+        }
+        else if (entry?.NaturalOffset is { } offset)
+        {
+            value = checked(tuning.Value(ArmourCategory.Medium, level) + offset);
+            dex = tuning.DexModeOf(ArmourCategory.Medium);
+        }
+        else
+        {
+            value = tuning.UnarmouredBase;
+            dex = tuning.DexModeOf(null);
+        }
+
+        int held = ActiveShieldOf(rules, s, unit) is { } shield && (entry is not null || IsShieldTrained(rules, s, unit.Id))
+            ? tuning.ShieldAc(shield.Shield!.Kind)
+            : 0;
+        return new ArmourParts(value, dex, tuning.MediumDexCap, held);
+    }
+
+    /// <summary>
+    /// The one read of what <paramref name="unit"/> wears (M1-17c lead's call 4): AC, Weighty, Stiff, Clatter, Strain and
+    /// the verb gate read it. A <see cref="RulesContext.MonsterArmours"/> entry decides alone: its
+    /// <see cref="MonsterArmour.Worn"/> (null for natural armour and an all-null entry). Otherwise the record in the
+    /// unit's armour slot, else null. Throws <see cref="InvalidOperationException"/> naming the item for an occupied slot
+    /// whose record the rules lack, and for a record in the armour slot that is not armour.
+    /// </summary>
+    internal static ItemDefinition? WornOf(RulesContext rules, GameState s, Unit unit)
+    {
         if (rules.MonsterArmourOf(unit.Id) is { } entry)
         {
-            long value;
-            DexMode dex;
-            if (entry.Worn is { } worn)
-            {
-                var category = worn.Armour!.Category;
-                value = tuning.Value(category, level);
-                dex = tuning.DexModeOf(category);
-            }
-            else if (entry.NaturalOffset is { } offset)
-            {
-                value = checked(tuning.Value(ArmourCategory.Medium, level) + offset);
-                dex = tuning.DexModeOf(ArmourCategory.Medium);
-            }
-            else
-            {
-                value = tuning.UnarmouredBase;
-                dex = tuning.DexModeOf(null);
-            }
-
-            int held = entry.Shield is { } shield ? tuning.ShieldAc(shield.Shield!.Kind) : 0;
-            return new ArmourParts(value, dex, tuning.MediumDexCap, held);
+            return entry.Worn;
         }
 
-        long armourValue = tuning.UnarmouredBase;
-        var mode = tuning.DexModeOf(null);
-        if (Inventory.At(s, new ArmourSlot(unit.Id)) is { } wornItem)
+        if (Inventory.At(s, new ArmourSlot(unit.Id)) is not { } wornItem)
         {
-            var record = PartyView.Record(rules, wornItem);
-            var armour = record.Armour ?? throw new InvalidOperationException(
-                $"Item {wornItem.Id} has the record \"{record.Id}\", which is worn in the armour slot but not armour.");
-            armourValue = tuning.Value(armour.Category, level);
-            mode = tuning.DexModeOf(armour.Category);
+            return null;
         }
 
-        int shieldAc = 0;
-        if (Inventory.At(s, new WeaponSetSlot(unit.Id, unit.ActiveSet, Hand.Off)) is { } offItem
-            && PartyView.Record(rules, offItem).Shield is { } offShield
-            && IsShieldTrained(rules, s, unit.Id))
+        var record = PartyView.Record(rules, wornItem);
+        return record.Armour is not null ? record : throw new InvalidOperationException(
+            $"Item {wornItem.Id} has the record \"{record.Id}\", which is worn in the armour slot but not armour.");
+    }
+
+    /// <summary>
+    /// The one read of the shield <paramref name="unit"/> holds (M1-17c lead's call 4): AC (<see cref="PartsOf"/>) and
+    /// Strain (<see cref="IsStrained"/>, <see cref="StrainNeed"/> and <see cref="LoadOf"/>'s threshold) read it. Weighty,
+    /// Stiff, Clatter and the verb gate read only <see cref="WornOf"/>. A <see cref="RulesContext.MonsterArmours"/> entry decides alone: its
+    /// <see cref="MonsterArmour.Shield"/>. Otherwise the active set's off hand (<see cref="Hand.Off"/> only, lead's call
+    /// 20) when its record has a <see cref="ItemDefinition.Shield"/> sub-record, else null. No training term (lead's call
+    /// 5): an untrained shield is still held, and <see cref="PartsOf"/> asks training for AC itself. Throws
+    /// <see cref="InvalidOperationException"/> naming the item for an occupied off hand whose record the rules lack.
+    /// </summary>
+    internal static ItemDefinition? ActiveShieldOf(RulesContext rules, GameState s, Unit unit)
+    {
+        if (rules.MonsterArmourOf(unit.Id) is { } entry)
         {
-            shieldAc = tuning.ShieldAc(offShield.Kind);
+            return entry.Shield;
         }
 
-        return new ArmourParts(armourValue, mode, tuning.MediumDexCap, shieldAc);
+        return Inventory.At(s, new WeaponSetSlot(unit.Id, unit.ActiveSet, Hand.Off)) is { } offItem
+            && PartyView.Record(rules, offItem) is { Shield: not null } record
+            ? record
+            : null;
     }
 
     /// <summary>

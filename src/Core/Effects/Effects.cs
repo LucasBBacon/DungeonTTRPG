@@ -177,7 +177,8 @@ public static class Effects
 
     /// <summary>
     /// <see cref="RollModeOf(RulesContext, GameState, IEnumerable{ValueTuple{UnitId, string, UnitId?}})"/> with one more
-    /// disadvantage source when <paramref name="extraDisadvantage"/> is set (M1-14a plan call 3: Frighten's repeat rule),
+    /// disadvantage source when <paramref name="extraDisadvantage"/> is set (M1-14a plan call 3: Frighten's repeat rule;
+    /// Stiff (M1-17c): an Acrobatics roll in worn medium or heavy armour),
     /// and one more advantage source when <paramref name="extraAdvantage"/> is set (M1-16c-2: Lunge, W 7.5 step 2).
     /// The flags join the sources before the D-15 fold, which runs once: with an advantage already present the roll is
     /// <see cref="RollMode.Normal"/>, and with both already present it stays Normal.

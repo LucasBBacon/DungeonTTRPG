@@ -846,7 +846,9 @@ internal static class Resolution
     /// target once, through the <c>extraDisadvantage</c> overload of <see cref="Effects.RollModeOf(RulesContext, GameState, System.Collections.Generic.IEnumerable{ValueTuple{UnitId, string, UnitId?}}, bool)"/>.
     /// <paramref name="ability"/> is read for Frighten's repeat rule (CO 18.1): when its effects include
     /// <c>cond.frightened</c> and <paramref name="user"/> is in <paramref name="against"/>'s
-    /// <see cref="Unit.FrightenedBy"/>, the flag is set, so the roll has disadvantage unless an advantage cancels it. Throws <see cref="InvalidOperationException"/> for scope
+    /// <see cref="Unit.FrightenedBy"/>, the flag is set, so the roll has disadvantage unless an advantage cancels it; and
+    /// Stiff (AR 7.3; <see cref="Armour.StiffDisadvantage"/>), for an Acrobatics roll by a unit in worn medium or heavy
+    /// armour, sets it too. Throws <see cref="InvalidOperationException"/> for scope
     /// Target or Search with no unit.
     /// </summary>
     internal static ContestSetup SkillSetup(
@@ -863,12 +865,14 @@ internal static class Resolution
                 rules, s, against ?? throw new InvalidOperationException($"Ability \"{ability.Id}\" contests a unit; none was given."), skill.Defence),
         };
 
-        // Frighten's repeat rule (CO 18.1; plan call 3): a contest applying cond.frightened, by a user already in the
-        // target's repeat set, has one more disadvantage source, folded once with the rest (D-15).
-        bool extraDisadvantage = against is { } frightenee
+        // Frighten's repeat rule (CO 18.1; plan call 3), and Stiff (AR 7.3, M1-17c lead's call 10): a contest applying
+        // cond.frightened, by a user already in the target's repeat set, or an Acrobatics roll by a Stiff user, has one
+        // more disadvantage source, folded once with the rest (D-15).
+        bool extraDisadvantage = (against is { } frightenee
             && AbilityUse.Applies(ability, Conditions.FrightenedId)
             && s.FindUnit(frightenee) is { } fearful
-            && fearful.FrightenedBy.Contains(user);
+            && fearful.FrightenedBy.Contains(user))
+            || Armour.StiffDisadvantage(rules, s, user, skill.Skill);
         var mode = Effects.RollModeOf(
             rules, s, [(user, "skillCheck", (UnitId?)null), (user, StatIds.RollTarget(skill.Skill), (UnitId?)null)], extraDisadvantage);
         return new ContestSetup(Effects.Number(rules, s, user, StatIds.Number(skill.Skill)), target, mode);

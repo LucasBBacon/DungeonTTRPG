@@ -1845,12 +1845,16 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
   unit included; Pry's preview line and its box-3 row (shield half).
   Done-when share: box 1's "AC query" M1 rows and "shield in active vs
   spare set".
-- **M1-17c, requirements:** armour `IsStrained` (gear Strength counted,
-  conditions excluded); Strained speed −2, verb off, signatures off;
-  Weighty, Stiff and Clatter; armour verbs off when the wearer is
-  untrained, Strained or a minion. Done-when share: box 1's
-  "Requirements" M1 rows. `CanWear` priority's `Untrained` half is built
-  in M1-17b (`ArmourTrainingTests`); `LocationOccupied` is M2.
+- **M1-17c, requirements**
+  ([plan](../superpowers/plans/2026-12-18-m1-17c-requirements.md);
+  **built**; rules 24, no save change): armour `IsStrained` (gear Strength
+  counted, conditions excluded); Strained speed −2, verb off, signatures
+  off: the `Armour.VerbOn` contract; their outcome tests land with Ghost
+  Step and Low Stance (17f) and Double Ring (17g); Weighty, Stiff and
+  Clatter; armour verbs off when the wearer is untrained, Strained or a
+  minion. Done-when share: box 1's "Requirements" M1 rows. `CanWear`
+  priority's `Untrained` half is built in M1-17b (`ArmourTrainingTests`);
+  `LocationOccupied` and reaction-cap suppression are M2.
 - **M1-17d, shield bash and properties:** lifting the `base`/`properties`
   refusal for shields and armour; the gear property tables and
   eligibility; every M1 armour and shield `prop.*` record and the 11 AR
@@ -1885,9 +1889,9 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
   `CanWear` → **M1-17b** (**built (M1-17b)**).
 - Leather, hide, chain shirt, chain mail (the four armour records) →
   **M1-17a** (**built**).
-- Clatter, Weighty, Stiff → **M1-17c**.
+- Clatter, Weighty, Stiff → **M1-17c** (**built**).
 - Verbs Supple, Sure-Footed, Ringed → records **M1-17a** (**built**);
-  switched off when untrained, Strained or a minion **M1-17c**; Supple and
+  switched off when untrained, Strained or a minion **M1-17c** (**built**); Supple and
   Sure-Footed live **M1-17f**; Ringed live **M1-17g**.
 - Shield bash → **M1-17d**. Raise → **M1-17f**. Interpose → **M1-17e**.
 - Roll-mode cap → **M1-17f**; crit cap → **M1-17g**.
@@ -1915,7 +1919,7 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
     plainly: armour training is the `armourCategory`, M1-17a lead's call
     6).
 - Armour `IsStrained` reads Strength with gear, excluding conditions
-  (AR 7.1; open questions ruling 1) → **M1-17c**.
+  (AR 7.1; open questions ruling 1) → **M1-17c** (**built (M1-17c)**).
 - Whether `CanWear` (shield training) gates moving a shield into a
   weapon set by Retrieve, the party view or a swap; `PartyView.CheckSets`
   and `CheckSet` (`src/Core/Items/PartyView.cs` lines 167-199) check no
@@ -1964,6 +1968,19 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
 - Carried from M1-16e-3: reconcile armour 16.3 `fightUses` (per unit)
   with per-item weapon pools (lead's call 26) → **M1-17g** (with Ringed's
   pool).
+- Carried from M1-17c:
+  - Fitted feeds `Armour.Threshold` and Muffled `Armour.ClatterOf` (the
+    single points 17c leaves for them); every `props.averb.*` reader
+    gates on `Armour.VerbOn`; the shield bash gate reads
+    `IsStrainedBy(shield)` (AR 7.1, "the item's verb is off"); whether an
+    untrained shield's bash is off is 17d's call (no AR rule says so);
+    never `Training.IsTrained` → **M1-17d**;
+  - Supple and Sure-Footed read `Armour.VerbOf`;
+    `ArmourVerbTests.Supple_is_inert_until_M1_17f` flips into an
+    outcome-change test → **M1-17f**;
+  - Ringed reads `Armour.VerbOf`;
+    `ArmourVerbTests.Ringed_is_inert_until_M1_17g` flips into an
+    outcome-change test → **M1-17g**.
 
 **Live map** (owner answer 35): each armour and shield record, the PR
 that ships it, and the PR that makes it live; until then it is inert.
@@ -1972,7 +1989,7 @@ that ships it, and the PR that makes it live; until then it is inert.
 |---|---|---|
 | Supple, Sure-Footed | 17a | 17f |
 | Ringed | 17a | 17g |
-| Fitted, Muffled | 17d | 17d: 17c builds Strained and Clatter with no exemption; 17d adds the Fitted and Muffled exemptions and their rule 14 outcome-change tests, one PR after their rule. **For 17c's plan to settle:** ship the two records in 17c instead, or keep this order. |
+| Fitted, Muffled | 17d | 17d: 17c builds Strained and Clatter with no exemption; 17d adds the Fitted and Muffled exemptions and their rule 14 outcome-change tests, one PR after their rule. |
 | Forewarned, Ghost Step, Low Stance, Raise, Hailguard | 17d | 17f |
 | Shadowed | 17d | 17f (rides Raise's `grants.ability` widening; its pool is a 16e-3 per-item pool until 17g reconciles `fightUses`) |
 | Unbowed, Adamant, Double Ring | 17d | 17g |
@@ -1985,6 +2002,8 @@ that ships it, and the PR that makes it live; until then it is inert.
   active vs spare set). Rows by PR: M1-17b, M1-17c, M1-17e, M1-17f and
   M1-17g; the README "AR 17.2 on the M1 data" table in M1-17g. M1-17b's
   rows built (`ArmourQueryTests`, `MonsterArmourTests`, `PryTests`).
+  M1-17c's rows built (`ArmourStrainTests`, `ArmourCostsTests`,
+  `ArmourVerbTests`).
 - [ ] AR 17.1 content rules pass on M1 data. The table is built in
   M1-17a ([README](README.md#ar-171-on-the-m1-data)); rules 11 and 14
   (property half) are owned inside M1-17, so the box ticks in M1-17g.
@@ -2032,6 +2051,8 @@ DH-37, DH-39, DH-40, HE-1.
 - Carried from M1-17b: `ItemEquipped` calls `Armour.CanWear`; M1-18
   settles where `CanWear`'s `Untrained` sits relative to `RestOnly` (AR
   16.3 order).
+- Carried from M1-17c: `ItemEquipped` shows `Armour.StrengthWarning`
+  before equipping (a warning, never a refusal; AR 7.1).
 
 **Done when:**
 - [ ] CN 19.2: heal equals Recovery without the Medicine bonus (test).
@@ -2086,6 +2107,8 @@ DH-37, DH-39, DH-40, HE-1.
   `armourTrainingCeiling` and `shieldTraining` bound the offers; kit
   issue asserts `Armour.CanWear`. No spec field gives a class's starting
   `armourTraining`: M1-19 asks the owner then.
+- Carried from M1-17c: the Vanguard's derived speed 5 (Weighty in chain
+  mail) is shown at hero creation and in the kit.
 - Carried from M1-16b-2 (or to the first step with a class weaponAttack
   ability):
   - `weaponAttack` records accept only `{shape: single}` with no range
@@ -2337,9 +2360,17 @@ Carried from M1-17a (see the
 
 Carried from M1-17b: monster rows replace `WithMonsterArmour` and
 `WithArmourTraining` for monsters (natural armour, built as a seam in
-M1-17b); `metal`; `CountsAsHeavy`; the level-shift AC rechecks; the
-`OffHandEmpty` cross-check of a monster's seam shield against its
-`MonsterProfiles`; AR 6.4's monster gear line ("current AC only").
+M1-17b); `metal`; the `armoured` trait half of `CountsAsHeavy` (M1-17c
+built the worn-heavy half; it lands in `Armour.CountsAsHeavyOf`, so
+Clatter picks it up, and Weighty (`WeightyOf`) must not); the level-shift
+AC rechecks; the `OffHandEmpty` cross-check of a monster's seam shield
+against its `MonsterProfiles`; AR 6.4's monster gear line ("current AC
+only").
+
+Carried from M1-17c: authored monster speed is before Weighty and
+Strained (AR 7.3), and AR 17.1 rules 4, 8 and 19 become checks over the
+runtime queries (`Armour.HeavySpeedPenalty`, `IsStrained`,
+`VerbStatus`); real ranks feed the minion gate of `Armour.VerbStatus`.
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -2412,6 +2443,8 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 - Carried from M1-17a: AR 17.1 rule 13's behaviour-profile half (an armour
   verb or armour property name matching a behaviour profile's; see the
   [README AR 17.1 table](README.md#ar-171-on-the-m1-data)).
+- Carried from M1-17c: AI move planning reads `speed` or
+  `Turns.MovementLeft`, never a literal 6 (armour lowers speed).
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -2546,6 +2579,11 @@ Old Ragged in a hand-built room.
   line (`verb.pry`, the visible-AC setup); the AC change on a set swap;
   `Untrained` greyed on party-view and Retrieve shield moves; AR 6.4's
   monster gear line ("current AC only", with M1-22).
+- Carried from M1-17c: the unit's Strained icon from `Armour.StrainNeed`;
+  the `StrengthThreshold` label reworded "Too heavy to use well" and the
+  verdict "Strained: needs Str +{n}" (owner answer Q1); Lore and
+  gear-line greying from `Armour.VerbStatus(...).Off`, with Minion and
+  LaterWave reason strings.
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
   D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:
@@ -3019,6 +3057,8 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
 - Carried from M1-17a: AR 17.1 rule 13's awareness-state half (an armour
   verb or armour property name matching an awareness state's; see the
   [README AR 17.1 table](README.md#ar-171-on-the-m1-data)).
+- Carried from M1-17c: the party-worst passive Stealth reads
+  `passiveStealth`, which carries Clatter (AR 7.3).
 
 **Done when:**
 - [ ] V19t `ExplorationCombatIsolation` passes.
@@ -3158,6 +3198,7 @@ early"; win rate = Descend from floor 1 (D-08).
   of zero for an armour verb or an armour or shield property reported as a
   failure (AR 17.3; see the
   [README AR 17.1 table](README.md#ar-171-on-the-m1-data)).
+- Carried from M1-17c: the "Strained frequency: Rare" report (AR 17.3).
 
 **Done when:**
 - [ ] `Floor1BossSustain` passes (BUILD).

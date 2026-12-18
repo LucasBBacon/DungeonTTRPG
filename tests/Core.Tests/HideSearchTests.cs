@@ -4,6 +4,7 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 using Dungeon.Sim.Tools;
 using Xunit;
@@ -182,6 +183,55 @@ public class HideSearchTests
         Assert.Equal(CommandError.None, AbilityUse.CheckTarget(R, Hidden(Shelter(7), P2), P1, Hide, new SelfTarget()));
     }
 
+    // M1-17c Task 4 (Clatter, AR 7.3, lead's call 9): P1 in chain mail Hides at HeavyStealthPenalty less, in the preview and
+    // the check alike. Chain mail is heavy, so P1 counts as heavy; at Str 0 it is also Strained, which Hide does not read.
+    private static GameState Armoured(GameState s, UnitId unit) =>
+        ItemFixtures.Seed(R, s, (ItemFixtures.ChainMail, new ArmourSlot(unit), 1)).State;
+
+    [Fact]
+    public void Clatter_lowers_the_Hide_preview_and_check()
+    {
+        var s = Armoured(Shelter(7), P1);
+        Assert.Equal(-5, Effects.Number(R, s, P1, StatIds.Number(Skill.Stealth)));
+
+        // The preview: Stealth -5 against 14, so faces 19..20 of 20.
+        var preview = AbilityUse.Preview(R, s, P1, Hide, new SelfTarget());
+        Assert.Equal(CommandError.None, preview.Error);
+        var odds = Assert.Single(preview.Targets);
+        Assert.Equal(new ContestSetup(-5, 14, RollMode.Normal), odds.Setup);
+        Assert.Equal(Rational.Of(1, 10), odds.Chance);
+
+        // The check rolls at the same setup the preview shows.
+        var r = Apply(s, Self(P1, Hide));
+        Assert.True(r.Ok, r.Error.ToString());
+        var contest = Assert.Single(r.Events.OfType<SkillContested>());
+        Assert.Equal((contest.Natural - 5L, 14L, RollMode.Normal), (contest.Total, contest.Target, contest.Mode));
+    }
+
+    [Fact]
+    public void The_same_natural_hides_unarmoured_and_fails_in_chain_mail()
+    {
+        // Outcome change: a seed whose unarmoured Hide succeeds on a natural 14..18; chain mail on P1 (seeding folds only
+        // ItemCreated, so the combat stream is untouched) rolls the same natural, totals 5 less and fails.
+        var (before, won) = Seeded(
+            Shelter,
+            Self(P1, Hide),
+            r => r.Events.OfType<SkillContested>().Single() is { Success: true, Natural: >= 14 and <= 18 });
+        Assert.Equal(9UL, before.RunSeed); // the first such seed, natural 16 (recorded at M1-17c Task 4)
+        var natural = won.Events.OfType<SkillContested>().Single().Natural;
+        Assert.Equal(16, natural);
+        Assert.Single(won.Events.OfType<ConditionApplied>());
+
+        var armoured = Armoured(before, P1);
+        Assert.Equal(before.Rng.Combat, armoured.Rng.Combat);
+        var lost = Apply(armoured, Self(P1, Hide));
+        Assert.True(lost.Ok, lost.Error.ToString());
+        var contest = Assert.Single(lost.Events.OfType<SkillContested>());
+        Assert.Equal((natural, natural - 5L, false), (contest.Natural, contest.Total, contest.Success));
+        Assert.DoesNotContain(lost.Events, e => e is ConditionApplied);
+        Assert.False(HoldsHidden(lost.State, P1));
+    }
+
     // --- Search ---
 
     // P1 at (2,2) on the open floor, ally P2 at (1,1); enemies E3 (Dexterity 1: passive Stealth 11) at (4,2) and E4
@@ -283,6 +333,22 @@ public class HideSearchTests
         AssertRefused(r.State, Self(P1, Search), CommandError.NoActionLeft);
         var calm = GameState.Create(Open, [Party(P1, P(2, 2)), Enemy(E3, P(4, 2))], 7, hero: P1);
         AssertRefused(calm, Self(P1, Search), CommandError.NotInCombat);
+    }
+
+    [Fact]
+    public void Search_meets_a_chain_mail_wearers_lower_passive_Stealth()
+    {
+        // M1-17c Task 4 (Clatter): Hidden E3 (Dexterity 1) in chain mail has passive Stealth 11 - 5 = 6, and P1's Search
+        // rolls against 6 for it; E4, unarmoured, stays at 13.
+        var s = Armoured(Lurking(7), E3);
+        Assert.Equal(6, Effects.Number(R, s, E3, "passiveStealth"));
+        Assert.Equal(13, Effects.Number(R, s, E4, "passiveStealth"));
+
+        var r = Apply(s, Self(P1, Search));
+        Assert.True(r.Ok, r.Error.ToString());
+        var contests = r.Events.OfType<SkillContested>().ToArray();
+        Assert.Equal([E3, E4], contests.Select(c => c.Against!.Value));
+        Assert.Equal((6L, 13L), (contests[0].Target, contests[1].Target));
     }
 
     private static long Seq(GameState s, UnitId holder) =>
