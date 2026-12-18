@@ -1917,26 +1917,39 @@ M1-17 PR bumps the rules version once per PR (17d-1 to 25, 17d-2 to 26,
   `Replan` carry is closed (above). The Forestroke ruling (owner Q4,
   delegated): outside the cap and the charged exclusion. Done-when share:
   the Raise half of box 1's "AC query".
-- **M1-17f-2, the roll-mode cap** (rules 29, no save change): the AR-40
-  cap (Supple, Ghost Step, Forewarned with `forewarnedOpen` derived,
-  Hailguard and its policy readers); the charged exclusion
-  (`Armour.ChargedBonus`) and the window skip after gear-sourced
-  disadvantage (owner answer OQ2 (b): the window shuts only when the
-  final mode is Disadvantage and a gear effect applied); Hailguard's "ask
-  me" decided as `always` with no prompt until M2 (OQ3). Done-when share:
-  box 1's "Roll-mode cap". Carried from M1-17e: the skip after
-  gear-sourced disadvantage applies across every tier of the window
-  (tier 1, the allies' tier 2 and tier 3a). Carried from M1-17f-1: see
-  the README's "M1-17f-1 notes for owners" carries (the four Forestroke
+- **M1-17f-2, the roll-mode cap**
+  ([plan](../superpowers/plans/2026-12-18-m1-17f-2-cap.md);
+  **built**; rules 29, no save change): at most one gear effect changes
+  an attack's roll mode, the first by priority and only when it changes
+  it: Supple (an opportunity attack against a leather wearer), Ghost Step
+  (a Receive against Tumbler's Leathers), Forewarned (any attack roll
+  before the wearer's first turn, `Turns.FirstTurnPending`, derived) and
+  Hailguard (a ranged weapon attack by a non-minion, spending a shield
+  charge, with its automatic `policy{kind,filter}` and policy readers);
+  none applies while the target's AC holds Raise's +2 (the charged
+  exclusion, `Armour.ChargedBonus`), and when gear leaves the roll at
+  Disadvantage no reaction of any tier is offered (owner answer OQ2 (b));
+  Hailguard's "ask me" is decided as `always` with no prompt until M2
+  (OQ3). Done-when share: box 1's "Roll-mode cap", the M1 half. Carried
+  from M1-17e (**built**): the skip after gear-sourced disadvantage
+  applies across every tier of the window (tier 1, the allies' tier 2
+  and tier 3a). Carried from M1-17f-1 (**built**): the four Forestroke
   pins, the second-unit gear cap, the Supple and Forewarned inert-pin
   controls, the preview gear lines, the `PropertyRules` ids for Ghost
   Step, Forewarned and Hailguard, B3's policy readers, and OQ3's
-  `always`).
+  `always`. See the README's "M1-17f-2 notes for owners".
 - **M1-17g, gear prevention, crit cap, close-out:** the gear step in the
   condition pipeline (AR-51) with Ringed and its `fight` pool; Adamant
   and the crit cap; `fightUses` reconciled with the per-item pools; a
   replay row; the README "AR 17.2 on the M1 data" table. Done-when share:
   box 1's "Crit cap", "Gear prevention" and replay rows; box 2 ticks.
+  Carried from M1-17f-2: Ringed and `ArmourVerbFired`; `fightUses`
+  reconciled with Forewarned's window; the armour-verb hooks (17f-2
+  lead's call 22); the "AR 17.2 on the M1 data" table carries the
+  Roll-mode cap row's M1 mapping (box 1); Unbowed's and Adamant's
+  `policy` reuse the 17f-2 descriptor, and `CheckPropertySetting` will
+  accept a party unit's `AskMe` on them, so how to decide it needs its
+  own ruling (OQ3 covered Hailguard only).
 
 **Delivers** (each item names its PR; owner answer 34):
 - `AC()` and `VisibleAC()`; unarmoured and natural armour; training and
@@ -1946,10 +1959,11 @@ M1-17 PR bumps the rules version once per PR (17d-1 to 25, 17d-2 to 26,
 - Clatter, Weighty, Stiff → **M1-17c** (**built**).
 - Verbs Supple, Sure-Footed, Ringed → records **M1-17a** (**built**);
   switched off when untrained, Strained or a minion **M1-17c** (**built**);
-  Sure-Footed live **M1-17f-1** (**built**); Supple live **M1-17f-2**;
+  Sure-Footed live **M1-17f-1** (**built**); Supple live **M1-17f-2**
+  (**built**);
   Ringed live **M1-17g**.
 - Shield bash → **M1-17d-2** (**built**). Raise → **M1-17f-1** (**built**). Interpose → **M1-17e** (**built (M1-17e)**).
-- Roll-mode cap → **M1-17f-2**; crit cap → **M1-17g**.
+- Roll-mode cap → **M1-17f-2** (**built**); crit cap → **M1-17g**.
 - Carried from M1-15a: the armour and shield records (`armour{}`,
   `shield{}`) → **M1-17a** (**built**; tests use the content records).
   `CanWear` and `Untrained` for armour → **M1-17b** (**built (M1-17b)**).
@@ -1993,7 +2007,9 @@ M1-17 PR bumps the rules version once per PR (17d-1 to 25, 17d-2 to 26,
     walked Parry then one ordinal pass over the holder's abilities, with
     pool-free and pool-paid wards interleaved;
   - the skip for gear-sourced disadvantage in the window (AR 10.4) →
-    **M1-17f-2** (owner answer OQ2 (b));
+    **M1-17f-2** (owner answer OQ2 (b)) (**built (M1-17f-2)**: one early
+    return in `Reactions.Window` on `WindowAttack.GearShut`, before Parry;
+    `WindowSkipTests`);
   - the shield bash as the OA pick before the unarmed strike (W 8; owner
     answer 9) → **M1-17d-2** (owner answer Q6 (b), 2026-12-18: after the
     haft, before the improvised blow; **built**).
@@ -2005,7 +2021,7 @@ M1-17 PR bumps the rules version once per PR (17d-1 to 25, 17d-2 to 26,
     (**closed as moot in M1-17f-1**: owner answer Q4, delegated, puts
     Forestroke outside the AR-40 cap and outside the charged exclusion,
     so `ForestrokeOf` and its spend do not change; the four Forestroke
-    pins are **M1-17f-2**'s);
+    pins are **M1-17f-2**'s (**built**: `ForestrokeTests`));
   - properties on shields and armour, lifting M1-16e-1's refusal of
     `base` and `properties` on a non-weapon item → **M1-17d-1**
     (**built**);
@@ -2019,7 +2035,7 @@ M1-17 PR bumps the rules version once per PR (17d-1 to 25, 17d-2 to 26,
     `QuickdrawTypeConflict` → records **M1-17d-1** (**built**; the
     Spiked Boss set conflict live **M1-17d-1**, its piercing bash
     **M1-17d-2** (**built**); Raise live **M1-17f-1** (**built**);
-    Hailguard live **M1-17f-2**);
+    Hailguard live **M1-17f-2** (**built**: `HailguardTests`));
   - armour budgets for signatures (Hound-Collar Mail) → **M1-17d-1**
     (**built**);
   - AR 8.1 rule 8, the copy rule over `averb.*` (M1-17a lead's call 13)
@@ -2058,7 +2074,10 @@ M1-17 PR bumps the rules version once per PR (17d-1 to 25, 17d-2 to 26,
     outcome-change test → **M1-17f** (Sure-Footed **built (M1-17f-1)**:
     read by id through `Armour.VerbOn` (`ArmourVerbIds.SureFooted`) in
     `Resolution.SkillSetup` and `WeaponAttack.ToppleSave`,
-    `SureFootedTests`; Supple and its pin → **M1-17f-2**);
+    `SureFootedTests`; Supple and its pin → **M1-17f-2** (**built**:
+    `Armour.GearRollMode` reads it through `Armour.VerbOn`
+    (`ArmourVerbIds.Supple`);
+    `ArmourVerbTests.Supple_gives_an_opportunity_attack_disadvantage`));
   - Ringed reads `Armour.VerbOf`;
     `ArmourVerbTests.Ringed_is_inert_until_M1_17g` flips into an
     outcome-change test → **M1-17g**.
@@ -2094,7 +2113,12 @@ M1-17 PR bumps the rules version once per PR (17d-1 to 25, 17d-2 to 26,
     `Armour.LowStanceOn`), pinned by
     `ArchitectureTests.Only_SignatureOn_reads_an_averb_signature`; the
     Raise, Shadowed and Low Stance pins flipped. Forewarned's `window`,
-    Hailguard's policy and filter, and Ghost Step → **M1-17f-2**);
+    Hailguard's policy and filter, and Ghost Step → **M1-17f-2**
+    (**built (M1-17f-2)**: Forewarned reads its `fightStart` window with
+    `Turns.FirstTurnPending`; Hailguard's `policy{kind,filter}` on the
+    property record, read by `Reactions.Mode`, `CheckPropertySetting` and
+    `Reactions.Filtered`; Ghost Step through `Armour.GhostStepOn`; the
+    Forewarned and Hailguard pins flipped));
   - Unbowed, Adamant and their policy; Double Ring's pool reconciled with
     Ringed's; flip the 17g pins of `ArmourPropertyInertTests` →
     **M1-17g**.
@@ -2105,11 +2129,11 @@ that ships it, and the PR that makes it live; until then it is inert.
 | Record | Ships | Live |
 |---|---|---|
 | Sure-Footed | 17a | 17f-1 (**built**) |
-| Supple | 17a | 17f-2 |
+| Supple | 17a | 17f-2 (**built**) |
 | Ringed | 17a | 17g |
 | Fitted, Muffled | 17d-1 | 17d-1: 17c builds Strained and Clatter with no exemption; 17d-1 adds the Fitted and Muffled exemptions and their rule 14 outcome-change tests, one PR after their rule. |
 | Raise, Low Stance | 17d-1 | 17f-1 (**built**) |
-| Forewarned, Ghost Step, Hailguard | 17d-1 | 17f-2 |
+| Forewarned, Ghost Step, Hailguard | 17d-1 | 17f-2 (**built**) |
 | Shadowed | 17d-1 | 17f-1 (**built**; rides the gear `grants.ability` widening; its pool is a 16e-3 per-item pool until 17g reconciles `fightUses`) |
 | Unbowed, Adamant, Double Ring | 17d-1 | 17g |
 | Quickdraw on a shield; the Spiked Boss set conflict | 17d-1 | 17d-1 |
@@ -2159,6 +2183,36 @@ that ships it, and the PR that makes it live; until then it is inert.
     band) and `InterposePreviewTests`;
   - "Pry Deep against Parry" and "within step 3, the target's own charges
     before allies'" → M2, a named deferral for 17g's AR 17.2 table.
+
+  M1-17f-2's rows built: AR 17.2 "Roll-mode cap" (AR:2120-2124), the M1
+  half:
+  - each priority tier against the others →
+    `RollModeCapTests.An_OA_on_a_pending_Tumbler_wearer_is_attributed_to_Supple`,
+    `HailguardTests.Forewarned_outranks_Hailguard` and
+    `Ghost_Step_outranks_Hailguard_on_a_Receive`;
+  - suppressed effects not spent → the Hailguard rows
+    (`HailguardTests.A_cancelling_Normal_keeps_the_charge`,
+    `Forewarned_outranks_Hailguard`,
+    `Ghost_Step_outranks_Hailguard_on_a_Receive`,
+    `The_charged_exclusion_keeps_Hailguards_charge`, and
+    `ArmourPropertyInertTests.Hailguard_gives_a_ranged_shot_disadvantage`'s
+    base-Disadvantage and minion controls);
+  - the charged exclusion →
+    `RollModeCapTests.The_charged_exclusion_suppresses_gear`,
+    `Pry_lets_Supple_apply_under_Raise` and
+    `HailguardTests.The_charged_exclusion_keeps_Hailguards_charge`;
+  - no reaction AC bonus after gear disadvantage → `WindowSkipTests`, the
+    shut rows in `ParryTests`, `InterposeTests` and `ReactionTests`, and
+    `GearShut` in the three box-3 harnesses
+    (`WeaponPreviewTests.Preview_equals_resolution`,
+    `Opportunity_preview_equals_resolution`,
+    `Receive_preview_equals_resolution`);
+  - Hailguard fixed at step 2 →
+    `ArmourPropertyInertTests.Hailguard_gives_a_ranged_shot_disadvantage`
+    (`Plan` is spend-free; the charge is spent in `RecordAttackFacts`);
+  - named deferrals: the once-per-round tier (Weave), Overlap and
+    slot-order ties → M2; Fortified → the step that lands it; the crit
+    cap and gear prevention → M1-17g.
 - [ ] AR 17.1 content rules pass on M1 data. The table is built in
   M1-17a ([README](README.md#ar-171-on-the-m1-data)); rules 11 and 14
   (property half) are owned inside M1-17, so the box ticks in M1-17g.
@@ -2779,6 +2833,12 @@ Old Ragged in a hand-built room.
   property, since they are not in `Unit.Abilities` (M1-17f-1 lead's calls
   13 and 21); the override of Hailguard's `nonMinion` filter (owner
   answer OQ3 of M1-17f-1; the filter is fixed until then).
+- Carried from M1-17f-2: the gear line's display and "Parry not
+  offered: Supple already applies" (AR 8.1 rule 6), composed from
+  `WeaponAttackPreview.GearShut`, the gear line's id and `ParryOffered`
+  (17f-2 lead's call 23); the `GearShut` UI; Hailguard's policy UI (with
+  the `nonMinion` override above); a Receive gear line (`averb.supple` on
+  a Receive) shown as Ghost Step (lead's call 6).
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
   D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:

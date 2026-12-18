@@ -632,6 +632,12 @@ each use costs a Technique. **(change VG-19, Vanguard design 8.1)**
   prompt (Shieldwall, Gatekeeper) **(M1-17e owner answer OQ2 (a);
   lead's call 15)**. See the M1-17e notes for owners in
   `docs/roadmap/README.md`.
+  **As built in M1-17f-2:** Hailguard (armour design 14.5) has an
+  automatic gear policy, not a reaction; a party unit's "ask me" on it is
+  decided as `always`, with no prompt, until M2 **(M1-17f-2 owner answer
+  OQ3 (a))**. This is a new departure from this section, not the 17e
+  precedent above (which decided `ifItChangesOutcome`). See the M1-17f-2
+  notes for owners in `docs/roadmap/README.md`.
 - At most one reaction save bonus applies to any save (the trigger kind
   `ownSave`, 14.3) **(change ARC-19, Arcanist design 7.5)**.
 

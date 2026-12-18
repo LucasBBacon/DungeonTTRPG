@@ -3242,6 +3242,198 @@ listed there as "Carried from M1-17f-1"; the last two have no planned step yet a
 - To the first record that applies Prone on a save: Sure-Footed's save advantage at the ability-save sites
   (`Resolution.Prepare`'s save and `ChargeSave`; call 20).
 
+### M1-17f-2 notes for owners
+
+M1-17f-2 ([plan](../superpowers/plans/2026-12-18-m1-17f-2-cap.md)) is the eighth of nine PRs for M1-17 (owner answer OQ1
+of M1-17f-1 splits 17f in two). It makes AR 8.1 rule 6, the roll-mode cap (AR-40), live with its four M1 gear sources.
+**Supple** (`averb.supple`, all leather) gives an opportunity attack against the wearer disadvantage; **Ghost Step**
+(`prop.ghost_step`, Tumbler's Leathers) widens it to Receive attacks; **Forewarned** (`prop.forewarned`, Ironwood Vest,
+Tumbler's Leathers, Hound-Collar Mail) gives every attack roll against the wearer disadvantage until the wearer's first
+turn; **Hailguard** (`prop.hailguard`, Hailstruck Shield; 1 / 1 / 2 per rest) gives a ranged weapon attack by a
+non-minion against the holder disadvantage and spends a charge only when it applies. At most one gear effect applies to
+an attack, the first by priority (Supple, Ghost Step, Forewarned, then Hailguard), and only when it changes the mode.
+None applies while the target's AC holds Raise's +2 (the charged exclusion), and when gear leaves the roll at
+Disadvantage the reaction window offers nothing (the window skip). Hailguard carries an automatic `policy{kind,filter}`,
+and its policy readers make `SetReactionPolicy` accept it. The preview gains the gear line; Forestroke stays outside the
+cap, with four pins. One rules bump (28 → 29) and no save change. Gear prevention and the crit cap are M1-17g.
+
+Owner answers (delegated; recorded in the M1-17f-1 notes and repeated here):
+- Q4: Forestroke is outside the AR-40 cap and outside the charged exclusion. `ForestrokeOf` and its spend do not change;
+  the four Forestroke pins are written (`ForestrokeTests`).
+- OQ2 (b): the window shuts only when the final mode is Disadvantage **and** a gear effect applied. On Advantage → Normal
+  it stays open.
+- OQ3 (a): Hailguard's "ask me" is decided as `always`, with no prompt, until M2. This is a **new departure from AB 7.3**,
+  not the 17e OQ2 precedent (which decided `ifItChangesOutcome`). The `nonMinion` filter is fixed in M1; its override is
+  carried to M1-25.
+
+FYIs for the owner (lead's calls the delegation covers; each is player-visible):
+- Call 3: on a cancelling Normal (advantage and disadvantage both present, D-15), Hailguard keeps its charge. This reads
+  AR 14.5's "whose net mode would not already be disadvantage" under AR 8.1 rule 6 ("changes the roll mode") and D-15:
+  on a roll already cancelled to normal, Hailguard changes nothing, so it does not qualify and is not spent. Reopen only if
+  the owner prefers AR 14.5's literal text.
+- Call 8: a friendly-only out-of-combat attack (no fight opens, `AbilityUse.Opens`) also rolls at disadvantage against a
+  Forewarned wearer, though AR 16.3 sets the flag only at fight start.
+- Call 7: the charged exclusion reads the AC term (AR 8.1) over W 7.5 step 2's "has Raise", so under Pry a raised
+  target's Supple, Ghost Step or Forewarned applies.
+- Call 10: Forewarned works for an untrained, Strained or minion wearer.
+- Call 15: Hailguard has no faction gate, so a friendly ranged attack against its holder (by a non-minion) gets
+  disadvantage and spends a charge; the remedy is `never`.
+- Call 3 with OQ2 (b): a Strained or ranged-in-melee attacker (base Disadvantage) leaves the window open, while an
+  unpenalised one shuts it.
+- An `always` Hailguard that shuts the window can cost an adjacent ally's Interpose; the remedy is `never`.
+- Call 18: in M1 practice the charged exclusion only suppresses Supple and Ghost Step.
+
+Lead's calls (one line each; the plan has the detail):
+1. Gear reads target-side gear only. Attacker penalties (Strained, ranged in melee, Short Grip) and attacker advantages
+   (Lunge, Forestroke) stay ordinary fold sources (W 7.5 step 2).
+2. Forestroke is outside the cap and the exclusion (owner answer Q4): `ForestrokeOf` and its spend do not change.
+3. A gear effect qualifies only when it changes the mode: `Contests.AttackRollMode(..., extraDisadvantage: true, ...)`
+   differs from the fold without it, which is "no disadvantage source is already in the fold" (D-15). It applies to every
+   candidate, so a base Disadvantage has no gear and its window stays open. It amends AR 14.5's literal text (the FYI
+   above; AR 14.5's "As built" note).
+4. The cap is decided once per plan: `WeaponAttack.GearOf` is shared by `Plan` and `ChoiceValue`, and
+   `Contests.AttackRollMode` is the one owner of the attack's fold pairs. Its result joins `OptionOf`'s
+   `extraDisadvantage`, so Exploit and the ability choice read the post-gear mode.
+5. Priority: Supple, then Ghost Step, then Forewarned (body armour), then Hailguard (shield). Slot-order ties never decide
+   anything in M1 (one slot per tier), so they are an M2 deferral. `ArmourTuning.GearRollModeEffectsPerAttack` stays
+   unread (the cap is fixed at one).
+6. Ghost Step is Supple widened to Receive and is attributed `averb.supple`; role Receive plus `averb.supple` identifies
+   it. `prop.ghost_step` is read once, through `Armour.GhostStepOn` (the `LowStanceOn` shape).
+7. The charged exclusion reads the AC term: `Armour.ChargedBonus(target, ac) > 0`. Under Pry it is 0, so gear applies.
+   Fortified's term is the 17f-1 call 11 deferral.
+8. `Turns.FirstTurnPending` is true when `Combat` is null, so an opener's preview (`CombatStartView`) and its resolution
+   (after `BeginCombat`) agree. Owner FYI above.
+9. An opener's own action ends its Forewarned, and a lost first turn ends it too: `FirstTurnPending` is false while the
+   unit carries the opener mark (owner answer 2 makes the opener the striker's own turn), and the index test closes it
+   once the unit has held its turn (reversed during the plan critique; see "Rulings made while building").
+10. Forewarned is a property, so it survives an untrained, Strained or minion wearer; Supple and Ghost Step go off with
+    the verb (`VerbOn`, `VerbStatus`).
+11. `AttackPlan.WindowShut` is computed (`Gear is not null && Setup.Mode == Disadvantage`). `WindowAttack.GearShut`
+    triggers one early return in `Reactions.Window`, before Parry, guarded by `IsAcWindow`, so an own save still walks.
+12. Supple never applies to a Cleave second; a Skewer second unit gets no gear (it shares the primary's roll). The cap
+    covers weapon attacks only: the non-weapon window passes `false` (carried to M2-05).
+13. The decline resume passes `replanned.WindowShut`, with no throw (a shut window never asks, so a suspended frame
+    resumes with `false`). `Replan`'s same-mode, different-gear blind spot is documented as unreachable in M1: every gear
+    input is frozen while a decision is pending.
+14. Hailguard's policy is a new `policy{kind,filter}` on `PropertyDefinition` (`VerbPolicy`, appended last; canonical
+    field 28), not `reaction{}`, so it stays out of the reaction caps. `ReadPolicy` refuses six shapes (both `reaction`
+    and `policy`; a non-gear table; no pool; `askMe`; `ifItChangesOutcome`; a missing or unknown filter), in that order.
+15. Hailguard has no reaction economy, no incapacitation gate, no faction gate and no training gate. It is read from the
+    active set's off hand only (never `HeldPayer`), and never for a `MonsterArmours` seam unit.
+16. Hailguard spends in `Resolution.RecordAttackFacts`, after Forestroke's block and before the turn guard, from the
+    plan's `GearMode.Instance`, so an opener and a reaction spend too, on a hit and on a miss; Forestroke's event comes
+    first. `HailguardOf` keeps a `role != Cleave` guard, as `ForestrokeOf` does.
+17. "Raise suppresses Hailguard, not spent" is unreachable on M1 content (no shield holds both), so it is pinned on the
+    test shield `item.shield.test_raise_hailguard`.
+18. Forewarned under Raise is unreachable in M1 (a raised unit has had its first turn), so its rows are hand-set.
+19. No new events, decisions or errors: `AttackDeclared.RollMode` records the mode and `ItemChargeSpent` the spend.
+20. The preview gear line: `VerbPreview(g.Id, …)` with chance 1, no parts, `Reactor` null, and the plan's setup at the
+    pre-gear mode; after Aim's, Lunge's and Pry's lines and before the window lines. `Preview.Fold` reads
+    `plan.WindowShut`, and `WeaponAttackPreview.GearShut` (appended last) is `plan.WindowShut`.
+21. Pry's `PriedInterpose` line stays policy-free under a gear-shut window (17e call 17).
+22. Hooks stay table-only, so the hook half of the `Unread` scan stays green; the armour-verb hooks wait for M1-17g.
+23. No display string: "Parry not offered: Supple already applies" (AR:845) is M1-25's, composed from `GearShut`, the
+    gear line's id and `ParryOffered`. `Display` does not move.
+24. New test files by subject: `GearCapQueryTests`, `RollModeCapTests`, `ForewarnedTests`, `HailguardTests`,
+    `WindowSkipTests`.
+25. The preview gear band is Melee seeds 700-707, set from a fixed table with the incidental draws forced off (no seed
+    search); its two draws trail `interposeAt`, so no existing seed moves.
+26. Next step after merge: M1-17g (gear prevention, the crit cap, close-out).
+
+Corrections:
+- To the research (each in the plan): the synthesis's `baseMode != Disadvantage` test is wrong under D-15 and is
+  replaced by call 3; `FirstTurnPending` takes a `GameState` and is true with no fight (call 8); `WindowShut` is OQ2 (b),
+  not `Gear is not null`; `ChoiceValue` must see `Plan`'s gear (call 4); 17d-1 built no Hailguard policy (only the verb
+  `VerbPolicy` existed), so the property descriptor, loader and canonical field are 17f-2's; B3 was half built
+  (`CheckPropertySetting` already refused `IfItChangesOutcome`); Hound-Collar Mail carries Forewarned too; the band's
+  "Ironwood + Toll-Taker's, raised" row is an illegal state, dropped and rebuilt as reachable Opportunity rows; the
+  `Replan` positive control is hand-set (call 18); Forestroke pin 4 is rebuilt reachable (an OA against a mover that
+  raised on its own turn and wears leather).
+- To earlier notes: the M1-17f-1 carries to M1-17f-2 are built (the cap, the charged exclusion, the window skip across
+  every tier, B3, OQ3's `always`, the four Forestroke pins, the second-unit gear cap, the inert-pin controls, the preview
+  gear lines, the `PropertyRules` ids); AR 14.5's "net mode would not already be disadvantage" is read by call 3.
+
+Rulings made while building (each in the SDD ledger):
+- Lead's call 9 was reversed during the plan critique. An opener is the striker's own turn (owner answer 2), so
+  `FirstTurnPending` is false while the opener mark is set: an opener is no longer Forewarned (the draft let the opener
+  keep it). Pinned by `GearCapQueryTests.FirstTurnPending_rows` ("the opener") and
+  `ForewarnedTests.An_opener_is_no_longer_Forewarned`. Cost if wrong: an opener loses Forewarned one turn early.
+- The six Hailguard policy refusals are documented in `content/README.md`'s reaction-refusal paragraph, not in its main
+  "Refused at" list, which matches the order the loader checks them in (Task 3).
+- `HailguardTests`' incapacitated row uses the fixture condition `test.hail.incapacitating`. In M1 only `cond.stunned`
+  implies incapacitation, and its advantage would cancel the gear (Task 4).
+- The save-resume window row (`WindowSkipTests.A_Forewarned_Advantage_to_Normal_attack_resumes_across_a_save`) takes its
+  advantage from a test condition (`RollModeCapTests.Adv`). `Snapshot.Load` refuses an enemy holding a weapon set, so
+  Forestroke across a save is not reachable and not pinned; the live theory pins it (Task 5).
+- The `WindowSkipTests` fallback: Strike and ShieldWard are rebuilt on `ChargeFixtures` inside `WindowSkipTests`
+  (Task 5).
+- The preview harness `AssertToppleLine` now passes `Armour.SaveAdvantageAgainst`, as `ToppleSave` does. This fixes a
+  harness defect the band's hide vest exposed; the value is false for every earlier case (Task 6).
+
+Behaviour changes:
+- In M1 play: an opportunity attack against a trained, unstrained, non-minion leather wearer rolls with disadvantage
+  (Supple), and a Receive against a Tumbler's Leathers wearer too (Ghost Step); every attack roll against a Forewarned
+  wearer before that wearer's first turn rolls with disadvantage, whether the wearer is trained, Strained or a minion (an
+  opener is the striker's own turn, so it ends the striker's own Forewarned); a ranged weapon attack by a non-minion
+  against a Hailstruck Shield holder rolls with disadvantage and spends a charge, on a hit or a miss; a gear effect that
+  cancels an attacker's advantage also cancels its Exploit dice (unless aimed); none of these applies while the target's
+  AC holds Raise's +2 (Pry drops the +2, so gear applies under Pry); when gear leaves the roll at Disadvantage, the
+  target's Parry, its wards and its allies' Interpose are not offered, prompted or spent, and on Advantage → Normal the
+  window stays open; `SetReactionPolicy(unit, "prop.hailguard", mode)` is accepted (it was `NotAReaction`).
+- On fixtures: a gear property (`armourMinor`, `armourMajor`, `shieldMinor`) with a pool may carry
+  `policy {kind, filter}`; six shapes are load errors (call 14).
+- Saves: none. A save written by M1-17f-1 loads.
+
+Test numbers that moved:
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_twenty_nine` (was `..._twenty_eight`): 28 → 29;
+  `ArmourVerbTests.Supple_is_inert_until_M1_17f` → `Supple_gives_an_opportunity_attack_disadvantage`,
+  `ArmourPropertyInertTests.Forewarned_is_inert_until_M1_17f` → `Forewarned_gives_disadvantage_until_the_first_turn` and
+  `Hailguard_is_inert_until_M1_17f` → `Hailguard_gives_a_ranged_shot_disadvantage`, each flipped.
+- Counts: `ArmourPropertyInertTests.Gear_records_have_no_reader_until_their_live_PR` 6 → 3 rows (`prop.forewarned`,
+  `prop.ghost_step`, `prop.hailguard` dropped); `WeaponPreviewTests.Preview_equals_resolution` 1,388 → 1,396 (+8
+  `VerbRows`, the gear band); `Opportunity_preview_equals_resolution` 184 → 232 (+6 `OaRowSpecs` × 8);
+  `Receive_preview_equals_resolution` 56 → 88 (+4 `RxRowSpecs` × 8); `Floorer_preview_is_exact` stays at 18.
+- New tests in existing classes: `ArmourVerbTests` +1 theory (`Supple_rows`, 6 rows); `PropertyRecordTests` +1 theory
+  (`A_gear_policy_is_refused`, 7 rows) and +1 fact; `ReactionTests` +1 theory (`Hailguard_setting_rows`, 7 rows) and +2
+  facts (Task 3), and +1 theory (`A_gear_shut_window_fires_no_ward`, 2 rows) and +1 fact (Task 5); `ParryTests` +2;
+  `InterposeTests` +1; `InterposePreviewTests` +1; `ReactionReplayTests` +1
+  (`A_Forewarned_strike_replays_identically`); `WeaponPreviewTests` +1 (`The_gear_band_rows_have_their_outcomes`);
+  `ForestrokeTests` +4 (the Forestroke pins).
+- New files: `GearCapQueryTests` (21), `RollModeCapTests` (15), `ForewarnedTests` (12), `HailguardTests` (27) and
+  `WindowSkipTests` (14).
+- Re-pinned (count unchanged): `ArchitectureTests.Only_SignatureOn_reads_an_averb_signature` (`guarded` is
+  `["GhostStepId", "LowStanceId"]`, plus a Ghost Step `Single`); `ArmourPropertyInertTests.The_source_scan_finds_the_live_readers`
+  (+3 asserts); `ArmourPropertyRecordTests` (Hailguard's `Policy`); `PropertyRecordTests.Every_field_changes_the_canonical_bytes`
+  (the `Policy` element); the Opportunity and Receive harness Parry asserts (`&& !attack.GearShut`); the
+  `ArmourVerbTests` and `ArmourPropertyInertTests` class docs and the scan comment.
+- Deleted: none.
+- Unchanged and still green: `Every_M1_property_loads` (52); `RaiseReplanTests`; the golden digests and replays (no golden
+  scene holds a leather, Ironwood, Tumbler's, Hound-Collar or Hailstruck target).
+
+Versions and evidence:
+- Rules version 29 (the history line names the cap, its four sources, the automatic gear policy, the charged exclusion
+  and the window skip). Save version 21, unchanged; `GenVersion` 1. `ContentHashes.g.cs` `Manifest` was regenerated in
+  Task 3 (`BeginRecord(29)` and the `properties.json` policy key); `Display`, `GenContent` and `StreamHandles.g.cs` are
+  unchanged.
+- Core.Tests 7,866 → 8,076; Analyzers.Tests 308.
+
+Carries: the M1-17g and M1-25 ones are also in their bullets in [m1-vertical-slice.md](m1-vertical-slice.md) ("Carried
+from M1-17f-2"); the Fortified, M2 and M2-05 ones have no step in that file and are held here:
+- To M1-25: the gear-line display and "Parry not offered: Supple already applies" (call 23); the `GearShut` UI;
+  Hailguard's policy UI and the `nonMinion` override (already carried from M1-17f-1); showing a Receive gear line
+  (`averb.supple` on a Receive) as Ghost Step (call 6).
+- To M1-17g: the crit cap, gear prevention, Ringed and `ArmourVerbFired`; `fightUses` reconciled with Forewarned's
+  window; the armour-verb hooks (call 22); the README "AR 17.2 on the M1 data" table, with the Roll-mode cap row's M1
+  mapping (M1-17's box 1). Also: Unbowed's and Adamant's `policy` reuse the 17f-2 descriptor, and `CheckPropertySetting`
+  will accept a party unit's `AskMe` on them; how to decide it needs its own ruling (OQ3 covered Hailguard only).
+- To the step that lands Fortified: Fortified's term in `Armour.ChargedBonus` (the charged exclusion), beside 17f-1's
+  `max(Fortified, Raise)` (17f-1 call 11).
+- To M2: Weave, Overlap and the once-per-round tier; slot-order ties (trinkets); cover under the charged exclusion;
+  `FirstTurnPending` if mid-fight joins arrive; a real "ask me" prompt for Hailguard; `ifItChangesOutcome` for post-roll
+  gear (Adamant); `GearRollModeEffectsPerAttack` read, or any value but 1 refused (call 5).
+- To M2-05: the cap and the window skip on non-weapon attack rolls (call 12); Forewarned's "attack rolls" text covers
+  spell attacks.
+
 ### AR 17.1 on the M1 data
 
 M1-17a lead's call 18 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the armour design, as M1-16a plan
@@ -3264,7 +3456,7 @@ failing fixture still loads, so the check is what catches it. `AR171CheckTests` 
 | 11 | One table, one property: a property id in two tables, or two gear records declaring the same effect kinds and trigger | check + refusal | `content.AR171.OneTable`: a later always-on property with the same non-empty effect kinds, the same signature verb or none, the same `typeChange` or `resist` payload, and an intersecting eligible item category (AR 5.5) as an earlier one; the id-in-two-tables half is a refusal by construction (one `table` per record, unique ids; a repeated `prop.*` id is refused, `ContentLoaderTests.A_property_id_given_twice_is_refused`) |
 | 12 | An `averb.*` has no validation price | check | `content.AR171.VerbPrice`: an armour verb with no `validation.verbDefencePermille` key in `items/armour.json` (the loader refuses a price naming no armour verb) |
 | 13 | A `prop.*` or `averb.*` display name matches a condition, affix, awareness state, behaviour profile, universal action, verb or property | check + deferral | `content.AR171.VerbName`: an armour verb's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's or a property's; `content.AR171.PropName`: a property's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's, an armour verb's or an earlier property's (it reads every `prop.*` record; the armour and shield ones joined in M1-17d-1); affixes M1-22; behaviour profiles M1-23; awareness states M1-35 |
-| 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb or gear property without a known hook is refused (`ArmourVerbHooks`, `PropertyHooks`); weapon-table properties bind by id or descriptor and give no hook; each record's outcome-change test in the PR that makes it live (M1-17d-1, M1-17d-2, M1-17f-1 (Raise, Shadowed, Sure-Footed, Low Stance), M1-17f-2, M1-17g; the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
+| 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb or gear property without a known hook is refused (`ArmourVerbHooks`, `PropertyHooks`); weapon-table properties bind by id or descriptor and give no hook; each record's outcome-change test in the PR that makes it live (M1-17d-1, M1-17d-2, M1-17f-1 (Raise, Shadowed, Sure-Footed, Low Stance), M1-17f-2 (Supple, Ghost Step, Forewarned, Hailguard), M1-17g; the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
 | 15 | The AC envelope fails at any level, or a 6.4 guard fails at the lowest legal party AC | deferral | M1-22 (the envelope and the 6.4 guards need the enemies attack table and monster rows; `acEnvelope` arrives then); class ceilings M1-19 |
 | 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19 (class `armourTrainingCeiling` and `shieldTraining` data); the training offer kinds and the check M2 |
 | 17 | Piece rules: location verb, `wornOn`, three families per location, nothing above Uncommon | deferral | M2 (pieces) |
@@ -3312,4 +3504,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-17f-2 (the roll-mode cap: rules 29, no save change), once M1-17f-1 is merged.
+**Next step to start:** M1-17g (gear prevention, the crit cap, close-out), once M1-17f-2 is merged.
