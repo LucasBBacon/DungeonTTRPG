@@ -232,6 +232,39 @@ public class HideSearchTests
         Assert.False(HoldsHidden(lost.State, P1));
     }
 
+    // M1-17d-1 Task 6 (Muffled, AR 7.3, AR 14.3): the Muffled Hauberk (chain mail, so heavy) seeded into the armour slot.
+    private static GameState Muffled(GameState s, UnitId unit) =>
+        ItemFixtures.Seed(R, s, ("item.armour.muffled_hauberk", new ArmourSlot(unit), 1)).State;
+
+    [Fact]
+    public void The_same_natural_hides_in_a_muffled_hauberk()
+    {
+        // Outcome change: the seed of The_same_natural_hides_unarmoured_and_fails_in_chain_mail; in the Muffled Hauberk
+        // P1 rolls the same natural at no Clatter and hides, where plain chain mail (the 17c half, the control) fails.
+        var (before, won) = Seeded(
+            Shelter,
+            Self(P1, Hide),
+            r => r.Events.OfType<SkillContested>().Single() is { Success: true, Natural: >= 14 and <= 18 });
+        Assert.Equal(9UL, before.RunSeed); // As built (M1-17d-1 Task 6): the search finds seed 9, natural 16, as at 17c
+        var natural = won.Events.OfType<SkillContested>().Single().Natural;
+        Assert.Equal(16, natural);
+
+        var muffled = Muffled(before, P1);
+        Assert.Equal(before.Rng.Combat, muffled.Rng.Combat);
+        var hid = Apply(muffled, Self(P1, Hide));
+        Assert.True(hid.Ok, hid.Error.ToString());
+        var contest = Assert.Single(hid.Events.OfType<SkillContested>());
+        Assert.Equal((natural, (long)natural, true), (contest.Natural, contest.Total, contest.Success));
+        Assert.Single(hid.Events.OfType<ConditionApplied>());
+        Assert.True(HoldsHidden(hid.State, P1));
+
+        var lost = Apply(Armoured(before, P1), Self(P1, Hide));
+        Assert.True(lost.Ok, lost.Error.ToString());
+        var plain = Assert.Single(lost.Events.OfType<SkillContested>());
+        Assert.Equal((natural, natural - 5L, false), (plain.Natural, plain.Total, plain.Success));
+        Assert.DoesNotContain(lost.Events, e => e is ConditionApplied);
+    }
+
     // --- Search ---
 
     // P1 at (2,2) on the open floor, ally P2 at (1,1); enemies E3 (Dexterity 1: passive Stealth 11) at (4,2) and E4
@@ -349,6 +382,22 @@ public class HideSearchTests
         var contests = r.Events.OfType<SkillContested>().ToArray();
         Assert.Equal([E3, E4], contests.Select(c => c.Against!.Value));
         Assert.Equal((6L, 13L), (contests[0].Target, contests[1].Target));
+    }
+
+    [Fact]
+    public void Search_meets_a_muffled_wearers_full_passive_Stealth()
+    {
+        // M1-17d-1 Task 6 (Muffled): Hidden E3 (Dexterity 1) in the Muffled Hauberk keeps passive Stealth 11, and P1's
+        // Search rolls against 11 for it (the twin of Search_meets_a_chain_mail_wearers_lower_passive_Stealth).
+        var s = Muffled(Lurking(7), E3);
+        Assert.Equal(11, Effects.Number(R, s, E3, "passiveStealth"));
+        Assert.Equal(13, Effects.Number(R, s, E4, "passiveStealth"));
+
+        var r = Apply(s, Self(P1, Search));
+        Assert.True(r.Ok, r.Error.ToString());
+        var contests = r.Events.OfType<SkillContested>().ToArray();
+        Assert.Equal([E3, E4], contests.Select(c => c.Against!.Value));
+        Assert.Equal((11L, 13L), (contests[0].Target, contests[1].Target));
     }
 
     private static long Seq(GameState s, UnitId holder) =>
