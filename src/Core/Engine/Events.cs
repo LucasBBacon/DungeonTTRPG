@@ -238,7 +238,7 @@ public sealed record ConditionResisted(string ConditionId, UnitId Holder, Effect
 
 /// <summary>
 /// Why the CO 9.2 pipeline stopped an application (M1-12b plan call 4; the charm design's <c>ConditionResisted{reason}</c>).
-/// <see cref="WardBlocked"/>, <see cref="Immune"/>, <see cref="ArmourVerb"/> and <see cref="TrinketProperty"/> are reserved
+/// <see cref="WardBlocked"/>, <see cref="Immune"/> and <see cref="TrinketProperty"/> are reserved
 /// for later steps and never emitted yet.
 /// </summary>
 public enum ConditionResistReason
@@ -285,10 +285,10 @@ public enum ConditionResistReason
     /// <summary>Reserved: an immunity.</summary>
     Immune,
 
-    /// <summary>Reserved: an armour verb (M1-17).</summary>
+    /// <summary>An armour verb or a body-armour property stopped it at the gear step (AR 14.1; M1-17g-1).</summary>
     ArmourVerb,
 
-    /// <summary>Reserved: a trinket property (M1-17).</summary>
+    /// <summary>Reserved: a trinket property (M2).</summary>
     TrinketProperty,
 
     /// <summary>
@@ -386,3 +386,11 @@ public sealed record ItemChargeSpent(UnitId Unit, int Item, string Pool) : GameE
 /// folded there: <see cref="Combat.CombatState.Lunging"/> becomes the target with 0 squares used. It raises no rule event.
 /// </summary>
 public sealed record LungingGranted(UnitId Unit, UnitId Target, int Item) : GameEvent;
+
+/// <summary>
+/// Gear stopped an application of <paramref name="ConditionId"/> to <paramref name="Unit"/> at the CO 9.2 gear step (AR 14.1,
+/// AR-51; M1-17g-1 lead's call 10). <paramref name="Source"/> is the spent pool key: <c>averb.ringed</c>,
+/// <c>prop.double_ring</c> or <c>prop.unbowed</c>. Raised after the <see cref="ItemChargeSpent"/> that pays for it and before
+/// the pipeline's <c>ConditionResisted{ArmourVerb}</c>. It raises no rule event.
+/// </summary>
+public sealed record ArmourVerbFired(UnitId Unit, string Source, string ConditionId) : GameEvent;
