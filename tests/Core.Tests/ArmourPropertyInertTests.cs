@@ -19,7 +19,8 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// positive control showing the channel it will feed does bite. Forewarned and Ghost Step went live in M1-17f-2 Task 2,
 /// inside the roll-mode cap (Forewarned_gives_disadvantage_until_the_first_turn; ForewarnedTests, RollModeCapTests);
 /// Hailguard went live in M1-17f-2 Task 4, in the cap's charges tier (Hailguard_gives_a_ranged_shot_disadvantage;
-/// HailguardTests). Every M1-17f record is live; the three left, Unbowed, Adamant and Double Ring, are M1-17g's. Raise and Shadowed went live in M1-17f-1 (RaiseTests,
+/// HailguardTests). Every M1-17f record is live; Double Ring went live in M1-17g-1 Task 3, as Ringed's signature at the gear step
+/// (RingedTests); the two left, Unbowed and Adamant, are M1-17g's. Raise and Shadowed went live in M1-17f-1 (RaiseTests,
 /// ShadowedTests); their grants are read through their records (The_gear_grants_are_read_through_their_records). Low
 /// Stance went live in M1-17f-1 too, read through <c>Armour.SignatureOn</c> (Low_Stance_stops_the_Shove_push). Where no M1 path reaches a record cheaply, a
 /// source scan stands in for the outcome pin. The live ones (Fitted, Muffled, element-proof, Quickdraw on a shield; Spiked
@@ -252,18 +253,17 @@ public class ArmourPropertyInertTests
     {
         { "prop.unbowed", "M1-17g" },
         { "prop.adamant", "M1-17g" },
-        { "prop.double_ring", "M1-17g" },
     };
 
     // pin: passes at HEAD behaviourally; positive control named (The_source_scan_finds_the_live_readers); the named live
     // PR flips it into an outcome-change test. The scan stands in for an outcome pin where no M1 path reaches the record
-    // cheaply (Adamant, Double Ring); for the others it backs the outcome pins above. Raise's and Shadowed's
+    // cheaply (Adamant); for the others it backs the outcome pins above. Raise's and Shadowed's
     // rows went in M1-17f-1: each grant is data, read through its record (The_gear_grants_are_read_through_their_records).
     // Low Stance's row went in M1-17f-1 too: it is read by id through Armour.SignatureOn (Low_Stance_stops_the_Shove_push).
     // Forewarned's and Ghost Step's rows went in M1-17f-2 Task 2: each is read by id through PropertyRules
     // (The_source_scan_finds_the_live_readers). Hailguard's row went in M1-17f-2 Task 4: it is read by id through
-    // PropertyRules (Armour.HailguardOf). Every M1-17f row is gone; the three left (Unbowed, Adamant and Double Ring) are
-    // M1-17g's.
+    // PropertyRules (Armour.HailguardOf). Every M1-17f row is gone. Double Ring's row went in M1-17g-1 Task 3: it is
+    // read by id through PropertyRules (Armour.GearPreventionOf). The two left (Unbowed and Adamant) are M1-17g's.
     // A text scan, as ArchitectureTests' armour-verb scan: a reader that builds the id from parts escapes it.
     [Theory]
     [MemberData(nameof(Unread))]
@@ -298,6 +298,9 @@ public class ArmourPropertyInertTests
         // M1-17f-2 Task 4: Hailguard went live through PropertyRules' id (Armour.HailguardOf and the spend in
         // Resolution.RecordAttackFacts).
         Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.hailguard"));
+
+        // M1-17g-1 Task 3: Double Ring went live through PropertyRules' id (Armour.GearPreventionOf's Ringed key line).
+        Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.double_ring"));
     }
 
     // M1-17f-1 Tasks 3 and 4: the positive control that replaces Raise's and Shadowed's Unread rows. Neither needs an id in

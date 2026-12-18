@@ -63,6 +63,12 @@ public static class PropertyRules
     public const string GhostStepId = "prop.ghost_step";
 
     /// <summary>
+    /// Double Ring (AR 14.4), read only on <c>Armour.GearPreventionOf</c>'s key line through <c>Armour.SignatureOn</c>
+    /// (M1-17g-1 lead's call 7): Ringed twice per fight (three times at band 3), its own <c>fight</c> pool.
+    /// </summary>
+    public const string DoubleRingId = "prop.double_ring";
+
+    /// <summary>
     /// Forewarned (AR 14.2), read by id with its <c>fightStart</c> window (M1-17f-2): attack rolls against the wearer have
     /// disadvantage until its first own turn, inside the roll-mode cap (<c>Armour.GearRollMode</c>).
     /// </summary>

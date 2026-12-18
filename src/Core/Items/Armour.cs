@@ -353,7 +353,9 @@ public static class Armour
     /// <item>Ringed: the condition is in its record's <see cref="ArmourVerbDefinition.ConditionsUsed"/> (read from data,
     /// lead's call 16; tested first, so no other condition runs the verb gate) and the verb is on (<see cref="VerbOn"/>:
     /// off untrained, Strained or on a minion, lead's call 15); keyed <c>averb.ringed</c> on the worn armour, it fires
-    /// while its one use per fight is left. No policy, no filter and no faction gate (AR 14.1: <c>fight</c> uses always
+    /// while its one use per fight is left. When the armour's Double Ring signature (<c>prop.double_ring</c>, AR 14.4) is
+    /// on, the key is Double Ring's own <c>fight</c> pool instead (2 / 2 / 3 uses by band), which replaces Ringed's one
+    /// use and does not add to it (lead's call 7). No policy, no filter and no faction gate (AR 14.1: <c>fight</c> uses always
     /// fire; lead's call 5), and no combat gate (lead's call 9: a use spent out of combat refills at the next fight
     /// start).</item>
     /// </list>
@@ -378,7 +380,7 @@ public static class Armour
             && ringed.ConditionsUsed.Contains(app.ConditionId, StringComparer.Ordinal)
             && VerbOn(rules, s, app.Target, ArmourVerbIds.Ringed))
         {
-            string key = ArmourVerbIds.Ringed;
+            var key = SignatureOn(rules, s, app.Target, PropertyRules.DoubleRingId) ? PropertyRules.DoubleRingId : ArmourVerbIds.Ringed;
             return PreventionCurrent(rules, s, armour, key) >= 1 ? new GearPrevention(armour.Id, key) : null;
         }
 

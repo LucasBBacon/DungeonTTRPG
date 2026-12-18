@@ -6,7 +6,7 @@
     {"id": "prop.converted_piercing", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["type"], "effectKinds": ["typeChange"], "typeChange": {"mode": "whole", "damageTypes": ["piercing"]}},
     {"id": "prop.converted_slashing", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["type"], "effectKinds": ["typeChange"], "typeChange": {"mode": "whole", "damageTypes": ["slashing"]}},
     {"id": "prop.deflect", "table": "verb", "verb": "verb.parry", "value": 1, "wave": "M1", "test": ["prevent"], "effectKinds": []},
-    {"id": "prop.double_ring", "table": "averb", "verb": "averb.ringed", "value": 1, "wave": "M1", "test": ["prevent"], "effectKinds": [], "hook": "hook.prop.double_ring"},
+    {"id": "prop.double_ring", "table": "averb", "verb": "averb.ringed", "value": 1, "wave": "M1", "test": ["prevent"], "effectKinds": [], "pool": {"refill": "fight"}, "bands": {"b1": {"uses": 2}, "b2": {"uses": 2}, "b3": {"uses": 3}}, "hook": "hook.prop.double_ring"},
     {"id": "prop.driving", "table": "verb", "verb": "verb.push", "value": 1, "wave": "M1", "test": ["economy"], "effectKinds": ["selfMove"]},
     {"id": "prop.driving_graze", "table": "verb", "verb": "verb.graze", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": ["forcedMove"]},
     {"id": "prop.edge_acid", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["type"], "effectKinds": ["typeChange"], "typeChange": {"mode": "largestDie", "damageTypes": ["acid"]}},

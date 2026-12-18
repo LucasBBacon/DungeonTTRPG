@@ -117,7 +117,10 @@ public class ArmourPropertyRecordTests
         Assert.Null(Property("prop.hailguard").Reaction);
         // M1-17f-2 Task 3 (lead's call 14): Hailguard carries an automatic gear policy, not a reaction descriptor.
         Assert.Equal(new VerbPolicy(ReactionMode.Always, VerbTargetFilter.NonMinion), Property("prop.hailguard").Policy);
-        Assert.Null(Property("prop.double_ring").Pool);
+        // Re-pinned in M1-17g-1 Task 3: Double Ring's fight pool (AR 14.4; lead's call 7).
+        Assert.Equal(new PropertyPool(RefillTag.Fight, null), Property("prop.double_ring").Pool);
+        var doubleRing = Property("prop.double_ring").Bands!;
+        Assert.Equal((2, 2, 3), (doubleRing.At(0).Uses, doubleRing.At(1).Uses, doubleRing.At(2).Uses));
 
         // AR-50: Quickdraw is eligible on shields, and only that eligibility is set.
         var quickdraw = Property(PropertyRules.QuickdrawId).Eligible!;

@@ -105,8 +105,8 @@ public class ArchitectureTests
     /// such reader gates on <c>Armour.VerbOn</c>. (1) Each <c>averb</c> property id is quoted in <c>src</c> only by
     /// PropertyRules.cs and the static AR 17.1 checks. (2) Each <see cref="Items.PropertyRules"/> constant whose value is
     /// an <c>averb</c> id (found by reflection; none in Task 6, <c>LowStanceId</c> from Task 7, <c>GhostStepId</c> from
-    /// M1-17f-2) is named outside PropertyRules.cs only in Armour.cs, on a line that calls <c>SignatureOn(</c>. Zero
-    /// readers is allowed for <c>prop.double_ring</c> (17g). (3) The positive control: the same regex shape
+    /// M1-17f-2, <c>DoubleRingId</c> from M1-17g-1) is named outside PropertyRules.cs only in Armour.cs, on a line that
+    /// calls <c>SignatureOn(</c>. (3) The positive control: the same regex shape
     /// over Armour.cs finds <c>PropertyRules.FittedId</c>, so the scan sees reads. A text scan of <c>*.cs</c>, skipping
     /// <c>bin</c> and <c>obj</c>; tests are not scanned.
     /// </summary>
@@ -146,8 +146,9 @@ public class ArchitectureTests
             .ToList();
 
         // M1-17f-1 Task 7: Low Stance's id is guarded, so the loop below runs. Re-pinned in M1-17f-2 Task 2: Ghost Step's
-        // id lands, read only through Armour.GhostStepOn (lead's call 6).
-        Assert.Equal(["GhostStepId", "LowStanceId"], guarded);
+        // id lands, read only through Armour.GhostStepOn (lead's call 6). Re-pinned in M1-17g-1 Task 3: Double Ring's id
+        // lands, read only on Armour.GearPreventionOf's key line (lead's call 7).
+        Assert.Equal(["DoubleRingId", "GhostStepId", "LowStanceId"], guarded);
         var reads = new List<(string Path, string Name, string Line)>();
         foreach (var name in guarded)
         {
@@ -172,6 +173,11 @@ public class ArchitectureTests
         var ghostStep = Assert.Single(reads, r => r.Name == "GhostStepId");
         Assert.Equal("Core/Items/Armour.cs", ghostStep.Path);
         Assert.Contains("GhostStepOn", ghostStep.Line, StringComparison.Ordinal);
+
+        // Double Ring has exactly one read: Armour.GearPreventionOf's Ringed key line (M1-17g-1 lead's call 7).
+        var doubleRing = Assert.Single(reads, r => r.Name == "DoubleRingId");
+        Assert.Equal("Core/Items/Armour.cs", doubleRing.Path);
+        Assert.Contains("ArmourVerbIds.Ringed", doubleRing.Line, StringComparison.Ordinal);
 
         // (3) The positive control: the scan's regex shape sees a read in Armour.cs.
         var armour = files.Single(f => f.Path == "Core/Items/Armour.cs").Text;

@@ -21,6 +21,10 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// <see cref="BleedId"/> and <see cref="BleedSaveId"/>, on a 5×1 floor, in a fight (E, then H) unless a test says out of
 /// combat. A Bleeding by trigger is a <see cref="ConditionEntry.TriggerAction"/> application from E.
 /// </para>
+/// <para>
+/// Task 3: Double Ring (<c>prop.double_ring</c>, Linkmender's Shirt) is Ringed twice per fight (three times at band 3),
+/// keyed on its own <c>fight</c> pool instead of Ringed's (lead's call 7).
+/// </para>
 /// </summary>
 public sealed class RingedTests
 {
@@ -61,7 +65,7 @@ public sealed class RingedTests
                 "\"conditions\": [", "\"conditions\": [" + GashRecord + ", " + NickRecord + ", ", StringComparison.Ordinal))),
         items: ItemFixtures.All);
 
-    // The scene: H (party, Strength 0, rank `heroRank`) wearing `armour`, E (enemy, rank `enemyRank`) holding the two
+    // The scene: H (party, Strength 0, level `level`, rank `heroRank`) wearing `armour`, E (enemy, rank `enemyRank`) holding the two
     // fixture abilities, and the party ally when asked; in a fight (E, H, then the ally) unless `fight` is false.
     private static (GameState State, int Armour) Scene(
         RulesContext rules,
@@ -69,9 +73,10 @@ public sealed class RingedTests
         bool fight = true,
         UnitRank heroRank = UnitRank.Standard,
         UnitRank enemyRank = UnitRank.Standard,
-        bool ally = false)
+        bool ally = false,
+        int level = 1)
     {
-        var hero = Fixtures.Stats with { Abilities = Fixtures.Stats.Abilities.With(Ability.Strength, 0) };
+        var hero = Fixtures.Stats with { Level = level, Abilities = Fixtures.Stats.Abilities.With(Ability.Strength, 0) };
         ImmutableArray<Unit> units =
         [
             new Unit(H, new GridPos(0, 0), Faction.Party, [], hero, Fixtures.FullHp) { Rank = heroRank },
@@ -295,5 +300,91 @@ public sealed class RingedTests
         var (_, next, outcome, _) = Conditions.Run(R, s, Trigger(source: source));
         Assert.Equal((ConditionOutcomeKind.Resisted, ConditionResistReason.ArmourVerb), (outcome.Kind, outcome.Reason));
         Assert.Equal(1, RingedSpent(next, shirt));
+    }
+
+    // --- Double Ring (Task 3; lead's call 7) ---
+
+    private const string DoubleRing = "prop.double_ring";
+
+    private static int DoubleRingSpent(GameState s, int armour) => ItemPools.Spent(Inventory.Find(s, armour)!, DoubleRing);
+
+    // Runs `count` trigger Bleedings on H in turn, each on the state the last left, and returns the outcomes, events and
+    // the final state.
+    private static (List<ConditionOutcome> Outcomes, List<ImmutableArray<GameEvent>> Events, GameState Next) Bleedings(
+        RulesContext rules, GameState s, int count)
+    {
+        var outcomes = new List<ConditionOutcome>();
+        var events = new List<ImmutableArray<GameEvent>>();
+        for (int i = 0; i < count; i++)
+        {
+            var (ev, next, outcome, _) = Conditions.Run(rules, s, Trigger());
+            outcomes.Add(outcome);
+            events.Add(ev);
+            s = next;
+        }
+
+        return (outcomes, events, s);
+    }
+
+    [Fact]
+    public void Double_Ring_stops_two_Bleedings_a_fight()
+    {
+        var (s, shirt) = Scene(R, LinkmendersShirt);
+        Assert.True(Armour.VerbOn(R, s, H, ArmourVerbIds.Ringed));
+
+        var (outcomes, events, next) = Bleedings(R, s, 3);
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.Equal((ConditionOutcomeKind.Resisted, ConditionResistReason.ArmourVerb), (outcomes[i].Kind, outcomes[i].Reason));
+            Assert.Contains(new ItemChargeSpent(H, shirt, DoubleRing), events[i]);
+            Assert.Contains(new ArmourVerbFired(H, DoubleRing, Bleeding), events[i]);
+        }
+
+        Assert.Equal(ConditionOutcomeKind.Applied, outcomes[2].Kind);
+        Assert.DoesNotContain(events[2], e => e is ItemChargeSpent or ArmourVerbFired);
+        Assert.Equal(2, DoubleRingSpent(next, shirt));
+
+        // Lead's call 7: Double Ring replaces Ringed's key; it does not add to it.
+        Assert.DoesNotContain(Inventory.Find(next, shirt)!.Pools, p => p.PoolId == ArmourVerbIds.Ringed);
+    }
+
+    [Fact]
+    public void Double_Ring_stops_three_at_band_3()
+    {
+        var (s, shirt) = Scene(R, LinkmendersShirt, level: 9);
+        Assert.True(Armour.VerbOn(R, s, H, ArmourVerbIds.Ringed));
+
+        var (outcomes, _, next) = Bleedings(R, s, 4);
+        Assert.All(
+            outcomes.Take(3),
+            o => Assert.Equal((ConditionOutcomeKind.Resisted, ConditionResistReason.ArmourVerb), (o.Kind, o.Reason)));
+        Assert.Equal(ConditionOutcomeKind.Applied, outcomes[3].Kind);
+        Assert.Equal(3, DoubleRingSpent(next, shirt));
+    }
+
+    [Fact]
+    public void Double_Ring_is_off_with_Ringed()
+    {
+        // Lead's call 15: Double Ring is Ringed's signature, so it goes off with the verb. Control: the two rows above.
+        var rules = R.WithArmourTraining([new UnitArmourTraining(H, ArmourTraining.None, false)]);
+        var (s, shirt) = Scene(rules, LinkmendersShirt);
+        Assert.False(Armour.VerbOn(rules, s, H, ArmourVerbIds.Ringed));
+
+        var (events, next, outcome, _) = Conditions.Run(rules, s, Trigger());
+        Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+        Assert.DoesNotContain(events, e => e is ItemChargeSpent or ArmourVerbFired);
+        Assert.Empty(Inventory.Find(next, shirt)!.Pools);
+    }
+
+    [Fact]
+    public void Double_Ring_refills_at_fight_start()
+    {
+        var (s, shirt) = Scene(R, LinkmendersShirt);
+        Assert.True(Armour.VerbOn(R, s, H, ArmourVerbIds.Ringed));
+        var (_, _, spent) = Bleedings(R, s, 2);
+        Assert.Equal(2, DoubleRingSpent(spent, shirt));
+
+        var next = Turns.BeginCombat(R, spent with { Combat = null }).Next;
+        Assert.DoesNotContain(Inventory.Find(next, shirt)!.Pools, p => p.PoolId == DoubleRing);
     }
 }
