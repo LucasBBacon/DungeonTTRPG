@@ -374,7 +374,8 @@ public sealed record WeaponSetsSwapped(UnitId Unit) : GameEvent;
 
 /// <summary>
 /// <paramref name="Unit"/> spent one use of item <paramref name="Item"/>'s property pool <paramref name="Pool"/>, keyed by
-/// property id (M1-16e-3 lead's call 6): a charge, Quickdraw or Forestroke. The one writer of
+/// property id, or by an armour verb's id for a <c>oncePer: fight</c> verb (Ringed, M1-17g-1; M1-16e-3 lead's call 6):
+/// a charge, Quickdraw, Forestroke or a gear prevention. The one writer of
 /// <see cref="ItemInstance.Pools"/>: folded by <see cref="InventoryFold"/>, which raises the count by 1. Legality is
 /// <c>ItemPools.CheckSpend</c>'s, at emission. It raises no rule event.
 /// </summary>

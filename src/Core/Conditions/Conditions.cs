@@ -821,7 +821,9 @@ public static partial class Conditions
         }
     }
 
-    private static EffectInstance? Held(GameState s, string conditionId, UnitId holder)
+    // The condition instance `conditionId` that `holder` holds, or null. Internal since M1-17g-1, so the gear step's
+    // reader (Armour.GearPreventionOf) asks "already holds" through the pipeline's own query.
+    internal static EffectInstance? Held(GameState s, string conditionId, UnitId holder)
     {
         foreach (var e in s.Effects)
         {

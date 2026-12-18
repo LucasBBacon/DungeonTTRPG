@@ -148,6 +148,23 @@ public class ItemPoolTests
         Assert.Equal(new[] { new PoolSpend("prop.long_haft", 1) }, Item(fight, 1).Pools.ToArray());
     }
 
+    [Theory]
+    [InlineData(RefillTag.Fight)]
+    [InlineData(RefillTag.Rest)]
+    [InlineData(RefillTag.Camp)]
+    public void An_averb_fight_key_refills_at_fight_start_only(RefillTag tag)
+    {
+        // M1-17g-1 lead's call 7: Ringed's key (oncePer: fight) drops at Fight only; prop.long_haft (no pool) stays.
+        var s = Scene((ChargeFixtures.ForestrokeDagger, MainHand(Low)));
+        var spends = ImmutableArray.Create(new PoolSpend(ArmourVerbIds.Ringed, 1), new PoolSpend("prop.long_haft", 1));
+        s = s with { Items = [Item(s, 1) with { Pools = spends }] };
+
+        var pools = Item(ItemPools.Refilled(R, s, tag), 1).Pools;
+
+        Assert.Contains(new PoolSpend("prop.long_haft", 1), pools);
+        Assert.Equal(tag != RefillTag.Fight, pools.Contains(new PoolSpend(ArmourVerbIds.Ringed, 1)));
+    }
+
     [Fact]
     public void Handing_over_keeps_spent()
     {

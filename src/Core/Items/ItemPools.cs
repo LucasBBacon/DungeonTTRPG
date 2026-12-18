@@ -10,9 +10,9 @@ namespace Dungeon.Core.Items;
 /// <summary>
 /// An item instance's property pools (M1-16e-3 owner answer 28; lead's calls 1-7): the declaration lives on the property
 /// record (<see cref="PropertyDefinition.Pool"/>, with band-scaled maxima in <see cref="PropertyBand.Uses"/>), the spent
-/// counts on the instance (<see cref="ItemInstance.Pools"/>), keyed by property id. Current = maximum − spent, never below
-/// zero. Pools are per item (lead's call 26). Resolution, the preview, the swap and the load check read it. Pure; draws
-/// nothing. <see cref="ItemChargeSpent"/> is the one writer of a spend; <see cref="Refilled"/> is the silent fight refill.
+/// counts on the instance (<see cref="ItemInstance.Pools"/>), keyed by property id, or by an armour verb's id for a
+/// <c>oncePer: fight</c> verb (Ringed, M1-17g-1). Current = maximum − spent, never below zero. Pools are per item (lead's
+/// call 26). Resolution, the preview, the swap and the load check read it. Pure; draws nothing. <see cref="ItemChargeSpent"/> is the one writer of a spend; <see cref="Refilled"/> is the silent fight refill.
 /// </summary>
 internal static class ItemPools
 {
@@ -306,9 +306,10 @@ internal static class ItemPools
     /// <summary>
     /// <paramref name="s"/> with every item's spent count of each pool <paramref name="tag"/> refills dropped (lead's call
     /// 5): the pool entries whose property record declares that refill, and for <see cref="RefillTag.Camp"/> the
-    /// <see cref="RefillTag.Rest"/> ones too, as <see cref="Pools.RefillAll"/> reads a unit's. Entries whose property
-    /// declares no pool, or another refill, are kept. Every instance refills, wherever it is (ground, carried, pack). The
-    /// items keep their id order; <paramref name="s"/> itself when nothing refills. Silent: it raises no event.
+    /// <see cref="RefillTag.Rest"/> ones too, as <see cref="Pools.RefillAll"/> reads a unit's, and at
+    /// <see cref="RefillTag.Fight"/> the entries of a <c>oncePer: fight</c> armour verb (M1-17g-1 lead's call 7). Entries
+    /// whose property declares no pool, or another refill, are kept. Every instance refills, wherever it is (ground,
+    /// carried, pack). The items keep their id order; <paramref name="s"/> itself when nothing refills. Silent: it raises no event.
     /// </summary>
     public static GameState Refilled(RulesContext rules, GameState s, RefillTag tag)
     {
@@ -322,8 +323,9 @@ internal static class ItemPools
             foreach (var spend in item.Pools)
             {
                 var pool = rules.FindProperty(spend.PoolId)?.Pool;
-                bool refills = pool is not null
-                    && (pool.Refill == tag || (tag == RefillTag.Camp && pool.Refill == RefillTag.Rest));
+                bool refills = (pool is not null
+                        && (pool.Refill == tag || (tag == RefillTag.Camp && pool.Refill == RefillTag.Rest)))
+                    || (tag == RefillTag.Fight && rules.FindArmourVerb(spend.PoolId)?.OncePer == ArmourVerbOncePer.Fight);
                 if (!refills)
                 {
                     kept.Add(spend);

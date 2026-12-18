@@ -20,7 +20,8 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// wearer is a minion, untrained in the armour's category or Strained by that item, in that order. Sure-Footed reads the
 /// gate from M1-17f-1 (SkillSetup's Shove disadvantage and ToppleSave's Prone-save advantage), and Low Stance reads it
 /// through Armour.SignatureOn. Supple is live from M1-17f-2 (an opportunity attack's disadvantage, inside the roll-mode
-/// cap: Supple_gives_an_opportunity_attack_disadvantage and Supple_rows); the Ringed pin holds until 17g flips it.
+/// cap: Supple_gives_an_opportunity_attack_disadvantage and Supple_rows). Ringed is live from M1-17g-1 (the gear step:
+/// Ringed_stops_the_first_Bleeding_each_fight, RingedTests).
 /// <para>
 /// Fixtures: <see cref="Rules"/> is the repository content plus the fixture items, two Strength effect records (a
 /// condition +2 and a gear +1, as <see cref="ArmourStrainTests"/>), <c>test.averb.dis</c> (a condition giving
@@ -327,20 +328,34 @@ public class ArmourVerbTests
         Assert.Equal((mode, noGear), (plan.Setup.Mode, plan.Gear is null));
     }
 
-    // --- The inertness pin (lead's call 13) ---
+    // --- Ringed at the gear step (M1-17g-1; the inertness pin of lead's call 13, flipped) ---
 
-    // pin: passes at HEAD behaviourally; positive controls: VerbOf is Ringed and the Gear step ran; 17g flips it.
+    // M1-17g-1 flips the inert pin: the gear step spends Ringed's one use, then a second Bleeding lands.
     [Fact]
-    public void Ringed_is_inert_until_M1_17g()
+    public void Ringed_stops_the_first_Bleeding_each_fight()
     {
+        // Flipped in M1-17g-1: the gear step is live (it was Ringed_is_inert_until_M1_17g).
         var s = State(Rules, 0, Worn(ChainShirt));
         Assert.Same(Verb(Rules, Ringed), Armour.VerbOf(Rules, s, H));
+        int shirt = Inventory.At(s, new ArmourSlot(H))!.Id;
+        var app = new ConditionApplication("cond.bleeding", H, new EffectSource(E), ConditionEntry.TriggerAction);
 
-        // TriggerAction enters at Blocks and skips only the contest, so nothing is drawn and the Gear step runs.
-        var (events, _, outcome, ran) = Conditions.Run(
-            Rules, s, new ConditionApplication("cond.bleeding", H, new EffectSource(E), ConditionEntry.TriggerAction));
-        Assert.Contains(PipelineStep.Gear, ran);
-        Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
-        Assert.DoesNotContain(events, e => e is ConditionResisted);
+        // TriggerAction enters at Blocks and skips only the contest, so nothing is drawn and the Gear step stops it.
+        var (events, next, outcome, ran) = Conditions.Run(Rules, s, app);
+        Assert.Equal<GameEvent>(
+            [
+                new ItemChargeSpent(H, shirt, ArmourVerbIds.Ringed),
+                new ArmourVerbFired(H, ArmourVerbIds.Ringed, "cond.bleeding"),
+                new ConditionResisted("cond.bleeding", H, new EffectSource(E), ConditionResistReason.ArmourVerb),
+            ],
+            events.ToArray());
+        Assert.Equal((ConditionOutcomeKind.Resisted, ConditionResistReason.ArmourVerb), (outcome.Kind, outcome.Reason));
+        Assert.Equal([PipelineStep.Blocks, PipelineStep.Gear], ran.ToArray());
+        Assert.Equal(1, ItemPools.Spent(Inventory.Find(next, shirt)!, ArmourVerbIds.Ringed));
+
+        // The one use is spent: a second Bleeding lands, and spends nothing.
+        var (again, _, second, _) = Conditions.Run(Rules, next, app);
+        Assert.Equal(ConditionOutcomeKind.Applied, second.Kind);
+        Assert.DoesNotContain(again, e => e is ItemChargeSpent);
     }
 }

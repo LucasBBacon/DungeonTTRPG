@@ -57,7 +57,7 @@ public enum PipelineStep
     /// <summary>Step 3: the contest (the ability's own roll, supplied by the caller).</summary>
     Contest,
 
-    /// <summary>The gear step (a seam until M1-17).</summary>
+    /// <summary>The gear step (AR-51; M1-17g-1): <c>Armour.GearPreventionOf</c>.</summary>
     Gear,
 
     /// <summary>Step 4: the ward (a seam until M2).</summary>
@@ -203,16 +203,19 @@ public static partial class Conditions
     /// The pipeline driver (plan call 1). From the entry's step (<see cref="EntryTable"/>), each step not skipped runs in
     /// CO 9.2 order and is recorded in <c>Ran</c>; the re-check only when step 5 or 6 changed the condition. Each step
     /// hands back a <see cref="StepResult"/>: a stop, a replacement application (which marks the condition changed), and
-    /// the events and state of what it did; the driver threads them into the steps after it. The rider gate, gear, ward
-    /// and boss resolve are seams. Step 2 runs plan call 13's guards in order (<see cref="Guards.Check"/>): Steeled,
+    /// the events and state of what it did; the driver threads them into the steps after it. The rider gate, ward and
+    /// boss resolve are seams. Step 2 runs plan call 13's guards in order (<see cref="Guards.Check"/>): Steeled,
     /// exclusivity, the depth gate, the party-facing band, the lockout under Unyielding, Unyielding's one turn-part major
     /// at a time, composure, relation blocks (plan call 17: a held, unsuppressed <c>blocks</c> selector matching the
     /// condition, <see cref="ConditionResistReason.Blocked"/>), then no repeat save out of combat (D-23) and a gone
-    /// <c>sourceTied</c> source. Step 3 resists a failed contest (<see cref="ConditionResistReason.SavePassed"/>). Step 5
+    /// <c>sourceTied</c> source. Step 3 resists a failed contest (<see cref="ConditionResistReason.SavePassed"/>). The gear
+    /// step (AR-51; M1-17g-1) stops an application that gear prevents (<c>Armour.GearPreventionOf</c>), spending the use
+    /// first, so the spend survives the stop (<see cref="ConditionResistReason.ArmourVerb"/>). Step 5
     /// turns a hard application on an Unyielding holder into its <c>boss.downgrade</c>, or resists a <c>"none"</c> one
     /// (plan call 16). Step 6 transforms a condition that meets a held transform source into its <c>into</c>, or its
     /// fallback when a dry run of guards 1 to 4 refuses <c>into</c> (plan call 19); step 7 re-checks a changed condition
-    /// (the whole guard list, then step 5 once more, a second change taking the transform's fallback); step 8 cancels
+    /// (the whole guard list, then the gear step unless the entry skips it, then step 5 once more, a second change taking
+    /// the transform's fallback); step 8 cancels
     /// (ending the partner and stopping <see cref="ConditionResistReason.Cancelled"/>), then overrides. Step 9 is
     /// stacking (plan calls 5 and 6), then the insert, marked hard when the application completes a composite lockout
     /// (plan call 14); then a consumed transform source ends, then each <c>onApply</c> runs. A step that stops the
@@ -251,12 +254,13 @@ public static partial class Conditions
             {
                 PipelineStep.Blocks => StepResult.Stopped(Blocks(p)),
                 PipelineStep.Contest => StepResult.Stopped(application.ContestPassed ? null : ConditionResistReason.SavePassed),
+                PipelineStep.Gear => Gear(p),
                 PipelineStep.Resolve => Resolve(p),
                 PipelineStep.Transform => Transform(p),
                 PipelineStep.Recheck => Recheck(p),
                 PipelineStep.CancelOverride => CancelOverride(p),
 
-                // The rider gate (M2), the gear step (M1-17) and the ward (M2) are seams.
+                // The rider gate (M2) and the ward (M2) are seams.
                 _ => StepResult.Continue,
             };
             if (!result.Events.IsDefaultOrEmpty)
@@ -443,6 +447,21 @@ public static partial class Conditions
             ? ConditionResistReason.AlreadyGrappling
             : null;
 
+    // The gear step (AR 14.1, AR-51; M1-17g-1 lead's call 1): the first gear prevention that fires on the application
+    // (Armour.GearPreventionOf, which names no gear id here) stops it with ArmourVerb, after spending its use: the spend's
+    // events and state go to the driver, which re-prepares on the state, so the spend survives the stop. A miss continues
+    // with no state, so the guards are not re-run.
+    private static StepResult Gear(Pass p)
+    {
+        if (Items.Armour.GearPreventionOf(p.Rules, p.S, p.App) is not { } g)
+        {
+            return StepResult.Continue;
+        }
+
+        var (next, events) = Items.Armour.SpendGearPrevention(p.Rules, p.S, p.App.Target, p.App.ConditionId, g);
+        return new StepResult(Stop: ConditionResistReason.ArmourVerb, Events: events, State: next);
+    }
+
     // Step 5: boss resolve (a seam, M1-24), then the Unyielding downgrade (plan call 16; CO 12.3). On an Unyielding
     // holder a hard application becomes its boss.downgrade, or is resisted Unyielding when that is "none". The new
     // application keeps the source, entry, difficulty and every other field, but not the value, worsen or duration
@@ -522,17 +541,29 @@ public static partial class Conditions
         Guards.Check(p.Rules, p.S, p.App, p.Definition, p.Terms, Guard.PartyFacing, Pending(p));
 
     // Step 7, the re-check of a changed condition (plan calls 13, 16 and 19; CO 9.2): "steps 2, the gear step, 4 and 5
-    // run once more against the new condition". The whole guard list, hard-like recomputed (the gear step and the ward
-    // are seams), then step 5 once more. A change there (a downgrade, or a "none" one) is the second change, which is not
-    // re-checked: the transform's fallback is used when one is in play and differs from the condition as it stands;
-    // otherwise it is resisted with the reason that refused it (step 5's: Unyielding). The fallback still meets step 6's
-    // dry run, so that no hard-control invariant (Steeled, one hard control, the depth gate, the party-facing band) is
-    // skipped; a refusal there resists with its reason.
+    // run once more against the new condition". The whole guard list, hard-like recomputed, then the gear step (M1-17g-1
+    // lead's call 2) unless the application's entry skips it (CO 9.2's entry table: an onApply/onEnd relation and a staged
+    // last stage skip the gear step here too; a relation's spend would otherwise also reach Conditions.SortHeld on the
+    // combat-start path, which throws on any other event type), then step 5 once more (the ward is a seam). A change
+    // there (a downgrade, or a "none" one) is the second change, which is not re-checked: the transform's fallback is
+    // used when one is in play and differs from the condition as it stands; otherwise it is resisted with the reason
+    // that refused it (step 5's: Unyielding). The fallback still meets step 6's dry run, so that no hard-control
+    // invariant (Steeled, one hard control, the depth gate, the party-facing band) is skipped; a refusal there resists
+    // with its reason.
     private static StepResult Recheck(Pass p)
     {
         if (Blocks(p) is { } guard)
         {
             return StepResult.Stopped(guard);
+        }
+
+        if (!EntryTable.Of(p.App.Entry).Skips.Contains(PipelineStep.Gear))
+        {
+            var gear = Gear(p);
+            if (gear.Stop is not null)
+            {
+                return gear;
+            }
         }
 
         var again = Resolve(p);
