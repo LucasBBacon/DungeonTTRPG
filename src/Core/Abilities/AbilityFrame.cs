@@ -11,10 +11,11 @@ namespace Dungeon.Core.AbilityModel;
 /// plan call 17).
 /// <see cref="User"/> used <see cref="AbilityId"/> on <see cref="Target"/>; the cost is paid and <see cref="Locked"/> holds
 /// the targets in unit order. <see cref="Index"/> is the current target, <c>Locked[Index]</c>, whose reaction window
-/// <see cref="Window"/> is open (null for an OnHit frame, which opens no window): its d20 is drawn (<see cref="Roll"/>) and <see cref="Setup"/> is the contest it meets.
+/// <see cref="Window"/> is open (an attack roll's or an own save's, M1-17e; null for an OnHit frame, which opens no window): its d20 is drawn (<see cref="Roll"/>) and <see cref="Setup"/> is the contest it meets.
 /// <see cref="Candidate"/> is the ability id of the ward being asked; declining moves on to the next candidate after it
-/// in ability-id order. On a weapon attack's frame it may instead be <c>"verb.parry"</c> (M1-16d-1 lead's call 2), the
-/// reactor's Parry, which comes first; declining it walks the wards from the start. <see cref="SaveDifficulty"/> is the save DC captured when the targets locked, null for an attack.
+/// in the window's tiers (M1-17e Task 1: the resume cursor is derived from the candidate's pool, so the frame needs no
+/// tier field). On a weapon attack's frame it may instead be <c>"verb.parry"</c> (M1-16d-1 lead's call 2), the
+/// reactor's Parry, which comes first; declining it walks the tier-1 wards from their start. <see cref="SaveDifficulty"/> is the save DC captured when the targets locked, null for an attack.
 /// <see cref="Held"/> holds the events of the suspended command(s) that can fire triggers (M1-12a plan call 12; review
 /// finding C1): nothing is dispatched while the use is suspended, and the command that completes it dispatches them
 /// first, then its own. <c>Resolution</c> creates it empty and <c>frame with { Candidate = … }</c> keeps it; the engine

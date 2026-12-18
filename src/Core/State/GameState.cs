@@ -664,6 +664,12 @@ public sealed record GameState(
                 throw new ArgumentException("Invalid frame: unknown reaction window.", param);
             }
 
+            // M1-17e lead's call 19: a frame's window is written by name and only ever an attack roll's or an own save's.
+            if (window is not (ReactionTrigger.AttackRoll or ReactionTrigger.OwnSave))
+            {
+                throw new ArgumentException("Invalid frame: a reaction window is attackRoll or ownSave.", param);
+            }
+
             if ((window == ReactionTrigger.OwnSave) != f.SaveDifficulty.HasValue)
             {
                 throw new ArgumentException("Invalid frame: a save difficulty is held exactly for an own-save window.", param);

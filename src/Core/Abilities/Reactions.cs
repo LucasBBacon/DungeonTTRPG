@@ -16,11 +16,35 @@ using CoreConditions = Dungeon.Core.Conditions.Conditions;
 public sealed record ReactionSetting(string AbilityId, ReactionMode Mode);
 
 /// <summary>
+/// The attack a reaction window opens on (M1-17e Task 1; AR 10.4): <paramref name="Attacker"/>, the unit rolling (null
+/// when none is known); <paramref name="Melee"/>, whether the roll is a close one, which offers Parry
+/// (<see cref="WeaponAttack.IsMeleeRoll"/>; never on a resumed window); <paramref name="ReactionAttack"/>, whether the
+/// roll is itself a reaction's (owner answer 11), which shuts every tier after Parry (AB 7.3); and <paramref name="Ac"/>,
+/// the attack's AC input (<see cref="AcAttack"/>: Pry). <c>default</c> is an attack with none of these, as on an own save.
+/// </summary>
+internal readonly record struct WindowAttack(UnitId? Attacker, bool Melee, bool ReactionAttack, AcAttack Ac);
+
+/// <summary>
+/// What closed a reaction window (M1-17e Task 1; lead's call 5): <paramref name="Id"/>, the reaction that fired
+/// (<c>"verb.parry"</c> or an ability id), and <paramref name="By"/>, its reactor, which the caller's
+/// <see cref="ReactionTaken"/> names. <c>default</c> is a window in which nothing fired.
+/// </summary>
+internal readonly record struct WindowFired(string? Id, UnitId? By)
+{
+    /// <summary>A reaction fired: its AC or save bonus applies to the roll (Floorer reads it, owner answer 36).</summary>
+    public bool Warded => Id is not null;
+
+    /// <summary>The reaction that fired is Parry (Binding Parry reads it).</summary>
+    public bool Parried => string.Equals(Id, VerbIds.Parry, StringComparison.Ordinal);
+}
+
+/// <summary>
 /// Reactions in M1-11 (plan call 11; AB 7.3, 14.3): bonus wards on an attack roll against the holder or on the holder's
-/// own save. A window walks the defender's own reaction abilities with the window's trigger in ability-id order; an
-/// illegal candidate is skipped, a legal one is judged by its policy, and the first that fires closes the window. A ward
-/// resolves no pipeline, so reactions cannot nest. Since M1-16d-1 an attack-roll window walks Parry first, read from the
-/// defender's held weapon (a verb, not an ability record).
+/// own save. Since M1-17e a window walks AR 10.4's tiers (<see cref="Window"/>): tier 1, the target's Parry (an attack
+/// roll's, read from the held weapon: a verb, not an ability record, M1-16d-1) and then its pool-free reactions with the
+/// window's trigger in ability-id order; then tier 3a, its pool-paid ones in ability-id order. An illegal candidate is
+/// skipped, a legal one is judged by its policy, and the first that fires closes the window. A ward resolves no pipeline,
+/// so reactions cannot nest.
 /// </summary>
 public static class Reactions
 {
@@ -131,47 +155,66 @@ public static class Reactions
     };
 
     /// <summary>
-    /// The window for <paramref name="trigger"/> on <paramref name="defender"/>, opened after the d20 is drawn and before
-    /// the outcome is decided (plan calls 10 to 12). Tier 1 first (AR 10.4; M1-16d-1 lead's call 12): on an attack roll
-    /// by <paramref name="attacker"/> that is <paramref name="melee"/> (<see cref="WeaponAttack.IsMeleeRoll"/>: Parry's
-    /// <c>melee</c> delivery is the incoming roll's, owner answer 14; a shield bash is one), with no <paramref name="after"/>, Parry is walked
-    /// when it is offered (<see cref="ParryOffered"/>). It fires by its policy (<see cref="Mode"/> of
-    /// <c>"verb.parry"</c>, <see cref="GuardFires"/> with <see cref="WeaponAttack.ParryBonus"/>). An "ask me" Parry of a
-    /// party unit stops the walk and is returned as <c>Ask</c> (<c>"verb.parry"</c>), the state and setup untouched, as an
-    /// asked ward is; on a <paramref name="reactionAttack"/>, or for a non-party unit, it is read as
-    /// <c>ifItChangesOutcome</c> (lead's call 22). Firing is the Parry take (<see cref="Take"/>) and closes the window,
-    /// returning <c>"verb.parry"</c> as the fired id. When <paramref name="reactionAttack"/> (the roll is itself a
-    /// reaction's, owner answer 11, lead's call 16) the walk ends there. Then the ability wards: the abilities the
-    /// defender holds that are reactions with that trigger, in ability-id order, starting after
-    /// <paramref name="after"/> when it is an ability id (the candidate an "ask me" answer declined; after
-    /// <c>"verb.parry"</c> they are walked from the start). Each is checked for legality first: the reaction unused this
-    /// turn, no held effect setting <c>noReaction</c> (M1-13a plan call 5), and its pool, if any, spendable
-    /// (<see cref="Pools.CheckSpend"/>: enough left, and the camp rule); an illegal candidate is skipped, not judged and
-    /// not spent. A legal one on <c>askMe</c> (a party unit's only; AB 7.3) stops the walk and is returned as
-    /// <c>Ask</c>, with the state and setup untouched: the caller suspends the use on it. Otherwise it fires by its
-    /// policy (<see cref="Mode"/>): <c>always</c>; <c>never</c> does not; <c>whilePoolAtLeastHalf</c> while the pool's
-    /// current is at least <c>ceil(max / 2)</c>; <c>ifItChangesOutcome</c> when the bonus, judged on
-    /// <paramref name="roll"/> already drawn, turns a hit into a miss or a failed save into a success. Firing is
-    /// <see cref="Take"/> and closes the window. Draws nothing and raises no event: the caller raises
-    /// <see cref="ReactionTaken"/> for the fired id, or the decision for the asked one.
+    /// Whether <paramref name="t"/> is a window whose reaction bonus raises the target's AC (an attack roll's) rather than
+    /// a save's bonus. M1-17e lead's call 1.
     /// </summary>
-    internal static (string? Fired, string? Ask, ContestSetup Setup, GameState Next) Window(
-        RulesContext rules, GameState s, UnitId defender, ReactionTrigger trigger, ContestSetup setup, D20Roll roll,
-        string? after = null, UnitId? attacker = null, bool melee = false, bool reactionAttack = false)
+    internal static bool IsAcWindow(ReactionTrigger t) => t is ReactionTrigger.AttackRoll;
+
+    /// <summary>
+    /// The window for <paramref name="trigger"/> on <paramref name="target"/>, opened after the d20 is drawn and before
+    /// the outcome is decided (plan calls 10 to 12), walked in AR 10.4's tiers (M1-17e Task 1; lead's call 2).
+    /// <para>
+    /// Tier 1 first. On an attack roll by <paramref name="attack"/>'s attacker that is <see cref="WindowAttack.Melee"/>
+    /// (<see cref="WeaponAttack.IsMeleeRoll"/>: Parry's <c>melee</c> delivery is the incoming roll's, owner answer 14; a
+    /// shield bash is one), with no <paramref name="after"/>, Parry is walked when it is offered (<see cref="ParryOffered"/>;
+    /// M1-16d-1 lead's call 12). It fires by its policy (<see cref="Mode"/> of <c>"verb.parry"</c>,
+    /// <see cref="GuardFires"/> with <see cref="WeaponAttack.ParryBonus"/>). An "ask me" Parry of a party unit stops the
+    /// walk and is returned as <c>Ask</c> (<c>"verb.parry"</c>), the state and setup untouched, as an asked ward is; on a
+    /// <see cref="WindowAttack.ReactionAttack"/>, or for a non-party unit, it is read as <c>ifItChangesOutcome</c> (lead's
+    /// call 22). Firing is the Parry take (<see cref="Take"/>) and closes the window. On a reaction attack (owner answer
+    /// 11, lead's call 16; AB 7.3) the walk ends there. Then tier 1's ability wards: the target's reactions with that
+    /// trigger and no pool, in ability-id order.
+    /// </para>
+    /// <para>
+    /// Tier 2 (adjacent allies' Interpose) is M1-17e Task 4's. Then tier 3a: the target's reactions with that trigger
+    /// that spend a pool, in ability-id order. An own save walks tier 1's wards then tier 3a.
+    /// </para>
+    /// <para>
+    /// <paramref name="after"/> is the candidate an "ask me" answer declined, and the resume cursor is derived from its
+    /// pool (no frame field): after <c>"verb.parry"</c> tier 1's wards are walked from their start; after a pool-free id
+    /// tier 1 goes on after it, then tier 3a from its start; after a pool-paid id only tier 3a goes on, after it.
+    /// </para>
+    /// <para>
+    /// Each ward is checked for legality first (<see cref="Legal"/>): the reaction unused this turn, no held effect
+    /// setting <c>noReaction</c> (M1-13a plan call 5), and its pool, if any, spendable (<see cref="Pools.CheckSpend"/>:
+    /// enough left, and the camp rule); an illegal candidate is skipped, not judged and not spent. A legal one on
+    /// <c>askMe</c> (a party unit's only; AB 7.3) stops the walk and is returned as <c>Ask</c>, with the state and setup
+    /// untouched: the caller suspends the use on it. Otherwise it fires by its policy (<see cref="Mode"/>):
+    /// <c>always</c>; <c>never</c> does not; <c>whilePoolAtLeastHalf</c> while the pool's current is at least
+    /// <c>ceil(max / 2)</c>; <c>ifItChangesOutcome</c> when the bonus, judged on <paramref name="roll"/> already drawn,
+    /// turns a hit into a miss or a failed save into a success. Firing is <see cref="Take"/> and closes the window.
+    /// </para>
+    /// Returns what fired as a <see cref="WindowFired"/> (<c>default</c> when nothing did), its reactor named. Draws
+    /// nothing and raises no event: the caller raises <see cref="ReactionTaken"/> for the fired id, or the decision for
+    /// the asked one.
+    /// </summary>
+    internal static (WindowFired Fired, string? Ask, ContestSetup Setup, GameState Next) Window(
+        RulesContext rules, GameState s, UnitId target, ReactionTrigger trigger, ContestSetup setup, D20Roll roll,
+        WindowAttack attack, string? after = null)
     {
-        var holder = s.FindUnit(defender)
-            ?? throw new InvalidOperationException($"Unit {defender.Value} is not in the state; no window can open on it.");
-        if (trigger == ReactionTrigger.AttackRoll && melee && after is null && attacker is { } a
-            && ParryOffered(rules, s, defender, a))
+        var holder = s.FindUnit(target)
+            ?? throw new InvalidOperationException($"Unit {target.Value} is not in the state; no window can open on it.");
+        if (trigger == ReactionTrigger.AttackRoll && attack.Melee && after is null && attack.Attacker is { } a
+            && ParryOffered(rules, s, target, a))
         {
-            var mode = Mode(rules, s, defender, VerbIds.Parry);
+            var mode = Mode(rules, s, target, VerbIds.Parry);
             if (mode == ReactionMode.AskMe)
             {
                 // M1-16d-1 lead's call 22: a party unit is asked, except on a reaction attack (owner answer 11: decided
                 // automatically there); otherwise, and for a non-party unit, "ask me" is decided as ifItChangesOutcome.
-                if (!reactionAttack && holder.Faction == Faction.Party)
+                if (!attack.ReactionAttack && holder.Faction == Faction.Party)
                 {
-                    return (null, VerbIds.Parry, setup, s);
+                    return (default, VerbIds.Parry, setup, s);
                 }
 
                 mode = ReactionMode.IfItChangesOutcome;
@@ -179,17 +222,36 @@ public static class Reactions
 
             if (GuardFires(mode, setup, roll, WeaponAttack.ParryBonus))
             {
-                var (warded, next) = Take(rules, s, defender, VerbIds.Parry, trigger, setup);
-                return (VerbIds.Parry, null, warded, next);
+                var (warded, next) = Take(rules, s, target, VerbIds.Parry, trigger, setup);
+                return (new WindowFired(VerbIds.Parry, target), null, warded, next);
             }
         }
 
-        if (reactionAttack)
+        if (attack.ReactionAttack)
         {
-            return (null, null, setup, s);
+            return (default, null, setup, s);
         }
 
-        string? from = after is not null && !string.Equals(after, VerbIds.Parry, StringComparison.Ordinal) ? after : null;
+        // The resume cursor (M1-17e Task 1): the asked candidate's pool decides the tier it was in.
+        string? asked = after is not null && !string.Equals(after, VerbIds.Parry, StringComparison.Ordinal) ? after : null;
+        bool resumeIn3a = asked is not null && rules.FindAbility(asked)?.Pool is not null;
+        if (!resumeIn3a && WardTier(rules, s, holder, trigger, setup, roll, poolPaid: false, asked) is { } tier1)
+        {
+            return tier1;
+        }
+
+        // Tier 2, the adjacent allies' Interpose on an attack roll, is M1-17e Task 4's.
+        return WardTier(rules, s, holder, trigger, setup, roll, poolPaid: true, resumeIn3a ? asked : null)
+            ?? (default, null, setup, s);
+    }
+
+    // One tier of the target's own ability wards (M1-17e Task 1): its reactions with the trigger whose pool is or is not
+    // set (poolPaid), in ability-id order, starting after `from`. Legal, then the party ask-me return, then Fires, then
+    // Take; null when none asks or fires.
+    private static (WindowFired Fired, string? Ask, ContestSetup Setup, GameState Next)? WardTier(
+        RulesContext rules, GameState s, Unit holder, ReactionTrigger trigger, ContestSetup setup, D20Roll roll, bool poolPaid,
+        string? from)
+    {
         foreach (var id in holder.Abilities)
         {
             if (from is not null && string.CompareOrdinal(id, from) <= 0)
@@ -197,7 +259,8 @@ public static class Reactions
                 continue;
             }
 
-            if (rules.FindAbility(id) is not { Reaction: { } spec } ability || spec.Trigger != trigger)
+            if (rules.FindAbility(id) is not { Reaction: { } spec } ability || spec.Trigger != trigger
+                || (ability.Pool is not null) != poolPaid)
             {
                 continue;
             }
@@ -209,7 +272,7 @@ public static class Reactions
 
             if (ModeOf(holder, id, spec.Policy ?? ReactionMode.Never) == ReactionMode.AskMe && holder.Faction == Faction.Party)
             {
-                return (null, id, setup, s);
+                return (default, id, setup, s);
             }
 
             if (!Fires(rules, s, holder, ability, spec, setup, roll))
@@ -217,11 +280,11 @@ public static class Reactions
                 continue;
             }
 
-            var (fired, next) = Take(rules, s, defender, id, trigger, setup);
-            return (id, null, fired, next);
+            var (warded, next) = Take(rules, s, holder.Id, id, trigger, setup);
+            return (new WindowFired(id, holder.Id), null, warded, next);
         }
 
-        return (null, null, setup, s);
+        return null;
     }
 
     /// <summary>
@@ -405,13 +468,13 @@ public static class Reactions
     private static bool ChangesOutcome(ContestSetup setup, D20Roll roll, ReactionTrigger trigger, int bonus)
     {
         var with = WithBonus(setup, trigger, bonus);
-        return trigger == ReactionTrigger.AttackRoll
+        return IsAcWindow(trigger)
             ? Contests.ResolveAttack(setup, roll).Hit && !Contests.ResolveAttack(with, roll).Hit
             : !Contests.ResolveCheck(setup, roll).Success && Contests.ResolveCheck(with, roll).Success;
     }
 
     private static ContestSetup WithBonus(ContestSetup setup, ReactionTrigger trigger, int bonus) =>
-        trigger == ReactionTrigger.AttackRoll
+        IsAcWindow(trigger)
             ? setup with { Target = checked(setup.Target + bonus) }
             : setup with { Bonus = checked(setup.Bonus + bonus) };
 
