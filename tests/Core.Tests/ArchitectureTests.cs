@@ -78,7 +78,11 @@ public class ArchitectureTests
     /// <see cref="Only_Armour_names_the_armourClass_literal"/> does. A text scan: an alias such as
     /// <c>var a = item.Armour; a.Verb</c> escapes it. It also matches a family's <c>ArmourFamilyFacts.Verb</c>
     /// (<c>family.Armour?.Verb</c>, <c>ItemsKind.cs:109</c>; <c>AR171Checks.cs:162</c>, :171), which is why those two files
-    /// are listed. <c>VerbStatus</c> spells its read <c>worn.Armour!.Verb</c>, so Armour.cs is in the set.
+    /// are listed. <c>VerbStatus</c> spells its read <c>worn.Armour!.Verb</c>, so Armour.cs is in the set. ItemsKind.cs
+    /// makes two reads: the family's verb above, and, since M1-17d-1 Task 3, the item's own armour verb as the carrier verb
+    /// its properties are checked against (<c>item.Armour?.Verb</c> in <c>Resolve</c>; a load-time read, never a runtime
+    /// one). M1-17d-1: <c>Armour.DeclaredVerb</c> reads it too, for the static copy rule (<c>content.W211.PropertyCopy</c>,
+    /// AR 8.1 rule 8) only; no runtime reader calls <c>DeclaredVerb</c>.
     /// </summary>
     [Fact]
     public void Only_Armour_reads_an_armour_verb_off_an_item()

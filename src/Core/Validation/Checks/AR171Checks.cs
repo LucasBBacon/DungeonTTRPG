@@ -26,6 +26,9 @@ public abstract class ArmourRecordCheck : IStaticCheck
     /// <summary>The armour tuning's file.</summary>
     protected const string ArmourFile = ArmourKind.File;
 
+    /// <summary>The property records' file.</summary>
+    protected const string PropertiesFile = PropertiesKind.File;
+
     /// <summary>The condition records' file.</summary>
     protected const string ConditionsFile = "conditions/conditions.json";
 
@@ -131,6 +134,18 @@ public static class AR171Checks
     /// </summary>
     public static readonly ImmutableArray<string> AdaptedArmourFamilies =
         ["family.chain_mail", "family.chain_shirt", "family.hide", "family.leather"];
+
+    /// <summary>
+    /// The property records AR 15 and AR-45 take from the SRD 5.2.1 magic items, ordinal: each carries <c>srd</c>
+    /// (Adamant from Adamantine Armor, Fitted from Mithral Armor; M1-17d-1 lead's call 13).
+    /// </summary>
+    public static readonly ImmutableArray<string> SrdProperties = ["prop.adamant", "prop.fitted"];
+
+    /// <summary>
+    /// The property records of <see cref="SrdProperties"/> that AR 15 adapts, ordinal: each carries <c>adapted</c>
+    /// (Adamant as a per-rest charge on any armour but plate, Fitted as the threshold half alone; AR:1531-1536).
+    /// </summary>
+    public static readonly ImmutableArray<string> AdaptedProperties = ["prop.adamant", "prop.fitted"];
 }
 
 /// <summary>
@@ -324,9 +339,6 @@ public sealed class ArmourVerbNameCheck : ArmourRecordCheck
 /// </summary>
 public sealed class ArmourPropertyNameCheck : ArmourRecordCheck
 {
-    /// <summary>The property records' file.</summary>
-    private const string PropertiesFile = PropertiesKind.File;
-
     /// <summary>The check, reading the family, property and armour verb records and the display strings.</summary>
     public ArmourPropertyNameCheck()
         : base("content.AR171.PropName", PropertiesFile, ArmourVerbsFile, StringsFile)
@@ -385,14 +397,16 @@ public sealed class ArmourPropertyNameCheck : ArmourRecordCheck
 /// the AR 15.1 lists: a family of <see cref="AR171Checks.SrdArmourFamilies"/> without <c>srd</c> (at <c>.srd</c>); one of
 /// <see cref="AR171Checks.AdaptedArmourFamilies"/> without <c>adapted</c> (at <c>.adapted</c>); an armour or shield family
 /// outside that list with <c>adapted</c> (at <c>.adapted</c>); and one outside <see cref="AR171Checks.SrdArmourFamilies"/>
-/// with <c>srd</c> (at <c>.srd</c>). <c>content.W211.SrdSource</c> already fails srd without srdSource and adapted without
-/// srd on every family.
+/// with <c>srd</c> (at <c>.srd</c>). Since M1-17d-1 (lead's call 13) it does the same over every property record against
+/// <see cref="AR171Checks.SrdProperties"/> and <see cref="AR171Checks.AdaptedProperties"/> (AR 15, AR-45), at
+/// <c>$.properties[i].adapted</c> and <c>.srd</c>; properties have no SRD load refusal. <c>content.W211.SrdSource</c>
+/// already fails srd without srdSource and adapted without srd on every family and property record.
 /// </summary>
 public sealed class ArmourSrdCheck : ArmourRecordCheck
 {
-    /// <summary>The check, reading the family records.</summary>
+    /// <summary>The check, reading the family and property records.</summary>
     public ArmourSrdCheck()
-        : base("content.AR171.SrdAdapted")
+        : base("content.AR171.SrdAdapted", PropertiesFile)
     {
     }
 
@@ -427,5 +441,112 @@ public sealed class ArmourSrdCheck : ArmourRecordCheck
                 fail(FamiliesFile, Member(FamilyAt(i), "srd"), $"the family \"{family.Id}\" is not in the AR 15.1 SRD list but carries srd (AR 17.1 rule 18).");
             }
         }
+
+        var properties = content.RecordsIn(PropertiesFile);
+        for (int i = 0; i < properties.Length; i++)
+        {
+            var property = (PropertyDefinition)properties[i];
+            string at = Item("$.properties", i);
+            bool srdListed = AR171Checks.SrdProperties.Contains(property.Id, StringComparer.Ordinal);
+            bool adaptedListed = AR171Checks.AdaptedProperties.Contains(property.Id, StringComparer.Ordinal);
+            if (adaptedListed && !property.Adapted)
+            {
+                fail(PropertiesFile, Member(at, "adapted"), $"the property \"{property.Id}\" is adapted from the SRD (AR 15) but has no adapted flag (AR 17.1 rule 18).");
+            }
+            else if (!adaptedListed && property.Adapted)
+            {
+                fail(PropertiesFile, Member(at, "adapted"), $"the property \"{property.Id}\" is not adapted from the SRD (AR 15) but carries adapted (AR 17.1 rule 18).");
+            }
+
+            if (srdListed && !property.Srd)
+            {
+                fail(PropertiesFile, Member(at, "srd"), $"the property \"{property.Id}\" is taken from the SRD (AR 15) but has no srd flag (AR 17.1 rule 18).");
+            }
+            else if (!srdListed && property.Srd)
+            {
+                fail(PropertiesFile, Member(at, "srd"), $"the property \"{property.Id}\" is not in the AR 15 SRD list but carries srd (AR 17.1 rule 18).");
+            }
+        }
     }
+}
+
+/// <summary>
+/// AR 17.1 rule 11 (AR 5.5, "one table, one property"; M1-17d-1 lead's call 4): a property record that copies an earlier
+/// one in file order fails, once, at <c>$.properties[k]</c>, naming the first such earlier record. Two records copy when
+/// both are always on (<see cref="PropertyFacts.AlwaysOn"/>: no <c>charge</c> tag and no window), declare the same
+/// non-empty set of effect kinds, name the same signature verb or none, carry the same descriptor payloads (a
+/// <c>typeChange</c>'s mode and types, a <c>resist</c>'s type) and can sit on a common item category
+/// (<see cref="PropertyRules.Categories"/>; "eligibility is not duplication" otherwise). The id-in-two-tables half holds by
+/// construction: one <c>table</c> per record and unique ids, refused at load.
+/// </summary>
+public sealed class ArmourOneTableCheck : ArmourRecordCheck
+{
+    /// <summary>The check, reading the family and property records.</summary>
+    public ArmourOneTableCheck()
+        : base("content.AR171.OneTable", PropertiesFile)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
+    {
+        var records = content.RecordsIn(PropertiesFile);
+        for (int k = 0; k < records.Length; k++)
+        {
+            var later = (PropertyDefinition)records[k];
+            for (int j = 0; j < k; j++)
+            {
+                var earlier = (PropertyDefinition)records[j];
+                if (SharedCategory(later, earlier) is { } category && Copies(later, earlier))
+                {
+                    fail(
+                        PropertiesFile,
+                        Item("$.properties", k),
+                        $"the always-on property \"{later.Id}\" copies \"{earlier.Id}\": the same effect kinds and trigger on {Article(category)} item (AR 17.1 rule 11).");
+                    break;
+                }
+            }
+        }
+    }
+
+    // True when a and b are both always on with the same non-empty kinds, signature verb and descriptor payloads.
+    private static bool Copies(PropertyDefinition a, PropertyDefinition b) =>
+        PropertyFacts.From(a).AlwaysOn
+        && PropertyFacts.From(b).AlwaysOn
+        && !a.EffectKinds.IsEmpty
+        && SameKinds(a.EffectKinds, b.EffectKinds)
+        && string.Equals(a.Verb, b.Verb, StringComparison.Ordinal)
+        && SameTypeChange(a.TypeChange, b.TypeChange)
+        && a.Resist?.DamageType == b.Resist?.DamageType;
+
+    // The kinds compared as sets: each of one is in the other.
+    private static bool SameKinds(ImmutableArray<EffectKind> a, ImmutableArray<EffectKind> b) =>
+        a.All(b.Contains) && b.All(a.Contains);
+
+    private static bool SameTypeChange(TypeChange? a, TypeChange? b) =>
+        (a is null && b is null)
+        || (a is not null && b is not null && a.Mode == b.Mode && a.DamageTypes.SequenceEqual(b.DamageTypes));
+
+    // The first category of a's carriers that b's carriers share, or null.
+    private static ItemCategory? SharedCategory(PropertyDefinition a, PropertyDefinition b)
+    {
+        var bs = PropertyRules.Categories(b);
+        foreach (var category in PropertyRules.Categories(a))
+        {
+            if (bs.Contains(category))
+            {
+                return category;
+            }
+        }
+
+        return null;
+    }
+
+    private static string Article(ItemCategory category) => category switch
+    {
+        ItemCategory.Weapon => "a weapon",
+        ItemCategory.Armour => "an armour",
+        ItemCategory.Shield => "a shield",
+        _ => throw new ArgumentOutOfRangeException(nameof(category), category, "A property sits only on a weapon, armour or shield."),
+    };
 }

@@ -45,18 +45,30 @@ public static class WeaponPropertyRules
 {
     /// <summary>
     /// W 21.1 rule 10, the copy half: <paramref name="property"/> fails when it is always on and declares an effect kind that
-    /// the item's verb <paramref name="itemVerb"/> also declares (W 18.1). The bare-number half is a load refusal.
+    /// the item's verb <paramref name="itemVerb"/> also declares (W 18.1). The bare-number half is a load refusal. A null
+    /// verb passes.
     /// </summary>
     public static string? Rule10(PropertyFacts property, VerbDefinition? itemVerb)
     {
         ArgumentNullException.ThrowIfNull(property);
-        if (property.AlwaysOn && itemVerb is not null)
+        return itemVerb is null ? null : Rule10(property, itemVerb.Id, itemVerb.EffectKinds, "W 21.1 rule 10");
+    }
+
+    /// <summary>
+    /// The copy rule over any carrier verb (W 18.1; AR 8.1 rule 8 extends it to the armour verbs, M1-17d-1 lead's call 8):
+    /// <paramref name="property"/> fails when it is always on and declares one of <paramref name="verbKinds"/>, the
+    /// effect kinds of the item's verb <paramref name="verbId"/>. The problem cites <paramref name="rule"/>.
+    /// </summary>
+    public static string? Rule10(PropertyFacts property, string verbId, ImmutableArray<EffectKind> verbKinds, string rule)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        if (property.AlwaysOn)
         {
             foreach (var kind in property.EffectKinds)
             {
-                if (itemVerb.EffectKinds.Contains(kind))
+                if (verbKinds.Contains(kind))
                 {
-                    return $"the always-on property \"{property.Id}\" declares {kind}, which the item's verb \"{itemVerb.Id}\" also declares (W 21.1 rule 10).";
+                    return $"the always-on property \"{property.Id}\" declares {kind}, which the item's verb \"{verbId}\" also declares ({rule}).";
                 }
             }
         }

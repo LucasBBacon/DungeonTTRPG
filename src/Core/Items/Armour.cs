@@ -391,6 +391,18 @@ public static class Armour
     }
 
     /// <summary>
+    /// The verb <paramref name="item"/> declares, for the copy rule (AR 8.1 rule 8; W 21.1 rule 10): its
+    /// <c>armour.verb</c>, else its <c>shield.bash.verb</c>, else its <c>weapon.verb</c>; null when it has none. It lives
+    /// here so only <c>Armour.cs</c> reads an item's armour verb outside the loader (M1-17d-1 lead's call 8). Static checks
+    /// only; a runtime reader goes through <see cref="VerbStatus"/> and <see cref="VerbOn"/>.
+    /// </summary>
+    internal static string? DeclaredVerb(ItemDefinition item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Armour?.Verb ?? item.Shield?.Bash?.Verb ?? item.Weapon?.Verb;
+    }
+
+    /// <summary>
     /// The Weighty penalty of <paramref name="unit"/> (critic S4): <see cref="ArmourTuning.HeavySpeedPenalty"/> when its
     /// worn armour is heavy, else 0. Reads worn heavy directly, never <see cref="CountsAsHeavyOf"/>.
     /// </summary>

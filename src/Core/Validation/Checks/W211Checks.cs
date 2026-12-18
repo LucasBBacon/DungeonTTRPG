@@ -95,6 +95,25 @@ public abstract class WeaponRecordCheck : IStaticCheck
     }
 
     /// <summary>
+    /// Every item of <paramref name="content"/> that may hold properties (a weapon, armour or shield; M1-17d-1) with its
+    /// index in <see cref="ItemsFile"/>.
+    /// </summary>
+    protected static ImmutableArray<(int Index, ItemDefinition Item)> PropertyItems(ContentSet content)
+    {
+        var records = content.RecordsIn(ItemsFile);
+        var items = ImmutableArray.CreateBuilder<(int, ItemDefinition)>();
+        for (int i = 0; i < records.Length; i++)
+        {
+            if (records[i] is ItemDefinition { Category: ItemCategory.Weapon or ItemCategory.Armour or ItemCategory.Shield } item)
+            {
+                items.Add((i, item));
+            }
+        }
+
+        return items.ToImmutable();
+    }
+
+    /// <summary>
     /// <see cref="WeaponItems"/> without the notables (the items with a <c>base</c>; M1-16e-1 lead's call 15). A notable
     /// takes its base's <c>weapon{}</c>, so the weapon-block halves (rules 1, 3, 5, 12 and 13) read these and report a base
     /// edit once, at the base; the property halves read every weapon item.
@@ -535,32 +554,50 @@ public sealed class FocusShapeCheck : WeaponRecordCheck
 }
 
 /// <summary>
-/// W 21.1 rule 10, the copy half (M1-16e-1 lead's calls 4-6): on each weapon item, each fixed property that is always on
-/// (no <c>charge</c> test tag) and declares an effect kind the item's verb declares fails, at
-/// <c>$.items[i].properties.fixed[k]</c>. A signature that only tunes its own verb declares no effect kind, so it passes.
-/// The bare-number half is a load refusal (the strict property record has no to-hit, damage or AC key); the focus-verb
-/// half waits for <c>focusVerb</c> (M2).
+/// W 21.1 rule 10, the copy half (M1-16e-1 lead's calls 4-6), extended to armour by AR 8.1 rule 8 and to shields
+/// (M1-17d-1 lead's call 8): on each weapon, armour and shield item, each property that is always on (no <c>charge</c> test
+/// tag and no window) and declares an effect kind the item's verb declares fails, at <c>$.items[i].properties.fixed[k]</c>,
+/// or at <c>properties.authored</c> for a signature's authored line. The verb is <see cref="Armour.DeclaredVerb"/>: an
+/// armour item's armour verb (its kinds from <c>items/averbs.json</c>, citing AR 8.1 rule 8), a shield's bash verb or a
+/// weapon's verb (from <c>items/verbs.json</c>, citing W 21.1 rule 10). A signature that only tunes its own verb declares
+/// no effect kind, so it passes. The bare-number half is a load refusal (the strict property record has no to-hit, damage
+/// or AC key); the focus-verb half waits for <c>focusVerb</c> (M2).
 /// </summary>
 public sealed class PropertyCopyCheck : WeaponRecordCheck
 {
-    /// <summary>The check, reading the family, item, verb and property records.</summary>
+    /// <summary>The check, reading the family, item, verb, property and armour verb records.</summary>
     public PropertyCopyCheck()
-        : base("content.W211.PropertyCopy", ItemsFile, VerbsFile, PropertiesFile)
+        : base("content.W211.PropertyCopy", ItemsFile, VerbsFile, PropertiesFile, ArmourVerbsKind.File)
     {
     }
 
     /// <inheritdoc />
     protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
     {
-        foreach (var (i, item, weapon, _) in WeaponItems(content))
+        foreach (var (i, item) in PropertyItems(content))
         {
-            var verb = content.Find<VerbDefinition>(weapon.Verb);
+            if (Armour.DeclaredVerb(item) is not { } verbId)
+            {
+                continue;
+            }
+
+            bool armour = item.Category == ItemCategory.Armour;
+            var kinds = armour ? content.Find<ArmourVerbDefinition>(verbId)?.EffectKinds : content.Find<VerbDefinition>(verbId)?.EffectKinds;
+            if (kinds is not { } verbKinds)
+            {
+                continue;
+            }
+
+            string rule = armour ? "AR 8.1 rule 8" : "W 21.1 rule 10";
             var properties = Properties.Of(content, item);
             for (int k = 0; k < properties.Length; k++)
             {
-                if (WeaponPropertyRules.Rule10(PropertyFacts.From(properties[k]), verb) is { } problem)
+                if (WeaponPropertyRules.Rule10(PropertyFacts.From(properties[k]), verbId, verbKinds, rule) is { } problem)
                 {
-                    fail(ItemsFile, Item(Member(Member(ItemAt(i), "properties"), "fixed"), k), $"item \"{item.Id}\": {problem}");
+                    string field = item.AuthoredProperty is not null && k == item.Properties.Length - 1
+                        ? Member(Member(ItemAt(i), "properties"), "authored")
+                        : Item(Member(Member(ItemAt(i), "properties"), "fixed"), k);
+                    fail(ItemsFile, field, $"item \"{item.Id}\": {problem}");
                 }
             }
         }
@@ -568,9 +605,10 @@ public sealed class PropertyCopyCheck : WeaponRecordCheck
 }
 
 /// <summary>
-/// W 21.1 rule 11 (M1-16e-1 lead's call 8): a weapon item holding Quickdraw and a <c>type</c>-tagged property fails, at
-/// <c>$.items[i].properties.fixed</c>. The loader accepts such an item, so this check is what catches it; the set-level
-/// rule at equip time (<c>QuickdrawTypeConflict</c>) is M1-16e-3's.
+/// W 21.1 rule 11 (M1-16e-1 lead's call 8): a weapon, armour or shield item holding Quickdraw and a <c>type</c>-tagged
+/// property fails, at <c>$.items[i].properties.fixed</c>; shields joined in M1-17d-1 (Quickdraw is shield-eligible, and
+/// Spiked Boss is a <c>type</c> property). The loader accepts such an item, so this check is what catches it; the
+/// set-level rule at equip time (<c>QuickdrawTypeConflict</c>) is M1-16e-3's.
 /// </summary>
 public sealed class QuickdrawTypeCheck : WeaponRecordCheck
 {
@@ -583,7 +621,7 @@ public sealed class QuickdrawTypeCheck : WeaponRecordCheck
     /// <inheritdoc />
     protected override void Check(ContentSet content, ImmutableArray<FamilyDefinition> families, Action<string, string, string> fail)
     {
-        foreach (var (i, item, _, _) in WeaponItems(content))
+        foreach (var (i, item) in PropertyItems(content))
         {
             var properties = Properties.Of(content, item);
             var facts = ImmutableArray.CreateBuilder<PropertyFacts>(properties.Length);
@@ -813,16 +851,16 @@ public sealed class GroupTagFamiliesCheck : WeaponRecordCheck
 }
 
 /// <summary>
-/// W 21.1 rule 16, on the family and verb records: <c>srd</c> without <c>srdSource</c> (at <c>.srdSource</c>);
+/// W 21.1 rule 16, on the family, verb and property records: <c>srd</c> without <c>srdSource</c> (at <c>.srdSource</c>);
 /// <c>adapted</c> without <c>srd</c> (at <c>.adapted</c>); a verb of <see cref="W211Checks.SrdAdaptedVerbs"/> without
 /// <c>srd</c> (at <c>.srd</c>) or, carrying it, without <c>adapted</c> (at <c>.adapted</c>); and an M1 verb outside
 /// <see cref="W211Checks.SrdVerbs"/> that carries <c>srd</c> (at <c>.srd</c>).
 /// </summary>
 public sealed class SrdSourceCheck : WeaponRecordCheck
 {
-    /// <summary>The check, reading the family and verb records.</summary>
+    /// <summary>The check, reading the family, verb and property records.</summary>
     public SrdSourceCheck()
-        : base("content.W211.SrdSource", VerbsFile)
+        : base("content.W211.SrdSource", VerbsFile, PropertiesFile)
     {
     }
 
@@ -856,6 +894,13 @@ public sealed class SrdSourceCheck : WeaponRecordCheck
             {
                 fail(VerbsFile, Member(at, "srd"), $"the M1 verb \"{verb.Id}\" is original (W 19) but carries srd (W 21.1 rule 16).");
             }
+        }
+
+        var properties = content.RecordsIn(PropertiesFile);
+        for (int i = 0; i < properties.Length; i++)
+        {
+            var property = (PropertyDefinition)properties[i];
+            Flags(PropertiesFile, Item("$.properties", i), "property", property.Id, property.Srd, property.SrdSource, property.Adapted, fail);
         }
     }
 
