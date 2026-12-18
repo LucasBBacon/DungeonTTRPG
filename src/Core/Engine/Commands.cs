@@ -32,8 +32,8 @@ public sealed record EndTurnCommand(UnitId Unit) : Command;
 /// and an undefined value throws <see cref="ArgumentOutOfRangeException"/>. It is null for every other use, and the log
 /// writes it (<c>attackMode</c>) only when set. <see cref="DeclineVerb"/> is the verb opt-out (M1-16c-2 lead's call 6;
 /// W 7.1): the weapon attack drops its optional verb (Push, Topple, Cleave). It is refused with
-/// <see cref="CommandError.InvalidOption"/> on any other ability, and on a weapon attack whose weapon has no optional
-/// verb (unarmed and improvised included); on an optional verb that is off for this attack it changes nothing. The log
+/// <see cref="CommandError.InvalidOption"/> on any other ability, and on a weapon attack whose weapon, or for a bash
+/// whose shield, has no optional verb (unarmed and improvised included); on an optional verb that is off for this attack it changes nothing. The log
 /// writes it (<c>declineVerb</c>) only when true.
 /// </summary>
 public sealed record UseAbilityCommand(

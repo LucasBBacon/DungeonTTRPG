@@ -56,16 +56,16 @@ public class MovementFactsTests
         "........",
         "........");
 
-    // The hero (holding `extra` abilities too) at (0,1) armed with `weapon`; the foe (or `foe`) exposed; `others` after
-    // them. In a fight in id order (the hero first) unless calm.
+    // The hero (holding `extra` abilities too) at (0,1) armed with `weapon` (and `off` in the off hand); the foe (or `foe`)
+    // exposed; `others` after them. In a fight in id order (the hero first) unless calm.
     private static GameState Scene(
         RulesContext rules, ulong seed, string? weapon = Dagger, Unit? foe = null, bool calm = false, string[]? extra = null,
-        params Unit[] others)
+        string? off = null, params Unit[] others)
     {
         var plain = Hero(1, 0, 1, str: 2, dex: 3);
         var h = extra is null ? plain : plain with { Abilities = [.. plain.Abilities.Concat(extra).Order(StringComparer.Ordinal)] };
         var s = GameState.Create(Open, [h, foe ?? ToughFoe(2, 1, 1), .. others], seed);
-        s = Give(weapon is null ? s : Arm(rules, s, H, weapon), F, AbilityFixtures.Exposed);
+        s = Give(weapon is null && off is null ? s : Arm(rules, s, H, weapon, off), F, AbilityFixtures.Exposed);
         return calm ? s : InFight(s, [.. s.Units.Select(u => u.Id)]);
     }
 
@@ -420,6 +420,8 @@ public class MovementFactsTests
     [InlineData("shove", 0, 0)]
     [InlineData("grapple", 0, 0)]
     [InlineData("action", 0, 1)]
+    // M1-17d-2 (lead's call 17): the bash beside a light main dagger counts as an attack declared and never sets the trigger.
+    [InlineData("bash", 0, 1)]
     public void Only_a_light_main_hand_Attack_action_attack_sets_the_trigger(string row, int trigger, int declared)
     {
         // Owner answer 2: an Attack-action attack with the main-hand light weapon, melee or thrown, untrained or not.
@@ -430,9 +432,12 @@ public class MovementFactsTests
             "longsword" => Longsword,
             _ => Dagger,
         };
-        var s = Scene(rules, 7, weapon, extra: [ActionAttack]);
+        var s = row == "bash"
+            ? Scene(rules, 7, Dagger, off: ItemFixtures.Shield, extra: [ActionAttack])
+            : Scene(rules, 7, weapon, extra: [ActionAttack]);
         var command = row switch
         {
+            "bash" => Command(H, F, AttackMode.Bash),
             "thrown" => Command(H, F, AttackMode.Throw),
             "improvised" => Command(H, F, AttackMode.Improvised),
             "unarmed" => Command(H, F, AttackMode.Unarmed),

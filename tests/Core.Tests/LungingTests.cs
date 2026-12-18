@@ -311,7 +311,10 @@ public class LungingTests
         Assert.False(Weapons.IsStrained(R, s, H, R.FindItem(main)!));
         if (off is not null)
         {
-            Assert.False(Weapons.IsStrained(R, s, H, R.FindItem(off)!));
+            // M1-17d-2: an off-hand shield (the bash row) is read through its own strain query; Weapons.IsStrained
+            // takes only a weapon.
+            var item = R.FindItem(off)!;
+            Assert.False(item.Weapon is not null ? Weapons.IsStrained(R, s, H, item) : Armour.IsStrainedBy(R, s, H, item));
         }
 
         Assert.False(Weapons.IsStrained(R, s, T, R.FindItem(tWeapon)!));
@@ -635,6 +638,22 @@ public class LungingTests
         Assert.Equal(CommandError.LungingTargetOnly, AbilityUse.Preview(R, s, H, Attack, new UnitsTarget([U])).Error);
 
         var r = Engine.Apply(s, AttackOn(T), R);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Null(r.State.Combat!.Lunging);
+    }
+
+    // M1-17d-2 lead's call 17: the bash is a declared weapon attack, so the lock binds it and it ends the grant (unlike
+    // Shove, A_Shove_at_another_unit_is_not_locked). Control: After_a_granted_square_an_attack_on_another_unit_is_refused,
+    // the melee attack on the same scene.
+    [Fact]
+    public void A_bash_obeys_the_lock_and_ends_the_grant()
+    {
+        var s = Stepped(Lock(off: ItemFixtures.Shield));
+
+        AssertRefused(R, s, new UseAbilityCommand(H, Attack, new UnitsTarget([U]), AttackMode.Bash), CommandError.LungingTargetOnly);
+
+        var r = Engine.Apply(s, new UseAbilityCommand(H, Attack, new UnitsTarget([T]), AttackMode.Bash), R);
 
         Assert.True(r.Ok, r.Error.ToString());
         Assert.Null(r.State.Combat!.Lunging);

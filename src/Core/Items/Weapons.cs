@@ -73,7 +73,8 @@ public static class Weapons
 
     /// <summary>
     /// The abilities an attack of <paramref name="mode"/> may roll with (W 20.1, W 6.2). <see cref="AttackMode.Unarmed"/> is
-    /// Strength whatever is held and needs no weapon. <see cref="AttackMode.Improvised"/> is Strength. <see cref="AttackMode.Throw"/>
+    /// Strength whatever is held and needs no weapon. <see cref="AttackMode.Bash"/> (the shield bash, AR 10.2) is Strength
+    /// and needs no weapon. <see cref="AttackMode.Improvised"/> is Strength. <see cref="AttackMode.Throw"/>
     /// needs a thrown range and is Strength or Dexterity for a light weapon, else Strength. <see cref="AttackMode.Melee"/> is
     /// Dexterity for a launcher (<c>range</c> set; W 21.1 rule 5 ties it to the <c>launcher</c> tag), Strength or Dexterity for
     /// a light or finesse weapon, else Strength. Throws <see cref="ArgumentException"/> for any other mode with no weapon, a
@@ -82,7 +83,7 @@ public static class Weapons
     /// </summary>
     public static ImmutableArray<Ability> AttackAbilities(ItemDefinition? weapon, AttackMode mode)
     {
-        if (mode == AttackMode.Unarmed)
+        if (mode is AttackMode.Unarmed or AttackMode.Bash)
         {
             return [Ability.Strength];
         }

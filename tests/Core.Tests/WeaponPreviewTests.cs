@@ -74,6 +74,9 @@ public class WeaponPreviewTests
     /// So three seeds keep Pry among the cases, after every existing row: 9 (F's Parry always), 40 (ifItChangesOutcome)
     /// and 72 (F holds no Parry weapon: parry draw 0), verified by replaying the draws. Their fixed seeds 1009, 1040 and
     /// 1072 are no other row's.
+    /// M1-17d-2 Task 2: AttackMode.Bash is appended, so each item's Bash cases take fixed seeds X400-X407 (mode 4); every
+    /// earlier case keeps its seed. No row here collides with them: every row is a melee or throw row whose seed offset
+    /// (mode * 100 + seed) is under 1000 and outside 400-407.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -283,7 +286,9 @@ public class WeaponPreviewTests
         bool toppler = weapon is not null && Weapons.FamilyOf(Base, weapon).Id is "family.mace" or "family.greatclub";
         // M1-16e-2 lead's call 21: the Push gate reads the family, so it reaches Gatebreaker (a gate is not a draw, so no
         // seed moves). weapon is null for None and the natural bite; ProfileShot's light crossbow is outside it.
-        bool pusher = weapon is not null && Weapons.FamilyOf(Base, weapon).Id is "family.warhammer" or "family.sling";
+        // M1-17d-2: a gate, not a draw, so no seed moves; only Bash cases, which are new, read it (the bash's Push).
+        bool pusher = (weapon is not null && Weapons.FamilyOf(Base, weapon).Id is "family.warhammer" or "family.sling")
+            || mode == AttackMode.Bash;
 
         // M1-16e-2 Task 4 (lead's call 21): the hero one square in from the map edge, so the adjacent hostile X at (0,0) is
         // beside the hero and, at distance 1, not beside F: only Wide Cleave's wielder ring reaches it. This draw trails
@@ -433,6 +438,13 @@ public class WeaponPreviewTests
         if (untrained)
         {
             rules = rules.WithUntrainedUnits([H]);
+        }
+
+        // M1-17d-2: a gate, not a draw, so no seed moves; only Bash cases, which are new, read it. The bash's training is
+        // the shield's (Armour.IsShieldTrained), which the weapon seam above leaves on.
+        if (untrained && mode == AttackMode.Bash)
+        {
+            rules = rules.WithArmourTraining([new UnitArmourTraining(H, ArmourTraining.Heavy, false)]);
         }
 
         if (seed == 7)
@@ -728,7 +740,8 @@ public class WeaponPreviewTests
 
         Assert.True(attack.Declinable);
         Assert.Null(attack.Verb);
-        string verb = Assert.IsType<string>(c.Rules.FindItem(attack.Weapon!)!.Weapon!.Verb);
+        // M1-17d-2: a bash's item is a shield, whose verb is its bash's (Armour.DeclaredVerb reads either).
+        string verb = Assert.IsType<string>(Armour.DeclaredVerb(c.Rules.FindItem(attack.Weapon!)!));
         Assert.DoesNotContain(attack.Verbs, v => v.Verb == verb);
         Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb == verb);
     }
@@ -2220,11 +2233,13 @@ public class WeaponPreviewTests
 
             if (c.Decline)
             {
-                declined.Add(c.Rules.FindItem(attack.Weapon!)!.Weapon!.Verb!);
+                // M1-17d-2: a bash's item is a shield, whose verb is its bash's.
+                declined.Add(Armour.DeclaredVerb(c.Rules.FindItem(attack.Weapon!)!)!);
             }
         }
 
-        AttackKind[] seenOk = [AttackKind.Melee, AttackKind.Reach, AttackKind.Throw, AttackKind.Launcher, AttackKind.Unarmed];
+        AttackKind[] seenOk =
+            [AttackKind.Melee, AttackKind.Reach, AttackKind.Throw, AttackKind.Launcher, AttackKind.Unarmed, AttackKind.Bash];
         foreach (var kind in seenOk)
         {
             Assert.Contains(ok, o => o.Kind == kind);
@@ -2234,7 +2249,8 @@ public class WeaponPreviewTests
         Assert.Contains(ok, o => o.Kind == AttackKind.Improvised && o.Haft);
 
         AttackKind[] seenOutOfRange =
-            [AttackKind.Melee, AttackKind.Reach, AttackKind.Throw, AttackKind.Launcher, AttackKind.Improvised, AttackKind.Unarmed];
+            [AttackKind.Melee, AttackKind.Reach, AttackKind.Throw, AttackKind.Launcher, AttackKind.Improvised, AttackKind.Unarmed,
+                AttackKind.Bash];
         foreach (var kind in seenOutOfRange)
         {
             Assert.Contains(kind, outOfRange);

@@ -17,8 +17,9 @@ namespace Dungeon.Core.AbilityModel;
 /// distances it reaches, and whether it is the <see cref="Haft"/> strike or a <see cref="Natural"/> attack. A monster's
 /// attack (M1-16b-2 Task 18) carries its <see cref="Profile"/>: its <see cref="Instance"/> is null, and its
 /// <see cref="Item"/> is the profile's weapon record, null for a natural attack. <see cref="Hand"/> (M1-16c-2 Task 12;
-/// lead's call 10) is the hand the attack is made with, <see cref="WeaponAttack.HandOf"/> its ability: the off hand for
-/// <c>act.offhand</c>, else the main hand (always for an unarmed strike and a monster's attack). <see cref="ShortGrip"/>
+/// lead's call 10) is the hand the source sits in: for a weapon, <see cref="WeaponAttack.HandOf"/> its ability (the off
+/// hand for <c>act.offhand</c>, else the main hand; always the main hand for an unarmed strike and a monster's attack);
+/// a bash: Off (M1-17d-2 lead's call 1), the shield's hand, while its ability's hand stays main. <see cref="ShortGrip"/>
 /// (M1-16e-2 Task 9; lead's call 17; owner answer 25) marks Short Grip's thrust inside the weapon's <c>minReach</c>
 /// (<see cref="WeaponAttack.ShortGripFor"/>): one extra disadvantage, folded with Strained and ranged in melee.
 /// </summary>
@@ -87,7 +88,8 @@ internal sealed record AttackPlan(
 /// <summary>
 /// A part 0 die a weapon attack can build (M1-16b-2 final review RC-1; <see cref="WeaponAttack.DerivedBoundProblem"/>):
 /// the <see cref="Die"/>, and whether an Exploit part can follow it (<see cref="Exploit"/>: a melee, reach, throw or
-/// launcher source; never the unarmed strike, an improvised blow or the haft).
+/// launcher source; never the unarmed strike, an improvised blow, the haft or the shield bash dice, which Exploit cannot
+/// follow, M1-17d-2).
 /// </summary>
 internal readonly record struct DerivedDie(WeaponDice Die, bool Exploit);
 
@@ -414,11 +416,15 @@ internal static class WeaponAttack
     /// <summary>
     /// The target-free checks (plan call 4; AB 14.3 step 2, cost-like, so before the target shape). First the off-hand
     /// attack (<see cref="OffHandAbility"/>; M1-16c-2 Task 12, lead's call 10): an improvised or unarmed input is
-    /// <see cref="CommandError.InvalidOption"/>, and a monster (a unit with any monster profile) has none,
+    /// <see cref="CommandError.InvalidOption"/> (a bash too, M1-17d-2), and a monster (a unit with any monster profile) has none,
     /// <see cref="CommandError.NoWeapon"/>. Otherwise a monster
     /// profile's attack (M1-16b-2 Task 18; plan call 25): the melee input only (and the unarmed input on a profile keyed to
     /// <see cref="AttackAbility"/>, M1-16d-1), else <see cref="CommandError.InvalidOption"/>, and nothing else is checked (no held weapon, no Loading). A <c>natural.*</c> id or a record with a declared ability
-    /// and no profile is <see cref="CommandError.InvalidOption"/> (<c>AbilityUse.Usable</c> refuses it first). Then
+    /// and no profile is <see cref="CommandError.InvalidOption"/> (<c>AbilityUse.Usable</c> refuses it first). A bash
+    /// (M1-17d-2; AR 10.2) is <see cref="CommandError.InvalidOption"/> for an ability whose cost is not an attack (lead's
+    /// call 2), a monster or a unit of the monster armour seam (AR 10.5; lead's call 3), else
+    /// <see cref="CommandError.NoWeapon"/> with no bashing shield in the active set's off hand
+    /// (<see cref="Armour.BashShield"/>; lead's call 4), and nothing else is checked. Then
     /// <see cref="CommandError.NoWeapon"/> (plan call 32): a melee, throw or
     /// improvised attack with no weapon in the ability's hand (<see cref="HandOf"/>: empty, or a focus or shield), or a
     /// throw with a weapon that has no thrown range or is a launcher. Then <see cref="CommandError.LoadingSpent"/> (WA-38): a
@@ -435,7 +441,7 @@ internal static class WeaponAttack
         var hand = HandOf(ability);
         if (hand == Hand.Off)
         {
-            if (mode is AttackMode.Improvised or AttackMode.Unarmed)
+            if (mode is AttackMode.Improvised or AttackMode.Unarmed or AttackMode.Bash)
             {
                 return CommandError.InvalidOption;
             }
@@ -461,6 +467,18 @@ internal static class WeaponAttack
         if (mode == AttackMode.Unarmed)
         {
             return CommandError.None;
+        }
+
+        if (mode == AttackMode.Bash)
+        {
+            // AR 10.2 / W 17.9: the bash replaces one attack of the Attack action (lead's call 2).
+            // AR 10.5: a monster's bash is an authored at-will (M1-22); a seam shield has no instance (lead's call 3).
+            if (ability.Cost.Kind != CostKind.Attack || IsMonster(rules, user) || rules.MonsterArmourOf(user) is not null)
+            {
+                return CommandError.InvalidOption;
+            }
+
+            return Armour.BashShield(rules, s, user) is null ? CommandError.NoWeapon : CommandError.None;
         }
 
         var held = Weapons.Held(rules, s, user, hand);
@@ -658,6 +676,9 @@ internal static class WeaponAttack
     /// hand in <see cref="AttackSource.Hand"/>.
     /// <list type="bullet">
     /// <item>Unarmed: <see cref="AttackKind.Unarmed"/>, die (0, 0), bludgeoning, distance 1.</item>
+    /// <item>Bash (M1-17d-2; AR 10.2): <see cref="AttackKind.Bash"/> with the active set's off-hand shield
+    /// (<see cref="Armour.BashShield"/>) and its instance, the bash's first die, its type after Spiked Boss
+    /// (<see cref="Properties.TypeOf"/>; lead's call 5), distance 1, in <see cref="Hand.Off"/> (lead's call 1).</item>
     /// <item>Melee with a launcher: <see cref="AttackKind.Launcher"/>, its damage die, 1 to its range.</item>
     /// <item>Melee within reach: <see cref="AttackKind.Melee"/> at distance 1, <see cref="AttackKind.Reach"/> at 2 or more;
     /// the damage die (versatile when the off hand is empty), its reach.</item>
@@ -701,6 +722,7 @@ internal static class WeaponAttack
                 AttackMode.Melee => Melee(rules, s, user, distance, hand),
                 AttackMode.Throw => Thrown(rules, s, user, hand),
                 AttackMode.Improvised => Improvised(rules, s, user, mode, hand),
+                AttackMode.Bash => Bashed(rules, s, user),
                 _ => throw new ArgumentOutOfRangeException(nameof(mode)),
             };
         if (source is null || distance < source.MinRange)
@@ -965,7 +987,20 @@ internal static class WeaponAttack
             improvised.HaftStrike, false, Hand: hand);
     }
 
-    // The instance id in `hand` of the active set; Ready or the caller has checked it holds a weapon.
+    // The shield bash (M1-17d-2; AR 10.2): the active set's off-hand shield, which Ready has checked bashes; the bash's
+    // first die, its type after Spiked Boss (Properties.TypeOf; lead's call 5: fixed here, so it stays on untrained or
+    // Strained), distance 1, the shield's instance, in the off hand (lead's call 1).
+    private static AttackSource Bashed(RulesContext rules, GameState s, UnitId user)
+    {
+        var shield = Armour.BashShield(rules, s, user)!;
+        var bash = shield.Shield!.Bash!;
+        return new AttackSource(
+            AttackKind.Bash, AttackMode.Bash, shield, InstanceIn(s, user, Hand.Off), bash.Dice[0],
+            Properties.TypeOf(rules, shield, bash.DamageType), 1, 1, Haft: false, Natural: false, Hand: Hand.Off);
+    }
+
+    // The instance id in `hand` of the active set; Ready or the caller has checked it holds a weapon, or for a bash a
+    // shield.
     private static int InstanceIn(GameState s, UnitId user, Hand hand) =>
         Inventory.At(s, new WeaponSetSlot(user, Inventory.Active(s, user), hand))!.Id;
 
@@ -990,9 +1025,11 @@ internal static class WeaponAttack
     /// <list type="bullet">
     /// <item>Trained: <see cref="Training.IsTrained"/> in the weapon's family for a weapon, reach, throw or launcher attack
     /// (a profile's item included); the haft strike likewise, and never an improvised blow (W 13); always unarmed and
-    /// always a natural attack (ruling 1), which has no family to ask.</item>
+    /// always a natural attack (ruling 1), which has no family to ask. A bash (M1-17d-2 lead's call 6) is trained when
+    /// the user is shield-trained (<see cref="Armour.IsShieldTrained"/>).</item>
     /// <item>Strained (W 10.1): any attack with an item whose holder is below its Strength threshold, the haft and an
-    /// improvised blow included; never unarmed.</item>
+    /// improvised blow included; never unarmed, and never a bash (lead's call 7: a Strained shield turns the bash's verb
+    /// off, <see cref="Armour.IsStrainedBy"/>, but gives no attack disadvantage).</item>
     /// <item>Ranged in melee (W 9.2): a throw or launcher shot, not with a <c>pointBlank</c> weapon, while
     /// <see cref="HostileAdjacent"/>.</item>
     /// <item>Candidates: for a monster profile, the record's declared ability, else Strength (plan call 25); otherwise the
@@ -1104,7 +1141,8 @@ internal static class WeaponAttack
     /// <summary>
     /// Whether <paramref name="user"/> may decline the verb of its weapon attack of <paramref name="mode"/> (M1-16c-2
     /// lead's call 6; W 7.1): its weapon's verb is <c>optional</c> (Push, Topple, Cleave). Never for an unarmed strike or
-    /// an improvised blow. A monster profile reads its item's verb (none for a natural attack); otherwise the ability's
+    /// an improvised blow. A monster profile reads its item's verb (none for a natural attack); a bash reads its shield's
+    /// bash verb (M1-17d-2 lead's call 8); otherwise the ability's
     /// hand of the active set (<see cref="HandOf"/>, <see cref="Weapons.Held"/>; M1-16c-2 Task 12). It reads the weapon,
     /// not whether the verb is on for this attack, so an optional verb that is off (untrained, Strained, a delivery
     /// outside its modes) is still declinable, a no-op. Draws nothing; the command boundary (<c>AbilityUse.Targetable</c>)
@@ -1124,6 +1162,10 @@ internal static class WeaponAttack
         {
             return false;
         }
+        else if (mode == AttackMode.Bash)
+        {
+            verb = Armour.BashShield(rules, s, user)?.Shield!.Bash!.Verb;
+        }
         else
         {
             verb = Weapons.Held(rules, s, user, HandOf(ability))?.Weapon?.Verb;
@@ -1138,7 +1180,7 @@ internal static class WeaponAttack
     /// <list type="bullet">
     /// <item>no item: an unarmed strike or a <c>natural.*</c> attack (W 13);</item>
     /// <item>an improvised blow, the haft strike included (W 13);</item>
-    /// <item>untrained (W 10.2) or Strained (W 10.1);</item>
+    /// <item>untrained (W 10.2) or Strained (W 10.1), or for a bash a shield's strain (AR 7.1);</item>
     /// <item>no such verb, or one of a later wave (W 21.1);</item>
     /// <item>a delivery outside the verb's <c>modes</c> (a melee or reach attack is <see cref="VerbDelivery.Melee"/>);</item>
     /// <item>a minion wielder with a verb inert on a minion (W 21.1 rule 7, <see cref="Weapons.InertOnMinion"/>).</item>
@@ -1160,7 +1202,7 @@ internal static class WeaponAttack
             return null;
         }
 
-        var verb = rules.FindVerb(source.Item.Weapon!.Verb);
+        var verb = rules.FindVerb(source.Kind == AttackKind.Bash ? source.Item.Shield!.Bash!.Verb : source.Item.Weapon!.Verb);
         if (verb is null || Waves.IsInert(verb.Wave))
         {
             return null;
@@ -1168,7 +1210,7 @@ internal static class WeaponAttack
 
         VerbDelivery delivery = source.Kind switch
         {
-            AttackKind.Melee or AttackKind.Reach => VerbDelivery.Melee,
+            AttackKind.Melee or AttackKind.Reach or AttackKind.Bash => VerbDelivery.Melee,
             AttackKind.Throw => VerbDelivery.Thrown,
             AttackKind.Launcher => VerbDelivery.Launcher,
             _ => throw new InvalidOperationException($"An attack of kind {source.Kind} with an item has no verb delivery."),
@@ -1324,10 +1366,16 @@ internal static class WeaponAttack
             _ when found.Natural => true,
             AttackKind.Unarmed => true,
             AttackKind.Improvised => found.Haft && Training.IsTrained(rules, paid, user, Weapons.FamilyOf(rules, item!)),
+            // M1-17d-2 lead's call 6: the shield's training, never the weapon seam. Not seam-aware (PartsOf's `entry is not
+            // null ||` form): Ready refuses a seam unit's bash, so it never reaches here.
+            AttackKind.Bash => Armour.IsShieldTrained(rules, paid, user),
             _ => Training.IsTrained(rules, paid, user, Weapons.FamilyOf(rules, item!)),
         };
-        bool strained = item is not null && Weapons.IsStrained(rules, paid, user, item);
-        var verb = VerbOf(rules, paid, user, found, trained, strained, reaction: IsReaction(role));
+        bool strained = found.Kind != AttackKind.Bash && item is not null && Weapons.IsStrained(rules, paid, user, item);
+        // M1-17d-2 lead's call 7 (AR 7.1): a Strained shield turns the bash's verb off; the frame's Strained (W 10.1's
+        // attack disadvantage) stays false for a bash.
+        bool verbOff = found.Kind == AttackKind.Bash ? Armour.IsStrainedBy(rules, paid, user, item!) : strained;
+        var verb = VerbOf(rules, paid, user, found, trained, verbOff, reaction: IsReaction(role));
         // M1-16e-2 lead's call 16 (W 18.4 Paired Throw): the off-hand Nick throw of a Paired Throw weapon is not made
         // ranged in melee. A main-hand throw, and an off-hand throw Nick does not apply to, keep W 9.2's disadvantage.
         bool pairedThrow = role == AttackRole.OffHand

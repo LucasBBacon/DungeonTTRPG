@@ -274,7 +274,7 @@ public class ArmourPropertyInertTests
         var (error, source) = WeaponAttack.Source(Rules, s, H, pick.Ability, pick.Mode, 1, loading: false);
         Assert.Equal(CommandError.None, error);
         Assert.Equal(AttackKind.Unarmed, source!.Kind);
-        Assert.DoesNotContain(Enum.GetNames<AttackMode>(), n => n.Contains("Bash", StringComparison.Ordinal));
+        // M1-17d-2 Task 2: AttackMode.Bash exists; the OA pick stays unarmed until Task 6, which deletes this test.
 
         // The control: Heavy Push on a weapon (Gatebreaker) is live.
         Assert.Equal(2, WeaponAttack.PushSquaresFor(Rules, Record(Gatebreaker), Rules.FindVerb(VerbIds.Push)));

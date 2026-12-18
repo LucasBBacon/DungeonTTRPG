@@ -126,6 +126,7 @@ public class CommandLogTests
     [InlineData(AttackMode.Throw, "throw")]
     [InlineData(AttackMode.Improvised, "improvised")]
     [InlineData(AttackMode.Unarmed, "unarmed")]
+    [InlineData(AttackMode.Bash, "bash")]
     public void An_attack_mode_round_trips_through_the_log(AttackMode mode, string name)
     {
         var command = new UseAbilityCommand(Hero, "act.attack", new UnitsTarget([Ally]), mode);
@@ -157,6 +158,7 @@ public class CommandLogTests
     [Theory]
     [InlineData(null, "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"act.attack\",\"targets\":[2],\"declineVerb\":true}")]
     [InlineData(AttackMode.Melee, "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"act.attack\",\"targets\":[2],\"attackMode\":\"melee\",\"declineVerb\":true}")]
+    [InlineData(AttackMode.Bash, "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"act.attack\",\"targets\":[2],\"attackMode\":\"bash\",\"declineVerb\":true}")]
     public void A_verb_opt_out_round_trips_through_the_log(AttackMode? mode, string line)
     {
         var command = new UseAbilityCommand(Hero, "act.attack", new UnitsTarget([Ally]), mode, DeclineVerb: true);

@@ -154,7 +154,8 @@ public class DualWieldTests
     [Theory]
     [InlineData(AttackMode.Improvised)]
     [InlineData(AttackMode.Unarmed)]
-    public void An_improvised_or_unarmed_off_hand_attack_is_refused(AttackMode mode)
+    [InlineData(AttackMode.Bash)]
+    public void An_improvised_unarmed_or_bash_off_hand_attack_is_refused(AttackMode mode)
     {
         var main = Done(Scene(7, Dagger, Dagger), Command(H, F));
         Assert.Equal(CommandError.InvalidOption, AbilityUse.CheckTarget(R, main.State, H, OffHand, new UnitsTarget([F]), mode));

@@ -37,11 +37,11 @@ public class WeaponPreviewBasicsTests
 
     private static readonly RulesContext R = Rules();
 
-    // The hero (1) at (0,0) and the foe (2) at (distance, 0) on the open map, armed, in a fight.
-    private static GameState Scene(RulesContext rules, Unit hero, int distance, string? main)
+    // The hero (1) at (0,0) and the foe (2) at (distance, 0) on the open map, armed (`off` in the off hand), in a fight.
+    private static GameState Scene(RulesContext rules, Unit hero, int distance, string? main, string? off = null)
     {
         var s = GameState.Create(Open, [hero, Foe(2, distance, 0)], 7);
-        s = Arm(rules, s, H, main);
+        s = Arm(rules, s, H, main, off);
         return InFight(s, H, F);
     }
 
@@ -97,6 +97,26 @@ public class WeaponPreviewBasicsTests
         Assert.Equal(plan.Parts.ToArray(), t.Parts.ToArray());
         Assert.Equal(plan.Setup, t.Setup);
         Assert.Equal((plan.Strained, plan.Spec.Trained, plan.RangedInMelee), (attack.Strained, attack.Trained, attack.RangedInMelee));
+        Assert.Empty(attack.Warnings);
+    }
+
+    // M1-17d-2 (AR 10.2; plan departure: not a Kinds row, whose weapon is the main-hand argument): the keen Dexterity
+    // hero's bash previews Strength, the shield's parts and no Exploit, as its plan does.
+    [Fact]
+    public void A_bash_previews_Strength_parts_and_no_Exploit()
+    {
+        var s = Give(Scene(R, Hero(1, 0, 0, 1, 3), 1, null, off: ItemFixtures.Shield), H, KeenId);
+        var t = Only(PreviewOf(R, s, AttackMode.Bash));
+        var plan = WeaponAttack.Plan(R, Paid(R, s), H, R.Ability(Attack), AttackMode.Bash, F);
+
+        var attack = Assert.IsType<WeaponAttackPreview>(t.Attack);
+        Assert.Equal(AttackKind.Bash, attack.Kind);
+        Assert.Equal(Ability.Strength, attack.Ability);
+        Assert.Equal(ItemFixtures.Shield, attack.Weapon);
+        Assert.Equal(0, attack.ExploitDice);
+        Assert.Equal(0, plan.ExploitDice);
+        Assert.Equal(plan.Parts.ToArray(), t.Parts.ToArray());
+        Assert.Equal(plan.Setup, t.Setup);
         Assert.Empty(attack.Warnings);
     }
 

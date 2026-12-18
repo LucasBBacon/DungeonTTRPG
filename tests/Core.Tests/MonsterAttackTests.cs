@@ -330,6 +330,9 @@ public class MonsterAttackTests
     [InlineData(AttackMode.Throw)]
     [InlineData(AttackMode.Improvised)]
     [InlineData(AttackMode.Unarmed)]
+    // M1-17d-2: the profile branch refuses the bash before any held item is read (pin: passes at HEAD; control: the
+    // melee input below).
+    [InlineData(AttackMode.Bash)]
     public void A_profile_throws_nothing(AttackMode mode)
     {
         var rules = With(NaturalProfile(NaturalBite), ItemProfile(MonsterStrike, Dagger));
