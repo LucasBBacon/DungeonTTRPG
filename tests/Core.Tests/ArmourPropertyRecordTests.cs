@@ -117,6 +117,8 @@ public class ArmourPropertyRecordTests
         Assert.Null(Property("prop.hailguard").Reaction);
         // M1-17f-2 Task 3 (lead's call 14): Hailguard carries an automatic gear policy, not a reaction descriptor.
         Assert.Equal(new VerbPolicy(ReactionMode.Always, VerbTargetFilter.NonMinion), Property("prop.hailguard").Policy);
+        // Re-pinned in M1-17g-1 Task 4: Unbowed carries the same automatic gear policy (owner answers OQ2 (a), OQ3 (b)).
+        Assert.Equal(new VerbPolicy(ReactionMode.Always, VerbTargetFilter.NonMinion), Property("prop.unbowed").Policy);
         // Re-pinned in M1-17g-1 Task 3: Double Ring's fight pool (AR 14.4; lead's call 7).
         Assert.Equal(new PropertyPool(RefillTag.Fight, null), Property("prop.double_ring").Pool);
         var doubleRing = Property("prop.double_ring").Bands!;

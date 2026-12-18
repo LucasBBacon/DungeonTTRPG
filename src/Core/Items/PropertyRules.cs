@@ -83,6 +83,13 @@ public static class PropertyRules
     public const string HailguardId = "prop.hailguard";
 
     /// <summary>
+    /// Unbowed (AR 14.2), read by id at the gear step (<c>Armour.GearPreventionOf</c>; M1-17g-1): Prone that would land on
+    /// the wearer does not, spending one charge. Also the policy key of its automatic gear policy (<c>always</c>,
+    /// <c>nonMinion</c>; owner answers OQ2 (a), OQ3 (b)).
+    /// </summary>
+    public const string UnbowedId = "prop.unbowed";
+
+    /// <summary>
     /// The properties carried out of M1 (owner answer 18; lead's call 12), ordinal: the six Edge records, Parrying,
     /// Ricochet, Fan Throw, Lunge Guard, Deflect and Driving Graze (M2), and Reaping (M3). Each has a record; an M1 item
     /// holding one is refused. A code list, never a record field.

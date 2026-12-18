@@ -20,7 +20,8 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// inside the roll-mode cap (Forewarned_gives_disadvantage_until_the_first_turn; ForewarnedTests, RollModeCapTests);
 /// Hailguard went live in M1-17f-2 Task 4, in the cap's charges tier (Hailguard_gives_a_ranged_shot_disadvantage;
 /// HailguardTests). Every M1-17f record is live; Double Ring went live in M1-17g-1 Task 3, as Ringed's signature at the gear step
-/// (RingedTests); the two left, Unbowed and Adamant, are M1-17g's. Raise and Shadowed went live in M1-17f-1 (RaiseTests,
+/// (RingedTests), and Unbowed in M1-17g-1 Task 4, at the gear step with its automatic policy
+/// (Unbowed_stops_Prone_and_spends_a_charge; UnbowedTests); the last left, Adamant, is M1-17g-2's. Raise and Shadowed went live in M1-17f-1 (RaiseTests,
 /// ShadowedTests); their grants are read through their records (The_gear_grants_are_read_through_their_records). Low
 /// Stance went live in M1-17f-1 too, read through <c>Armour.SignatureOn</c> (Low_Stance_stops_the_Shove_push). Where no M1 path reaches a record cheaply, a
 /// source scan stands in for the outcome pin. The live ones (Fitted, Muffled, element-proof, Quickdraw on a shield; Spiked
@@ -218,12 +219,12 @@ public class ArmourPropertyInertTests
         Assert.NotNull(Resolution.ForcedPlanOf(Rules, Scene(hideSeed, Hide), p1, Rules.Ability(Shove), e3));
     }
 
-    // --- Outcome pin (M1-17g) ---
+    // --- Unbowed is live (M1-17g-1 Task 4) ---
 
-    // pin: passes at HEAD behaviourally; positive control named (the Gear step ran); M1-17g flips it into an
-    // outcome-change test.
+    // Flipped in M1-17g-1 Task 4 (was Unbowed_is_inert_until_M1_17g): Unbowed stops the Prone at the gear step and
+    // spends one charge; its scene is unchanged.
     [Fact]
-    public void Unbowed_is_inert_until_M1_17g()
+    public void Unbowed_stops_Prone_and_spends_a_charge()
     {
         // W a party unit at Str 1 (chain mail's threshold, so not Strained) wearing the Kneeguard Mail (Unbowed).
         var w = Fixtures.Hero;
@@ -236,22 +237,33 @@ public class ArmourPropertyInertTests
             ],
             7,
             hero: w);
+        int mail = s.NextItemId;
         s = ItemFixtures.Seed(Rules, s, (KneeguardMail, new ArmourSlot(w), 1)).State;
-        Assert.Contains(Record(KneeguardMail).Properties, p => p == "prop.unbowed");
+        Assert.Contains(Record(KneeguardMail).Properties, p => p == PropertyRules.UnbowedId);
 
         // TriggerAction enters at Blocks and skips only the contest, so nothing is drawn and the Gear step runs.
-        var (events, _, outcome, ran) = Conditions.Run(
-            Rules, s, new ConditionApplication("cond.prone", w, new EffectSource(new UnitId(3)), ConditionEntry.TriggerAction));
+        var app = new ConditionApplication(Conditions.ProneId, w, new EffectSource(new UnitId(3)), ConditionEntry.TriggerAction);
+        var (events, next, outcome, ran) = Conditions.Run(Rules, s, app);
         Assert.Contains(PipelineStep.Gear, ran);
-        Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
-        Assert.DoesNotContain(events, e => e is ConditionResisted);
+        Assert.Equal((ConditionOutcomeKind.Resisted, ConditionResistReason.ArmourVerb), (outcome.Kind, outcome.Reason));
+        Assert.Equal(
+            new GameEvent[]
+            {
+                new ItemChargeSpent(w, mail, PropertyRules.UnbowedId),
+                new ArmourVerbFired(w, PropertyRules.UnbowedId, Conditions.ProneId),
+                new ConditionResisted(Conditions.ProneId, w, new EffectSource(new UnitId(3)), ConditionResistReason.ArmourVerb),
+            },
+            events.ToArray());
+        Assert.Equal(0, ItemPools.Current(Rules, next, Inventory.Find(next, mail)!, PropertyRules.UnbowedId));
+
+        // Band 1 holds one use: a second Prone lands.
+        Assert.Equal(ConditionOutcomeKind.Applied, Conditions.Run(Rules, next, app).Outcome.Kind);
     }
 
     // --- The source scan (no reader until the live PR) ---
 
     public static TheoryData<string, string> Unread => new()
     {
-        { "prop.unbowed", "M1-17g" },
         { "prop.adamant", "M1-17g" },
     };
 
@@ -263,7 +275,8 @@ public class ArmourPropertyInertTests
     // Forewarned's and Ghost Step's rows went in M1-17f-2 Task 2: each is read by id through PropertyRules
     // (The_source_scan_finds_the_live_readers). Hailguard's row went in M1-17f-2 Task 4: it is read by id through
     // PropertyRules (Armour.HailguardOf). Every M1-17f row is gone. Double Ring's row went in M1-17g-1 Task 3: it is
-    // read by id through PropertyRules (Armour.GearPreventionOf). The two left (Unbowed and Adamant) are M1-17g's.
+    // read by id through PropertyRules (Armour.GearPreventionOf), and Unbowed's in M1-17g-1 Task 4, likewise (its
+    // candidate in Armour.GearPreventionOf). The last row, Adamant, is M1-17g-2's.
     // A text scan, as ArchitectureTests' armour-verb scan: a reader that builds the id from parts escapes it.
     [Theory]
     [MemberData(nameof(Unread))]
@@ -301,6 +314,9 @@ public class ArmourPropertyInertTests
 
         // M1-17g-1 Task 3: Double Ring went live through PropertyRules' id (Armour.GearPreventionOf's Ringed key line).
         Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.double_ring"));
+
+        // M1-17g-1 Task 4: Unbowed went live through PropertyRules' id (Armour.GearPreventionOf's Unbowed candidate).
+        Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.unbowed"));
     }
 
     // M1-17f-1 Tasks 3 and 4: the positive control that replaces Raise's and Shadowed's Unread rows. Neither needs an id in

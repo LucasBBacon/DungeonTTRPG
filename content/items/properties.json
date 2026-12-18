@@ -50,7 +50,7 @@
     {"id": "prop.short_grip", "table": "verb", "verb": "verb.receive", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": []},
     {"id": "prop.spiked_boss", "table": "shieldMinor", "value": 1, "wave": "M1", "test": ["type"], "effectKinds": ["typeChange"], "eligible": {"shieldKinds": ["shield"]}, "typeChange": {"mode": "whole", "damageTypes": ["piercing"]}, "hook": "hook.prop.spiked_boss"},
     {"id": "prop.thunderous", "table": "weaponMajor", "value": 2, "wave": "M1", "test": ["charge"], "effectKinds": ["forcedMove", "condition"], "eligible": {"familyTags": ["impact"]}, "pool": {"refill": "rest"}, "bands": {"b1": {"uses": 1}, "b2": {"uses": 1}, "b3": {"uses": 2}}, "grants": {"ability": "ability.item.thunderous"}},
-    {"id": "prop.unbowed", "table": "armourMinor", "value": 1, "wave": "M1", "test": ["prevent", "charge"], "effectKinds": ["preventCondition"], "eligible": {"notFamilies": ["family.hide"]}, "pool": {"refill": "rest"}, "bands": {"b1": {"uses": 1}, "b2": {"uses": 1}, "b3": {"uses": 2}}, "negates": ["prone"], "hook": "hook.prop.unbowed"},
+    {"id": "prop.unbowed", "table": "armourMinor", "value": 1, "wave": "M1", "test": ["prevent", "charge"], "effectKinds": ["preventCondition"], "eligible": {"notFamilies": ["family.hide"]}, "pool": {"refill": "rest"}, "bands": {"b1": {"uses": 1}, "b2": {"uses": 1}, "b3": {"uses": 2}}, "policy": {"kind": "always", "filter": "nonMinion"}, "negates": ["prone"], "hook": "hook.prop.unbowed"},
     {"id": "prop.wide_cleave", "table": "verb", "verb": "verb.cleave", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": []}
   ]
 }

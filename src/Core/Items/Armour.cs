@@ -358,6 +358,14 @@ public static class Armour
     /// use and does not add to it (lead's call 7). No policy, no filter and no faction gate (AR 14.1: <c>fight</c> uses always
     /// fire; lead's call 5), and no combat gate (lead's call 9: a use spent out of combat refills at the next fight
     /// start).</item>
+    /// <item>Unbowed (<see cref="PropertyRules.UnbowedId"/>, AR 14.2; M1-17g-1): the condition is Prone, the record carries
+    /// its automatic policy (a record without one reports no prevention rather than <see cref="Reactions.Mode"/>
+    /// throwing), the worn armour's Unbowed pool has a charge left (which requires the worn record to declare it), the
+    /// policy filter keeps nothing out (<see cref="Reactions.Filtered(GameState, VerbPolicy?, UnitId)"/>: a minion
+    /// source; the filter is <c>nonMinion</c>, owner answer OQ3 (b); a null source is unfiltered), and the wearer's
+    /// setting fires as <see cref="HailguardOf"/>'s does (<see cref="ReactionMode.AskMe"/> decided as always with no
+    /// prompt, OQ2 (a)). A property, so no verb, training, Strained or minion-wearer gate (lead's call 15), and no faction
+    /// gate (lead's call 5).</item>
     /// </list>
     /// Pure; draws nothing; spends nothing. The pipeline's gear step and its re-check read it, and spend it through
     /// <see cref="SpendGearPrevention"/>; the preview reads it too.
@@ -382,6 +390,20 @@ public static class Armour
         {
             var key = SignatureOn(rules, s, app.Target, PropertyRules.DoubleRingId) ? PropertyRules.DoubleRingId : ArmourVerbIds.Ringed;
             return PreventionCurrent(rules, s, armour, key) >= 1 ? new GearPrevention(armour.Id, key) : null;
+        }
+
+        if (string.Equals(app.ConditionId, CoreConditions.ProneId, StringComparison.Ordinal)
+            && rules.FindProperty(PropertyRules.UnbowedId) is { Policy: { } policy }
+            && ItemPools.Current(rules, s, armour, PropertyRules.UnbowedId) is >= 1
+            && !(app.Source.Unit is { } source && Reactions.Filtered(s, policy, source)))
+        {
+            bool fires = Reactions.Mode(rules, s, app.Target, PropertyRules.UnbowedId) switch
+            {
+                ReactionMode.Always or ReactionMode.AskMe => true,
+                ReactionMode.WhilePoolAtLeastHalf => Reactions.PropertyPoolAtLeastHalf(rules, s, armour, PropertyRules.UnbowedId),
+                _ => false,
+            };
+            return fires ? new GearPrevention(armour.Id, PropertyRules.UnbowedId) : null;
         }
 
         return null;
