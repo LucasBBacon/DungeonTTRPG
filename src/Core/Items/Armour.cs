@@ -570,6 +570,21 @@ public static class Armour
     }
 
     /// <summary>
+    /// The shield whose bash <paramref name="unit"/> can make (AR 10.2): the active set's off-hand inventory shield with a
+    /// bash; null for a <see cref="RulesContext.MonsterArmours"/> seam unit (AR 10.5; its shield has no instance), an empty
+    /// or weapon-holding off hand, or a bashless kind. It never returns an item with no instance.
+    /// </summary>
+    internal static ItemDefinition? BashShield(RulesContext rules, GameState s, UnitId unit)
+    {
+        if (rules.MonsterArmourOf(unit) is not null)
+        {
+            return null;
+        }
+
+        return ActiveShieldOf(rules, s, UnitOf(rules, s, unit)) is { Shield.Bash: not null } shield ? shield : null;
+    }
+
+    /// <summary>
     /// The Dexterity term of AC (AR 6.1 <c>dex</c>; lead's call 4): the whole of <paramref name="dex"/> for
     /// <see cref="DexMode.Full"/>, at most <paramref name="cap"/> for <see cref="DexMode.Capped"/> (a negative applies), 0
     /// for <see cref="DexMode.None"/>. <paramref name="dex"/> is folded Dexterity, conditions included.
