@@ -201,6 +201,19 @@ public static class Armour
     }
 
     /// <summary>
+    /// The charged bonus in the AC <paramref name="ac"/> meets on <paramref name="unit"/> (AR 8.1 rule 6's charged
+    /// exclusion; M1-17f-2 lead's call 7): <see cref="RaiseBonus"/> while the unit is raised and the attack meets its
+    /// shield part, else 0. It reads the AC term, so under <see cref="AcAttack.Pry"/> it is 0. <see cref="PartsOf"/>'s
+    /// shield term is above 0 exactly when the held part is, since Raise is added only then. Fortified is the M1-17f-1
+    /// lead's call 11 deferral. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    internal static int ChargedBonus(RulesContext rules, GameState s, UnitId unit, AcAttack ac)
+    {
+        var u = UnitOf(rules, s, unit);
+        return ac.Pry || !u.Budget.Raised ? 0 : PartsOf(rules, s, u).Shield > 0 ? RaiseBonus : 0;
+    }
+
+    /// <summary>
     /// The Strength threshold of <paramref name="item"/> (AR 7.1, AR 16.2): for armour, its family's
     /// <see cref="ArmourFamilyFacts.StrengthClass"/>; for a shield, its family's <see cref="ShieldFamilyFacts.StrengthClass"/>;
     /// read through <see cref="ArmourTuning.Threshold"/>, so null for <see cref="ArmourStrengthClass.None"/>. Null for any
