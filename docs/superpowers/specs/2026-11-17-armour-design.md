@@ -551,7 +551,8 @@ reduction piercing on that attack roll (9.1), sharing the reduction cap of 4 wit
   is M2. Clatter reads it.
 - **Weighty never reads `CountsAsHeavy`:** `Armour.HeavySpeedPenalty`
   reads worn heavy armour directly, so the trait, when it lands, costs no
-  speed. Natural armour is never Weighty, Stiff, Clatter or Strained
+  speed. Natural armour is never Weighty, Stiff or Clatter and never
+  strains; a monster seam entry's `Shield` can still strain its bearer
   **(M1-17c lead's calls 3 and 4)**.
 
 ### 6.2 Categories and values

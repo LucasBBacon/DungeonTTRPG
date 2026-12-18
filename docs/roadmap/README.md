@@ -2579,7 +2579,8 @@ Behaviour changes: a unit in worn heavy armour moves 1 less; a unit below its ar
 threshold moves 2 less (once); a unit in worn heavy armour has 5 less Stealth, checks and passive; a unit in worn
 medium or heavy armour rolls Acrobatics checks with disadvantage. Bad records widen the throw surface: a non-armour or
 unknown record in the armour slot, or an unknown record in the active off hand, now throws on speed reads (and the
-armour slot on Stealth and skill-check reads), as it already did on AC; no existing test reaches one.
+armour slot on Stealth reads and on Acrobatics checks, the only skill Stiff reads), as it already did on AC; no
+existing test reaches one.
 
 Test numbers that moved: none. No existing test number moved. Every armoured fixture unit has Strength 0, so each
 chain-mail wearer is now Strained at speed 3 with Clatter and Stiff, and no existing test reads those values on them
