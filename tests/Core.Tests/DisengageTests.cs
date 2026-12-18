@@ -199,7 +199,7 @@ public class DisengageTests
         var plain = Fight();
         var s = Disengaged(plain, P1);
         var json = Snapshot.Save(s);
-        Assert.StartsWith("{\"version\":20,", json);
+        Assert.StartsWith("{\"version\":21,", json);
         Assert.Contains("\"movementGranted\":0,\"disengaged\":true,\"attacksUsed\":0", json);
 
         var loaded = Snapshot.Load(json);
@@ -222,10 +222,10 @@ public class DisengageTests
     [Fact]
     public void A_v12_save_is_refused()
     {
-        var json = Snapshot.Save(Calm()).Replace("{\"version\":20,", "{\"version\":12,");
+        var json = Snapshot.Save(Calm()).Replace("{\"version\":21,", "{\"version\":12,");
         var ex = Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(json));
         Assert.Equal(12, ex.Found);
-        Assert.Contains("it reads version 20", ex.Message);
+        Assert.Contains("it reads version 21", ex.Message);
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public class DisengageTests
         var json = Snapshot.Save(later);
         Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
         const string Charged = "\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,"
-            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0}";
+            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false}";
         Assert.Contains(Charged, json);
         Assert.Throws<SnapshotFormatException>(
             () => Snapshot.Load(json.Replace(Charged, Charged.Replace("\"disengaged\":false", "\"disengaged\":true"))));
@@ -270,9 +270,9 @@ public class DisengageTests
 
         var marked = Turns.MarkOpener(held, P1, new OpenerCharge(action, []));
         var json = Snapshot.Save(marked with { Combat = new CombatState([P2, E3, P1], 0, 1) });
-        const string Tail = "\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0}";
+        const string Tail = "\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false}";
         string badTail = $"\"attacksUsed\":{used},\"attacksAllowed\":{allowed},\"actionWeapon\":{actionWeapon?.ToString() ?? "null"},"
-            + $"\"bonusWeapon\":{bonusWeapon?.ToString() ?? "null"},\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0}}";
+            + $"\"bonusWeapon\":{bonusWeapon?.ToString() ?? "null"},\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false}}";
         string charged = "\"charged\":{";
         int at = json.IndexOf(charged, StringComparison.Ordinal);
         Assert.True(at >= 0);

@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_twenty_seven()
+    public void Gen_version_is_one_and_rules_version_is_twenty_eight()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-17e: the AR 10.4 window tiers, Interpose and the Floorer widening.
-        Assert.Equal(27, RulesVersion.Current);
+        // M1-17f-1: Raise, Shadowed, Sure-Footed and Low Stance live; gear grants; the budget's Raised bit.
+        Assert.Equal(28, RulesVersion.Current);
     }
 }
