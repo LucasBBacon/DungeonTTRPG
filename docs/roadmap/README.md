@@ -2835,7 +2835,8 @@ Rulings made while building (each in the plan's ledger):
   fixture only).
 - `OpportunityWeaponTests.A_shield_bash_OA_pushes_the_mover_and_ends_its_move` asserts the push size (the mover's
   `ForcedMoved` has `Squares == 1`) and that no move of the mover follows the Push, not the exact squares (Task 6);
-  `ShieldBashPropertyTests.A_Wicket_bash_OA_pushes_2` pins the squares.
+  `ShieldBashPropertyTests.A_Wicket_bash_OA_pushes_2` pins the squares. `ParryTests`' bash OA twin drops the HP and
+  position asserts, as a parried bash changes neither (Task 6).
 
 FYIs (what changes for players):
 - A trained hero with a shield and no main-hand melee weapon now makes a shield bash as its opportunity attack: Str +
@@ -2871,7 +2872,8 @@ Test numbers that moved:
   → 3; `WeaponTargetingTests.NoWeapon_matrix` 11 → 15;
   `MovementFactsTests.Only_a_light_main_hand_Attack_action_attack_sets_the_trigger` 10 → 11 (the `("bash", 0, 1)` row);
   `WeaponQueryTests.Attack_abilities_by_mode` (`ModeRows`) 11 → 13; `ParryTests.Parry_answers_every_close_attack`
-  (`CloseRows`) 5 → 6; `OptOutTests.OffOptional` 2 → 4; `VerbAvailabilityTests.Cases` +5.
+  (`CloseRows`) 5 → 6; `OptOutTests.OffOptional` 2 → 4; `VerbAvailabilityTests.Cases` +5; new theory
+  `WeaponPreviewBasicsTests.A_bash_warns_for_an_untrained_or_strained_shield` (6 rows).
 - Re-pinned (Task 2): `WeaponPreviewTests.AssertDeclinedVerb` and `The_property_covers_every_kind` read the declined
   verb through `Armour.DeclaredVerb(item)` (a shield has no `weapon` block); `seenOk` and `seenOutOfRange` gain
   `AttackKind.Bash`; `Generate` adds the shield seam for an untrained Bash case and widens `pusher` to Bash cases (gates,

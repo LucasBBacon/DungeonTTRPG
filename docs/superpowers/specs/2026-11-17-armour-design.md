@@ -1051,7 +1051,7 @@ never read from the damage:
   (`Armour.BashShield`; the source's hand is Off, the only hand a shield
   sits in). The ability stays `act.attack`: role Primary, one Attack-action
   attack, never an off-hand attack, counted in `AttacksDeclared` (**M1-17d-2
-  lead's call 1**). Only a main-hand weapon-attack ability of attack cost,
+  lead's calls 1 and 17**). Only a main-hand weapon-attack ability of attack cost,
   with no monster profile and no declared ability, may bash (`Ready`
   refuses the rest `InvalidOption`; lead's call 2), and no bashing shield
   in the active set is `NoWeapon` (lead's call 4). A profiled monster or seam unit is refused

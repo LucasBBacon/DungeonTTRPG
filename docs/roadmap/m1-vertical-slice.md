@@ -2010,9 +2010,9 @@ only 17f bumps the save.
     `ArmourVerbTests.Ringed_is_inert_until_M1_17g` flips into an
     outcome-change test → **M1-17g**.
 - Carried from M1-17d-1:
-  - the bash: flip
+  - the bash: replace
     `ArmourPropertyInertTests.The_bash_properties_are_inert_until_M1_17d_2`
-    into outcome-change tests (Spiked Boss's piercing bash, Wicket
+    (deleted in M1-17d-2) with outcome-change tests (Spiked Boss's piercing bash, Wicket
     Shield's Heavy Push, Driving on a shield); Ready's off-hand branch
     and `RoleOf` keep the ability's own hand (the bash sources from the
     off hand without becoming an off-hand attack); `Weapons.AttackAbilities`
@@ -2026,7 +2026,7 @@ only 17f bumps the save.
     legal (Strength, no proficiency, Push and its signatures off, Spiked
     Boss on), a Strained bash loses Push with no attack disadvantage, the
     bash is a mode of `act.attack` (any unprofiled main-hand
-    weapon-attack ability; M1-17d-2 lead's call 2) (Strength flat, never Exploit, Parry
+    weapon-attack ability of attack cost; M1-17d-2 lead's call 2) (Strength flat, never Exploit, Parry
     answers it), and the preview warns for an untrained or strained shield
     → **M1-17d-2** (**built**);
   - Forewarned reads its `window` for `forewarnedOpen`; `grants` for
