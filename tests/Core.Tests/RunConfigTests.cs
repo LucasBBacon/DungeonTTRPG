@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_twenty_four()
+    public void Gen_version_is_one_and_rules_version_is_twenty_five()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-17c: Weighty and Strained speed; Clatter, Stiff and the armour-verb gate.
-        Assert.Equal(24, RulesVersion.Current);
+        // M1-17d-1: the gear property tables, notables and the live armour properties.
+        Assert.Equal(25, RulesVersion.Current);
     }
 }

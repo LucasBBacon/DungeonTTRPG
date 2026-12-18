@@ -359,6 +359,19 @@ holds (AR-30). **(agreed)**
   on another category's items (Quickdraw and the Push signatures on
   shields, 14.5).
 
+**As built in M1-17d-1:** the one-table rule is AR 17.1 rule 11, the
+static check `content.AR171.OneTable`. Two property records copy when
+both are always on (no `charge` tag and no window), declare the same
+non-empty effect kinds, name the same signature verb or none, carry the
+same descriptor payload (a `typeChange`'s mode and types, a `resist`'s
+type) and can sit on a common item category (`PropertyRules.Categories`):
+"eligibility is not duplication" is the last part, so Spiked Boss (a
+shield's piercing bash) and Converted (piercing; weapons only) do not
+copy. Every record is compared, weapon-table pairs included; the later
+one fails, once. The id-in-two-tables half holds by construction: each
+record has one `table`, and a repeated `prop.*` id is refused at load
+**(M1-17d-1 lead's call 4)**.
+
 ### 5.6 Location domains
 
 Handed to the trinkets design (items 17, row 6; AR-37). All examples are
@@ -661,6 +674,16 @@ Corrected for F9; monster hit chance against the enemies 6.2 table attack.
   `IsStrainedBy(shield)` **(lead's call 21)**. Fitted is M1-17d, at
   `Armour.Threshold`.
 
+**As built in M1-17d-1:** Fitted is read at `Armour.Threshold`, which
+returns null for an item holding `prop.fitted` before its family is read,
+so every strain reader follows: `IsStrainedBy`, `IsStrained`,
+`StrainNeed`, `StrengthWarning`, the speed base and `VerbStatus`'s
+Strained branch. A Fitted chain mail wearer at Str 0 moves 5, not 3, and
+keeps its verb; Weighty, Clatter and Stiff stay, and a heavy shield in the
+active set still strains. Fitted is eligible on heavy armour only. No M1
+notable carries it; it is tested on a fixture notable
+(`ArmourStrainTests.Fitted_lifts_the_strain`).
+
 ### 7.2 Training (hard)
 
 **(lead's call)**
@@ -750,6 +773,16 @@ entry is never asked **(M1-17b lead's call 5)**.
   Escape by Acrobatics; slip-past, Planks and Squeezes are M2, as is the
   named fallback **(lead's call 10)**.
 
+**As built in M1-17d-1:** Muffled is read at `Armour.ClatterOf` through
+`Armour.QuietOf`: a unit whose worn armour holds `prop.muffled` pays no
+Clatter, so its Hide check, the preview and passive Stealth carry no −5.
+Muffled silences the unit's Clatter, not the armour's: when M1-22's
+`armoured` trait joins `CountsAsHeavyOf`, Muffled still wins, and
+`CountsAsHeavy`, Weighty and Stiff are unchanged **(M1-17d-1 lead's call
+11)**. Hushed ORs into `QuietOf` in M2. The Muffled Hauberk hides on the
+same natural roll on which chain mail fails (seed 9, natural 16;
+`HideSearchTests.The_same_natural_hides_in_a_muffled_hauberk`).
+
 ## 8. Armour verbs
 
 ### 8.1 Rules
@@ -824,6 +857,28 @@ Weighty, Stiff, Clatter and AC; only the verb is off. `Armour.VerbOn` is
 the contract every armour-verb and `props.averb.*` reader gates on. Nothing
 reads it yet: Supple and Sure-Footed go live in M1-17f and Ringed in
 M1-17g, and 17c pins them inert **(M1-17c lead's calls 7, 13 and 14)**.
+
+**As built in M1-17d-1:**
+- **Rule 5, Forewarned's window,** is `window: "fightStart"` on the
+  property record. A window makes a property limited for the copy rule,
+  as a `charge` tag does, so `PropertyFacts.AlwaysOn` is no `charge` tag
+  and no window (owner answer Q-W, option a). Forewarned stays among rule
+  6's unlimited passives for the roll-mode priority. M1-17f reads the
+  window for its fight-start state.
+- **Rule 8, the copy rule over `averb.*`,** widens
+  `content.W211.PropertyCopy` (same id): it walks every weapon, armour and
+  shield item and compares each always-on property's effect kinds with the
+  item's verb (`Armour.DeclaredVerb`: the armour verb, the shield's bash
+  verb or the weapon verb), naming "AR 8.1 rule 8" on armour. Tumbler's
+  Leathers and Ironwood Vest pass with Forewarned by its window
+  **(M1-17d-1 lead's call 8)**.
+- **Rule 10's `negates[]`** loads on every property record (distinct free
+  tags, provisional until M1-22): Low Stance declares `prone` and
+  `shove`, Unbowed `prone`. The role-answer check is M1-22's (AR 17.1
+  rule 5).
+- **Rules 6 and 7** (the roll-mode cap and the crit cap) are not built:
+  their first gear sources are Forewarned and Hailguard (M1-17f) and
+  Adamant (M1-17g).
 
 ### 8.2 The roster
 
@@ -1486,6 +1541,60 @@ that would need a further change to 12.6.
 Forewarned. Tourney Plate (plate, Rare): Twice-Proof, Muffled. Pilgrim's
 Reliquary (Reliquary Shield, Uncommon): Raise, Guarding.
 
+**As built in M1-17d-1:**
+- **The records.** The 18 M1 rows of 14.2–14.5 are records of
+  `items/properties.json` on four new tables, `armourMinor`,
+  `armourMajor`, `averb` and `shieldMinor` (JSON names; **M1-17d-1 lead's
+  call 1**), each with its `hook` (lead's call 2). Eligibility is data on
+  `eligible`: `armourCategories` (Fitted and Muffled heavy, Shadowed
+  light), `notFamilies` (Unbowed: not hide), `shieldKinds` (Spiked Boss and
+  Hailguard: shield) and `notWith` (Muffled and Fitted never share an
+  item, refused at load in either order; lead's call 6). Which table an
+  item category takes is code, `PropertyRules.Carries`: armour takes the
+  two armour tables and its own verb's `averb` signatures; a shield takes
+  `shieldMinor`, its bash verb's signatures and a weapon property with
+  `eligible.shields`.
+- **AR-50 is data:** Quickdraw carries `"eligible": {"shields": true}`
+  (lead's call 9); Heavy Push and Driving are Push signatures, so a shield
+  may hold them.
+- **Element-proof is six records,** `prop.proof_<element>`, with the
+  `resistance` effect kind and a `resist {damageType}` descriptor that
+  accepts only the six elements (lead's call 3). The display names are
+  provisional, in the closed compound spelling of the approved example:
+  Fireproof, Coldproof, Acidproof, Lightningproof, Radiantproof and
+  Necroticproof, flagged for the damage-type theming pass (naming pass
+  :609); `name_list.json` is not edited (Q3, a lead's call). Proof reads
+  worn armour only (`Armour.IsProofAgainst`), never a shield, at the
+  M1-09 ladder (`Ladder.StepFor`): two resistances count once, a weakness
+  cancels it and immunity wins.
+- **Deferred descriptors** wait for their live PR: the `always`/"ask me"
+  policy and the `nonMinion` filter (Unbowed, Adamant, Hailguard),
+  `grants` for Raise and Shadowed, Double Ring's pool and Raise's
+  charged-AC kind. The pools the tables state are declared now and are
+  inert with no spender (lead's call 10). Adamant's "not plate" is
+  carried to M2 (there is no plate family) and Hailguard's `tower` is
+  Later (lead's call 7).
+- **The 11 notables of 14.6** are rows of `items/items.json`, each built
+  on its mundane base (the loader copies the base's `armour` or `shield`
+  block). **Hound-Collar Mail** is the one signature: `"signature": true`
+  with `properties.authored: "prop.unbowed"`, a value-1 line outside its
+  Uncommon budget of 2 (Adamant, Forewarned); every gate reads the
+  authored line and only the budget sum leaves it out (lead's call 5).
+  `oncePerRun`, the echo check and the cache placement are M1-33.
+- **What is live:** Fitted (7.1), Muffled (7.3) and element-proof, though
+  no M1 notable carries any of them; Quickdraw on a shield; and the
+  Spiked Boss set conflict (Vowkeeper beside Hailstruck Shield reports
+  `QuickdrawTypeConflict`, whose label now says "type-changing item";
+  lead's call 16). Spiked Boss's piercing bash, Wicket Shield's Heavy
+  Push and Driving on a shield ship here and go live with the bash in
+  M1-17d-2 (lead's call 15). Forewarned, Ghost Step, Low Stance, Raise,
+  Hailguard and Shadowed go live in M1-17f, and Unbowed, Adamant and
+  Double Ring in M1-17g. Each inert record is pinned by
+  `ArmourPropertyInertTests`, naming its PR.
+- **Properties survive the verb switch-off;** only signatures go off with
+  the verb (7.1; weapons 10.2): Fitted, Muffled and proof act for an
+  untrained wearer, and Quickdraw on an untrained shield (lead's call 12).
+
 ## 15. Licensing
 
 **(lead's call; mirrors weapons 19; AR-45)**
@@ -1539,6 +1648,17 @@ adapted magic-item mechanisms (AR-45). Shelter (Arrow-Catching Shield) and
 Pitted (Rust Monster) cite theirs in M2 and Later.
 
 Every armour verb is original.
+
+**As built in M1-17d-1:** Fitted and Adamant carry `srd`, `adapted` and
+an `srdSource` citing SRD 5.2.1, Magic Items: Mithral Armor (p. 231) and
+Adamantine Armor (p. 209). Fitted is adapted because it removes only the
+Strength threshold, on heavy armour only (the Stealth half is Muffled's);
+Adamant because it sits on hide and spends a per-rest charge, against
+the SRD's "medium or heavy except hide". `CREDITS.md` now names "the
+magic-item mechanisms of the Fitted (Mithral Armor) and Adamant
+(Adamantine Armor) properties" (AR-45; `CreditsTests`). The flags are
+checked by AR 17.1 rule 18 against `AR171Checks.SrdProperties` and
+`AdaptedProperties` **(M1-17d-1 lead's call 13)**.
 
 ## 16. Data and the core
 
@@ -1597,6 +1717,18 @@ Every armour verb is original.
   closed armour-verb hook ids **(M1-17a lead's call 12)**.
 - `defaultMonsterProfile` is not built: monster records read it, so it
   arrives in M1-22 **(M1-17a lead's call 6)**.
+
+**As built in M1-17d-1:** the property record (`items/properties.json`)
+gains, for the gear tables, `hook` (required on a build-wave gear record,
+refused on the weapon tables; `PropertyHooks.Known`), `negates[]`,
+`window` (`fightStart`), `resist {damageType}`, `srd`, `srdSource`,
+`adapted` and the `eligible` keys `armourCategories`, `notFamilies`,
+`shieldKinds`, `notWith` and `shields`. The tables `props.armour_minor`,
+`props.armour_major`, `props.averb.*` and `props.shield_minor` are the
+JSON `table` values `armourMinor`, `armourMajor`, `averb` and
+`shieldMinor` **(M1-17d-1 lead's calls 1 and 2)**. An armour or shield
+item takes `base`, `properties {fixed, authored?}` and `signature`, as a
+weapon does.
 
 ### 16.2 Tuning file
 
@@ -1783,6 +1915,19 @@ Each rule's owner (a load refusal, a static check that passes on the M1
 data, or a named deferral) is the roadmap README table "AR 17.1 on the M1
 data" (`docs/roadmap/README.md`), which `AR171CheckTests` parses **(M1-17a
 lead's call 18)**.
+
+**As built in M1-17d-1:**
+- **Rule 11** is `content.AR171.OneTable` (5.5's note), with the
+  id-in-two-tables half a load refusal by construction.
+- **Rule 14's hook half** is a load refusal: a build-wave gear property
+  without a known hook is refused, as an armour verb is; weapon-table
+  properties bind by id or descriptor and give no hook. The
+  outcome-change half belongs to each record's live PR (M1-17d-1 for
+  Fitted, Muffled, proof and Quickdraw on a shield; M1-17d-2, M1-17f and
+  M1-17g for the rest), so it completes in M1-17g.
+- **Rule 18** reads property records too: `content.W211.SrdSource` (srd
+  needs `srdSource`, adapted needs srd) and `content.AR171.SrdAdapted`
+  against the AR 15 lists (Fitted, Adamant) **(M1-17d-1 lead's call 13)**.
 
 ### 17.2 Tests
 

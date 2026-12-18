@@ -1,4 +1,5 @@
 using System;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;
 
@@ -197,13 +198,22 @@ public static class Armour
     /// The Strength threshold of <paramref name="item"/> (AR 7.1, AR 16.2): for armour, its family's
     /// <see cref="ArmourFamilyFacts.StrengthClass"/>; for a shield, its family's <see cref="ShieldFamilyFacts.StrengthClass"/>;
     /// read through <see cref="ArmourTuning.Threshold"/>, so null for <see cref="ArmourStrengthClass.None"/>. Null for any
-    /// item that is neither armour nor a shield. Throws <see cref="InvalidOperationException"/> naming the family when an
-    /// armour or shield item's family is missing or lacks the matching facts (critic S9).
+    /// item that is neither armour nor a shield. Null for a Fitted item (<see cref="PropertyRules.FittedId"/>; AR 7.1
+    /// "Fitted removes the threshold"), before the family is read (M1-17d-1), so every strain reader follows. Throws
+    /// <see cref="InvalidOperationException"/> naming the family when an armour or shield item's family is missing or
+    /// lacks the matching facts (critic S9). A Fitted item returns null before that throw, which a loaded item never
+    /// reaches (the loader refuses an armour or shield item without its family), so the order matters only for a
+    /// hand-built record.
     /// </summary>
     public static int? Threshold(RulesContext rules, ItemDefinition item)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(item);
+        if (item.Properties.Contains(PropertyRules.FittedId, StringComparer.Ordinal))
+        {
+            return null;
+        }
+
         if (item.Armour is not null)
         {
             var facts = rules.FindFamily(item.Family)?.Armour ?? throw new InvalidOperationException(
@@ -300,18 +310,55 @@ public static class Armour
 
     /// <summary>
     /// <paramref name="unit"/>'s Clatter (AR 7.3; M1-17c lead's call 9): <see cref="ArmourTuning.HeavyStealthPenalty"/> when
-    /// it counts as heavy (<see cref="CountsAsHeavy"/>), else 0; the <c>stealth</c> skill base subtracts it, so the Stealth
-    /// check and passive Stealth both pay. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// it counts as heavy (<see cref="CountsAsHeavy"/>) and its worn armour is not Muffled (M1-17d-1), else 0; the
+    /// <c>stealth</c> skill base subtracts it, so the Stealth check and passive Stealth both pay. Throws
+    /// <see cref="ArgumentException"/> for a unit not in the state.
     /// </summary>
     public static int Clatter(RulesContext rules, GameState s, UnitId unit) =>
         ClatterOf(rules, s, UnitOf(rules, s, unit));
 
     /// <summary>
     /// The Clatter of <paramref name="unit"/>: <see cref="ArmourTuning.HeavyStealthPenalty"/> when
-    /// <see cref="CountsAsHeavyOf"/>, else 0. It reads no derived number. 17d adds Muffled here (lead's call 16).
+    /// <see cref="CountsAsHeavyOf"/> and not <see cref="QuietOf"/>, else 0. It reads no derived number.
+    /// <see cref="CountsAsHeavyOf"/> is unchanged: a Muffled wearer still counts as heavy (M1-17d-1 lead's call 11).
     /// </summary>
     internal static int ClatterOf(RulesContext rules, GameState s, Unit unit) =>
-        CountsAsHeavyOf(rules, s, unit) ? rules.Armour.HeavyStealthPenalty : 0;
+        CountsAsHeavyOf(rules, s, unit) && !QuietOf(rules, s, unit) ? rules.Armour.HeavyStealthPenalty : 0;
+
+    /// <summary>
+    /// Muffled (AR 7.3, AR 14.3; M1-17d-1 lead's call 11): the unit's Clatter is silenced; its worn armour
+    /// (<see cref="WornOf"/>) holds <see cref="PropertyRules.MuffledId"/>. M2-03 ORs Hushed in here.
+    /// </summary>
+    internal static bool QuietOf(RulesContext rules, GameState s, Unit unit) =>
+        WornOf(rules, s, unit) is { } worn && worn.Properties.Contains(PropertyRules.MuffledId, StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s worn armour (<see cref="WornOf"/>: the inventory's armour slot or the seam's
+    /// <see cref="MonsterArmour.Worn"/>) is element-proof against <paramref name="type"/> (AR 14.3; M1-17d-1 lead's call 3):
+    /// it holds a property record whose <see cref="PropertyDefinition.Resist"/> names the type. A shield is never read
+    /// (no shield may hold an <c>armourMajor</c> record), and training is not asked (lead's call 12). False for a unit not
+    /// in the state; <see cref="Dungeon.Core.Damage.Ladder.StepFor"/> never asks for one, since its immunity read throws
+    /// first. Throws <see cref="InvalidOperationException"/> as <see cref="WornOf"/>.
+    /// </summary>
+    internal static bool IsProofAgainst(RulesContext rules, GameState s, UnitId unit, DamageType type)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(unit) is not { } u || WornOf(rules, s, u) is not { } worn)
+        {
+            return false;
+        }
+
+        foreach (var property in Properties.Of(rules, worn))
+        {
+            if (property.Resist?.DamageType == type)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Whether <paramref name="unit"/> is Stiff (AR 6.1, AR 7.3; M1-17c lead's calls 8 and 10): the category of its worn
@@ -377,9 +424,9 @@ public static class Armour
 
     /// <summary>
     /// Whether <paramref name="unit"/>'s armour verb is on and is <paramref name="averbId"/> (ordinal;
-    /// <see cref="VerbOf"/>). Every reader of an armour verb or its <c>props.averb.*</c> signature gates on this (17d,
-    /// 17f, 17g; AR 14.1: verb signatures are off whenever the verb is off). The shield bash gate is not an armour verb:
-    /// 17d decides it, reading <see cref="IsStrainedBy"/> of the shield for AR 7.1's "the item's verb is off" and never
+    /// <see cref="VerbOf"/>). Every reader of an armour verb or its <c>props.averb.*</c> signature gates on this (17f,
+    /// 17g; AR 14.1: verb signatures are off whenever the verb is off). The shield bash gate is not an armour verb:
+    /// M1-17d-2 decides it, reading <see cref="IsStrainedBy"/> of the shield for AR 7.1's "the item's verb is off" and never
     /// <see cref="Training.IsTrained"/>. Throws <see cref="ArgumentException"/> for a unit not in the state, and
     /// <see cref="ArgumentNullException"/> for a null <paramref name="averbId"/>: with no verb on, <see cref="VerbOf"/> is
     /// null, so a null id would otherwise read as on.
@@ -388,6 +435,18 @@ public static class Armour
     {
         ArgumentNullException.ThrowIfNull(averbId);
         return string.Equals(VerbOf(rules, s, unit)?.Id, averbId, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The verb <paramref name="item"/> declares, for the copy rule (AR 8.1 rule 8; W 21.1 rule 10): its
+    /// <c>armour.verb</c>, else its <c>shield.bash.verb</c>, else its <c>weapon.verb</c>; null when it has none. It lives
+    /// here so only <c>Armour.cs</c> reads an item's armour verb outside the loader (M1-17d-1 lead's call 8). Static checks
+    /// only; a runtime reader goes through <see cref="VerbStatus"/> and <see cref="VerbOn"/>.
+    /// </summary>
+    internal static string? DeclaredVerb(ItemDefinition item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Armour?.Verb ?? item.Shield?.Bash?.Verb ?? item.Weapon?.Verb;
     }
 
     /// <summary>
@@ -464,8 +523,9 @@ public static class Armour
     }
 
     /// <summary>
-    /// The one read of what <paramref name="unit"/> wears (M1-17c lead's call 4): AC, Weighty, Stiff, Clatter, Strain and
-    /// the verb gate read it. A <see cref="RulesContext.MonsterArmours"/> entry decides alone: its
+    /// The one read of what <paramref name="unit"/> wears (M1-17c lead's call 4): AC, Weighty, Stiff, Clatter (and
+    /// Muffled through it), Strain (and Fitted through <see cref="Threshold"/>), the verb gate and element-proof
+    /// (<see cref="IsProofAgainst"/>, M1-17d-1) read it. A <see cref="RulesContext.MonsterArmours"/> entry decides alone: its
     /// <see cref="MonsterArmour.Worn"/> (null for natural armour and an all-null entry). Otherwise the record in the
     /// unit's armour slot, else null. Throws <see cref="InvalidOperationException"/> naming the item for an occupied slot
     /// whose record the rules lack, and for a record in the armour slot that is not armour.

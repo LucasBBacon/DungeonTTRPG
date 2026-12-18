@@ -55,13 +55,15 @@ public class NotableTests
     public void There_are_twelve_notables()
     {
         Assert.Equal(12, Notables.Count);
-        Assert.Equal(12, Content.All<ItemDefinition>().Count(i => i.Base is not null));
+        // M1-17d-1: the armour and shield notables are ArmourNotableTests'.
+        Assert.Equal(12, Content.All<ItemDefinition>().Count(i => i.Category == ItemCategory.Weapon && i.Base is not null));
     }
 
     [Fact]
     public void No_notable_holds_a_property_carried_out_of_M1()
     {
-        var notables = Content.All<ItemDefinition>().Where(i => i.Base is not null).ToArray();
+        // M1-17d-1: the armour and shield notables are ArmourNotableTests'.
+        var notables = Content.All<ItemDefinition>().Where(i => i.Category == ItemCategory.Weapon && i.Base is not null).ToArray();
         Assert.Equal(12, notables.Length);
         foreach (var item in notables)
         {

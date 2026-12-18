@@ -46,12 +46,25 @@ internal static class PropertyFixtures
     }
 
     /// <summary>
-    /// Adds the notable <paramref name="id"/> to <c>items/items.json</c> in ordinal place: a weapon with the family, size,
-    /// equip slot and beltable flag of <paramref name="baseId"/> (read from the file as edited so far), <c>base</c>,
-    /// <paramref name="rarity"/> (its JSON spelling, such as <c>"veryRare"</c>) and <c>properties.fixed</c>, and no
-    /// <c>weapon</c> key (lead's call 14); and its name string.
+    /// Adds the notable <paramref name="id"/> to <c>items/items.json</c> in ordinal place: an item with the family,
+    /// category, size, equip slot and beltable flag of <paramref name="baseId"/> (read from the file as edited so far; M1-17d-1
+    /// critic S11), <c>base</c>, <paramref name="rarity"/> (its JSON spelling, such as <c>"veryRare"</c>) and
+    /// <c>properties.fixed</c>, and no <c>weapon</c>, <c>armour</c> or <c>shield</c> key (lead's call 14); and its name string.
     /// </summary>
     public static (string File, Func<string, string> Edit)[] Notable(string id, string baseId, string rarity, params string[] properties) =>
+        NotableWith(id, baseId, rarity, "", $"{{\"fixed\": [{Quoted(properties)}]}}");
+
+    /// <summary>
+    /// Adds the signature <paramref name="id"/> (ITEMS 12.5; M1-17d-1 lead's call 5): the line <see cref="Notable"/> writes,
+    /// plus <c>"signature": true</c>, with <c>"properties": {"fixed": [<paramref name="fixedIds"/>], "authored":
+    /// <paramref name="authored"/>}</c>.
+    /// </summary>
+    public static (string File, Func<string, string> Edit)[] Signature(
+        string id, string baseId, string rarity, string authored, params string[] fixedIds) =>
+        NotableWith(id, baseId, rarity, "\"signature\": true, ", $"{{\"fixed\": [{Quoted(fixedIds)}], \"authored\": \"{authored}\"}}");
+
+    // The notable line: the base's family, category, size, slot and beltable flag, then base, `extra` and the properties.
+    private static (string File, Func<string, string> Edit)[] NotableWith(string id, string baseId, string rarity, string extra, string properties) =>
     [
         (ItemsKind.File, text =>
         {
@@ -59,17 +72,19 @@ internal static class PropertyFixtures
             using var doc = JsonDocument.Parse(baseLine);
             var b = doc.RootElement;
             string family = b.GetProperty("family").GetString()!;
+            string category = b.GetProperty("category").GetString()!;
             int size = b.GetProperty("size").GetInt32();
             string slot = b.GetProperty("equip").GetProperty("slot").GetString()!;
             string beltable = b.GetProperty("beltable").GetBoolean() ? "true" : "false";
-            string list = string.Join(", ", properties.Select(p => "\"" + p + "\""));
             string line =
-                $"{{\"id\": \"{id}\", \"family\": \"{family}\", \"category\": \"weapon\", \"rarity\": \"{rarity}\", \"size\": {size}, "
-                + $"\"equip\": {{\"slot\": \"{slot}\"}}, \"beltable\": {beltable}, \"base\": \"{baseId}\", \"properties\": {{\"fixed\": [{list}]}}}}";
+                $"{{\"id\": \"{id}\", \"family\": \"{family}\", \"category\": \"{category}\", \"rarity\": \"{rarity}\", \"size\": {size}, "
+                + $"\"equip\": {{\"slot\": \"{slot}\"}}, \"beltable\": {beltable}, \"base\": \"{baseId}\", {extra}\"properties\": {properties}}}";
             return InsertOrdinal(text, "id", id, line);
         }),
         (Strings, text => InsertOrdinal(text, "key", id + ".name", StringLine(id + ".name", "Test Notable", "name"))),
     ];
+
+    private static string Quoted(string[] ids) => string.Join(", ", ids.Select(p => "\"" + p + "\""));
 
     /// <summary>The index of the item <paramref name="id"/> in the items file of <paramref name="files"/>.</summary>
     public static int ItemIndex(ImmutableArray<ContentFile> files, string id)
@@ -78,6 +93,19 @@ internal static class PropertyFixtures
         var lines = text.Split('\n').Where(l => l.TrimStart().StartsWith("{\"id\": \"", StringComparison.Ordinal)).ToArray();
         int index = Array.FindIndex(lines, l => l.Contains($"{{\"id\": \"{id}\"", StringComparison.Ordinal));
         Assert.True(index >= 0, $"no item \"{id}\"");
+        return index;
+    }
+
+    /// <summary>
+    /// The index of the property <paramref name="id"/> among the record lines of <c>items/properties.json</c> in
+    /// <paramref name="files"/>, as <see cref="ItemIndex"/> does for items.
+    /// </summary>
+    public static int PropertyIndex(ImmutableArray<ContentFile> files, string id)
+    {
+        string text = files.Single(f => f.Name == PropertiesKind.File).Text;
+        var lines = text.Split('\n').Where(l => l.TrimStart().StartsWith("{\"id\": \"", StringComparison.Ordinal)).ToArray();
+        int index = Array.FindIndex(lines, l => l.Contains($"{{\"id\": \"{id}\"", StringComparison.Ordinal));
+        Assert.True(index >= 0, $"no property \"{id}\"");
         return index;
     }
 

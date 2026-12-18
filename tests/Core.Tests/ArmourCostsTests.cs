@@ -244,6 +244,35 @@ public class ArmourCostsTests
         }
     }
 
+    private const string MuffledHauberk = "item.armour.muffled_hauberk";
+
+    [Theory]
+    [InlineData("muffled_hauberk", 0, 10, 0)]
+    [InlineData("seam_worn_muffled_hauberk", 0, 10, 0)]
+    [InlineData("chain_mail", -5, 5, 5)] // the control: Clatter without Muffled
+    public void Muffled_removes_Clatter_and_keeps_CountsAsHeavy(string row, long stealth, long passive, int clatter)
+    {
+        // M1-17d-1 Task 6 (Review Focus 6; AR 7.3, AR 14.3; lead's call 11): Muffled silences the wearer's Clatter, so
+        // the Stealth check and passive Stealth carry no penalty; the hauberk still counts as heavy, is Weighty and Stiff.
+        // A new test, because Clatter_costs_stealth_and_passive_stealth couples Clatter with CountsAsHeavy. Str 1, so
+        // nothing is Strained.
+        var (rules, s, unit) = row switch
+        {
+            "muffled_hauberk" => (Rules, State(Rules, 1, [], 1, Worn(MuffledHauberk)), H),
+            "seam_worn_muffled_hauberk" =>
+                (Rules.WithMonsterArmour([new MonsterArmour(E, Record(Rules, MuffledHauberk), null, null)]), State(Rules, 1, [], 1), E),
+            "chain_mail" => (Rules, State(Rules, 1, [], 1, Worn(ChainMail)), H),
+            _ => throw new ArgumentOutOfRangeException(nameof(row), row, "Not a row."),
+        };
+        Assert.Equal(stealth, Effects.Number(rules, s, unit, StatIds.Number(Skill.Stealth)));
+        Assert.Equal(passive, Effects.Number(rules, s, unit, "passiveStealth"));
+        Assert.Equal(clatter, Armour.Clatter(rules, s, unit));
+        Assert.True(Armour.CountsAsHeavy(rules, s, unit));
+        Assert.Equal(rules.Armour.HeavySpeedPenalty, Armour.HeavySpeedPenalty(rules, s, unit));
+        Assert.Equal(1, Armour.HeavySpeedPenalty(rules, s, unit));
+        Assert.True(Armour.IsStiff(rules, s, unit));
+    }
+
     [Fact]
     public void The_public_queries_throw_for_a_unit_not_in_the_state()
     {

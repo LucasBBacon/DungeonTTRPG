@@ -515,8 +515,9 @@ public class NamingChecksTests
             .Single(r => r.GetProperty("id").GetString() == "QuickdrawTypeConflict");
         Assert.Equal("items", row.GetProperty("doc").GetString());
         string strings = File.ReadAllText(Path.Combine(root, "strings", "en.json"));
+        // Re-pinned, M1-17d-1 lead's call 16: a Spiked Boss shield is an item, not a weapon.
         Assert.Contains(
-            "{\"key\": \"items.greyed.QuickdrawTypeConflict\", \"text\": \"Quickdraw is off while this set holds a type-changing weapon\", \"field\": \"label\"}",
+            "{\"key\": \"items.greyed.QuickdrawTypeConflict\", \"text\": \"Quickdraw is off while this set holds a type-changing item\", \"field\": \"label\"}",
             strings);
     }
 

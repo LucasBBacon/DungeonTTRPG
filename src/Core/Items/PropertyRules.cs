@@ -6,6 +6,8 @@ namespace Dungeon.Core.Items;
 /// <summary>
 /// The code tables the property records are read against (M1-16e-1 lead's calls 12 and 16): Quickdraw's id, the ids of
 /// the qualitative verb signatures (M1-16e-2 lead's call 13), the properties carried out of M1 and the rarity budgets. The item loader reads them from Task 3.
+/// M1-17d-1 adds the table-to-category matrix (<see cref="Carries"/>, <see cref="Categories"/>; lead's call 1) and the
+/// ids of Fitted and Muffled.
 /// </summary>
 public static class PropertyRules
 {
@@ -42,6 +44,12 @@ public static class PropertyRules
     /// <summary>The squares a Lunging grant gives (W 18.2): the most <c>LungingGrant.Used</c> can reach.</summary>
     public const int LungingSquares = 2;
 
+    /// <summary>Fitted (AR 14.2), read by id: heavy armour with no Strength threshold (AR 7.1).</summary>
+    public const string FittedId = "prop.fitted";
+
+    /// <summary>Muffled (AR 14.3), read by id: heavy armour with no Clatter (AR 7.3); never on the same item as Fitted.</summary>
+    public const string MuffledId = "prop.muffled";
+
     /// <summary>
     /// The properties carried out of M1 (owner answer 18; lead's call 12), ordinal: the six Edge records, Parrying,
     /// Ricochet, Fan Throw, Lunge Guard, Deflect and Driving Graze (M2), and Reaping (M3). Each has a record; an M1 item
@@ -63,6 +71,86 @@ public static class PropertyRules
         "prop.reaping",
         "prop.ricochet",
     ];
+
+    /// <summary>
+    /// Why an item of <paramref name="category"/> may not hold <paramref name="property"/> by its table (M1-17d-1 lead's
+    /// calls 1 and 9; AR 14.1-14.5, AR-50), or null when it may. <paramref name="carrierVerb"/> is the item's
+    /// <c>weapon.verb</c>, <c>armour.verb</c> or <c>shield.bash.verb</c> (null for a shield with no bash). A weapon takes
+    /// <c>weaponMinor</c>, <c>weaponMajor</c> and its verb's signatures; armour takes <c>armourMinor</c>,
+    /// <c>armourMajor</c> and its armour verb's signatures; a shield takes <c>shieldMinor</c>, its bash verb's signatures
+    /// and a weapon-table property with <c>eligible.shields</c>. The reason has no leading id and no final period.
+    /// </summary>
+    internal static string? Carries(ItemCategory category, PropertyDefinition property, string? carrierVerb)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        var table = property.Table;
+        string tableName = Lower(table);
+        bool weaponTable = table is PropertyTable.WeaponMinor or PropertyTable.WeaponMajor;
+        switch (category)
+        {
+            case ItemCategory.Weapon:
+                return weaponTable ? null
+                    : table == PropertyTable.Verb ? Signature(property, carrierVerb, "this weapon's verb")
+                    : $"is a property of the {tableName} table; a weapon takes weaponMinor, weaponMajor or verb";
+            case ItemCategory.Armour:
+                return table is PropertyTable.ArmourMinor or PropertyTable.ArmourMajor ? null
+                    : table == PropertyTable.Averb ? Signature(property, carrierVerb, "this armour's verb")
+                    : $"is a property of the {tableName} table; armour takes armourMinor, armourMajor or averb";
+            case ItemCategory.Shield:
+                if (table == PropertyTable.ShieldMinor)
+                {
+                    return null;
+                }
+
+                if (table == PropertyTable.Verb)
+                {
+                    return carrierVerb is null
+                        ? $"is a signature of {property.Verb}; this shield has no bash"
+                        : Signature(property, carrierVerb, "this shield's bash verb");
+                }
+
+                if (weaponTable)
+                {
+                    return property.Eligible?.Shields == true ? null : $"is a property of the {tableName} table not eligible on a shield";
+                }
+
+                return $"is a property of the {tableName} table; a shield takes shieldMinor, its bash verb's signatures or a shield-eligible weapon property";
+            default:
+                return "sits only on a weapon, armour or shield";
+        }
+    }
+
+    /// <summary>
+    /// The item categories <see cref="Carries"/> can accept <paramref name="property"/> on, ordinal by enum value: a
+    /// weapon table gives weapon, and shield too with <c>eligible.shields</c>; <c>verb</c> gives weapon and shield; the
+    /// armour tables and <c>averb</c> give armour; <c>shieldMinor</c> gives shield.
+    /// </summary>
+    internal static ImmutableArray<ItemCategory> Categories(PropertyDefinition property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return property.Table switch
+        {
+            PropertyTable.WeaponMinor or PropertyTable.WeaponMajor => property.Eligible?.Shields == true
+                ? [ItemCategory.Weapon, ItemCategory.Shield]
+                : [ItemCategory.Weapon],
+            PropertyTable.Verb => [ItemCategory.Weapon, ItemCategory.Shield],
+            PropertyTable.ArmourMinor or PropertyTable.ArmourMajor or PropertyTable.Averb => [ItemCategory.Armour],
+            PropertyTable.ShieldMinor => [ItemCategory.Shield],
+            _ => throw new ArgumentOutOfRangeException(nameof(property), property.Table, "Unknown property table."),
+        };
+    }
+
+    // A verb-table record's reason: null when its verb is the carrier's.
+    private static string? Signature(PropertyDefinition property, string? carrierVerb, string carrier) =>
+        string.Equals(property.Verb, carrierVerb, StringComparison.Ordinal)
+            ? null
+            : $"is a signature of {property.Verb}; {carrier} is {carrierVerb}";
+
+    private static string Lower(PropertyTable table)
+    {
+        string name = table.ToString();
+        return char.ToLowerInvariant(name[0]) + name.Substring(1);
+    }
 
     /// <summary>
     /// The property budget of <paramref name="rarity"/> (ITEMS 12.5): Mundane 0, Common 1, Uncommon 2, Rare 3, Very rare

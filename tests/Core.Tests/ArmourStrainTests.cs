@@ -1,3 +1,4 @@
+using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
@@ -52,6 +53,30 @@ public class ArmourStrainTests
                 "\"id\": \"family.shield\", \"category\": \"shield\", \"wave\": \"M1\", \"strengthClass\": \"heavy\"",
                 StringComparison.Ordinal)),
             ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", StrengthRecords) + "]}")),
+        items: ItemFixtures.All);
+
+    // M1-17d-1 Task 6 (AR 7.1, AR 14.2): a common chain mail notable holding Fitted, under the Strength effect records.
+    private const string FittedMail = "item.armour.test_fitted_mail";
+
+    private static readonly RulesContext FittedRules = RulesContext.Create(
+        ItemFixtures.RepositoryWith(
+        [
+            .. PropertyFixtures.Notable(FittedMail, ChainMail, "common", PropertyRules.FittedId),
+            ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", StrengthRecords) + "]}"),
+        ]),
+        items: ItemFixtures.All);
+
+    // FittedRules with the repository shield family overlaid to a heavy Strength class, as HeavyShieldRules.
+    private static readonly RulesContext FittedHeavyShieldRules = RulesContext.Create(
+        ItemFixtures.RepositoryWith(
+        [
+            .. PropertyFixtures.Notable(FittedMail, ChainMail, "common", PropertyRules.FittedId),
+            ("items/families.json", t => t.Replace(
+                "\"id\": \"family.shield\", \"category\": \"shield\", \"wave\": \"M1\", \"strengthClass\": \"none\"",
+                "\"id\": \"family.shield\", \"category\": \"shield\", \"wave\": \"M1\", \"strengthClass\": \"heavy\"",
+                StringComparison.Ordinal)),
+            ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", StrengthRecords) + "]}"),
+        ]),
         items: ItemFixtures.All);
 
     private static ItemDefinition Record(RulesContext rules, string id) =>
@@ -223,5 +248,71 @@ public class ArmourStrainTests
         Assert.False(Armour.IsStrained(Rules, strong, H));
         Assert.Equal(18, Armour.VisibleAC(Rules, weak, H));
         Assert.Equal(18, Armour.VisibleAC(Rules, strong, H));
+    }
+
+    // --- Fitted (M1-17d-1 Task 6; AR 7.1 "Fitted removes the threshold", AR 14.2) ---
+
+    private static long Speed(RulesContext rules, GameState s, UnitId unit) => Effects.Number(rules, s, unit, "speed");
+
+    [Fact]
+    public void Fitted_lifts_the_strain()
+    {
+        // Outcome change: at Str 0, plain chain mail strains (speed 3, Ringed off as Strained); the Fitted mail has no
+        // threshold, so nothing strains (speed 5, Ringed on). Weighty, Clatter and Stiff stay.
+        var fitted = Record(FittedRules, FittedMail);
+        Assert.Contains(PropertyRules.FittedId, fitted.Properties);
+        Assert.Equal(1, Armour.Threshold(FittedRules, Record(FittedRules, ChainMail)));
+        Assert.Null(Armour.Threshold(FittedRules, fitted));
+
+        var plain = State(FittedRules, 0, Worn(ChainMail));
+        var s = State(FittedRules, 0, Worn(FittedMail));
+        Assert.True(Armour.IsStrained(FittedRules, plain, H));
+        Assert.False(Armour.IsStrained(FittedRules, s, H));
+        Assert.False(Armour.IsStrainedBy(FittedRules, s, H, fitted));
+        Assert.Equal(1, Armour.StrainNeed(FittedRules, plain, H));
+        Assert.Null(Armour.StrainNeed(FittedRules, s, H));
+        Assert.Equal(Weapons.StrainedReason, Armour.StrengthWarning(FittedRules, plain, H, Record(FittedRules, ChainMail)));
+        Assert.Null(Armour.StrengthWarning(FittedRules, s, H, fitted));
+
+        var ringed = FittedRules.FindArmourVerb("averb.ringed");
+        Assert.NotNull(ringed);
+        Assert.Equal((ringed, ArmourVerbOff.Strained), Armour.VerbStatus(FittedRules, plain, H));
+        Assert.Equal((ringed, ArmourVerbOff.None), Armour.VerbStatus(FittedRules, s, H));
+
+        Assert.Equal(3, Speed(FittedRules, plain, H));
+        Assert.Equal(5, Speed(FittedRules, s, H));
+        Assert.Equal(3, Turns.MovementLeft(FittedRules, ItemFixtures.Fight(plain, H, E), H));
+        Assert.Equal(5, Turns.MovementLeft(FittedRules, ItemFixtures.Fight(s, H, E), H));
+
+        Assert.Equal(1, Armour.HeavySpeedPenalty(FittedRules, s, H));
+        Assert.Equal(5, Armour.Clatter(FittedRules, s, H));
+        Assert.True(Armour.IsStiff(FittedRules, s, H));
+    }
+
+    [Fact]
+    public void Fitted_mail_with_a_heavy_shield_is_strained_by_the_shield()
+    {
+        // Strain is per item for the verb (M1-17c lead's call 6): the heavy shield strains H, the Fitted mail does not,
+        // so speed pays the Strained penalty once and Ringed stays on.
+        var rules = FittedHeavyShieldRules;
+        var s = State(rules, 0, Worn(FittedMail), Held(Shield, WeaponSetId.A));
+        Assert.True(Armour.IsStrained(rules, s, H));
+        Assert.Equal(3, Speed(rules, s, H));
+        Assert.False(Armour.IsStrainedBy(rules, s, H, Record(rules, FittedMail)));
+        Assert.True(Armour.IsStrainedBy(rules, s, H, Record(rules, Shield)));
+        Assert.Equal(1, Armour.StrainNeed(rules, s, H));
+        Assert.Equal((rules.FindArmourVerb("averb.ringed"), ArmourVerbOff.None), Armour.VerbStatus(rules, s, H));
+    }
+
+    [Fact]
+    public void Fitted_counts_on_a_seam_entry()
+    {
+        var calm = State(FittedRules, 0);
+        var plain = FittedRules.WithMonsterArmour([new MonsterArmour(E, Record(FittedRules, ChainMail), null, null)]);
+        var fitted = FittedRules.WithMonsterArmour([new MonsterArmour(E, Record(FittedRules, FittedMail), null, null)]);
+        Assert.True(Armour.IsStrained(plain, calm, E));
+        Assert.Equal(3, Speed(plain, calm, E));
+        Assert.False(Armour.IsStrained(fitted, calm, E));
+        Assert.Equal(5, Speed(fitted, calm, E));
     }
 }

@@ -21,6 +21,8 @@ public class W211CheckTests
     private const string Families = FamiliesKind.File;
     private const string Items = ItemsKind.File;
     private const string Verbs = VerbsKind.File;
+    // The property records' file (named PropertiesFile: `Properties` is the Dungeon.Core.Items class this file calls).
+    private const string PropertiesFile = PropertiesKind.File;
     private const string Strings = "strings/en.json";
     private const string Greyed = "naming/greyed_reasons.json";
 
@@ -413,6 +415,64 @@ public class W211CheckTests
         Assert.Empty(new PropertyCopyCheck().Run(set));
     }
 
+    [Fact]
+    public void Rule_10_Forewarned_passes_on_Supple_and_Sure_Footed_by_its_window()
+    {
+        // Forewarned (incomingDisadvantage) sits on Ironwood Vest (hide: Sure-Footed) and Tumbler's Leathers (leather:
+        // Supple), whose armour verbs declare incomingDisadvantage too; its window makes it limited (owner answer Q-W).
+        Assert.Empty(new PropertyCopyCheck().Run(Catalogue.Content));
+
+        var set = ItemFixtures.RepositoryWith(On(PropertiesFile, "prop.forewarned", ", \"window\": \"fightStart\"", ""));
+        Assert.True(Index(Items, "item.armour.ironwood_vest") < Index(Items, "item.armour.tumblers_leathers"));
+        FailsAt(
+            new PropertyCopyCheck(),
+            set,
+            Items,
+            $"$.items[{Index(Items, "item.armour.ironwood_vest")}].properties.fixed[1]",
+            $"$.items[{Index(Items, "item.armour.tumblers_leathers")}].properties.fixed[1]");
+        Assert.All(new PropertyCopyCheck().Run(set), f => Assert.Contains("AR 8.1 rule 8", f.Problem, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Rule_10_a_shield_reads_its_bash_verb()
+    {
+        // Driving ([selfMove]) beside the shield's Push bash ([forcedMove]) passes.
+        Assert.Equal("verb.push", Catalogue.Content.Find<ItemDefinition>("item.shield.shield")!.Shield!.Bash!.Verb);
+        Assert.Contains(EffectKind.ForcedMove, Catalogue.Content.Find<VerbDefinition>("verb.push")!.EffectKinds);
+        var driving = ItemFixtures.RepositoryWith(PropertyFixtures.Notable("item.shield.test_driving", "item.shield.shield", "common", "prop.driving"));
+        Assert.Empty(new PropertyCopyCheck().Run(driving));
+
+        // An always-on Push signature declaring forcedMove copies the bash verb.
+        var set = ItemFixtures.RepositoryWith(
+        [
+            .. PropertyFixtures.Property(
+                "{\"id\": \"prop.test_shove\", \"table\": \"verb\", \"verb\": \"verb.push\", \"value\": 1, \"wave\": \"M1\", \"test\": [\"targeting\"], \"effectKinds\": [\"forcedMove\"]}",
+                "Test Shove"),
+            .. PropertyFixtures.Notable("item.shield.test_shove", "item.shield.shield", "common", "prop.test_shove"),
+        ]);
+        var failure = Fails(new PropertyCopyCheck(), set, Items, $"$.items[{IndexIn(set, Items, "item.shield.test_shove")}].properties.fixed[0]");
+        Assert.Contains("prop.test_shove", failure.Problem, StringComparison.Ordinal);
+        Assert.Contains("W 21.1 rule 10", failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rule_10_an_authored_line_reports_at_properties_authored()
+    {
+        // A common leather signature: Shadowed fixed, and an always-on armourMinor fixture declaring incomingDisadvantage,
+        // which Supple declares, as its authored line.
+        var set = ItemFixtures.RepositoryWith(
+        [
+            .. PropertyFixtures.Property(
+                "{\"id\": \"prop.test_wary\", \"table\": \"armourMinor\", \"value\": 1, \"wave\": \"M1\", \"test\": [\"prevent\"], \"effectKinds\": [\"incomingDisadvantage\"], \"hook\": \"hook.prop.forewarned\"}",
+                "Test Wary"),
+            .. PropertyFixtures.Signature("item.armour.test_wary", "item.armour.leather", "common", "prop.test_wary", "prop.shadowed"),
+        ]);
+        Assert.Equal<string>(["prop.shadowed", "prop.test_wary"], set.Find<ItemDefinition>("item.armour.test_wary")!.Properties);
+        var failure = Fails(new PropertyCopyCheck(), set, Items, $"$.items[{IndexIn(set, Items, "item.armour.test_wary")}].properties.authored");
+        Assert.Contains("averb.supple", failure.Problem, StringComparison.Ordinal);
+        Assert.Contains("AR 8.1 rule 8", failure.Problem, StringComparison.Ordinal);
+    }
+
     // --- Rule 11 ---
 
     [Fact]
@@ -441,6 +501,16 @@ public class W211CheckTests
         var set = ItemFixtures.RepositoryWith(PropertyFixtures.Notable("item.weapon.test_quick", "item.weapon.longsword", "common", PropertyRules.QuickdrawId));
         Assert.Equal<string>([PropertyRules.QuickdrawId], set.Find<ItemDefinition>("item.weapon.test_quick")!.Properties);
         Assert.Empty(new QuickdrawTypeCheck().Run(set));
+    }
+
+    [Fact]
+    public void Rule_11_Spiked_Boss_with_Quickdraw_on_one_shield_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(
+            PropertyFixtures.Notable("item.shield.test_spiked_quick", "item.shield.shield", "uncommon", "prop.spiked_boss", "prop.quickdraw"));
+        Assert.Equal<string>(["prop.spiked_boss", "prop.quickdraw"], set.Find<ItemDefinition>("item.shield.test_spiked_quick")!.Properties);
+        var failure = Fails(new QuickdrawTypeCheck(), set, Items, $"$.items[{IndexIn(set, Items, "item.shield.test_spiked_quick")}].properties.fixed");
+        Assert.Contains("prop.spiked_boss", failure.Problem, StringComparison.Ordinal);
     }
 
     // --- Rule 12 ---
@@ -597,6 +667,20 @@ public class W211CheckTests
     }
 
     [Fact]
+    public void Rule_16_a_property_srd_without_srdSource_fails()
+    {
+        var set = ItemFixtures.RepositoryWith((PropertiesFile, text => Regex.Replace(
+            text,
+            "(\\{\"id\": \"prop\\.fitted\"[^\\n]*?), \"srdSource\": \"[^\"]*\"",
+            "$1")));
+        Assert.Null(set.Find<PropertyDefinition>("prop.fitted")!.SrdSource);
+        Fails(new SrdSourceCheck(), set, PropertiesFile, $"{RecordPath(PropertiesFile, "prop.fitted")}.srdSource");
+
+        var adapted = ItemFixtures.RepositoryWith(On(PropertiesFile, "prop.muffled", "\"hook\": \"hook.prop.muffled\"", "\"hook\": \"hook.prop.muffled\", \"adapted\": true"));
+        Fails(new SrdSourceCheck(), adapted, PropertiesFile, $"{RecordPath(PropertiesFile, "prop.muffled")}.adapted");
+    }
+
+    [Fact]
     public void The_SRD_verb_lists_follow_W_19()
     {
         Assert.Equal<string>(["verb.cleave", "verb.graze", "verb.push", "verb.topple", "verb.vex"], W211Checks.SrdAdaptedVerbs);
@@ -743,7 +827,7 @@ public class W211CheckTests
 
     // The path of the record <paramref name="id"/> in the repository's <paramref name="file"/>.
     private static string RecordPath(string file, string id) =>
-        $"$.{(file == Families ? "families" : "verbs")}[{Index(file, id)}]";
+        $"$.{(file == Families ? "families" : file == PropertiesFile ? "properties" : "verbs")}[{Index(file, id)}]";
 
     // The index of the record with id <paramref name="id"/> in <paramref name="file"/> of <paramref name="set"/>.
     private static int IndexIn(ContentSet set, string file, string id)

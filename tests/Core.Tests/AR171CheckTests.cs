@@ -10,7 +10,8 @@ namespace Dungeon.Core.Tests;
 /// <summary>
 /// M1-17a Task 6 (lead's call 18; AR 17.1 on the M1 data): rules 1, 2, 12, 13 and 18 as <c>content.AR171.*</c> static
 /// checks, each passing on the repository's <c>content/</c> and failing on a fixture that still loads; rule 10's AC half
-/// as a load refusal; and the README table that maps all 19 rules.
+/// as a load refusal; and the README table that maps all 19 rules. M1-17d-1 Task 5 adds rule 11
+/// (<c>content.AR171.OneTable</c>) and rule 18 over the property records.
 /// </summary>
 public class AR171CheckTests
 {
@@ -22,7 +23,7 @@ public class AR171CheckTests
     private const string Properties = PropertiesKind.File;
 
     private static readonly string[] CheckIds =
-        ["content.AR171.OneVerb", "content.AR171.VerbWave", "content.AR171.VerbPrice", "content.AR171.VerbName", "content.AR171.PropName", "content.AR171.SrdAdapted"];
+        ["content.AR171.OneVerb", "content.AR171.VerbWave", "content.AR171.VerbPrice", "content.AR171.VerbName", "content.AR171.PropName", "content.AR171.SrdAdapted", "content.AR171.OneTable"];
 
     public static TheoryData<string> Checks => new(CheckIds);
 
@@ -63,7 +64,10 @@ public class AR171CheckTests
         Assert.True(Index(Families, "family.hide") < Index(Families, "family.leather"));
         var set = ItemFixtures.RepositoryWith(
             On(Families, "family.leather", "\"averb.supple\"", "\"averb.sure_footed\""),
-            On(Items, "item.armour.leather", "\"averb.supple\"", "\"averb.sure_footed\""));
+            On(Items, "item.armour.leather", "\"averb.supple\"", "\"averb.sure_footed\""),
+            // M1-17d-1 Task 4: Tumbler's Leathers takes the leather item's armour block, so its Supple signature must follow
+            // the verb (Low Stance is Sure-Footed's); the item still spends its budget.
+            On(Items, "item.armour.tumblers_leathers", "\"prop.ghost_step\"", "\"prop.low_stance\""));
         Fails(new ArmourOneVerbCheck(), set, Families, $"$.families[{Index(Families, "family.leather")}].verb");
     }
 
@@ -154,6 +158,111 @@ public class AR171CheckTests
         var set = PropertyRenamed("Supple");
         Fails(new ArmourPropertyNameCheck(), set, Properties, $"$.properties[{Index(Properties, "prop.floorer")}]");
         Fails(new ArmourVerbNameCheck(), set, Averbs, $"$.averbs[{Index(Averbs, "averb.supple")}]");
+    }
+
+    // --- Rule 11 ---
+
+    // prop.proof_fire's line under a new id: the same table, value, tags, kinds, resist payload and hook.
+    private const string TestFire =
+        "{\"id\": \"prop.test_fire\", \"table\": \"armourMajor\", \"value\": 2, \"wave\": \"M1\", \"test\": [\"type\"], \"effectKinds\": [\"resistance\"], \"resist\": {\"damageType\": \"fire\"}, \"hook\": \"hook.prop.proof\"}";
+
+    [Fact]
+    public void Rule_11_an_always_on_copy_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(PropertyFixtures.Property(TestFire, "Test Fire"));
+        Assert.True(IndexIn(set, Properties, "prop.proof_fire") < IndexIn(set, Properties, "prop.test_fire"));
+        var failure = Assert.Single(new ArmourOneTableCheck().Run(set));
+        Assert.Equal(("content.AR171.OneTable", Properties, $"$.properties[{IndexIn(set, Properties, "prop.test_fire")}]"), (failure.Check.Value, failure.File, failure.Field));
+        Assert.Contains("\"prop.proof_fire\"", failure.Problem, StringComparison.Ordinal);
+        Assert.Contains("on an armour item", failure.Problem, StringComparison.Ordinal);
+        Assert.Contains("(AR 17.1 rule 11)", failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rule_11_passes_variants_charges_windows_and_disjoint_carriers()
+    {
+        // pin: passes at HEAD for the repository half (Converted x3, Edge x6, proof x6 differ by payload; Spiked Boss and
+        // prop.converted_piercing share kinds and payload but not a carrier; Forewarned has a window and Hailguard a charge;
+        // the verb signatures name different verbs); positive control Rule_11_an_always_on_copy_fails.
+        Assert.Empty(new ArmourOneTableCheck().Run(Catalogue.Content));
+
+        var charged = ItemFixtures.RepositoryWith(PropertyFixtures.Property(TestFire.Replace("[\"type\"]", "[\"type\", \"charge\"]", StringComparison.Ordinal), "Test Fire"));
+        Assert.Empty(new ArmourOneTableCheck().Run(charged));
+
+        var windowed = ItemFixtures.RepositoryWith(PropertyFixtures.Property(
+            TestFire.Replace("[\"type\"]", "[\"type\", \"prevent\"]", StringComparison.Ordinal).Replace("\"hook\"", "\"window\": \"fightStart\", \"hook\"", StringComparison.Ordinal),
+            "Test Fire"));
+        Assert.NotNull(windowed.Find<PropertyDefinition>("prop.test_fire")!.Window);
+        Assert.Empty(new ArmourOneTableCheck().Run(windowed));
+    }
+
+    [Fact]
+    public void Rule_11_reads_the_carrier_categories()
+    {
+        // PropertyRules.Categories is the carrier half of lead's call 4: Spiked Boss copies Converted (piercing) in kinds
+        // and payload but sits only on a shield, so the repository passes; a shield-eligible weapon-table copy reaches the
+        // weapon category Converted holds and fails there.
+        var content = Catalogue.Content;
+        Assert.Equal<ItemCategory>([ItemCategory.Weapon], PropertyRules.Categories(content.Find<PropertyDefinition>("prop.converted_piercing")!));
+        Assert.Equal<ItemCategory>([ItemCategory.Shield], PropertyRules.Categories(content.Find<PropertyDefinition>("prop.spiked_boss")!));
+        Assert.Equal<ItemCategory>([ItemCategory.Weapon, ItemCategory.Shield], PropertyRules.Categories(content.Find<PropertyDefinition>("prop.quickdraw")!));
+        Assert.Equal<ItemCategory>([ItemCategory.Weapon, ItemCategory.Shield], PropertyRules.Categories(content.Find<PropertyDefinition>("prop.driving")!));
+        Assert.Equal<ItemCategory>([ItemCategory.Armour], PropertyRules.Categories(content.Find<PropertyDefinition>("prop.proof_fire")!));
+        Assert.Equal<ItemCategory>([ItemCategory.Armour], PropertyRules.Categories(content.Find<PropertyDefinition>("prop.ghost_step")!));
+
+        var set = ItemFixtures.RepositoryWith(PropertyFixtures.Property(
+            "{\"id\": \"prop.test_spike\", \"table\": \"weaponMinor\", \"value\": 1, \"wave\": \"M1\", \"test\": [\"type\"], \"effectKinds\": [\"typeChange\"], \"eligible\": {\"shields\": true}, \"typeChange\": {\"mode\": \"whole\", \"damageTypes\": [\"piercing\"]}}",
+            "Test Spike"));
+        var failure = Assert.Single(new ArmourOneTableCheck().Run(set));
+        Assert.Equal($"$.properties[{IndexIn(set, Properties, "prop.test_spike")}]", failure.Field);
+        Assert.Contains("copies \"prop.converted_piercing\"", failure.Problem, StringComparison.Ordinal);
+        Assert.Contains("on a weapon item", failure.Problem, StringComparison.Ordinal);
+
+        // The same record with mode largestDie has Edge's shape on piercing, which no record has: the payloads differ, so
+        // it passes.
+        var edge = ItemFixtures.RepositoryWith(PropertyFixtures.Property(
+            "{\"id\": \"prop.test_spike\", \"table\": \"weaponMinor\", \"value\": 1, \"wave\": \"M1\", \"test\": [\"type\"], \"effectKinds\": [\"typeChange\"], \"eligible\": {\"shields\": true}, \"typeChange\": {\"mode\": \"largestDie\", \"damageTypes\": [\"piercing\"]}}",
+            "Test Spike"));
+        Assert.Empty(new ArmourOneTableCheck().Run(edge));
+    }
+
+    // --- Rule 18, on the property records ---
+
+    [Theory]
+    [InlineData("prop.fitted", ", \"adapted\": true", "", "adapted")]
+    [InlineData("prop.muffled", "\"hook\": \"hook.prop.muffled\"", "\"hook\": \"hook.prop.muffled\", \"srd\": true, \"srdSource\": \"SRD 5.2.1\"", "srd")]
+    [InlineData("prop.adamant", "\"srd\": true, ", "", "srd")]
+    public void Rule_18_on_properties(string id, string from, string to, string field)
+    {
+        // Properties have no SRD refusal (lead's call 13): each edit loads and fails the check once.
+        var set = ItemFixtures.RepositoryWith(On(Properties, id, from, to));
+        var failure = Fails(new ArmourSrdCheck(), set, Properties, $"$.properties[{Index(Properties, id)}].{field}");
+        Assert.Contains("AR 15", failure.Problem, StringComparison.Ordinal);
+        Assert.Contains("(AR 17.1 rule 18)", failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rule_18_a_property_without_srd_and_adapted_fails_at_both()
+    {
+        var set = ItemFixtures.RepositoryWith(On(Properties, "prop.adamant", "\"srd\": true, ", ""), On(Properties, "prop.adamant", ", \"adapted\": true", ""));
+        int at = Index(Properties, "prop.adamant");
+        FailsAt(new ArmourSrdCheck(), set, Properties, $"$.properties[{at}].adapted", $"$.properties[{at}].srd");
+    }
+
+    [Fact]
+    public void The_SRD_property_lists_follow_AR_15()
+    {
+        Assert.Equal<string>(["prop.adamant", "prop.fitted"], AR171Checks.SrdProperties);
+        Assert.Equal<string>(["prop.adamant", "prop.fitted"], AR171Checks.AdaptedProperties);
+    }
+
+    [Fact]
+    public void The_widened_checks_read_their_files()
+    {
+        Assert.Contains(PropertiesKind.File, new ArmourOneTableCheck().Reads);
+        Assert.Contains(PropertiesKind.File, new ArmourSrdCheck().Reads);
+        Assert.Contains(PropertiesKind.File, new SrdSourceCheck().Reads);
+        Assert.Contains(ArmourVerbsKind.File, new PropertyCopyCheck().Reads);
     }
 
     // --- Rule 18 ---
@@ -268,13 +377,15 @@ public class AR171CheckTests
         Assert.Equal(
             checkIds.Where(id => id.StartsWith("content.AR171.", StringComparison.Ordinal)).Order(StringComparer.Ordinal),
             named.Where(id => id.StartsWith("content.AR171.", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
-        Assert.Equal(6, named.Count(id => id.StartsWith("content.AR171.", StringComparison.Ordinal)));
-        foreach (int deferred in new[] { 4, 5, 6, 7, 8, 9, 11, 15, 16, 17, 19 })
+        // M1-17d-1: content.AR171.OneTable (6 -> 7; rule 11 leaves the deferred list).
+        Assert.Equal(7, named.Count(id => id.StartsWith("content.AR171.", StringComparison.Ordinal)));
+        foreach (int deferred in new[] { 4, 5, 6, 7, 8, 9, 15, 16, 17, 19 })
         {
             Assert.Equal("deferral", rows[deferred - 1][2]);
         }
 
-        Assert.Contains("M1-17d", rows[10][3], StringComparison.Ordinal);
+        Assert.Equal("check + refusal", rows[10][2]);
+        Assert.Contains("content.AR171.OneTable", rows[10][3], StringComparison.Ordinal);
     }
 
     // --- Helpers ---
@@ -301,11 +412,12 @@ public class AR171CheckTests
             $"{{\"key\": \"prop.floorer.name\", \"text\": \"{name}\""));
 
     // Asserts the check reports exactly one failure, its own, at the file and field.
-    private static void Fails(IStaticCheck check, ContentSet set, string file, string field)
+    private static CheckFailure Fails(IStaticCheck check, ContentSet set, string file, string field)
     {
         var failure = Assert.Single(check.Run(set));
         Assert.Equal(check.Id, failure.Check);
         Assert.Equal((file, field), (failure.File, failure.Field));
+        return failure;
     }
 
     // Asserts the check reports exactly the failures at <paramref name="fields"/> of <paramref name="file"/>, in order.
