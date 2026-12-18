@@ -2114,6 +2114,11 @@ call 4)**.
 - **Property records** declare `effectKinds[]` from the same closed list
   (for example `advantage`, `extraDice`, `forcedMove`, `selfMove`,
   `reachUp`, `rangeUp`, `acIgnore`, `reaction`, `typeChange`, `rider`).
+  Since M1-17d-1 the record's `table` is one of the weapon tables
+  (`weaponMinor`, `weaponMajor`, `verb`) or the gear tables (`armourMinor`,
+  `armourMajor`, `averb`, `shieldMinor`; armour design 14, 16.1). A gear
+  record names its `hook`; a weapon-table record gives no hook and binds by
+  its id or its descriptor (**M1-17d-1 lead's call 2**).
 - **Armour verbs** (`averb.*`, armour design 16.1) declare `effectKinds[]`
   from the same closed list, which gains `incomingDisadvantage` (Supple;
   Sure-Footed's Shove half), `saveAdvantage` (Sure-Footed's Prone half)

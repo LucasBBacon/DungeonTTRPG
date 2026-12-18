@@ -2008,11 +2008,20 @@ only 17f bumps the save.
   - the bash: flip
     `ArmourPropertyInertTests.The_bash_properties_are_inert_until_M1_17d_2`
     into outcome-change tests (Spiked Boss's piercing bash, Wicket
-    Shield's Heavy Push, Driving on a shield); critic B2, S3, S4 and S12
-    of the 17d synthesis; `WeaponPreviewTests` `AssertDeclinedVerb` and
-    `The_property_covers_every_kind` read `.Weapon!.Verb`, so they widen
-    to the bash verb; lead's calls L14–L17 of the 17d synthesis →
-    **M1-17d-2**;
+    Shield's Heavy Push, Driving on a shield); Ready's off-hand branch
+    and `RoleOf` keep the ability's own hand (the bash sources from the
+    off hand without becoming an off-hand attack); `Weapons.AttackAbilities`
+    answers `[Strength]` for the bash before it reads the weapon record;
+    the OA pick inserts the bash between the haft and the improvised blow
+    (Q6 (b)); `Armour.IsShieldTrained` is not seam-aware, so a seam unit
+    mirrors `PartsOf`'s `entry is not null ||` form; `WeaponPreviewTests`
+    `AssertDeclinedVerb` and `The_property_covers_every_kind` read
+    `.Weapon!.Verb`, so they widen to the bash verb; an untrained bash is
+    legal (Strength, no proficiency, Push and its signatures off, Spiked
+    Boss on), a Strained bash loses Push with no attack disadvantage, the
+    bash is a mode of `act.attack` (Strength flat, never Exploit, Parry
+    answers it), and the preview warns for an untrained or strained shield
+    → **M1-17d-2**;
   - Forewarned reads its `window` for `forewarnedOpen`; `grants` for
     Raise and Shadowed; the policy and the `nonMinion` filter for
     Hailguard; Raise's charged-AC kind; Ghost Step and Low Stance read

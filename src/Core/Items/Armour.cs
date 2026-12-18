@@ -523,8 +523,9 @@ public static class Armour
     }
 
     /// <summary>
-    /// The one read of what <paramref name="unit"/> wears (M1-17c lead's call 4): AC, Weighty, Stiff, Clatter, Strain and
-    /// the verb gate read it. A <see cref="RulesContext.MonsterArmours"/> entry decides alone: its
+    /// The one read of what <paramref name="unit"/> wears (M1-17c lead's call 4): AC, Weighty, Stiff, Clatter (and
+    /// Muffled through it), Strain (and Fitted through <see cref="Threshold"/>), the verb gate and element-proof
+    /// (<see cref="IsProofAgainst"/>, M1-17d-1) read it. A <see cref="RulesContext.MonsterArmours"/> entry decides alone: its
     /// <see cref="MonsterArmour.Worn"/> (null for natural armour and an all-null entry). Otherwise the record in the
     /// unit's armour slot, else null. Throws <see cref="InvalidOperationException"/> naming the item for an occupied slot
     /// whose record the rules lack, and for a record in the armour slot that is not armour.

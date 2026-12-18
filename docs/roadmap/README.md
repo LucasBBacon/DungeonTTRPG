@@ -2261,7 +2261,7 @@ list now says so. The magic-item mechanisms (Mithral, Adamantine, Arrow-Catching
 5.2.1; each is cited when its record ships (Fitted and Adamant in M1-17d). No divergence needed a ruling.
 
 Lead's calls (one line each; the plan has the detail):
-1. Seven PRs, records first (answer 34). 17a is data only: rules 22, no save bump. Every M1-17 PR bumps the rules
+1. Seven PRs (eight since the 17d split, M1-17d-1 notes), records first (answer 34). 17a is data only: rules 22, no save bump. Every M1-17 PR bumps the rules
    version once per PR (17d-1 to 25, 17d-2 to 26); only 17f bumps the save.
 2. The armour and shield property records and the 11 AR 14.6 notables ship in 17d, the PR that lifts the non-weapon
    `base`/`properties` refusal (answer 35). This widens answer 34's 17d ("shield properties") to the armour property
@@ -2312,7 +2312,7 @@ Lead's calls (one line each; the plan has the detail):
 
 Still-open owner questions (asked at the start of their PR, not now):
 - **Q4 (17f):** is Forestroke inside the AR-40 roll-mode cap? Recommended: outside.
-- **Q6 (17d):** where does the shield bash sit in the OA weapon order? Recommended: after the improvised blow and before
+- **Q6 (17d-2):** where does the shield bash sit in the OA weapon order? Recommended: after the improvised blow and before
   the unarmed strike. Answered 2026-12-18 (M1-17d-1 notes): option (b), the bash after the haft and before the
   improvised blow; this replaces the earlier recommendation (after the improvised blow).
 
@@ -2343,7 +2343,7 @@ FYIs (no answer needed):
 - There is no stored `training` key, and `shield{}` is split between item and family; both are told plainly (calls 6
   and 7) and noted on AR 16.1 and ITEMS 12.3.
 - Box 2 ("AR 17.1 content rules pass on M1 data") cannot tick in 17a. Rule 11 and rule 14's property half are owned by
-  17d, and box 2 ticks in 17g.
+  17d (17d-1 since the split), and box 2 ticks in 17g.
 
 Behaviour changes: none. `git diff` against the base is empty for `src/Core/Stats`, `Abilities`, `Engine`, `Combat`,
 `State`, `Persistence`, `Conditions` and `Queries`; outside the loaders, `RulesContext.Armour` and the AR171 checks,
