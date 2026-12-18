@@ -876,9 +876,9 @@ order no verb, later wave, minion, untrained, Strained (the order affects
 display only). A minion turns off **every** armour verb, unlike a weapon
 verb, which only `Weapons.InertOnMinion` turns off. Untrained wearers keep
 Weighty, Stiff, Clatter and AC; only the verb is off. `Armour.VerbOn` is
-the contract every armour-verb and `props.averb.*` reader gates on. Nothing
-reads it yet: Sure-Footed goes live in M1-17f-1, Supple in M1-17f-2 and
-Ringed in M1-17g, and 17c pins them inert **(M1-17c lead's calls 7, 13
+the contract every armour-verb and `props.averb.*` reader gates on. In 17c
+nothing read it: Sure-Footed went live in M1-17f-1, Supple in M1-17f-2, and
+Ringed is M1-17g's; 17c pinned them inert **(M1-17c lead's calls 7, 13
 and 14)**.
 
 **As built in M1-17d-1:**
@@ -899,10 +899,10 @@ and 14)**.
   tags, provisional until M1-22): Low Stance declares `prone` and
   `shove`, Unbowed `prone`. The role-answer check is M1-22's (AR 17.1
   rule 5).
-- **Rules 6 and 7** (the roll-mode cap and the crit cap) are not built:
-  their first gear sources are Forewarned and Hailguard (M1-17f) and
-  Adamant (M1-17g). Rule 6 is built in M1-17f-2 (below); rule 7 is
-  M1-17g's.
+- **Rules 6 and 7** (the roll-mode cap and the crit cap) were not built
+  in 17d-1: their first gear sources are Forewarned and Hailguard
+  (M1-17f) and Adamant (M1-17g). Rule 6 is built in M1-17f-2 (below);
+  rule 7 is M1-17g's.
 
 **As built in M1-17f-1:** Sure-Footed is live and off the roll-mode cap
 (rule 6's off-cap half): it is read by id through `Armour.VerbOn`

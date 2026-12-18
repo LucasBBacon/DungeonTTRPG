@@ -3353,7 +3353,7 @@ Corrections:
   every tier, B3, OQ3's `always`, the four Forestroke pins, the second-unit gear cap, the inert-pin controls, the preview
   gear lines, the `PropertyRules` ids); AR 14.5's "net mode would not already be disadvantage" is read by call 3.
 
-Rulings made while building (each in the SDD ledger):
+Rulings made while building:
 - Lead's call 9 was reversed during the plan critique. An opener is the striker's own turn (owner answer 2), so
   `FirstTurnPending` is false while the opener mark is set: an opener is no longer Forewarned (the draft let the opener
   keep it). Pinned by `GearCapQueryTests.FirstTurnPending_rows` ("the opener") and
@@ -3373,7 +3373,7 @@ Rulings made while building (each in the SDD ledger):
 Behaviour changes:
 - In M1 play: an opportunity attack against a trained, unstrained, non-minion leather wearer rolls with disadvantage
   (Supple), and a Receive against a Tumbler's Leathers wearer too (Ghost Step); every attack roll against a Forewarned
-  wearer before that wearer's first turn rolls with disadvantage, whether the wearer is trained, Strained or a minion (an
+  wearer before that wearer's first turn rolls with disadvantage (an opener against the wearer included), whether the wearer is trained, Strained or a minion (an
   opener is the striker's own turn, so it ends the striker's own Forewarned); a ranged weapon attack by a non-minion
   against a Hailstruck Shield holder rolls with disadvantage and spends a charge, on a hit or a miss; a gear effect that
   cancels an attacker's advantage also cancels its Exploit dice (unless aimed); none of these applies while the target's

@@ -2184,7 +2184,7 @@ that ships it, and the PR that makes it live; until then it is inert.
   - "Pry Deep against Parry" and "within step 3, the target's own charges
     before allies'" → M2, a named deferral for 17g's AR 17.2 table.
 
-  M1-17f-2's rows built: AR 17.2 "Roll-mode cap" (AR:2120-2124), the M1
+  M1-17f-2's rows built: AR 17.2 "Roll-mode cap" (AR:2236-2240), the M1
   half:
   - each priority tier against the others →
     `RollModeCapTests.An_OA_on_a_pending_Tumbler_wearer_is_attributed_to_Supple`,
