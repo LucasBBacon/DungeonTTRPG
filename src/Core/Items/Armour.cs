@@ -48,6 +48,14 @@ public sealed record MonsterArmour(UnitId Unit, ItemDefinition? Worn, int? Natur
 internal readonly record struct ArmourParts(long Value, DexMode Dex, int DexCap, int Shield);
 
 /// <summary>
+/// What a unit's speed base reads of its armour (M1-17c lead's calls 1 and 6; AR 7.1, AR 7.3): the Weighty penalty, the
+/// larger Strength threshold of its worn armour and active-set shield (null with neither), and the Strained penalty, paid
+/// once when the unit's Strength excluding conditions is below the threshold (<see cref="Armour.Strains"/>). It reads no
+/// derived number: Strength is folded by the caller through <see cref="Effects.NumberBaseArgs.NumberExcludingConditions"/>.
+/// </summary>
+internal readonly record struct ArmourLoad(int WeightyPenalty, int? Threshold, int StrainedPenalty);
+
+/// <summary>
 /// What an attack asks of the defender's AC (M1-17b lead's call 11; AR 6.1): <paramref name="Pry"/> drops the shield part
 /// (W 7.1 :672). <see cref="Plain"/> is the visible AC's attack. M2 adds the piercing inputs (AR 9.1).
 /// </summary>
@@ -237,6 +245,54 @@ public static class Armour
         int? worn = WornOf(rules, s, u) is { } armour && IsStrainedBy(rules, s, unit, armour) ? Threshold(rules, armour) : null;
         int? held = ActiveShieldOf(rules, s, u) is { } shield && IsStrainedBy(rules, s, unit, shield) ? Threshold(rules, shield) : null;
         return worn is { } w && held is { } h ? Math.Max(w, h) : worn ?? held;
+    }
+
+    /// <summary>
+    /// <paramref name="unit"/>'s Weighty penalty (AR 7.3; AR 16.3 <c>heavySpeedPenalty(unit)</c>; lead's call 1):
+    /// <see cref="ArmourTuning.HeavySpeedPenalty"/> when its worn armour (<see cref="WornOf"/>; a
+    /// <see cref="RulesContext.MonsterArmours"/> entry decides alone, monsters included) is heavy, else 0. It never reads
+    /// <see cref="CountsAsHeavy"/>: the <c>armoured</c> trait never costs speed (AR 6.1). Throws
+    /// <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static int HeavySpeedPenalty(RulesContext rules, GameState s, UnitId unit) =>
+        WeightyOf(rules, s, UnitOf(rules, s, unit));
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> counts as heavy (AR 6.1, AR 16.3 <c>CountsAsHeavy(unit)</c>): its worn armour is
+    /// heavy (<see cref="CountsAsHeavyOf"/>). Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static bool CountsAsHeavy(RulesContext rules, GameState s, UnitId unit) =>
+        CountsAsHeavyOf(rules, s, UnitOf(rules, s, unit));
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s worn armour (<see cref="WornOf"/>: the inventory's armour slot or the seam's
+    /// <see cref="MonsterArmour.Worn"/>) is heavy (lead's call 3). 17c builds the worn-heavy half; M1-22 adds the
+    /// <c>armoured</c> trait here, so Clatter picks it up; Weighty (<see cref="WeightyOf"/>) must not read this.
+    /// </summary>
+    internal static bool CountsAsHeavyOf(RulesContext rules, GameState s, Unit unit) =>
+        WornOf(rules, s, unit)?.Armour!.Category == ArmourCategory.Heavy;
+
+    /// <summary>
+    /// The Weighty penalty of <paramref name="unit"/> (critic S4): <see cref="ArmourTuning.HeavySpeedPenalty"/> when its
+    /// worn armour is heavy, else 0. Reads worn heavy directly, never <see cref="CountsAsHeavyOf"/>.
+    /// </summary>
+    internal static int WeightyOf(RulesContext rules, GameState s, Unit unit) =>
+        WornOf(rules, s, unit)?.Armour!.Category == ArmourCategory.Heavy ? rules.Armour.HeavySpeedPenalty : 0;
+
+    /// <summary>
+    /// What <paramref name="unit"/>'s speed base reads of its armour (lead's calls 1 and 6): the <see cref="WeightyOf"/>
+    /// penalty, the larger non-null <see cref="Threshold"/> of its worn armour and active-set shield
+    /// (<see cref="WornOf"/>, <see cref="ActiveShieldOf"/>), and <see cref="ArmourTuning.StrainedSpeedPenalty"/>. It reads no
+    /// derived number: Strength is folded by the caller (<see cref="Effects.NumberBaseArgs.ArmourSpeedPenalty"/>), so the
+    /// cycle guard holds. Throws <see cref="InvalidOperationException"/> as <see cref="WornOf"/> and
+    /// <see cref="ActiveShieldOf"/> do.
+    /// </summary>
+    internal static ArmourLoad LoadOf(RulesContext rules, GameState s, Unit unit)
+    {
+        int? worn = WornOf(rules, s, unit) is { } armour ? Threshold(rules, armour) : null;
+        int? held = ActiveShieldOf(rules, s, unit) is { } shield ? Threshold(rules, shield) : null;
+        int? threshold = worn is { } w && held is { } h ? Math.Max(w, h) : worn ?? held;
+        return new ArmourLoad(WeightyOf(rules, s, unit), threshold, rules.Armour.StrainedSpeedPenalty);
     }
 
     // The unit, after the null guards; throws ArgumentException for a unit not in the state.

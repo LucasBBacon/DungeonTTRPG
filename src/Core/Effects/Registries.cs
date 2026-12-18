@@ -2,6 +2,7 @@ using System;
 using System.Collections.Immutable;
 using System.Linq;
 using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.Effects;
 
@@ -79,6 +80,24 @@ public sealed class NumberBaseArgs
     /// holds. The rules are not exposed.
     /// </summary>
     internal ArmourParts ArmourParts => Armour.PartsOf(_rules, State, Unit);
+
+    /// <summary>
+    /// The unit's armour speed penalty (M1-17c lead's calls 1 and 2; AR 7.1, AR 7.3): Weighty, plus the Strained penalty
+    /// once when its Strength excluding conditions (gear counted) is below the larger threshold of its worn armour and
+    /// active-set shield (<see cref="Armour.LoadOf"/>). Strength is folded only when there is a threshold, through
+    /// <see cref="NumberExcludingConditions"/>, so the cycle guard holds; the test is <see cref="Armour.Strains"/>, so speed
+    /// and <see cref="Armour.IsStrained"/> never disagree (Review Focus 1).
+    /// </summary>
+    internal int ArmourSpeedPenalty
+    {
+        get
+        {
+            var load = Armour.LoadOf(_rules, State, Unit);
+            bool strained = load.Threshold is not null
+                && Armour.Strains(load.Threshold, NumberExcludingConditions(StatIds.Number(Ability.Strength)));
+            return checked(load.WeightyPenalty + (strained ? load.StrainedPenalty : 0));
+        }
+    }
 }
 
 /// <summary>
@@ -102,12 +121,13 @@ public sealed record DerivedNumber(string Id, NumberRule Rule, NumberBase Base, 
 public static class DerivedNumbers
 {
     /// <summary>
-    /// <c>speed</c> (SM 6, base 6 squares), then the M1-08 stat rows (<see cref="Dungeon.Core.Stats.StatNumbers.Rows"/>).
+    /// <c>speed</c> (SM 6, base 6 squares less Weighty and Strained, M1-17c <see cref="Armour.LoadOf"/>), then the M1-08
+    /// stat rows (<see cref="Dungeon.Core.Stats.StatNumbers.Rows"/>).
     /// The context sorts them by id.
     /// </summary>
     public static ImmutableArray<DerivedNumber> Core { get; } =
         [
-            new DerivedNumber("speed", NumberRule.Speed, 6, null),
+            new DerivedNumber("speed", NumberRule.Speed, a => checked(6 - a.ArmourSpeedPenalty), null),
             .. Dungeon.Core.Stats.StatNumbers.Rows,
         ];
 }

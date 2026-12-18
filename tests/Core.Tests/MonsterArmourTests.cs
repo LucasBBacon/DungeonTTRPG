@@ -112,10 +112,14 @@ public class MonsterArmourTests
     }
     // --- The AC rows (Task 3) ---
 
-    // The hero at (0,0) and the enemy at (4,0) on the given level and Dex, the enemy holding items (each count 1).
-    private static GameState Foe(int level, int dex, params (string Record, ItemLocation At)[] items)
+    // The hero at (0,0) and the enemy at (4,0) on the given level, Dex and Strength, the enemy holding items (each count 1).
+    private static GameState Foe(int level, int dex, int strength, params (string Record, ItemLocation At)[] items)
     {
-        var stats = Fixtures.EnemyStats with { Level = level, Abilities = Fixtures.EnemyStats.Abilities.With(Ability.Dexterity, dex) };
+        var stats = Fixtures.EnemyStats with
+        {
+            Level = level,
+            Abilities = Fixtures.EnemyStats.Abilities.With(Ability.Dexterity, dex).With(Ability.Strength, strength),
+        };
         var s = GameState.Create(
             GridMap.Parse("....."),
             [
@@ -134,22 +138,32 @@ public class MonsterArmourTests
             [new MonsterArmour(Enemy, worn is null ? null : Item(worn), offset, shield ? Item(ItemFixtures.Shield) : null)]);
 
     [Theory]
-    //          row               entry  worn                       offset shield dex level AC
-    [InlineData("claw brute",     true,  null,                      -2,    false, 0,  0,    11)]
-    [InlineData("claw brute",     true,  null,                      -2,    false, 0,  4,    11)]
-    [InlineData("soldier",        true,  "item.armour.chain_shirt", null,  true,  1,  1,    16)]
-    [InlineData("soldier",        true,  "item.armour.chain_shirt", null,  true,  1,  4,    16)]
-    [InlineData("pike",           true,  ItemFixtures.ChainMail,    null,  false, 2,  1,    16)]
-    [InlineData("swarmer",        true,  "item.armour.leather",     null,  false, 1,  0,    13)]
-    [InlineData("whelp",          true,  null,                      0,     false, 0,  0,    13)]
-    [InlineData("whelp",          true,  null,                      0,     false, 0,  2,    13)]
+    //          row               entry  worn                       offset shield dex level str speed AC
+    [InlineData("claw brute",     true,  null,                      -2,    false, 0,  0,    0,  6,    11)]
+    [InlineData("claw brute",     true,  null,                      -2,    false, 0,  4,    0,  6,    11)]
+
+    // Medium: Stiff (M1-17c Task 5), not Weighty.
+    [InlineData("soldier",        true,  "item.armour.chain_shirt", null,  true,  1,  1,    0,  6,    16)]
+    [InlineData("soldier",        true,  "item.armour.chain_shirt", null,  true,  1,  4,    0,  6,    16)]
+
+    // Heavy: Weighty at Str 2.
+    [InlineData("pike",           true,  ItemFixtures.ChainMail,    null,  false, 2,  1,    2,  5,    16)]
+
+    // The runtime derives what rule 19 will forbid (M1-22): Weighty and Strained.
+    [InlineData("pike, Str 0",    true,  ItemFixtures.ChainMail,    null,  false, 2,  1,    0,  3,    16)]
+    [InlineData("swarmer",        true,  "item.armour.leather",     null,  false, 1,  0,    0,  6,    13)]
+    [InlineData("whelp",          true,  null,                      0,     false, 0,  0,    0,  6,    13)]
+    [InlineData("whelp",          true,  null,                      0,     false, 0,  2,    0,  6,    13)]
+
     // pin: passes at HEAD (10 + Dex); positive control: the claw brute and whelp rows.
-    [InlineData("sling marksman", false, null,                      null,  false, 2,  0,    12)]
-    public void The_AR_12_3_rows(string row, bool entry, string? worn, int? offset, bool shield, int dex, int level, long expected)
+    [InlineData("sling marksman", false, null,                      null,  false, 2,  0,    0,  6,    12)]
+    public void The_AR_12_3_rows(
+        string row, bool entry, string? worn, int? offset, bool shield, int dex, int level, int strength, long speed, long expected)
     {
         var rules = entry ? Entry(worn, offset, shield) : Rules;
-        Assert.Equal(expected, Ac(rules, Foe(level, dex)));
-        Assert.Equal(shield ? 2 : 0, Armour.ShieldPart(rules, Foe(level, dex), Enemy));
+        Assert.Equal(expected, Ac(rules, Foe(level, dex, strength)));
+        Assert.Equal(shield ? 2 : 0, Armour.ShieldPart(rules, Foe(level, dex, strength), Enemy));
+        Assert.Equal(speed, Effects.Effects.Number(rules, Foe(level, dex, strength), Enemy, "speed"));
         Assert.NotNull(row);
     }
 
@@ -163,12 +177,12 @@ public class MonsterArmourTests
     [InlineData(2, 4, 1, 17)] // 13 + 2 + the medium cap 2
     [InlineData(-3, -1, 1, 9)] // a negative applies under the medium mode
     public void Natural_armour_follows_the_medium_band(int offset, int dex, int level, long expected) =>
-        Assert.Equal(expected, Ac(Entry(null, offset, false), Foe(level, dex)));
+        Assert.Equal(expected, Ac(Entry(null, offset, false), Foe(level, dex, 0)));
 
     [Fact]
     public void The_seam_wins_over_the_inventory()
     {
-        var s = Foe(1, 0, (ItemFixtures.ChainMail, new ArmourSlot(Enemy)), (ItemFixtures.Shield, new WeaponSetSlot(Enemy, WeaponSetId.A, Hand.Off)));
+        var s = Foe(1, 0, 0, (ItemFixtures.ChainMail, new ArmourSlot(Enemy)), (ItemFixtures.Shield, new WeaponSetSlot(Enemy, WeaponSetId.A, Hand.Off)));
 
         // Without an entry, the enemy's own mail and shield count (lead's call 10: any faction).
         Assert.Equal(18, Ac(Rules, s));
@@ -185,6 +199,6 @@ public class MonsterArmourTests
     public void A_seam_shield_needs_no_training()
     {
         var rules = Entry(null, null, true).WithArmourTraining([new UnitArmourTraining(Enemy, ArmourTraining.None, false)]);
-        Assert.Equal(12, Ac(rules, Foe(1, 0)));
+        Assert.Equal(12, Ac(rules, Foe(1, 0, 0)));
     }
 }
