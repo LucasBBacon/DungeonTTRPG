@@ -706,7 +706,8 @@ public class WeaponPreviewTests
         var skewered = r.Events.OfType<VerbFired>().SingleOrDefault(v => v.Verb == TurnKeys.Skewer);
 
         // M1-16c-2 Task 9: an Aim or Lunge line exists iff resolution reports that verb qualified (hit or miss), unless the
-        // run ended first; its VerbFired is Applied, on F. M1-17b: Pry's line and VerbFired (only when Pried > 0) too.
+        // run ended first; its VerbFired is Applied, on F. M1-17b: Pry's line and VerbFired (only when Pried > 0 or,
+        // M1-17e, PriedInterpose) too.
         foreach (var qualifier in new[] { VerbIds.Aim, VerbIds.Lunge, VerbIds.Pry })
         {
             bool lined = attack.Verbs.Any(v => v.Verb == qualifier);
@@ -746,8 +747,8 @@ public class WeaponPreviewTests
                 Assert.True(at < 0);
                 Assert.DoesNotContain(r.Events, e => e is DamageRolled d && d.Target == F);
                 Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb == MonsterWeapons.GrazeVerb);
-                // M1-17b: Pry's VerbFired closes a miss as Aim's and Lunge's do, only when Pried > 0; the qualifier loop
-                // pins that.
+                // M1-17b: Pry's VerbFired closes a miss as Aim's and Lunge's do, only when Pried > 0 or (M1-17e)
+                // PriedInterpose; the qualifier loop pins that.
                 Assert.DoesNotContain(
                     r.Events,
                     e => e is VerbFired v && v.Verb != VerbIds.Aim && v.Verb != VerbIds.Lunge && v.Verb != VerbIds.Pry
@@ -759,7 +760,8 @@ public class WeaponPreviewTests
             {
                 Assert.True(at < 0);
                 // M1-16e-2 Task 6b: a floored miss (AssertToppleAndPush) raises Topple's VerbFired. M1-17b: Pry's VerbFired
-                // closes a miss as Aim's and Lunge's do, only when Pried > 0; the qualifier loop pins that.
+                // closes a miss as Aim's and Lunge's do, only when Pried > 0 or (M1-17e) PriedInterpose; the qualifier
+                // loop pins that.
                 Assert.DoesNotContain(
                     r.Events,
                     e => e is VerbFired v && v.Verb != VerbIds.Aim && v.Verb != VerbIds.Lunge && v.Verb != VerbIds.Pry

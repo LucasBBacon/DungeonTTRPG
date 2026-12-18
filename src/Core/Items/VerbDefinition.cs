@@ -221,7 +221,8 @@ public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : IC
 /// <see cref="Modes"/> has two readings: for a verb the wielder's attack carries, the wielder's own delivery
 /// (<c>WeaponAttack.VerbOf</c>); for Parry, a guard, the delivery of the incoming roll it answers (lead's call 13), its
 /// <c>melee</c> read as every close attack, a shield bash included (<c>WeaponAttack.IsMeleeRoll</c>; owner answer 14).
-/// <see cref="Hook"/> is the W 20.1 hook id, null for a verb of a later wave; <see cref="Trigger"/> is checked against it (<c>VerbHooks</c>).
+/// <see cref="Hook"/> is the W 20.1 hook id, null for a verb of a later wave; <see cref="Trigger"/> is checked against
+/// it (<c>VerbHooks</c>).
 /// </summary>
 public sealed record VerbDefinition(
     string File,

@@ -79,7 +79,10 @@ leaderboards; Oaths; share codes with heirlooms; multi-square bosses;
 the Rival Party; Peril 4–5; the Clear Key; units blocking sight; the 69
 Later conditions; multi-grabs (a holder with more than one grapple) and
 with them a holder's multi-grapple drag (M1-14a owner ruling 5: one
-grapple per holder until then). Sources: SV 7 "Later" and each design's staging table.
+grapple per holder until then); the tower shield and its Interpose,
+which reads `IsStrainedBy` (AR 10.2 and 7.1; M1-17c lead's call 21) and
+on a soldier is the role's Interpose (AR 10.3; carried from M1-17e).
+Sources: SV 7 "Later" and each design's staging table.
 
 A Later item that owns a test or an open decision gets an entry below,
 so the obligation has an owner when the item is scheduled. Each entry

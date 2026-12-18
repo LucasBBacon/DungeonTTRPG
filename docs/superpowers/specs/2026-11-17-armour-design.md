@@ -1089,6 +1089,18 @@ As enemies 17.1 defines it **(settled; party wording lead's call)**:
   off.
 - On a soldier, a tower shield's Interpose *is* the role's Interpose.
 
+**As built in M1-17e** (the M1-17e notes for owners in
+`docs/roadmap/README.md` hold the detail):
+- **The record.** `react.interpose` has the trigger `allyAttackRoll`,
+  +2 AC and the policy `ifItChangesOutcome`. It is not shield-bound: it
+  is the soldier's role Interpose, live on fixtures and placed in M1-22
+  **(M1-17e owner answer OQ2 (a); lead's call 1)**.
+- **Staggered** switching Interpose off is not built; it is carried to
+  M2 (M2-03).
+- **A party ally's "ask me"** Interpose is decided as
+  `ifItChangesOutcome`, with no prompt, until the M2 prompt (Shieldwall,
+  Gatekeeper) **(M1-17e owner answer OQ2 (a); lead's call 15)**.
+
 ### 10.4 Reaction AC rule
 
 **(lead's call; AR-8, AR-41)**
@@ -1147,6 +1159,29 @@ As enemies 17.1 defines it **(settled; party wording lead's call)**:
 - **Saves (analogue; Arcanist design 7.5; ARC-19):** at most one reaction
   save bonus applies to any save; such a bonus (Flare II) uses the
   reaction trigger kind `ownSave` (ability model 14.3).
+
+**As built in M1-17e** (the M1-17e notes for owners in
+`docs/roadmap/README.md` hold the detail):
+- **Tiers 1, 2 and 3a** are built as described: an attack roll walks
+  tier 1 (Parry, then the target's pool-free wards), tier 2 (allies'
+  Interpose, units by ascending id) and tier 3a (the target's pool-paid
+  wards); an own save walks 1 then 3a **(M1-17e lead's call 2)**.
+- **Tier 2's gates.** Tier 2 opens only against an attacker of another
+  faction from the target **(lead's call 3)**. Pry skips it, read from
+  `plan.Ac.Pry` **(lead's call 4)**. It is never offered on an
+  opportunity attack, a Receive or a reaction attack (AB 7.3).
+- **Pry's line and `VerbFired`** also show when Pry only skips an
+  Interposer, against a shieldless target (`AttackPlan.PriedInterpose`)
+  **(M1-17e owner answer OQ1 (a); lead's call 17)**.
+- **The preview folds Parry and Interpose only;** the target's own
+  ability wards stay unfolded (ability model 8.3) **(lead's call 6)**.
+- **Not built:** steps 0 and 0b, step 3b and allies' Guarding go to M2
+  (M2-03; an `allyAttackRoll` record with a pool is refused at load,
+  **lead's call 8**); the skip after a gear-sourced disadvantage goes to
+  M1-17f.
+- **A non-weapon attack roll.** Tier 2 also answers a non-weapon
+  ability's attack roll, but the non-weapon ability preview does not
+  fold it (unreachable in M1; carried to M2-05) **(lead's call 3)**.
 
 ### 10.5 Monster bash
 
@@ -2001,6 +2036,13 @@ lead's call 18)**.
   reaction left) not offered; untaken reactions not spent; unit order;
   within step 3 the target's own charges before allies'; property tests
   that the preview and the resolve agree.
+  - **As built in M1-17e:** the row's M1 half is mapped test by test in
+    M1-17's box 1 in `docs/roadmap/m1-vertical-slice.md`; "Pry Deep
+    against Parry" and "within step 3, the target's own charges before
+    allies'" are M2. "The preview and the resolve agree" holds for
+    targets with no ability ward: the preview folds Parry and Interpose
+    only **(M1-17e lead's call 6)**. See the M1-17e notes for owners in
+    `docs/roadmap/README.md`.
 - **Roll-mode cap:** each priority tier against the others; slot-order
   ties; suppressed effects not spent (Weave, Overlap, Hailguard charges);
   Overlap only on net advantage; the charged exclusion (Raise or

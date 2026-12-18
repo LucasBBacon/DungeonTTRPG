@@ -475,6 +475,41 @@ public class InterposeTests
         Assert.Same(s, window.Next);
     }
 
+    // M1-17e final review IF-1: R plus the ability fixtures, for AbilityFixtures.Strike, a non-weapon attack-roll ability.
+    private static readonly RulesContext StrikeRules = RulesWith(
+        [.. AbilityFixtures.Definitions], ItemFixtures.Repository([.. EffectRecords([.. AcEffects, NoReact])]));
+
+    public static TheoryData<ReactionMode> NonWeaponModes => [ReactionMode.Always, ReactionMode.IfItChangesOutcome];
+
+    [Theory]
+    [MemberData(nameof(NonWeaponModes))]
+    public void Interpose_answers_a_non_weapon_abilitys_attack_roll(ReactionMode mode)
+    {
+        // Lead's call 3: tier 2 also answers a non-weapon ability's attack roll (the ResolveTarget path; AR 10.4 names
+        // attack rolls). H (1) at (0,1), holding AbilityFixtures.Strike, on its turn against F (2) at (1,1); I (3) at
+        // (2,0), beside F, on `mode`. Red-first: red with ResolveTarget's WindowAttack given a null attacker.
+        GameState Make(ulong seed, ReactionMode m)
+        {
+            var hero = Hero(1, 0, 1);
+            hero = hero with { Abilities = [.. hero.Abilities.Append(AbilityFixtures.Strike).Order(StringComparer.Ordinal)] };
+            var s = GameState.Create(Open, [hero, ToughFoe(2, 1, 1), Interposer(3, 2, 0, m)], seed);
+            return InFight(s, H, F, I);
+        }
+
+        StepResult Strike(GameState s) =>
+            Engine.Apply(s, new UseAbilityCommand(H, AbilityFixtures.Strike, new UnitsTarget([F])), StrikeRules);
+        long plain = Rolled(Strike(Make(1, ReactionMode.Never))).Target;
+        ulong seed = SeedWhere(x => Make(x, ReactionMode.Never), Strike, Changeable(plain));
+
+        var r = Strike(Make(seed, mode));
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal(new ReactionTaken(I, Interpose), Assert.Single(r.Events.OfType<ReactionTaken>()));
+        Assert.Equal(plain + 2, Rolled(r).Target);
+        Assert.False(Rolled(r).Hit);
+        Assert.True(ReactionUsed(r, I));
+        Assert.False(ReactionUsed(r, F));
+    }
+
     // --- W 7.6: the Cleave second gets its own window; Skewer's second unit gets none ---
 
     [Fact]

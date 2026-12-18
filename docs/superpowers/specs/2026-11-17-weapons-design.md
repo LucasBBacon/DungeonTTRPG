@@ -866,9 +866,10 @@ these steps, in this order:
    `answeredBy[]` is written, then Floorer (18.4: on a miss by 2 or less,
    not a natural 1, with no reaction AC bonus applied (owner answer 36;
    M1-17e), Topple is attempted as at step 9, in the same slot and with
-   the same bounds; no damage; the miss is not a hit), then step 6a, then step 6b (Binding Parry's push, at 6b), then
-   stop **(M1-16e-2 lead's calls 2, 3 and 7; owner answer 24)**. A
-   natural 20 hits and crits **(change SH-8; Shade design 8.3)**.
+   the same bounds; no damage; the miss is not a hit), then step 6a, then
+   step 6b (Binding Parry's push, at 6b), then stop **(M1-16e-2 lead's
+   calls 2, 3 and 7; owner answer 24)**. A natural 20 hits and crits
+   **(change SH-8; Shade design 8.3)**.
    - **6a. Verb on a miss** (Sure Form, Weaponmaster): on a qualifying
      miss, only the verb's own effect runs, at its normal step (forced
      movement at step 10, a Cleave follow-up at step 12, Lunge's carried

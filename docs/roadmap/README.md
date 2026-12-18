@@ -2999,7 +2999,8 @@ Lead's calls (one line each; the plan has the detail; calls 3, 6, 7, 13, 14, 15,
 19. The frame-window load check: the null-window message stays "Invalid frame: unknown reaction window."; any window
     other than `attackRoll` or `ownSave` is refused with "Invalid frame: a reaction window is attackRoll or ownSave."
 20. The ask-me ally scene is separate from the attacking scene: where F strikes H, H is unarmed or its Parry is `never`,
-    so H's tier-1 Parry cannot mask tier 2. Departs from the research.
+    so H's tier-1 Parry cannot mask tier 2. Not in the research; the plan critique added it, because H's data-default
+    Parry (`ifItChangesOutcome`, content/items/verbs.json) would otherwise answer first in tier 1 and mask tier 2.
 21. Next step after merge: M1-17f (Raise and the roll-mode cap, the only save bump).
 
 Corrections to earlier notes:
@@ -3046,7 +3047,8 @@ Test numbers that moved:
   `The_resume_cursor_is_derived_from_the_candidates_pool`; `FloorerTests` +4; `AbilityRecordTests` +2;
   `AbilityChecksTests` +1; `GrazeTests` +1; `BindingParryTests` +1; `PryLineTests` +1; `ReactionReplayTests` +3;
   `WeaponFrameTests` +1 theory (2 rows) and +1 fact.
-- New files: `InterposeTests` (Tasks 3 and 4) and `InterposePreviewTests` (Task 5).
+- New files: `InterposeTests` (Tasks 3 and 4, and the final review's 2-row
+  `Interpose_answers_a_non_weapon_abilitys_attack_roll`, lead's call 3) and `InterposePreviewTests` (Task 5).
 - Re-pinned: `ReactionTests.An_illegal_candidate_passes_the_window_to_the_next` (CampWard illegal, then TurnWard; green
   either way); `IncapacitationTests` (`.Fired.Id`, `Assert.Null(fired.Id)`, the `WindowAttack` argument); in
   `WeaponPreviewTests` (Task 5) the fold-shaped `Preview_equals_resolution` and `AssertCleave` asserts,
@@ -3063,7 +3065,7 @@ Versions and evidence:
   Save version 20, unchanged; `GenVersion` 1. `ContentHashes.g.cs` `Display` was regenerated in Task 2 (the
   `prop.floorer.text` reword), and `Manifest` and `Display` in Task 3 (`abilities.json` and
   `ability.react.interpose.name`); `StreamHandles.g.cs` is unchanged.
-- Core.Tests 7,723 → 7,802; Analyzers.Tests 308.
+- Core.Tests 7,723 → 7,804; Analyzers.Tests 308.
 - The seven Interposer `VerbRows` (fixed seeds, found by a throwaway replay of the draws): flail 500 (Pry skips I) and
   502 (Pry fires against I alone), mace 509 (I takes) and 501 (an `always` Parry pre-empts I, chance 0),
   bonebreaker_mace 511 (I turns a would-be floor into a warded miss; the only such seed in the band), handaxe 511 and
@@ -3076,8 +3078,9 @@ Huntsman's `react.interpose`, the enemies 17.1 checks, no minion Interposer, the
 prices the Interpose-folded preview; the party suggestion values Pry); M1-25 (the Interpose line and pre-emption text,
 the `prop.floorer.text` wording, the Cleave line's surviving-primary assumption, the ally prompt UI and `DecisionPanel`);
 M1-34 (fold an enemy's Interpose only once seen, AB 8.3); M2-03 (the ally ask-me prompt and `nonMinion`, Staggered,
-steps 0, 0b and 3b, Guarding, Pry Deep, the tower shield's Interpose) and M2-05 (the non-weapon attack preview's fold,
-the ward fold) in [m2-full-run.md](m2-full-run.md).
+steps 0, 0b and 3b, Guarding, Pry Deep) and M2-05 (the non-weapon attack preview's fold, the ward fold) in
+[m2-full-run.md](m2-full-run.md); Later (the tower shield's Interpose, with the tower shield, AR 10.2) in
+[m4-breadth.md](m4-breadth.md).
 
 ### AR 17.1 on the M1 data
 

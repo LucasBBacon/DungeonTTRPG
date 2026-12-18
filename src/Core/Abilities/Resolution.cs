@@ -1094,10 +1094,10 @@ internal static class Resolution
 
     // M1-16b-2 Task 13 (W 7.5; plan calls 20, 22 to 24): one target of a weapon attack. The plan on the paid state
     // (before the draw), AttackDeclared, the d20 on the plan's mode, the attack-roll window on the plan's setup (AR 10.4's
-    // tiers, M1-17e: Parry and the pool-free wards, then the pool-paid wards), then the outcome on the setup the window
-    // leaves (Struck), with what fired. A window that asks suspends the attack (Task 15; plan calls 17 and
-    // 21): the frame holds the plan's pre-window setup, the mode, the held weapon instance and the roll ability, and
-    // DecideWeapon takes it up again.
+    // tiers, M1-17e: Parry and the pool-free wards, then the target's adjacent allies' Interpose (tier 2, skipped by
+    // Pry), then the pool-paid wards), then the outcome on the setup the window leaves (Struck), with what fired. A
+    // window that asks suspends the attack (Task 15; plan calls 17 and 21): the frame holds the plan's pre-window setup,
+    // the mode, the held weapon instance and the roll ability, and DecideWeapon takes it up again.
     private static GameState ResolveWeapon(
         RulesContext rules, GameState s, InFlight use, int index, ImmutableArray<GameEvent>.Builder events)
     {

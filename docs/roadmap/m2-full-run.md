@@ -94,8 +94,9 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
   `nonMinion` filter; Staggered switching Interpose off; the window's
   steps 0 and 0b; step 3b, Parrying and allies' Guarding (lifting M1-17e
   lead's call 8's load refusal of a pool on an `allyAttackRoll`
-  reaction); Pry Deep skipping Parry; the tower shield's Interpose
-  reading `IsStrainedBy`.
+  reaction); Pry Deep skipping Parry. The tower shield's Interpose
+  (reading `IsStrainedBy`) is Later, with the tower shield (AR 10.2;
+  [m4-breadth.md](m4-breadth.md) "Later").
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that
