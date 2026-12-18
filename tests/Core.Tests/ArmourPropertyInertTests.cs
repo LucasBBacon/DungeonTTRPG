@@ -16,8 +16,10 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// <summary>
 /// The inertness pins (M1-17d-1 Task 8; lead's calls 10, 14 and 15; critic B3 and live-props F3): every armour and shield
 /// property record 17d-1 ships that is not live yet holds no outcome until its live PR, and each pin names that PR and a
-/// positive control showing the channel it will feed does bite. Forewarned, Ghost Step, Low Stance, Raise, Hailguard and
-/// Shadowed go live with M1-17f; Unbowed, Adamant and Double Ring with M1-17g. Where no M1 path reaches a record cheaply, a
+/// positive control showing the channel it will feed does bite. Forewarned, Ghost Step and Hailguard go live with
+/// M1-17f-2; Unbowed, Adamant and Double Ring with M1-17g. Raise and Shadowed went live in M1-17f-1 (RaiseTests,
+/// ShadowedTests); their grants are read through their records (The_gear_grants_are_read_through_their_records). Low
+/// Stance went live in M1-17f-1 too, read through <c>Armour.SignatureOn</c> (Low_Stance_stops_the_Shove_push). Where no M1 path reaches a record cheaply, a
 /// source scan stands in for the outcome pin. The live ones (Fitted, Muffled, element-proof, Quickdraw on a shield; Spiked
 /// Boss, Heavy Push and Driving on a shield, M1-17d-2) are pinned by outcome-change tests elsewhere (ArmourCostsTests,
 /// ArmourProofTests, QuickdrawTests, ShieldBashPropertyTests).
@@ -106,12 +108,13 @@ public class ArmourPropertyInertTests
         Assert.Equal(RollMode.Disadvantage, Plan(marked).Setup.Mode);
     }
 
-    // pin: passes at HEAD behaviourally; positive control named (E3 in plain hide, the Sure-Footed family without Low
-    // Stance, is pushed the same on the same seed); M1-17f flips it into an outcome-change test.
-    // As built: seed 3, the first seed (from 1) on which P1's Shove succeeds against E3 in the Boar-Hide Coat; E3 goes
-    // from (2,3) to (2,4).
+    // Flipped (M1-17f-1 Task 7; was Low_Stance_is_inert_until_M1_17f): Low Stance is live, so a Shove that beats the coat
+    // wearer pushes it nowhere (lead's call 19). The discriminating control is plain hide: Sure-Footed is on for both
+    // (M1-17f-1 Task 6), so both Shoves roll with disadvantage and Low Stance is the only difference.
+    // As built: seed 9, the first seed (from 1) on which P1's Shove, rolled with disadvantage, succeeds against E3 in the
+    // Boar-Hide Coat; E3 stays at (2,3). Against plain hide the first winning seed is also searched, and E3 goes to (2,4).
     [Fact]
-    public void Low_Stance_is_inert_until_M1_17f()
+    public void Low_Stance_stops_the_Shove_push()
     {
         var p1 = new UnitId(1);
         var e3 = new UnitId(3);
@@ -134,29 +137,41 @@ public class ArmourPropertyInertTests
 
         static bool Won(StepResult r) => r.Ok && r.Events.OfType<SkillContested>().Single().Success;
 
-        ulong seed = 0;
-        StepResult coat = default!;
-        for (ulong x = 1; x < 2000; x++)
+        (ulong Seed, StepResult Result) FirstWin(string armour)
         {
-            var r = Engine.Apply(Scene(x, BoarHideCoat), shove, Rules);
-            Assert.True(r.Ok, r.Error.ToString());
-            if (Won(r))
+            for (ulong x = 1; x < 2000; x++)
             {
-                (seed, coat) = (x, r);
-                break;
+                var r = Engine.Apply(Scene(x, armour), shove, Rules);
+                Assert.True(r.Ok, r.Error.ToString());
+                if (Won(r))
+                {
+                    return (x, r);
+                }
             }
+
+            return (0, default!);
         }
 
-        Assert.Equal(3UL, seed);
+        // The coat: the Shove rolls (with Sure-Footed's disadvantage) and wins, and E3 stays where it stood.
+        var (seed, coat) = FirstWin(BoarHideCoat);
+        Assert.NotEqual(0UL, seed);
         Assert.Contains(Record(BoarHideCoat).Properties, p => p == "prop.low_stance");
-        Assert.Equal(new GridPos(2, 4), coat.State.FindUnit(e3)!.Pos);
+        var coatContest = coat.Events.OfType<SkillContested>().Single();
+        Assert.True(coatContest.Success);
+        Assert.Equal(RollMode.Disadvantage, coatContest.Mode);
+        Assert.Equal(new GridPos(2, 3), coat.State.FindUnit(e3)!.Pos);
+        Assert.DoesNotContain(coat.Events, e => e is ForcedMoved);
 
-        // The control: plain hide on the same seed. Whatever Sure-Footed does at HEAD, Low Stance adds nothing.
-        var hide = Engine.Apply(Scene(seed, Hide), shove, Rules);
-        Assert.True(Won(hide));
-        Assert.Equal(hide.State.FindUnit(e3)!.Pos, coat.State.FindUnit(e3)!.Pos);
-        Assert.Equal(hide.Events.OfType<ForcedMoved>().ToArray(), coat.Events.OfType<ForcedMoved>().ToArray());
-        Assert.Equal(hide.Events.OfType<SkillContested>().ToArray(), coat.Events.OfType<SkillContested>().ToArray());
+        // The discriminating control: plain hide (Sure-Footed without Low Stance), its first winning seed searched from 1.
+        var (hideSeed, hide) = FirstWin(Hide);
+        Assert.NotEqual(0UL, hideSeed);
+        Assert.Equal(RollMode.Disadvantage, hide.Events.OfType<SkillContested>().Single().Mode);
+        Assert.Equal(new GridPos(2, 4), hide.State.FindUnit(e3)!.Pos);
+        Assert.Single(hide.Events.OfType<ForcedMoved>());
+
+        // The plan read AbilityUse.Opens makes: none against the coat, one against plain hide.
+        Assert.Null(Resolution.ForcedPlanOf(Rules, Scene(seed, BoarHideCoat), p1, Rules.Ability(Shove), e3));
+        Assert.NotNull(Resolution.ForcedPlanOf(Rules, Scene(hideSeed, Hide), p1, Rules.Ability(Shove), e3));
     }
 
     // --- Outcome pin (M1-17g) ---
@@ -192,12 +207,9 @@ public class ArmourPropertyInertTests
 
     public static TheoryData<string, string> Unread => new()
     {
-        { "prop.forewarned", "M1-17f" },
-        { "prop.ghost_step", "M1-17f" },
-        { "prop.low_stance", "M1-17f" },
-        { "prop.raise", "M1-17f" },
-        { "prop.hailguard", "M1-17f" },
-        { "prop.shadowed", "M1-17f" },
+        { "prop.forewarned", "M1-17f-2" },
+        { "prop.ghost_step", "M1-17f-2" },
+        { "prop.hailguard", "M1-17f-2" },
         { "prop.unbowed", "M1-17g" },
         { "prop.adamant", "M1-17g" },
         { "prop.double_ring", "M1-17g" },
@@ -205,8 +217,11 @@ public class ArmourPropertyInertTests
 
     // pin: passes at HEAD behaviourally; positive control named (The_source_scan_finds_the_live_readers); the named live
     // PR flips it into an outcome-change test. The scan stands in for an outcome pin where no M1 path reaches the record
-    // cheaply (Ghost Step, Raise, Shadowed, Adamant, Double Ring); for the others it backs the outcome pins above. A text
-    // scan, as ArchitectureTests' armour-verb scan: a reader that builds the id from parts escapes it.
+    // cheaply (Ghost Step, Adamant, Double Ring); for the others it backs the outcome pins above. Raise's and Shadowed's
+    // rows went in M1-17f-1: each grant is data, read through its record (The_gear_grants_are_read_through_their_records).
+    // Low Stance's row went in M1-17f-1 too: it is read by id through Armour.SignatureOn (Low_Stance_stops_the_Shove_push).
+    // Forewarned, Ghost Step and Hailguard go live in M1-17f-2; Unbowed, Adamant and Double Ring in M1-17g.
+    // A text scan, as ArchitectureTests' armour-verb scan: a reader that builds the id from parts escapes it.
     [Theory]
     [MemberData(nameof(Unread))]
     public void Gear_records_have_no_reader_until_their_live_PR(string id, string livePr)
@@ -231,6 +246,24 @@ public class ArmourPropertyInertTests
         Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.fitted"));
         Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.muffled"));
         Assert.Contains("Core/Validation/Checks/AR171Checks.cs", SourcesNaming("prop.adamant"));
+    }
+
+    // M1-17f-1 Tasks 3 and 4: the positive control that replaces Raise's and Shadowed's Unread rows. Neither needs an id in
+    // src: each grant is data, and ItemPools.GearGrants reads it through the shield's or the armour's record.
+    [Fact]
+    public void The_gear_grants_are_read_through_their_records()
+    {
+        var s = GameState.Create(
+            GridMap.Parse("......"), [WeaponFixtures.Hero(1, 0, 0), WeaponFixtures.ToughFoe(2, 4, 0)], 7);
+        s = WeaponFixtures.Arm(Rules, s, H, null, RaiseTests.TollTakers);
+        int shield = s.Items.Single(i => i.Record == RaiseTests.TollTakers).Id;
+
+        Assert.Equal([new GearGrant(RaiseTests.Raise, shield, "prop.raise")], ItemPools.GearGrants(Rules, s, H).ToArray());
+
+        // M1-17f-1 Task 4: Shadowed, the armour source, likewise through the jerkin's record.
+        s = ItemFixtures.Seed(Rules, s, ("item.armour.duskleather_jerkin", new ArmourSlot(F), 1)).State;
+        int jerkin = s.Items.Single(i => i.Record == "item.armour.duskleather_jerkin").Id;
+        Assert.Equal([new GearGrant(ShadowedTests.Shadowed, jerkin, "prop.shadowed")], ItemPools.GearGrants(Rules, s, F).ToArray());
     }
 
     // The src files (*.cs, skipping bin and obj, as ArchitectureTests' scans) that contain the quoted `id`.

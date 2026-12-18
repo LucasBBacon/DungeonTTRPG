@@ -51,6 +51,12 @@ public static class PropertyRules
     public const string MuffledId = "prop.muffled";
 
     /// <summary>
+    /// Low Stance (AR 14.4), read only through <c>Armour.SignatureOn</c> (M1-17f-1 lead's call 16): a Shove never pushes
+    /// the wearer.
+    /// </summary>
+    public const string LowStanceId = "prop.low_stance";
+
+    /// <summary>
     /// The properties carried out of M1 (owner answer 18; lead's call 12), ordinal: the six Edge records, Parrying,
     /// Ricochet, Fan Throw, Lunge Guard, Deflect and Driving Graze (M2), and Reaping (M3). Each has a record; an M1 item
     /// holding one is refused. A code list, never a record field.

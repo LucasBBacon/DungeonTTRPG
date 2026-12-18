@@ -61,10 +61,22 @@ public static class Contests
 
     /// <summary>Bonus: the save number. The mode folds <c>saveRoll</c> with the save own target.</summary>
     public static ContestSetup PrepareSave(RulesContext rules, GameState s, UnitId defender, Save save, long difficulty) =>
+        PrepareSave(rules, s, defender, save, difficulty, extraAdvantage: false);
+
+    /// <summary>
+    /// <see cref="PrepareSave(RulesContext, GameState, UnitId, Save, long)"/> with one more advantage source when
+    /// <paramref name="extraAdvantage"/> is set, folded once with the rest (D-15): Sure-Footed's advantage on Topple's
+    /// save against falling Prone (M1-17f-1 lead's call 20; <see cref="Armour.SaveAdvantageAgainst"/>), so a disadvantage
+    /// cancels it.
+    /// </summary>
+    internal static ContestSetup PrepareSave(
+        RulesContext rules, GameState s, UnitId defender, Save save, long difficulty, bool extraAdvantage) =>
         new(
             Effects.Number(rules, s, defender, StatIds.Number(save)),
             difficulty,
-            Effects.RollModeOf(rules, s, [(defender, "saveRoll"), (defender, StatIds.RollTarget(save))]));
+            Effects.RollModeOf(
+                rules, s, [(defender, "saveRoll", (UnitId?)null), (defender, StatIds.RollTarget(save), (UnitId?)null)],
+                extraDisadvantage: false, extraAdvantage));
 
     /// <summary>
     /// Bonus: the skill number. The mode folds <c>skillCheck</c> with the skill own target. Stiff (M1-17c) is one more

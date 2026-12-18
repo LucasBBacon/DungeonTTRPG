@@ -392,6 +392,12 @@ public sealed record GameState(
                     throw new ArgumentException(
                         $"Invalid run: unit {u.Id.Value} holds a frightenedBy or rallied record outside combat.", nameof(units));
                 }
+
+                // M1-17f-1 lead's call 2: Raise lasts to the holder's own turn start, so it exists only within a fight.
+                if (u.Budget.Raised)
+                {
+                    throw new ArgumentException($"Invalid run: unit {u.Id.Value} is raised outside combat.", nameof(units));
+                }
             }
         }
 
@@ -1755,11 +1761,12 @@ public sealed record GameState(
 
     /// <summary>
     /// The shape of an opener charge, the part of the load check that needs no unit (M1-11 plan call 6): no negative
-    /// count; no reaction or camp-spend flag; no granted movement (M1-13b plan call 12); no Disengaged bit (M1-14b plan call 2); no
-    /// attack counter or weapon id (M1-16b-2); no movement fact or attack record (M1-16c-2); initialised turn pools, sorted by pool id in ordinal order, each pool once,
-    /// each id a content id and each count at least 1. Throws <see cref="ArgumentException"/> naming
-    /// <paramref name="param"/>, its message starting with <paramref name="who"/>. <c>Turns.MarkOpener</c> runs the same
-    /// check, so a marked state always loads.
+    /// count; no reaction or camp-spend flag; no granted movement (M1-13b plan call 12); no Disengaged or Raised bit
+    /// (M1-14b plan call 2; M1-17f-1 lead's call 2); no attack counter or weapon id (M1-16b-2); no movement fact or
+    /// attack record (M1-16c-2); initialised turn pools, sorted by pool id in ordinal order, each pool once, each id a
+    /// content id and each count at least 1. Throws <see cref="ArgumentException"/> naming <paramref name="param"/>,
+    /// its message starting with <paramref name="who"/>. <c>Turns.MarkOpener</c> runs the same check, so a marked state
+    /// always loads.
     /// </summary>
     internal static void CheckOpenerCharge(OpenerCharge opener, string who, string param)
     {
@@ -1794,6 +1801,11 @@ public sealed record GameState(
         if (charged.Disengaged)
         {
             throw new ArgumentException($"{who}has an opener charge that sets the Disengaged bit; an opener never disengages.", param);
+        }
+
+        if (charged.Raised)
+        {
+            throw new ArgumentException($"{who}has an opener charge that sets the Raised bit; an opener never raises.", param);
         }
 
         var pools = opener.TurnPools;

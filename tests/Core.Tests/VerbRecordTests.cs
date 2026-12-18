@@ -345,6 +345,25 @@ public class VerbRecordTests
         Assert.Equal((VerbsKind.File, "$.verbs[1].oncePer"), (ex.File, ex.Field));
     }
 
+    // M1-17f-1 Task 3 (lead's call 9): chargedAc is a shield property's kind; VerbsKind.EffectKinds refuses it on every
+    // weapon verb (and every armour verb, which shares it).
+    [Fact]
+    public void ChargedAc_is_refused_on_a_weapon_verb()
+    {
+        const string From = "\"previewHint\": \"landingSquare\", \"effectKinds\": [\"forcedMove\"], \"optional\": true, \"srd\": true";
+        var files = ItemFixtures.EditedRepository((VerbsKind.File, text =>
+        {
+            Assert.Contains(From, text, StringComparison.Ordinal);
+            return text.Replace(From, From.Replace("[\"forcedMove\"]", "[\"forcedMove\", \"chargedAc\"]", StringComparison.Ordinal), StringComparison.Ordinal);
+        }));
+
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(files));
+
+        Assert.Equal(VerbsKind.File, ex.File);
+        Assert.EndsWith(".effectKinds[1]", ex.Field, StringComparison.Ordinal);
+        Assert.Contains("never a verb's", ex.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Condition_ids_are_not_resolved_at_load()
     {

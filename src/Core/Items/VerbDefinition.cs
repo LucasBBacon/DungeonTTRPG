@@ -112,8 +112,9 @@ public enum VerbPreviewHint
 
 /// <summary>
 /// The effect kinds: the closed list of W 20.1, extended by open questions ruling 3 and by M1-17a (lead's call 13: the
-/// armour verbs' three kinds, appended last) and by M1-17d-1 (<c>resistance</c>, appended last). Weapon verbs, armour
-/// verbs and properties share it. A new member is a rules-version change.
+/// armour verbs' three kinds, appended last), by M1-17d-1 (<c>resistance</c>, appended last) and by M1-17f-1
+/// (<c>chargedAc</c>, appended last). Weapon verbs, armour verbs and properties share it. A new member is a rules-version
+/// change.
 /// </summary>
 public enum EffectKind
 {
@@ -159,10 +160,10 @@ public enum EffectKind
     /// <summary>Deals damage on a miss (Graze).</summary>
     MissDamage,
 
-    /// <summary>Gives an incoming roll disadvantage (Supple; Sure-Footed's Shove half). Read from M1-17f.</summary>
+    /// <summary>Gives an incoming roll disadvantage (Supple; Sure-Footed's Shove half). Read by id from M1-17f.</summary>
     IncomingDisadvantage,
 
-    /// <summary>Gives the wearer advantage on a save (Sure-Footed's Prone half). Read from M1-17f.</summary>
+    /// <summary>Gives the wearer advantage on a save (Sure-Footed's Prone half). Read by id from M1-17f.</summary>
     SaveAdvantage,
 
     /// <summary>Stops a condition from landing (Ringed). Read from M1-17g.</summary>
@@ -170,6 +171,13 @@ public enum EffectKind
 
     /// <summary>Resists one damage type (element-proof, AR 14.3). Read at the ladder from M1-17d-1.</summary>
     Resistance,
+
+    /// <summary>
+    /// A charged AC bonus (Raise, AR 14.5; AR 17.1 rule 10; M1-17f-1 lead's call 9): legal only on a <c>shieldMinor</c>
+    /// property record, never on a verb. Descriptive: nothing reads the kind at runtime; Raise acts through its hook and
+    /// the budget's <c>Raised</c> bit.
+    /// </summary>
+    ChargedAc,
 }
 
 /// <summary>Which targets a reaction verb's policy fires against.</summary>
@@ -498,7 +506,14 @@ public sealed class VerbsKind : ContentKind
         var result = ImmutableArray.CreateBuilder<EffectKind>(items.Length);
         for (int j = 0; j < items.Length; j++)
         {
-            result.Add(ParseLowerEnum<EffectKind>(file, Item(field, j), items[j]));
+            var kind = ParseLowerEnum<EffectKind>(file, Item(field, j), items[j]);
+            if (kind == EffectKind.ChargedAc)
+            {
+                // M1-17f-1 lead's call 9: a weapon or armour verb never carries a shield charge.
+                throw new ContentLoadException(file.Name, Item(field, j), "chargedAc is a shield property's kind, never a verb's.");
+            }
+
+            result.Add(kind);
         }
 
         return result.MoveToImmutable();

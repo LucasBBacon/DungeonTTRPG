@@ -1510,7 +1510,8 @@ internal static class WeaponAttack
     /// step 8), is not Prone, holds no live <see cref="RoundKeys.Topple"/> round mark (from any attacker: once per round
     /// per target) and its save slot is free: <paramref name="reserved"/> is true when a taken charge with a <c>resolve</c>
     /// holds it (M1-16e-3 lead's call 14; W:905-910), and the preview, the decline path, never passes it. No own-turn gate
-    /// here: Topple is off on reactions through <see cref="VerbOf"/>. An
+    /// here: Topple is off on reactions through <see cref="VerbOf"/>. A target whose Sure-Footed is on saves with advantage
+    /// (<see cref="Armour.SaveAdvantageAgainst"/>, M1-17f-1 lead's call 20). An
     /// <c>autoFail.fortitude</c> target still gets the setup; the caller reads the auto-fail. The preview (on the paid
     /// state) and resolution (after step 8) both read it.
     /// </summary>
@@ -1528,7 +1529,8 @@ internal static class WeaponAttack
         }
 
         long difficulty = Effects.Effects.Number(rules, s, user, "abilityDifficulty");
-        return Contests.PrepareSave(rules, s, target, Save.Fortitude, difficulty);
+        return Contests.PrepareSave(
+            rules, s, target, Save.Fortitude, difficulty, Armour.SaveAdvantageAgainst(rules, s, target, CoreConditions.ProneId));
     }
 
     /// <summary>

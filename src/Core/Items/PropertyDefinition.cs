@@ -221,8 +221,10 @@ public sealed record PropertyPool(RefillTag Refill, int? Uses) : ICanonical
 }
 
 /// <summary>
-/// The ability a charge property grants its item (M1-16e-3 lead's call 18): an <c>onHit</c> ability record, offered only on
-/// a reaction attack (<see cref="AttackRole"/> Opportunity or Receive) when <see cref="ReactionOnly"/> (verb signatures only).
+/// The ability a charge property grants its item (M1-16e-3 lead's call 18): on a weapon table or <c>averb</c>, an
+/// <c>onHit</c> ability record, offered only on a reaction attack (<see cref="AttackRole"/> Opportunity or Receive) when
+/// <see cref="ReactionOnly"/> (verb signatures only); on a gear table (<c>armourMinor</c>, <c>armourMajor</c>,
+/// <c>shieldMinor</c>), a self ability used on its own and paid from the item's pool (M1-17f-1 lead's call 5).
 /// </summary>
 public sealed record PropertyGrant(string Ability, bool ReactionOnly) : ICanonical
 {
@@ -443,8 +445,11 @@ public sealed record PropertyDefinition(
 /// armour verb), an <c>eligible.notFamilies</c> entry naming no armour family, an <c>eligible.notWith</c> entry naming no
 /// property, a record without its <c>&lt;id&gt;.name</c>
 /// (field <c>name</c>) or <c>&lt;id&gt;.text</c> (field <c>line</c>) string in <c>strings/en.json</c>, and a
-/// <c>grants.ability</c> naming no <c>onHit</c> ability record, or one with no effects, resolve or forced movement
-/// (M1-16e-3 lead's call 18).
+/// <c>grants.ability</c> that does not fit its table (M1-16e-3 lead's call 18; M1-17f-1 lead's call 5): on a weapon
+/// table or <c>averb</c>, one naming no <c>onHit</c> ability record, or one with no effects, resolve or forced movement;
+/// on a gear table (<c>armourMinor</c>, <c>armourMajor</c>, <c>shieldMinor</c>), one naming no self ability (missing,
+/// <c>onHit</c>, a reaction by cost or kind, or a target shape other than <c>self</c>), or one with no effects, resolve,
+/// forced movement or hook.
 /// </summary>
 public sealed class PropertiesKind : ContentKind
 {
@@ -499,13 +504,15 @@ public sealed class PropertiesKind : ContentKind
             NeedProperties(set, Member(eligibleAt, "notWith"), property.Eligible?.NotWith ?? ImmutableArray<string>.Empty);
             NeedString(set, Member(at, "id"), property.Id, ".name", StringField.Name);
             NeedString(set, Member(at, "id"), property.Id, ".text", StringField.Line);
-            NeedGrant(set, Member(Member(at, "grants"), "ability"), property.Grants?.Ability);
+            NeedGrant(set, Member(Member(at, "grants"), "ability"), property.Table, property.Grants?.Ability);
         }
     }
 
-    // M1-16e-3 lead's call 18; Critic N5: a granted ability is an onHit ability record that acts (effects, a resolve or
-    // forced movement), so a grant can never be offered and do nothing.
-    private void NeedGrant(ContentSet set, string at, string? ability)
+    // M1-16e-3 lead's call 18; Critic N5: a weapon-table (or averb) grant is an onHit ability record that acts (effects, a
+    // resolve or forced movement), so a grant can never be offered and do nothing. M1-17f-1 lead's call 5 (B1): a gear-table
+    // grant is a self ability used on its own (never onHit, never a reaction), and it acts: effects, a resolve, forced
+    // movement or a hook.
+    private void NeedGrant(ContentSet set, string at, PropertyTable table, string? ability)
     {
         if (ability is null)
         {
@@ -513,6 +520,22 @@ public sealed class PropertiesKind : ContentKind
         }
 
         var record = set.Find<AbilityDefinition>(ability);
+        if (table is PropertyTable.ArmourMinor or PropertyTable.ArmourMajor or PropertyTable.ShieldMinor)
+        {
+            if (record is null || record.Cost.Kind is CostKind.OnHit or CostKind.Reaction || record.Kind == AbilityKind.Reaction
+                || record.Target?.Shape != TargetShape.Self)
+            {
+                throw new ContentLoadException(FileName, at, $"\"{ability}\" names no self ability; a gear grant is used on its own.");
+            }
+
+            if (record.Effects.IsDefaultOrEmpty && record.Resolve is null && record.ForcedMovement.IsEmpty && record.Hook == ActionHook.None)
+            {
+                throw new ContentLoadException(FileName, at, $"\"{ability}\" does nothing; a granted charge acts.");
+            }
+
+            return;
+        }
+
         if (record is null || record.Cost.Kind != CostKind.OnHit)
         {
             throw new ContentLoadException(FileName, at, $"\"{ability}\" names no onHit ability.");
@@ -605,6 +628,15 @@ public sealed class PropertiesKind : ContentKind
 
         var test = Tests(file, Member(at, "test"), p.Test);
         var effectKinds = EffectKinds(file, Member(at, "effectKinds"), p.EffectKinds);
+        if (effectKinds.Contains(EffectKind.ChargedAc) && table != PropertyTable.ShieldMinor)
+        {
+            // M1-17f-1 lead's call 9: Raise's kind, on a shield property only.
+            throw new ContentLoadException(
+                file.Name,
+                Member(at, "effectKinds"),
+                "chargedAc is a shield charge; only a shieldMinor record declares it (AR 17.1 rule 10).");
+        }
+
         var eligible = p.Eligible is null ? null : Eligibility(file, Member(at, "eligible"), p.Eligible, table);
 
         // Each descriptor goes exactly with its kind.

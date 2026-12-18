@@ -388,21 +388,24 @@ internal static class AbilityRules
         };
     }
 
-    // A hook (M1-14a plan call 2; disengage, M1-14b plan call 2): never beside a resolve; rally names one ally or the user.
+    // A hook (M1-14a plan call 2; disengage, M1-14b plan call 2; raise, M1-17f-1): never beside a resolve; rally names one
+    // ally or the user; raise is the user's own.
     private static (string Field, string Problem)? CheckHook(AbilityDefinition ability, string at)
     {
         switch (ability.Hook)
         {
             case ActionHook.None:
                 return null;
-            case ActionHook.Dash or ActionHook.Rally or ActionHook.Disengage when ability.Resolve is not null:
+            case ActionHook.Dash or ActionHook.Rally or ActionHook.Disengage or ActionHook.Raise when ability.Resolve is not null:
                 return (at, "a hook runs in place of a resolve; an ability has one or the other.");
             case ActionHook.Rally when ability.Target is not { Shape: TargetShape.Single, Who: TargetWho.AllyOrSelf }:
                 return (at, "the rally hook needs a single target with who \"allyOrSelf\".");
-            case ActionHook.Dash or ActionHook.Rally or ActionHook.Disengage:
+            case ActionHook.Raise when ability.Target is not { Shape: TargetShape.Self }:
+                return (at, "the raise hook needs a self target.");
+            case ActionHook.Dash or ActionHook.Rally or ActionHook.Disengage or ActionHook.Raise:
                 return null;
             default:
-                return (at, $"unknown hook {(int)ability.Hook}; the hooks are none, dash, rally and disengage.");
+                return (at, $"unknown hook {(int)ability.Hook}; the hooks are none, dash, rally, disengage and raise.");
         }
     }
 

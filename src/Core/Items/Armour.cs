@@ -113,6 +113,12 @@ public static class Armour
     public const int NaturalOffsetMax = 2;
 
     /// <summary>
+    /// Raise's AC bonus (AR 14.5; M1-17f-1 lead's call 10): added to the shield part while the holder's budget is
+    /// <see cref="Combat.TurnBudget.Raised"/> and the shield part is above 0, so Pry drops it with the part.
+    /// </summary>
+    public const int RaiseBonus = 2;
+
+    /// <summary>
     /// <paramref name="unit"/>'s armour training and shield training (AR 7.2): its <see cref="RulesContext.ArmourTrainings"/>
     /// entry, else <c>(Heavy, true)</c> for every unit, party or enemy, until M1-19 ("monsters are trained in their
     /// loadouts", settled). The weapon seam <see cref="RulesContext.UntrainedUnits"/> is not read. Throws
@@ -445,6 +451,71 @@ public static class Armour
         return string.Equals(VerbOf(rules, s, unit)?.Id, averbId, StringComparison.Ordinal);
     }
 
+    /// <summary>The Shove's ability id (AR 13.1's "Shove attempts", with <see cref="ShoveProneId"/>; M1-17f-1 lead's call 18).</summary>
+    internal const string ShoveId = "act.shove";
+
+    /// <summary>The Shove-to-Prone's ability id, the other Shove attempt (M1-17f-1 lead's call 18).</summary>
+    internal const string ShoveProneId = "act.shove_prone";
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s armour-verb signature <paramref name="propertyId"/> is on (M1-17f-1 lead's call
+    /// 16; AR 14.1: a verb signature is off whenever its verb is off): its worn armour's record (<see cref="WornOf"/>)
+    /// holds the property, the property's record is of table <see cref="PropertyTable.Averb"/>, and the property's verb is
+    /// on (<see cref="VerbOn"/>). Checked in that order, so a property of another table, or one with no verb, never
+    /// reaches <see cref="VerbOn"/>'s null throw; an id the rules lack gives false. The one reader of an <c>averb</c>
+    /// signature (<c>ArchitectureTests.Only_SignatureOn_reads_an_averb_signature</c>). Throws
+    /// <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    internal static bool SignatureOn(RulesContext rules, GameState s, UnitId unit, string propertyId)
+    {
+        ArgumentNullException.ThrowIfNull(propertyId);
+        var u = UnitOf(rules, s, unit);
+        return WornOf(rules, s, u) is { } worn
+            && worn.Properties.Contains(propertyId, StringComparer.Ordinal)
+            && rules.FindProperty(propertyId) is { Table: PropertyTable.Averb, Verb: { } verb }
+            && VerbOn(rules, s, unit, verb);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s Low Stance is on (AR 14.4; M1-17f-1 lead's call 19): its worn armour holds
+    /// Low Stance (<c>prop.low_stance</c>) and that signature's verb is on (<see cref="SignatureOn"/>). A Shove
+    /// (<see cref="ShoveId"/>) that beats it pushes it nowhere (<c>Resolution.ForcedPartsOf</c>); the Shove still rolls.
+    /// Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    internal static bool LowStanceOn(RulesContext rules, GameState s, UnitId unit) => SignatureOn(rules, s, unit, PropertyRules.LowStanceId);
+
+    /// <summary>
+    /// Sure-Footed's Shove disadvantage (AR 13.1, the Hide row; M1-17f-1 lead's call 18): <paramref name="ability"/> is a
+    /// Shove (<see cref="ShoveId"/> or <see cref="ShoveProneId"/>) and <paramref name="against"/>'s Sure-Footed is on
+    /// (<see cref="VerbOn"/>, <see cref="ArmourVerbIds.SureFooted"/>). The id is tested first, so Hide, Search and the
+    /// other skill contests never reach <see cref="VerbOn"/>. <c>Resolution.SkillSetup</c> ORs it into the
+    /// <c>extraDisadvantage</c> of the one D-15 fold, beside Stiff, so an advantage cancels it. Off the roll-mode cap (AR
+    /// 8.1 rule 6). Throws <see cref="ArgumentException"/> for a Shove against a unit not in the state; any other
+    /// ability gives false before the unit is read.
+    /// </summary>
+    internal static bool ShoveDisadvantage(RulesContext rules, GameState s, UnitId against, AbilityModel.AbilityDefinition ability)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        return (string.Equals(ability.Id, ShoveId, StringComparison.Ordinal)
+                || string.Equals(ability.Id, ShoveProneId, StringComparison.Ordinal))
+            && VerbOn(rules, s, against, ArmourVerbIds.SureFooted);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> has advantage on a save against <paramref name="conditionId"/> from its armour verb
+    /// (AR 13.1, the Hide row; M1-17f-1 lead's call 20): Sure-Footed's against falling Prone, when the condition is
+    /// <c>cond.prone</c> and its Sure-Footed is on (<see cref="VerbOn"/>, <see cref="ArmourVerbIds.SureFooted"/>). Read at
+    /// <c>WeaponAttack.ToppleSave</c> only (Topple and Floorer; the preview follows); the ability-save sites are dormant
+    /// for Prone in M1. Throws <see cref="ArgumentException"/> for <c>cond.prone</c> against a unit not in the state;
+    /// any other condition gives false before the unit is read.
+    /// </summary>
+    internal static bool SaveAdvantageAgainst(RulesContext rules, GameState s, UnitId unit, string conditionId)
+    {
+        ArgumentNullException.ThrowIfNull(conditionId);
+        return string.Equals(conditionId, Conditions.Conditions.ProneId, StringComparison.Ordinal)
+            && VerbOn(rules, s, unit, ArmourVerbIds.SureFooted);
+    }
+
     /// <summary>
     /// The verb <paramref name="item"/> declares, for the copy rule (AR 8.1 rule 8; W 21.1 rule 10): its
     /// <c>armour.verb</c>, else its <c>shield.bash.verb</c>, else its <c>weapon.verb</c>; null when it has none. It lives
@@ -527,7 +598,10 @@ public static class Armour
         int held = ActiveShieldOf(rules, s, unit) is { } shield && (entry is not null || IsShieldTrained(rules, s, unit.Id))
             ? tuning.ShieldAc(shield.Shield!.Kind)
             : 0;
-        return new ArmourParts(value, dex, tuning.MediumDexCap, held);
+
+        // AR 6.1's "+ raise" (M1-17f-1 lead's call 10): part of the shield part, so only with an active trained shield.
+        // AR 6.1's max(Fortified, Raise) reduces to Raise: no M1 content defines Fortified (lead's call 11).
+        return new ArmourParts(value, dex, tuning.MediumDexCap, held + (unit.Budget.Raised && held > 0 ? RaiseBonus : 0));
     }
 
     /// <summary>

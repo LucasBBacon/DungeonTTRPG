@@ -103,8 +103,18 @@ internal static class Resolution
 
         // W 9.3, plan call 12: a Loading weapon's launcher shot records its instance on the budget.
         int? weapon = ability.WeaponAttack ? WeaponAttack.LoadingInstance(rules, s, user, ability, mode!.Value) : null;
+
+        // M1-17f-1 lead's calls 4 and 6: a gear grant the user does not hold is paid from its item's pool, read before Pay.
+        int? grantor = s.FindUnit(user)!.Abilities.Contains(ability.Id, StringComparer.Ordinal)
+            ? null
+            : ItemPools.GearGrantor(rules, s, user, ability.Id);
         var (charged, pools, paid) = Pay(rules, s, user, ability, weapon);
         events.Add(new AbilityCostPaid(user, ability.Id, charged, pools));
+        if (grantor is { } instance)
+        {
+            paid = SpendGearGrant(rules, paid, user, ability.Id, instance, events);
+        }
+
         s = opener ? Turns.MarkOpener(CloseAttack(paid, user), user, new OpenerCharge(charged, TurnPools(rules, pools))) : paid;
 
         var locked = AbilityUse.Affected(rules, s, user, ability, target).Units;
@@ -467,6 +477,26 @@ internal static class Resolution
         }
 
         return walk.ToImmutable();
+    }
+
+    // M1-17f-1 lead's call 6: a gear grant's item spend, after AbilityCostPaid. Payable has passed, so CheckSpend is None;
+    // anything else throws. Adds the ItemChargeSpent.
+    private static GameState SpendGearGrant(
+        RulesContext rules, GameState s, UnitId user, string abilityId, int instance, ImmutableArray<GameEvent>.Builder events)
+    {
+        var item = Inventory.Find(s, instance)
+            ?? throw new InvalidOperationException($"Unit {user.Value}'s gear grant \"{abilityId}\" names item {instance}, which is gone.");
+        var property = ItemPools.GrantingProperty(rules, item, abilityId)
+            ?? throw new InvalidOperationException($"Item {instance} grants no \"{abilityId}\".");
+        if (ItemPools.CheckSpend(rules, s, item, property) is var error && error != CommandError.None)
+        {
+            throw new InvalidOperationException(
+                $"Unit {user.Value}'s gear grant \"{abilityId}\" cannot spend item {instance}'s {property}: {error}.");
+        }
+
+        var (next, spent) = ItemPools.Spend(s, user, instance, property);
+        events.Add(spent);
+        return next;
     }
 
     // M1-16e-3 lead's calls 7 and 8: the instance that pays the walked charge `id`: none when `user` holds it (the unit pays,
@@ -860,7 +890,8 @@ internal static class Resolution
     /// <c>cond.frightened</c> and <paramref name="user"/> is in <paramref name="against"/>'s
     /// <see cref="Unit.FrightenedBy"/>, the flag is set, so the roll has disadvantage unless an advantage cancels it; and
     /// Stiff (AR 7.3; <see cref="Armour.StiffDisadvantage"/>), for an Acrobatics roll by a unit in worn medium or heavy
-    /// armour, sets it too. Throws <see cref="InvalidOperationException"/> for scope
+    /// armour, and Sure-Footed (AR 13.1; <see cref="Armour.ShoveDisadvantage"/>), for a Shove against a wearer whose
+    /// Sure-Footed is on, set it too. Throws <see cref="InvalidOperationException"/> for scope
     /// Target or Search with no unit.
     /// </summary>
     internal static ContestSetup SkillSetup(
@@ -877,14 +908,16 @@ internal static class Resolution
                 rules, s, against ?? throw new InvalidOperationException($"Ability \"{ability.Id}\" contests a unit; none was given."), skill.Defence),
         };
 
-        // Frighten's repeat rule (CO 18.1; plan call 3), and Stiff (AR 7.3, M1-17c lead's call 10): a contest applying
-        // cond.frightened, by a user already in the target's repeat set, or an Acrobatics roll by a Stiff user, has one
-        // more disadvantage source, folded once with the rest (D-15).
+        // Frighten's repeat rule (CO 18.1; plan call 3), Stiff (AR 7.3, M1-17c lead's call 10) and Sure-Footed (AR 13.1,
+        // M1-17f-1 lead's call 18): a contest applying cond.frightened, by a user already in the target's repeat set, an
+        // Acrobatics roll by a Stiff user, or a Shove against a Sure-Footed wearer, has one more disadvantage source,
+        // folded once with the rest (D-15).
         bool extraDisadvantage = (against is { } frightenee
             && AbilityUse.Applies(ability, Conditions.FrightenedId)
             && s.FindUnit(frightenee) is { } fearful
             && fearful.FrightenedBy.Contains(user))
-            || Armour.StiffDisadvantage(rules, s, user, skill.Skill);
+            || Armour.StiffDisadvantage(rules, s, user, skill.Skill)
+            || (against is { } shoved && Armour.ShoveDisadvantage(rules, s, shoved, ability));
         var mode = Effects.RollModeOf(
             rules, s, [(user, "skillCheck", (UnitId?)null), (user, StatIds.RollTarget(skill.Skill), (UnitId?)null)], extraDisadvantage);
         return new ContestSetup(Effects.Number(rules, s, user, StatIds.Number(skill.Skill)), target, mode);
@@ -1182,7 +1215,9 @@ internal static class Resolution
     // (M1-17e lead's call 9, critic S5: Continue's paths pass the frame's pre-window setup; ContinueOnHit passes null, its
     // frame's setup being post-window), or InvalidOperationException. With `role` Cleave (M1-16c-2 Task 11) it
     // is the Cleave's plan against the frame's second target instead of `target`, its ability chosen again (a Cleave is
-    // never pinned), and the same checks hold.
+    // never pinned), and the same checks hold. M1-17f-1 lead's call 15: Raise cannot change during a suspension (every
+    // command but the answer is refused `DecisionPending`), so the guard never trips on it in M1. M2's early Raise ends
+    // (Disarm, Staggered) and Fortified would trip it by design.
     private static AttackPlan Replan(
         RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, AttackRole role,
         ContestSetup? recorded)
@@ -1910,6 +1945,7 @@ internal static class Resolution
         ActionHook.Dash => Dashed(rules, s, use.User),
         ActionHook.Rally => Rallied(rules, s, use.User, target, events),
         ActionHook.Disengage => Disengaged(s, use.User),
+        ActionHook.Raise => Raised(s, use.User),
         _ => throw new InvalidOperationException($"Ability \"{use.Ability.Id}\" has an unknown hook {use.Ability.Hook}."),
     };
 
@@ -1955,15 +1991,41 @@ internal static class Resolution
         return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget with { Disengaged = true } }) };
     }
 
+    // The Raise hook (AR 14.5, AR 16.3; M1-17f-1): sets the user's Raised bit, so its shield part is Armour.RaiseBonus more
+    // until the budget is next made fresh (its own turn start, fight start or end). Writes nothing else; the charge was
+    // spent with the cost.
+    private static GameState Raised(GameState s, UnitId user)
+    {
+        var unit = s.FindUnit(user)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget with { Raised = true } }) };
+    }
+
+    /// <summary>
+    /// The forced movement <paramref name="ability"/> applies to <paramref name="target"/> on <paramref name="s"/>: none
+    /// when the ability is the Shove (<see cref="Armour.ShoveId"/>) and the target's Low Stance is on
+    /// (<see cref="Armour.LowStanceOn"/>; AR 14.4; M1-17f-1 lead's call 19), else the ability's
+    /// <see cref="AbilityDefinition.ForcedMovement"/>. The id is tested first, so no other ability reads the target's
+    /// armour. Read by the ability overload of <see cref="ForcedPlanOf(RulesContext, GameState, UnitId, AbilityDefinition, UnitId)"/>
+    /// and by <see cref="Land"/>. Pure.
+    /// </summary>
+    internal static ImmutableArray<ForcedPart> ForcedPartsOf(
+        RulesContext rules, GameState s, AbilityDefinition ability, UnitId target)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        return string.Equals(ability.Id, Armour.ShoveId, StringComparison.Ordinal) && Armour.LowStanceOn(rules, s, target)
+            ? []
+            : ability.ForcedMovement;
+    }
+
     /// <summary>
     /// The plan of <paramref name="ability"/>'s forced move of <paramref name="target"/> on <paramref name="s"/> (M1-13b
     /// plan calls 7 and 8): <see cref="ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>
-    /// with the ability's <see cref="AbilityDefinition.ForcedMovement"/>. Pure. <see cref="Land"/> resolves it, and the
-    /// opener rule reads the units it would strike (<see cref="AbilityUse.Opens"/>).
+    /// with the ability's forced movement against the target (<see cref="ForcedPartsOf"/>). Pure. <see cref="Land"/>
+    /// resolves it, and the opener rule reads the units it would strike (<see cref="AbilityUse.Opens"/>).
     /// </summary>
     internal static ForcedPlan? ForcedPlanOf(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId target) =>
-        ForcedPlanOf(rules, s, user, ability.ForcedMovement, target);
+        ForcedPlanOf(rules, s, user, ForcedPartsOf(rules, s, ability, target), target);
 
     /// <summary>
     /// The plan of the forced move <paramref name="parts"/> of <paramref name="target"/> on <paramref name="s"/>: caused
@@ -1978,7 +2040,8 @@ internal static class Resolution
 
     // The damage of parts (the record's own, or a weapon plan's; a crit doubling the dice), then the forced movement
     // (M1-13b plan call 8), then the ability's effects on a target that still stands: LandDamage, then, when the target
-    // stands, LandRest with the ability's forced movement, a fresh damage event and no charge.
+    // stands, LandRest with the ability's forced movement against the target (ForcedPartsOf), a fresh damage event and no
+    // charge.
     private static GameState Land(
         RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events,
         ImmutableArray<DamagePart> parts)
@@ -1988,7 +2051,8 @@ internal static class Resolution
         if (alive)
         {
             (s, _) = LandRest(
-                rules, s, use, target, use.Ability.ForcedMovement, new DamageEvent(TransformUsed: false), charge: null, events);
+                rules, s, use, target, ForcedPartsOf(rules, s, use.Ability, target), new DamageEvent(TransformUsed: false),
+                charge: null, events);
         }
 
         return s;

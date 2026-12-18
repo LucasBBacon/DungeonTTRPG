@@ -108,8 +108,11 @@ public class ArmourPropertyRecordTests
         }
 
         Assert.Equal(new PropertyPool(RefillTag.Fight, 1), Property("prop.shadowed").Pool);
-        Assert.Null(Property("prop.raise").Grants);
-        Assert.Null(Property("prop.shadowed").Grants);
+        // Re-pinned in M1-17f-1 Task 3: Raise is live; its record grants ability.item.raise and declares chargedAc.
+        Assert.Equal(new PropertyGrant("ability.item.raise", false), Property("prop.raise").Grants);
+        Assert.Equal([EffectKind.ChargedAc], Property("prop.raise").EffectKinds.ToArray());
+        // Re-pinned in M1-17f-1 Task 4: Shadowed is live; its record grants ability.item.shadowed.
+        Assert.Equal(new PropertyGrant("ability.item.shadowed", false), Property("prop.shadowed").Grants);
         Assert.Null(Property("prop.hailguard").Reaction);
         Assert.Null(Property("prop.double_ring").Pool);
 
@@ -123,6 +126,14 @@ public class ArmourPropertyRecordTests
         Assert.Empty(quickdraw.NotFamilies);
         Assert.Empty(quickdraw.ShieldKinds);
         Assert.Empty(quickdraw.NotWith);
+    }
+
+    // M1-17f-1 Task 3 (S12): chargedAc is appended last, after resistance.
+    [Fact]
+    public void ChargedAc_is_the_last_effect_kind()
+    {
+        Assert.Equal(EffectKind.Resistance + 1, EffectKind.ChargedAc);
+        Assert.Equal(EffectKind.ChargedAc, Enum.GetValues<EffectKind>().Max());
     }
 
     [Fact]

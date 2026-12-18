@@ -105,6 +105,24 @@ public class ArmourVerbRecordTests
         Assert.Equal((ArmourVerbsKind.File, field), (ex.File, ex.Field));
     }
 
+    // M1-17f-1 Task 3 (critique grants-raise/F8): chargedAc is refused on an armour verb, through the shared
+    // VerbsKind.EffectKinds.
+    [Fact]
+    public void ChargedAc_is_refused_on_an_armour_verb()
+    {
+        const string From = "\"effectKinds\": [\"incomingDisadvantage\"], \"negates\": [\"opportunityAttackZones\"]";
+        var files = ItemFixtures.EditedRepository((ArmourVerbsKind.File, text =>
+        {
+            Assert.Contains(From, text, StringComparison.Ordinal);
+            return ReplaceOnce(text, From, From.Replace("[\"incomingDisadvantage\"]", "[\"chargedAc\"]", StringComparison.Ordinal));
+        }));
+
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(files));
+
+        Assert.Equal((ArmourVerbsKind.File, "$.averbs[1].effectKinds[0]"), (ex.File, ex.Field));
+        Assert.Contains("never a verb's", ex.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("averb.ringed.name")]
     [InlineData("averb.ringed.text")]

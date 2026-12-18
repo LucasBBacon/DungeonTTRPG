@@ -1818,12 +1818,13 @@ the Reliquary and tower shields; the M2 armour verbs and signatures;
 Guarding, Bashing Rim and Shelter; Proof; steps 0 and 0b and tier 3b of
 the window; Pry Deep; Staggered; the AR 16.4 suggested recipient (M1-33).
 
-**Split (owner answer 34, 2026-12-16).** M1-17 ships as eight PRs (owner
-answer 34, amended 2026-12-18 by QS: 17d ships as 17d-1 and 17d-2), each
-with its own plan; the answers are in the
+**Split (owner answer 34, 2026-12-16).** M1-17 ships as nine PRs (owner
+answer 34, amended 2026-12-18 by QS: 17d ships as 17d-1 and 17d-2; and
+amended 2026-12-18 by owner answer OQ1 of M1-17f-1, delegated: 17f ships
+as 17f-1 and 17f-2), each with its own plan; the answers are in the
 [README notes](README.md#m1-17a-notes-for-owners). Like M1-16a, every
-M1-17 PR bumps the rules version once per PR (17d-1 to 25, 17d-2 to 26);
-only 17f bumps the save.
+M1-17 PR bumps the rules version once per PR (17d-1 to 25, 17d-2 to 26,
+17f-1 to 28, 17f-2 to 29); only 17f-1 bumps the save (to 21).
 - **M1-17a, armour and shield records**
   ([plan](../superpowers/plans/2026-12-16-m1-17a-armour-records.md);
   **built**; rules 22, no save change): the SRD 5.2.1 check (AR 15.1) and
@@ -1851,7 +1852,7 @@ only 17f bumps the save.
   **built**; rules 24, no save change): armour `IsStrained` (gear Strength
   counted, conditions excluded); Strained speed −2, verb off, signatures
   off: the `Armour.VerbOn` contract; their outcome tests land with Ghost
-  Step and Low Stance (17f) and Double Ring (17g); Weighty, Stiff and
+  Step (17f-2), Low Stance (17f-1, **built**) and Double Ring (17g); Weighty, Stiff and
   Clatter; armour verbs off when the wearer is untrained, Strained or a
   minion. Done-when share: box 1's "Requirements" M1 rows. `CanWear`
   priority's `Untrained` half is built in M1-17b (`ArmourTrainingTests`);
@@ -1890,21 +1891,47 @@ only 17f bumps the save.
   hardened against a shield moving during a suspension (and a suspended
   shield bash, whose frame holds the shield instance; M1-17d-2), so 17e
   and 17f must recheck that once a reaction can move gear (built: the
-  guard; a gone bash shield already throws in `FrameOf` (pinned)); the
+  guard; a gone bash shield already throws in `FrameOf` (pinned); closed
+  in M1-17f-1, lead's call 15: Raise cannot change during a suspension,
+  since every command but the answer is refused `DecisionPending` and no
+  M1 reaction moves gear or a budget, so the guard needs no code change;
+  `RaiseReplanTests` pins it; M2's early Raise ends and Fortified are
+  by-design trips); the
   preview folds Interpose; Pry's box-3 row with an
   Interposer. Done-when share: box 1's "Reaction AC rule". **Ticks M1-16
   box 3.**
-- **M1-17f, Raise and the roll-mode cap** (the only save bump): Raise and
-  its saved unit state; the AR-40 cap (Supple, Forewarned, Hailguard) and
-  the Forestroke ruling (owner Q4, asked at the start of 17f); the charged
-  exclusion and the window skip after gear-sourced disadvantage;
-  Sure-Footed. Done-when share: box 1's "Roll-mode cap" and the Raise
-  half of "AC query". Carried from M1-17e: the skip after gear-sourced
-  disadvantage applies across every tier of the window (tier 1, the
-  allies' tier 2 and tier 3a); the `Replan` guard (the frame's recorded
-  target and bonus) trips by design on Raise and any other charged AC
-  that moves during a suspension, so 17f rules on it (M1-17e lead's
-  call 9).
+- **M1-17f-1, Raise and the off-cap verbs**
+  ([plan](../superpowers/plans/2026-12-18-m1-17f-1-raise.md);
+  **built**; rules 28, save 21): 17f ships as two PRs (owner answer OQ1,
+  delegated; answer 34 now nine PRs). Raise (`prop.raise`, the
+  Toll-Taker's Shield) is a bonus action that spends a charge and adds +2
+  to the shield part until the holder's next turn starts; its saved state
+  is the turn budget's `Raised` bit (the only save bump), read in
+  `Armour.PartsOf`, so Pry drops it. Gear properties grant self abilities
+  paid from the item's pool (`ItemPools.GearGrants`); Shadowed (Hide as a
+  bonus action once a fight) is live through one. Sure-Footed (a Shove
+  against the wearer has disadvantage; advantage on Topple's save against
+  Prone) and Low Stance (a Shove never pushes the wearer) are live, the
+  latter through `Armour.SignatureOn`, the one reader of an `averb`
+  signature. `chargedAc` is a `shieldMinor`-only effect kind. The 17e
+  `Replan` carry is closed (above). The Forestroke ruling (owner Q4,
+  delegated): outside the cap and the charged exclusion. Done-when share:
+  the Raise half of box 1's "AC query".
+- **M1-17f-2, the roll-mode cap** (rules 29, no save change): the AR-40
+  cap (Supple, Ghost Step, Forewarned with `forewarnedOpen` derived,
+  Hailguard and its policy readers); the charged exclusion
+  (`Armour.ChargedBonus`) and the window skip after gear-sourced
+  disadvantage (owner answer OQ2 (b): the window shuts only when the
+  final mode is Disadvantage and a gear effect applied); Hailguard's "ask
+  me" decided as `always` with no prompt until M2 (OQ3). Done-when share:
+  box 1's "Roll-mode cap". Carried from M1-17e: the skip after
+  gear-sourced disadvantage applies across every tier of the window
+  (tier 1, the allies' tier 2 and tier 3a). Carried from M1-17f-1: see
+  the README's "M1-17f-1 notes for owners" carries (the four Forestroke
+  pins, the second-unit gear cap, the Supple and Forewarned inert-pin
+  controls, the preview gear lines, the `PropertyRules` ids for Ghost
+  Step, Forewarned and Hailguard, B3's policy readers, and OQ3's
+  `always`).
 - **M1-17g, gear prevention, crit cap, close-out:** the gear step in the
   condition pipeline (AR-51) with Ringed and its `fight` pool; Adamant
   and the crit cap; `fightUses` reconciled with the per-item pools; a
@@ -1918,10 +1945,11 @@ only 17f bumps the save.
   **M1-17a** (**built**).
 - Clatter, Weighty, Stiff → **M1-17c** (**built**).
 - Verbs Supple, Sure-Footed, Ringed → records **M1-17a** (**built**);
-  switched off when untrained, Strained or a minion **M1-17c** (**built**); Supple and
-  Sure-Footed live **M1-17f**; Ringed live **M1-17g**.
-- Shield bash → **M1-17d-2** (**built**). Raise → **M1-17f**. Interpose → **M1-17e** (**built (M1-17e)**).
-- Roll-mode cap → **M1-17f**; crit cap → **M1-17g**.
+  switched off when untrained, Strained or a minion **M1-17c** (**built**);
+  Sure-Footed live **M1-17f-1** (**built**); Supple live **M1-17f-2**;
+  Ringed live **M1-17g**.
+- Shield bash → **M1-17d-2** (**built**). Raise → **M1-17f-1** (**built**). Interpose → **M1-17e** (**built (M1-17e)**).
+- Roll-mode cap → **M1-17f-2**; crit cap → **M1-17g**.
 - Carried from M1-15a: the armour and shield records (`armour{}`,
   `shield{}`) → **M1-17a** (**built**; tests use the content records).
   `CanWear` and `Untrained` for armour → **M1-17b** (**built (M1-17b)**).
@@ -1965,7 +1993,7 @@ only 17f bumps the save.
     walked Parry then one ordinal pass over the holder's abilities, with
     pool-free and pool-paid wards interleaved;
   - the skip for gear-sourced disadvantage in the window (AR 10.4) →
-    **M1-17f**;
+    **M1-17f-2** (owner answer OQ2 (b));
   - the shield bash as the OA pick before the unarmed strike (W 8; owner
     answer 9) → **M1-17d-2** (owner answer Q6 (b), 2026-12-18: after the
     haft, before the improvised blow; **built**).
@@ -1973,7 +2001,11 @@ only 17f bumps the save.
   - Forestroke and the AR-40 cap (M1-16e-3: Forestroke is spent in
     `RecordAttackFacts` even when the roll folds or already has
     advantage; the cap must skip the spend when it suppresses
-    Forestroke) → **M1-17f** (owner Q4, asked at the start of 17f);
+    Forestroke) → **M1-17f** (owner Q4, asked at the start of 17f)
+    (**closed as moot in M1-17f-1**: owner answer Q4, delegated, puts
+    Forestroke outside the AR-40 cap and outside the charged exclusion,
+    so `ForestrokeOf` and its spend do not change; the four Forestroke
+    pins are **M1-17f-2**'s);
   - properties on shields and armour, lifting M1-16e-1's refusal of
     `base` and `properties` on a non-weapon item → **M1-17d-1**
     (**built**);
@@ -1986,7 +2018,8 @@ only 17f bumps the save.
     records; Spiked Boss joins W 21.1 rule 11 and
     `QuickdrawTypeConflict` → records **M1-17d-1** (**built**; the
     Spiked Boss set conflict live **M1-17d-1**, its piercing bash
-    **M1-17d-2** (**built**); Raise and Hailguard live **M1-17f**);
+    **M1-17d-2** (**built**); Raise live **M1-17f-1** (**built**);
+    Hailguard live **M1-17f-2**);
   - armour budgets for signatures (Hound-Collar Mail) → **M1-17d-1**
     (**built**);
   - AR 8.1 rule 8, the copy rule over `averb.*` (M1-17a lead's call 13)
@@ -2022,7 +2055,10 @@ only 17f bumps the save.
     an untrained bash is legal with its Push off);
   - Supple and Sure-Footed read `Armour.VerbOf`;
     `ArmourVerbTests.Supple_is_inert_until_M1_17f` flips into an
-    outcome-change test → **M1-17f**;
+    outcome-change test → **M1-17f** (Sure-Footed **built (M1-17f-1)**:
+    read by id through `Armour.VerbOn` (`ArmourVerbIds.SureFooted`) in
+    `Resolution.SkillSetup` and `WeaponAttack.ToppleSave`,
+    `SureFootedTests`; Supple and its pin → **M1-17f-2**);
   - Ringed reads `Armour.VerbOf`;
     `ArmourVerbTests.Ringed_is_inert_until_M1_17g` flips into an
     outcome-change test → **M1-17g**.
@@ -2051,7 +2087,14 @@ only 17f bumps the save.
     Hailguard; Raise's charged-AC kind; Ghost Step and Low Stance read
     their signature through `Armour.VerbOn`, with `Armour.SignatureOn` and
     its architecture test; flip the 17f pins of `ArmourPropertyInertTests`
-    → **M1-17f**;
+    → **M1-17f** (**built (M1-17f-1)**: the `grants` for Raise and
+    Shadowed (`ItemPools.GearGrants`); Raise's kind is `chargedAc`,
+    legal only on a `shieldMinor` record; Low Stance through
+    `Armour.SignatureOn` (`PropertyRules.LowStanceId`, read by
+    `Armour.LowStanceOn`), pinned by
+    `ArchitectureTests.Only_SignatureOn_reads_an_averb_signature`; the
+    Raise, Shadowed and Low Stance pins flipped. Forewarned's `window`,
+    Hailguard's policy and filter, and Ghost Step → **M1-17f-2**);
   - Unbowed, Adamant and their policy; Double Ring's pool reconciled with
     Ringed's; flip the 17g pins of `ArmourPropertyInertTests` →
     **M1-17g**.
@@ -2061,11 +2104,13 @@ that ships it, and the PR that makes it live; until then it is inert.
 
 | Record | Ships | Live |
 |---|---|---|
-| Supple, Sure-Footed | 17a | 17f |
+| Sure-Footed | 17a | 17f-1 (**built**) |
+| Supple | 17a | 17f-2 |
 | Ringed | 17a | 17g |
 | Fitted, Muffled | 17d-1 | 17d-1: 17c builds Strained and Clatter with no exemption; 17d-1 adds the Fitted and Muffled exemptions and their rule 14 outcome-change tests, one PR after their rule. |
-| Forewarned, Ghost Step, Low Stance, Raise, Hailguard | 17d-1 | 17f |
-| Shadowed | 17d-1 | 17f (rides Raise's `grants.ability` widening; its pool is a 16e-3 per-item pool until 17g reconciles `fightUses`) |
+| Raise, Low Stance | 17d-1 | 17f-1 (**built**) |
+| Forewarned, Ghost Step, Hailguard | 17d-1 | 17f-2 |
+| Shadowed | 17d-1 | 17f-1 (**built**; rides the gear `grants.ability` widening; its pool is a 16e-3 per-item pool until 17g reconciles `fightUses`) |
 | Unbowed, Adamant, Double Ring | 17d-1 | 17g |
 | Quickdraw on a shield; the Spiked Boss set conflict | 17d-1 | 17d-1 |
 | Spiked Boss (bash type), Heavy Push and Driving on a shield | 17d-1 | 17d-2 (**built**) |
@@ -2074,13 +2119,19 @@ that ships it, and the PR that makes it live; until then it is inert.
 
 **Done when:**
 - [ ] AR 17.2 tests pass (AC query, caps, gear prevention, shield in
-  active vs spare set). Rows by PR: M1-17b, M1-17c, M1-17e, M1-17f and
-  M1-17g; the README "AR 17.2 on the M1 data" table in M1-17g. M1-17b's
+  active vs spare set). Rows by PR: M1-17b, M1-17c, M1-17e, M1-17f-1,
+  M1-17f-2 and M1-17g; the README "AR 17.2 on the M1 data" table in M1-17g. M1-17b's
   rows built (`ArmourQueryTests`, `MonsterArmourTests`, `PryTests`).
   M1-17c's rows built (`ArmourStrainTests`, `ArmourCostsTests`,
   `ArmourVerbTests`). M1-17e's rows built (`ReactionTests` tier rows,
   `InterposeTests`, `InterposePreviewTests`, `FloorerTests` ward and
-  Interpose rows). AR 17.2's "Reaction AC rule" rows (AR:1998-2003), the
+  Interpose rows). M1-17f-1's rows built: the Raise half of "AC query"
+  (`RaiseTests`: the +2 in the shield part, with and without Pry
+  (`Pry_ignores_Raise`), active versus spare set
+  (`A_set_swap_drops_the_Raise_bonus`), visible AC and the preview
+  (`The_preview_reads_the_raised_AC`); `SkewerTests.SecondAc_gives_a_raised_second_unit_its_Raise`);
+  the Fortified half of the expression is a named deferral to the step
+  that lands Fortified. AR 17.2's "Reaction AC rule" rows (AR:1998-2003), the
   M1 half:
   - always / ifItChangesOutcome / never →
     `InterposeTests.Every_Interpose_policy_fires_as_it_says` and
@@ -2723,6 +2774,11 @@ Old Ragged in a hand-built room.
   window (M1-17e lead's call 7: `AssertCleave` skips its compare when the
   primary died and was a legal Interposer for the second); the ally prompt
   UI, and `DecisionPanel` naming the asked unit.
+- Carried from M1-17f-1: the ability bar lists gear-granted abilities
+  (Raise, Shadowed) through `ItemPools.GearGrants`, named by their
+  property, since they are not in `Unit.Abilities` (M1-17f-1 lead's calls
+  13 and 21); the override of Hailguard's `nonMinion` filter (owner
+  answer OQ3 of M1-17f-1; the filter is fixed until then).
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
   D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:

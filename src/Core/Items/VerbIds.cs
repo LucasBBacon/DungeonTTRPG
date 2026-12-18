@@ -12,3 +12,13 @@ internal static class VerbIds
     internal const string Pry = "verb.pry";
     internal const string Receive = "verb.receive";
 }
+
+/// <summary>
+/// The ids of the armour verbs a runtime reader names (M1-17f-1 lead's call 17), each read through
+/// <see cref="Armour.VerbOn"/>: Sure-Footed since M1-17f-1; Supple lands with no reader until M1-17f-2.
+/// </summary>
+internal static class ArmourVerbIds
+{
+    internal const string Supple = "averb.supple";
+    internal const string SureFooted = "averb.sure_footed";
+}

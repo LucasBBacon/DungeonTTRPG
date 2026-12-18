@@ -17,8 +17,9 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// The armour-verb gate (M1-17c Task 6; AR 8.1 rule 3, AR 14.1; lead's calls 6, 7, 8, 13, 14 and 15; Review Focus 5 and
 /// 6): <see cref="Armour.VerbStatus"/>, <see cref="Armour.VerbOf"/> and <see cref="Armour.VerbOn"/>, and
 /// <see cref="RulesContext.FindArmourVerb"/>. A worn armour's verb is off when there is none, its wave is later, the
-/// wearer is a minion, untrained in the armour's category or Strained by that item, in that order. The gate has no live
-/// consumer: the Supple and Ringed pins hold until 17f and 17g flip them.
+/// wearer is a minion, untrained in the armour's category or Strained by that item, in that order. Sure-Footed reads the
+/// gate from M1-17f-1 (SkillSetup's Shove disadvantage and ToppleSave's Prone-save advantage), and Low Stance reads it
+/// through Armour.SignatureOn. The Supple and Ringed pins hold until 17f-2 and 17g flip them.
 /// <para>
 /// Fixtures: <see cref="Rules"/> is the repository content plus the fixture items, two Strength effect records (a
 /// condition +2 and a gear +1, as <see cref="ArmourStrainTests"/>) and <c>test.averb.dis</c> (a condition giving

@@ -118,6 +118,17 @@ public class AbilityShapeTests
         Assert.Equal("$.abilities[0].hook", LoadFails(Abilities("""{"id": "test.a", "kind": "atWill", "cost": "action", "target": {"shape": "self"}, "hook": "rally"}""")).Field);
     }
 
+    // M1-17f-1 Task 3 (S1): the raise hook needs a self target and runs in place of a resolve.
+    [Fact]
+    public void Raise_hook_needs_a_self_target()
+    {
+        var raise = LoadOne("""{"id": "test.a", "kind": "limited", "cost": "bonus", "target": {"shape": "self"}, "hook": "raise"}""");
+        Assert.Equal(ActionHook.Raise, raise.Hook);
+
+        Assert.Equal("$.abilities[0].hook", LoadFails(Abilities(Single("", ", \"hook\": \"raise\""))).Field);
+        Assert.Equal("$.abilities[0].hook", LoadFails(Abilities(Self("""{"skill": "stealth", "against": "passivePerception", "scope": "hide"}""", ", \"hook\": \"raise\""))).Field);
+    }
+
     [Fact]
     public void The_attack_cost_now_loads()
     {
@@ -359,7 +370,7 @@ public class AbilityShapeTests
         Assert.Equal(text, loaded.Save());
 
         // The self form is exclusive, true when given, and belongs to useAbility only.
-        string head = "{\"version\":20,\"seed\":7,\"commands\":[";
+        string head = "{\"version\":21,\"seed\":7,\"commands\":[";
         foreach (string bad in new[]
         {
             "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"test.guard\",\"self\":true,\"targets\":[1]}",
