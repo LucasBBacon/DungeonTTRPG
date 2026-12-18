@@ -2160,7 +2160,7 @@ public class WeaponPreviewTests
     {
         var ok = new List<(AttackKind Kind, bool Haft)>();
         var outOfRange = new List<AttackKind>();
-        bool crit = false, advantage = false, disadvantage = false, exploit = false, untrained = false, strained = false,
+        bool crit = false, advantage = false, disadvantage = false, exploit = false, untrained = false, strained = false, untrainedShield = false,
             precision = false, opener = false, graze = false, skewerApplied = false, skewerMissed = false, skewerStopped = false;
 
         // M1-16c-2 Task 15: each built verb's outcomes, and each optional verb declined at least once.
@@ -2198,6 +2198,7 @@ public class WeaponPreviewTests
             disadvantage |= t.Setup!.Value.Mode == RollMode.Disadvantage;
             exploit |= r.Events.OfType<ExploitApplied>().Any();
             untrained |= attack.Warnings.Contains(Weapons.UntrainedReason);
+            untrainedShield |= attack.Kind == AttackKind.Bash && attack.Warnings.Contains(Armour.UntrainedShieldReason);
             strained |= attack.Strained;
             precision |= c.Rules.Weapons.PrecisionEnabled && attack.Kind == AttackKind.Launcher && attack.Ability == Ability.Dexterity;
             opener |= c.OutOfCombat;
@@ -2257,9 +2258,9 @@ public class WeaponPreviewTests
         }
 
         Assert.True(
-            crit && advantage && disadvantage && exploit && untrained && strained && precision && opener && graze
+            crit && advantage && disadvantage && exploit && untrained && untrainedShield && strained && precision && opener && graze
                 && skewerApplied && skewerMissed && skewerStopped,
-            $"crit {crit}, advantage {advantage}, disadvantage {disadvantage}, exploit {exploit}, untrained {untrained}, "
+            $"crit {crit}, advantage {advantage}, disadvantage {disadvantage}, exploit {exploit}, untrained {untrained}, untrainedShield {untrainedShield}, "
             + $"strained {strained}, precision {precision}, opener {opener}, graze {graze}, skewerApplied {skewerApplied}, "
             + $"skewerMissed {skewerMissed}, skewerStopped {skewerStopped}");
         Assert.True(

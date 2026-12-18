@@ -120,6 +120,40 @@ public class WeaponPreviewBasicsTests
         Assert.Empty(attack.Warnings);
     }
 
+    // The shield family overlaid to a heavy Strength class (AR 7.1), keeping the effect records.
+    private static readonly RulesContext HeavyShieldR = RulesWith(
+        [],
+        ItemFixtures.RepositoryWith(ArmourFixtures.HeavyShieldEdit, EffectsEdit([])));
+
+    // M1-17d-2 (lead's call 11): a bash warns UntrainedShield for an untrained shield and StrengthThreshold for a strained
+    // one, read from the attacker (the foe has Strength 0, so reading it would strain a heavy shield). Strained stays false.
+    [Theory]
+    [InlineData("trained", 1, "")]
+    [InlineData("untrained", 1, "UntrainedShield")]
+    [InlineData("strained", 0, "StrengthThreshold")]
+    [InlineData("both", 0, "StrengthThreshold,UntrainedShield")]
+    [InlineData("weapon-untrained only", 1, "")]
+    [InlineData("heavy trained not strained", 1, "")]
+    public void A_bash_warns_for_an_untrained_or_strained_shield(string row, int str, string expected)
+    {
+        var untrainedShield = new[] { new UnitArmourTraining(H, ArmourTraining.Heavy, false) };
+        var rules = row switch
+        {
+            "untrained" => R.WithArmourTraining([.. untrainedShield]),
+            "strained" => HeavyShieldR,
+            "both" => HeavyShieldR.WithArmourTraining([.. untrainedShield]),
+            "weapon-untrained only" => R.WithUntrainedUnits([H]),
+            "heavy trained not strained" => HeavyShieldR,
+            _ => R,
+        };
+        var s = Scene(rules, Hero(1, 0, 0, str), 1, null, off: ItemFixtures.Shield);
+        var attack = Assert.IsType<WeaponAttackPreview>(Only(PreviewOf(rules, s, AttackMode.Bash)).Attack);
+
+        Assert.Equal(AttackKind.Bash, attack.Kind);
+        Assert.Equal(expected.Length == 0 ? [] : expected.Split(','), attack.Warnings.ToArray());
+        Assert.False(attack.Strained);
+    }
+
     [Fact]
     public void Strained_and_untrained_warn_but_do_not_refuse()
     {

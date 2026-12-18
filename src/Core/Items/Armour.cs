@@ -262,6 +262,13 @@ public static class Armour
     }
 
     /// <summary>
+    /// The greyed-reason id of the untrained-shield warning on a bash (M1-17d-2, lead's call 11). Like
+    /// <see cref="Weapons.UntrainedReason"/> it is a warning, never a refusal: it has a greyed row and no
+    /// <see cref="CommandError"/> member.
+    /// </summary>
+    public const string UntrainedShieldReason = "UntrainedShield";
+
+    /// <summary>
     /// <see cref="Weapons.StrainedReason"/> if <paramref name="unit"/> <see cref="IsStrainedBy"/> <paramref name="item"/>,
     /// else null (AR 7.1, AR 16.3; open questions ruling 1): a warning, never a refusal and never a condition.
     /// <see cref="CanWear"/> is unchanged.
