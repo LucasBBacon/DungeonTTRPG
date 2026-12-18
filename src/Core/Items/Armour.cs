@@ -1,4 +1,5 @@
 using System;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;
 
@@ -328,6 +329,34 @@ public static class Armour
     /// </summary>
     internal static bool QuietOf(RulesContext rules, GameState s, Unit unit) =>
         WornOf(rules, s, unit) is { } worn && worn.Properties.Contains(PropertyRules.MuffledId, StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s worn armour (<see cref="WornOf"/>: the inventory's armour slot or the seam's
+    /// <see cref="MonsterArmour.Worn"/>) is element-proof against <paramref name="type"/> (AR 14.3; M1-17d-1 lead's call 3):
+    /// it holds a property record whose <see cref="PropertyDefinition.Resist"/> names the type. A shield is never read
+    /// (no shield may hold an <c>armourMajor</c> record), and training is not asked (lead's call 12). False for a unit not
+    /// in the state; <see cref="Dungeon.Core.Damage.Ladder.StepFor"/> never asks for one, since its immunity read throws
+    /// first. Throws <see cref="InvalidOperationException"/> as <see cref="WornOf"/>.
+    /// </summary>
+    internal static bool IsProofAgainst(RulesContext rules, GameState s, UnitId unit, DamageType type)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(unit) is not { } u || WornOf(rules, s, u) is not { } worn)
+        {
+            return false;
+        }
+
+        foreach (var property in Properties.Of(rules, worn))
+        {
+            if (property.Resist?.DamageType == type)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Whether <paramref name="unit"/> is Stiff (AR 6.1, AR 7.3; M1-17c lead's calls 8 and 10): the category of its worn
