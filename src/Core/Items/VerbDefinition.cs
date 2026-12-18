@@ -201,7 +201,8 @@ public enum VerbTargetFilter
 /// asks, and is decided as <see cref="ReactionMode.IfItChangesOutcome"/> on a reaction attack). The loader refuses a
 /// kind the verb could not follow on its own: <see cref="ReactionMode.AskMe"/>,
 /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/>, and <see cref="ReactionMode.IfItChangesOutcome"/> on an
-/// <see cref="VerbTrigger.EnemyEntersZone"/> verb.
+/// <see cref="VerbTrigger.EnemyEntersZone"/> verb. Also a gear property's automatic policy
+/// (<see cref="PropertyDefinition.Policy"/>, M1-17f-2).
 /// </summary>
 public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : ICanonical
 {

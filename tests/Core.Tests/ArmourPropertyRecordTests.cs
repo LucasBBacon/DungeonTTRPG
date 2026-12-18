@@ -1,3 +1,4 @@
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
@@ -114,6 +115,8 @@ public class ArmourPropertyRecordTests
         // Re-pinned in M1-17f-1 Task 4: Shadowed is live; its record grants ability.item.shadowed.
         Assert.Equal(new PropertyGrant("ability.item.shadowed", false), Property("prop.shadowed").Grants);
         Assert.Null(Property("prop.hailguard").Reaction);
+        // M1-17f-2 Task 3 (lead's call 14): Hailguard carries an automatic gear policy, not a reaction descriptor.
+        Assert.Equal(new VerbPolicy(ReactionMode.Always, VerbTargetFilter.NonMinion), Property("prop.hailguard").Policy);
         Assert.Null(Property("prop.double_ring").Pool);
 
         // AR-50: Quickdraw is eligible on shields, and only that eligibility is set.
