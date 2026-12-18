@@ -1212,7 +1212,9 @@ internal static class Resolution
     // (M1-17e lead's call 9, critic S5: Continue's paths pass the frame's pre-window setup; ContinueOnHit passes null, its
     // frame's setup being post-window), or InvalidOperationException. With `role` Cleave (M1-16c-2 Task 11) it
     // is the Cleave's plan against the frame's second target instead of `target`, its ability chosen again (a Cleave is
-    // never pinned), and the same checks hold.
+    // never pinned), and the same checks hold. M1-17f-1 lead's call 15: Raise cannot change during a suspension (every
+    // command but the answer is refused `DecisionPending`), so the guard never trips on it in M1. M2's early Raise ends
+    // (Disarm, Staggered) and Fortified would trip it by design.
     private static AttackPlan Replan(
         RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, AttackRole role,
         ContestSetup? recorded)
