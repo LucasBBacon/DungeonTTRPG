@@ -163,4 +163,21 @@ public class SwapWeaponSetsTests
         Assert.Equal(s.Phase, r.State.Phase);
         Assert.Equal(s.NextEventSeq, r.State.NextEventSeq);
     }
+
+    [Fact]
+    public void An_untrained_shield_in_the_spare_set_swaps_in()
+    {
+        // pin: passes at HEAD for the swap; positive control RetrieveTests.An_untrained_Retrieve_of_a_shield_is_refused_and_keeps_its_action.
+        // OD-10 parks the swap gate for M2, so an untrained shield swaps in; it gives no AC (AR 10.1).
+        var rules = Rules.WithArmourTraining([new UnitArmourTraining(Hero, ArmourTraining.Heavy, false)]);
+        var s = ItemFixtures.Seed(rules, Calm(), (ItemFixtures.Shield, new WeaponSetSlot(Hero, WeaponSetId.B, Hand.Off), 1)).State;
+        Assert.Equal(10, Armour.VisibleAC(rules, s, Hero));
+
+        var r = Engine.Apply(s, new SwapWeaponSetsCommand(Hero), rules);
+
+        Assert.Equal(CommandError.None, r.Error);
+        Assert.Equal<GameEvent>([new WeaponSetsSwapped(Hero)], r.Events);
+        Assert.Equal(WeaponSetId.B, r.State.FindUnit(Hero)!.ActiveSet);
+        Assert.Equal(10, Armour.VisibleAC(rules, r.State, Hero));
+    }
 }

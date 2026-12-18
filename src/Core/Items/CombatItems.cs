@@ -183,7 +183,8 @@ internal static class CombatItems
     /// non-default, the belt index is negative, the set is not the spare, or the spare is not empty: Retrieve never
     /// exchanges); <see cref="CommandError.InCombat"/> for a failsafe (a talisman) in combat; in combat only,
     /// <see cref="CommandError.NotYourTurn"/>, the action denial (<see cref="CommandError.ActionDenied"/>) and
-    /// <see cref="CommandError.NoActionLeft"/>; <see cref="CommandError.NotBeltable"/>; <see cref="Inventory.CheckSet"/>
+    /// <see cref="CommandError.NoActionLeft"/>; <see cref="CommandError.NotBeltable"/>; <see cref="CommandError.Untrained"/>
+    /// (a shield entering the spare set of a unit without shield training, OD-9), then <see cref="Inventory.CheckSet"/>
     /// on the spare set's final contents; then, for a belt, <see cref="CommandError.OverCapacity"/> (the belt is over
     /// before the command) and <see cref="CommandError.BeltFull"/> (an index at or past the capacity, or a slot holding a
     /// non-matching item or a full matching stack, into which no dose would move). Otherwise a belt slot holding a
@@ -278,6 +279,7 @@ internal static class CombatItems
         else
         {
             // 7. The spare set is empty (step 3), so its final contents are the item alone; it has no room check.
+            // PartyView.CheckSet reads Untrained (OD-9) before the hand verdicts.
             var dest = new WeaponSetSlot(owner.Id, to.Set, to.Hand);
             var setError = PartyView.CheckSet(s, rules, item, dest, null, owner.Id, to.Set);
             if (setError != CommandError.None)

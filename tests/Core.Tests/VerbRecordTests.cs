@@ -170,7 +170,7 @@ public class VerbRecordTests
     [InlineData("verb.lunge", VerbPreviewHint.QualifyingSquares)] // M1-25: the qualifying-square overlay.
     [InlineData("verb.nick", VerbPreviewHint.None)] // No reader: Nick shows as the off-hand attack's cost.
     [InlineData("verb.parry", VerbPreviewHint.WardAc)] // VerbPreview with Verb == "verb.parry": its Setup the plain one, the target's the warded (M1-16d-1).
-    [InlineData("verb.pry", VerbPreviewHint.None)] // M1-17 reads Pry's effect; no hint.
+    [InlineData("verb.pry", VerbPreviewHint.None)] // VerbPreview with Verb == "verb.pry" (M1-17b): no hint; its Setup is the visible-AC setup.
     [InlineData("verb.push", VerbPreviewHint.LandingSquare)] // VerbPreview.Landing.
     [InlineData("verb.receive", VerbPreviewHint.ZoneRing)] // Queries.ReceiveRing (M1-16d-2); drawn in M1-25.
     [InlineData("verb.skewer", VerbPreviewHint.SecondTarget)] // VerbPreview.Second.

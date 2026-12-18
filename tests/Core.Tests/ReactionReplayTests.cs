@@ -33,6 +33,9 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// an OA, whose <c>lunging</c> log line replays through <see cref="Replay.Run(GameState, IEnumerable{Command}, RulesContext)"/>.
 /// Each is "pin: passes at HEAD" (Tasks 5-9 built the behaviour), carries a positive control or a live-run assert, and
 /// the Task 10 report's mutation checks show its replay asserts can fail.
+/// M1-17b adds a Pry strike with an ask-me Parry: the flail's strike suspends on the pried target, and the split at 1
+/// saves that frame. It is "pin: passes at HEAD" (Tasks 5 and 7 built Pry); its positive control is
+/// <c>PryTests.An_ask_me_Parry_suspends_on_the_pried_target</c>.
 /// </summary>
 public class ReactionReplayTests
 {
@@ -422,6 +425,59 @@ public class ReactionReplayTests
         Assert.Equal(Parry, Snapshot.Load(Snapshot.Save(Apply(played, script, played.Initial, 0, 1).Final)).Resolution!.Candidate);
         Assert.Equal(new ReactionTaken(H, Parry), Assert.Single(Of<ReactionTaken>(played, 1)));
         AssertReplays(played, script, seed);
+    }
+
+    // --- The Pry scene (M1-17b): ParryScene's hero (1), who also holds the shield in set A off hand, its Parry on ask me;
+    // the tough foe (2) strikes with a profile flail, whose Pry drops the hero's shield part from the AC the roll meets.
+    // Enemies hold no items, and a save refuses a weapon set held by one (GameState.CheckLocation), so the flail is the
+    // foe's MonsterAttackProfile item (keyed on (unit, ability), never saved) rather than an Arm in its hands. ---
+
+    private const string Flail = "item.weapon.flail";
+
+    private static readonly RulesContext PryR = RulesWith([AbilityFixtures.Opportunity(), TraitCharge, MonsterStrike])
+        .WithMonsterProfiles([new MonsterAttackProfile(F, MonsterStrike.Id, 0, R.FindItem(Flail), false, null)]);
+
+    private static GameState PryParryScene(ulong seed)
+    {
+        var s = GameState.Create(
+            Open, [Set(Hero(1, 0, 0), (Parry, ReactionMode.AskMe)), ToughFoe(2, 1, 0) with { Abilities = [MonsterStrike.Id] }], seed);
+        return InFight(Arm(PryR, s, H, Longsword, ItemFixtures.Shield), F, H);
+    }
+
+    [Fact]
+    public void An_ask_me_Parry_on_a_Pry_strike_replays_identically()
+    {
+        // Pin: passes at HEAD (Tasks 5 and 7 built Pry); the target and VerbFired asserts fail if Pry is reverted. Positive
+        // control: PryTests.An_ask_me_Parry_suspends_on_the_pried_target. The flail's strike suspends on the hero's ask-me
+        // Parry (the split at 1 saves the frame, its target pried); the hero takes it; the strike resolves with Pry's
+        // VerbFired.
+        Entry[] script =
+        [
+            Cmd(new UseAbilityCommand(F, MonsterStrike.Id, new UnitsTarget([H]), null)),
+            Answer(take: true),
+            Cmd(new EndTurnCommand(F)),
+        ];
+
+        var (seed, played) = Seeded(PryParryScene, script, p => Of<DecisionRequested>(p, 0).Any(), PryR);
+
+        var initial = played.Initial;
+        Assert.Equal(2, Armour.ShieldPart(PryR, initial, H));
+        var suspended = Snapshot.Load(Snapshot.Save(Apply(played, script, initial, 0, 1, PryR).Final)).Resolution!;
+        Assert.Equal(Parry, suspended.Candidate);
+        Assert.Equal(Armour.VisibleAC(PryR, initial, H) - Armour.ShieldPart(PryR, initial, H), suspended.Setup.Target);
+        Assert.Equal(new ReactionTaken(H, Parry), Assert.Single(Of<ReactionTaken>(played, 1)));
+        var pried = Assert.Single(Of<VerbFired>(played, 1), v => v.Verb == VerbIds.Pry);
+        Assert.Equal((F, VerbResult.Applied), (pried.Source, pried.Result));
+        Assert.Equal(new[] { H }, pried.Targets.ToArray());
+
+        // The run resumed from the saved frame holds Pry's VerbFired, and its events are the uninterrupted run's.
+        var whole = Canonical(played.Events.SelectMany(e => e));
+        var (head, mid) = Apply(played, script, initial, 0, 1, PryR);
+        var (tail, _) = Apply(played, script, Snapshot.Load(Snapshot.Save(mid)), 1, script.Length, PryR);
+        Assert.Single(tail.OfType<VerbFired>(), v => v.Verb == VerbIds.Pry);
+        Assert.Equal(whole, Canonical(head.Concat(tail)));
+
+        AssertReplays(played, script, seed, PryR);
     }
 
     [Fact]

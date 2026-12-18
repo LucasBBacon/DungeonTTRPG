@@ -989,8 +989,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     built in 16d-1 (`Opportunity_preview_equals_resolution`); Receive built in 16d-2
     (`Receive_preview_equals_resolution`).
   - Still open (M1-16e-4 check, README notes): every share listed above is built; Pry's preview line and box-3 row
-    are carried to M1-17 (16c-2's share line; M1-17's list), so the box stays unticked until then. M1-17's split
-    (owner answer 34) builds the shield half in M1-17b and the Interposer row in M1-17e, which ticks this box.
+    are carried to M1-17 (16c-2's share line; M1-17's list), so the box stays unticked until then. M1-17b built
+    the shield half (Pry's line and its box-3 rows); the Interposer row in M1-17e ticks this box.
 
 **Carries from M1-16a**, by name (each sub-step's plan takes its list):
 - **M1-16b:**
@@ -1834,7 +1834,9 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
   rules 1–19 as refusals, checks or named deferrals (the
   [README table](README.md#ar-171-on-the-m1-data)). Done-when share: box
   2's table (ticked in 17g).
-- **M1-17b, AC query and Pry:** `VisibleAC` and `AC(unit, attack)`; the
+- **M1-17b, AC query and Pry**
+  ([plan](../superpowers/plans/2026-12-16-m1-17b-ac-and-pry.md);
+  **built**; rules 23, no save change): `VisibleAC` and `AC(unit, attack)`; the
   band read from the wearer's level and the Dexterity modes; a shield
   counts in the active set only, and only if the unit is trained; the
   natural and monster armour seam; the armour and shield training seams
@@ -1847,7 +1849,8 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
   conditions excluded); Strained speed −2, verb off, signatures off;
   Weighty, Stiff and Clatter; armour verbs off when the wearer is
   untrained, Strained or a minion. Done-when share: box 1's
-  "Requirements" M1 rows.
+  "Requirements" M1 rows. `CanWear` priority's `Untrained` half is built
+  in M1-17b (`ArmourTrainingTests`); `LocationOccupied` is M2.
 - **M1-17d, shield bash and properties:** lifting the `base`/`properties`
   refusal for shields and armour; the gear property tables and
   eligibility; every M1 armour and shield `prop.*` record and the 11 AR
@@ -1860,7 +1863,9 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
 - **M1-17e, reaction window with Interpose:** the AR 10.4 tiers (1, then
   2 for allies and Interpose, then 3a); the Interpose record and trigger;
   Pry skips Interpose; Interpose and any reaction AC bonus deny Floorer
-  (owner answer 36); the preview folds Interpose; Pry's box-3 row with an
+  (owner answer 36); carried from M1-17b (call 16): `Replan` is not
+  hardened against a shield moving during a suspension, so 17e and 17f
+  must recheck that once a reaction can move gear; the preview folds Interpose; Pry's box-3 row with an
   Interposer. Done-when share: box 1's "Reaction AC rule". **Ticks M1-16
   box 3.**
 - **M1-17f, Raise and the roll-mode cap** (the only save bump): Raise and
@@ -1877,7 +1882,7 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
 
 **Delivers** (each item names its PR; owner answer 34):
 - `AC()` and `VisibleAC()`; unarmoured and natural armour; training and
-  `CanWear` → **M1-17b**.
+  `CanWear` → **M1-17b** (**built (M1-17b)**).
 - Leather, hide, chain shirt, chain mail (the four armour records) →
   **M1-17a** (**built**).
 - Clatter, Weighty, Stiff → **M1-17c**.
@@ -1888,17 +1893,20 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
 - Roll-mode cap → **M1-17f**; crit cap → **M1-17g**.
 - Carried from M1-15a: the armour and shield records (`armour{}`,
   `shield{}`) → **M1-17a** (**built**; tests use the content records).
-  `CanWear` and `Untrained` for armour → **M1-17b**.
+  `CanWear` and `Untrained` for armour → **M1-17b** (**built (M1-17b)**).
 - Carried from M1-15b: a shield's AC counts only while it is in the
   active set (`Inventory.Active`), so the set swap changes AC →
-  **M1-17b**.
+  **M1-17b** (**built (M1-17b)**).
 - Carried from M1-16a and M1-16c-1:
-  - Pry against the shield bonus → **M1-17b**;
+  - Pry against the shield bonus → **M1-17b** (**built (M1-17b)**);
   - Pry against Interpose, and Pry's box-3 row with an Interposer →
     **M1-17e** (ticks M1-16 box 3);
-  - Pry's preview line → **M1-17b**;
+  - Pry's preview line → **M1-17b** (**built (M1-17b)**);
   - Pry on Skewer's second unit (W 7.6) covers the shield bonus to AC
-    only, since 16c-1 gives that unit no reaction window → **M1-17b**;
+    only, since 16c-1 gives that unit no reaction window → **M1-17b**
+    (**built (M1-17b)**: closed as unreachable in M1: one verb per weapon,
+    and the flail is the only M1 Pry family; `WeaponAttack.SecondAc`
+    applies Pry if a later weapon pairs them);
   - the shield bash mode → **M1-17d**;
   - armour family `wave`, `strengthClass` (`heavyPlus`) and `verb`
     (`averb.*`) as typed armour family fields, with M1-16a's refusals,
@@ -1913,7 +1921,9 @@ M1-17 PR bumps the rules version once; only 17f bumps the save.
   and `CheckSet` (`src/Core/Items/PartyView.cs` lines 167-199) check no
   training today (open decisions ruling 1, told plainly; **lead's call**
   on the step). The Vanguard is trained, so M1 play is unaffected →
-  **M1-17b** (lead's call there).
+  **M1-17b** (**built (M1-17b)**: the gate sits in `PartyView.CheckSet`
+  (MoveItem and Retrieve, shields only, entering items only); no swap
+  gate (OD-10, M2)).
 - Carried from M1-16d-1:
   - the full AR 10.4 tier 1/3a split of the reaction window (16d-1 walks
     Parry first, then the pool-free ability wards in id order, then the
@@ -1973,7 +1983,8 @@ that ships it, and the PR that makes it live; until then it is inert.
 **Done when:**
 - [ ] AR 17.2 tests pass (AC query, caps, gear prevention, shield in
   active vs spare set). Rows by PR: M1-17b, M1-17c, M1-17e, M1-17f and
-  M1-17g; the README "AR 17.2 on the M1 data" table in M1-17g.
+  M1-17g; the README "AR 17.2 on the M1 data" table in M1-17g. M1-17b's
+  rows built (`ArmourQueryTests`, `MonsterArmourTests`, `PryTests`).
 - [ ] AR 17.1 content rules pass on M1 data. The table is built in
   M1-17a ([README](README.md#ar-171-on-the-m1-data)); rules 11 and 14
   (property half) are owned inside M1-17, so the box ticks in M1-17g.
@@ -2018,6 +2029,9 @@ DH-37, DH-39, DH-40, HE-1.
 - Carried from M1-16e-4: the same refill for the Lunging and Kiter's Step
   `rest` pools (1 / 2 / 2 and 1 / 1 / 2 uses by band); until then each is
   once per run at b1.
+- Carried from M1-17b: `ItemEquipped` calls `Armour.CanWear`; M1-18
+  settles where `CanWear`'s `Untrained` sits relative to `RestOnly` (AR
+  16.3 order).
 
 **Done when:**
 - [ ] CN 19.2: heal equals Recovery without the Medicine bonus (test).
@@ -2064,10 +2078,14 @@ DH-37, DH-39, DH-40, HE-1.
   The second kit potion is `ItemCreated` at belt 1, then `ItemMerged`
   into belt 0, which M1-15a's Belt → Belt merge row already allows.
 - Carried from M1-17a (see the
-  [README AR 17.1 table](README.md#ar-171-on-the-m1-data)): the class
-  `armourTrainingCeiling` and `shieldTraining` (AR 7.2) replace M1-17b's
-  training default; AR 17.1 rule 16's class-data half; the kit names the
-  content ids `item.armour.chain_mail` and `item.shield.shield`.
+  [README AR 17.1 table](README.md#ar-171-on-the-m1-data)): AR 17.1 rule
+  16's class-data half; the kit names the content ids
+  `item.armour.chain_mail` and `item.shield.shield`.
+- Carried from M1-17b: the unit's starting `armourTraining` and
+  `shields` replace M1-17b's seam default (`(heavy, true)`); the class
+  `armourTrainingCeiling` and `shieldTraining` bound the offers; kit
+  issue asserts `Armour.CanWear`. No spec field gives a class's starting
+  `armourTraining`: M1-19 asks the owner then.
 - Carried from M1-16b-2 (or to the first step with a class weaponAttack
   ability):
   - `weaponAttack` records accept only `{shape: single}` with no range
@@ -2313,9 +2331,15 @@ Carried from M1-17a (see the
 - AR 17.1 rule 13's affix half (an armour verb or property name matching
   an affix's; `content.AR171.VerbName` and `content.AR171.PropName` gain
   the affix source);
-- natural armour on monster rows (AR 12.1–12.3; M1-17b builds the seam);
+- natural armour on monster rows (AR 12.1–12.3; M1-17b built the seam);
 - the armour family's `defaultMonsterProfile` (AR 16.1; refused on every
   family until here, M1-17a lead's call 6).
+
+Carried from M1-17b: monster rows replace `WithMonsterArmour` and
+`WithArmourTraining` for monsters (natural armour, built as a seam in
+M1-17b); `metal`; `CountsAsHeavy`; the level-shift AC rechecks; the
+`OffHandEmpty` cross-check of a monster's seam shield against its
+`MonsterProfiles`; AR 6.4's monster gear line ("current AC only").
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -2518,6 +2542,10 @@ Old Ragged in a hand-built room.
     display yet;
   - DH 17.6 party-knowledge filtering of `Queries.KiterSteppers` and
     `Queries.KiterSquare`, beside `Receivers` (above).
+- Carried from M1-17b: the target's visible AC in the preview; Pry's
+  line (`verb.pry`, the visible-AC setup); the AC change on a set swap;
+  `Untrained` greyed on party-view and Retrieve shield moves; AR 6.4's
+  monster gear line ("current AC only", with M1-22).
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
   D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:
@@ -3090,6 +3118,7 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
   SRD 5.2.1 statement is visible in the shipped build, read from the
   same text `CreditsTests` checks (`CREDITS.md` at the repository root
   is not in the Godot export).
+- Carried from M1-17b: AR 6.4's armour card band ladder.
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays

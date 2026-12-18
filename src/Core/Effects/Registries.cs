@@ -71,6 +71,14 @@ public sealed class NumberBaseArgs
 
     /// <summary>The inventory tuning in force (<see cref="RulesContext.Inventory"/>), for the capacity base.</summary>
     public InventoryTuning Inventory => _rules.Inventory;
+
+    /// <summary>
+    /// The unit's AC base parts (<see cref="Armour.PartsOf"/>; M1-17b lead's call 2, critic B1): its armour value, Dexterity
+    /// mode and cap, and active-set shield part. They read the armour slot, the active set's off hand, the seams and the
+    /// level, and no derived number, so the base still reads Dexterity through <see cref="Number"/> and the cycle guard
+    /// holds. The rules are not exposed.
+    /// </summary>
+    internal ArmourParts ArmourParts => Armour.PartsOf(_rules, State, Unit);
 }
 
 /// <summary>

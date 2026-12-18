@@ -193,12 +193,12 @@ public class ArmourContentTests
         Assert.DoesNotContain(ItemFixtures.All, i => i.Category is ItemCategory.Armour or ItemCategory.Shield);
     }
 
-    // --- No behaviour change (Review Focus 1) ---
+    // --- The content records read by the AC query ---
 
-    // pin: passes at HEAD. At ca90f28 the interim fixture rows hold the same blocks, and nothing reads armour until
-    // M1-17b. Positive control: The_fixture_shield_and_mail_are_the_content_records, which fails at HEAD.
+    // Re-pinned by M1-17b (geared 12 -> 18): heavy 16 at levels 0-4 (band index 0), Dex ignored, the trained shield in
+    // the active set +2. The bare hero stays 10 + Dex 2 = 12.
     [Fact]
-    public void Worn_mail_and_a_held_shield_leave_armourClass_at_ten_plus_Dexterity()
+    public void Worn_mail_and_a_held_shield_give_eighteen_at_level_one()
     {
         var rules = ItemFixtures.Rules();
         var stats = Fixtures.Stats with { Abilities = Fixtures.Stats.Abilities.With(Ability.Dexterity, 2) };
@@ -213,7 +213,7 @@ public class ArmourContentTests
             (ItemFixtures.Shield, new WeaponSetSlot(Fixtures.Hero, WeaponSetId.A, Hand.Off), 1));
 
         Assert.Equal(2, geared.Items.Count(i => i.Location is ArmourSlot or WeaponSetSlot));
-        Assert.Equal(12, Dungeon.Core.Effects.Effects.Number(rules, geared, Fixtures.Hero, "armourClass"));
+        Assert.Equal(18, Dungeon.Core.Effects.Effects.Number(rules, geared, Fixtures.Hero, "armourClass"));
         Assert.Equal(12, Dungeon.Core.Effects.Effects.Number(rules, bare, Fixtures.Hero, "armourClass"));
     }
 }

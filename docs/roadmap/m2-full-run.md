@@ -68,6 +68,9 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
 - The single D-22 and D-23 refactor of the damage function, and the
   D-23 lift too if this step's consumables can be used out of combat
   without starting a fight (**lead's call**; record 8 items 12 and 17).
+- Carried from M1-17b: `CanWear`'s slot parameter and `LocationOccupied`
+  (worn pieces; AR 16.3), and the training gate on weapon-set swaps
+  beside OD-10.
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that
@@ -100,6 +103,8 @@ VG-4, VG-12, VG-17, VG-19, VG-20; SM 7.2.
 **Delivers:** the `attackAgainstOther` trigger kind for the Redoubt's
 Retort Strike (level 6), hooked after W 7.5 step 15 as AB 7.2 sets it
 (M1-16b ruling 4; [M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md) 1.4).
+Carried from M1-17b: AR 6.4's level-up line "AC +1: armour band" at
+levels 5 and 9 (bands change only there, which M1 never reaches).
 
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.

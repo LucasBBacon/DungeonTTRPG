@@ -538,6 +538,12 @@ reduction piercing on that attack roll (9.1), sharing the reduction cap of 4 wit
   heavy armour **or** has Plated, else 0; the `armoured` trait never costs
   speed (7.3).
 
+**As built in M1-17b:**
+- **Untrained worn armour keeps its value.** The query has no training
+  term, so a unit untrained in its worn armour still gets the armour's
+  value; only its verb turns off (8.1 rule 3, M1-17c). A shield's AC is
+  trained-only (10.1), so the two differ **(M1-17b lead's call 7)**.
+
 ### 6.2 Categories and values
 
 **(agreed, Q2 for the values; costs lead's call)**
@@ -643,6 +649,12 @@ Corrected for F9; monster hit chance against the enemies 6.2 table attack.
     or from a capstone-tier feature.
   - This stops a caster climbing to plate + shield through offers.
 - **Monsters** are trained in their loadouts. **(settled)**
+
+**As built in M1-17b:** the data shape is a rules seam,
+`(armourTraining, shields)` per unit, defaulting to `(heavy, true)` for
+every unit, party and enemy, until M1-19 gives the party their class
+training and M1-22 gives monsters their rows. A unit with a monster armour
+entry is never asked **(M1-17b lead's call 5)**.
 
 ### 7.3 Stealth, speed, Acrobatics
 
@@ -874,6 +886,14 @@ shield { kind: shield|buckler|reliquary|tower,
   pair; any one weapon + shield is legal (dagger + shield included); rod +
   shield is legal; a one-handed staff with any shield keeps its focus verb
   off.
+
+**As built in M1-17b:** a shield **entering** a weapon set needs shield
+training (open decisions ruling OD-9): the gate sits in the party view's
+set check, so it covers MoveItem and Retrieve in both sets, shields only,
+and only an item whose final place is a hand of that set and whose current
+place is not. `Untrained` comes before `WrongHand` and `HandBlocked` for
+that set. Swaps are not gated (OD-10, M2). An untrained shield gives 0 AC
+but still fills the off hand **(M1-17b lead's calls 6 and 9)**.
 
 ### 10.2 Kinds
 
@@ -1611,6 +1631,10 @@ CC-52).
   reasons. `StrengthThreshold` is a warning verdict ("Strained: needs Str
   +1"), never a refusal. `ReactionCap` is not a `CanWear` reason; it greys
   the suppressed property after the equip (5.5).
+- **As built in M1-17b:** `CanWear(unit, item)` has no slot parameter
+  until M2: the slot only feeds `LocationOccupied` (worn pieces, M2). Only
+  the `Untrained` half of the priority is built; a non-armour, non-shield
+  item is always allowed **(M1-17b lead's call 8)**.
 - Events: `ArmourVerbFired{verb, unit, result}`;
   `ConditionResisted{reason: ArmourVerb}` (14.1);
   `TrinketPropertyFired{property, instanceId, unit, result}` (trinkets

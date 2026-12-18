@@ -205,7 +205,7 @@ Constitution move both. The HP numbers themselves (11, 4, 2 and the tiers) are `
 | `abilityDifficulty` | `Stack` | 8 + `proficiency` + the folded main ability | none | none | SM 6 |
 | `athletics`, `acrobatics`, `stealth`, `mechanics`, `perception`, `intimidation`, `leadership`, `medicine`, `lore` | `Stack` | the folded skill ability (SM 7.1), plus `proficiency` if trained | none | none | SM 6, 7.1 |
 | `passivePerception`, `passiveStealth` | `Stack` | 10 + the folded skill number, so effects on the skill count | none | none | SM 6 |
-| `armourClass` | `Stack` | 10 + folded Dexterity (unarmoured; M1-17 adds armour) | none | none | SM 6 |
+| `armourClass` | `Stack` | worn or natural armour by the wearer's band (else `unarmouredBase`) + Dexterity by mode + the active-set shield when trained (M1-17b, `Armour.PartsOf`) | none | none | SM 6 |
 | `initiative` | `Stack` | folded Intelligence | none | none | SM 6 |
 | `attack` | `Stack` | 0: flat bonuses to every attack the unit makes; the contest adds the attack's ability and proficiency | none | none | SM 6 |
 | `medicineRestBonus` | `Stack` | folded Wisdom + `proficiency` if trained in Medicine, else 0 | none | none | DH 8 |

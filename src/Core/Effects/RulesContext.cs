@@ -55,7 +55,9 @@ public sealed class RulesContext
         int AttacksPerAction,
         int ActionsPerTurn,
         WeaponsTuning Weapons,
-        ImmutableArray<MonsterAttackProfile> MonsterProfiles);
+        ImmutableArray<MonsterAttackProfile> MonsterProfiles,
+        ImmutableArray<UnitArmourTraining> ArmourTrainings,
+        ImmutableArray<MonsterArmour> MonsterArmours);
 
     private readonly Seams _seams;
 
@@ -95,7 +97,8 @@ public sealed class RulesContext
         _verbs = verbs;
         _properties = properties;
         _implied = ImpliedIds(conditions);
-        _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty);
+        _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty,
+            ImmutableArray<UnitArmourTraining>.Empty, ImmutableArray<MonsterArmour>.Empty);
     }
 
     // A copy of other with the seams replaced (M1-13b plan call 9). Every table is taken as built, so
@@ -260,6 +263,42 @@ public sealed class RulesContext
         new(this, _seams with { UntrainedUnits = units.IsDefault ? ImmutableArray<UnitId>.Empty : units });
 
     /// <summary>
+    /// The armour and shield training seam (M1-17b lead's call 5; AR 7.2): each listed unit's armour training and shield
+    /// training, sorted by unit, each unit once. A unit not listed is trained in heavy armour and shields
+    /// (<see cref="Items.Armour.TrainingOf"/>). Separate from the weapon seam <see cref="UntrainedUnits"/>. Internal and
+    /// data-only: rules, never state, so no digest or save carries it. Empty unless set by
+    /// <see cref="WithArmourTraining"/>; M1-19 and M1-22 replace it with data.
+    /// </summary>
+    internal ImmutableArray<UnitArmourTraining> ArmourTrainings => _seams.ArmourTrainings;
+
+    /// <summary>
+    /// This context with <see cref="ArmourTrainings"/> set to <paramref name="entries"/> (a default array reads as empty).
+    /// Throws <see cref="ArgumentException"/> unless no entry is null, each entry's armour training is a defined value, and
+    /// the entries are sorted by unit with each unit once.
+    /// </summary>
+    internal RulesContext WithArmourTraining(ImmutableArray<UnitArmourTraining> entries)
+    {
+        entries = entries.IsDefault ? ImmutableArray<UnitArmourTraining>.Empty : entries;
+        for (int i = 0; i < entries.Length; i++)
+        {
+            var entry = entries[i] ?? throw new ArgumentException($"Entry {i} is null.", nameof(entries));
+            if (entry.Armour is < ArmourTraining.None or > ArmourTraining.Heavy)
+            {
+                throw new ArgumentException($"Entry {i} ({entry.Unit.Value}) has the undefined armour training {(int)entry.Armour}.", nameof(entries));
+            }
+
+            if (i > 0 && entries[i - 1] is { } before && before.Unit.Value >= entry.Unit.Value)
+            {
+                throw new ArgumentException(
+                    $"Entry {i} ({entry.Unit.Value}) is not after ({before.Unit.Value}): entries are sorted by unit, each unit once.",
+                    nameof(entries));
+            }
+        }
+
+        return new(this, _seams with { ArmourTrainings = entries });
+    }
+
+    /// <summary>
     /// The attacks one Attack action makes (M1-16b-2 WA-38): a test seam, 1 by default. Read only by
     /// <c>Turns.AttacksPerAction</c>; M1-19 (Extra Attack) replaces it with data.
     /// </summary>
@@ -347,6 +386,78 @@ public sealed class RulesContext
         }
 
         return Rechecked(new(this, _seams with { MonsterProfiles = profiles }), nameof(profiles));
+    }
+
+    /// <summary>
+    /// The monster and natural armour seam (M1-17b lead's call 10; AR 12.1): each listed unit's worn armour or natural
+    /// offset and its shield, sorted by unit, each unit once. Keyed by unit, never faction; an entry decides alone, and a
+    /// unit not listed reads its inventory. A test seam, empty by default; M1-22 fills it from monster data. Rules, never
+    /// state: no digest or save carries it.
+    /// </summary>
+    internal ImmutableArray<MonsterArmour> MonsterArmours => _seams.MonsterArmours;
+
+    /// <summary>
+    /// This context with <see cref="MonsterArmours"/> set to <paramref name="entries"/> (a default array reads as empty).
+    /// Throws <see cref="ArgumentException"/> naming the entry unless no entry is null, the entries are sorted by unit with
+    /// each unit once, no entry has both worn armour and a natural offset, the worn item has an armour sub-record and the
+    /// shield a shield sub-record, each given item's family resolves, and the offset is from
+    /// <see cref="Items.Armour.NaturalOffsetMin"/> to <see cref="Items.Armour.NaturalOffsetMax"/>.
+    /// </summary>
+    internal RulesContext WithMonsterArmour(ImmutableArray<MonsterArmour> entries)
+    {
+        entries = entries.IsDefault ? ImmutableArray<MonsterArmour>.Empty : entries;
+        for (int i = 0; i < entries.Length; i++)
+        {
+            var entry = entries[i] ?? throw new ArgumentException($"Entry {i} is null.", nameof(entries));
+            if (i > 0 && entries[i - 1] is { } before && before.Unit.Value >= entry.Unit.Value)
+            {
+                throw new ArgumentException(
+                    $"Entry {i} ({entry.Unit.Value}) is not after ({before.Unit.Value}): entries are sorted by unit, each unit once.",
+                    nameof(entries));
+            }
+
+            if (entry.Worn is not null && entry.NaturalOffset is not null)
+            {
+                throw new ArgumentException(
+                    $"Entry {i} ({entry.Unit.Value}) has both worn armour {entry.Worn.Id} and a natural offset: at most one.", nameof(entries));
+            }
+
+            if (entry.Worn is { } worn)
+            {
+                if (worn.Armour is null)
+                {
+                    throw new ArgumentException($"Entry {i} ({entry.Unit.Value}) wears {worn.Id}, which is not armour.", nameof(entries));
+                }
+
+                if (FindFamily(worn.Family) is null)
+                {
+                    throw new ArgumentException($"Entry {i}'s worn {worn.Id} names the unknown family {worn.Family}.", nameof(entries));
+                }
+            }
+
+            if (entry.Shield is { } shield)
+            {
+                if (shield.Shield is null)
+                {
+                    throw new ArgumentException($"Entry {i} ({entry.Unit.Value}) holds {shield.Id} as a shield, which is not a shield.", nameof(entries));
+                }
+
+                if (FindFamily(shield.Family) is null)
+                {
+                    throw new ArgumentException($"Entry {i}'s shield {shield.Id} names the unknown family {shield.Family}.", nameof(entries));
+                }
+            }
+
+            if (entry.NaturalOffset is int offset && (offset < Items.Armour.NaturalOffsetMin || offset > Items.Armour.NaturalOffsetMax))
+            {
+                throw new ArgumentException(
+                    $"Entry {i} ({entry.Unit.Value}) has the natural offset {offset}, outside "
+                    + $"{Items.Armour.NaturalOffsetMin} to {Items.Armour.NaturalOffsetMax} (AR 12.1).",
+                    nameof(entries));
+            }
+        }
+
+        return new(this, _seams with { MonsterArmours = entries });
     }
 
     // Final review RC-1: a seam that changes the derived dice (the profiles, or the tuning's Exploit dice and row dice)
@@ -482,6 +593,20 @@ public sealed class RulesContext
         return null;
     }
 
+    /// <summary>The <see cref="MonsterArmours"/> entry for <paramref name="unit"/>, or null if there is none.</summary>
+    internal MonsterArmour? MonsterArmourOf(UnitId unit)
+    {
+        foreach (var entry in _seams.MonsterArmours)
+        {
+            if (entry.Unit == unit)
+            {
+                return entry;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The effect definition <paramref name="id"/>. Throws <see cref="ArgumentException"/> if there is none.</summary>
     public EffectDefinition Definition(string id) =>
         Find(_definitions, id, d => d.Id) ?? throw new ArgumentException($"No effect definition \"{id}\".", nameof(id));
@@ -504,8 +629,8 @@ public sealed class RulesContext
     public InventoryTuning Inventory { get; }
 
     /// <summary>
-    /// The armour tuning: the loaded <c>items/armour.json</c>, else <see cref="ArmourTuning.Default"/> (AR 16.2). Nothing
-    /// reads it until M1-17b.
+    /// The armour tuning: the loaded <c>items/armour.json</c>, else <see cref="ArmourTuning.Default"/> (AR 16.2). Read by
+    /// <see cref="Items.Armour.PartsOf"/> since M1-17b.
     /// </summary>
     public ArmourTuning Armour { get; }
 

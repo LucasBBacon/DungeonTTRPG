@@ -49,6 +49,29 @@ public class ArchitectureTests
     }
 
     /// <summary>
+    /// M1-17b lead's call 17: the quoted literal <c>"armourClass"</c> is named in <c>src</c> only by
+    /// <c>Armour.NumberId</c>; every other reader goes through <c>Armour</c> (or names its const). It scans <c>*.cs</c>
+    /// only and skips <c>bin</c> and <c>obj</c>, as <see cref="Core_has_no_analyzer_suppressions"/> does. Tests are not
+    /// scanned.
+    /// </summary>
+    [Fact]
+    public void Only_Armour_names_the_armourClass_literal()
+    {
+        var root = Path.Combine(RepoRoot.Find(), "src");
+        var sep = Path.DirectorySeparatorChar;
+        var literal = "\"armourClass\"";
+        Assert.Equal(13, literal.Length);
+        var namers = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{sep}obj{sep}", StringComparison.Ordinal)
+                && !f.Contains($"{sep}bin{sep}", StringComparison.Ordinal))
+            .Where(f => File.ReadAllText(f).Contains(literal, StringComparison.Ordinal))
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.Equal(["Core/Items/Armour.cs"], namers);
+    }
+
+    /// <summary>
     /// Global Constraints: integer rules only, the core's own random source, no unordered
     /// collections. Looks at every field, property, method signature and local variable in Core.
     /// </summary>

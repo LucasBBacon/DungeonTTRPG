@@ -115,8 +115,9 @@ public readonly record struct ItemPlace(PlaceKind Kind, UnitId Owner, WeaponSetI
 /// merges into a matching belt stack with room, or exchanges with the occupant. Refused, in order, with
 /// <see cref="CommandError.UnknownItem"/>, <see cref="CommandError.UnknownUnit"/>, <see cref="CommandError.InCombat"/>,
 /// <see cref="CommandError.InvalidTarget"/>, <see cref="CommandError.RestOnly"/>, then the legality reasons
-/// (<see cref="CommandError.NotBeltable"/>, <see cref="CommandError.WrongHand"/>, <see cref="CommandError.HandBlocked"/>)
-/// and the room reasons (<see cref="CommandError.OverCapacity"/>, <see cref="CommandError.BeltFull"/>,
+/// (<see cref="CommandError.NotBeltable"/>, then, per weapon set the command changes, <see cref="CommandError.Untrained"/>
+/// (a shield entering the set of a unit without shield training), <see cref="CommandError.WrongHand"/>,
+/// <see cref="CommandError.HandBlocked"/>) and the room reasons (<see cref="CommandError.OverCapacity"/>, <see cref="CommandError.BeltFull"/>,
 /// <see cref="CommandError.PackFull"/>). An undefined <see cref="PlaceKind"/>, set or hand is a programming error and
 /// <see cref="Engine.Apply(GameState, Command)"/> throws <see cref="System.ArgumentOutOfRangeException"/>.
 /// </summary>
@@ -174,8 +175,9 @@ public sealed record SwapHandsCommand(UnitId Unit) : Command;
 /// not a belt or weapon set, a field the kind does not read is set, the belt index is negative, the set is not the spare
 /// or the spare is not empty); <see cref="CommandError.InCombat"/> for a failsafe (a talisman) in combat; in combat only,
 /// <see cref="CommandError.NotYourTurn"/>, <see cref="CommandError.ActionDenied"/> and
-/// <see cref="CommandError.NoActionLeft"/>; <see cref="CommandError.NotBeltable"/>; <see cref="CommandError.WrongHand"/>
-/// and <see cref="CommandError.HandBlocked"/>; then, for a belt, <see cref="CommandError.OverCapacity"/> and
+/// <see cref="CommandError.NoActionLeft"/>; <see cref="CommandError.NotBeltable"/>; <see cref="CommandError.Untrained"/>
+/// (a shield entering the spare set of a unit without shield training), <see cref="CommandError.WrongHand"/> and
+/// <see cref="CommandError.HandBlocked"/>; then, for a belt, <see cref="CommandError.OverCapacity"/> and
 /// <see cref="CommandError.BeltFull"/> (an index past capacity, or a slot no dose can enter). An undefined
 /// <see cref="PlaceKind"/>, set or hand is a programming error and <see cref="Engine.Apply(GameState, Command)"/> throws
 /// <see cref="System.ArgumentOutOfRangeException"/>.

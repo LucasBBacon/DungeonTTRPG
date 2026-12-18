@@ -818,6 +818,21 @@ public class SkewerTests
         AssertNoSkewer(r, H, G);
     }
 
+    // M1-17b Task 6 (lead's call 14): Skewer's second unit meets WeaponAttack.SecondAc, Armour.AC of the plan's Ac, so
+    // Pry drops the second unit's shield part as it drops the primary's. Unreachable in M1: a weapon has one verb, and
+    // the flail (Pry) has no Skewer (lead's call 14). G holds a trained shield in set A's off hand.
+    [Fact]
+    public void SecondAc_drops_the_second_units_shield_part_under_Pry()
+    {
+        var s = Scene(R, seed: 1);
+        s = ItemFixtures.Seed(R, s, [(ItemFixtures.Shield, new WeaponSetSlot(G, WeaponSetId.A, Hand.Off), 1)]).State;
+        var visible = Armour.VisibleAC(R, s, G);
+        Assert.Equal(2, Armour.ShieldPart(R, s, G));
+        var plan = PlanOf(R, s);
+        Assert.Equal(visible - 2, WeaponAttack.SecondAc(R, s, G, plan with { Ac = new AcAttack(true) }));
+        Assert.Equal(visible, WeaponAttack.SecondAc(R, s, G, plan with { Ac = AcAttack.Plain }));
+    }
+
     // MonsterAttackTests' Describe, with VerbFired's targets written out.
     private static string Describe(GameEvent e) => e switch
     {

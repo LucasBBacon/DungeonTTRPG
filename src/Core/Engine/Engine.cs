@@ -130,7 +130,10 @@ public enum CommandError
     /// </summary>
     TargetTooLarge,
 
-    /// <summary>A trained-only skill contest by a user not trained in its skill (SM 7.2).</summary>
+    /// <summary>
+    /// A trained-only skill contest by a user not trained in its skill (SM 7.2); or a shield entering a weapon set of a
+    /// unit without shield training (M1-17b, OD-9; AR-33).
+    /// </summary>
     Untrained,
 
     /// <summary>

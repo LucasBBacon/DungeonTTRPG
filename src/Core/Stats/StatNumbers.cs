@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 
 namespace Dungeon.Core.Stats;
 
@@ -70,8 +71,17 @@ public static class StatNumbers
             "passivePerception", NumberRule.Stack, a => 10 + a.Number(StatIds.Number(Skill.Perception)), null));
         rows.Add(new DerivedNumber(
             "passiveStealth", NumberRule.Stack, a => 10 + a.Number(StatIds.Number(Skill.Stealth)), null));
+        // AR 6.1 (M1-17b lead's calls 1 and 2): the visible AC's base is the armour value + the Dexterity term + the
+        // active set's trained shield; traits and conditions fold on top. Pry drops the shield part outside the base.
         rows.Add(new DerivedNumber(
-            "armourClass", NumberRule.Stack, a => 10 + a.Number(StatIds.Number(Ability.Dexterity)), null));
+            Armour.NumberId,
+            NumberRule.Stack,
+            a =>
+            {
+                var p = a.ArmourParts;
+                return checked(p.Value + Armour.DexTerm(p.Dex, p.DexCap, a.Number(StatIds.Number(Ability.Dexterity))) + p.Shield);
+            },
+            null));
         rows.Add(new DerivedNumber(
             "initiative", NumberRule.Stack, a => a.Number(StatIds.Number(Ability.Intelligence)), null));
         rows.Add(new DerivedNumber("attack", NumberRule.Stack, 0, null));

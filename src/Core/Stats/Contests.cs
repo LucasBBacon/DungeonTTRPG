@@ -1,5 +1,6 @@
 using System;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 
 namespace Dungeon.Core.Stats;
 
@@ -39,17 +40,18 @@ public static class Contests
     /// when <paramref name="extraDisadvantage"/> is set (M1-16b-2: a Strained weapon, W 10.1, or a ranged attack made in
     /// melee, W 9.2), and one more advantage source when <paramref name="extraAdvantage"/> is set (M1-16c-2: Lunge, W 7.1,
     /// W 7.5 step 2; only <c>WeaponAttack</c>'s plan passes it). Both join the <c>attackRoll</c> and <c>attacksAgainst</c>
-    /// pairs before the one D-15 fold.
+    /// pairs before the one D-15 fold. <paramref name="ac"/> picks the defender's AC (<see cref="Armour.AC"/>; Pry drops the
+    /// shield part; M1-17b lead's call 11); the public overload and <see cref="Attack"/> pass
+    /// <see cref="AcAttack.Plain"/>.
     /// </summary>
     internal static ContestSetup PrepareAttack(
         RulesContext rules, GameState s, UnitId attacker, UnitId defender, AttackSpec spec, bool extraDisadvantage,
-        bool extraAdvantage = false)
+        bool extraAdvantage = false, AcAttack ac = default)
     {
         var bonus = Effects.Number(rules, s, attacker, StatIds.Number(spec.Ability))
             + (spec.Trained ? Effects.Number(rules, s, attacker, Proficiency) : 0)
             + Effects.Number(rules, s, attacker, "attack");
-        // M1-17: verb.pry ignores the target's shield bonus and Interpose (W 7.1); no M1 unit has either.
-        var target = Effects.Number(rules, s, defender, "armourClass");
+        var target = Armour.AC(rules, s, defender, ac);
         // Each pair carries its other party, for the condition gates (M1-13a plan call 3).
         var mode = Effects.RollModeOf(
             rules, s, [(attacker, "attackRoll", (UnitId?)defender), (defender, "attacksAgainst", (UnitId?)attacker)], extraDisadvantage,
