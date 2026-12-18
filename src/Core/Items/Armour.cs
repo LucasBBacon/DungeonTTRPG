@@ -100,9 +100,10 @@ public readonly record struct AcAttack(bool Pry)
 /// <summary>
 /// The one gear effect that changed a weapon attack's roll mode (M1-17f-2; AR 8.1 rule 6, the roll-mode cap):
 /// <paramref name="Id"/> is its source (<see cref="ArmourVerbIds.Supple"/> for Supple and for Ghost Step, M1-17f-2 lead's
-/// call 6; <see cref="PropertyRules.ForewarnedId"/>), <paramref name="Instance"/> the item instance whose charge it spends
-/// (Hailguard's shield only; null otherwise) and <paramref name="From"/> the mode before the gear. The plan's mode with it
-/// is its <c>Setup.Mode</c>. Derived per plan (<see cref="GearRollMode"/>), never stored.
+/// call 6; <see cref="PropertyRules.ForewarnedId"/>; <see cref="PropertyRules.HailguardId"/>), <paramref name="Instance"/>
+/// the item instance whose charge it spends (Hailguard's shield only; null otherwise) and <paramref name="From"/> the
+/// mode before the gear. The plan's mode with it is its <c>Setup.Mode</c>. Derived per plan (<see cref="GearRollMode"/>),
+/// never stored.
 /// </summary>
 internal readonly record struct GearMode(string Id, int? Instance, RollMode From);
 
@@ -241,17 +242,16 @@ public static class Armour
     /// wearer's first turn is pending (<see cref="Turns.FirstTurnPending"/>); a property, so it survives the verb's
     /// switch-off (lead's call 10). Supple never applies to a Cleave second (lead's call 12).</item>
     /// <item>Once per round: none in M1.</item>
-    /// <item>Charges: Hailguard, M1-17f-2 Task 4.</item>
+    /// <item>Charges: Hailguard (<see cref="HailguardOf"/>; lead's calls 15-17), whose <see cref="GearMode.Instance"/> is
+    /// the shield the resolution spends a charge of (<c>Resolution.RecordAttackFacts</c>). The plan only reads the pool.</item>
     /// </list>
-    /// <paramref name="attacker"/> and <paramref name="source"/> are unread until Hailguard (its filter and its ranged
+    /// <paramref name="attacker"/> and <paramref name="source"/> are read by Hailguard only (its filter and its ranged
     /// test). Throws <see cref="ArgumentException"/> for a target not in the state.
     /// </summary>
     internal static GearMode? GearRollMode(
         RulesContext rules, GameState s, UnitId attacker, UnitId target, AttackSource source, AttackRole role, AcAttack ac,
         RollMode from)
     {
-        _ = attacker;
-        _ = source;
         if (ChargedBonus(rules, s, target, ac) > 0)
         {
             return null;
@@ -271,7 +271,60 @@ public static class Armour
             return new GearMode(PropertyRules.ForewarnedId, null, from);
         }
 
-        return null;
+        return HailguardOf(rules, s, attacker, target, source, role) is { } shield
+            ? new GearMode(PropertyRules.HailguardId, shield, from)
+            : null;
+    }
+
+    /// <summary>
+    /// The instance of the shield whose Hailguard (AR 14.5; M1-17f-2 lead's calls 15 and 16) would give
+    /// <paramref name="attacker"/>'s attack on <paramref name="target"/> disadvantage, or null. Every test holds, in order:
+    /// <list type="number">
+    /// <item>the role is not <see cref="AttackRole.Cleave"/> (<c>ForestrokeOf</c>'s guard; Cleave is melee-only, but a
+    /// Cleave plan carrying Hailguard would trip <c>DecideCleave</c>'s replan);</item>
+    /// <item>the attack is ranged: not a close attack (<see cref="WeaponAttack.IsMeleeRoll"/>), so a throw or a launcher's
+    /// shot;</item>
+    /// <item>the target is in the state and not a <see cref="RulesContext.MonsterArmours"/> seam unit, whose gear has no
+    /// instance (as <see cref="ItemPools.GearGrants"/>);</item>
+    /// <item>its active set's off hand holds a shield (never <see cref="ItemPools.HeldPayer"/>: a main-hand item never
+    /// guards);</item>
+    /// <item>that shield's Hailguard pool has a charge left;</item>
+    /// <item>the record's automatic policy filter keeps nothing out
+    /// (<see cref="Reactions.Filtered(GameState, VerbPolicy?, UnitId)"/>: a minion attacker; the filter is fixed in M1,
+    /// owner answer OQ3);</item>
+    /// <item>the holder's setting (<see cref="Reactions.Mode"/>, keyed by the property id) fires:
+    /// <see cref="ReactionMode.Always"/>, <see cref="ReactionMode.AskMe"/> decided as always with no prompt (OQ3 (a)), or
+    /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/> while the pool is at least half
+    /// (<see cref="Reactions.PropertyPoolAtLeastHalf"/>).</item>
+    /// </list>
+    /// No reaction economy, no incapacitation gate, no faction gate and no training gate (lead's call 15). Pure; draws
+    /// nothing; spends nothing.
+    /// </summary>
+    internal static int? HailguardOf(
+        RulesContext rules, GameState s, UnitId attacker, UnitId target, AttackSource source, AttackRole role)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(source);
+        if (role == AttackRole.Cleave
+            || WeaponAttack.IsMeleeRoll(source)
+            || s.FindUnit(target) is not { } holder
+            || rules.MonsterArmourOf(target) is not null
+            || Inventory.At(s, new WeaponSetSlot(target, holder.ActiveSet, Hand.Off)) is not { } off
+            || PartyView.Record(rules, off) is not { Shield: not null }
+            || ItemPools.Current(rules, s, off, PropertyRules.HailguardId) is not >= 1
+            || Reactions.Filtered(s, rules.FindProperty(PropertyRules.HailguardId)?.Policy, attacker))
+        {
+            return null;
+        }
+
+        bool fires = Reactions.Mode(rules, s, target, PropertyRules.HailguardId) switch
+        {
+            ReactionMode.Always or ReactionMode.AskMe => true,
+            ReactionMode.WhilePoolAtLeastHalf => Reactions.PropertyPoolAtLeastHalf(rules, s, off, PropertyRules.HailguardId),
+            _ => false,
+        };
+        return fires ? off.Id : null;
     }
 
     /// <summary>

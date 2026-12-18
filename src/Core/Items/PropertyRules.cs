@@ -69,6 +69,14 @@ public static class PropertyRules
     public const string ForewarnedId = "prop.forewarned";
 
     /// <summary>
+    /// Hailguard (AR 14.5), read by id (M1-17f-2 lead's calls 15-17): a ranged weapon attack roll by a non-minion against
+    /// the holder of the shield in its active off hand has disadvantage, inside the roll-mode cap's charges tier
+    /// (<c>Armour.HailguardOf</c>), spending one charge of this pool when it applies. Also the policy key of its automatic
+    /// gear policy (<see cref="PropertyDefinition.Policy"/>).
+    /// </summary>
+    public const string HailguardId = "prop.hailguard";
+
+    /// <summary>
     /// The properties carried out of M1 (owner answer 18; lead's call 12), ordinal: the six Edge records, Parrying,
     /// Ricochet, Fan Throw, Lunge Guard, Deflect and Driving Graze (M2), and Reaping (M3). Each has a record; an M1 item
     /// holding one is refused. A code list, never a record field.

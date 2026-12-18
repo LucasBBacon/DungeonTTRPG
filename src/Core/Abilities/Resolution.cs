@@ -1487,6 +1487,11 @@ internal static class Resolution
     // reaction spend too, a plan with Forestroke spends the source item's Forestroke pool (ItemChargeSpent, added to
     // `events`). It runs after the last Replan, so a resumed attack is planned on the unspent pool and keeps its mode;
     // the Cleave plan never has it.
+    // M1-17f-2 lead's call 16 (AR 14.5): straight after Forestroke's block, so also before the turn guard (the opener and
+    // every reaction spend too), a plan whose gear is Hailguard (AttackPlan.Gear, its Instance the target's shield) spends
+    // one charge of that shield's Hailguard pool, on a hit or a miss (ItemChargeSpent, after Forestroke's). The plan only
+    // reads the pool; the spend is here, after the last Replan, so a resumed attack keeps its mode. HailguardOf refuses a
+    // Cleave second, and a Skewer second unit has no plan of its own, so neither spends.
     // M1-16e-4 lead's call 21 (owner answer 22): after the turn guard, the holder's Lunging grant ends
     // (CombatState.Lunging becomes null), whatever the attack's target or weapon; a skill contest never reaches here. No
     // step can happen while an attack's frame is pending, and a Cleave second finds the grant already gone.
@@ -1506,6 +1511,20 @@ internal static class Resolution
             ItemChargeSpent spent;
             (s, spent) = ItemPools.Spend(s, use.User, instance, PropertyRules.ForestrokeId);
             events.Add(spent);
+        }
+
+        if (plan.Gear is { Instance: { } shield } g && string.Equals(g.Id, PropertyRules.HailguardId, StringComparison.Ordinal))
+        {
+            if (Inventory.Find(s, shield) is not { } item
+                || ItemPools.CheckSpend(rules, s, item, PropertyRules.HailguardId) != CommandError.None)
+            {
+                throw new InvalidOperationException(
+                    $"The Hailguard of unit {target.Value} cannot spend item [{shield}]'s Hailguard pool.");
+            }
+
+            ItemChargeSpent guarded;
+            (s, guarded) = ItemPools.Spend(s, target, shield, PropertyRules.HailguardId);
+            events.Add(guarded);
         }
 
         if (s.Combat is not { } c || !c.HoldsTurn(use.User))
