@@ -221,8 +221,10 @@ public sealed record PropertyPool(RefillTag Refill, int? Uses) : ICanonical
 }
 
 /// <summary>
-/// The ability a charge property grants its item (M1-16e-3 lead's call 18): an <c>onHit</c> ability record, offered only on
-/// a reaction attack (<see cref="AttackRole"/> Opportunity or Receive) when <see cref="ReactionOnly"/> (verb signatures only).
+/// The ability a charge property grants its item (M1-16e-3 lead's call 18): on a weapon table or <c>averb</c>, an
+/// <c>onHit</c> ability record, offered only on a reaction attack (<see cref="AttackRole"/> Opportunity or Receive) when
+/// <see cref="ReactionOnly"/> (verb signatures only); on a gear table (<c>armourMinor</c>, <c>armourMajor</c>,
+/// <c>shieldMinor</c>), a self ability used on its own and paid from the item's pool (M1-17f-1 lead's call 5).
 /// </summary>
 public sealed record PropertyGrant(string Ability, bool ReactionOnly) : ICanonical
 {

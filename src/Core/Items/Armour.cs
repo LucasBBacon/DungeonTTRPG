@@ -490,7 +490,8 @@ public static class Armour
     /// (<see cref="VerbOn"/>, <see cref="ArmourVerbIds.SureFooted"/>). The id is tested first, so Hide, Search and the
     /// other skill contests never reach <see cref="VerbOn"/>. <c>Resolution.SkillSetup</c> ORs it into the
     /// <c>extraDisadvantage</c> of the one D-15 fold, beside Stiff, so an advantage cancels it. Off the roll-mode cap (AR
-    /// 8.1 rule 6). Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// 8.1 rule 6). Throws <see cref="ArgumentException"/> for a Shove against a unit not in the state; any other
+    /// ability gives false before the unit is read.
     /// </summary>
     internal static bool ShoveDisadvantage(RulesContext rules, GameState s, UnitId against, AbilityModel.AbilityDefinition ability)
     {
@@ -505,7 +506,8 @@ public static class Armour
     /// (AR 13.1, the Hide row; M1-17f-1 lead's call 20): Sure-Footed's against falling Prone, when the condition is
     /// <c>cond.prone</c> and its Sure-Footed is on (<see cref="VerbOn"/>, <see cref="ArmourVerbIds.SureFooted"/>). Read at
     /// <c>WeaponAttack.ToppleSave</c> only (Topple and Floorer; the preview follows); the ability-save sites are dormant
-    /// for Prone in M1. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// for Prone in M1. Throws <see cref="ArgumentException"/> for <c>cond.prone</c> against a unit not in the state;
+    /// any other condition gives false before the unit is read.
     /// </summary>
     internal static bool SaveAdvantageAgainst(RulesContext rules, GameState s, UnitId unit, string conditionId)
     {

@@ -2241,7 +2241,8 @@ Owner answers of 2026-12-16 (34-36 are new; 1-33 bind as before and are listed i
 34. **M1-17 ships as seven PRs, records first:** 17a records (data only); 17b AC query and Pry; 17c Strength strain,
     Weighty, Stiff, Clatter; 17d shield bash and shield properties; 17e reaction window with Interpose; 17f Raise and
     the roll-mode cap (the only save bump); 17g gear prevention, crit cap, close-out. (Amended 2026-12-18 by QS: 17d
-    ships as 17d-1 and 17d-2, so eight PRs.)
+    ships as 17d-1 and 17d-2, so eight PRs. Amended again 2026-12-18 by owner answer OQ1 of M1-17f-1, delegated: 17f
+    ships as 17f-1, Raise and the off-cap verbs, the only save bump, and 17f-2, the roll-mode cap, so nine PRs.)
 35. **Every M1 armour and shield property and notable ships as a record within M1-17** (the 16e-1 precedent). Each is
     made live in the PR that builds its rule, or marked inert until a named later step; M1-33 places them in loot.
 36. **Interpose, or any reaction AC bonus, stops Floorer** (answer 24's Graze basis); Binding Parry still needs an
@@ -2262,8 +2263,8 @@ list now says so. The magic-item mechanisms (Mithral, Adamantine, Arrow-Catching
 5.2.1; each is cited when its record ships (Fitted and Adamant in M1-17d). No divergence needed a ruling.
 
 Lead's calls (one line each; the plan has the detail):
-1. Seven PRs (eight since the 17d split, M1-17d-1 notes), records first (answer 34). 17a is data only: rules 22, no save bump. Every M1-17 PR bumps the rules
-   version once per PR (17d-1 to 25, 17d-2 to 26); only 17f bumps the save.
+1. Seven PRs (eight since the 17d split, M1-17d-1 notes; nine since the 17f split, M1-17f-1 notes), records first (answer 34). 17a is data only: rules 22, no save bump. Every M1-17 PR bumps the rules
+   version once per PR (17d-1 to 25, 17d-2 to 26, 17f-1 to 28, 17f-2 to 29); only 17f-1 bumps the save (to 21).
 2. The armour and shield property records and the 11 AR 14.6 notables ship in 17d, the PR that lifts the non-weapon
    `base`/`properties` refusal (answer 35). This widens answer 34's 17d ("shield properties") to the armour property
    records too. The refusal's message now names M1-17d.
@@ -2312,7 +2313,9 @@ Lead's calls (one line each; the plan has the detail):
 21. Next step after merge: M1-17b (AC query and Pry).
 
 Still-open owner questions (asked at the start of their PR, not now):
-- **Q4 (17f):** is Forestroke inside the AR-40 roll-mode cap? Recommended: outside.
+- **Q4 (17f):** is Forestroke inside the AR-40 roll-mode cap? Recommended: outside. Answered 2026-12-18 (M1-17f-1
+  notes; delegated to the recommended answer): outside the cap and outside the charged exclusion; `ForestrokeOf` and its
+  spend do not change, and the four Forestroke pins are M1-17f-2's.
 - **Q6 (17d-2):** where does the shield bash sit in the OA weapon order? Recommended: after the improvised blow and before
   the unarmed strike. Answered 2026-12-18 (M1-17d-1 notes): option (b), the bash after the haft and before the
   improvised blow; this replaces the earlier recommendation (after the improvised blow). Built in M1-17d-2.
@@ -2429,6 +2432,7 @@ Lead's calls (one line each; the plan has the detail):
     skips Interpose).
 16. No `Replan` hardening: a shield cannot move during a suspension in M1 (a risk named for 17e and 17f). Built in
     M1-17e: `Replan` checks the frame's target and bonus; a gone bash shield throws in `FrameOf`; 17f rules on Raise.
+    Ruled in M1-17f-1 (lead's call 15): no code change, since Raise cannot change during a suspension.
 17. A source-scan guard: only `src/Core/Items/Armour.cs` names the quoted literal `"armourClass"`
     (`ArchitectureTests.Only_Armour_names_the_armourClass_literal`).
 18. Plated's `traits` term is pinned with a `trait`-kind fixture, not built (Plated is M2).
@@ -2615,7 +2619,7 @@ Versions and evidence:
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17c":
 M1-17d-1 (Fitted at `Armour.Threshold`, Muffled at `Armour.ClatterOf`, the `VerbOn` contract); M1-17d-2 (the bash
 gate reads `IsStrainedBy(shield)`; an untrained shield's bash); M1-17f (Supple and Sure-Footed
-read `VerbOf`; `Supple_is_inert_until_M1_17f` flips); M1-17g (Ringed reads `VerbOf`; `Ringed_is_inert_until_M1_17g`
+read `VerbOf`; `Supple_is_inert_until_M1_17f` flips; Sure-Footed built in M1-17f-1, Supple is M1-17f-2's); M1-17g (Ringed reads `VerbOf`; `Ringed_is_inert_until_M1_17g`
 flips); M1-18 (`ItemEquipped` shows `StrengthWarning`); M1-19 (the Vanguard's speed 5 at hero creation and in the
 kit); M1-22 (the `armoured` trait half of `CountsAsHeavy`, authored speed before Weighty and Strained, rules 4, 8 and
 19 over the runtime queries, real ranks for the minion gate); M1-23 (AI move planning reads `speed`, never a literal
@@ -2670,13 +2674,16 @@ Lead's calls (one line each; the plan has the detail):
 8. AR 8.1 rule 8 widens `content.W211.PropertyCopy` (same id), reading each item's verb through `Armour.DeclaredVerb`.
 9. Quickdraw's widening is data, `"eligible": {"shields": true}`; `shields` refuses the weapon keys beside it.
 10. Descriptors wait for their live PR: the policy and `nonMinion` filter, `grants` for Raise and Shadowed, Double
-    Ring's pool, Raise's charged-AC kind. Declared pools are inert with no spender.
+    Ring's pool, Raise's charged-AC kind. Declared pools are inert with no spender. Built in M1-17f-1: the `grants` for
+    Raise and Shadowed (`ItemPools.GearGrants`), and Raise's kind as `chargedAc`, legal only on a `shieldMinor` record.
 11. Muffled silences the unit's Clatter, not the armour's: when M1-22's `armoured` trait joins `CountsAsHeavyOf`,
     Muffled still wins.
 12. Properties keep working when the verb is off; only signatures go off with it (W 10.2; AR 7.1). AR:965 explains the
     Reliquary's focus exception, not a gate on a plain shield's properties.
 13. SRD flags on properties are a check, not a refusal (`content.W211.SrdSource`, `content.AR171.SrdAdapted`).
-14. No `Armour.SignatureOn` and no averb-table architecture test in 17d-1: nothing reads a signature yet (17f).
+14. No `Armour.SignatureOn` and no averb-table architecture test in 17d-1: nothing reads a signature yet (17f). Built
+    in M1-17f-1: `Armour.SignatureOn` and `ArchitectureTests.Only_SignatureOn_reads_an_averb_signature`; Low Stance
+    is its first reader.
 15. Spiked Boss, Heavy Push and Driving on a shield ship here and go live in 17d-2; each is pinned inert naming
     M1-17d-2. Quickdraw on a shield and the Spiked Boss set conflict are live here.
 16. The conflict label says "item": "Quickdraw is off while this set holds a type-changing item".
@@ -2772,7 +2779,8 @@ M1-17d-2 (the bash; flip `The_bash_properties_are_inert_until_M1_17d_2`; critic 
 synthesis; `WeaponPreviewTests` `AssertDeclinedVerb` and `The_property_covers_every_kind` read `.Weapon!.Verb`; the
 synthesis's lead's calls L14–L17); M1-17f (Forewarned reads `window`; `grants` for Raise and Shadowed; Hailguard's
 policy and `nonMinion` filter; Raise's charged-AC kind; Ghost Step and Low Stance through `Armour.VerbOn`, with
-`Armour.SignatureOn` and its architecture test; flip the 17f pins); M1-17g (Unbowed, Adamant and their policy; Double
+`Armour.SignatureOn` and its architecture test; flip the 17f pins; built in M1-17f-1 for the grants, Raise's kind, Low
+Stance and `SignatureOn`; Forewarned, Hailguard and Ghost Step are M1-17f-2's); M1-17g (Unbowed, Adamant and their policy; Double
 Ring's pool reconciled with Ringed's; flip the 17g pins); M1-22 (rule 5's `negates[]` role check; the `armoured` trait
 joins `CountsAsHeavyOf` and Muffled still wins); M1-33 (notable placement, Hound-Collar Mail's cache, `oncePerRun`
 and the echo check); M2-03 (Adamant's `notFamilies: ["family.plate"]`, the buckler and reliquary kinds, the M2 gear
@@ -3082,6 +3090,158 @@ steps 0, 0b and 3b, Guarding, Pry Deep) and M2-05 (the non-weapon attack preview
 [m2-full-run.md](m2-full-run.md); Later (the tower shield's Interpose, with the tower shield, AR 10.2) in
 [m4-breadth.md](m4-breadth.md).
 
+### M1-17f-1 notes for owners
+
+M1-17f-1 ([plan](../superpowers/plans/2026-12-18-m1-17f-1-raise.md)) is the seventh of nine PRs for M1-17 (owner answer
+OQ1 below splits 17f in two). It makes live the four M1 gear records that sit outside AR 8.1's roll-mode cap. **Raise**
+(`prop.raise`, Toll-Taker's Shield) is a bonus action that spends one charge (1 / 1 / 2 per rest) and adds +2 to the
+shield part of AC until the holder's next turn starts; Pry ignores it, because it is part of the shield part.
+**Shadowed** (`prop.shadowed`, Duskleather Jerkin) is Hide as a bonus action, once a fight. **Sure-Footed**
+(`averb.sure_footed`, hide) gives a Shove against the wearer disadvantage and the wearer advantage on Topple's save
+against falling Prone. **Low Stance** (`prop.low_stance`, Boar-Hide Coat) means a Shove never pushes the wearer. To carry
+them, the turn budget gains its `Raised` bit (the only save bump), gear properties may grant self abilities paid from the
+item's pool (`ItemPools.GearGrants`), and `Armour.SignatureOn` becomes the one gate for armour-verb signatures. One rules
+bump (27 → 28) and one save bump (20 → 21). The roll-mode cap is M1-17f-2.
+
+Owner answers (delegated): the owner said to take the recommended answer on design questions; these are the answers
+taken.
+- Q4 (asked in the M1-17a notes): Forestroke sits outside the AR-40 cap and outside the charged exclusion. `ForestrokeOf`
+  and its spend do not change; the RM Forestroke carry closes as moot; the four Forestroke pins are M1-17f-2's.
+- OQ1: 17f ships as two PRs, which amends answer 34 to nine PRs. M1-17f-1, Raise and the off-cap verbs: rules 27 → 28,
+  save 20 → 21, the only save bump. M1-17f-2, the roll-mode cap: rules 28 → 29, no save change.
+- OQ2 (17f-2; recorded now): the window shuts only when the final mode is Disadvantage and a gear effect applied; on
+  Advantage → Normal it stays open. This is option (b), the literal AR 8.1 rule 6 text. Bound 11 is not at stake: a
+  normal roll plus one reaction is inside the 15% charged envelope.
+- OQ3 (17f-2; recorded now): Hailguard's "ask me" is accepted and decided as `always`, with no prompt until M2. This is a
+  **new departure from AB 7.3**, not the 17e OQ2 precedent (which decided `ifItChangesOutcome`). The `nonMinion` filter
+  is fixed in M1; a filter override is carried to M1-25.
+
+Lead's calls (one line each; the plan has the detail):
+1. `Raised` is a budget bit (`TurnBudget.Raised`, appended last; `BudgetDto` order 15, digest field 15), not a unit field
+   or a condition (AR 14.5). Every own-turn start, the fight's start and end and the tick already write a fresh budget,
+   so "until the start of your next turn" is the existing reset.
+2. Two load refusals guard it: an opener charge never sets `Raised` ("…an opener never raises."), and a unit is never
+   raised outside combat ("Invalid run: unit {id} is raised outside combat."). No "Raised implies BonusUsed" check.
+3. One grant type, `GearGrant(Ability, Instance, Property)`. `ItemPools.GearGrants` lists the active set's shield's
+   `shieldMinor` grants, then the worn armour's `armourMinor` and `armourMajor` grants, each in ordinal property-id order
+   and filtered by table, whatever the pool holds; it is empty for a `MonsterArmours` seam unit.
+4. `ItemPools.GearGrantor` is not `HeldPayer`: it returns the granting instance whatever its pool holds, so a spent pool
+   reaches `NoUsesLeft` rather than a free use. A held ability wins; the grantor is consulted only when the unit does
+   not hold the id.
+5. `NeedGrant`'s gear branch (`armourMinor`, `armourMajor`, `shieldMinor`): the grant names a self ability that is not
+   onHit and not a reaction, and that acts (effects, a resolve, forced movement or a hook). The weapon tables and `averb`
+   keep the onHit rule.
+6. The gear spend sits in `Resolution.Use`, after `AbilityCostPaid`: `AbilityUsed`, `AbilityCostPaid`, `ItemChargeSpent`,
+   `TargetsLocked`, …. `PayCharge` is not called. No opener pays a gear grant (every 17f-1 grant is `combatOnly` and
+   self).
+7. Raise's `Untrained` refusal is a top-level check in `Targetable`, keyed on the `raise` hook. A shield in the spare set,
+   or no shield, gives `UnknownAbility`, because the grant is derived.
+8. No "already raised" refusal: a second Raise in a turn is `NoBonusActionLeft`.
+9. `EffectKind.ChargedAc` is appended, legal only on a `shieldMinor` property record; refused on other tables ("chargedAc
+   is a shield charge; only a shieldMinor record declares it (AR 17.1 rule 10).") and on every verb ("chargedAc is a
+   shield property's kind, never a verb's."). Nothing reads it at runtime in 17f-1.
+10. Raise's +2 is part of the shield part (`Armour.RaiseBonus` = 2 in `Armour.PartsOf`), gated on a held shield part
+    above 0. So Pry drops it, and a raised Skewer second unit gets it through `WeaponAttack.SecondAc`.
+11. The Fortified half of AR 6.1's `max(Fortified, Raise)` is a named deferral: no M1 content defines Fortified.
+12. No new preview draw and no `VerbRows` band: Raise reaches the preview through `PartsOf`, Sure-Footed through
+    `SkillSetup` and `ToppleSave`. `Armour.ChargedBonus` is 17f-2's.
+13. No display strings for the granted abilities: "Raise" and "Shadowed" would collide with their property names under
+    AR 17.1 rule 13, and the UI names a gear grant by its property. The `Display` hash does not move.
+14. Shadowed is a copy of `act.hide` at bonus cost. Hide's refusals apply unchanged; an untrained or Strained wearer may
+    use it (a property survives the verb's switch-off); its `fight` pool refills at the fight's start only.
+15. `Replan` needs no code change: Raise cannot change during a suspension (every command but the answer is refused
+    `DecisionPending`, and no 17f-1 reaction moves gear or a budget). This closes the 17e carry (17b call 16, 17e call
+    9) by name; `Replan`'s doc names M2's early Raise ends (Disarm, Staggered) and Fortified as by-design trips.
+16. `Armour.SignatureOn` is the one reader of an `averb` signature, pinned by
+    `ArchitectureTests.Only_SignatureOn_reads_an_averb_signature`. Only `PropertyRules.LowStanceId` lands now; the Ghost
+    Step, Forewarned and Hailguard ids are 17f-2's.
+17. `ArmourVerbIds` (`Supple`, `SureFooted`) sits beside `VerbIds`; `Supple` has no reader until 17f-2.
+18. "Shove attempts" are `act.shove` and `act.shove_prone`. Low Stance stops only `act.shove`'s push. A weapon Push and
+    Keep Back are not Shoves.
+19. Low Stance does not refuse the Shove: the contest rolls and the action is spent; on a win the push plan is empty
+    (`Resolution.ForcedPartsOf`, read by the ability overload of `ForcedPlanOf` and by `Land`).
+20. Sure-Footed's Prone-save advantage is wired at `WeaponAttack.ToppleSave` only (Topple and Floorer; the preview
+    follows). The ability-save sites are dormant for Prone in M1 and are carried.
+21. The granted abilities are not in `Unit.Abilities`, so an ability bar must read `ItemPools.GearGrants` (carried).
+22. Next step after merge: M1-17f-2, the roll-mode cap.
+
+Corrections:
+- To the research (each in the plan): `HeldPayer` is not the grantor (call 4); the `PropertyRules` ids for Ghost Step,
+  Forewarned and Hailguard must not land in 17f-1, as each would break its `Unread` row, and Raise and Shadowed need no id;
+  no ability name strings (call 13); the Shadowed row is AR 14.2 and the Low Stance row AR 14.4; the Raised digest row
+  lives in `RaisedBudgetTests`, because the `StateDigestTests` scenes are out of combat; the "not already raised"
+  legality and its greyed reasons are dropped (call 8).
+- To earlier notes: 17b call 16 and 17e call 9 ("17f rules on Raise") are ruled by call 15; 17d-1 calls 10 and 14 are
+  built (the grants, Raise's kind, `SignatureOn` and its architecture test); the RM Forestroke carry is closed by Q4.
+
+Rulings made while building (each in the plan's ledger):
+- The outside-combat `Raised` refusal is a load check: it is asserted through `GameState.CheckRunState` and
+  `Snapshot.Load`, not `GameState.Create`, which runs no load checks. The plan's Review Focus 5 wording ("on `GameState`
+  build") holds only for `CheckRunState` (Task 1).
+- `content/README.md` row 16's Shadowed edit landed with Shadowed (Task 4), one task earlier than the plan scheduled,
+  because the row would otherwise have been false; Task 7 kept it and added Low Stance.
+- Deviations accepted in review: `SignatureOn` throws `ArgumentNullException` on a null id, as `VerbOn` does (Task 6);
+  `LowStanceOn`'s doc names `prop.low_stance` as text, not a `cref` to `PropertyRules.LowStanceId`, because the
+  architecture test rightly fails a read of the id on a line without `SignatureOn(` (Task 7).
+
+Behaviour changes:
+- In M1 play: a hero holding the Toll-Taker's Shield (trained, active set) can Raise; a hero wearing the Duskleather
+  Jerkin can Hide as a bonus action once a fight; a Shove against a trained, unstrained, non-minion hide wearer rolls
+  with disadvantage; Topple's save against such a wearer rolls with advantage, and the preview shows it; a Shove that
+  beats a Boar-Hide Coat wearer moves it nowhere.
+- On fixtures: a shield or armour property may grant a self ability with a pool. A gear grant that names an onHit
+  ability, a non-self ability, or a self ability with no hook, effects, resolve or forced movement is a load error.
+- Saves: a save written before this PR is a version error (save 21). An edited save whose budget lacks `raised` is a
+  format error, and so is a state whose opener charge sets `raised` or that holds a raised unit outside combat.
+- `chargedAc` is a new effect kind, legal only on a `shieldMinor` property record.
+
+Test numbers that moved:
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_twenty_eight` (was `..._twenty_seven`): 27 → 28;
+  `ArmourPropertyInertTests.Low_Stance_is_inert_until_M1_17f` → `Low_Stance_stops_the_Shove_push`, flipped (Task 7).
+- Counts: `PersistenceTests.Older_versions_are_a_version_error` +1 row (version 20);
+  `ArmourPropertyInertTests.Gear_records_have_no_reader_until_their_live_PR` 9 → 6 rows (`prop.raise`, `prop.shadowed`,
+  `prop.low_stance` dropped; the three remaining 17f rows now say "M1-17f-2"); `WeaponPreviewTests.Preview_equals_resolution`
+  stays at 1,388 (no `VerbRows` band).
+- New tests in existing classes: `PropertyRecordTests` +3 facts (the gear branch) and +1 theory of 2 rows (`chargedAc`
+  off a `shieldMinor` record); `AbilityShapeTests` +1; `ArmourPropertyRecordTests` +1 (`ChargedAc_is_the_last_effect_kind`);
+  `ArmourVerbRecordTests` +1; `VerbRecordTests` +1; `SkewerTests` +1; `ArmourPropertyInertTests` +1
+  (`The_gear_grants_are_read_through_their_records`); `ArchitectureTests` +1.
+- New files: `RaisedBudgetTests` (5), `GearGrantTests` (8), `RaiseTests` (15: 12 facts and a 3-row theory),
+  `ShadowedTests` (6), `RaiseReplanTests` (4), `SignatureOnTests` (5) and `SureFootedTests` (9, with a 2-row Topple
+  theory).
+- Re-pinned: the save-version literal `\"version\":20` → `\"version\":21` across the suite (Task 1; the newer-version
+  rows moved to 22 first, then 20 → 21, then the message literals and the header; the duplicate-key row became
+  `\"version\":22,\"version\":21`; the new `Older_versions` row is the one 20 left); hand-written budget JSON gained `,"raised":false` (`CombatStartTests`,
+  `DisengageTests`, `MovementCostTests`, `TurnBudgetStateTests`); `DisengageTests.An_unknown_hook_message_names_disengage`
+  ("…disengage and raise."); `ArmourPropertyRecordTests`' Raise and Shadowed `Grants`; the Low Stance seed (Task 6:
+  Sure-Footed is live, so the coat Shove rolls with disadvantage and its first winning seed moved from 3 to 9; the
+  literal is dropped for a search with `Assert.NotEqual(0UL, seed)` and a `Disadvantage` mode assert); the
+  `ArmourPropertyInertTests` and `ArmourVerbTests` class docs.
+- Deleted: none.
+- Unchanged and still green: `Every_M1_property_loads` (52); `Every_field_changes_the_canonical_bytes`; the golden
+  digests and replays (no golden scene holds a raised unit or a hide wearer); `Supple_is_inert_until_M1_17f`,
+  `Forewarned_is_inert_until_M1_17f` and the Hailguard pin (17f-2's).
+
+Versions and evidence:
+- Rules version 28 (the history line names Raise, Shadowed, Sure-Footed, Low Stance and the gear grants). Save version
+  21 (budgets carry `raised`); `GenVersion` 1. `ContentHashes.g.cs` `Manifest` was regenerated in Tasks 3 and 4
+  (`abilities.json`, `properties.json`); `Display` and `StreamHandles.g.cs` are unchanged.
+- Core.Tests 7,804 → 7,866; Analyzers.Tests 308.
+
+Carries: the M1-17f-2 ones are in its bullet in [m1-vertical-slice.md](m1-vertical-slice.md), and the M1-25 ones are
+listed there as "Carried from M1-17f-1"; the last two have no planned step yet and are held here:
+- To M1-17f-2: the AR-40 cap (Supple, Ghost Step, Forewarned with `forewarnedOpen` derived, Hailguard); the charged
+  exclusion (`Armour.ChargedBonus`) and the window skip (OQ2 (b)), across every tier of the window (tier 1, the allies'
+  tier 2 and tier 3a), as the 17e carry says; B3, Hailguard's policy readers (`Reactions.Mode` throws on a null
+  `property.Reaction`, and `CheckPropertySetting` the same); OQ3's `always`; the four Forestroke pins; the second-unit
+  gear cap; the Supple and Forewarned inert-pin controls; the preview gear lines; the `PropertyRules` ids for Ghost
+  Step, Forewarned and Hailguard.
+- To M1-25: the `nonMinion` filter override (OQ3); the ability bar lists gear grants through `ItemPools.GearGrants`
+  (call 21).
+- To the step that lands Fortified: the `max(Fortified, Raise)` half of AR 6.1 (call 11).
+- To the first record that applies Prone on a save: Sure-Footed's save advantage at the ability-save sites
+  (`Resolution.Prepare`'s save and `ChargeSave`; call 20).
+
 ### AR 17.1 on the M1 data
 
 M1-17a lead's call 18 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the armour design, as M1-16a plan
@@ -3100,18 +3260,18 @@ failing fixture still loads, so the check is what catches it. `AR171CheckTests` 
 | 7 | A Reliquary Shield has a mundane, vendor or kit channel, rolls focus tables, or lacks a tradition or bash | deferral | M2 (Reliquary; `shield.kind` refuses `reliquary`) |
 | 8 | A minion's armour verb is not inert | deferral | M1-22 (the check); the runtime minion switch-off is built (M1-17c, `Armour.VerbStatus`) |
 | 9 | A monster-type Pitted source is on floor 1, not visible, or rusts non-metal armour | deferral | Later (Pitted) |
-| 10 | Armour or shields are not bulky, a property gives always-on AC, or a trinket or piece property declares an AC effect kind | refusal + deferral | bulky: `ItemRules` rule 3; always-on AC: no record kind has an AC key (the strict `PropertyDto`, pinned by `PropertyRecordTests.A_numeric_bonus_key_is_refused`, and the family, item and averb DTOs, pinned by `AR171CheckTests.Rule_10_no_armour_record_can_write_AC`), and Raise's charged +2 is read by id in M1-17f; trinket and piece AC kinds: M2 |
+| 10 | Armour or shields are not bulky, a property gives always-on AC, or a trinket or piece property declares an AC effect kind | refusal + deferral | bulky: `ItemRules` rule 3; always-on AC: no record kind has an AC key (the strict `PropertyDto`, pinned by `PropertyRecordTests.A_numeric_bonus_key_is_refused`, and the family, item and averb DTOs, pinned by `AR171CheckTests.Rule_10_no_armour_record_can_write_AC`), and `chargedAc` is legal only on a `shieldMinor` record, and Raise's +2 is the budget's `Raised` bit read in `Armour.PartsOf` (M1-17f-1); trinket and piece AC kinds: M2 |
 | 11 | One table, one property: a property id in two tables, or two gear records declaring the same effect kinds and trigger | check + refusal | `content.AR171.OneTable`: a later always-on property with the same non-empty effect kinds, the same signature verb or none, the same `typeChange` or `resist` payload, and an intersecting eligible item category (AR 5.5) as an earlier one; the id-in-two-tables half is a refusal by construction (one `table` per record, unique ids; a repeated `prop.*` id is refused, `ContentLoaderTests.A_property_id_given_twice_is_refused`) |
 | 12 | An `averb.*` has no validation price | check | `content.AR171.VerbPrice`: an armour verb with no `validation.verbDefencePermille` key in `items/armour.json` (the loader refuses a price naming no armour verb) |
 | 13 | A `prop.*` or `averb.*` display name matches a condition, affix, awareness state, behaviour profile, universal action, verb or property | check + deferral | `content.AR171.VerbName`: an armour verb's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's or a property's; `content.AR171.PropName`: a property's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's, an armour verb's or an earlier property's (it reads every `prop.*` record; the armour and shield ones joined in M1-17d-1); affixes M1-22; behaviour profiles M1-23; awareness states M1-35 |
-| 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb or gear property without a known hook is refused (`ArmourVerbHooks`, `PropertyHooks`); weapon-table properties bind by id or descriptor and give no hook; each record's outcome-change test in the PR that makes it live (M1-17d-1, M1-17d-2, M1-17f, M1-17g; the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
+| 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb or gear property without a known hook is refused (`ArmourVerbHooks`, `PropertyHooks`); weapon-table properties bind by id or descriptor and give no hook; each record's outcome-change test in the PR that makes it live (M1-17d-1, M1-17d-2, M1-17f-1 (Raise, Shadowed, Sure-Footed, Low Stance), M1-17f-2, M1-17g; the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
 | 15 | The AC envelope fails at any level, or a 6.4 guard fails at the lowest legal party AC | deferral | M1-22 (the envelope and the 6.4 guards need the enemies attack table and monster rows; `acEnvelope` arrives then); class ceilings M1-19 |
 | 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19 (class `armourTrainingCeiling` and `shieldTraining` data); the training offer kinds and the check M2 |
 | 17 | Piece rules: location verb, `wornOn`, three families per location, nothing above Uncommon | deferral | M2 (pieces) |
 | 18 | A record flagged `srd` lacks `srdSource`, or an adapted record lacks `adapted` | check + refusal | `content.W211.SrdSource` (srd needs `srdSource`, adapted needs srd, on every family and on every property record) and `content.AR171.SrdAdapted`, against the AR 15.1 lists `AR171Checks.SrdArmourFamilies` (leather, hide, chain shirt, chain mail, shield) and `AR171Checks.AdaptedArmourFamilies` (the four armours), and the AR 15 lists `AR171Checks.SrdProperties` and `AR171Checks.AdaptedProperties` (Fitted, Adamant); averbs take no `srd`, `srdSource` or `adapted` keys (every armour verb is original, AR 15) |
 | 19 | An issued monster loadout is Strained at any legal level shift | deferral | M1-22 |
 
-Rule 11 is built in M1-17d-1 (`content.AR171.OneTable`); rule 14's property half is owned by the live PRs (M1-17d-1, M1-17d-2, M1-17f, M1-17g), so Done-when box 2 ticks in M1-17g.
+Rule 11 is built in M1-17d-1 (`content.AR171.OneTable`); rule 14's property half is owned by the live PRs (M1-17d-1, M1-17d-2, M1-17f-1, M1-17f-2, M1-17g), so Done-when box 2 ticks in M1-17g.
 
 ## All steps in order
 
@@ -3152,4 +3312,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-17f (Raise and the roll-mode cap, the only save bump), once M1-17e is merged.
+**Next step to start:** M1-17f-2 (the roll-mode cap: rules 29, no save change), once M1-17f-1 is merged.

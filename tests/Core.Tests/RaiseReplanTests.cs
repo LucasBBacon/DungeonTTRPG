@@ -152,8 +152,8 @@ public class RaiseReplanTests
         Assert.NotEqual(CommandError.DecisionPending, Engine.Apply(Scene(), commands[0], R).Error);
     }
 
-    // (d) The positive control: a gear-free edit of the bit (the frame recorded the raised AC) trips the guard on both
-    // answers, through a save and load.
+    // (d) The positive control: a hand edit of the bit alone, with the shield left in hand (the frame recorded the
+    // raised AC) trips the guard on both answers, through a save and load.
     [Fact]
     public void A_hand_cleared_Raise_mid_suspension_throws()
     {

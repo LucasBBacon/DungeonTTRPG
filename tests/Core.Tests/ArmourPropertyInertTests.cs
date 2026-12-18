@@ -207,9 +207,9 @@ public class ArmourPropertyInertTests
 
     public static TheoryData<string, string> Unread => new()
     {
-        { "prop.forewarned", "M1-17f" },
-        { "prop.ghost_step", "M1-17f" },
-        { "prop.hailguard", "M1-17f" },
+        { "prop.forewarned", "M1-17f-2" },
+        { "prop.ghost_step", "M1-17f-2" },
+        { "prop.hailguard", "M1-17f-2" },
         { "prop.unbowed", "M1-17g" },
         { "prop.adamant", "M1-17g" },
         { "prop.double_ring", "M1-17g" },

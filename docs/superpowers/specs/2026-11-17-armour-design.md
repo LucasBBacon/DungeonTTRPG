@@ -568,6 +568,20 @@ reduction piercing on that attack roll (9.1), sharing the reduction cap of 4 wit
   strains; a monster seam entry's `Shield` can still strain its bearer
   **(M1-17c lead's calls 3 and 4)**.
 
+**As built in M1-17f-1:**
+- **Raise is a budget bit in the shield part.** The Raise half of
+  `raiseActiveUntilOwnTurnStart` is `TurnBudget.Raised` (16.3), and
+  `Armour.PartsOf`'s shield term is the held shield's value plus
+  `Armour.RaiseBonus` (2) when the bit is set and that value is above 0.
+  So a raised unit with no trained shield in its active set gets no +2,
+  and every reader of `PartsOf` (visible AC, `AC(unit, Pry)`,
+  `ShieldPart`, Pry's `Pried`, Skewer's second unit, the reaction window
+  and the preview) follows with no further code. Pry drops the shield
+  part, Raise included **(M1-17f-1 lead's calls 1 and 10)**.
+- **The Fortified half is a named deferral.** No M1 content defines
+  Fortified, so `max(Fortified, Raise)` reduces to Raise; the max lands
+  with Fortified's step **(M1-17f-1 lead's call 11)**.
+
 ### 6.2 Categories and values
 
 **(agreed, Q2 for the values; costs lead's call)**
@@ -887,6 +901,15 @@ M1-17g, and 17c pins them inert **(M1-17c lead's calls 7, 13 and 14)**.
 - **Rules 6 and 7** (the roll-mode cap and the crit cap) are not built:
   their first gear sources are Forewarned and Hailguard (M1-17f) and
   Adamant (M1-17g).
+
+**As built in M1-17f-1:** Sure-Footed is live and off the roll-mode cap
+(rule 6's off-cap half): it is read by id through `Armour.VerbOn`
+(`ArmourVerbIds.SureFooted`), so it is off when the wearer is untrained,
+Strained or a minion. Its Shove disadvantage joins Stiff in
+`Resolution.SkillSetup`'s `extraDisadvantage`, so an advantage cancels it;
+its Prone-save advantage is read at `WeaponAttack.ToppleSave` (13.1).
+Supple, Forewarned, Hailguard and the cap itself are M1-17f-2's
+**(M1-17f-1 lead's calls 18 and 20)**.
 
 ### 8.2 The roster
 
@@ -1379,6 +1402,17 @@ call)**
 | Plate (shown as "Plate armour") | H | M2 | 16/17/18 | None | +2 | St, Cl, W | **Proof:** the first critical hit against you each fight is a normal hit instead. | metal |
 | Natural (monsters only) | counts as M | M1 | Medium band + offset | +2 | — | — | None (traits carry the identity) | metal only with `metal: true` (12.1) |
 
+**As built in M1-17f-1 (Sure-Footed, the Hide row):** "Shove attempts"
+are `act.shove` and `act.shove_prone` (`Armour.ShoveId` and
+`ShoveProneId`); a Grapple, a weapon Push (warhammer, sling, Gatebreaker,
+the bash) and Keep Back are not Shoves (`Armour.ShoveDisadvantage`). The
+advantage on saves against falling Prone is wired at
+`WeaponAttack.ToppleSave` only (Topple and Floorer; the preview reads the
+same setup) through `Armour.SaveAdvantageAgainst`. The ability-save sites
+(`Resolution.Prepare`'s save and `ChargeSave`) are dormant for Prone,
+because no M1 record applies Prone on a save; they are carried to the
+first record that does **(M1-17f-1 lead's calls 18 and 20)**.
+
 ### 13.2 Identity
 
 Best at / worst at / monster use:
@@ -1549,6 +1583,17 @@ or F2+ pike variant, never at room level 1 (cross-document comparison
 | Warding Lining | prevent (`fight` pool, minor) | any | At combat start, gain Warded (1 charge) | M2 |
 | Blued | prevent | metal | Pitted Armour cannot land on this armour | Later |
 
+**As built in M1-17f-1 (Shadowed):** `prop.shadowed` grants
+`ability.item.shadowed`, a copy of `act.hide` at bonus-action cost, paid
+from the jerkin's `fight` pool, which refills only at a fight's start.
+Hide's refusals (seen by an enemy, already Hidden) apply unchanged, a
+Shadowed and a Hide may both be used in one turn, and an untrained or
+Strained wearer may use it, because a property survives its verb's
+switch-off. A gear grant is derived, never stored: `ItemPools.GearGrants`
+lists the active set's shield's `shieldMinor` grants and the worn
+armour's `armourMinor` and `armourMajor` grants, and the granting item
+pays **(M1-17f-1 lead's calls 3-6 and 14)**.
+
 ### 14.3 `props.armour_major` (value 2)
 
 | Property | Tags | Effect | Wave |
@@ -1577,6 +1622,16 @@ for a drop-prevention effect (`RetiredDropPrevention`).
 | Proof | **Twice-Proof:** the first two critical hits each fight (inside the crit cap) |
 | Enclosed | **Sealed:** Poisoned never lingers on you (blocks the lingering form; trinkets design F2) (Later) |
 
+**As built in M1-17f-1 (Low Stance):** Low Stance does not refuse the
+Shove. The contest rolls and the action is spent; on a win against a
+wearer whose Low Stance is on, the push plan is empty
+(`Resolution.ForcedPartsOf`). Only `act.shove` pushes, so the
+Shove-to-Prone is untouched. The signature is read only through
+`Armour.SignatureOn` (worn record holds it, its table is `averb`, its
+verb is on), pinned by
+`ArchitectureTests.Only_SignatureOn_reads_an_averb_signature`
+**(M1-17f-1 lead's calls 16 and 19)**.
+
 ### 14.5 `props.shield_minor` (value 1)
 
 | Property | Tags | Eligible | Effect | Wave |
@@ -1594,6 +1649,18 @@ A shield's bash carries the verb Push, so a shield may also roll
 eligibility in `props.weapon_minor` (weapons 18.2) is widened to shields,
 since it acts on the set (AR-50). They stay in their own tables (5.5).
 **(lead's call)**
+
+**As built in M1-17f-1 (Raise):** `prop.raise` grants
+`ability.item.raise`, a self bonus action with hook `raise` that spends
+one charge of the shield's pool (1 / 1 / 2 per rest) and sets the
+holder's `TurnBudget.Raised`; the +2 sits in the shield part (6.1), so
+Pry ignores it. It needs the shield in the active set (otherwise the
+ability is not offered: `UnknownAbility`) and shield training (otherwise
+`Untrained`). There is no "already raised" refusal: a second Raise in a
+turn is refused for want of the bonus action, and a spent pool is
+`NoUsesLeft`. `chargedAc` is the record's effect kind, legal only on a
+`shieldMinor` record (AR 17.1 rule 10) **(M1-17f-1 lead's calls 7, 8, 9
+and 10)**.
 
 ### 14.6 M1 notables
 
@@ -1890,6 +1957,13 @@ CC-52).
 | `charmCaughtHelpedThisFight[unit]`, `charmCaughtWardedThisFight[unit]` | bool per receiving unit | Fight-resources reset event (BR 4.2.5) | One caught Helped and one caught Warded per receiving unit per fight, `CharmCaughtThisFight` (change CA-11; charm abilities design 4.6 item 3; M2 simulator-only, M3 live) |
 | `charmKept` | per (unit, property) | Fight-resources reset event (BR 4.2.5) | A charm's Keep fill; expires on the same event (change CA-11; charm abilities design 4.6 item 7; M2 simulator-only, M3 live) |
 | Charm armed / deferred / missed state; policy choice | per (unit, property) | Armed, defer and missed state: fight-resources reset event (BR 4.2.5); the policy choice persists | Catch deferral, missed catches and the per-(unit, property) policy (change CA-11; charm abilities design 4.5; M2 simulator-only, M3 live) |
+
+**As built in M1-17f-1:** `raiseActiveUntilOwnTurnStart` is
+`TurnBudget.Raised`, the budget's last field (save version 21). Every
+own-turn start, the fight's start and end and the tick write a fresh
+budget, so the reset is the existing one, with no new clock. An opener
+charge never sets it, and a raised unit outside combat is refused at
+load **(M1-17f-1 lead's calls 1 and 2)**.
 
 - **Charm per-fight state (change CA-11; M2 simulator-only, M3 live):**
   every charm per-fight state (`fightUses` of charm properties, the
