@@ -46,7 +46,7 @@
     {"id": "prop.reaping", "table": "verb", "verb": "verb.cleave", "value": 1, "wave": "M1", "test": ["charge"], "effectKinds": ["extraAttack"]},
     {"id": "prop.ricochet", "table": "weaponMinor", "value": 1, "wave": "M1", "test": ["charge", "targeting"], "effectKinds": ["secondTarget"], "eligible": {"familyTags": ["launcher", "thrown"]}},
     {"id": "prop.settled_aim", "table": "verb", "verb": "verb.aim", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": [], "aimMaxMoved": 1},
-    {"id": "prop.shadowed", "table": "armourMinor", "value": 1, "wave": "M1", "test": ["economy"], "effectKinds": [], "eligible": {"armourCategories": ["light"]}, "pool": {"refill": "fight", "uses": 1}, "hook": "hook.prop.shadowed"},
+    {"id": "prop.shadowed", "table": "armourMinor", "value": 1, "wave": "M1", "test": ["economy"], "effectKinds": [], "eligible": {"armourCategories": ["light"]}, "pool": {"refill": "fight", "uses": 1}, "grants": {"ability": "ability.item.shadowed"}, "hook": "hook.prop.shadowed"},
     {"id": "prop.short_grip", "table": "verb", "verb": "verb.receive", "value": 1, "wave": "M1", "test": ["targeting"], "effectKinds": []},
     {"id": "prop.spiked_boss", "table": "shieldMinor", "value": 1, "wave": "M1", "test": ["type"], "effectKinds": ["typeChange"], "eligible": {"shieldKinds": ["shield"]}, "typeChange": {"mode": "whole", "damageTypes": ["piercing"]}, "hook": "hook.prop.spiked_boss"},
     {"id": "prop.thunderous", "table": "weaponMajor", "value": 2, "wave": "M1", "test": ["charge"], "effectKinds": ["forcedMove", "condition"], "eligible": {"familyTags": ["impact"]}, "pool": {"refill": "rest"}, "bands": {"b1": {"uses": 1}, "b2": {"uses": 1}, "b3": {"uses": 2}}, "grants": {"ability": "ability.item.thunderous"}},

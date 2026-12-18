@@ -1,6 +1,7 @@
 {"abilities": [
   {"id": "ability.item.keep_back", "kind": "limited", "cost": "onHit", "forcedMovement": [{"kind": "push", "squares": 1, "verbSourced": true}]},
   {"id": "ability.item.raise", "kind": "limited", "cost": "bonus", "target": {"shape": "self"}, "hook": "raise", "combatOnly": true},
+  {"id": "ability.item.shadowed", "kind": "limited", "cost": "bonus", "target": {"shape": "self"}, "resolve": {"skill": "stealth", "against": "passivePerception", "scope": "hide"}, "effects": ["cond.hidden"], "combatOnly": true},
   {"id": "ability.item.thunderous", "kind": "limited", "cost": "onHit", "resolve": {"save": "fortitude", "onSuccess": "none"}, "effects": ["cond.dazed"], "forcedMovement": [{"kind": "push", "squares": 2, "verbSourced": false}]},
   {"id": "act.attack", "kind": "atWill", "cost": "attack", "target": {"shape": "single"}, "weaponAttack": true, "combatOnly": true},
   {"id": "act.dash", "kind": "atWill", "cost": "action", "target": {"shape": "self"}, "hook": "dash", "combatOnly": true},

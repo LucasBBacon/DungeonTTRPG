@@ -111,7 +111,8 @@ public class ArmourPropertyRecordTests
         // Re-pinned in M1-17f-1 Task 3: Raise is live; its record grants ability.item.raise and declares chargedAc.
         Assert.Equal(new PropertyGrant("ability.item.raise", false), Property("prop.raise").Grants);
         Assert.Equal([EffectKind.ChargedAc], Property("prop.raise").EffectKinds.ToArray());
-        Assert.Null(Property("prop.shadowed").Grants);
+        // Re-pinned in M1-17f-1 Task 4: Shadowed is live; its record grants ability.item.shadowed.
+        Assert.Equal(new PropertyGrant("ability.item.shadowed", false), Property("prop.shadowed").Grants);
         Assert.Null(Property("prop.hailguard").Reaction);
         Assert.Null(Property("prop.double_ring").Pool);
 
