@@ -428,9 +428,10 @@ public static partial class AbilityUse
                 verbs.Add(new VerbPreview(plan.Aim ? VerbIds.Aim : VerbIds.Lunge, null, Rational.Of(1, 1), [], Rational.Of(0, 1)));
             }
 
-            // M1-17b Task 7: Pry's line, after Aim's or Lunge's and before Parry's, only when the plan dropped a shield part;
-            // its setup is the unpried one (the visible AC).
-            if (plan.Pried > 0)
+            // M1-17b Task 7: Pry's line, after Aim's or Lunge's and before Parry's, only when the plan dropped a shield part
+            // or (M1-17e owner answer OQ1 (a)) denied an adjacent ally's Interpose; its setup is the unpried one (the
+            // visible AC).
+            if (plan.Pried > 0 || plan.PriedInterpose)
             {
                 verbs.Add(new VerbPreview(
                     VerbIds.Pry, null, Rational.Of(1, 1), [], Rational.Of(0, 1),

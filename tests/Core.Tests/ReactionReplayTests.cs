@@ -509,6 +509,81 @@ public class ReactionReplayTests
         AssertReplays(played, script, seed, PryR);
     }
 
+    // --- M1-17e Task 4: a declined Parry resumes the window into tier 2 (lead's call 18; Review Focus 2). The ally (3) at
+    // (0,1), beside the hero, holds Interpose on always. ---
+
+    private static Unit Interposer() =>
+        Set(Hero(3, 0, 1) with { Abilities = [.. Hero(3, 0, 1).Abilities.Append(InterposeTests.Interpose).Order(StringComparer.Ordinal)] },
+            (InterposeTests.Interpose, ReactionMode.Always));
+
+    // ParryScene with the hero's Parry on ask me, plus the ally.
+    private static GameState ParryAllyScene(ulong seed)
+    {
+        var s = GameState.Create(
+            Open, [Set(Hero(1, 0, 0), (Parry, ReactionMode.AskMe)), ToughFoe(2, 1, 0) with { Abilities = [Attack] }, Interposer()], seed);
+        return InFight(Arm(R, s, H, Longsword), F, H, F2);
+    }
+
+    // PryParryScene plus the ally.
+    private static GameState PryParryAllyScene(ulong seed)
+    {
+        var s = GameState.Create(
+            Open,
+            [Set(Hero(1, 0, 0), (Parry, ReactionMode.AskMe)), ToughFoe(2, 1, 0) with { Abilities = [MonsterStrike.Id] }, Interposer()],
+            seed);
+        return InFight(Arm(PryR, s, H, Longsword, ItemFixtures.Shield), F, H, F2);
+    }
+
+    [Fact]
+    public void A_declined_Parry_then_Interpose_replays_identically()
+    {
+        // The foe's strike suspends on the hero's ask-me Parry; the hero declines; the resumed window walks tier 2 and the
+        // ally Interposes. The split at 1 saves the frame; resumed from it, the events are the uninterrupted run's.
+        Entry[] script =
+        [
+            Cmd(Strike(F, H)),
+            Answer(take: false),
+            Cmd(new EndTurnCommand(F)),
+        ];
+
+        var (seed, played) = Seeded(ParryAllyScene, script, p => Of<DecisionRequested>(p, 0).Any());
+
+        Assert.Equal(new ReactionTaken(F2, InterposeTests.Interpose), Assert.Single(Of<ReactionTaken>(played, 1)));
+        Assert.True(Apply(played, script, played.Initial, 0, 2).Final.FindUnit(F2)!.Budget.ReactionUsed);
+
+        var whole = Canonical(played.Events.SelectMany(e => e));
+        var (head, mid) = Apply(played, script, played.Initial, 0, 1);
+        var (tail, _) = Apply(played, script, Snapshot.Load(Snapshot.Save(mid)), 1, script.Length);
+        Assert.Single(tail.OfType<ReactionTaken>(), x => x.Reactor == F2);
+        Assert.Equal(whole, Canonical(head.Concat(tail)));
+
+        AssertReplays(played, script, seed);
+    }
+
+    [Fact]
+    public void A_declined_Parry_on_a_Pry_strike_skips_Interpose()
+    {
+        // Lead's call 18 (critic S5): the decline branch replans before the window, so the resumed window reads the flail's
+        // Pry and skips tier 2. Red without the pre-window replan: with the Ac default, the ally fires. pin: passes once it
+        // compiles; control: A_declined_Parry_then_Interpose_replays_identically.
+        Entry[] script =
+        [
+            Cmd(new UseAbilityCommand(F, MonsterStrike.Id, new UnitsTarget([H]), null)),
+            Answer(take: false),
+            Cmd(new EndTurnCommand(F)),
+        ];
+
+        var (seed, played) = Seeded(PryParryAllyScene, script, p => Of<DecisionRequested>(p, 0).Any(), PryR);
+
+        var suspended = Snapshot.Load(Snapshot.Save(Apply(played, script, played.Initial, 0, 1, PryR).Final)).Resolution!;
+        Assert.Equal(Parry, suspended.Candidate);
+        Assert.Empty(Of<ReactionTaken>(played, 1));
+        Assert.Equal(suspended.Setup.Target, RollOf(played, 1).Target);
+        Assert.False(Apply(played, script, played.Initial, 0, 2, PryR).Final.FindUnit(F2)!.Budget.ReactionUsed);
+
+        AssertReplays(played, script, seed, PryR);
+    }
+
     [Fact]
     public void A_parry_policy_command_replays_identically()
     {

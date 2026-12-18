@@ -225,7 +225,10 @@ internal static class Resolution
         // M1-16e-2 lead's call 6 and M1-17e lead's call 5 (Review Focus 1): what fired in the window and who fired it,
         // passed to Struck and CleaveStruck. A taken "ask me" candidate is the frame's, its reactor the asked one; the
         // window branch reads what fired. The resumed window never walks Parry again (Melee false), and a reaction attack
-        // never suspends (ReactionAttack false).
+        // never suspends (ReactionAttack false). M1-17e lead's call 18 (critic S5; Review Focus 2): on a decline, a weapon
+        // attack is planned again before the window (against the primary; Replan plans a Cleave against the frame's
+        // second target), so the resumed window reads its Pry and skips tier 2 as the first walk did; a non-weapon frame
+        // has no AC input. The take branch does not replan before the take.
         WindowFired fired;
         if (take)
         {
@@ -235,8 +238,13 @@ internal static class Resolution
         }
         else
         {
+            var ac = ability.WeaponAttack
+                ? Replan(
+                    rules, s, use, frame.Locked[frame.Index], frame,
+                    frame.Secondary is not null ? AttackRole.Cleave : DeclaredRole(use)).Ac
+                : default;
             (fired, var ask, var next, var after) = Reactions.Window(
-                rules, s, reactor, frame.Window!.Value, setup, frame.Roll, new WindowAttack(frame.User, false, false, default),
+                rules, s, reactor, frame.Window!.Value, setup, frame.Roll, new WindowAttack(frame.User, false, false, ac),
                 frame.Candidate);
             if (ask is not null)
             {
@@ -1410,12 +1418,13 @@ internal static class Resolution
     }
 
     // M1-16c-2 Task 9 (lead's call 4): the VerbFired of a plan that aims or lunges, Applied ("qualified"), on the target;
-    // M1-17b Task 7 (lead's call 13): else Pry's, when the plan dropped a shield part (AttackPlan.Pried > 0); null for any
-    // other plan. Derived from the plan after the last Replan, so a suspension needs no field.
+    // M1-17b Task 7 (lead's call 13): else Pry's, when the plan dropped a shield part (AttackPlan.Pried > 0) or, M1-17e
+    // owner answer OQ1 (a), denied an adjacent ally's Interpose (AttackPlan.PriedInterpose); null for any other plan.
+    // Derived from the plan after the last Replan, so a suspension needs no field.
     private static VerbFired? Qualified(UnitId user, UnitId target, AttackPlan plan) =>
         plan.Aim ? new VerbFired(VerbIds.Aim, user, [target], VerbResult.Applied)
         : plan.Lunge ? new VerbFired(VerbIds.Lunge, user, [target], VerbResult.Applied)
-        : plan.Pried > 0 ? new VerbFired(VerbIds.Pry, user, [target], VerbResult.Applied)
+        : plan.Pried > 0 || plan.PriedInterpose ? new VerbFired(VerbIds.Pry, user, [target], VerbResult.Applied)
         : null;
 
     // M1-16c-2 lead's call 8 (W 7.6 :975-992; owner answers 2 and 5): the attack facts of one weapon attack, written once,

@@ -67,6 +67,10 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// <see cref="Armour.AC"/> with it.</item>
 /// <item><see cref="Pried"/>: the shield part Pry removed from <see cref="Setup"/>'s target, <see cref="Armour.ShieldPart"/>
 /// on the paid state; 0 when not Pry.</item>
+/// <item><see cref="PriedInterpose"/> (M1-17e lead's call 17; owner answer OQ1 (a)): whether Pry denies an adjacent ally's
+/// Interpose: the attack is Pry's, its role is not a reaction, and <see cref="Reactions.AllyCandidates"/> on the target
+/// against the user is non-empty on the paid state (policy-free: an Interposer on <c>never</c> still stands against it).
+/// Pry never spends an Interposer, so a Replan reproduces it.</item>
 /// </list>
 /// </summary>
 internal sealed record AttackPlan(
@@ -83,7 +87,8 @@ internal sealed record AttackPlan(
     AttackRole Role = AttackRole.Primary,
     bool Forestroke = false,
     AcAttack Ac = default,
-    int Pried = 0);
+    int Pried = 0,
+    bool PriedInterpose = false);
 
 /// <summary>
 /// A part 0 die a weapon attack can build (M1-16b-2 final review RC-1; <see cref="WeaponAttack.DerivedBoundProblem"/>):
@@ -1148,7 +1153,8 @@ internal static class WeaponAttack
         return new AttackPlan(
             source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice,
             verb, Aim: frame.Aim, Lunge: frame.Lunge, Role: r, Forestroke: frame.Forestroke, Ac: ac,
-            Pried: ac.Pry ? Armour.ShieldPart(rules, paid, target) : 0);
+            Pried: ac.Pry ? Armour.ShieldPart(rules, paid, target) : 0,
+            PriedInterpose: ac.Pry && !IsReaction(r) && !Reactions.AllyCandidates(rules, paid, target, user).IsEmpty);
     }
 
     /// <summary>

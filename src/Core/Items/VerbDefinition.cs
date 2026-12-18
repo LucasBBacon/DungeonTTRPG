@@ -216,7 +216,8 @@ public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : IC
 /// <see cref="VerbTrigger.OffHandAttack"/>. <see cref="PreviewHint"/> is read through <c>VerbPreview</c> for the built
 /// verbs. Since M1-16d-1 (Task 7) <see cref="Policy"/> is read by <c>Reactions.Mode</c>, <c>Reactions.CheckSetting</c>
 /// and <c>Reactions.Filtered</c> (Receive comes in 16d-2). Since Task 8 the attack-roll window walks Parry
-/// (<c>Reactions.ParryOffered</c>, <c>Reactions.GuardFires</c>) from the wielder's held weapon. <see cref="Modes"/> has
+/// (<c>Reactions.ParryOffered</c>, <c>Reactions.GuardFires</c>) from the wielder's held weapon first, then the target's
+/// wards and, since M1-17e, its adjacent allies' Interpose (AR 10.4's tiers, <c>Reactions.Window</c>). <see cref="Modes"/> has
 /// two readings: for a verb the wielder's attack carries, the wielder's own delivery (<c>WeaponAttack.VerbOf</c>); for
 /// Parry, a guard, the delivery of the incoming roll it answers (lead's call 13), its <c>melee</c> read as every close
 /// attack, a shield bash included (<c>WeaponAttack.IsMeleeRoll</c>; owner answer 14). <see cref="Hook"/> is the

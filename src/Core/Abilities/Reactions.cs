@@ -39,12 +39,23 @@ internal readonly record struct WindowFired(string? Id, UnitId? By)
 }
 
 /// <summary>
+/// One candidate of a reaction window (M1-17e Task 4; lead's call 15): the reaction <paramref name="Id"/>
+/// (<c>"verb.parry"</c> or an ability id), its reactor <paramref name="By"/>, the <paramref name="Trigger"/> it is taken
+/// at, the <paramref name="Mode"/> it is decided by (an "ask me" read as <c>ifItChangesOutcome</c>; <c>never</c> kept,
+/// as a candidate that stands but does not fire) and its <paramref name="Bonus"/> to the target's AC. Parry is
+/// <c>("verb.parry", target, AttackRoll, mode, WeaponAttack.ParryBonus)</c>; an Interpose is
+/// <c>(abilityId, ally, AllyAttackRoll, mode, spec.Bonus)</c> (<see cref="Reactions.AllyCandidates"/>).
+/// </summary>
+internal readonly record struct WindowCandidate(string Id, UnitId By, ReactionTrigger Trigger, ReactionMode Mode, int Bonus);
+
+/// <summary>
 /// Reactions in M1-11 (plan call 11; AB 7.3, 14.3): bonus wards on an attack roll against the holder or on the holder's
 /// own save. Since M1-17e a window walks AR 10.4's tiers (<see cref="Window"/>): tier 1, the target's Parry (an attack
 /// roll's, read from the held weapon: a verb, not an ability record, M1-16d-1) and then its pool-free reactions with the
-/// window's trigger in ability-id order; then tier 3a, its pool-paid ones in ability-id order. An illegal candidate is
-/// skipped, a legal one is judged by its policy, and the first that fires closes the window. A ward resolves no pipeline,
-/// so reactions cannot nest.
+/// window's trigger in ability-id order; then, on an attack roll, tier 2, its adjacent allies' Interpose
+/// (<see cref="AllyCandidates"/>; M1-17e Task 4), which Pry skips; then tier 3a, its pool-paid ones in ability-id order.
+/// An own save walks tier 1 then tier 3a. An illegal candidate is skipped, a legal one is judged by its policy, and the
+/// first that fires closes the window. A ward resolves no pipeline, so reactions cannot nest.
 /// </summary>
 public static class Reactions
 {
@@ -141,6 +152,80 @@ public static class Reactions
     }
 
     /// <summary>
+    /// Whether <paramref name="ally"/> may Interpose for <paramref name="target"/> against an attack roll by
+    /// <paramref name="attacker"/> now (M1-17e Task 4; AR 10.3, AR 10.4 tier 2; lead's call 3): the attacker is in the
+    /// state and of another faction from the target; the ally is in the state, is not the target, is of the target's
+    /// faction and stands at distance 1 from it on this state; and it holds at least one pool-free
+    /// <see cref="ReactionTrigger.AllyAttackRoll"/> reaction that is <see cref="Legal"/> now (its reaction unused, no
+    /// <c>noReaction</c>). No sight, shield or Hidden gate. Policy-free (an Interposer on <c>never</c> is offered) and
+    /// draws nothing. Throws <see cref="ArgumentException"/> for a target not in the state.
+    /// </summary>
+    internal static bool InterposeOffered(RulesContext rules, GameState s, UnitId ally, UnitId target, UnitId attacker)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var defended = s.FindUnit(target) ?? throw new ArgumentException($"Unit {target.Value} is not in the state.", nameof(target));
+        if (s.FindUnit(attacker) is not { } other || other.Faction == defended.Faction
+            || s.FindUnit(ally) is not { } holder || holder.Id == defended.Id || holder.Faction != defended.Faction
+            || GridPos.Distance(holder.Pos, defended.Pos) != 1)
+        {
+            return false;
+        }
+
+        foreach (var id in holder.Abilities)
+        {
+            if (Interposing(rules, s, holder, id) is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Tier 2 of the window on <paramref name="target"/> against an attack roll by <paramref name="attacker"/>, in walk
+    /// order (M1-17e Task 4; lead's calls 2, 3 and 15): the units <see cref="InterposeOffered"/> holds for, by ascending id
+    /// (<see cref="GameState.Units"/> is kept sorted by id), then each one's legal pool-free
+    /// <see cref="ReactionTrigger.AllyAttackRoll"/> reactions in ability-id order. Each candidate's mode is the unit's
+    /// setting or the record default, an "ask me" read as <c>ifItChangesOutcome</c> (owner answer OQ2: no prompt until
+    /// M2); <c>never</c> is kept. Empty when the attacker is absent or of the target's faction. The one tier-2 list: the
+    /// window and <see cref="WeaponAttack.Plan"/>'s <see cref="AttackPlan.PriedInterpose"/> both read it. Draws nothing.
+    /// </summary>
+    internal static ImmutableArray<WindowCandidate> AllyCandidates(RulesContext rules, GameState s, UnitId target, UnitId attacker)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var candidates = ImmutableArray.CreateBuilder<WindowCandidate>();
+        foreach (var unit in s.Units)
+        {
+            if (!InterposeOffered(rules, s, unit.Id, target, attacker))
+            {
+                continue;
+            }
+
+            foreach (var id in unit.Abilities)
+            {
+                if (Interposing(rules, s, unit, id) is { Reaction: { } spec })
+                {
+                    var mode = ModeOf(unit, id, spec.Policy ?? ReactionMode.Never);
+                    candidates.Add(new WindowCandidate(
+                        id, unit.Id, ReactionTrigger.AllyAttackRoll,
+                        mode == ReactionMode.AskMe ? ReactionMode.IfItChangesOutcome : mode, spec.Bonus));
+                }
+            }
+        }
+
+        return candidates.ToImmutable();
+    }
+
+    // `holder`'s ability `id` when it is a pool-free AllyAttackRoll reaction that is legal now (M1-17e Task 4), else null.
+    private static AbilityDefinition? Interposing(RulesContext rules, GameState s, Unit holder, string id) =>
+        rules.FindAbility(id) is { Reaction.Trigger: ReactionTrigger.AllyAttackRoll, Pool: null } ability && Legal(rules, s, holder, ability)
+            ? ability
+            : null;
+
+    /// <summary>
     /// Whether a guard verb on <paramref name="mode"/> fires on <paramref name="roll"/> against <paramref name="setup"/>
     /// with <paramref name="bonus"/> to the target (M1-16d-1 lead's call 14): <see cref="ReactionMode.Always"/> fires;
     /// <see cref="ReactionMode.IfItChangesOutcome"/> fires when the roll hits <paramref name="setup"/> and misses it with
@@ -176,13 +261,19 @@ public static class Reactions
     /// trigger and no pool, in ability-id order.
     /// </para>
     /// <para>
-    /// Tier 2 (adjacent allies' Interpose) is M1-17e Task 4's. Then tier 3a: the target's reactions with that trigger
-    /// that spend a pool, in ability-id order. An own save walks tier 1's wards then tier 3a.
+    /// Tier 2 (M1-17e Task 4; AR 10.3, 10.4): on an attack roll by a known attacker whose attack is not Pry's
+    /// (<see cref="WindowAttack.Ac"/>; AR:1120, "Pry ignores Interpose", lead's call 4), the first candidate of
+    /// <see cref="AllyCandidates"/> that fires by its mode (<see cref="GuardFires"/> with its bonus) is taken
+    /// (<see cref="Take"/> at <see cref="ReactionTrigger.AllyAttackRoll"/>, its reactor the ally) and closes the window. An
+    /// ally never asks. Then tier 3a: the target's reactions with that trigger that spend a pool, in ability-id order. An
+    /// own save walks tier 1's wards then tier 3a.
     /// </para>
     /// <para>
     /// <paramref name="after"/> is the candidate an "ask me" answer declined, and the resume cursor is derived from its
-    /// pool (no frame field): after <c>"verb.parry"</c> tier 1's wards are walked from their start; after a pool-free id
-    /// tier 1 goes on after it, then tier 3a from its start; after a pool-paid id only tier 3a goes on, after it.
+    /// pool (no frame field): after <c>"verb.parry"</c> tier 1's wards are walked from their start, then tier 2; after a
+    /// pool-free id tier 1 goes on after it, then tier 2, then tier 3a from its start; after a pool-paid id only tier 3a
+    /// goes on, after it. A resumed weapon attack's <paramref name="attack"/> carries its replanned AC input, so Pry's
+    /// skip survives a resume (lead's call 18).
     /// </para>
     /// <para>
     /// Each ward is checked for legality first (<see cref="Legal"/>): the reaction unused this turn, no held effect
@@ -240,7 +331,19 @@ public static class Reactions
             return tier1;
         }
 
-        // Tier 2, the adjacent allies' Interpose on an attack roll, is M1-17e Task 4's.
+        // Tier 2 (M1-17e Task 4): the adjacent allies' Interpose on an attack roll, which Pry skips (lead's call 4).
+        if (!resumeIn3a && trigger == ReactionTrigger.AttackRoll && !attack.Ac.Pry && attack.Attacker is { } attacker)
+        {
+            foreach (var c in AllyCandidates(rules, s, target, attacker))
+            {
+                if (GuardFires(c.Mode, setup, roll, c.Bonus))
+                {
+                    var (interposed, next) = Take(rules, s, c.By, c.Id, ReactionTrigger.AllyAttackRoll, setup);
+                    return (new WindowFired(c.Id, c.By), null, interposed, next);
+                }
+            }
+        }
+
         return WardTier(rules, s, holder, trigger, setup, roll, poolPaid: true, resumeIn3a ? asked : null)
             ?? (default, null, setup, s);
     }

@@ -325,6 +325,28 @@ public class BindingParryTests
         AssertNotPushed(s, r, F);
     }
 
+    [Fact]
+    public void An_Interpose_turned_miss_does_not_push()
+    {
+        // M1-17e Task 4 (lead's call 5): Binding Parry reads fired.Parried, so a miss an ally's Interpose caused pushes
+        // nothing. H's Parry is never; the ally A (3) at (0,1), beside H, Interposes on ifItChangesOutcome. pin: passes
+        // once it compiles; control: An_ask_me_parry_taken_pushes.
+        var ally = Hero(3, 0, 1);
+        ally = ally with
+        {
+            Abilities = [.. ally.Abilities.Append(InterposeTests.Interpose).Order(StringComparer.Ordinal)],
+            Reactions = [new ReactionSetting(InterposeTests.Interpose, ReactionMode.IfItChangesOutcome)],
+        };
+        ulong seed = SeedWhere(
+            x => Scene(x, ReactionMode.Never, others: [ally]), x => Strike(x), Changeable(PlanOf(Scene(1)).Setup.Target));
+        var s = Scene(seed, ReactionMode.Never, others: [ally]);
+        var r = Strike(s);
+
+        Assert.Equal(new ReactionTaken(A, InterposeTests.Interpose), Assert.Single(r.Events.OfType<ReactionTaken>()));
+        Assert.False(OnH(r).Hit);
+        AssertNotPushed(s, r, F);
+    }
+
     // --- Reaction attacks (owner answer 11) ---
 
     [Fact]

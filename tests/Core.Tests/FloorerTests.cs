@@ -72,7 +72,7 @@ public class FloorerTests
     // calm.
     private static GameState Scene(
         RulesContext rules, ulong seed, string weapon = Bonebreaker, string? fortitude = FrailId, bool ally = false,
-        ReactionMode? parry = null, bool calm = false, ReactionMode? ward = null)
+        ReactionMode? parry = null, bool calm = false, ReactionMode? ward = null, ReactionMode? interposer = null)
     {
         var f = ToughFoe(2, 1, 1);
         var settings = f.Reactions;
@@ -81,6 +81,13 @@ public class FloorerTests
         f = f with { Reactions = settings };
         f = ward is null ? f : f with { Abilities = [.. f.Abilities, AbilityFixtures.ShieldWard] };
         Unit[] units = ally ? [Hero(1, 0, 1, str: 2), f, Hero(3, 1, 0, str: 2)] : [Hero(1, 0, 1, str: 2), f];
+        if (interposer is { } stand)
+        {
+            // M1-17e Task 4: an enemy Interposer (4) at (2,0), beside F and at distance 2 from the hero.
+            var i = ToughFoe(4, 2, 0) with { Abilities = [InterposeTests.Interpose] };
+            units = [.. units, i with { Reactions = Reactions.With(i.Reactions, InterposeTests.Interpose, stand) }];
+        }
+
         var s = GameState.Create(Open, units, seed);
         s = Arm(rules, s, H, weapon);
         s = ally ? Arm(rules, s, A2, Mace) : s;
@@ -88,6 +95,7 @@ public class FloorerTests
         s = WithAc(rules, s, F, Ac);
         s = fortitude is null ? s : Give(s, F, fortitude);
         UnitId[] order = ally ? [H, A2, F] : [H, F];
+        order = interposer is null ? order : [.. order, new UnitId(4)];
         return calm ? s : InFight(s, order);
     }
 
@@ -482,6 +490,21 @@ public class FloorerTests
             x => x.Ok && Rolled(x) is { Roll.Kept: > 1 } a && a.Total == Ac - 1);
         Assert.Empty(r.Events.OfType<ReactionTaken>());
         AssertFloored(s, r);
+    }
+
+    [Fact]
+    public void An_Interpose_turned_near_miss_does_not_floor()
+    {
+        // M1-17e Task 4 (owner answer 36): an adjacent ally's Interpose (+2, ifItChangesOutcome) turns a roll that hits
+        // AC 15 by 0 or 1 into a miss by 1 or 2, inside Bonebreaker's toppleMissBy 2. Control: A_miss_by_2_topples.
+        var (s, r) = Seeded(
+            x => Scene(R, x, interposer: ReactionMode.IfItChangesOutcome),
+            x => Use(R, x, H, F),
+            x => x.Ok && Rolled(x) is { Roll.Kept: > 1 and < 20 } a && a.Total - Ac is 0 or 1);
+        AssertUnstrained(R, s, H, Bonebreaker);
+        Assert.Equal(new ReactionTaken(new UnitId(4), InterposeTests.Interpose), Assert.Single(r.Events.OfType<ReactionTaken>()));
+        Assert.True(Missed(r));
+        AssertNoFloor(r, F);
     }
 
     [Fact]
