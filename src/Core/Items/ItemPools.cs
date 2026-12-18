@@ -128,6 +128,84 @@ internal static class ItemPools
     }
 
     /// <summary>
+    /// The gear grants of <paramref name="unit"/> (M1-17f-1 lead's call 3): first the active set's off-hand item whose
+    /// record has a <see cref="ItemDefinition.Shield"/> sub-record, with its <see cref="PropertyTable.ShieldMinor"/> grants;
+    /// then the armour-slot item, with its <see cref="PropertyTable.ArmourMinor"/> and <see cref="PropertyTable.ArmourMajor"/>
+    /// grants. Each source's grants are in ordinal property-id order, and a grant on any other table (a
+    /// <see cref="PropertyTable.WeaponMinor"/> one on a shield) is not listed. Listed whatever the pool holds: the pool
+    /// stage is <see cref="AbilityUse.Payable"/>'s. Empty for an unknown unit and for a
+    /// <see cref="RulesContext.MonsterArmours"/> seam unit, whose gear has no instance. Pure; draws nothing.
+    /// </summary>
+    internal static ImmutableArray<GearGrant> GearGrants(RulesContext rules, GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(unit) is not { } holder || rules.MonsterArmourOf(unit) is not null)
+        {
+            return [];
+        }
+
+        var grants = ImmutableArray.CreateBuilder<GearGrant>();
+        if (Inventory.At(s, new WeaponSetSlot(unit, holder.ActiveSet, Hand.Off)) is { } off
+            && PartyView.Record(rules, off) is { Shield: not null } shield)
+        {
+            AddGrants(grants, rules, off.Id, shield, static table => table == PropertyTable.ShieldMinor);
+        }
+
+        if (Inventory.At(s, new ArmourSlot(unit)) is { } worn)
+        {
+            AddGrants(
+                grants, rules, worn.Id, PartyView.Record(rules, worn),
+                static table => table is PropertyTable.ArmourMinor or PropertyTable.ArmourMajor);
+        }
+
+        return grants.ToImmutable();
+    }
+
+    // The grants of `record`'s properties on a table `on` accepts, as GearGrants of `instance`, in ordinal property-id order.
+    private static void AddGrants(
+        ImmutableArray<GearGrant>.Builder grants, RulesContext rules, int instance, ItemDefinition record, Func<PropertyTable, bool> on)
+    {
+        int start = grants.Count;
+        foreach (var property in Properties.Of(rules, record))
+        {
+            if (property.Grants is not { } grant || !on(property.Table))
+            {
+                continue;
+            }
+
+            int at = start;
+            while (at < grants.Count && string.CompareOrdinal(grants[at].Property, property.Id) < 0)
+            {
+                at++;
+            }
+
+            grants.Insert(at, new GearGrant(grant.Ability, instance, property.Id));
+        }
+    }
+
+    /// <summary>
+    /// The instance that pays <paramref name="unit"/>'s use of <paramref name="abilityId"/> as a gear grant (M1-17f-1 lead's
+    /// call 4): the <see cref="GearGrant.Instance"/> of the first of <see cref="GearGrants"/> whose ability it is, else
+    /// null. It ignores the pool, unlike <see cref="HeldPayer"/>, so a spent pool reaches <see cref="AbilityUse.Payable"/>'s
+    /// <see cref="CommandError.NoUsesLeft"/> and is never free. A caller consults it only when the unit does not hold the
+    /// ability (a held ability wins). Pure; draws nothing.
+    /// </summary>
+    internal static int? GearGrantor(RulesContext rules, GameState s, UnitId unit, string abilityId)
+    {
+        ArgumentNullException.ThrowIfNull(abilityId);
+        foreach (var grant in GearGrants(rules, s, unit))
+        {
+            if (string.Equals(grant.Ability, abilityId, StringComparison.Ordinal))
+            {
+                return grant.Instance;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// <paramref name="unit"/> spends one use of <paramref name="propertyId"/>'s pool on item <paramref name="item"/>: the
     /// <see cref="ItemChargeSpent"/> it emits, folded by <see cref="InventoryFold"/>. It checks no legality (the caller's
     /// <see cref="CheckSpend"/>); the fold throws when the unit does not hold the item.
@@ -261,3 +339,10 @@ internal static class ItemPools
         return items == s.Items ? s : s with { Items = items };
     }
 }
+
+/// <summary>
+/// One gear grant (M1-17f-1 lead's call 3): the self ability <paramref name="Ability"/> that the property
+/// <paramref name="Property"/> of the shield or armour instance <paramref name="Instance"/> grants, paid from that
+/// property's pool on that instance. Derived (<see cref="ItemPools.GearGrants"/>), never stored.
+/// </summary>
+internal readonly record struct GearGrant(string Ability, int Instance, string Property);

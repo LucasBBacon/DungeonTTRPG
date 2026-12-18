@@ -811,6 +811,45 @@ public class PropertyRecordTests
         Assert.True(PropertyFacts.From(GearLoaded()).AlwaysOn);
     }
 
+    // --- Gear grants (M1-17f-1 Task 2; lead's call 5, B1): a gear table's grant names a self ability that acts ---
+
+    // The gear fixture with a fight pool and a grant of `ability`.
+    private static (string From, string To) GrantOf(string ability) =>
+        ("\"effectKinds\": []", $"\"effectKinds\": [], \"pool\": {{\"refill\": \"fight\", \"uses\": 1}}, \"grants\": {{\"ability\": \"{ability}\"}}");
+
+    [Fact]
+    public void A_gear_grant_naming_an_onHit_ability_is_refused()
+    {
+        var (from, to) = GrantOf("ability.item.keep_back");
+
+        GearRefused(from, to, "grants.ability");
+        Assert.Contains("names no self ability", GearThrows(from, to).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_gear_grant_naming_a_self_ability_with_no_hook_effects_or_resolve_is_refused()
+    {
+        const string Idle = "ability.item.test_idle";
+        var files = ItemFixtures.EditedRepository(
+        [
+            .. PropertyFixtures.Property(Gear(GrantOf(Idle)), "Test Gear"),
+            ("abilities/abilities.json", text => PropertyFixtures.InsertOrdinal(
+                text,
+                "id",
+                Idle,
+                $"{{\"id\": \"{Idle}\", \"kind\": \"limited\", \"cost\": \"bonus\", \"target\": {{\"shape\": \"self\"}}, \"combatOnly\": true}}")),
+        ]);
+
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(files));
+        Assert.Equal(File, ex.File);
+        Assert.Equal($"$.properties[{PropertyFixtures.PropertyIndex(files, "prop.test_gear")}].grants.ability", ex.Field);
+        Assert.Contains("does nothing; a granted charge acts.", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_gear_grant_naming_a_hook_ability_loads() =>
+        Assert.Equal("act.dash", GearLoaded(GrantOf("act.dash")).Grants!.Ability);
+
     // --- The canonical bytes ---
 
     [Fact]

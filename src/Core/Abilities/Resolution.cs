@@ -103,8 +103,18 @@ internal static class Resolution
 
         // W 9.3, plan call 12: a Loading weapon's launcher shot records its instance on the budget.
         int? weapon = ability.WeaponAttack ? WeaponAttack.LoadingInstance(rules, s, user, ability, mode!.Value) : null;
+
+        // M1-17f-1 lead's calls 4 and 6: a gear grant the user does not hold is paid from its item's pool, read before Pay.
+        int? grantor = s.FindUnit(user)!.Abilities.Contains(ability.Id, StringComparer.Ordinal)
+            ? null
+            : ItemPools.GearGrantor(rules, s, user, ability.Id);
         var (charged, pools, paid) = Pay(rules, s, user, ability, weapon);
         events.Add(new AbilityCostPaid(user, ability.Id, charged, pools));
+        if (grantor is { } instance)
+        {
+            paid = SpendGearGrant(rules, paid, user, ability.Id, instance, events);
+        }
+
         s = opener ? Turns.MarkOpener(CloseAttack(paid, user), user, new OpenerCharge(charged, TurnPools(rules, pools))) : paid;
 
         var locked = AbilityUse.Affected(rules, s, user, ability, target).Units;
@@ -467,6 +477,26 @@ internal static class Resolution
         }
 
         return walk.ToImmutable();
+    }
+
+    // M1-17f-1 lead's call 6: a gear grant's item spend, after AbilityCostPaid. Payable has passed, so CheckSpend is None;
+    // anything else throws. Adds the ItemChargeSpent.
+    private static GameState SpendGearGrant(
+        RulesContext rules, GameState s, UnitId user, string abilityId, int instance, ImmutableArray<GameEvent>.Builder events)
+    {
+        var item = Inventory.Find(s, instance)
+            ?? throw new InvalidOperationException($"Unit {user.Value}'s gear grant \"{abilityId}\" names item {instance}, which is gone.");
+        var property = ItemPools.GrantingProperty(rules, item, abilityId)
+            ?? throw new InvalidOperationException($"Item {instance} grants no \"{abilityId}\".");
+        if (ItemPools.CheckSpend(rules, s, item, property) is var error && error != CommandError.None)
+        {
+            throw new InvalidOperationException(
+                $"Unit {user.Value}'s gear grant \"{abilityId}\" cannot spend item {instance}'s {property}: {error}.");
+        }
+
+        var (next, spent) = ItemPools.Spend(s, user, instance, property);
+        events.Add(spent);
+        return next;
     }
 
     // M1-16e-3 lead's calls 7 and 8: the instance that pays the walked charge `id`: none when `user` holds it (the unit pays,

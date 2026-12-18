@@ -241,9 +241,16 @@ public static partial class AbilityUse
             return CommandError.UnknownUnit;
         }
 
-        var ability = abilityId is null || !unit.Abilities.Contains(abilityId, StringComparer.Ordinal)
-            ? null
-            : rules.FindAbility(abilityId);
+        // M1-17f-1 lead's call 4: an ability the unit holds, or one its gear grants (ItemPools.GearGrants). A held ability
+        // wins: only an ability the unit does not hold has a grantor, which pays it from its pool.
+        if (abilityId is null)
+        {
+            return CommandError.UnknownAbility;
+        }
+
+        bool held = unit.Abilities.Contains(abilityId, StringComparer.Ordinal);
+        int? grantor = held ? null : ItemPools.GearGrantor(rules, s, user, abilityId);
+        var ability = held || grantor is not null ? rules.FindAbility(abilityId) : null;
         if (ability is null)
         {
             return CommandError.UnknownAbility;
@@ -274,7 +281,7 @@ public static partial class AbilityUse
             return CommandError.NotYourTurn;
         }
 
-        return Payable(rules, s, user, ability);
+        return Payable(rules, s, user, ability, grantor);
     }
 
     /// <summary>
@@ -289,7 +296,8 @@ public static partial class AbilityUse
     /// <see cref="CommandError.OffHandNotReady"/>, <see cref="CommandError.OffHandUsed"/>, then
     /// <see cref="CommandError.NoBonusActionLeft"/> unless Nick.
     /// With a <paramref name="grantor"/> (M1-16e-3 lead's calls 6 and 7: an <c>onHit</c> charge the attack's source instance
-    /// grants), the pool stage is the item's instead: <see cref="ItemPools.CheckSpend"/> on that instance and the property
+    /// grants; M1-17f-1 lead's call 4: the shield or armour instance whose gear grant it is, <see cref="ItemPools.GearGrantor"/>),
+    /// the pool stage is the item's instead: <see cref="ItemPools.CheckSpend"/> on that instance and the property
     /// that grants the ability (<see cref="ItemPools.GrantingProperty"/>), <see cref="CommandError.NoUsesLeft"/> when the
     /// instance is gone or grants nothing; a unit pool the ability also names is checked after it.
     /// </summary>
