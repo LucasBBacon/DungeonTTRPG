@@ -93,11 +93,11 @@ public class ParryTests
     // in a fight on the foe's turn.
     private static GameState Scene(
         RulesContext rules, ulong seed, Unit? hero = null, string? weapon = Longsword, string? off = null, Unit? foe = null,
-        string? foeWeapon = null)
+        string? foeWeapon = null, string? foeOff = null)
     {
         var s = GameState.Create(Open, [hero ?? Hero(1, 0, 0), foe ?? Attacker(2, 1, 0)], seed);
         s = Arm(rules, s, H, weapon, off);
-        s = foeWeapon is null ? s : Arm(rules, s, F, foeWeapon);
+        s = foeWeapon is null && foeOff is null ? s : Arm(rules, s, F, foeWeapon, foeOff);
         return InFight(s, F, H);
     }
 
@@ -310,7 +310,7 @@ public class ParryTests
         Assert.False(ReactionUsed(r, H));
     }
 
-    public static TheoryData<string> CloseRows => ["a pike at reach 2", "a haft strike", "an improvised blow", "an unarmed strike", "a natural claw"];
+    public static TheoryData<string> CloseRows => ["a pike at reach 2", "a haft strike", "an improvised blow", "an unarmed strike", "a natural claw", "a shield bash"];
 
     [Theory]
     [MemberData(nameof(CloseRows))]
@@ -326,9 +326,12 @@ public class ParryTests
             "an improvised blow" => (Attacker(2, 1, 0), Mace, Attack, AttackMode.Improvised, AttackKind.Improvised),
             "an unarmed strike" => (Attacker(2, 1, 0), (string?)null, Attack, AttackMode.Unarmed, AttackKind.Unarmed),
             "a natural claw" => (ToughFoe(2, 1, 0) with { Abilities = [NaturalBite.Id] }, null, NaturalBite.Id, AttackMode.Melee, AttackKind.Melee),
+            "a shield bash" => (Attacker(2, 1, 0), (string?)null, Attack, AttackMode.Bash, AttackKind.Bash),
             _ => throw new ArgumentException(row),
         };
-        GameState Make(ulong seed) => Scene(rules, seed, foe: foe, foeWeapon: weapon);
+        // M1-17d-2 Task 3 (lead's call 10): the bash's shield is in the foe's off hand; the unprofiled foe bashes (call 3).
+        string? foeOff = row == "a shield bash" ? ItemFixtures.Shield : null;
+        GameState Make(ulong seed) => Scene(rules, seed, foe: foe, foeWeapon: weapon, foeOff: foeOff);
         var plan = PlanOf(rules, Make(1), ability, mode);
         Assert.Equal(kind, plan.Source.Kind);
         Assert.Equal(row == "a haft strike", plan.Source.Haft);

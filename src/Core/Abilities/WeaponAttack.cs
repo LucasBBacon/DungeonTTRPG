@@ -557,8 +557,8 @@ internal static class WeaponAttack
     /// <summary>
     /// Whether an attack from <paramref name="source"/> is a close attack, the delivery Parry answers (M1-16d-1 lead's call
     /// 13; owner answer 14: Parry's "melee" is every close attack): a melee or reach weapon, an improvised blow (the haft
-    /// strike included: kind <see cref="AttackKind.Improvised"/> with <see cref="AttackSource.Haft"/>), or an unarmed
-    /// strike; a natural attack takes these kinds through <c>Profiled</c>. A throw and a launcher's shot are not. This is
+    /// strike included: kind <see cref="AttackKind.Improvised"/> with <see cref="AttackSource.Haft"/>), a shield bash
+    /// (<see cref="AttackKind.Bash"/>; M1-17d-2 lead's call 10), or an unarmed strike; a natural attack takes these kinds through <c>Profiled</c>. A throw and a launcher's shot are not. This is
     /// how Parry's data <see cref="VerbDefinition.Modes"/> (<c>["melee"]</c>) is read: as the delivery of the incoming
     /// roll against the parrier, not as the wielder's own delivery (<see cref="VerbOf"/>'s reading, which Parry's trigger
     /// never acts on).
@@ -566,7 +566,7 @@ internal static class WeaponAttack
     internal static bool IsMeleeRoll(AttackSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Improvised or AttackKind.Unarmed;
+        return source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Improvised or AttackKind.Unarmed or AttackKind.Bash;
     }
 
     /// <summary>
