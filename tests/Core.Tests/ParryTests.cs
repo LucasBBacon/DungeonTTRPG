@@ -804,4 +804,49 @@ public class ParryTests
         Assert.True(Rolled(never).Hit);
         Assert.False(ReactionUsed(never, H));
     }
+
+    // --- M1-17f-2 Task 5: the gear skip (owner answer OQ2 (b); AR 8.1 rule 6) ---
+
+    // The scene with the foe's longsword and H's Parry on `mode`, H in the Ironwood Vest in slot 1 (pending: Forewarned is
+    // open), so the foe's longsword strike rolls at Disadvantage by gear and the window is shut. `round` 2 closes it.
+    private static GameState GearShutScene(ReactionMode mode, int round = 1)
+    {
+        var s = Scene(R, 7, hero: HeroSet((Parry, mode)), foeWeapon: Longsword);
+        s = ItemFixtures.Seed(R, s, (ForewarnedTests.IronwoodVest, new ArmourSlot(H), 1)).State;
+        return round == 1 ? s : s with { Combat = s.Combat! with { Round = round } };
+    }
+
+    private static StepResult Swing(GameState s) => Ok(R, s, new UseAbilityCommand(F, Attack, new UnitsTarget([H]), AttackMode.Melee));
+
+    [Fact]
+    public void A_gear_shut_window_does_not_ask_an_ask_me_Parry()
+    {
+        var s = GearShutScene(ReactionMode.AskMe);
+        Assert.True(PlanOf(R, s, mode: AttackMode.Melee).WindowShut);
+
+        var r = Swing(s);
+
+        Assert.Equal(RollMode.Disadvantage, r.Events.OfType<AttackDeclared>().Single().RollMode);
+        Assert.Null(r.State.Pending);
+        Assert.Null(r.State.Resolution);
+        Assert.DoesNotContain(r.Events, e => e is ReactionTaken);
+        Assert.False(ReactionUsed(r, H));
+
+        // Control: in round 2 H has had its turn, Forewarned is closed, and the Parry is asked.
+        var control = Swing(GearShutScene(ReactionMode.AskMe, round: 2));
+        Assert.Equal(DecisionKind.Reaction, control.State.Pending!.Kind);
+    }
+
+    [Fact]
+    public void A_gear_shut_window_does_not_take_an_always_Parry()
+    {
+        var r = Swing(GearShutScene(ReactionMode.Always));
+
+        Assert.DoesNotContain(new ReactionTaken(H, Parry), r.Events);
+        Assert.False(ReactionUsed(r, H));
+
+        // Control: in round 2 the always Parry is taken.
+        var control = Swing(GearShutScene(ReactionMode.Always, round: 2));
+        Assert.Contains(new ReactionTaken(H, Parry), control.Events);
+    }
 }

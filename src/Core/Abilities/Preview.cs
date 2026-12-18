@@ -68,7 +68,9 @@ public sealed record TargetPreview(
 /// one line per verb that fires, empty when none. <paramref name="Declinable"/> is whether the player may decline the verb
 /// (<c>WeaponAttack.Declinable</c>, M1-16c-2 lead's call 6), whatever the opt-out input; a declined verb shows as a null
 /// <paramref name="Verb"/>. A reaction attack (<see cref="AbilityUse.PreviewReaction"/>) is never declinable (M1-16d-1
-/// lead's call 10).
+/// lead's call 10). <paramref name="GearShut"/> (M1-17f-2; owner answer OQ2 (b)) is the plan's
+/// <c>AttackPlan.WindowShut</c>: a gear effect applied and the attack rolls at Disadvantage, so the target's reaction
+/// window offers nothing and the preview folds no window line.
 /// </summary>
 public sealed record WeaponAttackPreview(
     AttackKind Kind,
@@ -81,7 +83,8 @@ public sealed record WeaponAttackPreview(
     ImmutableArray<string> Warnings,
     string? Verb = null,
     ImmutableArray<VerbPreview> Verbs = default,
-    bool Declinable = false);
+    bool Declinable = false,
+    bool GearShut = false);
 
 /// <summary>
 /// One verb's preview line on a weapon attack (M1-16c-1): the <paramref name="Verb"/> id, its <paramref name="Second"/>
@@ -556,7 +559,7 @@ public static partial class AbilityUse
 
             var attack = new WeaponAttackPreview(
                 source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
-                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable(), declinable);
+                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable(), declinable, plan.WindowShut);
             targets.Add(new TargetPreview(unit, kind, setup, Ratio(normal + crits, faces), plan.Parts, damage, attack));
         }
 
@@ -585,6 +588,11 @@ public static partial class AbilityUse
     /// <see cref="VerbPreview.Reactor"/> the ally for an Interpose (null for Parry). When the target is not in the state
     /// the fold is the plan's setup with no candidates and no lines. Draws nothing.
     /// </para>
+    /// <para>
+    /// M1-17f-2 (owner answer OQ2 (b); critic S1): on a gear-shut plan (<c>AttackPlan.WindowShut</c>) the window offers
+    /// nothing, so the fold is the plain one, with no candidates and no lines, as resolution's early return in
+    /// <see cref="Reactions.Window"/>; Floorer, Graze and the Cleave line read it.
+    /// </para>
     /// </summary>
     internal static WindowFold Fold(
         RulesContext rules, GameState paid, UnitId attacker, UnitId target, AttackPlan plan, bool reactionAttack = false)
@@ -593,7 +601,7 @@ public static partial class AbilityUse
         ArgumentNullException.ThrowIfNull(paid);
         ArgumentNullException.ThrowIfNull(plan);
         var plain = plan.Setup;
-        if (paid.FindUnit(target) is null)
+        if (paid.FindUnit(target) is null || plan.WindowShut)
         {
             return new WindowFold(plain, plain, [], []);
         }

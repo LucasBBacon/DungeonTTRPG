@@ -47,8 +47,9 @@ public class InterposePreviewTests
     }
 
     // The scene: I on `interposer` when given (else absent); F armed with a longsword whose Parry is `parry` when given;
-    // H with `weapon` at Strength `str`.
-    private static GameState Scene(ReactionMode? interposer, ReactionMode? parry = null, string weapon = Longsword, int str = 0)
+    // H with `weapon` at Strength `str`; F in `armour` when given (M1-17f-2: seeded before the AC setter).
+    private static GameState Scene(
+        ReactionMode? interposer, ReactionMode? parry = null, string weapon = Longsword, int str = 0, string? armour = null)
     {
         Unit[] others = interposer is { } m ? [InterposeTests.Interposer(3, 2, 0, m)] : [];
         var s = InterposeTests.Attacking(1, weapon, str, others);
@@ -57,6 +58,7 @@ public class InterposePreviewTests
             s = Set(Arm(R, s, F, Longsword), F, VerbIds.Parry, p);
         }
 
+        s = armour is null ? s : ItemFixtures.Seed(R, s, (armour, new ArmourSlot(F), 1)).State;
         return WithAc(s, F, 15);
     }
 
@@ -282,5 +284,28 @@ public class InterposePreviewTests
             ItemFixtures.Repository([.. EffectRecords()]));
         var s = InterposeTests.Attacking(1, Longsword, 0, ToughFoe(3, 2, 0) with { Abilities = [Three] });
         Assert.Throws<InvalidOperationException>(() => AbilityUse.Preview(rules, s, H, Attack, new UnitsTarget([F])));
+    }
+
+    // --- M1-17f-2 Task 5: the gear skip in the preview (owner answer OQ2 (b); critic S1) ---
+
+    [Fact]
+    public void A_gear_shut_window_folds_no_Interpose()
+    {
+        // The An_Interposer_folds_into_the_setup_and_shows_its_line scene with F in the Ironwood Vest in slot 1 (pending):
+        // Forewarned leaves H's strike at Disadvantage, so the window is shut.
+        var s = Scene(ReactionMode.IfItChangesOutcome, armour: ForewarnedTests.IronwoodVest);
+        var plan = PlanOf(s);
+        Assert.True(plan.WindowShut);
+        Assert.Equal((15L, RollMode.Disadvantage), (plan.Setup.Target, plan.Setup.Mode));
+
+        var t = Preview(s);
+        Assert.True(t.Attack!.GearShut);
+        Assert.Empty(WindowLines(t));
+        Assert.Equal(plan.Setup, t.Setup);
+
+        // Resolution, with the Interposer on always so an open window would take it: nothing is taken.
+        var r = Use(R, Set(s, I, Interpose, ReactionMode.Always), H, F);
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.DoesNotContain(r.Events, e => e is ReactionTaken);
     }
 }

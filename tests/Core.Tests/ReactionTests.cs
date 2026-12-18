@@ -812,4 +812,43 @@ public class ReactionTests
         Assert.Equal(new ReactionTaken(Hero, ShieldWard), Taken(r).Single());
         Assert.Equal(ac + 2, r.Events.OfType<AttackRolled>().Single().Result.Target);
     }
+
+    // --- M1-17f-2 Task 5: the gear skip (owner answer OQ2 (b); lead's call 11) ---
+
+    public static TheoryData<string> GearShutWards => new() { ShieldWard, CampWard };
+
+    [Theory]
+    [MemberData(nameof(GearShutWards))]
+    public void A_gear_shut_window_fires_no_ward(string ward)
+    {
+        // ShieldWard is tier 1 (pool-free), CampWard tier 3a (camp-paid); both always.
+        var s = Duel(7, ward);
+        var setup = new ContestSetup(0, 10, RollMode.Disadvantage);
+        var roll = new D20Roll(RollMode.Disadvantage, 15, 12);
+
+        var shut = Reactions.Window(
+            TierRules, s, Hero, ReactionTrigger.AttackRoll, setup, roll, new WindowAttack(Two, false, false, default, GearShut: true));
+        Assert.Equal(default, shut.Fired);
+        Assert.Null(shut.Ask);
+        Assert.Equal(setup, shut.Setup);
+        Assert.Same(s, shut.Next);
+        Assert.Equal(0, Pools.Spent(shut.Next, Hero, CampPool));
+
+        // Control: the same window open fires it.
+        var open = Reactions.Window(
+            TierRules, s, Hero, ReactionTrigger.AttackRoll, setup, roll, new WindowAttack(Two, false, false, default, GearShut: false));
+        Assert.Equal(new WindowFired(ward, Hero), open.Fired);
+    }
+
+    [Fact]
+    public void An_own_save_walks_its_wards_under_GearShut()
+    {
+        // The IsAcWindow guard: GearShut is an attack roll's, so an own save's window still walks.
+        var s = Duel(7, SaveWard);
+        var window = Reactions.Window(
+            TierRules, s, Hero, ReactionTrigger.OwnSave, new ContestSetup(0, 10, RollMode.Normal), new D20Roll(RollMode.Normal, 5, null),
+            new WindowAttack(null, false, false, default, GearShut: true));
+
+        Assert.Equal(new WindowFired(SaveWard, Hero), window.Fired);
+    }
 }

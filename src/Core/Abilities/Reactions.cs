@@ -21,8 +21,11 @@ public sealed record ReactionSetting(string AbilityId, ReactionMode Mode);
 /// (<see cref="WeaponAttack.IsMeleeRoll"/>; never on a resumed window); <paramref name="ReactionAttack"/>, whether the
 /// roll is itself a reaction's (owner answer 11), which shuts every tier after Parry (AB 7.3); and <paramref name="Ac"/>,
 /// the attack's AC input (<see cref="AcAttack"/>: Pry). <c>default</c> is an attack with none of these, as on an own save.
+/// <paramref name="GearShut"/> (M1-17f-2; owner answer OQ2 (b); AR 8.1 rule 6) is the plan's
+/// <see cref="AttackPlan.WindowShut"/>: a gear effect applied and the final mode is Disadvantage, so the AC window offers,
+/// prompts and spends nothing in any tier.
 /// </summary>
-internal readonly record struct WindowAttack(UnitId? Attacker, bool Melee, bool ReactionAttack, AcAttack Ac);
+internal readonly record struct WindowAttack(UnitId? Attacker, bool Melee, bool ReactionAttack, AcAttack Ac, bool GearShut = false);
 
 /// <summary>
 /// What closed a reaction window (M1-17e Task 1; lead's call 5): <paramref name="Id"/>, the reaction that fired
@@ -300,6 +303,12 @@ public static class Reactions
     /// <c>ceil(max / 2)</c>; <c>ifItChangesOutcome</c> when the bonus, judged on <paramref name="roll"/> already drawn,
     /// turns a hit into a miss or a failed save into a success. Firing is <see cref="Take"/> and closes the window.
     /// </para>
+    /// <para>
+    /// The gear skip (M1-17f-2; owner answer OQ2 (b); AR 8.1 rule 6, AR 10.4 step 1): on an AC window
+    /// (<see cref="IsAcWindow"/>) whose <paramref name="attack"/> is <see cref="WindowAttack.GearShut"/>, the walk returns
+    /// before Parry: no candidate of any tier (Parry, the wards, an ally's Interpose, tier 3a) is offered, prompted or
+    /// spent. An own save never reads it.
+    /// </para>
     /// Returns what fired as a <see cref="WindowFired"/> (<c>default</c> when nothing did), its reactor named. Draws
     /// nothing and raises no event: the caller raises <see cref="ReactionTaken"/> for the fired id, or the decision for
     /// the asked one.
@@ -310,6 +319,10 @@ public static class Reactions
     {
         var holder = s.FindUnit(target)
             ?? throw new InvalidOperationException($"Unit {target.Value} is not in the state; no window can open on it.");
+
+        // M1-17f-2 (OQ2 (b); AR 8.1 rule 6, AR 10.4 step 1): no candidate of any tier is offered, prompted or spent.
+        if (IsAcWindow(trigger) && attack.GearShut) { return (default, null, setup, s); }
+
         if (trigger == ReactionTrigger.AttackRoll && attack.Melee && after is null && attack.Attacker is { } a
             && ParryOffered(rules, s, target, a))
         {

@@ -577,4 +577,31 @@ public class InterposeTests
         Assert.Equal(setup with { Target = setup.Target + 2 }, taken);
         Assert.Equal(StateDigest.Of(Spent(s, I)), StateDigest.Of(next));
     }
+
+    // --- M1-17f-2 Task 5: the gear skip shuts tier 2 (owner answer OQ2 (b)) ---
+
+    [Fact]
+    public void A_gear_shut_window_does_not_take_an_always_Interpose()
+    {
+        // F in `armour` in slot 1: the Ironwood Vest's Forewarned is open, so H's longsword strike rolls at Disadvantage
+        // by gear; the Interposer I beside F is on always.
+        GameState Make(string armour) =>
+            ItemFixtures.Seed(R, Attacking(1, others: Interposer(3, 2, 0, ReactionMode.Always)), (armour, new ArmourSlot(F), 1)).State;
+
+        var s = Make(ForewarnedTests.IronwoodVest);
+        var plan = PlanOf(s);
+        Assert.True(plan.WindowShut);
+        var r = HStrikes(s);
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.DoesNotContain(r.Events, e => e is ReactionTaken);
+        Assert.False(ReactionUsed(r, I));
+        Assert.Equal(plan.Setup.Target, Rolled(r).Target);
+
+        // Control: F in plain hide, so the window is open and the always Interpose is taken.
+        var plain = Make("item.armour.hide");
+        Assert.False(PlanOf(plain).WindowShut);
+        var c = HStrikes(plain);
+        Assert.Equal(new ReactionTaken(I, Interpose), Assert.Single(c.Events.OfType<ReactionTaken>()));
+        Assert.Equal(PlanOf(plain).Setup.Target + 2, Rolled(c).Target);
+    }
 }
