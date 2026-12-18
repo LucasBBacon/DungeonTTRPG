@@ -182,7 +182,7 @@
     {"key": "prop.fitted.name", "text": "Fitted", "field": "name"},
     {"key": "prop.fitted.text", "text": "This armour has no Strength threshold.", "field": "line"},
     {"key": "prop.floorer.name", "text": "Floorer", "field": "name"},
-    {"key": "prop.floorer.text", "text": "Topple also applies on a miss by 2 or less (not a natural 1, and not when the attack was parried).", "field": "line"},
+    {"key": "prop.floorer.text", "text": "Topple also applies on a miss by 2 or less (not a natural 1, and not when a reaction raised its AC against the attack).", "field": "line"},
     {"key": "prop.forestroke.name", "text": "Forestroke", "field": "name"},
     {"key": "prop.forestroke.text", "text": "Your first attack each fight has advantage.", "field": "line"},
     {"key": "prop.forewarned.name", "text": "Forewarned", "field": "name"},

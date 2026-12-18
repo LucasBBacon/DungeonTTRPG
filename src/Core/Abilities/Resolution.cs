@@ -1207,7 +1207,7 @@ internal static class Resolution
     // (step 6, Grazed); Floorer (W 18.4; lead's calls 2, 4 and 5; owner answer 24), step 9's Topple (Toppled, which
     // marks the round and returns its VerbFired without raising it, with a fresh damage event: no damage, no step 7, 10
     // or 12, no Exploit) when the run goes on and WeaponAttack.FloorerQualifies holds on the post-window result with
-    // `fired.Parried` and the plan's WeaponAttack.ToppleMissByFor; Binding Parry (BindingParried, `fired.Parried`); then
+    // `fired.Warded` (any fired reaction AC bonus denies it, owner answer 36) and the plan's WeaponAttack.ToppleMissByFor; Binding Parry (BindingParried, `fired.Parried`); then
     // exactly one closing
     // event, unless the run ended: the topple's VerbFired, otherwise Aim's, Lunge's or Pry's (Qualified). A Topple
     // weapon never aims, lunges or pries, so the two never compete; the miss is not a hit for any rule. Then the stop.
@@ -1229,7 +1229,7 @@ internal static class Resolution
             s = Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
             VerbFired? topple = null;
             if (s.Ended is null
-                && WeaponAttack.FloorerQualifies(result, fired.Parried, WeaponAttack.ToppleMissByFor(rules, plan.Source.Item, plan.Verb)))
+                && WeaponAttack.FloorerQualifies(result, fired.Warded, WeaponAttack.ToppleMissByFor(rules, plan.Source.Item, plan.Verb)))
             {
                 (s, _, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events, reserved: false);
             }

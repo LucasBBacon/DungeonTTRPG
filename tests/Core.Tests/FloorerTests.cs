@@ -45,7 +45,7 @@ public class FloorerTests
 
     // A common mace notable holding a fixture Floorer with toppleMissBy 3 (the B1 row: a margin wider than Parry's +2).
     private static readonly RulesContext R = RulesWith(
-        [AbilityFixtures.Opportunity()],
+        [AbilityFixtures.Opportunity(), AbilityFixtures.Reaction(AbilityFixtures.ShieldWard, ReactionTrigger.AttackRoll, null, ReactionMode.IfItChangesOutcome)],
         ItemFixtures.RepositoryWith(
         [
             .. PropertyFixtures.Property(
@@ -72,10 +72,14 @@ public class FloorerTests
     // calm.
     private static GameState Scene(
         RulesContext rules, ulong seed, string weapon = Bonebreaker, string? fortitude = FrailId, bool ally = false,
-        ReactionMode? parry = null, bool calm = false)
+        ReactionMode? parry = null, bool calm = false, ReactionMode? ward = null)
     {
         var f = ToughFoe(2, 1, 1);
-        f = parry is { } mode ? f with { Reactions = [new ReactionSetting(VerbIds.Parry, mode)] } : f;
+        var settings = f.Reactions;
+        settings = parry is { } mode ? Reactions.With(settings, VerbIds.Parry, mode) : settings;
+        settings = ward is { } wardMode ? Reactions.With(settings, AbilityFixtures.ShieldWard, wardMode) : settings;
+        f = f with { Reactions = settings };
+        f = ward is null ? f : f with { Abilities = [.. f.Abilities, AbilityFixtures.ShieldWard] };
         Unit[] units = ally ? [Hero(1, 0, 1, str: 2), f, Hero(3, 1, 0, str: 2)] : [Hero(1, 0, 1, str: 2), f];
         var s = GameState.Create(Open, units, seed);
         s = Arm(rules, s, H, weapon);
@@ -434,6 +438,50 @@ public class FloorerTests
         Assert.Equal(new ReactionTaken(F, VerbIds.Parry), Assert.Single(r.Events.OfType<ReactionTaken>()));
         Assert.Equal(3, Rolled(r).Target - Rolled(r).Total);
         AssertNoFloor(r, F);
+    }
+
+    // --- Any reaction AC bonus (owner answer 36; M1-17e Task 2) ---
+
+    [Fact]
+    public void A_ward_that_turns_a_hit_into_a_near_miss_does_not_floor()
+    {
+        // M1-17e Task 2: F's ward.shield (+2, ifItChangesOutcome) turns a roll that hits AC 15 by 0 or 1 into a miss by 1
+        // or 2, inside Bonebreaker's toppleMissBy 2. Red at HEAD: only a Parry denied Floorer. Control: A_miss_by_2_topples.
+        var (s, r) = Seeded(
+            x => Scene(R, x, ward: ReactionMode.IfItChangesOutcome),
+            x => Use(R, x, H, F),
+            x => x.Ok && Rolled(x) is { Roll.Kept: > 1 and < 20 } a && a.Total - Ac is 0 or 1);
+        AssertUnstrained(R, s, H, Bonebreaker);
+        Assert.Equal(new ReactionTaken(F, AbilityFixtures.ShieldWard), Assert.Single(r.Events.OfType<ReactionTaken>()));
+        Assert.True(Missed(r));
+        AssertNoFloor(r, F);
+    }
+
+    [Fact]
+    public void An_always_ward_on_a_near_miss_does_not_floor()
+    {
+        // M1-17e Task 2: an always ward on a plain miss by 1 makes it a miss by 3, inside the fixture's toppleMissBy 3.
+        // Red at HEAD (it floors). Control: A_never_ward_leaves_the_near_miss_to_floor.
+        var (s, r) = Seeded(
+            x => Scene(R, x, weapon: WideFloor, ward: ReactionMode.Always),
+            x => Use(R, x, H, F),
+            x => x.Ok && Rolled(x) is { Roll.Kept: > 1 } a && a.Total == Ac - 1);
+        AssertUnstrained(R, s, H, WideFloor);
+        Assert.Equal(new ReactionTaken(F, AbilityFixtures.ShieldWard), Assert.Single(r.Events.OfType<ReactionTaken>()));
+        Assert.Equal(3, Rolled(r).Target - Rolled(r).Total);
+        AssertNoFloor(r, F);
+    }
+
+    [Fact]
+    public void A_never_ward_leaves_the_near_miss_to_floor()
+    {
+        // Pin: passes at HEAD; control: An_always_ward_on_a_near_miss_does_not_floor.
+        var (s, r) = Seeded(
+            x => Scene(R, x, weapon: WideFloor, ward: ReactionMode.Never),
+            x => Use(R, x, H, F),
+            x => x.Ok && Rolled(x) is { Roll.Kept: > 1 } a && a.Total == Ac - 1);
+        Assert.Empty(r.Events.OfType<ReactionTaken>());
+        AssertFloored(s, r);
     }
 
     [Fact]

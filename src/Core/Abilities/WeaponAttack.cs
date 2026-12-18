@@ -204,12 +204,13 @@ internal static class WeaponAttack
     /// <summary>
     /// Whether a weapon attack's <paramref name="result"/>, after the reaction window, floors (M1-16e-2 lead's call 5; owner
     /// answer 24; W 18.4 Floorer): a <paramref name="margin"/> above 0 (<see cref="ToppleMissByFor"/>), the roll missed, no
-    /// Parry was applied to the attack (Graze's test for a miss a reaction caused, W 7.6 :994-997), the kept die is not a
+    /// reaction raised the target's AC in the window (<paramref name="warded"/> false; owner answer 36; W 18.4; Graze's
+    /// test for a miss a reaction caused is W 7.6 :1000-1003), the kept die is not a
     /// natural 1, and the total fell short of the target by at most <paramref name="margin"/>. Resolution and the preview
     /// (<c>AbilityUse.NearMissFaces</c>) both read it. Pure.
     /// </summary>
-    internal static bool FloorerQualifies(AttackResult result, bool parried, int margin) =>
-        margin > 0 && !result.Hit && !parried && result.Roll.Kept != 1 && checked(result.Target - result.Total) <= margin;
+    internal static bool FloorerQualifies(AttackResult result, bool warded, int margin) =>
+        margin > 0 && !result.Hit && !warded && result.Roll.Kept != 1 && checked(result.Target - result.Total) <= margin;
 
     /// <summary>
     /// The AC Skewer's second unit <paramref name="second"/> meets on <paramref name="s"/> (W 7.5 step 12; M1-17b lead's

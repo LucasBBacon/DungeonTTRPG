@@ -759,7 +759,7 @@ public static partial class AbilityUse
     /// The d20 faces (or face pairs) of an attack with the <paramref name="plain"/> setup (before the reaction window) that
     /// floor (M1-16e-2 lead's call 15; owner answer 24; W 18.4 Floorer): on each face the target's folded Parry, when
     /// <paramref name="parry"/> names its policy, fires as the window decides it (<see cref="Reactions.GuardFires"/> on
-    /// the plain setup), and the face counts when <see cref="WeaponAttack.FloorerQualifies"/> holds on the result against
+    /// the plain setup), and the face counts when <see cref="WeaponAttack.FloorerQualifies"/> (a fired reaction AC bonus denies it, owner answer 36) holds on the result against
     /// the warded setup when it fired, else the plain one. A face where Parry fires never floors, so this is the plain
     /// setup's near misses within <paramref name="margin"/>, not natural 1s, on which Parry does not fire. 0 when
     /// <paramref name="margin"/> is 0. Pure; draws nothing.
