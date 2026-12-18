@@ -112,8 +112,8 @@ public enum VerbPreviewHint
 
 /// <summary>
 /// The effect kinds: the closed list of W 20.1, extended by open questions ruling 3 and by M1-17a (lead's call 13: the
-/// armour verbs' three kinds, appended last). Weapon verbs and armour verbs share it. A new member is a rules-version
-/// change.
+/// armour verbs' three kinds, appended last) and by M1-17d-1 (<c>resistance</c>, appended last). Weapon verbs, armour
+/// verbs and properties share it. A new member is a rules-version change.
 /// </summary>
 public enum EffectKind
 {
@@ -167,6 +167,9 @@ public enum EffectKind
 
     /// <summary>Stops a condition from landing (Ringed). Read from M1-17g.</summary>
     PreventCondition,
+
+    /// <summary>Resists one damage type (element-proof, AR 14.3). Read at the ladder from M1-17d-1.</summary>
+    Resistance,
 }
 
 /// <summary>Which targets a reaction verb's policy fires against.</summary>

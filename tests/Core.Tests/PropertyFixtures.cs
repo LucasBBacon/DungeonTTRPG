@@ -81,6 +81,19 @@ internal static class PropertyFixtures
         return index;
     }
 
+    /// <summary>
+    /// The index of the property <paramref name="id"/> among the record lines of <c>items/properties.json</c> in
+    /// <paramref name="files"/>, as <see cref="ItemIndex"/> does for items.
+    /// </summary>
+    public static int PropertyIndex(ImmutableArray<ContentFile> files, string id)
+    {
+        string text = files.Single(f => f.Name == PropertiesKind.File).Text;
+        var lines = text.Split('\n').Where(l => l.TrimStart().StartsWith("{\"id\": \"", StringComparison.Ordinal)).ToArray();
+        int index = Array.FindIndex(lines, l => l.Contains($"{{\"id\": \"{id}\"", StringComparison.Ordinal));
+        Assert.True(index >= 0, $"no property \"{id}\"");
+        return index;
+    }
+
     internal static string StringLine(string key, string text, string field) =>
         $"{{\"key\": \"{key}\", \"text\": \"{text}\", \"field\": \"{field}\"}}";
 

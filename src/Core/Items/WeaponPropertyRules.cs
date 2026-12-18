@@ -9,7 +9,10 @@ namespace Dungeon.Core.Items;
 /// be written (M1-16e-1 lead's call 4).
 /// </summary>
 /// <param name="Id">The property's id.</param>
-/// <param name="AlwaysOn">True if the property is always on: it has no <c>charge</c> test tag (M1-16e-1 lead's call 6).</param>
+/// <param name="AlwaysOn">
+/// True if the property is always on: it has no <c>charge</c> test tag (M1-16e-1 lead's call 6) and no window (M1-17d-1
+/// owner answer Q-W). A window is refused on every weapon table, so for a weapon property this is "no charge tag".
+/// </param>
 /// <param name="EffectKinds">The effect kinds the property declares.</param>
 /// <param name="TypeProperty">True if the property is a <c>type</c> property (it changes or adds a damage type).</param>
 /// <param name="Quickdraw">True if the property is Quickdraw.</param>
@@ -26,7 +29,7 @@ public sealed record PropertyFacts(
         ArgumentNullException.ThrowIfNull(p);
         return new PropertyFacts(
             p.Id,
-            !p.Test.Contains(PropertyTest.Charge),
+            !p.Test.Contains(PropertyTest.Charge) && p.Window is null,
             p.EffectKinds,
             p.Test.Contains(PropertyTest.Type),
             string.Equals(p.Id, PropertyRules.QuickdrawId, StringComparison.Ordinal));

@@ -605,6 +605,178 @@ public class PropertyRecordTests
         }
     }
 
+    // --- The gear tables (M1-17d-1 Task 1; lead's calls 1, 2, 3, 13 and 17; owner answer Q-W) ---
+
+    private const string GearLine =
+        "{\"id\": \"prop.test_gear\", \"table\": \"armourMinor\", \"value\": 1, \"wave\": \"M1\", \"test\": [\"prevent\"], \"effectKinds\": [], \"hook\": \"hook.prop.fitted\"}";
+
+    [Theory]
+    [InlineData("armourMinor")]
+    [InlineData("armourMajor")]
+    [InlineData("averb")]
+    [InlineData("shieldMinor")]
+    [InlineData("resist")]
+    [InlineData("window")]
+    [InlineData("negates")]
+    [InlineData("srd")]
+    [InlineData("eligible")]
+    public void A_gear_record_of_each_table_loads(string row)
+    {
+        switch (row)
+        {
+            case "armourMinor":
+                var minor = GearLoaded();
+                Assert.Equal(PropertyTable.ArmourMinor, minor.Table);
+                Assert.Equal("hook.prop.fitted", minor.Hook);
+                Assert.Empty(minor.Negates);
+                Assert.Null(minor.Window);
+                Assert.Null(minor.Resist);
+                Assert.Equal((false, null, false), (minor.Srd, minor.SrdSource, minor.Adapted));
+                Assert.Null(minor.Verb);
+                break;
+            case "armourMajor":
+                var major = GearLoaded(
+                    ("\"table\": \"armourMinor\", \"value\": 1", "\"table\": \"armourMajor\", \"value\": 2"),
+                    ("hook.prop.fitted", "hook.prop.muffled"));
+                Assert.Equal((PropertyTable.ArmourMajor, 2, "hook.prop.muffled"), (major.Table, major.Value, major.Hook));
+                break;
+            case "averb":
+                var averb = GearLoaded(("\"table\": \"armourMinor\"", "\"table\": \"averb\", \"verb\": \"averb.supple\""));
+                Assert.Equal((PropertyTable.Averb, "averb.supple"), (averb.Table, averb.Verb));
+                break;
+            case "shieldMinor":
+                var shield = GearLoaded(
+                    ("\"table\": \"armourMinor\"", "\"table\": \"shieldMinor\""),
+                    ("\"effectKinds\": []", "\"effectKinds\": [], \"eligible\": {\"shieldKinds\": [\"shield\"]}"));
+                Assert.Equal(PropertyTable.ShieldMinor, shield.Table);
+                Assert.Equal([ShieldKind.Shield], shield.Eligible!.ShieldKinds.ToArray());
+                break;
+            case "resist":
+                var proof = GearLoaded(
+                    ("\"table\": \"armourMinor\", \"value\": 1", "\"table\": \"armourMajor\", \"value\": 2"),
+                    ("\"test\": [\"prevent\"], \"effectKinds\": []", "\"test\": [\"type\"], \"effectKinds\": [\"resistance\"], \"resist\": {\"damageType\": \"fire\"}"),
+                    ("hook.prop.fitted", "hook.prop.proof"));
+                Assert.Equal(new PropertyResist(DamageType.Fire), proof.Resist);
+                Assert.Equal([EffectKind.Resistance], proof.EffectKinds.ToArray());
+                Assert.Equal("hook.prop.proof", proof.Hook);
+                break;
+            case "window":
+                Assert.Equal(PropertyWindow.FightStart, GearLoaded(("\"effectKinds\": []", "\"effectKinds\": [], \"window\": \"fightStart\"")).Window);
+                break;
+            case "negates":
+                Assert.Equal(
+                    ["prone", "shove"],
+                    GearLoaded(("\"effectKinds\": []", "\"effectKinds\": [], \"negates\": [\"prone\", \"shove\"]")).Negates.ToArray());
+                break;
+            case "srd":
+                var srd = GearLoaded(("\"effectKinds\": []", "\"effectKinds\": [], \"srd\": true, \"srdSource\": \"SRD 5.2.1\", \"adapted\": true"));
+                Assert.Equal((true, "SRD 5.2.1", true), (srd.Srd, srd.SrdSource, srd.Adapted));
+                break;
+            case "eligible":
+                var eligible = GearLoaded((
+                    "\"effectKinds\": []",
+                    "\"effectKinds\": [], \"eligible\": {\"armourCategories\": [\"heavy\"], \"notFamilies\": [\"family.hide\"], \"notWith\": [\"prop.quickdraw\"]}")).Eligible!;
+                Assert.Equal([ArmourCategory.Heavy], eligible.ArmourCategories.ToArray());
+                Assert.Equal(["family.hide"], eligible.NotFamilies.ToArray());
+                Assert.Equal(["prop.quickdraw"], eligible.NotWith.ToArray());
+                Assert.Empty(eligible.FamilyTags);
+                Assert.Empty(eligible.ShieldKinds);
+                Assert.Equal((false, null, false), (eligible.Melee, eligible.NotVerb, eligible.Shields));
+                break;
+            default:
+                Assert.Fail($"no row \"{row}\"");
+                break;
+        }
+    }
+
+    // Before the loader rules, with only the new members in place, the strict DTO refused the then-unknown keys hook,
+    // window, resist and eligible.shields/shieldKinds at these same paths, so those rows passed there; every row is
+    // pinned to its loader rule by its field and by The_gear_refusals_name_their_rule. Positive control:
+    // A_gear_record_of_each_table_loads.
+    [Theory]
+    [InlineData("\"armourMinor\"", "\"armourMajor\"", "value")]
+    [InlineData("\"table\": \"armourMinor\", \"value\": 1", "\"table\": \"armourMajor\", \"value\": 2, \"pool\": {\"refill\": \"fight\", \"uses\": 1}", "pool.refill")]
+    [InlineData("\"armourMinor\"", "\"averb\"", "verb")]
+    [InlineData("\"value\": 1", "\"verb\": \"averb.supple\", \"value\": 1", "verb")]
+    [InlineData("\"table\": \"armourMinor\"", "\"table\": \"averb\", \"verb\": \"verb.push\"", "verb")]
+    [InlineData(", \"hook\": \"hook.prop.fitted\"", "", "hook")]
+    [InlineData("hook.prop.fitted", "hook.prop.nope", "hook")]
+    [InlineData("\"wave\": \"M1\"", "\"wave\": \"M2\"", "hook")]
+    [InlineData("\"effectKinds\": []", "\"effectKinds\": [], \"negates\": [\"prone\", \"prone\"]", "negates[1]")]
+    [InlineData("\"effectKinds\": []", "\"effectKinds\": [], \"window\": \"turnStart\"", "window")]
+    [InlineData("\"test\": [\"prevent\"]", "\"test\": [\"economy\"], \"window\": \"fightStart\"", "window")]
+    [InlineData("\"test\": [\"prevent\"], \"effectKinds\": []", "\"test\": [\"type\"], \"effectKinds\": [\"resistance\"], \"resist\": {\"damageType\": \"fire\"}", "resist")]
+    [InlineData("\"table\": \"armourMinor\", \"value\": 1, \"wave\": \"M1\", \"test\": [\"prevent\"], \"effectKinds\": []", "\"table\": \"armourMajor\", \"value\": 2, \"wave\": \"M1\", \"test\": [\"type\"], \"effectKinds\": [\"resistance\"], \"resist\": {\"damageType\": \"piercing\"}", "resist.damageType")]
+    [InlineData("\"table\": \"armourMinor\", \"value\": 1, \"wave\": \"M1\", \"test\": [\"prevent\"], \"effectKinds\": []", "\"table\": \"armourMajor\", \"value\": 2, \"wave\": \"M1\", \"test\": [\"type\"], \"effectKinds\": [\"resistance\"], \"resist\": {\"damageType\": \"psychic\"}", "resist.damageType")]
+    [InlineData("\"effectKinds\": []", "\"effectKinds\": [], \"resist\": {\"damageType\": \"fire\"}", "resist")]
+    [InlineData("\"effectKinds\": []", "\"effectKinds\": [\"resistance\"]", "effectKinds")]
+    [InlineData("\"effectKinds\": []", "\"effectKinds\": [], \"eligible\": {\"familyTags\": [\"blade\"]}", "eligible.familyTags")]
+    [InlineData("\"effectKinds\": []", "\"effectKinds\": [], \"eligible\": {\"shields\": true}", "eligible.shields")]
+    [InlineData("\"effectKinds\": []", "\"effectKinds\": [], \"eligible\": {\"shieldKinds\": [\"shield\"]}", "eligible.shieldKinds")]
+    [InlineData("\"table\": \"armourMinor\"", "\"table\": \"shieldMinor\", \"eligible\": {\"shieldKinds\": [\"tower\"]}", "eligible.shieldKinds[0]")]
+    [InlineData("\"effectKinds\": []", "\"effectKinds\": [], \"eligible\": {\"armourCategories\": [\"heavy\", \"heavy\"]}", "eligible.armourCategories[1]")]
+    [InlineData("\"effectKinds\": []", "\"effectKinds\": [], \"eligible\": {\"notFamilies\": [\"family.longsword\"]}", "eligible.notFamilies[0]")]
+    [InlineData("\"effectKinds\": []", "\"effectKinds\": [], \"eligible\": {\"notWith\": [\"prop.nope\"]}", "eligible.notWith[0]")]
+    public void A_gear_record_refusal_is_refused(string from, string to, string field) =>
+        GearRefused(from, to, field);
+
+    // pin: passes at HEAD (the strict DTO refused each new key at the same path); positive control
+    // A_gear_record_of_each_table_loads, where the same keys load on a gear table.
+    [Theory]
+    [InlineData("prop.quickdraw", "\"effectKinds\": []", "\"effectKinds\": [], \"hook\": \"hook.prop.fitted\"", "hook")]
+    [InlineData("prop.forestroke", "\"effectKinds\": [\"advantage\"]", "\"effectKinds\": [\"advantage\"], \"window\": \"fightStart\"", "window")]
+    [InlineData("prop.forestroke", "\"effectKinds\": [\"advantage\"]", "\"effectKinds\": [\"advantage\"], \"eligible\": {\"armourCategories\": [\"heavy\"]}", "eligible.armourCategories")]
+    [InlineData("prop.long_haft", "\"eligible\": {\"familyTags\": [\"polearm\", \"spear\"]}", "\"eligible\": {\"familyTags\": [\"polearm\", \"spear\"], \"shields\": true}", "eligible.shields")]
+    [InlineData("prop.settled_aim", "\"aimMaxMoved\": 1", "\"aimMaxMoved\": 1, \"eligible\": {\"shields\": true}", "eligible.shields")]
+    public void A_weapon_table_refusal_is_refused(string id, string from, string to, string field) =>
+        Refused(id, from, to, field);
+
+    [Fact]
+    public void The_gear_refusals_name_their_rule()
+    {
+        Assert.Contains(
+            "AB 6.2",
+            GearThrows("\"table\": \"armourMinor\", \"value\": 1", "\"table\": \"armourMajor\", \"value\": 2, \"pool\": {\"refill\": \"fight\", \"uses\": 1}").Message,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "W 20.1",
+            Throws("prop.quickdraw", "\"effectKinds\": []", "\"effectKinds\": [], \"hook\": \"hook.prop.fitted\"").Message,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "AR 8.1 rule 5",
+            GearThrows("\"test\": [\"prevent\"]", "\"test\": [\"economy\"], \"window\": \"fightStart\"").Message,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "AR 14.3",
+            GearThrows(
+                "\"table\": \"armourMinor\", \"value\": 1, \"wave\": \"M1\", \"test\": [\"prevent\"], \"effectKinds\": []",
+                "\"table\": \"armourMajor\", \"value\": 2, \"wave\": \"M1\", \"test\": [\"type\"], \"effectKinds\": [\"resistance\"], \"resist\": {\"damageType\": \"piercing\"}").Message,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "names no armour verb",
+            GearThrows("\"table\": \"armourMinor\"", "\"table\": \"averb\", \"verb\": \"verb.push\"").Message,
+            StringComparison.Ordinal);
+    }
+
+    // Review Focus 3: a window is refused on every weapon table, so for a weapon-table record AlwaysOn is exactly "no
+    // charge tag". The repository half is pin: passes at HEAD (every record is on a weapon table here); positive control:
+    // the window rows, where the same gear record is always on without its window and not with it.
+    [Fact]
+    public void A_weapon_table_record_is_always_on_exactly_without_charge()
+    {
+        var properties = ItemFixtures.Repository().All<PropertyDefinition>();
+        Assert.NotEmpty(properties);
+        Assert.All(properties, p =>
+        {
+            Assert.Null(p.Window);
+            Assert.Equal(!p.Test.Contains(PropertyTest.Charge), PropertyFacts.From(p).AlwaysOn);
+        });
+
+        var windowed = GearLoaded(("\"effectKinds\": []", "\"effectKinds\": [], \"window\": \"fightStart\""));
+        Assert.False(PropertyFacts.From(windowed).AlwaysOn);
+        Assert.True(PropertyFacts.From(GearLoaded()).AlwaysOn);
+    }
+
     // --- The canonical bytes ---
 
     [Fact]
@@ -643,6 +815,19 @@ public class PropertyRecordTests
             d with { Pool = new PropertyPool(RefillTag.Rest, null) },
             d with { Grants = new PropertyGrant("ability.item.keep_back", false) },
             d with { Reaction = new PropertyReaction(ReactionMode.Always) },
+            d with { Table = PropertyTable.Averb },
+            d with { Eligible = d.Eligible! with { ArmourCategories = [ArmourCategory.Heavy] } },
+            d with { Eligible = d.Eligible! with { NotFamilies = ["family.hide"] } },
+            d with { Eligible = d.Eligible! with { ShieldKinds = [ShieldKind.Shield] } },
+            d with { Eligible = d.Eligible! with { NotWith = ["prop.quickdraw"] } },
+            d with { Eligible = d.Eligible! with { Shields = true } },
+            d with { Hook = "hook.prop.fitted" },
+            d with { Negates = ["prone"] },
+            d with { Window = PropertyWindow.FightStart },
+            d with { Resist = new PropertyResist(DamageType.Fire) },
+            d with { Srd = true },
+            d with { SrdSource = "SRD 5.2.1" },
+            d with { Adapted = true },
         ];
 
         byte[] bytes = CanonicalWriter.Serialize(d);
@@ -683,6 +868,11 @@ public class PropertyRecordTests
         byte[] kiterBytes = CanonicalWriter.Serialize(kiter);
         Assert.NotEqual(kiterBytes, CanonicalWriter.Serialize(kiter with { Reaction = new PropertyReaction(ReactionMode.Never) }));
         Assert.NotEqual(kiterBytes, CanonicalWriter.Serialize(kiter with { Reaction = null }));
+
+        // M1-17d-1: the resist descriptor's damage type is written.
+        Assert.NotEqual(
+            CanonicalWriter.Serialize(d with { Resist = new PropertyResist(DamageType.Fire) }),
+            CanonicalWriter.Serialize(d with { Resist = new PropertyResist(DamageType.Cold) }));
 
         // The file is not a rules field.
         Assert.Equal(bytes, CanonicalWriter.Serialize(d with { File = "elsewhere.json" }));
@@ -748,5 +938,41 @@ public class PropertyRecordTests
     {
         var ex = Throws(id, from, to);
         Assert.Equal(Member(At(id), field), ex.Field);
+    }
+
+    // The gear fixture line with each (from, to) applied in turn; asserts the line holds each from.
+    private static string Gear(params (string From, string To)[] edits)
+    {
+        string line = GearLine;
+        foreach (var (from, to) in edits)
+        {
+            Assert.Contains(from, line, StringComparison.Ordinal);
+            line = line.Replace(from, to, StringComparison.Ordinal);
+        }
+
+        return line;
+    }
+
+    private static ImmutableArray<ContentFile> GearFiles(params (string From, string To)[] edits) =>
+        ItemFixtures.EditedRepository(PropertyFixtures.Property(Gear(edits), "Test Gear"));
+
+    private static PropertyDefinition GearLoaded(params (string From, string To)[] edits) =>
+        ContentLoader.Load(GearFiles(edits)).Find<PropertyDefinition>("prop.test_gear")!;
+
+    private static ContentLoadException GearThrows(string from, string to)
+    {
+        var files = GearFiles((from, to));
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(files));
+        Assert.Equal(File, ex.File);
+        return ex;
+    }
+
+    // The gear fixture edited from -> to is refused at field.
+    private static void GearRefused(string from, string to, string field)
+    {
+        var files = GearFiles((from, to));
+        var ex = Assert.Throws<ContentLoadException>(() => ContentLoader.Load(files));
+        Assert.Equal(File, ex.File);
+        Assert.Equal($"$.properties[{PropertyFixtures.PropertyIndex(files, "prop.test_gear")}].{field}", ex.Field);
     }
 }
