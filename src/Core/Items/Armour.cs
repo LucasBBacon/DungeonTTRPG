@@ -288,6 +288,24 @@ public static class Armour
         CountsAsHeavyOf(rules, s, unit) ? rules.Armour.HeavyStealthPenalty : 0;
 
     /// <summary>
+    /// Whether <paramref name="unit"/> is Stiff (AR 6.1, AR 7.3; M1-17c lead's calls 8 and 10): the category of its worn
+    /// armour (<see cref="WornOf"/>: the inventory's armour slot or the seam's <see cref="MonsterArmour.Worn"/>) is in
+    /// <see cref="ArmourTuning.StiffCategories"/>. Natural armour is never Stiff; an untrained wearer still is. Derived:
+    /// never a condition. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static bool IsStiff(RulesContext rules, GameState s, UnitId unit) =>
+        WornOf(rules, s, UnitOf(rules, s, unit)) is { } worn && rules.Armour.StiffCategories.Contains(worn.Armour!.Category);
+
+    /// <summary>
+    /// Stiff's disadvantage flag (AR 7.3; M1-17c lead's call 10): <paramref name="skill"/> is Acrobatics and
+    /// <paramref name="unit"/> <see cref="IsStiff"/>. Both skill-check chokepoints, <c>Contests.PrepareSkill</c> and
+    /// <c>Resolution.SkillSetup</c>, OR it into the <c>extraDisadvantage</c> of the one D-15 fold, so an Acrobatics
+    /// advantage cancels it. Outside the AR-40 cap, which covers attacks only.
+    /// </summary>
+    internal static bool StiffDisadvantage(RulesContext rules, GameState s, UnitId unit, Skill skill) =>
+        skill == Skill.Acrobatics && IsStiff(rules, s, unit);
+
+    /// <summary>
     /// The Weighty penalty of <paramref name="unit"/> (critic S4): <see cref="ArmourTuning.HeavySpeedPenalty"/> when its
     /// worn armour is heavy, else 0. Reads worn heavy directly, never <see cref="CountsAsHeavyOf"/>.
     /// </summary>

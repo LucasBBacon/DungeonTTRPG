@@ -66,12 +66,19 @@ public static class Contests
             difficulty,
             Effects.RollModeOf(rules, s, [(defender, "saveRoll"), (defender, StatIds.RollTarget(save))]));
 
-    /// <summary>Bonus: the skill number. The mode folds <c>skillCheck</c> with the skill own target.</summary>
+    /// <summary>
+    /// Bonus: the skill number. The mode folds <c>skillCheck</c> with the skill own target. Stiff (M1-17c) is one more
+    /// disadvantage source (<see cref="Armour.StiffDisadvantage"/>), folded once with the rest (D-15).
+    /// </summary>
     public static ContestSetup PrepareSkill(RulesContext rules, GameState s, UnitId user, Skill skill, long difficulty) =>
         new(
             Effects.Number(rules, s, user, StatIds.Number(skill)),
             difficulty,
-            Effects.RollModeOf(rules, s, [(user, "skillCheck"), (user, StatIds.RollTarget(skill))]));
+            Effects.RollModeOf(
+                rules,
+                s,
+                [(user, "skillCheck", (UnitId?)null), (user, StatIds.RollTarget(skill), (UnitId?)null)],
+                Armour.StiffDisadvantage(rules, s, user, skill)));
 
     /// <summary>A skill check against another unit: 10 + its save for a save defence, its passive number itself otherwise.</summary>
     public static ContestSetup PrepareSkillVsUnit(

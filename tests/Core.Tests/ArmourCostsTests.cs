@@ -1,4 +1,6 @@
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
@@ -7,7 +9,8 @@ using static Dungeon.Core.Tests.ContestKit;
 
 namespace Dungeon.Core.Tests;
 
-// The class shares its name with its namespace, so name it explicitly inside this namespace.
+// The classes share their names with their namespaces, so name them explicitly inside this namespace.
+using Conditions = Dungeon.Core.Conditions.Conditions;
 using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
@@ -15,7 +18,8 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// less <see cref="ArmourTuning.HeavySpeedPenalty"/>) and Strained (below the worn armour's or active shield's Strength
 /// threshold, speed less <see cref="ArmourTuning.StrainedSpeedPenalty"/>, once) in the <c>speed</c> base, before the
 /// halving, <c>zero</c> and the floor; <see cref="Armour.HeavySpeedPenalty"/> and the worn-heavy half of
-/// <see cref="Armour.CountsAsHeavy"/>.
+/// <see cref="Armour.CountsAsHeavy"/>. Task 5: Stiff (worn medium or heavy armour, AR 7.3; lead's calls 8 and 10), one more
+/// disadvantage source on Acrobatics checks at both skill-check chokepoints, folded once with the rest (D-15).
 /// <para>
 /// Fixtures: as <see cref="ArmourStrainTests"/>, plus a <c>halve</c> and a <c>zero</c> speed condition (the zero record as
 /// <see cref="EffectFoldTests"/>'s). H is a party unit on <see cref="Fixtures.Stats"/> with the given Strength and
@@ -311,5 +315,153 @@ public class ArmourCostsTests
     {
         // pin: passes at HEAD; positive control: The_speed_table's chain mail rows.
         Assert.Equal(6, Speed(RulesContext.Empty, Fixtures.RingState(), Fixtures.Hero));
+    }
+
+    // M1-17c Task 5 (Stiff). The escape scene copies EscapeReleaseTests' (its helpers are private to its own rules): P1
+    // (party) at (2,2), P2 (party) at (3,2), E3 (enemy) at (2,3), E4 (enemy) at (3,3), in a fight in round 1, P1's turn
+    // first, P1 held by E3. Everything runs under StiffR: the repository content with one Acrobatics advantage trait.
+    private const string AcrobaticsEdge = "test.trait.acrobatics.edge";
+
+    // The seed Stiff_changes_an_escape_outcome finds, pinned so a stream or scene change fails loudly.
+    private const ulong StiffSeed = 3;
+
+    private static readonly UnitId P1 = new(1);
+    private static readonly UnitId E3 = new(3);
+
+    private static readonly RulesContext StiffR =
+        ItemFixtures.Rules(Def(AcrobaticsEdge, "trait", Roll("acrobaticsCheck", "advantage")));
+
+    private static GameState Calm(ulong seed) =>
+        GameState.Create(
+            GridMap.Parse(".......", ".......", ".......", ".......", "......."),
+            [
+                Fixtures.U(1, 2, 2),
+                Fixtures.U(2, 3, 2),
+                new Unit(E3, new GridPos(2, 3), Faction.Enemy, [], Fixtures.EnemyStats, 12),
+                new Unit(new UnitId(4), new GridPos(3, 3), Faction.Enemy, [], Fixtures.EnemyStats, 12),
+            ],
+            seed,
+            hero: P1);
+
+    private static GameState Fight(ulong seed) => AbilityFixtures.InCombat(Calm(seed), 1, 2, 3, 4);
+
+    // Fight(seed) with P1 held by E3.
+    private static GameState HeldByE3(ulong seed)
+    {
+        var (_, next, outcome, _) = Conditions.Run(
+            StiffR,
+            Fight(seed),
+            new ConditionApplication(Conditions.GrappledId, P1, new EffectSource(E3), ConditionEntry.SkillAction));
+        Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
+        return next;
+    }
+
+    // P1 in a chain shirt (medium: Stiff; not Weighty, no Clatter, no Strength threshold), seeded after the grapple.
+    private static GameState InChainShirt(GameState s) =>
+        ItemFixtures.Seed(StiffR, s, (ChainShirt, new ArmourSlot(P1), 1)).State;
+
+    private static GameState WithEdge(GameState s) => Effects.Apply(s, AcrobaticsEdge, P1, new EffectSource(P1));
+
+    private static StepResult Escape(GameState s, Skill skill)
+    {
+        var r = Engine.Apply(s, new EscapeCommand(P1, skill), StiffR);
+        Assert.True(r.Ok, r.Error.ToString());
+        return r;
+    }
+
+    private static SkillContested Contest(StepResult r) => r.Events.OfType<SkillContested>().Single();
+
+    [Theory]
+    [InlineData("chain_mail", true)]
+    [InlineData("chain_shirt", true)]
+    [InlineData("hide", true)]
+    [InlineData("leather", false)]
+    [InlineData("none", false)]
+    [InlineData("chain_mail_in_the_pack", false)]
+    [InlineData("seam_worn_hide", true)]
+    [InlineData("seam_natural", false)]
+    [InlineData("untrained_chain_shirt", true)]
+    public void IsStiff_reads_worn_medium_and_heavy(string row, bool stiff)
+    {
+        // AR 6.1, AR 7.3: worn armour whose category is in StiffCategories; natural armour never. Untrained wearers keep
+        // Stiff (lead's call 8).
+        var (rules, s, unit) = row switch
+        {
+            "chain_mail" => (Rules, State(Rules, 1, Worn(ChainMail)), H),
+            "chain_shirt" => (Rules, State(Rules, 1, Worn(ChainShirt)), H),
+            "hide" => (Rules, State(Rules, 1, Worn(Hide)), H),
+            "leather" => (Rules, State(Rules, 1, Worn(Leather)), H),
+            "none" => (Rules, State(Rules, 1), H),
+            "chain_mail_in_the_pack" => (Rules, State(Rules, 1, Packed(ChainMail)), H),
+            "seam_worn_hide" => (Rules.WithMonsterArmour([new MonsterArmour(E, Record(Rules, Hide), null, null)]), State(Rules, 1), E),
+            "seam_natural" => (Rules.WithMonsterArmour([new MonsterArmour(E, null, -2, null)]), State(Rules, 1), E),
+            "untrained_chain_shirt" => (
+                Rules.WithArmourTraining([new UnitArmourTraining(H, ArmourTraining.None, true)]),
+                State(Rules, 1, Worn(ChainShirt)),
+                H),
+            _ => throw new ArgumentOutOfRangeException(nameof(row), row, "Not a row."),
+        };
+        Assert.Equal(stiff, Armour.IsStiff(rules, s, unit));
+        Assert.Throws<ArgumentException>(() => Armour.IsStiff(rules, s, new UnitId(9)));
+    }
+
+    [Fact]
+    public void Stiff_escape_rolls_with_disadvantage()
+    {
+        // Review Focus 4; lead's call 10: Escape by Acrobatics is Stiff's live M1 reader (Contests.PrepareSkill).
+        var r = Escape(InChainShirt(HeldByE3(7)), Skill.Acrobatics);
+        Assert.Equal(RollMode.Disadvantage, Contest(r).Mode);
+        Assert.Equal(RollMode.Normal, Contest(Escape(HeldByE3(7), Skill.Acrobatics)).Mode);
+    }
+
+    [Fact]
+    public void Athletics_escape_is_not_Stiff()
+    {
+        // pin: passes at HEAD; positive control: Stiff_escape_rolls_with_disadvantage. Stiff is for Acrobatics only.
+        Assert.Equal(RollMode.Normal, Contest(Escape(InChainShirt(HeldByE3(7)), Skill.Athletics)).Mode);
+    }
+
+    [Fact]
+    public void An_acrobatics_advantage_cancels_Stiff()
+    {
+        // Review Focus 4 (D-15): Stiff joins the one fold, so an Acrobatics advantage cancels it to Normal.
+        Assert.Equal(RollMode.Normal, Contest(Escape(WithEdge(InChainShirt(HeldByE3(7))), Skill.Acrobatics)).Mode);
+        Assert.Equal(RollMode.Advantage, Contest(Escape(WithEdge(HeldByE3(7)), Skill.Acrobatics)).Mode);
+    }
+
+    [Fact]
+    public void Stiff_changes_an_escape_outcome()
+    {
+        // The outcome change: the first seed whose unarmoured Acrobatics escape succeeds and whose armoured one fails.
+        for (ulong seed = 1; seed < 2000; seed++)
+        {
+            var held = HeldByE3(seed);
+            var bare = Escape(held, Skill.Acrobatics);
+            var stiff = Escape(InChainShirt(held), Skill.Acrobatics);
+            if (Contest(bare).Success && !Contest(stiff).Success)
+            {
+                Assert.Equal(StiffSeed, seed);
+                Assert.Contains(bare.Events, e => e is GrappleEscaped);
+                Assert.DoesNotContain(stiff.Events, e => e is GrappleEscaped);
+                Assert.Equal(RollMode.Disadvantage, Contest(stiff).Mode);
+                return;
+            }
+        }
+
+        Assert.Fail("No seed gives the wanted outcome.");
+    }
+
+    [Fact]
+    public void Stiff_reaches_an_ability_skill_contest()
+    {
+        // The second chokepoint, Resolution.SkillSetup: Hide's resolve, retargeted to Acrobatics, has Stiff's
+        // disadvantage; Hide's own Stealth contest does not. No living enemy is needed (Hide's scope reads 0 with none).
+        var hideAct = StiffR.FindAbility("act.hide")!;
+        var stealth = (SkillResolve)hideAct.Resolve!;
+        var acro = stealth with { Skill = Skill.Acrobatics };
+        var s = ItemFixtures.Seed(StiffR, Fixtures.RingState(), (ChainShirt, new ArmourSlot(P1), 1)).State;
+        Assert.Equal(RollMode.Disadvantage, Resolution.SkillSetup(StiffR, s, P1, null, acro, hideAct).Mode);
+        Assert.Equal(RollMode.Normal, Resolution.SkillSetup(StiffR, s, P1, null, stealth, hideAct).Mode);
+        Assert.Equal(RollMode.Normal, Resolution.SkillSetup(StiffR, Fixtures.RingState(), P1, null, acro, hideAct).Mode);
     }
 }
