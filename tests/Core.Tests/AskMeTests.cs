@@ -396,6 +396,7 @@ public class AskMeTests
             ("a roll whose mode is not the setup's", asked with { Resolution = frame with { Roll = frame.Roll with { Mode = RollMode.Advantage, Second = 3 } } }),
             ("locked units out of order", asked with { Resolution = frame with { Locked = [Three, Hero], Index = 1 } }),
             ("a frame window that is not an attack roll's or an own save's", asked with { Resolution = frame with { Window = ReactionTrigger.LeaveZone } }),
+            ("an ally window on a frame", asked with { Resolution = frame with { Window = ReactionTrigger.AllyAttackRoll } }),
         };
         foreach (var (why, state) in bad)
         {

@@ -158,7 +158,7 @@ public static class Reactions
     /// Whether <paramref name="t"/> is a window whose reaction bonus raises the target's AC (an attack roll's) rather than
     /// a save's bonus. M1-17e lead's call 1.
     /// </summary>
-    internal static bool IsAcWindow(ReactionTrigger t) => t is ReactionTrigger.AttackRoll;
+    internal static bool IsAcWindow(ReactionTrigger t) => t is ReactionTrigger.AttackRoll or ReactionTrigger.AllyAttackRoll;
 
     /// <summary>
     /// The window for <paramref name="trigger"/> on <paramref name="target"/>, opened after the d20 is drawn and before

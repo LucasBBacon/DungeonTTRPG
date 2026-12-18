@@ -80,6 +80,7 @@
     {"key": "ability.act.search.name", "text": "Search", "field": "name"},
     {"key": "ability.act.shove.name", "text": "Shove", "field": "name"},
     {"key": "ability.act.shove_prone.name", "text": "Shove prone", "field": "name"},
+    {"key": "ability.react.interpose.name", "text": "Interpose", "field": "name"},
     {"key": "averb.ringed.name", "text": "Ringed", "field": "name"},
     {"key": "averb.ringed.text", "text": "The first time each fight that Bleeding would land on you, it does not.", "field": "line"},
     {"key": "averb.supple.name", "text": "Supple", "field": "name"},

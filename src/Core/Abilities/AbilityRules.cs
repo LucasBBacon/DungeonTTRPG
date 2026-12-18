@@ -157,6 +157,12 @@ internal static class AbilityRules
             return leaveProblem;
         }
 
+        // M1-17e lead's call 8: Interpose spends no pool; allies' charges (Guarding) are M2.
+        if (ability.Reaction is { Trigger: ReactionTrigger.AllyAttackRoll } && ability.Pool is not null)
+        {
+            return (Member(at, "pool"), "an allyAttackRoll reaction spends no pool: allies' charges (Guarding) arrive in M2.");
+        }
+
         return CheckForced(ability, Member(at, "forcedMovement"));
     }
 

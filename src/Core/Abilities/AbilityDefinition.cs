@@ -282,7 +282,7 @@ public enum OnHitPolicy
 
 /// <summary>
 /// The named points reactions hook into (AB 14.3). M1-11 has the two wards of AB 7.3's rule text; M1-14b adds
-/// <see cref="LeaveZone"/>, the opportunity attack's (W 8).
+/// <see cref="LeaveZone"/>, the opportunity attack's (W 8); M1-17e adds <see cref="AllyAttackRoll"/>, Interpose's.
 /// </summary>
 public enum ReactionTrigger
 {
@@ -300,6 +300,12 @@ public enum ReactionTrigger
     /// (<c>WeaponAttack.OpportunityWeapon</c>).
     /// </summary>
     LeaveZone,
+
+    /// <summary>
+    /// Between an attack roll against an adjacent ally of the holder and the hit being decided (AR 10.4 tier 2,
+    /// Interpose; M1-17e). Never written to a frame: asks stay the target's.
+    /// </summary>
+    AllyAttackRoll,
 }
 
 /// <summary>A reaction's trigger, its roll <paramref name="Bonus"/> and its default <paramref name="Policy"/> (null if the record gives none).</summary>
