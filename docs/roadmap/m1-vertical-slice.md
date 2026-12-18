@@ -1874,7 +1874,9 @@ only 17f bumps the save.
   AR-50; AR-45's magic-item citations and `CREDITS.md` line; Fitted,
   Muffled, element-proof, Quickdraw on a shield and the Spiked Boss set
   conflict live. Done-when share: none of its own.
-- **M1-17d-2, the shield bash** (rules 26, no save change):
+- **M1-17d-2, the shield bash**
+  ([plan](../superpowers/plans/2026-12-18-m1-17d-2-shield-bash.md);
+  **built**; rules 26, no save change):
   `AttackMode.Bash` and `AttackKind.Bash`; the bash frame and preview
   parity; the bash as an OA pick per owner answer Q6 (b) (after the haft,
   before the improvised blow); Spiked Boss's piercing bash, Heavy Push and
@@ -1883,8 +1885,9 @@ only 17f bumps the save.
   2 for allies and Interpose, then 3a); the Interpose record and trigger;
   Pry skips Interpose; Interpose and any reaction AC bonus deny Floorer
   (owner answer 36); carried from M1-17b (call 16): `Replan` is not
-  hardened against a shield moving during a suspension, so 17e and 17f
-  must recheck that once a reaction can move gear; the preview folds Interpose; Pry's box-3 row with an
+  hardened against a shield moving during a suspension (and a suspended
+  shield bash, whose frame holds the shield instance; M1-17d-2), so 17e
+  and 17f must recheck that once a reaction can move gear; the preview folds Interpose; Pry's box-3 row with an
   Interposer. Done-when share: box 1's "Reaction AC rule". **Ticks M1-16
   box 3.**
 - **M1-17f, Raise and the roll-mode cap** (the only save bump): Raise and
@@ -1908,7 +1911,7 @@ only 17f bumps the save.
 - Verbs Supple, Sure-Footed, Ringed → records **M1-17a** (**built**);
   switched off when untrained, Strained or a minion **M1-17c** (**built**); Supple and
   Sure-Footed live **M1-17f**; Ringed live **M1-17g**.
-- Shield bash → **M1-17d-2**. Raise → **M1-17f**. Interpose → **M1-17e**.
+- Shield bash → **M1-17d-2** (**built**). Raise → **M1-17f**. Interpose → **M1-17e**.
 - Roll-mode cap → **M1-17f**; crit cap → **M1-17g**.
 - Carried from M1-15a: the armour and shield records (`armour{}`,
   `shield{}`) → **M1-17a** (**built**; tests use the content records).
@@ -1926,7 +1929,7 @@ only 17f bumps the save.
     (**built (M1-17b)**: closed as unreachable in M1: one verb per weapon,
     and the flail is the only M1 Pry family; `WeaponAttack.SecondAc`
     applies Pry if a later weapon pairs them);
-  - the shield bash mode → **M1-17d-2**;
+  - the shield bash mode → **M1-17d-2** (**built**);
   - armour family `wave`, `strengthClass` (`heavyPlus`) and `verb`
     (`averb.*`) as typed armour family fields, with M1-16a's refusals,
     `WeaponStrengthClass` and the `verb.*`-only resolve kept weapon-only
@@ -1952,7 +1955,7 @@ only 17f bumps the save.
     **M1-17f**;
   - the shield bash as the OA pick before the unarmed strike (W 8; owner
     answer 9) → **M1-17d-2** (owner answer Q6 (b), 2026-12-18: after the
-    haft, before the improvised blow).
+    haft, before the improvised blow; **built**).
 - Carried from M1-16e-1 (records in M1-17d-1, owner answer 35):
   - Forestroke and the AR-40 cap (M1-16e-3: Forestroke is spent in
     `RecordAttackFacts` even when the roll folds or already has
@@ -1964,12 +1967,13 @@ only 17f bumps the save.
   - AR-50: Quickdraw on a shield → **M1-17d-1** (**built**);
     `props.verb.push` (Heavy Push, Driving) on a shield through its
     bash's Push, so a verb signature may match a shield bash verb (Wicket
-    Shield) → records **M1-17d-1** (**built**), live **M1-17d-2**;
+    Shield) → records **M1-17d-1** (**built**), live **M1-17d-2**
+    (**built**);
   - the armour 14.5 M1 rows (Spiked Boss, Raise, Hailguard) as `prop.*`
     records; Spiked Boss joins W 21.1 rule 11 and
     `QuickdrawTypeConflict` → records **M1-17d-1** (**built**; the
     Spiked Boss set conflict live **M1-17d-1**, its piercing bash
-    **M1-17d-2**; Raise and Hailguard live **M1-17f**);
+    **M1-17d-2** (**built**); Raise and Hailguard live **M1-17f**);
   - armour budgets for signatures (Hound-Collar Mail) → **M1-17d-1**
     (**built**);
   - AR 8.1 rule 8, the copy rule over `averb.*` (M1-17a lead's call 13)
@@ -1980,7 +1984,7 @@ only 17f bumps the save.
   - Wicket Shield (the Heavy Push and Driving readers key off the
     attack's push verb and source item, so the AR-50 shield bash above
     can reuse them) → ships **M1-17d-1** (**built**), live
-    **M1-17d-2**;
+    **M1-17d-2** (**built**);
   - Interpose, and any reaction AC bonus, denies Floorer (owner answer
     24's Graze basis, W 7.6): widen `parried` to "a reaction AC bonus was
     applied in the window" in `Struck`, `CleaveStruck` and
@@ -1997,7 +2001,8 @@ only 17f bumps the save.
   - the shield bash gate reads `IsStrainedBy(shield)` (AR 7.1, "the
     item's verb is off"); whether an untrained shield's bash is off is
     17d-2's call (no AR rule says so); never `Training.IsTrained` →
-    **M1-17d-2**;
+    **M1-17d-2** (**built**: the bash gate reads `IsStrainedBy(shield)`;
+    an untrained bash is legal with its Push off);
   - Supple and Sure-Footed read `Armour.VerbOf`;
     `ArmourVerbTests.Supple_is_inert_until_M1_17f` flips into an
     outcome-change test → **M1-17f**;
@@ -2014,14 +2019,16 @@ only 17f bumps the save.
     answers `[Strength]` for the bash before it reads the weapon record;
     the OA pick inserts the bash between the haft and the improvised blow
     (Q6 (b)); `Armour.IsShieldTrained` is not seam-aware, so a seam unit
-    mirrors `PartsOf`'s `entry is not null ||` form; `WeaponPreviewTests`
+    is refused the bash (AR 10.5; M1-17d-2 lead's call 3), and
+    `IsShieldTrained` stays seam-blind, as the seam never reaches it; `WeaponPreviewTests`
     `AssertDeclinedVerb` and `The_property_covers_every_kind` read
     `.Weapon!.Verb`, so they widen to the bash verb; an untrained bash is
     legal (Strength, no proficiency, Push and its signatures off, Spiked
     Boss on), a Strained bash loses Push with no attack disadvantage, the
-    bash is a mode of `act.attack` (Strength flat, never Exploit, Parry
+    bash is a mode of `act.attack` (any unprofiled main-hand
+    weapon-attack ability; M1-17d-2 lead's call 2) (Strength flat, never Exploit, Parry
     answers it), and the preview warns for an untrained or strained shield
-    → **M1-17d-2**;
+    → **M1-17d-2** (**built**);
   - Forewarned reads its `window` for `forewarnedOpen`; `grants` for
     Raise and Shadowed; the policy and the `nonMinion` filter for
     Hailguard; Raise's charged-AC kind; Ghost Step and Low Stance read
@@ -2044,7 +2051,7 @@ that ships it, and the PR that makes it live; until then it is inert.
 | Shadowed | 17d-1 | 17f (rides Raise's `grants.ability` widening; its pool is a 16e-3 per-item pool until 17g reconciles `fightUses`) |
 | Unbowed, Adamant, Double Ring | 17d-1 | 17g |
 | Quickdraw on a shield; the Spiked Boss set conflict | 17d-1 | 17d-1 |
-| Spiked Boss (bash type), Heavy Push and Driving on a shield | 17d-1 | 17d-2 |
+| Spiked Boss (bash type), Heavy Push and Driving on a shield | 17d-1 | 17d-2 (**built**) |
 | `<element>-proof` | 17d-1 | 17d-1, through the M1-09 resistance ladder (`src/Core/Damage/Ladder.cs`), with its rule 14 outcome-change test; no M1 notable carries one, and M1-33 places theme-authored lines |
 | The 11 AR 14.6 notables | 17d-1 | as their properties; loot channel M1-33 |
 
@@ -2428,6 +2435,12 @@ Carried from M1-17d-1: AR 8.1 rule 10's role check over `negates[]` (AR
 `armoured` trait joins `Armour.CountsAsHeavyOf`, and Muffled still wins
 (`Armour.QuietOf` silences the unit's Clatter; M1-17d-1 lead's call 11).
 
+Carried from M1-17d-2: AR 10.5's authored bash at-will, with `Profiled`
+support for a shield profile item (it reads `.Weapon!` today); a profiled
+monster or `MonsterArmours` seam unit is refused the bash until then
+(M1-17d-2 lead's call 3). Unprofiled enemies holding a shield bash as a
+hero does, and stop once they have profiles.
+
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
 - [ ] Every guard row passes at the lowest legal party AC (AR-20).
@@ -2501,6 +2514,9 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   [README AR 17.1 table](README.md#ar-171-on-the-m1-data)).
 - Carried from M1-17c: AI move planning reads `speed` or
   `Turns.MovementLeft`, never a literal 6 (armour lowers speed).
+- Carried from M1-17d-2: AI scoring and choice of the shield bash
+  (`attackMode: "bash"`; the default mode stays Melee), priced by the
+  forced-movement scorer (AR 10.5).
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -2640,6 +2656,10 @@ Old Ragged in a hand-built room.
   verdict "Strained: needs Str +{n}" (owner answer Q1); Lore and
   gear-line greying from `Armour.VerbStatus(...).Off`, with Minion and
   LaterWave reason strings.
+- Carried from M1-17d-2: the shield bash in the attack UI (choosing
+  `attackMode: "bash"`; the default mode stays Melee); the
+  `UntrainedShield` string "Not trained with shields" reworded with the
+  other greyed labels.
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
   D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:
@@ -3259,6 +3279,8 @@ early"; win rate = Descend from floor 1 (D-08).
   failure (AR 17.3; see the
   [README AR 17.1 table](README.md#ar-171-on-the-m1-data)).
 - Carried from M1-17c: the "Strained frequency: Rare" report (AR 17.3).
+- Carried from M1-17d-2: the "Bash use rate: Low but non-zero" report
+  (AR 17.3).
 
 **Done when:**
 - [ ] `Floor1BossSustain` passes (BUILD).

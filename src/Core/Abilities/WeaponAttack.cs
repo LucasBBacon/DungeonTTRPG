@@ -558,10 +558,11 @@ internal static class WeaponAttack
     /// Whether an attack from <paramref name="source"/> is a close attack, the delivery Parry answers (M1-16d-1 lead's call
     /// 13; owner answer 14: Parry's "melee" is every close attack): a melee or reach weapon, an improvised blow (the haft
     /// strike included: kind <see cref="AttackKind.Improvised"/> with <see cref="AttackSource.Haft"/>), a shield bash
-    /// (<see cref="AttackKind.Bash"/>; M1-17d-2 lead's call 10), or an unarmed strike; a natural attack takes these kinds through <c>Profiled</c>. A throw and a launcher's shot are not. This is
-    /// how Parry's data <see cref="VerbDefinition.Modes"/> (<c>["melee"]</c>) is read: as the delivery of the incoming
-    /// roll against the parrier, not as the wielder's own delivery (<see cref="VerbOf"/>'s reading, which Parry's trigger
-    /// never acts on).
+    /// (<see cref="AttackKind.Bash"/>; M1-17d-2 lead's call 10), or an unarmed strike; a natural attack takes these
+    /// kinds through <c>Profiled</c>. A throw and a launcher's shot are not. This is how Parry's data
+    /// <see cref="VerbDefinition.Modes"/> (<c>["melee"]</c>) is read: as the delivery of the incoming roll against
+    /// the parrier, not as the wielder's own delivery (<see cref="VerbOf"/>'s reading, which Parry's trigger never acts
+    /// on).
     /// </summary>
     internal static bool IsMeleeRoll(AttackSource source)
     {
@@ -752,10 +753,11 @@ internal static class WeaponAttack
     /// included, W 9.5);</item>
     /// <item>at distance 1, the unarmed strike: <c>act.attack</c> with <see cref="AttackMode.Unarmed"/>.</item>
     /// </list>
-    /// A focus holder falls to the unarmed strike: the focus bash (W 14) is M2. A monster (<see cref="IsMonster"/>) walks its <see cref="Unit.Abilities"/> in their ordinal order, skipping
-    /// <see cref="AbilityKind.Reaction"/> records and abilities with no profile, and takes the first whose melee source is
-    /// of kind Melee or Reach; at distance 1 with none, the first whose melee source is the haft (an item profile inside
-    /// its <c>minReach</c>), then the unarmed punch (<c>act.attack</c>, <see cref="AttackMode.Unarmed"/>). Draws nothing.
+    /// A focus holder falls to the unarmed strike: the focus bash (W 14) is M2. A monster (<see cref="IsMonster"/>)
+    /// walks its <see cref="Unit.Abilities"/> in their ordinal order, skipping <see cref="AbilityKind.Reaction"/>
+    /// records and abilities with no profile, and takes the first whose melee source is of kind Melee or Reach; at
+    /// distance 1 with none, the first whose melee source is the haft (an item profile inside its <c>minReach</c>),
+    /// then the unarmed punch (<c>act.attack</c>, <see cref="AttackMode.Unarmed"/>). Draws nothing.
     /// </summary>
     internal static ReactionWeapon? OpportunityWeapon(RulesContext rules, GameState s, UnitId holder, int distance)
     {

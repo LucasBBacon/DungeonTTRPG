@@ -84,6 +84,10 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
   records; the piercing reduction after Spiked Boss (AR 9.1). Later:
   `tower` for Hailguard (its `shieldKinds`), and Blued. Hushed ORs into
   `Armour.QuietOf` beside Muffled.
+- Carried from M1-17d-2: the focus bash (W 14), the focus holder's OA
+  stays the unarmed strike; Bashing Rim's Stagger reads the bash source
+  (`AttackKind.Bash`); revisit the Grants and Forestroke exclusion for
+  `AttackKind.Bash`.
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that

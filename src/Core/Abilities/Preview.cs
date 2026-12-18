@@ -53,14 +53,15 @@ public sealed record TargetPreview(
 
 /// <summary>
 /// A weapon attack previewed on one target (M1-16b-2): its <paramref name="Kind"/>, the roll <paramref name="Ability"/>
-/// chosen, the <paramref name="Weapon"/> item id (the shield for a bash; null for an unarmed strike), the <paramref name="ExploitDice"/> taken
-/// (0 when none), whether it is <paramref name="Strained"/> (W 10.1), <paramref name="Trained"/> and made
-/// <paramref name="RangedInMelee"/> (W 9.2). <paramref name="Warnings"/> are greyed-reason ids that never refuse
-/// (RM:963-966): <see cref="Weapons.StrainedReason"/> when Strained, then <see cref="Weapons.UntrainedReason"/> when the
-/// unit is untrained in the weapon. A bash (M1-17d-2) warns <see cref="Armour.UntrainedShieldReason"/> instead when the unit
-/// is untrained with shields, and its <see cref="Weapons.StrainedReason"/> is the shield's strain, with
-/// <paramref name="Strained"/> false. An improvised blow is untrained by rule, so it never warns, except the haft strike, a
-/// trained blow of the pike (ruling 3, WA-23), which warns when the unit is untrained in the pike's family.
+/// chosen, the <paramref name="Weapon"/> item id (the shield for a bash; null for an unarmed strike), the
+/// <paramref name="ExploitDice"/> taken (0 when none), whether it is <paramref name="Strained"/> (W 10.1),
+/// <paramref name="Trained"/> and made <paramref name="RangedInMelee"/> (W 9.2). <paramref name="Warnings"/> are
+/// greyed-reason ids that never refuse (RM:963-966): <see cref="Weapons.StrainedReason"/> when Strained, then
+/// <see cref="Weapons.UntrainedReason"/> when the unit is untrained in the weapon. A bash (M1-17d-2) warns
+/// <see cref="Armour.UntrainedShieldReason"/> instead when the unit is untrained with shields, and its
+/// <see cref="Weapons.StrainedReason"/> is the shield's strain, with <paramref name="Strained"/> false. An improvised
+/// blow is untrained by rule, so it never warns, except the haft strike, a trained blow of the pike (ruling 3, WA-23),
+/// which warns when the unit is untrained in the pike's family.
 /// <paramref name="Verb"/> is the id of the weapon's verb when it is on (<c>AttackPlan.Verb</c>, W 7.2 rule 5), else null.
 /// <paramref name="Verbs"/> are the lines of the verbs that can fire on this attack, in pipeline-step order (M1-16c-1):
 /// one line per verb that fires, empty when none. <paramref name="Declinable"/> is whether the player may decline the verb
@@ -399,7 +400,8 @@ public static partial class AbilityUse
             var damage = Expected(rules, paid, unit, plan.Parts, normal, crits, faces);
 
             // A bash is Strained by its shield, not by a weapon (M1-17d-2, lead's calls 7 and 11): the warning reads the
-            // attacker (`user`, never the target `unit`), and `Strained` stays false (W 10.1's disadvantage is weapons only).
+            // attacker (`user`, never the target `unit`), and `Strained` stays false (W 10.1's disadvantage is weapons
+            // only).
             var source = plan.Source;
             var warnings = ImmutableArray.CreateBuilder<string>();
             if (plan.Strained)

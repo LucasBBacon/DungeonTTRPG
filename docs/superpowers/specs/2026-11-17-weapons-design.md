@@ -810,7 +810,8 @@ these steps, in this order:
 
 1. **Declare** the attack and its mode: melee, reach, throw, launcher,
    off-hand, opportunity attack or Receive. `act.attack` takes the mode
-   as an input: `melee`, `throw`, `improvised` or `unarmed`; reach and
+   as an input: `melee`, `throw`, `improvised`, `unarmed` or `bash`
+   (the shield bash, armour design 10.2; M1-17d-2); reach and
    launcher follow from the weapon; off-hand, opportunity attack and
    Receive are set by the pipeline (M1-16c, M1-16d) **(agreed 2026-12-09,
    M1-16b ruling 1)**. **Grip (change AR-48; armour
@@ -1032,15 +1033,16 @@ attack of the same Attack action, a Nick attack included.
     2026-12-10, M1-16d owner answers 12 and 16)**.
   - Receive and the opportunity attack share the round's one reaction.
   - Which weapon: the main-hand weapon (11.3) if it can reach the mover;
-    otherwise the off-hand weapon, the haft strike, the improvised attack
-    or the unarmed strike, in that order **(agreed 2026-12-10, M1-16d
-    owner answer 9)** (the opportunity attack's pick; Receive attacks with
-    the Receive weapon itself, or its haft strike at distance 1 (with Short
+    otherwise the off-hand weapon, the haft strike, the shield bash
+    (shield-trained; owner answer Q6 (b), 2026-12-18), the improvised
+    attack or the unarmed strike, in that order **(agreed 2026-12-10,
+    M1-16d owner answer 9)** (the opportunity attack's pick; Receive
+    attacks with the Receive weapon itself, or its haft strike at distance 1 (with Short
     Grip, 18.4, the weapon's own thrust at distance 1, with disadvantage, is
     the pick for the opportunity attack and Receive **(M1-16e-2 lead's call
-    17; owner answer 25)**), never an
-    improvised blow or unarmed strike; M1-16d-2 lead's call 7, an owner
-    FYI). No legal M1 step enters distance 1 from outside a pike's zone,
+    17; owner answer 25)**), never a shield
+    bash, an improvised blow or an unarmed strike; M1-16d-2 lead's call 7,
+    an owner FYI). No legal M1 step enters distance 1 from outside a pike's zone,
     so in play a pike Receives only at distance 2; the haft branch keeps
     Receive's pick in line with the opportunity attack's.
 - **Movement and reactions:**
@@ -1196,8 +1198,9 @@ Special arrows and bolts are `coating` consumables tagged `launcher`
   (Strength 0). A documented adaptation (19). **(M1-16a, SRD check
   2026-12-05)**
 - Below the threshold the weapon is **Strained**: disadvantage on its
-  attacks, and its verb is off. It shows as one icon with the reason
-  `StrengthThreshold` (items design 7.3).
+  attacks (a shield bash is never Strained for its roll; armour design
+  7.1, M1-17d-2 lead's call 7), and its verb is off. It shows as one
+  icon with the reason `StrengthThreshold` (items design 7.3).
 - Strained is a **derived penalty, not a condition**, so it uses no
   condition budget and is never stored.
 - The threshold reads **Strength with gear counted, excluding conditions**
@@ -1761,6 +1764,7 @@ No two launchers share a verb.
 - **Tower shield (Later):** grants Interpose; soft Strength +1.
 - **Designed in the armour design** (section 10; the Reliquary Shield in
   10.2) **(change AR-44)**.
+- **As built in M1-17d-2:** see armour design 10.2 (`AttackMode.Bash`).
 
 ### 17.10 Natural weapons (monster ability templates, never items)
 
