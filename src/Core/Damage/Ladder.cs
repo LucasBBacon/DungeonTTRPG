@@ -11,8 +11,8 @@ public static class Ladder
     /// <summary>
     /// <paramref name="target"/>'s step for <paramref name="type"/>, from the ladder flags its active effects set
     /// (M1-09 plan call 6), or the target's worn armour is element-proof against the type (AR 14.3; M1-17d-1;
-    /// <see cref="Dungeon.Core.Items.Armour.IsProofAgainst"/>); flags and proof are ORed, so they count once, and two
-    /// sources of one resistance count once (SM 8.3). Immunity wins over everything, a weakness included; otherwise a
+    /// <see cref="Dungeon.Core.Items.Armour.IsProofAgainst"/>); flags and proof are ORed, so two sources of one
+    /// resistance count once (SM 8.3). Immunity wins over everything, a weakness included; otherwise a
     /// resistance and a weakness to the same type cancel to Normal (SM 8.3); otherwise the one set gives the step; with
     /// neither, Normal. Throws <see cref="InvalidOperationException"/> naming the item for an occupied armour slot whose
     /// record the rules lack or is not armour (M1-17d-1 Review Focus 4).

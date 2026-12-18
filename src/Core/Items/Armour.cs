@@ -201,7 +201,9 @@ public static class Armour
     /// item that is neither armour nor a shield. Null for a Fitted item (<see cref="PropertyRules.FittedId"/>; AR 7.1
     /// "Fitted removes the threshold"), before the family is read (M1-17d-1), so every strain reader follows. Throws
     /// <see cref="InvalidOperationException"/> naming the family when an armour or shield item's family is missing or
-    /// lacks the matching facts (critic S9).
+    /// lacks the matching facts (critic S9). A Fitted item returns null before that throw, which a loaded item never
+    /// reaches (the loader refuses an armour or shield item without its family), so the order matters only for a
+    /// hand-built record.
     /// </summary>
     public static int? Threshold(RulesContext rules, ItemDefinition item)
     {
@@ -422,9 +424,9 @@ public static class Armour
 
     /// <summary>
     /// Whether <paramref name="unit"/>'s armour verb is on and is <paramref name="averbId"/> (ordinal;
-    /// <see cref="VerbOf"/>). Every reader of an armour verb or its <c>props.averb.*</c> signature gates on this (17d,
-    /// 17f, 17g; AR 14.1: verb signatures are off whenever the verb is off). The shield bash gate is not an armour verb:
-    /// 17d decides it, reading <see cref="IsStrainedBy"/> of the shield for AR 7.1's "the item's verb is off" and never
+    /// <see cref="VerbOf"/>). Every reader of an armour verb or its <c>props.averb.*</c> signature gates on this (17f,
+    /// 17g; AR 14.1: verb signatures are off whenever the verb is off). The shield bash gate is not an armour verb:
+    /// M1-17d-2 decides it, reading <see cref="IsStrainedBy"/> of the shield for AR 7.1's "the item's verb is off" and never
     /// <see cref="Training.IsTrained"/>. Throws <see cref="ArgumentException"/> for a unit not in the state, and
     /// <see cref="ArgumentNullException"/> for a null <paramref name="averbId"/>: with no verb on, <see cref="VerbOf"/> is
     /// null, so a null id would otherwise read as on.

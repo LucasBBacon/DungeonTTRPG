@@ -1831,6 +1831,13 @@ trained, and never takes Exploit (it is Strength-rolled, 6.3)
   (`fverb.*`) included; `charge` properties are limited abilities and may.
   Each property declares its effect kinds from a closed list (20.1), which
   validation compares (21.1 rule 10).
+  **As built in M1-17d-1:** a property with a fight-start `window`
+  (Forewarned, `window: "fightStart"`) is limited for the copy rule, as a
+  `charge` property is, so `PropertyFacts.AlwaysOn` is no `charge` tag and
+  no window (owner answer Q-W). A window is refused on every weapon table,
+  so no weapon property's always-on status moves. Armour design 8.1 rule
+  8 extends this rule to `averb.*`, through the same check
+  (`content.W211.PropertyCopy`).
 - Quickdraw never sits on the same item as a `type` property (build time).
   A set that holds both is legal, but Quickdraw is suppressed while it
   does, with the reason code `QuickdrawTypeConflict` (runtime equip rule).
@@ -2110,8 +2117,12 @@ call 4)**.
 - **Armour verbs** (`averb.*`, armour design 16.1) declare `effectKinds[]`
   from the same closed list, which gains `incomingDisadvantage` (Supple;
   Sure-Footed's Shove half), `saveAdvantage` (Sure-Footed's Prone half)
-  and `preventCondition` (Ringed). No weapon verb or property declares
-  them **(M1-17a lead's call 13)**.
+  and `preventCondition` (Ringed). No weapon verb or weapon-table
+  property declares them (armour properties may, from M1-17d-1)
+  **(M1-17a lead's call 13)**. The list also gains `resistance`
+  (element-proof, M1-17d-1), appended last; only an `armourMajor`
+  property with a `resist {damageType}` descriptor declares it
+  **(M1-17d-1 lead's call 3)**.
 - Monster weapon at-wills are `weaponAttack: true` records and may
   declare `ability` (6.2; enemies 5.2); dice, reach and verb come from the
   held item **(agreed 2026-12-09, M1-16b ruling 1)**.

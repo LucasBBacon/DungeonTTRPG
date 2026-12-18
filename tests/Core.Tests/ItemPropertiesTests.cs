@@ -128,7 +128,8 @@ public class ItemPropertiesTests
             PropertyFixtures.Notable(Two, Longsword, "uncommon", "prop.converted_bludgeoning", "prop.converted_piercing"));
         Assert.Contains("prop.converted_piercing", ex.Message, StringComparison.Ordinal);
         Assert.Contains("prop.converted_bludgeoning", ex.Message, StringComparison.Ordinal);
-        Assert.Contains("second whole-weapon type change", ex.Message, StringComparison.Ordinal);
+        // M1-17d-1 Task 9: the message is item-neutral ("whole-item"), since a shield can now hold a type change.
+        Assert.Contains("second whole-item type change", ex.Message, StringComparison.Ordinal);
     }
 
     private static readonly (string File, Func<string, string> Edit)[] TwoTypeNotable =

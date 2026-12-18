@@ -241,6 +241,28 @@ public class ContentLoaderTests
         Assert.Single(set.All<CheckRow>());
     }
 
+    // AR 17.1 rule 11, the refusal half (M1-17d-1 lead's call 4): one table per record and unique ids, so a property id
+    // in two tables is a repeated prop.* id, refused at load at the later record. pin: passes at HEAD (the refusal is
+    // RejectDuplicateIds, shared by every kind); positive control: Two_checks_with_one_id_name_the_second.
+    [Fact]
+    public void A_property_id_given_twice_is_refused()
+    {
+        const string File = "items/properties.json";
+        var files = ItemFixtures.EditedRepository((File, text =>
+        {
+            int start = text.IndexOf("{\"id\": \"prop.fitted\"", StringComparison.Ordinal);
+            int end = text.IndexOf('\n', start);
+            string line = text[start..end].TrimEnd('\r');
+            Assert.EndsWith(",", line);
+            return text.Insert(start, line + "\n    ");
+        }));
+
+        var ex = LoadFails([.. files]);
+        Assert.Equal(File, ex.File);
+        Assert.Equal($"$.properties[{PropertyFixtures.PropertyIndex(files, "prop.fitted") + 1}].id", ex.Field);
+        Assert.Contains("id \"prop.fitted\" is used twice.", ex.Message, StringComparison.Ordinal);
+    }
+
     // --- Review Focus 2: order independence ---
 
     [Fact]

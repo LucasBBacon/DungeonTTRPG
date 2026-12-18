@@ -13,8 +13,10 @@ namespace Dungeon.Core.Tests;
 
 /// <summary>
 /// The property records, <c>items/properties.json</c> (M1-16e-1 Task 2; lead's calls 2, 3, 5, 6, 7, 9, 11 and 12, owner
-/// answer 18): the 34 M1 <c>prop.*</c> records of W 18.2, 18.3 and 18.4, their strings, the load refusals, the code list
-/// of properties carried out of M1 and the rarity budgets. Every refusal names its file and JSON path (MAIN 6.5).
+/// answer 18): the 52 M1 <c>prop.*</c> records (the 34 weapon records of W 18.2, 18.3 and 18.4 and, from M1-17d-1, the 18
+/// armour and shield records of AR 14.2-14.5, which <c>ArmourPropertyRecordTests</c> reads in detail), their strings, the
+/// load refusals, the code list of properties carried out of M1 and the rarity budgets. Every refusal names its file and
+/// JSON path (MAIN 6.5).
 /// </summary>
 public class PropertyRecordTests
 {
@@ -787,7 +789,7 @@ public class PropertyRecordTests
     }
 
     // Review Focus 3: a window is refused on every weapon table, so for a weapon-table record AlwaysOn is exactly "no
-    // charge tag". The repository half is pin: passes at HEAD (every record is on a weapon table here); positive control:
+    // charge tag". The repository half is pin: passes at HEAD (it reads the 34 weapon-table records only); positive control:
     // the window rows, where the same gear record is always on without its window and not with it.
     [Fact]
     public void A_weapon_table_record_is_always_on_exactly_without_charge()

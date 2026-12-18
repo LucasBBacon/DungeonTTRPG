@@ -334,7 +334,7 @@ public sealed class ArmourVerbNameCheck : ArmourRecordCheck
 /// name (<c>&lt;id&gt;.name</c>) equals, ignoring case, the display name of a condition (<c>cond.*</c>), a universal action
 /// (<c>ability.*</c>), a weapon verb (<c>verb.*</c>) or an armour verb (<c>averb.*</c>), or the name of an earlier property
 /// record in file order (at <c>$.properties[i]</c>, once per record). It reads every property record, so the armour and
-/// shield <c>prop.*</c> records join it when M1-17d loads them. Affixes, behaviour profiles and awareness states are named
+/// shield <c>prop.*</c> records joined it in M1-17d-1. Affixes, behaviour profiles and awareness states are named
 /// deferrals (M1-22, M1-23, M1-35).
 /// </summary>
 public sealed class ArmourPropertyNameCheck : ArmourRecordCheck
@@ -476,8 +476,9 @@ public sealed class ArmourSrdCheck : ArmourRecordCheck
 /// both are always on (<see cref="PropertyFacts.AlwaysOn"/>: no <c>charge</c> tag and no window), declare the same
 /// non-empty set of effect kinds, name the same signature verb or none, carry the same descriptor payloads (a
 /// <c>typeChange</c>'s mode and types, a <c>resist</c>'s type) and can sit on a common item category
-/// (<see cref="PropertyRules.Categories"/>; "eligibility is not duplication" otherwise). The id-in-two-tables half holds by
-/// construction: one <c>table</c> per record and unique ids, refused at load.
+/// (<see cref="PropertyRules.Categories"/>; "eligibility is not duplication" otherwise). Every record is compared, so a
+/// pair of weapon-table records that copy each other fails here too, not only gear pairs. The id-in-two-tables half holds
+/// by construction: one <c>table</c> per record and unique ids, refused at load.
 /// </summary>
 public sealed class ArmourOneTableCheck : ArmourRecordCheck
 {

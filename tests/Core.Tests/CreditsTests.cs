@@ -40,4 +40,14 @@ public class CreditsTests
             Collapse(Credits()),
             StringComparison.Ordinal);
     }
+
+    // AR-45 (AR 15; M1-17d-1): Fitted adapts Mithral Armor and Adamant adapts Adamantine Armor (SRD 5.2.1, Magic Items).
+    [Fact]
+    public void The_credits_name_the_magic_item_mechanisms()
+    {
+        Assert.Contains(
+            "the magic-item mechanisms of the Fitted (Mithral Armor) and Adamant (Adamantine Armor) properties",
+            Collapse(Credits()),
+            StringComparison.Ordinal);
+    }
 }

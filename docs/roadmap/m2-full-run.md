@@ -76,6 +76,14 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
   `LocationOccupied` (M1 has no reaction-granting armour, shield or
   trinket property); Plated's speed −1 and its `CountsAsHeavy` (AR 6.1,
   12.7); Hushed, which removes both parts of Clatter (AR 7.3).
+- Carried from M1-17d-1: plate's PR adds `notFamilies: ["family.plate"]`
+  to Adamant (AR 14.2's "not plate"; M1 has no plate family); the
+  buckler and reliquary shield kinds and their table rows (`shieldKinds`
+  on Guarding, `ShieldKind` widened); Warding Lining, Reprisal, Guarding,
+  Bashing Rim, Shelter and the M2-verb signatures as gear property
+  records; the piercing reduction after Spiked Boss (AR 9.1). Later:
+  `tower` for Hailguard (its `shieldKinds`), and Blued. Hushed ORs into
+  `Armour.QuietOf` beside Muffled.
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that

@@ -788,7 +788,8 @@ public sealed class ItemsKind : ContentKind
             }
         }
 
-        // Two whole-weapon type changes (Converted twice) would set the weapon's damage type twice (M1-16e-2 lead's call 19).
+        // Two whole-item type changes (Converted twice, or two on a shield) would set the item's damage type twice (M1-16e-2
+        // lead's call 19; item-neutral since M1-17d-1, as a shield can hold a type change).
         int firstWhole = -1;
         for (int k = 0; k < records.Count; k++)
         {
@@ -802,7 +803,7 @@ public sealed class ItemsKind : ContentKind
                 throw new ContentLoadException(
                     FileName,
                     Line(k),
-                    $"\"{ids[k]}\" is a second whole-weapon type change; \"{ids[firstWhole]}\" already sets this weapon's damage type (W 18.2 Converted).");
+                    $"\"{ids[k]}\" is a second whole-item type change; \"{ids[firstWhole]}\" already sets this item's damage type (W 18.2 Converted).");
             }
 
             firstWhole = k;

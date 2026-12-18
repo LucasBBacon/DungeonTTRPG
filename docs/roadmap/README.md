@@ -1001,7 +1001,7 @@ what catches it. `W211CheckTests` parses this table.
 | 8 | A soft threshold does not name the Strained penalty, or a record writes a threshold or training | refusal + check | the strict DTOs refuse a threshold or training on an item and a threshold on a family; `content.W211.StrainedNamed`: a built-wave weapon family without `strengthClass`, or a threshold with no `StrengthThreshold` greyed reason |
 | 9 | A focus lacks a tradition or an improvised bash | check + refusal | `content.W211.FocusShape`: a focus family without `focus{}` (its tradition) or without `improvised` (its bash); the family loader refuses a `focus{}` without `tradition` or `hands` |
 | 10 | A property is a bare number, or an always-on property copies an effect kind of the item's verb | refusal + check + deferral | the strict `PropertyDto` has no to-hit, damage or AC key (a bare number cannot be written); `content.W211.PropertyCopy`: an always-on property (no `charge` tag and no `window`; M1-17d-1 owner answer Q-W) on an item declares an effect kind the item's verb declares; signatures declare only what they add (M1-16e-1 lead's call 5); the focus-verb half waits for `focusVerb` (M2); it also walks armour (AR 8.1 rule 8) and shields since M1-17d-1 |
-| 11 | Quickdraw shares an item with a `type` property | check | `content.W211.QuickdrawType`: Quickdraw and a `type`-tagged property on one item; the loader accepts it so the check catches it; the set-level rule (`QuickdrawTypeConflict`) is built in M1-16e-3 as a warning id (`Weapons.QuickdrawConflictReason`, `QuickdrawTests.A_type_conflict_set_costs_the_bonus_and_reports_QuickdrawTypeConflict`); Spiked Boss joins it (M1-17d-1: the check walks shields) |
+| 11 | Quickdraw shares an item with a `type` property | check | `content.W211.QuickdrawType`: Quickdraw and a `type`-tagged property on one item; the loader accepts it so the check catches it; the set-level rule (`QuickdrawTypeConflict`) is built in M1-16e-3 as a warning id (`Weapons.QuickdrawConflictReason`, `QuickdrawTests.A_type_conflict_set_costs_the_bonus_and_reports_QuickdrawTypeConflict`); Spiked Boss joins it (M1-17d-1: the check walks every weapon, shield and armour item) |
 | 12 | More than two families have a per-attack type choice | check | `content.W211.AltTypeCap`, against `altDamageTypeFamiliesMax`, counting `altDamageType` and a fixed property whose `typeChange` lists 2 or more types; Converted and Edge name one type, so they are not choices |
 | 13 | A family is strictly dominated by another, training ignored | check | `content.W211.StrictDominance` (plan call 6a) |
 | 14 | A top-level group tag has fewer than 3 families across waves | check | `content.W211.GroupTagFamilies`: weapon and focus families, stubs counted, subtags `bow` and `crossbow` not |
@@ -2239,7 +2239,8 @@ the armour tuning yet: `armourClass` stays 10 + Dex, and no test number moves. O
 Owner answers of 2026-12-16 (34-36 are new; 1-33 bind as before and are listed in the notes above):
 34. **M1-17 ships as seven PRs, records first:** 17a records (data only); 17b AC query and Pry; 17c Strength strain,
     Weighty, Stiff, Clatter; 17d shield bash and shield properties; 17e reaction window with Interpose; 17f Raise and
-    the roll-mode cap (the only save bump); 17g gear prevention, crit cap, close-out.
+    the roll-mode cap (the only save bump); 17g gear prevention, crit cap, close-out. (Amended 2026-12-18 by QS: 17d
+    ships as 17d-1 and 17d-2, so eight PRs.)
 35. **Every M1 armour and shield property and notable ships as a record within M1-17** (the 16e-1 precedent). Each is
     made live in the PR that builds its rule, or marked inert until a named later step; M1-33 places them in loot.
 36. **Interpose, or any reaction AC bonus, stops Floorer** (answer 24's Graze basis); Binding Parry still needs an
@@ -2261,7 +2262,7 @@ list now says so. The magic-item mechanisms (Mithral, Adamantine, Arrow-Catching
 
 Lead's calls (one line each; the plan has the detail):
 1. Seven PRs, records first (answer 34). 17a is data only: rules 22, no save bump. Every M1-17 PR bumps the rules
-   version once; only 17f bumps the save.
+   version once per PR (17d-1 to 25, 17d-2 to 26); only 17f bumps the save.
 2. The armour and shield property records and the 11 AR 14.6 notables ship in 17d, the PR that lifts the non-weapon
    `base`/`properties` refusal (answer 35). This widens answer 34's 17d ("shield properties") to the armour property
    records too. The refusal's message now names M1-17d.
@@ -2291,7 +2292,8 @@ Lead's calls (one line each; the plan has the detail):
     Sure-Footed, `prevention` for Ringed); `hook` is from the closed `ArmourVerbHooks` table; `isReaction`, `srd`,
     `srdSource` and `adapted` are refused.
 13. Three effect kinds join the shared closed list, appended last: `incomingDisadvantage`, `saveAdvantage` and
-    `preventCondition`. No weapon verb or property declares them. AR 8.1 rule 8 (the copy rule over `averb.*`) is 17d's.
+    `preventCondition`. No weapon verb or weapon-table property declares them (armour properties may, from M1-17d-1).
+    AR 8.1 rule 8 (the copy rule over `averb.*`) is built in M1-17d-1 (`content.W211.PropertyCopy`).
 14. `negates[]` is distinct free strings: Sure-Footed `["prone", "shove"]`, Supple `["opportunityAttackZones"]`,
     Ringed `[]`. The spelling is provisional until M1-22.
 15. Validation prices: Supple 20, Sure-Footed 15, Ringed 10. A price key naming no armour verb is refused.
@@ -2311,7 +2313,8 @@ Lead's calls (one line each; the plan has the detail):
 Still-open owner questions (asked at the start of their PR, not now):
 - **Q4 (17f):** is Forestroke inside the AR-40 roll-mode cap? Recommended: outside.
 - **Q6 (17d):** where does the shield bash sit in the OA weapon order? Recommended: after the improvised blow and before
-  the unarmed strike.
+  the unarmed strike. Answered 2026-12-18 (M1-17d-1 notes): option (b), the bash after the haft and before the
+  improvised blow; this replaces the earlier recommendation (after the improvised blow).
 
 Rulings made while building (each in the plan's ledger):
 - Display names are Title Case ("Hide Armour"): NP N3 governs the case; NP-13 settled the "armour" form.
@@ -2603,9 +2606,9 @@ Versions and evidence:
   and `AR171Checks.cs` read `.Armour.Verb`). Pins passing at HEAD carry a comment naming their positive control. The
   LaterWave row runs (its overlay loads), so it is tested.
 
-Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17c": M1-17d
-(Fitted at `Armour.Threshold`, Muffled at `Armour.ClatterOf`, every `props.averb.*` reader gates on `Armour.VerbOn`,
-the bash gate reads `IsStrainedBy(shield)`, an untrained shield's bash is 17d's call); M1-17f (Supple and Sure-Footed
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17c":
+M1-17d-1 (Fitted at `Armour.Threshold`, Muffled at `Armour.ClatterOf`, the `VerbOn` contract); M1-17d-2 (the bash
+gate reads `IsStrainedBy(shield)`; an untrained shield's bash); M1-17f (Supple and Sure-Footed
 read `VerbOf`; `Supple_is_inert_until_M1_17f` flips); M1-17g (Ringed reads `VerbOf`; `Ringed_is_inert_until_M1_17g`
 flips); M1-18 (`ItemEquipped` shows `StrengthWarning`); M1-19 (the Vanguard's speed 5 at hero creation and in the
 kit); M1-22 (the `armoured` trait half of `CountsAsHeavy`, authored speed before Weighty and Strained, rules 4, 8 and
@@ -2614,6 +2617,160 @@ kit); M1-22 (the `armoured` trait half of `CountsAsHeavy`, authored speed before
 party-worst passive Stealth carries Clatter); M1-38 (the "Strained frequency: Rare" report); M2-03 (the reaction-cap
 suppression beside `LocationOccupied`, Plated, Hushed), M2-10 (Steal carries Clatter), M2-12 (slip-past, Planks and
 Squeezes read Stiff) and M2-13 (Stiff's named fallback) in [m2-full-run.md](m2-full-run.md).
+
+### M1-17d-1 notes for owners
+
+M1-17d-1 ([plan](../superpowers/plans/2026-12-18-m1-17d-1-gear-properties.md)) is the first of two PRs for M1-17d and
+the fourth of eight for M1-17. Armour and shields now carry properties. The property record gains four gear tables
+(`armourMinor`, `armourMajor`, `averb`, `shieldMinor`) with `hook`, `negates`, a fight-start `window`, a `resist`
+descriptor, the `resistance` effect kind and the SRD fields; the 18 M1 armour and shield records load, and Quickdraw
+is eligible on shields (AR-50). The item loader lets an armour or shield item take a base and properties by table and
+eligibility, and a signature carries one authored line outside its budget; the 11 AR 14.6 notables load, Hound-Collar
+Mail among them. AR 17.1 rule 11 is a check (`content.AR171.OneTable`), rule 14's hook half a load refusal, AR 8.1
+rule 8 widens `content.W211.PropertyCopy`, W 21.1 rule 11 walks shields, and SRD flags are checked on properties.
+Fitted, Muffled and the six element-proof records are live, and so are Quickdraw on a shield and the Spiked Boss set
+conflict; every other record is pinned inert, naming its PR. `CREDITS.md` names the magic-item mechanisms (AR-45).
+One rules bump (24 → 25), no save bump. The shield bash is M1-17d-2.
+
+Owner answers of 2026-12-18: the owner delegated every 17d question to the recommended answer. Each answer below is
+that delegated answer, stated plainly. Answers 34–36 bind as listed in the M1-17a notes, with 34's count amended by
+QS.
+- QS. May 17d ship as two PRs? Yes. M1-17d ships as 17d-1 (records and the live armour properties, rules 25) and
+  17d-2 (the shield bash, rules 26). This amends answer 34's count of seven PRs to eight.
+- Q6 (needed by 17d-2; recorded now). Where does the bash sit in the OA pick? Option (b): main hand, off-hand weapon,
+  the haft (distance 1), the shield bash (distance 1, shield-trained), the improvised blow, then the unarmed strike. W
+  8 binds the order to owner answer 9 (W:1034-1037). 17d-1 changes no OA pick.
+- Q-W. Forewarned's window. Option (a): `window: "fightStart"`, and `AlwaysOn` is no `charge` tag and no window.
+  Tumbler's Leathers and Ironwood Vest stay as authored. AR 8.1 rule 6 lists Forewarned among the unlimited passives
+  for the AR-40 priority; W 18.1 ties the copy-rule exemption to limited abilities; the window makes Forewarned limited
+  for the copy rule only. Options (b), narrowing AR 8.1 rule 8, and (c), re-authoring the two notables, were not taken.
+- Q3 is a lead's call, not a question. The element-proof display names are provisional and use the closed compound
+  spelling of the approved example: Fireproof, Coldproof, Acidproof, Lightningproof, Radiantproof, Necroticproof. They
+  are flagged for the damage-type theming pass (naming pass :609, :1247, :1342); `name_list.json` is not edited.
+
+Lead's calls (one line each; the plan has the detail):
+1. Table names: `PropertyTable` appends `ArmourMinor`, `ArmourMajor`, `Averb`, `ShieldMinor` (JSON `armourMinor`,
+   `armourMajor`, `averb`, `shieldMinor`); gear eligibility is data on `eligible`.
+2. `hook` is required on a build-wave gear record and refused on the weapon tables; the six proof records share
+   `hook.prop.proof`.
+3. Six `prop.proof_<element>` records, the `resistance` effect kind appended last (W 20.1 amended) and a `resist
+   {damageType}` descriptor for the six AR 14.3 elements; live through worn armour only, never a shield.
+4. AR 17.1 rule 11: both always on, equal non-empty kind sets, the same signature verb or none, equal descriptor
+   payloads, intersecting eligible categories; the id-in-two-tables half holds by construction.
+5. The signature line: `"signature": true` with one value-1 `properties.authored` outside `Budget(rarity)`;
+   `oncePerRun`, the echo check and the cache placement are M1-33.
+6. Fitted and Muffled never share an item: a symmetric load refusal (`notWith`), not a static check.
+7. Adamant's "not plate" is carried to M2 (no plate family); Hailguard's `tower` is Later.
+8. AR 8.1 rule 8 widens `content.W211.PropertyCopy` (same id), reading each item's verb through `Armour.DeclaredVerb`.
+9. Quickdraw's widening is data, `"eligible": {"shields": true}`; `shields` refuses the weapon keys beside it.
+10. Descriptors wait for their live PR: the policy and `nonMinion` filter, `grants` for Raise and Shadowed, Double
+    Ring's pool, Raise's charged-AC kind. Declared pools are inert with no spender.
+11. Muffled silences the unit's Clatter, not the armour's: when M1-22's `armoured` trait joins `CountsAsHeavyOf`,
+    Muffled still wins.
+12. Properties keep working when the verb is off; only signatures go off with it (W 10.2; AR 7.1). AR:965 explains the
+    Reliquary's focus exception, not a gate on a plain shield's properties.
+13. SRD flags on properties are a check, not a refusal (`content.W211.SrdSource`, `content.AR171.SrdAdapted`).
+14. No `Armour.SignatureOn` and no averb-table architecture test in 17d-1: nothing reads a signature yet (17f).
+15. Spiked Boss, Heavy Push and Driving on a shield ship here and go live in 17d-2; each is pinned inert naming
+    M1-17d-2. Quickdraw on a shield and the Spiked Boss set conflict are live here.
+16. The conflict label says "item": "Quickdraw is off while this set holds a type-changing item".
+17. Forewarned's window is `window: "fightStart"` (Q-W); 17f reads it for `forewarnedOpen`.
+18. No save bump: 17d-1 adds no state; `GenVersion`, `GenContent` and the stream handles do not move.
+19. Next step after merge: M1-17d-2 (the shield bash).
+
+Rulings made while building (each in the plan's ledger):
+- `PropertyRecordTests.A_weapon_table_record_is_always_on_exactly_without_charge` (Task 1) sweeps the weapon tables
+  only and asserts their 34 records: Forewarned's window is on a gear record (Task 2).
+- The `FamilyRecordTests` fixture gains `family.hide` as its last family, because Unbowed's `notFamilies` names it; no
+  path index moved.
+- `Armour.Threshold` returns null for a Fitted item before the missing-family throw; a loaded item never reaches that
+  throw, so only a hand-built record reads no threshold instead of throwing.
+- `Armour.IsProofAgainst` returns false for a unit not in the state (its siblings throw); `Ladder.StepFor`'s immunity
+  read throws first, so no caller reaches it.
+- `shields` and `signature` are checked by presence, so `false` is refused where the key may not sit.
+- Seeds found by search and asserted: Muffled Hauberk hides on seed 9 (natural 16, as 17c recorded), and Low Stance's
+  inert shove is seed 3.
+- The SRD pages were read off the SRD 5.2.1 PDF: Mithral Armor p. 231 (Fitted), Adamantine Armor p. 209 (Adamant).
+- The second whole-type-change refusal says "item", not "weapon" (a shield can hold a type change):
+  `"<id>" is a second whole-item type change; "<first>" already sets this item's damage type (W 18.2 Converted).`
+
+FYIs (what changes for players):
+- Fitted lifts strain. A Fitted heavy armour has no Strength threshold: its wearer is not Strained by it (no speed −2,
+  its verb stays on). Weighty, Clatter and Stiff stay. No M1 notable carries Fitted.
+- A Muffled Hauberk hides without Clatter. Its wearer's Hide check and passive Stealth carry no −5; it still counts as
+  heavy, is Weighty and Stiff.
+- An element-proof item halves its element, in the preview and in resolution, through the M1-09 ladder (two
+  resistances count once; a weakness cancels it; immunity wins). No M1 notable carries one, and no M1 source deals
+  elemental damage yet.
+- A Quickdraw shield swaps free, once per fight, like a Quickdraw weapon in the destination set (the main hand pays
+  first). No M1 notable shield carries Quickdraw.
+- Vowkeeper beside Hailstruck Shield is a `QuickdrawTypeConflict`: Spiked Boss is a `type` property, so the swap into
+  that set costs the bonus action and spends nothing.
+- Every notable's other properties are inert until 17d-2, 17f or 17g: Spiked Boss's piercing bash and Wicket Shield's
+  Heavy Push (17d-2); Forewarned, Ghost Step, Low Stance, Raise, Hailguard and Shadowed (17f); Unbowed, Adamant and
+  Double Ring (17g). Each has a pin naming its PR.
+- The SRD adaptations of Fitted and Adamant (Adamant on hide and as a per-rest charge, against the SRD's "medium or
+  heavy except hide", AR:1531-1536) are recorded as `adapted`; the owner may overrule.
+
+Behaviour changes: a Fitted heavy-armour wearer is never Strained by that armour (speed 5, not 3, at Str 0 in chain
+mail; its verb stays on); a Muffled wearer pays no Clatter (the Hide check and passive Stealth); a wearer of worn
+element-proof armour takes half from that element (preview and resolution); a set whose off hand holds a Quickdraw
+shield swaps free once per fight; Vowkeeper beside Hailstruck Shield reports `QuickdrawTypeConflict`. No existing
+seeded outcome moved: no existing state wears a notable. The throw surface widens to typed damage: `Ladder.StepFor`
+reads `Armour.WornOf`, so a non-armour record in an armour slot throws on every typed damage read and preview, as it
+already did on AC and speed; no existing test reaches one.
+
+Test numbers that moved:
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_twenty_five` (was `..._twenty_four`): 24 → 25.
+- Counts: `PropertyRecordTests.Every_M1_property_loads` 34 → 52, its `Ids` list +18, its value-1 `Assert.All` exempts
+  `prop.muffled` and the six `prop.proof_*` beside `prop.thunderous`, and a new count gives 8 value-2 records;
+  `PropertyRecordTests.The_charge_records_declare_their_pools` holders gain Adamant, Hailguard, Raise, Shadowed and
+  Unbowed; `ArmourContentTests.Every_armour_and_shield_item_is_bulky_and_not_beltable` 5 → 16;
+  `AR171CheckTests.Every_AR_17_1_rule_is_a_refusal_a_check_or_a_named_deferral` 6 → 7 AR171 ids, 11 off the deferred
+  list, row 11 re-pinned to `content.AR171.OneTable`.
+- Re-pinned: `AR171CheckTests.Rule_1_two_families_sharing_a_verb_fail_unless_allowlisted` gains a third edit (Tumbler's
+  Leathers' Ghost Step follows the verb to Low Stance);
+  `PropertyRecordTests.A_weapon_table_record_is_always_on_exactly_without_charge` reads the weapon tables only (34
+  records; ruling above).
+- Filtered, not moved: `NotableTests.There_are_twelve_notables` and `.No_notable_holds_a_property_carried_out_of_M1`
+  and `WeaponContentTests` filter `Category == Weapon` and keep 12;
+  `ArmourContentTests.Each_family_has_one_mundane_item_whose_block_equals_the_familys` filters `Base is null`.
+- Extended: `PropertyRecordTests.Every_field_changes_the_canonical_bytes`;
+  `WeaponRecordTests.Properties_and_base_change_the_canonical_bytes`; `AR171CheckTests.CheckIds`; `CreditsTests` +1.
+- Doc comment only: `ArchitectureTests.Only_Armour_reads_an_armour_verb_off_an_item` (it records
+  `Armour.DeclaredVerb`; the asserts are unedited).
+- Reworded: `NamingChecksTests.Quickdraw_type_conflict_has_a_greyed_row_and_string` ("type-changing item");
+  `ItemPropertiesTests.A_second_whole_type_change_is_refused` ("second whole-item type change").
+- Comment only: `ItemPropertiesTests.The_repository_potion_is_common_without_a_base_and_loads`; the
+  `PropertyRecordTests` class doc (52 records).
+- Fixture only: `FamilyRecordTests` (ruling above).
+- Unchanged and still green: `ItemPropertiesTests.Properties_on_a_non_weapon_are_refused`,
+  `ArmourVerbTests.Supple_is_inert_until_M1_17f` and `Ringed_is_inert_until_M1_17g`, every `OpportunityWeaponTests`
+  row.
+
+Versions and evidence:
+- Rules version 25 (the history line names the gear tables, the records, the item loader, the notables, Fitted,
+  Muffled and element-proof). Save version 20, unchanged; `GenVersion` 1. `ContentHashes.g.cs` `Manifest` and
+  `Display` were regenerated in the tasks that moved content; `GenContent` and `StreamHandles.g.cs` are unchanged (no
+  `registry/streams.json` edit).
+- New tests: `ArmourPropertyRecordTests`, `GearItemPropertyTests`, `SignatureBudgetTests`, `ArmourNotableTests`,
+  `ArmourProofTests`, `ArmourPropertyInertTests`; rows in `PropertyRecordTests` (the gear records and refusals),
+  `AR171CheckTests` (rule 11, rule 18 on properties), `W211CheckTests` (rule 10 on armour and shields, rule 11 on a
+  shield, rule 16 on properties), `ArmourStrainTests` (Fitted), `ArmourCostsTests` (Muffled), `HideSearchTests` (the
+  Muffled Hauberk), `QuickdrawTests` (Quickdraw on a shield, the Spiked Boss conflict), `ContentLoaderTests` (a
+  repeated `prop.*` id) and `CreditsTests` (AR-45). Pins passing at HEAD carry a comment naming their positive
+  control.
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17d-1":
+M1-17d-2 (the bash; flip `The_bash_properties_are_inert_until_M1_17d_2`; critic B2, S3, S4 and S12 of the 17d
+synthesis; `WeaponPreviewTests` `AssertDeclinedVerb` and `The_property_covers_every_kind` read `.Weapon!.Verb`; the
+synthesis's lead's calls L14–L17); M1-17f (Forewarned reads `window`; `grants` for Raise and Shadowed; Hailguard's
+policy and `nonMinion` filter; Raise's charged-AC kind; Ghost Step and Low Stance through `Armour.VerbOn`, with
+`Armour.SignatureOn` and its architecture test; flip the 17f pins); M1-17g (Unbowed, Adamant and their policy; Double
+Ring's pool reconciled with Ringed's; flip the 17g pins); M1-22 (rule 5's `negates[]` role check; the `armoured` trait
+joins `CountsAsHeavyOf` and Muffled still wins); M1-33 (notable placement, Hound-Collar Mail's cache, `oncePerRun`
+and the echo check); M2-03 (Adamant's `notFamilies: ["family.plate"]`, the buckler and reliquary kinds, the M2 gear
+rows, the piercing reduction after Spiked Boss; Later: `tower` for Hailguard, Blued).
 
 ### AR 17.1 on the M1 data
 
@@ -2634,7 +2791,7 @@ failing fixture still loads, so the check is what catches it. `AR171CheckTests` 
 | 8 | A minion's armour verb is not inert | deferral | M1-22 (the check); the runtime minion switch-off is built (M1-17c, `Armour.VerbStatus`) |
 | 9 | A monster-type Pitted source is on floor 1, not visible, or rusts non-metal armour | deferral | Later (Pitted) |
 | 10 | Armour or shields are not bulky, a property gives always-on AC, or a trinket or piece property declares an AC effect kind | refusal + deferral | bulky: `ItemRules` rule 3; always-on AC: no record kind has an AC key (the strict `PropertyDto`, pinned by `PropertyRecordTests.A_numeric_bonus_key_is_refused`, and the family, item and averb DTOs, pinned by `AR171CheckTests.Rule_10_no_armour_record_can_write_AC`), and Raise's charged +2 is read by id in M1-17f; trinket and piece AC kinds: M2 |
-| 11 | One table, one property: a property id in two tables, or two gear records declaring the same effect kinds and trigger | check + refusal | `content.AR171.OneTable`: a later always-on property with the same non-empty effect kinds, the same signature verb or none, the same `typeChange` or `resist` payload, and an intersecting eligible item category (AR 5.5) as an earlier one; the id-in-two-tables half is a refusal by construction (one `table` per record, unique ids) |
+| 11 | One table, one property: a property id in two tables, or two gear records declaring the same effect kinds and trigger | check + refusal | `content.AR171.OneTable`: a later always-on property with the same non-empty effect kinds, the same signature verb or none, the same `typeChange` or `resist` payload, and an intersecting eligible item category (AR 5.5) as an earlier one; the id-in-two-tables half is a refusal by construction (one `table` per record, unique ids; a repeated `prop.*` id is refused, `ContentLoaderTests.A_property_id_given_twice_is_refused`) |
 | 12 | An `averb.*` has no validation price | check | `content.AR171.VerbPrice`: an armour verb with no `validation.verbDefencePermille` key in `items/armour.json` (the loader refuses a price naming no armour verb) |
 | 13 | A `prop.*` or `averb.*` display name matches a condition, affix, awareness state, behaviour profile, universal action, verb or property | check + deferral | `content.AR171.VerbName`: an armour verb's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's or a property's; `content.AR171.PropName`: a property's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's, an armour verb's or an earlier property's (it reads every `prop.*` record; the armour and shield ones joined in M1-17d-1); affixes M1-22; behaviour profiles M1-23; awareness states M1-35 |
 | 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb or gear property without a known hook is refused (`ArmourVerbHooks`, `PropertyHooks`); weapon-table properties bind by id or descriptor and give no hook; each record's outcome-change test in the PR that makes it live (M1-17d-1, M1-17d-2, M1-17f, M1-17g; the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
@@ -2685,5 +2842,5 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-17d (shield bash and properties: the bash, the gear property tables, every M1 armour and
-shield `prop.*` record and the 11 AR 14.6 notables, Fitted and Muffled live), once M1-17c is merged.
+**Next step to start:** M1-17d-2 (the shield bash: `AttackMode.Bash`, the bash frame and preview, the OA pick per
+owner answer Q6 (b), Spiked Boss's piercing bash, Heavy Push and Driving on a shield live), once M1-17d-1 is merged.
