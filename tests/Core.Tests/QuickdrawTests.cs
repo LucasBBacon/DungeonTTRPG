@@ -29,10 +29,17 @@ public class QuickdrawTests
     private const string Dagger = "item.weapon.dagger";
     private const string Quickdraw = PropertyRules.QuickdrawId;
 
-    // Both conflict fixtures (the set pair and the single item) load in one context.
+    // M1-17d-1 Task 8 (lead's call 9; W 18.2's eligible column, AR-50): a common shield holding Quickdraw.
+    private const string ShieldQuick = "item.shield.test_quickdraw_shield";
+    private const string Hailstruck = "item.shield.hailstruck_shield";
+
+    // Both conflict fixtures (the set pair and the single item) and the Quickdraw shield load in one context.
     private static readonly RulesContext R = RulesContext.Create(
         ItemFixtures.RepositoryWith(
-            [.. SignatureFixtures.Edits, .. ChargeFixtures.Edits, .. PropertyFixtures.QuickdrawConverted, WeaponFixtures.EffectsEdit([])]),
+            [
+                .. SignatureFixtures.Edits, .. ChargeFixtures.Edits, .. PropertyFixtures.QuickdrawConverted,
+                .. PropertyFixtures.Notable(ShieldQuick, ItemFixtures.Shield, "common", Quickdraw), WeaponFixtures.EffectsEdit([]),
+            ]),
         pools: AbilityFixtures.PoolTable,
         items: [.. ItemFixtures.All]);
 
@@ -63,11 +70,13 @@ public class QuickdrawTests
 
     private static ItemInstance Item(GameState s, int id) => s.Items.Single(i => i.Id == id);
 
-    private static StepResult Swap(GameState s) => Engine.Apply(s, new SwapWeaponSetsCommand(H), R);
+    private static StepResult Swap(GameState s) => Swap(s, R);
 
-    private static StepResult Swapped(GameState s)
+    private static StepResult Swap(GameState s, RulesContext rules) => Engine.Apply(s, new SwapWeaponSetsCommand(H), rules);
+
+    private static StepResult Swapped(GameState s, RulesContext? rules = null)
     {
-        var r = Swap(s);
+        var r = Swap(s, rules ?? R);
         Assert.Equal(CommandError.None, r.Error);
         return r;
     }
@@ -291,6 +300,97 @@ public class QuickdrawTests
         var r = Swapped(s);
         Assert.Equal(StateDigest.Of(InventoryFold.ApplyAll(s, r.Events)), StateDigest.Of(r.State));
         Assert.True(InventoryFold.ApplyAll(s, r.Events).Items.SequenceEqual(r.State.Items));
+    }
+
+    // --- A Quickdraw shield (M1-17d-1 Task 8; lead's calls 9, 12 and 16; AR-50) ---
+    // pin: passes at HEAD of this branch (Tasks 2-4 made the records load; SwapCost, AddFacts and ItemPools read both hands
+    // of the destination set with no category filter); positive control: A_swap_to_a_Quickdraw_set_is_free_and_spends,
+    // the same reader on a weapon.
+
+    [Fact]
+    public void A_swap_to_a_set_with_a_Quickdraw_shield_is_free_and_spends_the_shield()
+    {
+        // Set B: a plain longsword (item 2) and the Quickdraw shield (item 3) in the off hand.
+        var s = Fighting(Longsword, ShieldQuick);
+        Assert.Equal(ItemCategory.Shield, R.FindItem(Item(s, 3).Record)!.Category);
+        Assert.Equal(1, ItemPools.Current(R, s, Item(s, 3), Quickdraw));
+        Assert.Equal((3, null), CombatItems.SwapCost(R, s, H));
+
+        var r = Swapped(s);
+
+        Assert.Equal<GameEvent>([new WeaponSetsSwapped(H), new ItemChargeSpent(H, 3, Quickdraw)], r.Events);
+        Assert.False(Budget(r.State).BonusUsed);
+        Assert.Equal(Budget(s), Budget(r.State));
+        Assert.Equal(new[] { new PoolSpend(Quickdraw, 1) }, Item(r.State, 3).Pools.ToArray());
+        Assert.Equal(0, ItemPools.Current(R, r.State, Item(r.State, 3), Quickdraw));
+        Assert.Empty(Item(r.State, 2).Pools);
+    }
+
+    [Fact]
+    public void Main_hand_Quickdraw_pays_before_the_shield()
+    {
+        // Set B: the Vowkeeper (item 2, Quickdraw) in the main hand, the Quickdraw shield (item 3) in the off hand.
+        var s = Fighting(Vowkeeper, ShieldQuick);
+        Assert.Equal((2, null), CombatItems.SwapCost(R, s, H));
+
+        var r = Swapped(s);
+
+        Assert.Equal<GameEvent>([new WeaponSetsSwapped(H), new ItemChargeSpent(H, 2, Quickdraw)], r.Events);
+        Assert.False(Budget(r.State).BonusUsed);
+        Assert.Empty(Item(r.State, 3).Pools);
+        Assert.Equal(1, ItemPools.Current(R, r.State, Item(r.State, 3), Quickdraw));
+    }
+
+    [Fact]
+    public void The_next_fight_refills_the_shield()
+    {
+        var spent = Swapped(Fighting(Longsword, ShieldQuick)).State;
+        Assert.Equal(0, ItemPools.Current(R, spent, Item(spent, 3), Quickdraw));
+
+        // The fight ends; the swap back out of combat is free and spends nothing.
+        var calm = Swapped(spent with { Combat = null }).State;
+        Assert.Equal(WeaponSetId.A, calm.FindUnit(H)!.ActiveSet);
+        Assert.Equal(new[] { new PoolSpend(Quickdraw, 1) }, Item(calm, 3).Pools.ToArray());
+
+        // A new fight refills it at combat start; with the hero holding the turn, the swap is free and spends again.
+        var (_, begun) = Turns.BeginCombat(R, calm);
+        Assert.Empty(Item(begun, 3).Pools);
+        var second = Swapped(begun with { Combat = new CombatState([H, A, F], 0, 1) });
+        Assert.False(Budget(second.State).BonusUsed);
+        Assert.Equal<GameEvent>([new WeaponSetsSwapped(H), new ItemChargeSpent(H, 3, Quickdraw)], second.Events);
+    }
+
+    [Fact]
+    public void An_untrained_shield_still_pays_Quickdraw()
+    {
+        // Lead's call 12 (critic S7; W 10.2, AR 7.1): properties keep working without training; only signatures go off
+        // with the verb. OD-9 keeps an untrained hero from equipping a shield in play (PartyView); the seam reaches it.
+        var untrained = R.WithArmourTraining([new UnitArmourTraining(H, ArmourTraining.Heavy, Shields: false)]);
+        var s = Fighting(Longsword, ShieldQuick);
+        Assert.Equal((3, null), CombatItems.SwapCost(untrained, s, H));
+
+        var r = Swapped(s, untrained);
+
+        Assert.Equal<GameEvent>([new WeaponSetsSwapped(H), new ItemChargeSpent(H, 3, Quickdraw)], r.Events);
+        Assert.False(Budget(r.State).BonusUsed);
+        Assert.Equal(0, ItemPools.Current(untrained, r.State, Item(r.State, 3), Quickdraw));
+    }
+
+    [Fact]
+    public void Vowkeeper_beside_Hailstruck_Shield_reports_QuickdrawTypeConflict()
+    {
+        // Real content (lead's calls 15 and 16): Hailstruck's Spiked Boss is a `type` property (whole, piercing), so the
+        // set fails W 21.1 rule 11 and Quickdraw is suppressed: a warning, never a refusal.
+        var s = Fighting(Vowkeeper, Hailstruck);
+        Assert.Equal(1, ItemPools.Current(R, s, Item(s, 2), Quickdraw));
+
+        Assert.Equal((null, "QuickdrawTypeConflict"), CombatItems.SwapCost(R, s, H));
+        var r = Swapped(s);
+
+        Assert.True(Budget(r.State).BonusUsed);
+        Assert.Equal<GameEvent>([new WeaponSetsSwapped(H)], r.Events);
+        Assert.Empty(Item(r.State, 2).Pools);
+        Assert.Equal(1, ItemPools.Current(R, r.State, Item(r.State, 2), Quickdraw));
     }
 
     private static GameState Insert(GameState s, string condition) =>
