@@ -107,6 +107,11 @@ public class WeaponPreviewTests
     /// (the window shut; 703); the same at Keen's advantage (Advantage to Normal, the window open; 704); the same in round 2
     /// (no gear; 705); a longbow at Keen and Shaky on a Hailstruck F (a cancelling Normal: no gear, unspent; lead's call 3;
     /// 706); a mace opener on a Tumbler's F (Forewarned in preview and resolution; Review Focus 1; 707).
+    /// M1-17g-1 Task 5 (lead's call 12): the band widened to 700-710 for Unbowed, F's AC pinned at 6 and its Fortitude so
+    /// P(save fails) is one half. The rows: a mace in round 2 on a Kneeguard Mail F with its charge (the Topple line at 0 and
+    /// an Unbowed line after it; a hit and a failed save spend; 708); the same with F's charge spent and F Frail (no Unbowed
+    /// line, F floored by its failed save; 709); and a Bonebreaker in round 2 on a Linkmender's Shirt F under Fumbling (a
+    /// Floorer near miss and an auto-failed save spend; 710).
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -146,12 +151,18 @@ public class WeaponPreviewTests
         ("item.weapon.mace", AttackMode.Melee, 705),
         ("item.weapon.longbow", AttackMode.Melee, 706),
         ("item.weapon.mace", AttackMode.Melee, 707),
+        ("item.weapon.mace", AttackMode.Melee, 708),
+        ("item.weapon.mace", AttackMode.Melee, 709),
+        ("item.weapon.bonebreaker_mace", AttackMode.Melee, 710),
     ];
 
     /// <summary>
-    /// The gear band (M1-17f-2 Task 6; lead's call 25): one row per Melee seed 700-707, read by <see cref="Generate"/> in
-    /// place of the drawn values. GearRoll: 0 F wears the Ironwood Vest; 1 Tumbler's Leathers; 2 plain leather; 3 F holds
-    /// only the Hailstruck Shield; 4 the Ironwood Vest and the Hailstruck Shield. GearClock: 0 in a fight, round 1, F's
+    /// The gear band (M1-17f-2 Task 6; lead's call 25): one row per Melee seed 700-710 (708-710 since M1-17g-1 Task 5), read
+    /// by <see cref="Generate"/> in place of the drawn values. GearRoll: 0 F wears the Ironwood Vest; 1 Tumbler's Leathers;
+    /// 2 plain leather; 3 F holds only the Hailstruck Shield; 4 the Ironwood Vest and the Hailstruck Shield; and the
+    /// band-only values (never drawn) 5 Kneeguard Mail (Unbowed charged); 6 Kneeguard Mail, its Unbowed charge spent; 7
+    /// Linkmender's Shirt (Unbowed charged) with F under Fumbling. On 5-7 F's AC is 6 and its Fortitude is pinned so P(save
+    /// fails) is one half, then 6 makes F Frail (every rolled save fails). GearClock: 0 in a fight, round 1, F's
     /// first turn pending (F is in slot 1); 1 round 2 (F's Forewarned closed); 2 out of combat (an opener). RollMode and
     /// Parry are the drawn inputs' codes; Distance is the distance itself.
     /// </summary>
@@ -165,6 +176,9 @@ public class WeaponPreviewTests
         (0, 1, 0, 0, 1),
         (3, 0, 3, 0, 2),
         (1, 2, 0, 0, 1),
+        (5, 1, 0, 0, 1),
+        (6, 1, 0, 0, 1),
+        (7, 1, 0, 0, 1),
     ];
 
     // M1-17f-2 Task 6 (lead's call 20): a gear line is the roll-mode cap's one effect, named by its source.
@@ -400,12 +414,15 @@ public class WeaponPreviewTests
         }
 
         // M1-17f-2 Task 6 (lead's call 25; critique window-preview/F1): the gear band. These draws trail interposeAt, so no
-        // earlier value moves, and are drawn on every case; they apply only in the Melee seed band 700-707 (a gate, not a
-        // draw), which holds no existing row's seed. In the band the incidental draws are forced off and
-        // (gearRoll, gearClock, rollMode, parry, distance) is read from GearBand: no seed search.
-        int gearRoll = rng.Next(5);  // 0 Ironwood Vest; 1 Tumbler's Leathers; 2 plain leather; 3 Hailstruck only; 4 Ironwood + Hailstruck
+        // earlier value moves, and are drawn on every case; they apply only in the Melee seed band 700-710 (a gate, not a
+        // draw; 708-710 since M1-17g-1 Task 5), which holds no existing row's seed. In the band the incidental draws are
+        // forced off and (gearRoll, gearClock, rollMode, parry, distance) is read from GearBand: no seed search.
+        // 0 Ironwood Vest; 1 Tumbler's Leathers; 2 plain leather; 3 Hailstruck only; 4 Ironwood + Hailstruck. Band-only
+        // values (M1-17g-1 Task 5; read from GearBand, never drawn): 5 Kneeguard Mail; 6 Kneeguard Mail spent (+ Frail); 7
+        // Linkmender's Shirt (+ Fumbling).
+        int gearRoll = rng.Next(5);
         int gearClock = rng.Next(3); // 0 F's first turn pending; 1 round 2; 2 out of combat (an opener)
-        bool gearBand = mode == AttackMode.Melee && seed is >= 700 and <= 707;
+        bool gearBand = mode == AttackMode.Melee && seed is >= 700 and <= 710;
         if (gearBand)
         {
             var row = GearBand[seed - 700];
@@ -493,17 +510,24 @@ public class WeaponPreviewTests
         }
 
         // M1-17f-2 Task 6 (critique window-preview/F2): F's body armour in the gear band, before the AC delta, so the drawn
-        // AC still holds.
+        // AC still holds. M1-17g-1 Task 5: 5-7 wear Unbowed; 6 spends F's one charge right after the seed (Generate keeps
+        // no instance id, so it is read back off F's armour slot).
         string? armour = !gearBand ? null : gearRoll switch
         {
             0 or 4 => ForewarnedTests.IronwoodVest,
             1 => ForewarnedTests.TumblersLeathers,
             2 => RollModeCapTests.Leather,
+            5 or 6 => UnbowedTests.KneeguardMail,
+            7 => RingedTests.LinkmendersShirt,
             _ => null,
         };
         if (armour is not null)
         {
             s = ItemFixtures.Seed(Base, s, (armour, new ArmourSlot(F), 1)).State;
+            if (gearRoll == 6)
+            {
+                s = ItemPools.Spend(s, F, Inventory.At(s, new ArmourSlot(F))!.Id, PropertyRules.UnbowedId).Next;
+            }
         }
 
         if (parry > 0)
@@ -530,10 +554,39 @@ public class WeaponPreviewTests
             s = Give(s, H, ShakyId);
         }
 
+        // M1-17g-1 Task 5 (controller's ruling): the Unbowed rows pin F's AC at 6 (a gate, not a draw, so no seed moves), as
+        // the band forces its incidental draws, so their fixed seeds reach the Topple save: the verbatim seeds missed.
+        if (gearBand && gearRoll is 5 or 6 or 7)
+        {
+            ac = 6;
+        }
+
         long delta = ac - Effects.Number(Base, s, F, "armourClass");
         if (delta != 0)
         {
             s = Give(s, F, AcId((int)delta));
+        }
+
+        // M1-17g-1 Task 5: the Unbowed rows pin F's Fortitude so P(save fails) is one half (as Floorer_preview_is_exact
+        // does); 6 makes F Frail (Fortitude -50, so its rolled save fails: the verbatim seed passed it) and 7 puts F under
+        // Fumbling (gates, not draws, so no seed moves).
+        if (gearBand && gearRoll is 5 or 6 or 7)
+        {
+            long fort = Effects.Number(Base, s, H, "abilityDifficulty") - 11 - Effects.Number(Base, s, F, "fortitude");
+            if (fort != 0)
+            {
+                s = Give(s, F, FortId((int)fort));
+            }
+
+            if (gearRoll == 6)
+            {
+                s = Give(s, F, FrailId);
+            }
+
+            if (gearRoll == 7)
+            {
+                s = Give(s, F, FumblingId);
+            }
         }
 
         if (behind)
@@ -802,6 +855,86 @@ public class WeaponPreviewTests
         }
     }
 
+    [Fact]
+    public void The_Unbowed_band_rows_have_their_lines()
+    {
+        // M1-17g-1 Task 5 (lead's call 12; Review Focus 2): each Unbowed band row's lines and its resolution on its fixed
+        // seed. 708 (a mace on a charged Kneeguard Mail F) and 710 (a Bonebreaker on a charged Linkmender's Shirt F under
+        // Fumbling): the Topple line at 0 and an Unbowed line above 0 right after it; F's Unbowed spent count rises by 1
+        // exactly when F's save failed (rolled or auto-failed), and F is never Prone. 709 (708's F with its charge spent):
+        // no Unbowed line, a Topple line above 0, nothing spent or fired, and F Prone exactly when its save failed. Each
+        // row's own outcome on its fixed seed (the band's AC 6, Frail and Fumbling; the controller's ruling): 708 hits and
+        // fails its rolled save, so it spends; 709 hits and fails its rolled save (Frail), so F is Prone; 710 is a Floorer
+        // near miss whose save is auto-failed (Fumbling), so it spends.
+        (string Item, int Seed, bool Charged, bool Hit, bool AutoFail)[] rows =
+        [
+            ("item.weapon.mace", 708, true, true, false),
+            ("item.weapon.mace", 709, false, true, false),
+            (Bonebreaker, 710, true, false, true),
+        ];
+        int spends = 0;
+        foreach (var row in rows)
+        {
+            Assert.Contains((row.Item, AttackMode.Melee, row.Seed), VerbRows);
+            var c = Generate(row.Item, AttackMode.Melee, row.Seed);
+            var p = c.Preview();
+            Assert.Equal(CommandError.None, p.Error);
+            var verbs = Assert.Single(p.Targets).Attack!.Verbs;
+            var topple = Assert.Single(verbs, v => v.Verb == VerbIds.Topple);
+            var unbowedLine = verbs.SingleOrDefault(v => v.Verb == PropertyRules.UnbowedId);
+            if (row.Charged)
+            {
+                Assert.Equal(Rational.Of(0, 1), topple.Chance);
+                Assert.NotNull(unbowedLine);
+                Assert.Equal(verbs.IndexOf(topple) + 1, verbs.IndexOf(unbowedLine));
+                Assert.NotEqual(Rational.Of(0, 1), unbowedLine.Chance);
+            }
+            else
+            {
+                Assert.Null(unbowedLine);
+                Assert.NotEqual(Rational.Of(0, 1), topple.Chance);
+            }
+
+            var mail = Inventory.At(c.S, new ArmourSlot(F))!;
+            var r = c.Resolve();
+            Assert.True(r.Ok, r.Error.ToString());
+            bool rolledFail = r.Events.Any(e => e is SaveRolled { Result.Success: false } sr && sr.Target == F);
+            bool autoFailed = r.Events.Any(e => e is SaveAutoFailed a && a.Unit == F);
+            bool failed = rolledFail || autoFailed;
+            Assert.Equal(row.Hit, r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result.Hit);
+            Assert.Equal((!row.AutoFail, row.AutoFail), (rolledFail, autoFailed));
+            int before = ItemPools.Spent(mail, PropertyRules.UnbowedId);
+            int after = ItemPools.Spent(Inventory.Find(r.State, mail.Id)!, PropertyRules.UnbowedId);
+            bool prone = r.State.Effects.Any(e => e.EffectId == Conditions.ProneId && e.Holder == F);
+            if (row.Charged)
+            {
+                Assert.Equal(failed ? 1 : 0, after - before);
+                Assert.False(prone);
+                spends += after - before;
+            }
+            else
+            {
+                Assert.Equal((1, 1), (before, after));
+                Assert.DoesNotContain(r.Events, e => e is ArmourVerbFired);
+                Assert.Equal(failed, prone);
+                // The Prone check is not vacuous: 709's fixed seed reaches a failed save.
+                Assert.Contains(r.Events, e => (e is SaveRolled { Result.Success: false } sr && sr.Target == F) || (e is SaveAutoFailed a && a.Unit == F));
+            }
+
+            // 710's F is under Fumbling: whenever the run reaches the Topple save, it is auto-failed, never rolled.
+            if (row.Seed == 710)
+            {
+                Assert.DoesNotContain(r.Events, e => e is SaveRolled sr && sr.Target == F);
+                if (r.Events.Any(e => e is VerbFired { Verb: VerbIds.Topple }))
+                {
+                    Assert.True(autoFailed);
+                }
+            }
+        }
+
+        Assert.True(spends >= 1, "Neither 708 nor 710 spends prop.unbowed on its fixed seed.");
+    }
+
     [Theory]
     [MemberData(nameof(Cases))]
     public void Preview_equals_resolution(string item, AttackMode mode, int seed)
@@ -1055,17 +1188,31 @@ public class WeaponPreviewTests
         {
             var setup = Assert.NotNull(toppleLine.Setup);
             bool proneApplied = r.Events.Any(e => e is ConditionApplied a && a.Holder == F && a.ConditionId == Conditions.ProneId);
+            // M1-17g-1 Task 5 (lead's call 12; Review Focus 1 and 2): an Unbowed line means a failed save (rolled or
+            // auto-failed) spends one charge and fires Unbowed, and F is not floored; a passed save spends nothing.
+            bool unbowed = attack.Verbs.Any(v => v.Verb == PropertyRules.UnbowedId);
+            bool failed;
             if (rolledSave is not null)
             {
                 var save = rolledSave.Result;
                 Assert.Equal((setup.Target, setup.Mode, setup.Bonus), (save.Target, save.Roll.Mode, save.Total - save.Roll.Kept));
-                Assert.Equal(!save.Success, proneApplied);
+                Assert.Equal(!save.Success && !unbowed, proneApplied);
+                failed = !save.Success;
             }
             else
             {
                 Assert.Equal(Save.Fortitude, autoFailed!.Save);
                 Assert.True(Conditions.AutoFails(c.Rules, c.S, F, Save.Fortitude));
-                Assert.True(proneApplied);
+                Assert.Equal(!unbowed, proneApplied);
+                failed = true;
+            }
+
+            int unbowedSpends = r.Events.OfType<ItemChargeSpent>().Count(e => e.Pool == PropertyRules.UnbowedId);
+            int unbowedFired = r.Events.Count(e => e is ArmourVerbFired a && a == new ArmourVerbFired(F, PropertyRules.UnbowedId, Conditions.ProneId));
+            Assert.Equal(failed && unbowed ? (1, 1) : (0, 0), (unbowedSpends, unbowedFired));
+            if (!failed)
+            {
+                Assert.DoesNotContain(r.Events, e => e is ArmourVerbFired);
             }
 
             if (r.State.Ended is null)
@@ -1456,6 +1603,7 @@ public class WeaponPreviewTests
         int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0, withWideCleave = 0, withLongSkewer = 0, withFloorer = 0;
         int withShortGrip = 0, withDrive = 0, withPry = 0, withPryAndParry = 0;
         int withInterpose = 0, withInterposeAfterParry = 0, withPryAndInterposer = 0, withCleaveInterpose = 0;
+        int withUnbowed = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -1580,6 +1728,10 @@ public class WeaponPreviewTests
                     case ArmourVerbIds.Supple or PropertyRules.ForewarnedId or PropertyRules.HailguardId:
                         AssertGearLine(c, t, line);
                         break;
+                    case PropertyRules.UnbowedId:
+                        AssertPreventionLine(c.Rules, c.S, t, line);
+                        withUnbowed++;
+                        break;
                     default:
                         Assert.Fail($"no line check for {line.Verb}");
                         break;
@@ -1619,7 +1771,7 @@ public class WeaponPreviewTests
                 && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1 && withHeavyPush >= 1
                 && withWideCleave >= 1 && withLongSkewer >= 1 && withFloorer >= 1 && withShortGrip >= 1 && withDrive >= 1
                 && withPry >= 3 && withPryAndParry >= 2 && withInterpose >= 1 && withInterposeAfterParry >= 1
-                && withPryAndInterposer >= 1 && withCleaveInterpose >= 1,
+                && withPryAndInterposer >= 1 && withCleaveInterpose >= 1 && withUnbowed >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
             + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
@@ -1628,7 +1780,8 @@ public class WeaponPreviewTests
             + $"{withLongSkewer} with Long Skewer, {withFloorer} with Floorer, {withShortGrip} with Short Grip, "
             + $"{withDrive} with Drive, {withPry} with Pry, {withPryAndParry} with Pry and Parry, "
             + $"{withInterpose} with Interpose, {withInterposeAfterParry} with Interpose after Parry, "
-            + $"{withPryAndInterposer} with Pry and an Interposer, {withCleaveInterpose} with a Cleave Interpose");
+            + $"{withPryAndInterposer} with Pry and an Interposer, {withCleaveInterpose} with a Cleave Interpose"
+            + $", {withUnbowed} with Unbowed");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -1742,21 +1895,32 @@ public class WeaponPreviewTests
     // first window line's setup, else t's; M1-17e Task 5); on each, the fold fires when a window line's
     // Reactions.GuardFires holds on the plain setup under its reactor's policy, and the face counts when the attack hits the
     // effective setup (warded when it fired, else plain) or WeaponAttack.FloorerQualifies holds on it with the weapon's
-    // toppleMissBy (counted per face, so a face where Parry fires never floors).
+    // toppleMissBy (counted per face, so a face where Parry fires never floors). M1-17g-1 Task 5 (lead's call 12): against
+    // a target whose Unbowed would fire (UnbowedCharged) the chance is 0; ToppleRatio is then the Unbowed line's.
     private static void AssertToppleLine(RulesContext rules, GameState s, TargetPreview t, VerbPreview line)
     {
         Assert.Equal(VerbIds.Topple, line.Verb);
         Assert.Null(line.Second);
         Assert.Empty(line.Parts);
         Assert.Equal(Rational.Of(0, 1), line.ExpectedDamage);
-        // M1-17f-2 Task 6: the gear band's Ironwood Vest is hide, whose Sure-Footed saves against Prone with advantage
-        // (Armour.SaveAdvantageAgainst, M1-17f-1 lead's call 20), as WeaponAttack.ToppleSave reads it; no earlier case's
-        // target wore armour, so this changes no earlier case's save.
-        var save = Contests.PrepareSave(
-            rules, s, t.Target, Save.Fortitude, Effects.Number(rules, s, H, "abilityDifficulty"),
-            Armour.SaveAdvantageAgainst(rules, s, t.Target, Conditions.ProneId));
-        Assert.Equal(save, line.Setup);
+        Assert.Equal(ToppleSaveOf(rules, s, t.Target), line.Setup);
+        Assert.Equal(UnbowedCharged(rules, s, t.Target) ? Rational.Of(0, 1) : ToppleRatio(rules, s, t), line.Chance);
+    }
 
+    // The Topple save of `target` against H's abilityDifficulty. M1-17f-2 Task 6: the gear band's Ironwood Vest is hide,
+    // whose Sure-Footed saves against Prone with advantage (Armour.SaveAdvantageAgainst, M1-17f-1 lead's call 20), as
+    // WeaponAttack.ToppleSave reads it; no earlier case's target wore armour, so this changes no earlier case's save.
+    private static ContestSetup ToppleSaveOf(RulesContext rules, GameState s, UnitId target) =>
+        Contests.PrepareSave(
+            rules, s, target, Save.Fortitude, Effects.Number(rules, s, H, "abilityDifficulty"),
+            Armour.SaveAdvantageAgainst(rules, s, target, Conditions.ProneId));
+
+    // The brute-force P(Topple floors t's target) on the case's state, Unbowed aside (M1-17g-1 Task 5: extracted from
+    // AssertToppleLine): the pairs of an attack face (or face pair) that hits or floors and a save face (or face pair)
+    // that fails (every save face under autoFail.fortitude), over the pair count.
+    private static Rational ToppleRatio(RulesContext rules, GameState s, TargetPreview t)
+    {
+        var save = ToppleSaveOf(rules, s, t.Target);
         bool autoFails = Conditions.AutoFails(rules, s, t.Target, Save.Fortitude);
         // M1-17e Task 5: the plain setup is the first window line's; a face is warded when any window line fires on it
         // (the first-fire rule makes "any" the window's).
@@ -1779,7 +1943,37 @@ public class WeaponPreviewTests
             }
         }
 
-        Assert.Equal(PreviewKit.Ratio(both, pairs), line.Chance);
+        return PreviewKit.Ratio(both, pairs);
+    }
+
+    // M1-17g-1 Task 5 (lead's call 12), test-side and independent of Armour.GearPreventionOf: `target` wears an armour record
+    // holding prop.unbowed with a charge left, and its Unbowed setting is not never (H, the source, is never a minion).
+    private static bool UnbowedCharged(RulesContext rules, GameState s, UnitId target) =>
+        Inventory.At(s, new ArmourSlot(target)) is { } armour
+        && rules.FindItem(armour.Record) is { } record
+        && record.Properties.Contains(PropertyRules.UnbowedId, StringComparer.Ordinal)
+        && ItemPools.Current(rules, s, armour, PropertyRules.UnbowedId) >= 1
+        && Reactions.Mode(rules, s, target, PropertyRules.UnbowedId) != ReactionMode.Never;
+
+    // A prevention line (M1-17g-1 Task 5; lead's call 12): Unbowed's, right after the Topple line, against a target whose
+    // Unbowed would fire. No second target, landing, drive, reactor or setup, no parts and no expected damage; its chance
+    // the spend chance, the Topple line's brute force with Unbowed aside (ToppleRatio). Not a gear line (GearIds).
+    private static void AssertPreventionLine(RulesContext rules, GameState s, TargetPreview t, VerbPreview line)
+    {
+        Assert.Equal(PropertyRules.UnbowedId, line.Verb);
+        Assert.False(IsGearLine(line));
+        Assert.Null(line.Second);
+        Assert.Null(line.Landing);
+        Assert.Null(line.Drive);
+        Assert.Null(line.Reactor);
+        Assert.Null(line.Setup);
+        Assert.Empty(line.Parts);
+        Assert.Equal(Rational.Of(0, 1), line.ExpectedDamage);
+        Assert.True(UnbowedCharged(rules, s, t.Target));
+        Assert.Equal(ToppleRatio(rules, s, t), line.Chance);
+        int at = t.Attack!.Verbs.IndexOf(line);
+        Assert.True(at >= 1);
+        Assert.Equal(VerbIds.Topple, t.Attack.Verbs[at - 1].Verb);
     }
 
     // A Push line (M1-16c-2 Task 7) against brute force: verb.push, no second target, no parts, no expected damage and no

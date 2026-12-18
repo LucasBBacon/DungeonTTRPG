@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
+using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
@@ -419,5 +420,27 @@ public sealed class UnbowedTests
         var (events, _, outcome, _) = Conditions.Run(r2, s, Trigger(source: W, target: M));
         Assert.Equal(ConditionOutcomeKind.Applied, outcome.Kind);
         AssertNotSpent(events);
+    }
+
+    // --- The Topple preview (M1-17g-1 Task 5; lead's call 12) ---
+
+    [Fact]
+    public void A_Topple_preview_against_Unbowed_shows_the_spend_chance()
+    {
+        // W is Frail, so its save always fails and the spend chance is P(hit). Against W with its charge, the Topple line is
+        // 0 and the Unbowed line follows it at the chance the Topple line shows once W's charge is spent.
+        var (s, mail) = Scene(fortitude: FrailId);
+        var spent = ItemPools.Spend(s, W, mail, PropertyRules.UnbowedId).Next;
+
+        VerbPreview Line(GameState state, string verb) =>
+            Assert.Single(Assert.Single(AbilityUse.Preview(R, state, M, MonsterStrike.Id, new UnitsTarget([W])).Targets).Attack!.Verbs, v => v.Verb == verb);
+
+        var open = Line(spent, VerbIds.Topple).Chance;
+        Assert.NotEqual(Rational.Of(0, 1), open);
+        Assert.Equal(Rational.Of(0, 1), Line(s, VerbIds.Topple).Chance);
+        Assert.Equal(open, Line(s, PropertyRules.UnbowedId).Chance);
+        Assert.DoesNotContain(
+            Assert.Single(AbilityUse.Preview(R, spent, M, MonsterStrike.Id, new UnitsTarget([W])).Targets).Attack!.Verbs,
+            v => v.Verb == PropertyRules.UnbowedId);
     }
 }
