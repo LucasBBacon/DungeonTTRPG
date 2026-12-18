@@ -44,7 +44,8 @@ public sealed record SharedVerbPair(string FamilyA, string FamilyB, string Verb)
 /// <see cref="RecordId"/>, holding only the keys M1 reads (M1-17a lead's call 4). Each <c>valueByCategory</c> row is
 /// three band values (levels 0–4, 5–8, 9–12); <see cref="StiffCategories"/> and <see cref="SharedVerbAllowlist"/> are in
 /// file order; <see cref="VerbDefencePermille"/> is ordinal by verb. Nothing here is stored on a unit or an item, and
-/// it is read by <see cref="Armour.PartsOf"/> since M1-17b.
+/// it is read by <see cref="Armour.PartsOf"/> since M1-17b, and by the requirement queries (<see cref="Armour.LoadOf"/>,
+/// <see cref="Armour.ClatterOf"/>, <see cref="Armour.IsStiff"/>) since M1-17c.
 /// </summary>
 public sealed record ArmourTuning(
     string File,

@@ -636,7 +636,8 @@ public sealed class RulesContext
 
     /// <summary>
     /// The armour tuning: the loaded <c>items/armour.json</c>, else <see cref="ArmourTuning.Default"/> (AR 16.2). Read by
-    /// <see cref="Items.Armour.PartsOf"/> since M1-17b.
+    /// <see cref="Items.Armour.PartsOf"/> since M1-17b, and by the requirement queries (<see cref="Items.Armour.LoadOf"/>,
+    /// <see cref="Items.Armour.ClatterOf"/>, <see cref="Items.Armour.IsStiff"/>) since M1-17c.
     /// </summary>
     public ArmourTuning Armour { get; }
 

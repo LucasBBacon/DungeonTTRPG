@@ -157,9 +157,9 @@ All arithmetic is integer, rounding down (SM 3).
 The base is a pure function of the unit (`NumberBase` in `Registries.cs`), not one constant: nothing derived is
 stored (SM 9), and most SM 6 numbers start from other numbers. A base reads what the unit stores and may read the
 same unit's other derived numbers, already folded with their effects (max HP reads Constitution; a save reads two
-abilities). A number whose base is the same for every unit, such as `speed`, uses a constant. A base that reads
-itself, directly or through other bases, throws with the path (`a -> b -> a`); it is a defect in the table, caught by
-tests.
+abilities). A number whose base is the same for every unit, such as `attack`, uses a constant (`speed` has read worn
+armour since M1-17c). A base that reads itself, directly or through other bases, throws with the path
+(`a -> b -> a`); it is a defect in the table, caught by tests.
 
 Only an `AbilityScore` number may have a cap: the ability +5 is the only cap the designs give (SM 5.1, 5.5). The
 registry rejects a cap on a `Stack` or `Speed` number at startup. The cap binds the base plus the bonus, and the
@@ -198,12 +198,12 @@ Constitution move both. The HP numbers themselves (11, 4, 2 and the tiers) are `
 
 | Id | Rule | Base | Cap | Floor | Source |
 |---|---|---|---|---|---|
-| `speed` | `Speed` | 6 | none | none | SM 6 |
+| `speed` | `Speed` | 6 − Weighty − Strained (M1-17c, `Armour.LoadOf`) | none | none | SM 6 |
 | `strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `presence` | `AbilityScore` | the unit's stored ability | 5 | none | SM 5.1 |
 | `proficiency` | `Stack` | by level: 0-4 gives 2, 5-8 gives 3, 9-12 gives 4 | none | none | SM 6 |
 | `fortitude`, `reflex`, `will` | `Stack` | the better of the two folded abilities (Str/Con, Dex/Int, Wis/Presence), plus `proficiency` if it is the unit's trained save | none | none | SM 6 |
 | `abilityDifficulty` | `Stack` | 8 + `proficiency` + the folded main ability | none | none | SM 6 |
-| `athletics`, `acrobatics`, `stealth`, `mechanics`, `perception`, `intimidation`, `leadership`, `medicine`, `lore` | `Stack` | the folded skill ability (SM 7.1), plus `proficiency` if trained | none | none | SM 6, 7.1 |
+| `athletics`, `acrobatics`, `stealth`, `mechanics`, `perception`, `intimidation`, `leadership`, `medicine`, `lore` | `Stack` | the folded skill ability (SM 7.1), plus `proficiency` if trained; `stealth` less Clatter (M1-17c, `Armour.ClatterOf`) | none | none | SM 6, 7.1 |
 | `passivePerception`, `passiveStealth` | `Stack` | 10 + the folded skill number, so effects on the skill count | none | none | SM 6 |
 | `armourClass` | `Stack` | worn or natural armour by the wearer's band (else `unarmouredBase`) + Dexterity by mode + the active-set shield when trained (M1-17b, `Armour.PartsOf`) | none | none | SM 6 |
 | `initiative` | `Stack` | folded Intelligence | none | none | SM 6 |
@@ -235,6 +235,8 @@ disadvantage cancel)", and Overlap and Vex read the folded mode. The roll mode d
 `reflexSave`, `willSave`, `skillCheck` (every skill check), and one per skill: `athleticsCheck`, `acrobaticsCheck`,
 `stealthCheck`, `mechanicsCheck`, `perceptionCheck`, `intimidationCheck`, `leadershipCheck`, `medicineCheck`,
 `loreCheck`. A condition names the kind it affects (CO: "disadvantage on attack rolls and skill checks").
+`acrobaticsCheck` also takes Stiff (M1-17c), a disadvantage source outside the effects: `Contests.PrepareSkill` and
+`Resolution.SkillSetup` add it before the one D-15 fold.
 
 **Several sources, one fold.** A roll can be borne on by several (unit, target) pairs: an attack reads the attacker's
 `attackRoll` and the defender's `attacksAgainst`. `Effects.RollModeOf(rules, s, sources)` takes any advantage and any

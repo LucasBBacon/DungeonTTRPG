@@ -71,6 +71,11 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
 - Carried from M1-17b: `CanWear`'s slot parameter and `LocationOccupied`
   (worn pieces; AR 16.3), and the training gate on weapon-set swaps
   beside OD-10.
+- Carried from M1-17c: `ActiveReactionProperty` and the `ReactionCap`
+  suppression by slot order (AR 5.5, AR 17.2's Requirements row) beside
+  `LocationOccupied` (M1 has no reaction-granting armour, shield or
+  trinket property); Plated's speed −1 and its `CountsAsHeavy` (AR 6.1,
+  12.7); Hushed, which removes both parts of Clatter (AR 7.3).
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that
@@ -197,6 +202,9 @@ exist.
 
 **Depends on:** M2-09; decision D-21.
 
+Carried from M1-17c: Steal's Stealth carries Clatter (AR 7.3), through
+the `stealth` skill base.
+
 **Done when:**
 - [ ] ENM 20.2 morale and guile tests pass.
 - [ ] Banned affix pairs fail content validation (fixtures).
@@ -228,6 +236,9 @@ sockets).
 
 **Depends on:** M2-11.
 
+Carried from M1-17c: slip-past routes, Planks and Squeezes read Stiff
+(`Armour.IsStiff`; AR 7.3; FL-7), as Escape by Acrobatics does in M1.
+
 **Done when:**
 - [ ] V8 full passes, including `LayoutDistinct`, `NoSealedPocket`,
   `HairlineCue`, `SecretNeverCritical`.
@@ -244,6 +255,10 @@ their budgets.
 TR-13, TR-25, TR-26; HZ-1, HZ-28; SV-31.
 
 **Depends on:** M2-12; the HZ hazards draw formula published.
+
+Carried from M1-17c: Stiff's named fallback, disadvantage on Reflex saves
+against hazards (AR 7.3), if the "Acrobatics checks per floor" report
+misses its target.
 
 **Done when:**
 - [ ] V10 `RoomHazards` rows pass (`HazardPointsWithinBudget`,

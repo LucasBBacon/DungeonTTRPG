@@ -544,6 +544,16 @@ reduction piercing on that attack roll (9.1), sharing the reduction cap of 4 wit
   value; only its verb turns off (8.1 rule 3, M1-17c). A shield's AC is
   trained-only (10.1), so the two differ **(M1-17b lead's call 7)**.
 
+**As built in M1-17c:**
+- **`CountsAsHeavy` is its worn-heavy half:** `Armour.CountsAsHeavy` is
+  true for worn heavy armour (the inventory's armour slot, or a monster
+  armour entry's `Worn`). The `armoured` trait half is M1-22 and Plated
+  is M2. Clatter reads it.
+- **Weighty never reads `CountsAsHeavy`:** `Armour.HeavySpeedPenalty`
+  reads worn heavy armour directly, so the trait, when it lands, costs no
+  speed. Natural armour is never Weighty, Stiff, Clatter or Strained
+  **(M1-17c lead's calls 3 and 4)**.
+
 ### 6.2 Categories and values
 
 **(agreed, Q2 for the values; costs lead's call)**
@@ -625,6 +635,31 @@ Corrected for F9; monster hit chance against the enemies 6.2 table attack.
 - **Monsters:** no issued loadout is Strained at any legal level shift
   (validation rule 19).
 
+**As built in M1-17c:**
+- **The strain queries:** `Armour.Threshold(item)` (the class's number;
+  null for an item with no armour or shield sub-record),
+  `IsStrainedBy(unit, item)`, `IsStrained(unit)` (worn armour or the
+  active set's off-hand shield), `StrengthWarning` (the existing
+  `StrengthThreshold` reason, a warning, never a refusal) and
+  `StrainNeed(unit)`. All are derived; none is a condition.
+- **Strength excluding conditions:** Strength is folded through
+  `NumberExcludingConditions`, so ability-kind and item-kind Strength
+  count and condition Strength does not, as for weapons **(M1-17c lead's
+  call 2)**.
+- **Per item for the verb, per unit for speed:** `IsStrainedBy(worn)`
+  turns the armour's verb off; speed takes −2 once, from the larger of
+  the worn and active-shield thresholds. Both read one comparison
+  (`Armour.Strains`), so speed and `IsStrained` never disagree **(lead's
+  call 6)**.
+- **An untrained active shield still strains:** weight does not depend
+  on training **(lead's call 5)**. Unreachable in M1 (every M1 shield is
+  `strengthClass: none`).
+- **`StrainNeed` is the threshold, not the gap:** Str −1 in chain mail
+  gives 1; with two unmet items it is the larger **(lead's call 12)**.
+- **The tower shield's Interpose is Later:** when it lands it reads
+  `IsStrainedBy(shield)` **(lead's call 21)**. Fitted is M1-17d, at
+  `Armour.Threshold`.
+
 ### 7.2 Training (hard)
 
 **(lead's call)**
@@ -698,6 +733,22 @@ entry is never asked **(M1-17b lead's call 5)**.
   conditions 10.2–10.4). The armour values are not touched.
 - **Don and doff:** none.
 
+**As built in M1-17c:**
+- **Clatter is one −5 on the `stealth` skill base** (`Armour.ClatterOf`),
+  so the Stealth check and passive Stealth both pay: the Hide check, its
+  preview, and Search against a Hidden wearer. Steal and the party-worst
+  passive (M1-35) inherit it **(M1-17c lead's call 9)**. Muffled is
+  M1-17d; Hushed is M2.
+- **Weighty and Strained sit in the `speed` base:** 6 − Weighty −
+  Strained, then the speed fold's halving, `zero` and floor 0. The M1
+  worst case is 3 **(lead's call 1)**.
+- **Stiff is ORed into the extra disadvantage** of both skill-check
+  chokepoints (`Contests.PrepareSkill`, `Resolution.SkillSetup`) before
+  the one D-15 fold, so an Acrobatics advantage cancels it. It is outside
+  the AR-40 cap, which covers attacks only. Its only live M1 reader is
+  Escape by Acrobatics; slip-past, Planks and Squeezes are M2, as is the
+  named fallback **(lead's call 10)**.
+
 ## 8. Armour verbs
 
 ### 8.1 Rules
@@ -763,6 +814,15 @@ entry is never asked **(M1-17b lead's call 5)**.
     a carrier's notable rolls draw only from properties that pass. This is
     why soldiers never wear hide or splint, and brutes and skirmishers
     never wear leather.
+
+**As built in M1-17c:** rule 3 is `Armour.VerbStatus`, checked in the
+order no verb, later wave, minion, untrained, Strained (the order affects
+display only). A minion turns off **every** armour verb, unlike a weapon
+verb, which only `Weapons.InertOnMinion` turns off. Untrained wearers keep
+Weighty, Stiff, Clatter and AC; only the verb is off. `Armour.VerbOn` is
+the contract every armour-verb and `props.averb.*` reader gates on. Nothing
+reads it yet: Supple and Sure-Footed go live in M1-17f and Ringed in
+M1-17g, and 17c pins them inert **(M1-17c lead's calls 7, 13 and 14)**.
 
 ### 8.2 The roster
 
@@ -1635,6 +1695,11 @@ CC-52).
   until M2: the slot only feeds `LocationOccupied` (worn pieces, M2). Only
   the `Untrained` half of the priority is built; a non-armour, non-shield
   item is always allowed **(M1-17b lead's call 8)**.
+- **As built in M1-17c:** `CountsAsHeavy(unit)` (its worn-heavy half),
+  `heavySpeedPenalty(unit)` (`Armour.HeavySpeedPenalty`) and
+  `IsStrained(unit)` are built, all derived. `StrengthThreshold` stays a
+  warning (`Armour.StrengthWarning`), never a refusal; `CanWear` is
+  unchanged.
 - Events: `ArmourVerbFired{verb, unit, result}`;
   `ConditionResisted{reason: ArmourVerb}` (14.1);
   `TrinketPropertyFired{property, instanceId, unit, result}` (trinkets
@@ -1756,6 +1821,12 @@ lead's call 18)**.
   ruling 1)**) and its one-penalty rule; `CanWear` priority
   (`Untrained`, then `LocationOccupied`); Strained as a warning; reaction
   cap suppression by slot order.
+  - **As built in M1-17c:** the row's M1 parts are built and tested: the
+    Strained derivation (`ArmourStrainTests`), its one-penalty rule
+    (`ArmourCostsTests`) and Strained as a warning. `LocationOccupied`
+    and the reaction cap suppression are M2: M1 has no worn pieces and no
+    reaction-granting armour, shield or trinket property **(M1-17c lead's
+    call 19)**.
 - **Location rule:** two rings legal, two helms refused, replacing into
   the occupied slot legal, `none` count.
 - **Replay determinism:** a recorded fight with armour verbs and piercing

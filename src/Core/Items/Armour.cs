@@ -380,7 +380,9 @@ public static class Armour
     /// <see cref="VerbOf"/>). Every reader of an armour verb or its <c>props.averb.*</c> signature gates on this (17d,
     /// 17f, 17g; AR 14.1: verb signatures are off whenever the verb is off). The shield bash gate is not an armour verb:
     /// 17d decides it, reading <see cref="IsStrainedBy"/> of the shield for AR 7.1's "the item's verb is off" and never
-    /// <see cref="Training.IsTrained"/>. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// <see cref="Training.IsTrained"/>. Throws <see cref="ArgumentException"/> for a unit not in the state, and
+    /// <see cref="ArgumentNullException"/> for a null <paramref name="averbId"/>: with no verb on, <see cref="VerbOf"/> is
+    /// null, so a null id would otherwise read as on.
     /// </summary>
     public static bool VerbOn(RulesContext rules, GameState s, UnitId unit, string averbId)
     {
@@ -401,7 +403,8 @@ public static class Armour
     /// (<see cref="WornOf"/>, <see cref="ActiveShieldOf"/>), and <see cref="ArmourTuning.StrainedSpeedPenalty"/>. It reads no
     /// derived number: Strength is folded by the caller (<see cref="Effects.NumberBaseArgs.ArmourSpeedPenalty"/>), so the
     /// cycle guard holds. Throws <see cref="InvalidOperationException"/> as <see cref="WornOf"/> and
-    /// <see cref="ActiveShieldOf"/> do.
+    /// <see cref="ActiveShieldOf"/> do, and as <see cref="Threshold"/> does for an armour or shield item whose family is
+    /// missing.
     /// </summary>
     internal static ArmourLoad LoadOf(RulesContext rules, GameState s, Unit unit)
     {
@@ -485,8 +488,9 @@ public static class Armour
     }
 
     /// <summary>
-    /// The one read of the shield <paramref name="unit"/> holds (M1-17c lead's call 4): AC, Weighty, Stiff, Clatter, Strain
-    /// and the verb gate read it. A <see cref="RulesContext.MonsterArmours"/> entry decides alone: its
+    /// The one read of the shield <paramref name="unit"/> holds (M1-17c lead's call 4): AC (<see cref="PartsOf"/>) and
+    /// Strain (<see cref="IsStrained"/>, <see cref="StrainNeed"/> and <see cref="LoadOf"/>'s threshold) read it. Weighty,
+    /// Stiff, Clatter and the verb gate read only <see cref="WornOf"/>. A <see cref="RulesContext.MonsterArmours"/> entry decides alone: its
     /// <see cref="MonsterArmour.Shield"/>. Otherwise the active set's off hand (<see cref="Hand.Off"/> only, lead's call
     /// 20) when its record has a <see cref="ItemDefinition.Shield"/> sub-record, else null. No training term (lead's call
     /// 5): an untrained shield is still held, and <see cref="PartsOf"/> asks training for AC itself. Throws
