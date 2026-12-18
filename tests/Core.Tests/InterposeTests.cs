@@ -38,14 +38,14 @@ public class InterposeTests
     private const string Spear = "item.weapon.spear";
     private const string Pike = "item.weapon.pike";
 
-    private static string AcId(int delta) => $"test.interpose.ac.{delta}";
+    internal static string AcId(int delta) => $"test.interpose.ac.{delta}";
 
     private static readonly string[] AcEffects =
         [.. Enumerable.Range(-30, 61).Where(n => n != 0).Select(n => ContestKit.Def(AcId(n), "gear", ContestKit.Add("armourClass", n)))];
 
     private static readonly string NoReact = ContestKit.Def(NoReactId, "trait", """{"target": "unit", "flag": "noReaction"}""");
 
-    private static readonly RulesContext R = RulesWith(
+    internal static readonly RulesContext R = RulesWith(
         [AbilityFixtures.Opportunity(), AbilityFixtures.Reaction(Second, ReactionTrigger.AllyAttackRoll, null)],
         ItemFixtures.Repository([.. EffectRecords([.. AcEffects, NoReact])]));
 
@@ -109,7 +109,7 @@ public class InterposeTests
     // --- M1-17e Task 4: tier 2 of the window (AR 10.4; lead's calls 2 to 4, 15, 17 and 18) ---
 
     // An enemy tough foe holding Interpose (and `more`, kept ordinal-sorted), on `mode` when given.
-    private static Unit Interposer(int id, int x, int y, ReactionMode? mode = null, params string[] more)
+    internal static Unit Interposer(int id, int x, int y, ReactionMode? mode = null, params string[] more)
     {
         var u = ToughFoe(id, x, y) with { Abilities = [.. more.Append(Interpose).Order(StringComparer.Ordinal)] };
         return mode is { } m ? u with { Reactions = Reactions.With(u.Reactions, Interpose, m) } : u;
@@ -117,7 +117,7 @@ public class InterposeTests
 
     // H (1, Strength `str`) at (0,1) with `weapon`, on its turn, against F (2) at (1,1); `others` after F in the fight
     // order (lead's call 20: H holds the weapon only in rows where H attacks F).
-    private static GameState Attacking(ulong seed, string weapon = Longsword, int str = 0, params Unit[] others)
+    internal static GameState Attacking(ulong seed, string weapon = Longsword, int str = 0, params Unit[] others)
     {
         var s = GameState.Create(Open, [Hero(1, 0, 1, str: str), ToughFoe(2, 1, 1), .. others], seed);
         s = Arm(R, s, H, weapon);

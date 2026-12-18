@@ -199,6 +199,7 @@ public class ReactionTests
     {
         // AB 8.3: the preview shows the odds with ability wards off, even against an "always" ward; and it spends nothing.
         // M1-16d-1 Task 11: Parry, a weapon verb, is folded in (wardAc); an ability ward never is.
+        // M1-17e lead's call 6: the weapon preview folds Parry and Interpose; an ability ward is never folded.
         var s = Duel(7, ShieldWard);
         var p = AbilityUse.Preview(Rules, s, Two, Strike, new UnitsTarget([Hero]));
 

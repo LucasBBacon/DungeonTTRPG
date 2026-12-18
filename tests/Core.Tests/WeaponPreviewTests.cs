@@ -483,14 +483,32 @@ public class WeaponPreviewTests
         return count;
     }
 
-    // The policy F's folded Parry is judged by (M1-16d-1 lead's call 22): its setting, "ask me" read as
+    // The policy a defender's folded Parry is judged by (M1-16d-1 lead's call 22): its setting, "ask me" read as
     // ifItChangesOutcome.
-    private static ReactionMode ParryPolicy(Case c) => ParryPolicy(c.Rules, c.S, F);
+    private static ReactionMode ParryPolicy(RulesContext rules, GameState s, UnitId defender) =>
+        PolicyOf(rules, s, defender, VerbIds.Parry);
 
-    private static ReactionMode ParryPolicy(RulesContext rules, GameState s, UnitId defender)
+    // M1-17e Task 5: the policy `unit`'s reaction `id` is judged by in a window (Parry or Interpose), "ask me" read as
+    // ifItChangesOutcome (lead's call 22; owner answer OQ2).
+    private static ReactionMode PolicyOf(RulesContext rules, GameState s, UnitId unit, string id)
     {
-        var mode = Reactions.Mode(rules, s, defender, VerbIds.Parry);
+        var mode = Reactions.Mode(rules, s, unit, id);
         return mode == ReactionMode.AskMe ? ReactionMode.IfItChangesOutcome : mode;
+    }
+
+    // M1-17e Task 5 (lead's call 16): a window line is the folded Parry's or an Interpose's (the one that names a
+    // Reactor); its reactor is the Reactor, or the target for Parry.
+    private static bool IsWindowLine(VerbPreview v) => v.Verb == VerbIds.Parry || v.Reactor is not null;
+
+    private static UnitId LineReactor(VerbPreview v, UnitId target) => v.Reactor ?? target;
+
+    // The ReactionTaken raised strictly between the AttackDeclared on `target` and its AttackRolled (at most one): the
+    // window's take.
+    private static ReactionTaken? WindowTaken(StepResult r, UnitId target)
+    {
+        int from = r.Events.IndexOf(r.Events.OfType<AttackDeclared>().Single(d => d.Target == target));
+        int to = r.Events.IndexOf(r.Events.OfType<AttackRolled>().Single(a => a.Target == target));
+        return r.Events.Skip(from + 1).Take(to - from - 1).OfType<ReactionTaken>().SingleOrDefault();
     }
 
     [Fact]
@@ -586,23 +604,32 @@ public class WeaponPreviewTests
         Assert.Equal((declared.AttackMode, declared.Ability, declared.Weapon), (attack.Kind, attack.Ability, attack.Weapon));
 
         // No ability wards. M1-16d-1 Task 11 (lead's call 22): a folded Parry makes the preview's setup the warded one and
-        // adds a Parry line holding the plain setup. The rolled result is the warded setup when F parried, else the plain
-        // one, on the drawn d20; the Parry line exists whenever F parries, and F parries exactly when the line's policy
-        // fires on that d20.
+        // adds a Parry line holding the plain setup. M1-17e Task 5 (lead's calls 6 and 16; critic B2): the fold-shaped
+        // compare. The window lines (Parry's, then each Interpose's) all hold the plain setup, and the preview's setup is
+        // the warded one when there is any. The window's take is the ReactionTaken between F's AttackDeclared and its
+        // AttackRolled; the rolled result is the warded setup when one was taken, else the plain one, on the drawn d20;
+        // and the take is the first window line whose policy fires on that d20 (none when none fires).
         var setup = Assert.NotNull(t.Setup);
         var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == F);
         var result = rolled.Result;
-        var parryLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
-        bool parried = r.Events.Contains(new ReactionTaken(F, VerbIds.Parry));
-        var plain = parryLine?.Setup ?? setup;
-        Assert.Equal(parried ? setup.Target : plain.Target, result.Target);
+        var windowLines = attack.Verbs.Where(IsWindowLine).ToList();
+        var plain = windowLines.FirstOrDefault()?.Setup ?? setup;
+        Assert.All(windowLines, l => Assert.Equal(plain, l.Setup));
+        var taken = WindowTaken(r, F);
+        bool warded = taken is not null;
+        Assert.Equal(warded ? setup.Target : plain.Target, result.Target);
         Assert.Equal(setup.Mode, result.Roll.Mode);
         Assert.Equal(setup.Bonus, result.Total - result.Roll.Kept);
-        Assert.Equal(parryLine is not null && Reactions.GuardFires(ParryPolicy(c), plain, result.Roll, WeaponAttack.ParryBonus), parried);
-        if (parryLine is not null)
+        if (windowLines.Count > 0)
         {
             Assert.Equal(plain with { Target = plain.Target + WeaponAttack.ParryBonus }, setup);
         }
+
+        var first = windowLines.FirstOrDefault(l => Reactions.GuardFires(
+            PolicyOf(c.Rules, c.S, LineReactor(l, F), l.Verb), plain, result.Roll, WeaponAttack.ParryBonus));
+        (UnitId, string)? expectedTake = first is null ? null : (LineReactor(first, F), first.Verb);
+        (UnitId, string)? actualTake = taken is null ? null : (taken.Reactor, taken.AbilityId);
+        Assert.Equal(expectedTake, actualTake);
 
         // M1-16c-1: a built preview's verb lines are never default; Graze and Skewer have at most one each.
         Assert.False(attack.Verbs.IsDefault);
@@ -632,8 +659,8 @@ public class WeaponPreviewTests
         // Lunge's advantage.
         Assert.Equal(attack.Verbs.Any(v => v.Verb == VerbIds.Aim), declared.Aim);
         AssertDeclinedVerb(c, attack, r);
-        bool floored = AssertToppleAndPush(c, attack, r, result, parried);
-        AssertCleave(c, attack, r, result.Hit);
+        bool floored = AssertToppleAndPush(c, attack, r, result, warded);
+        AssertCleave(c, t, attack, r, result.Hit);
 
         bool exploited = r.Events.OfType<ExploitApplied>().Any();
         var primary = r.Events.OfType<DamageRolled>().FirstOrDefault(d => d.Target == F);
@@ -644,9 +671,10 @@ public class WeaponPreviewTests
             Assert.Null(skewered);
 
             // M1-16d-1 Task 11: a miss Parry caused (the plain setup hits) denies Graze (W 7.6), as resolution does.
+            // M1-17e Task 5: any folded reaction (Parry or Interpose) that caused it.
             if (Contests.ResolveAttack(plain, result.Roll).Hit)
             {
-                Assert.True(parried);
+                Assert.True(warded);
                 Assert.True(at < 0);
                 Assert.DoesNotContain(r.Events, e => e is DamageRolled d && d.Target == F);
                 Assert.DoesNotContain(r.Events, e => e is VerbFired v && v.Verb == MonsterWeapons.GrazeVerb);
@@ -749,14 +777,15 @@ public class WeaponPreviewTests
     // The Topple and Push lines (M1-16c-2 Task 15; W 7.5 steps 9-10; lead's call 15). The preview assumes F survives step
     // 8; when F died at step 8, or the attack missed and did not floor, resolution raises no Topple save and no forced
     // move. M1-16e-2 Task 6b (lead's calls 3 and 5; owner answer 24; Critic B3): a miss floors when a Topple line exists
-    // and WeaponAttack.FloorerQualifies holds on the rolled result with `parried` and the weapon's toppleMissBy; then the
+    // and WeaponAttack.FloorerQualifies holds on the rolled result with `warded` (any window take, M1-17e Task 5; owner
+    // answer 36) and the weapon's toppleMissBy; then the
     // save and Topple's VerbFired are checked as on a hit, and there is no Push and no forced move. Otherwise a Topple
     // line exists iff F makes the save (rolled or auto-failed), on the line's setup, and the save's outcome sets the
     // Topple VerbFired's result (Resisted on a pass, Applied with Prone on a fail); a Push line exists iff Push fires, its
     // landing is ForcedMoved's To, and it is Blocked iff the landing is F's square. M1-16e-2 Task 10: when the Push line
     // has a Drive square and the run goes on, H's one UnitMoved is to that square, before Push's VerbFired, and H ends
     // there; otherwise H does not move. Returns whether the miss floored.
-    private static bool AssertToppleAndPush(Case c, WeaponAttackPreview attack, StepResult r, AttackResult result, bool parried)
+    private static bool AssertToppleAndPush(Case c, WeaponAttackPreview attack, StepResult r, AttackResult result, bool warded)
     {
         var toppleLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Topple);
         var pushLine = attack.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Push);
@@ -769,7 +798,7 @@ public class WeaponPreviewTests
         int margin = attack.Weapon is { } weapon && attack.Verb is { } verb
             ? WeaponAttack.ToppleMissByFor(c.Rules, c.Rules.FindItem(weapon), c.Rules.FindVerb(verb))
             : 0;
-        bool floored = !result.Hit && toppleLine is not null && WeaponAttack.FloorerQualifies(result, parried, margin);
+        bool floored = !result.Hit && toppleLine is not null && WeaponAttack.FloorerQualifies(result, warded, margin);
         if ((!result.Hit && !floored) || died)
         {
             Assert.Null(rolledSave);
@@ -856,8 +885,13 @@ public class WeaponPreviewTests
 
     // The Cleave line (M1-16c-2 Task 15; W 7.5 step 12; owner answer 4): on a hit, a line exists iff resolution declares
     // a Cleave attack, on the line's second target; that attack's roll is the line's setup on the drawn d20, and on a hit
-    // its damage is the line's parts. The Cleave VerbFired is Applied iff that roll hits.
-    private static void AssertCleave(Case c, WeaponAttackPreview attack, StepResult r, bool hit)
+    // its damage is the line's parts. The Cleave VerbFired is Applied iff that roll hits. M1-17e Task 5 (lead's call 7;
+    // critic B1): fold-shaped. The line's setup is the second's warded one when ExpectedCleaveFold holds, else its plain
+    // one; the Cleave roll is against the warded target iff the Cleave window took a reaction (only when folded), and the
+    // take is the first expected candidate whose policy fires on the plain setup and the drawn d20. When F died and was a
+    // legal Interposer for the second on the case's state, resolution's Cleave window lacks it while the preview, which
+    // assumes the primary alive, counts it: the compare is skipped (carried to M1-25).
+    private static void AssertCleave(Case c, TargetPreview t, WeaponAttackPreview attack, StepResult r, bool hit)
     {
         var line = attack.Verbs.SingleOrDefault(v => v.Verb == TurnKeys.Cleave);
         var declared = r.Events.OfType<AttackDeclared>().SingleOrDefault(d => d.Role == AttackRole.Cleave);
@@ -878,9 +912,37 @@ public class WeaponPreviewTests
 
         var second = Assert.NotNull(line.Second);
         Assert.Equal((H, second), (declared!.Source, declared.Target));
+        if (r.Events.Any(e => e is UnitDied d && d.Unit == F) && Reactions.InterposeOffered(c.Rules, c.S, F, second, H))
+        {
+            return;
+        }
+
         var setup = Assert.NotNull(line.Setup);
+        var candidates = ExpectedCleaveCandidates(c, t, second);
+        bool folded = candidates.Count > 0;
+        var cleavePlain = folded ? setup with { Target = setup.Target - WeaponAttack.ParryBonus } : setup;
         var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == second).Result;
-        Assert.Equal((setup.Target, setup.Mode, setup.Bonus), (rolled.Target, rolled.Roll.Mode, rolled.Total - rolled.Roll.Kept));
+        var cleaveTaken = WindowTaken(r, second);
+        Assert.Equal(
+            (cleaveTaken is null ? cleavePlain.Target : cleavePlain.Target + WeaponAttack.ParryBonus, setup.Mode, setup.Bonus),
+            (rolled.Target, rolled.Roll.Mode, rolled.Total - rolled.Roll.Kept));
+        Assert.True(cleaveTaken is null || folded);
+        if (folded)
+        {
+            (UnitId, string)? expectedTake = null;
+            foreach (var (by, id) in candidates)
+            {
+                if (Reactions.GuardFires(PolicyOf(c.Rules, c.S, by, id), cleavePlain, rolled.Roll, WeaponAttack.ParryBonus))
+                {
+                    expectedTake = (by, id);
+                    break;
+                }
+            }
+
+            (UnitId, string)? actualTake = cleaveTaken is null ? null : (cleaveTaken.Reactor, cleaveTaken.AbilityId);
+            Assert.Equal(expectedTake, actualTake);
+        }
+
         Assert.Equal(setup.Mode, declared.RollMode);
         var damage = r.Events.OfType<DamageRolled>().SingleOrDefault(d => d.Target == second);
         Assert.Equal(rolled.Hit, damage is not null);
@@ -898,6 +960,51 @@ public class WeaponPreviewTests
             Assert.Equal(new[] { second }, cleaved.Targets.ToArray());
         }
     }
+
+    // M1-17e Task 5 (lead's call 7): the second's window candidates, in walk order, as the preview folds them on the
+    // state the primary's window leaves on a face where the primary hits, judged test-side on the case's state. The
+    // primary's first always window line was taken on every such face, so its reactor answers no Cleave window. The
+    // second's own Parry (a close Cleave roll, Parry offered, its policy always or ifItChangesOutcome); then, unless the
+    // case's role is a reaction (AB 7.3), each Interposer by ascending id: a unit beside the second, of its faction,
+    // holding Interpose with its reaction unused and its policy always or ifItChangesOutcome.
+    private static List<(UnitId By, string Id)> ExpectedCleaveCandidates(Case c, TargetPreview t, UnitId second)
+    {
+        var ability = c.Rules.Ability(c.AbilityId);
+        var primaryLines = t.Attack!.Verbs.Where(IsWindowLine).ToList();
+        UnitId? spent = primaryLines.FirstOrDefault(
+            l => PolicyOf(c.Rules, c.S, LineReactor(l, t.Target), l.Verb) == ReactionMode.Always) is { } onHit
+            ? LineReactor(onHit, t.Target)
+            : null;
+        static bool Folds(ReactionMode mode) => mode is ReactionMode.Always or ReactionMode.IfItChangesOutcome;
+
+        var candidates = new List<(UnitId By, string Id)>();
+        var cleave = WeaponAttack.Plan(c.Rules, c.S, H, ability, c.Mode, second, role: AttackRole.Cleave);
+        if (second != spent && WeaponAttack.IsMeleeRoll(cleave.Source) && Reactions.ParryOffered(c.Rules, c.S, second, H)
+            && Folds(PolicyOf(c.Rules, c.S, second, VerbIds.Parry)))
+        {
+            candidates.Add((second, VerbIds.Parry));
+        }
+
+        if (WeaponAttack.IsReaction(WeaponAttack.RoleOf(ability)))
+        {
+            return candidates;
+        }
+
+        var u = c.S.FindUnit(second)!;
+        foreach (var v in c.S.Units)
+        {
+            if (v.Id != second && v.Id != spent && v.Faction == u.Faction && GridPos.Distance(v.Pos, u.Pos) == 1
+                && v.Abilities.Contains(InterposeTests.Interpose) && !v.Budget.ReactionUsed
+                && Folds(PolicyOf(c.Rules, c.S, v.Id, InterposeTests.Interpose)))
+            {
+                candidates.Add((v.Id, InterposeTests.Interpose));
+            }
+        }
+
+        return candidates;
+    }
+
+    private static bool ExpectedCleaveFold(Case c, TargetPreview t, UnitId second) => ExpectedCleaveCandidates(c, t, second).Count > 0;
 
     private const string Handaxe = "item.weapon.handaxe";
     private const string OffHandId = "act.offhand";
@@ -1159,17 +1266,20 @@ public class WeaponPreviewTests
 
             var (normal, crits, den) = PreviewKit.Faces(t);
 
-            // M1-16d-1 Task 11: with a folded Parry, Graze reads the plain setup's misses (the Parry line's setup).
+            // M1-16d-1 Task 11: with a folded Parry, Graze reads the plain setup's misses (the Parry line's setup). M1-17e
+            // Task 5: the plain setup is the first window line's (Parry's or an Interpose's).
             var parryLine = t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
+            var windowLine = t.Attack.Verbs.FirstOrDefault(IsWindowLine);
 
             // M1-16e-2 Task 6b: a Bonebreaker Topple line with a near-miss face that floors, which only Floorer gives.
+            // M1-17e Task 5: counted on the fold (AbilityUse.NearMissFaces reads its plain setup and its candidates).
             if (item == Bonebreaker && t.Attack!.Verbs.Any(v => v.Verb == VerbIds.Topple))
             {
                 int margin = WeaponAttack.ToppleMissByFor(c.Rules, c.Rules.FindItem(Bonebreaker), c.Rules.FindVerb(t.Attack.Verb!));
-                ReactionMode? policy = parryLine is null ? null : ParryPolicy(c);
-                withFloorer += AbilityUse.NearMissFaces(parryLine?.Setup ?? t.Setup!.Value, policy, margin) > 0 ? 1 : 0;
+                var plan = WeaponAttack.Plan(c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode, F);
+                withFloorer += AbilityUse.NearMissFaces(AbilityUse.Fold(c.Rules, c.S, H, F, plan), margin) > 0 ? 1 : 0;
             }
-            var (plainNormal, plainCrits, plainDen) = parryLine is null ? (normal, crits, den) : PreviewKit.Faces(t with { Setup = parryLine.Setup });
+            var (plainNormal, plainCrits, plainDen) = windowLine is null ? (normal, crits, den) : PreviewKit.Faces(t with { Setup = windowLine.Setup });
 
             // Every verb line against brute force (M1-16c-1). Its parts never roll a crit, so it is checked even when the
             // attack's own parts are past the cap. Each verb has its own arm (M1-16c-2): a line with no arm fails.
@@ -1208,6 +1318,9 @@ public class WeaponPreviewTests
                     case TurnKeys.Cleave:
                         AssertCleaveLine(c, t, line, normal, crits, den);
                         withCleave++;
+                        break;
+                    case InterposeTests.Interpose:
+                        AssertInterposeLine(c.Rules, c.S, t, line);
                         break;
                     case VerbIds.Pry:
                         AssertPryLine(c, t, line, parryLine);
@@ -1287,6 +1400,34 @@ public class WeaponPreviewTests
         Assert.Equal(PreviewKit.Ratio(fires, rolls.Count), line.Chance);
     }
 
+    // An Interpose line (M1-17e Task 5; lead's call 16) against brute force: its Reactor an ally of the target beside it,
+    // holding the id; no second target, landing, drive or parts and no expected damage; its setup the first window line's
+    // (the plain one); and its chance the count of the faces (or face pairs) on which it is the first window line to fire
+    // (Reactions.GuardFires under its reactor's policy), over the face count.
+    private static void AssertInterposeLine(RulesContext rules, GameState s, TargetPreview t, VerbPreview line)
+    {
+        var reactor = s.FindUnit(Assert.NotNull(line.Reactor))!;
+        var target = s.FindUnit(t.Target)!;
+        Assert.Equal(1, GridPos.Distance(reactor.Pos, target.Pos));
+        Assert.Equal(target.Faction, reactor.Faction);
+        Assert.Contains(line.Verb, reactor.Abilities);
+        Assert.Null(line.Second);
+        Assert.Null(line.Landing);
+        Assert.Null(line.Drive);
+        Assert.Empty(line.Parts);
+        Assert.Equal(Rational.Of(0, 1), line.ExpectedDamage);
+        var windowLines = t.Attack!.Verbs.Where(IsWindowLine).ToList();
+        var plain = Assert.NotNull(windowLines[0].Setup);
+        Assert.Equal(plain, line.Setup);
+
+        var rolls = Rolls(plain.Mode);
+        long first = rolls.LongCount(roll => ReferenceEquals(
+            windowLines.FirstOrDefault(l => Reactions.GuardFires(
+                PolicyOf(rules, s, LineReactor(l, t.Target), l.Verb), plain, roll, WeaponAttack.ParryBonus)),
+            line));
+        Assert.Equal(PreviewKit.Ratio(first, rolls.Count), line.Chance);
+    }
+
     // An Aim or Lunge line (M1-16c-2 Task 9): the verb qualified on the paid state, so its chance is 1, with no second
     // target, no parts, no expected damage, no setup and no landing; the case's plan has that verb's bit.
     private static void AssertQualifierLine(Case c, TargetPreview t, VerbPreview line)
@@ -1324,8 +1465,8 @@ public class WeaponPreviewTests
     // setup the target's Fortitude save against the user's abilityDifficulty, and the chance the count of the pairs of
     // an attack face (or face pair) and a save face (or face pair) that fails (every save face under autoFail.fortitude),
     // over the pair count. M1-16e-2 Task 6b (lead's call 15; Critic B3): the attack faces are the plain setup's (the
-    // Parry line's setup, else t's); on each, the folded Parry fires when a Parry line exists and
-    // Reactions.GuardFires holds on the plain setup under its policy, and the face counts when the attack hits the
+    // first window line's setup, else t's; M1-17e Task 5); on each, the fold fires when a window line's
+    // Reactions.GuardFires holds on the plain setup under its reactor's policy, and the face counts when the attack hits the
     // effective setup (warded when it fired, else plain) or WeaponAttack.FloorerQualifies holds on it with the weapon's
     // toppleMissBy (counted per face, so a face where Parry fires never floors).
     private static void AssertToppleLine(RulesContext rules, GameState s, TargetPreview t, VerbPreview line)
@@ -1338,16 +1479,18 @@ public class WeaponPreviewTests
         Assert.Equal(save, line.Setup);
 
         bool autoFails = Conditions.AutoFails(rules, s, t.Target, Save.Fortitude);
-        var parryLine = t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
-        var plain = parryLine?.Setup ?? t.Setup!.Value;
+        // M1-17e Task 5: the plain setup is the first window line's; a face is warded when any window line fires on it
+        // (the first-fire rule makes "any" the window's).
+        var windowLines = t.Attack!.Verbs.Where(IsWindowLine).ToList();
+        var plain = windowLines.FirstOrDefault()?.Setup ?? t.Setup!.Value;
         var warded = plain with { Target = plain.Target + WeaponAttack.ParryBonus };
         int margin = WeaponAttack.ToppleMissByFor(rules, rules.FindItem(t.Attack.Weapon!), rules.FindVerb(t.Attack.Verb!));
         long both = 0;
         long pairs = 0;
         foreach (var hitRoll in Rolls(plain.Mode))
         {
-            bool fires = parryLine is not null
-                && Reactions.GuardFires(ParryPolicy(rules, s, t.Target), plain, hitRoll, WeaponAttack.ParryBonus);
+            bool fires = windowLines.Any(l => Reactions.GuardFires(
+                PolicyOf(rules, s, LineReactor(l, t.Target), l.Verb), plain, hitRoll, WeaponAttack.ParryBonus));
             var result = Contests.ResolveAttack(fires ? warded : plain, hitRoll);
             bool attempted = result.Hit || WeaponAttack.FloorerQualifies(result, fires, margin);
             foreach (var saveRoll in Rolls(save.Mode))
@@ -1407,10 +1550,13 @@ public class WeaponPreviewTests
         Assert.Equal(
             WeaponAttack.CleaveCandidate(c.Rules, c.S, H, ability, t.Target, CleaveAnchor(c, t), plan.Source.Item, plan.Verb), second);
 
+        // M1-17e Task 5 (lead's call 7): the second's setup is folded on the state the primary's window leaves.
         var cleave = WeaponAttack.Plan(c.Rules, c.S, H, ability, c.Mode, second, role: AttackRole.Cleave);
         var setup = Assert.NotNull(line.Setup);
-        Assert.Equal(cleave.Setup, setup);
-        Assert.Equal(Effects.Number(c.Rules, c.S, second, "armourClass"), setup.Target);
+        Assert.Equal(Effects.Number(c.Rules, c.S, second, "armourClass"), cleave.Setup.Target);
+        Assert.Equal(
+            ExpectedCleaveFold(c, t, second) ? cleave.Setup with { Target = cleave.Setup.Target + WeaponAttack.ParryBonus } : cleave.Setup,
+            setup);
         long strength = Effects.Number(c.Rules, c.S, H, StatIds.Number(Ability.Strength));
         var die = plan.Source.Die;
         Assert.Equal(new[] { new DamagePart(plan.Source.Type, die.Count, die.Sides, (int)Math.Min(0, strength)) }, line.Parts.ToArray());
@@ -1585,14 +1731,15 @@ public class WeaponPreviewTests
         var t = FloorerTarget(s);
         var parryLine = t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
         Assert.Equal(parry > 0, parryLine is not null);
-        var plain = parryLine?.Setup ?? t.Setup!.Value;
+        var plain = t.Attack.Verbs.FirstOrDefault(IsWindowLine)?.Setup ?? t.Setup!.Value;
         Assert.Equal(rollMode switch { 1 => RollMode.Advantage, 2 => RollMode.Disadvantage, _ => RollMode.Normal }, plain.Mode);
         var line = t.Attack.Verbs.Single(v => v.Verb == VerbIds.Topple);
         AssertToppleLine(Base, s, t, line);
 
         // An always Parry fires on every face, so no face floors; otherwise some near miss does.
-        ReactionMode? policy = parryLine is null ? null : ParryPolicy(Base, s, F);
-        long near = AbilityUse.NearMissFaces(plain, policy, 2);
+        // M1-17e Task 5: counted on the fold.
+        long near = AbilityUse.NearMissFaces(
+            AbilityUse.Fold(Base, s, H, F, WeaponAttack.Plan(Base, s, H, Base.Ability(Attack), AttackMode.Melee, F)), 2);
         Assert.Equal(parry == 1, near == 0);
     }
 
