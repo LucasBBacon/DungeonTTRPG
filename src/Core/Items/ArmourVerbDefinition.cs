@@ -65,8 +65,8 @@ internal static class ArmourVerbHooks
 /// always original (AR 15), so it carries no <c>isReaction</c> or SRD fields. Its display name and text are the strings
 /// <c>&lt;id&gt;.name</c> and <c>&lt;id&gt;.text</c>, not record fields. <see cref="ConditionsUsed"/> is not resolved at
 /// load (AR 17.1 rule 2's check owns it). <see cref="Negates"/> holds distinct free tags whose spelling is provisional
-/// until M1-22. <see cref="Hook"/> is the armour-verb hook id, null for a verb of a later wave. Inert in M1-17a: nothing
-/// outside the loader and the checks reads it.
+/// until M1-22. <see cref="Hook"/> is the armour-verb hook id, null for a verb of a later wave. Switched off by
+/// <see cref="Armour.VerbStatus"/> since M1-17c; no engine code binds a hook until M1-17f and M1-17g.
 /// </summary>
 public sealed record ArmourVerbDefinition(
     string File,

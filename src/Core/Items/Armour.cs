@@ -40,6 +40,32 @@ public sealed record UnitArmourTraining(UnitId Unit, ArmourTraining Armour, bool
 public sealed record MonsterArmour(UnitId Unit, ItemDefinition? Worn, int? NaturalOffset, ItemDefinition? Shield);
 
 /// <summary>
+/// Why a unit's armour verb is off (AR 8.1 rule 3; M1-17c lead's call 14), or <see cref="None"/> when it is on. The
+/// members after <see cref="None"/> are in <see cref="Armour.VerbStatus"/>'s order, the first that holds winning; the
+/// order affects display only (M1-25).
+/// </summary>
+public enum ArmourVerbOff
+{
+    /// <summary>The verb is on.</summary>
+    None,
+
+    /// <summary>No armour is worn, or the worn armour names no armour verb record.</summary>
+    NoVerb,
+
+    /// <summary>The verb's wave is later than the build (<see cref="Waves.IsInert"/>).</summary>
+    LaterWave,
+
+    /// <summary>The wearer is a minion: every armour verb is off on one (lead's call 7).</summary>
+    Minion,
+
+    /// <summary>The wearer is not trained in the armour's category (AR 7.2; never asked of a seam entry).</summary>
+    Untrained,
+
+    /// <summary>The wearer is Strained by the worn armour itself (AR 7.1; lead's call 6).</summary>
+    Strained,
+}
+
+/// <summary>
 /// What a unit's AC base reads (M1-17b lead's calls 1 and 2; AR 6.1): the armour <paramref name="Value"/> (worn, natural
 /// or unarmoured, by the wearer's band), the <paramref name="Dex"/> mode and its <paramref name="DexCap"/>, and the
 /// active set's <paramref name="Shield"/> part (0 without a trained shield there). It reads no derived number: Dexterity
@@ -304,6 +330,63 @@ public static class Armour
     /// </summary>
     internal static bool StiffDisadvantage(RulesContext rules, GameState s, UnitId unit, Skill skill) =>
         skill == Skill.Acrobatics && IsStiff(rules, s, unit);
+
+    /// <summary>
+    /// <paramref name="unit"/>'s armour verb and whether it is off (AR 8.1 rule 3; M1-17c lead's calls 6, 7, 14 and 15),
+    /// checked in this order: (1) <see cref="ArmourVerbOff.NoVerb"/> when nothing is worn (<see cref="WornOf"/>; a
+    /// <see cref="RulesContext.MonsterArmours"/> entry decides alone) or its verb names no record
+    /// (<see cref="RulesContext.FindArmourVerb"/>), with a null verb; (2) <see cref="ArmourVerbOff.LaterWave"/> when the
+    /// record's wave is later than the build; (3) <see cref="ArmourVerbOff.Minion"/> when the wearer is a minion, for every
+    /// verb; (4) <see cref="ArmourVerbOff.Untrained"/> when the unit has no seam entry and is not trained in the armour's
+    /// category (<see cref="IsTrained"/>); (5) <see cref="ArmourVerbOff.Strained"/> when it <see cref="IsStrainedBy"/> the
+    /// worn armour (the item's own threshold); else <see cref="ArmourVerbOff.None"/>. From (2) on the verb is the record.
+    /// Derived, never stored. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static (ArmourVerbDefinition? Verb, ArmourVerbOff Off) VerbStatus(RulesContext rules, GameState s, UnitId unit)
+    {
+        var u = UnitOf(rules, s, unit);
+        if (WornOf(rules, s, u) is not { } worn || rules.FindArmourVerb(worn.Armour!.Verb) is not { } verb)
+        {
+            return (null, ArmourVerbOff.NoVerb);
+        }
+
+        if (Waves.IsInert(verb.Wave))
+        {
+            return (verb, ArmourVerbOff.LaterWave);
+        }
+
+        if (u.Rank == UnitRank.Minion)
+        {
+            return (verb, ArmourVerbOff.Minion);
+        }
+
+        if (rules.MonsterArmourOf(unit) is null && !IsTrained(rules, s, unit, worn.Armour.Category))
+        {
+            return (verb, ArmourVerbOff.Untrained);
+        }
+
+        return IsStrainedBy(rules, s, unit, worn) ? (verb, ArmourVerbOff.Strained) : (verb, ArmourVerbOff.None);
+    }
+
+    /// <summary>
+    /// <paramref name="unit"/>'s armour verb when it is on (<see cref="VerbStatus"/> is <see cref="ArmourVerbOff.None"/>),
+    /// else null. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static ArmourVerbDefinition? VerbOf(RulesContext rules, GameState s, UnitId unit) =>
+        VerbStatus(rules, s, unit) is ({ } verb, ArmourVerbOff.None) ? verb : null;
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s armour verb is on and is <paramref name="averbId"/> (ordinal;
+    /// <see cref="VerbOf"/>). Every reader of an armour verb or its <c>props.averb.*</c> signature gates on this (17d,
+    /// 17f, 17g; AR 14.1: verb signatures are off whenever the verb is off). The shield bash gate is not an armour verb:
+    /// 17d decides it, reading <see cref="IsStrainedBy"/> of the shield for AR 7.1's "the item's verb is off" and never
+    /// <see cref="Training.IsTrained"/>. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static bool VerbOn(RulesContext rules, GameState s, UnitId unit, string averbId)
+    {
+        ArgumentNullException.ThrowIfNull(averbId);
+        return string.Equals(VerbOf(rules, s, unit)?.Id, averbId, StringComparison.Ordinal);
+    }
 
     /// <summary>
     /// The Weighty penalty of <paramref name="unit"/> (critic S4): <see cref="ArmourTuning.HeavySpeedPenalty"/> when its

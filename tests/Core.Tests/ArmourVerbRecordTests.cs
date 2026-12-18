@@ -10,8 +10,8 @@ namespace Dungeon.Core.Tests;
 /// <summary>
 /// The armour verb records, <c>items/averbs.json</c> (M1-17a Task 1; AR 16.1, AR 8.1 rules 1 and 4; lead's calls 3, 12
 /// and 14): Supple, Sure-Footed and Ringed, their name and text strings, the load refusals and the canonical bytes. The
-/// armour verbs are inert in 17a: nothing outside the loader and the checks reads them. Every refusal names its file and
-/// JSON path (MAIN 6.5).
+/// armour verbs are inert in 17a: nothing outside the loader and the checks reads them; switched off by
+/// <c>Armour.VerbStatus</c> since M1-17c. Every refusal names its file and JSON path (MAIN 6.5).
 /// </summary>
 public class ArmourVerbRecordTests
 {

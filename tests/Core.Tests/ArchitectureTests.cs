@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Dungeon.Core.Tests;
@@ -69,6 +70,30 @@ public class ArchitectureTests
             .Order(StringComparer.Ordinal)
             .ToList();
         Assert.Equal(["Core/Items/Armour.cs"], namers);
+    }
+
+    /// <summary>
+    /// M1-17c critic S5 (AR 14.1): an item's armour verb is read in <c>src</c> only by <c>Armour.VerbStatus</c>, so every
+    /// reader gates on <c>Armour.VerbOn</c>. It scans <c>*.cs</c> only and skips <c>bin</c> and <c>obj</c>, as
+    /// <see cref="Only_Armour_names_the_armourClass_literal"/> does. A text scan: an alias such as
+    /// <c>var a = item.Armour; a.Verb</c> escapes it. It also matches a family's <c>ArmourFamilyFacts.Verb</c>
+    /// (<c>family.Armour?.Verb</c>, <c>ItemsKind.cs:109</c>; <c>AR171Checks.cs:162</c>, :171), which is why those two files
+    /// are listed. <c>VerbStatus</c> spells its read <c>worn.Armour!.Verb</c>, so Armour.cs is in the set.
+    /// </summary>
+    [Fact]
+    public void Only_Armour_reads_an_armour_verb_off_an_item()
+    {
+        var root = Path.Combine(RepoRoot.Find(), "src");
+        var sep = Path.DirectorySeparatorChar;
+        var read = new Regex(@"\.Armour[?!]?\.Verb\b", RegexOptions.CultureInvariant);
+        var readers = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{sep}obj{sep}", StringComparison.Ordinal)
+                && !f.Contains($"{sep}bin{sep}", StringComparison.Ordinal))
+            .Where(f => read.IsMatch(File.ReadAllText(f)))
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.Equal(["Core/Items/Armour.cs", "Core/Items/ItemsKind.cs", "Core/Validation/Checks/AR171Checks.cs"], readers);
     }
 
     /// <summary>
