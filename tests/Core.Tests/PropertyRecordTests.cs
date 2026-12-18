@@ -20,13 +20,16 @@ public class PropertyRecordTests
 {
     private const string File = PropertiesKind.File;
 
+    // M1-17d-1 Task 2: the 18 armour and shield records (AR 14.2-14.5) join the 34 weapon records.
     private static readonly string[] Ids =
     [
+        "prop.adamant",
         "prop.binding_parry",
         "prop.converted_bludgeoning",
         "prop.converted_piercing",
         "prop.converted_slashing",
         "prop.deflect",
+        "prop.double_ring",
         "prop.driving",
         "prop.driving_graze",
         "prop.edge_acid",
@@ -37,24 +40,40 @@ public class PropertyRecordTests
         "prop.edge_radiant",
         "prop.fan_throw",
         "prop.far_flight",
+        "prop.fitted",
         "prop.floorer",
         "prop.forestroke",
+        "prop.forewarned",
+        "prop.ghost_step",
+        "prop.hailguard",
         "prop.heavy_push",
         "prop.keep_back",
         "prop.kiters_step",
         "prop.long_haft",
         "prop.long_skewer",
+        "prop.low_stance",
         "prop.lunge_guard",
         "prop.lunging",
+        "prop.muffled",
         "prop.paired_throw",
         "prop.parrying",
+        "prop.proof_acid",
+        "prop.proof_cold",
+        "prop.proof_fire",
+        "prop.proof_lightning",
+        "prop.proof_necrotic",
+        "prop.proof_radiant",
         "prop.quick_lunge",
         "prop.quickdraw",
+        "prop.raise",
         "prop.reaping",
         "prop.ricochet",
         "prop.settled_aim",
+        "prop.shadowed",
         "prop.short_grip",
+        "prop.spiked_boss",
         "prop.thunderous",
+        "prop.unbowed",
         "prop.wide_cleave",
     ];
 
@@ -66,7 +85,8 @@ public class PropertyRecordTests
         var content = ItemFixtures.Repository();
         var properties = content.All<PropertyDefinition>();
 
-        Assert.Equal(34, properties.Length);
+        // M1-17d-1 Task 2: the 18 armour and shield records (AR 14.2-14.5).
+        Assert.Equal(52, properties.Length);
         Assert.Equal(Ids.Order(StringComparer.Ordinal).ToArray(), Ids);
         Assert.Equal(Ids, properties.Select(p => p.Id).ToArray());
 
@@ -98,7 +118,11 @@ public class PropertyRecordTests
         var thunderous = Property("prop.thunderous");
         Assert.Equal(PropertyTable.WeaponMajor, thunderous.Table);
         Assert.Equal(2, thunderous.Value);
-        Assert.All(properties.Where(p => p.Id != "prop.thunderous"), p => Assert.Equal(1, p.Value));
+        // M1-17d-1 Task 2: Muffled and the six element-proof records are armourMajor, value 2 (AR 14.3).
+        Assert.All(
+            properties.Where(p => p.Id != "prop.thunderous" && p.Id != "prop.muffled" && !p.Id.StartsWith("prop.proof_", StringComparison.Ordinal)),
+            p => Assert.Equal(1, p.Value));
+        Assert.Equal(8, properties.Count(p => p.Value == 2));
 
         var converted = Property("prop.converted_bludgeoning");
         Assert.Equal(TypeChangeMode.Whole, converted.TypeChange!.Mode);
@@ -419,8 +443,12 @@ public class PropertyRecordTests
         Assert.Equal("prop.lunging", PropertyRules.LungingId);
         Assert.Equal(2, PropertyRules.LungingSquares);
 
+        // M1-17d-1 Task 2: Adamant, Hailguard, Raise, Shadowed and Unbowed declare their pools (AR 14.2-14.5).
         string[] holders =
-            ["prop.forestroke", "prop.keep_back", "prop.kiters_step", "prop.lunging", "prop.quickdraw", "prop.thunderous"];
+        [
+            "prop.adamant", "prop.forestroke", "prop.hailguard", "prop.keep_back", "prop.kiters_step", "prop.lunging",
+            "prop.quickdraw", "prop.raise", "prop.shadowed", "prop.thunderous", "prop.unbowed",
+        ];
         Assert.All(
             ItemFixtures.Repository().All<PropertyDefinition>().Where(p => !holders.Contains(p.Id, StringComparer.Ordinal)),
             p => Assert.Equal((null, null), (p.Pool, p.Grants)));
@@ -764,8 +792,12 @@ public class PropertyRecordTests
     [Fact]
     public void A_weapon_table_record_is_always_on_exactly_without_charge()
     {
-        var properties = ItemFixtures.Repository().All<PropertyDefinition>();
-        Assert.NotEmpty(properties);
+        // M1-17d-1 Task 2: the repository now holds gear records, and Forewarned carries a window (owner answer Q-W), so the
+        // sweep reads the weapon tables only, as the test's name says; the 34 weapon-table records are all still read.
+        var properties = ItemFixtures.Repository().All<PropertyDefinition>()
+            .Where(p => p.Table is PropertyTable.WeaponMinor or PropertyTable.WeaponMajor or PropertyTable.Verb)
+            .ToArray();
+        Assert.Equal(34, properties.Length);
         Assert.All(properties, p =>
         {
             Assert.Null(p.Window);

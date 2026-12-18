@@ -33,12 +33,17 @@ public class FamilyRecordTests
     private const string Shield =
         """{"id": "family.shield", "category": "shield", "wave": "M1", "strengthClass": "none", "srd": true, "srdSource": "SRD 5.2.1, Armor table (p. 92): Shield"}""";
 
-    // The pike at [0], the potion at [1], the key at [2], the orb at [3], the leather at [4] and the shield at [5]. The
-    // repository's weapon items name its own weapon families, which this fixture replaces, so Load pairs it with Items:
-    // the repository's potion and key items only, which name families the fixture keeps. The rest of the repository loads
-    // unchanged.
+    // M1-17d-1 Task 2: the repository's Unbowed property names family.hide in eligible.notFamilies, and the property loader
+    // resolves it against the families file, so the fixture keeps the repository's hide row, last, so no path index moves.
+    private const string Hide =
+        """{"id": "family.hide", "category": "armour", "wave": "M1", "armourCategory": "medium", "strengthClass": "none", "verb": "averb.sure_footed", "srd": true, "srdSource": "SRD 5.2.1, Armor table (p. 92): Hide Armor; adapted: AC banded by level (AR 6.2), hard training for the untrained penalties (AR 7.2)", "adapted": true}""";
+
+    // The pike at [0], the potion at [1], the key at [2], the orb at [3], the leather at [4], the shield at [5] and the
+    // hide at [6]. The repository's weapon items name its own weapon families, which this fixture replaces, so Load pairs
+    // it with Items: the repository's potion and key items only, which name families the fixture keeps. The rest of the
+    // repository loads unchanged.
     private static readonly string Fixture =
-        "{\"families\": [" + string.Join(", ", Pike, Potion, Key, Orb, Leather, Shield) + "]}";
+        "{\"families\": [" + string.Join(", ", Pike, Potion, Key, Orb, Leather, Shield, Hide) + "]}";
 
     private const string Items =
         """{"items": [{"id": "item.key.floor", "family": "family.key", "category": "key", "rarity": "mundane", "size": 0, "equip": {"slot": "none"}, "beltable": false}, {"id": "item.potion.healing", "family": "family.potion", "category": "consumable", "kind": "potion", "rarity": "common", "size": 1, "equip": {"slot": "none"}, "beltable": true}]}""";
