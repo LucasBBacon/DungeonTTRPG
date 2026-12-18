@@ -98,6 +98,12 @@ public sealed class NumberBaseArgs
             return checked(load.WeightyPenalty + (strained ? load.StrainedPenalty : 0));
         }
     }
+
+    /// <summary>
+    /// The unit's Clatter (M1-17c lead's call 9; AR 7.3): <see cref="Armour.ClatterOf"/>, which the <c>stealth</c> skill
+    /// base subtracts. It reads the armour slot and the seam, and no derived number, so the cycle guard holds.
+    /// </summary>
+    internal int ArmourClatter => Armour.ClatterOf(_rules, State, Unit);
 }
 
 /// <summary>

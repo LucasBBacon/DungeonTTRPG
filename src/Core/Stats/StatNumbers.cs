@@ -56,6 +56,8 @@ public static class StatNumbers
             a => 8 + a.Number(Proficiency) + a.Number(StatIds.Number(a.Unit.Stats.MainAbility)),
             null));
 
+        // M1-17c lead's call 9 (AR 7.3, Clatter): the stealth base subtracts the armour's Clatter, so the Stealth check and
+        // passive Stealth both pay; the ternary keeps the other skills from reading the armour.
         foreach (var skill in Enum.GetValues<Skill>())
         {
             var which = skill;
@@ -63,7 +65,10 @@ public static class StatNumbers
             rows.Add(new DerivedNumber(
                 StatIds.Number(which),
                 NumberRule.Stack,
-                a => a.Number(StatIds.Number(ability)) + (a.Unit.Stats.IsTrained(which) ? a.Number(Proficiency) : 0),
+                a => checked(
+                    a.Number(StatIds.Number(ability))
+                    + (a.Unit.Stats.IsTrained(which) ? a.Number(Proficiency) : 0)
+                    - (which == Skill.Stealth ? a.ArmourClatter : 0)),
                 null));
         }
 

@@ -273,6 +273,21 @@ public static class Armour
         WornOf(rules, s, unit)?.Armour!.Category == ArmourCategory.Heavy;
 
     /// <summary>
+    /// <paramref name="unit"/>'s Clatter (AR 7.3; M1-17c lead's call 9): <see cref="ArmourTuning.HeavyStealthPenalty"/> when
+    /// it counts as heavy (<see cref="CountsAsHeavy"/>), else 0; the <c>stealth</c> skill base subtracts it, so the Stealth
+    /// check and passive Stealth both pay. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static int Clatter(RulesContext rules, GameState s, UnitId unit) =>
+        ClatterOf(rules, s, UnitOf(rules, s, unit));
+
+    /// <summary>
+    /// The Clatter of <paramref name="unit"/>: <see cref="ArmourTuning.HeavyStealthPenalty"/> when
+    /// <see cref="CountsAsHeavyOf"/>, else 0. It reads no derived number. 17d adds Muffled here (lead's call 16).
+    /// </summary>
+    internal static int ClatterOf(RulesContext rules, GameState s, Unit unit) =>
+        CountsAsHeavyOf(rules, s, unit) ? rules.Armour.HeavyStealthPenalty : 0;
+
+    /// <summary>
     /// The Weighty penalty of <paramref name="unit"/> (critic S4): <see cref="ArmourTuning.HeavySpeedPenalty"/> when its
     /// worn armour is heavy, else 0. Reads worn heavy directly, never <see cref="CountsAsHeavyOf"/>.
     /// </summary>

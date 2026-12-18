@@ -198,12 +198,55 @@ public class ArmourCostsTests
         Assert.Equal(heavy ? rules.Armour.HeavySpeedPenalty : 0, Armour.HeavySpeedPenalty(rules, s, unit));
     }
 
+    [Theory]
+    [InlineData("chain_mail", -5, 5, 5)]
+    [InlineData("chain_shirt", 0, 10, 0)]
+    [InlineData("hide", 0, 10, 0)]
+    [InlineData("leather", 0, 10, 0)]
+    [InlineData("none", 0, 10, 0)]
+    [InlineData("seam_worn_chain_mail", -5, 5, 5)]
+    [InlineData("seam_natural", 0, 10, 0)]
+    public void Clatter_costs_stealth_and_passive_stealth(string row, long stealth, long passive, int clatter)
+    {
+        // M1-17c Task 4 (AR 7.3, lead's call 9): a unit that counts as heavy has HeavyStealthPenalty less on the stealth
+        // base, so the check and the passive both pay. Str 1 everywhere, so nothing is Strained. The other skills (and
+        // Acrobatics and Athletics in particular) are read against the unarmoured unit and do not move.
+        // pin: the non-heavy rows pass at HEAD; positive control: the chain mail rows.
+        var (rules, s, unit) = row switch
+        {
+            "chain_mail" => (Rules, State(Rules, 1, [], 1, Worn(ChainMail)), H),
+            "chain_shirt" => (Rules, State(Rules, 1, [], 1, Worn(ChainShirt)), H),
+            "hide" => (Rules, State(Rules, 1, [], 1, Worn(Hide)), H),
+            "leather" => (Rules, State(Rules, 1, [], 1, Worn(Leather)), H),
+            "none" => (Rules, State(Rules, 1, [], 1), H),
+            "seam_worn_chain_mail" =>
+                (Rules.WithMonsterArmour([new MonsterArmour(E, Record(Rules, ChainMail), null, null)]), State(Rules, 1, [], 1), E),
+            "seam_natural" => (Rules.WithMonsterArmour([new MonsterArmour(E, null, -2, null)]), State(Rules, 1, [], 1), E),
+            _ => throw new ArgumentOutOfRangeException(nameof(row), row, "Not a row."),
+        };
+        Assert.Equal(stealth, Effects.Number(rules, s, unit, StatIds.Number(Skill.Stealth)));
+        Assert.Equal(passive, Effects.Number(rules, s, unit, "passiveStealth"));
+        Assert.Equal(clatter, Armour.Clatter(rules, s, unit));
+        // Clatter applies to CountsAsHeavy units (AR 6.1, AR 7.3), at the tuning's value.
+        Assert.Equal(clatter != 0, Armour.CountsAsHeavy(rules, s, unit));
+        Assert.Equal(Armour.CountsAsHeavy(rules, s, unit) ? rules.Armour.HeavyStealthPenalty : 0, clatter);
+
+        var bare = State(Rules, 1, [], 1);
+        foreach (var skill in Enum.GetValues<Skill>().Where(k => k != Skill.Stealth))
+        {
+            Assert.Equal(
+                Effects.Number(Rules, bare, unit, StatIds.Number(skill)),
+                Effects.Number(rules, s, unit, StatIds.Number(skill)));
+        }
+    }
+
     [Fact]
     public void The_public_queries_throw_for_a_unit_not_in_the_state()
     {
         var s = State(Rules, 0);
         Assert.Throws<ArgumentException>(() => Armour.CountsAsHeavy(Rules, s, new UnitId(9)));
         Assert.Throws<ArgumentException>(() => Armour.HeavySpeedPenalty(Rules, s, new UnitId(9)));
+        Assert.Throws<ArgumentException>(() => Armour.Clatter(Rules, s, new UnitId(9)));
     }
 
     [Fact]
