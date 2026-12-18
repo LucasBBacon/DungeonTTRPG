@@ -172,51 +172,76 @@ public static class Armour
     {
         var tuning = rules.Armour;
         int level = unit.Stats.Level;
+        var entry = rules.MonsterArmourOf(unit.Id);
+        var worn = WornOf(rules, s, unit);
+        long value;
+        DexMode dex;
+        if (worn is not null)
+        {
+            var category = worn.Armour!.Category;
+            value = tuning.Value(category, level);
+            dex = tuning.DexModeOf(category);
+        }
+        else if (entry?.NaturalOffset is { } offset)
+        {
+            value = checked(tuning.Value(ArmourCategory.Medium, level) + offset);
+            dex = tuning.DexModeOf(ArmourCategory.Medium);
+        }
+        else
+        {
+            value = tuning.UnarmouredBase;
+            dex = tuning.DexModeOf(null);
+        }
+
+        int held = ActiveShieldOf(rules, s, unit) is { } shield && (entry is not null || IsShieldTrained(rules, s, unit.Id))
+            ? tuning.ShieldAc(shield.Shield!.Kind)
+            : 0;
+        return new ArmourParts(value, dex, tuning.MediumDexCap, held);
+    }
+
+    /// <summary>
+    /// The one read of what <paramref name="unit"/> wears (M1-17c lead's call 4): AC, Weighty, Stiff, Clatter, Strain and
+    /// the verb gate read it. A <see cref="RulesContext.MonsterArmours"/> entry decides alone: its
+    /// <see cref="MonsterArmour.Worn"/> (null for natural armour and an all-null entry). Otherwise the record in the
+    /// unit's armour slot, else null. Throws <see cref="InvalidOperationException"/> naming the item for an occupied slot
+    /// whose record the rules lack, and for a record in the armour slot that is not armour.
+    /// </summary>
+    internal static ItemDefinition? WornOf(RulesContext rules, GameState s, Unit unit)
+    {
         if (rules.MonsterArmourOf(unit.Id) is { } entry)
         {
-            long value;
-            DexMode dex;
-            if (entry.Worn is { } worn)
-            {
-                var category = worn.Armour!.Category;
-                value = tuning.Value(category, level);
-                dex = tuning.DexModeOf(category);
-            }
-            else if (entry.NaturalOffset is { } offset)
-            {
-                value = checked(tuning.Value(ArmourCategory.Medium, level) + offset);
-                dex = tuning.DexModeOf(ArmourCategory.Medium);
-            }
-            else
-            {
-                value = tuning.UnarmouredBase;
-                dex = tuning.DexModeOf(null);
-            }
-
-            int held = entry.Shield is { } shield ? tuning.ShieldAc(shield.Shield!.Kind) : 0;
-            return new ArmourParts(value, dex, tuning.MediumDexCap, held);
+            return entry.Worn;
         }
 
-        long armourValue = tuning.UnarmouredBase;
-        var mode = tuning.DexModeOf(null);
-        if (Inventory.At(s, new ArmourSlot(unit.Id)) is { } wornItem)
+        if (Inventory.At(s, new ArmourSlot(unit.Id)) is not { } wornItem)
         {
-            var record = PartyView.Record(rules, wornItem);
-            var armour = record.Armour ?? throw new InvalidOperationException(
-                $"Item {wornItem.Id} has the record \"{record.Id}\", which is worn in the armour slot but not armour.");
-            armourValue = tuning.Value(armour.Category, level);
-            mode = tuning.DexModeOf(armour.Category);
+            return null;
         }
 
-        int shieldAc = 0;
-        if (Inventory.At(s, new WeaponSetSlot(unit.Id, unit.ActiveSet, Hand.Off)) is { } offItem
-            && PartyView.Record(rules, offItem).Shield is { } offShield
-            && IsShieldTrained(rules, s, unit.Id))
+        var record = PartyView.Record(rules, wornItem);
+        return record.Armour is not null ? record : throw new InvalidOperationException(
+            $"Item {wornItem.Id} has the record \"{record.Id}\", which is worn in the armour slot but not armour.");
+    }
+
+    /// <summary>
+    /// The one read of the shield <paramref name="unit"/> holds (M1-17c lead's call 4): AC, Weighty, Stiff, Clatter, Strain
+    /// and the verb gate read it. A <see cref="RulesContext.MonsterArmours"/> entry decides alone: its
+    /// <see cref="MonsterArmour.Shield"/>. Otherwise the active set's off hand (<see cref="Hand.Off"/> only, lead's call
+    /// 20) when its record has a <see cref="ItemDefinition.Shield"/> sub-record, else null. No training term (lead's call
+    /// 5): an untrained shield is still held, and <see cref="PartsOf"/> asks training for AC itself. Throws
+    /// <see cref="InvalidOperationException"/> naming the item for an occupied off hand whose record the rules lack.
+    /// </summary>
+    internal static ItemDefinition? ActiveShieldOf(RulesContext rules, GameState s, Unit unit)
+    {
+        if (rules.MonsterArmourOf(unit.Id) is { } entry)
         {
-            shieldAc = tuning.ShieldAc(offShield.Kind);
+            return entry.Shield;
         }
 
-        return new ArmourParts(armourValue, mode, tuning.MediumDexCap, shieldAc);
+        return Inventory.At(s, new WeaponSetSlot(unit.Id, unit.ActiveSet, Hand.Off)) is { } offItem
+            && PartyView.Record(rules, offItem) is { Shield: not null } record
+            ? record
+            : null;
     }
 
     /// <summary>
