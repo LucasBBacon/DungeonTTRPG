@@ -477,6 +477,14 @@ public static class Armour
     }
 
     /// <summary>
+    /// Whether <paramref name="unit"/>'s Low Stance is on (AR 14.4; M1-17f-1 lead's call 19): its worn armour holds
+    /// Low Stance (<c>prop.low_stance</c>) and that signature's verb is on (<see cref="SignatureOn"/>). A Shove
+    /// (<see cref="ShoveId"/>) that beats it pushes it nowhere (<c>Resolution.ForcedPartsOf</c>); the Shove still rolls.
+    /// Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    internal static bool LowStanceOn(RulesContext rules, GameState s, UnitId unit) => SignatureOn(rules, s, unit, PropertyRules.LowStanceId);
+
+    /// <summary>
     /// Sure-Footed's Shove disadvantage (AR 13.1, the Hide row; M1-17f-1 lead's call 18): <paramref name="ability"/> is a
     /// Shove (<see cref="ShoveId"/> or <see cref="ShoveProneId"/>) and <paramref name="against"/>'s Sure-Footed is on
     /// (<see cref="VerbOn"/>, <see cref="ArmourVerbIds.SureFooted"/>). The id is tested first, so Hide, Search and the

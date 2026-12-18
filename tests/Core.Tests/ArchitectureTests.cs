@@ -142,7 +142,12 @@ public class ArchitectureTests
         var guarded = typeof(Items.PropertyRules).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(f => f.IsLiteral && f.GetRawConstantValue() is string v && averb.Contains(v))
             .Select(f => f.Name)
+            .Order(StringComparer.Ordinal)
             .ToList();
+
+        // M1-17f-1 Task 7: Low Stance's id is guarded, so the loop below runs.
+        Assert.Equal(["LowStanceId"], guarded);
+        var reads = new List<(string Path, string Name, string Line)>();
         foreach (var name in guarded)
         {
             var read = new Regex($@"PropertyRules\.{name}\b", RegexOptions.CultureInvariant);
@@ -150,11 +155,17 @@ public class ArchitectureTests
             {
                 foreach (var line in text.Split('\n').Where(l => read.IsMatch(l)))
                 {
+                    reads.Add((path, name, line));
                     Assert.Equal("Core/Items/Armour.cs", path);
                     Assert.Contains("SignatureOn(", line, StringComparison.Ordinal);
                 }
             }
         }
+
+        // Low Stance has exactly one read: Armour.LowStanceOn's call to SignatureOn.
+        var lowStance = Assert.Single(reads, r => r.Name == "LowStanceId");
+        Assert.Equal("Core/Items/Armour.cs", lowStance.Path);
+        Assert.Contains("LowStanceOn", lowStance.Line, StringComparison.Ordinal);
 
         // (3) The positive control: the scan's regex shape sees a read in Armour.cs.
         var armour = files.Single(f => f.Path == "Core/Items/Armour.cs").Text;

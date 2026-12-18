@@ -2001,14 +2001,31 @@ internal static class Resolution
     }
 
     /// <summary>
+    /// The forced movement <paramref name="ability"/> applies to <paramref name="target"/> on <paramref name="s"/>: none
+    /// when the ability is the Shove (<see cref="Armour.ShoveId"/>) and the target's Low Stance is on
+    /// (<see cref="Armour.LowStanceOn"/>; AR 14.4; M1-17f-1 lead's call 19), else the ability's
+    /// <see cref="AbilityDefinition.ForcedMovement"/>. The id is tested first, so no other ability reads the target's
+    /// armour. Read by the ability overload of <see cref="ForcedPlanOf(RulesContext, GameState, UnitId, AbilityDefinition, UnitId)"/>
+    /// and by <see cref="Land"/>. Pure.
+    /// </summary>
+    internal static ImmutableArray<ForcedPart> ForcedPartsOf(
+        RulesContext rules, GameState s, AbilityDefinition ability, UnitId target)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        return string.Equals(ability.Id, Armour.ShoveId, StringComparison.Ordinal) && Armour.LowStanceOn(rules, s, target)
+            ? []
+            : ability.ForcedMovement;
+    }
+
+    /// <summary>
     /// The plan of <paramref name="ability"/>'s forced move of <paramref name="target"/> on <paramref name="s"/> (M1-13b
     /// plan calls 7 and 8): <see cref="ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>
-    /// with the ability's <see cref="AbilityDefinition.ForcedMovement"/>. Pure. <see cref="Land"/> resolves it, and the
-    /// opener rule reads the units it would strike (<see cref="AbilityUse.Opens"/>).
+    /// with the ability's forced movement against the target (<see cref="ForcedPartsOf"/>). Pure. <see cref="Land"/>
+    /// resolves it, and the opener rule reads the units it would strike (<see cref="AbilityUse.Opens"/>).
     /// </summary>
     internal static ForcedPlan? ForcedPlanOf(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId target) =>
-        ForcedPlanOf(rules, s, user, ability.ForcedMovement, target);
+        ForcedPlanOf(rules, s, user, ForcedPartsOf(rules, s, ability, target), target);
 
     /// <summary>
     /// The plan of the forced move <paramref name="parts"/> of <paramref name="target"/> on <paramref name="s"/>: caused
@@ -2023,7 +2040,8 @@ internal static class Resolution
 
     // The damage of parts (the record's own, or a weapon plan's; a crit doubling the dice), then the forced movement
     // (M1-13b plan call 8), then the ability's effects on a target that still stands: LandDamage, then, when the target
-    // stands, LandRest with the ability's forced movement, a fresh damage event and no charge.
+    // stands, LandRest with the ability's forced movement against the target (ForcedPartsOf), a fresh damage event and no
+    // charge.
     private static GameState Land(
         RulesContext rules, GameState s, InFlight use, UnitId target, bool crit, ImmutableArray<GameEvent>.Builder events,
         ImmutableArray<DamagePart> parts)
@@ -2033,7 +2051,8 @@ internal static class Resolution
         if (alive)
         {
             (s, _) = LandRest(
-                rules, s, use, target, use.Ability.ForcedMovement, new DamageEvent(TransformUsed: false), charge: null, events);
+                rules, s, use, target, ForcedPartsOf(rules, s, use.Ability, target), new DamageEvent(TransformUsed: false),
+                charge: null, events);
         }
 
         return s;
