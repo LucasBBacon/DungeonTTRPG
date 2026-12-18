@@ -646,6 +646,25 @@ public class AbilityRecordTests
         Assert.Equal(reference, Digest(baseRecord));
     }
 
+    [Fact]
+    public void An_allyAttackRoll_reaction_loads()
+    {
+        var set = Load(Abilities(
+            Reaction(""", "policy": {"kind": "ifItChangesOutcome"}""").Replace("\"attackRoll\"", "\"allyAttackRoll\"", StringComparison.Ordinal)));
+        Assert.Equal(
+            new ReactionSpec(ReactionTrigger.AllyAttackRoll, 2, ReactionMode.IfItChangesOutcome),
+            set.Find<AbilityDefinition>("test.r")!.Reaction);
+    }
+
+    [Fact]
+    public void An_allyAttackRoll_reaction_with_a_pool_is_refused()
+    {
+        var ex = LoadFails(Abilities(
+            """{"id": "test.r", "kind": "reaction", "cost": "reaction", "pool": {"id": "pool.a", "count": 1}, "reaction": {"trigger": "allyAttackRoll", "bonus": 2, "policy": {"kind": "ifItChangesOutcome"}}}"""));
+        Assert.Equal("$.abilities[0].pool", ex.Field);
+        Assert.Contains("allies' charges (Guarding) arrive in M2", ex.Message, StringComparison.Ordinal);
+    }
+
     // --- Helpers ---
 
     private static string Reaction(string policy) =>

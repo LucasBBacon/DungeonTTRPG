@@ -62,15 +62,16 @@ public class PryLineTests
         return ItemFixtures.Seed(rules, s, [.. items]).State;
     }
 
-    // H with the flail against F (its shield in `shieldSet`), in a fight on H's turn.
+    // H with the flail against F (its shield in `shieldSet`), `extra` after them (M1-17e Task 4), in a fight on H's turn.
     private static GameState Scene(
-        RulesContext rules, WeaponSetId? shieldSet = WeaponSetId.A, ulong seed = 7, string? fMain = null,
+        RulesContext rules, WeaponSetId? shieldSet = WeaponSetId.A, ulong seed = 7, string? fMain = null, Unit? extra = null,
         params ReactionSetting[] reactions)
     {
-        var s = GameState.Create(Open, [Hero(1, 0, 0, str: 2), Target(reactions)], seed);
+        Unit[] units = extra is null ? [Hero(1, 0, 0, str: 2), Target(reactions)] : [Hero(1, 0, 0, str: 2), Target(reactions), extra];
+        var s = GameState.Create(Open, units, seed);
         s = Arm(rules, s, H, Flail);
         s = Gear(rules, s, shieldSet, fMain);
-        return InFight(s, H, F);
+        return extra is null ? InFight(s, H, F) : InFight(s, H, F, extra.Id);
     }
 
     private static TargetPreview PreviewOf(RulesContext rules, GameState s)
@@ -170,5 +171,34 @@ public class PryLineTests
         Assert.True(Missed(miss));
         PryFired(miss);
         Assert.Equal([typeof(VerbFired), typeof(AbilityResolved)], Types(miss)[^2..]);
+    }
+
+    [Fact]
+    public void The_line_shows_against_an_Interposer_without_a_shield_part()
+    {
+        // M1-17e Task 4 (owner answer OQ1 (a); lead's call 17): F is shieldless, but an adjacent Interposer (3) stands
+        // against the flail, so Pry denies it: the plan's PriedInterpose holds with Pried 0, the line shows at the visible
+        // AC, and Use raises Pry's VerbFired on a hit and on a miss. Control: No_line_and_no_event_without_a_shield_part.
+        var interposer = ToughFoe(3, 2, 0) with { Abilities = [InterposeTests.Interpose] };
+        GameState Make(ulong seed) => Scene(R, shieldSet: null, seed: seed, extra: interposer);
+        var s = Make(7);
+
+        var plan = WeaponAttack.Plan(R, s, H, R.Ability(Attack), AttackMode.Melee, F);
+        Assert.Equal(0, plan.Pried);
+        Assert.True(plan.PriedInterpose);
+
+        var attack = PreviewOf(R, s).Attack!;
+        Assert.NotNull(attack);
+        var line = attack.Verbs[0];
+        Assert.Equal(VerbIds.Pry, line.Verb);
+        Assert.Equal(Armour.VisibleAC(R, s, F), Assert.NotNull(line.Setup).Target);
+
+        var hit = Use(R, Make(SeedWhere(Make, x => Use(R, x, H, F), PlainHit)), H, F);
+        Assert.True(PlainHit(hit));
+        PryFired(hit);
+
+        var miss = Use(R, Make(SeedWhere(Make, x => Use(R, x, H, F), Missed)), H, F);
+        Assert.True(Missed(miss));
+        PryFired(miss);
     }
 }

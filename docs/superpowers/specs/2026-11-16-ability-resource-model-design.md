@@ -627,6 +627,11 @@ each use costs a Technique. **(change VG-19, Vanguard design 8.1)**
   the attack ignores or whose unit has no reaction left; each candidate's
   policy (or "ask me") is evaluated in turn, and the first that fires
   closes the window. The rest are not taken and not spent. **(change AR-8)**
+  **As built in M1-17e:** a party ally's "ask me" Interpose is decided
+  automatically, as `ifItChangesOutcome` with no prompt, until the M2
+  prompt (Shieldwall, Gatekeeper) **(M1-17e owner answer OQ2 (a);
+  lead's call 15)**. See the M1-17e notes for owners in
+  `docs/roadmap/README.md`.
 - At most one reaction save bonus applies to any save (the trigger kind
   `ownSave`, 14.3) **(change ARC-19, Arcanist design 7.5)**.
 

@@ -75,6 +75,16 @@ public class AbilityChecksTests
     }
 
     [Fact]
+    public void An_allyAttackRoll_reaction_needs_a_bonus_of_at_least_one()
+    {
+        const string policy = """, "policy": {"kind": "ifItChangesOutcome"}""";
+        var failure = Assert.Single(new ReactionHasPolicyCheck().Run(Load(Reaction("test.r", 0, policy, trigger: "allyAttackRoll"))));
+        Assert.Equal("$.abilities[0].reaction.bonus", failure.Field);
+
+        Assert.Empty(new ReactionHasPolicyCheck().Run(Load(Reaction("test.r", 1, policy, trigger: "allyAttackRoll"))));
+    }
+
+    [Fact]
     public void The_reaction_check_names_each_failing_record_by_index_and_skips_other_abilities()
     {
         var content = Load(
@@ -147,8 +157,8 @@ public class AbilityChecksTests
 
     // --- Helpers ---
 
-    private static string Reaction(string id, int bonus, string policy, string extra = "") =>
-        $$"""{"id": "{{id}}", "kind": "reaction", "cost": "reaction", "reaction": {"trigger": "attackRoll", "bonus": {{bonus}}{{policy}}}{{extra}}}""";
+    private static string Reaction(string id, int bonus, string policy, string extra = "", string trigger = "attackRoll") =>
+        $$"""{"id": "{{id}}", "kind": "reaction", "cost": "reaction", "reaction": {"trigger": "{{trigger}}", "bonus": {{bonus}}{{policy}}}{{extra}}}""";
 
     private static string Strike(string id, string target) =>
         $$"""{"id": "{{id}}", "kind": "atWill", "cost": "action", "target": {{target}}}""";

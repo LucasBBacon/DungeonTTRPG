@@ -28,6 +28,9 @@ public class ReactionTests
     private const string HalfWard = "ward.half";
     private const string MeasurePool = "pool.measure";
 
+    // M1-17e: a camp-paid own-save ward that sorts before SaveWard ("ward.save"), for the own-save tier split.
+    private const string CampSaveWard = "ward.camp_save";
+
     private static readonly AttackSpec StrikeSpec = new(Ability.Strength, true);
 
     private static RulesContext RulesWith(ImmutableArray<PoolDefinition> pools, params AbilityDefinition[] extra) =>
@@ -47,6 +50,13 @@ public class ReactionTests
         PoolTable,
         Reaction(WardA, ReactionTrigger.AttackRoll, null),
         Reaction(WardB, ReactionTrigger.AttackRoll, new PoolUse("pool.turn", 1)));
+
+    // M1-17e Task 1: Rules plus CampSaveWard, a pool-paid own-save ward.
+    private static readonly RulesContext TierRules = RulesWith(
+        PoolTable,
+        Reaction(WardA, ReactionTrigger.AttackRoll, null),
+        Reaction(WardB, ReactionTrigger.AttackRoll, new PoolUse("pool.turn", 1)),
+        Reaction(CampSaveWard, ReactionTrigger.OwnSave, new PoolUse(CampPool, 1)));
 
     private static string Tune(string number, int n) => $"rx.{number.ToLowerInvariant()}.{n}";
 
@@ -189,6 +199,7 @@ public class ReactionTests
     {
         // AB 8.3: the preview shows the odds with ability wards off, even against an "always" ward; and it spends nothing.
         // M1-16d-1 Task 11: Parry, a weapon verb, is folded in (wardAc); an ability ward never is.
+        // M1-17e lead's call 6: the weapon preview folds Parry and Interpose; an ability ward is never folded.
         var s = Duel(7, ShieldWard);
         var p = AbilityUse.Preview(Rules, s, Two, Strike, new UnitsTarget([Hero]));
 
@@ -322,12 +333,55 @@ public class ReactionTests
     [Fact]
     public void An_illegal_candidate_passes_the_window_to_the_next()
     {
-        // The camp ward is first by id but the camp spend is used; the shield ward fires instead.
-        var s = Edit(Duel(7, CampWard, ShieldWard), Hero, u => u with { Budget = u.Budget with { CampSpent = true } });
+        // M1-17e: green either way, but ShieldWard is now tier 1 and fires whatever CampWard does; two pool-paid wards keep
+        // the illegal skip meaningful. The camp ward is first by id but the camp spend is used; the turn ward fires instead.
+        var s = Edit(Duel(7, CampWard, TurnWard), Hero, u => u with { Budget = u.Budget with { CampSpent = true } });
+        var r = Ok(s, Attack(Two, Hero));
+
+        Assert.Equal(new ReactionTaken(Hero, TurnWard), Taken(r).Single());
+        Assert.Equal(0, Pools.Spent(r.State, Hero, CampPool));
+    }
+
+    // --- M1-17e Task 1: the AR 10.4 tiers (1: Parry and pool-free wards; 3a: pool-paid wards) ---
+
+    [Fact]
+    public void A_pool_free_ward_fires_before_a_pool_paid_ward_that_sorts_first()
+    {
+        // "ward.camp" sorts before "ward.shield", but the shield ward is pool-free (tier 1) and the camp ward pool-paid (3a).
+        var s = Duel(7, CampWard, ShieldWard);
         var r = Ok(s, Attack(Two, Hero));
 
         Assert.Equal(new ReactionTaken(Hero, ShieldWard), Taken(r).Single());
         Assert.Equal(0, Pools.Spent(r.State, Hero, CampPool));
+    }
+
+    [Fact]
+    public void An_own_save_walks_pool_free_wards_before_pool_paid_ones()
+    {
+        // Both always; "ward.camp_save" (camp-paid) sorts before "ward.save" (pool-free).
+        var s = Duel(7, CampSaveWard, SaveWard);
+        var window = Reactions.Window(
+            TierRules, s, Hero, ReactionTrigger.OwnSave, new ContestSetup(0, 10, RollMode.Normal), new D20Roll(RollMode.Normal, 5, null),
+            default);
+
+        Assert.Equal(new WindowFired(SaveWard, Hero), window.Fired);
+    }
+
+    [Theory]
+    [InlineData(VerbIds.Parry, true, ShieldWard)]
+    [InlineData(ShieldWard, false, CampWard)]
+    [InlineData(CampWard, true, TurnWard)]
+    public void The_resume_cursor_is_derived_from_the_candidates_pool(string after, bool withTurn, string expected)
+    {
+        // ShieldWard is pool-free (tier 1); CampWard and TurnWard are pool-paid (tier 3a), all always. After Parry tier 1
+        // walks from its start; after a pool-free id tier 1 goes on after it, then 3a from its start; after a pool-paid id
+        // only 3a goes on, after it.
+        var s = withTurn ? Duel(7, ShieldWard, CampWard, TurnWard) : Duel(7, ShieldWard, CampWard);
+        var window = Reactions.Window(
+            Rules, s, Hero, ReactionTrigger.AttackRoll, new ContestSetup(0, 10, RollMode.Normal), new D20Roll(RollMode.Normal, 15, null),
+            new WindowAttack(Two, false, false, default), after);
+
+        Assert.Equal(new WindowFired(expected, Hero), window.Fired);
     }
 
     [Fact]

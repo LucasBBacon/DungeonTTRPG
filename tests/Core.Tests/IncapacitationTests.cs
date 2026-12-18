@@ -143,12 +143,12 @@ public class IncapacitationTests
         var roll = new D20Roll(RollMode.Normal, 5, null);
 
         // Without the flag the ward fires.
-        Assert.Equal(AbilityFixtures.SaveWard, Reactions.Window(R, s, E3, ReactionTrigger.OwnSave, setup, roll).Fired);
+        Assert.Equal(AbilityFixtures.SaveWard, Reactions.Window(R, s, E3, ReactionTrigger.OwnSave, setup, roll, default).Fired.Id);
 
         // With it the window skips the unit: nothing fires, nothing is asked, nothing changes.
         var denied = Insert(s, DenialFixtures.Unready, E3, P1);
-        var (fired, ask, after, next) = Reactions.Window(R, denied, E3, ReactionTrigger.OwnSave, setup, roll);
-        Assert.Null(fired);
+        var (fired, ask, after, next) = Reactions.Window(R, denied, E3, ReactionTrigger.OwnSave, setup, roll, default);
+        Assert.Null(fired.Id);
         Assert.Null(ask);
         Assert.Equal(setup, after);
         Assert.Same(denied, next);

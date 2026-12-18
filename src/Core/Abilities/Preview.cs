@@ -37,10 +37,11 @@ public enum ContestKind
 /// for a weapon attack the parts its plan builds (<c>[part 0, Exploit?, ..the record's damage]</c>, M1-16b-2);
 /// <paramref name="ExpectedDamage"/> is the exact mean of <see cref="DamageOutcome.Total"/> before the HP floors, weighted
 /// by the normal and crit chances. <paramref name="Attack"/> is the weapon attack's preview, null for any other ability.
-/// For a weapon attack whose target folds a Parry (M1-16d-1 lead's call 22), <paramref name="Setup"/> is the warded setup
-/// (the plain target plus <see cref="WeaponAttack.ParryBonus"/>), and <paramref name="Chance"/> and
-/// <paramref name="ExpectedDamage"/> are its odds; the plain setup (pried under Pry) is on the Parry line; the visible-AC
-/// setup is on the Pry line (<see cref="VerbPreview"/>).
+/// For a weapon attack whose reaction window folds a reaction (M1-16d-1 lead's call 22: Parry; M1-17e lead's call 6: an
+/// adjacent ally's Interpose; <see cref="AbilityUse.Fold"/>), <paramref name="Setup"/> is the warded setup (the plain
+/// target plus <see cref="WeaponAttack.ParryBonus"/>), and <paramref name="Chance"/> and
+/// <paramref name="ExpectedDamage"/> are its odds; the plain setup (pried under Pry) is on each window line (Parry's and
+/// Interpose's); the visible-AC setup is on the Pry line (<see cref="VerbPreview"/>).
 /// </summary>
 public sealed record TargetPreview(
     UnitId Target,
@@ -86,16 +87,19 @@ public sealed record WeaponAttackPreview(
 /// One verb's preview line on a weapon attack (M1-16c-1): the <paramref name="Verb"/> id, its <paramref name="Second"/>
 /// target (a Skewer or Cleave second target; null for Graze), the exact <paramref name="Chance"/> that it fires, the
 /// <paramref name="Parts"/> it deals, and its <paramref name="ExpectedDamage"/>: the chance times the exact mean of
-/// <see cref="DamageOutcome.Total"/> before the HP floors. Parry's (M1-16d-1 lead's call 22; its <c>wardAc</c> hint) comes
-/// after Aim's, Lunge's or Pry's: the target's Parry folded into the attack, with no second target, no parts, an
-/// expected damage of 0 and its <paramref name="Setup"/> the plain setup (the target's own is the warded one); its
-/// chance is the chance it fires, 1 under <c>always</c> and P(the plain setup hits and the warded one misses) under
-/// <c>ifItChangesOutcome</c> (an "ask me" Parry is read as <c>ifItChangesOutcome</c>). Pry's (M1-17b) comes after Aim's
+/// <see cref="DamageOutcome.Total"/> before the HP floors. The window lines (M1-16d-1 lead's call 22, the <c>wardAc</c>
+/// hint; M1-17e lead's calls 6, 12 and 16; <see cref="AbilityUse.Fold"/>) come after Aim's, Lunge's or Pry's, one per
+/// folded candidate in walk order: the target's Parry (<c>verb.parry</c>, <paramref name="Reactor"/> null: its reactor
+/// is the target), then each adjacent ally's Interpose (its ability id, <paramref name="Reactor"/> the ally). Each has no
+/// second target, no parts, an expected damage of 0 and its <paramref name="Setup"/> the plain setup (the target's own
+/// is the warded one); its chance is the chance it is the first candidate to fire (an "ask me" read as
+/// <c>ifItChangesOutcome</c>): an <c>always</c> Parry's is 1, and an Interpose behind it shows at chance 0 (AR:1142-1144).
+/// Pry's (M1-17b) comes after Aim's
 /// or Lunge's, only when it drops a shield part: chance 1, no second target, no parts, an expected damage of 0, and its
 /// <paramref name="Setup"/> the unpried setup, so its target is the visible AC; the target's own setup is the pried
-/// one, plus Parry when Parry folds. Graze's chance is P(miss) on the plain setup: a miss a folded Parry causes is
-/// denied (W 7.6), and the preview models no ability ward, so every other miss qualifies. Topple's
-/// (M1-16c-2) is P(hit or a Floorer near miss) times P(save fails); a face where the folded Parry fires never floors
+/// one, plus the fold when a reaction folds. Graze's chance is P(miss) on the plain setup: a miss a folded reaction causes
+/// is denied (W 7.6), and the preview models no ability ward, so every other miss qualifies. Topple's
+/// (M1-16c-2) is P(hit or a Floorer near miss) times P(save fails); a face where a folded reaction fires never floors
 /// (M1-16e-2 lead's call 15, <see cref="AbilityUse.NearMissFaces"/>). It has no parts, an expected damage of 0 and its
 /// <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under <c>autoFail.fortitude</c>). Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
 /// <paramref name="Landing"/> the target's square after the step-10 forced move, and its <paramref name="Drive"/> the
@@ -105,13 +109,14 @@ public sealed record WeaponAttackPreview(
 /// of 0, no setup and no landing. Topple, Push and Skewer read the primary's hit on the target's (warded) setup; Skewer
 /// compares the same roll's total with the second unit's AC unchanged (it gets no window, W 7.6). Cleave's (M1-16c-2
 /// Task 10) names its <paramref name="Second"/> target, its <paramref name="Setup"/> the second attack's (that target's
-/// Parry folded the same way, M1-16d-1), its chance P(hit) times P(the second attack hits),
+/// window folded the same way, on the state the primary's window leaves on a hit, M1-17e lead's call 7), its chance
+/// P(hit) times P(the second attack hits),
 /// its parts the weapon's dice plus min(0, Strength), and its expected damage P(hit) times that attack's expected
 /// damage on the second target, crits included.
 /// </summary>
 public sealed record VerbPreview(
     string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage,
-    GridPos? Landing = null, ContestSetup? Setup = null, GridPos? Drive = null);
+    GridPos? Landing = null, ContestSetup? Setup = null, GridPos? Drive = null, UnitId? Reactor = null);
 
 /// <summary>
 /// A use previewed (AB 8.3): <see cref="AbilityUse.CheckTarget"/>'s code, and when it is
@@ -141,6 +146,56 @@ public static partial class AbilityUse
     private const int MaxFaces = D20Faces * D20Faces;
 
     /// <summary>
+    /// A weapon attack's reaction window folded into its preview (M1-17e Task 5; lead's calls 6, 7, 14 and 16;
+    /// <see cref="Fold"/>): the <paramref name="Plain"/> setup before the window, the <paramref name="Setup"/> the preview
+    /// shows (the plain one plus <see cref="WeaponAttack.ParryBonus"/> when there is any candidate), the folded
+    /// <paramref name="Candidates"/> in walk order, and their window <paramref name="Lines"/>.
+    /// </summary>
+    internal sealed record WindowFold(
+        ContestSetup Plain, ContestSetup Setup, ImmutableArray<WindowCandidate> Candidates, ImmutableArray<VerbPreview> Lines)
+    {
+        /// <summary>
+        /// The first candidate that fires on <paramref name="roll"/> (<see cref="Reactions.GuardFires"/> on the plain
+        /// setup with its bonus): the one the window takes. Null when none does.
+        /// </summary>
+        public WindowCandidate? FirstFiring(D20Roll roll)
+        {
+            foreach (var c in Candidates)
+            {
+                if (Reactions.GuardFires(c.Mode, Plain, roll, c.Bonus))
+                {
+                    return c;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Whether a folded reaction fires on <paramref name="roll"/> (Floorer reads it, owner answer 36).</summary>
+        public bool Warded(D20Roll roll) => FirstFiring(roll) is not null;
+
+        /// <summary>
+        /// The first <see cref="ReactionMode.Always"/> candidate: the one taken on every face the attack hits (an
+        /// <c>ifItChangesOutcome</c> one ahead of it fires only on a face it turns into a miss). Null when there is none.
+        /// </summary>
+        public WindowCandidate? OnHit
+        {
+            get
+            {
+                foreach (var c in Candidates)
+                {
+                    if (c.Mode == ReactionMode.Always)
+                    {
+                        return c;
+                    }
+                }
+
+                return null;
+            }
+        }
+    }
+
+    /// <summary>
     /// Previews <paramref name="abilityId"/> used by <paramref name="user"/> on <paramref name="target"/> (AB 8.3; plan
     /// call 14). It draws nothing and changes nothing. It reads the same view as <see cref="CheckTarget"/> (plan call 4),
     /// pays the cost on it as resolution does, locks the targets with <see cref="Affected"/>, and builds each setup with
@@ -153,8 +208,9 @@ public static partial class AbilityUse
     /// <see cref="Damage.DealtByPart"/> applies, a crit doubling the dice, summed in <see cref="BigInteger"/> and reduced
     /// once. <see cref="CheckPreviewable"/>, which the loader and <see cref="RulesContext"/> enforce, guarantees the
     /// reduced result fits a <see cref="Rational"/>, so the preview never overflows on an ability the rules hold.
-    /// An ability ward on the target is left out; Parry is folded in (<c>wardAc</c>; M1-16d-1 lead's call 22: the
-    /// target's setup is the warded one, and a Parry line holds the plain one); every target is previewed on the locked
+    /// An ability ward on the target is left out; Parry and an adjacent ally's Interpose are folded in (<c>wardAc</c>;
+    /// M1-16d-1 lead's call 22, M1-17e lead's call 6, <see cref="Fold"/>: the target's setup is the warded one, and each
+    /// window line holds the plain one); every target is previewed on the locked
     /// state, so damage dealt to an earlier target in the same use is not reflected.
     /// </summary>
     /// <remarks>
@@ -381,9 +437,9 @@ public static partial class AbilityUse
     }
 
     // A weapon attack's targets (M1-16b-2): each one's plan on the paid state (WeaponAttack.Plan, the builder resolution
-    // uses, with the opt-out and `role`), the target's Parry folded in (Warded), its attack odds and its parts, with the
-    // weapon preview and its warnings. A reaction role (M1-16d-1 lead's call 10) has no opt-out: it is never declinable,
-    // and the opt-out input is ignored.
+    // uses, with the opt-out and `role`), the target's window folded in (Fold: Parry and Interpose, M1-17e Task 5), its
+    // attack odds and its parts, with the weapon preview and its warnings. A reaction role (M1-16d-1 lead's call 10) has
+    // no opt-out: it is never declinable, and the opt-out input is ignored.
     private static ImmutableArray<TargetPreview> WeaponTargets(
         RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, ImmutableArray<UnitId> units,
         bool declineVerb, AttackRole role)
@@ -395,7 +451,8 @@ public static partial class AbilityUse
         foreach (var unit in units)
         {
             var plan = WeaponAttack.Plan(rules, paid, user, ability, mode, unit, declineVerb: declineVerb, role: role);
-            var (setup, parry, parryMode) = Warded(rules, paid, user, unit, plan.Source, plan.Setup);
+            var fold = Fold(rules, paid, user, unit, plan, reaction);
+            var setup = fold.Setup;
             var (kind, normal, crits, faces) = Odds(ContestKind.Attack, setup);
             var damage = Expected(rules, paid, unit, plan.Parts, normal, crits, faces);
 
@@ -428,22 +485,21 @@ public static partial class AbilityUse
                 verbs.Add(new VerbPreview(plan.Aim ? VerbIds.Aim : VerbIds.Lunge, null, Rational.Of(1, 1), [], Rational.Of(0, 1)));
             }
 
-            // M1-17b Task 7: Pry's line, after Aim's or Lunge's and before Parry's, only when the plan dropped a shield part;
-            // its setup is the unpried one (the visible AC).
-            if (plan.Pried > 0)
+            // M1-17b Task 7: Pry's line, after Aim's or Lunge's and before the window lines (Parry's, then each
+            // Interpose's), only when the plan dropped a shield part or (M1-17e owner answer OQ1 (a)) denied an adjacent
+            // ally's Interpose; its setup is the unpried one (the visible AC).
+            if (plan.Pried > 0 || plan.PriedInterpose)
             {
                 verbs.Add(new VerbPreview(
                     VerbIds.Pry, null, Rational.Of(1, 1), [], Rational.Of(0, 1),
                     Setup: plan.Setup with { Target = checked(plan.Setup.Target + plan.Pried) }));
             }
 
-            // M1-16d-1 Task 11: the folded Parry's line (step 5, the window), after Aim's, Lunge's or Pry's.
-            if (parry is not null)
-            {
-                verbs.Add(parry);
-            }
+            // M1-16d-1 Task 11, M1-17e Task 5: the window lines (step 5: Parry's, then each Interpose's), after Aim's,
+            // Lunge's or Pry's.
+            verbs.AddRange(fold.Lines);
 
-            // M1-16c-1: Graze's line, P(miss) on the plan's plain setup (W 7.6: a miss the folded Parry causes is denied,
+            // M1-16c-1: Graze's line, P(miss) on the plan's plain setup (W 7.6: a miss a folded reaction causes is denied,
             // as resolution's preWindow test denies it; the preview models no ability ward, so every other miss qualifies).
             if (Resolution.GrazeFlat(rules, paid, plan, user, unit) is { } flat)
             {
@@ -456,11 +512,12 @@ public static partial class AbilityUse
 
             // M1-16c-2: Topple's line, P(hit) times P(save fails) on the paid state's save (1 under autoFail.fortitude).
             // The preview assumes the target survives step 8 (lead's call 15). M1-16e-2 Task 6b (lead's call 15): the hit
-            // faces are the warded setup's, plus Floorer's near misses on the plain setup, Parry decided per face
-            // (NearMissFaces); with no toppleMissBy there are none.
+            // faces are the warded setup's, plus Floorer's near misses on the plain setup, the fold deciding each face
+            // (NearMissFaces; M1-17e: any folded reaction that fires denies it, owner answer 36); with no toppleMissBy
+            // there are none.
             if (WeaponAttack.ToppleSave(rules, paid, user, unit, plan) is { } save)
             {
-                long near = NearMissFaces(plan.Setup, parryMode, WeaponAttack.ToppleMissByFor(rules, source.Item, plan.Verb));
+                long near = NearMissFaces(fold, WeaponAttack.ToppleMissByFor(rules, source.Item, plan.Verb));
                 long fails = 1;
                 long saveFaces = 1;
                 if (!CoreConditions.AutoFails(rules, paid, unit, Save.Fortitude))
@@ -492,7 +549,7 @@ public static partial class AbilityUse
                 verbs.Add(skewer);
             }
 
-            if (CleaveLine(rules, paid, user, unit, ability, mode, plan, normal + crits, faces) is { } cleave)
+            if (CleaveLine(rules, paid, user, unit, ability, mode, plan, fold, normal + crits, faces) is { } cleave)
             {
                 verbs.Add(cleave);
             }
@@ -506,47 +563,105 @@ public static partial class AbilityUse
         return targets.ToImmutable();
     }
 
-    // M1-16d-1 lead's call 22 (wardAc): `defender`'s Parry folded into `attacker`'s attack from `source` on `plain`, the
-    // setup before the window. It folds when the roll is a close one (WeaponAttack.IsMeleeRoll), Parry is offered on the
-    // paid state (Reactions.ParryOffered, the test resolution's window reads) and its policy is always or
-    // ifItChangesOutcome ("ask me" is read as ifItChangesOutcome: on a reaction attack resolution decides it so, and on an
-    // own-turn attack the answer can match only one of the two runs). A natural 20 hits either setup, and
-    // ifItChangesOutcome fires exactly where the plain setup hits and the warded one misses, so under either policy the
-    // attack's hit and crit faces are the warded setup's. Returns the warded setup, the Parry line (its chance the faces
-    // on which Reactions.GuardFires fires, all under always; its setup the plain one) and the folded policy, which
-    // Floorer's near misses read (NearMissFaces; M1-16e-2 lead's call 15). Otherwise `plain`, null and null.
-    private static (ContestSetup Setup, VerbPreview? Line, ReactionMode? Mode) Warded(
-        RulesContext rules, GameState paid, UnitId attacker, UnitId defender, AttackSource source, ContestSetup plain)
+    /// <summary>
+    /// <paramref name="target"/>'s reaction window folded into <paramref name="attacker"/>'s attack of
+    /// <paramref name="plan"/> on the paid state (M1-17e Task 5; lead's calls 6, 12, 14 and 16; M1-16d-1 lead's call 22,
+    /// <c>wardAc</c>): the candidates the window walks that the preview folds, in walk order. First the target's Parry,
+    /// when the roll is a close one (<see cref="WeaponAttack.IsMeleeRoll"/>), Parry is offered
+    /// (<see cref="Reactions.ParryOffered"/>, the test resolution's window reads) and its policy is <c>always</c> or
+    /// <c>ifItChangesOutcome</c> ("ask me" read as <c>ifItChangesOutcome</c>: on a reaction attack resolution decides it
+    /// so, and on an own-turn attack the answer can match only one of the two runs). Then, unless
+    /// <paramref name="reactionAttack"/>, the plan's role is a reaction (AB 7.3: a reaction attack's window stops after
+    /// Parry) or the plan is Pry's (AR:1120: Pry skips tier 2), tier 2's <see cref="Reactions.AllyCandidates"/> on those
+    /// two policies, the window's own list. The target's ability wards (tiers 1 and 3a) are left out (AB 8.3), so parity
+    /// holds for a target with none (carried to M2-05).
+    /// <para>
+    /// Every folded bonus is <see cref="WeaponAttack.ParryBonus"/>, so one warded setup is exact: a natural 20 hits it,
+    /// <c>ifItChangesOutcome</c> fires exactly where the plain setup hits and the warded one misses, and the first
+    /// candidate to fire closes the window, so on every face the attack's hit and crit faces are the warded setup's when
+    /// there is any candidate. Throws <see cref="InvalidOperationException"/> when a candidate's bonus is not
+    /// <see cref="WeaponAttack.ParryBonus"/>. Each candidate has a line: its id, its chance the faces (or face pairs) on
+    /// which it is <see cref="WindowFold.FirstFiring"/> over the face count, its setup the plain one, and its
+    /// <see cref="VerbPreview.Reactor"/> the ally for an Interpose (null for Parry). When the target is not in the state
+    /// the fold is the plan's setup with no candidates and no lines. Draws nothing.
+    /// </para>
+    /// </summary>
+    internal static WindowFold Fold(
+        RulesContext rules, GameState paid, UnitId attacker, UnitId target, AttackPlan plan, bool reactionAttack = false)
     {
-        if (!WeaponAttack.IsMeleeRoll(source) || paid.FindUnit(defender) is null
-            || !Reactions.ParryOffered(rules, paid, defender, attacker))
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(paid);
+        ArgumentNullException.ThrowIfNull(plan);
+        var plain = plan.Setup;
+        if (paid.FindUnit(target) is null)
         {
-            return (plain, null, null);
+            return new WindowFold(plain, plain, [], []);
         }
 
-        var mode = Reactions.Mode(rules, paid, defender, VerbIds.Parry);
-        if (mode == ReactionMode.AskMe)
+        static bool Folds(ReactionMode mode) => mode is ReactionMode.Always or ReactionMode.IfItChangesOutcome;
+        var candidates = ImmutableArray.CreateBuilder<WindowCandidate>();
+        if (WeaponAttack.IsMeleeRoll(plan.Source) && Reactions.ParryOffered(rules, paid, target, attacker))
         {
-            mode = ReactionMode.IfItChangesOutcome;
+            var mode = Reactions.Mode(rules, paid, target, VerbIds.Parry);
+            if (mode == ReactionMode.AskMe)
+            {
+                mode = ReactionMode.IfItChangesOutcome;
+            }
+
+            if (Folds(mode))
+            {
+                candidates.Add(new WindowCandidate(VerbIds.Parry, target, ReactionTrigger.AttackRoll, mode, WeaponAttack.ParryBonus));
+            }
         }
 
-        if (mode is not (ReactionMode.Always or ReactionMode.IfItChangesOutcome))
+        if (!reactionAttack && !WeaponAttack.IsReaction(plan.Role) && !plan.Ac.Pry)
         {
-            return (plain, null, null);
+            foreach (var c in Reactions.AllyCandidates(rules, paid, target, attacker))
+            {
+                if (Folds(c.Mode))
+                {
+                    candidates.Add(c);
+                }
+            }
         }
 
-        long fires = 0;
+        foreach (var c in candidates)
+        {
+            if (c.Bonus != WeaponAttack.ParryBonus)
+            {
+                throw new InvalidOperationException(
+                    $"Reaction \"{c.Id}\" of unit {c.By.Value} adds {c.Bonus} to the target's AC; the preview folds only a "
+                    + $"+{WeaponAttack.ParryBonus} reaction (M1-17e lead's call 14).");
+            }
+        }
+
+        if (candidates.Count == 0)
+        {
+            return new WindowFold(plain, plain, [], []);
+        }
+
+        var fold = new WindowFold(
+            plain, plain with { Target = checked(plain.Target + WeaponAttack.ParryBonus) }, candidates.ToImmutable(), []);
+        var firsts = new long[fold.Candidates.Length];
         long faces = 0;
         ForEachFace(plain, roll =>
         {
             faces++;
-            if (Reactions.GuardFires(mode, plain, roll, WeaponAttack.ParryBonus))
+            if (fold.FirstFiring(roll) is { } first)
             {
-                fires++;
+                firsts[fold.Candidates.IndexOf(first)]++;
             }
         });
-        var warded = plain with { Target = checked(plain.Target + WeaponAttack.ParryBonus) };
-        return (warded, new VerbPreview(VerbIds.Parry, null, Ratio(fires, faces), [], Rational.Of(0, 1), Setup: plain), mode);
+
+        var lines = ImmutableArray.CreateBuilder<VerbPreview>(fold.Candidates.Length);
+        for (int i = 0; i < fold.Candidates.Length; i++)
+        {
+            var c = fold.Candidates[i];
+            UnitId? reactor = string.Equals(c.Id, VerbIds.Parry, StringComparison.Ordinal) ? null : c.By;
+            lines.Add(new VerbPreview(c.Id, null, Ratio(firsts[i], faces), [], Rational.Of(0, 1), Setup: plain, Reactor: reactor));
+        }
+
+        return fold with { Lines = lines.MoveToImmutable() };
     }
 
     // The target's square after `forced`, its step-10 plan: the last square of its path, or the target's square when the
@@ -599,19 +714,24 @@ public static partial class AbilityUse
             TurnKeys.Skewer, second, Ratio(both, faces), parts, Expected(rules, paid, second, parts, both, crits: 0, faces));
     }
 
-    // M1-16c-2 Task 10: Cleave's line (W 7.5 step 12; W 7.6 :964-967), or null. It shows when the plan's verb is
+    // M1-16c-2 Task 10: Cleave's line (W 7.5 step 12; W 7.6 :969-972), or null. It shows when the plan's verb is
     // verb.cleave, the key is unspent on the paid state and WeaponAttack.CleaveCandidate (the helper resolution reads)
     // gives a unit U around the anchor: the target's step-10 landing on the paid state (lead's call 15; owner answer 4),
     // as for Skewer, then around the wielder for Wide Cleave (the plan's item and verb; M1-16e-2 lead's call 11). Its
-    // setup is the Cleave plan's (WeaponAttack.Plan with AttackRole.Cleave, on the paid state), U's
-    // Parry folded as the primary's is (Warded; M1-16d-1 lead's call 22: resolution walks U's Parry on the Cleave roll,
-    // and only Parry after a reaction attack), and Exploit and Aim never apply to it. Its chance is P(hit) of the primary
-    // (`hits` of `faces`) times P(hit) of that setup; its parts are the Cleave plan's (the weapon's dice plus min(0, Strength)); its
-    // expected damage is P(hit) of the primary times the expected damage of those parts on U, crits included. Like
-    // Skewer's, the line models no run end.
+    // setup is the Cleave plan's (WeaponAttack.Plan with AttackRole.Cleave, on the paid state), U's window folded as the
+    // primary's is (Fold), and Exploit and Aim never apply to it. M1-17e lead's call 7 (critic B1): U's fold is read on
+    // one state, the one the primary's `primary` window leaves on a face where the primary hits. On such a face no
+    // ifItChangesOutcome candidate fired (one that fires turns the face into a miss), so the first always candidate in
+    // walk order was taken (WindowFold.OnHit, through Reactions.Take); with none, it is the paid state. So a reactor the
+    // primary's window spent answers no Cleave window. The primary is assumed alive at its step-10 landing (lead's call
+    // 15; a Cleave weapon never pushes, so that is its square), and after a reaction attack U's fold is Parry-only, as
+    // resolution's Cleave window is (AB 7.3). Its chance is P(hit) of the primary (`hits` of `faces`) times P(hit) of
+    // that setup; its parts are the Cleave plan's (the weapon's dice plus min(0, Strength)); its expected damage is P(hit)
+    // of the primary times the expected damage of those parts on U, crits included. Like Skewer's, the line models no
+    // run end.
     private static VerbPreview? CleaveLine(
         RulesContext rules, GameState paid, UnitId user, UnitId unit, AbilityDefinition ability, AttackMode mode, AttackPlan plan,
-        long hits, long faces)
+        WindowFold primary, long hits, long faces)
     {
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, TurnKeys.Cleave, StringComparison.Ordinal)
             || WeaponAttack.Spent(paid, user, TurnKeys.Cleave) || paid.FindUnit(unit) is null)
@@ -627,7 +747,8 @@ public static partial class AbilityUse
         }
 
         var cleave = WeaponAttack.Plan(rules, paid, user, ability, mode, second, role: AttackRole.Cleave);
-        var (setup, _, _) = Warded(rules, paid, user, second, cleave.Source, cleave.Setup);
+        var left = primary.OnHit is { } c ? Reactions.Take(rules, paid, c.By, c.Id, c.Trigger, primary.Plain).Next : paid;
+        var setup = Fold(rules, left, user, second, cleave, reactionAttack: WeaponAttack.IsReaction(plan.Role)).Setup;
         var (_, normal2, crits2, faces2) = Odds(ContestKind.Attack, setup);
         var first = Ratio(hits, faces);
         return new VerbPreview(
@@ -756,26 +877,29 @@ public static partial class AbilityUse
     }
 
     /// <summary>
-    /// The d20 faces (or face pairs) of an attack with the <paramref name="plain"/> setup (before the reaction window) that
-    /// floor (M1-16e-2 lead's call 15; owner answer 24; W 18.4 Floorer): on each face the target's folded Parry, when
-    /// <paramref name="parry"/> names its policy, fires as the window decides it (<see cref="Reactions.GuardFires"/> on
-    /// the plain setup), and the face counts when <see cref="WeaponAttack.FloorerQualifies"/> holds on the result against
-    /// the warded setup when it fired, else the plain one. A face where Parry fires never floors, so this is the plain
-    /// setup's near misses within <paramref name="margin"/>, not natural 1s, on which Parry does not fire. 0 when
+    /// The d20 faces (or face pairs) of an attack whose window is <paramref name="fold"/> that floor (M1-16e-2 lead's call
+    /// 15; owner answer 24; W 18.4 Floorer; M1-17e Task 5): on each face of the fold's plain setup (before the window),
+    /// the fold fires as the window decides it (<see cref="WindowFold.Warded"/>), and the face counts when
+    /// <see cref="WeaponAttack.FloorerQualifies"/> (a fired reaction AC bonus denies it, owner answer 36) holds on the
+    /// result against the warded setup when it fired, else the plain one. A face where a folded reaction fires never
+    /// floors, so this is the plain setup's near misses within <paramref name="margin"/>, not natural 1s, on which none
+    /// fires. The plain setup is read from the fold, so no caller can pass a mismatched one. 0 when
     /// <paramref name="margin"/> is 0. Pure; draws nothing.
     /// </summary>
-    internal static long NearMissFaces(ContestSetup plain, ReactionMode? parry, int margin)
+    internal static long NearMissFaces(WindowFold fold, int margin)
     {
+        ArgumentNullException.ThrowIfNull(fold);
         if (margin <= 0)
         {
             return 0;
         }
 
+        var plain = fold.Plain;
         var warded = plain with { Target = checked(plain.Target + WeaponAttack.ParryBonus) };
         long near = 0;
         ForEachFace(plain, roll =>
         {
-            bool fires = parry is { } mode && Reactions.GuardFires(mode, plain, roll, WeaponAttack.ParryBonus);
+            bool fires = fold.Warded(roll);
             if (WeaponAttack.FloorerQualifies(Contests.ResolveAttack(fires ? warded : plain, roll), fires, margin))
             {
                 near++;

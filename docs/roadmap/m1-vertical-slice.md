@@ -982,15 +982,14 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   Rule 6's Precision term is built in M1-16b-1 (`PrecisionAt` and
   `BandEvPermille`'s launcher input; its runtime half, test 4, in 16b-2).
   Rule 10's focus verb stays a named deferral (M2).
-- [ ] Preview equals resolution for every family (property test).
+- [x] Preview equals resolution for every family (property test).
   - The attack itself: `WeaponPreviewTests.Preview_equals_resolution` (every shipped family and mode, profile and
     natural); the verbs are built (16c-1 and 16c-2: box 3 in
     `WeaponPreviewTests`, named in the share lines under the carries); reactions: opportunity attacks and Parry
     built in 16d-1 (`Opportunity_preview_equals_resolution`); Receive built in 16d-2
     (`Receive_preview_equals_resolution`).
-  - Still open (M1-16e-4 check, README notes): every share listed above is built; Pry's preview line and box-3 row
-    are carried to M1-17 (16c-2's share line; M1-17's list), so the box stays unticked until then. M1-17b built
-    the shield half (Pry's line and its box-3 rows); the Interposer row in M1-17e ticks this box.
+  - Pry's preview line and box-3 row (carried to M1-17 by 16c-2's share line; M1-16e-4 check, README notes):
+    built: M1-17b the shield half, M1-17e the Interposer rows (the 500-599 Melee band).
 
 **Carries from M1-16a**, by name (each sub-step's plan takes its list):
 - **M1-16b:**
@@ -1881,13 +1880,18 @@ only 17f bumps the save.
   parity; the bash as an OA pick per owner answer Q6 (b) (after the haft,
   before the improvised blow); Spiked Boss's piercing bash, Heavy Push and
   Driving on a shield live. Done-when share: none of its own.
-- **M1-17e, reaction window with Interpose:** the AR 10.4 tiers (1, then
+- **M1-17e, reaction window with Interpose**
+  ([plan](../superpowers/plans/2026-12-18-m1-17e-interpose.md);
+  **built**; rules 27, no save change):
+  the AR 10.4 tiers (1, then
   2 for allies and Interpose, then 3a); the Interpose record and trigger;
   Pry skips Interpose; Interpose and any reaction AC bonus deny Floorer
   (owner answer 36); carried from M1-17b (call 16): `Replan` is not
   hardened against a shield moving during a suspension (and a suspended
   shield bash, whose frame holds the shield instance; M1-17d-2), so 17e
-  and 17f must recheck that once a reaction can move gear; the preview folds Interpose; Pry's box-3 row with an
+  and 17f must recheck that once a reaction can move gear (built: the
+  guard; a gone bash shield already throws in `FrameOf` (pinned)); the
+  preview folds Interpose; Pry's box-3 row with an
   Interposer. Done-when share: box 1's "Reaction AC rule". **Ticks M1-16
   box 3.**
 - **M1-17f, Raise and the roll-mode cap** (the only save bump): Raise and
@@ -1895,7 +1899,12 @@ only 17f bumps the save.
   the Forestroke ruling (owner Q4, asked at the start of 17f); the charged
   exclusion and the window skip after gear-sourced disadvantage;
   Sure-Footed. Done-when share: box 1's "Roll-mode cap" and the Raise
-  half of "AC query".
+  half of "AC query". Carried from M1-17e: the skip after gear-sourced
+  disadvantage applies across every tier of the window (tier 1, the
+  allies' tier 2 and tier 3a); the `Replan` guard (the frame's recorded
+  target and bonus) trips by design on Raise and any other charged AC
+  that moves during a suspension, so 17f rules on it (M1-17e lead's
+  call 9).
 - **M1-17g, gear prevention, crit cap, close-out:** the gear step in the
   condition pipeline (AR-51) with Ringed and its `fight` pool; Adamant
   and the crit cap; `fightUses` reconciled with the per-item pools; a
@@ -1911,7 +1920,7 @@ only 17f bumps the save.
 - Verbs Supple, Sure-Footed, Ringed → records **M1-17a** (**built**);
   switched off when untrained, Strained or a minion **M1-17c** (**built**); Supple and
   Sure-Footed live **M1-17f**; Ringed live **M1-17g**.
-- Shield bash → **M1-17d-2** (**built**). Raise → **M1-17f**. Interpose → **M1-17e**.
+- Shield bash → **M1-17d-2** (**built**). Raise → **M1-17f**. Interpose → **M1-17e** (**built (M1-17e)**).
 - Roll-mode cap → **M1-17f**; crit cap → **M1-17g**.
 - Carried from M1-15a: the armour and shield records (`armour{}`,
   `shield{}`) → **M1-17a** (**built**; tests use the content records).
@@ -1922,7 +1931,7 @@ only 17f bumps the save.
 - Carried from M1-16a and M1-16c-1:
   - Pry against the shield bonus → **M1-17b** (**built (M1-17b)**);
   - Pry against Interpose, and Pry's box-3 row with an Interposer →
-    **M1-17e** (ticks M1-16 box 3);
+    **M1-17e** (**built (M1-17e)**; ticked M1-16 box 3);
   - Pry's preview line → **M1-17b** (**built (M1-17b)**);
   - Pry on Skewer's second unit (W 7.6) covers the shield bonus to AC
     only, since 16c-1 gives that unit no reaction window → **M1-17b**
@@ -1949,8 +1958,12 @@ only 17f bumps the save.
 - Carried from M1-16d-1:
   - the full AR 10.4 tier 1/3a split of the reaction window (16d-1 walks
     Parry first, then the pool-free ability wards in id order, then the
-    pool-paid wards; lead's call 12) → **M1-17e**; the window text is
-    corrected there (the code walks one id pass, `Reactions.cs:192-222`);
+    pool-paid wards; lead's call 12) → **M1-17e** (**built (M1-17e)**:
+    `Reactions.Window` walks tier 1, then tier 2 on an attack roll, then
+    tier 3a, and a resume derives its cursor from the asked candidate's
+    pool); correction: the parenthetical describes the target walk; 16d-1
+    walked Parry then one ordinal pass over the holder's abilities, with
+    pool-free and pool-paid wards interleaved;
   - the skip for gear-sourced disadvantage in the window (AR 10.4) →
     **M1-17f**;
   - the shield bash as the OA pick before the unarmed strike (W 8; owner
@@ -1989,7 +2002,11 @@ only 17f bumps the save.
     24's Graze basis, W 7.6): widen `parried` to "a reaction AC bonus was
     applied in the window" in `Struck`, `CleaveStruck` and
     `AbilityUse.NearMissFaces` → **M1-17e** (**owner answer 36**, 2026-12-16;
-    Binding Parry stays Parry-only).
+    Binding Parry stays Parry-only) (**built (M1-17e)**: `WindowFired.Warded`
+    feeds `Struck`'s `WeaponAttack.FloorerQualifies` and
+    `AbilityUse.NearMissFaces`; correction: `CleaveStruck` is not widened,
+    as a Cleave has no Topple or Floorer, and its only `parried` reader is
+    `BindingParried`, which stays Parry-only).
 - Carried from M1-16e-3: reconcile armour 16.3 `fightUses` (per unit)
   with per-item weapon pools (lead's call 26) → **M1-17g** (with Ringed's
   pool).
@@ -2061,7 +2078,36 @@ that ships it, and the PR that makes it live; until then it is inert.
   M1-17g; the README "AR 17.2 on the M1 data" table in M1-17g. M1-17b's
   rows built (`ArmourQueryTests`, `MonsterArmourTests`, `PryTests`).
   M1-17c's rows built (`ArmourStrainTests`, `ArmourCostsTests`,
-  `ArmourVerbTests`).
+  `ArmourVerbTests`). M1-17e's rows built (`ReactionTests` tier rows,
+  `InterposeTests`, `InterposePreviewTests`, `FloorerTests` ward and
+  Interpose rows). AR 17.2's "Reaction AC rule" rows (AR:1998-2003), the
+  M1 half:
+  - always / ifItChangesOutcome / never →
+    `InterposeTests.Every_Interpose_policy_fires_as_it_says` and
+    `ReactionTests.Always_fires_and_spends_the_reaction` (:137),
+    `Never_does_not_fire` (:153),
+    `IfItChangesOutcome_fires_only_when_a_hit_becomes_a_miss` (:168);
+  - whilePoolAtLeastHalf → `ReactionTests.WhilePoolAtLeastHalf_uses_ceil_half`
+    (:267) and `WhilePoolAtLeastHalf_needs_a_pool` (:501), the tier-3a
+    wards;
+  - "ask me" → the target's tier-1 ask
+    (`ParryTests.An_ask_me_parry_suspends_and_both_answers_finish`) and the
+    ally auto pin
+    (`InterposeTests.A_party_allys_ask_me_Interpose_is_decided_as_ifItChangesOutcome`);
+  - Pry against Interpose → `InterposeTests.Pry_skips_Interpose` and
+    `ReactionReplayTests.A_declined_Parry_on_a_Pry_strike_skips_Interpose`;
+  - no reaction left → `InterposeTests.Interpose_is_skipped_when` ("I's
+    reaction used") and `ReactionTests.An_illegal_reaction_is_skipped_and_not_spent`
+    (:313);
+  - untaken not spent, and unit order →
+    `InterposeTests.The_lower_id_Interposer_fires` and
+    `Tier_1_closes_the_window_before_Interpose`;
+  - tier order →
+    `ReactionTests.A_pool_free_ward_fires_before_a_pool_paid_ward_that_sorts_first`;
+  - preview = resolve → `WeaponPreviewTests.Preview_equals_resolution` (the
+    band) and `InterposePreviewTests`;
+  - "Pry Deep against Parry" and "within step 3, the target's own charges
+    before allies'" → M2, a named deferral for 17g's AR 17.2 table.
 - [ ] AR 17.1 content rules pass on M1 data. The table is built in
   M1-17a ([README](README.md#ar-171-on-the-m1-data)); rules 11 and 14
   (property half) are owned inside M1-17, so the box ticks in M1-17g.
@@ -2441,6 +2487,13 @@ monster or `MonsterArmours` seam unit is refused the bash until then
 (M1-17d-2 lead's call 3). Unprofiled enemies holding a shield bash as a
 hero does, and stop once they have profiles.
 
+Carried from M1-17e: give the Huntsman `react.interpose` (the soldier's
+role Interpose, enemies 17.1; the record ships live in M1-17e); the
+enemies 17.1 checks "Interpose or a Guard-verb weapon, never both" and
+"at most 1 reaction beyond the OA"; no minion holds Interpose; lift the
+reaction filter refusal (`AbilitiesKind.cs:385`, "reaction filters other
+than \"none\" arrive with M1-22") if a filtered Interpose is wanted.
+
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
 - [ ] Every guard row passes at the lowest legal party AC (AR-20).
@@ -2517,6 +2570,8 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 - Carried from M1-17d-2: AI scoring and choice of the shield bash
   (`attackMode: "bash"`; the default mode stays Melee), priced by the
   forced-movement scorer (AR 10.5).
+- Carried from M1-17e: AI prices targets on the Interpose-folded preview
+  (ENM 11.1); the party suggestion values Pry against an Interposed pair.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -2660,6 +2715,14 @@ Old Ragged in a hand-built room.
   `attackMode: "bash"`; the default mode stays Melee); the
   `UntrainedShield` string "Not trained with shields" reworded with the
   other greyed labels.
+- Carried from M1-17e: the Interpose preview line (`VerbPreview.Reactor`
+  names the Interposer) and the text for an `always` Parry pre-empting it
+  (a chance-0 Interpose line, AR:1142-1144); the `prop.floorer.text`
+  wording (reworded in M1-17e: "not when a reaction raised its AC against
+  the attack"); the Cleave line assumes the primary survives its own
+  window (M1-17e lead's call 7: `AssertCleave` skips its compare when the
+  primary died and was a legal Interposer for the second); the ally prompt
+  UI, and `DecisionPanel` naming the asked unit.
 - The Whelp body; the level-shift tint and arrow on units (ENM 7.3;
   D-29, open decisions rulings 2 and 3; **lead's call** on the step).
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:
@@ -3062,6 +3125,9 @@ live), all ruled 2026-12-09 (open decisions rulings 5, 7 and 9).
 - The party's knowledge of traits and resistances for the preview (AB
   8.3): an unrevealed trait previews as normal, marked uncertain; in M1
   revealed only by being seen in play (M1-16b ruling 6).
+- Carried from M1-17e: the preview folds an enemy's Interpose only once
+  the party has seen it (AB 8.3); M1-17e folds every adjacent
+  Interposer.
 
 **Done when:**
 - [ ] V18t `LosSymmetric`, `LosVsLineAgree`, `FogEqualsRules`,

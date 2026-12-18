@@ -53,13 +53,14 @@ public class GrazeTests
     private static readonly DamagePart Flat2 = new(DamageType.Slashing, 0, 0, 2);
 
     // The hero (Strength `str`) at (0,0) with a greatsword, the guarded foe `foe` (default a tough foe at (1,0)) and a
-    // guarded tough foe 3 at (0,1); in a fight on the hero's turn unless calm.
-    private static GameState Scene(RulesContext rules, ulong seed, int str = 2, Unit? foe = null, bool calm = false, bool guarded = true)
+    // guarded tough foe 3 at (0,1); `extra` units after them (M1-17e Task 4); in a fight on the hero's turn unless calm.
+    private static GameState Scene(
+        RulesContext rules, ulong seed, int str = 2, Unit? foe = null, bool calm = false, bool guarded = true, params Unit[] extra)
     {
-        var s = GameState.Create(Open, [Hero(1, 0, 0, str: str), foe ?? ToughFoe(2, 1, 0), ToughFoe(3, 0, 1)], seed);
+        var s = GameState.Create(Open, [Hero(1, 0, 0, str: str), foe ?? ToughFoe(2, 1, 0), ToughFoe(3, 0, 1), .. extra], seed);
         s = Arm(rules, s, H, Greatsword);
         s = guarded ? Give(Give(s, F, AbilityFixtures.Guarded), G, AbilityFixtures.Guarded) : s;
-        return calm ? s : InFight(s, H, F, G);
+        return calm ? s : InFight(s, [H, F, G, .. extra.Select(u => u.Id)]);
     }
 
     private static StepResult Ok(RulesContext rules, GameState s, Command command)
@@ -483,12 +484,12 @@ public class GrazeTests
 
     private const string Longsword = "item.weapon.longsword";
 
-    // Scene, with the foe F armed with a longsword (its Parry weapon), on `policy` when given.
-    private static GameState ParryScene(ulong seed, bool guarded, ReactionMode? policy = null)
+    // Scene, with the foe F armed with a longsword (its Parry weapon), on `policy` when given; `extra` passed through.
+    private static GameState ParryScene(ulong seed, bool guarded, ReactionMode? policy = null, params Unit[] extra)
     {
         var foe = ToughFoe(2, 1, 0);
         foe = policy is { } mode ? foe with { Reactions = [new ReactionSetting(VerbIds.Parry, mode)] } : foe;
-        return Arm(R, Scene(R, seed, foe: foe, guarded: guarded), F, Longsword);
+        return Arm(R, Scene(R, seed, foe: foe, guarded: guarded, extra: extra), F, Longsword);
     }
 
     [Fact]
@@ -520,6 +521,28 @@ public class GrazeTests
         Assert.Equal(plain + WeaponAttack.ParryBonus, Rolled(r).Target);
         AssertNoGraze(r, H);
         Assert.Equal(typeof(AbilityResolved), Types(r)[^1]);
+    }
+
+    [Fact]
+    public void An_Interpose_that_causes_the_miss_denies_Graze()
+    {
+        // M1-17e Task 4 (W 7.6: a miss a reaction caused never grazes): unit 4 at (2,1), beside F and at distance 2 from
+        // H, Interposes (+2, ifItChangesOutcome); F's Parry is never, so its longsword Parry cannot fire first.
+        var interposer = ToughFoe(4, 2, 1) with
+        {
+            Abilities = [InterposeTests.Interpose],
+            Reactions = [new ReactionSetting(InterposeTests.Interpose, ReactionMode.IfItChangesOutcome)],
+        };
+        GameState Make(ulong seed) => ParryScene(seed, guarded: false, policy: ReactionMode.Never, extra: [interposer]);
+        long plain = WeaponAttack.Plan(R, Make(1), H, R.Ability(Attack), AttackMode.Melee, F).Setup.Target;
+        var s = Make(SeedWhere(
+            Make, x => Use(R, x, H, F), r => r.Ok && Rolled(r) is { Roll.Kept: > 1 and < 20 } a && a.Total - plain is 0 or 1));
+
+        var r = Use(R, s, H, F);
+        Assert.Equal(new ReactionTaken(new UnitId(4), InterposeTests.Interpose), Assert.Single(r.Events.OfType<ReactionTaken>()));
+        Assert.True(Missed(r));
+        Assert.Equal(plain + 2, Rolled(r).Target);
+        AssertNoGraze(r, H);
     }
 
     // --- M1-16d-1 Task 4: W 21.2 test 31, the reactions half (Graze keyed on the global turn id) ---

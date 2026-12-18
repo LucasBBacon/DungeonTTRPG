@@ -121,7 +121,8 @@ internal static class Resolution
     /// Answers the pending <see cref="DecisionKind.Reaction"/> decision and takes up the suspended use in
     /// <see cref="GameState.Resolution"/> (plan call 12). The decision and the frame are cleared. Taking fires the asked
     /// candidate (<see cref="Reactions.Take"/>, then <see cref="ReactionTaken"/>); declining walks on to the candidates
-    /// after it in ability-id order, which may fire one automatically or ask again (a new decision and frame, and
+    /// after it in the window's tiers (<see cref="Reactions.Window"/>: the resume cursor is derived from the asked
+    /// candidate's pool, M1-17e Task 1), which may fire one automatically or ask again (a new decision and frame, and
     /// <see cref="DecisionRequested"/> last). Nothing is drawn before the window closes: the roll is the frame's. Then the
     /// target's roll event, its damage and effects, the remaining targets and <see cref="AbilityResolved"/> follow as in
     /// <see cref="Use"/>. The caller raises <see cref="DecisionResolved"/> first.
@@ -136,8 +137,8 @@ internal static class Resolution
     /// on a weapon attack's frame (an attack mode held) of an attack roll, while the reactor still has a usable Parry
     /// weapon (<see cref="WeaponAttack.GuardVerb"/>), or <see cref="InvalidOperationException"/> for either answer.
     /// Taking it is the Parry take (<see cref="Reactions.Take"/>: +2 to the target, the reaction spent) and raises
-    /// <see cref="ReactionTaken"/> with <c>"verb.parry"</c>; declining walks the reactor's ability wards from the start of
-    /// the id order (Parry is never offered again in the same window), which may fire one or ask again.
+    /// <see cref="ReactionTaken"/> with <c>"verb.parry"</c>; declining walks the reactor's tier-1 ability wards from their
+    /// start, then the later tiers (Parry is never offered again in the same window), which may fire one or ask again.
     /// </para>
     /// <para>
     /// A weapon attack (M1-16b-2 Task 15; plan calls 17 and 21) resumes in <c>DecideWeapon</c>: the plan is built again
@@ -217,39 +218,51 @@ internal static class Resolution
         var setup = frame.Setup;
         s = s with { Pending = null, Resolution = null };
 
-        // M1-16e-2 lead's call 6 (Review Focus 1): whether a Parry was applied to the attack, passed to Struck and
-        // CleaveStruck. A taken "ask me" Parry is the frame's candidate; the window branch reads what fired.
-        bool parried;
+        var use = new InFlight(
+            frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0, frame.Harmful, frame.Mode, frame.AttackAbility,
+            frame.DeclineVerb);
+
+        // M1-16e-2 lead's call 6 and M1-17e lead's call 5 (Review Focus 1): what fired in the window and who fired it,
+        // passed to Struck and CleaveStruck. A taken "ask me" candidate is the frame's, its reactor the asked one; the
+        // window branch reads what fired. The resumed window never walks Parry again (Melee false), and a reaction attack
+        // never suspends (ReactionAttack false). M1-17e lead's call 18 (critic S5; Review Focus 2): on a decline, a weapon
+        // attack is planned again before the window (against the primary; Replan plans a Cleave against the frame's
+        // second target), so the resumed window reads its Pry and skips tier 2 as the first walk did; a non-weapon frame
+        // has no AC input. The take branch does not replan before the take.
+        WindowFired fired;
         if (take)
         {
             (setup, s) = Reactions.Take(rules, s, reactor, frame.Candidate, frame.Window!.Value, setup);
             events.Add(new ReactionTaken(reactor, frame.Candidate));
-            parried = string.Equals(frame.Candidate, VerbIds.Parry, StringComparison.Ordinal);
+            fired = new WindowFired(frame.Candidate, reactor);
         }
         else
         {
-            var (fired, ask, next, after) = Reactions.Window(rules, s, reactor, frame.Window!.Value, setup, frame.Roll, frame.Candidate);
+            var ac = ability.WeaponAttack
+                ? Replan(
+                    rules, s, use, frame.Locked[frame.Index], frame,
+                    frame.Secondary is not null ? AttackRole.Cleave : DeclaredRole(use), frame.Setup).Ac
+                : default;
+            (fired, var ask, var next, var after) = Reactions.Window(
+                rules, s, reactor, frame.Window!.Value, setup, frame.Roll, new WindowAttack(frame.User, false, false, ac),
+                frame.Candidate);
             if (ask is not null)
             {
                 s = Suspend(s, frame with { Candidate = ask }, events, DecisionKind.Reaction, reactor);
                 return (events.ToImmutable(), s);
             }
 
-            if (fired is not null)
+            if (fired is { Id: { } id, By: { } by })
             {
-                events.Add(new ReactionTaken(reactor, fired));
+                events.Add(new ReactionTaken(by, id));
             }
 
-            parried = string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal);
             (setup, s) = (next, after);
         }
 
-        var use = new InFlight(
-            frame.User, ability, frame.Target, frame.Locked, frame.SaveDifficulty ?? 0, frame.Harmful, frame.Mode, frame.AttackAbility,
-            frame.DeclineVerb);
         s = !ability.WeaponAttack ? Decide(rules, s, use, reactor, setup, frame.Roll, events)
-            : frame.Secondary is not null ? DecideCleave(rules, s, use, frame, setup, parried, events)
-            : DecideWeapon(rules, s, use, reactor, frame, setup, parried, events);
+            : frame.Secondary is not null ? DecideCleave(rules, s, use, frame, setup, fired, events)
+            : DecideWeapon(rules, s, use, reactor, frame, setup, fired, events);
         if (s.Resolution is { } again && s.Ended is null)
         {
             // M1-16b-2 Task 17 (Review Focus 3): the weapon attack suspended again at step 7. It stops here, as Targets
@@ -323,7 +336,7 @@ internal static class Resolution
             frame.User, ability, frame.Target, frame.Locked, 0, frame.Harmful, frame.Mode, frame.AttackAbility, frame.DeclineVerb);
         s = s with { Pending = null, Resolution = null };
         var role = DeclaredRole(use);
-        var plan = Replan(rules, s, use, target, frame, role);
+        var plan = Replan(rules, s, use, target, frame, role, recorded: null);
         var user = s.FindUnit(frame.User)!;
         if (!user.Abilities.Contains(frame.Candidate, StringComparer.Ordinal)
             && !ItemPools.Grants(rules, s, frame.Weapon, plan, role).Contains(frame.Candidate, StringComparer.Ordinal))
@@ -693,15 +706,14 @@ internal static class Resolution
         // M1-16d-1 Task 10 (owner answer 11; lead's call 16): the target's Parry-only window, decided automatically, so
         // it never asks (Window's ask needs !reactionAttack) and nothing suspends.
         var (fired, _, setup, after) = Reactions.Window(
-            rules, s, mover, ReactionTrigger.AttackRoll, plan.Setup, roll, attacker: reactor,
-            melee: WeaponAttack.IsMeleeRoll(plan.Source), reactionAttack: true);
-        if (fired is not null)
+            rules, s, mover, ReactionTrigger.AttackRoll, plan.Setup, roll,
+            new WindowAttack(reactor, WeaponAttack.IsMeleeRoll(plan.Source), true, plan.Ac));
+        if (fired is { Id: { } id, By: { } by })
         {
-            events.Add(new ReactionTaken(mover, fired));
+            events.Add(new ReactionTaken(by, id));
         }
 
-        return Struck(
-            rules, after, use, 0, plan, plan.Setup, setup, roll, string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal), events);
+        return Struck(rules, after, use, 0, plan, plan.Setup, setup, roll, fired, events);
     }
 
     /// <summary>
@@ -1049,7 +1061,7 @@ internal static class Resolution
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, setup.Mode);
 
-        // The attack-roll window (plan call 11): the defender's wards, judged on the roll already drawn. The own-save
+        // The attack-roll window (plan call 11): the window's tiers, judged on the roll already drawn. The own-save
         // window opens only against a user of another faction (plan call 10: a hostile ability). A skill contest is
         // neither an attack roll nor a save, so it opens none (M1-14a plan call 3).
         ReactionTrigger? window = ability.Resolve switch
@@ -1060,7 +1072,8 @@ internal static class Resolution
         };
         if (window is { } trigger)
         {
-            var (fired, ask, next, after) = Reactions.Window(rules, s, target, trigger, setup, roll);
+            var (fired, ask, next, after) = Reactions.Window(
+                rules, s, target, trigger, setup, roll, new WindowAttack(use.User, false, false, default));
             if (ask is not null)
             {
                 long? difficulty = ability.Resolve is SaveResolve ? use.Difficulty : null;
@@ -1068,9 +1081,9 @@ internal static class Resolution
                 return Suspend(s, frame, events, DecisionKind.Reaction, target);
             }
 
-            if (fired is not null)
+            if (fired is { Id: { } id, By: { } by })
             {
-                events.Add(new ReactionTaken(target, fired));
+                events.Add(new ReactionTaken(by, id));
             }
 
             (setup, s) = (next, after);
@@ -1080,10 +1093,11 @@ internal static class Resolution
     }
 
     // M1-16b-2 Task 13 (W 7.5; plan calls 20, 22 to 24): one target of a weapon attack. The plan on the paid state
-    // (before the draw), AttackDeclared, the d20 on the plan's mode, the attack-roll window on the plan's setup, then the
-    // outcome on the setup the window leaves (Struck). A window that asks suspends the attack (Task 15; plan calls 17 and
-    // 21): the frame holds the plan's pre-window setup, the mode, the held weapon instance and the roll ability, and
-    // DecideWeapon takes it up again.
+    // (before the draw), AttackDeclared, the d20 on the plan's mode, the attack-roll window on the plan's setup (AR 10.4's
+    // tiers, M1-17e: Parry and the pool-free wards, then the target's adjacent allies' Interpose (tier 2, skipped by
+    // Pry), then the pool-paid wards), then the outcome on the setup the window leaves (Struck), with what fired. A
+    // window that asks suspends the attack (Task 15; plan calls 17 and 21): the frame holds the plan's pre-window setup,
+    // the mode, the held weapon instance and the roll ability, and DecideWeapon takes it up again.
     private static GameState ResolveWeapon(
         RulesContext rules, GameState s, InFlight use, int index, ImmutableArray<GameEvent>.Builder events)
     {
@@ -1096,9 +1110,11 @@ internal static class Resolution
         D20Roll roll;
         (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
 
-        // M1-16d-1 Task 8 (lead's calls 12 and 13): the target's Parry is walked first when the roll is a close one.
+        // M1-16d-1 Task 8 (lead's calls 12 and 13) and M1-17e Task 1: the window's tiers, the target's Parry walked first
+        // when the roll is a close one.
         var (fired, ask, setup, after) = Reactions.Window(
-            rules, s, target, ReactionTrigger.AttackRoll, plan.Setup, roll, attacker: use.User, melee: WeaponAttack.IsMeleeRoll(plan.Source));
+            rules, s, target, ReactionTrigger.AttackRoll, plan.Setup, roll,
+            new WindowAttack(use.User, WeaponAttack.IsMeleeRoll(plan.Source), false, plan.Ac));
         if (ask is not null)
         {
             var frame = new AbilityFrame(
@@ -1108,44 +1124,44 @@ internal static class Resolution
             return Suspend(s, frame, events, DecisionKind.Reaction, target);
         }
 
-        if (fired is not null)
+        if (fired is { Id: { } id, By: { } by })
         {
-            events.Add(new ReactionTaken(target, fired));
+            events.Add(new ReactionTaken(by, id));
         }
 
-        return Struck(
-            rules, after, use, index, plan, plan.Setup, setup, roll, string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal),
-            events);
+        return Struck(rules, after, use, index, plan, plan.Setup, setup, roll, fired, events);
     }
 
     // M1-16b-2 Task 15 (plan calls 17 and 21; Review Focus 1): the window of a suspended weapon attack closed on
     // `setup`. The plan is built again on the state after the window, pinned to the frame's roll ability (no choice is
-    // made twice); it must be made with the frame's weapon instance and fold the frame's roll mode (no M1 ward changes a
-    // fold input), or InvalidOperationException. AttackDeclared is not raised again and nothing is drawn: the outcome is
-    // the frame's roll against the window's setup (Struck).
+    // made twice); it must be made with the frame's weapon instance, fold the frame's roll mode (no M1 ward changes a
+    // fold input) and meet the frame's recorded target and bonus (M1-17e lead's call 9), or InvalidOperationException.
+    // AttackDeclared is not raised again and nothing is drawn: the outcome is the frame's roll against the window's setup
+    // (Struck).
     private static GameState DecideWeapon(
-        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup, bool parried,
+        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup, WindowFired fired,
         ImmutableArray<GameEvent>.Builder events) =>
         Struck(
-            rules, s, use, frame.Index, Replan(rules, s, use, target, frame, DeclaredRole(use)), frame.Setup, setup, frame.Roll,
-            parried, events);
+            rules, s, use, frame.Index, Replan(rules, s, use, target, frame, DeclaredRole(use), frame.Setup), frame.Setup, setup,
+            frame.Roll,
+            fired, events);
 
-    // M1-16c-2 Task 11 (W 7.6 :964-967; lead's call 7; Review Focus 2): the window of a suspended Cleave closed on `setup`.
+    // M1-16c-2 Task 11 (W 7.6 :969-972; lead's call 7; Review Focus 2): the window of a suspended Cleave closed on `setup`.
     // The Cleave plan is built again against the frame's second target (Replan), and the attack goes on from its roll
     // (CleaveStruck: AttackRolled, and on a hit the damage). AttackDeclared and the attack facts are not raised or written
     // again, and nothing is drawn. While the run goes on, step 15 closes as LandWeapon closes it for an unsuspended
     // Cleave: its VerbFired, then the primary's ExploitApplied when it took Exploit (a Cleave weapon's primary has the
     // verb, so it never aims: ViaAim false). Continue then goes on to the remaining targets.
     private static GameState DecideCleave(
-        RulesContext rules, GameState s, InFlight use, AbilityFrame frame, ContestSetup setup, bool parried,
+        RulesContext rules, GameState s, InFlight use, AbilityFrame frame, ContestSetup setup, WindowFired fired,
         ImmutableArray<GameEvent>.Builder events)
     {
-        var cleave = Replan(rules, s, use, frame.Locked[frame.Index], frame, AttackRole.Cleave);
-        VerbFired fired;
-        (s, fired) = CleaveStruck(rules, s, use.User, frame.Secondary!.Value, cleave, setup, frame.Roll, parried, events);
+        var cleave = Replan(rules, s, use, frame.Locked[frame.Index], frame, AttackRole.Cleave, frame.Setup);
+        VerbFired closing;
+        (s, closing) = CleaveStruck(rules, s, use.User, frame.Secondary!.Value, cleave, setup, frame.Roll, fired.Parried, events);
         if (s.Ended is null)
         {
-            events.Add(fired);
+            events.Add(closing);
             if (frame.PrimaryExploit > 0)
             {
                 events.Add(new ExploitApplied(use.User, frame.PrimaryExploit, cleave.Source.Die.Sides, ViaAim: false));
@@ -1161,12 +1177,15 @@ internal static class Resolution
     private static AttackRole DeclaredRole(InFlight use) => use.Role ?? WeaponAttack.RoleOf(use.Ability);
 
     // The plan of a suspended weapon attack built again on `s` (Continue and ContinueOnHit), pinned to the frame's roll
-    // ability; it must use the frame's weapon instance, roll mode and roll ability, and aim as the frame does (M1-16c-2
-    // Task 9; Lunge is pinned by the roll mode), or InvalidOperationException. With `role` Cleave (M1-16c-2 Task 11) it
+    // ability; it must use the frame's weapon instance, roll mode and roll ability, aim as the frame does (M1-16c-2
+    // Task 9; Lunge is pinned by the roll mode), and meet the frame's recorded target and bonus when `recorded` is given
+    // (M1-17e lead's call 9, critic S5: Continue's paths pass the frame's pre-window setup; ContinueOnHit passes null, its
+    // frame's setup being post-window), or InvalidOperationException. With `role` Cleave (M1-16c-2 Task 11) it
     // is the Cleave's plan against the frame's second target instead of `target`, its ability chosen again (a Cleave is
     // never pinned), and the same checks hold.
     private static AttackPlan Replan(
-        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, AttackRole role)
+        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, AttackRole role,
+        ContestSetup? recorded)
     {
         bool cleave = role == AttackRole.Cleave;
         var against = !cleave ? target
@@ -1193,6 +1212,12 @@ internal static class Resolution
                 $"The suspended weapon attack of unit {use.User.Value} was declared with aim {frame.Aim}; its plan now has aim {plan.Aim}.");
         }
 
+        if (recorded is { } r && (plan.Setup.Target, plan.Setup.Bonus) != (r.Target, r.Bonus))
+        {
+            throw new InvalidOperationException(
+                $"The suspended weapon attack of unit {use.User.Value} met target {r.Target} at bonus {r.Bonus}; its plan now meets {plan.Setup.Target} at {plan.Setup.Bonus}.");
+        }
+
         return plan;
     }
 
@@ -1201,17 +1226,18 @@ internal static class Resolution
     // (step 6, Grazed); Floorer (W 18.4; lead's calls 2, 4 and 5; owner answer 24), step 9's Topple (Toppled, which
     // marks the round and returns its VerbFired without raising it, with a fresh damage event: no damage, no step 7, 10
     // or 12, no Exploit) when the run goes on and WeaponAttack.FloorerQualifies holds on the post-window result with
-    // `parried` and the plan's WeaponAttack.ToppleMissByFor; Binding Parry (BindingParried); then exactly one closing
-    // event, unless the run ended: the topple's VerbFired, otherwise Aim's, Lunge's or Pry's (Qualified). A Topple
-    // weapon never aims, lunges or pries, so the two never compete; the miss is not a hit for any rule. Then the stop.
+    // `fired.Warded` (any fired reaction AC bonus denies it, owner answer 36) and the plan's
+    // WeaponAttack.ToppleMissByFor; Binding Parry (BindingParried, `fired.Parried`); then exactly one closing event,
+    // unless the run ended: the topple's VerbFired, otherwise Aim's, Lunge's or Pry's (Qualified). A Topple weapon never
+    // aims, lunges or pries, so the two never compete; the miss is not a hit for any rule. Then the stop.
     // On a hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for
     // the user, its frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up);
     // else, off the user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3) and LandWeapon lands it as
     // the charge; otherwise LandWeapon. `preWindow` is the setup before the reaction window (the plan's, or the
-    // suspended frame's), which Graze's reaction test reads (W 7.6).
+    // suspended frame's), which Graze's reaction test reads (W 7.6). `fired` is what the window fired (M1-17e lead's call 5).
     private static GameState Struck(
         RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup preWindow, ContestSetup setup,
-        D20Roll roll, bool parried, ImmutableArray<GameEvent>.Builder events)
+        D20Roll roll, WindowFired fired, ImmutableArray<GameEvent>.Builder events)
     {
         var target = use.Locked[index];
         var result = Contests.ResolveAttack(setup, roll);
@@ -1222,12 +1248,12 @@ internal static class Resolution
             s = Grazed(rules, s, use.User, target, plan, preWindow, roll, events);
             VerbFired? topple = null;
             if (s.Ended is null
-                && WeaponAttack.FloorerQualifies(result, parried, WeaponAttack.ToppleMissByFor(rules, plan.Source.Item, plan.Verb)))
+                && WeaponAttack.FloorerQualifies(result, fired.Warded, WeaponAttack.ToppleMissByFor(rules, plan.Source.Item, plan.Verb)))
             {
                 (s, _, topple) = Toppled(rules, s, use, target, plan, new DamageEvent(TransformUsed: false), events, reserved: false);
             }
 
-            s = BindingParried(rules, s, target, use.User, parried, events);
+            s = BindingParried(rules, s, target, use.User, fired.Parried, events);
 
             // M1-16c-2 lead's call 4 and M1-16e-2 lead's call 3: the miss branch's one closing event, unless the run ended:
             // the Floorer topple's VerbFired, otherwise Aim's, Lunge's or Pry's.
@@ -1403,12 +1429,13 @@ internal static class Resolution
     }
 
     // M1-16c-2 Task 9 (lead's call 4): the VerbFired of a plan that aims or lunges, Applied ("qualified"), on the target;
-    // M1-17b Task 7 (lead's call 13): else Pry's, when the plan dropped a shield part (AttackPlan.Pried > 0); null for any
-    // other plan. Derived from the plan after the last Replan, so a suspension needs no field.
+    // M1-17b Task 7 (lead's call 13): else Pry's, when the plan dropped a shield part (AttackPlan.Pried > 0) or, M1-17e
+    // owner answer OQ1 (a), denied an adjacent ally's Interpose (AttackPlan.PriedInterpose); null for any other plan.
+    // Derived from the plan after the last Replan, so a suspension needs no field.
     private static VerbFired? Qualified(UnitId user, UnitId target, AttackPlan plan) =>
         plan.Aim ? new VerbFired(VerbIds.Aim, user, [target], VerbResult.Applied)
         : plan.Lunge ? new VerbFired(VerbIds.Lunge, user, [target], VerbResult.Applied)
-        : plan.Pried > 0 ? new VerbFired(VerbIds.Pry, user, [target], VerbResult.Applied)
+        : plan.Pried > 0 || plan.PriedInterpose ? new VerbFired(VerbIds.Pry, user, [target], VerbResult.Applied)
         : null;
 
     // M1-16c-2 lead's call 8 (W 7.6 :975-992; owner answers 2 and 5): the attack facts of one weapon attack, written once,
@@ -1555,20 +1582,21 @@ internal static class Resolution
         return (s, new VerbFired(TurnKeys.Skewer, user, [second], hit ? VerbResult.Applied : VerbResult.Missed));
     }
 
-    // W 7.5 step 12 (M1-16c-2 Task 10; W 7.1 :662, W 7.6 :964-967, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
+    // W 7.5 step 12 (M1-16c-2 Task 10; W 7.1 :662, W 7.6 :969-972, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
     // Cleave after the primary's landing, from the same anchor as Skewer (AnchorOf). It runs when the run goes on, the
     // user is present, the plan's verb is verb.cleave (on, not declined, melee only by its modes), the key is unspent and
     // WeaponAttack.CleaveCandidate gives a unit U (with the plan's item and verb, so Wide Cleave's wielder ring follows
     // the anchor's, M1-16e-2 lead's call 11). The key is then spent (the roll is made), and the second attack
     // re-enters the pipeline at step 2: its plan with AttackRole.Cleave on the state now (the weapon's dice plus
     // min(0, Strength), no Exploit, Aim or Lunge), AttackDeclared with that role, the attack facts, its own d20, U's
-    // attack-roll window (Parry first, M1-16d-1 Task 8; a fired reaction raises ReactionTaken and its setup is the one
-    // rolled against; an "ask me" window suspends the use on U's decision, Task 11; when the primary is a reaction
-    // attack, the Parry-only automatic window, M1-16d-1 Task 10, lead's calls 16 and 17), AttackRolled, and on a hit the
-    // damage through Harm, the crit the roll's. No step 7, no record
-    // damage, effects or forced movement, no Graze, and the Attack action's counters are untouched. Returns the
-    // VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no step 12, or when the use
-    // suspended (the state then holds the frame, and DecideCleave raises step 15).
+    // attack-roll window (AR 10.4's tiers, M1-17e: Parry first, M1-16d-1 Task 8, then U's pool-free wards, U's adjacent
+    // allies' Interpose and U's pool-paid wards; a fired reaction raises ReactionTaken and its setup is the one rolled
+    // against; an "ask me" window suspends the use on U's decision, Task 11; when the primary is a reaction attack, the
+    // Parry-only automatic window, M1-16d-1 Task 10, lead's calls 16 and 17), AttackRolled, and on a hit the damage
+    // through Harm, the crit the roll's. No step 7, no record damage, effects or forced movement, no Graze, and the
+    // Attack action's counters are untouched. Returns the VerbFired (Applied or Missed) for LandWeapon to raise at step
+    // 15; null when there is no step 12, or when the use suspended (the state then holds the frame, and DecideCleave
+    // raises step 15).
     private static (GameState Next, VerbFired? Fired) Cleaved(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events,
         int mark)
@@ -1596,11 +1624,11 @@ internal static class Resolution
         // Cleave that follows a reaction attack opens the Parry-only window, decided automatically (Task 10; owner answer
         // 11; lead's calls 16 and 17; AB 7.3): no ability ward is walked, so it never asks and never suspends.
         var (fired, ask, setup, after) = Reactions.Window(
-            rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll, attacker: user,
-            melee: WeaponAttack.IsMeleeRoll(cleave.Source), reactionAttack: WeaponAttack.IsReaction(DeclaredRole(use)));
+            rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll,
+            new WindowAttack(user, WeaponAttack.IsMeleeRoll(cleave.Source), WeaponAttack.IsReaction(DeclaredRole(use)), cleave.Ac));
         if (ask is not null)
         {
-            // M1-16c-2 Task 11 (W 7.6 :964-967): an "ask me" window suspends the Cleave. The frame stays on the primary's
+            // M1-16c-2 Task 11 (W 7.6 :969-972): an "ask me" window suspends the Cleave. The frame stays on the primary's
             // index (dead or standing), names U as its second target and reactor, holds the Cleave plan's pre-window
             // setup, instance and ability, and carries the primary's Exploit dice for step 15 (DecideCleave).
             var frame = new AbilityFrame(
@@ -1610,13 +1638,12 @@ internal static class Resolution
             return (Suspend(s, frame, events, DecisionKind.Reaction, second), null);
         }
 
-        if (fired is not null)
+        if (fired is { Id: { } id, By: { } by })
         {
-            events.Add(new ReactionTaken(second, fired));
+            events.Add(new ReactionTaken(by, id));
         }
 
-        return CleaveStruck(
-            rules, after, user, second, cleave, setup, roll, string.Equals(fired, VerbIds.Parry, StringComparison.Ordinal), events);
+        return CleaveStruck(rules, after, user, second, cleave, setup, roll, fired.Parried, events);
     }
 
     // A Cleave's outcome once its window has closed on `setup` (Cleaved, and DecideCleave after a suspension):

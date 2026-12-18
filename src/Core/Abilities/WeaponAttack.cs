@@ -67,6 +67,10 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// <see cref="Armour.AC"/> with it.</item>
 /// <item><see cref="Pried"/>: the shield part Pry removed from <see cref="Setup"/>'s target, <see cref="Armour.ShieldPart"/>
 /// on the paid state; 0 when not Pry.</item>
+/// <item><see cref="PriedInterpose"/> (M1-17e lead's call 17; owner answer OQ1 (a)): whether Pry denies an adjacent ally's
+/// Interpose: the attack is Pry's, its role is not a reaction, and <see cref="Reactions.AllyCandidates"/> on the target
+/// against the user is non-empty on the paid state (policy-free: an Interposer on <c>never</c> still stands against it).
+/// Pry never spends an Interposer, so a Replan reproduces it.</item>
 /// </list>
 /// </summary>
 internal sealed record AttackPlan(
@@ -83,7 +87,8 @@ internal sealed record AttackPlan(
     AttackRole Role = AttackRole.Primary,
     bool Forestroke = false,
     AcAttack Ac = default,
-    int Pried = 0);
+    int Pried = 0,
+    bool PriedInterpose = false);
 
 /// <summary>
 /// A part 0 die a weapon attack can build (M1-16b-2 final review RC-1; <see cref="WeaponAttack.DerivedBoundProblem"/>):
@@ -204,12 +209,13 @@ internal static class WeaponAttack
     /// <summary>
     /// Whether a weapon attack's <paramref name="result"/>, after the reaction window, floors (M1-16e-2 lead's call 5; owner
     /// answer 24; W 18.4 Floorer): a <paramref name="margin"/> above 0 (<see cref="ToppleMissByFor"/>), the roll missed, no
-    /// Parry was applied to the attack (Graze's test for a miss a reaction caused, W 7.6 :994-997), the kept die is not a
-    /// natural 1, and the total fell short of the target by at most <paramref name="margin"/>. Resolution and the preview
-    /// (<c>AbilityUse.NearMissFaces</c>) both read it. Pure.
+    /// reaction raised the target's AC in the window (<paramref name="warded"/> false; owner answer 36; W 18.4; Graze's
+    /// test for a miss a reaction caused is W 7.6 :1000-1003), the kept die is not a natural 1, and the total fell short
+    /// of the target by at most <paramref name="margin"/>. Resolution and the preview (<c>AbilityUse.NearMissFaces</c>)
+    /// both read it. Pure.
     /// </summary>
-    internal static bool FloorerQualifies(AttackResult result, bool parried, int margin) =>
-        margin > 0 && !result.Hit && !parried && result.Roll.Kept != 1 && checked(result.Target - result.Total) <= margin;
+    internal static bool FloorerQualifies(AttackResult result, bool warded, int margin) =>
+        margin > 0 && !result.Hit && !warded && result.Roll.Kept != 1 && checked(result.Target - result.Total) <= margin;
 
     /// <summary>
     /// The AC Skewer's second unit <paramref name="second"/> meets on <paramref name="s"/> (W 7.5 step 12; M1-17b lead's
@@ -1072,7 +1078,7 @@ internal static class WeaponAttack
     /// </para>
     /// <para>
     /// <paramref name="role"/> defaults to <see cref="RoleOf"/> of the ability (M1-16d-1 lead's call 7), so an own-turn
-    /// caller that passes none keeps its role, the off-hand attack included. Role <see cref="AttackRole.Cleave"/> (M1-16c-2 Task 10; W 7.6 :964-967, W 19 :1946-1948; lead's
+    /// caller that passes none keeps its role, the off-hand attack included. Role <see cref="AttackRole.Cleave"/> (M1-16c-2 Task 10; W 7.6 :969-972, W 19 :1946-1948; lead's
     /// call 7) plans Cleave's second attack: the ability is chosen again (never pinned by the caller), each candidate's
     /// flat is min(0, Strength) with no Exploit and no Precision, the parts are part 0 alone (no record damage), and the
     /// plan has no verb, no Aim, no Lunge and no Forestroke. The hand is the source's, as for any attack of the ability
@@ -1147,7 +1153,8 @@ internal static class WeaponAttack
         return new AttackPlan(
             source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice,
             verb, Aim: frame.Aim, Lunge: frame.Lunge, Role: r, Forestroke: frame.Forestroke, Ac: ac,
-            Pried: ac.Pry ? Armour.ShieldPart(rules, paid, target) : 0);
+            Pried: ac.Pry ? Armour.ShieldPart(rules, paid, target) : 0,
+            PriedInterpose: ac.Pry && !IsReaction(r) && !Reactions.AllyCandidates(rules, paid, target, user).IsEmpty);
     }
 
     /// <summary>
@@ -1677,7 +1684,7 @@ internal static class WeaponAttack
     }
 
     /// <summary>
-    /// Cleave's second target (M1-16c-2 Task 10; W 7.6 :964-967; owner answer 3; lead's call 7): the first unit, walking
+    /// Cleave's second target (M1-16c-2 Task 10; W 7.6 :969-972; owner answer 3; lead's call 7): the first unit, walking
     /// <see cref="Areas.BurstSquares"/>(1, <paramref name="anchor"/>) less the anchor in row-major order, that is not
     /// <paramref name="primary"/>, is of another faction than <paramref name="user"/>, does not hold <c>cond.hidden</c>,
     /// is seen from the user's square (<see cref="Sight.CanSee"/>), is in reach of <paramref name="ability"/>'s melee

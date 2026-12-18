@@ -20,5 +20,6 @@
    "resolve": {"skill": "athletics", "against": "fortitude", "sizeRule": true},
    "forcedMovement": [{"kind": "push", "squares": 1, "verbSourced": false}], "combatOnly": true},
   {"id": "act.shove_prone", "kind": "atWill", "cost": "attack", "target": {"shape": "single", "range": 1},
-   "resolve": {"skill": "athletics", "against": "fortitude", "sizeRule": true}, "effects": ["cond.prone"], "combatOnly": true}
+   "resolve": {"skill": "athletics", "against": "fortitude", "sizeRule": true}, "effects": ["cond.prone"], "combatOnly": true},
+  {"id": "react.interpose", "kind": "reaction", "cost": "reaction", "reaction": {"trigger": "allyAttackRoll", "bonus": 2, "policy": {"kind": "ifItChangesOutcome"}}}
 ]}

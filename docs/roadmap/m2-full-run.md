@@ -88,6 +88,15 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
   stays the unarmed strike; Bashing Rim's Stagger reads the bash source
   (`AttackKind.Bash`); revisit the Grants and Forestroke exclusion for
   `AttackKind.Bash`.
+- Carried from M1-17e (the AR 10.4 reaction window): the party ally's
+  "ask me" prompt (Shieldwall, Gatekeeper; M1-17e decides an ally's "ask
+  me" Interpose as `ifItChangesOutcome`, with no prompt) and the
+  `nonMinion` filter; Staggered switching Interpose off; the window's
+  steps 0 and 0b; step 3b, Parrying and allies' Guarding (lifting M1-17e
+  lead's call 8's load refusal of a pool on an `allyAttackRoll`
+  reaction); Pry Deep skipping Parry. The tower shield's Interpose
+  (reading `IsStrainedBy`) is Later, with the tower shield (AR 10.2;
+  [m4-breadth.md](m4-breadth.md) "Later").
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that
@@ -135,6 +144,13 @@ levels 5 and 9 (bands change only there, which M1 never reaches).
 **Implements:** CL 7.4; ARC 7.7; HR 7.5–7.7; AB 6.5.
 
 **Depends on:** M2-04.
+
+Carried from M1-17e, with the first spell attack: the non-weapon attack
+preview folds the reaction window, including tier 2's Interpose (M1-17e
+lead's call 3: resolution already lets tier 2 answer a non-weapon
+ability's attack roll); the weapon preview folds the target's own
+ability wards (lead's call 6), with a per-face count if their bonus is
+not 2 (lead's call 14: `AbilityUse.Fold` throws on any other bonus).
 
 **Done when:**
 - [ ] `DrawSatisfiable`, `StarterDefaultsHaveAnswer`, `SpellTierBound`,
