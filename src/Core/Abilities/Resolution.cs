@@ -1146,7 +1146,7 @@ internal static class Resolution
             frame.Roll,
             fired, events);
 
-    // M1-16c-2 Task 11 (W 7.6 :964-967; lead's call 7; Review Focus 2): the window of a suspended Cleave closed on `setup`.
+    // M1-16c-2 Task 11 (W 7.6 :969-972; lead's call 7; Review Focus 2): the window of a suspended Cleave closed on `setup`.
     // The Cleave plan is built again against the frame's second target (Replan), and the attack goes on from its roll
     // (CleaveStruck: AttackRolled, and on a hit the damage). AttackDeclared and the attack facts are not raised or written
     // again, and nothing is drawn. While the run goes on, step 15 closes as LandWeapon closes it for an unsuspended
@@ -1226,10 +1226,10 @@ internal static class Resolution
     // (step 6, Grazed); Floorer (W 18.4; lead's calls 2, 4 and 5; owner answer 24), step 9's Topple (Toppled, which
     // marks the round and returns its VerbFired without raising it, with a fresh damage event: no damage, no step 7, 10
     // or 12, no Exploit) when the run goes on and WeaponAttack.FloorerQualifies holds on the post-window result with
-    // `fired.Warded` (any fired reaction AC bonus denies it, owner answer 36) and the plan's WeaponAttack.ToppleMissByFor; Binding Parry (BindingParried, `fired.Parried`); then
-    // exactly one closing
-    // event, unless the run ended: the topple's VerbFired, otherwise Aim's, Lunge's or Pry's (Qualified). A Topple
-    // weapon never aims, lunges or pries, so the two never compete; the miss is not a hit for any rule. Then the stop.
+    // `fired.Warded` (any fired reaction AC bonus denies it, owner answer 36) and the plan's
+    // WeaponAttack.ToppleMissByFor; Binding Parry (BindingParried, `fired.Parried`); then exactly one closing event,
+    // unless the run ended: the topple's VerbFired, otherwise Aim's, Lunge's or Pry's (Qualified). A Topple weapon never
+    // aims, lunges or pries, so the two never compete; the miss is not a hit for any rule. Then the stop.
     // On a hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for
     // the user, its frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up);
     // else, off the user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3) and LandWeapon lands it as
@@ -1582,21 +1582,21 @@ internal static class Resolution
         return (s, new VerbFired(TurnKeys.Skewer, user, [second], hit ? VerbResult.Applied : VerbResult.Missed));
     }
 
-    // W 7.5 step 12 (M1-16c-2 Task 10; W 7.1 :662, W 7.6 :964-967, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
+    // W 7.5 step 12 (M1-16c-2 Task 10; W 7.1 :662, W 7.6 :969-972, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
     // Cleave after the primary's landing, from the same anchor as Skewer (AnchorOf). It runs when the run goes on, the
     // user is present, the plan's verb is verb.cleave (on, not declined, melee only by its modes), the key is unspent and
     // WeaponAttack.CleaveCandidate gives a unit U (with the plan's item and verb, so Wide Cleave's wielder ring follows
     // the anchor's, M1-16e-2 lead's call 11). The key is then spent (the roll is made), and the second attack
     // re-enters the pipeline at step 2: its plan with AttackRole.Cleave on the state now (the weapon's dice plus
     // min(0, Strength), no Exploit, Aim or Lunge), AttackDeclared with that role, the attack facts, its own d20, U's
-    // attack-roll window (AR 10.4's tiers, M1-17e: Parry first, M1-16d-1 Task 8, then U's wards; a fired reaction raises
-    // ReactionTaken and its setup is the one rolled against; an "ask me" window suspends the use on U's decision, Task
-    // 11; when the primary is a reaction attack, the Parry-only automatic window, M1-16d-1 Task 10, lead's calls 16 and
-    // 17), AttackRolled, and on a hit the
-    // damage through Harm, the crit the roll's. No step 7, no record
-    // damage, effects or forced movement, no Graze, and the Attack action's counters are untouched. Returns the
-    // VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no step 12, or when the use
-    // suspended (the state then holds the frame, and DecideCleave raises step 15).
+    // attack-roll window (AR 10.4's tiers, M1-17e: Parry first, M1-16d-1 Task 8, then U's pool-free wards, U's adjacent
+    // allies' Interpose and U's pool-paid wards; a fired reaction raises ReactionTaken and its setup is the one rolled
+    // against; an "ask me" window suspends the use on U's decision, Task 11; when the primary is a reaction attack, the
+    // Parry-only automatic window, M1-16d-1 Task 10, lead's calls 16 and 17), AttackRolled, and on a hit the damage
+    // through Harm, the crit the roll's. No step 7, no record damage, effects or forced movement, no Graze, and the
+    // Attack action's counters are untouched. Returns the VerbFired (Applied or Missed) for LandWeapon to raise at step
+    // 15; null when there is no step 12, or when the use suspended (the state then holds the frame, and DecideCleave
+    // raises step 15).
     private static (GameState Next, VerbFired? Fired) Cleaved(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events,
         int mark)
@@ -1628,7 +1628,7 @@ internal static class Resolution
             new WindowAttack(user, WeaponAttack.IsMeleeRoll(cleave.Source), WeaponAttack.IsReaction(DeclaredRole(use)), cleave.Ac));
         if (ask is not null)
         {
-            // M1-16c-2 Task 11 (W 7.6 :964-967): an "ask me" window suspends the Cleave. The frame stays on the primary's
+            // M1-16c-2 Task 11 (W 7.6 :969-972): an "ask me" window suspends the Cleave. The frame stays on the primary's
             // index (dead or standing), names U as its second target and reactor, holds the Cleave plan's pre-window
             // setup, instance and ability, and carries the primary's Exploit dice for step 15 (DecideCleave).
             var frame = new AbilityFrame(

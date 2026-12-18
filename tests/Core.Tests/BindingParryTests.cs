@@ -329,8 +329,9 @@ public class BindingParryTests
     public void An_Interpose_turned_miss_does_not_push()
     {
         // M1-17e Task 4 (lead's call 5): Binding Parry reads fired.Parried, so a miss an ally's Interpose caused pushes
-        // nothing. H's Parry is never; the ally A (3) at (0,1), beside H, Interposes on ifItChangesOutcome. pin: passes
-        // once it compiles; control: An_ask_me_parry_taken_pushes.
+        // nothing. H's Parry is never; the ally A (3) at (0,1), beside H, Interposes on ifItChangesOutcome. Red until
+        // tier 2 (its ReactionTaken assert needs the Interpose take); the no-push half rests on fired.Parried. Control:
+        // An_ask_me_parry_taken_pushes.
         var ally = Hero(3, 0, 1);
         ally = ally with
         {

@@ -1668,7 +1668,7 @@ Owner answers of 2026-12-12 (18-23 are new; 1-17 bind as before and are listed i
 in M1-16e-2 to M1-16e-4:
 18. Build behaviour only for what M1 play reaches. Every M1 property and signature has a record. Edge, Parrying,
     Ricochet, Fan Throw, Lunge Guard, Deflect and Driving Graze go to M2, and Reaping to M3. The loader refuses any M1
-    item that holds one of these.
+    item that holds one of these. Applied in M1-17e (OQ2).
 19. The 12 shippable notables ship as item records now, with no loot channel. M1-33 places them.
 20. Thunderous on a reaction attack: the whole charge is skipped. Built in M1-16e-3.
 21. `ifKills` goes to M1-20 with Hew ("take the charge only when its own damage could turn the hit into a kill"). The
@@ -1889,7 +1889,8 @@ FYIs (no answer needed):
 - A Binding Parry push on an enemy's opportunity attack during the hero's move marks that enemy verb-moved. The hero's own
   Push on it later that round is then dropped (W 7.2).
 - Floorer and Binding Parry never fire on the same attack (answer 24).
-- Floorer reads only Parry in 16e-2. M1-17's Interpose must also deny it (answer 24's Graze basis); carried.
+- Floorer reads only Parry in 16e-2. M1-17's Interpose must also deny it (answer 24's Graze basis); carried. Built in
+  M1-17e (owner answer 36: any fired reaction AC bonus denies Floorer).
 - Binding Parry's push has no size limit (call 9). It cannot matter in M1.
 - The Short Grip thrust (1d10 at disadvantage) is usually worse than the haft (1d6, normal roll): at +4 against AC 13,
   about 2.7 against 3.3 expected damage. It is the default everywhere (answer 25). On the holder's own turn the haft is one
@@ -2244,7 +2245,7 @@ Owner answers of 2026-12-16 (34-36 are new; 1-33 bind as before and are listed i
 35. **Every M1 armour and shield property and notable ships as a record within M1-17** (the 16e-1 precedent). Each is
     made live in the PR that builds its rule, or marked inert until a named later step; M1-33 places them in loot.
 36. **Interpose, or any reaction AC bonus, stops Floorer** (answer 24's Graze basis); Binding Parry still needs an
-    actual Parry. Built in 17e.
+    actual Parry. Built in M1-17e (Floorer reads any fired reaction AC bonus).
 
 The SRD check (lead, 2026-12-16). Source: the SRD 5.2.1 PDF (CC-BY-4.0), p. 92, the "Armor" table and "Armor
 Training". The record is AR 15.1. Five rows:
@@ -2418,13 +2419,16 @@ Lead's calls (one line each; the plan has the detail):
 11. Pry's source: `Plan` computes `AcAttack.Of(frame.Verb)` once, after the Cleave null, passes it to every `OptionOf`
     (and `ChoiceValue` passes it too), and stores `Ac` and `Pried` on the plan; the decline never recomputes it.
 12. Pry's line (`verb.pry`): only when `Pried > 0`; chance 1, no parts; its setup is the unpried one, so its target is
-    the visible AC; it sits after Aim's or Lunge's and before Parry's; the hint stays `none`.
+    the visible AC; it sits after Aim's or Lunge's and before Parry's; the hint stays `none`. Amended in M1-17e (OQ1
+    (a)): Pry also shows and fires against an Interposer it skips.
 13. Pry raises `VerbFired(verb.pry, Applied)` on the target when `Pried > 0`, on a hit and on a miss, through
-    `Resolution.Qualified`.
+    `Resolution.Qualified`. Amended in M1-17e (OQ1 (a)): Pry also shows and fires against an Interposer it skips.
 14. Skewer's second unit reads `WeaponAttack.SecondAc` (from `plan.Ac`) in both the preview and the resolution; Pry
     there is unreachable in M1 (one verb per weapon, and the flail is the only M1 Pry family).
-15. The reaction window is not touched: Pry does not skip Parry; Pry against Interpose is 17e.
-16. No `Replan` hardening: a shield cannot move during a suspension in M1 (a risk named for 17e and 17f).
+15. The reaction window is not touched: Pry does not skip Parry; Pry against Interpose is 17e. Built in M1-17e (Pry
+    skips Interpose).
+16. No `Replan` hardening: a shield cannot move during a suspension in M1 (a risk named for 17e and 17f). Built in
+    M1-17e: `Replan` checks the frame's target and bonus; a gone bash shield throws in `FrameOf`; 17f rules on Raise.
 17. A source-scan guard: only `src/Core/Items/Armour.cs` names the quoted literal `"armourClass"`
     (`ArchitectureTests.Only_Armour_names_the_armourClass_literal`).
 18. Plated's `traits` term is pinned with a `trait`-kind fixture, not built (Plated is M2).
@@ -2456,7 +2460,8 @@ FYIs (no answer needed):
 - (d) AR 6.4's level-up line and card ladder are carried, because they cannot fire in M1 (call 19).
 - (e) Pry now raises a `VerbFired` (call 13). `LandWeapon` keeps one pending `VerbFired` and Pry's takes it first, so a
   later weapon pairing Pry with Push, Topple or Skewer must emit both; carried to M2 (the javelin).
-- (f) M1-16 box 3 stays unticked: 17b builds the shield half; 17e adds the Interposer row and ticks it.
+- (f) M1-16 box 3 stays unticked: 17b builds the shield half; 17e adds the Interposer row and ticks it. Built in
+  M1-17e (the seven Interposer `VerbRows`; box 3 ticked).
 
 Behaviour changes: a unit wearing armour, or holding a trained shield in its active set, has a higher AC; a flail
 attack against a unit with a trained shield in its active set meets 2 less (and shows Pry's line and raises its
@@ -2546,7 +2551,8 @@ Lead's calls (one line each; the plan has the detail):
 19. The reaction-cap suppression row of AR 17.2 Requirements is an M2 deferral beside `LocationOccupied` (FYI (e)).
 20. `ActiveShieldOf` reads `Hand.Off` only, as `PartsOf` does; no ruling covers a shield in `Hand.Main`.
 21. 17e's Interpose is the class or stance Interpose; a shield-granted Interpose is Later and will read
-    `IsStrainedBy(shield)` (not carried to 17e).
+    `IsStrainedBy(shield)` (not carried to 17e). Corrected in M1-17e: no M1 class or stance has Interpose; the M1
+    Interposer is the soldier's role Interpose.
 22. Strain never turns off a weapon verb and never adds attack disadvantage; `VisibleAC` is unchanged when Strained
     (pinned).
 23. Next step after merge: M1-17d (shield bash and properties).
@@ -2908,10 +2914,170 @@ Versions and evidence:
 
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17d-2", or
 beside the step's own carry: M1-17e (the `Replan` recheck also covers a suspended shield bash, whose frame holds the
-shield instance); M1-22 (AR 10.5's authored bash at-will, with `Profiled` support for a shield profile item); M1-23 (AI
-bash scoring and choice, priced by the forced-movement scorer); M1-25 (the bash in the attack UI; the "Not trained with
-shields" reword); M1-38 (the "Bash use rate: Low but non-zero" report); M2-03 (the focus bash, Bashing Rim's Stagger on
-`AttackKind.Bash`, the Grants and Forestroke exclusion) in [m2-full-run.md](m2-full-run.md).
+shield instance; built in M1-17e (the guard; a gone bash shield already throws in `FrameOf`, pinned)); M1-22 (AR 10.5's
+authored bash at-will, with `Profiled` support for a shield profile item); M1-23 (AI bash scoring and choice, priced by
+the forced-movement scorer); M1-25 (the bash in the attack UI; the "Not trained with shields" reword); M1-38 (the "Bash
+use rate: Low but non-zero" report); M2-03 (the focus bash, Bashing Rim's Stagger on `AttackKind.Bash`, the Grants and
+Forestroke exclusion) in [m2-full-run.md](m2-full-run.md).
+
+### M1-17e notes for owners
+
+M1-17e ([plan](../superpowers/plans/2026-12-18-m1-17e-interpose.md)) is the sixth of eight PRs for M1-17. The AR 10.4
+reaction window is built with Interpose as its ally tier. `Reactions.Window` walks the tiers: tier 1 (Parry, then the
+target's pool-free wards in ordinal order), tier 2 on an attack roll (the target's adjacent same-faction allies'
+Interpose, units by ascending id, each unit's abilities in ordinal order; one helper, `Reactions.AllyCandidates`, lists
+them for resolution and the preview), then tier 3a (the target's pool-paid wards); an own save walks tier 1 then 3a. A
+resumed window derives its cursor from the asked candidate's pool, so no frame field is added. The new trigger
+`allyAttackRoll` and the record `react.interpose` (+2 AC, `ifItChangesOutcome`, pool-free) ship live on fixtures; no M1
+hero, class or item holds Interpose, so M1 play is unchanged until M1-22 places the soldier. Pry skips tier 2 and says so.
+`WindowFired(Id, By)` replaces the `parried` bool: any fired reaction AC bonus denies Floorer (owner answer 36), while
+Binding Parry stays Parry-only. The preview folds Parry and tier-2 Interpose, with one line per candidate
+(`VerbPreview.Reactor` names the Interposer), and the Cleave line folds its second target on the state the primary's
+window leaves. The seven Interposer box-3 rows tick M1-16 box 3. `Replan` now throws when a resumed attack's target or
+bonus moved. One rules bump (26 → 27), no save bump.
+
+Owner answers (delegated): the owner delegated both 17e questions to the recommended answer; no new question was asked.
+- OQ1: (a). When a flail attacks a shieldless target and Pry only denies an adjacent Interposer, Pry shows its preview
+  line and raises `VerbFired(verb.pry, Applied)`. Both are decided on the paid state before the roll
+  (`AttackPlan.PriedInterpose`, lead's call 17). **This amends 17b lead's calls 12 and 13**, which required
+  `Pried > 0`: Pry also shows and fires against an Interposer it skips (both calls are marked in the M1-17b notes).
+- OQ2: (a). M1's Interpose is the soldier's role Interpose. `react.interpose` ships now, live on fixtures, and is not
+  shield-bound; M1-22 places it. A party ally's "ask me" Interpose is accepted by `SetReactionPolicyCommand` and decided
+  as `ifItChangesOutcome`, with no prompt, until the M2 prompt (Shieldwall, Gatekeeper). This departs from AB 7.3 and AR
+  10.4 window step 2 ("ask me" prompts the player), by the owner's answer. Owner answer 18 is applied here.
+- FYI: OQ2 (c), shield-bound Interpose, was settled by spec, not offered: AR 10.3 names the soldier's role Interpose, and
+  the Shusher holds a glaive with Interpose (RT:2173).
+- FYI: `prop.floorer.text` is reworded now, because the rule changed: "Topple also applies on a miss by 2 or less (not a
+  natural 1, and not when a reaction raised its AC against the attack)." M1-25 owns the final wording.
+
+Lead's calls (one line each; the plan has the detail; calls 3, 6, 7, 13, 14, 15, 17 and 20 depart from the research):
+1. A new trigger, `allyAttackRoll`, appended last, not a `scope` field: Interpose stays off its holder's own walk, and
+   `WithBonus` and `ChangesOutcome` branch on `IsAcWindow` (`AttackRoll` or `AllyAttackRoll`), so the +2 lands on the
+   target's AC, never on the attacker's bonus.
+2. Tier order: attack rolls walk tier 1 (Parry, then pool-free wards), tier 2 (units by id, then abilities by ordinal),
+   then tier 3a (pool-paid wards); own saves walk 1 then 3a (outside the roadmap bullet; same walk, no content).
+3. Tier-2 gates: the attacker is present and of another faction; the Interposer is not the target, is of its faction
+   and at distance 1, and `Legal`; no sight, shield or Hidden gate. Departs from the research: tier 2 also answers a
+   non-weapon ability's attack roll (AR 10.4 names attack rolls); the ability preview does not fold it (unreachable in
+   M1; carried to M2-05).
+4. Pry skips tier 2 by tier rule (AR:1120), reading `plan.Ac.Pry`, not `Pried > 0`; no `ignoredBy` field until Pry Deep
+   (M2).
+5. `WindowFired(Id, By)` replaces `parried`: `Warded` (any id) feeds Floorer, `Parried` (`verb.parry`) feeds Binding
+   Parry, `By` names the `ReactionTaken` reactor; "applied" means fired. `CleaveStruck` keeps its `bool parried`.
+6. The preview folds Parry and tier-2 Interpose only. Departs from the research (its L7 dropped, critic S4): the
+   target's own ability wards stay unfolded (AB 8.3); parity is scoped to targets with no ability ward (unreachable in
+   M1); the ward fold is carried to M2-05.
+7. The Cleave line folds U on one state, the one the primary's window leaves on a face where the primary hits: the paid
+   state with the first `always` candidate taken, or the paid state. Departs from the research (critic B1; replaces its
+   L8). The primary is assumed alive at its landing; after a reaction attack U's fold is Parry-only; `AssertCleave` skips
+   its compare when the primary died and was a legal Interposer for U (carried to M1-25).
+8. An `allyAttackRoll` record with a pool is refused at load: allies' charges (Guarding) are M2.
+9. `Replan` is hardened: it takes the frame's recorded setup and throws when the replanned target or bonus differs, on
+   `Continue`'s paths (`DecideWeapon`, `DecideCleave`, the pre-window replan), not on `ContinueOnHit`. A gone bash
+   shield already throws in `FrameOf` ("has no source (NoWeapon)"); it is pinned. 17f's Raise trips the guard by design
+   and must rule on it.
+10. `reactionAcBonusesPerAttack` stays unread: the first candidate to fire closes the window, so at most one bonus
+    applies.
+11. The `prop.floorer.text` reword ships now (an FYI for M1-25).
+12. An `always` Parry that pre-empts Interpose shows as a chance-0 Interpose line (AR:1142-1144); the wording is M1-25's.
+13. The Interposer rows are a seed band, not a `Cases()` column: Melee rows with seed 500-599 (the Bonebreaker row's
+    622 stays out). In the band only, after the draws, `outOfCombat`, `untrained`, `decline`, `prone` and
+    `toppleMarked` are false, `distance` is 1 and `hostile` is true. Departs from the research (critic S1; its gate
+    `seed >= 500` would catch 622).
+14. `Fold` throws `InvalidOperationException` when a folded candidate's bonus is not `WeaponAttack.ParryBonus`, which
+    keeps the single warded setup exact. Departs from the research (no per-face count; carried to M2-05).
+15. `AllyCandidates` is the one tier-2 list; it reads "ask me" as `ifItChangesOutcome` (OQ2), and tier 2 fires through
+    `GuardFires`, the same outcome compare as a ward. Departs from the research: the private `Fires` takes no new
+    `ReactionMode` parameter.
+16. `VerbPreview.Reactor` (a new optional last member) is set on Interpose lines only; an Interpose line's `Verb` is
+    `react.interpose` and its `Setup` the plain setup, as Parry's is.
+17. `AttackPlan.PriedInterpose` holds when Pry applies, the role is not a reaction, and `AllyCandidates` is non-empty on
+    the paid state (policy-free: a `never` Interposer still counts). `Qualified` and the Pry line read
+    `Pried > 0 || PriedInterpose`. Departs from the research (critic S6; OQ1 (a)); it amends 17b calls 12 and 13.
+18. `Continue`'s decline branch replans before the window, so a resumed window keeps Pry's skip; Parry is never
+    re-walked on a resume, and a reaction attack never suspends.
+19. The frame-window load check: the null-window message stays "Invalid frame: unknown reaction window."; any window
+    other than `attackRoll` or `ownSave` is refused with "Invalid frame: a reaction window is attackRoll or ownSave."
+20. The ask-me ally scene is separate from the attacking scene: where F strikes H, H is unarmed or its Parry is `never`,
+    so H's tier-1 Parry cannot mask tier 2. Departs from the research.
+21. Next step after merge: M1-17f (Raise and the roll-mode cap, the only save bump).
+
+Corrections to earlier notes:
+- 17b calls 12 and 13 are amended by OQ1 (a) (above); call 15 (Pry against Interpose) and call 16 (`Replan`) are
+  built.
+- 17c call 21, "the class or stance Interpose", is corrected: no M1 class or stance has Interpose; the M1 Interposer is
+  the soldier's role Interpose.
+- Owner answer 36 was already red at main: a fired ability ward did not set `parried`. Task 2's rows rest on it.
+
+Rulings made while building (each in the plan's ledger):
+- The content `Manifest` hash does not move on a string reword; only `Display` does (strings are display fields). The
+  plan's wording was wrong and the code right (Task 2).
+- A 0-HP ally cannot Interpose: a non-hero at 0 HP is removed and the hero's 0 HP ends the run, so no 0-HP unit stands
+  in a window state; incapacitated, dazed and surprised units hold `noReaction`, which `Legal` reads (Task 4).
+- `BindingParryTests.An_Interpose_turned_miss_does_not_push` was planned as a pin that passes once it compiles; it was
+  red until tier 2, because it asserts the Interpose `ReactionTaken` (Task 4; its comment says so).
+
+FYIs (what changes for players once M1-22 places soldiers):
+- An enemy next to a soldier gets +2 AC against a party attack roll that would otherwise just hit, melee or ranged, once
+  per soldier reaction.
+- The flail's Pry walks past that +2 and says so.
+- Floorer cannot floor a miss a reaction caused.
+- The attack preview gains an Interpose line naming the Interposer. An `always` Parry that closes the window first shows
+  that Interpose at 0%.
+- Interpose never answers an opportunity attack or a Receive, nor the Cleave that follows one.
+
+Behaviour changes: in M1 play nothing visible changes until M1-22 places the soldier. On fixtures: a pool-free ward now
+fires before a pool-paid ward that sorts ahead of it by id; a fired ability ward now denies Floorer; an adjacent
+same-faction unit holding `react.interpose` adds +2 to the target's AC against another faction's attack roll that would
+otherwise just hit, a non-weapon ability's attack roll included; a flail's Pry skips that Interpose and shows its Pry line
+and `VerbFired` even against a shieldless target. `prop.floorer.text` is reworded. An edited save whose frame window is
+`leaveZone` or `allyAttackRoll` is now a format error. A resumed weapon attack whose replanned target or bonus moved now
+throws a descriptive `InvalidOperationException` (before, it resolved); a resumed bash whose shield is gone already threw
+one, and is now pinned. No existing seeded outcome moved: no golden scene holds a ward or an Interposer (the full suite
+re-proves it).
+
+Test numbers that moved:
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_twenty_seven` (was `..._twenty_six`): 26 → 27.
+- Counts: `WeaponPreviewTests.Preview_equals_resolution` (and every theory over `Cases()`) 1,381 → 1,388 (34 items × 5
+  modes × 8 seeds + 28 `VerbRows`, of which 7 are new); `WeaponPreviewTests.Floorer_preview_is_exact` 9 → 18
+  (`FloorerRows` gains an `interpose` column 0/1); `AskMeTests.Bad_frames_are_format_errors` +2 rows (`leaveZone`,
+  `allyAttackRoll`).
+- New tests in existing classes: `ReactionTests` +2 facts and the 3-row
+  `The_resume_cursor_is_derived_from_the_candidates_pool`; `FloorerTests` +4; `AbilityRecordTests` +2;
+  `AbilityChecksTests` +1; `GrazeTests` +1; `BindingParryTests` +1; `PryLineTests` +1; `ReactionReplayTests` +3;
+  `WeaponFrameTests` +1 theory (2 rows) and +1 fact.
+- New files: `InterposeTests` (Tasks 3 and 4) and `InterposePreviewTests` (Task 5).
+- Re-pinned: `ReactionTests.An_illegal_candidate_passes_the_window_to_the_next` (CampWard illegal, then TurnWard; green
+  either way); `IncapacitationTests` (`.Fired.Id`, `Assert.Null(fired.Id)`, the `WindowAttack` argument); in
+  `WeaponPreviewTests` (Task 5) the fold-shaped `Preview_equals_resolution` and `AssertCleave` asserts,
+  `AssertToppleAndPush` taking `warded`, the Graze plain setup and the Floorer counter, `AssertToppleLine`,
+  `AssertCleaveLine` and `Floorer_preview_is_exact`, and (Task 6) `Generate`'s Parry setting written through
+  `Reactions.With`; `ReactionTests.The_preview_leaves_ability_wards_out` (comment only).
+- Deleted: none (`AbilityUse.Warded`, a private helper, is replaced by `Fold`).
+- Unchanged and still green: `OnHitFrameTests.Bad_OnHit_frames_are_format_errors` (the null-window row keeps "unknown
+  reaction window"); `Opportunity_preview_equals_resolution` (184) and the Receive rows;
+  `Each_frame_field_reaches_the_digest`; the golden digests and replays.
+
+Versions and evidence:
+- Rules version 27 (the history line names the tiers, Interpose and its trigger, Pry's skip and the Floorer denial).
+  Save version 20, unchanged; `GenVersion` 1. `ContentHashes.g.cs` `Display` was regenerated in Task 2 (the
+  `prop.floorer.text` reword), and `Manifest` and `Display` in Task 3 (`abilities.json` and
+  `ability.react.interpose.name`); `StreamHandles.g.cs` is unchanged.
+- Core.Tests 7,723 → 7,802; Analyzers.Tests 308.
+- The seven Interposer `VerbRows` (fixed seeds, found by a throwaway replay of the draws): flail 500 (Pry skips I) and
+  502 (Pry fires against I alone), mace 509 (I takes) and 501 (an `always` Parry pre-empts I, chance 0),
+  bonebreaker_mace 511 (I turns a would-be floor into a warded miss; the only such seed in the band), handaxe 511 and
+  502 (the Cleave second at AC + 2). `Weapon_preview_odds_are_exact` counts 3 rows with Interpose, 1 with Interpose
+  after Parry, 2 with Pry and an Interposer, and 2 with a Cleave Interpose, each bound at least 1.
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17e": M1-17f
+(the gear-disadvantage skip across every tier; the `Replan` guard against Raise and other charged AC); M1-22 (the
+Huntsman's `react.interpose`, the enemies 17.1 checks, no minion Interposer, the reaction filter refusal); M1-23 (AI
+prices the Interpose-folded preview; the party suggestion values Pry); M1-25 (the Interpose line and pre-emption text,
+the `prop.floorer.text` wording, the Cleave line's surviving-primary assumption, the ally prompt UI and `DecisionPanel`);
+M1-34 (fold an enemy's Interpose only once seen, AB 8.3); M2-03 (the ally ask-me prompt and `nonMinion`, Staggered,
+steps 0, 0b and 3b, Guarding, Pry Deep, the tower shield's Interpose) and M2-05 (the non-weapon attack preview's fold,
+the ward fold) in [m2-full-run.md](m2-full-run.md).
 
 ### AR 17.1 on the M1 data
 
@@ -2983,4 +3149,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-17e (the reaction window with Interpose: the AR 10.4 tiers), once M1-17d-2 is merged.
+**Next step to start:** M1-17f (Raise and the roll-mode cap, the only save bump), once M1-17e is merged.

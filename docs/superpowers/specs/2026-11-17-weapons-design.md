@@ -864,9 +864,9 @@ these steps, in this order:
    window not closed) **(change TR-2; room terrain design 6.1 CV4)**.
 6. **Hit or miss, and crit.** On a miss: Graze (7.6), then the target's
    `answeredBy[]` is written, then Floorer (18.4: on a miss by 2 or less,
-   not a natural 1, with no Parry applied, Topple is attempted as at step
-   9, in the same slot and with the same bounds; no damage; the miss is not
-   a hit), then step 6a, then step 6b (Binding Parry's push, at 6b), then
+   not a natural 1, with no reaction AC bonus applied (owner answer 36;
+   M1-17e), Topple is attempted as at step 9, in the same slot and with
+   the same bounds; no damage; the miss is not a hit), then step 6a, then step 6b (Binding Parry's push, at 6b), then
    stop **(M1-16e-2 lead's calls 2, 3 and 7; owner answer 24)**. A
    natural 20 hits and crits **(change SH-8; Shade design 8.3)**.
    - **6a. Verb on a miss** (Sure Form, Weaponmaster): on a qualifying
@@ -1900,7 +1900,7 @@ whenever the verb is off (10.2).
 |---|---|
 | Push | **Heavy Push**: Push and Hook move 2 (b3: choose 1–3). **Driving**: after a push, step into the vacated square without provoking (automatic; spends no speed; own turn only; no reaction). |
 | Hook | **Long Hook**: pull 2. **Crack** (whip): push instead of pull. |
-| Topple | **Floorer**: also on a miss by 2 or less (bounds unchanged; at step 6, with step 9's save slot; any Parry blocks it, owner answer 24) |
+| Topple | **Floorer**: also on a miss by 2 or less (bounds unchanged; at step 6, with step 9's save slot; any reaction AC bonus blocks it, owner answers 24 and 36) |
 | Cleave | **Wide Cleave**: the second target may be any hostile adjacent to you or to the first target within reach (the first target's ring, then yours, row-major); b3 chains once after a kill. **Biting Cleave** (M2): the Cleave hit may carry the rider (same use). **Reaping** (charge 1 / 1 / 2 per rest): on a kill, one more attack against a different adjacent hostile. |
 | Skewer | **Long Skewer**: b1 passes over one ally square (along the true centre line); b3 also checks a third unit |
 | Nick | **Paired Throw**: the Nick throw has no adjacent disadvantage. **Fan Throw** (charge 1 / 1 / 2 per rest): as the Attack action, throw at up to 3 hostiles, dice only. |

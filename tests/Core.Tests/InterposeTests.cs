@@ -1,7 +1,5 @@
-using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
-using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
@@ -14,8 +12,9 @@ namespace Dungeon.Core.Tests;
 /// M1-17e Tasks 3-4 (AR 10.3 Interpose, AR 10.4 tier 2; lead's calls 1 to 3, 8; owner answer OQ2): the soldier's role
 /// Interpose, <c>react.interpose</c>, an <see cref="ReactionTrigger.AllyAttackRoll"/> reaction (+2 AC to an adjacent
 /// ally, <c>ifItChangesOutcome</c>, pool-free). Task 3 covers the record, its settings and its own-walk exclusion; Task 4
-/// adds the window. Base scene: the party hero (1) at (0,0), unarmed, and the enemy (2) at (1,0), holding
-/// <c>act.attack</c>, on a 6x3 map.
+/// adds the window. Task 3's scene: the party hero (1) at (0,1), unarmed and holding Interpose, and the enemy (2) at
+/// (1,1), holding <c>act.attack</c>, on a 6x3 map. Task 4's <c>Attacking</c> scene: H at (0,1), armed, on its turn
+/// against F at (1,1), with each row's Interposers beside F.
 /// </summary>
 public class InterposeTests
 {

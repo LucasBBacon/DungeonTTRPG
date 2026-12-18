@@ -485,9 +485,9 @@ public static partial class AbilityUse
                 verbs.Add(new VerbPreview(plan.Aim ? VerbIds.Aim : VerbIds.Lunge, null, Rational.Of(1, 1), [], Rational.Of(0, 1)));
             }
 
-            // M1-17b Task 7: Pry's line, after Aim's or Lunge's and before Parry's, only when the plan dropped a shield part
-            // or (M1-17e owner answer OQ1 (a)) denied an adjacent ally's Interpose; its setup is the unpried one (the
-            // visible AC).
+            // M1-17b Task 7: Pry's line, after Aim's or Lunge's and before the window lines (Parry's, then each
+            // Interpose's), only when the plan dropped a shield part or (M1-17e owner answer OQ1 (a)) denied an adjacent
+            // ally's Interpose; its setup is the unpried one (the visible AC).
             if (plan.Pried > 0 || plan.PriedInterpose)
             {
                 verbs.Add(new VerbPreview(
@@ -714,7 +714,7 @@ public static partial class AbilityUse
             TurnKeys.Skewer, second, Ratio(both, faces), parts, Expected(rules, paid, second, parts, both, crits: 0, faces));
     }
 
-    // M1-16c-2 Task 10: Cleave's line (W 7.5 step 12; W 7.6 :964-967), or null. It shows when the plan's verb is
+    // M1-16c-2 Task 10: Cleave's line (W 7.5 step 12; W 7.6 :969-972), or null. It shows when the plan's verb is
     // verb.cleave, the key is unspent on the paid state and WeaponAttack.CleaveCandidate (the helper resolution reads)
     // gives a unit U around the anchor: the target's step-10 landing on the paid state (lead's call 15; owner answer 4),
     // as for Skewer, then around the wielder for Wide Cleave (the plan's item and verb; M1-16e-2 lead's call 11). Its

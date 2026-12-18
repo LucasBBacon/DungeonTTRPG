@@ -16,7 +16,7 @@ using ConditionInsert = Dungeon.Core.Conditions.ConditionInsert;
 using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
-/// M1-16c-2 Task 10 (W 7.1 :662, W 7.5 step 12, W 7.6 :964-967, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
+/// M1-16c-2 Task 10 (W 7.1 :662, W 7.5 step 12, W 7.6 :969-972, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
 /// on a hit with a greataxe or handaxe whose verb is on, a kill included, the wielder makes a second attack against the
 /// first unit in row-major order around the primary's anchor (its square after step 10, or the square it fell on) that is
 /// of another faction, not Hidden, seen, in reach and a participant. The second attack is declared with
@@ -439,7 +439,7 @@ public class CleaveTests
         Assert.Equal(60, r.State.FindUnit(X)!.Hp);
     }
 
-    // --- The second attack's roll and damage (W 7.6 :964-967; W 19 :1946-1948) ---
+    // --- The second attack's roll and damage (W 7.6 :969-972; W 19 :1946-1948) ---
 
     [Theory]
     [InlineData(Handaxe, -1, 3, Ability.Dexterity, 6, -1)]
@@ -666,7 +666,7 @@ public class CleaveTests
         Assert.DoesNotContain(r.Events, e => e is VerbFired or ExploitApplied or AbilityResolved);
     }
 
-    // --- The ask-me window (M1-16c-2 Task 11; W 7.6 :964-967; owner answer 3; Review Focus 2) ---
+    // --- The ask-me window (M1-16c-2 Task 11; W 7.6 :969-972; owner answer 3; Review Focus 2) ---
 
     // The monster (1) at (1,1) with a greataxe profile (Strength 2), or with `shot` a Dexterity handaxe profile
     // (Dexterity 3, Keen, so Exploit); the party unit F (2) at (2,1) on 1 HP, exposed, its primary; the run's hero X (3)
