@@ -8,8 +8,9 @@ using Xunit;
 
 namespace Dungeon.Core.Tests;
 
-// The class shares its name with its namespace, so name it explicitly inside this namespace.
+// The classes share their names with their namespaces, so name them explicitly inside this namespace.
 using Conditions = Dungeon.Core.Conditions.Conditions;
+using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
 /// Shadowed (M1-17f-1 Task 4; AR 14.2; lead's call 14): the Duskleather Jerkin's <c>prop.shadowed</c> grants
@@ -30,6 +31,7 @@ public class ShadowedTests
 
     private static readonly UnitId P1 = new(1);
     private static readonly UnitId E3 = new(3);
+    private static readonly UnitId E4 = new(4);
 
     private static readonly GridMap Open = GridMap.Parse(".......", ".......", ".......", ".......", ".......");
 
@@ -132,8 +134,13 @@ public class ShadowedTests
     [Fact]
     public void A_spent_Shadowed_is_refused_NoUsesLeft_until_the_next_fight()
     {
-        var s = Ok(Scene(), Use);
-        s = Ok(Ok(s, new EndTurnCommand(P1)), new EndTurnCommand(E3));
+        // On seed 7 the first Shadowed may win or lose its contest; either way it rolls once, pays the bonus and spends
+        // the jerkin's one charge, and P1 is hidden exactly when it won.
+        var first = Engine.Apply(Scene(), Use, R);
+        Assert.True(first.Ok, first.Error.ToString());
+        Assert.Equal(HoldsHidden(first.State), Assert.Single(first.Events.OfType<SkillContested>()).Success);
+        Assert.Single(first.Events.OfType<ItemChargeSpent>());
+        var s = Ok(Ok(first.State, new EndTurnCommand(P1)), new EndTurnCommand(E3));
         Assert.True(s.Combat!.HoldsTurn(P1));
         Assert.False(s.FindUnit(P1)!.Budget.BonusUsed);
         Assert.Equal(0, Current(s));
@@ -147,9 +154,13 @@ public class ShadowedTests
         Assert.Null(won.Combat);
         Assert.Equal(0, Current(won));
 
-        // A second fight against a fresh E3: its start refills the pool.
-        won = won with { Units = [.. won.Units.Select(u => u.Id == E3 ? u with { Hp = 12 } : u)] };
+        // Harm.Deal removed the fallen E3 from the state. A second fight against a fresh enemy E4 past the wall: its start
+        // refills the pool.
+        Assert.Null(won.FindUnit(E3));
+        won = won with { Units = [.. won.Units, Enemy(E4, new GridPos(5, 2))] };
         var next = Turns.BeginCombat(R, won).Next;
+        Assert.NotNull(next.FindUnit(E4));
+        Assert.Contains(E4, next.Combat!.Order);
         Assert.Equal(1, Current(next));
         next = Turns.BeginRound1(R, next).Next;
         while (!next.Combat!.HoldsTurn(P1))
@@ -157,9 +168,17 @@ public class ShadowedTests
             next = Ok(next, new EndTurnCommand(next.Combat.CurrentUnit));
         }
 
+        // Shadowed is usable again: it rolls Hide against E4's passive Perception, hides P1 exactly when it wins, and spends
+        // the refilled charge.
         var again = Engine.Apply(next, Use, R);
         Assert.True(again.Ok, again.Error.ToString());
-        Assert.Single(again.Events.OfType<ItemChargeSpent>());
+        var contest = Assert.Single(again.Events.OfType<SkillContested>());
+        Assert.Equal(SkillScope.Hide, contest.Scope);
+        Assert.Equal(Effects.Number(R, next, E4, "passivePerception"), contest.Target);
+        Assert.Equal(contest.Success, HoldsHidden(again.State));
+        Assert.Equal(
+            new ItemChargeSpent(P1, JerkinId(next), ShadowedProperty), Assert.Single(again.Events.OfType<ItemChargeSpent>()));
+        Assert.Equal(0, Current(again.State));
     }
 
     [Fact]
@@ -175,6 +194,8 @@ public class ShadowedTests
     [Fact]
     public void Shadowed_works_untrained()
     {
+        // The control: trained, the jerkin's verb is on; untrained, it is off.
+        Assert.NotNull(Armour.VerbOf(R, Scene(), P1));
         var rules = R.WithArmourTraining([new UnitArmourTraining(P1, ArmourTraining.None, false)]);
         Assert.Null(Armour.VerbOf(rules, Scene(), P1));
 
