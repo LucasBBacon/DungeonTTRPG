@@ -71,6 +71,13 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// Interpose: the attack is Pry's, its role is not a reaction, and <see cref="Reactions.AllyCandidates"/> on the target
 /// against the user is non-empty on the paid state (policy-free: an Interposer on <c>never</c> still stands against it).
 /// Pry never spends an Interposer, so a Replan reproduces it.</item>
+/// <item><see cref="Gear"/> (M1-17f-2; AR 8.1 rule 6, the roll-mode cap): the one gear effect that changed the mode
+/// (<see cref="Armour.GearRollMode"/>; <see cref="GearMode.From"/> is the mode before it), folded into
+/// <see cref="Setup"/> as one more disadvantage, so Exploit and the ability choice read the post-gear mode; null when no
+/// gear applied. Derived on the paid state, so a Replan reproduces it.</item>
+/// <item><see cref="WindowShut"/> (M1-17f-2; owner answer OQ2 (b)): a gear effect applied and the final mode is
+/// Disadvantage, so the reaction window offers nothing. Computed from <see cref="Gear"/> and <see cref="Setup"/>, never
+/// stored.</item>
 /// </list>
 /// </summary>
 internal sealed record AttackPlan(
@@ -88,7 +95,12 @@ internal sealed record AttackPlan(
     bool Forestroke = false,
     AcAttack Ac = default,
     int Pried = 0,
-    bool PriedInterpose = false);
+    bool PriedInterpose = false,
+    GearMode? Gear = null)
+{
+    /// <summary>Whether a gear effect applied and left the roll at Disadvantage (owner answer OQ2 (b)).</summary>
+    internal bool WindowShut => Gear is not null && Setup.Mode == RollMode.Disadvantage;
+}
 
 /// <summary>
 /// A part 0 die a weapon attack can build (M1-16b-2 final review RC-1; <see cref="WeaponAttack.DerivedBoundProblem"/>):
@@ -1064,6 +1076,9 @@ internal static class WeaponAttack
     /// <item>Aim and Lunge (M1-16c-2 Task 9; W 7.1, W 7.6 :983-992; <see cref="AimOf"/>, <see cref="LungeOf"/>): Lunge is
     /// one more advantage source in each candidate's setup, folded once with the rest (W 7.5 step 2); Aim changes no
     /// roll mode. Forestroke (M1-16e-3 lead's call 21; <see cref="ForestrokeOf"/>) joins Lunge as that one source.</item>
+    /// <item>The roll-mode cap (M1-17f-2; AR 8.1 rule 6; lead's calls 3 and 4): <see cref="GearOf"/>, read once after the
+    /// AC input and shared with <see cref="ChoiceValue"/>, gives at most one gear effect, only when one more disadvantage
+    /// changes the fold; it joins each candidate's setup as that one disadvantage (<see cref="AttackPlan.Gear"/>).</item>
     /// <item>Exploit (W 6.3, W 20.3): a melee, reach, throw or launcher attack, not <c>natural.*</c>, rolled with
     /// Dexterity at advantage or aimed, with Exploit not yet used this turn (<see cref="TurnKeys.Exploit"/> at
     /// <see cref="GameState.TurnId"/>), takes <see cref="WeaponsTuning.ExploitDiceAt"/> dice of part 0's type and sides.</item>
@@ -1108,13 +1123,15 @@ internal static class WeaponAttack
 
         // M1-17b lead's call 11: the one Pry source, read after the Cleave null and before any option.
         var ac = AcAttack.Of(frame.Verb);
-        var best = OptionOf(rules, paid, user, ability, target, frame, candidates[0], r, ac);
+        // M1-17f-2 lead's call 4: the roll-mode cap, decided once per plan, before any option.
+        var gear = GearOf(rules, paid, user, target, frame, r, ac);
+        var best = OptionOf(rules, paid, user, ability, target, frame, candidates[0], r, ac, gear is not null);
         if (candidates.Length > 1)
         {
             long bestValue = Value(best, source.Die);
             for (int i = 1; i < candidates.Length; i++)
             {
-                var option = OptionOf(rules, paid, user, ability, target, frame, candidates[i], r, ac);
+                var option = OptionOf(rules, paid, user, ability, target, frame, candidates[i], r, ac, gear is not null);
                 long value = Value(option, source.Die);
                 if (value > bestValue || (value == bestValue && option.Ability == Ability.Dexterity))
                 {
@@ -1154,7 +1171,8 @@ internal static class WeaponAttack
             source, new AttackSpec(best.Ability, frame.Trained), frame.Strained, frame.RangedInMelee, best.Setup, built, best.ExploitDice,
             verb, Aim: frame.Aim, Lunge: frame.Lunge, Role: r, Forestroke: frame.Forestroke, Ac: ac,
             Pried: ac.Pry ? Armour.ShieldPart(rules, paid, target) : 0,
-            PriedInterpose: ac.Pry && !IsReaction(r) && !Reactions.AllyCandidates(rules, paid, target, user).IsEmpty);
+            PriedInterpose: ac.Pry && !IsReaction(r) && !Reactions.AllyCandidates(rules, paid, target, user).IsEmpty,
+            Gear: gear);
     }
 
     /// <summary>
@@ -1334,7 +1352,22 @@ internal static class WeaponAttack
         var frame = FrameOf(rules, paid, user, ability, mode, target, role);
         // M1-17b lead's call 11: the same Pry source as Plan's, so the value Plan compares is the value reported here.
         var ac = AcAttack.Of(frame.Verb);
-        return Value(OptionOf(rules, paid, user, ability, target, frame, candidate, role, ac), frame.Source.Die);
+        // M1-17f-2 lead's call 4: Plan's gear, so the post-gear mode is the one valued.
+        var gear = GearOf(rules, paid, user, target, frame, role, ac);
+        return Value(OptionOf(rules, paid, user, ability, target, frame, candidate, role, ac, gear is not null), frame.Source.Die);
+    }
+
+    // M1-17f-2 (AR 8.1 rule 6; lead's calls 3 and 4): the roll-mode cap's one gear effect, shared by Plan and ChoiceValue.
+    // The fold is taken without and with one more disadvantage (Contests.AttackRollMode, the one owner of the fold pairs);
+    // only when they differ would gear change the mode, and Armour.GearRollMode picks the effect.
+    private static GearMode? GearOf(
+        RulesContext rules, GameState paid, UnitId user, UnitId target, Frame frame, AttackRole role, AcAttack ac)
+    {
+        bool dis = frame.Strained || frame.RangedInMelee || frame.Source.ShortGrip;
+        bool adv = frame.Lunge || frame.Forestroke;
+        var from = Contests.AttackRollMode(rules, paid, user, target, dis, adv);
+        return Contests.AttackRollMode(rules, paid, user, target, true, adv) == from ? null
+            : Armour.GearRollMode(rules, paid, user, target, frame.Source, role, ac, from);
     }
 
     /// <summary>
@@ -1463,19 +1496,20 @@ internal static class WeaponAttack
     private static AttackMode CandidateMode(AttackSource source) =>
         source.Kind == AttackKind.Improvised ? AttackMode.Improvised : source.Input;
 
-    // One candidate: its setup (Strained, ranged in melee or Short Grip's thrust as one extra disadvantage; M1-16e-2 lead's
-    // call 17), part 0's flat and Exploit dice.
+    // One candidate: its setup (Strained, ranged in melee, Short Grip's thrust or the plan's gear effect, `gear`, as one
+    // extra disadvantage; M1-16e-2 lead's call 17, M1-17f-2 lead's call 4), part 0's flat and Exploit dice, which read the
+    // post-gear mode.
     // A Cleave candidate (role Cleave) has the flat min(0, Strength) and no Exploit (M1-16c-2 Task 10). The off-hand flat
     // is keyed on role OffHand, not on the hand (M1-16d-1 lead's call 7). `ac` is the plan's one Pry source (M1-17b lead's
     // call 11): every caller passes AcAttack.Of(frame.Verb).
     private static Option OptionOf(
         RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, UnitId target, Frame frame, Ability candidate,
-        AttackRole role, AcAttack ac)
+        AttackRole role, AcAttack ac, bool gear)
     {
         var source = frame.Source;
         var setup = Contests.PrepareAttack(
             rules, paid, user, target, new AttackSpec(candidate, frame.Trained),
-            frame.Strained || frame.RangedInMelee || source.ShortGrip, frame.Lunge || frame.Forestroke, ac);
+            frame.Strained || frame.RangedInMelee || source.ShortGrip || gear, frame.Lunge || frame.Forestroke, ac);
         int level = paid.FindUnit(user)!.Stats.Level;
         int strength = checked((int)Effects.Effects.Number(rules, paid, user, StatIds.Number(Ability.Strength)));
         if (role == AttackRole.Cleave)

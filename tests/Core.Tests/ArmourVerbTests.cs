@@ -19,11 +19,13 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// <see cref="RulesContext.FindArmourVerb"/>. A worn armour's verb is off when there is none, its wave is later, the
 /// wearer is a minion, untrained in the armour's category or Strained by that item, in that order. Sure-Footed reads the
 /// gate from M1-17f-1 (SkillSetup's Shove disadvantage and ToppleSave's Prone-save advantage), and Low Stance reads it
-/// through Armour.SignatureOn. The Supple and Ringed pins hold until 17f-2 and 17g flip them.
+/// through Armour.SignatureOn. Supple is live from M1-17f-2 (an opportunity attack's disadvantage, inside the roll-mode
+/// cap: Supple_gives_an_opportunity_attack_disadvantage and Supple_rows); the Ringed pin holds until 17g flips it.
 /// <para>
 /// Fixtures: <see cref="Rules"/> is the repository content plus the fixture items, two Strength effect records (a
-/// condition +2 and a gear +1, as <see cref="ArmourStrainTests"/>) and <c>test.averb.dis</c> (a condition giving
-/// disadvantage on attacks against its holder: the channel Supple's <c>incomingDisadvantage</c> will feed).
+/// condition +2 and a gear +1, as <see cref="ArmourStrainTests"/>), <c>test.averb.dis</c> (a condition giving
+/// disadvantage on attacks against its holder) and the roll-mode cap's <see cref="RollModeCapTests.Adv"/> and
+/// <see cref="RollModeCapTests.Dis"/> (advantage and disadvantage on their holder's attack rolls; M1-17f-2).
 /// <see cref="LaterR"/> overlays <c>items/averbs.json</c> so Supple is an M2 verb (critic S3). H is a party unit and E an
 /// enemy; both get the given Strength and rank. Items are seeded through <see cref="ItemFixtures.Seed"/>.
 /// </para>
@@ -50,7 +52,9 @@ public class ArmourVerbTests
     private static readonly RulesContext Rules = ItemFixtures.Rules(
         Def(ConditionStrength, "condition", Add("strength", 2)),
         Def(GearStrength, "gear", Add("strength", 1)),
-        Def(AttacksAgainstDis, "condition", Roll("attacksAgainst", "disadvantage")));
+        Def(AttacksAgainstDis, "condition", Roll("attacksAgainst", "disadvantage")),
+        Def(RollModeCapTests.Adv, "condition", Roll("attackRoll", "advantage")),
+        Def(RollModeCapTests.Dis, "condition", Roll("attackRoll", "disadvantage")));
 
     private static readonly RulesContext LaterR = RulesContext.Create(
         ItemFixtures.RepositoryWith(("items/averbs.json", t => t
@@ -251,34 +255,79 @@ public class ArmourVerbTests
         Assert.Throws<ArgumentException>(() => Armour.VerbStatus(Rules, State(Rules, 0), new UnitId(99)));
     }
 
-    // --- The inertness pins (lead's call 13) ---
+    // --- Supple (M1-17f-2) ---
 
-    // pin: passes at HEAD behaviourally; positive controls: VerbOf is Supple and the attacksAgainst channel bites; 17f
-    // flips it into an outcome-change test.
-    [Fact]
-    public void Supple_is_inert_until_M1_17f()
+    // H as in PryTests: a party hero at Str 2 with a longsword (no threshold, so not Strained); F an enemy at (1,0) in
+    // leather, Standard and trained (or `rank`), in a fight with H first.
+    private static GameState SuppleScene(UnitRank rank = UnitRank.Standard)
     {
-        // H as in PryTests: a party hero at Str 2 with a longsword (no threshold, so not Strained); F an enemy at (1,0) in
-        // leather, Standard and trained.
         var f = new UnitId(2);
         var s = GameState.Create(
             GridMap.Parse("......", "......", "......"),
-            [WeaponFixtures.Hero(1, 0, 0, str: 2), WeaponFixtures.ToughFoe(2, 1, 0) with { Abilities = [WeaponFixtures.Attack] }],
+            [WeaponFixtures.Hero(1, 0, 0, str: 2), WeaponFixtures.ToughFoe(2, 1, 0) with { Abilities = [WeaponFixtures.Attack], Rank = rank }],
             7);
         s = WeaponFixtures.Arm(Rules, s, new UnitId(1), Longsword);
         s = ItemFixtures.Seed(Rules, s, (Leather, new ArmourSlot(f), 1)).State;
-        s = WeaponFixtures.InFight(s, new UnitId(1), f);
-
-        Assert.Same(Verb(Rules, Supple), Armour.VerbOf(Rules, s, f));
-        Assert.Equal(RollMode.Normal, Opportunity(s).Setup.Mode);
-
-        // The channel control: attacks against F with disadvantage do bite.
-        var marked = Effects.Apply(s, AttacksAgainstDis, f, new EffectSource(f));
-        Assert.Equal(RollMode.Disadvantage, Opportunity(marked).Setup.Mode);
-
-        AttackPlan Opportunity(GameState state) =>
-            WeaponAttack.Plan(Rules, state, new UnitId(1), Rules.Ability(WeaponFixtures.Attack), AttackMode.Melee, f, role: AttackRole.Opportunity);
+        return WeaponFixtures.InFight(s, new UnitId(1), f);
     }
+
+    private static AttackPlan SupplePlan(RulesContext rules, GameState s, AttackRole role) =>
+        WeaponAttack.Plan(rules, s, new UnitId(1), rules.Ability(WeaponFixtures.Attack), AttackMode.Melee, new UnitId(2), role: role);
+
+    // Flipped (M1-17f-2 Task 2; was Supple_is_inert_until_M1_17f): Supple is live inside the roll-mode cap (AR 8.1 rule
+    // 6), so an opportunity attack against the leather wearer has disadvantage and shuts the window (OQ2 (b)). The
+    // discriminating controls are Supple_rows.
+    [Fact]
+    public void Supple_gives_an_opportunity_attack_disadvantage()
+    {
+        var s = SuppleScene();
+        Assert.Same(Verb(Rules, Supple), Armour.VerbOf(Rules, s, new UnitId(2)));
+
+        var plan = SupplePlan(Rules, s, AttackRole.Opportunity);
+        Assert.Equal(RollMode.Disadvantage, plan.Setup.Mode);
+        Assert.Equal(new GearMode(ArmourVerbIds.Supple, null, RollMode.Normal), plan.Gear);
+        Assert.True(plan.WindowShut);
+    }
+
+    public static TheoryData<string, RollMode, bool> SuppleRows => new()
+    {
+        // Supple is OA-only; leather has no Forewarned.
+        { "primary", RollMode.Normal, true },
+        // Plain leather has no Ghost Step.
+        { "receive", RollMode.Normal, true },
+        { "untrained", RollMode.Normal, true },
+        { "minion", RollMode.Normal, true },
+        { "base disadvantage", RollMode.Disadvantage, true },
+        // M1-17f-2 lead's call 3: a cancelled Normal is not changed by one more disadvantage.
+        { "cancelling", RollMode.Normal, true },
+    };
+
+    // The discriminating controls of Supple_gives_an_opportunity_attack_disadvantage.
+    [Theory]
+    [MemberData(nameof(SuppleRows))]
+    public void Supple_rows(string row, RollMode mode, bool noGear)
+    {
+        var f = new UnitId(2);
+        var rules = row == "untrained" ? Rules.WithArmourTraining([new UnitArmourTraining(f, ArmourTraining.None, false)]) : Rules;
+        var s = SuppleScene(row == "minion" ? UnitRank.Minion : UnitRank.Standard);
+        s = row switch
+        {
+            "base disadvantage" => Effects.Apply(s, AttacksAgainstDis, f, new EffectSource(f)),
+            "cancelling" => WeaponFixtures.Give(WeaponFixtures.Give(s, new UnitId(1), RollModeCapTests.Adv), new UnitId(1), RollModeCapTests.Dis),
+            _ => s,
+        };
+        var role = row switch
+        {
+            "primary" => AttackRole.Primary,
+            "receive" => AttackRole.Receive,
+            _ => AttackRole.Opportunity,
+        };
+
+        var plan = SupplePlan(rules, s, role);
+        Assert.Equal((mode, noGear), (plan.Setup.Mode, plan.Gear is null));
+    }
+
+    // --- The inertness pin (lead's call 13) ---
 
     // pin: passes at HEAD behaviourally; positive controls: VerbOf is Ringed and the Gear step ran; 17g flips it.
     [Fact]

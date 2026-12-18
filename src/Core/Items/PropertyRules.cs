@@ -57,6 +57,18 @@ public static class PropertyRules
     public const string LowStanceId = "prop.low_stance";
 
     /// <summary>
+    /// Ghost Step (AR 14.4), read only through <c>Armour.GhostStepOn</c> and <c>Armour.SignatureOn</c> (M1-17f-2 lead's
+    /// call 6): Supple widened to Receive attacks.
+    /// </summary>
+    public const string GhostStepId = "prop.ghost_step";
+
+    /// <summary>
+    /// Forewarned (AR 14.2), read by id with its <c>fightStart</c> window (M1-17f-2): attack rolls against the wearer have
+    /// disadvantage until its first own turn, inside the roll-mode cap (<c>Armour.GearRollMode</c>).
+    /// </summary>
+    public const string ForewarnedId = "prop.forewarned";
+
+    /// <summary>
     /// The properties carried out of M1 (owner answer 18; lead's call 12), ordinal: the six Edge records, Parrying,
     /// Ricochet, Fan Throw, Lunge Guard, Deflect and Driving Graze (M2), and Reaping (M3). Each has a record; an M1 item
     /// holding one is refused. A code list, never a record field.

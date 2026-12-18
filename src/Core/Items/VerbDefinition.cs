@@ -160,7 +160,10 @@ public enum EffectKind
     /// <summary>Deals damage on a miss (Graze).</summary>
     MissDamage,
 
-    /// <summary>Gives an incoming roll disadvantage (Supple; Sure-Footed's Shove half). Read by id from M1-17f.</summary>
+    /// <summary>
+    /// Gives an incoming roll disadvantage (Supple; Sure-Footed's Shove half). Read by id (Supple since M1-17f-2,
+    /// Sure-Footed's Shove half since M1-17f-1).
+    /// </summary>
     IncomingDisadvantage,
 
     /// <summary>Gives the wearer advantage on a save (Sure-Footed's Prone half). Read by id from M1-17f.</summary>

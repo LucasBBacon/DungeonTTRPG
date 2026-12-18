@@ -16,8 +16,9 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// <summary>
 /// The inertness pins (M1-17d-1 Task 8; lead's calls 10, 14 and 15; critic B3 and live-props F3): every armour and shield
 /// property record 17d-1 ships that is not live yet holds no outcome until its live PR, and each pin names that PR and a
-/// positive control showing the channel it will feed does bite. Forewarned, Ghost Step and Hailguard go live with
-/// M1-17f-2; Unbowed, Adamant and Double Ring with M1-17g. Raise and Shadowed went live in M1-17f-1 (RaiseTests,
+/// positive control showing the channel it will feed does bite. Forewarned and Ghost Step went live in M1-17f-2 Task 2,
+/// inside the roll-mode cap (Forewarned_gives_disadvantage_until_the_first_turn; ForewarnedTests, RollModeCapTests);
+/// Hailguard goes live in Task 4 of M1-17f-2; Unbowed, Adamant and Double Ring with M1-17g. Raise and Shadowed went live in M1-17f-1 (RaiseTests,
 /// ShadowedTests); their grants are read through their records (The_gear_grants_are_read_through_their_records). Low
 /// Stance went live in M1-17f-1 too, read through <c>Armour.SignatureOn</c> (Low_Stance_stops_the_Shove_push). Where no M1 path reaches a record cheaply, a
 /// source scan stands in for the outcome pin. The live ones (Fitted, Muffled, element-proof, Quickdraw on a shield; Spiked
@@ -59,27 +60,34 @@ public class ArmourPropertyInertTests
 
     // --- Outcome pins (M1-17f) ---
 
-    // pin: passes at HEAD behaviourally; positive control named (the attacksAgainst channel bites); M1-17f flips it into
-    // an outcome-change test.
+    // Flipped (M1-17f-2 Task 2; was Forewarned_is_inert_until_M1_17f): Forewarned is live inside the roll-mode cap, so a
+    // primary attack on F before its first turn has disadvantage. The discriminating controls are in the same fact: F
+    // holding the turn (its window closed), and plain hide (no Forewarned) in the same slot.
     [Fact]
-    public void Forewarned_is_inert_until_M1_17f()
+    public void Forewarned_gives_disadvantage_until_the_first_turn()
     {
-        // As ArmourVerbTests' Supple pin: H a party hero at Str 2 with a longsword (not Strained); F an enemy at (1,0) in
-        // the Ironwood Vest (Adamant, Forewarned), in a fight before F's first turn (H holds the turn): Forewarned's window.
-        var s = GameState.Create(
-            GridMap.Parse("......", "......", "......"),
-            [WeaponFixtures.Hero(1, 0, 0, str: 2), WeaponFixtures.ToughFoe(2, 1, 0) with { Abilities = [WeaponFixtures.Attack] }],
-            7);
-        s = WeaponFixtures.Arm(Rules, s, H, Longsword);
-        s = ItemFixtures.Seed(Rules, s, (IronwoodVest, new ArmourSlot(F), 1)).State;
-        s = WeaponFixtures.InFight(s, H, F);
+        // As ArmourVerbTests' Supple scene: H a party hero at Str 2 with a longsword (not Strained); F an enemy at (1,0) in
+        // the Ironwood Vest (Adamant, Forewarned), in slot 1 (H holds the turn): Forewarned's window is open.
+        GameState Scene(string armour, params UnitId[] order)
+        {
+            var s = GameState.Create(
+                GridMap.Parse("......", "......", "......"),
+                [WeaponFixtures.Hero(1, 0, 0, str: 2), WeaponFixtures.ToughFoe(2, 1, 0) with { Abilities = [WeaponFixtures.Attack] }],
+                7);
+            s = WeaponFixtures.Arm(Rules, s, H, Longsword);
+            s = ItemFixtures.Seed(Rules, s, (armour, new ArmourSlot(F), 1)).State;
+            return WeaponFixtures.InFight(s, order);
+        }
+
         Assert.Contains(Record(IronwoodVest).Properties, p => p == "prop.forewarned");
 
-        Assert.Equal(RollMode.Normal, Plan(s, AttackRole.Opportunity).Setup.Mode);
+        var plan = Plan(Scene(IronwoodVest, H, F), AttackRole.Primary);
+        Assert.Equal(RollMode.Disadvantage, plan.Setup.Mode);
+        Assert.Equal(PropertyRules.ForewarnedId, plan.Gear?.Id);
 
-        // The control: attacks against F with disadvantage do bite.
-        var marked = Effects.Apply(s, AttacksAgainstDis, F, new EffectSource(F));
-        Assert.Equal(RollMode.Disadvantage, Plan(marked, AttackRole.Opportunity).Setup.Mode);
+        // The controls: F holds the turn (slot 0); plain hide in slot 1.
+        Assert.Equal(RollMode.Normal, Plan(Scene(IronwoodVest, F, H), AttackRole.Primary).Setup.Mode);
+        Assert.Equal(RollMode.Normal, Plan(Scene(Hide, H, F), AttackRole.Primary).Setup.Mode);
     }
 
     // pin: passes at HEAD behaviourally; positive control named (the attacksAgainst channel bites on the same shot);
@@ -207,8 +215,6 @@ public class ArmourPropertyInertTests
 
     public static TheoryData<string, string> Unread => new()
     {
-        { "prop.forewarned", "M1-17f-2" },
-        { "prop.ghost_step", "M1-17f-2" },
         { "prop.hailguard", "M1-17f-2" },
         { "prop.unbowed", "M1-17g" },
         { "prop.adamant", "M1-17g" },
@@ -217,10 +223,12 @@ public class ArmourPropertyInertTests
 
     // pin: passes at HEAD behaviourally; positive control named (The_source_scan_finds_the_live_readers); the named live
     // PR flips it into an outcome-change test. The scan stands in for an outcome pin where no M1 path reaches the record
-    // cheaply (Ghost Step, Adamant, Double Ring); for the others it backs the outcome pins above. Raise's and Shadowed's
+    // cheaply (Adamant, Double Ring); for the others it backs the outcome pins above. Raise's and Shadowed's
     // rows went in M1-17f-1: each grant is data, read through its record (The_gear_grants_are_read_through_their_records).
     // Low Stance's row went in M1-17f-1 too: it is read by id through Armour.SignatureOn (Low_Stance_stops_the_Shove_push).
-    // Forewarned, Ghost Step and Hailguard go live in M1-17f-2; Unbowed, Adamant and Double Ring in M1-17g.
+    // Forewarned's and Ghost Step's rows went in M1-17f-2 Task 2: each is read by id through PropertyRules
+    // (The_source_scan_finds_the_live_readers). Hailguard goes live in Task 4 of M1-17f-2; Unbowed, Adamant and Double
+    // Ring in M1-17g.
     // A text scan, as ArchitectureTests' armour-verb scan: a reader that builds the id from parts escapes it.
     [Theory]
     [MemberData(nameof(Unread))]
@@ -246,6 +254,11 @@ public class ArmourPropertyInertTests
         Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.fitted"));
         Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.muffled"));
         Assert.Contains("Core/Validation/Checks/AR171Checks.cs", SourcesNaming("prop.adamant"));
+
+        // M1-17f-2 Task 2: Forewarned and Ghost Step went live through PropertyRules' ids (Armour.GearRollMode and
+        // Armour.GhostStepOn).
+        Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.forewarned"));
+        Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.ghost_step"));
     }
 
     // M1-17f-1 Tasks 3 and 4: the positive control that replaces Raise's and Shadowed's Unread rows. Neither needs an id in
