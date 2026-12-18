@@ -113,6 +113,12 @@ public static class Armour
     public const int NaturalOffsetMax = 2;
 
     /// <summary>
+    /// Raise's AC bonus (AR 14.5; M1-17f-1 lead's call 10): added to the shield part while the holder's budget is
+    /// <see cref="Combat.TurnBudget.Raised"/> and the shield part is above 0, so Pry drops it with the part.
+    /// </summary>
+    public const int RaiseBonus = 2;
+
+    /// <summary>
     /// <paramref name="unit"/>'s armour training and shield training (AR 7.2): its <see cref="RulesContext.ArmourTrainings"/>
     /// entry, else <c>(Heavy, true)</c> for every unit, party or enemy, until M1-19 ("monsters are trained in their
     /// loadouts", settled). The weapon seam <see cref="RulesContext.UntrainedUnits"/> is not read. Throws
@@ -527,7 +533,10 @@ public static class Armour
         int held = ActiveShieldOf(rules, s, unit) is { } shield && (entry is not null || IsShieldTrained(rules, s, unit.Id))
             ? tuning.ShieldAc(shield.Shield!.Kind)
             : 0;
-        return new ArmourParts(value, dex, tuning.MediumDexCap, held);
+
+        // AR 6.1's "+ raise" (M1-17f-1 lead's call 10): part of the shield part, so only with an active trained shield.
+        // AR 6.1's max(Fortified, Raise) reduces to Raise: no M1 content defines Fortified (lead's call 11).
+        return new ArmourParts(value, dex, tuning.MediumDexCap, held + (unit.Budget.Raised && held > 0 ? RaiseBonus : 0));
     }
 
     /// <summary>

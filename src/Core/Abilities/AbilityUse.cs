@@ -521,6 +521,13 @@ public static partial class AbilityUse
             return CommandError.LungingTargetOnly;
         }
 
+        // M1-17f-1 lead's call 7: Raise needs a trained shield (AR 14.5), keyed on the hook. A shield in the spare set or
+        // none was refused UnknownAbility by Usable, since the grant is derived.
+        if (ability.Hook == ActionHook.Raise && !Armour.IsShieldTrained(rules, s, user))
+        {
+            return CommandError.Untrained;
+        }
+
         // M1-14a plan call 4: the action refusals, fight concepts all, so after NotInCombat. The size rule (AB 7.2) reads
         // each named unit; the trained-only gate (SM 7.2) the user's training in the contest's skill.
         if (ability.Resolve is SkillResolve skill)

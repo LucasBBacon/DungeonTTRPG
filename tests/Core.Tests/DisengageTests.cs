@@ -141,7 +141,8 @@ public class DisengageTests
         var problem = AbilityRules.Check(unknown, "$.abilities[0]");
         Assert.NotNull(problem);
         Assert.Equal("$.abilities[0].hook", problem.Value.Field);
-        Assert.Equal("unknown hook 99; the hooks are none, dash, rally and disengage.", problem.Value.Problem);
+        // Re-pinned in M1-17f-1 Task 3 (critic S1): the raise hook joins the list.
+        Assert.Equal("unknown hook 99; the hooks are none, dash, rally, disengage and raise.", problem.Value.Problem);
     }
 
     [Fact]

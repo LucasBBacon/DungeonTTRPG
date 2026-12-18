@@ -1940,6 +1940,7 @@ internal static class Resolution
         ActionHook.Dash => Dashed(rules, s, use.User),
         ActionHook.Rally => Rallied(rules, s, use.User, target, events),
         ActionHook.Disengage => Disengaged(s, use.User),
+        ActionHook.Raise => Raised(s, use.User),
         _ => throw new InvalidOperationException($"Ability \"{use.Ability.Id}\" has an unknown hook {use.Ability.Hook}."),
     };
 
@@ -1983,6 +1984,15 @@ internal static class Resolution
     {
         var unit = s.FindUnit(user)!;
         return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget with { Disengaged = true } }) };
+    }
+
+    // The Raise hook (AR 14.5, AR 16.3; M1-17f-1): sets the user's Raised bit, so its shield part is Armour.RaiseBonus more
+    // until the budget is next made fresh (its own turn start, fight start or end). Writes nothing else; the charge was
+    // spent with the cost.
+    private static GameState Raised(GameState s, UnitId user)
+    {
+        var unit = s.FindUnit(user)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget with { Raised = true } }) };
     }
 
     /// <summary>

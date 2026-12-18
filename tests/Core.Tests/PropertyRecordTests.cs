@@ -850,6 +850,28 @@ public class PropertyRecordTests
     public void A_gear_grant_naming_a_hook_ability_loads() =>
         Assert.Equal("act.dash", GearLoaded(GrantOf("act.dash")).Grants!.Ability);
 
+    // --- chargedAc (M1-17f-1 Task 3; lead's call 9): a shield charge, declared only on a shieldMinor record ---
+
+    [Theory]
+    [InlineData("armourMinor")]
+    [InlineData("weapon")]
+    public void ChargedAc_is_refused_off_a_shieldMinor_record(string row)
+    {
+        ContentLoadException ex;
+        if (row == "armourMinor")
+        {
+            GearRefused("\"effectKinds\": []", "\"effectKinds\": [\"chargedAc\"]", "effectKinds");
+            ex = GearThrows("\"effectKinds\": []", "\"effectKinds\": [\"chargedAc\"]");
+        }
+        else
+        {
+            Refused("prop.keep_back", "\"effectKinds\": [\"forcedMove\"]", "\"effectKinds\": [\"forcedMove\", \"chargedAc\"]", "effectKinds");
+            ex = Throws("prop.keep_back", "\"effectKinds\": [\"forcedMove\"]", "\"effectKinds\": [\"forcedMove\", \"chargedAc\"]");
+        }
+
+        Assert.Contains("only a shieldMinor record declares it", ex.Message, StringComparison.Ordinal);
+    }
+
     // --- The canonical bytes ---
 
     [Fact]

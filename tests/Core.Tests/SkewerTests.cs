@@ -833,6 +833,24 @@ public class SkewerTests
         Assert.Equal(visible, WeaponAttack.SecondAc(R, s, G, plan with { Ac = AcAttack.Plain }));
     }
 
+    // M1-17f-1 Task 3 (critic S9; lead's call 10): Raise is part of the shield part, so a raised second unit meets its +2
+    // on a plain attack and loses it with the shield part under Pry. G holds a trained shield in set A's off hand and has
+    // Raised set by hand after the fight helper (which writes fresh budgets).
+    [Fact]
+    public void SecondAc_gives_a_raised_second_unit_its_Raise()
+    {
+        var s = Scene(R, seed: 1);
+        s = ItemFixtures.Seed(R, s, [(ItemFixtures.Shield, new WeaponSetSlot(G, WeaponSetId.A, Hand.Off), 1)]).State;
+        long unraised = Armour.VisibleAC(R, s, G);
+        s = s with { Units = [.. s.Units.Select(u => u.Id == G ? u with { Budget = u.Budget with { Raised = true } } : u)] };
+        var visible = Armour.VisibleAC(R, s, G);
+        Assert.Equal(unraised + Armour.RaiseBonus, visible);
+        Assert.Equal(4, Armour.ShieldPart(R, s, G));
+        var plan = PlanOf(R, s);
+        Assert.Equal(visible, WeaponAttack.SecondAc(R, s, G, plan with { Ac = AcAttack.Plain }));
+        Assert.Equal(visible - 4, WeaponAttack.SecondAc(R, s, G, plan with { Ac = new AcAttack(true) }));
+    }
+
     // MonsterAttackTests' Describe, with VerbFired's targets written out.
     private static string Describe(GameEvent e) => e switch
     {

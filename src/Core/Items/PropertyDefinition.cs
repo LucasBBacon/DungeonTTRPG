@@ -626,6 +626,15 @@ public sealed class PropertiesKind : ContentKind
 
         var test = Tests(file, Member(at, "test"), p.Test);
         var effectKinds = EffectKinds(file, Member(at, "effectKinds"), p.EffectKinds);
+        if (effectKinds.Contains(EffectKind.ChargedAc) && table != PropertyTable.ShieldMinor)
+        {
+            // M1-17f-1 lead's call 9: Raise's kind, on a shield property only.
+            throw new ContentLoadException(
+                file.Name,
+                Member(at, "effectKinds"),
+                "chargedAc is a shield charge; only a shieldMinor record declares it (AR 17.1 rule 10).");
+        }
+
         var eligible = p.Eligible is null ? null : Eligibility(file, Member(at, "eligible"), p.Eligible, table);
 
         // Each descriptor goes exactly with its kind.
