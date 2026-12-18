@@ -37,7 +37,7 @@ public enum ArmourVerbPreviewHint
 }
 
 /// <summary>
-/// The closed table of armour-verb hook ids (M1-17a lead's call 12). No engine code binds them until M1-17g.
+/// The closed table of armour-verb hook ids (M1-17a lead's call 12). A hook id is a declared binding label; its binding is the by-id reader (M1-17g-1 lead's call 11; <c>GearHookBindingTests</c>).
 /// </summary>
 internal static class ArmourVerbHooks
 {
@@ -66,7 +66,7 @@ internal static class ArmourVerbHooks
 /// <c>&lt;id&gt;.name</c> and <c>&lt;id&gt;.text</c>, not record fields. <see cref="ConditionsUsed"/> is not resolved at
 /// load (AR 17.1 rule 2's check owns it). <see cref="Negates"/> holds distinct free tags whose spelling is provisional
 /// until M1-22. <see cref="Hook"/> is the armour-verb hook id, null for a verb of a later wave. Switched off by
-/// <see cref="Armour.VerbStatus"/> since M1-17c; no engine code binds a hook until M1-17g.
+/// <see cref="Armour.VerbStatus"/> since M1-17c; its hook is bound by its by-id reader (M1-17g-1).
 /// </summary>
 public sealed record ArmourVerbDefinition(
     string File,

@@ -281,7 +281,8 @@ public sealed record PropertyBands(PropertyBand B1, PropertyBand B2, PropertyBan
 
 /// <summary>
 /// The property hook ids (M1-17d-1 lead's call 2), as <see cref="ArmourVerbHooks"/>: a build-wave gear property names one
-/// of these, and its live PR binds it. The six element-proof records share <c>hook.prop.proof</c>, which reads
+/// of these, and its live PR binds it. A hook id is a declared binding label, bound by id or by descriptor (Adamant's binds in
+/// M1-17g-2; M1-17g-1 lead's call 11, <c>GearHookBindingTests</c>). The six element-proof records share <c>hook.prop.proof</c>, which reads
 /// <see cref="PropertyDefinition.Resist"/>.
 /// </summary>
 internal static class PropertyHooks
