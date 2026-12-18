@@ -850,6 +850,70 @@ public class PropertyRecordTests
     public void A_gear_grant_naming_a_hook_ability_loads() =>
         Assert.Equal("act.dash", GearLoaded(GrantOf("act.dash")).Grants!.Ability);
 
+    // --- Hailguard's automatic policy (M1-17f-2 Task 3; lead's call 14; owner answer OQ3) ---
+
+    private const string P = ", \"policy\": {\"kind\": \"always\", \"filter\": \"nonMinion\"}";
+    private const string Pool = ", \"pool\": {\"refill\": \"rest\", \"uses\": 1}";
+
+    [Theory]
+    [InlineData("both")]
+    [InlineData("weapon table")]
+    [InlineData("no pool")]
+    [InlineData("askMe")]
+    [InlineData("ifItChangesOutcome")]
+    [InlineData("no filter")]
+    [InlineData("unknown filter")]
+    public void A_gear_policy_is_refused(string row)
+    {
+        const string Kinds = "\"effectKinds\": []";
+        string pooled = Kinds + Pool + P;
+        var (to, field, fragment) = row switch
+        {
+            "both" => ("\"effectKinds\": [\"reaction\"]" + Pool + ", \"reaction\": {\"policy\": \"always\"}" + P, "policy", "never both"),
+            "weapon table" => ("", "policy", "a gear property's"),
+            "no pool" => (Kinds + P, "policy", "spends a charge"),
+            "askMe" => (pooled.Replace("always", "askMe", StringComparison.Ordinal), "policy.kind", "automatic"),
+            "ifItChangesOutcome" => (pooled.Replace("always", "ifItChangesOutcome", StringComparison.Ordinal), "policy.kind", "nothing to judge"),
+            "no filter" => (Kinds + Pool + ", \"policy\": {\"kind\": \"always\"}", "policy.filter", null),
+            "unknown filter" => (pooled.Replace("nonMinion", "everyone", StringComparison.Ordinal), "policy.filter", (string?)null),
+            _ => throw new ArgumentOutOfRangeException(nameof(row), row, null),
+        };
+
+        ContentLoadException ex;
+        if (row == "weapon table")
+        {
+            // prop.forestroke: a weapon record with a pool; P keeps its leading comma after the effectKinds value.
+            const string From = "\"effectKinds\": [\"advantage\"]";
+            Refused("prop.forestroke", From, From + P, field);
+            ex = Throws("prop.forestroke", From, From + P);
+        }
+        else
+        {
+            GearRefused(Kinds, to, field);
+            ex = GearThrows(Kinds, to);
+        }
+
+        if (fragment is not null)
+        {
+            Assert.Contains(fragment, ex.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void A_gear_policy_loads()
+    {
+        const string Kinds = "\"effectKinds\": []";
+        Assert.Equal(
+            new VerbPolicy(ReactionMode.Always, VerbTargetFilter.NonMinion),
+            GearLoaded((Kinds, Kinds + Pool + P)).Policy);
+
+        // Lead's call 14: whilePoolAtLeastHalf loads (on bands 1/1/2 it behaves as always).
+        Assert.Equal(
+            new VerbPolicy(ReactionMode.WhilePoolAtLeastHalf, VerbTargetFilter.NonMinion),
+            GearLoaded((Kinds, Kinds + Pool + P.Replace("always", "whilePoolAtLeastHalf", StringComparison.Ordinal))).Policy);
+        Assert.Null(GearLoaded().Policy);
+    }
+
     // --- chargedAc (M1-17f-1 Task 3; lead's call 9): a shield charge, declared only on a shieldMinor record ---
 
     [Theory]
@@ -923,6 +987,7 @@ public class PropertyRecordTests
             d with { Srd = true },
             d with { SrdSource = "SRD 5.2.1" },
             d with { Adapted = true },
+            d with { Policy = new VerbPolicy(ReactionMode.Always, VerbTargetFilter.NonMinion) },
         ];
 
         byte[] bytes = CanonicalWriter.Serialize(d);

@@ -238,7 +238,9 @@ internal static class Resolution
         // never suspends (ReactionAttack false). M1-17e lead's call 18 (critic S5; Review Focus 2): on a decline, a weapon
         // attack is planned again before the window (against the primary; Replan plans a Cleave against the frame's
         // second target), so the resumed window reads its Pry and skips tier 2 as the first walk did; a non-weapon frame
-        // has no AC input. The take branch does not replan before the take.
+        // has no AC input. The take branch does not replan before the take. M1-17f-2 lead's call 13: the resumed window
+        // carries the replanned WindowShut; a gear-shut window never asks, so a suspended frame's replan always gives
+        // false here (an Advantage -> Normal gear plan keeps its window open, OQ2 (b)), and nothing throws on it.
         WindowFired fired;
         if (take)
         {
@@ -248,13 +250,14 @@ internal static class Resolution
         }
         else
         {
-            var ac = ability.WeaponAttack
+            AttackPlan? replanned = ability.WeaponAttack
                 ? Replan(
                     rules, s, use, frame.Locked[frame.Index], frame,
-                    frame.Secondary is not null ? AttackRole.Cleave : DeclaredRole(use), frame.Setup).Ac
-                : default;
+                    frame.Secondary is not null ? AttackRole.Cleave : DeclaredRole(use), frame.Setup)
+                : null;
             (fired, var ask, var next, var after) = Reactions.Window(
-                rules, s, reactor, frame.Window!.Value, setup, frame.Roll, new WindowAttack(frame.User, false, false, ac),
+                rules, s, reactor, frame.Window!.Value, setup, frame.Roll,
+                new WindowAttack(frame.User, false, false, replanned?.Ac ?? default, replanned?.WindowShut ?? false),
                 frame.Candidate);
             if (ask is not null)
             {
@@ -734,10 +737,11 @@ internal static class Resolution
         (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
 
         // M1-16d-1 Task 10 (owner answer 11; lead's call 16): the target's Parry-only window, decided automatically, so
-        // it never asks (Window's ask needs !reactionAttack) and nothing suspends.
+        // it never asks (Window's ask needs !reactionAttack) and nothing suspends. M1-17f-2 (OQ2 (b)): a plan whose gear
+        // leaves the roll at Disadvantage (Supple on an OA, Ghost Step on a Receive) shuts even Parry (WindowShut).
         var (fired, _, setup, after) = Reactions.Window(
             rules, s, mover, ReactionTrigger.AttackRoll, plan.Setup, roll,
-            new WindowAttack(reactor, WeaponAttack.IsMeleeRoll(plan.Source), true, plan.Ac));
+            new WindowAttack(reactor, WeaponAttack.IsMeleeRoll(plan.Source), true, plan.Ac, plan.WindowShut));
         if (fired is { Id: { } id, By: { } by })
         {
             events.Add(new ReactionTaken(by, id));
@@ -1096,7 +1100,8 @@ internal static class Resolution
 
         // The attack-roll window (plan call 11): the window's tiers, judged on the roll already drawn. The own-save
         // window opens only against a user of another faction (plan call 10: a hostile ability). A skill contest is
-        // neither an attack roll nor a save, so it opens none (M1-14a plan call 3).
+        // neither an attack roll nor a save, so it opens none (M1-14a plan call 3). M1-17f-2 lead's call 12: the roll-mode
+        // cap covers weapon attacks only, so a non-weapon attack's window is never gear-shut (GearShut false; M2-05).
         ReactionTrigger? window = ability.Resolve switch
         {
             AttackResolve => ReactionTrigger.AttackRoll,
@@ -1144,10 +1149,10 @@ internal static class Resolution
         (roll, s) = CombatDraw.D20(s, plan.Setup.Mode);
 
         // M1-16d-1 Task 8 (lead's calls 12 and 13) and M1-17e Task 1: the window's tiers, the target's Parry walked first
-        // when the roll is a close one.
+        // when the roll is a close one. M1-17f-2 (OQ2 (b)): the plan's WindowShut shuts every tier.
         var (fired, ask, setup, after) = Reactions.Window(
             rules, s, target, ReactionTrigger.AttackRoll, plan.Setup, roll,
-            new WindowAttack(use.User, WeaponAttack.IsMeleeRoll(plan.Source), false, plan.Ac));
+            new WindowAttack(use.User, WeaponAttack.IsMeleeRoll(plan.Source), false, plan.Ac, plan.WindowShut));
         if (ask is not null)
         {
             var frame = new AbilityFrame(
@@ -1217,7 +1222,10 @@ internal static class Resolution
     // is the Cleave's plan against the frame's second target instead of `target`, its ability chosen again (a Cleave is
     // never pinned), and the same checks hold. M1-17f-1 lead's call 15: Raise cannot change during a suspension (every
     // command but the answer is refused `DecisionPending`), so the guard never trips on it in M1. M2's early Raise ends
-    // (Disarm, Staggered) and Fortified would trip it by design.
+    // (Disarm, Staggered) and Fortified would trip it by design. M1-17f-2: a gear effect is decided again on `s`, so a
+    // gear input that changed (Raise, the first turn) trips the mode check ("rolled ... at"). Its blind spot is a plan of
+    // the same mode with a different gear (say Supple swapped for Forewarned): Replan cannot see it without a frame
+    // field (a save change), and it is unreachable in M1, every gear input being frozen while a decision is pending.
     private static AttackPlan Replan(
         RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, AttackRole role,
         ContestSetup? recorded)
@@ -1487,6 +1495,11 @@ internal static class Resolution
     // reaction spend too, a plan with Forestroke spends the source item's Forestroke pool (ItemChargeSpent, added to
     // `events`). It runs after the last Replan, so a resumed attack is planned on the unspent pool and keeps its mode;
     // the Cleave plan never has it.
+    // M1-17f-2 lead's call 16 (AR 14.5): straight after Forestroke's block, so also before the turn guard (the opener and
+    // every reaction spend too), a plan whose gear is Hailguard (AttackPlan.Gear, its Instance the target's shield) spends
+    // one charge of that shield's Hailguard pool, on a hit or a miss (ItemChargeSpent, after Forestroke's). The plan only
+    // reads the pool; the spend is here, after the last Replan, so a resumed attack keeps its mode. HailguardOf refuses a
+    // Cleave second, and a Skewer second unit has no plan of its own, so neither spends.
     // M1-16e-4 lead's call 21 (owner answer 22): after the turn guard, the holder's Lunging grant ends
     // (CombatState.Lunging becomes null), whatever the attack's target or weapon; a skill contest never reaches here. No
     // step can happen while an attack's frame is pending, and a Cleave second finds the grant already gone.
@@ -1506,6 +1519,20 @@ internal static class Resolution
             ItemChargeSpent spent;
             (s, spent) = ItemPools.Spend(s, use.User, instance, PropertyRules.ForestrokeId);
             events.Add(spent);
+        }
+
+        if (plan.Gear is { Instance: { } shield } g && string.Equals(g.Id, PropertyRules.HailguardId, StringComparison.Ordinal))
+        {
+            if (Inventory.Find(s, shield) is not { } item
+                || ItemPools.CheckSpend(rules, s, item, PropertyRules.HailguardId) != CommandError.None)
+            {
+                throw new InvalidOperationException(
+                    $"The Hailguard of unit {target.Value} cannot spend item [{shield}]'s Hailguard pool.");
+            }
+
+            ItemChargeSpent guarded;
+            (s, guarded) = ItemPools.Spend(s, target, shield, PropertyRules.HailguardId);
+            events.Add(guarded);
         }
 
         if (s.Combat is not { } c || !c.HoldsTurn(use.User))
@@ -1657,10 +1684,13 @@ internal static class Resolution
 
         // U's Parry is walked first (M1-16d-1 Task 8; lead's call 12), the Cleave roll a close one when its source is. A
         // Cleave that follows a reaction attack opens the Parry-only window, decided automatically (Task 10; owner answer
-        // 11; lead's calls 16 and 17; AB 7.3): no ability ward is walked, so it never asks and never suspends.
+        // 11; lead's calls 16 and 17; AB 7.3): no ability ward is walked, so it never asks and never suspends. M1-17f-2
+        // (OQ2 (b)): the Cleave plan's own WindowShut (Forewarned on U) shuts U's window.
         var (fired, ask, setup, after) = Reactions.Window(
             rules, s, second, ReactionTrigger.AttackRoll, cleave.Setup, roll,
-            new WindowAttack(user, WeaponAttack.IsMeleeRoll(cleave.Source), WeaponAttack.IsReaction(DeclaredRole(use)), cleave.Ac));
+            new WindowAttack(
+                user, WeaponAttack.IsMeleeRoll(cleave.Source), WeaponAttack.IsReaction(DeclaredRole(use)), cleave.Ac,
+                cleave.WindowShut));
         if (ask is not null)
         {
             // M1-16c-2 Task 11 (W 7.6 :969-972): an "ask me" window suspends the Cleave. The frame stays on the primary's

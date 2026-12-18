@@ -16,8 +16,10 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// <summary>
 /// The inertness pins (M1-17d-1 Task 8; lead's calls 10, 14 and 15; critic B3 and live-props F3): every armour and shield
 /// property record 17d-1 ships that is not live yet holds no outcome until its live PR, and each pin names that PR and a
-/// positive control showing the channel it will feed does bite. Forewarned, Ghost Step and Hailguard go live with
-/// M1-17f-2; Unbowed, Adamant and Double Ring with M1-17g. Raise and Shadowed went live in M1-17f-1 (RaiseTests,
+/// positive control showing the channel it will feed does bite. Forewarned and Ghost Step went live in M1-17f-2 Task 2,
+/// inside the roll-mode cap (Forewarned_gives_disadvantage_until_the_first_turn; ForewarnedTests, RollModeCapTests);
+/// Hailguard went live in M1-17f-2 Task 4, in the cap's charges tier (Hailguard_gives_a_ranged_shot_disadvantage;
+/// HailguardTests). Every M1-17f record is live; the three left, Unbowed, Adamant and Double Ring, are M1-17g's. Raise and Shadowed went live in M1-17f-1 (RaiseTests,
 /// ShadowedTests); their grants are read through their records (The_gear_grants_are_read_through_their_records). Low
 /// Stance went live in M1-17f-1 too, read through <c>Armour.SignatureOn</c> (Low_Stance_stops_the_Shove_push). Where no M1 path reaches a record cheaply, a
 /// source scan stands in for the outcome pin. The live ones (Fitted, Muffled, element-proof, Quickdraw on a shield; Spiked
@@ -59,53 +61,94 @@ public class ArmourPropertyInertTests
 
     // --- Outcome pins (M1-17f) ---
 
-    // pin: passes at HEAD behaviourally; positive control named (the attacksAgainst channel bites); M1-17f flips it into
-    // an outcome-change test.
+    // Flipped (M1-17f-2 Task 2; was Forewarned_is_inert_until_M1_17f): Forewarned is live inside the roll-mode cap, so a
+    // primary attack on F before its first turn has disadvantage. The discriminating controls are in the same fact: F
+    // holding the turn (its window closed), and plain hide (no Forewarned) in the same slot.
     [Fact]
-    public void Forewarned_is_inert_until_M1_17f()
+    public void Forewarned_gives_disadvantage_until_the_first_turn()
     {
-        // As ArmourVerbTests' Supple pin: H a party hero at Str 2 with a longsword (not Strained); F an enemy at (1,0) in
-        // the Ironwood Vest (Adamant, Forewarned), in a fight before F's first turn (H holds the turn): Forewarned's window.
-        var s = GameState.Create(
-            GridMap.Parse("......", "......", "......"),
-            [WeaponFixtures.Hero(1, 0, 0, str: 2), WeaponFixtures.ToughFoe(2, 1, 0) with { Abilities = [WeaponFixtures.Attack] }],
-            7);
-        s = WeaponFixtures.Arm(Rules, s, H, Longsword);
-        s = ItemFixtures.Seed(Rules, s, (IronwoodVest, new ArmourSlot(F), 1)).State;
-        s = WeaponFixtures.InFight(s, H, F);
+        // As ArmourVerbTests' Supple scene: H a party hero at Str 2 with a longsword (not Strained); F an enemy at (1,0) in
+        // the Ironwood Vest (Adamant, Forewarned), in slot 1 (H holds the turn): Forewarned's window is open.
+        GameState Scene(string armour, params UnitId[] order)
+        {
+            var s = GameState.Create(
+                GridMap.Parse("......", "......", "......"),
+                [WeaponFixtures.Hero(1, 0, 0, str: 2), WeaponFixtures.ToughFoe(2, 1, 0) with { Abilities = [WeaponFixtures.Attack] }],
+                7);
+            s = WeaponFixtures.Arm(Rules, s, H, Longsword);
+            s = ItemFixtures.Seed(Rules, s, (armour, new ArmourSlot(F), 1)).State;
+            return WeaponFixtures.InFight(s, order);
+        }
+
         Assert.Contains(Record(IronwoodVest).Properties, p => p == "prop.forewarned");
 
-        Assert.Equal(RollMode.Normal, Plan(s, AttackRole.Opportunity).Setup.Mode);
+        var plan = Plan(Scene(IronwoodVest, H, F), AttackRole.Primary);
+        Assert.Equal(RollMode.Disadvantage, plan.Setup.Mode);
+        Assert.Equal(PropertyRules.ForewarnedId, plan.Gear?.Id);
 
-        // The control: attacks against F with disadvantage do bite.
-        var marked = Effects.Apply(s, AttacksAgainstDis, F, new EffectSource(F));
-        Assert.Equal(RollMode.Disadvantage, Plan(marked, AttackRole.Opportunity).Setup.Mode);
+        // The controls: F holds the turn (slot 0); plain hide in slot 1.
+        Assert.Equal(RollMode.Normal, Plan(Scene(IronwoodVest, F, H), AttackRole.Primary).Setup.Mode);
+        Assert.Equal(RollMode.Normal, Plan(Scene(Hide, H, F), AttackRole.Primary).Setup.Mode);
     }
 
-    // pin: passes at HEAD behaviourally; positive control named (the attacksAgainst channel bites on the same shot);
-    // M1-17f flips it into an outcome-change test.
+    // Flipped (M1-17f-2 Task 4; was Hailguard_is_inert_until_M1_17f): Hailguard is live inside the roll-mode cap's charges
+    // tier, so a ranged shot by a non-minion at F has disadvantage and spends one shield charge on resolution. The
+    // discriminating controls are in the same fact: a minion archer (the nonMinion filter), and a base already at
+    // Disadvantage (lead's call 3: Hailguard changes nothing, so it is not spent).
     [Fact]
-    public void Hailguard_is_inert_until_M1_17f()
+    public void Hailguard_gives_a_ranged_shot_disadvantage()
     {
         // As AimTests' scene: H a party hero at Dex 3 with a longbow at (0,1); F an enemy three squares away at (3,1),
-        // holding Hailstruck Shield (Hailguard, Spiked Boss) in set A's off hand and nothing in the main hand.
-        var s = GameState.Create(
-            GridMap.Parse("..........", "..........", ".........."),
-            [WeaponFixtures.Hero(1, 0, 1, dex: 3), WeaponFixtures.ToughFoe(2, 3, 1)],
-            7);
-        s = WeaponFixtures.Arm(Rules, s, H, Longbow);
-        s = WeaponFixtures.Arm(Rules, s, F, null, HailstruckShield);
-        s = WeaponFixtures.InFight(s, H, F);
+        // holding Hailstruck Shield (Hailguard, Spiked Boss) in set A's off hand and nothing in the main hand; F in slot 1,
+        // wearing nothing (no Forewarned).
+        GameState Scene(Func<Unit, Unit>? h = null)
+        {
+            var hero = WeaponFixtures.Hero(1, 0, 1, dex: 3);
+            var s = GameState.Create(
+                GridMap.Parse("..........", "..........", ".........."),
+                [h is null ? hero : h(hero), WeaponFixtures.ToughFoe(2, 3, 1)],
+                7);
+            s = WeaponFixtures.Arm(Rules, s, H, Longbow);
+            s = WeaponFixtures.Arm(Rules, s, F, null, HailstruckShield);
+            return WeaponFixtures.InFight(s, H, F);
+        }
+
+        static int? Pool(GameState s) =>
+            ItemPools.Current(Rules, s, s.Items.Single(i => i.Record == HailstruckShield), PropertyRules.HailguardId);
+
+        StepResult Shoot(GameState s)
+        {
+            var r = Engine.Apply(s, WeaponFixtures.Command(H, F), Rules);
+            Assert.True(r.Ok, r.Error.ToString());
+            return r;
+        }
+
+        var s = Scene();
         var shield = s.Items.Single(i => i.Record == HailstruckShield);
         Assert.Equal(new WeaponSetSlot(F, WeaponSetId.A, Hand.Off), shield.Location);
-        Assert.Equal(1, ItemPools.Current(Rules, s, shield, "prop.hailguard"));
+        Assert.Equal(1, Pool(s));
 
-        Assert.Equal(RollMode.Normal, Plan(s).Setup.Mode);
-        Assert.Equal(1, ItemPools.Current(Rules, s, s.Items.Single(i => i.Record == HailstruckShield), "prop.hailguard"));
+        var plan = Plan(s);
+        Assert.Equal(RollMode.Disadvantage, plan.Setup.Mode);
+        Assert.Equal(new GearMode(PropertyRules.HailguardId, shield.Id, RollMode.Normal), plan.Gear);
+        Assert.Equal(1, Pool(s));
 
-        // The control: attacks against F with disadvantage do bite on the same longbow shot.
+        var r = Shoot(s);
+        Assert.Equal([new ItemChargeSpent(F, shield.Id, PropertyRules.HailguardId)], r.Events.OfType<ItemChargeSpent>().ToArray());
+        Assert.Equal(0, Pool(r.State));
+
+        // The controls: a minion archer (filtered), and a base already at Disadvantage (not spent).
+        var minion = Shoot(Scene(u => u with { Rank = UnitRank.Minion }));
+        Assert.Equal(RollMode.Normal, minion.Events.OfType<AttackDeclared>().Single().RollMode);
+        Assert.Equal(1, Pool(minion.State));
+
         var marked = Effects.Apply(s, AttacksAgainstDis, F, new EffectSource(F));
-        Assert.Equal(RollMode.Disadvantage, Plan(marked).Setup.Mode);
+        var markedPlan = Plan(marked);
+        Assert.Equal(RollMode.Disadvantage, markedPlan.Setup.Mode);
+        Assert.Null(markedPlan.Gear);
+        var markedShot = Shoot(marked);
+        Assert.Empty(markedShot.Events.OfType<ItemChargeSpent>());
+        Assert.Equal(1, Pool(markedShot.State));
     }
 
     // Flipped (M1-17f-1 Task 7; was Low_Stance_is_inert_until_M1_17f): Low Stance is live, so a Shove that beats the coat
@@ -207,9 +250,6 @@ public class ArmourPropertyInertTests
 
     public static TheoryData<string, string> Unread => new()
     {
-        { "prop.forewarned", "M1-17f-2" },
-        { "prop.ghost_step", "M1-17f-2" },
-        { "prop.hailguard", "M1-17f-2" },
         { "prop.unbowed", "M1-17g" },
         { "prop.adamant", "M1-17g" },
         { "prop.double_ring", "M1-17g" },
@@ -217,10 +257,13 @@ public class ArmourPropertyInertTests
 
     // pin: passes at HEAD behaviourally; positive control named (The_source_scan_finds_the_live_readers); the named live
     // PR flips it into an outcome-change test. The scan stands in for an outcome pin where no M1 path reaches the record
-    // cheaply (Ghost Step, Adamant, Double Ring); for the others it backs the outcome pins above. Raise's and Shadowed's
+    // cheaply (Adamant, Double Ring); for the others it backs the outcome pins above. Raise's and Shadowed's
     // rows went in M1-17f-1: each grant is data, read through its record (The_gear_grants_are_read_through_their_records).
     // Low Stance's row went in M1-17f-1 too: it is read by id through Armour.SignatureOn (Low_Stance_stops_the_Shove_push).
-    // Forewarned, Ghost Step and Hailguard go live in M1-17f-2; Unbowed, Adamant and Double Ring in M1-17g.
+    // Forewarned's and Ghost Step's rows went in M1-17f-2 Task 2: each is read by id through PropertyRules
+    // (The_source_scan_finds_the_live_readers). Hailguard's row went in M1-17f-2 Task 4: it is read by id through
+    // PropertyRules (Armour.HailguardOf). Every M1-17f row is gone; the three left (Unbowed, Adamant and Double Ring) are
+    // M1-17g's.
     // A text scan, as ArchitectureTests' armour-verb scan: a reader that builds the id from parts escapes it.
     [Theory]
     [MemberData(nameof(Unread))]
@@ -246,6 +289,15 @@ public class ArmourPropertyInertTests
         Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.fitted"));
         Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.muffled"));
         Assert.Contains("Core/Validation/Checks/AR171Checks.cs", SourcesNaming("prop.adamant"));
+
+        // M1-17f-2 Task 2: Forewarned and Ghost Step went live through PropertyRules' ids (Armour.GearRollMode and
+        // Armour.GhostStepOn).
+        Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.forewarned"));
+        Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.ghost_step"));
+
+        // M1-17f-2 Task 4: Hailguard went live through PropertyRules' id (Armour.HailguardOf and the spend in
+        // Resolution.RecordAttackFacts).
+        Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.hailguard"));
     }
 
     // M1-17f-1 Tasks 3 and 4: the positive control that replaces Raise's and Shadowed's Unread rows. Neither needs an id in

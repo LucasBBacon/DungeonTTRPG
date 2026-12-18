@@ -876,9 +876,10 @@ order no verb, later wave, minion, untrained, Strained (the order affects
 display only). A minion turns off **every** armour verb, unlike a weapon
 verb, which only `Weapons.InertOnMinion` turns off. Untrained wearers keep
 Weighty, Stiff, Clatter and AC; only the verb is off. `Armour.VerbOn` is
-the contract every armour-verb and `props.averb.*` reader gates on. Nothing
-reads it yet: Supple and Sure-Footed go live in M1-17f and Ringed in
-M1-17g, and 17c pins them inert **(M1-17c lead's calls 7, 13 and 14)**.
+the contract every armour-verb and `props.averb.*` reader gates on. In 17c
+nothing read it: Sure-Footed went live in M1-17f-1, Supple in M1-17f-2, and
+Ringed is M1-17g's; 17c pinned them inert **(M1-17c lead's calls 7, 13
+and 14)**.
 
 **As built in M1-17d-1:**
 - **Rule 5, Forewarned's window,** is `window: "fightStart"` on the
@@ -898,9 +899,10 @@ M1-17g, and 17c pins them inert **(M1-17c lead's calls 7, 13 and 14)**.
   tags, provisional until M1-22): Low Stance declares `prone` and
   `shove`, Unbowed `prone`. The role-answer check is M1-22's (AR 17.1
   rule 5).
-- **Rules 6 and 7** (the roll-mode cap and the crit cap) are not built:
-  their first gear sources are Forewarned and Hailguard (M1-17f) and
-  Adamant (M1-17g).
+- **Rules 6 and 7** (the roll-mode cap and the crit cap) were not built
+  in 17d-1: their first gear sources are Forewarned and Hailguard
+  (M1-17f) and Adamant (M1-17g). Rule 6 is built in M1-17f-2 (below);
+  rule 7 is M1-17g's.
 
 **As built in M1-17f-1:** Sure-Footed is live and off the roll-mode cap
 (rule 6's off-cap half): it is read by id through `Armour.VerbOn`
@@ -910,6 +912,45 @@ Strained or a minion. Its Shove disadvantage joins Stiff in
 its Prone-save advantage is read at `WeaponAttack.ToppleSave` (13.1).
 Supple, Forewarned, Hailguard and the cap itself are M1-17f-2's
 **(M1-17f-1 lead's calls 18 and 20)**.
+
+**As built in M1-17f-2:** rule 6 is live, its M1 half (Supple, Ghost
+Step, Forewarned, Hailguard; Weave, Overlap and cover are M2):
+- **Gear reads target-side gear only.** Attacker penalties (Strained,
+  ranged in melee, Short Grip) and attacker advantages (Lunge,
+  Forestroke) stay ordinary fold sources. Forestroke is outside the cap
+  and the charged exclusion (owner answer Q4) **(M1-17f-2 lead's calls
+  1 and 2)**.
+- **A gear effect qualifies only when it changes the mode:** the fold
+  with one more disadvantage differs from the fold without it
+  (`Contests.AttackRollMode`), which is "no disadvantage source is
+  already in the fold" (D-15). So a roll already at disadvantage, or one
+  cancelled to normal, has no gear effect, and nothing is spent. This
+  reads 14.5's "whose net mode would not already be disadvantage" (14.5's
+  note) **(lead's call 3)**.
+- **Decided once per plan:** `WeaponAttack.GearOf` is shared by the plan
+  and the ability choice, and its disadvantage joins the fold that
+  Exploit reads, so a gear effect that cancels an advantage also cancels
+  its Exploit dice (unless aimed). The plan records it as
+  `AttackPlan.Gear` (`GearMode`: the source id, the shield instance for
+  Hailguard, the mode before gear) **(lead's call 4)**.
+- **Priority:** Supple, then Ghost Step, then Forewarned (all body
+  armour), then Hailguard (the shield's charges). Slot-order ties never
+  decide anything in M1, as each tier has one slot, and are deferred to
+  M2 with the trinkets. `gearRollModeEffectsPerAttack` stays unread: the
+  cap is fixed at one **(lead's call 5)**. Ghost Step is Supple widened
+  to Receive and is attributed `averb.supple` **(lead's call 6)**.
+- **The charged exclusion** reads the AC term the attack meets
+  (`Armour.ChargedBonus`), so under Pry, which drops Raise's +2, gear
+  applies. Fortified's term waits for the step that lands Fortified
+  **(lead's call 7)**. In M1 practice it suppresses only Supple and Ghost
+  Step: no legal play raises a unit before its first turn, so a
+  Forewarned target is never raised **(lead's call 18)**.
+- **Supple never applies to a Cleave second,** and a Skewer second unit
+  gets no gear (it shares the primary's roll). The cap covers weapon
+  attacks only; non-weapon attack rolls are M2-05's **(lead's call
+  12)**.
+- **The window skip** is 10.4's note. The preview names the gear effect
+  with a gear line; the "Parry not offered" text is M1-25's.
 
 ### 8.2 The roster
 
@@ -1201,10 +1242,24 @@ As enemies 17.1 defines it **(settled; party wording lead's call)**:
 - **Not built:** steps 0 and 0b, step 3b and allies' Guarding go to M2
   (M2-03; an `allyAttackRoll` record with a pool is refused at load,
   **lead's call 8**); the skip after a gear-sourced disadvantage goes to
-  M1-17f.
+  M1-17f (**built in M1-17f-2**, below).
 - **A non-weapon attack roll.** Tier 2 also answers a non-weapon
   ability's attack roll, but the non-weapon ability preview does not
   fold it (unreachable in M1; carried to M2-05) **(lead's call 3)**.
+
+**As built in M1-17f-2:** no reaction of any tier (the target's Parry,
+its wards, its allies' Interpose) is offered, prompted or spent when a
+gear effect applied and the final mode is disadvantage (owner answer
+OQ2 (b)). On advantage → normal, on a roll cancelled to normal and on a
+base disadvantage the window stays open. `AttackPlan.WindowShut` is
+computed from the plan, and `WindowAttack.GearShut` triggers one early
+return in `Reactions.Window` before Parry, only on an AC window, so an
+own save still walks its wards. The preview follows (`Preview.Fold`,
+`WeaponAttackPreview.GearShut`), and Pry's Interpose line stays
+policy-free. A suspended frame always resumes with the window open,
+because a shut window never asks; `Replan` cannot see a same-mode change
+of gear, which is unreachable in M1 since every gear input is frozen
+while a decision is pending **(M1-17f-2 lead's calls 11, 13 and 21)**.
 
 ### 10.5 Monster bash
 
@@ -1583,6 +1638,18 @@ or F2+ pike variant, never at room level 1 (cross-document comparison
 | Warding Lining | prevent (`fight` pool, minor) | any | At combat start, gain Warded (1 charge) | M2 |
 | Blued | prevent | metal | Pitted Armour cannot land on this armour | Later |
 
+**As built in M1-17f-2 (Forewarned):** Forewarned is live inside the
+roll-mode cap (8.1 rule 6), below Supple and Ghost Step. It applies while
+the worn record holds `prop.forewarned` with its `fightStart` window and
+the wearer's first turn is pending (`Turns.FirstTurnPending`, 16.3's
+`forewarnedOpen`, derived). With no fight it is pending, so an opener's
+preview and its resolution agree; a friendly-only attack outside combat
+opens no fight and also rolls with disadvantage. An opener is the
+striker's own turn (owner answer 2), so it ends the striker's own
+Forewarned, and a lost first turn ends it too. It is a property, so it
+works for an untrained, Strained or minion wearer **(M1-17f-2 lead's
+calls 8, 9 and 10)**.
+
 **As built in M1-17f-1 (Shadowed):** `prop.shadowed` grants
 `ability.item.shadowed`, a copy of `act.hide` at bonus-action cost, paid
 from the jerkin's `fight` pool, which refills only at a fight's start.
@@ -1632,6 +1699,14 @@ verb is on), pinned by
 `ArchitectureTests.Only_SignatureOn_reads_an_averb_signature`
 **(M1-17f-1 lead's calls 16 and 19)**.
 
+**As built in M1-17f-2 (Ghost Step):** Ghost Step is Supple widened to
+Receive attacks, inside the roll-mode cap (8.1 rule 6). It is read once,
+through `Armour.GhostStepOn` (`Armour.SignatureOn`), so it goes off with
+Supple, and an applied Ghost Step is attributed `averb.supple` (8.1 rule
+6 lists Supple, not Ghost Step): a Receive's `averb.supple` gear effect
+is Ghost Step, since plain Supple never applies to a Receive **(M1-17f-2
+lead's call 6)**.
+
 ### 14.5 `props.shield_minor` (value 1)
 
 | Property | Tags | Eligible | Effect | Wave |
@@ -1661,6 +1736,34 @@ turn is refused for want of the bonus action, and a spent pool is
 `NoUsesLeft`. `chargedAc` is the record's effect kind, legal only on a
 `shieldMinor` record (AR 17.1 rule 10) **(M1-17f-1 lead's calls 7, 8, 9
 and 10)**.
+
+**As built in M1-17f-2 (Hailguard):** Hailguard is live in the roll-mode
+cap's charges tier (8.1 rule 6), with the lowest priority.
+- **Its policy** is `policy {kind, filter}` on the property record
+  (`always`, `nonMinion`), not `reaction{}`, so it stays out of the
+  reaction caps. The loader refuses a policy on a record that is also a
+  reaction, on a table other than `armourMinor`, `armourMajor` and
+  `shieldMinor`, on a record with no pool, with `askMe` or
+  `ifItChangesOutcome` as its kind, and with a missing or unknown filter
+  **(M1-17f-2 lead's call 14)**. The holder's setting is read like a
+  reaction's: "ask me" is decided as `always` with no prompt until M2
+  (owner answer OQ3 (a)); the filter is fixed until M1-25.
+- **No reaction economy** (no reaction spent or needed), no
+  incapacitation, faction or training gate; it is read from the active
+  set's off hand only, never for a monster seam unit **(lead's call
+  15)**.
+- **The spend:** one charge in `Resolution.RecordAttackFacts`, after
+  Forestroke's, on a hit or a miss, so an opener and a reaction attack
+  spend too; the plan only reads the pool **(lead's call 16)**. "Raise
+  suppresses Hailguard, not spent" is unreachable on M1 content (no M1
+  shield holds both), so it is pinned on a test shield **(lead's call
+  17)**.
+- **"Whose net mode would not already be disadvantage"** is read with
+  8.1 rule 6 ("changes the roll mode") and D-15: on a roll already
+  cancelled to normal, Hailguard changes nothing, so it does not qualify
+  and is not spent (it keeps its charge). This amends the literal text,
+  which would apply it to a cancelled roll **(lead's call 3; an owner
+  FYI in the M1-17f-2 notes for owners)**.
 
 ### 14.6 M1 notables
 
@@ -1723,7 +1826,10 @@ Reliquary (Reliquary Shield, Uncommon): Raise, Guarding.
   charged-AC kind. The pools the tables state are declared now and are
   inert with no spender (lead's call 10). Adamant's "not plate" is
   carried to M2 (there is no plate family) and Hailguard's `tower` is
-  Later (lead's call 7).
+  Later (lead's call 7). **Built:** `grants` and Raise's kind in
+  M1-17f-1; Hailguard's policy and `nonMinion` filter in M1-17f-2
+  (`policy {kind, filter}` on the property record, 14.5's note).
+  Unbowed's and Adamant's policies and Double Ring's pool are M1-17g's.
 - **The 11 notables of 14.6** are rows of `items/items.json`, each built
   on its mundane base (the loader copies the base's `armour` or `shield`
   block). **Hound-Collar Mail** is the one signature: `"signature": true`
@@ -1739,8 +1845,9 @@ Reliquary (Reliquary Shield, Uncommon): Raise, Guarding.
   Push and Driving on a shield ship here and go live with the bash in
   M1-17d-2 (lead's call 15; **built**: `ShieldBashPropertyTests`).
   Forewarned, Ghost Step, Low Stance, Raise, Hailguard and Shadowed go
-  live in M1-17f, and Unbowed, Adamant and
-  Double Ring in M1-17g. Each inert record is pinned by
+  live in M1-17f (**built**: Raise, Shadowed and Low Stance in M1-17f-1;
+  Forewarned, Ghost Step and Hailguard in M1-17f-2), and Unbowed, Adamant
+  and Double Ring in M1-17g. Each inert record is pinned by
   `ArmourPropertyInertTests`, naming its PR.
 - **Properties survive the verb switch-off;** only signatures go off with
   the verb (7.1; weapons 10.2): Fitted, Muffled and proof act for an
@@ -1965,6 +2072,15 @@ budget, so the reset is the existing one, with no new clock. An opener
 charge never sets it, and a raised unit outside combat is refused at
 load **(M1-17f-1 lead's calls 1 and 2)**.
 
+**As built in M1-17f-2:** `forewarnedOpen` is `Turns.FirstTurnPending`,
+derived from the fight's order, round and current slot, with no field
+and no save change. "Cleared at the unit's first own turn" is read with
+owner answer 2: an opener is the striker's own turn, so it clears the
+striker's flag, and a lost first turn clears it too. It is true with no
+fight, so an opener's preview and its resolution agree, and a
+friendly-only attack outside combat (no fight opens) also meets it
+**(M1-17f-2 lead's calls 8 and 9)**.
+
 - **Charm per-fight state (change CA-11; M2 simulator-only, M3 live):**
   every charm per-fight state (`fightUses` of charm properties, the
   per-output caught flags, `charmKept`, the defer state and
@@ -2122,6 +2238,14 @@ lead's call 18)**.
   Overlap only on net advantage; the charged exclusion (Raise or
   Fortified; no reaction AC bonus after gear disadvantage); Hailguard
   fixed at step 2.
+  - **As built in M1-17f-2:** the row's M1 half is mapped test by test in
+    M1-17's box 1 in `docs/roadmap/m1-vertical-slice.md`: each priority
+    tier against the others, suppressed Hailguard charges not spent, the
+    charged exclusion (Raise), no reaction AC bonus after gear
+    disadvantage, and Hailguard fixed at step 2. The once-per-round tier
+    (Weave), Overlap and slot-order ties are M2; Fortified waits for the
+    step that lands it. See the M1-17f-2 notes for owners in
+    `docs/roadmap/README.md`.
 - **Crit cap:** Fortified first and free; Proof before Adamant; no
   Adamant charge spent at the cap; the third gear downgrade refused; a
   downgraded natural 20 still hits with no rider or doubling.

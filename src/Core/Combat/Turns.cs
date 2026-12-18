@@ -29,6 +29,34 @@ public static class Turns
         s.Combat is not { } c || c.HoldsTurn(unit) || (c.BeforeRound1 && s.FindUnit(unit)?.Opener is not null);
 
     /// <summary>
+    /// Whether <paramref name="unit"/>'s first own turn of the fight is still to come: AR 16.3 <c>forewarnedOpen</c>
+    /// (M1-17f-2), derived from the state, never stored. True with no fight (lead's call 8: only an opener resolves after
+    /// <c>BeginCombat</c>, so an opener's preview on the combat-start view and its resolution agree). False while the unit
+    /// carries the opener mark (lead's call 9): owner answer 2 makes the opener the striker's own turn, charged to its
+    /// round-1 turn (<see cref="OpenerCharge"/>), so the opener closes the window. Otherwise true only in round 1 for a unit
+    /// in the order whose slot has not yet held the turn: before round 1, after the current slot, or at a vacated current
+    /// slot. A lost first turn ends it too, since <c>StartTurn</c> makes the unit the holder before the lost-turn check.
+    /// <see cref="CombatState.Order"/> is written only by <c>BeginCombat</c> and <c>Harm</c>, so the index test holds;
+    /// revisit if M2 adds mid-fight joins.
+    /// </summary>
+    internal static bool FirstTurnPending(GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.Combat is not { } c)
+        {
+            return true;
+        }
+
+        if (s.FindUnit(unit)?.Opener is not null)
+        {
+            return false;
+        }
+
+        int i = c.Order.IndexOf(unit);
+        return i >= 0 && c.Round == 1 && (c.BeforeRound1 || i > c.Current || (c.TurnVacated && i >= c.Current));
+    }
+
+    /// <summary>
     /// One own-turn square moved by <paramref name="unit"/> (M1-16c-2; W 7.6 :975-980): its
     /// <see cref="TurnBudget.SquaresMoved"/> + 1, whatever the square cost. <c>Engine.Step</c> calls it once per own step
     /// in combat (a crawl or a drag step counts 1, the dragger only); a follow, a forced move, a stand, a <c>move:N</c>

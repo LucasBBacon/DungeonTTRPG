@@ -52,12 +52,21 @@ public static class Contests
             + (spec.Trained ? Effects.Number(rules, s, attacker, Proficiency) : 0)
             + Effects.Number(rules, s, attacker, "attack");
         var target = Armour.AC(rules, s, defender, ac);
+        return new ContestSetup(bonus, target, AttackRollMode(rules, s, attacker, defender, extraDisadvantage, extraAdvantage));
+    }
+
+    /// <summary>
+    /// The one owner of a weapon attack's fold pairs (M1-17f-2 lead's call 4): <c>(attacker, attackRoll, defender)</c> and
+    /// <c>(defender, attacksAgainst, attacker)</c>, with the two extra sources, folded once (D-15).
+    /// <see cref="PrepareAttack(RulesContext, GameState, UnitId, UnitId, AttackSpec, bool, bool, AcAttack)"/> reads its
+    /// mode here.
+    /// </summary>
+    internal static RollMode AttackRollMode(
+        RulesContext rules, GameState s, UnitId attacker, UnitId defender, bool extraDisadvantage, bool extraAdvantage) =>
         // Each pair carries its other party, for the condition gates (M1-13a plan call 3).
-        var mode = Effects.RollModeOf(
+        Effects.RollModeOf(
             rules, s, [(attacker, "attackRoll", (UnitId?)defender), (defender, "attacksAgainst", (UnitId?)attacker)], extraDisadvantage,
             extraAdvantage);
-        return new ContestSetup(bonus, target, mode);
-    }
 
     /// <summary>Bonus: the save number. The mode folds <c>saveRoll</c> with the save own target.</summary>
     public static ContestSetup PrepareSave(RulesContext rules, GameState s, UnitId defender, Save save, long difficulty) =>

@@ -664,6 +664,53 @@ public class ReactionTests
         Assert.Equal(expected, Reactions.CheckSetting(KiterRules, s, new UnitId(unit), id, mode));
     }
 
+    // --- Hailguard's automatic gear policy (M1-17f-2 Task 3; lead's call 14; owner answer OQ3 (a)) ---
+
+    [Theory]
+    [InlineData(1, "prop.hailguard", ReactionMode.Never, CommandError.None)]
+    [InlineData(1, "prop.hailguard", ReactionMode.Always, CommandError.None)]
+    [InlineData(1, "prop.hailguard", ReactionMode.AskMe, CommandError.None)]
+    [InlineData(1, "prop.hailguard", ReactionMode.WhilePoolAtLeastHalf, CommandError.None)]
+    [InlineData(2, "prop.hailguard", ReactionMode.AskMe, CommandError.AskMeIsPartyOnly)]
+    [InlineData(1, "prop.hailguard", ReactionMode.IfItChangesOutcome, CommandError.PolicyNeedsRoll)]
+    // pin: passes at HEAD (a property with no policy and no reaction was already NotAReaction); positive control: the
+    // prop.hailguard rows above, which were NotAReaction at HEAD.
+    [InlineData(1, "prop.spiked_boss", ReactionMode.Always, CommandError.NotAReaction)]
+    public void Hailguard_setting_rows(int unit, string id, ReactionMode mode, CommandError expected)
+    {
+        // The hero holds no Hailstruck Shield: a setting lasts for the run (AB 7.3), as Kiter's Step's does.
+        var s = KiterDuel();
+        Assert.Empty(s.Items);
+        Assert.Equal(expected, Reactions.CheckSetting(KiterRules, s, new UnitId(unit), id, mode));
+    }
+
+    [Fact]
+    public void Mode_reads_Hailguards_policy()
+    {
+        var s = KiterDuel();
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(KiterRules, s, Hero, "prop.hailguard"));
+
+        var r = Ok(s, new SetReactionPolicyCommand(Hero, "prop.hailguard", ReactionMode.Never), KiterRules);
+        Assert.Empty(r.Events);
+        Assert.Equal(ReactionMode.Never, Reactions.Mode(KiterRules, r.State, Hero, "prop.hailguard"));
+    }
+
+    [Fact]
+    public void Filtered_reads_a_policy()
+    {
+        var two = new UnitId(2);
+        var standard = KiterDuel();
+        var minion = Edit(standard, two, u => u with { Rank = UnitRank.Minion });
+        var nonMinion = new VerbPolicy(ReactionMode.Always, VerbTargetFilter.NonMinion);
+
+        Assert.True(Reactions.Filtered(minion, nonMinion, two));
+        Assert.False(Reactions.Filtered(minion, new VerbPolicy(ReactionMode.Always, VerbTargetFilter.None), two));
+        Assert.False(Reactions.Filtered(minion, null, two));
+        Assert.False(Reactions.Filtered(minion, nonMinion, new UnitId(99)));
+        Assert.Equal(UnitRank.Standard, standard.FindUnit(two)!.Rank);
+        Assert.False(Reactions.Filtered(standard, nonMinion, two));
+    }
+
     [Fact]
     public void A_pool_less_property_reaction_refuses_whilePoolAtLeastHalf()
     {
@@ -764,5 +811,44 @@ public class ReactionTests
         Assert.Equal(taken + 1, rolled);
         Assert.Equal(new ReactionTaken(Hero, ShieldWard), Taken(r).Single());
         Assert.Equal(ac + 2, r.Events.OfType<AttackRolled>().Single().Result.Target);
+    }
+
+    // --- M1-17f-2 Task 5: the gear skip (owner answer OQ2 (b); lead's call 11) ---
+
+    public static TheoryData<string> GearShutWards => new() { ShieldWard, CampWard };
+
+    [Theory]
+    [MemberData(nameof(GearShutWards))]
+    public void A_gear_shut_window_fires_no_ward(string ward)
+    {
+        // ShieldWard is tier 1 (pool-free), CampWard tier 3a (camp-paid); both always.
+        var s = Duel(7, ward);
+        var setup = new ContestSetup(0, 10, RollMode.Disadvantage);
+        var roll = new D20Roll(RollMode.Disadvantage, 15, 12);
+
+        var shut = Reactions.Window(
+            TierRules, s, Hero, ReactionTrigger.AttackRoll, setup, roll, new WindowAttack(Two, false, false, default, GearShut: true));
+        Assert.Equal(default, shut.Fired);
+        Assert.Null(shut.Ask);
+        Assert.Equal(setup, shut.Setup);
+        Assert.Same(s, shut.Next);
+        Assert.Equal(0, Pools.Spent(shut.Next, Hero, CampPool));
+
+        // Control: the same window open fires it.
+        var open = Reactions.Window(
+            TierRules, s, Hero, ReactionTrigger.AttackRoll, setup, roll, new WindowAttack(Two, false, false, default, GearShut: false));
+        Assert.Equal(new WindowFired(ward, Hero), open.Fired);
+    }
+
+    [Fact]
+    public void An_own_save_walks_its_wards_under_GearShut()
+    {
+        // The IsAcWindow guard: GearShut is an attack roll's, so an own save's window still walks.
+        var s = Duel(7, SaveWard);
+        var window = Reactions.Window(
+            TierRules, s, Hero, ReactionTrigger.OwnSave, new ContestSetup(0, 10, RollMode.Normal), new D20Roll(RollMode.Normal, 5, null),
+            new WindowAttack(null, false, false, default, GearShut: true));
+
+        Assert.Equal(new WindowFired(SaveWard, Hero), window.Fired);
     }
 }

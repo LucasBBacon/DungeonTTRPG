@@ -1,4 +1,6 @@
 using System;
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.Combat;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;
@@ -94,6 +96,16 @@ public readonly record struct AcAttack(bool Pry)
     /// <summary>The AC input of an attack whose verb is <paramref name="verb"/>: Pry iff it is <see cref="VerbIds.Pry"/>.</summary>
     internal static AcAttack Of(VerbDefinition? verb) => new(verb is { Id: VerbIds.Pry });
 }
+
+/// <summary>
+/// The one gear effect that changed a weapon attack's roll mode (M1-17f-2; AR 8.1 rule 6, the roll-mode cap):
+/// <paramref name="Id"/> is its source (<see cref="ArmourVerbIds.Supple"/> for Supple and for Ghost Step, M1-17f-2 lead's
+/// call 6; <see cref="PropertyRules.ForewarnedId"/>; <see cref="PropertyRules.HailguardId"/>), <paramref name="Instance"/>
+/// the item instance whose charge it spends (Hailguard's shield only; null otherwise) and <paramref name="From"/> the
+/// mode before the gear. The plan's mode with it is its <c>Setup.Mode</c>. Derived per plan (<see cref="GearRollMode"/>),
+/// never stored.
+/// </summary>
+internal readonly record struct GearMode(string Id, int? Instance, RollMode From);
 
 /// <summary>
 /// The armour queries (M1-17b). Training is derived, never stored on a unit, an item or the save: it is read from the
@@ -198,6 +210,121 @@ public static class Armour
         ArgumentNullException.ThrowIfNull(s);
         var u = s.FindUnit(unit) ?? throw new ArgumentException($"Unit {unit.Value} is not in the state.", nameof(unit));
         return PartsOf(rules, s, u).Shield;
+    }
+
+    /// <summary>
+    /// The charged bonus in the AC <paramref name="ac"/> meets on <paramref name="unit"/> (AR 8.1 rule 6's charged
+    /// exclusion; M1-17f-2 lead's call 7): <see cref="RaiseBonus"/> while the unit is raised and the attack meets its
+    /// shield part, else 0. It reads the AC term, so under <see cref="AcAttack.Pry"/> it is 0. <see cref="PartsOf"/>'s
+    /// shield term is above 0 exactly when the held part is, since Raise is added only then. Fortified is the M1-17f-1
+    /// lead's call 11 deferral. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    internal static int ChargedBonus(RulesContext rules, GameState s, UnitId unit, AcAttack ac)
+    {
+        var u = UnitOf(rules, s, unit);
+        return ac.Pry || !u.Budget.Raised ? 0 : PartsOf(rules, s, u).Shield > 0 ? RaiseBonus : 0;
+    }
+
+    /// <summary>
+    /// The one gear effect that changes the roll mode of a weapon attack on <paramref name="target"/> (AR 8.1 rule 6, the
+    /// M1 half of the roll-mode cap; M1-17f-2), or null. The caller asks only when gear would change the mode (lead's call
+    /// 3: one more disadvantage changes <paramref name="from"/>, so no disadvantage source is already in the fold, D-15),
+    /// so the first candidate here is the one effect (at most one per attack). Read in this order:
+    /// <list type="number">
+    /// <item>The charged exclusion (lead's call 7): none while the AC <paramref name="ac"/> meets holds a charged bonus
+    /// (<see cref="ChargedBonus"/>; under Pry it is 0, so gear applies). In M1 practice it suppresses Supple and Ghost
+    /// Step only: no legal play raises a unit before its first turn (lead's call 18).</item>
+    /// <item>Body armour (lead's call 5: Supple, then Ghost Step, then Forewarned). Supple: an
+    /// <see cref="AttackRole.Opportunity"/> against a wearer whose Supple is on (<see cref="VerbOn"/>). Ghost Step: a
+    /// <see cref="AttackRole.Receive"/> against a wearer whose Ghost Step is on (<see cref="GhostStepOn"/>), attributed to
+    /// Supple (lead's call 6). Both go off with the verb (untrained, Strained, minion; lead's call 10). Forewarned: the worn
+    /// record holds <c>prop.forewarned</c>, its record's window is <see cref="PropertyWindow.FightStart"/>, and the
+    /// wearer's first turn is pending (<see cref="Turns.FirstTurnPending"/>); a property, so it survives the verb's
+    /// switch-off (lead's call 10). Supple never applies to a Cleave second (lead's call 12).</item>
+    /// <item>Once per round: none in M1.</item>
+    /// <item>Charges: Hailguard (<see cref="HailguardOf"/>; lead's calls 15-17), whose <see cref="GearMode.Instance"/> is
+    /// the shield the resolution spends a charge of (<c>Resolution.RecordAttackFacts</c>). The plan only reads the pool.</item>
+    /// </list>
+    /// <paramref name="attacker"/> and <paramref name="source"/> are read by Hailguard only (its filter and its ranged
+    /// test). Throws <see cref="ArgumentException"/> for a target not in the state.
+    /// </summary>
+    internal static GearMode? GearRollMode(
+        RulesContext rules, GameState s, UnitId attacker, UnitId target, AttackSource source, AttackRole role, AcAttack ac,
+        RollMode from)
+    {
+        if (ChargedBonus(rules, s, target, ac) > 0)
+        {
+            return null;
+        }
+
+        if ((role == AttackRole.Opportunity && VerbOn(rules, s, target, ArmourVerbIds.Supple))
+            || (role == AttackRole.Receive && GhostStepOn(rules, s, target)))
+        {
+            return new GearMode(ArmourVerbIds.Supple, null, from);
+        }
+
+        if (WornOf(rules, s, UnitOf(rules, s, target)) is { } worn
+            && worn.Properties.Contains(PropertyRules.ForewarnedId, StringComparer.Ordinal)
+            && rules.FindProperty(PropertyRules.ForewarnedId)?.Window == PropertyWindow.FightStart
+            && Turns.FirstTurnPending(s, target))
+        {
+            return new GearMode(PropertyRules.ForewarnedId, null, from);
+        }
+
+        return HailguardOf(rules, s, attacker, target, source, role) is { } shield
+            ? new GearMode(PropertyRules.HailguardId, shield, from)
+            : null;
+    }
+
+    /// <summary>
+    /// The instance of the shield whose Hailguard (AR 14.5; M1-17f-2 lead's calls 15 and 16) would give
+    /// <paramref name="attacker"/>'s attack on <paramref name="target"/> disadvantage, or null. Every test holds, in order:
+    /// <list type="number">
+    /// <item>the role is not <see cref="AttackRole.Cleave"/> (<c>ForestrokeOf</c>'s guard; Cleave is melee-only, but a
+    /// Cleave plan carrying Hailguard would trip <c>DecideCleave</c>'s replan);</item>
+    /// <item>the attack is ranged: not a close attack (<see cref="WeaponAttack.IsMeleeRoll"/>), so a throw or a launcher's
+    /// shot;</item>
+    /// <item>the target is in the state and not a <see cref="RulesContext.MonsterArmours"/> seam unit, whose gear has no
+    /// instance (as <see cref="ItemPools.GearGrants"/>);</item>
+    /// <item>its active set's off hand holds a shield (never <see cref="ItemPools.HeldPayer"/>: a main-hand item never
+    /// guards);</item>
+    /// <item>that shield's Hailguard pool has a charge left;</item>
+    /// <item>the record's automatic policy filter keeps nothing out
+    /// (<see cref="Reactions.Filtered(GameState, VerbPolicy?, UnitId)"/>: a minion attacker; the filter is fixed in M1,
+    /// owner answer OQ3);</item>
+    /// <item>the holder's setting (<see cref="Reactions.Mode"/>, keyed by the property id) fires:
+    /// <see cref="ReactionMode.Always"/>, <see cref="ReactionMode.AskMe"/> decided as always with no prompt (OQ3 (a)), or
+    /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/> while the pool is at least half
+    /// (<see cref="Reactions.PropertyPoolAtLeastHalf"/>).</item>
+    /// </list>
+    /// No reaction economy, no incapacitation gate, no faction gate and no training gate (lead's call 15). Pure; draws
+    /// nothing; spends nothing.
+    /// </summary>
+    internal static int? HailguardOf(
+        RulesContext rules, GameState s, UnitId attacker, UnitId target, AttackSource source, AttackRole role)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(source);
+        if (role == AttackRole.Cleave
+            || WeaponAttack.IsMeleeRoll(source)
+            || s.FindUnit(target) is not { } holder
+            || rules.MonsterArmourOf(target) is not null
+            || Inventory.At(s, new WeaponSetSlot(target, holder.ActiveSet, Hand.Off)) is not { } off
+            || PartyView.Record(rules, off) is not { Shield: not null }
+            || ItemPools.Current(rules, s, off, PropertyRules.HailguardId) is not >= 1
+            || Reactions.Filtered(s, rules.FindProperty(PropertyRules.HailguardId)?.Policy, attacker))
+        {
+            return null;
+        }
+
+        bool fires = Reactions.Mode(rules, s, target, PropertyRules.HailguardId) switch
+        {
+            ReactionMode.Always or ReactionMode.AskMe => true,
+            ReactionMode.WhilePoolAtLeastHalf => Reactions.PropertyPoolAtLeastHalf(rules, s, off, PropertyRules.HailguardId),
+            _ => false,
+        };
+        return fires ? off.Id : null;
     }
 
     /// <summary>
@@ -483,6 +610,14 @@ public static class Armour
     /// Throws <see cref="ArgumentException"/> for a unit not in the state.
     /// </summary>
     internal static bool LowStanceOn(RulesContext rules, GameState s, UnitId unit) => SignatureOn(rules, s, unit, PropertyRules.LowStanceId);
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s Ghost Step is on (AR 14.4; M1-17f-2 lead's call 6): its worn armour holds Ghost
+    /// Step (<c>prop.ghost_step</c>) and that signature's verb, Supple, is on (<see cref="SignatureOn"/>). Supple widened
+    /// to Receive attacks, read by <see cref="GearRollMode"/>. Throws <see cref="ArgumentException"/> for a unit not in the
+    /// state.
+    /// </summary>
+    internal static bool GhostStepOn(RulesContext rules, GameState s, UnitId unit) => SignatureOn(rules, s, unit, PropertyRules.GhostStepId);
 
     /// <summary>
     /// Sure-Footed's Shove disadvantage (AR 13.1, the Hide row; M1-17f-1 lead's call 18): <paramref name="ability"/> is a

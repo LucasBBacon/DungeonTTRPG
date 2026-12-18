@@ -456,6 +456,39 @@ public class ReactionReplayTests
         AssertReplays(played, script, seed);
     }
 
+    [Fact]
+    public void A_Forewarned_strike_replays_identically()
+    {
+        // M1-17f-2 Task 5 (AR 18: the replays cover the cap). ParryScene with the hero (slot 1, so pending) in the Ironwood
+        // Vest: the foe's unarmed strike, a weapon attack, rolls at Disadvantage by Forewarned, so the ask-me Parry's
+        // window is shut and nothing asks. Then the hero's turn.
+        Entry[] script =
+        [
+            Cmd(Strike(F, H)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(Command(H, F)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(
+                Open, [Set(Hero(1, 0, 0), (Parry, ReactionMode.AskMe)), ToughFoe(2, 1, 0) with { Abilities = [Attack] }], seed);
+            s = Arm(R, s, H, Longsword);
+            s = ItemFixtures.Seed(R, s, (ForewarnedTests.IronwoodVest, new ArmourSlot(H), 1)).State;
+            return InFight(s, F, H);
+        }
+
+        var (seed, played) = Seeded(
+            Make,
+            script,
+            p => !Of<DecisionRequested>(p, 0).Any() && Of<AttackDeclared>(p, 0).Single().RollMode == RollMode.Disadvantage);
+        Assert.NotEqual(0UL, seed);
+
+        Assert.Empty(Of<ReactionTaken>(played, 0));
+        AssertReplays(played, script, seed);
+    }
+
     // --- The Pry scene (M1-17b): ParryScene's hero (1), who also holds the shield in set A off hand, its Parry on ask me;
     // the tough foe (2) strikes with a profile flail, whose Pry drops the hero's shield part from the AC the roll meets.
     // Enemies hold no items, and a save refuses a weapon set held by one (GameState.CheckLocation), so the flail is the

@@ -15,7 +15,7 @@ internal static class VerbIds
 
 /// <summary>
 /// The ids of the armour verbs a runtime reader names (M1-17f-1 lead's call 17), each read through
-/// <see cref="Armour.VerbOn"/>: Sure-Footed since M1-17f-1; Supple lands with no reader until M1-17f-2.
+/// <see cref="Armour.VerbOn"/>: Sure-Footed since M1-17f-1; Supple since M1-17f-2 (<see cref="Armour.GearRollMode"/>).
 /// </summary>
 internal static class ArmourVerbIds
 {

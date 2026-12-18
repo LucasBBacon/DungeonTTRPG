@@ -41,7 +41,9 @@ public enum ContestKind
 /// adjacent ally's Interpose; <see cref="AbilityUse.Fold"/>), <paramref name="Setup"/> is the warded setup (the plain
 /// target plus <see cref="WeaponAttack.ParryBonus"/>), and <paramref name="Chance"/> and
 /// <paramref name="ExpectedDamage"/> are its odds; the plain setup (pried under Pry) is on each window line (Parry's and
-/// Interpose's); the visible-AC setup is on the Pry line (<see cref="VerbPreview"/>).
+/// Interpose's); the visible-AC setup is on the Pry line (<see cref="VerbPreview"/>). When a gear effect changes the
+/// roll mode (M1-17f-2; AR 8.1 rule 6), <paramref name="Setup"/> is at the post-gear mode, and the pre-gear mode is on
+/// the gear line.
 /// </summary>
 public sealed record TargetPreview(
     UnitId Target,
@@ -68,7 +70,11 @@ public sealed record TargetPreview(
 /// one line per verb that fires, empty when none. <paramref name="Declinable"/> is whether the player may decline the verb
 /// (<c>WeaponAttack.Declinable</c>, M1-16c-2 lead's call 6), whatever the opt-out input; a declined verb shows as a null
 /// <paramref name="Verb"/>. A reaction attack (<see cref="AbilityUse.PreviewReaction"/>) is never declinable (M1-16d-1
-/// lead's call 10).
+/// lead's call 10). <paramref name="GearShut"/> (M1-17f-2; owner answer OQ2 (b)) is the plan's
+/// <c>AttackPlan.WindowShut</c>: a gear effect applied and the attack rolls at Disadvantage, so the target's reaction
+/// window offers nothing and the preview folds no window line. The gear effect itself is a line of
+/// <paramref name="Verbs"/> (the gear line, <see cref="VerbPreview"/>); no list of the suppressed reactions is kept
+/// (M1-17f-2 lead's call 23).
 /// </summary>
 public sealed record WeaponAttackPreview(
     AttackKind Kind,
@@ -81,7 +87,8 @@ public sealed record WeaponAttackPreview(
     ImmutableArray<string> Warnings,
     string? Verb = null,
     ImmutableArray<VerbPreview> Verbs = default,
-    bool Declinable = false);
+    bool Declinable = false,
+    bool GearShut = false);
 
 /// <summary>
 /// One verb's preview line on a weapon attack (M1-16c-1): the <paramref name="Verb"/> id, its <paramref name="Second"/>
@@ -94,6 +101,12 @@ public sealed record WeaponAttackPreview(
 /// second target, no parts, an expected damage of 0 and its <paramref name="Setup"/> the plain setup (the target's own
 /// is the warded one); its chance is the chance it is the first candidate to fire (an "ask me" read as
 /// <c>ifItChangesOutcome</c>): an <c>always</c> Parry's is 1, and an Interpose behind it shows at chance 0 (AR:1142-1144).
+/// The gear line (M1-17f-2 lead's call 20; AR 8.1 rule 6) comes after Aim's, Lunge's and Pry's and before the window
+/// lines, only when a gear effect changed the roll mode (<c>AttackPlan.Gear</c>): its <paramref name="Verb"/> is the
+/// effect's source (<c>averb.supple</c>, for Ghost Step too; <c>prop.forewarned</c>; <c>prop.hailguard</c>), chance 1, no
+/// second target, no parts, an expected damage of 0, <paramref name="Reactor"/> null, and its <paramref name="Setup"/> the
+/// plan's setup at the pre-gear mode (the target's own is at the post-gear mode). When the gear leaves the roll at
+/// Disadvantage the window is shut (<see cref="WeaponAttackPreview.GearShut"/>) and no window line follows.
 /// Pry's (M1-17b) comes after Aim's
 /// or Lunge's, only when it drops a shield part: chance 1, no second target, no parts, an expected damage of 0, and its
 /// <paramref name="Setup"/> the unpried setup, so its target is the visible AC; the target's own setup is the pried
@@ -495,8 +508,17 @@ public static partial class AbilityUse
                     Setup: plan.Setup with { Target = checked(plan.Setup.Target + plan.Pried) }));
             }
 
+            // M1-17f-2 Task 6 (lead's call 20; AR 8.1 rule 6): the gear line, the roll-mode cap's one effect, named by its
+            // source, after Aim's, Lunge's and Pry's and before the window lines. It applied on the paid state, so its
+            // chance is 1, with no parts and no expected damage; its setup is the plan's at the pre-gear mode, and its
+            // Reactor stays null (a non-null Reactor marks a window line).
+            if (plan.Gear is { } g)
+            {
+                verbs.Add(new VerbPreview(g.Id, null, Rational.Of(1, 1), [], Rational.Of(0, 1), Setup: plan.Setup with { Mode = g.From }));
+            }
+
             // M1-16d-1 Task 11, M1-17e Task 5: the window lines (step 5: Parry's, then each Interpose's), after Aim's,
-            // Lunge's or Pry's.
+            // Lunge's, Pry's or the gear line. On a gear-shut plan there are none (Fold; owner answer OQ2 (b)).
             verbs.AddRange(fold.Lines);
 
             // M1-16c-1: Graze's line, P(miss) on the plan's plain setup (W 7.6: a miss a folded reaction causes is denied,
@@ -556,7 +578,7 @@ public static partial class AbilityUse
 
             var attack = new WeaponAttackPreview(
                 source.Kind, plan.Spec.Ability, source.Item?.Id, plan.ExploitDice, plan.Strained, plan.Spec.Trained,
-                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable(), declinable);
+                plan.RangedInMelee, warnings.ToImmutable(), plan.Verb?.Id, verbs.ToImmutable(), declinable, plan.WindowShut);
             targets.Add(new TargetPreview(unit, kind, setup, Ratio(normal + crits, faces), plan.Parts, damage, attack));
         }
 
@@ -585,6 +607,11 @@ public static partial class AbilityUse
     /// <see cref="VerbPreview.Reactor"/> the ally for an Interpose (null for Parry). When the target is not in the state
     /// the fold is the plan's setup with no candidates and no lines. Draws nothing.
     /// </para>
+    /// <para>
+    /// M1-17f-2 (owner answer OQ2 (b); critic S1): on a gear-shut plan (<c>AttackPlan.WindowShut</c>) the window offers
+    /// nothing, so the fold is the plain one, with no candidates and no lines, as resolution's early return in
+    /// <see cref="Reactions.Window"/>; Floorer, Graze and the Cleave line read it.
+    /// </para>
     /// </summary>
     internal static WindowFold Fold(
         RulesContext rules, GameState paid, UnitId attacker, UnitId target, AttackPlan plan, bool reactionAttack = false)
@@ -593,7 +620,7 @@ public static partial class AbilityUse
         ArgumentNullException.ThrowIfNull(paid);
         ArgumentNullException.ThrowIfNull(plan);
         var plain = plan.Setup;
-        if (paid.FindUnit(target) is null)
+        if (paid.FindUnit(target) is null || plan.WindowShut)
         {
             return new WindowFold(plain, plain, [], []);
         }

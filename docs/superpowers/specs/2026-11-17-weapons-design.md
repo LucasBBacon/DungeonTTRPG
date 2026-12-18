@@ -835,7 +835,14 @@ these steps, in this order:
    once-per-round, then charges; ties by slot order); suppressed effects
    are not spent; Overlap qualifies only on folded advantage; gear roll-mode
    effects are suppressed while the target has Raise or Fortified.
-   Hailguard is fixed here, never after the roll.
+   Hailguard is fixed here, never after the roll. **As built in
+   M1-17f-2:** "has Raise" is read as the AC term the attack meets
+   (armour design 8.1's "while the target's AC includes a charged
+   bonus"): `Armour.ChargedBonus` is 0 under Pry, so gear applies to a
+   raised target under Pry. A gear effect qualifies only when it changes
+   the folded mode, and its disadvantage joins the fold Exploit reads
+   (armour design 8.1 rule 6's note) **(M1-17f-2 lead's calls 3, 4 and
+   7)**.
    - **2b. Cover (M2):** right after the net mode is fixed, cover is
      computed (9.5): −2 to the roll if the target is Covered, ignored if
      the net mode is disadvantage, suppressed against an active charged
@@ -857,7 +864,10 @@ these steps, in this order:
    charges with the target's own first (3a its class-pool-paid wards,
    such as Sworn Guard or Flare, then 3b its Parrying property) **(change
    SH-9; ARC-5; armour design 10.4)**; no reaction AC bonus is offered
-   after a gear-sourced disadvantage. **Against a Covered attack (M2)**
+   after a gear-sourced disadvantage (**built in M1-17f-2**, owner answer
+   OQ2 (b): the window offers nothing when a gear effect applied and the
+   final mode is disadvantage; on advantage → normal it stays open;
+   armour design 10.4's note). **Against a Covered attack (M2)**
    the protection is max(cover 2, the reaction AC bonus), never the sum:
    offers are evaluated against the roll with cover applied, and a
    reaction or step-0 fill whose bonus is ≤ 2 is not offered (not spent,
@@ -1861,7 +1871,7 @@ trained, and never takes Exploit (it is Strength-rolled, 6.3)
 | Long Haft | targeting | Reach +1: maximum 2, or 3 on a `minReach` 2 weapon (8) | reach families, spear | M1 |
 | Far-flight | targeting | Range +4 / +6 / +8 (cap 20); thrown range +3 / +4 / +5 | launchers, thrown | M1 |
 | Quickdraw | economy (`fight` pool, minor) | Swapping to this set is free once per fight. **(M1-16e-3, owner answer 27)** automatic: the first in-combat swap into this set is free (no bonus action) and spends it; bonus-action denials still refuse; the hand swap never uses it. | never with a `type` property; also shields, since it acts on the set (armour design 14.5; change AR-50) | M1 |
-| Forestroke | charge (`fight` pool, minor) | Your first attack each fight has advantage. **(M1-16e-3, owner answer 26)** the first attack made with this item each fight, the opener, OA and Receive included; per item; never on a Cleave second attack or an improvised blow. | any | M1 |
+| Forestroke | charge (`fight` pool, minor) | Your first attack each fight has advantage. **(M1-16e-3, owner answer 26)** the first attack made with this item each fight, the opener, OA and Receive included; per item; never on a Cleave second attack or an improvised blow. **(M1-17f-2, owner answer Q4)** outside the armour roll-mode cap and its charged exclusion: its advantage folds with a gear disadvantage like any other source, and it is spent even when the roll folds to normal (`ForestrokeTests`' four pins). | any | M1 |
 | Parrying | prevent, charge | Parry reaction 1 / 2 / 3 per rest | non-Parry families | M1 |
 | Lunging | charge, targeting | 1 / 2 / 2 per rest: move 2 squares as part of an attack; the target makes no opportunity attack. **(M1-16e-4, owner answers 22, 31, 32)** a free command names the target and spends the charge; a turn-scoped 2-square grant, spent first by own steps; the target makes no OA on a granted step but still Receives; once a granted square is used, the holder's weapon attacks must target it; it ends at the holder's next own-turn weapon attack or at turn end. | melee | M1 |
 | Kiter's Step | prevent, charge | 1 / 1 / 2 per rest: reaction when a hostile moves adjacent; step 1 without provoking. **(M1-16e-4, owner answer 30)** default `always`. It triggers only on the hostile's own step that makes it adjacent: not on forced movement, a push, Driving or another reaction, and not when the mover is Hidden. It resolves after Receive and before the shrine. The square is the fixed-order pick until M1-25, and the step is not offered when no square is legal. The step provokes nothing, and no shrine decision follows it. | launchers | M1 |

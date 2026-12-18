@@ -331,7 +331,9 @@ internal static class PropertyHooks
 /// (lead's call 2); any record may list the tags it <see cref="Negates"/> (AR 8.1 rule 10); a gear prevent property may
 /// open in a <see cref="Window"/> (AR 8.1 rule 5); an element-proof record names the type it resists in
 /// <see cref="Resist"/> (AR 14.3); and it carries the SRD flags <see cref="Srd"/>, <see cref="SrdSource"/> and
-/// <see cref="Adapted"/> (AR 15; lead's call 13).
+/// <see cref="Adapted"/> (AR 15; lead's call 13). From M1-17f-2 a gear property with a pool may carry an automatic
+/// <see cref="Policy"/> (AR 14.5 Hailguard; lead's call 14), read by <c>Reactions.Mode</c>, <c>CheckSetting</c> and
+/// <c>Filtered</c>.
 /// </summary>
 public sealed record PropertyDefinition(
     string File,
@@ -362,7 +364,8 @@ public sealed record PropertyDefinition(
     PropertyResist? Resist = null,
     bool Srd = false,
     string? SrdSource = null,
-    bool Adapted = false) : ContentRecord(File, Id)
+    bool Adapted = false,
+    VerbPolicy? Policy = null) : ContentRecord(File, Id)
 {
     /// <summary>The free tags the property negates (AR 8.1 rule 10), in listed order; a default array reads as empty.</summary>
     public ImmutableArray<string> Negates { get; init; } = Negates.IsDefault ? ImmutableArray<string>.Empty : Negates;
@@ -370,7 +373,7 @@ public sealed record PropertyDefinition(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(28);
+        w.BeginRecord(29);
         w.String(0, Id);
         w.Enum(1, Table);
         w.OptionalString(2, Verb);
@@ -399,6 +402,7 @@ public sealed record PropertyDefinition(
         w.Bool(25, Srd);
         w.OptionalString(26, SrdSource);
         w.Bool(27, Adapted);
+        w.OptionalRecord(28, Policy);
         w.EndRecord();
     }
 }
@@ -670,6 +674,7 @@ public sealed class PropertiesKind : ContentKind
         CheckUses(file, Member(at, "pool"), pool, bands);
         var grants = p.Grants is null ? null : ReadGrant(file, at, p.Grants, pool is not null, table);
         var reaction = p.Reaction is null ? null : ReadReaction(file, at, p.Reaction, effectKinds, pool is not null);
+        var policy = p.Policy is null ? null : ReadPolicy(file, at, p.Policy, table, pool is not null, reaction is not null);
 
         // M1-17d-1: negates, the fight-start window, the resist descriptor and the SRD flags (lead's calls 3, 13, 17).
         string negatesField = Member(at, "negates");
@@ -716,7 +721,8 @@ public sealed class PropertiesKind : ContentKind
             resist,
             srd,
             srdSource,
-            adapted);
+            adapted,
+            policy);
     }
 
     // The weapon tables (W 18): their properties bind by id or descriptor, so they give no hook and no window.
@@ -1101,6 +1107,44 @@ public sealed class PropertiesKind : ContentKind
         return refusal is null ? new PropertyReaction(policy) : throw new ContentLoadException(file.Name, policyField, refusal);
     }
 
+    // M1-17f-2 lead's call 14: a gear property's automatic policy (AR 14.5 Hailguard), refused in this order: beside a
+    // reaction, off a gear table, with no pool, then the kind (askMe is a party unit's own setting; ifItChangesOutcome
+    // has nothing to judge before the roll), then the filter, as the verb parser reads it.
+    private static VerbPolicy ReadPolicy(
+        ContentFile file, string at, PropertyPolicyDto p, PropertyTable table, bool withPool, bool withReaction)
+    {
+        string field = Member(at, "policy");
+        if (withReaction)
+        {
+            throw new ContentLoadException(file.Name, field, "a property is a reaction or carries an automatic policy, never both.");
+        }
+
+        if (table is not (PropertyTable.ArmourMinor or PropertyTable.ArmourMajor or PropertyTable.ShieldMinor))
+        {
+            throw new ContentLoadException(file.Name, field, "an automatic policy is a gear property's; this table has none.");
+        }
+
+        if (!withPool)
+        {
+            throw new ContentLoadException(file.Name, field, "an automatic gear policy spends a charge; this property has no pool.");
+        }
+
+        string kindField = Member(field, "kind");
+        var kind = ParseLowerEnum<ReactionMode>(file, kindField, p.Kind);
+        string? refusal = kind switch
+        {
+            ReactionMode.AskMe => "a gear property's data policy is automatic; askMe is a party unit's own setting.",
+            ReactionMode.IfItChangesOutcome => "a gear policy is decided before the roll; there is nothing to judge.",
+            _ => null,
+        };
+        if (refusal is not null)
+        {
+            throw new ContentLoadException(file.Name, kindField, refusal);
+        }
+
+        return new VerbPolicy(kind, ParseLowerEnum<VerbTargetFilter>(file, Member(field, "filter"), p.Filter));
+    }
+
     // With rangeUp or a pool (a rangeUp property must give them): all three bands, range and thrown only with rangeUp,
     // uses only with a pool, each key at least 1, every band with b1's keys.
     private static PropertyBands? ReadBands(ContentFile file, string field, BandsDto? b, bool withRangeUp, bool withPool)
@@ -1201,6 +1245,13 @@ public sealed class PropertiesKind : ContentKind
         [JsonPropertyName("srd")] public bool? Srd { get; set; }
         [JsonPropertyName("srdSource")] public string? SrdSource { get; set; }
         [JsonPropertyName("adapted")] public bool? Adapted { get; set; }
+        [JsonPropertyName("policy")] public PropertyPolicyDto? Policy { get; set; }
+    }
+
+    private sealed class PropertyPolicyDto
+    {
+        [JsonPropertyName("kind")] public string? Kind { get; set; }
+        [JsonPropertyName("filter")] public string? Filter { get; set; }
     }
 
     private sealed class ResistDto

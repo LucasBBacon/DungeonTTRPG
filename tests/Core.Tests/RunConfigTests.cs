@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_twenty_eight()
+    public void Gen_version_is_one_and_rules_version_is_twenty_nine()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-17f-1: Raise, Shadowed, Sure-Footed and Low Stance live; gear grants; the budget's Raised bit.
-        Assert.Equal(28, RulesVersion.Current);
+        // M1-17f-2: the roll-mode cap (Supple, Ghost Step, Forewarned, Hailguard), the charged exclusion and the window skip.
+        Assert.Equal(29, RulesVersion.Current);
     }
 }

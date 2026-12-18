@@ -21,8 +21,11 @@ public sealed record ReactionSetting(string AbilityId, ReactionMode Mode);
 /// (<see cref="WeaponAttack.IsMeleeRoll"/>; never on a resumed window); <paramref name="ReactionAttack"/>, whether the
 /// roll is itself a reaction's (owner answer 11), which shuts every tier after Parry (AB 7.3); and <paramref name="Ac"/>,
 /// the attack's AC input (<see cref="AcAttack"/>: Pry). <c>default</c> is an attack with none of these, as on an own save.
+/// <paramref name="GearShut"/> (M1-17f-2; owner answer OQ2 (b); AR 8.1 rule 6) is the plan's
+/// <see cref="AttackPlan.WindowShut"/>: a gear effect applied and the final mode is Disadvantage, so the AC window offers,
+/// prompts and spends nothing in any tier.
 /// </summary>
-internal readonly record struct WindowAttack(UnitId? Attacker, bool Melee, bool ReactionAttack, AcAttack Ac);
+internal readonly record struct WindowAttack(UnitId? Attacker, bool Melee, bool ReactionAttack, AcAttack Ac, bool GearShut = false);
 
 /// <summary>
 /// What closed a reaction window (M1-17e Task 1; lead's call 5): <paramref name="Id"/>, the reaction that fired
@@ -66,9 +69,10 @@ public static class Reactions
     /// (M1-16d-1 lead's calls 2 and 15: Parry's override is keyed by <c>"verb.parry"</c>), whose default is the verb's
     /// data policy; it is read whether or not the unit holds that verb's weapon now (AB 7.3: a setting lasts for the run).
     /// It may also name a property (M1-16e-4 lead's call 12: Kiter's Step's override is keyed by
-    /// <c>"prop.kiters_step"</c>), whose default is its <see cref="PropertyDefinition.Reaction"/> policy, read the same way.
+    /// <c>"prop.kiters_step"</c>), whose default is its <see cref="PropertyDefinition.Reaction"/> policy, or its automatic
+    /// gear <see cref="PropertyDefinition.Policy"/> (M1-17f-2: Hailguard), read the same way.
     /// Throws <see cref="ArgumentException"/> for an unknown unit, an unknown ability, or an ability or property that is
-    /// not a reaction (a property with no reaction descriptor is not one, whatever its effect kinds).
+    /// not a reaction (a property with neither a reaction descriptor nor a policy is not one, whatever its effect kinds).
     /// </summary>
     public static ReactionMode Mode(RulesContext rules, GameState s, UnitId unit, string abilityId)
     {
@@ -83,9 +87,10 @@ public static class Reactions
 
         if (rules.FindProperty(abilityId) is { } property)
         {
-            var reaction = property.Reaction
+            var fallback = property.Reaction?.Policy
+                ?? property.Policy?.Kind
                 ?? throw new ArgumentException($"Property \"{abilityId}\" is not a reaction.", nameof(abilityId));
-            return ModeOf(holder, abilityId, reaction.Policy);
+            return ModeOf(holder, abilityId, fallback);
         }
 
         var spec = rules.Ability(abilityId).Reaction
@@ -102,7 +107,20 @@ public static class Reactions
     internal static bool Filtered(RulesContext rules, GameState s, VerbDefinition verb, UnitId other)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        return verb.Policy is { Filter: VerbTargetFilter.NonMinion } && s.FindUnit(other)?.Rank == UnitRank.Minion;
+        ArgumentNullException.ThrowIfNull(verb);
+        return Filtered(s, verb.Policy, other);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="policy"/>'s target filter keeps it from answering <paramref name="other"/>: the filter is
+    /// <see cref="VerbTargetFilter.NonMinion"/> and <paramref name="other"/> is a <see cref="UnitRank.Minion"/>. A verb's
+    /// policy or a gear property's automatic one (M1-17f-2: Hailguard; lead's call 14). False for a null policy, or a unit
+    /// not in the state. Draws nothing.
+    /// </summary>
+    internal static bool Filtered(GameState s, VerbPolicy? policy, UnitId other)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return policy is { Filter: VerbTargetFilter.NonMinion } && s.FindUnit(other)?.Rank == UnitRank.Minion;
     }
 
     /// <summary>
@@ -285,6 +303,12 @@ public static class Reactions
     /// <c>ceil(max / 2)</c>; <c>ifItChangesOutcome</c> when the bonus, judged on <paramref name="roll"/> already drawn,
     /// turns a hit into a miss or a failed save into a success. Firing is <see cref="Take"/> and closes the window.
     /// </para>
+    /// <para>
+    /// The gear skip (M1-17f-2; owner answer OQ2 (b); AR 8.1 rule 6, AR 10.4 step 1): on an AC window
+    /// (<see cref="IsAcWindow"/>) whose <paramref name="attack"/> is <see cref="WindowAttack.GearShut"/>, the walk returns
+    /// before Parry: no candidate of any tier (Parry, the wards, an ally's Interpose, tier 3a) is offered, prompted or
+    /// spent. An own save never reads it.
+    /// </para>
     /// Returns what fired as a <see cref="WindowFired"/> (<c>default</c> when nothing did), its reactor named. Draws
     /// nothing and raises no event: the caller raises <see cref="ReactionTaken"/> for the fired id, or the decision for
     /// the asked one.
@@ -295,6 +319,10 @@ public static class Reactions
     {
         var holder = s.FindUnit(target)
             ?? throw new InvalidOperationException($"Unit {target.Value} is not in the state; no window can open on it.");
+
+        // M1-17f-2 (OQ2 (b); AR 8.1 rule 6, AR 10.4 step 1): no candidate of any tier is offered, prompted or spent.
+        if (IsAcWindow(trigger) && attack.GearShut) { return (default, null, setup, s); }
+
         if (trigger == ReactionTrigger.AttackRoll && attack.Melee && after is null && attack.Attacker is { } a
             && ParryOffered(rules, s, target, a))
         {
@@ -645,11 +673,12 @@ public static class Reactions
     /// <see cref="CommandError.PolicyNeedsRoll"/> for <see cref="ReactionMode.IfItChangesOutcome"/> on an
     /// <see cref="VerbTrigger.EnemyEntersZone"/> verb. A reaction verb is accepted whether or not the unit holds its
     /// weapon now (AB 7.3: a setting lasts for the run). A property id (M1-16e-4 lead's call 12) is checked after the
-    /// verb branch: <see cref="CommandError.NotAReaction"/> unless the property has a reaction descriptor and is of a
-    /// built wave, then <see cref="CommandError.AskMeIsPartyOnly"/>, <see cref="CommandError.PolicyNeedsPool"/> for
+    /// verb branch: <see cref="CommandError.NotAReaction"/> unless the property has a reaction descriptor or an automatic
+    /// gear policy (M1-17f-2: Hailguard, whose "ask me" is decided as <see cref="ReactionMode.Always"/>, owner answer OQ3)
+    /// and is of a built wave, then <see cref="CommandError.AskMeIsPartyOnly"/>, <see cref="CommandError.PolicyNeedsPool"/> for
     /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/> on a record with no pool, and
     /// <see cref="CommandError.PolicyNeedsRoll"/> for <see cref="ReactionMode.IfItChangesOutcome"/> (a property reaction
-    /// has no roll). Like a verb's, it is accepted whether or not the unit holds the item now.
+    /// has no roll; a gear policy is decided before the roll). Like a verb's, it is accepted whether or not the unit holds the item now.
     /// </summary>
     internal static CommandError CheckSetting(RulesContext rules, GameState s, UnitId unit, string abilityId, ReactionMode mode)
     {
@@ -696,7 +725,7 @@ public static class Reactions
     // CheckSetting's property branch, in the order of M1-16e-4 lead's call 12.
     private static CommandError CheckPropertySetting(Unit holder, PropertyDefinition property, ReactionMode mode)
     {
-        if (property.Reaction is null || Waves.IsInert(property.Wave))
+        if ((property.Reaction is null && property.Policy is null) || Waves.IsInert(property.Wave))
         {
             return CommandError.NotAReaction;
         }

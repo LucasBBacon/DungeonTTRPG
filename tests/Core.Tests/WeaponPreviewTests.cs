@@ -96,6 +96,17 @@ public class WeaponPreviewTests
     /// second X at its AC plus 2 (511); and a handaxe, F itself holding Interpose, not never, F's Parry not always, the
     /// primary hitting, F surviving and the Cleave line's second X at its AC plus 2 (502): F's own window never spends F's
     /// Interpose, so an always F still folds for X.
+    /// M1-17f-2 Task 6 (lead's call 25; critique window-preview/F1, F2): the gear rows, after every existing row. The
+    /// Melee band 700-707 holds no existing row's seed (the used Melee offsets top out at 622). The trailing draws gearRoll
+    /// and gearClock happen on every case, so no seed moves; in the band the incidental draws are forced off (untrained,
+    /// declined, hostile, prone, toppleMarked, verbMoved, belowThreshold) and (gearRoll, gearClock, rollMode, parry,
+    /// distance) is read from <see cref="GearBand"/>, no seed search. F's armour is seeded before the AC delta, so the drawn
+    /// AC holds; gearRoll 3 and 4 arm F's off hand with the Hailstruck Shield. The rows: a longbow shot at 2 at a Hailstruck
+    /// F (Hailguard, spent; 700); the same at 1 (ranged in melee: no gear, the pool unchanged; 701); an Ironwood and
+    /// Hailstruck F at 2 (Forewarned outranks Hailguard, unspent; 702); a mace on a pending Ironwood F whose Parry is always
+    /// (the window shut; 703); the same at Keen's advantage (Advantage to Normal, the window open; 704); the same in round 2
+    /// (no gear; 705); a longbow at Keen and Shaky on a Hailstruck F (a cancelling Normal: no gear, unspent; lead's call 3;
+    /// 706); a mace opener on a Tumbler's F (Forewarned in preview and resolution; Review Focus 1; 707).
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -127,7 +138,43 @@ public class WeaponPreviewTests
         ("item.weapon.bonebreaker_mace", AttackMode.Melee, 511),
         ("item.weapon.handaxe", AttackMode.Melee, 511),
         ("item.weapon.handaxe", AttackMode.Melee, 502),
+        ("item.weapon.longbow", AttackMode.Melee, 700),
+        ("item.weapon.longbow", AttackMode.Melee, 701),
+        ("item.weapon.longbow", AttackMode.Melee, 702),
+        ("item.weapon.mace", AttackMode.Melee, 703),
+        ("item.weapon.mace", AttackMode.Melee, 704),
+        ("item.weapon.mace", AttackMode.Melee, 705),
+        ("item.weapon.longbow", AttackMode.Melee, 706),
+        ("item.weapon.mace", AttackMode.Melee, 707),
     ];
+
+    /// <summary>
+    /// The gear band (M1-17f-2 Task 6; lead's call 25): one row per Melee seed 700-707, read by <see cref="Generate"/> in
+    /// place of the drawn values. GearRoll: 0 F wears the Ironwood Vest; 1 Tumbler's Leathers; 2 plain leather; 3 F holds
+    /// only the Hailstruck Shield; 4 the Ironwood Vest and the Hailstruck Shield. GearClock: 0 in a fight, round 1, F's
+    /// first turn pending (F is in slot 1); 1 round 2 (F's Forewarned closed); 2 out of combat (an opener). RollMode and
+    /// Parry are the drawn inputs' codes; Distance is the distance itself.
+    /// </summary>
+    private static readonly (int GearRoll, int GearClock, int RollMode, int Parry, int Distance)[] GearBand =
+    [
+        (3, 0, 0, 0, 2),
+        (3, 0, 0, 0, 1),
+        (4, 0, 0, 0, 2),
+        (0, 0, 0, 2, 1),
+        (0, 0, 1, 2, 1),
+        (0, 1, 0, 0, 1),
+        (3, 0, 3, 0, 2),
+        (1, 2, 0, 0, 1),
+    ];
+
+    // M1-17f-2 Task 6 (lead's call 20): a gear line is the roll-mode cap's one effect, named by its source.
+    private static readonly string[] GearIds = [ArmourVerbIds.Supple, PropertyRules.ForewarnedId, PropertyRules.HailguardId];
+
+    private static bool IsGearLine(VerbPreview v) => GearIds.Contains(v.Verb);
+
+    // The Hailguard charges resolution spent (ItemChargeSpent on prop.hailguard).
+    private static int HailguardSpends(IEnumerable<GameEvent> events) =>
+        events.OfType<ItemChargeSpent>().Count(e => e.Pool == PropertyRules.HailguardId);
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
     private const long MaxOutcomes = 100_000;
@@ -352,6 +399,27 @@ public class WeaponPreviewTests
             hostile = true;
         }
 
+        // M1-17f-2 Task 6 (lead's call 25; critique window-preview/F1): the gear band. These draws trail interposeAt, so no
+        // earlier value moves, and are drawn on every case; they apply only in the Melee seed band 700-707 (a gate, not a
+        // draw), which holds no existing row's seed. In the band the incidental draws are forced off and
+        // (gearRoll, gearClock, rollMode, parry, distance) is read from GearBand: no seed search.
+        int gearRoll = rng.Next(5);  // 0 Ironwood Vest; 1 Tumbler's Leathers; 2 plain leather; 3 Hailstruck only; 4 Ironwood + Hailstruck
+        int gearClock = rng.Next(3); // 0 F's first turn pending; 1 round 2; 2 out of combat (an opener)
+        bool gearBand = mode == AttackMode.Melee && seed is >= 700 and <= 707;
+        if (gearBand)
+        {
+            var row = GearBand[seed - 700];
+            untrained = false;
+            decline = false;
+            hostile = false;
+            prone = false;
+            toppleMarked = false;
+            verbMoved = false;
+            belowThreshold = false;
+            (gearRoll, gearClock, rollMode, parry) = (row.GearRoll, row.GearClock, row.RollMode, row.Parry);
+            outOfCombat = gearClock == 2;
+        }
+
         // The off hand: empty, a shield or a dagger, only under a one-handed or versatile main hand.
         string? off = block is not null && !profile && weapon!.Slot != EquipSlot.TwoHand
             ? offRoll switch { 0 => null, 1 => ItemFixtures.Shield, _ => Dagger }
@@ -372,7 +440,7 @@ public class WeaponPreviewTests
                 AttackMode.Throw => block.ThrownRange ?? block.Range ?? block.Reach ?? 1,
                 _ => 1,
             };
-        int distance = band ? 1 : new[] { 1, 2, 3, range, range + 1 }[distanceRoll];
+        int distance = band ? 1 : gearBand ? GearBand[seed - 700].Distance : new[] { 1, 2, 3, range, range + 1 }[distanceRoll];
 
         string abilityId = item == ProfileShot ? MonsterShot.Id : profile ? NaturalBite.Id : Attack;
         var hero = wideAt ? Hero(1, 1, 1, str, dex, level) : Hero(1, 0, 1, str, dex, level);
@@ -416,9 +484,26 @@ public class WeaponPreviewTests
             s = Arm(Base, s, H, item, off);
         }
 
-        if (parry > 0 || shieldOnF)
+        // M1-17f-2 Task 6: in the gear band, gearRoll 3 and 4 put the Hailstruck Shield in F's off hand whatever shieldOnF
+        // drew (the main hand keeps parry's longsword).
+        bool hailstruck = gearBand && gearRoll is 3 or 4;
+        if (parry > 0 || shieldOnF || hailstruck)
         {
-            s = Arm(Base, s, F, parry > 0 ? Longsword : null, shieldOnF ? ItemFixtures.Shield : null);
+            s = Arm(Base, s, F, parry > 0 ? Longsword : null, hailstruck ? HailguardTests.Hailstruck : shieldOnF ? ItemFixtures.Shield : null);
+        }
+
+        // M1-17f-2 Task 6 (critique window-preview/F2): F's body armour in the gear band, before the AC delta, so the drawn
+        // AC still holds.
+        string? armour = !gearBand ? null : gearRoll switch
+        {
+            0 or 4 => ForewarnedTests.IronwoodVest,
+            1 => ForewarnedTests.TumblersLeathers,
+            2 => RollModeCapTests.Leather,
+            _ => null,
+        };
+        if (armour is not null)
+        {
+            s = ItemFixtures.Seed(Base, s, (armour, new ArmourSlot(F), 1)).State;
         }
 
         if (parry > 0)
@@ -500,6 +585,12 @@ public class WeaponPreviewTests
             {
                 s = s with { Combat = s.Combat! with { TurnStartAdjacent = [F] } };
             }
+
+            // M1-17f-2 Task 6: the gear band's round 2, so F has held a turn and its Forewarned is closed.
+            if (gearBand && gearClock == 1)
+            {
+                s = s with { Combat = s.Combat! with { Round = 2 } };
+            }
         }
 
         var rules = Base;
@@ -569,6 +660,24 @@ public class WeaponPreviewTests
     private static bool IsWindowLine(VerbPreview v) => v.Verb == VerbIds.Parry || v.Reactor is not null;
 
     private static UnitId LineReactor(VerbPreview v, UnitId target) => v.Reactor ?? target;
+
+    // M1-17f-2 Task 6 (lead's call 20; owner answer OQ2 (b)): the preview's gear parity with `plan` (the plan resolution
+    // builds) and the resolved `events`. At most one gear line, which exists exactly when the plan has a gear effect,
+    // names it and holds the plan's setup at the pre-gear mode; GearShut is the plan's WindowShut (a gear effect and the
+    // final mode Disadvantage); a Hailguard line exists exactly when resolution spends one Hailguard charge.
+    private static void AssertGearParity(AttackPlan plan, WeaponAttackPreview attack, ContestSetup setup, IEnumerable<GameEvent> events)
+    {
+        var gearLine = attack.Verbs.SingleOrDefault(IsGearLine);
+        Assert.Equal(plan.Gear is not null, gearLine is not null);
+        if (plan.Gear is { } g)
+        {
+            Assert.Equal(g.Id, gearLine!.Verb);
+            Assert.Equal(plan.Setup with { Mode = g.From }, gearLine.Setup);
+        }
+
+        Assert.Equal(plan.Gear is not null && setup.Mode == RollMode.Disadvantage, attack.GearShut);
+        Assert.Equal(gearLine?.Verb == PropertyRules.HailguardId ? 1 : 0, HailguardSpends(events));
+    }
 
     // The ReactionTaken raised strictly between the AttackDeclared on `target` and its AttackRolled (at most one): the
     // window's take.
@@ -643,6 +752,56 @@ public class WeaponPreviewTests
         Assert.DoesNotContain(declined.Events, e => e is ForcedMoved);
     }
 
+    [Fact]
+    public void The_gear_band_rows_have_their_outcomes()
+    {
+        // M1-17f-2 Task 6 (lead's call 25): each gear band row's stated outcome on the plan resolution builds, so the rows
+        // fail loudly if the band drifts. Spent: null when F holds no Hailstruck Shield, else the charges resolution spends.
+        (string Item, int Seed, string? Gear, bool Shut, bool Parry, int? Spent)[] rows =
+        [
+            ("item.weapon.longbow", 700, PropertyRules.HailguardId, true, false, 1),
+            ("item.weapon.longbow", 701, null, false, false, 0),
+            ("item.weapon.longbow", 702, PropertyRules.ForewarnedId, true, false, 0),
+            ("item.weapon.mace", 703, PropertyRules.ForewarnedId, true, false, null),
+            ("item.weapon.mace", 704, PropertyRules.ForewarnedId, false, true, null),
+            ("item.weapon.mace", 705, null, false, false, null),
+            ("item.weapon.longbow", 706, null, false, false, 0),
+            ("item.weapon.mace", 707, PropertyRules.ForewarnedId, true, false, null),
+        ];
+        foreach (var row in rows)
+        {
+            Assert.Contains((row.Item, AttackMode.Melee, row.Seed), VerbRows);
+            var c = Generate(row.Item, AttackMode.Melee, row.Seed);
+            var p = c.Preview();
+            Assert.Equal(CommandError.None, p.Error);
+            var attack = Assert.Single(p.Targets).Attack!;
+            var plan = WeaponAttack.Plan(c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode, F, declineVerb: c.Decline);
+            Assert.Equal(row.Gear, plan.Gear?.Id);
+            Assert.Equal(row.Shut, plan.WindowShut);
+            Assert.Equal(row.Shut, attack.GearShut);
+            Assert.Equal(row.Parry, attack.Verbs.Any(v => v.Verb == VerbIds.Parry));
+            Assert.Equal(row.Gear, attack.Verbs.SingleOrDefault(IsGearLine)?.Verb);
+
+            var r = c.Resolve();
+            Assert.True(r.Ok, r.Error.ToString());
+            Assert.Equal(plan.Setup.Mode, r.Events.OfType<AttackDeclared>().Single(d => d.Target == F).RollMode);
+            if (row.Shut)
+            {
+                Assert.DoesNotContain(r.Events, e => e is ReactionTaken);
+            }
+
+            var shield = c.S.Items.SingleOrDefault(i => i.Record == HailguardTests.Hailstruck);
+            Assert.Equal(row.Spent is not null, shield is not null);
+            if (shield is not null)
+            {
+                int before = ItemPools.Current(c.Rules, c.S, shield, PropertyRules.HailguardId)!.Value;
+                int after = ItemPools.Current(c.Rules, r.State, r.State.Items.Single(i => i.Id == shield.Id), PropertyRules.HailguardId)!.Value;
+                Assert.True(before >= 1);
+                Assert.Equal(row.Spent, before - after);
+            }
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Cases))]
     public void Preview_equals_resolution(string item, AttackMode mode, int seed)
@@ -698,6 +857,17 @@ public class WeaponPreviewTests
         (UnitId, string)? expectedTake = first is null ? null : (LineReactor(first, F), first.Verb);
         (UnitId, string)? actualTake = taken is null ? null : (taken.Reactor, taken.AbilityId);
         Assert.Equal(expectedTake, actualTake);
+
+        // M1-17f-2 Task 6 (lead's call 20; owner answer OQ2 (b)): the gear line exists exactly when the plan has a gear
+        // effect, holding the plan's setup at the pre-gear mode; GearShut is the plan's WindowShut, and a shut window
+        // folds no window line and takes nothing; a Hailguard line exists exactly when resolution spends one charge.
+        var gearPlan = WeaponAttack.Plan(c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode, F, declineVerb: c.Decline);
+        AssertGearParity(gearPlan, attack, setup, r.Events);
+        if (attack.GearShut)
+        {
+            Assert.Empty(windowLines);
+            Assert.Null(taken);
+        }
 
         // M1-16c-1: a built preview's verb lines are never default; Graze and Skewer have at most one each.
         Assert.False(attack.Verbs.IsDefault);
@@ -1407,6 +1577,9 @@ public class WeaponPreviewTests
                         withPryAndParry += parryLine is null ? 0 : 1;
                         withPryAndInterposer += WeaponAttack.Plan(c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode, F).PriedInterpose ? 1 : 0;
                         break;
+                    case ArmourVerbIds.Supple or PropertyRules.ForewarnedId or PropertyRules.HailguardId:
+                        AssertGearLine(c, t, line);
+                        break;
                     default:
                         Assert.Fail($"no line check for {line.Verb}");
                         break;
@@ -1544,6 +1717,24 @@ public class WeaponPreviewTests
         Assert.Same(line, t.Attack!.Verbs[0]);
     }
 
+    // A gear line (M1-17f-2 Task 6; lead's call 20): the roll-mode cap's one effect, named by its source. Chance 1, no
+    // second target, landing, drive or reactor (a non-null Reactor is a window line's), no parts and no expected damage;
+    // its setup the plan's at the pre-gear mode, and the case's plan has that gear effect.
+    private static void AssertGearLine(Case c, TargetPreview t, VerbPreview line)
+    {
+        Assert.Equal(Rational.Of(1, 1), line.Chance);
+        Assert.Null(line.Second);
+        Assert.Null(line.Landing);
+        Assert.Null(line.Drive);
+        Assert.Null(line.Reactor);
+        Assert.Empty(line.Parts);
+        Assert.Equal(Rational.Of(0, 1), line.ExpectedDamage);
+        var plan = WeaponAttack.Plan(c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode, t.Target, declineVerb: c.Decline);
+        var g = Assert.NotNull(plan.Gear);
+        Assert.Equal(g.Id, line.Verb);
+        Assert.Equal(plan.Setup with { Mode = g.From }, line.Setup);
+    }
+
     // A Topple line (M1-16c-2) against brute force: verb.topple, no second target, no parts and no expected damage, the
     // setup the target's Fortitude save against the user's abilityDifficulty, and the chance the count of the pairs of
     // an attack face (or face pair) and a save face (or face pair) that fails (every save face under autoFail.fortitude),
@@ -1558,7 +1749,12 @@ public class WeaponPreviewTests
         Assert.Null(line.Second);
         Assert.Empty(line.Parts);
         Assert.Equal(Rational.Of(0, 1), line.ExpectedDamage);
-        var save = Contests.PrepareSave(rules, s, t.Target, Save.Fortitude, Effects.Number(rules, s, H, "abilityDifficulty"));
+        // M1-17f-2 Task 6: the gear band's Ironwood Vest is hide, whose Sure-Footed saves against Prone with advantage
+        // (Armour.SaveAdvantageAgainst, M1-17f-1 lead's call 20), as WeaponAttack.ToppleSave reads it; no earlier case's
+        // target wore armour, so this changes no earlier case's save.
+        var save = Contests.PrepareSave(
+            rules, s, t.Target, Save.Fortitude, Effects.Number(rules, s, H, "abilityDifficulty"),
+            Armour.SaveAdvantageAgainst(rules, s, t.Target, Conditions.ProneId));
         Assert.Equal(save, line.Setup);
 
         bool autoFails = Conditions.AutoFails(rules, s, t.Target, Save.Fortitude);
@@ -2422,6 +2618,10 @@ public class WeaponPreviewTests
 
         // M1-16e-3 Task 10: a Forestroke attack previewed and resolved at advantage.
         int withForestroke = 0;
+
+        // M1-17f-2 Task 6: the gear band's outcomes: a Forewarned line, a Hailguard charge spent, a gear-shut window, a gear
+        // effect cancelling an advantage with the window open, and Forewarned outranking a Hailguard that could fire.
+        int withForewarned = 0, withHailguard = 0, withGearShut = 0, withGearOpenOnAdvantage = 0, withGearPriority = 0;
         var declined = new List<string>();
         foreach (var (item, mode, seed) in Rows())
         {
@@ -2482,6 +2682,14 @@ public class WeaponPreviewTests
                 withForestroke++;
             }
 
+            var gearLine = attack.Verbs.SingleOrDefault(IsGearLine);
+            withForewarned += gearLine?.Verb == PropertyRules.ForewarnedId ? 1 : 0;
+            withHailguard += HailguardSpends(r.Events) > 0 ? 1 : 0;
+            withGearShut += attack.GearShut ? 1 : 0;
+            withGearOpenOnAdvantage += gearLine?.Setup is { Mode: RollMode.Advantage } && !attack.GearShut ? 1 : 0;
+            withGearPriority += gearLine?.Verb == PropertyRules.ForewarnedId
+                && c.S.Items.Any(i => i.Record == HailguardTests.Hailstruck && i.Location.Holder == F) ? 1 : 0;
+
             if (c.Decline)
             {
                 // M1-17d-2: a bash's item is a shield, whose verb is its bash's.
@@ -2522,16 +2730,29 @@ public class WeaponPreviewTests
         Assert.Contains(TurnKeys.Cleave, declined);
         Assert.True(parryLine && parried, $"parryLine {parryLine}, parried {parried}");
         Assert.True(withForestroke >= 1, $"withForestroke {withForestroke}");
+        Assert.True(
+            withForewarned >= 1 && withHailguard >= 1 && withGearShut >= 1 && withGearOpenOnAdvantage >= 1 && withGearPriority >= 1,
+            $"withForewarned {withForewarned}, withHailguard {withHailguard}, withGearShut {withGearShut}, "
+            + $"withGearOpenOnAdvantage {withGearOpenOnAdvantage}, withGearPriority {withGearPriority}");
 
         // M1-16d-1 Task 11: the reaction preview's rows cover AttackRole.Opportunity, each declared and previewed, and
         // every verb that can fire on an OA fires among them (Graze, Exploit, Push, Skewer, Cleave), as does Parry.
         var roles = new List<AttackRole>();
         var fired = new List<string>();
         bool oaParried = false;
+
+        // M1-17f-2 Task 6: Supple on an OA, a gear-shut OA window, and Raise's charged bonus suppressing Supple.
+        int oaSupple = 0, oaGearShut = 0, oaRaiseSuppressesGear = 0;
         foreach (var (row, seed) in OaRows())
         {
             var c = GenerateOpportunity(row, seed);
-            Assert.Equal(CommandError.None, AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Opportunity).Error);
+            var oaPreview = AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Opportunity);
+            Assert.Equal(CommandError.None, oaPreview.Error);
+            var oaAttack = Assert.Single(oaPreview.Targets).Attack!;
+            var oaGear = oaAttack.Verbs.SingleOrDefault(IsGearLine);
+            oaSupple += oaGear?.Verb == ArmourVerbIds.Supple ? 1 : 0;
+            oaGearShut += oaAttack.GearShut ? 1 : 0;
+            oaRaiseSuppressesGear += c.S.FindUnit(M)!.Budget.Raised && Armour.WornOf(c.Rules, c.S, c.S.FindUnit(M)!) is not null && oaGear is null ? 1 : 0;
             var events = Resolution.Opportunity(c.Rules, c.S, H, Oa, M).Events;
             roles.AddRange(events.OfType<AttackDeclared>().Select(d => d.Role));
             fired.AddRange(events.OfType<VerbFired>().Select(v => v.Verb));
@@ -2542,16 +2763,26 @@ public class WeaponPreviewTests
         Assert.Contains(AttackRole.Opportunity, roles);
         Assert.All([MonsterWeapons.GrazeVerb, TurnKeys.Exploit, VerbIds.Push, TurnKeys.Skewer, TurnKeys.Cleave], v => Assert.Contains(v, fired));
         Assert.True(oaParried);
+        Assert.True(
+            oaSupple >= 1 && oaGearShut >= 1 && oaRaiseSuppressesGear >= 1,
+            $"oaSupple {oaSupple}, oaGearShut {oaGearShut}, oaRaiseSuppressesGear {oaRaiseSuppressesGear}");
 
         // M1-16d-2 Task 9: the Receive rows, each previewed with its step's start square and resolved on the same
         // post-step state, hit and miss, a Parry, an Exploit, a kill and a disadvantaged roll among them; every attack H
         // declares is a Receive. No row is a distance-1 (haft) Receive: no legal M1 step reaches one (the Task 4 ruling).
         bool rxHit = false, rxMiss = false, rxParried = false, rxExploit = false, rxKill = false, rxDisadvantage = false;
         int rxDeclared = 0;
+
+        // M1-17f-2 Task 6: Ghost Step on a Receive (its line Supple's, lead's call 6), and a gear-shut Receive window.
+        int rxGhostStep = 0, rxGearShut = 0;
         foreach (var (row, seed) in RxRows())
         {
             var c = GenerateReceive(row, seed);
-            Assert.Equal(CommandError.None, AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Receive, c.From).Error);
+            var rxPreview = AbilityUse.PreviewReaction(c.Rules, c.S, H, M, AttackRole.Receive, c.From);
+            Assert.Equal(CommandError.None, rxPreview.Error);
+            var rxAttack = Assert.Single(rxPreview.Targets).Attack!;
+            rxGhostStep += rxAttack.Verbs.Any(v => v.Verb == ArmourVerbIds.Supple) ? 1 : 0;
+            rxGearShut += rxAttack.GearShut ? 1 : 0;
             var events = Resolution.Receive(c.Rules, c.S, H, M).Events;
             var mine = events.OfType<AttackDeclared>().Where(d => d.Source == H).ToList();
             Assert.All(mine, d => Assert.Equal(AttackRole.Receive, d.Role));
@@ -2570,6 +2801,7 @@ public class WeaponPreviewTests
             rxHit && rxMiss && rxParried && rxExploit && rxKill && rxDisadvantage,
             $"rxHit {rxHit}, rxMiss {rxMiss}, rxParried {rxParried}, rxExploit {rxExploit}, rxKill {rxKill}, "
             + $"rxDisadvantage {rxDisadvantage}");
+        Assert.True(rxGhostStep >= 1 && rxGearShut >= 1, $"rxGhostStep {rxGhostStep}, rxGearShut {rxGearShut}");
     }
 
     // --- M1-16d-1 Task 11: the reaction preview (W 21.2 box 3 for opportunity attacks; lead's calls 10, 16 and 22) ---
@@ -2590,6 +2822,7 @@ public class WeaponPreviewTests
     private const string Wolfcleaver = "item.weapon.wolfcleaver";
     private const string CorridorCrossbow = "item.weapon.corridor_crossbow";
     private const string Greatsword = "item.weapon.greatsword";
+    private const string Flail = "item.weapon.flail";
 
     private const int OaSeeds = 8;
 
@@ -2615,7 +2848,12 @@ public class WeaponPreviewTests
     /// Task 7, appended so earlier rows keep their seeds) arms H with Doorwarden's Pike, which reaches M at 3. The four
     /// shield bash rows (M1-17d-2 Task 6, owner answer Q6 (b); appended so earlier rows keep their seeds) arm H with a
     /// shield and no main-hand melee weapon: the plain shield, a sling beside it, the Wicket Shield (Heavy Push), and the
-    /// plain shield against a longsword M that parries on the data default.
+    /// plain shield against a longsword M that parries on the data default. The six gear rows (M1-17f-2 Task 6; appended so
+    /// earlier rows keep their seeds; M holds the turn, so its Forewarned is closed): M in plain leather (Supple); the same
+    /// with a longsword on always (the window gear-shut); the "dagger exploit" row's Prone M in leather (Advantage to
+    /// Normal, so no Exploit); M in Tumbler's Leathers (the line is Supple's, lead's call 6); M in leather holding the
+    /// Toll-Taker's Shield, raised (hand-set after the fight; reachable: M raised on its own turn, lead's call 18), so the
+    /// charged exclusion suppresses Supple; and the same M against H's flail, whose Pry drops the Raise, so Supple applies.
     /// </summary>
     private static readonly (string Row, int Distance, AttackKind Kind, string? Weapon)[] OaRowSpecs =
     [
@@ -2642,6 +2880,12 @@ public class WeaponPreviewTests
         ("sling and shield", 1, AttackKind.Bash, ItemFixtures.Shield),
         ("wicket shield bash", 1, AttackKind.Bash, "item.shield.wicket_shield"),
         ("shield bash parried", 1, AttackKind.Bash, ItemFixtures.Shield),
+        ("supple longsword", 1, AttackKind.Melee, Longsword),
+        ("supple parried", 1, AttackKind.Melee, Longsword),
+        ("supple exploit", 1, AttackKind.Melee, Dagger),
+        ("tumbler supple", 1, AttackKind.Melee, Longsword),
+        ("supple raised", 1, AttackKind.Melee, Longsword),
+        ("supple raised pry", 1, AttackKind.Melee, Flail),
     ];
 
     public static TheoryData<string, int> OpportunityRows()
@@ -2692,6 +2936,9 @@ public class WeaponPreviewTests
             "shield bash" or "shield bash parried" => (null, ItemFixtures.Shield),
             "sling and shield" => ("item.weapon.sling", ItemFixtures.Shield),
             "wicket shield bash" => (null, "item.shield.wicket_shield"),
+            "supple longsword" or "supple parried" or "tumbler supple" or "supple raised" => (Longsword, null),
+            "supple exploit" => (Dagger, null),
+            "supple raised pry" => (Flail, null),
             _ => (null, null),
         };
         string? profile = row switch
@@ -2701,8 +2948,9 @@ public class WeaponPreviewTests
             _ => null,
         };
 
-        // A Dexterity dagger against a Prone mover: advantage, so Exploit.
-        if (row == "dagger exploit")
+        // A Dexterity dagger against a Prone mover: advantage, so Exploit (M1-17f-2: Supple cancels it on "supple exploit").
+        bool exploitRow = row is "dagger exploit" or "supple exploit";
+        if (exploitRow)
         {
             (str, dex) = (0, 3);
         }
@@ -2736,25 +2984,50 @@ public class WeaponPreviewTests
 
         var s = GameState.Create(Field, [.. units], (ulong)fixedSeed + 1);
         s = Arm(rules, s, H, main, off);
-        if (row is "spear parried" or "greatsword parried" or "shield bash parried")
+        if (row is "spear parried" or "greatsword parried" or "shield bash parried" or "supple parried")
         {
             s = Arm(rules, s, M, Longsword);
         }
 
-        if (row == "greatsword parried")
+        if (row is "greatsword parried" or "supple parried")
         {
             ImmutableArray<ReactionSetting> always = [new ReactionSetting(VerbIds.Parry, ReactionMode.Always)];
             s = s with { Units = [.. s.Units.Select(u => u.Id == M ? u with { Reactions = always } : u)] };
         }
 
+        // M1-17f-2 Task 6: M's body armour and the raised rows' Toll-Taker's Shield, before the AC, so the drawn AC holds.
+        string? moverArmour = row switch
+        {
+            "supple longsword" or "supple parried" or "supple exploit" or "supple raised" or "supple raised pry" => RollModeCapTests.Leather,
+            "tumbler supple" => ForewarnedTests.TumblersLeathers,
+            _ => null,
+        };
+        if (moverArmour is not null)
+        {
+            s = ItemFixtures.Seed(rules, s, (moverArmour, new ArmourSlot(M), 1)).State;
+        }
+
+        bool raised = row is "supple raised" or "supple raised pry";
+        if (raised)
+        {
+            s = Arm(rules, s, M, null, RaiseTests.TollTakers);
+        }
+
         s = WithAc(s, M, moverAc);
         s = row == "greataxe" ? WithAc(s, X, otherAc) : skewer ? WithAc(s, U, otherAc) : s;
-        if (row == "dagger exploit")
+        if (exploitRow)
         {
             s = Conditions.Insert(rules, s, Conditions.ProneId, M, new EffectSource(M), ConditionInsert.None).Next;
         }
 
         s = InFight(s, [.. order]);
+
+        // Hand-set after the fight (17f-1 Global Constraints): M raised on its own turn, which it holds.
+        if (raised)
+        {
+            s = s with { Units = [.. s.Units.Select(u => u.Id == M ? u with { Budget = u.Budget with { Raised = true } } : u)] };
+        }
+
         if (profile is not null)
         {
             var record = profile == MonsterPikeId
@@ -2810,10 +3083,28 @@ public class WeaponPreviewTests
         Assert.Equal(
             parryLine is not null && Reactions.GuardFires(ParryPolicy(c.Rules, c.S, M), plain, result.Roll, WeaponAttack.ParryBonus),
             parried);
-        Assert.Equal(row.EndsWith("parried", StringComparison.Ordinal), parryLine is not null);
+        // M1-17f-2 Task 6: a gear-shut window offers no Parry (owner answer OQ2 (b)).
+        Assert.Equal(row.EndsWith("parried", StringComparison.Ordinal) && !attack.GearShut, parryLine is not null);
         if (parryLine is not null)
         {
             AssertParryLine(c.Rules, c.S, M, t, parryLine);
+        }
+
+        // M1-17f-2 Task 6 (lead's call 20; critique window-preview/F4): the gear parity against the plan resolution builds
+        // (gear reads no ReactionUsed, so the unpaid state is enough); a shut window takes nothing; and a "parried" row's M
+        // holds a Parry, so a shut row cannot pass with no Parry to suppress.
+        var pick = WeaponAttack.OpportunityWeapon(c.Rules, c.S, H, GridPos.Distance(c.S.FindUnit(H)!.Pos, c.S.FindUnit(M)!.Pos))!.Value;
+        var plan = WeaponAttack.Plan(c.Rules, c.S, H, Resolution.Surrogate(pick), pick.Mode, M, role: AttackRole.Opportunity);
+        AssertGearParity(plan, attack, setup, events);
+        if (attack.GearShut)
+        {
+            Assert.Null(parryLine);
+            Assert.DoesNotContain(events, e => e is ReactionTaken { Reactor: var who } && who == M);
+        }
+
+        if (row.EndsWith("parried", StringComparison.Ordinal))
+        {
+            Assert.NotNull(WeaponAttack.GuardVerb(c.Rules, c.S, M, VerbIds.Parry));
         }
 
         var (normal, crits, den) = PreviewKit.Faces(t);
@@ -3078,6 +3369,10 @@ public class WeaponPreviewTests
     /// left to the query-level pins (<c>ReceiversTests</c>, <c>ReceiveWeaponTests</c>,
     /// <see cref="The_Receive_preview_at_1_picks_the_haft"/>). The long haft row (M1-16e-1 Task 7, appended so earlier rows
     /// keep their seeds) arms H with Doorwarden's Pike, and M steps W from (5,1) (distance 4) to (4,1) (distance 3).
+    /// The four gear rows (M1-17f-2 Task 6; appended so earlier rows keep their seeds; M steps on its own turn, so its
+    /// Forewarned is closed): M in Tumbler's Leathers (Ghost Step, its line Supple's, lead's call 6); the same with a
+    /// longsword on always (the window gear-shut); the finesse row's Hidden H against M in Tumbler's (Advantage to Normal,
+    /// the window open); and M in plain leather (Supple never applies to a Receive: no gear line).
     /// </summary>
     private static readonly (string Row, AttackKind Kind)[] RxRowSpecs =
     [
@@ -3088,6 +3383,10 @@ public class WeaponPreviewTests
         ("pike prone", AttackKind.Reach),
         ("pike kill", AttackKind.Reach),
         ("long haft pike", AttackKind.Reach),
+        ("ghost step pike", AttackKind.Reach),
+        ("ghost step always parried", AttackKind.Reach),
+        ("ghost step finesse", AttackKind.Reach),
+        ("leather pike", AttackKind.Reach),
     ];
 
     public static TheoryData<string, int> ReceiveRows()
@@ -3121,7 +3420,7 @@ public class WeaponPreviewTests
         int dex = rng.Next(4);
         int moverAc = 8 + rng.Next(13);
 
-        bool finesse = row == "finesse pike exploit";
+        bool finesse = row is "finesse pike exploit" or "ghost step finesse";
         var rules = finesse ? OaFinesse : OaBase;
 
         // A Hidden Dexterity reactor on the finesse pike: advantage, so Exploit (lead's call 25).
@@ -3147,10 +3446,22 @@ public class WeaponPreviewTests
             s = Arm(rules, s, M, Longsword);
         }
 
-        if (row == "pike always parried")
+        if (row is "pike always parried" or "ghost step always parried")
         {
             ImmutableArray<ReactionSetting> always = [new ReactionSetting(VerbIds.Parry, ReactionMode.Always)];
             s = s with { Units = [.. s.Units.Select(u => u.Id == M ? u with { Reactions = always } : u)] };
+        }
+
+        // M1-17f-2 Task 6: M's body armour, before the AC, so the drawn AC holds.
+        string? moverArmour = row switch
+        {
+            "ghost step pike" or "ghost step always parried" or "ghost step finesse" => ForewarnedTests.TumblersLeathers,
+            "leather pike" => RollModeCapTests.Leather,
+            _ => null,
+        };
+        if (moverArmour is not null)
+        {
+            s = ItemFixtures.Seed(rules, s, (moverArmour, new ArmourSlot(M), 1)).State;
         }
 
         s = InFight(WithAc(s, M, moverAc), M, H);
@@ -3211,10 +3522,28 @@ public class WeaponPreviewTests
         Assert.Equal(
             parryLine is not null && Reactions.GuardFires(ParryPolicy(c.Rules, c.S, M), plain, result.Roll, WeaponAttack.ParryBonus),
             parried);
-        Assert.Equal(row.EndsWith("parried", StringComparison.Ordinal), parryLine is not null);
+        // M1-17f-2 Task 6: a gear-shut window offers no Parry (owner answer OQ2 (b)).
+        Assert.Equal(row.EndsWith("parried", StringComparison.Ordinal) && !attack.GearShut, parryLine is not null);
         if (parryLine is not null)
         {
             AssertParryLine(c.Rules, c.S, M, t, parryLine);
+        }
+
+        // M1-17f-2 Task 6 (lead's call 20; critique window-preview/F4): the gear parity against the plan resolution builds
+        // (gear reads no ReactionUsed, so the unpaid state is enough); a shut window takes nothing; and a "parried" row's M
+        // holds a Parry, so a shut row cannot pass with no Parry to suppress.
+        var pick = WeaponAttack.ReceiveWeapon(c.Rules, c.S, H, GridPos.Distance(c.S.FindUnit(H)!.Pos, c.S.FindUnit(M)!.Pos))!.Value;
+        var plan = WeaponAttack.Plan(c.Rules, c.S, H, Resolution.Surrogate(pick), pick.Mode, M, role: AttackRole.Receive);
+        AssertGearParity(plan, attack, setup, events);
+        if (attack.GearShut)
+        {
+            Assert.Null(parryLine);
+            Assert.DoesNotContain(events, e => e is ReactionTaken { Reactor: var who } && who == M);
+        }
+
+        if (row.EndsWith("parried", StringComparison.Ordinal))
+        {
+            Assert.NotNull(WeaponAttack.GuardVerb(c.Rules, c.S, M, VerbIds.Parry));
         }
 
         var (normal, crits, den) = PreviewKit.Faces(t);

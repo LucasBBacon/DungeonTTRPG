@@ -160,7 +160,10 @@ public enum EffectKind
     /// <summary>Deals damage on a miss (Graze).</summary>
     MissDamage,
 
-    /// <summary>Gives an incoming roll disadvantage (Supple; Sure-Footed's Shove half). Read by id from M1-17f.</summary>
+    /// <summary>
+    /// Gives an incoming roll disadvantage (Supple; Sure-Footed's Shove half). Read by id (Supple since M1-17f-2,
+    /// Sure-Footed's Shove half since M1-17f-1).
+    /// </summary>
     IncomingDisadvantage,
 
     /// <summary>Gives the wearer advantage on a save (Sure-Footed's Prone half). Read by id from M1-17f.</summary>
@@ -198,7 +201,8 @@ public enum VerbTargetFilter
 /// asks, and is decided as <see cref="ReactionMode.IfItChangesOutcome"/> on a reaction attack). The loader refuses a
 /// kind the verb could not follow on its own: <see cref="ReactionMode.AskMe"/>,
 /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/>, and <see cref="ReactionMode.IfItChangesOutcome"/> on an
-/// <see cref="VerbTrigger.EnemyEntersZone"/> verb.
+/// <see cref="VerbTrigger.EnemyEntersZone"/> verb. Also a gear property's automatic policy
+/// (<see cref="PropertyDefinition.Policy"/>, M1-17f-2).
 /// </summary>
 public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : ICanonical
 {
