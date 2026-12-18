@@ -63,7 +63,10 @@ public class AR171CheckTests
         Assert.True(Index(Families, "family.hide") < Index(Families, "family.leather"));
         var set = ItemFixtures.RepositoryWith(
             On(Families, "family.leather", "\"averb.supple\"", "\"averb.sure_footed\""),
-            On(Items, "item.armour.leather", "\"averb.supple\"", "\"averb.sure_footed\""));
+            On(Items, "item.armour.leather", "\"averb.supple\"", "\"averb.sure_footed\""),
+            // M1-17d-1 Task 4: Tumbler's Leathers takes the leather item's armour block, so its Supple signature must follow
+            // the verb (Low Stance is Sure-Footed's); the item still spends its budget.
+            On(Items, "item.armour.tumblers_leathers", "\"prop.ghost_step\"", "\"prop.low_stance\""));
         Fails(new ArmourOneVerbCheck(), set, Families, $"$.families[{Index(Families, "family.leather")}].verb");
     }
 

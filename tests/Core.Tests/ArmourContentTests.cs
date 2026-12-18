@@ -91,7 +91,8 @@ public class ArmourContentTests
     public void Each_family_has_one_mundane_item_whose_block_equals_the_familys(string f, string id)
     {
         var family = Content.Find<FamilyDefinition>("family." + f)!;
-        var item = Assert.Single(Content.All<ItemDefinition>().Where(i => i.Family == family.Id));
+        // M1-17d-1: the AR 14.6 notables share the family; the mundane item is the one without a base.
+        var item = Assert.Single(Content.All<ItemDefinition>().Where(i => i.Family == family.Id && i.Base is null));
 
         Assert.Equal(id, item.Id);
         Assert.Equal(ItemsKind.File, item.File);
@@ -124,7 +125,8 @@ public class ArmourContentTests
     {
         var items = Content.All<ItemDefinition>().Where(i => i.Category is ItemCategory.Armour or ItemCategory.Shield).ToArray();
 
-        Assert.Equal(5, items.Length);
+        // M1-17d-1: + the 11 AR 14.6 notables.
+        Assert.Equal(16, items.Length);
         Assert.All(items, item =>
         {
             Assert.Equal(Rules.Inventory.BulkySize, item.Size);

@@ -200,7 +200,8 @@ public class WeaponContentTests
         Assert.Equal(15, Content.All<FamilyDefinition>().Count(f => f.Wave == Wave.M1 && f.Category is ItemCategory.Weapon or ItemCategory.Focus));
         // M1-16e-1 Task 6: the notables. The 15 mundane items have no base; the 12 notables have one.
         Assert.Equal(15, Content.All<ItemDefinition>().Count(i => i.Category == ItemCategory.Weapon && i.Base is null));
-        Assert.Equal(12, Content.All<ItemDefinition>().Count(i => i.Base is not null));
+        // M1-17d-1: the 11 armour and shield notables have a base too; this count is the weapon notables'.
+        Assert.Equal(12, Content.All<ItemDefinition>().Count(i => i.Category == ItemCategory.Weapon && i.Base is not null));
     }
 
     [Theory]
