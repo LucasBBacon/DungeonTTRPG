@@ -156,12 +156,15 @@ public sealed record FamilyDefinition(
 
 /// <summary>
 /// An item record, <c>items/items.json</c>: <c>{id, family, category, kind?, tags?, rarity, size, equip: {slot},
-/// beltable, weapon?, base?, properties? {fixed}, armour?, shield?}</c>. Ids start <c>item.</c>. <see cref="Kind"/> is
+/// beltable, weapon?, base?, signature?, properties? {fixed, authored?}, armour?, shield?}</c>. Ids start <c>item.</c>. <see cref="Kind"/> is
 /// present exactly for a consumable, <see cref="Weapon"/> exactly for a weapon (M1-16a plan call 2), <see cref="Armour"/>
 /// exactly for armour and <see cref="Shield"/> exactly for a shield (AR 16.1; M1-17a Task 4); the rules a record must keep are
-/// <see cref="ItemRules.Check"/>. <see cref="Properties"/> holds the ids of the item's fixed <c>prop.*</c> records, in
-/// listed order (M1-16e-1 lead's call 1; empty for none, never default). <see cref="Base"/> names the mundane weapon a
-/// notable is built on; a notable's <see cref="Weapon"/> is its base's block, copied by the loader (lead's call 14).
+/// <see cref="ItemRules.Check"/>. <see cref="Properties"/> holds the ids of the item's <c>prop.*</c> records: the fixed
+/// ones in listed order, then <see cref="AuthoredProperty"/> when present (M1-16e-1 lead's call 1; M1-17d-1 lead's call 5;
+/// empty for none, never default). <see cref="Base"/> names the mundane weapon, armour or shield a notable is built on; a
+/// notable's <see cref="Weapon"/>, <see cref="Armour"/> or <see cref="Shield"/> is its base's block, copied by the loader
+/// (lead's call 14). <see cref="Signature"/> marks a signature item, whose one authored line sits outside its budget
+/// (ITEMS 12.5).
 /// </summary>
 public sealed record ItemDefinition(
     string File,
@@ -178,15 +181,20 @@ public sealed record ItemDefinition(
     ImmutableArray<string> Properties = default,
     string? Base = null,
     ArmourItem? Armour = null,
-    ShieldItem? Shield = null) : ContentRecord(File, Id)
+    ShieldItem? Shield = null,
+    bool Signature = false,
+    string? AuthoredProperty = null) : ContentRecord(File, Id)
 {
-    /// <summary>The ids of the item's fixed properties, in listed order; a default array reads as empty.</summary>
+    /// <summary>
+    /// The ids of the item's properties: the fixed ones in listed order, then the authored one when present. Every reader
+    /// sees every line; only the budget leaves the authored one out (ITEMS 12.5). A default array reads as empty.
+    /// </summary>
     public ImmutableArray<string> Properties { get; init; } = Properties.IsDefault ? ImmutableArray<string>.Empty : Properties;
 
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(14);
+        w.BeginRecord(16);
         w.String(0, Id);
         w.String(1, Family);
         w.Enum(2, Category);
@@ -201,6 +209,8 @@ public sealed record ItemDefinition(
         w.OptionalString(11, Base);
         w.OptionalRecord(12, Armour);
         w.OptionalRecord(13, Shield);
+        w.Bool(14, Signature);
+        w.OptionalString(15, AuthoredProperty);
         w.EndRecord();
     }
 }

@@ -133,12 +133,15 @@ public class WeaponRecordTests
     [Fact]
     public void Properties_and_base_change_the_canonical_bytes()
     {
-        // M1-16e-1 Task 3: fields 10 (properties) and 11 (base) of the item record.
+        // M1-16e-1 Task 3: fields 10 (properties) and 11 (base) of the item record; fields 14 (signature) and 15
+        // (authored), M1-17d-1.
         var item = Load(Longsword(LongswordWeapon)).Find<ItemDefinition>(ItemId)!;
         byte[] bytes = CanonicalWriter.Serialize(item);
 
         Assert.NotEqual(bytes, CanonicalWriter.Serialize(item with { Properties = ["prop.quickdraw"] }));
         Assert.NotEqual(bytes, CanonicalWriter.Serialize(item with { Base = "item.weapon.longsword" }));
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(item with { Signature = true }));
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(item with { AuthoredProperty = "prop.unbowed" }));
         Assert.NotEqual(
             CanonicalWriter.Serialize(item with { Properties = ["prop.quickdraw", "prop.forestroke"] }),
             CanonicalWriter.Serialize(item with { Properties = ["prop.forestroke", "prop.quickdraw"] }));

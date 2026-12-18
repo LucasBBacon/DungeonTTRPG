@@ -83,7 +83,7 @@ public class ItemPropertiesTests
     [Fact]
     public void The_repository_potion_is_common_without_a_base_and_loads()
     {
-        // pin: passes at HEAD. The base rule reads weapon items only.
+        // pin: passes at HEAD. Only weapons, armour and shields take a base (M1-17d-1).
         var potion = ItemFixtures.Repository().Find<ItemDefinition>(ItemFixtures.HealingPotion)!;
 
         Assert.Equal(Rarity.Common, potion.Rarity);
