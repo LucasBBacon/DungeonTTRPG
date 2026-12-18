@@ -1,5 +1,6 @@
 using System;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.Items;
 
@@ -156,6 +157,94 @@ public static class Armour
         ArgumentNullException.ThrowIfNull(s);
         var u = s.FindUnit(unit) ?? throw new ArgumentException($"Unit {unit.Value} is not in the state.", nameof(unit));
         return PartsOf(rules, s, u).Shield;
+    }
+
+    /// <summary>
+    /// The Strength threshold of <paramref name="item"/> (AR 7.1, AR 16.2): for armour, its family's
+    /// <see cref="ArmourFamilyFacts.StrengthClass"/>; for a shield, its family's <see cref="ShieldFamilyFacts.StrengthClass"/>;
+    /// read through <see cref="ArmourTuning.Threshold"/>, so null for <see cref="ArmourStrengthClass.None"/>. Null for any
+    /// item that is neither armour nor a shield. Throws <see cref="InvalidOperationException"/> naming the family when an
+    /// armour or shield item's family is missing or lacks the matching facts (critic S9).
+    /// </summary>
+    public static int? Threshold(RulesContext rules, ItemDefinition item)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.Armour is not null)
+        {
+            var facts = rules.FindFamily(item.Family)?.Armour ?? throw new InvalidOperationException(
+                $"Armour {item.Id} names the family \"{item.Family}\", which is missing or has no armour facts.");
+            return rules.Armour.Threshold(facts.StrengthClass);
+        }
+
+        if (item.Shield is not null)
+        {
+            var facts = rules.FindFamily(item.Family)?.Shield ?? throw new InvalidOperationException(
+                $"Shield {item.Id} names the family \"{item.Family}\", which is missing or has no shield facts.");
+            return rules.Armour.Threshold(facts.StrengthClass);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The one strain test (M1-17c Review Focus 1): <paramref name="strength"/> is below <paramref name="threshold"/>;
+    /// never with no threshold. <see cref="IsStrainedBy"/> and the speed base both call it, so they never disagree.
+    /// </summary>
+    internal static bool Strains(int? threshold, long strength) => threshold is { } t && strength < t;
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> is Strained by <paramref name="item"/> (AR 7.1; open questions ruling 1): its
+    /// Strength excluding conditions (gear counted, conditions not) is below the item's <see cref="Threshold"/>. Strength
+    /// is folded only when there is a threshold. False for weapons and other items. Never a condition; never a refusal.
+    /// Per item (lead's call 6): Strain turns off that item's verb (the verb gate reads it).
+    /// </summary>
+    public static bool IsStrainedBy(RulesContext rules, GameState s, UnitId unit, ItemDefinition item) =>
+        Threshold(rules, item) is { } threshold
+        && Strains(threshold, Effects.Effects.NumberExcludingConditions(rules, s, unit, StatIds.Number(Ability.Strength)));
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> is Strained (AR 7.1, AR 16.3 <c>IsStrained</c>; open questions ruling 1): by its
+    /// worn armour or its active-set shield (<see cref="WornOf"/>, <see cref="ActiveShieldOf"/>; a
+    /// <see cref="RulesContext.MonsterArmours"/> entry decides alone). Gear Strength counts, condition Strength does not.
+    /// Derived: never a condition; never a refusal. AC and other properties are kept (lead's call 22). Throws
+    /// <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static bool IsStrained(RulesContext rules, GameState s, UnitId unit)
+    {
+        var u = UnitOf(rules, s, unit);
+        return (WornOf(rules, s, u) is { } worn && IsStrainedBy(rules, s, unit, worn))
+            || (ActiveShieldOf(rules, s, u) is { } shield && IsStrainedBy(rules, s, unit, shield));
+    }
+
+    /// <summary>
+    /// <see cref="Weapons.StrainedReason"/> if <paramref name="unit"/> <see cref="IsStrainedBy"/> <paramref name="item"/>,
+    /// else null (AR 7.1, AR 16.3; open questions ruling 1): a warning, never a refusal and never a condition.
+    /// <see cref="CanWear"/> is unchanged.
+    /// </summary>
+    public static string? StrengthWarning(RulesContext rules, GameState s, UnitId unit, ItemDefinition item) =>
+        IsStrainedBy(rules, s, unit, item) ? Weapons.StrainedReason : null;
+
+    /// <summary>
+    /// The Strength <paramref name="unit"/> needs (AR 7.1's verdict "needs Str +1"; lead's call 12; open questions ruling
+    /// 1): the larger <see cref="Threshold"/> among its worn armour and active-set shield that it
+    /// <see cref="IsStrainedBy"/>, else null. The threshold, not the gap. Never a condition; never a refusal. Throws
+    /// <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    public static int? StrainNeed(RulesContext rules, GameState s, UnitId unit)
+    {
+        var u = UnitOf(rules, s, unit);
+        int? worn = WornOf(rules, s, u) is { } armour && IsStrainedBy(rules, s, unit, armour) ? Threshold(rules, armour) : null;
+        int? held = ActiveShieldOf(rules, s, u) is { } shield && IsStrainedBy(rules, s, unit, shield) ? Threshold(rules, shield) : null;
+        return worn is { } w && held is { } h ? Math.Max(w, h) : worn ?? held;
+    }
+
+    // The unit, after the null guards; throws ArgumentException for a unit not in the state.
+    private static Unit UnitOf(RulesContext rules, GameState s, UnitId unit)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        return s.FindUnit(unit) ?? throw new ArgumentException($"Unit {unit.Value} is not in the state.", nameof(unit));
     }
 
     /// <summary>
