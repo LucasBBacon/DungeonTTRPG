@@ -684,6 +684,14 @@ active set still strains. Fitted is eligible on heavy armour only. No M1
 notable carries it; it is tested on a fixture notable
 (`ArmourStrainTests.Fitted_lifts_the_strain`).
 
+**As built in M1-17d-2:** a Strained shield's bash keeps its roll (no
+attack disadvantage: the frame's `Strained` stays false, as weapons 10.1's
+disadvantage is for weapons only), but its Push is off: the verb gate
+reads `Armour.IsStrainedBy(shield)` in `WeaponAttack.FrameOf` (**M1-17d-2
+lead's call 7**). It is unreachable on M1 data (`family.shield` has
+`strengthClass: none`) and tested on the `ArmourFixtures.HeavyShieldEdit`
+overlay.
+
 ### 7.2 Training (hard)
 
 **(lead's call)**
@@ -1037,6 +1045,40 @@ never read from the damage:
   included. Until it clears at the start of the unit's own turn, the
   buckler gives no AC, and visible AC reads the flag.
 
+**As built in M1-17d-2:** the bash is `AttackMode.Bash` (log name
+`bash`) with `AttackKind.Bash`, both appended last.
+- **Source and ability.** The source is the active set's off-hand shield
+  (`Armour.BashShield`; the source's hand is Off, the only hand a shield
+  sits in). The ability stays `act.attack`: role Primary, one Attack-action
+  attack, never an off-hand attack, counted in `AttacksDeclared` (**M1-17d-2
+  lead's calls 1 and 17**). Only a main-hand weapon-attack ability of attack cost,
+  with no monster profile and no declared ability, may bash (`Ready`
+  refuses the rest `InvalidOption`; lead's call 2), and no bashing shield
+  in the active set is `NoWeapon` (lead's call 4). A profiled monster or seam unit is refused
+  (10.5; lead's call 3).
+- **The roll.** Strength + proficiency to hit, the proficiency by shield
+  training (`Armour.IsShieldTrained`, never the weapon seam); Strength flat
+  to damage; never Exploit. The die is the shield's `bash` die, and the
+  type goes through `Properties.TypeOf`, so Spiked Boss bashes piercing
+  even when the bash is untrained or Strained (lead's call 5).
+- **The Push** is the bash's verb: Heavy Push and Driving on a shield act
+  through it, and it is off when the shield is untrained or Strained (7.1),
+  with no attack disadvantage either way (lead's calls 6 and 7). It is an
+  optional verb and can be declined; an untrained or Strained bash stays
+  declinable as a no-op (lead's call 8). Parry answers the bash, on the
+  unit's own turn and as an opportunity attack (lead's call 10).
+- **Preview.** An untrained bash warns `UntrainedShield` ("Not trained
+  with shields", a new greyed row; M1-25 may reword it) and a Strained one
+  `StrengthThreshold` (`Armour.StrengthWarning`); the preview's `Strained`
+  stays false (lead's call 11). `DerivedDice` holds the bash dice, never
+  with Exploit (lead's call 12).
+- **The opportunity attack** picks the bash after the haft strike and
+  before the improvised blow, at distance 1, for a shield-trained holder
+  (owner answer Q6 (b); lead's call 9).
+- **A weapon attack for every own-turn fact** (extends "like Shove", which
+  governs the cost only): it ends Aim's first-attack window, ends a
+  Lunging grant and is bound by a Lunging lock (lead's call 17).
+
 ### 10.3 Interpose (party version)
 
 As enemies 17.1 defines it **(settled; party wording lead's call)**:
@@ -1112,6 +1154,12 @@ A monster's shield bash exists only if it is authored as one of its two
 at-wills, and is then priced in the at-will band and by the forced-movement
 scorer. The M1 soldier (warhammer + Shove) has none. **(lead's call;
 AR-24)**
+
+**As built in M1-17d-2:** a profiled monster or a `MonsterArmours` seam
+unit is refused the bash (`InvalidOption`): the seam's shield has no
+inventory instance. The authored bash at-will is carried to M1-22. An
+unprofiled enemy holding a shield bashes as a hero does, since
+`IsMonster` is the engine's monster test (**M1-17d-2 lead's call 3**).
 
 ## 11. Bounds
 
@@ -1587,8 +1635,9 @@ Reliquary (Reliquary Shield, Uncommon): Raise, Guarding.
   `QuickdrawTypeConflict`, whose label now says "type-changing item";
   lead's call 16). Spiked Boss's piercing bash, Wicket Shield's Heavy
   Push and Driving on a shield ship here and go live with the bash in
-  M1-17d-2 (lead's call 15). Forewarned, Ghost Step, Low Stance, Raise,
-  Hailguard and Shadowed go live in M1-17f, and Unbowed, Adamant and
+  M1-17d-2 (lead's call 15; **built**: `ShieldBashPropertyTests`).
+  Forewarned, Ghost Step, Low Stance, Raise, Hailguard and Shadowed go
+  live in M1-17f, and Unbowed, Adamant and
   Double Ring in M1-17g. Each inert record is pinned by
   `ArmourPropertyInertTests`, naming its PR.
 - **Properties survive the verb switch-off;** only signatures go off with

@@ -181,6 +181,11 @@ public class ReceiveWeaponTests
             (R, Armed(R, null, Dagger)),
             (R, Armed(R, null)),
             (R, Armed(R, Pike, str: 0)),
+
+            // M1-17d-2 (pin: passes at HEAD; control OpportunityWeaponTests.A_trained_shield_picks_the_bash_at_1): a
+            // shield bash is an opportunity weapon, never a Receive weapon, so `some` stays 3.
+            (R, Armed(R, null, ItemFixtures.Shield)),
+            (R, Armed(R, "item.weapon.sling", ItemFixtures.Shield)),
         };
         int some = 0;
         foreach (var (rules, s) in states)
@@ -196,6 +201,18 @@ public class ReceiveWeaponTests
         }
 
         Assert.Equal(3, some);
+    }
+
+    [Fact]
+    public void A_shield_never_Receives()
+    {
+        // M1-17d-2: the shield bash is never a Receive weapon (W 7.1 "with this weapon"). Pin: passes at HEAD; control
+        // OpportunityWeaponTests.A_trained_shield_picks_the_bash_at_1.
+        var s = Armed(R, null, ItemFixtures.Shield);
+        for (int d = 1; d <= 3; d++)
+        {
+            Assert.Null(Pick(R, s, d));
+        }
     }
 
     [Fact]

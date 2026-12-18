@@ -224,8 +224,8 @@ internal static class Threat
     /// Chebyshev distance <c>d</c> of 1 up to <see cref="Items.WeaponsTuning.ReachMax"/> from the holder, seen from the
     /// holder's square (<see cref="Sight.CanSee"/>, symmetric), and struck by the holder's opportunity weapon at
     /// <c>d</c> (<see cref="WeaponAttack.OpportunityWeapon"/>): reach weapons threaten their reach (2, or 3 with Long
-    /// Haft), the haft, an improvised blow and the unarmed strike threaten 1, so an itemless unit still threatens 1 (owner
-    /// answer 9). With reach 2 or more a square can be in range but unseen, past a wall corner (the M1-14b "Reach 2+"
+    /// Haft), the haft, the shield bash, an improvised blow and the unarmed strike threaten 1, so an itemless unit still
+    /// threatens 1 (owner answer 9). With reach 2 or more a square can be in range but unseen, past a wall corner (the M1-14b "Reach 2+"
     /// carry); at distance 1 a square next to an in-zone square is always seen, as a sealed diagonal has both orthogonals
     /// walled.
     /// </summary>

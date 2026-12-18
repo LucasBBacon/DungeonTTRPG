@@ -17,9 +17,10 @@ using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
 /// M1-16d-1 Task 3 (lead's calls 5 and 6; owner answers 9 and 15; W 8 :1012-1026, W 9.5): the opportunity-attack weapon
-/// pick, <see cref="WeaponAttack.OpportunityWeapon"/>. A hero tries its main hand, its off hand, the haft, an improvised
-/// blow, then the unarmed strike; a monster its first reaching profile, then the haft, then the punch. Every step needs an
-/// error-free <see cref="WeaponAttack.Source"/>. The holder (1) stands alone at (0,0); the pick reads no target.
+/// pick, <see cref="WeaponAttack.OpportunityWeapon"/>. A hero tries its main hand, its off hand, the haft, the shield bash
+/// when shield-trained (M1-17d-2, owner answer Q6 (b)), an improvised blow, then the unarmed strike; a monster its first
+/// reaching profile, then the haft, then the punch. Every step needs an error-free <see cref="WeaponAttack.Source"/>. The
+/// holder (1) stands alone at (0,0); the pick reads no target.
 /// </summary>
 public class OpportunityWeaponTests
 {
@@ -46,8 +47,8 @@ public class OpportunityWeaponTests
     private static GameState Alone(Unit unit) => GameState.Create(Open, [unit], 7);
 
     // The hero at (0,0), main and off as given.
-    private static GameState Armed(RulesContext rules, string? main, string? off = null) =>
-        Arm(rules, Alone(Hero(1, 0, 0)), H, main, off);
+    private static GameState Armed(RulesContext rules, string? main, string? off = null, int str = 0) =>
+        Arm(rules, Alone(Hero(1, 0, 0, str: str)), H, main, off);
 
     // An enemy at (0,0) holding `abilities` (sorted here) and nothing else.
     private static GameState Monster(params string[] abilities) =>
@@ -171,14 +172,98 @@ public class OpportunityWeaponTests
     [Fact]
     public void An_empty_hand_picks_the_unarmed_strike()
     {
-        // focus bash (W 14) and shield bash (W 17.9) not built: a focus or shield holder falls to the unarmed strike until
-        // M1-17 (shield) / M2 (foci).
-        foreach (var s in new[] { Armed(R, null), Armed(R, null, ItemFixtures.Shield), Armed(R, Wand.Id) })
+        // The focus bash (W 14) is not built: a focus holder falls to the unarmed strike until M2. (M1-17d-2 lead's call 9:
+        // the shield scene moved to A_trained_shield_picks_the_bash_at_1.)
+        foreach (var s in new[] { Armed(R, null), Armed(R, Wand.Id) })
         {
             Assert.Equal((Attack, AttackMode.Unarmed), Pick(R, s, 1));
             Assert.Null(Pick(R, s, 2));
             Assert.Equal(AttackKind.Unarmed, SourceOf(R, s, 1).Kind);
         }
+    }
+
+    // --- The shield bash (M1-17d-2; owner answer Q6 (b); lead's call 9) ---
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("item.test.wand")]
+    public void A_trained_shield_picks_the_bash_at_1(string? main)
+    {
+        // A bare main hand, or a focus beside the shield.
+        var s = Armed(R, main, ItemFixtures.Shield);
+        Assert.Equal((Attack, AttackMode.Bash), Pick(R, s, 1));
+        Assert.Equal(AttackKind.Bash, SourceOf(R, s, 1).Kind);
+        Assert.Null(Pick(R, s, 2));
+    }
+
+    [Fact]
+    public void A_sling_and_a_shield_pick_the_bash()
+    {
+        // The Q6 (b) discriminator: the bash comes before the improvised blow.
+        Assert.Equal((Attack, AttackMode.Bash), Pick(R, Armed(R, Sling, ItemFixtures.Shield), 1));
+
+        // The control: the sling alone clubs.
+        Assert.Equal((Attack, AttackMode.Improvised), Pick(R, Armed(R, Sling), 1));
+    }
+
+    [Fact]
+    public void An_untrained_shield_falls_through_the_bash()
+    {
+        var untrained = R.WithArmourTraining([new UnitArmourTraining(H, ArmourTraining.Heavy, false)]);
+        Assert.Equal((Attack, AttackMode.Unarmed), Pick(untrained, Armed(untrained, null, ItemFixtures.Shield), 1));
+        Assert.Equal((Attack, AttackMode.Improvised), Pick(untrained, Armed(untrained, Sling, ItemFixtures.Shield), 1));
+
+        // The control (lead's call 9): Ready accepts an untrained bash, so the pick's own training gate does the work.
+        var s = Armed(untrained, null, ItemFixtures.Shield);
+        Assert.Equal(CommandError.None, WeaponAttack.Source(untrained, s, H, untrained.Ability(Attack), AttackMode.Bash, 1).Error);
+    }
+
+    [Fact]
+    public void A_shield_in_set_B_does_not_bash()
+    {
+        var s = Arm(R, Alone(Hero(1, 0, 0)), H, null, ItemFixtures.Shield, WeaponSetId.B);
+        Assert.Equal((Attack, AttackMode.Unarmed), Pick(R, s, 1));
+    }
+
+    [Fact]
+    public void A_main_hand_weapon_comes_before_the_bash()
+    {
+        var s = Armed(R, Longsword, ItemFixtures.Shield);
+        Assert.Equal((Attack, AttackMode.Melee), Pick(R, s, 1));
+        Assert.Equal(AttackKind.Melee, SourceOf(R, s, 1).Kind);
+    }
+
+    [Fact]
+    public void A_monster_never_picks_the_bash()
+    {
+        // Pin: passes at HEAD; control A_trained_shield_picks_the_bash_at_1. A profiled hero holds no profiled ability, so
+        // the monster branch ends at the punch; Ready refuses its bash (the monster check).
+        var profiled = R.WithMonsterProfiles([new MonsterAttackProfile(H, MonsterPikeId, 0, Item(R, Pike), false, null)]);
+        var p = Armed(profiled, null, ItemFixtures.Shield);
+        Assert.Equal((Attack, AttackMode.Unarmed), Pick(profiled, p, 1));
+        Assert.Equal(
+            CommandError.InvalidOption,
+            WeaponAttack.Source(profiled, p, H, profiled.Ability(Attack), AttackMode.Bash, 1).Error);
+
+        // A seam hero is not a monster: it reaches the bash step, Ready refuses it, and the pick falls to the punch.
+        var seam = R.WithMonsterArmour([new MonsterArmour(H, null, null, Item(R, ItemFixtures.Shield))]);
+        var m = Armed(seam, null, ItemFixtures.Shield);
+        Assert.Equal((Attack, AttackMode.Unarmed), Pick(seam, m, 1));
+        Assert.Equal(CommandError.InvalidOption, WeaponAttack.Source(seam, m, H, seam.Ability(Attack), AttackMode.Bash, 1).Error);
+    }
+
+    // The shield family overlaid to a heavy Strength class (AR 7.1), so a Strength 0 hero is Strained by the shield.
+    private static readonly RulesContext HeavyShieldR = RulesWith(
+        [AbilityFixtures.Opportunity(), MonsterPike, NaturalBite],
+        ItemFixtures.RepositoryWith(ArmourFixtures.HeavyShieldEdit, EffectsEdit([])));
+
+    [Fact]
+    public void A_strained_trained_shield_still_bashes()
+    {
+        // Lead's call 9: the pick reads training only; a Strained bash still beats the fallbacks, without its Push.
+        var s = Armed(HeavyShieldR, null, ItemFixtures.Shield, str: 0);
+        Assert.True(Armour.IsStrainedBy(HeavyShieldR, s, H, Item(HeavyShieldR, ItemFixtures.Shield)));
+        Assert.Equal((Attack, AttackMode.Bash), Pick(HeavyShieldR, s, 1));
     }
 
     [Theory]
@@ -320,16 +405,18 @@ public class OpportunityWeaponTests
     [Fact]
     public void The_pick_draws_nothing()
     {
-        var s = Armed(R, Pike);
-        var rng = s.Rng;
-        var digest = StateDigest.Of(s);
-        for (int d = 0; d <= 4; d++)
+        foreach (var s in new[] { Armed(R, Pike), Armed(R, null, ItemFixtures.Shield) })
         {
-            _ = WeaponAttack.OpportunityWeapon(R, s, H, d);
-        }
+            var rng = s.Rng;
+            var digest = StateDigest.Of(s);
+            for (int d = 0; d <= 4; d++)
+            {
+                _ = WeaponAttack.OpportunityWeapon(R, s, H, d);
+            }
 
-        Assert.Same(rng, s.Rng);
-        Assert.Equal(digest, StateDigest.Of(s));
+            Assert.Same(rng, s.Rng);
+            Assert.Equal(digest, StateDigest.Of(s));
+        }
     }
 
     // --- M1-16d-1 Task 4: the opportunity attack is a weapon attack (lead's calls 4, 7, 19 and 21; W 7.2 rule 3, W 8) ---
@@ -808,5 +895,67 @@ public class OpportunityWeaponTests
         Assert.Equal([typeof(ExploitApplied), typeof(ConditionEnded), typeof(UnitMoved)], Types(r)[^3..]);
         var ended = (ConditionEnded)r.Events[^2];
         Assert.Equal((Conditions.HiddenId, H), (ended.ConditionId, ended.Holder));
+    }
+
+    // --- The shield bash as the OA (M1-17d-2; owner answer Q6 (b)) ---
+
+    [Fact]
+    public void A_shield_bash_OA_pushes_the_mover_and_ends_its_move()
+    {
+        GameState Make(ulong seed) => OaScene(R, seed, Reacting(Hero(1, 1, 1, str: 2)), null, ItemFixtures.Shield);
+        var s = Seeded(Make, x => Leave(R, x).Events, Hit);
+        var r = Leave(R, s);
+
+        var d = Opportunity(r, H);
+        Assert.Equal((AttackKind.Bash, (string?)ItemFixtures.Shield), (d.AttackMode, d.Weapon));
+        var push = Assert.Single(r.Events.OfType<VerbFired>(), v => v.Verb == VerbIds.Push);
+        Assert.Equal(VerbResult.Applied, push.Result);
+        var forced = Assert.Single(r.Events.OfType<ForcedMoved>(), f => f.Moved == M);
+        Assert.Equal(1, forced.Squares);
+
+        // The mover's move ends: nothing of it moves after the Push.
+        int verb = r.Events.IndexOf(push);
+        Assert.DoesNotContain(r.Events.Skip(verb + 1), e => e is UnitMoved m && m.Unit == M);
+    }
+
+    // The fixture Driving shield (as ShieldBashPropertyTests.R): the effect records kept by the effects edit.
+    private static readonly RulesContext DrivingR = RulesWith(
+        [AbilityFixtures.Opportunity(), MonsterPike, NaturalBite],
+        ItemFixtures.RepositoryWith(
+        [
+            EffectsEdit([]),
+            .. PropertyFixtures.Notable("item.shield.test_driving_shield", ItemFixtures.Shield, "common", "prop.driving"),
+        ]));
+
+    [Fact]
+    public void A_Driving_shield_OA_never_drives()
+    {
+        // Lead's call 16: Driving never steps on an opportunity attack.
+        GameState Make(ulong seed) =>
+            OaScene(DrivingR, seed, Reacting(Hero(1, 1, 1, str: 2)), null, "item.shield.test_driving_shield");
+        var s = Seeded(Make, x => Leave(DrivingR, x).Events, Hit);
+        var r = Leave(DrivingR, s);
+
+        Assert.Equal(AttackKind.Bash, Opportunity(r, H).AttackMode);
+        Assert.Single(r.Events.OfType<VerbFired>(), v => v.Verb == VerbIds.Push && v.Result == VerbResult.Applied);
+        Assert.Single(r.Events.OfType<ForcedMoved>(), f => f.Moved == M);
+        Assert.DoesNotContain(r.Events, e => e is UnitMoved m && m.Unit == H);
+    }
+
+    [Fact]
+    public void A_bash_OA_from_hiding_takes_no_Exploit()
+    {
+        // As An_OA_from_hiding_ends_Hidden_after_ExploitApplied: the Hidden reactor (Dexterity 3) bashes with advantage,
+        // but the bash is Strength-based and never takes Exploit (AR 10.2); the OA still ends Hidden.
+        GameState Make(ulong seed) =>
+            Conditions.Insert(R, OaScene(R, seed, Reacting(Hero(1, 1, 1, dex: 3)), null, ItemFixtures.Shield), Conditions.HiddenId, H, new EffectSource(H), ConditionInsert.None).Next;
+        var s = Seeded(Make, x => Leave(R, x).Events, Hit);
+        var r = Leave(R, s);
+
+        var d = Opportunity(r, H);
+        Assert.Equal((AttackKind.Bash, (string?)ItemFixtures.Shield), (d.AttackMode, d.Weapon));
+        Assert.Equal(RollMode.Advantage, d.RollMode);
+        Assert.DoesNotContain(r.Events, e => e is ExploitApplied);
+        Assert.Contains(r.Events, e => e is ConditionEnded c && c.ConditionId == Conditions.HiddenId && c.Holder == H);
     }
 }

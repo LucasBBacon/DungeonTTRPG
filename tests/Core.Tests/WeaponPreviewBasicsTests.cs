@@ -37,11 +37,11 @@ public class WeaponPreviewBasicsTests
 
     private static readonly RulesContext R = Rules();
 
-    // The hero (1) at (0,0) and the foe (2) at (distance, 0) on the open map, armed, in a fight.
-    private static GameState Scene(RulesContext rules, Unit hero, int distance, string? main)
+    // The hero (1) at (0,0) and the foe (2) at (distance, 0) on the open map, armed (`off` in the off hand), in a fight.
+    private static GameState Scene(RulesContext rules, Unit hero, int distance, string? main, string? off = null)
     {
         var s = GameState.Create(Open, [hero, Foe(2, distance, 0)], 7);
-        s = Arm(rules, s, H, main);
+        s = Arm(rules, s, H, main, off);
         return InFight(s, H, F);
     }
 
@@ -98,6 +98,60 @@ public class WeaponPreviewBasicsTests
         Assert.Equal(plan.Setup, t.Setup);
         Assert.Equal((plan.Strained, plan.Spec.Trained, plan.RangedInMelee), (attack.Strained, attack.Trained, attack.RangedInMelee));
         Assert.Empty(attack.Warnings);
+    }
+
+    // M1-17d-2 (AR 10.2; plan departure: not a Kinds row, whose weapon is the main-hand argument): the keen Dexterity
+    // hero's bash previews Strength, the shield's parts and no Exploit, as its plan does.
+    [Fact]
+    public void A_bash_previews_Strength_parts_and_no_Exploit()
+    {
+        var s = Give(Scene(R, Hero(1, 0, 0, 1, 3), 1, null, off: ItemFixtures.Shield), H, KeenId);
+        var t = Only(PreviewOf(R, s, AttackMode.Bash));
+        var plan = WeaponAttack.Plan(R, Paid(R, s), H, R.Ability(Attack), AttackMode.Bash, F);
+
+        var attack = Assert.IsType<WeaponAttackPreview>(t.Attack);
+        Assert.Equal(AttackKind.Bash, attack.Kind);
+        Assert.Equal(Ability.Strength, attack.Ability);
+        Assert.Equal(ItemFixtures.Shield, attack.Weapon);
+        Assert.Equal(0, attack.ExploitDice);
+        Assert.Equal(0, plan.ExploitDice);
+        Assert.Equal(plan.Parts.ToArray(), t.Parts.ToArray());
+        Assert.Equal(plan.Setup, t.Setup);
+        Assert.Empty(attack.Warnings);
+    }
+
+    // The shield family overlaid to a heavy Strength class (AR 7.1), keeping the effect records.
+    private static readonly RulesContext HeavyShieldR = RulesWith(
+        [],
+        ItemFixtures.RepositoryWith(ArmourFixtures.HeavyShieldEdit, EffectsEdit([])));
+
+    // M1-17d-2 (lead's call 11): a bash warns UntrainedShield for an untrained shield and StrengthThreshold for a strained
+    // one, read from the attacker (the foe has Strength 0, so reading it would strain a heavy shield). Strained stays false.
+    [Theory]
+    [InlineData("trained", 1, "")]
+    [InlineData("untrained", 1, "UntrainedShield")]
+    [InlineData("strained", 0, "StrengthThreshold")]
+    [InlineData("both", 0, "StrengthThreshold,UntrainedShield")]
+    [InlineData("weapon-untrained only", 1, "")]
+    [InlineData("heavy trained not strained", 1, "")]
+    public void A_bash_warns_for_an_untrained_or_strained_shield(string row, int str, string expected)
+    {
+        var untrainedShield = new[] { new UnitArmourTraining(H, ArmourTraining.Heavy, false) };
+        var rules = row switch
+        {
+            "untrained" => R.WithArmourTraining([.. untrainedShield]),
+            "strained" => HeavyShieldR,
+            "both" => HeavyShieldR.WithArmourTraining([.. untrainedShield]),
+            "weapon-untrained only" => R.WithUntrainedUnits([H]),
+            "heavy trained not strained" => HeavyShieldR,
+            _ => R,
+        };
+        var s = Scene(rules, Hero(1, 0, 0, str), 1, null, off: ItemFixtures.Shield);
+        var attack = Assert.IsType<WeaponAttackPreview>(Only(PreviewOf(rules, s, AttackMode.Bash)).Attack);
+
+        Assert.Equal(AttackKind.Bash, attack.Kind);
+        Assert.Equal(expected.Length == 0 ? [] : expected.Split(','), attack.Warnings.ToArray());
+        Assert.False(attack.Strained);
     }
 
     [Fact]

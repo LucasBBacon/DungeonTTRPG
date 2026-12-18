@@ -134,7 +134,7 @@ public static class Reactions
     /// The window for <paramref name="trigger"/> on <paramref name="defender"/>, opened after the d20 is drawn and before
     /// the outcome is decided (plan calls 10 to 12). Tier 1 first (AR 10.4; M1-16d-1 lead's call 12): on an attack roll
     /// by <paramref name="attacker"/> that is <paramref name="melee"/> (<see cref="WeaponAttack.IsMeleeRoll"/>: Parry's
-    /// <c>melee</c> delivery is the incoming roll's, owner answer 14), with no <paramref name="after"/>, Parry is walked
+    /// <c>melee</c> delivery is the incoming roll's, owner answer 14; a shield bash is one), with no <paramref name="after"/>, Parry is walked
     /// when it is offered (<see cref="ParryOffered"/>). It fires by its policy (<see cref="Mode"/> of
     /// <c>"verb.parry"</c>, <see cref="GuardFires"/> with <see cref="WeaponAttack.ParryBonus"/>). An "ask me" Parry of a
     /// party unit stops the walk and is returned as <c>Ask</c> (<c>"verb.parry"</c>), the state and setup untouched, as an

@@ -48,10 +48,7 @@ public class ArmourStrainTests
 
     private static readonly RulesContext HeavyShieldRules = RulesContext.Create(
         ItemFixtures.RepositoryWith(
-            ("items/families.json", t => t.Replace(
-                "\"id\": \"family.shield\", \"category\": \"shield\", \"wave\": \"M1\", \"strengthClass\": \"none\"",
-                "\"id\": \"family.shield\", \"category\": \"shield\", \"wave\": \"M1\", \"strengthClass\": \"heavy\"",
-                StringComparison.Ordinal)),
+            ArmourFixtures.HeavyShieldEdit,
             ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", StrengthRecords) + "]}")),
         items: ItemFixtures.All);
 
@@ -71,10 +68,7 @@ public class ArmourStrainTests
         ItemFixtures.RepositoryWith(
         [
             .. PropertyFixtures.Notable(FittedMail, ChainMail, "common", PropertyRules.FittedId),
-            ("items/families.json", t => t.Replace(
-                "\"id\": \"family.shield\", \"category\": \"shield\", \"wave\": \"M1\", \"strengthClass\": \"none\"",
-                "\"id\": \"family.shield\", \"category\": \"shield\", \"wave\": \"M1\", \"strengthClass\": \"heavy\"",
-                StringComparison.Ordinal)),
+            ArmourFixtures.HeavyShieldEdit,
             ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", StrengthRecords) + "]}"),
         ]),
         items: ItemFixtures.All);

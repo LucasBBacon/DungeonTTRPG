@@ -3,7 +3,8 @@ using System;
 namespace Dungeon.Core.Items;
 
 /// <summary>
-/// How an attack is made (WA-4): the four input modes. Reach and launcher follow from the weapon, never from the mode, so
+/// How an attack is made (WA-4): the five input modes <c>act.attack</c> takes (W 7.5 step 1): melee, throw, improvised,
+/// unarmed and, from M1-17d-2, the shield bash (AR 10.2). Reach and launcher follow from the weapon, never from the mode, so
 /// a melee-mode attack with a launcher is a shot. Combat reads it (the weapon attack's mode, M1-16b-2).
 /// </summary>
 public enum AttackMode
@@ -19,6 +20,9 @@ public enum AttackMode
 
     /// <summary>The unarmed strike (W 13); ignores what is held.</summary>
     Unarmed,
+
+    /// <summary>The shield bash (AR 10.2) with the active set's off-hand shield; ignores the main hand.</summary>
+    Bash,
 }
 
 /// <summary>
@@ -45,6 +49,12 @@ public enum AttackKind
 
     /// <summary>The unarmed strike (W 13).</summary>
     Unarmed,
+
+    /// <summary>
+    /// A shield bash (AR 10.2): the active set's off-hand shield, Strength to hit and damage, its own die and type; never an
+    /// off-hand attack, never Exploit.
+    /// </summary>
+    Bash,
 }
 
 /// <summary>
@@ -78,6 +88,7 @@ internal static class AttackModes
         AttackMode.Throw => "throw",
         AttackMode.Improvised => "improvised",
         AttackMode.Unarmed => "unarmed",
+        AttackMode.Bash => "bash",
         _ => throw new ArgumentOutOfRangeException(nameof(mode)),
     };
 
@@ -90,6 +101,7 @@ internal static class AttackModes
             case "throw": mode = AttackMode.Throw; return true;
             case "improvised": mode = AttackMode.Improvised; return true;
             case "unarmed": mode = AttackMode.Unarmed; return true;
+            case "bash": mode = AttackMode.Bash; return true;
             default: mode = default; return false;
         }
     }

@@ -91,7 +91,21 @@ public class VerbAvailabilityTests
         // The haft row is a plan-level pin: no legal M1 step reaches a distance-1 Receive (the Task 4 ruling).
         { "pike reach", AttackRole.Receive, "verb.receive" },
         { "pike haft", AttackRole.Receive, null },
+
+        // M1-17d-2 Task 3 (lead's calls 6 and 7; Review Focus 2; pin: passes at HEAD, control "trained bash"): the bash's
+        // verb is its shield's Push. Untrained or Strained turns it off (the Strained one with no attack disadvantage); the
+        // weapon seam's untrained set does not reach the shield; the reaction filter keeps Push.
+        { "trained bash", AttackRole.Primary, "verb.push" },
+        { "untrained bash", AttackRole.Primary, null },
+        { "strained bash", AttackRole.Primary, null },
+        { "weapon-untrained bash", AttackRole.Primary, "verb.push" },
+        { "opportunity bash", AttackRole.Opportunity, "verb.push" },
     };
+
+    // The shield strain test: the shield family overlaid to a heavy Strength class (AR 7.1), with the effect records.
+    private static readonly RulesContext HeavyShieldR = RulesWith(
+        [AbilityFixtures.Opportunity()],
+        ItemFixtures.RepositoryWith(ArmourFixtures.HeavyShieldEdit, EffectsEdit([])));
 
     [Theory]
     [MemberData(nameof(Cases))]
@@ -125,11 +139,24 @@ public class VerbAvailabilityTests
             "rapier melee" => LungeCase(),
             "aim melee" => HeroCase(AimRapier, 2, 1, "item.weapon.rapier", null),
             "dagger off hand" => OffHandCase(),
+            "trained bash" => HeroCase(R, 2, 1, null, AttackMode.Bash, off: ItemFixtures.Shield),
+            "untrained bash" => HeroCase(
+                R.WithArmourTraining([new UnitArmourTraining(A, ArmourTraining.Heavy, false)]), 2, 1, null, AttackMode.Bash, off: ItemFixtures.Shield),
+            "strained bash" => HeroCase(HeavyShieldR, 0, 1, null, AttackMode.Bash, off: ItemFixtures.Shield),
+            "weapon-untrained bash" => HeroCase(R.WithUntrainedUnits([A]), 2, 1, null, AttackMode.Bash, off: ItemFixtures.Shield),
+            "opportunity bash" => HeroCase(R, 2, 1, null, AttackMode.Bash, off: ItemFixtures.Shield),
             _ => throw new ArgumentException($"No case {name}.", nameof(name)),
         };
 
         var plan = WeaponAttack.Plan(rules, Paid(rules, s, ability), A, rules.Ability(ability), mode ?? AttackMode.Melee, B, role: role);
         Assert.Equal(expected, plan.Verb?.Id);
+        if (name == "strained bash")
+        {
+            // Lead's call 7: a Strained shield loses the verb only; W 10.1's attack disadvantage is for weapons.
+            Assert.Equal(RollMode.Normal, plan.Setup.Mode);
+            Assert.False(plan.Strained);
+            Assert.True(plan.Spec.Trained);
+        }
 
         // The own-turn preview has no role; the reaction previews are WeaponPreviewTests' (M1-16d-1 Task 11's
         // Opportunity_preview_equals_resolution, M1-16d-2 Task 9's Receive_preview_equals_resolution).
@@ -168,10 +195,10 @@ public class VerbAvailabilityTests
 
     // The hero (1) of Strength `str` at (0,0) holding `main`, the foe (2) at (distance, 0), in a fight; act.attack.
     private static (RulesContext, GameState, string, AttackMode?) HeroCase(
-        RulesContext rules, int str, int distance, string? main, AttackMode? mode)
+        RulesContext rules, int str, int distance, string? main, AttackMode? mode, string? off = null)
     {
         var s = GameState.Create(Open, [Hero(1, 0, 0, str), Foe(2, distance, 0)], 7);
-        s = Arm(rules, s, A, main);
+        s = Arm(rules, s, A, main, off);
         return (rules, InFight(s, A, B), Attack, mode);
     }
 

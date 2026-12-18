@@ -58,10 +58,7 @@ public class ArmourCostsTests
 
     private static readonly RulesContext HeavyShieldRules = RulesContext.Create(
         ItemFixtures.RepositoryWith(
-            ("items/families.json", t => t.Replace(
-                "\"id\": \"family.shield\", \"category\": \"shield\", \"wave\": \"M1\", \"strengthClass\": \"none\"",
-                "\"id\": \"family.shield\", \"category\": \"shield\", \"wave\": \"M1\", \"strengthClass\": \"heavy\"",
-                StringComparison.Ordinal)),
+            ArmourFixtures.HeavyShieldEdit,
             ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", StrengthRecords) + "]}")),
         items: ItemFixtures.All);
 

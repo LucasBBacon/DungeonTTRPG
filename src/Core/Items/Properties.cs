@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using Dungeon.Core.Content;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 
 namespace Dungeon.Core.Items;
@@ -24,6 +25,30 @@ public static class Properties
     {
         ArgumentNullException.ThrowIfNull(content);
         return Of(item, content.Find<PropertyDefinition>);
+    }
+
+    /// <summary>
+    /// The damage type of <paramref name="item"/>'s own damage (W 18.2 Converted, AR 14.5 Spiked Boss): the first property
+    /// record with a <see cref="TypeChangeMode.Whole"/> type change gives its first named type (the loader refuses a second
+    /// whole change on one item; a code-built fixture item bypasses that refusal and reads the first); else
+    /// <paramref name="baseType"/>. A <see cref="TypeChangeMode.LargestDie"/> change (Edge) throws
+    /// <see cref="InvalidOperationException"/>: the loader refuses it on M1 items. The caller supplies the base type, so this
+    /// knows nothing about the weapon or shield block that carries it.
+    /// </summary>
+    public static DamageType TypeOf(RulesContext rules, ItemDefinition item, DamageType baseType)
+    {
+        foreach (var property in Of(rules, item))
+        {
+            switch (property.TypeChange)
+            {
+                case { Mode: TypeChangeMode.Whole } change:
+                    return change.DamageTypes[0];
+                case { Mode: TypeChangeMode.LargestDie }:
+                    throw new InvalidOperationException("Edge is carried to M2; it is refused on M1 items.");
+            }
+        }
+
+        return baseType;
     }
 
     /// <summary>

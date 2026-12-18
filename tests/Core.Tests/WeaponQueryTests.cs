@@ -114,6 +114,9 @@ public class WeaponQueryTests
         { "longsword", AttackMode.Improvised, Str },
         { "", AttackMode.Unarmed, Str },
         { "longsword", AttackMode.Unarmed, Str },
+        // M1-17d-2 (AR 10.2): the shield bash is Strength and ignores the held weapon, as the unarmed pair does.
+        { "", AttackMode.Bash, Str },
+        { "longsword", AttackMode.Bash, Str },
     };
 
     [Theory]

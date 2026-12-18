@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_twenty_five()
+    public void Gen_version_is_one_and_rules_version_is_twenty_six()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-17d-1: the gear property tables, notables and the live armour properties.
-        Assert.Equal(25, RulesVersion.Current);
+        // M1-17d-2: the shield bash and its opportunity-attack pick.
+        Assert.Equal(26, RulesVersion.Current);
     }
 }

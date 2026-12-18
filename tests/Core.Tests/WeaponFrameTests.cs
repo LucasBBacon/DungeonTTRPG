@@ -33,10 +33,12 @@ public class WeaponFrameTests
         "........",
         "........");
 
-    // The hero at (0,0) armed with `weapon` (holding `effect` when given), the ally at (1,0) holding the shield ward
-    // (asking when `ask`, else on its record's policy, always) and exposed, the foe at (7,2); in a fight, the hero's turn.
+    // The hero at (0,0) armed with `weapon` in the main hand and `off` in the off hand (holding `effect` when given), the
+    // ally at (1,0) holding the shield ward (asking when `ask`, else on its record's policy, always) and exposed, the foe
+    // at (7,2); in a fight, the hero's turn.
     private static GameState Scene(
-        RulesContext rules, ulong seed, string weapon, Unit? hero = null, bool ask = true, string? effect = null)
+        RulesContext rules, ulong seed, string? weapon, Unit? hero = null, bool ask = true, string? effect = null,
+        string? off = null)
     {
         var plain = Hero(2, 1, 0);
         var ally = plain with
@@ -45,7 +47,7 @@ public class WeaponFrameTests
             Reactions = ask ? [new ReactionSetting(AbilityFixtures.ShieldWard, ReactionMode.AskMe)] : [],
         };
         var s = GameState.Create(Open, [hero ?? Hero(1, 0, 0, str: 2), ally, ToughFoe(3, 7, 2)], seed);
-        s = Give(Arm(rules, s, H, weapon), A, AbilityFixtures.Exposed);
+        s = Give(Arm(rules, s, H, weapon, off), A, AbilityFixtures.Exposed);
         if (effect is not null)
         {
             s = Give(s, H, effect);
@@ -55,6 +57,8 @@ public class WeaponFrameTests
     }
 
     private static int MainInstance(GameState s) => Inventory.At(s, new WeaponSetSlot(H, WeaponSetId.A, Hand.Main))!.Id;
+
+    private static int OffInstance(GameState s) => Inventory.At(s, new WeaponSetSlot(H, WeaponSetId.A, Hand.Off))!.Id;
 
     private static StepResult Ok(RulesContext rules, GameState s, Command command)
     {
@@ -230,6 +234,37 @@ public class WeaponFrameTests
 
         var json = Snapshot.Save(asked);
         Assert.Contains($"\"attackMode\":\"melee\",\"weapon\":{MainInstance(start)},\"attackAbility\":\"Strength\",\"aim\":false,\"declineVerb\":false,\"secondary\":null,\"primaryExploit\":0}}", json);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+        Assert.Equal(StateDigest.Of(asked), StateDigest.Of(loaded));
+
+        foreach (bool take in new[] { false, true })
+        {
+            var answer = Answer(asked, take);
+            var fromOriginal = Ok(R, asked, answer);
+            var fromLoaded = Ok(R, loaded, answer);
+            Assert.Equal(StateDigest.Of(fromOriginal.State), StateDigest.Of(fromLoaded.State));
+            Assert.Equal(fromOriginal.Events.Select(Describe), fromLoaded.Events.Select(Describe));
+            Assert.Single(first.Events.Concat(fromOriginal.Events).OfType<AttackDeclared>());
+
+            var log = new CommandLog(start.RunSeed, [use, answer]);
+            var reloaded = CommandLog.Load(log.Save());
+            Assert.Equal(StateDigest.Of(fromOriginal.State), StateDigest.Of(Replay.Run(start, reloaded.Commands, R)));
+        }
+    }
+
+    // M1-17d-2 (AR 10.2): a suspended shield bash saves its mode by name and the shield's instance as its weapon, and
+    // resumes from either answer as the original does.
+    [Fact]
+    public void Save_and_load_across_a_suspended_bash()
+    {
+        var start = Scene(R, 7, null, off: ItemFixtures.Shield);
+        var use = Command(H, A, AttackMode.Bash);
+        var first = Ok(R, start, use);
+        var asked = first.State;
+
+        var json = Snapshot.Save(asked);
+        Assert.Contains($"\"attackMode\":\"bash\",\"weapon\":{OffInstance(start)},\"attackAbility\":\"Strength\",\"aim\":false,\"declineVerb\":false,\"secondary\":null,\"primaryExploit\":0}}", json);
         var loaded = Snapshot.Load(json);
         Assert.Equal(json, Snapshot.Save(loaded));
         Assert.Equal(StateDigest.Of(asked), StateDigest.Of(loaded));

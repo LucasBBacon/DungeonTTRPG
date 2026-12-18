@@ -184,12 +184,30 @@ public class WeaponTargetingTests
     [InlineData("item.test.wand", null, AttackMode.Improvised)]
     [InlineData(Longbow, null, AttackMode.Throw)]
     [InlineData(Longsword, null, AttackMode.Throw)]
+    // M1-17d-2: the bash needs a shield with a bash in the active set's off hand (lead's call 4). The (null, null) and
+    // (wand, null) rows pass at HEAD (NoWeapon at Weapons.Held); the (Longsword, null) and (Dagger, Dagger) rows are
+    // their controls (they threw at Source's switch before Bashed existed).
+    [InlineData(null, null, AttackMode.Bash)]
+    [InlineData("item.test.wand", null, AttackMode.Bash)]
+    [InlineData(Longsword, null, AttackMode.Bash)]
+    [InlineData(Dagger, Dagger, AttackMode.Bash)]
     public void NoWeapon_matrix(string? main, string? off, AttackMode mode)
     {
         var s = Scene(R, 1, main, off);
 
         AssertRefused(R, s, Command(H, F, mode), CommandError.NoWeapon);
         Assert.Null(SourceAt(R, s, mode, 1, CommandError.NoWeapon));
+    }
+
+    // M1-17d-2: the accepted bash row of the matrix's shield scene (Ok's default mode is Melee, which is NoWeapon here).
+    [Fact]
+    public void A_shield_alone_bashes()
+    {
+        var s = Scene(R, 1, null, ItemFixtures.Shield);
+
+        Ok(R, s, H, F, AttackMode.Bash);
+        Resolves(R, s, F, AttackMode.Bash);
+        Assert.Equal(AttackKind.Bash, SourceAt(R, s, AttackMode.Bash, 1, CommandError.None)!.Kind);
     }
 
     [Fact]

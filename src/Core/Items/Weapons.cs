@@ -73,7 +73,8 @@ public static class Weapons
 
     /// <summary>
     /// The abilities an attack of <paramref name="mode"/> may roll with (W 20.1, W 6.2). <see cref="AttackMode.Unarmed"/> is
-    /// Strength whatever is held and needs no weapon. <see cref="AttackMode.Improvised"/> is Strength. <see cref="AttackMode.Throw"/>
+    /// Strength whatever is held and needs no weapon. <see cref="AttackMode.Bash"/> (the shield bash, AR 10.2) is Strength
+    /// and needs no weapon. <see cref="AttackMode.Improvised"/> is Strength. <see cref="AttackMode.Throw"/>
     /// needs a thrown range and is Strength or Dexterity for a light weapon, else Strength. <see cref="AttackMode.Melee"/> is
     /// Dexterity for a launcher (<c>range</c> set; W 21.1 rule 5 ties it to the <c>launcher</c> tag), Strength or Dexterity for
     /// a light or finesse weapon, else Strength. Throws <see cref="ArgumentException"/> for any other mode with no weapon, a
@@ -82,7 +83,7 @@ public static class Weapons
     /// </summary>
     public static ImmutableArray<Ability> AttackAbilities(ItemDefinition? weapon, AttackMode mode)
     {
-        if (mode == AttackMode.Unarmed)
+        if (mode is AttackMode.Unarmed or AttackMode.Bash)
         {
             return [Ability.Strength];
         }
@@ -206,28 +207,13 @@ public static class Weapons
 
     /// <summary>
     /// The damage type of <paramref name="weapon"/>'s own damage (M1-16e-1 lead's calls 11 and 19; Converted, W 18.2):
-    /// the one <see cref="PropertyDefinition.TypeChange"/> record of mode <see cref="TypeChangeMode.Whole"/> gives its
-    /// first named type (the loader refuses a second; a code-built fixture item bypasses that refusal and reads the first); else the weapon block's <c>damageType</c>. A <see cref="TypeChangeMode.LargestDie"/> change
-    /// (Edge) throws <see cref="InvalidOperationException"/>: the loader refuses it on M1 items. The one weapon damage type
-    /// every rule reads: the weapon sources, so the parts, Exploit, the verbs, the preview and resolution. An improvised
-    /// blow or a haft strike is not the weapon's damage and stays bludgeoning (W 13).
+    /// <see cref="Properties.TypeOf"/> of the weapon with the weapon block's <c>damageType</c> as the base type. The one
+    /// weapon damage type every rule reads: the weapon sources, so the parts, Exploit, the verbs, the preview and
+    /// resolution. An improvised blow or a haft strike is not the weapon's damage and stays bludgeoning (W 13). Throws
+    /// <see cref="ArgumentException"/> for a non-weapon.
     /// </summary>
-    public static DamageType DamageTypeOf(RulesContext rules, ItemDefinition weapon)
-    {
-        var block = WeaponOf(weapon);
-        foreach (var property in Properties.Of(rules, weapon))
-        {
-            switch (property.TypeChange)
-            {
-                case { Mode: TypeChangeMode.Whole } change:
-                    return change.DamageTypes[0];
-                case { Mode: TypeChangeMode.LargestDie }:
-                    throw new InvalidOperationException("Edge is carried to M2; it is refused on M1 items.");
-            }
-        }
-
-        return block.DamageType;
-    }
+    public static DamageType DamageTypeOf(RulesContext rules, ItemDefinition weapon) =>
+        Properties.TypeOf(rules, weapon, WeaponOf(weapon).DamageType);
 
     /// <summary>
     /// A melee weapon's base reach as (minimum, maximum) from its weapon block alone, or null for a launcher. No rule

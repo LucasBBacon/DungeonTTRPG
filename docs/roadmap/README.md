@@ -2314,7 +2314,7 @@ Still-open owner questions (asked at the start of their PR, not now):
 - **Q4 (17f):** is Forestroke inside the AR-40 roll-mode cap? Recommended: outside.
 - **Q6 (17d-2):** where does the shield bash sit in the OA weapon order? Recommended: after the improvised blow and before
   the unarmed strike. Answered 2026-12-18 (M1-17d-1 notes): option (b), the bash after the haft and before the
-  improvised blow; this replaces the earlier recommendation (after the improvised blow).
+  improvised blow; this replaces the earlier recommendation (after the improvised blow). Built in M1-17d-2.
 
 Rulings made while building (each in the plan's ledger):
 - Display names are Title Case ("Hide Armour"): NP N3 governs the case; NP-13 settled the "armour" form.
@@ -2772,6 +2772,147 @@ joins `CountsAsHeavyOf` and Muffled still wins); M1-33 (notable placement, Hound
 and the echo check); M2-03 (Adamant's `notFamilies: ["family.plate"]`, the buckler and reliquary kinds, the M2 gear
 rows, the piercing reduction after Spiked Boss; Later: `tower` for Hailguard, Blued).
 
+### M1-17d-2 notes for owners
+
+M1-17d-2 ([plan](../superpowers/plans/2026-12-18-m1-17d-2-shield-bash.md)) is the second of two PRs for M1-17d and
+the fifth of eight for M1-17. The shield bash is built. `act.attack` takes `bash` as an input mode (`AttackMode.Bash`
+and `AttackKind.Bash`, appended last): the source is the active set's off-hand shield (`Armour.BashShield`), the roll
+is Strength plus proficiency by shield training, the damage the shield's 1d4 plus Strength, never Exploit, and a hit
+fires the shield's Push, an optional verb; Parry answers the bash as every close attack. The damage type goes through
+`Properties.TypeOf`, which now holds the Converted and Spiked Boss rule. Shield training (`Armour.IsShieldTrained`)
+gates the proficiency and the Push, shield strain (`Armour.IsStrainedBy`) the Push only, and the preview warns for
+both. A hero's opportunity attack is a shield bash after the haft and before the improvised blow (owner answer Q6
+(b)). Spiked Boss (Hailstruck Shield bashes piercing), Heavy Push (Wicket Shield pushes 2) and Driving on a shield are
+live, each with an outcome-change test, and the 17d-1 inertness pin is deleted. One rules bump (25 → 26), no save bump.
+
+Owner answers (delegated): the owner delegated every 17d question to the recommended answer (2026-12-18); no new
+question was asked.
+- Q6. Where does the bash sit in the OA pick? Option (b), recorded as already answered in the M1-17d-1 notes and built
+  here: main hand, off-hand weapon, the haft (distance 1), the shield bash (distance 1, shield-trained), the improvised
+  blow, then the unarmed strike. W 8 binds the order to owner answer 9 (W:1034-1037).
+- The string "Not trained with shields" (`UntrainedShield`) is an FYI for the M1-25 reword, not a question (the
+  `UntrainedWeapon` precedent).
+
+Lead's calls (one line each; the plan has the detail):
+1. The hand: no `HandOf` overload; the bash source hard-codes `Hand.Off`, and the ability's hand stays Main (`RoleOf`
+   gives Primary, it pays as `act.attack`, the off-hand flat `min(0, Str)` never applies).
+2. Which abilities may bash: a main-hand weapon-attack ability of attack cost (`ability.Cost.Kind == CostKind.Attack`)
+   with no monster profile and no declared ability; `Ready`'s attack-cost gate refuses an action- or bonus-cost one
+   `InvalidOption` (AR 10.2's "replaces one attack"), so no M1-20 carry is needed. `act.offhand` with Bash is
+   `InvalidOption`.
+3. Monsters and seam units (departs from the 17d-1 carry, which read as "a seam unit bashes, trained"): `Ready` refuses
+   the bash `InvalidOption` for `IsMonster || MonsterArmourOf is not null`, and `BashShield` excludes the seam as a
+   backstop (AR 10.5; the seam's shield has no inventory instance). An unprofiled enemy with a shield bashes.
+4. No bashing shield in the active set (an empty off hand, a weapon there, or a shield only in set B) is `NoWeapon`.
+5. Spiked Boss: the type goes through `Properties.TypeOf(rules, item, baseType)`, fixed in `Source`, so it stays on
+   when the bash is untrained or Strained; there is no `Armour.BashDamageType`.
+6. Training: an untrained bash is legal (Strength, no proficiency, the Push and its signatures off, Spiked Boss on),
+   read through `Armour.IsShieldTrained`, never `Training.IsTrained`; unreachable in play (OD-9).
+7. Strain: a Strained bash turns its verb off through `Armour.IsStrainedBy(shield)` (AR 7.1); `Frame.Strained` stays
+   false (W 10.1's disadvantage is for weapons only); tested on the `HeavyShieldEdit` overlay.
+8. `Declinable` reads the bash's own verb; an untrained or Strained bash stays declinable as a no-op.
+9. The OA pick (Q6 (b)): the bash sits between the haft and the improvised blow, gated by `IsShieldTrained` only, so a
+   Strained but trained shield is still picked and an untrained one falls through.
+10. Parry: `IsMeleeRoll` gains Bash, so Parry answers a bash on the unit's own turn and as an opportunity attack.
+11. Preview: a new greyed row `UntrainedShield`, "Not trained with shields"; strain reuses `StrengthThreshold` through
+    `Armour.StrengthWarning`; `WeaponAttackPreview.Strained` stays false.
+12. `DerivedDice` gains the bash dice, never with Exploit.
+13. `Bash` is appended last in `AttackMode` and `AttackKind`, and the new `OaRowSpecs` rows last.
+14. No UI or AI yet: the default mode stays Melee; choosing the bash is M1-23 (AI) and M1-25 (UI).
+15. Haft before bash is unreachable in M1 (every haft is a two-handed pike); the order is set by code position.
+16. Driving on an opener bash steps, as the weapon does; it never steps on an opportunity attack.
+17. The bash is a weapon attack for every own-turn attack fact (extends "like Shove", which governs the cost only): it
+    raises `AttacksDeclared` (ending Aim's first-attack window), adds its target to `LungeUsed` once enough squares are
+    moved, ends a Lunging grant and is bound by a Lunging lock.
+18. The exception type for a bad off-hand record changes: `Ready(Bash)` and `Threat.InZone` reach `PartyView.Record`,
+    which throws `InvalidOperationException` where `Weapons.Held` throws `ArgumentException`; no test seeds one.
+19. No save bump: no `GameState`, `Unit`, `ItemInstance` or frame member is added; the mode is written by name.
+20. Next step after merge: M1-17e (the reaction window with Interpose).
+
+Rulings made while building (each in the plan's ledger):
+- `LungingTests.Walking`, the shared scene helper, asserted `Weapons.IsStrained` for any off-hand item, which throws
+  once the off hand holds a shield; it now reads `Armour.IsStrainedBy` for a non-weapon off-hand item (Task 2; test
+  fixture only).
+- `OpportunityWeaponTests.A_shield_bash_OA_pushes_the_mover_and_ends_its_move` asserts the push size (the mover's
+  `ForcedMoved` has `Squares == 1`) and that no move of the mover follows the Push, not the exact squares (Task 6);
+  `ShieldBashPropertyTests.A_Wicket_bash_OA_pushes_2` pins the squares. `ParryTests`' bash OA twin drops the HP and
+  position asserts, as a parried bash changes neither (Task 6).
+
+FYIs (what changes for players):
+- A trained hero with a shield and no main-hand melee weapon now makes a shield bash as its opportunity attack: Str +
+  proficiency to hit, 1d4 + Str bludgeoning (was 1 + Str), and on a hit it pushes the mover a square, which ends its
+  move.
+- Sling plus shield: the opportunity attack bashes instead of clubbing with the sling.
+- Wicket Shield pushes 2 squares, on the unit's own turn and on an opportunity attack.
+- Hailstruck Shield bashes for piercing.
+- A Driving shield (no shipped item yet): the wielder steps into the vacated square on its own turn, never on an
+  opportunity attack.
+- The bash as an attack choice: the engine and log accept it now. It replaces one attack in the Attack action, like
+  Shove, but it is a weapon attack for every other rule: it counts as an attack declared (it ends Aim's first-attack
+  window), ends a Lunging grant, and is bound by a Lunging lock (after a Lunging step, a Forager's Spear holder may bash
+  only the grant's target). It is never an off-hand attack and never takes Exploit. Its Push can be declined. Parry can
+  answer it.
+- Not choosable yet: no UI or AI choice until M1-25 and M1-23.
+- Threat is unchanged: who threatens and who provokes stay the same, as do Disengage, Receive and monsters.
+
+Behaviour changes: a trained hero with a shield and no main-hand melee weapon now makes a shield bash as its
+opportunity attack (1d4 + Str bludgeoning, where it was 1 + Str, and a hit pushes the mover one square, which ends its
+move); a sling-and-shield holder bashes instead of clubbing with the sling; `attackMode: "bash"` was refused and is now
+accepted. No existing seeded outcome moved: no kit, encounter, golden or replay holds a shield (the full suite re-proves
+it).
+
+Test numbers that moved:
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_twenty_six` (was `..._twenty_five`): 25 → 26;
+  `DualWieldTests.An_improvised_unarmed_or_bash_off_hand_attack_is_refused` (was
+  `An_improvised_or_unarmed_off_hand_attack_is_refused`), 2 → 3 rows.
+- Counts: `WeaponPreviewTests.Preview_equals_resolution` (and every theory over `Cases()`) 1,109 → 1,381 (34 items × 5
+  modes × 8 seeds + 21 `VerbRows`); `WeaponPreviewTests.Opportunity_preview_equals_resolution` (`OpportunityRows`) 152 →
+  184 (19 → 23 rows × 8); `MonsterAttackTests.A_profile_throws_nothing` 3 → 4;
+  `CommandLogTests.An_attack_mode_round_trips_through_the_log` 4 → 5 and `A_verb_opt_out_round_trips_through_the_log` 2
+  → 3; `WeaponTargetingTests.NoWeapon_matrix` 11 → 15;
+  `MovementFactsTests.Only_a_light_main_hand_Attack_action_attack_sets_the_trigger` 10 → 11 (the `("bash", 0, 1)` row);
+  `WeaponQueryTests.Attack_abilities_by_mode` (`ModeRows`) 11 → 13; `ParryTests.Parry_answers_every_close_attack`
+  (`CloseRows`) 5 → 6; `OptOutTests.OffOptional` 2 → 4; `VerbAvailabilityTests.Cases` +5; new theory
+  `WeaponPreviewBasicsTests.A_bash_warns_for_an_untrained_or_strained_shield` (6 rows).
+- Re-pinned (Task 2): `WeaponPreviewTests.AssertDeclinedVerb` and `The_property_covers_every_kind` read the declined
+  verb through `Armour.DeclaredVerb(item)` (a shield has no `weapon` block); `seenOk` and `seenOutOfRange` gain
+  `AttackKind.Bash`; `Generate` adds the shield seam for an untrained Bash case and widens `pusher` to Bash cases (gates,
+  not draws, so no seed moved); `ArmourPropertyInertTests.The_bash_properties_are_inert_until_M1_17d_2` lost its
+  `Enum.GetNames<AttackMode>()` assert until Task 6 deleted it.
+- Re-pinned (Task 6): `OpportunityWeaponTests.An_empty_hand_picks_the_unarmed_strike` drops its shield scene, 3 → 2
+  scenes (the shield scene now picks the bash), and its class summary. The Task 6 audit found no other existing test
+  moving.
+- Deleted (Task 6): `ArmourPropertyInertTests.The_bash_properties_are_inert_until_M1_17d_2` (3 rows) and its section;
+  the constants `DrivingShield`, `WicketShield` and `Gatebreaker` and the `Notable(DrivingShield, …)` edit; the class
+  summary lists Spiked Boss, Heavy Push and Driving on a shield among the live ones (`ShieldBashPropertyTests`).
+  `HailstruckShield` stays (the Hailguard pin uses it).
+- Recomposed, asserts unedited (Task 1): `ArmourStrainTests.HeavyShieldRules` and `FittedHeavyShieldRules` and
+  `ArmourCostsTests.HeavyShieldRules` build from `ArmourFixtures.HeavyShieldEdit`.
+- Fixture only (Task 2): `LungingTests.Walking` (ruling above).
+- Unchanged and still green: `ConvertedTests` (`Weapons.DamageTypeOf` delegates to `Properties.TypeOf`);
+  `ReceiveWeaponTests.Receive_weapon_implies_the_zone` (still counts 3, with two more scenes);
+  `WeaponDerivedBoundTests`; `ArchitectureTests.Only_Armour_reads_an_armour_verb_off_an_item`.
+
+Versions and evidence:
+- Rules version 26 (the history line names the bash mode, its Strength roll, the die and type after Spiked Boss, the
+  Push off when untrained or Strained, and the OA pick). Save version 20, unchanged; `GenVersion` 1.
+  `ContentHashes.g.cs` `Manifest` and `Display` were regenerated in Task 5 (the `UntrainedShield` greyed row and its
+  string); `GenContent` and `StreamHandles.g.cs` are unchanged.
+- New tests: `ShieldBashTests` (23 cases: `Properties.TypeOf`, `Armour.BashShield`, the source, roll, cost, refusals
+  and the untrained bash), `ShieldBashPropertyTests` (16 cases: Spiked Boss, Heavy Push and Driving through the bash,
+  each with a plain-shield control, and the Wicket OA), `ArmourFixtures` (`HeavyShieldEdit`); rows in the files listed
+  under Test numbers that moved, and new facts in `OpportunityWeaponTests` (the Q6 (b) pick), `LungingTests`,
+  `WeaponFrameTests` (save and load across a suspended bash), `WeaponTargetingTests`, `WeaponPreviewBasicsTests`,
+  `OptOutTests`, `ParryTests`, `ReactionReplayTests`, `ThreatTests`, `ReceiveWeaponTests` and `NamingChecksTests`. Pins
+  passing at HEAD carry a comment naming their positive control.
+
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17d-2", or
+beside the step's own carry: M1-17e (the `Replan` recheck also covers a suspended shield bash, whose frame holds the
+shield instance); M1-22 (AR 10.5's authored bash at-will, with `Profiled` support for a shield profile item); M1-23 (AI
+bash scoring and choice, priced by the forced-movement scorer); M1-25 (the bash in the attack UI; the "Not trained with
+shields" reword); M1-38 (the "Bash use rate: Low but non-zero" report); M2-03 (the focus bash, Bashing Rim's Stagger on
+`AttackKind.Bash`, the Grants and Forestroke exclusion) in [m2-full-run.md](m2-full-run.md).
+
 ### AR 17.1 on the M1 data
 
 M1-17a lead's call 18 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the armour design, as M1-16a plan
@@ -2842,5 +2983,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-17d-2 (the shield bash: `AttackMode.Bash`, the bash frame and preview, the OA pick per
-owner answer Q6 (b), Spiked Boss's piercing bash, Heavy Push and Driving on a shield live), once M1-17d-1 is merged.
+**Next step to start:** M1-17e (the reaction window with Interpose: the AR 10.4 tiers), once M1-17d-2 is merged.

@@ -26,8 +26,14 @@ public class OptOutTests
     private const string Mace = "item.weapon.mace";
     private const string Greataxe = "item.weapon.greataxe";
     private const string Handaxe = "item.weapon.handaxe";
+    private const string Longsword = "item.weapon.longsword";
 
     private static readonly RulesContext R = Rules();
+
+    // The shield family overlaid to a heavy Strength class (AR 7.1), keeping the effect records and the OA ability.
+    private static readonly RulesContext HeavyShieldR = RulesWith(
+        [AbilityFixtures.Opportunity()],
+        ItemFixtures.RepositoryWith(ArmourFixtures.HeavyShieldEdit, EffectsEdit([])));
 
     private static readonly GridMap Open = GridMap.Parse(
         "......",
@@ -35,10 +41,12 @@ public class OptOutTests
         "......");
 
     // The hero armed with `weapon` (none when null), the foe `distance` squares east; in a fight unless `calm`.
-    private static GameState Scene(RulesContext rules, string? weapon, int distance = 1, bool calm = false, ulong seed = 7)
+    // M1-17d-2 Task 3: `off` is the off-hand item (a shield for a bash); `str` the hero's Strength.
+    private static GameState Scene(
+        RulesContext rules, string? weapon, int distance = 1, bool calm = false, ulong seed = 7, string? off = null, int str = 2)
     {
-        var s = GameState.Create(Open, [Hero(1, 0, 1, str: 2), ToughFoe(2, distance, 1)], seed);
-        s = Arm(rules, s, H, weapon);
+        var s = GameState.Create(Open, [Hero(1, 0, 1, str: str), ToughFoe(2, distance, 1)], seed);
+        s = Arm(rules, s, H, weapon, off);
         return calm ? s : InFight(s, H, F);
     }
 
@@ -108,7 +116,50 @@ public class OptOutTests
         Assert.True(plain.Declinable);
     }
 
-    public static TheoryData<string> OffOptional => new() { "untrained warhammer", "thrown handaxe" };
+    [Fact]
+    public void Declining_the_bash_push_is_accepted()
+    {
+        // M1-17d-2 Task 3 (lead's call 8; pin: passes at HEAD, control Declining_an_optional_verb_is_accepted).
+        var s = Scene(R, null, off: ItemFixtures.Shield);
+        Assert.True(WeaponAttack.Declinable(R, s, H, AttackDef, AttackMode.Bash));
+        Assert.Equal(VerbIds.Push, WeaponAttack.Plan(R, s, H, AttackDef, AttackMode.Bash, F).Verb?.Id);
+        Assert.Null(WeaponAttack.Plan(R, s, H, AttackDef, AttackMode.Bash, F, declineVerb: true).Verb);
+
+        Assert.Equal(
+            CommandError.None,
+            AbilityUse.CheckTarget(R, s, H, Attack, new UnitsTarget([F]), AttackMode.Bash, declineVerb: true));
+        Assert.True(Engine.Apply(s, Declined(AttackMode.Bash), R).Ok);
+
+        var declined = Assert.Single(
+            AbilityUse.Preview(R, s, H, Attack, new UnitsTarget([F]), AttackMode.Bash, declineVerb: true).Targets).Attack!;
+        Assert.Null(declined.Verb);
+        Assert.True(declined.Declinable);
+    }
+
+    [Fact]
+    public void A_longsword_and_Wicket_bash_may_decline()
+    {
+        // The longsword's Parry is not optional, so only the bash's own verb makes the opt-out legal.
+        const string Wicket = "item.shield.wicket_shield";
+        var s = Scene(R, Longsword, off: Wicket);
+        Assert.False(WeaponAttack.Declinable(R, s, H, AttackDef, AttackMode.Melee));
+        Assert.True(WeaponAttack.Declinable(R, s, H, AttackDef, AttackMode.Bash));
+
+        GameState Make(ulong seed) => Scene(R, Longsword, seed: seed, off: Wicket);
+        var seeded = Make(SeedWhere(Make, x => Engine.Apply(x, Command(H, F, AttackMode.Bash), R), PlainHit));
+
+        // The positive control: the undeclined bash pushes the foe two squares.
+        var plain = Engine.Apply(seeded, Command(H, F, AttackMode.Bash), R);
+        var pushed = Assert.Single(plain.Events.OfType<ForcedMoved>());
+        Assert.Equal(2, pushed.Squares);
+
+        var declined = Engine.Apply(seeded, Declined(AttackMode.Bash), R);
+        Assert.True(declined.Ok, declined.Error.ToString());
+        Assert.DoesNotContain(declined.Events, e => e is ForcedMoved);
+        Assert.DoesNotContain(declined.Events, e => e is VerbFired { Verb: VerbIds.Push });
+    }
+
+    public static TheoryData<string> OffOptional => new() { "untrained warhammer", "thrown handaxe", "untrained bash", "strained bash" };
 
     [Theory]
     [MemberData(nameof(OffOptional))]
@@ -117,6 +168,10 @@ public class OptOutTests
         var (rules, s, mode) = row switch
         {
             "untrained warhammer" => (R.WithUntrainedUnits([H]), Scene(R, Warhammer), (AttackMode?)null),
+            "untrained bash" => (
+                R.WithArmourTraining([new UnitArmourTraining(H, ArmourTraining.Heavy, false)]),
+                Scene(R, null, off: ItemFixtures.Shield), AttackMode.Bash),
+            "strained bash" => (HeavyShieldR, Scene(HeavyShieldR, null, off: ItemFixtures.Shield, str: 0), AttackMode.Bash),
             _ => (R, Scene(R, Handaxe, distance: 3), AttackMode.Throw),
         };
         var ability = rules.Ability(Attack);
@@ -139,6 +194,7 @@ public class OptOutTests
         AssertRefused(R, s, Command(H, F, AttackMode.Melee), CommandError.NoWeapon);
 
         AssertRefused(R, s, Declined(AttackMode.Melee), CommandError.NoWeapon);
+        AssertRefused(R, s, Declined(AttackMode.Bash), CommandError.NoWeapon);
     }
 
     [Fact]
@@ -191,5 +247,36 @@ public class OptOutTests
         }
 
         Assert.True(checkedRows > 0, $"No row of {weapon} was checked.");
+    }
+
+    public static TheoryData<string> ShippedShields()
+    {
+        var data = new TheoryData<string>();
+        foreach (var item in ItemFixtures.Repository([.. EffectRecords()]).All<ItemDefinition>()
+                     .Where(i => i.Shield?.Bash is not null && i.Id.StartsWith("item.shield.", StringComparison.Ordinal)))
+        {
+            data.Add(item.Id);
+        }
+
+        return data;
+    }
+
+    [Fact]
+    public void Four_shipped_shields_bash()
+    {
+        Assert.Equal(4, ShippedShields().Count);
+    }
+
+    [Theory]
+    [MemberData(nameof(ShippedShields))]
+    public void Declinable_matches_the_command_boundary_for_a_bash(string shield)
+    {
+        // M1-17d-2 Task 3 (lead's call 8): the bash's own verb is read, the shield held in the off hand.
+        var s = Scene(R, null, off: shield);
+        var target = new UnitsTarget([F]);
+        Assert.Equal(CommandError.None, AbilityUse.CheckTarget(R, s, H, Attack, target, AttackMode.Bash));
+        Assert.True(WeaponAttack.Declinable(R, s, H, AttackDef, AttackMode.Bash));
+        Assert.Equal(CommandError.None, AbilityUse.CheckTarget(R, s, H, Attack, target, AttackMode.Bash, declineVerb: true));
+        Assert.True(Assert.Single(AbilityUse.Preview(R, s, H, Attack, target, AttackMode.Bash).Targets).Attack!.Declinable);
     }
 }

@@ -262,6 +262,13 @@ public static class Armour
     }
 
     /// <summary>
+    /// The greyed-reason id of the untrained-shield warning on a bash (M1-17d-2, lead's call 11). Like
+    /// <see cref="Weapons.UntrainedReason"/> it is a warning, never a refusal: it has a greyed row and no
+    /// <see cref="CommandError"/> member.
+    /// </summary>
+    public const string UntrainedShieldReason = "UntrainedShield";
+
+    /// <summary>
     /// <see cref="Weapons.StrainedReason"/> if <paramref name="unit"/> <see cref="IsStrainedBy"/> <paramref name="item"/>,
     /// else null (AR 7.1, AR 16.3; open questions ruling 1): a warning, never a refusal and never a condition.
     /// <see cref="CanWear"/> is unchanged.
@@ -426,8 +433,9 @@ public static class Armour
     /// Whether <paramref name="unit"/>'s armour verb is on and is <paramref name="averbId"/> (ordinal;
     /// <see cref="VerbOf"/>). Every reader of an armour verb or its <c>props.averb.*</c> signature gates on this (17f,
     /// 17g; AR 14.1: verb signatures are off whenever the verb is off). The shield bash gate is not an armour verb:
-    /// M1-17d-2 decides it, reading <see cref="IsStrainedBy"/> of the shield for AR 7.1's "the item's verb is off" and never
-    /// <see cref="Training.IsTrained"/>. Throws <see cref="ArgumentException"/> for a unit not in the state, and
+    /// the shield bash's verb is off when the shield is Strained (<see cref="IsStrainedBy"/>, AR 7.1's "the item's verb
+    /// is off") or untrained (<see cref="IsShieldTrained"/>, never <see cref="Training.IsTrained"/>), read in
+    /// <c>WeaponAttack.FrameOf</c> (M1-17d-2). Throws <see cref="ArgumentException"/> for a unit not in the state, and
     /// <see cref="ArgumentNullException"/> for a null <paramref name="averbId"/>: with no verb on, <see cref="VerbOf"/> is
     /// null, so a null id would otherwise read as on.
     /// </summary>
@@ -567,6 +575,21 @@ public static class Armour
             && PartyView.Record(rules, offItem) is { Shield: not null } record
             ? record
             : null;
+    }
+
+    /// <summary>
+    /// The shield whose bash <paramref name="unit"/> can make (AR 10.2): the active set's off-hand inventory shield with a
+    /// bash; null for a <see cref="RulesContext.MonsterArmours"/> seam unit (AR 10.5; its shield has no instance), an empty
+    /// or weapon-holding off hand, or a bashless kind. It never returns an item with no instance.
+    /// </summary>
+    internal static ItemDefinition? BashShield(RulesContext rules, GameState s, UnitId unit)
+    {
+        if (rules.MonsterArmourOf(unit) is not null)
+        {
+            return null;
+        }
+
+        return ActiveShieldOf(rules, s, UnitOf(rules, s, unit)) is { Shield.Bash: not null } shield ? shield : null;
     }
 
     /// <summary>

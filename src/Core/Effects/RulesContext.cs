@@ -497,8 +497,9 @@ public sealed class RulesContext
     }
 
     // Every part 0 die a weapon attack of abilityId can build here (final review RC-1): the unarmed strike's none; each
-    // item's weapon dice and versatile dice, which Exploit can follow (melee, reach, throw or launcher); each family's
-    // improvised dice, which it cannot (an improvised blow or the haft); and one die per monster profile of abilityId at
+    // item's weapon dice and versatile dice, which Exploit can follow (melee, reach, throw or launcher); the shield bash
+    // dice, which Exploit cannot follow (M1-17d-2); each family's improvised dice, which it cannot (an improvised blow or
+    // the haft); and one die per monster profile of abilityId at
     // each row die level, as a minion too (MonsterWeapons.Die or NaturalDie), which Exploit can follow for an item.
     private ImmutableArray<DerivedDie> DerivedDice(string abilityId)
     {
@@ -525,6 +526,14 @@ public sealed class RulesContext
                 if (weapon.VersatileDice is { } versatile)
                 {
                     Add(versatile, true);
+                }
+            }
+
+            if (item.Shield?.Bash is { } bash)
+            {
+                foreach (var die in bash.Dice)
+                {
+                    Add(die, false);
                 }
             }
         }

@@ -93,11 +93,11 @@ public class ParryTests
     // in a fight on the foe's turn.
     private static GameState Scene(
         RulesContext rules, ulong seed, Unit? hero = null, string? weapon = Longsword, string? off = null, Unit? foe = null,
-        string? foeWeapon = null)
+        string? foeWeapon = null, string? foeOff = null)
     {
         var s = GameState.Create(Open, [hero ?? Hero(1, 0, 0), foe ?? Attacker(2, 1, 0)], seed);
         s = Arm(rules, s, H, weapon, off);
-        s = foeWeapon is null ? s : Arm(rules, s, F, foeWeapon);
+        s = foeWeapon is null && foeOff is null ? s : Arm(rules, s, F, foeWeapon, foeOff);
         return InFight(s, F, H);
     }
 
@@ -310,7 +310,7 @@ public class ParryTests
         Assert.False(ReactionUsed(r, H));
     }
 
-    public static TheoryData<string> CloseRows => ["a pike at reach 2", "a haft strike", "an improvised blow", "an unarmed strike", "a natural claw"];
+    public static TheoryData<string> CloseRows => ["a pike at reach 2", "a haft strike", "an improvised blow", "an unarmed strike", "a natural claw", "a shield bash"];
 
     [Theory]
     [MemberData(nameof(CloseRows))]
@@ -326,9 +326,12 @@ public class ParryTests
             "an improvised blow" => (Attacker(2, 1, 0), Mace, Attack, AttackMode.Improvised, AttackKind.Improvised),
             "an unarmed strike" => (Attacker(2, 1, 0), (string?)null, Attack, AttackMode.Unarmed, AttackKind.Unarmed),
             "a natural claw" => (ToughFoe(2, 1, 0) with { Abilities = [NaturalBite.Id] }, null, NaturalBite.Id, AttackMode.Melee, AttackKind.Melee),
+            "a shield bash" => (Attacker(2, 1, 0), (string?)null, Attack, AttackMode.Bash, AttackKind.Bash),
             _ => throw new ArgumentException(row),
         };
-        GameState Make(ulong seed) => Scene(rules, seed, foe: foe, foeWeapon: weapon);
+        // M1-17d-2 Task 3 (lead's call 10): the bash's shield is in the foe's off hand; the unprofiled foe bashes (call 3).
+        string? foeOff = row == "a shield bash" ? ItemFixtures.Shield : null;
+        GameState Make(ulong seed) => Scene(rules, seed, foe: foe, foeWeapon: weapon, foeOff: foeOff);
         var plan = PlanOf(rules, Make(1), ability, mode);
         Assert.Equal(kind, plan.Source.Kind);
         Assert.Equal(row == "a haft strike", plan.Source.Haft);
@@ -602,11 +605,17 @@ public class ParryTests
 
     // The hero (default Hero(1, 1, 1)) with a longsword, on its turn, beside the itemless foe (2) at (2,1), which holds
     // the fixture opportunity attack (always). The hero steps W to (0,1), out of the foe's zone; the foe's OA is its
-    // unarmed strike (lead's call 19).
-    private static GameState OaScene(ulong seed, Unit? hero = null)
+    // unarmed strike (lead's call 19), or with `foeOff` (a shield) its shield bash (M1-17d-2, owner answer Q6 (b)).
+    private static GameState OaScene(ulong seed, Unit? hero = null, string? foeOff = null)
     {
         var s = GameState.Create(Open, [hero ?? Hero(1, 1, 1), Reacting(Attacker(2, 2, 1))], seed);
-        return InFight(Arm(R, s, H, Longsword), H, F);
+        s = Arm(R, s, H, Longsword);
+        if (foeOff is not null)
+        {
+            s = Arm(R, s, F, null, foeOff);
+        }
+
+        return InFight(s, H, F);
     }
 
     private static Unit OaHero(params (string Id, ReactionMode Mode)[] settings) => HeroSet(settings) with { Pos = new GridPos(1, 1) };
@@ -614,8 +623,8 @@ public class ParryTests
     private static StepResult Away(GameState s) => Engine.Apply(s, new MoveCommand(H, Direction.W), R);
 
     // The OA's plain target: the foe's unarmed strike planned with the Opportunity role.
-    private static long OaTarget(GameState s) =>
-        WeaponAttack.Plan(R, s, F, R.Ability(Attack), AttackMode.Unarmed, H, role: AttackRole.Opportunity).Setup.Target;
+    private static long OaTarget(GameState s, AttackMode mode = AttackMode.Unarmed) =>
+        WeaponAttack.Plan(R, s, F, R.Ability(Attack), mode, H, role: AttackRole.Opportunity).Setup.Target;
 
     [Fact]
     public void Parry_answers_an_opportunity_attack()
@@ -641,6 +650,30 @@ public class ParryTests
         Assert.True(ReactionUsed(r, H));
         Assert.Equal(Fixtures.FullHp, r.State.FindUnit(H)!.Hp);
         Assert.Equal(new GridPos(0, 1), r.State.FindUnit(H)!.Pos);
+        Assert.DoesNotContain(r.Events, e => e is VerbFired);
+    }
+
+    [Fact]
+    public void Parry_answers_a_shield_bash_opportunity_attack()
+    {
+        // M1-17d-2 lead's call 10: the foe's OA is its shield bash (owner answer Q6 (b)), a close attack Parry answers.
+        long plain = OaTarget(OaScene(1, foeOff: ItemFixtures.Shield), AttackMode.Bash);
+        var (_, r) = Seeded(x => OaScene(x, foeOff: ItemFixtures.Shield), Away, Changeable(plain));
+
+        Assert.Equal(
+            [
+                typeof(OpportunityAttacked), typeof(ReactionTaken), typeof(AttackDeclared), typeof(ReactionTaken), typeof(AttackRolled),
+                typeof(UnitMoved),
+            ],
+            Types(r));
+        Assert.Equal(
+            new[] { new ReactionTaken(F, AbilityFixtures.OpportunityAttack), new ReactionTaken(H, Parry) }, r.Events.OfType<ReactionTaken>());
+        var declared = Opportunity(r, F);
+        Assert.Equal(AttackKind.Bash, declared.AttackMode);
+        Assert.Equal(plain + WeaponAttack.ParryBonus, Rolled(r).Target);
+        Assert.False(Rolled(r).Hit);
+        Assert.True(ReactionUsed(r, F));
+        Assert.True(ReactionUsed(r, H));
         Assert.DoesNotContain(r.Events, e => e is VerbFired);
     }
 

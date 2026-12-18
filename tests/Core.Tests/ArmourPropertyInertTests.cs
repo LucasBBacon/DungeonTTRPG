@@ -16,27 +16,23 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// <summary>
 /// The inertness pins (M1-17d-1 Task 8; lead's calls 10, 14 and 15; critic B3 and live-props F3): every armour and shield
 /// property record 17d-1 ships that is not live yet holds no outcome until its live PR, and each pin names that PR and a
-/// positive control showing the channel it will feed does bite. Spiked Boss, Heavy Push and Driving on a shield go live
-/// with the bash (M1-17d-2); Forewarned, Ghost Step, Low Stance, Raise, Hailguard and Shadowed with M1-17f; Unbowed,
-/// Adamant and Double Ring with M1-17g. Where no M1 path reaches a record cheaply, a source scan stands in for the
-/// outcome pin. The live ones (Fitted, Muffled, element-proof, Quickdraw on a shield) are pinned by outcome-change tests
-/// elsewhere (ArmourCostsTests, ArmourProofTests, QuickdrawTests).
+/// positive control showing the channel it will feed does bite. Forewarned, Ghost Step, Low Stance, Raise, Hailguard and
+/// Shadowed go live with M1-17f; Unbowed, Adamant and Double Ring with M1-17g. Where no M1 path reaches a record cheaply, a
+/// source scan stands in for the outcome pin. The live ones (Fitted, Muffled, element-proof, Quickdraw on a shield; Spiked
+/// Boss, Heavy Push and Driving on a shield, M1-17d-2) are pinned by outcome-change tests elsewhere (ArmourCostsTests,
+/// ArmourProofTests, QuickdrawTests, ShieldBashPropertyTests).
 /// <para>
-/// Fixtures: <see cref="Rules"/> is the repository content plus the fixture items, <c>test.averb.dis</c> (a condition
-/// giving disadvantage on attacks against its holder, as <see cref="ArmourVerbTests"/>) and the fixture notable
-/// <see cref="DrivingShield"/> (a common shield holding <c>prop.driving</c>).
+/// Fixtures: <see cref="Rules"/> is the repository content plus the fixture items and <c>test.averb.dis</c> (a condition
+/// giving disadvantage on attacks against its holder, as <see cref="ArmourVerbTests"/>).
 /// </para>
 /// </summary>
 public class ArmourPropertyInertTests
 {
     private const string AttacksAgainstDis = "test.averb.dis";
-    private const string DrivingShield = "item.shield.test_driving_shield";
     private const string Longsword = "item.weapon.longsword";
     private const string Longbow = "item.weapon.longbow";
-    private const string Gatebreaker = "item.weapon.gatebreaker";
     private const string IronwoodVest = "item.armour.ironwood_vest";
     private const string HailstruckShield = "item.shield.hailstruck_shield";
-    private const string WicketShield = "item.shield.wicket_shield";
     private const string KneeguardMail = "item.armour.kneeguard_mail";
     private const string BoarHideCoat = "item.armour.boar_hide_coat";
     private const string Hide = "item.armour.hide";
@@ -45,7 +41,6 @@ public class ArmourPropertyInertTests
     private static readonly RulesContext Rules = RulesContext.Create(
         ItemFixtures.RepositoryWith(
         [
-            .. PropertyFixtures.Notable(DrivingShield, ItemFixtures.Shield, "common", "prop.driving"),
             WeaponFixtures.EffectsEdit([Def(AttacksAgainstDis, "condition", Roll("attacksAgainst", "disadvantage"))]),
         ]),
         pools: AbilityFixtures.PoolTable,
@@ -251,32 +246,5 @@ public class ArmourPropertyInertTests
             .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)
             .ToList();
-    }
-
-    // --- The bash properties (M1-17d-2; critic B3) ---
-
-    public static TheoryData<string> BashShields => new() { WicketShield, HailstruckShield, DrivingShield };
-
-    // pin: passes at HEAD behaviourally; positive control named (Gatebreaker's Heavy Push is live on a weapon); M1-17d-2
-    // flips it into an outcome-change test.
-    [Theory]
-    [MemberData(nameof(BashShields))]
-    public void The_bash_properties_are_inert_until_M1_17d_2(string shield)
-    {
-        Assert.Equal(ItemCategory.Shield, Record(shield).Category);
-
-        // A hero holding only the shield in set A's off hand: no bash, so the opportunity pick falls to the unarmed strike,
-        // as OpportunityWeaponTests.An_empty_hand_picks_the_unarmed_strike.
-        var alone = GameState.Create(GridMap.Parse(".......", ".......", "......."), [WeaponFixtures.Hero(1, 0, 0)], 7);
-        var s = WeaponFixtures.Arm(Rules, alone, H, null, shield);
-        var pick = WeaponAttack.OpportunityWeapon(Rules, s, H, 1)!.Value;
-        Assert.Equal((WeaponFixtures.Attack, AttackMode.Unarmed), (pick.Ability.Id, pick.Mode));
-        var (error, source) = WeaponAttack.Source(Rules, s, H, pick.Ability, pick.Mode, 1, loading: false);
-        Assert.Equal(CommandError.None, error);
-        Assert.Equal(AttackKind.Unarmed, source!.Kind);
-        Assert.DoesNotContain(Enum.GetNames<AttackMode>(), n => n.Contains("Bash", StringComparison.Ordinal));
-
-        // The control: Heavy Push on a weapon (Gatebreaker) is live.
-        Assert.Equal(2, WeaponAttack.PushSquaresFor(Rules, Record(Gatebreaker), Rules.FindVerb(VerbIds.Push)));
     }
 }

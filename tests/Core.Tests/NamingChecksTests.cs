@@ -488,6 +488,21 @@ public class NamingChecksTests
     }
 
     [Fact]
+    public void Untrained_shield_has_a_greyed_row_and_string()
+    {
+        // M1-17d-2 (lead's call 11): UntrainedShield is a warning like UntrainedWeapon: a row and a string, no CommandError member.
+        Assert.Equal("UntrainedShield", Armour.UntrainedShieldReason);
+        Assert.False(Enum.IsDefined(typeof(CommandError), "UntrainedShield"));
+        string root = Path.Combine(RepoRoot.Find(), "content");
+        using var rows = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "naming", "greyed_reasons.json")));
+        var row = rows.RootElement.GetProperty("reasons").EnumerateArray()
+            .Single(r => r.GetProperty("id").GetString() == "UntrainedShield");
+        Assert.Equal("items", row.GetProperty("doc").GetString());
+        string strings = File.ReadAllText(Path.Combine(root, "strings", "en.json"));
+        Assert.Contains("{\"key\": \"items.greyed.UntrainedShield\", \"text\": \"Not trained with shields\", \"field\": \"label\"}", strings);
+    }
+
+    [Fact]
     public void Untrained_weapon_has_a_greyed_row_and_string()
     {
         // M1-16b-2 (WA-13): UntrainedWeapon is a warning, like StrengthThreshold: a row and a string, no CommandError member.
