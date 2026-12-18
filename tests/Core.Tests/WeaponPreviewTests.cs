@@ -36,6 +36,9 @@ public class WeaponPreviewTests
     /// <summary>The foe behind the target on Skewer's line, when a case places one (M1-16c-1).</summary>
     private static readonly UnitId U = new(4);
 
+    /// <summary>The Interposer a box-3 Interposer row places (M1-17e Task 6): unit ids 1 to 5 are taken.</summary>
+    private static readonly UnitId I6 = new(6);
+
     private const int Seeds = 8;
 
     /// <summary>
@@ -77,6 +80,22 @@ public class WeaponPreviewTests
     /// M1-17d-2 Task 2: AttackMode.Bash is appended, so each item's Bash cases take fixed seeds X400-X407 (mode 4); every
     /// earlier case keeps its seed. No row here collides with them: every row is a melee or throw row whose seed offset
     /// (mode * 100 + seed) is under 1000 and outside 400-407.
+    /// M1-17e Task 6 (lead's call 13; critic S1; M1-16 box 3): the Interposer rows, after every existing row. Fixed seeds
+    /// collide only within one item, since each item owns idx*1000 to idx*1000+999. The Melee band 500-599 holds no
+    /// existing row's seed, and its upper bound keeps the Bonebreaker row 622 out. In the band the case is forced in fight,
+    /// trained, not declined, F standing and unmarked, distance 1, with X present, and the trailing draws interposeRoll and
+    /// interposeAt place the Interposer (see Generate). Each seed is the first in the band whose case meets its row's
+    /// predicate, found by replaying the draws: a flail, the Interposer a foe beside F, F shielded and the Interposer not
+    /// never, with a Pry line, no Interpose line and the Interposer unspent (500); a flail, the Interposer a foe beside F
+    /// and F shieldless, with Pried 0, PriedInterpose, the Pry line and Pry's VerbFired (502); a mace, the Interposer a foe
+    /// beside F, not never, F with no Parry or a never Parry, and the Interposer's ReactionTaken (509); a mace, the
+    /// Interposer a foe beside F, not never, F's Parry always and taken, the Interpose line at chance 0 and the Interposer
+    /// unspent (501); a Bonebreaker, the Interposer a foe beside F, not never, a Topple line, the Interposer's
+    /// ReactionTaken, the rolled result a plain Floorer near miss and no Topple VerbFired (511); a handaxe, the Interposer a
+    /// foe at (foeX, 0) on the record default, F's Parry not always, the primary hitting, F surviving and the Cleave line's
+    /// second X at its AC plus 2 (511); and a handaxe, F itself holding Interpose, not never, F's Parry not always, the
+    /// primary hitting, F surviving and the Cleave line's second X at its AC plus 2 (502): F's own window never spends F's
+    /// Interpose, so an always F still folds for X.
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -101,6 +120,13 @@ public class WeaponPreviewTests
         ("item.weapon.flail", AttackMode.Melee, 9),
         ("item.weapon.flail", AttackMode.Melee, 40),
         ("item.weapon.flail", AttackMode.Melee, 72),
+        ("item.weapon.flail", AttackMode.Melee, 500),
+        ("item.weapon.flail", AttackMode.Melee, 502),
+        ("item.weapon.mace", AttackMode.Melee, 509),
+        ("item.weapon.mace", AttackMode.Melee, 501),
+        ("item.weapon.bonebreaker_mace", AttackMode.Melee, 511),
+        ("item.weapon.handaxe", AttackMode.Melee, 511),
+        ("item.weapon.handaxe", AttackMode.Melee, 502),
     ];
 
     // The brute force's largest outcome count: the product over the parts of sides^(2 · dice).
@@ -278,8 +304,9 @@ public class WeaponPreviewTests
 
         // M1-16d-1 Task 11 (lead's call 22): F's Parry. This draw trails every earlier one (the Task 15 draws above
         // included), so no earlier value moves. 0: F holds no Parry weapon; 1, 2, 3: F holds a longsword, its Parry set
-        // to never, always or ifItChangesOutcome (written straight to Unit.Reactions). Ask me is not drawn: F is not party,
-        // and a non-party ask me resolves as ifItChangesOutcome, which 3 covers (the ask path is ParryTests').
+        // to never, always or ifItChangesOutcome (written through Reactions.With since M1-17e Task 6, which keeps every
+        // existing case's list: it starts empty). Ask me is not drawn: F is not party, and a non-party ask me resolves as
+        // ifItChangesOutcome, which 3 covers (the ask path is ParryTests').
         int parry = rng.Next(4);
         // M1-16e-2 lead's call 21 (Task 6b): the Topple gate reads the family, so it reaches Bonebreaker and Thudding
         // Greatclub (a gate is not a draw, so no seed moves).
@@ -306,6 +333,25 @@ public class WeaponPreviewTests
         // allyBehind, so no earlier value moves.
         bool shieldOnF = rng.Next(2) == 0;
 
+        // M1-17e Task 6 (lead's call 13; critic S1): the Interposer. These draws trail shieldOnF, so no earlier value moves,
+        // and are drawn on every case; they apply only in the Melee seed band 500-599 (a gate, not a draw), which holds no
+        // existing row's seed. interposeRoll: 0 the record default (ifItChangesOutcome), 1 always, 2 never. interposeAt: 0
+        // a foe (6) at (foeX + 1, 2), beside F only; 1 a foe (6) at (foeX, 0), beside F and, at distance 1, beside X and
+        // the hero; 2 no unit 6, F itself holds Interpose. In the band the case is forced in fight, trained, not declined,
+        // F standing and unmarked, distance 1, with X present.
+        int interposeRoll = rng.Next(3);
+        int interposeAt = rng.Next(3);
+        bool band = mode == AttackMode.Melee && seed is >= 500 and < 600;
+        if (band)
+        {
+            outOfCombat = false;
+            untrained = false;
+            decline = false;
+            prone = false;
+            toppleMarked = false;
+            hostile = true;
+        }
+
         // The off hand: empty, a shield or a dagger, only under a one-handed or versatile main hand.
         string? off = block is not null && !profile && weapon!.Slot != EquipSlot.TwoHand
             ? offRoll switch { 0 => null, 1 => ItemFixtures.Shield, _ => Dagger }
@@ -326,7 +372,7 @@ public class WeaponPreviewTests
                 AttackMode.Throw => block.ThrownRange ?? block.Range ?? block.Reach ?? 1,
                 _ => 1,
             };
-        int distance = new[] { 1, 2, 3, range, range + 1 }[distanceRoll];
+        int distance = band ? 1 : new[] { 1, 2, 3, range, range + 1 }[distanceRoll];
 
         string abilityId = item == ProfileShot ? MonsterShot.Id : profile ? NaturalBite.Id : Attack;
         var hero = wideAt ? Hero(1, 1, 1, str, dex, level) : Hero(1, 0, 1, str, dex, level);
@@ -351,6 +397,19 @@ public class WeaponPreviewTests
             units = [.. units, Foe(4, next.X, next.Y)];
         }
 
+        // M1-17e Task 6: the band's Interposer, placed only on a free square of the map.
+        static Unit Interposing(Unit u) => u with { Abilities = [.. u.Abilities.Append(InterposeTests.Interpose).Order(StringComparer.Ordinal)] };
+        GridPos? sixAt = !band ? null : interposeAt switch { 0 => new GridPos(foeX + 1, 2), 1 => new GridPos(foeX, 0), _ => null };
+        bool six = sixAt is { } at && Open.IsWalkable(at) && units.All(u => u.Pos != at);
+        if (six)
+        {
+            units = [.. units, Interposing(Foe(6, sixAt!.Value.X, sixAt.Value.Y))];
+        }
+        else if (band && interposeAt == 2)
+        {
+            units = [.. units.Select(u => u.Id == F ? Interposing(u) : u)];
+        }
+
         var s = GameState.Create(Open, units, (ulong)fixedSeed + 1);
         if (!profile && item != None)
         {
@@ -365,7 +424,15 @@ public class WeaponPreviewTests
         if (parry > 0)
         {
             var policy = parry switch { 1 => ReactionMode.Never, 2 => ReactionMode.Always, _ => ReactionMode.IfItChangesOutcome };
-            s = s with { Units = [.. s.Units.Select(u => u.Id == F ? u with { Reactions = [new ReactionSetting(VerbIds.Parry, policy)] } : u)] };
+            s = s with { Units = [.. s.Units.Select(u => u.Id == F ? u with { Reactions = Reactions.With(u.Reactions, VerbIds.Parry, policy) } : u)] };
+        }
+
+        // M1-17e Task 6: the Interposer's setting, through Reactions.With (ordinal, so F's list is [Interpose?, Parry?]).
+        var interposer = six ? I6 : band && interposeAt == 2 ? F : (UnitId?)null;
+        if (interposer is { } holder && interposeRoll > 0)
+        {
+            var interposeMode = interposeRoll == 1 ? ReactionMode.Always : ReactionMode.Never;
+            s = s with { Units = [.. s.Units.Select(u => u.Id == holder ? u with { Reactions = Reactions.With(u.Reactions, InterposeTests.Interpose, interposeMode) } : u)] };
         }
 
         if (rollMode is 1 or 3)
@@ -401,7 +468,8 @@ public class WeaponPreviewTests
         if (!outOfCombat)
         {
             UnitId[] order = hostile ? [H, F, X] : [H, F];
-            s = InFight(s, behind ? [.. order, U] : order);
+            order = behind ? [.. order, U] : order;
+            s = InFight(s, six ? [.. order, I6] : order);
         }
 
         if (!outOfCombat && moved > 0)
@@ -1215,6 +1283,7 @@ public class WeaponPreviewTests
         int withLunge = 0, withCleave = 0, withParry = 0, withLongHaftAt3 = 0, withFarFlight = 0, withConverted = 0;
         int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0, withWideCleave = 0, withLongSkewer = 0, withFloorer = 0;
         int withShortGrip = 0, withDrive = 0, withPry = 0, withPryAndParry = 0;
+        int withInterpose = 0, withInterposeAfterParry = 0, withPryAndInterposer = 0, withCleaveInterpose = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -1316,16 +1385,25 @@ public class WeaponPreviewTests
                         withLunge++;
                         break;
                     case TurnKeys.Cleave:
+                    {
                         AssertCleaveLine(c, t, line, normal, crits, den);
                         withCleave++;
+                        var cleave = WeaponAttack.Plan(
+                            c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode, line.Second!.Value, role: AttackRole.Cleave).Setup;
+                        withCleaveInterpose += line.Setup == cleave with { Target = cleave.Target + WeaponAttack.ParryBonus } ? 1 : 0;
                         break;
+                    }
                     case InterposeTests.Interpose:
                         AssertInterposeLine(c.Rules, c.S, t, line);
+                        withInterpose += line.Chance != Rational.Of(0, 1) ? 1 : 0;
+                        withInterposeAfterParry += parryLine is not null
+                            && t.Attack.Verbs.IndexOf(parryLine) < t.Attack.Verbs.IndexOf(line) ? 1 : 0;
                         break;
                     case VerbIds.Pry:
                         AssertPryLine(c, t, line, parryLine);
                         withPry++;
                         withPryAndParry += parryLine is null ? 0 : 1;
+                        withPryAndInterposer += WeaponAttack.Plan(c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode, F).PriedInterpose ? 1 : 0;
                         break;
                     default:
                         Assert.Fail($"no line check for {line.Verb}");
@@ -1365,14 +1443,17 @@ public class WeaponPreviewTests
                 && withPush >= 1 && withAim >= 1 && withLunge >= 1 && withCleave >= 1 && withParry >= 1 && withLongHaftAt3 >= 1
                 && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1 && withHeavyPush >= 1
                 && withWideCleave >= 1 && withLongSkewer >= 1 && withFloorer >= 1 && withShortGrip >= 1 && withDrive >= 1
-                && withPry >= 3 && withPryAndParry >= 2,
+                && withPry >= 3 && withPryAndParry >= 2 && withInterpose >= 1 && withInterposeAfterParry >= 1
+                && withPryAndInterposer >= 1 && withCleaveInterpose >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
             + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
             + $"{withFarFlight} with Far-flight, {withConverted} with Converted, {withSettledAim} with Settled Aim, "
             + $"{withQuickLunge} with Quick Lunge, {withHeavyPush} with Heavy Push, {withWideCleave} with Wide Cleave, "
             + $"{withLongSkewer} with Long Skewer, {withFloorer} with Floorer, {withShortGrip} with Short Grip, "
-            + $"{withDrive} with Drive, {withPry} with Pry, {withPryAndParry} with Pry and Parry");
+            + $"{withDrive} with Drive, {withPry} with Pry, {withPryAndParry} with Pry and Parry, "
+            + $"{withInterpose} with Interpose, {withInterposeAfterParry} with Interpose after Parry, "
+            + $"{withPryAndInterposer} with Pry and an Interposer, {withCleaveInterpose} with a Cleave Interpose");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -1647,10 +1728,18 @@ public class WeaponPreviewTests
 
     // M1-16e-2 Task 6b (lead's call 15; owner answer 24): a level 1 Bonebreaker hero at Strength 2 (1) at (0,1) and the
     // foe F (2) at (1,1), at armour class `ac` (or the hero's attack bonus plus `gap`), its Fortitude set so P(save
-    // fails) is a true coin, with `prepare` applied before the fight. In a fight on the hero's turn.
-    private static GameState FloorerScene(int? ac = null, int gap = 0, Func<GameState, GameState>? prepare = null)
+    // fails) is a true coin, with `prepare` applied before the fight. In a fight on the hero's turn. M1-17e Task 6: with
+    // `interposer`, a foe (3) at (2,0), beside F, holds Interpose on ifItChangesOutcome, in the fight.
+    private static GameState FloorerScene(
+        int? ac = null, int gap = 0, Func<GameState, GameState>? prepare = null, bool interposer = false)
     {
-        var s = GameState.Create(Open, [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1)], 7);
+        var i3 = Foe(3, 2, 0);
+        i3 = i3 with
+        {
+            Abilities = [.. i3.Abilities.Append(InterposeTests.Interpose).Order(StringComparer.Ordinal)],
+            Reactions = Reactions.With(i3.Reactions, InterposeTests.Interpose, ReactionMode.IfItChangesOutcome),
+        };
+        var s = GameState.Create(Open, interposer ? [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1), i3] : [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1)], 7);
         s = Arm(Base, s, H, Bonebreaker);
         s = prepare is null ? s : prepare(s);
         long bonus = WeaponAttack.Plan(Base, s, H, Base.Ability(Attack), AttackMode.Melee, F).Setup.Bonus;
@@ -1658,7 +1747,7 @@ public class WeaponPreviewTests
         long dc = Effects.Number(Base, s, H, "abilityDifficulty");
         long fortitude = dc - 11 - Effects.Number(Base, s, F, "fortitude");
         s = fortitude == 0 ? s : Give(s, F, FortId((int)fortitude));
-        s = InFight(s, H, F);
+        s = interposer ? InFight(s, H, F, X) : InFight(s, H, F);
         Assert.False(Weapons.IsStrained(Base, s, H, Base.FindItem(Bonebreaker)!));
         return s;
     }
@@ -1693,14 +1782,17 @@ public class WeaponPreviewTests
         AssertToppleLine(Base, s, t, line);
     }
 
-    public static TheoryData<int, int> FloorerRows()
+    public static TheoryData<int, int, int> FloorerRows()
     {
-        var data = new TheoryData<int, int>();
+        var data = new TheoryData<int, int, int>();
         for (int rollMode = 0; rollMode < 3; rollMode++)
         {
             for (int parry = 0; parry < 3; parry++)
             {
-                data.Add(rollMode, parry);
+                for (int interpose = 0; interpose < 2; interpose++)
+                {
+                    data.Add(rollMode, parry, interpose);
+                }
             }
         }
 
@@ -1709,11 +1801,13 @@ public class WeaponPreviewTests
 
     [Theory]
     [MemberData(nameof(FloorerRows))]
-    public void Floorer_preview_is_exact(int rollMode, int parry)
+    public void Floorer_preview_is_exact(int rollMode, int parry, int interpose)
     {
         // The Topple_preview_is_exact scene with Bonebreaker against AC 15: a normal, advantage (Keen) or disadvantage
         // (Shaky) roll; F with no Parry weapon, or a longsword whose Parry is always or ifItChangesOutcome (Review Focus 2:
-        // the preview decides Parry per face on the plain setup).
+        // the preview decides Parry per face on the plain setup). M1-17e Task 6 (Review Focus 4): with or without an
+        // ifItChangesOutcome Interposer beside F, whose line comes after Parry's (under an always Parry at chance 0, lead's
+        // call 12).
         GameState Prepare(GameState s)
         {
             s = rollMode switch { 1 => Give(s, H, KeenId), 2 => Give(s, H, ShakyId), _ => s };
@@ -1727,10 +1821,17 @@ public class WeaponPreviewTests
             return s with { Units = [.. s.Units.Select(u => u.Id == F ? u with { Reactions = [new ReactionSetting(VerbIds.Parry, policy)] } : u)] };
         }
 
-        var s = FloorerScene(ac: 15, prepare: Prepare);
+        var s = FloorerScene(ac: 15, prepare: Prepare, interposer: interpose == 1);
         var t = FloorerTarget(s);
         var parryLine = t.Attack!.Verbs.SingleOrDefault(v => v.Verb == VerbIds.Parry);
         Assert.Equal(parry > 0, parryLine is not null);
+        var interposeLine = t.Attack.Verbs.SingleOrDefault(v => v.Verb == InterposeTests.Interpose);
+        Assert.Equal(interpose == 1, t.Attack.Verbs.Any(v => v.Verb == InterposeTests.Interpose));
+        if (parryLine is not null && interposeLine is not null)
+        {
+            Assert.True(t.Attack.Verbs.IndexOf(parryLine) < t.Attack.Verbs.IndexOf(interposeLine));
+        }
+
         var plain = t.Attack.Verbs.FirstOrDefault(IsWindowLine)?.Setup ?? t.Setup!.Value;
         Assert.Equal(rollMode switch { 1 => RollMode.Advantage, 2 => RollMode.Disadvantage, _ => RollMode.Normal }, plain.Mode);
         var line = t.Attack.Verbs.Single(v => v.Verb == VerbIds.Topple);

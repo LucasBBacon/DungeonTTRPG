@@ -241,7 +241,7 @@ internal static class Resolution
             var ac = ability.WeaponAttack
                 ? Replan(
                     rules, s, use, frame.Locked[frame.Index], frame,
-                    frame.Secondary is not null ? AttackRole.Cleave : DeclaredRole(use)).Ac
+                    frame.Secondary is not null ? AttackRole.Cleave : DeclaredRole(use), frame.Setup).Ac
                 : default;
             (fired, var ask, var next, var after) = Reactions.Window(
                 rules, s, reactor, frame.Window!.Value, setup, frame.Roll, new WindowAttack(frame.User, false, false, ac),
@@ -336,7 +336,7 @@ internal static class Resolution
             frame.User, ability, frame.Target, frame.Locked, 0, frame.Harmful, frame.Mode, frame.AttackAbility, frame.DeclineVerb);
         s = s with { Pending = null, Resolution = null };
         var role = DeclaredRole(use);
-        var plan = Replan(rules, s, use, target, frame, role);
+        var plan = Replan(rules, s, use, target, frame, role, recorded: null);
         var user = s.FindUnit(frame.User)!;
         if (!user.Abilities.Contains(frame.Candidate, StringComparer.Ordinal)
             && !ItemPools.Grants(rules, s, frame.Weapon, plan, role).Contains(frame.Candidate, StringComparer.Ordinal))
@@ -1134,14 +1134,16 @@ internal static class Resolution
 
     // M1-16b-2 Task 15 (plan calls 17 and 21; Review Focus 1): the window of a suspended weapon attack closed on
     // `setup`. The plan is built again on the state after the window, pinned to the frame's roll ability (no choice is
-    // made twice); it must be made with the frame's weapon instance and fold the frame's roll mode (no M1 ward changes a
-    // fold input), or InvalidOperationException. AttackDeclared is not raised again and nothing is drawn: the outcome is
-    // the frame's roll against the window's setup (Struck).
+    // made twice); it must be made with the frame's weapon instance, fold the frame's roll mode (no M1 ward changes a
+    // fold input) and meet the frame's recorded target and bonus (M1-17e lead's call 9), or InvalidOperationException.
+    // AttackDeclared is not raised again and nothing is drawn: the outcome is the frame's roll against the window's setup
+    // (Struck).
     private static GameState DecideWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, ContestSetup setup, WindowFired fired,
         ImmutableArray<GameEvent>.Builder events) =>
         Struck(
-            rules, s, use, frame.Index, Replan(rules, s, use, target, frame, DeclaredRole(use)), frame.Setup, setup, frame.Roll,
+            rules, s, use, frame.Index, Replan(rules, s, use, target, frame, DeclaredRole(use), frame.Setup), frame.Setup, setup,
+            frame.Roll,
             fired, events);
 
     // M1-16c-2 Task 11 (W 7.6 :964-967; lead's call 7; Review Focus 2): the window of a suspended Cleave closed on `setup`.
@@ -1154,7 +1156,7 @@ internal static class Resolution
         RulesContext rules, GameState s, InFlight use, AbilityFrame frame, ContestSetup setup, WindowFired fired,
         ImmutableArray<GameEvent>.Builder events)
     {
-        var cleave = Replan(rules, s, use, frame.Locked[frame.Index], frame, AttackRole.Cleave);
+        var cleave = Replan(rules, s, use, frame.Locked[frame.Index], frame, AttackRole.Cleave, frame.Setup);
         VerbFired closing;
         (s, closing) = CleaveStruck(rules, s, use.User, frame.Secondary!.Value, cleave, setup, frame.Roll, fired.Parried, events);
         if (s.Ended is null)
@@ -1175,12 +1177,15 @@ internal static class Resolution
     private static AttackRole DeclaredRole(InFlight use) => use.Role ?? WeaponAttack.RoleOf(use.Ability);
 
     // The plan of a suspended weapon attack built again on `s` (Continue and ContinueOnHit), pinned to the frame's roll
-    // ability; it must use the frame's weapon instance, roll mode and roll ability, and aim as the frame does (M1-16c-2
-    // Task 9; Lunge is pinned by the roll mode), or InvalidOperationException. With `role` Cleave (M1-16c-2 Task 11) it
+    // ability; it must use the frame's weapon instance, roll mode and roll ability, aim as the frame does (M1-16c-2
+    // Task 9; Lunge is pinned by the roll mode), and meet the frame's recorded target and bonus when `recorded` is given
+    // (M1-17e lead's call 9, critic S5: Continue's paths pass the frame's pre-window setup; ContinueOnHit passes null, its
+    // frame's setup being post-window), or InvalidOperationException. With `role` Cleave (M1-16c-2 Task 11) it
     // is the Cleave's plan against the frame's second target instead of `target`, its ability chosen again (a Cleave is
     // never pinned), and the same checks hold.
     private static AttackPlan Replan(
-        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, AttackRole role)
+        RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, AttackRole role,
+        ContestSetup? recorded)
     {
         bool cleave = role == AttackRole.Cleave;
         var against = !cleave ? target
@@ -1205,6 +1210,12 @@ internal static class Resolution
         {
             throw new InvalidOperationException(
                 $"The suspended weapon attack of unit {use.User.Value} was declared with aim {frame.Aim}; its plan now has aim {plan.Aim}.");
+        }
+
+        if (recorded is { } r && (plan.Setup.Target, plan.Setup.Bonus) != (r.Target, r.Bonus))
+        {
+            throw new InvalidOperationException(
+                $"The suspended weapon attack of unit {use.User.Value} met target {r.Target} at bonus {r.Bonus}; its plan now meets {plan.Setup.Target} at {plan.Setup.Bonus}.");
         }
 
         return plan;

@@ -537,4 +537,45 @@ public class WeaponFrameTests
         };
         Assert.Throws<InvalidOperationException>(() => Engine.Apply(edited, Answer(edited, take: false), R));
     }
+
+    // M1-17e lead's call 9 (the synthesis's L10 with critic S5; Review Focus 5): the resumed plan must meet the target
+    // and bonus the frame recorded, on both answers; a frame whose setup was edited is refused, not resolved.
+    [Theory]
+    [InlineData("target")]
+    [InlineData("bonus")]
+    public void A_resume_whose_setup_differs_from_the_plan_throws(string field)
+    {
+        var asked = Asked(R, Scene(R, 7, Longsword)).State;
+        var frame = asked.Resolution!;
+        var setup = field == "target"
+            ? frame.Setup with { Target = checked(frame.Setup.Target + 1) }
+            : frame.Setup with { Bonus = checked(frame.Setup.Bonus + 1) };
+        var loaded = Snapshot.Load(Snapshot.Save(asked with { Resolution = frame with { Setup = setup } }));
+        Assert.Equal(setup, loaded.Resolution!.Setup);
+
+        foreach (bool take in new[] { false, true })
+        {
+            var e = Assert.Throws<InvalidOperationException>(() => Engine.Apply(loaded, Answer(loaded, take), R));
+            Assert.Contains("its plan now meets", e.Message, StringComparison.Ordinal);
+        }
+    }
+
+    // M1-17e lead's call 9 (Review Focus 5; closes 17b call 16's and 17d-2's bash carry): a suspended bash whose shield
+    // is gone (the hero now on its empty set B) is refused on both answers: Ready finds no weapon, so FrameOf throws
+    // before Bashed is reached. Pin: passes at HEAD; control: Save_and_load_across_a_suspended_bash (unswapped, both
+    // answers resume).
+    [Fact]
+    public void A_suspended_bash_whose_shield_is_gone_throws()
+    {
+        var asked = Ok(R, Scene(R, 7, null, off: ItemFixtures.Shield), Command(H, A, AttackMode.Bash)).State;
+        Assert.NotNull(asked.Resolution);
+        var hero = asked.FindUnit(H)!;
+        var swapped = asked with { Units = asked.Units.SetItem(asked.Units.IndexOf(hero), hero with { ActiveSet = WeaponSetId.B }) };
+
+        foreach (bool take in new[] { false, true })
+        {
+            var e = Assert.Throws<InvalidOperationException>(() => Engine.Apply(swapped, Answer(swapped, take), R));
+            Assert.Contains("has no source (NoWeapon)", e.Message, StringComparison.Ordinal);
+        }
+    }
 }

@@ -585,6 +585,36 @@ public class ReactionReplayTests
     }
 
     [Fact]
+    public void A_suspended_pried_strike_with_an_Interposer_resumes_from_a_load()
+    {
+        // M1-17e lead's call 9 (Review Focus 5): the Replan guard holds on both answers of a pried strike beside an
+        // Interposer, since Pry never spends the Interposer and the resumed plan meets the recorded target and bonus. For
+        // each answer, the original and the saved-and-loaded frame resume to the same state and events. pin: passes once
+        // the guard holds; control: the guard's own full-suite run (WeaponFrameTests.A_resume_whose_setup_differs_from_
+        // the_plan_throws is its red half).
+        var (_, played) = Seeded(
+            PryParryAllyScene, [Cmd(new UseAbilityCommand(F, MonsterStrike.Id, new UnitsTarget([H]), null))],
+            p => Of<DecisionRequested>(p, 0).Any(), PryR);
+        var asked = played.Final;
+        Assert.NotNull(asked.Pending);
+        Assert.Equal(Armour.VisibleAC(PryR, played.Initial, H) - Armour.ShieldPart(PryR, played.Initial, H), asked.Resolution!.Setup.Target);
+        var loaded = Snapshot.Load(Snapshot.Save(asked));
+
+        foreach (bool take in new[] { false, true })
+        {
+            var answer = new AnswerDecisionCommand(asked.Pending!.Id, take ? Resolution.Take : Resolution.Decline);
+            var fromOriginal = Engine.Apply(asked, answer, PryR);
+            var fromLoaded = Engine.Apply(loaded, answer, PryR);
+            Assert.True(fromOriginal.Ok, fromOriginal.Error.ToString());
+            Assert.True(fromLoaded.Ok, fromLoaded.Error.ToString());
+            Assert.Equal(StateDigest.Bytes(fromOriginal.State), StateDigest.Bytes(fromLoaded.State));
+            Assert.Equal(Canonical(fromOriginal.Events), Canonical(fromLoaded.Events));
+            Assert.DoesNotContain(fromOriginal.Events.OfType<ReactionTaken>(), x => x.Reactor == F2);
+            Assert.Single(fromOriginal.Events.OfType<VerbFired>(), v => v.Verb == VerbIds.Pry);
+        }
+    }
+
+    [Fact]
     public void A_parry_policy_command_replays_identically()
     {
         // Pin: passes at HEAD (lead's call 15, Critic 11: CommandLog's setReactionPolicy parse takes "verb.parry" as it
