@@ -890,7 +890,8 @@ internal static class Resolution
     /// <c>cond.frightened</c> and <paramref name="user"/> is in <paramref name="against"/>'s
     /// <see cref="Unit.FrightenedBy"/>, the flag is set, so the roll has disadvantage unless an advantage cancels it; and
     /// Stiff (AR 7.3; <see cref="Armour.StiffDisadvantage"/>), for an Acrobatics roll by a unit in worn medium or heavy
-    /// armour, sets it too. Throws <see cref="InvalidOperationException"/> for scope
+    /// armour, and Sure-Footed (AR 13.1; <see cref="Armour.ShoveDisadvantage"/>), for a Shove against a wearer whose
+    /// Sure-Footed is on, set it too. Throws <see cref="InvalidOperationException"/> for scope
     /// Target or Search with no unit.
     /// </summary>
     internal static ContestSetup SkillSetup(
@@ -907,14 +908,16 @@ internal static class Resolution
                 rules, s, against ?? throw new InvalidOperationException($"Ability \"{ability.Id}\" contests a unit; none was given."), skill.Defence),
         };
 
-        // Frighten's repeat rule (CO 18.1; plan call 3), and Stiff (AR 7.3, M1-17c lead's call 10): a contest applying
-        // cond.frightened, by a user already in the target's repeat set, or an Acrobatics roll by a Stiff user, has one
-        // more disadvantage source, folded once with the rest (D-15).
+        // Frighten's repeat rule (CO 18.1; plan call 3), Stiff (AR 7.3, M1-17c lead's call 10) and Sure-Footed (AR 13.1,
+        // M1-17f-1 lead's call 18): a contest applying cond.frightened, by a user already in the target's repeat set, an
+        // Acrobatics roll by a Stiff user, or a Shove against a Sure-Footed wearer, has one more disadvantage source,
+        // folded once with the rest (D-15).
         bool extraDisadvantage = (against is { } frightenee
             && AbilityUse.Applies(ability, Conditions.FrightenedId)
             && s.FindUnit(frightenee) is { } fearful
             && fearful.FrightenedBy.Contains(user))
-            || Armour.StiffDisadvantage(rules, s, user, skill.Skill);
+            || Armour.StiffDisadvantage(rules, s, user, skill.Skill)
+            || (against is { } shoved && Armour.ShoveDisadvantage(rules, s, shoved, ability));
         var mode = Effects.RollModeOf(
             rules, s, [(user, "skillCheck", (UnitId?)null), (user, StatIds.RollTarget(skill.Skill), (UnitId?)null)], extraDisadvantage);
         return new ContestSetup(Effects.Number(rules, s, user, StatIds.Number(skill.Skill)), target, mode);

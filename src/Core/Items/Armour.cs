@@ -451,6 +451,61 @@ public static class Armour
         return string.Equals(VerbOf(rules, s, unit)?.Id, averbId, StringComparison.Ordinal);
     }
 
+    /// <summary>The Shove's ability id (AR 13.1's "Shove attempts", with <see cref="ShoveProneId"/>; M1-17f-1 lead's call 18).</summary>
+    internal const string ShoveId = "act.shove";
+
+    /// <summary>The Shove-to-Prone's ability id, the other Shove attempt (M1-17f-1 lead's call 18).</summary>
+    internal const string ShoveProneId = "act.shove_prone";
+
+    /// <summary>
+    /// Whether <paramref name="unit"/>'s armour-verb signature <paramref name="propertyId"/> is on (M1-17f-1 lead's call
+    /// 16; AR 14.1: a verb signature is off whenever its verb is off): its worn armour's record (<see cref="WornOf"/>)
+    /// holds the property, the property's record is of table <see cref="PropertyTable.Averb"/>, and the property's verb is
+    /// on (<see cref="VerbOn"/>). Checked in that order, so a property of another table, or one with no verb, never
+    /// reaches <see cref="VerbOn"/>'s null throw; an id the rules lack gives false. The one reader of an <c>averb</c>
+    /// signature (<c>ArchitectureTests.Only_SignatureOn_reads_an_averb_signature</c>). Throws
+    /// <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    internal static bool SignatureOn(RulesContext rules, GameState s, UnitId unit, string propertyId)
+    {
+        ArgumentNullException.ThrowIfNull(propertyId);
+        var u = UnitOf(rules, s, unit);
+        return WornOf(rules, s, u) is { } worn
+            && worn.Properties.Contains(propertyId, StringComparer.Ordinal)
+            && rules.FindProperty(propertyId) is { Table: PropertyTable.Averb, Verb: { } verb }
+            && VerbOn(rules, s, unit, verb);
+    }
+
+    /// <summary>
+    /// Sure-Footed's Shove disadvantage (AR 13.1, the Hide row; M1-17f-1 lead's call 18): <paramref name="ability"/> is a
+    /// Shove (<see cref="ShoveId"/> or <see cref="ShoveProneId"/>) and <paramref name="against"/>'s Sure-Footed is on
+    /// (<see cref="VerbOn"/>, <see cref="ArmourVerbIds.SureFooted"/>). The id is tested first, so Hide, Search and the
+    /// other skill contests never reach <see cref="VerbOn"/>. <c>Resolution.SkillSetup</c> ORs it into the
+    /// <c>extraDisadvantage</c> of the one D-15 fold, beside Stiff, so an advantage cancels it. Off the roll-mode cap (AR
+    /// 8.1 rule 6). Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    internal static bool ShoveDisadvantage(RulesContext rules, GameState s, UnitId against, AbilityModel.AbilityDefinition ability)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        return (string.Equals(ability.Id, ShoveId, StringComparison.Ordinal)
+                || string.Equals(ability.Id, ShoveProneId, StringComparison.Ordinal))
+            && VerbOn(rules, s, against, ArmourVerbIds.SureFooted);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> has advantage on a save against <paramref name="conditionId"/> from its armour verb
+    /// (AR 13.1, the Hide row; M1-17f-1 lead's call 20): Sure-Footed's against falling Prone, when the condition is
+    /// <c>cond.prone</c> and its Sure-Footed is on (<see cref="VerbOn"/>, <see cref="ArmourVerbIds.SureFooted"/>). Read at
+    /// <c>WeaponAttack.ToppleSave</c> only (Topple and Floorer; the preview follows); the ability-save sites are dormant
+    /// for Prone in M1. Throws <see cref="ArgumentException"/> for a unit not in the state.
+    /// </summary>
+    internal static bool SaveAdvantageAgainst(RulesContext rules, GameState s, UnitId unit, string conditionId)
+    {
+        ArgumentNullException.ThrowIfNull(conditionId);
+        return string.Equals(conditionId, Conditions.Conditions.ProneId, StringComparison.Ordinal)
+            && VerbOn(rules, s, unit, ArmourVerbIds.SureFooted);
+    }
+
     /// <summary>
     /// The verb <paramref name="item"/> declares, for the copy rule (AR 8.1 rule 8; W 21.1 rule 10): its
     /// <c>armour.verb</c>, else its <c>shield.bash.verb</c>, else its <c>weapon.verb</c>; null when it has none. It lives

@@ -109,8 +109,8 @@ public class ArmourPropertyInertTests
 
     // pin: passes at HEAD behaviourally; positive control named (E3 in plain hide, the Sure-Footed family without Low
     // Stance, is pushed the same on the same seed); M1-17f flips it into an outcome-change test.
-    // As built: seed 3, the first seed (from 1) on which P1's Shove succeeds against E3 in the Boar-Hide Coat; E3 goes
-    // from (2,3) to (2,4).
+    // As built: seed 9 (seed 3 before M1-17f-1 Task 6 made Sure-Footed live), the first seed (from 1) on which P1's
+    // Shove, rolled with disadvantage, succeeds against E3 in the Boar-Hide Coat; E3 goes from (2,3) to (2,4).
     [Fact]
     public void Low_Stance_is_inert_until_M1_17f()
     {
@@ -148,11 +148,15 @@ public class ArmourPropertyInertTests
             }
         }
 
-        Assert.Equal(3UL, seed);
+        // Re-pinned (M1-17f-1 Task 6): Sure-Footed is live, so the coat Shove rolls with disadvantage and its first winning
+        // seed moved; the seed is found by search, never asserted.
+        Assert.NotEqual(0UL, seed);
+        Assert.Equal(RollMode.Disadvantage, coat.Events.OfType<SkillContested>().Single().Mode);
         Assert.Contains(Record(BoarHideCoat).Properties, p => p == "prop.low_stance");
         Assert.Equal(new GridPos(2, 4), coat.State.FindUnit(e3)!.Pos);
 
-        // The control: plain hide on the same seed. Whatever Sure-Footed does at HEAD, Low Stance adds nothing.
+        // The control: plain hide on the same seed. Sure-Footed is live on both (M1-17f-1 Task 6); Low Stance adds nothing
+        // until Task 7.
         var hide = Engine.Apply(Scene(seed, Hide), shove, Rules);
         Assert.True(Won(hide));
         Assert.Equal(hide.State.FindUnit(e3)!.Pos, coat.State.FindUnit(e3)!.Pos);

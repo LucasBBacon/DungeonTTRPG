@@ -101,6 +101,67 @@ public class ArchitectureTests
     }
 
     /// <summary>
+    /// M1-17f-1 lead's call 16 (AR 14.1): <c>Armour.SignatureOn</c> is the one reader of an armour-verb signature, so every
+    /// such reader gates on <c>Armour.VerbOn</c>. (1) Each <c>averb</c> property id is quoted in <c>src</c> only by
+    /// PropertyRules.cs and the static AR 17.1 checks. (2) Each <see cref="Items.PropertyRules"/> constant whose value is
+    /// an <c>averb</c> id (found by reflection; none in Task 6, <c>LowStanceId</c> from Task 7) is named outside
+    /// PropertyRules.cs only in Armour.cs, on a line that calls <c>SignatureOn(</c>. Zero readers is allowed for
+    /// <c>prop.ghost_step</c> and <c>prop.double_ring</c> (17f-2 and 17g). (3) The positive control: the same regex shape
+    /// over Armour.cs finds <c>PropertyRules.FittedId</c>, so the scan sees reads. A text scan of <c>*.cs</c>, skipping
+    /// <c>bin</c> and <c>obj</c>; tests are not scanned.
+    /// </summary>
+    // pin: passes once written; positive control (3).
+    [Fact]
+    public void Only_SignatureOn_reads_an_averb_signature()
+    {
+        var root = Path.Combine(RepoRoot.Find(), "src");
+        var sep = Path.DirectorySeparatorChar;
+        var files = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{sep}obj{sep}", StringComparison.Ordinal)
+                && !f.Contains($"{sep}bin{sep}", StringComparison.Ordinal))
+            .Select(f => (Path: Path.GetRelativePath(root, f).Replace('\\', '/'), Text: File.ReadAllText(f)))
+            .OrderBy(f => f.Path, StringComparer.Ordinal)
+            .ToList();
+
+        var averb = ItemFixtures.Repository().All<Items.PropertyDefinition>()
+            .Where(p => p.Table == Items.PropertyTable.Averb)
+            .Select(p => p.Id)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.Equal(["prop.double_ring", "prop.ghost_step", "prop.low_stance"], averb);
+
+        // (1) The quoted ids.
+        string[] quoters = ["Core/Items/PropertyRules.cs", "Core/Validation/Checks/AR171Checks.cs"];
+        foreach (var id in averb)
+        {
+            var namers = files.Where(f => f.Text.Contains($"\"{id}\"", StringComparison.Ordinal)).Select(f => f.Path);
+            Assert.All(namers, n => Assert.Contains(n, quoters));
+        }
+
+        // (2) The guarded constants, by value.
+        var guarded = typeof(Items.PropertyRules).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.GetRawConstantValue() is string v && averb.Contains(v))
+            .Select(f => f.Name)
+            .ToList();
+        foreach (var name in guarded)
+        {
+            var read = new Regex($@"PropertyRules\.{name}\b", RegexOptions.CultureInvariant);
+            foreach (var (path, text) in files.Where(f => f.Path != "Core/Items/PropertyRules.cs"))
+            {
+                foreach (var line in text.Split('\n').Where(l => read.IsMatch(l)))
+                {
+                    Assert.Equal("Core/Items/Armour.cs", path);
+                    Assert.Contains("SignatureOn(", line, StringComparison.Ordinal);
+                }
+            }
+        }
+
+        // (3) The positive control: the scan's regex shape sees a read in Armour.cs.
+        var armour = files.Single(f => f.Path == "Core/Items/Armour.cs").Text;
+        Assert.Matches(new Regex(@"PropertyRules\.FittedId\b", RegexOptions.CultureInvariant), armour);
+    }
+
+    /// <summary>
     /// Global Constraints: integer rules only, the core's own random source, no unordered
     /// collections. Looks at every field, property, method signature and local variable in Core.
     /// </summary>
