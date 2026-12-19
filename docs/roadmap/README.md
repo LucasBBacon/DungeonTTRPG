@@ -247,7 +247,7 @@ Owner rulings of 2026-11-28, plan calls and calls made while building, for the o
 - A lockout mark comes only from a harmful non-hard part that denies the action or the bonus action.
 - An `onApply` to a gone source, or to the environment, is skipped. A transform's fallback still meets guards 1 to 4. Any matched transform uses the damage event's one transform. A "none" downgrade or fallback is resisted naming the incoming condition. An override that breaks the party band is resisted `PartyFacing`.
 - D-23: a condition whose terms roll a repeat save is resisted `OutOfCombat` out of combat, since no roll is made there.
-- The resist reasons `WardBlocked`, `Immune`, `ArmourVerb` and `TrinketProperty` are reserved for the ward (M2), tag immunity, the gear step (M1-17) and trinkets, and are never emitted yet.
+- The resist reasons `WardBlocked`, `Immune` and `TrinketProperty` are reserved for the ward (M2), tag immunity and trinkets, and are never emitted yet. `ArmourVerb` was reserved for the gear step too; it is emitted since M1-17g-1 (Ringed, Double Ring and Unbowed, with `ArmourVerbFired`).
 - Per-part `damageType` cures and transforms wait for M2 (ruling 2).
 - `Would` does not always match resolution: an ability use applies its conditions after its damage and after earlier targets' conditions, so a `Would` asked before the use can differ. M1-25's preview field must ask at the right point.
 
@@ -2242,7 +2242,9 @@ Owner answers of 2026-12-16 (34-36 are new; 1-33 bind as before and are listed i
     Weighty, Stiff, Clatter; 17d shield bash and shield properties; 17e reaction window with Interpose; 17f Raise and
     the roll-mode cap (the only save bump); 17g gear prevention, crit cap, close-out. (Amended 2026-12-18 by QS: 17d
     ships as 17d-1 and 17d-2, so eight PRs. Amended again 2026-12-18 by owner answer OQ1 of M1-17f-1, delegated: 17f
-    ships as 17f-1, Raise and the off-cap verbs, the only save bump, and 17f-2, the roll-mode cap, so nine PRs.)
+    ships as 17f-1, Raise and the off-cap verbs, the only save bump, and 17f-2, the roll-mode cap, so nine PRs. Amended
+    again 2026-12-18 by owner answer OQ1 of M1-17g-1, delegated: 17g ships as 17g-1, gear prevention, and 17g-2,
+    Adamant, the crit cap and close-out, so ten PRs.)
 35. **Every M1 armour and shield property and notable ships as a record within M1-17** (the 16e-1 precedent). Each is
     made live in the PR that builds its rule, or marked inert until a named later step; M1-33 places them in loot.
 36. **Interpose, or any reaction AC bonus, stops Floorer** (answer 24's Graze basis); Binding Parry still needs an
@@ -2263,8 +2265,8 @@ list now says so. The magic-item mechanisms (Mithral, Adamantine, Arrow-Catching
 5.2.1; each is cited when its record ships (Fitted and Adamant in M1-17d). No divergence needed a ruling.
 
 Lead's calls (one line each; the plan has the detail):
-1. Seven PRs (eight since the 17d split, M1-17d-1 notes; nine since the 17f split, M1-17f-1 notes), records first (answer 34). 17a is data only: rules 22, no save bump. Every M1-17 PR bumps the rules
-   version once per PR (17d-1 to 25, 17d-2 to 26, 17f-1 to 28, 17f-2 to 29); only 17f-1 bumps the save (to 21).
+1. Seven PRs (eight since the 17d split, M1-17d-1 notes; nine since the 17f split, M1-17f-1 notes; ten since the 17g split, M1-17g-1 notes), records first (answer 34). 17a is data only: rules 22, no save bump. Every M1-17 PR bumps the rules
+   version once per PR (17d-1 to 25, 17d-2 to 26, 17f-1 to 28, 17f-2 to 29, 17g-1 to 30); only 17f-1 bumps the save (to 21).
 2. The armour and shield property records and the 11 AR 14.6 notables ship in 17d, the PR that lifts the non-weapon
    `base`/`properties` refusal (answer 35). This widens answer 34's 17d ("shield properties") to the armour property
    records too. The refusal's message now names M1-17d.
@@ -3434,6 +3436,185 @@ from M1-17f-2"); the Fortified, M2 and M2-05 ones have no step in that file and 
 - To M2-05: the cap and the window skip on non-weapon attack rolls (call 12); Forewarned's "attack rolls" text covers
   spell attacks.
 
+### M1-17g-1 notes for owners
+
+M1-17g-1 ([plan](../superpowers/plans/2026-12-18-m1-17g-1-prevention.md)) is the ninth of ten PRs for M1-17 (owner
+answer OQ1 of M1-17g-1 splits 17g in two). It makes the AR-51 gear-prevention step of the CO 9.2 pipeline live, with
+its three M1 sources. **Ringed** (`averb.ringed`, chain shirt and chain mail): the first Bleeding each fight that would
+land on the wearer does not; **Double Ring** (`prop.double_ring`, Linkmender's Shirt): Ringed twice per fight (three
+times at band 3); **Unbowed** (`prop.unbowed`, Kneeguard Mail, Linkmender's Shirt, Hound-Collar Mail; 1 / 1 / 2 per
+rest): Prone that would land on the wearer does not, spending a charge. The gear step (`Pipeline.Gear`) runs between the
+contest and the ward, and again at the step-7 re-check; each stop spends one use and emits the new `ArmourVerbFired`,
+the first emitter of `ConditionResistReason.ArmourVerb`. `fightUses` is reconciled as per-item pools, and Ringed's
+`fight` key on the worn armour refills at fight start. Unbowed carries the 17f-2 automatic `policy{kind,filter}`
+(`always`, `nonMinion`). The armour-verb and gear-property hooks are closed as bound labels (`GearHookBindingTests`).
+The Topple preview shows Unbowed's stop, and two replay rows pin it all. One rules bump (29 → 30) and no save change.
+Adamant and the crit cap are M1-17g-2.
+
+Owner answers (delegated, each taking the recommended answer):
+- OQ1 (a): M1-17g ships as 17g-1 (gear prevention: rules 30, no save change) and 17g-2 (Adamant and the crit-cap order,
+  crit preview parity, the README "AR 17.2 on the M1 data" table and its guard test, Done-when boxes 1 and 2,
+  close-out: rules 31, no save change). **OQ1 amends answer 34 from nine PRs to ten; the 'only save bump' clause (17f-1)
+  is kept.** Recorded at answer 34 above, in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)
+  and on issue #20.
+- OQ2 (a): a party unit's "ask me" on Unbowed and Adamant is accepted and decided as `always`, with no prompt, until
+  M2, extending 17f-2's OQ3 (a) for Hailguard. `never` and `whilePoolAtLeastHalf` are accepted as for Hailguard. A
+  further recorded departure from AB 7.3; one M2 carry covers a real ask-me prompt for all three.
+- OQ3 (b): Unbowed and Adamant use the `nonMinion` filter, fixed in M1. This rests on a reading: AR 14.2's rows
+  (AR:1651, :1653) name no filter (only Hailguard's, AR:1754, does), while AR 14.6's deferred-descriptor list
+  (AR:1861-1862) attaches `nonMinion` to all three gear policies, read per item. So a minion's application or crit does
+  not spend a scarce per-rest charge, and all three gear policies behave alike. Reversible (an owner FYI below).
+- OQ4 (a): the crit-downgrade per-fight counter is not built in M1. It is 17g-2's; it is recorded here because it binds
+  Adamant.
+- OQ2 and OQ3 already bind Adamant before it ships in M1-17g-2; OQ4's counter is 17g-2's.
+
+FYIs for the owner (lead's calls the delegation covers; each is player-visible):
+- Call 3: Drop prone (the wearer's own ability) never spends Unbowed; a wearer's own held trigger that applies Bleeding
+  or Prone to it still meets gear (a trigger action is sourced from the trigger's holder).
+- Call 4: a Shove on an already-Prone wearer spends nothing; Ringed blocks a new Bleeding, not a raise of one already
+  held.
+- Call 5: an ally's (non-minion) Shove-to-Prone spends Unbowed; the remedy is `never`.
+- Call 15: Unbowed works for an untrained, Strained or minion wearer; Ringed and Double Ring switch off with the verb.
+- Call 9: a Ringed or Double Ring use spent outside a fight refills at the next fight start.
+- Call 12: the Topple preview shows 0 against a charged Unbowed wearer, with a separate Unbowed line.
+- OQ3 (b): a minion's Shove-to-Prone floors an Unbowed wearer and spends nothing.
+- `whilePoolAtLeastHalf` behaves exactly like `always` on Unbowed's 1 / 1 / 2 pool.
+- No M1 content applies Bleeding (the Mastiff's claw is M1-22), so Ringed and Double Ring are invisible in play until
+  then.
+
+Lead's calls (one line each; the plan has the detail):
+1. The gear step is `Pipeline.Gear(p)`: a `StepResult` with `Stop: ArmourVerb`, the events and the spent `State` when a
+   candidate fires, else `StepResult.Continue`. The pure reader `Armour.GearPreventionOf` and the spender
+   `Armour.SpendGearPrevention` live in Armour.cs; the pipeline and the preview never name a gear id.
+2. The step-7 re-check runs the gear step after `Blocks`, unless the application's entry skips it (an `onApply`/`onEnd`
+   relation or a staged last stage, `EntryTable.Of`). Unreachable on M1 data, so pinned with a fixture transform.
+3. An application of the wearer's own ability on itself never meets gear (`Entry == AbilityUse && Source.Unit ==
+   Target`); a held trigger's action and a null source are unfiltered.
+4. Gear prevents only a new instance: it does not fire while the target already holds the condition (`Conditions.Held`).
+5. No faction gate; Ringed and Double Ring have no policy and no filter ("`fight` uses always fire", AR 14.1).
+6. `fightUses` is the per-item pool, equal to per (unit, property) in M1; out of combat Forewarned reads as on, while a
+   spent `fight` pool stays spent until the next fight start. Re-confirmed at M1-18.
+7. The Ringed key is one counter per armour instance: `prop.double_ring` when Double Ring's signature is on, else
+   `averb.ringed`. Double Ring's native `fight` pool (2 / 2 / 3) replaces Ringed's 1; `ItemPools.Refilled` gains the
+   armour-verb `oncePer: fight` branch, and `averb.ringed`'s maximum of 1 is read in Armour.cs.
+8. A `MonsterArmours` seam unit has no gear prevention (no instance); its Ringed `uses: 1` is carried to M1-22.
+9. No combat gate: a Ringed use spent out of combat refills at the next `FightReady`. Unreachable in M1.
+10. Events in order: `ItemChargeSpent`, `ArmourVerbFired(Unit, Source, ConditionId)`, then the driver's
+    `ConditionResisted{ArmourVerb}`. `Source` is the spent key; there is no `result` (AR 16.3's "As built" note). It
+    raises no rule event, so it is never held in a suspended frame.
+11. Hooks are closed as declared labels: every `ArmourVerbHooks.Known` and `PropertyHooks.Known` id binds by id, by
+    descriptor, or is pending (Adamant, M1-17g-2), pinned by `GearHookBindingTests`. No dispatch registry. This closes
+    17f-2 call 22.
+12. The Topple preview: the Topple line goes to chance 0 when Unbowed would fire on the paid state, and an Unbowed
+    prevention line follows with the spend chance (P(hit or Floorer near miss) × P(save fails)), no parts, `Reactor`
+    null. `WeaponAttack.ToppleSave` is unchanged.
+13. Two replay rows, each with the hero as the wearer: an Unbowed Topple by a profiled foe, and a Ringed stop across two
+    fights. Splits at command boundaries only.
+14. Candidates in CO 9.2 order: the armour verb (Ringed / Double Ring), then the body armour's property (Unbowed). At
+    most one exists per application in M1; Linkmender's Shirt holds both and is pinned. Slot-order ties are M2.
+15. Unbowed is a property, so it survives an untrained, Strained or minion wearer; Ringed and Double Ring go off with the
+    verb.
+16. Ringed's condition is read from its record's `conditionsUsed`; Unbowed's is `Conditions.ProneId` (its `negates` is
+    a provisional free tag until M1-22).
+17. One rules bump, in Task 2; Tasks 3-5 replace the history clause. No save change: every spend is on
+    `ItemInstance.Pools`, saved since version 19.
+18. An id lands with its scan rows: `DoubleRingId` in Task 3, `UnbowedId` in Task 4.
+19. AR 17.2's "Gear prevention" row (its M1 half) is mapped in box 1 and an AR 17.2 "As built" note; the README
+    "AR 17.2 on the M1 data" table is 17g-2's. Only rule 14's 'Where' cell of the AR 17.1 table is repointed.
+20. Docs that said pools are "keyed by property id" are reworded (`ItemChargeSpent`, `ItemPools` and `Refilled`, and
+    `content/README.md`'s properties row).
+21. `Conditions.Held` becomes `internal`, so Armour.cs reads "already holds" through the pipeline's own query.
+22. Next step after merge: M1-17g-2 (Adamant, the crit cap, close-out).
+
+Corrections:
+- To the research (each in the plan): the synthesis's "filter `none`" for Unbowed is replaced by OQ3 (b) (a minion's
+  Topple cannot reach Unbowed anyway, since verbs are off on a minion; the filter bites on a minion's Shove-to-Prone);
+  the synthesis landed the `PropertyRules` ids too early (they move with their scan rows); its "exhaustive event-type
+  test lists" do not exist (only the Godot case is needed); `GearPrevention` carries `(Armour, Pool)` only; the
+  synthesis's Unbowed scenes put the wearer on an enemy, which fails the armour-slot load check, so every scene has a
+  party wearer; `AssertToppleAndPush`'s save-equals-Prone asserts break on an Unbowed row and mirror Unbowed now.
+- To earlier notes: the M1-13 note "the resist reason `ArmourVerb` is reserved for the gear step" is updated (it is
+  emitted since M1-17g-1). The M1-17f-2 carries to M1-17g are split: gear prevention, Ringed and `ArmourVerbFired`,
+  `fightUses`, the armour-verb hooks (17f-2 call 22) and the Unbowed `policy` ruling (OQ2, OQ3) are built here; the
+  crit cap, Adamant's `policy` and the README "AR 17.2 on the M1 data" table go to M1-17g-2.
+
+Rulings made while building:
+- OQ1-OQ4 were delegated, and the recommended answer was taken for each. OQ3 (b) rests on the reading above (AR 14.2's
+  rows name no filter; AR 14.6, AR:1861-1862, attaches `nonMinion` to all three). Cost if wrong: a minion's Shove-to-Prone (and,
+  from 17g-2, a minion's crit) would spend a charge; reversible by changing the record's `filter`.
+- The Unbowed preview band rows 5-7 (seeds 708-710) pin F's AC to 6, and row 6 (709) is Frail. On the verbatim seeds
+  the attacks missed or the save passed, so the rows did not reach a spend. These are gates, not draws, so no seed moves
+  (Task 5). Row 709 is the pre-spent row: F's charge is already spent, so its failed save floors F and spends nothing;
+  710 is the Bonebreaker Floorer near miss under auto-fail.
+- Unbowed's policy switch copies `HailguardOf`'s (two copies in Armour.cs, as the plan placed them; Task 4). Carried to
+  M1-17g-2: extract a shared helper when Adamant adds a third copy.
+
+Behaviour changes:
+- In M1 play: a failed Topple save (or a Floorer near miss, or an auto-failed save) against an Unbowed wearer with a
+  charge does not floor it, and spends one charge; a passed save spends nothing; a won Shove-to-Prone against an
+  Unbowed wearer likewise, unless the shover is a minion (OQ3 (b)); Drop prone (the wearer's own ability) is never
+  stopped, and a Prone wearer spends nothing; `SetReactionPolicy(unit, "prop.unbowed", mode)` is accepted (it was
+  `NotAReaction`), and "ask me" acts as `always`; the Topple preview line against a charged Unbowed wearer shows chance
+  0, followed by an Unbowed line; Ringed and Double Ring are live, but no M1 content applies Bleeding, so players do not
+  see them yet.
+- On fixtures: any Bleeding that would land on a trained, unstrained, non-minion chain wearer is stopped once per fight
+  (Double Ring 2 / 2 / 3).
+- Saves: none. A save written by M1-17f-2 loads.
+
+Test numbers that moved:
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_thirty` (was `..._twenty_nine`): 29 → 30;
+  `ArmourVerbTests.Ringed_is_inert_until_M1_17g` → `Ringed_stops_the_first_Bleeding_each_fight` and
+  `ArmourPropertyInertTests.Unbowed_is_inert_until_M1_17g` → `Unbowed_stops_Prone_and_spends_a_charge`, each flipped.
+- Counts: `ArmourPropertyInertTests.Gear_records_have_no_reader_until_their_live_PR` 3 → 1 row (`prop.double_ring` and
+  `prop.unbowed` dropped; `prop.adamant` stays for 17g-2); `WeaponPreviewTests.Preview_equals_resolution` 1,396 → 1,399
+  (+3 `VerbRows`, the Unbowed band, seeds 708-710); `Opportunity_preview_equals_resolution` (232),
+  `Receive_preview_equals_resolution` (88) and `Floorer_preview_is_exact` (18) unchanged.
+- New tests in existing classes: `ItemPoolTests` +1 theory (3 rows); `ReactionTests` +1 theory
+  (`Unbowed_setting_rows`, 8 rows) and +1 fact; `WeaponPreviewTests` +1 (`The_Unbowed_band_rows_have_their_lines`);
+  `ReactionReplayTests` +2 (`An_Unbowed_Topple_replays_identically`, `A_Ringed_stop_replays_across_two_fights`).
+- New files: `RingedTests` (19), `UnbowedTests` (22) and `GearHookBindingTests` (1).
+- Re-pinned (count unchanged): `ArchitectureTests.Only_SignatureOn_reads_an_averb_signature` (`guarded` is
+  `["DoubleRingId", "GhostStepId", "LowStanceId"]`, plus a Double Ring `Single`);
+  `ArmourPropertyRecordTests.The_descriptors_match_AR_14` (Double Ring's pool and bands; Unbowed's `Policy`);
+  `ArmourPropertyInertTests.The_source_scan_finds_the_live_readers` (+2 asserts);
+  `PropertyRecordTests.The_charge_records_declare_their_pools` (`prop.double_ring` joins `holders`); the
+  `WeaponPreviewTests` Topple harness (`AssertToppleLine`, `AssertToppleAndPush` and the per-line switch read the
+  Unbowed line); the `ArmourVerbTests` and `ArmourPropertyInertTests` class docs and the scan comment.
+- Deleted: none.
+- Unchanged and still green: `Every_M1_property_loads` (52); the 17f-2 gear band (700-707); the golden digests and
+  replays (no content kit, Sim scene or Godot scene wears armour, and no M1 content applies Bleeding).
+
+Versions and evidence:
+- Rules version 30 (the history line names the gear step and its re-check, Ringed, Double Ring and Unbowed, the
+  per-armour fight key, the automatic policy, the self-ability and already-held exclusions, `ArmourVerbFired` and the
+  Topple preview's stop). Save version 21, unchanged; `GenVersion` 1. `ContentHashes.g.cs` `Manifest` was regenerated
+  in Task 3 (Double Ring's pool and bands) and Task 4 (Unbowed's policy); `Display`, `GenContent` and
+  `StreamHandles.g.cs` are unchanged.
+- Core.Tests 8,076 → 8,134; Analyzers.Tests 308.
+
+Carries: the M1-17g-2, M1-18, M1-22, M1-23 and M1-25 ones are also in their bullets in
+[m1-vertical-slice.md](m1-vertical-slice.md) ("Carried from M1-17g-1"); the M2 ones have no step in that file and are
+held here:
+- To M1-17g-2: Adamant with OQ2 (a) and OQ3 (b) as recorded here (`policy {always, nonMinion}`; flip
+  `ReactionTests.Unbowed_setting_rows`' `prop.adamant` row; `GearHookBindingTests`' pending row → by id; the last
+  `Unread` row); a shared policy-switch helper once Adamant adds a third copy beside `HailguardOf` and Unbowed's; the
+  crit-cap order and OQ4's M1-data pin; crit preview parity; the README "AR 17.2 on the M1 data" table (absorbing box
+  1's 17e, 17f-2 and 17g-1 mappings); boxes 1 and 2; close-out.
+- To M1-25: the display of `ArmourVerbFired` and `ConditionResisted{ArmourVerb}`; the `prevention` preview hint and
+  "will prevent" lines for Ringed and Unbowed (on Shove-to-Prone too, whose preview shows only the contest); the spent
+  state of Ringed, Double Ring and Unbowed on the gear line; Unbowed's policy UI (with Hailguard's) and a player filter
+  override.
+- To M1-22: the `MonsterArmours` seam's Ringed `uses: 1` (AR 8.1 rule 5; call 8); the first Bleeding source (the
+  Mastiff), and with it Ringed on the monster gear line (AR 6.4).
+- To M1-23: AI candidate scoring reads the Topple preview's Unbowed line and gear spent-state (AR-25).
+- To M1-18: the short rest refills Unbowed's `rest` pool (the reader is built, `ItemPools.Refilled`); when armour
+  changes at rest open (Inventory.cs:176-178), re-confirm that per item equals per (unit, property) for `fight` pools
+  (call 6).
+- To M2: the ward step's "no ward spent" half; trinket prevention (`TrinketPropertyFired`,
+  `ConditionResistReason.TrinketProperty`, the per-round limits) and ally preventions; a real ask-me prompt for
+  Hailguard, Unbowed and Adamant; `ifItChangesOutcome` for post-roll gear (Unbowed after a save); slot-order ties
+  between gear candidates; tag immunity (step 2, before gear).
+
 ### AR 17.1 on the M1 data
 
 M1-17a lead's call 18 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the armour design, as M1-16a plan
@@ -3456,14 +3637,14 @@ failing fixture still loads, so the check is what catches it. `AR171CheckTests` 
 | 11 | One table, one property: a property id in two tables, or two gear records declaring the same effect kinds and trigger | check + refusal | `content.AR171.OneTable`: a later always-on property with the same non-empty effect kinds, the same signature verb or none, the same `typeChange` or `resist` payload, and an intersecting eligible item category (AR 5.5) as an earlier one; the id-in-two-tables half is a refusal by construction (one `table` per record, unique ids; a repeated `prop.*` id is refused, `ContentLoaderTests.A_property_id_given_twice_is_refused`) |
 | 12 | An `averb.*` has no validation price | check | `content.AR171.VerbPrice`: an armour verb with no `validation.verbDefencePermille` key in `items/armour.json` (the loader refuses a price naming no armour verb) |
 | 13 | A `prop.*` or `averb.*` display name matches a condition, affix, awareness state, behaviour profile, universal action, verb or property | check + deferral | `content.AR171.VerbName`: an armour verb's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's or a property's; `content.AR171.PropName`: a property's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's, an armour verb's or an earlier property's (it reads every `prop.*` record; the armour and shield ones joined in M1-17d-1); affixes M1-22; behaviour profiles M1-23; awareness states M1-35 |
-| 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb or gear property without a known hook is refused (`ArmourVerbHooks`, `PropertyHooks`); weapon-table properties bind by id or descriptor and give no hook; each record's outcome-change test in the PR that makes it live (M1-17d-1, M1-17d-2, M1-17f-1 (Raise, Shadowed, Sure-Footed, Low Stance), M1-17f-2 (Supple, Ghost Step, Forewarned, Hailguard), M1-17g; the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
+| 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb or gear property without a known hook is refused (`ArmourVerbHooks`, `PropertyHooks`); weapon-table properties bind by id or descriptor and give no hook; each record's outcome-change test in the PR that makes it live (M1-17d-1, M1-17d-2, M1-17f-1 (Raise, Shadowed, Sure-Footed, Low Stance), M1-17f-2 (Supple, Ghost Step, Forewarned, Hailguard), M1-17g-1 (Ringed, Double Ring, Unbowed), M1-17g-2 (Adamant); the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
 | 15 | The AC envelope fails at any level, or a 6.4 guard fails at the lowest legal party AC | deferral | M1-22 (the envelope and the 6.4 guards need the enemies attack table and monster rows; `acEnvelope` arrives then); class ceilings M1-19 |
 | 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19 (class `armourTrainingCeiling` and `shieldTraining` data); the training offer kinds and the check M2 |
 | 17 | Piece rules: location verb, `wornOn`, three families per location, nothing above Uncommon | deferral | M2 (pieces) |
 | 18 | A record flagged `srd` lacks `srdSource`, or an adapted record lacks `adapted` | check + refusal | `content.W211.SrdSource` (srd needs `srdSource`, adapted needs srd, on every family and on every property record) and `content.AR171.SrdAdapted`, against the AR 15.1 lists `AR171Checks.SrdArmourFamilies` (leather, hide, chain shirt, chain mail, shield) and `AR171Checks.AdaptedArmourFamilies` (the four armours), and the AR 15 lists `AR171Checks.SrdProperties` and `AR171Checks.AdaptedProperties` (Fitted, Adamant); averbs take no `srd`, `srdSource` or `adapted` keys (every armour verb is original, AR 15) |
 | 19 | An issued monster loadout is Strained at any legal level shift | deferral | M1-22 |
 
-Rule 11 is built in M1-17d-1 (`content.AR171.OneTable`); rule 14's property half is owned by the live PRs (M1-17d-1, M1-17d-2, M1-17f-1, M1-17f-2, M1-17g), so Done-when box 2 ticks in M1-17g.
+Rule 11 is built in M1-17d-1 (`content.AR171.OneTable`); rule 14's property half is owned by the live PRs (M1-17d-1, M1-17d-2, M1-17f-1, M1-17f-2, M1-17g-1, M1-17g-2), so Done-when box 2 ticks in M1-17g-2.
 
 ## All steps in order
 
@@ -3504,4 +3685,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-17g (gear prevention, the crit cap, close-out), once M1-17f-2 is merged.
+**Next step to start:** M1-17g-2 (Adamant, the crit cap, close-out), once M1-17g-1 is merged.

@@ -1625,6 +1625,22 @@ or F2+ pike variant, never at room level 1 (cross-document comparison
   prevention has a data policy, `always` by default, which the player may
   change to "ask me" like a reaction (ability model 7.3); `fight` uses
   always fire.
+  - **As built in M1-17g-1:** the step is `Pipeline.Gear`, between the
+    contest and the ward. It reads one pure query,
+    `Armour.GearPreventionOf`, which picks the first firing candidate in
+    conditions 9.2 order (the armour verb, Ringed or Double Ring, then the
+    body armour's property, Unbowed), and spends through
+    `Armour.SpendGearPrevention`; the pipeline and the preview name no
+    gear id. A stop is a step result with the spent state, so the spend
+    survives it, and the dry run (`Conditions.Would`) reports `ArmourVerb`
+    and spends nothing. Gear never meets an application of the wearer's
+    own ability on itself (Drop prone), and never fires while the target
+    already holds the condition (a new instance only). The step-7
+    re-check runs it again, unless the entry table skips gear. Ringed
+    reads its condition from its record's `conditionsUsed`, Unbowed reads
+    Prone. `fight` uses (Ringed, Double Ring) have no policy and no
+    filter, and no gear prevention has a faction gate **(M1-17g-1 lead's
+    calls 1-5, 14 and 16)**.
 
 ### 14.2 `props.armour_minor` (value 1)
 
@@ -1660,6 +1676,20 @@ switch-off. A gear grant is derived, never stored: `ItemPools.GearGrants`
 lists the active set's shield's `shieldMinor` grants and the worn
 armour's `armourMinor` and `armourMajor` grants, and the granting item
 pays **(M1-17f-1 lead's calls 3-6 and 14)**.
+
+**As built in M1-17g-1 (Unbowed):** Unbowed is live at the
+gear-prevention step (14.1): Prone that would land on the wearer does
+not, and one charge of its `rest` pool (1 / 1 / 2) is spent. A passed
+save, an already-Prone wearer and the wearer's own Drop prone spend
+nothing. Its record carries `policy {always, nonMinion}`, the 14.5
+descriptor: a minion's application (a minion's Shove-to-Prone) does not
+meet it, and a party unit's "ask me" is decided as `always`, with no
+prompt, until M2 (owner answers OQ2 (a) and OQ3 (b) of M1-17g-1). 14.2's
+row names no filter; the `nonMinion` reading is taken from 14.6's
+deferred-descriptor list, which attaches it to all three gear policies.
+It is a property, so it survives an untrained, Strained or minion wearer
+**(M1-17g-1 lead's call 15)**. OQ2 and OQ3 bind Adamant too; Adamant is
+M1-17g-2's.
 
 ### 14.3 `props.armour_major` (value 2)
 
@@ -1706,6 +1736,14 @@ Supple, and an applied Ghost Step is attributed `averb.supple` (8.1 rule
 6 lists Supple, not Ghost Step): a Receive's `averb.supple` gear effect
 is Ghost Step, since plain Supple never applies to a Receive **(M1-17f-2
 lead's call 6)**.
+
+**As built in M1-17g-1 (Double Ring):** Double Ring has a native `fight`
+pool (2 / 2 / 3 by band) that replaces Ringed's one use per fight; it
+does not add to it. One key counts per worn armour instance: the
+signature's id while Double Ring is on (`Armour.SignatureOn`), else
+`averb.ringed`, refilled at fight start (`ItemPools.Refilled`). It goes
+off with Ringed for an untrained, Strained or minion wearer **(M1-17g-1
+lead's call 7)**.
 
 ### 14.5 `props.shield_minor` (value 1)
 
@@ -1829,7 +1867,8 @@ Reliquary (Reliquary Shield, Uncommon): Raise, Guarding.
   Later (lead's call 7). **Built:** `grants` and Raise's kind in
   M1-17f-1; Hailguard's policy and `nonMinion` filter in M1-17f-2
   (`policy {kind, filter}` on the property record, 14.5's note).
-  Unbowed's and Adamant's policies and Double Ring's pool are M1-17g's.
+  Unbowed's policy (`always`, `nonMinion`) and Double Ring's pool in
+  M1-17g-1; Adamant's policy is M1-17g-2's.
 - **The 11 notables of 14.6** are rows of `items/items.json`, each built
   on its mundane base (the loader copies the base's `armour` or `shield`
   block). **Hound-Collar Mail** is the one signature: `"signature": true`
@@ -1847,7 +1886,8 @@ Reliquary (Reliquary Shield, Uncommon): Raise, Guarding.
   Forewarned, Ghost Step, Low Stance, Raise, Hailguard and Shadowed go
   live in M1-17f (**built**: Raise, Shadowed and Low Stance in M1-17f-1;
   Forewarned, Ghost Step and Hailguard in M1-17f-2), and Unbowed, Adamant
-  and Double Ring in M1-17g. Each inert record is pinned by
+  and Double Ring in M1-17g (**built**: Unbowed and Double Ring in
+  M1-17g-1; Adamant is M1-17g-2's). Each inert record is pinned by
   `ArmourPropertyInertTests`, naming its PR.
 - **Properties survive the verb switch-off;** only signatures go off with
   the verb (7.1; weapons 10.2): Fitted, Muffled and proof act for an
@@ -2081,6 +2121,20 @@ fight, so an opener's preview and its resolution agree, and a
 friendly-only attack outside combat (no fight opens) also meets it
 **(M1-17f-2 lead's calls 8 and 9)**.
 
+**As built in M1-17g-1:** `fightUses` is the per-item pool: per item
+equals per (unit, property) in M1, since armour cannot change mid-run and
+a unit has one armour slot. Ringed's and Double Ring's uses are one key
+on the worn armour instance (`ItemInstance.Pools`, saved since version
+19), refilled at every fight start, so a use spent out of combat stays
+spent until the next fight. Forewarned's window stays derived, so out of
+combat Forewarned reads as on while a spent `fight` pool stays spent
+**(M1-17g-1 lead's calls 6 and 9)**. `ArmourVerbFired` is built as
+`(unit, source, conditionId)`: a prevention always stops, so there is no
+`result`, and `source` is the spent key (`averb.ringed`,
+`prop.double_ring` or `prop.unbowed`), so it may be a property. It
+follows `ItemChargeSpent` and precedes `ConditionResisted{ArmourVerb}`
+**(M1-17g-1 lead's call 10)**.
+
 - **Charm per-fight state (change CA-11; M2 simulator-only, M3 live):**
   every charm per-fight state (`fightUses` of charm properties, the
   per-output caught flags, `charmKept`, the defer state and
@@ -2251,6 +2305,12 @@ lead's call 18)**.
   downgraded natural 20 still hits with no rider or doubling.
 - **Gear prevention:** Ringed and Unbowed after a failed save and before
   the ward; no use or ward spent on a successful save.
+  - **As built in M1-17g-1:** the row's M1 half is mapped test by test in
+    M1-17's box 1 in `docs/roadmap/m1-vertical-slice.md`: after a failed
+    save, on an automatic landing, before the ward, no use spent on a
+    successful save, the step-7 re-check, and replay. "No ward spent" is
+    M2 (there is no ward in M1). See the M1-17g-1 notes for owners in
+    `docs/roadmap/README.md`.
 - **Requirements:** Strained derivation (active set only; gear Strength
   counted, condition Strength not **(agreed 2026-12-09, open questions
   ruling 1)**) and its one-penalty rule; `CanWear` priority
