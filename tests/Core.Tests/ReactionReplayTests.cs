@@ -36,6 +36,9 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// M1-17b adds a Pry strike with an ask-me Parry: the flail's strike suspends on the pried target, and the split at 1
 /// saves that frame. It is "pin: passes at HEAD" (Tasks 5 and 7 built Pry); its positive control is
 /// <c>PryTests.An_ask_me_Parry_suspends_on_the_pried_target</c>.
+/// M1-17g-1 Task 7 (lead's call 13) adds the gear-prevention rows: an Unbowed Topple, and a Ringed stop across two
+/// fights. The hero is the wearer in both, since a save refuses an armour-slot item held by an enemy. Each is "pin:
+/// passes once it compiles" (Tasks 2-5 built the behaviour) and asserts its stop in the live run.
 /// </summary>
 public class ReactionReplayTests
 {
@@ -1616,5 +1619,126 @@ public class ReactionReplayTests
         var control = Play(LungingScene(seed), [script[1]], KiterR);
         Assert.Contains(new ReactionTaken(F, Oa), control.Events[0]);
         AssertReplays(played, script, seed, KiterR);
+    }
+
+    // --- M1-17g-1 Task 7: gear prevention (lead's call 13). The hero is the wearer in both rows: a save refuses an
+    // armour-slot item held by an enemy (GameState.CheckLocation). ---
+
+    // The Unbowed rules: the tough foe F strikes with a profile mace, which offers Topple (enemies hold no items).
+    private static readonly RulesContext UnbowedR = RulesWith([AbilityFixtures.Opportunity(), TraitCharge, MonsterStrike])
+        .WithMonsterProfiles([new MonsterAttackProfile(F, MonsterStrike.Id, 0, R.FindItem("item.weapon.mace"), false, null)]);
+
+    // The Unbowed scene: H (1, Strength 1, a longsword, Kneeguard Mail) at (0,0); the tough foe F (2) at (1,0) holding the
+    // profiled strike. F's turn.
+    private static GameState UnbowedScene(ulong seed)
+    {
+        var s = GameState.Create(Open, [Hero(1, 0, 0, str: 1), ToughFoe(2, 1, 0) with { Abilities = [MonsterStrike.Id] }], seed);
+        s = Arm(UnbowedR, s, H, Longsword);
+        s = ItemFixtures.Seed(UnbowedR, s, (UnbowedTests.KneeguardMail, new ArmourSlot(H), 1)).State;
+        return InFight(s, F, H);
+    }
+
+    private static bool HoldsProne(GameState s, UnitId unit) =>
+        s.Effects.Any(e => e.EffectId == Conditions.ProneId && e.Holder == unit);
+
+    [Fact]
+    public void An_Unbowed_Topple_replays_identically()
+    {
+        // pin: passes once it compiles (Tasks 4 and 5). Discriminating check: with the gear step reverted, no seed gives
+        // the ArmourVerbFired, and the Topple floors H. F's mace strike hits H, H fails the Topple save, and Unbowed stops
+        // the Prone, spending its one charge; F ends its turn and H strikes back. The split at 1 saves the spent charge.
+        Entry[] script =
+        [
+            Cmd(new UseAbilityCommand(F, MonsterStrike.Id, new UnitsTarget([H]), null)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(Command(H, F)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+
+        var (seed, played) = Seeded(
+            UnbowedScene,
+            script,
+            p => !Of<DecisionRequested>(p, 0).Any()
+                && Of<SaveRolled>(p, 0).Any(r => r.Target == H && !r.Result.Success)
+                && Of<ArmourVerbFired>(p, 0).Contains(new ArmourVerbFired(H, PropertyRules.UnbowedId, Conditions.ProneId)),
+            UnbowedR);
+        Assert.NotEqual(0UL, seed);
+
+        int mail = Inventory.At(played.Initial, new ArmourSlot(H))!.Id;
+        Assert.Equal(0, ItemPools.Spent(Inventory.At(played.Initial, new ArmourSlot(H))!, PropertyRules.UnbowedId));
+        Assert.Contains(new ItemChargeSpent(H, mail, PropertyRules.UnbowedId), played.Events[0]);
+        Assert.Contains(
+            new ConditionResisted(Conditions.ProneId, H, new EffectSource(F), ConditionResistReason.ArmourVerb), played.Events[0]);
+        Assert.False(HoldsProne(Apply(played, script, played.Initial, 0, 1, UnbowedR).Final, H));
+        Assert.False(HoldsProne(played.Final, H));
+        Assert.Equal(1, ItemPools.Spent(Inventory.At(played.Final, new ArmourSlot(H))!, PropertyRules.UnbowedId));
+        AssertReplays(played, script, seed, UnbowedR);
+    }
+
+    // The Ringed rules: R's records and the fixture Bleed (automatic Bleeding on one target).
+    private static readonly RulesContext RingedR = RulesWith([AbilityFixtures.Opportunity(), TraitCharge, RingedTests.Bleed]);
+
+    // The Ringed scene: H (1, Strength 2, a longsword, a chain shirt) at (0,0); F (2, 11 HP) at (1,0) holding act.attack and
+    // the fixture Bleed. F's turn.
+    private static GameState RingedScene(ulong seed)
+    {
+        var s = GameState.Create(
+            Open, [Hero(1, 0, 0, str: 2), Foe(2, 1, 0) with { Hp = 11, Abilities = [Attack, RingedTests.BleedId] }], seed);
+        s = Arm(RingedR, s, H, Longsword);
+        s = ItemFixtures.Seed(RingedR, s, (RingedTests.ChainShirt, new ArmourSlot(H), 1)).State;
+        return InFight(s, F, H);
+    }
+
+    // Fight 2's foe: the tough foe F2 (3) at (0,1), next to H, holding act.attack and the fixture Bleed; added once fight 1
+    // is over (the KeepBackFoe2 shape: no fixture starts fight 2, H's opener does).
+    private static (ImmutableArray<GameEvent>, GameState) RingedFoe2(GameState s) =>
+        ([], s.Combat is null ? s with { Units = s.Units.Add(ToughFoe(3, 0, 1) with { Abilities = [Attack, RingedTests.BleedId] }) } : s);
+
+    private static ImmutableArray<PoolSpend> ShirtPools(GameState s) => Inventory.At(s, new ArmourSlot(H))!.Pools;
+
+    [Fact]
+    public void A_Ringed_stop_replays_across_two_fights()
+    {
+        // pin: passes once it compiles (Task 2; Review Focus 4). Discriminating check: the pools at k = 5 are empty only if
+        // Turns.FightReady refills the Ringed key (a missing refill leaves it spent, and entry 5's Bleeding then lands), and
+        // the splits round-trip the spend through a save. Fight 1: F's Bleed on H is stopped by Ringed; H kills F, ending
+        // the fight. Fight 2 is begun by H's opener on F2, so FightReady runs inside the script; F2's Bleed is stopped again.
+        Entry[] script =
+        [
+            Cmd(new UseAbilityCommand(F, RingedTests.BleedId, new UnitsTarget([H]), null)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(Command(H, F)),
+            new(Fixture: RingedFoe2),
+            Cmd(Command(H, F2)),
+            Cmd(new UseAbilityCommand(F2, RingedTests.BleedId, new UnitsTarget([H]), null)),
+        ];
+
+        static bool Stopped(Played p, int entry) =>
+            Of<ConditionResisted>(p, entry).Any(r => r.Reason == ConditionResistReason.ArmourVerb);
+
+        var (seed, played) = Seeded(
+            RingedScene,
+            script,
+            p => Stopped(p, 0) && Stopped(p, 5) && Of<UnitDied>(p, 2).Any(d => d.Unit == F) && Of<CombatEnded>(p, 2).Any(),
+            RingedR);
+        Assert.NotEqual(0UL, seed);
+
+        // Positive control: the verb is on for the wearer.
+        Assert.True(Armour.VerbOn(RingedR, played.Initial, H, ArmourVerbIds.Ringed));
+        Assert.Empty(ShirtPools(played.Initial));
+
+        var spent = new[] { new PoolSpend(ArmourVerbIds.Ringed, 1) };
+        Assert.Equal(spent, ShirtPools(Apply(played, script, played.Initial, 0, 1, RingedR).Final).ToArray());
+
+        // A fight's end refills nothing (Turns.FightReady is the only fight refill).
+        Assert.Equal(spent, ShirtPools(Apply(played, script, played.Initial, 0, 4, RingedR).Final).ToArray());
+
+        // The opener begins fight 2 and refills the key.
+        Assert.Single(Of<CombatStarted>(played, 4));
+        Assert.Empty(ShirtPools(Apply(played, script, played.Initial, 0, 5, RingedR).Final));
+
+        Assert.Contains(new ArmourVerbFired(H, ArmourVerbIds.Ringed, "cond.bleeding"), played.Events[5]);
+        Assert.Equal(spent, ShirtPools(played.Final).ToArray());
+        AssertReplays(played, script, seed, RingedR);
     }
 }
