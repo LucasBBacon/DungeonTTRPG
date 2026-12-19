@@ -41,12 +41,17 @@ public sealed record SharedVerbPair(string FamilyA, string FamilyB, string Verb)
 
 /// <summary>
 /// The armour tuning, <c>items/armour.json</c> (AR 16.2; the AR 6.2 values are client decisions). One record, with id
-/// <see cref="RecordId"/>, holding only the keys M1 reads (M1-17a lead's call 4). Each <c>valueByCategory</c> row is
+/// <see cref="RecordId"/>, holding the keys M1 loads; three ship unread (<see cref="ReactionAcBonusesPerAttack"/>,
+/// <see cref="GearRollModeEffectsPerAttack"/>, <see cref="CritDowngradeCapPerFight"/>) (M1-17a lead's call 4). Each <c>valueByCategory</c> row is
 /// three band values (levels 0–4, 5–8, 9–12); <see cref="StiffCategories"/> and <see cref="SharedVerbAllowlist"/> are in
 /// file order; <see cref="VerbDefencePermille"/> is ordinal by verb. Nothing here is stored on a unit or an item, and
 /// it is read by <see cref="Armour.PartsOf"/> since M1-17b, and by the requirement queries (<see cref="Armour.LoadOf"/>,
 /// <see cref="Armour.ClatterOf"/>, <see cref="Armour.IsStiff"/>) since M1-17c. <see cref="GearRollModeEffectsPerAttack"/>:
 /// Unread: the cap is fixed at one in M1-17f-2 (lead's call 5); M2 reads it, or refuses any value but 1.
+/// <see cref="CritDowngradeCapPerFight"/>: unread: no M1 unit can make more gear crit downgrades in a fight than the cap
+/// (owner answer OQ4 (a) of M1-17g-1; <c>CritCapTests</c>); M2 builds <c>critDowngradesThisFight</c> and reads it.
+/// <see cref="ReactionAcBonusesPerAttack"/>: unread: the reaction window closes on the first reaction that fires (<c>Reactions.Window</c>), so one
+/// reaction AC bonus per attack (AR 10.4) is structural in M1, not read from here; M2 reads it, or refuses any value but 1.
 /// </summary>
 public sealed record ArmourTuning(
     string File,
