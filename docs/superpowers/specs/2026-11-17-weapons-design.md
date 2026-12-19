@@ -888,7 +888,10 @@ these steps, in this order:
    - **As built in M1-17g-2:** gear crit downgrades apply here (armour
      design 8.1 rule 7; see its M1-17g-2 note): against a wearer whose
      Adamant has a charge left, a natural 20 hits as a normal hit (no
-     doubling) and spends one charge.
+     doubling) and spends one charge. None applies when Adamant's policy
+     does not fire: a minion attacker (`nonMinion`, OQ3 (b)), a `never`
+     setting, or a `MonsterArmours` seam unit (see armour design 14.2's
+     M1-17g-2 note).
    - **6a. Verb on a miss** (Sure Form, Weaponmaster): on a qualifying
      miss, only the verb's own effect runs, at its normal step (forced
      movement at step 10, a Cleave follow-up at step 12, Lunge's carried

@@ -3783,8 +3783,9 @@ M1-17 Done-when check:
   "17.2 (M1 rows)" and open-questions ruling 6; clauses 6.3 and 6.4 cite owner answer OQ4 (a).
 - Box 2 is ticked: rule 11 was built in M1-17d-1, and rule 14's property half is complete with Adamant.
   `GearHookBindingTests` has no pending row and the `Unread` theory is gone. Ghost Step's evidence is indirect (call
-  17). Rules 13 (its affix, profile and awareness halves), 14 (the simulator rate), 15, 16 and 19 stay named deferrals
-  to M1-19, M1-22, M1-23, M1-35 and M1-38 in the [AR 17.1 table](#ar-171-on-the-m1-data). They are outside the box's
+  17). The [AR 17.1 table](#ar-171-on-the-m1-data)'s remaining named deferrals (M1-19, M1-22, M1-23, M1-35, M1-38, M2
+  and Later) stay: rules 4, 5, 6, 8, 13 (its affix, profile and awareness halves), 14 (the simulator rate), 15 and 19,
+  part of 16, and the deferral half of 10; rules 7 and 17 are M2, part of 16 is M2 and rule 9 is Later. They are outside the box's
   own scope (rules 11 and 14's property half are owned inside M1-17), as the W 21.1 box was ticked with M1-22
   deferrals. This differs from the M1-16 box 1 case, whose carry lay inside its own scope.
 - Nothing from M1-17 blocks M1-18. Next step after merge: M1-18 (Healing, rests and supply), call 22.

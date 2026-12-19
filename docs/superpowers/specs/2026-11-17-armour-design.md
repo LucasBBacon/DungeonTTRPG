@@ -977,6 +977,10 @@ Step, Forewarned, Hailguard; Weave, Overlap and cover are M2):
   cap: the largest uses of every crit-downgrade pool sum to no more than
   `critDowngradeCapPerFight`, and no pool refills per turn **(lead's call
   11)**.
+- **Adamant's policy gates the downgrade:** none applies when its policy
+  does not fire, which means a minion attacker (`nonMinion`, OQ3 (b)), a
+  `never` setting, or a `MonsterArmours` seam unit (see 14.2's M1-17g-2
+  note).
 - **No crit rider exists in M1,** so "no rider" is an M2 deferral.
   Weapon attacks only; the non-weapon `Decide` path is M2-05.
 

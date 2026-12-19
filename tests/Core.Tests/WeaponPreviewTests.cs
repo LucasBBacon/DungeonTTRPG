@@ -112,8 +112,9 @@ public class WeaponPreviewTests
     /// an Unbowed line after it; a hit and a failed save spend; 708); the same with F's charge spent and F Frail (no Unbowed
     /// line, F floored by its failed save; 709); and a Bonebreaker in round 2 on a Linkmender's Shirt F under Fumbling (a
     /// Floorer near miss and an auto-failed save spend; 710).
-    /// M1-17g-2 Task 3 (lead's call 12; critic SF1): the band widened to 700-716 for Adamant, each row's first combat d20
-    /// fixed at 20 by its recorded <see cref="GearBand"/> state seed (a gate, not a draw, so no seed moves). The rows, all
+    /// M1-17g-2 Task 3 (lead's call 12; critic SF1): the band widened to 700-716 for Adamant, rows 711-713 and 715-716 have their
+    /// first combat d20 fixed at 20 by the recorded <see cref="GearBand"/> state seed 6 (a gate, not a draw, so no seed
+    /// moves); row 714 shares that seed but is never resolved, only checked for having no guard. The rows, all
     /// in round 2 at distance 1: a mace on an Ironwood F (the Adamant line; the natural 20 downgraded and one charge spent;
     /// 711); the same with F's Adamant charge spent (no line, doubled; 712); the same with F's Adamant set to never (no
     /// line, doubled; 713); the same with H a minion (OQ3 (b): no guard; 714); a Thudding Greatclub on an Ironwood F (the
@@ -180,7 +181,7 @@ public class WeaponPreviewTests
     /// Parry are the drawn inputs' codes; Distance is the distance itself.
     /// M1-17g-2 Task 3 (lead's call 12; critic SF1): rows 711-716, and three more columns. The band-only gearRoll values 8
     /// the Ironwood Vest with its Adamant charge spent, and 9 the Hound-Collar Mail (Adamant and Unbowed). StateSeed, when
-    /// set, is the state's seed in place of the case's (a gate found once by search, so the first combat d20 is 20; no
+    /// set, is the state's seed in place of the case's (a gate found once by search, so rows 711-713, 715 and 716 have a first combat d20 of 20; no
     /// draw moves); MinionH makes H a minion (OQ3 (b)); Adamant, when set, is F's prop.adamant setting.
     /// </summary>
     private static readonly (int GearRoll, int GearClock, int RollMode, int Parry, int Distance, ulong? StateSeed, bool MinionH, ReactionMode? Adamant)[] GearBand =
@@ -199,7 +200,7 @@ public class WeaponPreviewTests
         (0, 1, 0, 0, 1, 6UL, false, null), // found once by search (1..10_000): the first combat d20 is 20
         (8, 1, 0, 0, 1, 6UL, false, null), // found once by search (1..10_000): the first combat d20 is 20
         (0, 1, 0, 0, 1, 6UL, false, ReactionMode.Never), // found once by search (1..10_000): the first combat d20 is 20
-        (0, 1, 0, 0, 1, 6UL, true, null), // found once by search (1..10_000): the first combat d20 is 20
+        (0, 1, 0, 0, 1, 6UL, true, null), // row 714: same seed, but never resolved (checked only for having no guard)
         (0, 1, 0, 0, 1, 6UL, false, null), // found once by search (1..10_000): the first combat d20 is 20
         (9, 1, 0, 0, 1, 6UL, false, null), // found once by search (1..10_000): the first combat d20 is 20
     ];

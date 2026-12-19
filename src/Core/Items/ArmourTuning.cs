@@ -41,8 +41,8 @@ public sealed record SharedVerbPair(string FamilyA, string FamilyB, string Verb)
 
 /// <summary>
 /// The armour tuning, <c>items/armour.json</c> (AR 16.2; the AR 6.2 values are client decisions). One record, with id
-/// <see cref="RecordId"/>, holding the keys M1 loads; three ship unread (<see cref="ReactionAcBonusesPerAttack"/>,
-/// <see cref="GearRollModeEffectsPerAttack"/>, <see cref="CritDowngradeCapPerFight"/>) (M1-17a lead's call 4). Each <c>valueByCategory</c> row is
+/// <see cref="RecordId"/>, holding the keys M1 loads (M1-17a lead's call 4); three ship unread (<see cref="ReactionAcBonusesPerAttack"/>,
+/// <see cref="GearRollModeEffectsPerAttack"/>, <see cref="CritDowngradeCapPerFight"/>). Each <c>valueByCategory</c> row is
 /// three band values (levels 0–4, 5–8, 9–12); <see cref="StiffCategories"/> and <see cref="SharedVerbAllowlist"/> are in
 /// file order; <see cref="VerbDefencePermille"/> is ordinal by verb. Nothing here is stored on a unit or an item, and
 /// it is read by <see cref="Armour.PartsOf"/> since M1-17b, and by the requirement queries (<see cref="Armour.LoadOf"/>,
