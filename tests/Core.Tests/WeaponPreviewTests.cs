@@ -112,6 +112,13 @@ public class WeaponPreviewTests
     /// an Unbowed line after it; a hit and a failed save spend; 708); the same with F's charge spent and F Frail (no Unbowed
     /// line, F floored by its failed save; 709); and a Bonebreaker in round 2 on a Linkmender's Shirt F under Fumbling (a
     /// Floorer near miss and an auto-failed save spend; 710).
+    /// M1-17g-2 Task 3 (lead's call 12; critic SF1): the band widened to 700-716 for Adamant, each row's first combat d20
+    /// fixed at 20 by its recorded <see cref="GearBand"/> state seed (a gate, not a draw, so no seed moves). The rows, all
+    /// in round 2 at distance 1: a mace on an Ironwood F (the Adamant line; the natural 20 downgraded and one charge spent;
+    /// 711); the same with F's Adamant charge spent (no line, doubled; 712); the same with F's Adamant set to never (no
+    /// line, doubled; 713); the same with H a minion (OQ3 (b): no guard; 714); a Thudding Greatclub on an Ironwood F (the
+    /// downgrade survives the step-7 ask the harness declines, through ContinueOnHit's Replan; 715); and a mace on a
+    /// Hound-Collar Mail F (the Adamant, Topple and Unbowed lines; 716).
     /// </summary>
     private static readonly (string Item, AttackMode Mode, int Seed)[] VerbRows =
     [
@@ -154,6 +161,12 @@ public class WeaponPreviewTests
         ("item.weapon.mace", AttackMode.Melee, 708),
         ("item.weapon.mace", AttackMode.Melee, 709),
         ("item.weapon.bonebreaker_mace", AttackMode.Melee, 710),
+        ("item.weapon.mace", AttackMode.Melee, 711),
+        ("item.weapon.mace", AttackMode.Melee, 712),
+        ("item.weapon.mace", AttackMode.Melee, 713),
+        ("item.weapon.mace", AttackMode.Melee, 714),
+        ("item.weapon.thudding_greatclub", AttackMode.Melee, 715),
+        ("item.weapon.mace", AttackMode.Melee, 716),
     ];
 
     /// <summary>
@@ -165,21 +178,32 @@ public class WeaponPreviewTests
     /// fails) is one half, then 6 makes F Frail (every rolled save fails). GearClock: 0 in a fight, round 1, F's
     /// first turn pending (F is in slot 1); 1 round 2 (F's Forewarned closed); 2 out of combat (an opener). RollMode and
     /// Parry are the drawn inputs' codes; Distance is the distance itself.
+    /// M1-17g-2 Task 3 (lead's call 12; critic SF1): rows 711-716, and three more columns. The band-only gearRoll values 8
+    /// the Ironwood Vest with its Adamant charge spent, and 9 the Hound-Collar Mail (Adamant and Unbowed). StateSeed, when
+    /// set, is the state's seed in place of the case's (a gate found once by search, so the first combat d20 is 20; no
+    /// draw moves); MinionH makes H a minion (OQ3 (b)); Adamant, when set, is F's prop.adamant setting.
     /// </summary>
-    private static readonly (int GearRoll, int GearClock, int RollMode, int Parry, int Distance)[] GearBand =
+    private static readonly (int GearRoll, int GearClock, int RollMode, int Parry, int Distance, ulong? StateSeed, bool MinionH, ReactionMode? Adamant)[] GearBand =
     [
-        (3, 0, 0, 0, 2),
-        (3, 0, 0, 0, 1),
-        (4, 0, 0, 0, 2),
-        (0, 0, 0, 2, 1),
-        (0, 0, 1, 2, 1),
-        (0, 1, 0, 0, 1),
-        (3, 0, 3, 0, 2),
-        (1, 2, 0, 0, 1),
-        (5, 1, 0, 0, 1),
-        (6, 1, 0, 0, 1),
-        (7, 1, 0, 0, 1),
+        (3, 0, 0, 0, 2, null, false, null),
+        (3, 0, 0, 0, 1, null, false, null),
+        (4, 0, 0, 0, 2, null, false, null),
+        (0, 0, 0, 2, 1, null, false, null),
+        (0, 0, 1, 2, 1, null, false, null),
+        (0, 1, 0, 0, 1, null, false, null),
+        (3, 0, 3, 0, 2, null, false, null),
+        (1, 2, 0, 0, 1, null, false, null),
+        (5, 1, 0, 0, 1, null, false, null),
+        (6, 1, 0, 0, 1, null, false, null),
+        (7, 1, 0, 0, 1, null, false, null),
+        (0, 1, 0, 0, 1, 6UL, false, null), // found once by search (1..10_000): the first combat d20 is 20
+        (8, 1, 0, 0, 1, 6UL, false, null), // found once by search (1..10_000): the first combat d20 is 20
+        (0, 1, 0, 0, 1, 6UL, false, ReactionMode.Never), // found once by search (1..10_000): the first combat d20 is 20
+        (0, 1, 0, 0, 1, 6UL, true, null), // found once by search (1..10_000): the first combat d20 is 20
+        (0, 1, 0, 0, 1, 6UL, false, null), // found once by search (1..10_000): the first combat d20 is 20
+        (9, 1, 0, 0, 1, 6UL, false, null), // found once by search (1..10_000): the first combat d20 is 20
     ];
+
 
     // M1-17f-2 Task 6 (lead's call 20): a gear line is the roll-mode cap's one effect, named by its source.
     private static readonly string[] GearIds = [ArmourVerbIds.Supple, PropertyRules.ForewarnedId, PropertyRules.HailguardId];
@@ -419,10 +443,11 @@ public class WeaponPreviewTests
         // forced off and (gearRoll, gearClock, rollMode, parry, distance) is read from GearBand: no seed search.
         // 0 Ironwood Vest; 1 Tumbler's Leathers; 2 plain leather; 3 Hailstruck only; 4 Ironwood + Hailstruck. Band-only
         // values (M1-17g-1 Task 5; read from GearBand, never drawn): 5 Kneeguard Mail; 6 Kneeguard Mail spent (+ Frail); 7
-        // Linkmender's Shirt (+ Fumbling).
+        // Linkmender's Shirt (+ Fumbling); and (M1-17g-2 Task 3, the band widened to 700-716) 8 Ironwood Vest, its Adamant
+        // charge spent; 9 Hound-Collar Mail.
         int gearRoll = rng.Next(5);
         int gearClock = rng.Next(3); // 0 F's first turn pending; 1 round 2; 2 out of combat (an opener)
-        bool gearBand = mode == AttackMode.Melee && seed is >= 700 and <= 710;
+        bool gearBand = mode == AttackMode.Melee && seed is >= 700 and <= 716;
         if (gearBand)
         {
             var row = GearBand[seed - 700];
@@ -466,6 +491,12 @@ public class WeaponPreviewTests
             hero = hero with { Abilities = [.. hero.Abilities.Append(abilityId).Order(StringComparer.Ordinal)] };
         }
 
+        // M1-17g-2 Task 3 (OQ3 (b)): 714's H is a minion, whose crit meets no Adamant (a gate, not a draw).
+        if (gearBand && GearBand[seed - 700].MinionH)
+        {
+            hero = hero with { Rank = UnitRank.Minion };
+        }
+
         int foeX = wideAt ? 1 + distance : distance;
         var foe = huge && pusher ? Foe(2, foeX, 1) with { Size = UnitSize.Huge } : Foe(2, foeX, 1);
         Unit[] units = hostile ? [hero, foe, Foe(3, 0, 0)] : [hero, foe];
@@ -495,7 +526,10 @@ public class WeaponPreviewTests
             units = [.. units.Select(u => u.Id == F ? Interposing(u) : u)];
         }
 
-        var s = GameState.Create(Open, units, (ulong)fixedSeed + 1);
+        // M1-17g-2 Task 3: a band row's recorded state seed (a gate found once by search, not a draw) fixes its first combat
+        // d20; every other case keeps its own.
+        var s = GameState.Create(
+            Open, units, gearBand && GearBand[seed - 700].StateSeed is { } st ? st : (ulong)fixedSeed + 1);
         if (!profile && item != None)
         {
             s = Arm(Base, s, H, item, off);
@@ -514,11 +548,12 @@ public class WeaponPreviewTests
         // no instance id, so it is read back off F's armour slot).
         string? armour = !gearBand ? null : gearRoll switch
         {
-            0 or 4 => ForewarnedTests.IronwoodVest,
+            0 or 4 or 8 => ForewarnedTests.IronwoodVest,
             1 => ForewarnedTests.TumblersLeathers,
             2 => RollModeCapTests.Leather,
             5 or 6 => UnbowedTests.KneeguardMail,
             7 => RingedTests.LinkmendersShirt,
+            9 => ForewarnedTests.HoundCollarMail,
             _ => null,
         };
         if (armour is not null)
@@ -528,12 +563,24 @@ public class WeaponPreviewTests
             {
                 s = ItemPools.Spend(s, F, Inventory.At(s, new ArmourSlot(F))!.Id, PropertyRules.UnbowedId).Next;
             }
+
+            // M1-17g-2 Task 3: 8 spends F's one Adamant charge the same way.
+            if (gearRoll == 8)
+            {
+                s = ItemPools.Spend(s, F, Inventory.At(s, new ArmourSlot(F))!.Id, PropertyRules.AdamantId).Next;
+            }
         }
 
         if (parry > 0)
         {
             var policy = parry switch { 1 => ReactionMode.Never, 2 => ReactionMode.Always, _ => ReactionMode.IfItChangesOutcome };
             s = s with { Units = [.. s.Units.Select(u => u.Id == F ? u with { Reactions = Reactions.With(u.Reactions, VerbIds.Parry, policy) } : u)] };
+        }
+
+        // M1-17g-2 Task 3: 713's F sets its Adamant to never (through Reactions.With, as the Parry setting is).
+        if (gearBand && GearBand[seed - 700].Adamant is { } adamant)
+        {
+            s = s with { Units = [.. s.Units.Select(u => u.Id == F ? u with { Reactions = Reactions.With(u.Reactions, PropertyRules.AdamantId, adamant) } : u)] };
         }
 
         // M1-17e Task 6: the Interposer's setting, through Reactions.With (ordinal, so F's list is [Interpose?, Parry?]).
@@ -730,6 +777,52 @@ public class WeaponPreviewTests
 
         Assert.Equal(plan.Gear is not null && setup.Mode == RollMode.Disadvantage, attack.GearShut);
         Assert.Equal(gearLine?.Verb == PropertyRules.HailguardId ? 1 : 0, HailguardSpends(events));
+    }
+
+    // M1-17g-2 Task 3 (lead's calls 1 and 8; Review Focus 1 and 4): the preview's crit-guard parity with `plan` (the plan
+    // resolution builds) and the resolved `events` on `target`. The Adamant line exists exactly when the plan has a crit
+    // guard, and names its pool; its chance is P(natural 20) on t's (folded) setup, with no parts, no expected damage, no
+    // second target, no setup and no reactor. Resolution spends one charge of the guard's pool exactly when the guarded
+    // d20 is a natural 20, and the roll is a crit exactly on an unguarded natural 20; on a hit the target's damage roll
+    // agrees, and any spend comes before it.
+    private static void AssertCritGuardParity(
+        AttackPlan plan, WeaponAttackPreview attack, TargetPreview t, UnitId target, AttackResult rolled, IEnumerable<GameEvent> events)
+    {
+        var line = attack.Verbs.SingleOrDefault(v => v.Verb == PropertyRules.AdamantId);
+        Assert.Equal(plan.CritGuard is not null, line is not null);
+        Assert.Equal(plan.CritGuard?.Pool, line?.Verb);
+        if (line is not null)
+        {
+            var (_, crits, den) = PreviewKit.Faces(t);
+            AssertCritGuardLine(t, line, crits, den);
+        }
+
+        bool nat20 = rolled.Roll.Kept == 20;
+        var list = events.ToList();
+        var spends = list.OfType<ItemChargeSpent>().Where(e => e.Unit == target && e.Pool == plan.CritGuard?.Pool).ToList();
+        Assert.Equal(plan.CritGuard is not null && nat20 ? 1 : 0, spends.Count);
+        Assert.Equal(nat20 && plan.CritGuard is null, rolled.Crit);
+        if (rolled.Hit)
+        {
+            var damage = list.OfType<DamageRolled>().First(d => d.Target == target);
+            Assert.Equal(rolled.Crit, damage.Roll.Crit);
+            Assert.All(spends, e => Assert.True(list.IndexOf(e) < list.IndexOf(damage)));
+        }
+    }
+
+    // M1-17g-2 Task 3 (lead's call 8): an Adamant line's shape: no second target, no parts, an expected damage of 0, no
+    // landing, setup, drive or reactor, and its chance the spend chance, P(natural 20) of t's setup (`crits` of `den`).
+    private static void AssertCritGuardLine(TargetPreview t, VerbPreview line, long crits, long den)
+    {
+        Assert.Equal(PropertyRules.AdamantId, line.Verb);
+        Assert.Null(line.Second);
+        Assert.Empty(line.Parts);
+        Assert.Equal(Rational.Of(0, 1), line.ExpectedDamage);
+        Assert.Null(line.Landing);
+        Assert.Null(line.Setup);
+        Assert.Null(line.Drive);
+        Assert.Null(line.Reactor);
+        Assert.Equal(PreviewKit.Ratio(crits, den), line.Chance);
     }
 
     // The ReactionTaken raised strictly between the AttackDeclared on `target` and its AttackRolled (at most one): the
@@ -935,6 +1028,82 @@ public class WeaponPreviewTests
         Assert.True(spends >= 1, "Neither 708 nor 710 spends prop.unbowed on its fixed seed.");
     }
 
+    [Fact]
+    public void The_Adamant_band_rows_have_their_lines()
+    {
+        // M1-17g-2 Task 3 (lead's calls 8 and 12; Review Focus 1, 2 and 3): each Ironwood band row's crit guard and Adamant
+        // line, and each Adamant row's resolution on its recorded state seed (a natural 20). 702-705, 711, 715 and 716: the
+        // plan guards with prop.adamant and the preview has one Adamant line; 711, 715 (through ContinueOnHit's Replan, the
+        // step-7 ask declined first) and 716 downgrade the natural 20 and spend one charge. 712 (the charge spent) and 713
+        // (never): no guard, no line, and the natural 20 doubles with nothing spent. 714 (H a minion, OQ3 (b)): no guard and
+        // no line, and only that (a minion H turns off H's verb lines too; critic SF1). The line's place (lead's call 8):
+        // straight after the window lines on 704 (Parry's), and before Topple's and Unbowed's on 716.
+        (string Item, int Seed, bool Guarded, bool Rolled)[] rows =
+        [
+            ("item.weapon.longbow", 702, true, false),
+            ("item.weapon.mace", 703, true, false),
+            ("item.weapon.mace", 704, true, false),
+            ("item.weapon.mace", 705, true, false),
+            ("item.weapon.mace", 711, true, true),
+            ("item.weapon.mace", 712, false, true),
+            ("item.weapon.mace", 713, false, true),
+            ("item.weapon.mace", 714, false, false),
+            ("item.weapon.thudding_greatclub", 715, true, true),
+            ("item.weapon.mace", 716, true, true),
+        ];
+        foreach (var row in rows)
+        {
+            Assert.Contains((row.Item, AttackMode.Melee, row.Seed), VerbRows);
+            var c = Generate(row.Item, AttackMode.Melee, row.Seed);
+            var plan = WeaponAttack.Plan(c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode, F, declineVerb: c.Decline);
+            var p = c.Preview();
+            Assert.Equal(CommandError.None, p.Error);
+            var verbs = Assert.Single(p.Targets).Attack!.Verbs;
+            var adamant = verbs.SingleOrDefault(v => v.Verb == PropertyRules.AdamantId);
+            if (row.Guarded)
+            {
+                Assert.Equal(PropertyRules.AdamantId, plan.CritGuard?.Pool);
+                Assert.Single(verbs, v => v.Verb == PropertyRules.AdamantId);
+            }
+            else
+            {
+                Assert.Null(plan.CritGuard);
+                Assert.Null(adamant);
+            }
+
+            if (row.Seed == 704)
+            {
+                var parry = Assert.Single(verbs, v => v.Verb == VerbIds.Parry);
+                Assert.Equal(verbs.IndexOf(parry) + 1, verbs.IndexOf(adamant!));
+            }
+
+            if (row.Seed == 716)
+            {
+                var topple = Assert.Single(verbs, v => v.Verb == VerbIds.Topple);
+                Assert.Equal(verbs.IndexOf(topple) + 1, verbs.IndexOf(Assert.Single(verbs, v => v.Verb == PropertyRules.UnbowedId)));
+                Assert.True(verbs.IndexOf(adamant!) < verbs.IndexOf(topple));
+            }
+
+            if (!row.Rolled)
+            {
+                continue;
+            }
+
+            var r = c.Resolve();
+            Assert.True(r.Ok, r.Error.ToString());
+            var rolled = r.Events.OfType<AttackRolled>().Single(a => a.Target == F).Result;
+            Assert.Equal(20, rolled.Roll.Kept);
+            var spends = r.Events.OfType<ItemChargeSpent>().Where(e => e.Unit == F && e.Pool == PropertyRules.AdamantId).ToList();
+            Assert.Equal(!row.Guarded, rolled.Crit);
+            Assert.Equal(row.Guarded ? 1 : 0, spends.Count);
+            if (row.Seed == 715)
+            {
+                var resolved = Assert.Single(r.Events.OfType<DecisionResolved>());
+                Assert.True(r.Events.IndexOf(resolved) < r.Events.IndexOf(spends[0]));
+            }
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Cases))]
     public void Preview_equals_resolution(string item, AttackMode mode, int seed)
@@ -996,6 +1165,8 @@ public class WeaponPreviewTests
         // folds no window line and takes nothing; a Hailguard line exists exactly when resolution spends one charge.
         var gearPlan = WeaponAttack.Plan(c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode, F, declineVerb: c.Decline);
         AssertGearParity(gearPlan, attack, setup, r.Events);
+        // M1-17g-2 Task 3 (Review Focus 1 and 4): the Adamant line and the downgrade match resolution.
+        AssertCritGuardParity(gearPlan, attack, t, F, result, r.Events);
         if (attack.GearShut)
         {
             Assert.Empty(windowLines);
@@ -1603,7 +1774,7 @@ public class WeaponPreviewTests
         int withSettledAim = 0, withQuickLunge = 0, withHeavyPush = 0, withWideCleave = 0, withLongSkewer = 0, withFloorer = 0;
         int withShortGrip = 0, withDrive = 0, withPry = 0, withPryAndParry = 0;
         int withInterpose = 0, withInterposeAfterParry = 0, withPryAndInterposer = 0, withCleaveInterpose = 0;
-        int withUnbowed = 0;
+        int withUnbowed = 0, withAdamant = 0;
         foreach (var (item, mode, seed) in Rows())
         {
             var c = Generate(item, mode, seed);
@@ -1732,6 +1903,14 @@ public class WeaponPreviewTests
                         AssertPreventionLine(c.Rules, c.S, t, line);
                         withUnbowed++;
                         break;
+                    case PropertyRules.AdamantId:
+                        // M1-17g-2 Task 3 (lead's call 8): the crit guard's line, named by the plan's guard pool.
+                        Assert.Equal(
+                            line.Verb,
+                            WeaponAttack.Plan(c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode, F, declineVerb: c.Decline).CritGuard?.Pool);
+                        AssertCritGuardLine(t, line, crits, den);
+                        withAdamant++;
+                        break;
                     default:
                         Assert.Fail($"no line check for {line.Verb}");
                         break;
@@ -1744,6 +1923,13 @@ public class WeaponPreviewTests
             }
 
             Assert.Equal(PreviewKit.Ratio(normal + crits, den), t.Chance);
+
+            // M1-17g-2 Task 3 (lead's call 8): a crit the plan's guard downgrades counts as a normal hit.
+            if (WeaponAttack.Plan(c.Rules, c.S, H, c.Rules.Ability(c.AbilityId), c.Mode, F, declineVerb: c.Decline).CritGuard is not null)
+            {
+                normal += crits;
+                crits = 0;
+            }
 
             var expected = PreviewKit.Ratio(normal, den).Multiply(PreviewKit.Mean(c.Rules, c.S, t, false));
             if (crits > 0)
@@ -1771,7 +1957,7 @@ public class WeaponPreviewTests
                 && withFarFlight >= 1 && withConverted >= 1 && withSettledAim >= 1 && withQuickLunge >= 1 && withHeavyPush >= 1
                 && withWideCleave >= 1 && withLongSkewer >= 1 && withFloorer >= 1 && withShortGrip >= 1 && withDrive >= 1
                 && withPry >= 3 && withPryAndParry >= 2 && withInterpose >= 1 && withInterposeAfterParry >= 1
-                && withPryAndInterposer >= 1 && withCleaveInterpose >= 1 && withUnbowed >= 1,
+                && withPryAndInterposer >= 1 && withCleaveInterpose >= 1 && withUnbowed >= 1 && withAdamant >= 1,
             $"{outOfCombat} out of combat, {withExploit} with Exploit, {withCrits} with crits, {withGraze} with Graze, "
             + $"{withSkewer} with Skewer, {withTopple} with Topple, {withPush} with Push, {withAim} with Aim, {withLunge} with Lunge, "
             + $"{withCleave} with Cleave, {withParry} with Parry, {withLongHaftAt3} with Long Haft at 3, "
@@ -1781,7 +1967,7 @@ public class WeaponPreviewTests
             + $"{withDrive} with Drive, {withPry} with Pry, {withPryAndParry} with Pry and Parry, "
             + $"{withInterpose} with Interpose, {withInterposeAfterParry} with Interpose after Parry, "
             + $"{withPryAndInterposer} with Pry and an Interposer, {withCleaveInterpose} with a Cleave Interpose"
-            + $", {withUnbowed} with Unbowed");
+            + $", {withUnbowed} with Unbowed, {withAdamant} with Adamant");
     }
 
     // A Parry line (M1-16d-1 Task 11; lead's call 22) against brute force: verb.parry, no second target, no parts, no
@@ -2039,6 +2225,14 @@ public class WeaponPreviewTests
         var (normal2, crits2, den2) = PreviewKit.Faces(u);
         var first = PreviewKit.Ratio(normal + crits, den);
         Assert.Equal(first.Multiply(PreviewKit.Ratio(normal2 + crits2, den2)), line.Chance);
+
+        // M1-17g-2 Task 3 (lead's call 8): a guarded second's crit counts as a normal hit, as Preview.CleaveLine folds it.
+        if (cleave.CritGuard is not null)
+        {
+            normal2 += crits2;
+            crits2 = 0;
+        }
+
         var expected = PreviewKit.Ratio(normal2, den2).Multiply(PreviewKit.Mean(c.Rules, c.S, u, false));
         if (crits2 > 0)
         {
@@ -2415,51 +2609,8 @@ public class WeaponPreviewTests
         var second = line.Setup!.Value;
         Assert.Equal((RollMode.Normal, RollMode.Normal, 12L), (first.Mode, second.Mode, second.Target));
 
-        // The joint faces of the two d20s and, where both hit, of X's damage (doubled dice on the Cleave's crit).
-        (Rational Chance, Rational Expected) Brute(GameState state, VerbPreview cleaveLine, ContestSetup secondSetup)
-        {
-            var rolls1 = Rolls(first.Mode);
-            var rolls2 = Rolls(secondSetup.Mode);
-            var normalFaces = PreviewKit.Outcomes(1, 12);
-            var critFaces = PreviewKit.Outcomes(2, 12);
-            long outcomes = (long)rolls1.Count * rolls2.Count * critFaces.Count;
-            Assert.True(outcomes <= MaxOutcomes, $"{outcomes} outcomes");
-
-            long both = 0;
-            var sum = Rational.Of(0, 1);
-            foreach (var roll1 in rolls1)
-            {
-                if (!Contests.ResolveAttack(first, roll1).Hit)
-                {
-                    continue;
-                }
-
-                foreach (var roll2 in rolls2)
-                {
-                    var hit = Contests.ResolveAttack(secondSetup, roll2);
-                    if (!hit.Hit)
-                    {
-                        continue;
-                    }
-
-                    both++;
-                    var faces = hit.Crit ? critFaces : normalFaces;
-                    long dealt = 0;
-                    foreach (var face in faces)
-                    {
-                        var part = new PartRoll(cleaveLine.Parts[0], face, cleaveLine.Parts[0].Flat + face.Sum());
-                        dealt += Damage.Resolve(Base, state, X, new DamageRoll([part], hit.Crit)).Total;
-                    }
-
-                    sum = sum.Add(PreviewKit.Ratio(dealt, faces.Count));
-                }
-            }
-
-            long pairs = (long)rolls1.Count * rolls2.Count;
-            return (PreviewKit.Ratio(both, pairs), sum.Multiply(PreviewKit.Ratio(1, pairs)));
-        }
-
-        Assert.Equal(Brute(s, line, second), (line.Chance, line.ExpectedDamage));
+        // The joint brute force (CleaveBrute, lifted from here in M1-17g-2 Task 3); X wears no armour, so no guard.
+        Assert.Equal(CleaveBrute(s, first, line, second, guarded: false), (line.Chance, line.ExpectedDamage));
         Assert.NotEqual(Rational.Of(0, 1), line.ExpectedDamage);
 
         // M1-16d-1 Task 11 (lead's call 22): a second target that parries. X holds a longsword, its Parry on the data
@@ -2473,13 +2624,89 @@ public class WeaponPreviewTests
         Assert.Equal((TurnKeys.Cleave, (UnitId?)X), (wardedLine.Verb, wardedLine.Second));
         Assert.Equal(second with { Target = 12L + WeaponAttack.ParryBonus }, wardedLine.Setup);
         Assert.Equal(line.Parts.ToArray(), wardedLine.Parts.ToArray());
-        Assert.Equal(Brute(parrying, wardedLine, wardedLine.Setup!.Value), (wardedLine.Chance, wardedLine.ExpectedDamage));
+        Assert.Equal(CleaveBrute(parrying, first, wardedLine, wardedLine.Setup!.Value, guarded: false), (wardedLine.Chance, wardedLine.ExpectedDamage));
         Assert.True(wardedLine.Chance.P * line.Chance.Q < line.Chance.P * wardedLine.Chance.Q, $"{wardedLine.Chance} < {line.Chance}");
 
         // Once Cleave is spent this turn, no line shows.
         var use = new TurnKeyUse(TurnKeys.Cleave, s.TurnId);
         var spent = s with { Units = [.. s.Units.Select(x => x.Id == H ? x with { LastUsed = [use] } : x)] };
         Assert.Empty(Assert.Single(AbilityUse.Preview(Base, spent, H, Attack, new UnitsTarget([F])).Targets).Attack!.Verbs);
+    }
+
+    // The joint faces of the primary's d20s (`first`) and the Cleave's (`secondSetup`) and, where both hit, of X's damage
+    // (doubled dice on the Cleave's crit). M1-17g-2 Task 3 (lead's call 8): when `guarded`, X's crit guard downgrades the
+    // Cleave's crit, so it rolls normal dice and is not a crit.
+    private static (Rational Chance, Rational Expected) CleaveBrute(
+        GameState state, ContestSetup first, VerbPreview cleaveLine, ContestSetup secondSetup, bool guarded)
+    {
+        var rolls1 = Rolls(first.Mode);
+        var rolls2 = Rolls(secondSetup.Mode);
+        var part0 = cleaveLine.Parts[0];
+        var normalFaces = PreviewKit.Outcomes(part0.Dice, part0.Sides);
+        var critFaces = PreviewKit.Outcomes(2 * part0.Dice, part0.Sides);
+        long outcomes = (long)rolls1.Count * rolls2.Count * critFaces.Count;
+        Assert.True(outcomes <= MaxOutcomes, $"{outcomes} outcomes");
+
+        long both = 0;
+        var sum = Rational.Of(0, 1);
+        foreach (var roll1 in rolls1)
+        {
+            if (!Contests.ResolveAttack(first, roll1).Hit)
+            {
+                continue;
+            }
+
+            foreach (var roll2 in rolls2)
+            {
+                var hit = Contests.ResolveAttack(secondSetup, roll2);
+                if (!hit.Hit)
+                {
+                    continue;
+                }
+
+                both++;
+                bool crit = hit.Crit && !guarded;
+                var faces = crit ? critFaces : normalFaces;
+                long dealt = 0;
+                foreach (var face in faces)
+                {
+                    var part = new PartRoll(part0, face, part0.Flat + face.Sum());
+                    dealt += Damage.Resolve(Base, state, X, new DamageRoll([part], crit)).Total;
+                }
+
+                sum = sum.Add(PreviewKit.Ratio(dealt, faces.Count));
+            }
+        }
+
+        long pairs = (long)rolls1.Count * rolls2.Count;
+        return (PreviewKit.Ratio(both, pairs), sum.Multiply(PreviewKit.Ratio(1, pairs)));
+    }
+
+    [Fact]
+    public void Cleave_preview_folds_a_guarded_second()
+    {
+        // M1-17g-2 Task 3 (lead's call 8; Review Focus 4): Cleave_preview_is_exact's scene with X in the Ironwood Vest (seeded
+        // before its AC, so X stays at AC 12) in round 2 (X's Forewarned closed). The Cleave plan on X has a crit guard, so
+        // the line's expected damage counts the Cleave's crit as a normal hit; the chance is unchanged. The positive control:
+        // the unguarded brute force differs.
+        var s = GameState.Create(Open, [Hero(1, 0, 1, 2, 0, 1), Foe(2, 1, 1), Foe(3, 1, 0)], 7);
+        s = Arm(Base, s, H, "item.weapon.greataxe");
+        s = ItemFixtures.Seed(Base, s, (ForewarnedTests.IronwoodVest, new ArmourSlot(X), 1)).State;
+        s = InFight(WithAc(WithAc(s, F, 15), X, 12), H, F, X);
+        s = s with { Combat = s.Combat! with { Round = 2 } };
+
+        var p = AbilityUse.Preview(Base, s, H, Attack, new UnitsTarget([F]));
+        Assert.Equal(CommandError.None, p.Error);
+        var t = Assert.Single(p.Targets);
+        var line = Assert.Single(t.Attack!.Verbs);
+        Assert.Equal((TurnKeys.Cleave, (UnitId?)X), (line.Verb, line.Second));
+        var second = line.Setup!.Value;
+        Assert.Equal((RollMode.Normal, 12L), (second.Mode, second.Target));
+
+        var cleave = WeaponAttack.Plan(Base, s, H, Base.Ability(Attack), AttackMode.Melee, X, role: AttackRole.Cleave);
+        Assert.NotNull(cleave.CritGuard);
+        Assert.Equal(CleaveBrute(s, t.Setup!.Value, line, second, guarded: true), (line.Chance, line.ExpectedDamage));
+        Assert.NotEqual(CleaveBrute(s, t.Setup!.Value, line, second, guarded: false).Expected, line.ExpectedDamage);
     }
 
     // M1-16e-2 Task 7 (lead's call 8): Binding Parry has no preview line. The hero's preview against F holding Vowkeeper
@@ -2937,6 +3164,10 @@ public class WeaponPreviewTests
 
         // M1-17f-2 Task 6: Supple on an OA, a gear-shut OA window, and Raise's charged bonus suppressing Supple.
         int oaSupple = 0, oaGearShut = 0, oaRaiseSuppressesGear = 0;
+
+        // M1-17g-2 Task 3: an Adamant line on an OA, and the OA rows whose natural 20 spends it (reported, not asserted: a
+        // natural 20 is 1 in 20 a seed).
+        int oaAdamant = 0, oaAdamantSpent = 0;
         foreach (var (row, seed) in OaRows())
         {
             var c = GenerateOpportunity(row, seed);
@@ -2947,7 +3178,9 @@ public class WeaponPreviewTests
             oaSupple += oaGear?.Verb == ArmourVerbIds.Supple ? 1 : 0;
             oaGearShut += oaAttack.GearShut ? 1 : 0;
             oaRaiseSuppressesGear += c.S.FindUnit(M)!.Budget.Raised && Armour.WornOf(c.Rules, c.S, c.S.FindUnit(M)!) is not null && oaGear is null ? 1 : 0;
+            oaAdamant += oaAttack.Verbs.Any(v => v.Verb == PropertyRules.AdamantId) ? 1 : 0;
             var events = Resolution.Opportunity(c.Rules, c.S, H, Oa, M).Events;
+            oaAdamantSpent += events.Any(e => e is ItemChargeSpent sp && sp.Unit == M && sp.Pool == PropertyRules.AdamantId) ? 1 : 0;
             roles.AddRange(events.OfType<AttackDeclared>().Select(d => d.Role));
             fired.AddRange(events.OfType<VerbFired>().Select(v => v.Verb));
             fired.AddRange(events.OfType<ExploitApplied>().Select(_ => TurnKeys.Exploit));
@@ -2958,8 +3191,9 @@ public class WeaponPreviewTests
         Assert.All([MonsterWeapons.GrazeVerb, TurnKeys.Exploit, VerbIds.Push, TurnKeys.Skewer, TurnKeys.Cleave], v => Assert.Contains(v, fired));
         Assert.True(oaParried);
         Assert.True(
-            oaSupple >= 1 && oaGearShut >= 1 && oaRaiseSuppressesGear >= 1,
-            $"oaSupple {oaSupple}, oaGearShut {oaGearShut}, oaRaiseSuppressesGear {oaRaiseSuppressesGear}");
+            oaSupple >= 1 && oaGearShut >= 1 && oaRaiseSuppressesGear >= 1 && oaAdamant >= 1,
+            $"oaSupple {oaSupple}, oaGearShut {oaGearShut}, oaRaiseSuppressesGear {oaRaiseSuppressesGear}, oaAdamant {oaAdamant}, "
+            + $"oaAdamantSpent {oaAdamantSpent}");
 
         // M1-16d-2 Task 9: the Receive rows, each previewed with its step's start square and resolved on the same
         // post-step state, hit and miss, a Parry, an Exploit, a kill and a disadvantaged roll among them; every attack H
@@ -2969,6 +3203,9 @@ public class WeaponPreviewTests
 
         // M1-17f-2 Task 6: Ghost Step on a Receive (its line Supple's, lead's call 6), and a gear-shut Receive window.
         int rxGhostStep = 0, rxGearShut = 0;
+
+        // M1-17g-2 Task 3: an Adamant line on a Receive, and the rows whose natural 20 spends it (reported, not asserted).
+        int rxAdamant = 0, rxAdamantSpent = 0;
         foreach (var (row, seed) in RxRows())
         {
             var c = GenerateReceive(row, seed);
@@ -2977,7 +3214,9 @@ public class WeaponPreviewTests
             var rxAttack = Assert.Single(rxPreview.Targets).Attack!;
             rxGhostStep += rxAttack.Verbs.Any(v => v.Verb == ArmourVerbIds.Supple) ? 1 : 0;
             rxGearShut += rxAttack.GearShut ? 1 : 0;
+            rxAdamant += rxAttack.Verbs.Any(v => v.Verb == PropertyRules.AdamantId) ? 1 : 0;
             var events = Resolution.Receive(c.Rules, c.S, H, M).Events;
+            rxAdamantSpent += events.Any(e => e is ItemChargeSpent sp && sp.Unit == M && sp.Pool == PropertyRules.AdamantId) ? 1 : 0;
             var mine = events.OfType<AttackDeclared>().Where(d => d.Source == H).ToList();
             Assert.All(mine, d => Assert.Equal(AttackRole.Receive, d.Role));
             rxDeclared += mine.Count;
@@ -2995,7 +3234,9 @@ public class WeaponPreviewTests
             rxHit && rxMiss && rxParried && rxExploit && rxKill && rxDisadvantage,
             $"rxHit {rxHit}, rxMiss {rxMiss}, rxParried {rxParried}, rxExploit {rxExploit}, rxKill {rxKill}, "
             + $"rxDisadvantage {rxDisadvantage}");
-        Assert.True(rxGhostStep >= 1 && rxGearShut >= 1, $"rxGhostStep {rxGhostStep}, rxGearShut {rxGearShut}");
+        Assert.True(
+            rxGhostStep >= 1 && rxGearShut >= 1 && rxAdamant >= 1,
+            $"rxGhostStep {rxGhostStep}, rxGearShut {rxGearShut}, rxAdamant {rxAdamant}, rxAdamantSpent {rxAdamantSpent}");
     }
 
     // --- M1-16d-1 Task 11: the reaction preview (W 21.2 box 3 for opportunity attacks; lead's calls 10, 16 and 22) ---
@@ -3048,6 +3289,8 @@ public class WeaponPreviewTests
     /// Normal, so no Exploit); M in Tumbler's Leathers (the line is Supple's, lead's call 6); M in leather holding the
     /// Toll-Taker's Shield, raised (hand-set after the fight; reachable: M raised on its own turn, lead's call 18), so the
     /// charged exclusion suppresses Supple; and the same M against H's flail, whose Pry drops the Raise, so Supple applies.
+    /// The Adamant row (M1-17g-2 Task 3; appended so earlier rows keep their seeds; M holds the turn, so its Forewarned is
+    /// closed): H's longsword against M in the Ironwood Vest (the Adamant line; a natural 20 downgraded and spent).
     /// </summary>
     private static readonly (string Row, int Distance, AttackKind Kind, string? Weapon)[] OaRowSpecs =
     [
@@ -3080,6 +3323,7 @@ public class WeaponPreviewTests
         ("tumbler supple", 1, AttackKind.Melee, Longsword),
         ("supple raised", 1, AttackKind.Melee, Longsword),
         ("supple raised pry", 1, AttackKind.Melee, Flail),
+        ("adamant longsword", 1, AttackKind.Melee, Longsword),
     ];
 
     public static TheoryData<string, int> OpportunityRows()
@@ -3130,7 +3374,7 @@ public class WeaponPreviewTests
             "shield bash" or "shield bash parried" => (null, ItemFixtures.Shield),
             "sling and shield" => ("item.weapon.sling", ItemFixtures.Shield),
             "wicket shield bash" => (null, "item.shield.wicket_shield"),
-            "supple longsword" or "supple parried" or "tumbler supple" or "supple raised" => (Longsword, null),
+            "supple longsword" or "supple parried" or "tumbler supple" or "supple raised" or "adamant longsword" => (Longsword, null),
             "supple exploit" => (Dagger, null),
             "supple raised pry" => (Flail, null),
             _ => (null, null),
@@ -3194,6 +3438,7 @@ public class WeaponPreviewTests
         {
             "supple longsword" or "supple parried" or "supple exploit" or "supple raised" or "supple raised pry" => RollModeCapTests.Leather,
             "tumbler supple" => ForewarnedTests.TumblersLeathers,
+            "adamant longsword" => ForewarnedTests.IronwoodVest,
             _ => null,
         };
         if (moverArmour is not null)
@@ -3290,6 +3535,7 @@ public class WeaponPreviewTests
         var pick = WeaponAttack.OpportunityWeapon(c.Rules, c.S, H, GridPos.Distance(c.S.FindUnit(H)!.Pos, c.S.FindUnit(M)!.Pos))!.Value;
         var plan = WeaponAttack.Plan(c.Rules, c.S, H, Resolution.Surrogate(pick), pick.Mode, M, role: AttackRole.Opportunity);
         AssertGearParity(plan, attack, setup, events);
+        AssertCritGuardParity(plan, attack, t, M, result, events);
         if (attack.GearShut)
         {
             Assert.Null(parryLine);
@@ -3566,7 +3812,9 @@ public class WeaponPreviewTests
     /// The four gear rows (M1-17f-2 Task 6; appended so earlier rows keep their seeds; M steps on its own turn, so its
     /// Forewarned is closed): M in Tumbler's Leathers (Ghost Step, its line Supple's, lead's call 6); the same with a
     /// longsword on always (the window gear-shut); the finesse row's Hidden H against M in Tumbler's (Advantage to Normal,
-    /// the window open); and M in plain leather (Supple never applies to a Receive: no gear line).
+    /// the window open); and M in plain leather (Supple never applies to a Receive: no gear line). The Adamant row (M1-17g-2
+    /// Task 3; appended so earlier rows keep their seeds; M steps on its own turn, so its Forewarned is closed): M in the
+    /// Ironwood Vest (the Adamant line; a natural 20 downgraded and spent).
     /// </summary>
     private static readonly (string Row, AttackKind Kind)[] RxRowSpecs =
     [
@@ -3581,6 +3829,7 @@ public class WeaponPreviewTests
         ("ghost step always parried", AttackKind.Reach),
         ("ghost step finesse", AttackKind.Reach),
         ("leather pike", AttackKind.Reach),
+        ("adamant pike", AttackKind.Reach),
     ];
 
     public static TheoryData<string, int> ReceiveRows()
@@ -3651,6 +3900,7 @@ public class WeaponPreviewTests
         {
             "ghost step pike" or "ghost step always parried" or "ghost step finesse" => ForewarnedTests.TumblersLeathers,
             "leather pike" => RollModeCapTests.Leather,
+            "adamant pike" => ForewarnedTests.IronwoodVest,
             _ => null,
         };
         if (moverArmour is not null)
@@ -3729,6 +3979,7 @@ public class WeaponPreviewTests
         var pick = WeaponAttack.ReceiveWeapon(c.Rules, c.S, H, GridPos.Distance(c.S.FindUnit(H)!.Pos, c.S.FindUnit(M)!.Pos))!.Value;
         var plan = WeaponAttack.Plan(c.Rules, c.S, H, Resolution.Surrogate(pick), pick.Mode, M, role: AttackRole.Receive);
         AssertGearParity(plan, attack, setup, events);
+        AssertCritGuardParity(plan, attack, t, M, result, events);
         if (attack.GearShut)
         {
             Assert.Null(parryLine);

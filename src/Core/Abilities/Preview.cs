@@ -37,7 +37,9 @@ public enum ContestKind
 /// save, P(success) for a skill contest, and 1 for automatic. <paramref name="Parts"/> are the ability's damage parts, or
 /// for a weapon attack the parts its plan builds (<c>[part 0, Exploit?, ..the record's damage]</c>, M1-16b-2);
 /// <paramref name="ExpectedDamage"/> is the exact mean of <see cref="DamageOutcome.Total"/> before the HP floors, weighted
-/// by the normal and crit chances. <paramref name="Attack"/> is the weapon attack's preview, null for any other ability.
+/// by the normal and crit chances; for a weapon attack, a crit the plan's <c>CritGuard</c> downgrades counts as a normal
+/// hit (M1-17g-2 lead's call 8; AR 8.1 rule 7). <paramref name="Attack"/> is the weapon attack's preview, null for any
+/// other ability.
 /// For a weapon attack whose reaction window folds a reaction (M1-16d-1 lead's call 22: Parry; M1-17e lead's call 6: an
 /// adjacent ally's Interpose; <see cref="AbilityUse.Fold"/>), <paramref name="Setup"/> is the warded setup (the plain
 /// target plus <see cref="WeaponAttack.ParryBonus"/>), and <paramref name="Chance"/> and
@@ -108,6 +110,11 @@ public sealed record WeaponAttackPreview(
 /// second target, no parts, an expected damage of 0, <paramref name="Reactor"/> null, and its <paramref name="Setup"/> the
 /// plan's setup at the pre-gear mode (the target's own is at the post-gear mode). When the gear leaves the roll at
 /// Disadvantage the window is shut (<see cref="WeaponAttackPreview.GearShut"/>) and no window line follows.
+/// The crit guard's line (M1-17g-2 lead's call 8; AR 8.1 rule 7, W 7.5 step 6) comes straight after the window lines (or
+/// where they would be) and before Graze's, only when the plan has a crit guard (<c>AttackPlan.CritGuard</c>): its
+/// <paramref name="Verb"/> is the guard's pool (<c>prop.adamant</c>), its chance the spend chance, P(natural 20) on the
+/// target's (folded) setup, with no second target, no parts, an expected damage of 0, no setup and
+/// <paramref name="Reactor"/> null. It is not a gear line: it changes no roll mode.
 /// Pry's (M1-17b) comes after Aim's
 /// or Lunge's, only when it drops a shield part: chance 1, no second target, no parts, an expected damage of 0, and its
 /// <paramref name="Setup"/> the unpried setup, so its target is the visible AC; the target's own setup is the pried
@@ -130,7 +137,8 @@ public sealed record WeaponAttackPreview(
 /// window folded the same way, on the state the primary's window leaves on a hit, M1-17e lead's call 7), its chance
 /// P(hit) times P(the second attack hits),
 /// its parts the weapon's dice plus min(0, Strength), and its expected damage P(hit) times that attack's expected
-/// damage on the second target, crits included.
+/// damage on the second target, crits included, a guarded crit as a normal hit (the Cleave plan's <c>CritGuard</c>; no
+/// line of its own).
 /// </summary>
 public sealed record VerbPreview(
     string Verb, UnitId? Second, Rational Chance, ImmutableArray<DamagePart> Parts, Rational ExpectedDamage,
@@ -472,7 +480,11 @@ public static partial class AbilityUse
             var fold = Fold(rules, paid, user, unit, plan, reaction);
             var setup = fold.Setup;
             var (kind, normal, crits, faces) = Odds(ContestKind.Attack, setup);
-            var damage = Expected(rules, paid, unit, plan.Parts, normal, crits, faces);
+            // M1-17g-2 Task 3 (lead's call 8; AR 8.1 rule 7): a crit the plan's crit guard downgrades at step 6 rolls
+            // normal dice, so it counts as a normal hit; the hit chance is unchanged.
+            var damage = plan.CritGuard is null
+                ? Expected(rules, paid, unit, plan.Parts, normal, crits, faces)
+                : Expected(rules, paid, unit, plan.Parts, checked(normal + crits), 0, faces);
 
             // A bash is Strained by its shield, not by a weapon (M1-17d-2, lead's calls 7 and 11): the warning reads the
             // attacker (`user`, never the target `unit`), and `Strained` stays false (W 10.1's disadvantage is weapons
@@ -525,6 +537,13 @@ public static partial class AbilityUse
             // M1-16d-1 Task 11, M1-17e Task 5: the window lines (step 5: Parry's, then each Interpose's), after Aim's,
             // Lunge's, Pry's or the gear line. On a gear-shut plan there are none (Fold; owner answer OQ2 (b)).
             verbs.AddRange(fold.Lines);
+
+            // M1-17g-2 Task 3 (lead's call 8; AR 8.1 rule 7): the crit guard's line, step 6 after the window lines, at the
+            // spend chance: a natural 20 on the folded setup, which always hits; not a gear line (it changes no roll mode).
+            if (plan.CritGuard is { } guard)
+            {
+                verbs.Add(new VerbPreview(guard.Pool, null, Ratio(crits, faces), [], Rational.Of(0, 1)));
+            }
 
             // M1-16c-1: Graze's line, P(miss) on the plan's plain setup (W 7.6: a miss a folded reaction causes is denied,
             // as resolution's preWindow test denies it; the preview models no ability ward, so every other miss qualifies).
@@ -767,8 +786,8 @@ public static partial class AbilityUse
     // 15; a Cleave weapon never pushes, so that is its square), and after a reaction attack U's fold is Parry-only, as
     // resolution's Cleave window is (AB 7.3). Its chance is P(hit) of the primary (`hits` of `faces`) times P(hit) of
     // that setup; its parts are the Cleave plan's (the weapon's dice plus min(0, Strength)); its expected damage is P(hit)
-    // of the primary times the expected damage of those parts on U, crits included. Like Skewer's, the line models no
-    // run end.
+    // of the primary times the expected damage of those parts on U, crits included, a guarded crit as a normal hit (the
+    // Cleave plan's CritGuard; M1-17g-2 lead's call 8). Like Skewer's, the line models no run end.
     private static VerbPreview? CleaveLine(
         RulesContext rules, GameState paid, UnitId user, UnitId unit, AbilityDefinition ability, AttackMode mode, AttackPlan plan,
         WindowFold primary, long hits, long faces)
@@ -791,8 +810,14 @@ public static partial class AbilityUse
         var setup = Fold(rules, left, user, second, cleave, reactionAttack: WeaponAttack.IsReaction(plan.Role)).Setup;
         var (_, normal2, crits2, faces2) = Odds(ContestKind.Attack, setup);
         var first = Ratio(hits, faces);
+        var chance = first.Multiply(Ratio(normal2 + crits2, faces2));
+        if (cleave.CritGuard is not null)
+        {
+            (normal2, crits2) = (checked(normal2 + crits2), 0);
+        }
+
         return new VerbPreview(
-            TurnKeys.Cleave, second, first.Multiply(Ratio(normal2 + crits2, faces2)), cleave.Parts,
+            TurnKeys.Cleave, second, chance, cleave.Parts,
             first.Multiply(Expected(rules, paid, second, cleave.Parts, normal2, crits2, faces2)), Setup: setup);
     }
 

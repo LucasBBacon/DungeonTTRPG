@@ -1,6 +1,7 @@
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Items;
+using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;
 using Xunit;
@@ -497,6 +498,34 @@ public class AdamantTests
     {
         var (s, r) = Natural20(x => Scene(x, weapon: null), mode: AttackMode.Unarmed);
         AssertDowngraded(r, ArmourOf(s, F));
+    }
+
+    // M1-17g-2 Task 3 (lead's call 8; Review Focus 4): the preview against F in the vest (no Guarded). The Adamant line's
+    // chance is P(natural 20): 1/20 at Normal and 39/400 at Advantage (H Keen). The hit chance equals the spent twin's,
+    // and the expected damage counts every hit, the natural 20 included, at the normal mean.
+    [Fact]
+    public void The_preview_folds_Adamant_and_shows_its_spend_chance()
+    {
+        TargetPreview Of(GameState s) => Assert.Single(AbilityUse.Preview(R, s, H, WeaponFixtures.Attack, new UnitsTarget([F])).Targets);
+
+        var charged = Scene(7, guarded: false);
+        var t = Of(charged);
+        Assert.Equal(RollMode.Normal, t.Setup!.Value.Mode);
+        Assert.Equal(Rational.Of(1, 20), Assert.Single(t.Attack!.Verbs, v => v.Verb == PropertyRules.AdamantId).Chance);
+
+        var spent = ItemPools.Spend(charged, F, ArmourOf(charged, F), PropertyRules.AdamantId).Next;
+        var twin = Of(spent);
+        Assert.DoesNotContain(twin.Attack!.Verbs, v => v.Verb == PropertyRules.AdamantId);
+        Assert.Equal(twin.Chance, t.Chance);
+
+        var (normal, crits, den) = PreviewKit.Faces(t);
+        Assert.True(crits > 0);
+        Assert.Equal(PreviewKit.Ratio(normal + crits, den).Multiply(PreviewKit.Mean(R, charged, t, false)), t.ExpectedDamage);
+        Assert.NotEqual(twin.ExpectedDamage, t.ExpectedDamage);
+
+        var keen = Of(WeaponFixtures.Give(charged, H, WeaponFixtures.KeenId));
+        Assert.Equal(RollMode.Advantage, keen.Setup!.Value.Mode);
+        Assert.Equal(Rational.Of(39, 400), Assert.Single(keen.Attack!.Verbs, v => v.Verb == PropertyRules.AdamantId).Chance);
     }
 
     // Lead's call 7: the ability choice values a guarded crit as a normal hit.
