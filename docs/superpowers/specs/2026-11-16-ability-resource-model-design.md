@@ -638,7 +638,7 @@ each use costs a Technique. **(change VG-19, Vanguard design 8.1)**
   OQ3 (a))**. This is a new departure from this section, not the 17e
   precedent above (which decided `ifItChangesOutcome`). See the M1-17f-2
   notes for owners in `docs/roadmap/README.md`.
-  **As built in M1-17g-1:** Unbowed's (and, from M1-17g-2, Adamant's)
+  **As built in M1-17g-1:** Unbowed's (and, since M1-17g-2, Adamant's)
   automatic gear policy is set the same way: a party unit's "ask me" on
   it is decided as `always`, with no prompt, until M2 **(M1-17g-1 owner
   answer OQ2 (a))**. A further departure from this section; one M2 carry

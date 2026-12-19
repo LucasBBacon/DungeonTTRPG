@@ -20,7 +20,9 @@ namespace Dungeon.Core.Tests;
 /// The scene: H a party hero at Str 2 at (0,0) with a longsword; F an enemy tough foe at (1,0) in the Ironwood Vest
 /// (<see cref="ForewarnedTests.IronwoodVest"/>; Adamant and Forewarned) and given <c>test.guarded</c> (+50 AC, so a hit is
 /// a natural 20). <c>InFight(H, F)</c> in round 2, so F's Forewarned is closed and H rolls at Normal. F is an enemy
-/// wearer, so every scene here is in memory only (an enemy armour slot fails load). <see cref="R"/> is
+/// wearer, so these scenes are in memory only (an enemy armour slot fails load). One row swaps the cast:
+/// <c>Adamant_policy_rows</c>' "ask me" row makes F a party hero in the vest and H a tough foe, because
+/// <c>GameState.Create</c> refuses "ask me" on an enemy unit; that row is M1's real OQ2 (a) case. <see cref="R"/> is
 /// <c>WeaponFixtures.RulesWith([Opportunity()])</c>, whose effect records include Guarded, Keen and Frail.
 /// </para>
 /// </summary>
@@ -157,7 +159,8 @@ public class AdamantTests
     [InlineData(ReactionMode.Always, true)]
     // OQ2 (a): "ask me" is decided as always, with no prompt. Only a party unit may hold "ask me" (GameState refuses it
     // on an enemy), so this row swaps the factions: F is a party hero wearing the vest and H a tough foe striking with the
-    // longsword, M1's real case.
+    // longsword, M1's real case. The swapped F's settings are built on the replaced foe's `u.Reactions`, not the hero's
+    // own; both fixtures start with none, so the row sets exactly one setting, Adamant's.
     [InlineData(ReactionMode.AskMe, true)]
     [InlineData(ReactionMode.WhilePoolAtLeastHalf, true)]
     public void Adamant_policy_rows(ReactionMode mode, bool downgraded)
