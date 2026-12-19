@@ -695,6 +695,40 @@ public class ReactionTests
         Assert.Equal(ReactionMode.Never, Reactions.Mode(KiterRules, r.State, Hero, "prop.hailguard"));
     }
 
+    // --- Unbowed's automatic gear policy (M1-17g-1 Task 4; owner answers OQ2 (a), OQ3 (b)) ---
+
+    [Theory]
+    [InlineData(1, "prop.unbowed", ReactionMode.Never, CommandError.None)]
+    [InlineData(1, "prop.unbowed", ReactionMode.Always, CommandError.None)]
+    [InlineData(1, "prop.unbowed", ReactionMode.AskMe, CommandError.None)]
+    [InlineData(1, "prop.unbowed", ReactionMode.WhilePoolAtLeastHalf, CommandError.None)]
+    [InlineData(2, "prop.unbowed", ReactionMode.AskMe, CommandError.AskMeIsPartyOnly)]
+    [InlineData(1, "prop.unbowed", ReactionMode.IfItChangesOutcome, CommandError.PolicyNeedsRoll)]
+    // pin: passes at HEAD (Adamant has no policy yet); positive control: the prop.unbowed rows above, which were
+    // NotAReaction at HEAD. M1-17g-2 flips it.
+    [InlineData(1, "prop.adamant", ReactionMode.Always, CommandError.NotAReaction)]
+    // pin: passes at HEAD; positive control: the prop.unbowed rows above. Double Ring has no policy (AR 14.1: fight uses
+    // always fire; lead's call 5).
+    [InlineData(1, "prop.double_ring", ReactionMode.Always, CommandError.NotAReaction)]
+    public void Unbowed_setting_rows(int unit, string id, ReactionMode mode, CommandError expected)
+    {
+        // The hero wears no Unbowed armour: a setting lasts for the run (AB 7.3), as Hailguard's does.
+        var s = KiterDuel();
+        Assert.Empty(s.Items);
+        Assert.Equal(expected, Reactions.CheckSetting(KiterRules, s, new UnitId(unit), id, mode));
+    }
+
+    [Fact]
+    public void Mode_reads_Unbowed_policy()
+    {
+        var s = KiterDuel();
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(KiterRules, s, Hero, "prop.unbowed"));
+
+        var r = Ok(s, new SetReactionPolicyCommand(Hero, "prop.unbowed", ReactionMode.Never), KiterRules);
+        Assert.Empty(r.Events);
+        Assert.Equal(ReactionMode.Never, Reactions.Mode(KiterRules, r.State, Hero, "prop.unbowed"));
+    }
+
     [Fact]
     public void Filtered_reads_a_policy()
     {

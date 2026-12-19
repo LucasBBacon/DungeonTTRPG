@@ -446,9 +446,10 @@ public class PropertyRecordTests
         Assert.Equal(2, PropertyRules.LungingSquares);
 
         // M1-17d-1 Task 2: Adamant, Hailguard, Raise, Shadowed and Unbowed declare their pools (AR 14.2-14.5).
+        // Re-pinned in M1-17g-1 Task 3: Double Ring declares its fight pool (AR 14.4; lead's call 7).
         string[] holders =
         [
-            "prop.adamant", "prop.forestroke", "prop.hailguard", "prop.keep_back", "prop.kiters_step", "prop.lunging",
+            "prop.adamant", "prop.double_ring", "prop.forestroke", "prop.hailguard", "prop.keep_back", "prop.kiters_step", "prop.lunging",
             "prop.quickdraw", "prop.raise", "prop.shadowed", "prop.thunderous", "prop.unbowed",
         ];
         Assert.All(

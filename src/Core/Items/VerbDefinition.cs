@@ -169,7 +169,7 @@ public enum EffectKind
     /// <summary>Gives the wearer advantage on a save (Sure-Footed's Prone half). Read by id from M1-17f.</summary>
     SaveAdvantage,
 
-    /// <summary>Stops a condition from landing (Ringed). Read from M1-17g.</summary>
+    /// <summary>Stops a condition from landing (Ringed). Read since M1-17g-1 (<c>Armour.GearPreventionOf</c>).</summary>
     PreventCondition,
 
     /// <summary>Resists one damage type (element-proof, AR 14.3). Read at the ladder from M1-17d-1.</summary>

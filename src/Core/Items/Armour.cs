@@ -1,11 +1,16 @@
 using System;
+using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.Items;
+
+// The class shares its name with its namespace, so name it explicitly inside this namespace.
+using CoreConditions = Dungeon.Core.Conditions.Conditions;
 
 /// <summary>
 /// A unit's armour training (AR 7.2): the heaviest category it is trained in. Each step includes the ones below it, so
@@ -106,6 +111,14 @@ public readonly record struct AcAttack(bool Pry)
 /// never stored.
 /// </summary>
 internal readonly record struct GearMode(string Id, int? Instance, RollMode From);
+
+/// <summary>
+/// A gear prevention that would stop a condition application at the CO 9.2 gear step (AR 14.1, AR-51; M1-17g-1):
+/// <paramref name="Armour"/> is the worn armour instance whose pool it spends and <paramref name="Pool"/> the pool key on
+/// it (<c>averb.ringed</c>; the key is also the <see cref="ArmourVerbFired"/> source). Derived per application
+/// (<see cref="Armour.GearPreventionOf"/>), never stored.
+/// </summary>
+internal readonly record struct GearPrevention(int Armour, string Pool);
 
 /// <summary>
 /// The armour queries (M1-17b). Training is derived, never stored on a unit, an item or the save: it is read from the
@@ -326,6 +339,104 @@ public static class Armour
         };
         return fires ? off.Id : null;
     }
+
+    /// <summary>
+    /// The gear prevention that would stop <paramref name="app"/> at the CO 9.2 gear step (AR 14.1, AR-51; M1-17g-1), or
+    /// null. None when, in order: the application is the target's own ability on itself (an
+    /// <see cref="ConditionEntry.AbilityUse"/> whose source unit is the target: Drop prone never meets gear; a trigger
+    /// action is sourced from the trigger's holder, so a wearer's own held trigger still does; a null source is
+    /// unfiltered; lead's call 3); the target is not in the state or is a <see cref="RulesContext.MonsterArmours"/> seam
+    /// unit, whose gear has no instance (lead's call 8); its armour slot is empty; or it already holds the condition
+    /// (gear prevents only a new instance, so no use is spent on an application stacking would raise or replace; lead's
+    /// call 4). Then the candidates, in CO 9.2 order (lead's call 14): the armour verb, then the body armour's property.
+    /// <list type="bullet">
+    /// <item>Ringed: the condition is in its record's <see cref="ArmourVerbDefinition.ConditionsUsed"/> (read from data,
+    /// lead's call 16; tested first, so no other condition runs the verb gate) and the verb is on (<see cref="VerbOn"/>:
+    /// off untrained, Strained or on a minion, lead's call 15); keyed <c>averb.ringed</c> on the worn armour, it fires
+    /// while its one use per fight is left. When the armour's Double Ring signature (<c>prop.double_ring</c>, AR 14.4) is
+    /// on, the key is Double Ring's own <c>fight</c> pool instead (2 / 2 / 3 uses by band), which replaces Ringed's one
+    /// use and does not add to it (lead's call 7). No policy, no filter and no faction gate (AR 14.1: <c>fight</c> uses always
+    /// fire; lead's call 5), and no combat gate (lead's call 9: a use spent out of combat refills at the next fight
+    /// start).</item>
+    /// <item>Unbowed (<see cref="PropertyRules.UnbowedId"/>, AR 14.2; M1-17g-1): the condition is Prone, the record carries
+    /// its automatic policy (a record without one reports no prevention rather than <see cref="Reactions.Mode"/>
+    /// throwing), the worn armour's Unbowed pool has a charge left (which requires the worn record to declare it), the
+    /// policy filter keeps nothing out (<see cref="Reactions.Filtered(GameState, VerbPolicy?, UnitId)"/>: a minion
+    /// source; the filter is <c>nonMinion</c>, owner answer OQ3 (b); a null source is unfiltered), and the wearer's
+    /// setting fires as <see cref="HailguardOf"/>'s does (<see cref="ReactionMode.AskMe"/> decided as always with no
+    /// prompt, OQ2 (a)). A property, so no verb, training, Strained or minion-wearer gate (lead's call 15), and no faction
+    /// gate (lead's call 5).</item>
+    /// </list>
+    /// Pure; draws nothing; spends nothing. The pipeline's gear step and its re-check read it, and spend it through
+    /// <see cref="SpendGearPrevention"/>; the preview reads it too.
+    /// </summary>
+    internal static GearPrevention? GearPreventionOf(RulesContext rules, GameState s, ConditionApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(app);
+        if ((app.Entry == ConditionEntry.AbilityUse && app.Source.Unit == app.Target)
+            || s.FindUnit(app.Target) is null
+            || rules.MonsterArmourOf(app.Target) is not null
+            || Inventory.At(s, new ArmourSlot(app.Target)) is not { } armour
+            || CoreConditions.Held(s, app.ConditionId, app.Target) is not null)
+        {
+            return null;
+        }
+
+        if (rules.FindArmourVerb(ArmourVerbIds.Ringed) is { } ringed
+            && ringed.ConditionsUsed.Contains(app.ConditionId, StringComparer.Ordinal)
+            && VerbOn(rules, s, app.Target, ArmourVerbIds.Ringed))
+        {
+            var key = SignatureOn(rules, s, app.Target, PropertyRules.DoubleRingId) ? PropertyRules.DoubleRingId : ArmourVerbIds.Ringed;
+            return PreventionCurrent(rules, s, armour, key) >= 1 ? new GearPrevention(armour.Id, key) : null;
+        }
+
+        if (string.Equals(app.ConditionId, CoreConditions.ProneId, StringComparison.Ordinal)
+            && rules.FindProperty(PropertyRules.UnbowedId) is { Policy: { } policy }
+            && ItemPools.Current(rules, s, armour, PropertyRules.UnbowedId) is >= 1
+            && !(app.Source.Unit is { } source && Reactions.Filtered(s, policy, source)))
+        {
+            bool fires = Reactions.Mode(rules, s, app.Target, PropertyRules.UnbowedId) switch
+            {
+                ReactionMode.Always or ReactionMode.AskMe => true,
+                ReactionMode.WhilePoolAtLeastHalf => Reactions.PropertyPoolAtLeastHalf(rules, s, armour, PropertyRules.UnbowedId),
+                _ => false,
+            };
+            return fires ? new GearPrevention(armour.Id, PropertyRules.UnbowedId) : null;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// <paramref name="target"/> spends one use of <paramref name="prevention"/> (from <see cref="GearPreventionOf"/>)
+    /// against <paramref name="conditionId"/>: the next state and the events, <see cref="ItemChargeSpent"/> on the worn
+    /// armour's pool key, then <see cref="ArmourVerbFired"/> naming that key (lead's call 10). Throws
+    /// <see cref="InvalidOperationException"/> when the armour instance is gone or the pool has no use left: a caller bug.
+    /// </summary>
+    internal static (GameState Next, ImmutableArray<GameEvent> Events) SpendGearPrevention(
+        RulesContext rules, GameState s, UnitId target, string conditionId, GearPrevention prevention)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(conditionId);
+        if (Inventory.Find(s, prevention.Armour) is not { } armour || PreventionCurrent(rules, s, armour, prevention.Pool) < 1)
+        {
+            throw new InvalidOperationException(
+                $"The gear prevention of unit {target.Value} cannot spend item [{prevention.Armour}]'s {prevention.Pool} pool.");
+        }
+
+        var (next, spent) = ItemPools.Spend(s, target, prevention.Armour, prevention.Pool);
+        return (next, [spent, new ArmourVerbFired(target, prevention.Pool, conditionId)]);
+    }
+
+    // The uses left of a gear prevention's pool key on the worn armour: Ringed's oncePer: fight is one use (AR 16.3), read
+    // here because ItemPools' maximum is property-only (lead's call 7); any other key is a property pool's current.
+    private static int PreventionCurrent(RulesContext rules, GameState s, ItemInstance armour, string pool) =>
+        string.Equals(pool, ArmourVerbIds.Ringed, StringComparison.Ordinal)
+            ? Math.Max(0, checked(1 - ItemPools.Spent(armour, pool)))
+            : ItemPools.Current(rules, s, armour, pool) ?? 0;
 
     /// <summary>
     /// The Strength threshold of <paramref name="item"/> (AR 7.1, AR 16.2): for armour, its family's

@@ -732,6 +732,24 @@ step 9 (enemies design 14.3, 14.9).
 | A talisman's Scarred (change CN-15, DH-16; consumables design 14.4) | Applied at once, outside the step 9 queue | Everything | Skipped |
 | Trigger action (a data trigger's applyEffect) **(change C17)** | Step 2 | Contest, unless the action names one | Runs |
 
+**As built in M1-17g-1:** the gear step is `Pipeline.Gear`, between the
+contest and the ward, reading one pure query (`Armour.GearPreventionOf`)
+and one spender (`Armour.SpendGearPrevention`). Its M1 candidates are, in
+order, the target's armour verb (Ringed, or Double Ring while its
+signature is on) and then its body armour's property (Unbowed); the
+first that fires stops the condition, spends one use, and emits
+`ItemChargeSpent`, `ArmourVerbFired` and `ConditionResisted {reason:
+ArmourVerb}`. The stop carries the spent state, so the spend survives it,
+and a dry run (`Conditions.Would`) reports `ArmourVerb` and spends
+nothing. Gear never meets an application of the wearer's own ability on
+itself (a trigger action is sourced from the trigger's holder, so it
+still meets gear), and never fires while the target already holds the
+condition. Step 7 runs the gear step after the blocks, unless the
+application's entry skips it. The entry table holds as written
+(`EntryTable.Of`): a relation and a staged last stage skip gear at step 7
+too. Trinket and ally preventions and their per-round limits are M2
+**(M1-17g-1 lead's calls 1-4 and 14)**.
+
 ### 9.3 Damage events
 
 A **damage event** is one ability use against one target, one turn-start

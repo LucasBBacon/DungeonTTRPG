@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_twenty_nine()
+    public void Gen_version_is_one_and_rules_version_is_thirty()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-17f-2: the roll-mode cap (Supple, Ghost Step, Forewarned, Hailguard), the charged exclusion and the window skip.
-        Assert.Equal(29, RulesVersion.Current);
+        // M1-17g-1: gear prevention (Ringed, Double Ring, Unbowed) at the CO 9.2 gear step.
+        Assert.Equal(30, RulesVersion.Current);
     }
 }

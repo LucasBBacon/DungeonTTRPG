@@ -2,6 +2,7 @@ using System;
 using System.Collections.Immutable;
 using System.Numerics;
 using Dungeon.Core.Combat;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
@@ -114,7 +115,11 @@ public sealed record WeaponAttackPreview(
 /// is denied (W 7.6), and the preview models no ability ward, so every other miss qualifies. Topple's
 /// (M1-16c-2) is P(hit or a Floorer near miss) times P(save fails); a face where a folded reaction fires never floors
 /// (M1-16e-2 lead's call 15, <see cref="AbilityUse.NearMissFaces"/>). It has no parts, an expected damage of 0 and its
-/// <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under <c>autoFail.fortitude</c>). Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
+/// <paramref name="Setup"/> the target's Fortitude save (P(save fails) is 1 under <c>autoFail.fortitude</c>); its chance is
+/// 0 when gear would stop the Prone on the paid state (M1-17g-1 lead's call 12: Unbowed). Then the prevention line comes
+/// straight after Topple's, named by the gear's pool (<c>prop.unbowed</c>): its chance the spend chance (Topple's chance
+/// were it not stopped, since only a failed save spends), no second target, no parts, an expected damage of 0, no setup and
+/// <paramref name="Reactor"/> null. It is not a gear line: it changes no roll mode. Push's (M1-16c-2) is P(hit), with no parts, an expected damage of 0, no setup and its
 /// <paramref name="Landing"/> the target's square after the step-10 forced move, and its <paramref name="Drive"/> the
 /// square Driving steps the user into (M1-16e-2 lead's call 18, <see cref="WeaponAttack.DriveSquare"/> on the paid state
 /// with that landing; null when there is none, and always on a reaction). Aim's and Lunge's (M1-16c-2 Task 9) come
@@ -547,9 +552,17 @@ public static partial class AbilityUse
                     (_, fails, _, saveFaces) = Odds(ContestKind.Save, save);
                 }
 
-                verbs.Add(new VerbPreview(
-                    VerbIds.Topple, null, Ratio(checked(normal + crits + near), faces).Multiply(Ratio(fails, saveFaces)), [],
-                    Rational.Of(0, 1), Setup: save));
+                // M1-17g-1 Task 5 (lead's call 12): when gear would stop the Prone on the paid state (Unbowed, through the
+                // one reader the pipeline's gear step uses), the Topple line is 0 and a prevention line follows it, named by
+                // the spent pool, at the spend chance: only a failed save spends (AR 17.2), so it is the Topple chance.
+                var chance = Ratio(checked(normal + crits + near), faces).Multiply(Ratio(fails, saveFaces));
+                var stop = Armour.GearPreventionOf(
+                    rules, paid, new ConditionApplication(CoreConditions.ProneId, unit, new EffectSource(user), ConditionEntry.Verb));
+                verbs.Add(new VerbPreview(VerbIds.Topple, null, stop is null ? chance : Rational.Of(0, 1), [], Rational.Of(0, 1), Setup: save));
+                if (stop is { } prevention)
+                {
+                    verbs.Add(new VerbPreview(prevention.Pool, null, chance, [], Rational.Of(0, 1)));
+                }
             }
 
             // M1-16c-2 Task 7: Push's line, P(hit), landing where the step-10 plan on the paid state ends (the target's

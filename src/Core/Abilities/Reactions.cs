@@ -70,7 +70,7 @@ public static class Reactions
     /// data policy; it is read whether or not the unit holds that verb's weapon now (AB 7.3: a setting lasts for the run).
     /// It may also name a property (M1-16e-4 lead's call 12: Kiter's Step's override is keyed by
     /// <c>"prop.kiters_step"</c>), whose default is its <see cref="PropertyDefinition.Reaction"/> policy, or its automatic
-    /// gear <see cref="PropertyDefinition.Policy"/> (M1-17f-2: Hailguard), read the same way.
+    /// gear <see cref="PropertyDefinition.Policy"/> (M1-17f-2: Hailguard; M1-17g-1: Unbowed), read the same way.
     /// Throws <see cref="ArgumentException"/> for an unknown unit, an unknown ability, or an ability or property that is
     /// not a reaction (a property with neither a reaction descriptor nor a policy is not one, whatever its effect kinds).
     /// </summary>
@@ -674,7 +674,8 @@ public static class Reactions
     /// <see cref="VerbTrigger.EnemyEntersZone"/> verb. A reaction verb is accepted whether or not the unit holds its
     /// weapon now (AB 7.3: a setting lasts for the run). A property id (M1-16e-4 lead's call 12) is checked after the
     /// verb branch: <see cref="CommandError.NotAReaction"/> unless the property has a reaction descriptor or an automatic
-    /// gear policy (M1-17f-2: Hailguard, whose "ask me" is decided as <see cref="ReactionMode.Always"/>, owner answer OQ3)
+    /// gear policy (M1-17f-2: Hailguard, whose "ask me" is decided as <see cref="ReactionMode.Always"/>, owner answer OQ3;
+    /// M1-17g-1: Unbowed, likewise, owner answer OQ2 (a))
     /// and is of a built wave, then <see cref="CommandError.AskMeIsPartyOnly"/>, <see cref="CommandError.PolicyNeedsPool"/> for
     /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/> on a record with no pool, and
     /// <see cref="CommandError.PolicyNeedsRoll"/> for <see cref="ReactionMode.IfItChangesOutcome"/> (a property reaction

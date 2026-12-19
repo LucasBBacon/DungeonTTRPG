@@ -63,6 +63,12 @@ public static class PropertyRules
     public const string GhostStepId = "prop.ghost_step";
 
     /// <summary>
+    /// Double Ring (AR 14.4), read only on <c>Armour.GearPreventionOf</c>'s key line through <c>Armour.SignatureOn</c>
+    /// (M1-17g-1 lead's call 7): Ringed twice per fight (three times at band 3), its own <c>fight</c> pool.
+    /// </summary>
+    public const string DoubleRingId = "prop.double_ring";
+
+    /// <summary>
     /// Forewarned (AR 14.2), read by id with its <c>fightStart</c> window (M1-17f-2): attack rolls against the wearer have
     /// disadvantage until its first own turn, inside the roll-mode cap (<c>Armour.GearRollMode</c>).
     /// </summary>
@@ -75,6 +81,13 @@ public static class PropertyRules
     /// gear policy (<see cref="PropertyDefinition.Policy"/>).
     /// </summary>
     public const string HailguardId = "prop.hailguard";
+
+    /// <summary>
+    /// Unbowed (AR 14.2), read by id at the gear step (<c>Armour.GearPreventionOf</c>; M1-17g-1): Prone that would land on
+    /// the wearer does not, spending one charge. Also the policy key of its automatic gear policy (<c>always</c>,
+    /// <c>nonMinion</c>; owner answers OQ2 (a), OQ3 (b)).
+    /// </summary>
+    public const string UnbowedId = "prop.unbowed";
 
     /// <summary>
     /// The properties carried out of M1 (owner answer 18; lead's call 12), ordinal: the six Edge records, Parrying,
