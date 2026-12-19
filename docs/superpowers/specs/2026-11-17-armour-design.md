@@ -2280,33 +2280,34 @@ lead's call 18)**.
   reaction left) not offered; untaken reactions not spent; unit order;
   within step 3 the target's own charges before allies'; property tests
   that the preview and the resolve agree.
-  - **As built in M1-17e:** the row's M1 half is mapped test by test in
-    M1-17's box 1 in `docs/roadmap/m1-vertical-slice.md`; "Pry Deep
-    against Parry" and "within step 3, the target's own charges before
-    allies'" are M2. "The preview and the resolve agree" holds for
-    targets with no ability ward: the preview folds Parry and Interpose
-    only **(M1-17e lead's call 6)**. See the M1-17e notes for owners in
-    `docs/roadmap/README.md`.
+  - **As built in M1-17e:** the row's M1 half is mapped clause by clause
+    in the README's "AR 17.2 on the M1 data" table in
+    `docs/roadmap/README.md`; "Pry Deep against Parry" and "within step
+    3, the target's own charges before allies'" are M2. "The preview and
+    the resolve agree" holds for targets with no ability ward: the
+    preview folds Parry and Interpose only **(M1-17e lead's call 6)**.
+    See the M1-17e notes for owners in `docs/roadmap/README.md`.
 - **Roll-mode cap:** each priority tier against the others; slot-order
   ties; suppressed effects not spent (Weave, Overlap, Hailguard charges);
   Overlap only on net advantage; the charged exclusion (Raise or
   Fortified; no reaction AC bonus after gear disadvantage); Hailguard
   fixed at step 2.
-  - **As built in M1-17f-2:** the row's M1 half is mapped test by test in
-    M1-17's box 1 in `docs/roadmap/m1-vertical-slice.md`: each priority
-    tier against the others, suppressed Hailguard charges not spent, the
-    charged exclusion (Raise), no reaction AC bonus after gear
-    disadvantage, and Hailguard fixed at step 2. The once-per-round tier
-    (Weave), Overlap and slot-order ties are M2; Fortified waits for the
-    step that lands it. See the M1-17f-2 notes for owners in
-    `docs/roadmap/README.md`.
+  - **As built in M1-17f-2:** the row's M1 half is mapped clause by
+    clause in the README's "AR 17.2 on the M1 data" table in
+    `docs/roadmap/README.md`: each priority tier against the others,
+    suppressed Hailguard charges not spent, the charged exclusion
+    (Raise), no reaction AC bonus after gear disadvantage, and Hailguard
+    fixed at step 2. The once-per-round tier (Weave), Overlap and
+    slot-order ties are M2; Fortified is Later (CO:2805). See the
+    M1-17f-2 notes for owners in `docs/roadmap/README.md`.
 - **Crit cap:** Fortified first and free; Proof before Adamant; no
   Adamant charge spent at the cap; the third gear downgrade refused; a
   downgraded natural 20 still hits with no rider or doubling.
 - **Gear prevention:** Ringed and Unbowed after a failed save and before
   the ward; no use or ward spent on a successful save.
-  - **As built in M1-17g-1:** the row's M1 half is mapped test by test in
-    M1-17's box 1 in `docs/roadmap/m1-vertical-slice.md`: after a failed
+  - **As built in M1-17g-1:** the row's M1 half is mapped clause by
+    clause in the README's "AR 17.2 on the M1 data" table in
+    `docs/roadmap/README.md`: after a failed
     save, on an automatic landing, before the ward, no use spent on a
     successful save, the step-7 re-check, and replay. "No ward spent" is
     M2 (there is no ward in M1). See the M1-17g-1 notes for owners in

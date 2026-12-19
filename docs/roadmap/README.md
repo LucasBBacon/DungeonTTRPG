@@ -3646,6 +3646,61 @@ failing fixture still loads, so the check is what catches it. `AR171CheckTests` 
 
 Rule 11 is built in M1-17d-1 (`content.AR171.OneTable`); rule 14's property half is owned by the live PRs (M1-17d-1, M1-17d-2, M1-17f-1, M1-17f-2, M1-17g-1, M1-17g-2), so Done-when box 2 ticks in M1-17g-2.
 
+### AR 17.2 on the M1 data
+
+M1-17g-2 lead's call 15 maps every AR 17.2 row clause by clause, once (box 1 of M1-17 points here): each clause is a built test, a built test plus a named deferral, or a named M2 or Later deferral. `AR172TableTests` parses this table, resolves every named test and checks the row names against AR 17.2.
+
+| # | AR 17.2 row | Clause | Kind | Where |
+|---|---|---|---|---|
+| 1.1 | AC query | every category at every band | test | `ArmourQueryTests.Every_category_at_every_band`, `MonsterArmourTests.Natural_armour_follows_the_medium_band` |
+| 1.2 | AC query | negative Dexterity in medium and heavy | test | `ArmourQueryTests.The_Dexterity_modes`, `ArmourQueryTests.The_cap_reads_folded_Dexterity` |
+| 1.3 | AC query | shield in active versus spare set | test | `ArmourQueryTests.The_shield_counts_in_the_active_set_only`, `ArmourQueryTests.The_set_swap_moves_the_shield_part_both_ways`, `RaiseTests.A_set_swap_drops_the_Raise_bonus` |
+| 1.4 | AC query | Raise with and without Pry | test | `RaiseTests.Raise_adds_2_in_the_shield_part`, `RaiseTests.Pry_ignores_Raise`, `SkewerTests.SecondAc_gives_a_raised_second_unit_its_Raise` |
+| 1.5 | AC query | Fortified in the expression, applying against Pry | deferral | Later (Fortified is wave Later, conditions design CO:2805) |
+| 1.6 | AC query | Plated's `traits` term, never pitted or pierced | test + deferral | `ArmourQueryTests.A_trait_kind_armourClass_add_stacks` (a fixture trait); Plated M2; pitting Later and piercing M2 |
+| 1.7 | AC query | the buckler-off flag | deferral | M2 (the buckler) |
+| 1.8 | AC query | visible AC against rolled AC | test | `PryTests.Armour_AC_drops_the_shield_part_only_with_Pry`, `PryTests.A_flail_meets_visible_AC_minus_the_shield_part`, `PryLineTests.The_line_shows_the_visible_AC`, `RaiseTests.The_preview_reads_the_raised_AC` |
+| 2.1 | Buckler grip | all three clauses | deferral | M2 (the buckler) |
+| 3.1 | Piercing | all clauses | deferral | M2 (AR 9.1, with riders); the Pitted clauses Later (AR 9.4) |
+| 4.1 | Reaction AC rule | `always`, `ifItChangesOutcome`, `never` | test | `InterposeTests.Every_Interpose_policy_fires_as_it_says`, `ReactionTests.Always_fires_and_spends_the_reaction`, `ReactionTests.Never_does_not_fire`, `ReactionTests.IfItChangesOutcome_fires_only_when_a_hit_becomes_a_miss` |
+| 4.2 | Reaction AC rule | `whilePoolAtLeastHalf` | test | `ReactionTests.WhilePoolAtLeastHalf_uses_ceil_half`, `ReactionTests.WhilePoolAtLeastHalf_needs_a_pool` |
+| 4.3 | Reaction AC rule | "ask me" | test | `ParryTests.An_ask_me_parry_suspends_and_both_answers_finish`, `InterposeTests.A_party_allys_ask_me_Interpose_is_decided_as_ifItChangesOutcome` |
+| 4.4 | Reaction AC rule | Pry against Interpose not offered | test | `InterposeTests.Pry_skips_Interpose`, `ReactionReplayTests.A_declined_Parry_on_a_Pry_strike_skips_Interpose` |
+| 4.5 | Reaction AC rule | Pry Deep against Parry | deferral | M2 (Pry Deep) |
+| 4.6 | Reaction AC rule | no reaction left | test | `InterposeTests.Interpose_is_skipped_when`, `ReactionTests.An_illegal_reaction_is_skipped_and_not_spent` |
+| 4.7 | Reaction AC rule | untaken reactions not spent, and unit order | test | `InterposeTests.The_lower_id_Interposer_fires`, `InterposeTests.Tier_1_closes_the_window_before_Interpose` |
+| 4.8 | Reaction AC rule | within step 3 the target's own charges before allies' | deferral | M2 (no ally charge in M1) |
+| 4.9 | Reaction AC rule | the preview and the resolve agree | test + deferral | `WeaponPreviewTests.Preview_equals_resolution`, `InterposePreviewTests` (targets with no ability ward); the ward fold M2-05 |
+| 4.10 | Reaction AC rule | tier order (an M1 extra) | test | `ReactionTests.A_pool_free_ward_fires_before_a_pool_paid_ward_that_sorts_first` |
+| 4.11 | Reaction AC rule | any reaction AC bonus denies Floorer (answer 36, an M1 extra) | test | `FloorerTests.An_Interpose_turned_near_miss_does_not_floor`, `FloorerTests.A_ward_that_turns_a_hit_into_a_near_miss_does_not_floor` |
+| 5.1 | Roll-mode cap | each priority tier against the others | test + deferral | `RollModeCapTests.An_OA_on_a_pending_Tumbler_wearer_is_attributed_to_Supple`, `HailguardTests.Forewarned_outranks_Hailguard`, `HailguardTests.Ghost_Step_outranks_Hailguard_on_a_Receive`; the once-per-round tier (Weave) M2 |
+| 5.2 | Roll-mode cap | slot-order ties | deferral | M2 (trinkets) |
+| 5.3 | Roll-mode cap | suppressed effects not spent | test + deferral | `HailguardTests.A_cancelling_Normal_keeps_the_charge`, `HailguardTests.The_charged_exclusion_keeps_Hailguards_charge`, `ArmourPropertyInertTests.Hailguard_gives_a_ranged_shot_disadvantage`; Weave and Overlap M2 |
+| 5.4 | Roll-mode cap | Overlap only on net advantage | deferral | M2 |
+| 5.5 | Roll-mode cap | the charged exclusion | test + deferral | `RollModeCapTests.The_charged_exclusion_suppresses_gear`, `RollModeCapTests.Pry_lets_Supple_apply_under_Raise`; Fortified's term Later |
+| 5.6 | Roll-mode cap | no reaction AC bonus after gear disadvantage | test | `WindowSkipTests`, `WeaponPreviewTests.Opportunity_preview_equals_resolution`, `WeaponPreviewTests.Receive_preview_equals_resolution` |
+| 5.7 | Roll-mode cap | Hailguard fixed at step 2 | test | `ArmourPropertyInertTests.Hailguard_gives_a_ranged_shot_disadvantage` |
+| 6.1 | Crit cap | Fortified first and free | deferral | Later (Fortified, CO:2805) |
+| 6.2 | Crit cap | Proof before Adamant | test + deferral | `CritCapTests.Adamant_is_the_only_crit_downgrade_source_in_M1` (the order has one member); Proof and Twice-Proof M2 |
+| 6.3 | Crit cap | no Adamant charge spent at the cap | test + deferral | `CritCapTests.Crit_downgrade_uses_never_exceed_the_cap` (unreachable on M1 data); the counter M2 (owner answer OQ4 (a)) |
+| 6.4 | Crit cap | the third gear downgrade refused | test + deferral | `CritCapTests.Crit_downgrade_uses_never_exceed_the_cap`; the counter M2 (owner answer OQ4 (a)) |
+| 6.5 | Crit cap | a downgraded natural 20 still hits, with no rider or doubling | test + deferral | `AdamantTests.A_guarded_natural_20_hits_with_normal_dice_and_spends_a_charge`, `AdamantTests.Plain_hide_doubles_the_same_natural_20`; the rider half M2 (no crit rider exists) |
+| 6.6 | Crit cap | crit preview parity (an M1 extra) | test | `WeaponPreviewTests.The_Adamant_band_rows_have_their_lines`, `WeaponPreviewTests.Cleave_preview_folds_a_guarded_second`, `AdamantTests.The_preview_folds_Adamant_and_shows_its_spend_chance` |
+| 7.1 | Gear prevention | after a failed save | test | `UnbowedTests.A_failed_Topple_save_spends_Unbowed`, `RingedTests.A_passed_save_leaves_Ringed_unspent` (its failed-save control) |
+| 7.2 | Gear prevention | before the ward | test | `RingedTests.The_gear_step_runs_between_the_contest_and_the_ward` |
+| 7.3 | Gear prevention | no use spent on a successful save | test | `UnbowedTests.A_passed_Topple_save_keeps_Unbowed`, `RingedTests.A_passed_save_leaves_Ringed_unspent` |
+| 7.4 | Gear prevention | no ward spent | deferral | M2 (no ward) |
+| 7.5 | Gear prevention | on an automatic landing (an M1 extra) | test | `ArmourVerbTests.Ringed_stops_the_first_Bleeding_each_fight` |
+| 7.6 | Gear prevention | the step-7 re-check (an M1 extra) | test | `RingedTests.A_transform_into_Bleeding_is_stopped_at_the_recheck` |
+| 8.1 | Requirements | Strained derivation | test | `ArmourStrainTests.Only_the_worn_armour_and_the_active_shield_strain`, `ArmourStrainTests.Strained_reads_Strength_excluding_conditions` |
+| 8.2 | Requirements | one-penalty rule | test | `ArmourCostsTests.Speed_takes_the_strained_penalty_iff_IsStrained` |
+| 8.3 | Requirements | `CanWear` priority | test + deferral | `ArmourTrainingTests.CanWear_refuses_untrained_armour_and_shields`; `LocationOccupied` M2 |
+| 8.4 | Requirements | Strained as a warning | test | `ArmourStrainTests.StrengthWarning_is_a_warning_and_CanWear_is_unchanged` |
+| 8.5 | Requirements | reaction cap suppression by slot order | deferral | M2 (no reaction-granting gear) |
+| 9.1 | Location rule | all clauses | deferral | M2 (worn pieces) |
+| 10.1 | Replay determinism | armour verbs | test | `ReactionReplayTests.An_OA_with_a_Wicket_Shield_bash_replays_identically`, `ReactionReplayTests.A_declined_Parry_then_Interpose_replays_identically`, `ReactionReplayTests.A_Forewarned_strike_replays_identically`, `ReactionReplayTests.An_Unbowed_Topple_replays_identically`, `ReactionReplayTests.A_Ringed_stop_replays_across_two_fights`, `ReactionReplayTests.An_Adamant_crit_replays_identically` |
+| 10.2 | Replay determinism | piercing | deferral | M2 |
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.

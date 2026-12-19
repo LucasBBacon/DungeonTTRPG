@@ -2170,93 +2170,11 @@ that ships it, and the PR that makes it live; until then it is inert.
 
 **Done when:**
 - [ ] AR 17.2 tests pass (AC query, caps, gear prevention, shield in
-  active vs spare set). Rows by PR: M1-17b, M1-17c, M1-17e, M1-17f-1,
-  M1-17f-2, M1-17g-1 and M1-17g-2; the README "AR 17.2 on the M1 data" table in M1-17g-2. M1-17b's
-  rows built (`ArmourQueryTests`, `MonsterArmourTests`, `PryTests`).
-  M1-17c's rows built (`ArmourStrainTests`, `ArmourCostsTests`,
-  `ArmourVerbTests`). M1-17e's rows built (`ReactionTests` tier rows,
-  `InterposeTests`, `InterposePreviewTests`, `FloorerTests` ward and
-  Interpose rows). M1-17f-1's rows built: the Raise half of "AC query"
-  (`RaiseTests`: the +2 in the shield part, with and without Pry
-  (`Pry_ignores_Raise`), active versus spare set
-  (`A_set_swap_drops_the_Raise_bonus`), visible AC and the preview
-  (`The_preview_reads_the_raised_AC`); `SkewerTests.SecondAc_gives_a_raised_second_unit_its_Raise`);
-  the Fortified half of the expression is a named deferral to the step
-  that lands Fortified. AR 17.2's "Reaction AC rule" rows (AR:2277-2282), the
-  M1 half:
-  - always / ifItChangesOutcome / never →
-    `InterposeTests.Every_Interpose_policy_fires_as_it_says` and
-    `ReactionTests.Always_fires_and_spends_the_reaction` (:137),
-    `Never_does_not_fire` (:153),
-    `IfItChangesOutcome_fires_only_when_a_hit_becomes_a_miss` (:168);
-  - whilePoolAtLeastHalf → `ReactionTests.WhilePoolAtLeastHalf_uses_ceil_half`
-    (:267) and `WhilePoolAtLeastHalf_needs_a_pool` (:501), the tier-3a
-    wards;
-  - "ask me" → the target's tier-1 ask
-    (`ParryTests.An_ask_me_parry_suspends_and_both_answers_finish`) and the
-    ally auto pin
-    (`InterposeTests.A_party_allys_ask_me_Interpose_is_decided_as_ifItChangesOutcome`);
-  - Pry against Interpose → `InterposeTests.Pry_skips_Interpose` and
-    `ReactionReplayTests.A_declined_Parry_on_a_Pry_strike_skips_Interpose`;
-  - no reaction left → `InterposeTests.Interpose_is_skipped_when` ("I's
-    reaction used") and `ReactionTests.An_illegal_reaction_is_skipped_and_not_spent`
-    (:313);
-  - untaken not spent, and unit order →
-    `InterposeTests.The_lower_id_Interposer_fires` and
-    `Tier_1_closes_the_window_before_Interpose`;
-  - tier order →
-    `ReactionTests.A_pool_free_ward_fires_before_a_pool_paid_ward_that_sorts_first`;
-  - preview = resolve → `WeaponPreviewTests.Preview_equals_resolution` (the
-    band) and `InterposePreviewTests`;
-  - "Pry Deep against Parry" and "within step 3, the target's own charges
-    before allies'" → M2, a named deferral for 17g-2's AR 17.2 table.
-
-  M1-17f-2's rows built: AR 17.2 "Roll-mode cap" (AR:2290-2294), the M1
-  half:
-  - each priority tier against the others →
-    `RollModeCapTests.An_OA_on_a_pending_Tumbler_wearer_is_attributed_to_Supple`,
-    `HailguardTests.Forewarned_outranks_Hailguard` and
-    `Ghost_Step_outranks_Hailguard_on_a_Receive`;
-  - suppressed effects not spent → the Hailguard rows
-    (`HailguardTests.A_cancelling_Normal_keeps_the_charge`,
-    `Forewarned_outranks_Hailguard`,
-    `Ghost_Step_outranks_Hailguard_on_a_Receive`,
-    `The_charged_exclusion_keeps_Hailguards_charge`, and
-    `ArmourPropertyInertTests.Hailguard_gives_a_ranged_shot_disadvantage`'s
-    base-Disadvantage and minion controls);
-  - the charged exclusion →
-    `RollModeCapTests.The_charged_exclusion_suppresses_gear`,
-    `Pry_lets_Supple_apply_under_Raise` and
-    `HailguardTests.The_charged_exclusion_keeps_Hailguards_charge`;
-  - no reaction AC bonus after gear disadvantage → `WindowSkipTests`, the
-    shut rows in `ParryTests`, `InterposeTests` and `ReactionTests`, and
-    `GearShut` in the three box-3 harnesses
-    (`WeaponPreviewTests.Preview_equals_resolution`,
-    `Opportunity_preview_equals_resolution`,
-    `Receive_preview_equals_resolution`);
-  - Hailguard fixed at step 2 →
-    `ArmourPropertyInertTests.Hailguard_gives_a_ranged_shot_disadvantage`
-    (`Plan` is spend-free; the charge is spent in `RecordAttackFacts`);
-  - named deferrals: the once-per-round tier (Weave), Overlap and
-    slot-order ties → M2; Fortified → the step that lands it; the crit
-    cap → M1-17g-2; gear prevention → M1-17g-1 (**built**, below).
-
-  M1-17g-1's rows built: AR 17.2 "Gear prevention" (AR:2306-2307), the
-  M1 half:
-  - after a failed save → `UnbowedTests.A_failed_Topple_save_spends_Unbowed`
-    and `RingedTests.A_passed_save_leaves_Ringed_unspent`'s control;
-  - on an automatic landing →
-    `ArmourVerbTests.Ringed_stops_the_first_Bleeding_each_fight`;
-  - before the ward →
-    `RingedTests.The_gear_step_runs_between_the_contest_and_the_ward`;
-  - no use spent on a successful save →
-    `UnbowedTests.A_passed_Topple_save_keeps_Unbowed` and
-    `RingedTests.A_passed_save_leaves_Ringed_unspent`;
-  - the re-check →
-    `RingedTests.A_transform_into_Bleeding_is_stopped_at_the_recheck`;
-  - replay → `ReactionReplayTests.An_Unbowed_Topple_replays_identically`
-    and `A_Ringed_stop_replays_across_two_fights`;
-  - named deferrals: "no ward spent" → M2; the crit cap → M1-17g-2.
+  active vs spare set). Every AR 17.2 row is mapped clause by clause in
+  the README's [AR 17.2 on the M1 data](README.md#ar-172-on-the-m1-data)
+  table, as built tests (M1-17b to M1-17g-2) or named M2 or Later
+  deferrals; `AR172TableTests.Every_AR_17_2_row_is_tested_or_a_named_deferral`
+  resolves every named test.
 - [ ] AR 17.1 content rules pass on M1 data. The table is built in
   M1-17a ([README](README.md#ar-171-on-the-m1-data)); rules 11 and 14
   (property half) are owned inside M1-17, so the box ticks in M1-17g-2.
