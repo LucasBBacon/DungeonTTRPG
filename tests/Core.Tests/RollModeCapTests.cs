@@ -194,6 +194,8 @@ public class RollModeCapTests
 
         // F in the Ironwood Vest in slot 1: H's advantage is cancelled by Forewarned.
         var vest = Give(WeaponFixtures.InFight(Calm(weapon: Rapier, armour: ForewarnedTests.IronwoodVest, dex: 3), H, F), H, Adv);
+        // Re-pinned in M1-17g-2 Task 2 (lead's call 7): ChoiceValue now reads the crit guard; F's Adamant is spent so the twin still isolates Forewarned.
+        vest = ItemPools.Spend(vest, F, Inventory.At(vest, new ArmourSlot(F))!.Id, PropertyRules.AdamantId).Next;
         // The twin: plain hide, H with no advantage: both Normal, no Exploit, the same AC.
         var hide = WeaponFixtures.InFight(Calm(weapon: Rapier, armour: Hide, dex: 3), H, F);
         Assert.Equal(Armour.AC(R, vest, F, AcAttack.Plain), Armour.AC(R, hide, F, AcAttack.Plain));

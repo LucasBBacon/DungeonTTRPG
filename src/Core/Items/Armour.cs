@@ -116,9 +116,17 @@ internal readonly record struct GearMode(string Id, int? Instance, RollMode From
 /// A gear prevention that would stop a condition application at the CO 9.2 gear step (AR 14.1, AR-51; M1-17g-1):
 /// <paramref name="Armour"/> is the worn armour instance whose pool it spends and <paramref name="Pool"/> the pool key on
 /// it (<c>averb.ringed</c>; the key is also the <see cref="ArmourVerbFired"/> source). Derived per application
-/// (<see cref="Armour.GearPreventionOf"/>), never stored.
+/// (<see cref="Armour.GearPreventionOf"/>), never stored. A crit guard is a <see cref="CritGuard"/>.
 /// </summary>
 internal readonly record struct GearPrevention(int Armour, string Pool);
+
+/// <summary>
+/// The gear that turns a critical hit into a normal hit at W 7.5 step 6 (AR 8.1 rule 7; M1-17g-2):
+/// <paramref name="Armour"/> is the worn armour instance whose pool it spends and <paramref name="Pool"/> the pool key.
+/// Derived per plan (<see cref="Armour.CritGuardOf"/>), never stored; spent by <c>Resolution</c>, never through
+/// <see cref="Armour.SpendGearPrevention"/> (lead's call 2).
+/// </summary>
+internal readonly record struct CritGuard(int Armour, string Pool);
 
 /// <summary>
 /// The armour queries (M1-17b). Training is derived, never stored on a unit, an item or the save: it is read from the
@@ -301,14 +309,8 @@ public static class Armour
     /// instance (as <see cref="ItemPools.GearGrants"/>);</item>
     /// <item>its active set's off hand holds a shield (never <see cref="ItemPools.HeldPayer"/>: a main-hand item never
     /// guards);</item>
-    /// <item>that shield's Hailguard pool has a charge left;</item>
-    /// <item>the record's automatic policy filter keeps nothing out
-    /// (<see cref="Reactions.Filtered(GameState, VerbPolicy?, UnitId)"/>: a minion attacker; the filter is fixed in M1,
-    /// owner answer OQ3);</item>
-    /// <item>the holder's setting (<see cref="Reactions.Mode"/>, keyed by the property id) fires:
-    /// <see cref="ReactionMode.Always"/>, <see cref="ReactionMode.AskMe"/> decided as always with no prompt (OQ3 (a)), or
-    /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/> while the pool is at least half
-    /// (<see cref="Reactions.PropertyPoolAtLeastHalf"/>).</item>
+    /// <item>the shield's Hailguard policy fires (<see cref="GearPolicyFires"/>: a charge left, the <c>nonMinion</c>
+    /// filter, the holder's setting).</item>
     /// </list>
     /// No reaction economy, no incapacitation gate, no faction gate and no training gate (lead's call 15). Pure; draws
     /// nothing; spends nothing.
@@ -324,20 +326,79 @@ public static class Armour
             || s.FindUnit(target) is not { } holder
             || rules.MonsterArmourOf(target) is not null
             || Inventory.At(s, new WeaponSetSlot(target, holder.ActiveSet, Hand.Off)) is not { } off
-            || PartyView.Record(rules, off) is not { Shield: not null }
-            || ItemPools.Current(rules, s, off, PropertyRules.HailguardId) is not >= 1
-            || Reactions.Filtered(s, rules.FindProperty(PropertyRules.HailguardId)?.Policy, attacker))
+            || PartyView.Record(rules, off) is not { Shield: not null })
         {
             return null;
         }
 
-        bool fires = Reactions.Mode(rules, s, target, PropertyRules.HailguardId) switch
+        return GearPolicyFires(rules, s, target, off, PropertyRules.HailguardId, attacker) ? off.Id : null;
+    }
+
+    /// <summary>
+    /// AR 8.1 rule 7's gear sources, in its order; M1 has step 3 only: Fortified is Later (CO:2805) and Proof and
+    /// Twice-Proof are M2. <c>CritCapTests</c> pins the list (lead's calls 3 and 11).
+    /// </summary>
+    internal static readonly ImmutableArray<string> CritDowngraders = [PropertyRules.AdamantId];
+
+    /// <summary>
+    /// The gear that would turn <paramref name="attacker"/>'s critical hit on <paramref name="target"/> into a normal hit
+    /// (AR 8.1 rule 7, its M1 step 3; M1-17g-2), or null. None when the target is not in the state, is a
+    /// <see cref="RulesContext.MonsterArmours"/> seam unit (its gear has no instance) or has an empty armour slot.
+    /// Otherwise the first source in <see cref="CritDowngraders"/> whose policy fires on the worn armour
+    /// (<see cref="GearPolicyFires"/>: a policy record, a charge left, the <c>nonMinion</c> filter against the attacker,
+    /// owner answer OQ3 (b); the wearer's setting, <see cref="ReactionMode.AskMe"/> decided as always with no prompt,
+    /// OQ2 (a)). A property, so no role, verb, training, Strained, minion-wearer, faction or charged-exclusion gate
+    /// (rule 7 has none). Pure; draws nothing; spends nothing.
+    /// </summary>
+    internal static CritGuard? CritGuardOf(RulesContext rules, GameState s, UnitId attacker, UnitId target)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(target) is null
+            || rules.MonsterArmourOf(target) is not null
+            || Inventory.At(s, new ArmourSlot(target)) is not { } armour)
+        {
+            return null;
+        }
+
+        foreach (var id in CritDowngraders)
+        {
+            if (GearPolicyFires(rules, s, target, armour, id, attacker))
+            {
+                return new CritGuard(armour.Id, id);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="holder"/>'s automatic gear policy <paramref name="propertyId"/>, carried by
+    /// <paramref name="payer"/>, fires against <paramref name="other"/> (M1-17f-2 lead's calls 14-16; M1-17g-1 owner
+    /// answers OQ2 (a) and OQ3 (b); M1-17g-2 lead's call 4). False when the property has no policy record, its pool on
+    /// <paramref name="payer"/> has no charge left, or the policy's filter keeps <paramref name="other"/> out
+    /// (<see cref="Reactions.Filtered(GameState, VerbPolicy?, UnitId)"/>: a minion; a null <paramref name="other"/> is
+    /// unfiltered). Otherwise the holder's setting (<see cref="Reactions.Mode"/>, keyed by the property id) decides:
+    /// <see cref="ReactionMode.Always"/>, <see cref="ReactionMode.AskMe"/> decided as always with no prompt, or
+    /// <see cref="ReactionMode.WhilePoolAtLeastHalf"/> while the pool is at least half
+    /// (<see cref="Reactions.PropertyPoolAtLeastHalf"/>). Pure; draws nothing; spends nothing.
+    /// </summary>
+    private static bool GearPolicyFires(
+        RulesContext rules, GameState s, UnitId holder, ItemInstance payer, string propertyId, UnitId? other)
+    {
+        if (rules.FindProperty(propertyId) is not { Policy: { } policy }
+            || ItemPools.Current(rules, s, payer, propertyId) is not >= 1
+            || (other is { } o && Reactions.Filtered(s, policy, o)))
+        {
+            return false;
+        }
+
+        return Reactions.Mode(rules, s, holder, propertyId) switch
         {
             ReactionMode.Always or ReactionMode.AskMe => true,
-            ReactionMode.WhilePoolAtLeastHalf => Reactions.PropertyPoolAtLeastHalf(rules, s, off, PropertyRules.HailguardId),
+            ReactionMode.WhilePoolAtLeastHalf => Reactions.PropertyPoolAtLeastHalf(rules, s, payer, propertyId),
             _ => false,
         };
-        return fires ? off.Id : null;
     }
 
     /// <summary>
@@ -358,13 +419,10 @@ public static class Armour
     /// use and does not add to it (lead's call 7). No policy, no filter and no faction gate (AR 14.1: <c>fight</c> uses always
     /// fire; lead's call 5), and no combat gate (lead's call 9: a use spent out of combat refills at the next fight
     /// start).</item>
-    /// <item>Unbowed (<see cref="PropertyRules.UnbowedId"/>, AR 14.2; M1-17g-1): the condition is Prone, the record carries
-    /// its automatic policy (a record without one reports no prevention rather than <see cref="Reactions.Mode"/>
-    /// throwing), the worn armour's Unbowed pool has a charge left (which requires the worn record to declare it), the
-    /// policy filter keeps nothing out (<see cref="Reactions.Filtered(GameState, VerbPolicy?, UnitId)"/>: a minion
-    /// source; the filter is <c>nonMinion</c>, owner answer OQ3 (b); a null source is unfiltered), and the wearer's
-    /// setting fires as <see cref="HailguardOf"/>'s does (<see cref="ReactionMode.AskMe"/> decided as always with no
-    /// prompt, OQ2 (a)). A property, so no verb, training, Strained or minion-wearer gate (lead's call 15), and no faction
+    /// <item>Unbowed (<see cref="PropertyRules.UnbowedId"/>, AR 14.2; M1-17g-1): the condition is Prone, Unbowed's policy
+    /// fires (<see cref="GearPolicyFires"/>, as <see cref="HailguardOf"/>'s does: a policy record, a charge left on the
+    /// worn armour's pool, the <c>nonMinion</c> filter against the source, owner answer OQ3 (b); a null source is
+    /// unfiltered; the wearer's setting, <see cref="ReactionMode.AskMe"/> decided as always with no prompt, OQ2 (a)). A property, so no verb, training, Strained or minion-wearer gate (lead's call 15), and no faction
     /// gate (lead's call 5).</item>
     /// </list>
     /// Pure; draws nothing; spends nothing. The pipeline's gear step and its re-check read it, and spend it through
@@ -393,17 +451,9 @@ public static class Armour
         }
 
         if (string.Equals(app.ConditionId, CoreConditions.ProneId, StringComparison.Ordinal)
-            && rules.FindProperty(PropertyRules.UnbowedId) is { Policy: { } policy }
-            && ItemPools.Current(rules, s, armour, PropertyRules.UnbowedId) is >= 1
-            && !(app.Source.Unit is { } source && Reactions.Filtered(s, policy, source)))
+            && GearPolicyFires(rules, s, app.Target, armour, PropertyRules.UnbowedId, app.Source.Unit))
         {
-            bool fires = Reactions.Mode(rules, s, app.Target, PropertyRules.UnbowedId) switch
-            {
-                ReactionMode.Always or ReactionMode.AskMe => true,
-                ReactionMode.WhilePoolAtLeastHalf => Reactions.PropertyPoolAtLeastHalf(rules, s, armour, PropertyRules.UnbowedId),
-                _ => false,
-            };
-            return fires ? new GearPrevention(armour.Id, PropertyRules.UnbowedId) : null;
+            return new GearPrevention(armour.Id, PropertyRules.UnbowedId);
         }
 
         return null;

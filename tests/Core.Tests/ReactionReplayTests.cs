@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
+using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
@@ -39,6 +40,12 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// M1-17g-1 Task 7 (lead's call 13) adds the gear-prevention rows: an Unbowed Topple, and a Ringed stop across two
 /// fights. The hero is the wearer in both, since a save refuses an armour-slot item held by an enemy. Each is "pin:
 /// passes once it compiles" (Tasks 2-5 built the behaviour) and asserts its stop in the live run.
+/// M1-17g-2 Task 5 (lead's call 13; Review Focus 2) adds <c>An_Adamant_crit_replays_identically</c>: an enemy's natural
+/// bite rolls a natural 20 on the hero in the Ironwood Vest and suspends on the hero's ask-me Parry. The split at k = 2
+/// saves that frame, so the resumed Replan must rebuild the guard from the saved state; k = 3 saves the spent pool. It is
+/// "pin: passes once it compiles" (Tasks 2 and 3 built Adamant); its positive controls are the same seed in plain hide,
+/// in the row, and <c>AdamantTests.Plain_hide_doubles_the_same_natural_20</c>. The same task tightens
+/// <c>A_Forewarned_strike_replays_identically</c> to a seed where Forewarned's disadvantage turned a hit into a miss.
 /// </summary>
 public class ReactionReplayTests
 {
@@ -482,15 +489,24 @@ public class ReactionReplayTests
             return InFight(s, F, H);
         }
 
+        // Tightened in M1-17g-2: the strike missed only because of Forewarned's disadvantage (its plain die, First, would
+        // have hit). Reverting Forewarned already fails the RollMode clause.
         var (seed, played) = Seeded(
             Make,
             script,
-            p => !Of<DecisionRequested>(p, 0).Any() && Of<AttackDeclared>(p, 0).Single().RollMode == RollMode.Disadvantage);
+            p => !Of<DecisionRequested>(p, 0).Any()
+                && Of<AttackDeclared>(p, 0).Single().RollMode == RollMode.Disadvantage
+                && RollOf(p, 0) is { Hit: false } r
+                && WouldHitAtNormal(r));
         Assert.NotEqual(0UL, seed);
 
         Assert.Empty(Of<ReactionTaken>(played, 0));
         AssertReplays(played, script, seed);
     }
+
+    // The plain die is First (Dice.cs: the first drawn is the plain die): at Normal only it is drawn.
+    private static bool WouldHitAtNormal(AttackResult r) =>
+        r.Roll.First != 1 && (r.Roll.First == 20 || r.Roll.First + (r.Total - r.Roll.Kept) >= r.Target);
 
     // --- The Pry scene (M1-17b): ParryScene's hero (1), who also holds the shield in set A off hand, its Parry on ask me;
     // the tough foe (2) strikes with a profile flail, whose Pry drops the hero's shield part from the AC the roll meets.
@@ -1740,5 +1756,72 @@ public class ReactionReplayTests
         Assert.Contains(new ArmourVerbFired(H, ArmourVerbIds.Ringed, "cond.bleeding"), played.Events[5]);
         Assert.Equal(spent, ShirtPools(played.Final).ToArray());
         AssertReplays(played, script, seed, RingedR);
+    }
+
+    // --- M1-17g-2 Task 5 (lead's call 13; Review Focus 2): Adamant. The tough foe F bites with a natural profile attack
+    // (enemies hold no items), a melee roll the hero's ask-me Parry answers. The hero is the wearer: a save refuses an
+    // armour-slot item held by an enemy. ---
+
+    private static readonly RulesContext AdamantR = RulesWith([AbilityFixtures.Opportunity(), TraitCharge, NaturalBite])
+        .WithMonsterProfiles([new MonsterAttackProfile(F, NaturalBite.Id, 0, null, false, new NaturalAttack(DamageType.Piercing, 1))]);
+
+    // The Adamant scene: H (1, Strength 1, a longsword, `armour` in its armour slot, Parry on ask me) at (0,0); the tough
+    // foe F (2) at (1,0) holding the natural bite. H's turn first, so H's end of turn closes Forewarned.
+    private static GameState AdamantScene(ulong seed, string armour = ForewarnedTests.IronwoodVest)
+    {
+        var s = GameState.Create(
+            Open, [Set(Hero(1, 0, 0, str: 1), (Parry, ReactionMode.AskMe)), ToughFoe(2, 1, 0) with { Abilities = [NaturalBite.Id] }], seed);
+        s = Arm(AdamantR, s, H, Longsword);
+        s = ItemFixtures.Seed(AdamantR, s, (armour, new ArmourSlot(H), 1)).State;
+        return InFight(s, H, F);
+    }
+
+    private static int AdamantSpent(GameState s) => ItemPools.Spent(Inventory.At(s, new ArmourSlot(H))!, PropertyRules.AdamantId);
+
+    [Fact]
+    public void An_Adamant_crit_replays_identically()
+    {
+        // pin: passes once it compiles (Tasks 2 and 3 built Adamant). H ends its turn (closing Forewarned); F's bite rolls
+        // a natural 20 and suspends on H's ask-me Parry (the split at k = 2 saves that frame, the natural 20 in it, the
+        // charge unspent); H declines; the resumed hit is downgraded and spends the vest's charge (k = 3 saves the spent
+        // pool). Then F ends its turn and H strikes back. Positive control: the same seed in plain hide crits.
+        Entry[] script =
+        [
+            Cmd(new EndTurnCommand(H)),
+            Cmd(new UseAbilityCommand(F, NaturalBite.Id, new UnitsTarget([H]), null)),
+            Answer(take: false),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(Command(H, F)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+
+        var (seed, played) = Seeded(
+            x => AdamantScene(x),
+            script,
+            p => Of<DecisionRequested>(p, 1).Any() && RollOf(p, 2) is { Roll.Kept: 20, Hit: true },
+            AdamantR);
+        Assert.NotEqual(0UL, seed);
+        Assert.False(RollOf(played, 2).Crit, "Adamant downgrades the natural 20");
+
+        // Entry 2: the roll, the spend, then normal dice.
+        int vest = Inventory.At(played.Initial, new ArmourSlot(H))!.Id;
+        var events = played.Events[2];
+        int rolled = events.IndexOf(events.OfType<AttackRolled>().Single());
+        int spent = events.IndexOf(new ItemChargeSpent(H, vest, PropertyRules.AdamantId));
+        var damage = events.OfType<DamageRolled>().Single(d => d.Target == H);
+        Assert.True(rolled < spent && spent < events.IndexOf(damage), $"rolled {rolled}, spent {spent}");
+        Assert.False(damage.Roll.Crit);
+
+        // The charge: unspent at the start and at the Parry frame, spent once from the answer on.
+        Assert.Equal(0, AdamantSpent(played.Initial));
+        Assert.Equal(0, AdamantSpent(Apply(played, script, played.Initial, 0, 2, AdamantR).Final));
+        Assert.Equal(1, AdamantSpent(Apply(played, script, played.Initial, 0, 3, AdamantR).Final));
+        Assert.Equal(1, AdamantSpent(played.Final));
+
+        // Positive control: the same seed in plain hide doubles the natural 20.
+        var control = Play(AdamantScene(seed, AdamantTests.Hide), script, AdamantR);
+        Assert.True(RollOf(control, 2) is { Roll.Kept: 20, Hit: true, Crit: true });
+
+        AssertReplays(played, script, seed, AdamantR);
     }
 }

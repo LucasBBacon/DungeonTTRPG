@@ -878,7 +878,7 @@ verb, which only `Weapons.InertOnMinion` turns off. Untrained wearers keep
 Weighty, Stiff, Clatter and AC; only the verb is off. `Armour.VerbOn` is
 the contract every armour-verb and `props.averb.*` reader gates on. In 17c
 nothing read it: Sure-Footed went live in M1-17f-1, Supple in M1-17f-2, and
-Ringed is M1-17g's; 17c pinned them inert **(M1-17c lead's calls 7, 13
+Ringed is M1-17g-1's (**built**); 17c pinned them inert **(M1-17c lead's calls 7, 13
 and 14)**.
 
 **As built in M1-17d-1:**
@@ -901,8 +901,8 @@ and 14)**.
   rule 5).
 - **Rules 6 and 7** (the roll-mode cap and the crit cap) were not built
   in 17d-1: their first gear sources are Forewarned and Hailguard
-  (M1-17f) and Adamant (M1-17g). Rule 6 is built in M1-17f-2 (below);
-  rule 7 is M1-17g's.
+  (M1-17f) and Adamant (M1-17g-2, **built**). Rule 6 is built in M1-17f-2
+  (below); rule 7 is built in M1-17g-2 (below).
 
 **As built in M1-17f-1:** Sure-Footed is live and off the roll-mode cap
 (rule 6's off-cap half): it is read by id through `Armour.VerbOn`
@@ -941,7 +941,7 @@ Step, Forewarned, Hailguard; Weave, Overlap and cover are M2):
   to Receive and is attributed `averb.supple` **(lead's call 6)**.
 - **The charged exclusion** reads the AC term the attack meets
   (`Armour.ChargedBonus`), so under Pry, which drops Raise's +2, gear
-  applies. Fortified's term waits for the step that lands Fortified
+  applies. Fortified's term is Later (Fortified, CO:2805)
   **(lead's call 7)**. In M1 practice it suppresses only Supple and Ghost
   Step: no legal play raises a unit before its first turn, so a
   Forewarned target is never raised **(lead's call 18)**.
@@ -951,6 +951,38 @@ Step, Forewarned, Hailguard; Weave, Overlap and cover are M2):
   12)**.
 - **The window skip** is 10.4's note. The preview names the gear effect
   with a gear line; the "Parry not offered" text is M1-25's.
+
+**As built in M1-17g-2:** rule 7 is live, its M1 half:
+- **The order has one member in M1:** Adamant, through the code list
+  `Armour.CritDowngraders = [PropertyRules.AdamantId]`, in rule-7 order.
+  Fortified is Later (CO:2805), and Proof and Twice-Proof are M2. The
+  sources are not read from `effectKinds`, the hook or the name
+  **(M1-17g-2 lead's call 3)**.
+- **Decided in the plan, applied at step 6:** `Armour.CritGuardOf` is
+  read once in `WeaponAttack.Plan` into `AttackPlan.CritGuard` (a
+  distinct `CritGuard(Armour, Pool)` record), and
+  `WeaponAttack.AtStepSix` clears `Crit` (keeping `Hit`) in `Struck`, in
+  `ContinueOnHit` after its `Replan`, and in `CleaveStruck` **(lead's
+  calls 1 and 2)**.
+- **The spend comes after the last Replan:** `Resolution.CritGuardSpent`
+  spends one charge in `LandWeapon` after `RecordAttackFacts` and in
+  `CleaveStruck`, so an attack suspended on an OnHit, Parry or Cleave ask
+  keeps its guard on resume and spends once **(lead's call 1)**. A
+  natural 20 with nothing to double still spends **(lead's call 21)**.
+- **A downgrade rolls n dice, not 2n** **(lead's call 9)**. A downgraded
+  natural 20 on a Skewer primary still auto-hits the second unit, which
+  reads the face **(lead's call 10)**.
+- **No counter:** `critDowngradesThisFight` is not built (owner answer
+  OQ4 (a) of M1-17g-1). `CritCapTests` pins that M1 data cannot reach the
+  cap: the largest uses of every crit-downgrade pool sum to no more than
+  `critDowngradeCapPerFight`, and no pool refills per turn **(lead's call
+  11)**.
+- **Adamant's policy gates the downgrade:** none applies when its policy
+  does not fire, which means a minion attacker (`nonMinion`, OQ3 (b)), a
+  `never` setting, or a `MonsterArmours` seam unit (see 14.2's M1-17g-2
+  note).
+- **No crit rider exists in M1,** so "no rider" is an M2 deferral.
+  Weapon attacks only; the non-weapon `Decide` path is M2-05.
 
 ### 8.2 The roster
 
@@ -1327,6 +1359,9 @@ All checked by validation (17.1). **(lead's call, confirmed to stand)**
 3. At most one reaction AC bonus per attack (10.4).
 4. At most one gear roll-mode effect per attack (8.1 rule 6).
 5. At most 2 gear crit downgrades per unit per fight (8.1 rule 7).
+   - **As built in M1-17g-2:** this holds on M1 data by a pin, not by a
+     counter: `CritCapTests` shows that no M1 crit-downgrade pool can reach
+     the cap (owner answer OQ4 (a); **M1-17g-2 lead's call 11**).
 6. A reduction cap of 4 (9.2).
 7. At most one reaction-granting property per unit across armour, shield
    and trinkets (5.5).
@@ -1689,7 +1724,21 @@ row names no filter; the `nonMinion` reading is taken from 14.6's
 deferred-descriptor list, which attaches it to all three gear policies.
 It is a property, so it survives an untrained, Strained or minion wearer
 **(M1-17g-1 lead's call 15)**. OQ2 and OQ3 bind Adamant too; Adamant is
-M1-17g-2's.
+built in M1-17g-2 (below).
+
+**As built in M1-17g-2 (Adamant):** Adamant is live at weapons 7.5 step
+6 (8.1 rule 7): a critical hit against a wearer with a charge left
+becomes a normal hit and spends one charge of its `rest` pool (1 / 1 /
+2). Its record carries `policy {always, nonMinion}`: "ask me" is decided
+as `always`, with no prompt, until M2, and a minion's crit neither meets
+nor spends it (owner answers OQ2 (a) and OQ3 (b) of M1-17g-1;
+**M1-17g-2 lead's call 20**). It is a property, so it survives the verb
+switch-off: a Raised, untrained, Strained or minion wearer still
+downgrades. A Cleave second is guarded and spends inside the Cleave; a
+Skewer second shares the primary's roll and never spends **(lead's call
+10)**. A `MonsterArmours` seam unit has no Adamant (no instance). When
+Hailguard and Adamant both fire on one ranged natural 20, Hailguard
+spends first (step 2 before step 6).
 
 ### 14.3 `props.armour_major` (value 2)
 
@@ -1868,7 +1917,7 @@ Reliquary (Reliquary Shield, Uncommon): Raise, Guarding.
   M1-17f-1; Hailguard's policy and `nonMinion` filter in M1-17f-2
   (`policy {kind, filter}` on the property record, 14.5's note).
   Unbowed's policy (`always`, `nonMinion`) and Double Ring's pool in
-  M1-17g-1; Adamant's policy is M1-17g-2's.
+  M1-17g-1; Adamant's policy in M1-17g-2 (**built**).
 - **The 11 notables of 14.6** are rows of `items/items.json`, each built
   on its mundane base (the loader copies the base's `armour` or `shield`
   block). **Hound-Collar Mail** is the one signature: `"signature": true`
@@ -1887,8 +1936,9 @@ Reliquary (Reliquary Shield, Uncommon): Raise, Guarding.
   live in M1-17f (**built**: Raise, Shadowed and Low Stance in M1-17f-1;
   Forewarned, Ghost Step and Hailguard in M1-17f-2), and Unbowed, Adamant
   and Double Ring in M1-17g (**built**: Unbowed and Double Ring in
-  M1-17g-1; Adamant is M1-17g-2's). Each inert record is pinned by
-  `ArmourPropertyInertTests`, naming its PR.
+  M1-17g-1; Adamant in M1-17g-2 (**built**); no gear record is inert).
+  Each inert record was pinned by `ArmourPropertyInertTests`, naming its
+  PR, until that PR.
 - **Properties survive the verb switch-off;** only signatures go off with
   the verb (7.1; weapons 10.2): Fitted, Muffled and proof act for an
   untrained wearer, and Quickdraw on an untrained shield (lead's call 12).
@@ -2077,6 +2127,11 @@ CC-52).
   `buckler`, `reliquary` and `tower` rows of `shieldAc` arrive with their
   kinds **(M1-17a lead's call 4)**.
 
+**As built in M1-17g-2:** `critDowngradeCapPerFight` and
+`gearRollModeEffectsPerAttack` ship loaded and unread until M2. The
+first is pinned by `CritCapTests` (owner answer OQ4 (a) of M1-17g-1;
+**M1-17g-2 lead's call 11**); the second is M1-17f-2 lead's call 5.
+
 ### 16.3 State, queries and events
 
 **(lead's call)**
@@ -2134,6 +2189,13 @@ combat Forewarned reads as on while a spent `fight` pool stays spent
 `prop.double_ring` or `prop.unbowed`), so it may be a property. It
 follows `ItemChargeSpent` and precedes `ConditionResisted{ArmourVerb}`
 **(M1-17g-1 lead's call 10)**.
+
+**As built in M1-17g-2:** `critDowngradesThisFight` is not built in M1
+(owner answer OQ4 (a) of M1-17g-1), and there is no save field for it;
+the cap cannot bind on M1 data, pinned by `CritCapTests` **(M1-17g-2
+lead's call 11)**. An Adamant spend is `ItemChargeSpent` on the worn
+armour's `prop.adamant` pool with `AttackRolled{Crit: false}`; there is
+no new event **(lead's call 5)**.
 
 - **Charm per-fight state (change CA-11; M2 simulator-only, M3 live):**
   every charm per-fight state (`fightUses` of charm properties, the
@@ -2252,7 +2314,7 @@ lead's call 18)**.
   properties bind by id or descriptor and give no hook. The
   outcome-change half belongs to each record's live PR (M1-17d-1 for
   Fitted, Muffled, proof and Quickdraw on a shield; M1-17d-2, M1-17f and
-  M1-17g for the rest), so it completes in M1-17g.
+  M1-17g for the rest), so it completed in M1-17g-2 (Adamant).
 - **Rule 18** reads property records too: `content.W211.SrdSource` (srd
   needs `srdSource`, adapted needs srd) and `content.AR171.SrdAdapted`
   against the AR 15 lists (Fitted, Adamant) **(M1-17d-1 lead's call 13)**.
@@ -2280,33 +2342,45 @@ lead's call 18)**.
   reaction left) not offered; untaken reactions not spent; unit order;
   within step 3 the target's own charges before allies'; property tests
   that the preview and the resolve agree.
-  - **As built in M1-17e:** the row's M1 half is mapped test by test in
-    M1-17's box 1 in `docs/roadmap/m1-vertical-slice.md`; "Pry Deep
-    against Parry" and "within step 3, the target's own charges before
-    allies'" are M2. "The preview and the resolve agree" holds for
-    targets with no ability ward: the preview folds Parry and Interpose
-    only **(M1-17e lead's call 6)**. See the M1-17e notes for owners in
-    `docs/roadmap/README.md`.
+  - **As built in M1-17e:** the row's M1 half is mapped clause by clause
+    in the README's "AR 17.2 on the M1 data" table in
+    `docs/roadmap/README.md`; "Pry Deep against Parry" and "within step
+    3, the target's own charges before allies'" are M2. "The preview and
+    the resolve agree" holds for targets with no ability ward: the
+    preview folds Parry and Interpose only **(M1-17e lead's call 6)**.
+    See the M1-17e notes for owners in `docs/roadmap/README.md`.
 - **Roll-mode cap:** each priority tier against the others; slot-order
   ties; suppressed effects not spent (Weave, Overlap, Hailguard charges);
   Overlap only on net advantage; the charged exclusion (Raise or
   Fortified; no reaction AC bonus after gear disadvantage); Hailguard
   fixed at step 2.
-  - **As built in M1-17f-2:** the row's M1 half is mapped test by test in
-    M1-17's box 1 in `docs/roadmap/m1-vertical-slice.md`: each priority
-    tier against the others, suppressed Hailguard charges not spent, the
-    charged exclusion (Raise), no reaction AC bonus after gear
-    disadvantage, and Hailguard fixed at step 2. The once-per-round tier
-    (Weave), Overlap and slot-order ties are M2; Fortified waits for the
-    step that lands it. See the M1-17f-2 notes for owners in
-    `docs/roadmap/README.md`.
+  - **As built in M1-17f-2:** the row's M1 half is mapped clause by
+    clause in the README's "AR 17.2 on the M1 data" table in
+    `docs/roadmap/README.md`: each priority tier against the others,
+    suppressed Hailguard charges not spent, the charged exclusion
+    (Raise), no reaction AC bonus after gear disadvantage, and Hailguard
+    fixed at step 2. The once-per-round tier (Weave), Overlap and
+    slot-order ties are M2; Fortified is Later (CO:2805). See the
+    M1-17f-2 notes for owners in `docs/roadmap/README.md`.
 - **Crit cap:** Fortified first and free; Proof before Adamant; no
   Adamant charge spent at the cap; the third gear downgrade refused; a
   downgraded natural 20 still hits with no rider or doubling.
+  - **As built in M1-17g-2:** the row is mapped clause by clause as rows
+    6.1-6.6 of the README's "AR 17.2 on the M1 data" table in
+    `docs/roadmap/README.md`: Fortified first and free is Later
+    (CO:2805); Proof before Adamant is `CritCapTests` (the order has one
+    member) with Proof and Twice-Proof M2; no Adamant charge at the cap
+    and the third downgrade refused are `CritCapTests`' pin, with the
+    counter M2 (owner answer OQ4 (a)); a downgraded natural 20 still hits
+    with no doubling is `AdamantTests`, with the rider half M2; and crit
+    preview parity (an M1 extra) is `WeaponPreviewTests` and
+    `AdamantTests`. See the M1-17g-2 notes for owners in
+    `docs/roadmap/README.md`.
 - **Gear prevention:** Ringed and Unbowed after a failed save and before
   the ward; no use or ward spent on a successful save.
-  - **As built in M1-17g-1:** the row's M1 half is mapped test by test in
-    M1-17's box 1 in `docs/roadmap/m1-vertical-slice.md`: after a failed
+  - **As built in M1-17g-1:** the row's M1 half is mapped clause by
+    clause in the README's "AR 17.2 on the M1 data" table in
+    `docs/roadmap/README.md`: after a failed
     save, on an automatic landing, before the ward, no use spent on a
     successful save, the step-7 re-check, and replay. "No ward spent" is
     M2 (there is no ward in M1). See the M1-17g-1 notes for owners in

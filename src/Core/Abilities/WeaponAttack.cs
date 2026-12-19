@@ -78,6 +78,9 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// <item><see cref="WindowShut"/> (M1-17f-2; owner answer OQ2 (b)): a gear effect applied and the final mode is
 /// Disadvantage, so the reaction window offers nothing. Computed from <see cref="Gear"/> and <see cref="Setup"/>, never
 /// stored.</item>
+/// <item><see cref="CritGuard"/> (M1-17g-2; AR 8.1 rule 7): the gear that downgrades a crit against the target
+/// (<see cref="Armour.CritGuardOf"/> on the paid state, so a Replan reproduces it); <see cref="WeaponAttack.AtStepSix"/>
+/// applies it, and the landing spends it.</item>
 /// </list>
 /// </summary>
 internal sealed record AttackPlan(
@@ -96,7 +99,8 @@ internal sealed record AttackPlan(
     AcAttack Ac = default,
     int Pried = 0,
     bool PriedInterpose = false,
-    GearMode? Gear = null)
+    GearMode? Gear = null,
+    CritGuard? CritGuard = null)
 {
     /// <summary>Whether a gear effect applied and left the roll at Disadvantage (owner answer OQ2 (b)).</summary>
     internal bool WindowShut => Gear is not null && Setup.Mode == RollMode.Disadvantage;
@@ -1125,14 +1129,16 @@ internal static class WeaponAttack
         var ac = AcAttack.Of(frame.Verb);
         // M1-17f-2 lead's call 4: the roll-mode cap, decided once per plan, before any option.
         var gear = GearOf(rules, paid, user, target, frame, r, ac);
+        // M1-17g-2 lead's call 1: AR 8.1 rule 7's crit guard, decided once per plan beside the gear.
+        var guard = Armour.CritGuardOf(rules, paid, user, target);
         var best = OptionOf(rules, paid, user, ability, target, frame, candidates[0], r, ac, gear is not null);
         if (candidates.Length > 1)
         {
-            long bestValue = Value(best, source.Die);
+            long bestValue = Value(best, source.Die, guard is not null);
             for (int i = 1; i < candidates.Length; i++)
             {
                 var option = OptionOf(rules, paid, user, ability, target, frame, candidates[i], r, ac, gear is not null);
-                long value = Value(option, source.Die);
+                long value = Value(option, source.Die, guard is not null);
                 if (value > bestValue || (value == bestValue && option.Ability == Ability.Dexterity))
                 {
                     (best, bestValue) = (option, value);
@@ -1172,7 +1178,17 @@ internal static class WeaponAttack
             verb, Aim: frame.Aim, Lunge: frame.Lunge, Role: r, Forestroke: frame.Forestroke, Ac: ac,
             Pried: ac.Pry ? Armour.ShieldPart(rules, paid, target) : 0,
             PriedInterpose: ac.Pry && !IsReaction(r) && !Reactions.AllyCandidates(rules, paid, target, user).IsEmpty,
-            Gear: gear);
+            Gear: gear, CritGuard: guard);
+    }
+
+    /// <summary>
+    /// W 7.5 step 6 with AR 8.1 rule 7: a crit the plan guards becomes a normal hit; <c>Hit</c> is kept (a downgraded
+    /// natural 20 still hits). Weapon attacks only (lead's call 1); the guard's charge is spent at the landing.
+    /// </summary>
+    internal static AttackResult AtStepSix(AttackPlan plan, AttackResult r)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return r.Crit && plan.CritGuard is not null ? r with { Crit = false } : r;
     }
 
     /// <summary>
@@ -1342,7 +1358,8 @@ internal static class WeaponAttack
     /// <see cref="Plan"/> compares: with (Hits, Crits, Faces) = <see cref="AbilityUse.AttackFaces"/> (hits include crits)
     /// and k = 400 / Faces, E = k · Hits · ((n + e)(s + 1) + 2 · flat) + k · Crits · (n + e)(s + 1), for part 0's n dice of
     /// s sides, the candidate's Exploit dice e and part 0's flat. Raw linear averages with no clamp and no ladder
-    /// (ruling 6), so the target's resistances never change it.
+    /// (ruling 6), so the target's resistances never change it; a crit the target's gear would downgrade (M1-17g-2 lead's
+    /// call 7, <see cref="Armour.CritGuardOf"/>) is valued as a normal hit: its crit term is 0.
     /// </summary>
     internal static long ChoiceValue(
         RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, AttackMode mode, UnitId target, Ability candidate)
@@ -1354,7 +1371,11 @@ internal static class WeaponAttack
         var ac = AcAttack.Of(frame.Verb);
         // M1-17f-2 lead's call 4: Plan's gear, so the post-gear mode is the one valued.
         var gear = GearOf(rules, paid, user, target, frame, role, ac);
-        return Value(OptionOf(rules, paid, user, ability, target, frame, candidate, role, ac, gear is not null), frame.Source.Die);
+        // M1-17g-2 lead's call 7: Plan's crit guard, so a guarded crit is valued as a normal hit.
+        var guard = Armour.CritGuardOf(rules, paid, user, target);
+        return Value(
+            OptionOf(rules, paid, user, ability, target, frame, candidate, role, ac, gear is not null), frame.Source.Die,
+            guard is not null);
     }
 
     // M1-17f-2 (AR 8.1 rule 6; lead's calls 3 and 4): the roll-mode cap's one gear effect, shared by Plan and ChoiceValue.
@@ -1784,13 +1805,13 @@ internal static class WeaponAttack
         return false;
     }
 
-    // E of ChoiceValue, scaled to 400 faces.
-    private static long Value(Option option, WeaponDice die)
+    // E of ChoiceValue, scaled to 400 faces; a guarded crit's term is 0 (M1-17g-2 lead's call 7).
+    private static long Value(Option option, WeaponDice die, bool guarded)
     {
         var (hits, crits, faces) = AbilityUse.AttackFaces(option.Setup);
         long k = IntMath.FloorDiv(ChoiceFaces, faces);
         long critExtraX2 = checked((long)(die.Count + option.ExploitDice) * (die.Sides + 1));
         long avgHitX2 = checked(critExtraX2 + (2L * option.Flat));
-        return checked((k * hits * avgHitX2) + (k * crits * critExtraX2));
+        return checked((k * hits * avgHitX2) + (guarded ? 0 : checked(k * crits * critExtraX2)));
     }
 }

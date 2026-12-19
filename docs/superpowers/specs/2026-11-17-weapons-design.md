@@ -452,6 +452,11 @@ only on a critical hit, against a weak target, or when something flags it
     2026-12-09, M1-16b ruling 1)**. A monster's flat damage comes from its row and is not
     touched by the no-ability rule above (enemies 5.3). `natural.*`
     templates roll Strength unless the template declares Dexterity.
+  - **As built in M1-17g-2:** `ChoiceValue` values a crit the target's
+    gear would downgrade (Adamant with a charge left, armour design 8.1
+    rule 7) as a normal hit: its crit term is 0, read from the same
+    `CritGuard` the plan uses **(M1-17g-2 lead's call 7)**. In M1 it is
+    felt only in friendly fire and M1-23's scoring.
 - **Why Dexterity adds no Strength:** it stops a Dexterity +3 / Strength
   +2 build from taking both Dexterity accuracy and Strength damage, which
   review measured at 120–133% of the best Strength build. **(agreed)**
@@ -880,6 +885,13 @@ these steps, in this order:
    step 6b (Binding Parry's push, at 6b), then stop **(M1-16e-2 lead's
    calls 2, 3 and 7; owner answer 24)**. A natural 20 hits and crits
    **(change SH-8; Shade design 8.3)**.
+   - **As built in M1-17g-2:** gear crit downgrades apply here (armour
+     design 8.1 rule 7; see its M1-17g-2 note): against a wearer whose
+     Adamant has a charge left, a natural 20 hits as a normal hit (no
+     doubling) and spends one charge. None applies when Adamant's policy
+     does not fire: a minion attacker (`nonMinion`, OQ3 (b)), a `never`
+     setting, or a `MonsterArmours` seam unit (see armour design 14.2's
+     M1-17g-2 note).
    - **6a. Verb on a miss** (Sure Form, Weaponmaster): on a qualifying
      miss, only the verb's own effect runs, at its normal step (forced
      movement at step 10, a Cleave follow-up at step 12, Lunge's carried
