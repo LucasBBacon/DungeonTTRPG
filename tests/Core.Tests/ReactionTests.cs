@@ -704,9 +704,6 @@ public class ReactionTests
     [InlineData(1, "prop.unbowed", ReactionMode.WhilePoolAtLeastHalf, CommandError.None)]
     [InlineData(2, "prop.unbowed", ReactionMode.AskMe, CommandError.AskMeIsPartyOnly)]
     [InlineData(1, "prop.unbowed", ReactionMode.IfItChangesOutcome, CommandError.PolicyNeedsRoll)]
-    // pin: passes at HEAD (Adamant has no policy yet); positive control: the prop.unbowed rows above, which were
-    // NotAReaction at HEAD. M1-17g-2 flips it.
-    [InlineData(1, "prop.adamant", ReactionMode.Always, CommandError.NotAReaction)]
     // pin: passes at HEAD; positive control: the prop.unbowed rows above. Double Ring has no policy (AR 14.1: fight uses
     // always fire; lead's call 5).
     [InlineData(1, "prop.double_ring", ReactionMode.Always, CommandError.NotAReaction)]
@@ -727,6 +724,34 @@ public class ReactionTests
         var r = Ok(s, new SetReactionPolicyCommand(Hero, "prop.unbowed", ReactionMode.Never), KiterRules);
         Assert.Empty(r.Events);
         Assert.Equal(ReactionMode.Never, Reactions.Mode(KiterRules, r.State, Hero, "prop.unbowed"));
+    }
+
+    // --- Adamant's automatic gear policy (M1-17g-2 Task 2; owner answers OQ2 (a), OQ3 (b) of M1-17g-1) ---
+
+    [Theory]
+    [InlineData(1, "prop.adamant", ReactionMode.Never, CommandError.None)]
+    [InlineData(1, "prop.adamant", ReactionMode.Always, CommandError.None)]
+    [InlineData(1, "prop.adamant", ReactionMode.AskMe, CommandError.None)]
+    [InlineData(1, "prop.adamant", ReactionMode.WhilePoolAtLeastHalf, CommandError.None)]
+    [InlineData(2, "prop.adamant", ReactionMode.AskMe, CommandError.AskMeIsPartyOnly)]
+    [InlineData(1, "prop.adamant", ReactionMode.IfItChangesOutcome, CommandError.PolicyNeedsRoll)]
+    public void Adamant_setting_rows(int unit, string id, ReactionMode mode, CommandError expected)
+    {
+        // The hero wears no Adamant armour: a setting lasts for the run (AB 7.3), as Unbowed's does.
+        var s = KiterDuel();
+        Assert.Empty(s.Items);
+        Assert.Equal(expected, Reactions.CheckSetting(KiterRules, s, new UnitId(unit), id, mode));
+    }
+
+    [Fact]
+    public void Mode_reads_Adamants_policy()
+    {
+        var s = KiterDuel();
+        Assert.Equal(ReactionMode.Always, Reactions.Mode(KiterRules, s, Hero, "prop.adamant"));
+
+        var r = Ok(s, new SetReactionPolicyCommand(Hero, "prop.adamant", ReactionMode.Never), KiterRules);
+        Assert.Empty(r.Events);
+        Assert.Equal(ReactionMode.Never, Reactions.Mode(KiterRules, r.State, Hero, "prop.adamant"));
     }
 
     [Fact]

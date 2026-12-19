@@ -21,12 +21,13 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// Hailguard went live in M1-17f-2 Task 4, in the cap's charges tier (Hailguard_gives_a_ranged_shot_disadvantage;
 /// HailguardTests). Every M1-17f record is live; Double Ring went live in M1-17g-1 Task 3, as Ringed's signature at the gear step
 /// (RingedTests), and Unbowed in M1-17g-1 Task 4, at the gear step with its automatic policy
-/// (Unbowed_stops_Prone_and_spends_a_charge; UnbowedTests); the last left, Adamant, is M1-17g-2's. Raise and Shadowed went live in M1-17f-1 (RaiseTests,
+/// (Unbowed_stops_Prone_and_spends_a_charge; UnbowedTests). Raise and Shadowed went live in M1-17f-1 (RaiseTests,
 /// ShadowedTests); their grants are read through their records (The_gear_grants_are_read_through_their_records). Low
 /// Stance went live in M1-17f-1 too, read through <c>Armour.SignatureOn</c> (Low_Stance_stops_the_Shove_push). Where no M1 path reaches a record cheaply, a
 /// source scan stands in for the outcome pin. The live ones (Fitted, Muffled, element-proof, Quickdraw on a shield; Spiked
 /// Boss, Heavy Push and Driving on a shield, M1-17d-2) are pinned by outcome-change tests elsewhere (ArmourCostsTests,
-/// ArmourProofTests, QuickdrawTests, ShieldBashPropertyTests).
+/// ArmourProofTests, QuickdrawTests, ShieldBashPropertyTests). Adamant went live in M1-17g-2
+/// (Adamant_turns_a_crit_into_a_hit_and_spends_a_charge; AdamantTests): no gear record is inert.
 /// <para>
 /// Fixtures: <see cref="Rules"/> is the repository content plus the fixture items and <c>test.averb.dis</c> (a condition
 /// giving disadvantage on attacks against its holder, as <see cref="ArmourVerbTests"/>).
@@ -260,39 +261,52 @@ public class ArmourPropertyInertTests
         Assert.Equal(ConditionOutcomeKind.Applied, Conditions.Run(Rules, next, app).Outcome.Kind);
     }
 
-    // --- The source scan (no reader until the live PR) ---
+    // --- Adamant is live (M1-17g-2 Task 2) ---
 
-    public static TheoryData<string, string> Unread => new()
+    // The 17g-1 flip analogue: Adamant turns a natural 20 into a normal hit and spends one charge. The discriminating
+    // controls are in the same fact: plain hide (no Adamant) and a minion attacker (OQ3 (b)), each doubled on the same
+    // seed.
+    [Fact]
+    public void Adamant_turns_a_crit_into_a_hit_and_spends_a_charge()
     {
-        { "prop.adamant", "M1-17g" },
-    };
+        // H a party hero at Str 2 with a longsword; F an enemy at (1,0) in `armour`, Guarded (+50 AC: a hit is a natural
+        // 20), in round 2 (Forewarned closed, so H rolls at Normal).
+        GameState Scene(ulong seed, string armour, bool minion = false)
+        {
+            var hero = WeaponFixtures.Hero(1, 0, 0, str: 2);
+            var s = GameState.Create(
+                GridMap.Parse("....."), [minion ? hero with { Rank = UnitRank.Minion } : hero, WeaponFixtures.ToughFoe(2, 1, 0)], seed);
+            s = WeaponFixtures.Give(WeaponFixtures.Arm(Rules, s, H, Longsword), F, AbilityFixtures.Guarded);
+            s = ItemFixtures.Seed(Rules, s, (armour, new ArmourSlot(F), 1)).State;
+            s = WeaponFixtures.InFight(s, H, F);
+            return s with { Combat = s.Combat! with { Round = 2 } };
+        }
 
-    // pin: passes at HEAD behaviourally; positive control named (The_source_scan_finds_the_live_readers); the named live
-    // PR flips it into an outcome-change test. The scan stands in for an outcome pin where no M1 path reaches the record
-    // cheaply (Adamant); for the others it backs the outcome pins above. Raise's and Shadowed's
-    // rows went in M1-17f-1: each grant is data, read through its record (The_gear_grants_are_read_through_their_records).
-    // Low Stance's row went in M1-17f-1 too: it is read by id through Armour.SignatureOn (Low_Stance_stops_the_Shove_push).
-    // Forewarned's and Ghost Step's rows went in M1-17f-2 Task 2: each is read by id through PropertyRules
-    // (The_source_scan_finds_the_live_readers). Hailguard's row went in M1-17f-2 Task 4: it is read by id through
-    // PropertyRules (Armour.HailguardOf). Every M1-17f row is gone. Double Ring's row went in M1-17g-1 Task 3: it is
-    // read by id through PropertyRules (Armour.GearPreventionOf), and Unbowed's in M1-17g-1 Task 4, likewise (its
-    // candidate in Armour.GearPreventionOf). The last row, Adamant, is M1-17g-2's.
-    // A text scan, as ArchitectureTests' armour-verb scan: a reader that builds the id from parts escapes it.
-    [Theory]
-    [MemberData(nameof(Unread))]
-    public void Gear_records_have_no_reader_until_their_live_PR(string id, string livePr)
-    {
-        Assert.StartsWith("M1-17", livePr, StringComparison.Ordinal);
-        var record = Rules.FindProperty(id) ?? throw new ArgumentException($"No property {id}.", nameof(id));
-        Assert.Equal("hook." + id, record.Hook);
+        StepResult Strike(GameState s) => Engine.Apply(s, WeaponFixtures.Command(H, F, AttackMode.Melee), Rules);
 
-        // AR171Checks names prop.adamant (and prop.fitted) in SrdProperties and AdaptedProperties: a static check, not a
-        // reader.
-        Assert.DoesNotContain(SourcesNaming(id), f => f != "Core/Validation/Checks/AR171Checks.cs");
+        ulong seed = WeaponFixtures.SeedWhere(x => Scene(x, IronwoodVest), Strike, r => r.Ok && WeaponFixtures.Rolled(r).Hit);
+        Assert.NotEqual(0UL, seed);
+        var vested = Scene(seed, IronwoodVest);
+        int vest = Inventory.At(vested, new ArmourSlot(F))!.Id;
+        Assert.Equal(new CritGuard(vest, PropertyRules.AdamantId), Plan(vested).CritGuard);
+        var r = Strike(vested);
+        Assert.Equal(20, WeaponFixtures.Rolled(r).Roll.Kept);
+        Assert.True(WeaponFixtures.Rolled(r) is { Hit: true, Crit: false });
+        Assert.False(r.Events.OfType<DamageRolled>().Single().Roll.Crit);
+        Assert.Equal([new ItemChargeSpent(F, vest, PropertyRules.AdamantId)], r.Events.OfType<ItemChargeSpent>().ToArray());
+        Assert.Equal(0, ItemPools.Current(Rules, r.State, Inventory.Find(r.State, vest)!, PropertyRules.AdamantId));
 
-        // The hook id appears only in the PropertyHooks table.
-        Assert.Equal(["Core/Items/PropertyDefinition.cs"], SourcesNaming(record.Hook!));
+        // Controls: plain hide, and a minion attacker against the vest, each doubled with nothing spent.
+        foreach (var control in new[] { Strike(Scene(seed, Hide)), Strike(Scene(seed, IronwoodVest, minion: true)) })
+        {
+            Assert.Equal(20, WeaponFixtures.Rolled(control).Roll.Kept);
+            Assert.True(WeaponFixtures.Rolled(control) is { Hit: true, Crit: true });
+            Assert.True(control.Events.OfType<DamageRolled>().Single().Roll.Crit);
+            Assert.Empty(control.Events.OfType<ItemChargeSpent>());
+        }
     }
+
+    // --- The source scan ---
 
     [Fact]
     public void The_source_scan_finds_the_live_readers()
@@ -317,6 +331,9 @@ public class ArmourPropertyInertTests
 
         // M1-17g-1 Task 4: Unbowed went live through PropertyRules' id (Armour.GearPreventionOf's Unbowed candidate).
         Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.unbowed"));
+
+        // M1-17g-2 Task 2: Adamant went live through PropertyRules' id (Armour.CritDowngraders, read by Armour.CritGuardOf).
+        Assert.Contains("Core/Items/PropertyRules.cs", SourcesNaming("prop.adamant"));
     }
 
     // M1-17f-1 Tasks 3 and 4: the positive control that replaces Raise's and Shadowed's Unread rows. Neither needs an id in

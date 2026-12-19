@@ -6,9 +6,9 @@ using Xunit;
 namespace Dungeon.Core.Tests;
 
 /// <summary>
-/// M1-17g-1 lead's call 11 (critic B4): every gear hook id is a declared binding label, and each label is one of three
-/// bindings: by id (a runtime reader names the record's id constant), by descriptor (the record carries the data its
-/// reader consumes), or pending (M1-17g-2). A pin: it passes once written. Its discriminating controls are the table
+/// M1-17g-1 lead's call 11 (critic B4): every gear hook id is a declared binding label, and each label is one of two
+/// bindings: by id (a runtime reader names the record's id constant), or by descriptor (the record carries the data its
+/// reader consumes). A pin: it passes once written. Its discriminating controls are the table
 /// itself (a hook missing from it fails <see cref="Every_gear_hook_has_its_binding"/>'s equality) and the by-id scan
 /// (a constant no other <c>src</c> file names fails it).
 /// </summary>
@@ -16,14 +16,13 @@ public class GearHookBindingTests
 {
     private const string Id = "id";
     private const string Descriptor = "descriptor";
-    private const string Pending = "pending";
 
     private static readonly (string Hook, string Kind, string Name)[] Table =
     [
         ("hook.averb.ringed", Id, "ArmourVerbIds.Ringed"),
         ("hook.averb.supple", Id, "ArmourVerbIds.Supple"),
         ("hook.averb.sure_footed", Id, "ArmourVerbIds.SureFooted"),
-        ("hook.prop.adamant", Pending, "M1-17g-2"),
+        ("hook.prop.adamant", Id, "PropertyRules.AdamantId"),
         ("hook.prop.double_ring", Id, "PropertyRules.DoubleRingId"),
         ("hook.prop.fitted", Id, "PropertyRules.FittedId"),
         ("hook.prop.forewarned", Id, "PropertyRules.ForewarnedId"),
@@ -86,16 +85,6 @@ public class GearHookBindingTests
                             _ => false,
                         },
                         $"{hook}: {p.Id} lacks {name}"));
-                    break;
-                case Pending:
-                    Assert.Equal("M1-17g-2", name);
-                    string quoted = "\"" + record + "\"";
-                    var quoters = src
-                        .Where(f => f.Text.Contains(quoted, StringComparison.Ordinal))
-                        .Select(f => Path.GetFileName(f.Path))
-                        .Order(StringComparer.Ordinal)
-                        .ToArray();
-                    Assert.All(quoters, q => Assert.Contains(q, new[] { "PropertyRules.cs", "AR171Checks.cs" }));
                     break;
                 default:
                     Assert.Fail($"{hook}: unknown binding kind {kind}");

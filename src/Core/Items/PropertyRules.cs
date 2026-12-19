@@ -90,6 +90,13 @@ public static class PropertyRules
     public const string UnbowedId = "prop.unbowed";
 
     /// <summary>
+    /// Adamant (AR 14.2), read by id in <c>Armour.CritDowngraders</c> (M1-17g-2): at W 7.5 step 6 a critical hit against
+    /// the wearer becomes a normal hit, spending one charge (AR 8.1 rule 7, step 3). Also the policy key of its automatic
+    /// gear policy (<c>always</c>, <c>nonMinion</c>; owner answers OQ2 (a), OQ3 (b) of M1-17g-1).
+    /// </summary>
+    public const string AdamantId = "prop.adamant";
+
+    /// <summary>
     /// The properties carried out of M1 (owner answer 18; lead's call 12), ordinal: the six Edge records, Parrying,
     /// Ricochet, Fan Throw, Lunge Guard, Deflect and Driving Graze (M2), and Reaping (M3). Each has a record; an M1 item
     /// holding one is refused. A code list, never a record field.

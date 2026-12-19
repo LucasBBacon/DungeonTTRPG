@@ -116,9 +116,17 @@ internal readonly record struct GearMode(string Id, int? Instance, RollMode From
 /// A gear prevention that would stop a condition application at the CO 9.2 gear step (AR 14.1, AR-51; M1-17g-1):
 /// <paramref name="Armour"/> is the worn armour instance whose pool it spends and <paramref name="Pool"/> the pool key on
 /// it (<c>averb.ringed</c>; the key is also the <see cref="ArmourVerbFired"/> source). Derived per application
-/// (<see cref="Armour.GearPreventionOf"/>), never stored.
+/// (<see cref="Armour.GearPreventionOf"/>), never stored. A crit guard is a <see cref="CritGuard"/>.
 /// </summary>
 internal readonly record struct GearPrevention(int Armour, string Pool);
+
+/// <summary>
+/// The gear that turns a critical hit into a normal hit at W 7.5 step 6 (AR 8.1 rule 7; M1-17g-2):
+/// <paramref name="Armour"/> is the worn armour instance whose pool it spends and <paramref name="Pool"/> the pool key.
+/// Derived per plan (<see cref="Armour.CritGuardOf"/>), never stored; spent by <c>Resolution</c>, never through
+/// <see cref="Armour.SpendGearPrevention"/> (lead's call 2).
+/// </summary>
+internal readonly record struct CritGuard(int Armour, string Pool);
 
 /// <summary>
 /// The armour queries (M1-17b). Training is derived, never stored on a unit, an item or the save: it is read from the
@@ -324,6 +332,44 @@ public static class Armour
         }
 
         return GearPolicyFires(rules, s, target, off, PropertyRules.HailguardId, attacker) ? off.Id : null;
+    }
+
+    /// <summary>
+    /// AR 8.1 rule 7's gear sources, in its order; M1 has step 3 only: Fortified is Later (CO:2805) and Proof and
+    /// Twice-Proof are M2. <c>CritCapTests</c> pins the list (lead's calls 3 and 11).
+    /// </summary>
+    internal static readonly ImmutableArray<string> CritDowngraders = [PropertyRules.AdamantId];
+
+    /// <summary>
+    /// The gear that would turn <paramref name="attacker"/>'s critical hit on <paramref name="target"/> into a normal hit
+    /// (AR 8.1 rule 7, its M1 step 3; M1-17g-2), or null. None when the target is not in the state, is a
+    /// <see cref="RulesContext.MonsterArmours"/> seam unit (its gear has no instance) or has an empty armour slot.
+    /// Otherwise the first source in <see cref="CritDowngraders"/> whose policy fires on the worn armour
+    /// (<see cref="GearPolicyFires"/>: a policy record, a charge left, the <c>nonMinion</c> filter against the attacker,
+    /// owner answer OQ3 (b); the wearer's setting, <see cref="ReactionMode.AskMe"/> decided as always with no prompt,
+    /// OQ2 (a)). A property, so no role, verb, training, Strained, minion-wearer, faction or charged-exclusion gate
+    /// (rule 7 has none). Pure; draws nothing; spends nothing.
+    /// </summary>
+    internal static CritGuard? CritGuardOf(RulesContext rules, GameState s, UnitId attacker, UnitId target)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(target) is null
+            || rules.MonsterArmourOf(target) is not null
+            || Inventory.At(s, new ArmourSlot(target)) is not { } armour)
+        {
+            return null;
+        }
+
+        foreach (var id in CritDowngraders)
+        {
+            if (GearPolicyFires(rules, s, target, armour, id, attacker))
+            {
+                return new CritGuard(armour.Id, id);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

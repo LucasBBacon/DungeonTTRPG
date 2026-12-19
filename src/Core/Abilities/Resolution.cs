@@ -350,6 +350,9 @@ internal static class Resolution
         s = s with { Pending = null, Resolution = null };
         var role = DeclaredRole(use);
         var plan = Replan(rules, s, use, target, frame, role, recorded: null);
+        // M1-17g-2 lead's call 1: the result above resolved before the Replan, so step 6's crit guard is applied again here
+        // on the replanned guard; the charge is spent at the landing, after this last Replan.
+        result = WeaponAttack.AtStepSix(plan, result);
         var user = s.FindUnit(frame.User)!;
         if (!user.Abilities.Contains(frame.Candidate, StringComparer.Ordinal)
             && !ItemPools.Grants(rules, s, frame.Weapon, plan, role).Contains(frame.Candidate, StringComparer.Ordinal))
@@ -1226,6 +1229,8 @@ internal static class Resolution
     // gear input that changed (Raise, the first turn) trips the mode check ("rolled ... at"). Its blind spot is a plan of
     // the same mode with a different gear (say Supple swapped for Forewarned): Replan cannot see it without a frame
     // field (a save change), and it is unreachable in M1, every gear input being frozen while a decision is pending.
+    // M1-17g-2: the crit guard is derived again on `s` as well. Every input (the pool, the policy, the attacker's rank, the
+    // worn armour) is frozen while a decision is pending, so it cannot change between the roll and the landing.
     private static AttackPlan Replan(
         RulesContext rules, GameState s, InFlight use, UnitId target, AbilityFrame frame, AttackRole role,
         ContestSetup? recorded)
@@ -1283,7 +1288,7 @@ internal static class Resolution
         D20Roll roll, WindowFired fired, ImmutableArray<GameEvent>.Builder events)
     {
         var target = use.Locked[index];
-        var result = Contests.ResolveAttack(setup, roll);
+        var result = WeaponAttack.AtStepSix(plan, Contests.ResolveAttack(setup, roll));
         events.Add(new AttackRolled(use.User, target, result));
         if (!result.Hit)
         {
@@ -1340,7 +1345,7 @@ internal static class Resolution
     /// record's effects and with the same damage event, its effects land, or, when it has a <c>resolve</c>, its save gates
     /// them (<see cref="ChargeSave"/>; lead's call 15). Between
     /// the landing and <see cref="ExploitApplied"/>, Skewer (step 12, <see cref="Skewered"/>) on <paramref name="result"/>,
-    /// the roll that hit; its crit is <paramref name="result"/>'s; then Cleave (step 12, <see cref="Cleaved"/>), a second
+    /// the roll that hit; it reads the face, never the crit, Skewered; then Cleave (step 12, <see cref="Cleaved"/>), a second
     /// attack with its own roll from the same anchor, whose <see cref="VerbFired"/> fills the step-15 slot. When the
     /// Cleave's window asks (M1-16c-2 Task 11), the use suspends there and nothing of step 15 is raised: the resume
     /// (<c>DecideCleave</c>) raises it. On a target that stands after step 8, Topple (step 9, <see cref="Toppled"/>) runs
@@ -1357,6 +1362,7 @@ internal static class Resolution
         ImmutableArray<GameEvent>.Builder events, AbilityDefinition? charge = null)
     {
         s = RecordAttackFacts(rules, s, use, target, plan, events);
+        s = CritGuardSpent(rules, s, target, plan, result.Roll, events);
         if (plan.ExploitDice > 0)
         {
             s = MarkUsed(s, use.User, TurnKeys.Exploit);
@@ -1712,16 +1718,18 @@ internal static class Resolution
     }
 
     // A Cleave's outcome once its window has closed on `setup` (Cleaved, and DecideCleave after a suspension):
-    // AttackRolled on `second`, and on a hit the Cleave plan's parts through Harm, the crit the roll's; on a miss, Binding
-    // Parry (BindingParried, `parried` from the caller). Returns the VerbFired (Applied or Missed) for step 15.
+    // AttackRolled on `second`, and on a hit the Cleave plan's parts through Harm, the crit the roll's after step 6's crit
+    // guard (WeaponAttack.AtStepSix; M1-17g-2), whose charge is spent before the damage roll (CritGuardSpent); on a miss,
+    // Binding Parry (BindingParried, `parried` from the caller). Returns the VerbFired (Applied or Missed) for step 15.
     private static (GameState Next, VerbFired Fired) CleaveStruck(
         RulesContext rules, GameState s, UnitId user, UnitId second, AttackPlan cleave, ContestSetup setup, D20Roll roll,
         bool parried, ImmutableArray<GameEvent>.Builder events)
     {
-        var result = Contests.ResolveAttack(setup, roll);
+        var result = WeaponAttack.AtStepSix(cleave, Contests.ResolveAttack(setup, roll));
         events.Add(new AttackRolled(user, second, result));
         if (result.Hit)
         {
+            s = CritGuardSpent(rules, s, second, cleave, roll, events);
             var (damage, rolled) = Damage.Roll(s, cleave.Parts, result.Crit);
             events.Add(new DamageRolled(second, damage));
             var (harm, next) = Harm.Deal(rules, rolled, second, damage);
@@ -1736,6 +1744,31 @@ internal static class Resolution
         }
 
         return (s, new VerbFired(TurnKeys.Cleave, user, [second], result.Hit ? VerbResult.Applied : VerbResult.Missed));
+    }
+
+    // AR 8.1 rule 7 (M1-17g-2 lead's call 1): a natural 20 against a target `plan` guards spends one charge of the guard's
+    // pool on its worn armour (ItemChargeSpent), else nothing. Called at the landing (LandWeapon, after RecordAttackFacts;
+    // CleaveStruck, before the damage roll), after the last Replan, so an attack resumed from an OnHit, Parry or Cleave ask
+    // keeps its guard and spends once; never in RecordAttackFacts, which the miss branch and the Cleave also call. A
+    // natural 20 with nothing to double still spends (lead's call 21). The pool key comes off the guard, so this never
+    // names a property id.
+    private static GameState CritGuardSpent(
+        RulesContext rules, GameState s, UnitId target, AttackPlan plan, D20Roll roll, ImmutableArray<GameEvent>.Builder events)
+    {
+        if (plan.CritGuard is not { } g || roll.Kept != 20)
+        {
+            return s;
+        }
+
+        if (Inventory.Find(s, g.Armour) is not { } item || ItemPools.CheckSpend(rules, s, item, g.Pool) != CommandError.None)
+        {
+            throw new InvalidOperationException(
+                $"The crit guard of unit {target.Value} cannot spend item [{g.Armour}]'s {g.Pool} pool.");
+        }
+
+        var (next, spent) = ItemPools.Spend(s, target, g.Armour, g.Pool);
+        events.Add(spent);
+        return next;
     }
 
     // Binding Parry (W 18.4; W 7.5 step 6b; M1-16e-2 lead's calls 1, 3, 7, 8 and 9) at the enemy attack's step-6b point:
