@@ -50,7 +50,8 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// (Tasks 4-6 built drinking) and draws nothing, so its seed is fixed.
 /// M1-18b Task 6 (Done-when box 2) adds <c>A_rest_between_two_fights_replays_identically</c>: a fight, a drink, a short
 /// rest and a second fight. It is "pin: passes once it compiles" (Tasks 2-5 built the rest); its control, the same seed
-/// with two moves in place of the rest, shows that the rest is what refilled Kiter's Step.
+/// with two moves in place of the rest, shows that the rest is what refilled Kiter's Step. M1-18c Task 5 adds two armour
+/// changes after the rest, so the splits there save and load inside the rest's window.
 /// </summary>
 public class ReactionReplayTests
 {
@@ -1516,22 +1517,29 @@ public class ReactionReplayTests
         AssertReplays(played, script, seed, KiterR);
     }
 
-    // The Kiter scene for the rest row: F has 1 HP, H is at 5 HP with one potion (item 2) on its belt, and the supply is 1.
+    // The Kiter scene for the rest row: F has 1 HP, H is at 5 HP with one potion (item 2) on its belt, wears leather (3) and
+    // carries chain mail (4), and the supply is 1.
     private static GameState KiterRestScene(ulong seed)
     {
         var s = KiterScene(seed, Foe(2, 3, 1) with { Hp = 1, Abilities = [Attack] });
         var h = s.FindUnit(H)!;
         s = s with { Units = s.Units.Replace(h, h with { Hp = 5 }), Supply = 1 };
-        return ItemFixtures.Seed(KiterR, s, (ItemFixtures.HealingPotion, new BeltSlot(H, 0), 1)).State;
+        return ItemFixtures.Seed(
+            KiterR,
+            s,
+            (ItemFixtures.HealingPotion, new BeltSlot(H, 0), 1),
+            ("item.armour.leather", new ArmourSlot(H), 1),
+            (ItemFixtures.ChainMail, new PackSlot(H, 0), 1)).State;
     }
 
     [Fact]
     public void A_rest_between_two_fights_replays_identically()
     {
         // pin: passes once it compiles (Tasks 2-5). Fight 1: F steps adjacent and H's Kiter's Step spends its rest pool; F
-        // hits the ally A, whose strike then kills F. H drinks, the party rests, A steps away and G comes in (in view, it
-        // would refuse the rest). H's opener starts fight 2, and G's approach meets a second Kiter's Step.
-        const int potion = 2;
+        // hits the ally A, whose strike then kills F. H drinks, the party rests, H changes its leather for the mail and A
+        // puts the leather on (M1-18c), A steps away and G comes in (in view, it would refuse the rest). H's opener starts
+        // fight 2, and G's approach meets a second Kiter's Step.
+        const int potion = 2, leather = 3, mail = 4;
         Entry[] Script(bool rest) =>
         [
             Cmd(new MoveCommand(F, Direction.E)),
@@ -1540,8 +1548,15 @@ public class ReactionReplayTests
             Cmd(new EndTurnCommand(H)),
             Cmd(Strike(A, F)),
             Cmd(new DrinkCommand(H, potion)),
-            rest ? Cmd(new ShortRestCommand()) : Cmd(new MoveCommand(A, Direction.S)),
-            Cmd(new MoveCommand(A, rest ? Direction.S : Direction.N)),
+            .. rest
+                ? new[]
+                {
+                    Cmd(new ShortRestCommand()),
+                    Cmd(new MoveItemCommand(mail, new ItemPlace(PlaceKind.Armour, H))),
+                    Cmd(new MoveItemCommand(leather, new ItemPlace(PlaceKind.Armour, A))),
+                    Cmd(new MoveCommand(A, Direction.S)),
+                }
+                : [Cmd(new MoveCommand(A, Direction.S)), Cmd(new MoveCommand(A, Direction.N))],
             new(Fixture: KiterFoe2),
             Cmd(Command(H, G)),
             Cmd(new MoveCommand(G, Direction.W)),
@@ -1577,11 +1592,24 @@ public class ReactionReplayTests
         var rested = After(7);
         Assert.Equal(tired.Tick + Rests.Ticks, rested.Tick);
         Assert.Equal((0, 1), (rested.Supply, ItemPools.Current(KiterR, rested, Bow(rested), Kiter)));
-        Assert.Equal(rested.Tick + 1, After(8).Tick);
+
+        // The armour: two events and one, no tick, and the save keeps the window (AssertReplays splits between them). A's
+        // step shuts it.
+        Assert.Equal<GameEvent>(
+            [new ItemEquipped(leather, new ArmourSlot(H), new PackSlot(H, 0)), new ItemEquipped(mail, new PackSlot(H, 0), new ArmourSlot(H))],
+            played.Events[7]);
+        Assert.Equal<GameEvent>([new ItemEquipped(leather, new PackSlot(H, 0), new ArmourSlot(A))], played.Events[8]);
+        var dressed = After(9);
+        Assert.True(Inventory.ArmourChangeAllowed(dressed));
+        Assert.Equal((rested.Tick, new RestMark(rested.Tick, 1)), (dressed.Tick, dressed.Rested));
+        Assert.True(Armour.VisibleAC(KiterR, dressed, H) > Armour.VisibleAC(KiterR, rested, H));
+        Assert.True(Armour.VisibleAC(KiterR, dressed, A) > Armour.VisibleAC(KiterR, rested, A));
+        Assert.Equal(rested.Tick + 1, After(10).Tick);
+        Assert.False(Inventory.ArmourChangeAllowed(After(10)));
 
         // Fight 2: Kiter's Step fires again and spends the refilled pool.
-        Assert.Single(Of<CombatStarted>(played, 9));
-        AssertKited(played, 10, H, bow, KiterTo, KiterFrom);
+        Assert.Single(Of<CombatStarted>(played, 11));
+        AssertKited(played, 12, H, bow, KiterTo, KiterFrom);
         Assert.Equal(2, KiterCount(played, H));
         Assert.Equal(0, ItemPools.Current(KiterR, played.Final, Bow(played.Final), Kiter));
 
