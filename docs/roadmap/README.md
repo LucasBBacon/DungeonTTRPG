@@ -1944,10 +1944,10 @@ M1-22, M1-23, M1-25, M1-30, M1-35; M2 and M3 in the M1-16e list).
 
 M1-16e-3 ([plan](../superpowers/plans/2026-12-12-m1-16e-3-pools-charges.md)) is the third of four PRs for M1-16e. Item
 instances now carry per-property pool spends. `fight` pools refill at combat start; `rest` pools are spent and stay
-spent until M1-18. Four charge properties act: Thunderous (push 2, then a Fortitude save or Dazed), Keep Back (a
-reaction hit pushes 1), Quickdraw (the first in-combat swap into the set is free) and Forestroke (the item's first
-attack each fight has advantage). An `onHit` ability may carry a save and forced movement. One rules bump (19 → 20)
-and one save bump (18 → 19), both in Task 1. One PR (owner answer 29).
+spent until M1-18 [M1-18b: a short rest refills them]. Four charge properties act: Thunderous (push 2, then a Fortitude
+save or Dazed), Keep Back (a reaction hit pushes 1), Quickdraw (the first in-combat swap into the set is free) and
+Forestroke (the item's first attack each fight has advantage). An `onHit` ability may carry a save and forced movement.
+One rules bump (19 → 20) and one save bump (18 → 19), both in Task 1. One PR (owner answer 29).
 
 Owner answers of 2026-12-12 (26-29 are new; 1-25 bind as before and are listed in the notes above):
 26. Forestroke is the first attack made with the Forestroke item each fight. It uses the item's `fight` pool (1 use).
@@ -2036,7 +2036,8 @@ Rulings made while building (each in the plan's ledger):
 
 FYIs (no answer needed):
 - Thunderous on the Thudding Greatclub gives up that hit's Topple (W 7.5 step 9).
-- Rest pools never refill in M1, so Thunderous is once per run (twice at b3) and Keep Back twice, until M1-18.
+- Rest pools never refill in M1, so Thunderous is once per run (twice at b3) and Keep Back twice, until M1-18. [Since
+  M1-18b a short rest refills them. A real run has no supply until M1-19, so there the counts still hold per run.]
 - Keep Back sits on no M1 item, and `QuickdrawTypeConflict` cannot arise on M1 content. Both are fixture-only.
 - Under the default `Never`, Keep Back stays silent until the player chooses `Always` (Q7).
 - A Keep Back push ends the mover's enter walk: later receivers lose their strike (call 19). On an OA it cancels the
@@ -2176,7 +2177,8 @@ Rulings made while building (each in the plan's ledger):
 FYIs (no answer needed):
 - Kiter's Step sits on no M1 item. It is fixture-only until M1-33 or M2's rolled lines (call 14). Forager's Spear has
   no loot channel until M1-33 (answer 19).
-- `rest` pools never refill in M1 (M1-18), so at b1 each property is once per run.
+- `rest` pools never refill in M1 (M1-18), so at b1 each property is once per run. [Since M1-18b a short rest refills
+  them. A real run has no supply until M1-19, so there each is still once per run.]
 - The Kiter square is picked automatically until M1-25. The order is: a square with no other hostile adjacent first,
   then the one nearest the line from the mover through the archer, then row-major (call 9).
 - Kiter's Step is not triggered by Driving, forced movement, an ally's push, a Hidden mover or another reaction (calls
@@ -3844,7 +3846,8 @@ Corrections to the research (each in the plan):
   `GearItemPropertyTests.A_non_gear_item_with_a_base_properties_or_signature_is_refused` both edited the potion's line by
   its ending, which moved when the line gained `use`.
 - A test row's constant text cannot hold the save version's number, so the version sweep uses a text token (`SaveText`).
-  A save bump now edits one pin (`PersistenceTests.The_save_version_is_twenty_two`) and adds one older-version row.
+  A save bump now edits one pin (in M1-18a `PersistenceTests.The_save_version_is_twenty_two`; each bump renames it) and
+  adds one older-version row.
 
 Rulings made while building:
 - `DrinkCommandTests.A_drink_the_turn_start_steps_make_invalid_is_refused_and_costs_nothing` is kept. A tick checks the
@@ -3903,6 +3906,119 @@ M1-18 Done-when check:
   and without Medicine training.
 - Boxes 2 (replay across a rest) and 3 (an interrupted rest) stay open for M1-18b, which builds the rest.
 - Next step after merge: M1-18b (supply and the short rest).
+
+### M1-18b notes for owners
+
+M1-18b ([plan](../superpowers/plans/2026-12-23-m1-18b-short-rest.md)) is the second of three PRs for M1-18. The party
+can spend 1 supply on a short rest of 20 ticks. When it completes, every living member heals its Recovery plus the
+party's best Medicine bonus, and `rest` pools refill, on units and on items. If an enemy comes into view or a fight
+begins, the rest stops: no supply is spent and nothing is gained. There is one new command (`ShortRestCommand`, logged
+as `shortRest`) and one new number in the saved state (supply). One rules bump (32 → 33) and one save bump (22 → 23).
+M1-18's Done-when boxes 2 and 3 are ticked. M1-18 stays open for M1-18c.
+
+Owner answers: none was needed. OQ2 (a) of M1-18a (armour may change after a completed rest) is built in M1-18c.
+
+FYIs for the owner (no answer needed):
+- A real run has 0 supply until M1-19 hands out the starting 2, so every rest there is refused and the demo does not
+  change.
+- A rest with nothing to regain is allowed, and it spends the supply.
+- Until M1-35, any living enemy in line of sight of any living party member blocks a rest, at any distance, even if the
+  party is Hidden.
+- An enemy that comes into view interrupts the rest, on tick 20 too. No fight starts by itself: that is M1-35's.
+- An interrupted rest keeps the ticks that passed and what they did, such as Bleeding damage and expired conditions.
+- The preview shows the numbers before any damage the ticks do. Example: a hero at 5 HP with Bleeding 1 is shown 15 and
+  ends at 12.
+- A rest refills the `rest` pools of every item, those that enemies carry or that lie on the ground included. M1-23
+  settles whether it should.
+- Saves and command logs written before this PR are refused.
+
+Lead's calls (one line each; the plan has the detail):
+1. What a rest gives was built before the command, so no commit has a rest that passes time and gives nothing.
+2. The save version rose with the supply field, the rules version with the command. The `shortRest` log line shares
+   save version 23.
+3. `Rests.Preview` is added; the carried design had only the check. It shows each member's HP after and the supply
+   left. It never plays the ticks out, because from M1-35 that would reveal patrols.
+4. A fight that begins and is won inside one tick still interrupts, so the rest also compares the fight count.
+5. `RestInterrupted` reports whole ticks passed. It can be 0, when a fight begins in the first tick's turn-start steps.
+6. The two new reasons belong to the ability model (doc `ab`), which owns the rest and supply.
+7. The tick split is tested against a tick written out separately in the tests (`TickReference`), because a real wait
+   move runs the same code as a rest tick.
+
+Corrections to the research (the carried design):
+- It read "a fight began" from the fight being active. That misses a fight already won (call 4).
+- Its comparison with 20 real wait moves is not an independent check, for the reason in call 7. Both comparisons are
+  kept.
+- Its refusal list left out `RunEnded` and `DecisionPending`. The check returns both first, so a caller other than the
+  engine gets the same answer.
+
+Rulings made while building:
+- `Awareness.AnyHostileAware` and `AbilityUse.SeenByEnemy` (Hide's check) contain the same loop. It stays duplicated
+  until M1-35, which replaces the first; sharing it would tie Hide to a stand-in. Cost if wrong: one repeated loop.
+- Three tests were added beyond the plan:
+  - `RestsTests.A_hidden_member_in_view_still_blocks` pins that Hidden is ignored for now.
+  - `RestsTests.An_untrained_member_adds_nothing`: the planned row could not notice a missing training check, because
+    an untrained member's bonus is already 0. This test gives that member a bonus from an effect.
+  - `ShortRestCommandTests.A_fight_the_completion_starts_is_settled`: without it, no test noticed when the settle step
+    after the completion was removed.
+- Two deliberate faults failed no test, because neither can change a result:
+  - Awareness without its "is a party member" filter: with two factions and a line of sight that is the same both ways,
+    the same pairs are found.
+  - The interruption check without "a fight is active": no fight is active when a rest starts, and every fight start
+    raises the fight count, which is also checked. Both checks stay.
+
+Behaviour changes:
+- `shortRest` exists. Its refusals, first reason wins: `RunEnded`, `DecisionPending`, `InCombat`, `HostileAware` ("An
+  enemy can see you"), `NoSupply` ("No supply"). A refusal costs nothing.
+- A completed rest, in order: the ticks, 1 supply spent, the heals in unit order, the `rest` pools, `RestCompleted`. A
+  heal ends the conditions that a heal cures, such as Bleeding.
+- The limit of 64 trigger firings applies to each tick of a rest and to its completion, not to the whole rest. For
+  every other command it is unchanged.
+- `items/inventory.json` gains `supplyCap` 3 and `supplyStart` 2. A save with more supply than the cap loads and keeps
+  it.
+- Every other command behaves as before.
+- Saves and logs of version 22 are refused (M1 practice; migration is M2).
+
+Test numbers that moved:
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_thirty_two` → `..._thirty_three`: 32 → 33;
+  `PersistenceTests.The_save_version_is_twenty_two` → `..._twenty_three`: 22 → 23; and
+  `ItemModelTests.A_new_state_has_no_items_next_id_1_coin_0_and_every_unit_on_set_A`, which now says `supply_0` too.
+- Re-pinned, because a save now ends with `supply`: three rows of `ItemPersistenceTests` and
+  `TurnIdTests.TurnId_round_trips_and_reaches_the_digest`.
+- Extended lists: `CommandCoverageTests` (16 → 17 command types), `EventCoverageTests` (51 → 54 event types) and the
+  item event list of `InventoryFoldTests`.
+- New files: `RestsTests` (39), `ShortRestCommandTests` (22), `SupplyTests` (6) and `TickSplitTests` (6), with the
+  helpers `RestFixtures` and `TickReference`.
+- New in existing classes: `CommandLogTests` +13, `ItemContentTests` +6, `ItemPersistenceTests` +4, and
+  `InventoryFoldTests`, `PersistenceTests` and `ReactionReplayTests` +1 each.
+- The random item harness (`InventoryReplayTests`) rests too, with no new test case. It must reach a completed rest,
+  one that refills a spent pool, and the refusals `InCombat`, `HostileAware` and `NoSupply`. It never reaches an
+  interrupted rest; `ShortRestCommandTests` covers those.
+
+Versions and evidence:
+- Rules version 33, save version 23, `GenVersion` 1. `ContentHashes.g.cs`: `Manifest` and `Display` moved; `GenContent`
+  and `StreamHandles.g.cs` did not.
+- Core.Tests 8,326 → 8,425 (by task: 8,332, 8,350, 8,358, 8,389, 8,424, 8,425); Analyzers.Tests 308.
+
+Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md), [m2-full-run.md](m2-full-run.md) or
+[m3-between-runs.md](m3-between-runs.md) ("M1-18b"):
+- To M1-18c: where a completed rest is recorded, and an armour change in box 2's replay row.
+- To M1-19: the starting supply.
+- To M1-23, a question: should a rest refill the items of enemies?
+- To M1-25: the Rest button and the displays of the three new events.
+- To M1-33: found supply.
+- To M1-35: real awareness, for the check and the interruption; the order of the events when a fight interrupts; a fix
+  to the tick's first half before a fight can start there; an interrupted-rest replay; the patrol warning.
+- To M1-37: the rest screen and supply on the party bar.
+- To M2-02: `untilRest`, Weary, get up, Treat and Slot Renewal. To M2-16 and M3-07: the room bans. To M2-20: the camp's
+  supply.
+
+M1-18 Done-when check:
+- Box 2 is ticked: `ReactionReplayTests.A_rest_between_two_fights_replays_identically` plays a fight, a drink, a rest
+  and a second fight, and saves and reloads at every point. The second fight spends the pool that the rest refilled;
+  without the rest it cannot.
+- Box 3 is ticked: `ShortRestCommandTests.An_interrupted_rest_equals_the_same_number_of_bare_ticks`, at ticks 3 and 20.
+  An interrupted rest leaves exactly the state that the same number of plain ticks leaves. The box's text now says so.
+- Next step after merge: M1-18c (armour at a rest, and M1-18's close-out).
 
 ### AR 17.1 on the M1 data
 
@@ -4029,4 +4145,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-18b (supply and the short rest, the second PR of [M1-18](m1-vertical-slice.md#m1-18-healing-rests-and-supply)), once M1-18a is merged.
+**Next step to start:** M1-18c (armour at a rest, the third and last PR of [M1-18](m1-vertical-slice.md#m1-18-healing-rests-and-supply)), once M1-18b is merged.

@@ -1349,10 +1349,15 @@ The build fails when:
 ### 15.1 Resting
 
 - A short rest can start only out of combat with no hostile unit aware of
-  the party. **(settled)**
+  the party. **(settled)** As built, until M1-35 "aware" means a living
+  enemy with line of sight to a living party member, Hidden or not
+  **(M1-18b)**.
 - It takes 20 ticks, during which the world advances. If a patrol notices
   the party, combat starts, no supply is spent and nothing is gained.
-  **(lead's call)**
+  **(lead's call)** As built, an enemy that comes into view on any tick,
+  the last included, interrupts the rest; until M1-35 that alone starts no
+  combat. An interrupted rest keeps the ticks that passed and what they
+  did **(M1-18b)**.
 - There is no guaranteed safe spot. **(agreed)** Before the player confirms,
   the core reports the `PatrolForecast` window over known patrols with the
   `noticing` predicate: earned forecasts only, and a glimpsed patrol shows
@@ -1392,7 +1397,9 @@ The build fails when:
 - Order: Downed companions get up on 1 hit point → Treat attempts →
   each unit regains its Recovery in hit points **(settled)** plus the
   Medicine bonus → `rest` pools reset → each caster's Slot Renewal (6.5).
-  **(change DH-12, death and healing design 11.3)**
+  **(change DH-12, death and healing design 11.3)** As built in M1: the
+  supply, then each living member's Recovery plus the Medicine bonus, then
+  the `rest` pools. Get up, Treat and Slot Renewal are M2 **(M1-18b)**.
 - The best trained Medicine member adds Wisdom + proficiency to every
   unit's Recovery. Medicine mastery's signature use is the builders' to
   choose. **(settled that it is the builders')**
@@ -1404,7 +1411,9 @@ The build fails when:
 - The run starts with 2 supply. Each camp gives 1. Each floor holds 1–2
   more as loot, and more can be bought at camp.
 - The party carries at most 3. Supply **uses no slots**: it is an integer
-  party counter, never an item. **(change I-6, items design 5.3)**
+  party counter, never an item. **(change I-6, items design 5.3)** The
+  start and the cap are the tuning keys `supplyStart` and `supplyCap`
+  (items design 5.1) **(M1-18b)**.
 - Target: about two short rests per floor of 4–6 fights plus the boss.
 - `supplyMainPathMin` 1: at least one found supply cache is in a
   main-path container before the boss room, needing no optional fight and

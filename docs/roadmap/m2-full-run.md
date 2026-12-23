@@ -46,10 +46,18 @@ Treat and tonics.
 
 **Depends on:** M2-01; decision D-20.
 
-Carried from M1-18a: a Downed unit cannot drink. `untilRest` ends at a
-rest; get up, Treat and Slot Renewal join the rest's completion order.
-Healing blocks (Withered) go after the potion's minimum of 1, with
+Carried from M1-18a: a Downed unit cannot drink. Healing blocks
+(Withered) go after the potion's minimum of 1, with
 `HealApplied.blocked`.
+
+Carried from M1-18b (and M1-18a), all in `Rests.Complete`:
+- Get up and Treat go before the heals; Slot Renewal goes after the
+  `rest` pools.
+- `untilRest` ends after Slot Renewal, last in the order. Until it is
+  handled, `RestsTests.No_M1_content_lasts_until_a_rest_or_camp` fails on
+  any content that uses it.
+- Weary clears one level per rest (conditions design 18.10); it does not
+  end outright.
 
 **Done when:**
 - [ ] CO 20.1 validators pass on the M2 catalogue.
@@ -354,6 +362,9 @@ misses its target.
 
 **Depends on:** M2-15.
 
+Carried from M1-18b: the Sanctum's rest ban (AB 15.1) goes in
+`Rests.Check` right after `InCombat`, where a comment marks the place.
+
 **Done when:**
 - [ ] V17 full passes; `BossCourtBreakable`, `RenditionParity` pass.
 - [ ] `boss9` vector test passes.
@@ -430,6 +441,9 @@ CH-16, CH-18, CH-19; ITEMS 10.3–10.6.
 **Depends on:** M2-19.
 
 Carried from M1-18a: selling and bartering destroy items (ITEMS 18.1).
+
+Carried from M1-18b: a camp gives 1 supply (AB 15.3) through
+`Supply.Gain`, with its own `SupplySource` member.
 
 **Done when:**
 - [ ] V20 M2 rows pass (`CampProbeResistance`, `LoreInert`, …).

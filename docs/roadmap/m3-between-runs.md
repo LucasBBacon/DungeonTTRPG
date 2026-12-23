@@ -101,6 +101,10 @@ XI-27; CC-97, CC-131.
 
 **Depends on:** M3-06.
 
+Carried from M1-18b: the Dare and Wager rest bans (AB 15.1, DH 11.3) go
+in `Rests.Check` right after `InCombat`, beside the Sanctum ban, each
+with its own reason.
+
 **Done when:**
 - [ ] SV 7 M3 stream rows live (`windfall`, `wager`, `twinCoffer`,
   `h:envSave` Plunge and Dare, `h:windfallSteal`).

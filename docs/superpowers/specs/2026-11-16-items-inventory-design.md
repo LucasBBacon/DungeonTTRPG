@@ -225,6 +225,7 @@ without migrating any data. **(agreed)**
 
 ```json
 { "packBase": 3, "packMin": 2, "bulkySize": 2, "supplyCap": 3,
+  "supplyStart": 2,
   "beltSlots": 2, "beltSlotsMax": 3, "trinketSlots": 2, "weaponSets": 2,
   "stackMax": { "potion": 3, "tonic": 3, "flask": 2, "coating": 2,
                 "remedy": 1, "scroll": 1, "wand": 1, "talisman": 1 },
@@ -367,6 +368,8 @@ about 14 slots, so a recruit is also a gain in capacity.
   It uses **no slots**: putting it in slots too would cap it twice and add
   a "who carries the rations" step with no tactical content (change I-6).
   **Supply is an integer in party state and is never an item instance.**
+  Built as `GameState.Supply`: `Supply.Gain` banks a gain up to the cap
+  and returns the excess **(M1-18b)**.
   Found supply is banked up to the cap; any excess becomes the
   `supplyCount` of the fight's leftovers marker (section 9), which banks it
   up to the cap when reopened. The `supply` record exists only for its
@@ -583,7 +586,9 @@ is taken; M2, reserved in M1-15a) **(M1-15a plan call 6)**,
 **(change TK-10)**, `FlaskThisTurn` (consumables design 18.4) **(change
 CN-9)**, `NotOnBelt` ("Not on your belt": the potion is not on the
 drinker's own belt) and `FullHealth` ("Already at full health": the
-drinker is at its maximum HP) **(M1-18a)**, `Guarded` (Grab and attacks on a Dormant Windfall Truant, and
+drinker is at its maximum HP) **(M1-18a)**, `HostileAware` ("An enemy
+can see you") and `NoSupply` ("No supply"), the ability model's reasons
+for a refused short rest (ability model 15) **(M1-18b)**, `Guarded` (Grab and attacks on a Dormant Windfall Truant, and
 Take on its spilled coin, while its host group is unresolved; Steal is
 the only verb; loot sources design 4.7.5, 4.7.8) **(change LP-3; M3)**,
 and Later `ServiceUsed` and `NotBarterable`. `Untrained`
@@ -2076,6 +2081,9 @@ comparison 2026-11-23, CC-40), `ItemRecharged` (camp, and Later
   one dose. `ItemDestroyed{item, from, reason}` carries the place the
   item was at; after a last dose it follows the `ItemUsed`
   **(M1-18a)**.
+- `SupplyChanged{delta, source}`: `source` is `Start` (the run's starting
+  supply) or `Rest` (a completed short rest). M1-33 adds found supply's
+  **(M1-18b)**.
 - None of the item events is a rule event: none fires triggers or is
   held **(M1-15a plan call 4; M1-15b plan call 2)**.
 - Existing, unchanged: `LootSummary` (enemies 19.3).
@@ -2272,7 +2280,9 @@ Invariants, asserted as property tests:
   18.1 death rows instead: the holder is gone, the item is on the ground,
   and its fight id is the current fight's, or 0 out of combat **(M1-15b,
   owner 2026-12-05, ruling 3)**;
-- `known` only grows; supply stays within 0 and `supplyCap`;
+- `known` only grows; supply is never below 0 and never rises
+  above `supplyCap`; a save already above the cap loads and is not cut
+  **(M1-18b)**;
 - at most `trinketRarePerFloorMax` Rare trinkets per floor across all
   channels; once the floor's count is reached, Rare trinket draws are
   excluded from the weight table for the floor's remaining draws, in
