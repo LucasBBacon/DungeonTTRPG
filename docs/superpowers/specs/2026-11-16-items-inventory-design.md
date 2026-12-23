@@ -581,7 +581,9 @@ is taken; M2, reserved in M1-15a) **(M1-15a plan call 6)**,
 `ReactionCap`, `ButtonCap`, `DuplicateAnswer`, `AlreadyWarded`,
 `AlreadyWardedThisFight`, `TrinketHelpedLimit` (trinkets design 15)
 **(change TK-10)**, `FlaskThisTurn` (consumables design 18.4) **(change
-CN-9)**, `Guarded` (Grab and attacks on a Dormant Windfall Truant, and
+CN-9)**, `NotOnBelt` ("Not on your belt": the potion is not on the
+drinker's own belt) and `FullHealth` ("Already at full health": the
+drinker is at its maximum HP) **(M1-18a)**, `Guarded` (Grab and attacks on a Dormant Windfall Truant, and
 Take on its spilled coin, while its host group is unresolved; Steal is
 the only verb; loot sources design 4.7.5, 4.7.8) **(change LP-3; M3)**,
 and Later `ServiceUsed` and `NotBarterable`. `Untrained`
@@ -2004,7 +2006,7 @@ no other occurs.
 | (no location change) | (no location change) | set swap: the unit's active set flips between A and B | combat (bonus action) or out of combat | `WeaponSetsSwapped{unit}` **(M1-15a, owner 2026-12-05; built in M1-15b)** |
 | `weaponSet(active, main)` | `weaponSet(active, off)` | the hand swap: the two weapons of the active set change hands (W 11.3) | combat (bonus action; it counts as the set swap) or out of combat (free; also the party view) | `ItemMoved` ×2 **(M1-16c-2 lead's call 11)** |
 | `shop`, `trader` | 6.2 placement (armour and trinkets to a pack at a trader) | Buy, barter | camp; trader (Later) | `ItemBought`, `CoinChanged` |
-| party place | deleted | use to 0, Sell, barter offer | any; camp; trader | `ItemDestroyed{usedUp}`, `ItemSold`, `ItemBartered` |
+| party place | deleted | use to 0, Sell, barter offer | any; camp; trader | `ItemDestroyed{usedUp}`, `ItemSold`, `ItemBartered` (the `usedUp` half is built, from `belt` only **(M1-18a)**) |
 | unequipped carried item | deleted | offered as a Curiosity's price (events design 4.4.4) **(change EV-9, M2)** | out of combat | `ItemDestroyed{offered}` |
 | an offer set's unchosen option (the boss card, the Wager cage set, the Parting Fare, the Twin Coffer's unused identity) | deleted | the choice resolves (loot economy design 6.3) **(change LE-4, M2; change LE-21, M3)** (cross-document comparison 2026-11-23, CC-40) | out of combat | `ItemDestroyed{dreamedAway}` |
 | party place (`boundToUnitId` set) | deleted | on dismissal or same-visit undo of its unit (companions design 7.6) **(change CMP-21)** | camp | `ItemDestroyed{dismissed}` |
@@ -2069,6 +2071,11 @@ comparison 2026-11-23, CC-40), `ItemRecharged` (camp, and Later
 - `ItemChargeSpent{unit, item, pool}`: one use of an item property pool
   (`pool` is the property id); the fold raises the instance's spent count
   by 1 **(M1-16e-3)**.
+- `ItemUsed{item, unit, target, mode}` carries no location, as
+  `ItemChargeSpent` does not: the fold reads the item's place. It takes
+  one dose. `ItemDestroyed{item, from, reason}` carries the place the
+  item was at; after a last dose it follows the `ItemUsed`
+  **(M1-18a)**.
 - None of the item events is a rule event: none fires triggers or is
   held **(M1-15a plan call 4; M1-15b plan call 2)**.
 - Existing, unchanged: `LootSummary` (enemies 19.3).

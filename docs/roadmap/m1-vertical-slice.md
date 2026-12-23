@@ -2205,16 +2205,151 @@ DH-37, DH-39, DH-40, HE-1.
 
 **Depends on:** M1-17.
 
+**Split (M1-18a lead's call 1, 2026-12-23).** M1-18 ships as three PRs,
+each with its own plan; the owner answers and lead's calls are in the
+[README notes](README.md#m1-18a-notes-for-owners). Each PR bumps the
+rules version and the save version once.
+- **M1-18a, drinking**
+  ([plan](../superpowers/plans/2026-12-23-m1-18a-drinking.md);
+  **built**; rules 32, save 22): `DrinkCommand` in and out of combat; the
+  potion's `use` block and its SRD credit; `ItemUsed` and
+  `ItemDestroyed{usedUp}`; `Healing.Gain` reports `HealApplied` and
+  refuses an ended run. Done-when share: box 1.
+- **M1-18b, supply and the short rest** (rules 33, save 23): the supply
+  counter, `ShortRestCommand` and the `rest` refills. Done-when share:
+  boxes 2 and 3.
+- **M1-18c, armour at a rest** (rules 34, save 24): `ItemEquipped`, the
+  window in which armour may change, and M1-18's close-out.
+
+The designs of M1-18b and M1-18c follow. They were researched with
+M1-18a and are carried here from it; each PR's plan starts from its
+design.
+
+#### Design carried to M1-18b: supply and the short rest (rules 33, save 23, boxes 2 and 3)
+
+- **Reuse from M1-18a:** append `HealSource.Rest`; `SaveText`; extend
+  both coverage tests.
+- **Supply state.** `GameState.Supply` (int, appended, default 0), a
+  digest field (`StateRecord` 25 → 26), a save field and a load check of
+  at least 0.
+  - `SupplySource { Start, Rest }` (M1-33 appends its own);
+    `SupplyChanged(int Delta, SupplySource Source)`, folded in
+    `InventoryFold`, refusing a zero delta and a result below 0.
+  - `inventory.json`: `supplyCap` 3 (at least 1) and `supplyStart` 2 (0
+    to the cap).
+  - `Supply.Gain(rules, s, amount, source)` banks up to the cap and
+    returns the excess. A save above the cap loads, but supply never
+    rises above the cap.
+- **Command.** `ShortRestCommand` has no fields (log `shortRest`) and
+  runs to completion in one `Apply`, so no half-finished rest is saved.
+  A rest is 20 ticks: Tick + 20, Phase + 60. There is no `RestStarted`
+  event.
+- **Refusals, in order:** `InCombat`; `HostileAware` (new, "An enemy can
+  see you"); `NoSupply` (new, "No supply"). The M2 Sanctum ban and the
+  M3 room bans go right after `InCombat`; a comment marks the place. The
+  check is public, as `Drinking.Preview` is.
+- **Awareness stand-in.** `Awareness.AnyHostileAware(s)`: a living unit
+  of another faction can see a living party unit (`Sight.CanSee`).
+  Hidden is ignored, which errs towards refusing.
+- **Engine route.** Split `ApplyTick` into a begin half and an end half;
+  existing tests pass unedited. Route `ShortRestCommand` before the
+  command switch with an early return, as `ApplyTick`: its events must
+  not be dispatched twice. Each rest tick is a fresh trigger counter,
+  the begin half, Phase + 1 with `ClockStep.Act`, the end half with
+  `s.Tick + 1` (the running state, not the command's input), then
+  `Settle`.
+- **Stop** after any tick, tick 20 included, on Ended (`RunEnded` last),
+  Combat, or an aware hostile; the last two raise `RestInterrupted(int
+  Ticks)`. Pending cannot happen in M1, so it throws. An interrupted
+  rest keeps its elapsed ticks and gives no benefit.
+- **Completion, in order (AB 15.2, DH 11.3):** `SupplyChanged(-1,
+  Rest)`; per living party unit in id order, `Healing.Gain(Recovery +
+  bonus, Rest)`; `Pools.Refill(unit, Rest)` for party units only;
+  `ItemPools.Refilled(Rest)`; `RestCompleted`. These dispatch once, on a
+  fresh counter, then `Settle`. The bonus is the best
+  `medicineRestBonus` among living party units trained in Medicine, at
+  least 0, read once. A rest with nothing to regain is allowed. Rest
+  events stay out of `RuleEvents.Core`.
+- **Box 2 (replay at every split):** a fight spends a `rest` pool and
+  HP; win; drink; rest; step; a fixture adds foe 2 **after the rest** (a
+  visible enemy would refuse it); the second fight spends the pool
+  again. Control: without the rest, the second spend is refused.
+- **Box 3:** a hero effect with a `conditionEnded` trigger moves a
+  walled-off enemy into view, at ticks 3 and 20. The trigger sits on a
+  separate effect, because a condition's own never fires. Supply, HP and
+  `rest` pools are unchanged, and the state equals the same number of
+  bare ticks. Also compare 20 bare rest ticks with 20 real wait moves
+  through `Engine.Apply`, as an independent oracle.
+- **Also test:** a `conditionEnded` hook fires exactly once per expiry
+  across a completed rest; every `rest` property refills and no `fight`
+  pool does; DH 8's rest column with and without Medicine; potion
+  against rest differs by exactly the bonus; a rest in combat is refused
+  with Adamant and Unbowed spends intact; over 64 firings spread across
+  a rest do not throw (the bound is per tick); no M1 content uses
+  `untilRest` or `untilCamp`. The random harness applies
+  `ItemPools.Refilled(Rest)` at `RestCompleted`, because that refill is
+  silent.
+- **Docs that become false:** ITEMS 5.1, 7.3, 18.3, 19.2; AB 15; box 3
+  below (the bare-ticks reading); "rest pools never refill in M1" (the
+  M1-16e-3 bullet of [M1-16e](#m1-16e-weapon-property-engine); the
+  README's M1-16e-3 notes, twice, and M1-16e-4 notes); the per-command
+  trigger-bound text in `Engine.Apply`, `TriggerDispatch.cs` and
+  `TriggerLoopException.cs`.
+
+#### Design carried to M1-18c: armour at a rest (rules 34, save 24)
+
+- **Window (OQ2 (a)).** `RestMark(long Tick, int FightCount)`;
+  `GameState.Rested` is null until a rest completes. Armour may change
+  while no fight is active and both numbers still match the state. It
+  closes on the next tick or fight; item moves and set swaps leave it
+  open. A tick alone is not enough, because an opener takes no tick.
+- **`Rested` is saved shape:** a digest field, a DTO field, a
+  field-reach test row, and a load check (`0 <= Tick <= s.Tick`, `0 <=
+  FightCount <= s.FightCount`). The rest handler writes it before the
+  completion events are dispatched, and `RestCompleted` reports it, as
+  handlers do for HP.
+- **`ItemEquipped(int Item, ItemLocation From, ItemLocation To)`** with
+  its fold case and rows, out of combat only: Pack or Armour → Armour,
+  and Armour → Pack. Taking armour off uses the same event. A swap emits
+  two events, the displaced piece first. One helper picks `ItemEquipped`
+  when either end is an `ArmourSlot`, `IntoPack` included; armour stays
+  forbidden to `ItemMoved`. The fold checks the phase, never the rest.
+- **Handler order:** `UnknownItem`, `UnknownUnit`, `InCombat`,
+  `InvalidTarget`, `Untrained` (armour entering an armour slot, either
+  way in an exchange), `RestOnly`, then as today. `InvalidTarget` gains
+  "an item entering the armour slot is not armour", which nothing checks
+  today.
+- **`PartyView.PreviewMove`** is public and returns the error and
+  `Armour.StrengthWarning`, a warning that never refuses.
+- **Re-confirm with tests:** per item equals per (unit, property) for
+  `fight` pools holds, because armour cannot change inside a fight and
+  every fight start refills every instance; amend AR:2179-2181 to say
+  that. For M2: in a Sanctum, where `fight` pools stay unreset, an
+  armour swap could be worth a fresh Ringed. `CritCapTests` holds, given
+  that a rest is refused in combat and refills only when it completes.
+- **Tests:** don, swap, doff; pool spends stay on the item; the window
+  shuts on a step, a drink, and a fight won without a tick; it survives
+  save and load; an interrupted rest leaves it shut; `Untrained` beats
+  `RestOnly`. Rewrite
+  `WeaponSetRulesTests.Armour_change_is_never_allowed_in_15a`, the
+  armour clause of `InventoryAssert.Holds` and the transition sweep;
+  `PartyViewTests`' sword row becomes `InvalidTarget`. Extend box 2's
+  replay row with an armour change.
+- **Docs that become false:** Commands.cs:117; PartyView.cs:17-25,
+  :77-78, :193; Inventory.cs:177-180; Transitions.cs:14-15;
+  `CommandError.Untrained`'s doc; ITEMS 18.1 and 19.2.
+
 **Delivers:**
 - Healing Potion: bonus action from your own belt, heals Recovery;
-  stacks of 3.
+  stacks of 3 (**built** in M1-18a).
 - Short rest: 20 ticks, no aware hostile, interrupted rests gain nothing;
   completion order (Recovery + Medicine bonus, then `rest` pools).
 - Supply counter (start 2, cap 3).
 - The potion and the short rest route every HP gain through `Healing.Gain`
-  (M1-13a), so heal cures such as Bleeding end. Carried from M1-13a:
-  decide whether `Healing.Gain` refuses an ended run (today it does not,
-  so a caller could append events after `RunEnded`).
+  (M1-13a), so heal cures such as Bleeding end (the potion **built** in
+  M1-18a; the rest is M1-18b's). Carried from M1-13a: decide whether
+  `Healing.Gain` refuses an ended run (**built** in M1-18a: it throws, as
+  `Harm.Deal` does).
 - Carried from M1-15a:
   - Defines `ItemEquipped`, the armour move, with its fold case and its
     transition rows (M1-15a's table has no `armour` rows), and emits it
@@ -2224,7 +2359,8 @@ DH-37, DH-39, DH-40, HE-1.
     through `ItemEquipped`, never `ItemMoved` (the fold refuses an armour
     `ItemMoved`).
   - Drinking: `ItemUsed` and `ItemDestroyed{usedUp}` (a stack at count 0
-    is deleted), with their fold cases and transition rows.
+    is deleted), with their fold cases and transition rows (**built** in
+    M1-18a).
   - Supply (`SupplyChanged`) and its ITEMS 19.2 bound.
 - Carried from M1-16e (M1-16e-3): the refill of item-owned `rest` pools
   at a rest (M1-16e-3 spends them but does not refill them). The reader
@@ -2251,7 +2387,8 @@ DH-37, DH-39, DH-40, HE-1.
   `CombatActive` and that `CritCapTests`' argument still holds.
 
 **Done when:**
-- [ ] CN 19.2: heal equals Recovery without the Medicine bonus (test).
+- [x] CN 19.2: heal equals Recovery without the Medicine bonus (test).
+  M1-18a: `DrinkingTests.A_potion_heals_exactly_Recovery`.
 - [ ] Replay across a rest is identical (AB 16).
 - [ ] An interrupted rest changes nothing (test).
 
@@ -2290,7 +2427,8 @@ DH-37, DH-39, DH-40, HE-1.
   `leaveZone` reaction, from M1-16's weapon choice; no content OA record
   ships, owner answer Q2 of 2026-12-05) and Disengage (`act.disengage`).
 - Carried from M1-15a: kit issue emits `ItemCreated{kit}` (origin
-  `{kit, 0}`, `everHeld` true), then `ItemEquipped` (M1-18's event), and
+  `{kit, 0}`, `everHeld` true), created in place in its slot (no
+  `ItemEquipped`: From would equal To; amended by M1-18a), and
   `CoinChanged{delta: 15, source: kit}`, in ITEMS 18.1's creation order.
   The second kit potion is `ItemCreated` at belt 1, then `ItemMerged`
   into belt 0, which M1-15a's Belt → Belt merge row already allows.
@@ -2314,6 +2452,10 @@ DH-37, DH-39, DH-40, HE-1.
   - the budget stores one `ActionWeapon` id, so a second Loading weapon
     in the same action overwrites the first (M1-16b-2 plan call 12);
     revisit if Extra Attack lets two Loading weapons share an action.
+- Carried from M1-18a: the kit creates its potions and armour in place,
+  because an `ItemEquipped` whose `From` equals `To` will be refused
+  (M1-18c). Kit issue also emits `SupplyChanged(supplyStart, Start)`
+  (M1-18b's event); until then a real run has 0 supply.
 
 **Done when:**
 - [ ] `content.*` class rows pass (`MissingRestDefensiveTool`,
@@ -2370,6 +2512,8 @@ Carried from M1-16e-4: Bar the Way and Lunging (W:1066-1078). A grant
 taken before the stop: does the stop also end its unused squares? A
 grant taken after the stop adds, as Dash does. `Lunging.GrantedStep`
 must read the stopped marker accordingly.
+Carried from M1-18a: Patch Up heals through `Healing.Gain` with its own
+new `HealSource` member.
 
 **Done when:**
 - [ ] `HewCeiling` and `TechniquePickerSize` pass.
@@ -2403,8 +2547,12 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   draws; overflow recorded. Combat-end order when deferred: kill shares
   at the pre-Top-up level, then the Top-up, then one level-up screen.
   (Its trigger is wired in M1-35.)
-- The level-up Δ routes every HP gain through `Healing.Gain` (M1-13a),
-  so heal cures such as Bleeding end.
+- The level-up Δ ends heal-cured conditions such as Bleeding but is not
+  reported as a heal: it does not go through `Healing.Gain`, which raises
+  `HealApplied` since M1-18a (DH 7.4; see the carry from M1-18a).
+- Carried from M1-18a: the level-up HP must get the `heal` cure without
+  reporting a heal (DH 7.4 says it is not a healing source): for example
+  an inner method of `Healing` that raises no event.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -2673,6 +2821,8 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   Unbowed line and the gear spent-state (AR-25).
 - Carried from M1-17g-2: AI scoring reads the Adamant-folded expected
   damage and the spent state.
+- Carried from M1-18a: a question to settle here: should enemies' item
+  pools refill at the party's rest (M1-18b)?
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -2849,6 +2999,10 @@ Old Ragged in a hand-built room.
 - Carried from the open questions rulings (2026-12-09; M1-25 at the latest, **lead's call**), unless an earlier step builds it:
   - The free-interaction denial (ruling 9): `Denies` gains a free-interaction flag, read for `CostKind.Free`, so an Incapacitated or Surprised unit cannot pick up; pickup gets the denial step, and `PickUpTests.A_stunned_unit_can_pick_up_in_M1` flips. The lockout test still reads only the action and bonus action.
   - With it, pickup refuses a failsafe in combat with `InCombat` (ruling 10; tested with the phial in M2-03).
+- Carried from M1-18a: the Drink button, greyed by the error of
+  `Drinking.Preview`; the heal preview, with a note that Bleeding ticks
+  first out of combat; displays for `HealApplied`, `ItemUsed` and
+  `ItemDestroyed` (quiet in `GameController` until then).
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -3187,6 +3341,12 @@ with no sink; Descend from floor 1 is victory.)
   [M2-25](m2-full-run.md#m2-25-party-flee). With M1-37 (whichever builds the
   summary): the rows from `ground` and `claimed` to `summary` (ITEMS
   18.1) and the ENM 15.8 auto-gather of the fight's ground items.
+- Carried from M1-18a:
+  - found supply, 1-2 on the floor, at least one on the main path (AB
+    15.3; DH 12.4), with its own `SupplySource` member; the excess over
+    the cap goes to the leftovers' `supplyCount`;
+  - Equip now changes armour without a rest, so re-decide "per item
+    equals per (unit, property)" for `rest` pools (also M1-37).
 
 **Done when:**
 - [ ] V13 (a)(c), (g)(i) on F1 pass; V13 (m) passes with its WO1 clause
@@ -3328,6 +3488,9 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
   [README AR 17.1 table](README.md#ar-171-on-the-m1-data)).
 - Carried from M1-17c: the party-worst passive Stealth reads
   `passiveStealth`, which carries Clatter (AR 7.3).
+- Carried from M1-18a: replace M1-18b's awareness stand-in; put
+  `CombatStarted` after `RestInterrupted`; add an interrupted-rest
+  replay with a real patrol.
 
 **Done when:**
 - [ ] V19t `ExplorationCombatIsolation` passes.
@@ -3428,6 +3591,9 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
   same text `CreditsTests` checks (`CREDITS.md` at the repository root
   is not in the Godot export).
 - Carried from M1-17b: AR 6.4's armour card band ladder.
+- Carried from M1-18a: the rest screen (HP after, supply left), the
+  armour panel, and supply on the party bar. For Equip now and `rest`
+  pools, see M1-33's carry from M1-18a.
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays

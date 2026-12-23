@@ -287,8 +287,8 @@ Owner rulings of 2026-12-03, plan calls and calls made while building, for the o
   reduced from the last tick backwards. "One concentration event" reads as one `DamageDealt` per batch; no
   `damageTaken` rule event is added.
 - Cures (plan call 11): `Cures.Apply` ends instances whose `cures` name the cure, reason `Cured`. `Healing.Gain` heals
-  and then applies the `heal` cure; "gain" means Healed > 0, so an overheal gains nothing. It does not refuse an ended
-  run; M1-18, its first caller, decides.
+  and then applies the `heal` cure; "gain" means Healed > 0, so an overheal gains nothing. Since M1-18a it refuses an
+  ended run (it throws) and reports every heal as `HealApplied`.
 - The Surprised grant (plan call 12): combat-start step 3, before initiative, for a surprised set that callers pass
   empty until M1-35. A unit already under hard control is resisted `AlreadyControlled`. Surprised's source is the unit
   itself. Asleep → Surprised is Later.
@@ -1006,7 +1006,7 @@ what catches it. `W211CheckTests` parses this table.
 | 13 | A family is strictly dominated by another, training ignored | check | `content.W211.StrictDominance` (plan call 6a) |
 | 14 | A top-level group tag has fewer than 3 families across waves | check | `content.W211.GroupTagFamilies`: weapon and focus families, stubs counted, subtags `bow` and `crossbow` not |
 | 15 | A weapon family lacks `improvised` | check | `content.W211.Improvised`, over every weapon family, stubs included |
-| 16 | A record flagged `srd` lacks `srdSource`, or an adapted verb lacks `adapted` | check | `content.W211.SrdSource`, with `W211Checks.SrdAdaptedVerbs` (Cleave, Graze, Push, Topple, Vex) and `W211Checks.SrdVerbs` (those and Nick); since M1-17d-1 it also reads every property record (srd needs srdSource, adapted needs srd) |
+| 16 | A record flagged `srd` lacks `srdSource`, or an adapted verb lacks `adapted` | check | `content.W211.SrdSource`, with `W211Checks.SrdAdaptedVerbs` (Cleave, Graze, Push, Topple, Vex) and `W211Checks.SrdVerbs` (those and Nick); since M1-17d-1 it also reads every property record, and since M1-18a every item record (srd needs srdSource, adapted needs srd) |
 | 17 | A Notched source is on floor 1 or not visible from its type | deferral | Later (Notched) |
 
 Rules 6 (guard half) and 7 (counting) run on real records in M1-22.
@@ -3790,6 +3790,119 @@ M1-17 Done-when check:
   deferrals. This differs from the M1-16 box 1 case, whose carry lay inside its own scope.
 - Nothing from M1-17 blocks M1-18. Next step after merge: M1-18 (Healing, rests and supply), call 22.
 
+### M1-18a notes for owners
+
+M1-18a ([plan](../superpowers/plans/2026-12-23-m1-18a-drinking.md)) is the first of three PRs for M1-18 (lead's call 1).
+A party unit can drink a Healing Potion from its own belt, in and out of combat, and heals exactly its Recovery (CN
+7.2). In combat the drink costs the bonus action; out of combat it takes one tick. One new command (`DrinkCommand`, logged
+as `drink`) runs through one new file (`Drinking`: check, resolve and preview). Items change only through two new folded
+events, `ItemUsed` and `ItemDestroyed{usedUp}`, and HP only through `Healing.Gain`, which now reports every heal as
+`HealApplied` and refuses an ended run. What a potion does is data: a `use` block on its item record. One rules bump
+(31 → 32) and one save bump (21 → 22). M1-18's Done-when box 1 is ticked; boxes 2 and 3 are M1-18b's.
+
+Owner answers:
+- OQ1 (a): a unit at full HP may not drink. The refusal is `FullHealth`, "Already at full health". The check reads the
+  stored state, so a Bleeding unit at full HP out of combat is refused too, although Bleeding would hurt it at the start
+  of that tick.
+- OQ2 (a), for M1-18c and recorded here: after a rest completes, armour may change until the party's next tick or a
+  fight. The text that favoured option (b) is AB 11.4 (AB:1055): "A short rest is one screen with one confirmation."
+
+FYIs for the owner (no answer needed):
+- A Bleeding unit at full HP out of combat is refused (OQ1 (a) reads the stored state).
+- Drinking when only slightly hurt is allowed. The excess is wasted and reported as overheal.
+- An out-of-combat drink takes a tick, and Bleeding ticks before the heal.
+- Even out of combat a hero drinks only from its own belt. The party view moves a potion there for free.
+- No real run has a potion until M1-19's kit, so nothing changes in the demo. Supply does not exist until M1-18b, and a
+  real run starts with none until M1-19.
+- Saves and command logs written before this PR are refused.
+- For the next two PRs: a rest with nothing to regain will be allowed; until M1-35 any living enemy in line of sight
+  blocks a rest; an interrupted rest keeps its elapsed ticks.
+
+Lead's calls (one line each; the plan has the detail):
+1. M1-18 ships as three PRs: 18a drinking (rules 32, save 22, box 1), 18b supply and the short rest (33 / 23, boxes 2
+   and 3), 18c armour at a rest and the close-out (34 / 24).
+2. `DrinkCommand` targets the drinker only. Administer and throw get their own commands in M2.
+3. Out of combat a drink takes one tick, and the potion must still be on the drinker's own belt.
+4. A new reason, `NotOnBelt`: the item is in a pack, in a hand, on the ground or on an ally's belt.
+5. `Healing.Gain` raises `HealApplied` for every heal, a heal of 0 included. M1-21's level-up HP is not a `HealApplied`
+   source (DH 7.4).
+6. `Healing.Gain` throws on an ended run, as `Harm.Deal` does. This settles M1-13a's carry (plan call 11 there).
+7. Using up a stack is a from-only transition table (`Transitions.AllowsAt`), because "deleted" is not a location.
+8. In M1 `use.effect` is written inline on the item; CN 18.3's `use.ability` form arrives in M2. `permille` names a
+   tuning key, never a number.
+9. The save version rises although only the command log changes: snapshots and logs share `Snapshot.CurrentVersion`, so
+   an older build fails with a version error, not with "unknown command type".
+10. The SRD fields (`srd?`, `srdSource?`, `adapted?`) go on the item record, checked by the existing
+    `content.W211.SrdSource`. On `family.potion` they would mark every later potion as SRD-derived, original ones
+    included.
+11. The SRD check that CN 17 asks for is done: read on 2026-12-23 from the official SRD 5.2.1 PDF, p. 99, Adventuring
+    Gear, "Potion of Healing" (a Bonus Action to drink it or to administer it within 5 feet; 2d4 + 2). The name and the
+    bonus action match. Healing Recovery with no roll is our adaptation. `CREDITS.md` names the potion.
+
+Corrections to the research (each in the plan):
+- Two more tests moved than expected: `ItemPropertiesTests.Properties_on_a_non_weapon_are_refused` and
+  `GearItemPropertyTests.A_non_gear_item_with_a_base_properties_or_signature_is_refused` both edited the potion's line by
+  its ending, which moved when the line gained `use`.
+- A test row's constant text cannot hold the save version's number, so the version sweep uses a text token (`SaveText`).
+  A save bump now edits one pin (`PersistenceTests.The_save_version_is_twenty_two`) and adds one older-version row.
+
+Rulings made while building:
+- `DrinkCommandTests.A_drink_the_turn_start_steps_make_invalid_is_refused_and_costs_nothing` is kept. A tick checks the
+  drink again after its turn-start steps. Shipped M1 content cannot reach a refusal there, but any later turn-start
+  trigger can. The test uses a fixture trait. Cost if wrong: one spare test.
+- Box 1's test was proved by a mutation: adding the Medicine rest bonus to the heal fails exactly the four
+  Medicine-trained rows of `DrinkingTests.A_potion_heals_exactly_Recovery`.
+
+Behaviour changes:
+- `drink` exists. Its refusals, first reason wins: `RunEnded`, `DecisionPending`, `UnknownItem`, `UnknownUnit`,
+  `InvalidTarget` (not a party unit, below 1 HP, or an item with no use), `NotOnBelt`; then in combat `NotYourTurn`,
+  `BonusActionDenied`, `NoBonusActionLeft`, or out of combat `BonusActionDenied`; then `FullHealth`. A refusal costs
+  nothing.
+- In combat a drink does not close an open Attack action (AB 7.1).
+- Out of combat the tick's turn-start steps run first: Bleeding ticks, then the heal, then Bleeding ends. The preview
+  (`Drinking.Preview`) shows the numbers before that damage.
+- The last dose removes the stack and frees the belt slot.
+- Saves and logs of version 21 are refused (M1 practice; migration is M2).
+
+Test numbers that moved:
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_thirty_one` → `..._thirty_two`: 31 → 32.
+- Re-pinned (count unchanged; each heal now reports `HealApplied`): `CureTests.Any_HP_gain_ends_heal_cured_instances_Cured`,
+  `CureTests.A_heal_that_gains_nothing_leaves_them` and `CatalogueTests.A_hit_point_gain_ends_Bleeding_Cured`.
+- Deleted: the `use` row of `ItemContentTests.An_item_with_a_later_field_is_refused`, since `use` now loads.
+- New files: `DrinkingTests` (39), `DrinkCommandTests` (13), `CommandCoverageTests` (1: each of the 16 command types has a
+  log sample) and `EventCoverageTests` (1: each of the 51 event types is folded or listed as not folded).
+- New in existing classes: `CommandLogTests` +13, `InventoryFoldTests` +12, `CureTests` +3, `PersistenceTests` +3,
+  `CreditsTests`, `W211CheckTests`, `TransitionTableTests` and `ReactionReplayTests` +1 each. `ItemContentTests` is a net
+  +35.
+- The random item harness (`InventoryReplayTests`) drinks too, with no new test case: one tick out of combat, no draw, and
+  one dose per `ItemUsed`.
+
+Versions and evidence:
+- Rules version 32, save version 22, `GenVersion` 1. `ContentHashes.g.cs`: `Manifest` and `Display` moved; `GenContent`
+  and `StreamHandles.g.cs` did not.
+- Core.Tests 8,192 → 8,316 (by task: 8,196, 8,199, 8,236, 8,249, 8,288, 8,313, 8,316); Analyzers.Tests 308.
+
+Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md) or [m2-full-run.md](m2-full-run.md)
+("Carried from M1-18a"):
+- To M1-18b and M1-18c: their designs, in full, under
+  [M1-18](m1-vertical-slice.md#m1-18-healing-rests-and-supply).
+- To M1-19: the kit creates its potions and armour in place; the starting supply.
+- To M1-20: Patch Up's own `HealSource`.
+- To M1-21: the level-up HP ends heal-cured conditions without reporting a heal.
+- To M1-23, a question: should enemies' item pools refill at the party's rest?
+- To M1-25: the Drink button, the heal preview and the displays of the three new events.
+- To M1-33: found supply; "per item equals per (unit, property)" for `rest` pools once Equip now exists.
+- To M1-35: the real awareness rule in place of M1-18b's stand-in, and an interrupted-rest replay.
+- To M1-37: the rest screen, the armour panel and supply on the party bar.
+- To M2-02, M2-03, M2-10 and M2-20: Downed units and healing blocks; Administer, throwing and Hand over; monsters that
+  drink; selling and bartering.
+
+M1-18 Done-when check:
+- Box 1 is ticked: `DrinkingTests.A_potion_heals_exactly_Recovery` heals exactly Recovery at levels 1, 3, 5 and 10, with
+  and without Medicine training.
+- Boxes 2 (replay across a rest) and 3 (an interrupted rest) stay open for M1-18b, which builds the rest.
+- Next step after merge: M1-18b (supply and the short rest).
+
 ### AR 17.1 on the M1 data
 
 M1-17a lead's call 18 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the armour design, as M1-16a plan
@@ -3816,7 +3929,7 @@ failing fixture still loads, so the check is what catches it. `AR171CheckTests` 
 | 15 | The AC envelope fails at any level, or a 6.4 guard fails at the lowest legal party AC | deferral | M1-22 (the envelope and the 6.4 guards need the enemies attack table and monster rows; `acEnvelope` arrives then); class ceilings M1-19 |
 | 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19 (class `armourTrainingCeiling` and `shieldTraining` data); the training offer kinds and the check M2 |
 | 17 | Piece rules: location verb, `wornOn`, three families per location, nothing above Uncommon | deferral | M2 (pieces) |
-| 18 | A record flagged `srd` lacks `srdSource`, or an adapted record lacks `adapted` | check + refusal | `content.W211.SrdSource` (srd needs `srdSource`, adapted needs srd, on every family and on every property record) and `content.AR171.SrdAdapted`, against the AR 15.1 lists `AR171Checks.SrdArmourFamilies` (leather, hide, chain shirt, chain mail, shield) and `AR171Checks.AdaptedArmourFamilies` (the four armours), and the AR 15 lists `AR171Checks.SrdProperties` and `AR171Checks.AdaptedProperties` (Fitted, Adamant); averbs take no `srd`, `srdSource` or `adapted` keys (every armour verb is original, AR 15) |
+| 18 | A record flagged `srd` lacks `srdSource`, or an adapted record lacks `adapted` | check + refusal | `content.W211.SrdSource` (srd needs `srdSource`, adapted needs srd, on every family, on every property record and, since M1-18a, on every item record) and `content.AR171.SrdAdapted`, against the AR 15.1 lists `AR171Checks.SrdArmourFamilies` (leather, hide, chain shirt, chain mail, shield) and `AR171Checks.AdaptedArmourFamilies` (the four armours), and the AR 15 lists `AR171Checks.SrdProperties` and `AR171Checks.AdaptedProperties` (Fitted, Adamant); averbs take no `srd`, `srdSource` or `adapted` keys (every armour verb is original, AR 15) |
 | 19 | An issued monster loadout is Strained at any legal level shift | deferral | M1-22 |
 
 Rule 11 is built in M1-17d-1 (`content.AR171.OneTable`); rule 14's property half is owned by the live PRs (M1-17d-1, M1-17d-2, M1-17f-1, M1-17f-2, M1-17g-1, M1-17g-2), complete in M1-17g-2, so Done-when box 2 is ticked.
@@ -3915,4 +4028,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-18 (Healing, rests and supply), once M1-17g-2 is merged.
+**Next step to start:** M1-18b (supply and the short rest, the second PR of [M1-18](m1-vertical-slice.md#m1-18-healing-rests-and-supply)), once M1-18a is merged.

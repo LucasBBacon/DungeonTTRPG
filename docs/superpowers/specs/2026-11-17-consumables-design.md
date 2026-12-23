@@ -1530,8 +1530,9 @@ a vendor counter outside this count.
   shapes in section 16) are adapted under CC-BY-4.0 and attributed in the
   credits **(settled, main design 2)**.
 - Every record flagged `srd` cites `srdSource`, **checked against SRD
-  5.2.1 before data is written**. The 5.2 Spell Scroll wording and the
-  2024 bonus-action potion rule were not re-checked.
+  5.2.1 before data is written**. The 2024 bonus-action potion rule was
+  checked against SRD 5.2.1 p. 99 ("Potion of Healing") on 2026-12-23 and
+  matches **(M1-18a)**. The 5.2 Spell Scroll wording was not re-checked.
 - Ideas from the games in 4.1 are labelled original and carry no names
   from them (no game's item or perk names).
 - CN-24 adds consumables to the main design credits pointer.
@@ -1687,6 +1688,15 @@ alters a saved stack's dose count (change SV-15)) (CN-2)
 The potion and talisman records declare no `pools`: their stack pools are
 derived (18.2).
 
+**As built in M1-18a:** the potion writes its effect inline, `"use":
+{"effect": {"kind": "healRecovery", "permille": "potionPermille"},
+"targets": [...]}`, with the one `self` entry above. `permille` names a
+key of the `consumables` block in `items/inventory.json`. The record also
+carries `srd`, `srdSource` and `adapted`. The ability-record form
+(`use.ability`), `difficulty`, the other targets, `channels` and
+`monsterProfile` come later (the ability form and the other targets in
+M2).
+
 ### 18.4 State, events and greyed reasons
 
 - **State:** a unit's turn budget gains `offensiveFlaskUsed` (bool; set
@@ -1698,9 +1708,11 @@ derived (18.2).
 - **Events:** `ItemUsed{instance, unit, target, mode: self | adjacentAlly
   | thrown | inClass | outOfClass}`; `ItemReadFailed{instance, unit}`;
   `ItemTriggered{instance, unit, trigger}`; plus the existing
-  `ItemDestroyed{usedUp}` (CN-9).
+  `ItemDestroyed{usedUp}` (CN-9). As built, `ItemUsed{item, unit, target,
+  mode}` has mode `self` only; the other modes are M2 **(M1-18a)**.
 - **Greyed reasons:** existing `Untrained`, `NotInCombat` and the ability
-  model's camp-spend reason; new `FlaskThisTurn` (CN-9). Target-dependent
+  model's camp-spend reason; new `FlaskThisTurn` (CN-9); new for drinking,
+  `NotOnBelt` and `FullHealth` (items design 7.3) **(M1-18a)**. Target-dependent
   reasons (a Downed target, out of range) are shown on the cursor
   (ability model 15.4).
 
@@ -2227,7 +2239,9 @@ inside the client's answers)**
   the rest of the proposal stands.
 - SRD Spell Scroll (several SRD mirrors); the 2024 bonus-action potion
   rule (community rules summaries; the wording covers Potion of Healing,
-  other potions unclear). Both to be re-checked against SRD 5.2.1.
+  other potions unclear). The potion rule was checked against SRD 5.2.1
+  p. 99 on 2026-12-23 and matches **(M1-18a)**; the Spell Scroll is still
+  to be re-checked.
 - Checked game references: Baldur's Gate 3 (potions and scrolls), Battle
   Brothers (the fatal-blow perk), Wildermyth (the 0-HP choice), Slay the
   Spire (potion data), Pathfinder 2e (Trick Magic Item, Healing Bomb).
