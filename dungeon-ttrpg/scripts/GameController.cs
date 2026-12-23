@@ -223,6 +223,7 @@ public partial class GameController : Node3D
             case ItemMoved:
             case ItemMerged:
             case CoinChanged:
+            case SupplyChanged:
             case ItemDropped:
             case ItemClaimed:
             case WeaponSetsSwapped:

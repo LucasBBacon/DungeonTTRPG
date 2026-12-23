@@ -402,6 +402,7 @@ public class InventoryReplayTests
         Assert.True(expected.Items.SequenceEqual(folded.Items), $"{at}: the items differ from the fold.");
         Assert.True(expected.NextItemId == folded.NextItemId, $"{at}: the next item id differs from the fold.");
         Assert.True(expected.Coin == folded.Coin, $"{at}: the coin differs from the fold.");
+        Assert.True(expected.Supply == folded.Supply, $"{at}: the supply differs from the fold.");
         foreach (var unit in expected.Units)
         {
             Assert.True(

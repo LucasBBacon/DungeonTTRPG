@@ -17,7 +17,8 @@ public class ItemContentTests
 {
     private const string InventoryJson =
         """
-        {"packBase": 3, "packMin": 2, "bulkySize": 2, "beltSlots": 2, "beltSlotsMax": 3, "trinketSlots": 2, "weaponSets": 2,
+        {"packBase": 3, "packMin": 2, "bulkySize": 2, "supplyCap": 3, "supplyStart": 2,
+         "beltSlots": 2, "beltSlotsMax": 3, "trinketSlots": 2, "weaponSets": 2,
          "stackMax": {"potion": 3, "tonic": 3, "flask": 2, "coating": 2, "remedy": 1, "scroll": 1, "wand": 1, "talisman": 1},
          "packInCombat": "action", "consumables": {"potionPermille": 1000}}
         """;
@@ -58,12 +59,14 @@ public class ItemContentTests
             InventoryTuning.StackKeys.Select(tuning.StackMax).ToArray());
         Assert.Equal(3, tuning.StackMax("potion"));
         Assert.Equal(PackInCombat.Action, tuning.PackInCombat);
+        Assert.Equal((3, 2), (tuning.SupplyCap, tuning.SupplyStart));
 
         // The default is the same values, and the rules context reads the loaded record.
         var d = InventoryTuning.Default;
         Assert.Equal((3, 2, 2, 2, 3, 2, 2), (d.PackBase, d.PackMin, d.BulkySize, d.BeltSlots, d.BeltSlotsMax, d.TrinketSlots, d.WeaponSets));
         Assert.Equal(tuning.StackMaxes.ToArray(), d.StackMaxes.ToArray());
         Assert.Equal(PackInCombat.Action, d.PackInCombat);
+        Assert.Equal((3, 2), (d.SupplyCap, d.SupplyStart));
         Assert.Equal(tuning.Id, ItemFixtures.Rules().Inventory.Id);
         Assert.Same(InventoryTuning.Default, RulesContext.Empty.Inventory);
     }
@@ -81,6 +84,11 @@ public class ItemContentTests
     [InlineData(", \"consumables\": {\"potionPermille\": 1000}", "", "$.consumables")]
     [InlineData("{\"potionPermille\": 1000}", "{}", "$.consumables.potionPermille")]
     [InlineData("\"potionPermille\": 1000", "\"potionPermille\": 1000, \"extra\": 1", "$.consumables.extra")]
+    [InlineData("\"supplyCap\": 3, ", "", "$.supplyCap")]
+    [InlineData("\"supplyCap\": 3", "\"supplyCap\": 0", "$.supplyCap")]
+    [InlineData("\"supplyStart\": 2,", "", "$.supplyStart")]
+    [InlineData("\"supplyStart\": 2", "\"supplyStart\": -1", "$.supplyStart")]
+    [InlineData("\"supplyStart\": 2", "\"supplyStart\": 4", "$.supplyStart")]
     public void Inventory_file_refusals(string from, string to, string field)
     {
         string text = InventoryJson.Replace(from, to, StringComparison.Ordinal);
@@ -112,6 +120,15 @@ public class ItemContentTests
         Assert.Equal(500, half.Consumable("potionPermille"));
         Assert.NotEqual(CanonicalWriter.Serialize(InventoryTuning.Default), CanonicalWriter.Serialize(half));
         Assert.Equal(["potionPermille"], InventoryTuning.ConsumableKeys.ToArray());
+    }
+
+    [Fact]
+    public void Supply_tuning_reaches_the_canonical_bytes()
+    {
+        var bytes = CanonicalWriter.Serialize(InventoryTuning.Default);
+
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(InventoryTuning.Default with { SupplyCap = 4 }));
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(InventoryTuning.Default with { SupplyStart = 1 }));
     }
 
     // --- The repository records ---

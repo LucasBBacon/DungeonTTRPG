@@ -431,3 +431,19 @@ public enum DestroyReason
 /// rule event.
 /// </summary>
 public sealed record ItemDestroyed(int Item, ItemLocation From, DestroyReason Reason) : GameEvent;
+
+/// <summary>Where a supply change came from (M1-18b). Append-only: M1-33 appends its own.</summary>
+public enum SupplySource
+{
+    /// <summary>The supply a run starts with (given from M1-19).</summary>
+    Start,
+
+    /// <summary>A completed short rest spent it.</summary>
+    Rest,
+}
+
+/// <summary>
+/// The party's supply changed by <paramref name="Delta"/>, never 0, from <paramref name="Source"/> (M1-18b). Folded by
+/// <see cref="InventoryFold"/>; it raises no rule event.
+/// </summary>
+public sealed record SupplyChanged(int Delta, SupplySource Source) : GameEvent;

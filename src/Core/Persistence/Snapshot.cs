@@ -55,6 +55,7 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 23 (M1-18b) added <c>supply</c>.
     /// Version 22 (M1-18a) added the <c>drink</c> command to the log; the snapshot's shape is unchanged.
     /// Version 21 (M1-17f-1): budgets carry <c>raised</c>.
     /// Version 20 (M1-16e-4): the fight carries <c>lunging</c>; the log gains <c>lunging</c>.
@@ -93,7 +94,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 22;
+    public const int CurrentVersion = 23;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -211,6 +212,7 @@ public static class Snapshot
             Coin = s.Coin,
             FightCount = s.FightCount,
             TurnId = s.TurnId,
+            Supply = s.Supply,
         });
     }
 
@@ -400,6 +402,7 @@ public static class Snapshot
         int coin = PersistenceJson.Need(dto.Coin, "coin");
         int fightCount = PersistenceJson.Need(dto.FightCount, "fightCount");
         long turnId = PersistenceJson.Need(dto.TurnId, "turnId");
+        int supply = PersistenceJson.Need(dto.Supply, "supply");
 
         // The same rules the core holds these fields to; a breach surfaces as a format error.
         GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution, moving, items);
@@ -407,6 +410,7 @@ public static class Snapshot
         GameState.CheckFloor(floor, state.Config);
         GameState.CheckItems(state.Map, state.Units, items, nextItemId, coin, fightCount);
         GameState.CheckTurnIds(turnId, state.Units);
+        GameState.CheckSupply(supply);
 
         return state with
         {
@@ -429,6 +433,7 @@ public static class Snapshot
             Coin = coin,
             FightCount = fightCount,
             TurnId = turnId,
+            Supply = supply,
         };
     }
 
@@ -578,6 +583,9 @@ public static class Snapshot
         // The fights begun so far, the current fight's id while one is in progress (M1-15b plan call 3, version 15).
         [JsonPropertyName("fightCount"), JsonPropertyOrder(29), JsonRequired] public int? FightCount { get; set; }
         [JsonPropertyName("turnId"), JsonPropertyOrder(30), JsonRequired] public long? TurnId { get; set; }
+
+        // The party's supply (M1-18b, version 23).
+        [JsonPropertyName("supply"), JsonPropertyOrder(31), JsonRequired] public int? Supply { get; set; }
 
         public SaveHeader ToHeader() => new(
             PersistenceJson.Need(Version, "version"),

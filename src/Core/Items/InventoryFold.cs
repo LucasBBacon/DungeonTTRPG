@@ -7,7 +7,8 @@ namespace Dungeon.Core.Items;
 
 /// <summary>
 /// The inventory fold (M1-15a plan call 4; owner ruling 2): the only writer of <see cref="GameState.Items"/>,
-/// <see cref="GameState.NextItemId"/> and <see cref="GameState.Coin"/>, bar one. It owns existence, location, stack and
+/// <see cref="GameState.NextItemId"/>, <see cref="GameState.Coin"/> and <see cref="GameState.Supply"/>
+/// (M1-18b), bar one. It owns existence, location, stack and
 /// charge spends; <see cref="Turns.FightReady"/> owns the fight refill (<see cref="ItemPools.Refilled"/>), as it does
 /// for unit pools (M1-16e-3 lead's call 5). Handlers emit item events and fold them here, and a replay rebuilds the
 /// inventory by folding the same events. <see cref="GameState.Items"/> stays sorted by id: a creation appends (its id is
@@ -52,6 +53,7 @@ public static class InventoryFold
             WeaponSetsSwapped swapped => Swapped(s, swapped),
             ItemChargeSpent spent => ChargeSpent(s, spent),
             CoinChanged coin => CoinChange(s, coin),
+            SupplyChanged supply => SupplyChange(s, supply),
             ItemUsed used => Used(s, used),
             ItemDestroyed destroyed => Destroyed(s, destroyed),
             _ => s,
@@ -307,6 +309,23 @@ public static class InventoryFold
         }
 
         return s with { Coin = coin };
+    }
+
+    // The cap is the emitter's (Supply.Gain): the fold has no rules.
+    private static GameState SupplyChange(GameState s, SupplyChanged e)
+    {
+        if (e.Delta == 0)
+        {
+            throw Refuse(e, "changes the supply by 0");
+        }
+
+        var supply = checked(s.Supply + e.Delta);
+        if (supply < 0)
+        {
+            throw Refuse(e, $"takes the supply from {s.Supply} to {supply}");
+        }
+
+        return s with { Supply = supply };
     }
 
     private static int? IndexOf(GameState s, int id)

@@ -52,7 +52,7 @@ public class ItemModelTests
     private const int LegalNext = 13;
 
     [Fact]
-    public void A_new_state_has_no_items_next_id_1_coin_0_and_every_unit_on_set_A()
+    public void A_new_state_has_no_items_next_id_1_coin_0_supply_0_and_every_unit_on_set_A()
     {
         var s = GameState.Create(GridMap.Parse("..."), [Fixtures.U(1, 0, 0), Fixtures.U(2, 1, 0)], 7);
 
@@ -60,6 +60,7 @@ public class ItemModelTests
         Assert.Empty(s.Items);
         Assert.Equal(1, s.NextItemId);
         Assert.Equal(0, s.Coin);
+        Assert.Equal(0, s.Supply);
         Assert.All(s.Units, u => Assert.Equal(WeaponSetId.A, u.ActiveSet));
     }
 

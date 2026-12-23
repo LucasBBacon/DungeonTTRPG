@@ -84,7 +84,7 @@ public class ItemPersistenceTests
         Assert.Contains("\"location\":{\"kind\":\"belt\",\"unit\":1,\"index\":0}", json);
         Assert.Contains("\"location\":{\"kind\":\"pack\",\"unit\":2,\"index\":3}", json);
         Assert.Contains("\"location\":{\"kind\":\"partyKeys\"}", json);
-        Assert.EndsWith(",\"nextItemId\":12,\"coin\":37,\"fightCount\":0,\"turnId\":0}", json);
+        Assert.EndsWith(",\"nextItemId\":12,\"coin\":37,\"fightCount\":0,\"turnId\":0,\"supply\":0}", json);
         Assert.Contains("\"rallied\":[],\"activeSet\":\"B\",\"lastUsed\":[],\"roundMarks\":[],\"offTurnOnHit\":\"Never\"}", json);
     }
 
@@ -97,7 +97,7 @@ public class ItemPersistenceTests
         var loaded = Snapshot.Load(json);
 
         Assert.Empty(loaded.Items);
-        Assert.Contains(",\"items\":[],\"nextItemId\":1,\"coin\":0,\"fightCount\":0,\"turnId\":0}", json);
+        Assert.Contains(",\"items\":[],\"nextItemId\":1,\"coin\":0,\"fightCount\":0,\"turnId\":0,\"supply\":0}", json);
         Assert.Equal(json, Snapshot.Save(loaded));
         Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
     }
@@ -125,6 +125,7 @@ public class ItemPersistenceTests
     [InlineData("origin floor")]
     [InlineData("nextItemId")]
     [InlineData("coin")]
+    [InlineData("supply")]
     [InlineData("activeSet")]
     public void Each_item_field_reaches_the_digest(string field)
     {
@@ -154,6 +155,7 @@ public class ItemPersistenceTests
             "origin floor" => WithItem(s, 1, i => i with { Origin = i.Origin with { Floor = 4 } }),
             "nextItemId" => s with { NextItemId = 13 },
             "coin" => s with { Coin = 38 },
+            "supply" => s with { Supply = 1 },
             "activeSet" => WithUnit(s, P1, u => u with { ActiveSet = WeaponSetId.B }),
             _ => throw new ArgumentException(field, nameof(field)),
         };
@@ -224,6 +226,8 @@ public class ItemPersistenceTests
     [InlineData("held by an enemy")]
     [InlineData("held by an unknown unit")]
     [InlineData("negative coin")]
+    [InlineData("supply missing")]
+    [InlineData("negative supply")]
     [InlineData("pools missing")]
     [InlineData("pools null entry")]
     [InlineData("pool id null")]
@@ -259,6 +263,8 @@ public class ItemPersistenceTests
             "held by an enemy" => Snapshot.Save(WithItem(s, 5, i => i with { Location = new PackSlot(E3, 0) })),
             "held by an unknown unit" => Snapshot.Save(WithItem(s, 5, i => i with { Location = new PackSlot(new UnitId(99), 0) })),
             "negative coin" => Snapshot.Save(s with { Coin = -1 }),
+            "supply missing" => json.Replace(",\"supply\":0", string.Empty),
+            "negative supply" => Snapshot.Save(s with { Supply = -1 }),
             "pools missing" => ReplaceFirst(json, ",\"pools\":[]", string.Empty),
             "pools null entry" => ReplaceFirst(json, "\"pools\":[]", "\"pools\":[null]"),
             "pool id null" => ReplaceFirst(json, "\"pools\":[]", "\"pools\":[{\"pool\":null,\"spent\":1}]"),
@@ -277,6 +283,21 @@ public class ItemPersistenceTests
 
         Assert.NotEqual(json, bad);
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(bad));
+    }
+
+    /// <summary>The cap is tuning, which a save does not hold: a supply above it loads as it is (M1-18b).</summary>
+    [Fact]
+    public void A_save_above_the_cap_loads()
+    {
+        var s = Scene() with { Supply = 9 };
+        Assert.True(s.Supply > InventoryTuning.Default.SupplyCap);
+
+        var json = Snapshot.Save(s);
+        var loaded = Snapshot.Load(json);
+
+        Assert.Equal(9, loaded.Supply);
+        Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
+        Assert.Equal(json, Snapshot.Save(loaded));
     }
 
     [Fact]
@@ -332,7 +353,7 @@ public class ItemPersistenceTests
         Assert.Contains("\"location\":{\"kind\":\"ground\",\"x\":3,\"y\":1,\"fightId\":2}", json);
         Assert.Contains("\"location\":{\"kind\":\"claimed\",\"unit\":2,\"fightId\":1}", json);
         Assert.Contains("\"location\":{\"kind\":\"carried\",\"unit\":3}", json);
-        Assert.EndsWith(",\"nextItemId\":14,\"coin\":37,\"fightCount\":2,\"turnId\":0}", json);
+        Assert.EndsWith(",\"nextItemId\":14,\"coin\":37,\"fightCount\":2,\"turnId\":0,\"supply\":0}", json);
     }
 
     [Fact]
