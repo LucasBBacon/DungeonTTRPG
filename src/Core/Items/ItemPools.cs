@@ -12,7 +12,7 @@ namespace Dungeon.Core.Items;
 /// record (<see cref="PropertyDefinition.Pool"/>, with band-scaled maxima in <see cref="PropertyBand.Uses"/>), the spent
 /// counts on the instance (<see cref="ItemInstance.Pools"/>), keyed by property id, or by an armour verb's id for a
 /// <c>oncePer: fight</c> verb (Ringed, M1-17g-1). Current = maximum − spent, never below zero. Pools are per item (lead's
-/// call 26). Resolution, the preview, the swap and the load check read it. Pure; draws nothing. <see cref="ItemChargeSpent"/> is the one writer of a spend; <see cref="Refilled"/> is the silent fight refill.
+/// call 26). Resolution, the preview, the swap and the load check read it. Pure; draws nothing. <see cref="ItemChargeSpent"/> is the one writer of a spend; <see cref="Refilled"/> is the silent refill at a fight's start and at a completed rest (<see cref="Rests"/>).
 /// </summary>
 internal static class ItemPools
 {

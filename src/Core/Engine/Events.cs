@@ -397,10 +397,10 @@ public sealed record LungingGranted(UnitId Unit, UnitId Target, int Item) : Game
 public sealed record ArmourVerbFired(UnitId Unit, string Source, string ConditionId) : GameEvent;
 
 /// <summary>
-/// What a heal came from (M1-18a). Append-only: M1-18b appends <c>Rest</c>, and M1-20 its own. A level-up is not a source
-/// (DH 7.4).
+/// What a heal came from: a potion (M1-18a) or a completed short rest (M1-18b). Append-only: M1-20 appends its own. A
+/// level-up is not a source (DH 7.4).
 /// </summary>
-public enum HealSource { Potion }
+public enum HealSource { Potion, Rest }
 
 /// <summary>
 /// <paramref name="Unit"/> was healed by <paramref name="Source"/> (DH 20.4; M1-18a): <paramref name="Amount"/> was offered,
@@ -447,3 +447,10 @@ public enum SupplySource
 /// <see cref="InventoryFold"/>; it raises no rule event.
 /// </summary>
 public sealed record SupplyChanged(int Delta, SupplySource Source) : GameEvent;
+
+/// <summary>
+/// The party completed a short rest (M1-18b; AB 15.2). The last of the rest's events, after the <see cref="SupplyChanged"/>
+/// that pays for it and each member's <see cref="HealApplied"/>; the <c>rest</c> pools it refilled are silent. It is not
+/// folded, and it raises no rule event.
+/// </summary>
+public sealed record RestCompleted : GameEvent;

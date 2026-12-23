@@ -61,6 +61,15 @@ internal static class RestFixtures
     /// <summary>Each <see cref="TickAdvanced"/> fires <c>test.count</c>.</summary>
     public const string Tick = "t.tick";
 
+    /// <summary>+5 to the holder's Medicine rest bonus, trained or not.</summary>
+    public const string Healer = "t.healer";
+
+    /// <summary>A unit pool of 1 that a rest refills.</summary>
+    public const string RestPool = "pool.rest";
+
+    /// <summary>A unit pool of 1 that a fight's start refills.</summary>
+    public const string FightPool = "pool.fight";
+
     // The rule event on TickAdvanced.
     private const string TickEvent = "test.tick";
 
@@ -80,6 +89,7 @@ internal static class RestFixtures
         Trigger(KillHero, "conditionEnded", "holder", "test.kill_hero"),
         Trigger(Pend, "conditionEnded", "holder", "test.pend"),
         Trigger(Tick, TickEvent, "any", "test.count"),
+        $$"""{"id": "{{Healer}}", "kind": "trait", "modifiers": [{"target": "medicineRestBonus", "add": 5}]}""",
     ];
 
     private static readonly string[] ConditionRecords =
@@ -91,14 +101,15 @@ internal static class RestFixtures
         $$"""{"id": "{{Window}}", "polarity": "beneficial", "duration": [{"untilSourceTurnStart": true}]}""",
     ];
 
-    /// <summary>The repository content with the fixture's effects and conditions, its hooks and its rule event.</summary>
+    /// <summary>The repository content with the fixture's effects, conditions and unit pools, its hooks and its rule event.</summary>
     public static readonly RulesContext Rules = RulesContext.Create(
         ContentLoader.Load(ItemFixtures.EditedRepository(
             ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", EffectRecords) + "]}"),
             ("conditions/conditions.json", AddConditions))),
         items: ItemFixtures.All,
         events: [.. RuleEvents.Core, RuleEvent.Of<TickAdvanced>(TickEvent, _ => Hero)],
-        hooks: Hooks);
+        hooks: Hooks,
+        pools: [new(FightPool, RefillTag.Fight, _ => 1), new(RestPool, RefillTag.Rest, _ => 1)]);
 
     /// <summary>
     /// Out of combat: the hero (5 HP) and the ally (4 HP, Wisdom 2, trained in Medicine), both level 1 with 17 maximum HP,
