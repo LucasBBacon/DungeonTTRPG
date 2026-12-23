@@ -310,18 +310,22 @@ applied while that event is being answered first answers the events after it.
 ### 6.3 Chains and their bound
 
 An action can raise further events (applying an effect raises one, a hook may raise others). Within one command,
-events are processed first in, first out: an action's events join the end of the queue. A command may fire at most
-**64** triggers (`Effects.MaxTriggerFirings`); past that the engine throws `TriggerLoopException`, a defect, so a
-trigger that re-fires itself is caught by tests rather than hanging the game.
+events are processed first in, first out: an action's events join the end of the queue. A command, or one tick or
+the completion of a short rest, may fire at most **64** triggers (`Effects.MaxTriggerFirings`); past that the
+engine throws `TriggerLoopException`, a defect, so a trigger that re-fires itself is caught by tests rather than
+hanging the game.
 
 A command's result lists its events in dispatch phases, each phase followed by the trigger-produced events it
 fires, in firing order. For an ordinary command the phases are its own events, then each pass of the settle loop
 (a won fight's end, round 1's start, or a vacated turn's resumption; M1-11). For an opener (a use out of combat
 that affects another faction) they are combat start (`CombatStarted` and the held messages), then the use, then
-the settle passes. Dispatch stops once the run ends, and the settle loop does not run while a decision is pending.
-All phases share one firing counter, so the 64-firing bound applies to the whole command. A consumer that needs
-phase boundaries reads the marker events (`CombatStarted`, `AbilityUsed`, `TurnStarted`, `CombatEnded`), not
-positions. A rejected command fires nothing.
+the settle passes. For a short rest the phases are each tick in turn, dispatched step by step and then settled,
+then the completion's events, then the settle passes; each tick and the completion has its own counter (M1-18b).
+An interrupted rest ends after the tick that stopped it with `RestInterrupted`, and has no completion. Dispatch
+stops once the run ends, and the settle loop does not run while a decision is pending. Otherwise all phases share
+one firing counter, so the 64-firing bound applies to a command, or to one tick or the completion of a short rest.
+A consumer that needs phase boundaries reads the marker events (`CombatStarted`, `AbilityUsed`, `TurnStarted`,
+`CombatEnded`), not positions. A rejected command fires nothing.
 
 ### 6.4 Rule events and their subjects
 
@@ -400,7 +404,7 @@ These keys and ideas are named now so content does not invent its own, and are r
 | M1-15 Items and inventory | `item`-kind effects; numbers that must read without conditions: capacity (`packSlots`, section 5.3) reads Strength without conditions through `Effects.NumberExcludingConditions` (`NumberBaseArgs.NumberExcludingConditions` in a base), a fold that leaves out every `condition`-kind modifier. `Effects.Number` is unchanged. |
 | M1-16 Weapons and attacks | `gear`-kind effects; `rollMode` (ranged in melee; M1-16b), folded by D-15 for Overlap and Vex; hooks for verbs (Push, Topple, Cleave ...; M1-16c). M1-16a ships the weapon data only (M1-16a plan call 11). |
 | M1-17 Armour, AC and shields | `gear`-kind `add` on AC; the gear roll-mode cap (AR 8.1) as a hook or rule over the `rollMode` fold; `flag` (Raise). |
-| M1-18 Healing, rests and supply | Drinking (M1-18a) uses no `item`-kind effect and no hook: it reads the `use` block of the item record and reports `HealApplied`, which is not a rule event. Rest events are M1-18b's. |
+| M1-18 Healing, rests and supply | Drinking (M1-18a) uses no `item`-kind effect and no hook: it reads the `use` block of the item record and reports `HealApplied`, which is not a rule event. The short rest (M1-18b) is code too: `SupplyChanged`, `RestInterrupted` and `RestCompleted` are engine events, not rule events, and its refill of `rest` pools is not a trigger. |
 
 ## 10. Approval
 

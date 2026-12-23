@@ -10,9 +10,9 @@ namespace Dungeon.Core.Effects;
 /// Fires the triggers that answer a command's events (MAIN 6.4; AB 14.4; M1-07 plan calls 3, 4 and 7). The command's
 /// events are queued in order; each queued event with a registered rule-event id fires the triggers listening for it,
 /// in order of priority (lower first), then source unit order (environment last), then creation order. Events the
-/// actions raise join the end of the queue, which is also the command's event list. A command fires at most
-/// <see cref="Effects.MaxTriggerFirings"/> triggers, across all its dispatch phases (M1-11 plan call 8). Nothing fires
-/// once the run has ended.
+/// actions raise join the end of the queue, which is also the command's event list. A command, or one tick or the
+/// completion of a short rest (M1-18b), fires at most <see cref="Effects.MaxTriggerFirings"/> triggers, across all its
+/// dispatch phases (M1-11 plan call 8). Nothing fires once the run has ended.
 /// <para>
 /// Stale firings (M1-12a plan call 11): the due list is computed once per queued event and rule event, so an instance a
 /// firing creates does not answer the event being processed; it answers later events in the queue, its own
@@ -54,9 +54,10 @@ internal static class TriggerDispatch
 
     /// <summary>
     /// <see cref="Run(RulesContext, GameState, ImmutableArray{GameEvent})"/> with a firing counter shared by every
-    /// dispatch phase of one command (M1-11 plan call 8), so <see cref="Effects.MaxTriggerFirings"/> stays a bound per
-    /// command. Once <see cref="GameState.Ended"/> is set, dispatch stops: before the next queued event, before the next
-    /// firing, and before the next action of the firing in progress (DH 20.3 step 7: nothing later is processed).
+    /// dispatch phase of a command, or of one tick or the completion of a short rest (M1-11 plan call 8; M1-18b), so
+    /// <see cref="Effects.MaxTriggerFirings"/> bounds each of those. Once <see cref="GameState.Ended"/> is set,
+    /// dispatch stops: before the next queued event, before the next firing, and before the next action of the firing
+    /// in progress (DH 20.3 step 7: nothing later is processed).
     /// </summary>
     internal static (GameState State, ImmutableArray<GameEvent> Events) Run(
         RulesContext rules, GameState state, ImmutableArray<GameEvent> events, ref int firings)

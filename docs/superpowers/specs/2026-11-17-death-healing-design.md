@@ -905,6 +905,10 @@ concentration and keeps its initiative slot **(settled, conditions
 Medicine bonus → `rest` pools reset → Slot Renewal. A fresh Scarred from
 this get-up can be Treated at the same rest.
 
+As built in M1: 1 supply is spent, each living member regains Recovery +
+Medicine bonus in unit order, then the `rest` pools reset. Get up, Treat
+and Slot Renewal join in M2 **(M1-18b)**.
+
 **Sanctum rest rule (agreed, boss rooms Q2; change BR-31; M2):** a short
 rest is refused while `sanctumEngaged` is set, the boss lives and any
 party unit stands on a Sanctum square (Forecourt, arena, the Downstair); rest
@@ -1716,6 +1720,10 @@ patrol warning reads known patrols only: routes drawn over known squares,
 forecasts from `PatrolForecast` (change XI-6, M2, read; exploration and
 information design 4.8.1).
 
+As built, `Rests.Preview` gives each living member's HP after and the
+supply left, before any damage the rest's own ticks do. The patrol
+warning comes in M2 with `PatrolForecast` (roadmap M2-22) **(M1-18b)**.
+
 ### 17.12 Death recap and floor-entry card
 
 - **Death recap** from the event log: the last two rounds; the killing
@@ -2122,8 +2130,11 @@ for tick batches, whose chain already ran where the damage landed.
   `MoveUndone` (Later).
 - As built, `HealApplied{unit, source, amount, healed, overheal,
   hpAfter}` is raised for every heal, one that gains nothing included,
-  before the ends of the conditions it cures. `source` is `potion` only so
-  far. `blocked` waits for the first healing block (M2) **(M1-18a)**.
+  before the ends of the conditions it cures. `source` is `potion` or,
+  since M1-18b, `rest`; M1-20 appends its own. `blocked` waits for the
+  first healing block (M2) **(M1-18a)**.
+- `RestInterrupted{ticks}` and `RestCompleted` are the short rest's
+  events; `ticks` counts the whole ticks that passed **(M1-18b)**.
 - `LootTaken` carries a `guaranteed` flag for reports only.
 - Greyed reasons: `AlreadyGotUpThisFight`, `TargetDownedInert`, plus the
   existing reasons.

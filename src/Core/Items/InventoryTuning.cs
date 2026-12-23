@@ -20,9 +20,12 @@ public sealed record StackLimit(string Key, int Max);
 
 /// <summary>
 /// The inventory tuning, <c>items/inventory.json</c> (ITEMS 5.1), M1 keys only: pack, belt and trinket slots, the weapon
-/// sets, the stack sizes by consumable kind or category, <c>packInCombat</c>, and the <c>consumables</c> values. One record,
-/// with id <see cref="RecordId"/>. <see cref="StackMaxes"/> holds exactly the eight keys of <see cref="StackKeys"/>, ordinal
+/// sets, the stack sizes by consumable kind or category, <c>packInCombat</c>, the <c>consumables</c> values and the supply
+/// cap and start. One record, with id <see cref="RecordId"/>. <see cref="StackMaxes"/> holds exactly
+/// the eight keys of <see cref="StackKeys"/>, ordinal
 /// by key. <see cref="PotionPermille"/> is the share of Recovery a potion heals, in thousandths (CN 7.2).
+/// <see cref="SupplyCap"/> is the most supply the party carries and <see cref="SupplyStart"/> a run's first supply, given
+/// from M1-19 (M1-18b).
 /// </summary>
 public sealed record InventoryTuning(
     string File,
@@ -35,7 +38,9 @@ public sealed record InventoryTuning(
     int WeaponSets,
     ImmutableArray<StackLimit> StackMaxes,
     PackInCombat PackInCombat,
-    int PotionPermille) : ContentRecord(File, RecordId)
+    int PotionPermille,
+    int SupplyCap,
+    int SupplyStart) : ContentRecord(File, RecordId)
 {
     /// <summary>The one record's id. It is not a manifest id (<see cref="InventoryKind"/> keeps <c>IdsAreContentIds</c> false).</summary>
     public const string RecordId = "inventory";
@@ -59,7 +64,9 @@ public sealed record InventoryTuning(
             new("remedy", 1), new("scroll", 1), new("wand", 1), new("talisman", 1),
         ]),
         PackInCombat.Action,
-        PotionPermille: 1000);
+        PotionPermille: 1000,
+        SupplyCap: 3,
+        SupplyStart: 2);
 
     /// <summary>The stack size of <paramref name="key"/>. Throws <see cref="ArgumentException"/> if it is not a <c>stackMax</c> key.</summary>
     public int StackMax(string key)
@@ -91,7 +98,7 @@ public sealed record InventoryTuning(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(11);
+        w.BeginRecord(13);
         w.String(0, Id);
         w.Int32(1, PackBase);
         w.Int32(2, PackMin);
@@ -103,6 +110,8 @@ public sealed record InventoryTuning(
         w.List(8, StackMaxes, (iw, s) => iw.Record(0, new StackBytes(s)));
         w.Enum(9, PackInCombat);
         w.Int32(10, PotionPermille);
+        w.Int32(11, SupplyCap);
+        w.Int32(12, SupplyStart);
         w.EndRecord();
     }
 
@@ -147,6 +156,14 @@ public sealed class InventoryKind : ContentKind
         int packBase = AtLeast(file, "$.packBase", dto.PackBase, 0);
         int packMin = AtLeast(file, "$.packMin", dto.PackMin, 1);
         int bulkySize = AtLeast(file, "$.bulkySize", dto.BulkySize, 2);
+        int supplyCap = AtLeast(file, "$.supplyCap", dto.SupplyCap, 1);
+        int supplyStart = AtLeast(file, "$.supplyStart", dto.SupplyStart, 0);
+        if (supplyStart > supplyCap)
+        {
+            throw new ContentLoadException(
+                file.Name, "$.supplyStart", $"supplyStart ({supplyStart}) is above supplyCap ({supplyCap}).");
+        }
+
         int beltSlots = AtLeast(file, "$.beltSlots", dto.BeltSlots, 1);
         int beltSlotsMax = Need(file, "$.beltSlotsMax", dto.BeltSlotsMax);
         if (beltSlots > beltSlotsMax)
@@ -188,7 +205,9 @@ public sealed class InventoryKind : ContentKind
                 weaponSets,
                 InventoryTuning.Sorted(limits.MoveToImmutable()),
                 packInCombat,
-                potionPermille),
+                potionPermille,
+                supplyCap,
+                supplyStart),
         ];
     }
 
@@ -213,6 +232,8 @@ public sealed class InventoryKind : ContentKind
         [JsonPropertyName("packBase")] public int? PackBase { get; set; }
         [JsonPropertyName("packMin")] public int? PackMin { get; set; }
         [JsonPropertyName("bulkySize")] public int? BulkySize { get; set; }
+        [JsonPropertyName("supplyCap")] public int? SupplyCap { get; set; }
+        [JsonPropertyName("supplyStart")] public int? SupplyStart { get; set; }
         [JsonPropertyName("beltSlots")] public int? BeltSlots { get; set; }
         [JsonPropertyName("beltSlotsMax")] public int? BeltSlotsMax { get; set; }
         [JsonPropertyName("trinketSlots")] public int? TrinketSlots { get; set; }

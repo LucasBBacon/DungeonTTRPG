@@ -49,6 +49,8 @@
     {"key": "ab.greyed.OnHitOnly", "text": "Only after a hit", "field": "label"},
     {"key": "ab.greyed.OffHandNotReady", "text": "Attack first", "field": "label"},
     {"key": "ab.greyed.OffHandUsed", "text": "Already used this turn", "field": "label"},
+    {"key": "ab.greyed.HostileAware", "text": "An enemy can see you", "field": "label"},
+    {"key": "ab.greyed.NoSupply", "text": "No supply", "field": "label"},
     {"key": "items.greyed.WrongHand", "text": "Can't be held there", "field": "label"},
     {"key": "items.greyed.HandBlocked", "text": "The other hand is in the way", "field": "label"},
     {"key": "items.greyed.UnknownItem", "text": "Unknown item", "field": "label"},

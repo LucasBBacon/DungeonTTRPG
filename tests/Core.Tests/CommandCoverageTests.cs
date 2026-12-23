@@ -35,6 +35,7 @@ public class CommandCoverageTests
         new PickUpCommand(Hero, 4),
         new LungingCommand(Hero, Ally),
         new DrinkCommand(Hero, 5),
+        new ShortRestCommand(),
     ];
 
     [Fact]

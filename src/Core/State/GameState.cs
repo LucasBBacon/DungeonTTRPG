@@ -209,6 +209,8 @@ public sealed record PendingDecision(
 /// <see cref="Combat"/> is set the current fight's id is <see cref="FightCount"/>. <see cref="TurnId"/> (M1-16b-2 lead's
 /// call 5) is the turn counter that per-turn limits are keyed on: from 0, it rises by 1 at each turn start (a lost turn
 /// included) and by 1 at combat declaration (<c>Turns.FightReady</c>), never falls, and ticks and combat end leave it.
+/// <see cref="Supply"/> (M1-18b) is the party's supply, which a short rest spends: at least 0, and above the tuning's
+/// <see cref="InventoryTuning.SupplyCap"/> only in a save from before the cap was lowered.
 /// Two states with the same contents are not equal
 /// with <c>==</c> or <c>Equals</c> (the map and the arrays compare by reference); compare
 /// their <see cref="Snapshot.Save"/> text instead.
@@ -238,7 +240,8 @@ public sealed record GameState(
     int NextItemId = 1,
     int Coin = 0,
     int FightCount = 0,
-    long TurnId = 0)
+    long TurnId = 0,
+    int Supply = 0)
 {
     private readonly ImmutableArray<ItemInstance> _items = Items.IsDefault ? [] : Items;
 
@@ -1151,6 +1154,15 @@ public sealed record GameState(
                         nameof(units));
                 }
             }
+        }
+    }
+
+    /// <summary>Refuses a negative supply (M1-18b). A supply above the cap is legal: the cap is tuning, which may change.</summary>
+    internal static void CheckSupply(int supply)
+    {
+        if (supply < 0)
+        {
+            throw new ArgumentException($"Invalid run: supply {supply} is negative.", nameof(supply));
         }
     }
 

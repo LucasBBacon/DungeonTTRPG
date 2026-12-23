@@ -37,6 +37,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string PickUpType = "pickUp";
     private const string DrinkType = "drink";
     private const string LungingType = "lunging";
+    private const string ShortRestType = "shortRest";
 
     // A moveItem's or retrieve's place kinds, as the log writes them (M1-15a plan call 6, M1-15b plan call 5).
     private static readonly ImmutableArray<(PlaceKind Kind, string Name)> PlaceNames =
@@ -115,6 +116,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         RetrieveCommand rt => PlaceDto(RetrieveType, rt.Item, rt.To),
         PickUpCommand pu => new CommandDto { Type = PickUpType, Unit = pu.Unit.Value, Item = pu.Item },
         DrinkCommand dr => new CommandDto { Type = DrinkType, Unit = dr.Unit.Value, Item = dr.Item },
+        ShortRestCommand => new CommandDto { Type = ShortRestType },
         UseAbilityCommand u => UseDto(u),
         SetReactionPolicyCommand p when p.AbilityId is null =>
             throw new InvalidOperationException("Cannot save a reaction policy with no ability id."),
@@ -331,6 +333,14 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
                 return new DrinkCommand(
                     new UnitId(PersistenceJson.Need(c.Unit, "drink unit")),
                     PersistenceJson.Need(c.Item, "drink item"));
+
+            case ShortRestType:
+                if (c.Unit is not null || c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a shortRest command carries move, unit or answer fields.");
+                }
+
+                return new ShortRestCommand();
 
             case SwapWeaponSetsType:
                 if (c.Dir is not null || c.Decision is not null || c.Option is not null)

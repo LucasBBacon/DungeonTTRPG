@@ -48,6 +48,9 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// <c>A_Forewarned_strike_replays_identically</c> to a seed where Forewarned's disadvantage turned a hit into a miss.
 /// M1-18a Task 7 adds a potion drunk out of combat and the last dose in a fight. It is "pin: passes once it compiles"
 /// (Tasks 4-6 built drinking) and draws nothing, so its seed is fixed.
+/// M1-18b Task 6 (Done-when box 2) adds <c>A_rest_between_two_fights_replays_identically</c>: a fight, a drink, a short
+/// rest and a second fight. It is "pin: passes once it compiles" (Tasks 2-5 built the rest); its control, the same seed
+/// with two moves in place of the rest, shows that the rest is what refilled Kiter's Step.
 /// </summary>
 public class ReactionReplayTests
 {
@@ -1510,6 +1513,83 @@ public class ReactionReplayTests
         Assert.True(control.Ok, control.Error.ToString());
         Assert.Single(control.Events.OfType<DecisionRequested>());
         Assert.Equal((H, Kiter, MovePhase.Enter), (control.State.Moving!.Reactor, control.State.Moving.Candidate, control.State.Moving.Phase));
+        AssertReplays(played, script, seed, KiterR);
+    }
+
+    // The Kiter scene for the rest row: F has 1 HP, H is at 5 HP with one potion (item 2) on its belt, and the supply is 1.
+    private static GameState KiterRestScene(ulong seed)
+    {
+        var s = KiterScene(seed, Foe(2, 3, 1) with { Hp = 1, Abilities = [Attack] });
+        var h = s.FindUnit(H)!;
+        s = s with { Units = s.Units.Replace(h, h with { Hp = 5 }), Supply = 1 };
+        return ItemFixtures.Seed(KiterR, s, (ItemFixtures.HealingPotion, new BeltSlot(H, 0), 1)).State;
+    }
+
+    [Fact]
+    public void A_rest_between_two_fights_replays_identically()
+    {
+        // pin: passes once it compiles (Tasks 2-5). Fight 1: F steps adjacent and H's Kiter's Step spends its rest pool; F
+        // hits the ally A, whose strike then kills F. H drinks, the party rests, A steps away and G comes in (in view, it
+        // would refuse the rest). H's opener starts fight 2, and G's approach meets a second Kiter's Step.
+        const int potion = 2;
+        Entry[] Script(bool rest) =>
+        [
+            Cmd(new MoveCommand(F, Direction.E)),
+            Cmd(Strike(F, A)),
+            Cmd(new EndTurnCommand(F)),
+            Cmd(new EndTurnCommand(H)),
+            Cmd(Strike(A, F)),
+            Cmd(new DrinkCommand(H, potion)),
+            rest ? Cmd(new ShortRestCommand()) : Cmd(new MoveCommand(A, Direction.S)),
+            Cmd(new MoveCommand(A, rest ? Direction.S : Direction.N)),
+            new(Fixture: KiterFoe2),
+            Cmd(Command(H, G)),
+            Cmd(new MoveCommand(G, Direction.W)),
+        ];
+
+        // G must come first in fight 2's initiative: a refused step moves the seed search on.
+        var script = Script(rest: true);
+        var (seed, played) = Seeded(
+            KiterRestScene,
+            script,
+            p => Of<AttackRolled>(p, 1).Any(a => a.Result.Hit) && Of<UnitDied>(p, 4).Any() && Of<CombatEnded>(p, 4).Any(),
+            KiterR);
+
+        AssertKiterScene(played.Initial, H);
+        int bow = Bow(played.Initial).Id;
+        GameState After(int entries) => Apply(played, script, played.Initial, 0, entries, KiterR).Final;
+
+        // Fight 1: the pool is spent, both members are hurt, and the fight is won.
+        AssertKited(played, 0, H, bow, KiterFrom, KiterTo);
+        Assert.Equal(16, After(2).FindUnit(A)!.Hp);
+        Assert.Contains(Of<UnitDied>(played, 4), d => d.Unit == F);
+        Assert.Null(After(5).Combat);
+        Assert.Equal(11, Assert.Single(Of<HealApplied>(played, 5)).HpAfter);
+
+        // The rest: 20 ticks, 1 supply, 6 HP offered to each member, and the pool refilled.
+        var tired = After(6);
+        Assert.Equal((1, 0), (tired.Supply, ItemPools.Current(KiterR, tired, Bow(tired), Kiter)));
+        Assert.Equal(
+            [(H, 6L, 6L, 0L, 17), (A, 6L, 1L, 5L, 17)],
+            Of<HealApplied>(played, 6).Select(h => (h.Unit, h.Amount, h.Healed, h.Overheal, h.HpAfter)));
+        Assert.Equal([new SupplyChanged(-1, SupplySource.Rest)], Of<SupplyChanged>(played, 6));
+        Assert.IsType<RestCompleted>(played.Events[6][^1]);
+        var rested = After(7);
+        Assert.Equal(tired.Tick + Rests.Ticks, rested.Tick);
+        Assert.Equal((0, 1), (rested.Supply, ItemPools.Current(KiterR, rested, Bow(rested), Kiter)));
+        Assert.Equal(rested.Tick + 1, After(8).Tick);
+
+        // Fight 2: Kiter's Step fires again and spends the refilled pool.
+        Assert.Single(Of<CombatStarted>(played, 9));
+        AssertKited(played, 10, H, bow, KiterTo, KiterFrom);
+        Assert.Equal(2, KiterCount(played, H));
+        Assert.Equal(0, ItemPools.Current(KiterR, played.Final, Bow(played.Final), Kiter));
+
+        // Control, the same seed: A steps away and back instead of resting, and G's approach meets no Kiter's Step.
+        var control = Play(KiterRestScene(seed), Script(rest: false), KiterR);
+        Assert.Equal([new UnitMoved(G, new GridPos(8, 1), new GridPos(7, 1))], Of<UnitMoved>(control, 10));
+        Assert.Empty(Of<ReactionTaken>(control, 10));
+        Assert.Empty(Of<ItemChargeSpent>(control, 10));
         AssertReplays(played, script, seed, KiterR);
     }
 

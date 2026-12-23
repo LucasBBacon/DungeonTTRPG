@@ -68,6 +68,8 @@
     {"id": "LungingActive", "doc": "items"},
     {"id": "LungingTargetOnly", "doc": "items"},
     {"id": "NotOnBelt", "doc": "items"},
-    {"id": "FullHealth", "doc": "items"}
+    {"id": "FullHealth", "doc": "items"},
+    {"id": "HostileAware", "doc": "ab"},
+    {"id": "NoSupply", "doc": "ab"}
   ]
 }

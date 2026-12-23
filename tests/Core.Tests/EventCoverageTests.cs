@@ -15,7 +15,7 @@ public class EventCoverageTests
     [
         typeof(ItemCreated), typeof(ItemMoved), typeof(ItemMerged), typeof(ItemDropped), typeof(ItemClaimed),
         typeof(WeaponSetsSwapped), typeof(ItemChargeSpent), typeof(CoinChanged),
-        typeof(ItemUsed), typeof(ItemDestroyed),
+        typeof(ItemUsed), typeof(ItemDestroyed), typeof(SupplyChanged),
     ];
 
     private static readonly Type[] NotFolded =
@@ -29,7 +29,7 @@ public class EventCoverageTests
         typeof(OpportunityAttacked), typeof(AbilityResolved), typeof(ConditionApplied), typeof(ConditionEnded),
         typeof(TurnStartLost), typeof(UnitStood), typeof(GrappleEscaped), typeof(ConditionResisted),
         typeof(ForcedMoved), typeof(Collided), typeof(LungingGranted), typeof(ArmourVerbFired),
-        typeof(HealApplied),
+        typeof(HealApplied), typeof(RestCompleted), typeof(RestInterrupted),
     ];
 
     [Fact]

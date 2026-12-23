@@ -198,6 +198,7 @@ public class CommandLogTests
     [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1")]
     [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1")]
     [InlineData("{\"type\":\"swapHands\",\"unit\":1")]
+    [InlineData("{\"type\":\"shortRest\"")]
     public void Verb_opt_out_on_another_command_is_refused(string open)
     {
         // The line itself loads without the field.
@@ -233,6 +234,7 @@ public class CommandLogTests
     [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1")]
     [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1")]
     [InlineData("{\"type\":\"swapHands\",\"unit\":1")]
+    [InlineData("{\"type\":\"shortRest\"")]
     public void Attack_mode_on_another_command_is_refused(string open)
     {
         // The line itself loads without the field.
@@ -452,6 +454,16 @@ public class CommandLogTests
     [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1}", "\"dir\":\"E\"")]
     [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1}", "\"decision\":1")]
     [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1}", "\"option\":0")]
+    [InlineData("{\"type\":\"shortRest\"}", "\"item\":1")]
+    [InlineData("{\"type\":\"shortRest\"}", "\"place\":\"belt\"")]
+    [InlineData("{\"type\":\"shortRest\"}", "\"owner\":1")]
+    [InlineData("{\"type\":\"shortRest\"}", "\"set\":\"B\"")]
+    [InlineData("{\"type\":\"shortRest\"}", "\"hand\":\"Off\"")]
+    [InlineData("{\"type\":\"shortRest\"}", "\"index\":1")]
+    [InlineData("{\"type\":\"shortRest\"}", "\"dir\":\"E\"")]
+    [InlineData("{\"type\":\"shortRest\"}", "\"decision\":1")]
+    [InlineData("{\"type\":\"shortRest\"}", "\"option\":0")]
+    [InlineData("{\"type\":\"shortRest\"}", "\"unit\":1")]
     [InlineData("{\"type\":\"endTurn\",\"unit\":1}", "\"item\":1")]
     public void Item_fields_are_refused_on_other_types(string line, string field)
     {
@@ -584,6 +596,19 @@ public class CommandLogTests
         Assert.Equal(StateDigest.Of(live), StateDigest.Of(replayed));
         Assert.Equal(new BeltSlot(Hero, 0), Inventory.Find(replayed, 1)!.Location);
         Assert.Equal(new ClaimedBy(Ally, 1), Inventory.Find(replayed, 2)!.Location);
+    }
+
+    // --- shortRest (M1-18b Task 5) ---
+
+    [Fact]
+    public void shortRest_round_trips()
+    {
+        string json = new CommandLog(7, [new ShortRestCommand()]).Save();
+
+        Assert.Contains("{\"type\":\"shortRest\"}", json);
+        var loaded = CommandLog.Load(json);
+        Assert.Equal(new ShortRestCommand(), Assert.Single(loaded.Commands));
+        Assert.Equal(json, loaded.Save());
     }
 
     // --- drink (M1-18a Task 6) ---

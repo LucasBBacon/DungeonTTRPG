@@ -223,6 +223,7 @@ public partial class GameController : Node3D
             case ItemMoved:
             case ItemMerged:
             case CoinChanged:
+            case SupplyChanged:
             case ItemDropped:
             case ItemClaimed:
             case WeaponSetsSwapped:
@@ -237,6 +238,9 @@ public partial class GameController : Node3D
                 return false;   // the gear-line UI is M1-25's
             case HealApplied:
                 return false;   // heal numbers are M1-25's
+            case RestCompleted:
+            case RestInterrupted:
+                return false;   // their displays are M1-25's; the rest screen is M1-37's
             default:
                 GD.PushWarning($"No display for event {e}");
                 return false;

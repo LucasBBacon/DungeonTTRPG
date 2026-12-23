@@ -2,6 +2,8 @@
   "packBase": 3,
   "packMin": 2,
   "bulkySize": 2,
+  "supplyCap": 3,
+  "supplyStart": 2,
   "beltSlots": 2,
   "beltSlotsMax": 3,
   "trinketSlots": 2,

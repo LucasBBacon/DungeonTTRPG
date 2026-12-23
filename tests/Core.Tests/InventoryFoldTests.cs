@@ -292,6 +292,19 @@ public class InventoryFoldTests
         Refused(s, new CoinChanged(-1, CoinSource.Buy));
     }
 
+    [Fact]
+    public void SupplyChanged_adds_and_never_goes_below_zero()
+    {
+        var s = InventoryFold.Apply(Empty(), new SupplyChanged(2, SupplySource.Start));
+        Assert.Equal(2, s.Supply);
+        Refused(s, new SupplyChanged(0, SupplySource.Rest), "by 0");
+
+        s = InventoryFold.Apply(s, new SupplyChanged(-2, SupplySource.Rest));
+        Assert.Equal(0, s.Supply);
+
+        Refused(s, new SupplyChanged(-1, SupplySource.Rest), "from 0 to -1");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -393,7 +406,7 @@ public class InventoryFoldTests
         Type[] item =
         [
             typeof(ItemCreated), typeof(ItemMoved), typeof(ItemMerged), typeof(CoinChanged), typeof(ItemUsed),
-            typeof(ItemDestroyed),
+            typeof(ItemDestroyed), typeof(SupplyChanged),
         ];
 
         Assert.DoesNotContain(RuleEvents.Core, r => item.Contains(r.EventType));

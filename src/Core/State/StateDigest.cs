@@ -25,7 +25,8 @@ namespace Dungeon.Core;
 /// where its kind uses them (M1-15b plan call 3). The turn id follows the fight count (M1-16b-2). M1-16c-2 adds each
 /// unit's round marks (a list of key and round, in stored order), the budget's movement fact and attack record, the
 /// fight's two own-turn id lists (in stored order) and a weapon frame's opt-out, second target and primary Exploit.
-/// M1-16d-2 adds each unit's off-turn onHit policy and the suspended step's phase, both by name.
+/// M1-16d-2 adds each unit's off-turn onHit policy and the suspended step's phase, both by name. The supply follows the
+/// turn id (M1-18b).
 /// Stream keys are derived from the run seed and are not written; a state whose keys disagree with its seed is refused.
 /// </summary>
 public static class StateDigest
@@ -72,7 +73,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(25);
+            w.BeginRecord(26);
             w.UInt64(0, s.RunSeed);
             w.List(1, s.Map.ToRows(), (e, row) => e.String(0, row));
             w.SetByKey(2, s.Units, u => IdKey(u.Id), (e, u) => e.Record(0, new UnitRecord(u)));
@@ -98,6 +99,7 @@ public static class StateDigest
             w.Int32(22, s.Coin);
             w.Int32(23, s.FightCount);
             w.Int64(24, s.TurnId);
+            w.Int32(25, s.Supply);
             w.EndRecord();
         }
     }

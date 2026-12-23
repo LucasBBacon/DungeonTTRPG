@@ -20,7 +20,8 @@ internal static class InventoryAssert
     /// armour-slot item moved, in combat no pack's contents changed unless <paramref name="retrieve"/> (the step is a
     /// Retrieve, the one in-combat command that takes from a pack; ITEMS 7.2), and no item went to the ground but by a
     /// death drop (<see cref="DeathDropped"/>), which is the one legal way for armour and a pack's items to leave in
-    /// combat. Every fight id is within its bounds through <see cref="GameState.CheckItems"/>.
+    /// combat. Every fight id is within its bounds through <see cref="GameState.CheckItems"/>. The supply is at least 0 and
+    /// at most the cap, or what it was before the step if that was above the cap (M1-18b).
     /// </summary>
     public static void Holds(RulesContext rules, GameState before, GameState after, bool retrieve = false)
     {
@@ -30,6 +31,10 @@ internal static class InventoryAssert
 
         // One location per instance (the items are id-ordered, each once), no shared slot, well-formed stacks.
         GameState.CheckItems(after);
+        Assert.True(0 <= after.Supply, $"The supply is {after.Supply}.");
+        Assert.True(
+            after.Supply <= Math.Max(rules.Inventory.SupplyCap, before.Supply),
+            $"The supply went from {before.Supply} to {after.Supply}, above the cap {rules.Inventory.SupplyCap}.");
         foreach (var item in after.Items)
         {
             Assert.True(item.Spent >= 0 && item.Spent < item.StackMax, $"Item {item.Id} has spent {item.Spent} of {item.StackMax}.");
