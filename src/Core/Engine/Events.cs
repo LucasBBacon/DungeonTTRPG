@@ -410,3 +410,24 @@ public enum HealSource { Potion }
 /// the first healing block (M2). It raises no rule event.
 /// </summary>
 public sealed record HealApplied(UnitId Unit, HealSource Source, long Amount, long Healed, long Overheal, int HpAfter) : GameEvent;
+
+/// <summary>
+/// <paramref name="Unit"/> used one dose of item <paramref name="Item"/> on <paramref name="Target"/> (CN 18.4; M1-18a).
+/// Folded by <see cref="InventoryFold"/>, which raises <see cref="ItemInstance.Spent"/> by 1. A use that takes the last
+/// dose is followed by an <see cref="ItemDestroyed"/> of the same item. It raises no rule event.
+/// </summary>
+public sealed record ItemUsed(int Item, UnitId Unit, UnitId Target, ItemUseMode Mode) : GameEvent;
+
+/// <summary>Why an item stopped existing (M1-18a). Append-only.</summary>
+public enum DestroyReason
+{
+    /// <summary>Its last dose was used.</summary>
+    UsedUp,
+}
+
+/// <summary>
+/// Item <paramref name="Item"/> stopped existing at <paramref name="From"/>, for <paramref name="Reason"/> (ITEMS 18.1;
+/// M1-18a). Folded by <see cref="InventoryFold"/>, which removes the instance; its id is never given again. It raises no
+/// rule event.
+/// </summary>
+public sealed record ItemDestroyed(int Item, ItemLocation From, DestroyReason Reason) : GameEvent;
