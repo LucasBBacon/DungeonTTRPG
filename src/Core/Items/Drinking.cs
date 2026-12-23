@@ -56,6 +56,27 @@ public static class Drinking
     }
 
     /// <summary>
+    /// <paramref name="command"/> in combat on <paramref name="s"/>: <see cref="Check"/>, <see cref="Resolve"/>, then the
+    /// bonus action, which leaves an open Attack action open (AB 7.1). A refusal returns <paramref name="s"/> itself with
+    /// no events. Out of combat a drink is a tick (<c>Engine.ApplyTick</c>) and never comes here.
+    /// </summary>
+    internal static StepResult Apply(GameState s, DrinkCommand command, RulesContext rules)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(rules);
+
+        var error = Check(rules, s, command.Unit, command.Item);
+        if (error != CommandError.None)
+        {
+            return new StepResult(s, [], error);
+        }
+
+        var (events, next) = Resolve(rules, s, command.Unit, command.Item);
+        return new StepResult(CombatItems.SpendBonus(next, command.Unit), events, CommandError.None);
+    }
+
+    /// <summary>
     /// Why <paramref name="unit"/> may not drink <paramref name="item"/>, first reason wins:
     /// <see cref="CommandError.UnknownItem"/>; <see cref="CommandError.UnknownUnit"/>;
     /// <see cref="CommandError.InvalidTarget"/> (not a party unit, HP below 1, or an item with no use);

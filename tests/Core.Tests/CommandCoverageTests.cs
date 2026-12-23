@@ -34,6 +34,7 @@ public class CommandCoverageTests
         new RetrieveCommand(3, new ItemPlace(PlaceKind.Belt, Hero, WeaponSetId.B, Hand.Off, 2)),
         new PickUpCommand(Hero, 4),
         new LungingCommand(Hero, Ally),
+        new DrinkCommand(Hero, 5),
     ];
 
     [Fact]

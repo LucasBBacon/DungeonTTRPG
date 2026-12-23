@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_thirty_one()
+    public void Gen_version_is_one_and_rules_version_is_thirty_two()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-17g-2: Adamant turns a crit into a normal hit (AR 8.1 rule 7).
-        Assert.Equal(31, RulesVersion.Current);
+        // M1-18a: the drink command.
+        Assert.Equal(32, RulesVersion.Current);
     }
 }

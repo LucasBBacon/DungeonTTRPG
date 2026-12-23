@@ -1,0 +1,251 @@
+using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Conditions;
+using Dungeon.Core.Damage;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
+using Xunit;
+
+namespace Dungeon.Core.Tests;
+
+// The class shares its name with its namespace, so name it explicitly inside this namespace.
+using Conditions = Dungeon.Core.Conditions.Conditions;
+
+/// <summary>
+/// <see cref="DrinkCommand"/> through <see cref="Engine.Apply(GameState, Command, RulesContext)"/> (M1-18a Task 6; CN 7.2;
+/// AB 7.1): the bonus action in combat, one tick out of it, and refusals that cost nothing.
+/// </summary>
+public class DrinkCommandTests
+{
+    private static readonly UnitId Hero = new(1);
+    private static readonly UnitId Ally = new(2);
+    private static readonly UnitId Foe = new(3);
+    private static readonly UnitId Foe2 = new(4);
+    private static readonly UnitId Gone = new(9);
+    private static readonly RulesContext Rules = ItemFixtures.Rules();
+    private static readonly DrinkCommand Drink = new(Hero, Potion);
+
+    private const int Potion = 1;
+    private const int NoItem = 99;
+    private const string Shove = "act.shove";
+
+    // Out of combat: the hero at `hp` in the middle, the ally west of it and a foe north and south of it, all in sight;
+    // item 1 is a potion of `doses` at `at` (the hero's belt unless given).
+    private static GameState Calm(int hp, int doses = 3, ItemLocation? at = null) =>
+        ItemFixtures.Seed(
+            Rules,
+            GameState.Create(
+                GridMap.Parse(".....", ".....", ".....", ".....", "....."),
+                [
+                    Fixtures.U(1, 2, 2) with { Hp = hp, Abilities = [Shove] },
+                    Fixtures.U(2, 1, 2),
+                    new Unit(Foe, new GridPos(2, 1), Faction.Enemy, [], Fixtures.EnemyStats, 12),
+                    new Unit(Foe2, new GridPos(2, 3), Faction.Enemy, [], Fixtures.EnemyStats, 12),
+                ],
+                7,
+                hero: Hero),
+            (ItemFixtures.HealingPotion, at ?? new BeltSlot(Hero, 0), doses)).State;
+
+    // `s` in a fight, in round 1, the hero's turn unless the ally goes first.
+    private static GameState Fighting(GameState s, bool allyFirst = false) =>
+        allyFirst ? ItemFixtures.Fight(s, Ally, Hero, Foe, Foe2) : ItemFixtures.Fight(s, Hero, Ally, Foe, Foe2);
+
+    private static GameState With(GameState s, string condition, int? value = null) =>
+        Conditions.Insert(Rules, s, condition, Hero, new EffectSource(Foe), new ConditionInsert(Value: value)).Next;
+
+    private static GameState WithBudget(GameState s, Func<TurnBudget, TurnBudget> edit)
+    {
+        var u = s.FindUnit(Hero)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(u), u with { Budget = edit(u.Budget) }) };
+    }
+
+    private static GameState Pending(GameState s) => s with
+    {
+        Pending = new PendingDecision(new DecisionId(1), Hero, DecisionKind.ShrineBoon, [0, 1, 2], new GridPos(0, 0)),
+    };
+
+    private static GameState Ended(GameState s) => s with { Ended = new RunEnd(RunEndCause.Victory, null) };
+
+    private static StepResult Ok(GameState s, Command command, RulesContext? rules = null)
+    {
+        var r = Engine.Apply(s, command, rules ?? Rules);
+        Assert.True(r.Ok, $"{command} was refused with {r.Error}.");
+        return r;
+    }
+
+    private static void AssertRefused(GameState s, Command command, CommandError error)
+    {
+        var digest = StateDigest.Of(s);
+        var r = Engine.Apply(s, command, Rules);
+        Assert.Equal(error, r.Error);
+        Assert.Same(s, r.State);
+        Assert.Empty(r.Events);
+        Assert.Equal(digest, StateDigest.Of(s));
+    }
+
+    private static Unit HeroOf(GameState s) => s.FindUnit(Hero)!;
+
+    private static int Doses(GameState s) => Inventory.Find(s, Potion)!.Count;
+
+    [Fact]
+    public void In_combat_it_costs_the_bonus_action()
+    {
+        var s = Fighting(Calm(5));
+
+        var r = Ok(s, Drink);
+
+        Assert.Equal<GameEvent>(
+            [
+                new ItemUsed(Potion, Hero, Hero, ItemUseMode.Self),
+                new HealApplied(Hero, HealSource.Potion, 6, 6, 0, 11),
+            ],
+            r.Events);
+        Assert.Equal(11, HeroOf(r.State).Hp);
+        Assert.Equal(HeroOf(s).Budget with { BonusUsed = true }, HeroOf(r.State).Budget);
+        Assert.Equal(2, Doses(r.State));
+        Assert.Equal(s.Tick, r.State.Tick);
+        Assert.Equal(s.Phase, r.State.Phase);
+    }
+
+    [Theory]
+    [InlineData("a drink")]
+    [InlineData("a set swap")]
+    public void A_second_bonus_action_is_refused(string first)
+    {
+        var s = Ok(Fighting(Calm(5)), first == "a drink" ? Drink : new SwapWeaponSetsCommand(Hero)).State;
+
+        AssertRefused(s, Drink, CommandError.NoBonusActionLeft);
+    }
+
+    [Fact]
+    public void An_open_Attack_action_continues()
+    {
+        var rules = Rules.WithAttacksPerAction(2);
+        static UseAbilityCommand On(UnitId target) => new(Hero, Shove, new UnitsTarget([target]));
+
+        var s = Ok(Fighting(Calm(5)), On(Foe), rules).State;
+        Assert.True(HeroOf(s).Budget.IsAttackOpen);
+
+        s = Ok(s, Drink, rules).State;
+        Assert.True(HeroOf(s).Budget.IsAttackOpen);
+        Assert.True(HeroOf(s).Budget.BonusUsed);
+
+        s = Ok(s, On(Foe2), rules).State;
+        Assert.False(HeroOf(s).Budget.IsAttackOpen);
+        Assert.Equal(1, HeroOf(s).Budget.ActionsUsed);
+    }
+
+    [Fact]
+    public void Out_of_combat_it_takes_one_tick()
+    {
+        var s = Calm(5);
+
+        var r = Ok(s, Drink);
+
+        Assert.Equal<GameEvent>(
+            [
+                new ItemUsed(Potion, Hero, Hero, ItemUseMode.Self),
+                new HealApplied(Hero, HealSource.Potion, 6, 6, 0, 11),
+                new TickAdvanced(s.Tick + 1),
+            ],
+            r.Events);
+        Assert.Equal(11, HeroOf(r.State).Hp);
+        Assert.False(HeroOf(r.State).Budget.BonusUsed);
+        Assert.Equal(2, Doses(r.State));
+        Assert.Equal(s.Tick + 1, r.State.Tick);
+        Assert.Equal(s.Phase + 3, r.State.Phase);
+    }
+
+    [Fact]
+    public void Bleeding_ticks_before_the_heal()
+    {
+        var s = With(Calm(5), Catalogue.Bleeding, 2);
+        long bleeding = Assert.Single(s.Effects).Seq;
+
+        var r = Ok(s, Drink);
+
+        Assert.Equal<GameEvent>(
+            [
+                new DamageDealt(s.NextEventSeq, Hero, 2, 3),
+                new ItemUsed(Potion, Hero, Hero, ItemUseMode.Self),
+                new HealApplied(Hero, HealSource.Potion, 6, 6, 0, 9),
+                new ConditionEnded(bleeding, Catalogue.Bleeding, Hero, ConditionEndReason.Cured),
+                new TickAdvanced(s.Tick + 1),
+            ],
+            r.Events);
+        Assert.Equal(9, HeroOf(r.State).Hp);
+        Assert.Empty(r.State.Effects);
+    }
+
+    [Fact]
+    public void At_1_HP_Bleeding_does_not_kill_the_drinker()
+    {
+        var s = With(Calm(1, doses: 2), Catalogue.Bleeding, 2);
+        long bleeding = Assert.Single(s.Effects).Seq;
+
+        var r = Ok(s, Drink);
+
+        Assert.Equal<GameEvent>(
+            [
+                new DamageDealt(s.NextEventSeq, Hero, 2, 1),
+                new DamageClamped(s.NextEventSeq, Hero, ClampReason.OutOfCombat),
+                new ItemUsed(Potion, Hero, Hero, ItemUseMode.Self),
+                new HealApplied(Hero, HealSource.Potion, 6, 6, 0, 7),
+                new ConditionEnded(bleeding, Catalogue.Bleeding, Hero, ConditionEndReason.Cured),
+                new TickAdvanced(s.Tick + 1),
+            ],
+            r.Events);
+        Assert.Null(r.State.Ended);
+        Assert.Equal(1, Doses(r.State));
+    }
+
+    // Last tick's action, still in the stored budget, does not count against Dazed's "one of": the tick starts fresh.
+    [Fact]
+    public void A_Dazed_unit_drinks_out_of_combat()
+    {
+        var s = WithBudget(With(Calm(5), Catalogue.Dazed), b => b with { ActionsUsed = 1 });
+
+        Assert.Equal(11, HeroOf(Ok(s, Drink).State).Hp);
+    }
+
+    [Fact]
+    public void A_drink_opens_no_fight()
+    {
+        var s = Calm(5);
+
+        // The control: a shove at the same foe opens one.
+        Assert.NotNull(Ok(s, new UseAbilityCommand(Hero, Shove, new UnitsTarget([Foe]))).State.Combat);
+
+        var r = Ok(s, Drink);
+        Assert.Null(r.State.Combat);
+        Assert.Empty(r.Events.OfType<CombatStarted>());
+    }
+
+    /// <summary>A refused drink costs nothing: no dose, tick, budget or draw.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Refusals_return_the_same_state(bool inCombat)
+    {
+        GameState At(GameState s) => inCombat ? Fighting(s) : s;
+        var ready = At(Calm(5));
+
+        // The control: the shared state itself allows the drink.
+        Ok(ready, Drink);
+
+        AssertRefused(Ended(Pending(ready)), Drink, CommandError.RunEnded);
+        AssertRefused(Pending(ready), Drink, CommandError.DecisionPending);
+        AssertRefused(ready, new DrinkCommand(Hero, NoItem), CommandError.UnknownItem);
+        AssertRefused(ready, new DrinkCommand(Gone, Potion), CommandError.UnknownUnit);
+        AssertRefused(ready, new DrinkCommand(Foe, Potion), CommandError.InvalidTarget);
+        AssertRefused(At(Calm(5, at: new PackSlot(Hero, 0))), Drink, CommandError.NotOnBelt);
+        AssertRefused(At(With(Calm(5), Catalogue.Stunned)), Drink, CommandError.BonusActionDenied);
+        AssertRefused(At(Calm(Fixtures.FullHp)), Drink, CommandError.FullHealth);
+        if (inCombat)
+        {
+            AssertRefused(Fighting(Calm(5), allyFirst: true), Drink, CommandError.NotYourTurn);
+            AssertRefused(WithBudget(ready, b => b with { BonusUsed = true }), Drink, CommandError.NoBonusActionLeft);
+        }
+    }
+}
