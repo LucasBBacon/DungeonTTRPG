@@ -13,8 +13,8 @@ using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
 /// M1-15a Task 7 (plan call 7): replay rebuilds the inventory from events (owner ruling 2), no inventory command draws or
-/// takes a tick, and ITEMS 19.2's invariants hold after every party-view step, scripted and randomised
-/// (<see cref="InventoryAssert.Holds"/>).
+/// takes a tick but an out-of-combat drink, which takes one (M1-18a), and ITEMS 19.2's invariants hold after every
+/// party-view step, scripted and randomised (<see cref="InventoryAssert.Holds"/>).
 /// </summary>
 public class InventoryReplayTests
 {
@@ -444,7 +444,7 @@ public class InventoryReplayTests
         return r < 7 && s.Items.Length > 0 ? s.Items[Pick(seed, step, 15, s.Items.Length)].Id : s.NextItemId + 3;
     }
 
-    // One item command over the current state: MoveItem (the party view's generator), swap, Retrieve or pickup.
+    // One item command over the current state: MoveItem (the party view's generator), swap, Retrieve, pickup or a drink.
     private static Command RandomItemCommand(GameState s, int seed, int step)
     {
         var unit = Actor(s, seed, step);
@@ -468,20 +468,33 @@ public class InventoryReplayTests
                 return new RetrieveCommand(item, to);
             }
 
-            default:
+            case < 7:
                 return new PickUpCommand(unit, ItemOf(s, seed, step, i => i.Location is GroundSpot));
+            default:
+                return new DrinkCommand(unit, ItemOf(s, seed, step, i => i.Record == Potion && i.Location.Holder is not null));
         }
     }
 
+    // Every potion dose in the state, wherever it lies.
+    private static int PotionDoses(GameState s) => s.Items.Where(i => i.Record == Potion).Sum(i => i.Count);
+
+    /// <summary>
+    /// Every item command in random order, with fights and deaths between them: a refusal costs nothing, an accepted
+    /// command draws nothing, and only an out-of-combat drink moves the clock, by one tick. A potion dose goes only with an
+    /// <see cref="ItemUsed"/>.
+    /// </summary>
     [Fact]
     public void Random_sequences_over_every_item_command_keep_the_invariants()
     {
         int pickupMerge = 0, pickupClaim = 0, weaponToSpare = 0, retrieveMerge = 0, retrieveMove = 0, talismanRefused = 0;
         int combatSwap = 0, deathDrop = 0, swapRefused = 0, retrieveRefused = 0, pickupRefused = 0, fights = 0, wins = 0;
         int outOfCombatRetrieve = 0, outOfCombatSwap = 0;
+        int combatDrink = 0, outOfCombatDrink = 0, drinkNotOnBelt = 0, drinkFullHealth = 0;
         for (int seed = 1; seed <= 24; seed++)
         {
+            // The party starts hurt, so a drink can be accepted.
             var s = SceneStart();
+            s = s with { Units = [.. s.Units.Select(u => u.Faction == Faction.Party ? u with { Hp = 5 } : u)] };
             for (int step = 0; step < 80; step++)
             {
                 var before = s;
@@ -525,7 +538,18 @@ public class InventoryReplayTests
                     what = $"{command} ({r.Error})";
                     (events, after) = (r.Events, r.State);
                     string here = $"seed {seed}, step {step}, {what}";
-                    Unchanged(before, after, here);
+                    if (command is DrinkCommand && r.Ok && before.Combat is null)
+                    {
+                        // The one item command that takes a tick: its three clock steps, and no draw.
+                        Assert.True(after.Tick == before.Tick + 1 && after.Phase == before.Phase + 3, $"{here}: not one tick.");
+                        Assert.True(before.Rng.Combat.Counter == after.Rng.Combat.Counter, $"{here}: the combat stream moved.");
+                        Assert.True(before.Rng.Shrine.Counter == after.Rng.Shrine.Counter, $"{here}: the shrine stream moved.");
+                    }
+                    else
+                    {
+                        Unchanged(before, after, here);
+                    }
+
                     if (r.Error != CommandError.None)
                     {
                         // A refusal costs nothing.
@@ -537,6 +561,8 @@ public class InventoryReplayTests
                         pickupRefused += command is PickUpCommand ? 1 : 0;
                         talismanRefused += command is RetrieveCommand && r.Error == CommandError.InCombat
                             && Inventory.Find(before, ((RetrieveCommand)command).Item)!.Record == ItemFixtures.Talisman ? 1 : 0;
+                        drinkNotOnBelt += command is DrinkCommand && r.Error == CommandError.NotOnBelt ? 1 : 0;
+                        drinkFullHealth += command is DrinkCommand && r.Error == CommandError.FullHealth ? 1 : 0;
                     }
                     else
                     {
@@ -556,6 +582,10 @@ public class InventoryReplayTests
                                 combatSwap += before.CombatActive ? 1 : 0;
                                 outOfCombatSwap += before.CombatActive ? 0 : 1;
                                 break;
+                            case DrinkCommand:
+                                combatDrink += before.CombatActive ? 1 : 0;
+                                outOfCombatDrink += before.CombatActive ? 0 : 1;
+                                break;
                         }
                     }
                 }
@@ -563,6 +593,8 @@ public class InventoryReplayTests
                 string at = $"seed {seed}, step {step}, {what}";
                 InventoryAssert.Holds(Scene, before, after, retrieve: command is RetrieveCommand);
                 FoldsTo(after, InventoryFold.ApplyAll(before, events), at);
+                int used = events.Count(e => e is ItemUsed);
+                Assert.True(PotionDoses(after) == PotionDoses(before) - used, $"{at}: the potion doses do not match {used} used.");
                 Assert.True(after.Ended is null, $"{at}: the run ended.");
                 Assert.False(CombatEnd.IsWon(after), $"{at}: a won fight was left unsettled.");
                 s = after;
@@ -576,6 +608,8 @@ public class InventoryReplayTests
             ("in-combat swap", combatSwap), ("death drop", deathDrop), ("swap refused", swapRefused),
             ("Retrieve refused", retrieveRefused), ("pickup refused", pickupRefused), ("fight started", fights), ("fight won", wins),
             ("out-of-combat Retrieve", outOfCombatRetrieve), ("out-of-combat swap", outOfCombatSwap),
+            ("in-combat drink", combatDrink), ("out-of-combat drink", outOfCombatDrink),
+            ("drink refused NotOnBelt", drinkNotOnBelt), ("drink refused FullHealth", drinkFullHealth),
         ];
         var missed = reached.Where(c => c.Count == 0).Select(c => c.Name).ToArray();
         Assert.True(missed.Length == 0, $"Never reached: {string.Join(", ", missed)}.");
@@ -703,8 +737,8 @@ public class InventoryReplayTests
         FoldsTo(script.Final, InventoryFold.ApplyAll(script.Saved, rest), "from the save");
     }
 
-    // ITEMS 7.2 and 18.4; Review Focus 3: no item command takes a tick or draws, and a refusal costs nothing, budget
-    // included.
+    // ITEMS 7.2 and 18.4; Review Focus 3: no item command but an out-of-combat drink takes a tick (`DrinkCommandTests`),
+    // and none draws; a refusal costs nothing, budget included.
     [Fact]
     public void Every_item_command_draws_nothing_and_takes_no_tick()
     {

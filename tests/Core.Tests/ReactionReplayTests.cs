@@ -46,6 +46,8 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// "pin: passes once it compiles" (Tasks 2 and 3 built Adamant); its positive controls are the same seed in plain hide,
 /// in the row, and <c>AdamantTests.Plain_hide_doubles_the_same_natural_20</c>. The same task tightens
 /// <c>A_Forewarned_strike_replays_identically</c> to a seed where Forewarned's disadvantage turned a hit into a miss.
+/// M1-18a Task 7 adds a potion drunk out of combat and the last dose in a fight. It is "pin: passes once it compiles"
+/// (Tasks 4-6 built drinking) and draws nothing, so its seed is fixed.
 /// </summary>
 public class ReactionReplayTests
 {
@@ -1823,5 +1825,43 @@ public class ReactionReplayTests
         Assert.True(RollOf(control, 2) is { Roll.Kept: 20, Hit: true, Crit: true });
 
         AssertReplays(played, script, seed, AdamantR);
+    }
+
+    // --- M1-18a Task 7 (CN 7.2): H, alone at 5 of 17 HP with two doses on its belt, drinks one out of combat (a tick); a
+    // fixture step brings in a tough foe and starts a fight on H's turn; H drinks the last dose there (its bonus action). ---
+
+    // H holds the turn (SecondFight's order, the foe first, would refuse the drink NotYourTurn).
+    private static (ImmutableArray<GameEvent>, GameState) DrinkFight(GameState s)
+    {
+        Assert.Null(s.Combat);
+        return ([], InFight(s with { Units = s.Units.Add(ToughFoe(3, 0, 1)) }, H, F2));
+    }
+
+    [Fact]
+    public void A_drink_in_and_out_of_combat_replays_identically()
+    {
+        const ulong seed = 7;
+        const int potion = 1;
+        Entry[] script =
+        [
+            Cmd(new DrinkCommand(H, potion)),
+            new(Fixture: DrinkFight),
+            Cmd(new DrinkCommand(H, potion)),
+            Cmd(new EndTurnCommand(H)),
+        ];
+        var start = ItemFixtures.Seed(
+            R,
+            GameState.Create(Open, [Hero(1, 0, 0) with { Hp = 5 }], seed),
+            (ItemFixtures.HealingPotion, new BeltSlot(H, 0), 2)).State;
+
+        var played = Play(start, script);
+
+        Assert.Equal(11, Assert.Single(Of<HealApplied>(played, 0)).HpAfter);
+        Assert.Equal(17, Assert.Single(Of<HealApplied>(played, 2)).HpAfter);
+        Assert.Single(played.Events.SelectMany(e => e).OfType<ItemDestroyed>());
+        Assert.Single(Of<ItemDestroyed>(played, 2));
+        Assert.Equal(start.Tick + 1, Apply(played, script, start, 0, 1).Final.Tick);
+        Assert.True(Apply(played, script, start, 0, 3).Final.FindUnit(H)!.Budget.BonusUsed);
+        AssertReplays(played, script, seed);
     }
 }

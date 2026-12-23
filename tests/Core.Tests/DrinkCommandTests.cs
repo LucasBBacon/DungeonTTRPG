@@ -74,10 +74,10 @@ public class DrinkCommandTests
         return r;
     }
 
-    private static void AssertRefused(GameState s, Command command, CommandError error)
+    private static void AssertRefused(GameState s, Command command, CommandError error, RulesContext? rules = null)
     {
         var digest = StateDigest.Of(s);
-        var r = Engine.Apply(s, command, Rules);
+        var r = Engine.Apply(s, command, rules ?? Rules);
         Assert.Equal(error, r.Error);
         Assert.Same(s, r.State);
         Assert.Empty(r.Events);
@@ -198,6 +198,48 @@ public class DrinkCommandTests
             r.Events);
         Assert.Null(r.State.Ended);
         Assert.Equal(1, Doses(r.State));
+    }
+
+    [Fact]
+    public void A_third_drink_frees_the_belt_slot()
+    {
+        const int other = 2;
+        var slot = new BeltSlot(Hero, 0);
+        var pack = new PackSlot(Hero, 0);
+        var s = ItemFixtures.Seed(Rules, Calm(1), (ItemFixtures.HealingPotion, pack, 1)).State;
+
+        s = Ok(s, Drink).State;
+        Assert.Equal((7, 2), (HeroOf(s).Hp, Doses(s)));
+        s = Ok(s, Drink).State;
+        Assert.Equal((13, 1), (HeroOf(s).Hp, Doses(s)));
+        s = Ok(s, Drink).State;
+        Assert.Equal(17, HeroOf(s).Hp);
+        Assert.Null(Inventory.Find(s, Potion));
+
+        // Into the empty slot it moves; onto a stack it would merge.
+        var r = Ok(s, new MoveItemCommand(other, new ItemPlace(PlaceKind.Belt, Hero, Index: 0)));
+        Assert.Equal<GameEvent>([new ItemMoved(other, pack, slot)], r.Events);
+        Assert.Equal(slot, Inventory.Find(r.State, other)!.Location);
+    }
+
+    // The tick checks the drink again after its turn-start steps. Here Dodging ends in them, and a fixture trait answers
+    // by stunning its holder: the whole tick is discarded.
+    [Fact]
+    public void A_drink_the_turn_start_steps_make_invalid_is_refused_and_costs_nothing()
+    {
+        const string trait = "test.stunned_after_dodging";
+        var rules = ItemFixtures.Rules(
+            $$"""{"id": "{{trait}}", "kind": "trait", "triggers": [{"on": "conditionEnded", "scope": "holder", "do": [{"applyEffect": "{{Catalogue.Stunned}}", "to": "holder"}]}]}""");
+        var dodging = Conditions.Insert(
+            rules, Calm(5), Catalogue.Dodging, Hero, new EffectSource(Hero), new ConditionInsert()).Next;
+
+        // The control: without the trait the same drink is accepted, and Dodging ends in its tick.
+        Assert.Single(Ok(dodging, Drink, rules).Events.OfType<ConditionEnded>());
+
+        var s = Effects.Effects.Apply(dodging, trait, Hero, new EffectSource(Hero));
+        Assert.Equal(CommandError.None, Drinking.Check(rules, s, Hero, Potion));
+        AssertRefused(s, Drink, CommandError.BonusActionDenied, rules);
+        Assert.Equal(3, Doses(s));
     }
 
     // Last tick's action, still in the stored budget, does not count against Dazed's "one of": the tick starts fresh.
