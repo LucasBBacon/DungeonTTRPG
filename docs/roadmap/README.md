@@ -570,7 +570,8 @@ Owner rulings of 2026-12-05, plan calls and calls made while building, for the o
   NotInCombat precedent") still say `NotInCombat` in the "not allowed in combat" sense; they move to `InCombat` when
   those systems are built (M1-15b for the consumables).
 - Ruling 6: armour changes out of combat are refused `RestOnly` until M1-18's short rest. The gate is one function,
-  `Inventory.ArmourChangeAllowed`, which returns false; M1-18 makes it read the rest.
+  `Inventory.ArmourChangeAllowed`, which returns false; M1-18 makes it read the rest. [Built in M1-18c: it is true from
+  a completed rest until the next tick or fight.]
 - Content (plan call 1): three content kinds, `InventoryKind` (`items/inventory.json`, ITEMS 5.1's M1 keys; any
   `packInCombat` but `action` is refused as needing client approval), `FamiliesKind` and `ItemsKind` (strict: every
   later field is refused until its step adds it). `ItemRules.Check` validates each record (kind only on consumables,
@@ -610,7 +611,8 @@ Owner rulings of 2026-12-05, plan calls and calls made while building, for the o
   Stacks merge only with the same record and the same stored `stackMax` (ITEMS 12.8 now says so), and a stackable
   leaving or entering a hand always moves whole. Refusals, in this order and at no cost: `UnknownItem`, `UnknownUnit`,
   `InCombat`, `InvalidTarget`, `RestOnly`, `NotBeltable`, `WrongHand`/`HandBlocked` (the destination set, then the
-  source set), `OverCapacity`, `BeltFull`, `PackFull`.
+  source set), `OverCapacity`, `BeltFull`, `PackFull`. [Since M1-18c `Untrained`, for armour entering an armour slot,
+  comes between `InvalidTarget` and `RestOnly`.]
 - **The over-capacity pack (owner ruling, 2026-12-05).** An item in an over-capacity pack (after a capacity loss,
   ITEMS 5.4) can leave by any move: to an empty place, into a matching belt stack, into another unit's pack with
   room, or by an exchange that does not grow the pack (the occupant costs the same or less than the item: a longsword
@@ -641,7 +643,7 @@ Owner rulings of 2026-12-05, plan calls and calls made while building, for the o
   is a test-side integer hash, never the game's streams). M1-15b reuses `Holds` for every in-combat command.
 - **Forward risk for M1-18:** if `ArmourChangeAllowed` returned true today, the handler would emit `ItemMoved` for
   armour, which the fold refuses (the table has no armour rows). It is unreachable in 15a. M1-18 must route armour
-  through `ItemEquipped`; a comment in `PartyView` says so.
+  through `ItemEquipped`; a comment in `PartyView` says so. [Built in M1-18c: every armour move is an `ItemEquipped`.]
 - Client: nothing new. The item events have no quiet cases yet (M1-15b), and no client screen sends `MoveItemCommand`.
 - Carries: M1-15b (set swap, Retrieve, pickup, `ground`, `claimed`, `carried(monster)`, the holder-death drop, the
   remaining greyed reasons, the full 19.2 property tests, the client's quiet cases); M1-16 (`light` into `weapon{}`);
@@ -2586,7 +2588,8 @@ FYIs (no answer needed):
 - (c) Stiff barely binds in M1: Escape by Acrobatics is its only reader. Slip-past, Planks and Squeezes are M2.
 - (d) Strained and the verb switch-off have nothing live to act on in M1 play: no M1 hero can strain, armour changes
   are rest-gated (`Inventory.ArmourChangeAllowed`), the M1 minion has natural armour, and every armour verb is inert
-  until 17f or 17g. They are built and tested as rules seams.
+  until 17f or 17g. They are built and tested as rules seams. [Since M1-18c armour can change, but only after a
+  completed rest, and a member can put on armour that strains it.]
 - (e) AR 17.2's Requirements row also names "reaction cap suppression by slot order". It is deferred to M2 beside
   `LocationOccupied`: M1 has no reaction-granting armour, shield or trinket property (call 19). Box 1 stays unticked.
 - The M1-22 carry is narrowed. M1-17b carried `CountsAsHeavy` to M1-22 (its carries paragraph above). 17c builds its
@@ -3495,7 +3498,9 @@ Lead's calls (one line each; the plan has the detail):
 4. Gear prevents only a new instance: it does not fire while the target already holds the condition (`Conditions.Held`).
 5. No faction gate; Ringed and Double Ring have no policy and no filter ("`fight` uses always fire", AR 14.1).
 6. `fightUses` is the per-item pool, equal to per (unit, property) in M1; out of combat Forewarned reads as on, while a
-   spent `fight` pool stays spent until the next fight start. Re-confirmed at M1-18.
+   spent `fight` pool stays spent until the next fight start. Re-confirmed at M1-18. [M1-18c: equal inside a fight,
+   because armour cannot change in one and every fight start refills every instance; between fights two pieces have two
+   pools.]
 7. The Ringed key is one counter per armour instance: `prop.double_ring` when Double Ring's signature is on, else
    `averb.ringed`. Double Ring's native `fight` pool (2 / 2 / 3) replaces Ringed's 1; `ItemPools.Refilled` gains the
    armour-verb `oncePer: fight` branch, and `averb.ringed`'s maximum of 1 is read in Armour.cs.
@@ -3611,7 +3616,7 @@ held here:
 - To M1-23: AI candidate scoring reads the Topple preview's Unbowed line and gear spent-state (AR-25).
 - To M1-18: the short rest refills Unbowed's `rest` pool (the reader is built, `ItemPools.Refilled`); when armour
   changes at rest open (Inventory.cs:176-178), re-confirm that per item equals per (unit, property) for `fight` pools
-  (call 6).
+  (call 6). [Re-confirmed in M1-18c, inside a fight: `ArmourChangeStateTests.Two_Ringed_mails_give_one_stop_in_a_fight`.]
 - To M2: the ward step's "no ward spent" half; trinket prevention (`TrinketPropertyFired`,
   `ConditionResistReason.TrinketProperty`, the per-round limits) and ally preventions; a real ask-me prompt for
   Hailguard, Unbowed and Adamant; `ifItChangesOutcome` for post-roll gear (Unbowed after a save); slot-order ties
@@ -3757,7 +3762,8 @@ Carries: the M1-18, M1-23, M1-25 and M1-34 ones are also in their bullets in
 [m1-vertical-slice.md](m1-vertical-slice.md) ("Carried from M1-17g-2"):
 - To M1-18: the short rest refills Adamant's `rest` pool beside Unbowed's. When armour changes at rest open
   (Inventory.cs:176-178), re-confirm that no rest runs while `CombatActive` and that `CritCapTests`' argument still
-  holds.
+  holds. [Re-confirmed in M1-18c:
+  `ArmourChangeStateTests.No_command_brings_in_a_second_armours_charges_during_a_fight`.]
 - To M1-23: AI scoring reads the Adamant-folded expected damage and the spent state.
 - To M1-25: the Adamant line and its spent state; Adamant's policy UI (with Hailguard's and Unbowed's) and the
   `nonMinion` override; a Cleave-second Adamant line.
@@ -4029,6 +4035,140 @@ M1-18 Done-when check:
   An interrupted rest leaves exactly the state that the same number of plain ticks leaves. The box's text now says so.
 - Next step after merge: M1-18c (armour at a rest, and M1-18's close-out).
 
+### M1-18c notes for owners
+
+M1-18c ([plan](../superpowers/plans/2026-12-23-m1-18c-armour-at-a-rest.md)) is the last of three PRs for M1-18. After a
+completed short rest, and until the next tick or fight, the party can put armour on, take it off and exchange it. The
+command is the party view's `MoveItemCommand`, which could already name an armour place; the change is one new folded
+event, `ItemEquipped`. A completed rest stores a mark (its tick and the fight count) in the saved state, and armour may
+change while both still match, so nothing has to close the window. A public preview, `PartyView.PreviewMove`, gives the
+refusal and warns about armour that would strain its wearer. One rules bump (33 → 34) and one save bump (23 → 24).
+M1-18's three Done-when boxes still hold, and M1-18 closes when this PR is merged.
+
+Owner answers: none was needed. This PR builds OQ2 (a) of M1-18a. The design text that favoured the rejected option (b),
+AB 11.4, now records the answer.
+
+FYIs for the owner (no answer needed):
+- One step or one drink after a rest, and the armour can no longer change. The UI must say so (M1-37).
+- Armour a unit is not trained in says "Not trained" even when no rest has been taken, because a rest would not help.
+- Armour that is too heavy can be put on. The preview warns, and the wearer is Strained: the armour's verb is off and it
+  slows the wearer.
+- Between fights two Ringed armours give two stops: a rest does not refill a `fight` pool, but the second piece has its
+  own. The next fight's start refills both, and in a fight only one is worn.
+- A real run has no supply until M1-19, so there the window never opens and the demo does not change.
+- Saves and command logs written before this PR are refused.
+
+The window:
+
+| What happens after the rest | Window |
+|---|---|
+| An item move (armour included), a set swap, a hand swap, Retrieve, a policy setting, a save and load | stays open |
+| Any refused command, a refused second rest included | stays open |
+| A step, an ability out of combat, standing up, a drink | one tick: shut |
+| A move denied by a condition (Grappled) | a wait tick: shut |
+| A fight, begun by an opener or a trigger, even one won on the same tick | the fight count rises: shut |
+| A second rest that is interrupted after at least one tick | shut by its ticks; the old mark stays |
+| A second rest that completes | open again, with a new mark |
+
+Lead's calls (one line each; the plan has the detail):
+1. `RestCompleted` gains the mark (`RestMark Mark`), so the event reports what the rest stored.
+2. `PreviewMove` returns a list of warnings, each naming the unit and the item, because an exchange between two members
+   can strain either or both. `PartyView` is public for it; `Apply` stays internal.
+3. `InvalidTarget` also covers armour that lies on a belt or in a hand and is sent to an armour slot. No command puts it
+   there, but a save can. It can still go to a pack, and on from there.
+4. The gate opened in the same commit as the new handler. With the old handler, armour would have moved with
+   `ItemMoved`, which the fold refuses by throwing.
+5. The load check of the mark has only the bounds of the carried design: neither number is negative or above the run's
+   own. A mark that matches the state during a fight loads, and the fight keeps the window shut.
+6. A party unit at 0 HP is not special: the party view never reads HP. In M1 such a unit exists only in fixtures; M2-02
+   decides for Downed.
+
+Rulings made while building:
+- The text of `RestOnly` stays "Only at a rest". It is short and roughly true, and this PR changes no content. M1-37 owns
+  the wording. Cost if wrong: one string.
+- The rest sets the mark before its completion events are dispatched. So a trigger of the completion sees the window
+  open, and a fight that such a trigger starts shuts it.
+- Three things have no test that could notice a fault:
+  - whether the preview reads Strength before or after the move: no M1 armour changes Strength, so both give the same
+    warning;
+  - that a shield or weapon entering a hand is not warned about;
+  - a rest's order against an armour change: no M1 armour changes maximum HP, Recovery, Strength or room, which
+    `ArmourChangeStateTests.No_M1_armour_changes_HP_Recovery_Strength_or_room` pins, so the order cannot matter yet.
+
+Behaviour changes:
+- In the window `MoveItemCommand` moves armour: from any member's pack or body onto any member, and off into any member's
+  pack. Outside the window it is refused `RestOnly`, as before.
+- An exchange is two events, the displaced piece first. The displaced piece goes where the new one was, so an exchange
+  needs no room. Taking armour off needs 2 free pack slots.
+- An armour change takes no tick, draws nothing and changes nothing but where the items are. Spent charges stay on their
+  piece. AC, speed, Stiff, Clatter, Strained, the worn verb and granted abilities follow the armour slot.
+- An item that is not armour, sent to the armour slot, is now `InvalidTarget` (was `RestOnly`).
+- Armour sent to a unit not trained in its category is `Untrained`, outside the window too (was `RestOnly`). In an
+  exchange between two members, the displaced piece is checked for its new wearer as well.
+- Saves and logs of version 23 are refused (M1 practice; migration is M2).
+
+Test numbers that moved:
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_thirty_three` → `..._thirty_four`: 33 → 34;
+  `PersistenceTests.The_save_version_is_twenty_three` → `..._twenty_four`: 23 → 24; and
+  `ItemModelTests.A_new_state_has_no_items_next_id_1_coin_0_supply_0_and_every_unit_on_set_A`, which now says
+  `no_rest_mark` too.
+- Replaced: `WeaponSetRulesTests.Armour_change_is_never_allowed_in_15a` →
+  `Armour_may_change_from_a_completed_rest_to_the_next_tick_or_fight` (5 rows).
+- Re-pinned, because a save now ends with `rested`: the save-text endings in `ItemPersistenceTests` and
+  `TurnIdTests.TurnId_round_trips_and_reaches_the_digest`.
+- `PartyViewTests`: a sword sent to the armour slot moved from the `RestOnly` rows to the `InvalidTarget` rows, and a
+  potion joined it.
+- Extended lists: `EventCoverageTests` (54 → 55 event types), the item event list of `InventoryFoldTests`, and the sweep
+  of `TransitionTableTests` (4 → 5 events).
+- New files: `ArmourChangeTests` (18) and `ArmourChangeStateTests` (5).
+- New in existing classes: `InventoryFoldTests` +12, `ItemPersistenceTests` +11, `TransitionTableTests` +5,
+  `WeaponSetRulesTests` +4, and `PartyViewTests`, `PersistenceTests` and `RestsTests` +1 each.
+- `ReactionReplayTests.A_rest_between_two_fights_replays_identically` (box 2's row) changes armour twice between the rest
+  and the next step, and saves and reloads between the two.
+- Both random harnesses of `InventoryReplayTests` change armour in the window, with no new test case. They must reach
+  armour put on, taken off and exchanged. The party-view one runs 40 seeds (was 20).
+
+Versions and evidence:
+- Rules version 34, save version 24, `GenVersion` 1. No content changed, so `ContentHashes.g.cs` and
+  `StreamHandles.g.cs` did not move.
+- Core.Tests 8,425 → 8,483 (by task: 8,438, 8,455, 8,476, 8,478, 8,483); Analyzers.Tests 308.
+
+Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md) or [m2-full-run.md](m2-full-run.md)
+("M1-18c"):
+- To M1-19: nothing new. Its carry about kit armour now reads "is refused": an `ItemEquipped` whose `From` equals its
+  `To` throws in the fold.
+- To M1-25: the display of `ItemEquipped`.
+- To M1-33 and M1-37: Equip now needs its own way past `RestOnly`.
+- To M1-37: the armour panel, what it says about the end of the window, and the text of `RestOnly`.
+- To M2-02: a Downed member's armour at a rest.
+- To M2-03: trinkets share the rest gate; the first worn item that changes maximum HP, Recovery, Strength or room.
+- To M2-16: a second Ringed armour against a Sanctum boss.
+- To M2-18: the sundries. To M2-20: the camp's potion and the camp's armour window.
+
+M1-18 Done-when check (the whole step):
+- Box 1 holds: `DrinkingTests.A_potion_heals_exactly_Recovery` (M1-18a).
+- Box 2 holds: `ReactionReplayTests.A_rest_between_two_fights_replays_identically` (M1-18b), which now changes armour
+  after the rest too.
+- Box 3 holds: `ShortRestCommandTests.An_interrupted_rest_equals_the_same_number_of_bare_ticks` (M1-18b).
+- Every id on the step's Implements line is built or has a later step that owns it:
+
+| Id | Built | Left for a later step |
+|---|---|---|
+| CN 7.2 | the potion (M1-18a), on the Recovery formula of M1-09 | monsters that drink: M2-10 |
+| CN 8 | the belt and stack limits (M1-15a), which drinking respects | scrolls and wands: M2-03; camp stock: M2-20 |
+| CN 10 | nothing here: it lists where consumables come from | the kit: M1-19; floor 1's containers: M1-33; sundries: M2-18; the camp: M2-20 |
+| CN 18.1 | `potionPermille` (M1-18a) | each other key comes with the consumable or channel that reads it |
+| DH 8 | Recovery (M1-09); the Medicine bonus at a rest (M1-18b) | |
+| DH 11.3 | the order for living members (M1-18b), then the rest mark (M1-18c) | get up, Treat, Slot Renewal: M2-02; the room bans: M2-16, M3-07 |
+| DH 12.1 | the short rest and the potion | Patch Up: M1-20; Administer, throwing and scrolls: M2-03; getting up: M2-02; the camp: M2-20; the other classes' heals: M2-05 to M2-08 |
+| AB 15 | the rest, its refusals, its completion and the supply counter (M1-18b) | the starting supply: M1-19; the button: M1-25; found supply: M1-33; real awareness: M1-35; the room bans: M2-16, M3-07; the camp's supply: M2-20; the patrol warning: M2-22 |
+| DH-37, HE-1 | nothing here | the hero kit's 2 potions: M1-19; a recruit's 1: M2-21 |
+| DH-39 | the Recovery formula (M1-09), which the potion reads (M1-18a) and the rest too (M1-18b) | |
+| DH-40 | nothing here | floor 1's guaranteed potion: M1-33 (with HE-3); the sundries: M2-18; the camp-issue potion: M2-20 |
+
+- Next step after merge: M1-19 (class records and hero creation). Its precondition is D-02, the SRD 5.2.1 check of the
+  class wording.
+
 ### AR 17.1 on the M1 data
 
 M1-17a lead's call 18 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the armour design, as M1-16a plan
@@ -4154,4 +4294,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-18c (armour at a rest, the third and last PR of [M1-18](m1-vertical-slice.md#m1-18-healing-rests-and-supply)), once M1-18b is merged.
+**Next step to start:** [M1-19](m1-vertical-slice.md#m1-19-class-records-and-hero-creation) (class records and hero creation), once M1-18c is merged; [M1-18](m1-vertical-slice.md#m1-18-healing-rests-and-supply) closes with that merge. M1-19's precondition is D-02: the SRD 5.2.1 check of the class wording, before any class record is written.

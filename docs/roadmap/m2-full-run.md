@@ -59,6 +59,9 @@ Carried from M1-18b (and M1-18a), all in `Rests.Complete`:
 - Weary clears one level per rest (conditions design 18.10); it does not
   end outright.
 
+Carried from M1-18c: decide whether a Downed member's armour can change
+after a rest. The party view does not read HP, so today it can.
+
 **Done when:**
 - [ ] CO 20.1 validators pass on the M2 catalogue.
 - [ ] Scarred tests pass; DH 21.4 Downed inertness properties pass.
@@ -114,6 +117,18 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
   the SRD has a Bonus Action) and throw, with their `ItemUseMode`
   members; Hand over and `ItemSplit`; `use.ability` (CN 18.3); further
   `DestroyReason` members with their transition rows.
+- Carried from M1-18c: trinkets share armour's rest gate (ITEMS 7.1,
+  18.1, 19.2).
+  - The worn places join the `ItemEquipped` rows, `PartyView`'s `Move`
+    helper, its `RestOnly` check and the worn-armour clause of
+    `InventoryAssert.Holds`. `LocationOccupied` goes between `Untrained`
+    and `RestOnly` (AR 16.3).
+  - The first worn item that changes maximum HP, Recovery, Strength or
+    room breaks what
+    `ArmourChangeStateTests.No_M1_armour_changes_HP_Recovery_Strength_or_room`
+    pins; extend that test to trinkets. Then decide what a change does to
+    current HP, compute room after the swap (ITEMS 5.4), and check that
+    `PreviewMove` reads Strength after the move.
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that
@@ -365,6 +380,13 @@ misses its target.
 Carried from M1-18b: the Sanctum's rest ban (AB 15.1) goes in
 `Rests.Check` right after `InCombat`, where a comment marks the place.
 
+Carried from M1-18c: while `sanctumEngaged` is set and the boss lives, a
+combat end in the Sanctum does not reset `fight` pools (BR 4.2.5). A
+party can still leave, rest elsewhere on the floor, change armour there
+and come back, so a second Ringed armour could be a fresh stop against
+the same boss: there, per item no longer equals per (unit, property).
+Decide whether that is accepted.
+
 **Done when:**
 - [ ] V17 full passes; `BossCourtBreakable`, `RenditionParity` pass.
 - [ ] `boss9` vector test passes.
@@ -396,6 +418,10 @@ Carried from M1-18b: the Sanctum's rest ban (AB 15.1) goes in
 LE-3 to LE-20; IR-2 to IR-16, IR-23; LP-8 to LP-28.
 
 **Depends on:** M2-17; the LP HE/Due binding proof (no fallback).
+
+Carried from M1-18c: the sundries of DH-40 (DH 12.4, 12.5):
+`healingSundryMin`, `healingSundryMax` and `sundriesPerFloor` on every
+floor. M1-33 already places floor 1's guaranteed potion.
 
 **Done when:**
 - [ ] V13, V14, V15 full pass.
@@ -444,6 +470,12 @@ Carried from M1-18a: selling and bartering destroy items (ITEMS 18.1).
 
 Carried from M1-18b: a camp gives 1 supply (AB 15.3) through
 `Supply.Gain`, with its own `SupplySource` member.
+
+Carried from M1-18c:
+- HE-5: the camp top-up of 1 potion, and its `unsellable` camp-issue
+  record (DH 13.2; CN 16.1).
+- A camp opens the same armour window as a rest (ITEMS 7.1): set
+  `GameState.Rested`, or give the camp its own mark.
 
 **Done when:**
 - [ ] V20 M2 rows pass (`CampProbeResistance`, `LoreInert`, …).

@@ -1052,7 +1052,9 @@ are listed on the same screen above the choice. **(lead's call)**
 
 - Toggles stay on until switched off.
 - Reactions resolve on their automatic policies.
-- A short rest is one screen with one confirmation.
+- A short rest is one screen with one confirmation. Armour changes are not
+  part of it: they are free commands after the rest completes, until the
+  next tick or fight (owner answer OQ2 (a) of M1-18a) **(M1-18c)**.
 - Each pool is shown as pips with an icon for its refill tag.
 - A party bar shows the supply count.
 - Playtest target: under 10 seconds per companion turn, and at most four
@@ -1400,6 +1402,8 @@ The build fails when:
   **(change DH-12, death and healing design 11.3)** As built in M1: the
   supply, then each living member's Recovery plus the Medicine bonus, then
   the `rest` pools. Get up, Treat and Slot Renewal are M2 **(M1-18b)**.
+  The completion then sets the rest mark, which lets armour change until
+  the next tick or fight **(M1-18c)**.
 - The best trained Medicine member adds Wisdom + proficiency to every
   unit's Recovery. Medicine mastery's signature use is the builders' to
   choose. **(settled that it is the builders')**
