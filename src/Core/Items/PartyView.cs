@@ -15,11 +15,14 @@ internal static class PartyView
     /// <summary>
     /// <paramref name="command"/> on <paramref name="s"/>. A refusal returns <paramref name="s"/> itself with no events and
     /// the first reason that applies, in this order: <see cref="CommandError.UnknownItem"/>,
-    /// <see cref="CommandError.UnknownUnit"/>, <see cref="CommandError.InCombat"/>, <see cref="CommandError.InvalidTarget"/>,
-    /// <see cref="CommandError.RestOnly"/>, the legality reasons (<see cref="CommandError.NotBeltable"/>, then, per weapon
-    /// set the command changes, the destination set first: <see cref="CommandError.Untrained"/> (a shield entering the set
-    /// of a unit without shield training, OD-9), then <see cref="Inventory.CheckSet"/>'s
-    /// <see cref="CommandError.WrongHand"/> and <see cref="CommandError.HandBlocked"/>) and the room
+    /// <see cref="CommandError.UnknownUnit"/>, <see cref="CommandError.InCombat"/>, <see cref="CommandError.InvalidTarget"/>
+    /// (which covers anything but armour from a pack or a body entering an armour slot), <see cref="CommandError.Untrained"/>
+    /// (armour entering the armour slot of a unit not trained in its category, the displaced piece of an exchange included;
+    /// AR 16.3), <see cref="CommandError.RestOnly"/> (armour going on or off while
+    /// <see cref="Inventory.ArmourChangeAllowed"/> is false), the legality reasons
+    /// (<see cref="CommandError.NotBeltable"/>, then, per weapon set the command changes, the destination set first:
+    /// <see cref="CommandError.Untrained"/> (a shield entering the set of a unit without shield training, OD-9), then
+    /// <see cref="Inventory.CheckSet"/>'s <see cref="CommandError.WrongHand"/> and <see cref="CommandError.HandBlocked"/>) and the room
     /// reasons (<see cref="CommandError.OverCapacity"/>, <see cref="CommandError.BeltFull"/>,
     /// <see cref="CommandError.PackFull"/>). Throws <see cref="ArgumentOutOfRangeException"/> for an undefined place kind,
     /// set or hand.
@@ -29,6 +32,13 @@ internal static class PartyView
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(rules);
+        var (error, events) = Plan(rules, s, command);
+        return new StepResult(error == CommandError.None ? InventoryFold.ApplyAll(s, events) : s, events, error);
+    }
+
+    // The first reason that refuses the command, with no events, or None with the events that carry it out.
+    private static (CommandError Error, ImmutableArray<GameEvent> Events) Plan(RulesContext rules, GameState s, MoveItemCommand command)
+    {
         var to = command.To;
         if (!Enum.IsDefined(to.Kind) || !Enum.IsDefined(to.Set) || !Enum.IsDefined(to.Hand))
         {
@@ -38,17 +48,17 @@ internal static class PartyView
         // 1 to 3.
         if (Inventory.Find(s, command.Item) is not { } item)
         {
-            return Reject(s, CommandError.UnknownItem);
+            return Refuse(CommandError.UnknownItem);
         }
 
         if (s.FindUnit(to.Owner) is not { } owner)
         {
-            return Reject(s, CommandError.UnknownUnit);
+            return Refuse(CommandError.UnknownUnit);
         }
 
         if (s.CombatActive)
         {
-            return Reject(s, CommandError.InCombat);
+            return Refuse(CommandError.InCombat);
         }
 
         var record = Record(rules, item);
@@ -69,42 +79,52 @@ internal static class PartyView
             || (to.Kind != PlaceKind.Belt && to.Index != 0)
             || (to.Kind == PlaceKind.Belt && to.Index < 0)
             || record.Category == ItemCategory.Key
+            || (to.Kind == PlaceKind.Armour && !Wearable(record, item))
             || (dest is null ? item.Location is PackSlot p && p.Unit == owner.Id : item.Location == dest))
         {
-            return Reject(s, CommandError.InvalidTarget);
-        }
-
-        // 5. An exchange can only move an armour-slot item when the destination is the armour slot, so the two tests
-        // cover it. M1-18 opens the gate and moves armour with ItemEquipped.
-        if (!Inventory.ArmourChangeAllowed(s) && (item.Location.Kind == LocationKind.Armour || to.Kind == PlaceKind.Armour))
-        {
-            return Reject(s, CommandError.RestOnly);
+            return Refuse(CommandError.InvalidTarget);
         }
 
         // A one-slot destination's occupant: merged into when it is a matching stack with room and the merge row allows
         // both kinds (Belt and Pack only, so a stackable leaving or entering a hand moves whole); otherwise exchanged.
         var occupant = dest is null ? null : Inventory.At(s, dest);
+
+        // 5. Each piece that goes onto a body: the item, and the occupant when it lands in another unit's armour slot.
+        if (dest is ArmourSlot
+            && (CannotWear(s, rules, owner.Id, item)
+                || (occupant is not null && item.Location is ArmourSlot other && CannotWear(s, rules, other.Unit, occupant))))
+        {
+            return Refuse(CommandError.Untrained);
+        }
+
+        // 6. An exchange can only move an armour-slot item when the destination is the armour slot, so the two tests
+        // cover it.
+        if (!Inventory.ArmourChangeAllowed(s) && (item.Location is ArmourSlot || dest is ArmourSlot))
+        {
+            return Refuse(CommandError.RestOnly);
+        }
+
         bool merge = occupant is not null && occupant.Spent > 0 && Matches(s, record, item, occupant);
         var exchanged = merge ? null : occupant;
 
-        // 6. Legality: NotBeltable, then W 11.1 on the destination set and the source set.
+        // 7. Legality: NotBeltable, then W 11.1 on the destination set and the source set.
         if ((to.Kind == PlaceKind.Belt && !record.Beltable)
             || (exchanged is not null && item.Location.Kind == LocationKind.Belt && !Record(rules, exchanged).Beltable))
         {
-            return Reject(s, CommandError.NotBeltable);
+            return Refuse(CommandError.NotBeltable);
         }
 
         var setError = CheckSets(s, rules, item, dest, exchanged);
         if (setError != CommandError.None)
         {
-            return Reject(s, setError);
+            return Refuse(setError);
         }
 
-        // 7. Room, against the state before the command.
+        // 8. Room, against the state before the command.
         var roomError = CheckRoom(s, rules, item, to, exchanged);
         if (roomError != CommandError.None)
         {
-            return Reject(s, roomError);
+            return Refuse(roomError);
         }
 
         ImmutableArray<GameEvent> events;
@@ -113,7 +133,7 @@ internal static class PartyView
             events = IntoPack(s, rules, record, item, owner.Id);
             if (events.IsEmpty)
             {
-                return Reject(s, CommandError.PackFull);
+                return Refuse(CommandError.PackFull);
             }
         }
         else if (merge)
@@ -122,18 +142,32 @@ internal static class PartyView
         }
         else if (exchanged is not null)
         {
-            events = [new ItemMoved(exchanged.Id, dest, item.Location), new ItemMoved(item.Id, item.Location, dest)];
+            events = [Move(exchanged.Id, dest, item.Location), Move(item.Id, item.Location, dest)];
         }
         else
         {
-            events = [new ItemMoved(item.Id, item.Location, dest)];
+            events = [Move(item.Id, item.Location, dest)];
         }
 
-        return new StepResult(InventoryFold.ApplyAll(s, events), events, CommandError.None);
+        return (CommandError.None, events);
     }
 
+    // The event for an item that changes place whole: ItemEquipped if either end is an armour slot, else ItemMoved. The
+    // fold refuses armour sent as the other, so every move of this command comes from here.
+    private static GameEvent Move(int item, ItemLocation from, ItemLocation to) =>
+        from is ArmourSlot || to is ArmourSlot ? new ItemEquipped(item, from, to) : new ItemMoved(item, from, to);
+
+    // Whether item may enter an armour slot at all: it is armour, in a pack or an armour slot. No command puts armour on a
+    // belt or in a hand, but a save can; the transition table has no row from there, so it goes through a pack.
+    private static bool Wearable(ItemDefinition record, ItemInstance item) =>
+        record.Category == ItemCategory.Armour && item.Location is (PackSlot or ArmourSlot);
+
+    // Whether unit lacks the training for armour (AR 16.3's CanWear).
+    private static bool CannotWear(GameState s, RulesContext rules, UnitId unit, ItemInstance armour) =>
+        Armour.CanWear(rules, s, unit, Record(rules, armour)) != CommandError.None;
+
     // Into a pack: fill matching stacks there, lowest index first (ties by id), each with ItemMerged; any remainder takes
-    // the next pack index with ItemMoved if it fits, and otherwise stays at its source. Empty if not one dose can move.
+    // the next pack index with Move's event if it fits, and otherwise stays at its source. Empty if not one dose can move.
     private static ImmutableArray<GameEvent> IntoPack(GameState s, RulesContext rules, ItemDefinition record, ItemInstance item, UnitId owner)
     {
         var events = ImmutableArray.CreateBuilder<GameEvent>();
@@ -158,7 +192,7 @@ internal static class PartyView
         if (remaining > 0 && checked(used + Inventory.PackCost(rules, item)) <= Inventory.PackCapacity(rules, s, owner))
         {
             int next = pack.IsEmpty ? 0 : checked(((PackSlot)pack[^1].Location).Index + 1);
-            events.Add(new ItemMoved(item.Id, item.Location, new PackSlot(owner, next)));
+            events.Add(Move(item.Id, item.Location, new PackSlot(owner, next)));
         }
 
         return events.ToImmutable();
@@ -190,7 +224,7 @@ internal static class PartyView
     // lead's call 9; AR 10.1, AR 16.3's priority): Untrained for a shield entering the set of a unit without shield
     // training. Entering is exact: the item when dest is a hand of (unit, set) and its current place is not; the exchanged
     // occupant when the item's current place is a hand of (unit, set) and dest is not. An exchange within one set enters
-    // nothing, and armour is never gated here (it stays WrongHand). Inventory.CheckSet stays pure.
+    // nothing, and armour is never gated here (it stays WrongHand; Plan gates the armour slot). Inventory.CheckSet stays pure.
     internal static CommandError CheckSet(
         GameState s, RulesContext rules, ItemInstance item, ItemLocation? dest, ItemInstance? exchanged, UnitId unit, WeaponSetId set)
     {
@@ -297,5 +331,5 @@ internal static class PartyView
         rules.FindItem(item.Record)
         ?? throw new InvalidOperationException($"Item {item.Id} has the record \"{item.Record}\", which the rules do not hold.");
 
-    private static StepResult Reject(GameState s, CommandError error) => new(s, ImmutableArray<GameEvent>.Empty, error);
+    private static (CommandError Error, ImmutableArray<GameEvent> Events) Refuse(CommandError error) => (error, []);
 }

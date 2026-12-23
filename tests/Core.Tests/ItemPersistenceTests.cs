@@ -326,6 +326,7 @@ public class ItemPersistenceTests
         };
 
         Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(changed));
+        Assert.NotEqual(StateDigest.Of(s with { Rested = null }), StateDigest.Of(s with { Rested = new RestMark(0, 0) }));
 
         Assert.EndsWith(",\"supply\":0,\"rested\":{\"tick\":5,\"fightCount\":2}}", Snapshot.Save(s));
         foreach (var state in new[] { s, changed })

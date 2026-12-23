@@ -187,8 +187,8 @@ public sealed record PendingDecision(
     DecisionId Id, UnitId Unit, DecisionKind Kind, ImmutableArray<int> Options, GridPos Source);
 
 /// <summary>
-/// The tick and the fight count a short rest completed on (M1-18c): the window in which armour may change is the time both
-/// still match the state.
+/// The tick and the fight count a short rest completed on (M1-18c). Armour may change while both still match the state and
+/// no fight is active (<see cref="Inventory.ArmourChangeAllowed"/>).
 /// </summary>
 public readonly record struct RestMark(long Tick, int FightCount);
 

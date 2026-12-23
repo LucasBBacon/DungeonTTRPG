@@ -175,13 +175,14 @@ public static class Inventory
     }
 
     /// <summary>
-    /// Whether armour may be put on or taken off now: never in M1-15a (owner ruling 6: refused <c>RestOnly</c>
-    /// until M1-18's short rest). M1-18 makes it read the rest context.
+    /// Whether armour may be put on, taken off or exchanged now (M1-18c; ITEMS 7.1; owner answer OQ2 (a) of M1-18a): from a
+    /// completed short rest until the next tick or fight. True out of combat while <see cref="GameState.Rested"/> matches
+    /// the state's tick and fight count, so nothing has to close the window.
     /// </summary>
     public static bool ArmourChangeAllowed(GameState s)
     {
         ArgumentNullException.ThrowIfNull(s);
-        return false;
+        return !s.CombatActive && s.Rested == new RestMark(s.Tick, s.FightCount);
     }
 
     // W 11.1 main: a weapon (any slot but offHand), or a main-hand or two-handed focus.
