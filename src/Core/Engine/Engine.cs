@@ -282,6 +282,17 @@ public enum CommandError
 
     /// <summary>The unit is at its maximum HP already, so a potion would heal nothing.</summary>
     FullHealth,
+
+    // M1-18b: the short rest's refusals (Combat.Rests; AB 15). Greyed rows use doc "ab".
+
+    /// <summary>
+    /// A living unit of another faction can see a living party unit, so the party cannot rest (a stand-in for awareness
+    /// until M1-35).
+    /// </summary>
+    HostileAware,
+
+    /// <summary>The party has no supply to spend on a short rest.</summary>
+    NoSupply,
 }
 
 /// <summary>
