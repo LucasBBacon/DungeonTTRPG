@@ -668,6 +668,8 @@ public class InventoryReplayTests
                 Assert.True(
                     !events.Any(e => e is ItemEquipped) || (command is MoveItemCommand && Inventory.ArmourChangeAllowed(before)),
                     $"{at}: armour changed.");
+                // Only a completed rest writes the mark.
+                Assert.True(events.Any(e => e is RestCompleted) || after.Rested == before.Rested, $"{at}: the rest mark changed.");
                 var folded = InventoryFold.ApplyAll(before, events);
                 if (events.Any(e => e is RestCompleted))
                 {

@@ -146,7 +146,9 @@ public class ArmourChangeStateTests
             CommandError.WrongHand, ErrorOf(fight, new RetrieveCommand(2, new ItemPlace(PlaceKind.WeaponSet, Hero, WeaponSetId.B, Hand.Main))));
         Assert.Equal(CommandError.InvalidTarget, ErrorOf(fight, new RetrieveCommand(2, new ItemPlace(PlaceKind.Armour, Hero))));
 
-        // A rest refills both pieces, and then only one can be worn into the next fight.
-        Assert.Equal([0, 0], Spent(Do(s, new ShortRestCommand()), PropertyRules.AdamantId));
+        // A rest refills both pieces, the carried one too, and then only one can be worn into the next fight.
+        var both = ChargeFixtures.Spend(s, Hero, 2, PropertyRules.AdamantId);
+        Assert.Equal([1, 1], Spent(both, PropertyRules.AdamantId));
+        Assert.Equal([0, 0], Spent(Do(both, new ShortRestCommand()), PropertyRules.AdamantId));
     }
 }

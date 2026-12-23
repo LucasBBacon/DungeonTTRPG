@@ -189,6 +189,10 @@ public class ShortRestCommandTests
         Assert.Equal(new RestInterrupted(3), events[^1]);
         Assert.Null(after.Combat);
         Assert.Equal((3L, 2), (after.Tick, after.Supply));
+
+        // Not completed: no mark, so armour may not change.
+        Assert.Null(after.Rested);
+        Assert.False(Inventory.ArmourChangeAllowed(after));
     }
 
     [Fact]

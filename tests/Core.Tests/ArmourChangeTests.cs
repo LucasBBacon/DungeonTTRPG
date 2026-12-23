@@ -78,6 +78,12 @@ public class ArmourChangeTests
         s = Changes(s, On(1, Hero), new ItemEquipped(1, Pack(Ally, 0), Worn(Hero)));
         s = Changes(s, Off(1, Hero), new ItemEquipped(1, Worn(Hero), Pack(Hero, 1)));
         s = Changes(s, On(1, Ally), new ItemEquipped(1, Pack(Hero, 1), Worn(Ally)));
+        s = Changes(s, Off(1, Ally), new ItemEquipped(1, Worn(Ally), Pack(Ally, 0)));
+
+        // A party unit at 0 HP is not special (only a fixture has one in M1; M2-02 decides for Downed).
+        var ally = s.FindUnit(Ally)!;
+        s = s with { Units = s.Units.Replace(ally, ally with { Hp = 0 }) };
+        s = Changes(s, On(1, Ally), new ItemEquipped(1, Pack(Ally, 0), Worn(Ally)));
         Changes(s, Off(1, Ally), new ItemEquipped(1, Worn(Ally), Pack(Ally, 0)));
     }
 
@@ -115,10 +121,18 @@ public class ArmourChangeTests
         Refused(s, Off(1, Hero), CommandError.PackFull);
         Changes(s, Off(1, Ally), new ItemEquipped(1, Worn(Hero), Pack(Ally, 0)));
 
-        // Over capacity (4 of 3): nothing more goes in, but a swap does not grow it.
-        var over = Open((Mail, Worn(Hero), 1), (Shirt, Pack(Hero, 0), 1), (Leather, Pack(Hero, 1), 1));
-        Refused(over, Off(1, Hero), CommandError.OverCapacity);
-        Changes(over, On(3, Hero), new ItemEquipped(1, Worn(Hero), Pack(Hero, 1)), new ItemEquipped(3, Pack(Hero, 1), Worn(Hero)));
+        // Over capacity (4 of 3), the wearer's own pack or the other member's: nothing more goes in, but a swap does not
+        // grow it.
+        foreach (var owner in new[] { Hero, Ally })
+        {
+            var over = Open((Mail, Worn(Hero), 1), (Shirt, Pack(owner, 0), 1), (Leather, Pack(owner, 1), 1));
+            Refused(over, Off(1, owner), CommandError.OverCapacity);
+            Changes(
+                over,
+                On(3, Hero),
+                new ItemEquipped(1, Worn(Hero), Pack(owner, 1)),
+                new ItemEquipped(3, Pack(owner, 1), Worn(Hero)));
+        }
     }
 
     // --- Refusals ---
@@ -241,7 +255,7 @@ public class ArmourChangeTests
         Warns(s, On(3, Hero), Strained(Hero, 3));
         Warns(s, On(1, Ally), Strained(Ally, 1));
         Warns(s, On(2, Hero), Strained(Ally, 1));
-        Warns(s, Off(2, Hero));
+        Warns(s, Off(1, Hero));
         Warns(WithStrength(s, Hero, 1), On(3, Hero));
         Warns(WithStrength(s, Hero, 1), On(2, Hero), Strained(Ally, 1));
 
@@ -315,11 +329,27 @@ public class ArmourChangeTests
         Assert.Equal(new RestMark(20, 0), s.Rested);
         AssertOpen(s);
 
-        s = ItemFixtures.Seed(Rules, s, (Dagger, Pack(Hero, 0), 1)).State;
-        s = Do(s, new MoveItemCommand(3, new ItemPlace(PlaceKind.WeaponSet, Hero, WeaponSetId.A, Hand.Main)));
-        s = Do(s, new SwapWeaponSetsCommand(Hero));
-        s = Do(s, new SetOnHitPolicyCommand(Hero, Dungeon.Core.AbilityModel.OnHitPolicy.Always));
-        s = Do(Do(s, On(2, Hero)), On(1, Hero));
+        s = ItemFixtures.Seed(
+            Rules,
+            s,
+            (Dagger, Pack(Hero, 0), 1),
+            (Dagger, new WeaponSetSlot(Hero, WeaponSetId.A, Hand.Off), 1),
+            (Potion, Pack(Hero, 1), 1)).State;
+        foreach (var command in new Command[]
+        {
+            new MoveItemCommand(3, new ItemPlace(PlaceKind.WeaponSet, Hero, WeaponSetId.A, Hand.Main)),
+            new SwapHandsCommand(Hero),
+            new SwapWeaponSetsCommand(Hero),
+            new RetrieveCommand(5, new ItemPlace(PlaceKind.Belt, Hero)),
+            new SetOnHitPolicyCommand(Hero, Dungeon.Core.AbilityModel.OnHitPolicy.Always),
+            new SetReactionPolicyCommand(Hero, PropertyRules.UnbowedId, Dungeon.Core.AbilityModel.ReactionMode.Never),
+            On(2, Hero),
+            On(1, Hero),
+        })
+        {
+            s = Do(s, command);
+            Assert.True(Inventory.ArmourChangeAllowed(s), $"{command} shut the window.");
+        }
 
         // A refused step and a refused rest cost nothing, the window included.
         Refused(s, new MoveCommand(Hero, Direction.N), CommandError.OutOfBounds);

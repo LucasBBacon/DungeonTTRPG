@@ -129,6 +129,9 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
     pins; extend that test to trinkets. Then decide what a change does to
     current HP, compute room after the swap (ITEMS 5.4), and check that
     `PreviewMove` reads Strength after the move.
+- Carried from M1-18c: Hungering (DH 12.1; weapons design 18.2, wave M2),
+  a small heal when its holder drops a unit. W 22's M2 list does not name
+  it.
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that
@@ -419,9 +422,14 @@ LE-3 to LE-20; IR-2 to IR-16, IR-23; LP-8 to LP-28.
 
 **Depends on:** M2-17; the LP HE/Due binding proof (no fallback).
 
-Carried from M1-18c: the sundries of DH-40 (DH 12.4, 12.5):
-`healingSundryMin`, `healingSundryMax` and `sundriesPerFloor` on every
-floor. M1-33 already places floor 1's guaranteed potion.
+Carried from M1-18c: the sundries of DH-40, in the draw order of DH 12.5
+(DH 12.4; CN 10, 18.1):
+- `sundriesPerFloor`, `healingSundryMin` and `healingSundryMax` on every
+  floor. M1-33 already places floor 1's guaranteed potion.
+- The off-path lean for random potions, `healingOffPathPermille` 600.
+- From floor 2, `offensiveSundryMin` 1 and `offensiveSundryMax` 2.
+- Found supply on floors 2-5, with `supplyMainPathMin` 1 (HE-4). M1-33
+  does floor 1.
 
 **Done when:**
 - [ ] V13, V14, V15 full pass.
@@ -474,6 +482,8 @@ Carried from M1-18b: a camp gives 1 supply (AB 15.3) through
 Carried from M1-18c:
 - HE-5: the camp top-up of 1 potion, and its `unsellable` camp-issue
   record (DH 13.2; CN 16.1).
+- `pegMarginPermille` and the price check P1 (CN 9.3, 18.1), with the
+  first vendor prices.
 - A camp opens the same armour window as a rest (ITEMS 7.1): set
   `GameState.Rested`, or give the camp its own mark.
 

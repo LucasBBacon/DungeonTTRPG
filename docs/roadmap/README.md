@@ -4088,7 +4088,7 @@ Rulings made while building:
   the wording. Cost if wrong: one string.
 - The rest sets the mark before its completion events are dispatched. So a trigger of the completion sees the window
   open, and a fight that such a trigger starts shuts it.
-- Three things have no test that could notice a fault:
+- Known gaps, where no test would notice a fault:
   - whether the preview reads Strength before or after the move: no M1 armour changes Strength, so both give the same
     warning;
   - that a shield or weapon entering a hand is not warned about;
@@ -4126,45 +4126,52 @@ Test numbers that moved:
 - `ReactionReplayTests.A_rest_between_two_fights_replays_identically` (box 2's row) changes armour twice between the rest
   and the next step, and saves and reloads between the two.
 - Both random harnesses of `InventoryReplayTests` change armour in the window, with no new test case. They must reach
-  armour put on, taken off and exchanged. The party-view one runs 40 seeds (was 20).
+  armour put on, taken off and exchanged. The party-view one runs 40 seeds (was 20). The one over every item command
+  also checks that nothing but a completed rest changes the mark.
 
 Versions and evidence:
 - Rules version 34, save version 24, `GenVersion` 1. No content changed, so `ContentHashes.g.cs` and
   `StreamHandles.g.cs` did not move.
 - Core.Tests 8,425 → 8,483 (by task: 8,438, 8,455, 8,476, 8,478, 8,483); Analyzers.Tests 308.
+- Final review: no bugs found; test gaps closed with asserts in existing tests (no new test case), and docs corrected.
 
 Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md) or [m2-full-run.md](m2-full-run.md)
 ("M1-18c"):
 - To M1-19: nothing new. Its carry about kit armour now reads "is refused": an `ItemEquipped` whose `From` equals its
   `To` throws in the fold.
 - To M1-25: the display of `ItemEquipped`.
-- To M1-33 and M1-37: Equip now needs its own way past `RestOnly`.
-- To M1-37: the armour panel, what it says about the end of the window, and the text of `RestOnly`.
+- To M1-33 and M1-37: Equip now, and Take when it equips armour, need their own way past `RestOnly`; so does the armour
+  that Equip now displaces, which may go to the leftovers.
+- To M1-37: the armour panel, whose piece an `Untrained` exchange means, what it says about the end of the window, and
+  the text of `RestOnly`.
 - To M2-02: a Downed member's armour at a rest.
-- To M2-03: trinkets share the rest gate; the first worn item that changes maximum HP, Recovery, Strength or room.
+- To M2-03: trinkets share the rest gate; the first worn item that changes maximum HP, Recovery, Strength or room;
+  Hungering.
 - To M2-16: a second Ringed armour against a Sanctum boss.
-- To M2-18: the sundries. To M2-20: the camp's potion and the camp's armour window.
+- To M2-18: the sundries, the off-path lean and the offensive flasks included, and found supply on floors 2-5. To M2-20:
+  the camp's potion, `pegMarginPermille` and the camp's armour window.
 
 M1-18 Done-when check (the whole step):
 - Box 1 holds: `DrinkingTests.A_potion_heals_exactly_Recovery` (M1-18a).
 - Box 2 holds: `ReactionReplayTests.A_rest_between_two_fights_replays_identically` (M1-18b), which now changes armour
   after the rest too.
 - Box 3 holds: `ShortRestCommandTests.An_interrupted_rest_equals_the_same_number_of_bare_ticks` (M1-18b).
-- Every id on the step's Implements line is built or has a later step that owns it:
+- Every id on the step's Implements line is built or has a later step that owns it, or is marked Later in its design. Where
+  no step named a part, the final review added it to a carry (M2-03, M2-18, M2-20):
 
 | Id | Built | Left for a later step |
 |---|---|---|
 | CN 7.2 | the potion (M1-18a), on the Recovery formula of M1-09 | monsters that drink: M2-10 |
 | CN 8 | the belt and stack limits (M1-15a), which drinking respects | scrolls and wands: M2-03; camp stock: M2-20 |
-| CN 10 | nothing here: it lists where consumables come from | the kit: M1-19; floor 1's containers: M1-33; sundries: M2-18; the camp: M2-20 |
-| CN 18.1 | `potionPermille` (M1-18a) | each other key comes with the consumable or channel that reads it |
+| CN 10 | nothing here: it lists where consumables come from | the kit: M1-19; floor 1's containers: M1-33; sundries, both the healing and the offensive minimum: M2-18; the camp: M2-20 |
+| CN 18.1 | `potionPermille` (M1-18a) | `monsterPotionPermille`: M2-10; the throw, scroll, wand and `talisman` keys: M2-03; the sundry keys, `healingOffPathPermille` and `tier4ScrollsPerRunBeforeFinalBoss`: M2-18; `supplyMainPathMin`: M1-33 on floor 1, M2-18 on floors 2-5; `heroKitPotions`: M1-19; `recruitKitPotions`: M2-21; `campHeroPotionTopUp` and `pegMarginPermille`: M2-20 |
 | DH 8 | Recovery (M1-09); the Medicine bonus at a rest (M1-18b) | |
 | DH 11.3 | the order for living members (M1-18b), then the rest mark (M1-18c) | get up, Treat, Slot Renewal: M2-02; the room bans: M2-16, M3-07 |
-| DH 12.1 | the short rest and the potion | Patch Up: M1-20; Administer, throwing and scrolls: M2-03; getting up: M2-02; the camp: M2-20; the other classes' heals: M2-05 to M2-08 |
-| AB 15 | the rest, its refusals, its completion and the supply counter (M1-18b) | the starting supply: M1-19; the button: M1-25; found supply: M1-33; real awareness: M1-35; the room bans: M2-16, M3-07; the camp's supply: M2-20; the patrol warning: M2-22 |
-| DH-37, HE-1 | nothing here | the hero kit's 2 potions: M1-19; a recruit's 1: M2-21 |
+| DH 12.1 | the short rest and the potion | Patch Up: M1-20; Administer, throwing and scrolls: M2-03; getting up: M2-02; the camp: M2-20; the other classes' heals: M2-05 to M2-08; Hungering: M2-03; Regenerating: Later |
+| AB 15 | the rest, its refusals, its completion and the supply counter (M1-18b) | the starting supply: M1-19; the button: M1-25; found supply: M1-33 on floor 1, M2-18 on floors 2-5; real awareness: M1-35; the room bans: M2-16, M3-07; the camp's supply: M2-20; the patrol warning: M2-22 |
+| DH-37, HE-1 | nothing here | the hero kit's 2 potions: M1-19; a recruit's 1: M2-21; the hero's camp top-up of 1 (DH-37, with HE-5): M2-20 |
 | DH-39 | the Recovery formula (M1-09), which the potion reads (M1-18a) and the rest too (M1-18b) | |
-| DH-40 | nothing here | floor 1's guaranteed potion: M1-33 (with HE-3); the sundries: M2-18; the camp-issue potion: M2-20 |
+| DH-40 | nothing here | floor 1's guaranteed potion: M1-33 (with HE-3); the sundries, with the off-path lean for random potions: M2-18; the camp-issue potion: M2-20 |
 
 - Next step after merge: M1-19 (class records and hero creation). Its precondition is D-02, the SRD 5.2.1 check of the
   class wording.

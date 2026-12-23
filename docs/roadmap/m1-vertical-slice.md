@@ -2203,12 +2203,13 @@ supply.
 
 **Implements:** CN 7.2, 8, 10, 18.1; DH 8, 11.3, 12.1; AB 15;
 DH-37, DH-39, DH-40, HE-1. Where each is built, part by part, is in the
-[README notes](README.md#m1-18c-notes-for-owners). Four are not built,
-or not only, in this step:
+[README notes](README.md#m1-18c-notes-for-owners); most of the section
+ids are built only in part here. Of the change ids, none is built only
+in this step:
 - DH-39, the Recovery formula, is M1-09's; the potion (M1-18a) and the
   rest (M1-18b) read it.
 - DH-37 and HE-1: the hero kit's 2 potions are M1-19's, a recruit's 1 is
-  M2-21's.
+  M2-21's, and the hero's camp top-up of 1 (DH-37) is M2-20's.
 - DH-40: floor 1's guaranteed potion is M1-33's (with HE-3), the
   sundries are M2-18's, and the camp-issue potion is M2-20's.
 
@@ -3434,13 +3435,21 @@ with no sink; Descend from floor 1 is victory.)
     `supplyCount`;
   - Equip now changes armour without a rest, so re-decide "per item
     equals per (unit, property)" for `rest` pools (also M1-37).
-- Carried from M1-18c (with M1-37, whichever builds Equip now): Equip now
-  emits `ItemEquipped` outside a rest's window, so it needs its own way
-  past `RestOnly`, not a change to `Inventory.ArmourChangeAllowed`. The
-  transition table has the row pack → armour, but none from `summary`.
-  The armour clause of `InventoryAssert.Holds` and the random harness's
-  `ItemEquipped` check (`InventoryReplayTests`) need the same exception:
-  an item with `everHeld` unset (ITEMS 19.2).
+- Carried from M1-18c (with M1-37, whichever builds the summary's
+  commands): Equip now, and Take when it equips armour into an empty slot
+  (ITEMS 8.3), move armour outside a rest's window. Both need their own
+  way past `RestOnly`, not a change to `Inventory.ArmourChangeAllowed`.
+  - Only an item with `everHeld` unset may go on this way (ITEMS 19.2).
+    But Equip now also takes off the armour it displaces, which has
+    `everHeld` set. That piece goes to a pack, or to the leftovers if
+    every pack is full.
+  - The transition table has the rows pack → armour and armour → pack. It
+    has none from `summary` and none for armour → leftovers (`ItemLeft`).
+    ITEMS 18.1's displacement row names only "pack, belt or spare set":
+    add armour there too.
+  - The armour clause of `InventoryAssert.Holds` and the random harness's
+    `ItemEquipped` check (`InventoryReplayTests`) need an exception for
+    both pieces: the first-entry item, and the one it displaces.
 
 **Done when:**
 - [ ] V13 (a)(c), (g)(i) on F1 pass; V13 (m) passes with its WO1 clause
@@ -3705,11 +3714,15 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
     `Inventory.ArmourChangeAllowed`, the run has not ended and no
     decision is pending; that query does not check the last two, but
     `PreviewMove` does;
+  - on an exchange between two members, `Untrained` may mean the displaced
+    piece on the other member, and the refusal does not say so: the panel
+    must say which piece and which member (`Armour.CanWear`);
   - the panel says that the next step, drink or fight ends the chance.
     The refusal text of `RestOnly`, "Only at a rest" (in
     `content/strings/en.json`), may need to say that the chance ends with
     the next tick or fight;
-  - for Equip now and `RestOnly`, see M1-33's carry from M1-18c.
+  - for Equip now, Take's auto-equip and `RestOnly`, see M1-33's carry
+    from M1-18c.
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays
