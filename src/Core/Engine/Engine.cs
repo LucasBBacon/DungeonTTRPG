@@ -274,6 +274,14 @@ public enum CommandError
     /// target is in the fight (<see cref="Combat.Lunging.LocksAttack"/>; owner answers 31 and 33).
     /// </summary>
     LungingTargetOnly,
+
+    // M1-18a: drinking a potion (Items.Drinking; CN 7.2, lead's call 4, owner answer 1). Greyed rows use doc "items".
+
+    /// <summary>The item is not on the unit's own belt: it is in a pack, a hand, on the ground or on an ally's belt.</summary>
+    NotOnBelt,
+
+    /// <summary>The unit is at its maximum HP already, so a potion would heal nothing.</summary>
+    FullHealth,
 }
 
 /// <summary>

@@ -458,7 +458,7 @@ internal static class CombatItems
 
     // In combat, a bonus-action command's turn checks, in order: the turn, a held condition's denial, then the spent bonus,
     // unless the command is free (a set swap Quickdraw pays for: the denial is kept, M1-16e-3 lead's call 22).
-    private static CommandError CheckBonus(GameState s, RulesContext rules, CombatState combat, Unit unit, bool free = false)
+    internal static CommandError CheckBonus(GameState s, RulesContext rules, CombatState combat, Unit unit, bool free = false)
     {
         if (!combat.HoldsTurn(unit.Id))
         {
@@ -473,7 +473,7 @@ internal static class CombatItems
         return unit.Budget.BonusUsed && !free ? CommandError.NoBonusActionLeft : CommandError.None;
     }
 
-    private static GameState SpendBonus(GameState s, UnitId id)
+    internal static GameState SpendBonus(GameState s, UnitId id)
     {
         var unit = s.FindUnit(id)!;
         int index = s.Units.IndexOf(unit);
