@@ -5,13 +5,64 @@ using Dungeon.Core.Effects;
 namespace Dungeon.Core.Items;
 
 /// <summary>
-/// The out-of-combat party view's one command, <see cref="MoveItemCommand"/> (M1-15a plan call 6; ITEMS 7.1, 18.1 row
-/// 19). It decides legality with the <see cref="Inventory"/> queries, emits item events and folds them with
-/// <see cref="InventoryFold"/>, the only writer of item state. It has no actor and takes no tick, so nothing but item
-/// state changes, and no stream is drawn.
+/// Armour <paramref name="Item"/> would strain <paramref name="Unit"/>, which would wear it (AR 7.1): a warning, never a
+/// refusal. <paramref name="Reason"/> is the greyed-reason id <see cref="Weapons.StrainedReason"/>.
 /// </summary>
-internal static class PartyView
+public sealed record MoveWarning(UnitId Unit, int Item, string Reason);
+
+/// <summary>
+/// What a <see cref="MoveItemCommand"/> would do (<see cref="PartyView.PreviewMove"/>): why it is refused, with no
+/// warning, or <see cref="CommandError.None"/> with a warning for each piece of armour that would strain the unit it goes
+/// onto, in the order the pieces move. The record's equality compares the array of <see cref="Warnings"/> by reference, not
+/// by its elements.
+/// </summary>
+public sealed record MovePreview(CommandError Error, ImmutableArray<MoveWarning> Warnings);
+
+/// <summary>
+/// The out-of-combat party view's one command, <see cref="MoveItemCommand"/> (M1-15a plan call 6; ITEMS 7.1, 18.1 row
+/// 19), and its public preview, <see cref="PreviewMove"/> (M1-18c), which runs the same plan. The command decides legality
+/// with the <see cref="Inventory"/> queries, emits item events and folds them with <see cref="InventoryFold"/>, the only
+/// writer of item state. It has no actor and takes no tick, so nothing but item state changes, and no stream is drawn.
+/// </summary>
+public static class PartyView
 {
+    /// <summary>
+    /// Whether <paramref name="command"/> would be refused on <paramref name="s"/>, and whom the armour it moves would
+    /// strain (M1-18c; AR 7.1). The error is the one the engine would give: <see cref="CommandError.RunEnded"/>, then
+    /// <see cref="CommandError.DecisionPending"/>, then the command's own. Every piece that goes onto a body is asked about,
+    /// the displaced piece of an exchange included; a shield or weapon that enters a hand is not. Throws
+    /// <see cref="ArgumentOutOfRangeException"/> where the command does. Pure.
+    /// </summary>
+    public static MovePreview PreviewMove(RulesContext rules, GameState s, MoveItemCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(command);
+        if (s.Ended is not null)
+        {
+            return new MovePreview(CommandError.RunEnded, []);
+        }
+
+        if (s.Pending is not null)
+        {
+            return new MovePreview(CommandError.DecisionPending, []);
+        }
+
+        var (error, events) = Plan(rules, s, command);
+        var after = InventoryFold.ApplyAll(s, events);
+        var warnings = ImmutableArray.CreateBuilder<MoveWarning>();
+        foreach (var e in events)
+        {
+            if (e is ItemEquipped { To: ArmourSlot worn } equipped
+                && Armour.StrengthWarning(rules, after, worn.Unit, Record(rules, Inventory.Find(after, equipped.Item)!)) is { } reason)
+            {
+                warnings.Add(new MoveWarning(worn.Unit, equipped.Item, reason));
+            }
+        }
+
+        return new MovePreview(error, warnings.ToImmutable());
+    }
+
     /// <summary>
     /// <paramref name="command"/> on <paramref name="s"/>. A refusal returns <paramref name="s"/> itself with no events and
     /// the first reason that applies, in this order: <see cref="CommandError.UnknownItem"/>,

@@ -214,6 +214,74 @@ public class ArmourChangeTests
         }
     }
 
+    // --- The preview ---
+
+    private static GameState WithStrength(GameState s, UnitId id, int strength)
+    {
+        var unit = s.FindUnit(id)!;
+        var stats = unit.Stats with { Abilities = unit.Stats.Abilities with { Strength = strength } };
+        return s with { Units = s.Units.Replace(unit, unit with { Stats = stats }) };
+    }
+
+    [Fact]
+    public void The_preview_warns_each_strained_wearer_and_the_command_is_accepted()
+    {
+        // Chain mail needs Strength +1; leather needs none. Item 3 is a second mail in the ally's pack.
+        var s = Open((Mail, Worn(Hero), 1), (Leather, Worn(Ally), 1), (Mail, Pack(Ally, 0), 1));
+        MoveWarning Strained(UnitId u, int item) => new(u, item, Weapons.StrainedReason);
+
+        void Warns(GameState from, MoveItemCommand command, params MoveWarning[] expected)
+        {
+            var preview = PartyView.PreviewMove(Rules, from, command);
+            Assert.Equal(CommandError.None, preview.Error);
+            Assert.Equal<MoveWarning>(expected, preview.Warnings);
+            Assert.True(Engine.Apply(from, command, Rules).Ok);
+        }
+
+        Warns(s, On(3, Hero), Strained(Hero, 3));
+        Warns(s, On(1, Ally), Strained(Ally, 1));
+        Warns(s, On(2, Hero), Strained(Ally, 1));
+        Warns(s, Off(2, Hero));
+        Warns(WithStrength(s, Hero, 1), On(3, Hero));
+        Warns(WithStrength(s, Hero, 1), On(2, Hero), Strained(Ally, 1));
+
+        // Two mails change bodies: the displaced piece first.
+        var both = Open((Mail, Worn(Hero), 1), (Mail, Worn(Ally), 1));
+        Warns(both, On(1, Ally), Strained(Hero, 2), Strained(Ally, 1));
+    }
+
+    [Fact]
+    public void The_previews_error_is_the_commands()
+    {
+        var s = Open((Mail, Worn(Hero), 1), (Leather, Pack(Ally, 0), 1), (Dagger, Pack(Hero, 0), 1), (Dagger, Pack(Hero, 1), 1));
+        var shut = s with { Rested = null };
+        var ended = s with { Ended = new RunEnd(RunEndCause.Victory, null) };
+        var decision = new PendingDecision(new DecisionId(1), Hero, DecisionKind.ShrineBoon, [0, 1, 2], new GridPos(0, 0));
+        (GameState State, MoveItemCommand Command, CommandError Error)[] rows =
+        [
+            (ended, On(2, Hero), CommandError.RunEnded),
+            (ended with { Pending = decision }, On(2, Hero), CommandError.RunEnded),
+            (s with { Pending = decision }, On(2, Hero), CommandError.DecisionPending),
+            (s, On(9, Hero), CommandError.UnknownItem),
+            (s, On(2, new UnitId(9)), CommandError.UnknownUnit),
+            (ItemFixtures.Fight(s, Hero, Ally, Foe), On(2, Hero), CommandError.InCombat),
+            (s, On(3, Hero), CommandError.InvalidTarget),
+            (shut, On(1, Ally), CommandError.RestOnly),
+            (s, Off(1, Hero), CommandError.PackFull),
+            (shut, Off(3, Ally), CommandError.None),
+        ];
+
+        foreach (var (state, command, error) in rows)
+        {
+            var preview = PartyView.PreviewMove(Rules, state, command);
+            Assert.Equal((error, error), (preview.Error, Engine.Apply(state, command, Rules).Error));
+            Assert.Empty(preview.Warnings);
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => PartyView.PreviewMove(Rules, s, new MoveItemCommand(1, new ItemPlace((PlaceKind)9, Hero))));
+    }
+
     // --- The window ---
 
     // The four armour changes, each legal while the window is open.
