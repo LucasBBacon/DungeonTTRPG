@@ -372,12 +372,16 @@ public class TurnTests
     }
 
     [Theory]
-    [InlineData("{\"version\":21,\"seed\":7,\"commands\":[{\"type\":\"endTurn\"}]}")]
-    [InlineData("{\"version\":21,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"dir\":\"E\"}]}")]
-    [InlineData("{\"version\":21,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"decision\":1}]}")]
-    [InlineData("{\"version\":21,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"option\":0}]}")]
-    public void An_end_turn_with_missing_or_foreign_fields_is_refused(string json) =>
-        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(json));
+    [InlineData("{\"version\":<v>,\"seed\":7,\"commands\":[{\"type\":\"endTurn\"}]}")]
+    [InlineData("{\"version\":<v>,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"dir\":\"E\"}]}")]
+    [InlineData("{\"version\":<v>,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"decision\":1}]}")]
+    [InlineData("{\"version\":<v>,\"seed\":7,\"commands\":[{\"type\":\"endTurn\",\"unit\":1,\"option\":0}]}")]
+    public void An_end_turn_with_missing_or_foreign_fields_is_refused(string json)
+    {
+        var text = SaveText.Fill(json);
+        Assert.DoesNotContain("<v", text, StringComparison.Ordinal);
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(text));
+    }
 
     // Plan call 14: the subjects of the new rule events.
     [Fact]

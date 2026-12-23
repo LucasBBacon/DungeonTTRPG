@@ -370,7 +370,6 @@ public class AbilityShapeTests
         Assert.Equal(text, loaded.Save());
 
         // The self form is exclusive, true when given, and belongs to useAbility only.
-        string head = "{\"version\":21,\"seed\":7,\"commands\":[";
         foreach (string bad in new[]
         {
             "{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"test.guard\",\"self\":true,\"targets\":[1]}",
@@ -379,7 +378,7 @@ public class AbilityShapeTests
             "{\"type\":\"endTurn\",\"unit\":1,\"self\":true}",
         })
         {
-            Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(head + bad + "]}"));
+            Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(SaveText.Log(bad)));
         }
 
         // A frame suspended on a self use: saved as "self": true, loaded back, and digested with its own tag.

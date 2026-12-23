@@ -35,6 +35,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     private const string SwapHandsType = "swapHands";
     private const string RetrieveType = "retrieve";
     private const string PickUpType = "pickUp";
+    private const string DrinkType = "drink";
     private const string LungingType = "lunging";
 
     // A moveItem's or retrieve's place kinds, as the log writes them (M1-15a plan call 6, M1-15b plan call 5).
@@ -113,6 +114,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         MoveItemCommand mi => PlaceDto(MoveItemType, mi.Item, mi.To),
         RetrieveCommand rt => PlaceDto(RetrieveType, rt.Item, rt.To),
         PickUpCommand pu => new CommandDto { Type = PickUpType, Unit = pu.Unit.Value, Item = pu.Item },
+        DrinkCommand dr => new CommandDto { Type = DrinkType, Unit = dr.Unit.Value, Item = dr.Item },
         UseAbilityCommand u => UseDto(u),
         SetReactionPolicyCommand p when p.AbilityId is null =>
             throw new InvalidOperationException("Cannot save a reaction policy with no ability id."),
@@ -320,6 +322,16 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
                     new UnitId(PersistenceJson.Need(c.Unit, "pickUp unit")),
                     PersistenceJson.Need(c.Item, "pickUp item"));
 
+            case DrinkType:
+                if (c.Dir is not null || c.Decision is not null || c.Option is not null)
+                {
+                    throw new SnapshotFormatException("Invalid save: a drink command carries move or answer fields.");
+                }
+
+                return new DrinkCommand(
+                    new UnitId(PersistenceJson.Need(c.Unit, "drink unit")),
+                    PersistenceJson.Need(c.Item, "drink item"));
+
             case SwapWeaponSetsType:
                 if (c.Dir is not null || c.Decision is not null || c.Option is not null)
                 {
@@ -381,7 +393,7 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
     {
         MoveItemType or RetrieveType =>
             ItemFields.Item | ItemFields.Place | ItemFields.Owner | ItemFields.Set | ItemFields.Hand | ItemFields.Index,
-        PickUpType => ItemFields.Item,
+        PickUpType or DrinkType => ItemFields.Item,
         _ => ItemFields.None,
     };
 

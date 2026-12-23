@@ -156,7 +156,7 @@ public sealed record FamilyDefinition(
 
 /// <summary>
 /// An item record, <c>items/items.json</c>: <c>{id, family, category, kind?, tags?, rarity, size, equip: {slot},
-/// beltable, weapon?, base?, signature?, properties? {fixed, authored?}, armour?, shield?}</c>. Ids start <c>item.</c>. <see cref="Kind"/> is
+/// beltable, weapon?, base?, signature?, properties? {fixed, authored?}, armour?, shield?, use?, srd?, srdSource?, adapted?}</c>. Ids start <c>item.</c>. <see cref="Kind"/> is
 /// present exactly for a consumable, <see cref="Weapon"/> exactly for a weapon (M1-16a plan call 2), <see cref="Armour"/>
 /// exactly for armour and <see cref="Shield"/> exactly for a shield (AR 16.1; M1-17a Task 4); the rules a record must keep are
 /// <see cref="ItemRules.Check"/>. <see cref="Properties"/> holds the ids of the item's <c>prop.*</c> records: the fixed
@@ -164,7 +164,8 @@ public sealed record FamilyDefinition(
 /// empty for none, never default). <see cref="Base"/> names the mundane weapon, armour or shield a notable is built on; a
 /// notable's <see cref="Weapon"/>, <see cref="Armour"/> or <see cref="Shield"/> is its base's block, copied by the loader
 /// (lead's call 14). <see cref="Signature"/> marks a signature item, whose one authored line sits outside its budget
-/// (ITEMS 12.5).
+/// (ITEMS 12.5). <see cref="Use"/> is what using the item does, present exactly on a potion (CN 18.3; M1-18a), and
+/// <see cref="Srd"/>, <see cref="SrdSource"/> and <see cref="Adapted"/> are the record's own SRD flags (CN 17; M1-18a).
 /// </summary>
 public sealed record ItemDefinition(
     string File,
@@ -183,7 +184,11 @@ public sealed record ItemDefinition(
     ArmourItem? Armour = null,
     ShieldItem? Shield = null,
     bool Signature = false,
-    string? AuthoredProperty = null) : ContentRecord(File, Id)
+    string? AuthoredProperty = null,
+    ItemUse? Use = null,
+    bool Srd = false,
+    string? SrdSource = null,
+    bool Adapted = false) : ContentRecord(File, Id)
 {
     /// <summary>
     /// The ids of the item's properties: the fixed ones in listed order, then the authored one when present. Every reader
@@ -194,7 +199,7 @@ public sealed record ItemDefinition(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(16);
+        w.BeginRecord(20);
         w.String(0, Id);
         w.String(1, Family);
         w.Enum(2, Category);
@@ -211,6 +216,10 @@ public sealed record ItemDefinition(
         w.OptionalRecord(13, Shield);
         w.Bool(14, Signature);
         w.OptionalString(15, AuthoredProperty);
+        w.OptionalRecord(16, Use);
+        w.Bool(17, Srd);
+        w.OptionalString(18, SrdSource);
+        w.Bool(19, Adapted);
         w.EndRecord();
     }
 }

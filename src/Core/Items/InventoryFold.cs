@@ -11,12 +11,14 @@ namespace Dungeon.Core.Items;
 /// charge spends; <see cref="Turns.FightReady"/> owns the fight refill (<see cref="ItemPools.Refilled"/>), as it does
 /// for unit pools (M1-16e-3 lead's call 5). Handlers emit item events and fold them here, and a replay rebuilds the
 /// inventory by folding the same events. <see cref="GameState.Items"/> stays sorted by id: a creation appends (its id is
-/// the new maximum) and a merge deletes in place. Slot overlap is checked on a final state by
+/// the new maximum) and a merge or an <see cref="ItemDestroyed"/> deletes in place. Slot overlap is checked on a final state by
 /// <see cref="GameState.CheckItems"/>, not per event, since an exchange passes through a state where two items name one
 /// slot; only a creation must land on a free slot. M1-15b (plan call 2) widens the rule to <see cref="Unit.ActiveSet"/>,
 /// which only <see cref="WeaponSetsSwapped"/> writes, and has <see cref="ApplyAll"/> track the phase across a stream.
 /// <see cref="ItemChargeSpent"/> (M1-16e-3 lead's call 6) raises an item's spent count of one property pool by 1; the fold
 /// has no rules, so legality is the emitter's (<see cref="ItemPools.CheckSpend"/>).
+/// <see cref="ItemUsed"/> (M1-18a) takes one dose of a stack, and the <see cref="ItemDestroyed"/> after the last dose removes
+/// it: a stack at count 0 exists only between those two events, and <see cref="GameState.CheckItems"/> refuses one at load.
 /// </summary>
 public static class InventoryFold
 {
@@ -50,6 +52,8 @@ public static class InventoryFold
             WeaponSetsSwapped swapped => Swapped(s, swapped),
             ItemChargeSpent spent => ChargeSpent(s, spent),
             CoinChanged coin => CoinChange(s, coin),
+            ItemUsed used => Used(s, used),
+            ItemDestroyed destroyed => Destroyed(s, destroyed),
             _ => s,
         };
     }
@@ -234,13 +238,59 @@ public static class InventoryFold
         return s with { Items = s.Items.SetItem(index, item with { Pools = spent }) };
     }
 
+    /// <summary>
+    /// One dose used (M1-18a): <see cref="ItemUsed.Unit"/> holds the item, at a place the table allows a use from, with a
+    /// dose left; its spent count rises by 1. A last dose leaves count 0, for the <see cref="ItemDestroyed"/> that follows.
+    /// </summary>
+    private static GameState Used(GameState s, ItemUsed e)
+    {
+        var index = IndexOf(s, e.Item) ?? throw Refuse(e, $"names item {e.Item}, which does not exist");
+        var item = s.Items[index];
+        if (item.Location.Holder != e.Unit)
+        {
+            throw Refuse(e, $"uses item {e.Item} at {item.Location}, which is not held by unit {e.Unit.Value}");
+        }
+
+        if (!Transitions.AllowsAt(item.Location.Kind, PlaceEvent.Used))
+        {
+            throw Refuse(e, $"uses an item at {item.Location.Kind}, which the transition table forbids");
+        }
+
+        if (item.Count < 1)
+        {
+            throw Refuse(e, $"uses item {e.Item}, which has no dose left");
+        }
+
+        return s with { Items = s.Items.SetItem(index, item with { Spent = checked(item.Spent + 1) }) };
+    }
+
+    /// <summary>
+    /// The instance is removed (M1-18a), from a place the table allows; <see cref="DestroyReason.UsedUp"/> needs a stack at
+    /// count 0. <see cref="GameState.NextItemId"/> stays, so the id is never given again.
+    /// </summary>
+    private static GameState Destroyed(GameState s, ItemDestroyed e)
+    {
+        var (index, item) = Find(s, e, e.Item, e.From);
+        if (!Transitions.AllowsAt(e.From.Kind, PlaceEvent.Destroyed))
+        {
+            throw Refuse(e, $"destroys an item at {e.From.Kind}, which the transition table forbids");
+        }
+
+        if (e.Reason == DestroyReason.UsedUp && item.Count != 0)
+        {
+            throw Refuse(e, $"uses up item {e.Item}, which has {item.Count} left");
+        }
+
+        return s with { Items = s.Items.RemoveAt(index) };
+    }
+
     private static (int Index, ItemInstance Item) Find(GameState s, GameEvent e, int id, ItemLocation? from)
     {
         var index = IndexOf(s, id) ?? throw Refuse(e, $"names item {id}, which does not exist");
         var item = s.Items[index];
         if (item.Location != from)
         {
-            throw Refuse(e, $"moves item {id} from {from}, but it is at {item.Location}");
+            throw Refuse(e, $"names item {id} at {from}, but it is at {item.Location}");
         }
 
         return (index, item);

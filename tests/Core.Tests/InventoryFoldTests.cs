@@ -292,6 +292,93 @@ public class InventoryFoldTests
         Refused(s, new CoinChanged(-1, CoinSource.Buy));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Using_a_dose_raises_spent(bool inCombat)
+    {
+        var s = Seed(
+            (ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 2),
+            (ItemFixtures.HealingPotion, new BeltSlot(Hero, 1), 2));
+        s = inCombat ? InCombat(s) : s;
+        var before = Item(s, 1);
+
+        var after = InventoryFold.Apply(s, new ItemUsed(1, Hero, Hero, ItemUseMode.Self));
+
+        Assert.Equal(1, Item(after, 1).Count);
+        Assert.Equal<ItemInstance>([before with { Spent = before.Spent + 1 }, Item(s, 2)], after.Items);
+        Assert.Equal(s, after with { Items = s.Items });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_last_dose_is_destroyed(bool inCombat)
+    {
+        var at = new BeltSlot(Hero, 0);
+        var s = Seed((ItemFixtures.HealingPotion, at, 1), (ItemFixtures.HealingPotion, new BeltSlot(Hero, 1), 2));
+        s = inCombat ? InCombat(s) : s;
+
+        var after = InventoryFold.ApplyAll(s,
+            [new ItemUsed(1, Hero, Hero, ItemUseMode.Self), new ItemDestroyed(1, at, DestroyReason.UsedUp)]);
+
+        Assert.Equal<ItemInstance>([Item(s, 2)], after.Items);
+        Assert.Equal(3, after.NextItemId);
+        Assert.Equal(s, after with { Items = s.Items });
+    }
+
+    [Theory]
+    [InlineData("usedUnknown", "names item 2, which does not exist")]
+    [InlineData("usedByAnother", "which is not held by unit 2")]
+    [InlineData("usedInThePack", "uses an item at Pack, which the transition table forbids")]
+    [InlineData("usedAtCountZero", "which has no dose left")]
+    [InlineData("destroyedUnknown", "names item 2, which does not exist")]
+    [InlineData("destroyedWithADoseLeft", "which has 1 left")]
+    [InlineData("destroyedFromTheWrongPlace", "but it is at")]
+    [InlineData("destroyedInThePack", "destroys an item at Pack, which the transition table forbids")]
+    public void Used_and_destroyed_refusals(string refusal, string because)
+    {
+        var belt = new BeltSlot(Hero, 0);
+        var pack = new PackSlot(Hero, 0);
+        var s = Seed((ItemFixtures.HealingPotion, belt, 1));
+        var inPack = Seed((ItemFixtures.HealingPotion, pack, 1));
+        var used = new ItemUsed(1, Hero, Hero, ItemUseMode.Self);
+        var destroyed = new ItemDestroyed(1, belt, DestroyReason.UsedUp);
+        switch (refusal)
+        {
+            case "usedUnknown":
+                Refused(s, used with { Item = 2 }, because);
+                break;
+            case "usedByAnother":
+                Refused(s, used with { Unit = Ally }, because);
+                break;
+            case "usedInThePack":
+                Refused(inPack, used, because);
+                break;
+            case "usedAtCountZero":
+                Refused(Emptied(s), used, because);
+                break;
+            case "destroyedUnknown":
+                Refused(s, destroyed with { Item = 2 }, because);
+                break;
+            case "destroyedWithADoseLeft":
+                Refused(s, destroyed, because);
+                break;
+            case "destroyedFromTheWrongPlace":
+                Refused(Emptied(s), destroyed with { From = new BeltSlot(Hero, 1) }, because);
+                break;
+            case "destroyedInThePack":
+                Refused(Emptied(inPack), destroyed with { From = pack }, because);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(refusal), refusal, null);
+        }
+
+        // Item 1 with no dose left, as it is between an ItemUsed and its ItemDestroyed.
+        static GameState Emptied(GameState s) =>
+            s with { Items = [Item(s, 1) with { Spent = Item(s, 1).StackMax }] };
+    }
+
     [Fact]
     public void Other_events_leave_the_state_unchanged()
     {
@@ -303,7 +390,11 @@ public class InventoryFoldTests
     [Fact]
     public void None_of_the_item_events_is_a_rule_event()
     {
-        Type[] item = [typeof(ItemCreated), typeof(ItemMoved), typeof(ItemMerged), typeof(CoinChanged)];
+        Type[] item =
+        [
+            typeof(ItemCreated), typeof(ItemMoved), typeof(ItemMerged), typeof(CoinChanged), typeof(ItemUsed),
+            typeof(ItemDestroyed),
+        ];
 
         Assert.DoesNotContain(RuleEvents.Core, r => item.Contains(r.EventType));
     }

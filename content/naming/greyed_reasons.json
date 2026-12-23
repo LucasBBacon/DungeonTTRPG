@@ -66,6 +66,8 @@
     {"id": "UntrainedShield", "doc": "items"},
     {"id": "QuickdrawTypeConflict", "doc": "items"},
     {"id": "LungingActive", "doc": "items"},
-    {"id": "LungingTargetOnly", "doc": "items"}
+    {"id": "LungingTargetOnly", "doc": "items"},
+    {"id": "NotOnBelt", "doc": "items"},
+    {"id": "FullHealth", "doc": "items"}
   ]
 }

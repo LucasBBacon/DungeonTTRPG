@@ -46,7 +46,7 @@ public class FamilyRecordTests
         "{\"families\": [" + string.Join(", ", Pike, Potion, Key, Orb, Leather, Shield, Hide) + "]}";
 
     private const string Items =
-        """{"items": [{"id": "item.key.floor", "family": "family.key", "category": "key", "rarity": "mundane", "size": 0, "equip": {"slot": "none"}, "beltable": false}, {"id": "item.potion.healing", "family": "family.potion", "category": "consumable", "kind": "potion", "rarity": "common", "size": 1, "equip": {"slot": "none"}, "beltable": true}]}""";
+        """{"items": [{"id": "item.key.floor", "family": "family.key", "category": "key", "rarity": "mundane", "size": 0, "equip": {"slot": "none"}, "beltable": false}, {"id": "item.potion.healing", "family": "family.potion", "category": "consumable", "kind": "potion", "rarity": "common", "size": 1, "equip": {"slot": "none"}, "beltable": true, "use": {"effect": {"kind": "healRecovery", "permille": "potionPermille"}, "targets": [{"mode": "self", "side": "self", "area": "unit", "cost": "bonus"}]}}]}""";
 
     private static readonly ImmutableArray<ContentFile> RepositoryFiles =
         [.. ContentDirectory.Read(Path.Combine(RepoRoot.Find(), "content"))];

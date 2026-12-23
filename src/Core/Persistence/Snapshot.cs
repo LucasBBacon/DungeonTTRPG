@@ -55,6 +55,7 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 22 (M1-18a) added the <c>drink</c> command to the log; the snapshot's shape is unchanged.
     /// Version 21 (M1-17f-1): budgets carry <c>raised</c>.
     /// Version 20 (M1-16e-4): the fight carries <c>lunging</c>; the log gains <c>lunging</c>.
     /// Version 19 (M1-16e-3): items carry <c>pools</c>.
@@ -92,7 +93,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 21;
+    public const int CurrentVersion = 22;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose

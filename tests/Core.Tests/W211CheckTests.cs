@@ -681,6 +681,20 @@ public class W211CheckTests
     }
 
     [Fact]
+    public void Rule_16_an_item_srd_without_srdSource_fails()
+    {
+        var set = ItemFixtures.RepositoryWith(On(
+            Items,
+            ItemFixtures.HealingPotion,
+            ", \"srdSource\": \"SRD 5.2.1, Adventuring Gear (p. 99): Potion of Healing; adapted: heals Recovery, no roll (CN 7.2)\"",
+            ""));
+        Fails(new SrdSourceCheck(), set, Items, $"{RecordPath(Items, ItemFixtures.HealingPotion)}.srdSource");
+
+        var adapted = ItemFixtures.RepositoryWith(On(Items, ItemFixtures.HealingPotion, "\"srd\": true, ", ""));
+        Fails(new SrdSourceCheck(), adapted, Items, $"{RecordPath(Items, ItemFixtures.HealingPotion)}.adapted");
+    }
+
+    [Fact]
     public void The_SRD_verb_lists_follow_W_19()
     {
         Assert.Equal<string>(["verb.cleave", "verb.graze", "verb.push", "verb.topple", "verb.vex"], W211Checks.SrdAdaptedVerbs);
@@ -827,7 +841,7 @@ public class W211CheckTests
 
     // The path of the record <paramref name="id"/> in the repository's <paramref name="file"/>.
     private static string RecordPath(string file, string id) =>
-        $"$.{(file == Families ? "families" : file == PropertiesFile ? "properties" : "verbs")}[{Index(file, id)}]";
+        $"$.{(file == Families ? "families" : file == PropertiesFile ? "properties" : file == Items ? "items" : "verbs")}[{Index(file, id)}]";
 
     // The index of the record with id <paramref name="id"/> in <paramref name="file"/> of <paramref name="set"/>.
     private static int IndexIn(ContentSet set, string file, string id)

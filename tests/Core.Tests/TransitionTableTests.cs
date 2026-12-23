@@ -101,6 +101,23 @@ public class TransitionTableTests
         Assert.Equal(allowed, Transitions.Allows(from, to, inCombat, Enum.Parse<TransitionEvent>(e)));
 
     [Fact]
+    public void Place_events_happen_only_at_the_belt()
+    {
+        var kinds = Enum.GetValues<LocationKind>();
+        var events = Enum.GetValues<PlaceEvent>();
+        Assert.Equal(8, kinds.Length);
+        Assert.Equal(2, events.Length);
+
+        foreach (var kind in kinds)
+        {
+            foreach (var e in events)
+            {
+                Assert.True((kind == Belt) == Transitions.AllowsAt(kind, e), $"{e} at {kind}");
+            }
+        }
+    }
+
+    [Fact]
     public void Nothing_reaches_the_key_ring_from_the_ground()
     {
         foreach (var e in Enum.GetValues<TransitionEvent>())

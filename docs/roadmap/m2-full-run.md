@@ -46,6 +46,11 @@ Treat and tonics.
 
 **Depends on:** M2-01; decision D-20.
 
+Carried from M1-18a: a Downed unit cannot drink. `untilRest` ends at a
+rest; get up, Treat and Slot Renewal join the rest's completion order.
+Healing blocks (Withered) go after the potion's minimum of 1, with
+`HealApplied.blocked`.
+
 **Done when:**
 - [ ] CO 20.1 validators pass on the M2 catalogue.
 - [ ] Scarred tests pass; DH 21.4 Downed inertness properties pass.
@@ -97,6 +102,10 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
   reaction); Pry Deep skipping Parry. The tower shield's Interpose
   (reading `IsStrainedBy`) is Later, with the tower shield (AR 10.2;
   [m4-breadth.md](m4-breadth.md) "Later").
+- Carried from M1-18a: Administer (within 5 feet, an action by CN 18.3;
+  the SRD has a Bonus Action) and throw, with their `ItemUseMode`
+  members; Hand over and `ItemSplit`; `use.ability` (CN 18.3); further
+  `DestroyReason` members with their transition rows.
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that
@@ -232,6 +241,9 @@ exist.
 
 Carried from M1-17c: Steal's Stealth carries Clatter (AR 7.3), through
 the `stealth` skill base.
+
+Carried from M1-18a: monsters drink: `monsterPotionPermille`, and
+`monsterPermille` required when `usableBy.monster` (CN 19.1 rule 13).
 
 **Done when:**
 - [ ] ENM 20.2 morale and guile tests pass.
@@ -416,6 +428,8 @@ RT-10, RT-12; SV 4.8 (camp-exit commit); LE-14 (WO5 form); DS14.
 CH-16, CH-18, CH-19; ITEMS 10.3–10.6.
 
 **Depends on:** M2-19.
+
+Carried from M1-18a: selling and bartering destroy items (ITEMS 18.1).
 
 **Done when:**
 - [ ] V20 M2 rows pass (`CampProbeResistance`, `LoreInert`, …).

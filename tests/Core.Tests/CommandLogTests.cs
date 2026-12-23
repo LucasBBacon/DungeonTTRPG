@@ -14,7 +14,7 @@ public class CommandLogTests
     private static readonly UnitId Hero = new(1);
     private static readonly UnitId Ally = new(2);
 
-    private static string Log(string command) => "{\"version\":21,\"seed\":7,\"commands\":[" + command + "]}";
+    private static string Log(string command) => SaveText.Log(command);
 
     [Fact]
     public void A_moveItem_command_round_trips()
@@ -195,6 +195,7 @@ public class CommandLogTests
     [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1")]
     [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1")]
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1")]
+    [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1")]
     [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1")]
     [InlineData("{\"type\":\"swapHands\",\"unit\":1")]
     public void Verb_opt_out_on_another_command_is_refused(string open)
@@ -229,6 +230,7 @@ public class CommandLogTests
     [InlineData("{\"type\":\"moveItem\",\"item\":1,\"place\":\"pack\",\"owner\":1")]
     [InlineData("{\"type\":\"retrieve\",\"item\":1,\"place\":\"belt\",\"owner\":1")]
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1")]
+    [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1")]
     [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1")]
     [InlineData("{\"type\":\"swapHands\",\"unit\":1")]
     public void Attack_mode_on_another_command_is_refused(string open)
@@ -442,6 +444,14 @@ public class CommandLogTests
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"dir\":\"E\"")]
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"decision\":1")]
     [InlineData("{\"type\":\"pickUp\",\"unit\":1,\"item\":1}", "\"option\":0")]
+    [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1}", "\"place\":\"belt\"")]
+    [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1}", "\"owner\":1")]
+    [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1}", "\"set\":\"B\"")]
+    [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1}", "\"hand\":\"Off\"")]
+    [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1}", "\"index\":1")]
+    [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1}", "\"dir\":\"E\"")]
+    [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1}", "\"decision\":1")]
+    [InlineData("{\"type\":\"drink\",\"unit\":1,\"item\":1}", "\"option\":0")]
     [InlineData("{\"type\":\"endTurn\",\"unit\":1}", "\"item\":1")]
     public void Item_fields_are_refused_on_other_types(string line, string field)
     {
@@ -574,6 +584,30 @@ public class CommandLogTests
         Assert.Equal(StateDigest.Of(live), StateDigest.Of(replayed));
         Assert.Equal(new BeltSlot(Hero, 0), Inventory.Find(replayed, 1)!.Location);
         Assert.Equal(new ClaimedBy(Ally, 1), Inventory.Find(replayed, 2)!.Location);
+    }
+
+    // --- drink (M1-18a Task 6) ---
+
+    [Fact]
+    public void drink_round_trips()
+    {
+        Command[] commands = [new DrinkCommand(Hero, 3), new DrinkCommand(Ally, 1)];
+        string json = new CommandLog(7, [.. commands]).Save();
+
+        Assert.Contains("{\"type\":\"drink\",\"unit\":1,\"item\":3}", json);
+        Assert.Contains("{\"type\":\"drink\",\"unit\":2,\"item\":1}", json);
+        var loaded = CommandLog.Load(json);
+        Assert.Equal(commands, loaded.Commands.ToArray());
+        Assert.Equal(json, loaded.Save());
+    }
+
+    [Theory]
+    [InlineData("{\"type\":\"drink\",\"item\":1}", "unit")]
+    [InlineData("{\"type\":\"drink\",\"unit\":1}", "item")]
+    public void A_drink_line_missing_a_field_is_refused(string line, string field)
+    {
+        var ex = Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(line)));
+        Assert.Contains($"drink {field}", ex.Message);
     }
 
     // --- lunging (M1-16e-4 Task 7, lead's call 15) ---

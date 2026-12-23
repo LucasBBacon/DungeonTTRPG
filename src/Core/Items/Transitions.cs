@@ -5,6 +5,9 @@ namespace Dungeon.Core.Items;
 /// <summary>The item events the transition table governs.</summary>
 internal enum TransitionEvent { Moved, Merged, Dropped, Claimed }
 
+/// <summary>The item events that happen at one place and take the item to no other (M1-18a).</summary>
+internal enum PlaceEvent { Used, Destroyed }
+
 /// <summary>
 /// The item transition table (ITEMS 18.1; M1-15a plan call 4, restructured as rows by M1-15b plan call 2): which events
 /// may take an item from one kind of place to another, in which phase. Every combination no row names is forbidden;
@@ -46,12 +49,37 @@ internal static class Transitions
             TransitionEvent.Dropped),
     ];
 
+    /// <summary>
+    /// The from-only rows (M1-18a lead's call 7): "deleted" is not a location, so a use and a destruction name only the
+    /// place they happen at. Each holds in any phase.
+    /// </summary>
+    private static readonly ImmutableArray<(LocationKind From, PlaceEvent Event)> PlaceTable =
+    [
+        // Using up a stack (ITEMS 18.1): a dose is used at the belt, and the empty stack is destroyed there.
+        (LocationKind.Belt, PlaceEvent.Used),
+        (LocationKind.Belt, PlaceEvent.Destroyed),
+    ];
+
     /// <summary>True if <paramref name="e"/> may take an item from a <paramref name="from"/> place to a <paramref name="to"/> place.</summary>
     internal static bool Allows(LocationKind from, LocationKind to, bool inCombat, TransitionEvent e)
     {
         foreach (var row in Table)
         {
             if (row.Event == e && InPhase(row.Phase, inCombat) && row.From.Contains(from) && row.To.Contains(to))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>True if <paramref name="e"/> may happen to an item at a <paramref name="from"/> place, in any phase.</summary>
+    internal static bool AllowsAt(LocationKind from, PlaceEvent e)
+    {
+        foreach (var row in PlaceTable)
+        {
+            if (row.Event == e && row.From == from)
             {
                 return true;
             }

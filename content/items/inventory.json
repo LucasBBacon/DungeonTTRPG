@@ -7,5 +7,6 @@
   "trinketSlots": 2,
   "weaponSets": 2,
   "stackMax": { "potion": 3, "tonic": 3, "flask": 2, "coating": 2, "remedy": 1, "scroll": 1, "wand": 1, "talisman": 1 },
-  "packInCombat": "action"
+  "packInCombat": "action",
+  "consumables": { "potionPermille": 1000 }
 }

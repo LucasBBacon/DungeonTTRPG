@@ -226,6 +226,8 @@ public partial class GameController : Node3D
             case ItemDropped:
             case ItemClaimed:
             case WeaponSetsSwapped:
+            case ItemUsed:
+            case ItemDestroyed:
                 return false;   // the inventory and loot UI is M1-25's and M1-37's; the demo shows no items yet
             case ItemChargeSpent:
                 return false;   // item charges show with M1-25's property UI
@@ -233,6 +235,8 @@ public partial class GameController : Node3D
                 return false;   // the Lunging UI is M1-25's
             case ArmourVerbFired:
                 return false;   // the gear-line UI is M1-25's
+            case HealApplied:
+                return false;   // heal numbers are M1-25's
             default:
                 GD.PushWarning($"No display for event {e}");
                 return false;

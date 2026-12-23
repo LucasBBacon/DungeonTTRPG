@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
+using Dungeon.Core.AbilityModel;
 
 namespace Dungeon.Core.Items;
 
 /// <summary>
-/// The rules an item record keeps (M1-15a plan call 1; rules 6–9 M1-16a plan call 2; rules 10 and 11 M1-17a Task 4) and the queries read from a record:
+/// The rules an item record keeps (M1-15a plan call 1; rules 6–9 M1-16a plan call 2; rules 10 and 11 M1-17a Task 4; rule 12 M1-18a) and the queries read from a record:
 /// stack size, light, stacking and pack cost.
 /// </summary>
 public static class ItemRules
@@ -23,7 +24,8 @@ public static class ItemRules
     /// (<c>light</c>, <c>heavy</c>, <c>finesse</c> or <c>reach</c>; W 10.2); (8) a weapon's slot is <c>twoHand</c> exactly
     /// when its <c>weapon.hands</c> is <c>twoHanded</c>, and <c>mainHand</c> otherwise; (9) <c>weapon.light</c> is never set
     /// on a two-handed weapon; (10) <c>armour{}</c> is present exactly on armour; (11) <c>shield{}</c> is present exactly on a
-    /// shield (AR 16.1).
+    /// shield (AR 16.1); (12) <c>use{}</c> is present exactly on a potion, its <c>effect.permille</c> is one of
+    /// <see cref="InventoryTuning.ConsumableKeys"/>, and it has exactly one target, of cost <c>bonus</c> (CN 18.3).
     /// </summary>
     public static string? Check(ItemDefinition item, InventoryTuning tuning) => Problem(item, tuning)?.Message;
 
@@ -61,7 +63,7 @@ public static class ItemRules
         return item.Size;
     }
 
-    /// <summary>As <see cref="Check"/>, with the record field that breaks the rule (<c>kind</c>, <c>equip.slot</c>, <c>size</c>, <c>beltable</c>, <c>tags</c>, <c>weapon</c>, <c>weapon.light</c>, <c>armour</c> or <c>shield</c>).</summary>
+    /// <summary>As <see cref="Check"/>, with the record field that breaks the rule (<c>kind</c>, <c>equip.slot</c>, <c>size</c>, <c>beltable</c>, <c>tags</c>, <c>weapon</c>, <c>weapon.light</c>, <c>armour</c>, <c>shield</c>, <c>use</c>, <c>use.effect.permille</c>, <c>use.targets</c> or <c>use.targets[0].cost</c>).</summary>
     internal static (string Field, string Message)? Problem(ItemDefinition item, InventoryTuning tuning)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -173,6 +175,39 @@ public static class ItemRules
             return ("shield", shield
                 ? "a shield has a shield block."
                 : $"only a shield has a shield block; this item is a {category}.");
+        }
+
+        // 12. use{} if and only if a potion. Last, so that no rule above changes the field it refuses at.
+        return UseProblem(item);
+    }
+
+    private static (string Field, string Message)? UseProblem(ItemDefinition item)
+    {
+        bool potion = item.Kind == ConsumableKind.Potion;
+        if (potion != item.Use is not null)
+        {
+            return ("use", potion ? "a potion has a use block." : "only a potion has a use block.");
+        }
+
+        if (item.Use is not { } use)
+        {
+            return null;
+        }
+
+        if (!InventoryTuning.ConsumableKeys.Contains(use.Effect.PermilleKey, StringComparer.Ordinal))
+        {
+            return ("use.effect.permille", $"\"{use.Effect.PermilleKey}\" is not a consumables key of {InventoryKind.File}.");
+        }
+
+        if (use.Targets.IsDefault || use.Targets.Length != 1)
+        {
+            return ("use.targets", "a use has exactly one target.");
+        }
+
+        // The engine charges the bonus action, so no other cost may be written.
+        if (use.Targets[0].Cost != CostKind.Bonus)
+        {
+            return ("use.targets[0].cost", $"a potion costs the bonus action, not {Lower(use.Targets[0].Cost)}.");
         }
 
         return null;

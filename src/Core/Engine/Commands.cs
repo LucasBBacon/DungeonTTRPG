@@ -195,3 +195,17 @@ public sealed record RetrieveCommand(int Item, ItemPlace To) : Command;
 /// <see cref="CommandError.NotAdjacent"/> (more than one square away); <see cref="CommandError.NoFreeInteraction"/>.
 /// </summary>
 public sealed record PickUpCommand(UnitId Unit, int Item) : Command;
+
+/// <summary>
+/// <see cref="Unit"/> drinks one dose of potion <see cref="Item"/> from its own belt and heals its Recovery (M1-18a;
+/// CN 7.2). The drinker is the only target. In combat it spends the bonus action and does not close an open Attack action
+/// (AB 7.1). Out of combat it takes one tick, whose turn-start steps run first (Bleeding ticks before the heal), and
+/// spends nothing. It raises <see cref="ItemUsed"/>, then <see cref="ItemDestroyed"/> for the last dose, then
+/// <see cref="HealApplied"/> and the end of each condition the heal cures. Refused, in order:
+/// <see cref="CommandError.UnknownItem"/>; <see cref="CommandError.UnknownUnit"/>; <see cref="CommandError.InvalidTarget"/>
+/// (the unit is not of the party or is below 1 HP, or the item has no use); <see cref="CommandError.NotOnBelt"/>; in
+/// combat, <see cref="CommandError.NotYourTurn"/>, <see cref="CommandError.BonusActionDenied"/> and
+/// <see cref="CommandError.NoBonusActionLeft"/>; out of combat, <see cref="CommandError.BonusActionDenied"/>; then
+/// <see cref="CommandError.FullHealth"/>.
+/// </summary>
+public sealed record DrinkCommand(UnitId Unit, int Item) : Command;

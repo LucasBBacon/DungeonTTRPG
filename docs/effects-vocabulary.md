@@ -400,7 +400,7 @@ These keys and ideas are named now so content does not invent its own, and are r
 | M1-15 Items and inventory | `item`-kind effects; numbers that must read without conditions: capacity (`packSlots`, section 5.3) reads Strength without conditions through `Effects.NumberExcludingConditions` (`NumberBaseArgs.NumberExcludingConditions` in a base), a fold that leaves out every `condition`-kind modifier. `Effects.Number` is unchanged. |
 | M1-16 Weapons and attacks | `gear`-kind effects; `rollMode` (ranged in melee; M1-16b), folded by D-15 for Overlap and Vex; hooks for verbs (Push, Topple, Cleave ...; M1-16c). M1-16a ships the weapon data only (M1-16a plan call 11). |
 | M1-17 Armour, AC and shields | `gear`-kind `add` on AC; the gear roll-mode cap (AR 8.1) as a hook or rule over the `rollMode` fold; `flag` (Raise). |
-| M1-18 Healing, rests and supply | `item`-kind effects; hooks for healing; rest events. |
+| M1-18 Healing, rests and supply | Drinking (M1-18a) uses no `item`-kind effect and no hook: it reads the `use` block of the item record and reports `HealApplied`, which is not a rule event. Rest events are M1-18b's. |
 
 ## 10. Approval
 

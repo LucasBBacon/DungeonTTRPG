@@ -274,6 +274,14 @@ public enum CommandError
     /// target is in the fight (<see cref="Combat.Lunging.LocksAttack"/>; owner answers 31 and 33).
     /// </summary>
     LungingTargetOnly,
+
+    // M1-18a: drinking a potion (Items.Drinking; CN 7.2, lead's call 4, owner answer 1). Greyed rows use doc "items".
+
+    /// <summary>The item is not on the unit's own belt: it is in a pack, a hand, on the ground or on an ally's belt.</summary>
+    NotOnBelt,
+
+    /// <summary>The unit is at its maximum HP already, so a potion would heal nothing.</summary>
+    FullHealth,
 }
 
 /// <summary>
@@ -311,7 +319,7 @@ public static class Engine
     /// <list type="bullet">
     /// <item>an ordinary command: its own events, then each pass of the settle loop (a won fight's end, round 1's start,
     /// or a vacated turn's resumption);</item>
-    /// <item>a move, a stand or a use out of combat that is not an opener: a tick (<see cref="ApplyTick"/>), each step dispatched
+    /// <item>a move, a stand, a drink or a use out of combat that is not an opener: a tick (<see cref="ApplyTick"/>), each step dispatched
     /// in turn, then the settle passes;</item>
     /// <item>an opener (a use out of combat that affects another faction): combat start (<see cref="CombatStarted"/> and
     /// the held messages), then the use, then the settle passes.</item>
@@ -354,9 +362,9 @@ public static class Engine
             return ApplyOpener(state, opener, rules);
         }
 
-        // Out of combat, any other move or use, and a stand (M1-13b plan call 4), is a tick, which dispatches step by step
-        // (M1-12a plan call 13).
-        if (state.Combat is null && command is MoveCommand or UseAbilityCommand or StandCommand)
+        // Out of combat, any other move or use, a stand (M1-13b plan call 4) and a drink (M1-18a) is a tick, which
+        // dispatches step by step (M1-12a plan call 13).
+        if (state.Combat is null && command is MoveCommand or UseAbilityCommand or StandCommand or DrinkCommand)
         {
             return ApplyTick(state, command, rules);
         }
@@ -377,6 +385,7 @@ public static class Engine
             SwapHandsCommand swapHands => CombatItems.SwapHands(state, swapHands, rules),
             RetrieveCommand retrieve => CombatItems.Retrieve(state, retrieve, rules),
             PickUpCommand pickUp => CombatItems.PickUp(state, pickUp, rules),
+            DrinkCommand drink => Drinking.Apply(state, drink, rules),
             AnswerDecisionCommand answer => ApplyAnswer(state, answer, rules),
             _ => throw new NotSupportedException($"Unsupported command type {command.GetType().Name}."),
         };
@@ -564,8 +573,8 @@ public static class Engine
 
     /// <summary>
     /// An out-of-combat tick (AB 6.8; CO 5.5; M1-12a plan call 13): a move, a stand (M1-13b plan call 4: by the movement
-    /// route, costing nothing, and never a wait), or a use that opens no fight, takes one tick,
-    /// on one firing counter, in this order:
+    /// route, costing nothing, and never a wait), a drink (M1-18a: spending no budget, and never a wait), or a use that
+    /// opens no fight, takes one tick, on one firing counter, in this order:
     /// <list type="number">
     /// <item>the command is validated on the stored state (a use on its tick view, <see cref="AbilityUse.TickView"/>); a
     /// refusal returns the state it was given, with no events: no tick step, no reset, no draw. A move refused only by a
@@ -657,6 +666,11 @@ public static class Engine
             // Out of combat a stand costs nothing (M1-13b plan call 4); Prone's trigger term ends it on dispatch.
             own = [new UnitStood(stand.Unit, StandRoute.Movement)];
         }
+        else if (command is DrinkCommand drink)
+        {
+            // Out of combat a drink costs only its tick (M1-18a lead's call 3).
+            (own, s) = Drinking.Resolve(rules, s, drink.Unit, drink.Item);
+        }
         else
         {
             var use = (UseAbilityCommand)command;
@@ -736,12 +750,13 @@ public static class Engine
         && s.FindUnit(move.Unit) is { } unit
         && CheckStep(s, unit, move.Dir) == CommandError.None;
 
-    // A tick's command check (plan call 13): a move's checks, or a use's on its view (the tick view, or, should the use
-    // open a fight, the combat-start view).
+    // A tick's command check (plan call 13): a move's, a stand's or a drink's checks, or a use's on its view (the tick
+    // view, or, should the use open a fight, the combat-start view).
     private static CommandError CheckTick(RulesContext rules, GameState s, Command command) => command switch
     {
         MoveCommand move => CheckMove(rules, s, move),
         StandCommand stand => CheckStand(rules, s, stand).Error,
+        DrinkCommand drink => Drinking.Check(rules, s, drink.Unit, drink.Item),
         UseAbilityCommand use => CheckUse(rules, s, use),
         _ => throw new NotSupportedException($"Unsupported tick command type {command.GetType().Name}."),
     };

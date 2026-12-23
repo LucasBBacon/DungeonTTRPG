@@ -50,4 +50,14 @@ public class CreditsTests
             Collapse(Credits()),
             StringComparison.Ordinal);
     }
+
+    // CN 17 (M1-18a): the Healing Potion adapts the Potion of Healing (SRD 5.2.1, Adventuring Gear, p. 99).
+    [Fact]
+    public void The_credits_name_the_Healing_Potion()
+    {
+        Assert.Contains(
+            "properties, and the Healing Potion (Potion of Healing) are adapted from SRD 5.2.1.",
+            Collapse(Credits()),
+            StringComparison.Ordinal);
+    }
 }

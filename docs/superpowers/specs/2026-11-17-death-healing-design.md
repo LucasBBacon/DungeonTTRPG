@@ -2120,6 +2120,10 @@ for tick batches, whose chain already ran where the damage landed.
   guaranteedSupply}`; `PotionToppedUp`; `PotionMovedAtCamp`;
   `CombatStarted`, `CombatEnded{reason}`; `GenerationRetried`;
   `MoveUndone` (Later).
+- As built, `HealApplied{unit, source, amount, healed, overheal,
+  hpAfter}` is raised for every heal, one that gains nothing included,
+  before the ends of the conditions it cures. `source` is `potion` only so
+  far. `blocked` waits for the first healing block (M2) **(M1-18a)**.
 - `LootTaken` carries a `guaranteed` flag for reports only.
 - Greyed reasons: `AlreadyGotUpThisFight`, `TargetDownedInert`, plus the
   existing reasons.
