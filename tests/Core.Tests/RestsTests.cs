@@ -318,11 +318,16 @@ public class RestsTests
             s = ChargeFixtures.Spend(s, holder, s.Items[i].Id, rows[i].Pool);
         }
 
-        Assert.Equal(Enumerable.Repeat(1, 10), s.Items.Select((item, i) => ItemPools.Spent(item, rows[i].Pool)));
+        // A spent item on the ground refills too. An enemy-held one is not pinned: M1-23 excludes those.
+        s = ItemFixtures.Seed(rules, s, (ChargeFixtures.ThunderousWarhammer, new GroundSpot(new GridPos(0, 0), 0), 1)).State;
+        s = s with { Items = s.Items.SetItem(10, s.Items[10] with { Pools = [new PoolSpend("prop.thunderous", 1)] }) };
+        string[] pools = [.. rows.Select(r => r.Pool), "prop.thunderous"];
+
+        Assert.Equal(Enumerable.Repeat(1, 11), s.Items.Select((item, i) => ItemPools.Spent(item, pools[i])));
 
         var next = Rests.Complete(rules, s).Next;
 
-        Assert.Equal([.. Enumerable.Repeat(0, 9), 1], next.Items.Select((item, i) => ItemPools.Spent(item, rows[i].Pool)));
+        Assert.Equal([.. Enumerable.Repeat(0, 9), 1, 0], next.Items.Select((item, i) => ItemPools.Spent(item, pools[i])));
     }
 
     [Fact]

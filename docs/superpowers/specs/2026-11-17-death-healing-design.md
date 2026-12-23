@@ -1722,7 +1722,7 @@ information design 4.8.1).
 
 As built, `Rests.Preview` gives each living member's HP after and the
 supply left, before any damage the rest's own ticks do. The patrol
-warning is M1-35's **(M1-18b)**.
+warning comes in M2 with `PatrolForecast` (roadmap M2-22) **(M1-18b)**.
 
 ### 17.12 Death recap and floor-entry card
 

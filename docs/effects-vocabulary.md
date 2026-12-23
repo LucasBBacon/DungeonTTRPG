@@ -321,10 +321,11 @@ fires, in firing order. For an ordinary command the phases are its own events, t
 that affects another faction) they are combat start (`CombatStarted` and the held messages), then the use, then
 the settle passes. For a short rest the phases are each tick in turn, dispatched step by step and then settled,
 then the completion's events, then the settle passes; each tick and the completion has its own counter (M1-18b).
-Dispatch stops once the run ends, and the settle loop does not run while a decision is pending. Otherwise all
-phases share one firing counter, so the 64-firing bound applies to a command, or to one tick or the completion of
-a short rest. A consumer that needs phase boundaries reads the marker events (`CombatStarted`, `AbilityUsed`,
-`TurnStarted`, `CombatEnded`), not positions. A rejected command fires nothing.
+An interrupted rest ends after the tick that stopped it with `RestInterrupted`, and has no completion. Dispatch
+stops once the run ends, and the settle loop does not run while a decision is pending. Otherwise all phases share
+one firing counter, so the 64-firing bound applies to a command, or to one tick or the completion of a short rest.
+A consumer that needs phase boundaries reads the marker events (`CombatStarted`, `AbilityUsed`, `TurnStarted`,
+`CombatEnded`), not positions. A rejected command fires nothing.
 
 ### 6.4 Rule events and their subjects
 

@@ -1599,11 +1599,12 @@ plan; the answers are in the [README notes](README.md#m1-16e-1-notes-for-owners)
   item-owned pools on `ItemInstance` (ITEMS 12.8, 18.1 `spent`): `fight`
   pools refill at fight start, `rest` pools are spent and refill at a
   short rest (the refill **built** in M1-18b), and the ITEMS refill
-  vocabulary gains `fight`; held-item charge abilities read by `NextOnHit`, `OffTurnCharge` and `Payable`;
-  Thunderous (lift `AbilityRules.CheckOnHit` rules 3 and 7; the non-verb
-  push in the step-10 sum and `PushContributes`; the whole charge
-  skipped on a reaction, owner answer 20; W 21.2 test 21's case on a
-  fixture Thunderous warhammer); Keep Back (the off-turn policy; the
+  vocabulary gains `fight`; held-item charge abilities read by
+  `NextOnHit`, `OffTurnCharge` and `Payable`; Thunderous (lift
+  `AbilityRules.CheckOnHit` rules 3 and 7; the non-verb push in the
+  step-10 sum and `PushContributes`; the whole charge skipped on a
+  reaction, owner answer 20; W 21.2 test 21's case on a fixture
+  Thunderous warhammer); Keep Back (the off-turn policy; the
   replay rows "a Receive hit that pushes the mover" and "Keep Back"; the
   walk ends on displacement, M1-16d-2 lead's call 3, an owner FYI);
   Quickdraw with `QuickdrawTypeConflict` (a `greyed_reasons.json` row);
@@ -2868,11 +2869,14 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   Unbowed line and the gear spent-state (AR-25).
 - Carried from M1-17g-2: AI scoring reads the Adamant-folded expected
   damage and the spent state.
-- Carried from M1-18a and M1-18b: a question to settle here: should
-  enemies' item pools refill at the party's rest? As built they do:
-  `ItemPools.Refilled` refills every item instance, enemies' and those on
-  the ground included, while `Pools.Refill` runs for living party units
-  only.
+- Carried from M1-18a and M1-18b: exclude enemy-held items from both
+  refills of `ItemPools.Refilled`, the fight's (`Turns.FightReady`) and
+  the rest's (`Rests.Complete`). A monster's pool becomes uses for its
+  life, never refilled (weapons design 15.2, AB 12.1, enemies design
+  change W-5). Today both refill every item instance; no M1 path reaches
+  it, since a fight ends only when no enemy is left. Items on the ground
+  keep refilling
+  (`RestsTests.Every_rest_property_refills_and_no_fight_pool_does`).
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -3548,8 +3552,6 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
   - put `CombatStarted` after `RestInterrupted`: today a fight that starts
     inside a rest tick puts it before;
   - add an interrupted-rest replay with a real patrol;
-  - show the patrol warning beside `Rests.Preview`, without simulating the
-    ticks;
   - before anything can start a fight in a turn-start step, make the loop
     of `Engine.BeginTick` stop when `Combat` is set. Today it stops only
     when the run ends, so the later units run `Clock.TurnStart` in combat

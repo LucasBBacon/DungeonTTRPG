@@ -476,6 +476,10 @@ M2 set work.
 the preview (AB 8.3; M1-16b ruling 6; **lead's call** on the step,
 [M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md) 8 item 18).
 
+Carried from M1-18b: the patrol warning before a short rest (AB 15.1, DH
+17.11) reads `PatrolForecast` (XI-6) and shows beside `Rests.Preview`. It
+never simulates the rest's ticks, which would reveal unknown patrols.
+
 **Done when:**
 - [ ] V18 complete passes; `TravelNeverEntersKnownHazard` passes.
 

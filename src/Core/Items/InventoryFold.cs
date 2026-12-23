@@ -7,15 +7,17 @@ namespace Dungeon.Core.Items;
 
 /// <summary>
 /// The inventory fold (M1-15a plan call 4; owner ruling 2): the only writer of <see cref="GameState.Items"/>,
-/// <see cref="GameState.NextItemId"/>, <see cref="GameState.Coin"/> and <see cref="GameState.Supply"/>
-/// (M1-18b), bar one. It owns existence, location, stack and
-/// charge spends; <see cref="Turns.FightReady"/> owns the fight refill (<see cref="ItemPools.Refilled"/>), as it does
-/// for unit pools (M1-16e-3 lead's call 5). Handlers emit item events and fold them here, and a replay rebuilds the
-/// inventory by folding the same events. <see cref="GameState.Items"/> stays sorted by id: a creation appends (its id is
-/// the new maximum) and a merge or an <see cref="ItemDestroyed"/> deletes in place. Slot overlap is checked on a final state by
-/// <see cref="GameState.CheckItems"/>, not per event, since an exchange passes through a state where two items name one
-/// slot; only a creation must land on a free slot. M1-15b (plan call 2) widens the rule to <see cref="Unit.ActiveSet"/>,
-/// which only <see cref="WeaponSetsSwapped"/> writes, and has <see cref="ApplyAll"/> track the phase across a stream.
+/// <see cref="GameState.NextItemId"/>, <see cref="GameState.Coin"/> and <see cref="GameState.Supply"/> (M1-18b), bar
+/// two silent item refills (<see cref="ItemPools.Refilled"/>). It owns existence, location, stack and charge spends;
+/// <see cref="Turns.FightReady"/> owns the fight refill (M1-16e-3 lead's call 5) and <see cref="Rests.Complete"/> the
+/// rest refill (M1-18b), each as it does for unit pools. Handlers emit item events and fold them here. Folding the same
+/// events rebuilds the inventory but for those two refills, which no event carries: a consumer applies them itself, at
+/// the fight's start and at <see cref="RestCompleted"/>. <see cref="GameState.Items"/> stays sorted by id: a creation
+/// appends (its id is the new maximum) and a merge or an <see cref="ItemDestroyed"/> deletes in place. Slot overlap is
+/// checked on a final state by <see cref="GameState.CheckItems"/>, not per event, since an exchange passes through a
+/// state where two items name one slot; only a creation must land on a free slot. M1-15b (plan call 2) widens the rule
+/// to <see cref="Unit.ActiveSet"/>, which only <see cref="WeaponSetsSwapped"/> writes, and has <see cref="ApplyAll"/>
+/// track the phase across a stream.
 /// <see cref="ItemChargeSpent"/> (M1-16e-3 lead's call 6) raises an item's spent count of one property pool by 1; the fold
 /// has no rules, so legality is the emitter's (<see cref="ItemPools.CheckSpend"/>).
 /// <see cref="ItemUsed"/> (M1-18a) takes one dose of a stack, and the <see cref="ItemDestroyed"/> after the last dose removes

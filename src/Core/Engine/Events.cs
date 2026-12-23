@@ -449,9 +449,10 @@ public enum SupplySource
 public sealed record SupplyChanged(int Delta, SupplySource Source) : GameEvent;
 
 /// <summary>
-/// The party completed a short rest (M1-18b; AB 15.2). The last of the rest's events, after the <see cref="SupplyChanged"/>
-/// that pays for it and each member's <see cref="HealApplied"/>; the <c>rest</c> pools it refilled are silent. It is not
-/// folded, and it raises no rule event.
+/// The party completed a short rest (M1-18b; AB 15.2). The last of the completion's own events, after the
+/// <see cref="SupplyChanged"/> that pays for it and each member's <see cref="HealApplied"/>; the events of triggers and of
+/// the settle passes may follow it. The <c>rest</c> pools it refilled are silent. It is not folded, and it raises no rule
+/// event.
 /// </summary>
 public sealed record RestCompleted : GameEvent;
 

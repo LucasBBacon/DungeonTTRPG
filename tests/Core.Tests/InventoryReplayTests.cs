@@ -781,9 +781,9 @@ public class InventoryReplayTests
         FoldsTo(script.Final, InventoryFold.ApplyAll(script.Saved, rest), "from the save");
     }
 
-    // ITEMS 7.2 and 18.4; Review Focus 3: no item command but an out-of-combat drink takes a tick (`DrinkCommandTests`),
-    // and none draws; a refusal costs nothing, budget included. A short rest is not an item command: it takes 20 ticks
-    // (`ShortRestCommandTests`).
+    // ITEMS 7.2 and 18.4; Review Focus 3: no item command draws, and only two take ticks: an out-of-combat drink, 1
+    // (`DrinkCommandTests`), and a short rest, 20 (`ShortRestCommandTests`). The rows here are three that take none; a
+    // refusal costs nothing, budget included.
     [Fact]
     public void Every_item_command_draws_nothing_and_takes_no_tick()
     {

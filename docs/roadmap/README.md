@@ -3893,7 +3893,8 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
 - To M1-19: the kit creates its potions and armour in place; the starting supply.
 - To M1-20: Patch Up's own `HealSource`.
 - To M1-21: the level-up HP ends heal-cured conditions without reporting a heal.
-- To M1-23, a question: should enemies' item pools refill at the party's rest?
+- To M1-23, a question: should enemies' item pools refill at the party's rest? [No: the specs settle it; see the M1-18b
+  notes.]
 - To M1-25: the Drink button, the heal preview and the displays of the three new events.
 - To M1-33: found supply; "per item equals per (unit, property)" for `rest` pools once Equip now exists.
 - To M1-35: the real awareness rule in place of M1-18b's stand-in, and an interrupted-rest replay.
@@ -3928,8 +3929,10 @@ FYIs for the owner (no answer needed):
 - An interrupted rest keeps the ticks that passed and what they did, such as Bleeding damage and expired conditions.
 - The preview shows the numbers before any damage the ticks do. Example: a hero at 5 HP with Bleeding 1 is shown 15 and
   ends at 12.
-- A rest refills the `rest` pools of every item, those that enemies carry or that lie on the ground included. M1-23
-  settles whether it should.
+- A rest refills the `rest` pools of every item, on the ground and in enemy hands too, as a fight's start does for
+  `fight` pools. For enemies the specs say otherwise: a monster's pool becomes a number of uses for its whole life,
+  never refilled (weapons design 15.2, AB 12.1, enemies design change W-5). No M1 path reaches the difference, because
+  a fight ends only when no enemy is left. M1-23 excludes enemy-held items from both refills.
 - Saves and command logs written before this PR are refused.
 
 Lead's calls (one line each; the plan has the detail):
@@ -3965,6 +3968,12 @@ Rulings made while building:
     the same pairs are found.
   - The interruption check without "a fight is active": no fight is active when a rest starts, and every fight start
     raises the fight count, which is also checked. Both checks stay.
+- The rest refill keeps covering every item instance, as the fight refill does, and M1-23 narrows both. Cost if wrong:
+  M1-23 changes one filter it must write anyway.
+- The tests pin that a spent item on the ground refills. They do not pin an enemy-held one, because M1-23 will change
+  that. Cost if wrong: the enemy-held refill stays untested until then.
+- The final review covered the whole branch in four areas and found no bugs; its one important finding, the patrol
+  warning carried to M1-35 instead of M2-22, is fixed, with the minor ones.
 
 Behaviour changes:
 - `shortRest` exists. Its refusals, first reason wins: `RunEnded`, `DecisionPending`, `InCombat`, `HostileAware` ("An
@@ -4003,14 +4012,14 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
 [m3-between-runs.md](m3-between-runs.md) ("M1-18b"):
 - To M1-18c: where a completed rest is recorded, and an armour change in box 2's replay row.
 - To M1-19: the starting supply.
-- To M1-23, a question: should a rest refill the items of enemies?
+- To M1-23: exclude enemy-held items from the fight refill and the rest refill.
 - To M1-25: the Rest button and the displays of the three new events.
 - To M1-33: found supply.
 - To M1-35: real awareness, for the check and the interruption; the order of the events when a fight interrupts; a fix
-  to the tick's first half before a fight can start there; an interrupted-rest replay; the patrol warning.
+  to the tick's first half before a fight can start there; an interrupted-rest replay.
 - To M1-37: the rest screen and supply on the party bar.
 - To M2-02: `untilRest`, Weary, get up, Treat and Slot Renewal. To M2-16 and M3-07: the room bans. To M2-20: the camp's
-  supply.
+  supply. To M2-22: the patrol warning beside the rest preview.
 
 M1-18 Done-when check:
 - Box 2 is ticked: `ReactionReplayTests.A_rest_between_two_fights_replays_identically` plays a fight, a drink, a rest
