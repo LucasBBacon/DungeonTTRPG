@@ -131,8 +131,9 @@ public enum CommandError
     TargetTooLarge,
 
     /// <summary>
-    /// A trained-only skill contest by a user not trained in its skill (SM 7.2); or a shield entering a weapon set of a
-    /// unit without shield training (M1-17b, OD-9; AR-33).
+    /// A trained-only skill contest by a user not trained in its skill (SM 7.2); a shield entering a weapon set of a
+    /// unit without shield training (M1-17b, OD-9; AR-33); or armour entering the armour slot of a unit not trained in its
+    /// category (M1-18c; AR 16.3).
     /// </summary>
     Untrained,
 
@@ -205,7 +206,9 @@ public enum CommandError
     /// <summary>Not allowed during combat (ITEMS 7.1; owner ruling 5). <see cref="NotInCombat"/> is its opposite.</summary>
     InCombat,
 
-    /// <summary>Armour goes on or comes off only at a rest (ITEMS 5.2, 7.1; owner ruling 6).</summary>
+    /// <summary>
+    /// Armour goes on or comes off only from a completed short rest until the next tick or fight (M1-18c; ITEMS 5.2, 7.1).
+    /// </summary>
     RestOnly,
 
     /// <summary>An item that is not beltable would land on a belt (ITEMS 5.2).</summary>

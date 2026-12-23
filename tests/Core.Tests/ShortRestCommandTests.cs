@@ -86,7 +86,7 @@ public class ShortRestCommandTests
                 new SupplyChanged(-1, SupplySource.Rest),
                 new HealApplied(Hero, HealSource.Rest, 10, 10, 0, 15),
                 new HealApplied(Ally, HealSource.Rest, 10, 10, 0, 14),
-                new RestCompleted(),
+                new RestCompleted(new RestMark(20, 0)),
             ],
             events);
         Assert.Equal(Snapshot.Save(Rests.Complete(Rules, Reference(s, 20).State).Next), Snapshot.Save(after));
@@ -189,6 +189,10 @@ public class ShortRestCommandTests
         Assert.Equal(new RestInterrupted(3), events[^1]);
         Assert.Null(after.Combat);
         Assert.Equal((3L, 2), (after.Tick, after.Supply));
+
+        // Not completed: no mark, so armour may not change.
+        Assert.Null(after.Rested);
+        Assert.False(Inventory.ArmourChangeAllowed(after));
     }
 
     [Fact]

@@ -112,9 +112,12 @@ public readonly record struct ItemPlace(PlaceKind Kind, UnitId Owner, WeaponSetI
 /// row 19): any party unit's item to any party unit's place. It has no actor and takes no tick: <c>Tick</c>,
 /// <c>Phase</c>, <c>Step</c> and <c>NextEventSeq</c> are unchanged and no stream is drawn. Into a pack, a stack first
 /// fills matching stacks there and any remainder takes the next pack index if it fits; into a one-slot place it moves,
-/// merges into a matching belt stack with room, or exchanges with the occupant. Refused, in order, with
+/// merges into a matching belt stack with room, or exchanges with the occupant. Armour goes on, comes off or changes
+/// bodies (<see cref="ItemEquipped"/>) only while <see cref="Items.Inventory.ArmourChangeAllowed"/> (M1-18c). Refused, in order, with
 /// <see cref="CommandError.UnknownItem"/>, <see cref="CommandError.UnknownUnit"/>, <see cref="CommandError.InCombat"/>,
-/// <see cref="CommandError.InvalidTarget"/>, <see cref="CommandError.RestOnly"/>, then the legality reasons
+/// <see cref="CommandError.InvalidTarget"/> (which covers anything but armour from a pack or a body entering an armour
+/// slot), <see cref="CommandError.Untrained"/> (armour entering the armour slot of a unit not trained in its category, the
+/// displaced piece of an exchange included), <see cref="CommandError.RestOnly"/>, then the legality reasons
 /// (<see cref="CommandError.NotBeltable"/>, then, per weapon set the command changes, <see cref="CommandError.Untrained"/>
 /// (a shield entering the set of a unit without shield training), <see cref="CommandError.WrongHand"/>,
 /// <see cref="CommandError.HandBlocked"/>) and the room reasons (<see cref="CommandError.OverCapacity"/>, <see cref="CommandError.BeltFull"/>,

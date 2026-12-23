@@ -333,6 +333,13 @@ public sealed record ItemCreated(ItemInstance Item) : GameEvent;
 public sealed record ItemMoved(int Item, ItemLocation From, ItemLocation To) : GameEvent;
 
 /// <summary>
+/// Armour <paramref name="Item"/> went on, came off, or passed from one unit to another (M1-18c; ITEMS 18.1):
+/// <paramref name="From"/>, <paramref name="To"/> or both are an <see cref="ArmourSlot"/>, and any other end is a pack. Its
+/// pool spends stay on the item. Folded by <see cref="InventoryFold"/>, out of combat only; it raises no rule event.
+/// </summary>
+public sealed record ItemEquipped(int Item, ItemLocation From, ItemLocation To) : GameEvent;
+
+/// <summary>
 /// <paramref name="Doses"/> doses moved from stack <paramref name="From"/> into stack <paramref name="To"/> (M1-15a plan
 /// call 4; ITEMS 12.8); a source left with none is deleted. Folded by <see cref="InventoryFold"/>; it raises no rule
 /// event.
@@ -451,10 +458,10 @@ public sealed record SupplyChanged(int Delta, SupplySource Source) : GameEvent;
 /// <summary>
 /// The party completed a short rest (M1-18b; AB 15.2). The last of the completion's own events, after the
 /// <see cref="SupplyChanged"/> that pays for it and each member's <see cref="HealApplied"/>; the events of triggers and of
-/// the settle passes may follow it. The <c>rest</c> pools it refilled are silent. It is not folded, and it raises no rule
-/// event.
+/// the settle passes may follow it. The <c>rest</c> pools it refilled are silent. <paramref name="Mark"/> is the
+/// <see cref="GameState.Rested"/> the rest set (M1-18c). It is not folded, and it raises no rule event.
 /// </summary>
-public sealed record RestCompleted : GameEvent;
+public sealed record RestCompleted(RestMark Mark) : GameEvent;
 
 /// <summary>
 /// The party's short rest was interrupted (M1-18b; AB 15.2) after <paramref name="Ticks"/> whole ticks, 0 to

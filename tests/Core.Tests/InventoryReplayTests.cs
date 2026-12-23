@@ -31,6 +31,7 @@ public class InventoryReplayTests
     private const string Greataxe = ItemFixtures.Greataxe;
     private const string Shield = ItemFixtures.Shield;
     private const string Mail = ItemFixtures.ChainMail;
+    private const string Leather = "item.armour.leather";
     private const string Orb = ItemFixtures.Orb;
     private const string Potion = ItemFixtures.HealingPotion;
     private const string Key = ItemFixtures.FloorKey;
@@ -221,6 +222,7 @@ public class InventoryReplayTests
     // Hero (gear Strength +1: pack 4): set A Handaxe(1) + Dagger(2), set B Longsword(3); pack Shield(4), Potion×2(5),
     // Orb(6) = 4/4; belt 0 Potion×1(7); armour Mail(8). Ally (pack 3): set A Greataxe(9), set B Longsword(10) + Shield(11);
     // pack Potion×3(12), Dagger(13), Potion×1 of a stored stack of 2 (14) = 3/3; belt 1 Potion×3(15). The key (16).
+    // The ally's armour Leather(17).
     // With <paramref name="overCapacity"/> the gear effect is then removed: Hero's pack is 4/3.
     private static GameState RandomStart(bool overCapacity)
     {
@@ -242,7 +244,8 @@ public class InventoryReplayTests
             (Potion, PackAt(Ally, 0), 3),
             (Dagger, PackAt(Ally, 1), 1)).State;
         s = InventoryFold.Apply(s, Stack(s, Potion, PackAt(Ally, 2), 2, 1));
-        s = ItemFixtures.Seed(Rules, s, (Potion, BeltAt(Ally, 1), 3), (Key, PartyKeys.Instance, 1)).State;
+        s = ItemFixtures.Seed(
+            Rules, s, (Potion, BeltAt(Ally, 1), 3), (Key, PartyKeys.Instance, 1), (Leather, new ArmourSlot(Ally), 1)).State;
         Assert.Equal(4, Inventory.PackUsed(Rules, s, Hero));
         Assert.False(Inventory.PackOver(Rules, s, Hero));
         Assert.False(Inventory.PackOver(Rules, s, Ally));
@@ -302,14 +305,21 @@ public class InventoryReplayTests
     [Fact]
     public void Random_party_view_sequences_keep_the_invariants()
     {
+        // Half the seeds of each kind are in the window of a completed rest, which no party-view command shuts; there one
+        // pick in four is an armour change.
+        int on = 0, off = 0, armourSwaps = 0;
         int accepted = 0, merges = 0, exchanges = 0, overCapacity = 0, outOfOverPack = 0;
         var reasons = new SortedSet<CommandError>();
-        for (int seed = 1; seed <= 20; seed++)
+        for (int seed = 1; seed <= 40; seed++)
         {
             var s = RandomStart(overCapacity: seed % 4 == 0);
+            bool rested = seed % 8 < 4;
+            s = rested ? s with { Rested = new RestMark(s.Tick, s.FightCount) } : s;
             for (int step = 0; step < 60; step++)
             {
-                var command = RandomCommand(s, seed, step);
+                var command = Inventory.ArmourChangeAllowed(s) && Pick(seed, step, 25, 4) == 0
+                    ? ArmourCommand(Rules, s, seed, step, Pick(seed, step, 26, 2) == 0 ? Hero : Ally, off: Pick(seed, step, 27, 3) == 0)
+                    : RandomCommand(s, seed, step);
                 var digest = StateDigest.Of(s);
                 var r = Engine.Apply(s, command, Rules);
                 string at = $"seed {seed}, step {step}, {command} ({r.Error})";
@@ -337,6 +347,11 @@ public class InventoryReplayTests
                 Assert.Equal(Doses(s), Doses(r.State));
                 merges += r.Events.Count(e => e is ItemMerged);
                 exchanges += r.Events.Length == 2 && r.Events.All(e => e is ItemMoved) ? 1 : 0;
+                var equipped = r.Events.OfType<ItemEquipped>().ToArray();
+                Assert.True(rested || equipped.Length == 0, at);
+                on += equipped is [{ To: ArmourSlot }] ? 1 : 0;
+                off += equipped is [{ To: PackSlot }] ? 1 : 0;
+                armourSwaps += equipped.Length == 2 ? 1 : 0;
                 outOfOverPack += Inventory.PackOver(Rules, s, Hero) && Inventory.Find(s, command.Item)!.Location is PackSlot p && p.Unit == Hero ? 1 : 0;
                 s = r.State;
             }
@@ -345,6 +360,7 @@ public class InventoryReplayTests
         // The generator reaches every branch worth reaching: moves, merges, exchanges, the over-capacity refusal and a
         // move out of an over-capacity pack.
         Assert.True(accepted > 100, $"Only {accepted} accepted.");
+        Assert.True(on > 0 && off > 0 && armourSwaps > 0, $"armour on {on}, off {off}, exchanged {armourSwaps}.");
         Assert.True(merges > 0 && exchanges > 0 && overCapacity > 0 && outOfOverPack > 0, $"merges {merges}, exchanges {exchanges}, over {overCapacity}, out of over {outOfOverPack}.");
         Assert.Superset(
             new SortedSet<CommandError>
@@ -446,11 +462,23 @@ public class InventoryReplayTests
         return r < 7 && s.Items.Length > 0 ? s.Items[Pick(seed, step, 15, s.Items.Length)].Id : s.NextItemId + 3;
     }
 
-    // One item command over the current state: MoveItem (the party view's generator), swap, Retrieve, pickup, a drink or
-    // a short rest.
+    // Mostly a piece of armour, to member's body or, when off, its pack.
+    private static MoveItemCommand ArmourCommand(RulesContext rules, GameState s, int seed, int step, UnitId member, bool off) =>
+        new(ItemOf(s, seed, step, i => rules.FindItem(i.Record)!.Category == ItemCategory.Armour),
+            new ItemPlace(off ? PlaceKind.Pack : PlaceKind.Armour, member));
+
+    // One item command over the current state: in a rest's window an armour change; else MoveItem (the party view's
+    // generator), swap, Retrieve, pickup, a drink or a short rest.
     private static Command RandomItemCommand(GameState s, int seed, int step)
     {
         var unit = Actor(s, seed, step);
+        if (Inventory.ArmourChangeAllowed(s) && Pick(seed, step, 22, 2) == 0)
+        {
+            // The window of a rest is short: half its picks are armour changes, on or off, of either member.
+            var member = Pick(seed, step, 23, 2) == 0 ? SceneHero : SceneAlly;
+            return ArmourCommand(Scene, s, seed, step, member, off: Pick(seed, step, 24, 3) == 0);
+        }
+
         switch (Pick(seed, step, 10, 9))
         {
             case 0:
@@ -496,7 +524,8 @@ public class InventoryReplayTests
     /// Every item command in random order, with fights and deaths between them: a refusal costs nothing, an accepted
     /// command draws nothing, and only two commands move the clock: an out-of-combat drink, by one tick, and a short rest,
     /// by 20. A potion dose goes only with an <see cref="ItemUsed"/>. The party has 2 supply, and the hero wears a vest with
-    /// its <c>prop.adamant</c> use spent, so a rest's silent refill has something to do.
+    /// its <c>prop.adamant</c> use spent, so a rest's silent refill has something to do. Worn armour changes only through a
+    /// <see cref="MoveItemCommand"/> in a rest's window (M1-18c).
     /// </summary>
     [Fact]
     public void Random_sequences_over_every_item_command_keep_the_invariants()
@@ -505,6 +534,7 @@ public class InventoryReplayTests
         int combatSwap = 0, deathDrop = 0, swapRefused = 0, retrieveRefused = 0, pickupRefused = 0, fights = 0, wins = 0;
         int outOfCombatRetrieve = 0, outOfCombatSwap = 0;
         int combatDrink = 0, outOfCombatDrink = 0, allyDrink = 0, drinkNotOnBelt = 0, drinkFullHealth = 0;
+        int armourOn = 0, armourOff = 0, armourSwap = 0, armourRestOnly = 0;
         int rests = 0, restInCombat = 0, restHostileAware = 0, restNoSupply = 0, restRefills = 0;
         for (int seed = 1; seed <= 24; seed++)
         {
@@ -589,6 +619,7 @@ public class InventoryReplayTests
                             && Inventory.Find(before, ((RetrieveCommand)command).Item)!.Record == ItemFixtures.Talisman ? 1 : 0;
                         drinkNotOnBelt += command is DrinkCommand && r.Error == CommandError.NotOnBelt ? 1 : 0;
                         drinkFullHealth += command is DrinkCommand && r.Error == CommandError.FullHealth ? 1 : 0;
+                        armourRestOnly += r.Error == CommandError.RestOnly ? 1 : 0;
                         restInCombat += command is ShortRestCommand && r.Error == CommandError.InCombat ? 1 : 0;
                         restHostileAware += command is ShortRestCommand && r.Error == CommandError.HostileAware ? 1 : 0;
                         restNoSupply += command is ShortRestCommand && r.Error == CommandError.NoSupply ? 1 : 0;
@@ -616,7 +647,14 @@ public class InventoryReplayTests
                                 outOfCombatDrink += before.CombatActive ? 0 : 1;
                                 allyDrink += ((DrinkCommand)command).Unit == SceneAlly ? 1 : 0;
                                 break;
+                            case MoveItemCommand:
+                                var equipped = events.OfType<ItemEquipped>().ToArray();
+                                armourOn += equipped is [{ To: ArmourSlot }] ? 1 : 0;
+                                armourOff += equipped is [{ To: PackSlot }] ? 1 : 0;
+                                armourSwap += equipped.Length == 2 ? 1 : 0;
+                                break;
                             case ShortRestCommand:
+                                Assert.True(Inventory.ArmourChangeAllowed(after), here);
                                 rests++;
                                 restRefills += AdamantSpent(before) && !AdamantSpent(after) ? 1 : 0;
                                 break;
@@ -626,6 +664,12 @@ public class InventoryReplayTests
 
                 string at = $"seed {seed}, step {step}, {what}";
                 InventoryAssert.Holds(Scene, before, after, retrieve: command is RetrieveCommand);
+                // Holds lets worn armour move in the window; only a MoveItem may be what moves it.
+                Assert.True(
+                    !events.Any(e => e is ItemEquipped) || (command is MoveItemCommand && Inventory.ArmourChangeAllowed(before)),
+                    $"{at}: armour changed.");
+                // Only a completed rest writes the mark.
+                Assert.True(events.Any(e => e is RestCompleted) || after.Rested == before.Rested, $"{at}: the rest mark changed.");
                 var folded = InventoryFold.ApplyAll(before, events);
                 if (events.Any(e => e is RestCompleted))
                 {
@@ -654,6 +698,7 @@ public class InventoryReplayTests
             ("drink refused NotOnBelt", drinkNotOnBelt), ("drink refused FullHealth", drinkFullHealth),
             ("rest", rests), ("rest refused InCombat", restInCombat), ("rest refused HostileAware", restHostileAware),
             ("rest refused NoSupply", restNoSupply), ("rest that refills a spent pool", restRefills),
+            ("armour on", armourOn), ("armour off", armourOff), ("armour exchanged", armourSwap), ("armour refused RestOnly", armourRestOnly),
         ];
         var missed = reached.Where(c => c.Count == 0).Select(c => c.Name).ToArray();
         Assert.True(missed.Length == 0, $"Never reached: {string.Join(", ", missed)}.");

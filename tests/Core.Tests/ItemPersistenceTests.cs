@@ -84,7 +84,7 @@ public class ItemPersistenceTests
         Assert.Contains("\"location\":{\"kind\":\"belt\",\"unit\":1,\"index\":0}", json);
         Assert.Contains("\"location\":{\"kind\":\"pack\",\"unit\":2,\"index\":3}", json);
         Assert.Contains("\"location\":{\"kind\":\"partyKeys\"}", json);
-        Assert.EndsWith(",\"nextItemId\":12,\"coin\":37,\"fightCount\":0,\"turnId\":0,\"supply\":0}", json);
+        Assert.EndsWith(",\"nextItemId\":12,\"coin\":37,\"fightCount\":0,\"turnId\":0,\"supply\":0,\"rested\":null}", json);
         Assert.Contains("\"rallied\":[],\"activeSet\":\"B\",\"lastUsed\":[],\"roundMarks\":[],\"offTurnOnHit\":\"Never\"}", json);
     }
 
@@ -97,7 +97,7 @@ public class ItemPersistenceTests
         var loaded = Snapshot.Load(json);
 
         Assert.Empty(loaded.Items);
-        Assert.Contains(",\"items\":[],\"nextItemId\":1,\"coin\":0,\"fightCount\":0,\"turnId\":0,\"supply\":0}", json);
+        Assert.Contains(",\"items\":[],\"nextItemId\":1,\"coin\":0,\"fightCount\":0,\"turnId\":0,\"supply\":0,\"rested\":null}", json);
         Assert.Equal(json, Snapshot.Save(loaded));
         Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
     }
@@ -300,6 +300,74 @@ public class ItemPersistenceTests
         Assert.Equal(json, Snapshot.Save(loaded));
     }
 
+    // --- The rest mark (M1-18c; save version 24) ---
+
+    // The combat scene, two fights in, on tick 5, where a rest has just completed.
+    private static GameState RestedScene() => CombatScene() with { Tick = 5, Rested = new RestMark(5, 2) };
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("tick")]
+    [InlineData("fight count")]
+    [InlineData("zeros")]
+    public void Each_field_of_the_rest_mark_reaches_the_digest_and_the_save(string field)
+    {
+        var s = RestedScene();
+        var changed = s with
+        {
+            Rested = field switch
+            {
+                "none" => null,
+                "tick" => new RestMark(4, 2),
+                "fight count" => new RestMark(5, 1),
+                "zeros" => new RestMark(0, 0),
+                _ => throw new ArgumentException(field, nameof(field)),
+            },
+        };
+
+        Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(changed));
+        Assert.NotEqual(StateDigest.Of(s with { Rested = null }), StateDigest.Of(s with { Rested = new RestMark(0, 0) }));
+
+        Assert.EndsWith(",\"supply\":0,\"rested\":{\"tick\":5,\"fightCount\":2}}", Snapshot.Save(s));
+        foreach (var state in new[] { s, changed })
+        {
+            var json = Snapshot.Save(state);
+            var loaded = Snapshot.Load(json);
+            Assert.Equal(state.Rested, loaded.Rested);
+            Assert.Equal(StateDigest.Of(state), StateDigest.Of(loaded));
+            Assert.Equal(json, Snapshot.Save(loaded));
+        }
+    }
+
+    [Theory]
+    [InlineData("rested missing")]
+    [InlineData("tick missing")]
+    [InlineData("fightCount missing")]
+    [InlineData("negative tick")]
+    [InlineData("tick after the state's")]
+    [InlineData("negative fightCount")]
+    [InlineData("fightCount above the state's")]
+    public void Load_refuses_a_malformed_rest_mark(string name)
+    {
+        const string Mark = ",\"rested\":{\"tick\":5,\"fightCount\":2}";
+        var json = Snapshot.Save(RestedScene());
+        Snapshot.Load(json); // the control: only the mark is wrong below
+
+        string bad = ReplaceFirst(json, Mark, name switch
+        {
+            "rested missing" => string.Empty,
+            "tick missing" => ",\"rested\":{\"fightCount\":2}",
+            "fightCount missing" => ",\"rested\":{\"tick\":5}",
+            "negative tick" => ",\"rested\":{\"tick\":-1,\"fightCount\":2}",
+            "tick after the state's" => ",\"rested\":{\"tick\":6,\"fightCount\":2}",
+            "negative fightCount" => ",\"rested\":{\"tick\":5,\"fightCount\":-1}",
+            "fightCount above the state's" => ",\"rested\":{\"tick\":5,\"fightCount\":3}",
+            _ => throw new ArgumentException(name, nameof(name)),
+        });
+
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(bad));
+    }
+
     [Fact]
     public void A_v13_save_is_refused()
     {
@@ -353,7 +421,7 @@ public class ItemPersistenceTests
         Assert.Contains("\"location\":{\"kind\":\"ground\",\"x\":3,\"y\":1,\"fightId\":2}", json);
         Assert.Contains("\"location\":{\"kind\":\"claimed\",\"unit\":2,\"fightId\":1}", json);
         Assert.Contains("\"location\":{\"kind\":\"carried\",\"unit\":3}", json);
-        Assert.EndsWith(",\"nextItemId\":14,\"coin\":37,\"fightCount\":2,\"turnId\":0,\"supply\":0}", json);
+        Assert.EndsWith(",\"nextItemId\":14,\"coin\":37,\"fightCount\":2,\"turnId\":0,\"supply\":0,\"rested\":null}", json);
     }
 
     [Fact]

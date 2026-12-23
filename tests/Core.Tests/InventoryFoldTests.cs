@@ -160,6 +160,65 @@ public class InventoryFoldTests
         }
     }
 
+    [Theory]
+    [InlineData("don")]
+    [InlineData("doff")]
+    [InlineData("unitToUnit")]
+    public void ItemEquipped_changes_only_the_location(string row)
+    {
+        var (from, to) = row switch
+        {
+            "don" => ((ItemLocation)new PackSlot(Ally, 0), (ItemLocation)new ArmourSlot(Hero)),
+            "doff" => (new ArmourSlot(Ally), new PackSlot(Hero, 0)),
+            "unitToUnit" => (new ArmourSlot(Ally), new ArmourSlot(Hero)),
+            _ => throw new ArgumentOutOfRangeException(nameof(row), row, null),
+        };
+        var s = InventoryFold.ApplyAll(
+            Seed((ItemFixtures.ChainMail, from, 1), (ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 2)),
+            [new ItemChargeSpent(Ally, 1, "averb.ringed"), new ItemChargeSpent(Ally, 1, "prop.test")]);
+        var before = Item(s, 1);
+        Assert.Equal(2, before.Pools.Length);
+
+        var after = InventoryFold.Apply(s, new ItemEquipped(1, from, to));
+
+        Assert.Equal<ItemInstance>([before with { Location = to }, Item(s, 2)], after.Items);
+        Assert.Equal(before.Pools.ToArray(), Item(after, 1).Pools.ToArray());
+        Assert.Equal(StateDigest.Of(s), StateDigest.Of(after with { Items = s.Items }));
+    }
+
+    [Theory]
+    [InlineData("missing", "names item 2, which does not exist")]
+    [InlineData("staleFrom", "but it is at")]
+    [InlineData("ownPlace", "moves an item to the place it is in")]
+    [InlineData("packToPack", "moves Pack to Pack, which the transition table forbids")]
+    [InlineData("armourToBelt", "moves Armour to Belt, which the transition table forbids")]
+    [InlineData("armourToHand", "moves Armour to WeaponSet, which the transition table forbids")]
+    [InlineData("armourToGround", "moves Armour to Ground, which the transition table forbids")]
+    [InlineData("onInCombat", "moves Pack to Armour in combat, which the transition table forbids")]
+    [InlineData("offInCombat", "moves Armour to Pack in combat, which the transition table forbids")]
+    public void ItemEquipped_outside_its_rows_throws(string row, string because)
+    {
+        var worn = new ArmourSlot(Hero);
+        var pack = new PackSlot(Hero, 0);
+        var wearing = Seed((ItemFixtures.ChainMail, worn, 1));
+        var packed = Seed((ItemFixtures.ChainMail, pack, 1));
+        var (s, e) = row switch
+        {
+            "missing" => (packed, new ItemEquipped(2, pack, worn)),
+            "staleFrom" => (packed, new ItemEquipped(1, new PackSlot(Hero, 1), worn)),
+            "ownPlace" => (wearing, new ItemEquipped(1, worn, worn)),
+            "packToPack" => (packed, new ItemEquipped(1, pack, new PackSlot(Ally, 0))),
+            "armourToBelt" => (wearing, new ItemEquipped(1, worn, new BeltSlot(Hero, 0))),
+            "armourToHand" => (wearing, new ItemEquipped(1, worn, new WeaponSetSlot(Hero, WeaponSetId.A, Hand.Main))),
+            "armourToGround" => (wearing, new ItemEquipped(1, worn, new GroundSpot(new GridPos(1, 0), 0))),
+            "onInCombat" => (InCombat(packed), new ItemEquipped(1, pack, worn)),
+            "offInCombat" => (InCombat(wearing), new ItemEquipped(1, worn, pack)),
+            _ => throw new ArgumentOutOfRangeException(nameof(row), row, null),
+        };
+
+        Refused(s, e, because);
+    }
+
     [Fact]
     public void ItemMerged_moves_doses()
     {
@@ -406,7 +465,7 @@ public class InventoryFoldTests
         Type[] item =
         [
             typeof(ItemCreated), typeof(ItemMoved), typeof(ItemMerged), typeof(CoinChanged), typeof(ItemUsed),
-            typeof(ItemDestroyed), typeof(SupplyChanged),
+            typeof(ItemDestroyed), typeof(SupplyChanged), typeof(ItemEquipped),
         ];
 
         Assert.DoesNotContain(RuleEvents.Core, r => item.Contains(r.EventType));

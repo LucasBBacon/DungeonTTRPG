@@ -16,8 +16,9 @@ internal static class InventoryAssert
     /// <c>0 ≤ spent &lt; stackMax</c>; every belt holds only beltable items and no index at or past <c>beltSlotsMax</c>;
     /// every weapon set passes <see cref="Inventory.CheckSet"/>; for each pack and belt, if it was over capacity before
     /// the step its used count does not grow, and if it was not over before it is not over after; every key is in
-    /// <see cref="PartyKeys"/>, on the ground or carried, never in another party place; and, from M1-15b plan call 8, no
-    /// armour-slot item moved, in combat no pack's contents changed unless <paramref name="retrieve"/> (the step is a
+    /// <see cref="PartyKeys"/>, on the ground or carried, never in another party place; every worn item is armour; and,
+    /// from M1-15b plan call 8, no armour-slot item moved unless armour could change before the step
+    /// (<see cref="Inventory.ArmourChangeAllowed"/>, M1-18c), in combat no pack's contents changed unless <paramref name="retrieve"/> (the step is a
     /// Retrieve, the one in-combat command that takes from a pack; ITEMS 7.2), and no item went to the ground but by a
     /// death drop (<see cref="DeathDropped"/>), which is the one legal way for armour and a pack's items to leave in
     /// combat. Every fight id is within its bounds through <see cref="GameState.CheckItems"/>. The supply is at least 0 and
@@ -46,6 +47,9 @@ internal static class InventoryAssert
                     Assert.True(
                         belt.Index < rules.Inventory.BeltSlotsMax,
                         $"Item {item.Id} is at belt index {belt.Index}, at or past beltSlotsMax {rules.Inventory.BeltSlotsMax}.");
+                    break;
+                case ArmourSlot:
+                    Assert.True(record.Category == ItemCategory.Armour, $"Item {item.Id} ({item.Record}) is worn but is not armour.");
                     break;
                 case PartyKeys:
                     Assert.True(record.Category == ItemCategory.Key, $"Item {item.Id} ({item.Record}) is on the key ring but is not a key.");
@@ -101,7 +105,11 @@ internal static class InventoryAssert
             }
         }
 
-        Assert.Equal(Kept(before, after, Armour), Armour(after));
+        if (!Inventory.ArmourChangeAllowed(before))
+        {
+            Assert.Equal(Kept(before, after, Armour), Armour(after));
+        }
+
         if (before.CombatActive && !retrieve)
         {
             Assert.Equal(Kept(before, after, Packs), Packs(after));

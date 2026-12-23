@@ -2202,7 +2202,16 @@ that ships it, and the PR that makes it live; until then it is inert.
 supply.
 
 **Implements:** CN 7.2, 8, 10, 18.1; DH 8, 11.3, 12.1; AB 15;
-DH-37, DH-39, DH-40, HE-1.
+DH-37, DH-39, DH-40, HE-1. Where each is built, part by part, is in the
+[README notes](README.md#m1-18c-notes-for-owners); most of the section
+ids are built only in part here. Of the change ids, none is built only
+in this step:
+- DH-39, the Recovery formula, is M1-09's; the potion (M1-18a) and the
+  rest (M1-18b) read it.
+- DH-37 and HE-1: the hero kit's 2 potions are M1-19's, a recruit's 1 is
+  M2-21's, and the hero's camp top-up of 1 (DH-37) is M2-20's.
+- DH-40: floor 1's guaranteed potion is M1-33's (with HE-3), the
+  sundries are M2-18's, and the camp-issue potion is M2-20's.
 
 **Depends on:** M1-17.
 
@@ -2222,12 +2231,16 @@ rules version and the save version once.
   [README notes](README.md#m1-18b-notes-for-owners)): the supply
   counter, `ShortRestCommand` and the `rest` refills. Done-when share:
   boxes 2 and 3.
-- **M1-18c, armour at a rest** (rules 34, save 24): `ItemEquipped`, the
-  window in which armour may change, and M1-18's close-out.
+- **M1-18c, armour at a rest**
+  ([plan](../superpowers/plans/2026-12-23-m1-18c-armour-at-a-rest.md);
+  **built**; rules 34, save 24; the
+  [README notes](README.md#m1-18c-notes-for-owners)): `ItemEquipped`, the
+  window in which armour may change, and M1-18's close-out. M1-18 closes
+  when this PR is merged.
 
 The designs of M1-18b and M1-18c follow. They were researched with
-M1-18a and are carried here from it; each PR's plan starts from its
-design.
+M1-18a and are carried here from it; each PR's plan started from its
+design. Both are built.
 
 #### Design carried to M1-18b: supply and the short rest (rules 33, save 23, boxes 2 and 3)
 
@@ -2321,6 +2334,18 @@ The check also returns `RunEnded` and `DecisionPending`, before
 
 #### Design carried to M1-18c: armour at a rest (rules 34, save 24)
 
+**Built** in M1-18c, as designed below, with these lead's calls of its
+[plan](../superpowers/plans/2026-12-23-m1-18c-armour-at-a-rest.md), each
+of which fills a gap in it:
+- `RestCompleted` carries the mark, as `RestCompleted(RestMark Mark)`
+  (call 1);
+- `PreviewMove` returns a list of warnings, each naming the unit and the
+  item (call 2);
+- `InvalidTarget` also covers armour that lies on a belt or in a hand
+  and is sent to an armour slot (call 3).
+
+"Today" and the line numbers below mean the code before M1-18c.
+
 - **Window (OQ2 (a)).** `RestMark(long Tick, int FightCount)`;
   `GameState.Rested` is null until a rest completes. Armour may change
   while no fight is active and both numbers still match the state. It
@@ -2369,12 +2394,12 @@ The check also returns `RunEnded` and `DecisionPending`, before
   for `ItemEquipped` (its `default` case warns "No display for event"),
   with its display added to M1-25's carry.
 
-**Carried from M1-18b to M1-18c:**
-- Write `Rested` in `Rests.Complete`, before `RestCompleted` is added, so
-  it is set before the events are dispatched. `RestCompleted` has no
-  fields yet.
-- Box 2's replay row to extend with an armour change is
-  `ReactionReplayTests.A_rest_between_two_fights_replays_identically`.
+**Carried from M1-18b to M1-18c** (both **built** in M1-18c):
+- `Rests.Complete` writes `Rested` before it adds `RestCompleted`, so the
+  mark is set before the events are dispatched.
+- Box 2's replay row,
+  `ReactionReplayTests.A_rest_between_two_fights_replays_identically`,
+  changes armour after the rest.
 
 **Delivers:**
 - Healing Potion: bonus action from your own belt, heals Recovery;
@@ -2390,13 +2415,11 @@ The check also returns `RunEnded` and `DecisionPending`, before
   `Healing.Gain` refuses an ended run (**built** in M1-18a: it throws, as
   `Harm.Deal` does).
 - Carried from M1-15a:
-  - Defines `ItemEquipped`, the armour move, with its fold case and its
-    transition rows (M1-15a's table has no `armour` rows), and emits it
-    at a short rest. The party view refuses armour `RestOnly` through
-    `Inventory.ArmourChangeAllowed`, which returns false; this step makes
-    it read the short rest, and the handler must then route armour
-    through `ItemEquipped`, never `ItemMoved` (the fold refuses an armour
-    `ItemMoved`).
+  - `ItemEquipped`, the armour move, with its fold case and its
+    transition rows. The party view emits it from a completed short rest
+    until the next tick or fight. At any other time out of combat it
+    refuses armour `RestOnly` (`Inventory.ArmourChangeAllowed`). Armour never
+    moves with `ItemMoved`, which the fold refuses (**built** in M1-18c).
   - Drinking: `ItemUsed` and `ItemDestroyed{usedUp}` (a stack at count 0
     is deleted), with their fold cases and transition rows (**built** in
     M1-18a).
@@ -2412,27 +2435,32 @@ The check also returns `RunEnded` and `DecisionPending`, before
 - Carried from M1-16e-4: the same refill for the Lunging and Kiter's Step
   `rest` pools (1 / 2 / 2 and 1 / 1 / 2 uses by band); until then each is
   once per run at b1 (**built** in M1-18b).
-- Carried from M1-17b: `ItemEquipped` calls `Armour.CanWear`; M1-18
-  settles where `CanWear`'s `Untrained` sits relative to `RestOnly` (AR
-  16.3 order).
-- Carried from M1-17c: `ItemEquipped` shows `Armour.StrengthWarning`
-  before equipping (a warning, never a refusal; AR 7.1).
+- Carried from M1-17b: the party view asks `Armour.CanWear` for each
+  piece that goes onto a body, the displaced piece of an exchange
+  included. `Untrained` comes before `RestOnly` (AR 16.3) (**built** in
+  M1-18c).
+- Carried from M1-17c: `PartyView.PreviewMove` gives
+  `Armour.StrengthWarning` before the armour goes on (a warning, never a
+  refusal; AR 7.1) (**built** in M1-18c; M1-37 shows it).
 - Carried from M1-17g-1: the short rest refills Unbowed's `rest` pool
   (1 / 1 / 2 by band; the reader is built, `ItemPools.Refilled`)
-  (**built** in M1-18b); when armour changes at rest open
-  (`Inventory.ArmourChangeAllowed`),
-  re-confirm that per item equals per (unit, property) for `fight` pools
-  (M1-17g-1 lead's call 6).
+  (**built** in M1-18b). Per item equals per (unit, property) for `fight`
+  pools inside a fight (M1-17g-1 lead's call 6): **re-confirmed** in
+  M1-18c by
+  `ArmourChangeStateTests.Two_Ringed_mails_give_one_stop_in_a_fight`.
+  Between fights two pieces have two pools.
 - Carried from M1-17g-2: the short rest refills Adamant's `rest` pool
-  beside Unbowed's (**built** in M1-18b). When armour changes at rest
-  open (Inventory.cs:176-178), re-confirm that no rest runs while
-  `CombatActive` and that `CritCapTests`' argument still holds.
+  beside Unbowed's (**built** in M1-18b). No rest runs while
+  `CombatActive`, and `CritCapTests`' argument still holds:
+  **re-confirmed** in M1-18c by
+  `ArmourChangeStateTests.No_command_brings_in_a_second_armours_charges_during_a_fight`.
 
 **Done when:**
 - [x] CN 19.2: heal equals Recovery without the Medicine bonus (test).
   M1-18a: `DrinkingTests.A_potion_heals_exactly_Recovery`.
 - [x] Replay across a rest is identical (AB 16). M1-18b:
   `ReactionReplayTests.A_rest_between_two_fights_replays_identically`.
+  Since M1-18c the row also changes armour after the rest.
 - [x] An interrupted rest changes nothing (test) beyond the ticks that
   passed: the state equals the same number of bare ticks. M1-18b:
   `ShortRestCommandTests.An_interrupted_rest_equals_the_same_number_of_bare_ticks`.
@@ -2498,7 +2526,7 @@ The check also returns `RunEnded` and `DecisionPending`, before
     in the same action overwrites the first (M1-16b-2 plan call 12);
     revisit if Extra Attack lets two Loading weapons share an action.
 - Carried from M1-18a: the kit creates its potions and armour in place,
-  because an `ItemEquipped` whose `From` equals `To` will be refused
+  because an `ItemEquipped` whose `From` equals `To` is refused
   (M1-18c).
 - Carried from M1-18b (and M1-18a): kit issue gives the starting supply
   through `Supply.Gain(rules, s, rules.Inventory.SupplyStart,
@@ -3060,6 +3088,8 @@ Old Ragged in a hand-built room.
 - Carried from M1-18b: the Rest button, greyed by `Rests.Check`; displays
   for `SupplyChanged`, `RestInterrupted` and `RestCompleted` (quiet in
   `GameController` until then).
+- Carried from M1-18c: the display of `ItemEquipped` (quiet in
+  `GameController` until then).
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -3405,6 +3435,21 @@ with no sink; Descend from floor 1 is victory.)
     `supplyCount`;
   - Equip now changes armour without a rest, so re-decide "per item
     equals per (unit, property)" for `rest` pools (also M1-37).
+- Carried from M1-18c (with M1-37, whichever builds the summary's
+  commands): Equip now, and Take when it equips armour into an empty slot
+  (ITEMS 8.3), move armour outside a rest's window. Both need their own
+  way past `RestOnly`, not a change to `Inventory.ArmourChangeAllowed`.
+  - Only an item with `everHeld` unset may go on this way (ITEMS 19.2).
+    But Equip now also takes off the armour it displaces, which has
+    `everHeld` set. That piece goes to a pack, or to the leftovers if
+    every pack is full.
+  - The transition table has the rows pack → armour and armour → pack. It
+    has none from `summary` and none for armour → leftovers (`ItemLeft`).
+    ITEMS 18.1's displacement row names only "pack, belt or spare set":
+    add armour there too.
+  - The armour clause of `InventoryAssert.Holds` and the random harness's
+    `ItemEquipped` check (`InventoryReplayTests`) need an exception for
+    both pieces: the first-entry item, and the one it displaces.
 
 **Done when:**
 - [ ] V13 (a)(c), (g)(i) on F1 pass; V13 (m) passes with its WO1 clause
@@ -3663,6 +3708,21 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
   (HP after, supply left) and says that damage during the rest is not
   included; the armour panel; supply on the party bar. For Equip now and
   `rest` pools, see M1-33's carry from M1-18a.
+- Carried from M1-18c:
+  - the armour panel reads `PartyView.PreviewMove`: the refusal, and one
+    warning per member the armour would strain. It is offered while
+    `Inventory.ArmourChangeAllowed`, the run has not ended and no
+    decision is pending; that query does not check the last two, but
+    `PreviewMove` does;
+  - on an exchange between two members, `Untrained` may mean the displaced
+    piece on the other member, and the refusal does not say so: the panel
+    must say which piece and which member (`Armour.CanWear`);
+  - the panel says that the next step, drink or fight ends the chance.
+    The refusal text of `RestOnly`, "Only at a rest" (in
+    `content/strings/en.json`), may need to say that the chance ends with
+    the next tick or fight;
+  - for Equip now, Take's auto-equip and `RestOnly`, see M1-33's carry
+    from M1-18c.
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays

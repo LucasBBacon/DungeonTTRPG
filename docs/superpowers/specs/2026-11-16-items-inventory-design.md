@@ -505,7 +505,7 @@ per unit). Only the placement rule and two sentences of enemies 15.5 and
 | **Take from a Downed adjacent ally** | The taker's free interaction, not while Incapacitated or Surprised (conditions 7.2, 18.2) **(agreed 2026-12-09, open questions ruling 9)**. Belt or weapon-set items only; never a failsafe in combat **(change CN-3; change DH-34)**. Lets the party recover the last heal. | Free |
 | **Retrieve**: pack to belt or to an empty spare set | **Action** (`packInCombat: action`, a client decision). Were `freeOncePerFight` ever approved, the unit's fight state carries `retrieveFreeUsed`, cleared at combat start. Never a failsafe in combat **(change CN-3; change DH-34)**; refused `InCombat` (M1-15a ruling 5) **(M1-15b plan call 5)**. As built: the command names its destination, a belt slot or a hand of the spare set; the spare set must be empty, so Retrieve never exchanges. A belt slot holding a matching stack with room takes as many doses as it has room for, and the rest stay in the pack; a partial Retrieve still costs the action, and one that would move no dose is refused `BeltFull` **(M1-15b, owner 2026-12-05, ruling 5)**. Retrieve merges only into the named slot's occupant, as the party view's one-slot rule does; 6.2's "fill matching stacks first" is pickup's automatic destination **(M1-15b plan call 5)**. Retrieve and Hand over may place any set-legal item, a shield included, in an empty spare set; a free pickup places only a weapon. The difference is deliberate: a free pickup gives only an emergency weapon. M2 reviews shields, foci and the staff on pickup (M2-03) **(agreed 2026-12-09, open decisions ruling 1)**. | Free: the same command and placement checks as in combat, at no cost **(M1-15b, owner 2026-12-05, ruling 6)** |
 | Belt to pack; reshuffling | Not allowed | Free |
-| Equip or remove armour or trinkets | Not allowed (`InCombat`, "Not during combat"; the ability model's `NotInCombat` means "only in combat") **(M1-15a, owner 2026-12-05)** | **Only at a short rest, at camp, or with "Equip now" on a newly taken item at its summary** **(agreed)**. "Newly taken" means the item's first entry into the party this run (8.3). |
+| Equip or remove armour or trinkets | Not allowed (`InCombat`, "Not during combat"; the ability model's `NotInCombat` means "only in combat") **(M1-15a, owner 2026-12-05)** | **Only at a short rest, at camp, or with "Equip now" on a newly taken item at its summary** **(agreed)**. "Newly taken" means the item's first entry into the party this run (8.3). As built, for armour, "at a short rest" means from a completed rest until the next tick or fight **(M1-18c)**. |
 | Drop | **No command** | No command. Items are shed by Leave or Swap at a summary, Sold at camp, or bartered (Later). |
 | Party unit Disarmed (Later) | The weapon falls into its square. A bonus action re-wields it from there or swaps sets (settled). **At combat end it returns to its owner** (change I-4): to its original weapon-set slot if that slot is empty; otherwise placed through 6.2 with the owner as the chosen unit; otherwise it joins the summary as a card. A Downed owner still receives it. Only a weapon still at `ground(*)` at combat end returns. **(lead's call)** | n/a |
 
@@ -2006,7 +2006,7 @@ no other occurs.
 | `pack` | `belt`, empty spare set | Retrieve | combat (action) or out of combat | `ItemMoved` |
 | `pack` | a matching stack (12.8) in the named `belt` slot | Retrieve onto that stack; the remainder stays in the pack (7.1) | combat (action) or out of combat | `ItemMerged` **(M1-15b, owner 2026-12-05, ruling 5)** |
 | `belt`, `weaponSet` | adjacent ally's `belt` or empty spare set | Hand over, take-from-Downed | combat (free interaction) | `ItemMoved` or `ItemSplit` |
-| any party place | any party place | party view | out of combat (armour and trinkets only at a rest, camp or Equip now) | `ItemMoved`, `ItemEquipped` |
+| any party place | any party place | party view | out of combat (armour and trinkets only at a rest, camp or Equip now) | `ItemMoved`, `ItemEquipped`. Armour moves with `ItemEquipped`, on and off: `pack` or `armour` to `armour`, and `armour` to `pack`; an exchange is two events, the displaced piece first **(M1-18c)** |
 | `belt`, `pack` | a matching stack (12.8) in a `belt` or `pack` | party view, onto a matching stack | out of combat | `ItemMerged`; the source is deleted when its count reaches 0 **(M1-15a plan call 4)** |
 | (no location change) | (no location change) | set swap: the unit's active set flips between A and B | combat (bonus action) or out of combat | `WeaponSetsSwapped{unit}` **(M1-15a, owner 2026-12-05; built in M1-15b)** |
 | `weaponSet(active, main)` | `weaponSet(active, off)` | the hand swap: the two weapons of the active set change hands (W 11.3) | combat (bonus action; it counts as the set swap) or out of combat (free; also the party view) | `ItemMoved` ×2 **(M1-16c-2 lead's call 11)** |
@@ -2081,6 +2081,9 @@ comparison 2026-11-23, CC-40), `ItemRecharged` (camp, and Later
   one dose. `ItemDestroyed{item, from, reason}` carries the place the
   item was at; after a last dose it follows the `ItemUsed`
   **(M1-18a)**.
+- `ItemEquipped{item, from, to}`: armour `item` goes on, comes off or
+  passes to another unit; `from`, `to` or both are an armour slot, and
+  any other end is a pack. Its pool spends stay on it **(M1-18c)**.
 - `SupplyChanged{delta, source}`: `source` is `Start` (the run's starting
   supply) or `Rest` (a completed short rest). M1-33 adds found supply's
   **(M1-18b)**.
@@ -2273,7 +2276,8 @@ Invariants, asserted as property tests:
 - no in-combat command moves an item to or from a pack except Retrieve;
 - no armour or trinket move in combat, and none out of combat except at a
   short rest, at camp, or an item's first Take (Equip now, or Take's
-  auto-equip, with `everHeld` unset);
+  auto-equip, with `everHeld` unset). As built, the fold checks the
+  phase and the party view checks the rest **(M1-18c)**;
 - neither of the two clauses above covers the holder-death drop
   (`ItemDropped{reason: death}`, 18.1): it happens because a unit died,
   and it is not a moving command. Those moves are checked against the

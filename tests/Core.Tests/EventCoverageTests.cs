@@ -15,7 +15,7 @@ public class EventCoverageTests
     [
         typeof(ItemCreated), typeof(ItemMoved), typeof(ItemMerged), typeof(ItemDropped), typeof(ItemClaimed),
         typeof(WeaponSetsSwapped), typeof(ItemChargeSpent), typeof(CoinChanged),
-        typeof(ItemUsed), typeof(ItemDestroyed), typeof(SupplyChanged),
+        typeof(ItemUsed), typeof(ItemDestroyed), typeof(SupplyChanged), typeof(ItemEquipped),
     ];
 
     private static readonly Type[] NotFolded =

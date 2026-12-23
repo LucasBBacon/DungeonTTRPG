@@ -907,7 +907,9 @@ this get-up can be Treated at the same rest.
 
 As built in M1: 1 supply is spent, each living member regains Recovery +
 Medicine bonus in unit order, then the `rest` pools reset. Get up, Treat
-and Slot Renewal join in M2 **(M1-18b)**.
+and Slot Renewal join in M2 **(M1-18b)**. The completion then sets the
+rest mark (the tick and the fight count), which lets armour change until
+the next tick or fight **(M1-18c)**.
 
 **Sanctum rest rule (agreed, boss rooms Q2; change BR-31; M2):** a short
 rest is refused while `sanctumEngaged` is set, the boss lives and any
@@ -2133,8 +2135,9 @@ for tick batches, whose chain already ran where the damage landed.
   before the ends of the conditions it cures. `source` is `potion` or,
   since M1-18b, `rest`; M1-20 appends its own. `blocked` waits for the
   first healing block (M2) **(M1-18a)**.
-- `RestInterrupted{ticks}` and `RestCompleted` are the short rest's
-  events; `ticks` counts the whole ticks that passed **(M1-18b)**.
+- `RestInterrupted{ticks}` and `RestCompleted{mark}` are the short rest's
+  events; `ticks` counts the whole ticks that passed **(M1-18b)**, and
+  `mark` is the rest mark of 11.3 **(M1-18c)**.
 - `LootTaken` carries a `guaranteed` flag for reports only.
 - Greyed reasons: `AlreadyGotUpThisFight`, `TargetDownedInert`, plus the
   existing reasons.

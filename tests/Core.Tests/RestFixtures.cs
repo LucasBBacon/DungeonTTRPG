@@ -4,6 +4,7 @@ using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.Tests;
@@ -67,6 +68,9 @@ internal static class RestFixtures
     /// <summary>Each <see cref="RestCompleted"/> begins a fight, held before round 1.</summary>
     public const string DoneFight = "t.done_fight";
 
+    /// <summary>Each <see cref="RestCompleted"/> adds 1 coin if armour may change as it is dispatched.</summary>
+    public const string DoneOpen = "t.done_open";
+
     /// <summary>+5 to the holder's Medicine rest bonus, trained or not.</summary>
     public const string Healer = "t.healer";
 
@@ -87,7 +91,8 @@ internal static class RestFixtures
         .With("test.reveal", Reveal)
         .With("test.fight", BeginFight)
         .With("test.kill_hero", BeginFightAndKillHero)
-        .With("test.pend", RaiseDecision);
+        .With("test.pend", RaiseDecision)
+        .With("test.open", CountOpenWindow);
 
     private static readonly string[] EffectRecords =
     [
@@ -100,6 +105,7 @@ internal static class RestFixtures
         Trigger(Tick, TickEvent, "any", "test.count"),
         Trigger(Done, DoneEvent, "any", "test.count"),
         Trigger(DoneFight, DoneEvent, "any", "test.fight"),
+        Trigger(DoneOpen, DoneEvent, "any", "test.open"),
         $$"""{"id": "{{Healer}}", "kind": "trait", "modifiers": [{"target": "medicineRestBonus", "add": 5}]}""",
     ];
 
@@ -200,6 +206,9 @@ internal static class RestFixtures
             new DecisionId(s.NextDecisionId), Hero, DecisionKind.ShrineBoon, [0, 1, 2], s.FindUnit(Hero)!.Pos);
         return s with { Pending = decision, NextDecisionId = s.NextDecisionId + 1 };
     }
+
+    private static GameState CountOpenWindow(HookContext ctx) =>
+        Inventory.ArmourChangeAllowed(ctx.State) ? ctx.State with { Coin = ctx.State.Coin + 1 } : ctx.State;
 
     private static void EmitAll(HookContext ctx, ImmutableArray<GameEvent> events)
     {

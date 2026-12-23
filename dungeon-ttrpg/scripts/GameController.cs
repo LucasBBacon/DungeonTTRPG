@@ -221,6 +221,7 @@ public partial class GameController : Node3D
                 return false;   // the hero waited a tick where it stands; nothing to animate
             case ItemCreated:
             case ItemMoved:
+            case ItemEquipped:
             case ItemMerged:
             case CoinChanged:
             case SupplyChanged:

@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_thirty_three()
+    public void Gen_version_is_one_and_rules_version_is_thirty_four()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-18b: the short rest.
-        Assert.Equal(33, RulesVersion.Current);
+        // M1-18c: armour changes after a completed rest.
+        Assert.Equal(34, RulesVersion.Current);
     }
 }

@@ -408,6 +408,8 @@ public class PartyViewTests
     [InlineData("indexOnHand")]
     [InlineData("setBOnBelt")]
     [InlineData("handOffOnArmour")]
+    [InlineData("swordOntoTheBody")]
+    [InlineData("potionOntoTheBody")]
     [InlineData("ownHand")]
     [InlineData("ownBeltSlot")]
     [InlineData("negativeBeltIndex")]
@@ -417,7 +419,8 @@ public class PartyViewTests
             (Sword, HandAt(Hero, WeaponSetId.A, Hand.Main), 1),
             (Potion, BeltAt(Hero, 0), 1),
             (Key, PartyKeys.Instance, 1),
-            (Key, PackAt(Hero, 0), 1));
+            (Key, PackAt(Hero, 0), 1),
+            (Mail, PackAt(Ally, 0), 1));
         var command = name switch
         {
             "key" => Move(3, ToPack(Hero)),
@@ -426,7 +429,9 @@ public class PartyViewTests
             "indexOnPack" => Move(1, new ItemPlace(PlaceKind.Pack, Hero, Index: 1)),
             "indexOnHand" => Move(1, new ItemPlace(PlaceKind.WeaponSet, Hero, WeaponSetId.B, Hand.Main, 1)),
             "setBOnBelt" => Move(2, new ItemPlace(PlaceKind.Belt, Hero, WeaponSetId.B, Hand.Main, 1)),
-            "handOffOnArmour" => Move(1, new ItemPlace(PlaceKind.Armour, Hero, Hand: Hand.Off)),
+            "handOffOnArmour" => Move(5, new ItemPlace(PlaceKind.Armour, Hero, Hand: Hand.Off)),
+            "swordOntoTheBody" => Move(1, ToArmour(Hero)),
+            "potionOntoTheBody" => Move(2, ToArmour(Hero)),
             "ownHand" => Move(1, ToHand(Hero, WeaponSetId.A, Hand.Main)),
             "ownBeltSlot" => Move(2, ToBelt(Hero, 0)),
             _ => Move(2, ToBelt(Hero, -1)),
@@ -438,16 +443,14 @@ public class PartyViewTests
     [Theory]
     [InlineData("armourOut")]
     [InlineData("armourIn")]
-    [InlineData("exchangeDisplacingArmour")]
     [InlineData("mailToTheBelt")]
     public void RestOnly(string name)
     {
-        var s = Seed((Mail, new ArmourSlot(Hero), 1), (Mail, PackAt(Ally, 0), 1), (Sword, PackAt(Hero, 0), 1));
+        var s = Seed((Mail, new ArmourSlot(Hero), 1), (Mail, PackAt(Ally, 0), 1));
         var command = name switch
         {
             "armourOut" => Move(1, ToPack(Hero)),
             "armourIn" => Move(2, ToArmour(Ally)),
-            "exchangeDisplacingArmour" => Move(3, ToArmour(Hero)),
             _ => Move(1, ToBelt(Hero, 0)),
         };
 

@@ -187,6 +187,12 @@ public sealed record PendingDecision(
     DecisionId Id, UnitId Unit, DecisionKind Kind, ImmutableArray<int> Options, GridPos Source);
 
 /// <summary>
+/// The tick and the fight count a short rest completed on (M1-18c). Armour may change while both still match the state and
+/// no fight is active (<see cref="Inventory.ArmourChangeAllowed"/>).
+/// </summary>
+public readonly record struct RestMark(long Tick, int FightCount);
+
+/// <summary>
 /// The complete immutable state of a run. <see cref="RunSeed"/> is the 60-bit seed every
 /// random stream is derived from; <see cref="Rng"/> holds the streams' positions.
 /// <see cref="Units"/> is kept sorted by id so that
@@ -211,6 +217,8 @@ public sealed record PendingDecision(
 /// included) and by 1 at combat declaration (<c>Turns.FightReady</c>), never falls, and ticks and combat end leave it.
 /// <see cref="Supply"/> (M1-18b) is the party's supply, which a short rest spends: at least 0, and above the tuning's
 /// <see cref="InventoryTuning.SupplyCap"/> only in a save from before the cap was lowered.
+/// <see cref="Rested"/> (M1-18c) marks the last completed short rest, null before the first: only <c>Rests.Complete</c>
+/// writes it, and nothing clears it, because a later tick or fight no longer matches it.
 /// Two states with the same contents are not equal
 /// with <c>==</c> or <c>Equals</c> (the map and the arrays compare by reference); compare
 /// their <see cref="Snapshot.Save"/> text instead.
@@ -241,7 +249,8 @@ public sealed record GameState(
     int Coin = 0,
     int FightCount = 0,
     long TurnId = 0,
-    int Supply = 0)
+    int Supply = 0,
+    RestMark? Rested = null)
 {
     private readonly ImmutableArray<ItemInstance> _items = Items.IsDefault ? [] : Items;
 
@@ -1163,6 +1172,30 @@ public sealed record GameState(
         if (supply < 0)
         {
             throw new ArgumentException($"Invalid run: supply {supply} is negative.", nameof(supply));
+        }
+    }
+
+    /// <summary>
+    /// Refuses a rest mark (M1-18c) the run cannot have made: a tick or a fight count that is negative or above the run's own.
+    /// </summary>
+    internal static void CheckRested(RestMark? rested, long tick, int fightCount)
+    {
+        if (rested is not { } mark)
+        {
+            return;
+        }
+
+        if (mark.Tick < 0 || mark.Tick > tick)
+        {
+            throw new ArgumentException(
+                $"Invalid run: the rest mark's tick {mark.Tick} is not between 0 and the run's tick {tick}.", nameof(rested));
+        }
+
+        if (mark.FightCount < 0 || mark.FightCount > fightCount)
+        {
+            throw new ArgumentException(
+                $"Invalid run: the rest mark's fight count {mark.FightCount} is not between 0 and the run's fight count {fightCount}.",
+                nameof(rested));
         }
     }
 

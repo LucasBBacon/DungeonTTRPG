@@ -2177,18 +2177,20 @@ friendly-only attack outside combat (no fight opens) also meets it
 **(M1-17f-2 lead's calls 8 and 9)**.
 
 **As built in M1-17g-1:** `fightUses` is the per-item pool: per item
-equals per (unit, property) in M1, since armour cannot change mid-run and
-a unit has one armour slot. Ringed's and Double Ring's uses are one key
-on the worn armour instance (`ItemInstance.Pools`, saved since version
-19), refilled at every fight start, so a use spent out of combat stays
-spent until the next fight. Forewarned's window stays derived, so out of
-combat Forewarned reads as on while a spent `fight` pool stays spent
-**(M1-17g-1 lead's calls 6 and 9)**. `ArmourVerbFired` is built as
-`(unit, source, conditionId)`: a prevention always stops, so there is no
-`result`, and `source` is the spent key (`averb.ringed`,
-`prop.double_ring` or `prop.unbowed`), so it may be a property. It
-follows `ItemChargeSpent` and precedes `ConditionResisted{ArmourVerb}`
-**(M1-17g-1 lead's call 10)**.
+equals per (unit, property) for `fight` pools, because a unit has one
+armour slot, armour cannot change inside a fight, and every fight start
+refills every instance. Out of combat armour can change after a rest,
+and two pieces have two pools **(M1-18c)**. Ringed's and Double Ring's
+uses are one key on the worn armour instance (`ItemInstance.Pools`,
+saved since version 19), refilled at every fight start, so a use spent
+out of combat stays spent until the next fight. Forewarned's window
+stays derived, so out of combat Forewarned reads as on while a spent
+`fight` pool stays spent **(M1-17g-1 lead's calls 6 and 9)**.
+`ArmourVerbFired` is built as `(unit, source, conditionId)`: a
+prevention always stops, so there is no `result`, and `source` is the
+spent key (`averb.ringed`, `prop.double_ring` or `prop.unbowed`), so it
+may be a property. It follows `ItemChargeSpent` and precedes
+`ConditionResisted{ArmourVerb}` **(M1-17g-1 lead's call 10)**.
 
 **As built in M1-17g-2:** `critDowngradesThisFight` is not built in M1
 (owner answer OQ4 (a) of M1-17g-1), and there is no save field for it;
@@ -2223,6 +2225,11 @@ no new event **(lead's call 5)**.
   `IsStrained(unit)` are built, all derived. `StrengthThreshold` stays a
   warning (`Armour.StrengthWarning`), never a refusal; `CanWear` is
   unchanged.
+- **As built in M1-18c:** the party view asks `CanWear` before it checks
+  the rest (`RestOnly`), for each piece that goes onto a body, the
+  displaced piece of an exchange included. `PartyView.PreviewMove` gives
+  the `StrengthThreshold` warning for each member the armour would strain
+  **(M1-18c)**.
 - Events: `ArmourVerbFired{verb, unit, result}`;
   `ConditionResisted{reason: ArmourVerb}` (14.1);
   `TrinketPropertyFired{property, instanceId, unit, result}` (trinkets

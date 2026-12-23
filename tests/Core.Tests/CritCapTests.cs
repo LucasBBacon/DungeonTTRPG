@@ -13,6 +13,9 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// The crit-cap pins (M1-17g-2 Task 4; owner answer OQ4 (a) of M1-17g-1; AR 16.2 <c>critDowngradeCapPerFight</c>, AR 8.1
 /// rule 7). M1 builds no <c>critDowngradesThisFight</c> counter: the cap is held by the data. Both facts are
 /// <b>pin: passes once it compiles</b>, each with an in-fact positive control that fails the pin's own check.
+/// Since armour may change after a rest (M1-18c) the argument has a second premise: a unit meets a whole fight in one
+/// armour, because no rest runs and no armour changes in a fight
+/// (<see cref="ArmourChangeStateTests.No_command_brings_in_a_second_armours_charges_during_a_fight"/>).
 /// </summary>
 public sealed class CritCapTests
 {

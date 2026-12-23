@@ -140,8 +140,9 @@ public static class Rests
     /// <summary>
     /// What a completed rest gives on <paramref name="s"/> (AB 15.2; DH 11.3), whose supply is at least 1: the supply is
     /// spent; each living party unit, in id order, heals its Recovery plus the party's best Medicine bonus; then the
-    /// <c>rest</c> pools of those units and of every item refill, silently; <see cref="RestCompleted"/> comes last. It
-    /// checks no legality, draws nothing and dispatches no event.
+    /// <c>rest</c> pools of those units and of every item refill, silently; then <see cref="GameState.Rested"/> is set
+    /// to the state's tick and fight count (M1-18c), its only writer; <see cref="RestCompleted"/>, which reports the mark,
+    /// comes last. It checks no legality, draws nothing and dispatches no event.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) Complete(RulesContext rules, GameState s)
     {
@@ -168,7 +169,11 @@ public static class Rests
         }
 
         next = ItemPools.Refilled(rules, next, RefillTag.Rest);
-        events.Add(new RestCompleted());
+
+        // Set before the caller dispatches the events: a trigger of the completion sees it, and a fight one starts outdates it.
+        var mark = new RestMark(next.Tick, next.FightCount);
+        next = next with { Rested = mark };
+        events.Add(new RestCompleted(mark));
         return (events.ToImmutable(), next);
     }
 
