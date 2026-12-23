@@ -16,8 +16,9 @@ namespace Dungeon.Core.Effects;
 public static class Effects
 {
     /// <summary>
-    /// The most triggers one command may fire (M1-07 plan call 7). Firing one more throws
-    /// <see cref="TriggerLoopException"/>, so a trigger chain that does not end is a defect caught by tests.
+    /// The most triggers a command, or one tick or the completion of a short rest, may fire (M1-07 plan call 7;
+    /// M1-18b). Firing one more throws <see cref="TriggerLoopException"/>, so a trigger chain that does not end is a
+    /// defect caught by tests.
     /// </summary>
     public const int MaxTriggerFirings = 64;
 

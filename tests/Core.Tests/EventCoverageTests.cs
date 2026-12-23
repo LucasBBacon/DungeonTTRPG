@@ -29,7 +29,7 @@ public class EventCoverageTests
         typeof(OpportunityAttacked), typeof(AbilityResolved), typeof(ConditionApplied), typeof(ConditionEnded),
         typeof(TurnStartLost), typeof(UnitStood), typeof(GrappleEscaped), typeof(ConditionResisted),
         typeof(ForcedMoved), typeof(Collided), typeof(LungingGranted), typeof(ArmourVerbFired),
-        typeof(HealApplied), typeof(RestCompleted),
+        typeof(HealApplied), typeof(RestCompleted), typeof(RestInterrupted),
     ];
 
     [Fact]

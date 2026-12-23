@@ -423,5 +423,6 @@ public class RestsTests
 
     [Fact]
     public void Rest_events_are_not_rule_events() =>
-        Assert.DoesNotContain(RuleEvents.Core, e => e.EventType == typeof(RestCompleted));
+        Assert.DoesNotContain(
+            RuleEvents.Core, e => e.EventType == typeof(RestCompleted) || e.EventType == typeof(RestInterrupted));
 }

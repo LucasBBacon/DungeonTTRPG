@@ -209,3 +209,13 @@ public sealed record PickUpCommand(UnitId Unit, int Item) : Command;
 /// <see cref="CommandError.FullHealth"/>.
 /// </summary>
 public sealed record DrinkCommand(UnitId Unit, int Item) : Command;
+
+/// <summary>
+/// The party takes a short rest (M1-18b; AB 15; DH 11.3): <see cref="Rests.Ticks"/> ticks of waiting, out of combat, then
+/// 1 supply is spent, each living party unit heals its Recovery plus the party's best Medicine bonus, and the <c>rest</c>
+/// pools refill (<see cref="RestCompleted"/>). When a fight begins or an enemy comes into view after any tick, the last
+/// included, the rest stops there with <see cref="RestInterrupted"/>: the ticks passed and what they did stay, and nothing
+/// is spent, healed or refilled. Refused as <see cref="Rests.Check"/> says, in order: <see cref="CommandError.InCombat"/>;
+/// <see cref="CommandError.HostileAware"/>; <see cref="CommandError.NoSupply"/>.
+/// </summary>
+public sealed record ShortRestCommand : Command;

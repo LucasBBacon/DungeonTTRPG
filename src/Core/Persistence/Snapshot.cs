@@ -55,7 +55,7 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// Version 23 (M1-18b) added <c>supply</c>.
+    /// Version 23 (M1-18b) added <c>supply</c>, and the <c>shortRest</c> command to the log.
     /// Version 22 (M1-18a) added the <c>drink</c> command to the log; the snapshot's shape is unchanged.
     /// Version 21 (M1-17f-1): budgets carry <c>raised</c>.
     /// Version 20 (M1-16e-4): the fight carries <c>lunging</c>; the log gains <c>lunging</c>.

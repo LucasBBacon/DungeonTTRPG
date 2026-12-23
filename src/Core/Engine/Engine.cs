@@ -333,7 +333,9 @@ public static class Engine
     /// <item>a move, a stand, a drink or a use out of combat that is not an opener: a tick (<see cref="ApplyTick"/>), each step dispatched
     /// in turn, then the settle passes;</item>
     /// <item>an opener (a use out of combat that affects another faction): combat start (<see cref="CombatStarted"/> and
-    /// the held messages), then the use, then the settle passes.</item>
+    /// the held messages), then the use, then the settle passes;</item>
+    /// <item>a short rest (<see cref="ShortRestCommand"/>): up to <see cref="Rests.Ticks"/> ticks with no command, each with
+    /// its settle passes, then the completion and its settle passes, or <see cref="RestInterrupted"/>.</item>
     /// </list>
     /// Dispatch stops once the run ends; the settle loop does not run while the run has ended or a decision is pending.
     /// A command that leaves an ability use suspended on an "ask me" decision dispatches nothing (M1-12a plan call 12;
@@ -343,11 +345,12 @@ public static class Engine
     /// step dispatches the held events, then its own, in
     /// one pass, and reports only its own events and what the pass fires; so a trigger answering a held event (an
     /// on-death trigger, say) shows its events in the answer's result, as an automatic policy would after the use.
-    /// All phases share one firing counter, so the bound applies to the whole command. A consumer that needs phase
-    /// boundaries reads the marker events (<see cref="CombatStarted"/>, <see cref="AbilityUsed"/>,
-    /// <see cref="TurnStarted"/>, <see cref="CombatEnded"/>) rather than positions. A rejected command fires nothing.
-    /// Throws <see cref="TriggerLoopException"/> if the command fires more than
-    /// <see cref="Effects.Effects.MaxTriggerFirings"/> triggers.
+    /// All phases share one firing counter, so the bound applies to the whole command; in a short rest each tick and
+    /// the completion has a counter of its own. A consumer that needs phase boundaries reads the marker events
+    /// (<see cref="CombatStarted"/>, <see cref="AbilityUsed"/>, <see cref="TurnStarted"/>, <see cref="CombatEnded"/>) rather
+    /// than positions. A rejected command fires nothing. Throws <see cref="TriggerLoopException"/> if a command, or one
+    /// tick or the completion of a short rest, fires more than <see cref="Effects.Effects.MaxTriggerFirings"/>
+    /// triggers.
     /// </summary>
     public static StepResult Apply(GameState state, Command command, RulesContext rules)
     {
@@ -371,6 +374,13 @@ public static class Engine
         if (command is UseAbilityCommand opener && AbilityUse.Opens(rules, state, opener.User, opener.AbilityId, opener.Target))
         {
             return ApplyOpener(state, opener, rules);
+        }
+
+        // A short rest dispatches each of its ticks and its completion itself (M1-18b), so it returns at once: the common
+        // dispatch below would fire every trigger again.
+        if (command is ShortRestCommand)
+        {
+            return Rests.Apply(rules, state);
         }
 
         // Out of combat, any other move or use, a stand (M1-13b plan call 4) and a drink (M1-18a) is a tick, which

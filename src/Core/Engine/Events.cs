@@ -454,3 +454,10 @@ public sealed record SupplyChanged(int Delta, SupplySource Source) : GameEvent;
 /// folded, and it raises no rule event.
 /// </summary>
 public sealed record RestCompleted : GameEvent;
+
+/// <summary>
+/// The party's short rest was interrupted (M1-18b; AB 15.2) after <paramref name="Ticks"/> whole ticks, 0 to
+/// <see cref="Rests.Ticks"/>: a fight began or an enemy came into view. The last of the rest's events. The rest spent no
+/// supply and gave nothing. It is not folded, and it raises no rule event.
+/// </summary>
+public sealed record RestInterrupted(int Ticks) : GameEvent;

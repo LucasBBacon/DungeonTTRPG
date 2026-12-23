@@ -239,6 +239,7 @@ public partial class GameController : Node3D
             case HealApplied:
                 return false;   // heal numbers are M1-25's
             case RestCompleted:
+            case RestInterrupted:
                 return false;   // the rest screen is M1-37's
             default:
                 GD.PushWarning($"No display for event {e}");

@@ -87,6 +87,57 @@ public static class Rests
     }
 
     /// <summary>
+    /// Runs <see cref="ShortRestCommand"/>. A refusal (<see cref="Check"/>) returns the state it was given, with no events.
+    /// Then up to <see cref="Ticks"/> wait ticks (<see cref="Engine.WaitTick"/>) pass. After each, the last included: a run
+    /// that ended returns with <see cref="RunEnded"/> last; a fight that began, even one already won, or an enemy in view
+    /// ends the rest with <see cref="RestInterrupted"/>. After the last clean tick the rest completes
+    /// (<see cref="Complete"/>). Each tick and the completion has a firing counter of its own. The events come back already
+    /// dispatched: the caller must not dispatch them again.
+    /// </summary>
+    internal static StepResult Apply(RulesContext rules, GameState s)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        var error = Check(s);
+        if (error != CommandError.None)
+        {
+            return new StepResult(s, [], error);
+        }
+
+        long startTick = s.Tick;
+        long startFights = s.FightCount;
+        var log = ImmutableArray.CreateBuilder<GameEvent>();
+        for (int i = 0; i < Ticks; i++)
+        {
+            (s, var ticked) = Engine.WaitTick(rules, s);
+            log.AddRange(ticked);
+            if (s.Ended is not null)
+            {
+                return new StepResult(s, log.ToImmutable(), CommandError.None);
+            }
+
+            if (s.Pending is not null || s.Resolution is not null || s.Moving is not null)
+            {
+                throw new InvalidOperationException("A tick of a short rest left a decision pending.");
+            }
+
+            // The fight count too: a fight that began and was won inside the tick leaves no Combat.
+            if (s.Combat is not null || s.FightCount != startFights || Awareness.AnyHostileAware(s))
+            {
+                log.Add(new RestInterrupted(checked((int)(s.Tick - startTick))));
+                return new StepResult(s, log.ToImmutable(), CommandError.None);
+            }
+        }
+
+        int firings = 0;
+        var (given, rested) = Complete(rules, s);
+        (s, var events) = TriggerDispatch.Run(rules, rested, given, ref firings);
+        (s, events) = Engine.Settle(rules, s, events, ref firings);
+        log.AddRange(events);
+        return new StepResult(s, log.ToImmutable(), CommandError.None);
+    }
+
+    /// <summary>
     /// What a completed rest gives on <paramref name="s"/> (AB 15.2; DH 11.3), whose supply is at least 1: the supply is
     /// spent; each living party unit, in id order, heals its Recovery plus the party's best Medicine bonus; then the
     /// <c>rest</c> pools of those units and of every item refill, silently; <see cref="RestCompleted"/> comes last. It

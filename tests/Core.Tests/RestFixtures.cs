@@ -61,6 +61,12 @@ internal static class RestFixtures
     /// <summary>Each <see cref="TickAdvanced"/> fires <c>test.count</c>.</summary>
     public const string Tick = "t.tick";
 
+    /// <summary>Each <see cref="RestCompleted"/> fires <c>test.count</c>.</summary>
+    public const string Done = "t.done";
+
+    /// <summary>Each <see cref="RestCompleted"/> begins a fight, held before round 1.</summary>
+    public const string DoneFight = "t.done_fight";
+
     /// <summary>+5 to the holder's Medicine rest bonus, trained or not.</summary>
     public const string Healer = "t.healer";
 
@@ -72,6 +78,9 @@ internal static class RestFixtures
 
     // The rule event on TickAdvanced.
     private const string TickEvent = "test.tick";
+
+    // The rule event on RestCompleted.
+    private const string DoneEvent = "test.done";
 
     private static readonly HookRegistry Hooks = HookRegistry.Core
         .With("test.count", ctx => ctx.State)
@@ -89,6 +98,8 @@ internal static class RestFixtures
         Trigger(KillHero, "conditionEnded", "holder", "test.kill_hero"),
         Trigger(Pend, "conditionEnded", "holder", "test.pend"),
         Trigger(Tick, TickEvent, "any", "test.count"),
+        Trigger(Done, DoneEvent, "any", "test.count"),
+        Trigger(DoneFight, DoneEvent, "any", "test.fight"),
         $$"""{"id": "{{Healer}}", "kind": "trait", "modifiers": [{"target": "medicineRestBonus", "add": 5}]}""",
     ];
 
@@ -101,13 +112,18 @@ internal static class RestFixtures
         $$"""{"id": "{{Window}}", "polarity": "beneficial", "duration": [{"untilSourceTurnStart": true}]}""",
     ];
 
-    /// <summary>The repository content with the fixture's effects, conditions and unit pools, its hooks and its rule event.</summary>
+    /// <summary>The repository content with the fixture's effects, conditions and unit pools, its hooks and its rule events.</summary>
     public static readonly RulesContext Rules = RulesContext.Create(
         ContentLoader.Load(ItemFixtures.EditedRepository(
             ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", EffectRecords) + "]}"),
             ("conditions/conditions.json", AddConditions))),
         items: ItemFixtures.All,
-        events: [.. RuleEvents.Core, RuleEvent.Of<TickAdvanced>(TickEvent, _ => Hero)],
+        events:
+        [
+            .. RuleEvents.Core,
+            RuleEvent.Of<TickAdvanced>(TickEvent, _ => Hero),
+            RuleEvent.Of<RestCompleted>(DoneEvent, _ => Hero),
+        ],
         hooks: Hooks,
         pools: [new(FightPool, RefillTag.Fight, _ => 1), new(RestPool, RefillTag.Rest, _ => 1)]);
 
