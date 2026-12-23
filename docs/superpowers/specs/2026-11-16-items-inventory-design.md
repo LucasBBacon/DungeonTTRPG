@@ -1897,8 +1897,8 @@ ItemInstance {
 **Kit issue (change SK-3; M1).** Every instance issued from a `KitRecord`
 (a hero's default kit or variant, Old Friend, or a recruit kit) has
 `origin = {channel: kit, floor: 0}` and `everHeld = true`, and goes
-straight to its `KitRecord` slot (`ItemCreated{kit}`, then
-`ItemEquipped`); 6.2 placement applies only to a piece displaced by an
+straight to its `KitRecord` slot (`ItemCreated{kit}` in place, with no
+`ItemEquipped` **(amended by M1-18a)**); 6.2 placement applies only to a piece displaced by an
 heirloom (section 14). The creation order, which fixes `instanceId`, is
 set A main, set A off, set B main, set B off, armour, then the potions one
 by one into belt 0 (a hero kit's 2 potions: 2 instances, one stack); a piece that is not issued
@@ -1982,7 +1982,7 @@ no other occurs.
 |---|---|---|---|---|
 | generation | `container`, `carried`, `shop`, `trader`, `windfall` **(change LP-2; M3)** | floor loot draw | generation | `ItemCreated` |
 | vendor (unlimited goods) | 6.2 placement | Buy | camp | `ItemCreated`, `ItemBought` |
-| kit issue | the `KitRecord.slotRef` locations (weaponSet active/spare main/off, armour, belt 0); a piece an heirloom displaces to 6.2 placement (section 14; M3) **(change SK-12)** | run start, WO1, before F1 generation; on hire (companions design 7.6) **(change CMP-21)**; Old Friend at run start | run start; camp (hire) | `ItemCreated{kit}`, `ItemEquipped` **(change SK-3; M1)** |
+| kit issue | the `KitRecord.slotRef` locations (weaponSet active/spare main/off, armour, belt 0); a piece an heirloom displaces to 6.2 placement (section 14; M3) **(change SK-12)** | run start, WO1, before F1 generation; on hire (companions design 7.6) **(change CMP-21)**; Old Friend at run start | run start; camp (hire) | `ItemCreated{kit}` **(change SK-3; M1)**; no `ItemEquipped`: each piece is created in its slot, so From would equal To **(amended by M1-18a)** |
 | `carried` | `ground` | the monster dies or drops it (enemies 15.6) | any phase (a death out of combat drops with fight id 0) **(M1-15b, owner 2026-12-05, ruling 8)** | `ItemDropped` (death: `ItemDropped{reason: death}`, M1-15b) |
 | `weaponSet`, `armour`, `belt`, `pack`, `claimed` | `ground` | a party unit other than the hero dies (the holder-death drop, above) | any phase | `ItemDropped{reason: death}` **(M1-15b, owner 2026-12-05, rulings 3 and 8)** |
 | `container`, `leftovers`, `pile`, `ground`, `claimed` | `summary` | summary opens (8.1) | out of combat | `ItemMoved` |

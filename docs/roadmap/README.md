@@ -3869,18 +3869,19 @@ Test numbers that moved:
 - Re-pinned (count unchanged; each heal now reports `HealApplied`): `CureTests.Any_HP_gain_ends_heal_cured_instances_Cured`,
   `CureTests.A_heal_that_gains_nothing_leaves_them` and `CatalogueTests.A_hit_point_gain_ends_Bleeding_Cured`.
 - Deleted: the `use` row of `ItemContentTests.An_item_with_a_later_field_is_refused`, since `use` now loads.
-- New files: `DrinkingTests` (39), `DrinkCommandTests` (13), `CommandCoverageTests` (1: each of the 16 command types has a
+- New files: `DrinkingTests` (41), `DrinkCommandTests` (21), `CommandCoverageTests` (1: each of the 16 command types has a
   log sample) and `EventCoverageTests` (1: each of the 51 event types is folded or listed as not folded).
 - New in existing classes: `CommandLogTests` +13, `InventoryFoldTests` +12, `CureTests` +3, `PersistenceTests` +3,
   `CreditsTests`, `W211CheckTests`, `TransitionTableTests` and `ReactionReplayTests` +1 each. `ItemContentTests` is a net
   +35.
 - The random item harness (`InventoryReplayTests`) drinks too, with no new test case: one tick out of combat, no draw, and
-  one dose per `ItemUsed`.
+  one dose per `ItemUsed`. It must reach a drink in combat, out of combat and by the ally.
 
 Versions and evidence:
 - Rules version 32, save version 22, `GenVersion` 1. `ContentHashes.g.cs`: `Manifest` and `Display` moved; `GenContent`
   and `StreamHandles.g.cs` did not.
-- Core.Tests 8,192 → 8,316 (by task: 8,196, 8,199, 8,236, 8,249, 8,288, 8,313, 8,316); Analyzers.Tests 308.
+- Core.Tests 8,192 → 8,326 (by task: 8,196, 8,199, 8,236, 8,249, 8,288, 8,313, 8,316; the final review's fixes 8,326);
+  Analyzers.Tests 308.
 
 Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md) or [m2-full-run.md](m2-full-run.md)
 ("Carried from M1-18a"):

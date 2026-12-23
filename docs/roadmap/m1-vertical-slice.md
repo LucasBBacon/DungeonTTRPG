@@ -2293,8 +2293,15 @@ design.
   below (the bare-ticks reading); "rest pools never refill in M1" (the
   M1-16e-3 bullet of [M1-16e](#m1-16e-weapon-property-engine); the
   README's M1-16e-3 notes, twice, and M1-16e-4 notes); the per-command
-  trigger-bound text in `Engine.Apply`, `TriggerDispatch.cs` and
-  `TriggerLoopException.cs`.
+  trigger-bound text in `Engine.Apply`, `TriggerDispatch.cs`,
+  `TriggerLoopException.cs`, the doc of `Effects.MaxTriggerFirings`
+  (`src/Core/Effects/Effects.cs`) and section 6.3 of
+  [effects-vocabulary.md](../effects-vocabulary.md).
+- **No Core test covers these two:** `GameController.cs` needs a quiet
+  case for each of `SupplyChanged`, `RestInterrupted` and
+  `RestCompleted` (its `default` case warns "No display for event"),
+  with their displays added to M1-25's carry; the `items/inventory.json`
+  row of `content/README.md` needs `supplyCap` and `supplyStart`.
 
 #### Design carried to M1-18c: armour at a rest (rules 34, save 24)
 
@@ -2337,7 +2344,14 @@ design.
   replay row with an armour change.
 - **Docs that become false:** Commands.cs:117; PartyView.cs:17-25,
   :77-78, :193; Inventory.cs:177-180; Transitions.cs:14-15;
-  `CommandError.Untrained`'s doc; ITEMS 18.1 and 19.2.
+  `CommandError.Untrained`'s doc; ITEMS 18.1 (the party-view row) and
+  19.2. The kit-issue text of ITEMS 18.1 and of the
+  [starting kits design](../superpowers/specs/2026-11-23-starting-kits-design.md)
+  (4.1 and section 7 item 1) is already amended (M1-18a: no
+  `ItemEquipped`) and needs no work here.
+- **No Core test covers this:** `GameController.cs` needs a quiet case
+  for `ItemEquipped` (its `default` case warns "No display for event"),
+  with its display added to M1-25's carry.
 
 **Delivers:**
 - Healing Potion: bonus action from your own belt, heals Recovery;

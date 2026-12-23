@@ -5,6 +5,7 @@ using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
 using Xunit;
 
 namespace Dungeon.Core.Tests;
@@ -108,6 +109,52 @@ public class DrinkCommandTests
         Assert.Equal(s.Phase, r.State.Phase);
     }
 
+    /// <summary>
+    /// A companion drinks from its own belt and on its own numbers (M1-18a final review T1): the hero's Recovery (6),
+    /// maximum HP (17, below the ally's 20 HP), denial, dose and bonus action play no part.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "hurt")]
+    [InlineData(false, "Stunned")]
+    [InlineData(false, "at full HP")]
+    [InlineData(true, "hurt")]
+    [InlineData(true, "Stunned")]
+    [InlineData(true, "at full HP")]
+    public void An_ally_drinks_from_its_own_belt(bool inCombat, string hero)
+    {
+        const int heroPotion = 2;
+        var s = Calm(hero == "at full HP" ? Fixtures.FullHp : 5, at: new BeltSlot(Ally, 0));
+        s = ItemFixtures.Seed(Rules, s, (ItemFixtures.HealingPotion, new BeltSlot(Hero, 0), 2)).State;
+
+        // Level 3 with Constitution 2: Recovery 12, maximum HP 35.
+        var u = s.FindUnit(Ally)!;
+        var stats = Fixtures.Stats with { Level = 3, Abilities = new Abilities(0, 0, 2, 0, 0, 0) };
+        s = s with { Units = s.Units.Replace(u, u with { Stats = stats, Hp = 20 }) };
+        s = hero == "Stunned" ? With(s, Catalogue.Stunned) : s;
+        s = inCombat ? Fighting(s, allyFirst: true) : s;
+        Assert.Equal((12L, 35L), (HitPoints.Recovery(Rules, s, Ally), HitPoints.Max(Rules, s, Ally)));
+        Assert.Equal((6L, 17L), (HitPoints.Recovery(Rules, s, Hero), HitPoints.Max(Rules, s, Hero)));
+
+        var r = Ok(s, new DrinkCommand(Ally, Potion));
+
+        Assert.Equal<GameEvent>(
+            [
+                new ItemUsed(Potion, Ally, Ally, ItemUseMode.Self),
+                new HealApplied(Ally, HealSource.Potion, 12, 12, 0, 32),
+            ],
+            r.Events.Take(2));
+        Assert.Single(r.Events.OfType<ItemUsed>());
+        Assert.Single(r.Events.OfType<HealApplied>());
+        var ally = r.State.FindUnit(Ally)!;
+        Assert.Equal(32, ally.Hp);
+        Assert.Equal(inCombat, ally.Budget.BonusUsed);
+        var stack = Inventory.Find(r.State, Potion)!;
+        Assert.Equal((2, new BeltSlot(Ally, 0)), (stack.Count, stack.Location));
+
+        Assert.Equal(HeroOf(s), HeroOf(r.State));
+        Assert.Equal(Inventory.Find(s, heroPotion), Inventory.Find(r.State, heroPotion));
+    }
+
     [Theory]
     [InlineData("a drink")]
     [InlineData("a set swap")]
@@ -176,6 +223,37 @@ public class DrinkCommandTests
             r.Events);
         Assert.Equal(9, HeroOf(r.State).Hp);
         Assert.Empty(r.State.Effects);
+    }
+
+    /// <summary>
+    /// The cure is dispatched once on each route (M1-18a final review RE-1): a trait listening for
+    /// <c>conditionEnded</c> fires exactly once.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_drinks_cure_fires_a_conditionEnded_trigger_once(bool inCombat)
+    {
+        const string trait = "test.on_cure";
+        const string hook = "test.mark";
+        var rules = RulesContext.Create(
+            ItemFixtures.Repository(
+                $$"""{"id": "{{trait}}", "kind": "trait", "triggers": [{"on": "conditionEnded", "scope": "holder", "do": [{"hook": "{{hook}}"}]}]}"""),
+            hooks: HookRegistry.Core.With(hook, ctx => ctx.State),
+            items: ItemFixtures.All);
+        var s = With(Calm(5), Catalogue.Bleeding, 2);
+        s = Effects.Effects.Apply(s, trait, Hero, new EffectSource(Hero));
+        s = inCombat ? Fighting(s) : s;
+        long bleeding = Assert.Single(s.Effects, e => e.EffectId == Catalogue.Bleeding).Seq;
+        long listener = Assert.Single(s.Effects, e => e.EffectId == trait).Seq;
+
+        var r = Ok(s, Drink, rules);
+
+        Assert.Equal(new HookFired(hook, listener), Assert.Single(r.Events.OfType<HookFired>()));
+        Assert.Equal(
+            new ConditionEnded(bleeding, Catalogue.Bleeding, Hero, ConditionEndReason.Cured),
+            Assert.Single(r.Events.OfType<ConditionEnded>()));
+        Assert.Single(r.Events.OfType<HealApplied>());
     }
 
     [Fact]

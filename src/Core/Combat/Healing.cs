@@ -14,9 +14,10 @@ namespace Dungeon.Core.Combat;
 public sealed record HealResult(HealOutcome Outcome, ImmutableArray<GameEvent> Events);
 
 /// <summary>
-/// HP gain with its consequences (M1-13a plan call 11), mirroring <see cref="Harm"/>: every HP gain goes through here so
-/// the <c>heal</c> cures (Bleeding's in-fight end, CO 18) follow. <see cref="HitPoints.Heal"/> stays a library call
-/// with none.
+/// HP gain with its consequences (M1-13a plan call 11), mirroring <see cref="Harm"/>: every heal goes through
+/// <see cref="Gain"/>, so that it is reported and the <c>heal</c> cures (Bleeding's in-fight end, CO 18) follow. A
+/// level-up's HP gets the same cure without <see cref="Gain"/>, because it is not a heal (DH 7.4; M1-21).
+/// <see cref="HitPoints.Heal"/> stays a library call with none.
 /// </summary>
 public static class Healing
 {

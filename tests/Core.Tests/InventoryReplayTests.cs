@@ -471,7 +471,13 @@ public class InventoryReplayTests
             case < 7:
                 return new PickUpCommand(unit, ItemOf(s, seed, step, i => i.Location is GroundSpot));
             default:
-                return new DrinkCommand(unit, ItemOf(s, seed, step, i => i.Record == Potion && i.Location.Holder is not null));
+            {
+                // At least half the picks are the ally, and half prefer a potion on the drinker's own belt.
+                var drinker = Pick(seed, step, 20, 2) == 0 ? SceneAlly : unit;
+                bool ownBelt = Pick(seed, step, 21, 2) == 0;
+                return new DrinkCommand(drinker, ItemOf(s, seed, step, i => i.Record == Potion
+                    && (ownBelt ? i.Location is BeltSlot b && b.Unit == drinker : i.Location.Holder is not null)));
+            }
         }
     }
 
@@ -489,7 +495,7 @@ public class InventoryReplayTests
         int pickupMerge = 0, pickupClaim = 0, weaponToSpare = 0, retrieveMerge = 0, retrieveMove = 0, talismanRefused = 0;
         int combatSwap = 0, deathDrop = 0, swapRefused = 0, retrieveRefused = 0, pickupRefused = 0, fights = 0, wins = 0;
         int outOfCombatRetrieve = 0, outOfCombatSwap = 0;
-        int combatDrink = 0, outOfCombatDrink = 0, drinkNotOnBelt = 0, drinkFullHealth = 0;
+        int combatDrink = 0, outOfCombatDrink = 0, allyDrink = 0, drinkNotOnBelt = 0, drinkFullHealth = 0;
         for (int seed = 1; seed <= 24; seed++)
         {
             // The party starts hurt, so a drink can be accepted.
@@ -585,6 +591,7 @@ public class InventoryReplayTests
                             case DrinkCommand:
                                 combatDrink += before.CombatActive ? 1 : 0;
                                 outOfCombatDrink += before.CombatActive ? 0 : 1;
+                                allyDrink += ((DrinkCommand)command).Unit == SceneAlly ? 1 : 0;
                                 break;
                         }
                     }
@@ -609,6 +616,7 @@ public class InventoryReplayTests
             ("Retrieve refused", retrieveRefused), ("pickup refused", pickupRefused), ("fight started", fights), ("fight won", wins),
             ("out-of-combat Retrieve", outOfCombatRetrieve), ("out-of-combat swap", outOfCombatSwap),
             ("in-combat drink", combatDrink), ("out-of-combat drink", outOfCombatDrink),
+            ("drink by the ally", allyDrink),
             ("drink refused NotOnBelt", drinkNotOnBelt), ("drink refused FullHealth", drinkFullHealth),
         ];
         var missed = reached.Where(c => c.Count == 0).Select(c => c.Name).ToArray();

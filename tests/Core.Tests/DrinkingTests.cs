@@ -301,6 +301,25 @@ public class DrinkingTests
         Assert.Equal(digest, StateDigest.Of(s));
     }
 
+    /// <summary>
+    /// The preview of a companion's drink reads the companion (M1-18a final review T1): the hero is Stunned, at its full
+    /// 17 HP and heals 6, while the ally, at 30 of 35 HP, heals 12.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Preview_of_an_allys_drink_reads_the_ally(bool inCombat)
+    {
+        var s = With(Calm(Fixtures.FullHp, at: new BeltSlot(Ally, 0)), Catalogue.Stunned);
+        s = Conditions.Insert(Rules, s, Catalogue.Bleeding, Ally, new EffectSource(Foe), new ConditionInsert(Value: 2)).Next;
+        var u = s.FindUnit(Ally)!;
+        var stats = Fixtures.Stats with { Level = 3, Abilities = new Abilities(0, 0, 2, 0, 0, 0) };
+        s = s with { Units = s.Units.Replace(u, u with { Stats = stats, Hp = 30 }) };
+        s = inCombat ? Fighting(s, Ally) : s;
+
+        AssertPreview(Drinking.Preview(Rules, s, Ally, Potion), CommandError.None, 12, 5, 7, 35, "cond.bleeding");
+    }
+
     [Fact]
     public void Preview_refuses_an_ended_run_then_a_pending_decision_before_any_check()
     {
