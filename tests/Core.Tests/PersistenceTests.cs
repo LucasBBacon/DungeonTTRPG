@@ -64,17 +64,33 @@ public class PersistenceTests
         Assert.Equal(1, ex.CommandIndex); Assert.Equal(CommandError.DecisionPending, ex.Error);
     }
 
-    [Theory] [InlineData("")] [InlineData("not json")] [InlineData("{}")] [InlineData("{\"version\":21}")]
-    public void Load_rejects_malformed_input(string json) =>
-        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json));
+    [Theory] [InlineData("")] [InlineData("not json")] [InlineData("{}")] [InlineData("{\"version\":<v>}")]
+    public void Load_rejects_malformed_input(string json)
+    {
+        var text = SaveText.Fill(json);
+        Assert.DoesNotContain("<v", text, StringComparison.Ordinal);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(text));
+    }
+
+    /// <summary>The one pin of the save version: a bump edits this and adds an older-version row below.</summary>
+    [Fact]
+    public void The_save_version_is_twenty_one() => Assert.Equal(21, Snapshot.CurrentVersion);
+
+    /// <summary>The positive control for <see cref="SaveText.Log"/>, whose envelope the refusal tests share.</summary>
+    [Fact]
+    public void A_minimal_filled_log_loads()
+    {
+        Assert.Empty(CommandLog.Load(SaveText.Log("")).Commands);
+        Assert.Single(CommandLog.Load(SaveText.Log("{\"type\":\"endTurn\",\"unit\":1}")).Commands);
+    }
 
     [Fact]
     public void Load_rejects_newer_version()
     {
-        var json = Snapshot.Save(State()).Replace("\"version\":21", "\"version\":22");
+        var json = Snapshot.Save(State()).Replace(SaveText.Version, SaveText.NewerVersion);
         var ex = Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(json));
-        Assert.Equal(22, ex.Found);
-        Assert.Contains("this build reads up to version 21", ex.Message);
+        Assert.Equal(SaveText.Newer, ex.Found);
+        Assert.Contains($"this build reads up to version {SaveText.Current}", ex.Message);
     }
 
     /// <summary>Review Focus 3: real M0 saves are refused as an old version, not half loaded.</summary>
@@ -83,7 +99,7 @@ public class PersistenceTests
     {
         var snapshot = Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(M0SnapshotV1));
         Assert.Equal(1, snapshot.Found);
-        Assert.Contains("this build no longer reads it (it reads version 21)", snapshot.Message);
+        Assert.Contains($"this build no longer reads it (it reads version {SaveText.Current})", snapshot.Message);
         Assert.Equal(1, Assert.Throws<SnapshotVersionException>(() => CommandLog.Load(M0LogV1)).Found);
     }
 
@@ -106,7 +122,7 @@ public class PersistenceTests
         Assert.Throws<SnapshotFormatException>(
             () => Snapshot.Load(good.Replace("\"runSeed\":7,", "\"runSeed\":1152921504606846976,")));
         Assert.Throws<SnapshotFormatException>(
-            () => CommandLog.Load("{\"version\":21,\"seed\":1152921504606846976,\"commands\":[]}"));
+            () => CommandLog.Load("{" + SaveText.Version + ",\"seed\":1152921504606846976,\"commands\":[]}"));
     }
 
     /// <summary>Saves hold the run seed and the counters; keys are re-derived on load (plan call 3).</summary>
@@ -136,16 +152,16 @@ public class PersistenceTests
     public void Save_is_single_line_json_with_version_first_and_plain_map_rows()
     {
         var json = Snapshot.Save(State());
-        Assert.StartsWith("{\"version\":21,", json);
+        Assert.StartsWith("{" + SaveText.Version + ",", json);
         Assert.DoesNotContain('\n', json);
         Assert.Contains("\"map\":[\".*.\"]", json);
-        Assert.StartsWith("{\"version\":21,\"seed\":7,", new CommandLog(7, [.. Script]).Save());
+        Assert.StartsWith("{" + SaveText.Version + ",\"seed\":7,", new CommandLog(7, [.. Script]).Save());
     }
 
     [Fact]
     public void Newer_version_is_reported_before_content_is_validated() =>
-        Assert.Equal(22, Assert.Throws<SnapshotVersionException>(
-            () => Snapshot.Load("{\"version\":22,\"map\":42}")).Found);
+        Assert.Equal(SaveText.Newer, Assert.Throws<SnapshotVersionException>(
+            () => Snapshot.Load("{" + SaveText.NewerVersion + ",\"map\":42}")).Found);
 
     [Fact]
     public void Numbers_do_not_depend_on_the_current_culture()
@@ -252,26 +268,29 @@ public class PersistenceTests
     }
 
     [Theory]
-    [InlineData("\"version\":21", "\"version\":22,\"version\":21")]
+    [InlineData("\"version\":<v>", "\"version\":<v+1>,\"version\":<v>")]
     [InlineData("\"tick\":0", "\"tick\":5,\"tick\":0")]
     [InlineData("\"x\":0", "\"x\":2,\"x\":0")]                        // inside a unit
     [InlineData("\"pending\":null,", "")]                               // a field Save always writes
     public void Load_rejects_duplicate_and_missing_properties(string find, string replace)
     {
         var good = Snapshot.Save(State());
-        Assert.Contains(find, good);
-        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(good.Replace(find, replace)));
+        var sought = SaveText.Fill(find);
+        Assert.Contains(sought, good);
+        var text = good.Replace(sought, SaveText.Fill(replace));
+        Assert.DoesNotContain("<v", text, StringComparison.Ordinal);
+        Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(text));
     }
 
     [Fact]
     public void Command_log_load_rejects_duplicate_properties() =>
         Assert.Throws<SnapshotFormatException>(
-            () => CommandLog.Load("{\"version\":21,\"seed\":1,\"seed\":2,\"commands\":[]}"));
+            () => CommandLog.Load("{" + SaveText.Version + ",\"seed\":1,\"seed\":2,\"commands\":[]}"));
 
     [Theory] [InlineData("2147483648")] [InlineData("3000000000")]
     public void Version_too_large_for_an_int_is_still_a_newer_version(string version)
     {
-        var json = Snapshot.Save(State()).Replace("\"version\":21", "\"version\":" + version);
+        var json = Snapshot.Save(State()).Replace(SaveText.Version, "\"version\":" + version);
         Assert.Equal(int.MaxValue, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(json)).Found);
     }
 
@@ -287,22 +306,26 @@ public class PersistenceTests
     [Theory]
     [InlineData("")]
     [InlineData("{}")]
-    [InlineData("{\"version\":21}")]
-    [InlineData("{\"version\":21,\"seed\":7}")]
-    [InlineData("{\"version\":21,\"seed\":-1,\"commands\":[]}")]
-    [InlineData("{\"version\":21,\"seed\":7,\"commands\":[null]}")]
-    [InlineData("{\"version\":21,\"seed\":7,\"commands\":[{\"type\":\"jump\"}]}")]
-    [InlineData("{\"version\":21,\"seed\":7,\"commands\":[{\"type\":\"move\",\"unit\":1}]}")]
-    [InlineData("{\"version\":21,\"seed\":7,\"commands\":[{\"type\":\"move\",\"unit\":1,\"dir\":\"Up\"}]}")]
-    [InlineData("{\"version\":21,\"seed\":7,\"commands\":[{\"type\":\"move\",\"unit\":1,\"dir\":\"E\",\"option\":0}]}")]
-    [InlineData("{\"version\":21,\"seed\":7,\"commands\":[{\"type\":\"answer\",\"decision\":1}]}")]
-    public void Command_log_load_rejects_malformed_input(string json) =>
-        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(json));
+    [InlineData("{\"version\":<v>}")]
+    [InlineData("{\"version\":<v>,\"seed\":7}")]
+    [InlineData("{\"version\":<v>,\"seed\":-1,\"commands\":[]}")]
+    [InlineData("{\"version\":<v>,\"seed\":7,\"commands\":[null]}")]
+    [InlineData("{\"version\":<v>,\"seed\":7,\"commands\":[{\"type\":\"jump\"}]}")]
+    [InlineData("{\"version\":<v>,\"seed\":7,\"commands\":[{\"type\":\"move\",\"unit\":1}]}")]
+    [InlineData("{\"version\":<v>,\"seed\":7,\"commands\":[{\"type\":\"move\",\"unit\":1,\"dir\":\"Up\"}]}")]
+    [InlineData("{\"version\":<v>,\"seed\":7,\"commands\":[{\"type\":\"move\",\"unit\":1,\"dir\":\"E\",\"option\":0}]}")]
+    [InlineData("{\"version\":<v>,\"seed\":7,\"commands\":[{\"type\":\"answer\",\"decision\":1}]}")]
+    public void Command_log_load_rejects_malformed_input(string json)
+    {
+        var text = SaveText.Fill(json);
+        Assert.DoesNotContain("<v", text, StringComparison.Ordinal);
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(text));
+    }
 
     [Fact]
     public void Command_log_load_rejects_newer_version() =>
-        Assert.Equal(22, Assert.Throws<SnapshotVersionException>(
-            () => CommandLog.Load("{\"version\":22,\"seed\":7,\"commands\":[]}")).Found);
+        Assert.Equal(SaveText.Newer, Assert.Throws<SnapshotVersionException>(
+            () => CommandLog.Load("{" + SaveText.NewerVersion + ",\"seed\":7,\"commands\":[]}")).Found);
 
     /// <summary>A stream at counter 2^64 - 1 can never draw again, so such a save is refused at load (A1).</summary>
     [Fact]
@@ -349,7 +372,7 @@ public class PersistenceTests
     [Fact]
     public void A_version_2_save_is_a_version_error()
     {
-        var v2 = Snapshot.Save(State()).Replace("\"version\":21", "\"version\":2");
+        var v2 = Snapshot.Save(State()).Replace(SaveText.Version, "\"version\":2");
         Assert.Equal(2, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v2)).Found);
     }
 
@@ -357,7 +380,7 @@ public class PersistenceTests
     [Fact]
     public void A_version_3_save_is_a_version_error()
     {
-        var v3 = Snapshot.Save(State()).Replace("\"version\":21", "\"version\":3");
+        var v3 = Snapshot.Save(State()).Replace(SaveText.Version, "\"version\":3");
         Assert.Equal(3, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v3)).Found);
     }
 
@@ -365,7 +388,7 @@ public class PersistenceTests
     [Fact]
     public void A_version_4_save_is_a_version_error()
     {
-        var v4 = Snapshot.Save(State()).Replace("\"version\":21", "\"version\":4");
+        var v4 = Snapshot.Save(State()).Replace(SaveText.Version, "\"version\":4");
         Assert.Equal(4, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(v4)).Found);
     }
 
@@ -386,7 +409,7 @@ public class PersistenceTests
     {
         var s = State();
         var header = SaveHeader.Read(Snapshot.Save(s));
-        Assert.Equal(21, header.SaveVersion);
+        Assert.Equal(SaveText.Current, header.SaveVersion);
         Assert.Equal(RulesVersion.Current, header.RulesVersion);
         Assert.Equal(GenVersion.Current, header.GenVersion);
         Assert.Equal(s.Key.ManifestHash, header.ManifestHash);

@@ -200,7 +200,7 @@ public class DisengageTests
         var plain = Fight();
         var s = Disengaged(plain, P1);
         var json = Snapshot.Save(s);
-        Assert.StartsWith("{\"version\":21,", json);
+        Assert.StartsWith("{" + SaveText.Version + ",", json);
         Assert.Contains("\"movementGranted\":0,\"disengaged\":true,\"attacksUsed\":0", json);
 
         var loaded = Snapshot.Load(json);
@@ -223,10 +223,10 @@ public class DisengageTests
     [Fact]
     public void A_v12_save_is_refused()
     {
-        var json = Snapshot.Save(Calm()).Replace("{\"version\":21,", "{\"version\":12,");
+        var json = Snapshot.Save(Calm()).Replace("{" + SaveText.Version + ",", "{\"version\":12,");
         var ex = Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(json));
         Assert.Equal(12, ex.Found);
-        Assert.Contains("it reads version 21", ex.Message);
+        Assert.Contains($"it reads version {SaveText.Current}", ex.Message);
     }
 
     [Fact]
