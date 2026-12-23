@@ -333,6 +333,13 @@ public sealed record ItemCreated(ItemInstance Item) : GameEvent;
 public sealed record ItemMoved(int Item, ItemLocation From, ItemLocation To) : GameEvent;
 
 /// <summary>
+/// Armour <paramref name="Item"/> went on, came off, or passed from one unit to another (M1-18c; ITEMS 18.1):
+/// <paramref name="From"/>, <paramref name="To"/> or both are an <see cref="ArmourSlot"/>, and any other end is a pack. Its
+/// pool spends stay on the item. Folded by <see cref="InventoryFold"/>, out of combat only; it raises no rule event.
+/// </summary>
+public sealed record ItemEquipped(int Item, ItemLocation From, ItemLocation To) : GameEvent;
+
+/// <summary>
 /// <paramref name="Doses"/> doses moved from stack <paramref name="From"/> into stack <paramref name="To"/> (M1-15a plan
 /// call 4; ITEMS 12.8); a source left with none is deleted. Folded by <see cref="InventoryFold"/>; it raises no rule
 /// event.

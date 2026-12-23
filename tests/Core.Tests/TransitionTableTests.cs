@@ -19,6 +19,9 @@ public class TransitionTableTests
     [
         ([WeaponSet, Belt, Pack], [WeaponSet, Belt, Pack], [false], TransitionEvent.Moved),
         ([Belt, Pack], [Belt, Pack], [false], TransitionEvent.Merged),
+        // Armour on, from a pack or another unit, and off, to a pack (M1-18c Task 2).
+        ([Pack, Armour], [Armour], [false], TransitionEvent.Equipped),
+        ([Armour], [Pack], [false], TransitionEvent.Equipped),
         ([Pack], [Belt, WeaponSet], [true], TransitionEvent.Moved),
         ([Pack], [Belt], [true], TransitionEvent.Merged),
         ([Ground], [Belt, WeaponSet], [true], TransitionEvent.Moved),
@@ -66,7 +69,7 @@ public class TransitionTableTests
         var kinds = Enum.GetValues<LocationKind>();
         var events = Enum.GetValues<TransitionEvent>();
         Assert.Equal(8, kinds.Length);
-        Assert.Equal(4, events.Length);
+        Assert.Equal(5, events.Length);
 
         var checkedCount = 0;
         foreach (var from in kinds)
@@ -86,7 +89,7 @@ public class TransitionTableTests
             }
         }
 
-        Assert.Equal(8 * 8 * 2 * 4, checkedCount);
+        Assert.Equal(8 * 8 * 2 * 5, checkedCount);
     }
 
     [Theory]
@@ -97,6 +100,9 @@ public class TransitionTableTests
     [InlineData(Ground, Belt, false, "Moved", false)]
     [InlineData(Armour, Ground, false, "Dropped", true)]
     [InlineData(Armour, Ground, true, "Dropped", true)]
+    [InlineData(Armour, Pack, false, "Moved", false)]
+    [InlineData(Armour, Pack, false, "Equipped", true)]
+    [InlineData(Armour, Pack, true, "Equipped", false)]
     public void Named_cases(LocationKind from, LocationKind to, bool inCombat, string e, bool allowed) =>
         Assert.Equal(allowed, Transitions.Allows(from, to, inCombat, Enum.Parse<TransitionEvent>(e)));
 

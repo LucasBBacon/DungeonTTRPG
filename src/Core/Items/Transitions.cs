@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace Dungeon.Core.Items;
 
 /// <summary>The item events the transition table governs.</summary>
-internal enum TransitionEvent { Moved, Merged, Dropped, Claimed }
+internal enum TransitionEvent { Moved, Merged, Dropped, Claimed, Equipped }
 
 /// <summary>The item events that happen at one place and take the item to no other (M1-18a).</summary>
 internal enum PlaceEvent { Used, Destroyed }
@@ -11,9 +11,10 @@ internal enum PlaceEvent { Used, Destroyed }
 /// <summary>
 /// The item transition table (ITEMS 18.1; M1-15a plan call 4, restructured as rows by M1-15b plan call 2): which events
 /// may take an item from one kind of place to another, in which phase. Every combination no row names is forbidden;
-/// <see cref="LocationKind.PartyKeys"/> is in no row, and armour leaves its slot only by a death drop (armour changes are
-/// <c>ItemEquipped</c>, M1-18). In combat a weapon-set item moves to another weapon-set place only by the hand swap
-/// (<see cref="SwapHandsCommand"/>; M1-16c-2 lead's call 11).
+/// <see cref="LocationKind.PartyKeys"/> is in no row, and armour enters and leaves its slot only with
+/// <see cref="ItemEquipped"/>, out of combat (M1-18c), or leaves it by a death drop. The table knows the phase, not the
+/// rest: that an armour change needs a completed rest is the party view's rule. In combat a weapon-set item moves to
+/// another weapon-set place only by the hand swap (<see cref="SwapHandsCommand"/>; M1-16c-2 lead's call 11).
 /// </summary>
 internal static class Transitions
 {
@@ -28,6 +29,10 @@ internal static class Transitions
         // 15a, ITEMS 18.1 row 19: rearranging the party view.
         new([LocationKind.WeaponSet, LocationKind.Belt, LocationKind.Pack], [LocationKind.WeaponSet, LocationKind.Belt, LocationKind.Pack], Phase.OutOfCombat, TransitionEvent.Moved),
         new([LocationKind.Belt, LocationKind.Pack], [LocationKind.Belt, LocationKind.Pack], Phase.OutOfCombat, TransitionEvent.Merged),
+
+        // M1-18c, ITEMS 18.1: armour on, from a pack or another unit, and off, to a pack.
+        new([LocationKind.Pack, LocationKind.Armour], [LocationKind.Armour], Phase.OutOfCombat, TransitionEvent.Equipped),
+        new([LocationKind.Armour], [LocationKind.Pack], Phase.OutOfCombat, TransitionEvent.Equipped),
 
         // Retrieve (ITEMS 7.1, ITEMS:1914), and its belt top-up (owner ruling 5).
         new([LocationKind.Pack], [LocationKind.Belt, LocationKind.WeaponSet], Phase.InCombat, TransitionEvent.Moved),

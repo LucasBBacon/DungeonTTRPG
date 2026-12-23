@@ -48,7 +48,8 @@ public static class InventoryFold
         return e switch
         {
             ItemCreated created => Created(s, created),
-            ItemMoved moved => Moved(s, moved, inCombat),
+            ItemMoved moved => Moved(s, moved, moved.Item, moved.From, moved.To, inCombat, TransitionEvent.Moved),
+            ItemEquipped equipped => Moved(s, equipped, equipped.Item, equipped.From, equipped.To, inCombat, TransitionEvent.Equipped),
             ItemMerged merged => Merged(s, merged, inCombat),
             ItemDropped dropped => Dropped(s, dropped, inCombat),
             ItemClaimed claimed => Claimed(s, claimed, inCombat),
@@ -115,26 +116,28 @@ public static class InventoryFold
         return s with { Items = s.Items.Add(item), NextItemId = checked(s.NextItemId + 1) };
     }
 
-    private static GameState Moved(GameState s, ItemMoved e, bool inCombat)
+    // ItemMoved and ItemEquipped: only the item's location changes, so its pool spends stay on it.
+    private static GameState Moved(
+        GameState s, GameEvent e, int id, ItemLocation from, ItemLocation to, bool inCombat, TransitionEvent kind)
     {
-        var index = IndexOf(s, e.Item) ?? throw Refuse(e, $"names item {e.Item}, which does not exist");
+        var index = IndexOf(s, id) ?? throw Refuse(e, $"names item {id}, which does not exist");
         var item = s.Items[index];
-        if (item.Location != e.From)
+        if (item.Location != from)
         {
-            throw Refuse(e, $"moves item {e.Item} from {e.From}, but it is at {item.Location}");
+            throw Refuse(e, $"moves item {id} from {from}, but it is at {item.Location}");
         }
 
-        if (e.From == e.To)
+        if (from == to)
         {
             throw Refuse(e, "moves an item to the place it is in");
         }
 
-        if (!Transitions.Allows(e.From.Kind, e.To.Kind, inCombat, TransitionEvent.Moved))
+        if (!Transitions.Allows(from.Kind, to.Kind, inCombat, kind))
         {
-            throw Refuse(e, $"moves {e.From.Kind} to {e.To.Kind}{Phase(inCombat)}, which the transition table forbids");
+            throw Refuse(e, $"moves {from.Kind} to {to.Kind}{Phase(inCombat)}, which the transition table forbids");
         }
 
-        return s with { Items = s.Items.SetItem(index, item with { Location = e.To }) };
+        return s with { Items = s.Items.SetItem(index, item with { Location = to }) };
     }
 
     private static GameState Merged(GameState s, ItemMerged e, bool inCombat)
