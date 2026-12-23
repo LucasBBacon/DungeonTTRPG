@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using static Dungeon.Core.Content.ContentJson;
@@ -361,8 +362,9 @@ public sealed class FamiliesKind : ContentKind
 
 /// <summary>
 /// The item records, <c>items/items.json</c>: <c>{id, family, category, kind?, tags?, rarity, size, equip: {slot},
-/// beltable, weapon?, base?, signature?, properties? {fixed, authored?}, armour?, shield?}</c> with content ids that start <c>item.</c>. Strict JSON, so every later field (<c>channels</c>,
-/// <c>value</c>, <c>use</c>, <c>focus{}</c> ...) is refused until its step adds it, and so is any key of <c>weapon{}</c>
+/// beltable, weapon?, base?, signature?, properties? {fixed, authored?}, armour?, shield?, use?, srd?, srdSource?,
+/// adapted?}</c> with content ids that start <c>item.</c>. Strict JSON, so every later field (<c>channels</c>,
+/// <c>value</c>, <c>focus{}</c> ...) is refused until its step adds it, and so is any key of <c>weapon{}</c>
 /// outside W 20.1 (<c>strengthClass</c>, <c>training</c>, <c>ability</c>: W 21.1 rules 5 and 8).
 /// <c>weapon{dice, versatileDice?, damageType, altDamageType?, riderFlag?, hands, light?, finesse?, reach?, minReach?,
 /// range?, thrown? {range}, loading?, pointBlank?, verb}</c> (M1-16a plan call 2) is refused, at
@@ -405,6 +407,11 @@ public sealed class FamiliesKind : ContentKind
 /// not sum to <see cref="PropertyRules.Budget"/> (at <c>properties</c>; the authored line is outside it). A line's refusal
 /// is at <c>properties.fixed[k]</c>, or at <c>properties.authored</c> for the authored line.
 /// Quickdraw beside a <c>type</c> property loads: W 21.1 rule 11 is a static check (lead's call 8).
+/// The use block (CN 18.3; M1-18a): <c>use{effect{kind, permille}, targets[{mode, side, area, cost}]}</c>, every key
+/// required and no other allowed (<c>ability</c>, <c>difficulty</c> and <c>trigger</c> are M2). <see cref="Read"/> refuses
+/// an unknown <c>kind</c>, <c>mode</c> or <c>cost</c>, a <c>side</c> other than <c>self</c> and an <c>area</c> other than
+/// <c>unit</c>; <see cref="ItemRules"/> rule 12 checks the rest. The SRD flags are read as on families, and
+/// <c>content.W211.SrdSource</c> checks them.
 /// </summary>
 public sealed class ItemsKind : ContentKind
 {
@@ -454,6 +461,7 @@ public sealed class ItemsKind : ContentKind
             string? @base = r.Base is null ? null : PrefixedId(file, Member(at, "base"), r.Base, "item.");
             var armour = r.Armour is null ? null : Armour(file, Member(at, "armour"), r.Armour);
             var shield = r.Shield is null ? null : Shield(file, Member(at, "shield"), r.Shield);
+            var use = r.Use is null ? null : Use(file, Member(at, "use"), r.Use);
             // Properties lists the fixed lines then the authored one: every reader sees it; only the budget leaves it out.
             result.Add(new ItemDefinition(
                 file.Name,
@@ -472,7 +480,11 @@ public sealed class ItemsKind : ContentKind
                 armour,
                 shield,
                 r.Signature ?? false,
-                authored));
+                authored,
+                use,
+                r.Srd ?? false,
+                OptionalRuleString(file, Member(at, "srdSource"), r.SrdSource),
+                r.Adapted ?? false));
         }
 
         return Notables(file, result.MoveToImmutable(), rows);
@@ -1067,6 +1079,40 @@ public sealed class ItemsKind : ContentKind
             verb);
     }
 
+    // The use block (CN 18.3). side and area have one M1 value each, checked here and not stored.
+    private static ItemUse Use(ContentFile file, string at, UseDto dto)
+    {
+        string effectAt = Member(at, "effect");
+        var effect = Need(file, effectAt, dto.Effect);
+        var kind = ParseLowerEnum<ItemEffectKind>(file, Member(effectAt, "kind"), effect.Kind);
+        string permille = RuleString(file, Member(effectAt, "permille"), effect.Permille);
+
+        string targetsAt = Member(at, "targets");
+        var rows = Need(file, targetsAt, dto.Targets);
+        var targets = ImmutableArray.CreateBuilder<ItemUseTarget>(rows.Length);
+        for (int j = 0; j < rows.Length; j++)
+        {
+            string targetAt = Item(targetsAt, j);
+            var row = Need(file, targetAt, rows[j]);
+            var mode = ParseLowerEnum<ItemUseMode>(file, Member(targetAt, "mode"), row.Mode);
+            Only(file, Member(targetAt, "side"), row.Side, "self");
+            Only(file, Member(targetAt, "area"), row.Area, "unit");
+            targets.Add(new ItemUseTarget(mode, ParseLowerEnum<CostKind>(file, Member(targetAt, "cost"), row.Cost)));
+        }
+
+        return new ItemUse(new ItemUseEffect(kind, permille), targets.MoveToImmutable());
+    }
+
+    // A required string with one allowed value.
+    private static void Only(ContentFile file, string field, string? s, string allowed)
+    {
+        string value = RuleString(file, field, s);
+        if (!string.Equals(value, allowed, StringComparison.Ordinal))
+        {
+            throw new ContentLoadException(file.Name, field, $"the value is \"{value}\"; only \"{allowed}\" is built (CN 18.3).");
+        }
+    }
+
     // An optional distance that, when present, is at least 1.
     private static int? AtLeastOne(ContentFile file, string field, int? value) =>
         value < 1 ? throw new ContentLoadException(file.Name, field, $"the value is {value}; it is at least 1.") : value;
@@ -1093,6 +1139,30 @@ public sealed class ItemsKind : ContentKind
         [JsonPropertyName("armour")] public ArmourDto? Armour { get; set; }
         [JsonPropertyName("shield")] public ShieldDto? Shield { get; set; }
         [JsonPropertyName("signature")] public bool? Signature { get; set; }
+        [JsonPropertyName("use")] public UseDto? Use { get; set; }
+        [JsonPropertyName("srd")] public bool? Srd { get; set; }
+        [JsonPropertyName("srdSource")] public string? SrdSource { get; set; }
+        [JsonPropertyName("adapted")] public bool? Adapted { get; set; }
+    }
+
+    private sealed class UseDto
+    {
+        [JsonPropertyName("effect")] public UseEffectDto? Effect { get; set; }
+        [JsonPropertyName("targets")] public UseTargetDto?[]? Targets { get; set; }
+    }
+
+    private sealed class UseEffectDto
+    {
+        [JsonPropertyName("kind")] public string? Kind { get; set; }
+        [JsonPropertyName("permille")] public string? Permille { get; set; }
+    }
+
+    private sealed class UseTargetDto
+    {
+        [JsonPropertyName("mode")] public string? Mode { get; set; }
+        [JsonPropertyName("side")] public string? Side { get; set; }
+        [JsonPropertyName("area")] public string? Area { get; set; }
+        [JsonPropertyName("cost")] public string? Cost { get; set; }
     }
 
     private sealed class ArmourDto

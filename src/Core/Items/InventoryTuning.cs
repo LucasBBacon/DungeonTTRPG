@@ -20,8 +20,9 @@ public sealed record StackLimit(string Key, int Max);
 
 /// <summary>
 /// The inventory tuning, <c>items/inventory.json</c> (ITEMS 5.1), M1 keys only: pack, belt and trinket slots, the weapon
-/// sets, the stack sizes by consumable kind or category, and <c>packInCombat</c>. One record, with id
-/// <see cref="RecordId"/>. <see cref="StackMaxes"/> holds exactly the eight keys of <see cref="StackKeys"/>, ordinal by key.
+/// sets, the stack sizes by consumable kind or category, <c>packInCombat</c>, and the <c>consumables</c> values. One record,
+/// with id <see cref="RecordId"/>. <see cref="StackMaxes"/> holds exactly the eight keys of <see cref="StackKeys"/>, ordinal
+/// by key. <see cref="PotionPermille"/> is the share of Recovery a potion heals, in thousandths (CN 7.2).
 /// </summary>
 public sealed record InventoryTuning(
     string File,
@@ -33,7 +34,8 @@ public sealed record InventoryTuning(
     int TrinketSlots,
     int WeaponSets,
     ImmutableArray<StackLimit> StackMaxes,
-    PackInCombat PackInCombat) : ContentRecord(File, RecordId)
+    PackInCombat PackInCombat,
+    int PotionPermille) : ContentRecord(File, RecordId)
 {
     /// <summary>The one record's id. It is not a manifest id (<see cref="InventoryKind"/> keeps <c>IdsAreContentIds</c> false).</summary>
     public const string RecordId = "inventory";
@@ -56,7 +58,8 @@ public sealed record InventoryTuning(
             new("potion", 3), new("tonic", 3), new("flask", 2), new("coating", 2),
             new("remedy", 1), new("scroll", 1), new("wand", 1), new("talisman", 1),
         ]),
-        PackInCombat.Action);
+        PackInCombat.Action,
+        PotionPermille: 1000);
 
     /// <summary>The stack size of <paramref name="key"/>. Throws <see cref="ArgumentException"/> if it is not a <c>stackMax</c> key.</summary>
     public int StackMax(string key)
@@ -73,10 +76,22 @@ public sealed record InventoryTuning(
         throw new ArgumentException($"\"{key}\" is not a stackMax key.", nameof(key));
     }
 
+    /// <summary>The <c>consumables</c> keys, which an item's <c>use.effect.permille</c> names.</summary>
+    public static readonly ImmutableArray<string> ConsumableKeys = ["potionPermille"];
+
+    /// <summary>The <c>consumables</c> value of <paramref name="key"/>. Throws <see cref="ArgumentException"/> if it is not one of <see cref="ConsumableKeys"/>.</summary>
+    public int Consumable(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return string.Equals(key, "potionPermille", StringComparison.Ordinal)
+            ? PotionPermille
+            : throw new ArgumentException($"\"{key}\" is not a consumables key.", nameof(key));
+    }
+
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(10);
+        w.BeginRecord(11);
         w.String(0, Id);
         w.Int32(1, PackBase);
         w.Int32(2, PackMin);
@@ -87,6 +102,7 @@ public sealed record InventoryTuning(
         w.Int32(7, WeaponSets);
         w.List(8, StackMaxes, (iw, s) => iw.Record(0, new StackBytes(s)));
         w.Enum(9, PackInCombat);
+        w.Int32(10, PotionPermille);
         w.EndRecord();
     }
 
@@ -109,7 +125,8 @@ public sealed record InventoryTuning(
 /// <summary>
 /// The inventory tuning file, <c>items/inventory.json</c>: one JSON object of the ITEMS 5.1 shape (not a record array),
 /// read as one <see cref="InventoryTuning"/>. Every key is required and no other is allowed; errors are named at
-/// <c>$.&lt;key&gt;</c> (a <c>stackMax</c> entry at <c>$.stackMax.&lt;key&gt;</c>).
+/// <c>$.&lt;key&gt;</c> (a <c>stackMax</c> entry at <c>$.stackMax.&lt;key&gt;</c>, and <c>consumables {potionPermille}</c>, at
+/// least 1, at <c>$.consumables.potionPermille</c>).
 /// </summary>
 public sealed class InventoryKind : ContentKind
 {
@@ -154,6 +171,10 @@ public sealed class InventoryKind : ContentKind
             limits.Add(new StackLimit(key, AtLeast(file, Member("$.stackMax", key), values[i], 1)));
         }
 
+        var packInCombat = PackInCombatOf(file, "$.packInCombat", dto.PackInCombat);
+        var consumables = Need(file, "$.consumables", dto.Consumables);
+        int potionPermille = AtLeast(file, "$.consumables.potionPermille", consumables.PotionPermille, 1);
+
         return
         [
             new InventoryTuning(
@@ -166,7 +187,8 @@ public sealed class InventoryKind : ContentKind
                 trinketSlots,
                 weaponSets,
                 InventoryTuning.Sorted(limits.MoveToImmutable()),
-                PackInCombatOf(file, "$.packInCombat", dto.PackInCombat)),
+                packInCombat,
+                potionPermille),
         ];
     }
 
@@ -197,6 +219,12 @@ public sealed class InventoryKind : ContentKind
         [JsonPropertyName("weaponSets")] public int? WeaponSets { get; set; }
         [JsonPropertyName("stackMax")] public StackMaxDto? StackMax { get; set; }
         [JsonPropertyName("packInCombat")] public string? PackInCombat { get; set; }
+        [JsonPropertyName("consumables")] public ConsumablesDto? Consumables { get; set; }
+    }
+
+    private sealed class ConsumablesDto
+    {
+        [JsonPropertyName("potionPermille")] public int? PotionPermille { get; set; }
     }
 
     private sealed class StackMaxDto

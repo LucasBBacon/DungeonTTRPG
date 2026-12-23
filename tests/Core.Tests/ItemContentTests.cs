@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.Canonical;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
@@ -17,14 +19,28 @@ public class ItemContentTests
         """
         {"packBase": 3, "packMin": 2, "bulkySize": 2, "beltSlots": 2, "beltSlotsMax": 3, "trinketSlots": 2, "weaponSets": 2,
          "stackMax": {"potion": 3, "tonic": 3, "flask": 2, "coating": 2, "remedy": 1, "scroll": 1, "wand": 1, "talisman": 1},
-         "packInCombat": "action"}
+         "packInCombat": "action", "consumables": {"potionPermille": 1000}}
         """;
 
     private const string Families =
         """{"families": [{"id": "family.potion", "category": "consumable"}, {"id": "family.key", "category": "key"}]}""";
 
+    // The healing potion's use block, as content/items/items.json writes it.
+    private const string UseText =
+        """
+        "use": {"effect": {"kind": "healRecovery", "permille": "potionPermille"}, "targets": [{"mode": "self", "side": "self", "area": "unit", "cost": "bonus"}]}
+        """;
+
     private const string Potion =
-        """{"id": "item.potion.healing", "family": "family.potion", "category": "consumable", "kind": "potion", "rarity": "common", "size": 1, "equip": {"slot": "none"}, "beltable": true}""";
+        """{"id": "item.potion.healing", "family": "family.potion", "category": "consumable", "kind": "potion", "rarity": "common", "size": 1, "equip": {"slot": "none"}, "beltable": true, """ + UseText + "}";
+
+    private const string Key =
+        """{"id": "item.key.floor", "family": "family.key", "category": "key", "rarity": "mundane", "size": 0, "equip": {"slot": "none"}, "beltable": false}""";
+
+    // The use of a healing potion, for the definitions built in code.
+    private static readonly ItemUse HealUse = new(
+        new ItemUseEffect(ItemEffectKind.HealRecovery, "potionPermille"),
+        [new ItemUseTarget(ItemUseMode.Self, CostKind.Bonus)]);
 
     private const string Strings =
         """{"strings": [{"key": "item.potion.healing.name", "text": "Healing Potion", "field": "name"}]}""";
@@ -61,6 +77,10 @@ public class ItemContentTests
     [InlineData(", \"wand\": 1", "", "$.stackMax.wand")]
     [InlineData("\"flask\": 2", "\"flask\": 0", "$.stackMax.flask")]
     [InlineData("\"packInCombat\": \"action\"", "\"packInCombat\": \"freeOncePerFight\"", "$.packInCombat")]
+    [InlineData("\"potionPermille\": 1000", "\"potionPermille\": 0", "$.consumables.potionPermille")]
+    [InlineData(", \"consumables\": {\"potionPermille\": 1000}", "", "$.consumables")]
+    [InlineData("{\"potionPermille\": 1000}", "{}", "$.consumables.potionPermille")]
+    [InlineData("\"potionPermille\": 1000", "\"potionPermille\": 1000, \"extra\": 1", "$.consumables.extra")]
     public void Inventory_file_refusals(string from, string to, string field)
     {
         string text = InventoryJson.Replace(from, to, StringComparison.Ordinal);
@@ -74,6 +94,24 @@ public class ItemContentTests
         {
             Assert.Contains("client approval (ITEMS 5.1)", ex.Message, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public void Potion_permille_is_1000()
+    {
+        var loaded = ItemFixtures.Repository().Find<InventoryTuning>(InventoryTuning.RecordId)!;
+        foreach (var tuning in new[] { loaded, InventoryTuning.Default })
+        {
+            Assert.Equal(1000, tuning.PotionPermille);
+            Assert.Equal(1000, tuning.Consumable("potionPermille"));
+            Assert.Throws<ArgumentException>(() => tuning.Consumable("x"));
+        }
+
+        // The key reads the field, and the field is in the canonical bytes.
+        var half = InventoryTuning.Default with { PotionPermille = 500 };
+        Assert.Equal(500, half.Consumable("potionPermille"));
+        Assert.NotEqual(CanonicalWriter.Serialize(InventoryTuning.Default), CanonicalWriter.Serialize(half));
+        Assert.Equal(["potionPermille"], InventoryTuning.ConsumableKeys.ToArray());
     }
 
     // --- The repository records ---
@@ -111,6 +149,88 @@ public class ItemContentTests
         Assert.Null(RulesContext.Empty.FindItem(ItemFixtures.HealingPotion));
     }
 
+    // --- The use block and the SRD fields (M1-18a) ---
+
+    [Fact]
+    public void The_healing_potion_heals_recovery()
+    {
+        var potion = ItemFixtures.Repository().Find<ItemDefinition>(ItemFixtures.HealingPotion)!;
+
+        Assert.Equal(new ItemUseEffect(ItemEffectKind.HealRecovery, "potionPermille"), potion.Use!.Effect);
+        Assert.Equal([new ItemUseTarget(ItemUseMode.Self, CostKind.Bonus)], potion.Use.Targets.ToArray());
+        Assert.True(potion.Srd);
+        Assert.True(potion.Adapted);
+        Assert.Equal(
+            "SRD 5.2.1, Adventuring Gear (p. 99): Potion of Healing; adapted: heals Recovery, no roll (CN 7.2)",
+            potion.SrdSource);
+    }
+
+    [Theory]
+    // Read: the shape.
+    [InlineData("\"healRecovery\"", "\"heal\"", ".effect.kind", "unknown ItemEffectKind")]
+    [InlineData("\"mode\": \"self\"", "\"mode\": \"throw\"", ".targets[0].mode", "unknown ItemUseMode")]
+    [InlineData("\"bonus\"", "\"swift\"", ".targets[0].cost", "unknown CostKind")]
+    [InlineData("\"side\": \"self\"", "\"side\": \"ally\"", ".targets[0].side", "\"ally\"")]
+    [InlineData("\"area\": \"unit\"", "\"area\": \"burst\"", ".targets[0].area", "\"burst\"")]
+    [InlineData("\"effect\": {\"kind\": \"healRecovery\", \"permille\": \"potionPermille\"}, ", "", ".effect", "missing")]
+    [InlineData("\"kind\": \"healRecovery\", ", "", ".effect.kind", "missing")]
+    [InlineData(", \"permille\": \"potionPermille\"", "", ".effect.permille", "missing")]
+    [InlineData(", \"targets\": [{\"mode\": \"self\", \"side\": \"self\", \"area\": \"unit\", \"cost\": \"bonus\"}]", "", ".targets", "missing")]
+    [InlineData("[{\"mode\": \"self\", \"side\": \"self\", \"area\": \"unit\", \"cost\": \"bonus\"}]", "[null]", ".targets[0]", "missing")]
+    [InlineData("\"mode\": \"self\", ", "", ".targets[0].mode", "missing")]
+    [InlineData("\"side\": \"self\", ", "", ".targets[0].side", "missing")]
+    [InlineData("\"area\": \"unit\", ", "", ".targets[0].area", "missing")]
+    [InlineData(", \"cost\": \"bonus\"", "", ".targets[0].cost", "missing")]
+    [InlineData("\"use\": {", "\"use\": {\"ability\": \"ability.item.heal_recovery\", ", ".ability", "")]
+    [InlineData("\"use\": {", "\"use\": {\"difficulty\": \"user\", ", ".difficulty", "")]
+    [InlineData("\"use\": {", "\"use\": {\"trigger\": \"wouldDropToZero\", ", ".trigger", "")]
+    [InlineData("\"use\": {", "\"use\": {\"extra\": 1, ", ".extra", "")]
+    [InlineData("\"effect\": {", "\"effect\": {\"extra\": 1, ", ".effect.extra", "")]
+    [InlineData("\"targets\": [{", "\"targets\": [{\"extra\": 1, ", ".targets[0].extra", "")]
+    // Rule 12.
+    [InlineData(", " + UseText, "", "", "a potion has a use block")]
+    [InlineData("\"potionPermille\"", "\"tonicPermille\"", ".effect.permille", "tonicPermille")]
+    [InlineData("[{\"mode\": \"self\", \"side\": \"self\", \"area\": \"unit\", \"cost\": \"bonus\"}]", "[]", ".targets", "exactly one target")]
+    [InlineData("\"cost\": \"bonus\"}", "\"cost\": \"bonus\"}, {\"mode\": \"self\", \"side\": \"self\", \"area\": \"unit\", \"cost\": \"bonus\"}", ".targets", "exactly one target")]
+    [InlineData("\"bonus\"", "\"action\"", ".targets[0].cost", "bonus action")]
+    [InlineData("\"bonus\"", "\"free\"", ".targets[0].cost", "bonus action")]
+    public void Use_refusals(string from, string to, string field, string message)
+    {
+        string text = Potion.Replace(from, to, StringComparison.Ordinal);
+        Assert.NotEqual(Potion, text);
+
+        var ex = LoadFails(Items(text));
+
+        Assert.Equal(("items/items.json", "$.items[0].use" + field), (ex.File, ex.Field));
+        Assert.Contains(message, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_use_block_on_a_key_is_refused()
+    {
+        var ex = LoadFails(Items(Potion, Key.Replace("\"beltable\": false", "\"beltable\": false, " + UseText, StringComparison.Ordinal)));
+        Assert.Equal(("items/items.json", "$.items[1].use"), (ex.File, ex.Field));
+        Assert.Contains("only a potion has a use block", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Use_and_srd_are_in_the_canonical_bytes()
+    {
+        var potion = ItemFixtures.Repository().Find<ItemDefinition>(ItemFixtures.HealingPotion)!;
+        byte[] bytes = CanonicalWriter.Serialize(potion);
+        Assert.Equal(bytes, CanonicalWriter.Serialize(potion with { }));
+
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(potion with { Use = null }));
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(potion with { Srd = false }));
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(potion with { SrdSource = "other" }));
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(potion with { Adapted = false }));
+
+        // The parts of the use block that can vary in M1.
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(potion with { Use = HealUse with { Effect = HealUse.Effect with { PermilleKey = "other" } } }));
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(potion with { Use = HealUse with { Targets = [] } }));
+        Assert.NotEqual(bytes, CanonicalWriter.Serialize(potion with { Use = HealUse with { Targets = [new ItemUseTarget(ItemUseMode.Self, CostKind.Action)] } }));
+    }
+
     // --- The item rules ---
 
     [Theory]
@@ -136,10 +256,12 @@ public class ItemContentTests
     [InlineData("armour without armour block", "armour")]
     [InlineData("shield without shield block", "shield")]
     [InlineData("shield block on a weapon", "shield")]
+    [InlineData("potion without use", "use")]
+    [InlineData("use on a remedy", "use")]
     public void Item_rule_refusals(string name, string field)
     {
         var potion = new ItemDefinition(
-            "t", "item.t.potion", "family.potion", ItemCategory.Consumable, ConsumableKind.Potion, [], Rarity.Common, 1, EquipSlot.None, true);
+            "t", "item.t.potion", "family.potion", ItemCategory.Consumable, ConsumableKind.Potion, [], Rarity.Common, 1, EquipSlot.None, true, Use: HealUse);
         var longsword = ItemFixtures.All.Single(i => i.Id == ItemFixtures.Longsword);
         // M1-17a re-point: the shield and the mail come from the rules context, which holds the interim fixtures until
         // Task 5 and the content records after it, so neither lookup needs an edit when the fixtures are re-pointed.
@@ -174,6 +296,9 @@ public class ItemContentTests
             "armour without armour block" => mail with { Armour = null },
             "shield without shield block" => shield with { Shield = null },
             "shield block on a weapon" => longsword with { Shield = shield.Shield },
+            "potion without use" => potion with { Use = null },
+            // Not beltable, as a remedy is; left beltable, rule 4 would answer first.
+            "use on a remedy" => potion with { Kind = ConsumableKind.Remedy, Beltable = false },
             _ => throw new ArgumentException(name),
         };
 
@@ -202,7 +327,6 @@ public class ItemContentTests
     [Theory]
     [InlineData("value", "10")]
     [InlineData("channels", "[\"shop\"]")]
-    [InlineData("use", "{}")]
     [InlineData("focus", "{}")]
     public void An_item_with_a_later_field_is_refused(string key, string value)
     {
@@ -237,7 +361,7 @@ public class ItemContentTests
     public void A_fixture_item_repeating_a_content_id_is_refused()
     {
         var copy = new ItemDefinition(
-            "t", ItemFixtures.HealingPotion, "family.potion", ItemCategory.Consumable, ConsumableKind.Potion, [], Rarity.Common, 1, EquipSlot.None, true);
+            "t", ItemFixtures.HealingPotion, "family.potion", ItemCategory.Consumable, ConsumableKind.Potion, [], Rarity.Common, 1, EquipSlot.None, true, Use: HealUse);
         var ex = Assert.Throws<ArgumentException>(() => RulesContext.Create(ItemFixtures.Repository(), items: [copy]));
         Assert.Contains("registered twice", ex.Message, StringComparison.Ordinal);
     }

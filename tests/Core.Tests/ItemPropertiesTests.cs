@@ -291,7 +291,7 @@ public class ItemPropertiesTests
     public void Properties_on_a_non_weapon_are_refused(string key, string json)
     {
         var ex = Refused(ItemFixtures.HealingPotion, "." + key,
-            On(Items, ItemFixtures.HealingPotion, "\"beltable\": true}", "\"beltable\": true, " + json + "}"));
+            On(Items, ItemFixtures.HealingPotion, "\"beltable\": true,", "\"beltable\": true, " + json + ","));
         Assert.Contains("M1-17", ex.Message, StringComparison.Ordinal);
     }
 

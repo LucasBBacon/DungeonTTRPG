@@ -851,16 +851,16 @@ public sealed class GroupTagFamiliesCheck : WeaponRecordCheck
 }
 
 /// <summary>
-/// W 21.1 rule 16, on the family, verb and property records: <c>srd</c> without <c>srdSource</c> (at <c>.srdSource</c>);
+/// W 21.1 rule 16, on the family, verb, property and item records (items: CN 17, M1-18a): <c>srd</c> without <c>srdSource</c> (at <c>.srdSource</c>);
 /// <c>adapted</c> without <c>srd</c> (at <c>.adapted</c>); a verb of <see cref="W211Checks.SrdAdaptedVerbs"/> without
 /// <c>srd</c> (at <c>.srd</c>) or, carrying it, without <c>adapted</c> (at <c>.adapted</c>); and an M1 verb outside
 /// <see cref="W211Checks.SrdVerbs"/> that carries <c>srd</c> (at <c>.srd</c>).
 /// </summary>
 public sealed class SrdSourceCheck : WeaponRecordCheck
 {
-    /// <summary>The check, reading the family, verb and property records.</summary>
+    /// <summary>The check, reading the family, verb, property and item records.</summary>
     public SrdSourceCheck()
-        : base("content.W211.SrdSource", VerbsFile, PropertiesFile)
+        : base("content.W211.SrdSource", VerbsFile, PropertiesFile, ItemsFile)
     {
     }
 
@@ -901,6 +901,13 @@ public sealed class SrdSourceCheck : WeaponRecordCheck
         {
             var property = (PropertyDefinition)properties[i];
             Flags(PropertiesFile, Item("$.properties", i), "property", property.Id, property.Srd, property.SrdSource, property.Adapted, fail);
+        }
+
+        var items = content.RecordsIn(ItemsFile);
+        for (int i = 0; i < items.Length; i++)
+        {
+            var item = (ItemDefinition)items[i];
+            Flags(ItemsFile, Item("$.items", i), "item", item.Id, item.Srd, item.SrdSource, item.Adapted, fail);
         }
     }
 

@@ -91,7 +91,7 @@ public class GearItemPropertyTests
     public void A_non_gear_item_with_a_base_properties_or_signature_is_refused(string key, string json)
     {
         var ex = Refused(ItemFixtures.HealingPotion, "." + key,
-            On(Items, ItemFixtures.HealingPotion, "\"beltable\": true}", "\"beltable\": true, " + json + "}"));
+            On(Items, ItemFixtures.HealingPotion, "\"beltable\": true,", "\"beltable\": true, " + json + ","));
         Assert.Contains("weapon, armour or shield item (M1-17d-1)", ex.Message, StringComparison.Ordinal);
     }
 
