@@ -395,3 +395,18 @@ public sealed record LungingGranted(UnitId Unit, UnitId Target, int Item) : Game
 /// the pipeline's <c>ConditionResisted{ArmourVerb}</c>. It raises no rule event.
 /// </summary>
 public sealed record ArmourVerbFired(UnitId Unit, string Source, string ConditionId) : GameEvent;
+
+/// <summary>
+/// What a heal came from (M1-18a). Append-only: M1-18b appends <c>Rest</c>, and M1-20 its own. A level-up is not a source
+/// (DH 7.4).
+/// </summary>
+public enum HealSource { Potion }
+
+/// <summary>
+/// <paramref name="Unit"/> was healed by <paramref name="Source"/> (DH 20.4; M1-18a): <paramref name="Amount"/> was offered,
+/// <paramref name="Healed"/> was gained and <paramref name="Overheal"/> was lost to the maximum, leaving it at
+/// <paramref name="HpAfter"/>. Raised by <see cref="Combat.Healing.Gain"/> for every heal, one that gains nothing included,
+/// before the ends of the conditions it cures. It reports HP and is not folded. DH 20.4's <c>blocked</c> field waits for
+/// the first healing block (M2). It raises no rule event.
+/// </summary>
+public sealed record HealApplied(UnitId Unit, HealSource Source, long Amount, long Healed, long Overheal, int HpAfter) : GameEvent;

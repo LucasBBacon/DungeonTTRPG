@@ -509,8 +509,13 @@ public class CatalogueTests
         s = s with { Units = s.Units.SetItem(s.Units.IndexOf(s.FindUnit(E3)!), s.FindUnit(E3)! with { Hp = 8 }) };
         long bleed = Only(s, Catalogue.Bleeding, E3).Seq;
 
-        var (result, next) = Healing.Gain(R, s, E3, 2);
-        Assert.Equal<GameEvent>([new ConditionEnded(bleed, Catalogue.Bleeding, E3, ConditionEndReason.Cured)], result.Events.ToArray());
+        var (result, next) = Healing.Gain(R, s, E3, 2, HealSource.Potion);
+        Assert.Equal<GameEvent>(
+            [
+                new HealApplied(E3, HealSource.Potion, 2, 2, 0, 10),
+                new ConditionEnded(bleed, Catalogue.Bleeding, E3, ConditionEndReason.Cured),
+            ],
+            result.Events.ToArray());
         Assert.False(Holds(next, Catalogue.Bleeding, E3));
     }
 

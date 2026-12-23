@@ -233,6 +233,8 @@ public partial class GameController : Node3D
                 return false;   // the Lunging UI is M1-25's
             case ArmourVerbFired:
                 return false;   // the gear-line UI is M1-25's
+            case HealApplied:
+                return false;   // heal numbers are M1-25's
             default:
                 GD.PushWarning($"No display for event {e}");
                 return false;

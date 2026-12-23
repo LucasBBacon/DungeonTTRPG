@@ -15,7 +15,8 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// <summary>
 /// Cures and the HP-gain path (M1-13a Task 7; plan call 11; CO 8): <see cref="Cures.Apply"/> ends the unit's instances
 /// whose <c>cures</c> list the id, in seq order, with <see cref="ConditionEndReason.Cured"/> (a hard one grants Steeled
-/// through <c>Conditions.End</c>); <see cref="Healing.Gain"/> heals and, when HP was gained, applies the <c>heal</c> cure.
+/// through <c>Conditions.End</c>); <see cref="Healing.Gain"/> heals, reports
+/// <see cref="HealApplied"/> and, when HP was gained, applies the <c>heal</c> cure.
 /// </summary>
 public class CureTests
 {
@@ -74,11 +75,16 @@ public class CureTests
     {
         var (s, bleed) = Give(Fight(hp: 10), Bleed, P1, value: 4);
 
-        var (result, next) = Healing.Gain(R, s, P1, 1);
+        var (result, next) = Healing.Gain(R, s, P1, 1, HealSource.Potion);
 
         Assert.Equal(new HealOutcome(P1, 1, 1, 0, 11), result.Outcome);
         Assert.Equal(11, next.FindUnit(P1)!.Hp);
-        Assert.Equal<GameEvent>([new ConditionEnded(bleed, Bleed, P1, ConditionEndReason.Cured)], result.Events.ToArray());
+        Assert.Equal<GameEvent>(
+            [
+                new HealApplied(P1, HealSource.Potion, 1, 1, 0, 11),
+                new ConditionEnded(bleed, Bleed, P1, ConditionEndReason.Cured),
+            ],
+            result.Events.ToArray());
         Assert.False(Holds(next, Bleed, P1));
         // A minor end grants no Steeled.
         Assert.False(Holds(next, Conditions.SteeledId, P1));
@@ -89,16 +95,45 @@ public class CureTests
     {
         var (s, _) = Give(Fight(hp: FullHp), Bleed, P1, value: 4);
 
-        var (result, next) = Healing.Gain(R, s, P1, 5);
+        var (result, next) = Healing.Gain(R, s, P1, 5, HealSource.Potion);
 
         Assert.Equal(new HealOutcome(P1, 5, 0, 5, FullHp), result.Outcome);
-        Assert.Empty(result.Events);
+        Assert.Equal<GameEvent>([new HealApplied(P1, HealSource.Potion, 5, 0, 5, FullHp)], result.Events.ToArray());
         Assert.True(Holds(next, Bleed, P1));
 
         // A zero heal gains nothing either.
-        var (zero, after) = Healing.Gain(R, Give(Fight(hp: 10), Bleed, P1, value: 4).S, P1, 0);
-        Assert.Empty(zero.Events);
+        var (zero, after) = Healing.Gain(R, Give(Fight(hp: 10), Bleed, P1, value: 4).S, P1, 0, HealSource.Potion);
+        Assert.Equal<GameEvent>([new HealApplied(P1, HealSource.Potion, 0, 0, 0, 10)], zero.Events.ToArray());
         Assert.True(Holds(after, Bleed, P1));
+    }
+
+    [Fact]
+    public void A_heal_raises_HealApplied_before_its_cures()
+    {
+        var (s, bleed) = Give(Fight(hp: 10), Bleed, P1, value: 4);
+
+        var (result, _) = Healing.Gain(R, s, P1, 1, HealSource.Potion);
+
+        Assert.Equal<GameEvent>(
+            [
+                new HealApplied(P1, HealSource.Potion, 1, 1, 0, 11),
+                new ConditionEnded(bleed, Bleed, P1, ConditionEndReason.Cured),
+            ],
+            result.Events.ToArray());
+    }
+
+    [Fact]
+    public void A_heal_that_gains_nothing_still_reports()
+    {
+        var (full, _) = Give(Fight(hp: 17), Bleed, P1, value: 4);
+        var (over, afterOver) = Healing.Gain(R, full, P1, 5, HealSource.Potion);
+        Assert.Equal<GameEvent>([new HealApplied(P1, HealSource.Potion, 5, 0, 5, 17)], over.Events.ToArray());
+        Assert.True(Holds(afterOver, Bleed, P1));
+
+        var (hurt, _) = Give(Fight(hp: 10), Bleed, P1, value: 4);
+        var (zero, afterZero) = Healing.Gain(R, hurt, P1, 0, HealSource.Potion);
+        Assert.Equal<GameEvent>([new HealApplied(P1, HealSource.Potion, 0, 0, 0, 10)], zero.Events.ToArray());
+        Assert.True(Holds(afterZero, Bleed, P1));
     }
 
     [Fact]
@@ -147,8 +182,18 @@ public class CureTests
     }
 
     [Fact]
+    public void Healing_on_an_ended_run_throws()
+    {
+        var ended = Fight() with { Ended = new RunEnd(RunEndCause.HeroDeath, 1), NextEventSeq = 2 };
+
+        var ex = Assert.Throws<InvalidOperationException>(() => Healing.Gain(R, ended, P1, 1, HealSource.Potion));
+
+        Assert.Equal("Cannot heal: the run has ended.", ex.Message);
+    }
+
+    [Fact]
     public void Gain_throws_for_a_gone_unit()
     {
-        Assert.Throws<ArgumentException>(() => Healing.Gain(R, Fight(), new UnitId(9), 3));
+        Assert.Throws<ArgumentException>(() => Healing.Gain(R, Fight(), new UnitId(9), 3, HealSource.Potion));
     }
 }
