@@ -462,7 +462,7 @@ public static class Engine
     /// so its pass comes back already dispatched and is not dispatched again. The loop stops at the first pass that
     /// emits nothing.
     /// </summary>
-    private static (GameState State, ImmutableArray<GameEvent> Events) Settle(
+    internal static (GameState State, ImmutableArray<GameEvent> Events) Settle(
         RulesContext rules, GameState s, ImmutableArray<GameEvent> events, ref int firings)
     {
         while (s.Ended is null && s.Pending is null)
@@ -611,17 +611,7 @@ public static class Engine
         // 2. Every unit's turn-start step, after the tick's resets (item 1).
         int firings = 0;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
-        var s = TickResets(rules, state with { Phase = checked(state.Phase + 1), Step = ClockStep.TurnStart });
-        foreach (var id in UnitIds(s))
-        {
-            if (s.Ended is null && s.FindUnit(id) is not null)
-            {
-                var (started, next) = Clock.TurnStart(rules, s, id, ref firings);
-                events.AddRange(started);
-                s = next;
-            }
-        }
-
+        var s = BeginTick(rules, state, events, ref firings);
         if (s.Ended is not null)
         {
             return new StepResult(s, events.ToImmutable(), CommandError.None);
@@ -635,7 +625,7 @@ public static class Engine
             return Reject(state, error);
         }
 
-        GridPos? shrine = null;
+        (UnitId Mover, GridPos Source)? shrine = null;
         ImmutableArray<GameEvent> own;
         if (command is MoveCommand denied && error != CommandError.None)
         {
@@ -659,7 +649,7 @@ public static class Engine
             var (separated, apart) = CoreConditions.CheckSeparation(rules, s);
             own = [new UnitMoved(unit.Id, unit.Pos, to), .. followed, .. separated];
             s = apart;
-            shrine = s.Map[to] == Tile.Shrine ? to : null;
+            shrine = s.Map[to] == Tile.Shrine ? (unit.Id, to) : null;
         }
         else if (command is StandCommand stand)
         {
@@ -688,51 +678,117 @@ public static class Engine
         s = afterCommand;
         events.AddRange(dispatched);
 
-        // 5. Every unit's turn-end step, then the windows whose source is gone.
-        if (s.Ended is null && s.Combat is null)
-        {
-            s = s with { Phase = checked(s.Phase + 1), Step = ClockStep.TurnEnd };
-            foreach (var id in UnitIds(s))
-            {
-                if (s.Ended is null && s.FindUnit(id) is not null)
-                {
-                    var (ended, next) = Clock.TurnEnd(rules, s, id);
-                    (s, ended) = TriggerDispatch.Run(rules, next, ended, ref firings);
-                    events.AddRange(ended);
-                }
-            }
-
-            if (s.Ended is null)
-            {
-                var (gone, next) = Clock.TickEnd(rules, s);
-                (s, gone) = TriggerDispatch.Run(rules, next, gone, ref firings);
-                events.AddRange(gone);
-            }
-
-            // 6. The tick advances; 7. a shrine's decision follows it.
-            if (s.Ended is null)
-            {
-                // Checked: at the limit the command fails loudly rather than wrap to a state no save can hold.
-                long tick = checked(state.Tick + 1);
-                s = s with { Tick = tick, Step = ClockStep.None };
-                var tail = ImmutableArray.CreateBuilder<GameEvent>();
-                tail.Add(new TickAdvanced(tick));
-                if (shrine is { } source && s.FindUnit(((MoveCommand)command).Unit) is { } mover)
-                {
-                    var (decision, next) = RequestShrine(s, mover.Id, source);
-                    s = next;
-                    tail.Add(new DecisionRequested(decision));
-                }
-
-                var (afterTail, raised) = TriggerDispatch.Run(rules, s, tail.ToImmutable(), ref firings);
-                s = afterTail;
-                events.AddRange(raised);
-            }
-        }
+        // 5 to 7. Every unit's turn-end step, the tick, and a shrine's decision.
+        s = EndTick(rules, s, events, shrine, ref firings);
 
         // 8. The settle loop.
         var (settled, all) = Settle(rules, s, events.ToImmutable(), ref firings);
         return new StepResult(settled, all, CommandError.None);
+    }
+
+    /// <summary>
+    /// A tick's begin half, step 2 of <see cref="ApplyTick"/>: <see cref="GameState.Phase"/> + 1 into the shared turn-start
+    /// step, the tick's resets, then every unit's turn-start step in id order. The events, already dispatched on
+    /// <paramref name="firings"/>, join <paramref name="events"/>. It stops once the run ends, not when a fight starts.
+    /// </summary>
+    private static GameState BeginTick(
+        RulesContext rules, GameState s, ImmutableArray<GameEvent>.Builder events, ref int firings)
+    {
+        s = TickResets(rules, s with { Phase = checked(s.Phase + 1), Step = ClockStep.TurnStart });
+        foreach (var id in UnitIds(s))
+        {
+            if (s.Ended is null && s.FindUnit(id) is not null)
+            {
+                var (started, next) = Clock.TurnStart(rules, s, id, ref firings);
+                events.AddRange(started);
+                s = next;
+            }
+        }
+
+        return s;
+    }
+
+    /// <summary>
+    /// A tick's end half, steps 5 to 7 of <see cref="ApplyTick"/>, from the Act phase: every unit's turn-end step and the
+    /// windows whose source is gone, the tick's advance, and the decision of <paramref name="shrine"/>, the shrine a move
+    /// stepped onto and its mover (null for none). The events, dispatched on <paramref name="firings"/>, join
+    /// <paramref name="events"/>. It does nothing when the run has ended or a fight is active, and stops once the run ends;
+    /// a fight that starts inside it does not stop it.
+    /// </summary>
+    private static GameState EndTick(
+        RulesContext rules,
+        GameState s,
+        ImmutableArray<GameEvent>.Builder events,
+        (UnitId Mover, GridPos Source)? shrine,
+        ref int firings)
+    {
+        if (s.Ended is not null || s.Combat is not null)
+        {
+            return s;
+        }
+
+        // 5. Every unit's turn-end step, then the windows whose source is gone.
+        s = s with { Phase = checked(s.Phase + 1), Step = ClockStep.TurnEnd };
+        foreach (var id in UnitIds(s))
+        {
+            if (s.Ended is null && s.FindUnit(id) is not null)
+            {
+                var (ended, next) = Clock.TurnEnd(rules, s, id);
+                (s, ended) = TriggerDispatch.Run(rules, next, ended, ref firings);
+                events.AddRange(ended);
+            }
+        }
+
+        if (s.Ended is null)
+        {
+            var (gone, next) = Clock.TickEnd(rules, s);
+            (s, gone) = TriggerDispatch.Run(rules, next, gone, ref firings);
+            events.AddRange(gone);
+        }
+
+        // 6. The tick advances; 7. a shrine's decision follows it.
+        if (s.Ended is null)
+        {
+            // Checked: at the limit the command fails loudly rather than wrap to a state no save can hold.
+            long tick = checked(s.Tick + 1);
+            s = s with { Tick = tick, Step = ClockStep.None };
+            var tail = ImmutableArray.CreateBuilder<GameEvent>();
+            tail.Add(new TickAdvanced(tick));
+            if (shrine is { } entered && s.FindUnit(entered.Mover) is { } mover)
+            {
+                var (decision, next) = RequestShrine(s, mover.Id, entered.Source);
+                s = next;
+                tail.Add(new DecisionRequested(decision));
+            }
+
+            var (afterTail, raised) = TriggerDispatch.Run(rules, s, tail.ToImmutable(), ref firings);
+            s = afterTail;
+            events.AddRange(raised);
+        }
+
+        return s;
+    }
+
+    /// <summary>
+    /// One out-of-combat tick with no command (M1-18b), for a rest: <see cref="ApplyTick"/>'s two halves around an empty Act
+    /// phase, then the settle loop. The end half is skipped when the begin half ends the run or starts a fight. The firing
+    /// counter is the tick's own, so <see cref="Effects.Effects.MaxTriggerFirings"/> bounds each tick, not the command that
+    /// runs several. The events are already dispatched.
+    /// </summary>
+    internal static (GameState State, ImmutableArray<GameEvent> Events) WaitTick(RulesContext rules, GameState s)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        int firings = 0;
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        s = BeginTick(rules, s, events, ref firings);
+        if (s.Ended is null && s.Combat is null)
+        {
+            s = s with { Phase = checked(s.Phase + 1), Step = ClockStep.Act };
+            s = EndTick(rules, s, events, shrine: null, ref firings);
+        }
+
+        return Settle(rules, s, events.ToImmutable(), ref firings);
     }
 
     /// <summary>

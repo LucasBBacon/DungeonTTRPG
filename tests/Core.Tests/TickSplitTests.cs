@@ -83,4 +83,53 @@ public class TickSplitTests
         Assert.Single(reference.Events.OfType<HookFired>());
         AssertSame(reference, Apply(s, new DrinkCommand(Ally, potion)));
     }
+
+    [Fact]
+    public void WaitTick_matches_the_reference_tick_for_20_ticks()
+    {
+        var expected = Timed();
+        var actual = expected;
+        for (int i = 0; i < 20; i++)
+        {
+            var reference = TickReference.Run(Rules, expected);
+            var wait = Engine.WaitTick(Rules, actual);
+            AssertSame(reference, wait);
+            (expected, actual) = (reference.State, wait.State);
+        }
+
+        Assert.Equal((20L, 60L), (actual.Tick, actual.Phase));
+    }
+
+    [Fact]
+    public void Twenty_WaitTicks_equal_twenty_wait_moves()
+    {
+        var moved = TimedHeld();
+        var waited = moved;
+        for (int i = 0; i < 20; i++)
+        {
+            var move = Apply(moved, Wait);
+            Assert.Single(move.Events.OfType<MoveDenied>());
+            var wait = Engine.WaitTick(Rules, waited);
+            AssertSame((move.State, [.. move.Events.Where(e => e is not MoveDenied)]), wait);
+            (moved, waited) = (move.State, wait.State);
+        }
+
+        Assert.Equal(20L, waited.Tick);
+    }
+
+    [Fact]
+    public void A_WaitTick_that_starts_a_fight_settles_it()
+    {
+        var s = Give(Hold(Scene(), Hero, Three), Hero, Fight);
+        ImmutableArray<GameEvent> last = [];
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.Null(s.Combat);
+            (s, last) = Engine.WaitTick(Rules, s);
+        }
+
+        Assert.NotNull(s.Combat);
+        Assert.False(s.Combat.BeforeRound1);
+        Assert.IsType<TurnStarted>(last[^1]);
+    }
 }
