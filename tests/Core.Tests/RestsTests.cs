@@ -162,7 +162,7 @@ public class RestsTests
                 new SupplyChanged(-1, SupplySource.Rest),
                 new HealApplied(Hero, HealSource.Rest, 10, 10, 0, 15),
                 new HealApplied(Ally, HealSource.Rest, 10, 10, 0, 14),
-                new RestCompleted(),
+                new RestCompleted(new RestMark(0, 0)),
             ],
             events);
         Assert.Equal(1, next.Supply);
@@ -344,10 +344,22 @@ public class RestsTests
                 new HealApplied(Hero, HealSource.Rest, 10, 10, 0, 15),
                 new HealApplied(Ally, HealSource.Rest, 10, 10, 0, 14),
                 new ConditionEnded(seq, Sore, Ally, ConditionEndReason.Cured),
-                new RestCompleted(),
+                new RestCompleted(new RestMark(0, 0)),
             ],
             events);
         Assert.Empty(next.Effects);
+    }
+
+    [Fact]
+    public void Completion_marks_the_tick_and_the_fight_count()
+    {
+        // An older mark is replaced.
+        var s = Scene() with { Supply = 1, Tick = 40, FightCount = 3, Rested = new RestMark(12, 1) };
+
+        var (events, next) = Rests.Complete(Rules, s);
+
+        Assert.Equal(new RestMark(40, 3), next.Rested);
+        Assert.Equal(new RestCompleted(new RestMark(40, 3)), events[^1]);
     }
 
     // --- The preview ---

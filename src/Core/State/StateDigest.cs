@@ -26,7 +26,7 @@ namespace Dungeon.Core;
 /// unit's round marks (a list of key and round, in stored order), the budget's movement fact and attack record, the
 /// fight's two own-turn id lists (in stored order) and a weapon frame's opt-out, second target and primary Exploit.
 /// M1-16d-2 adds each unit's off-turn onHit policy and the suspended step's phase, both by name. The supply follows the
-/// turn id (M1-18b).
+/// turn id (M1-18b), and the rest mark, absent before the first completed rest, follows the supply (M1-18c).
 /// Stream keys are derived from the run seed and are not written; a state whose keys disagree with its seed is refused.
 /// </summary>
 public static class StateDigest
@@ -73,7 +73,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(26);
+            w.BeginRecord(27);
             w.UInt64(0, s.RunSeed);
             w.List(1, s.Map.ToRows(), (e, row) => e.String(0, row));
             w.SetByKey(2, s.Units, u => IdKey(u.Id), (e, u) => e.Record(0, new UnitRecord(u)));
@@ -100,6 +100,7 @@ public static class StateDigest
             w.Int32(23, s.FightCount);
             w.Int64(24, s.TurnId);
             w.Int32(25, s.Supply);
+            w.OptionalRecord(26, s.Rested is { } rested ? new RestMarkRecord(rested) : null);
             w.EndRecord();
         }
     }
@@ -283,6 +284,17 @@ public static class StateDigest
             w.List(5, c.TurnStartAdjacent, (e, id) => e.Int32(0, id.Value));
             w.List(6, c.LungeUsed, (e, id) => e.Int32(0, id.Value));
             w.OptionalRecord(7, c.Lunging is null ? null : new GrantRecord(c.Lunging));
+            w.EndRecord();
+        }
+    }
+
+    private sealed class RestMarkRecord(RestMark r) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(2);
+            w.Int64(0, r.Tick);
+            w.Int32(1, r.FightCount);
             w.EndRecord();
         }
     }

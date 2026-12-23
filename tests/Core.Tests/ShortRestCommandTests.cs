@@ -86,7 +86,7 @@ public class ShortRestCommandTests
                 new SupplyChanged(-1, SupplySource.Rest),
                 new HealApplied(Hero, HealSource.Rest, 10, 10, 0, 15),
                 new HealApplied(Ally, HealSource.Rest, 10, 10, 0, 14),
-                new RestCompleted(),
+                new RestCompleted(new RestMark(20, 0)),
             ],
             events);
         Assert.Equal(Snapshot.Save(Rests.Complete(Rules, Reference(s, 20).State).Next), Snapshot.Save(after));
