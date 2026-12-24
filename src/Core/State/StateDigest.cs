@@ -109,7 +109,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(21);
+            w.BeginRecord(22);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -131,6 +131,19 @@ public static class StateDigest
             w.List(18, u.LastUsed, (e, k) => e.Record(0, new TurnKeyRecord(k)));
             w.List(19, u.RoundMarks, (e, k) => e.Record(0, new RoundKeyRecord(k)));
             w.Enum(20, u.OffTurnOnHit);
+            w.OptionalRecord(21, u.Class is null ? null : new UnitClassRecord(u.Class));
+            w.EndRecord();
+        }
+    }
+
+    // A unit's class (M1-19b): its id, then the learned stances in stored (ordinal) order.
+    private sealed class UnitClassRecord(UnitClass c) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(2);
+            w.String(0, c.Id);
+            w.List(1, c.Stances, (e, id) => e.String(0, id));
             w.EndRecord();
         }
     }

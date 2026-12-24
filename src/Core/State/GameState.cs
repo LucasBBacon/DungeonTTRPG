@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Dungeon.Core.AbilityModel;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
@@ -48,6 +49,8 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// in combat, and cleared at combat start and combat end. <see cref="OffTurnOnHit"/> is the unit's standing answer to the
 /// onHit choice on another unit's turn (M1-16d-2; owner answer 13), <see cref="OnHitPolicy.Never"/> by default; only a
 /// party unit may hold another policy (lead's call 16; foes stay never until M1-23), and it lasts for the run (AB 7.3).
+/// <see cref="Class"/> is the unit's class (M1-19b), or null for a unit without one; only a party unit of level 1 to
+/// <see cref="ClassLevels.Built"/> may have one.
 /// </summary>
 public sealed record Unit(
     UnitId Id,
@@ -69,7 +72,8 @@ public sealed record Unit(
     WeaponSetId ActiveSet = WeaponSetId.A,
     ImmutableArray<TurnKeyUse> LastUsed = default,
     ImmutableArray<RoundKeyUse> RoundMarks = default,
-    OnHitPolicy OffTurnOnHit = OnHitPolicy.Never)
+    OnHitPolicy OffTurnOnHit = OnHitPolicy.Never,
+    UnitClass? Class = null)
 {
     private readonly ImmutableArray<PoolSpend> _spent = Spent.IsDefault ? [] : Spent;
     private readonly ImmutableArray<string> _abilities = Abilities.IsDefault ? [] : Abilities;
@@ -126,6 +130,24 @@ public sealed record Unit(
     {
         get => _roundMarks;
         init => _roundMarks = value.IsDefault ? [] : value;
+    }
+}
+
+/// <summary>
+/// A unit's class (M1-19b; CL 7.3): <see cref="Id"/> is the class record's id, and <see cref="Stances"/> the ids of the
+/// stances the unit has learned, ordinal-sorted and distinct; an uninitialised array is held as an empty one. The class
+/// level is <see cref="UnitStats.Level"/>. <see cref="GameState.Create"/> checks the form of the ids, not that they name
+/// records: that needs the rules.
+/// </summary>
+public sealed record UnitClass(string Id, ImmutableArray<string> Stances = default)
+{
+    private readonly ImmutableArray<string> _stances = Stances.IsDefault ? [] : Stances;
+
+    /// <summary>The ids of the stances the unit has learned; never an uninitialised array.</summary>
+    public ImmutableArray<string> Stances
+    {
+        get => _stances;
+        init => _stances = value.IsDefault ? [] : value;
     }
 }
 
@@ -1976,6 +1998,49 @@ public sealed record GameState(
         {
             throw new ArgumentException(
                 $"{who}is a {unit.Faction} unit on off-turn onHit policy {unit.OffTurnOnHit}; foes stay never until M1-23.", units);
+        }
+
+        CheckClass(unit, st, who, units);
+    }
+
+    // M1-19b plan calls 1 to 3: a class and its stances are content ids, the stances ordinal-sorted and distinct, on a party
+    // unit of a built class level. Whether the ids name records needs the rules, so it is not checked here.
+    private static void CheckClass(Unit unit, UnitStats st, string who, string units)
+    {
+        if (unit.Class is not { } held)
+        {
+            return;
+        }
+
+        if (held.Id is null || !ContentId.IsValid(held.Id))
+        {
+            throw new ArgumentException($"{who}has class '{held.Id}', which is not a content id ([a-z0-9_.:-]).", units);
+        }
+
+        var stances = held.Stances;
+        for (int k = 0; k < stances.Length; k++)
+        {
+            if (stances[k] is not { } id || !ContentId.IsValid(id))
+            {
+                throw new ArgumentException($"{who}has stance '{stances[k]}', which is not a content id ([a-z0-9_.:-]).", units);
+            }
+
+            if (k > 0 && string.CompareOrdinal(stances[k - 1], id) >= 0)
+            {
+                throw new ArgumentException(
+                    $"{who}must list its stances in ordinal order, each once ('{stances[k - 1]}' then '{id}').", units);
+            }
+        }
+
+        if (unit.Faction != Faction.Party)
+        {
+            throw new ArgumentException($"{who}has a class; only a party unit has one.", units);
+        }
+
+        if (st.Level < 1 || st.Level > ClassLevels.Built)
+        {
+            throw new ArgumentException(
+                $"{who}has a class at level {st.Level}; the built class levels are 1 to {ClassLevels.Built}.", units);
         }
     }
 
