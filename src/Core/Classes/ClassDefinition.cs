@@ -107,6 +107,7 @@ public enum EffectTrigger
 /// its pool, which have their own.
 /// <paramref name="Ability"/> is the ability record the feature is used through, or null; a feature with options has none,
 /// since each option links its own (<see cref="ClassLinks"/>).
+/// <paramref name="Flag"/> is the state flag its effect kinds leave, or null.
 /// </summary>
 public sealed record ClassFeature(
     string Id,
@@ -117,13 +118,14 @@ public sealed record ClassFeature(
     EffectSubject? Subject,
     ImmutableArray<string> Options,
     string? Ability = null,
-    EffectTrigger? Trigger = null)
+    EffectTrigger? Trigger = null,
+    ClassFlag? Flag = null)
     : ICanonical
 {
     /// <inheritdoc />
     public void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(9);
+        w.BeginRecord(10);
         w.String(0, Id);
         w.Int32(1, Level);
         w.OptionalString(2, Pool);
@@ -133,6 +135,7 @@ public sealed record ClassFeature(
         w.List(6, Options, (iw, option) => iw.String(0, option));
         w.OptionalString(7, Ability);
         w.OptionalString(8, Trigger?.ToString());
+        w.OptionalRecord(9, Flag);
         w.EndRecord();
     }
 }

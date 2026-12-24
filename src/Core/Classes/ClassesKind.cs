@@ -15,8 +15,8 @@ namespace Dungeon.Core.ClassModel;
 /// <summary>
 /// The class records, <c>classes/classes.json</c>: <c>{"classes": [...]}</c>, one <see cref="ClassDefinition"/> per class, ids
 /// starting <c>class.</c> (CL 12.1). Every key of a class is required but <c>hewUseCap</c>. A feature's
-/// <c>pool</c>, <c>tags</c>, <c>effectKinds</c>, <c>subject</c>, <c>trigger</c>, <c>options</c> and <c>ability</c>, and a
-/// ladder row's <c>options</c> and <c>recommended</c>, are optional. Refused at <c>$.classes[i].&lt;key&gt;</c>:
+/// <c>pool</c>, <c>tags</c>, <c>effectKinds</c>, <c>subject</c>, <c>trigger</c>, <c>options</c>, <c>ability</c> and
+/// <c>flag</c>, and a ladder row's <c>options</c> and <c>recommended</c>, are optional. Refused at <c>$.classes[i].&lt;key&gt;</c>:
 /// <list type="bullet">
 /// <item>a suggested array that is not the creation spread; the HP tier <c>table</c>; starting training above its ceiling;</item>
 /// <item>weapon training other than <c>all</c> or <c>none</c>; an empty or repeating list of skills or damage types; a skill
@@ -31,6 +31,7 @@ namespace Dungeon.Core.ClassModel;
 /// <item>a feature with options and an <c>ability</c>; a linked ability that spends another pool than its feature, that the
 /// class links twice, or that is an <c>onHit</c> one linked by a feature; a trigger that is not the one of the linked ability's
 /// cost, or, without a linked ability, not <c>ownTurn</c> or <c>techniquePaid</c>;</item>
+/// <item>a feature with options and a <c>flag</c>; an effect kind of <see cref="ClassEffectKinds.Conditions"/> without one;</item>
 /// <item>a <c>hewUseCap</c> without an option that names <see cref="ClassEffectKinds.ExtraDice"/>, or such an option without
 /// the cap; a cap above that option's pool at a level;</item>
 /// <item>a ladder that is not one row for each level 1 to <see cref="ClassLevels.Built"/>, with the creation picks at level 1
@@ -555,7 +556,9 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             : ClassJson.Distinct(file, tagsField, ParseEnums<FeatureTag>(file, tagsField, f.Tags));
 
         string kindsField = Member(at, "effectKinds");
-        var kinds = f.EffectKinds is null ? ImmutableArray<string>.Empty : ClassEffectKinds.Read(file, kindsField, f.EffectKinds);
+        var kinds = f.EffectKinds is null
+            ? ImmutableArray<string>.Empty
+            : ClassEffectKinds.Read(file, kindsField, f.EffectKinds, conditions: f.Flag is not null);
         if (f.EffectKinds is not null && kinds.IsEmpty)
         {
             throw Fail(kindsField, "a feature names what it does.");
@@ -608,7 +611,14 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
                 triggerField, $"the trigger {ClassJson.Token(trigger)} is an ability's cost, and the feature links no ability.");
         }
 
-        return new ClassFeature(id, level, pool, tags, kinds, subject, options, ability, trigger);
+        string flagField = Member(at, "flag");
+        var flag = ClassJson.Flag(file, flagField, f.Flag);
+        if (flag is not null && !options.IsEmpty)
+        {
+            throw Fail(flagField, "a flag is what effectKinds leave; a feature with options has none.");
+        }
+
+        return new ClassFeature(id, level, pool, tags, kinds, subject, options, ability, trigger, flag);
     }
 
     private static ImmutableArray<LadderRow> ReadLadder(ContentFile file, string field, LadderDto?[]? items)
@@ -754,6 +764,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         [JsonPropertyName("trigger")] public string? Trigger { get; set; }
         [JsonPropertyName("options")] public string?[]? Options { get; set; }
         [JsonPropertyName("ability")] public string? Ability { get; set; }
+        [JsonPropertyName("flag")] public FlagDto? Flag { get; set; }
     }
 
     private sealed class LadderDto

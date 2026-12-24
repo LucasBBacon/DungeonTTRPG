@@ -74,6 +74,7 @@ public class HailguardTests
                 "\"conditions\": [",
                 "\"conditions\": [" + $$$"""{"id": "{{{Incapacitating}}}", "polarity": "harmful", "tier": "hard", "denies": {"action": true, "bonus": true}, "duration": [{"turns": 1}], "implies": ["cond.incapacitated"], "boss": {"downgrade": "none"}}, """,
                 StringComparison.Ordinal)),
+            ConditionFixtures.EquivalenceRows(Incapacitating),
         ]),
         pools: AbilityFixtures.PoolTable,
         items: [.. ItemFixtures.All, WeaponFixtures.Wand]);

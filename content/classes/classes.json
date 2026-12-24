@@ -19,7 +19,8 @@
      {"id": "feature.vanguard.techniques", "level": 1, "pool": "pool.techniques",
       "options": ["option.vanguard.press", "option.vanguard.hew", "option.vanguard.empower"]},
      {"id": "feature.vanguard.onslaught", "level": 1, "pool": "pool.surge", "effectKinds": ["action.extra"], "subject": "self", "trigger": "ownTurn"},
-     {"id": "feature.vanguard.momentum", "level": 1, "effectKinds": ["momentum.load", "cost.free.momentum"], "subject": "self", "trigger": "techniquePaid"}],
+     {"id": "feature.vanguard.momentum", "level": 1, "effectKinds": ["momentum.load", "cost.free.momentum"], "subject": "self", "trigger": "techniquePaid",
+      "flag": {"heldBy": "source", "display": "glint"}}],
    "ladder": [
      {"level": 1, "choice": "creationPicks"},
      {"level": 2, "choice": "talent", "options": ["talent.vanguard.drive_through", "talent.vanguard.pivot", "talent.vanguard.grim_resolve"],

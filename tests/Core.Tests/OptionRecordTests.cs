@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dungeon.Core.Canonical;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Content;
@@ -123,7 +124,8 @@ public class OptionRecordTests
     [Fact]
     public void The_effect_kind_lists_are_the_design_lists_sorted_and_disjoint()
     {
-        foreach (var list in new[] { ClassEffectKinds.Allowed, ClassEffectKinds.Forbidden })
+        ImmutableArray<string>[] lists = [ClassEffectKinds.Allowed, ClassEffectKinds.Forbidden, ClassEffectKinds.Conditions];
+        foreach (var list in lists)
         {
             Assert.Equal(list.Order(StringComparer.Ordinal).Distinct(StringComparer.Ordinal), list);
         }
@@ -143,7 +145,11 @@ public class OptionRecordTests
                 "movement.remainingZero", "verb.empower",
             ],
             ClassEffectKinds.Allowed);
-        Assert.Empty(ClassEffectKinds.Allowed.Intersect(ClassEffectKinds.Forbidden));
+        Assert.Equal(lists.Sum(l => l.Length), lists.SelectMany(l => l).Distinct(StringComparer.Ordinal).Count());
+
+        // A condition's kind is no class's to name (VG 9.2); ClassFlagTests has the flag block's exception.
+        Assert.True(ClassEffectKinds.IsCondition("movement.speedZero") && !ClassEffectKinds.IsKnown("movement.speedZero"));
+        Assert.False(ClassEffectKinds.IsCondition("movement.remainingZero"));
         Assert.True(ClassEffectKinds.IsKnown("movement.teleport") && ClassEffectKinds.IsForbidden("movement.teleport"));
         Assert.True(ClassEffectKinds.IsKnown("movement.remainingZero") && !ClassEffectKinds.IsForbidden("movement.remainingZero"));
         Assert.False(ClassEffectKinds.IsKnown("movement.fly"));

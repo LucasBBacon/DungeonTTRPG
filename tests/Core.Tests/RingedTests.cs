@@ -62,7 +62,8 @@ public sealed class RingedTests
     private static readonly RulesContext TransformR = RulesContext.Create(
         ItemFixtures.RepositoryWith(
             ("conditions/conditions.json", t => t.Replace(
-                "\"conditions\": [", "\"conditions\": [" + GashRecord + ", " + NickRecord + ", ", StringComparison.Ordinal))),
+                "\"conditions\": [", "\"conditions\": [" + GashRecord + ", " + NickRecord + ", ", StringComparison.Ordinal)),
+            ConditionFixtures.EquivalenceRows("test.ringed.nick", "test.ringed.gash")),
         items: ItemFixtures.All);
 
     // The scene: H (party, Strength 0, level `level`, rank `heroRank`) wearing `armour`, E (enemy, rank `enemyRank`) holding the two

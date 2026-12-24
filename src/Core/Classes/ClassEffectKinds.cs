@@ -9,8 +9,10 @@ using static Dungeon.Core.Content.ContentJson;
 namespace Dungeon.Core.ClassModel;
 
 /// <summary>
-/// The closed list of effect kinds a class record may name (VG 7.13; CL 6.3). A kind in neither part is a load refusal; a
-/// <see cref="Forbidden"/> one loads, so that a static check reports it.
+/// The closed vocabulary of effect kinds (VG 7.13, 9.2; CL 6.3), in three lists that share no kind. A kind in none of them is
+/// a load refusal. In a class record an <see cref="Allowed"/> kind loads; a <see cref="Forbidden"/> one loads, so that a static
+/// check reports it; and one of <see cref="Conditions"/> loads only beside a <c>flag</c> block, for the same reason. The
+/// condition equivalence table may name any of them.
 /// </summary>
 public static class ClassEffectKinds
 {
@@ -55,19 +57,61 @@ public static class ClassEffectKinds
             Empower,
         ];
 
+    /// <summary>What the conditions do (VG 9.2, VG-11), ordinal: the kinds of the condition equivalence table.</summary>
+    public static ImmutableArray<string> Conditions { get; } =
+        [
+            "action.deny",
+            "action.denyOneOf",
+            "attack.advantage",
+            "attack.disadvantage",
+            "attack.disadvantageVsOthers",
+            "attacksAgainst.advantage",
+            "attacksAgainst.byDistance",
+            "attacksAgainst.disadvantage",
+            "damage.overTime",
+            "grapple.hold",
+            "movement.crawl",
+            "movement.deny",
+            "movement.fear",
+            "movement.speedZero",
+            "reaction.deny",
+            "save.reflex.advantage",
+            "save.reflex.autoFail",
+            "skill.disadvantage",
+        ];
+
     /// <summary>True if no class may grant <paramref name="kind"/>.</summary>
     public static bool IsForbidden(string kind) => Contains(Forbidden, kind);
 
-    /// <summary>True if <paramref name="kind"/> is in either list, so a record that names it loads.</summary>
+    /// <summary>
+    /// True if <paramref name="kind"/> is in <see cref="Allowed"/> or <see cref="Forbidden"/>, so any class record that names
+    /// it loads.
+    /// </summary>
     public static bool IsKnown(string kind) => Contains(Allowed, kind) || Contains(Forbidden, kind);
 
-    /// <summary>A required list of known, distinct effect kinds; it may be empty.</summary>
-    internal static ImmutableArray<string> Read(ContentFile file, string field, string?[]? items)
+    /// <summary>True if <paramref name="kind"/> is what a condition does.</summary>
+    public static bool IsCondition(string kind) => Contains(Conditions, kind);
+
+    /// <summary>
+    /// A required list of known, distinct effect kinds; it may be empty. A kind of <see cref="Conditions"/> is refused unless
+    /// <paramref name="conditions"/> is true.
+    /// </summary>
+    internal static ImmutableArray<string> Read(ContentFile file, string field, string?[]? items, bool conditions = false)
     {
         var kinds = RuleStrings(file, field, items);
         for (int i = 0; i < kinds.Length; i++)
         {
-            if (!IsKnown(kinds[i]))
+            if (IsCondition(kinds[i]))
+            {
+                if (!conditions)
+                {
+                    throw new ContentLoadException(
+                        file.Name,
+                        Item(field, i),
+                        $"\"{kinds[i]}\" is what a condition does; a class record names it only beside a flag block (VG 9.2).");
+                }
+            }
+            else if (!IsKnown(kinds[i]))
             {
                 throw new ContentLoadException(file.Name, Item(field, i), $"unknown class effect kind \"{kinds[i]}\".");
             }
@@ -123,6 +167,14 @@ internal static class ClassJson
             ? wave
             : throw new ContentLoadException(file.Name, field, $"unknown wave \"{text}\".");
     }
+
+    /// <summary>The optional <c>flag</c> block at the path <paramref name="at"/>; both its keys are required.</summary>
+    public static ClassFlag? Flag(ContentFile file, string at, FlagDto? dto) =>
+        dto is null
+            ? null
+            : new ClassFlag(
+                ParseLowerEnum<FlagHolder>(file, Member(at, "heldBy"), dto.HeldBy),
+                ParseLowerEnum<FlagDisplay>(file, Member(at, "display"), dto.Display));
 
     /// <summary>
     /// Refuses, at <paramref name="at"/> of <paramref name="file"/>, a record whose string <paramref name="key"/> is missing or
