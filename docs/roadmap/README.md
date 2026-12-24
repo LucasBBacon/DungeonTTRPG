@@ -4993,7 +4993,7 @@ Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20a-2 (th
 
 ### M1-20a-2 notes for owners
 
-M1-20a-2 ([plan](../superpowers/plans/2026-12-24-m1-20a-2-the-checks.md)). PR: (filled in by the lead). It is the second
+M1-20a-2 ([plan](../superpowers/plans/2026-12-24-m1-20a-2-the-checks.md)). PR: [#143](https://github.com/LucasBBacon/DungeonTTRPG/pull/143). It is the second
 of seven PRs for M1-20.
 
 **What was built.** The design rules of the Vanguard's level-1 kit are now checked on every test run and in CI
