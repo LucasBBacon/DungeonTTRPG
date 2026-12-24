@@ -45,6 +45,7 @@ public sealed class RulesContext
     private readonly ImmutableArray<VerbDefinition> _verbs;
     private readonly ImmutableArray<PropertyDefinition> _properties;
     private readonly ImmutableArray<ArmourVerbDefinition> _armourVerbs;
+    private readonly ImmutableArray<ClassDefinition> _classes;
     private readonly ImmutableArray<OptionDefinition> _options;
     private readonly ImmutableArray<StanceDefinition> _stances;
 
@@ -84,6 +85,7 @@ public sealed class RulesContext
         ImmutableArray<VerbDefinition> verbs,
         ImmutableArray<PropertyDefinition> properties,
         ImmutableArray<ArmourVerbDefinition> armourVerbs,
+        ImmutableArray<ClassDefinition> classes,
         ImmutableArray<OptionDefinition> options,
         ImmutableArray<StanceDefinition> stances)
     {
@@ -104,6 +106,7 @@ public sealed class RulesContext
         _verbs = verbs;
         _properties = properties;
         _armourVerbs = armourVerbs;
+        _classes = classes;
         _options = options;
         _stances = stances;
         _implied = ImpliedIds(conditions);
@@ -133,6 +136,7 @@ public sealed class RulesContext
         _verbs = other._verbs;
         _properties = other._properties;
         _armourVerbs = other._armourVerbs;
+        _classes = other._classes;
         _options = other._options;
         _stances = other._stances;
         _implied = other._implied;
@@ -161,6 +165,7 @@ public sealed class RulesContext
         ImmutableArray<VerbDefinition>.Empty,
         ImmutableArray<PropertyDefinition>.Empty,
         ImmutableArray<ArmourVerbDefinition>.Empty,
+        ImmutableArray<ClassDefinition>.Empty,
         ImmutableArray<OptionDefinition>.Empty,
         ImmutableArray<StanceDefinition>.Empty);
 
@@ -237,6 +242,7 @@ public sealed class RulesContext
             content.All<VerbDefinition>(),
             content.All<PropertyDefinition>(),
             content.All<ArmourVerbDefinition>(),
+            content.All<ClassDefinition>(),
             content.All<OptionDefinition>(),
             content.All<StanceDefinition>());
         context.CheckFixtureProperties(items ?? ImmutableArray<ItemDefinition>.Empty);
@@ -681,6 +687,9 @@ public sealed class RulesContext
     /// <see cref="Items.Armour.VerbStatus"/> since M1-17c.
     /// </summary>
     public ArmourVerbDefinition? FindArmourVerb(string id) => Find(_armourVerbs, id, a => a.Id);
+
+    /// <summary>The class record <paramref name="id"/> of <c>classes/classes.json</c> (CL 12.1), or null if there is none.</summary>
+    public ClassDefinition? FindClass(string id) => Find(_classes, id, c => c.Id);
 
     /// <summary>The class option record <paramref name="id"/> of <c>classes/options.json</c> (VG 13.1), or null if there is none.</summary>
     public OptionDefinition? FindOption(string id) => Find(_options, id, o => o.Id);

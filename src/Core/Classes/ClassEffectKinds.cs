@@ -126,8 +126,8 @@ internal static class ClassJson
         }
     }
 
-    // An entry as content writes it: an enum value is its member name with the first letter in lower case.
-    private static string Token<T>(T value)
+    /// <summary>A value as content writes it: an enum value is its member name with the first letter in lower case.</summary>
+    public static string Token<T>(T value)
     {
         string text = value?.ToString() ?? "";
         return value is Enum && text.Length > 0 ? char.ToLowerInvariant(text[0]) + text.Substring(1) : text;

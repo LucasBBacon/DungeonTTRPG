@@ -829,4 +829,15 @@ public class OpportunityAttackTests
         Assert.Equal(expected, Attackers(r));
         Assert.IsType<UnitMoved>(r.Events[^1]);
     }
+
+    // M1-19a: the content's own record, react.opportunity, attacks for the unit that holds it and for no other.
+    [Fact]
+    public void The_shipped_opportunity_attack_fires_for_its_holder_only()
+    {
+        var r = Ok(Fight(Hero(1, 2, 2), Foe(3, 3, 2, 12, "react.opportunity"), Foe(4, 3, 1, 12, Disengage)), Move(Direction.W));
+
+        Assert.Equal([E3], Attackers(r));
+        Assert.True(Used(r.State, E3));
+        Assert.False(Used(r.State, E4));
+    }
 }
