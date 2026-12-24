@@ -15,18 +15,21 @@ namespace Dungeon.Core.ClassModel;
 /// <summary>
 /// The class records, <c>classes/classes.json</c>: <c>{"classes": [...]}</c>, one <see cref="ClassDefinition"/> per class, ids
 /// starting <c>class.</c> (CL 12.1). Every key of a class is required. A feature's <c>pool</c>, <c>tags</c>,
-/// <c>effectKinds</c>, <c>subject</c> and <c>options</c>, and a ladder row's <c>options</c> and <c>recommended</c>, are
-/// optional. Refused at <c>$.classes[i].&lt;key&gt;</c>:
+/// <c>effectKinds</c>, <c>subject</c>, <c>options</c> and <c>ability</c>, and a ladder row's <c>options</c> and
+/// <c>recommended</c>, are optional. Refused at <c>$.classes[i].&lt;key&gt;</c>:
 /// <list type="bullet">
 /// <item>a suggested array that is not the creation spread; the HP tier <c>table</c>; starting training above its ceiling;</item>
 /// <item>weapon training other than <c>all</c> or <c>none</c>; an empty or repeating list of skills or damage types; a skill
 /// count the list cannot meet; default picks that are not <c>skillCount</c> of the list's skills in skill order, or not one of
 /// the class's stances;</item>
-/// <item>grants out of level or ordinal order; an ability that an earlier grants row holds; a granted ability that is an
-/// <c>onHit</c> or a gear one;</item>
+/// <item>grants out of level or ordinal order; an ability that an earlier grants row holds; a granted ability that is a gear
+/// one; a granted <c>ability.*</c> or <c>onHit</c> one that no feature or option links, or that is granted at another level
+/// than its link's (<see cref="ClassLinks"/>);</item>
 /// <item>a feature that does not have exactly one of <c>effectKinds</c> (with a <c>subject</c>) and <c>options</c> (with a
 /// pool); a feature id that repeats, in the class or in an earlier one; a pool that is not the class's; an option that spends
 /// another pool;</item>
+/// <item>a feature with options and an <c>ability</c>; a linked ability that spends another pool than its feature, that the
+/// class links twice, or that is an <c>onHit</c> one linked by a feature;</item>
 /// <item>a ladder that is not one row for each level 1 to <see cref="ClassLevels.Built"/>, with the creation picks at level 1
 /// and the subclass at level 3; a recommended option that is not one of its row's;</item>
 /// <item>an id that names no record; a class, feature or ladder option without its name string <c>&lt;id&gt;.name</c>; a
@@ -39,7 +42,6 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
     /// <summary>The file name.</summary>
     public const string File = "classes/classes.json";
 
-    private const string AbilitiesFile = "abilities/abilities.json";
     private const int SubclassLevel = 3;
 
     // The creation spread (SM 5.1).
@@ -79,9 +81,11 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             ClassJson.NeedString(set, File, Member(at, "id"), c.Id + ".name", StringField.Name);
             NeedRecords<PoolRecord>(set, Member(at, "pools"), c.Pools, PoolsKind.File);
             NeedRecords<StanceDefinition>(set, Member(at, "stances"), c.Stances, StancesKind.File);
-            ResolveGrants(set, Member(at, "grants"), c.Grants);
             RefuseSharedFeatures(rows, i);
+
+            // Before the grants, so that a broken link is reported before a grant that relies on it.
             ResolveFeatures(set, Member(at, "features"), c.Features);
+            ResolveGrants(set, Member(at, "grants"), c.Grants, ClassLinks.Of(set, c));
             ResolveLadder(set, Member(at, "ladder"), c.Ladder);
         }
     }
@@ -109,7 +113,11 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         return names.ToImmutable();
     }
 
-    private static void ResolveGrants(ContentSet set, string field, ImmutableArray<ClassGrant> grants)
+    // A grant needs its link, at the link's level. The rule goes one way until M1-20e: a linked ability that no row grants is
+    // not refused, because each is granted only by the step that makes it act. The universal ids (act.*, react.*) need no
+    // link, unless they are onHit.
+    private static void ResolveGrants(
+        ContentSet set, string field, ImmutableArray<ClassGrant> grants, ImmutableArray<ClassLink> links)
     {
         for (int i = 0; i < grants.Length; i++)
         {
@@ -117,13 +125,36 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             for (int j = 0; j < grants[i].Abilities.Length; j++)
             {
                 string at = Item(abilitiesField, j);
-                var ability = NeedRecord<AbilityDefinition>(set, at, grants[i].Abilities[j], AbilitiesFile);
-                if (ability.Cost.Kind == CostKind.OnHit || ability.Id.StartsWith("ability.item.", StringComparison.Ordinal))
+                var ability = NeedRecord<AbilityDefinition>(set, at, grants[i].Abilities[j], ClassJson.AbilitiesFile);
+                if (ability.Id.StartsWith("ability.item.", StringComparison.Ordinal))
                 {
-                    throw Fail(at, $"\"{ability.Id}\" is an onHit or a gear ability; a class grants neither.");
+                    throw Fail(at, $"\"{ability.Id}\" is a gear ability; a class does not grant one.");
+                }
+
+                if (ability.Cost.Kind == CostKind.OnHit || ability.Id.StartsWith("ability.", StringComparison.Ordinal))
+                {
+                    NeedLink(at, ability.Id, grants[i].Level, links);
                 }
             }
         }
+    }
+
+    private static void NeedLink(string at, string ability, int level, ImmutableArray<ClassLink> links)
+    {
+        foreach (var link in links)
+        {
+            if (string.Equals(link.Ability, ability, StringComparison.Ordinal))
+            {
+                if (link.Level != level)
+                {
+                    throw Fail(at, $"\"{ability}\" arrives at level {Text(link.Level)}, with \"{link.Option ?? link.Feature}\".");
+                }
+
+                return;
+            }
+        }
+
+        throw Fail(at, $"\"{ability}\" is linked by no feature or option of the class.");
     }
 
     // Features are not content records, so the loader does not see an id that two classes use; ReadFeatures refuses one that a
@@ -151,11 +182,23 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
 
     private static void ResolveFeatures(ContentSet set, string field, ImmutableArray<ClassFeature> features)
     {
+        var linked = ImmutableArray.CreateBuilder<string>();
         for (int i = 0; i < features.Length; i++)
         {
             string at = Item(field, i);
             var feature = features[i];
             ClassJson.NeedString(set, File, Member(at, "id"), feature.Id + ".name", StringField.Name);
+            if (feature.Ability is { } id)
+            {
+                string abilityAt = Member(at, "ability");
+                if (ClassJson.NeedAbility(set, File, abilityAt, id, feature.Pool).Cost.Kind == CostKind.OnHit)
+                {
+                    throw Fail(abilityAt, $"\"{id}\" is an onHit ability; an option links one, not a feature.");
+                }
+
+                LinkOnce(linked, abilityAt, id);
+            }
+
             for (int j = 0; j < feature.Options.Length; j++)
             {
                 string optionAt = Item(Member(at, "options"), j);
@@ -164,8 +207,20 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
                 {
                     throw Fail(optionAt, $"\"{option.Id}\" spends \"{option.Pool}\", not the feature's pool \"{feature.Pool}\".");
                 }
+
+                LinkOnce(linked, optionAt, option.Ability); // the option's own kind resolves the ability
             }
         }
+    }
+
+    private static void LinkOnce(ImmutableArray<string>.Builder linked, string at, string ability)
+    {
+        if (linked.Contains(ability))
+        {
+            throw Fail(at, $"\"{ability}\" is linked twice.");
+        }
+
+        linked.Add(ability);
     }
 
     private static void ResolveLadder(ContentSet set, string field, ImmutableArray<LadderRow> ladder)
@@ -478,6 +533,13 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             throw Fail(poolField, "a feature with options names the pool they spend.");
         }
 
+        string abilityField = Member(at, "ability");
+        string? ability = f.Ability is null ? null : Id(file, abilityField, f.Ability).Value;
+        if (ability is not null && !options.IsEmpty)
+        {
+            throw Fail(abilityField, "a feature with options has no ability of its own; each option links one.");
+        }
+
         string subjectField = Member(at, "subject");
         FeatureSubject? subject = f.Subject is null ? null : ParseLowerEnum<FeatureSubject>(file, subjectField, f.Subject);
         if (subject is null != kinds.IsEmpty)
@@ -485,7 +547,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             throw Fail(subjectField, "a feature with effectKinds, and only one, names its subject.");
         }
 
-        return new ClassFeature(id, level, pool, tags, kinds, subject, options);
+        return new ClassFeature(id, level, pool, tags, kinds, subject, options, ability);
     }
 
     private static ImmutableArray<LadderRow> ReadLadder(ContentFile file, string field, LadderDto?[]? items)
@@ -628,6 +690,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         [JsonPropertyName("effectKinds")] public string?[]? EffectKinds { get; set; }
         [JsonPropertyName("subject")] public string? Subject { get; set; }
         [JsonPropertyName("options")] public string?[]? Options { get; set; }
+        [JsonPropertyName("ability")] public string? Ability { get; set; }
     }
 
     private sealed class LadderDto

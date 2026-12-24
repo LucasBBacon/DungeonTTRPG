@@ -65,14 +65,18 @@ public sealed record OptionRank(int Rank, int MinClassLevel, ImmutableArray<stri
     }
 }
 
-/// <summary>A class option bought from a pool, with its ranks in rising order (VG 6.5, 9.1, 13.1).</summary>
+/// <summary>
+/// A class option bought from a pool, with its ranks in rising order (VG 6.5, 9.1, 13.1). <paramref name="Ability"/> is the
+/// ability record it is used through, which spends the same pool.
+/// </summary>
 public sealed record OptionDefinition(
     string File,
     string Id,
     string Pool,
     RankCategory RankCategory,
     ImmutableArray<OptionTag> Tags,
-    ImmutableArray<OptionRank> Ranks)
+    ImmutableArray<OptionRank> Ranks,
+    string Ability)
     : ContentRecord(File, Id)
 {
     /// <summary>The highest rank whose level <paramref name="classLevel"/> has reached; 0 below the first rank.</summary>
@@ -93,23 +97,25 @@ public sealed record OptionDefinition(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(5);
+        w.BeginRecord(6);
         w.String(0, Id);
         w.String(1, Pool);
         w.Enum(2, RankCategory);
         w.List(3, Tags, (iw, tag) => iw.Enum(0, tag));
         w.List(4, Ranks, (iw, rank) => iw.Record(0, rank));
+        w.String(5, Ability);
         w.EndRecord();
     }
 }
 
 /// <summary>
 /// The class option records, <c>classes/options.json</c>: <c>{"options": [...]}</c>, one <see cref="OptionDefinition"/> per
-/// option, ids starting <c>option.</c>. Every key is required: <c>id</c>, <c>pool</c>, <c>rankCategory</c>, <c>tags</c> (may
-/// be empty) and <c>ranks</c>, each <c>{"rank", "minClassLevel", "effectKinds"}</c>. Refused at
+/// option, ids starting <c>option.</c>. Every key is required: <c>id</c>, <c>pool</c>, <c>ability</c>, <c>rankCategory</c>,
+/// <c>tags</c> (may be empty) and <c>ranks</c>, each <c>{"rank", "minClassLevel", "effectKinds"}</c>. Refused at
 /// <c>$.options[i].&lt;key&gt;</c>: no rank; ranks that do not run 1, 2, 3 in order; a rank whose level is not above the rank
 /// before; a rank with no effect kind, or one <see cref="ClassEffectKinds"/> does not know; a repeated tag or effect kind; a
-/// pool that is not a <see cref="PoolKind.Named"/> pool record; an option without its name string <c>&lt;id&gt;.name</c>.
+/// pool that is not a <see cref="PoolKind.Named"/> pool record; an ability that names no record or spends another pool; an
+/// option without its name string <c>&lt;id&gt;.name</c>.
 /// </summary>
 public sealed class OptionsKind : ContentKind, INamedRecordSource
 {
@@ -153,6 +159,7 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
                     FileName, Member(at, "pool"), $"\"{option.Pool}\" names no named pool of {PoolsKind.File}.");
             }
 
+            ClassJson.NeedAbility(set, FileName, Member(at, "ability"), option.Ability, option.Pool);
             ClassJson.NeedString(set, FileName, Member(at, "id"), option.Id + ".name", StringField.Name);
         }
     }
@@ -175,6 +182,7 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
     {
         string id = ItemsKind.PrefixedId(file, Member(at, "id"), o.Id, "option.");
         string pool = Id(file, Member(at, "pool"), o.Pool).Value;
+        string ability = Id(file, Member(at, "ability"), o.Ability).Value;
         var category = ParseLowerEnum<RankCategory>(file, Member(at, "rankCategory"), o.RankCategory);
 
         string tagsField = Member(at, "tags");
@@ -191,7 +199,8 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
             pool,
             category,
             ClassJson.Distinct(file, tagsField, tags.MoveToImmutable()),
-            ReadRanks(file, Member(at, "ranks"), o.Ranks));
+            ReadRanks(file, Member(at, "ranks"), o.Ranks),
+            ability);
     }
 
     private static ImmutableArray<OptionRank> ReadRanks(ContentFile file, string field, RankDto?[]? items)
@@ -248,6 +257,7 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
     {
         [JsonPropertyName("id")] public string? Id { get; set; }
         [JsonPropertyName("pool")] public string? Pool { get; set; }
+        [JsonPropertyName("ability")] public string? Ability { get; set; }
         [JsonPropertyName("rankCategory")] public string? RankCategory { get; set; }
         [JsonPropertyName("tags")] public string?[]? Tags { get; set; }
         [JsonPropertyName("ranks")] public RankDto?[]? Ranks { get; set; }

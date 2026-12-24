@@ -146,7 +146,7 @@ public class ClassRecordTests
     [InlineData("\"act.attack\", \"act.dash\"", "\"act.dash\", \"act.attack\"", "grants[0].abilities[1]", "out of ordinal order")]
     [InlineData("\"react.opportunity\"]", "\"react.other\"]", "grants[0].abilities[13]", "names no record of abilities/abilities.json")]
     [InlineData("\"react.opportunity\"]", "\"react.opportunity\", \"react.opportunity\"]", "grants[0].abilities[14]", "appears twice")]
-    [InlineData("\"act.attack\", ", "\"ability.item.raise\", \"act.attack\", ", "grants[0].abilities[0]", "a class grants neither")] // a shipped gear ability (cost bonus): only the gear rule can refuse it
+    [InlineData("\"act.attack\", ", "\"ability.item.raise\", \"act.attack\", ", "grants[0].abilities[0]", "a class does not grant one")] // a shipped gear ability (cost bonus): only the gear rule can refuse it
     [InlineData("\"react.opportunity\"]}]", "\"react.opportunity\"]}, {\"level\": 1, \"abilities\": []}]", "grants[1].level", "rising level order")]
     [InlineData("\"react.opportunity\"]}]", "\"react.opportunity\"]}, {\"level\": 2, \"abilities\": [\"act.dash\"]}]", "grants[1].abilities[0]", "\"act.dash\" is already granted at level 1.")]
     [InlineData("{\"level\": 1, \"abilities\"", "{\"level\": 4, \"abilities\"", "grants[0].level", "the built levels are 1 to 3")]
@@ -255,7 +255,7 @@ public class ClassRecordTests
             c with { Grants = [c.Grants[0] with { Level = 2 }] }, c with { Grants = [c.Grants[0] with { Abilities = [] }] },
             WithFeature(f => f with { Id = "feature.other" }), WithFeature(f => f with { Level = 2 }), WithFeature(f => f with { Pool = null }),
             WithFeature(f => f with { Tags = [] }), WithFeature(f => f with { EffectKinds = [] }), WithFeature(f => f with { Subject = null }),
-            WithFeature(f => f with { Options = ["option.a"] }),
+            WithFeature(f => f with { Options = ["option.a"] }), WithFeature(f => f with { Ability = null }),
             WithRow(r => r with { Level = 3 }), WithRow(r => r with { Choice = LadderChoice.Subclass }), WithRow(r => r with { Options = [] }),
             WithRow(r => r with { Recommended = null }), c with { FallbackDamageTypes = [] },
         ];

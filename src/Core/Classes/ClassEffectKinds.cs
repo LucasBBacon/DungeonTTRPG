@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
 using Dungeon.Core.Validation;
@@ -76,6 +77,9 @@ public static class ClassEffectKinds
 /// <summary>The JSON readers the class content kinds share.</summary>
 internal static class ClassJson
 {
+    /// <summary>The file of the ability records a class names.</summary>
+    public const string AbilitiesFile = "abilities/abilities.json";
+
     private const string Strings = "strings/en.json";
 
     /// <summary><paramref name="items"/> as given, refused at the later index if an entry repeats.</summary>
@@ -125,6 +129,20 @@ internal static class ClassJson
             throw new ContentLoadException(
                 file, at, $"there is no {field.ToString().ToLowerInvariant()} string \"{key}\" in {Strings}.");
         }
+    }
+
+    /// <summary>
+    /// The ability <paramref name="id"/> that a feature or an option links, refused at <paramref name="at"/> of
+    /// <paramref name="file"/> if it names no record, or does not spend <paramref name="pool"/>, the linker's (null for none).
+    /// </summary>
+    public static AbilityDefinition NeedAbility(ContentSet set, string file, string at, string id, string? pool)
+    {
+        var ability = set.Find<AbilityDefinition>(id)
+            ?? throw new ContentLoadException(file, at, $"\"{id}\" names no record of {AbilitiesFile}.");
+        return string.Equals(ability.Pool?.PoolId, pool, StringComparison.Ordinal)
+            ? ability
+            : throw new ContentLoadException(
+                file, at, $"\"{id}\" spends \"{ability.Pool?.PoolId ?? "no pool"}\", not \"{pool ?? "no pool"}\".");
     }
 
     /// <summary>

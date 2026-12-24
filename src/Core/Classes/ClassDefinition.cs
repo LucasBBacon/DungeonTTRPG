@@ -76,6 +76,8 @@ public enum FeatureSubject
 /// <summary>
 /// A class feature: the level it arrives at, the pool it spends (null for none), its tags, and either the effect kinds it
 /// names, with their <paramref name="Subject"/>, or the <paramref name="Options"/> bought from its pool.
+/// <paramref name="Ability"/> is the ability record the feature is used through, or null; a feature with options has none,
+/// since each option links its own (<see cref="ClassLinks"/>).
 /// </summary>
 public sealed record ClassFeature(
     string Id,
@@ -84,13 +86,14 @@ public sealed record ClassFeature(
     ImmutableArray<FeatureTag> Tags,
     ImmutableArray<string> EffectKinds,
     FeatureSubject? Subject,
-    ImmutableArray<string> Options)
+    ImmutableArray<string> Options,
+    string? Ability = null)
     : ICanonical
 {
     /// <inheritdoc />
     public void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(7);
+        w.BeginRecord(8);
         w.String(0, Id);
         w.Int32(1, Level);
         w.OptionalString(2, Pool);
@@ -98,6 +101,7 @@ public sealed record ClassFeature(
         w.List(4, EffectKinds, (iw, kind) => iw.String(0, kind));
         w.OptionalString(5, Subject?.ToString());
         w.List(6, Options, (iw, option) => iw.String(0, option));
+        w.OptionalString(7, Ability);
         w.EndRecord();
     }
 }

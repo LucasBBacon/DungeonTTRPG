@@ -22,6 +22,7 @@ public class OptionRecordTests
         var option = RulesContext.Create(ItemFixtures.Repository()).FindOption(id)!;
 
         Assert.Equal(("pool.techniques", RankCategory.Core), (option.Pool, option.RankCategory));
+        Assert.Equal(id.Replace("option.", "ability.", StringComparison.Ordinal), option.Ability);
         Assert.Equal(tags, string.Join(',', option.Tags));
         var rank = Assert.Single(option.Ranks);
         Assert.Equal((1, 1, kinds), (rank.Rank, rank.MinClassLevel, string.Join(',', rank.EffectKinds)));
@@ -41,7 +42,7 @@ public class OptionRecordTests
     {
         string[] kinds = ["verb.empower"];
         var signature = new OptionDefinition(
-            File, "option.test", "pool.techniques", RankCategory.Signature, [], [new(1, 3, [.. kinds]), new(2, 5, [.. kinds]), new(3, 7, [.. kinds])]);
+            File, "option.test", "pool.techniques", RankCategory.Signature, [], [new(1, 3, [.. kinds]), new(2, 5, [.. kinds]), new(3, 7, [.. kinds])], "ability.test");
         Assert.Equal(rank, signature.RankAt(level));
     }
 
@@ -80,24 +81,27 @@ public class OptionRecordTests
 
     // Resolve's refusals, on an appended option that no class offers: the class file resolves first.
     [Theory]
-    [InlineData("pool.unknown", "pool", "names no named pool")]
-    [InlineData("pool.test", "pool", "names no named pool")] // a turn allowance
-    [InlineData("pool.techniques", "id", "there is no name string")] // no option.test.name string
-    public void Option_reference_refusals(string pool, string field, string says) =>
+    [InlineData("pool.unknown", "ability.vanguard.hew", "pool", "names no named pool")]
+    [InlineData("pool.test", "ability.vanguard.hew", "pool", "names no named pool")] // a turn allowance
+    [InlineData("pool.techniques", "ability.vanguard.hew", "id", "there is no name string")] // no option.test.name string
+    [InlineData("pool.techniques", "ability.vanguard.cut", "ability", "names no record of abilities/abilities.json")]
+    [InlineData("pool.techniques", "ability.vanguard.patch_up", "ability", "spends \"pool.second_wind\", not \"pool.techniques\"")]
+    [InlineData("pool.techniques", "act.dash", "ability", "spends \"no pool\"")]
+    public void Option_reference_refusals(string pool, string ability, string field, string says) =>
         RefusedSaying(
             File,
             "$.options[3]." + field,
             says,
             Append(PoolsKind.File, "  {\"id\": \"pool.test\", \"kind\": \"turnAllowance\", \"refill\": \"turn\", \"max\": {\"byLevel\": [1, 1, 1]}}"),
-            Append(File, $"  {{\"id\": \"option.test\", \"pool\": \"{pool}\", \"rankCategory\": \"other\", \"tags\": [], \"ranks\": [{HewRank}]}}"));
+            Append(File, $"  {{\"id\": \"option.test\", \"pool\": \"{pool}\", \"ability\": \"{ability}\", \"rankCategory\": \"other\", \"tags\": [], \"ranks\": [{HewRank}]}}"));
 
     [Fact]
     public void Every_field_of_an_option_record_is_in_the_canonical_bytes()
     {
-        var option = new OptionDefinition(File, "option.test", "pool.a", RankCategory.Core, [OptionTag.Damage], [new(1, 1, ["verb.empower"])]);
+        var option = new OptionDefinition(File, "option.test", "pool.a", RankCategory.Core, [OptionTag.Damage], [new(1, 1, ["verb.empower"])], "ability.a");
         OptionDefinition[] others =
         [
-            option with { Id = "option.other" }, option with { Pool = "pool.b" }, option with { RankCategory = RankCategory.Art },
+            option with { Id = "option.other" }, option with { Pool = "pool.b" }, option with { Ability = "ability.b" }, option with { RankCategory = RankCategory.Art },
             option with { Tags = [] }, option with { Ranks = [new(2, 1, ["verb.empower"])] },
             option with { Ranks = [new(1, 2, ["verb.empower"])] }, option with { Ranks = [new(1, 1, ["damage.extraDice"])] },
         ];

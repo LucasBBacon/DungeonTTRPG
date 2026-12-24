@@ -145,12 +145,17 @@ public class PoolRecordTests
     }
 
     /// <summary>
-    /// A guard for M1-20 to edit: until it ships Patch Up and Onslaught, nothing in the content spends a unit's pool, so the
-    /// maximums above are read by no use.
+    /// The content abilities that spend a unit's pool: the Vanguard's own, and no other. No unit holds one until M1-20b
+    /// grants Patch Up, so the maximums above are read by no use yet (<see cref="ClassLinkTests"/>).
     /// </summary>
     [Fact]
-    public void No_repository_ability_spends_a_unit_pool() =>
-        Assert.All(ItemFixtures.Repository().All<AbilityDefinition>(), a => Assert.Null(a.Pool));
+    public void Only_the_Vanguards_abilities_spend_a_unit_pool() =>
+        Assert.Equal(
+            [
+                ("ability.vanguard.empower", "pool.techniques"), ("ability.vanguard.hew", "pool.techniques"),
+                ("ability.vanguard.patch_up", "pool.second_wind"), ("ability.vanguard.press", "pool.techniques"),
+            ],
+            ItemFixtures.Repository().All<AbilityDefinition>().Where(a => a.Pool is not null).Select(a => (a.Id, a.Pool!.PoolId)));
 
     [Fact]
     public void A_fixture_pool_repeating_a_content_id_names_the_content_file()
