@@ -10,9 +10,10 @@ namespace Dungeon.Core.ClassModel;
 
 /// <summary>
 /// What Empower does on a weapon with the verb <paramref name="VerbId"/> (VG 6.6, 13.1), with its ranks in rising order.
-/// <paramref name="Wave"/> is the verb's; <paramref name="Payable"/> says whether a charge can be paid for the line;
-/// <paramref name="Flag"/> is the mark the line leaves (VG 9.2), null if it leaves none. A line has no field for dice or flat
-/// damage, because no line adds either.
+/// <paramref name="Wave"/> is the verb's; <paramref name="Payable"/> says whether a free allowance, such as a Momentum
+/// cash-in, may pay for the line (a Technique always may); <paramref name="Flag"/> is the mark the line leaves (VG 9.2), null if
+/// it leaves none. No line adds dice or flat damage: a line has no field for either, and its ranks may not name
+/// <see cref="ClassEffectKinds.ExtraDice"/>.
 /// </summary>
 public sealed record EmpowerLine(
     string File,
@@ -53,7 +54,8 @@ public sealed record EmpowerLine(
 /// <c>ranks</c>, as an option's. Refused at <c>$.lines[i].&lt;key&gt;</c>: a verb out of order, one that names no record, and
 /// <c>verb.aim</c> and <c>verb.graze</c>, which have no line; a wave that is not the verb's; no tag; what
 /// <see cref="OptionsKind"/> refuses in tags and ranks, except that a line with a <c>flag</c> may name what a condition does;
-/// a rank without its line string <c>empower.&lt;verb&gt;.rank&lt;n&gt;.text</c>, at <c>ranks[j]</c>. No rule of play reads the lines yet.
+/// the kind <c>damage.extraDice</c>; a rank without its line string <c>empower.&lt;verb&gt;.rank&lt;n&gt;.text</c>, at
+/// <c>ranks[j]</c>. The file is optional: without it there is no line, and nothing says so. No rule of play reads the lines yet.
 /// </summary>
 public sealed class EmpowerKind : ContentKind
 {
@@ -139,6 +141,9 @@ public sealed class EmpowerKind : ContentKind
 
         bool payable = Need(file, Member(at, "payable"), l.Payable);
         var flag = ClassJson.Flag(file, Member(at, "flag"), l.Flag);
+        string ranksField = Member(at, "ranks");
+        var ranks = OptionsKind.ReadRanks(file, ranksField, l.Ranks, conditions: flag is not null);
+        RefuseExtraDice(file, ranksField, ranks);
         return new EmpowerLine(
             file.Name,
             EmpowerLine.IdOf(verbId),
@@ -146,8 +151,24 @@ public sealed class EmpowerKind : ContentKind
             wave,
             tags,
             payable,
-            OptionsKind.ReadRanks(file, Member(at, "ranks"), l.Ranks, conditions: flag is not null),
+            ranks,
             flag);
+    }
+
+    // VG 6.6: "No line adds dice or flat damage", which keeps the table under HewCeiling. No kind names flat damage.
+    private static void RefuseExtraDice(ContentFile file, string field, ImmutableArray<OptionRank> ranks)
+    {
+        for (int i = 0; i < ranks.Length; i++)
+        {
+            int at = ranks[i].EffectKinds.IndexOf(ClassEffectKinds.ExtraDice);
+            if (at >= 0)
+            {
+                throw new ContentLoadException(
+                    file.Name,
+                    Item(Member(Item(field, i), "effectKinds"), at),
+                    $"\"{ClassEffectKinds.ExtraDice}\" is Hew's; no Empower line adds dice (VG 6.6).");
+            }
+        }
     }
 
     private sealed class LinesDto

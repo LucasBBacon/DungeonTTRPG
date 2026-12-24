@@ -2713,34 +2713,38 @@ a later speed raise cannot undo (D-18, [M1-10 rulings record](../superpowers/spe
 snapshot version, state digest shape, `GameState` validation and
 RulesVersion rise after M1-11's. Patch Up routes every HP gain through
 `Healing.Gain` (M1-13a), so heal cures such as Bleeding end. Carried
-from M1-13a: the `techniquePush` tag [built in M1-20a-1], and Techniques as
-real sources of the M1-13a condition records (through the ability `effects` object form).
+from M1-13a: the `techniquePush` tag [built in M1-20a-1; read from M1-20d], and Techniques as
+real sources of the M1-13a condition records (through the ability `effects` object form)
+[M1-20e, by Empower on Topple: no rank I Technique applies a condition itself. The
+object form's first Technique is M2-04's; M1-20f writes that carry].
 Carried from M1-14b: Bar the Way's stop applies inside the provoke stage
 (`Engine.Provoke`), when the opportunity attack hits and before the
-leaving step (VG 7.4, W 8), not through end-of-command trigger dispatch.
+leaving step (VG 7.4, W 8), not through end-of-command trigger dispatch [M1-20c].
 Carried from M1-16b-2:
 - lift `CheckOnHit` rule 6 (damage parts) for Hew, a separate damage part
   doubled on a crit (CL 8.3; M1-16b-2 Task 8) [the rule is lifted in
   M1-20a-1; the damage acts in M1-20d];
 - reread plan call 18's "at most one `onHit` taken per hit" (owner answer
-  2026-12-09, provisional) once Techniques are real `onHit` abilities;
+  2026-12-09, provisional) once Techniques are real `onHit` abilities [M1-20d];
 - reread the step-7 order: a taken `onHit` is chosen and paid before the
   damage roll, so if the damage kills the target its effects never land
-  but its cost is spent (W 7.5's order; M1-16b-2 Task 17).
+  but its cost is spent (W 7.5's order; M1-16b-2 Task 17) [M1-20d].
 Carried from M1-16c-2 and M1-16e: step 7 and record damage and effects
-on a Cleave hit.
+on a Cleave hit [M1-20d: step 7; the record damage and effects on a fixture
+record there, or carried by name to M1-22 with a Done-when box, as the
+M1-20d plan decides].
 Carried from M1-16e-1:
 - `IfKills` with Hew (owner answer 21): take the charge only when its
   own damage could turn the hit into a kill; carried from M1-16e-3:
-  `ifKills` never takes Keep Back, which deals no damage;
+  `ifKills` never takes Keep Back, which deals no damage [M1-20d];
 - the rereads of "at most one `onHit` per hit" and "paid before the
-  damage roll" above (W 7.5 followed literally; promoted call Q5).
+  damage roll" above (W 7.5 followed literally; promoted call Q5) [M1-20d].
 Carried from M1-16e-4: Bar the Way and Lunging (W:1066-1078). A grant
 taken before the stop: does the stop also end its unused squares? A
 grant taken after the stop adds, as Dash does. `Lunging.GrantedStep`
-must read the stopped marker accordingly.
+must read the stopped marker accordingly [M1-20c].
 Carried from M1-18a: Patch Up heals through `Healing.Gain` with its own
-new `HealSource` member.
+new `HealSource` member [M1-20b].
 Carried from M1-19a (the class, option and stance records exist; what
 they do is this step's):
 - the ability records of Patch Up, Onslaught and the Techniques, with the
@@ -2781,13 +2785,13 @@ other effect kinds beside the heal, reports a wrong subject at
 Carried from M1-19b:
 - Bar the Way reads `Unit.Class.Stances`. The stance does nothing until
   then, so `CreatedHeroTests.A_hero_with_and_without_its_stance_plays_the_same`
-  changes with it;
+  changes with it [M1-20c];
 - the first abilities that spend a class pool arrive here, so
   `PoolRecordTests.No_repository_ability_spends_a_unit_pool` is edited
   [M1-20a-1: it is now `Only_the_Vanguards_abilities_spend_a_unit_pool`];
-- use `ClassFixtures.Created` for a whole hero in tests;
+- use `ClassFixtures.Created` for a whole hero in tests [M1-20b to 20f];
 - for the owner: a Vanguard has one Onslaught for a whole M1 run, because
-  its pool refills only at a camp.
+  its pool refills only at a camp [M1-20b's notes].
 
 Carried from M1-20a-1, by PR:
 - M1-20a-2: `HewCeiling` reads `ClassTuning`, Hew's damage part and every rank and line, at the levels of
@@ -2801,27 +2805,52 @@ Carried from M1-20a-1, by PR:
   spender, since `pool.surge` has no ability until M1-20b. `AreaCapByLevel` takes its levels from
   `ClassLinks.Of`, and `ClassGatedContent` the linked ability ids. `ForbiddenClassGrant`
   (`content.CL122.ForbiddenClassGrant`) also reads `classes/empower.json`: today a forbidden effect kind on
-  an Empower line loads and nothing reports it (no shipped line has one). The summary of `ClassTuningKind`,
+  an Empower line loads and nothing reports it (no shipped line has one); so does `verb.empower`, a line that
+  names Empower itself. The summary of `ClassTuningKind`,
   which says that the limit divides by the hit rate, is reworded with `HewCeiling`.
+- M1-20a-2 also, from the final review of M1-20a-1:
+  - `cond.steeled`, `cond.unyielding` and `cond.composed` are defined in code (`Conditions.CoreDefinitions`),
+    so `conditions.equiv.json` has no row for them, and the loader neither asks for nor accepts one. The
+    planner decides whether `FlagNotCondition` covers them, or says why not.
+  - `HewCeiling` fails when `classes/tuning.json` is absent: the content loads without the file
+    (`ClassTuningTests.Without_its_file_the_content_loads_and_has_no_tuning`), and a loop over no levels
+    would pass. The same holds for a check over the Empower lines when `classes/empower.json` is absent or
+    its list is empty (`EmpowerLineTests.Without_its_file_the_content_loads_and_has_no_line`).
+  - A check that every granted ability that is not a universal action is linked. The loader
+    (`ClassesKind.ResolveGrants`) asks for a link of an `onHit` ability and of an id that starts `ability.`,
+    so a class ability with another id, such as `vanguard.x`, is granted without one. Nothing in the core
+    lists or tags the universal actions; the check needs that list.
+  - A check that a `techniquePush` belongs to a Technique, or the guard is M1-20d's (below).
 - M1-20a-2 also, one deferred item: tests for the loader behaviours of M1-20a-1 that were probed by hand and
-  have none. Refused: an empty `equiv`; the equivalence table without `conditions.json`; the lines file
-  without `verbs.json`; a line's empty `ranks`; `hitPermille` above 1000, `critPermille` below 0, a null in
-  `hewCeilingLevels`, and `validation` null or absent; a text whose string has the field `name`. Loads: a
-  null `flag`, read as no flag; an empty `lines`; a `minClassLevel` of 99; a crit rate equal to the hit rate.
-- M1-20b: Onslaught's record, hook and link; the `heal` block acts, and Patch Up is granted. It edits
-  `ClassLinkTests.No_class_grants_a_linked_ability_yet` and `A_held_Patch_Up_heals_nothing_yet`.
+  still have none. Refused: a text whose string has the field `name`. Loads: an empty `lines`; a
+  `minClassLevel` of 99; a crit rate equal to the hit rate.
+- M1-20b: Onslaught's record, hook and link; the `heal` block acts, and Patch Up is granted. A record joins
+  `grants` only in the commit that makes it act: the loader accepts Patch Up there today, and it would be
+  paid and heal nothing. `PropertiesKind.NeedGrant`'s refusal of a gear grant with a `heal` block goes when
+  the heal of a gear grant acts. It edits `ClassLinkTests.No_class_grants_a_linked_ability_yet`,
+  `A_held_Patch_Up_heals_nothing_yet` and `A_started_Vanguard_cannot_use_a_class_ability_yet`, and
+  `PropertyRecordTests.A_gear_grant_naming_an_ability_that_heals_is_refused`.
 - M1-20c: Bar the Way acts; its record, flag and text exist. The text does not tell movement granted after
   the stop, which counts, from a raised speed, which does not undo it (VG 7.4): reread it there.
 - M1-20d: a `weapon` damage part takes the weapon's type before `Damage.Roll`; `ChargeVoid` counts damage;
   `PropertiesKind.NeedGrant`'s refusal of a granted charge with damage parts goes when a charge's damage
   acts; Press and Hew are granted. Press's push reads `techniquePush` for the normal size limit (VG 6.5).
-  A forced part that `WeaponAttack` rebuilds must keep that mark. The texts of Press and Hew repeat the
-  figures of their records ("1 square", "1d4"), and no test ties the two; so does Push's Empower line (M1-20e).
-  It edits `ClassLinkTests.A_held_Hew_or_Empower_does_nothing_yet` and
-  `PropertyRecordTests.A_granted_charge_with_damage_parts_is_refused`.
+  A forced part that `WeaponAttack` rebuilds must keep that mark. Nothing ties the mark to a Technique: a gear
+  charge may carry it, and a weapon property may grant `ability.vanguard.press`. Before a rule reads it, either
+  M1-20a-2 has added the check or M1-20d adds the guard. A record joins `grants` only in the commit that makes
+  it act: the loader accepts a class grant of an `onHit` ability with damage, and the damage is dropped today
+  (with an effect beside it, after the hero has paid). The texts of Press and Hew repeat the
+  figures of their records ("1 square", "1d4"), and no test ties the two.
+  It edits `ClassLinkTests.A_held_Hew_or_Empower_does_nothing_yet`,
+  `A_held_Press_pushes_already_without_its_size_limit` and `A_started_Vanguard_cannot_use_a_class_ability_yet`,
+  and `PropertyRecordTests.A_granted_charge_with_damage_parts_is_refused`.
 - M1-20e: eight Empower lines act, and Empower is greyed on a Parry weapon; Empower is granted; the loader
-  then also refuses a linked ability that is not granted. It decides what Push's "up to 2" does on a weapon
-  whose verb already pushes 2.
+  then also refuses a linked ability that is not granted. Five M1 weapon properties already give their verb's
+  Empower line: Heavy Push (Push), Paired Throw (Nick), Long Skewer (Skewer), Wide Cleave (Cleave, and more)
+  and Lunge Guard (Lunge; refused on M1 items by `PropertyRules.NotInM1`, so not met in play yet). Empower is
+  greyed when no line would change anything (VG 6.5), so that no Technique is paid for nothing; for Push,
+  M1-20e decides what "up to 2" does on a weapon whose verb already pushes 2. The text of Push's line repeats
+  a figure ("up to 2 squares") that no record holds yet.
 - M1-20f: Momentum acts; its record, flag and text exist.
 
 **Done when:**

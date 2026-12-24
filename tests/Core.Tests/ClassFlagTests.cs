@@ -85,6 +85,12 @@ public class ClassFlagTests
         Assert.NotEqual(Digest.Of(momentum), Digest.Of(momentum with { Flag = null }));
     }
 
+    [Fact]
+    public void A_null_flag_reads_as_no_flag() =>
+        Assert.Null(
+            ItemFixtures.RepositoryWith(Swap(Classes, MomentumFlag, ",\n      \"flag\": null"))
+                .Find<ClassDefinition>("class.vanguard")!.Features[3].Flag);
+
     // --- The equivalence table ---
 
     [Fact]
@@ -126,6 +132,24 @@ public class ClassFlagTests
     [InlineData("[\"grapple.hold\"]", "[\"grapple.holds\"]", "$.equiv[5].effectKinds[0]", "unknown class effect kind")]
     [InlineData("[\"grapple.hold\"]", "[\"grapple.hold\", \"grapple.hold\"]", "$.equiv[5].effectKinds[1]", "appears twice")]
     public void Table_refusals(string from, string to, string field, string says) => RefusedSaying(Equiv, field, says, Swap(Equiv, from, to));
+
+    /// <summary>
+    /// A table that is there and empty still owes its rows: only an absent file is optional. <c>FlagNotCondition</c>
+    /// (M1-20a-2) would pass every flag against an empty table.
+    /// </summary>
+    [Fact]
+    public void An_empty_table_is_refused() =>
+        RefusedSaying(
+            Equiv, "$.equiv", "\"cond.bleeding\" of conditions/conditions.json has no row", (Equiv, _ => "{\"equiv\": []}"));
+
+    [Fact]
+    public void A_table_without_the_conditions_file_is_refused()
+    {
+        var ex = Assert.Throws<ContentLoadException>(
+            () => ContentLoader.Load(ItemFixtures.EditedRepository().Where(f => f.Name != "conditions/conditions.json")));
+        Assert.Equal((Equiv, "$.equiv[0].condition"), (ex.File, ex.Field));
+        Assert.Contains("\"cond.bleeding\" names no record of conditions/conditions.json", ex.Message, StringComparison.Ordinal);
+    }
 
     // One vocabulary: the table may name a class's kind, which is what makes a failing flag possible.
     [Fact]

@@ -856,6 +856,36 @@ public class PropertyRecordTests
         Assert.Contains("does nothing; a granted charge acts.", ex.Message, StringComparison.Ordinal);
     }
 
+    // M1-20a-1: no use reads a heal block until M1-20b, so the pool would be paid and the heal dropped. The hook alone loads.
+    [Theory]
+    [InlineData(", \"heal\": {\"kind\": \"healRecovery\", \"permille\": 500}", false)]
+    [InlineData("", true)]
+    public void A_gear_grant_naming_an_ability_that_heals_is_refused(string heal, bool loads)
+    {
+        const string Mend = "ability.item.test_mend";
+        var files = ItemFixtures.EditedRepository(
+        [
+            .. PropertyFixtures.Property(Gear(GrantOf(Mend)), "Test Gear"),
+            ("abilities/abilities.json", text => PropertyFixtures.InsertOrdinal(
+                text,
+                "id",
+                Mend,
+                $"{{\"id\": \"{Mend}\", \"kind\": \"limited\", \"cost\": \"bonus\", \"target\": {{\"shape\": \"self\"}}, \"hook\": \"raise\"{heal}, \"combatOnly\": true}}")),
+        ]);
+
+        var ex = Record.Exception(() => ContentLoader.Load(files));
+        if (loads)
+        {
+            Assert.Null(ex);
+            return;
+        }
+
+        var refused = Assert.IsType<ContentLoadException>(ex);
+        Assert.Equal(File, refused.File);
+        Assert.Equal($"$.properties[{PropertyFixtures.PropertyIndex(files, "prop.test_gear")}].grants.ability", refused.Field);
+        Assert.Contains("has a heal block", refused.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_gear_grant_naming_a_hook_ability_loads() =>
         Assert.Equal("act.dash", GearLoaded(GrantOf("act.dash")).Grants!.Ability);

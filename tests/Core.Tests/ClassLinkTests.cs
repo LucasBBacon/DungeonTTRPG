@@ -14,7 +14,10 @@ namespace Dungeon.Core.Tests;
 
 /// <summary>
 /// M1-20a-1 Task 2: the Vanguard's ability records, the <c>ability</c> link from a feature or an option, and the pins that
-/// the records change nothing in play until their steps grant them (Patch Up 20b; Press and Hew 20d; Empower 20e).
+/// the records change nothing in play until their steps grant them (Patch Up 20b; Press and Hew 20d; Empower 20e). What keeps
+/// them out of play is that no unit holds one. A hand-built unit that does is another matter: a held Hew or Empower does
+/// nothing, a held Patch Up pays and heals nothing, and a held Press acts, since it is offered, paid and pushes
+/// (<see cref="A_held_Press_pushes_already_without_its_size_limit"/>).
 /// </summary>
 public class ClassLinkTests
 {
@@ -159,6 +162,56 @@ public class ClassLinkTests
         Assert.Empty(Vanguard(set).Grants.SelectMany(g => g.Abilities).Intersect(linked));
         Assert.Empty(ClassFixtures.Created(1, 1, 1).Abilities.Intersect(linked));
         Assert.Empty(ClassFixtures.Started().FindUnit(H)!.Abilities.Intersect(linked));
+    }
+
+    /// <summary>
+    /// A Vanguard that a run starts holds none of the four, so a command that names one is refused and changes nothing, in a
+    /// fight and out of one. M1-20b edits this for Patch Up. The other three stay refused when they are granted, but as
+    /// <see cref="CommandError.OnHitOnly"/>: M1-20d and 20e edit this for them.
+    /// </summary>
+    [Theory]
+    [InlineData(PatchUp)]
+    [InlineData("ability.vanguard.press")]
+    [InlineData("ability.vanguard.hew")]
+    [InlineData("ability.vanguard.empower")]
+    public void A_started_Vanguard_cannot_use_a_class_ability_yet(string id)
+    {
+        var calm = ClassFixtures.Started(null, ToughFoe(2, 2, 1));
+        foreach (var s in new[] { calm, InFight(calm, H, F) })
+        {
+            foreach (AbilityTarget target in new AbilityTarget[] { new SelfTarget(), new UnitsTarget([F]) })
+            {
+                AssertRefused(R, s, new UseAbilityCommand(H, id, target), CommandError.UnknownAbility);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Press is the one record of the four that acts if a unit holds it, which only a unit built by hand does: the push of
+    /// M1-16e-3 offers it on a hit, takes a Technique for it and pushes 1. Nothing reads its <c>techniquePush</c> mark, so it
+    /// also moves a target over the normal size limit (VG 6.5). M1-20d grants Press, applies the limit, and edits this.
+    /// </summary>
+    [Theory]
+    [InlineData(UnitSize.Medium)]
+    [InlineData(UnitSize.Huge)]
+    public void A_held_Press_pushes_already_without_its_size_limit(UnitSize size)
+    {
+        var made = ClassFixtures.Created(1, 1, 1);
+        var hero = made with { Abilities = ["ability.vanguard.press", .. made.Abilities] };
+        GameState Scene(ulong seed) =>
+            InFight(GameState.Create(ClassFixtures.Field, [hero, ToughFoe(2, 2, 1) with { Size = size }], seed, hero: H), H, F);
+        StepResult Hit(GameState s) => Use(R, s, H, F, AttackMode.Unarmed);
+        var asked = Hit(Scene(SeedWhere(Scene, Hit, PlainHit))).State;
+        Assert.Equal(DecisionKind.OnHit, asked.Pending!.Kind);
+        Assert.Equal("ability.vanguard.press", asked.Resolution!.Candidate);
+        long held = Pools.Current(R, asked, H, "pool.techniques");
+
+        var r = Engine.Apply(asked, new AnswerDecisionCommand(asked.Pending.Id, Resolution.Take), R);
+
+        Assert.Equal(CommandError.None, r.Error);
+        Assert.Equal(held - 1, Pools.Current(R, r.State, H, "pool.techniques"));
+        Assert.Equal((ForcedKind.Push, 1), r.Events.OfType<ForcedMoved>().Select(e => (e.Kind, e.Squares)).Single());
+        Assert.Equal(new GridPos(3, 1), r.State.FindUnit(F)!.Pos);
     }
 
     /// <summary>

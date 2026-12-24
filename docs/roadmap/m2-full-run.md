@@ -66,10 +66,13 @@ Carried from M1-19b: Help (with Helped) gets its SRD 5.2.1 check before
 its record ships. The check of the universal actions (Vanguard design
 18.1) does not cover it.
 
-Carried from M1-20a-1: each new condition needs its row in
+Carried from M1-20a-1: each new condition record needs its row in
 `conditions/conditions.equiv.json`, which the loader requires (VG 9.2),
 and `ClassFlagTests.The_table_has_one_row_for_each_loaded_condition`
-counts the rows (11 today).
+counts the rows (11 today). A condition defined in code
+(`Conditions.CoreDefinitions`: Steeled, Unyielding, composure) is outside
+the table: the loader neither asks for its row nor accepts one, and
+M1-20a-2 says how `FlagNotCondition` treats it.
 
 **Done when:**
 - [ ] CO 20.1 validators pass on the M2 catalogue.

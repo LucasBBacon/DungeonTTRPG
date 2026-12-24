@@ -671,8 +671,9 @@ knows Low Cut, and never offer Low Cut to one who knows Cover Step
 **As built in M1-20a-1:** the lines are `classes/empower.json`,
 `{verbId, wave, tags[], payable, ranks[], flag?}`. `tags` is a list,
 since Cleave has two. A line's text is the string
-`empower.<verb>.rank<n>.text`. Aim and Graze are refused. Parry's line is
-a record only until the VG-18 ruling (M2-04).
+`empower.<verb>.rank<n>.text`. Aim and Graze are refused, and so
+is a line that names `damage.extraDice`. Parry's line is a record only
+until the VG-18 ruling (M2-04).
 
 ### 6.7 Momentum
 
@@ -2301,8 +2302,9 @@ Each case states its expected outcome; the test confirms it.
   property until its step; `hewUseCap {byLevel}` and the Empower line
   records (9.1; `classes/empower.json`) are built in M1-20a-1;
 - `features[]`, the starting training (`armourTraining`, `shields`),
-  `creationPicks`, and where `subject` and `trigger` are not written yet
-  are in the "As built in M1-19a" note of classes concepts 12.1.
+  `creationPicks`, and where `subject` and `trigger` are written (on all
+  but the Empower lines, whose own come in M2-04) are in the "As built in
+  M1-19a" note of classes concepts 12.1.
 
 **As built in M1-20a-1:** `techniquePush` is a mark on a forced-movement
 part: a push that is not verb-sourced, on an `onHit` ability (3.3 D1;

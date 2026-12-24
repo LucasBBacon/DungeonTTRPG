@@ -1,6 +1,7 @@
 using Dungeon.Core.Canonical;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Content;
+using Dungeon.Core.Effects;
 using Dungeon.Core.Validation;
 using Xunit;
 using static Dungeon.Core.Tests.ClassRecordKit;
@@ -26,6 +27,9 @@ public class ClassTuningTests
     [InlineData("\"hitPermille\": 650", "\"hitPermille\": 0", "hitPermille", "1 to 1000 permille")]
     [InlineData("\"critPermille\": 50", "\"critPermille\": 651", "critPermille", "0 to 650 permille")]
     [InlineData("\"critPermille\": 50, ", "", "critPermille", "missing")]
+    [InlineData("\"hitPermille\": 650", "\"hitPermille\": 1001", "hitPermille", "1 to 1000 permille")]
+    [InlineData("\"critPermille\": 50", "\"critPermille\": -1", "critPermille", "0 to 650 permille")]
+    [InlineData("[1, 4, 5, 10]", "[1, null]", "hewCeilingLevels[1]", "missing")]
     [InlineData("[1, 4, 5, 10]", "[]", "hewCeilingLevels", "the list is empty")]
     [InlineData("[1, 4, 5, 10]", "[0, 4]", "hewCeilingLevels[0]", "levels rise")]
     [InlineData("[1, 4, 5, 10]", "[1, 4, 4]", "hewCeilingLevels[2]", "levels rise")]
@@ -33,6 +37,24 @@ public class ClassTuningTests
     [InlineData("\"hitPermille\": 650", "\"hitPermille\": 650, \"contactRatePermille\": 100", "contactRatePermille", "")] // TR-30: its reader's step adds it
     public void Tuning_refusals(string from, string to, string field, string says) =>
         RefusedSaying(File, "$.validation." + field, says, Swap(File, from, to));
+
+    [Theory]
+    [InlineData("{\"validation\": null}")]
+    [InlineData("{}")]
+    public void A_tuning_without_its_validation_block_is_refused(string text) =>
+        RefusedSaying(File, "$.validation", "missing", (File, _ => text));
+
+    /// <summary>
+    /// The file is optional, as every content kind is: without it the content loads and there is no tuning, and the loader does
+    /// not say so. <c>HewCeiling</c> (M1-20a-2) must fail then, not pass for want of levels to check.
+    /// </summary>
+    [Fact]
+    public void Without_its_file_the_content_loads_and_has_no_tuning()
+    {
+        var set = ContentLoader.Load(ItemFixtures.EditedRepository().Where(f => f.Name != File));
+        Assert.Empty(set.All<ClassTuning>());
+        Assert.NotNull(RulesContext.Create(set));
+    }
 
     [Fact]
     public void Every_field_of_the_tuning_is_in_the_canonical_bytes()
@@ -55,7 +77,8 @@ public class ClassTuningTests
     // --- The texts ---
 
     [Theory]
-    [InlineData("feature.vanguard.patch_up.text", "Bonus action: regain HP equal to your Recovery.")]
+    [InlineData("feature.vanguard.patch_up.text", "Once per rest, as a bonus action, regain HP equal to your Recovery.")]
+    [InlineData("feature.vanguard.onslaught.text", "Once per camp, on your turn, take one more action this turn.")]
     [InlineData("option.vanguard.press.rank1.text", "Push the target 1 square.")]
     [InlineData("option.vanguard.hew.rank1.text", "The hit deals 1d4 more damage of the weapon's type.")]
     [InlineData("stance.bar_the_way.text", "When your opportunity attack hits, the target stops: it loses the movement it had left. Movement it gains later this turn still counts.")]

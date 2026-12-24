@@ -342,7 +342,7 @@ its holder and `"to": "subject"` gives an effect to.
 | `turnStarted` | `TurnStarted` (a unit's turn began) | The unit whose turn began |
 | `unitDied` | `UnitDied` (a unit reached 0 and was removed, its effects with it) | The unit that died |
 | `unitMoved` | `UnitMoved` (a unit finished a one-square move) | The unit that moved |
-| `abilityResolved` | `AbilityResolved` (an ability use finished its last step; AB's `ownActionResolved`, for M1-20). No opportunity attack raises it (M1-14b plan call 5): an OA is a reaction, not an own action | The unit that used the ability |
+| `abilityResolved` | `AbilityResolved` (an ability use finished its last step; AB 14.3's `ownActionResolved`, which `onEvent` costs read from M2-04). No opportunity attack raises it (M1-14b plan call 5): an OA is a reaction, not an own action | The unit that used the ability |
 | `unitStood` | `UnitStood` (a unit stood up from prone; registered in M1-13a, raised from M1-13b) | The unit that stood |
 | `grappleEscaped` | `GrappleEscaped` (a unit escaped a grapple; registered in M1-13a, raised from M1-14) | The unit that escaped |
 

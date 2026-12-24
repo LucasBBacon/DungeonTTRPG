@@ -2,6 +2,7 @@ using Dungeon.Core.Canonical;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
+using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Core.Validation;
 using Xunit;
@@ -72,6 +73,9 @@ public class EmpowerLineTests
     [InlineData("\"save.disadvantage\"", "\"save.worse\"", "$.lines[8].ranks[0].effectKinds[0]", "unknown class effect kind")]
     [InlineData("\"save.disadvantage\"", "\"movement.deny\"", "$.lines[8].ranks[0].effectKinds[0]", "only beside a flag block")]
     [InlineData("[\"control\"]", "[\"control\"], \"damage\": [{\"flat\": 1}]", "$.lines[8].damage", "")] // no line adds dice or flat damage
+    [InlineData("\"save.disadvantage\"", "\"damage.extraDice\"", "$.lines[8].ranks[0].effectKinds[0]", "no Empower line adds dice")]
+    [InlineData("\"save.disadvantage\"", "\"save.disadvantage\", \"damage.extraDice\"", "$.lines[8].ranks[0].effectKinds[1]", "no Empower line adds dice")]
+    [InlineData("[{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"save.disadvantage\"]}]", "[]", "$.lines[8].ranks", "at least one rank")]
     public void Line_refusals(string from, string to, string field, string says) => RefusedSaying(File, field, says, Swap(File, from, to));
 
     [Fact]
@@ -79,6 +83,34 @@ public class EmpowerLineTests
         RefusedSaying(
             File, "$.lines[5].ranks[0]", "there is no line string \"empower.push.rank1.text\"",
             Swap("strings/en.json", "\"empower.push.rank1.text\"", "\"empower.push.text\""));
+
+    [Fact]
+    public void The_lines_without_the_verbs_file_are_refused()
+    {
+        var ex = Assert.Throws<ContentLoadException>(
+            () => ContentLoader.Load(ItemFixtures.EditedRepository().Where(f => f.Name != VerbsKind.File)));
+        Assert.Equal((File, "$.lines[0].verbId"), (ex.File, ex.Field));
+        Assert.Contains("names no record of items/verbs.json", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_null_flag_reads_as_no_flag() =>
+        Assert.Null(
+            ItemFixtures.RepositoryWith(Swap(
+                File, "[\"opportunityAttack.deny\"]}], \"flag\": {\"heldBy\": \"source\", \"display\": \"glint\"}",
+                "[\"opportunityAttack.deny\"]}], \"flag\": null")).Find<EmpowerLine>("empower.lunge")!.Flag);
+
+    /// <summary>
+    /// The file is optional, as every content kind is: without it the content loads and there is no line, and the loader does
+    /// not say so. A check over the lines must therefore not take "no line" for "every line passes" (M1-20a-2).
+    /// </summary>
+    [Fact]
+    public void Without_its_file_the_content_loads_and_has_no_line()
+    {
+        var set = ContentLoader.Load(ItemFixtures.EditedRepository().Where(f => f.Name != File));
+        Assert.Empty(set.All<EmpowerLine>());
+        Assert.NotNull(RulesContext.Create(set));
+    }
 
     // The failing fixture FlagNotCondition needs: a mark whose kind a condition has.
     [Fact]
