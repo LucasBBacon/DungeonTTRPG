@@ -16,7 +16,6 @@ namespace Dungeon.Core.Tests;
 /// </summary>
 public class HeroReplayTests
 {
-    private const ulong Seed = 7;
     private static readonly UnitId H = new(1);
     private static readonly UnitId F = new(2);
     private static readonly RulesContext R = ClassFixtures.Rules;
@@ -40,7 +39,7 @@ public class HeroReplayTests
     internal sealed record Played(GameState Initial, List<Command> Commands, List<GameEvent> Events, GameState Final);
 
     internal static GameState Start(Unit hero) =>
-        InFight(GameState.Create(GridMap.Parse(".......", ".......", "......."), [hero, ToughFoe(2, 2, 1)], Seed, hero: H), H, F);
+        InFight(GameState.Create(ClassFixtures.Field, [hero, ToughFoe(2, 2, 1)], ClassFixtures.FieldSeed, hero: H), H, F);
 
     internal static Played Play(GameState initial)
     {
@@ -71,7 +70,7 @@ public class HeroReplayTests
         Assert.Single(played.Events.OfType<OpportunityAttacked>());
         Assert.Single(played.Events.OfType<SkillContested>());
 
-        string text = new CommandLog(Seed, [.. played.Commands]).Save();
+        string text = new CommandLog(ClassFixtures.FieldSeed, [.. played.Commands]).Save();
         var log = CommandLog.Load(text);
         Assert.Equal(text, log.Save());
         var replayed = Replay.Run(Snapshot.Load(Snapshot.Save(played.Initial)), log.Commands, R);

@@ -24,7 +24,7 @@ public class CreatedHeroTests
 
     private static GameState Scene(Unit? hero = null, Unit? foe = null) =>
         GameState.Create(
-            GridMap.Parse(".......", ".......", "......."), [hero ?? ClassFixtures.Created(1, 1, 1), foe ?? ToughFoe(2, 2, 1)], 7, hero: H);
+            ClassFixtures.Field, [hero ?? ClassFixtures.Created(1, 1, 1), foe ?? ToughFoe(2, 2, 1)], ClassFixtures.FieldSeed, hero: H);
 
     private static long Number(GameState s, string id) => Effects.Number(R, s, H, id);
 
