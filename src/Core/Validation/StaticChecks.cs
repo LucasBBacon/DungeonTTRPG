@@ -48,5 +48,10 @@ public static class StaticChecks
             new ArmourPropertyNameCheck(),
             new ArmourSrdCheck(),
             new ArmourOneTableCheck(),
+            new MissingRestDefensiveToolCheck(),
+            new CapOfEightCheck(),
+            new ClassPoolsCheck(),
+            new ForbiddenClassGrantCheck(),
+            new ClassGatedContentCheck(),
         ];
 }
