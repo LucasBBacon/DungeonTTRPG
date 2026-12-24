@@ -30,14 +30,8 @@ public class PatchUpTests
 
     private static UseAbilityCommand Use => new(H, PatchUp, new SelfTarget());
 
-    private static Unit Hero(int hp)
-    {
-        var hero = ClassFixtures.Created(1, 1, 1);
-        return hero with { Hp = hp, Abilities = [.. hero.Abilities.Append(PatchUp).Distinct().Order(StringComparer.Ordinal)] };
-    }
-
     private static GameState Calm(int hp) =>
-        GameState.Create(ClassFixtures.Field, [Hero(hp), ToughFoe(2, 2, 1)], ClassFixtures.FieldSeed, hero: H);
+        GameState.Create(ClassFixtures.Field, [ClassFixtures.Created(1, 1, 1) with { Hp = hp }, ToughFoe(2, 2, 1)], ClassFixtures.FieldSeed, hero: H);
 
     private static GameState Scene(int hp) => InFight(Calm(hp), H, F);
 

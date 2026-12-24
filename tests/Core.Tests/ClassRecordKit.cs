@@ -24,6 +24,16 @@ internal static class ClassRecordKit
             return text[..at].TrimEnd() + ",\n" + string.Join(",\n", records) + "\n" + text[at..];
         });
 
+    /// <summary>An edit of the classes file that takes <paramref name="ability"/> out of the Vanguard's level-1 grants (M1-20b).</summary>
+    public static (string File, Func<string, string> Edit) Ungranted(string ability) => Swap("classes/classes.json", $"\"{ability}\", ", "");
+
+    /// <summary>
+    /// An edit of the classes file after which Onslaught's feature links <paramref name="ability"/> and not its own (M1-20b).
+    /// The class still grants Onslaught, which then lacks its link: give <see cref="Ungranted"/> too, unless the grants go.
+    /// </summary>
+    public static (string File, Func<string, string> Edit) OnslaughtLinks(string ability) =>
+        Swap("classes/classes.json", "\"ability\": \"ability.vanguard.onslaught\"", $"\"ability\": \"{ability}\"");
+
     /// <summary>
     /// A second class, <c>class.test</c>: the Vanguard's record with <paramref name="edit"/> made to its text, its own features
     /// (<c>feature.test.*</c>) and their strings (M1-20a-2). It shares the Vanguard's pools, options, abilities and stance. Give

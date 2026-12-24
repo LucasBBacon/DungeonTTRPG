@@ -55,6 +55,8 @@ public class CreatedHeroTests
     /// item held; the target-free check, then the command. Every accepted action ends in <see cref="AbilityResolved"/>.
     /// </summary>
     [Theory]
+    [InlineData("ability.vanguard.onslaught", CommandError.None, CommandError.None)]
+    [InlineData("ability.vanguard.patch_up", CommandError.FullHealth, CommandError.FullHealth)]
     [InlineData("act.attack", CommandError.None, CommandError.NoWeapon)]
     [InlineData("act.dash", CommandError.None, CommandError.None)]
     [InlineData("act.disengage", CommandError.None, CommandError.None)]
@@ -91,12 +93,14 @@ public class CreatedHeroTests
         Assert.Equal(id == "act.shove" ? new GridPos(3, 1) : new GridPos(2, 1), r.State.FindUnit(F)!.Pos);
         var budget = r.State.FindUnit(H)!.Budget;
         Assert.Equal(
-            (id == "act.dash" ? 6 : 0, id == "act.disengage", id == "act.drop_prone" ? 0 : 1),
+            (id == "act.dash" ? 6 : 0, id == "act.disengage", id is "act.drop_prone" or "ability.vanguard.onslaught" ? 0 : 1),
             (budget.MovementGranted, budget.Disengaged, budget.ActionsUsed));
     }
 
     /// <summary>Out of combat: what needs a fight says so, and what targets the foe starts one.</summary>
     [Theory]
+    [InlineData("ability.vanguard.onslaught", CommandError.NotInCombat)]
+    [InlineData("ability.vanguard.patch_up", CommandError.FullHealth)]
     [InlineData("act.attack", CommandError.NoWeapon)]
     [InlineData("act.dash", CommandError.NotInCombat)]
     [InlineData("act.disengage", CommandError.NotInCombat)]

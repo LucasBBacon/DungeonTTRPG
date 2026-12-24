@@ -68,13 +68,19 @@ public class ClassRecordTests
     }
 
     [Fact]
-    public void The_Vanguard_grants_every_universal_action_and_the_opportunity_attack()
+    public void The_Vanguard_grants_its_two_abilities_every_universal_action_and_the_opportunity_attack()
     {
         var grant = Assert.Single(Vanguard().Grants);
 
         Assert.Equal(1, grant.Level);
-        Assert.Equal(ItemFixtures.Repository().All<AbilityDefinition>().Select(a => a.Id).Where(id => id.StartsWith("act.", StringComparison.Ordinal)).Append("react.opportunity"), grant.Abilities);
-        Assert.Equal(14, grant.Abilities.Length);
+        Assert.Equal(
+            [
+                "ability.vanguard.onslaught", "ability.vanguard.patch_up",
+                .. ItemFixtures.Repository().All<AbilityDefinition>().Select(a => a.Id).Where(id => id.StartsWith("act.", StringComparison.Ordinal)),
+                "react.opportunity",
+            ],
+            grant.Abilities.ToArray());
+        Assert.Equal(16, grant.Abilities.Length);
     }
 
     [Fact]
@@ -144,10 +150,10 @@ public class ClassRecordTests
     public void Chassis_refusals(string from, string to, string field, string says) => RefusedSaying(File, C + field, says, Swap(File, from, to));
 
     [Theory]
-    [InlineData("\"act.attack\", \"act.dash\"", "\"act.dash\", \"act.attack\"", "grants[0].abilities[1]", "out of ordinal order")]
-    [InlineData("\"react.opportunity\"]", "\"react.other\"]", "grants[0].abilities[13]", "names no record of abilities/abilities.json")]
-    [InlineData("\"react.opportunity\"]", "\"react.opportunity\", \"react.opportunity\"]", "grants[0].abilities[14]", "appears twice")]
-    [InlineData("\"act.attack\", ", "\"ability.item.raise\", \"act.attack\", ", "grants[0].abilities[0]", "a class does not grant one")] // a shipped gear ability (cost bonus): only the gear rule can refuse it
+    [InlineData("\"act.attack\", \"act.dash\"", "\"act.dash\", \"act.attack\"", "grants[0].abilities[3]", "out of ordinal order")]
+    [InlineData("\"react.opportunity\"]", "\"react.other\"]", "grants[0].abilities[15]", "names no record of abilities/abilities.json")]
+    [InlineData("\"react.opportunity\"]", "\"react.opportunity\", \"react.opportunity\"]", "grants[0].abilities[16]", "appears twice")]
+    [InlineData("\"ability.vanguard.onslaught\", ", "\"ability.item.raise\", \"ability.vanguard.onslaught\", ", "grants[0].abilities[0]", "a class does not grant one")] // a shipped gear ability (cost bonus): only the gear rule can refuse it
     [InlineData("\"react.opportunity\"]}]", "\"react.opportunity\"]}, {\"level\": 1, \"abilities\": []}]", "grants[1].level", "rising level order")]
     [InlineData("\"react.opportunity\"]}]", "\"react.opportunity\"]}, {\"level\": 2, \"abilities\": [\"act.dash\"]}]", "grants[1].abilities[0]", "\"act.dash\" is already granted at level 1.")]
     [InlineData("{\"level\": 1, \"abilities\"", "{\"level\": 4, \"abilities\"", "grants[0].level", "the built levels are 1 to 3")]
@@ -161,7 +167,8 @@ public class ClassRecordTests
     [InlineData("\"trigger\": \"bonusAction\"", "\"trigger\": \"free\"", "features[0].trigger", "unknown EffectTrigger")]
     [InlineData("\"trigger\": \"bonusAction\", ", "", "features[0].trigger", "names its trigger")]
     [InlineData("\"trigger\": \"bonusAction\"", "\"trigger\": \"onHit\"", "features[0].trigger", "costs bonus, which is not the trigger onHit")]
-    [InlineData("\"trigger\": \"ownTurn\"", "\"trigger\": \"bonusAction\"", "features[2].trigger", "the feature links no ability")]
+    [InlineData("\"trigger\": \"ownTurn\"", "\"trigger\": \"bonusAction\"", "features[2].trigger", "costs none, which is not the trigger bonusAction")]
+    [InlineData("\"trigger\": \"ownTurn\",\n      \"ability\": \"ability.vanguard.onslaught\"", "\"trigger\": \"bonusAction\"", "features[2].trigger", "the feature links no ability")]
     [InlineData("\"trigger\": \"techniquePaid\"", "\"trigger\": \"keyedHit\"", "features[3].trigger", "the feature links no ability")]
     [InlineData("\"option.vanguard.empower\"]", "\"option.vanguard.empower\"], \"trigger\": \"onHit\"", "features[1].trigger", "names its trigger")]
     [InlineData("\"effectKinds\": [\"heal.recovery\"]", "\"effectKinds\": [\"heal.hp\"]", "features[0].effectKinds[0]", "unknown class effect kind")]

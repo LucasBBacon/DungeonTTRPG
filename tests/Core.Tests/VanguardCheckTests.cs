@@ -277,7 +277,7 @@ public class VanguardCheckTests
                     Swap(Classes, "\"option.vanguard.empower\"]", "\"option.vanguard.empower\", \"option.test.strike\"]"),
                 ]).Select(f => f.Field));
 
-    // A feature's own ability is measured as an option's is: Onslaught, with an ability that it does not have yet.
+    // A feature's own ability is measured as an option's is: Onslaught, with a fixture ability in place of its own.
     [Theory]
     [InlineData("\"damage\": [{\"type\": \"fire\", \"dice\": \"1d4\"}]", 0)]
     [InlineData("\"damage\": [{\"type\": \"fire\", \"dice\": \"1d6\"}]", 2)]
@@ -289,7 +289,8 @@ public class VanguardCheckTests
                 new HewCeilingCheck(),
                 Rate(1000),
                 Append(Abilities, $"  {{\"id\": \"ability.test.surge\", \"kind\": \"limited\", \"cost\": \"none\", \"pool\": {{\"id\": \"pool.surge\", \"count\": 1}}, \"target\": {{\"shape\": \"single\", \"range\": 1}}, {payoff}}}"),
-                Swap(Classes, "\"trigger\": \"ownTurn\"", "\"trigger\": \"ownTurn\", \"ability\": \"ability.test.surge\""))
+                OnslaughtLinks("ability.test.surge"),
+                Ungranted("ability.vanguard.onslaught"))
                 .Count(f => f.Field == "$.classes[0].features[2]"));
 
     [Fact]
@@ -305,7 +306,8 @@ public class VanguardCheckTests
             "\"option.vanguard.press\" adds 2696 thousandths of a point from level 2", PressRank,
             Rate(674), Swap(Classes, "\"feature.vanguard.techniques\", \"level\": 1", "\"feature.vanguard.techniques\", \"level\": 2"));
 
-    // A feature's own use and a line are had from their feature's level too.
+    // A feature's own use and a line are had from their feature's level too. Onslaught is not granted here: its grant at level 1
+    // would not load with a link at level 2.
     [Theory]
     [InlineData("feature.vanguard.onslaught", Classes, "\"action.extra\"", "$.classes[0].features[2]")]
     [InlineData("feature.vanguard.techniques", Lines, "\"save.disadvantage\"", "$.lines[8].ranks[0]")]
@@ -313,7 +315,8 @@ public class VanguardCheckTests
     {
         var failures = Run(
             new HewCeilingCheck(),
-            Rate(1000), Swap(Classes, $"\"{feature}\", \"level\": 1", $"\"{feature}\", \"level\": 2"), Swap(file, beside, beside + ", \"collision.enable\""));
+            Rate(1000), Swap(Classes, $"\"{feature}\", \"level\": 1", $"\"{feature}\", \"level\": 2"), Swap(file, beside, beside + ", \"collision.enable\""),
+            Ungranted("ability.vanguard.onslaught"));
         var failure = Assert.Single(failures, f => f.File == file && f.Field == field);
         Assert.Contains("thousandths of a point from level 2,", failure.Problem, StringComparison.Ordinal);
     }
@@ -492,7 +495,8 @@ public class VanguardCheckTests
                 Append(Abilities, [.. added.Select(n => $"  {{\"id\": \"ability.test.o{n}\", \"kind\": \"limited\", \"cost\": \"none\", \"pool\": {{\"id\": \"pool.surge\", \"count\": 1}}, \"target\": {{\"shape\": \"self\"}}}}")]),
                 Append(Options, [.. added.Select(n => $"  {{\"id\": \"option.test.o{n}\", \"pool\": \"pool.surge\", \"ability\": \"ability.test.o{n}\", \"subject\": \"self\", \"trigger\": \"ownTurn\", \"rankCategory\": \"other\", \"tags\": [], \"ranks\": [{{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"action.extra\"]}}]}}")]),
                 Append("strings/en.json", [.. added.SelectMany(n => new[] { Row($"option.test.o{n}.name", $"Fixture o{n}", "name"), Row($"option.test.o{n}.rank1.text", "Fixture.", "line") })]),
-                Swap(Classes, "\"pool\": \"pool.surge\", \"effectKinds\": [\"action.extra\"], \"subject\": \"self\", \"trigger\": \"ownTurn\"", $"\"pool\": \"pool.surge\", \"options\": [{ids}]"),
+                Swap(Classes, "\"pool\": \"pool.surge\", \"effectKinds\": [\"action.extra\"], \"subject\": \"self\", \"trigger\": \"ownTurn\",\n      \"ability\": \"ability.vanguard.onslaught\"", $"\"pool\": \"pool.surge\", \"options\": [{ids}]"),
+                Ungranted("ability.vanguard.onslaught"),
             ]));
     }
 

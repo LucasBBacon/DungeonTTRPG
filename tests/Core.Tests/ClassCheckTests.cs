@@ -17,6 +17,8 @@ public class ClassCheckTests
 {
     private const string Classes = ClassesKind.File;
     private const string Abilities = "abilities/abilities.json";
+    private const string Onslaught = "ability.vanguard.onslaught";
+    private const string PatchUp = "ability.vanguard.patch_up";
     private const string PatchUpTags = "\"tags\": [\"restDefensiveTool\", \"chassisOnly\"]";
 
     [Theory]
@@ -70,14 +72,15 @@ public class ClassCheckTests
             Append(Abilities, Mend(500)),
             Swap(Classes, MomentumText, "\"tags\": [\"restDefensiveTool\"], \"pool\": \"pool.second_wind\", \"effectKinds\": [\"heal.recovery\"], \"subject\": \"self\", \"trigger\": \"bonusAction\", \"ability\": \"ability.test.mend\""));
 
-    // Each row breaks one rule of the tool, and the failure is at the key to edit.
+    // Each row breaks one rule of the tool, and the failure is at the key to edit. Patch Up is not granted here: a class
+    // without its link, or with a later one, would not load with the grant.
     [Theory]
     [InlineData("\"feature.vanguard.patch_up\", \"level\": 1", "\"feature.vanguard.patch_up\", \"level\": 2", "level", "arrives at level 2; a class has it from level 1")]
     [InlineData("\"self\", \"trigger\": \"bonusAction\"", "\"hitTarget\", \"trigger\": \"bonusAction\"", "subject", "is not for the unit that has it")]
     [InlineData("[\"heal.recovery\"]", "[\"action.extra\"]", "effectKinds", "does not name heal.recovery")]
     [InlineData("\"bonusAction\", \"ability\": \"ability.vanguard.patch_up\"", "\"ownTurn\"", "ability", "links no ability with a heal block")]
     public void A_rest_tool_that_breaks_one_rule_fails_at_its_key(string from, string to, string key, string says) =>
-        Fails(new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features[0]." + key, says, Swap(Classes, from, to));
+        Fails(new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features[0]." + key, says, Swap(Classes, from, to), Ungranted(PatchUp));
 
     [Theory]
     [InlineData("\"refill\": \"rest\", \"max\": {\"byLevel\": [1, 1, 1]}", "\"refill\": \"camp\", \"max\": {\"byLevel\": [1, 1, 1]}", "whose refill is \"camp\" and not \"rest\"")]
@@ -114,12 +117,12 @@ public class ClassCheckTests
         (string, Func<string, string>)[] edits =
         [
             Append(Abilities, Mend(permille)),
-            .. SecondClass(c => c.Replace("ability.vanguard.patch_up", "ability.test.mend", StringComparison.Ordinal)),
+            .. SecondClass(c => c.Replace($"\"{PatchUp}\", ", "", StringComparison.Ordinal).Replace(PatchUp, "ability.test.mend", StringComparison.Ordinal)),
         ];
         if (fails)
         {
             Fails(
-                new MissingRestDefensiveToolCheck(), Abilities, "$.abilities[23].heal.permille",
+                new MissingRestDefensiveToolCheck(), Abilities, "$.abilities[24].heal.permille",
                 $"heals {permille} permille of Recovery; the limit for \"feature.test.patch_up\" is 500", edits);
         }
         else
@@ -133,7 +136,7 @@ public class ClassCheckTests
     public void Another_class_may_not_link_Patch_Up_itself()
     {
         var failure = Assert.Single(new MissingRestDefensiveToolCheck().Run(ItemFixtures.RepositoryWith(SecondClass())));
-        Assert.Equal((Abilities, "$.abilities[6].heal.permille"), (failure.File, failure.Field));
+        Assert.Equal((Abilities, "$.abilities[7].heal.permille"), (failure.File, failure.Field));
     }
 
     // --- The pools ---
@@ -159,9 +162,12 @@ public class ClassCheckTests
         Assert.Empty(new CapOfEightCheck().Run(ItemFixtures.RepositoryWith(Append(PoolsKind.File, pools), Swap(Classes, "\"pool.surge\"],", ClassPools(6)))));
     }
 
+    // Onslaught's record loses its hook with it: an extra action is paid from a camp pool or does not load (M1-20b).
     [Fact]
     public void A_class_without_a_camp_pool_fails() =>
-        Fails(new ClassPoolsCheck(), Classes, "$.classes[0].pools", Swap(PoolsKind.File, "\"camp\"", "\"rest\""));
+        Fails(
+            new ClassPoolsCheck(), Classes, "$.classes[0].pools",
+            Swap(PoolsKind.File, "\"camp\"", "\"rest\""), Swap(Abilities, "\"hook\": \"onslaught\", ", ""));
 
     [Fact]
     public void A_class_without_a_rest_pool_fails() =>
@@ -189,7 +195,7 @@ public class ClassCheckTests
         (string, Func<string, string>)[] edits =
         [
             Swap(PoolsKind.File, "\"refill\": \"camp\", \"max\": {\"byLevel\": [1, 1, 1]}", "\"refill\": \"camp\", \"max\": {\"byLevel\": " + max + "}"),
-            .. level == 1 ? [] : new[] { Swap(Classes, "\"level\": 1, \"pool\": \"pool.surge\"", $"\"level\": {level}, \"pool\": \"pool.surge\"") },
+            .. level == 1 ? [] : new[] { Swap(Classes, "\"level\": 1, \"pool\": \"pool.surge\"", $"\"level\": {level}, \"pool\": \"pool.surge\""), Ungranted(Onslaught) },
         ];
         if (empty is null)
         {
@@ -209,13 +215,14 @@ public class ClassCheckTests
             new ClassPoolsCheck(), Classes, "$.classes[0].pools[2]", "\"pool.surge\" holds 0 at level 1, where \"feature.vanguard.momentum\" spends it",
             Swap(PoolsKind.File, "\"refill\": \"camp\", \"max\": {\"byLevel\": [1, 1, 1]}", "\"refill\": \"camp\", \"max\": {\"byLevel\": [0, 1, 1]}"),
             Swap(Classes, "\"level\": 1, \"pool\": \"pool.surge\"", "\"level\": 2, \"pool\": \"pool.surge\""),
+            Ungranted(Onslaught),
             Swap(Classes, "\"feature.vanguard.momentum\", \"level\": 1", "\"feature.vanguard.momentum\", \"level\": 1, \"pool\": \"pool.surge\""));
 
     /// <summary>A linked ability that costs more than its pool holds can never be paid for: the rest tool's, or a Technique's.</summary>
     [Theory]
-    [InlineData("pool.second_wind", "\"target\"", 2, 6, "\"ability.vanguard.patch_up\" costs 2 of \"pool.second_wind\", which holds 1 at level 1 (AB 6.2).")]
-    [InlineData("pool.techniques", "\"forcedMovement\"", 3, 7, "\"ability.vanguard.press\" costs 3 of \"pool.techniques\", which holds 2 at level 1 (AB 6.2).")]
-    [InlineData("pool.techniques", "\"forcedMovement\"", 2, 7, null)]
+    [InlineData("pool.second_wind", "\"target\"", 2, 7, "\"ability.vanguard.patch_up\" costs 2 of \"pool.second_wind\", which holds 1 at level 1 (AB 6.2).")]
+    [InlineData("pool.techniques", "\"forcedMovement\"", 3, 8, "\"ability.vanguard.press\" costs 3 of \"pool.techniques\", which holds 2 at level 1 (AB 6.2).")]
+    [InlineData("pool.techniques", "\"forcedMovement\"", 2, 8, null)]
     public void A_linked_ability_costs_at_most_what_its_pool_holds(string pool, string next, int count, int ability, string? says)
     {
         var edit = Swap(Abilities, $"\"pool\": {{\"id\": \"{pool}\", \"count\": 1}}, {next}", $"\"pool\": {{\"id\": \"{pool}\", \"count\": {count}}}, {next}");
@@ -231,9 +238,9 @@ public class ClassCheckTests
     // The cost counts at every built level from the link's on, and an empty pool is reported once, as empty.
     [Theory]
     [InlineData("[2, 2, 2]", 1, null, null)]
-    [InlineData("[2, 1, 2]", 1, "$.abilities[23].pool.count", "holds 1 at level 2")]
-    [InlineData("[2, 2, 1]", 1, "$.abilities[23].pool.count", "holds 1 at level 3")]
-    [InlineData("[1, 2, 2]", 1, "$.abilities[23].pool.count", "holds 1 at level 1")]
+    [InlineData("[2, 1, 2]", 1, "$.abilities[24].pool.count", "holds 1 at level 2")]
+    [InlineData("[2, 2, 1]", 1, "$.abilities[24].pool.count", "holds 1 at level 3")]
+    [InlineData("[1, 2, 2]", 1, "$.abilities[24].pool.count", "holds 1 at level 1")]
     [InlineData("[1, 2, 2]", 2, null, null)]
     [InlineData("[2, 0, 2]", 1, "$.classes[0].pools[2]", "holds 0 at level 2")]
     public void A_cost_is_held_to_its_pool_from_the_links_level(string max, int level, string? field, string? says)
@@ -243,7 +250,8 @@ public class ClassCheckTests
                 Append(Abilities, "  {\"id\": \"ability.test.surge\", \"kind\": \"limited\", \"cost\": \"none\", \"pool\": {\"id\": \"pool.surge\", \"count\": 2}, \"target\": {\"shape\": \"self\"}}"),
                 Swap(PoolsKind.File, "\"refill\": \"camp\", \"max\": {\"byLevel\": [1, 1, 1]}", "\"refill\": \"camp\", \"max\": {\"byLevel\": " + max + "}"),
                 .. level == 1 ? [] : new[] { Swap(Classes, "\"level\": 1, \"pool\": \"pool.surge\"", $"\"level\": {level}, \"pool\": \"pool.surge\"") },
-                Swap(Classes, "\"trigger\": \"ownTurn\"", "\"trigger\": \"ownTurn\", \"ability\": \"ability.test.surge\""),
+                OnslaughtLinks("ability.test.surge"),
+                Ungranted(Onslaught),
             ]));
         Assert.Equal(field, failures.SingleOrDefault()?.Field);
         Assert.Contains(says ?? "", failures.SingleOrDefault()?.Problem ?? "", StringComparison.Ordinal);
@@ -255,7 +263,7 @@ public class ClassCheckTests
     [InlineData(2, 0)]
     public void An_options_cost_is_held_from_its_rank(int level, int failures) =>
         Assert.Equal(
-            Enumerable.Repeat("$.abilities[23].pool.count", failures),
+            Enumerable.Repeat("$.abilities[24].pool.count", failures),
             new ClassPoolsCheck().Run(ItemFixtures.RepositoryWith(
                 [
                     Append(Abilities, "  {\"id\": \"ability.test.big\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {\"id\": \"pool.techniques\", \"count\": 2}}"),
@@ -268,7 +276,7 @@ public class ClassCheckTests
     // --- ClassAtWills ---
 
     private const string Grants =
-        "{\"level\": 1, \"abilities\": [\"act.attack\", \"act.dash\", \"act.disengage\", \"act.dodge\", \"act.drop_prone\", \"act.frighten\", \"act.grapple\",\n       \"act.hide\", \"act.offhand\", \"act.rally\", \"act.search\", \"act.shove\", \"act.shove_prone\", \"react.opportunity\"]}";
+        "{\"level\": 1, \"abilities\": [\"ability.vanguard.onslaught\", \"ability.vanguard.patch_up\", \"act.attack\", \"act.dash\", \"act.disengage\", \"act.dodge\", \"act.drop_prone\", \"act.frighten\", \"act.grapple\",\n       \"act.hide\", \"act.offhand\", \"act.rally\", \"act.search\", \"act.shove\", \"act.shove_prone\", \"react.opportunity\"]}";
 
     private const string TooFew = "has 1 at-will abilities at level 1";
     private const string NoDamage = "has no at-will ability at level 1 that deals damage";
@@ -305,7 +313,7 @@ public class ClassCheckTests
             ?
             [
                 Append(Abilities, Record("pool.surge", "\"target\": {\"shape\": \"single\", \"range\": 1}, ")),
-                Swap(Classes, "\"trigger\": \"ownTurn\"", $"\"trigger\": \"ownTurn\", \"ability\": \"{id}\""),
+                OnslaughtLinks(id),
             ]
             :
             [
@@ -435,8 +443,9 @@ public class ClassCheckTests
         (string, Func<string, string>)[] edits =
         [
             Strange(id),
-            Swap(Classes, "\"trigger\": \"ownTurn\"", $"\"trigger\": \"ownTurn\", \"ability\": \"{id}\""),
+            OnslaughtLinks(id),
             level == 1 ? Swap(Classes, "\"react.opportunity\"]", $"\"react.opportunity\", \"{id}\"]") : Swap(Classes, Grants, Grants + $", {{\"level\": 2, \"abilities\": [\"{id}\"]}}"),
+            Ungranted(Onslaught),
         ];
         Assert.Equal(field, new UnlinkedClassGrantCheck().Run(ItemFixtures.RepositoryWith(edits)).SingleOrDefault()?.Field);
     }
@@ -449,10 +458,11 @@ public class ClassCheckTests
         var failure = Assert.Single(new UnlinkedClassGrantCheck().Run(ItemFixtures.RepositoryWith(
             [
                 Strange(id),
-                Swap(Classes, "\"trigger\": \"ownTurn\"", $"\"trigger\": \"ownTurn\", \"ability\": \"{id}\""),
+                OnslaughtLinks(id),
+                Ungranted(Onslaught),
                 .. SecondClass(c => c.Replace("\"react.opportunity\"]", $"\"react.opportunity\", \"{id}\"]", StringComparison.Ordinal)),
             ])));
-        Assert.Equal((Classes, "$.classes[1].grants[0].abilities[14]"), (failure.File, failure.Field));
+        Assert.Equal((Classes, "$.classes[1].grants[0].abilities[16]"), (failure.File, failure.Field));
         Assert.Contains("no feature or option of \"class.test\" links it at level 1", failure.Problem, StringComparison.Ordinal);
     }
 

@@ -126,6 +126,7 @@ public class HeroCreationTests
     {
         string[] grants =
         [
+            "ability.vanguard.onslaught", "ability.vanguard.patch_up",
             "act.attack", "act.dash", "act.disengage", "act.dodge", "act.drop_prone", "act.frighten", "act.grapple", "act.hide",
             "act.offhand", "act.rally", "act.search", "act.shove", "act.shove_prone", "react.opportunity",
         ];
