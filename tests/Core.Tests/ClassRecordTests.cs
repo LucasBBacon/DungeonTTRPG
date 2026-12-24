@@ -168,6 +168,22 @@ public class ClassRecordTests
     [InlineData("\"option.vanguard.empower\"]", "\"option.vanguard.empower\"], \"effectKinds\": []", "features[1].effectKinds", "a feature names what it does")]
     public void Feature_refusals(string from, string to, string field, string says) => RefusedSaying(File, C + field, says, Swap(File, from, to));
 
+    // A feature id names one feature whatever the class, so a second class may not repeat the Vanguard's.
+    [Fact]
+    public void A_feature_id_of_an_earlier_class_is_refused() =>
+        RefusedSaying(
+            File,
+            "$.classes[1].features[0].id",
+            "\"feature.vanguard.patch_up\" is already a feature of \"class.vanguard\"",
+            (File, text =>
+            {
+                int start = text.IndexOf('[', StringComparison.Ordinal) + 1;
+                int end = text.LastIndexOf(']');
+                string copy = text[start..end].Trim().Replace("\"class.vanguard\"", "\"class.other\"", StringComparison.Ordinal);
+                return text[..end].TrimEnd() + ",\n" + copy + "\n" + text[end..];
+            }),
+            Append("strings/en.json", "{\"key\": \"class.other.name\", \"text\": \"Other\", \"field\": \"name\"}"));
+
     [Theory]
     [InlineData("{\"level\": 1, \"choice\": \"creationPicks\"},", "", "ladder", "one for each level 1 to 3")]
     [InlineData("\"level\": 2, \"choice\": \"talent\"", "\"level\": 3, \"choice\": \"talent\"", "ladder[1].level", "row 1 is level 2")]

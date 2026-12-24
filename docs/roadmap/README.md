@@ -2504,7 +2504,8 @@ Versions and evidence:
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17b": M1-17c
 (Strained, Weighty, Stiff, Clatter; `CanWear`'s `Untrained` half is built); M1-17e (the Interposer row, which ticks
 M1-16 box 3); M1-18 (`ItemEquipped` calls `CanWear`; `Untrained` against `RestOnly`); M1-19 (starting training replaces
-the seam default; kit issue asserts `CanWear`; the owner is asked for a class's starting `armourTraining`); M1-22
+the seam default; kit issue asserts `CanWear`; the owner is asked for a class's starting `armourTraining` [answered by
+delegation in M1-19a: the class record's `armourTraining` and `shields`; the seam default goes in M1-19b]); M1-22
 (monster rows replace both seams for monsters, `metal`, `CountsAsHeavy`, the level-shift rechecks, the `OffHandEmpty`
 cross-check, AR 6.4's monster gear line); M1-25 (visible AC, Pry's line, the swap's AC change and `Untrained` greyed in
 the client); M1-37 (AR 6.4's card band ladder); M2-03 (`CanWear`'s slot and `LocationOccupied`; the swap gate beside
@@ -4201,6 +4202,10 @@ creation) and M1-19c (the kit and run start).
 4. **Patch Up, Onslaught and Bar the Way have name-list rows**, by the method of open questions ruling 2. Until now they
    existed only as the results of renames.
 5. **"Drop prone" and "Shove prone" stay as names.** You may change them before M1-25 shows them to a player.
+6. **M1 does not offer rearranging the ability array at creation.** The stat model (5.1) lets a player rearrange the
+   class's suggested array. M1-19's roadmap scope is the "default ability array", and the lead decided that M1 stays
+   there: a hero starts with the suggested array. Core accepts any arrangement of the spread, so nothing has to be undone
+   later. The rearranging comes in M2-09, with the creation warnings that go with it (starting kits 4.6, SK-9).
 
 FYIs for the owner (no answer needed):
 - The D-02 record is in three places with the same findings: the plan, Vanguard design 18.1 and
@@ -4230,7 +4235,7 @@ one of these six:
 | `content.ABL145.ClassPools` | a class has no `rest` pool or no `camp` pool |
 | `content.CL122.ForbiddenClassGrant` | a feature, an option rank or a stance names an effect kind that no class may grant (CL 6.3) |
 | `content.CL122.ClassGatedContent` | an item's tag is the id of a class or of something in the class layer |
-| `content.CL10.ClassNames` | a class-layer name equals, ignoring case, another class-layer name or the name of an ability, a verb, a condition, a family, an item or a property |
+| `content.CL10.ClassNames` | a class-layer name equals another class-layer name or any other string of field `name` in `strings/en.json` (an ability, a verb, a condition, a family, an item, a property, and whatever a later step adds); case and extra spaces do not count |
 
 Plan calls (one line each, numbered as in the plan, which has the detail):
 1. Starting training has its own fields (point 1 above).
@@ -4277,14 +4282,15 @@ Behaviour changes:
 Test numbers that moved:
 - Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_thirty_four` → `..._thirty_five`: 34 → 35.
 - `NameListExporterTests`: 2,894 → 2,897 entries, 2 → 5 with a note, 2,511 → 2,514 final.
-- New files: `PoolRecordTests` (25), `OptionRecordTests` (30), `StanceRecordTests` (11), `ClassRecordTests` (74),
-  `ClassCheckTests` (44) and `ClassNameTests` (9), with the helper `ClassRecordKit`.
+- New files: `PoolRecordTests` (25), `OptionRecordTests` (30), `StanceRecordTests` (11), `ClassRecordTests` (75),
+  `ClassCheckTests` (44) and `ClassNameTests` (11), with the helper `ClassRecordKit`.
 - New in existing classes: `CreditsTests` and `OpportunityAttackTests` +1 each.
 
 Versions and evidence:
 - Rules version 35, save version 24, `GenVersion` 1. `ContentHashes.g.cs`: `Manifest` and `Display` moved; `GenContent`
   and `StreamHandles.g.cs` did not.
-- Core.Tests 8,483 → 8,678 (by task: 8,484, 8,509, 8,550, 8,625, 8,668, 8,678, 8,678); Analyzers.Tests 308.
+- Core.Tests 8,483 → 8,681 (by task: 8,484, 8,509, 8,550, 8,625, 8,668, 8,678, 8,678; final review fixes: 8,681);
+  Analyzers.Tests 308.
 
 Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md) or [m2-full-run.md](m2-full-run.md)
 ("M1-19a"):
@@ -4295,11 +4301,49 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
   texts; `hewUseCap`; the Empower lines; the rest of `subject` and `trigger`; the at-will check; the class-only ability ids
   in `ClassGatedContent`; the credits line.
 - To M1-21: the talent and subclass records; the turn allowances; the `perTargetRoundCount` record kind.
-- To M1-22: the Shove's odds; `react.opportunity` for monsters; requirement fields in `ClassGatedContent`.
-- To M1-37: rearranging the ability array at creation.
+- To M1-22: the Shove's odds; `react.opportunity` for monsters.
+- To M1-22, M1-30, M1-31, M1-33, M2-11, M2-14, M2-17 and M2-18: requirement and gate fields in `ClassGatedContent`.
+- To M1-37: the creation screen shows the suggested array only (point 6 above).
 - To M2-04: Extra Attack, with the Binding Parry re-pick and the second Loading weapon; levels past 3 and `rankSchedule`;
   pools that offers create; the class fields refused now; Bar the Way's other two triggers; a class without a stance; the
   target spec of `weaponAttack` records.
+- To M2-06, M2-07 and M2-08: the rest tool of each class (at most 500 permille, or the approved defensive list).
+- To M2-09: rearranging the ability array at creation, with its warnings.
+
+Final review: it found no bugs in what ships. One fix wave closed these gaps:
+- `content.CL10.ClassNames` compares every name string that is not the class layer's, where it had a fixed list of key
+  prefixes that a later kind of record could miss. It also ignores extra spaces.
+- A feature id that an earlier class uses is refused at load.
+- The refusal text for the subclass level reads the constant, and the test of class-gated items asserts the check's id.
+- The notes, the roadmap, the design notes and `content/README.md` were corrected. The array decision is now told to the
+  owner (point 6), and the name-list rows no longer say that the owner agreed them.
+
+Deferred:
+- An unknown pool on an option can be reported at the class's feature in `classes.json`, not at the option in
+  `options.json`. The refusal is right; the file it names is not the one to edit.
+- `ClassGatedContent` does not read family tags, and key and consumable families accept any tag: the first step that ships
+  key or consumable tags.
+- `MissingRestDefensiveTool` passes a rest tool whose pool holds 0, or one that arrives after level 1: M1-20, with the
+  ability records.
+- `ClassPools` passes a listed pool that nothing spends or that holds 0: M1-20, with the ability records.
+- `MissingRestDefensiveTool` has no test for other effect kinds beside the heal. It reports a wrong subject at
+  `effectKinds`, and gives one text for a missing pool and for a wrong refill: M1-20, which extends the check.
+- `ClassNames` has no test for a talent that two ladder rows offer, for a string that is not of field `name`, or for two
+  equal class-layer names other than a ladder's and a feature's: M1-21, when the ladder's records arrive.
+- `ClassNames` names only the other layer's string when a name also clashes inside the class layer, and it keeps its own
+  list of the class layer's kinds: M1-21.
+- The name lookups of the class layer rely on the load having checked that the strings exist.
+- The class checks have no test for two failures on one class, a second class, a forbidden kind on another feature, or a
+  rest pool edited in `pools.json`: the first M2 class (M2-06) for the second class.
+- Some reader paths of the four class files have no refusal test (a null row, a missing object, an unknown token, a string
+  of the wrong field), and some refusal tests do not check the token that the text prints.
+- An explicit empty `options` list on a feature counts as absent, while an empty `effectKinds` is refused.
+- The refusal text for an option rank's level states the rule as a fact, not as a problem.
+- A fixture pool that repeats a content pool's id is refused with a text that blames the `pools` parameter: M1-19b, which
+  reworks the pool maximums.
+- Code shape: `ClassesKind.cs` is long, `ClassJson` lives in `ClassEffectKinds.cs`, and one loop in `PoolRecord.cs` has a
+  condition that does not change inside it.
+- The first failing run of most test classes was a compile failure, not a failed assertion.
 
 M1-19 Done-when check:
 - Box 1 is ticked: the six checks above are registered and pass on `content/`

@@ -4,9 +4,8 @@ using Dungeon.Core.Content;
 namespace Dungeon.Core.Validation;
 
 /// <summary>
-/// A content kind whose records reach the screen. The naming checks (<c>V7.NameRegistry</c> and V24) read
-/// its <see cref="NamedRecords"/>. The class layer's kinds are
-/// sources (M1-19a); the owning steps add the others.
+/// A content kind whose records reach the screen. The naming checks (<c>V7.NameRegistry</c> and V24) read its
+/// <see cref="NamedRecords"/>. The class layer's kinds are sources (M1-19a); the owning steps add the others.
 /// </summary>
 public interface INamedRecordSource
 {

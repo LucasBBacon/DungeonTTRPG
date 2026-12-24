@@ -41,8 +41,18 @@ public class ClassNameTests
     [InlineData("\"Hew\"", "\"cleave\"")] // a weapon verb, ignoring case
     [InlineData("\"Hew\"", "\"Dash\"")] // a universal action
     [InlineData("\"Hew\"", "\"Low Stance\"")] // a property
+    [InlineData("\"Hew\"", "\" low  Stance \"")] // the same, whatever the spaces around and between the words
     public void A_class_name_equal_to_another_name_fails(string from, string to) =>
         Fails(new ClassNamesCheck(), OptionsKind.File, "$.options[1].id", Swap(Strings, from, to));
+
+    // Every name string that is not the class layer's is another layer's: no list of key prefixes to keep up to date.
+    [Fact]
+    public void A_class_name_equal_to_a_name_under_an_unknown_key_prefix_fails() =>
+        Fails(
+            new ClassNamesCheck(),
+            OptionsKind.File,
+            "$.options[1].id",
+            Append(Strings, "{\"key\": \"zzz.probe.name\", \"text\": \"Hew\", \"field\": \"name\"}"));
 
     [Fact]
     public void A_ladder_name_equal_to_a_feature_name_fails_at_the_ladder() =>

@@ -24,7 +24,8 @@ namespace Dungeon.Core.ClassModel;
 /// the class's stances;</item>
 /// <item>grants out of level or ordinal order; a granted ability that is an <c>onHit</c> or a gear one;</item>
 /// <item>a feature that does not have exactly one of <c>effectKinds</c> (with a <c>subject</c>) and <c>options</c> (with a
-/// pool); a pool that is not the class's; an option that spends another pool;</item>
+/// pool); a feature id that repeats, in the class or in an earlier one; a pool that is not the class's; an option that spends
+/// another pool;</item>
 /// <item>a ladder that is not one row for each level 1 to <see cref="ClassLevels.Built"/>, with the creation picks at level 1
 /// and the subclass at level 3; a recommended option that is not one of its row's;</item>
 /// <item>an id that names no record; a class, feature or ladder option without its name string <c>&lt;id&gt;.name</c>; a
@@ -78,6 +79,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             NeedRecords<PoolRecord>(set, Member(at, "pools"), c.Pools, PoolsKind.File);
             NeedRecords<StanceDefinition>(set, Member(at, "stances"), c.Stances, StancesKind.File);
             ResolveGrants(set, Member(at, "grants"), c.Grants);
+            RefuseSharedFeatures(rows, i);
             ResolveFeatures(set, Member(at, "features"), c.Features);
             ResolveLadder(set, Member(at, "ladder"), c.Ladder);
         }
@@ -118,6 +120,29 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
                 if (ability.Cost.Kind == CostKind.OnHit || ability.Id.StartsWith("ability.item.", StringComparison.Ordinal))
                 {
                     throw Fail(at, $"\"{ability.Id}\" is an onHit or a gear ability; a class grants neither.");
+                }
+            }
+        }
+    }
+
+    // Features are not content records, so the loader does not see an id that two classes use; ReadFeatures refuses one that a
+    // class uses twice.
+    private static void RefuseSharedFeatures(ImmutableArray<ContentRecord> rows, int index)
+    {
+        var features = ((ClassDefinition)rows[index]).Features;
+        for (int i = 0; i < features.Length; i++)
+        {
+            for (int j = 0; j < index; j++)
+            {
+                var before = (ClassDefinition)rows[j];
+                foreach (var other in before.Features)
+                {
+                    if (string.Equals(other.Id, features[i].Id, StringComparison.Ordinal))
+                    {
+                        throw Fail(
+                            Member(Item(Member(Item("$.classes", index), "features"), i), "id"),
+                            $"\"{other.Id}\" is already a feature of \"{before.Id}\".");
+                    }
                 }
             }
         }
@@ -487,7 +512,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
 
         if ((choice == LadderChoice.Subclass) != (level == SubclassLevel))
         {
-            throw Fail(choiceField, "a subclass is chosen at level 3, and only there.");
+            throw Fail(choiceField, $"a subclass is chosen at level {Text(SubclassLevel)}, and only there.");
         }
 
         // The creation row lists no option, so the prefix its options would need does not matter.

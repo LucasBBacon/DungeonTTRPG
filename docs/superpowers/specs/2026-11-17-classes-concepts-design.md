@@ -1972,9 +1972,10 @@ listed in `content/README.md`):
   nowhere yet. `subject` on options and stances, and every `trigger`,
   arrive with the ability records (M1-20);
 - a field that no step reads yet is refused as an unknown property until
-  its step: `rankSchedule` (M2-04), `offerLanes`, `offerExcludes`,
-  `triggerMenu`, `leans`, `level1MechanicIds`, `signatureEvents`,
-  `signatureVerb`, `seedTarget`, `companionMainAbility` and `scalesBy`
+  its step: `hewUseCap` (M1-20), `rankSchedule` (M2-04), `offerLanes`,
+  `offerExcludes`, `triggerMenu`, `leans`, `level1MechanicIds`,
+  `signatureEvents`, `signatureVerb`, `seedTarget`,
+  `companionMainAbility`, `scalesBy` and, on options, `rankOverride`
   (M2).
 
 ### 12.2 Content validation

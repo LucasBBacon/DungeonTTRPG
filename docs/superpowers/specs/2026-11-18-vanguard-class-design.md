@@ -2281,9 +2281,12 @@ Each case states its expected outcome; the test confirms it.
 - there is no `perTargetRoundCount` record yet: the counts are engine
   state (`RoundKeys.Topple`, `RoundKeys.VerbMoved`), and the record kind
   comes with `sharesToppleCount` (M1-21);
-- `hewUseCap` and the Empower line records are M1-20's, `rankSchedule`
-  M2-04's. Until its step, each of these fields is refused as an unknown
-  property.
+- the class fields `hewUseCap` (M1-20) and `rankSchedule` (M2-04) are
+  refused as unknown properties until their step. The Empower line
+  records (9.1) are M1-20's;
+- `features[]`, the starting training (`armourTraining`, `shields`),
+  `creationPicks`, and where `subject` and `trigger` are not written yet
+  are in the "As built in M1-19a" note of classes concepts 12.1.
 
 **Unit state (lead's call), with each reset event:**
 

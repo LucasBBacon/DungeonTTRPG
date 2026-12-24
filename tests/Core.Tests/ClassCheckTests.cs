@@ -130,7 +130,9 @@ public class ClassCheckTests
         var set = ItemFixtures.RepositoryWith(Swap(ItemsKind.File, ChainMail, ChainMail + $"\"tags\": [\"{id}\"], "));
 
         var failure = Assert.Single(new ClassGatedContentCheck().Run(set));
-        Assert.Equal((ItemsKind.File, "$.items[1].tags[0]"), (failure.File, failure.Field));
+        Assert.Equal(
+            ("content.CL122.ClassGatedContent", ItemsKind.File, "$.items[1].tags[0]"),
+            (failure.Check.Value, failure.File, failure.Field));
         Assert.Contains(ItemsKind.File, new ClassGatedContentCheck().Reads);
     }
 

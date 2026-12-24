@@ -547,8 +547,10 @@ version of its own; M1-14a raises them for its own state (rules version
   boss Frighten persistence across fights and the save-advantage half of
   Frightened's repeat rule to M1-24; granting the actions to heroes
   (M1-19) and monsters (M1-22).
-- Carried on from M1-14b (no content OA record ships, owner answer Q2 of
-  2026-12-05, so in a real game no unit makes opportunity attacks yet):
+- Carried on from M1-14b (no content OA record shipped then, owner answer
+  Q2 of 2026-12-05; `react.opportunity` ships since M1-19a, but no unit
+  holds it until M1-19b and M1-22, so in a real game no unit makes
+  opportunity attacks yet):
   reach 2+, Receive, a ward window on an OA roll, Push on reactions
   (Topple never fires on a reaction, W 7.2 rule 3; CO:2091-2092) and the
   move-frame resume checks to M1-16; the OA record and
@@ -2543,8 +2545,9 @@ of which fills a gap in it:
   - the unit's class id. `RulesContext.FromContent`'s maximum of 0
     becomes a lookup of the unit's class (`ClassDefinition.Pools`, then
     `PoolRecord.MaxAt`); it stays 0 for a unit whose class does not list
-    the pool (test `A_unit_without_the_class_has_no_Patch_Up`). `MaxAt`
-    throws past level 3;
+    the pool. No test covers that case yet; M1-19b writes one
+    (`A_unit_without_the_class_has_no_Patch_Up`). `MaxAt` throws past
+    level 3;
   - the grants by level;
   - an unknown class id throws `InvalidOperationException` from a
     `Classes.Of(rules, unit)` query, with no load check (rules-aware
@@ -2654,7 +2657,9 @@ they do is this step's):
 
 **Done when:**
 - [ ] `content.DH21.MissingRestDefensiveTool` also reads the ability
-  record: Patch Up's `healRecovery` permille is at most 1000 (DH 21.2).
+  record: `healRecovery` permille is at most 1000 for Patch Up and at
+  most 500 for any other class's rest tool (DH 21.2; a fixture class
+  tests the 500).
 - [ ] `HewCeiling` and `TechniquePickerSize` pass.
 - [ ] Every Momentum clause has a unit test (VG 6.7); `FlagNotCondition`
   passes.
@@ -2891,10 +2896,11 @@ it Ringed on the monster gear line (AR 6.4).
 Carried from M1-19a: a Shove succeeds more often than the SRD's, by about
 20 percentage points for a user trained in Athletics and 10 for one who
 is not (Vanguard design 18.1), so set monster Fortitude knowing the gap;
-the opportunity-attack record to grant is `react.opportunity`. This step,
-and every later one that ships encounter, loot or dungeon records, adds
-each requirement or gate field, with its file, to
-`ClassGatedContentCheck` and its `Reads` (CL 12.2).
+the opportunity-attack record to grant is `react.opportunity`. Each
+requirement or gate field on a record this step ships joins
+`ClassGatedContentCheck`, with its file in the check's `Reads` (CL 12.2).
+The later steps that ship encounter, loot or dungeon records carry the
+same line.
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -3334,6 +3340,9 @@ ruling 5: no trap placed, so D-22 and D-23 do not touch M1) and D-10
   (`Engine.CheckStep`).
 - Carried from M1-16e-4: the same for the Kiter's Step square
   (`Queries.KiterSquare` checks only `Engine.CheckStep` and fear).
+- Carried from M1-19a: each requirement or gate field on a record this
+  step ships joins `ClassGatedContentCheck`, with its file in the check's
+  `Reads` (CL 12.2: no content is gated by class).
 
 **Done when:**
 - [ ] V9 M1 rows pass: `ClearwayConnected`, `ProtectedIntact`,
@@ -3379,6 +3388,9 @@ decisions rulings 2, 3 and 7).
   once encounters exist (open decisions ruling 5).
 - `encounters/plan` and `encounters/place` with K = 4 tries and
   fallbacks.
+- Carried from M1-19a: each requirement or gate field on a record this
+  step ships joins `ClassGatedContentCheck`, with its file in the check's
+  `Reads` (CL 12.2: no content is gated by class).
 
 **Done when:**
 - [ ] The ENM 10.2 M1 rows (patrol, guard post, lair) pass as content
@@ -3484,6 +3496,9 @@ with no sink; Descend from floor 1 is victory.)
 - Carried from M1-16e-4: no M1 item carries Kiter's Step, so it acts only
   on fixtures until an item record (here or in M2) holds it; Forager's
   Spear (Lunging) gains its loot channel here (owner answer 19).
+- Carried from M1-19a: each requirement or gate field on a record this
+  step ships joins `ClassGatedContentCheck`, with its file in the check's
+  `Reads` (CL 12.2: no content is gated by class).
 - AP2 in its full order; `FloorStatic` named by content hash;
   `GenInputs` (hero class, species field reserved, kit).
 - `run.save` with temp file, flush and atomic replace; `SaveHeader`
@@ -3804,9 +3819,13 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
     the next tick or fight;
   - for Equip now, Take's auto-equip and `RestOnly`, see M1-33's carry
     from M1-18c.
-- Carried from M1-19a: rearranging the ability array at creation
-  (character stat model 5.1). M1 does not offer it (OQ5 (a)): the
-  creation screen shows the class's suggested array.
+- Carried from M1-19a: the creation screen shows the class's suggested
+  array and does not offer to rearrange it (character stat model 5.1
+  lets a player). M1-19's scope is the "default ability array", and the
+  lead decided on 2026-12-24, under the owner's delegation, that M1 does
+  not offer rearranging. Core accepts any arrangement of the spread. The
+  rearranging is
+  [M2-09's](m2-full-run.md#m2-09-starting-kits-for-every-class).
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays

@@ -271,16 +271,13 @@ public sealed class ClassGatedContentCheck : ClassLayerCheck
 
 /// <summary>
 /// <c>content.CL10.ClassNames</c> (CL 10, 12.2 <c>NameCollision</c>): no name of the class layer (a class, a feature, an
-/// option, a stance, or a talent or subclass a ladder offers) equals, ignoring case, the name of an ability, a verb, a
-/// condition, a family, an item or a property, or another name of the class layer. One failure per name, at the later of two
-/// class-layer names; the ladder's names come last.
+/// option, a stance, or a talent or subclass a ladder offers) equals any other name of <c>strings/en.json</c> or another name
+/// of the class layer. Every string of field <c>name</c> that is not a class-layer name belongs to another layer, whatever its
+/// key, so a new kind of record is compared without a change here. Case, and the spaces around and between words, do not
+/// count. One failure per name, at the later of two class-layer names; the ladder's names come last.
 /// </summary>
 public sealed class ClassNamesCheck : ClassLayerCheck
 {
-    // The first segments of the string keys whose names a class-layer name may not repeat.
-    private static readonly ImmutableArray<string> OtherLayers =
-        ["ability.", "averb.", "cond.", "family.", "item.", "prop.", "verb."];
-
     private static readonly ImmutableArray<ContentKind> Sources = [new ClassesKind(), new OptionsKind(), new StancesKind()];
 
     /// <summary>The check.</summary>
@@ -292,8 +289,11 @@ public sealed class ClassNamesCheck : ClassLayerCheck
     /// <inheritdoc />
     protected override void Check(ContentSet content, Action<string, string, string> fail)
     {
-        var others = content.All<StringEntry>().Where(IsOtherLayerName).ToImmutableArray();
         var names = ClassLayerNames(content);
+        var classKeys = NamedRecords.Sorted(names.Select(n => n.Key));
+        var others = content.All<StringEntry>()
+            .Where(entry => entry.Field == StringField.Name && !NamedRecords.Contains(classKeys, entry.Key))
+            .ToImmutableArray();
         for (int i = 0; i < names.Length; i++)
         {
             var name = names[i];
@@ -306,10 +306,12 @@ public sealed class ClassNamesCheck : ClassLayerCheck
         }
     }
 
-    private static bool IsOtherLayerName(StringEntry entry) =>
-        entry.Field == StringField.Name && OtherLayers.Any(prefix => entry.Key.StartsWith(prefix, StringComparison.Ordinal));
+    private static bool SameText(string a, string b) =>
+        string.Equals(OneSpaced(a), OneSpaced(b), StringComparison.OrdinalIgnoreCase);
 
-    private static bool SameText(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    // The words of a name with one space between them and none around them.
+    private static string OneSpaced(string text) =>
+        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     // The named records of the three kinds, then each ladder option. A talent two rows offer is one name, by its key.
     private static ImmutableArray<ClassName> ClassLayerNames(ContentSet content)

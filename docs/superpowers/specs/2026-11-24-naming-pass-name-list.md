@@ -1164,9 +1164,9 @@ All 2,893 harvested entries and four rows added by ruling (Receive, 2026-12-09; 
 - Blade Storm · ability · unclear · **final as written**
 - Avalanche · ability · unclear · **final as written**
 - Rejected/withheld names · other · unclear · **final as written**
-- Patch Up · ability · approved-final · **final as written** (agreed 2026-12-24, by the method of open questions ruling 2; M1-19a)
-- Onslaught · ability · approved-final · **final as written** (agreed 2026-12-24, by the method of open questions ruling 2; M1-19a)
-- Bar the Way · ability · approved-final · **final as written** (agreed 2026-12-24, by the method of open questions ruling 2; M1-19a)
+- Patch Up · ability · approved-final · **final as written** (added 2026-12-24 by the lead under delegation, by the method of open questions ruling 2; M1-19a)
+- Onslaught · ability · approved-final · **final as written** (added 2026-12-24 by the lead under delegation, by the method of open questions ruling 2; M1-19a)
+- Bar the Way · ability · approved-final · **final as written** (added 2026-12-24 by the lead under delegation, by the method of open questions ruling 2; M1-19a)
 
 #### B.14 shade-class (84)
 
