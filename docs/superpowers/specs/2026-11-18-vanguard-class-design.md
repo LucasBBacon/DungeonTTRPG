@@ -110,6 +110,10 @@ and every record flagged `srd` cites the entry it was checked against.
 Class, subclass, option and feature names are original; no D&D-only name
 or text is used.
 
+**(M1-19, SRD check 2026-12-24)** Done for Patch Up, Onslaught, Extra
+Attack and Shove: see 18.1. The weapon verbs were checked in M1-16a
+(weapons design 19.1).
+
 **Waves:** M1 is the vertical slice (one class, levels 1–3, solo), M2
 the full run with four classes and companions, M3 profile and unlocks,
 M4 breadth (species, multiclassing), Later everything after that no
@@ -806,6 +810,8 @@ the claim is checked, not assumed (6.4 rule 8).
   turn's camp spend.
 - **Pool:** 1, or **2 from level 5** (VG-6).
 - **Base option:** one extra action of any kind.
+  **(M1-19, SRD check 2026-12-24)** Unlike the SRD's Action Surge, no
+  kind of action is barred: see 18.1, adaptation 1.
 - **Options from class level 5 (M2):** the subclass Art (8.1–8.3). An
   Art never combines with the extra action.
 - **Denial:** greyed while any condition denies your action (Stunned,
@@ -2512,6 +2518,56 @@ hit" in conditions 10.1 shows the VG-8 sum.
   (Patch Up as Second Wind, Onslaught as Action Surge, Extra Attack, Shove, the verbs'
   SRD sources) against SRD 5.2.1; `NameCollision` over the final names
   (run by `V7.NameRegistry`; SV-20, seeds and validation design 5.2).
+
+### 18.1 SRD 5.2.1 check (2026-12-24)
+
+**(M1-19a, SRD check 2026-12-24)** Checked before any class record was
+written (roadmap D-02; open questions ruling 15). Source: the SRD 5.2.1
+PDF (CC-BY-4.0),
+`https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf`,
+read 2026-12-24. The crit half was done for M1-09 (2026-11-27,
+issue #12).
+
+In this section VG is this document, AB the ability model, CL the
+classes design, DH the death and healing design, ST the character stat
+model and W the weapons design.
+
+| Project | SRD 5.2.1 (paraphrased) | Verdict |
+|---|---|---|
+| **Patch Up** (VG 7.2; AB 6.6; DH 8, 12.1) | Fighter level 1, Second Wind, p. 48 (uses, p. 47): a Bonus Action heals 1d10 + Fighter level; 2 uses, 3 from level 4, 4 from level 10; one use back on a Short Rest, all on a Long Rest | **Adapted, documented** (DH-10). Same level and action cost. Heals Recovery instead of a roll; pool 1, then 2 from level 6; the whole pool refills at a rest. Tactical Mind and Tactical Shift are not used. Renamed (naming pass 5.1.9) |
+| **Onslaught** (VG 7.3; AB 6.4, 6.6) | Fighter level 2, Action Surge, p. 48: one more action on your own turn, except the Magic action; 1 use per Short or Long Rest; 2 from level 17, one per turn | **Adapted, documented** (VG-6; AB 6.2). Level 1, not 2; a `camp` pool, not a rest one; 2 from level 5; one per turn through the camp-spend rule. The Magic-action exception is **deliberately not taken** (adaptation 1 below). Renamed (naming pass 5.1.10) |
+| **Extra Attack** (AB 7.2; CL 7.4; VG 5.5) | Fighter level 5, Extra Attack, p. 48: two attacks per Attack action on your own turn. Multiclassing, p. 25: it does not stack. Attack [Action], p. 177: movement may come between the attacks | **Match.** Name kept (allowlisted, naming pass 4.5 N5d). Level 5, so M1 has no record of it (carried to M2-04) |
+| **Shove** (AB 7.2; ST 6; VG 7.1; `act.shove`, `act.shove_prone`, built in M1-14a) | Rules Glossary, Unarmed Strike, Shove, p. 190: replaces an attack; a target within 5 feet and at most one size larger saves with Strength or Dexterity against 8 + Strength + Proficiency Bonus, or is pushed 5 feet or knocked Prone | Cost, reach, size limit and outcome **match**; the contest is **adapted and settled**: Athletics against 10 + the target's Fortitude (ST 6; AB 7.2) (adaptation 2 below). The outcome is chosen before the roll, as two records. Name kept (allowlisted). No shipped record changes |
+| **Opportunity attack** (W 8; `react.opportunity`, new in M1-19a). Not one of D-02's four: checked because the designs' headers ask for a check before any SRD-shaped record | Combat, p. 15, and Rules Glossary, p. 185: when a creature you can see leaves your reach by its own movement, a Reaction makes one melee attack with a weapon or an Unarmed Strike, right before it leaves. The Disengage action prevents it, and so does being moved without using your own movement or actions | Trigger, timing, cost and Disengage **match**. **Adapted, documented** (W 8): a Hidden mover and a step of fleeing fear do not provoke (M1-16d owner answers 12 and 16); the attack is picked in a fixed order that adds the haft strike, shield bash and improvised attack (owner answers 9 and Q6 (b)); a policy decides whether to react. Name kept (allowlisted) |
+
+**The two adaptations, ruled 2026-12-24** (taken by the lead under the
+owner's delegation; the owner is told in the PR):
+
+1. **Onslaught gives an extra action of any kind** (VG 7.3). The SRD
+   bars the Magic action from its version. Here the one-camp-spend rule
+   does the limiting: scrolls, wands and slot spells are camp spends and
+   so are already barred on an Onslaught turn. An at-will cantrip on the
+   extra action is allowed. This has no effect in M1, where a Vanguard
+   has no spells; CL 7.7's dip guards are the place to revisit it (M4).
+2. **A Shove succeeds more often than the SRD's.** At equal numbers
+   (Strength +3, proficiency +2, target save +0) the SRD's form succeeds
+   60% of the time; ours succeeds 80% for a user trained in Athletics
+   and 70% for one who is not: about 20 and 10 percentage points more.
+   The same contest form governs grapple, slip past and Frighten. It is
+   kept; M1-22 sets monster Fortitude knowing the gap.
+
+Also confirmed: a Shove does not count for the off-hand trigger
+(M1-16c-2 owner answer 2; SRD Light, p. 89).
+
+No design text reproduces SRD wording. The mechanisms are adapted from
+the SRD, so `CREDITS.md` names them beside the SRD 5.2.1 statement: the
+Shove now (M1-19a), Patch Up and Onslaught when their ability records
+ship (M1-20).
+
+Not covered: the other universal actions (Dash, Disengage, Dodge,
+grapple, Hide, Search), whose records shipped in M1-14a (carried to
+M1-19b, before a hero is granted them), and the nine M2 shapes in CL's
+header.
 
 ## 19. Open items for the client
 

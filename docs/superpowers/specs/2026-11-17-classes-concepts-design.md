@@ -69,6 +69,10 @@ cites the entry it was checked against. Class, subclass and ability names
 are original; no D&D-only name or text is used. **(settled principle,
 main design 2; ability model 17)**
 
+**(M1-19, SRD check 2026-12-24)** Second Wind, Action Surge and Extra
+Attack are checked: Vanguard design 18.1. The other nine shapes are
+checked by the M2 step that writes their record.
+
 **Waves:** M1 is the vertical slice (one class, levels 1–3, solo), M2
 the full run with four classes and companions, M3 profile and unlocks,
 M4 breadth (species, multiclassing), Later everything after that no

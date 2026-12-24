@@ -54,6 +54,9 @@ attacks). The adapted rule here (every unit crits, section 9) stands
 whatever the SRD says, but the record must cite what it was checked
 against.
 
+**(M1-19, SRD check 2026-12-24)** Second Wind is checked: Vanguard
+design 18.1. The adaptation stands (DH-10).
+
 **Waves:** M1 is the vertical slice, M2 the full run with companions, M3
 profile and unlocks, Later everything after M3 that no milestone names.
 **(settled, main design 9)**

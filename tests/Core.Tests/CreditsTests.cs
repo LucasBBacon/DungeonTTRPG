@@ -56,7 +56,18 @@ public class CreditsTests
     public void The_credits_name_the_Healing_Potion()
     {
         Assert.Contains(
-            "properties, and the Healing Potion (Potion of Healing) are adapted from SRD 5.2.1.",
+            "properties, the Healing Potion (Potion of Healing), and",
+            Collapse(Credits()),
+            StringComparison.Ordinal);
+    }
+
+    // D-02 (M1-19a): the Shove adapts the Shove option of the Unarmed Strike (SRD 5.2.1, Rules Glossary, p. 190). Patch Up
+    // and Onslaught join the sentence with their ability records (M1-20).
+    [Fact]
+    public void The_credits_name_the_Shove()
+    {
+        Assert.Contains(
+            "(Potion of Healing), and the Shove (Unarmed Strike) are adapted from SRD 5.2.1.",
             Collapse(Credits()),
             StringComparison.Ordinal);
     }

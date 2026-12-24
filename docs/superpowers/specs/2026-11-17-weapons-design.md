@@ -2067,6 +2067,9 @@ deliberate (2, non-goals) and needs no flag. Finesse folds into `light`
 
 Sap and Slow are SRD names that are unused.
 
+**(M1-19a, SRD check 2026-12-24)** The opportunity attack (8) is
+checked: Vanguard design 18.1.
+
 ## 20. Data and the core
 
 **(lead's call)**
