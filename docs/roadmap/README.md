@@ -4371,7 +4371,7 @@ M1-19 Done-when check:
 
 ### M1-19b notes for owners
 
-M1-19b ([plan](../superpowers/plans/2026-12-24-m1-19b-the-hero.md), PR: (filled in by the lead)) is the second of three PRs
+M1-19b ([plan](../superpowers/plans/2026-12-24-m1-19b-the-hero.md), [PR #140](https://github.com/LucasBBacon/DungeonTTRPG/pull/140)) is the second of three PRs
 for M1-19. A unit can have a class (`Unit.Class`). Its class pools, its weapon, armour and shield training follow the class
 record. `HeroCreation` checks the player's choices and builds a level-1 Vanguard with 14 granted abilities (13 actions and
 the opportunity attack), and lists what the class gives at levels 1 to 3. **Nothing changes in play: no run creates a hero
