@@ -20,7 +20,7 @@ namespace Dungeon.Core.Validation.Checks;
 /// feature without options, each stance and, where one of these applies them, each rank of the Empower lines, once, at the
 /// first level the class has it; one past <see cref="ClassLevels.Built"/> is not read. Two rules: the damage of one use, summed
 /// over the units it hurts and weighted by how often it happens, is at most Hew's expected damage; and so is the most that one
-/// unit takes, unweighted. Equal damage passes. A class without Hew has no ceiling, and fails if one of its options adds dice.
+/// unit takes, unweighted. Equal damage passes. A class without Hew has no ceiling, and fails if one of its options names damage.extraDice.
 /// <para>
 /// A use that collides adds <see cref="CollisionNumbers.Flat"/> to each of two units, at the tuning's collision rate, and once
 /// however many pushes it has: they make one move, which ends once (CO 10.1; W 7.2 rule 4). An ability's own damage parts

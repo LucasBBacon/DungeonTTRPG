@@ -2833,7 +2833,7 @@ Carried from M1-20a-1, by PR:
   `ClassCheckTests.A_class_has_two_at_wills_at_level_1_and_one_deals_damage`,
   `A_class_without_grants_fails_both_halves`, `A_grant_of_another_id_without_a_link_loads_and_fails`,
   `A_linked_ability_of_another_id_is_granted_at_its_level_only`, `An_at_will_that_spends_a_pool_does_not_count`,
-  `Another_classs_link_does_not_count` (all six through the constant `Grants`),
+  `Another_classs_link_does_not_count` (five through the constant `Grants`; the last edits its second class's own list),
   `A_linked_ability_costs_at_most_what_its_pool_holds`, `A_cost_is_held_to_its_pool_from_the_links_level`,
   `An_options_cost_is_held_from_its_rank`,
   `A_pool_that_holds_0_where_a_feature_spends_it_fails`, `A_pool_counts_from_its_lowest_spender`,
@@ -2864,7 +2864,7 @@ Carried from M1-20a-1, by PR:
   `EmpowerLineTests.A_rank_may_name_a_level_past_the_last`,
   `VanguardCheckTests.A_use_is_had_from_its_features_level`,
   `A_features_use_and_a_line_are_had_from_the_features_level`, `A_class_without_Hew_has_no_ceiling` and
-  `A_class_that_adds_dice_without_Hew_fails`, and again the constant `Grants` of `ClassCheckTests` (six tests).
+  `A_class_that_adds_dice_without_Hew_fails`, and again the constant `Grants` of `ClassCheckTests` (five tests) and `Another_classs_link_does_not_count`.
 - M1-20e: eight Empower lines act, and Empower is greyed on a Parry weapon; Empower is granted; the loader
   then also refuses a linked ability that is not granted. Five M1 weapon properties already give their verb's
   Empower line: Heavy Push (Push), Paired Throw (Nick), Long Skewer (Skewer), Wide Cleave (Cleave, and more)

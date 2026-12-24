@@ -5155,7 +5155,15 @@ Carries, each also in its step:
   that exclusions allow.
 - To M2-24: the simulator's report of the observed collision rate.
 
-Deferred, no step named: (filled in by the lead; "none" if none).
+Deferred, no step named: the task-review minors below that name no step, and five notes of the re-review of the fix
+commit. None changes what ships:
+- No fixture has two features that apply the Empower lines at different levels, so "the lower level wins" is unpinned.
+- No fixture gives Hew a second rank that names `collision.enable` or `forcedMovement.push`, so "every rank of Hew is
+  read" is unpinned.
+- A class that lists no `option.vanguard.hew` and names no `damage.extraDice` has no ceiling: dice dealt without that
+  label are not seen (the step that adds a second class with its own damage option takes this).
+- An over-costly ability that two classes link is reported once for each class, with the same text.
+- Two forbidden kinds in one list of a line are unpinned (the check reads on after the first).
 
 Deferred minors of the task reviews, by task. None changes what ships:
 - Task 1: `The_lowest_level_of_two_classes_counts` asserts only the number of failures (T1-M1).
@@ -5183,7 +5191,15 @@ Deferred minors of the task reviews, by task. None changes what ships:
 - Task 7: the fixtures name an ability and a property by their index in the file (T7-M5).
 - Task 7: the failing rows assert neither the check's id nor the closing spec section (T7-M6).
 
-Final review: (filled in by the lead).
+Final review: four areas over the whole branch (the class checks; the Vanguard checks; the tests; the docs and carries).
+No Critical finding. One Important finding: `HewCeiling` took the first option that names `damage.extraDice` as the
+ceiling, so a larger dice option listed before Hew would have set its own limit and passed. One fix commit answered it
+and the smaller findings and the items the lead had already ruled into the fix wave: Hew is known by its id; a use that
+reaches several units, Hew with an area or a collision, and a record that names dice or a push with nothing to measure
+all fail; the area check no longer overflows; a cost must fit its pool, for every class pool; an at-will that spends a
+pool is not counted; 68 more tests (Core.Tests 9,296). A scoped re-review of that commit in three parts found every
+finding answered, judged the fixer's two departures from the lead's rulings right by the specs (one collision a hit;
+Hew by id), and raised five small notes, listed under "Deferred, no step named"; two wording points are fixed.
 
 Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20b (Patch Up and Onslaught).
 

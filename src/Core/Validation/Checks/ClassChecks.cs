@@ -286,7 +286,7 @@ public sealed class ClassPoolsCheck : ClassLayerCheck
             }
         });
 
-    // One failure an ability, at the first level where its pool holds something and too little.
+    // One failure an ability for each class that links it, at the first level where its pool holds something and too little.
     private static void CheckCost(ContentSet content, ClassLink link, Action<string, string, string> fail)
     {
         var ability = content.Find<AbilityDefinition>(link.Ability)!;
