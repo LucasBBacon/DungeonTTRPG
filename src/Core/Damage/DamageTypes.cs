@@ -113,9 +113,11 @@ public sealed record TrapSource(string TrapId, Detection DetectionAtFire);
 /// carry no rider (AB 9.1; M1-09 plan call 9). <paramref name="Untyped"/> marks the untyped form (M1-13a plan call 2),
 /// built by <see cref="UntypedFlat"/> for an untyped tick: the damage function sends it past the ladder at
 /// <see cref="LadderStep.Normal"/>, so no resistance, weakness or immunity touches it, and its <paramref name="Type"/> is
-/// unused.
+/// unused. <paramref name="FromWeapon"/> (M1-20a-1; VG 6.5, Hew) marks a part whose type is that of the weapon that hit:
+/// its <paramref name="Type"/> means nothing until the weapon gives it one, and <see cref="Damage.Roll"/> refuses it.
 /// </summary>
-public readonly record struct DamagePart(DamageType Type, int Dice, int Sides, int Flat, TrapSource? Trap = null, bool Untyped = false)
+public readonly record struct DamagePart(
+    DamageType Type, int Dice, int Sides, int Flat, TrapSource? Trap = null, bool Untyped = false, bool FromWeapon = false)
 {
     /// <summary>An untyped part of <paramref name="flat"/> damage and no dice (CO 18's Bleeding: "N untyped damage").</summary>
     public static DamagePart UntypedFlat(int flat) => new(default, 0, 0, flat, null, Untyped: true);

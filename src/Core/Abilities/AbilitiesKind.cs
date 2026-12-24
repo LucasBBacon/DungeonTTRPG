@@ -14,10 +14,10 @@ namespace Dungeon.Core.AbilityModel;
 /// <summary>
 /// The ability records, <c>abilities/abilities.json</c> (AB 6.1, 7.1, 7.3, 8.1; M1-11 plan call 1): content ids, strict JSON.
 /// A record is <c>{id, kind, cost, pool?, target?, resolve?, damage?, effects?, reaction?, forcedMovement?, hook?, combatOnly?,
-/// weaponAttack?, ability?}</c>.
+/// weaponAttack?, ability?, heal?}</c>.
 /// <list type="bullet">
 /// <item><c>kind</c>: <c>atWill</c>, <c>limited</c> or <c>reaction</c>; <c>passive</c>, <c>toggle</c> and <c>sustained</c> are reserved.</item>
-/// <item><c>cost</c>: <c>action</c>, <c>attack</c> (M1-14a), <c>bonus</c>, <c>free</c>, <c>none</c>, <c>reaction</c> or <c>onHit</c> (M1-16b-2: effects only, no target) or <c>move:N</c> (N at least 1); <c>onEvent:&lt;id&gt;</c> (M1-20) is reserved.</item>
+/// <item><c>cost</c>: <c>action</c>, <c>attack</c> (M1-14a), <c>bonus</c>, <c>free</c>, <c>none</c>, <c>reaction</c> or <c>onHit</c> (M1-16b-2: no target) or <c>move:N</c> (N at least 1); <c>onEvent:&lt;id&gt;</c> (M2-04) is reserved.</item>
 /// <item><c>pool</c>: <c>{id, count}</c>, count at least 1.</item>
 /// <item><c>target</c>: <c>{shape: single, range, count?, who?}</c> (<c>who</c>: <c>any</c>, the default, <c>foe</c> or
 /// <c>allyOrSelf</c>), <c>{shape: burst, radius, range?}</c>, <c>{shape: cone, length}</c> or <c>{shape: line, length}</c>,
@@ -32,11 +32,15 @@ namespace Dungeon.Core.AbilityModel;
 /// from the wielded weapon, so a single target writes no <c>range</c> (stored as 0). <c>ability</c>: <c>strength</c> or
 /// <c>dexterity</c>, the declared roll ability, only beside <c>weaponAttack: true</c>. The rest of the shape is
 /// <see cref="AbilityRules"/>'s.</item>
-/// <item><c>damage</c>: <c>[{type, dice?: "NdS", flat?}]</c>.</item>
+/// <item><c>damage</c>: <c>[{type, dice?: "NdS", flat?}]</c>. The type <c>weapon</c> (M1-20a-1; VG 6.5, Hew) is that of the
+/// weapon that hit, on an <c>onHit</c> ability only.</item>
+/// <item><c>heal</c>: <c>{kind: "healRecovery", permille: 1..1000}</c> (M1-20a-1; VG 7.2), on a self target, beside no damage
+/// and no resolve.</item>
 /// <item><c>effects</c>: each an effect or condition id, or for a condition <c>{condition, value?, duration?, worsen?}</c>
 /// (M1-13a plan call 8) with at least one of the overrides; <c>duration</c> is a non-empty term list and <c>worsen</c> at
 /// least 1. That the id names a condition, the band, the value cap and the limited-only rules are the rules context's.</item>
-/// <item><c>forcedMovement</c>: <c>[{kind: push|pull|shift, squares: 1..3, verbSourced}]</c> (M1-13b plan call 6), non-empty when present, never on a reaction.</item>
+/// <item><c>forcedMovement</c>: <c>[{kind: push|pull|shift, squares: 1..3, verbSourced, techniquePush?}]</c> (M1-13b plan call 6), non-empty when present, never on a reaction;
+/// <c>techniquePush</c>, default false (M1-20a-1), marks a Technique's push.</item>
 /// <item><c>reaction</c>: <c>{trigger, bonus, policy?: {kind, filter?: "none"}}</c>, present exactly when the kind and the cost are <c>reaction</c>;
 /// <c>trigger</c> is <c>attackRoll</c>, <c>ownSave</c>, <c>leaveZone</c> (M1-14b; the opportunity attack's policy carrier, written
 /// with <c>weaponAttack: true</c> and no target, M1-16d-1 Task 5) or <c>allyAttackRoll</c> (an adjacent ally's attack roll,
@@ -98,7 +102,8 @@ public sealed class AbilitiesKind : ContentKind
             a.Hook is null ? ActionHook.None : ParseLowerEnum<ActionHook>(file, Member(at, "hook"), a.Hook),
             a.CombatOnly ?? false,
             weaponAttack,
-            declared);
+            declared,
+            a.Heal is null ? null : Heal(file, Member(at, "heal"), a.Heal));
 
         // The structural rules (reserved kinds and costs, kind/cost/reaction-block agreement, the target's sizes) are
         // shared with code-built definitions, which RulesContext.Create checks the same way.
@@ -116,7 +121,7 @@ public sealed class AbilitiesKind : ContentKind
             case "reaction": return new AbilityCost(CostKind.Reaction);
             case "free": return new AbilityCost(CostKind.Free);
             case "none": return new AbilityCost(CostKind.None);
-            case "onHit": return new AbilityCost(CostKind.OnHit); // effects only; AbilityRules.CheckOnHit
+            case "onHit": return new AbilityCost(CostKind.OnHit); // its shape: AbilityRules.CheckOnHit
         }
 
         if (s.StartsWith("move:", StringComparison.Ordinal))
@@ -132,7 +137,7 @@ public sealed class AbilitiesKind : ContentKind
 
         if (s.StartsWith("onEvent:", StringComparison.Ordinal) && s.Length > "onEvent:".Length)
         {
-            return new AbilityCost(CostKind.OnEvent, 0, s.Substring("onEvent:".Length)); // reserved to M1-20; refused by AbilityRules
+            return new AbilityCost(CostKind.OnEvent, 0, s.Substring("onEvent:".Length)); // reserved to M2-04; refused by AbilityRules
         }
 
         throw Fail(file, field, $"unknown cost \"{s}\"; the costs are action, attack, bonus, reaction, free, none, onHit and move:N.");
@@ -276,7 +281,10 @@ public sealed class AbilitiesKind : ContentKind
         {
             string at = Item(field, i);
             var d = Need(file, at, items[i]);
-            var type = ParseLowerEnum<DamageType>(file, Member(at, "type"), d.Type);
+
+            // "weapon" (M1-20a-1; VG 6.5) is no DamageType: the part is marked, and takes its type from the weapon that hit.
+            bool fromWeapon = d.Type == "weapon";
+            var type = fromWeapon ? default : ParseLowerEnum<DamageType>(file, Member(at, "type"), d.Type);
             if (d.Dice is null && d.Flat is null)
             {
                 throw Fail(file, at, "a damage part has dice, a flat amount, or both.");
@@ -289,7 +297,7 @@ public sealed class AbilitiesKind : ContentKind
                 (dice, sides) = ContentJson.Dice(file, Member(at, "dice"), d.Dice);
             }
 
-            result.Add(new DamagePart(type, dice, sides, d.Flat ?? 0));
+            result.Add(new DamagePart(type, dice, sides, d.Flat ?? 0, FromWeapon: fromWeapon));
         }
 
         // The preview's exactness bound (plan call 14): a part past it names its field, the whole list names the list.
@@ -301,6 +309,11 @@ public sealed class AbilitiesKind : ContentKind
 
         return parts;
     }
+
+    // heal (M1-20a-1; VG 7.2): both members are required; the values and the shape are AbilityRules'.
+    private static HealSpec Heal(ContentFile file, string at, HealDto h) => new(
+        ParseLowerEnum<HealKind>(file, Member(at, "kind"), h.Kind),
+        Need(file, Member(at, "permille"), h.Permille));
 
     private static ImmutableArray<AbilityEffect> Effects(ContentFile file, string field, EffectDto?[]? items)
     {
@@ -335,7 +348,8 @@ public sealed class AbilitiesKind : ContentKind
     }
 
     // forcedMovement (M1-13b plan call 6): absent is empty; a present list is non-empty, and each part has a kind other
-    // than drag, squares 1 to 3 and a verbSourced. The ordering, mixing, sum and reaction rules are AbilityRules'.
+    // than drag, squares 1 to 3, a verbSourced and an optional techniquePush. The ordering, mixing, sum, techniquePush and
+    // reaction rules are AbilityRules'.
     private static ImmutableArray<ForcedPart> Forced(ContentFile file, string field, ForcedDto?[]? items)
     {
         if (items is null)
@@ -365,7 +379,8 @@ public sealed class AbilitiesKind : ContentKind
                 throw Fail(file, Member(at, "squares"), "the value is 1 to 3.");
             }
 
-            result.Add(new ForcedPart(kind, squares, Need(file, Member(at, "verbSourced"), p.VerbSourced)));
+            bool verbSourced = Need(file, Member(at, "verbSourced"), p.VerbSourced);
+            result.Add(new ForcedPart(kind, squares, verbSourced, p.TechniquePush ?? false));
         }
 
         return result.MoveToImmutable();
@@ -423,6 +438,13 @@ public sealed class AbilitiesKind : ContentKind
         [JsonPropertyName("combatOnly")] public bool? CombatOnly { get; set; }
         [JsonPropertyName("weaponAttack")] public bool? WeaponAttack { get; set; }
         [JsonPropertyName("ability")] public string? Ability { get; set; }
+        [JsonPropertyName("heal")] public HealDto? Heal { get; set; }
+    }
+
+    private sealed class HealDto
+    {
+        [JsonPropertyName("kind")] public string? Kind { get; set; }
+        [JsonPropertyName("permille")] public int? Permille { get; set; }
     }
 
     private sealed class ForcedDto
@@ -430,6 +452,7 @@ public sealed class AbilitiesKind : ContentKind
         [JsonPropertyName("kind")] public string? Kind { get; set; }
         [JsonPropertyName("squares")] public int? Squares { get; set; }
         [JsonPropertyName("verbSourced")] public bool? VerbSourced { get; set; }
+        [JsonPropertyName("techniquePush")] public bool? TechniquePush { get; set; }
     }
 
     private sealed class PoolDto

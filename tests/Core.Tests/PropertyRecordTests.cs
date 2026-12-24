@@ -520,6 +520,15 @@ public class PropertyRecordTests
             StringComparison.Ordinal);
     }
 
+    // M1-20a-1: damage loads on an onHit ability, and no taken charge deals it until M1-20d.
+    [Fact]
+    public void A_granted_charge_with_damage_parts_is_refused() =>
+        ClassRecordKit.RefusedSaying(
+            File, Member(Member(At("prop.thunderous"), "grants"), "ability"), "has damage parts",
+            ClassRecordKit.Swap(
+                "abilities/abilities.json", "\"effects\": [\"cond.dazed\"], \"forcedMovement\"",
+                "\"damage\": [{\"type\": \"fire\", \"flat\": 3}], \"effects\": [\"cond.dazed\"], \"forcedMovement\""));
+
     [Theory]
     [InlineData("act.attack")]
     [InlineData("ability.item.none")]

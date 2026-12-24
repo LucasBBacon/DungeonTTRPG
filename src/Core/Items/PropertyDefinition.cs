@@ -514,9 +514,10 @@ public sealed class PropertiesKind : ContentKind
     }
 
     // M1-16e-3 lead's call 18; Critic N5: a weapon-table (or averb) grant is an onHit ability record that acts (effects, a
-    // resolve or forced movement), so a grant can never be offered and do nothing. M1-17f-1 lead's call 5 (B1): a gear-table
-    // grant is a self ability used on its own (never onHit, never a reaction), and it acts: effects, a resolve, forced
-    // movement or a hook.
+    // resolve or forced movement), so a grant can never be offered and do nothing. Until M1-20d it has no damage parts: no
+    // taken charge deals them, so the charge would be paid and its damage dropped (M1-20a-1). M1-17f-1 lead's
+    // call 5 (B1): a gear-table grant is a self ability used on its own (never onHit, never a reaction), and it acts:
+    // effects, a resolve, forced movement or a hook.
     private void NeedGrant(ContentSet set, string at, PropertyTable table, string? ability)
     {
         if (ability is null)
@@ -544,6 +545,11 @@ public sealed class PropertiesKind : ContentKind
         if (record is null || record.Cost.Kind != CostKind.OnHit)
         {
             throw new ContentLoadException(FileName, at, $"\"{ability}\" names no onHit ability.");
+        }
+
+        if (!record.Damage.IsDefaultOrEmpty)
+        {
+            throw new ContentLoadException(FileName, at, $"\"{ability}\" has damage parts; a granted charge deals none until M1-20d.");
         }
 
         if (record.Effects.IsDefaultOrEmpty && record.Resolve is null && record.ForcedMovement.IsEmpty)
