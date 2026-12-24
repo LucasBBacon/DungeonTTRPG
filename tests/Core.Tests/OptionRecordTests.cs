@@ -11,6 +11,7 @@ namespace Dungeon.Core.Tests;
 public class OptionRecordTests
 {
     private const string File = OptionsKind.File;
+    private const string HewSubject = "\"ability\": \"ability.vanguard.hew\", \"subject\": \"hitTarget\", \"trigger\"";
     private const string HewRank = "{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"damage.extraDice\"]}";
 
     [Theory]
@@ -23,6 +24,7 @@ public class OptionRecordTests
 
         Assert.Equal(("pool.techniques", RankCategory.Core), (option.Pool, option.RankCategory));
         Assert.Equal(id.Replace("option.", "ability.", StringComparison.Ordinal), option.Ability);
+        Assert.Equal((id.EndsWith("empower", StringComparison.Ordinal) ? EffectSubject.PerLine : EffectSubject.HitTarget, EffectTrigger.OnHit), (option.Subject, option.Trigger));
         Assert.Equal(tags, string.Join(',', option.Tags));
         var rank = Assert.Single(option.Ranks);
         Assert.Equal((1, 1, kinds), (rank.Rank, rank.MinClassLevel, string.Join(',', rank.EffectKinds)));
@@ -42,7 +44,7 @@ public class OptionRecordTests
     {
         string[] kinds = ["verb.empower"];
         var signature = new OptionDefinition(
-            File, "option.test", "pool.techniques", RankCategory.Signature, [], [new(1, 3, [.. kinds]), new(2, 5, [.. kinds]), new(3, 7, [.. kinds])], "ability.test");
+            File, "option.test", "pool.techniques", RankCategory.Signature, [], [new(1, 3, [.. kinds]), new(2, 5, [.. kinds]), new(3, 7, [.. kinds])], "ability.test", EffectSubject.PerLine, EffectTrigger.OnHit);
         Assert.Equal(rank, signature.RankAt(level));
     }
 
@@ -67,6 +69,10 @@ public class OptionRecordTests
     }
 
     [Fact]
+    public void The_option_that_names_verb_empower_has_the_subject_perLine() =>
+        RefusedSaying(File, "$.options[0].subject", "has the subject perLine", Swap(File, "\"perLine\"", "\"hitTarget\""));
+
+    [Fact]
     public void A_second_rank_at_the_first_ranks_level_is_refused() =>
         RefusedSaying(File, "$.options[1].ranks[1].minClassLevel", "the rank before", Swap(File, HewRank, HewRank + ", " + HewRank.Replace("\"rank\": 1", "\"rank\": 2", StringComparison.Ordinal)));
 
@@ -76,6 +82,11 @@ public class OptionRecordTests
     [InlineData("\"tags\": [\"damage\"]", "\"tags\": [\"damage\"], \"rankOverride\": true", "rankOverride", "")]
     [InlineData(HewRank, "", "ranks", "at least one rank")]
     [InlineData("\"option.vanguard.hew\"", "\"vanguard.hew\"", "id", "does not start with \"option.\"")]
+    [InlineData(HewSubject, "\"ability\": \"ability.vanguard.hew\", \"trigger\"", "subject", "")]
+    [InlineData(HewSubject, "\"ability\": \"ability.vanguard.hew\", \"subject\": \"mover\", \"trigger\"", "subject", "only a stance's")]
+    [InlineData(HewSubject, "\"ability\": \"ability.vanguard.hew\", \"subject\": \"perLine\", \"trigger\"", "subject", "has the subject perLine")]
+    [InlineData(HewSubject + ": \"onHit\"", HewSubject + ": \"ownTurn\"", "trigger", "costs onHit, which is not the trigger ownTurn")]
+    [InlineData(HewSubject + ": \"onHit\"", HewSubject + ": \"techniquePaid\"", "trigger", "costs onHit")]
     public void Option_refusals(string from, string to, string field, string says) =>
         RefusedSaying(File, "$.options[1]." + field, says, Swap(File, from, to));
 
@@ -93,15 +104,16 @@ public class OptionRecordTests
             "$.options[3]." + field,
             says,
             Append(PoolsKind.File, "  {\"id\": \"pool.test\", \"kind\": \"turnAllowance\", \"refill\": \"turn\", \"max\": {\"byLevel\": [1, 1, 1]}}"),
-            Append(File, $"  {{\"id\": \"option.test\", \"pool\": \"{pool}\", \"ability\": \"{ability}\", \"rankCategory\": \"other\", \"tags\": [], \"ranks\": [{HewRank}]}}"));
+            Append(File, $"  {{\"id\": \"option.test\", \"pool\": \"{pool}\", \"ability\": \"{ability}\", \"subject\": \"hitTarget\", \"trigger\": \"onHit\", \"rankCategory\": \"other\", \"tags\": [], \"ranks\": [{HewRank}]}}"));
 
     [Fact]
     public void Every_field_of_an_option_record_is_in_the_canonical_bytes()
     {
-        var option = new OptionDefinition(File, "option.test", "pool.a", RankCategory.Core, [OptionTag.Damage], [new(1, 1, ["verb.empower"])], "ability.a");
+        var option = new OptionDefinition(File, "option.test", "pool.a", RankCategory.Core, [OptionTag.Damage], [new(1, 1, ["verb.empower"])], "ability.a", EffectSubject.PerLine, EffectTrigger.OnHit);
         OptionDefinition[] others =
         [
-            option with { Id = "option.other" }, option with { Pool = "pool.b" }, option with { Ability = "ability.b" }, option with { RankCategory = RankCategory.Art },
+            option with { Id = "option.other" }, option with { Pool = "pool.b" }, option with { Ability = "ability.b" },
+            option with { Subject = EffectSubject.Self }, option with { Trigger = EffectTrigger.OwnTurn }, option with { RankCategory = RankCategory.Art },
             option with { Tags = [] }, option with { Ranks = [new(2, 1, ["verb.empower"])] },
             option with { Ranks = [new(1, 2, ["verb.empower"])] }, option with { Ranks = [new(1, 1, ["damage.extraDice"])] },
         ];

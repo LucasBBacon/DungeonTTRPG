@@ -93,7 +93,7 @@ public sealed class MissingRestDefensiveToolCheck : ClassLayerCheck
                         $"the rest tool \"{feature.Id}\" does not spend a pool that refills at a rest (DH 21.2).");
                 }
 
-                if (feature.Subject != FeatureSubject.Self || !feature.EffectKinds.Contains(SelfHeal))
+                if (feature.Subject != EffectSubject.Self || !feature.EffectKinds.Contains(SelfHeal))
                 {
                     fail(
                         ClassesKind.File,

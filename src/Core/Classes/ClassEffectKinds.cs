@@ -14,6 +14,12 @@ namespace Dungeon.Core.ClassModel;
 /// </summary>
 public static class ClassEffectKinds
 {
+    /// <summary>The weapon's verb line (VG 6.6): the kind of the one option whose subject is <c>perLine</c>.</summary>
+    public const string Empower = "verb.empower";
+
+    /// <summary>Extra damage dice: the kind of the option a class's <c>hewUseCap</c> limits (VG 6.4 rule 7).</summary>
+    public const string ExtraDice = "damage.extraDice";
+
     /// <summary>What no class may grant (CL 6.3), ordinal.</summary>
     public static ImmutableArray<string> Forbidden { get; } =
         [
@@ -41,12 +47,12 @@ public static class ClassEffectKinds
             "action.extra",
             "collision.enable",
             "cost.free.momentum",
-            "damage.extraDice",
+            ExtraDice,
             "forcedMovement.push",
             "heal.recovery",
             "momentum.load",
             "movement.remainingZero",
-            "verb.empower",
+            Empower,
         ];
 
     /// <summary>True if no class may grant <paramref name="kind"/>.</summary>
@@ -143,6 +149,27 @@ internal static class ClassJson
             ? ability
             : throw new ContentLoadException(
                 file, at, $"\"{id}\" spends \"{ability.Pool?.PoolId ?? "no pool"}\", not \"{pool ?? "no pool"}\".");
+    }
+
+    /// <summary>
+    /// Refuses, at <paramref name="at"/> of <paramref name="file"/>, a <paramref name="trigger"/> that is not the one of the
+    /// linked <paramref name="ability"/>'s cost: <c>bonus</c> and <c>bonusAction</c>, <c>onHit</c> and <c>onHit</c>,
+    /// <c>none</c> and <c>ownTurn</c>. An ability of any other cost has no trigger yet.
+    /// </summary>
+    public static void NeedTrigger(string file, string at, EffectTrigger? trigger, AbilityDefinition ability)
+    {
+        EffectTrigger? paid = ability.Cost.Kind switch
+        {
+            CostKind.Bonus => EffectTrigger.BonusAction,
+            CostKind.OnHit => EffectTrigger.OnHit,
+            CostKind.None => EffectTrigger.OwnTurn,
+            _ => null,
+        };
+        if (paid is null || trigger != paid)
+        {
+            throw new ContentLoadException(
+                file, at, $"\"{ability.Id}\" costs {Token(ability.Cost.Kind)}, which is not the trigger {Token(trigger)}.");
+        }
     }
 
     /// <summary>

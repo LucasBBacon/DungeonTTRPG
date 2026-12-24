@@ -63,19 +63,48 @@ public enum FeatureTag
     ChassisOnly,
 }
 
-/// <summary>Whom a feature's effects are for (CL 12.1).</summary>
-public enum FeatureSubject
+/// <summary>Whom the effects of a feature, an option or a stance are for (CL 12.1; VG 7.13).</summary>
+public enum EffectSubject
 {
-    /// <summary>The unit that has the feature.</summary>
+    /// <summary>The unit that has it.</summary>
     Self,
 
-    /// <summary>The unit it is used on.</summary>
-    Target,
+    /// <summary>The unit that was hit.</summary>
+    HitTarget,
+
+    /// <summary>The unit whose movement set it off. Only a stance has it.</summary>
+    Mover,
+
+    /// <summary>It depends on the line of the weapon's verb. Only the option that names <c>verb.empower</c> has it.</summary>
+    PerLine,
+}
+
+/// <summary>
+/// When a feature, an option or a stance takes effect (CL 12.1; VG 7.13). The first three are the cost of the ability it links
+/// (<c>bonus</c>, <c>onHit</c>, <c>none</c>).
+/// </summary>
+public enum EffectTrigger
+{
+    /// <summary>It is used as a bonus action.</summary>
+    BonusAction,
+
+    /// <summary>It is paid after a hit is known and before damage.</summary>
+    OnHit,
+
+    /// <summary>It is used on the unit's own turn, at no cost of action.</summary>
+    OwnTurn,
+
+    /// <summary>A hit that a stance is keyed to (<see cref="StanceDefinition.KeyedTriggers"/>).</summary>
+    KeyedHit,
+
+    /// <summary>A Technique is paid for on the unit's own turn.</summary>
+    TechniquePaid,
 }
 
 /// <summary>
 /// A class feature: the level it arrives at, the pool it spends (null for none), its tags, and either the effect kinds it
-/// names, with their <paramref name="Subject"/>, or the <paramref name="Options"/> bought from its pool.
+/// names, with their <paramref name="Subject"/> and <paramref name="Trigger"/>, or the <paramref name="Options"/> bought from
+/// its pool, which have their own.
 /// <paramref name="Ability"/> is the ability record the feature is used through, or null; a feature with options has none,
 /// since each option links its own (<see cref="ClassLinks"/>).
 /// </summary>
@@ -85,15 +114,16 @@ public sealed record ClassFeature(
     string? Pool,
     ImmutableArray<FeatureTag> Tags,
     ImmutableArray<string> EffectKinds,
-    FeatureSubject? Subject,
+    EffectSubject? Subject,
     ImmutableArray<string> Options,
-    string? Ability = null)
+    string? Ability = null,
+    EffectTrigger? Trigger = null)
     : ICanonical
 {
     /// <inheritdoc />
     public void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(8);
+        w.BeginRecord(9);
         w.String(0, Id);
         w.Int32(1, Level);
         w.OptionalString(2, Pool);
@@ -102,6 +132,7 @@ public sealed record ClassFeature(
         w.OptionalString(5, Subject?.ToString());
         w.List(6, Options, (iw, option) => iw.String(0, option));
         w.OptionalString(7, Ability);
+        w.OptionalString(8, Trigger?.ToString());
         w.EndRecord();
     }
 }
@@ -153,7 +184,8 @@ public sealed record LadderRow(int Level, LadderChoice Choice, ImmutableArray<st
 /// <summary>
 /// A class record (CL 12.1; VG 7.1, 7.13, 7.14). <paramref name="ArmourTraining"/> and <paramref name="Shields"/> are what a
 /// unit of the class starts with; <paramref name="ArmourTrainingCeiling"/> and <paramref name="ShieldTraining"/> are the most
-/// it may ever be trained in.
+/// it may ever be trained in. <paramref name="HewUseCap"/> is the most uses of Hew at each class level from 1 (VG 6.4 rule 7);
+/// it is empty for a class with no option that adds damage dice.
 /// </summary>
 public sealed record ClassDefinition(
     string File,
@@ -178,13 +210,14 @@ public sealed record ClassDefinition(
     ImmutableArray<ClassGrant> Grants,
     ImmutableArray<ClassFeature> Features,
     ImmutableArray<LadderRow> Ladder,
-    ImmutableArray<DamageType> FallbackDamageTypes)
+    ImmutableArray<DamageType> FallbackDamageTypes,
+    ImmutableArray<int> HewUseCap)
     : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(27);
+        w.BeginRecord(28);
         w.String(0, Id);
         w.Enum(1, Wave);
         w.Enum(2, Complexity);
@@ -212,6 +245,7 @@ public sealed record ClassDefinition(
         w.List(24, Features, (iw, feature) => iw.Record(0, feature));
         w.List(25, Ladder, (iw, row) => iw.Record(0, row));
         w.List(26, FallbackDamageTypes, (iw, type) => iw.Enum(0, type));
+        w.List(27, HewUseCap, (iw, cap) => iw.Int32(0, cap));
         w.EndRecord();
     }
 }

@@ -67,7 +67,8 @@ public sealed record OptionRank(int Rank, int MinClassLevel, ImmutableArray<stri
 
 /// <summary>
 /// A class option bought from a pool, with its ranks in rising order (VG 6.5, 9.1, 13.1). <paramref name="Ability"/> is the
-/// ability record it is used through, which spends the same pool.
+/// ability record it is used through, which spends the same pool; <paramref name="Subject"/> is whom it is for and
+/// <paramref name="Trigger"/> when it is used (VG 7.13).
 /// </summary>
 public sealed record OptionDefinition(
     string File,
@@ -76,7 +77,9 @@ public sealed record OptionDefinition(
     RankCategory RankCategory,
     ImmutableArray<OptionTag> Tags,
     ImmutableArray<OptionRank> Ranks,
-    string Ability)
+    string Ability,
+    EffectSubject Subject,
+    EffectTrigger Trigger)
     : ContentRecord(File, Id)
 {
     /// <summary>The highest rank whose level <paramref name="classLevel"/> has reached; 0 below the first rank.</summary>
@@ -94,28 +97,46 @@ public sealed record OptionDefinition(
         return current;
     }
 
+    /// <summary>True if a rank of the option names the effect kind <paramref name="kind"/>.</summary>
+    public bool Names(string kind)
+    {
+        foreach (var rank in Ranks)
+        {
+            if (rank.EffectKinds.Contains(kind, StringComparer.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(6);
+        w.BeginRecord(8);
         w.String(0, Id);
         w.String(1, Pool);
         w.Enum(2, RankCategory);
         w.List(3, Tags, (iw, tag) => iw.Enum(0, tag));
         w.List(4, Ranks, (iw, rank) => iw.Record(0, rank));
         w.String(5, Ability);
+        w.Enum(6, Subject);
+        w.Enum(7, Trigger);
         w.EndRecord();
     }
 }
 
 /// <summary>
 /// The class option records, <c>classes/options.json</c>: <c>{"options": [...]}</c>, one <see cref="OptionDefinition"/> per
-/// option, ids starting <c>option.</c>. Every key is required: <c>id</c>, <c>pool</c>, <c>ability</c>, <c>rankCategory</c>,
-/// <c>tags</c> (may be empty) and <c>ranks</c>, each <c>{"rank", "minClassLevel", "effectKinds"}</c>. Refused at
-/// <c>$.options[i].&lt;key&gt;</c>: no rank; ranks that do not run 1, 2, 3 in order; a rank whose level is not above the rank
-/// before; a rank with no effect kind, or one <see cref="ClassEffectKinds"/> does not know; a repeated tag or effect kind; a
-/// pool that is not a <see cref="PoolKind.Named"/> pool record; an ability that names no record or spends another pool; an
-/// option without its name string <c>&lt;id&gt;.name</c>.
+/// option, ids starting <c>option.</c>. Every key is required: <c>id</c>, <c>pool</c>, <c>ability</c>, <c>subject</c>,
+/// <c>trigger</c>, <c>rankCategory</c>, <c>tags</c> (may be empty) and <c>ranks</c>, each <c>{"rank", "minClassLevel",
+/// "effectKinds"}</c>. Refused at <c>$.options[i].&lt;key&gt;</c>: no rank; ranks that do not run 1, 2, 3 in order; a rank
+/// whose level is not above the rank before; a rank with no effect kind, or one <see cref="ClassEffectKinds"/> does not
+/// know; a repeated tag or effect kind; a pool that is not a <see cref="PoolKind.Named"/> pool record; an ability that names
+/// no record or spends another pool; the subject <c>mover</c>; the subject <c>perLine</c> without the kind
+/// <see cref="ClassEffectKinds.Empower"/>, or the reverse; a trigger that is not the one of the ability's cost; an option
+/// without its name string <c>&lt;id&gt;.name</c>.
 /// </summary>
 public sealed class OptionsKind : ContentKind, INamedRecordSource
 {
@@ -159,7 +180,8 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
                     FileName, Member(at, "pool"), $"\"{option.Pool}\" names no named pool of {PoolsKind.File}.");
             }
 
-            ClassJson.NeedAbility(set, FileName, Member(at, "ability"), option.Ability, option.Pool);
+            var ability = ClassJson.NeedAbility(set, FileName, Member(at, "ability"), option.Ability, option.Pool);
+            ClassJson.NeedTrigger(FileName, Member(at, "trigger"), option.Trigger, ability);
             ClassJson.NeedString(set, FileName, Member(at, "id"), option.Id + ".name", StringField.Name);
         }
     }
@@ -183,6 +205,14 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
         string id = ItemsKind.PrefixedId(file, Member(at, "id"), o.Id, "option.");
         string pool = Id(file, Member(at, "pool"), o.Pool).Value;
         string ability = Id(file, Member(at, "ability"), o.Ability).Value;
+        string subjectField = Member(at, "subject");
+        var subject = ParseLowerEnum<EffectSubject>(file, subjectField, o.Subject);
+        if (subject == EffectSubject.Mover)
+        {
+            throw new ContentLoadException(file.Name, subjectField, "only a stance's subject is the mover.");
+        }
+
+        var trigger = ParseLowerEnum<EffectTrigger>(file, Member(at, "trigger"), o.Trigger);
         var category = ParseLowerEnum<RankCategory>(file, Member(at, "rankCategory"), o.RankCategory);
 
         string tagsField = Member(at, "tags");
@@ -193,14 +223,20 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
             tags.Add(ParseLowerEnum<OptionTag>(file, Item(tagsField, i), tagRows[i]));
         }
 
-        return new OptionDefinition(
+        var option = new OptionDefinition(
             file.Name,
             id,
             pool,
             category,
             ClassJson.Distinct(file, tagsField, tags.MoveToImmutable()),
             ReadRanks(file, Member(at, "ranks"), o.Ranks),
-            ability);
+            ability,
+            subject,
+            trigger);
+        return option.Names(ClassEffectKinds.Empower) == (subject == EffectSubject.PerLine)
+            ? option
+            : throw new ContentLoadException(
+                file.Name, subjectField, "an option that names verb.empower, and only one, has the subject perLine.");
     }
 
     private static ImmutableArray<OptionRank> ReadRanks(ContentFile file, string field, RankDto?[]? items)
@@ -258,6 +294,8 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
         [JsonPropertyName("id")] public string? Id { get; set; }
         [JsonPropertyName("pool")] public string? Pool { get; set; }
         [JsonPropertyName("ability")] public string? Ability { get; set; }
+        [JsonPropertyName("subject")] public string? Subject { get; set; }
+        [JsonPropertyName("trigger")] public string? Trigger { get; set; }
         [JsonPropertyName("rankCategory")] public string? RankCategory { get; set; }
         [JsonPropertyName("tags")] public string?[]? Tags { get; set; }
         [JsonPropertyName("ranks")] public RankDto?[]? Ranks { get; set; }

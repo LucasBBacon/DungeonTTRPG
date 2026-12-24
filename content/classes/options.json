@@ -1,8 +1,8 @@
 {"options": [
-  {"id": "option.vanguard.empower", "pool": "pool.techniques", "ability": "ability.vanguard.empower", "rankCategory": "core", "tags": [],
+  {"id": "option.vanguard.empower", "pool": "pool.techniques", "ability": "ability.vanguard.empower", "subject": "perLine", "trigger": "onHit", "rankCategory": "core", "tags": [],
    "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["verb.empower"]}]},
-  {"id": "option.vanguard.hew", "pool": "pool.techniques", "ability": "ability.vanguard.hew", "rankCategory": "core", "tags": ["damage"],
+  {"id": "option.vanguard.hew", "pool": "pool.techniques", "ability": "ability.vanguard.hew", "subject": "hitTarget", "trigger": "onHit", "rankCategory": "core", "tags": ["damage"],
    "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["damage.extraDice"]}]},
-  {"id": "option.vanguard.press", "pool": "pool.techniques", "ability": "ability.vanguard.press", "rankCategory": "core", "tags": ["position"],
+  {"id": "option.vanguard.press", "pool": "pool.techniques", "ability": "ability.vanguard.press", "subject": "hitTarget", "trigger": "onHit", "rankCategory": "core", "tags": ["position"],
    "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["forcedMovement.push", "collision.enable"]}]}
 ]}

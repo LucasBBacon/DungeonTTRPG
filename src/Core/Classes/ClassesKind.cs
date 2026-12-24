@@ -14,9 +14,9 @@ namespace Dungeon.Core.ClassModel;
 
 /// <summary>
 /// The class records, <c>classes/classes.json</c>: <c>{"classes": [...]}</c>, one <see cref="ClassDefinition"/> per class, ids
-/// starting <c>class.</c> (CL 12.1). Every key of a class is required. A feature's <c>pool</c>, <c>tags</c>,
-/// <c>effectKinds</c>, <c>subject</c>, <c>options</c> and <c>ability</c>, and a ladder row's <c>options</c> and
-/// <c>recommended</c>, are optional. Refused at <c>$.classes[i].&lt;key&gt;</c>:
+/// starting <c>class.</c> (CL 12.1). Every key of a class is required but <c>hewUseCap</c>. A feature's
+/// <c>pool</c>, <c>tags</c>, <c>effectKinds</c>, <c>subject</c>, <c>trigger</c>, <c>options</c> and <c>ability</c>, and a
+/// ladder row's <c>options</c> and <c>recommended</c>, are optional. Refused at <c>$.classes[i].&lt;key&gt;</c>:
 /// <list type="bullet">
 /// <item>a suggested array that is not the creation spread; the HP tier <c>table</c>; starting training above its ceiling;</item>
 /// <item>weapon training other than <c>all</c> or <c>none</c>; an empty or repeating list of skills or damage types; a skill
@@ -25,11 +25,14 @@ namespace Dungeon.Core.ClassModel;
 /// <item>grants out of level or ordinal order; an ability that an earlier grants row holds; a granted ability that is a gear
 /// one; a granted <c>ability.*</c> or <c>onHit</c> one that no feature or option links, or that is granted at another level
 /// than its link's (<see cref="ClassLinks"/>);</item>
-/// <item>a feature that does not have exactly one of <c>effectKinds</c> (with a <c>subject</c>) and <c>options</c> (with a
-/// pool); a feature id that repeats, in the class or in an earlier one; a pool that is not the class's; an option that spends
-/// another pool;</item>
+/// <item>a feature that does not have exactly one of <c>effectKinds</c> (with a <c>subject</c> and a <c>trigger</c>) and
+/// <c>options</c> (with a pool); a subject other than <c>self</c> or <c>hitTarget</c>; a feature id that repeats, in the
+/// class or in an earlier one; a pool that is not the class's; an option that spends another pool;</item>
 /// <item>a feature with options and an <c>ability</c>; a linked ability that spends another pool than its feature, that the
-/// class links twice, or that is an <c>onHit</c> one linked by a feature;</item>
+/// class links twice, or that is an <c>onHit</c> one linked by a feature; a trigger that is not the one of the linked ability's
+/// cost, or, without a linked ability, not <c>ownTurn</c> or <c>techniquePaid</c>;</item>
+/// <item>a <c>hewUseCap</c> without an option that names <see cref="ClassEffectKinds.ExtraDice"/>, or such an option without
+/// the cap; a cap above that option's pool at a level;</item>
 /// <item>a ladder that is not one row for each level 1 to <see cref="ClassLevels.Built"/>, with the creation picks at level 1
 /// and the subclass at level 3; a recommended option that is not one of its row's;</item>
 /// <item>an id that names no record; a class, feature or ladder option without its name string <c>&lt;id&gt;.name</c>; a
@@ -85,6 +88,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
 
             // Before the grants, so that a broken link is reported before a grant that relies on it.
             ResolveFeatures(set, Member(at, "features"), c.Features);
+            ResolveHewUseCap(set, Member(at, "hewUseCap"), c);
             ResolveGrants(set, Member(at, "grants"), c.Grants, ClassLinks.Of(set, c));
             ResolveLadder(set, Member(at, "ladder"), c.Ladder);
         }
@@ -191,12 +195,14 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             if (feature.Ability is { } id)
             {
                 string abilityAt = Member(at, "ability");
-                if (ClassJson.NeedAbility(set, File, abilityAt, id, feature.Pool).Cost.Kind == CostKind.OnHit)
+                var ability = ClassJson.NeedAbility(set, File, abilityAt, id, feature.Pool);
+                if (ability.Cost.Kind == CostKind.OnHit)
                 {
                     throw Fail(abilityAt, $"\"{id}\" is an onHit ability; an option links one, not a feature.");
                 }
 
                 LinkOnce(linked, abilityAt, id);
+                ClassJson.NeedTrigger(File, Member(at, "trigger"), feature.Trigger, ability);
             }
 
             for (int j = 0; j < feature.Options.Length; j++)
@@ -209,6 +215,41 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
                 }
 
                 LinkOnce(linked, optionAt, option.Ability); // the option's own kind resolves the ability
+            }
+        }
+    }
+
+    // After the features, whose options and pools are then known to be records.
+    private static void ResolveHewUseCap(ContentSet set, string field, ClassDefinition c)
+    {
+        bool extraDice = false;
+        foreach (var feature in c.Features)
+        {
+            foreach (string id in feature.Options)
+            {
+                var option = set.Find<OptionDefinition>(id)!;
+                if (option.Names(ClassEffectKinds.ExtraDice))
+                {
+                    extraDice = true;
+                    NeedCapWithinPool(Member(field, "byLevel"), c.HewUseCap, set.Find<PoolRecord>(option.Pool)!);
+                }
+            }
+        }
+
+        if (extraDice == c.HewUseCap.IsEmpty)
+        {
+            throw Fail(field, "a class with an option that names damage.extraDice, and only one, has a hewUseCap.");
+        }
+    }
+
+    private static void NeedCapWithinPool(string field, ImmutableArray<int> cap, PoolRecord pool)
+    {
+        for (int i = 0; i < cap.Length; i++)
+        {
+            int max = pool.MaxAt(i + 1);
+            if (cap[i] > max)
+            {
+                throw Fail(Item(field, i), $"the cap is {Text(cap[i])}; \"{pool.Id}\" holds {Text(max)} at level {Text(i + 1)}.");
             }
         }
     }
@@ -327,7 +368,8 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             ReadGrants(file, Member(at, "grants"), c.Grants),
             ReadFeatures(file, Member(at, "features"), c.Features, pools),
             ReadLadder(file, Member(at, "ladder"), c.Ladder),
-            ReadEnums<DamageType>(file, Member(at, "fallbackDamageTypes"), c.FallbackDamageTypes));
+            ReadEnums<DamageType>(file, Member(at, "fallbackDamageTypes"), c.FallbackDamageTypes),
+            c.HewUseCap is null ? [] : ClassLevels.ByLevel(file, Member(at, "hewUseCap"), c.HewUseCap));
     }
 
     private static Abilities ReadArray(ContentFile file, string field, ArrayDto? dto)
@@ -541,13 +583,32 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         }
 
         string subjectField = Member(at, "subject");
-        FeatureSubject? subject = f.Subject is null ? null : ParseLowerEnum<FeatureSubject>(file, subjectField, f.Subject);
+        EffectSubject? subject = f.Subject is null ? null : ParseLowerEnum<EffectSubject>(file, subjectField, f.Subject);
         if (subject is null != kinds.IsEmpty)
         {
             throw Fail(subjectField, "a feature with effectKinds, and only one, names its subject.");
         }
 
-        return new ClassFeature(id, level, pool, tags, kinds, subject, options, ability);
+        if (subject is EffectSubject.Mover or EffectSubject.PerLine)
+        {
+            throw Fail(subjectField, "a feature's subject is self or hitTarget.");
+        }
+
+        string triggerField = Member(at, "trigger");
+        EffectTrigger? trigger = f.Trigger is null ? null : ParseLowerEnum<EffectTrigger>(file, triggerField, f.Trigger);
+        if (trigger is null != kinds.IsEmpty)
+        {
+            throw Fail(triggerField, "a feature with effectKinds, and only one, names its trigger.");
+        }
+
+        // A linked ability's cost decides the trigger, which ResolveFeatures checks.
+        if (ability is null && trigger is not (null or EffectTrigger.OwnTurn or EffectTrigger.TechniquePaid))
+        {
+            throw Fail(
+                triggerField, $"the trigger {ClassJson.Token(trigger)} is an ability's cost, and the feature links no ability.");
+        }
+
+        return new ClassFeature(id, level, pool, tags, kinds, subject, options, ability, trigger);
     }
 
     private static ImmutableArray<LadderRow> ReadLadder(ContentFile file, string field, LadderDto?[]? items)
@@ -651,6 +712,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         [JsonPropertyName("features")] public FeatureDto?[]? Features { get; set; }
         [JsonPropertyName("ladder")] public LadderDto?[]? Ladder { get; set; }
         [JsonPropertyName("fallbackDamageTypes")] public string?[]? FallbackDamageTypes { get; set; }
+        [JsonPropertyName("hewUseCap")] public ByLevelDto? HewUseCap { get; set; }
     }
 
     private sealed class ArrayDto
@@ -689,6 +751,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         [JsonPropertyName("tags")] public string?[]? Tags { get; set; }
         [JsonPropertyName("effectKinds")] public string?[]? EffectKinds { get; set; }
         [JsonPropertyName("subject")] public string? Subject { get; set; }
+        [JsonPropertyName("trigger")] public string? Trigger { get; set; }
         [JsonPropertyName("options")] public string?[]? Options { get; set; }
         [JsonPropertyName("ability")] public string? Ability { get; set; }
     }

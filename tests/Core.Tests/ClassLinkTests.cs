@@ -98,6 +98,21 @@ public class ClassLinkTests
     public void Feature_link_refusals(string from, string to, string field, string says) =>
         RefusedSaying(Classes, C + field, says, Swap(Classes, from, to));
 
+    // No shipped record costs nothing until Onslaught's (M1-20b), so a fixture holds that pair of the trigger rule.
+    [Fact]
+    public void An_ability_without_a_cost_has_the_trigger_ownTurn()
+    {
+        var free = Append(
+            "abilities/abilities.json",
+            "  {\"id\": \"ability.vanguard.test\", \"kind\": \"limited\", \"cost\": \"none\", \"pool\": {\"id\": \"pool.surge\", \"count\": 1}, \"target\": {\"shape\": \"self\"}}");
+        const string own = "\"trigger\": \"ownTurn\"";
+        const string link = ", \"ability\": \"ability.vanguard.test\"";
+        Assert.Equal("ability.vanguard.test", Vanguard(ItemFixtures.RepositoryWith(free, Swap(Classes, own, own + link))).Features[2].Ability);
+        RefusedSaying(
+            Classes, C + "features[2].trigger", "costs none, which is not the trigger bonusAction",
+            free, Swap(Classes, own, "\"trigger\": \"bonusAction\"" + link));
+    }
+
     [Fact]
     public void Two_options_may_not_link_one_ability() =>
         RefusedSaying(Classes, C + "features[1].options[2]", "is linked twice", Swap(Options, "\"ability.vanguard.empower\"", "\"ability.vanguard.hew\""));
@@ -124,7 +139,7 @@ public class ClassLinkTests
 
     [Fact]
     public void A_class_ability_without_a_link_is_not_granted() =>
-        RefusedSaying(Classes, C + "grants[0].abilities[0]", "is linked by no feature or option", Swap(Classes, LinkText, ""), Granting(PatchUp, 1));
+        RefusedSaying(Classes, C + "grants[0].abilities[0]", "is linked by no feature or option", Swap(Classes, "\"bonusAction\"" + LinkText, "\"ownTurn\""), Granting(PatchUp, 1));
 
     // An onHit ability of any id needs its option, so a universal-looking id is no way round the rule.
     [Fact]
