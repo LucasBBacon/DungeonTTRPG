@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Dungeon.Core.ClassModel;
+using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;
 using Xunit;
@@ -233,4 +234,54 @@ public class HeroCreationTests
         var there = HeroCreation.Build(R, Defaults, Id, new GridPos(2, 0));
         Assert.Equal(Snapshot.Save(State(here with { Pos = there.Pos })), Snapshot.Save(State(there)));
     }
+
+    private static readonly string[] FirstFeatures =
+        ["feature.vanguard.patch_up", "feature.vanguard.techniques", "feature.vanguard.onslaught", "feature.vanguard.momentum"];
+
+    private static void AssertLine(LadderLine line, int level, string[] features, LadderChoice choice, string[] options, string recommended)
+    {
+        Assert.Equal((level, choice, recommended), (line.Level, line.Choice, line.Recommended));
+        Assert.Equal(features, line.Features.ToArray());
+        Assert.Equal(options, line.Options.ToArray());
+    }
+
+    [Fact]
+    public void The_ladder_lists_levels_one_to_three()
+    {
+        var ladder = HeroCreation.Ladder(R, "class.vanguard");
+
+        Assert.Equal(ClassLevels.Built, ladder.Length);
+        AssertLine(ladder[0], 1, FirstFeatures, LadderChoice.CreationPicks, ["stance.bar_the_way"], "stance.bar_the_way");
+        AssertLine(
+            ladder[1], 2, [], LadderChoice.Talent,
+            ["talent.vanguard.drive_through", "talent.vanguard.pivot", "talent.vanguard.grim_resolve"], "talent.vanguard.drive_through");
+        AssertLine(ladder[2], 3, [], LadderChoice.Subclass, ["subclass.vanguard.weaponmaster"], "subclass.vanguard.weaponmaster");
+    }
+
+    [Fact]
+    public void A_feature_that_arrives_later_is_listed_at_its_level()
+    {
+        var rules = RulesContext.Create(ItemFixtures.RepositoryWith(ClassRecordKit.Swap(
+            ClassesKind.File, "\"feature.vanguard.momentum\", \"level\": 1", "\"feature.vanguard.momentum\", \"level\": 2")));
+        var ladder = HeroCreation.Ladder(rules, "class.vanguard");
+
+        Assert.Equal(FirstFeatures[..3], ladder[0].Features.ToArray());
+        Assert.Equal(["feature.vanguard.momentum"], ladder[1].Features.ToArray());
+    }
+
+    /// <summary>The class shown at creation has a line for all it lists, and a subclass its preview.</summary>
+    [Fact]
+    public void Every_ladder_id_has_a_name_string_and_a_subclass_a_preview_line()
+    {
+        var strings = ItemFixtures.Repository().All<StringEntry>().Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var line in HeroCreation.Ladder(R, "class.vanguard"))
+        {
+            Assert.All(line.Features.Concat(line.Options), id => Assert.Contains(id + ".name", strings));
+            Assert.All(line.Options.Where(_ => line.Choice == LadderChoice.Subclass), id => Assert.Contains(id + ".preview", strings));
+        }
+    }
+
+    [Fact]
+    public void The_ladder_of_an_unknown_class_throws() =>
+        Assert.Throws<ArgumentException>(() => HeroCreation.Ladder(R, "class.nobody"));
 }

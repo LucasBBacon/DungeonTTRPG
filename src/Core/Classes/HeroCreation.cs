@@ -48,6 +48,13 @@ public enum CreationProblemKind
 public sealed record CreationProblem(CreationProblemKind Kind, string Field, string Text);
 
 /// <summary>
+/// One level of a class as creation shows it (CL 7.4): the features that arrive, in record order, then the level's choice, its
+/// options and the recommended one. At level 1 the options are the class's stances.
+/// </summary>
+public sealed record LadderLine(
+    int Level, ImmutableArray<string> Features, LadderChoice Choice, ImmutableArray<string> Options, string? Recommended);
+
+/// <summary>
 /// Hero creation (M1-19b; CL 7.4, VG 7.1, 7.14): a pure builder with no command, event or draw. It gives the unit alone; the
 /// kit, the coin and the supply come with the run start (M1-19c).
 /// </summary>
@@ -117,6 +124,25 @@ public static class HeroCreation
         // The maximum HP is a query on a state, so the unit stands alone on a one-square map while it is read.
         var alone = GameState.Create(GridMap.Parse("."), [unit], 0);
         return unit with { Hp = checked((int)HitPoints.Max(rules, alone, id)), Pos = at };
+    }
+
+    /// <summary>
+    /// What the class gives at each built level, in level order. Throws <see cref="ArgumentException"/> when
+    /// <paramref name="classId"/> names no class record.
+    /// </summary>
+    public static ImmutableArray<LadderLine> Ladder(RulesContext rules, string classId)
+    {
+        var held = Find(rules, classId);
+        return [.. held.Ladder.Select(row => Line(held, row))];
+    }
+
+    // The creation row lists no options of its own: its choice is the stance, which the class record holds.
+    private static LadderLine Line(ClassDefinition held, LadderRow row)
+    {
+        ImmutableArray<string> features = [.. held.Features.Where(f => f.Level == row.Level).Select(f => f.Id)];
+        return row.Choice == LadderChoice.CreationPicks
+            ? new(row.Level, features, row.Choice, held.Stances, held.CreationPicks.Stance)
+            : new(row.Level, features, row.Choice, row.Options, row.Recommended);
     }
 
     private static void AddArrayProblem(
