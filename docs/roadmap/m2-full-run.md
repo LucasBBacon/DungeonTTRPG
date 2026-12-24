@@ -62,6 +62,10 @@ Carried from M1-18b (and M1-18a), all in `Rests.Complete`:
 Carried from M1-18c: decide whether a Downed member's armour can change
 after a rest. The party view does not read HP, so today it can.
 
+Carried from M1-19b: Help (with Helped) gets its SRD 5.2.1 check before
+its record ships. The check of the universal actions (Vanguard design
+18.1) does not cover it.
+
 **Done when:**
 - [ ] CO 20.1 validators pass on the M2 catalogue.
 - [ ] Scarred tests pass; DH 21.4 Downed inertness properties pass.
@@ -193,6 +197,13 @@ Carried from M1-19a:
   `weaponAttack` ability needs its own target spec (M1-16b-2 plan call 6;
   REC lead's call 1), unless an earlier step writes one.
 
+Carried from M1-19b:
+- `Pools.Max` folds items and effects (AB 6.2). Today a content pool's
+  maximum comes from its record and the unit's class alone.
+- Class and stance waves, with Shieldwall: creation has no refusal for a
+  class or stance of a later wave, since M1 ships none (M1-19b plan call
+  11).
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -297,6 +308,10 @@ creation warnings that need it (SK 4.6, SK-9): a kit item that is
 Strained, or an AC below the pick's `kit.acFloor`. A warning never
 blocks. SK 4.6 also has `Floor1ClassSpread` gain a "worst legal
 rearrangement" arm, reported outside the mean.
+
+Carried from M1-19b: `HeroCreation.Problems` already accepts any
+arrangement of the class's array, so this step adds the screen and the
+warnings, not a rule.
 
 **Done when:**
 - [ ] V21 (g)–(j) pass; `KitDisplayInert` passes; every kit family has a
@@ -553,6 +568,9 @@ Carried from M1-18c:
   first vendor prices.
 - A camp opens the same armour window as a rest (ITEMS 7.1): set
   `GameState.Rested`, or give the camp its own mark.
+
+Carried from M1-19b: the camp re-pick of a stance, as an event on
+`UnitClass.Stances` (Vanguard design 7.5; 13.1 `stanceRepickUsedCampId`).
 
 **Done when:**
 - [ ] V20 M2 rows pass (`CampProbeResistance`, `LoreInert`, …).

@@ -548,6 +548,12 @@ All **(lead's call)**, following the main design's architecture.
 - The display layer asks the core for every number it shows, including "what
   would +1 Strength change?" at level-up.
 
+**As built in M1-19b:** a unit's class is `Unit.Class`, which holds the
+class id and the learned stances, or null for a unit without one. The
+class level is `UnitStats.Level`. The main ability, the trained save and
+the HP tier are copied from the class record onto `UnitStats` at creation
+(`HeroCreation.Build`), and nothing checks later that they agree with it.
+
 Suggested staging against the main milestones:
 
 - **M1:** abilities, derived numbers, saves, skill checks for the skills the

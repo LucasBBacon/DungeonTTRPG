@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
@@ -33,7 +34,8 @@ public enum ArmourTraining
 
 /// <summary>
 /// One entry of the armour training seam (M1-17b lead's call 5; AR 7.2): <paramref name="Unit"/>'s armour training and
-/// whether it is trained in shields. A unit with no entry is <c>(Heavy, true)</c>.
+/// whether it is trained in shields. A unit with no entry has its class's training
+/// (<see cref="Items.Armour.TrainingOf"/>).
 /// </summary>
 public sealed record UnitArmourTraining(UnitId Unit, ArmourTraining Armour, bool Shields);
 
@@ -130,9 +132,9 @@ internal readonly record struct CritGuard(int Armour, string Pool);
 
 /// <summary>
 /// The armour queries (M1-17b). Training is derived, never stored on a unit, an item or the save: it is read from the
-/// <see cref="RulesContext.ArmourTrainings"/> seam, which M1-19 (the class <c>armourTraining</c>) and M1-22 (loadouts)
-/// replace with data. Never ask <see cref="Training.IsTrained"/> for armour or shields: it throws for a family with no
-/// weapon training.
+/// unit's class record (M1-19b) beneath the <see cref="RulesContext.ArmourTrainings"/> test seam, which outranks it; M1-22
+/// brings the monsters' data (loadouts). Never ask <see cref="Training.IsTrained"/> for armour or shields: it throws for a
+/// family with no weapon training.
 /// </summary>
 public static class Armour
 {
@@ -153,15 +155,18 @@ public static class Armour
 
     /// <summary>
     /// <paramref name="unit"/>'s armour training and shield training (AR 7.2): its <see cref="RulesContext.ArmourTrainings"/>
-    /// entry, else <c>(Heavy, true)</c> for every unit, party or enemy, until M1-19 ("monsters are trained in their
+    /// entry (a test seam, which outranks the class), else what its class starts with, never the class's ceilings (M1-19b;
+    /// <see cref="ClassDefinition.ArmourTraining"/>, <see cref="ClassDefinition.Shields"/>), else <c>(Heavy, true)</c> for a
+    /// unit without a class, party or enemy, until M1-22 brings the monsters' data ("monsters are trained in their
     /// loadouts", settled). The weapon seam <see cref="RulesContext.UntrainedUnits"/> is not read. Throws
-    /// <see cref="ArgumentException"/> for a unit not in the state.
+    /// <see cref="ArgumentException"/> for a unit not in the state, and <see cref="InvalidOperationException"/> for a class
+    /// id that names no record (<see cref="Classes.Of"/>).
     /// </summary>
     public static (ArmourTraining Armour, bool Shields) TrainingOf(RulesContext rules, GameState s, UnitId unit)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        _ = s.FindUnit(unit) ?? throw new ArgumentException($"Unit {unit.Value} is not in the state.", nameof(unit));
+        var found = s.FindUnit(unit) ?? throw new ArgumentException($"Unit {unit.Value} is not in the state.", nameof(unit));
         foreach (var entry in rules.ArmourTrainings)
         {
             if (entry.Unit == unit)
@@ -170,7 +175,7 @@ public static class Armour
             }
         }
 
-        return (ArmourTraining.Heavy, true);
+        return Classes.Of(rules, found) is { } held ? (held.ArmourTraining, held.Shields) : (ArmourTraining.Heavy, true);
     }
 
     /// <summary>Whether <paramref name="unit"/> is trained in armour of <paramref name="category"/> (AR 7.2).</summary>

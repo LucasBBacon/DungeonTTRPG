@@ -55,6 +55,7 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 25 (M1-19b): units carry <c>class</c>, null or the class id and the learned stances.
     /// Version 24 (M1-18c) added <c>rested</c>, the tick and the fight count the last short rest completed on.
     /// Version 23 (M1-18b) added <c>supply</c>, and the <c>shortRest</c> command to the log.
     /// Version 22 (M1-18a) added the <c>drink</c> command to the log; the snapshot's shape is unchanged.
@@ -95,7 +96,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 24;
+    public const int CurrentVersion = 25;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -159,6 +160,7 @@ public static class Snapshot
                 LastUsed = u.LastUsed.Select(k => new TurnKeyUseDto { Key = k.Key, TurnId = k.TurnId }).ToArray(),
                 RoundMarks = u.RoundMarks.Select(k => new RoundKeyUseDto { Key = k.Key, Round = k.Round }).ToArray(),
                 OffTurnOnHit = u.OffTurnOnHit.ToString(),
+                Class = u.Class is null ? null : UnitClassDto.From(u.Class),
             }).ToArray(),
             Rng = new RngStreamsDto
             {
@@ -228,7 +230,9 @@ public static class Snapshot
     /// condition instance's source may be gone (M1-12a plan call 8). The phase clock and the condition parts are checked
     /// for structure by <c>GameState.CheckClock</c>, and the floor against the route by <c>GameState.CheckFloor</c>; a
     /// unit's rank is read by name. A condition part's marked-hard mark is checked against its tier by <c>Conditions.Read</c>.
-    /// The hero, each unit's budget, spent counts, opener charge, abilities and reaction settings are checked by <see cref="GameState.Create"/>, and the
+    /// The hero, each unit's budget, spent counts, opener charge, abilities, reaction settings and class (M1-19b: the class
+    /// and stance ids are content ids, the stances in ordinal order without repeats, on a party unit of level 1 to
+    /// <c>ClassLevels.Built</c>; not whether they name records) are checked by <see cref="GameState.Create"/>, and the
     /// combat state (the before-round-1 marker included), the opener marks, the run end and <c>nextEventSeq</c> by the
     /// same rules the core holds them to (M1-10 task 1; M1-11 task 1). A pending decision is checked by its kind: a shrine
     /// boon against the shrine it stands on, a reaction decision with its suspended use (M1-11 plan call 12) or suspended
@@ -274,7 +278,8 @@ public static class Snapshot
                 PersistenceJson.ParseEnum<WeaponSetId>(u.ActiveSet, "unit activeSet"),
                 [.. PersistenceJson.Need(u.LastUsed, "unit lastUsed").Select(k => PersistenceJson.Need(k, "unit lastUsed entry").ToUse())],
                 [.. PersistenceJson.Need(u.RoundMarks, "unit roundMarks").Select(k => PersistenceJson.Need(k, "unit roundMarks entry").ToUse())],
-                PersistenceJson.ParseEnum<OnHitPolicy>(u.OffTurnOnHit, "unit offTurnOnHit"));
+                PersistenceJson.ParseEnum<OnHitPolicy>(u.OffTurnOnHit, "unit offTurnOnHit"),
+                u.Class?.ToClass());
             NeedBoonIds(unit.Boons, $"unit {unit.Id.Value} boons");
             units.Add(unit);
         }
@@ -695,6 +700,24 @@ public static class Snapshot
 
         // The unit's off-turn onHit policy by name (M1-16d-2; owner answer 13).
         [JsonPropertyName("offTurnOnHit"), JsonPropertyOrder(20), JsonRequired] public string? OffTurnOnHit { get; set; }
+
+        // The unit's class (M1-19b). Required: Save always writes it (as null when the unit has none).
+        [JsonPropertyName("class"), JsonPropertyOrder(21), JsonRequired] public UnitClassDto? Class { get; set; }
+    }
+
+    /// <summary>
+    /// A unit's class (M1-19b): the class id and the learned stances, in stored (ordinal) order. The ids, a null stance
+    /// included, are checked by <see cref="GameState.Create"/>.
+    /// </summary>
+    private sealed class UnitClassDto
+    {
+        [JsonPropertyName("id"), JsonPropertyOrder(0), JsonRequired] public string? Id { get; set; }
+        [JsonPropertyName("stances"), JsonPropertyOrder(1), JsonRequired] public string[]? Stances { get; set; }
+
+        public static UnitClassDto From(UnitClass c) => new() { Id = c.Id, Stances = c.Stances.ToArray() };
+
+        public UnitClass ToClass() =>
+            new(PersistenceJson.Need(Id, "unit class id"), [.. PersistenceJson.Need(Stances, "unit class stances")]);
     }
 
     /// <summary>One last-used record: the key and the turn id it was last used on (WA-51).</summary>

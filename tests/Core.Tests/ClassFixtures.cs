@@ -1,0 +1,66 @@
+using Dungeon.Core.ClassModel;
+using Dungeon.Core.Effects;
+using Dungeon.Core.Stats;
+using static Dungeon.Core.Tests.ClassRecordKit;
+
+namespace Dungeon.Core.Tests;
+
+/// <summary>
+/// Units with a class (M1-19b). The shared fixtures (<see cref="Fixtures.U"/>, <c>WeaponFixtures.Hero</c>) stay classless on
+/// purpose: a classless unit keeps the defaults the older tests were written on.
+/// </summary>
+internal static class ClassFixtures
+{
+    public const string VanguardId = "class.vanguard";
+    public const string BarTheWay = "stance.bar_the_way";
+
+    /// <summary>The second class of <see cref="OtherClass"/>.</summary>
+    public const string OtherId = "class.other";
+
+    /// <summary>The repository's rules.</summary>
+    public static readonly RulesContext Rules = RulesContext.Create(ItemFixtures.Repository());
+
+    /// <summary>
+    /// A party unit on <see cref="Fixtures.Stats"/> at <paramref name="level"/> with the Vanguard's class and stance and
+    /// nothing else of it: no grants, no chassis, <see cref="Fixtures.FullHp"/>.
+    /// </summary>
+    public static Unit Vanguard(int id, int x, int y, int level = 1) =>
+        Fixtures.U(id, x, y) with { Stats = Fixtures.Stats with { Level = level }, Class = new UnitClass(VanguardId, [BarTheWay]) };
+
+    /// <summary>
+    /// The default Vanguard as creation builds it (<see cref="HeroCreation.Defaults"/>): the whole hero, where
+    /// <see cref="Vanguard"/> is a fixture unit with the class alone.
+    /// </summary>
+    public static Unit Created(int id, int x, int y) =>
+        HeroCreation.Build(Rules, HeroCreation.Defaults(Rules, VanguardId), new UnitId(id), new GridPos(x, y));
+
+    /// <summary>
+    /// Content edits adding <see cref="OtherId"/>: light armour under a medium ceiling, no shields though its ceiling
+    /// allows them, simple weapons only, the pools <c>pool.techniques</c> and <c>pool.surge</c> (not <c>pool.second_wind</c>), no features, and
+    /// <c>act.dash</c> and <c>act.dodge</c> at level 1.
+    /// </summary>
+    public static (string File, Func<string, string> Edit)[] OtherClass() =>
+    [
+        Append(ClassesKind.File, """
+              {"id": "class.other", "wave": "M1", "complexity": "medium",
+               "mainAbility": "dexterity",
+               "suggestedArray": {"strength": -1, "dexterity": 3, "constitution": 1, "intelligence": 0, "wisdom": 2, "presence": 1},
+               "hpTier": "sound", "trainedSave": "reflex",
+               "armourTrainingCeiling": "medium", "shieldTraining": "allowed",
+               "armourTraining": "light", "shields": false,
+               "weaponTraining": {"simple": "all", "martial": "none"},
+               "skillList": ["stealth", "perception", "lore"], "skillCount": 2,
+               "pools": ["pool.techniques", "pool.surge"],
+               "stances": ["stance.bar_the_way"],
+               "creationPicks": {"skills": ["stealth", "perception"], "stance": "stance.bar_the_way"},
+               "grants": [{"level": 1, "abilities": ["act.dash", "act.dodge"]}],
+               "features": [],
+               "ladder": [
+                 {"level": 1, "choice": "creationPicks"},
+                 {"level": 2, "choice": "talent", "options": ["talent.vanguard.pivot"], "recommended": "talent.vanguard.pivot"},
+                 {"level": 3, "choice": "subclass", "options": ["subclass.vanguard.weaponmaster"], "recommended": "subclass.vanguard.weaponmaster"}],
+               "fallbackDamageTypes": ["piercing"]}
+            """),
+        Append("strings/en.json", "{\"key\": \"class.other.name\", \"text\": \"Other\", \"field\": \"name\"}"),
+    ];
+}

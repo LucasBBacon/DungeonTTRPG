@@ -32,7 +32,7 @@ public class TrainingTests
         Rules.FindFamily(id) ?? throw new ArgumentException($"No family {id}.", nameof(id));
 
     [Fact]
-    public void Every_unit_is_trained_in_simple_and_martial_families()
+    public void A_unit_without_a_class_is_trained_in_simple_and_martial_families()
     {
         var s = State();
         foreach (var unit in new[] { Hero, Enemy })

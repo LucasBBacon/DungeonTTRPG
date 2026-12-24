@@ -22,7 +22,8 @@ namespace Dungeon.Core.ClassModel;
 /// <item>weapon training other than <c>all</c> or <c>none</c>; an empty or repeating list of skills or damage types; a skill
 /// count the list cannot meet; default picks that are not <c>skillCount</c> of the list's skills in skill order, or not one of
 /// the class's stances;</item>
-/// <item>grants out of level or ordinal order; a granted ability that is an <c>onHit</c> or a gear one;</item>
+/// <item>grants out of level or ordinal order; an ability that an earlier grants row holds; a granted ability that is an
+/// <c>onHit</c> or a gear one;</item>
 /// <item>a feature that does not have exactly one of <c>effectKinds</c> (with a <c>subject</c>) and <c>options</c> (with a
 /// pool); a feature id that repeats, in the class or in an earlier one; a pool that is not the class's; an option that spends
 /// another pool;</item>
@@ -381,6 +382,19 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
                 if (string.CompareOrdinal(abilities[j - 1], abilities[j]) > 0)
                 {
                     throw Fail(Item(abilitiesField, j), $"\"{abilities[j]}\" is out of ordinal order.");
+                }
+            }
+
+            // A unit holds every row's abilities as one list of distinct ids (Classes.GrantsThrough).
+            for (int j = 0; j < abilities.Length; j++)
+            {
+                foreach (var before in grants)
+                {
+                    if (before.Abilities.Contains(abilities[j], StringComparer.Ordinal))
+                    {
+                        throw Fail(
+                            Item(abilitiesField, j), $"\"{abilities[j]}\" is already granted at level {Text(before.Level)}.");
+                    }
                 }
             }
 

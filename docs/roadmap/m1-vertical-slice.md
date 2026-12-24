@@ -546,15 +546,16 @@ version of its own; M1-14a raises them for its own state (rules version
   Attack) to M1-16; the reaction target filter `nonMinion` to M1-22;
   boss Frighten persistence across fights and the save-advantage half of
   Frightened's repeat rule to M1-24; granting the actions to heroes
-  (M1-19) and monsters (M1-22).
+  (M1-19b, built) and monsters (M1-22).
 - Carried on from M1-14b (no content OA record shipped then, owner answer
-  Q2 of 2026-12-05; `react.opportunity` ships since M1-19a, but no unit
-  holds it until M1-19b and M1-22, so in a real game no unit makes
-  opportunity attacks yet):
+  Q2 of 2026-12-05; `react.opportunity` ships since M1-19a. A created
+  hero holds it since M1-19b; no run creates a hero until M1-19c, and the
+  demo until M1-25. Monsters get it in M1-22. So in a real game no unit
+  makes opportunity attacks yet):
   reach 2+, Receive, a ward window on an OA roll, Push on reactions
   (Topple never fires on a reaction, W 7.2 rule 3; CO:2091-2092) and the
   move-frame resume checks to M1-16; the OA record and
-  Disengage to heroes (M1-19) and monsters (M1-22); Bar the Way's stop
+  Disengage to heroes (M1-19b, built) and monsters (M1-22); Bar the Way's stop
   inside the provoke stage to M1-20; `nonMinion` to M1-22; moving with
   `Queries.Provokers` and planning through `Engine.Step` to M1-23; the
   move-frame panel and the move preview's OA flags to M1-25.
@@ -1031,7 +1032,9 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     Strained Strength (with gear, excluding conditions; open questions
     ruling 1).
     **Ruled 2026-12-09 (M1-16b ruling 2):** a query, never stored; every
-    unit trained in simple and martial until M1-19 and M1-22; the
+    unit trained in simple and martial until M1-19 and M1-22 [a unit with
+    a class reads its class record since M1-19b; the default is for
+    classless units until M1-22]; the
     untrained rule built and tested on fixtures; no save bump for it.
     **Built (Task 11):** `WeaponAttackTests.Untrained_drops_proficiency`;
   - improvised, unarmed and haft attacks. **Ruled 2026-12-09 (M1-16b
@@ -2484,33 +2487,49 @@ of which fills a gap in it:
 - Three PRs. **M1-19a (built,
   [plan](../superpowers/plans/2026-12-24-m1-19a-class-records.md)):** the
   records and their checks, boxes 1 and 4 (rules 35, save 24).
-  **M1-19b:** the hero: class id on the unit, training, grants, creation
-  (rules 36, save 25). **M1-19c:** the kit and run start, boxes 2 and 3
+  **M1-19b (built,
+  [plan](../superpowers/plans/2026-12-24-m1-19b-the-hero.md)):** the hero:
+  class id on the unit, training, grants, creation (rules 36, save 25);
+  it ticks no box. **M1-19c:** the kit and run start, boxes 2 and 3
   (rules 37, save 25).
 - **Built in M1-19a:** class record shape and loader; option records with
   ranks; `stance` records; class pool records, with `turnAllowance` as a
   pool kind that no record uses until M1-21. `perTargetRoundCount` is
   engine state (`RoundKeys.Topple`, `RoundKeys.VerbMoved`); its record
   kind moves to M1-21 with `sharesToppleCount` (M1-19a plan call 4).
-- **M1-19b:** creation: default ability array, 2 of 5 skills, stance
-  pick, ladder preview.
+- **Built in M1-19b:** creation (`HeroCreation`): default ability array,
+  2 of 5 skills, stance pick, ladder preview (`HeroCreationTests`). Any
+  arrangement of the array is legal; the default is the class's. A
+  created hero is built by a call that only tests make: no run creates a
+  hero until M1-19c, and the demo until M1-25.
 - **M1-19c:** kit issue at run start (WO1): chain mail; set A warhammer
   and shield; set B greataxe; 2 Healing Potions; coin 15; supply 2.
 - Moved to [M2-04](m2-full-run.md#m2-04-offers-and-levels-410) by
   M1-19a, because Extra Attack is level 5: the Binding Parry re-pick
   (M1-16e-2), and M1-16b-2's two carries (the `weaponAttack` target spec
   and the second Loading weapon).
-- Carried from M1-14a, **M1-19b:** granting the universal and skill
+- Carried from M1-14a, **built in M1-19b:** granting the universal and skill
   actions (`act.*` records) to heroes. Actions are held per unit
-  (`Unit.Abilities`); the engine grants them to no one. `act.attack`,
+  (`Unit.Abilities`); only creation grants them. `act.attack`,
   the derived Attack ability, is granted with the other `act.*` actions
   (M1-16b ruling 1). The class record lists them since M1-19a
   (`grants`). Training from the class record (`weaponTraining`,
   CL 12.1) replaces M1-16b's default of simple and martial (M1-16b
-  ruling 2).
-- Carried from M1-14b, **M1-19b:** granting heroes the opportunity-attack
-  record and Disengage (`act.disengage`). The record itself,
-  `react.opportunity`, is **built in M1-19a**; no unit holds it yet.
+  ruling 2) for a unit with a class; a classless unit keeps the default
+  until M1-22.
+  Evidence: `HeroCreationTests.A_created_Vanguard_holds_exactly_its_class_grants`,
+  `ClassesTests.GrantsThrough_merges_the_rows_up_to_the_level_in_ordinal_order`,
+  `CreatedHeroTests.Every_granted_action_is_usable_or_greyed_by_name`,
+  `ClassTrainingTests`.
+- Carried from M1-14b, **built in M1-19b:** granting heroes the
+  opportunity-attack record and Disengage (`act.disengage`). The record
+  itself, `react.opportunity`, is **built in M1-19a**. A created hero
+  holds both since M1-19b; no run creates a hero until M1-19c, and the
+  demo until M1-25.
+  `CreatedHeroTests.A_foe_leaving_a_created_Vanguards_reach_draws_an_opportunity_attack`,
+  `CreatedHeroTests.A_foe_that_Disengaged_draws_none`, and for the hero's
+  own Disengage
+  `CreatedHeroTests.A_created_Vanguard_that_Disengaged_leaves_a_foe_unhurt`.
 - Carried from M1-15a, **M1-19c:** kit issue emits `ItemCreated{kit}`
   (origin `{kit, 0}`, `everHeld` true), created in place in its slot (no
   `ItemEquipped`: From would equal To; amended by M1-18a), and
@@ -2527,12 +2546,15 @@ of which fills a gap in it:
   - the class's starting training has its own fields, `armourTraining`
     and `shields`, beside the ceilings `armourTrainingCeiling` and
     `shieldTraining`: **built in M1-19a** (OQ1 (b), taken by delegation);
-  - **M1-19b:** they replace M1-17b's seam default (`(heavy, true)`);
+  - **built in M1-19b:** they replace M1-17b's seam default
+    (`(heavy, true)`) for a unit with a class (`ClassTrainingTests`); a
+    classless unit keeps it until M1-22;
   - **M1-19c:** kit issue asserts `Armour.CanWear`;
   - the ceilings bound the training offers, which are M2.
-- Carried from M1-17c: the Vanguard's derived speed 5 (Weighty in chain
-  mail) is shown at hero creation (**M1-19b**) and in the kit
-  (**M1-19c**).
+- Carried from M1-17c, **M1-19c:** the Vanguard's derived speed 5
+  (Weighty in chain mail) is shown in the creation preview and in the
+  kit. Both need the kit's chain mail. M1-19b pins the number:
+  `CreatedHeroTests.A_created_Vanguard_in_chain_mail_has_speed_five`.
 - Carried from M1-18a, **M1-19c:** the kit creates its potions and armour
   in place, because an `ItemEquipped` whose `From` equals `To` is refused
   (M1-18c).
@@ -2541,28 +2563,37 @@ of which fills a gap in it:
   rules.Inventory.SupplyStart, SupplySource.Start)`, which emits
   `SupplyChanged`. Until then a real run has 0 supply and every rest is
   refused `NoSupply`.
-- Carried from M1-19a to **M1-19b**:
+- Carried from M1-19a to M1-19b, all **built in M1-19b**:
   - the unit's class id. `RulesContext.FromContent`'s maximum of 0
     becomes a lookup of the unit's class (`ClassDefinition.Pools`, then
     `PoolRecord.MaxAt`); it stays 0 for a unit whose class does not list
-    the pool. No test covers that case yet; M1-19b writes one
-    (`A_unit_without_the_class_has_no_Patch_Up`). `MaxAt` throws past
-    level 3;
-  - the grants by level;
+    the pool. `MaxAt` throws past level 3. Built as `Unit.Class` and
+    `Classes.Of`: `UnitClassStateTests`,
+    `PoolRecordTests.A_unit_without_the_class_has_no_Patch_Up`,
+    `PoolRecordTests.A_class_pool_maximum_is_read_at_the_units_level`;
+  - the grants by level:
+    `ClassesTests.GrantsThrough_merges_the_rows_up_to_the_level_in_ordinal_order`;
   - a hero's ability array is not tied to the class's suggested one (the
     class record accepts any arrangement of the spread as its suggested
-    array);
+    array):
+    `HeroCreationTests.Every_arrangement_of_the_spread_and_every_skill_pair_builds`;
   - an unknown class id throws `InvalidOperationException` from a
     `Classes.Of(rules, unit)` query, with no load check (rules-aware
-    checks are queries);
+    checks are queries):
+    `ClassesTests.An_unknown_class_id_throws_naming_the_unit_and_the_class`,
+    `UnitClassStateTests.A_class_id_that_names_no_record_still_loads`;
   - the SRD 5.2.1 check of the other universal actions, before the grant
     makes them playable: Dash (p. 180), Disengage and Dodge (p. 181),
     Grappling (p. 182), Unarmed Strike (p. 190), and Hide and Search in
-    the same glossary.
-- Carried from M1-19a (final review, deferred) to **M1-19b**: a fixture
-  pool that repeats a content pool's id is refused with a text that blames
-  the `pools` parameter; fix it when reworking the pool maximums
-  ([README notes](README.md#m1-19a-notes-for-owners)).
+    the same glossary. Done 2026-12-24 and recorded in the
+    [plan](../superpowers/plans/2026-12-24-m1-19b-the-hero.md), Vanguard
+    design 18.1 and
+    [issue #22](https://github.com/LucasBBacon/DungeonTTRPG/issues/22#issuecomment-8019436535).
+- Carried from M1-19a (final review, deferred), **built in M1-19b**: a
+  fixture pool that repeats a content pool's id was refused with a text
+  that blamed the `pools` parameter; the text now blames the fixture pool
+  and names `classes/pools.json`
+  (`PoolRecordTests.A_fixture_pool_repeating_a_content_id_names_the_content_file`).
 - Carried from M1-19a to **M1-19c**:
   - the V21 checks need a pure `Kits.Problems(rules, class, kit,
     abilities)` that returns every refusal. `Kits.Issue` throws on a
@@ -2574,6 +2605,19 @@ of which fills a gap in it:
   - `KitAcFloor` runs after `KitSetLegal` and `KitTrained`, and is
     skipped when either fails. Being Strained does not lower AC, so chain
     mail gives 16 in every arrangement of the ability array.
+- Carried from M1-19b to **M1-19c** (rules 37, save 25):
+  - `classes/kits.json`, `Kits.Problems` and `Kits.Issue`;
+  - a run start that calls `HeroCreation.Build`, issues the kit and gives
+    the supply;
+  - `CoinChanged{kit, 15}`;
+  - V21 (a) to (e) and `KitIssueStable`;
+  - `Armour.CanWear` is asserted when the kit is issued;
+  - `Hp == HitPoints.Max` is asserted after the kit is issued, never
+    written;
+  - the creation preview with the kit: speed 5, and AC 18 with set A and
+    16 with set B. `HeroCreation.Ladder` has no numbers;
+  - the README lines that say a real run has no supply or potion until
+    M1-19 are M1-19c's to close.
 
 **Done when:**
 - [x] `content.*` class rows pass (`MissingRestDefensiveTool`,
@@ -2667,6 +2711,15 @@ passes a pool that holds 0 or arrives after level 1, lacks a test for
 other effect kinds beside the heal, reports a wrong subject at
 `effectKinds` and gives one text for a missing pool and a wrong refill;
 `ClassPools` passes a listed pool that nothing spends or that holds 0.
+Carried from M1-19b:
+- Bar the Way reads `Unit.Class.Stances`. The stance does nothing until
+  then, so `CreatedHeroTests.A_hero_with_and_without_its_stance_plays_the_same`
+  changes with it;
+- the first abilities that spend a class pool arrive here, so
+  `PoolRecordTests.No_repository_ability_spends_a_unit_pool` is edited;
+- use `ClassFixtures.Created` for a whole hero in tests;
+- for the owner: a Vanguard has one Onslaught for a whole M1 run, because
+  its pool refills only at a camp.
 
 **Done when:**
 - [ ] `content.DH21.MissingRestDefensiveTool` also reads the ability
@@ -2727,6 +2780,15 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   feature's; it names only the other layer's string when a name also
   clashes inside the class layer, and keeps its own list of the class
   layer's kinds.
+- Carried from M1-19b:
+  - an event that grants abilities in mid-run and carries their ids
+    (`InventoryFold` takes no rules). Creation stores the level-1 grants
+    in `Unit.Abilities`;
+  - the talent and subclass picks on `UnitClass`, with their own save
+    bump;
+  - level-ups stay within `ClassLevels.Built`. `HitPoints.RaiseLevel` has
+    no class bound today: a classed unit raised past level 3 still saves,
+    but is refused at load, and throws on a class pool question.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -2921,6 +2983,12 @@ requirement or gate field on a record this step ships joins
 `ClassGatedContentCheck`, with its file in the check's `Reads` (CL 12.2).
 The later steps that ship encounter, loot or dungeon records carry the
 same line.
+
+Carried from M1-19b: monster training rows, which end the classless
+default (simple and martial weapons, heavy armour, shields) for monsters;
+the `nonMinion` filter on `react.opportunity`; and the grapple and Escape
+numbers of Vanguard design 18.1, beside the Shove's, when setting monster
+Fortitude.
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -3197,6 +3265,16 @@ Old Ragged in a hand-built room.
   `GameController` until then).
 - Carried from M1-18c: the display of `ItemEquipped` (quiet in
   `GameController` until then).
+- Carried from M1-19b:
+  - the demo adopts a created hero and loads content; its hero is
+    classless until then;
+  - the action bar for the 14 granted abilities and their reasons, with
+    `unarmed` offered when nothing is held: `act.attack` is then refused
+    `NoWeapon`, which `AbilityUse.CheckUsable` alone does not show
+    (M1-19b plan call 17). Every hero holds all 13 actions, so hiding
+    useless ones is decided here;
+  - the "ask me" panel for the opportunity attack;
+  - the names "Drop prone" and "Shove prone".
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -3266,6 +3344,9 @@ decisions ruling 4).
     (`StageRow.streams[]`), every live counted row a stage owns must be
     checked, even if never opened ("fixed count" means the counter equals
     its declared count when the stage ends, SV 4.2).
+- Carried from M1-19b: `HeroInputs` gets its canonical and JSON forms
+  (skills sorted) and enters the replay header. Until then a command log
+  alone cannot rebuild a created hero, which is true of every unit today.
 
 **Done when:**
 - [ ] V19t `RetryIsolation` passes.
@@ -3844,9 +3925,14 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
   lets a player). M1-19's scope is the "default ability array", and the
   lead decided on 2026-12-24, under the owner's delegation, that M1 does
   not offer rearranging. The class record accepts any arrangement of the
-  spread as its suggested array, and M1-19b must not tie a hero's array to
-  the suggested one. The rearranging is
+  spread as its suggested array, and M1-19b does not tie a hero's array to
+  the suggested one (`HeroCreation.Problems` accepts any arrangement). The
+  rearranging is
   [M2-09's](m2-full-run.md#m2-09-starting-kits-for-every-class).
+- Carried from M1-19b: the creation screen reads `HeroCreation.Defaults`,
+  `Problems` and `Ladder`; it needs display strings for the skills and for
+  the complexity word, the note that Lore has no use yet, and the hero's
+  name, if it is to have one.
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays

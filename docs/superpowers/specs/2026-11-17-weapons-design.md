@@ -1248,6 +1248,10 @@ Special arrows and bolts are `coating` consumables tagged `launcher`
   (M1-19) and monster loadouts (M1-22) exist, every unit counts as
   trained in simple and martial families; `natural.*` attacks count as
   trained **(agreed 2026-12-09, M1-16b ruling 2)**.
+  **As built in M1-19b:** a unit with a class has its class record's
+  `weaponTraining` (`Training.IsTrained`); exotic families are untrained
+  for every class. A unit without a class keeps the default above, which
+  for monsters ends with their loadouts in M1-22.
 - **Properties on an untrained or Strained weapon (lead's call):** its
   notable properties still work, except verb signature properties
   (18.4), which are off with the verb. A focus is the exception: untrained,

@@ -56,19 +56,32 @@ public class CreditsTests
     public void The_credits_name_the_Healing_Potion()
     {
         Assert.Contains(
-            "properties, the Healing Potion (Potion of Healing), and",
+            "properties, the Healing Potion (Potion of Healing),",
             Collapse(Credits()),
             StringComparison.Ordinal);
     }
 
-    // D-02 (M1-19a): the Shove adapts the Shove option of the Unarmed Strike (SRD 5.2.1, Rules Glossary, p. 190). Patch Up
-    // and Onslaught join the sentence with their ability records (M1-20).
+    // D-02 (M1-19a, M1-19b): the Shove and the Grapple adapt two options of the Unarmed Strike (SRD 5.2.1, Rules Glossary,
+    // p. 190). Patch Up and Onslaught join the sentence with their ability records (M1-20).
     [Fact]
-    public void The_credits_name_the_Shove()
+    public void The_credits_name_the_Shove_and_the_Grapple()
     {
         Assert.Contains(
-            "(Potion of Healing), and the Shove (Unarmed Strike) are adapted from SRD 5.2.1.",
+            "the Shove and the Grapple (Unarmed Strike)",
             Collapse(Credits()),
             StringComparison.Ordinal);
+    }
+
+    // The SRD 5.2.1 check of the universal actions (M1-19b; Vanguard design 18.1). Frighten and Rally are not SRD actions;
+    // the off-hand attack is the Light property, inside "the weapon table".
+    [Fact]
+    public void The_credits_name_the_universal_actions()
+    {
+        string credits = Collapse(Credits());
+        Assert.Contains(
+            "the universal actions (Attack, Dash, Disengage, Dodge, Drop prone, Hide, Search and the opportunity attack)",
+            credits,
+            StringComparison.Ordinal);
+        Assert.Contains(" are adapted from SRD 5.2.1.", credits, StringComparison.Ordinal);
     }
 }

@@ -125,6 +125,7 @@ public class StateDigestTests
             atShrine with { Units = [hero with { LastUsed = [new TurnKeyUse("exploit", 0)] }] },
             atShrine with { Units = [hero with { RoundMarks = [new RoundKeyUse("topple", 1)] }] },
             atShrine with { Units = [hero with { OffTurnOnHit = OnHitPolicy.Always }] },
+            atShrine with { Units = [hero with { Class = new UnitClass("class.a") }] },
         ];
         var baseline = StateDigest.Of(atShrine);
         for (int i = 0; i < changed.Length; i++)

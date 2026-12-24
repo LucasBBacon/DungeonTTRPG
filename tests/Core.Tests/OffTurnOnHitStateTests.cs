@@ -32,7 +32,7 @@ public class OffTurnOnHitStateTests
         Assert.Equal(OnHitPolicy.Never, new Unit(E3, new GridPos(0, 0), Faction.Enemy, [], EnemyStats, 12).OffTurnOnHit);
         var s = Calm();
         Assert.All(s.Units, u => Assert.Equal(OnHitPolicy.Never, u.OffTurnOnHit));
-        Assert.Contains("\"offTurnOnHit\":\"Never\"}", Snapshot.Save(s));
+        Assert.Contains("\"offTurnOnHit\":\"Never\",\"class\":null}", Snapshot.Save(s));
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public class OffTurnOnHitStateTests
     {
         var s = Calm(OnHitPolicy.Always);
         var json = Snapshot.Save(s);
-        Assert.Contains("\"offTurnOnHit\":\"Always\"}", json);
+        Assert.Contains("\"offTurnOnHit\":\"Always\",\"class\":null}", json);
 
         var loaded = Snapshot.Load(json);
         Assert.Equal(OnHitPolicy.Always, loaded.FindUnit(P1)!.OffTurnOnHit);

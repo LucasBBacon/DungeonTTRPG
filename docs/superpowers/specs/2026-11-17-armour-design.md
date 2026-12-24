@@ -737,6 +737,11 @@ every unit, party and enemy, until M1-19 gives the party their class
 training and M1-22 gives monsters their rows. A unit with a monster armour
 entry is never asked **(M1-17b lead's call 5)**.
 
+**As built in M1-19b:** a unit with a class has its class record's
+`armourTraining` and `shields` (`Armour.TrainingOf`); the ceilings are not
+read. The test seam outranks the class. A unit without a class keeps
+`(heavy, true)`, which for monsters ends with their rows in M1-22.
+
 ### 7.3 Stealth, speed, Acrobatics
 
 **(lead's call)**

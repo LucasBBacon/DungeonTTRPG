@@ -7,7 +7,7 @@ namespace Dungeon.Core.Tests;
 
 /// <summary>
 /// The armour and shield training seam and <see cref="Armour.CanWear"/> (M1-17b Task 1; AR 7.2, AR 16.3's
-/// <c>Untrained</c> half, AR-33): every unit is trained in heavy armour and shields until M1-19, and the seam is separate
+/// <c>Untrained</c> half, AR-33): a unit with no class is trained in heavy armour and shields, and the seam is separate
 /// from the weapon <see cref="RulesContext.UntrainedUnits"/> (lead's call 5).
 /// </summary>
 public class ArmourTrainingTests
@@ -36,7 +36,7 @@ public class ArmourTrainingTests
         Rules.WithArmourTraining([new UnitArmourTraining(Hero, armour, shields)]);
 
     [Fact]
-    public void Every_unit_defaults_to_heavy_and_shields()
+    public void A_unit_without_a_class_defaults_to_heavy_and_shields()
     {
         var s = State();
         foreach (var unit in new[] { Hero, Enemy })

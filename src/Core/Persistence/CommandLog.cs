@@ -625,6 +625,9 @@ public static class Replay
     /// holds no effect definitions and no pools. It reproduces a run only when the run was played with no rules: a
     /// command that raises a rule event while the state holds effect instances throws <see cref="ArgumentException"/>,
     /// and a state with pool spent counts never refills them, so the replay diverges from the live run with no error.
+    /// It holds no class record, ability or class pool either (M1-19b): for a unit with a class, reading its weapon, armour
+    /// or shield training throws <see cref="InvalidOperationException"/>, reading a pool of its class throws
+    /// <see cref="ArgumentException"/>, and its granted abilities are refused <see cref="CommandError.UnknownAbility"/>.
     /// Such a state needs the overload that takes the rules.
     /// </summary>
     public static GameState Run(GameState initial, IEnumerable<Command> commands) =>

@@ -556,6 +556,10 @@ damage type, reach and properties never travel. This is not a key per
 enemy: only the verb travels, from the wielder's one spare set, and
 each use costs a Technique. **(change VG-19, Vanguard design 8.1)**
 
+**(M1-19b, SRD check 2026-12-24)** The universal and skill actions are
+checked: Vanguard design 18.1. A grapple needs no free hand (adaptation
+3 there).
+
 ### 7.3 Reaction policies
 
 - Every reaction resolves automatically by default; the player can set any
