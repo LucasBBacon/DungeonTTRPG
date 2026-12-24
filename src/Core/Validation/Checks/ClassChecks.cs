@@ -268,3 +268,73 @@ public sealed class ClassGatedContentCheck : ClassLayerCheck
             .Concat(content.All<StanceDefinition>().Select(s => s.Id));
     }
 }
+
+/// <summary>
+/// <c>content.CL10.ClassNames</c> (CL 10, 12.2 <c>NameCollision</c>): no name of the class layer (a class, a feature, an
+/// option, a stance, or a talent or subclass a ladder offers) equals, ignoring case, the name of an ability, a verb, a
+/// condition, a family, an item or a property, or another name of the class layer. One failure per name, at the later of two
+/// class-layer names; the ladder's names come last.
+/// </summary>
+public sealed class ClassNamesCheck : ClassLayerCheck
+{
+    // The first segments of the string keys whose names a class-layer name may not repeat.
+    private static readonly ImmutableArray<string> OtherLayers =
+        ["ability.", "averb.", "cond.", "family.", "item.", "prop.", "verb."];
+
+    private static readonly ImmutableArray<ContentKind> Sources = [new ClassesKind(), new OptionsKind(), new StancesKind()];
+
+    /// <summary>The check.</summary>
+    public ClassNamesCheck()
+        : base("content.CL10.ClassNames", ClassesKind.File, OptionsKind.File, StancesKind.File, NamingFiles.Strings)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail)
+    {
+        var others = content.All<StringEntry>().Where(IsOtherLayerName).ToImmutableArray();
+        var names = ClassLayerNames(content);
+        for (int i = 0; i < names.Length; i++)
+        {
+            var name = names[i];
+            string? clash = others.FirstOrDefault(o => SameText(o.Text, name.Text))?.Key
+                ?? names.Take(i).FirstOrDefault(n => SameText(n.Text, name.Text) && !string.Equals(n.Key, name.Key, StringComparison.Ordinal))?.Key;
+            if (clash is not null)
+            {
+                fail(name.File, name.Field, $"the name \"{name.Text}\" is also the string \"{clash}\" (CL 10).");
+            }
+        }
+    }
+
+    private static bool IsOtherLayerName(StringEntry entry) =>
+        entry.Field == StringField.Name && OtherLayers.Any(prefix => entry.Key.StartsWith(prefix, StringComparison.Ordinal));
+
+    private static bool SameText(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    // The named records of the three kinds, then each ladder option. A talent two rows offer is one name, by its key.
+    private static ImmutableArray<ClassName> ClassLayerNames(ContentSet content)
+    {
+        var names = ImmutableArray.CreateBuilder<ClassName>();
+        foreach (var record in NamedRecords.Collect(content, Sources))
+        {
+            names.Add(new ClassName(record.File, record.Field, record.DisplayKey!, record.DisplayName));
+        }
+
+        EachClass(content, (at, c) =>
+        {
+            for (int i = 0; i < c.Ladder.Length; i++)
+            {
+                string optionsField = Member(Item(Member(at, "ladder"), i), "options");
+                for (int j = 0; j < c.Ladder[i].Options.Length; j++)
+                {
+                    string key = c.Ladder[i].Options[j] + ".name";
+                    names.Add(new ClassName(ClassesKind.File, Item(optionsField, j), key, content.Find<StringEntry>(key)!.Text));
+                }
+            }
+        });
+        return names.ToImmutable();
+    }
+
+    // A name of the class layer: where it is reported, its string key and its text.
+    private sealed record ClassName(string File, string Field, string Key, string Text);
+}

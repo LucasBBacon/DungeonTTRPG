@@ -53,5 +53,6 @@ public static class StaticChecks
             new ClassPoolsCheck(),
             new ForbiddenClassGrantCheck(),
             new ClassGatedContentCheck(),
+            new ClassNamesCheck(),
         ];
 }

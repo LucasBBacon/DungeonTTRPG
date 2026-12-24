@@ -18,7 +18,7 @@ public class NameListExporterTests
     {
         var entries = Entries.Value;
 
-        Assert.Equal(2894, entries.Length);
+        Assert.Equal(2897, entries.Length);
         Assert.Equal(34, entries.Select(e => e.Doc).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(
             new NameListEntry("dungeon-rpg", "run", "system term", "unclear", "final as written", "final", null),
@@ -31,7 +31,8 @@ public class NameListExporterTests
         var held = Assert.Single(Entries.Value, e => e.Name == "Held Ground");
         Assert.NotNull(held.Note);
         Assert.StartsWith("(first Planted", held.Note, StringComparison.Ordinal);
-        Assert.Equal(2, Entries.Value.Count(e => e.Note is not null)); // Held Ground and Receive (open questions ruling 2)
+        // Held Ground, Receive (open questions ruling 2), and M1-19a's Patch Up, Onslaught and Bar the Way
+        Assert.Equal(5, Entries.Value.Count(e => e.Note is not null));
     }
 
     [Fact]
@@ -44,7 +45,7 @@ public class NameListExporterTests
         Assert.Equal(
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
-                ["final"] = 2511,
+                ["final"] = 2514,
                 ["renamed"] = 327,
                 ["internal"] = 41,
                 ["retired"] = 6,

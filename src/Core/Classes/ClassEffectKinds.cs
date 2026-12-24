@@ -2,6 +2,7 @@ using System;
 using System.Collections.Immutable;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
+using Dungeon.Core.Validation;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.ClassModel;
@@ -124,6 +125,18 @@ internal static class ClassJson
             throw new ContentLoadException(
                 file, at, $"there is no {field.ToString().ToLowerInvariant()} string \"{key}\" in {Strings}.");
         }
+    }
+
+    /// <summary>
+    /// The record <paramref name="id"/> at the path <paramref name="at"/> of <paramref name="file"/>, as the naming checks see
+    /// it: its name is the string <c>&lt;id&gt;.name</c>, which the record's kind has already required.
+    /// </summary>
+    internal static NamedRecord Named(ContentSet set, string file, string at, string id, string category)
+    {
+        string key = id + ".name";
+        string field = Member(at, "id");
+        return new NamedRecord(
+            file, field, set.Find<StringEntry>(key)!.Text, category, MeaningId: null, Internal: false, key, CategoryField: field, KeyField: field);
     }
 
     /// <summary>A value as content writes it: an enum value is its member name with the first letter in lower case.</summary>

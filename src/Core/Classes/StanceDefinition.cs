@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using Dungeon.Core.Canonical;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
+using Dungeon.Core.Validation;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.ClassModel;
@@ -43,7 +45,7 @@ public sealed record StanceDefinition(
 /// (may be empty). Refused at <c>$.stances[i].&lt;key&gt;</c>: no effect kind, or one <see cref="ClassEffectKinds"/> does not
 /// know; a repeated effect kind or trigger; a stance without its name string <c>&lt;id&gt;.name</c>.
 /// </summary>
-public sealed class StancesKind : ContentKind
+public sealed class StancesKind : ContentKind, INamedRecordSource
 {
     /// <summary>The file name.</summary>
     public const string File = "classes/stances.json";
@@ -79,6 +81,20 @@ public sealed class StancesKind : ContentKind
         {
             ClassJson.NeedString(set, FileName, Member(Item("$.stances", i), "id"), rows[i].Id + ".name", StringField.Name);
         }
+    }
+
+    /// <inheritdoc />
+    public ImmutableArray<NamedRecord> NamedRecords(ContentSet set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        var rows = set.RecordsIn(FileName);
+        var names = ImmutableArray.CreateBuilder<NamedRecord>(rows.Length);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            names.Add(ClassJson.Named(set, FileName, Item("$.stances", i), rows[i].Id, "ability"));
+        }
+
+        return names.MoveToImmutable();
     }
 
     private static StanceDefinition ReadStance(ContentFile file, string at, StanceDto s)

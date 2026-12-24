@@ -10073,6 +10073,36 @@
       "outcomeKind": "final"
     },
     {
+      "id": "vanguard-class:55",
+      "doc": "vanguard-class",
+      "name": "Patch Up",
+      "category": "ability",
+      "status": "approved-final",
+      "outcome": "final as written",
+      "outcomeKind": "final",
+      "note": "(agreed 2026-12-24, by the method of open questions ruling 2; M1-19a)"
+    },
+    {
+      "id": "vanguard-class:56",
+      "doc": "vanguard-class",
+      "name": "Onslaught",
+      "category": "ability",
+      "status": "approved-final",
+      "outcome": "final as written",
+      "outcomeKind": "final",
+      "note": "(agreed 2026-12-24, by the method of open questions ruling 2; M1-19a)"
+    },
+    {
+      "id": "vanguard-class:57",
+      "doc": "vanguard-class",
+      "name": "Bar the Way",
+      "category": "ability",
+      "status": "approved-final",
+      "outcome": "final as written",
+      "outcomeKind": "final",
+      "note": "(agreed 2026-12-24, by the method of open questions ruling 2; M1-19a)"
+    },
+    {
       "id": "shade-class:0",
       "doc": "shade-class",
       "name": "Shade",

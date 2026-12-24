@@ -7,6 +7,7 @@ using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
+using Dungeon.Core.Validation;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.ClassModel;
@@ -31,7 +32,7 @@ namespace Dungeon.Core.ClassModel;
 /// </list>
 /// The ladder's options are ids whose records M1-21 ships, so only their strings are checked.
 /// </summary>
-public sealed class ClassesKind : ContentKind
+public sealed class ClassesKind : ContentKind, INamedRecordSource
 {
     /// <summary>The file name.</summary>
     public const string File = "classes/classes.json";
@@ -80,6 +81,29 @@ public sealed class ClassesKind : ContentKind
             ResolveFeatures(set, Member(at, "features"), c.Features);
             ResolveLadder(set, Member(at, "ladder"), c.Ladder);
         }
+    }
+
+    /// <summary>
+    /// Each class, then its features. The ladder's options are left out: M1-21's talent and subclass records will be named
+    /// records themselves, and until then <c>content.CL10.ClassNames</c> reads their strings.
+    /// </summary>
+    public ImmutableArray<NamedRecord> NamedRecords(ContentSet set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        var rows = set.RecordsIn(FileName);
+        var names = ImmutableArray.CreateBuilder<NamedRecord>();
+        for (int i = 0; i < rows.Length; i++)
+        {
+            string at = Item("$.classes", i);
+            var c = (ClassDefinition)rows[i];
+            names.Add(ClassJson.Named(set, FileName, at, c.Id, "class"));
+            for (int j = 0; j < c.Features.Length; j++)
+            {
+                names.Add(ClassJson.Named(set, FileName, Item(Member(at, "features"), j), c.Features[j].Id, "ability"));
+            }
+        }
+
+        return names.ToImmutable();
     }
 
     private static void ResolveGrants(ContentSet set, string field, ImmutableArray<ClassGrant> grants)

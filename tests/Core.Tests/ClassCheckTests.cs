@@ -22,6 +22,7 @@ public class ClassCheckTests
     [InlineData("content.ABL145.ClassPools")]
     [InlineData("content.CL122.ForbiddenClassGrant")]
     [InlineData("content.CL122.ClassGatedContent")]
+    [InlineData("content.CL10.ClassNames")]
     public void Each_class_check_is_registered_and_passes_on_the_repository_content(string id)
     {
         var check = Assert.Single(StaticChecks.All, c => c.Id.Value == id);

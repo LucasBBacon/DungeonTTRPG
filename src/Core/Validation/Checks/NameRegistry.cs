@@ -26,7 +26,7 @@ public sealed class NameRegistryCheck : IStaticCheck
     {
         ArgumentNullException.ThrowIfNull(kinds);
         _kinds = kinds.ToImmutableArray();
-        Reads = [.. NamedRecords.SourceFiles(_kinds), NamingFiles.NameList, NamingFiles.Retired];
+        Reads = [.. NamedRecords.SourceFiles(_kinds), NamingFiles.NameList, NamingFiles.Retired, NamingFiles.Strings];
     }
 
     /// <inheritdoc />
