@@ -780,8 +780,8 @@ families and verbs.
   per Attack action at levels 1–3; AB 7.1), and the derived Attack
   ability is M1-16's (ruled 2026-12-09, M1-16b ruling 5: the turn budget
   stores one open Attack action). **Nick's half built in M1-16c-2:**
-  `NickTests.Nick_keeps_the_Attack_action_open`; Extra Attack stays
-  M1-20.
+  `NickTests.Nick_keeps_the_Attack_action_open`; Extra Attack is
+  M2-04's (level 5).
 - Carried from M1-14b (opportunity attacks at reach 1 from a held
   `leaveZone` record, owner ruling 6 of 2026-12-04; W 8's weapon choice
   replaces the record here):
@@ -2476,73 +2476,116 @@ of which fills a gap in it:
 **Implements:** CL 7.3, 7.4, 12.1, 12.2; VG 5.5, 7.1, 7.10, 7.14, 9.1,
 13.1; SK 4.1, 4.2, 5.1, 10; SK-1, SK-3, SK-10; VG-10, VG-11.
 
-**Depends on:** M1-18; precondition D-02 (SRD check).
+**Depends on:** M1-18; precondition D-02 (SRD check; done 2026-12-24).
 
 **Delivers:**
-- Class record shape and loader; option records with ranks; `stance`,
-  `turnAllowance`, `perTargetRoundCount` kinds.
-- Creation: default ability array, 2 of 5 skills, stance pick, ladder
-  preview.
-- Kit issue at run start (WO1): chain mail; set A warhammer and shield;
-  set B greataxe; 2 Healing Potions; coin 15; supply 2.
-- Carried from M1-16e-2: a Binding Parry push can move the attacker out
-  of reach of its next attack of the same Attack action once Extra Attack
-  exists (`Turns.AttacksPerAction`); the attack must be re-picked
-  (M1-16e-2 lead's call 20).
-- Carried from M1-14a: granting the universal and skill actions
-  (`act.*` records) to heroes. Actions are held per unit
+- Three PRs. **M1-19a (built,
+  [plan](../superpowers/plans/2026-12-24-m1-19a-class-records.md)):** the
+  records and their checks, boxes 1 and 4 (rules 35, save 24).
+  **M1-19b:** the hero: class id on the unit, training, grants, creation
+  (rules 36, save 25). **M1-19c:** the kit and run start, boxes 2 and 3
+  (rules 37, save 25).
+- **Built in M1-19a:** class record shape and loader; option records with
+  ranks; `stance` records; class pool records, with `turnAllowance` as a
+  pool kind that no record uses until M1-21. `perTargetRoundCount` is
+  engine state (`RoundKeys.Topple`, `RoundKeys.VerbMoved`); its record
+  kind moves to M1-21 with `sharesToppleCount` (M1-19a plan call 4).
+- **M1-19b:** creation: default ability array, 2 of 5 skills, stance
+  pick, ladder preview.
+- **M1-19c:** kit issue at run start (WO1): chain mail; set A warhammer
+  and shield; set B greataxe; 2 Healing Potions; coin 15; supply 2.
+- Moved to [M2-04](m2-full-run.md#m2-04-offers-and-levels-410) by
+  M1-19a, because Extra Attack is level 5: the Binding Parry re-pick
+  (M1-16e-2), and M1-16b-2's two carries (the `weaponAttack` target spec
+  and the second Loading weapon).
+- Carried from M1-14a, **M1-19b:** granting the universal and skill
+  actions (`act.*` records) to heroes. Actions are held per unit
   (`Unit.Abilities`); the engine grants them to no one. `act.attack`,
   the derived Attack ability, is granted with the other `act.*` actions
-  (M1-16b ruling 1). Training from the class record (`weaponTraining`,
+  (M1-16b ruling 1). The class record lists them since M1-19a
+  (`grants`). Training from the class record (`weaponTraining`,
   CL 12.1) replaces M1-16b's default of simple and martial (M1-16b
   ruling 2).
-- Carried from M1-14b: granting heroes the opportunity-attack record (a
-  `leaveZone` reaction, from M1-16's weapon choice; no content OA record
-  ships, owner answer Q2 of 2026-12-05) and Disengage (`act.disengage`).
-- Carried from M1-15a: kit issue emits `ItemCreated{kit}` (origin
-  `{kit, 0}`, `everHeld` true), created in place in its slot (no
+- Carried from M1-14b, **M1-19b:** granting heroes the opportunity-attack
+  record and Disengage (`act.disengage`). The record itself,
+  `react.opportunity`, is **built in M1-19a**; no unit holds it yet.
+- Carried from M1-15a, **M1-19c:** kit issue emits `ItemCreated{kit}`
+  (origin `{kit, 0}`, `everHeld` true), created in place in its slot (no
   `ItemEquipped`: From would equal To; amended by M1-18a), and
   `CoinChanged{delta: 15, source: kit}`, in ITEMS 18.1's creation order.
   The second kit potion is `ItemCreated` at belt 1, then `ItemMerged`
   into belt 0, which M1-15a's Belt → Belt merge row already allows.
 - Carried from M1-17a (see the
   [README AR 17.1 table](README.md#ar-171-on-the-m1-data)): AR 17.1 rule
-  16's class-data half; the kit names the content ids
-  `item.armour.chain_mail` and `item.shield.shield`.
-- Carried from M1-17b: the unit's starting `armourTraining` and
-  `shields` replace M1-17b's seam default (`(heavy, true)`); the class
-  `armourTrainingCeiling` and `shieldTraining` bound the offers; kit
-  issue asserts `Armour.CanWear`. No spec field gives a class's starting
-  `armourTraining`: M1-19 asks the owner then.
+  16's class-data half, **built in M1-19a**
+  (`ClassRecordTests.The_training_refusals_name_their_rule`); the kit
+  names the content ids `item.armour.chain_mail` and
+  `item.shield.shield`, **M1-19c**.
+- Carried from M1-17b:
+  - the class's starting training has its own fields, `armourTraining`
+    and `shields`, beside the ceilings `armourTrainingCeiling` and
+    `shieldTraining`: **built in M1-19a** (OQ1 (b), taken by delegation);
+  - **M1-19b:** they replace M1-17b's seam default (`(heavy, true)`);
+  - **M1-19c:** kit issue asserts `Armour.CanWear`;
+  - the ceilings bound the training offers, which are M2.
 - Carried from M1-17c: the Vanguard's derived speed 5 (Weighty in chain
-  mail) is shown at hero creation and in the kit.
-- Carried from M1-16b-2 (or to the first step with a class weaponAttack
-  ability):
-  - `weaponAttack` records accept only `{shape: single}` with no range
-    or count (M1-16b-2 plan call 6); lift `AbilityRules.CheckWeaponAttack`
-    rules 4-6 when a class weaponAttack ability needs its own target spec
-    (REC lead's call 1);
-  - the budget stores one `ActionWeapon` id, so a second Loading weapon
-    in the same action overwrites the first (M1-16b-2 plan call 12);
-    revisit if Extra Attack lets two Loading weapons share an action.
-- Carried from M1-18a: the kit creates its potions and armour in place,
-  because an `ItemEquipped` whose `From` equals `To` is refused
+  mail) is shown at hero creation (**M1-19b**) and in the kit
+  (**M1-19c**).
+- Carried from M1-18a, **M1-19c:** the kit creates its potions and armour
+  in place, because an `ItemEquipped` whose `From` equals `To` is refused
   (M1-18c).
-- Carried from M1-18b (and M1-18a): kit issue gives the starting supply
-  through `Supply.Gain(rules, s, rules.Inventory.SupplyStart,
-  SupplySource.Start)`, which emits `SupplyChanged`. Until then a real
-  run has 0 supply and every rest is refused `NoSupply`.
+- Carried from M1-18b (and M1-18a), **M1-19c:** kit issue gives the
+  starting supply through `Supply.Gain(rules, s,
+  rules.Inventory.SupplyStart, SupplySource.Start)`, which emits
+  `SupplyChanged`. Until then a real run has 0 supply and every rest is
+  refused `NoSupply`.
+- Carried from M1-19a to **M1-19b**:
+  - the unit's class id. `RulesContext.FromContent`'s maximum of 0
+    becomes a lookup of the unit's class (`ClassDefinition.Pools`, then
+    `PoolRecord.MaxAt`); it stays 0 for a unit whose class does not list
+    the pool (test `A_unit_without_the_class_has_no_Patch_Up`). `MaxAt`
+    throws past level 3;
+  - the grants by level;
+  - an unknown class id throws `InvalidOperationException` from a
+    `Classes.Of(rules, unit)` query, with no load check (rules-aware
+    checks are queries);
+  - the SRD 5.2.1 check of the other universal actions, before the grant
+    makes them playable: Dash (p. 180), Disengage and Dodge (p. 181),
+    Grappling (p. 182), Unarmed Strike (p. 190), and Hide and Search in
+    the same glossary.
+- Carried from M1-19a to **M1-19c**:
+  - the V21 checks need a pure `Kits.Problems(rules, class, kit,
+    abilities)` that returns every refusal. `Kits.Issue` throws on a
+    non-empty list; the checks call `Problems` and never `Issue`;
+  - the checks wrap `RulesContext.Create` and report a
+    `ContentLoadException` as one failure at the kit. Their `Reads` name
+    every file `RulesContext.Create` reads, plus `classes/classes.json`
+    and `classes/kits.json`, with a test;
+  - `KitAcFloor` runs after `KitSetLegal` and `KitTrained`, and is
+    skipped when either fails. Being Strained does not lower AC, so chain
+    mail gives 16 in every arrangement of the ability array.
 
 **Done when:**
-- [ ] `content.*` class rows pass (`MissingRestDefensiveTool`,
+- [x] `content.*` class rows pass (`MissingRestDefensiveTool`,
   `ForbiddenClassGrant`, `ClassGatedContent`, `NameCollision`, cap of 8).
+  M1-19a: `content.DH21.MissingRestDefensiveTool` (on the declared
+  feature; the heal's permille half is M1-20's),
+  `content.CL122.ForbiddenClassGrant`, `content.CL122.ClassGatedContent`
+  (item tags; no record has a requirement field yet),
+  `content.ABL145.CapOfEight` and `content.ABL145.ClassPools`
+  (`ClassCheckTests`); `NameCollision` through `V7.NameRegistry` and
+  `content.CL10.ClassNames` (`ClassNameTests`).
 - [ ] V21 (a)–(e) pass; V21t `KitIssueStable` (byte-identical across
   reload and replay).
 - [ ] `CoinChanged{kit, 15}` is emitted.
-- [ ] D-02: the wording of Patch Up, Onslaught, Extra Attack and Shove
+- [x] D-02: the wording of Patch Up, Onslaught, Extra Attack and Shove
   checked against SRD 5.2.1 before any class record is written, recorded
   in the plan and on the issue, as M1-09 recorded the crit check (open
-  questions ruling 15).
+  questions ruling 15). M1-19a: the
+  [plan](../superpowers/plans/2026-12-24-m1-19a-class-records.md)'s D-02
+  section, Vanguard design 18.1 and
+  [issue #22](https://github.com/LucasBBacon/DungeonTTRPG/issues/22#issuecomment-8015827268),
+  before the first class record.
 
 **Out of scope:** kit issue before floor generation is wired in M1-27.
 
@@ -2590,8 +2633,28 @@ grant taken after the stop adds, as Dash does. `Lunging.GrantedStep`
 must read the stopped marker accordingly.
 Carried from M1-18a: Patch Up heals through `Healing.Gain` with its own
 new `HealSource` member.
+Carried from M1-19a (the class, option and stance records exist; what
+they do is this step's):
+- the ability records of Patch Up, Onslaught and the Techniques, with the
+  ability levels that `content.ABL145.AreaCapByLevel` reads; Patch Up and
+  Onslaught join the `CREDITS.md` sentence;
+- the rank and feature texts, and Bar the Way's. An ability record that
+  shows a feature's name uses the feature's string: a second
+  `ability.*.name` string with the same text fails
+  `content.CL10.ClassNames`;
+- Bar the Way stops on `leaveZone` only, as its record says (`setHit` and
+  `slipPast` are M2-04's);
+- the class fields `hewUseCap` (VG 6.4) and the Empower line records
+  (VG 9.1, 13.1);
+- `subject` on options and stances, and `trigger` on every feature
+  (CL 12.1);
+- AB 14.5's "fewer than two at-wills, or none that deals damage", for the
+  class;
+- the class-only ability ids join `content.CL122.ClassGatedContent`.
 
 **Done when:**
+- [ ] `content.DH21.MissingRestDefensiveTool` also reads the ability
+  record: Patch Up's `healRecovery` permille is at most 1000 (DH 21.2).
 - [ ] `HewCeiling` and `TechniquePickerSize` pass.
 - [ ] Every Momentum clause has a unit test (VG 6.7); `FlagNotCondition`
   passes.
@@ -2629,6 +2692,16 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
 - Carried from M1-18a: the level-up HP must get the `heal` cure without
   reporting a heal (DH 7.4 says it is not a healing source): for example
   an inner method of `Healing` that raises no event.
+- Carried from M1-19a:
+  - the talent and subclass records, under the ids the Vanguard's ladder
+    already names (`talent.vanguard.drive_through`, `.pivot`,
+    `.grim_resolve`; `subclass.vanguard.weaponmaster`), checked in
+    `ClassesKind.Resolve`. Their name strings ship already. Once the
+    records are named records, `content.CL10.ClassNames` can take their
+    names from them instead of from the ladder;
+  - the first `turnAllowance` pool records;
+  - the `perTargetRoundCount` record kind, with `sharesToppleCount`
+    (M1-19a plan call 4).
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -2814,6 +2887,14 @@ Carried from M1-17g-1: the `MonsterArmours` seam's Ringed `uses: 1` (AR
 8.1 rule 5; a seam unit has no gear prevention until then, M1-17g-1
 lead's call 8); the first Bleeding source (the Mastiff's claw), and with
 it Ringed on the monster gear line (AR 6.4).
+
+Carried from M1-19a: a Shove succeeds more often than the SRD's, by about
+20 percentage points for a user trained in Athletics and 10 for one who
+is not (Vanguard design 18.1), so set monster Fortitude knowing the gap;
+the opportunity-attack record to grant is `react.opportunity`. This step,
+and every later one that ships encounter, loot or dungeon records, adds
+each requirement or gate field, with its file, to
+`ClassGatedContentCheck` and its `Reads` (CL 12.2).
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -3723,6 +3804,9 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
     the next tick or fight;
   - for Equip now, Take's auto-equip and `RestOnly`, see M1-33's carry
     from M1-18c.
+- Carried from M1-19a: rearranging the ability array at creation
+  (character stat model 5.1). M1 does not offer it (OQ5 (a)): the
+  creation screen shows the class's suggested array.
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays

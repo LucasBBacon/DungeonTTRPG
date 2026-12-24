@@ -111,8 +111,8 @@ Class, subclass, option and feature names are original; no D&D-only name
 or text is used.
 
 **(M1-19, SRD check 2026-12-24)** Done for Patch Up, Onslaught, Extra
-Attack and Shove: see 18.1. The weapon verbs were checked in M1-16a
-(weapons design 19.1).
+Attack, Shove and the opportunity attack: see 18.1. The weapon verbs were
+checked in M1-16a (weapons design 19.1).
 
 **Waves:** M1 is the vertical slice (one class, levels 1–3, solo), M2
 the full run with four classes and companions, M3 profile and unlocks,
@@ -2263,6 +2263,28 @@ Each case states its expected outcome; the test confirms it.
 - cost timing `onEvent:<id>` (VG-7) and trigger kind
   `attackAgainstOther` (VG-20).
 
+**As built in M1-19a** (`content/classes/`; the fields are listed in
+`content/README.md`):
+
+- ids are snake_case with a prefix for their kind: `pool.second_wind`,
+  `pool.surge`, `pool.techniques`, `option.vanguard.hew`,
+  `stance.bar_the_way`. The first two keep this design's old names
+  `secondWind` and `surge`; ids are not renamed and never displayed;
+- option records have `rankCategory`, `tags[]` and `ranks[{rank,
+  minClassLevel, effectKinds}]`. The rank `text` comes with M1-20, and
+  `rankOverride` in M2;
+- the class has `stances[]`, and `stance` is a record kind with
+  `keyedTriggers[]`. Bar the Way is keyed to `leaveZone` only; `setHit`
+  and `slipPast` (7.4) are M2's;
+- `turnAllowance` is a kind of pool record. No record uses it until
+  M1-21;
+- there is no `perTargetRoundCount` record yet: the counts are engine
+  state (`RoundKeys.Topple`, `RoundKeys.VerbMoved`), and the record kind
+  comes with `sharesToppleCount` (M1-21);
+- `hewUseCap` and the Empower line records are M1-20's, `rankSchedule`
+  M2-04's. Until its step, each of these fields is refused as an unknown
+  property.
+
 **Unit state (lead's call), with each reset event:**
 
 | Field | Holds | Reset or cleared |
@@ -2540,8 +2562,9 @@ model and W the weapons design.
 | **Shove** (AB 7.2; ST 6; VG 7.1; `act.shove`, `act.shove_prone`, built in M1-14a) | Rules Glossary, Unarmed Strike, Shove, p. 190: replaces an attack; a target within 5 feet and at most one size larger saves with Strength or Dexterity against 8 + Strength + Proficiency Bonus, or is pushed 5 feet or knocked Prone | Cost, reach, size limit and outcome **match**; the contest is **adapted and settled**: Athletics against 10 + the target's Fortitude (ST 6; AB 7.2) (adaptation 2 below). The outcome is chosen before the roll, as two records. Name kept (allowlisted). No shipped record changes |
 | **Opportunity attack** (W 8; `react.opportunity`, new in M1-19a). Not one of D-02's four: checked because the designs' headers ask for a check before any SRD-shaped record | Combat, p. 15, and Rules Glossary, p. 185: when a creature you can see leaves your reach by its own movement, a Reaction makes one melee attack with a weapon or an Unarmed Strike, right before it leaves. The Disengage action prevents it, and so does being moved without using your own movement or actions | Trigger, timing, cost and Disengage **match**. **Adapted, documented** (W 8): a Hidden mover and a step of fleeing fear do not provoke (M1-16d owner answers 12 and 16); the attack is picked in a fixed order that adds the haft strike, shield bash and improvised attack (owner answers 9 and Q6 (b)); a policy decides whether to react. Name kept (allowlisted) |
 
-**The two adaptations, ruled 2026-12-24** (taken by the lead under the
-owner's delegation; the owner is told in the PR):
+**The two adaptations** were taken by the lead under the owner's
+delegation on 2026-12-24, and are listed in the roadmap README's
+[M1-19a notes](../../roadmap/README.md#m1-19a-notes-for-owners):
 
 1. **Onslaught gives an extra action of any kind** (VG 7.3). The SRD
    bars the Magic action from its version. Here the one-camp-spend rule

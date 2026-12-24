@@ -1951,6 +1951,32 @@ Also new: `utilities.json`, one record per 6.4 row, {`id`,
 `baselineRoutes[]`}, each route an action, offer skill, verb, item or
 companion-kit id, read by `LeanWithoutBaseline`.
 
+**As built in M1-19a** (`content/classes/classes.json`; the fields are
+listed in `content/README.md`):
+
+- ids are snake_case with a prefix for their kind (`class.vanguard`,
+  `feature.vanguard.patch_up`, `pool.second_wind`);
+- a class's abilities are `features[]`, each with an id, a level, and
+  either `effectKinds` with a `subject` or `options` with a pool; the
+  actions a class gives are `grants[]`, by level. `restDefensiveTool` and
+  `chassisOnly` are tags on a feature;
+- starting training has two fields of its own, `armourTraining` and
+  `shields`, beside `armourTrainingCeiling` and `shieldTraining`. A class
+  never starts above its ceiling;
+- `weaponTraining` accepts `all` and `none`. Filter expressions wait for
+  the first class that needs one (M2);
+- creation picks are one object, `creationPicks {skills, stance}`, which
+  holds the recommended defaults. `skillList`, `skillCount` and
+  `stances[]` state the options;
+- `subject` is on features with `effectKinds` only, and `trigger` is
+  nowhere yet. `subject` on options and stances, and every `trigger`,
+  arrive with the ability records (M1-20);
+- a field that no step reads yet is refused as an unknown property until
+  its step: `rankSchedule` (M2-04), `offerLanes`, `offerExcludes`,
+  `triggerMenu`, `leans`, `level1MechanicIds`, `signatureEvents`,
+  `signatureVerb`, `seedTarget`, `companionMainAbility` and `scalesBy`
+  (M2).
+
 ### 12.2 Content validation
 
 **(change SV-20)** This suite is registered as `content.*` rows with the
@@ -1998,6 +2024,23 @@ class (5.6).
   CL-2 as distinct pool ids reachable from the class table plus the
   offers that create pools (ability 14.5), the copy registry (trinkets
   11).
+
+  **As built in M1-19a** (`src/Core/Validation/Checks/ClassChecks.cs`):
+  - `ForbiddenClassGrant` is `content.CL122.ForbiddenClassGrant`, over
+    the `effectKinds` of features, option ranks and stances. The list is
+    `ClassEffectKinds.Forbidden`. The condition budget has no check yet,
+    because no class field names a condition;
+  - `ClassGatedContent` is `content.CL122.ClassGatedContent`. It reads
+    item tags until a record has a requirement field; each step that adds
+    such a field adds it to the check;
+  - `NameCollision` is `V7.NameRegistry`, which the class records now
+    feed, and `content.CL10.ClassNames`, which compares the names;
+  - `MissingRestDefensiveTool` is `content.DH21.MissingRestDefensiveTool`,
+    on the declared feature; the limit on the amount healed is M1-20's;
+  - the cap of eight is `content.ABL145.CapOfEight`, over the pools a
+    class lists; pools that offers create are M2-04's.
+    `content.ABL145.ClassPools` checks the `rest` and `camp` pools
+    (ability 6.3, 14.5).
 - **(change VG-11)** Stage-2 validators are data predicates, added per
   class: for the Vanguard `RankAddsNoDice`, `RankKeepsBounds`,
   `HewCeiling` (a static formula), `TechniquePickerSize` (over every

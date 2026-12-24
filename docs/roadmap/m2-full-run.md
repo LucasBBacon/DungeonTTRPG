@@ -166,6 +166,31 @@ Retort Strike (level 6), hooked after W 7.5 step 15 as AB 7.2 sets it
 (M1-16b ruling 4; [M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md) 1.4).
 Carried from M1-17b: AR 6.4's level-up line "AC +1: armour band" at
 levels 5 and 9 (bands change only there, which M1 never reaches).
+Carried from M1-19a (Extra Attack is level 5, so M1 never reads it):
+`Turns.AttacksPerAction` becomes a fold over the unit's class and level;
+a Binding Parry push that moves the attacker out of reach forces a
+re-pick of its next attack (M1-16e-2 lead's call 20); the budget stores
+one `ActionWeapon`, so a second Loading weapon in the same action
+overwrites the first (M1-16b-2 plan call 12).
+Carried from M1-19a: the by-level lists of `content/classes/` past level
+3 (`ClassLevels.Built`), and `rankSchedule`. `content.ABL145.CapOfEight`
+counts the named pools a class lists; this step adds the offers that
+create pools (AB 14.5, CL-2). Extra Attack joins the `CREDITS.md`
+sentence when its record ships (Vanguard design 18.1). The class fields
+refused in M1-19a (`offerLanes`, `offerExcludes`, `triggerMenu`, `leans`,
+`level1MechanicIds`, `signatureEvents`, `signatureVerb`, `seedTarget`,
+`companionMainAbility`, `scalesBy`, `rankOverride`, weapon-training
+filter expressions) arrive with the step that first reads each.
+`creationPicks.stance` becomes optional with the first class that has no
+stance.
+Carried from M1-19a: `stance.bar_the_way` gains `setHit` and `slipPast`
+with the Redoubt clause and the `onSetHit` and `slipPastProvokes`
+triggers (Vanguard design 7.4, 7.11, 8.2); `StanceTrigger` gains
+`SlipPast`.
+Carried from M1-16b-2 by M1-19a: `weaponAttack` records accept only
+`{shape: single}`; lift `AbilityRules.CheckWeaponAttack` rules 4-6 when a
+class `weaponAttack` ability needs its own target spec (M1-16b-2 plan
+call 6; REC lead's call 1), unless an earlier step writes one.
 
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.

@@ -326,7 +326,7 @@ public sealed class RulesContext
 
     /// <summary>
     /// The attacks one Attack action makes (M1-16b-2 WA-38): a test seam, 1 by default. Read only by
-    /// <c>Turns.AttacksPerAction</c>; M1-19 (Extra Attack) replaces it with data.
+    /// <c>Turns.AttacksPerAction</c>; M2-04 (Extra Attack, level 5) replaces it with data.
     /// </summary>
     internal int AttacksPerActionSeam => _seams.AttacksPerAction;
 
