@@ -50,6 +50,12 @@ CC-84.
 
 **Depends on:** M3-02.
 
+Carried from M1-19c: a kit variant is a kit record too, so the rule that a
+class has one kit loosens here (`KitsKind`, `RulesContext.FindKitOf`), and
+V21 (k) and (l) join the README V21 table. (l) reads SK-12's placement,
+which is M3-04's, so this step's planner decides whether (l) moves with
+it.
+
 **Done when:**
 - [ ] V21 (k)–(l) pass; `KitNoDominance`, `KitVariantParity` pass.
 
@@ -61,6 +67,10 @@ CC-84.
 ITEMS 14, 20.
 
 **Depends on:** M3-03.
+
+Carried from M1-19c: the heirloom placement that leaves a kit piece
+unissued (SK-12). `Kits.Issue` creates every piece today; a piece that is
+not issued takes no `instanceId` (SK 4.1). See M3-03's carry on V21 (l).
 
 **Done when:**
 - [ ] V22 (a)–(c), (h), (j), (l) pass.

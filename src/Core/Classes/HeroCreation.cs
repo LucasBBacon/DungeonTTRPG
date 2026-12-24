@@ -9,7 +9,7 @@ namespace Dungeon.Core.ClassModel;
 
 /// <summary>
 /// The player's choices at creation (VG 7.14): the class, how its array is arranged, the trained skills in any order, and the
-/// stance. No save or digest holds it; the replay header will (M1-27).
+/// stance. No save or digest holds it; the replay header will (its forms: M1-27; the header: M1-33).
 /// </summary>
 public sealed record HeroInputs(string ClassId, Abilities Array, ImmutableArray<Skill> Skills, string StanceId);
 
@@ -56,7 +56,7 @@ public sealed record LadderLine(
 
 /// <summary>
 /// Hero creation (M1-19b; CL 7.4, VG 7.1, 7.14): a pure builder with no command, event or draw. It gives the unit alone; the
-/// kit, the coin and the supply come with the run start (M1-19c).
+/// kit, the coin and the supply come with the run start (<see cref="RunStart"/>).
 /// </summary>
 public static class HeroCreation
 {

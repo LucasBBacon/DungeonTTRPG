@@ -26,7 +26,7 @@ public sealed record StackLimit(string Key, int Max);
 /// by key. <see cref="PotionPermille"/> is the share of Recovery a potion heals, in thousandths (CN 7.2), and
 /// <see cref="HeroKitPotions"/> the healing potions in a hero's starting kit (DH-37; any value but 2 needs the client).
 /// <see cref="SupplyCap"/> is the most supply the party carries and <see cref="SupplyStart"/> a run's first supply, given
-/// from M1-19c (M1-18b).
+/// by <see cref="RunStart.Begin"/> (M1-18b).
 /// </summary>
 public sealed record InventoryTuning(
     string File,
