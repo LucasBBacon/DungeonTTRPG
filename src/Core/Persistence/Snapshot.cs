@@ -230,7 +230,9 @@ public static class Snapshot
     /// condition instance's source may be gone (M1-12a plan call 8). The phase clock and the condition parts are checked
     /// for structure by <c>GameState.CheckClock</c>, and the floor against the route by <c>GameState.CheckFloor</c>; a
     /// unit's rank is read by name. A condition part's marked-hard mark is checked against its tier by <c>Conditions.Read</c>.
-    /// The hero, each unit's budget, spent counts, opener charge, abilities and reaction settings are checked by <see cref="GameState.Create"/>, and the
+    /// The hero, each unit's budget, spent counts, opener charge, abilities, reaction settings and class (M1-19b: the class
+    /// and stance ids are content ids, the stances in ordinal order without repeats, on a party unit of level 1 to
+    /// <c>ClassLevels.Built</c>; not whether they name records) are checked by <see cref="GameState.Create"/>, and the
     /// combat state (the before-round-1 marker included), the opener marks, the run end and <c>nextEventSeq</c> by the
     /// same rules the core holds them to (M1-10 task 1; M1-11 task 1). A pending decision is checked by its kind: a shrine
     /// boon against the shrine it stands on, a reaction decision with its suspended use (M1-11 plan call 12) or suspended

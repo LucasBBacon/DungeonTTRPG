@@ -322,7 +322,10 @@ public static class Engine
     /// <see cref="RulesContext.Empty"/> holds no effect definitions, so on a state that holds effect instances a
     /// command that raises a rule event (a move raises <c>unitMoved</c>) throws <see cref="ArgumentException"/>. It holds
     /// no pools either, so on a state with pool spent counts a tick or a turn start refills nothing, and the result
-    /// differs from the live run's with no error. Such states need the overload that takes the rules.
+    /// differs from the live run's with no error. It holds no class record, ability or class pool either (M1-19b): for a
+    /// unit with a class, reading its weapon, armour or shield training throws <see cref="InvalidOperationException"/>,
+    /// reading a pool of its class throws <see cref="ArgumentException"/>, and its granted abilities are refused
+    /// <see cref="CommandError.UnknownAbility"/>. Such states need the overload that takes the rules.
     /// </summary>
     public static StepResult Apply(GameState state, Command command) => Apply(state, command, RulesContext.Empty);
 

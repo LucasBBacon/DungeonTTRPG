@@ -4283,7 +4283,8 @@ Rulings made while building:
   tool that also does something unwanted. `ForbiddenClassGrant` still guards the kinds.
 
 Behaviour changes:
-- None in play. The pool table has three more rows, each 0 for every unit.
+- None in play. The pool table has three more rows, each 0 for every unit. [M1-19b: each now holds its record's
+  maximum for a unit whose class lists it, and 0 for any other.]
 - The opportunity-attack record ships (`react.opportunity`: a `leaveZone` weapon reaction with the policy `always`). It
   works for a unit that holds it, and none does until M1-19b (heroes) and M1-22 (monsters). [M1-19b: a created hero holds
   it; no run creates a hero until M1-19c, and the demo until M1-25.]
@@ -4385,8 +4386,10 @@ of it, and each can still be changed.
    Wrecker's Throw.
 2. **A Dodge works against attackers the hero cannot see, and at speed 0** (adaptation 4). The SRD's does neither. The
    conditions design already states the rule; only the note of the difference is new.
-3. **A unit at speed 0 may drop prone** (adaptation 5), and gets up with its action, as agreed on 2026-11-27. The SRD allows
-   neither. The conditions design already lets it drop for free, with no speed condition.
+3. **A unit at speed 0 may drop prone** (adaptation 5). The SRD does not allow it. This is new here as a recorded
+   difference: it rests on the conditions design, which says that dropping prone deliberately is free and names no speed
+   condition. Only the other half was agreed before: on 2026-11-27 (D-18), that a unit at speed 0 gets up with its action,
+   which the SRD does not allow either.
 4. **Lore is offered as one of the five skills**, as the design writes it. Nothing in M1 uses it; the note that says so is
    the creation screen's (M1-37).
 5. **The hero has no name in M1.** If it is to have one, that is M1-37's.
@@ -4509,8 +4512,6 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
 - To the first step that lets a unit move by its own movement off its turn (no step is named, so it is recorded here only):
   clear the Disengaged bit at the turn's end, or decide otherwise.
 
-Final review: (filled in by the lead)
-
 Deferred, no step named:
 - Nothing checks that the main ability, trained save and HP tier copied onto a unit agree with its class record (plan call 6).
 - The Disengaged bit lasts to the unit's next turn start, not to its turn's end (the last carry above).
@@ -4539,8 +4540,12 @@ Deferred minors of the task reviews, by task. None changes what ships:
 - Task 7: "in level order" in `HeroCreation.Ladder` rests on the loader, and no comment there says so.
 - Task 7: one filter in the ladder string test does not depend on its element.
 - Task 7: the summary of `HeroCreationTests` does not name the ladder.
-- Task 8: two doc comments say the starting supply is given "from M1-19", where M1-19c is meant (`SupplySource.Start` in
-  `Events.cs`, `InventoryTuning.SupplyStart`): M1-19c, which gives it.
+- Task 8: "Told to the owner" lists the plan calls and the carries as points 8 and 9, beyond the plan's seven points (T8-M2,
+  kept as written).
+
+Final review (2026-12-24): four areas (state/save/replay, rules against the specs, creation and grants, docs), no Critical
+or Important finding; five Minors (SSR-1, RULES-1, DOC-1 to DOC-3) and the Task 8 review's T8-I1 and T8-M1, M3, M4, M5 fixed
+in the fix wave.
 
 M1-19 Done-when check:
 - No box is ticked by M1-19b. Boxes 1 and 4 were ticked by M1-19a.

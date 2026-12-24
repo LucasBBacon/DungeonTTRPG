@@ -2518,6 +2518,7 @@ of which fills a gap in it:
   ruling 2) for a unit with a class; a classless unit keeps the default
   until M1-22.
   Evidence: `HeroCreationTests.A_created_Vanguard_holds_exactly_its_class_grants`,
+  `ClassesTests.GrantsThrough_merges_the_rows_up_to_the_level_in_ordinal_order`,
   `CreatedHeroTests.Every_granted_action_is_usable_or_greyed_by_name`,
   `ClassTrainingTests`.
 - Carried from M1-14b, **built in M1-19b:** granting heroes the
@@ -2604,10 +2605,13 @@ of which fills a gap in it:
   - `KitAcFloor` runs after `KitSetLegal` and `KitTrained`, and is
     skipped when either fails. Being Strained does not lower AC, so chain
     mail gives 16 in every arrangement of the ability array.
-- Carried from M1-19b to **M1-19c** (rules 37, save 25; the kit is in
-  `classes/kits.json`):
+- Carried from M1-19b to **M1-19c** (rules 37, save 25):
+  - `classes/kits.json`, `Kits.Problems` and `Kits.Issue`;
   - a run start that calls `HeroCreation.Build`, issues the kit and gives
     the supply;
+  - `CoinChanged{kit, 15}`;
+  - V21 (a) to (e) and `KitIssueStable`;
+  - `Armour.CanWear` is asserted when the kit is issued;
   - `Hp == HitPoints.Max` is asserted after the kit is issued, never
     written;
   - the creation preview with the kit: speed 5, and AC 18 with set A and

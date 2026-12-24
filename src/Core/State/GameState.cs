@@ -302,8 +302,10 @@ public sealed record GameState(
     /// may raise the maximum. A unit's turn budget counts must not be negative, and its spent counts must name pools by
     /// content id, sorted in ordinal order, each pool once, each count at least 1; its abilities must be content ids, sorted
     /// in ordinal order, each once; its reaction settings must name content ids in ordinal order, each once, with a defined
-    /// mode, and "ask me" only on a party unit. <paramref name="hero"/>, when given, must name a
-    /// party unit in the state. The run starts out of combat, not ended, with <see cref="NextEventSeq"/> 1.
+    /// mode, and "ask me" only on a party unit. A unit's <see cref="Unit.Class"/> (M1-19b), when it has one, must have a
+    /// content id and stances that are content ids in ordinal order, each once; only a party unit may have one, and only at
+    /// level 1 to <see cref="ClassLevels.Built"/>. Whether the ids name records is not checked, since that needs the rules.
+    /// <paramref name="hero"/>, when given, must name a party unit in the state. The run starts out of combat, not ended, with <see cref="NextEventSeq"/> 1.
     /// </summary>
     public static GameState Create(
         GridMap map, IEnumerable<Unit> units, ulong seed, RunConfig? config = null, UnlockSnapshot? unlocks = null,

@@ -25,7 +25,7 @@ public sealed record StackLimit(string Key, int Max);
 /// the eight keys of <see cref="StackKeys"/>, ordinal
 /// by key. <see cref="PotionPermille"/> is the share of Recovery a potion heals, in thousandths (CN 7.2).
 /// <see cref="SupplyCap"/> is the most supply the party carries and <see cref="SupplyStart"/> a run's first supply, given
-/// from M1-19 (M1-18b).
+/// from M1-19c (M1-18b).
 /// </summary>
 public sealed record InventoryTuning(
     string File,
