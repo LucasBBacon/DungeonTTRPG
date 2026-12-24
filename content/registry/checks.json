@@ -507,6 +507,17 @@
       "ciTier": "pr"
     },
     {
+      "id": "content.CL122.UnlinkedClassGrant",
+      "owner": "classes",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
       "id": "content.CL122.ClassGatedContent",
       "owner": "classes",
       "phase": "s",

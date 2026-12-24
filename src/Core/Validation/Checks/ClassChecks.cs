@@ -54,6 +54,22 @@ public abstract class ClassLayerCheck : IStaticCheck
         }
     }
 
+    /// <summary>
+    /// The Empower lines, in file order. None at all is a failure where an option applies one: the loader keeps the file
+    /// optional, so a check that reads the lines would otherwise pass with nothing to look at.
+    /// </summary>
+    private protected static ImmutableArray<ContentRecord> Lines(ContentSet content, Action<string, string, string> fail)
+    {
+        var lines = content.RecordsIn(EmpowerKind.File);
+        if (lines.IsEmpty
+            && content.All<OptionDefinition>().FirstOrDefault(option => option.Names(ClassEffectKinds.Empower)) is { } applies)
+        {
+            fail(EmpowerKind.File, "$.lines", $"there is no Empower line, and \"{applies.Id}\" applies one (VG 6.6).");
+        }
+
+        return lines;
+    }
+
     /// <summary>The first built level from <paramref name="from"/> on at which <paramref name="pool"/> holds 0, or null.</summary>
     private protected static int? EmptyLevel(PoolRecord pool, int from)
     {
@@ -303,14 +319,16 @@ public sealed class ClassAtWillsCheck : ClassLayerCheck
 }
 
 /// <summary>
-/// <c>content.CL122.ForbiddenClassGrant</c> (CL 6.3, 12.2): no class feature, option rank or stance names an effect kind of
-/// <see cref="ClassEffectKinds.Forbidden"/>. Every option and stance record is read, whether or not a class lists it.
+/// <c>content.CL122.ForbiddenClassGrant</c> (CL 6.3, 12.2): no class feature, option rank, stance or rank of an Empower line
+/// names an effect kind of <see cref="ClassEffectKinds.Forbidden"/>. Every option, stance and line is read, whether or not a
+/// class lists it. No line names <see cref="ClassEffectKinds.Empower"/>, the option that applies it (VG 6.6); and no line at
+/// all is a failure where an option applies one.
 /// </summary>
 public sealed class ForbiddenClassGrantCheck : ClassLayerCheck
 {
     /// <summary>The check.</summary>
     public ForbiddenClassGrantCheck()
-        : base("content.CL122.ForbiddenClassGrant", ClassesKind.File, OptionsKind.File, StancesKind.File)
+        : base("content.CL122.ForbiddenClassGrant", ClassesKind.File, OptionsKind.File, StancesKind.File, EmpowerKind.File)
     {
     }
 
@@ -342,6 +360,26 @@ public sealed class ForbiddenClassGrantCheck : ClassLayerCheck
             var stance = (StanceDefinition)stances[i];
             CheckKinds(StancesKind.File, Item("$.stances", i), stance.Id, stance.EffectKinds, fail);
         }
+
+        var lines = Lines(content, fail);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var line = (EmpowerLine)lines[i];
+            string ranksField = Member(Item("$.lines", i), "ranks");
+            for (int j = 0; j < line.Ranks.Length; j++)
+            {
+                string at = Item(ranksField, j);
+                CheckKinds(EmpowerKind.File, at, line.Id, line.Ranks[j].EffectKinds, fail);
+                int empower = line.Ranks[j].EffectKinds.IndexOf(ClassEffectKinds.Empower);
+                if (empower >= 0)
+                {
+                    fail(
+                        EmpowerKind.File,
+                        Item(Member(at, "effectKinds"), empower),
+                        $"\"{line.Id}\" names \"{ClassEffectKinds.Empower}\", the option that applies it; a line says what it does (VG 6.6).");
+                }
+            }
+        }
     }
 
     // Fails each forbidden kind of the effectKinds list at the path at, which belongs to the record id.
@@ -359,15 +397,61 @@ public sealed class ForbiddenClassGrantCheck : ClassLayerCheck
 }
 
 /// <summary>
+/// <c>content.CL122.UnlinkedClassGrant</c> (CL 12.1): each ability a class grants is one of <see cref="UniversalActions"/>, or
+/// a feature or an option of the class links it at the grant's level. The loader refuses this for an <c>onHit</c> ability and
+/// for an id that starts with <c>ability.</c>; any other id loads.
+/// </summary>
+public sealed class UnlinkedClassGrantCheck : ClassLayerCheck
+{
+    /// <summary>The check.</summary>
+    public UnlinkedClassGrantCheck()
+        : base("content.CL122.UnlinkedClassGrant", ClassesKind.File, OptionsKind.File)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail) =>
+        EachClass(content, (at, c) =>
+        {
+            var links = ClassLinks.Of(content, c);
+            for (int i = 0; i < c.Grants.Length; i++)
+            {
+                var grant = c.Grants[i];
+                string abilitiesField = Member(Item(Member(at, "grants"), i), "abilities");
+                for (int j = 0; j < grant.Abilities.Length; j++)
+                {
+                    string id = grant.Abilities[j];
+                    if (!UniversalActions.Contains(id)
+                        && !links.Any(link => link.Level == grant.Level && string.Equals(link.Ability, id, StringComparison.Ordinal)))
+                    {
+                        fail(
+                            ClassesKind.File,
+                            Item(abilitiesField, j),
+                            $"\"{id}\" is no universal action, and no feature or option of \"{c.Id}\" links it at level {Text(grant.Level)} (CL 12.1).");
+                    }
+                }
+            }
+        });
+}
+
+/// <summary>
 /// <c>content.CL122.ClassGatedContent</c> (CL 12.2): no dungeon, encounter or reward names a class. Today that is an item's
-/// <c>tags</c>: none is the id of a loaded class, feature, option, pool or stance, or of a talent or subclass a ladder
-/// offers. A later record kind with a requirement or gate field is added here, with its file in <see cref="ClassLayerCheck.Reads"/>.
+/// <c>tags</c>: none is the id of a loaded class, feature, option, pool, stance or Empower line, of an ability that a feature
+/// or an option links, or of a talent or subclass a ladder offers. A later record kind with a requirement or gate field is
+/// added here, with its file in <see cref="ClassLayerCheck.Reads"/>.
 /// </summary>
 public sealed class ClassGatedContentCheck : ClassLayerCheck
 {
     /// <summary>The check.</summary>
     public ClassGatedContentCheck()
-        : base("content.CL122.ClassGatedContent", ClassesKind.File, OptionsKind.File, PoolsKind.File, StancesKind.File, ItemsKind.File)
+        : base(
+            "content.CL122.ClassGatedContent",
+            ClassesKind.File,
+            OptionsKind.File,
+            PoolsKind.File,
+            StancesKind.File,
+            EmpowerKind.File,
+            ItemsKind.File)
     {
     }
 
@@ -395,12 +479,16 @@ public sealed class ClassGatedContentCheck : ClassLayerCheck
     private static IEnumerable<string> ClassLayerIds(ContentSet content)
     {
         var classes = content.All<ClassDefinition>();
+        var options = content.All<OptionDefinition>();
         return classes.Select(c => c.Id)
             .Concat(classes.SelectMany(c => c.Features).Select(f => f.Id))
+            .Concat(classes.SelectMany(c => c.Features).Select(f => f.Ability).OfType<string>())
             .Concat(classes.SelectMany(c => c.Ladder).SelectMany(row => row.Options))
-            .Concat(content.All<OptionDefinition>().Select(o => o.Id))
+            .Concat(options.Select(o => o.Id))
+            .Concat(options.Select(o => o.Ability))
             .Concat(content.All<PoolRecord>().Select(p => p.Id))
-            .Concat(content.All<StanceDefinition>().Select(s => s.Id));
+            .Concat(content.All<StanceDefinition>().Select(s => s.Id))
+            .Concat(content.All<EmpowerLine>().Select(line => line.Id));
     }
 }
 

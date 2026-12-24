@@ -53,6 +53,7 @@ public static class StaticChecks
             new ClassPoolsCheck(),
             new ClassAtWillsCheck(),
             new ForbiddenClassGrantCheck(),
+            new UnlinkedClassGrantCheck(),
             new ClassGatedContentCheck(),
             new ClassNamesCheck(),
             new KitMundaneCheck(),

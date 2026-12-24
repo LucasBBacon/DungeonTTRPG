@@ -120,8 +120,9 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
     }
 
     // A grant needs its link, at the link's level. The rule goes one way until M1-20e: a linked ability that no row grants is
-    // not refused, because each is granted only by the step that makes it act. The universal ids (act.*, react.*) need no
-    // link, unless they are onHit.
+    // not refused, because each is granted only by the step that makes it act. An id that does not start with
+    // "ability." loads without a link, unless it is onHit; content.CL122.UnlinkedClassGrant asks for the link of every such
+    // id that is no universal action.
     private static void ResolveGrants(
         ContentSet set, string field, ImmutableArray<ClassGrant> grants, ImmutableArray<ClassLink> links)
     {

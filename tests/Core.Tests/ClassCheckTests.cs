@@ -1,4 +1,6 @@
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.ClassModel;
+using Dungeon.Core.Content;
 using Dungeon.Core.Items;
 using Dungeon.Core.Validation;
 using Dungeon.Core.Validation.Checks;
@@ -23,6 +25,7 @@ public class ClassCheckTests
     [InlineData("content.ABL145.ClassPools")]
     [InlineData("content.ABL145.ClassAtWills")]
     [InlineData("content.CL122.ForbiddenClassGrant")]
+    [InlineData("content.CL122.UnlinkedClassGrant")]
     [InlineData("content.CL122.ClassGatedContent")]
     [InlineData("content.CL10.ClassNames")]
     public void Each_class_check_is_registered_and_passes_on_the_repository_content(string id)
@@ -40,8 +43,10 @@ public class ClassCheckTests
         Assert.Equal<string>([Classes, PoolsKind.File], new CapOfEightCheck().Reads);
         Assert.Equal<string>([Classes, PoolsKind.File], new ClassPoolsCheck().Reads);
         Assert.Equal<string>([Classes, Abilities], new ClassAtWillsCheck().Reads);
-        Assert.Equal<string>([Classes, OptionsKind.File, StancesKind.File], new ForbiddenClassGrantCheck().Reads);
-        Assert.Equal<string>([Classes, OptionsKind.File, PoolsKind.File, StancesKind.File, ItemsKind.File], new ClassGatedContentCheck().Reads);
+        Assert.Equal<string>([Classes, OptionsKind.File, StancesKind.File, EmpowerKind.File], new ForbiddenClassGrantCheck().Reads);
+        Assert.Equal<string>([Classes, OptionsKind.File], new UnlinkedClassGrantCheck().Reads);
+        Assert.Equal<string>(
+            [Classes, OptionsKind.File, PoolsKind.File, StancesKind.File, EmpowerKind.File, ItemsKind.File], new ClassGatedContentCheck().Reads);
     }
 
     // --- MissingRestDefensiveTool ---
@@ -251,6 +256,80 @@ public class ClassCheckTests
         Fails(new ForbiddenClassGrantCheck(), StancesKind.File, "$.stances[0].effectKinds[0]", Swap(StancesKind.File, "movement.remainingZero", "speed.change"));
     }
 
+    // M1-20a-2: a line is read like a rank, and a line that names Empower names itself.
+    [Theory]
+    [InlineData("movement.teleport", "\"empower.topple\" grants \"movement.teleport\", which no class may grant")]
+    [InlineData("verb.empower", "names \"verb.empower\", the option that applies it")]
+    public void The_check_reads_the_Empower_lines(string kind, string says) =>
+        Fails(
+            new ForbiddenClassGrantCheck(), EmpowerKind.File, "$.lines[8].ranks[0].effectKinds[1]", says,
+            Swap(EmpowerKind.File, "\"save.disadvantage\"", $"\"save.disadvantage\", \"{kind}\""));
+
+    [Fact]
+    public void No_Empower_line_at_all_fails()
+    {
+        CheckFailure[] expected =
+            [new(new CheckId("content.CL122.ForbiddenClassGrant"), EmpowerKind.File, "$.lines", "there is no Empower line, and \"option.vanguard.empower\" applies one (VG 6.6).")];
+        Assert.Equal(expected, new ForbiddenClassGrantCheck().Run(ItemFixtures.RepositoryWith((EmpowerKind.File, _ => "{\"lines\": []}"))));
+        Assert.Equal(expected, new ForbiddenClassGrantCheck().Run(Without(EmpowerKind.File)));
+    }
+
+    // Without an option that applies a line, there is nothing to miss.
+    [Fact]
+    public void No_Empower_line_is_no_fault_where_no_option_applies_one()
+    {
+        var files = ItemFixtures.EditedRepository(Swap(OptionsKind.File, "\"verb.empower\"", "\"save.disadvantage\""), Swap(OptionsKind.File, "\"perLine\"", "\"hitTarget\""));
+        Assert.Empty(new ForbiddenClassGrantCheck().Run(ContentLoader.Load(files.Where(f => f.Name != EmpowerKind.File))));
+    }
+
+    // --- UnlinkedClassGrant ---
+
+    /// <summary>
+    /// The list is the content's: each id is a record, and each <c>act.*</c> record is one, so a new one is added here or it is
+    /// a class's.
+    /// </summary>
+    [Fact]
+    public void The_universal_actions_are_the_act_records_and_the_opportunity_attack()
+    {
+        var set = ItemFixtures.Repository();
+        Assert.Equal(
+            set.All<AbilityDefinition>().Select(a => a.Id).Where(id => id.StartsWith("act.", StringComparison.Ordinal)).Append("react.opportunity"),
+            UniversalActions.Ids);
+        var granted = set.Find<ClassDefinition>("class.vanguard")!.Grants[0].Abilities;
+        Assert.All(UniversalActions.Ids, id => Assert.Contains(id, granted));
+    }
+
+    // The loader asks a link of onHit abilities and of ids that start "ability."; both of these load.
+    [Theory]
+    [InlineData("vanguard.x")]
+    [InlineData("react.x")]
+    [InlineData("act.x")]
+    public void A_grant_of_another_id_without_a_link_loads_and_fails(string id)
+    {
+        var failure = Assert.Single(new UnlinkedClassGrantCheck().Run(
+            ItemFixtures.RepositoryWith(Strange(id), Swap(Classes, Grants, Grants + $", {{\"level\": 2, \"abilities\": [\"{id}\"]}}"))));
+        Assert.Equal((Classes, "$.classes[0].grants[1].abilities[0]"), (failure.File, failure.Field));
+        Assert.Contains($"\"{id}\" is no universal action, and no feature or option of \"class.vanguard\" links it at level 2", failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1, null)]
+    [InlineData(2, "$.classes[0].grants[1].abilities[0]")]
+    public void A_linked_ability_of_another_id_is_granted_at_its_level_only(int level, string? field)
+    {
+        const string id = "vanguard.x";
+        (string, Func<string, string>)[] edits =
+        [
+            Strange(id),
+            Swap(Classes, "\"trigger\": \"ownTurn\"", $"\"trigger\": \"ownTurn\", \"ability\": \"{id}\""),
+            level == 1 ? Swap(Classes, "\"react.opportunity\"]", $"\"react.opportunity\", \"{id}\"]") : Swap(Classes, Grants, Grants + $", {{\"level\": 2, \"abilities\": [\"{id}\"]}}"),
+        ];
+        Assert.Equal(field, new UnlinkedClassGrantCheck().Run(ItemFixtures.RepositoryWith(edits)).SingleOrDefault()?.Field);
+    }
+
+    private static (string, Func<string, string>) Strange(string id) =>
+        Append(Abilities, $"  {{\"id\": \"{id}\", \"kind\": \"limited\", \"cost\": \"none\", \"pool\": {{\"id\": \"pool.surge\", \"count\": 1}}, \"target\": {{\"shape\": \"self\"}}}}");
+
     // --- ClassGatedContent ---
 
     [Theory]
@@ -261,6 +340,9 @@ public class ClassCheckTests
     [InlineData("stance.bar_the_way")]
     [InlineData("talent.vanguard.pivot")]
     [InlineData("subclass.vanguard.weaponmaster")]
+    [InlineData("ability.vanguard.patch_up")] // linked by a feature
+    [InlineData("ability.vanguard.press")] // linked by an option
+    [InlineData("empower.push")]
     public void An_item_naming_a_class_layer_id_fails(string id)
     {
         const string ChainMail = "\"id\": \"item.armour.chain_mail\", ";
@@ -277,18 +359,23 @@ public class ClassCheckTests
     [InlineData("starter")]
     [InlineData("class.other")] // no such record: the check compares loaded ids, not a prefix
     [InlineData("pool.rest")]
+    [InlineData("act.dash")] // a universal action is no class's
+    [InlineData("ability.item.raise")]
     public void An_item_tag_that_names_no_class_layer_record_passes(string tag)
     {
         const string ChainMail = "\"id\": \"item.armour.chain_mail\", ";
         Assert.Empty(new ClassGatedContentCheck().Run(ItemFixtures.RepositoryWith(Swap(ItemsKind.File, ChainMail, ChainMail + $"\"tags\": [\"{tag}\"], "))));
     }
 
+    private static ContentSet Without(string file) => ContentLoader.Load(ItemFixtures.EditedRepository().Where(f => f.Name != file));
+
     private static void Fails(IStaticCheck check, string file, string field, params (string File, Func<string, string> Edit)[] edits) =>
         Fails(check, file, field, "", edits);
 
     private static void Fails(IStaticCheck check, string file, string field, string says, params (string File, Func<string, string> Edit)[] edits)
     {
-        Assert.All(edits.Where(e => e.File != "strings/en.json"), e => Assert.Contains(e.File, check.Reads)); // an edit that changes the result is of a declared file; a fixture record's strings never do
+        // An edit that changes the result is of a declared file; the strings only let a fixture record load.
+        Assert.All(edits.Where(e => e.File != "strings/en.json"), e => Assert.Contains(e.File, check.Reads));
         var failure = Assert.Single(check.Run(ItemFixtures.RepositoryWith(edits)));
         Assert.Equal((check.Id, file, field), (failure.Check, failure.File, failure.Field));
         Assert.Contains(says, failure.Problem, StringComparison.Ordinal);
