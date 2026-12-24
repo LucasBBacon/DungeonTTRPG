@@ -2847,9 +2847,10 @@ Carried from M1-20a-1, by PR:
 - M1-20e: eight Empower lines act, and Empower is greyed on a Parry weapon; Empower is granted; the loader
   then also refuses a linked ability that is not granted. Five M1 weapon properties already give their verb's
   Empower line: Heavy Push (Push), Paired Throw (Nick), Long Skewer (Skewer), Wide Cleave (Cleave, and more)
-  and Lunge Guard (Lunge; refused on M1 items by `PropertyRules.NotInM1`, so not met in play yet). Empower is
-  greyed when no line would change anything (VG 6.5), so that no Technique is paid for nothing; for Push,
-  M1-20e decides what "up to 2" does on a weapon whose verb already pushes 2. The text of Push's line repeats
+  and Lunge Guard (Lunge; refused on M1 items by `PropertyRules.NotInM1`, so not met in play yet). VG 6.5 says
+  Empower is "greyed when no line fires"; the M1-20e plan decides whether a line the weapon already gives counts
+  as not firing, so that no Technique is paid for nothing, and what Push's "up to 2" does on a weapon whose verb
+  already pushes 2. The text of Push's line repeats
   a figure ("up to 2 squares") that no record holds yet.
 - M1-20f: Momentum acts; its record, flag and text exist.
 

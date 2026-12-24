@@ -4792,7 +4792,7 @@ M1-19 Done-when check (the whole step):
 
 ### M1-20a-1 notes for owners
 
-M1-20a-1 ([plan](../superpowers/plans/2026-12-24-m1-20a-1-the-records.md)). PR: (filled in by the lead). It is the first of
+M1-20a-1 ([plan](../superpowers/plans/2026-12-24-m1-20a-1-the-records.md)). PR: [#142](https://github.com/LucasBBacon/DungeonTTRPG/pull/142). It is the first of
 seven PRs for M1-20.
 
 **What was built.** The records of the Vanguard's level-1 kit and their loaders: the abilities Patch Up, Press, Hew and
@@ -4936,13 +4936,16 @@ Carries, each also in its step:
 - To M1-20d: nothing ties `techniquePush` to a Technique. A gear charge may carry it, and a weapon property may grant
   `ability.vanguard.press`. M1-20a-2 adds the check or M1-20d the guard, before a rule reads the mark.
 - To M1-20e: weapon properties that already give what their verb's Empower line gives (Heavy Push, Paired Throw, Long Skewer,
-  Wide Cleave, and Lunge Guard once it is on items). Empower is greyed when no line would change anything (Vanguard 6.5).
+  Wide Cleave, and Lunge Guard once it is on items). Vanguard 6.5 says
+  Empower is "greyed when no line fires"; the M1-20e plan decides whether such an overlap counts.
 - To M1-21: Drive Through and Pivot read `techniquePush`.
 - To M2-02 and every step that adds a condition record: its row in the equivalence table. A condition defined in code has none.
 - To M2-04: `onEvent:<id>`; the rank validators; Parry's line and the VG-18 ruling; `subject` and `trigger` on the lines.
 - To M2-13: `contactRate` and the contact term of `HewCeiling`.
 
-Deferred, no step named: (filled in by the lead; "none" if none).
+Deferred, no step named: the task-review minors below that name no step (T1-M1 to T1-M3, T2-M2, T2-M3, T3-M1 to T3-M4,
+T4-M2 to T4-M5, T5-M1 to T5-M3, T6-M3), and one note of the re-review: "Once per rest" and "Once per camp" in the two
+texts are exact while levels 1 to 3 are all that is built; the step that builds level 5 rewords them.
 
 Deferred minors of the task reviews, by task. None changes what ships:
 - Task 1: the summary of `AbilityRules` still says that an `onHit` ability "has effects"; none is required (T1-M1).
@@ -4972,7 +4975,13 @@ Deferred minors of the task reviews, by task. None changes what ships:
 - Task 6: the summary of `ClassTuningKind` says that the limit divides by the hit rate; the check carried to M1-20a-2
   divides nothing (T6-M5; carried to M1-20a-2).
 
-Final review: (filled in by the lead).
+Final review: four areas over the whole branch (the ability records and the link; the class records and the new loaders;
+the tests; the docs and texts). It confirmed that nothing reachable in play changed, so rules stays 37. No Critical
+finding. One Important finding, in the docs: the notes said the equivalence table covers every M1 condition, while the
+three conditions defined in code have no row. One fix commit answered it and the smaller findings: two new load refusals
+(`damage.extraDice` on an Empower line; a gear grant whose ability heals), 24 more tests (Core.Tests 9,111), the two
+reworded texts, and the carries above. A scoped re-review of that commit found every finding answered and nothing new in
+the code; its one wording point (the Vanguard 6.5 citation in the M1-20e carry) is fixed.
 
 Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20a-2 (the checks).
 
