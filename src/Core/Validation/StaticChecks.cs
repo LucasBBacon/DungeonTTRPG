@@ -56,6 +56,7 @@ public static class StaticChecks
             new UnlinkedClassGrantCheck(),
             new ClassGatedContentCheck(),
             new HewCeilingCheck(),
+            new TechniquePickerSizeCheck(),
             new ClassNamesCheck(),
             new KitMundaneCheck(),
             new KitHealingCheck(),

@@ -6,6 +6,7 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
+using Dungeon.Core.Stats;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.Validation.Checks;
@@ -174,7 +175,7 @@ public sealed class HewCeilingCheck : ClassLayerCheck
         ranks.Select((rank, j) =>
             new Use(file, Item(Member(at, "ranks"), j), id, Math.Max(from, rank.MinClassLevel), rank.EffectKinds, ability));
 
-    // The expected damage of the ability's parts on a hit, times 2·hit·1000. The loader bounds the dice and the flat of a part.
+    // The expected damage of the ability's parts on a hit, times 2Â·hitÂ·1000. The loader bounds the dice and the flat of a part.
     private static long Parts(AbilityDefinition ability, ClassTuning tuning)
     {
         long sum = 0;
@@ -199,4 +200,49 @@ public sealed class HewCeilingCheck : ClassLayerCheck
     // One thing a class can add to a hit: where it is written, the level the class has it from, its kinds and its ability.
     private sealed record Use(
         string File, string Field, string Id, int Level, ImmutableArray<string> Kinds, AbilityDefinition? Ability);
+}
+
+/// <summary>
+/// <c>content.VG132.TechniquePickerSize</c> (VG 6.4 rule 8, 6.8, 13.2): a unit knows at most <see cref="Most"/> options of one
+/// pool, since the picker offers together what one pool pays for. A unit knows every option of its class's features once a rank of it has
+/// arrived, so its largest set is the one at <see cref="UnitStats.MaxLevel"/>, and that one alone is counted. Not read: options
+/// that exclude each other (<c>offerExcludes</c>), which make sets that differ and which the loader refuses until M2-04, and
+/// options that a talent or a subclass adds (M1-21).
+/// </summary>
+public sealed class TechniquePickerSizeCheck : ClassLayerCheck
+{
+    /// <summary>The most options of one pool that a unit can know.</summary>
+    public const int Most = 6;
+
+    /// <summary>The check.</summary>
+    public TechniquePickerSizeCheck()
+        : base("content.VG132.TechniquePickerSize", ClassesKind.File, OptionsKind.File)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail) =>
+        EachClass(content, (at, c) =>
+        {
+            for (int i = 0; i < c.Features.Length; i++)
+            {
+                // The feature that takes the count over the limit fails, and no later one of the same pool.
+                string? pool = c.Features[i].Pool;
+                int known = Known(content, c.Features.Take(i + 1), pool);
+                if (known > Most && Known(content, c.Features.Take(i), pool) <= Most)
+                {
+                    fail(
+                        ClassesKind.File,
+                        Member(Item(Member(at, "features"), i), "options"),
+                        $"\"{c.Id}\" can know {Text(known)} options of \"{pool}\"; the picker holds {Text(Most)} (VG 6.8).");
+                }
+            }
+        });
+
+    private static int Known(ContentSet content, IEnumerable<ClassFeature> features, string? pool) =>
+        features
+            .Where(feature => string.Equals(feature.Pool, pool, StringComparison.Ordinal))
+            .SelectMany(feature => feature.Options)
+            .Distinct(StringComparer.Ordinal)
+            .Count(id => content.Find<OptionDefinition>(id)!.RankAt(UnitStats.MaxLevel) > 0);
 }

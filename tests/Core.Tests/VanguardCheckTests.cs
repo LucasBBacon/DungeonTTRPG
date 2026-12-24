@@ -23,6 +23,7 @@ public class VanguardCheckTests
 
     [Theory]
     [InlineData("content.VG132.HewCeiling")]
+    [InlineData("content.VG132.TechniquePickerSize")]
     public void Each_Vanguard_check_is_registered_and_passes_on_the_repository_content(string id)
     {
         var check = Assert.Single(StaticChecks.All, c => c.Id.Value == id);
@@ -35,6 +36,7 @@ public class VanguardCheckTests
     public void Each_check_declares_the_files_it_reads()
     {
         Assert.Equal<string>([Classes, Options, Stances, Lines, Tuning, Abilities], new HewCeilingCheck().Reads);
+        Assert.Equal<string>([Classes, Options], new TechniquePickerSizeCheck().Reads);
     }
 
     // --- HewCeiling ---
@@ -238,12 +240,72 @@ public class VanguardCheckTests
         Assert.Contains(says, failure.Problem, StringComparison.Ordinal);
     }
 
+    // --- TechniquePickerSize ---
+
+    /// <summary>The Vanguard has three; six is the most, wherever they are listed, and an option no unit reaches is not known.</summary>
+    [Theory]
+    [InlineData(3, 1, false, null)]
+    [InlineData(4, 1, false, 7)]
+    [InlineData(4, 12, false, 7)]
+    [InlineData(4, 13, false, null)] // the last option comes after the highest level
+    [InlineData(4, 1, true, 7)] // the same pool, over two features
+    [InlineData(3, 1, true, null)]
+    public void At_most_six_options_of_a_pool_can_be_known(int extra, int lastLevel, bool second, int? known)
+    {
+        int[] added = [.. Enumerable.Range(1, extra)];
+        string ids = string.Join(", ", added.Select(n => $"\"option.test.o{n}\""));
+        var failures = RunWith(
+            new TechniquePickerSizeCheck(),
+            [Abilities],
+            [
+                (Abilities, text => added.Aggregate(text, (t, n) => Append(Abilities, Charge(n)).Edit(t))),
+                .. added.SelectMany(n => Option($"test.o{n}", $"ability.test.o{n}", n == extra ? lastLevel : 1)),
+                second
+                    ? Swap(Classes, "\"effectKinds\": [\"momentum.load\", \"cost.free.momentum\"], \"subject\": \"self\", \"trigger\": \"techniquePaid\",\n      \"flag\": {\"heldBy\": \"source\", \"display\": \"glint\"}", $"\"pool\": \"pool.techniques\", \"options\": [{ids}]")
+                    : Swap(Classes, "\"option.vanguard.empower\"]", $"\"option.vanguard.empower\", {ids}]"),
+            ]);
+        if (known is null)
+        {
+            Assert.Empty(failures);
+            return;
+        }
+
+        var failure = Assert.Single(failures);
+        Assert.Equal((Classes, $"$.classes[0].features[{(second ? 3 : 1)}].options"), (failure.File, failure.Field));
+        Assert.Contains($"\"class.vanguard\" can know {known} options of \"pool.techniques\"; the picker holds 6", failure.Problem, StringComparison.Ordinal);
+    }
+
+    // The picker offers what one pool pays for, so four options of another pool are counted apart.
+    [Fact]
+    public void Options_of_another_pool_are_counted_apart()
+    {
+        int[] added = [1, 2, 3, 4];
+        string ids = string.Join(", ", added.Select(n => $"\"option.test.o{n}\""));
+        Assert.Empty(RunWith(
+            new TechniquePickerSizeCheck(),
+            [Abilities],
+            [
+                Append(Abilities, [.. added.Select(n => $"  {{\"id\": \"ability.test.o{n}\", \"kind\": \"limited\", \"cost\": \"none\", \"pool\": {{\"id\": \"pool.surge\", \"count\": 1}}, \"target\": {{\"shape\": \"self\"}}}}")]),
+                Append(Options, [.. added.Select(n => $"  {{\"id\": \"option.test.o{n}\", \"pool\": \"pool.surge\", \"ability\": \"ability.test.o{n}\", \"subject\": \"self\", \"trigger\": \"ownTurn\", \"rankCategory\": \"other\", \"tags\": [], \"ranks\": [{{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"action.extra\"]}}]}}")]),
+                Append("strings/en.json", [.. added.SelectMany(n => new[] { Row($"option.test.o{n}.name", $"Fixture o{n}", "name"), Row($"option.test.o{n}.rank1.text", "Fixture.", "line") })]),
+                Swap(Classes, "\"pool\": \"pool.surge\", \"effectKinds\": [\"action.extra\"], \"subject\": \"self\", \"trigger\": \"ownTurn\"", $"\"pool\": \"pool.surge\", \"options\": [{ids}]"),
+            ]));
+    }
+
+    private static string Charge(int n) =>
+        $"  {{\"id\": \"ability.test.o{n}\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {{\"id\": \"pool.techniques\", \"count\": 1}}}}";
+
     // --- The fixtures ---
 
-    private static ImmutableArray<CheckFailure> Run(IStaticCheck check, params (string File, Func<string, string> Edit)[] edits)
+    private static ImmutableArray<CheckFailure> Run(IStaticCheck check, params (string File, Func<string, string> Edit)[] edits) =>
+        RunWith(check, [], edits);
+
+    // The files of loadOnly are edited only so that a fixture record loads; the check does not read them.
+    private static ImmutableArray<CheckFailure> RunWith(
+        IStaticCheck check, string[] loadOnly, params (string File, Func<string, string> Edit)[] edits)
     {
         // An edit that changes the result is of a declared file; the strings only let a fixture record load.
-        Assert.All(edits.Where(e => e.File != "strings/en.json"), e => Assert.Contains(e.File, check.Reads));
+        Assert.All(edits.Where(e => e.File != "strings/en.json" && !loadOnly.Contains(e.File)), e => Assert.Contains(e.File, check.Reads));
         return check.Run(ItemFixtures.RepositoryWith(edits));
     }
 
