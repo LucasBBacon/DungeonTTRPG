@@ -170,6 +170,11 @@ Retort Strike (level 6), hooked after W 7.5 step 15 as AB 7.2 sets it
 (M1-16b ruling 4; [M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md) 1.4).
 Carried from M1-17b: AR 6.4's level-up line "AC +1: armour band" at
 levels 5 and 9 (bands change only there, which M1 never reaches).
+Also carried from M1-17b, through M1-19: the class ceilings
+`armourTrainingCeiling` and `shieldTraining` (data since M1-19a) bound
+the armour and shield training offers of AB 10.2 (armour design 7.2),
+and the check for it is AR 17.1 rule 16's open half
+([table](README.md#ar-171-on-the-m1-data)).
 
 Carried from M1-19a:
 - Extra Attack (level 5, so M1 never reads it): `Turns.AttacksPerAction`
@@ -335,6 +340,10 @@ Carried from M1-19c:
 **Done when:**
 - [ ] V21 (g)–(j) pass; `KitDisplayInert` passes; every kit family has a
   `basePrice`.
+- [ ] V21 (d) `KitVerbPerSet`'s focus and `fallbackOnly` clauses: a
+  focus's verb counts, and a `fallbackOnly` set is exempt; the README
+  V21 table row "(d) `KitVerbPerSet`, focus and `fallbackOnly`" becomes
+  a check (carried from M1-19c).
 
 ---
 
@@ -614,6 +623,10 @@ step adds `recruitKitPotions` (1), the companion halves of V21 (b)
 **Done when:**
 - [ ] CMP 11.2 validators and 11.5 tests pass.
 - [ ] `NoFloor1Companion`, `SoloBudgetMonotone` pass.
+- [ ] V21 (b) `KitHealing`'s recruit clause (1 potion) and (c)
+  `KitCoin`'s companion clause (no `coinStart`); the README V21 table
+  rows "(b) `KitHealing`, recruit" and "(c) `KitCoin`, companion" become
+  checks (carried from M1-19c).
 
 ### M2-22 Exploration, full
 

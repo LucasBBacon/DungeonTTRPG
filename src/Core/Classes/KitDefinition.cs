@@ -87,8 +87,9 @@ public sealed record KitDefinition(
 /// <list type="bullet">
 /// <item>the owner kind <c>companion</c>, which arrives with M2-21; a class that an earlier kit has;</item>
 /// <item>an id that names no record; an armour that is not armour;</item>
-/// <item>a belt item that is not beltable or is listed twice; a count below 1 or above the item's stack; a belt that needs more
-/// slots than <c>beltSlots</c>, where a stack of two doses or more needs one free slot to merge from;</item>
+/// <item>a belt item that is not beltable, is a consumable without a kind or is listed twice; a count below 1 or above the
+/// item's stack; a belt that needs more slots than <c>beltSlots</c>, where a stack of two doses or more needs one free slot to
+/// merge from;</item>
 /// <item>a <c>coinStart</c> below 0; an <c>acFloor</c> below 1.</item>
 /// </list>
 /// What the kit rules of SK 9.2 refuse loads: a kit that breaks one is the static checks' to report.
@@ -182,6 +183,12 @@ public sealed class KitsKind : ContentKind
             if (!item.Beltable)
             {
                 throw Fail(Member(at, "item"), $"\"{entry.Item}\" is not beltable.");
+            }
+
+            // The items resolve after the kits, so their own refusal of a missing kind has not run, and StackMaxOf needs the kind.
+            if (item.Category == ItemCategory.Consumable && item.Kind is null)
+            {
+                throw Fail(Member(at, "item"), $"\"{entry.Item}\" is a consumable without a kind.");
             }
 
             int stack = ItemRules.StackMaxOf(item, tuning);

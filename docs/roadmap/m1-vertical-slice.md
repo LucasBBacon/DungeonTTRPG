@@ -2561,7 +2561,8 @@ of which fills a gap in it:
     classless unit keeps it until M1-22;
   - **built in M1-19c:** kit issue asserts `Armour.CanWear`
     (`KitIssueTests.CanWear_is_asserted_on_the_unit_itself`);
-  - the ceilings bound the training offers, which are M2.
+  - the ceilings bound the training offers, which are
+    [M2-04](m2-full-run.md#m2-04-offers-and-levels-410)'s (AB 10.2).
 - Carried from M1-17c, **built in M1-19c:** the Vanguard's derived speed 5
   (Weighty in chain mail) is shown in the creation preview and in the
   kit. Both need the kit's chain mail. M1-19b pins the number:
@@ -2671,7 +2672,8 @@ of which fills a gap in it:
   `V21.KitIssueStable` (`KitIssueStableTests`,
   `RunStartTests.The_events_alone_rebuild_the_started_state`). Carried by
   name: the companion halves of (b) and (c) to M2-21, the on-hit half of
-  `KitVerbPerSet` to M1-21, its focus and `fallbackOnly` parts to M2-09
+  `KitVerbPerSet` to M1-21, its focus and `fallbackOnly` parts to M2-09,
+  each with a Done-when box there
   ([table](README.md#v21-a-to-e-on-the-m1-data)).
 - [x] `CoinChanged{kit, 15}` is emitted. M1-19c:
   `KitIssueTests.Kit_issue_emits_CoinChanged_15_from_kit`, and in a run
@@ -4132,8 +4134,8 @@ loop fun?".
 
 Carried from M1-19c: the line "V21 (a)–(f)" below is read without the
 clauses that later steps own: (b) recruit and (c) companion are M2-21's,
-and (d)'s focus and `fallbackOnly` parts are M2-09's. (d)'s on-hit half
-is closed by M1-21's Done-when box
+and (d)'s focus and `fallbackOnly` parts are M2-09's, each with a
+Done-when box there. (d)'s on-hit half is closed by M1-21's Done-when box
 ([table](README.md#v21-a-to-e-on-the-m1-data)).
 
 **Done when** (SV 7 M1, condensed; the full list is in SV 7):

@@ -4429,6 +4429,7 @@ Plan calls (one line each, numbered as in the plan, which has the detail):
     in `Classes.Of`, where it is state.
 14. `Build` returns a hero at full HP, read from `HitPoints.Max` on a one-square throwaway state.
 15. `HeroInputs` has no name, kit or level, and no canonical form until the replay header stores it (M1-27).
+    [corrected in M1-19c: M1-27 gives the inputs their stored form, and M1-33 writes the replay header]
 16. `Ladder` shows no numbers, and there is no preview type; the preview with numbers and the kit is M1-19c's.
     [built in M1-19c: `RunStart.Preview`]
 17. `act.attack` with nothing in hand is refused `NoWeapon`, and `CheckUsable` alone does not show it. The hero attacks by
@@ -4584,8 +4585,9 @@ the carries are all the lead's decisions. The owner has not ruled on any of them
    rarity common, and the healing check covers them.
 2. **Done-when box 2 is ticked with some clauses carried to later steps.** It rests on ten static checks, one load refusal
    with a test (the empty pack) and one test row (`V21.KitIssueStable`). Carried by name: the companion halves of (b) and (c)
-   to M2-21, the on-hit half of `KitVerbPerSet` to M1-21, its focus and `fallbackOnly` parts to M2-09. Basis: owner ruling 3
-   of 2026-12-03 (a rule is a refusal, a check or a named deferral), and the way box 1 was ticked.
+   to M2-21, the on-hit half of `KitVerbPerSet` to M1-21, its focus and `fallbackOnly` parts to M2-09, each with a Done-when
+   box in that step. Basis: owner ruling 3 of 2026-12-03 (a rule is a refusal, a check or a named deferral), and the way box 1
+   was ticked.
 3. **Nothing changes on screen.** The Godot demo keeps its classless hero until M1-25, and issue #22 closes on tests.
 4. **A hero arranged with Strength 0 or -1 still gets the whole kit.** It starts Strained, at speed 3, with its AC unchanged,
    because a creation warning never blocks (starting kits 4.6). M1's creation screen (M1-37) is to offer only the suggested
@@ -4603,17 +4605,19 @@ FYIs for the owner (no answer needed):
 - A class with no kit loads. Only a run start refuses it, by name.
 - The kit leaves one of the two belt slots free, as designed.
 
-What the started default Vanguard holds and shows:
+What `RunStart.Preview` holds for the default Vanguard:
 
 | Part | Content |
 |---|---|
 | Set A, in hand | warhammer and shield; AC 18 |
 | Set B | greataxe; AC 16 |
 | Armour | chain mail |
-| Belt | 2 Healing Potions in the first slot; the second slot is empty |
-| Pack, trinket | empty, none |
+| Belt | one stack of 2 Healing Potions |
 | Coin and supply | 15 and 2 |
-| Numbers | HP 21, Recovery 8, ability difficulty 13, speed 5, +5 to hit with either weapon |
+| Numbers | HP 21, Recovery 8, ability difficulty 13, speed 5 with either set |
+
+The preview does not hold the rest: the started hero's second belt slot and pack are empty, it has no trinket, and it attacks
+at +5 with either weapon (`RunStartTests.The_started_Vanguard_matches_VG_5_5_at_level_1`).
 
 The nine opening events, in order: `ItemCreated` for the warhammer, the shield, the greataxe, the chain mail and each of the
 two potions; `ItemMerged`, which joins the second potion to the first; `CoinChanged` (15, from the kit); `SupplyChanged` (2,
@@ -4658,6 +4662,9 @@ Behaviour changes:
 - None in play.
 - New refusals at load: a kit record with a broken reference or an impossible value (`content/README.md` lists them), and a
   `heroKitPotions` that is missing, below 1 or above `stackMax.potion`.
+- A consumable without a `kind` on a kit's belt is refused at `classes/kits.json`, `$.kits[i].belt[j].item`. The final review
+  found that it made the load throw an `ArgumentException` with no file or field, because the kits resolve before the items
+  (KIT-1; `KitRecordTests.A_belt_consumable_without_a_kind_is_refused_at_the_belt`).
 - New build failures: a kit that loads and breaks a V21 clause.
 
 Test numbers that moved:
@@ -4667,13 +4674,14 @@ Test numbers that moved:
 - `CreatedHeroTests` and `HeroReplayTests` share `ClassFixtures.Field` and `FieldSeed`.
 - New in `ArchitectureTests`: three tests (the files the rules are built from, no check calls `Kits.Issue`, only `Kits` names
   the kit channel and coin).
-- New files: `KitRecordTests` (43), `KitProblemTests` (21), `KitIssueTests` (16), `V21CheckTests` (39), `RunStartTests` (14),
+- New files: `KitRecordTests` (44), `KitProblemTests` (21), `KitIssueTests` (16), `V21CheckTests` (39), `RunStartTests` (14),
   `KitIssueStableTests` (9) and `CreationPreviewTests` (5), with the helper `KitFixtures`.
 
 Versions and evidence:
 - Rules version 37, save version 25, `GenVersion` 1. `ContentHashes.g.cs` moved in Tasks 1, 3 and 5; `StreamHandles.g.cs` and
   the name list did not. `checks.json` has 60 rows.
-- Core.Tests 8,786 → 8,939 (by task: 8,833, 8,871, 8,911, 8,925, 8,934, 8,939, 8,939); Analyzers.Tests 308.
+- Core.Tests 8,786 → 8,940 (by task: 8,833, 8,871, 8,911, 8,925, 8,934, 8,939, 8,939; final review fixes: 8,940);
+  Analyzers.Tests 308.
 - Mutation checks: every change that the plan expects a test to catch failed the tests it names. Removing the full-HP
   assertion fails none (plan call 14). Three counts of the last runs differ from the plan's: another seed 4 (plan 2), set B
   before set A 14 (plan 10; made where `Problems` also reads the order), and problems asked at the hero's own array 4 (plan
@@ -4712,9 +4720,10 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
   edit of the test that names who may write it; V21 (f).
 - To M1-37: the gear strip from `RunStart.Preview`, its strings, and the question of point 7.
 - To M1-END: how its line "V21 (a)–(f)" is read.
-- To M2-09: one kit per creation pick; `fallbackOnly` and the focus verb; `lootLanes` and the display fields; the creation
-  warnings; a dep on `V7.NameRegistry` with V21 (g); the belt rule, if a kit has two belt items.
-- To M2-21: companion kits, `recruitKitPotions`, and the issue on hire.
+- To M2-09: one kit per creation pick; `fallbackOnly` and the focus verb, with a Done-when box; `lootLanes` and the display
+  fields; the creation warnings; a dep on `V7.NameRegistry` with V21 (g); the belt rule, if a kit has two belt items.
+- To M2-21: companion kits, `recruitKitPotions`, the companion halves of V21 (b) and (c), with a Done-when box, and the issue
+  on hire.
 - To M3-03: kit variants, so a class may have more than one kit; V21 (k) and (l). To M3-04: a kit piece that an heirloom
   leaves unissued. To M4-02: `chassisOnly`.
 
@@ -4728,13 +4737,13 @@ Deferred minors of the task reviews, by task. None changes what ships:
 - Task 1: the belt refusal says that a merge slot is counted even when no stack needs one (T1-M1).
 - Task 1: the belt rule is stricter than the fold requires (T1-M2; carried to M2-09).
 - Task 1: the refusal text of `heroKitPotions` formats its numbers by the current culture, and no test pins it (T1-M3).
-- Task 1: `KitFixtures` has three unused usings (T1-M4).
+- Task 1: `KitFixtures` has three unused usings (T1-M4; its `Rules` helper, unused in Task 1, is used since Task 2).
 - Task 2: the doc of `Kits.ArmourClasses` leaves out what the fold throws for a kit that cannot be placed (T2-M1).
 - Task 2: the stand-in hero is built twice in `Kits.Problems` and once per `ArmourClasses` call (T2-M2).
 - Task 2: the no-verb loop takes the set order from the enum, not from `SetsOf` (T2-M3).
 - Task 2: the armour piece carries a main hand as a filler value (T2-M4).
 - Task 2: a refusal text reads "1 physical damage types" (T2-M5).
-- Tasks 1, 2, 4 and 6: the first failing run was a compile failure of the whole test project (T2-M6, T4-M4, T6-M6).
+- Tasks 2, 4 and 6: the first failing run was a compile failure of the whole test project (T2-M6, T4-M4, T6-M6).
 - Task 3: a throw that cannot be reached prints the kit's id, not the class's (T3-M1).
 - Task 3: nothing pins that a check owns every kind of kit problem (T3-M2).
 - Task 3: `No_static_check_calls_Kits_Issue` scans single lines of text (T3-M3).

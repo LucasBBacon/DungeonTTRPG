@@ -144,6 +144,16 @@ public class KitRecordTests
         Assert.NotNull(ContentLoader.Load(ItemFixtures.EditedRepository(slots, Kit("\"count\": 2", "\"count\": 1"))));
     }
 
+    /// <summary>
+    /// The kits resolve before the items (the order of the file names), so the rule that a consumable has a kind is not yet
+    /// checked when the belt is, and the stack size asks for the kind.
+    /// </summary>
+    [Fact]
+    public void A_belt_consumable_without_a_kind_is_refused_at_the_belt() =>
+        RefusedSaying(
+            KitsFile, "$.kits[0].belt[0].item", "\"item.potion.healing\" is a consumable without a kind",
+            Swap(ItemsKind.File, "\"category\": \"consumable\", \"kind\": \"potion\"", "\"category\": \"consumable\""));
+
     [Fact]
     public void Coin_and_AC_floor_may_be_absent_so_that_a_check_reports_them()
     {
