@@ -63,7 +63,7 @@ public class KitRecordTests
     {
         var files = ContentKinds.All.Select(k => k.FileName).ToArray();
         int at = Array.IndexOf(files, KitsFile);
-        Assert.Equal((ClassesKind.File, OptionsKind.File), (files[at - 1], files[at + 1]));
+        Assert.Equal((EmpowerKind.File, OptionsKind.File), (files[at - 1], files[at + 1]));
 
         var kind = ContentKinds.All[at];
         Assert.Equal((true, false, "kits"), (kind.IdsAreContentIds, kind.ReadByGeneration, kind.ArrayName));

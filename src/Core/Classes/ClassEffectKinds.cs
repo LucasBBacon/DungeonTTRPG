@@ -43,10 +43,12 @@ public static class ClassEffectKinds
             "unit.extra",
         ];
 
-    /// <summary>What the Vanguard's records grant (VG 7.13), ordinal.</summary>
+    /// <summary>What the Vanguard's records grant (VG 7.13), and its Empower lines (VG 6.6), ordinal.</summary>
     public static ImmutableArray<string> Allowed { get; } =
         [
             "action.extra",
+            "attack.noAdjacentDisadvantage",
+            "cleave.anyAdjacent",
             "collision.enable",
             "cost.free.momentum",
             ExtraDice,
@@ -54,7 +56,12 @@ public static class ClassEffectKinds
             "heal.recovery",
             "momentum.load",
             "movement.remainingZero",
+            "opportunityAttack.deny",
+            "reactionAc.ally",
+            "save.disadvantage",
+            "skewer.pastAlly",
             Empower,
+            "verb.pry.turn",
         ];
 
     /// <summary>What the conditions do (VG 9.2, VG-11), ordinal: the kinds of the condition equivalence table.</summary>

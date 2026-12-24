@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Immutable;
+using System.Text.Json.Serialization;
+using Dungeon.Core.Canonical;
+using Dungeon.Core.Content;
+using Dungeon.Core.Items;
+using static Dungeon.Core.Content.ContentJson;
+
+namespace Dungeon.Core.ClassModel;
+
+/// <summary>
+/// What Empower does on a weapon with the verb <paramref name="VerbId"/> (VG 6.6, 13.1), with its ranks in rising order.
+/// <paramref name="Wave"/> is the verb's; <paramref name="Payable"/> says whether a charge can be paid for the line;
+/// <paramref name="Flag"/> is the mark the line leaves (VG 9.2), null if it leaves none. A line has no field for dice or flat
+/// damage, because no line adds either.
+/// </summary>
+public sealed record EmpowerLine(
+    string File,
+    string Id,
+    string VerbId,
+    Wave Wave,
+    ImmutableArray<OptionTag> Tags,
+    bool Payable,
+    ImmutableArray<OptionRank> Ranks,
+    ClassFlag? Flag)
+    : ContentRecord(File, Id)
+{
+    /// <summary>The id of the line of the verb <paramref name="verbId"/>: <c>verb.push</c> gives <c>empower.push</c>.</summary>
+    public static string IdOf(string verbId)
+    {
+        ArgumentNullException.ThrowIfNull(verbId);
+        return "empower." + verbId.Substring(EmpowerKind.VerbPrefix.Length);
+    }
+
+    /// <inheritdoc />
+    public override void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(7);
+        w.String(0, Id);
+        w.String(1, VerbId);
+        w.Enum(2, Wave);
+        w.List(3, Tags, (iw, tag) => iw.Enum(0, tag));
+        w.Bool(4, Payable);
+        w.List(5, Ranks, (iw, rank) => iw.Record(0, rank));
+        w.OptionalRecord(6, Flag);
+        w.EndRecord();
+    }
+}
+
+/// <summary>
+/// The Empower lines, <c>classes/empower.json</c>: <c>{"lines": [...]}</c>, one <see cref="EmpowerLine"/> per weapon verb,
+/// ordinal by verb. Every key but <c>flag</c> is required: <c>verbId</c>, <c>wave</c>, <c>tags</c>, <c>payable</c> and
+/// <c>ranks</c>, as an option's. Refused at <c>$.lines[i].&lt;key&gt;</c>: a verb out of order, one that names no record, and
+/// <c>verb.aim</c> and <c>verb.graze</c>, which have no line; a wave that is not the verb's; no tag; what
+/// <see cref="OptionsKind"/> refuses in tags and ranks, except that a line with a <c>flag</c> may name what a condition does.
+/// No rule of play reads the lines yet.
+/// </summary>
+public sealed class EmpowerKind : ContentKind
+{
+    /// <summary>The file name.</summary>
+    public const string File = "classes/empower.json";
+
+    /// <summary>What every verb id starts with.</summary>
+    internal const string VerbPrefix = "verb.";
+
+    /// <inheritdoc />
+    public override string FileName => File;
+
+    /// <inheritdoc />
+    public override string ArrayName => "lines";
+
+    /// <inheritdoc />
+    public override string IdField => "verbId";
+
+    /// <inheritdoc />
+    public override bool IdsAreContentIds => true;
+
+    /// <inheritdoc />
+    public override ImmutableArray<ContentRecord> Read(ContentFile file)
+    {
+        var rows = Need(file, "$.lines", ContentJson.Read<LinesDto>(file).Lines);
+        var result = ImmutableArray.CreateBuilder<ContentRecord>(rows.Length);
+        string before = "";
+        for (int i = 0; i < rows.Length; i++)
+        {
+            string at = Item("$.lines", i);
+            var line = ReadLine(file, at, Need(file, at, rows[i]));
+
+            // A repeated verb is in order here; the loader refuses it.
+            if (string.CompareOrdinal(before, line.VerbId) > 0)
+            {
+                throw new ContentLoadException(file.Name, Member(at, "verbId"), $"\"{line.VerbId}\" is out of ordinal order.");
+            }
+
+            before = line.VerbId;
+            result.Add(line);
+        }
+
+        return result.MoveToImmutable();
+    }
+
+    /// <inheritdoc />
+    public override void Resolve(ContentSet set)
+    {
+        var rows = set.RecordsIn(FileName);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            string at = Item("$.lines", i);
+            var line = (EmpowerLine)rows[i];
+            var verb = set.Find<VerbDefinition>(line.VerbId)
+                ?? throw new ContentLoadException(
+                    FileName, Member(at, "verbId"), $"\"{line.VerbId}\" names no record of {VerbsKind.File}.");
+            if (line.Wave != verb.Wave)
+            {
+                throw new ContentLoadException(
+                    FileName, Member(at, "wave"), $"the wave is {line.Wave}; the verb's is {verb.Wave}.");
+            }
+        }
+    }
+
+    private static EmpowerLine ReadLine(ContentFile file, string at, LineDto l)
+    {
+        string verbField = Member(at, "verbId");
+        string verbId = ItemsKind.PrefixedId(file, verbField, l.VerbId, VerbPrefix);
+        if (verbId is VerbIds.Aim or MonsterWeapons.GrazeVerb)
+        {
+            throw new ContentLoadException(file.Name, verbField, $"\"{verbId}\" has no Empower line (VG 6.6).");
+        }
+
+        var wave = ClassJson.Wave(file, Member(at, "wave"), l.Wave);
+        string tagsField = Member(at, "tags");
+        var tags = OptionsKind.ReadTags(file, tagsField, l.Tags);
+        if (tags.IsEmpty)
+        {
+            throw new ContentLoadException(file.Name, tagsField, "a line has at least one tag.");
+        }
+
+        bool payable = Need(file, Member(at, "payable"), l.Payable);
+        var flag = ClassJson.Flag(file, Member(at, "flag"), l.Flag);
+        return new EmpowerLine(
+            file.Name,
+            EmpowerLine.IdOf(verbId),
+            verbId,
+            wave,
+            tags,
+            payable,
+            OptionsKind.ReadRanks(file, Member(at, "ranks"), l.Ranks, conditions: flag is not null),
+            flag);
+    }
+
+    private sealed class LinesDto
+    {
+        [JsonPropertyName("lines")] public LineDto?[]? Lines { get; set; }
+    }
+
+    private sealed class LineDto
+    {
+        [JsonPropertyName("verbId")] public string? VerbId { get; set; }
+        [JsonPropertyName("wave")] public string? Wave { get; set; }
+        [JsonPropertyName("tags")] public string?[]? Tags { get; set; }
+        [JsonPropertyName("payable")] public bool? Payable { get; set; }
+        [JsonPropertyName("ranks")] public OptionsKind.RankDto?[]? Ranks { get; set; }
+        [JsonPropertyName("flag")] public FlagDto? Flag { get; set; }
+    }
+}

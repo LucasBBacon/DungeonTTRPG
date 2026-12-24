@@ -138,11 +138,12 @@ public class OptionRecordTests
             ],
             ClassEffectKinds.Forbidden);
 
-        // VG 7.13.
+        // VG 7.13, and the kinds of the Empower lines (VG 6.6).
         Assert.Equal<string>(
             [
-                "action.extra", "collision.enable", "cost.free.momentum", "damage.extraDice", "forcedMovement.push", "heal.recovery", "momentum.load",
-                "movement.remainingZero", "verb.empower",
+                "action.extra", "attack.noAdjacentDisadvantage", "cleave.anyAdjacent", "collision.enable", "cost.free.momentum", "damage.extraDice",
+                "forcedMovement.push", "heal.recovery", "momentum.load", "movement.remainingZero", "opportunityAttack.deny", "reactionAc.ally",
+                "save.disadvantage", "skewer.pastAlly", "verb.empower", "verb.pry.turn",
             ],
             ClassEffectKinds.Allowed);
         Assert.Equal(lists.Sum(l => l.Length), lists.SelectMany(l => l).Distinct(StringComparer.Ordinal).Count());

@@ -215,21 +215,13 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
         var trigger = ParseLowerEnum<EffectTrigger>(file, Member(at, "trigger"), o.Trigger);
         var category = ParseLowerEnum<RankCategory>(file, Member(at, "rankCategory"), o.RankCategory);
 
-        string tagsField = Member(at, "tags");
-        var tagRows = Need(file, tagsField, o.Tags);
-        var tags = ImmutableArray.CreateBuilder<OptionTag>(tagRows.Length);
-        for (int i = 0; i < tagRows.Length; i++)
-        {
-            tags.Add(ParseLowerEnum<OptionTag>(file, Item(tagsField, i), tagRows[i]));
-        }
-
         var option = new OptionDefinition(
             file.Name,
             id,
             pool,
             category,
-            ClassJson.Distinct(file, tagsField, tags.MoveToImmutable()),
-            ReadRanks(file, Member(at, "ranks"), o.Ranks),
+            ReadTags(file, Member(at, "tags"), o.Tags),
+            ReadRanks(file, Member(at, "ranks"), o.Ranks, conditions: false),
             ability,
             subject,
             trigger);
@@ -239,12 +231,29 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
                 file.Name, subjectField, "an option that names verb.empower, and only one, has the subject perLine.");
     }
 
-    private static ImmutableArray<OptionRank> ReadRanks(ContentFile file, string field, RankDto?[]? items)
+    /// <summary>A required list of distinct tags; it may be empty.</summary>
+    internal static ImmutableArray<OptionTag> ReadTags(ContentFile file, string field, string?[]? items)
+    {
+        var rows = Need(file, field, items);
+        var tags = ImmutableArray.CreateBuilder<OptionTag>(rows.Length);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            tags.Add(ParseLowerEnum<OptionTag>(file, Item(field, i), rows[i]));
+        }
+
+        return ClassJson.Distinct(file, field, tags.MoveToImmutable());
+    }
+
+    /// <summary>
+    /// A required list of at least one rank, in rising order. A rank may name what a condition does only if
+    /// <paramref name="conditions"/> is true.
+    /// </summary>
+    internal static ImmutableArray<OptionRank> ReadRanks(ContentFile file, string field, RankDto?[]? items, bool conditions)
     {
         var rows = Need(file, field, items);
         if (rows.Length == 0)
         {
-            throw new ContentLoadException(file.Name, field, "an option has at least one rank.");
+            throw new ContentLoadException(file.Name, field, "there is at least one rank.");
         }
 
         var ranks = ImmutableArray.CreateBuilder<OptionRank>(rows.Length);
@@ -269,7 +278,7 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
             }
 
             string kindsField = Member(at, "effectKinds");
-            var kinds = ClassEffectKinds.Read(file, kindsField, row.EffectKinds);
+            var kinds = ClassEffectKinds.Read(file, kindsField, row.EffectKinds, conditions);
             if (kinds.IsEmpty)
             {
                 throw new ContentLoadException(file.Name, kindsField, "a rank names what it does.");
@@ -301,7 +310,8 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
         [JsonPropertyName("ranks")] public RankDto?[]? Ranks { get; set; }
     }
 
-    private sealed class RankDto
+    /// <summary>The JSON object <c>{"rank", "minClassLevel", "effectKinds"}</c>, read by <see cref="ReadRanks"/>.</summary>
+    internal sealed class RankDto
     {
         [JsonPropertyName("rank")] public int? Rank { get; set; }
         [JsonPropertyName("minClassLevel")] public int? MinClassLevel { get; set; }
