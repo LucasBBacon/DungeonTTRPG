@@ -55,6 +55,7 @@ public static class StaticChecks
             new ForbiddenClassGrantCheck(),
             new UnlinkedClassGrantCheck(),
             new ClassGatedContentCheck(),
+            new HewCeilingCheck(),
             new ClassNamesCheck(),
             new KitMundaneCheck(),
             new KitHealingCheck(),

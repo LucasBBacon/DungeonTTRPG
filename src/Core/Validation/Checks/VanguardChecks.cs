@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Dungeon.Core.AbilityModel;
+using Dungeon.Core.ClassModel;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Content;
+using static Dungeon.Core.Content.ContentJson;
+
+namespace Dungeon.Core.Validation.Checks;
+
+/// <summary>
+/// <c>content.VG132.HewCeiling</c> (VG 6.4 rule 8, 10.1, 13.2): nothing else a class can add to a hit adds more damage than its
+/// Hew, the first option that names <see cref="ClassEffectKinds.ExtraDice"/>. It reads each rank of the other options, each
+/// feature without options, each stance and, where an option applies them, each rank of the Empower lines, once, at the first
+/// level the class has it; one past <see cref="ClassLevels.Built"/> is not read. Two rules: the damage of one use, summed over
+/// the units it hurts and weighted by how often it happens, is at most Hew's expected damage; and so is the most that one unit
+/// takes, unweighted. Equal damage passes.
+/// <para>
+/// A use that collides adds <see cref="CollisionNumbers.Flat"/> to each of two units, at the tuning's collision rate. An
+/// ability's own damage parts always land, and together never count below 0. The expected damage of a part <c>n</c>d<c>s</c>+<c>f</c>
+/// is <c>n·(s+1)/2 · (hit+crit)/hit + f</c>: a critical hit doubles the dice alone. Every amount is held multiplied by
+/// <c>2·hit·1000</c>, so nothing is divided before the comparison.
+/// </para>
+/// <para>
+/// An ability with an area fails: its damage would have to be summed over the units it reaches (M2-04). No figure changes with
+/// the level while the collision band is flat and Hew has one die, so the tuning's levels need only name a built one. Not read:
+/// the number of units a single target may name (one is counted), the weapon's own damage in a weapon attack, what a condition
+/// deals later, the damage of a gear charge, the contact term (M2-13) and the Void term (a request).
+/// </para>
+/// </summary>
+public sealed class HewCeilingCheck : ClassLayerCheck
+{
+    private const int CollidingUnits = 2;
+    private const string Collision = "collision.enable";
+
+    /// <summary>The check.</summary>
+    public HewCeilingCheck()
+        : base(
+            "content.VG132.HewCeiling",
+            ClassesKind.File,
+            OptionsKind.File,
+            StancesKind.File,
+            EmpowerKind.File,
+            ClassTuningKind.File,
+            ClassJson.AbilitiesFile)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail)
+    {
+        var lines = Lines(content, fail);
+        EachClass(content, (at, c) =>
+        {
+            var hew = c.Features
+                .SelectMany(feature => feature.Options)
+                .Select(id => content.Find<OptionDefinition>(id)!)
+                .FirstOrDefault(option => option.Names(ClassEffectKinds.ExtraDice));
+            if (hew is null)
+            {
+                return;
+            }
+
+            if (content.Find<ClassTuning>(ClassTuning.RecordId) is not { } tuning)
+            {
+                fail(ClassTuningKind.File, "$.validation", $"there is no class tuning, and \"{hew.Id}\" is the limit it sets (VG 6.4 rule 8).");
+                return;
+            }
+
+            if (!tuning.HewCeilingLevels.Any(level => level <= ClassLevels.Built))
+            {
+                fail(
+                    ClassTuningKind.File,
+                    "$.validation.hewCeilingLevels",
+                    $"no level of the list is built; the built levels are 1 to {Text(ClassLevels.Built)} (VG 6.4 rule 8).");
+            }
+
+            long ceiling = Parts(content.Find<AbilityDefinition>(hew.Ability)!, tuning);
+            foreach (var use in Uses(content, at, c, hew, lines).Where(use => use.Level <= ClassLevels.Built))
+            {
+                CheckUse(use, hew.Id, ceiling, tuning, fail);
+            }
+        });
+    }
+
+    private static void CheckUse(Use use, string hew, long ceiling, ClassTuning tuning, Action<string, string, string> fail)
+    {
+        if (use.Ability is { Target.Shape: not (TargetShape.Single or TargetShape.Self) })
+        {
+            fail(use.File, use.Field, $"\"{use.Id}\" has an area, and the ceiling counts one target (VG 6.4 rule 8).");
+            return;
+        }
+
+        long parts = use.Ability is null ? 0 : Math.Max(0, Parts(use.Ability, tuning));
+        long collision = Collides(use) ? checked(2L * CollisionNumbers.Flat * tuning.HitPermille) : 0;
+        Hold("adds", checked(parts + (collision * CollidingUnits * tuning.CollisionRatePermille)));
+        Hold("can deal one unit", checked(parts + (collision * 1000)));
+
+        void Hold(string does, long damage)
+        {
+            if (damage > ceiling)
+            {
+                fail(
+                    use.File,
+                    use.Field,
+                    $"\"{use.Id}\" {does} {Thousandths(damage)} thousandths of a point from level {Text(use.Level)}, over the {Thousandths(ceiling)} of \"{hew}\" (VG 6.4 rule 8).");
+            }
+        }
+
+        // Rounded down, for the text alone.
+        string Thousandths(long damage) => Text(IntMath.FloorDiv(damage, checked(2L * tuning.HitPermille)));
+    }
+
+    // Every use of the class but Hew's own ranks, each with the level the class has it from.
+    private static IEnumerable<Use> Uses(
+        ContentSet content, string at, ClassDefinition c, OptionDefinition hew, ImmutableArray<ContentRecord> lines)
+    {
+        var options = content.RecordsIn(OptionsKind.File);
+        int? linesFrom = null;
+        for (int i = 0; i < c.Features.Length; i++)
+        {
+            var feature = c.Features[i];
+            if (feature.Options.IsEmpty)
+            {
+                var ability = feature.Ability is null ? null : content.Find<AbilityDefinition>(feature.Ability)!;
+                yield return new Use(
+                    ClassesKind.File, Item(Member(at, "features"), i), feature.Id, feature.Level, feature.EffectKinds, ability);
+            }
+
+            foreach (string id in feature.Options)
+            {
+                var option = content.Find<OptionDefinition>(id)!;
+                if (option.Names(ClassEffectKinds.Empower))
+                {
+                    linesFrom = Math.Min(feature.Level, linesFrom ?? feature.Level);
+                }
+
+                if (!string.Equals(id, hew.Id, StringComparison.Ordinal))
+                {
+                    string field = Item("$.options", options.IndexOf(option));
+                    foreach (var use in Ranks(OptionsKind.File, field, id, feature.Level, option.Ranks, content.Find<AbilityDefinition>(option.Ability)!))
+                    {
+                        yield return use;
+                    }
+                }
+            }
+        }
+
+        // A stance is chosen at creation.
+        var stances = content.RecordsIn(StancesKind.File);
+        foreach (string id in c.Stances)
+        {
+            var stance = content.Find<StanceDefinition>(id)!;
+            yield return new Use(StancesKind.File, Item("$.stances", stances.IndexOf(stance)), id, 1, stance.EffectKinds, null);
+        }
+
+        if (linesFrom is { } from)
+        {
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var line = (EmpowerLine)lines[i];
+                foreach (var use in Ranks(EmpowerKind.File, Item("$.lines", i), line.Id, from, line.Ranks, null))
+                {
+                    yield return use;
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<Use> Ranks(
+        string file, string at, string id, int from, ImmutableArray<OptionRank> ranks, AbilityDefinition? ability) =>
+        ranks.Select((rank, j) =>
+            new Use(file, Item(Member(at, "ranks"), j), id, Math.Max(from, rank.MinClassLevel), rank.EffectKinds, ability));
+
+    // The expected damage of the ability's parts on a hit, times 2�hit�1000. The loader bounds the dice and the flat of a part.
+    private static long Parts(AbilityDefinition ability, ClassTuning tuning)
+    {
+        long sum = 0;
+        foreach (var part in ability.Damage)
+        {
+            checked
+            {
+                sum += (long)part.Dice * (part.Sides + 1L) * (tuning.HitPermille + tuning.CritPermille) * 1000;
+                sum += 2L * part.Flat * tuning.HitPermille * 1000;
+            }
+        }
+
+        return sum;
+    }
+
+    // A push or a pull that no verb makes collides (VG 6.4 rule 6), whether or not the use says so.
+    private static bool Collides(Use use) =>
+        use.Kinds.Contains(Collision)
+        || (use.Ability is not null
+            && use.Ability.ForcedMovement.Any(part => !part.VerbSourced && part.Kind is ForcedKind.Push or ForcedKind.Pull));
+
+    // One thing a class can add to a hit: where it is written, the level the class has it from, its kinds and its ability.
+    private sealed record Use(
+        string File, string Field, string Id, int Level, ImmutableArray<string> Kinds, AbilityDefinition? Ability);
+}

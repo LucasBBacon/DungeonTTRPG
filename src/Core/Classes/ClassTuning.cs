@@ -40,9 +40,9 @@ public sealed record ClassTuning(
 /// The class tuning file, <c>classes/tuning.json</c>: one JSON object <c>{"validation": {"collisionRatePermille",
 /// "hitPermille", "critPermille", "hewCeilingLevels"}}</c> (not a record array), read as one <see cref="ClassTuning"/>. Every
 /// key is required and no other is allowed. Refused at <c>$.validation.&lt;key&gt;</c>: a collision rate outside 0 to 1000; a
-/// hit rate outside 1 to 1000, since the limit divides by it; a critical rate outside 0 to the hit rate, since a critical hit
-/// is a hit; no level, and levels that do not rise from 1 to <see cref="UnitStats.MaxLevel"/>. The file is
-/// optional: without it there is no tuning, and nothing says so.
+/// hit rate outside 1 to 1000, since an attack that never hits limits nothing; a critical rate outside 0 to the hit rate,
+/// since a critical hit is a hit; no level, and levels that do not rise from 1 to <see cref="UnitStats.MaxLevel"/>. The file
+/// is optional: without it there is no tuning, and only the check that needs it, <c>content.VG132.HewCeiling</c>, says so.
 /// </summary>
 public sealed class ClassTuningKind : ContentKind
 {
