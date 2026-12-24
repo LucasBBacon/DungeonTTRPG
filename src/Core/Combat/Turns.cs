@@ -83,14 +83,14 @@ public static class Turns
     }
 
     /// <summary>
-    /// The actions <paramref name="unit"/> has each turn (M1-16b-2 WA-38): the rules seam, 1 by default. M1-20
-    /// (Onslaught) replaces it with a fold over the unit, which is why it takes the state and the unit.
+    /// The actions <paramref name="unit"/> has this turn (M1-16b-2 WA-38; M1-20b plan call 3): the rules seam, 1 by
+    /// default, plus its <see cref="TurnBudget.ExtraActions"/> (Onslaught, VG 7.3), at most
+    /// <see cref="TurnBudget.MaxActionsPerTurn"/>. Throws on an unknown unit.
     /// </summary>
     internal static int ActionsPerTurn(RulesContext rules, GameState s, UnitId unit)
     {
-        _ = s;
-        _ = unit;
-        return rules.ActionsPerTurnSeam;
+        var u = s.FindUnit(unit) ?? throw new ArgumentException($"Unknown unit {unit.Value}.", nameof(unit));
+        return Math.Min(TurnBudget.MaxActionsPerTurn, checked(rules.ActionsPerTurnSeam + u.Budget.ExtraActions));
     }
 
     /// <summary>

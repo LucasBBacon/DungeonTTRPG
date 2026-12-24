@@ -290,8 +290,9 @@ public static partial class AbilityUse
     /// <c>combatStarted</c> triggers, while no unit holds the turn (plan call 8). First the user's conditions' turn-part
     /// denials (CO 7.1; M1-12b plan call 22): an action-costing use is refused (<see cref="CommandError.ActionDenied"/>)
     /// while a held instance denies the action, or denies <c>oneOf</c> and the bonus action is already spent; a bonus-action
-    /// use likewise (<see cref="CommandError.BonusActionDenied"/>). Movement is not denied here. The off-hand attack
-    /// (<see cref="WeaponAttack.OffHandAbility"/>; M1-16c-2 Task 13) has its own cost stage first:
+    /// use likewise (<see cref="CommandError.BonusActionDenied"/>). Movement is not denied here. An
+    /// <see cref="ActionHook.Onslaught"/> use costs no turn part but is denied as an action is (VG 7.3; M1-20b plan call 7).
+    /// The off-hand attack (<see cref="WeaponAttack.OffHandAbility"/>; M1-16c-2 Task 13) has its own cost stage first:
     /// <see cref="CommandError.NoWeapon"/>, the denial (as the action under Nick, <see cref="WeaponAttack.NickApplies"/>),
     /// <see cref="CommandError.OffHandNotReady"/>, <see cref="CommandError.OffHandUsed"/>, then
     /// <see cref="CommandError.NoBonusActionLeft"/> unless Nick.
@@ -315,8 +316,10 @@ public static partial class AbilityUse
             return ability.Pool is { } offHandPool ? Pools.CheckSpend(rules, s, user, offHandPool.PoolId, offHandPool.Count) : CommandError.None;
         }
 
+        // Onslaught gives an action, so whatever denies the action refuses it (VG 7.3), though it charges none.
         var cost = ability.Cost;
-        if (Denied(rules, s, user, cost.Kind, budget) is { } denied)
+        var deniedAs = ability.Hook == ActionHook.Onslaught ? CostKind.Action : cost.Kind;
+        if (Denied(rules, s, user, deniedAs, budget) is { } denied)
         {
             return denied;
         }

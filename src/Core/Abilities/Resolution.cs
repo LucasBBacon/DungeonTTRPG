@@ -2009,6 +2009,7 @@ internal static class Resolution
         ActionHook.Rally => Rallied(rules, s, use.User, target, events),
         ActionHook.Disengage => Disengaged(s, use.User),
         ActionHook.Raise => Raised(s, use.User),
+        ActionHook.Onslaught => Onslaught(s, use.User),
         _ => throw new InvalidOperationException($"Ability \"{use.Ability.Id}\" has an unknown hook {use.Ability.Hook}."),
     };
 
@@ -2061,6 +2062,15 @@ internal static class Resolution
     {
         var unit = s.FindUnit(user)!;
         return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget with { Raised = true } }) };
+    }
+
+    // The Onslaught hook (VG 7.3; M1-20b plan call 3): the user's turn holds one more action (Turns.ActionsPerTurn) until
+    // the budget is next made fresh. Set, not added to. Writes nothing else, so an open Attack action stays open; the camp
+    // spend was marked with the cost.
+    private static GameState Onslaught(GameState s, UnitId user)
+    {
+        var unit = s.FindUnit(user)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget with { ExtraActions = 1 } }) };
     }
 
     /// <summary>

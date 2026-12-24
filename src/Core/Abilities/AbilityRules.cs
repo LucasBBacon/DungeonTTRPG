@@ -26,7 +26,9 @@ namespace Dungeon.Core.AbilityModel;
 /// <see cref="SaveResolve"/> can express; <c>onSuccess: half</c> is ruled (D-22, M1-11 rulings record 1) and built in
 /// the D-22 step, written to the canonical form only when not <c>none</c> (lead's call)), or a skill contest whose scope
 /// fits the shape: <c>target</c> on a single target, <c>hide</c> and <c>search</c> on a self target;</item>
-/// <item>a hook is never beside a resolve, and <c>rally</c> needs a single target with <c>who: allyOrSelf</c>;</item>
+/// <item>a hook is never beside a resolve, and <c>rally</c> needs a single target with <c>who: allyOrSelf</c>;
+/// <c>onslaught</c> (M1-20b plan call 5) needs a self target, the cost <c>none</c>, <c>combatOnly</c> and a pool, which
+/// <see cref="Effects.RulesContext"/> holds to a camp pool;</item>
 /// <item>a <c>leaveZone</c> reaction (M1-14b plan call 1; M1-16d-1 Task 5) is a policy carrier: <c>weaponAttack</c>,
 /// with no resolve, no damage, no declared ability, bonus 0, no effects, and a policy other than
 /// <c>ifItChangesOutcome</c>;</item>
@@ -431,24 +433,34 @@ internal static class AbilityRules
         };
     }
 
-    // A hook (M1-14a plan call 2; disengage, M1-14b plan call 2; raise, M1-17f-1): never beside a resolve; rally names one
-    // ally or the user; raise is the user's own.
+    // A hook (M1-14a plan call 2; disengage, M1-14b plan call 2; raise, M1-17f-1; onslaught, M1-20b): never beside a
+    // resolve; rally names one ally or the user; raise is the user's own; onslaught is the user's own, on a turn, and paid
+    // by its pool alone, so it is a camp spend by construction (M1-20b plan call 5).
     private static (string Field, string Problem)? CheckHook(AbilityDefinition ability, string at)
     {
         switch (ability.Hook)
         {
             case ActionHook.None:
                 return null;
-            case ActionHook.Dash or ActionHook.Rally or ActionHook.Disengage or ActionHook.Raise when ability.Resolve is not null:
+            case ActionHook.Dash or ActionHook.Rally or ActionHook.Disengage or ActionHook.Raise or ActionHook.Onslaught
+                when ability.Resolve is not null:
                 return (at, "a hook runs in place of a resolve; an ability has one or the other.");
             case ActionHook.Rally when ability.Target is not { Shape: TargetShape.Single, Who: TargetWho.AllyOrSelf }:
                 return (at, "the rally hook needs a single target with who \"allyOrSelf\".");
             case ActionHook.Raise when ability.Target is not { Shape: TargetShape.Self }:
                 return (at, "the raise hook needs a self target.");
-            case ActionHook.Dash or ActionHook.Rally or ActionHook.Disengage or ActionHook.Raise:
+            case ActionHook.Onslaught when ability.Target is not { Shape: TargetShape.Self }:
+                return (at, "the onslaught hook needs a self target.");
+            case ActionHook.Onslaught when ability.Cost.Kind != CostKind.None:
+                return (at, "the onslaught hook costs no turn part; its price is its pool (VG 7.3).");
+            case ActionHook.Onslaught when !ability.CombatOnly:
+                return (at, "the onslaught hook needs combatOnly; there is no turn to add an action to outside combat.");
+            case ActionHook.Onslaught when ability.Pool is null:
+                return (at, "the onslaught hook needs a pool; an extra action is a camp spend (VG 7.3).");
+            case ActionHook.Dash or ActionHook.Rally or ActionHook.Disengage or ActionHook.Raise or ActionHook.Onslaught:
                 return null;
             default:
-                return (at, $"unknown hook {(int)ability.Hook}; the hooks are none, dash, rally, disengage and raise.");
+                return (at, $"unknown hook {(int)ability.Hook}; the hooks are none, dash, rally, disengage, raise and onslaught.");
         }
     }
 
