@@ -518,6 +518,116 @@
       "ciTier": "pr"
     },
     {
+      "id": "V21.KitMundane",
+      "owner": "starting kits",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "V21.KitHealing",
+      "owner": "starting kits",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "V21.KitNoTrinket",
+      "owner": "starting kits",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "V21.KitCoin",
+      "owner": "starting kits",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "V21.KitSetLegal",
+      "owner": "starting kits",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "V21.KitTrained",
+      "owner": "starting kits",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "V21.KitTwoTypes",
+      "owner": "starting kits",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "V21.KitVerbPerSet",
+      "owner": "starting kits",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "V21.KitHasFallbackDamage",
+      "owner": "starting kits",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "V21.KitAcFloor",
+      "owner": "starting kits",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
       "id": "V19.DrawLedger",
       "owner": "the lead",
       "phase": "g",

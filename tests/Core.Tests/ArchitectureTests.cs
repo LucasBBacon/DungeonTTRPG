@@ -185,6 +185,21 @@ public class ArchitectureTests
     }
 
     /// <summary>
+    /// The M1-19a carry: a check reports what <see cref="ClassModel.Kits.Problems"/> says and never issues a kit or starts a run,
+    /// which throw on a bad one. A text scan of the code's lines; comment lines are left out.
+    /// </summary>
+    [Fact]
+    public void No_static_check_calls_Kits_Issue()
+    {
+        string validation = Path.Combine(RepoRoot.Find(), "src", "Core", "Validation");
+        var hits = Directory.EnumerateFiles(validation, "*.cs", SearchOption.AllDirectories)
+            .SelectMany(path => File.ReadAllLines(path).Select(line => (File: Path.GetFileName(path), Line: line.Trim())))
+            .Where(l => !l.Line.StartsWith("//", StringComparison.Ordinal))
+            .Where(l => Regex.IsMatch(l.Line, @"\b(?:Kits\.Issue|RunStart\.\w+)\s*\(", RegexOptions.CultureInvariant));
+        Assert.Empty(hits);
+    }
+
+    /// <summary>
     /// M1-19c: <see cref="Effects.RulesContext.ContentFiles"/> is the read set of the checks that build the rules, so it names the
     /// file of every record type <c>RulesContext</c> asks the content for. A missing file would let a cached result outlive a
     /// change to it. A text scan of <c>content.All&lt;T&gt;</c> and <c>content.Find&lt;T&gt;</c>.

@@ -4638,6 +4638,33 @@ M1-17g-2 lead's call 15 maps every AR 17.2 row clause by clause, once (box 1 of 
 | 10.1 | Replay determinism | armour verbs | test | `ReactionReplayTests.An_OA_with_a_Wicket_Shield_bash_replays_identically`, `ReactionReplayTests.A_declined_Parry_then_Interpose_replays_identically`, `ReactionReplayTests.A_Forewarned_strike_replays_identically`, `ReactionReplayTests.An_Unbowed_Topple_replays_identically`, `ReactionReplayTests.A_Ringed_stop_replays_across_two_fights`, `ReactionReplayTests.An_Adamant_crit_replays_identically` |
 | 10.2 | Replay determinism | piercing | deferral | M2 |
 
+### V21 (a) to (e) on the M1 data
+
+SK 9.2's M1 clauses, read by the same rule (owner ruling 3 of 2026-12-03): each is a load refusal, a static check that passes
+on `content/`, or a named deferral. Each `V21.*` check is in `StaticChecks.All` and has a row in
+`content/registry/checks.json`; its failing fixture still loads. Clause (f) is M1-33's, and (g) to (m) are later waves'.
+`V21CheckTests` parses this table.
+
+| Clause | Rule | Kind | Where |
+|---|---|---|---|
+| (a) `KitMundane` | VP 0, mundane, no rolled line | check | `V21.KitMundane`: each weapon, shield and armour is `mundane`; the loader gives a mundane item no `base`, property or signature. The healing potions are `common` (CN 7.2) and clause (b)'s |
+| (b) `KitHealing`, hero | 2 potions in one belt slot | check + refusal | `V21.KitHealing`: the belt is one stack of a healing potion, as many as `heroKitPotions` in `items/inventory.json`; a stack above its size, a second stack of one item and a belt with no free slot for the merge are load refusals |
+| (b) `KitHealing`, recruit | 1 potion | deferral | M2-21 (companion kits; `ownerKind` `companion` is refused at load until then) |
+| (c) `KitNoTrinket` | no trinket | check + refusal | `V21.KitNoTrinket`: no piece is a trinket; the belt cannot hold one (a trinket is never beltable, ITEMS 5.2, and a belt item that is not beltable is a load refusal); a `trinket` key is refused at load |
+| (c) `KitPackEmpty` | the pack is empty | refusal | a `pack` key is refused at load, and `KitIssueTests.The_kit_leaves_the_pack_empty_and_one_belt_slot_free` reads the pack after issue |
+| (c) `KitCoin`, hero | `coinStart` is 15 | check + refusal | `V21.KitCoin`: `coinStart` is present and 15 (`Kits.HeroCoinStart`); a negative one is refused at load |
+| (c) `KitCoin`, companion | no `coinStart` | deferral | M2-21 (companion kits) |
+| (d) `KitSetLegal` | each set is legal under W 11.1; no stacked gear | check | `V21.KitSetLegal`: `Inventory.CheckSet` accepts each set; a slot names one item by the record's shape |
+| (d) `KitTrained` | trained, and no Strain at the suggested array | check | `V21.KitTrained`: every weapon, shield and armour; `Kits.Issue` asks `Armour.CanWear` again |
+| (d) `KitTwoTypes` | at least 2 physical damage types | check | `V21.KitTwoTypes`: over the weapons of both sets; a shield's bash is not counted (SK 5's lists) |
+| (d) `KitVerbPerSet` | a usable weapon verb in each set, in its layout | check | `V21.KitVerbPerSet`: `WeaponAttack.VerbOf` for the weapon in its hand; Nick counts in the off hand only |
+| (d) `KitVerbPerSet`, on-hit | on-hit where a class feature reads it | deferral | M1-21 (Practised Hand's record); `KitRecordTests.Both_Vanguard_sets_carry_an_on_hit_verb` pins the content until then |
+| (d) `KitVerbPerSet`, focus and `fallbackOnly` | a focus's verb counts; a `fallbackOnly` set is exempt | deferral | M2-09 (the kits that have them); the `fallbackOnly` key is refused at load |
+| (d) `KitHasFallbackDamage` | a fallback damage type | check | `V21.KitHasFallbackDamage`: a weapon deals one of the class's `fallbackDamageTypes` |
+| (e) `KitAcFloor`, the number | `acFloor` ≥ 11 | check + refusal | `V21.KitAcFloor`: present and at least 11 (`Kits.LowestLegalPartyAc`); below 1 is a load refusal |
+| (e) `KitAcFloor`, suggested | the suggested array reaches it | check | `V21.KitAcFloor`: the better set's AC |
+| (e) `KitAcFloor`, arrangements | sustained AC ≥ 11 over every legal arrangement | check | `V21.KitAcFloor`: the better set's AC in each distinct arrangement of the spread (360) |
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.

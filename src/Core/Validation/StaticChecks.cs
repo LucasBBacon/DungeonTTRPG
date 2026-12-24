@@ -54,5 +54,15 @@ public static class StaticChecks
             new ForbiddenClassGrantCheck(),
             new ClassGatedContentCheck(),
             new ClassNamesCheck(),
+            new KitMundaneCheck(),
+            new KitHealingCheck(),
+            new KitNoTrinketCheck(),
+            new KitCoinCheck(),
+            new KitSetLegalCheck(),
+            new KitTrainedCheck(),
+            new KitTwoTypesCheck(),
+            new KitVerbPerSetCheck(),
+            new KitHasFallbackDamageCheck(),
+            new KitAcFloorCheck(),
         ];
 }

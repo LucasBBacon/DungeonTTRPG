@@ -257,7 +257,7 @@ public static class HeroCreation
     private static ImmutableArray<int> Scores(Abilities array) => [.. Enum.GetValues<Ability>().Select(a => array[a])];
 
     // In ability order: "+3, -1, +2, 0, +1, +1".
-    private static string ScoresText(Abilities array) =>
+    internal static string ScoresText(Abilities array) =>
         string.Join(", ", Scores(array).Select(n => n.ToString("+0;-0;0", CultureInfo.InvariantCulture)));
 
     private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
