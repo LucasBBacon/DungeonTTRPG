@@ -2587,12 +2587,64 @@ Also confirmed: a Shove does not count for the off-hand trigger
 
 No design text reproduces SRD wording. The mechanisms are adapted from
 the SRD, so `CREDITS.md` names them beside the SRD 5.2.1 statement: the
-Shove now (M1-19a), Patch Up and Onslaught when their ability records
-ship (M1-20).
+Shove (M1-19a), the Grapple and the universal actions (M1-19b), Patch Up
+and Onslaught when their ability records ship (M1-20).
 
-Not covered: the other universal actions (Dash, Disengage, Dodge,
-grapple, Hide, Search), whose records shipped in M1-14a (carried to
-M1-19b, before a hero is granted them), and the nine M2 shapes in CL's
+**(M1-19b, SRD check 2026-12-24)** Carried from M1-19a: checked before
+the class grant makes these actions playable for a hero. Source: the SRD
+5.2.1 PDF (CC-BY-4.0),
+`https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf`,
+in the text copy made on 2026-12-24. The Shove and the opportunity
+attack were checked above and are not repeated. SM is the character stat
+model (ST above) and CO the conditions design.
+
+| Project | SRD 5.2.1 (paraphrased) | Verdict |
+|---|---|---|
+| **Attack** (AB 7.1, 7.2; W 13; `act.attack`) | Attack, p. 177: one attack with a weapon or an Unarmed Strike; a weapon may be drawn or stowed with each attack; movement between attacks. Unarmed Strike, p. 190: Strength + proficiency to hit, 1 + Strength bludgeoning | **Match.** **Adapted, documented:** no free draw or stow; changing weapons is the set swap, a bonus action (AB 7.2). Name kept (allowlisted) |
+| **Dash** (AB 7.2; D-18; `act.dash`) | Dash, p. 180: an action; extra movement this turn equal to Speed after modifiers | **Match.** The amount is fixed at the Dash; a unit at speed 0 gains 0. (M1-10's comparison was from memory; this is the check.) Name kept (allowlisted) |
+| **Disengage** (AB 7.2; `act.disengage`) | Disengage, p. 181, and p. 15: an action; your movement provokes no Opportunity Attacks for the rest of the turn | **Match.** It also stops Receive, which is the project's own. The bit lasts to the unit's next turn start, not to the turn's end; the two are equal while no unit moves by its own movement off its turn. Name kept (allowlisted) |
+| **Dodge** (AB 7.2; CO 18 Dodging; `act.dodge`) | Dodge, p. 181: an action; until your next turn, attacks against you by attackers you can see have Disadvantage and Dexterity saves have Advantage; lost while Incapacitated or at Speed 0 | Cost, length, both benefits and the Incapacitated end **match**. **Adapted** (adaptation 4 below): it also works against an unseen attacker and at speed 0. Name kept (allowlisted) |
+| **Drop prone** and standing (CO 18 Prone; D-18; `act.drop_prone`) | Dropping Prone, p. 14: free on your turn, but not at Speed 0. Prone, p. 186: getting up costs half your Speed and is impossible at Speed 0 | Cost and the Prone effects **match**. **Adapted** (adaptation 5 below): at speed 0 a unit may drop prone, and stands with its action (D-18, agreed 2026-11-27). "Drop prone" is a placeholder name |
+| **Grapple**, Escape and Release (AB 7.2; SM 6; CO 18 Grappled, Grappling; `act.grapple`) | Unarmed Strike, Grapple, p. 190: replaces an attack; a target within 5 feet and at most one size larger saves with Strength or Dexterity against 8 + Strength + Proficiency Bonus or is Grappled; needs a free hand. Grappling and Grappled, p. 182: one grapple per hand; Speed 0; Disadvantage on attacks at anyone but the grappler; double cost to drag, except a much smaller target; escape is an action, Athletics or Acrobatics against the same DC; ends if the grappler is Incapacitated or out of range; release is free | Cost, reach, size limit, the Grappled effects, the escape's cost and skills, the ends and the release **match**. **Adapted, documented:** the contest (Athletics against 10 + Fortitude; Escape against 10 + the holder's Fortitude; adaptation 2 above); one grapple per holder (M1-14a owner ruling 5); a successful Escape also stands the unit up (CO 18); the drag always costs double. **Adapted** (adaptation 3 below): no free hand is needed. Name kept (allowlisted) |
+| **Hide** (AB 7.2; SM 6; CO 18 Hidden; `act.hide`) | Hide, p. 183: an action; a DC 15 Stealth check, behind cover or in darkness and out of every enemy's sight; success gives the Invisible condition (p. 184) and the total is the DC to find you; ends on a sound, on being found, on an attack roll | **Adapted, documented** (SM 6; M1-14a owner ruling 7). Same: the action, the skill, "no enemy sees you", advantage on its attacks, ended by attacking or being found. Different: the difficulty is the highest enemy passive Perception; no separate cover test; an unnoticed unit cannot be single-targeted; it ends at a turn end within 3 squares of an enemy that sees it. Name kept (allowlisted) |
+| **Search** (AB 7.2; CO 18 Hidden; `act.search`) | Search, p. 187: an action; a Wisdom (Perception) check to find a concealed creature; the DC is the hider's check total (p. 183) | **Adapted, documented** (SM 6; enemies A-10; owner ruling 7). The difficulty is the hider's passive Stealth, since no roll is stored; one roll per hidden enemy in sight; hidden units only. Name kept (allowlisted) |
+| **Off-hand attack** (AB 7.2; W 11.3; `act.offhand`) | Light, p. 89: after an Attack-action attack with a Light weapon, one Bonus Action attack with a different Light weapon, without a positive ability modifier to damage | **Match.** Neither Vanguard kit set holds a light weapon |
+| **Frighten** (AB 7.2; SM 6; `act.frighten`) | No such action (Influence, p. 184, changes an attitude and applies no condition). Frightened, p. 182: Disadvantage on checks and attacks while the source is in sight; cannot move closer | **Not in the SRD** (the action). The condition **matches**; a Frightened mover provoking no opportunity attack is the project's (D-24) |
+| **Rally** (AB 7.2; D-16; `act.rally`) | No such action | **Not in the SRD** |
+
+**The three adaptations**, taken by the lead under the owner's
+delegation on 2026-12-24 and listed in the roadmap README's M1-19b notes
+for owners. Each can still be changed:
+
+3. **A grapple needs no free hand.** The SRD asks for one, and allows
+   one grapple per hand. Here hands are positions in a weapon set and
+   nothing can be dropped in a fight, so the rule would stop a Vanguard
+   with either kit set from grappling at all. One grapple per holder
+   does the limiting instead. If a hand rule is ever wanted, the
+   Wrecker's Throw (Later; Vanguard design, the Wrecker's
+   rejected-or-Later list) is where it would be designed. Basis: the
+   contest is settled without a hand rule (AB 7.2), one grapple per
+   holder is M1-14a owner ruling 5, and the Vanguard design files a
+   free-hand grapple rule under Later (8.3). No design stated this
+   difference before.
+4. **A Dodge works against every attacker and at speed 0.** The SRD
+   limits it to attackers the dodger can see and ends it at Speed 0.
+   Here a Hidden attacker's advantage and the Dodge cancel to a normal
+   roll, and a Grappled unit keeps its Dodge. Basis: CO 18 Dodging
+   states the whole rule and marks it settled (AB 7.2); only the note
+   that two SRD limits are left out is new.
+5. **A unit at speed 0 may drop prone, and stands with its action.** The
+   SRD allows neither at Speed 0. The stand was agreed on 2026-11-27
+   (D-18; M1-10 rulings 2.3). CO 18 Prone says that dropping prone
+   deliberately is free, with no speed condition; only the note of the
+   SRD difference is new.
+
+Grapple numbers, for M1-22: at Strength +3 and proficiency +2 a grapple
+succeeds 80% (trained in Athletics) or 70% against the SRD's 60%, as the
+Shove does. An Escape is against 13 (holder not trained in Fortitude) or
+15 (trained), where the SRD's DC is 13.
+
+Not covered: Help (M2, no record yet), and the nine M2 shapes in CL's
 header.
 
 ## 19. Open items for the client

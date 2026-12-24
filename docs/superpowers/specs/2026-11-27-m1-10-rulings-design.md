@@ -27,6 +27,9 @@ time. The lead's own calls that fill gaps the answers leave are marked
 **(lead's call)** and listed in 8; the client confirmed them all on
 2026-11-27.
 
+**(M1-19b, 2026-12-24)** Dash, Prone and the stand are now checked
+against the SRD 5.2.1 text: Vanguard design 18.1.
+
 Where to look: sections 1 to 5, 7 and 8 cite designs by section. Line
 numbers are in the change rows (6). Design line numbers refer to this
 branch; roadmap, plan and code line numbers refer to the M1-10 branch.

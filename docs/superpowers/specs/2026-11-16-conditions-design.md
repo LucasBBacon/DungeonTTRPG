@@ -2107,7 +2107,8 @@ model and the step 7 re-check, so that the whole pipeline is proven in M1
       action at speed 0 or when movement left is less than that cost
       (6.7) **(agreed 2026-11-27, roadmap D-18; M1-10 rulings 2.3)**;
     - applying it ends Flying and Jumping (landing rule);
-    - dropping prone deliberately is free.
+    - dropping prone deliberately is free. It is allowed at speed 0,
+      unlike in the SRD (M1-19b; Vanguard design 18.1, adaptation 5).
   - Intensity: binary.
   - Duration: trigger until it stands (self-ended, no cap, 5.3);
     combatOnly.
@@ -2746,6 +2747,9 @@ model and the step 7 re-check, so that the whole pipeline is proven in M1
   - Duration: `untilSourceTurnStart` with itself as source; ends on
     Incapacitated.
   - Sources: the Dodge universal action **(settled, ability model 7.2)**.
+  - **(M1-19b, SRD check 2026-12-24)** Unlike the SRD's Dodge it also works
+    against an attacker the unit cannot see and at speed 0: Vanguard design
+    18.1, adaptation 4.
 - **Helped** — token · **M2**
   - Effect: its next attack roll or skill check has advantage; a roll that
     already has advantage does not use it.
