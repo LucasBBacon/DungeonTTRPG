@@ -9,7 +9,7 @@ namespace Dungeon.Core.Tests;
 
 /// <summary>
 /// M1-20a-1 Task 4: the <c>flag</c> block of a class state flag and the condition equivalence table, the two halves of
-/// <c>FlagNotCondition</c> (VG 9.2, VG-11). The check itself is M1-20a-2's.
+/// <c>FlagNotCondition</c> (VG 9.2, VG-11). The check is tested in <see cref="VanguardCheckTests"/>.
 /// </summary>
 public class ClassFlagTests
 {
@@ -50,7 +50,7 @@ public class ClassFlagTests
             Swap(Classes, "\"option.vanguard.empower\"]", "\"option.vanguard.empower\"], \"flag\": {\"heldBy\": \"source\", \"display\": \"row\"}"));
 
     /// <summary>
-    /// A condition's kind loads beside a flag block, so that a static check can report it (the failing fixture M1-20a-2's
+    /// A condition's kind loads beside a flag block, so that a static check can report it (the failing fixture
     /// <c>FlagNotCondition</c> needs), and nowhere else in a class record.
     /// </summary>
     [Fact]
@@ -116,12 +116,12 @@ public class ClassFlagTests
         Assert.Empty(set.All<ConditionEquivalence>().SelectMany(r => r.EffectKinds).Intersect(flags));
     }
 
-    // Every condition kind is some condition's: the list holds nothing the table does not use.
+    // Every condition kind is some condition's: the list holds nothing that the table and the rows in code do not use.
     [Fact]
-    public void The_table_uses_every_condition_kind() =>
+    public void The_table_and_the_rows_in_code_use_every_condition_kind() =>
         Assert.Equal(
             ClassEffectKinds.Conditions,
-            ItemFixtures.Repository().All<ConditionEquivalence>().SelectMany(r => r.EffectKinds).Distinct().Order(StringComparer.Ordinal));
+            ItemFixtures.Repository().All<ConditionEquivalence>().AddRange(ConditionEquivalence.Core).SelectMany(r => r.EffectKinds).Distinct().Order(StringComparer.Ordinal));
 
     [Theory]
     [InlineData("  {\"condition\": \"cond.grappling\", \"effectKinds\": [\"grapple.hold\"]},\n", "", "$.equiv", "\"cond.grappling\" of conditions/conditions.json has no row")]
@@ -135,7 +135,7 @@ public class ClassFlagTests
 
     /// <summary>
     /// A table that is there and empty still owes its rows: only an absent file is optional. <c>FlagNotCondition</c>
-    /// (M1-20a-2) would pass every flag against an empty table.
+    /// fails when the table is absent.
     /// </summary>
     [Fact]
     public void An_empty_table_is_refused() =>

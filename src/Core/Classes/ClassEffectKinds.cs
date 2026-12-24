@@ -65,7 +65,10 @@ public static class ClassEffectKinds
             "verb.pry.turn",
         ];
 
-    /// <summary>What the conditions do (VG 9.2, VG-11), ordinal: the kinds of the condition equivalence table.</summary>
+    /// <summary>
+    /// What the conditions do (VG 9.2, VG-11), ordinal: the kinds of the condition equivalence table, and the <c>control.*</c>
+    /// kinds of the rows in code, <see cref="Dungeon.Core.Conditions.ConditionEquivalence.Core"/>.
+    /// </summary>
     public static ImmutableArray<string> Conditions { get; } =
         [
             "action.deny",
@@ -76,6 +79,11 @@ public static class ClassEffectKinds
             "attacksAgainst.advantage",
             "attacksAgainst.byDistance",
             "attacksAgainst.disadvantage",
+            "control.hardDowngrade",
+            "control.hardImmune",
+            "control.lockoutImmune",
+            "control.turnPartImmune",
+            "control.turnPartLimit",
             "damage.overTime",
             "grapple.hold",
             "movement.crawl",

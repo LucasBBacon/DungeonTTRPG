@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
@@ -51,21 +53,71 @@ public abstract class ClassLayerCheck : IStaticCheck
             visit(Item("$.classes", i), (ClassDefinition)classes[i]);
         }
     }
+
+    /// <summary>
+    /// The Empower lines, in file order. None at all is a failure where an option, a feature or a stance names
+    /// <see cref="ClassEffectKinds.Empower"/> and so applies one (VG 6.6, 7.13): the loader keeps the file optional, so a check
+    /// that reads the lines would otherwise pass with nothing to look at. The caller also reads the classes, the options and the
+    /// stances.
+    /// </summary>
+    private protected static ImmutableArray<ContentRecord> Lines(ContentSet content, Action<string, string, string> fail)
+    {
+        var lines = content.RecordsIn(EmpowerKind.File);
+        if (lines.IsEmpty && Applies(content) is { } applies)
+        {
+            fail(EmpowerKind.File, "$.lines", $"there is no Empower line, and \"{applies}\" applies one (VG 6.6).");
+        }
+
+        return lines;
+    }
+
+    // The id of the first option, feature or stance that applies an Empower line, or null.
+    private static string? Applies(ContentSet content) =>
+        content.All<OptionDefinition>().FirstOrDefault(option => option.Names(ClassEffectKinds.Empower))?.Id
+        ?? content.All<ClassDefinition>().SelectMany(c => c.Features).FirstOrDefault(f => f.EffectKinds.Contains(ClassEffectKinds.Empower))?.Id
+        ?? content.All<StanceDefinition>().FirstOrDefault(stance => stance.EffectKinds.Contains(ClassEffectKinds.Empower))?.Id;
+
+    /// <summary>The first built level from <paramref name="from"/> on at which <paramref name="pool"/> holds 0, or null.</summary>
+    private protected static int? EmptyLevel(PoolRecord pool, int from)
+    {
+        for (int level = from; level <= ClassLevels.Built; level++)
+        {
+            if (pool.MaxAt(level) == 0)
+            {
+                return level;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The digits of <paramref name="value"/>, the same in every culture.</summary>
+    private protected static string Text(long value) => value.ToString(CultureInfo.InvariantCulture);
 }
 
 /// <summary>
 /// <c>content.DH21.MissingRestDefensiveTool</c> (DH 12.1, 21.2): a class has exactly one feature tagged
-/// <c>restDefensiveTool</c>, and a tagged feature spends a pool that refills at a rest and heals the unit that has it
-/// (<c>heal.recovery</c>, subject <c>self</c>). DH 21.2's limit on the amount is not checked here yet: it is on the
-/// linked ability's <c>heal</c> (M1-20a-1), which the check reads from M1-20a-2.
+/// <c>restDefensiveTool</c>. The class has it from level 1; it spends a pool that refills at a rest and is never empty at a
+/// built level; it names <c>heal.recovery</c> with the subject <c>self</c>, whatever else it does; and the <c>heal</c> of its
+/// linked ability is at most <see cref="PatchUpLimit"/> for <see cref="PatchUp"/> and <see cref="Limit"/> for any other
+/// feature. DH 21.2's other way to be a rest tool, a kind of the approved defensive list, comes with the first class that uses it.
 /// </summary>
 public sealed class MissingRestDefensiveToolCheck : ClassLayerCheck
 {
+    /// <summary>The one feature that may heal up to <see cref="PatchUpLimit"/>, whichever ability it links.</summary>
+    public const string PatchUp = "feature.vanguard.patch_up";
+
+    /// <summary>The most permille of Recovery that <see cref="PatchUp"/> heals.</summary>
+    public const int PatchUpLimit = 1000;
+
+    /// <summary>The most permille of Recovery that any other rest tool heals.</summary>
+    public const int Limit = 500;
+
     private const string SelfHeal = "heal.recovery";
 
     /// <summary>The check.</summary>
     public MissingRestDefensiveToolCheck()
-        : base("content.DH21.MissingRestDefensiveTool", ClassesKind.File, PoolsKind.File)
+        : base("content.DH21.MissingRestDefensiveTool", ClassesKind.File, PoolsKind.File, ClassJson.AbilitiesFile)
     {
     }
 
@@ -77,28 +129,10 @@ public sealed class MissingRestDefensiveToolCheck : ClassLayerCheck
             int tools = 0;
             for (int i = 0; i < c.Features.Length; i++)
             {
-                var feature = c.Features[i];
-                if (!feature.Tags.Contains(FeatureTag.RestDefensiveTool))
+                if (c.Features[i].Tags.Contains(FeatureTag.RestDefensiveTool))
                 {
-                    continue;
-                }
-
-                tools++;
-                string featureAt = Item(featuresField, i);
-                if (feature.Pool is null || content.Find<PoolRecord>(feature.Pool) is not { Refill: RefillTag.Rest })
-                {
-                    fail(
-                        ClassesKind.File,
-                        Member(featureAt, "pool"),
-                        $"the rest tool \"{feature.Id}\" does not spend a pool that refills at a rest (DH 21.2).");
-                }
-
-                if (feature.Subject != EffectSubject.Self || !feature.EffectKinds.Contains(SelfHeal))
-                {
-                    fail(
-                        ClassesKind.File,
-                        Member(featureAt, "effectKinds"),
-                        $"the rest tool \"{feature.Id}\" is not a {SelfHeal} with the subject self (DH 21.2).");
+                    tools++;
+                    CheckTool(content, Item(featuresField, i), c.Features[i], fail);
                 }
             }
 
@@ -107,9 +141,65 @@ public sealed class MissingRestDefensiveToolCheck : ClassLayerCheck
                 fail(
                     ClassesKind.File,
                     featuresField,
-                    $"\"{c.Id}\" has {tools} features tagged restDefensiveTool; a class has exactly one (DH 21.2).");
+                    $"\"{c.Id}\" has {Text(tools)} features tagged restDefensiveTool; a class has exactly one (DH 21.2).");
             }
         });
+
+    // Each rule of the tool at the path at, on its own and at its own key.
+    private static void CheckTool(ContentSet content, string at, ClassFeature tool, Action<string, string, string> fail)
+    {
+        void Problem(string key, string problem) =>
+            fail(ClassesKind.File, Member(at, key), $"the rest tool \"{tool.Id}\" {problem} (DH 21.2).");
+
+        if (tool.Level != 1)
+        {
+            Problem("level", $"arrives at level {Text(tool.Level)}; a class has it from level 1");
+        }
+
+        if (tool.Pool is null)
+        {
+            Problem("pool", "spends no pool");
+        }
+        else
+        {
+            var pool = content.Find<PoolRecord>(tool.Pool)!;
+            if (pool.Refill != RefillTag.Rest)
+            {
+                Problem("pool", $"spends \"{pool.Id}\", whose refill is \"{ClassJson.Token(pool.Refill)}\" and not \"rest\"");
+            }
+
+            if (EmptyLevel(pool, tool.Level) is { } level)
+            {
+                Problem("pool", $"spends \"{pool.Id}\", which holds 0 at level {Text(level)}");
+            }
+        }
+
+        if (!tool.EffectKinds.Contains(SelfHeal))
+        {
+            Problem("effectKinds", $"does not name {SelfHeal}");
+        }
+
+        if (tool.Subject != EffectSubject.Self)
+        {
+            Problem("subject", "is not for the unit that has it");
+        }
+
+        if (tool.Ability is null || content.Find<AbilityDefinition>(tool.Ability) is not { Heal: { } heal } ability)
+        {
+            Problem("ability", "links no ability with a heal block, so nothing says how much it heals");
+            return;
+        }
+
+        // By the feature's id: by the ability's, any class that links Patch Up's record would have its limit.
+        int limit = string.Equals(tool.Id, PatchUp, StringComparison.Ordinal) ? PatchUpLimit : Limit;
+        if (heal.Permille > limit)
+        {
+            fail(
+                ClassJson.AbilitiesFile,
+                Member(Member(Item("$.abilities", content.RecordsIn(ClassJson.AbilitiesFile).IndexOf(ability)), "heal"), "permille"),
+                $"\"{ability.Id}\" heals {Text(heal.Permille)} permille of Recovery; the limit for \"{tool.Id}\" is {Text(limit)} (DH 21.2).");
+        }
+    }
 }
 
 /// <summary>
@@ -140,13 +230,18 @@ public sealed class CapOfEightCheck : ClassLayerCheck
 }
 
 /// <summary>
-/// <c>content.ABL145.ClassPools</c> (AB 6.3, 14.5): a class has a pool that refills at a rest and one that refills at a camp.
+/// <c>content.ABL145.ClassPools</c> (AB 6.2, 6.3, 14.5): a class has a pool that refills at a rest and one that refills at a
+/// camp. Each pool the class lists is spent by one of its features, and holds at least 1 at every built level from that
+/// feature's on; of several such features, the one with the lowest level counts. The feature is the spender, not its ability:
+/// a feature may spend a pool before it links an ability. An ability that a feature or an option links costs at most what its
+/// pool holds, at every built level from the link's on (<see cref="ClassLinks.Of"/>); at a level where the pool holds 0, the
+/// pool is what fails.
 /// </summary>
 public sealed class ClassPoolsCheck : ClassLayerCheck
 {
     /// <summary>The check.</summary>
     public ClassPoolsCheck()
-        : base("content.ABL145.ClassPools", ClassesKind.File, PoolsKind.File)
+        : base("content.ABL145.ClassPools", ClassesKind.File, PoolsKind.File, OptionsKind.File, ClassJson.AbilitiesFile)
     {
     }
 
@@ -164,18 +259,117 @@ public sealed class ClassPoolsCheck : ClassLayerCheck
                         $"\"{c.Id}\" has no pool with the refill \"{ClassJson.Token(refill)}\" (AB 14.5).");
                 }
             }
+
+            for (int j = 0; j < c.Pools.Length; j++)
+            {
+                string id = c.Pools[j];
+                string poolAt = Item(Member(at, "pools"), j);
+                var spender = c.Features
+                    .Where(f => string.Equals(f.Pool, id, StringComparison.Ordinal))
+                    .MinBy(f => f.Level);
+                if (spender is null)
+                {
+                    fail(ClassesKind.File, poolAt, $"no feature of \"{c.Id}\" spends \"{id}\" (AB 6.2).");
+                }
+                else if (EmptyLevel(content.Find<PoolRecord>(id)!, spender.Level) is { } level)
+                {
+                    fail(
+                        ClassesKind.File,
+                        poolAt,
+                        $"\"{id}\" holds 0 at level {Text(level)}, where \"{spender.Id}\" spends it (AB 6.2).");
+                }
+            }
+
+            foreach (var link in ClassLinks.Of(content, c))
+            {
+                CheckCost(content, link, fail);
+            }
+        });
+
+    // One failure an ability for each class that links it, at the first level where its pool holds something and too little.
+    private static void CheckCost(ContentSet content, ClassLink link, Action<string, string, string> fail)
+    {
+        var ability = content.Find<AbilityDefinition>(link.Ability)!;
+        if (ability.Pool is not { } use)
+        {
+            return;
+        }
+
+        var pool = content.Find<PoolRecord>(use.PoolId)!;
+        for (int level = link.Level; level <= ClassLevels.Built; level++)
+        {
+            int max = pool.MaxAt(level);
+            if (max > 0 && use.Count > max)
+            {
+                int index = content.RecordsIn(ClassJson.AbilitiesFile).IndexOf(ability);
+                fail(
+                    ClassJson.AbilitiesFile,
+                    Member(Member(Item("$.abilities", index), "pool"), "count"),
+                    $"\"{ability.Id}\" costs {Text(use.Count)} of \"{pool.Id}\", which holds {Text(max)} at level {Text(level)} (AB 6.2).");
+                return;
+            }
+        }
+    }
+}
+
+/// <summary>
+/// <c>content.ABL145.ClassAtWills</c> (AB 6.1, 14.5): the abilities a class grants at level 1 hold at least
+/// <see cref="Least"/> at-wills, and one of them deals damage: it is a weapon attack or has damage parts. A reaction is no
+/// at-will, and neither is an ability that spends a pool, whatever its kind says: an at-will is limited by its action cost
+/// alone. AB 14.5 asks it of every unit; M1-22 decides the monsters' half, with their records.
+/// </summary>
+public sealed class ClassAtWillsCheck : ClassLayerCheck
+{
+    /// <summary>The fewest at-will abilities a class has at level 1.</summary>
+    public const int Least = 2;
+
+    /// <summary>The check.</summary>
+    public ClassAtWillsCheck()
+        : base("content.ABL145.ClassAtWills", ClassesKind.File, ClassJson.AbilitiesFile)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail) =>
+        EachClass(content, (at, c) =>
+        {
+            var atWills = c.Grants
+                .Where(grant => grant.Level == 1)
+                .SelectMany(grant => grant.Abilities)
+                .Select(id => content.Find<AbilityDefinition>(id)!)
+                // The loader ties no kind to a pool. An onHit ability always has one, since only an option links it.
+                .Where(ability => ability.Kind == AbilityKind.AtWill && ability.Pool is null)
+                .ToImmutableArray();
+            string grantsField = Member(at, "grants");
+            if (atWills.Length < Least)
+            {
+                fail(
+                    ClassesKind.File,
+                    grantsField,
+                    $"\"{c.Id}\" has {Text(atWills.Length)} at-will abilities at level 1; a unit has at least {Text(Least)} (AB 6.1, 14.5).");
+            }
+
+            if (!atWills.Any(ability => ability.WeaponAttack || !ability.Damage.IsEmpty))
+            {
+                fail(
+                    ClassesKind.File,
+                    grantsField,
+                    $"\"{c.Id}\" has no at-will ability at level 1 that deals damage (AB 6.1, 14.5).");
+            }
         });
 }
 
 /// <summary>
-/// <c>content.CL122.ForbiddenClassGrant</c> (CL 6.3, 12.2): no class feature, option rank or stance names an effect kind of
-/// <see cref="ClassEffectKinds.Forbidden"/>. Every option and stance record is read, whether or not a class lists it.
+/// <c>content.CL122.ForbiddenClassGrant</c> (CL 6.3, 12.2): no class feature, option rank, stance or rank of an Empower line
+/// names an effect kind of <see cref="ClassEffectKinds.Forbidden"/>. Every option, stance and line is read, whether or not a
+/// class lists it. No line names <see cref="ClassEffectKinds.Empower"/>, the option that applies it (VG 6.6); and no line at
+/// all is a failure where an option, a feature or a stance applies one.
 /// </summary>
 public sealed class ForbiddenClassGrantCheck : ClassLayerCheck
 {
     /// <summary>The check.</summary>
     public ForbiddenClassGrantCheck()
-        : base("content.CL122.ForbiddenClassGrant", ClassesKind.File, OptionsKind.File, StancesKind.File)
+        : base("content.CL122.ForbiddenClassGrant", ClassesKind.File, OptionsKind.File, StancesKind.File, EmpowerKind.File)
     {
     }
 
@@ -207,6 +401,26 @@ public sealed class ForbiddenClassGrantCheck : ClassLayerCheck
             var stance = (StanceDefinition)stances[i];
             CheckKinds(StancesKind.File, Item("$.stances", i), stance.Id, stance.EffectKinds, fail);
         }
+
+        var lines = Lines(content, fail);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var line = (EmpowerLine)lines[i];
+            string ranksField = Member(Item("$.lines", i), "ranks");
+            for (int j = 0; j < line.Ranks.Length; j++)
+            {
+                string at = Item(ranksField, j);
+                CheckKinds(EmpowerKind.File, at, line.Id, line.Ranks[j].EffectKinds, fail);
+                int empower = line.Ranks[j].EffectKinds.IndexOf(ClassEffectKinds.Empower);
+                if (empower >= 0)
+                {
+                    fail(
+                        EmpowerKind.File,
+                        Item(Member(at, "effectKinds"), empower),
+                        $"\"{line.Id}\" names \"{ClassEffectKinds.Empower}\", the option that applies it; a line says what it does (VG 6.6).");
+                }
+            }
+        }
     }
 
     // Fails each forbidden kind of the effectKinds list at the path at, which belongs to the record id.
@@ -224,15 +438,61 @@ public sealed class ForbiddenClassGrantCheck : ClassLayerCheck
 }
 
 /// <summary>
+/// <c>content.CL122.UnlinkedClassGrant</c> (CL 12.1): each ability a class grants is one of <see cref="UniversalActions"/>, or
+/// a feature or an option of the class links it at the grant's level. The loader refuses this for an <c>onHit</c> ability and
+/// for an id that starts with <c>ability.</c>; any other id loads.
+/// </summary>
+public sealed class UnlinkedClassGrantCheck : ClassLayerCheck
+{
+    /// <summary>The check.</summary>
+    public UnlinkedClassGrantCheck()
+        : base("content.CL122.UnlinkedClassGrant", ClassesKind.File, OptionsKind.File)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail) =>
+        EachClass(content, (at, c) =>
+        {
+            var links = ClassLinks.Of(content, c);
+            for (int i = 0; i < c.Grants.Length; i++)
+            {
+                var grant = c.Grants[i];
+                string abilitiesField = Member(Item(Member(at, "grants"), i), "abilities");
+                for (int j = 0; j < grant.Abilities.Length; j++)
+                {
+                    string id = grant.Abilities[j];
+                    if (!UniversalActions.Contains(id)
+                        && !links.Any(link => link.Level == grant.Level && string.Equals(link.Ability, id, StringComparison.Ordinal)))
+                    {
+                        fail(
+                            ClassesKind.File,
+                            Item(abilitiesField, j),
+                            $"\"{id}\" is no universal action, and no feature or option of \"{c.Id}\" links it at level {Text(grant.Level)} (CL 12.1).");
+                    }
+                }
+            }
+        });
+}
+
+/// <summary>
 /// <c>content.CL122.ClassGatedContent</c> (CL 12.2): no dungeon, encounter or reward names a class. Today that is an item's
-/// <c>tags</c>: none is the id of a loaded class, feature, option, pool or stance, or of a talent or subclass a ladder
-/// offers. A later record kind with a requirement or gate field is added here, with its file in <see cref="ClassLayerCheck.Reads"/>.
+/// <c>tags</c>: none is the id of a loaded class, feature, option, pool, stance or Empower line, of an ability that a feature
+/// or an option links, or of a talent or subclass a ladder offers. A later record kind with a requirement or gate field is
+/// added here, with its file in <see cref="ClassLayerCheck.Reads"/>.
 /// </summary>
 public sealed class ClassGatedContentCheck : ClassLayerCheck
 {
     /// <summary>The check.</summary>
     public ClassGatedContentCheck()
-        : base("content.CL122.ClassGatedContent", ClassesKind.File, OptionsKind.File, PoolsKind.File, StancesKind.File, ItemsKind.File)
+        : base(
+            "content.CL122.ClassGatedContent",
+            ClassesKind.File,
+            OptionsKind.File,
+            PoolsKind.File,
+            StancesKind.File,
+            EmpowerKind.File,
+            ItemsKind.File)
     {
     }
 
@@ -260,12 +520,16 @@ public sealed class ClassGatedContentCheck : ClassLayerCheck
     private static IEnumerable<string> ClassLayerIds(ContentSet content)
     {
         var classes = content.All<ClassDefinition>();
+        var options = content.All<OptionDefinition>();
         return classes.Select(c => c.Id)
             .Concat(classes.SelectMany(c => c.Features).Select(f => f.Id))
+            .Concat(classes.SelectMany(c => c.Features).Select(f => f.Ability).OfType<string>())
             .Concat(classes.SelectMany(c => c.Ladder).SelectMany(row => row.Options))
-            .Concat(content.All<OptionDefinition>().Select(o => o.Id))
+            .Concat(options.Select(o => o.Id))
+            .Concat(options.Select(o => o.Ability))
             .Concat(content.All<PoolRecord>().Select(p => p.Id))
-            .Concat(content.All<StanceDefinition>().Select(s => s.Id));
+            .Concat(content.All<StanceDefinition>().Select(s => s.Id))
+            .Concat(content.All<EmpowerLine>().Select(line => line.Id));
     }
 }
 

@@ -1,4 +1,5 @@
 using Dungeon.Core.AbilityModel;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Content;
 using Dungeon.Core.Validation;
 using Dungeon.Core.Validation.Checks;
@@ -103,7 +104,7 @@ public class AbilityChecksTests
     {
         var check = new AreaCapByLevelCheck();
         Assert.Equal(new CheckId("content.ABL145.AreaCapByLevel"), check.Id);
-        Assert.Equal<string>([AbilitiesFile], check.Reads.ToArray());
+        Assert.Equal<string>([AbilitiesFile, ClassesKind.File, OptionsKind.File], check.Reads.ToArray());
         Assert.Contains(StaticChecks.All, c => c.Id == check.Id);
         Assert.Empty(check.Run(Load()));
     }
@@ -132,6 +133,58 @@ public class AbilityChecksTests
         Assert.Empty(new AreaCapByLevelCheck().Run(Load(Strike("test.a", target))));
     }
 
+    // M1-20a-2: a class's ability counts at the level its link arrives (ClassLinks.Of). A burst of radius 3 covers 49 squares.
+    [Theory]
+    [InlineData(3, 6, "covers 49 squares, over the cap of 25 at levels 1-6")]
+    [InlineData(3, 7, null)]
+    [InlineData(4, 7, "covers 81 squares, over the cap of 49 at levels 7-10")]
+    [InlineData(4, 99, "covers 81 squares, over the cap of 49 at levels 7-10")] // a rank may name any level
+    public void A_class_ability_is_capped_at_the_level_it_arrives(int radius, int level, string? says)
+    {
+        var failures = new AreaCapByLevelCheck().Run(ItemFixtures.RepositoryWith(Blast(radius, level)));
+        if (says is null)
+        {
+            Assert.Empty(failures);
+            return;
+        }
+
+        var failure = Assert.Single(failures);
+        Assert.Equal((AbilitiesFile, "$.abilities[23].target"), (failure.File, failure.Field));
+        Assert.Contains(says, failure.Problem, StringComparison.Ordinal);
+    }
+
+    // An area too large to count in an int is over the cap like any other.
+    [Theory]
+    [InlineData("burst", "radius", 50)]
+    [InlineData("burst", "radius", 23169)]
+    [InlineData("burst", "radius", 23170)]
+    [InlineData("burst", "radius", int.MaxValue)]
+    [InlineData("cone", "length", 46340)]
+    [InlineData("cone", "length", int.MaxValue)]
+    [InlineData("line", "length", int.MaxValue)]
+    public void An_area_of_any_size_fails_and_does_not_throw(string shape, string key, int size)
+    {
+        var failure = Assert.Single(new AreaCapByLevelCheck().Run(
+            Load(Strike("test.a", $$"""{"shape": "{{shape}}", "{{key}}": {{size}}}"""))));
+        Assert.Equal("$.abilities[0].target", failure.Field);
+        Assert.Contains("over the cap of 25 at levels 1-6", failure.Problem, StringComparison.Ordinal);
+    }
+
+    // One class links an ability once, so the second link is another class's. class.test comes first in id order.
+    [Theory]
+    [InlineData(7, 1, 1)]
+    [InlineData(1, 7, 1)]
+    [InlineData(7, 7, 0)]
+    public void The_lowest_level_of_two_classes_counts(int vanguard, int second, int failures) =>
+        Assert.Equal(
+            failures,
+            new AreaCapByLevelCheck().Run(ItemFixtures.RepositoryWith(
+                [
+                    .. Blast(3, vanguard),
+                    .. ClassRecordKit.Option("test.other", "ability.test.blast", second, trigger: "ownTurn"),
+                    .. ClassRecordKit.SecondClass(c => c.Replace("\"option.vanguard.empower\"]", "\"option.vanguard.empower\", \"option.test.other\"]", StringComparison.Ordinal)),
+                ])).Length);
+
     [Fact]
     public void A_reaction_has_no_area_to_check()
     {
@@ -156,6 +209,16 @@ public class AbilityChecksTests
     }
 
     // --- Helpers ---
+
+    // An option of the Vanguard whose ability is a burst of the radius, from the level on.
+    private static (string File, Func<string, string> Edit)[] Blast(int radius, int level) =>
+        [
+            ClassRecordKit.Append(
+                AbilitiesFile,
+                $$$"""{"id": "ability.test.blast", "kind": "limited", "cost": "none", "pool": {"id": "pool.techniques", "count": 1}, "target": {"shape": "burst", "radius": {{{radius}}}}}"""),
+            .. ClassRecordKit.Option("test.blast", "ability.test.blast", level, trigger: "ownTurn"),
+            ClassRecordKit.Swap(ClassesKind.File, "\"option.vanguard.empower\"]", "\"option.vanguard.empower\", \"option.test.blast\"]"),
+        ];
 
     private static string Reaction(string id, int bonus, string policy, string extra = "", string trigger = "attackRoll") =>
         $$"""{"id": "{{id}}", "kind": "reaction", "cost": "reaction", "reaction": {"trigger": "{{trigger}}", "bonus": {{bonus}}{{policy}}}{{extra}}}""";

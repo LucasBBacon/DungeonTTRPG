@@ -14,6 +14,25 @@ namespace Dungeon.Core.Conditions;
 /// </summary>
 public sealed record ConditionEquivalence(string File, string Id, ImmutableArray<string> EffectKinds) : ContentRecord(File, Id)
 {
+    /// <summary>
+    /// The rows of the conditions defined in code (<see cref="Conditions.CoreDefinitions"/>), ordinal by id. They are no
+    /// records, so the table may not name them. Each says what the guards and the pipeline do for the condition's holder:
+    /// <list type="bullet">
+    /// <item>composure (CO 7.2): after a condition that takes part of the turn ends, the next one does not land (on a party
+    /// unit without Unyielding, the next hostile one);</item>
+    /// <item>Steeled (CO 7.2): no hard condition lands, one that completes a lockout included;</item>
+    /// <item>Unyielding (CO 5.7, 12.3): a hard condition lands as its lesser one, or not at all if it has none; one that
+    /// completes a lockout does not land; and only one condition that takes part of the turn is held at a time. When such a
+    /// condition ends in a fight, composure follows, a condition of its own with its own row.</item>
+    /// </list>
+    /// </summary>
+    public static ImmutableArray<ConditionEquivalence> Core { get; } =
+    [
+        new(Conditions.CoreFile, Conditions.ComposedId, ["control.turnPartImmune"]),
+        new(Conditions.CoreFile, Conditions.SteeledId, ["control.hardImmune"]),
+        new(Conditions.CoreFile, Conditions.UnyieldingId, ["control.hardDowngrade", "control.lockoutImmune", "control.turnPartLimit"]),
+    ];
+
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {

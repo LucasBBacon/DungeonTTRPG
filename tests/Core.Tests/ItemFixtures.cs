@@ -41,7 +41,7 @@ internal static class ItemFixtures
         Gear(Orb, ItemCategory.Focus, EquipSlot.OffHand, 1),
     ];
 
-    private static readonly ImmutableArray<ContentFile> RepositoryFiles =
+    internal static readonly ImmutableArray<ContentFile> RepositoryFiles =
         [.. ContentDirectory.Read(Path.Combine(RepoRoot.Find(), "content"))];
 
     /// <summary>

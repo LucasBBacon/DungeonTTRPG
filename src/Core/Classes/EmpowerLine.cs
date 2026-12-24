@@ -55,7 +55,9 @@ public sealed record EmpowerLine(
 /// <c>verb.aim</c> and <c>verb.graze</c>, which have no line; a wave that is not the verb's; no tag; what
 /// <see cref="OptionsKind"/> refuses in tags and ranks, except that a line with a <c>flag</c> may name what a condition does;
 /// the kind <c>damage.extraDice</c>; a rank without its line string <c>empower.&lt;verb&gt;.rank&lt;n&gt;.text</c>, at
-/// <c>ranks[j]</c>. The file is optional: without it there is no line, and nothing says so. No rule of play reads the lines yet.
+/// <c>ranks[j]</c>. The file is optional: without it, or with an empty list, the content loads with no line, and
+/// <c>content.CL122.ForbiddenClassGrant</c>, <c>content.VG132.HewCeiling</c> and <c>content.VG132.FlagNotCondition</c> fail
+/// where an option, a feature or a stance names <c>verb.empower</c>. No rule of play reads the lines yet.
 /// </summary>
 public sealed class EmpowerKind : ContentKind
 {

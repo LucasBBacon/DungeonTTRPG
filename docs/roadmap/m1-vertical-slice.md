@@ -2659,7 +2659,7 @@ of which fills a gap in it:
 - [x] `content.*` class rows pass (`MissingRestDefensiveTool`,
   `ForbiddenClassGrant`, `ClassGatedContent`, `NameCollision`, cap of 8).
   M1-19a: `content.DH21.MissingRestDefensiveTool` (on the declared
-  feature; the heal's permille half is M1-20's),
+  feature; the heal's permille half is M1-20a-2's, built),
   `content.CL122.ForbiddenClassGrant`, `content.CL122.ClassGatedContent`
   (item tags; no record has a requirement field yet),
   `content.ABL145.CapOfEight` and `content.ABL145.ClassPools`
@@ -2699,11 +2699,13 @@ VG-7 (to M2-04, M1-20a-1), VG-16, VG-23; CL-6.
 **Depends on:** M1-19.
 
 **Delivers:**
-In seven PRs. **M1-20a-1 (built, [plan](../superpowers/plans/2026-12-24-m1-20a-1-the-records.md)):** the
-content records and their loaders; the records of Patch Up, Press, Hew and Empower load, and no unit
-holds them until M1-20b, 20d and 20e (rules 37, save 25; no box). M1-20a-2: the checks (boxes 1 and 2,
-and `FlagNotCondition` of box 3). M1-20b: Patch Up and Onslaught (box 4). M1-20c: Bar the Way (boxes 5
-and 6). M1-20d: Press and Hew. M1-20e: Empower. M1-20f: Momentum and the close (box 3).
+In seven PRs. **M1-20a-1 (built, [plan](../superpowers/plans/2026-12-24-m1-20a-1-the-records.md)):**
+the content records and their loaders; the records of Patch Up, Press, Hew and Empower load, and no
+unit holds them until M1-20b, 20d and 20e (rules 37, save 25; no box). **M1-20a-2 (built,
+[plan](../superpowers/plans/2026-12-24-m1-20a-2-the-checks.md)):** the checks (boxes 1 and 2, and
+`FlagNotCondition` of box 3; rules 37, save 25). M1-20b: Patch Up and Onslaught (box 4). M1-20c: Bar
+the Way (boxes 5 and 6). M1-20d: Press and Hew. M1-20e: Empower. M1-20f: Momentum and the close (box
+3).
 
 Patch Up; Techniques (Press I, Hew I, Empower I on the M1
 verb lines); M1-20 adds only the Techniques: the step-7 choice is
@@ -2754,7 +2756,8 @@ they do is this step's):
   their levels
   (`The_Vanguards_links_name_each_ability_with_its_level`) and the credit
   (`CreditsTests.The_credits_name_Patch_Up_and_Onslaught`). Onslaught's
-  record: M1-20b. The check reads the levels: M1-20a-2.];
+  record: M1-20b. The check reads the levels since M1-20a-2:
+  `AbilityChecksTests.A_class_ability_is_capped_at_the_level_it_arrives`.];
 - the rank and feature texts, and Bar the Way's. An ability record that
   shows a feature's name uses the feature's string: a second
   `ability.*.name` string with the same text fails
@@ -2772,16 +2775,24 @@ they do is this step's):
   `OptionRecordTests.Option_refusals`,
   `StanceRecordTests.Stance_refusals`; the Empower lines' own: M2-04];
 - AB 14.5's "fewer than two at-wills, or none that deals damage", for the
-  class [M1-20a-2];
+  class [built in M1-20a-2: `content.ABL145.ClassAtWills`,
+  `ClassCheckTests.A_class_has_two_at_wills_at_level_1_and_one_deals_damage`;
+  a monster's: M1-22];
 - the class-only ability ids join `content.CL122.ClassGatedContent`
-  [M1-20a-2].
+  [built in M1-20a-2:
+  `ClassCheckTests.An_item_naming_a_class_layer_id_fails`].
 Carried from M1-19a (final review, deferred;
 [README notes](README.md#m1-19a-notes-for-owners)): the rest tool check
 passes a pool that holds 0 or arrives after level 1, lacks a test for
 other effect kinds beside the heal, reports a wrong subject at
 `effectKinds` and gives one text for a missing pool and a wrong refill;
 `ClassPools` passes a listed pool that nothing spends or that holds 0
-[M1-20a-2].
+[built in M1-20a-2:
+`ClassCheckTests.A_rest_tool_that_breaks_one_rule_fails_at_its_key`,
+`A_rest_tool_whose_pool_does_not_serve_it_fails`,
+`A_rest_tool_may_do_more_than_heal`,
+`A_pool_that_no_feature_spends_fails`,
+`A_pool_that_holds_0_where_a_feature_spends_it_fails`].
 Carried from M1-19b:
 - Bar the Way reads `Unit.Class.Stances`. The stance does nothing until
   then, so `CreatedHeroTests.A_hero_with_and_without_its_stance_plays_the_same`
@@ -2794,56 +2805,66 @@ Carried from M1-19b:
   its pool refills only at a camp [M1-20b's notes].
 
 Carried from M1-20a-1, by PR:
-- M1-20a-2: `HewCeiling` reads `ClassTuning`, Hew's damage part and every rank and line, at the levels of
-  `hewCeilingLevels` that are built and at the other built levels. It divides nothing: for a payoff `d` at
-  rate `r` against `n`d`s` it compares `2·d·r·hit` with `n·(s+1)·(hit+crit)·1000`. `TechniquePickerSize`:
-  at most 6 options in any reachable known set. `FlagNotCondition`: every `flag` on a feature, a stance or
-  an Empower line, its record's kinds against `conditions.equiv.json`; failing fixtures that load already:
-  Momentum and Bar the Way with `movement.speedZero`, the Lunge line with `reaction.deny`.
-  `MissingRestDefensiveTool` reads the linked ability's `heal`: at most 1000 permille for
-  `feature.vanguard.patch_up` and 500 for any other class's. `ClassPools` counts a feature's `pool` as a
-  spender, since `pool.surge` has no ability until M1-20b. `AreaCapByLevel` takes its levels from
-  `ClassLinks.Of`, and `ClassGatedContent` the linked ability ids. `ForbiddenClassGrant`
-  (`content.CL122.ForbiddenClassGrant`) also reads `classes/empower.json`: today a forbidden effect kind on
-  an Empower line loads and nothing reports it (no shipped line has one); so does `verb.empower`, a line that
-  names Empower itself. The summary of `ClassTuningKind`,
-  which says that the limit divides by the hit rate, is reworded with `HewCeiling`.
-- M1-20a-2 also, from the final review of M1-20a-1:
-  - `cond.steeled`, `cond.unyielding` and `cond.composed` are defined in code (`Conditions.CoreDefinitions`),
-    so `conditions.equiv.json` has no row for them, and the loader neither asks for nor accepts one. The
-    planner decides whether `FlagNotCondition` covers them, or says why not.
-  - `HewCeiling` fails when `classes/tuning.json` is absent: the content loads without the file
-    (`ClassTuningTests.Without_its_file_the_content_loads_and_has_no_tuning`), and a loop over no levels
-    would pass. The same holds for a check over the Empower lines when `classes/empower.json` is absent or
-    its list is empty (`EmpowerLineTests.Without_its_file_the_content_loads_and_has_no_line`).
-  - A check that every granted ability that is not a universal action is linked. The loader
-    (`ClassesKind.ResolveGrants`) asks for a link of an `onHit` ability and of an id that starts `ability.`,
-    so a class ability with another id, such as `vanguard.x`, is granted without one. Nothing in the core
-    lists or tags the universal actions; the check needs that list.
-  - A check that a `techniquePush` belongs to a Technique, or the guard is M1-20d's (below).
-- M1-20a-2 also, one deferred item: tests for the loader behaviours of M1-20a-1 that were probed by hand and
-  still have none. Refused: a text whose string has the field `name`. Loads: an empty `lines`; a
-  `minClassLevel` of 99; a crit rate equal to the hit rate.
+- M1-20a-2 (built): `content.VG132.HewCeiling`, `TechniquePickerSize` and `FlagNotCondition`;
+  `content.DH21.MissingRestDefensiveTool` reads the linked heal; `content.ABL145.ClassPools` counts a feature
+  as a pool's spender and holds each linked ability's cost to its pool; `content.ABL145.AreaCapByLevel` and
+  `content.CL122.ClassGatedContent` read the links;
+  `content.CL122.ForbiddenClassGrant` reads the Empower lines. From the final review of M1-20a-1:
+  `FlagNotCondition` covers the three conditions defined in code (`ConditionEquivalence.Core`;
+  `VanguardCheckTests.Each_condition_defined_in_code_has_a_row`); an absent tuning, line list or table is a
+  failure where a class has Hew, something applies a line or a record has a flag
+  (`Without_the_tuning_the_ceiling_fails`, `Without_the_table_or_the_lines_the_flag_check_fails`);
+  every grant that is no universal action is linked (`content.CL122.UnlinkedClassGrant`, `UniversalActions`;
+  `ClassCheckTests.A_grant_of_another_id_without_a_link_loads_and_fails`); a `techniquePush` is a Technique's
+  (`content.VG33.TechniquePush`; `VanguardCheckTests.A_gear_charge_with_the_mark_fails`); the loader's four
+  untested behaviours have tests (`ClassTuningTests.A_text_whose_string_is_a_name_is_refused`,
+  `A_crit_rate_equal_to_the_hit_rate_loads`, `EmpowerLineTests.An_empty_list_of_lines_loads`,
+  `A_rank_may_name_a_level_past_the_last`). The [README notes](README.md#m1-20a-2-notes-for-owners) have the
+  detail.
 - M1-20b: Onslaught's record, hook and link; the `heal` block acts, and Patch Up is granted. A record joins
   `grants` only in the commit that makes it act: the loader accepts Patch Up there today, and it would be
   paid and heal nothing. `PropertiesKind.NeedGrant`'s refusal of a gear grant with a `heal` block goes when
   the heal of a gear grant acts. It edits `ClassLinkTests.No_class_grants_a_linked_ability_yet`,
   `A_held_Patch_Up_heals_nothing_yet` and `A_started_Vanguard_cannot_use_a_class_ability_yet`, and
   `PropertyRecordTests.A_gear_grant_naming_an_ability_that_heals_is_refused`.
+  Carried from M1-20a-2: Onslaught's ability is linked by its feature, and both grants are at level 1, which
+  `content.CL122.UnlinkedClassGrant` and the loader ask for; `ClassPools` needs no edit, and `HewCeiling`
+  measures Onslaught's ability. The grants edit
+  `ClassCheckTests.A_class_has_two_at_wills_at_level_1_and_one_deals_damage`,
+  `A_class_without_grants_fails_both_halves`, `A_grant_of_another_id_without_a_link_loads_and_fails`,
+  `A_linked_ability_of_another_id_is_granted_at_its_level_only`, `An_at_will_that_spends_a_pool_does_not_count`,
+  `Another_classs_link_does_not_count` (five through the constant `Grants`; the last edits its second class's own list),
+  `A_linked_ability_costs_at_most_what_its_pool_holds`, `A_cost_is_held_to_its_pool_from_the_links_level`,
+  `An_options_cost_is_held_from_its_rank`,
+  `A_pool_that_holds_0_where_a_feature_spends_it_fails`, `A_pool_counts_from_its_lowest_spender`,
+  `A_rest_tool_that_breaks_one_rule_fails_at_its_key` (the `level` and `ability` rows),
+  `Another_class_may_not_link_Patch_Up_itself` and `Another_classs_rest_tool_heals_at_most_half`;
+  `AbilityChecksTests.A_class_ability_is_capped_at_the_level_it_arrives`;
+  `VanguardCheckTests.A_features_own_ability_is_held_to_it`, `Options_of_another_pool_are_counted_apart` and
+  `A_features_use_and_a_line_are_had_from_the_features_level`.
 - M1-20c: Bar the Way acts; its record, flag and text exist. The text does not tell movement granted after
   the stop, which counts, from a raised speed, which does not undo it (VG 7.4): reread it there.
 - M1-20d: a `weapon` damage part takes the weapon's type before `Damage.Roll`; `ChargeVoid` counts damage;
-  `PropertiesKind.NeedGrant`'s refusal of a granted charge with damage parts goes when a charge's damage
-  acts; Press and Hew are granted. Press's push reads `techniquePush` for the normal size limit (VG 6.5).
-  A forced part that `WeaponAttack` rebuilds must keep that mark. Nothing ties the mark to a Technique: a gear
-  charge may carry it, and a weapon property may grant `ability.vanguard.press`. Before a rule reads it, either
-  M1-20a-2 has added the check or M1-20d adds the guard. A record joins `grants` only in the commit that makes
-  it act: the loader accepts a class grant of an `onHit` ability with damage, and the damage is dropped today
-  (with an effect beside it, after the hero has paid). The texts of Press and Hew repeat the
-  figures of their records ("1 square", "1d4"), and no test ties the two.
-  It edits `ClassLinkTests.A_held_Hew_or_Empower_does_nothing_yet`,
-  `A_held_Press_pushes_already_without_its_size_limit` and `A_started_Vanguard_cannot_use_a_class_ability_yet`,
-  and `PropertyRecordTests.A_granted_charge_with_damage_parts_is_refused`.
+  `PropertiesKind.NeedGrant`'s refusal of a granted charge with damage parts goes when a charge's damage acts;
+  Press and Hew are granted. Press's push reads `techniquePush` for the normal size limit (VG 6.5). A forced
+  part that `WeaponAttack` rebuilds must keep that mark. `content.VG33.TechniquePush` (M1-20a-2) holds that
+  an option record links the ability with the mark and that no item property grants it, so a rule that reads the
+  mark needs no guard against a gear charge. It does not hold that a feature lists that option, nor that the
+  option spends `pool.techniques`. A record joins `grants` only in the commit that makes it act: the loader accepts a
+  class grant of an `onHit` ability with damage, and the damage is dropped today (with an effect beside it,
+  after the hero has paid). The texts of Press and Hew repeat the figures of their records ("1 square",
+  "1d4"), and no test ties the two. It edits `ClassLinkTests.A_held_Hew_or_Empower_does_nothing_yet`,
+  `A_held_Press_pushes_already_without_its_size_limit` and
+  `A_started_Vanguard_cannot_use_a_class_ability_yet`, and
+  `PropertyRecordTests.A_granted_charge_with_damage_parts_is_refused`. Carried from M1-20a-2: that check does
+  not hold the converse. A Technique whose push lacks the mark loads and passes
+  (`ClassLinkTests.The_Vanguards_ability_records_load` pins Press's alone), so this step, which reads the
+  mark, decides whether a check asks for it. `content.VG132.HewCeiling` measures a class's records; a gear
+  charge's damage, which acts from here, is outside it. The grants of Hew and Press edit
+  `EmpowerLineTests.A_rank_may_name_a_level_past_the_last`,
+  `VanguardCheckTests.A_use_is_had_from_its_features_level`,
+  `A_features_use_and_a_line_are_had_from_the_features_level`, `A_class_without_Hew_has_no_ceiling` and
+  `A_class_that_adds_dice_without_Hew_fails`, and again the constant `Grants` of `ClassCheckTests` (five tests) and `Another_classs_link_does_not_count`.
 - M1-20e: eight Empower lines act, and Empower is greyed on a Parry weapon; Empower is granted; the loader
   then also refuses a linked ability that is not granted. Five M1 weapon properties already give their verb's
   Empower line: Heavy Push (Push), Paired Throw (Nick), Long Skewer (Skewer), Wide Cleave (Cleave, and more)
@@ -2852,18 +2873,40 @@ Carried from M1-20a-1, by PR:
   as not firing, so that no Technique is paid for nothing, and what Push's "up to 2" does on a weapon whose verb
   already pushes 2. The text of Push's line repeats
   a figure ("up to 2 squares") that no record holds yet.
+  Carried from M1-20a-2: `HewCeiling` measures each rank of a line, so a line that comes to enable a collision
+  is held to Hew's damage.
 - M1-20f: Momentum acts; its record, flag and text exist.
 
 **Done when:**
-- [ ] `content.DH21.MissingRestDefensiveTool` also reads the ability
+- [x] `content.DH21.MissingRestDefensiveTool` also reads the ability
   record: `healRecovery` permille is at most 1000 for Patch Up and at
   most 500 for any other class's rest tool (DH 21.2; a fixture class
-  tests the 500) (the `heal` block: M1-20a-1; the check: M1-20a-2).
-- [ ] `HewCeiling` and `TechniquePickerSize` pass (the tuning and the
-  lines: M1-20a-1; the checks: M1-20a-2).
-- [ ] Every Momentum clause has a unit test (VG 6.7); `FlagNotCondition`
-  passes (the flags and the table: M1-20a-1; `FlagNotCondition`:
-  M1-20a-2; the clauses: M1-20f).
+  tests the 500; the 1000 is also the loader's limit on any heal).
+  The `heal` block: M1-20a-1; the check: M1-20a-2.
+  `ClassCheckTests.Another_classs_rest_tool_heals_at_most_half`,
+  `Another_class_may_not_link_Patch_Up_itself`,
+  `A_linked_ability_without_a_heal_fails`. That the pool can pay for the
+  tool is `content.ABL145.ClassPools`'
+  (`A_linked_ability_costs_at_most_what_its_pool_holds`).
+  Limit: DH 21.2's other way to be a rest tool, the approved defensive
+  list, is M2-06's.
+- [x] `HewCeiling` and `TechniquePickerSize` pass. The tuning and the
+  lines: M1-20a-1; the checks: M1-20a-2.
+  `VanguardCheckTests.Each_Vanguard_check_is_registered_and_passes_on_the_repository_content`;
+  the failing fixtures: `A_use_adds_at_most_Hews_expected_damage`,
+  `One_unit_takes_at_most_Hews_expected_damage`,
+  `At_most_six_options_of_a_pool_can_be_known`.
+  Limits: `HewCeiling` runs at the built levels 1 to 3 (4, 5 and 10:
+  M2-04); it fails an ability with an area or with several targets
+  instead of summing it (M2-04); it does not measure what a condition
+  deals later, or the weapon's own damage in a linked `weaponAttack`
+  (both M2-04), or a gear charge's damage; neither check reads the
+  options of talents and subclasses (M1-21); `TechniquePickerSize` does
+  not read `offerExcludes` (M2-04).
+- [ ] Every Momentum clause has a unit test (VG 6.7) [M1-20f];
+  `FlagNotCondition` passes [built in M1-20a-2:
+  `VanguardCheckTests.Each_Vanguard_check_is_registered_and_passes_on_the_repository_content`,
+  `A_flag_that_does_what_a_condition_does_fails`].
 - [ ] Onslaught cannot be combined with another camp spend (test).
 - [ ] The composite-lockout invariant holds (VG 12.1).
 - [ ] A fixture speed raise after a Bar the Way stop gives back no
@@ -2934,6 +2977,15 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
     `RunStartTests.The_started_Vanguard_matches_VG_5_5_at_level_1`.
 - Carried from M1-20a-1: Drive Through and Pivot read `techniquePush` on
   Press's push (VG 7.13, 8.3); M1-20d reads it first.
+- Carried from M1-20a-2: `content.VG132.HewCeiling` and
+  `content.VG132.TechniquePickerSize` read a class's features, their
+  options, its stances and the Empower lines. The talent and subclass
+  records of this step are a new kind that neither reads: `HewCeiling`
+  measures each one that enables or lengthens a collision or adds damage
+  to a hit (Drive Through's extra square, VG 7.6), `TechniquePickerSize`
+  counts any option one adds to a pool, and their ids join
+  `content.CL122.ClassGatedContent`. `TurnAllowanceNoDamage` (VG 7.9,
+  13.2) arrives with the first `turnAllowance` records.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -2949,6 +3001,9 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   class has a feature that reads on-hit verbs (Practised Hand) carries
   one, read from the feature's record; the README V21 table row "(d)
   `KitVerbPerSet`, on-hit" becomes a check (carried from M1-19c).
+- [ ] `HewCeiling` and `TechniquePickerSize` read the talent and
+  subclass records, and `TurnAllowanceNoDamage` passes (carried from
+  M1-20a-2).
 
 **Out of scope:** the floor-wide experience check (M1-31).
 
@@ -3143,6 +3198,16 @@ Carried from M1-19c: `Kits.LowestLegalPartyAc` (11, AR-20) is a code
 constant that V21 (e) `KitAcFloor` reads; it becomes data with the AC
 envelope.
 
+Carried from M1-20a-2: AB 14.5's at-will rule ("fewer than two at-wills,
+or none that deals damage") for a monster. `content.ABL145.ClassAtWills`
+reads classes only; this step decides what a monster with one at-will,
+such as the Kennel Whelp, needs. `content.ABL145.AreaCapByLevel` counts
+every ability that no class links as level 1 until the monsters' levels
+are read here. Every `act.` record must be in the closed list
+`UniversalActions`
+(`ClassCheckTests.The_universal_actions_are_the_act_records_and_the_opportunity_attack`
+fails otherwise), so a monster's own ability takes another prefix.
+
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
 - [ ] Every guard row passes at the lowest legal party AC (AR-20).
@@ -3151,6 +3216,10 @@ envelope.
 - [ ] The pinned (h) test
   (`MonsterWeaponTests.A_level_0_Strength_spear_minion_at_d4_flat_0_is_not_waived_pending_owner_question_h`)
   is flipped and renamed (open questions ruling 7).
+- [ ] AB 14.5's at-will rule is decided and checked for monsters (two
+  at-wills, one that deals damage; the Kennel Whelp has one), and
+  `content.ABL145.AreaCapByLevel` reads a monster ability's level
+  (carried from M1-20a-2).
 
 ### M1-23 Enemy AI
 

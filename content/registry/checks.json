@@ -485,6 +485,17 @@
       "ciTier": "pr"
     },
     {
+      "id": "content.ABL145.ClassAtWills",
+      "owner": "ability model",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
       "id": "content.CL122.ForbiddenClassGrant",
       "owner": "classes",
       "phase": "s",
@@ -496,7 +507,62 @@
       "ciTier": "pr"
     },
     {
+      "id": "content.CL122.UnlinkedClassGrant",
+      "owner": "classes",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
       "id": "content.CL122.ClassGatedContent",
+      "owner": "classes",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.VG132.HewCeiling",
+      "owner": "classes",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.VG132.TechniquePickerSize",
+      "owner": "classes",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.VG132.FlagNotCondition",
+      "owner": "classes",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.VG33.TechniquePush",
       "owner": "classes",
       "phase": "s",
       "deps": [],

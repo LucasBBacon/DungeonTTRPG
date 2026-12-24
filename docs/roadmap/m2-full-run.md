@@ -71,8 +71,11 @@ Carried from M1-20a-1: each new condition record needs its row in
 and `ClassFlagTests.The_table_has_one_row_for_each_loaded_condition`
 counts the rows (11 today). A condition defined in code
 (`Conditions.CoreDefinitions`: Steeled, Unyielding, composure) is outside
-the table: the loader neither asks for its row nor accepts one, and
-M1-20a-2 says how `FlagNotCondition` treats it.
+the table: the loader neither asks for its row nor accepts one. Its row
+is in code, `ConditionEquivalence.Core` (M1-20a-2), which
+`FlagNotCondition` reads too;
+`VanguardCheckTests.Each_condition_defined_in_code_has_a_row` fails
+without it. A new kind joins `ClassEffectKinds.Conditions`.
 
 **Done when:**
 - [ ] CO 20.1 validators pass on the M2 catalogue.
@@ -227,6 +230,20 @@ Carried from M1-20a-1:
 - `subject` and `trigger` on the Empower line records, read by the copy registry (CL 12.1; VG 7.13 "per
   line"), with a subject for Parry's ally.
 
+Carried from M1-20a-2:
+- `content.VG132.TechniquePickerSize` counts every option of a pool that a class can have. With
+  `offerExcludes`, offers, and Ram in Press's place, the reachable sets differ: the check counts each.
+- `content.VG132.HewCeiling` measures a use once, at the first built level that has it, since nothing it
+  reads depends on the level. Hew's die step and the collision band 2 / 3 / 3 do: it then measures at each
+  built level, those of `hewCeilingLevels` (1, 4, 5, 10) among them. An Art is `CampOptionBound`'s.
+- `HewCeiling` fails an ability with an area or with more than one target. The first option, Art or feature with
+  one is summed over the hostiles it can reach (VG 6.4 rule 8).
+- `HewCeiling` does not measure what a condition deals later: an option whose ability applies Bleeding passes
+  with that damage uncounted. The first Technique that applies a condition which deals damage needs that measure.
+- `HewCeiling` does not measure the weapon's own damage in a linked `weaponAttack` ability: such an ability
+  passes with only its damage parts counted. The first option, Art or feature with one needs that measure,
+  here or in `CampOptionBound`.
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -235,6 +252,10 @@ Carried from M1-20a-1:
 - [ ] `RankAddsNoDice` and `RankKeepsBounds` pass on the first options with a rank II (carried from
   M1-20a-1).
 - [ ] The Parry Empower line acts, or VG-18 rules it out and its record is removed (carried from M1-20a-1).
+- [ ] `HewCeiling` passes at levels 1, 4, 5 and 10, with Hew's die step
+  and the band, and measures or fails a condition's later damage and a
+  linked `weaponAttack`; `TechniquePickerSize` over every set that
+  `offerExcludes` allows (carried from M1-20a-2).
 
 ### M2-05 Shared spellbook
 
@@ -271,7 +292,9 @@ Carried from M1-19a, for this step, M2-07 and M2-08: each class's rest
 tool is a self heal of at most 500 permille of Recovery, or an effect
 kind on the approved defensive list (`restDefensiveKinds`, DH 21.2).
 `content.DH21.MissingRestDefensiveTool` accepts only a self heal until
-the first class that uses the list adds it.
+the first class that uses the list adds it. The 500 is built (M1-20a-2):
+every rest tool but `feature.vanguard.patch_up` is held to it, so a class
+brings its own heal record and cannot link Patch Up's.
 
 Carried from M1-19a (final review, deferred;
 [README notes](README.md#m1-19a-notes-for-owners)): the class checks have no
@@ -448,7 +471,8 @@ misses its target.
 
 Carried from M1-20a-1: `contactRatePermille` in `classes/tuning.json`,
 with the contact term of `HewCeiling` (room terrain design 6.10, TR-30).
-It is refused as an unknown field until here.
+It is refused as an unknown field until here. The per-unit clause of
+`HewCeiling` reads the collision band only (VG 6.4 rule 8).
 
 **Done when:**
 - [ ] V10 `RoomHazards` rows pass (`HazardPointsWithinBudget`,
@@ -705,6 +729,11 @@ records); CL 12.3; ENM 14; XI 10.
 
 **Depends on:** M2-23.
 
+Carried from M1-20a-2: a report of the share of non-verb pushes that
+collide, per subclass and theme, against `collisionRatePermille` (400)
+in `classes/tuning.json` (VG 10.1, 13.3). `content.VG132.HewCeiling`
+fails Press above 673.
+
 **Done when:**
 - [ ] Nightly, weekly and per-OS jobs green on three OSs and two
   architectures; minimum-spec runner live.
@@ -714,7 +743,8 @@ records); CL 12.3; ENM 14; XI 10.
 - [ ] Deferred reports produced: offer Jaccard distance over 100 runs
   (CL 12.3, target ≥ 0.5); Pack fights ended by morale before round 2
   (target < 10%); "saves rolled per round"; `MarksPerScreen` (target
-  ≤ 12); TL 11.4 reports. Misses go to the M2-G4 balance pass.
+  ≤ 12); the observed collision rate (carried from M1-20a-2); TL 11.4
+  reports. Misses go to the M2-G4 balance pass.
 
 ### M2-25 Party flee
 
