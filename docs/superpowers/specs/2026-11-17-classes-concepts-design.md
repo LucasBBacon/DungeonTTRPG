@@ -1968,11 +1968,15 @@ listed in `content/README.md`):
 - creation picks are one object, `creationPicks {skills, stance}`, which
   holds the recommended defaults. `skillList`, `skillCount` and
   `stances[]` state the options;
-- `subject` is on features with `effectKinds` only, and `trigger` is
-  nowhere yet. `subject` on options and stances, and every `trigger`,
-  arrive with the ability records (M1-20);
+- `subject` is on every feature with `effectKinds`, every option and
+  every stance: `self`, `hitTarget`, `mover` or `perLine`. So is
+  `trigger`: `bonusAction`, `onHit`, `ownTurn`, `keyedHit` or
+  `techniquePaid`. `ability` links the record that carries a feature or
+  an option out (all M1-20a-1). An Empower line has no `subject` or
+  `trigger` of its own yet: `perLine` says that the line decides, and the
+  fields come with the copy registry (M2-04);
 - a field that no step reads yet is refused as an unknown property until
-  its step: `hewUseCap` (M1-20), `rankSchedule` (M2-04), `offerLanes`,
+  its step: `rankSchedule` (M2-04), `offerLanes`,
   `offerExcludes`, `triggerMenu`, `leans`, `level1MechanicIds`,
   `signatureEvents`, `signatureVerb`, `seedTarget`,
   `companionMainAbility`, `scalesBy` and, on options, `rankOverride`
@@ -2048,7 +2052,8 @@ class (5.6).
   - `NameCollision` is `V7.NameRegistry`, which the class records now
     feed, and `content.CL10.ClassNames`, which compares the names;
   - `MissingRestDefensiveTool` is `content.DH21.MissingRestDefensiveTool`,
-    on the declared feature; the limit on the amount healed is M1-20's;
+    on the declared feature; the limit on the amount healed is
+    M1-20a-2's;
   - the cap of eight is `content.ABL145.CapOfEight`, over the pools a
     class lists; pools that offers create are M2-04's.
     `content.ABL145.ClassPools` checks the `rest` and `camp` pools
