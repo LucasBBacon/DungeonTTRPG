@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
@@ -51,6 +53,23 @@ public abstract class ClassLayerCheck : IStaticCheck
             visit(Item("$.classes", i), (ClassDefinition)classes[i]);
         }
     }
+
+    /// <summary>The first built level from <paramref name="from"/> on at which <paramref name="pool"/> holds 0, or null.</summary>
+    private protected static int? EmptyLevel(PoolRecord pool, int from)
+    {
+        for (int level = from; level <= ClassLevels.Built; level++)
+        {
+            if (pool.MaxAt(level) == 0)
+            {
+                return level;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The digits of <paramref name="value"/>, the same in every culture.</summary>
+    private protected static string Text(long value) => value.ToString(CultureInfo.InvariantCulture);
 }
 
 /// <summary>
@@ -140,7 +159,10 @@ public sealed class CapOfEightCheck : ClassLayerCheck
 }
 
 /// <summary>
-/// <c>content.ABL145.ClassPools</c> (AB 6.3, 14.5): a class has a pool that refills at a rest and one that refills at a camp.
+/// <c>content.ABL145.ClassPools</c> (AB 6.2, 6.3, 14.5): a class has a pool that refills at a rest and one that refills at a
+/// camp. Each pool the class lists is spent by one of its features, and holds at least 1 at every built level from that
+/// feature's on; of several such features, the one with the lowest level counts. The feature is the spender, not its ability:
+/// a feature may spend a pool before it links an ability.
 /// </summary>
 public sealed class ClassPoolsCheck : ClassLayerCheck
 {
@@ -163,6 +185,71 @@ public sealed class ClassPoolsCheck : ClassLayerCheck
                         Member(at, "pools"),
                         $"\"{c.Id}\" has no pool with the refill \"{ClassJson.Token(refill)}\" (AB 14.5).");
                 }
+            }
+
+            for (int j = 0; j < c.Pools.Length; j++)
+            {
+                string id = c.Pools[j];
+                string poolAt = Item(Member(at, "pools"), j);
+                var spender = c.Features
+                    .Where(f => string.Equals(f.Pool, id, StringComparison.Ordinal))
+                    .MinBy(f => f.Level);
+                if (spender is null)
+                {
+                    fail(ClassesKind.File, poolAt, $"no feature of \"{c.Id}\" spends \"{id}\" (AB 6.2).");
+                }
+                else if (EmptyLevel(content.Find<PoolRecord>(id)!, spender.Level) is { } level)
+                {
+                    fail(
+                        ClassesKind.File,
+                        poolAt,
+                        $"\"{id}\" holds 0 at level {Text(level)}, where \"{spender.Id}\" spends it (AB 6.2).");
+                }
+            }
+        });
+}
+
+/// <summary>
+/// <c>content.ABL145.ClassAtWills</c> (AB 6.1, 14.5): the abilities a class grants at level 1 hold at least
+/// <see cref="Least"/> at-wills, and one of them deals damage: it is a weapon attack or has damage parts. A reaction is no
+/// at-will. AB 14.5 asks it of every unit; M1-22 decides the monsters' half, with their records.
+/// </summary>
+public sealed class ClassAtWillsCheck : ClassLayerCheck
+{
+    /// <summary>The fewest at-will abilities a class has at level 1.</summary>
+    public const int Least = 2;
+
+    /// <summary>The check.</summary>
+    public ClassAtWillsCheck()
+        : base("content.ABL145.ClassAtWills", ClassesKind.File, ClassJson.AbilitiesFile)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail) =>
+        EachClass(content, (at, c) =>
+        {
+            var atWills = c.Grants
+                .Where(grant => grant.Level == 1)
+                .SelectMany(grant => grant.Abilities)
+                .Select(id => content.Find<AbilityDefinition>(id)!)
+                .Where(ability => ability.Kind == AbilityKind.AtWill)
+                .ToImmutableArray();
+            string grantsField = Member(at, "grants");
+            if (atWills.Length < Least)
+            {
+                fail(
+                    ClassesKind.File,
+                    grantsField,
+                    $"\"{c.Id}\" has {Text(atWills.Length)} at-will abilities at level 1; a unit has at least {Text(Least)} (AB 6.1, 14.5).");
+            }
+
+            if (!atWills.Any(ability => ability.WeaponAttack || !ability.Damage.IsEmpty))
+            {
+                fail(
+                    ClassesKind.File,
+                    grantsField,
+                    $"\"{c.Id}\" has no at-will ability at level 1 that deals damage (AB 6.1, 14.5).");
             }
         });
 }

@@ -51,6 +51,7 @@ public static class StaticChecks
             new MissingRestDefensiveToolCheck(),
             new CapOfEightCheck(),
             new ClassPoolsCheck(),
+            new ClassAtWillsCheck(),
             new ForbiddenClassGrantCheck(),
             new ClassGatedContentCheck(),
             new ClassNamesCheck(),

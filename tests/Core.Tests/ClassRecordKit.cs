@@ -24,6 +24,50 @@ internal static class ClassRecordKit
             return text[..at].TrimEnd() + ",\n" + string.Join(",\n", records) + "\n" + text[at..];
         });
 
+    /// <summary>
+    /// A second class, <c>class.test</c>: the Vanguard's record with <paramref name="edit"/> made to its text, its own features
+    /// (<c>feature.test.*</c>) and their strings (M1-20a-2). It shares the Vanguard's pools, options, abilities and stance. Give
+    /// it after any <see cref="Swap"/> of the classes file, whose texts it repeats.
+    /// </summary>
+    public static (string File, Func<string, string> Edit)[] SecondClass(Func<string, string>? edit = null)
+    {
+        string text = ItemFixtures.RepositoryFiles.Single(f => f.Name == "classes/classes.json").Text;
+        int from = text.IndexOf("{\"id\": \"class.vanguard\"", StringComparison.Ordinal);
+        string copy = text[from..text.LastIndexOf(']')].TrimEnd()
+            .Replace("\"class.vanguard\"", "\"class.test\"", StringComparison.Ordinal)
+            .Replace("feature.vanguard.", "feature.test.", StringComparison.Ordinal);
+        string[] features = ["patch_up", "techniques", "onslaught", "momentum"];
+        return
+        [
+            Append("classes/classes.json", edit is null ? copy : edit(copy)),
+            Append(
+                "strings/en.json",
+                [
+                    Row("class.test.name", "Fixture class", "name"),
+                    .. features.Select(f => Row($"feature.test.{f}.name", "Fixture " + f, "name")),
+                    .. features.Select(f => Row($"feature.test.{f}.text", "Fixture.", "line")),
+                ]),
+        ];
+    }
+
+    /// <summary>A row of <c>strings/en.json</c>.</summary>
+    public static string Row(string key, string text, string field) =>
+        $"{{\"key\": \"{key}\", \"text\": \"{text}\", \"field\": \"{field}\"}}";
+
+    /// <summary>
+    /// An option <c>option.<paramref name="name"/></c> of the pool <c>pool.techniques</c> that links
+    /// <paramref name="ability"/>, with its strings: one rank, at <paramref name="level"/>, that names
+    /// <paramref name="kinds"/>. No feature lists it (M1-20a-2).
+    /// </summary>
+    public static (string File, Func<string, string> Edit)[] Option(
+        string name, string ability, int level = 1, string kinds = "\"save.disadvantage\"", string trigger = "onHit") =>
+        [
+            Append(
+                "classes/options.json",
+                $"  {{\"id\": \"option.{name}\", \"pool\": \"pool.techniques\", \"ability\": \"{ability}\", \"subject\": \"hitTarget\", \"trigger\": \"{trigger}\", \"rankCategory\": \"other\", \"tags\": [], \"ranks\": [{{\"rank\": 1, \"minClassLevel\": {level}, \"effectKinds\": [{kinds}]}}]}}"),
+            Append("strings/en.json", Row($"option.{name}.name", "Fixture " + name, "name"), Row($"option.{name}.rank1.text", "Fixture.", "line")),
+        ];
+
     /// <summary>Loading the edited repository is refused at <paramref name="field"/> of <paramref name="file"/>; returns the problem's text.</summary>
     public static string Refused(string file, string field, params (string File, Func<string, string> Edit)[] edits)
     {

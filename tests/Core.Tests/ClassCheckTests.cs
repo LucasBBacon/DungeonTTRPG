@@ -14,12 +14,14 @@ namespace Dungeon.Core.Tests;
 public class ClassCheckTests
 {
     private const string Classes = ClassesKind.File;
+    private const string Abilities = "abilities/abilities.json";
     private const string PatchUpTags = "\"tags\": [\"restDefensiveTool\", \"chassisOnly\"]";
 
     [Theory]
     [InlineData("content.DH21.MissingRestDefensiveTool")]
     [InlineData("content.ABL145.CapOfEight")]
     [InlineData("content.ABL145.ClassPools")]
+    [InlineData("content.ABL145.ClassAtWills")]
     [InlineData("content.CL122.ForbiddenClassGrant")]
     [InlineData("content.CL122.ClassGatedContent")]
     [InlineData("content.CL10.ClassNames")]
@@ -37,6 +39,7 @@ public class ClassCheckTests
         Assert.Equal<string>([Classes, PoolsKind.File], new MissingRestDefensiveToolCheck().Reads);
         Assert.Equal<string>([Classes, PoolsKind.File], new CapOfEightCheck().Reads);
         Assert.Equal<string>([Classes, PoolsKind.File], new ClassPoolsCheck().Reads);
+        Assert.Equal<string>([Classes, Abilities], new ClassAtWillsCheck().Reads);
         Assert.Equal<string>([Classes, OptionsKind.File, StancesKind.File], new ForbiddenClassGrantCheck().Reads);
         Assert.Equal<string>([Classes, OptionsKind.File, PoolsKind.File, StancesKind.File, ItemsKind.File], new ClassGatedContentCheck().Reads);
     }
@@ -100,6 +103,75 @@ public class ClassCheckTests
             "$.classes[0].pools",
             (PoolsKind.File, text => text.Replace("\"rest\"", "\"camp\"", StringComparison.Ordinal)));
 
+    [Fact]
+    public void A_pool_that_no_feature_spends_fails() =>
+        Fails(
+            new ClassPoolsCheck(), Classes, "$.classes[0].pools[3]", "no feature of \"class.vanguard\" spends \"pool.test_1\"",
+            Append(PoolsKind.File, Pool(1)), Swap(Classes, "\"pool.surge\"],", ClassPools(1)));
+
+    // A pool counts from its first spender's level: 0 before it is no fault, 0 at it or after it is.
+    [Theory]
+    [InlineData("[0, 1, 1]", 1, 1)]
+    [InlineData("[1, 0, 1]", 1, 2)]
+    [InlineData("[1, 1, 0]", 1, 3)]
+    [InlineData("[0, 1, 1]", 2, null)]
+    [InlineData("[1, 0, 1]", 2, 2)]
+    public void A_pool_that_holds_0_where_a_feature_spends_it_fails(string max, int level, int? empty)
+    {
+        (string, Func<string, string>)[] edits =
+        [
+            Swap(PoolsKind.File, "\"refill\": \"camp\", \"max\": {\"byLevel\": [1, 1, 1]}", "\"refill\": \"camp\", \"max\": {\"byLevel\": " + max + "}"),
+            .. level == 1 ? [] : new[] { Swap(Classes, "\"level\": 1, \"pool\": \"pool.surge\"", $"\"level\": {level}, \"pool\": \"pool.surge\"") },
+        ];
+        if (empty is null)
+        {
+            Assert.Empty(new ClassPoolsCheck().Run(ItemFixtures.RepositoryWith(edits)));
+            return;
+        }
+
+        Fails(
+            new ClassPoolsCheck(), Classes, "$.classes[0].pools[2]",
+            $"\"pool.surge\" holds 0 at level {empty}, where \"feature.vanguard.onslaught\" spends it", edits);
+    }
+
+    // Two features spend the pool: it counts from the lower level, wherever that feature is listed.
+    [Fact]
+    public void A_pool_counts_from_its_lowest_spender() =>
+        Fails(
+            new ClassPoolsCheck(), Classes, "$.classes[0].pools[2]", "\"pool.surge\" holds 0 at level 1, where \"feature.vanguard.momentum\" spends it",
+            Swap(PoolsKind.File, "\"refill\": \"camp\", \"max\": {\"byLevel\": [1, 1, 1]}", "\"refill\": \"camp\", \"max\": {\"byLevel\": [0, 1, 1]}"),
+            Swap(Classes, "\"level\": 1, \"pool\": \"pool.surge\"", "\"level\": 2, \"pool\": \"pool.surge\""),
+            Swap(Classes, "\"feature.vanguard.momentum\", \"level\": 1", "\"feature.vanguard.momentum\", \"level\": 1, \"pool\": \"pool.surge\""));
+
+    // --- ClassAtWills ---
+
+    private const string Grants =
+        "{\"level\": 1, \"abilities\": [\"act.attack\", \"act.dash\", \"act.disengage\", \"act.dodge\", \"act.drop_prone\", \"act.frighten\", \"act.grapple\",\n       \"act.hide\", \"act.offhand\", \"act.rally\", \"act.search\", \"act.shove\", \"act.shove_prone\", \"react.opportunity\"]}";
+
+    private const string TooFew = "has 1 at-will abilities at level 1";
+    private const string NoDamage = "has no at-will ability at level 1 that deals damage";
+
+    [Theory]
+    [InlineData("""{"level": 1, "abilities": ["act.attack", "act.dash"]}""")]
+    [InlineData("""{"level": 1, "abilities": ["act.dash", "act.zap"]}""")] // damage parts count, not only weapon attacks
+    [InlineData("""{"level": 1, "abilities": ["act.attack", "react.opportunity"]}""", TooFew)] // a reaction is no at-will
+    [InlineData("""{"level": 1, "abilities": ["act.dash", "act.dodge"]}""", NoDamage)]
+    [InlineData("""{"level": 1, "abilities": ["act.dash"]}, {"level": 2, "abilities": ["act.attack"]}""", TooFew, NoDamage)]
+    public void A_class_has_two_at_wills_at_level_1_and_one_deals_damage(string grants, params string[] says)
+    {
+        var failures = new ClassAtWillsCheck().Run(ItemFixtures.RepositoryWith(
+            Append(Abilities, """{"id": "act.zap", "kind": "atWill", "cost": "action", "target": {"shape": "single", "range": 6}, "damage": [{"type": "fire", "dice": "1d6"}]}"""),
+            Swap(Classes, Grants, grants)));
+        Assert.Equal(says.Length, failures.Length);
+        Assert.All(failures.Zip(says), p => Assert.Contains(p.Second, p.First.Problem, StringComparison.Ordinal));
+        Assert.All(failures, f => Assert.Equal((Classes, "$.classes[0].grants"), (f.File, f.Field)));
+    }
+
+    // Such a class loads (M1-19a plan call 26).
+    [Fact]
+    public void A_class_without_grants_fails_both_halves() =>
+        Assert.Equal(2, new ClassAtWillsCheck().Run(ItemFixtures.RepositoryWith(Swap(Classes, Grants, ""))).Length);
+
     // --- ForbiddenClassGrant ---
 
     public static TheoryData<string> Forbidden => new([.. ClassEffectKinds.Forbidden]);
@@ -148,10 +220,14 @@ public class ClassCheckTests
         Assert.Empty(new ClassGatedContentCheck().Run(ItemFixtures.RepositoryWith(Swap(ItemsKind.File, ChainMail, ChainMail + $"\"tags\": [\"{tag}\"], "))));
     }
 
-    private static void Fails(IStaticCheck check, string file, string field, params (string File, Func<string, string> Edit)[] edits)
+    private static void Fails(IStaticCheck check, string file, string field, params (string File, Func<string, string> Edit)[] edits) =>
+        Fails(check, file, field, "", edits);
+
+    private static void Fails(IStaticCheck check, string file, string field, string says, params (string File, Func<string, string> Edit)[] edits)
     {
         Assert.All(edits, e => Assert.Contains(e.File, check.Reads)); // an edit that changes the result is of a declared file
         var failure = Assert.Single(check.Run(ItemFixtures.RepositoryWith(edits)));
         Assert.Equal((check.Id, file, field), (failure.Check, failure.File, failure.Field));
+        Assert.Contains(says, failure.Problem, StringComparison.Ordinal);
     }
 }
