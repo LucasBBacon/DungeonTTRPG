@@ -20,6 +20,26 @@ internal static class KitFixtures
 
     public static (string File, Func<string, string> Edit) Kit(string from, string to) => Swap(KitsFile, from, to);
 
+    /// <summary>
+    /// A kit for <see cref="ClassFixtures.OtherClass"/>, which wears light armour, bears no shield and wields simple weapons:
+    /// <paramref name="armour"/>, a mace and a dagger beside a dagger, one potion. AC 15 in leather at the suggested array (Dexterity +3).
+    /// </summary>
+    public static (string File, Func<string, string> Edit)[] OtherKit(
+        string armour = "item.armour.leather",
+        string setA = "{\"main\": \"item.weapon.mace\"}",
+        string setB = "{\"main\": \"item.weapon.dagger\", \"off\": \"item.weapon.dagger\"}",
+        int potions = 1,
+        int acFloor = 12) =>
+    [
+        .. ClassFixtures.OtherClass(),
+        Append(KitsFile, $$"""
+              {"id": "kit.other", "ownerKind": "class", "classId": "class.other",
+               "sets": {"A": {{setA}}, "B": {{setB}}},
+               "armour": "{{armour}}", "belt": [{"item": "item.potion.healing", "count": {{potions}}}],
+               "coinStart": 15, "acFloor": {{acFloor}}}
+            """),
+    ];
+
     /// <summary>Rules on the repository's content with <paramref name="edits"/>.</summary>
     public static RulesContext Rules(params (string File, Func<string, string> Edit)[] edits) =>
         RulesContext.Create(ItemFixtures.RepositoryWith(edits));

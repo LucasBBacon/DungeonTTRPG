@@ -136,6 +136,49 @@ public static class HeroCreation
         return [.. held.Ladder.Select(row => Line(held, row))];
     }
 
+    /// <summary>
+    /// Every distinct arrangement of the class's suggested array, ascending by the scores in ability order: 360 for a spread
+    /// with one value twice. An input's array is legal exactly when it is one of these.
+    /// </summary>
+    public static ImmutableArray<Abilities> Arrangements(ClassDefinition held)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+        int[] scores = [.. Scores(held.SuggestedArray).Order()];
+        var arrangements = ImmutableArray.CreateBuilder<Abilities>();
+        do
+        {
+            arrangements.Add(new Abilities(scores[0], scores[1], scores[2], scores[3], scores[4], scores[5]));
+        }
+        while (NextPermutation(scores));
+
+        return arrangements.ToImmutable();
+    }
+
+    // Reorders the scores into the next permutation in ascending order, equal scores alike; false after the last one.
+    private static bool NextPermutation(int[] scores)
+    {
+        int pivot = scores.Length - 2;
+        while (pivot >= 0 && scores[pivot] >= scores[pivot + 1])
+        {
+            pivot--;
+        }
+
+        if (pivot < 0)
+        {
+            return false;
+        }
+
+        int larger = scores.Length - 1;
+        while (scores[larger] <= scores[pivot])
+        {
+            larger--;
+        }
+
+        (scores[pivot], scores[larger]) = (scores[larger], scores[pivot]);
+        Array.Reverse(scores, pivot + 1, scores.Length - pivot - 1);
+        return true;
+    }
+
     // The creation row lists no options of its own: its choice is the stance, which the class record holds.
     private static LadderLine Line(ClassDefinition held, LadderRow row)
     {

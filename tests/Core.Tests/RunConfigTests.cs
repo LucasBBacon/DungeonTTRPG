@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_thirty_six()
+    public void Gen_version_is_one_and_rules_version_is_thirty_seven()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-19b: a unit's class; class pool maximums; training from the class record.
-        Assert.Equal(36, RulesVersion.Current);
+        // M1-19c: kit records, kit issue and the run start.
+        Assert.Equal(37, RulesVersion.Current);
     }
 }

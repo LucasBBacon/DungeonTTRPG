@@ -205,6 +205,26 @@ public class ArchitectureTests
     }
 
     /// <summary>
+    /// SK 4.1: "origin <c>{kit, 0}</c>" is how a report tells the hero's kit from what the run found, so one file writes the kit's
+    /// channel and its coin source. A text scan of the code's lines; comment lines are left out.
+    /// </summary>
+    [Fact]
+    public void Only_Kits_names_the_kit_channel_and_the_kit_coin()
+    {
+        string src = Path.Combine(RepoRoot.Find(), "src");
+        var hits = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Select(path => (Path: Path.GetRelativePath(src, path).Replace('\\', '/'), Lines: File.ReadAllLines(path)))
+            .Where(f => !f.Path.Contains("/obj/", StringComparison.Ordinal))
+            .SelectMany(f => f.Lines
+                .Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                .SelectMany(l => Regex.Matches(l, @"\b(?:ItemChannel|CoinSource)\.Kit\b", RegexOptions.CultureInvariant))
+                .Select(m => $"{f.Path} {m.Value}"))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(["Core/Classes/Kits.cs CoinSource.Kit", "Core/Classes/Kits.cs ItemChannel.Kit"], hits);
+    }
+
+    /// <summary>
     /// Global Constraints: integer rules only, the core's own random source, no unordered
     /// collections. Looks at every field, property, method signature and local variable in Core.
     /// </summary>
