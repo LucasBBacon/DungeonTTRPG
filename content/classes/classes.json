@@ -1,0 +1,29 @@
+{"classes": [
+  {"id": "class.vanguard", "wave": "M1", "complexity": "simple",
+   "mainAbility": "strength",
+   "suggestedArray": {"strength": 3, "dexterity": -1, "constitution": 2, "intelligence": 0, "wisdom": 1, "presence": 1},
+   "hpTier": "sturdy", "trainedSave": "fortitude",
+   "armourTrainingCeiling": "heavy", "shieldTraining": "allowed",
+   "armourTraining": "heavy", "shields": true,
+   "weaponTraining": {"simple": "all", "martial": "all"},
+   "skillList": ["athletics", "intimidation", "medicine", "perception", "lore"], "skillCount": 2,
+   "pools": ["pool.second_wind", "pool.techniques", "pool.surge"],
+   "stances": ["stance.bar_the_way"],
+   "creationPicks": {"skills": ["athletics", "medicine"], "stance": "stance.bar_the_way"},
+   "grants": [
+     {"level": 1, "abilities": ["act.attack", "act.dash", "act.disengage", "act.dodge", "act.drop_prone", "act.frighten", "act.grapple",
+       "act.hide", "act.offhand", "act.rally", "act.search", "act.shove", "act.shove_prone", "react.opportunity"]}],
+   "features": [
+     {"id": "feature.vanguard.patch_up", "level": 1, "pool": "pool.second_wind", "tags": ["restDefensiveTool", "chassisOnly"],
+      "effectKinds": ["heal.recovery"], "subject": "self"},
+     {"id": "feature.vanguard.techniques", "level": 1, "pool": "pool.techniques",
+      "options": ["option.vanguard.press", "option.vanguard.hew", "option.vanguard.empower"]},
+     {"id": "feature.vanguard.onslaught", "level": 1, "pool": "pool.surge", "effectKinds": ["action.extra"], "subject": "self"},
+     {"id": "feature.vanguard.momentum", "level": 1, "effectKinds": ["momentum.load", "cost.free.momentum"], "subject": "self"}],
+   "ladder": [
+     {"level": 1, "choice": "creationPicks"},
+     {"level": 2, "choice": "talent", "options": ["talent.vanguard.drive_through", "talent.vanguard.pivot", "talent.vanguard.grim_resolve"],
+      "recommended": "talent.vanguard.drive_through"},
+     {"level": 3, "choice": "subclass", "options": ["subclass.vanguard.weaponmaster"], "recommended": "subclass.vanguard.weaponmaster"}],
+   "fallbackDamageTypes": ["bludgeoning", "slashing"]}
+]}

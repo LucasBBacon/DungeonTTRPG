@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using Dungeon.Core.AbilityModel;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
@@ -44,6 +45,9 @@ public sealed class RulesContext
     private readonly ImmutableArray<VerbDefinition> _verbs;
     private readonly ImmutableArray<PropertyDefinition> _properties;
     private readonly ImmutableArray<ArmourVerbDefinition> _armourVerbs;
+    private readonly ImmutableArray<ClassDefinition> _classes;
+    private readonly ImmutableArray<OptionDefinition> _options;
+    private readonly ImmutableArray<StanceDefinition> _stances;
 
     // The ids any condition's implies names, ordinal, each once (M1-13a plan call 5: implied-only records).
     private readonly ImmutableArray<string> _implied;
@@ -80,7 +84,10 @@ public sealed class RulesContext
         WeaponsTuning weapons,
         ImmutableArray<VerbDefinition> verbs,
         ImmutableArray<PropertyDefinition> properties,
-        ImmutableArray<ArmourVerbDefinition> armourVerbs)
+        ImmutableArray<ArmourVerbDefinition> armourVerbs,
+        ImmutableArray<ClassDefinition> classes,
+        ImmutableArray<OptionDefinition> options,
+        ImmutableArray<StanceDefinition> stances)
     {
         _conditions = conditions;
         _definitions = SortedDefinitions(definitions, conditions);
@@ -99,6 +106,9 @@ public sealed class RulesContext
         _verbs = verbs;
         _properties = properties;
         _armourVerbs = armourVerbs;
+        _classes = classes;
+        _options = options;
+        _stances = stances;
         _implied = ImpliedIds(conditions);
         _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty,
             ImmutableArray<UnitArmourTraining>.Empty, ImmutableArray<MonsterArmour>.Empty);
@@ -126,6 +136,9 @@ public sealed class RulesContext
         _verbs = other._verbs;
         _properties = other._properties;
         _armourVerbs = other._armourVerbs;
+        _classes = other._classes;
+        _options = other._options;
+        _stances = other._stances;
         _implied = other._implied;
         _seams = seams;
     }
@@ -151,13 +164,17 @@ public sealed class RulesContext
         WeaponsTuning.Default,
         ImmutableArray<VerbDefinition>.Empty,
         ImmutableArray<PropertyDefinition>.Empty,
-        ImmutableArray<ArmourVerbDefinition>.Empty);
+        ImmutableArray<ArmourVerbDefinition>.Empty,
+        ImmutableArray<ClassDefinition>.Empty,
+        ImmutableArray<OptionDefinition>.Empty,
+        ImmutableArray<StanceDefinition>.Empty);
 
     /// <summary>
     /// Builds the context for <paramref name="content"/>'s effect definitions. Each registry defaults to its core
     /// table (<see cref="DerivedNumbers.Core"/>, <see cref="RollTargets.Core"/>, <see cref="RuleEvents.Core"/>,
     /// <see cref="HookRegistry.Core"/>, <see cref="Flags.Core"/>); tests pass their own. The pool table (M1-10 plan
-    /// call 7) defaults to none until the pool content records arrive (M1-19). Throws
+    /// call 7) is the content's class pool records, which hold 0 for every unit until M1-19b gives a unit its class, plus
+    /// the fixture <paramref name="pools"/>, ordinal by id. Throws
     /// <see cref="ContentLoadException"/> naming the definition's file and path when an <c>add</c>, <c>halve</c> or
     /// <c>zero</c> target names no derived number, a <c>halve</c> or <c>zero</c> targets a number whose rule is not
     /// <see cref="NumberRule.Speed"/>, a <c>rollMode</c> target names no roll target, a <c>flag</c> target is not one of
@@ -215,7 +232,7 @@ public sealed class RulesContext
             SortedIds(flags ?? Flags.Core, nameof(flags)),
             SortedEvents(events ?? RuleEvents.Core),
             hooks ?? HookRegistry.Core,
-            SortedPools(pools ?? ImmutableArray<PoolDefinition>.Empty),
+            SortedPools(content.All<PoolRecord>(), pools ?? ImmutableArray<PoolDefinition>.Empty),
             SortedAbilities(content.All<AbilityDefinition>(), abilities ?? ImmutableArray<AbilityDefinition>.Empty),
             inventory,
             content.Find<ArmourTuning>(ArmourTuning.RecordId) ?? ArmourTuning.Default,
@@ -224,7 +241,10 @@ public sealed class RulesContext
             content.Find<WeaponsTuning>(WeaponsTuning.RecordId) ?? WeaponsTuning.Default,
             content.All<VerbDefinition>(),
             content.All<PropertyDefinition>(),
-            content.All<ArmourVerbDefinition>());
+            content.All<ArmourVerbDefinition>(),
+            content.All<ClassDefinition>(),
+            content.All<OptionDefinition>(),
+            content.All<StanceDefinition>());
         context.CheckFixtureProperties(items ?? ImmutableArray<ItemDefinition>.Empty);
         context.Validate(content);
         return context;
@@ -306,7 +326,7 @@ public sealed class RulesContext
 
     /// <summary>
     /// The attacks one Attack action makes (M1-16b-2 WA-38): a test seam, 1 by default. Read only by
-    /// <c>Turns.AttacksPerAction</c>; M1-19 (Extra Attack) replaces it with data.
+    /// <c>Turns.AttacksPerAction</c>; M2-04 (Extra Attack, level 5) replaces it with data.
     /// </summary>
     internal int AttacksPerActionSeam => _seams.AttacksPerAction;
 
@@ -667,6 +687,15 @@ public sealed class RulesContext
     /// <see cref="Items.Armour.VerbStatus"/> since M1-17c.
     /// </summary>
     public ArmourVerbDefinition? FindArmourVerb(string id) => Find(_armourVerbs, id, a => a.Id);
+
+    /// <summary>The class record <paramref name="id"/> of <c>classes/classes.json</c> (CL 12.1), or null if there is none.</summary>
+    public ClassDefinition? FindClass(string id) => Find(_classes, id, c => c.Id);
+
+    /// <summary>The class option record <paramref name="id"/> of <c>classes/options.json</c> (VG 13.1), or null if there is none.</summary>
+    public OptionDefinition? FindOption(string id) => Find(_options, id, o => o.Id);
+
+    /// <summary>The stance record <paramref name="id"/> of <c>classes/stances.json</c> (VG 7.4), or null if there is none.</summary>
+    public StanceDefinition? FindStance(string id) => Find(_stances, id, s => s.Id);
 
     /// <summary>The verb records of <c>items/verbs.json</c>, ordinal by id; data only in M1-16a.</summary>
     public ImmutableArray<VerbDefinition> Verbs => _verbs;
@@ -1530,9 +1559,16 @@ public sealed class RulesContext
         return sorted;
     }
 
-    private static ImmutableArray<PoolDefinition> SortedPools(ImmutableArray<PoolDefinition> pools)
+    // A content pool belongs to the classes that list it (CL 12.1). No unit names a class until M1-19b, so its maximum is 0
+    // for every unit: a use of it is refused NoUsesLeft, and nothing a classless unit does changes.
+    private static PoolDefinition FromContent(PoolRecord record) => new(record.Id, record.Refill, _ => 0);
+
+    private static ImmutableArray<PoolDefinition> SortedPools(
+        ImmutableArray<PoolRecord> fromContent, ImmutableArray<PoolDefinition> pools)
     {
-        var sorted = pools
+        var sorted = fromContent
+            .Select(FromContent)
+            .Concat(pools)
             .Select(p => p ?? throw new ArgumentException("A pool is null.", nameof(pools)))
             .Select(p => ContentId.IsValid(p.Id)
                 ? p

@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_thirty_four()
+    public void Gen_version_is_one_and_rules_version_is_thirty_five()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-18c: armour changes after a completed rest.
-        Assert.Equal(34, RulesVersion.Current);
+        // M1-19a: class, option, stance and pool records; react.opportunity.
+        Assert.Equal(35, RulesVersion.Current);
     }
 }

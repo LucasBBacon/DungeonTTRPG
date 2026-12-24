@@ -153,7 +153,7 @@ here.
 | ID | Blocks | Question | Source |
 |---|---|---|---|
 | ~~D-01~~ | ~~M1-01~~ | **Resolved 2026-11-24 (client):** MAIN 6.1 amended to name `dungeon-ttrpg/`; `content/` and `src/Sim` are created by M1-01. See the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings-design.md) 1. | MAIN 6.1 |
-| D-02 | M1-19 | SRD 5.2.1 check of class wording (Patch Up, Onslaught, Extra Attack, Shove, crit wording) before any class record is written. A required check, not a choice; recorded here so it is not skipped. **Confirmed 2026-12-09 (client, open questions ruling 15):** a required task, a Done-when box of M1-19. The crit-wording half was done for M1-09 on 2026-11-27 (M1-09 plan). See the [open questions rulings record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.14. | CL front matter; VG 18; DH header |
+| ~~D-02~~ | ~~M1-19~~ | **Resolved 2026-12-24 (M1-19a):** checked against the SRD 5.2.1 PDF before any class record. Patch Up and Onslaught are documented adaptations; Extra Attack matches; the Shove's cost, reach, size limit and outcome match and its contest is the settled adaptation. Vanguard design 18.1; [issue #22](https://github.com/LucasBBacon/DungeonTTRPG/issues/22#issuecomment-8015827268). See the [M1-19a notes](#m1-19a-notes-for-owners). Was: SRD 5.2.1 check of class wording (Patch Up, Onslaught, Extra Attack, Shove, crit wording) before any class record is written. A required check, not a choice; recorded here so it is not skipped. **Confirmed 2026-12-09 (client, open questions ruling 15):** a required task, a Done-when box of M1-19. The crit-wording half was done for M1-09 on 2026-11-27 (M1-09 plan). See the [open questions rulings record](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) 1.14. | CL front matter; VG 18; DH header |
 | ~~D-03~~ | ~~M1-21~~ | **Resolved 2026-11-24:** the floor-1 Forecourt Top-up (RS 9.4, RT-8) and its F1 guard (BR-3) move from M2 to M1, with level scaling; every M1 hero meets Old Ragged at level 3. No numbers change. Built in M1-21 (rule) and M1-35 (trigger and guard). See the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings-design.md) 2. | RS 9.4; BR 4.2.1; DH 21.1; VG-24 |
 | ~~D-04~~ | ~~M1-22, M1-31~~ | **Resolved 2026-12-09 (client): the Kennel Whelp** (hound family, swarmer, `natural.bite` d4, AC 13, native level 1, shift −1 to +1); one attack in M1, Help in M2. See the [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.3. Was: base type of the M1 generic minion (EP names only "the ENM 21 minion template"). | EP 7.3; ENM 9.5 |
 | ~~D-05~~ | ~~M1-27~~ | **Resolved 2026-12-09 (client): GS4**, draw-free, before terrain; the arena is not a fight-room slot; the M1 Den has a fixed Mirror. See the [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.4. Was: arena stamp position: GS4 (before terrain) needs BR and ROOM to confirm; otherwise adopt the fallback (stamp after GS6). The choice changes stage placement and digests; draw counts are fixed. It must be fixed before goldens. | SV-9; CC-68 |
@@ -424,7 +424,7 @@ Owner rulings of 2026-12-04, plan calls and calls made while building, for the o
 - The actions (plan call 5): `act.dash`, `act.dodge`, `act.drop_prone`, `act.shove`, `act.shove_prone`, `act.grapple`,
   `act.hide`, `act.search`, `act.frighten` and `act.rally`, all at-will and `combatOnly`. Dash adds the current speed at
   the Dash to granted movement. Shove and grapple target any faction; Frighten foes only; Rally the user or an ally.
-  No unit is granted them yet: heroes in M1-19, monsters in M1-22.
+  No unit is granted them yet: heroes in M1-19b, monsters in M1-22.
 - **Rally's range (lead's call in plan call 5, flagged for the owner):** 6 squares with line of sight, mirroring Frighten. No design
   gives Rally a range.
 - **Names (flagged for the owner):** "Drop prone" (`act.drop_prone`) and "Shove prone" (`act.shove_prone`) have no
@@ -462,8 +462,9 @@ read; the plan is `docs/superpowers/plans/2026-12-05-m1-14b-opportunity.md`. Rul
   for that step. Other hostiles still get OAs on the holder, because the holder's drag step is its own movement.
 - **Answer Q2 (2026-12-05), the record: no content OA record ships, so in a real game no unit makes OAs yet.** M1-14b
   builds the trigger, the load rules, the engine path and the move frame, and tests them with fixture records
-  (`AbilityFixtures.Opportunity`). Heroes get the record in M1-19 and monsters in M1-22, by then from M1-16's weapon
-  choice.
+  (`AbilityFixtures.Opportunity`). Heroes get the record in M1-19b and monsters in M1-22, by then from M1-16's weapon
+  choice. [The content record, `react.opportunity`, ships since M1-19a. No unit holds it until those steps, so still no
+  unit makes OAs in a real game.]
 - The `leaveZone` trigger (plan call 1): `ReactionTrigger.LeaveZone`, JSON `leaveZone` (VG:840-852). A `leaveZone`
   record must have an attack `resolve` and damage, `bonus` 0, no `effects` and no forced movement, and no `target`
   (as every reaction). It may not use `ifItChangesOutcome`, which needs a roll to judge (AB 7.3): `AbilityRules`
@@ -475,7 +476,7 @@ read; the plan is `docs/superpowers/plans/2026-12-05-m1-14b-opportunity.md`. Rul
   `name_list.json`). `ActionHook.Disengage` sets a new trailing `TurnBudget.Disengaged` bit,
   cleared with the budget at the unit's own turn start and at fight start and end, so it lasts the rest of the turn. A
   second Disengage in a turn is `NoActionLeft` at no cost, like a second Dash. The bit is never carried in an opener
-  charge; it is saved in `BudgetDto` and digested in `BudgetRecord`. No unit is granted it yet: heroes in M1-19,
+  charge; it is saved in `BudgetDto` and digested in `BudgetRecord`. No unit is granted it yet: heroes in M1-19b,
   monsters in M1-22.
 - Who provokes (plan call 3): `Queries.Provokers(rules, s, mover, dir, drag)` in `src/Core/Queries/Threat.cs`, the
   rules-true set in unit-id order: a living unit of the other faction holding a legal `leaveZone` reaction (reaction
@@ -1072,7 +1073,7 @@ Plan calls (one line each; the plan has the detail):
 6. **Departure, flagged:** a `weaponAttack` record accepts only `{shape: single}` with no `range` and no `count`, against
    REC lead's call 1 / WA-13 ("target spec allowed"); the cost is `attack`, `action` or `bonus`; the declared ability
    is Strength or Dexterity. M1 has no multi-target or ranged weaponAttack content; widening later needs no save change.
-   Carried to M1-19.
+   Carried to M2-04, or to an earlier step that writes a class `weaponAttack` ability; no M1-19 record is one.
 7. Names: the record field `AbilityDefinition.DeclaredAbility` (JSON `ability`), the frame field
    `AbilityFrame.AttackAbility`, the command field `UseAbilityCommand.Mode` (log and frame key `attackMode`).
 8. The derived-part bound is checked twice: at load and at build time on the plan's parts (throws
@@ -1089,7 +1090,7 @@ Plan calls (one line each; the plan has the detail):
 12. **Reading, flagged:** the budget holds `ActionWeapon` and `BonusWeapon` (`int?`), written only for a Loading
     weapon's launcher shot, so **Loading limits shots, not blows**: an improvised blow with a crossbow is not
     Loading-limited (W 9.3, which REC lead's call 8 does not state). One stored id means a second Loading weapon in the
-    same action overwrites the first (carried to M1-19).
+    same action overwrites the first (carried to M2-04).
 13. **Departure (harmless), flagged:** `GameState.TurnId` (a `long`) rises at every `StartTurn` (a lost turn included)
     and in `Turns.FightReady`, which also runs at a declaration with no opener; W 20.3 (REC lead's call 5, WA-47) names
     only the opener. Only monotonicity matters.
@@ -1200,7 +1201,7 @@ Versions and evidence:
 
 Carries, each listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md): M1-16c (the off-hand trigger's own
 record of an Attack-action attack), M1-16d (`Resolution.Opportunity` through `WeaponAttack`), M1-16e (`CheckOnHit` rules
-3 and 7 for Thunderous; plan call 18; the paid-before-damage order), M1-19 (plan calls 6 and 12), M1-20 (`CheckOnHit`
+3 and 7 for Thunderous; plan call 18; the paid-before-damage order), M2-04 (plan calls 6 and 12; moved by M1-19a), M1-20 (`CheckOnHit`
 rule 6 for Hew; plan call 18; the paid-before-damage order), M1-22 (the natural attack's type and reach source; throw,
 Loading and the haft strike on profiles; the monster at-will cost; the profile seam), M1-23 (a foe's step-7 choice).
 
@@ -1493,8 +1494,8 @@ Behaviour changes:
 
 What players see:
 
-The opportunity-attack lines apply once a unit holds the OA record: heroes get it in M1-19, monsters in M1-22. Until
-then they are tested on fixtures only. Parry on own-turn and Cleave attacks is live in play now, for a hero holding a
+The opportunity-attack lines apply once a unit holds the OA record, which ships as content since M1-19a
+(`react.opportunity`): heroes get it in M1-19b, monsters in M1-22. Until then no unit in play makes one. Parry on own-turn and Cleave attacks is live in play now, for a hero holding a
 longsword.
 
 - A pike threatens 2 squares, and its haft 1.
@@ -1880,7 +1881,7 @@ Lead's calls (one line each; the plan has the detail):
     before the budget): the PR #122 deferred minor. `whole` with `largestDie` is left to M2 with Edge. Code-built fixture
     items bypass the refusal; the `DamageTypeOf` doc says so.
 20. Multi-target and same-action re-picks are carried: a Binding Parry push can move the attacker out of reach of its
-    next attack (a later locked target, or Extra Attack's next attack). Carried to M1-19, M1-23 and the first
+    next attack (a later locked target, or Extra Attack's next attack). Carried to M2-04, M1-23 and the first
     multi-target weapon ability (M2, Fan Throw).
 21. Box-3 reach: the `toppler` and `pusher` gates widen from four item ids to families (mace, greatclub; warhammer,
     sling), so the Prone, round-mark, verb-moved and Huge rows reach Bonebreaker, Thudding Greatclub, Gatebreaker and the
@@ -1939,8 +1940,8 @@ Open (to be asked separately; not 16e-2's):
 - **The two open 16c-2 questions.** Does a Cleave second attack keep a Hidden attacker's advantage? Do spell attacks
   spend Aim or use up Lunge?
 
-Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16e-3, M1-16e-4, M1-17, M1-19,
-M1-22, M1-23, M1-25, M1-30, M1-35; M2 and M3 in the M1-16e list).
+Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) (M1-16e-3, M1-16e-4, M1-17,
+M1-22, M1-23, M1-25, M1-30, M1-35; M2 and M3 in the M1-16e list) and in M2-04 (moved from M1-19 by M1-19a).
 
 ### M1-16e-3 notes for owners
 
@@ -2503,7 +2504,8 @@ Versions and evidence:
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17b": M1-17c
 (Strained, Weighty, Stiff, Clatter; `CanWear`'s `Untrained` half is built); M1-17e (the Interposer row, which ticks
 M1-16 box 3); M1-18 (`ItemEquipped` calls `CanWear`; `Untrained` against `RestOnly`); M1-19 (starting training replaces
-the seam default; kit issue asserts `CanWear`; the owner is asked for a class's starting `armourTraining`); M1-22
+the seam default; kit issue asserts `CanWear`; the owner is asked for a class's starting `armourTraining` [answered by
+delegation in M1-19a: the class record's `armourTraining` and `shields`; the seam default goes in M1-19b]); M1-22
 (monster rows replace both seams for monsters, `metal`, `CountsAsHeavy`, the level-shift rechecks, the `OffHandEmpty`
 cross-check, AR 6.4's monster gear line); M1-25 (visible AC, Pry's line, the swap's AC change and `Untrained` greyed in
 the client); M1-37 (AR 6.4's card band ladder); M2-03 (`CanWear`'s slot and `LocationOccupied`; the swap gate beside
@@ -4173,8 +4175,187 @@ M1-18 Done-when check (the whole step):
 | DH-39 | the Recovery formula (M1-09), which the potion reads (M1-18a) and the rest too (M1-18b) | |
 | DH-40 | nothing here | floor 1's guaranteed potion: M1-33 (with HE-3); the sundries, with the off-path lean for random potions: M2-18; the camp-issue potion: M2-20 |
 
-- Next step after merge: M1-19 (class records and hero creation). Its precondition is D-02, the SRD 5.2.1 check of the
-  class wording.
+- Next step after merge: M1-19 (class records and hero creation), in three PRs. Its precondition, D-02 (the SRD 5.2.1
+  check of the class wording), was met by M1-19a; the next step is M1-19b.
+
+### M1-19a notes for owners
+
+M1-19a ([plan](../superpowers/plans/2026-12-24-m1-19a-class-records.md), PR https://github.com/LucasBBacon/DungeonTTRPG/pull/139)
+is the first of three PRs for M1-19. The
+Vanguard exists as content: its class record, its three pools, its three Techniques, its stance Bar the Way and the
+opportunity attack load, are checked and are named. Four new files under `content/classes/` hold them, read by
+`src/Core/Classes/`. The SRD 5.2.1 check of the class wording (D-02) was done and recorded before any of these records
+was written. **Nothing changes in play: no unit has a class until M1-19b.** One rules bump (34 → 35), no save bump (24).
+M1-19's Done-when boxes 1 and 4 are ticked. M1-19 stays open for M1-19b (the hero: class, training, granted actions,
+creation) and M1-19c (the kit and run start).
+
+**Told to the owner, taken by delegation (2026-12-24).** Each can still be changed:
+1. **Starting armour training has its own class fields** (OQ1, answer (b)). No design said where a class's starting
+   training is written. The record states it (`armourTraining`, `shields`) apart from the most the class can ever be
+   trained in (`armourTrainingCeiling`, `shieldTraining`). The Vanguard starts trained in heavy armour and shields, which
+   is also its ceiling. A class that starts above its ceiling is refused at load.
+2. **Onslaught's extra action may be of any kind** (D-02, adaptation 1). The SRD's Action Surge bars the Magic action. Here
+   the rule of one camp spend a turn already bars scrolls, wands and slot spells on an Onslaught turn; an at-will cantrip
+   is allowed. It has no effect in M1, where a Vanguard has no spells.
+3. **A Shove succeeds more often than the SRD's** (D-02, adaptation 2). At equal numbers the SRD's form succeeds 60% of the
+   time; ours succeeds 80% for a user trained in Athletics and 70% for one who is not. Our contest was already settled and
+   is kept; M1-22 sets monster Fortitude knowing the gap.
+4. **Patch Up, Onslaught and Bar the Way have name-list rows**, by the method of open questions ruling 2. Until now they
+   existed only as the results of renames.
+5. **"Drop prone" and "Shove prone" stay as names.** You may change them before M1-25 shows them to a player.
+6. **M1 does not offer rearranging the ability array at creation.** The stat model (5.1) lets a player rearrange the
+   class's suggested array. M1-19's roadmap scope is the "default ability array", and the lead decided that M1 stays
+   there: a hero starts with the suggested array. The class record accepts any arrangement of the spread as its suggested
+   array, and M1-19b must not tie a hero's array to the suggested one. The rearranging comes in M2-09, with the creation warnings that go with it (starting kits 4.6, SK-9).
+
+FYIs for the owner (no answer needed):
+- The D-02 record is in three places with the same findings: the plan, Vanguard design 18.1 and
+  [issue #22](https://github.com/LucasBBacon/DungeonTTRPG/issues/22#issuecomment-8015827268). Extra Attack matches the
+  SRD. Patch Up and Onslaught are documented adaptations. The Shove's cost, reach, size limit and outcome match.
+- `CREDITS.md` names the Shove. Patch Up and Onslaught join it with their ability records (M1-20).
+- Extra Attack comes at level 5, which M1 never reaches, so it and what waited for it moved from M1-19 to M2-04.
+
+What the Vanguard record says:
+
+| Part | Content |
+|---|---|
+| Chassis | Strength +3, Dexterity -1, Constitution +2, Intelligence 0, Wisdom +1, Presence +1; `sturdy` HP; Fortitude; simple and martial weapons; 2 skills of Athletics, Intimidation, Medicine, Perception and Lore |
+| Pools at levels 1 to 3 | `pool.second_wind` (Patch Up) 1 a rest; `pool.surge` (Onslaught) 1 a camp; `pool.techniques` 2 a rest |
+| Features at level 1 | Patch Up; Techniques, with the options Press, Hew and Empower at rank 1; Onslaught; Momentum |
+| Stance | Bar the Way, keyed to `leaveZone` only |
+| Granted actions | the 13 `act.*` universal and skill actions and `react.opportunity` |
+| Default picks | Athletics and Medicine; Bar the Way; Drive Through at level 2; Weaponmaster at level 3 |
+
+The checks. A broken reference or an impossible value is refused at load; a record that loads but breaks a design rule fails
+one of these six:
+
+| Check | Fails when |
+|---|---|
+| `content.DH21.MissingRestDefensiveTool` | a class does not have exactly one feature tagged `restDefensiveTool`, or that feature does not heal its own user (`heal.recovery`) from a pool that refills at a rest |
+| `content.ABL145.CapOfEight` | a class lists more than 8 named pools (a `turnAllowance` does not count) |
+| `content.ABL145.ClassPools` | a class has no `rest` pool or no `camp` pool |
+| `content.CL122.ForbiddenClassGrant` | a feature, an option rank or a stance names an effect kind that no class may grant (CL 6.3) |
+| `content.CL122.ClassGatedContent` | an item's tag is the id of a class or of something in the class layer |
+| `content.CL10.ClassNames` | a class-layer name equals another class-layer name or any other string of field `name` in `strings/en.json` (an ability, a verb, a condition, a family, an item, a property, and whatever a later step adds); case and extra spaces do not count |
+
+Plan calls (one line each, numbered as in the plan, which has the detail):
+1. Starting training has its own fields (point 1 above).
+2. Content pools hold 0 for every unit until M1-19b looks up the unit's class.
+3. `pool.second_wind` and `pool.surge` keep the design's old ids. Ids are never displayed.
+4. No `counts.json`: `perTargetRoundCount` is engine state already (`RoundKeys.Topple`); its record comes with
+   `sharesToppleCount` (M1-21).
+5. `turnAllowance` is a pool kind with no record yet; M1-21 ships the first.
+6. Stances have their own trigger list, `leaveZone` and `setHit`. `slipPast` is refused until M2.
+7. Class effect kinds are one closed list with a forbidden part. An unknown kind is a load refusal; a forbidden one loads,
+   so the check is what catches it.
+8. `creationPicks` is an object with `skills` and `stance`, not a list of typed picks.
+9. `weaponTraining` accepts `all` and `none`; filter expressions wait for a class that needs one (M2).
+10. A class field that nothing in M1-19 reads is refused, not ignored, until the step that reads it.
+11. The ladder's talents and subclass are ids whose records M1-21 ships. Only their strings exist and are checked.
+12. The code namespace is `Dungeon.Core.ClassModel`.
+13. `MissingRestDefensiveTool` checks the declared feature. The amount healed is on the ability record (M1-20).
+14. `ClassGatedContent` reads item tags, the only place a record can name a class today. No item has a tag yet.
+15. `ClassPools` is built although the Done-when box does not name it.
+16. `NameCollision` is `V7.NameRegistry` and `content.CL10.ClassNames`: the first compares no names.
+17. The three name-list rows go last in B.13 (point 4 above).
+18. No `srd` flags on ability records: D-02 is recorded in documents instead.
+19. `react.opportunity` ships now and no unit holds it.
+20. `subject` is on class features only and `trigger` on nothing; the rest arrive with the ability records (M1-20).
+21. A subclass is chosen at level 3 and only there.
+22. An option rank may name a class level above 3.
+23. Every class has at least one stance, until the first M2 class without one.
+24. No test pins that class-layer names are final.
+25. Refusal tests check the text of the problem, not only the field.
+26. A class with no grants loads, and nothing fails it until M1-20 checks the at-wills.
+
+Rulings made while building:
+- `MissingRestDefensiveTool` requires a self `heal.recovery` on the rest tool and allows other effect kinds beside it,
+  because DH 21.2 asks that the tool exists, not that it does nothing else. Cost if wrong: a later class could pass with a
+  tool that also does something unwanted. `ForbiddenClassGrant` still guards the kinds.
+
+Behaviour changes:
+- None in play. The pool table has three more rows, each 0 for every unit.
+- The opportunity-attack record ships (`react.opportunity`: a `leaveZone` weapon reaction with the policy `always`). It
+  works for a unit that holds it, and none does until M1-19b (heroes) and M1-22 (monsters).
+- `V7.NameRegistry`, `V24.R1ExactEquality` and `V24.R2RetiredReused` had no names from the content before. They now read
+  the classes, features, options and stances, and so also `strings/en.json`.
+
+Test numbers that moved:
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_thirty_four` → `..._thirty_five`: 34 → 35.
+- `NameListExporterTests`: 2,894 → 2,897 entries, 2 → 5 with a note, 2,511 → 2,514 final.
+- New files: `PoolRecordTests` (25), `OptionRecordTests` (30), `StanceRecordTests` (11), `ClassRecordTests` (75),
+  `ClassCheckTests` (44) and `ClassNameTests` (11), with the helper `ClassRecordKit`.
+- New in existing classes: `CreditsTests` and `OpportunityAttackTests` +1 each.
+
+Versions and evidence:
+- Rules version 35, save version 24, `GenVersion` 1. `ContentHashes.g.cs`: `Manifest` and `Display` moved; `GenContent`
+  and `StreamHandles.g.cs` did not.
+- Core.Tests 8,483 → 8,681 (by task: 8,484, 8,509, 8,550, 8,625, 8,668, 8,678, 8,678; final review fixes: 8,681);
+  Analyzers.Tests 308.
+
+Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md) or [m2-full-run.md](m2-full-run.md)
+("M1-19a"):
+- To M1-19b: a unit's class id, and pool maximums from it; the grants; training from the class record; creation, which must not
+  tie a hero's array to the suggested one; the
+  SRD 5.2.1 check of the other universal actions before a hero is granted them.
+- To M1-19c: the shape of the V21 kit checks.
+- To M1-20: the ability records of Patch Up, Onslaught and the Techniques; the limit on Patch Up's heal; rank and feature
+  texts; `hewUseCap`; the Empower lines; the rest of `subject` and `trigger`; the at-will check; the class-only ability ids
+  in `ClassGatedContent`; the credits line.
+- To M1-21: the talent and subclass records; the turn allowances; the `perTargetRoundCount` record kind.
+- To M1-22: the Shove's odds; `react.opportunity` for monsters.
+- To M1-22, M1-30, M1-31, M1-33, M2-11, M2-14, M2-17 and M2-18: requirement and gate fields in `ClassGatedContent`.
+- To M1-37: the creation screen shows the suggested array only (point 6 above).
+- To M2-04: Extra Attack, with the Binding Parry re-pick and the second Loading weapon; levels past 3 and `rankSchedule`;
+  pools that offers create; the class fields refused now; Bar the Way's other two triggers; a class without a stance; the
+  target spec of `weaponAttack` records.
+- To M2-06, M2-07 and M2-08: the rest tool of each class (at most 500 permille, or the approved defensive list).
+- To M2-09: rearranging the ability array at creation, with its warnings.
+
+Final review: it found no bugs in what ships. One fix wave closed these gaps:
+- `content.CL10.ClassNames` compares every name string that is not the class layer's, where it had a fixed list of key
+  prefixes that a later kind of record could miss. It also ignores extra spaces.
+- A feature id that an earlier class uses is refused at load.
+- The refusal text for the subclass level reads the constant, and the test of class-gated items asserts the check's id.
+- The notes, the roadmap, the design notes and `content/README.md` were corrected. The array decision is now told to the
+  owner (point 6), and the name-list rows no longer say that the owner agreed them.
+
+A scoped re-review of the fixes found five wording points in the docs, fixed in the commit after 312b47d.
+
+Deferred:
+- An unknown pool on an option can be reported at the class's feature in `classes.json`, not at the option in
+  `options.json`. The refusal is right; the file it names is not the one to edit.
+- `ClassGatedContent` does not read family tags, and key and consumable families accept any tag: the first step that ships
+  key or consumable tags. No step is named for it, so it is recorded here only.
+- `MissingRestDefensiveTool` passes a rest tool whose pool holds 0, or one that arrives after level 1: M1-20, with the
+  ability records.
+- `ClassPools` passes a listed pool that nothing spends or that holds 0: M1-20, with the ability records.
+- `MissingRestDefensiveTool` has no test for other effect kinds beside the heal. It reports a wrong subject at
+  `effectKinds`, and gives one text for a missing pool and for a wrong refill: M1-20, which extends the check.
+- `ClassNames` has no test for a talent that two ladder rows offer, for a string that is not of field `name`, or for two
+  equal class-layer names other than a ladder's and a feature's: M1-21, when the ladder's records arrive.
+- `ClassNames` names only the other layer's string when a name also clashes inside the class layer, and it keeps its own
+  list of the class layer's kinds: M1-21.
+- The name lookups of the class layer rely on the load having checked that the strings exist.
+- The class checks have no test for two failures on one class, a second class, a forbidden kind on another feature, or a
+  rest pool edited in `pools.json`: the first M2 class (M2-06) for the second class.
+- Some reader paths of the four class files have no refusal test (a null row, a missing object, an unknown token, a string
+  of the wrong field), and some refusal tests do not check the token that the text prints.
+- An explicit empty `options` list on a feature counts as absent, while an empty `effectKinds` is refused.
+- The refusal text for an option rank's level states the rule as a fact, not as a problem.
+- A fixture pool that repeats a content pool's id is refused with a text that blames the `pools` parameter: M1-19b, which
+  reworks the pool maximums.
+- Code shape: `ClassesKind.cs` is long, `ClassJson` lives in `ClassEffectKinds.cs`, and one loop in `PoolRecord.cs` has a
+  condition that does not change inside it.
+- The first failing run of most test classes was a compile failure, not a failed assertion.
+
+M1-19 Done-when check:
+- Box 1 is ticked: the six checks above are registered and pass on `content/`
+  (`ClassCheckTests.Each_class_check_is_registered_and_passes_on_the_repository_content`), and each has failing fixtures
+  (`ClassCheckTests`, `ClassNameTests`).
+- Box 4 is ticked: D-02, as recorded above.
+- Boxes 2 and 3 (the V21 kit checks; the starting coin) are M1-19c's.
+- Next step after merge: M1-19b (the hero).
 
 ### AR 17.1 on the M1 data
 
@@ -4199,8 +4380,8 @@ failing fixture still loads, so the check is what catches it. `AR171CheckTests` 
 | 12 | An `averb.*` has no validation price | check | `content.AR171.VerbPrice`: an armour verb with no `validation.verbDefencePermille` key in `items/armour.json` (the loader refuses a price naming no armour verb) |
 | 13 | A `prop.*` or `averb.*` display name matches a condition, affix, awareness state, behaviour profile, universal action, verb or property | check + deferral | `content.AR171.VerbName`: an armour verb's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's or a property's; `content.AR171.PropName`: a property's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's, an armour verb's or an earlier property's (it reads every `prop.*` record; the armour and shield ones joined in M1-17d-1); affixes M1-22; behaviour profiles M1-23; awareness states M1-35 |
 | 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb or gear property without a known hook is refused (`ArmourVerbHooks`, `PropertyHooks`); weapon-table properties bind by id or descriptor and give no hook; each record's outcome-change test in the PR that makes it live (M1-17d-1, M1-17d-2, M1-17f-1 (Raise, Shadowed, Sure-Footed, Low Stance), M1-17f-2 (Supple, Ghost Step, Forewarned, Hailguard), M1-17g-1 (Ringed, Double Ring, Unbowed), M1-17g-2 (Adamant; complete); the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
-| 15 | The AC envelope fails at any level, or a 6.4 guard fails at the lowest legal party AC | deferral | M1-22 (the envelope and the 6.4 guards need the enemies attack table and monster rows; `acEnvelope` arrives then); class ceilings M1-19 |
-| 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19 (class `armourTrainingCeiling` and `shieldTraining` data); the training offer kinds and the check M2 |
+| 15 | The AC envelope fails at any level, or a 6.4 guard fails at the lowest legal party AC | deferral | M1-22 (the envelope and the 6.4 guards need the enemies attack table and monster rows; `acEnvelope` arrives then); the class ceilings are data since M1-19a (`armourTrainingCeiling`, `shieldTraining`) |
+| 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19a built the class-data half: `armourTrainingCeiling` and `shieldTraining` in `classes/classes.json`, and the load rule that a class never starts above them (`ClassRecordTests.The_training_refusals_name_their_rule`); the training offer kinds and the check M2 |
 | 17 | Piece rules: location verb, `wornOn`, three families per location, nothing above Uncommon | deferral | M2 (pieces) |
 | 18 | A record flagged `srd` lacks `srdSource`, or an adapted record lacks `adapted` | check + refusal | `content.W211.SrdSource` (srd needs `srdSource`, adapted needs srd, on every family, on every property record and, since M1-18a, on every item record) and `content.AR171.SrdAdapted`, against the AR 15.1 lists `AR171Checks.SrdArmourFamilies` (leather, hide, chain shirt, chain mail, shield) and `AR171Checks.AdaptedArmourFamilies` (the four armours), and the AR 15 lists `AR171Checks.SrdProperties` and `AR171Checks.AdaptedProperties` (Fitted, Adamant); averbs take no `srd`, `srdSource` or `adapted` keys (every armour verb is original, AR 15) |
 | 19 | An issued monster loadout is Strained at any legal level shift | deferral | M1-22 |
@@ -4301,4 +4482,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** [M1-19](m1-vertical-slice.md#m1-19-class-records-and-hero-creation) (class records and hero creation), once M1-18c is merged; [M1-18](m1-vertical-slice.md#m1-18-healing-rests-and-supply) closes with that merge. M1-19's precondition is D-02: the SRD 5.2.1 check of the class wording, before any class record is written.
+**Next step to start:** [M1-19](m1-vertical-slice.md#m1-19-class-records-and-hero-creation) continues with M1-19b (the hero: a class on the unit, training, granted actions and creation), once M1-19a is merged; then M1-19c (the kit and run start), which closes M1-19.

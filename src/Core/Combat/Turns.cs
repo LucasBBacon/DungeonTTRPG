@@ -73,7 +73,7 @@ public static class Turns
 
     /// <summary>
     /// The attacks one Attack action makes for <paramref name="unit"/> (M1-16b-2 WA-38): the rules seam, 1 by default.
-    /// M1-19 (Extra Attack) replaces it with a fold over the unit, which is why it takes the state and the unit.
+    /// M2-04 (Extra Attack, level 5) replaces it with a fold over the unit, which is why it takes the state and the unit.
     /// </summary>
     internal static int AttacksPerAction(RulesContext rules, GameState s, UnitId unit)
     {

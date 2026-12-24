@@ -1,0 +1,342 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Dungeon.Core.ClassModel;
+using Dungeon.Core.Combat;
+using Dungeon.Core.Content;
+using Dungeon.Core.Items;
+using static Dungeon.Core.Content.ContentJson;
+
+namespace Dungeon.Core.Validation.Checks;
+
+/// <summary>
+/// The shared shape of the checks on the class layer's records (M1-19a): each reads the files it names and reports at the
+/// record's JSON path, a class at <c>$.classes[i]</c> (file order). A broken reference is a load refusal; what these checks
+/// fail still loads, so a check's failing fixture reaches the check.
+/// </summary>
+public abstract class ClassLayerCheck : IStaticCheck
+{
+    /// <summary>The check <paramref name="id"/>, reading <paramref name="files"/>.</summary>
+    protected ClassLayerCheck(string id, params string[] files)
+    {
+        Id = new CheckId(id);
+        Reads = [.. files];
+    }
+
+    /// <inheritdoc />
+    public CheckId Id { get; }
+
+    /// <inheritdoc />
+    public ImmutableArray<string> Reads { get; }
+
+    /// <inheritdoc />
+    public ImmutableArray<CheckFailure> Run(ContentSet content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var failures = ImmutableArray.CreateBuilder<CheckFailure>();
+        Check(content, (file, field, problem) => failures.Add(new CheckFailure(Id, file, field, problem)));
+        return failures.ToImmutable();
+    }
+
+    /// <summary>Checks <paramref name="content"/>, calling <paramref name="fail"/> with the file, the field and the problem.</summary>
+    protected abstract void Check(ContentSet content, Action<string, string, string> fail);
+
+    /// <summary>Calls <paramref name="visit"/> with the path and the record of each class, in file order.</summary>
+    private protected static void EachClass(ContentSet content, Action<string, ClassDefinition> visit)
+    {
+        var classes = content.RecordsIn(ClassesKind.File);
+        for (int i = 0; i < classes.Length; i++)
+        {
+            visit(Item("$.classes", i), (ClassDefinition)classes[i]);
+        }
+    }
+}
+
+/// <summary>
+/// <c>content.DH21.MissingRestDefensiveTool</c> (DH 12.1, 21.2): a class has exactly one feature tagged
+/// <c>restDefensiveTool</c>, and a tagged feature spends a pool that refills at a rest and heals the unit that has it
+/// (<c>heal.recovery</c>, subject <c>self</c>). DH 21.2's limit on the amount is not checked here: it is on the ability
+/// record, which M1-20 ships.
+/// </summary>
+public sealed class MissingRestDefensiveToolCheck : ClassLayerCheck
+{
+    private const string SelfHeal = "heal.recovery";
+
+    /// <summary>The check.</summary>
+    public MissingRestDefensiveToolCheck()
+        : base("content.DH21.MissingRestDefensiveTool", ClassesKind.File, PoolsKind.File)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail) =>
+        EachClass(content, (at, c) =>
+        {
+            string featuresField = Member(at, "features");
+            int tools = 0;
+            for (int i = 0; i < c.Features.Length; i++)
+            {
+                var feature = c.Features[i];
+                if (!feature.Tags.Contains(FeatureTag.RestDefensiveTool))
+                {
+                    continue;
+                }
+
+                tools++;
+                string featureAt = Item(featuresField, i);
+                if (feature.Pool is null || content.Find<PoolRecord>(feature.Pool) is not { Refill: RefillTag.Rest })
+                {
+                    fail(
+                        ClassesKind.File,
+                        Member(featureAt, "pool"),
+                        $"the rest tool \"{feature.Id}\" does not spend a pool that refills at a rest (DH 21.2).");
+                }
+
+                if (feature.Subject != FeatureSubject.Self || !feature.EffectKinds.Contains(SelfHeal))
+                {
+                    fail(
+                        ClassesKind.File,
+                        Member(featureAt, "effectKinds"),
+                        $"the rest tool \"{feature.Id}\" is not a {SelfHeal} with the subject self (DH 21.2).");
+                }
+            }
+
+            if (tools != 1)
+            {
+                fail(
+                    ClassesKind.File,
+                    featuresField,
+                    $"\"{c.Id}\" has {tools} features tagged restDefensiveTool; a class has exactly one (DH 21.2).");
+            }
+        });
+}
+
+/// <summary>
+/// <c>content.ABL145.CapOfEight</c> (AB 14.5): a class has at most <see cref="Cap"/> <see cref="PoolKind.Named"/> pools. A
+/// turn allowance is a frequency limit, not a named pool, and does not count (VG 7.8).
+/// </summary>
+public sealed class CapOfEightCheck : ClassLayerCheck
+{
+    /// <summary>The most named pools a class may have.</summary>
+    public const int Cap = 8;
+
+    /// <summary>The check.</summary>
+    public CapOfEightCheck()
+        : base("content.ABL145.CapOfEight", ClassesKind.File, PoolsKind.File)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail) =>
+        EachClass(content, (at, c) =>
+        {
+            int named = c.Pools.Count(id => content.Find<PoolRecord>(id) is { Kind: PoolKind.Named });
+            if (named > Cap)
+            {
+                fail(ClassesKind.File, Member(at, "pools"), $"\"{c.Id}\" has {named} named pools; the cap is {Cap} (AB 14.5).");
+            }
+        });
+}
+
+/// <summary>
+/// <c>content.ABL145.ClassPools</c> (AB 6.3, 14.5): a class has a pool that refills at a rest and one that refills at a camp.
+/// </summary>
+public sealed class ClassPoolsCheck : ClassLayerCheck
+{
+    /// <summary>The check.</summary>
+    public ClassPoolsCheck()
+        : base("content.ABL145.ClassPools", ClassesKind.File, PoolsKind.File)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail) =>
+        EachClass(content, (at, c) =>
+        {
+            foreach (var refill in new[] { RefillTag.Rest, RefillTag.Camp })
+            {
+                if (!c.Pools.Any(id => content.Find<PoolRecord>(id) is { } pool && pool.Refill == refill))
+                {
+                    fail(
+                        ClassesKind.File,
+                        Member(at, "pools"),
+                        $"\"{c.Id}\" has no pool with the refill \"{ClassJson.Token(refill)}\" (AB 14.5).");
+                }
+            }
+        });
+}
+
+/// <summary>
+/// <c>content.CL122.ForbiddenClassGrant</c> (CL 6.3, 12.2): no class feature, option rank or stance names an effect kind of
+/// <see cref="ClassEffectKinds.Forbidden"/>. Every option and stance record is read, whether or not a class lists it.
+/// </summary>
+public sealed class ForbiddenClassGrantCheck : ClassLayerCheck
+{
+    /// <summary>The check.</summary>
+    public ForbiddenClassGrantCheck()
+        : base("content.CL122.ForbiddenClassGrant", ClassesKind.File, OptionsKind.File, StancesKind.File)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail)
+    {
+        EachClass(content, (at, c) =>
+        {
+            for (int i = 0; i < c.Features.Length; i++)
+            {
+                CheckKinds(ClassesKind.File, Item(Member(at, "features"), i), c.Features[i].Id, c.Features[i].EffectKinds, fail);
+            }
+        });
+
+        var options = content.RecordsIn(OptionsKind.File);
+        for (int i = 0; i < options.Length; i++)
+        {
+            var option = (OptionDefinition)options[i];
+            string ranksField = Member(Item("$.options", i), "ranks");
+            for (int j = 0; j < option.Ranks.Length; j++)
+            {
+                CheckKinds(OptionsKind.File, Item(ranksField, j), option.Id, option.Ranks[j].EffectKinds, fail);
+            }
+        }
+
+        var stances = content.RecordsIn(StancesKind.File);
+        for (int i = 0; i < stances.Length; i++)
+        {
+            var stance = (StanceDefinition)stances[i];
+            CheckKinds(StancesKind.File, Item("$.stances", i), stance.Id, stance.EffectKinds, fail);
+        }
+    }
+
+    // Fails each forbidden kind of the effectKinds list at the path at, which belongs to the record id.
+    private static void CheckKinds(
+        string file, string at, string id, ImmutableArray<string> kinds, Action<string, string, string> fail)
+    {
+        for (int k = 0; k < kinds.Length; k++)
+        {
+            if (ClassEffectKinds.IsForbidden(kinds[k]))
+            {
+                fail(file, Item(Member(at, "effectKinds"), k), $"\"{id}\" grants \"{kinds[k]}\", which no class may grant (CL 6.3).");
+            }
+        }
+    }
+}
+
+/// <summary>
+/// <c>content.CL122.ClassGatedContent</c> (CL 12.2): no dungeon, encounter or reward names a class. Today that is an item's
+/// <c>tags</c>: none is the id of a loaded class, feature, option, pool or stance, or of a talent or subclass a ladder
+/// offers. A later record kind with a requirement or gate field is added here, with its file in <see cref="ClassLayerCheck.Reads"/>.
+/// </summary>
+public sealed class ClassGatedContentCheck : ClassLayerCheck
+{
+    /// <summary>The check.</summary>
+    public ClassGatedContentCheck()
+        : base("content.CL122.ClassGatedContent", ClassesKind.File, OptionsKind.File, PoolsKind.File, StancesKind.File, ItemsKind.File)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail)
+    {
+        var classIds = NamedRecords.Sorted(ClassLayerIds(content));
+        var items = content.RecordsIn(ItemsKind.File);
+        for (int i = 0; i < items.Length; i++)
+        {
+            var item = (ItemDefinition)items[i];
+            for (int j = 0; j < item.Tags.Length; j++)
+            {
+                if (NamedRecords.Contains(classIds, item.Tags[j]))
+                {
+                    fail(
+                        ItemsKind.File,
+                        Item(Member(Item("$.items", i), "tags"), j),
+                        $"\"{item.Id}\" names \"{item.Tags[j]}\" of the class layer; no content is gated by class (CL 12.2).");
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<string> ClassLayerIds(ContentSet content)
+    {
+        var classes = content.All<ClassDefinition>();
+        return classes.Select(c => c.Id)
+            .Concat(classes.SelectMany(c => c.Features).Select(f => f.Id))
+            .Concat(classes.SelectMany(c => c.Ladder).SelectMany(row => row.Options))
+            .Concat(content.All<OptionDefinition>().Select(o => o.Id))
+            .Concat(content.All<PoolRecord>().Select(p => p.Id))
+            .Concat(content.All<StanceDefinition>().Select(s => s.Id));
+    }
+}
+
+/// <summary>
+/// <c>content.CL10.ClassNames</c> (CL 10, 12.2 <c>NameCollision</c>): no name of the class layer (a class, a feature, an
+/// option, a stance, or a talent or subclass a ladder offers) equals any other name of <c>strings/en.json</c> or another name
+/// of the class layer. Every string of field <c>name</c> that is not a class-layer name belongs to another layer, whatever its
+/// key, so a new kind of record is compared without a change here. Case, and the spaces around and between words, do not
+/// count. One failure per name, at the later of two class-layer names; the ladder's names come last.
+/// </summary>
+public sealed class ClassNamesCheck : ClassLayerCheck
+{
+    private static readonly ImmutableArray<ContentKind> Sources = [new ClassesKind(), new OptionsKind(), new StancesKind()];
+
+    /// <summary>The check.</summary>
+    public ClassNamesCheck()
+        : base("content.CL10.ClassNames", ClassesKind.File, OptionsKind.File, StancesKind.File, NamingFiles.Strings)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail)
+    {
+        var names = ClassLayerNames(content);
+        var classKeys = NamedRecords.Sorted(names.Select(n => n.Key));
+        var others = content.All<StringEntry>()
+            .Where(entry => entry.Field == StringField.Name && !NamedRecords.Contains(classKeys, entry.Key))
+            .ToImmutableArray();
+        for (int i = 0; i < names.Length; i++)
+        {
+            var name = names[i];
+            string? clash = others.FirstOrDefault(o => SameText(o.Text, name.Text))?.Key
+                ?? names.Take(i).FirstOrDefault(n => SameText(n.Text, name.Text) && !string.Equals(n.Key, name.Key, StringComparison.Ordinal))?.Key;
+            if (clash is not null)
+            {
+                fail(name.File, name.Field, $"the name \"{name.Text}\" is also the string \"{clash}\" (CL 10).");
+            }
+        }
+    }
+
+    private static bool SameText(string a, string b) =>
+        string.Equals(OneSpaced(a), OneSpaced(b), StringComparison.OrdinalIgnoreCase);
+
+    // The words of a name with one space between them and none around them.
+    private static string OneSpaced(string text) =>
+        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    // The named records of the three kinds, then each ladder option. A talent two rows offer is one name, by its key.
+    private static ImmutableArray<ClassName> ClassLayerNames(ContentSet content)
+    {
+        var names = ImmutableArray.CreateBuilder<ClassName>();
+        foreach (var record in NamedRecords.Collect(content, Sources))
+        {
+            names.Add(new ClassName(record.File, record.Field, record.DisplayKey!, record.DisplayName));
+        }
+
+        EachClass(content, (at, c) =>
+        {
+            for (int i = 0; i < c.Ladder.Length; i++)
+            {
+                string optionsField = Member(Item(Member(at, "ladder"), i), "options");
+                for (int j = 0; j < c.Ladder[i].Options.Length; j++)
+                {
+                    string key = c.Ladder[i].Options[j] + ".name";
+                    names.Add(new ClassName(ClassesKind.File, Item(optionsField, j), key, content.Find<StringEntry>(key)!.Text));
+                }
+            }
+        });
+        return names.ToImmutable();
+    }
+
+    // A name of the class layer: where it is reported, its string key and its text.
+    private sealed record ClassName(string File, string Field, string Key, string Text);
+}

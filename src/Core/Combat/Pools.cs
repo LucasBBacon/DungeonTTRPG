@@ -13,8 +13,8 @@ public enum RefillTag { Turn, Fight, Rest, Camp, Never }
 
 /// <summary>
 /// A pool (AB 6.2; M1-10 plan call 7): its content id, its refill tag and its maximum, derived on demand for a unit
-/// (<see cref="NumberBase"/>: the state, the unit and the unit's folded derived numbers). The pool table is a code
-/// table on <see cref="RulesContext"/> until the pool content records arrive (M1-19).
+/// (<see cref="NumberBase"/>: the state, the unit and the unit's folded derived numbers). The pool table on
+/// <see cref="RulesContext"/> holds one for each class pool record of the content (M1-19a) and any a test passes.
 /// </summary>
 public sealed record PoolDefinition(string Id, RefillTag Refill, NumberBase Max);
 

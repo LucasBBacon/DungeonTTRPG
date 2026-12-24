@@ -58,7 +58,7 @@ public sealed class R1ExactEqualityCheck : NamedRecordCheck
 
     /// <summary>The check over the given kinds.</summary>
     public R1ExactEqualityCheck(IEnumerable<ContentKind> kinds)
-        : base("V24.R1ExactEquality", kinds)
+        : base("V24.R1ExactEquality", kinds, NamingFiles.Strings)
     {
     }
 
@@ -100,7 +100,7 @@ public sealed class R2RetiredReusedCheck : NamedRecordCheck
 
     /// <summary>The check over the given kinds.</summary>
     public R2RetiredReusedCheck(IEnumerable<ContentKind> kinds)
-        : base("V24.R2RetiredReused", kinds, NamingFiles.Retired)
+        : base("V24.R2RetiredReused", kinds, NamingFiles.Retired, NamingFiles.Strings)
     {
     }
 

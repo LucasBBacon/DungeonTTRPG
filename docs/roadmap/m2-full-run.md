@@ -167,6 +167,32 @@ Retort Strike (level 6), hooked after W 7.5 step 15 as AB 7.2 sets it
 Carried from M1-17b: AR 6.4's level-up line "AC +1: armour band" at
 levels 5 and 9 (bands change only there, which M1 never reaches).
 
+Carried from M1-19a:
+- Extra Attack (level 5, so M1 never reads it): `Turns.AttacksPerAction`
+  becomes a fold over the unit's class and level; a Binding Parry push
+  that moves the attacker out of reach forces a re-pick of its next
+  attack (M1-16e-2 lead's call 20); the budget stores one `ActionWeapon`,
+  so a second Loading weapon in the same action overwrites the first
+  (M1-16b-2 plan call 12). Extra Attack joins the `CREDITS.md` sentence
+  when its record ships (Vanguard design 18.1).
+- The by-level lists of `content/classes/` past level 3
+  (`ClassLevels.Built`), and `rankSchedule`.
+- `content.ABL145.CapOfEight` counts the named pools a class lists; this
+  step adds the offers that create pools (AB 14.5, CL-2).
+- The class fields refused in M1-19a (`offerLanes`, `offerExcludes`,
+  `triggerMenu`, `leans`, `level1MechanicIds`, `signatureEvents`,
+  `signatureVerb`, `seedTarget`, `companionMainAbility`, `scalesBy`,
+  `rankOverride`, weapon-training filter expressions) arrive with the
+  step that first reads each. `creationPicks.stance` becomes optional
+  with the first class that has no stance.
+- `stance.bar_the_way` gains `setHit` and `slipPast` with the Redoubt
+  clause and the `onSetHit` and `slipPastProvokes` triggers (Vanguard
+  design 7.4, 7.11, 8.2); `StanceTrigger` gains `SlipPast`.
+- From M1-16b-2: `weaponAttack` records accept only `{shape: single}`;
+  lift `AbilityRules.CheckWeaponAttack` rules 4-6 when a class
+  `weaponAttack` ability needs its own target spec (M1-16b-2 plan call 6;
+  REC lead's call 1), unless an earlier step writes one.
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -203,6 +229,17 @@ not 2 (lead's call 14: `AbilityUse.Fold` throws on any other bonus).
 W 7.5 step 6b, after step 6 / 6a in AB 7.2's order (M1-16b ruling 4;
 [M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md) 1.4).
 
+Carried from M1-19a, for this step, M2-07 and M2-08: each class's rest
+tool is a self heal of at most 500 permille of Recovery, or an effect
+kind on the approved defensive list (`restDefensiveKinds`, DH 21.2).
+`content.DH21.MissingRestDefensiveTool` accepts only a self heal until
+the first class that uses the list adds it.
+
+Carried from M1-19a (final review, deferred;
+[README notes](README.md#m1-19a-notes-for-owners)): the class checks have no
+test for two failures on one class, a second class, a forbidden kind on
+another feature, or a rest pool edited in `pools.json`.
+
 **Done when:**
 - [ ] SH 12.1 named tests pass; `OpeningCeiling`, `HideLimit`,
   `TricksPickerSize` pass.
@@ -217,6 +254,9 @@ W 7.5 step 6b, after step 6 / 6a in AB 7.2's order (M1-16b ruling 4;
 **Implements:** ARC 12, 15; prerequisites EL-1, LM-0, DEP-A1.
 
 **Depends on:** M2-06.
+
+Carried from M1-19a: the rest tool's 500 permille limit and approved
+defensive list, as written in [M2-06](#m2-06-the-shade).
 
 **Done when:**
 - [ ] ARC 14.2 validators and 13.1 tests pass.
@@ -233,6 +273,9 @@ HR-21, HR-22, HR-24.
 
 **Depends on:** M2-07.
 
+Carried from M1-19a: the rest tool's 500 permille limit and approved
+defensive list, as written in [M2-06](#m2-06-the-shade).
+
 **Done when:**
 - [ ] HR 14.2 validators and HR 8.9 spell tests pass.
 - [ ] `NoHealInDefaults` passes.
@@ -243,9 +286,17 @@ HR-21, HR-22, HR-24.
 
 **Goal:** All six class picks start with their designed kits.
 
-**Implements:** SK 4.5, 10; SK-2, SK-11.
+**Implements:** SK 4.5, 10; SK-2, SK-11; SK 4.6; SK-9 (carried from
+M1-19a).
 
 **Depends on:** M2-08.
+
+Carried from M1-19a: the player may rearrange the ability array at
+creation (character stat model 5.1), which M1 does not offer, with the
+creation warnings that need it (SK 4.6, SK-9): a kit item that is
+Strained, or an AC below the pick's `kit.acFloor`. A warning never
+blocks. SK 4.6 also has `Floor1ClassSpread` gain a "worst legal
+rearrangement" arm, reported outside the mean.
 
 **Done when:**
 - [ ] V21 (g)–(j) pass; `KitDisplayInert` passes; every kit family has a
@@ -285,6 +336,10 @@ templates.
 **Implements:** RS 6.3, 8, 12; RT-1, RT-2; FL 7 (all grammars), 12.
 
 **Depends on:** M2-10.
+
+Carried from M1-19a: each requirement or gate field on a record this step
+ships joins `ClassGatedContentCheck`, with its file in the check's
+`Reads` (CL 12.2: no content is gated by class).
 
 **Done when:**
 - [ ] V1–V5 and V7 pass; V5 `RouteEnumeration` covers every drawable
@@ -353,6 +408,10 @@ misses its target.
 - Padlocked containers (the pen box).
 - Hazards in `Drops.Square`.
 
+Carried from M1-19a: each requirement or gate field on a record this step
+ships joins `ClassGatedContentCheck`, with its file in the check's
+`Reads` (CL 12.2: no content is gated by class).
+
 **Done when:**
 - [ ] V11 full passes; `trapDigest` recorded.
 - [ ] The Barb halves per part, with its condition on a failure only
@@ -409,6 +468,10 @@ Decide whether that is accepted.
 - `StealthOpenable` in force.
 - A `genVersion` bump, and the M1-39 goldens re-recorded.
 
+Carried from M1-19a: each requirement or gate field on a record this step
+ships joins `ClassGatedContentCheck`, with its file in the check's
+`Reads` (CL 12.2: no content is gated by class).
+
 **Done when:**
 - [ ] V12 full passes; `V12FloorFallback` < 1% over the release set.
 - [ ] Every theme × floor × party size × band × tier fills every slot.
@@ -430,6 +493,10 @@ Carried from M1-18c: the sundries of DH-40, in the draw order of DH 12.5
 - From floor 2, `offensiveSundryMin` 1 and `offensiveSundryMax` 2.
 - Found supply on floors 2-5, with `supplyMainPathMin` 1 (HE-4). M1-33
   does floor 1.
+
+Carried from M1-19a: each requirement or gate field on a record this step
+ships joins `ClassGatedContentCheck`, with its file in the check's
+`Reads` (CL 12.2: no content is gated by class).
 
 **Done when:**
 - [ ] V13, V14, V15 full pass.
