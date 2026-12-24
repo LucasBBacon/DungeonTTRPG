@@ -1978,6 +1978,17 @@ listed in `content/README.md`):
   `companionMainAbility`, `scalesBy` and, on options, `rankOverride`
   (M2).
 
+**As built in M1-19b** (`src/Core/Classes/Classes.cs`, `HeroCreation.cs`):
+
+- the `grants[]` rows up to the hero's level are merged into
+  `Unit.Abilities` at creation. A row that repeats an ability of an
+  earlier row is refused at load;
+- pool maximums and training are read from the record each time and never
+  stored on the unit;
+- `HeroCreation` takes its default picks from `creationPicks` and
+  `suggestedArray`, and shows `ladder[]` with the features of each level.
+  Its creation row offers the class's `stances[]`.
+
 ### 12.2 Content validation
 
 **(change SV-20)** This suite is registered as `content.*` rows with the

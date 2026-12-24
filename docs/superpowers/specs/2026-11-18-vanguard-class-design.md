@@ -2288,6 +2288,10 @@ Each case states its expected outcome; the test confirms it.
   `creationPicks`, and where `subject` and `trigger` are not written yet
   are in the "As built in M1-19a" note of classes concepts 12.1.
 
+**As built in M1-19b:** `stanceIds[]` in the table below is
+`Unit.Class.Stances`, sorted by id. It is saved and digested, and no rule
+reads it until Bar the Way is built (M1-20).
+
 **Unit state (lead's call), with each reset event:**
 
 | Field | Holds | Reset or cleared |
@@ -2554,15 +2558,17 @@ read 2026-12-24. The crit half was done for M1-09 (2026-11-27,
 issue #12).
 
 In this section VG is this document, AB the ability model, CL the
-classes design, DH the death and healing design, ST the character stat
-model and W the weapons design.
+classes design, CO the conditions design, DH the death and healing
+design, SM the character stat model and W the weapons design. D-02, D-16,
+D-18 and D-24 are
+[roadmap decisions](../../roadmap/README.md#open-decisions).
 
 | Project | SRD 5.2.1 (paraphrased) | Verdict |
 |---|---|---|
 | **Patch Up** (VG 7.2; AB 6.6; DH 8, 12.1) | Fighter level 1, Second Wind, p. 48 (uses, p. 47): a Bonus Action heals 1d10 + Fighter level; 2 uses, 3 from level 4, 4 from level 10; one use back on a Short Rest, all on a Long Rest | **Adapted, documented** (DH-10). Same level and action cost. Heals Recovery instead of a roll; pool 1, then 2 from level 6; the whole pool refills at a rest. Tactical Mind and Tactical Shift are not used. Renamed (naming pass 5.1.9) |
 | **Onslaught** (VG 7.3; AB 6.4, 6.6) | Fighter level 2, Action Surge, p. 48: one more action on your own turn, except the Magic action; 1 use per Short or Long Rest; 2 from level 17, one per turn | **Adapted, documented** (VG-6; AB 6.2). Level 1, not 2; a `camp` pool, not a rest one; 2 from level 5; one per turn through the camp-spend rule. The Magic-action exception is **deliberately not taken** (adaptation 1 below). Renamed (naming pass 5.1.10) |
 | **Extra Attack** (AB 7.2; CL 7.4; VG 5.5) | Fighter level 5, Extra Attack, p. 48: two attacks per Attack action on your own turn. Multiclassing, p. 25: it does not stack. Attack [Action], p. 177: movement may come between the attacks | **Match.** Name kept (allowlisted, naming pass 4.5 N5d). Level 5, so M1 has no record of it (carried to M2-04) |
-| **Shove** (AB 7.2; ST 6; VG 7.1; `act.shove`, `act.shove_prone`, built in M1-14a) | Rules Glossary, Unarmed Strike, Shove, p. 190: replaces an attack; a target within 5 feet and at most one size larger saves with Strength or Dexterity against 8 + Strength + Proficiency Bonus, or is pushed 5 feet or knocked Prone | Cost, reach, size limit and outcome **match**; the contest is **adapted and settled**: Athletics against 10 + the target's Fortitude (ST 6; AB 7.2) (adaptation 2 below). The outcome is chosen before the roll, as two records. Name kept (allowlisted). No shipped record changes |
+| **Shove** (AB 7.2; SM 6; VG 7.1; `act.shove`, `act.shove_prone`, built in M1-14a) | Rules Glossary, Unarmed Strike, Shove, p. 190: replaces an attack; a target within 5 feet and at most one size larger saves with Strength or Dexterity against 8 + Strength + Proficiency Bonus, or is pushed 5 feet or knocked Prone | Cost, reach, size limit and outcome **match**; the contest is **adapted and settled**: Athletics against 10 + the target's Fortitude (SM 6; AB 7.2) (adaptation 2 below). The outcome is chosen before the roll, as two records. Name kept (allowlisted). No shipped record changes |
 | **Opportunity attack** (W 8; `react.opportunity`, new in M1-19a). Not one of D-02's four: checked because the designs' headers ask for a check before any SRD-shaped record | Combat, p. 15, and Rules Glossary, p. 185: when a creature you can see leaves your reach by its own movement, a Reaction makes one melee attack with a weapon or an Unarmed Strike, right before it leaves. The Disengage action prevents it, and so does being moved without using your own movement or actions | Trigger, timing, cost and Disengage **match**. **Adapted, documented** (W 8): a Hidden mover and a step of fleeing fear do not provoke (M1-16d owner answers 12 and 16); the attack is picked in a fixed order that adds the haft strike, shield bash and improvised attack (owner answers 9 and Q6 (b)); a policy decides whether to react. Name kept (allowlisted) |
 
 **The two adaptations** were taken by the lead under the owner's
@@ -2595,26 +2601,26 @@ the class grant makes these actions playable for a hero. Source: the SRD
 5.2.1 PDF (CC-BY-4.0),
 `https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf`,
 in the text copy made on 2026-12-24. The Shove and the opportunity
-attack were checked above and are not repeated. SM is the character stat
-model (ST above) and CO the conditions design.
+attack were checked above and are not repeated.
 
 | Project | SRD 5.2.1 (paraphrased) | Verdict |
 |---|---|---|
 | **Attack** (AB 7.1, 7.2; W 13; `act.attack`) | Attack, p. 177: one attack with a weapon or an Unarmed Strike; a weapon may be drawn or stowed with each attack; movement between attacks. Unarmed Strike, p. 190: Strength + proficiency to hit, 1 + Strength bludgeoning | **Match.** **Adapted, documented:** no free draw or stow; changing weapons is the set swap, a bonus action (AB 7.2). Name kept (allowlisted) |
-| **Dash** (AB 7.2; D-18; `act.dash`) | Dash, p. 180: an action; extra movement this turn equal to Speed after modifiers | **Match.** The amount is fixed at the Dash; a unit at speed 0 gains 0. (M1-10's comparison was from memory; this is the check.) Name kept (allowlisted) |
+| **Dash** (AB 7.2; roadmap D-18; `act.dash`) | Dash, p. 180: an action; extra movement this turn equal to Speed after modifiers | **Match.** The amount is fixed at the Dash; a unit at speed 0 gains 0. (M1-10's comparison was from memory; this is the check.) Name kept (allowlisted) |
 | **Disengage** (AB 7.2; `act.disengage`) | Disengage, p. 181, and p. 15: an action; your movement provokes no Opportunity Attacks for the rest of the turn | **Match.** It also stops Receive, which is the project's own. The bit lasts to the unit's next turn start, not to the turn's end; the two are equal while no unit moves by its own movement off its turn. Name kept (allowlisted) |
 | **Dodge** (AB 7.2; CO 18 Dodging; `act.dodge`) | Dodge, p. 181: an action; until your next turn, attacks against you by attackers you can see have Disadvantage and Dexterity saves have Advantage; lost while Incapacitated or at Speed 0 | Cost, length, both benefits and the Incapacitated end **match**. **Adapted** (adaptation 4 below): it also works against an unseen attacker and at speed 0. Name kept (allowlisted) |
-| **Drop prone** and standing (CO 18 Prone; D-18; `act.drop_prone`) | Dropping Prone, p. 14: free on your turn, but not at Speed 0. Prone, p. 186: getting up costs half your Speed and is impossible at Speed 0 | Cost and the Prone effects **match**. **Adapted** (adaptation 5 below): at speed 0 a unit may drop prone, and stands with its action (D-18, agreed 2026-11-27). "Drop prone" is a placeholder name |
+| **Drop prone** and standing (CO 18 Prone; roadmap D-18; `act.drop_prone`) | Dropping Prone, p. 14: free on your turn, but not at Speed 0. Prone, p. 186: getting up costs half your Speed and is impossible at Speed 0 | Cost and the Prone effects **match**. **Adapted** (adaptation 5 below): at speed 0 a unit may drop prone, and stands with its action (roadmap D-18, agreed 2026-11-27). "Drop prone" is a placeholder name |
 | **Grapple**, Escape and Release (AB 7.2; SM 6; CO 18 Grappled, Grappling; `act.grapple`) | Unarmed Strike, Grapple, p. 190: replaces an attack; a target within 5 feet and at most one size larger saves with Strength or Dexterity against 8 + Strength + Proficiency Bonus or is Grappled; needs a free hand. Grappling and Grappled, p. 182: one grapple per hand; Speed 0; Disadvantage on attacks at anyone but the grappler; double cost to drag, except a much smaller target; escape is an action, Athletics or Acrobatics against the same DC; ends if the grappler is Incapacitated or out of range; release is free | Cost, reach, size limit, the Grappled effects, the escape's cost and skills, the ends and the release **match**. **Adapted, documented:** the contest (Athletics against 10 + Fortitude; Escape against 10 + the holder's Fortitude; adaptation 2 above); one grapple per holder (M1-14a owner ruling 5); a successful Escape also stands the unit up (CO 18); the drag always costs double. **Adapted** (adaptation 3 below): no free hand is needed. Name kept (allowlisted) |
 | **Hide** (AB 7.2; SM 6; CO 18 Hidden; `act.hide`) | Hide, p. 183: an action; a DC 15 Stealth check, behind cover or in darkness and out of every enemy's sight; success gives the Invisible condition (p. 184) and the total is the DC to find you; ends on a sound, on being found, on an attack roll | **Adapted, documented** (SM 6; M1-14a owner ruling 7). Same: the action, the skill, "no enemy sees you", advantage on its attacks, ended by attacking or being found. Different: the difficulty is the highest enemy passive Perception; no separate cover test; an unnoticed unit cannot be single-targeted; it ends at a turn end within 3 squares of an enemy that sees it. Name kept (allowlisted) |
 | **Search** (AB 7.2; CO 18 Hidden; `act.search`) | Search, p. 187: an action; a Wisdom (Perception) check to find a concealed creature; the DC is the hider's check total (p. 183) | **Adapted, documented** (SM 6; enemies A-10; owner ruling 7). The difficulty is the hider's passive Stealth, since no roll is stored; one roll per hidden enemy in sight; hidden units only. Name kept (allowlisted) |
 | **Off-hand attack** (AB 7.2; W 11.3; `act.offhand`) | Light, p. 89: after an Attack-action attack with a Light weapon, one Bonus Action attack with a different Light weapon, without a positive ability modifier to damage | **Match.** Neither Vanguard kit set holds a light weapon |
-| **Frighten** (AB 7.2; SM 6; `act.frighten`) | No such action (Influence, p. 184, changes an attitude and applies no condition). Frightened, p. 182: Disadvantage on checks and attacks while the source is in sight; cannot move closer | **Not in the SRD** (the action). The condition **matches**; a Frightened mover provoking no opportunity attack is the project's (D-24) |
-| **Rally** (AB 7.2; D-16; `act.rally`) | No such action | **Not in the SRD** |
+| **Frighten** (AB 7.2; SM 6; `act.frighten`) | No such action (Influence, p. 184, changes an attitude and applies no condition). Frightened, p. 182: Disadvantage on checks and attacks while the source is in sight; cannot move closer | **Not in the SRD** (the action). The condition **matches**; a Frightened mover provoking no opportunity attack is the project's (roadmap D-24) |
+| **Rally** (AB 7.2; roadmap D-16; `act.rally`) | No such action | **Not in the SRD** |
 
 **The three adaptations**, taken by the lead under the owner's
-delegation on 2026-12-24 and listed in the roadmap README's M1-19b notes
-for owners. Each can still be changed:
+delegation on 2026-12-24 and listed in the roadmap README's
+[M1-19b notes](../../roadmap/README.md#m1-19b-notes-for-owners). Each can
+still be changed:
 
 3. **A grapple needs no free hand.** The SRD asks for one, and allows
    one grapple per hand. Here hands are positions in a weapon set and
@@ -2635,7 +2641,7 @@ for owners. Each can still be changed:
    that two SRD limits are left out is new.
 5. **A unit at speed 0 may drop prone, and stands with its action.** The
    SRD allows neither at Speed 0. The stand was agreed on 2026-11-27
-   (D-18; M1-10 rulings 2.3). CO 18 Prone says that dropping prone
+   (roadmap D-18; M1-10 rulings 2.3). CO 18 Prone says that dropping prone
    deliberately is free, with no speed condition; only the note of the
    SRD difference is new.
 
