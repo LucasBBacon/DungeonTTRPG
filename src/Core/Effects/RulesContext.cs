@@ -173,8 +173,8 @@ public sealed class RulesContext
     /// Builds the context for <paramref name="content"/>'s effect definitions. Each registry defaults to its core
     /// table (<see cref="DerivedNumbers.Core"/>, <see cref="RollTargets.Core"/>, <see cref="RuleEvents.Core"/>,
     /// <see cref="HookRegistry.Core"/>, <see cref="Flags.Core"/>); tests pass their own. The pool table (M1-10 plan
-    /// call 7) is the content's class pool records, which hold 0 for every unit until M1-19b gives a unit its class, plus
-    /// the fixture <paramref name="pools"/>, ordinal by id. Throws
+    /// call 7) is the content's class pool records, each holding its maximum for a unit whose class lists it and 0 for any
+    /// other (<see cref="Classes.PoolMax"/>), plus the fixture <paramref name="pools"/>, ordinal by id. Throws
     /// <see cref="ContentLoadException"/> naming the definition's file and path when an <c>add</c>, <c>halve</c> or
     /// <c>zero</c> target names no derived number, a <c>halve</c> or <c>zero</c> targets a number whose rule is not
     /// <see cref="NumberRule.Speed"/>, a <c>rollMode</c> target names no roll target, a <c>flag</c> target is not one of
@@ -182,8 +182,8 @@ public sealed class RulesContext
     /// action names no registered hook, or a <c>unitDied</c> trigger gives an effect <c>"to": "subject"</c> (the subject
     /// has been removed). Throws <see cref="ArgumentException"/> if a registry repeats an id, or a derived
     /// number has no base, has a cap but is not an <see cref="NumberRule.AbilityScore"/> number, or has a floor but is an
-    /// <see cref="NumberRule.AbilityScore"/> or <see cref="NumberRule.Speed"/> number, or a pool is null, has an id
-    /// that is not a content id, an undefined refill tag or no maximum, or repeats an id.
+    /// <see cref="NumberRule.AbilityScore"/> or <see cref="NumberRule.Speed"/> number, or a fixture pool is null, has an
+    /// id that is not a content id, an undefined refill tag or no maximum, or repeats the id of a fixture or content pool.
     /// The ability table (M1-11 Task 3) is the content's ability records plus the code-built <paramref name="abilities"/>,
     /// ordinal by id; <see cref="ArgumentException"/> if a definition is null or an id repeats, and
     /// <see cref="ContentLoadException"/> naming the definition's file and path when a pool or an effect it names does not exist.
@@ -1559,16 +1559,17 @@ public sealed class RulesContext
         return sorted;
     }
 
-    // A content pool belongs to the classes that list it (CL 12.1). No unit names a class until M1-19b, so its maximum is 0
-    // for every unit: a use of it is refused NoUsesLeft, and nothing a classless unit does changes.
-    private static PoolDefinition FromContent(PoolRecord record) => new(record.Id, record.Refill, _ => 0);
+    // A content pool belongs to the classes that list it (CL 12.1). For any other unit its maximum is 0, so a use of it is
+    // refused NoUsesLeft.
+    private static PoolDefinition FromContent(PoolRecord record) =>
+        new(record.Id, record.Refill, a => Classes.PoolMax(a.Rules, a.Unit, record));
 
+    // The content's pools and the fixture pools, ordinal by id. Only the fixture pools are checked: the loader has checked
+    // the content's.
     private static ImmutableArray<PoolDefinition> SortedPools(
         ImmutableArray<PoolRecord> fromContent, ImmutableArray<PoolDefinition> pools)
     {
-        var sorted = fromContent
-            .Select(FromContent)
-            .Concat(pools)
+        var sorted = pools
             .Select(p => p ?? throw new ArgumentException("A pool is null.", nameof(pools)))
             .Select(p => ContentId.IsValid(p.Id)
                 ? p
@@ -1589,7 +1590,16 @@ public sealed class RulesContext
             }
         }
 
-        return sorted;
+        foreach (var pool in sorted)
+        {
+            if (fromContent.Any(r => string.Equals(r.Id, pool.Id, StringComparison.Ordinal)))
+            {
+                throw new ArgumentException(
+                    $"Fixture pool \"{pool.Id}\" repeats a content pool of {PoolsKind.File}.", nameof(pools));
+            }
+        }
+
+        return sorted.Concat(fromContent.Select(FromContent)).OrderBy(p => p.Id, StringComparer.Ordinal).ToImmutableArray();
     }
 
     private static ImmutableArray<AbilityDefinition> SortedAbilities(

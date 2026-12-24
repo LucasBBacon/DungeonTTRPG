@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_thirty_five()
+    public void Gen_version_is_one_and_rules_version_is_thirty_six()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-19a: class, option, stance and pool records; react.opportunity.
-        Assert.Equal(35, RulesVersion.Current);
+        // M1-19b: a unit's class; class pool maximums; training from the class record.
+        Assert.Equal(36, RulesVersion.Current);
     }
 }

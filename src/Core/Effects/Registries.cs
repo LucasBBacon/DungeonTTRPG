@@ -49,6 +49,9 @@ public sealed class NumberBaseArgs
         Unit = unit;
     }
 
+    /// <summary>The rules in force, for a content pool's maximum, which the unit's class decides (<see cref="ClassModel.Classes.PoolMax"/>).</summary>
+    internal RulesContext Rules => _rules;
+
     /// <summary>The state the number is folded on.</summary>
     public GameState State { get; }
 
@@ -77,7 +80,7 @@ public sealed class NumberBaseArgs
     /// The unit's AC base parts (<see cref="Armour.PartsOf"/>; M1-17b lead's call 2, critic B1): its armour value, Dexterity
     /// mode and cap, and active-set shield part. They read the armour slot, the active set's off hand, the seams and the
     /// level, and no derived number, so the base still reads Dexterity through <see cref="Number"/> and the cycle guard
-    /// holds. The rules are not exposed.
+    /// holds.
     /// </summary>
     internal ArmourParts ArmourParts => Armour.PartsOf(_rules, State, Unit);
 

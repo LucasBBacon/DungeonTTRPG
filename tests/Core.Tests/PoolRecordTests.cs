@@ -1,3 +1,4 @@
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
@@ -77,11 +78,87 @@ public class PoolRecordTests
     }
 
     [Fact]
-    public void A_fixture_pool_repeating_a_content_id_is_refused()
+    public void A_Vanguard_holds_its_three_pools_at_each_built_level()
+    {
+        var rules = ClassFixtures.Rules;
+        for (int level = 1; level <= ClassLevels.Built; level++)
+        {
+            var s = GameState.Create(GridMap.Parse("..."), [ClassFixtures.Vanguard(1, 0, 0, level)], 7);
+            foreach (var (pool, max) in new[] { ("pool.second_wind", 1), ("pool.surge", 1), ("pool.techniques", 2) })
+            {
+                Assert.Equal(max, Pools.Max(rules, s, Hero, pool));
+                Assert.Equal(max, Pools.Current(rules, s, Hero, pool));
+                Assert.Equal(CommandError.None, Pools.CheckSpend(rules, s, Hero, pool, max));
+                Assert.Equal(CommandError.NoUsesLeft, Pools.CheckSpend(rules, s, Hero, pool, max + 1));
+
+                var (ok, spent) = Pools.Spend(rules, s, Hero, pool, max);
+                Assert.True(ok);
+                Assert.Equal(CommandError.NoUsesLeft, Pools.CheckSpend(rules, spent, Hero, pool, 1));
+            }
+        }
+    }
+
+    /// <summary>The class, not the presence of one, decides: a second class that does not list Patch Up's pool.</summary>
+    [Fact]
+    public void A_unit_without_the_class_has_no_Patch_Up()
+    {
+        var rules = RulesContext.Create(ItemFixtures.RepositoryWith(ClassFixtures.OtherClass()));
+        var s = GameState.Create(
+            GridMap.Parse("..."),
+            [ClassFixtures.Vanguard(1, 0, 0), ClassFixtures.Vanguard(2, 1, 0) with { Class = new UnitClass(ClassFixtures.OtherId) }, U(3, 2, 0)],
+            7);
+
+        Assert.Equal([1L, 0L, 0L], s.Units.Select(u => Pools.Max(rules, s, u.Id, "pool.second_wind")));
+        Assert.Equal([1L, 1L, 0L], s.Units.Select(u => Pools.Max(rules, s, u.Id, "pool.surge")));
+        Assert.Equal(CommandError.None, Pools.CheckSpend(rules, s, new UnitId(1), "pool.second_wind", 1));
+        Assert.Equal(CommandError.NoUsesLeft, Pools.CheckSpend(rules, s, new UnitId(2), "pool.second_wind", 1));
+        Assert.Equal(CommandError.NoUsesLeft, Pools.CheckSpend(rules, s, new UnitId(3), "pool.second_wind", 1));
+    }
+
+    /// <summary>The maximum is the record's entry for the unit's own level. Every shipped record is flat, so one is edited.</summary>
+    [Fact]
+    public void A_class_pool_maximum_is_read_at_the_units_level()
+    {
+        var rules = RulesContext.Create(ItemFixtures.RepositoryWith(Swap(File, "\"byLevel\": [2, 2, 2]", "\"byLevel\": [2, 3, 4]")));
+        var s = GameState.Create(
+            GridMap.Parse("..."),
+            [ClassFixtures.Vanguard(1, 0, 0, 1), ClassFixtures.Vanguard(2, 1, 0, 2), ClassFixtures.Vanguard(3, 2, 0, 3)],
+            7);
+
+        Assert.Equal([2L, 3L, 4L], s.Units.Select(u => Pools.Max(rules, s, u.Id, "pool.techniques")));
+    }
+
+    [Fact]
+    public void A_rest_refill_fills_a_Vanguards_rest_pools_and_not_its_camp_pool()
+    {
+        var rules = ClassFixtures.Rules;
+        var s = GameState.Create(
+            GridMap.Parse("..."),
+            [ClassFixtures.Vanguard(1, 0, 0) with { Spent = [new("pool.second_wind", 1), new("pool.surge", 1), new("pool.techniques", 2)] }],
+            7);
+
+        var rested = Pools.RefillAll(rules, s, RefillTag.Rest);
+        Assert.Equal((1L, 0L, 2L), (
+            Pools.Current(rules, rested, Hero, "pool.second_wind"),
+            Pools.Current(rules, rested, Hero, "pool.surge"),
+            Pools.Current(rules, rested, Hero, "pool.techniques")));
+    }
+
+    /// <summary>
+    /// A guard for M1-20 to edit: until it ships Patch Up and Onslaught, nothing in the content spends a unit's pool, so the
+    /// maximums above are read by no use.
+    /// </summary>
+    [Fact]
+    public void No_repository_ability_spends_a_unit_pool() =>
+        Assert.All(ItemFixtures.Repository().All<AbilityDefinition>(), a => Assert.Null(a.Pool));
+
+    [Fact]
+    public void A_fixture_pool_repeating_a_content_id_names_the_content_file()
     {
         var ex = Assert.Throws<ArgumentException>(
             () => RulesContext.Create(ItemFixtures.Repository(), pools: [new("pool.surge", RefillTag.Camp, _ => 1)]));
-        Assert.Contains("\"pool.surge\" is registered twice", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("Fixture pool \"pool.surge\" repeats a content pool of classes/pools.json.", ex.Message, StringComparison.Ordinal);
+        Assert.Equal("pools", ex.ParamName);
     }
 
     // --- Turn allowances ---
