@@ -52,7 +52,9 @@ public class OptionRecordTests
     [Fact]
     public void Rising_ranks_load()
     {
-        var set = ItemFixtures.RepositoryWith(Swap(File, HewRank, HewRank + ", {\"rank\": 2, \"minClassLevel\": 5, \"effectKinds\": [\"damage.extraDice\"]}"));
+        var two = Swap(File, HewRank, HewRank + ", {\"rank\": 2, \"minClassLevel\": 5, \"effectKinds\": [\"damage.extraDice\"]}");
+        RefusedSaying(File, "$.options[1].ranks[1]", "there is no line string \"option.vanguard.hew.rank2.text\"", two);
+        var set = ItemFixtures.RepositoryWith(two, Append("strings/en.json", "{\"key\": \"option.vanguard.hew.rank2.text\", \"text\": \"Test.\", \"field\": \"line\"}"));
         Assert.Equal(2, set.Find<OptionDefinition>("option.vanguard.hew")!.RankAt(5));
     }
 

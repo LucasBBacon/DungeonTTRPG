@@ -59,7 +59,7 @@ public sealed record StanceDefinition(
 /// <c>subject</c>, <c>trigger</c> and <c>keyedTriggers</c> (may be empty). Refused at <c>$.stances[i].&lt;key&gt;</c>: no effect
 /// kind, one <see cref="ClassEffectKinds"/> does not know, or one of a condition without a <c>flag</c>; a subject other than
 /// <c>self</c> or <c>mover</c>; a trigger other than <c>keyedHit</c>; a repeated effect kind or keyed trigger; a stance
-/// without its name string <c>&lt;id&gt;.name</c>.
+/// without its name string <c>&lt;id&gt;.name</c> or its line string <c>&lt;id&gt;.text</c>.
 /// </summary>
 public sealed class StancesKind : ContentKind, INamedRecordSource
 {
@@ -95,7 +95,9 @@ public sealed class StancesKind : ContentKind, INamedRecordSource
         var rows = set.RecordsIn(FileName);
         for (int i = 0; i < rows.Length; i++)
         {
-            ClassJson.NeedString(set, FileName, Member(Item("$.stances", i), "id"), rows[i].Id + ".name", StringField.Name);
+            string at = Member(Item("$.stances", i), "id");
+            ClassJson.NeedString(set, FileName, at, rows[i].Id + ".name", StringField.Name);
+            ClassJson.NeedString(set, FileName, at, rows[i].Id + ".text", StringField.Line);
         }
     }
 

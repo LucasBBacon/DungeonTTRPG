@@ -74,6 +74,12 @@ public class EmpowerLineTests
     [InlineData("[\"control\"]", "[\"control\"], \"damage\": [{\"flat\": 1}]", "$.lines[8].damage", "")] // no line adds dice or flat damage
     public void Line_refusals(string from, string to, string field, string says) => RefusedSaying(File, field, says, Swap(File, from, to));
 
+    [Fact]
+    public void A_line_without_its_text_is_refused() =>
+        RefusedSaying(
+            File, "$.lines[5].ranks[0]", "there is no line string \"empower.push.rank1.text\"",
+            Swap("strings/en.json", "\"empower.push.rank1.text\"", "\"empower.push.text\""));
+
     // The failing fixture FlagNotCondition needs: a mark whose kind a condition has.
     [Fact]
     public void A_marked_line_may_name_a_conditions_kind() =>

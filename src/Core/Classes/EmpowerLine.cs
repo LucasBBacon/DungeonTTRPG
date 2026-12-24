@@ -52,8 +52,8 @@ public sealed record EmpowerLine(
 /// ordinal by verb. Every key but <c>flag</c> is required: <c>verbId</c>, <c>wave</c>, <c>tags</c>, <c>payable</c> and
 /// <c>ranks</c>, as an option's. Refused at <c>$.lines[i].&lt;key&gt;</c>: a verb out of order, one that names no record, and
 /// <c>verb.aim</c> and <c>verb.graze</c>, which have no line; a wave that is not the verb's; no tag; what
-/// <see cref="OptionsKind"/> refuses in tags and ranks, except that a line with a <c>flag</c> may name what a condition does.
-/// No rule of play reads the lines yet.
+/// <see cref="OptionsKind"/> refuses in tags and ranks, except that a line with a <c>flag</c> may name what a condition does;
+/// a rank without its line string <c>empower.&lt;verb&gt;.rank&lt;n&gt;.text</c>, at <c>ranks[j]</c>. No rule of play reads the lines yet.
 /// </summary>
 public sealed class EmpowerKind : ContentKind
 {
@@ -115,6 +115,8 @@ public sealed class EmpowerKind : ContentKind
                 throw new ContentLoadException(
                     FileName, Member(at, "wave"), $"the wave is {line.Wave}; the verb's is {verb.Wave}.");
             }
+
+            ClassJson.NeedRankTexts(set, FileName, at, line.Id, line.Ranks);
         }
     }
 

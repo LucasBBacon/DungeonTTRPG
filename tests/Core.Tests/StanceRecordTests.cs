@@ -49,6 +49,10 @@ public class StanceRecordTests
             Append(File, "  {\"id\": \"stance.test\", \"wave\": \"M1\", \"effectKinds\": [\"movement.remainingZero\"], \"subject\": \"self\", \"trigger\": \"keyedHit\", \"keyedTriggers\": []}"));
 
     [Fact]
+    public void A_stance_without_a_text_string_is_refused() =>
+        RefusedSaying(File, "$.stances[0].id", "there is no line string", Swap("strings/en.json", "\"stance.bar_the_way.text\"", "\"stance.bar_the_way.gone\""));
+
+    [Fact]
     public void Every_field_of_a_stance_record_is_in_the_canonical_bytes()
     {
         var stance = new StanceDefinition(File, "stance.test", Wave.M1, ["movement.remainingZero"], [StanceTrigger.SetHit], EffectSubject.Mover, EffectTrigger.KeyedHit);

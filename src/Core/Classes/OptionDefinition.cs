@@ -136,7 +136,8 @@ public sealed record OptionDefinition(
 /// know; a repeated tag or effect kind; a pool that is not a <see cref="PoolKind.Named"/> pool record; an ability that names
 /// no record or spends another pool; the subject <c>mover</c>; the subject <c>perLine</c> without the kind
 /// <see cref="ClassEffectKinds.Empower"/>, or the reverse; a trigger that is not the one of the ability's cost; an option
-/// without its name string <c>&lt;id&gt;.name</c>.
+/// without its name string <c>&lt;id&gt;.name</c>; a rank without its line string <c>&lt;id&gt;.rank&lt;n&gt;.text</c>, at
+/// <c>ranks[j]</c>.
 /// </summary>
 public sealed class OptionsKind : ContentKind, INamedRecordSource
 {
@@ -183,6 +184,7 @@ public sealed class OptionsKind : ContentKind, INamedRecordSource
             var ability = ClassJson.NeedAbility(set, FileName, Member(at, "ability"), option.Ability, option.Pool);
             ClassJson.NeedTrigger(FileName, Member(at, "trigger"), option.Trigger, ability);
             ClassJson.NeedString(set, FileName, Member(at, "id"), option.Id + ".name", StringField.Name);
+            ClassJson.NeedRankTexts(set, FileName, at, option.Id, option.Ranks);
         }
     }
 

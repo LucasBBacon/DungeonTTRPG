@@ -224,6 +224,7 @@ public class ClassRecordTests
 
     [Theory]
     [InlineData("class.vanguard.name", "id", "there is no name string")]
+    [InlineData("feature.vanguard.momentum.text", "features[3].id", "there is no line string")]
     [InlineData("subclass.vanguard.weaponmaster.preview", "ladder[2].options[0]", "there is no line string")]
     public void A_missing_string_is_refused_at_the_record_that_needs_it(string key, string field, string says) =>
         RefusedSaying(File, C + field, says, Swap("strings/en.json", $"\"{key}\"", $"\"{key}.gone\""));

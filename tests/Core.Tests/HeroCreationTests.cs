@@ -112,7 +112,7 @@ public class HeroCreationTests
     {
         var rules = RulesContext.Create(ItemFixtures.RepositoryWith(
             ClassRecordKit.Append(StancesKind.File, "{\"id\": \"stance.other\", \"wave\": \"M1\", \"effectKinds\": [\"movement.remainingZero\"], \"subject\": \"mover\", \"trigger\": \"keyedHit\", \"keyedTriggers\": []}"),
-            ClassRecordKit.Append("strings/en.json", "{\"key\": \"stance.other.name\", \"text\": \"Other\", \"field\": \"name\"}"),
+            ClassRecordKit.Append("strings/en.json", "{\"key\": \"stance.other.name\", \"text\": \"Other\", \"field\": \"name\"}", "{\"key\": \"stance.other.text\", \"text\": \"Other.\", \"field\": \"line\"}"),
             ClassRecordKit.Swap(ClassesKind.File, "\"stances\": [\"stance.bar_the_way\"]", "\"stances\": [\"stance.bar_the_way\", \"stance.other\"]")));
         var inputs = HeroCreation.Defaults(rules, "class.vanguard") with { StanceId = "stance.other" };
 
@@ -186,7 +186,7 @@ public class HeroCreationTests
     {
         var rules = RulesContext.Create(ItemFixtures.RepositoryWith(
             ClassRecordKit.Append(StancesKind.File, "{\"id\": \"stance.other\", \"wave\": \"M1\", \"effectKinds\": [\"movement.remainingZero\"], \"subject\": \"mover\", \"trigger\": \"keyedHit\", \"keyedTriggers\": []}"),
-            ClassRecordKit.Append("strings/en.json", "{\"key\": \"stance.other.name\", \"text\": \"Other\", \"field\": \"name\"}")));
+            ClassRecordKit.Append("strings/en.json", "{\"key\": \"stance.other.name\", \"text\": \"Other\", \"field\": \"name\"}", "{\"key\": \"stance.other.text\", \"text\": \"Other.\", \"field\": \"line\"}")));
 
         Assert.Equal(
             new CreationProblem(CreationProblemKind.StanceNotOffered, "stanceId", "\"stance.other\" is not one of the class's stances."),

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using System.Globalization;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
@@ -193,6 +194,20 @@ internal static class ClassJson
         {
             throw new ContentLoadException(
                 file, at, $"there is no {field.ToString().ToLowerInvariant()} string \"{key}\" in {Strings}.");
+        }
+    }
+
+    /// <summary>
+    /// Refuses, at <c>ranks[j]</c> of the record at the path <paramref name="at"/> of <paramref name="file"/>, a rank without
+    /// its line string <c>&lt;id&gt;.rank&lt;n&gt;.text</c>.
+    /// </summary>
+    public static void NeedRankTexts(ContentSet set, string file, string at, string id, ImmutableArray<OptionRank> ranks)
+    {
+        string field = Member(at, "ranks");
+        for (int i = 0; i < ranks.Length; i++)
+        {
+            string rank = ranks[i].Rank.ToString(CultureInfo.InvariantCulture);
+            NeedString(set, file, Item(field, i), $"{id}.rank{rank}.text", StringField.Line);
         }
     }
 

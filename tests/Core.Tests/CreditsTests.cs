@@ -62,12 +62,22 @@ public class CreditsTests
     }
 
     // D-02 (M1-19a, M1-19b): the Shove and the Grapple adapt two options of the Unarmed Strike (SRD 5.2.1, Rules Glossary,
-    // p. 190). Patch Up and Onslaught join the sentence with their ability records (M1-20).
+    // p. 190).
     [Fact]
     public void The_credits_name_the_Shove_and_the_Grapple()
     {
         Assert.Contains(
             "the Shove and the Grapple (Unarmed Strike)",
+            Collapse(Credits()),
+            StringComparison.Ordinal);
+    }
+
+    // VG 18.1 (M1-20a-1): Patch Up adapts Second Wind and Onslaught adapts Action Surge (SRD 5.2.1, Fighter, p. 48).
+    [Fact]
+    public void The_credits_name_Patch_Up_and_Onslaught()
+    {
+        Assert.Contains(
+            "Patch Up (Second Wind), Onslaught (Action Surge),",
             Collapse(Credits()),
             StringComparison.Ordinal);
     }

@@ -57,6 +57,7 @@ public static class ContentKinds
             new OptionsKind(),
             new PoolsKind(),
             new StancesKind(),
+            new ClassTuningKind(),
             new ConditionEquivalenceKind(),
             new ConditionsKind(),
             new EffectsKind(),
