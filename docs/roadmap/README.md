@@ -4569,7 +4569,7 @@ M1-19 Done-when check:
 
 ### M1-19c notes for owners
 
-M1-19c ([plan](../superpowers/plans/2026-12-24-m1-19c-kit-and-run-start.md)). PR: (filled in by the lead). It is the last of
+M1-19c ([plan](../superpowers/plans/2026-12-24-m1-19c-kit-and-run-start.md), [PR #141](https://github.com/LucasBBacon/DungeonTTRPG/pull/141)). It is the last of
 three PRs for M1-19.
 
 **What was built.** The Vanguard's starting kit is a content record (`content/classes/kits.json`), and ten static checks guard
@@ -4767,7 +4767,12 @@ Deferred minors of the task reviews, by task. None changes what ships:
 - Task 6: no comment says why a Strained preview has ability difficulty 9 (T6-M4).
 - Task 6: the doc of `RunStart.Preview` names refusals that it cannot reach (T6-M5).
 
-Final review: (filled in by the lead).
+Final review: four areas over the whole branch found no Critical and no Important finding. One code finding was fixed in
+59ac29b with a test that failed first: a consumable with no kind on a kit's belt made the content load throw
+`ArgumentException`, and is now refused at `$.kits[i].belt[j].item` (`KitRecordTests`, 44 cases; Core.Tests 8,940). The docs
+findings were fixed in the same commit: Done-when boxes for the carried V21 clauses in M2-09 and M2-21, the training-offer
+carry named as M2-04, and the replay header placed in M1-33. A probe of 2,247 odd kits made no kit check throw. The scoped
+re-review found every fix correct and nothing new.
 
 M1-19 Done-when check (the whole step):
 - Box 1 was ticked by M1-19a: `ClassCheckTests` and `ClassNameTests`.
@@ -4804,7 +4809,7 @@ failing fixture still loads, so the check is what catches it. `AR171CheckTests` 
 | 13 | A `prop.*` or `averb.*` display name matches a condition, affix, awareness state, behaviour profile, universal action, verb or property | check + deferral | `content.AR171.VerbName`: an armour verb's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's or a property's; `content.AR171.PropName`: a property's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's, an armour verb's or an earlier property's (it reads every `prop.*` record; the armour and shield ones joined in M1-17d-1); affixes M1-22; behaviour profiles M1-23; awareness states M1-35 |
 | 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb or gear property without a known hook is refused (`ArmourVerbHooks`, `PropertyHooks`); weapon-table properties bind by id or descriptor and give no hook; each record's outcome-change test in the PR that makes it live (M1-17d-1, M1-17d-2, M1-17f-1 (Raise, Shadowed, Sure-Footed, Low Stance), M1-17f-2 (Supple, Ghost Step, Forewarned, Hailguard), M1-17g-1 (Ringed, Double Ring, Unbowed), M1-17g-2 (Adamant; complete); the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
 | 15 | The AC envelope fails at any level, or a 6.4 guard fails at the lowest legal party AC | deferral | M1-22 (the envelope and the 6.4 guards need the enemies attack table and monster rows; `acEnvelope` arrives then); the class ceilings are data since M1-19a (`armourTrainingCeiling`, `shieldTraining`) |
-| 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19a built the class-data half: `armourTrainingCeiling` and `shieldTraining` in `classes/classes.json`, and the load rule that a class never starts above them (`ClassRecordTests.The_training_refusals_name_their_rule`); the training offer kinds and the check M2 |
+| 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19a built the class-data half: `armourTrainingCeiling` and `shieldTraining` in `classes/classes.json`, and the load rule that a class never starts above them (`ClassRecordTests.The_training_refusals_name_their_rule`); the training offer kinds and the check M2-04 |
 | 17 | Piece rules: location verb, `wornOn`, three families per location, nothing above Uncommon | deferral | M2 (pieces) |
 | 18 | A record flagged `srd` lacks `srdSource`, or an adapted record lacks `adapted` | check + refusal | `content.W211.SrdSource` (srd needs `srdSource`, adapted needs srd, on every family, on every property record and, since M1-18a, on every item record) and `content.AR171.SrdAdapted`, against the AR 15.1 lists `AR171Checks.SrdArmourFamilies` (leather, hide, chain shirt, chain mail, shield) and `AR171Checks.AdaptedArmourFamilies` (the four armours), and the AR 15 lists `AR171Checks.SrdProperties` and `AR171Checks.AdaptedProperties` (Fitted, Adamant); averbs take no `srd`, `srdSource` or `adapted` keys (every armour verb is original, AR 15) |
 | 19 | An issued monster loadout is Strained at any legal level shift | deferral | M1-22 |
