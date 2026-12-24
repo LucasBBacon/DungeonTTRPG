@@ -2549,6 +2549,9 @@ of which fills a gap in it:
     (`A_unit_without_the_class_has_no_Patch_Up`). `MaxAt` throws past
     level 3;
   - the grants by level;
+  - a hero's ability array is not tied to the class's suggested one (the
+    class record accepts any arrangement of the spread as its suggested
+    array);
   - an unknown class id throws `InvalidOperationException` from a
     `Classes.Of(rules, unit)` query, with no load check (rules-aware
     checks are queries);
@@ -2556,6 +2559,10 @@ of which fills a gap in it:
     makes them playable: Dash (p. 180), Disengage and Dodge (p. 181),
     Grappling (p. 182), Unarmed Strike (p. 190), and Hide and Search in
     the same glossary.
+- Carried from M1-19a (final review, deferred) to **M1-19b**: a fixture
+  pool that repeats a content pool's id is refused with a text that blames
+  the `pools` parameter; fix it when reworking the pool maximums
+  ([README notes](README.md#m1-19a-notes-for-owners)).
 - Carried from M1-19a to **M1-19c**:
   - the V21 checks need a pure `Kits.Problems(rules, class, kit,
     abilities)` that returns every refusal. `Kits.Issue` throws on a
@@ -2654,6 +2661,12 @@ they do is this step's):
 - AB 14.5's "fewer than two at-wills, or none that deals damage", for the
   class;
 - the class-only ability ids join `content.CL122.ClassGatedContent`.
+Carried from M1-19a (final review, deferred;
+[README notes](README.md#m1-19a-notes-for-owners)): the rest tool check
+passes a pool that holds 0 or arrives after level 1, lacks a test for
+other effect kinds beside the heal, reports a wrong subject at
+`effectKinds` and gives one text for a missing pool and a wrong refill;
+`ClassPools` passes a listed pool that nothing spends or that holds 0.
 
 **Done when:**
 - [ ] `content.DH21.MissingRestDefensiveTool` also reads the ability
@@ -2707,6 +2720,13 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   - the first `turnAllowance` pool records;
   - the `perTargetRoundCount` record kind, with `sharesToppleCount`
     (M1-19a plan call 4).
+- Carried from M1-19a (final review, deferred;
+  [README notes](README.md#m1-19a-notes-for-owners)): `ClassNames` lacks
+  tests for a talent that two ladder rows offer, a string not of field
+  `name`, and two equal class-layer names other than a ladder's and a
+  feature's; it names only the other layer's string when a name also
+  clashes inside the class layer, and keeps its own list of the class
+  layer's kinds.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -3823,8 +3843,9 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
   array and does not offer to rearrange it (character stat model 5.1
   lets a player). M1-19's scope is the "default ability array", and the
   lead decided on 2026-12-24, under the owner's delegation, that M1 does
-  not offer rearranging. Core accepts any arrangement of the spread. The
-  rearranging is
+  not offer rearranging. The class record accepts any arrangement of the
+  spread as its suggested array, and M1-19b must not tie a hero's array to
+  the suggested one. The rearranging is
   [M2-09's](m2-full-run.md#m2-09-starting-kits-for-every-class).
 
 **Done when:**

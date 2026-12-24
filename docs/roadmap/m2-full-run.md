@@ -235,6 +235,11 @@ kind on the approved defensive list (`restDefensiveKinds`, DH 21.2).
 `content.DH21.MissingRestDefensiveTool` accepts only a self heal until
 the first class that uses the list adds it.
 
+Carried from M1-19a (final review, deferred;
+[README notes](README.md#m1-19a-notes-for-owners)): the class checks have no
+test for two failures on one class, a second class, a forbidden kind on
+another feature, or a rest pool edited in `pools.json`.
+
 **Done when:**
 - [ ] SH 12.1 named tests pass; `OpeningCeiling`, `HideLimit`,
   `TricksPickerSize` pass.
@@ -249,6 +254,9 @@ the first class that uses the list adds it.
 **Implements:** ARC 12, 15; prerequisites EL-1, LM-0, DEP-A1.
 
 **Depends on:** M2-06.
+
+Carried from M1-19a: the rest tool's 500 permille limit and approved
+defensive list, as written in [M2-06](#m2-06-the-shade).
 
 **Done when:**
 - [ ] ARC 14.2 validators and 13.1 tests pass.
@@ -265,6 +273,9 @@ HR-21, HR-22, HR-24.
 
 **Depends on:** M2-07.
 
+Carried from M1-19a: the rest tool's 500 permille limit and approved
+defensive list, as written in [M2-06](#m2-06-the-shade).
+
 **Done when:**
 - [ ] HR 14.2 validators and HR 8.9 spell tests pass.
 - [ ] `NoHealInDefaults` passes.
@@ -275,7 +286,8 @@ HR-21, HR-22, HR-24.
 
 **Goal:** All six class picks start with their designed kits.
 
-**Implements:** SK 4.5, 10; SK-2, SK-11.
+**Implements:** SK 4.5, 10; SK-2, SK-11; SK 4.6; SK-9 (carried from
+M1-19a).
 
 **Depends on:** M2-08.
 
@@ -283,7 +295,8 @@ Carried from M1-19a: the player may rearrange the ability array at
 creation (character stat model 5.1), which M1 does not offer, with the
 creation warnings that need it (SK 4.6, SK-9): a kit item that is
 Strained, or an AC below the pick's `kit.acFloor`. A warning never
-blocks.
+blocks. SK 4.6 also has `Floor1ClassSpread` gain a "worst legal
+rearrangement" arm, reported outside the mean.
 
 **Done when:**
 - [ ] V21 (g)–(j) pass; `KitDisplayInert` passes; every kit family has a

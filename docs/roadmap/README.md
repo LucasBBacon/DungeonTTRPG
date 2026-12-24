@@ -4180,7 +4180,8 @@ M1-18 Done-when check (the whole step):
 
 ### M1-19a notes for owners
 
-M1-19a ([plan](../superpowers/plans/2026-12-24-m1-19a-class-records.md)) is the first of three PRs for M1-19. The
+M1-19a ([plan](../superpowers/plans/2026-12-24-m1-19a-class-records.md), PR https://github.com/LucasBBacon/DungeonTTRPG/pull/139)
+is the first of three PRs for M1-19. The
 Vanguard exists as content: its class record, its three pools, its three Techniques, its stance Bar the Way and the
 opportunity attack load, are checked and are named. Four new files under `content/classes/` hold them, read by
 `src/Core/Classes/`. The SRD 5.2.1 check of the class wording (D-02) was done and recorded before any of these records
@@ -4204,8 +4205,8 @@ creation) and M1-19c (the kit and run start).
 5. **"Drop prone" and "Shove prone" stay as names.** You may change them before M1-25 shows them to a player.
 6. **M1 does not offer rearranging the ability array at creation.** The stat model (5.1) lets a player rearrange the
    class's suggested array. M1-19's roadmap scope is the "default ability array", and the lead decided that M1 stays
-   there: a hero starts with the suggested array. Core accepts any arrangement of the spread, so nothing has to be undone
-   later. The rearranging comes in M2-09, with the creation warnings that go with it (starting kits 4.6, SK-9).
+   there: a hero starts with the suggested array. The class record accepts any arrangement of the spread as its suggested
+   array, and M1-19b must not tie a hero's array to the suggested one. The rearranging comes in M2-09, with the creation warnings that go with it (starting kits 4.6, SK-9).
 
 FYIs for the owner (no answer needed):
 - The D-02 record is in three places with the same findings: the plan, Vanguard design 18.1 and
@@ -4294,7 +4295,8 @@ Versions and evidence:
 
 Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md) or [m2-full-run.md](m2-full-run.md)
 ("M1-19a"):
-- To M1-19b: a unit's class id, and pool maximums from it; the grants; training from the class record; creation; the
+- To M1-19b: a unit's class id, and pool maximums from it; the grants; training from the class record; creation, which must not
+  tie a hero's array to the suggested one; the
   SRD 5.2.1 check of the other universal actions before a hero is granted them.
 - To M1-19c: the shape of the V21 kit checks.
 - To M1-20: the ability records of Patch Up, Onslaught and the Techniques; the limit on Patch Up's heal; rank and feature
@@ -4318,11 +4320,13 @@ Final review: it found no bugs in what ships. One fix wave closed these gaps:
 - The notes, the roadmap, the design notes and `content/README.md` were corrected. The array decision is now told to the
   owner (point 6), and the name-list rows no longer say that the owner agreed them.
 
+A scoped re-review of the fixes found five wording points in the docs, fixed in the commit after 312b47d.
+
 Deferred:
 - An unknown pool on an option can be reported at the class's feature in `classes.json`, not at the option in
   `options.json`. The refusal is right; the file it names is not the one to edit.
 - `ClassGatedContent` does not read family tags, and key and consumable families accept any tag: the first step that ships
-  key or consumable tags.
+  key or consumable tags. No step is named for it, so it is recorded here only.
 - `MissingRestDefensiveTool` passes a rest tool whose pool holds 0, or one that arrives after level 1: M1-20, with the
   ability records.
 - `ClassPools` passes a listed pool that nothing spends or that holds 0: M1-20, with the ability records.
