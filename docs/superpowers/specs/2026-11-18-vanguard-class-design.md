@@ -589,6 +589,15 @@ without its repertoire.
      18 (cross-document comparison 2026-11-23, CC-7).
 
      The pass table is in 10.1;
+
+     **As built in M1-20a-2:** `content.VG132.HewCeiling` compares both
+     sides times `2·hit·1000`, so it divides nothing and equal damage
+     passes. The dice of every measured ability are weighted by critical
+     hits, as Hew's are. It counts one target a use, and an ability with
+     an area fails until M2-04. It runs over the built levels (1 to 3);
+     4, 5 and 10 come with M2-04. `content.VG132.TechniquePickerSize`
+     counts the options of one pool that a class can have; the sets that
+     `offerExcludes` makes come with M2-04;
    - `TechniquePickerSize`: every reachable known-option set, built from
      the option sources and `offerExcludes`, has at most 6 options, and
      the picker shows legal options only (6.8).
@@ -1922,7 +1931,10 @@ BN-3, Arcanist design 9.1).
 `display` is `glint` or `row`. `conditions/conditions.equiv.json` has a
 row for each condition that is a record, and the loader refuses a missing
 one; the examples above arrive with their conditions. The kinds are one
-closed list (`ClassEffectKinds`). The check is M1-20a-2's.
+closed list (`ClassEffectKinds`).
+**As built in M1-20a-2:** the check is `content.VG132.FlagNotCondition`.
+Steeled, Unyielding and composure are defined in code and have no
+record, so their rows are in code too (`ConditionEquivalence.Core`).
 
 ## 10. Numbers
 
@@ -2340,6 +2352,14 @@ The build fails when any of these fail (VG-11): `RankAddsNoDice`,
 stage-1 checks as written (`ForbiddenClassGrant`, `LeanSpread`,
 `SubclassCopiesBaseLean`, `SubclassAddsPool`, `NameCollision`, the cap
 of eight, the copy registry).
+
+**As built in M1-20a-2:** `HewCeiling`, `TechniquePickerSize` and
+`FlagNotCondition` are `content.VG132.*`. `content.VG33.TechniquePush`
+is added: a push marked `techniquePush` belongs to a class option's
+ability, and no item property grants that ability (3.3 D1).
+`RankAddsNoDice`, `RankKeepsBounds`, `CampOptionBound` and
+`TurnAllowanceNoDamage` wait for the first record that each would read
+(M1-21, M2-04).
 
 **(2026-11-23; SV-20, seeds and validation design 5.1–5.2; lead's call;
 M1 / M2)** These are pre-generation content checks: they keep their VG

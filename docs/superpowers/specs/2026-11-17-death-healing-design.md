@@ -2289,6 +2289,10 @@ parties on floors 2–5.
   self heal with `healRecovery` permille ≤ 500 (≤ 1000 for the one
   fighter-type Patch Up) or an effect kind on the approved defensive
   list (`restDefensiveKinds` in `death.json`, maintained by the lead);
+  **As built in M1-20a-2:** `content.DH21.MissingRestDefensiveTool`
+  reads the tagged feature and the `heal` of the ability it links; the
+  1000 is for `feature.vanguard.patch_up` alone. `restDefensiveKinds`
+  comes with the first class that uses it (M2-06);
 - `LiftsDownedUnapproved` (11.5);
 - `RetiredDropPrevention` (15.3): drop prevention has an enumerated
   vocabulary, the `wouldDropToZero` trigger and the Death-warded grant;

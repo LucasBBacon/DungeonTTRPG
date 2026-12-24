@@ -1333,6 +1333,12 @@ The build fails when:
   offers that create pools (10.2) **(change CL-2)**;
 - an offer's `requires` tags do not resolve.
 
+**As built in M1-20a-2:** the at-will rule is
+`content.ABL145.ClassAtWills`, for a class at level 1; a monster's is
+M1-22's. `content.ABL145.ClassPools` also fails a pool that no feature
+spends, or that holds 0 where one does. `content.ABL145.AreaCapByLevel`
+takes a class ability's level from its link.
+
 ### 14.6 Staging
 
 - **M1** (one class, levels 1–3): pools with `rest` and `camp` tags,

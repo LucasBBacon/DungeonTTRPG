@@ -2053,11 +2053,17 @@ class (5.6).
     feed, and `content.CL10.ClassNames`, which compares the names;
   - `MissingRestDefensiveTool` is `content.DH21.MissingRestDefensiveTool`,
     on the declared feature; the limit on the amount healed is
-    M1-20a-2's;
+    read from the linked ability since M1-20a-2;
   - the cap of eight is `content.ABL145.CapOfEight`, over the pools a
     class lists; pools that offers create are M2-04's.
     `content.ABL145.ClassPools` checks the `rest` and `camp` pools
     (ability 6.3, 14.5).
+
+  **As built in M1-20a-2:** `ForbiddenClassGrant` reads the Empower
+  lines too, and `ClassGatedContent` the ids of the lines and of the
+  linked abilities. `content.CL122.UnlinkedClassGrant` is added: a class
+  grants an ability that is no universal action (`UniversalActions`)
+  only where a feature or an option links it.
 - **(change VG-11)** Stage-2 validators are data predicates, added per
   class: for the Vanguard `RankAddsNoDice`, `RankKeepsBounds`,
   `HewCeiling` (a static formula), `TechniquePickerSize` (over every
