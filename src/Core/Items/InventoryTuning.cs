@@ -23,7 +23,8 @@ public sealed record StackLimit(string Key, int Max);
 /// sets, the stack sizes by consumable kind or category, <c>packInCombat</c>, the <c>consumables</c> values and the supply
 /// cap and start. One record, with id <see cref="RecordId"/>. <see cref="StackMaxes"/> holds exactly
 /// the eight keys of <see cref="StackKeys"/>, ordinal
-/// by key. <see cref="PotionPermille"/> is the share of Recovery a potion heals, in thousandths (CN 7.2).
+/// by key. <see cref="PotionPermille"/> is the share of Recovery a potion heals, in thousandths (CN 7.2), and
+/// <see cref="HeroKitPotions"/> the healing potions in a hero's starting kit (DH-37; any value but 2 needs the client).
 /// <see cref="SupplyCap"/> is the most supply the party carries and <see cref="SupplyStart"/> a run's first supply, given
 /// from M1-19c (M1-18b).
 /// </summary>
@@ -39,6 +40,7 @@ public sealed record InventoryTuning(
     ImmutableArray<StackLimit> StackMaxes,
     PackInCombat PackInCombat,
     int PotionPermille,
+    int HeroKitPotions,
     int SupplyCap,
     int SupplyStart) : ContentRecord(File, RecordId)
 {
@@ -65,6 +67,7 @@ public sealed record InventoryTuning(
         ]),
         PackInCombat.Action,
         PotionPermille: 1000,
+        HeroKitPotions: 2,
         SupplyCap: 3,
         SupplyStart: 2);
 
@@ -98,7 +101,7 @@ public sealed record InventoryTuning(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(13);
+        w.BeginRecord(14);
         w.String(0, Id);
         w.Int32(1, PackBase);
         w.Int32(2, PackMin);
@@ -112,6 +115,7 @@ public sealed record InventoryTuning(
         w.Int32(10, PotionPermille);
         w.Int32(11, SupplyCap);
         w.Int32(12, SupplyStart);
+        w.Int32(13, HeroKitPotions);
         w.EndRecord();
     }
 
@@ -134,8 +138,9 @@ public sealed record InventoryTuning(
 /// <summary>
 /// The inventory tuning file, <c>items/inventory.json</c>: one JSON object of the ITEMS 5.1 shape (not a record array),
 /// read as one <see cref="InventoryTuning"/>. Every key is required and no other is allowed; errors are named at
-/// <c>$.&lt;key&gt;</c> (a <c>stackMax</c> entry at <c>$.stackMax.&lt;key&gt;</c>, and <c>consumables {potionPermille}</c>, at
-/// least 1, at <c>$.consumables.potionPermille</c>).
+/// <c>$.&lt;key&gt;</c> (a <c>stackMax</c> entry at <c>$.stackMax.&lt;key&gt;</c>, and <c>consumables {potionPermille, heroKitPotions}</c>,
+/// each at least 1, at <c>$.consumables.&lt;key&gt;</c>). <c>heroKitPotions</c> is at most <c>stackMax.potion</c>: a kit has
+/// one stack.
 /// </summary>
 public sealed class InventoryKind : ContentKind
 {
@@ -191,6 +196,15 @@ public sealed class InventoryKind : ContentKind
         var packInCombat = PackInCombatOf(file, "$.packInCombat", dto.PackInCombat);
         var consumables = Need(file, "$.consumables", dto.Consumables);
         int potionPermille = AtLeast(file, "$.consumables.potionPermille", consumables.PotionPermille, 1);
+        int heroKitPotions = AtLeast(file, "$.consumables.heroKitPotions", consumables.HeroKitPotions, 1);
+        int potionStack = Need(file, "$.stackMax.potion", stack.Potion);
+        if (heroKitPotions > potionStack)
+        {
+            throw new ContentLoadException(
+                file.Name,
+                "$.consumables.heroKitPotions",
+                $"heroKitPotions ({heroKitPotions}) is above stackMax.potion ({potionStack}): a kit has one stack.");
+        }
 
         return
         [
@@ -206,6 +220,7 @@ public sealed class InventoryKind : ContentKind
                 InventoryTuning.Sorted(limits.MoveToImmutable()),
                 packInCombat,
                 potionPermille,
+                heroKitPotions,
                 supplyCap,
                 supplyStart),
         ];
@@ -246,6 +261,7 @@ public sealed class InventoryKind : ContentKind
     private sealed class ConsumablesDto
     {
         [JsonPropertyName("potionPermille")] public int? PotionPermille { get; set; }
+        [JsonPropertyName("heroKitPotions")] public int? HeroKitPotions { get; set; }
     }
 
     private sealed class StackMaxDto

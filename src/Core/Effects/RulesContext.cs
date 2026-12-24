@@ -49,6 +49,9 @@ public sealed class RulesContext
     private readonly ImmutableArray<OptionDefinition> _options;
     private readonly ImmutableArray<StanceDefinition> _stances;
 
+    // Ordinal by kit id; FindKitOf looks them up by class.
+    private readonly ImmutableArray<KitDefinition> _kits;
+
     // The ids any condition's implies names, ordinal, each once (M1-13a plan call 5: implied-only records).
     private readonly ImmutableArray<string> _implied;
 
@@ -87,7 +90,8 @@ public sealed class RulesContext
         ImmutableArray<ArmourVerbDefinition> armourVerbs,
         ImmutableArray<ClassDefinition> classes,
         ImmutableArray<OptionDefinition> options,
-        ImmutableArray<StanceDefinition> stances)
+        ImmutableArray<StanceDefinition> stances,
+        ImmutableArray<KitDefinition> kits)
     {
         _conditions = conditions;
         _definitions = SortedDefinitions(definitions, conditions);
@@ -109,6 +113,7 @@ public sealed class RulesContext
         _classes = classes;
         _options = options;
         _stances = stances;
+        _kits = kits;
         _implied = ImpliedIds(conditions);
         _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty,
             ImmutableArray<UnitArmourTraining>.Empty, ImmutableArray<MonsterArmour>.Empty);
@@ -139,6 +144,7 @@ public sealed class RulesContext
         _classes = other._classes;
         _options = other._options;
         _stances = other._stances;
+        _kits = other._kits;
         _implied = other._implied;
         _seams = seams;
     }
@@ -167,7 +173,32 @@ public sealed class RulesContext
         ImmutableArray<ArmourVerbDefinition>.Empty,
         ImmutableArray<ClassDefinition>.Empty,
         ImmutableArray<OptionDefinition>.Empty,
-        ImmutableArray<StanceDefinition>.Empty);
+        ImmutableArray<StanceDefinition>.Empty,
+        ImmutableArray<KitDefinition>.Empty);
+
+    /// <summary>
+    /// The content files <see cref="Create"/> builds the rules from, in ordinal order: the read set of a static check that builds
+    /// them. A record type that <see cref="Create"/> starts to read adds its file here.
+    /// </summary>
+    public static ImmutableArray<string> ContentFiles { get; } =
+        [
+            "abilities/abilities.json",
+            ClassesKind.File,
+            KitsKind.File,
+            OptionsKind.File,
+            PoolsKind.File,
+            StancesKind.File,
+            "conditions/conditions.json",
+            "effects/effects.json",
+            ArmourKind.File,
+            ArmourVerbsKind.File,
+            FamiliesKind.File,
+            InventoryKind.File,
+            ItemsKind.File,
+            PropertiesKind.File,
+            VerbsKind.File,
+            WeaponsKind.File,
+        ];
 
     /// <summary>
     /// Builds the context for <paramref name="content"/>'s effect definitions. Each registry defaults to its core
@@ -244,7 +275,8 @@ public sealed class RulesContext
             content.All<ArmourVerbDefinition>(),
             content.All<ClassDefinition>(),
             content.All<OptionDefinition>(),
-            content.All<StanceDefinition>());
+            content.All<StanceDefinition>(),
+            content.All<KitDefinition>());
         context.CheckFixtureProperties(items ?? ImmutableArray<ItemDefinition>.Empty);
         context.Validate(content);
         return context;
@@ -692,6 +724,24 @@ public sealed class RulesContext
 
     /// <summary>The class record <paramref name="id"/> of <c>classes/classes.json</c> (CL 12.1), or null if there is none.</summary>
     public ClassDefinition? FindClass(string id) => Find(_classes, id, c => c.Id);
+
+    /// <summary>
+    /// The starting kit of the class <paramref name="classId"/> (<c>classes/kits.json</c>, SK 9.1), or null if it has none. The
+    /// loader refuses a second kit for a class. Throws <see cref="ArgumentNullException"/> on null.
+    /// </summary>
+    public KitDefinition? FindKitOf(string classId)
+    {
+        ArgumentNullException.ThrowIfNull(classId);
+        foreach (var kit in _kits)
+        {
+            if (string.Equals(kit.ClassId, classId, StringComparison.Ordinal))
+            {
+                return kit;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>The class option record <paramref name="id"/> of <c>classes/options.json</c> (VG 13.1), or null if there is none.</summary>
     public OptionDefinition? FindOption(string id) => Find(_options, id, o => o.Id);

@@ -406,7 +406,7 @@ public class FamilyRecordTests
     }
 
     private static ContentSet Load(string families) =>
-        ContentLoader.Load(RepositoryFiles.Select(f => f.Name switch
+        ContentLoader.Load(RepositoryFiles.Where(f => f.Name != ClassModel.KitsKind.File).Select(f => f.Name switch
         {
             FamiliesKind.File => f with { Text = families },
             ItemsKind.File => f with { Text = Items },

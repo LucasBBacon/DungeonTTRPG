@@ -185,6 +185,26 @@ public class ArchitectureTests
     }
 
     /// <summary>
+    /// M1-19c: <see cref="Effects.RulesContext.ContentFiles"/> is the read set of the checks that build the rules, so it names the
+    /// file of every record type <c>RulesContext</c> asks the content for. A missing file would let a cached result outlive a
+    /// change to it. A text scan of <c>content.All&lt;T&gt;</c> and <c>content.Find&lt;T&gt;</c>.
+    /// </summary>
+    [Fact]
+    public void ContentFiles_names_every_file_the_rules_are_built_from()
+    {
+        var content = ItemFixtures.Repository(WeaponFixtures.TraitMark); // the shipped effects file has no record
+        string text = File.ReadAllText(Path.Combine(RepoRoot.Find(), "src", "Core", "Effects", "RulesContext.cs"));
+        var files = Regex.Matches(text, @"content\.(?:All|Find)<(\w+)>", RegexOptions.CultureInvariant)
+            .Select(m => m.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .Select(type => Assert.Single(content.KindFiles, f => content.RecordsIn(f).Any(r => r.GetType().Name == type)))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.Equal(16, files.Count);
+        Assert.Equal(files, Effects.RulesContext.ContentFiles);
+    }
+
+    /// <summary>
     /// Global Constraints: integer rules only, the core's own random source, no unordered
     /// collections. Looks at every field, property, method signature and local variable in Core.
     /// </summary>

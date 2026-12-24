@@ -1,0 +1,8 @@
+{"kits": [
+  {"id": "kit.vanguard", "ownerKind": "class", "classId": "class.vanguard",
+   "sets": {"A": {"main": "item.weapon.warhammer", "off": "item.shield.shield"}, "B": {"main": "item.weapon.greataxe"}},
+   "armour": "item.armour.chain_mail",
+   "belt": [{"item": "item.potion.healing", "count": 2}],
+   "coinStart": 15,
+   "acFloor": 16}
+]}
