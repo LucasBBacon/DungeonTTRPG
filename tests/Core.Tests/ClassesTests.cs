@@ -60,4 +60,21 @@ public class ClassesTests
         var rules = RulesContext.Create(ItemFixtures.Repository(), pools: [new("pool.rest", RefillTag.Rest, _ => 2)]);
         Assert.Equal(2, Pools.Max(rules, State(Nobody()), Fixtures.Hero, "pool.rest"));
     }
+
+    [Fact]
+    public void GrantsThrough_merges_the_rows_up_to_the_level_in_ordinal_order()
+    {
+        var rules = RulesContext.Create(ItemFixtures.RepositoryWith(
+            ClassRecordKit.Swap(ClassesKind.File, "\"react.opportunity\"]}]", "\"react.opportunity\"]}, {\"level\": 2, \"abilities\": [\"react.interpose\"]}]")));
+        var held = rules.FindClass("class.vanguard")!;
+
+        Assert.Empty(Classes.GrantsThrough(held, 0));
+        Assert.Equal(held.Grants[0].Abilities.ToArray(), Classes.GrantsThrough(held, 1).ToArray());
+        Assert.Equal([.. held.Grants[0].Abilities[..13], "react.interpose", "react.opportunity"], Classes.GrantsThrough(held, 2).ToArray());
+        Assert.Equal(Classes.GrantsThrough(held, 2).ToArray(), Classes.GrantsThrough(held, 3).ToArray());
+
+        // A hero is created with its level's rows only.
+        var hero = HeroCreation.Build(rules, HeroCreation.Defaults(rules, "class.vanguard"), Fixtures.Hero, new GridPos(0, 0));
+        Assert.DoesNotContain("react.interpose", hero.Abilities);
+    }
 }

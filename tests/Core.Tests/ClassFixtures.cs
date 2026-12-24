@@ -28,6 +28,13 @@ internal static class ClassFixtures
         Fixtures.U(id, x, y) with { Stats = Fixtures.Stats with { Level = level }, Class = new UnitClass(VanguardId, [BarTheWay]) };
 
     /// <summary>
+    /// The default Vanguard as creation builds it (<see cref="HeroCreation.Defaults"/>): the whole hero, where
+    /// <see cref="Vanguard"/> is a fixture unit with the class alone.
+    /// </summary>
+    public static Unit Created(int id, int x, int y) =>
+        HeroCreation.Build(Rules, HeroCreation.Defaults(Rules, VanguardId), new UnitId(id), new GridPos(x, y));
+
+    /// <summary>
     /// Content edits adding <see cref="OtherId"/>: light armour under a medium ceiling, no shields though its ceiling
     /// allows them, simple weapons only, the pools <c>pool.techniques</c> and <c>pool.surge</c> (not <c>pool.second_wind</c>), no features, and
     /// <c>act.dash</c> and <c>act.dodge</c> at level 1.

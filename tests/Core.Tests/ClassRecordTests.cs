@@ -148,6 +148,7 @@ public class ClassRecordTests
     [InlineData("\"react.opportunity\"]", "\"react.opportunity\", \"react.opportunity\"]", "grants[0].abilities[14]", "appears twice")]
     [InlineData("\"act.attack\", ", "\"ability.item.raise\", \"act.attack\", ", "grants[0].abilities[0]", "a class grants neither")] // a shipped gear ability (cost bonus): only the gear rule can refuse it
     [InlineData("\"react.opportunity\"]}]", "\"react.opportunity\"]}, {\"level\": 1, \"abilities\": []}]", "grants[1].level", "rising level order")]
+    [InlineData("\"react.opportunity\"]}]", "\"react.opportunity\"]}, {\"level\": 2, \"abilities\": [\"act.dash\"]}]", "grants[1].abilities[0]", "\"act.dash\" is already granted at level 1.")]
     [InlineData("{\"level\": 1, \"abilities\"", "{\"level\": 4, \"abilities\"", "grants[0].level", "the built levels are 1 to 3")]
     public void Grant_refusals(string from, string to, string field, string says) => RefusedSaying(File, C + field, says, Swap(File, from, to));
 

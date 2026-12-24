@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Immutable;
 using System.Globalization;
+using System.Linq;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 
@@ -23,6 +25,22 @@ public static class Classes
                     CultureInfo.InvariantCulture,
                     $"Unit {unit.Id.Value} has class \"{held.Id}\", which names no class record."))
             : null;
+    }
+
+    /// <summary>
+    /// The ids of the abilities <paramref name="held"/> grants up to and including <paramref name="level"/>, ordinal-sorted;
+    /// distinct, since a class record may not grant an ability twice.
+    /// </summary>
+    public static ImmutableArray<string> GrantsThrough(ClassDefinition held, int level)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+        return
+        [
+            .. held.Grants
+                .Where(row => row.Level <= level)
+                .SelectMany(row => row.Abilities)
+                .Order(StringComparer.Ordinal),
+        ];
     }
 
     /// <summary>
