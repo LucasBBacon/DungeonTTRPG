@@ -38,6 +38,11 @@ public class ClassTuningTests
     public void Tuning_refusals(string from, string to, string field, string says) =>
         RefusedSaying(File, "$.validation." + field, says, Swap(File, from, to));
 
+    // Every hit may be a critical hit: the two rates may be equal.
+    [Fact]
+    public void A_crit_rate_equal_to_the_hit_rate_loads() =>
+        Assert.Equal(650, ItemFixtures.RepositoryWith(Swap(File, "\"critPermille\": 50", "\"critPermille\": 650")).All<ClassTuning>()[0].CritPermille);
+
     [Theory]
     [InlineData("{\"validation\": null}")]
     [InlineData("{}")]
@@ -46,7 +51,7 @@ public class ClassTuningTests
 
     /// <summary>
     /// The file is optional, as every content kind is: without it the content loads and there is no tuning, and the loader does
-    /// not say so. <c>HewCeiling</c> (M1-20a-2) must fail then, not pass for want of levels to check.
+    /// not say so. <c>HewCeiling</c> does (<see cref="VanguardCheckTests.Without_the_tuning_the_ceiling_fails"/>).
     /// </summary>
     [Fact]
     public void Without_its_file_the_content_loads_and_has_no_tuning()
@@ -85,6 +90,19 @@ public class ClassTuningTests
     [InlineData("empower.push.rank1.text", "Push the target up to 2 squares.")]
     public void The_texts_say_the_rule(string key, string text) =>
         Assert.Equal((StringField.Line, text), (ItemFixtures.Repository().Find<StringEntry>(key)!.Field, ItemFixtures.Repository().Find<StringEntry>(key)!.Text));
+
+    // A rule text is a line: a string with the field name is a name, whatever its key.
+    [Theory]
+    [InlineData("feature.vanguard.momentum.text", ClassesKind.File, "$.classes[0].features[3].id")]
+    [InlineData("option.vanguard.hew.rank1.text", OptionsKind.File, "$.options[1].ranks[0]")]
+    [InlineData("stance.bar_the_way.text", StancesKind.File, "$.stances[0].id")]
+    [InlineData("empower.push.rank1.text", EmpowerKind.File, "$.lines[5].ranks[0]")]
+    public void A_text_whose_string_is_a_name_is_refused(string key, string file, string field) =>
+        RefusedSaying(file, field, $"there is no line string \"{key}\"", ("strings/en.json", text =>
+        {
+            int at = text.IndexOf("\"field\": \"line\"", text.IndexOf($"\"{key}\"", StringComparison.Ordinal), StringComparison.Ordinal);
+            return text[..at] + "\"field\": \"name\"" + text[(at + "\"field\": \"line\"".Length)..];
+        }));
 
     /// <summary>The abilities have no name of their own: the display reads the feature's or the option's.</summary>
     [Fact]

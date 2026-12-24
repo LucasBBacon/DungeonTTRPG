@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
+using Dungeon.Core.Items;
 using Dungeon.Core.Validation;
 using Dungeon.Core.Validation.Checks;
 using Xunit;
@@ -28,6 +29,7 @@ public class VanguardCheckTests
     [InlineData("content.VG132.HewCeiling")]
     [InlineData("content.VG132.TechniquePickerSize")]
     [InlineData("content.VG132.FlagNotCondition")]
+    [InlineData("content.VG33.TechniquePush")]
     public void Each_Vanguard_check_is_registered_and_passes_on_the_repository_content(string id)
     {
         var check = Assert.Single(StaticChecks.All, c => c.Id.Value == id);
@@ -42,6 +44,7 @@ public class VanguardCheckTests
         Assert.Equal<string>([Classes, Options, Stances, Lines, Tuning, Abilities], new HewCeilingCheck().Reads);
         Assert.Equal<string>([Classes, Options], new TechniquePickerSizeCheck().Reads);
         Assert.Equal<string>([Classes, Options, Stances, Lines, Equiv], new FlagNotConditionCheck().Reads);
+        Assert.Equal<string>([Abilities, Options, PropertiesKind.File], new TechniquePushCheck().Reads);
     }
 
     // --- HewCeiling ---
@@ -358,6 +361,29 @@ public class VanguardCheckTests
     [Fact]
     public void Each_condition_defined_in_code_has_a_row() =>
         Assert.Equal(CoreConditions.CoreDefinitions.Select(d => d.Id), ConditionEquivalence.Core.Select(r => r.Id));
+
+    // --- TechniquePush ---
+
+    [Fact]
+    public void A_gear_charge_with_the_mark_fails()
+    {
+        var failures = Run(
+            new TechniquePushCheck(),
+            Swap(Abilities, "\"squares\": 2, \"verbSourced\": false", "\"squares\": 2, \"verbSourced\": false, \"techniquePush\": true"));
+        Assert.Equal(
+            [(Abilities, "$.abilities[3].forcedMovement[0].techniquePush"), (PropertiesKind.File, "$.properties[49].grants.ability")],
+            failures.Select(f => (f.File, f.Field)));
+        Assert.Contains("\"ability.item.thunderous\" is no class option's ability", failures[0].Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_property_that_grants_Press_fails()
+    {
+        var failure = Assert.Single(Run(
+            new TechniquePushCheck(), Swap(PropertiesKind.File, "\"ability.item.thunderous\"", "\"ability.vanguard.press\"")));
+        Assert.Equal((PropertiesKind.File, "$.properties[49].grants.ability"), (failure.File, failure.Field));
+        Assert.Contains("grants \"ability.vanguard.press\", whose push is a Technique's", failure.Problem, StringComparison.Ordinal);
+    }
 
     // --- The fixtures ---
 

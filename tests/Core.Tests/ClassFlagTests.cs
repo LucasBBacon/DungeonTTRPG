@@ -9,7 +9,7 @@ namespace Dungeon.Core.Tests;
 
 /// <summary>
 /// M1-20a-1 Task 4: the <c>flag</c> block of a class state flag and the condition equivalence table, the two halves of
-/// <c>FlagNotCondition</c> (VG 9.2, VG-11). The check itself is M1-20a-2's.
+/// <c>FlagNotCondition</c> (VG 9.2, VG-11). The check is tested in <see cref="VanguardCheckTests"/>.
 /// </summary>
 public class ClassFlagTests
 {
@@ -50,7 +50,7 @@ public class ClassFlagTests
             Swap(Classes, "\"option.vanguard.empower\"]", "\"option.vanguard.empower\"], \"flag\": {\"heldBy\": \"source\", \"display\": \"row\"}"));
 
     /// <summary>
-    /// A condition's kind loads beside a flag block, so that a static check can report it (the failing fixture M1-20a-2's
+    /// A condition's kind loads beside a flag block, so that a static check can report it (the failing fixture
     /// <c>FlagNotCondition</c> needs), and nowhere else in a class record.
     /// </summary>
     [Fact]
@@ -135,7 +135,7 @@ public class ClassFlagTests
 
     /// <summary>
     /// A table that is there and empty still owes its rows: only an absent file is optional. <c>FlagNotCondition</c>
-    /// (M1-20a-2) would pass every flag against an empty table.
+    /// fails when the table is absent.
     /// </summary>
     [Fact]
     public void An_empty_table_is_refused() =>

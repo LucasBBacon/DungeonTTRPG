@@ -49,7 +49,7 @@ public class EmpowerLineTests
             set.All<EmpowerLine>().Select(l => l.VerbId));
     }
 
-    // Critic S1: no mark is a condition by another name. The check over every flag is M1-20a-2's.
+    // Critic S1: no mark is a condition by another name. The check over every flag is <c>content.VG132.FlagNotCondition</c>.
     [Fact]
     public void No_mark_is_a_conditions_kind()
     {
@@ -102,7 +102,7 @@ public class EmpowerLineTests
 
     /// <summary>
     /// The file is optional, as every content kind is: without it the content loads and there is no line, and the loader does
-    /// not say so. A check over the lines must therefore not take "no line" for "every line passes" (M1-20a-2).
+    /// not say so. The checks over the lines do (<see cref="ClassCheckTests.No_Empower_line_at_all_fails"/>).
     /// </summary>
     [Fact]
     public void Without_its_file_the_content_loads_and_has_no_line()
@@ -110,6 +110,24 @@ public class EmpowerLineTests
         var set = ContentLoader.Load(ItemFixtures.EditedRepository().Where(f => f.Name != File));
         Assert.Empty(set.All<EmpowerLine>());
         Assert.NotNull(RulesContext.Create(set));
+    }
+
+    // An empty list is the same: it loads, and content.CL122.ForbiddenClassGrant and the VG checks report it.
+    [Fact]
+    public void An_empty_list_of_lines_loads() =>
+        Assert.Empty(ItemFixtures.RepositoryWith((File, _ => "{\"lines\": []}")).All<EmpowerLine>());
+
+    // No level is too high for the loader; a rank past the last level is never reached.
+    [Fact]
+    public void A_rank_may_name_a_level_past_the_last()
+    {
+        const string rank = "\"minClassLevel\": 1, \"effectKinds\": [\"save.disadvantage\"]";
+        const string hew = "\"minClassLevel\": 1, \"effectKinds\": [\"damage.extraDice\"]";
+        var set = ItemFixtures.RepositoryWith(
+            Swap(File, rank, rank.Replace("1,", "99,", StringComparison.Ordinal)),
+            Swap(OptionsKind.File, hew, hew.Replace("1,", "99,", StringComparison.Ordinal)));
+        Assert.Equal(99, set.Find<EmpowerLine>("empower.topple")!.Ranks[0].MinClassLevel);
+        Assert.Equal(0, set.Find<OptionDefinition>("option.vanguard.hew")!.RankAt(12));
     }
 
     // The failing fixture FlagNotCondition needs: a mark whose kind a condition has.

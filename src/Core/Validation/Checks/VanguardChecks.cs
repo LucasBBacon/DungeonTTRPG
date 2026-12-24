@@ -7,6 +7,7 @@ using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 using static Dungeon.Core.Content.ContentJson;
 
@@ -349,4 +350,64 @@ public sealed class FlagNotConditionCheck : ClassLayerCheck
 
     // One list of effect kinds beside a flag: its file, the path of the object that holds it, and the record's id.
     private sealed record FlaggedRecord(string File, string At, string Id, ImmutableArray<string> EffectKinds);
+}
+
+/// <summary>
+/// <c>content.VG33.TechniquePush</c> (VG 3.3): a push marked <see cref="ForcedPart.TechniquePush"/> belongs to a Technique. The
+/// ability that has one is the ability of an option, and no item property grants it, though an option links it. The loader
+/// holds the shape of the marked part (a push of an <c>onHit</c> ability that no verb makes), not whose ability it is.
+/// </summary>
+public sealed class TechniquePushCheck : ClassLayerCheck
+{
+    /// <summary>The check.</summary>
+    public TechniquePushCheck()
+        : base("content.VG33.TechniquePush", ClassJson.AbilitiesFile, OptionsKind.File, PropertiesKind.File)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail)
+    {
+        var options = content.All<OptionDefinition>();
+        var abilities = content.RecordsIn(ClassJson.AbilitiesFile);
+        for (int i = 0; i < abilities.Length; i++)
+        {
+            var ability = (AbilityDefinition)abilities[i];
+            int part = MarkedPart(ability);
+            if (part >= 0 && !options.Any(option => string.Equals(option.Ability, ability.Id, StringComparison.Ordinal)))
+            {
+                fail(
+                    ClassJson.AbilitiesFile,
+                    Member(Item(Member(Item("$.abilities", i), "forcedMovement"), part), "techniquePush"),
+                    $"\"{ability.Id}\" is no class option's ability, so its push is no Technique's (VG 3.3).");
+            }
+        }
+
+        var properties = content.RecordsIn(PropertiesKind.File);
+        for (int i = 0; i < properties.Length; i++)
+        {
+            var property = (PropertyDefinition)properties[i];
+            if (property.Grants is { } grant && MarkedPart(content.Find<AbilityDefinition>(grant.Ability)!) >= 0)
+            {
+                fail(
+                    PropertiesKind.File,
+                    Member(Member(Item("$.properties", i), "grants"), "ability"),
+                    $"\"{property.Id}\" grants \"{grant.Ability}\", whose push is a Technique's; an item grants none (VG 3.3).");
+            }
+        }
+    }
+
+    // The index of the ability's first marked part, or -1.
+    private static int MarkedPart(AbilityDefinition ability)
+    {
+        for (int j = 0; j < ability.ForcedMovement.Length; j++)
+        {
+            if (ability.ForcedMovement[j].TechniquePush)
+            {
+                return j;
+            }
+        }
+
+        return -1;
+    }
 }

@@ -58,6 +58,7 @@ public static class StaticChecks
             new HewCeilingCheck(),
             new TechniquePickerSizeCheck(),
             new FlagNotConditionCheck(),
+            new TechniquePushCheck(),
             new ClassNamesCheck(),
             new KitMundaneCheck(),
             new KitHealingCheck(),
