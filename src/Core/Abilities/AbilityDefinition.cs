@@ -377,8 +377,9 @@ public enum HealKind
 
 /// <summary>
 /// An ability's healing of its own user (M1-20a-1; VG 7.2, Patch Up): <paramref name="Permille"/> (1 to 1000) of what
-/// <paramref name="Kind"/> gives. JSON <c>heal: {kind, permille}</c>. The loader reads it; no use of an ability heals
-/// until M1-20b.
+/// <paramref name="Kind"/> gives, rounded down, at least 1, without the Medicine bonus (DH 8). JSON
+/// <c>heal: {kind, permille}</c>. A use pays it out before the ability's effects and hook, and is refused at full HP
+/// (M1-20b plan calls 9 and 12).
 /// </summary>
 public sealed record HealSpec(HealKind Kind, int Permille) : ICanonical
 {

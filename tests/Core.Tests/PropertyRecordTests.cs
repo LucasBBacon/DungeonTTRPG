@@ -856,11 +856,12 @@ public class PropertyRecordTests
         Assert.Contains("does nothing; a granted charge acts.", ex.Message, StringComparison.Ordinal);
     }
 
-    // M1-20a-1: no use reads a heal block until M1-20b, so the pool would be paid and the heal dropped. The hook alone loads.
+    // M1-20b: a heal acts, so a gear grant may heal, beside a hook or alone; with neither the grant does nothing.
     [Theory]
-    [InlineData(", \"heal\": {\"kind\": \"healRecovery\", \"permille\": 500}", false)]
-    [InlineData("", true)]
-    public void A_gear_grant_naming_an_ability_that_heals_is_refused(string heal, bool loads)
+    [InlineData(", \"hook\": \"raise\", \"heal\": {\"kind\": \"healRecovery\", \"permille\": 500}", true)]
+    [InlineData(", \"heal\": {\"kind\": \"healRecovery\", \"permille\": 500}", true)]
+    [InlineData("", false)]
+    public void A_gear_grant_naming_an_ability_that_heals_loads(string acts, bool loads)
     {
         const string Mend = "ability.item.test_mend";
         var files = ItemFixtures.EditedRepository(
@@ -870,7 +871,7 @@ public class PropertyRecordTests
                 text,
                 "id",
                 Mend,
-                $"{{\"id\": \"{Mend}\", \"kind\": \"limited\", \"cost\": \"bonus\", \"target\": {{\"shape\": \"self\"}}, \"hook\": \"raise\"{heal}, \"combatOnly\": true}}")),
+                $"{{\"id\": \"{Mend}\", \"kind\": \"limited\", \"cost\": \"bonus\", \"target\": {{\"shape\": \"self\"}}{acts}, \"combatOnly\": true}}")),
         ]);
 
         var ex = Record.Exception(() => ContentLoader.Load(files));
@@ -883,7 +884,7 @@ public class PropertyRecordTests
         var refused = Assert.IsType<ContentLoadException>(ex);
         Assert.Equal(File, refused.File);
         Assert.Equal($"$.properties[{PropertyFixtures.PropertyIndex(files, "prop.test_gear")}].grants.ability", refused.Field);
-        Assert.Contains("has a heal block", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("does nothing; a granted charge acts.", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]

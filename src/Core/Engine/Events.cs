@@ -404,10 +404,11 @@ public sealed record LungingGranted(UnitId Unit, UnitId Target, int Item) : Game
 public sealed record ArmourVerbFired(UnitId Unit, string Source, string ConditionId) : GameEvent;
 
 /// <summary>
-/// What a heal came from: a potion (M1-18a) or a completed short rest (M1-18b). Append-only: M1-20 appends its own. A
-/// level-up is not a source (DH 7.4).
+/// What a heal came from: a potion (M1-18a), a completed short rest (M1-18b) or the <c>heal</c> block of a used ability
+/// (M1-20b plan call 10), whichever ability it is: the <see cref="AbilityUsed"/> before it in the same command names it.
+/// Append-only. A level-up is not a source (DH 7.4).
 /// </summary>
-public enum HealSource { Potion, Rest }
+public enum HealSource { Potion, Rest, Ability }
 
 /// <summary>
 /// <paramref name="Unit"/> was healed by <paramref name="Source"/> (DH 20.4; M1-18a): <paramref name="Amount"/> was offered,

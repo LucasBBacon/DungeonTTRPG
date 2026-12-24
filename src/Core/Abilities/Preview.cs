@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Numerics;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
@@ -146,14 +147,25 @@ public sealed record VerbPreview(
 
 /// <summary>
 /// A use previewed (AB 8.3): <see cref="AbilityUse.CheckTarget"/>'s code, and when it is
-/// <see cref="CommandError.None"/>, the area squares, the affected units in lock order and each one's odds. A refused
-/// use has empty arrays.
+/// <see cref="CommandError.None"/>, the area squares, the affected units in lock order, each one's odds, and what the
+/// ability's <c>heal</c> gives its user (<paramref name="Heal"/>; null for an ability without one). A refused use has
+/// empty arrays and no heal.
 /// </summary>
 public sealed record AbilityPreview(
     CommandError Error,
     ImmutableArray<GridPos> Squares,
     ImmutableArray<UnitId> Affected,
-    ImmutableArray<TargetPreview> Targets);
+    ImmutableArray<TargetPreview> Targets,
+    HealPreview? Heal = null);
+
+/// <summary>
+/// What a used ability's <c>heal</c> would give its user (M1-20b plan call 13): the amount offered, the HP gained, the
+/// overheal, the HP after, and the ids of the conditions the heal would end, in order. Out of combat the use is a tick,
+/// whose turn-start steps run before it: the numbers come before the tick's own damage (Bleeding's, say), as a potion's do
+/// (<see cref="Drinking.Preview"/>). The record compares <see cref="Cures"/> by reference; compare it with
+/// <c>SequenceEqual</c>.
+/// </summary>
+public sealed record HealPreview(long Amount, long Healed, long Overheal, int HpAfter, ImmutableArray<string> Cures);
 
 public static partial class AbilityUse
 {
@@ -305,7 +317,21 @@ public static partial class AbilityUse
             targets.Add(new TargetPreview(unit, kind, setup, Ratio(normal + crits, faces), parts, damage));
         }
 
-        return new AbilityPreview(CommandError.None, squares, units, targets.ToImmutable());
+        return new AbilityPreview(
+            CommandError.None, squares, units, targets.ToImmutable(),
+            ability.Heal is { } heal ? HealOf(rules, paid, user, heal) : null);
+    }
+
+    // Read from the resolution's own events, so the two cannot drift.
+    private static HealPreview HealOf(RulesContext rules, GameState paid, UnitId user, HealSpec heal)
+    {
+        var (outcome, events) = Resolution.Heal(rules, paid, user, heal).Result;
+        return new HealPreview(
+            outcome.Amount,
+            outcome.Healed,
+            outcome.Overheal,
+            outcome.HpAfter,
+            [.. events.OfType<ConditionEnded>().Where(e => e.Reason == ConditionEndReason.Cured).Select(e => e.ConditionId)]);
     }
 
     /// <summary>

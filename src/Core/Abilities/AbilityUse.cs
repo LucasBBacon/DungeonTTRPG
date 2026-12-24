@@ -5,6 +5,7 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
 
@@ -92,7 +93,9 @@ public static partial class AbilityUse
     /// (<see cref="CommandError.NoActionLeft"/>, <see cref="CommandError.NoBonusActionLeft"/>,
     /// <see cref="CommandError.NoFreeInteraction"/>, <see cref="CommandError.NoMovementLeft"/>); then the pool spend
     /// (<see cref="Pools.CheckSpend"/>: <see cref="CommandError.NoUsesLeft"/>, then
-    /// <see cref="CommandError.CampSpendUsed"/>). Otherwise <see cref="CommandError.None"/>. Out of combat, whether a use
+    /// <see cref="CommandError.CampSpendUsed"/>); last, for an ability that heals,
+    /// <see cref="CommandError.FullHealth"/> (M1-20b plan call 9: the user's HP is at its maximum, on the HP stored before
+    /// a tick's own damage). Otherwise <see cref="CommandError.None"/>. Out of combat, whether a use
     /// opens a fight depends on its target, so the bar reads both views: the ability is usable when it is usable on the
     /// tick view or on the combat-start view (<see cref="Turns.CombatStartView"/>), and otherwise the tick view's code is
     /// returned.
@@ -281,7 +284,14 @@ public static partial class AbilityUse
             return CommandError.NotYourTurn;
         }
 
-        return Payable(rules, s, user, ability, grantor);
+        var payable = Payable(rules, s, user, ability, grantor);
+        if (payable != CommandError.None)
+        {
+            return payable;
+        }
+
+        // M1-20b plan call 9 (VG 7.2): as a potion, a heal is refused when there is nothing to gain, so no one pays for it.
+        return ability.Heal is not null && unit.Hp >= HitPoints.Max(rules, s, user) ? CommandError.FullHealth : CommandError.None;
     }
 
     /// <summary>

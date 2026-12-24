@@ -52,7 +52,8 @@ internal static class Resolution
     /// landing a hit has, never a crit; M1-14a plan call 3), a save (the own-save window when the user is of another faction from the saver, then
     /// <see cref="SaveRolled"/>, and on a failure the damage; a target holding <c>autoFail.&lt;save&gt;</c> draws nothing,
     /// opens no window and fails, <see cref="SaveAutoFailed"/> in place of <see cref="SaveRolled"/>: M1-13a plan call 5); a fired reaction raises <see cref="ReactionTaken"/>
-    /// before the roll's event (<see cref="Reactions.Window"/>); or with no <c>resolve</c> the damage alone; the damage is
+    /// before the roll's event (<see cref="Reactions.Window"/>); or with no <c>resolve</c> the user's heal
+    /// (<see cref="Heal"/>; M1-20b plan call 12) or the damage alone; the damage is
     /// <see cref="DamageRolled"/> then <see cref="Harm.Deal"/>'s events; on a target that still stands the ability's forced
     /// movement follows, from the user's square then (<see cref="ForcedMovement.Resolve"/>: <see cref="UnitMoved"/> per
     /// square, the separation check, <see cref="ForcedMoved"/>, and on a collision <see cref="Collided"/> and its damage;
@@ -1067,6 +1068,19 @@ internal static class Resolution
         return (charged, [new PoolSpend(use.PoolId, use.Count)], spent);
     }
 
+    /// <summary>
+    /// The <c>heal</c> of an ability <paramref name="user"/> used, on the paid state <paramref name="s"/> (M1-20b; VG 7.2,
+    /// DH 11): its share of the user's Recovery (<see cref="Healing.RecoveryShare"/>) through <see cref="Healing.Gain"/>,
+    /// from <see cref="HealSource.Ability"/>. The events are <see cref="HealApplied"/>, then the end of each condition it
+    /// cures. The resolution and <see cref="AbilityUse.Preview"/> both read it. It draws nothing.
+    /// </summary>
+    internal static (HealResult Result, GameState Next) Heal(RulesContext rules, GameState s, UnitId user, HealSpec heal) => heal.Kind switch
+    {
+        HealKind.HealRecovery => Healing.Gain(
+            rules, s, user, Healing.RecoveryShare(rules, s, user, heal.Permille), HealSource.Ability),
+        _ => throw new InvalidOperationException($"Unknown heal kind {heal.Kind}."),
+    };
+
     // One target: the roll, if any, then the attack-roll or own-save window, then the outcome, the damage and the
     // effects. A window that asks suspends the use instead (the state then holds the frame).
     private static GameState ResolveTarget(
@@ -1086,6 +1100,14 @@ internal static class Resolution
 
         if (Prepare(rules, s, use.User, ability, target, use.Difficulty) is not { } setup)
         {
+            // M1-20b plan call 12: the heal is the use's first landing, so its cures never end what the use itself applies.
+            // An ability that heals has a self target, so the target is the user.
+            if (ability.Heal is { } heal)
+            {
+                (var healed, s) = Heal(rules, s, use.User, heal);
+                events.AddRange(healed.Events);
+            }
+
             s = Land(rules, s, use, target, crit: false, events, ability.Damage);
             return s.Ended is null && s.FindUnit(target) is not null ? Hook(rules, s, use, target, events) : s;
         }

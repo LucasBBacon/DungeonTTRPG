@@ -138,9 +138,7 @@ public static class Drinking
         var effect = rules.FindItem(stack.Record)!.Use!.Effect;
 
         // CN 7.2, read before any event is folded: the share of Recovery, rounded down, at least 1.
-        long permille = rules.Inventory.Consumable(effect.PermilleKey);
-        long share = IntMath.FloorDiv(checked(HitPoints.Recovery(rules, s, unit) * permille), 1000L);
-        long amount = Math.Max(1L, share);
+        long amount = Healing.RecoveryShare(rules, s, unit, rules.Inventory.Consumable(effect.PermilleKey));
 
         // M2's healing block goes here, after the minimum of 1 (CN 7.2 step 4).
         ImmutableArray<GameEvent> used = [new ItemUsed(item, unit, unit, ItemUseMode.Self)];

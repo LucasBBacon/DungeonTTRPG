@@ -235,22 +235,6 @@ public class ClassLinkTests
         Assert.Empty(with.State.FindUnit(H)!.Spent);
     }
 
-    /// <summary>The <c>heal</c> block is read by no use: a held Patch Up pays and heals nothing. M1-20b edits this.</summary>
-    [Fact]
-    public void A_held_Patch_Up_heals_nothing_yet()
-    {
-        var hero = ClassFixtures.Created(1, 1, 1);
-        var s = InFight(
-            GameState.Create(
-                ClassFixtures.Field, [hero with { Hp = 5, Abilities = [PatchUp, .. hero.Abilities] }, ToughFoe(2, 2, 1)], ClassFixtures.FieldSeed, hero: H),
-            H, F);
-        var r = Engine.Apply(s, new UseAbilityCommand(H, PatchUp, new SelfTarget()), R);
-
-        Assert.Equal(CommandError.None, r.Error);
-        Assert.Equal(5, r.State.FindUnit(H)!.Hp);
-        Assert.Equal((0L, 1), (Pools.Current(R, r.State, H, "pool.second_wind"), r.State.FindUnit(H)!.Budget.BonusUsed ? 1 : 0));
-    }
-
     private static (string File, Func<string, string> Edit) Granting(string id, int level) =>
         Swap(Classes, $"{{\"level\": {level}, \"abilities\": [", $"{{\"level\": {level}, \"abilities\": [\"{id}\", ");
 }
