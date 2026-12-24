@@ -74,17 +74,27 @@ public abstract class ClassLayerCheck : IStaticCheck
 
 /// <summary>
 /// <c>content.DH21.MissingRestDefensiveTool</c> (DH 12.1, 21.2): a class has exactly one feature tagged
-/// <c>restDefensiveTool</c>, and a tagged feature spends a pool that refills at a rest and heals the unit that has it
-/// (<c>heal.recovery</c>, subject <c>self</c>). DH 21.2's limit on the amount is not checked here yet: it is on the
-/// linked ability's <c>heal</c> (M1-20a-1), which the check reads from M1-20a-2.
+/// <c>restDefensiveTool</c>. The class has it from level 1; it spends a pool that refills at a rest and is never empty at a
+/// built level; it names <c>heal.recovery</c> with the subject <c>self</c>, whatever else it does; and the <c>heal</c> of its
+/// linked ability is at most <see cref="PatchUpLimit"/> for <see cref="PatchUp"/> and <see cref="Limit"/> for any other
+/// feature. DH 21.2's other way to be a rest tool, a kind of the approved defensive list, comes with the first class that uses it.
 /// </summary>
 public sealed class MissingRestDefensiveToolCheck : ClassLayerCheck
 {
+    /// <summary>The one feature that may heal up to <see cref="PatchUpLimit"/>, whichever ability it links.</summary>
+    public const string PatchUp = "feature.vanguard.patch_up";
+
+    /// <summary>The most permille of Recovery that <see cref="PatchUp"/> heals.</summary>
+    public const int PatchUpLimit = 1000;
+
+    /// <summary>The most permille of Recovery that any other rest tool heals.</summary>
+    public const int Limit = 500;
+
     private const string SelfHeal = "heal.recovery";
 
     /// <summary>The check.</summary>
     public MissingRestDefensiveToolCheck()
-        : base("content.DH21.MissingRestDefensiveTool", ClassesKind.File, PoolsKind.File)
+        : base("content.DH21.MissingRestDefensiveTool", ClassesKind.File, PoolsKind.File, ClassJson.AbilitiesFile)
     {
     }
 
@@ -96,28 +106,10 @@ public sealed class MissingRestDefensiveToolCheck : ClassLayerCheck
             int tools = 0;
             for (int i = 0; i < c.Features.Length; i++)
             {
-                var feature = c.Features[i];
-                if (!feature.Tags.Contains(FeatureTag.RestDefensiveTool))
+                if (c.Features[i].Tags.Contains(FeatureTag.RestDefensiveTool))
                 {
-                    continue;
-                }
-
-                tools++;
-                string featureAt = Item(featuresField, i);
-                if (feature.Pool is null || content.Find<PoolRecord>(feature.Pool) is not { Refill: RefillTag.Rest })
-                {
-                    fail(
-                        ClassesKind.File,
-                        Member(featureAt, "pool"),
-                        $"the rest tool \"{feature.Id}\" does not spend a pool that refills at a rest (DH 21.2).");
-                }
-
-                if (feature.Subject != EffectSubject.Self || !feature.EffectKinds.Contains(SelfHeal))
-                {
-                    fail(
-                        ClassesKind.File,
-                        Member(featureAt, "effectKinds"),
-                        $"the rest tool \"{feature.Id}\" is not a {SelfHeal} with the subject self (DH 21.2).");
+                    tools++;
+                    CheckTool(content, Item(featuresField, i), c.Features[i], fail);
                 }
             }
 
@@ -126,9 +118,65 @@ public sealed class MissingRestDefensiveToolCheck : ClassLayerCheck
                 fail(
                     ClassesKind.File,
                     featuresField,
-                    $"\"{c.Id}\" has {tools} features tagged restDefensiveTool; a class has exactly one (DH 21.2).");
+                    $"\"{c.Id}\" has {Text(tools)} features tagged restDefensiveTool; a class has exactly one (DH 21.2).");
             }
         });
+
+    // Each rule of the tool at the path at, on its own and at its own key.
+    private static void CheckTool(ContentSet content, string at, ClassFeature tool, Action<string, string, string> fail)
+    {
+        void Problem(string key, string problem) =>
+            fail(ClassesKind.File, Member(at, key), $"the rest tool \"{tool.Id}\" {problem} (DH 21.2).");
+
+        if (tool.Level != 1)
+        {
+            Problem("level", $"arrives at level {Text(tool.Level)}; a class has it from level 1");
+        }
+
+        if (tool.Pool is null)
+        {
+            Problem("pool", "spends no pool");
+        }
+        else
+        {
+            var pool = content.Find<PoolRecord>(tool.Pool)!;
+            if (pool.Refill != RefillTag.Rest)
+            {
+                Problem("pool", $"spends \"{pool.Id}\", whose refill is \"{ClassJson.Token(pool.Refill)}\" and not \"rest\"");
+            }
+
+            if (EmptyLevel(pool, tool.Level) is { } level)
+            {
+                Problem("pool", $"spends \"{pool.Id}\", which holds 0 at level {Text(level)}");
+            }
+        }
+
+        if (!tool.EffectKinds.Contains(SelfHeal))
+        {
+            Problem("effectKinds", $"does not name {SelfHeal}");
+        }
+
+        if (tool.Subject != EffectSubject.Self)
+        {
+            Problem("subject", "is not for the unit that has it");
+        }
+
+        if (tool.Ability is null || content.Find<AbilityDefinition>(tool.Ability) is not { Heal: { } heal } ability)
+        {
+            Problem("ability", "links no ability with a heal block, so nothing says how much it heals");
+            return;
+        }
+
+        // By the feature's id: by the ability's, any class that links Patch Up's record would have its limit.
+        int limit = string.Equals(tool.Id, PatchUp, StringComparison.Ordinal) ? PatchUpLimit : Limit;
+        if (heal.Permille > limit)
+        {
+            fail(
+                ClassJson.AbilitiesFile,
+                Member(Member(Item("$.abilities", content.RecordsIn(ClassJson.AbilitiesFile).IndexOf(ability)), "heal"), "permille"),
+                $"\"{ability.Id}\" heals {Text(heal.Permille)} permille of Recovery; the limit for \"{tool.Id}\" is {Text(limit)} (DH 21.2).");
+        }
+    }
 }
 
 /// <summary>

@@ -36,7 +36,7 @@ public class ClassCheckTests
     [Fact]
     public void Each_check_declares_the_files_it_reads()
     {
-        Assert.Equal<string>([Classes, PoolsKind.File], new MissingRestDefensiveToolCheck().Reads);
+        Assert.Equal<string>([Classes, PoolsKind.File, Abilities], new MissingRestDefensiveToolCheck().Reads);
         Assert.Equal<string>([Classes, PoolsKind.File], new CapOfEightCheck().Reads);
         Assert.Equal<string>([Classes, PoolsKind.File], new ClassPoolsCheck().Reads);
         Assert.Equal<string>([Classes, Abilities], new ClassAtWillsCheck().Reads);
@@ -46,27 +46,90 @@ public class ClassCheckTests
 
     // --- MissingRestDefensiveTool ---
 
+    private const string MomentumText = "\"effectKinds\": [\"momentum.load\", \"cost.free.momentum\"], \"subject\": \"self\", \"trigger\": \"techniquePaid\"";
+
+    private static string Mend(int permille) =>
+        $"  {{\"id\": \"ability.test.mend\", \"kind\": \"limited\", \"cost\": \"bonus\", \"pool\": {{\"id\": \"pool.second_wind\", \"count\": 1}}, \"target\": {{\"shape\": \"self\"}}, \"heal\": {{\"kind\": \"healRecovery\", \"permille\": {permille}}}}}";
+
     [Fact]
     public void A_class_with_no_rest_tool_fails() =>
-        Fails(new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features", Swap(Classes, PatchUpTags, "\"tags\": [\"chassisOnly\"]"));
+        Fails(
+            new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features", "has 0 features tagged",
+            Swap(Classes, PatchUpTags, "\"tags\": [\"chassisOnly\"]"));
 
+    // The second tool breaks no other rule, so the count alone fails.
     [Fact]
     public void A_class_with_two_rest_tools_fails() =>
         Fails(
-            new MissingRestDefensiveToolCheck(),
-            Classes,
-            "$.classes[0].features",
-            Swap(Classes, "\"effectKinds\": [\"momentum.load\", \"cost.free.momentum\"]", "\"tags\": [\"restDefensiveTool\"], \"pool\": \"pool.techniques\", \"effectKinds\": [\"heal.recovery\"]"));
+            new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features", "has 2 features tagged",
+            Append(Abilities, Mend(500)),
+            Swap(Classes, MomentumText, "\"tags\": [\"restDefensiveTool\"], \"pool\": \"pool.second_wind\", \"effectKinds\": [\"heal.recovery\"], \"subject\": \"self\", \"trigger\": \"bonusAction\", \"ability\": \"ability.test.mend\""));
+
+    // Each row breaks one rule of the tool, and the failure is at the key to edit.
+    [Theory]
+    [InlineData("\"feature.vanguard.patch_up\", \"level\": 1", "\"feature.vanguard.patch_up\", \"level\": 2", "level", "arrives at level 2; a class has it from level 1")]
+    [InlineData("\"self\", \"trigger\": \"bonusAction\"", "\"hitTarget\", \"trigger\": \"bonusAction\"", "subject", "is not for the unit that has it")]
+    [InlineData("[\"heal.recovery\"]", "[\"action.extra\"]", "effectKinds", "does not name heal.recovery")]
+    [InlineData("\"bonusAction\", \"ability\": \"ability.vanguard.patch_up\"", "\"ownTurn\"", "ability", "links no ability with a heal block")]
+    public void A_rest_tool_that_breaks_one_rule_fails_at_its_key(string from, string to, string key, string says) =>
+        Fails(new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features[0]." + key, says, Swap(Classes, from, to));
 
     [Theory]
-    [InlineData("\"pool\": \"pool.second_wind\", ", "\"pool\": \"pool.surge\", ", "pool")] // a camp pool
-    [InlineData("\"pool\": \"pool.second_wind\", ", "", "pool")]
-    [InlineData("\"effectKinds\": [\"heal.recovery\"], \"subject\": \"self\"", "\"effectKinds\": [\"heal.recovery\"], \"subject\": \"hitTarget\"", "effectKinds")]
-    [InlineData("\"effectKinds\": [\"heal.recovery\"]", "\"effectKinds\": [\"action.extra\"]", "effectKinds")]
-    public void A_rest_tool_that_is_not_a_self_heal_from_a_rest_pool_fails(string from, string to, string field) =>
+    [InlineData("\"refill\": \"rest\", \"max\": {\"byLevel\": [1, 1, 1]}", "\"refill\": \"camp\", \"max\": {\"byLevel\": [1, 1, 1]}", "whose refill is \"camp\" and not \"rest\"")]
+    [InlineData("\"refill\": \"rest\", \"max\": {\"byLevel\": [1, 1, 1]}", "\"refill\": \"rest\", \"max\": {\"byLevel\": [0, 1, 1]}", "which holds 0 at level 1")]
+    [InlineData("\"refill\": \"rest\", \"max\": {\"byLevel\": [1, 1, 1]}", "\"refill\": \"rest\", \"max\": {\"byLevel\": [1, 1, 0]}", "which holds 0 at level 3")]
+    public void A_rest_tool_whose_pool_does_not_serve_it_fails(string from, string to, string says) =>
+        Fails(new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features[0].pool", says, Swap(PoolsKind.File, from, to));
+
+    [Fact]
+    public void A_rest_tool_without_a_pool_fails() =>
         Fails(
-            new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features[0]." + field,
-            Swap(Classes, from, to), Swap(Classes, "\"bonusAction\", \"ability\": \"ability.vanguard.patch_up\"", "\"ownTurn\"")); // unlinked: the link's own rules would refuse the pool first
+            new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features[0].pool", "spends no pool",
+            Swap(Classes, "\"pool\": \"pool.second_wind\", ", ""),
+            Swap(Abilities, "\"pool\": {\"id\": \"pool.second_wind\", \"count\": 1}, ", ""));
+
+    [Fact]
+    public void A_linked_ability_without_a_heal_fails() =>
+        Fails(
+            new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features[0].ability", "links no ability with a heal block",
+            Swap(Abilities, ", \"heal\": {\"kind\": \"healRecovery\", \"permille\": 1000}", ""));
+
+    [Fact]
+    public void A_rest_tool_may_do_more_than_heal() =>
+        Assert.Empty(new MissingRestDefensiveToolCheck().Run(
+            ItemFixtures.RepositoryWith(Swap(Classes, "[\"heal.recovery\"]", "[\"action.extra\", \"heal.recovery\"]"))));
+
+    /// <summary>DH 21.2: 1000 permille is the one fighter-type Patch Up's; any other class's rest tool heals at most 500.</summary>
+    [Theory]
+    [InlineData(500, false)]
+    [InlineData(501, true)]
+    [InlineData(1000, true)]
+    public void Another_classs_rest_tool_heals_at_most_half(int permille, bool fails)
+    {
+        (string, Func<string, string>)[] edits =
+        [
+            Append(Abilities, Mend(permille)),
+            .. SecondClass(c => c.Replace("ability.vanguard.patch_up", "ability.test.mend", StringComparison.Ordinal)),
+        ];
+        if (fails)
+        {
+            Fails(
+                new MissingRestDefensiveToolCheck(), Abilities, "$.abilities[23].heal.permille",
+                $"heals {permille} permille of Recovery; the limit for \"feature.test.patch_up\" is 500", edits);
+        }
+        else
+        {
+            Assert.Empty(new MissingRestDefensiveToolCheck().Run(ItemFixtures.RepositoryWith(edits)));
+        }
+    }
+
+    // Patch Up's own record is within Patch Up's limit, and too much for the class beside it.
+    [Fact]
+    public void Another_class_may_not_link_Patch_Up_itself()
+    {
+        var failure = Assert.Single(new MissingRestDefensiveToolCheck().Run(ItemFixtures.RepositoryWith(SecondClass())));
+        Assert.Equal((Abilities, "$.abilities[6].heal.permille"), (failure.File, failure.Field));
+    }
 
     // --- The pools ---
 
@@ -225,7 +288,7 @@ public class ClassCheckTests
 
     private static void Fails(IStaticCheck check, string file, string field, string says, params (string File, Func<string, string> Edit)[] edits)
     {
-        Assert.All(edits, e => Assert.Contains(e.File, check.Reads)); // an edit that changes the result is of a declared file
+        Assert.All(edits.Where(e => e.File != "strings/en.json"), e => Assert.Contains(e.File, check.Reads)); // an edit that changes the result is of a declared file; a fixture record's strings never do
         var failure = Assert.Single(check.Run(ItemFixtures.RepositoryWith(edits)));
         Assert.Equal((check.Id, file, field), (failure.Check, failure.File, failure.Field));
         Assert.Contains(says, failure.Problem, StringComparison.Ordinal);
