@@ -52,10 +52,13 @@ public static class ContentKinds
         [
             new AbilitiesKind(),
             new ClassesKind(),
+            new EmpowerKind(),
             new KitsKind(),
             new OptionsKind(),
             new PoolsKind(),
             new StancesKind(),
+            new ClassTuningKind(),
+            new ConditionEquivalenceKind(),
             new ConditionsKind(),
             new EffectsKind(),
             new ArmourKind(),

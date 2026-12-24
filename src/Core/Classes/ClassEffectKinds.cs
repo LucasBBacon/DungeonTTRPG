@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Immutable;
+using System.Globalization;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
 using Dungeon.Core.Validation;
@@ -8,11 +10,19 @@ using static Dungeon.Core.Content.ContentJson;
 namespace Dungeon.Core.ClassModel;
 
 /// <summary>
-/// The closed list of effect kinds a class record may name (VG 7.13; CL 6.3). A kind in neither part is a load refusal; a
-/// <see cref="Forbidden"/> one loads, so that a static check reports it.
+/// The closed vocabulary of effect kinds (VG 7.13, 9.2; CL 6.3), in three lists that share no kind. A kind in none of them is
+/// a load refusal. In a class record an <see cref="Allowed"/> kind loads; a <see cref="Forbidden"/> one loads, so that a static
+/// check reports it; and one of <see cref="Conditions"/> loads only beside a <c>flag</c> block, for the same reason. The
+/// condition equivalence table may name any of them.
 /// </summary>
 public static class ClassEffectKinds
 {
+    /// <summary>The weapon's verb line (VG 6.6): the kind of the one option whose subject is <c>perLine</c>.</summary>
+    public const string Empower = "verb.empower";
+
+    /// <summary>Extra damage dice: the kind of the option a class's <c>hewUseCap</c> limits (VG 6.4 rule 7).</summary>
+    public const string ExtraDice = "damage.extraDice";
+
     /// <summary>What no class may grant (CL 6.3), ordinal.</summary>
     public static ImmutableArray<string> Forbidden { get; } =
         [
@@ -34,33 +44,82 @@ public static class ClassEffectKinds
             "unit.extra",
         ];
 
-    /// <summary>What the Vanguard's records grant (VG 7.13), ordinal.</summary>
+    /// <summary>What the Vanguard's records grant (VG 7.13), and its Empower lines (VG 6.6), ordinal.</summary>
     public static ImmutableArray<string> Allowed { get; } =
         [
             "action.extra",
+            "attack.noAdjacentDisadvantage",
+            "cleave.anyAdjacent",
             "collision.enable",
             "cost.free.momentum",
-            "damage.extraDice",
+            ExtraDice,
             "forcedMovement.push",
             "heal.recovery",
             "momentum.load",
             "movement.remainingZero",
-            "verb.empower",
+            "opportunityAttack.deny",
+            "reactionAc.ally",
+            "save.disadvantage",
+            "skewer.pastAlly",
+            Empower,
+            "verb.pry.turn",
+        ];
+
+    /// <summary>What the conditions do (VG 9.2, VG-11), ordinal: the kinds of the condition equivalence table.</summary>
+    public static ImmutableArray<string> Conditions { get; } =
+        [
+            "action.deny",
+            "action.denyOneOf",
+            "attack.advantage",
+            "attack.disadvantage",
+            "attack.disadvantageVsOthers",
+            "attacksAgainst.advantage",
+            "attacksAgainst.byDistance",
+            "attacksAgainst.disadvantage",
+            "damage.overTime",
+            "grapple.hold",
+            "movement.crawl",
+            "movement.deny",
+            "movement.fear",
+            "movement.speedZero",
+            "reaction.deny",
+            "save.reflex.advantage",
+            "save.reflex.autoFail",
+            "skill.disadvantage",
         ];
 
     /// <summary>True if no class may grant <paramref name="kind"/>.</summary>
     public static bool IsForbidden(string kind) => Contains(Forbidden, kind);
 
-    /// <summary>True if <paramref name="kind"/> is in either list, so a record that names it loads.</summary>
+    /// <summary>
+    /// True if <paramref name="kind"/> is in <see cref="Allowed"/> or <see cref="Forbidden"/>, so any class record that names
+    /// it loads.
+    /// </summary>
     public static bool IsKnown(string kind) => Contains(Allowed, kind) || Contains(Forbidden, kind);
 
-    /// <summary>A required list of known, distinct effect kinds; it may be empty.</summary>
-    internal static ImmutableArray<string> Read(ContentFile file, string field, string?[]? items)
+    /// <summary>True if <paramref name="kind"/> is what a condition does.</summary>
+    public static bool IsCondition(string kind) => Contains(Conditions, kind);
+
+    /// <summary>
+    /// A required list of known, distinct effect kinds; it may be empty. A kind of <see cref="Conditions"/> is refused unless
+    /// <paramref name="conditions"/> is true.
+    /// </summary>
+    internal static ImmutableArray<string> Read(ContentFile file, string field, string?[]? items, bool conditions = false)
     {
         var kinds = RuleStrings(file, field, items);
         for (int i = 0; i < kinds.Length; i++)
         {
-            if (!IsKnown(kinds[i]))
+            if (IsCondition(kinds[i]))
+            {
+                if (!conditions)
+                {
+                    throw new ContentLoadException(
+                        file.Name,
+                        Item(field, i),
+                        $"\"{kinds[i]}\" is what a condition does; a class record names it only beside a flag block (VG 9.2).");
+                }
+            }
+            else if (!IsKnown(kinds[i]))
             {
                 throw new ContentLoadException(file.Name, Item(field, i), $"unknown class effect kind \"{kinds[i]}\".");
             }
@@ -76,6 +135,9 @@ public static class ClassEffectKinds
 /// <summary>The JSON readers the class content kinds share.</summary>
 internal static class ClassJson
 {
+    /// <summary>The file of the ability records a class names.</summary>
+    public const string AbilitiesFile = "abilities/abilities.json";
+
     private const string Strings = "strings/en.json";
 
     /// <summary><paramref name="items"/> as given, refused at the later index if an entry repeats.</summary>
@@ -114,6 +176,14 @@ internal static class ClassJson
             : throw new ContentLoadException(file.Name, field, $"unknown wave \"{text}\".");
     }
 
+    /// <summary>The optional <c>flag</c> block at the path <paramref name="at"/>; both its keys are required.</summary>
+    public static ClassFlag? Flag(ContentFile file, string at, FlagDto? dto) =>
+        dto is null
+            ? null
+            : new ClassFlag(
+                ParseLowerEnum<FlagHolder>(file, Member(at, "heldBy"), dto.HeldBy),
+                ParseLowerEnum<FlagDisplay>(file, Member(at, "display"), dto.Display));
+
     /// <summary>
     /// Refuses, at <paramref name="at"/> of <paramref name="file"/>, a record whose string <paramref name="key"/> is missing or
     /// is not of field <paramref name="field"/>.
@@ -124,6 +194,55 @@ internal static class ClassJson
         {
             throw new ContentLoadException(
                 file, at, $"there is no {field.ToString().ToLowerInvariant()} string \"{key}\" in {Strings}.");
+        }
+    }
+
+    /// <summary>
+    /// Refuses, at <c>ranks[j]</c> of the record at the path <paramref name="at"/> of <paramref name="file"/>, a rank without
+    /// its line string <c>&lt;id&gt;.rank&lt;n&gt;.text</c>.
+    /// </summary>
+    public static void NeedRankTexts(ContentSet set, string file, string at, string id, ImmutableArray<OptionRank> ranks)
+    {
+        string field = Member(at, "ranks");
+        for (int i = 0; i < ranks.Length; i++)
+        {
+            string rank = ranks[i].Rank.ToString(CultureInfo.InvariantCulture);
+            NeedString(set, file, Item(field, i), $"{id}.rank{rank}.text", StringField.Line);
+        }
+    }
+
+    /// <summary>
+    /// The ability <paramref name="id"/> that a feature or an option links, refused at <paramref name="at"/> of
+    /// <paramref name="file"/> if it names no record, or does not spend <paramref name="pool"/>, the linker's (null for none).
+    /// </summary>
+    public static AbilityDefinition NeedAbility(ContentSet set, string file, string at, string id, string? pool)
+    {
+        var ability = set.Find<AbilityDefinition>(id)
+            ?? throw new ContentLoadException(file, at, $"\"{id}\" names no record of {AbilitiesFile}.");
+        return string.Equals(ability.Pool?.PoolId, pool, StringComparison.Ordinal)
+            ? ability
+            : throw new ContentLoadException(
+                file, at, $"\"{id}\" spends \"{ability.Pool?.PoolId ?? "no pool"}\", not \"{pool ?? "no pool"}\".");
+    }
+
+    /// <summary>
+    /// Refuses, at <paramref name="at"/> of <paramref name="file"/>, a <paramref name="trigger"/> that is not the one of the
+    /// linked <paramref name="ability"/>'s cost: <c>bonus</c> and <c>bonusAction</c>, <c>onHit</c> and <c>onHit</c>,
+    /// <c>none</c> and <c>ownTurn</c>. An ability of any other cost has no trigger yet.
+    /// </summary>
+    public static void NeedTrigger(string file, string at, EffectTrigger? trigger, AbilityDefinition ability)
+    {
+        EffectTrigger? paid = ability.Cost.Kind switch
+        {
+            CostKind.Bonus => EffectTrigger.BonusAction,
+            CostKind.OnHit => EffectTrigger.OnHit,
+            CostKind.None => EffectTrigger.OwnTurn,
+            _ => null,
+        };
+        if (paid is null || trigger != paid)
+        {
+            throw new ContentLoadException(
+                file, at, $"\"{ability.Id}\" costs {Token(ability.Cost.Kind)}, which is not the trigger {Token(trigger)}.");
         }
     }
 

@@ -14,8 +14,8 @@ namespace Dungeon.Core.AbilityModel;
 /// <item>the kind is <c>atWill</c>, <c>limited</c> or <c>reaction</c> (the rest are reserved);</item>
 /// <item>the cost is an M1 cost (<c>onEvent</c> is reserved; <c>attack</c> is unreserved by M1-14a and <c>onHit</c> by
 /// M1-16b-2), <c>move:N</c> has N at least 1, and no other cost carries a move count or an event id;</item>
-/// <item>an <c>onHit</c> ability (M1-16b-2 ruling 4, WA-33) has effects, and optionally a save resolve and forced
-/// movement (M1-16e-3); no reaction block, target, hook, <c>weaponAttack</c> or damage parts (the last until M1-20);</item>
+/// <item>an <c>onHit</c> ability (M1-16b-2 ruling 4, WA-33) has effects, and optionally a save resolve, forced
+/// movement (M1-16e-3) and damage parts (M1-20a-1); no reaction block, target, hook or <c>weaponAttack</c>;</item>
 /// <item>a reaction ability, and only one, has the <c>reaction</c> cost and a reaction block; a target is required
 /// unless the ability is a reaction, and absent for one;</item>
 /// <item>a pool use spends at least 1;</item>
@@ -30,7 +30,11 @@ namespace Dungeon.Core.AbilityModel;
 /// <item>a <c>leaveZone</c> reaction (M1-14b plan call 1; M1-16d-1 Task 5) is a policy carrier: <c>weaponAttack</c>,
 /// with no resolve, no damage, no declared ability, bonus 0, no effects, and a policy other than
 /// <c>ifItChangesOutcome</c>;</item>
-/// <item>the damage and effects lists are not default; a damage part has dice and sides both at least 1 or both 0;</item>
+/// <item>the damage and effects lists are not default; a damage part has dice and sides both at least 1 or both 0, and
+/// one of the weapon's type (<c>FromWeapon</c>) is on an <c>onHit</c> ability only (M1-20a-1);</item>
+/// <item>a heal (M1-20a-1; VG 7.2) is of a defined kind and 1 to 1000 permille, on a self target, beside no damage and no
+/// resolve;</item>
+/// <item>a <c>techniquePush</c> part (M1-20a-1; VG 3.3 D1) is a push of an <c>onHit</c> ability, and not verb-sourced;</item>
 /// <item>a declared ability (<c>ability</c>) is on a weapon attack only, and is Strength or Dexterity (W 6.2); a weapon
 /// attack (M1-16b-2 plan call 6, lead's call 1) has no resolve, a single target of count 1 and range 0 (the weapon's
 /// range is used), no hook, and the cost <c>attack</c>, <c>action</c> or <c>bonus</c>. Effects and forced movement are
@@ -145,6 +149,16 @@ internal static class AbilityRules
             {
                 return (Member(Item(Member(at, "damage"), i), "dice"), "dice and sides are both at least 1, or both 0 for a flat part.");
             }
+
+            if (part.FromWeapon && ability.Cost.Kind != CostKind.OnHit)
+            {
+                return (Member(Item(Member(at, "damage"), i), "type"), "\"weapon\" is the type of the weapon that hit; only an onHit ability has one.");
+            }
+        }
+
+        if (CheckHeal(ability, Member(at, "heal")) is { } healProblem)
+        {
+            return healProblem;
         }
 
         if (ability.Reaction is { } block && (!Enum.IsDefined(block.Trigger) || (block.Policy is { } p && !Enum.IsDefined(p))))
@@ -168,7 +182,7 @@ internal static class AbilityRules
 
     // An onHit ability (M1-16b-2 ruling 4, WA-33) acts on the unit an attack hit, so it names nothing and rolls no attack.
     // It may carry a save resolve and forced movement (M1-16e-3, Thunderous); CheckForced keeps the shape rules, and
-    // RulesContext refuses a save beside an effect that is not a condition record. Damage waits for Hew (M1-20).
+    // RulesContext refuses a save beside an effect that is not a condition record.
     private static (string Field, string Problem)? CheckOnHit(AbilityDefinition ability, string at)
     {
         if (ability.Cost.Kind != CostKind.OnHit)
@@ -201,12 +215,35 @@ internal static class AbilityRules
             return (Member(at, "weaponAttack"), "an onHit ability is not a weapon attack.");
         }
 
-        if (!ability.Damage.IsDefault && !ability.Damage.IsEmpty)
+        return null;
+    }
+
+    // A heal (M1-20a-1; VG 7.2, Patch Up) is its user's own and is all the ability does to hit points.
+    private static (string Field, string Problem)? CheckHeal(AbilityDefinition ability, string at)
+    {
+        if (ability.Heal is not { } heal)
         {
-            return (Member(at, "damage"), "an onHit ability has no damage parts until M1-20 (Hew).");
+            return null;
         }
 
-        return null;
+        if (!Enum.IsDefined(heal.Kind))
+        {
+            return (Member(at, "kind"), $"unknown heal kind {(int)heal.Kind}; the one kind is healRecovery.");
+        }
+
+        if (heal.Permille is < 1 or > 1000)
+        {
+            return (Member(at, "permille"), "the value is 1 to 1000.");
+        }
+
+        if (ability.Target is not { Shape: TargetShape.Self })
+        {
+            return (at, "a heal is its user's own; it needs a self target.");
+        }
+
+        return !ability.Damage.IsEmpty || ability.Resolve is not null
+            ? (at, "an ability that heals has no damage and no resolve.")
+            : null;
     }
 
     // A weapon attack (M1-16b-2 plan call 6; lead's call 1): what the weapon supplies is never stored. The derived-part
@@ -310,8 +347,9 @@ internal static class AbilityRules
     }
 
     // Forced movement (M1-13b plan call 6): each part a push, pull or shift of 1 to 3 squares; non-verb parts before verb
-    // parts; no shift beside a push or pull; at most 3 squares in all; none on a reaction. A default or empty list is none
-    // (so an empty list is the loader's to refuse).
+    // parts; no shift beside a push or pull; at most 3 squares in all; none on a reaction; a Technique's push (M1-20a-1) is
+    // a push of an onHit ability, not verb-sourced. A default or empty list is none (so an empty list is the loader's to
+    // refuse).
     private static (string Field, string Problem)? CheckForced(AbilityDefinition ability, string at)
     {
         var parts = ability.ForcedMovement;
@@ -364,6 +402,11 @@ internal static class AbilityRules
             {
                 return (Member(partAt, "squares"), "the parts move at most 3 squares in all.");
             }
+
+            if (p.TechniquePush && (p.VerbSourced || p.Kind != ForcedKind.Push || ability.Cost.Kind != CostKind.OnHit))
+            {
+                return (Member(partAt, "techniquePush"), "a Technique's push is a push of an onHit ability, and not verb-sourced (VG 3.3 D1; 8.3).");
+            }
         }
 
         return null;
@@ -413,7 +456,7 @@ internal static class AbilityRules
     {
         switch (cost.Kind)
         {
-            case CostKind.OnEvent: return "the \"onEvent:<id>\" cost is reserved to M1-20.";
+            case CostKind.OnEvent: return "the \"onEvent:<id>\" cost is reserved to M2-04.";
             case CostKind.Move:
                 return cost.Move >= 1 && cost.Event is null ? null : "a movement cost is move:N with N a whole number of at least 1.";
             case CostKind.Action or CostKind.Attack or CostKind.Bonus or CostKind.Reaction or CostKind.Free or CostKind.None or CostKind.OnHit:

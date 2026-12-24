@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
 
@@ -193,6 +194,15 @@ public static class ConditionFixtures
 
     /// <summary>The rules for <see cref="Content"/>, with the core registries.</summary>
     public static readonly RulesContext Rules = RulesContext.Create(Content);
+
+    /// <summary>
+    /// A repository edit giving the fixture conditions <paramref name="ids"/> their rows of the equivalence table (M1-20a-1),
+    /// which covers every loaded condition. The kind is any known one: only a static check reads it.
+    /// </summary>
+    public static (string File, Func<string, string> Edit) EquivalenceRows(params string[] ids) =>
+        ClassRecordKit.Append(
+            ConditionEquivalenceKind.File,
+            [.. ids.Order(StringComparer.Ordinal).Select(id => $"  {{\"condition\": \"{id}\", \"effectKinds\": [\"damage.overTime\"]}}")]);
 
     /// <summary>A <c>conditions/conditions.json</c> file holding <paramref name="records"/>.</summary>
     public static ContentFile ConditionsFile(params string[] records) =>

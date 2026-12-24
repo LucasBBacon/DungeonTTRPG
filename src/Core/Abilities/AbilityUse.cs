@@ -335,7 +335,7 @@ public static partial class AbilityUse
             CostKind.None => CommandError.None,
             CostKind.OnHit => CommandError.None,
             _ => throw new InvalidOperationException(
-                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-20)."),
+                $"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M2-04)."),
         };
         if (error != CommandError.None)
         {

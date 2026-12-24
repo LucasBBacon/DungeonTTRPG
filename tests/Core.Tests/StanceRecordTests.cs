@@ -22,6 +22,7 @@ public class StanceRecordTests
         Assert.Equal(Wave.M1, stance.Wave);
         Assert.Equal(["movement.remainingZero"], stance.EffectKinds.ToArray());
         Assert.Equal([StanceTrigger.LeaveZone], stance.KeyedTriggers.ToArray());
+        Assert.Equal((EffectSubject.Mover, EffectTrigger.KeyedHit), (stance.Subject, stance.Trigger));
     }
 
     [Theory]
@@ -30,6 +31,11 @@ public class StanceRecordTests
     [InlineData("[\"movement.remainingZero\"]", "[\"movement.stop\"]", "effectKinds[0]", "unknown class effect kind")]
     [InlineData("[\"leaveZone\"]", "[\"leaveZone\", \"slipPast\"]", "keyedTriggers[1]", "unknown StanceTrigger")] // M2 (VG 7.4)
     [InlineData("[\"leaveZone\"]", "[\"leaveZone\", \"leaveZone\"]", "keyedTriggers[1]", "appears twice")]
+    [InlineData("\"mover\"", "\"hitTarget\"", "subject", "is self or mover")]
+    [InlineData("\"mover\"", "\"perLine\"", "subject", "is self or mover")]
+    [InlineData("\"subject\": \"mover\", ", "", "subject", "")]
+    [InlineData("\"keyedHit\"", "\"onHit\"", "trigger", "is keyedHit")]
+    [InlineData("\"trigger\": \"keyedHit\", ", "", "trigger", "")]
     [InlineData("\"stance.bar_the_way\"", "\"bar_the_way\"", "id", "does not start with \"stance.\"")]
     public void Stance_refusals(string from, string to, string field, string says) =>
         RefusedSaying(File, "$.stances[0]." + field, says, Swap(File, from, to));
@@ -40,15 +46,20 @@ public class StanceRecordTests
             File,
             "$.stances[1].id",
             "there is no name string",
-            Append(File, "  {\"id\": \"stance.test\", \"wave\": \"M1\", \"effectKinds\": [\"movement.remainingZero\"], \"keyedTriggers\": []}"));
+            Append(File, "  {\"id\": \"stance.test\", \"wave\": \"M1\", \"effectKinds\": [\"movement.remainingZero\"], \"subject\": \"self\", \"trigger\": \"keyedHit\", \"keyedTriggers\": []}"));
+
+    [Fact]
+    public void A_stance_without_a_text_string_is_refused() =>
+        RefusedSaying(File, "$.stances[0].id", "there is no line string", Swap("strings/en.json", "\"stance.bar_the_way.text\"", "\"stance.bar_the_way.gone\""));
 
     [Fact]
     public void Every_field_of_a_stance_record_is_in_the_canonical_bytes()
     {
-        var stance = new StanceDefinition(File, "stance.test", Wave.M1, ["movement.remainingZero"], [StanceTrigger.SetHit]);
+        var stance = new StanceDefinition(File, "stance.test", Wave.M1, ["movement.remainingZero"], [StanceTrigger.SetHit], EffectSubject.Mover, EffectTrigger.KeyedHit);
         StanceDefinition[] others =
         [
             stance with { Id = "stance.other" }, stance with { Wave = Wave.M2 }, stance with { EffectKinds = [] }, stance with { KeyedTriggers = [] },
+            stance with { Subject = EffectSubject.Self }, stance with { Trigger = EffectTrigger.OnHit },
         ];
         Assert.All(others, o => Assert.NotEqual(Digest.Of(stance), Digest.Of(o)));
     }

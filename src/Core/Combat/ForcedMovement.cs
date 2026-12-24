@@ -29,16 +29,19 @@ public enum ForcedKind
 /// <summary>
 /// One part of an ability's forced movement (M1-13b plan call 6): <paramref name="Squares"/> (1 to 3) of
 /// <paramref name="Kind"/>, <paramref name="VerbSourced"/> when it comes from a verb rather than the ability's own effect.
+/// <paramref name="TechniquePush"/> marks a Technique's push (M1-20a-1; VG 3.3 D1, 8.3, 11): a push of an <c>onHit</c>
+/// ability, not verb-sourced. Nothing in play reads it until M1-20d.
 /// </summary>
-public sealed record ForcedPart(ForcedKind Kind, int Squares, bool VerbSourced) : ICanonical
+public sealed record ForcedPart(ForcedKind Kind, int Squares, bool VerbSourced, bool TechniquePush = false) : ICanonical
 {
     /// <inheritdoc />
     public void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(3);
+        w.BeginRecord(4);
         w.Enum(0, Kind);
         w.Int32(1, Squares);
         w.Bool(2, VerbSourced);
+        w.Bool(3, TechniquePush);
         w.EndRecord();
     }
 }

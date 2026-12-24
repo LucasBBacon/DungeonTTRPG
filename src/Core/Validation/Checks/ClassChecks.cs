@@ -56,8 +56,8 @@ public abstract class ClassLayerCheck : IStaticCheck
 /// <summary>
 /// <c>content.DH21.MissingRestDefensiveTool</c> (DH 12.1, 21.2): a class has exactly one feature tagged
 /// <c>restDefensiveTool</c>, and a tagged feature spends a pool that refills at a rest and heals the unit that has it
-/// (<c>heal.recovery</c>, subject <c>self</c>). DH 21.2's limit on the amount is not checked here: it is on the ability
-/// record, which M1-20 ships.
+/// (<c>heal.recovery</c>, subject <c>self</c>). DH 21.2's limit on the amount is not checked here yet: it is on the
+/// linked ability's <c>heal</c> (M1-20a-1), which the check reads from M1-20a-2.
 /// </summary>
 public sealed class MissingRestDefensiveToolCheck : ClassLayerCheck
 {
@@ -93,7 +93,7 @@ public sealed class MissingRestDefensiveToolCheck : ClassLayerCheck
                         $"the rest tool \"{feature.Id}\" does not spend a pool that refills at a rest (DH 21.2).");
                 }
 
-                if (feature.Subject != FeatureSubject.Self || !feature.EffectKinds.Contains(SelfHeal))
+                if (feature.Subject != EffectSubject.Self || !feature.EffectKinds.Contains(SelfHeal))
                 {
                     fail(
                         ClassesKind.File,

@@ -122,7 +122,8 @@ internal static class RestFixtures
     public static readonly RulesContext Rules = RulesContext.Create(
         ContentLoader.Load(ItemFixtures.EditedRepository(
             ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", EffectRecords) + "]}"),
-            ("conditions/conditions.json", AddConditions))),
+            ("conditions/conditions.json", AddConditions),
+            ConditionFixtures.EquivalenceRows(Three, Twenty, Held, Sore, Window))),
         items: ItemFixtures.All,
         events:
         [

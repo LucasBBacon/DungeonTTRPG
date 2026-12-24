@@ -58,10 +58,12 @@ public class ClassCheckTests
     [Theory]
     [InlineData("\"pool\": \"pool.second_wind\", ", "\"pool\": \"pool.surge\", ", "pool")] // a camp pool
     [InlineData("\"pool\": \"pool.second_wind\", ", "", "pool")]
-    [InlineData("\"effectKinds\": [\"heal.recovery\"], \"subject\": \"self\"", "\"effectKinds\": [\"heal.recovery\"], \"subject\": \"target\"", "effectKinds")]
+    [InlineData("\"effectKinds\": [\"heal.recovery\"], \"subject\": \"self\"", "\"effectKinds\": [\"heal.recovery\"], \"subject\": \"hitTarget\"", "effectKinds")]
     [InlineData("\"effectKinds\": [\"heal.recovery\"]", "\"effectKinds\": [\"action.extra\"]", "effectKinds")]
     public void A_rest_tool_that_is_not_a_self_heal_from_a_rest_pool_fails(string from, string to, string field) =>
-        Fails(new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features[0]." + field, Swap(Classes, from, to));
+        Fails(
+            new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features[0]." + field,
+            Swap(Classes, from, to), Swap(Classes, "\"bonusAction\", \"ability\": \"ability.vanguard.patch_up\"", "\"ownTurn\"")); // unlinked: the link's own rules would refuse the pool first
 
     // --- The pools ---
 

@@ -1044,7 +1044,7 @@ internal static class Resolution
                 budget = b;
                 break;
             default:
-                throw new InvalidOperationException($"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M1-20).");
+                throw new InvalidOperationException($"Ability \"{ability.Id}\" has cost {cost.Kind}, which M1 cannot pay (M2-04).");
         }
 
         s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = budget }) };

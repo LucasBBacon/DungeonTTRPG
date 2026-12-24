@@ -1,0 +1,13 @@
+{"equiv": [
+  {"condition": "cond.bleeding", "effectKinds": ["damage.overTime"]},
+  {"condition": "cond.dazed", "effectKinds": ["action.denyOneOf", "reaction.deny"]},
+  {"condition": "cond.dodging", "effectKinds": ["attacksAgainst.disadvantage", "save.reflex.advantage"]},
+  {"condition": "cond.frightened", "effectKinds": ["attack.disadvantage", "skill.disadvantage", "movement.fear"]},
+  {"condition": "cond.grappled", "effectKinds": ["movement.speedZero", "attack.disadvantageVsOthers"]},
+  {"condition": "cond.grappling", "effectKinds": ["grapple.hold"]},
+  {"condition": "cond.hidden", "effectKinds": ["attack.advantage"]},
+  {"condition": "cond.incapacitated", "effectKinds": ["action.deny", "reaction.deny", "movement.deny"]},
+  {"condition": "cond.prone", "effectKinds": ["attack.disadvantage", "attacksAgainst.byDistance", "movement.crawl"]},
+  {"condition": "cond.stunned", "effectKinds": ["action.deny", "attacksAgainst.advantage", "save.reflex.autoFail"]},
+  {"condition": "cond.surprised", "effectKinds": ["action.deny", "reaction.deny", "movement.deny"]}
+]}

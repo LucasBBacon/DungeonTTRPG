@@ -66,6 +66,14 @@ Carried from M1-19b: Help (with Helped) gets its SRD 5.2.1 check before
 its record ships. The check of the universal actions (Vanguard design
 18.1) does not cover it.
 
+Carried from M1-20a-1: each new condition record needs its row in
+`conditions/conditions.equiv.json`, which the loader requires (VG 9.2),
+and `ClassFlagTests.The_table_has_one_row_for_each_loaded_condition`
+counts the rows (11 today). A condition defined in code
+(`Conditions.CoreDefinitions`: Steeled, Unyielding, composure) is outside
+the table: the loader neither asks for its row nor accepts one, and
+M1-20a-2 says how `FlagNotCondition` treats it.
+
 **Done when:**
 - [ ] CO 20.1 validators pass on the M2 catalogue.
 - [ ] Scarred tests pass; DH 21.4 Downed inertness properties pass.
@@ -161,7 +169,7 @@ step; [open decisions rulings record](../superpowers/specs/2026-12-09-open-decis
 the Vanguard.
 
 **Implements:** CL 7.5, 12.3; AB 10.2–10.3; VG 14 (all M2 rows),
-VG-4, VG-12, VG-17, VG-19, VG-20; SM 7.2.
+VG-4, VG-7, VG-12, VG-17, VG-19, VG-20; SM 7.2.
 
 **Depends on:** M2-03.
 
@@ -209,10 +217,24 @@ Carried from M1-19b:
   class or stance of a later wave, since M1 ships none (M1-19b plan call
   11).
 
+Carried from M1-20a-1:
+- The ability cost `onEvent:<id>` (VG-7), refused at load until here.
+- The rank validators `RankAddsNoDice` and `RankKeepsBounds` (VG 6.4 rule 8), and the rank II texts: M1
+  has no rank II.
+- The Parry Empower line acts, after the VG-18 ruling (VG 6.6). Its record exists; until then Empower is
+  greyed on a Parry weapon. The same ruling covers the lines that echo a weapon property, and whether
+  Parry's line keeps the kind `reactionAc.ally`, which is also Shieldwall's (VG 7.13).
+- `subject` and `trigger` on the Empower line records, read by the copy registry (CL 12.1; VG 7.13 "per
+  line"), with a subject for Parry's ally.
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
   read (test).
+- [ ] The cost `onEvent:<id>` loads and fires for its first user (VG-7; carried from M1-20a-1).
+- [ ] `RankAddsNoDice` and `RankKeepsBounds` pass on the first options with a rank II (carried from
+  M1-20a-1).
+- [ ] The Parry Empower line acts, or VG-18 rules it out and its record is removed (carried from M1-20a-1).
 
 ### M2-05 Shared spellbook
 
@@ -416,13 +438,17 @@ Carried from M1-17c: slip-past routes, Planks and Squeezes read Stiff
 their budgets.
 
 **Implements:** CO 10.2–11.5; HZ 1–12 (M2 rows); ROOM TR-10, TR-11,
-TR-13, TR-25, TR-26; HZ-1, HZ-28; SV-31.
+TR-13, TR-25, TR-26, TR-30; HZ-1, HZ-28; SV-31.
 
 **Depends on:** M2-12; the HZ hazards draw formula published.
 
 Carried from M1-17c: Stiff's named fallback, disadvantage on Reflex saves
 against hazards (AR 7.3), if the "Acrobatics checks per floor" report
 misses its target.
+
+Carried from M1-20a-1: `contactRatePermille` in `classes/tuning.json`,
+with the contact term of `HewCeiling` (room terrain design 6.10, TR-30).
+It is refused as an unknown field until here.
 
 **Done when:**
 - [ ] V10 `RoomHazards` rows pass (`HazardPointsWithinBudget`,
@@ -434,6 +460,7 @@ misses its target.
   state.
 - [ ] A hazard Strike halves per part in combat (HZ 6.3; D-22,
   [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1.1); its Dare room form is M3.
+- [ ] `HewCeiling` counts the contact term (TR-30; carried from M1-20a-1).
 
 ### M2-14 Traps and locks, full
 

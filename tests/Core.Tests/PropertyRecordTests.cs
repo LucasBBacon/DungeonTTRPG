@@ -520,6 +520,15 @@ public class PropertyRecordTests
             StringComparison.Ordinal);
     }
 
+    // M1-20a-1: damage loads on an onHit ability, and no taken charge deals it until M1-20d.
+    [Fact]
+    public void A_granted_charge_with_damage_parts_is_refused() =>
+        ClassRecordKit.RefusedSaying(
+            File, Member(Member(At("prop.thunderous"), "grants"), "ability"), "has damage parts",
+            ClassRecordKit.Swap(
+                "abilities/abilities.json", "\"effects\": [\"cond.dazed\"], \"forcedMovement\"",
+                "\"damage\": [{\"type\": \"fire\", \"flat\": 3}], \"effects\": [\"cond.dazed\"], \"forcedMovement\""));
+
     [Theory]
     [InlineData("act.attack")]
     [InlineData("ability.item.none")]
@@ -845,6 +854,36 @@ public class PropertyRecordTests
         Assert.Equal(File, ex.File);
         Assert.Equal($"$.properties[{PropertyFixtures.PropertyIndex(files, "prop.test_gear")}].grants.ability", ex.Field);
         Assert.Contains("does nothing; a granted charge acts.", ex.Message, StringComparison.Ordinal);
+    }
+
+    // M1-20a-1: no use reads a heal block until M1-20b, so the pool would be paid and the heal dropped. The hook alone loads.
+    [Theory]
+    [InlineData(", \"heal\": {\"kind\": \"healRecovery\", \"permille\": 500}", false)]
+    [InlineData("", true)]
+    public void A_gear_grant_naming_an_ability_that_heals_is_refused(string heal, bool loads)
+    {
+        const string Mend = "ability.item.test_mend";
+        var files = ItemFixtures.EditedRepository(
+        [
+            .. PropertyFixtures.Property(Gear(GrantOf(Mend)), "Test Gear"),
+            ("abilities/abilities.json", text => PropertyFixtures.InsertOrdinal(
+                text,
+                "id",
+                Mend,
+                $"{{\"id\": \"{Mend}\", \"kind\": \"limited\", \"cost\": \"bonus\", \"target\": {{\"shape\": \"self\"}}, \"hook\": \"raise\"{heal}, \"combatOnly\": true}}")),
+        ]);
+
+        var ex = Record.Exception(() => ContentLoader.Load(files));
+        if (loads)
+        {
+            Assert.Null(ex);
+            return;
+        }
+
+        var refused = Assert.IsType<ContentLoadException>(ex);
+        Assert.Equal(File, refused.File);
+        Assert.Equal($"$.properties[{PropertyFixtures.PropertyIndex(files, "prop.test_gear")}].grants.ability", refused.Field);
+        Assert.Contains("has a heal block", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]

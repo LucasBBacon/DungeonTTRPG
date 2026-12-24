@@ -148,7 +148,7 @@ public class AbilityRecordTests
     // --- Reserved and refused ---
 
     [Theory]
-    [InlineData("onEvent:ally.fell", "M1-20")]
+    [InlineData("onEvent:ally.fell", "M2-04")]
     public void A_reserved_cost_is_refused_naming_its_step(string token, string step)
     {
         var ex = LoadFails(Abilities(Strike.Replace("\"action\"", $"\"{token}\"", StringComparison.Ordinal)));

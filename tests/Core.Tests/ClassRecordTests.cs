@@ -63,7 +63,8 @@ public class ClassRecordTests
         Assert.Equal(["option.vanguard.press", "option.vanguard.hew", "option.vanguard.empower"], features[1].Options.ToArray());
         Assert.Equal(["action.extra"], features[2].EffectKinds.ToArray());
         Assert.Equal(["momentum.load", "cost.free.momentum"], features[3].EffectKinds.ToArray());
-        Assert.Equal([FeatureSubject.Self, null, FeatureSubject.Self, FeatureSubject.Self], features.Select(f => f.Subject));
+        Assert.Equal([EffectSubject.Self, null, EffectSubject.Self, EffectSubject.Self], features.Select(f => f.Subject));
+        Assert.Equal([EffectTrigger.BonusAction, null, EffectTrigger.OwnTurn, EffectTrigger.TechniquePaid], features.Select(f => f.Trigger));
     }
 
     [Fact]
@@ -146,7 +147,7 @@ public class ClassRecordTests
     [InlineData("\"act.attack\", \"act.dash\"", "\"act.dash\", \"act.attack\"", "grants[0].abilities[1]", "out of ordinal order")]
     [InlineData("\"react.opportunity\"]", "\"react.other\"]", "grants[0].abilities[13]", "names no record of abilities/abilities.json")]
     [InlineData("\"react.opportunity\"]", "\"react.opportunity\", \"react.opportunity\"]", "grants[0].abilities[14]", "appears twice")]
-    [InlineData("\"act.attack\", ", "\"ability.item.raise\", \"act.attack\", ", "grants[0].abilities[0]", "a class grants neither")] // a shipped gear ability (cost bonus): only the gear rule can refuse it
+    [InlineData("\"act.attack\", ", "\"ability.item.raise\", \"act.attack\", ", "grants[0].abilities[0]", "a class does not grant one")] // a shipped gear ability (cost bonus): only the gear rule can refuse it
     [InlineData("\"react.opportunity\"]}]", "\"react.opportunity\"]}, {\"level\": 1, \"abilities\": []}]", "grants[1].level", "rising level order")]
     [InlineData("\"react.opportunity\"]}]", "\"react.opportunity\"]}, {\"level\": 2, \"abilities\": [\"act.dash\"]}]", "grants[1].abilities[0]", "\"act.dash\" is already granted at level 1.")]
     [InlineData("{\"level\": 1, \"abilities\"", "{\"level\": 4, \"abilities\"", "grants[0].level", "the built levels are 1 to 3")]
@@ -154,6 +155,15 @@ public class ClassRecordTests
 
     [Theory]
     [InlineData("\"effectKinds\": [\"heal.recovery\"], \"subject\": \"self\"", "\"effectKinds\": [\"heal.recovery\"]", "features[0].subject", "names its subject")]
+    [InlineData("\"subject\": \"self\", \"trigger\": \"bonusAction\"", "\"subject\": \"target\", \"trigger\": \"bonusAction\"", "features[0].subject", "unknown EffectSubject")]
+    [InlineData("\"subject\": \"self\", \"trigger\": \"bonusAction\"", "\"subject\": \"mover\", \"trigger\": \"bonusAction\"", "features[0].subject", "is self or hitTarget")]
+    [InlineData("\"subject\": \"self\", \"trigger\": \"bonusAction\"", "\"subject\": \"perLine\", \"trigger\": \"bonusAction\"", "features[0].subject", "is self or hitTarget")]
+    [InlineData("\"trigger\": \"bonusAction\"", "\"trigger\": \"free\"", "features[0].trigger", "unknown EffectTrigger")]
+    [InlineData("\"trigger\": \"bonusAction\", ", "", "features[0].trigger", "names its trigger")]
+    [InlineData("\"trigger\": \"bonusAction\"", "\"trigger\": \"onHit\"", "features[0].trigger", "costs bonus, which is not the trigger onHit")]
+    [InlineData("\"trigger\": \"ownTurn\"", "\"trigger\": \"bonusAction\"", "features[2].trigger", "the feature links no ability")]
+    [InlineData("\"trigger\": \"techniquePaid\"", "\"trigger\": \"keyedHit\"", "features[3].trigger", "the feature links no ability")]
+    [InlineData("\"option.vanguard.empower\"]", "\"option.vanguard.empower\"], \"trigger\": \"onHit\"", "features[1].trigger", "names its trigger")]
     [InlineData("\"effectKinds\": [\"heal.recovery\"]", "\"effectKinds\": [\"heal.hp\"]", "features[0].effectKinds[0]", "unknown class effect kind")]
     [InlineData("\"tags\": [\"restDefensiveTool\", \"chassisOnly\"]", "\"tags\": [\"chassisOnly\", \"chassisOnly\"]", "features[0].tags[1]", "appears twice")]
     [InlineData("\"level\": 1, \"pool\": \"pool.second_wind\"", "\"level\": 4, \"pool\": \"pool.second_wind\"", "features[0].level", "the built levels are 1 to 3")]
@@ -168,6 +178,18 @@ public class ClassRecordTests
     [InlineData("\"feature.vanguard.momentum\"", "\"vanguard.momentum\"", "features[3].id", "does not start with \"feature.\"")]
     [InlineData("\"option.vanguard.empower\"]", "\"option.vanguard.empower\"], \"effectKinds\": []", "features[1].effectKinds", "a feature names what it does")]
     public void Feature_refusals(string from, string to, string field, string says) => RefusedSaying(File, C + field, says, Swap(File, from, to));
+
+    // --- The Hew-use cap (VG 6.4 rule 7) ---
+
+    [Fact]
+    public void The_Vanguards_Hew_use_cap_is_two_at_every_built_level() => Assert.Equal([2, 2, 2], Vanguard().HewUseCap.ToArray());
+
+    [Theory]
+    [InlineData(",\n   \"hewUseCap\": {\"byLevel\": [2, 2, 2]}", "", "hewUseCap", "has a hewUseCap")]
+    [InlineData("\"hewUseCap\": {\"byLevel\": [2, 2, 2]}", "\"hewUseCap\": {\"byLevel\": [2, 2, 3]}", "hewUseCap.byLevel[2]", "holds 2 at level 3")]
+    [InlineData("\"hewUseCap\": {\"byLevel\": [2, 2, 2]}", "\"hewUseCap\": {\"byLevel\": [2, 2]}", "hewUseCap.byLevel", "one for each level")]
+    [InlineData("\"option.vanguard.hew\", ", "", "hewUseCap", "and only one, has a hewUseCap")]
+    public void Hew_use_cap_refusals(string from, string to, string field, string says) => RefusedSaying(File, C + field, says, Swap(File, from, to));
 
     // A feature id names one feature whatever the class, so a second class may not repeat the Vanguard's.
     [Fact]
@@ -202,6 +224,7 @@ public class ClassRecordTests
 
     [Theory]
     [InlineData("class.vanguard.name", "id", "there is no name string")]
+    [InlineData("feature.vanguard.momentum.text", "features[3].id", "there is no line string")]
     [InlineData("subclass.vanguard.weaponmaster.preview", "ladder[2].options[0]", "there is no line string")]
     public void A_missing_string_is_refused_at_the_record_that_needs_it(string key, string field, string says) =>
         RefusedSaying(File, C + field, says, Swap("strings/en.json", $"\"{key}\"", $"\"{key}.gone\""));
@@ -255,9 +278,9 @@ public class ClassRecordTests
             c with { Grants = [c.Grants[0] with { Level = 2 }] }, c with { Grants = [c.Grants[0] with { Abilities = [] }] },
             WithFeature(f => f with { Id = "feature.other" }), WithFeature(f => f with { Level = 2 }), WithFeature(f => f with { Pool = null }),
             WithFeature(f => f with { Tags = [] }), WithFeature(f => f with { EffectKinds = [] }), WithFeature(f => f with { Subject = null }),
-            WithFeature(f => f with { Options = ["option.a"] }),
+            WithFeature(f => f with { Options = ["option.a"] }), WithFeature(f => f with { Ability = null }), WithFeature(f => f with { Trigger = null }),
             WithRow(r => r with { Level = 3 }), WithRow(r => r with { Choice = LadderChoice.Subclass }), WithRow(r => r with { Options = [] }),
-            WithRow(r => r with { Recommended = null }), c with { FallbackDamageTypes = [] },
+            WithRow(r => r with { Recommended = null }), c with { FallbackDamageTypes = [] }, c with { HewUseCap = [] }, c with { HewUseCap = [2, 2, 1] },
         ];
 
         var digests = others.Select(o => Digest.Of(o)).Append(Digest.Of(c)).ToImmutableArray();

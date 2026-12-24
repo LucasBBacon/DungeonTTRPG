@@ -60,7 +60,7 @@ public static class Damage
     /// Rolls <paramref name="parts"/> on the combat stream (M1-09 plan call 8): parts in list order, each part's dice in
     /// order, one draw per die; on a <paramref name="crit"/> each part draws twice its dice and adds its flat once (DH 9).
     /// Throws <see cref="ArgumentException"/> naming the index of a part with negative dice, or with dice and fewer than
-    /// one side.
+    /// one side, or of a weapon's type that no weapon has given it (<c>FromWeapon</c>, M1-20a-1).
     /// </summary>
     public static (DamageRoll Roll, GameState Next) Roll(GameState s, ImmutableArray<DamagePart> parts, bool crit)
     {
@@ -75,6 +75,11 @@ public static class Damage
             if (part.Dice > 0 && part.Sides < 1)
             {
                 throw new ArgumentException($"Damage part at index {i} has {part.Sides} sides; a die needs at least 1.", nameof(parts));
+            }
+
+            if (part.FromWeapon)
+            {
+                throw new ArgumentException($"Damage part at index {i} takes its type from a weapon and has none yet.", nameof(parts));
             }
         }
 

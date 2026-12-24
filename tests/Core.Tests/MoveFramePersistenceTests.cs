@@ -641,9 +641,11 @@ public class MoveFramePersistenceTests
         // Check 1: the sound frame answered under rules where verb.receive is inert (its wave moved to M2, which gives no
         // hook).
         var inert = RulesContext.Create(
-            ItemFixtures.RepositoryWith(("items/verbs.json", t => t
+            ItemFixtures.RepositoryWith(
+                ("items/verbs.json", t => t
                 .Replace("{\"id\": \"verb.receive\", \"kind\": \"guard\", \"wave\": \"M1\"", "{\"id\": \"verb.receive\", \"kind\": \"guard\", \"wave\": \"M2\"", StringComparison.Ordinal)
-                .Replace(", \"hook\": \"hook.verb.receive\"", string.Empty, StringComparison.Ordinal))),
+                .Replace(", \"hook\": \"hook.verb.receive\"", string.Empty, StringComparison.Ordinal)),
+                ClassRecordKit.Swap("classes/empower.json", "\"verb.receive\", \"wave\": \"M1\"", "\"verb.receive\", \"wave\": \"M2\"")), // a line has its verb's wave
             pools: AbilityFixtures.PoolTable,
             items: [.. ItemFixtures.All, WeaponFixtures.Wand]);
         Assert.True(Waves.IsInert(inert.FindVerb(VerbIds.Receive)!.Wave));

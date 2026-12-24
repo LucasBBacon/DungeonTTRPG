@@ -59,7 +59,7 @@ public enum CostKind
     /// <summary>Spent after a hit is known and before damage; a pending decision on the user's own turn (M1-16b ruling 4). Never used by command.</summary>
     OnHit,
 
-    /// <summary><c>onEvent:&lt;id&gt;</c>; reserved to M1-20.</summary>
+    /// <summary><c>onEvent:&lt;id&gt;</c>; reserved to M2-04.</summary>
     OnEvent,
 
     /// <summary>No cost.</summary>
@@ -362,6 +362,30 @@ public sealed record AbilityEffect(string Id, int? Value, ImmutableArray<Duratio
     }
 }
 
+/// <summary>What an ability's <c>heal</c> gives (M1-20a-1; VG 7.2). JSON <c>heal.kind</c>.</summary>
+public enum HealKind
+{
+    /// <summary>A share of the user's heal recovery (DH 11). JSON <c>healRecovery</c>.</summary>
+    HealRecovery,
+}
+
+/// <summary>
+/// An ability's healing of its own user (M1-20a-1; VG 7.2, Patch Up): <paramref name="Permille"/> (1 to 1000) of what
+/// <paramref name="Kind"/> gives. JSON <c>heal: {kind, permille}</c>. The loader reads it; no use of an ability heals
+/// until M1-20b.
+/// </summary>
+public sealed record HealSpec(HealKind Kind, int Permille) : ICanonical
+{
+    /// <inheritdoc />
+    public void WriteCanonical(CanonicalWriter w)
+    {
+        w.BeginRecord(2);
+        w.Enum(0, Kind);
+        w.Int32(1, Permille);
+        w.EndRecord();
+    }
+}
+
 /// <summary>
 /// An ability record (AB 6.1, 7.1, 14.3) from <c>abilities/abilities.json</c>, or built in code (W 20.1's attack ability
 /// is derived, never stored). <see cref="Target"/> is required unless <see cref="Kind"/> is
@@ -371,7 +395,8 @@ public sealed record AbilityEffect(string Id, int? Value, ImmutableArray<Duratio
 /// call 1) marks an attack whose roll, range and leading damage come from the wielded weapon, built per use by
 /// <c>WeaponAttack</c>: its target is one unit with no range, it has no resolve and no hook, and its stored damage and
 /// effects follow the derived parts. <see cref="DeclaredAbility"/> (JSON <c>ability</c>) pins its roll to Strength or
-/// Dexterity; null lets the user's better ability be chosen (W 6.2).
+/// Dexterity; null lets the user's better ability be chosen (W 6.2). <see cref="Heal"/> (M1-20a-1) is the healing of its
+/// user, or null.
 /// </summary>
 public sealed record AbilityDefinition(
     string File,
@@ -388,7 +413,8 @@ public sealed record AbilityDefinition(
     ActionHook Hook = ActionHook.None,
     bool CombatOnly = false,
     bool WeaponAttack = false,
-    Ability? DeclaredAbility = null) : ContentRecord(File, Id)
+    Ability? DeclaredAbility = null,
+    HealSpec? Heal = null) : ContentRecord(File, Id)
 {
     private readonly ImmutableArray<ForcedPart> _forcedMovement = ForcedMovement.IsDefault ? [] : ForcedMovement;
 
@@ -402,7 +428,7 @@ public sealed record AbilityDefinition(
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(14);
+        w.BeginRecord(15);
         w.String(0, Id);
         w.Enum(1, Kind);
         w.Record(2, Cost);
@@ -417,6 +443,7 @@ public sealed record AbilityDefinition(
         w.Bool(11, CombatOnly);
         w.Bool(12, WeaponAttack);
         w.OptionalString(13, DeclaredAbility?.ToString());
+        w.OptionalRecord(14, Heal);
         w.EndRecord();
     }
 
@@ -424,13 +451,14 @@ public sealed record AbilityDefinition(
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(6);
+            w.BeginRecord(7);
             w.Enum(0, Part.Type);
             w.Int32(1, Part.Dice);
             w.Int32(2, Part.Sides);
             w.Int32(3, Part.Flat);
             w.OptionalString(4, Part.Trap?.TrapId);
             w.OptionalString(5, Part.Trap?.DetectionAtFire.ToString());
+            w.Bool(6, Part.FromWeapon);
             w.EndRecord();
         }
     }

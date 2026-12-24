@@ -15,15 +15,17 @@
        "act.hide", "act.offhand", "act.rally", "act.search", "act.shove", "act.shove_prone", "react.opportunity"]}],
    "features": [
      {"id": "feature.vanguard.patch_up", "level": 1, "pool": "pool.second_wind", "tags": ["restDefensiveTool", "chassisOnly"],
-      "effectKinds": ["heal.recovery"], "subject": "self"},
+      "effectKinds": ["heal.recovery"], "subject": "self", "trigger": "bonusAction", "ability": "ability.vanguard.patch_up"},
      {"id": "feature.vanguard.techniques", "level": 1, "pool": "pool.techniques",
       "options": ["option.vanguard.press", "option.vanguard.hew", "option.vanguard.empower"]},
-     {"id": "feature.vanguard.onslaught", "level": 1, "pool": "pool.surge", "effectKinds": ["action.extra"], "subject": "self"},
-     {"id": "feature.vanguard.momentum", "level": 1, "effectKinds": ["momentum.load", "cost.free.momentum"], "subject": "self"}],
+     {"id": "feature.vanguard.onslaught", "level": 1, "pool": "pool.surge", "effectKinds": ["action.extra"], "subject": "self", "trigger": "ownTurn"},
+     {"id": "feature.vanguard.momentum", "level": 1, "effectKinds": ["momentum.load", "cost.free.momentum"], "subject": "self", "trigger": "techniquePaid",
+      "flag": {"heldBy": "source", "display": "glint"}}],
    "ladder": [
      {"level": 1, "choice": "creationPicks"},
      {"level": 2, "choice": "talent", "options": ["talent.vanguard.drive_through", "talent.vanguard.pivot", "talent.vanguard.grim_resolve"],
       "recommended": "talent.vanguard.drive_through"},
      {"level": 3, "choice": "subclass", "options": ["subclass.vanguard.weaponmaster"], "recommended": "subclass.vanguard.weaponmaster"}],
-   "fallbackDamageTypes": ["bludgeoning", "slashing"]}
+   "fallbackDamageTypes": ["bludgeoning", "slashing"],
+   "hewUseCap": {"byLevel": [2, 2, 2]}}
 ]}

@@ -1,0 +1,20 @@
+{"lines": [
+  {"verbId": "verb.cleave", "wave": "M1", "tags": ["geometry", "accuracy"], "payable": true,
+   "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["cleave.anyAdjacent"]}]},
+  {"verbId": "verb.lunge", "wave": "M1", "tags": ["guard"], "payable": true,
+   "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["opportunityAttack.deny"]}], "flag": {"heldBy": "source", "display": "glint"}},
+  {"verbId": "verb.nick", "wave": "M1", "tags": ["geometry"], "payable": true,
+   "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["attack.noAdjacentDisadvantage"]}], "flag": {"heldBy": "source", "display": "row"}},
+  {"verbId": "verb.parry", "wave": "M1", "tags": ["guard"], "payable": true,
+   "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["reactionAc.ally"]}], "flag": {"heldBy": "source", "display": "row"}},
+  {"verbId": "verb.pry", "wave": "M1", "tags": ["accuracy"], "payable": true,
+   "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["verb.pry.turn"]}], "flag": {"heldBy": "source", "display": "glint"}},
+  {"verbId": "verb.push", "wave": "M1", "tags": ["position"], "payable": true,
+   "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["forcedMovement.push"]}]},
+  {"verbId": "verb.receive", "wave": "M1", "tags": ["position"], "payable": true,
+   "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["forcedMovement.push"]}]},
+  {"verbId": "verb.skewer", "wave": "M1", "tags": ["geometry"], "payable": true,
+   "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["skewer.pastAlly"]}]},
+  {"verbId": "verb.topple", "wave": "M1", "tags": ["control"], "payable": true,
+   "ranks": [{"rank": 1, "minClassLevel": 1, "effectKinds": ["save.disadvantage"]}]}
+]}

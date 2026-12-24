@@ -668,6 +668,13 @@ knows Low Cut, and never offer Low Cut to one who knows Cover Step
 - **Cut:** a ranged Parry line. It stacked with the Shieldwall solo
   clause on floor 1 and copied Deflect.
 
+**As built in M1-20a-1:** the lines are `classes/empower.json`,
+`{verbId, wave, tags[], payable, ranks[], flag?}`. `tags` is a list,
+since Cleave has two. A line's text is the string
+`empower.<verb>.rank<n>.text`. Aim and Graze are refused, and so
+is a line that names `damage.extraDice`. Parry's line is a record only
+until the VG-18 ruling (M2-04).
+
 ### 6.7 Momentum
 
 **(agreed, Q2: ships in M1; text lead's call)**
@@ -1910,6 +1917,13 @@ Momentum, Bar the Way's stop, the Stand Fast state and the source-held
 source-held `slippedFrom`, `boundBy` and `cinched` pass (2026-11-20;
 BN-3, Arcanist design 9.1).
 
+**As built in M1-20a-1:** a feature, a stance or an Empower line may have
+`flag {heldBy, display}`; `heldBy` is `source` or `turnPipeline`,
+`display` is `glint` or `row`. `conditions/conditions.equiv.json` has a
+row for each condition that is a record, and the loader refuses a missing
+one; the examples above arrive with their conditions. The kinds are one
+closed list (`ClassEffectKinds`). The check is M1-20a-2's.
+
 ## 10. Numbers
 
 *All illustrative: scratch models, not simulator evidence.* Base case:
@@ -2274,8 +2288,8 @@ Each case states its expected outcome; the test confirms it.
   `stance.bar_the_way`. The first two keep this design's old names
   `secondWind` and `surge`; ids are not renamed and never displayed;
 - option records have `rankCategory`, `tags[]` and `ranks[{rank,
-  minClassLevel, effectKinds}]`. The rank `text` comes with M1-20, and
-  `rankOverride` in M2;
+  minClassLevel, effectKinds}]`. The rank `text` is a string,
+  `<id>.rank<n>.text` (M1-20a-1), and `rankOverride` comes in M2;
 - the class has `stances[]`, and `stance` is a record kind with
   `keyedTriggers[]`. Bar the Way is keyed to `leaveZone` only; `setHit`
   and `slipPast` (7.4) are M2's;
@@ -2284,12 +2298,18 @@ Each case states its expected outcome; the test confirms it.
 - there is no `perTargetRoundCount` record yet: the counts are engine
   state (`RoundKeys.Topple`, `RoundKeys.VerbMoved`), and the record kind
   comes with `sharesToppleCount` (M1-21);
-- the class fields `hewUseCap` (M1-20) and `rankSchedule` (M2-04) are
-  refused as unknown properties until their step. The Empower line
-  records (9.1) are M1-20's;
+- the class field `rankSchedule` (M2-04) is refused as an unknown
+  property until its step; `hewUseCap {byLevel}` and the Empower line
+  records (9.1; `classes/empower.json`) are built in M1-20a-1;
 - `features[]`, the starting training (`armourTraining`, `shields`),
-  `creationPicks`, and where `subject` and `trigger` are not written yet
-  are in the "As built in M1-19a" note of classes concepts 12.1.
+  `creationPicks`, and where `subject` and `trigger` are written (on all
+  but the Empower lines, whose own come in M2-04) are in the "As built in
+  M1-19a" note of classes concepts 12.1.
+
+**As built in M1-20a-1:** `techniquePush` is a mark on a forced-movement
+part: a push that is not verb-sourced, on an `onHit` ability (3.3 D1;
+8.3). Its first reader is Press's normal size limit (6.5, M1-20d). The
+tuning file is `classes/tuning.json`; `contactRate` joins it in M2-13.
 
 **As built in M1-19b:** `stanceIds[]` in the table below is
 `Unit.Class.Stances`, sorted by id. It is saved and digested, and no rule
@@ -2597,7 +2617,7 @@ Also confirmed: a Shove does not count for the off-hand trigger
 No design text reproduces SRD wording. The mechanisms are adapted from
 the SRD, so `CREDITS.md` names them beside the SRD 5.2.1 statement: the
 Shove (M1-19a), the Grapple and the universal actions (M1-19b), Patch Up
-and Onslaught when their ability records ship (M1-20).
+and Onslaught (M1-20a-1).
 
 **(M1-19b, SRD check 2026-12-24)** Carried from M1-19a: checked before
 the class grant makes these actions playable for a hero. Source: the SRD

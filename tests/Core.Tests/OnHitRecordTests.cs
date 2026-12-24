@@ -11,7 +11,7 @@ using static Dungeon.Core.Tests.AbilityFixtures;
 namespace Dungeon.Core.Tests;
 
 /// <summary>
-/// M1-16b-2 Task 8 (ruling 4, WA-33, WA-55): the <c>onHit</c> cost loads, a record that carries it has effects only, and
+/// M1-16b-2 Task 8 (ruling 4, WA-33, WA-55): the <c>onHit</c> cost loads, what a record that carries it may hold, and
 /// a command use of one is refused <see cref="CommandError.OnHitOnly"/>.
 /// </summary>
 public class OnHitRecordTests
@@ -66,7 +66,6 @@ public class OnHitRecordTests
         { "a skill resolve", OnHit with { Resolve = new SkillResolve(Skill.Athletics, Defence.Fortitude, SkillScope.Target, false, false) }, "resolve" },
         { "a hook", OnHit with { Hook = ActionHook.Dash }, "hook" },
         { "weaponAttack", OnHit with { WeaponAttack = true }, "weaponAttack" },
-        { "damage parts", OnHit with { Damage = [new DamagePart(DamageType.Fire, 1, 6, 0)] }, "damage" },
     };
 
     [Theory]
@@ -81,6 +80,14 @@ public class OnHitRecordTests
     public void The_control_is_accepted()
     {
         Assert.NotNull(Create(OnHit));
+    }
+
+    // M1-20a-1 (Hew): an onHit ability may carry damage parts, of a type of its own or of the weapon that hit.
+    [Fact]
+    public void An_onHit_record_with_damage_parts_loads()
+    {
+        Assert.NotNull(Create(OnHit with { Damage = [new DamagePart(DamageType.Fire, 1, 6, 0)] }));
+        Assert.NotNull(Create(OnHit with { Damage = [new DamagePart(default, 1, 4, 0, FromWeapon: true)] }));
     }
 
     private static RulesContext Create(AbilityDefinition a) => RulesContext.Create(
