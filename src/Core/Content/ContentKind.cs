@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
@@ -50,6 +51,7 @@ public static class ContentKinds
     public static ImmutableArray<ContentKind> All { get; } =
         [
             new AbilitiesKind(),
+            new PoolsKind(),
             new ConditionsKind(),
             new EffectsKind(),
             new ArmourKind(),

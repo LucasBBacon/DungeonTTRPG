@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using Dungeon.Core.AbilityModel;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
@@ -157,7 +158,8 @@ public sealed class RulesContext
     /// Builds the context for <paramref name="content"/>'s effect definitions. Each registry defaults to its core
     /// table (<see cref="DerivedNumbers.Core"/>, <see cref="RollTargets.Core"/>, <see cref="RuleEvents.Core"/>,
     /// <see cref="HookRegistry.Core"/>, <see cref="Flags.Core"/>); tests pass their own. The pool table (M1-10 plan
-    /// call 7) defaults to none until the pool content records arrive (M1-19). Throws
+    /// call 7) is the content's class pool records, which hold 0 for every unit until M1-19b gives a unit its class, plus
+    /// the fixture <paramref name="pools"/>, ordinal by id. Throws
     /// <see cref="ContentLoadException"/> naming the definition's file and path when an <c>add</c>, <c>halve</c> or
     /// <c>zero</c> target names no derived number, a <c>halve</c> or <c>zero</c> targets a number whose rule is not
     /// <see cref="NumberRule.Speed"/>, a <c>rollMode</c> target names no roll target, a <c>flag</c> target is not one of
@@ -215,7 +217,7 @@ public sealed class RulesContext
             SortedIds(flags ?? Flags.Core, nameof(flags)),
             SortedEvents(events ?? RuleEvents.Core),
             hooks ?? HookRegistry.Core,
-            SortedPools(pools ?? ImmutableArray<PoolDefinition>.Empty),
+            SortedPools(content.All<PoolRecord>(), pools ?? ImmutableArray<PoolDefinition>.Empty),
             SortedAbilities(content.All<AbilityDefinition>(), abilities ?? ImmutableArray<AbilityDefinition>.Empty),
             inventory,
             content.Find<ArmourTuning>(ArmourTuning.RecordId) ?? ArmourTuning.Default,
@@ -1530,9 +1532,16 @@ public sealed class RulesContext
         return sorted;
     }
 
-    private static ImmutableArray<PoolDefinition> SortedPools(ImmutableArray<PoolDefinition> pools)
+    // A content pool belongs to the classes that list it (CL 12.1). No unit names a class until M1-19b, so its maximum is 0
+    // for every unit: a use of it is refused NoUsesLeft, and nothing a classless unit does changes.
+    private static PoolDefinition FromContent(PoolRecord record) => new(record.Id, record.Refill, _ => 0);
+
+    private static ImmutableArray<PoolDefinition> SortedPools(
+        ImmutableArray<PoolRecord> fromContent, ImmutableArray<PoolDefinition> pools)
     {
-        var sorted = pools
+        var sorted = fromContent
+            .Select(FromContent)
+            .Concat(pools)
             .Select(p => p ?? throw new ArgumentException("A pool is null.", nameof(pools)))
             .Select(p => ContentId.IsValid(p.Id)
                 ? p
