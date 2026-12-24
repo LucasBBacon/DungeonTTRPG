@@ -279,8 +279,9 @@ public sealed class RulesContext
 
     /// <summary>
     /// The training test seam (M1-16b-1 WA-17, ruling 2): units that are untrained in every weapon family. Internal and
-    /// data-only: rules, never state, so no digest or save carries it. Empty unless set by <see cref="WithUntrainedUnits"/>;
-    /// M1-19 and M1-22 replace it with data.
+    /// data-only: rules, never state, so no digest or save carries it. Empty unless set by <see cref="WithUntrainedUnits"/>.
+    /// It outranks the unit's class, which <see cref="Items.Training.IsTrained"/> reads since M1-19b; M1-22 brings the
+    /// monsters' data.
     /// </summary>
     internal ImmutableArray<UnitId> UntrainedUnits => _seams.UntrainedUnits;
 
@@ -290,10 +291,11 @@ public sealed class RulesContext
 
     /// <summary>
     /// The armour and shield training seam (M1-17b lead's call 5; AR 7.2): each listed unit's armour training and shield
-    /// training, sorted by unit, each unit once. A unit not listed is trained in heavy armour and shields
-    /// (<see cref="Items.Armour.TrainingOf"/>). Separate from the weapon seam <see cref="UntrainedUnits"/>. Internal and
+    /// training, sorted by unit, each unit once. It outranks the unit's class, which
+    /// <see cref="Items.Armour.TrainingOf"/> reads since M1-19b; a unit neither listed nor of a class is trained in heavy
+    /// armour and shields. Separate from the weapon seam <see cref="UntrainedUnits"/>. Internal and
     /// data-only: rules, never state, so no digest or save carries it. Empty unless set by
-    /// <see cref="WithArmourTraining"/>; M1-19 and M1-22 replace it with data.
+    /// <see cref="WithArmourTraining"/>; M1-22 brings the monsters' data.
     /// </summary>
     internal ImmutableArray<UnitArmourTraining> ArmourTrainings => _seams.ArmourTrainings;
 
