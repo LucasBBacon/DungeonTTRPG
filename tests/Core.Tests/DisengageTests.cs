@@ -247,7 +247,7 @@ public class DisengageTests
         var json = Snapshot.Save(later);
         Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
         const string Charged = "\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,"
-            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false}";
+            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false,\"extraActions\":0}";
         Assert.Contains(Charged, json);
         Assert.Throws<SnapshotFormatException>(
             () => Snapshot.Load(json.Replace(Charged, Charged.Replace("\"disengaged\":false", "\"disengaged\":true"))));
@@ -271,9 +271,9 @@ public class DisengageTests
 
         var marked = Turns.MarkOpener(held, P1, new OpenerCharge(action, []));
         var json = Snapshot.Save(marked with { Combat = new CombatState([P2, E3, P1], 0, 1) });
-        const string Tail = "\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false}";
+        const string Tail = "\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false,\"extraActions\":0}";
         string badTail = $"\"attacksUsed\":{used},\"attacksAllowed\":{allowed},\"actionWeapon\":{actionWeapon?.ToString() ?? "null"},"
-            + $"\"bonusWeapon\":{bonusWeapon?.ToString() ?? "null"},\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false}}";
+            + $"\"bonusWeapon\":{bonusWeapon?.ToString() ?? "null"},\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false,\"extraActions\":0}}";
         string charged = "\"charged\":{";
         int at = json.IndexOf(charged, StringComparison.Ordinal);
         Assert.True(at >= 0);

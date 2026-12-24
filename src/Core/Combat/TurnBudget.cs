@@ -19,14 +19,17 @@ namespace Dungeon.Core.Combat;
 /// attacks declared this turn, and <see cref="LightAttackAction"/> the 1-based ordinal of the action whose Attack-action
 /// attack with the main-hand light weapon unlocks the off-hand attack (0 for none; at most <see cref="ActionsUsed"/>;
 /// owner answer 2, lead's call 8). <see cref="Raised"/> is set by Raise: +2 in the shield part until the holder's
-/// own next turn starts (AR 16.3 <c>raiseActiveUntilOwnTurnStart</c>; M1-17f-1 lead's call 1). All scalar, so budgets
-/// compare by value.
+/// own next turn starts (AR 16.3 <c>raiseActiveUntilOwnTurnStart</c>; M1-17f-1 lead's call 1). <see cref="ExtraActions"/>
+/// is the number of actions this turn holds above the unit's own count, set by Onslaught (VG 7.3; M1-20b plan calls 3 and
+/// 4): 0 or 1, 0 outside combat, and gone with the rest of the budget when the holder's next turn starts or the fight
+/// ends. All scalar, so budgets compare by value.
 /// </summary>
 public readonly record struct TurnBudget(
     int MovementUsed, int ActionsUsed, bool BonusUsed, bool ReactionUsed, bool FreeUsed, bool CampSpent,
     int MovementGranted = 0, bool Disengaged = false,
     int AttacksUsed = 0, int AttacksAllowed = 0, int? ActionWeapon = null, int? BonusWeapon = null,
-    int SquaresMoved = 0, int AttacksDeclared = 0, int LightAttackAction = 0, bool Raised = false)
+    int SquaresMoved = 0, int AttacksDeclared = 0, int LightAttackAction = 0, bool Raised = false,
+    int ExtraActions = 0)
 {
     /// <summary>Whether an Attack action is open: more attacks are allowed than the first.</summary>
     public bool IsAttackOpen => AttacksAllowed > 0;
@@ -54,7 +57,8 @@ public readonly record struct PoolSpend(string PoolId, int Spent);
 /// the opener's own cost bits (action, bonus, free or movement); its <see cref="TurnBudget.ReactionUsed"/> and
 /// <see cref="TurnBudget.CampSpent"/> are never set, its <see cref="TurnBudget.MovementGranted"/> is 0 (an opener
 /// never grants), and its <see cref="TurnBudget.Disengaged"/> is never set (M1-14b plan call 2) and its
-/// <see cref="TurnBudget.Raised"/> bit is never set (M1-17f-1 lead's call 2); its attack counters and weapon ids are
+/// <see cref="TurnBudget.Raised"/> bit is never set (M1-17f-1 lead's call 2); its
+/// <see cref="TurnBudget.ExtraActions"/> is 0 (M1-20b plan call 4); its attack counters and weapon ids are
 /// never set either (M1-16b-2: counters and weapon ids are never in a charge), and neither are the own-turn facts
 /// (M1-16c-2; owner answer 5): the charge never holds
 /// <see cref="TurnBudget.SquaresMoved"/>, <see cref="TurnBudget.AttacksDeclared"/> or the off-hand trigger
