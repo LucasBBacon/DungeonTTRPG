@@ -236,8 +236,10 @@ Carried from M1-20a-2:
 - `content.VG132.HewCeiling` measures a use once, at the first built level that has it, since nothing it
   reads depends on the level. Hew's die step and the collision band 2 / 3 / 3 do: it then measures at each
   built level, those of `hewCeilingLevels` (1, 4, 5, 10) among them. An Art is `CampOptionBound`'s.
-- `HewCeiling` counts one target a use and fails an ability with an area. The first option, Art or feature with
+- `HewCeiling` fails an ability with an area or with more than one target. The first option, Art or feature with
   one is summed over the hostiles it can reach (VG 6.4 rule 8).
+- `HewCeiling` does not measure what a condition deals later: an option whose ability applies Bleeding passes
+  with that damage uncounted. The first Technique that applies a condition which deals damage needs that measure.
 - `HewCeiling` does not measure the weapon's own damage in a linked `weaponAttack` ability: such an ability
   passes with only its damage parts counted. The first option, Art or feature with one needs that measure,
   here or in `CampOptionBound`.
@@ -251,7 +253,8 @@ Carried from M1-20a-2:
   M1-20a-1).
 - [ ] The Parry Empower line acts, or VG-18 rules it out and its record is removed (carried from M1-20a-1).
 - [ ] `HewCeiling` passes at levels 1, 4, 5 and 10, with Hew's die step
-  and the band; `TechniquePickerSize` over every set that
+  and the band, and measures or fails a condition's later damage and a
+  linked `weaponAttack`; `TechniquePickerSize` over every set that
   `offerExcludes` allows (carried from M1-20a-2).
 
 ### M2-05 Shared spellbook

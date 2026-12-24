@@ -42,7 +42,7 @@ public sealed record ClassTuning(
 /// key is required and no other is allowed. Refused at <c>$.validation.&lt;key&gt;</c>: a collision rate outside 0 to 1000; a
 /// hit rate outside 1 to 1000, since an attack that never hits limits nothing; a critical rate outside 0 to the hit rate,
 /// since a critical hit is a hit; no level, and levels that do not rise from 1 to <see cref="UnitStats.MaxLevel"/>. The file
-/// is optional: without it the content loads with no tuning, and <c>content.VG132.HewCeiling</c> fails.
+/// is optional: without it the content loads with no tuning, and <c>content.VG132.HewCeiling</c> fails where a class has Hew.
 /// </summary>
 public sealed class ClassTuningKind : ContentKind
 {

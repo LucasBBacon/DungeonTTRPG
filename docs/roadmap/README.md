@@ -4250,7 +4250,7 @@ one of these (six in M1-19a; six more in M1-20a-2, in [its notes](#m1-20a-2-note
 |---|---|
 | `content.DH21.MissingRestDefensiveTool` | a class does not have exactly one feature tagged `restDefensiveTool`, or that feature does not heal its own user (`heal.recovery`) from a pool that refills at a rest; since M1-20a-2 also the level, the pool's size and the linked heal |
 | `content.ABL145.CapOfEight` | a class lists more than 8 named pools (a `turnAllowance` does not count) |
-| `content.ABL145.ClassPools` | a class has no `rest` pool or no `camp` pool; since M1-20a-2 also a pool that no feature spends or that holds 0 |
+| `content.ABL145.ClassPools` | a class has no `rest` pool or no `camp` pool; since M1-20a-2 also a pool that no feature spends or that holds 0, or a linked ability that costs more than its pool holds |
 | `content.CL122.ForbiddenClassGrant` | a feature, an option rank or a stance names an effect kind that no class may grant (CL 6.3); since M1-20a-2 also an Empower line |
 | `content.CL122.ClassGatedContent` | an item's tag is the id of a class or of something in the class layer |
 | `content.CL10.ClassNames` | a class-layer name equals another class-layer name or any other string of field `name` in `strings/en.json` (an ability, a verb, a condition, a family, an item, a property, and whatever a later step adds); case and extra spaces do not count |
@@ -4587,7 +4587,7 @@ hero, issues the kit with 15 coin, and gives 2 supply. `RunStart.Preview` lists 
 call it until the demo (M1-25) and generation (M1-27).** One rules bump (36 → 37), no save bump (25). M1-19's Done-when
 boxes 2 and 3 are ticked, and M1-19 is complete.
 
-**Told to the owner, decided by the lead under the owner's standing delegation (2026-12-24).** The points below, the plan calls and
+**Told to the owner, decided by the lead under the standing delegation (2026-12-24).** The points below, the plan calls and
 the carries are all the lead's decisions. The owner has not ruled on any of them, and each can still be changed.
 1. **The "mundane" check covers the kit's weapons, shield and armour** (V21 (a) `KitMundane`). The two Healing Potions are of
    rarity common, and the healing check covers them.
@@ -4804,7 +4804,7 @@ of Momentum and Bar the Way, the condition equivalence table, the player-facing 
 come. **Nothing changes on screen or in play: the records load since M1-20a-1, and no unit holds them until M1-20b, 20d and
 20e.** Rules stay 37 and save stays 25. No Done-when box is ticked.
 
-**Told to the owner, decided by the lead under the owner's standing delegation (2026-12-24).** The points below, the plan calls and
+**Told to the owner, decided by the lead under the standing delegation (2026-12-24).** The points below, the plan calls and
 the carries are all the lead's decisions. The owner has not ruled on any of them, and each can still be changed.
 1. **M1-20 is split into seven PRs.** Each ability is given to the hero only in the PR that makes it work.
 2. **The 17 player-facing texts are first drafts** of the design's wording: four features, three Techniques, the stance and
@@ -5003,20 +5003,21 @@ M1-20 are ticked. Of box 3, `FlagNotCondition` passes; the Momentum clauses are 
 
 | New check | Fails when |
 |---|---|
-| `content.ABL145.ClassAtWills` | a class has fewer than 2 at-will abilities at level 1, or none that deals damage |
+| `content.ABL145.ClassAtWills` | a class has fewer than 2 at-will abilities at level 1, or none that deals damage; one that spends a pool is no at-will |
 | `content.CL122.UnlinkedClassGrant` | a class grants an ability that is no universal action and that none of its features or options links at that level |
-| `content.VG132.HewCeiling` | another option, a feature, a stance or an Empower line adds more damage to a hit than Hew does on average, or more than that to one unit; or it has an area; or there is no class tuning |
+| `content.VG132.HewCeiling` | another option, a feature, a stance or an Empower line adds more damage to a hit than Hew does on average, or more than that to one unit; or it reaches several units, or names dice or a push that no record measures; or Hew does more than its dice; or a class has Hew and there is no tuning, or adds dice and has no Hew |
 | `content.VG132.TechniquePickerSize` | a unit can know more than 6 options of one pool |
 | `content.VG132.FlagNotCondition` | a state flag does what a condition does |
 | `content.VG33.TechniquePush` | a push marked as a Technique's belongs to no class option, or an item grants it |
 
 Extended: `content.DH21.MissingRestDefensiveTool` (the amount healed: all of Recovery for Patch Up, half for any other
-class's tool; arrives at level 1; a pool that is never empty), `content.ABL145.ClassPools` (a pool that nothing spends, or
-that is empty), `content.ABL145.AreaCapByLevel` (a class ability at the level it arrives), `content.CL122.ForbiddenClassGrant`
-(the Empower lines) and `content.CL122.ClassGatedContent` (the abilities and the lines).
+class's tool; arrives at level 1; a pool that is never empty), `content.ABL145.ClassPools` (a pool that nothing spends or
+that is empty, and an ability that costs more than its pool holds), `content.ABL145.AreaCapByLevel` (a class ability at the
+level it arrives), `content.CL122.ForbiddenClassGrant` (the Empower lines) and `content.CL122.ClassGatedContent` (the
+abilities and the lines).
 
-**Told to the owner, decided by the lead under the owner's standing delegation (2026-12-24).** The points below, the plan calls and
-the carries are all the lead's decisions. The owner has not ruled on any of them, and each can still be changed.
+**Told to the owner, decided by the lead under the owner's standing delegation (2026-12-24).** The points below, the plan
+calls and the carries are all the lead's decisions. The owner has not ruled on any of them, and each can still be changed.
 1. **Hew's limit is checked at levels 1 to 3,** the ones that exist, not at the design's 1, 4, 5 and 10. Press passes it:
    1.6 a use and 2 to one unit, against Hew's 2.7. M2-04 checks the rest.
 2. **Press would fail if more than 67.3% of pushes collided.** The figure in the data is 40%, the design's illustrative
@@ -5037,28 +5038,43 @@ Plan calls (the plan gives the reasons):
 1. The rules version does not rise.
 2. `HewCeiling` runs over the built levels; the tuning's list must name one of them.
 3. It divides nothing: equal damage passes.
-4. It measures options, features with their own ability, stances and lines, one target a use; an area fails. Not what a
-   condition deals later, nor a gear charge.
+4. It measures options, features with their own ability, stances and lines. What it cannot measure fails: an area, several
+   targets, a dice or push label with nothing behind it. Not read: what a condition deals later, the weapon's own damage in a
+   linked weapon attack, a gear charge.
 5. A push or a pull that is not verb-sourced collides, whatever its record's labels say.
 6. Both units of a collision count as hostile.
-7. A class without Hew has no ceiling.
+7. A class without Hew has no ceiling, and fails if one of its options adds dice.
 8. `TechniquePickerSize` counts per pool; exclusions come with M2-04.
 9. `FlagNotCondition` covers the three conditions defined in code, with rows in code and five new kinds.
 10. The table covers M1's conditions, 11 rows and 3 in code, not the catalogue's 32.
 11. `FlagNotCondition` reads kinds; the loader holds the other criteria. An undeclared state is not seen.
-12. An absent file fails each check that needs it, not the load.
+12. An absent file fails each check that needs it, where a record needs the file, not the load.
 13. Patch Up is known by its feature id.
 14. The approved defensive list is not built.
 15. The at-will rule is for classes.
 16. A pool is spent by a feature, not by an ability.
 17. A class ability's area is capped at the level it arrives.
 18. The universal actions are a closed list in code.
-19. `techniquePush` is guarded here, not in M1-20d.
+19. Who owns `techniquePush` is guarded here, not in M1-20d; that a Technique's push has it is not.
 20. A line may not name `verb.empower`.
 21. The names of three checks and of two prefixes are the lead's.
 22. The loader tests that M1-20a-1 deferred are here.
 
-Rulings made while building: (filled in by the lead; "none" if none).
+Rulings made while building, by the lead under the owner's standing delegation:
+1. The overflow of `AreaCapByLevel` is older than this PR and is fixed here, since "a check never throws" is this PR's rule.
+2. An ability that costs more than its pool ever holds fails. The rule is `ClassPools`', for every linked ability of a pool's
+   features and options, and not the rest tool's alone.
+3. `HewCeiling` fails what it cannot measure: several targets, and Hew with an area or a collision. The weapon's own damage in
+   a linked `weaponAttack` is a stated limit, carried to M2-04. The Empower lines are read when Hew names `verb.empower` too.
+4. Hew is known by what names it in the records, not by list order, and every other option that adds dice is a measured use.
+   Only its id, `option.vanguard.hew`, names it: `hewUseCap` does not say which option it caps.
+5. An at-will that spends a pool does not count. This is a condition of the check, not a refusal at load.
+6. A stance, a feature or an option that names added dice or a push with nothing measurable fails, but for Hew's dice and a
+   push that a verb makes.
+
+One part of a ruling was not built, because the rules say otherwise: two pushes of one ability were to count as two
+collisions. All forced movement of one hit is one move and collides once (CO 10.1; W 7.2 rule 4), and `ForcedMovement` does
+so, so they count as one (`VanguardCheckTests.Two_pushes_of_one_use_are_one_collision`).
 
 Two facts of the build:
 - A `control.*` kind in a feature, a stance or an Empower line now loads beside a `flag` block, and
@@ -5067,20 +5083,33 @@ Two facts of the build:
   of the turn ends, the next one does not land, but on a party unit without Unyielding only the next hostile one is
   stopped. The comment on `ConditionEquivalence.Core` says so. A flag with that kind fails either way.
 
-Open at close-out, for the fix wave that follows the final review (the lead rewrites this list after it):
-- `content.ABL145.AreaCapByLevel` throws on an area so large that its square count overflows. No shipped area comes near it.
-- `content.DH21.MissingRestDefensiveTool` passes a rest tool whose ability costs more than its pool ever holds.
-- `content.VG132.HewCeiling` does not yet fail a single target with a count above 1, or Hew's own area or collision, and it
-  counts two non-verb pushes of one ability as one collision.
-- A feature that names `verb.empower` passes when there is no Empower line and no option names it (T3-M1).
-- Without a test: a fault on a line's second rank, in `ForbiddenClassGrant` and in `FlagNotCondition` (T3-M2, T6-M2); a line
-  with both a forbidden kind and `verb.empower` (T3-M3); the order of the `UniversalActions` list, on which its lookup
-  relies (T3-M6); the Empower lines when Hew itself names `verb.empower` (T4-M2); that the picker check fails once a pool
-  (T5-M1); a stance without a flag (T6-M1); that the table's row is named before a row in code (T6-M8); which part is named
-  when an ability has several marked ones (Task 7).
-- Wording and shape: the name of `ClassFlagTests.The_table_uses_every_condition_kind` is out of date (T6-M5); a table row of
-  a condition record may name a `control.*` kind (T6-M6); the comment on Unyielding's row does not say that it leads to
-  composure (T6-M7).
+Closed by the fix wave after the final review:
+- `content.ABL145.AreaCapByLevel` no longer throws on an area too large to count in an `int`; it fails it. Play still counts
+  areas as before (`AbilityChecksTests.An_area_of_any_size_fails_and_does_not_throw`).
+- `HewCeiling` knows Hew by its id, not by its place in the list, so a larger dice option listed first is measured
+  (`VanguardCheckTests.Another_option_that_adds_dice_is_no_ceiling`; VG-F1). A class that adds dice without Hew fails.
+- `HewCeiling` fails an ability that names more than one target, and Hew itself with an area, several targets or a collision
+  (`An_option_that_reaches_several_units_fails`, `Hew_itself_adds_its_dice_to_one_unit_and_no_more`; T4-I1).
+- `HewCeiling` fails an option, a feature or a stance that names `damage.extraDice` or `forcedMovement.push` with nothing to
+  measure (`A_kind_with_no_number_behind_it_fails`; VG-F2).
+- `content.ABL145.ClassPools` fails a linked ability that costs more than its pool holds, the rest tool's included
+  (`ClassCheckTests.A_linked_ability_costs_at_most_what_its_pool_holds`; T2-M5, CC-2).
+- `content.ABL145.ClassAtWills` does not count an at-will that spends a pool
+  (`An_at_will_that_spends_a_pool_does_not_count`; CC-1).
+- A feature or a stance that names `verb.empower` needs the Empower lines, and has them measured, as an option does
+  (`A_feature_or_a_stance_that_applies_a_line_needs_one`; T3-M1).
+- Tests now hold what was untested: a line's second rank and a line with two faults (T3-M2, T3-M3, T6-M2), the order of
+  `UniversalActions` (T3-M6), the lines when Hew names `verb.empower` (T4-M2), one picker failure a pool (T5-M1), a stance
+  without a flag (T6-M1), the table's row before a row in code (T6-M8), the first marked part (T7-M4), an empty list of
+  lines (T8-M4), and the final review's TESTS-1 to TESTS-3.
+- Wording: T4-M3, T6-M5, T6-M7, T7-M2, T7-M7, T8-M1, T8-M2, T8-M3, T8-M5 and DOC-1 to DOC-3.
+
+Still open, each with its carry or its reason:
+- What a condition deals later, and the weapon's own damage in a linked `weaponAttack`, are not measured: M2-04.
+- A Technique's push without the `techniquePush` mark passes: M1-20d decides.
+- A table row of a condition record may name a `control.*` kind (T6-M6). That is meant: VG 9.2 asks one row of each catalogued
+  condition, and a later one may do what Steeled does
+  (`VanguardCheckTests.A_row_of_the_table_may_name_a_control_kind_and_is_named_first`).
 
 Behaviour changes:
 - None in play, and no new refusal at load. A test run fails where a check above says so.
@@ -5090,18 +5119,19 @@ Behaviour changes:
 
 Test numbers that moved:
 - `AbilityChecksTests` (the files that `AreaCapByLevel` reads), `ClassCheckTests` (the rest tool's texts and keys),
-  `ClassFlagTests.The_table_uses_every_condition_kind` (it counts the rows in code).
+  `ClassFlagTests.The_table_and_the_rows_in_code_use_every_condition_kind` (renamed; it counts the rows in code).
 - New file: `VanguardCheckTests`.
 
 Versions and evidence: rules 37, save 25, `GenVersion` 1; the manifest hash moved with each new row of `checks.json`, and
-neither of the other two did; the name list did not move (2,897 entries, 344 retired). Core.Tests 9,111 → 9,228 (by task:
-9,131, 9,141, 9,157, 9,193, 9,201, 9,218, 9,228, 9,228); Analyzers.Tests 308.
+neither of the other two did; the name list did not move (2,897 entries, 344 retired). Core.Tests 9,111 → 9,296 (by task:
+9,131, 9,141, 9,157, 9,193, 9,201, 9,218, 9,228, 9,228; the fix wave: 9,296). Of these, `VanguardCheckTests` has 107,
+`ClassCheckTests` 101 and `AbilityChecksTests` 38. The fix wave moved no hash. Analyzers.Tests 308.
 
 Implements, so far:
 
 | Id | Built in M1-20a-2 | Left |
 |---|---|---|
-| VG 6.4 rule 8, 13.2 | `HewCeiling`, `TechniquePickerSize` | the other levels, the die step, `offerExcludes`, an area, a weapon attack's own damage, the rank validators and `CampOptionBound`: M2-04; the talent and subclass records and `TurnAllowanceNoDamage`: M1-21; the contact term: M2-13 |
+| VG 6.4 rule 8, 13.2 | `HewCeiling`, `TechniquePickerSize` | the other levels, the die step, `offerExcludes`, an area or several targets, a weapon attack's own damage, what a condition deals later, the rank validators and `CampOptionBound`: M2-04; the talent and subclass records and `TurnAllowanceNoDamage`: M1-21; the contact term: M2-13 |
 | VG 9.2 | `FlagNotCondition`, for M1's conditions | a row with each later condition: M2-02 on |
 | VG 3.3 D1 | the mark's owner is checked | its readers: M1-20d, M1-21 |
 | DH 21.2 | `MissingRestDefensiveTool`, whole but for the approved list | `restDefensiveKinds`: M2-06 |
@@ -5109,19 +5139,20 @@ Implements, so far:
 | AB 14.5 | the class's at-wills, pools and area levels | the monsters': M1-22 |
 
 Carries, each also in its step:
-- To M1-20b: both grants need their link at level 1; `ClassPools` needs no edit; twelve tests that repeat the grants row,
+- To M1-20b: both grants need their link at level 1; `ClassPools` needs no edit; eighteen tests that repeat the grants row,
   Onslaught's feature or an ability's index are edited (the step lists them).
-- To M1-20d: no guard for the owner of `techniquePush` is needed, but a Technique's push that lacks the mark is not
-  reported, and that step reads the mark; `HewCeiling` does not read a gear charge's damage;
-  two tests are edited (the step lists them).
+- To M1-20d: an ability with `techniquePush` is an option record's and no item grants it, so its reader needs no guard against
+  a gear charge; but a Technique's push that lacks the mark is not reported, and that step reads the mark; `HewCeiling` does
+  not read a gear charge's damage; eleven tests are edited (the step lists them).
 - To M1-20e: a line that enables a collision is measured.
 - To M1-21: the talent and subclass records that `HewCeiling` and `TechniquePickerSize` must then read, and
   `TurnAllowanceNoDamage`, with a Done-when box.
-- To M1-22: the at-will rule and the area levels for monsters, with a Done-when box; the `act.` prefix is the universal
-  actions'.
+- To M1-22: the at-will rule and the area levels for monsters, with a Done-when box; every `act.` record
+  must be in `UniversalActions`, so a monster's own ability takes another prefix.
 - To M2-02 and every step that adds a condition: its row, in the table or in code.
-- To M2-04: `HewCeiling` by level, over an area, and with the weapon's own damage in a linked `weaponAttack`, which it does
-  not measure (T4-M3); `TechniquePickerSize` over the sets that exclusions allow.
+- To M2-04: `HewCeiling` by level, over an area or several targets, with the weapon's own damage in a linked `weaponAttack`
+  (T4-M3) and with what a condition deals later (DOC-1), neither of which it measures; `TechniquePickerSize` over the sets
+  that exclusions allow.
 - To M2-24: the simulator's report of the observed collision rate.
 
 Deferred, no step named: (filled in by the lead; "none" if none).
@@ -5144,11 +5175,13 @@ Deferred minors of the task reviews, by task. None changes what ships:
 - Task 4: the lines are read from the feature's level even if only a later rank names `verb.empower` (T4-M6).
 - Task 5: the failing rows assert neither the check's id nor the closing spec section (T5-M2).
 - Task 5: `Distinct` cannot matter on content that loads (T5-M3).
-- Task 5: one line of the summary of `TechniquePickerSizeCheck` is over-long (T5-M4).
 - Task 5: the known options are counted twice for each feature (T5-M5).
 - Task 6: `A_condition_that_does_what_a_flag_does_fails` asserts only the file and the field (T6-M3).
 - Task 6: no failing row asserts the closing spec section or the check's id (T6-M4).
-- Task 7: (filled in by the lead when its review lands).
+- Task 7: `TechniquePush` counts an option record that no feature lists (T7-M1).
+- Task 7: it counts an option of any pool, not of `pool.techniques` alone (T7-M3).
+- Task 7: the fixtures name an ability and a property by their index in the file (T7-M5).
+- Task 7: the failing rows assert neither the check's id nor the closing spec section (T7-M6).
 
 Final review: (filled in by the lead).
 

@@ -19,7 +19,7 @@ public sealed class AreaCapByLevelCheck : IStaticCheck
 {
     private const string File = "abilities/abilities.json";
 
-    // The highest level that AreaCap covers. An option's rank may name a later one.
+    // The highest level that AreaCap covers, whose cap is the highest. An option's rank may name a later one.
     private const int LastLevel = 10;
 
     /// <summary>The most squares an area may cover at <paramref name="level"/> (1 to 10): 25 up to level 6, 49 from level 7.</summary>
@@ -56,6 +56,18 @@ public sealed class AreaCapByLevelCheck : IStaticCheck
                 continue;
             }
 
+            int cap = AreaCap(LevelOf(ability.Id, links));
+            string levels = cap == AreaCap(1) ? "1-6" : "7-10";
+
+            // Every shape covers at least as many squares as its radius or length. A size over the highest cap is over any, and
+            // is not squared: Areas.ShapeSize counts in an int, which a large area overflows.
+            if (target.Size > AreaCap(LastLevel))
+            {
+                failures.Add(new CheckFailure(
+                    Id, File, at, $"Ability \"{ability.Id}\" covers at least {target.Size} squares, over the cap of {cap} at levels {levels} (AB 8.1, 14.5)."));
+                continue;
+            }
+
             AreaShape shape = target.Shape switch
             {
                 TargetShape.Burst => new Burst(target.Size),
@@ -63,10 +75,8 @@ public sealed class AreaCapByLevelCheck : IStaticCheck
                 _ => new Line(target.Size),
             };
             int size = Areas.ShapeSize(shape);
-            int cap = AreaCap(LevelOf(ability.Id, links));
             if (size > cap)
             {
-                string levels = cap == AreaCap(1) ? "1-6" : "7-10";
                 failures.Add(new CheckFailure(
                     Id, File, at, $"Ability \"{ability.Id}\" covers {size} squares, over the cap of {cap} at levels {levels} (AB 8.1, 14.5)."));
             }

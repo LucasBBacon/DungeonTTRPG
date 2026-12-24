@@ -118,7 +118,7 @@ public class ClassFlagTests
 
     // Every condition kind is some condition's: the list holds nothing that the table and the rows in code do not use.
     [Fact]
-    public void The_table_uses_every_condition_kind() =>
+    public void The_table_and_the_rows_in_code_use_every_condition_kind() =>
         Assert.Equal(
             ClassEffectKinds.Conditions,
             ItemFixtures.Repository().All<ConditionEquivalence>().AddRange(ConditionEquivalence.Core).SelectMany(r => r.EffectKinds).Distinct().Order(StringComparer.Ordinal));

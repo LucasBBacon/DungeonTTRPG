@@ -55,20 +55,27 @@ public abstract class ClassLayerCheck : IStaticCheck
     }
 
     /// <summary>
-    /// The Empower lines, in file order. None at all is a failure where an option applies one: the loader keeps the file
-    /// optional, so a check that reads the lines would otherwise pass with nothing to look at.
+    /// The Empower lines, in file order. None at all is a failure where an option, a feature or a stance names
+    /// <see cref="ClassEffectKinds.Empower"/> and so applies one (VG 6.6, 7.13): the loader keeps the file optional, so a check
+    /// that reads the lines would otherwise pass with nothing to look at. The caller also reads the classes, the options and the
+    /// stances.
     /// </summary>
     private protected static ImmutableArray<ContentRecord> Lines(ContentSet content, Action<string, string, string> fail)
     {
         var lines = content.RecordsIn(EmpowerKind.File);
-        if (lines.IsEmpty
-            && content.All<OptionDefinition>().FirstOrDefault(option => option.Names(ClassEffectKinds.Empower)) is { } applies)
+        if (lines.IsEmpty && Applies(content) is { } applies)
         {
-            fail(EmpowerKind.File, "$.lines", $"there is no Empower line, and \"{applies.Id}\" applies one (VG 6.6).");
+            fail(EmpowerKind.File, "$.lines", $"there is no Empower line, and \"{applies}\" applies one (VG 6.6).");
         }
 
         return lines;
     }
+
+    // The id of the first option, feature or stance that applies an Empower line, or null.
+    private static string? Applies(ContentSet content) =>
+        content.All<OptionDefinition>().FirstOrDefault(option => option.Names(ClassEffectKinds.Empower))?.Id
+        ?? content.All<ClassDefinition>().SelectMany(c => c.Features).FirstOrDefault(f => f.EffectKinds.Contains(ClassEffectKinds.Empower))?.Id
+        ?? content.All<StanceDefinition>().FirstOrDefault(stance => stance.EffectKinds.Contains(ClassEffectKinds.Empower))?.Id;
 
     /// <summary>The first built level from <paramref name="from"/> on at which <paramref name="pool"/> holds 0, or null.</summary>
     private protected static int? EmptyLevel(PoolRecord pool, int from)
@@ -226,13 +233,15 @@ public sealed class CapOfEightCheck : ClassLayerCheck
 /// <c>content.ABL145.ClassPools</c> (AB 6.2, 6.3, 14.5): a class has a pool that refills at a rest and one that refills at a
 /// camp. Each pool the class lists is spent by one of its features, and holds at least 1 at every built level from that
 /// feature's on; of several such features, the one with the lowest level counts. The feature is the spender, not its ability:
-/// a feature may spend a pool before it links an ability.
+/// a feature may spend a pool before it links an ability. An ability that a feature or an option links costs at most what its
+/// pool holds, at every built level from the link's on (<see cref="ClassLinks.Of"/>); at a level where the pool holds 0, the
+/// pool is what fails.
 /// </summary>
 public sealed class ClassPoolsCheck : ClassLayerCheck
 {
     /// <summary>The check.</summary>
     public ClassPoolsCheck()
-        : base("content.ABL145.ClassPools", ClassesKind.File, PoolsKind.File)
+        : base("content.ABL145.ClassPools", ClassesKind.File, PoolsKind.File, OptionsKind.File, ClassJson.AbilitiesFile)
     {
     }
 
@@ -270,13 +279,44 @@ public sealed class ClassPoolsCheck : ClassLayerCheck
                         $"\"{id}\" holds 0 at level {Text(level)}, where \"{spender.Id}\" spends it (AB 6.2).");
                 }
             }
+
+            foreach (var link in ClassLinks.Of(content, c))
+            {
+                CheckCost(content, link, fail);
+            }
         });
+
+    // One failure an ability, at the first level where its pool holds something and too little.
+    private static void CheckCost(ContentSet content, ClassLink link, Action<string, string, string> fail)
+    {
+        var ability = content.Find<AbilityDefinition>(link.Ability)!;
+        if (ability.Pool is not { } use)
+        {
+            return;
+        }
+
+        var pool = content.Find<PoolRecord>(use.PoolId)!;
+        for (int level = link.Level; level <= ClassLevels.Built; level++)
+        {
+            int max = pool.MaxAt(level);
+            if (max > 0 && use.Count > max)
+            {
+                int index = content.RecordsIn(ClassJson.AbilitiesFile).IndexOf(ability);
+                fail(
+                    ClassJson.AbilitiesFile,
+                    Member(Member(Item("$.abilities", index), "pool"), "count"),
+                    $"\"{ability.Id}\" costs {Text(use.Count)} of \"{pool.Id}\", which holds {Text(max)} at level {Text(level)} (AB 6.2).");
+                return;
+            }
+        }
+    }
 }
 
 /// <summary>
 /// <c>content.ABL145.ClassAtWills</c> (AB 6.1, 14.5): the abilities a class grants at level 1 hold at least
 /// <see cref="Least"/> at-wills, and one of them deals damage: it is a weapon attack or has damage parts. A reaction is no
-/// at-will. AB 14.5 asks it of every unit; M1-22 decides the monsters' half, with their records.
+/// at-will, and neither is an ability that spends a pool, whatever its kind says: an at-will is limited by its action cost
+/// alone. AB 14.5 asks it of every unit; M1-22 decides the monsters' half, with their records.
 /// </summary>
 public sealed class ClassAtWillsCheck : ClassLayerCheck
 {
@@ -297,7 +337,8 @@ public sealed class ClassAtWillsCheck : ClassLayerCheck
                 .Where(grant => grant.Level == 1)
                 .SelectMany(grant => grant.Abilities)
                 .Select(id => content.Find<AbilityDefinition>(id)!)
-                .Where(ability => ability.Kind == AbilityKind.AtWill)
+                // The loader ties no kind to a pool. An onHit ability always has one, since only an option links it.
+                .Where(ability => ability.Kind == AbilityKind.AtWill && ability.Pool is null)
                 .ToImmutableArray();
             string grantsField = Member(at, "grants");
             if (atWills.Length < Least)
@@ -322,7 +363,7 @@ public sealed class ClassAtWillsCheck : ClassLayerCheck
 /// <c>content.CL122.ForbiddenClassGrant</c> (CL 6.3, 12.2): no class feature, option rank, stance or rank of an Empower line
 /// names an effect kind of <see cref="ClassEffectKinds.Forbidden"/>. Every option, stance and line is read, whether or not a
 /// class lists it. No line names <see cref="ClassEffectKinds.Empower"/>, the option that applies it (VG 6.6); and no line at
-/// all is a failure where an option applies one.
+/// all is a failure where an option, a feature or a stance applies one.
 /// </summary>
 public sealed class ForbiddenClassGrantCheck : ClassLayerCheck
 {

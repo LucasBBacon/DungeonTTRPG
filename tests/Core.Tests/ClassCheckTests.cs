@@ -41,7 +41,7 @@ public class ClassCheckTests
     {
         Assert.Equal<string>([Classes, PoolsKind.File, Abilities], new MissingRestDefensiveToolCheck().Reads);
         Assert.Equal<string>([Classes, PoolsKind.File], new CapOfEightCheck().Reads);
-        Assert.Equal<string>([Classes, PoolsKind.File], new ClassPoolsCheck().Reads);
+        Assert.Equal<string>([Classes, PoolsKind.File, OptionsKind.File, Abilities], new ClassPoolsCheck().Reads);
         Assert.Equal<string>([Classes, Abilities], new ClassAtWillsCheck().Reads);
         Assert.Equal<string>([Classes, OptionsKind.File, StancesKind.File, EmpowerKind.File], new ForbiddenClassGrantCheck().Reads);
         Assert.Equal<string>([Classes, OptionsKind.File], new UnlinkedClassGrantCheck().Reads);
@@ -211,6 +211,60 @@ public class ClassCheckTests
             Swap(Classes, "\"level\": 1, \"pool\": \"pool.surge\"", "\"level\": 2, \"pool\": \"pool.surge\""),
             Swap(Classes, "\"feature.vanguard.momentum\", \"level\": 1", "\"feature.vanguard.momentum\", \"level\": 1, \"pool\": \"pool.surge\""));
 
+    /// <summary>A linked ability that costs more than its pool holds can never be paid for: the rest tool's, or a Technique's.</summary>
+    [Theory]
+    [InlineData("pool.second_wind", "\"target\"", 2, 6, "\"ability.vanguard.patch_up\" costs 2 of \"pool.second_wind\", which holds 1 at level 1 (AB 6.2).")]
+    [InlineData("pool.techniques", "\"forcedMovement\"", 3, 7, "\"ability.vanguard.press\" costs 3 of \"pool.techniques\", which holds 2 at level 1 (AB 6.2).")]
+    [InlineData("pool.techniques", "\"forcedMovement\"", 2, 7, null)]
+    public void A_linked_ability_costs_at_most_what_its_pool_holds(string pool, string next, int count, int ability, string? says)
+    {
+        var edit = Swap(Abilities, $"\"pool\": {{\"id\": \"{pool}\", \"count\": 1}}, {next}", $"\"pool\": {{\"id\": \"{pool}\", \"count\": {count}}}, {next}");
+        if (says is null)
+        {
+            Assert.Empty(new ClassPoolsCheck().Run(ItemFixtures.RepositoryWith(edit)));
+            return;
+        }
+
+        Fails(new ClassPoolsCheck(), Abilities, $"$.abilities[{ability}].pool.count", says, edit);
+    }
+
+    // The cost counts at every built level from the link's on, and an empty pool is reported once, as empty.
+    [Theory]
+    [InlineData("[2, 2, 2]", 1, null, null)]
+    [InlineData("[2, 1, 2]", 1, "$.abilities[23].pool.count", "holds 1 at level 2")]
+    [InlineData("[2, 2, 1]", 1, "$.abilities[23].pool.count", "holds 1 at level 3")]
+    [InlineData("[1, 2, 2]", 1, "$.abilities[23].pool.count", "holds 1 at level 1")]
+    [InlineData("[1, 2, 2]", 2, null, null)]
+    [InlineData("[2, 0, 2]", 1, "$.classes[0].pools[2]", "holds 0 at level 2")]
+    public void A_cost_is_held_to_its_pool_from_the_links_level(string max, int level, string? field, string? says)
+    {
+        var failures = new ClassPoolsCheck().Run(ItemFixtures.RepositoryWith(
+            [
+                Append(Abilities, "  {\"id\": \"ability.test.surge\", \"kind\": \"limited\", \"cost\": \"none\", \"pool\": {\"id\": \"pool.surge\", \"count\": 2}, \"target\": {\"shape\": \"self\"}}"),
+                Swap(PoolsKind.File, "\"refill\": \"camp\", \"max\": {\"byLevel\": [1, 1, 1]}", "\"refill\": \"camp\", \"max\": {\"byLevel\": " + max + "}"),
+                .. level == 1 ? [] : new[] { Swap(Classes, "\"level\": 1, \"pool\": \"pool.surge\"", $"\"level\": {level}, \"pool\": \"pool.surge\"") },
+                Swap(Classes, "\"trigger\": \"ownTurn\"", "\"trigger\": \"ownTurn\", \"ability\": \"ability.test.surge\""),
+            ]));
+        Assert.Equal(field, failures.SingleOrDefault()?.Field);
+        Assert.Contains(says ?? "", failures.SingleOrDefault()?.Problem ?? "", StringComparison.Ordinal);
+    }
+
+    // An option's ability is had from its rank's level.
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 0)]
+    public void An_options_cost_is_held_from_its_rank(int level, int failures) =>
+        Assert.Equal(
+            Enumerable.Repeat("$.abilities[23].pool.count", failures),
+            new ClassPoolsCheck().Run(ItemFixtures.RepositoryWith(
+                [
+                    Append(Abilities, "  {\"id\": \"ability.test.big\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {\"id\": \"pool.techniques\", \"count\": 2}}"),
+                    .. Option("test.big", "ability.test.big", level),
+                    Swap(PoolsKind.File, "[2, 2, 2]", "[1, 2, 2]"),
+                    Swap(Classes, "[2, 2, 2]", "[1, 2, 2]"),
+                    Swap(Classes, "\"option.vanguard.empower\"]", "\"option.vanguard.empower\", \"option.test.big\"]"),
+                ])).Select(f => f.Field));
+
     // --- ClassAtWills ---
 
     private const string Grants =
@@ -233,6 +287,37 @@ public class ClassCheckTests
         Assert.Equal(says.Length, failures.Length);
         Assert.All(failures.Zip(says), p => Assert.Contains(p.Second, p.First.Problem, StringComparison.Ordinal));
         Assert.All(failures, f => Assert.Equal((Classes, "$.classes[0].grants"), (f.File, f.Field)));
+    }
+
+    /// <summary>
+    /// AB 6.1: an at-will is limited by its action cost only. One that spends a pool is none, whatever its kind says; an onHit
+    /// one always spends a pool, since only an option links it.
+    /// </summary>
+    [Theory]
+    [InlineData("none")]
+    [InlineData("onHit")]
+    public void An_at_will_that_spends_a_pool_does_not_count(string cost)
+    {
+        const string id = "ability.test.jab";
+        string Record(string pool, string target) =>
+            $"  {{\"id\": \"{id}\", \"kind\": \"atWill\", \"cost\": \"{cost}\", \"pool\": {{\"id\": \"{pool}\", \"count\": 1}}, {target}\"damage\": [{{\"type\": \"fire\", \"dice\": \"1d2\"}}]}}";
+        (string, Func<string, string>)[] link = cost == "none"
+            ?
+            [
+                Append(Abilities, Record("pool.surge", "\"target\": {\"shape\": \"single\", \"range\": 1}, ")),
+                Swap(Classes, "\"trigger\": \"ownTurn\"", $"\"trigger\": \"ownTurn\", \"ability\": \"{id}\""),
+            ]
+            :
+            [
+                Append(Abilities, Record("pool.techniques", "")),
+                .. Option("test.jab", id),
+                Swap(Classes, "\"option.vanguard.empower\"]", "\"option.vanguard.empower\", \"option.test.jab\"]"),
+            ];
+        var failures = new ClassAtWillsCheck().Run(ItemFixtures.RepositoryWith(
+            [.. link, Swap(Classes, Grants, $"{{\"level\": 1, \"abilities\": [\"{id}\", \"act.dash\"]}}")]));
+        Assert.Equal(2, failures.Length);
+        Assert.Contains(TooFew, failures[0].Problem, StringComparison.Ordinal);
+        Assert.Contains(NoDamage, failures[1].Problem, StringComparison.Ordinal);
     }
 
     // Such a class loads (M1-19a plan call 26).
@@ -265,6 +350,34 @@ public class ClassCheckTests
             new ForbiddenClassGrantCheck(), EmpowerKind.File, "$.lines[8].ranks[0].effectKinds[1]", says,
             Swap(EmpowerKind.File, "\"save.disadvantage\"", $"\"save.disadvantage\", \"{kind}\""));
 
+    // Each rank of a line is read, and each kind of a rank: one that is forbidden and one that names Empower fail apart.
+    [Fact]
+    public void Every_kind_of_every_rank_of_a_line_is_read()
+    {
+        var failures = new ForbiddenClassGrantCheck().Run(ItemFixtures.RepositoryWith(
+            Swap(EmpowerKind.File, "[\"save.disadvantage\"]}", "[\"save.disadvantage\"]}, {\"rank\": 2, \"minClassLevel\": 2, \"effectKinds\": [\"movement.teleport\", \"verb.empower\"]}"),
+            Append("strings/en.json", Row("empower.topple.rank2.text", "Fixture.", "line"))));
+        Assert.Equal(
+            ["$.lines[8].ranks[1].effectKinds[0]", "$.lines[8].ranks[1].effectKinds[1]"], failures.Select(f => f.Field));
+        Assert.Contains("grants \"movement.teleport\"", failures[0].Problem, StringComparison.Ordinal);
+        Assert.Contains("names \"verb.empower\"", failures[1].Problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whatever names <c>verb.empower</c> applies the lines (VG 6.6, 7.13), so a feature or a stance needs them as an option does.</summary>
+    [Theory]
+    [InlineData(Classes, "\"action.extra\"", "feature.vanguard.onslaught")]
+    [InlineData(StancesKind.File, "\"movement.remainingZero\"", "stance.bar_the_way")]
+    public void A_feature_or_a_stance_that_applies_a_line_needs_one(string file, string beside, string id)
+    {
+        var files = ItemFixtures.EditedRepository(
+            Swap(OptionsKind.File, "\"verb.empower\"", "\"save.disadvantage\""),
+            Swap(OptionsKind.File, "\"perLine\"", "\"hitTarget\""),
+            Swap(file, beside, beside + ", \"verb.empower\""));
+        var failure = Assert.Single(new ForbiddenClassGrantCheck().Run(ContentLoader.Load(files.Where(f => f.Name != EmpowerKind.File))));
+        Assert.Equal((EmpowerKind.File, "$.lines"), (failure.File, failure.Field));
+        Assert.Contains($"\"{id}\" applies one", failure.Problem, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void No_Empower_line_at_all_fails()
     {
@@ -295,6 +408,7 @@ public class ClassCheckTests
         Assert.Equal(
             set.All<AbilityDefinition>().Select(a => a.Id).Where(id => id.StartsWith("act.", StringComparison.Ordinal)).Append("react.opportunity"),
             UniversalActions.Ids);
+        Assert.Equal(UniversalActions.Ids.Order(StringComparer.Ordinal), UniversalActions.Ids); // Contains searches a sorted list
         var granted = set.Find<ClassDefinition>("class.vanguard")!.Grants[0].Abilities;
         Assert.All(UniversalActions.Ids, id => Assert.Contains(id, granted));
     }
@@ -325,6 +439,21 @@ public class ClassCheckTests
             level == 1 ? Swap(Classes, "\"react.opportunity\"]", $"\"react.opportunity\", \"{id}\"]") : Swap(Classes, Grants, Grants + $", {{\"level\": 2, \"abilities\": [\"{id}\"]}}"),
         ];
         Assert.Equal(field, new UnlinkedClassGrantCheck().Run(ItemFixtures.RepositoryWith(edits)).SingleOrDefault()?.Field);
+    }
+
+    // Each class needs its own link: the second class grants what only the Vanguard's feature links.
+    [Fact]
+    public void Another_classs_link_does_not_count()
+    {
+        const string id = "vanguard.x";
+        var failure = Assert.Single(new UnlinkedClassGrantCheck().Run(ItemFixtures.RepositoryWith(
+            [
+                Strange(id),
+                Swap(Classes, "\"trigger\": \"ownTurn\"", $"\"trigger\": \"ownTurn\", \"ability\": \"{id}\""),
+                .. SecondClass(c => c.Replace("\"react.opportunity\"]", $"\"react.opportunity\", \"{id}\"]", StringComparison.Ordinal)),
+            ])));
+        Assert.Equal((Classes, "$.classes[1].grants[0].abilities[14]"), (failure.File, failure.Field));
+        Assert.Contains("no feature or option of \"class.test\" links it at level 1", failure.Problem, StringComparison.Ordinal);
     }
 
     private static (string, Func<string, string>) Strange(string id) =>

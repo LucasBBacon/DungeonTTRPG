@@ -153,16 +153,34 @@ public class AbilityChecksTests
         Assert.Contains(says, failure.Problem, StringComparison.Ordinal);
     }
 
-    // One class links an ability once, so the second link is another class's.
+    // An area too large to count in an int is over the cap like any other.
     [Theory]
-    [InlineData(1, 1)]
-    [InlineData(7, 0)]
-    public void The_lowest_level_of_two_classes_counts(int second, int failures) =>
+    [InlineData("burst", "radius", 50)]
+    [InlineData("burst", "radius", 23169)]
+    [InlineData("burst", "radius", 23170)]
+    [InlineData("burst", "radius", int.MaxValue)]
+    [InlineData("cone", "length", 46340)]
+    [InlineData("cone", "length", int.MaxValue)]
+    [InlineData("line", "length", int.MaxValue)]
+    public void An_area_of_any_size_fails_and_does_not_throw(string shape, string key, int size)
+    {
+        var failure = Assert.Single(new AreaCapByLevelCheck().Run(
+            Load(Strike("test.a", $$"""{"shape": "{{shape}}", "{{key}}": {{size}}}"""))));
+        Assert.Equal("$.abilities[0].target", failure.Field);
+        Assert.Contains("over the cap of 25 at levels 1-6", failure.Problem, StringComparison.Ordinal);
+    }
+
+    // One class links an ability once, so the second link is another class's. class.test comes first in id order.
+    [Theory]
+    [InlineData(7, 1, 1)]
+    [InlineData(1, 7, 1)]
+    [InlineData(7, 7, 0)]
+    public void The_lowest_level_of_two_classes_counts(int vanguard, int second, int failures) =>
         Assert.Equal(
             failures,
             new AreaCapByLevelCheck().Run(ItemFixtures.RepositoryWith(
                 [
-                    .. Blast(3, 7),
+                    .. Blast(3, vanguard),
                     .. ClassRecordKit.Option("test.other", "ability.test.blast", second, trigger: "ownTurn"),
                     .. ClassRecordKit.SecondClass(c => c.Replace("\"option.vanguard.empower\"]", "\"option.vanguard.empower\", \"option.test.other\"]", StringComparison.Ordinal)),
                 ])).Length);

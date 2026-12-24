@@ -22,7 +22,8 @@ public sealed record ConditionEquivalence(string File, string Id, ImmutableArray
     /// unit without Unyielding, the next hostile one);</item>
     /// <item>Steeled (CO 7.2): no hard condition lands, one that completes a lockout included;</item>
     /// <item>Unyielding (CO 5.7, 12.3): a hard condition lands as its lesser one, or not at all if it has none; one that
-    /// completes a lockout does not land; and only one condition that takes part of the turn is held at a time.</item>
+    /// completes a lockout does not land; and only one condition that takes part of the turn is held at a time. When such a
+    /// condition ends in a fight, composure follows, a condition of its own with its own row.</item>
     /// </list>
     /// </summary>
     public static ImmutableArray<ConditionEquivalence> Core { get; } =

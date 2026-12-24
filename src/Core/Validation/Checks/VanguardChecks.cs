@@ -15,28 +15,40 @@ namespace Dungeon.Core.Validation.Checks;
 
 /// <summary>
 /// <c>content.VG132.HewCeiling</c> (VG 6.4 rule 8, 10.1, 13.2): nothing else a class can add to a hit adds more damage than its
-/// Hew, the first option that names <see cref="ClassEffectKinds.ExtraDice"/>. It reads each rank of the other options, each
-/// feature without options, each stance and, where an option applies them, each rank of the Empower lines, once, at the first
-/// level the class has it; one past <see cref="ClassLevels.Built"/> is not read. Two rules: the damage of one use, summed over
-/// the units it hurts and weighted by how often it happens, is at most Hew's expected damage; and so is the most that one unit
-/// takes, unweighted. Equal damage passes.
+/// <see cref="Hew"/>, which is known by its id, as VG 6.5 names it: no record says which option a class's <c>hewUseCap</c> is
+/// for, and the order of the options says nothing. It reads each rank of the other options, one that adds dice included, each
+/// feature without options, each stance and, where one of these applies them, each rank of the Empower lines, once, at the
+/// first level the class has it; one past <see cref="ClassLevels.Built"/> is not read. Two rules: the damage of one use, summed
+/// over the units it hurts and weighted by how often it happens, is at most Hew's expected damage; and so is the most that one
+/// unit takes, unweighted. Equal damage passes. A class without Hew has no ceiling, and fails if one of its options adds dice.
 /// <para>
-/// A use that collides adds <see cref="CollisionNumbers.Flat"/> to each of two units, at the tuning's collision rate. An
-/// ability's own damage parts always land, and together never count below 0. The expected damage of a part <c>n</c>d<c>s</c>+<c>f</c>
-/// is <c>n·(s+1)/2 · (hit+crit)/hit + f</c>: a critical hit doubles the dice alone. Every amount is held multiplied by
+/// A use that collides adds <see cref="CollisionNumbers.Flat"/> to each of two units, at the tuning's collision rate, and once
+/// however many pushes it has: they make one move, which ends once (CO 10.1; W 7.2 rule 4). An ability's own damage parts
+/// always land, and together never count below 0. The expected damage of a part <c>n</c>d<c>s</c>+<c>f</c> is
+/// <c>n·(s+1)/2 · (hit+crit)/hit + f</c>: a critical hit doubles the dice alone. Every amount is held multiplied by
 /// <c>2·hit·1000</c>, so nothing is divided before the comparison.
 /// </para>
 /// <para>
-/// An ability with an area fails: its damage would have to be summed over the units it reaches (M2-04). No figure changes with
-/// the level while the collision band is flat and Hew has one die, so the tuning's levels need only name a built one. Not read:
-/// the number of units a single target may name (one is counted), the weapon's own damage in a weapon attack, what a condition
-/// deals later, the damage of a gear charge, the contact term (M2-13) and the Void term (a request).
+/// What cannot be measured fails. An ability that has an area, or that names more than one target, would have to be summed over
+/// the units it reaches (M2-04). A use that names <see cref="ClassEffectKinds.ExtraDice"/> without a damage part that has dice,
+/// or <c>forcedMovement.push</c> without a push in its ability, says nothing of how much; <c>collision.enable</c> beside the
+/// push does, and an Empower line's push is the verb's (VG 6.6). Hew's dice are the limit, so every rank of Hew is held to one
+/// target and no collision.
+/// </para>
+/// <para>
+/// No figure changes with the level while the collision band is flat and Hew has one die, so the tuning's levels need only name
+/// a built one. Not read: the weapon's own damage in a weapon attack and what a condition deals later (both M2-04), the damage
+/// of a gear charge, the contact term (M2-13) and the Void term (a request).
 /// </para>
 /// </summary>
 public sealed class HewCeilingCheck : ClassLayerCheck
 {
+    /// <summary>The option whose dice are the limit (VG 6.5).</summary>
+    public const string Hew = "option.vanguard.hew";
+
     private const int CollidingUnits = 2;
     private const string Collision = "collision.enable";
+    private const string Push = "forcedMovement.push";
 
     /// <summary>The check.</summary>
     public HewCeilingCheck()
@@ -57,18 +69,23 @@ public sealed class HewCeilingCheck : ClassLayerCheck
         var lines = Lines(content, fail);
         EachClass(content, (at, c) =>
         {
-            var hew = c.Features
-                .SelectMany(feature => feature.Options)
-                .Select(id => content.Find<OptionDefinition>(id)!)
-                .FirstOrDefault(option => option.Names(ClassEffectKinds.ExtraDice));
-            if (hew is null)
+            if (!c.Features.Any(feature => feature.Options.Contains(Hew, StringComparer.Ordinal)))
             {
+                // The loader asks a cap of a class with an option that adds dice, and of no other.
+                if (!c.HewUseCap.IsEmpty)
+                {
+                    fail(
+                        ClassesKind.File,
+                        Member(at, "hewUseCap"),
+                        $"\"{c.Id}\" has an option that adds dice and no \"{Hew}\", which sets their limit (VG 6.4 rule 8).");
+                }
+
                 return;
             }
 
             if (content.Find<ClassTuning>(ClassTuning.RecordId) is not { } tuning)
             {
-                fail(ClassTuningKind.File, "$.validation", $"there is no class tuning, and \"{hew.Id}\" is the limit it sets (VG 6.4 rule 8).");
+                fail(ClassTuningKind.File, "$.validation", $"there is no class tuning, and \"{Hew}\" is the limit it sets (VG 6.4 rule 8).");
                 return;
             }
 
@@ -80,20 +97,87 @@ public sealed class HewCeilingCheck : ClassLayerCheck
                     $"no level of the list is built; the built levels are 1 to {Text(ClassLevels.Built)} (VG 6.4 rule 8).");
             }
 
-            long ceiling = Parts(content.Find<AbilityDefinition>(hew.Ability)!, tuning);
-            foreach (var use in Uses(content, at, c, hew, lines).Where(use => use.Level <= ClassLevels.Built))
+            long ceiling = Parts(content.Find<AbilityDefinition>(content.Find<OptionDefinition>(Hew)!.Ability)!, tuning);
+            foreach (var use in Uses(content, at, c, lines))
             {
-                CheckUse(use, hew.Id, ceiling, tuning, fail);
+                if (string.Equals(use.Id, Hew, StringComparison.Ordinal))
+                {
+                    CheckHew(use, fail);
+                }
+                else if (use.Level <= ClassLevels.Built)
+                {
+                    CheckUse(use, ceiling, tuning, fail);
+                }
             }
         });
     }
 
-    private static void CheckUse(Use use, string hew, long ceiling, ClassTuning tuning, Action<string, string, string> fail)
+    // Hew is the limit, so nothing measures what it does beside its dice. Every rank is read: its one ability sets the limit.
+    private static void CheckHew(Use hew, Action<string, string, string> fail)
     {
-        if (use.Ability is { Target.Shape: not (TargetShape.Single or TargetShape.Self) })
+        if (!OneTarget(hew, fail))
         {
-            fail(use.File, use.Field, $"\"{use.Id}\" has an area, and the ceiling counts one target (VG 6.4 rule 8).");
             return;
+        }
+
+        if (Collides(hew))
+        {
+            fail(hew.File, hew.Field, $"\"{Hew}\" collides, and its dice alone are the ceiling (VG 6.4 rule 8).");
+        }
+        else if (NamesUnseenPush(hew))
+        {
+            FailUnseen(hew, Push, fail);
+        }
+    }
+
+    // False, with a failure, if the use reaches more than one unit.
+    private static bool OneTarget(Use use, Action<string, string, string> fail)
+    {
+        string? reaches = use.Ability?.Target switch
+        {
+            { Shape: not (TargetShape.Single or TargetShape.Self) } => "has an area",
+            { Count: > 1 } target => $"names {Text(target.Count)} targets",
+            _ => null,
+        };
+        if (reaches is not null)
+        {
+            fail(use.File, use.Field, $"\"{use.Id}\" {reaches}, and the ceiling counts one target (VG 6.4 rule 8).");
+        }
+
+        return reaches is null;
+    }
+
+    private static bool NamesUnseenDice(Use use) =>
+        use.Kinds.Contains(ClassEffectKinds.ExtraDice) && !(use.Ability?.Damage.Any(part => part.Dice > 0) ?? false);
+
+    // An Empower line is verb-sourced (VG 6.6), so its push deals nothing.
+    private static bool NamesUnseenPush(Use use) =>
+        use.Kinds.Contains(Push)
+        && !use.Kinds.Contains(Collision)
+        && !string.Equals(use.File, EmpowerKind.File, StringComparison.Ordinal)
+        && !(use.Ability?.ForcedMovement.Any(part => part.Kind == ForcedKind.Push) ?? false);
+
+    private static void FailUnseen(Use use, string kind, Action<string, string, string> fail) =>
+        fail(
+            use.File,
+            use.Field,
+            $"\"{use.Id}\" names \"{kind}\", and no record says {(string.Equals(kind, Push, StringComparison.Ordinal) ? "whose push it is" : "how many dice")} (VG 6.4 rule 8).");
+
+    private static void CheckUse(Use use, long ceiling, ClassTuning tuning, Action<string, string, string> fail)
+    {
+        if (!OneTarget(use, fail))
+        {
+            return;
+        }
+
+        if (NamesUnseenDice(use))
+        {
+            FailUnseen(use, ClassEffectKinds.ExtraDice, fail);
+        }
+
+        if (NamesUnseenPush(use))
+        {
+            FailUnseen(use, Push, fail);
         }
 
         long parts = use.Ability is null ? 0 : Math.Max(0, Parts(use.Ability, tuning));
@@ -108,7 +192,7 @@ public sealed class HewCeilingCheck : ClassLayerCheck
                 fail(
                     use.File,
                     use.Field,
-                    $"\"{use.Id}\" {does} {Thousandths(damage)} thousandths of a point from level {Text(use.Level)}, over the {Thousandths(ceiling)} of \"{hew}\" (VG 6.4 rule 8).");
+                    $"\"{use.Id}\" {does} {Thousandths(damage)} thousandths of a point from level {Text(use.Level)}, over the {Thousandths(ceiling)} of \"{Hew}\" (VG 6.4 rule 8).");
             }
         }
 
@@ -116,15 +200,22 @@ public sealed class HewCeilingCheck : ClassLayerCheck
         string Thousandths(long damage) => Text(IntMath.FloorDiv(damage, checked(2L * tuning.HitPermille)));
     }
 
-    // Every use of the class but Hew's own ranks, each with the level the class has it from.
-    private static IEnumerable<Use> Uses(
-        ContentSet content, string at, ClassDefinition c, OptionDefinition hew, ImmutableArray<ContentRecord> lines)
+    // Every use of the class, Hew's ranks among them, each with the level the class has it from.
+    private static IEnumerable<Use> Uses(ContentSet content, string at, ClassDefinition c, ImmutableArray<ContentRecord> lines)
     {
         var options = content.RecordsIn(OptionsKind.File);
+
+        // The level from which something of the class applies the Empower lines, or null.
         int? linesFrom = null;
         for (int i = 0; i < c.Features.Length; i++)
         {
             var feature = c.Features[i];
+            if (feature.EffectKinds.Contains(ClassEffectKinds.Empower)
+                || feature.Options.Any(id => content.Find<OptionDefinition>(id)!.Names(ClassEffectKinds.Empower)))
+            {
+                linesFrom = Math.Min(feature.Level, linesFrom ?? feature.Level);
+            }
+
             if (feature.Options.IsEmpty)
             {
                 var ability = feature.Ability is null ? null : content.Find<AbilityDefinition>(feature.Ability)!;
@@ -135,18 +226,10 @@ public sealed class HewCeilingCheck : ClassLayerCheck
             foreach (string id in feature.Options)
             {
                 var option = content.Find<OptionDefinition>(id)!;
-                if (option.Names(ClassEffectKinds.Empower))
+                string field = Item("$.options", options.IndexOf(option));
+                foreach (var use in Ranks(OptionsKind.File, field, id, feature.Level, option.Ranks, content.Find<AbilityDefinition>(option.Ability)!))
                 {
-                    linesFrom = Math.Min(feature.Level, linesFrom ?? feature.Level);
-                }
-
-                if (!string.Equals(id, hew.Id, StringComparison.Ordinal))
-                {
-                    string field = Item("$.options", options.IndexOf(option));
-                    foreach (var use in Ranks(OptionsKind.File, field, id, feature.Level, option.Ranks, content.Find<AbilityDefinition>(option.Ability)!))
-                    {
-                        yield return use;
-                    }
+                    yield return use;
                 }
             }
         }
@@ -156,6 +239,11 @@ public sealed class HewCeilingCheck : ClassLayerCheck
         foreach (string id in c.Stances)
         {
             var stance = content.Find<StanceDefinition>(id)!;
+            if (stance.EffectKinds.Contains(ClassEffectKinds.Empower))
+            {
+                linesFrom = 1;
+            }
+
             yield return new Use(StancesKind.File, Item("$.stances", stances.IndexOf(stance)), id, 1, stance.EffectKinds, null);
         }
 
@@ -206,10 +294,10 @@ public sealed class HewCeilingCheck : ClassLayerCheck
 
 /// <summary>
 /// <c>content.VG132.TechniquePickerSize</c> (VG 6.4 rule 8, 6.8, 13.2): a unit knows at most <see cref="Most"/> options of one
-/// pool, since the picker offers together what one pool pays for. A unit knows every option of its class's features once a rank of it has
-/// arrived, so its largest set is the one at <see cref="UnitStats.MaxLevel"/>, and that one alone is counted. Not read: options
-/// that exclude each other (<c>offerExcludes</c>), which make sets that differ and which the loader refuses until M2-04, and
-/// options that a talent or a subclass adds (M1-21).
+/// pool, since the picker offers together what one pool pays for. A unit knows every option of its class's features once a
+/// rank of it has arrived, so its largest set is the one at <see cref="UnitStats.MaxLevel"/>, and that one alone is counted.
+/// Not read: options that exclude each other (<c>offerExcludes</c>), which make sets that differ and which the loader refuses
+/// until M2-04, and options that a talent or a subclass adds (M1-21).
 /// </summary>
 public sealed class TechniquePickerSizeCheck : ClassLayerCheck
 {
@@ -253,8 +341,8 @@ public sealed class TechniquePickerSizeCheck : ClassLayerCheck
 /// <c>content.VG132.FlagNotCondition</c> (VG 9.2, VG-11): a class state flag does nothing that a condition does. Each effect
 /// kind of a feature, a stance or an Empower line with a <c>flag</c> block is held against the condition equivalence table,
 /// then against <see cref="ConditionEquivalence.Core"/>, the conditions defined in code. A record without a flag leaves no
-/// state, and is not read. No table at all is a failure where a record has a flag, and no Empower line where an option
-/// applies one: the loader keeps both files optional.
+/// state, and is not read. No table at all is a failure where a record has a flag, and no Empower line where an option, a
+/// feature or a stance applies one: the loader keeps both files optional.
 /// <para>
 /// The rule's other criteria (who holds the flag, no save, tier or cure, how it is shown) are the shape of the block, which
 /// the loader holds. A state that a record leaves without declaring a flag is not seen.
@@ -354,8 +442,10 @@ public sealed class FlagNotConditionCheck : ClassLayerCheck
 
 /// <summary>
 /// <c>content.VG33.TechniquePush</c> (VG 3.3): a push marked <see cref="ForcedPart.TechniquePush"/> belongs to a Technique. The
-/// ability that has one is the ability of an option, and no item property grants it, though an option links it. The loader
-/// holds the shape of the marked part (a push of an <c>onHit</c> ability that no verb makes), not whose ability it is.
+/// ability that has one is the ability of an option, and no item property grants it, even when an option links it too. Any
+/// option record counts: one of any pool, and one that no feature lists. The converse is not checked: a Technique's push
+/// without the mark passes. The loader holds the shape of the marked part (a push of an <c>onHit</c> ability that no verb
+/// makes), not whose ability it is.
 /// </summary>
 public sealed class TechniquePushCheck : ClassLayerCheck
 {
