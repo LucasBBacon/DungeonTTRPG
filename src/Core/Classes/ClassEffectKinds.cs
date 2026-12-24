@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Immutable;
+using Dungeon.Core.Content;
+using Dungeon.Core.Items;
+using static Dungeon.Core.Content.ContentJson;
+
+namespace Dungeon.Core.ClassModel;
+
+/// <summary>
+/// The closed list of effect kinds a class record may name (VG 7.13; CL 6.3). A kind in neither part is a load refusal; a
+/// <see cref="Forbidden"/> one loads, so that a static check reports it.
+/// </summary>
+public static class ClassEffectKinds
+{
+    /// <summary>What no class may grant (CL 6.3), ordinal.</summary>
+    public static ImmutableArray<string> Forbidden { get; } =
+        [
+            "ai.targeting",
+            "ally.action",
+            "campSpend.override",
+            "coin.grant",
+            "liftsDowned",
+            "loot.grant",
+            "movement.teleport",
+            "potion.value",
+            "rally.extra",
+            "reaction.second",
+            "refill.override",
+            "rest.generate",
+            "speed.change",
+            "stealth.party",
+            "supply.generate",
+            "unit.extra",
+        ];
+
+    /// <summary>What the Vanguard's records grant (VG 7.13), ordinal.</summary>
+    public static ImmutableArray<string> Allowed { get; } =
+        [
+            "action.extra",
+            "collision.enable",
+            "cost.free.momentum",
+            "damage.extraDice",
+            "forcedMovement.push",
+            "heal.recovery",
+            "momentum.load",
+            "movement.remainingZero",
+            "verb.empower",
+        ];
+
+    /// <summary>True if no class may grant <paramref name="kind"/>.</summary>
+    public static bool IsForbidden(string kind) => Contains(Forbidden, kind);
+
+    /// <summary>True if <paramref name="kind"/> is in either list, so a record that names it loads.</summary>
+    public static bool IsKnown(string kind) => Contains(Allowed, kind) || Contains(Forbidden, kind);
+
+    /// <summary>A required list of known, distinct effect kinds; it may be empty.</summary>
+    internal static ImmutableArray<string> Read(ContentFile file, string field, string?[]? items)
+    {
+        var kinds = RuleStrings(file, field, items);
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            if (!IsKnown(kinds[i]))
+            {
+                throw new ContentLoadException(file.Name, Item(field, i), $"unknown class effect kind \"{kinds[i]}\".");
+            }
+        }
+
+        return ClassJson.Distinct(file, field, kinds);
+    }
+
+    private static bool Contains(ImmutableArray<string> sorted, string kind) =>
+        ImmutableArray.BinarySearch(sorted, kind, StringComparer.Ordinal) >= 0;
+}
+
+/// <summary>The JSON readers the class content kinds share.</summary>
+internal static class ClassJson
+{
+    private const string Strings = "strings/en.json";
+
+    /// <summary><paramref name="items"/> as given, refused at the later index if an entry repeats.</summary>
+    public static ImmutableArray<T> Distinct<T>(ContentFile file, string field, ImmutableArray<T> items)
+    {
+        for (int i = 1; i < items.Length; i++)
+        {
+            if (items.IndexOf(items[i]) < i)
+            {
+                throw new ContentLoadException(file.Name, Item(field, i), $"\"{Token(items[i])}\" appears twice.");
+            }
+        }
+
+        return items;
+    }
+
+    /// <summary>A required list of distinct content ids that each start with <paramref name="prefix"/>; it may be empty.</summary>
+    public static ImmutableArray<string> Ids(ContentFile file, string field, string?[]? items, string prefix)
+    {
+        var array = Need(file, field, items);
+        var ids = ImmutableArray.CreateBuilder<string>(array.Length);
+        for (int i = 0; i < array.Length; i++)
+        {
+            ids.Add(ItemsKind.PrefixedId(file, Item(field, i), array[i], prefix));
+        }
+
+        return Distinct(file, field, ids.MoveToImmutable());
+    }
+
+    /// <summary>A required wave, by its exact name.</summary>
+    public static Wave Wave(ContentFile file, string field, string? s)
+    {
+        string text = RuleString(file, field, s);
+        return Waves.TryParse(text, out var wave)
+            ? wave
+            : throw new ContentLoadException(file.Name, field, $"unknown wave \"{text}\".");
+    }
+
+    /// <summary>
+    /// Refuses, at <paramref name="at"/> of <paramref name="file"/>, a record whose string <paramref name="key"/> is missing or
+    /// is not of field <paramref name="field"/>.
+    /// </summary>
+    public static void NeedString(ContentSet set, string file, string at, string key, StringField field)
+    {
+        if (set.Find<StringEntry>(key) is not { } entry || entry.Field != field)
+        {
+            throw new ContentLoadException(
+                file, at, $"there is no {field.ToString().ToLowerInvariant()} string \"{key}\" in {Strings}.");
+        }
+    }
+
+    // An entry as content writes it: an enum value is its member name with the first letter in lower case.
+    private static string Token<T>(T value)
+    {
+        string text = value?.ToString() ?? "";
+        return value is Enum && text.Length > 0 ? char.ToLowerInvariant(text[0]) + text.Substring(1) : text;
+    }
+}

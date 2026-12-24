@@ -51,7 +51,9 @@ public static class ContentKinds
     public static ImmutableArray<ContentKind> All { get; } =
         [
             new AbilitiesKind(),
+            new OptionsKind(),
             new PoolsKind(),
+            new StancesKind(),
             new ConditionsKind(),
             new EffectsKind(),
             new ArmourKind(),

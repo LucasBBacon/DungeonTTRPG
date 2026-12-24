@@ -45,6 +45,8 @@ public sealed class RulesContext
     private readonly ImmutableArray<VerbDefinition> _verbs;
     private readonly ImmutableArray<PropertyDefinition> _properties;
     private readonly ImmutableArray<ArmourVerbDefinition> _armourVerbs;
+    private readonly ImmutableArray<OptionDefinition> _options;
+    private readonly ImmutableArray<StanceDefinition> _stances;
 
     // The ids any condition's implies names, ordinal, each once (M1-13a plan call 5: implied-only records).
     private readonly ImmutableArray<string> _implied;
@@ -81,7 +83,9 @@ public sealed class RulesContext
         WeaponsTuning weapons,
         ImmutableArray<VerbDefinition> verbs,
         ImmutableArray<PropertyDefinition> properties,
-        ImmutableArray<ArmourVerbDefinition> armourVerbs)
+        ImmutableArray<ArmourVerbDefinition> armourVerbs,
+        ImmutableArray<OptionDefinition> options,
+        ImmutableArray<StanceDefinition> stances)
     {
         _conditions = conditions;
         _definitions = SortedDefinitions(definitions, conditions);
@@ -100,6 +104,8 @@ public sealed class RulesContext
         _verbs = verbs;
         _properties = properties;
         _armourVerbs = armourVerbs;
+        _options = options;
+        _stances = stances;
         _implied = ImpliedIds(conditions);
         _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty,
             ImmutableArray<UnitArmourTraining>.Empty, ImmutableArray<MonsterArmour>.Empty);
@@ -127,6 +133,8 @@ public sealed class RulesContext
         _verbs = other._verbs;
         _properties = other._properties;
         _armourVerbs = other._armourVerbs;
+        _options = other._options;
+        _stances = other._stances;
         _implied = other._implied;
         _seams = seams;
     }
@@ -152,7 +160,9 @@ public sealed class RulesContext
         WeaponsTuning.Default,
         ImmutableArray<VerbDefinition>.Empty,
         ImmutableArray<PropertyDefinition>.Empty,
-        ImmutableArray<ArmourVerbDefinition>.Empty);
+        ImmutableArray<ArmourVerbDefinition>.Empty,
+        ImmutableArray<OptionDefinition>.Empty,
+        ImmutableArray<StanceDefinition>.Empty);
 
     /// <summary>
     /// Builds the context for <paramref name="content"/>'s effect definitions. Each registry defaults to its core
@@ -226,7 +236,9 @@ public sealed class RulesContext
             content.Find<WeaponsTuning>(WeaponsTuning.RecordId) ?? WeaponsTuning.Default,
             content.All<VerbDefinition>(),
             content.All<PropertyDefinition>(),
-            content.All<ArmourVerbDefinition>());
+            content.All<ArmourVerbDefinition>(),
+            content.All<OptionDefinition>(),
+            content.All<StanceDefinition>());
         context.CheckFixtureProperties(items ?? ImmutableArray<ItemDefinition>.Empty);
         context.Validate(content);
         return context;
@@ -669,6 +681,12 @@ public sealed class RulesContext
     /// <see cref="Items.Armour.VerbStatus"/> since M1-17c.
     /// </summary>
     public ArmourVerbDefinition? FindArmourVerb(string id) => Find(_armourVerbs, id, a => a.Id);
+
+    /// <summary>The class option record <paramref name="id"/> of <c>classes/options.json</c> (VG 13.1), or null if there is none.</summary>
+    public OptionDefinition? FindOption(string id) => Find(_options, id, o => o.Id);
+
+    /// <summary>The stance record <paramref name="id"/> of <c>classes/stances.json</c> (VG 7.4), or null if there is none.</summary>
+    public StanceDefinition? FindStance(string id) => Find(_stances, id, s => s.Id);
 
     /// <summary>The verb records of <c>items/verbs.json</c>, ordinal by id; data only in M1-16a.</summary>
     public ImmutableArray<VerbDefinition> Verbs => _verbs;
