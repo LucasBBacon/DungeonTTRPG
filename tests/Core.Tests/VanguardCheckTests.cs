@@ -1,10 +1,12 @@
 using System.Collections.Immutable;
 using Dungeon.Core.ClassModel;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Validation;
 using Dungeon.Core.Validation.Checks;
 using Xunit;
 using static Dungeon.Core.Tests.ClassRecordKit;
+using CoreConditions = Dungeon.Core.Conditions.Conditions;
 
 namespace Dungeon.Core.Tests;
 
@@ -20,10 +22,12 @@ public class VanguardCheckTests
     private const string Lines = EmpowerKind.File;
     private const string Tuning = ClassTuningKind.File;
     private const string Stances = StancesKind.File;
+    private const string Equiv = ConditionEquivalenceKind.File;
 
     [Theory]
     [InlineData("content.VG132.HewCeiling")]
     [InlineData("content.VG132.TechniquePickerSize")]
+    [InlineData("content.VG132.FlagNotCondition")]
     public void Each_Vanguard_check_is_registered_and_passes_on_the_repository_content(string id)
     {
         var check = Assert.Single(StaticChecks.All, c => c.Id.Value == id);
@@ -37,6 +41,7 @@ public class VanguardCheckTests
     {
         Assert.Equal<string>([Classes, Options, Stances, Lines, Tuning, Abilities], new HewCeilingCheck().Reads);
         Assert.Equal<string>([Classes, Options], new TechniquePickerSizeCheck().Reads);
+        Assert.Equal<string>([Classes, Options, Stances, Lines, Equiv], new FlagNotConditionCheck().Reads);
     }
 
     // --- HewCeiling ---
@@ -294,6 +299,65 @@ public class VanguardCheckTests
 
     private static string Charge(int n) =>
         $"  {{\"id\": \"ability.test.o{n}\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {{\"id\": \"pool.techniques\", \"count\": 1}}}}";
+
+    // --- FlagNotCondition ---
+
+    /// <summary>A flag of each of the three records, with a condition's kind: a record's, or one of the three defined in code.</summary>
+    [Theory]
+    [InlineData(Classes, "\"momentum.load\"", "movement.speedZero", "$.classes[0].features[3].effectKinds[0]", "cond.grappled")]
+    [InlineData(Classes, "\"cost.free.momentum\"", "attack.disadvantage", "$.classes[0].features[3].effectKinds[1]", "cond.frightened")] // the first of two
+    [InlineData(Classes, "\"momentum.load\"", "control.hardImmune", "$.classes[0].features[3].effectKinds[0]", "cond.steeled")]
+    [InlineData(Classes, "\"momentum.load\"", "control.hardDowngrade", "$.classes[0].features[3].effectKinds[0]", "cond.unyielding")]
+    [InlineData(Classes, "\"momentum.load\"", "control.lockoutImmune", "$.classes[0].features[3].effectKinds[0]", "cond.unyielding")]
+    [InlineData(Classes, "\"momentum.load\"", "control.turnPartLimit", "$.classes[0].features[3].effectKinds[0]", "cond.unyielding")]
+    [InlineData(Classes, "\"momentum.load\"", "control.turnPartImmune", "$.classes[0].features[3].effectKinds[0]", "cond.composed")]
+    [InlineData(Stances, "\"movement.remainingZero\"", "movement.speedZero", "$.stances[0].effectKinds[0]", "cond.grappled")]
+    [InlineData(Lines, "\"opportunityAttack.deny\"", "reaction.deny", "$.lines[1].ranks[0].effectKinds[0]", "cond.dazed")]
+    public void A_flag_that_does_what_a_condition_does_fails(string file, string from, string kind, string field, string condition)
+    {
+        var failure = Assert.Single(Run(new FlagNotConditionCheck(), Swap(file, from, $"\"{kind}\"")));
+        Assert.Equal((file, field), (failure.File, failure.Field));
+        Assert.Contains($"does \"{kind}\", as \"{condition}\" does", failure.Problem, StringComparison.Ordinal);
+    }
+
+    // The other way round: a condition that comes to do what a flag does.
+    [Fact]
+    public void A_condition_that_does_what_a_flag_does_fails()
+    {
+        var failure = Assert.Single(Run(new FlagNotConditionCheck(), Swap(Equiv, "\"grapple.hold\"", "\"movement.remainingZero\"")));
+        Assert.Equal((Stances, "$.stances[0].effectKinds[0]"), (failure.File, failure.Field));
+    }
+
+    // What a record without a flag does is no state, and a condition that does the same is no fault.
+    [Theory]
+    [InlineData("\"forcedMovement.push\"")] // Push's line and Press's rank
+    [InlineData("\"action.extra\"")] // Onslaught, a feature
+    public void A_record_without_a_flag_is_not_read(string kind) =>
+        Assert.Empty(Run(new FlagNotConditionCheck(), Swap(Equiv, "\"grapple.hold\"", kind)));
+
+    [Theory]
+    [InlineData(Equiv, "$.equiv", "there is no condition equivalence table")]
+    [InlineData(Lines, "$.lines", "there is no Empower line")]
+    public void Without_the_table_or_the_lines_the_flag_check_fails(string file, string field, string says)
+    {
+        var failure = Assert.Single(new FlagNotConditionCheck().Run(Without(file)));
+        Assert.Equal((file, field), (failure.File, failure.Field));
+        Assert.Contains(says, failure.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Without_the_table_the_rows_in_code_are_still_read()
+    {
+        var files = ItemFixtures.EditedRepository(Swap(Classes, "\"momentum.load\"", "\"control.hardImmune\""));
+        Assert.Equal(
+            [(Equiv, "$.equiv"), (Classes, "$.classes[0].features[3].effectKinds[0]")],
+            new FlagNotConditionCheck().Run(ContentLoader.Load(files.Where(f => f.Name != Equiv))).Select(f => (f.File, f.Field)));
+    }
+
+    /// <summary>A condition defined in code has no record, so it has its row in code; a new one needs its own.</summary>
+    [Fact]
+    public void Each_condition_defined_in_code_has_a_row() =>
+        Assert.Equal(CoreConditions.CoreDefinitions.Select(d => d.Id), ConditionEquivalence.Core.Select(r => r.Id));
 
     // --- The fixtures ---
 

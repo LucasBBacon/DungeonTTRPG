@@ -116,12 +116,12 @@ public class ClassFlagTests
         Assert.Empty(set.All<ConditionEquivalence>().SelectMany(r => r.EffectKinds).Intersect(flags));
     }
 
-    // Every condition kind is some condition's: the list holds nothing the table does not use.
+    // Every condition kind is some condition's: the list holds nothing that the table and the rows in code do not use.
     [Fact]
     public void The_table_uses_every_condition_kind() =>
         Assert.Equal(
             ClassEffectKinds.Conditions,
-            ItemFixtures.Repository().All<ConditionEquivalence>().SelectMany(r => r.EffectKinds).Distinct().Order(StringComparer.Ordinal));
+            ItemFixtures.Repository().All<ConditionEquivalence>().AddRange(ConditionEquivalence.Core).SelectMany(r => r.EffectKinds).Distinct().Order(StringComparer.Ordinal));
 
     [Theory]
     [InlineData("  {\"condition\": \"cond.grappling\", \"effectKinds\": [\"grapple.hold\"]},\n", "", "$.equiv", "\"cond.grappling\" of conditions/conditions.json has no row")]

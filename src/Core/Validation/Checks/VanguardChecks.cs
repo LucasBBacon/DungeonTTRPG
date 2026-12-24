@@ -5,6 +5,7 @@ using System.Linq;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Stats;
 using static Dungeon.Core.Content.ContentJson;
@@ -245,4 +246,107 @@ public sealed class TechniquePickerSizeCheck : ClassLayerCheck
             .SelectMany(feature => feature.Options)
             .Distinct(StringComparer.Ordinal)
             .Count(id => content.Find<OptionDefinition>(id)!.RankAt(UnitStats.MaxLevel) > 0);
+}
+
+/// <summary>
+/// <c>content.VG132.FlagNotCondition</c> (VG 9.2, VG-11): a class state flag does nothing that a condition does. Each effect
+/// kind of a feature, a stance or an Empower line with a <c>flag</c> block is held against the condition equivalence table,
+/// then against <see cref="ConditionEquivalence.Core"/>, the conditions defined in code. A record without a flag leaves no
+/// state, and is not read. No table at all is a failure where a record has a flag, and no Empower line where an option
+/// applies one: the loader keeps both files optional.
+/// <para>
+/// The rule's other criteria (who holds the flag, no save, tier or cure, how it is shown) are the shape of the block, which
+/// the loader holds. A state that a record leaves without declaring a flag is not seen.
+/// </para>
+/// </summary>
+public sealed class FlagNotConditionCheck : ClassLayerCheck
+{
+    /// <summary>The check.</summary>
+    public FlagNotConditionCheck()
+        : base(
+            "content.VG132.FlagNotCondition",
+            ClassesKind.File,
+            OptionsKind.File,
+            StancesKind.File,
+            EmpowerKind.File,
+            ConditionEquivalenceKind.File)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail)
+    {
+        var flagged = Flagged(content, fail);
+        var table = content.All<ConditionEquivalence>();
+        if (table.IsEmpty && !flagged.IsEmpty)
+        {
+            fail(
+                ConditionEquivalenceKind.File,
+                "$.equiv",
+                $"there is no condition equivalence table to hold \"{flagged[0].Id}\" against (VG 9.2).");
+        }
+
+        var conditions = table.AddRange(ConditionEquivalence.Core);
+        foreach (var record in flagged)
+        {
+            for (int k = 0; k < record.EffectKinds.Length; k++)
+            {
+                string kind = record.EffectKinds[k];
+                if (conditions.FirstOrDefault(row => row.EffectKinds.Contains(kind)) is { } same)
+                {
+                    fail(
+                        record.File,
+                        Item(Member(record.At, "effectKinds"), k),
+                        $"the flag of \"{record.Id}\" does \"{kind}\", as \"{same.Id}\" does; it is a condition, not a flag (VG 9.2).");
+                }
+            }
+        }
+    }
+
+    // Every record with a flag: the features, the stances, then each rank of the Empower lines.
+    private static ImmutableArray<FlaggedRecord> Flagged(ContentSet content, Action<string, string, string> fail)
+    {
+        var flagged = ImmutableArray.CreateBuilder<FlaggedRecord>();
+        EachClass(content, (at, c) =>
+        {
+            for (int i = 0; i < c.Features.Length; i++)
+            {
+                if (c.Features[i].Flag is not null)
+                {
+                    flagged.Add(new FlaggedRecord(ClassesKind.File, Item(Member(at, "features"), i), c.Features[i].Id, c.Features[i].EffectKinds));
+                }
+            }
+        });
+
+        var stances = content.RecordsIn(StancesKind.File);
+        for (int i = 0; i < stances.Length; i++)
+        {
+            var stance = (StanceDefinition)stances[i];
+            if (stance.Flag is not null)
+            {
+                flagged.Add(new FlaggedRecord(StancesKind.File, Item("$.stances", i), stance.Id, stance.EffectKinds));
+            }
+        }
+
+        var lines = Lines(content, fail);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var line = (EmpowerLine)lines[i];
+            if (line.Flag is null)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < line.Ranks.Length; j++)
+            {
+                flagged.Add(new FlaggedRecord(
+                    EmpowerKind.File, Item(Member(Item("$.lines", i), "ranks"), j), line.Id, line.Ranks[j].EffectKinds));
+            }
+        }
+
+        return flagged.ToImmutable();
+    }
+
+    // One list of effect kinds beside a flag: its file, the path of the object that holds it, and the record's id.
+    private sealed record FlaggedRecord(string File, string At, string Id, ImmutableArray<string> EffectKinds);
 }
