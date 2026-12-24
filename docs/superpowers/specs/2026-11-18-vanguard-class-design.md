@@ -392,6 +392,9 @@ protection to the line, with a rider in the subclass's own voice.
   not a rule.
 - **The stance re-pick** (Q3, 7.5) is not a level beat; it happens at
   camp.
+- **As built in M1-19c:** the level-1 row is pinned on a started hero by
+  `RunStartTests.The_started_Vanguard_matches_VG_5_5_at_level_1`. Levels 2
+  and 3 are M1-21's.
 
 ## 6. Techniques
 

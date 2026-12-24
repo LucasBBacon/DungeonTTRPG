@@ -170,6 +170,11 @@ Retort Strike (level 6), hooked after W 7.5 step 15 as AB 7.2 sets it
 (M1-16b ruling 4; [M1-16b rulings record](../superpowers/specs/2026-12-09-m1-16b-rulings-design.md) 1.4).
 Carried from M1-17b: AR 6.4's level-up line "AC +1: armour band" at
 levels 5 and 9 (bands change only there, which M1 never reaches).
+Also carried from M1-17b, through M1-19: the class ceilings
+`armourTrainingCeiling` and `shieldTraining` (data since M1-19a) bound
+the armour and shield training offers of AB 10.2 (armour design 7.2),
+and the check for it is AR 17.1 rule 16's open half
+([table](README.md#ar-171-on-the-m1-data)).
 
 Carried from M1-19a:
 - Extra Attack (level 5, so M1 never reads it): `Turns.AttacksPerAction`
@@ -313,9 +318,32 @@ Carried from M1-19b: `HeroCreation.Problems` already accepts any
 arrangement of the class's array, so this step adds the screen and the
 warnings, not a rule.
 
+Carried from M1-19c:
+- one kit per creation pick: `creationPickId` on the kit record. A class
+  has one kit until then (`RulesContext.FindKitOf`, and a load refusal);
+- V21 (d)'s remaining clauses: a focus's verb counts (a set of a focus
+  alone has no verb today), and a `fallbackOnly` set is exempt. The
+  `fallbackOnly` key is refused at load until then;
+- `lootLanes` and the display fields of SK 9.1 (the named piece, the kit
+  lines, the Oddment pool, the spare hint and the accents), refused at
+  load until then;
+- the creation warnings read `Kits.Problems` at the hero's own array. A
+  warning never blocks: `Kits.Issue` judges the kit at the class's
+  suggested array only;
+- a `V7.NameRegistry` dep with V21 (g), the first clause that compares
+  names;
+- the belt rule of `KitsKind`: a kit needs one belt slot more than its
+  stacks when one of them holds two doses or more. That is stricter than
+  the fold requires when the stack is not in the last slot; read it again
+  if a kit has two belt items.
+
 **Done when:**
 - [ ] V21 (g)–(j) pass; `KitDisplayInert` passes; every kit family has a
   `basePrice`.
+- [ ] V21 (d) `KitVerbPerSet`'s focus and `fallbackOnly` clauses: a
+  focus's verb counts, and a `fallbackOnly` set is exempt; the README
+  V21 table row "(d) `KitVerbPerSet`, focus and `fallbackOnly`" becomes
+  a check (carried from M1-19c).
 
 ---
 
@@ -586,9 +614,19 @@ CMP-1 to CMP-11.
 
 **Depends on:** M2-20.
 
+Carried from M1-19c: companion kits. The kit record's `ownerKind`
+`companion`, with `companionKitId`, is refused at load until then. This
+step adds `recruitKitPotions` (1), the companion halves of V21 (b)
+(1 potion) and (c) (no `coinStart`), and the issue on hire, with
+`boundToUnitId` set (SK 4.1, CMP-21).
+
 **Done when:**
 - [ ] CMP 11.2 validators and 11.5 tests pass.
 - [ ] `NoFloor1Companion`, `SoloBudgetMonotone` pass.
+- [ ] V21 (b) `KitHealing`'s recruit clause (1 potion) and (c)
+  `KitCoin`'s companion clause (no `coinStart`); the README V21 table
+  rows "(b) `KitHealing`, recruit" and "(c) `KitCoin`, companion" become
+  checks (carried from M1-19c).
 
 ### M2-22 Exploration, full
 

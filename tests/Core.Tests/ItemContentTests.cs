@@ -20,7 +20,7 @@ public class ItemContentTests
         {"packBase": 3, "packMin": 2, "bulkySize": 2, "supplyCap": 3, "supplyStart": 2,
          "beltSlots": 2, "beltSlotsMax": 3, "trinketSlots": 2, "weaponSets": 2,
          "stackMax": {"potion": 3, "tonic": 3, "flask": 2, "coating": 2, "remedy": 1, "scroll": 1, "wand": 1, "talisman": 1},
-         "packInCombat": "action", "consumables": {"potionPermille": 1000}}
+         "packInCombat": "action", "consumables": {"potionPermille": 1000, "heroKitPotions": 2}}
         """;
 
     private const string Families =
@@ -59,14 +59,14 @@ public class ItemContentTests
             InventoryTuning.StackKeys.Select(tuning.StackMax).ToArray());
         Assert.Equal(3, tuning.StackMax("potion"));
         Assert.Equal(PackInCombat.Action, tuning.PackInCombat);
-        Assert.Equal((3, 2), (tuning.SupplyCap, tuning.SupplyStart));
+        Assert.Equal((3, 2, 2), (tuning.SupplyCap, tuning.SupplyStart, tuning.HeroKitPotions));
 
         // The default is the same values, and the rules context reads the loaded record.
         var d = InventoryTuning.Default;
         Assert.Equal((3, 2, 2, 2, 3, 2, 2), (d.PackBase, d.PackMin, d.BulkySize, d.BeltSlots, d.BeltSlotsMax, d.TrinketSlots, d.WeaponSets));
         Assert.Equal(tuning.StackMaxes.ToArray(), d.StackMaxes.ToArray());
         Assert.Equal(PackInCombat.Action, d.PackInCombat);
-        Assert.Equal((3, 2), (d.SupplyCap, d.SupplyStart));
+        Assert.Equal((3, 2, 2), (d.SupplyCap, d.SupplyStart, d.HeroKitPotions));
         Assert.Equal(tuning.Id, ItemFixtures.Rules().Inventory.Id);
         Assert.Same(InventoryTuning.Default, RulesContext.Empty.Inventory);
     }
@@ -81,8 +81,11 @@ public class ItemContentTests
     [InlineData("\"flask\": 2", "\"flask\": 0", "$.stackMax.flask")]
     [InlineData("\"packInCombat\": \"action\"", "\"packInCombat\": \"freeOncePerFight\"", "$.packInCombat")]
     [InlineData("\"potionPermille\": 1000", "\"potionPermille\": 0", "$.consumables.potionPermille")]
-    [InlineData(", \"consumables\": {\"potionPermille\": 1000}", "", "$.consumables")]
-    [InlineData("{\"potionPermille\": 1000}", "{}", "$.consumables.potionPermille")]
+    [InlineData(", \"consumables\": {\"potionPermille\": 1000, \"heroKitPotions\": 2}", "", "$.consumables")]
+    [InlineData("\"potionPermille\": 1000, ", "", "$.consumables.potionPermille")]
+    [InlineData(", \"heroKitPotions\": 2", "", "$.consumables.heroKitPotions")]
+    [InlineData("\"heroKitPotions\": 2", "\"heroKitPotions\": 0", "$.consumables.heroKitPotions")]
+    [InlineData("\"heroKitPotions\": 2", "\"heroKitPotions\": 4", "$.consumables.heroKitPotions")] // stackMax.potion is 3
     [InlineData("\"potionPermille\": 1000", "\"potionPermille\": 1000, \"extra\": 1", "$.consumables.extra")]
     [InlineData("\"supplyCap\": 3, ", "", "$.supplyCap")]
     [InlineData("\"supplyCap\": 3", "\"supplyCap\": 0", "$.supplyCap")]

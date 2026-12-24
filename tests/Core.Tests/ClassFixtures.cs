@@ -20,6 +20,11 @@ internal static class ClassFixtures
     /// <summary>The repository's rules.</summary>
     public static readonly RulesContext Rules = RulesContext.Create(ItemFixtures.Repository());
 
+    /// <summary>The open 7 by 3 map and the seed of the created hero's scenes. The tests that roll a contest or an attack there
+    /// depend on this seed.</summary>
+    public static readonly GridMap Field = GridMap.Parse(".......", ".......", ".......");
+    public const ulong FieldSeed = 7;
+
     /// <summary>
     /// A party unit on <see cref="Fixtures.Stats"/> at <paramref name="level"/> with the Vanguard's class and stance and
     /// nothing else of it: no grants, no chassis, <see cref="Fixtures.FullHp"/>.
@@ -33,6 +38,14 @@ internal static class ClassFixtures
     /// </summary>
     public static Unit Created(int id, int x, int y) =>
         HeroCreation.Build(Rules, HeroCreation.Defaults(Rules, VanguardId), new UnitId(id), new GridPos(x, y));
+
+    /// <summary>
+    /// The default Vanguard as a run starts it (<see cref="RunStart.Begin"/>), kit, coin and supply included, at (1, 1) of
+    /// <see cref="Field"/>. <see cref="Created"/> stays the hero without a kit.
+    /// </summary>
+    public static GameState Started(HeroInputs? hero = null, params Unit[] others) =>
+        RunStart.Begin(
+            Rules, Field, new GridPos(1, 1), FieldSeed, hero ?? HeroCreation.Defaults(Rules, VanguardId), others: others).State;
 
     /// <summary>
     /// Content edits adding <see cref="OtherId"/>: light armour under a medium ceiling, no shields though its ceiling

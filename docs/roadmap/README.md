@@ -424,8 +424,9 @@ Owner rulings of 2026-12-04, plan calls and calls made while building, for the o
 - The actions (plan call 5): `act.dash`, `act.dodge`, `act.drop_prone`, `act.shove`, `act.shove_prone`, `act.grapple`,
   `act.hide`, `act.search`, `act.frighten` and `act.rally`, all at-will and `combatOnly`. Dash adds the current speed at
   the Dash to granted movement. Shove and grapple target any faction; Frighten foes only; Rally the user or an ally.
-  No unit was granted them then. [M1-19b: a created hero holds them since M1-19b; no run creates a hero until M1-19c, and
-  the demo until M1-25. Monsters: M1-22.]
+  No unit was granted them then. [M1-19b: a created hero holds them since M1-19b; a run start creates the hero and gives
+  the kit, 15 coin and 2 supply since M1-19c; only tests call it until the demo (M1-25) and generation (M1-27). Monsters:
+  M1-22.]
 - **Rally's range (lead's call in plan call 5, flagged for the owner):** 6 squares with line of sight, mirroring Frighten. No design
   gives Rally a range.
 - **Names (flagged for the owner):** "Drop prone" (`act.drop_prone`) and "Shove prone" (`act.shove_prone`) have no
@@ -464,8 +465,9 @@ read; the plan is `docs/superpowers/plans/2026-12-05-m1-14b-opportunity.md`. Rul
 - **Answer Q2 (2026-12-05), the record: no content OA record ships, so in a real game no unit makes OAs yet.** M1-14b
   builds the trigger, the load rules, the engine path and the move frame, and tests them with fixture records
   (`AbilityFixtures.Opportunity`). Heroes get the record in M1-19b and monsters in M1-22, by then from M1-16's weapon
-  choice. [The content record, `react.opportunity`, ships since M1-19a. A created hero holds it since M1-19b; no run
-  creates a hero until M1-19c, and the demo until M1-25. So still no unit makes OAs in a real game.]
+  choice. [The content record, `react.opportunity`, ships since M1-19a. A created hero holds it since M1-19b; a run start
+  creates the hero and gives the kit, 15 coin and 2 supply since M1-19c; only tests call it until the demo (M1-25) and
+  generation (M1-27). So still no unit makes OAs in a real game.]
 - The `leaveZone` trigger (plan call 1): `ReactionTrigger.LeaveZone`, JSON `leaveZone` (VG:840-852). A `leaveZone`
   record must have an attack `resolve` and damage, `bonus` 0, no `effects` and no forced movement, and no `target`
   (as every reaction). It may not use `ifItChangesOutcome`, which needs a roll to judge (AB 7.3): `AbilityRules`
@@ -478,8 +480,8 @@ read; the plan is `docs/superpowers/plans/2026-12-05-m1-14b-opportunity.md`. Rul
   cleared with the budget at the unit's own turn start and at fight start and end, so it lasts the rest of the turn. A
   second Disengage in a turn is `NoActionLeft` at no cost, like a second Dash. The bit is never carried in an opener
   charge; it is saved in `BudgetDto` and digested in `BudgetRecord`. No unit was granted it then.
-  [M1-19b: a created hero holds it since M1-19b; no run creates a hero until M1-19c, and the demo until M1-25. Monsters:
-  M1-22.]
+  [M1-19b: a created hero holds it since M1-19b; a run start creates the hero and gives the kit, 15 coin and 2 supply since
+  M1-19c; only tests call it until the demo (M1-25) and generation (M1-27). Monsters: M1-22.]
 - Who provokes (plan call 3): `Queries.Provokers(rules, s, mover, dir, drag)` in `src/Core/Queries/Threat.cs`, the
   rules-true set in unit-id order: a living unit of the other faction holding a legal `leaveZone` reaction (reaction
   unused, no `noReaction`, pool spendable: `Reactions.Legal`, now internal), whose zone (Chebyshev 1, seen) holds the
@@ -651,7 +653,7 @@ Owner rulings of 2026-12-05, plan calls and calls made while building, for the o
 - Carries: M1-15b (set swap, Retrieve, pickup, `ground`, `claimed`, `carried(monster)`, the holder-death drop, the
   remaining greyed reasons, the full 19.2 property tests, the client's quiet cases); M1-16 (`light` into `weapon{}`);
   M1-17 (armour and shield records); M1-18 (`ItemEquipped`, the armour gate, drinking, supply); M1-19 (kit issue's
-  events); M1-33 and M1-37 (`MarkerCreated`, moved from M1-15 to M1-33; `ItemTaken`, `ItemLeft`, Equip now,
+  events, built in M1-19c); M1-33 and M1-37 (`MarkerCreated`, moved from M1-15 to M1-33; `ItemTaken`, `ItemLeft`, Equip now,
   `basePrice`, loot fields); M2 (`ItemRevealed`, `ItemSold`, `ItemBought`, `ItemSplit`, Hand over, Administer, Take
   from Downed, trinkets). Each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md).
 - Versions: rules version 10 ("item instances and the out-of-combat party view's MoveItem command") and save version
@@ -1497,8 +1499,9 @@ Behaviour changes:
 What players see:
 
 The opportunity-attack lines apply once a unit holds the OA record, which ships as content since M1-19a
-(`react.opportunity`): a created hero holds it since M1-19b, but no run creates a hero until M1-19c, and the demo until
-M1-25; monsters get it in M1-22. Until then no unit in play makes one. Parry on own-turn and Cleave attacks is live in play now, for a hero holding a
+(`react.opportunity`): a created hero holds it since M1-19b; a run start creates the hero and gives the kit, 15 coin and 2
+supply since M1-19c; only tests call it until the demo (M1-25) and generation (M1-27). Monsters get the record in M1-22.
+Until then no unit in play makes one. Parry on own-turn and Cleave attacks is live in play now, for a hero holding a
 longsword.
 
 - A pike threatens 2 squares, and its haft 1.
@@ -1623,7 +1626,8 @@ FYIs (no answer needed):
 
 Behaviour changes:
 - Receive is the first threat reaction live in play. It is verb-native, and no hero in play holds an OA
-  record [M1-19b: a created hero holds it since M1-19b; no run creates a hero until M1-19c, and the demo until M1-25]: a
+  record [M1-19b: a created hero holds it since M1-19b; a run start creates the hero and gives the kit, 15 coin and 2 supply
+  since M1-19c; only tests call it until the demo (M1-25) and generation (M1-27)]: a
   pike hero strikes entering foes by default.
 - A party unit can set its off-turn charge policy. Under `always`, an OA or Receive hit spends the first payable charge
   inline. Off its own turn the charge also pays on an attack that is not a reaction (no M1 path makes one); only
@@ -2045,6 +2049,7 @@ FYIs (no answer needed):
 - Thunderous on the Thudding Greatclub gives up that hit's Topple (W 7.5 step 9).
 - Rest pools never refill in M1, so Thunderous is once per run (twice at b3) and Keep Back twice, until M1-18. [Since
   M1-18b a short rest refills them. A real run has no supply until M1-19, so there the counts still hold per run.]
+  [M1-19c: a run start gives 2 supply and the kit's 2 potions; the demo has neither until M1-25.]
 - Keep Back sits on no M1 item, and `QuickdrawTypeConflict` cannot arise on M1 content. Both are fixture-only.
 - Under the default `Never`, Keep Back stays silent until the player chooses `Always` (Q7).
 - A Keep Back push ends the mover's enter walk: later receivers lose their strike (call 19). On an OA it cancels the
@@ -2186,6 +2191,7 @@ FYIs (no answer needed):
   no loot channel until M1-33 (answer 19).
 - `rest` pools never refill in M1 (M1-18), so at b1 each property is once per run. [Since M1-18b a short rest refills
   them. A real run has no supply until M1-19, so there each is still once per run.]
+  [M1-19c: a run start gives 2 supply and the kit's 2 potions; the demo has neither until M1-25.]
 - The Kiter square is picked automatically until M1-25. The order is: a square with no other hostile adjacent first,
   then the one nearest the line from the mover through the archer, then row-major (call 9).
 - Kiter's Step is not triggered by Driving, forced movement, an ally's push, a Hidden mover or another reaction (calls
@@ -2387,7 +2393,7 @@ Versions and evidence:
 
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md): M1-17b to M1-17g (the split, the
 carry map and the live map in M1-17); M1-19b (class training data, built), M1-19a
-(rule 16's class half, built) and M1-19c (the kit's content ids); M1-22
+(rule 16's class half, built) and M1-19c (the kit's content ids, built); M1-22
 (rules 4, 5, 6, 8, 15 and 19, rule 13's affix names, natural armour on monster rows, `defaultMonsterProfile`, AR 12.2–12.3); M1-23 and M1-35
 (rule 13's behaviour-profile and awareness-state names); M1-33 (the armour and shield notables in loot, the AR 16.4
 suggested recipient); M1-38 (rule 14's trigger rate); M2 (the buckler, Reliquary and the other Out-of-scope items).
@@ -2510,7 +2516,7 @@ Versions and evidence:
 Carries: each is listed in its step in [m1-vertical-slice.md](m1-vertical-slice.md) as "Carried from M1-17b": M1-17c
 (Strained, Weighty, Stiff, Clatter; `CanWear`'s `Untrained` half is built); M1-17e (the Interposer row, which ticks
 M1-16 box 3); M1-18 (`ItemEquipped` calls `CanWear`; `Untrained` against `RestOnly`); M1-19 (starting training replaces
-the seam default; kit issue asserts `CanWear`; the owner is asked for a class's starting `armourTraining` [answered by
+the seam default; kit issue asserts `CanWear` [built in M1-19c]; the owner is asked for a class's starting `armourTraining` [answered by
 delegation in M1-19a: the class record's `armourTraining` and `shields`; since M1-19b a unit with a class
 reads them, and a classless unit keeps the seam default]); M1-22
 (monster rows replace both seams for monsters, `metal`, `CountsAsHeavy`, the level-shift rechecks, the `OffHandEmpty`
@@ -2637,7 +2643,7 @@ M1-17d-1 (Fitted at `Armour.Threshold`, Muffled at `Armour.ClatterOf`, the `Verb
 gate reads `IsStrainedBy(shield)`; an untrained shield's bash); M1-17f (Supple and Sure-Footed
 read `VerbOf`; `Supple_is_inert_until_M1_17f` flips; Sure-Footed built in M1-17f-1, Supple is M1-17f-2's); M1-17g (Ringed reads `VerbOf`; `Ringed_is_inert_until_M1_17g`
 flips); M1-18 (`ItemEquipped` shows `StrengthWarning`); M1-19c (the Vanguard's speed 5 at hero creation and in the
-kit); M1-22 (the `armoured` trait half of `CountsAsHeavy`, authored speed before Weighty and Strained, rules 4, 8 and
+kit, built); M1-22 (the `armoured` trait half of `CountsAsHeavy`, authored speed before Weighty and Strained, rules 4, 8 and
 19 over the runtime queries, real ranks for the minion gate); M1-23 (AI move planning reads `speed`, never a literal
 6); M1-25 (the Strained icon from `StrainNeed`, the reworded label and verdict, greying from `VerbStatus`); M1-35 (the
 party-worst passive Stealth carries Clatter); M1-38 (the "Strained frequency: Rare" report); M2-03 (the reaction-cap
@@ -3800,8 +3806,8 @@ M1-17 Done-when check:
   "17.2 (M1 rows)" and open-questions ruling 6; clauses 6.3 and 6.4 cite owner answer OQ4 (a).
 - Box 2 is ticked: rule 11 was built in M1-17d-1, and rule 14's property half is complete with Adamant.
   `GearHookBindingTests` has no pending row and the `Unread` theory is gone. Ghost Step's evidence is indirect (call
-  17). The [AR 17.1 table](#ar-171-on-the-m1-data)'s remaining named deferrals (M1-19, M1-22, M1-23, M1-35, M1-38, M2
-  and Later) stay: rules 4, 5, 6, 8, 13 (its affix, profile and awareness halves), 14 (the simulator rate), 15 and 19,
+  17). The [AR 17.1 table](#ar-171-on-the-m1-data)'s remaining named deferrals (M1-19 [built in M1-19a], M1-22, M1-23,
+  M1-35, M1-38, M2 and Later) stay: rules 4, 5, 6, 8, 13 (its affix, profile and awareness halves), 14 (the simulator rate), 15 and 19,
   part of 16, and the deferral half of 10; rules 7 and 17 are M2, part of 16 is M2 and rule 9 is Later. They are outside the box's
   own scope (rules 11 and 14's property half are owned inside M1-17), as the W 21.1 box was ticked with M1-22
   deferrals. This differs from the M1-16 box 1 case, whose carry lay inside its own scope.
@@ -3830,7 +3836,7 @@ FYIs for the owner (no answer needed):
 - An out-of-combat drink takes a tick, and Bleeding ticks before the heal.
 - Even out of combat a hero drinks only from its own belt. The party view moves a potion there for free.
 - No real run has a potion until M1-19's kit, so nothing changes in the demo. Supply does not exist until M1-18b, and a
-  real run starts with none until M1-19.
+  real run starts with none until M1-19. [M1-19c: a run start gives 2 supply and the kit's 2 potions; the demo has neither until M1-25.]
 - Saves and command logs written before this PR are refused.
 - For the next two PRs: a rest with nothing to regain will be allowed; until M1-35 any living enemy in line of sight
   blocks a rest; an interrupted rest keeps its elapsed ticks.
@@ -3905,7 +3911,7 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
 ("Carried from M1-18a"):
 - To M1-18b and M1-18c: their designs, in full, under
   [M1-18](m1-vertical-slice.md#m1-18-healing-rests-and-supply).
-- To M1-19: the kit creates its potions and armour in place; the starting supply.
+- To M1-19: the kit creates its potions and armour in place; the starting supply. [built in M1-19c]
 - To M1-20: Patch Up's own `HealSource`.
 - To M1-21: the level-up HP ends heal-cured conditions without reporting a heal.
 - To M1-23, a question: should enemies' item pools refill at the party's rest? [No: the specs settle it; see the M1-18b
@@ -3936,7 +3942,7 @@ Owner answers: none was needed. OQ2 (a) of M1-18a (armour may change after a com
 
 FYIs for the owner (no answer needed):
 - A real run has 0 supply until M1-19 hands out the starting 2, so every rest there is refused and the demo does not
-  change.
+  change. [M1-19c: a run start gives 2 supply and the kit's 2 potions; the demo has neither until M1-25.]
 - A rest with nothing to regain is allowed, and it spends the supply.
 - Until M1-35, any living enemy in line of sight of any living party member blocks a rest, at any distance, even if the
   party is Hidden.
@@ -4026,7 +4032,7 @@ Versions and evidence:
 Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md), [m2-full-run.md](m2-full-run.md) or
 [m3-between-runs.md](m3-between-runs.md) ("M1-18b"):
 - To M1-18c: where a completed rest is recorded, and an armour change in box 2's replay row.
-- To M1-19: the starting supply.
+- To M1-19: the starting supply. [built in M1-19c]
 - To M1-23: exclude enemy-held items from the fight refill and the rest refill.
 - To M1-25: the Rest button and the displays of the three new events.
 - To M1-33: found supply.
@@ -4065,6 +4071,7 @@ FYIs for the owner (no answer needed):
 - Between fights two Ringed armours give two stops: a rest does not refill a `fight` pool, but the second piece has its
   own. The next fight's start refills both, and in a fight only one is worn.
 - A real run has no supply until M1-19, so there the window never opens and the demo does not change.
+  [M1-19c: a run start gives 2 supply and the kit's 2 potions; the demo has neither until M1-25.]
 - Saves and command logs written before this PR are refused.
 
 The window:
@@ -4147,7 +4154,7 @@ Versions and evidence:
 Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md) or [m2-full-run.md](m2-full-run.md)
 ("M1-18c"):
 - To M1-19: nothing new. Its carry about kit armour now reads "is refused": an `ItemEquipped` whose `From` equals its
-  `To` throws in the fold.
+  `To` throws in the fold. [built in M1-19c]
 - To M1-25: the display of `ItemEquipped`.
 - To M1-33 and M1-37: Equip now, and Take when it equips armour, need their own way past `RestOnly`; so does the armour
   that Equip now displaces, which may go to the leftovers.
@@ -4172,18 +4179,18 @@ M1-18 Done-when check (the whole step):
 |---|---|---|
 | CN 7.2 | the potion (M1-18a), on the Recovery formula of M1-09 | monsters that drink: M2-10 |
 | CN 8 | the belt and stack limits (M1-15a), which drinking respects | scrolls and wands: M2-03; camp stock: M2-20 |
-| CN 10 | nothing here: it lists where consumables come from | the kit: M1-19; floor 1's containers: M1-33; sundries, both the healing and the offensive minimum: M2-18; the camp: M2-20 |
-| CN 18.1 | `potionPermille` (M1-18a) | `monsterPotionPermille`: M2-10; the throw, scroll, wand and `talisman` keys: M2-03; the sundry keys, `healingOffPathPermille` and `tier4ScrollsPerRunBeforeFinalBoss`: M2-18; `supplyMainPathMin`: M1-33 on floor 1, M2-18 on floors 2-5; `heroKitPotions`: M1-19; `recruitKitPotions`: M2-21; `campHeroPotionTopUp` and `pegMarginPermille`: M2-20 |
+| CN 10 | nothing here: it lists where consumables come from | the kit: M1-19c (built); floor 1's containers: M1-33; sundries, both the healing and the offensive minimum: M2-18; the camp: M2-20 |
+| CN 18.1 | `potionPermille` (M1-18a) | `monsterPotionPermille`: M2-10; the throw, scroll, wand and `talisman` keys: M2-03; the sundry keys, `healingOffPathPermille` and `tier4ScrollsPerRunBeforeFinalBoss`: M2-18; `supplyMainPathMin`: M1-33 on floor 1, M2-18 on floors 2-5; `heroKitPotions`: M1-19c (built); `recruitKitPotions`: M2-21; `campHeroPotionTopUp` and `pegMarginPermille`: M2-20 |
 | DH 8 | Recovery (M1-09); the Medicine bonus at a rest (M1-18b) | |
 | DH 11.3 | the order for living members (M1-18b), then the rest mark (M1-18c) | get up, Treat, Slot Renewal: M2-02; the room bans: M2-16, M3-07 |
 | DH 12.1 | the short rest and the potion | Patch Up: M1-20; Administer, throwing and scrolls: M2-03; getting up: M2-02; the camp: M2-20; the other classes' heals: M2-05 to M2-08; Hungering: M2-03; Regenerating: Later |
-| AB 15 | the rest, its refusals, its completion and the supply counter (M1-18b) | the starting supply: M1-19; the button: M1-25; found supply: M1-33 on floor 1, M2-18 on floors 2-5; real awareness: M1-35; the room bans: M2-16, M3-07; the camp's supply: M2-20; the patrol warning: M2-22 |
-| DH-37, HE-1 | nothing here | the hero kit's 2 potions: M1-19; a recruit's 1: M2-21; the hero's camp top-up of 1 (DH-37, with HE-5): M2-20 |
+| AB 15 | the rest, its refusals, its completion and the supply counter (M1-18b) | the starting supply: M1-19c (built); the button: M1-25; found supply: M1-33 on floor 1, M2-18 on floors 2-5; real awareness: M1-35; the room bans: M2-16, M3-07; the camp's supply: M2-20; the patrol warning: M2-22 |
+| DH-37, HE-1 | nothing here | the hero kit's 2 potions: M1-19c (built); a recruit's 1: M2-21; the hero's camp top-up of 1 (DH-37, with HE-5): M2-20 |
 | DH-39 | the Recovery formula (M1-09), which the potion reads (M1-18a) and the rest too (M1-18b) | |
 | DH-40 | nothing here | floor 1's guaranteed potion: M1-33 (with HE-3); the sundries, with the off-path lean for random potions: M2-18; the camp-issue potion: M2-20 |
 
 - Next step after merge: M1-19 (class records and hero creation), in three PRs. Its precondition, D-02 (the SRD 5.2.1
-  check of the class wording), was met by M1-19a. [M1-19a and M1-19b are built; the next step is M1-19c.]
+  check of the class wording), was met by M1-19a. [M1-19a, M1-19b and M1-19c are built; M1-19 is complete.]
 
 ### M1-19a notes for owners
 
@@ -4193,9 +4200,10 @@ Vanguard exists as content: its class record, its three pools, its three Techniq
 opportunity attack load, are checked and are named. Four new files under `content/classes/` hold them, read by
 `src/Core/Classes/`. The SRD 5.2.1 check of the class wording (D-02) was done and recorded before any of these records
 was written. **Nothing changes in play: no unit has a class until M1-19b.** [M1-19b: a unit can have one;
-no run creates a hero until M1-19c, and the demo until M1-25.] One rules bump (34 → 35), no save bump (24).
+a run start creates the hero and gives the kit, 15 coin and 2 supply since M1-19c; only tests call it until the demo (M1-25)
+and generation (M1-27).] One rules bump (34 → 35), no save bump (24).
 M1-19's Done-when boxes 1 and 4 are ticked. M1-19 stays open for M1-19b (the hero: class, training, granted actions,
-creation) and M1-19c (the kit and run start).
+creation) and M1-19c (the kit and run start). [Both are built; boxes 2 and 3 are ticked by M1-19c, and M1-19 is complete.]
 
 **Told to the owner, taken by delegation (2026-12-24).** Each can still be changed:
 1. **Starting armour training has its own class fields** (OQ1, answer (b)). No design said where a class's starting
@@ -4287,7 +4295,8 @@ Behaviour changes:
   maximum for a unit whose class lists it, and 0 for any other.]
 - The opportunity-attack record ships (`react.opportunity`: a `leaveZone` weapon reaction with the policy `always`). It
   works for a unit that holds it, and none does until M1-19b (heroes) and M1-22 (monsters). [M1-19b: a created hero holds
-  it; no run creates a hero until M1-19c, and the demo until M1-25.]
+  it; a run start creates the hero and gives the kit, 15 coin and 2 supply since M1-19c; only tests call it until the demo
+  (M1-25) and generation (M1-27).]
 - `V7.NameRegistry`, `V24.R1ExactEquality` and `V24.R2RetiredReused` had no names from the content before. They now read
   the classes, features, options and stances, and so also `strings/en.json`.
 
@@ -4310,7 +4319,7 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
   tie a hero's array to the suggested one; the
   SRD 5.2.1 check of the other universal actions before a hero is granted them. [M1-19b: built, see
   [its notes](#m1-19b-notes-for-owners).]
-- To M1-19c: the shape of the V21 kit checks.
+- To M1-19c: the shape of the V21 kit checks. [built in M1-19c]
 - To M1-20: the ability records of Patch Up, Onslaught and the Techniques; the limit on Patch Up's heal; rank and feature
   texts; `hewUseCap`; the Empower lines; the rest of `subject` and `trigger`; the at-will check; the class-only ability ids
   in `ClassGatedContent`; the credits line.
@@ -4366,8 +4375,8 @@ M1-19 Done-when check:
   (`ClassCheckTests.Each_class_check_is_registered_and_passes_on_the_repository_content`), and each has failing fixtures
   (`ClassCheckTests`, `ClassNameTests`).
 - Box 4 is ticked: D-02, as recorded above.
-- Boxes 2 and 3 (the V21 kit checks; the starting coin) are M1-19c's.
-- Next step after merge: M1-19b (the hero). [Built; the next step is M1-19c.]
+- Boxes 2 and 3 (the V21 kit checks; the starting coin) are M1-19c's. [Ticked by M1-19c.]
+- Next step after merge: M1-19b (the hero). [Built, and so is M1-19c; M1-19 is complete.]
 
 ### M1-19b notes for owners
 
@@ -4375,8 +4384,10 @@ M1-19b ([plan](../superpowers/plans/2026-12-24-m1-19b-the-hero.md), [PR #140](ht
 for M1-19. A unit can have a class (`Unit.Class`). Its class pools, its weapon, armour and shield training follow the class
 record. `HeroCreation` checks the player's choices and builds a level-1 Vanguard with 14 granted abilities (13 actions and
 the opportunity attack), and lists what the class gives at levels 1 to 3. **Nothing changes in play: no run creates a hero
-until M1-19c, and the Godot demo keeps its classless hero until M1-25.** One rules bump (35 → 36), one save bump (24 → 25).
-M1-19 stays open for M1-19c (the kit and run start); no Done-when box is ticked here.
+until M1-19c, and the Godot demo keeps its classless hero until M1-25.** [M1-19c: a run start creates the hero and gives the
+kit, 15 coin and 2 supply since M1-19c; only tests call it until the demo (M1-25) and generation (M1-27).] One rules bump (35 → 36), one save bump (24 → 25).
+M1-19 stays open for M1-19c (the kit and run start); no Done-when box is ticked here. [M1-19c is built, boxes 2 and 3 are
+ticked, and M1-19 is complete.]
 
 **Told to the owner.** The lead decided everything in this list on 2026-12-24 under the owner's standing delegation: the
 three adaptations of the SRD (points 1 to 3), points 4 to 7, the plan calls and the carries. The owner has not ruled on any
@@ -4396,6 +4407,7 @@ of it, and each can still be changed.
 6. **A created hero's opportunity attack is on by default** (`always`). The player can set `never` or "ask me". It does not
    skip minions until M1-22.
 7. **The "speed 5" line at creation moved to M1-19c**, because it needs the chain mail of the kit.
+   [built in M1-19c: `RunStart.Preview`]
 8. **The plan calls**, in one line each below.
 9. **The carries**, listed below: what M1-19b leaves to later steps.
 
@@ -4417,13 +4429,15 @@ Plan calls (one line each, numbered as in the plan, which has the detail):
     in `Classes.Of`, where it is state.
 14. `Build` returns a hero at full HP, read from `HitPoints.Max` on a one-square throwaway state.
 15. `HeroInputs` has no name, kit or level, and no canonical form until the replay header stores it (M1-27).
+    [corrected in M1-19c: M1-27 gives the inputs their stored form, and M1-33 writes the replay header]
 16. `Ladder` shows no numbers, and there is no preview type; the preview with numbers and the kit is M1-19c's.
+    [built in M1-19c: `RunStart.Preview`]
 17. `act.attack` with nothing in hand is refused `NoWeapon`, and `CheckUsable` alone does not show it. The hero attacks by
     the `unarmed` input. How the action bar shows this is M1-25's.
 18. Rules 36 rests on the new reachable states and the rule of one bump a PR. No input that rules 35 accepted plays
     differently.
 19. The speed 5 of the creation preview is M1-19c's; M1-19b pins the number on a created hero that wears the shipped chain
-    mail.
+    mail. [built in M1-19c: `RunStart.Preview`]
 20. `UnitClass`, `HeroInputs` and `LadderLine` hold arrays that `==` compares by reference, so tests compare saves or digests.
 21. `HitPoints.RaiseLevel` gets no class bound here; nothing in `src` calls it (M1-21).
 22. Hide, Rally and the off-hand attack are pinned on a created hero only by their refusal. Their own steps' tests show them
@@ -4435,7 +4449,7 @@ FYIs for the owner (no answer needed):
 - The stance is stored, saved and digested, and does nothing until M1-20.
 - `CREDITS.md` names the Grapple and the universal actions beside the Shove.
 - HP 21, Recovery 8 and ability difficulty 13 are pinned by tests on the built hero. Nothing shows them at creation until
-  M1-19c.
+  M1-19c. [built in M1-19c: `RunStart.Preview`]
 
 The SRD check in short. Attack, Dash, Disengage and the off-hand attack match. Dodge, Drop prone and Grapple match but for
 points 1 to 3 above and the contest already settled. Hide and Search are documented adaptations. Frighten and Rally are not
@@ -4496,6 +4510,7 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
 ("M1-19b"), but for the last:
 - To M1-19c: the kit records and their checks; a run start that builds the hero, issues the kit and gives the supply; the
   starting coin; `CanWear` and full HP asserted at issue; the creation preview, with speed 5 and AC 18 and 16.
+  [built in M1-19c]
 - To M1-20: Bar the Way reads the learned stances; the first abilities that spend a class pool. A Vanguard has one Onslaught
   for a whole M1 run, because its pool refills only at a camp.
 - To M1-21: an event that grants abilities in mid-run; the talent and subclass picks on `UnitClass`, with a save bump; the
@@ -4504,7 +4519,7 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
   the grapple and Escape numbers.
 - To M1-25: the demo's created hero; the action bar for the 14 abilities, with `unarmed`; the "ask me" panel for the
   opportunity attack; the names "Drop prone" and "Shove prone".
-- To M1-27: `HeroInputs` in the replay header. Until then a command log alone cannot rebuild a created hero, which is true of
+- To M1-27: `HeroInputs` in the replay header [M1-19c: M1-27 gives the forms, M1-33 writes the header]. Until then a command log alone cannot rebuild a created hero, which is true of
   every unit today.
 - To M1-37: the creation screen, its strings for the skills and the complexity word, the note on Lore, and the hero's name.
 - To M2-02: the SRD check of Help. To M2-04: items and effects in `Pools.Max`; class and stance waves, with Shieldwall. To
@@ -4549,8 +4564,226 @@ in the fix wave.
 
 M1-19 Done-when check:
 - No box is ticked by M1-19b. Boxes 1 and 4 were ticked by M1-19a.
-- Boxes 2 and 3 (the V21 kit checks; the starting coin) are M1-19c's.
-- Next step after merge: M1-19c (the kit and run start).
+- Boxes 2 and 3 (the V21 kit checks; the starting coin) are M1-19c's. [Ticked by M1-19c.]
+- Next step after merge: M1-19c (the kit and run start). [Built; M1-19 is complete, and the next step is M1-20.]
+
+### M1-19c notes for owners
+
+M1-19c ([plan](../superpowers/plans/2026-12-24-m1-19c-kit-and-run-start.md), [PR #141](https://github.com/LucasBBacon/DungeonTTRPG/pull/141)). It is the last of
+three PRs for M1-19.
+
+**What was built.** The Vanguard's starting kit is a content record (`content/classes/kits.json`), and ten static checks guard
+it. `Kits.Issue` gives the kit to a created hero as a fixed list of events. `RunStart.Begin` starts a run: it creates the
+hero, issues the kit with 15 coin, and gives 2 supply. `RunStart.Preview` lists what that run holds, for the creation screen.
+**Nothing changes on screen: a run start creates the hero and gives the kit, 15 coin and 2 supply since M1-19c; only tests
+call it until the demo (M1-25) and generation (M1-27).** One rules bump (36 → 37), no save bump (25). M1-19's Done-when
+boxes 2 and 3 are ticked, and M1-19 is complete.
+
+**Told to the owner, decided by the lead under the standing delegation (2026-12-24).** The points below, the plan calls and
+the carries are all the lead's decisions. The owner has not ruled on any of them, and each can still be changed.
+1. **The "mundane" check covers the kit's weapons, shield and armour** (V21 (a) `KitMundane`). The two Healing Potions are of
+   rarity common, and the healing check covers them.
+2. **Done-when box 2 is ticked with some clauses carried to later steps.** It rests on ten static checks, one load refusal
+   with a test (the empty pack) and one test row (`V21.KitIssueStable`). Carried by name: the companion halves of (b) and (c)
+   to M2-21, the on-hit half of `KitVerbPerSet` to M1-21, its focus and `fallbackOnly` parts to M2-09, each with a Done-when
+   box in that step. Basis: owner ruling 3 of 2026-12-03 (a rule is a refusal, a check or a named deferral), and the way box 1
+   was ticked.
+3. **Nothing changes on screen.** The Godot demo keeps its classless hero until M1-25, and issue #22 closes on tests.
+4. **A hero arranged with Strength 0 or -1 still gets the whole kit.** It starts Strained, at speed 3, with its AC unchanged,
+   because a creation warning never blocks (starting kits 4.6). M1's creation screen (M1-37) is to offer only the suggested
+   array, so a player will not be able to make one.
+5. **The opening events are not in the command log, and the hero inputs are stored nowhere durable yet.** A replay rebuilds
+   the start with `RunStart.Begin`. M1-27 gives the inputs their stored form, and M1-33 writes the replay header.
+6. **Rules version 37 changes no existing outcome**, and the save version stays 25.
+7. **Which numbers the M1 creation card shows is a question for M1-37.** The spec's default is the run-1 strip of starting
+   kits 4.6: silhouette, role word, AC and the hand-off line, with the rest on inspect.
+
+FYIs for the owner (no answer needed):
+- Saves and command logs from rules 36 still load. The save version did not move, a command log holds no rules version, and a
+  save's rules version is checked for form only until the replay rule of M1-27. They play the same, because no command's
+  outcome changed.
+- A class with no kit loads. Only a run start refuses it, by name.
+- The kit leaves one of the two belt slots free, as designed.
+
+What `RunStart.Preview` holds for the default Vanguard:
+
+| Part | Content |
+|---|---|
+| Set A, in hand | warhammer and shield; AC 18 |
+| Set B | greataxe; AC 16 |
+| Armour | chain mail |
+| Belt | one stack of 2 Healing Potions |
+| Coin and supply | 15 and 2 |
+| Numbers | HP 21, Recovery 8, ability difficulty 13, speed 5 with either set |
+
+The preview does not hold the rest: the started hero's second belt slot and pack are empty, it has no trinket, and it attacks
+at +5 with either weapon (`RunStartTests.The_started_Vanguard_matches_VG_5_5_at_level_1`).
+
+The nine opening events, in order: `ItemCreated` for the warhammer, the shield, the greataxe, the chain mail and each of the
+two potions; `ItemMerged`, which joins the second potion to the first; `CoinChanged` (15, from the kit); `SupplyChanged` (2,
+from the start). Every piece has origin `{kit, 0}` and has been held. Which clause of V21 is held where is in the
+[V21 table](#v21-a-to-e-on-the-m1-data).
+
+Plan calls (one line each, numbered as in the plan, which has the detail):
+1. `KitPackEmpty` is a load refusal, not a check: a kit record has no `pack` key, so no kit that loads could fail one.
+2. `KitMundane` asks only for the rarity. The loader refuses a mundane item with a base, a property or a signature.
+3. `KitMundane` covers weapons, shield and armour (point 1 above).
+4. A shield's bash is neither a damage type nor a verb of the kit.
+5. A set of a focus alone reports no verb until M2-09. M1 ships no such kit.
+6. `RulesContext.FindKitOf` is the lookup. A class with no kit loads, and `KitRecordTests.Every_built_class_has_one_kit`
+   pins the repository.
+7. A kit needs one belt slot more than its stacks when one holds two doses or more: each later dose is created in a free slot
+   and merged from there.
+8. `Kits.Issue` refuses on any problem at the class's suggested array, not only an illegal set or untrained armour or shield.
+   One list serves the checks and the issue, and such a kit is a content defect that V21 reports too. Strain at a hero's own
+   array never blocks.
+9. `KitAcFloor` skips its two AC questions when the kit is illegal, untrained or Strained at the suggested array. It always
+   checks the number itself.
+10. A kit's AC is the better of its two sets.
+11. The arrangements checked are the 360 distinct ones of the class's array (`HeroCreation.Arrangements`).
+12. Rules 37 came with the first task that could produce a new state (Task 2).
+13. `Kits.Problems` and `RunStart.Begin` use unit id 1, so a training seam of a test for unit 1 applies to them.
+14. The full-HP assertion in `RunStart.Begin` has no failing test: no M1 item moves maximum HP.
+15. `ClassFixtures.Created` stays the hero without a kit; the one with it is `ClassFixtures.Started`.
+16. The preview has no attack, damage, verb or warning. Creation warnings are M2-09's.
+17. The checks share no cache. All ten take about 12 ms warm. A whole validation run went from 36-38 ms to 52-56 ms warm, and
+    from 128 ms to about 210 ms as the first run of a process.
+18. The V21 rows have no `deps`, as every row has none today.
+19. A kit's `classId` says whose kit it is and is no class requirement, so `ClassGatedContent` does not read `kits.json`.
+20. Three `KitIssueStable` tests (equal inputs, save and load, reloaded content) are guards: only state outside the inputs
+    could fail them, and this PR adds none.
+
+Rulings made while building:
+- The plan named `items/armour_verbs.json` as a file the rules are built from. The file is `items/averbs.json`, and
+  `RulesContext.ContentFiles` names it through `ArmourVerbsKind.File`.
+- The plan says that command logs from rules 36 are refused. The code does not refuse them (the first FYI).
+
+Behaviour changes:
+- None in play.
+- New refusals at load: a kit record with a broken reference or an impossible value (`content/README.md` lists them), and a
+  `heroKitPotions` that is missing, below 1 or above `stackMax.potion`.
+- A consumable without a `kind` on a kit's belt is refused at `classes/kits.json`, `$.kits[i].belt[j].item`. The final review
+  found that it made the load throw an `ArgumentException` with no file or field, because the kits resolve before the items
+  (KIT-1; `KitRecordTests.A_belt_consumable_without_a_kind_is_refused_at_the_belt`).
+- New build failures: a kit that loads and breaks a V21 clause.
+
+Test numbers that moved:
+- Renamed: `RunConfigTests.Gen_version_is_one_and_rules_version_is_thirty_six` → `..._thirty_seven`: 36 → 37.
+- `ItemContentTests`: its two `consumables` rows are rewritten for `heroKitPotions`, and three are added.
+- `FamilyRecordTests.Load` leaves the kits file out, because its edits remove items that the kit names.
+- `CreatedHeroTests` and `HeroReplayTests` share `ClassFixtures.Field` and `FieldSeed`.
+- New in `ArchitectureTests`: three tests (the files the rules are built from, no check calls `Kits.Issue`, only `Kits` names
+  the kit channel and coin).
+- New files: `KitRecordTests` (44), `KitProblemTests` (21), `KitIssueTests` (16), `V21CheckTests` (39), `RunStartTests` (14),
+  `KitIssueStableTests` (9) and `CreationPreviewTests` (5), with the helper `KitFixtures`.
+
+Versions and evidence:
+- Rules version 37, save version 25, `GenVersion` 1. `ContentHashes.g.cs` moved in Tasks 1, 3 and 5; `StreamHandles.g.cs` and
+  the name list did not. `checks.json` has 60 rows.
+- Core.Tests 8,786 → 8,940 (by task: 8,833, 8,871, 8,911, 8,925, 8,934, 8,939, 8,939; final review fixes: 8,940);
+  Analyzers.Tests 308.
+- Mutation checks: every change that the plan expects a test to catch failed the tests it names. Removing the full-HP
+  assertion fails none (plan call 14). Three counts of the last runs differ from the plan's: another seed 4 (plan 2), set B
+  before set A 14 (plan 10; made where `Problems` also reads the order), and problems asked at the hero's own array 4 (plan
+  6). The rest are in the task reports; those of the early tasks were taken before all the tests existed.
+
+What the whole of M1-19 built of its Implements list, and what is left:
+
+| Id | Built | Left for a later step |
+|---|---|---|
+| CL 7.3 | the subclass's place, level 3 only, in the ladder (M1-19a) | the subclass record and its choice: M1-21; two more: M2-04 |
+| CL 7.4 | the ladder's levels 1 to 3 as records and preview (M1-19a, M1-19b); level 1's full kit (M1-19c) | the level-ups: M1-21; levels 4 to 10: M2-04 |
+| CL 12.1 | the class record (M1-19a), read by units (M1-19b) | `subject` and `trigger` on the rest: M1-20; talent and subclass records: M1-21; the class fields refused today: M2-04 |
+| CL 12.2 | the class checks (M1-19a) | `ClassGatedContent` grows with each requirement field: M1-20, M1-22, M1-30, M1-31, M1-33 and the M2 steps that the M1-19a notes list |
+| VG 5.5 | the level-1 row, on a started hero (M1-19c) | levels 2 and 3: M1-21; above: M2-04 |
+| VG 7.1 | the chassis and training (M1-19a, M1-19b) | |
+| VG 7.10 | the starting kit: gear, 2 potions, 15 coin, both sets with an on-hit verb (M1-19c) | Practised Hand, which reads those verbs: M1-21 |
+| VG 7.14 | the inputs, their refusals and the ladder preview (M1-19b) | the screen: M1-37 |
+| VG 9.1 | option records with ranks, stance records, `turnAllowance` as a pool kind (M1-19a) | the option abilities and Empower lines: M1-20; the first `turnAllowance` records: M1-21; `rankSchedule`, Arts, window fills and verb borrowing (VG-19): M2-04 |
+| VG 13.1 | the records (M1-19a), `stanceIds` on the unit (M1-19b) | rank texts, `hewUseCap`, the Empower lines and `conditions.equiv.json`: M1-20; talent and subclass picks, `sharesToppleCount` and the `perTargetRoundCount` record: M1-21; `rankSchedule`: M2-04; the camp re-pick: M2-20 |
+| SK 4.1 | the hero's kit, its issue and creation order (M1-19c) | companion kits: M2-21; variants: M3-03 |
+| SK 4.2 | the budget: 2 potions, 15 coin, no trinket, empty pack, one free belt slot; supply from the run (M1-19c) | a recruit's: M2-21 |
+| SK 5.1 | the Vanguard's row (M1-19c) | the other classes: M2-09 |
+| SK 10 | the M1 row but for V21 (f) and the gear strip (M1-19c) | V21 (f): M1-33; the gear strip: M1-37 |
+| SK-1 | exactly 15 coin from the kit (M1-19c) | its ledger line: M1-33 |
+| SK-3 | the issue row for a hero (M1-19c) | hire: M2-21; Old Friend: M3-03 |
+| SK-10 | V21 (a) to (e) registered, but for the named deferrals of the [V21 table](#v21-a-to-e-on-the-m1-data) (M1-19c) | (b) recruit and (c) companion: M2-21; (d) on-hit: M1-21; (d) focus and `fallbackOnly`: M2-09; (f): M1-33; (g) to (j): M2-09; (k), (l): M3-03 |
+| VG-10, VG-11 | the `turnAllowance` pool kind; `rankCategory` and the option checks (M1-19a) | `perTargetRoundCount` as a record: M1-21; the rank validators and `rankSchedule`: M1-20, M2-04 |
+
+Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md), [m2-full-run.md](m2-full-run.md),
+[m3-between-runs.md](m3-between-runs.md) or [m4-breadth.md](m4-breadth.md) ("M1-19c"):
+- To M1-21: the on-hit half of `KitVerbPerSet`, with a Done-when box; the level 2 and 3 rows of Vanguard design 5.5.
+- To M1-22: the lowest legal party AC (`Kits.LowestLegalPartyAc`, 11) becomes data.
+- To M1-25: the demo starts through `RunStart.Begin`, and decides whether to show the opening events.
+- To M1-27: the pipeline calls `RunStart.Begin` before floor 1 is generated; the stored forms of `HeroInputs`.
+- To M1-33: the replay header with the hero inputs, and the kit in `GenInputs`; the kit coin on its own ledger line, with the
+  edit of the test that names who may write it; V21 (f).
+- To M1-37: the gear strip from `RunStart.Preview`, its strings, and the question of point 7.
+- To M1-END: how its line "V21 (a)–(f)" is read.
+- To M2-09: one kit per creation pick; `fallbackOnly` and the focus verb, with a Done-when box; `lootLanes` and the display
+  fields; the creation warnings; a dep on `V7.NameRegistry` with V21 (g); the belt rule, if a kit has two belt items.
+- To M2-21: companion kits, `recruitKitPotions`, the companion halves of V21 (b) and (c), with a Done-when box, and the issue
+  on hire.
+- To M3-03: kit variants, so a class may have more than one kit; V21 (k) and (l). To M3-04: a kit piece that an heirloom
+  leaves unissued. To M4-02: `chassisOnly`.
+
+Deferred, no step named:
+- The full-HP assertion at a run start has no fixture that fails it (plan call 14). The first item that moves maximum HP
+  makes one possible.
+- The deferred minors of M1-19a and M1-19b stay as their notes list them, but for the two that Task 4 closed: the scene
+  written twice, and the silent dependence on seed 7.
+
+Deferred minors of the task reviews, by task. None changes what ships:
+- Task 1: the belt refusal says that a merge slot is counted even when no stack needs one (T1-M1).
+- Task 1: the belt rule is stricter than the fold requires (T1-M2; carried to M2-09).
+- Task 1: the refusal text of `heroKitPotions` formats its numbers by the current culture, and no test pins it (T1-M3).
+- Task 1: `KitFixtures` has three unused usings (T1-M4; its `Rules` helper, unused in Task 1, is used since Task 2).
+- Task 2: the doc of `Kits.ArmourClasses` leaves out what the fold throws for a kit that cannot be placed (T2-M1).
+- Task 2: the stand-in hero is built twice in `Kits.Problems` and once per `ArmourClasses` call (T2-M2).
+- Task 2: the no-verb loop takes the set order from the enum, not from `SetsOf` (T2-M3).
+- Task 2: the armour piece carries a main hand as a filler value (T2-M4).
+- Task 2: a refusal text reads "1 physical damage types" (T2-M5).
+- Tasks 2, 4 and 6: the first failing run was a compile failure of the whole test project (T2-M6, T4-M4, T6-M6).
+- Task 3: a throw that cannot be reached prints the kit's id, not the class's (T3-M1).
+- Task 3: nothing pins that a check owns every kind of kit problem (T3-M2).
+- Task 3: `No_static_check_calls_Kits_Issue` scans single lines of text (T3-M3).
+- Task 3: the skip in `KitAcFloor` reads the numeric order of an enum (T3-M4).
+- Task 3: six checks each build the rules and ask for the problems (T3-M5).
+- Task 3: the checks and the README table were added in one step, so the table test was not seen failing alone (T3-M6).
+- Task 4: the class comment of `RunStartTests` describes only the scenes of `ClassFixtures.Started` (T4-M1).
+- Task 4: the full-HP refusal and its text have no test (T4-M2; the first item above).
+- Task 4: nothing at the call says why the excess of `Supply.Gain` can be ignored: the loader keeps `supplyStart` within
+  `supplyCap` (T4-M3).
+- Task 4: one supply test writes the kit's event count as a number (T4-M5).
+- Task 5: one blindness test varies the seed, the map and the square together (T5-M1).
+- Task 5: one replay assertion finds the potion stack by its place in the list (T5-M2).
+- Task 5: three guard tests have no mutation that fails them through the kit (T5-M3; plan call 20).
+- Task 5: the content-reload test starts the expected run twice (T5-M4).
+- Task 5: why the set-order mutation fails 14 tests and not the plan's 10 was not investigated (T5-M5).
+- Task 5: the script's assertions depend on the rolls of seed 2 (T5-M6).
+- Task 6: nothing in `RunStart.Preview` says that its set order rests on set A being in hand at the start (T6-M1).
+- Task 6: the probe that swaps sets and reads the AC exists in `Kits` and in `RunStart` (T6-M2).
+- Task 6: the every-arrangement test compares numbers, not items (T6-M3).
+- Task 6: no comment says why a Strained preview has ability difficulty 9 (T6-M4).
+- Task 6: the doc of `RunStart.Preview` names refusals that it cannot reach (T6-M5).
+
+Final review: four areas over the whole branch found no Critical and no Important finding. One code finding was fixed in
+59ac29b with a test that failed first: a consumable with no kind on a kit's belt made the content load throw
+`ArgumentException`, and is now refused at `$.kits[i].belt[j].item` (`KitRecordTests`, 44 cases; Core.Tests 8,940). The docs
+findings were fixed in the same commit: Done-when boxes for the carried V21 clauses in M2-09 and M2-21, the training-offer
+carry named as M2-04, and the replay header placed in M1-33. A probe of 2,247 odd kits made no kit check throw. The scoped
+re-review found every fix correct and nothing new.
+
+M1-19 Done-when check (the whole step):
+- Box 1 was ticked by M1-19a: `ClassCheckTests` and `ClassNameTests`.
+- Box 2 is ticked: the ten checks (`V21CheckTests`), the empty pack
+  (`KitIssueTests.The_kit_leaves_the_pack_empty_and_one_belt_slot_free`), and `V21.KitIssueStable` (`KitIssueStableTests`,
+  `RunStartTests.The_events_alone_rebuild_the_started_state`), with the clauses of point 2 carried by name.
+- Box 3 is ticked: `KitIssueTests.Kit_issue_emits_CoinChanged_15_from_kit` and
+  `RunStartTests.A_run_starts_with_the_kit_then_the_supply`.
+- Box 4 was ticked by M1-19a: its [plan](../superpowers/plans/2026-12-24-m1-19a-class-records.md) and
+  [issue #22](https://github.com/LucasBBacon/DungeonTTRPG/issues/22#issuecomment-8015827268).
+- Issue #22 can close once this PR is merged and CI is green on `main`. Next step after merge: M1-20.
 
 ### AR 17.1 on the M1 data
 
@@ -4576,7 +4809,7 @@ failing fixture still loads, so the check is what catches it. `AR171CheckTests` 
 | 13 | A `prop.*` or `averb.*` display name matches a condition, affix, awareness state, behaviour profile, universal action, verb or property | check + deferral | `content.AR171.VerbName`: an armour verb's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's or a property's; `content.AR171.PropName`: a property's name equal, ignoring case, to a condition's, a universal action's, a weapon verb's, an armour verb's or an earlier property's (it reads every `prop.*` record; the armour and shield ones joined in M1-17d-1); affixes M1-22; behaviour profiles M1-23; awareness states M1-35 |
 | 14 | A property or signature binds no declared hook, or has no outcome-change test; a simulator trigger rate of zero | refusal + deferral | a build-wave averb or gear property without a known hook is refused (`ArmourVerbHooks`, `PropertyHooks`); weapon-table properties bind by id or descriptor and give no hook; each record's outcome-change test in the PR that makes it live (M1-17d-1, M1-17d-2, M1-17f-1 (Raise, Shadowed, Sure-Footed, Low Stance), M1-17f-2 (Supple, Ghost Step, Forewarned, Hailguard), M1-17g-1 (Ringed, Double Ring, Unbowed), M1-17g-2 (Adamant; complete); the live map in [m1-vertical-slice.md](m1-vertical-slice.md#m1-17-armour-ac-and-shields)); the simulator trigger rate M1-38 |
 | 15 | The AC envelope fails at any level, or a 6.4 guard fails at the lowest legal party AC | deferral | M1-22 (the envelope and the 6.4 guards need the enemies attack table and monster rows; `acEnvelope` arrives then); the class ceilings are data since M1-19a (`armourTrainingCeiling`, `shieldTraining`) |
-| 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19a built the class-data half: `armourTrainingCeiling` and `shieldTraining` in `classes/classes.json`, and the load rule that a class never starts above them (`ClassRecordTests.The_training_refusals_name_their_rule`); the training offer kinds and the check M2 |
+| 16 | An armour training offer exceeds the class ceiling, or a shield training offer reaches a class that never trains shields | deferral | M1-19a built the class-data half: `armourTrainingCeiling` and `shieldTraining` in `classes/classes.json`, and the load rule that a class never starts above them (`ClassRecordTests.The_training_refusals_name_their_rule`); the training offer kinds and the check M2-04 |
 | 17 | Piece rules: location verb, `wornOn`, three families per location, nothing above Uncommon | deferral | M2 (pieces) |
 | 18 | A record flagged `srd` lacks `srdSource`, or an adapted record lacks `adapted` | check + refusal | `content.W211.SrdSource` (srd needs `srdSource`, adapted needs srd, on every family, on every property record and, since M1-18a, on every item record) and `content.AR171.SrdAdapted`, against the AR 15.1 lists `AR171Checks.SrdArmourFamilies` (leather, hide, chain shirt, chain mail, shield) and `AR171Checks.AdaptedArmourFamilies` (the four armours), and the AR 15 lists `AR171Checks.SrdProperties` and `AR171Checks.AdaptedProperties` (Fitted, Adamant); averbs take no `srd`, `srdSource` or `adapted` keys (every armour verb is original, AR 15) |
 | 19 | An issued monster loadout is Strained at any legal level shift | deferral | M1-22 |
@@ -4638,6 +4871,33 @@ M1-17g-2 lead's call 15 maps every AR 17.2 row clause by clause, once (box 1 of 
 | 10.1 | Replay determinism | armour verbs | test | `ReactionReplayTests.An_OA_with_a_Wicket_Shield_bash_replays_identically`, `ReactionReplayTests.A_declined_Parry_then_Interpose_replays_identically`, `ReactionReplayTests.A_Forewarned_strike_replays_identically`, `ReactionReplayTests.An_Unbowed_Topple_replays_identically`, `ReactionReplayTests.A_Ringed_stop_replays_across_two_fights`, `ReactionReplayTests.An_Adamant_crit_replays_identically` |
 | 10.2 | Replay determinism | piercing | deferral | M2 |
 
+### V21 (a) to (e) on the M1 data
+
+SK 9.2's M1 clauses, read by the same rule (owner ruling 3 of 2026-12-03): each is a load refusal, a static check that passes
+on `content/`, or a named deferral. Each `V21.*` check is in `StaticChecks.All` and has a row in
+`content/registry/checks.json`; its failing fixture still loads. Clause (f) is M1-33's, and (g) to (m) are later waves'.
+`V21CheckTests` parses this table.
+
+| Clause | Rule | Kind | Where |
+|---|---|---|---|
+| (a) `KitMundane` | VP 0, mundane, no rolled line | check | `V21.KitMundane`: each weapon, shield and armour is `mundane`; the loader gives a mundane item no `base`, property or signature. The healing potions are `common` (CN 7.2) and clause (b)'s |
+| (b) `KitHealing`, hero | 2 potions in one belt slot | check + refusal | `V21.KitHealing`: the belt is one stack of a healing potion, as many as `heroKitPotions` in `items/inventory.json`; a stack above its size, a second stack of one item and a belt with no free slot for the merge are load refusals |
+| (b) `KitHealing`, recruit | 1 potion | deferral | M2-21 (companion kits; `ownerKind` `companion` is refused at load until then) |
+| (c) `KitNoTrinket` | no trinket | check + refusal | `V21.KitNoTrinket`: no piece is a trinket; the belt cannot hold one (a trinket is never beltable, ITEMS 5.2, and a belt item that is not beltable is a load refusal); a `trinket` key is refused at load |
+| (c) `KitPackEmpty` | the pack is empty | refusal | a `pack` key is refused at load, and `KitIssueTests.The_kit_leaves_the_pack_empty_and_one_belt_slot_free` reads the pack after issue |
+| (c) `KitCoin`, hero | `coinStart` is 15 | check + refusal | `V21.KitCoin`: `coinStart` is present and 15 (`Kits.HeroCoinStart`); a negative one is refused at load |
+| (c) `KitCoin`, companion | no `coinStart` | deferral | M2-21 (companion kits) |
+| (d) `KitSetLegal` | each set is legal under W 11.1; no stacked gear | check | `V21.KitSetLegal`: `Inventory.CheckSet` accepts each set; a slot names one item by the record's shape |
+| (d) `KitTrained` | trained, and no Strain at the suggested array | check | `V21.KitTrained`: every weapon, shield and armour; `Kits.Issue` asks `Armour.CanWear` again |
+| (d) `KitTwoTypes` | at least 2 physical damage types | check | `V21.KitTwoTypes`: over the weapons of both sets; a shield's bash is not counted (SK 5's lists) |
+| (d) `KitVerbPerSet` | a usable weapon verb in each set, in its layout | check | `V21.KitVerbPerSet`: `WeaponAttack.VerbOf` for the weapon in its hand; Nick counts in the off hand only |
+| (d) `KitVerbPerSet`, on-hit | on-hit where a class feature reads it | deferral | M1-21 (Practised Hand's record); `KitRecordTests.Both_Vanguard_sets_carry_an_on_hit_verb` pins the content until then |
+| (d) `KitVerbPerSet`, focus and `fallbackOnly` | a focus's verb counts; a `fallbackOnly` set is exempt | deferral | M2-09 (the kits that have them); the `fallbackOnly` key is refused at load |
+| (d) `KitHasFallbackDamage` | a fallback damage type | check | `V21.KitHasFallbackDamage`: a weapon deals one of the class's `fallbackDamageTypes` |
+| (e) `KitAcFloor`, the number | `acFloor` ≥ 11 | check + refusal | `V21.KitAcFloor`: present and at least 11 (`Kits.LowestLegalPartyAc`); below 1 is a load refusal |
+| (e) `KitAcFloor`, suggested | the suggested array reaches it | check | `V21.KitAcFloor`: the better set's AC |
+| (e) `KitAcFloor`, arrangements | sustained AC ≥ 11 over every legal arrangement | check | `V21.KitAcFloor`: the better set's AC in each distinct arrangement of the spread (360) |
+
 ## All steps in order
 
 **M0 Skeleton** (complete): M0-01, M0-END.
@@ -4677,4 +4937,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** [M1-19](m1-vertical-slice.md#m1-19-class-records-and-hero-creation) continues with M1-19c (the kit and run start), once M1-19b is merged; it closes M1-19.
+**Next step to start:** [M1-20](m1-vertical-slice.md#m1-20-vanguard-level-1-kit) (the Vanguard's level-1 mechanics), once M1-19c is merged; M1-19c closes M1-19.

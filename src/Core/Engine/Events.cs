@@ -442,7 +442,7 @@ public sealed record ItemDestroyed(int Item, ItemLocation From, DestroyReason Re
 /// <summary>Where a supply change came from (M1-18b). Append-only: M1-33 appends its own.</summary>
 public enum SupplySource
 {
-    /// <summary>The supply a run starts with (given from M1-19c).</summary>
+    /// <summary>The supply a run starts with (given by <see cref="RunStart.Begin"/>).</summary>
     Start,
 
     /// <summary>A completed short rest spent it.</summary>

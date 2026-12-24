@@ -52,6 +52,7 @@ public static class ContentKinds
         [
             new AbilitiesKind(),
             new ClassesKind(),
+            new KitsKind(),
             new OptionsKind(),
             new PoolsKind(),
             new StancesKind(),

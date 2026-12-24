@@ -9,7 +9,7 @@ namespace Dungeon.Core.ClassModel;
 
 /// <summary>
 /// The player's choices at creation (VG 7.14): the class, how its array is arranged, the trained skills in any order, and the
-/// stance. No save or digest holds it; the replay header will (M1-27).
+/// stance. No save or digest holds it; the replay header will (its forms: M1-27; the header: M1-33).
 /// </summary>
 public sealed record HeroInputs(string ClassId, Abilities Array, ImmutableArray<Skill> Skills, string StanceId);
 
@@ -56,7 +56,7 @@ public sealed record LadderLine(
 
 /// <summary>
 /// Hero creation (M1-19b; CL 7.4, VG 7.1, 7.14): a pure builder with no command, event or draw. It gives the unit alone; the
-/// kit, the coin and the supply come with the run start (M1-19c).
+/// kit, the coin and the supply come with the run start (<see cref="RunStart"/>).
 /// </summary>
 public static class HeroCreation
 {
@@ -134,6 +134,49 @@ public static class HeroCreation
     {
         var held = Find(rules, classId);
         return [.. held.Ladder.Select(row => Line(held, row))];
+    }
+
+    /// <summary>
+    /// Every distinct arrangement of the class's suggested array, ascending by the scores in ability order: 360 for a spread
+    /// with one value twice. An input's array is legal exactly when it is one of these.
+    /// </summary>
+    public static ImmutableArray<Abilities> Arrangements(ClassDefinition held)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+        int[] scores = [.. Scores(held.SuggestedArray).Order()];
+        var arrangements = ImmutableArray.CreateBuilder<Abilities>();
+        do
+        {
+            arrangements.Add(new Abilities(scores[0], scores[1], scores[2], scores[3], scores[4], scores[5]));
+        }
+        while (NextPermutation(scores));
+
+        return arrangements.ToImmutable();
+    }
+
+    // Reorders the scores into the next permutation in ascending order, equal scores alike; false after the last one.
+    private static bool NextPermutation(int[] scores)
+    {
+        int pivot = scores.Length - 2;
+        while (pivot >= 0 && scores[pivot] >= scores[pivot + 1])
+        {
+            pivot--;
+        }
+
+        if (pivot < 0)
+        {
+            return false;
+        }
+
+        int larger = scores.Length - 1;
+        while (scores[larger] <= scores[pivot])
+        {
+            larger--;
+        }
+
+        (scores[pivot], scores[larger]) = (scores[larger], scores[pivot]);
+        Array.Reverse(scores, pivot + 1, scores.Length - pivot - 1);
+        return true;
     }
 
     // The creation row lists no options of its own: its choice is the stance, which the class record holds.
@@ -214,7 +257,7 @@ public static class HeroCreation
     private static ImmutableArray<int> Scores(Abilities array) => [.. Enum.GetValues<Ability>().Select(a => array[a])];
 
     // In ability order: "+3, -1, +2, 0, +1, +1".
-    private static string ScoresText(Abilities array) =>
+    internal static string ScoresText(Abilities array) =>
         string.Join(", ", Scores(array).Select(n => n.ToString("+0;-0;0", CultureInfo.InvariantCulture)));
 
     private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);

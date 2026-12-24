@@ -406,6 +406,7 @@ The critics changed seventeen points; Appendix A.1 lists every finding and its r
   - hero kit coin is issued in the same step as `CoinChanged{delta: 15, source: kit}`, before F1 generation, so LE's `LootLedger` records it on its own `kit` line (outside Ledger C) and the camp-1 "≥ 32" check (DH 21.5; LE-24, M2) counts it **(agreed 2026-11-24, roadmap D-08)**. Companion kits carry no coin (4.2);
   - companion kits use the same row: on hire at camp, or at run start for Old Friend, with their `boundToUnitId` set (CMP-21);
   - V21t `KitIssueStable`: kit issue is byte-identical across reloads and replays.
+  - **As built in M1-19c** (`Kits.Issue`, called by `RunStart.Begin`): each potion after the first is created in the first free belt slot and merged into belt 0 (`ItemCreated`, then `ItemMerged`), because a held slot refuses a second item. The ids and the final state are as written above. Generation calls the run start from M1-27.
 - **A hero kit piece** is identified by one predicate, `origin.channel == kit && boundToUnitId == null`. The "Starting gear" chip (4.5.1), `KitSoldAtCamp1`, "leave the starting staff" (4.6) and every kit report use it; kitBound recruit pieces (`boundToUnitId` set) show CMP's label and never the chip (SK-13). Hero kit instances carry **no** `boundToUnitId`: they are ordinary party items, sellable at the Sell rate (settled by omission in ITEMS 18.1; stated here; agreed, Q4). The kit id, for reports, sits in the display sidecar (4.5.1), never on the Core instance **(lead's call, after the check)**.
 
 ### 4.2 The kit budget (lead's call; changes SK-1 ⚑, SK-3)
@@ -965,6 +966,8 @@ LoreContext + { oddmentCarried, oddmentLeftThisNight, strataTag }   // M3
 
 Every display field is tagged `display` and sits outside `manifestHash`. Content fields (keys, records, pools) are in `displayHash`; the per-run sidecars (`displayOverlay`, `namedPieceLog`, `oddment`) are display-tagged runtime state in `run.save`'s display section, never content and never Core **(lead's call, after the check:** the draft wrote them as a field on the Core instance and called them content**)**. **(new lead's call)** `namedPiece.fallbackOrder[]` (SK-12's "fixed per-kit order", made a field) and `skillAlternate` (4.4) were added so that every rule is computable; **(after the check)** so were `acFloor`, `skillFallback`, `level3SpareHintFamilies[]`, `fallbackOnly`, the boons' `oddmentPoolId`, `leftCaptionKey`, `numberBlocklist`, the authored tags and the sidecars.
 
+**As built in M1-19c** (`content/classes/kits.json`; its refusals are listed in `content/README.md`): the M1 record is `{id, ownerKind, classId, sets {A {main, off?}, B {main, off?}}, armour, belt [{item, count}], coinStart?, acFloor?}`. `coinStart` and `acFloor` are optional at load only so that V21 can report a kit without them. The other keys are refused until the step that reads them: `ownerKind` `companion` and `companionKitId` until M2-21; `creationPickId`, `fallbackOnly`, `lootLanes` and the display fields until M2-09; `chassisOnly` until M4-02.
+
 ### 9.2 V21 `StartingKits` (registered in the consolidated suite by SK-10 ⚑)
 
 **Static checks (s):**
@@ -981,6 +984,13 @@ Every display field is tagged `display` and sits outside `manifestHash`. Content
 - (k) Variants: `KitNoDominance` (gear only, over the union of both sets), `KitVariantParity` (AC at the suggested array ≥ the replaced pick's `acFloor`), CL 6.3 ForbiddenClassGrant on the skill, skill, alternate and fallback not in the class's creation defaults and not Leadership or Mechanics, `level3SpareHintFamilies` disjoint from the kit's families and the hint text generated from them, `UnlockHasHubObject` on the Heirloom shelf (M3).
 - (l) `HeirloomKitFits` (after SK-12's placement: ≥ 1 free pack slot, every unissued piece listed on the card; Arcanist staff and leather heirlooms as named rows); SK-4 heirloom cases in V13g (g), one per slot class (HL-3) (M3). **Pending request (HL-26, TK owner rules; M4):** amulet heirlooms would need an SK-12 worn-slot row and a `KitNoTrinket` waiver for the heirloom piece only (heirlooms and curses design 4.6).
 - (m) Reserved: a modifier touching a kit without a declared `kitDelta` fails the build (Later).
+
+**As built in M1-19c** (ten static checks, `V21.KitMundane` to `V21.KitAcFloor`; the clause-by-clause table is in `docs/roadmap/README.md`, "V21 (a) to (e) on the M1 data"):
+- (a) is asked of the weapons, the shield and the armour. The Healing Potions are of rarity common (consumables 7.2) and are (b)'s.
+- (b) reads the hero's number from `heroKitPotions` in `items/inventory.json`. "Recruit 1" is M2-21's.
+- (c) `KitPackEmpty` is a load refusal, since the record has no `pack` key. `coinStart` has its first consumer in M1, the run start, not in M2. "Absent for companions" is M2-21's.
+- (d) A shield's bash is neither a damage type nor a verb of the kit. "On-hit where a class feature reads it" is M1-21's, with Practised Hand's record. The focus verb and the `fallbackOnly` exemption are M2-09's.
+- (e) The AC is the better set's. `KitAcFloor` always checks the number, and asks its two AC questions only of a kit that `KitSetLegal` and `KitTrained` would pass.
 
 **Tests (t):**
 - `KitIssueStable` (kit issue byte-identical across reloads and replays; creation order of 4.1);
@@ -1010,6 +1020,8 @@ Every display field is tagged `display` and sits outside `manifestHash`. Content
 | **M3** | 8 variant boons (Arcanist pair gated) with skills and alternates (agreed, Q1), milestones and Heirloom-shelf bundles; per-offer pick-rate report; SK-4 (with HL-3's any-slot waiver) and SK-12 before heirlooms ship; the `BossFelled` credit for kit pieces (HL-31); Deed bynames on kit items; codex Oddments page and plates (agreed, Q3); LoreContext facts and Straggler lines; Memento frame tag; Calling-perk boons with Oddment pools (3 each); V21 (k)–(l); the Bobbin charm boon's worn-slot row and `KitNoTrinket` waiver if the SK owner agrees (CA-26, pending) |
 | **M4** | Third variant per class (F4-boss milestone); Arcanist variants if delayed; Vanguard "Long Arm"; species-flavoured Oddments; unlock-class kit packages; an SK-12 worn-slot row for amulet heirlooms if the TK owner agrees (HL-26, pending) |
 | **Later** | Companion Oddments; F5 Souvenir prop; player-chosen labels (UI only); daily seeds that fix the kit; `kitDelta` modifiers (Oaths, HL-21, pending) |
+
+**As built in M1-19c** (the M1 row): the display fields are refused at load until M2-09, not reserved in the record. V21 (f) is M1-33's, and the gear strip is M1-37's, from `RunStart.Preview`.
 
 ---
 

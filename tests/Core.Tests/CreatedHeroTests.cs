@@ -14,7 +14,8 @@ using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
 /// M1-19b Task 6: the default created Vanguard (<see cref="ClassFixtures.Created"/>) in play, on the shipped content. It
-/// holds no item: its kit is M1-19c's. Unit 1 is the hero, unit 2 a foe on its east side.
+/// holds no item: the hero with its kit is <see cref="ClassFixtures.Started"/>. Unit 1 is the hero, unit 2 a foe on its east
+/// side.
 /// </summary>
 public class CreatedHeroTests
 {
@@ -24,7 +25,7 @@ public class CreatedHeroTests
 
     private static GameState Scene(Unit? hero = null, Unit? foe = null) =>
         GameState.Create(
-            GridMap.Parse(".......", ".......", "......."), [hero ?? ClassFixtures.Created(1, 1, 1), foe ?? ToughFoe(2, 2, 1)], 7, hero: H);
+            ClassFixtures.Field, [hero ?? ClassFixtures.Created(1, 1, 1), foe ?? ToughFoe(2, 2, 1)], ClassFixtures.FieldSeed, hero: H);
 
     private static long Number(GameState s, string id) => Effects.Number(R, s, H, id);
 

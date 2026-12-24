@@ -34,6 +34,9 @@ species trait; species is part of the floor generation identity
 
 **Depends on:** M4-01; decision D-40 (model (a) or (b), CL 7.7).
 
+Carried from M1-19c: `chassisOnly` on the kit record (SK 9.1), refused at
+load until then.
+
 **Done when:** [ ] dip guards 1–8 hold; `HealUpcastByClassSlots`
 passes; the multiclass precision report is produced.
 

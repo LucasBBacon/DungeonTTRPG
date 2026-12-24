@@ -1911,7 +1911,10 @@ consumes no `instanceId`. A hero's kit coin is issued in the same step as
 `CoinChanged{delta: 15, source: kit}` (18.3). Hero kit pieces carry no
 `boundToUnitId`, and hero kits have no trinket. No given-name or kit-line
 field is added to the instance (12.3; change SK-5). (Starting kits design
-4.1, 4.2, 7.)
+4.1, 4.2, 7.) **As built in M1-19c:** each potion after the first is
+created in the first free belt slot and merged into belt 0
+(`ItemMerged`), because a held slot refuses a second item. The ids and
+the final state are as written here.
 
 **Weapon sets A and B (M1-15a, owner 2026-12-05).** A `weaponSet`
 location names the set, A or B, and the hand, `main` or `off`; each unit

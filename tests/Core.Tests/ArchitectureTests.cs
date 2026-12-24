@@ -185,6 +185,61 @@ public class ArchitectureTests
     }
 
     /// <summary>
+    /// The M1-19a carry: a check reports what <see cref="ClassModel.Kits.Problems"/> says and never issues a kit or starts a run,
+    /// which throw on a bad one. A text scan of the code's lines; comment lines are left out.
+    /// </summary>
+    [Fact]
+    public void No_static_check_calls_Kits_Issue()
+    {
+        string validation = Path.Combine(RepoRoot.Find(), "src", "Core", "Validation");
+        var hits = Directory.EnumerateFiles(validation, "*.cs", SearchOption.AllDirectories)
+            .SelectMany(path => File.ReadAllLines(path).Select(line => (File: Path.GetFileName(path), Line: line.Trim())))
+            .Where(l => !l.Line.StartsWith("//", StringComparison.Ordinal))
+            .Where(l => Regex.IsMatch(l.Line, @"\b(?:Kits\.Issue|RunStart\.\w+)\s*\(", RegexOptions.CultureInvariant));
+        Assert.Empty(hits);
+    }
+
+    /// <summary>
+    /// M1-19c: <see cref="Effects.RulesContext.ContentFiles"/> is the read set of the checks that build the rules, so it names the
+    /// file of every record type <c>RulesContext</c> asks the content for. A missing file would let a cached result outlive a
+    /// change to it. A text scan of <c>content.All&lt;T&gt;</c> and <c>content.Find&lt;T&gt;</c>.
+    /// </summary>
+    [Fact]
+    public void ContentFiles_names_every_file_the_rules_are_built_from()
+    {
+        var content = ItemFixtures.Repository(WeaponFixtures.TraitMark); // the shipped effects file has no record
+        string text = File.ReadAllText(Path.Combine(RepoRoot.Find(), "src", "Core", "Effects", "RulesContext.cs"));
+        var files = Regex.Matches(text, @"content\.(?:All|Find)<(\w+)>", RegexOptions.CultureInvariant)
+            .Select(m => m.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .Select(type => Assert.Single(content.KindFiles, f => content.RecordsIn(f).Any(r => r.GetType().Name == type)))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.Equal(16, files.Count);
+        Assert.Equal(files, Effects.RulesContext.ContentFiles);
+    }
+
+    /// <summary>
+    /// SK 4.1: "origin <c>{kit, 0}</c>" is how a report tells the hero's kit from what the run found, so one file writes the kit's
+    /// channel and its coin source. A text scan of the code's lines; comment lines are left out.
+    /// </summary>
+    [Fact]
+    public void Only_Kits_names_the_kit_channel_and_the_kit_coin()
+    {
+        string src = Path.Combine(RepoRoot.Find(), "src");
+        var hits = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Select(path => (Path: Path.GetRelativePath(src, path).Replace('\\', '/'), Lines: File.ReadAllLines(path)))
+            .Where(f => !f.Path.Contains("/obj/", StringComparison.Ordinal))
+            .SelectMany(f => f.Lines
+                .Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                .SelectMany(l => Regex.Matches(l, @"\b(?:ItemChannel|CoinSource)\.Kit\b", RegexOptions.CultureInvariant))
+                .Select(m => $"{f.Path} {m.Value}"))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(["Core/Classes/Kits.cs CoinSource.Kit", "Core/Classes/Kits.cs ItemChannel.Kit"], hits);
+    }
+
+    /// <summary>
     /// Global Constraints: integer rules only, the core's own random source, no unordered
     /// collections. Looks at every field, property, method signature and local variable in Core.
     /// </summary>
