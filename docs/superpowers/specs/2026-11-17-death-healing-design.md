@@ -2135,9 +2135,10 @@ for tick batches, whose chain already ran where the damage landed.
   `MoveUndone` (Later).
 - As built, `HealApplied{unit, source, amount, healed, overheal,
   hpAfter}` is raised for every heal, one that gains nothing included,
-  before the ends of the conditions it cures. `source` is `potion` or,
-  since M1-18b, `rest`; M1-20 appends its own. `blocked` waits for the
-  first healing block (M2) **(M1-18a)**.
+  before the ends of the conditions it cures. `source` is `potion`,
+  `rest` (since M1-18b) or `ability` (since M1-20b: Patch Up, or a gear
+  grant that heals; the `AbilityUsed` before it names which). `blocked`
+  waits for the first healing block (M2) **(M1-18a)**.
 - `RestInterrupted{ticks}` and `RestCompleted{mark}` are the short rest's
   events; `ticks` counts the whole ticks that passed **(M1-18b)**, and
   `mark` is the rest mark of 11.3 **(M1-18c)**.
