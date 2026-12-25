@@ -913,7 +913,13 @@ these steps, in this order:
    is a pending decision, saved and restored. On another unit's turn it
    follows the unit's policy (`never`, `ifKills`, `always`, `ask`;
    classes design 8.3), for charge properties and Techniques alike
-   **(agreed 2026-12-09, M1-16b ruling 4)**.
+   **(agreed 2026-12-09, M1-16b ruling 4)**. **As built in M1-16b, kept
+   at the M1-20d reread:** at most one `onHit` ability is taken per hit,
+   a Technique or a charge property (M1-16b owner answer 7), so the sum
+   of 7.2 rule 4 never holds a part of each from one hit. **As built in
+   M1-20d:** the policies are `never`, `ifKills` and `always`; `ask` is
+   M1-25's; a Cleave's own hit off the attacker's turn takes no charge
+   (carried to M1-23).
 8. **Damage** (6.6): the weapon dice with Executioner's Stroke, then
    Exploit dice (from net advantage or Aim), then Opening's dice, then crit doubling, then the ability term, Precision
    and flat terms (Opening's rank-I flat +2 among them); each part at
@@ -992,7 +998,11 @@ attack of the same Attack action, a Nick attack included.
 - **Cleave's second target** makes a new roll (pipeline step 2 on), with
   its own reaction window. It gets no Exploit, Precision, ability term
   (Strength only if negative) or verb; a weak-target rider lands; the
-  at-will rider bound applies.
+  at-will rider bound applies. **As built in M1-20d:** its hit has its
+  own step 7 on the attacker's own turn, for the `onHit` abilities the
+  attacker holds; a charge that the weapon grants never acts on it. Off
+  the attacker's own turn it takes none, whatever the policy (carried to
+  M1-23).
 - **Shift (W-8).** A shift moves the target along the ring of squares
   adjacent to the source, one step at a time, each step to a ring square
   8-adjacent to the current one. Base Hook allows up to 2 steps; each

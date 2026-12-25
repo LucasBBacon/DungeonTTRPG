@@ -174,6 +174,12 @@ the striker's round-1 turn
 (`VanguardKitTests.A_camp_spend_made_as_an_opener_does_not_bar_Onslaught_on_the_round_1_turn`):
 decide it before a scroll or a wand can open a fight.
 
+Carried from M1-20d: a weapon property may grant an `onHit` charge that
+deals damage (`PropertiesKind.NeedGrant`), and no check measures how
+much: `content.VG132.HewCeiling` reads a class's records only. No M1
+property grants one. The first that does brings the check, here or in an
+earlier step.
+
 **Done when:**
 - [ ] ITEMS 19.1 rules 14–31, AR 17.2 M2 tests, TK 18.2,
   CN 19.1–19.2 pass.
@@ -184,6 +190,8 @@ decide it before a scroll or a wand can open a fight.
 - [ ] A scroll read and a wand charge share no turn with Onslaught, in
   both orders (test); a camp spend made as an opener is decided (carried
   from M1-20b).
+- [ ] A gear charge's damage is held to a ceiling by a check, or no
+  property grants a charge with damage (carried from M1-20d).
 
 ### M2-04 Offers and levels 4–10
 
@@ -304,6 +312,10 @@ Carried from M1-20c:
   same bound would have to be read in `Turns.MovementLeft`. The ruling comes before any effect that lowers a speed can
   land on a mover in the turn it is stopped. Chilled is a condition of M2-02: if it, or an item of M2-03, can do that,
   the ruling moves up to that step.
+
+Carried from M1-20d (from M1-20a-2): `content.VG33.TechniquePush` does not hold that a feature lists the
+option of a marked push, nor that the option spends `pool.techniques`. Since M1-20d a rule reads the mark (the
+size limit). This step's rank validators close it, or say why no record can reach it.
 
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
