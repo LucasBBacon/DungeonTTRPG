@@ -1646,6 +1646,8 @@ internal static class WeaponAttack
     /// <see cref="Plan"/>) and the target is no more than one size larger than <paramref name="user"/>
     /// (<see cref="AbilityUse.TooLarge"/>); the verb-moved drop and the cut to 3 are the plan's
     /// (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>).
+    /// On a Receive with Receive's Empower line acting (M1-20e) the line's push comes last instead; it raises no
+    /// <see cref="VerbFired"/>, as a Receive raises none, and has no size limit, since its text states none.
     /// Resolution reads it after step 9, and the preview on the paid state (assuming the target survives step 8).
     /// </summary>
     internal static StepTen StepTenOf(
@@ -1704,6 +1706,12 @@ internal static class WeaponAttack
 
             parts = builder.ToImmutable();
             chargeParts = marks.ToImmutable();
+        }
+
+        // Receive's Empower line (M1-20e; VG 6.6): the entrant is pushed, verb-sourced, whatever its size.
+        if (plan.Role == AttackRole.Receive && plan.Empowered is { } line && IsVerb(line.Verb, VerbIds.Receive))
+        {
+            return new StepTen(parts.Add(new ForcedPart(ForcedKind.Push, line.PushSquares, VerbSourced: true)), null, chargeParts);
         }
 
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, VerbIds.Push, StringComparison.Ordinal)

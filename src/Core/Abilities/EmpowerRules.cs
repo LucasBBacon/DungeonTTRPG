@@ -51,7 +51,7 @@ internal static class EmpowerRules
         var with = plan with { Empowered = new EmpoweredLine(verb, line.PushSquares.IsEmpty ? 0 : line.PushSquares[rank - 1]) };
         bool fires = verb.Id switch
         {
-            VerbIds.Push => MovesFarther(rules, s, user, target, ability, plan, with, charge),
+            VerbIds.Push or VerbIds.Receive => MovesFarther(rules, s, user, target, ability, plan, with, charge),
             VerbIds.Topple => SavesWorse(rules, s, user, target, plan, with, reserved: charge.Resolve is not null),
             TurnKeys.Cleave or TurnKeys.Skewer => ReachesAnother(rules, s, user, target, ability, plan, with, charge),
             _ => false,
