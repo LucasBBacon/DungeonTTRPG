@@ -1,10 +1,15 @@
 using System;
 using System.Collections.Immutable;
 using Dungeon.Core.Combat;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
+
+// The class shares its name with its namespace.
+using CoreConditions = Dungeon.Core.Conditions.Conditions;
 
 /// <summary>
 /// The Empower line that acts on one hit (M1-20e; VG 6.6): the verb of the hit's plan, and how far the unit's rank of the line
@@ -47,6 +52,7 @@ internal static class EmpowerRules
         bool fires = verb.Id switch
         {
             VerbIds.Push => MovesFarther(rules, s, user, target, ability, plan, with, charge),
+            VerbIds.Topple => SavesWorse(rules, s, user, target, plan, with, reserved: charge.Resolve is not null),
             _ => false,
         };
         return fires ? with : plan;
@@ -64,6 +70,16 @@ internal static class EmpowerRules
         ForcedPlan? Moved(AttackPlan p) =>
             Resolution.ForcedPlanOf(rules, s, user, WeaponAttack.StepTenOf(rules, s, user, target, ability, p, charge).Parts, target);
     }
+
+    // Whether Topple attempts a save that is rolled worse with the line, and Prone would land if it fails. Armour that would
+    // stop Prone (Unbowed) is no bar: a failed save spends it.
+    private static bool SavesWorse(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, AttackPlan with, bool reserved) =>
+        WeaponAttack.ToppleSave(rules, s, user, target, with, reserved) is { } worse
+        && worse.Mode != WeaponAttack.ToppleSave(rules, s, user, target, plan, reserved)?.Mode
+        && !CoreConditions.AutoFails(rules, s, target, Save.Fortitude)
+        && CoreConditions.Would(rules, s, new ConditionApplication(CoreConditions.ProneId, target, new EffectSource(user), ConditionEntry.Verb))
+            is not { Kind: ConditionOutcomeKind.Resisted, Reason: not ConditionResistReason.ArmourVerb };
 
     /// <summary>
     /// The line of <paramref name="plan"/> has acted on the hit on <paramref name="target"/>, or acts at step 12: raises
