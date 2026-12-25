@@ -81,6 +81,9 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// <item><see cref="CritGuard"/> (M1-17g-2; AR 8.1 rule 7): the gear that downgrades a crit against the target
 /// (<see cref="Armour.CritGuardOf"/> on the paid state, so a Replan reproduces it); <see cref="WeaponAttack.AtStepSix"/>
 /// applies it, and the landing spends it.</item>
+/// <item><see cref="Empowered"/> (M1-20e; VG 6.6): the line a paid Empower makes act on this hit, set by
+/// <see cref="EmpowerRules.On"/> alone; <see cref="WeaponAttack.Plan"/> never sets it, so the preview and a hit without
+/// Empower read null.</item>
 /// </list>
 /// </summary>
 internal sealed record AttackPlan(
@@ -100,7 +103,8 @@ internal sealed record AttackPlan(
     int Pried = 0,
     bool PriedInterpose = false,
     GearMode? Gear = null,
-    CritGuard? CritGuard = null)
+    CritGuard? CritGuard = null,
+    EmpoweredLine? Empowered = null)
 {
     /// <summary>Whether a gear effect applied and left the roll at Disadvantage (owner answer OQ2 (b)).</summary>
     internal bool WindowShut => Gear is not null && Setup.Mode == RollMode.Disadvantage;
@@ -1590,12 +1594,14 @@ internal static class WeaponAttack
 
     /// <summary>
     /// The squares Push moves its target (W 7.1 :659): 1, or the attack's item's <c>pushSquares</c> while Push is on
-    /// (Heavy Push, M1-16e-2): <see cref="PushSquaresFor"/> of the plan's source item and verb.
+    /// (Heavy Push, M1-16e-2): <see cref="PushSquaresFor"/> of the plan's source item and verb. Push's Empower line gives its
+    /// own figure, and the larger of the two counts, never their sum (M1-20e): both say how far the one push goes.
     /// </summary>
     internal static int PushSquares(RulesContext rules, AttackPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return PushSquaresFor(rules, plan.Source.Item, plan.Verb);
+        int squares = PushSquaresFor(rules, plan.Source.Item, plan.Verb);
+        return plan.Empowered is { } line && IsVerb(line.Verb, VerbIds.Push) ? Math.Max(squares, line.PushSquares) : squares;
     }
 
     /// <summary>
@@ -1741,6 +1747,8 @@ internal static class WeaponAttack
     /// least 1), and none of its forced parts contributes (<see cref="ForcedMovement.Contributes"/>) to the step-10 plan of
     /// <see cref="StepTenOf"/> with it, planned on <paramref name="s"/> (the step-7 state; steps 8-9 move nobody, so only a
     /// kill makes the prediction wrong, and a kill stays paid). No plan counts as void. Such a charge is not offered.
+    /// A class's Empower (<see cref="RulesContext.IsEmpower"/>; M1-20e) is not void when its line acts
+    /// (<see cref="EmpowerRules.On"/>), whatever its record has of its own.
     /// Pure; draws nothing.
     /// </summary>
     internal static bool ChargeVoid(
@@ -1748,7 +1756,8 @@ internal static class WeaponAttack
         AbilityDefinition charge)
     {
         ArgumentNullException.ThrowIfNull(charge);
-        if (!charge.Effects.IsDefaultOrEmpty || charge.Resolve is not null)
+        if (!charge.Effects.IsDefaultOrEmpty || charge.Resolve is not null
+            || EmpowerRules.On(rules, s, user, target, ability, plan, charge).Empowered is not null)
         {
             return false;
         }

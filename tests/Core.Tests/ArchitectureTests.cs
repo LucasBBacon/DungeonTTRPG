@@ -215,7 +215,7 @@ public class ArchitectureTests
             .Select(type => Assert.Single(content.KindFiles, f => content.RecordsIn(f).Any(r => r.GetType().Name == type)))
             .Order(StringComparer.Ordinal)
             .ToList();
-        Assert.Equal(16, files.Count);
+        Assert.Equal(17, files.Count);
         Assert.Equal(files, Effects.RulesContext.ContentFiles);
     }
 

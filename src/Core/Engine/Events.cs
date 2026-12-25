@@ -187,6 +187,13 @@ public sealed record OpportunityAttacked(UnitId Reactor, UnitId Mover, string Ab
 public sealed record MovementStopped(UnitId Mover, UnitId By, string StanceId) : GameEvent;
 
 /// <summary>
+/// <paramref name="Unit"/> spent a Technique on Empower, and the line of the verb <paramref name="VerbId"/> acts on its hit on
+/// <paramref name="Target"/> (VG 6.6, a signature event of VG 7.1; M1-20e). Raised by <see cref="AbilityModel.Resolution"/> once
+/// per such hit, after what the hit does to its target and before a Skewer or a Cleave. It raises no rule event.
+/// </summary>
+public sealed record EmpowerApplied(UnitId Unit, UnitId Target, string VerbId) : GameEvent;
+
+/// <summary>
 /// The use of <paramref name="AbilityId"/> by <paramref name="User"/> has resolved every target (AB 14.3). It raises the
 /// rule event <c>abilityResolved</c>, whose subject is the user. A use stopped by a run end has none.
 /// </summary>

@@ -1455,12 +1455,14 @@ internal static class Resolution
     /// fills the step-15 slot only when its part contributed (<see cref="WeaponAttack.PushContributes"/>). When it
     /// contributed and the target moved, Driving (step 14, M1-16e-2 lead's call 18) steps the user into the vacated square
     /// (<see cref="WeaponAttack.DriveSquare"/> on the state just before step 10, then <see cref="Driven"/>), after the
-    /// Cleave block and before step 15.
+    /// Cleave block and before step 15. A class's Empower (M1-20e; <see cref="RulesContext.IsEmpower"/>) puts its verb's line in
+    /// the plan (<see cref="EmpowerRules.On"/>), which steps 9 to 12 read; <see cref="EmpowerApplied"/> follows step 11.
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
         ImmutableArray<GameEvent>.Builder events, AbilityDefinition? charge = null)
     {
+        plan = charge is null ? plan : EmpowerRules.On(rules, s, use.User, target, use.Ability, plan, charge);
         s = RecordAttackFacts(rules, s, use, target, plan, events);
         s = CritGuardSpent(rules, s, target, plan, result.Roll, events);
         if (plan.ExploitDice > 0)
@@ -1505,6 +1507,10 @@ internal static class Resolution
                 }
             }
         }
+
+        // What the hit's own charge leaves is written here, before step 12: a Cleave may stop at its own step 7, and
+        // ContinueOnHit then goes on without coming back to this hit. Momentum (M1-20f) is set here too.
+        s = EmpowerRules.Applied(s, use.User, target, plan, events);
 
         (s, var skewer) = Skewered(rules, s, use.User, target, plan, result, events, mark);
         pending ??= skewer;

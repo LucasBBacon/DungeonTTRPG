@@ -47,6 +47,10 @@ public sealed class RulesContext
     private readonly ImmutableArray<ArmourVerbDefinition> _armourVerbs;
     private readonly ImmutableArray<ClassDefinition> _classes;
     private readonly ImmutableArray<OptionDefinition> _options;
+    private readonly ImmutableArray<EmpowerLine> _empowerLines;
+
+    // The abilities of the options that name verb.empower, ordinal (M1-20e).
+    private readonly ImmutableArray<string> _empowers;
     private readonly ImmutableArray<StanceDefinition> _stances;
 
     // Ordinal by kit id; FindKitOf looks them up by class.
@@ -90,6 +94,7 @@ public sealed class RulesContext
         ImmutableArray<ArmourVerbDefinition> armourVerbs,
         ImmutableArray<ClassDefinition> classes,
         ImmutableArray<OptionDefinition> options,
+        ImmutableArray<EmpowerLine> empowerLines,
         ImmutableArray<StanceDefinition> stances,
         ImmutableArray<KitDefinition> kits)
     {
@@ -112,6 +117,8 @@ public sealed class RulesContext
         _armourVerbs = armourVerbs;
         _classes = classes;
         _options = options;
+        _empowerLines = empowerLines;
+        _empowers = [.. options.Where(o => o.Names(ClassEffectKinds.Empower)).Select(o => o.Ability).Distinct().Order(StringComparer.Ordinal)];
         _stances = stances;
         _kits = kits;
         _implied = ImpliedIds(conditions);
@@ -143,6 +150,8 @@ public sealed class RulesContext
         _armourVerbs = other._armourVerbs;
         _classes = other._classes;
         _options = other._options;
+        _empowerLines = other._empowerLines;
+        _empowers = other._empowers;
         _stances = other._stances;
         _kits = other._kits;
         _implied = other._implied;
@@ -173,6 +182,7 @@ public sealed class RulesContext
         ImmutableArray<ArmourVerbDefinition>.Empty,
         ImmutableArray<ClassDefinition>.Empty,
         ImmutableArray<OptionDefinition>.Empty,
+        ImmutableArray<EmpowerLine>.Empty,
         ImmutableArray<StanceDefinition>.Empty,
         ImmutableArray<KitDefinition>.Empty);
 
@@ -184,6 +194,7 @@ public sealed class RulesContext
         [
             "abilities/abilities.json",
             ClassesKind.File,
+            EmpowerKind.File,
             KitsKind.File,
             OptionsKind.File,
             PoolsKind.File,
@@ -275,6 +286,7 @@ public sealed class RulesContext
             content.All<ArmourVerbDefinition>(),
             content.All<ClassDefinition>(),
             content.All<OptionDefinition>(),
+            content.All<EmpowerLine>(),
             content.All<StanceDefinition>(),
             content.All<KitDefinition>());
         context.CheckFixtureProperties(items ?? ImmutableArray<ItemDefinition>.Empty);
@@ -745,6 +757,15 @@ public sealed class RulesContext
 
     /// <summary>The class option record <paramref name="id"/> of <c>classes/options.json</c> (VG 13.1), or null if there is none.</summary>
     public OptionDefinition? FindOption(string id) => Find(_options, id, o => o.Id);
+
+    /// <summary>The Empower line of the verb <paramref name="verbId"/>, of <c>classes/empower.json</c> (VG 6.6), or null if it has none.</summary>
+    public EmpowerLine? FindEmpowerLine(string verbId) => Find(_empowerLines, verbId, l => l.VerbId);
+
+    /// <summary>
+    /// Whether <paramref name="abilityId"/> is a class's Empower (M1-20e; VG 6.5): the ability of an option that names
+    /// <see cref="ClassEffectKinds.Empower"/>. No id is written in the code.
+    /// </summary>
+    public bool IsEmpower(string abilityId) => _empowers.Contains(abilityId, StringComparer.Ordinal);
 
     /// <summary>The stance record <paramref name="id"/> of <c>classes/stances.json</c> (VG 7.4), or null if there is none.</summary>
     public StanceDefinition? FindStance(string id) => Find(_stances, id, s => s.Id);
