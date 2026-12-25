@@ -109,7 +109,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(22);
+            w.BeginRecord(23);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -132,6 +132,7 @@ public static class StateDigest
             w.List(19, u.RoundMarks, (e, k) => e.Record(0, new RoundKeyRecord(k)));
             w.Enum(20, u.OffTurnOnHit);
             w.OptionalRecord(21, u.Class is null ? null : new UnitClassRecord(u.Class));
+            w.List(22, u.EmpowerMarks, (e, m) => e.Record(0, new EmpowerMarkRecord(m)));
             w.EndRecord();
         }
     }
@@ -261,6 +262,19 @@ public static class StateDigest
             w.BeginRecord(2);
             w.String(0, k.Key);
             w.Int64(1, k.TurnId);
+            w.EndRecord();
+        }
+    }
+
+    // An Empower mark (M1-20e): the line's verb, the target and the turn id.
+    private sealed class EmpowerMarkRecord(EmpowerMark m) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(3);
+            w.String(0, m.Verb);
+            w.Int32(1, m.Target.Value);
+            w.Int64(2, m.TurnId);
             w.EndRecord();
         }
     }

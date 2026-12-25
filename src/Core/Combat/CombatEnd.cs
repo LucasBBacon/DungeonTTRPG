@@ -62,17 +62,17 @@ public static class CombatEnd
 
         // 4. XP and level-ups: M1-21. Each levelled unit goes through HitPoints.RaiseLevel, which adds Δ (DH 7.3).
 
-        // 5. combatActive becomes false, and no combat budget, opener mark, round mark or turn step survives into out-of-combat time
-        //    (AB 6.8; M1-12a plan call 1: out of combat between ticks the clock is in no step, so nothing applied now is
+        // 5. combatActive becomes false, and no combat budget, opener mark, round mark, Empower mark or turn step survives
+        //    into out-of-combat time (AB 6.8; M1-12a plan call 1: out of combat between ticks the clock is in no step, so nothing applied now is
         //    own-turn).
         next = Turns.FreshBudgets(next with
         {
             Combat = null,
             Step = ClockStep.None,
             Units = next.Units.Select(u =>
-                u.Opener is null && u.FrightenedBy.Length == 0 && u.Rallied.Length == 0 && u.RoundMarks.Length == 0
+                u.Opener is null && u.FrightenedBy.Length == 0 && u.Rallied.Length == 0 && u.RoundMarks.Length == 0 && u.EmpowerMarks.Length == 0
                     ? u
-                    : u with { Opener = null, FrightenedBy = [], Rallied = [], RoundMarks = [] }).ToImmutableArray(),
+                    : u with { Opener = null, FrightenedBy = [], Rallied = [], RoundMarks = [], EmpowerMarks = [] }).ToImmutableArray(),
         });
         events.Add(new CombatEnded(CombatEndReason.Win));
 
