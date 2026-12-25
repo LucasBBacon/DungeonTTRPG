@@ -27,6 +27,7 @@ public class ClassCheckTests
     [InlineData("content.ABL145.ClassPools")]
     [InlineData("content.ABL145.ClassAtWills")]
     [InlineData("content.CL122.ForbiddenClassGrant")]
+    [InlineData("content.CL122.UngrantedClassLink")]
     [InlineData("content.CL122.UnlinkedClassGrant")]
     [InlineData("content.CL122.ClassGatedContent")]
     [InlineData("content.CL10.ClassNames")]
@@ -46,6 +47,7 @@ public class ClassCheckTests
         Assert.Equal<string>([Classes, PoolsKind.File, OptionsKind.File, Abilities], new ClassPoolsCheck().Reads);
         Assert.Equal<string>([Classes, Abilities], new ClassAtWillsCheck().Reads);
         Assert.Equal<string>([Classes, OptionsKind.File, StancesKind.File, EmpowerKind.File], new ForbiddenClassGrantCheck().Reads);
+        Assert.Equal<string>([Classes, OptionsKind.File], new UngrantedClassLinkCheck().Reads);
         Assert.Equal<string>([Classes, OptionsKind.File], new UnlinkedClassGrantCheck().Reads);
         Assert.Equal<string>(
             [Classes, OptionsKind.File, PoolsKind.File, StancesKind.File, EmpowerKind.File, ItemsKind.File], new ClassGatedContentCheck().Reads);
@@ -468,12 +470,40 @@ public class ClassCheckTests
                 Ungranted(Onslaught),
                 .. SecondClass(c => c.Replace("\"react.opportunity\"]", $"\"react.opportunity\", \"{id}\"]", StringComparison.Ordinal)),
             ])));
-        Assert.Equal((Classes, "$.classes[1].grants[0].abilities[18]"), (failure.File, failure.Field));
+        Assert.Equal((Classes, "$.classes[1].grants[0].abilities[19]"), (failure.File, failure.Field));
         Assert.Contains("no feature or option of \"class.test\" links it at level 1", failure.Problem, StringComparison.Ordinal);
     }
 
     private static (string, Func<string, string>) Strange(string id) =>
         Append(Abilities, $"  {{\"id\": \"{id}\", \"kind\": \"limited\", \"cost\": \"none\", \"pool\": {{\"id\": \"pool.surge\", \"count\": 1}}, \"target\": {{\"shape\": \"self\"}}}}");
+
+    // --- UngrantedClassLink ---
+
+    /// <summary>
+    /// The converse (M1-20e): a feature or an option whose ability no row grants loads and fails, at its link. The loader does not
+    /// refuse it, so the fixtures of the checks above may take a grant away.
+    /// </summary>
+    [Theory]
+    [InlineData(PatchUp, "features[0].ability", "feature.vanguard.patch_up")]
+    [InlineData("ability.vanguard.press", "features[1].options[0]", "option.vanguard.press")]
+    [InlineData("ability.vanguard.hew", "features[1].options[1]", "option.vanguard.hew")]
+    [InlineData("ability.vanguard.empower", "features[1].options[2]", "option.vanguard.empower")]
+    [InlineData(Onslaught, "features[2].ability", "feature.vanguard.onslaught")]
+    public void A_linked_ability_that_no_row_grants_fails(string id, string field, string link)
+    {
+        var failure = Assert.Single(new UngrantedClassLinkCheck().Run(ItemFixtures.RepositoryWith(Ungranted(id))));
+        Assert.Equal((Classes, "$.classes[0]." + field), (failure.File, failure.Field));
+        Assert.Contains($"\"{id}\" of \"{link}\" is granted by no row of \"class.vanguard\"", failure.Problem, StringComparison.Ordinal);
+    }
+
+    // The first class grants it; that does not help the second, whose own option links it.
+    [Fact]
+    public void Another_classs_grant_does_not_count()
+    {
+        var failure = Assert.Single(new UngrantedClassLinkCheck().Run(ItemFixtures.RepositoryWith(
+            [.. SecondClass(c => c.Replace("\"ability.vanguard.hew\", ", "", StringComparison.Ordinal))])));
+        Assert.Equal("$.classes[1].features[1].options[1]", failure.Field);
+    }
 
     // --- ClassGatedContent ---
 

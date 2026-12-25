@@ -119,8 +119,8 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         return names.ToImmutable();
     }
 
-    // A grant needs its link, at the link's level. The rule goes one way until M1-20e: a linked ability that no row grants is
-    // not refused, because each is granted only by the step that makes it act. An id that does not start with
+    // A grant needs its link, at the link's level. The loader's rule goes one way: a linked ability that no row grants loads,
+    // and content.CL122.UngrantedClassLink fails it (M1-20e). An id that does not start with
     // "ability." loads without a link, unless it is onHit; content.CL122.UnlinkedClassGrant asks for the link of every such
     // id that is no universal action.
     private static void ResolveGrants(

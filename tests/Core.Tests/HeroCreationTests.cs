@@ -126,8 +126,8 @@ public class HeroCreationTests
     {
         string[] grants =
         [
-            "ability.vanguard.hew", "ability.vanguard.onslaught", "ability.vanguard.patch_up", "ability.vanguard.press",
-            "act.attack", "act.dash", "act.disengage", "act.dodge", "act.drop_prone", "act.frighten", "act.grapple", "act.hide",
+            "ability.vanguard.empower", "ability.vanguard.hew", "ability.vanguard.onslaught", "ability.vanguard.patch_up",
+            "ability.vanguard.press", "act.attack", "act.dash", "act.disengage", "act.dodge", "act.drop_prone", "act.frighten", "act.grapple", "act.hide",
             "act.offhand", "act.rally", "act.search", "act.shove", "act.shove_prone", "react.opportunity",
         ];
         Assert.All(SkillPairs(), pair => Assert.Equal(grants, HeroCreation.Build(R, Defaults with { Skills = pair }, Id, At).Abilities.ToArray()));

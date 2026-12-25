@@ -190,7 +190,7 @@ public class TechniqueReplayTests
             killing += hero.OffTurnOnHit == OnHitPolicy.IfKills
                 ? events.Skip(own).OfType<AbilityCostPaid>().Count(p => p.AbilityId is Hew or Press)
                 : 0;
-            Assert.Equal(2 - events.OfType<AbilityCostPaid>().Count(p => p.AbilityId is Hew or Press), Left(s));
+            Assert.Equal(2 - events.OfType<AbilityCostPaid>().Count(p => p.AbilityId is Hew or Press or Empower), Left(s));
         }
 
         Assert.True(

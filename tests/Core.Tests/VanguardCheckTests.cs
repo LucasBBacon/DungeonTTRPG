@@ -313,7 +313,10 @@ public class VanguardCheckTests
 
     // A grant at level 1 does not load with a link at level 2, or with none.
     private static (string File, Func<string, string> Edit)[] NoGrants() =>
-        [Ungranted("ability.vanguard.hew"), Ungranted("ability.vanguard.onslaught"), Ungranted("ability.vanguard.press")];
+        [
+            Ungranted("ability.vanguard.empower"), Ungranted("ability.vanguard.hew"), Ungranted("ability.vanguard.onslaught"),
+            Ungranted("ability.vanguard.press"),
+        ];
 
     // A feature's own use and a line are had from their feature's level too.
     [Theory]

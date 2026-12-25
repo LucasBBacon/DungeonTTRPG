@@ -476,6 +476,47 @@ public sealed class UnlinkedClassGrantCheck : ClassLayerCheck
 }
 
 /// <summary>
+/// <c>content.CL122.UngrantedClassLink</c> (CL 12.1; M1-20e), the converse of <see cref="UnlinkedClassGrantCheck"/>: each
+/// ability that a feature or an option of a class links is in the class's grants, or it would be on the class's card and in no
+/// hero's hand. The link fails. At which level it is granted is the loader's and the other check's.
+/// </summary>
+public sealed class UngrantedClassLinkCheck : ClassLayerCheck
+{
+    /// <summary>The check.</summary>
+    public UngrantedClassLinkCheck()
+        : base("content.CL122.UngrantedClassLink", ClassesKind.File, OptionsKind.File)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override void Check(ContentSet content, Action<string, string, string> fail) =>
+        EachClass(content, (at, c) =>
+        {
+            foreach (var link in ClassLinks.Of(content, c))
+            {
+                if (c.Grants.Any(g => g.Abilities.Contains(link.Ability, StringComparer.Ordinal)))
+                {
+                    continue;
+                }
+
+                int feature = 0;
+                while (!string.Equals(c.Features[feature].Id, link.Feature, StringComparison.Ordinal))
+                {
+                    feature++;
+                }
+
+                string field = Item(Member(at, "features"), feature);
+                fail(
+                    ClassesKind.File,
+                    link.Option is { } option
+                        ? Item(Member(field, "options"), c.Features[feature].Options.IndexOf(option))
+                        : Member(field, "ability"),
+                    $"\"{link.Ability}\" of \"{link.Option ?? link.Feature}\" is granted by no row of \"{c.Id}\" (CL 12.1).");
+            }
+        });
+}
+
+/// <summary>
 /// <c>content.CL122.ClassGatedContent</c> (CL 12.2): no dungeon, encounter or reward names a class. Today that is an item's
 /// <c>tags</c>: none is the id of a loaded class, feature, option, pool, stance or Empower line, of an ability that a feature
 /// or an option links, or of a talent or subclass a ladder offers. A later record kind with a requirement or gate field is
