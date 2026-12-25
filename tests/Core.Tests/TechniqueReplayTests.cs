@@ -237,6 +237,7 @@ public class TechniqueReplayTests
     [InlineData("item.weapon.warhammer")]
     [InlineData("item.weapon.spear")]
     [InlineData("item.weapon.thudding_greatclub")]
+    [InlineData("item.weapon.mace")]
     public void The_preview_is_the_declined_attack(string weapon)
     {
         GameState Make(ulong seed, Unit hero) => Scene(seed, hero, weapon, ToughFoe(2, 2, 0), ToughFoe(3, 2, 1));
