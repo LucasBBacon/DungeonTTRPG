@@ -179,6 +179,14 @@ public sealed record ReactionTaken(UnitId Reactor, string AbilityId) : GameEvent
 public sealed record OpportunityAttacked(UnitId Reactor, UnitId Mover, string AbilityId) : GameEvent;
 
 /// <summary>
+/// <paramref name="By"/>'s opportunity attack hit <paramref name="Mover"/>, and its stance <paramref name="StanceId"/> stops
+/// it for the rest of its turn (Bar the Way, VG 7.4; M1-20c plan call 6). Raised by <see cref="AbilityModel.Resolution"/>
+/// after the attack's events, once per stop, and written there: <see cref="Combat.TurnBudget.Stopped"/> with its two
+/// baselines. The step that provoked is then not taken. It raises no rule event.
+/// </summary>
+public sealed record MovementStopped(UnitId Mover, UnitId By, string StanceId) : GameEvent;
+
+/// <summary>
 /// The use of <paramref name="AbilityId"/> by <paramref name="User"/> has resolved every target (AB 14.3). It raises the
 /// rule event <c>abilityResolved</c>, whose subject is the user. A use stopped by a run end has none.
 /// </summary>

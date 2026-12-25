@@ -23,6 +23,9 @@ public static class ClassEffectKinds
     /// <summary>Extra damage dice: the kind of the option a class's <c>hewUseCap</c> limits (VG 6.4 rule 7).</summary>
     public const string ExtraDice = "damage.extraDice";
 
+    /// <summary>The mover loses its movement left this turn (VG 7.13): the kind of the stance that stops, Bar the Way.</summary>
+    public const string StopsMovement = "movement.remainingZero";
+
     /// <summary>What no class may grant (CL 6.3), ordinal.</summary>
     public static ImmutableArray<string> Forbidden { get; } =
         [
@@ -56,7 +59,7 @@ public static class ClassEffectKinds
             "forcedMovement.push",
             "heal.recovery",
             "momentum.load",
-            "movement.remainingZero",
+            StopsMovement,
             "opportunityAttack.deny",
             "reactionAc.ally",
             "save.disadvantage",

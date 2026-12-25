@@ -928,7 +928,8 @@ public static class Engine
     /// plan call 7), and the answer takes the walk up again (<see cref="ResolveMoveReaction"/>). When the walk finishes
     /// (<see cref="Walked"/>): if an attack removed the mover, ended the run, displaced the mover from the step's start
     /// square (a Push, W 8 :1034; M1-16d-1 lead's call 8) or left the step illegal (<see cref="CheckMove"/>, a dragged
-    /// unit killed), the command ends there, accepted, with no further <see cref="UnitMoved"/>, no movement spent, no
+    /// unit killed, or the mover stopped by Bar the Way: M1-20c plan call 5), the command ends there, accepted, with no
+    /// further <see cref="UnitMoved"/>, no movement spent, no
     /// enter walk and no shrine check. Otherwise, on the state after the attacks, the step itself (<see cref="Moved"/>),
     /// then the enter walk (<see cref="ReceiveWalk"/>: each unit in <see cref="Queries.Receivers"/> may Receive the mover
     /// on the square it entered; a party receiver on "ask me" suspends the command after the step, and the answer takes
@@ -959,8 +960,8 @@ public static class Engine
     // The leave walk (Provoke) has returned, on a fresh move or on the Leave resume (ResolveMoveReaction), so the stages
     // after it run here (M1-14b plan calls 6 and 7; M1-16d-2 lead's call 4; W 8 :1031-1035): still suspended on a move
     // frame, the command ends there with the frame set. The step is taken only while the run goes on, the mover still
-    // stands on `start` and the step still passes CheckMove; otherwise (the mover gone or displaced, a dragged unit
-    // killed) the command ends accepted: no further UnitMoved, no movement spent, no own square counted, no drag follow,
+    // stands on `start` and the step still passes CheckMove; otherwise (the mover gone, displaced or stopped, a
+    // dragged unit killed) the command ends accepted: no further UnitMoved, no movement spent, no own square counted, no drag follow,
     // no enter walk and no shrine check (M1-16d-1 lead's call 8; W 8 :1034). So Moved's throw is never reached from here.
     // The step is the last four of a combat step's five stages: the step itself (Moved), then the enter walk
     // (ReceiveWalk, over Queries.Receivers read on the state after the step), then the Kiter walk (KiterWalk, over
@@ -1167,7 +1168,8 @@ public static class Engine
 
     // Whether the step that began on `start` can still be taken (M1-16d-1 lead's call 8): the mover is in the state, still
     // on `start` (an opportunity attack's Push displaces it, W 8 :1034), and the step passes CheckMove (a dragged unit
-    // killed leaves NothingToDrag). A 0-square blocked push leaves the mover on `start`, so the step goes on.
+    // killed leaves NothingToDrag; a mover that Bar the Way stopped has NoMovementLeft, M1-20c plan call 5). A 0-square
+    // blocked push leaves the mover on `start`, so the step goes on.
     private static bool StillSteps(RulesContext rules, GameState s, MoveCommand move, GridPos start) =>
         StillOn(s, move.Unit, start) && CheckMove(rules, s, move) == CommandError.None;
 

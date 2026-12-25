@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
@@ -272,6 +273,37 @@ internal static class Threat
             && HoldsLegalOpportunity(rules, s, holder)
             && !(s.Combat?.Lunging is { } g && holder.Id == g.Target
                 && Lunging.GrantedStep(rules, s, mover.Id, to, dragged is not null));
+    }
+
+    /// <summary>
+    /// The id of the stance with which a hit of <paramref name="reactor"/>'s opportunity attack stops
+    /// <paramref name="mover"/> (Bar the Way, VG 7.4; VG-16; M1-20c plan call 7), or null when a hit would not stop it: the
+    /// first of the reactor's learned stances (<see cref="UnitClass.Stances"/>) whose record is keyed to
+    /// <see cref="StanceTrigger.LeaveZone"/> and names <see cref="ClassEffectKinds.StopsMovement"/>. Null too when either
+    /// unit is not in the state or both are of one faction. It says nothing of whether the reactor attacks
+    /// (<see cref="Provokes"/>) or hits. <see cref="Resolution.Opportunity"/> stops by it, so a caller that prices the stop
+    /// (M1-23) reads what the engine does. Never reads the class id. Pure; draws nothing.
+    /// </summary>
+    internal static string? WouldStop(RulesContext rules, GameState s, UnitId reactor, UnitId mover)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.FindUnit(reactor) is not { Class: { } held } holder || s.FindUnit(mover) is not { } target
+            || holder.Faction == target.Faction)
+        {
+            return null;
+        }
+
+        foreach (string id in held.Stances)
+        {
+            if (rules.FindStance(id) is { } stance && stance.KeyedTriggers.Contains(StanceTrigger.LeaveZone)
+                && stance.EffectKinds.Contains(ClassEffectKinds.StopsMovement, StringComparer.Ordinal))
+            {
+                return id;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
