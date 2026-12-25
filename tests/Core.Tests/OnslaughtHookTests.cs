@@ -4,6 +4,8 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.WeaponFixtures;
 
@@ -50,6 +52,19 @@ public class OnslaughtHookTests
 
     private static TurnBudget Budget(GameState s) => s.FindUnit(H)!.Budget;
 
+    // The shipped effects, so that the real conditions act, with Surge and the fixture pools.
+    private static readonly RulesContext Shipped =
+        RulesContext.Create(Catalogue.Content, pools: AbilityFixtures.PoolTable, abilities: [Surge]);
+
+    private static GameState WithBudget(GameState s, Func<TurnBudget, TurnBudget> edit)
+    {
+        var hero = s.FindUnit(H)!;
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(hero), hero with { Budget = edit(hero.Budget) }) };
+    }
+
+    private static GameState Held(GameState s, string condition) =>
+        Conditions.Conditions.Insert(Shipped, s, condition, H, new EffectSource(F), new ConditionInsert()).Next;
+
     [Fact]
     public void A_second_action_is_usable_after_it()
     {
@@ -72,6 +87,46 @@ public class OnslaughtHookTests
 
         Assert.Equal(2, Budget(s).ActionsUsed);
         AssertRefused(R, s, new UseAbilityCommand(H, "act.dodge", new SelfTarget()), CommandError.NoActionLeft);
+    }
+
+    // The commands that spend an action without being an ability read the same count (M1-20b final review, TESTS-1).
+    [Theory]
+    [InlineData("stand")]
+    [InlineData("escape")]
+    [InlineData("retrieve")]
+    public void Stand_Escape_and_Retrieve_take_the_second_action(string row)
+    {
+        var s = ItemFixtures.Seed(Shipped, Calm(), (ItemFixtures.HealingPotion, new PackSlot(H, 0), 1)).State;
+        s = InFight(s, H, F);
+        Command command;
+        switch (row)
+        {
+            case "stand":
+                // No movement left, so the action pays (the stand gap, D-18).
+                s = Held(s, Catalogue.Prone);
+                int speed = checked((int)Turns.MovementLeft(Shipped, s, H));
+                s = WithBudget(s, b => b with { MovementUsed = speed });
+                command = new StandCommand(H);
+                break;
+            case "escape":
+                s = Conditions.Conditions.Run(Shipped, s, new ConditionApplication(
+                    Conditions.Conditions.GrappledId, H, new EffectSource(F), ConditionEntry.SkillAction)).Next;
+                command = new EscapeCommand(H, Skill.Athletics);
+                break;
+            default:
+                int potion = s.Items.Single(i => i.Record == ItemFixtures.HealingPotion).Id;
+                command = new RetrieveCommand(potion, new ItemPlace(PlaceKind.Belt, H, Index: 0));
+                break;
+        }
+
+        s = Ok(s, new UseAbilityCommand(H, "act.dodge", new SelfTarget()), Shipped);
+        var refused = Engine.Apply(s, command, Shipped);
+        Assert.Equal(CommandError.NoActionLeft, refused.Error);
+        Assert.Same(s, refused.State);
+
+        s = Ok(Ok(s, Use, Shipped), command, Shipped);
+
+        Assert.Equal(2, Budget(s).ActionsUsed);
     }
 
     // AB 15.4: the bar greys and lights the same way the commands do.
@@ -164,6 +219,21 @@ public class OnslaughtHookTests
         Assert.Equal(expected, Engine.Apply(s, Use, rules).Error);
     }
 
+    // AB 14.3's order: the denial is named before the pool's reasons, which are the control here (final review, TESTS-3).
+    [Theory]
+    [InlineData(3, CommandError.NoUsesLeft)]
+    [InlineData(1, CommandError.CampSpendUsed)]
+    public void A_denied_action_is_named_before_the_pools_reasons(int spent, CommandError pool)
+    {
+        var s = Pools.Spend(Shipped, Scene(), H, AbilityFixtures.CampPool, spent).Next;
+        AssertRefused(Shipped, s, Use, pool);
+
+        s = Held(s, Catalogue.Stunned);
+
+        Assert.Equal(CommandError.ActionDenied, AbilityUse.CheckUsable(Shipped, s, H, SurgeId));
+        AssertRefused(Shipped, s, Use, CommandError.ActionDenied);
+    }
+
     // Plan call 7: Dazed gives the action or the bonus action, and "the action" is every action the turn holds. So with
     // Onslaught a Dazed unit takes two, and its bonus action is gone from the first.
     [Fact]
@@ -203,23 +273,15 @@ public class OnslaughtHookTests
         Assert.Equal(1, Budget(Ok(s, Use)).ExtraActions);
     }
 
-    // An opener's action is charged to the striker's round-1 turn (M1-10 rulings 5, step 8), and Onslaught gives that turn one back.
+    // An opener's action is charged to the striker's round-1 turn (M1-10 rulings 5, step 8), and Onslaught gives that turn
+    // one back.
     [Fact]
     public void It_gives_an_action_to_the_turn_an_opener_paid_for()
     {
-        GameState Turn(ulong seed)
-        {
-            var r = Engine.Apply(Calm(seed), Command(H, F), R);
-            return r.Ok ? r.State : throw new InvalidOperationException(r.Error.ToString());
-        }
+        var opener = Command(H, F);
+        ulong seed = SeedWhere(x => Calm(x), x => Engine.Apply(x, opener, R), r => r.Ok && r.State.Combat?.HoldsTurn(H) == true);
 
-        ulong seed = 1;
-        while (Turn(seed).Combat?.HoldsTurn(H) != true)
-        {
-            seed++;
-        }
-
-        var s = Turn(seed);
+        var s = Ok(Calm(seed), opener);
         AssertRefused(R, s, Command(H, F), CommandError.NoActionLeft);
 
         s = Ok(Ok(s, Use), Command(H, F));
@@ -228,14 +290,23 @@ public class OnslaughtHookTests
 
     // --- The loader's rules for the hook ---
 
+    private const string NoTurnPart = "the onslaught hook costs no turn part; its price is its pool (VG 7.3).";
+    private const string NoCampPool = "is no camp pool; an extra action is a camp spend (VG 7.3).";
+
+    // The cost and the pool have a row for more than one wrong value: only "none" and only a camp pool will do.
     public static TheoryData<string, string, string> BrokenRecords => new()
     {
         { "target", ".hook", "the onslaught hook needs a self target." },
-        { "cost", ".hook", "the onslaught hook costs no turn part; its price is its pool (VG 7.3)." },
+        { "bonus cost", ".hook", NoTurnPart },
+        { "action cost", ".hook", NoTurnPart },
+        { "free cost", ".hook", NoTurnPart },
         { "resolve", ".hook", "a hook runs in place of a resolve; an ability has one or the other." },
         { "combatOnly", ".hook", "the onslaught hook needs combatOnly; there is no turn to add an action to outside combat." },
         { "no pool", ".hook", "the onslaught hook needs a pool; an extra action is a camp spend (VG 7.3)." },
-        { "fight pool", ".pool.id", "\"pool.fight\" is no camp pool; an extra action is a camp spend (VG 7.3)." },
+        { "fight pool", ".pool.id", $"\"pool.fight\" {NoCampPool}" },
+        { "turn pool", ".pool.id", $"\"pool.turn\" {NoCampPool}" },
+        { "rest pool", ".pool.id", $"\"pool.second_wind\" {NoCampPool}" },
+        { "never pool", ".pool.id", $"\"pool.never\" {NoCampPool}" },
     };
 
     [Theory]
@@ -245,15 +316,23 @@ public class OnslaughtHookTests
         var broken = row switch
         {
             "target" => Surge with { Target = new TargetSpec(TargetShape.Single, 1, 1, 0, false) },
-            "cost" => Surge with { Cost = new AbilityCost(CostKind.Bonus) },
+            "bonus cost" => Surge with { Cost = new AbilityCost(CostKind.Bonus) },
+            "action cost" => Surge with { Cost = new AbilityCost(CostKind.Action) },
+            "free cost" => Surge with { Cost = new AbilityCost(CostKind.Free) },
             "resolve" => Surge with { Resolve = new SaveResolve(Stats.Save.Will) },
             "combatOnly" => Surge with { CombatOnly = false },
             "no pool" => Surge with { Pool = null },
             "fight pool" => Surge with { Pool = new PoolUse("pool.fight", 1) },
+            "turn pool" => Surge with { Pool = new PoolUse("pool.turn", 1) },
+            "rest pool" => Surge with { Pool = new PoolUse("pool.second_wind", 1) },
+            "never pool" => Surge with { Pool = new PoolUse("pool.never", 1) },
             _ => throw new ArgumentOutOfRangeException(nameof(row), row, "unknown row"),
         };
 
-        var ex = Assert.Throws<ContentLoadException>(() => RulesWith([broken]));
+        var ex = Assert.Throws<ContentLoadException>(() => RulesContext.Create(
+            ItemFixtures.Repository(),
+            pools: [.. AbilityFixtures.PoolTable, new("pool.never", RefillTag.Never, _ => 1)],
+            abilities: [broken]));
         Assert.Equal($"$.abilities[{SurgeId}]{field}", ex.Field);
         Assert.Contains(says, ex.Message, StringComparison.Ordinal);
     }

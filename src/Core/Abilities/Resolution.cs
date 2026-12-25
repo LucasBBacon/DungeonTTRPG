@@ -1074,7 +1074,8 @@ internal static class Resolution
     /// from <see cref="HealSource.Ability"/>. The events are <see cref="HealApplied"/>, then the end of each condition it
     /// cures. The resolution and <see cref="AbilityUse.Preview"/> both read it. It draws nothing.
     /// </summary>
-    internal static (HealResult Result, GameState Next) Heal(RulesContext rules, GameState s, UnitId user, HealSpec heal) => heal.Kind switch
+    internal static (HealResult Result, GameState Next) Heal(
+        RulesContext rules, GameState s, UnitId user, HealSpec heal) => heal.Kind switch
     {
         HealKind.HealRecovery => Healing.Gain(
             rules, s, user, Healing.RecoveryShare(rules, s, user, heal.Permille), HealSource.Ability),

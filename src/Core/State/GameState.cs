@@ -1845,10 +1845,10 @@ public sealed record GameState(
     /// The shape of an opener charge, the part of the load check that needs no unit (M1-11 plan call 6): no negative
     /// count; no reaction or camp-spend flag; no granted movement (M1-13b plan call 12); no Disengaged or Raised bit
     /// (M1-14b plan call 2; M1-17f-1 lead's call 2); no extra action (M1-20b plan call 4); no attack counter or
-    /// weapon id (M1-16b-2); no movement fact or attack record (M1-16c-2); initialised turn pools, sorted by pool id in ordinal order, each pool once, each id a
-    /// content id and each count at least 1. Throws <see cref="ArgumentException"/> naming <paramref name="param"/>,
-    /// its message starting with <paramref name="who"/>. <c>Turns.MarkOpener</c> runs the same check, so a marked state
-    /// always loads.
+    /// weapon id (M1-16b-2); no movement fact or attack record (M1-16c-2); initialised turn pools, sorted by pool id in
+    /// ordinal order, each pool once, each id a content id and each count at least 1. Throws
+    /// <see cref="ArgumentException"/> naming <paramref name="param"/>, its message starting with
+    /// <paramref name="who"/>. <c>Turns.MarkOpener</c> runs the same check, so a marked state always loads.
     /// </summary>
     internal static void CheckOpenerCharge(OpenerCharge opener, string who, string param)
     {

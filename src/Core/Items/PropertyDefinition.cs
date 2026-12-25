@@ -534,8 +534,8 @@ public sealed class PropertiesKind : ContentKind
                 throw new ContentLoadException(FileName, at, $"\"{ability}\" names no self ability; a gear grant is used on its own.");
             }
 
-            if (record.Effects.IsDefaultOrEmpty && record.Resolve is null && record.ForcedMovement.IsEmpty && record.Hook == ActionHook.None
-                && record.Heal is null)
+            if (record.Effects.IsDefaultOrEmpty && record.Resolve is null && record.ForcedMovement.IsEmpty
+                && record.Hook == ActionHook.None && record.Heal is null)
             {
                 throw new ContentLoadException(FileName, at, $"\"{ability}\" does nothing; a granted charge acts.");
             }

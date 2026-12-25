@@ -137,6 +137,39 @@ public class PatchUpTests
         AssertRefused(R, s, Use, error);
     }
 
+    // The other pool reason: Patch Up's own pool is no camp pool, so a fixture heal on one stands in for it.
+    [Fact]
+    public void CampSpendUsed_comes_before_FullHealth()
+    {
+        var mend = R.Ability(PatchUp) with { Id = "test.camp_heal", Pool = new PoolUse("pool.test_camp", 1) };
+        var rules = RulesContext.Create(
+            ItemFixtures.Repository(), pools: [new("pool.test_camp", RefillTag.Camp, _ => 1)], abilities: [mend]);
+        var s = Edit(Scene(21), u => u with { Abilities = [.. u.Abilities, "test.camp_heal"] });
+        var use = new UseAbilityCommand(H, "test.camp_heal", new SelfTarget());
+        AssertRefused(rules, s, use, CommandError.FullHealth);
+
+        AssertRefused(rules, Edit(s, u => u with { Budget = u.Budget with { CampSpent = true } }), use, CommandError.CampSpendUsed);
+    }
+
+    // pin (M1-20b final review, HEAL-1): only a class's rest tool is checked for a pool (MissingRestDefensiveTool), so any
+    // other at-will heal without one loads and heals at every use. No shipped record is one, and DH 12.1 forbids it: M2-04
+    // adds the content check.
+    [Fact]
+    public void An_unpaid_heal_loads_and_heals_without_limit()
+    {
+        var free = R.Ability(PatchUp) with
+        {
+            Id = "test.free_heal", Kind = AbilityKind.AtWill, Cost = new AbilityCost(CostKind.None), Pool = null,
+        };
+        var rules = RulesContext.Create(ItemFixtures.Repository(), abilities: [free]);
+        var s = Edit(Scene(1), u => u with { Abilities = [.. u.Abilities, "test.free_heal"] });
+        var use = new UseAbilityCommand(H, "test.free_heal", new SelfTarget());
+
+        s = Ok(Ok(s, rules, use).State, rules, use).State;
+
+        Assert.Equal((17, default(TurnBudget)), (Hp(s), s.FindUnit(H)!.Budget));
+    }
+
     // pin (plan call 9): the target stage comes after the action-bar stage, so at full HP a combatOnly heal answers FullHealth
     // outside combat too, and NotInCombat only for a hurt unit.
     [Theory]

@@ -307,7 +307,7 @@ internal static class WeaponFixtures
             }
         }
 
-        throw new InvalidOperationException("No seed gives the wanted step.");
+        throw new InvalidOperationException("No seed from 1 to 1999 gives the wanted step; the scene, or a rule it rests on, has changed.");
     }
 
     /// <summary>The one attack roll of <paramref name="r"/>.</summary>

@@ -99,6 +99,7 @@ Every call here is **decided by the lead under delegation** (the standing delega
 13. **The preview says what the heal gives:** `AbilityPreview.Heal`, a new record with the amount, the HP gained, the overheal, the HP after and the cures, null for a use that is refused. It is built from the resolution's own events. Out of combat the numbers come before the tick's own damage (Bleeding's, say), as a potion's preview does (`Drinking.Preview`); the use then leaves less HP. A test pins both numbers.
 14. **The Medicine bonus is not counted** (DH 8, VG 7.2). The share of Recovery is one method, `Healing.RecoveryShare`, which the potion uses too: rounded down, at least 1.
 15. **Two actions in one turn are now reachable in play.** The rules that count actions (Loading a weapon once an action, the off-hand attack and Nick once a turn, Exploit once a turn, one Attack action open at a time) were built for it in M1-16b and tested through the seam. They read `Turns.ActionsPerTurn`, so this PR adds no rule to them, and no test of Loading or the off-hand attack with Onslaught itself: the seam's tests read the same method.
+    **As built (final review):** the off-hand attack and Nick were built in M1-16c-2, not M1-16b. The refusal `LoadingSpent` stays fixture-only in M1, since it needs two attacks in one action; Onslaught's second action shoots again. Task 6's text for ruling 8 of WR said otherwise and is corrected there.
 
 ## Carries out
 

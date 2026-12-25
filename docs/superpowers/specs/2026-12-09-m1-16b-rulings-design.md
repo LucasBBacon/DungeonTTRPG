@@ -490,8 +490,9 @@ and M1-16e split of ruling 4; the M2 step for the Lore reveal of ruling
    with Aim (WA-13, WA-37).
 8. Loading is derived from the turn budget's weapon record per action;
    it applies to the action and the bonus action (a reaction is one
-   attack); reason `LoadingSpent`; fixture-only until Onslaught (M1-20b)
-   gives a turn its second action (WA-38, WA-54).
+   attack); the refusal `LoadingSpent` stays fixture-only in M1 (it
+   needs two attacks in one action); since M1-20b Onslaught's second
+   action shoots again in play (WA-38, WA-54).
 9. Strained applies to every attack with the Strained item, the haft
    strike and improvised blows included, never unarmed; it is not
    counted as a gear-sourced roll-mode effect under the armour design's

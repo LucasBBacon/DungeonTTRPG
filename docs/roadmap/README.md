@@ -4527,7 +4527,7 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
   class bound of `HitPoints.RaiseLevel`.
 - To M1-22: monster training, which ends the classless default for monsters; the `nonMinion` filter on `react.opportunity`;
   the grapple and Escape numbers.
-- To M1-25: the demo's created hero; the action bar for the 14 abilities, with `unarmed`; the "ask me" panel for the
+- To M1-25: the demo's created hero; the action bar for the 14 abilities [16 since M1-20b], with `unarmed`; the "ask me" panel for the
   opportunity attack; the names "Drop prone" and "Shove prone".
 - To M1-27: `HeroInputs` in the replay header [M1-19c: M1-27 gives the forms, M1-33 writes the header]. Until then a command log alone cannot rebuild a created hero, which is true of
   every unit today.
@@ -5146,7 +5146,9 @@ Implements, so far:
 
 Carries, each also in its step:
 - To M1-20b (built): both grants need their link at level 1; `ClassPools` needs no edit; eighteen tests that repeat the
-  grants row, Onslaught's feature or an ability's index are edited (the step lists them).
+  grants row, Onslaught's feature or an ability's index are edited (the step lists them). [the step's list went when
+  M1-20b was built: the test classes are in the M1-20b notes, "Test numbers that moved", and the eighteen names in the
+  step's text at commit b85038c]
 - To M1-20d: an ability with `techniquePush` is an option record's and no item grants it, so its reader needs no guard against
   a gear charge; but a Technique's push that lacks the mark is not reported, and that step reads the mark; `HewCeiling` does
   not read a gear charge's damage; eleven tests are edited (the step lists them).
@@ -5242,7 +5244,8 @@ the carries are all the lead's decisions. The owner has not ruled on any of them
 
 FYIs for the owner (no answer needed):
 - The combat rules that limit something to once an action or once a turn (loading a crossbow, the off-hand attack, Nick,
-  Exploit) meet a second action in play for the first time. They were built and tested for it in M1-16b.
+  Exploit) meet a second action in play for the first time. They were built and tested for it in M1-16b, the off-hand attack
+  and Nick in M1-16c-2. A crossbow shoots again in Onslaught's action; no M1 hero can be refused a shot for loading.
 - Onslaught shares its turn with no other camp spend. M1 has no other, so a test ability stands in for one. Two cases wait
   for M2: scrolls and wands must join the rule (M2-03), and a camp spend that opens a fight does not count against the
   hero's first turn (M2-03, M2-04).
@@ -5301,12 +5304,15 @@ the plan says. Where the counts differ from the plan, or a case stayed unproven:
 - The Medicine bonus counted fails 11 tests in the ability's heal alone, and 17 where the potion shares it; the plan said 16.
 - "A rest refills camp pools" fails 10, as planned, when every refill does it, and from 1 to 11 in other readings of the
   same words. The named test fails in all of them.
-- No mutation that was run fails `ExtraActionsBudgetTests.A_save_missing_extraActions_is_a_format_error` (T1-M3 below), nor the case of
-  `VanguardKitTests.Onslaught_and_Patch_Up_share_a_turn` that starts with Onslaught.
+- Two cases failed under no mutation of the tasks, and each fails under one of the final review's fix wave.
+  `ExtraActionsBudgetTests.A_save_missing_extraActions_is_a_format_error` fails when the load names the missing field
+  wrongly; its first half is held twice (`JsonRequired` and the load's own check), so no single change fails that half.
+  `VanguardKitTests.Onslaught_and_Patch_Up_share_a_turn`, Onslaught first, fails when the camp flag bars every pool.
+- Every test the fix wave added failed under a change made for it.
 
 Versions and evidence: rules 38, save 26, `GenVersion` 1; the manifest hash moved with `abilities.json` and `classes.json`,
-and neither of the other two did; the name list did not move (2,897 entries, 344 retired). Core.Tests 9,296 → 9,362 (by task: 9,306,
-9,330, 9,351, 9,353, 9,362, 9,362); Analyzers.Tests 308.
+and neither of the other two did; the name list did not move (2,897 entries, 344 retired). Core.Tests 9,296 → 9,378 (by task: 9,306,
+9,330, 9,351, 9,353, 9,362, 9,362; the final review's fixes: 9,378); Analyzers.Tests 308.
 
 Implements, so far:
 
@@ -5326,29 +5332,54 @@ Carries, each also in its step:
   action pip.
 - To M2-03: scrolls and wands join the camp spend rule, with a Done-when box.
 - To M2-04: the pools of 2, with the two texts reworded; an Art is not the `onslaught` hook; the opener's camp spend;
-  `timescale:surge` stays excluded.
+  `timescale:surge` stays excluded. From the final review, with a Done-when box: a check that an ability that heals is paid
+  from a pool or an item, and one that ties the effect kind `action.extra` to the `onslaught` hook.
 - To M2-20: a camp gives back Onslaught, with a Done-when box.
 
 Deferred, no step named: (filled in by the lead; "none" if none).
 
 Deferred minors of the task reviews, by task. None changes what ships: (filled in by the lead from each task's review).
-All were open when these notes were written; the lead decides after the final review which are fixed.
-- Task 1: a doc line of `GameState.CheckOpenerCharge` is overlong (T1-M1), and so is one of `Turns.MarkOpener` (T1-M2).
-- Task 1: no mutation that was run fails `A_save_missing_extraActions_is_a_format_error` (T1-M3).
+The final review's fix wave closed most of them. It added tests and corrected documents and comments; no behaviour, version
+or content hash moved.
+
+Fixed:
+- Task 1: the overlong doc lines of `GameState.CheckOpenerCharge` (T1-M1) and `Turns.MarkOpener` (T1-M2).
+- Task 1: `A_save_missing_extraActions_is_a_format_error` has a mutation that fails it, above; the test did not change (T1-M3).
+- Task 2: an overlong comment line of `OnslaughtHookTests` (T2-M3).
+- Task 3: `CampSpendUsed` comes before `FullHealth`: `PatchUpTests.CampSpendUsed_comes_before_FullHealth`, with a fixture
+  heal on a camp pool (T3-M2).
+- Task 3: two overlong lines, in `Resolution.cs` and `PropertyDefinition.cs` (T3-M3).
+- Task 4: the summary of `HeroCreationTests.A_created_Vanguard_holds_exactly_its_class_grants` names the two new abilities
+  (T4-M1), and an overlong summary line of `ClassLinkTests` is wrapped (T4-M2).
+- Task 4: the row of Onslaught in `CreatedHeroTests.Every_granted_action_is_usable_or_greyed_by_name` checks the extra action
+  (T4-M3).
+- Task 5: the Onslaught-first case of `VanguardKitTests.Onslaught_and_Patch_Up_share_a_turn` has a mutation that fails it,
+  above; the test did not change (T5-M1).
+- Task 5: the seed search of the opener's pin stops at a limit and fails with a message (T5-M2), and so does the one in
+  `OnslaughtHookTests`.
+- Task 5: `VanguardKitTests.The_kit_replays_from_its_log` checks that the turn after Onslaught has one action (T5-M3).
+- Task 5: an overlong comment line of `VanguardKitTests` (T5-M4).
+- Final review: an item's Onslaught is a camp spend (`VanguardKitTests.A_gear_granted_onslaught_is_a_camp_spend`); Stand,
+  Escape and Retrieve take the second action (`OnslaughtHookTests.Stand_Escape_and_Retrieve_take_the_second_action`); a denied
+  action is named before the pool's reasons (`OnslaughtHookTests.A_denied_action_is_named_before_the_pools_reasons`); the
+  loader's rules for Onslaught's cost and pool have rows for more wrong values.
+
+Open, carried to M2-04:
+- An ability that heals and is paid by nothing loads and heals without limit; only a class's rest tool is checked for a
+  pool. No shipped record is one; `PatchUpTests.An_unpaid_heal_loads_and_heals_without_limit` pins it.
+- Nothing ties the effect kind `action.extra` to the `onslaught` hook.
+
+Open, with no step:
 - Task 2: `OnslaughtHookTests.The_hook_loads_from_JSON` proves only that the hook's name parses (T2-M1).
-- Task 2: the loader leaves the kind, the pool count, the damage and the effects of an `onslaught` record open (T2-M2).
-- Task 2: a comment line of `OnslaughtHookTests` is overlong (T2-M3).
+- Task 2: the loader leaves the kind, the pool count, the damage and the effects of an `onslaught` record open (T2-M2). The
+  final review tried such records: they do only what their author wrote.
 - Task 3: the heal is paid once for each target, always to the user. That is right only while the loader asks a `heal` for a
   self target and no `resolve`, and only a comment says so (T3-M1).
-- Task 3: `PatchUpTests.Every_other_action_bar_reason_comes_before_FullHealth` has no row for `CampSpendUsed` (T3-M2).
-- Task 3: two overlong lines, in `Resolution.cs` and `PropertyDefinition.cs` (T3-M3).
 - Task 3: of the events after the heal, the preview keeps only the ends of cured conditions; another event added there later
   would be dropped unseen (T3-M4).
-- Task 4: the summary of `HeroCreationTests.A_created_Vanguard_holds_exactly_its_class_grants` does not name the two new
-  abilities (T4-M1).
-- Task 4: a summary line of `ClassLinkTests` is overlong. The class it names, `VanguardKitTests`, exists since Task 5 (T4-M2).
-- Task 4: the rows of Onslaught in `CreatedHeroTests` do not look at the extra action; `OnslaughtHookTests` does (T4-M3).
 - Task 4: in `ClassCheckTests` and `VanguardCheckTests`, `Ungranted` is also given to theory rows that do not need it (T4-M4).
+- Task 5: the test of Done-when box 4 meets Onslaught with one kind of other camp spend, a bonus action for the user; a camp
+  spend that costs the action meets it only as an opener (T5-M5).
 
 Final review: (filled in by the lead).
 

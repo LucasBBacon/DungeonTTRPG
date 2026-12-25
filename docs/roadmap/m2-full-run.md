@@ -267,6 +267,15 @@ charged turn. `offerExcludes` keeps `timescale:surge` (VG 7.11): the rule that a
 spends a camp pool reads the pool record, not the folded refill tag (AB 6.2), so a retagged `pool.surge`
 would let Onslaught share a turn with a camp spend.
 
+Carried from M1-20b (final review), two content checks. Neither has anything to refuse in M1's content.
+- An ability that heals is paid from a pool or an item, and that pool is not a `turn` pool (DH 12.1: no free
+  healing). Today an `atWill` record of cost `none` with a `heal` loads and heals at every use, in and out of
+  combat; `content.DH21.MissingRestDefensiveTool` asks a pool only of a class's rest tool.
+  `PatchUpTests.An_unpaid_heal_loads_and_heals_without_limit` pins it.
+- The effect kind `action.extra` and the hook `onslaught` go together: a feature or option that declares the
+  kind links an ability with the hook, and one that links such an ability declares the kind. Today nothing
+  compares them, so a class's budget checks could miss a second action.
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -279,6 +288,8 @@ would let Onslaught share a turn with a camp spend.
   and the band, and measures or fails a condition's later damage and a
   linked `weaponAttack`; `TechniquePickerSize` over every set that
   `offerExcludes` allows (carried from M1-20a-2).
+- [ ] Two content checks pass, each with a failing fixture: an ability that heals is paid from a pool or an
+  item; `action.extra` and the `onslaught` hook go together (carried from M1-20b).
 
 ### M2-05 Shared spellbook
 

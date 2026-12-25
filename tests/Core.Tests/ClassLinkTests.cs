@@ -15,9 +15,10 @@ namespace Dungeon.Core.Tests;
 /// <summary>
 /// M1-20a-1 Task 2: the Vanguard's ability records, the <c>ability</c> link from a feature or an option, and the pins that
 /// the three Techniques change nothing in play until their steps grant them (Press and Hew 20d; Empower 20e). Onslaught and
-/// Patch Up are granted since M1-20b (<see cref="VanguardKitTests"/>, <see cref="PatchUpTests"/>). What keeps the three out of play is that no unit holds
-/// one. A hand-built unit that does is another matter: a held Hew or Empower does nothing, and a held Press acts, since it is
-/// offered, paid and pushes (<see cref="A_held_Press_pushes_already_without_its_size_limit"/>).
+/// Patch Up are granted since M1-20b (<see cref="VanguardKitTests"/>, <see cref="PatchUpTests"/>). What keeps the three out
+/// of play is that no unit holds one. A hand-built unit that does is another matter: a held Hew or Empower does nothing, and a
+/// held Press acts, since it is offered, paid and pushes
+/// (<see cref="A_held_Press_pushes_already_without_its_size_limit"/>).
 /// </summary>
 public class ClassLinkTests
 {

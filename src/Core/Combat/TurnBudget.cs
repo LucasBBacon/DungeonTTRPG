@@ -44,7 +44,10 @@ public readonly record struct TurnBudget(
     /// <summary>The most attacks one Attack action may make (M1-16b-2 WA-38); bounds <c>RulesContext.WithAttacksPerAction</c>.</summary>
     public const int MaxAttacksPerAction = 4;
 
-    /// <summary>The most actions a unit may have each turn (M1-16b-2 WA-38); bounds <c>RulesContext.WithActionsPerTurn</c>.</summary>
+    /// <summary>
+    /// The most actions a unit may have each turn (M1-16b-2 WA-38); bounds <c>RulesContext.WithActionsPerTurn</c>, caps
+    /// <c>Turns.ActionsPerTurn</c> and bounds <see cref="ExtraActions"/> (M1-20b plan calls 3 and 4).
+    /// </summary>
     public const int MaxActionsPerTurn = 2;
 }
 

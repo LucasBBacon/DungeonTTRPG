@@ -2919,7 +2919,10 @@ Carried from M1-20a-1, by PR:
   in both orders, with a fixture ability on a second camp pool, since
   M1's content has one camp pool. An `onslaught` record that is no camp
   spend does not load
-  (`OnslaughtHookTests.A_broken_onslaught_record_is_refused`).
+  (`OnslaughtHookTests.A_broken_onslaught_record_is_refused`), and an
+  item that grants one pays its charge on top of the camp pool, so it is
+  held to the same rule
+  (`VanguardKitTests.A_gear_granted_onslaught_is_a_camp_spend`).
   Limits: a scroll read and a wand charge do not pass the unit pools
   (M2-03); a camp spend made as an opener, before round 1, does not
   count against the round-1 turn

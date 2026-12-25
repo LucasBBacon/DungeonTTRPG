@@ -1,6 +1,7 @@
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
+using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
@@ -26,8 +27,17 @@ public class VanguardKitTests
     private static readonly UnitId F = new(2);
 
     // The shipped rules, and two more abilities that spend one more camp pool: M1's content has Onslaught's alone.
-    private static readonly RulesContext R = RulesContext.Create(
-        ItemFixtures.Repository(),
+    private static readonly RulesContext R = RulesOn(ItemFixtures.Repository());
+
+    // As R, with the Toll-Taker's Shield granting a second onslaught record in place of Raise. No shipped property does.
+    private static readonly RulesContext Gear = RulesOn(ItemFixtures.RepositoryWith(ClassRecordKit.Swap(
+        "abilities/abilities.json",
+        "\"cost\": \"bonus\", \"target\": {\"shape\": \"self\"}, \"hook\": \"raise\"",
+        "\"cost\": \"none\", \"pool\": {\"id\": \"pool.surge\", \"count\": 1}, \"target\": {\"shape\": \"self\"}, "
+            + "\"hook\": \"onslaught\"")));
+
+    private static RulesContext RulesOn(ContentSet content) => RulesContext.Create(
+        content,
         pools: [new(RitePool, RefillTag.Camp, _ => 1)],
         abilities:
         [
@@ -49,9 +59,9 @@ public class VanguardKitTests
             s with { Units = s.Units.SetItem(s.Units.IndexOf(u), u with { Hp = hp, Abilities = [.. u.Abilities, Rite] }) }, H, F);
     }
 
-    private static GameState Ok(GameState s, Command c)
+    private static GameState Ok(GameState s, Command c, RulesContext? rules = null)
     {
-        var r = Engine.Apply(s, c, R);
+        var r = Engine.Apply(s, c, rules ?? R);
         Assert.True(r.Ok, r.Error.ToString());
         return r.State;
     }
@@ -81,28 +91,49 @@ public class VanguardKitTests
         Assert.Equal(0, Pools.Current(R, s, H, pool));
     }
 
-    // pin (AB 6.4; M1-10 rulings 5, step 9): an opener's camp spend is made before round 1, so its flag is clear on the striker's round-1
-    // turn, though its action is charged to that turn, and Onslaught is usable on it. M1's content cannot reach this: its one
-    // camp spender is a self ability in combat only. M2-03 and M2-04 decide it for scrolls, slots and Arts.
+    /// <summary>
+    /// An item's Onslaught is a camp spend too: the item's charge is paid on top of the unit's camp pool, not in its place. So
+    /// it shares a turn with no other camp spend, in either order, and gives a Vanguard no second Onslaught: both spend
+    /// <c>pool.surge</c>, which holds 1 (M1-20b final review, HOOK-1).
+    /// </summary>
+    [Theory]
+    [InlineData(RaiseTests.Raise, Rite, CommandError.CampSpendUsed)]
+    [InlineData(Rite, RaiseTests.Raise, CommandError.CampSpendUsed)]
+    [InlineData(RaiseTests.Raise, Onslaught, CommandError.NoUsesLeft)]
+    [InlineData(Onslaught, RaiseTests.Raise, CommandError.NoUsesLeft)]
+    public void A_gear_granted_onslaught_is_a_camp_spend(string first, string second, CommandError error)
+    {
+        var hero = ClassFixtures.Created(1, 1, 1);
+        hero = hero with { Abilities = [.. hero.Abilities, Rite] };
+        var s = GameState.Create(ClassFixtures.Field, [hero, ToughFoe(2, 2, 1)], ClassFixtures.FieldSeed, hero: H);
+        s = InFight(Arm(Gear, s, H, null, RaiseTests.TollTakers), H, F);
+        Assert.Equal(CommandError.None, AbilityUse.CheckUsable(Gear, s, H, second));
+
+        var r = Engine.Apply(s, Self(first), Gear);
+
+        Assert.True(r.Ok, r.Error.ToString());
+        Assert.Equal(first == RaiseTests.Raise ? 1 : 0, r.Events.OfType<ItemChargeSpent>().Count());
+        var budget = r.State.FindUnit(H)!.Budget;
+        Assert.Equal((true, first == Rite ? 0 : 1), (budget.CampSpent, budget.ExtraActions));
+        Assert.Equal(first == Rite ? 1 : 0, Pools.Current(Gear, r.State, H, "pool.surge"));
+        Assert.Equal(error, AbilityUse.CheckUsable(Gear, r.State, H, second));
+        AssertRefused(Gear, r.State, Self(second), error);
+    }
+
+    // pin (AB 6.4; M1-10 rulings 5, step 9): an opener's camp spend is made before round 1, so its flag is clear on the
+    // striker's round-1 turn, though its action is charged to that turn, and Onslaught is usable on it. M1's content cannot
+    // reach this: its one camp spender is a self ability in combat only. M2-03 and M2-04 decide it for scrolls, slots and
+    // Arts.
     [Fact]
     public void A_camp_spend_made_as_an_opener_does_not_bar_Onslaught_on_the_round_1_turn()
     {
-        GameState Opened(ulong seed)
-        {
-            var hero = ClassFixtures.Created(1, 1, 1);
-            hero = hero with { Abilities = [.. hero.Abilities, Bolt] };
-            return Ok(
-                GameState.Create(ClassFixtures.Field, [hero, ToughFoe(2, 2, 1)], seed, hero: H),
-                new UseAbilityCommand(H, Bolt, new UnitsTarget([F])));
-        }
+        var hero = ClassFixtures.Created(1, 1, 1);
+        hero = hero with { Abilities = [.. hero.Abilities, Bolt] };
+        GameState Calm(ulong seed) => GameState.Create(ClassFixtures.Field, [hero, ToughFoe(2, 2, 1)], seed, hero: H);
+        var opener = new UseAbilityCommand(H, Bolt, new UnitsTarget([F]));
+        ulong seed = SeedWhere(Calm, x => Engine.Apply(x, opener, R), r => r.Ok && r.State.Combat?.HoldsTurn(H) == true);
 
-        ulong seed = 1;
-        while (Opened(seed).Combat?.HoldsTurn(H) != true)
-        {
-            seed++;
-        }
-
-        var s = Opened(seed);
+        var s = Ok(Calm(seed), opener);
         var budget = s.FindUnit(H)!.Budget;
         Assert.Equal((1, false, 0L), (budget.ActionsUsed, budget.CampSpent, Pools.Current(R, s, H, RitePool)));
 
@@ -151,7 +182,7 @@ public class VanguardKitTests
         Assert.Equal((0, 1), Left(s));
     }
 
-    // Attack, Onslaught, attack again and Patch Up, in one turn; then a turn in which Onslaught's action is gone.
+    // Attack, Onslaught, attack again and Patch Up, in one turn; then one attack in the next turn, which has one action again.
     // Unarmed, since the kit's weapon pushes the foe out of reach.
     private static readonly Command[] Script =
     [
@@ -187,6 +218,10 @@ public class VanguardKitTests
         var (final, events) = Play();
         Assert.Equal(3, events.OfType<AttackRolled>().Count(e => e.Attacker == H));
         Assert.Equal(new HealApplied(H, HealSource.Ability, 8, 8, 0, 17), Assert.Single(events.OfType<HealApplied>()));
+
+        // The next turn's one attack is its last action: Onslaught's is gone.
+        AssertRefused(
+            R, Script[..7].Aggregate(Fight(9), (s, c) => Ok(s, c)), Command(H, F, AttackMode.Unarmed), CommandError.NoActionLeft);
 
         string text = new CommandLog(ClassFixtures.FieldSeed, [.. Script]).Save();
         var log = CommandLog.Load(text);

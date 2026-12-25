@@ -93,8 +93,9 @@ public class CreatedHeroTests
         Assert.Equal(id == "act.shove" ? new GridPos(3, 1) : new GridPos(2, 1), r.State.FindUnit(F)!.Pos);
         var budget = r.State.FindUnit(H)!.Budget;
         Assert.Equal(
-            (id == "act.dash" ? 6 : 0, id == "act.disengage", id is "act.drop_prone" or "ability.vanguard.onslaught" ? 0 : 1),
-            (budget.MovementGranted, budget.Disengaged, budget.ActionsUsed));
+            (id == "act.dash" ? 6 : 0, id == "act.disengage", id is "act.drop_prone" or "ability.vanguard.onslaught" ? 0 : 1,
+                id == "ability.vanguard.onslaught" ? 1 : 0),
+            (budget.MovementGranted, budget.Disengaged, budget.ActionsUsed, budget.ExtraActions));
     }
 
     /// <summary>Out of combat: what needs a fight says so, and what targets the foe starts one.</summary>
