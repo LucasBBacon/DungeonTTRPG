@@ -5628,17 +5628,52 @@ Deferred minors, known before the build. The first and the third name no step, o
 - A load does not check that a Cleave's question follows a Cleave: it holds no rules. The answer does, by the turn's
   `verb.cleave` key. A save edited after a real Cleave can still name another foe in reach, or other Exploit dice, as it
   could at a Cleave's reaction question. The final review tried such saves. One whose second target was changed to
-  another foe in reach moves the Cleave's hit to that foe. One whose Technique pool was emptied throws when the charge is
-  taken; one whose Cleave mark is gone, or whose second target is out of reach, throws at either answer, where a load
-  should refuse the file. No honest play reaches any of them. Carried to M2-23, without a box.
+  another foe in reach moves the Cleave's hit to that foe. One whose Technique pool was emptied throws when the charge
+  is taken; one whose Cleave mark is gone, or whose second target is out of reach, throws at either answer, where a load
+  does not refuse the file. No honest play reaches any of them. Carried to M2-23, which decides, without a box.
 - No created hero cleaves with Exploit in M1, so that the first hit's Exploit closes after the Cleave's answer is tested
   on a party unit with a monster's profile (`CleaveTests.A_Cleaves_step_7_keeps_the_primarys_Exploit`).
 - The mark check does not hold that a feature lists the option, nor that the option spends `pool.techniques` (from
   M1-20a-2): M2-04.
 
-Deferred minors of the task reviews: (filled in by the lead).
+Deferred minors of the task reviews, by task. None changes what ships. All eight task reviews passed without a blocking
+finding. The final review's fix commit answered five of these with tests (`ifKills` on a Receive; the random fights
+reaching `ifKills` payments; and three pins on a Cleave's question), and the docs ones.
+- Task 1: immunity is tested at the question, not on the off-turn path; the loader test does not assert that
+  `prop.keep_back` still names its charge; one fully qualified name in `WeaponAttack.cs`.
+- Task 2: the push guard looks the units up twice; no test puts a charge of damage and push on a too-large target; the
+  off-turn path is tested with a Medium leaver only; one doc line of about 160 characters.
+- Task 3: the summary of the created Vanguard's grants test is stale; `Two_Techniques_last_two_hits` makes one hit; one
+  doc line of about 133 characters.
+- Task 4: `Damage.Bounds` returns (0, 0) for an empty part list without checking the unit, though its comment says it
+  refuses an unknown one; that refusal is tested for a typed part only; the crit dice count is written twice in the
+  test file.
+- Task 5: the row of a target immune to slashing never reaches `CouldKill`; `CouldKill` reads the HP and the hit's own
+  bounds again for every candidate; the summary of `OffTurnCharge` is hard to read; no test has `ifKills` take a charge
+  that a weapon grants; two long lines in `TechniqueKit.cs`.
+- Task 6: no Cleave test takes a charge with a save, or a damage charge on a resisting second target; a doc line of
+  about 220 characters; a nested call inside a conditional; `Resolution.cs` is now about 2,500 lines. The plan's
+  mutation row "an answered Cleave does not raise its `VerbFired`" fails 8 tests as worded and 11 with the change in
+  `CleaveClosed` that the prototype made.
+- Task 7: four unused `using` lines; a broken script in the replay test reports badly; its helper lets any move or
+  ability use be refused; the preview test's loop over parts has no guard of its own, and four of its five rows have
+  no mutation behind them.
+- Task 8: two edited lines are wider than their neighbours.
+- One Core.Tests run of the plan's prototype aborted with the .NET runtime error 0x80131506 and then passed five times;
+  the Windows event log shows the same fault on 24 December, before this step's base. It did not come back in any
+  later run of this step (more than thirty whole runs). The cause is unknown.
 
-Final review: (filled in by the lead).
+Final review: six areas, each with a verifier for anything above Minor. Four on the code (charge damage and Press;
+the bounds and `ifKills`; the Cleave's question; the tests) found no Critical and no Important finding. Their random
+runs: 14,000 fights that paid about 11,000 Hews and 4,500 Presses, with the pool always between 0 and 2, never two
+charges on one hit and no Press on a target too large; `ifKills` against an oracle on 10,640 reaction hits with no
+mismatch; 12,448 orders of answers at a Cleave's questions, each saved and loaded at every question with the same
+result. Two on the documents found one Important finding (the Hew cap of VG 6.4 rule 7 was deferred to M2-04 in a table
+only: M2-04 now has the carry and a box) and ten minors. One fix commit answered all of it without changing behaviour:
+its only change under `src/` is a comment. It added 16 test cases, each shown to fail under the mutation that had
+survived, and three new carries: Press paid when its push stops short at once (M1-30, with a box; no M1 square does
+this yet), `ifKills` not knowing temporary HP (the Later entry "Bolstered", with a box), and the edited saves above
+(M2-23). A scoped re-review of that commit found every finding answered and two wording minors, fixed here.
 
 Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20e (Empower).
 
