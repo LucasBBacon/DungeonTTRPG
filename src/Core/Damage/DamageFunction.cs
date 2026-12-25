@@ -64,6 +64,60 @@ public static class Damage
     /// </summary>
     public static (DamageRoll Roll, GameState Next) Roll(GameState s, ImmutableArray<DamagePart> parts, bool crit)
     {
+        Check(parts);
+
+        // The combat stream; out of combat h:roll, added with D-22's halved input as one refactor (lead's call; M1-11
+        // rulings record 8 item 12).
+        var stream = s.Rng.Combat;
+        var rolled = ImmutableArray.CreateBuilder<PartRoll>(parts.Length);
+        foreach (var part in parts)
+        {
+            int count = DiceOf(part, crit);
+            var faces = ImmutableArray.CreateBuilder<int>(count);
+            long raw = part.Flat;
+            for (int d = 0; d < count; d++)
+            {
+                var (face, next) = Dice.Die(stream, part.Sides);
+                faces.Add(face);
+                raw = checked(raw + face);
+                stream = next;
+            }
+
+            rolled.Add(new PartRoll(part, faces.MoveToImmutable(), raw));
+        }
+
+        return (new DamageRoll(rolled.MoveToImmutable(), crit), s with { Rng = s.Rng with { Combat = stream } });
+    }
+
+    /// <summary>
+    /// The least and the most that a hit of <paramref name="parts"/> can deal to <paramref name="target"/> (M1-20d; VG 6.4 rule
+    /// 5): every die on 1, and every die on its highest face, each part through the target's ladder step for its type as
+    /// <see cref="Resolve"/> sends it. Both are the total of some roll, and no roll's total lies outside them, since a part's
+    /// dice are its own and the ladder never turns a higher amount into a lower one. The totals are before HP and the floors.
+    /// Pure: it draws nothing. Throws <see cref="ArgumentException"/> as <see cref="Roll"/> does, and for an unknown unit.
+    /// </summary>
+    public static (long Min, long Max) Bounds(RulesContext rules, GameState s, UnitId target, ImmutableArray<DamagePart> parts, bool crit)
+    {
+        Check(parts);
+        long min = 0;
+        long max = 0;
+        foreach (var part in parts)
+        {
+            int count = DiceOf(part, crit);
+            var step = StepFor(rules, s, target, part);
+            min = checked(min + Ladder.Apply(step, checked((long)part.Flat + count)));
+            max = checked(max + Ladder.Apply(step, checked(part.Flat + ((long)count * part.Sides))));
+        }
+
+        return (min, max);
+    }
+
+    // The dice a part draws: twice its own on a crit (DH 9).
+    private static int DiceOf(DamagePart part, bool crit) => crit ? checked(2 * part.Dice) : part.Dice;
+
+    // The parts Roll and Bounds take, or an ArgumentException naming the first bad one.
+    private static void Check(ImmutableArray<DamagePart> parts)
+    {
         for (int i = 0; i < parts.Length; i++)
         {
             var part = parts[i];
@@ -82,28 +136,6 @@ public static class Damage
                 throw new ArgumentException($"Damage part at index {i} takes its type from a weapon and has none yet.", nameof(parts));
             }
         }
-
-        // The combat stream; out of combat h:roll, added with D-22's halved input as one refactor (lead's call; M1-11
-        // rulings record 8 item 12).
-        var stream = s.Rng.Combat;
-        var rolled = ImmutableArray.CreateBuilder<PartRoll>(parts.Length);
-        foreach (var part in parts)
-        {
-            int count = crit ? checked(2 * part.Dice) : part.Dice;
-            var faces = ImmutableArray.CreateBuilder<int>(count);
-            long raw = part.Flat;
-            for (int d = 0; d < count; d++)
-            {
-                var (face, next) = Dice.Die(stream, part.Sides);
-                faces.Add(face);
-                raw = checked(raw + face);
-                stream = next;
-            }
-
-            rolled.Add(new PartRoll(part, faces.MoveToImmutable(), raw));
-        }
-
-        return (new DamageRoll(rolled.MoveToImmutable(), crit), s with { Rng = s.Rng with { Combat = stream } });
     }
 
     /// <summary>
