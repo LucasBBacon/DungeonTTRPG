@@ -4520,7 +4520,7 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
 - To M1-19c: the kit records and their checks; a run start that builds the hero, issues the kit and gives the supply; the
   starting coin; `CanWear` and full HP asserted at issue; the creation preview, with speed 5 and AC 18 and 16.
   [built in M1-19c]
-- To M1-20: Bar the Way reads the learned stances; the first abilities that spend a class pool. A Vanguard has one Onslaught
+- To M1-20: Bar the Way reads the learned stances [built in M1-20c]; the first abilities that spend a class pool. A Vanguard has one Onslaught
   for a whole M1 run, because its pool refills only at a camp. [the records exist since M1-20a-1; a hero holds Patch Up
   and Onslaught since M1-20b]
 - To M1-21: an event that grants abilities in mid-run; the talent and subclass picks on `UnitClass`, with a save bump; the
@@ -4920,9 +4920,9 @@ Implements, so far:
 | VG 6.7 | Momentum's flag and text | in play: M1-20f |
 | VG 7.2 | Patch Up's record and text; the `heal` block is self-only | in play: M1-20b (built); heals of an ally: M2-05 to M2-08 |
 | VG 7.3 | Onslaught's trigger and text | its record and play: M1-20b (built) |
-| VG 7.4, CL-6 | Bar the Way's subject, trigger, flag and text | in play: M1-20c |
+| VG 7.4, CL-6 | Bar the Way's subject, trigger, flag and text | in play: M1-20c (built) |
 | VG 9.2 | the flag block and `conditions.equiv.json` | `FlagNotCondition`: M1-20a-2 (built) |
-| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b (built) to 20f; the lockout rows (box 5): M1-20c |
+| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b and 20c (built) to 20f; the lockout rows (box 5): M1-20c (built), Drive Through's row: M1-21, the M2 rows: M2-04 |
 | VG-7 | | the cost `onEvent`: M2-04 |
 
 Carries, each also in its step:
@@ -4938,7 +4938,7 @@ Carries, each also in its step:
   - a check that a `techniquePush` belongs to a Technique (with M1-20d, below).
 - To M1-20a-2 (built), one deferred item: tests for the few loader behaviours that Tasks 5 and 6 probed by hand and that still have
   none (the list is in the step).
-- To M1-20b (built): Onslaught's record; the heal acts. To M1-20c: Bar the Way acts. To M1-20d: Press and Hew act, and
+- To M1-20b (built): Onslaught's record; the heal acts. To M1-20c (built): Bar the Way acts. To M1-20d: Press and Hew act, and
   Press's push reads `techniquePush`. To M1-20e: eight lines act. To M1-20f: Momentum acts.
 - To M1-20b (built) and M1-20d: an ability joins `grants` only in the commit that makes it act. Granted early, Patch Up
   is paid and heals nothing, and an `onHit` ability with damage beside an effect is paid and its damage dropped; the
@@ -4983,7 +4983,7 @@ Deferred minors of the task reviews, by task. None changes what ships:
 - Task 5: a forbidden effect kind on an Empower line loads unreported (T5-M5; carried to M1-20a-2, built).
 - Task 6: three texts repeat figures that live in the records: 1d4, 1 square, up to 2 (T6-M2; carried to M1-20d and 20e).
 - Task 6: the Momentum text says "On your turn" and "on your own turn" for one notion (T6-M3).
-- Task 6: the Bar the Way text does not tell granted movement from a raised speed (T6-M4; carried to M1-20c).
+- Task 6: the Bar the Way text does not tell granted movement from a raised speed (T6-M4; carried to M1-20c, built).
 - Task 6: the summary of `ClassTuningKind` says that the limit divides by the hit rate; the check carried to M1-20a-2
   divides nothing (T6-M5; carried to M1-20a-2, built).
 
@@ -5328,10 +5328,10 @@ Implements, so far:
 | VG 7.3 | Onslaught in play: the base option | its pool of 2, the Arts and `CampOptionBound`: M2-04; the refill: M2-20 |
 | AB 6.4 | an extra action is a camp spend by its record | scroll reads and wand charges: M2-03 (with a box); a camp spend as an opener: M2-03, M2-04 |
 | DH 12.1 | an ability's `heal`, for its user | heals of an ally: M2-05 to M2-08 |
-| VG 11 | Patch Up 1, Onslaught 1 | Bar the Way, Techniques, Momentum: M1-20c to 20f |
+| VG 11 | Patch Up 1, Onslaught 1 | Bar the Way: M1-20c (built); Techniques, Momentum: M1-20d to 20f |
 
 Carries, each also in its step:
-- To M1-20c: a Dash from Onslaught after a Bar the Way stop counts.
+- To M1-20c (built): a Dash from Onslaught after a Bar the Way stop counts.
 - To M1-20d and M1-20e: the tests that pin what is granted (the step lists them).
 - To M1-21: Grim Resolve and the refusal at full HP.
 - To M1-25: the two buttons and where each reason comes from, the heal line, the Dazed warning, and a public query for the
@@ -5399,6 +5399,77 @@ fixture-only in M1); the two carries to M2-04. No behaviour, version or content 
 parts found every finding answered and raised the one note above.
 
 Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20c (Bar the Way).
+
+### M1-20c notes for owners
+
+M1-20c ([plan](../superpowers/plans/2026-12-25-m1-20c-bar-the-way.md)). PR: (filled in by the lead). It is the fourth of
+seven PRs for M1-20.
+
+**What was built.** Bar the Way acts. When a Vanguard's opportunity attack hits a foe that is leaving its zone, the foe does
+not take the step and has no movement left this turn. It keeps its action and its bonus action. Movement it is granted
+afterwards counts, as by a Dash; a speed that rises afterwards gives nothing back. A miss does not stop it. **Nothing
+changes on screen:** the demo has no foe and no class until M1-25. Rules version 39, save version 27: older saves and
+command logs are refused. Done-when boxes 5 and 6 of M1-20 are ticked, box 5
+with limits (below).
+
+**Told to the owner, decided by the lead under the standing delegation.** The points below, the plan calls and the carries
+are all the lead's decisions. The owner has not ruled on any of them, and each can still be changed.
+1. **Only a hit stops.** A greatsword's Graze hurts on a miss and does not stop. The second target of a Cleave is not
+   stopped.
+2. **The step that was stopped costs nothing,** and the other units it would have provoked keep their reactions. After a
+   Dash the foe may try again, and a second Vanguard may stop it again.
+3. **A stop also ends what is left of a Lunging grant** taken before it. Free steps stay: Kiter's Step, and Driving's step
+   after a push. In M1 only foes are stopped, and no foe has these before M1-22, so none of it is seen in play yet.
+4. **Disengage still prevents the attack, and so the stop.** Taken after a stop it gives no movement.
+5. **The stance's text is new:** "When your opportunity attack hits, the target stops: it loses the movement it had left this
+   turn. Movement granted after that, as by a Dash, still counts; a raised speed gives none back."
+
+FYIs for the owner (no answer needed):
+- No foe knows of the stop until the enemy AI (M1-23) prices it. No foe plays before that step.
+- **What the tick of box 5 does not cover.** The lockout test covers the 32 mixes of M1's conditions with which its foe comes
+  to a stop, and all 2,048 mixes that may land on it afterwards. The acts it compares are eight that are no weapon attack
+  (standing up also in the first part). Of the design's table, row 1 is built for a foe that leaves
+  the zone; that a Receive hit or a slip past stops, and that Retort Strike never does, waits for M2-04. Drive Through's row
+  waits for M1-21, which builds that talent. The rows that need Square Up, the Redoubt, Topple II, Teetering, Earthshaker,
+  Domino, Stance Drill, Spurred or a slip past wait for M2-04. Each has a box there.
+
+Plan calls (the plan gives the reasons):
+1. `leaveZone` only.
+2. Rules 39 and save 27.
+3. Three budget fields: the marker, and the granted and used movement at the stop.
+4. What a load refuses: baselines out of range or without the marker, a stop outside combat or in an opener's charge.
+   More used than granted since the stop loads, and reads as no movement left.
+5. The stop is written inside the opportunity attack, from its first attack roll.
+6. A new event, `MovementStopped`.
+7. One query, `Threat.WouldStop`, for the engine and later the AI.
+8. Free steps are not movement, so a stopped unit still takes them.
+9. A Lunging grant taken before the stop ends.
+10. The text is reworded; only the display hash moves.
+11. The lockout test checks the invariant itself, and the rows that M1 can make today.
+12. The client gets no case for the new event before M1-25.
+
+| Id | Built in M1-20c | Left |
+|---|---|---|
+| VG 7.4, CL-6 | the stop on `leaveZone` | `setHit`, `slipPast`: M2-04; `nonMinion`: M1-22; the marks on screen: M1-25 |
+| VG 12.1 | the invariant over the M1 conditions; the rows M1 can make today, row 1 for `leaveZone` | Drive Through's row: M1-21; the rest of row 1 and the other rows: M2-04 |
+| VG-16 | the query that names the stop | its price: M1-23 |
+| RR 6.3 (M1-20), CL 14 | the speed-raise test; the lockout test for the M1 rows | Challenged, Spurred, slip past: M2-04 |
+
+Carries, each also in its step: M1-20e (Prone by Empower on Topple); M1-21 (Drive Through's row, with a box); M1-22
+(`nonMinion` holds for the stop; Driving and Lunging on a stopped foe, with a box); M1-23 (the price, the reroute and the
+party suggestion, with a box); M1-25 (the marks, the event's case, a public query, with a box); M1-38 (the two rates, with a
+box); M2-04 (the other two triggers, the first foe with the stance, the rest of VG 12.1, with a box).
+
+Test numbers that moved: Core.Tests 9,378 to 9,456; Analyzers.Tests 308, unchanged. Renamed:
+`CreatedHeroTests.A_hero_with_and_without_its_stance_plays_the_same` (now `…_until_its_opportunity_attack_hits`), and the
+two version tests, `PersistenceTests.The_save_version_is_twenty_seven` and
+`RunConfigTests.Gen_version_is_one_and_rules_version_is_thirty_nine`.
+
+Deferred minors of the task reviews: (filled in by the lead).
+
+Final review: (filled in by the lead).
+
+Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20d (Press and Hew).
 
 ### AR 17.1 on the M1 data
 
@@ -5552,4 +5623,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-20c, Bar the Way of [M1-20](m1-vertical-slice.md#m1-20-vanguard-level-1-kit), once M1-20b is merged.
+**Next step to start:** M1-20d, Press and Hew of [M1-20](m1-vertical-slice.md#m1-20-vanguard-level-1-kit), once M1-20c is merged.

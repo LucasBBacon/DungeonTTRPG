@@ -908,6 +908,13 @@ the claim is checked, not assumed (6.4 rule 8).
 - **Policy:** rides the opportunity attack, `always`, `nonMinion`
   (`notWhileSquaredUpElsewhere` for a Redoubt with an active Square Up,
   7.12). Pool-free; counts 0.
+- **As built in M1-20c:** `leaveZone` acts. The opportunity attack that
+  hits writes the marker into the mover's turn budget with the granted
+  and used movement at that moment, before the step, which is then not
+  taken and costs nothing. A miss, a Graze and a Cleave's second target
+  do not stop. The stop also ends what is left of a Lunging grant.
+  `MovementStopped` reports it, and `Threat.WouldStop` answers it ahead
+  of time for VG-16.
 - **AI precondition (VG-16).** The enemies 11.1 opportunity-cost term
   prices *known* reaction triggers as state, the stop included, as
   Interpose is previewed. This ships in M1, so monsters neither walk
@@ -2251,7 +2258,7 @@ Collisions with walls and units apply. Pushes stop before hazards
 | Dip guards (classes 7.7) | Class-level reads on ranks, Hew, subclass and capstone. **M4 proposal:** the creation stance is granted only when the Vanguard is the first class | Met; M4 item |
 | 2 kit potions (DH 12.4) | 7.10 | Met |
 | Grapple talents owed (weapons 17.11) | `onShoveSuccess`, `onGrappleSuccess` | Partly met; Throw Later |
-| Composite-lockout test (classes 14) | 12.1 | Owed |
+| Composite-lockout test (classes 14) | 12.1 | Partly met: the M1 rows in M1-20c (`CompositeLockoutTests`); Drive Through's row owed, M1-21; the rest owed, M2-04 |
 | `NameCollision` (classes 10) | Renames in the header | Met; naming pass |
 | `effectKinds`, subject and trigger on every feature (classes 14; trinkets 11) | 7.13, one row per core, talent and subclass feature, rank and Art | Met; registry pass owed; the condition equivalence table (9.2) owed |
 | Offer lanes, `triggerMenu`, default policies, creation defaults, ladder preview (classes 14) | 7.11, 7.12, 7.14 | Met |
@@ -2280,6 +2287,15 @@ Each case states its expected outcome; the test confirms it.
 | Domino link | One link, inside the 3-square sum; no second link |
 | Stance Drill (both stances live) | One reaction covers both; no double stop |
 | Every movement source after a stop: Dash, bonus-action Dash, Onslaught Dash, Spurred, slip past (now provoking a Redoubt), forced movement by allies | Each adds movement as normal; only the current segment was stopped |
+
+**As built in M1-20c:** `CompositeLockoutTests` checks the invariant, by
+eight acts that are no weapon attack, over the 32 sets of the eleven M1
+conditions with which the test's foe comes to a stop (there also Stand),
+and over all 2,048 sets held after a stop. It has the rows that M1's
+records can make: Bar the Way alone on `leaveZone`, Prone, Grappled and
+Prone, and movement after a stop by a Dash, a bonus-action Dash (a
+fixture), an Onslaught Dash and an ally's push. Drive Through's row is
+M1-21's; the rest of row 1 and the other rows are M2-04's.
 
 ## 13. Data, validation and simulator
 

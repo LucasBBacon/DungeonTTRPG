@@ -276,6 +276,19 @@ Carried from M1-20b (final review), two content checks. Neither has anything to 
   kind links an ability with the hook, and one that links such an ability declares the kind. Today nothing
   compares them, so a class's budget checks could miss a second action.
 
+Carried from M1-20c:
+- `setHit` and `slipPast` stop through the same `Resolution.Stop` and the same marker; `Threat.WouldStop` then
+  takes the trigger. A Receive's hit stops nothing until then (`BarTheWayTests.A_Receive_hit_does_not_stop`).
+- The first foe that holds the stance stops heroes (`BarTheWayTests.A_foe_with_the_stance_stops_a_party_mover`,
+  on a state written by hand: a load refuses a foe with a class until then). The marker lasts until its holder's
+  next turn start, not its turn end: read a move granted on another unit's turn (Spurred) with that in mind.
+- The rows of VG 12.1 that M1 has no records for join `CompositeLockoutTests`: the rest of row 1 (a Receive hit and
+  a slip past stop; Retort Strike, also by `wardensReach`, never does); a Squared-Up unit that Disengages (CL 14's
+  "with Challenged"); a slip past a Redoubt; Topple II's push; the single Redoubt; Wrecker with a Redoubt; Square Up
+  with a stop on a second hostile; Teetering; Earthshaker; the Domino link; Stance Drill (M1-20c's
+  `BarTheWayTests.A_unit_with_two_stances_that_stop_stops_once` is redone on the real second stance); and Spurred and
+  the slip past as movement after a stop. A row whose record comes in a later step moves there by name.
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -290,6 +303,8 @@ Carried from M1-20b (final review), two content checks. Neither has anything to 
   `offerExcludes` allows (carried from M1-20a-2).
 - [ ] Two content checks pass, each with a failing fixture: an ability that heals is paid from a pool or an
   item; `action.extra` and the `onslaught` hook go together (carried from M1-20b).
+- [ ] Every row of VG 12.1 is a passing test, or is carried by name to the step that builds its record
+  (carried from M1-20c).
 
 ### M2-05 Shared spellbook
 

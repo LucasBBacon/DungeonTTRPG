@@ -1101,7 +1101,8 @@ attack of the same Attack action, a Nick attack included.
     **(agreed 2026-11-27, roadmap D-18; M1-10 rulings 2.2)**. A stopped
     unit's movement left is the movement granted after the stop minus
     the movement it uses after the stop **(lead's call, confirmed by the
-    client 2026-11-27; M1-10 rulings 8 item 6)**.
+    client 2026-11-27; M1-10 rulings 8 item 6)**. **As built in
+    M1-20c:** Bar the Way does this on `leaveZone`.
   - **Slip past:** where a feature makes a slip-past provoke (the
     `slipPast` trigger), it resolves after a successful slip-past check
     (ability model 7.2), before the step that moves the hostile through
