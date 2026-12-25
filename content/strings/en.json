@@ -280,7 +280,7 @@
     {"key": "prop.wide_cleave.name", "text": "Wide Cleave", "field": "name"},
     {"key": "prop.wide_cleave.text", "text": "The Cleave second target may be any hostile adjacent to you or to the first target within reach.", "field": "line"},
     {"key": "stance.bar_the_way.name", "text": "Bar the Way", "field": "name"},
-    {"key": "stance.bar_the_way.text", "text": "When your opportunity attack hits, the target stops: it loses the movement it had left. Movement it gains later this turn still counts.", "field": "line"},
+    {"key": "stance.bar_the_way.text", "text": "When your opportunity attack hits, the target stops: it loses the movement it had left this turn. Movement granted after that, as by a Dash, still counts; a raised speed gives none back.", "field": "line"},
     {"key": "subclass.vanguard.weaponmaster.name", "text": "Weaponmaster", "field": "name"},
     {"key": "subclass.vanguard.weaponmaster.preview", "text": "Weaponmaster: control, not damage; best with two different verbs.", "field": "line"},
     {"key": "talent.vanguard.drive_through.name", "text": "Drive Through", "field": "name"},

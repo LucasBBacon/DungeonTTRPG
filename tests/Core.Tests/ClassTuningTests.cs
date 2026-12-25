@@ -86,7 +86,7 @@ public class ClassTuningTests
     [InlineData("feature.vanguard.onslaught.text", "Once per camp, on your turn, take one more action this turn.")]
     [InlineData("option.vanguard.press.rank1.text", "Push the target 1 square.")]
     [InlineData("option.vanguard.hew.rank1.text", "The hit deals 1d4 more damage of the weapon's type.")]
-    [InlineData("stance.bar_the_way.text", "When your opportunity attack hits, the target stops: it loses the movement it had left. Movement it gains later this turn still counts.")]
+    [InlineData("stance.bar_the_way.text", "When your opportunity attack hits, the target stops: it loses the movement it had left this turn. Movement granted after that, as by a Dash, still counts; a raised speed gives none back.")]
     [InlineData("empower.push.rank1.text", "Push the target up to 2 squares.")]
     public void The_texts_say_the_rule(string key, string text) =>
         Assert.Equal((StringField.Line, text), (ItemFixtures.Repository().Find<StringEntry>(key)!.Field, ItemFixtures.Repository().Find<StringEntry>(key)!.Text));
