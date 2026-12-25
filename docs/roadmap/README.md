@@ -5402,7 +5402,8 @@ Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20c (Bar 
 
 ### M1-20c notes for owners
 
-M1-20c ([plan](../superpowers/plans/2026-12-25-m1-20c-bar-the-way.md)). PR: (filled in by the lead). It is the fourth of
+M1-20c ([plan](../superpowers/plans/2026-12-25-m1-20c-bar-the-way.md)).
+PR: [#145](https://github.com/LucasBBacon/DungeonTTRPG/pull/145). It is the fourth of
 seven PRs for M1-20.
 
 **What was built.** Bar the Way acts. When a Vanguard's opportunity attack hits a foe that is leaving its zone, the foe does
