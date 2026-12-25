@@ -1062,7 +1062,7 @@ rows and lead's calls 1–17). Owner answers, 2026-12-09:
 6. Only party users are asked the own-turn step-7 `onHit` choice. A foe's own-turn step 7 is skipped (`never`) until
    M1-23's scorer answers it (carried to M1-23).
 7. At most one `onHit` ability is taken per hit, offered in ordinal id order. **Provisional:** reread in M1-16e and
-   M1-20 (carried there).
+   M1-20 (carried there). [Reread in M1-20d, and kept by the lead; the answer stays the owner's to change.]
 
 Plan calls (one line each; the plan has the detail):
 1. `AttackKind { Melee, Reach, Throw, Launcher, Improvised, Unarmed }` is derived from the mode input, the weapon and the
@@ -1308,7 +1308,8 @@ Lead's calls (one line each; the plan has the detail):
    only `true`; the preview's `Declinable` does not depend on the input. Declined: accepting it anywhere as a no-op;
    refusing it whenever the verb is off; a `VerbDeclined` preview field.
 7. Cleave re-enters at step 2 with its own reaction window, which may ask (the frame gains `Secondary` and
-   `PrimaryExploit`); no step 7; weapon dice plus `min(0, Strength)` only; the key is spent when the roll is made; one
+   `PrimaryExploit`); no step 7 [since M1-20d the hit asks its own step 7 on the user's own turn, for the abilities the
+   user holds: M1-20d call 12]; weapon dice plus `min(0, Strength)` only; the key is spent when the roll is made; one
    `verb.cleave` key per wielder, so a handaxe pair cleaves once per turn. Candidates walk `Areas.BurstSquares(1,
    anchor)` row-major. Declined: a window run by policy only (breaks W 7.6 for ask-me units); raising `ExploitApplied`
    before step 12.
@@ -1575,7 +1576,7 @@ Lead's calls (one line each; the plan has the detail):
 14. "Condition-applying" means any effect of the condition kind. Such an ability is skipped whole on a reaction, and
     the reader goes on to the next payable charge.
 15. `OnHitPolicy` holds only `Never` and `Always` (owner answer 13). Declined: adding `IfKills` and `Ask` now, behind a
-    refusal no player could reach.
+    refusal no player could reach. [`IfKills` since M1-20d; `Ask`: M1-25.]
 16. Party only: the command refuses `Always` on a non-party unit with the new `OnHitPolicyIsPartyOnly`, and the state
     check refuses it too. Declined: reusing `AskMeIsPartyOnly` (a wrong label). M1-23 lifts this.
 17. The policy lasts for the run (AB 7.3): it is not cleared when a fight starts or ends.
@@ -1691,7 +1692,8 @@ in M1-16e-2 to M1-16e-4:
     Converted, Far-flight, Settled Aim and Quick Lunge. Rules 18, no save bump.
 
 Lead's calls promoted by the owner (binding):
-- Q5: W 7.5 is followed literally. A taken `onHit` is chosen and paid before the damage roll. M1-20 keeps the reread.
+- Q5: W 7.5 is followed literally. A taken `onHit` is chosen and paid before the damage roll. M1-20 keeps the reread
+  [reread in M1-20d, call 7: nothing changes].
 - Keep Back (M1-16e-3) follows the off-turn policy. Under the default `Never` it stays silent.
 - Rule 10 is handled with no spec change (lead's call 5).
 
@@ -4611,9 +4613,9 @@ the carries are all the lead's decisions. The owner has not ruled on any of them
    kits 4.6: silhouette, role word, AC and the hand-off line, with the rest on inspect.
 
 FYIs for the owner (no answer needed):
-- Saves and command logs from rules 36 still load. The save version did not move, a command log holds no rules version, and a
-  save's rules version is checked for form only until the replay rule of M1-27. They play the same, because no command's
-  outcome changed.
+- Saves and command logs from rules 36 still load. The save version did not move, a command log holds no rules version,
+  and a save's rules version is checked for form only until the replay rule of M1-27 [M1-33: the replay header is that
+  step's]. They play the same, because no command's outcome changed.
 - A class with no kit loads. Only a run start refuses it, by name.
 - The kit leaves one of the two belt slots free, as designed.
 
@@ -4919,7 +4921,7 @@ Implements, so far:
 
 | Id | Built in M1-20a-1 | Left |
 |---|---|---|
-| VG 6.4 | `hewUseCap` (rule 7) and the tuning (rule 8) | `HewCeiling`, `TechniquePickerSize`: M1-20a-2 (built); the rules in play: M1-20d (built), 20e; the rank validators: M2-04 |
+| VG 6.4 | `hewUseCap` (rule 7) and the tuning (rule 8) | `HewCeiling`, `TechniquePickerSize`: M1-20a-2 (built); the rules in play: M1-20d (built), 20e, but for rule 7, whose cap nothing in play reads: M2-04; the rank validators: M2-04 |
 | VG 6.5 | the three option abilities and their texts | Press, Hew: M1-20d (built); Empower: M1-20e |
 | VG 6.6 | the nine M1 line records | eight in play: M1-20e; Parry's: M2-04 (VG-18); rank II: M2-04 |
 | VG 6.7 | Momentum's flag and text | in play: M1-20f |
@@ -4927,7 +4929,7 @@ Implements, so far:
 | VG 7.3 | Onslaught's trigger and text | its record and play: M1-20b (built) |
 | VG 7.4, CL-6 | Bar the Way's subject, trigger, flag and text | in play: M1-20c (built) |
 | VG 9.2 | the flag block and `conditions.equiv.json` | `FlagNotCondition`: M1-20a-2 (built) |
-| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b and 20c (built) to 20f; the lockout rows (box 5): M1-20c (built), Drive Through's row: M1-21, the M2 rows: M2-04 |
+| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b, 20c and 20d (built), 20e, 20f; the lockout rows (box 5): M1-20c (built), Drive Through's row: M1-21, the M2 rows: M2-04 |
 | VG-7 | | the cost `onEvent`: M2-04 |
 
 Carries, each also in its step:
@@ -5158,8 +5160,8 @@ Carries, each also in its step:
   step's text at commit b85038c]
 - To M1-20d (built): an ability with `techniquePush` is an option record's and no item grants it, so its reader needs no
   guard against a gear charge; but a Technique's push that lacks the mark is not reported, and that step reads the mark;
-  `HewCeiling` does not read a gear charge's damage; eleven tests are edited (the step lists them) [the step's list went when
-  M1-20d was built: M1-20d's plan, Task 3].
+  `HewCeiling` does not read a gear charge's damage [not built: carried on to M2-03, with a box]; eleven tests are
+  edited (the step lists them) [the step's list went when M1-20d was built: M1-20d's plan, Task 3].
 - To M1-20e: a line that enables a collision is measured.
 - To M1-21: the talent and subclass records that `HewCeiling` and `TechniquePickerSize` must then read, and
   `TurnAllowanceNoDamage`, with a Done-when box.
@@ -5532,12 +5534,16 @@ of seven PRs for M1-20.
 **What was built.** The Vanguard holds Hew and Press. When its attack hits on its own turn in a fight, it is asked
 whether to spend one of its two Techniques: Hew deals 1d4 more damage of the weapon's type, Press pushes the target 1
 square. The two come back with a short rest. Off its turn, on an opportunity attack or a Receive, it follows a standing
-policy, and that policy has a new choice, `ifKills`. **Nothing changes on screen:** the demo has no class until M1-25.
-Rules version 40; the save version stays 27, so saves made since M1-20c still load. No Done-when box is ticked.
+policy, and that policy has a new choice, `ifKills`. **The policy is `never` by default.** Only the command
+`SetOnHitPolicyCommand` changes it, and no screen sends that command before M1-25, so a new Vanguard spends no Technique
+off its turn. What points 3 and 4 and the notes below say of `always` and `ifKills` holds once the policy is set.
+**Nothing changes on screen:** the demo has no class until M1-25. Rules version 40; the save version stays 27, so saves
+made since M1-20c still load. No Done-when box is ticked.
 
 **Told to the owner, decided by the lead under the standing delegation.** The points below, the plan calls and the
 carries are the lead's decisions, and each can still be changed. Three rest on owner rulings, and there the lead decided
-only what those left open. One charge a hit is M1-16b's owner answer 7, provisional until this reread, which keeps it.
+only what those left open. One charge a hit is M1-16b's owner answer 7, which was provisional and to be reread here; the
+lead's reread kept it. It is still the owner's answer, and stays the owner's to change.
 Paid before the roll is M1-16e's promoted call Q5, which is binding; "never refunded" is the lead's. That `ifKills` asks
 whether the charge's own damage "could" make the kill is M1-16e's owner answer 21; how that is measured is the lead's.
 The owner has not ruled on the rest.
@@ -5556,7 +5562,8 @@ The owner has not ruled on the rest.
    weapon's push alone does not (`PressTests.Press_joins_the_weapons_push_and_lets_it_collide`).
 7. **A hero in an older save does not gain the two.** Its abilities are saved with it. A command log made under rules 39
    still loads, since a log carries the save version only. It then plays differently, or stops at the first hit that now
-   asks. Comparing rules versions is M1-27's.
+   asks. Comparing rules versions is M1-33's: its replay header carries `rulesVersion`, and a box there refuses a
+   mismatch.
 
 FYIs for the owner (no answer needed):
 - Hew and Press are asked one after the other. One panel for both is M1-25's.
@@ -5568,7 +5575,8 @@ FYIs for the owner (no answer needed):
 Plan calls (the plan gives the reasons):
 1. Hew's damage is one more part of the same hit, of the weapon's type.
 2. A charge of damage alone is void only against full immunity.
-3. The size limit is read off the Technique's mark; a gear push has none.
+3. The size limit is read off the Technique's mark. A gear charge's push without the mark (Thunderous, Keep Back) has no
+   limit. The weapon's own Push verb has the same limit as Press.
 4. An `onHit` Technique's push without the mark fails a check.
 5. Both are granted in one commit, after both act.
 6. One charge a hit, gear or Technique (M1-16b owner answer 7, kept).
@@ -5585,7 +5593,7 @@ Plan calls (the plan gives the reasons):
 
 | Id | Built in M1-20d | Left |
 |---|---|---|
-| VG 6.4 | rules 1, 2 and 4; rule 5's `never`, `ifKills`, `always`; the 3-square sum with Press | rule 3 (free effects): M1-20f, M1-21; `ask`: M1-25; rule 5 on a Cleave's hit off-turn: M1-23; rule 7: no rule in play reads `hewUseCap`; it holds while the cap equals the pool (T3-M4 of M1-20a-1), and its reader comes with Fresh Reserves, M2-04 |
+| VG 6.4 | rules 1, 2 and 4; rule 5's `never`, `ifKills`, `always`; the 3-square sum with Press | rule 3 (free effects): M1-20f, M1-21; `ask`: M1-25; rule 5 on a Cleave's hit off-turn: M1-23; rule 7: no rule in play reads `hewUseCap`; it holds while the cap equals the pool (T3-M4 of M1-20a-1), and its reader comes with Fresh Reserves, M2-04, with a box |
 | VG 6.5 | Press, Hew at rank I | Empower: M1-20e; rank II: M2-04 |
 | VG 3.3 D1 | the mark's first reader, and the converse check | Drive Through, Pivot: M1-21 |
 | W 7.5 | step 7 and step 8 of a charge; step 7 of a Cleave | the record's own parts on a Cleave: M1-22 |
@@ -5593,10 +5601,15 @@ Plan calls (the plan gives the reasons):
 Carries, each also in its step: M1-20e (the tests its grant edits, `ChargeVoid`, the figure in Push's text); M1-20f
 (Momentum is set before the Cleave); M1-21 (Practised Hand takes the hit's one place, with a box); M1-22 (the record's
 parts on a Cleave, with a box); M1-23 (foes' `ifKills`, the scorer's answer at a Cleave's hit, the policy on a Cleave's
-hit off-turn, with two boxes); M1-25 (what the question shows, the policy screen, the "will spend" line, with a box);
-M2-03 (a ceiling for a gear charge's damage, with a box); M2-04 (what the mark check leaves open).
+hit off-turn, a Cleave that asks twice, with two boxes); M1-25 (what the question shows, the policy screen, the "will
+spend" line, with a box); M2-03 (a ceiling for a gear charge's damage, with a box); M2-04 (what the mark check leaves
+open; the reader of `hewUseCap`, VG 6.4 rule 7, with a box). From the final review: M1-30 and M1-35 (Press is paid for a
+push that stops short at once, with a box in M1-30); the Later entry
+[Bolstered](m4-breadth.md#bolstered-temporary-hp-dh-14) (`ifKills` must count temporary HP, with a box); M2-23 (an
+edited save at a Cleave's question).
 
-Test numbers that moved: Core.Tests 9,457 to 9,546; Analyzers.Tests 308, unchanged. Renamed or replaced:
+Test numbers that moved: Core.Tests 9,457 to 9,562 (9,546 before the final review's fixes); Analyzers.Tests 308,
+unchanged. Renamed or replaced:
 `ClassLinkTests.A_held_Hew_or_Empower_does_nothing_yet` (now `A_held_Empower_does_nothing_yet`),
 `A_held_Press_pushes_already_without_its_size_limit` (gone; `PressTests`),
 `A_started_Vanguard_cannot_use_a_Technique_yet` (now `A_started_Vanguard_cannot_use_a_Technique_by_a_command`);
@@ -5609,12 +5622,15 @@ Test numbers that moved: Core.Tests 9,457 to 9,546; Analyzers.Tests 308, unchang
 (now `A_foe_with_a_policy_other_than_never_is_an_invalid_state`); and the version test,
 `RunConfigTests.Gen_version_is_one_and_rules_version_is_forty`.
 
-Deferred minors, known before the build. The first three name no step, on purpose.
+Deferred minors, known before the build. The first and the third name no step, on purpose.
 - `ifKills` reads bounds, not odds, and on a target weak to the damage some totals between the bounds never occur. It
   may, in rare cases, pay for a charge that no roll makes matter.
 - A load does not check that a Cleave's question follows a Cleave: it holds no rules. The answer does, by the turn's
   `verb.cleave` key. A save edited after a real Cleave can still name another foe in reach, or other Exploit dice, as it
-  could at a Cleave's reaction question.
+  could at a Cleave's reaction question. The final review tried such saves. One whose second target was changed to
+  another foe in reach moves the Cleave's hit to that foe. One whose Technique pool was emptied throws when the charge is
+  taken; one whose Cleave mark is gone, or whose second target is out of reach, throws at either answer, where a load
+  should refuse the file. No honest play reaches any of them. Carried to M2-23, without a box.
 - No created hero cleaves with Exploit in M1, so that the first hit's Exploit closes after the Cleave's answer is tested
   on a party unit with a monster's profile (`CleaveTests.A_Cleaves_step_7_keeps_the_primarys_Exploit`).
 - The mark check does not hold that a feature lists the option, nor that the option spends `pool.techniques` (from

@@ -123,6 +123,40 @@ public class CleaveChoiceTests
         Assert.Equal([2, 2], RollOn(crit, X).Parts.Select(p => p.Faces.Length));
     }
 
+    /// <summary>
+    /// A crit guard on the unit the question is about (Adamant; AR 8.1 rule 7): the natural 20 is a normal hit in the roll, and
+    /// in the damage after either answer; the guard's charge is spent once, at the landing and not at the question.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_crit_guard_on_the_second_target_holds_through_the_question(bool take)
+    {
+        // Round 2, so the vest's other property (Forewarned) is closed.
+        GameState Make(ulong seed)
+        {
+            var s = ItemFixtures.Seed(
+                R, Two(seed, Vanguard(Hew)), (ForewarnedTests.IronwoodVest, new ArmourSlot(X), 1)).State;
+            return s with { Combat = s.Combat! with { Round = 2 } };
+        }
+
+        StepResult Act(GameState s) => ToTheCleave(Attack(s));
+        var s = Make(SeedWhere(Make, Act, r => r.Ok && On(r, F) is { Hit: true } && On(r, X) is { Roll.Kept: 20 }));
+        int vest = Inventory.At(s, new ArmourSlot(X))!.Id;
+        var asked = Act(s);
+        Assert.Equal((X, Hew), (asked.State.Resolution!.Secondary, asked.State.Resolution.Candidate));
+        Assert.True(On(asked, X) is { Hit: true, Crit: false });
+        Assert.DoesNotContain(asked.Events, e => e is ItemChargeSpent);
+
+        var r = Answered(asked.State, take);
+        var roll = RollOn(r, X);
+        Assert.False(roll.Crit);
+        Assert.Equal(take ? [1, 1] : [1], roll.Parts.Select(p => p.Faces.Length));
+        var spent = Assert.Single(r.Events.OfType<ItemChargeSpent>());
+        Assert.Equal(new ItemChargeSpent(X, vest, PropertyRules.AdamantId), spent);
+        Assert.True(r.Events.IndexOf(spent) < r.Events.IndexOf(r.Events.OfType<DamageRolled>().Single()));
+    }
+
     /// <summary>The push is of the second target, from the hero's square: (2,1) goes to (3,1), and the foe stays.</summary>
     [Fact]
     public void Press_on_the_Cleaves_hit_pushes_the_second_target()

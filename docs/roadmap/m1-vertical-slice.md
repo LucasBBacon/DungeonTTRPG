@@ -1681,7 +1681,8 @@ Carried into M1-16e, each pointed at the sub-step that builds it:
     (`OnHitRecordTests.An_onHit_save_resolve_loads`);
   - "at most one `onHit` taken per hit" and "a taken `onHit` is paid
     before the damage roll": dropped here. M1-20 keeps its copies of
-    both (W 7.5 is followed literally; promoted call Q5).
+    both (W 7.5 is followed literally; promoted call Q5) [both reread in
+    M1-20d, lead's calls 6 and 7: kept].
 - Carried from M1-16c-2:
   - non-verb `onHit` forced movement in `AbilityUse.Opens` and in the
     step-10 sum: **built in M1-16e-3**
@@ -2740,7 +2741,8 @@ Carried from M1-16b-2:
   2026-12-09, provisional) once Techniques are real `onHit` abilities
   [reread in M1-20d, lead's call 6: kept, for gear and Techniques alike:
   `TechniqueChoiceTests.A_gear_charge_and_a_Technique_never_join_one_hit`;
-  the owner's answer stays provisional, M1-20d notes, point 1];
+  it is the owner's answer and stays the owner's to change, M1-20d
+  notes];
 - reread the step-7 order: a taken `onHit` is chosen and paid before the
   damage roll, so if the damage kills the target its effects never land
   but its cost is spent (W 7.5's order; M1-16b-2 Task 17) [reread in
@@ -2879,8 +2881,11 @@ Carried from M1-20a-1, by PR:
   and its id sorts before Hew's. Carried from M1-20c: `CompositeLockoutTests.Prone_and_stopped_it_can_stand`
   is repeated with the Prone that Empower on Topple makes. Carried from M1-20d: the tests that the grant edits
   are those of M1-20d's plan, Task 3, and the scripts answer one more question per hit
-  (`TechniqueKit.Landed`); a line that would do nothing is refused in `WeaponAttack.ChargeVoid`, on a Cleave's
-  hit too, whose own step 7 exists since M1-20d; the text of Push's line is tied to its record as
+  (`TechniqueKit.Landed`). `CreatedHeroTests.Every_granted_action_is_usable_or_greyed_by_name` and
+  `Every_granted_action_out_of_combat` need a row for each granted ability, and no test fails without it: add
+  Empower's. A line that would do nothing is refused in `WeaponAttack.ChargeVoid`, on a Cleave's
+  hit too, whose own step 7 exists since M1-20d; there the line acts beside `Resolution.CleaveRecord`, the
+  attack's record without parts of its own (`Resolution.CleaveLanded`); the text of Push's line is tied to its record as
   `TechniqueChoiceTests.The_lines_of_Hew_and_Press_state_their_records_figures` ties the others.
 - M1-20f: Momentum acts; its record, flag and text exist. Carried from M1-20d: a first hit that sets Momentum
   sets it inside `Resolution.LandWeapon` before `Skewered` and `Cleaved`, because the Cleave may stop at its
@@ -3313,7 +3318,9 @@ fails otherwise), so a monster's own ability takes another prefix.
   `CompositeLockoutTests` compares before and after a stop (carried from
   M1-20c).
 - [ ] What a weapon attack record adds to its Cleave's hit is decided
-  and tested on a real record (carried from M1-20d).
+  and tested on a real record, or the question is carried by name to the
+  first record that has such parts on a Cleave weapon (carried from
+  M1-20d).
 
 ### M1-23 Enemy AI
 
@@ -3362,7 +3369,12 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   (M1-16d-2 lead's call 26, kept by M1-20d call 12;
   `OffTurnOnHitTests.A_cleave_after_an_OA_pays_at_most_the_first_hits_charge`),
   while W 7.5 step 7 says that the policy applies. This step applies it
-  there or records why not.
+  there or records why not. One Cleave may then ask twice: a foe's Cleave
+  suspends in the reaction window of a hero whose Parry is "ask me", and,
+  once that is answered, again at its own step 7. The second frame takes
+  `Secondary` and `PrimaryExploit` over from the first. M1 cannot reach
+  this and no test runs it: this step tests it, with a save at each of
+  the two questions.
 - Carried from M1-16e-1:
   - the AI reads reach through `WeaponAttack`'s attack source or
     opportunity weapon, or `Weapons.Reach(rules, item)`, never the weapon
@@ -3435,8 +3447,9 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   it goes around a Vanguard's zone, or through it when the way around
   costs more (VG-16; carried from M1-20c).
 - [ ] A foe on `ifKills` pays a charge only when it could kill, and the
-  AI answers the step-7 question of a Cleave's own hit (test or golden
-  scenario; carried from M1-20d).
+  AI answers the step-7 question of a Cleave's own hit, also after a
+  reaction window that asked (test or golden scenario; carried from
+  M1-20d).
 - [ ] A Cleave's hit on another unit's turn follows the off-turn `onHit`
   policy, or the ruling that it does not is recorded in W 7.5 (test;
   carried from M1-20d).
@@ -3865,6 +3878,12 @@ ruling 5: no trap placed, so D-22 and D-23 do not touch M1) and D-10
   (`Engine.CheckStep`).
 - Carried from M1-16e-4: the same for the Kiter's Step square
   (`Queries.KiterSquare` checks only `Engine.CheckStep` and fear).
+- Carried from M1-20d (final review, CD-1): `WeaponAttack.ChargeVoid`
+  does not look at where a push ends. Press, or Keep Back, is offered and
+  paid for when the first square of its push is a stop-short square: the
+  push then moves nobody and nothing collides. Today only the test seam
+  `RulesContext.StopShortSquares` makes such a square; this step's
+  trigger squares are the first in play, and M1-35's arena lock the next.
 - Carried from M1-19a: each requirement or gate field on a record this
   step ships joins `ClassGatedContentCheck`, with its file in the check's
   `Reads` (CL 12.2: no content is gated by class).
@@ -3880,6 +3899,9 @@ ruling 5: no trap placed, so D-22 and D-23 do not touch M1) and D-10
   `KeyReachable`). (`F1TrapRules` is M2, RS V11.)
 - [ ] Guard check: no M1 F1 trap record applies a condition.
 - [ ] A push toward an F1 trigger square stops before it (test).
+- [ ] A charge that only pushes is not offered, and not taken by a
+  policy, when its push would stop short at once and move nobody, or the
+  ruling that it is paid is recorded (test; carried from M1-20d).
 - [ ] Swapping party members gives the same check roll (fixture test).
 - [ ] Pick and Take time work on a fixture lock (fixture test).
 - [ ] The solo Vanguard can always force every lock (test).
@@ -4209,6 +4231,8 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
 
 - Carried from M1-16e-2: Driving's step against the arena lock and trap
   triggers (the `StopShort` reasons), with M1-30.
+- Carried from M1-20d (final review, CD-1): Press or Keep Back paid for a
+  push that the arena lock stops at once, with M1-30, which has the box.
 - Carried from M1-16e-4:
   - the Kiter's Step square against the arena lock and trap triggers,
     with M1-30;

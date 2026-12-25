@@ -626,6 +626,7 @@ internal static class Resolution
     // least damage alone leaves `target` standing, its greatest with the charge does not, and the charge adds some
     // (Damage.Bounds, the crit known). HP over a lowered maximum counts as the maximum, as Damage.Resolve counts it. What
     // follows the damage (a collision, a Cleave) is not weighed.
+    // Limit: only HP and the ladder are read; the step that adds temporary HP (Bolstered) or another HP layer extends this.
     private static bool CouldKill(
         RulesContext rules, GameState s, UnitId target, AttackPlan plan, AbilityDefinition charge, bool crit)
     {

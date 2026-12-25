@@ -822,7 +822,8 @@ public class CleaveTests
 
     /// <summary>
     /// The Cleave's own step 7 keeps the primary's Exploit too (M1-20d): the attacker is a party unit with the shot's profile,
-    /// holding the onHit fixture; both questions are declined, and the attack closes once, with the dice the frame carried.
+    /// holding the onHit fixture; both questions are declined, and the attack closes once, with the dice the frame carried. A save
+    /// at the question holds the dice, and either answer goes on from it as without the save.
     /// </summary>
     [Fact]
     public void A_Cleaves_step_7_keeps_the_primarys_Exploit()
@@ -843,6 +844,20 @@ public class CleaveTests
         var closed = Declined(asked);
         Assert.Equal([typeof(VerbFired), typeof(ExploitApplied), typeof(AbilityResolved)], Types(closed)[^3..]);
         Assert.Equal(new ExploitApplied(H, 1, 6, false), closed.Events[^2]);
+
+        string json = Snapshot.Save(asked.State);
+        Assert.Contains("\"secondary\":3,\"primaryExploit\":1}", json);
+        var loaded = Snapshot.Load(json);
+        Assert.Equal(json, Snapshot.Save(loaded));
+        foreach (int option in new[] { Resolution.Take, Resolution.Decline })
+        {
+            var answer = new AnswerDecisionCommand(asked.State.Pending!.Id, option);
+            var (kept, again) = (Engine.Apply(asked.State, answer, ShotRules), Engine.Apply(loaded, answer, ShotRules));
+            Assert.True(kept.Ok && again.Ok, $"{kept.Error} {again.Error}");
+            Assert.Equal(new ExploitApplied(H, 1, 6, false), Assert.Single(again.Events.OfType<ExploitApplied>()));
+            Assert.Equal(kept.Events.Select(Describe), again.Events.Select(Describe));
+            Assert.Equal(Snapshot.Save(kept.State), Snapshot.Save(again.State));
+        }
     }
 
     [Fact]

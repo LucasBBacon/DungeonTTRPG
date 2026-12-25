@@ -103,6 +103,13 @@ where temporary HP absorbs the parts after any halving by a save (D-22,
 (b) whether it counts temporary HP; (c) what the combat log shows for an
 absorbed and clamped hit.
 
+Carried from M1-20d (final review, BK-1): the off-turn policy `ifKills`
+compares the hit's damage with the target's HP alone
+(`Resolution.CouldKill`). A target with temporary HP would make it spend
+a Technique on a kill that cannot happen, and no test would fail. A step
+that adds another layer of HP before this entry is scheduled takes this
+line with it.
+
 **Done when:**
 - [ ] HP 5, temporary HP 3, an undetected trap deals 10: temporary HP
   absorbs 3, so the total after absorption is 7; the floor clamps it to
@@ -111,3 +118,5 @@ absorbed and clamped hit.
   ruled under (c).
 - [ ] The danger band counts temporary HP: death chance and Deadly are
   judged against current HP + temporary HP (DH 17.3).
+- [ ] `ifKills` counts temporary HP: a hit that cannot kill through it
+  pays for no charge (test; carried from M1-20d).
