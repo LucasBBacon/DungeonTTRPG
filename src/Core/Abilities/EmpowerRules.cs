@@ -54,6 +54,7 @@ internal static class EmpowerRules
             VerbIds.Push or VerbIds.Receive => MovesFarther(rules, s, user, target, ability, plan, with, charge),
             VerbIds.Topple => SavesWorse(rules, s, user, target, plan, with, reserved: charge.Resolve is not null),
             TurnKeys.Cleave or TurnKeys.Skewer => ReachesAnother(rules, s, user, target, ability, plan, with, charge),
+            VerbIds.Lunge => Marks(s, user, VerbIds.Lunge, target) && MayBeAttacked(rules, s, user, target),
             VerbIds.Pry => Marks(s, user, VerbIds.Pry, target) && (plan.Pried > 0 || plan.PriedInterpose),
             VerbIds.Nick => Marks(s, user, VerbIds.Nick, null) && NickThrowGains(rules, s, user, ability, plan),
             _ => false,
@@ -99,6 +100,11 @@ internal static class EmpowerRules
     // mark of the line is live, on `target` or on any unit.
     private static bool Marks(GameState s, UnitId user, string verb, UnitId? target) =>
         s.Combat is { } fight && fight.HoldsTurn(user) && !GameState.EmpowerMarked(s, user, verb, target);
+
+    // Whether `target` could make an opportunity attack on `user` this turn: it holds a legal one, wherever it stands now, and the
+    // user has not Disengaged.
+    private static bool MayBeAttacked(RulesContext rules, GameState s, UnitId user, UnitId target) =>
+        s.FindUnit(user) is { Budget.Disengaged: false } && s.FindUnit(target) is { } holder && Threat.HoldsLegalOpportunity(rules, s, holder);
 
     // Whether the Nick throw that this hit unlocks takes a disadvantage beside a hostile that the line lifts: the hit unlocks the
     // off-hand attack, which is unspent and will be a Nick attack, with a weapon that can be thrown and lifts none by itself.
