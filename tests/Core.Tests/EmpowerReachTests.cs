@@ -116,6 +116,9 @@ public class EmpowerReachTests
         Assert.Equal(X, Second(r, TurnKeys.Skewer));
         Assert.Equal([new EmpowerApplied(H, F, TurnKeys.Skewer)], r.Events.OfType<EmpowerApplied>());
         Assert.DoesNotContain(r.Events, e => e is DamageRolled d && d.Target == A);
+
+        // Reported before the second unit is struck.
+        Assert.True(r.Events.IndexOf(r.Events.OfType<EmpowerApplied>().Single()) < r.Events.IndexOf(r.Events.OfType<DamageRolled>().Single(d => d.Target == X)));
     }
 
     /// <summary>One ally and no more, with Long Skewer as well (never the sum); and no offer where the line ends the same.</summary>

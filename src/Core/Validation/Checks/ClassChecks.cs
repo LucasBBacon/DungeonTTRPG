@@ -478,7 +478,9 @@ public sealed class UnlinkedClassGrantCheck : ClassLayerCheck
 /// <summary>
 /// <c>content.CL122.UngrantedClassLink</c> (CL 12.1; M1-20e), the converse of <see cref="UnlinkedClassGrantCheck"/>: each
 /// ability that a feature or an option of a class links is in the class's grants, or it would be on the class's card and in no
-/// hero's hand. The link fails. At which level it is granted is the loader's and the other check's.
+/// hero's hand. The link fails. At which level it is granted is the loader's and the other check's. A link that arrives above
+/// <see cref="ClassLevels.Built"/> is not read, as the sister checks leave it: no unit reaches it, and the loader refuses a
+/// grants row there.
 /// </summary>
 public sealed class UngrantedClassLinkCheck : ClassLayerCheck
 {
@@ -494,7 +496,8 @@ public sealed class UngrantedClassLinkCheck : ClassLayerCheck
         {
             foreach (var link in ClassLinks.Of(content, c))
             {
-                if (c.Grants.Any(g => g.Abilities.Contains(link.Ability, StringComparer.Ordinal)))
+                if (link.Level > ClassLevels.Built
+                    || c.Grants.Any(g => g.Abilities.Contains(link.Ability, StringComparer.Ordinal)))
                 {
                     continue;
                 }

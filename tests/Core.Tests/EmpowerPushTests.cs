@@ -201,6 +201,64 @@ public class EmpowerPushTests
         Assert.Null(Offer(With(EmpowerKind.File, "\"pushSquares\": [2]", "\"pushSquares\": [1]")));
     }
 
+    /// <summary>
+    /// A line of two ranks, of 2 and 3 squares, the second from class level 2: the highest rank the level has reached gives the
+    /// figure.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(2, 3)]
+    [InlineData(3, 3)]
+    public void The_highest_rank_reached_gives_the_figure(int level, int squares)
+    {
+        const string First = "\"pushSquares\": [2],\n   \"ranks\": [{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"forcedMovement.push\"]}";
+        var rules = RulesContext.Create(
+            ItemFixtures.RepositoryWith(
+                EffectsEdit([]),
+                ClassRecordKit.Swap(
+                    EmpowerKind.File, First,
+                    First.Replace("[2]", "[2, 3]", StringComparison.Ordinal) + ", {\"rank\": 2, \"minClassLevel\": 2, \"effectKinds\": [\"forcedMovement.push\"]}"),
+                ClassRecordKit.Append("strings/en.json", ClassRecordKit.Row("empower.push.rank2.text", "Fixture.", "line"))),
+            items: ItemFixtures.All);
+        var made = Vanguard(Empower);
+        var hero = made with { Stats = made.Stats with { Level = level } };
+        StepResult Strike(GameState s) => Use(rules, s, H, F);
+        GameState Make(ulong seed) => Scene(seed, hero, Warhammer);
+
+        var asked = Strike(Make(SeedWhere(Make, Strike, PlainHit)));
+
+        Assert.Equal(Empower, Offered(asked));
+        Assert.Equal(squares, Moved(Landed(rules, asked, Empower)).Squares);
+    }
+
+    /// <summary>
+    /// The larger figure counts (lead's call 6): a weapon that pushes 3 by itself is not cut to the line's 2, so the line adds
+    /// nothing to it and is not offered; nor to a weapon of 2 squares when the line has 1.
+    /// </summary>
+    [Fact]
+    public void A_weapon_that_pushes_farther_than_the_line_keeps_its_own_figure()
+    {
+        const string Rammer = "item.weapon.test_rammer";
+        const string Ram = "{\"id\": \"prop.test_ram\", \"table\": \"verb\", \"verb\": \"verb.push\", \"value\": 1, \"wave\": \"M1\", "
+            + "\"test\": [\"targeting\"], \"effectKinds\": [], \"pushSquares\": 3}";
+        StepResult Hit(string weapon, params (string File, Func<string, string> Edit)[] edits)
+        {
+            var rules = RulesContext.Create(ItemFixtures.RepositoryWith([EffectsEdit([]), .. edits]), items: ItemFixtures.All);
+            StepResult Strike(GameState s) => Use(rules, s, H, F);
+            GameState Make(ulong seed) =>
+                InFight(Arm(rules, Scene(seed, Vanguard(Empower), null) with { Combat = null }, H, weapon), H, F);
+            return Strike(Make(SeedWhere(Make, Strike, PlainHit)));
+        }
+
+        var three = Hit(Rammer, [.. PropertyFixtures.Property(Ram, "Test Ram"), .. PropertyFixtures.Notable(Rammer, Warhammer, "common", "prop.test_ram")]);
+        Assert.Null(Offered(three));
+        Assert.Equal(3, Moved(three).Squares);
+
+        var two = Hit(Gatebreaker, ClassRecordKit.Swap(EmpowerKind.File, "\"pushSquares\": [2]", "\"pushSquares\": [1]"));
+        Assert.Null(Offered(two));
+        Assert.Equal(2, Moved(two).Squares);
+    }
+
     /// <summary>The text of a line that pushes states the figure its record holds, so the two are held together.</summary>
     [Fact]
     public void The_lines_that_push_state_their_records_figures()

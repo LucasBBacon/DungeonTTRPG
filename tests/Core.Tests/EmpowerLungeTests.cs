@@ -55,6 +55,55 @@ public class EmpowerLungeTests
         Assert.Equal([F], Queries.Provokers(R, next, H, Direction.W, drag: false).ToArray());
     }
 
+    /// <summary>
+    /// The preview of the target's opportunity attack is refused as the attack is (lead's call 19: a preview reads the marks), for
+    /// the turn; another foe's is not, nor the target's after a declined Empower.
+    /// </summary>
+    [Fact]
+    public void The_targets_opportunity_attack_is_not_previewed()
+    {
+        static CommandError Shown(GameState s, UnitId reactor) =>
+            AbilityUse.PreviewReaction(R, s, reactor, H, AttackRole.Opportunity).Error;
+
+        var asked = Attack(Hitting(seed => Scene(seed, third: Watcher(3, 2, 2))));
+        Assert.Equal(CommandError.None, Shown(Landed(R, asked).State, F));
+
+        var s = Landed(R, asked, Empower).State;
+        Assert.Equal((CommandError.InvalidTarget, CommandError.None), (Shown(s, F), Shown(s, X)));
+
+        foreach (var unit in new[] { H, F, X })
+        {
+            s = Engine.Apply(s, new EndTurnCommand(unit), R).State;
+        }
+
+        Assert.True(s.Combat!.HoldsTurn(H));
+        Assert.Equal(CommandError.None, Shown(s, F));
+    }
+
+    /// <summary>A target that falls leaves the line nothing: no mark, no event, and the Technique stays spent (lead's call 14).</summary>
+    [Fact]
+    public void A_target_that_falls_takes_no_Lunge_mark()
+    {
+        var r = Taken(Watcher(2, 2, 1) with { Hp = 1 }, Watcher(3, 2, 2));
+        Assert.Null(r.State.FindUnit(F));
+        Assert.Empty(r.State.FindUnit(H)!.EmpowerMarks);
+        Assert.Empty(r.Events.OfType<EmpowerApplied>());
+        Assert.Equal(1, Left(r.State));
+    }
+
+    /// <summary>The mark is for the wielder's own turn: neither an attack that opens the fight nor an opportunity attack takes the line.</summary>
+    [Fact]
+    public void The_line_is_not_offered_off_the_wielders_turn()
+    {
+        var opener = Attack(Hitting(seed => Scene(seed, Vanguard(Empower, Press)) with { Combat = null }));
+        Assert.True(opener.State.Combat!.BeforeRound1);
+        Assert.Equal(Press, Offered(opener));
+
+        GameState Make(ulong seed) => InFight(Scene(seed, Vanguard(Empower) with { OffTurnOnHit = OnHitPolicy.Always }), F, H);
+        static StepResult Leave(GameState s) => Step(R, s, F, Direction.E);
+        Assert.Empty(Paid(Leave(Make(SeedWhere(Make, Leave, PlainHit)))));
+    }
+
     /// <summary>The target alone, and the wielder alone: another foe beside the wielder still attacks it.</summary>
     [Fact]
     public void Another_hostile_still_attacks()

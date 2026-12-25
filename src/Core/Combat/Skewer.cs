@@ -98,8 +98,9 @@ internal static class Skewer
     /// <see cref="SecondaryEligible"/>. Long Skewer (M1-16e-2 lead's call 12; W 18.4): while
     /// <paramref name="allySkips"/> is above 0, an ally's square (walkable and seen, as every square must be) is passed
     /// over instead, one skip each, and the walk goes on to the next square of the line; the skipped ally takes nothing.
-    /// With 0 skips only the first square is read, as before. The preview and resolution both read it, on the paid state
-    /// and after the landing, with <c>WeaponAttack.SkewerAllySkipsFor</c> of the plan's item and verb.
+    /// With 0 skips only the first square is read, as before. The preview reads it on the paid state, with
+    /// <c>WeaponAttack.SkewerAllySkipsFor</c> of the plan's item and verb; resolution after the landing, with
+    /// <c>WeaponAttack.SkewerAllySkips</c> of the plan, which counts Skewer's Empower line too (M1-20e).
     /// </summary>
     internal static UnitId? SecondOf(RulesContext rules, GameState s, UnitId user, GridPos anchor, int allySkips)
     {

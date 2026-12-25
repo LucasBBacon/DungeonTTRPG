@@ -95,6 +95,18 @@ public class EmpowerToppleTests
         Assert.Null(Offered(Hit(change: s => Held(s, Rooted))));
     }
 
+    /// <summary>A target that falls rolls no save: no event, and the Technique stays spent (lead's call 14).</summary>
+    [Fact]
+    public void A_target_that_falls_is_not_toppled()
+    {
+        var r = Landed(Rules, Hit(change: s => s with { Units = s.Units.Replace(s.FindUnit(F)!, s.FindUnit(F)! with { Hp = 1 }) }), Empower);
+        Assert.Null(r.State.FindUnit(F));
+        Assert.Contains(Empower, Paid(r));
+        Assert.Empty(r.Events.OfType<SaveRolled>());
+        Assert.Empty(r.Events.OfType<EmpowerApplied>());
+        Assert.Equal(1, Left(r.State));
+    }
+
     private static GameState Held(GameState s, string condition) =>
         Conditions.Insert(Rules, s, condition, F, new EffectSource(F), Dungeon.Core.Conditions.ConditionInsert.None).Next;
 

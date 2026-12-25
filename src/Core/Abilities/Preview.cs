@@ -350,7 +350,8 @@ public static partial class AbilityUse
     /// <see cref="CommandError.NotAReaction"/> when none of its leaveZone reactions is legal
     /// (<see cref="Threat.HoldsLegalOpportunity"/>: its pool cannot pay); <see cref="CommandError.OutOfRange"/> when the
     /// mover's square is not in the reactor's zone (<see cref="Threat.InZone"/>); <see cref="CommandError.InvalidTarget"/>
-    /// when the mover is of the reactor's faction or exempt (<see cref="Threat.Exempt(RulesContext, GameState, Unit)"/>).
+    /// when the mover is of the reactor's faction or exempt (<see cref="Threat.Exempt(RulesContext, GameState, Unit)"/>), or
+    /// holds the mark of Lunge's Empower line on the reactor this turn (M1-20e), as <see cref="Threat.Provokes"/> reads it.
     /// The paid state is the first legal leaveZone reaction in ordinal order taken
     /// (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/>), and the pick
     /// <see cref="WeaponAttack.OpportunityWeapon"/> at the distance.
@@ -450,7 +451,8 @@ public static partial class AbilityUse
             : denied ? CommandError.ReactionOnly
             : legal is null ? CommandError.NotAReaction
             : !Threat.InZone(rules, s, holder, moving.Pos) ? CommandError.OutOfRange
-            : moving.Faction == holder.Faction || Threat.Exempt(rules, s, moving) ? CommandError.InvalidTarget
+            : moving.Faction == holder.Faction || Threat.Exempt(rules, s, moving)
+                || GameState.EmpowerMarked(s, moving.Id, VerbIds.Lunge, holder.Id) ? CommandError.InvalidTarget
             : CommandError.None;
         if (error != CommandError.None)
         {
@@ -755,15 +757,17 @@ public static partial class AbilityUse
         forced is { Path.IsEmpty: false } ? forced.Path[^1] : paid.FindUnit(unit)?.Pos;
 
     // M1-16c-1: Skewer's line (W 7.5 step 12; W 7.6), or null. It shows when the plan's verb is verb.skewer, the key is
-    // unspent on the paid state and the line from the user through the anchor reaches a unit U (Skewer.SecondOf, the
-    // helper resolution reads). The anchor is the target's step-10 landing (M1-16c-2 lead's call 15; owner answer 4):
-    // the end of the plan of WeaponAttack.StepTenParts (the record's forced movement) on the paid state, its square when
-    // that plan is null or moves it none; the preview assumes the target survives step 8. Its chance counts the d20
-    // faces (or face pairs) on which the primary is hit on `setup` (the target's setup, warded when its Parry is folded,
-    // M1-16d-1) and the same roll hits U: a natural 20 or a total meeting U's AC, unchanged (U gets no window, W 7.6
-    // :961; Resolution.Skewered). It deals the weapon's dice only, never a crit. Lead's call: the preview models no run
-    // end, so a hit that would end the run still shows the line. Both read WeaponAttack.SkewerAllySkipsFor of the plan's
-    // item and verb, so the line passes over an ally as resolution does (Long Skewer, M1-16e-2 lead's call 12).
+    // unspent on the paid state and the line from the user through the anchor reaches a unit U (Skewer.SecondOf, which
+    // resolution reads through WeaponAttack.SecondOf). The anchor is the target's step-10 landing (M1-16c-2 lead's call
+    // 15; owner answer 4): the end of the plan of WeaponAttack.StepTenParts (the record's forced movement) on the paid
+    // state, its square when that plan is null or moves it none; the preview assumes the target survives step 8. Its
+    // chance counts the d20 faces (or face pairs) on which the primary is hit on `setup` (the target's setup, warded when
+    // its Parry is folded, M1-16d-1) and the same roll hits U: a natural 20 or a total meeting U's AC, unchanged (U gets
+    // no window, W 7.6 :961; Resolution.Skewered). It deals the weapon's dice only, never a crit. Lead's call: the
+    // preview models no run end, so a hit that would end the run still shows the line. It reads
+    // WeaponAttack.SkewerAllySkipsFor of the plan's item and verb (Long Skewer, M1-16e-2 lead's call 12). Resolution
+    // reads WeaponAttack.SkewerAllySkips of the plan, which counts the ally square of Skewer's Empower line too: the
+    // preview shows the hit with Empower declined (M1-20e lead's call 19).
     private static VerbPreview? SkewerLine(
         RulesContext rules, GameState paid, UnitId user, UnitId unit, AbilityDefinition ability, AttackPlan plan, ContestSetup setup)
     {
@@ -800,7 +804,8 @@ public static partial class AbilityUse
     }
 
     // M1-16c-2 Task 10: Cleave's line (W 7.5 step 12; W 7.6 :969-972), or null. It shows when the plan's verb is
-    // verb.cleave, the key is unspent on the paid state and WeaponAttack.CleaveCandidate (the helper resolution reads)
+    // verb.cleave, the key is unspent on the paid state and WeaponAttack.CleaveCandidate (which resolution reads through
+    // WeaponAttack.SecondOf, with the wielder's ring too when Cleave's Empower line acts; not here, M1-20e lead's call 19)
     // gives a unit U around the anchor: the target's step-10 landing on the paid state (lead's call 15; owner answer 4),
     // as for Skewer, then around the wielder for Wide Cleave (the plan's item and verb; M1-16e-2 lead's call 11). Its
     // setup is the Cleave plan's (WeaponAttack.Plan with AttackRole.Cleave, on the paid state), U's window folded as the

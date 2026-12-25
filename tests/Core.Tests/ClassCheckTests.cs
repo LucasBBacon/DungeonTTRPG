@@ -502,7 +502,23 @@ public class ClassCheckTests
     {
         var failure = Assert.Single(new UngrantedClassLinkCheck().Run(ItemFixtures.RepositoryWith(
             [.. SecondClass(c => c.Replace("\"ability.vanguard.hew\", ", "", StringComparison.Ordinal))])));
-        Assert.Equal("$.classes[1].features[1].options[1]", failure.Field);
+        Assert.Equal((Classes, "$.classes[1].features[1].options[1]"), (failure.File, failure.Field));
+        Assert.Contains("\"ability.vanguard.hew\" of \"option.vanguard.hew\" is granted by no row of \"class.test\"", failure.Problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A link that arrives above the last built level is not asked for a grant, since the loader refuses a grants row there; one at
+    /// the last built level is.
+    /// </summary>
+    [Theory]
+    [InlineData(ClassLevels.Built, "$.classes[0].features[1].options[2]")]
+    [InlineData(ClassLevels.Built + 1, null)]
+    public void A_link_above_the_built_levels_needs_no_grant(int level, string? field)
+    {
+        const string rank = "\"minClassLevel\": 1, \"effectKinds\": [\"verb.empower\"]";
+        var set = ItemFixtures.RepositoryWith(
+            Swap(OptionsKind.File, rank, rank.Replace("1,", $"{level},", StringComparison.Ordinal)), Ungranted("ability.vanguard.empower"));
+        Assert.Equal(field, new UngrantedClassLinkCheck().Run(set).SingleOrDefault()?.Field);
     }
 
     // --- ClassGatedContent ---

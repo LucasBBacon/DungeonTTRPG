@@ -23,6 +23,7 @@ public class EmpowerMarkLineTests
     private const string Mace = "item.weapon.mace";
     private const string Dagger = "item.weapon.dagger";
     private const string Handaxe = "item.weapon.handaxe";
+    private const string Rapier = "item.weapon.rapier";
     private const string Shield = ItemFixtures.Shield;
     private const string PairedDagger = SignatureFixtures.PairedDagger;
 
@@ -140,21 +141,30 @@ public class EmpowerMarkLineTests
 
     /// <summary>
     /// An attack that has Pry by the mark raises its own verb's event and not Pry's (W 7.5 step 15 holds one event; a weapon has
-    /// one verb, W 21.1 rule 1): a greataxe on the marked foe still cleaves.
+    /// one verb, W 21.1 rule 1): a greataxe on the marked foe ignores its shield and still cleaves.
     /// </summary>
     [Fact]
     public void A_marked_attack_raises_its_own_verbs_event_alone()
     {
-        StepResult Act(GameState s)
+        // The state before the greataxe's attack, or null when the flail's hit asks nothing.
+        static GameState? Swapped(GameState s)
         {
             var hit = Strike(s);
-            return hit.State.Pending is { Kind: DecisionKind.OnHit } && hit.State.Resolution!.Candidate == Empower
-                ? Landed(R, Strike(Ok(Landed(R, hit, Empower).State, new SwapWeaponSetsCommand(H)))) : hit;
+            return hit.State.Resolution?.Candidate == Empower
+                ? Ok(Landed(R, hit, Empower).State, new SwapWeaponSetsCommand(H)) : null;
         }
 
+        static StepResult Act(GameState s) => Swapped(s) is { } swapped ? Landed(R, Strike(swapped)) : Strike(s);
         GameState Make(ulong seed) => Scene(seed, Flail, second: Greataxe, others: ToughFoe(3, 2, 2));
-        var r = Act(Make(SeedWhere(Make, Act, x => x.Events.OfType<VerbFired>().Any(v => v.Verb == TurnKeys.Cleave))));
+        var start = Make(SeedWhere(Make, Act, x => x.Events.OfType<VerbFired>().Any(v => v.Verb == TurnKeys.Cleave)));
 
+        // The attack really is pried: its plan drops the shield, and it rolls against what is left.
+        var before = Swapped(start)!;
+        var plan = Plan(before, F);
+        Assert.Equal((2, 2, TurnKeys.Cleave), (plan.Pried, Lost(before, F, plan), plan.Verb!.Id));
+
+        var r = Act(start);
+        Assert.Equal(plan.Setup.Target, r.Events.OfType<AttackRolled>().First().Result.Target);
         Assert.Equal(TurnKeys.Cleave, Assert.Single(r.Events.OfType<VerbFired>()).Verb);
     }
 
@@ -204,6 +214,42 @@ public class EmpowerMarkLineTests
         var other = Second(X);
         Assert.Equal(Empower, other.State.Resolution!.Candidate);
         Assert.Equal([F, X], Landed(R, other, Empower).State.FindUnit(H)!.EmpowerMarks.Select(m => m.Target));
+    }
+
+    /// <summary>
+    /// The marks stay sorted by verb and then by target when the new one goes before one that is held: the foe of the higher id
+    /// marked first, and a rapier's Lunge mark after a flail's Pry mark. A state with them in the order they were written does
+    /// not load, so each state here goes through a save. The foes would Interpose for each other, which is what Pry denies: a
+    /// save holds no shield of a foe.
+    /// </summary>
+    [Fact]
+    public void A_mark_that_sorts_before_one_held_goes_before_it()
+    {
+        static Unit Guard(int id, int x, int y) =>
+            ToughFoe(id, x, y) with { Abilities = [.. new[] { InterposeTests.Interpose, AbilityFixtures.OpportunityAttack }.Order(StringComparer.Ordinal)] };
+        GameState Make(ulong seed) => Scene(seed, Flail, second: Rapier, bare: true, foe: Guard(2, 2, 1), others: Guard(3, 2, 2));
+
+        // A hit on `first` that takes Empower, `between`, then the hit on `second` that takes it too.
+        EmpowerMark[] Both(UnitId first, Func<GameState, GameState> between, UnitId second)
+        {
+            StepResult Act(GameState s)
+            {
+                var hit = Strike(s, first);
+                return hit.State.Resolution?.Candidate == Empower ? Strike(between(Landed(R, hit, Empower).State), second) : hit;
+            }
+
+            var asked = Act(Make(SeedWhere(Make, Act, r => First(r) && r.State.FindUnit(H)!.EmpowerMarks.Length == 1)));
+            Assert.Equal(Empower, asked.State.Resolution!.Candidate);
+            var s = Landed(R, asked, Empower).State;
+            Assert.Equal(Snapshot.Save(s), Snapshot.Save(Snapshot.Load(Snapshot.Save(s))));
+            Assert.All(s.FindUnit(H)!.EmpowerMarks, m => Assert.Equal(s.TurnId, m.TurnId));
+            return [.. s.FindUnit(H)!.EmpowerMarks];
+        }
+
+        Assert.Equal([(VerbIds.Pry, F), (VerbIds.Pry, X)], Both(X, s => s, F).Select(m => (m.Verb, m.Target)));
+        Assert.Equal(
+            [(VerbIds.Lunge, F), (VerbIds.Pry, F)],
+            Both(F, s => Ok(s, new SwapWeaponSetsCommand(H)), F).Select(m => (m.Verb, m.Target)));
     }
 
     /// <summary>
@@ -272,8 +318,15 @@ public class EmpowerMarkLineTests
             Assert.Equal(RollMode.Normal, Thrown(s.State, target).RollMode);
         }
 
-        // The Nick throw alone: a main-hand throw keeps the disadvantage.
+        // The Nick throw alone: a main-hand throw keeps the disadvantage, and so does an off-hand throw that is no Nick attack,
+        // since another action (Onslaught's) came after the one that unlocked it.
         Assert.True(Plan(s.State, F, AttackMode.Throw).RangedInMelee);
+        var dodged = Ok(
+            Ok(s.State, new UseAbilityCommand(H, "ability.vanguard.onslaught", new SelfTarget())),
+            new UseAbilityCommand(H, "act.dodge", new SelfTarget()));
+        Assert.False(WeaponAttack.NickApplies(R, dodged, H));
+        Assert.True(GameState.EmpowerMarked(dodged, H, VerbIds.Nick));
+        Assert.Equal(RollMode.Disadvantage, Thrown(dodged, F).RollMode);
 
         // Once a turn: the mark is the turn's and not a target's, so no later hit of the turn takes the line, on this foe or on
         // another. After a declined Empower each still would.

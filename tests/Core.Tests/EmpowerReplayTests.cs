@@ -205,7 +205,8 @@ public class EmpowerReplayTests
     /// <summary>
     /// Whatever is answered, over 60 seeds of each line's scene under every policy, with foes that may fall: a hit pays for at most
     /// one charge; a line acts only on a hit that paid for Empower, by the verb of that weapon; Empower paid for with no line is a
-    /// hit whose target fell; no hit moves its target more than 3 squares; <c>ifKills</c> never pays for Empower; and every state on
+    /// hit whose own target fell; no hit moves its target more than 2 squares, the most that a weapon or a line of these scenes
+    /// gives, so no two are summed; <c>ifKills</c> never pays for Empower; and every state on
     /// the way loads as it was saved. Each line acts, and each of the cases is met: a target that fell, a saved state with a live
     /// mark, Empower paid off the hero's turn, a hit off its turn under <c>ifKills</c>, and a charge other than Empower.
     /// </summary>
@@ -245,7 +246,8 @@ public class EmpowerReplayTests
                     Assert.True(lines.Length <= charges.Count(c => c == Empower), $"{at}: a line without Empower");
                     if (charges.Contains(Empower) && lines.Length == 0)
                     {
-                        Assert.Contains(hit, e => e is UnitDied);
+                        var target = hit.OfType<AttackRolled>().Single().Target;
+                        Assert.Contains(hit, e => e is UnitDied d && d.Unit == target);
                         fell++;
                     }
 
@@ -256,7 +258,7 @@ public class EmpowerReplayTests
                     }
 
                     others += charges.Length - charges.Count(c => c == Empower);
-                    Assert.All(hit.OfType<ForcedMoved>().GroupBy(m => m.Moved), m => Assert.InRange(m.Sum(x => x.Squares), 0, 3));
+                    Assert.All(hit.OfType<ForcedMoved>().GroupBy(m => m.Moved), m => Assert.InRange(m.Sum(x => x.Squares), 0, 2));
                 }
 
                 // What no answer took was paid off the hero's turn, by the policy.
@@ -410,6 +412,8 @@ public class EmpowerReplayTests
         var asked = Attack(Make(SeedWhere(Make, Attack, r => r.Events.OfType<AttackRolled>().SingleOrDefault()?.Result is { Crit: true })));
         var r = Landed(R, asked with { State = Snapshot.Load(Snapshot.Save(asked.State)) }, Empower);
         Assert.True(RollOn(r).Crit);
+        Assert.All(RollOn(r).Parts, p => Assert.Equal(2 * p.Part.Dice, p.Faces.Length));
+        Assert.Contains(RollOn(r).Parts, p => p.Part.Dice > 0);
         Assert.Equal(2, Assert.Single(r.Events.OfType<ForcedMoved>()).Squares);
     }
 }

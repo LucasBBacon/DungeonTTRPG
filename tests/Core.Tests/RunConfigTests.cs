@@ -196,7 +196,7 @@ public class RunConfigTests
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-20d: a charge deals damage; Hew and Press are granted.
+        // M1-20e: Empower is granted, and eight of its lines act.
         Assert.Equal(41, RulesVersion.Current);
     }
 }

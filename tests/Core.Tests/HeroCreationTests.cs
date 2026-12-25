@@ -120,15 +120,15 @@ public class HeroCreationTests
         Assert.Equal(["stance.other"], HeroCreation.Build(rules, inputs, Id, At).Class!.Stances.ToArray());
     }
 
-    /// <summary>Onslaught, Patch Up, the 13 universal and skill actions and the opportunity attack, whatever the skill picks.</summary>
+    /// <summary>The five class abilities, the 13 universal and skill actions and the opportunity attack, whatever the skill picks.</summary>
     [Fact]
     public void A_created_Vanguard_holds_exactly_its_class_grants()
     {
         string[] grants =
         [
             "ability.vanguard.empower", "ability.vanguard.hew", "ability.vanguard.onslaught", "ability.vanguard.patch_up",
-            "ability.vanguard.press", "act.attack", "act.dash", "act.disengage", "act.dodge", "act.drop_prone", "act.frighten", "act.grapple", "act.hide",
-            "act.offhand", "act.rally", "act.search", "act.shove", "act.shove_prone", "react.opportunity",
+            "ability.vanguard.press", "act.attack", "act.dash", "act.disengage", "act.dodge", "act.drop_prone", "act.frighten",
+            "act.grapple", "act.hide", "act.offhand", "act.rally", "act.search", "act.shove", "act.shove_prone", "react.opportunity",
         ];
         Assert.All(SkillPairs(), pair => Assert.Equal(grants, HeroCreation.Build(R, Defaults with { Skills = pair }, Id, At).Abilities.ToArray()));
     }

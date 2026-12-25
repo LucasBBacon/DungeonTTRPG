@@ -8,9 +8,9 @@ using static Dungeon.Core.Tests.WeaponFixtures;
 namespace Dungeon.Core.Tests;
 
 /// <summary>
-/// The step-7 choice of a Vanguard as its class makes it (M1-20d Task 3, M1-20e Task 8; VG 6.4, W 7.5 step 7): Empower where a line
-/// fires, then Hew, then Press, at most one
-/// <c>onHit</c> charge of any kind for one hit, each paid from the two Techniques of a rest.
+/// The step-7 choice of a Vanguard as its class makes it (M1-20d Task 3, M1-20e Task 8; VG 6.4, W 7.5 step 7): the weapon's own
+/// charge if it has one, then Empower where a line fires, then Hew, then Press, at most one <c>onHit</c> charge of any kind for
+/// one hit, each Technique paid from the two of a rest.
 /// </summary>
 public class TechniqueChoiceTests
 {
@@ -41,7 +41,7 @@ public class TechniqueChoiceTests
     }
 
     /// <summary>
-    /// Since M1-20e a weapon whose Empower line would act asks about Empower first (VG 6.5). The pool, and the place of the hit's one
+    /// Since M1-20e a weapon whose Empower line would act asks about Empower before Hew and Press (VG 6.5). The pool, and the place of the hit's one
     /// charge, are the others': Empower and Press never join one hit, so a weapon that pushes goes 2 squares and never 3.
     /// </summary>
     [Fact]
@@ -57,7 +57,7 @@ public class TechniqueChoiceTests
     }
 
     /// <summary>
-    /// A weapon's own charge is an <c>onHit</c> charge like any other: it takes the hit's one place (M1-16b owner answer 7, kept
+    /// A weapon's own charge is an <c>onHit</c> charge like any other, and the first asked about: it takes the hit's one place (M1-16b owner answer 7, kept
     /// at the M1-20d reread; VG 6.4 rule 2 caps Techniques only).
     /// </summary>
     [Fact]

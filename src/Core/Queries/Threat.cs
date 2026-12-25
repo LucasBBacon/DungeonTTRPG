@@ -20,9 +20,10 @@ public static partial class Queries
     /// <see cref="ReactionTrigger.LeaveZone"/> reaction (<see cref="Reactions.Legal"/>: reaction unused, no
     /// <c>noReaction</c>, pool spendable) and whose threatened zone (<see cref="Threat.InZone"/>) holds the mover's square
     /// (per holder, M1-16d-1) but not the square the step reaches, and, for the holder's Lunging target, not on a granted
-    /// step (<see cref="Lunging.GrantedStep"/>; M1-16e-4 lead's call 18), nor for a holder under Lunge's Empower line (M1-20e). With <paramref name="drag"/> set, the unit the
-    /// mover drags (<see cref="ForcedMovement.Dragged"/>) is left out (owner Q1). Empty when the mover is exempt: it holds
-    /// Hidden, its budget is <see cref="TurnBudget.Disengaged"/>, or
+    /// step (<see cref="Lunging.GrantedStep"/>; M1-16e-4 lead's call 18), nor for a holder under Lunge's Empower line
+    /// (M1-20e). With <paramref name="drag"/> set, the unit the mover drags (<see cref="ForcedMovement.Dragged"/>) is left
+    /// out (owner Q1). Empty when the mover is exempt: it holds Hidden, its budget is
+    /// <see cref="TurnBudget.Disengaged"/>, or
     /// <see cref="CoreConditions.FearExempt(RulesContext, GameState, UnitId)"/> holds (O4); and when the mover is not in
     /// the state.
     /// <para>
@@ -254,11 +255,12 @@ internal static class Threat
     /// 22), judged on the state before the step (the grant's <c>Used</c> rises only in <c>Engine.Moved</c>). An OA fires
     /// only when the mover leaves a zone (W:1023), so that clause acts only when the lunger walks out of its target's
     /// zone; the target still Receives (<see cref="Receives"/> is unchanged; owner answer 32).
-    /// A holder on which the mover holds the mark of Lunge's Empower line does not attack it either, for the turn (M1-20e; VG 6.6: "the
-    /// target makes no opportunity attack against you this turn"), on any step; it still Receives. In M1 no ask-me OA pauses a
-    /// granted step: the lunger is party (the command refuses any other user) and only party reactors are asked, so the
-    /// Leave resume's "can only shrink" reading holds. Each caller computes <paramref name="dragged"/> on the state it
-    /// passes (<see cref="ForcedMovement.Dragged"/> when the step drags). Reads no policy and draws nothing.
+    /// A holder on which the mover holds the mark of Lunge's Empower line does not attack it either, for the turn
+    /// (M1-20e; VG 6.6: "the target makes no opportunity attack against you this turn"), on any step; it still Receives.
+    /// In M1 no ask-me OA pauses a granted step: the lunger is party (the command refuses any other user) and only party
+    /// reactors are asked, so the Leave resume's "can only shrink" reading holds. Each caller computes
+    /// <paramref name="dragged"/> on the state it passes (<see cref="ForcedMovement.Dragged"/> when the step drags).
+    /// Reads no policy and draws nothing.
     /// </summary>
     internal static bool Provokes(RulesContext rules, GameState s, Unit mover, Unit holder, GridPos from, GridPos to, UnitId? dragged)
     {
