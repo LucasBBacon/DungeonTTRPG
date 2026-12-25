@@ -746,7 +746,11 @@ decline arrives with the attack and verb input (M1-16c or later).
      requested of the conditions owner for conditions 10.1; it changes
      nothing here until that owner rules.
 5. **A verb is off** when the wielder is untrained (10.2) or Strained
-   (10.1), and on improvised and unarmed attacks (13).
+   (10.1), and on improvised and unarmed attacks (13). **As built in
+   M1-20e:** this is said of the weapon's own verb. While an attacker
+   holds the mark of Empower's Pry line on a target (Vanguard design
+   6.6), each of its attacks on that target has Pry, an untrained,
+   Strained, improvised or unarmed one too (M1-20e call 12).
 6. **Existing conditions only.** A verb applies only positional effects,
    attack-level modifiers or existing **minor or token** conditions, never
    a major or hard condition on a plain hit. M1 and M2 verbs use only M1 and M2

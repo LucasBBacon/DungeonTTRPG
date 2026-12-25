@@ -2065,7 +2065,7 @@ class (5.6).
   grants an ability that is no universal action (`UniversalActions`)
   only where a feature or an option links it. **As built in M1-20e:**
   `content.CL122.UngrantedClassLink` is the converse: each linked
-  ability is in the class's grants.
+  ability that arrives at a built level is in the class's grants.
 - **(change VG-11)** Stage-2 validators are data predicates, added per
   class: for the Vanguard `RankAddsNoDice`, `RankKeepsBounds`,
   `HewCeiling` (a static formula), `TechniquePickerSize` (over every

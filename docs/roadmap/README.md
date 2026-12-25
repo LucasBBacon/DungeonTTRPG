@@ -5539,7 +5539,7 @@ policy, and that policy has a new choice, `ifKills`. **The policy is `never` by 
 `SetOnHitPolicyCommand` changes it, and no screen sends that command before M1-25, so a new Vanguard spends no Technique
 off its turn. What points 3 and 4 and the notes below say of `always` and `ifKills` holds once the policy is set.
 **Nothing changes on screen:** the demo has no class until M1-25. Rules version 40; the save version stays 27, so saves
-made since M1-20c still load. No Done-when box is ticked.
+made since M1-20c still load [since M1-20e they do not: save version 28 refuses them]. No Done-when box is ticked.
 
 **Told to the owner, decided by the lead under the standing delegation.** The points below, the plan calls and the
 carries are the lead's decisions, and each can still be changed. Three rest on owner rulings, and there the lead decided
@@ -5564,14 +5564,16 @@ The owner has not ruled on the rest.
 7. **A hero in an older save does not gain the two.** Its abilities are saved with it. A command log made under rules 39
    still loads, since a log carries the save version only. It then plays differently, or stops at the first hit that now
    asks. Comparing rules versions is M1-33's: its replay header carries `rulesVersion`, and a box there refuses a
-   mismatch.
+   mismatch. [Since M1-20e save version 28 refuses both, the older save and the older command log.]
 
 FYIs for the owner (no answer needed):
-- Hew and Press are asked one after the other. One panel for both is M1-25's.
+- Hew and Press are asked one after the other. One panel for both is M1-25's. [Since M1-20e Empower is asked about before
+  them, where its line would act.]
 - The attack preview shows the attack with every charge declined.
 - Foes pay no charges before the enemy AI (M1-23).
 - Off its turn, under `always`, a hero takes Hew and never Press while Hew can be paid and the foe is not immune.
-  Choosing between them comes with `ask` (M1-25).
+  Choosing between them comes with `ask` (M1-25). [Since M1-20e it takes Empower before Hew where Empower's line would act:
+  M1-20e call 13.]
 
 Plan calls (the plan gives the reasons):
 1. Hew's damage is one more part of the same hit, of the weapon's type.
@@ -5582,7 +5584,7 @@ Plan calls (the plan gives the reasons):
 5. Both are granted in one commit, after both act.
 6. One charge a hit, gear or Technique (M1-16b owner answer 7, kept).
 7. Paid before the roll (M1-16e Q5, binding), never refunded.
-8. `always` takes Hew before Press.
+8. `always` takes Hew before Press. [Since M1-20e Empower before both, where its line would act: M1-20e call 13.]
 9. `ifKills` compares the least and the most the hit can deal with the foe's HP.
 10. `ifKills` never takes a charge that deals nothing.
 11. The policy is its own enum; `ask` stays M1-25's.
@@ -5683,8 +5685,9 @@ Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20e (Empo
 M1-20e ([plan](../superpowers/plans/2026-12-25-m1-20e-empower.md)). PR: (filled in by the lead). It is the sixth of seven
 PRs for M1-20.
 
-**What was built.** The Vanguard holds its third Technique, Empower: "Apply this weapon's Empower line." When a weapon hit
-could do more by its verb, the hero is asked whether to pay one Technique for it. Eight lines act:
+**What was built.** The Vanguard holds its third Technique, Empower. Its text in the game: "The weapon's verb gains its
+Empower line on this hit." When a weapon hit could do more by its verb, the hero is asked whether to pay one Technique for
+it. Eight lines act:
 
 | Verb | What Empower adds |
 |---|---|
@@ -5706,15 +5709,19 @@ those left open: Parry's line waits for the VG-18 ruling, as the design says; on
 M1-16b's owner answer 7 and M1-16e's promoted call Q5; and that `ifKills` never pays for Empower follows from M1-16e's owner
 answer 21, since Empower deals no damage. The owner has not ruled on the rest.
 1. **Empower is asked about only when it would change the hit.** A weapon that already gives what the line gives (Heavy
-   Push, Wide Cleave, Long Skewer, Paired Throw) is not asked about, nor is a push that would end on the same square. So a
-   hero never pays for nothing it could have foreseen. A foe that dies to the hit itself still costs the Technique.
+   Push, Wide Cleave, Long Skewer, Paired Throw) is not asked about, nor is a push that would end on the same square. So on
+   Push, Topple, Cleave, Skewer and Receive a hero never pays for nothing it could have foreseen. The three lines that last
+   for the turn are offered more freely, on purpose (call 12), since the turn may still change: Pry's with no attack left on
+   that foe, Lunge's to a hero that stands outside the foe's zone or can no longer move, Nick's with no foe that will stand
+   beside the thrower. M1-22 and M1-25 look at them again. A foe that dies to the hit itself still costs the Technique.
 2. **With the starting kit:** the warhammer pushes 2 squares, and so does the shield bash; the greataxe's Cleave reaches a
    foe next to the hero when none stands next to the first target.
 3. **"Push up to 2 (chosen)" pushes 2, and the Cleave line picks its own target.** The player chooses once the question has
    a screen (M1-25, with a box).
 4. **On a Pry weapon (the flail) Empower is greyed in play for now.** It asks for a foe with a shield, or one whose neighbour
    would Interpose, and the game has neither before the monsters (M1-22, with a box).
-5. **Off its turn, a hero on `always` takes Empower before Hew and Press** when a line would act; on `ifKills`, never.
+5. **Off its turn, a hero on `always` takes Empower before Hew and Press** when a line would act; on `ifKills`, never. A
+   weapon's own charge (Keep Back) goes before all three, and is then the hit's one charge.
 6. **Pry, Lunge and Nick last for the hero's own turn,** so an opener or a reaction is not asked about them.
 7. **An attack that has Pry only from Empower judges each foe for itself.** On a spear's line the second foe keeps its
    shield unless the hero pried that foe too. The weapons design says that an attack's Pry goes on to the second foe; its
@@ -5723,12 +5730,16 @@ answer 21, since Empower deals no damage. The owner has not ruled on the rest.
    before M2-23.
 
 FYIs for the owner (no answer needed):
-- Empower, Hew and Press are asked one after the other, Empower first. One panel is M1-25's.
+- A weapon's own charge (Thunderous), Empower, Hew and Press are asked about one after the other, in this order; the first
+  one taken ends the hit's questions. One panel is M1-25's.
 - The attack preview still shows the attack with every charge declined. It does show what a mark changed: a pried foe's AC,
-  a Nick throw's normal roll.
+  a Nick throw's normal roll. The preview of a foe's opportunity attack is refused while the Lunge line holds that foe back.
 - A linked class ability that no row grants now fails the build (`content.CL122.UngrantedClassLink`). The roadmap said the
   loader would refuse it; it is a check only, where the forward rule is also the loader's, because a missing grant harms no
-  game.
+  game. An ability that arrives above the last built class level (3) is not asked for, since the loader takes no grant there.
+
+The plan was critiqued before the build (wf_dfdb9b85-eef): 56 findings, none blocking; 50 folded, 6 no change, none refused.
+The prototype changed with it.
 
 Plan calls (the plan gives the reasons):
 1. Eight lines act; Parry's waits for VG-18 (M2-04).
@@ -5743,10 +5754,10 @@ Plan calls (the plan gives the reasons):
 10. Skewer: the larger allowance, never the sum.
 11. Receive: verb-sourced, no size limit, no `VerbFired`.
 12. Pry, Lunge and Nick are marks for the wielder's own turn; Pry by the mark is read for each unit.
-13. `always` takes Empower first; `ifKills` never.
+13. `always` takes Empower before Hew and Press, after a weapon's own charge; `ifKills` never.
 14. `EmpowerApplied` reports a line that acted; no rule reads it.
 15. An attack that has Pry by the mark raises its own verb's event alone.
-16. The converse of the link rule is a check.
+16. The converse of the link rule is a check, for links that arrive at a built level.
 17. Rules 41 with the grant.
 18. Older files are refused; no migration.
 19. The preview shows no charge, and reads the marks; a marked attack's shows Pry's line.
@@ -5758,7 +5769,7 @@ Plan calls (the plan gives the reasons):
 | VG 6.4 | rules 1, 2, 5 and 6 with Empower | `ask`: M1-25 |
 | VG 12.1 | the Topple row's M1 part, with Prone by Empower on Topple | Topple II's push: M2-04; the other rows stay where M1-20c put them |
 | VG 13.1 | `empowerMarks`: Pry, Lunge, Nick | Hook II, Puncture, Parry: M2-04 |
-| CL 12.1 | every linked ability is granted | |
+| CL 12.2 | every linked ability of a built level is granted | |
 
 M1-13a's carry (Techniques as sources of the condition records): no rank I Technique applies a condition itself; Empower on
 Topple makes the verb's Prone likelier and is what M1 has of it (`EmpowerToppleTests`). The object form's first Technique is
@@ -5766,11 +5777,13 @@ M2-04's, and M1-20f writes that carry.
 
 Carries, each also in its step: M1-20f (where Momentum is set, a free Empower, `payable`); M1-21 (Practised Hand's free
 line, Drive Through on Empower's pushes); M1-22 (a foe with a shield part in play and in a save, with a box); M1-24 (marks
-during a boss action); M1-25 (what the question shows, the two choices, the marks on screen, with two boxes); M2-03 (Lunge
-Guard beside the Lunge line); M2-04 (rank II, the M2 verbs' lines, the marks that outlast a turn, with two boxes); M2-23
-(marks and frames written into a save by hand).
+during a boss action); M1-25 (what the question shows, the two choices, how freely the Nick and Lunge lines are offered, the
+one panel, the marks on screen, with two boxes); M2-03 (Lunge Guard beside the Lunge line; tests of two guards); M2-04 (rank
+II, the M2 verbs' lines, the marks that outlast a turn, with two boxes; tests of two guards); M2-21 (the test of one guard);
+M2-23 (marks and frames written into a save by hand).
 
-Test numbers that moved: Core.Tests 9,562 to 9,677; Analyzers.Tests 308, unchanged. Renamed or replaced:
+Test numbers that moved: Core.Tests 9,562 to 9,677 after Task 9; 9,690 after the final review's fixes. Analyzers.Tests 308,
+unchanged. Renamed or replaced:
 `ClassLinkTests.A_held_Empower_does_nothing_yet` (gone; `EmpowerPushTests`),
 `ClassLinkTests.The_class_grants_the_linked_abilities_that_act` (now `The_class_grants_every_linked_ability`);
 `ClassRecordTests.The_Vanguard_grants_its_four_abilities_every_universal_action_and_the_opportunity_attack` (now
@@ -5786,9 +5799,18 @@ Deferred minors, known before the build. The first two name no step, on purpose.
 - `EmpowerRules.On` runs twice for a taken charge, at the offer and at the landing. It is pure, so both give one answer.
 - No M1 save holds a foe's shield, so that one Pry fight is replayed without save cuts (M1-22); the fight in which Pry denies
   an Interpose has them.
-- Three guards of `EmpowerRules` have no test that fails without them: the run that has ended (`Applied`), a charge that
-  reserves Resolve (`SavesWorse`), and an off-hand Nick weapon that cannot be thrown (`NickThrowGains`). The last two cannot be
-  met on M1's records.
+- Five guards have no test that fails without them, because M1's content cannot meet them. Each is owed a test by the step
+  that first can, and the step says so:
+  - `EmpowerRules.Applied`, the run has ended: a run ends only by the hero's death, and nothing in M1 harms the hero inside
+    its own hit. Owed by M2-03, whose Reprisal harms an attacker for its hit.
+  - `EmpowerRules.Applied`, the user is gone: the same, for a user whose death does not end the run; in M1 only the hero holds
+    Empower. Owed by M2-21 (companions).
+  - `EmpowerRules.SavesWorse`, a charge that has a save of its own (a `resolve` block) and so holds the target's one save slot
+    for the hit (W 7.2), which leaves Topple none: Empower's record has no `resolve`. Owed by M2-04.
+  - `EmpowerRules.NickThrowGains`, an off-hand Nick weapon that cannot be thrown: M1's one Nick weapon, the dagger, can be.
+    Owed by M2-03, with the first such weapon.
+  - `GameState.MarkEmpower`, a mark that is already held is not written twice: the line is not offered while its mark is
+    live. Owed by M2-04, with the first mark that outlasts a turn.
 
 Deferred minors of the task reviews: (filled in by the lead).
 

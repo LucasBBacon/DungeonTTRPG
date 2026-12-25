@@ -182,7 +182,12 @@ earlier step.
 
 Carried from M1-20e: Lunge Guard gives what Empower's Lunge line gives.
 When its weapon loads, `EmpowerRules` must not offer the line where the
-property acts already, as it does for Paired Throw.
+property acts already, as it does for Paired Throw. Two guards that no
+M1 content can meet are owed a test here: `EmpowerRules.Applied` does
+nothing once the run has ended (Reprisal is the first effect that harms
+an attacker for its own hit, so the hero can fall inside it), and
+`EmpowerRules.NickThrowGains` refuses an off-hand Nick weapon that
+cannot be thrown (with the first such weapon, here or in a later step).
 
 **Done when:**
 - [ ] ITEMS 19.1 rules 14–31, AR 17.2 M2 tests, TK 18.2,
@@ -334,9 +339,12 @@ Cleave's shield, VG 6.6) needs its own code. A line whose rank II cell is "—" 
 verbs (Hook, Vex, Flourish, Puncture; VG 6.6) each need a record and an arm in `EmpowerRules.On`, which answers no for
 a verb it does not know. A line that leaves a mark (Hook II, Puncture, Parry) needs its verb in `EmpowerMark.Verbs`,
 and Parry's lasts to the wielder's next turn start, which a state refuses today: while a turn is held, a mark with the
-current turn id is accepted only on its holder, and one of an earlier turn is not read. Beside an attack record's own
-push the Push line can lengthen a move into a collision; no check charges that to the line, so the first such record
-of a class measures it (`HewCeiling`).
+current turn id is accepted only on its holder; before round 1, when no unit holds the turn, it is accepted on none; and
+a mark of an earlier turn is not read. Beside an attack record's own push the Push line can lengthen a move into a
+collision; no check charges that to the line, so the first such record of a class measures it (`HewCeiling`). Two guards
+that no M1 content can meet are owed a test here: `EmpowerRules.SavesWorse` counts no Topple save when the charge has a
+`resolve` of its own, which holds the target's save slot (with the first Empower record that has one), and
+`GameState.MarkEmpower` writes no mark twice (with the first mark that outlasts a turn).
 
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
@@ -780,6 +788,11 @@ Carried from M1-19c: companion kits. The kit record's `ownerKind`
 step adds `recruitKitPotions` (1), the companion halves of V21 (b)
 (1 potion) and (c) (no `coinStart`), and the issue on hire, with
 `boundToUnitId` set (SK 4.1, CMP-21).
+
+Carried from M1-20e: `EmpowerRules.Applied` does nothing when the user is
+gone. No M1 content can meet that, since the hero's death ends the run;
+the first companion that holds Empower can, and the guard is owed a test
+here.
 
 **Done when:**
 - [ ] CMP 11.2 validators and 11.5 tests pass.

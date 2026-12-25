@@ -2875,11 +2875,11 @@ Carried from M1-20a-1, by PR:
   `EmpowerReachTests`, `EmpowerReceiveTests`, `EmpowerMarkLineTests`, `EmpowerLungeTests`), three of them by marks saved on
   the unit (`EmpowerMarkStateTests`); Empower is not offered where the line would change nothing, as on a Parry weapon or
   one whose property gives as much already; the Vanguard is granted it (`TechniqueChoiceTests`); a check asks a grant for
-  each linked ability (`content.CL122.UngrantedClassLink`,
+  each linked ability of a built level (`content.CL122.UngrantedClassLink`,
   `ClassCheckTests.A_linked_ability_that_no_row_grants_fails`); replay, saves and the preview (`EmpowerReplayTests`). No M1
   line names `collision.enable`, so `HewCeiling` has none to measure; beside an attack record's own push, which only
   fixtures have in M1, the Push line can lengthen a move into a collision, and no check charges that to the line (M2-04,
-  with the first attack record that pushes). The
+  with the first attack record that pushes). Core.Tests: 9,677 after Task 9; 9,690 after the final review's fixes. The
   [README notes](README.md#m1-20e-notes-for-owners) have the detail.
 - M1-20f: Momentum acts; its record, flag and text exist. Carried from M1-20d: a first hit that sets Momentum
   sets it inside `Resolution.LandWeapon` before `Skewered` and `Cleaved`, because the Cleave may stop at its
@@ -2888,7 +2888,9 @@ Carried from M1-20a-1, by PR:
   `EmpowerRules.Applied`. A Momentum cash-in that takes Empower free asks `EmpowerRules.On` as a paid one does,
   so it is offered only where a line acts, and it is the first reader of the line record's `payable` (VG 6.7,
   "payable lines only"; every M1 line is payable, so the clause's test needs a fixture line); a paid Empower
-  whose target falls to the hit leaves nobody to hold Momentum against.
+  whose target falls to the hit leaves nobody to hold Momentum against. Carried from M1-13a: this step writes
+  into M2-04 the carry of the Techniques that apply a condition themselves, as real sources of the condition
+  records through the ability `effects` object form; no rank I Technique does.
 
 **Done when:**
 - [x] `content.DH21.MissingRestDefensiveTool` also reads the ability
@@ -3720,28 +3722,35 @@ Old Ragged in a hand-built room.
   since it is the attack with every charge declined
   (`TechniqueReplayTests.The_preview_is_the_declined_attack`). Hew and
   Press come as two questions in a row; one panel with both is this
-  step's to make. The policy screen offers `never`, `ifKills` and
-  `always`, and says that `ifKills` spends a Technique when it could
-  kill, not when it will. Under `ifKills` the "will spend charge X" line
-  (carried from M1-16d-2) cannot say "will": it depends on the crit,
-  which the preview does not know, so it says "may spend" or shows both
-  cases. If the question shows exact figures for the hit with the
-  charge, `AbilityUse.CheckPreviewable` must first hold for each weapon
-  part list with each `onHit` damage list
+  step's to make [since M1-20e Empower is asked about before them where
+  its line would act, and a weapon's own charge before all three; the
+  one panel holds each of them]. The policy screen offers `never`,
+  `ifKills` and `always`, and says that `ifKills` spends a Technique
+  when it could kill, not when it will. Under `ifKills` the "will spend
+  charge X" line (carried from M1-16d-2) cannot say "will": it depends
+  on the crit, which the preview does not know, so it says "may spend"
+  or shows both cases. If the question shows exact figures for the hit
+  with the charge, `AbilityUse.CheckPreviewable` must first hold for
+  each weapon part list with each `onHit` damage list
   (`RulesContext.DerivedBoundMessage` covers the hit's own parts only);
   `Damage.Bounds` needs no such bound. The action bar leaves Hew and
   Press out: a command for either is refused `OnHitOnly`.
 - Carried from M1-20e: Empower's question names the weapon's line
   (`empower.<verb>.rank1.text`) and shows what it would do: where the
-  target would land, the second target, the save's disadvantage. The
-  player chooses here what the design leaves to them: Push's distance
-  (VG 6.6, "up to 2 (chosen)"; the engine pushes the most) and the
-  second target of the Cleave line (the engine takes one next to the
-  first target before one next to the wielder). With that choice Empower
-  must also be asked about whenever a hostile next to the wielder is one
-  the weapon's own Cleave would not strike, even if somebody stands next
-  to the first target: `EmpowerRules.ReachesAnother` compares one second
-  target with another today, and
+  target would land, the second target, the save's disadvantage. Nick's
+  line is offered without asking whether a hostile can be adjacent for
+  the throw, and Lunge's without asking whether the wielder stands in
+  the target's zone or can still move: this step decides whether the
+  question says so or the offer is narrowed (M1-22 decides the same for
+  Pry's line). The player chooses here what the design leaves to them:
+  Push's distance (VG 6.6, "up to 2 (chosen)"; the engine pushes the
+  most) and the second target of the Cleave line (the engine takes one
+  next to the first target before one next to the wielder). With that
+  choice Empower must also be asked about whenever a hostile next to the
+  wielder is one the weapon's own Cleave would not strike, even if
+  somebody stands next to the first target:
+  `EmpowerRules.ReachesAnother` compares one second target with another
+  today, and
   `EmpowerReachTests.The_Cleave_line_is_offered_for_a_target_the_weapon_would_not_reach`
   pins that. Neither has a field in the answer yet. Where no line fires
   the engine leaves Empower out of the question and gives no reason
