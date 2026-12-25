@@ -585,8 +585,10 @@ some of the files also exist on main.
   not alter it.
 
 **M1-20**
-- The composite-lockout test (CL 14).
-- A fixture speed raise after a Bar the Way stop gives back nothing.
+- The composite-lockout test (CL 14) (built in M1-20c for the M1 rows:
+  without Challenged, Spurred and the slip past, which are M2-04's).
+- A fixture speed raise after a Bar the Way stop gives back nothing
+  (built in M1-20c).
 
 **M1-25**
 - The initiative bar shows the striker's spent-action pip (display).

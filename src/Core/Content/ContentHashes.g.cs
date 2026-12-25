@@ -10,7 +10,7 @@ public static class ContentHashes
     public const string Manifest = "b6fa098df9f616b25d8e078438ddee64591b4660253cd1078754c16b0d25e685";
 
     /// <summary><c>displayHash</c>: the display-tagged fields.</summary>
-    public const string Display = "4afe60d47277f87e691e88b2bf5c21ed5f1807e5d38b779b3b1ad727f8ea75cb";
+    public const string Display = "1adbb6da989345e512d7998e6135ab6a3930233d33e527c1d7e6328af1c72049";
 
     /// <summary><c>genContentHash</c>: the subset of the manifest that generation reads.</summary>
     public const string GenContent = "364abe5305fcbf52c72a12bcc52ca201d37352bec1ddcb442a1817ffd536ae03";

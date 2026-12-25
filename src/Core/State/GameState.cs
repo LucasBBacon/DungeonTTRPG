@@ -440,6 +440,12 @@ public sealed record GameState(
                 {
                     throw new ArgumentException($"Invalid run: unit {u.Id.Value} holds an extra action outside combat.", nameof(units));
                 }
+
+                // M1-20c plan call 4: the stop is a turn's, so it exists only within a fight.
+                if (u.Budget.Stopped)
+                {
+                    throw new ArgumentException($"Invalid run: unit {u.Id.Value} is stopped outside combat.", nameof(units));
+                }
             }
         }
 
@@ -1669,6 +1675,21 @@ public sealed record GameState(
                 $"{who}has extra actions {unit.Budget.ExtraActions}; it must be 0 to {TurnBudget.MaxActionsPerTurn - 1}.", units);
         }
 
+        // M1-20c plan call 4: the baselines are the counts at the stop, and the counts only rise until the next turn start.
+        var budget = unit.Budget;
+        if (budget.StopGranted < 0 || budget.StopGranted > budget.MovementGranted || budget.StopUsed < 0 || budget.StopUsed > budget.MovementUsed)
+        {
+            throw new ArgumentException(
+                $"{who}was stopped at {budget.StopGranted} granted and {budget.StopUsed} used; each must be 0 to the turn's count "
+                    + $"({budget.MovementGranted} and {budget.MovementUsed}).", units);
+        }
+
+        if (!budget.Stopped && (budget.StopGranted != 0 || budget.StopUsed != 0))
+        {
+            throw new ArgumentException(
+                $"{who}is not stopped but holds a stop at {budget.StopGranted} granted and {budget.StopUsed} used.", units);
+        }
+
         CheckAttackState(unit.Budget, who, units);
 
         var spent = unit.Spent;
@@ -1844,8 +1865,8 @@ public sealed record GameState(
     /// <summary>
     /// The shape of an opener charge, the part of the load check that needs no unit (M1-11 plan call 6): no negative
     /// count; no reaction or camp-spend flag; no granted movement (M1-13b plan call 12); no Disengaged or Raised bit
-    /// (M1-14b plan call 2; M1-17f-1 lead's call 2); no extra action (M1-20b plan call 4); no attack counter or
-    /// weapon id (M1-16b-2); no movement fact or attack record (M1-16c-2); initialised turn pools, sorted by pool id in
+    /// (M1-14b plan call 2; M1-17f-1 lead's call 2); no extra action (M1-20b plan call 4); no stop (M1-20c plan call 4); no
+    /// attack counter or weapon id (M1-16b-2); no movement fact or attack record (M1-16c-2); initialised turn pools, sorted by pool id in
     /// ordinal order, each pool once, each id a content id and each count at least 1. Throws
     /// <see cref="ArgumentException"/> naming <paramref name="param"/>, its message starting with
     /// <paramref name="who"/>. <c>Turns.MarkOpener</c> runs the same check, so a marked state always loads.
@@ -1894,6 +1915,11 @@ public sealed record GameState(
         {
             throw new ArgumentException(
                 $"{who}has an opener charge granting {charged.ExtraActions} extra actions; an opener never grants.", param);
+        }
+
+        if (charged.Stopped || charged.StopGranted != 0 || charged.StopUsed != 0)
+        {
+            throw new ArgumentException($"{who}has an opener charge that holds a stop; an opener is never stopped.", param);
         }
 
         var pools = opener.TurnPools;

@@ -116,6 +116,20 @@ public class LungingTests
         Assert.Equal(StateDigest.Of(r.State), StateDigest.Of(Snapshot.Load(Snapshot.Save(r.State))));
     }
 
+    // Bar the Way stops the holder (M1-20c plan call 9; no M1 play reaches it: only foes are stopped, and only the party
+    // takes a grant). An unused grant is over, so a second charge may buy another, whole; a used one still counts as the turn's.
+    [Fact]
+    public void After_a_stop_an_unused_grant_may_be_taken_anew_and_a_used_one_may_not()
+    {
+        var s = Taken(Fighting(level: 5), T).State;
+        Assert.Equal(CommandError.LungingActive, Take(s, H, T).Error);
+
+        Assert.Equal(new LungingGrant(T, 0), Taken(Lunging.Stop(s, H), T).State.Combat!.Lunging);
+
+        var used = s with { Combat = s.Combat! with { Lunging = new LungingGrant(T, 1) } };
+        Assert.Equal(CommandError.LungingActive, Take(Lunging.Stop(used, H), H, T).Error);
+    }
+
     [Fact]
     public void LungingGranted_raises_no_rule_event() =>
         Assert.True(R.EventsRaisedBy(new LungingGranted(H, T, 1)).IsEmpty);

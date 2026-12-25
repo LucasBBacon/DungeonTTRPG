@@ -138,7 +138,10 @@ public class CreatedHeroTests
         var r = Step(R, InFight(Scene(), F, H), F, Direction.E);
         Assert.Equal(new OpportunityAttacked(H, F, "react.opportunity"), Assert.Single(r.Events.OfType<OpportunityAttacked>()));
         Assert.Equal(H, r.Events.OfType<AttackRolled>().Single().Attacker);
-        Assert.Equal(new GridPos(3, 1), r.State.FindUnit(F)!.Pos);
+
+        // It hits, so Bar the Way stops the foe on its square (M1-20c; BarTheWayTests).
+        Assert.True(Rolled(r).Hit);
+        Assert.Equal(new GridPos(2, 1), r.State.FindUnit(F)!.Pos);
     }
 
     [Fact]
@@ -180,22 +183,31 @@ public class CreatedHeroTests
     }
 
     /// <summary>
-    /// The stance is saved and digested and does nothing until its rules land (M1-20): the same script gives the same events
-    /// with it and without it.
+    /// The stance does nothing until the hero's opportunity attack hits (M1-20c): the script, in which it misses, gives the
+    /// same events with the stance and without it.
     /// </summary>
     [Fact]
-    public void A_hero_with_and_without_its_stance_plays_the_same()
+    public void A_hero_with_and_without_its_stance_plays_the_same_until_its_opportunity_attack_hits()
     {
         var hero = ClassFixtures.Created(1, 1, 1);
         var with = HeroReplayTests.Play(HeroReplayTests.Start(hero));
         var without = HeroReplayTests.Play(HeroReplayTests.Start(hero with { Class = new UnitClass(ClassFixtures.VanguardId) }));
 
+        Assert.Equal([true, false], with.Events.OfType<AttackRolled>().Select(a => a.Result.Hit));
         Assert.Equal(HeroReplayTests.Canon(with.Events), HeroReplayTests.Canon(without.Events));
         Assert.NotEqual(StateDigest.Of(with.Final), StateDigest.Of(without.Final));
         var stanced = with.Final.FindUnit(H)!;
         Assert.Equal(
             Snapshot.Save(with.Final),
             Snapshot.Save(without.Final with { Units = without.Final.Units.Replace(without.Final.FindUnit(H)!, stanced) }));
+
+        // A hit: the same events up to the stop, then the stop in place of the foe's step.
+        StepResult Leave(Unit unit) => Step(R, InFight(Scene(unit), F, H), F, Direction.E);
+        var stopped = HeroReplayTests.Canon(Leave(hero).Events);
+        var left = HeroReplayTests.Canon(Leave(hero with { Class = new UnitClass(ClassFixtures.VanguardId) }).Events);
+        Assert.Equal(left[..^1], stopped[..^1]);
+        Assert.StartsWith("UnitMoved ", left[^1], StringComparison.Ordinal);
+        Assert.StartsWith("MovementStopped ", stopped[^1], StringComparison.Ordinal);
     }
 
     /// <summary>Only creation grants: a unit without a class holds what its maker gave it and nothing else.</summary>

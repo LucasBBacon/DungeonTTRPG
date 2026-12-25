@@ -135,7 +135,7 @@ internal static class Lunging
     /// (<see cref="Turns.StepCost"/>: 2 for a crawl or a drag). A step costing more than is left is not granted: it is
     /// paid from movement, with no split. <c>Engine.CheckMove</c> lets a granted step through with no movement left,
     /// <c>Engine.Moved</c> spends it, and <see cref="Threat.Provokes"/> exempts the grant's target from an opportunity
-    /// attack on it. Pure; draws nothing.
+    /// attack on it. A stop leaves no square of a grant taken before it (<see cref="Stop"/>). Pure; draws nothing.
     /// </summary>
     internal static bool GrantedStep(RulesContext rules, GameState s, UnitId unit, GridPos to, bool drag)
     {
@@ -163,6 +163,21 @@ internal static class Lunging
             && combat.HoldsTurn(user)
             && target != grant.Target
             && s.FindUnit(grant.Target) is { Hp: > 0 };
+    }
+
+    /// <summary>
+    /// <paramref name="s"/> after <paramref name="mover"/> was stopped (Bar the Way, VG 7.4; M1-20c plan call 9): the
+    /// squares its live grant still held are gone, as its movement is, since they were granted before the stop. A grant with
+    /// none used ends, and its use stays paid; one with a square used is used up and keeps its lock on the target
+    /// (<see cref="LocksAttack"/>). <see cref="GrantedStep"/> so needs no reading of the stop, and a grant taken after it is
+    /// whole. Another unit's grant, and no grant, are left as they are.
+    /// </summary>
+    internal static GameState Stop(GameState s, UnitId mover)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return s.Combat is { Lunging: { } grant } combat && combat.HoldsTurn(mover)
+            ? s with { Combat = combat with { Lunging = grant.Used == 0 ? null : grant with { Used = PropertyRules.LungingSquares } } }
+            : s;
     }
 
     // The grant's fold: LungingGranted sets the fight's grant; every other event leaves the state as it is.

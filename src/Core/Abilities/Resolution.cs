@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
@@ -625,7 +626,9 @@ internal static class Resolution
     /// named exception to AB 7.3's "reactions do not nest" (owner answer 11), decided automatically, an "ask me" Parry as
     /// <c>ifItChangesOutcome</c>; no other reaction answers it (lead's call 16), so the OA never asks. A fired Parry
     /// spends the mover's own reaction and raises <see cref="ReactionTaken"/> (<c>"verb.parry"</c>) between
-    /// <see cref="AttackDeclared"/> and <see cref="AttackRolled"/>. Then, unless the run has ended, the reactor's Hidden end
+    /// <see cref="AttackDeclared"/> and <see cref="AttackRolled"/>. A hit by a reactor whose stance stops leaves the mover
+    /// stopped (<see cref="Threat.WouldStop"/>; <see cref="MovementStopped"/>; M1-20c plan call 5), so the caller's re-check
+    /// of the step ends the segment. Then, unless the run has ended, the reactor's Hidden end
     /// (<see cref="EndHidden"/>), after the attack's <see cref="ExploitApplied"/>. No ability use is paid: no
     /// <see cref="AbilityUsed"/>, <see cref="TargetsLocked"/> or <see cref="AbilityResolved"/> is raised
     /// (<c>abilityResolved</c> means an own action resolved, AB:1235); under the reactor's off-turn policy <c>always</c> a
@@ -655,6 +658,7 @@ internal static class Resolution
             ?? throw new InvalidOperationException(
                 $"Unit {reactor.Value} has no opportunity weapon at distance {distance} from unit {mover.Value}.");
         s = ReactionAttack(rules, s, reactor, mover, pick, AttackRole.Opportunity, events);
+        s = Stop(rules, s, reactor, mover, events);
 
         if (s.Ended is null)
         {
@@ -662,6 +666,24 @@ internal static class Resolution
         }
 
         return (events.ToImmutable(), s);
+    }
+
+    // Bar the Way (VG 7.4; W 8, CL-6; M1-20c plan calls 5 and 6): the opportunity attack in `events` hit the mover, so a
+    // reactor whose stance stops stops it for the rest of its turn. The first AttackRolled of the reactor on the mover is that
+    // attack; a Cleave's second names another target, and a Graze is a miss. A killed mover is not stopped, nor is anyone once the run ended.
+    private static GameState Stop(
+        RulesContext rules, GameState s, UnitId reactor, UnitId mover, ImmutableArray<GameEvent>.Builder events)
+    {
+        if (s.Ended is not null
+            || events.OfType<AttackRolled>().FirstOrDefault(a => a.Attacker == reactor && a.Target == mover) is not { Result.Hit: true }
+            || s.FindUnit(mover) is not { } unit || Threat.WouldStop(rules, s, reactor, mover) is not { } stance)
+        {
+            return s;
+        }
+
+        events.Add(new MovementStopped(mover, reactor, stance));
+        s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget.WithStop() }) };
+        return Lunging.Stop(s, mover);
     }
 
     /// <summary>

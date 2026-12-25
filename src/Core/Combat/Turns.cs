@@ -237,8 +237,8 @@ public static class Turns
     /// the mark: the cost itself is paid beforehand. It enforces what loading a state checks of a mark, so a marked state
     /// always loads. Throws <see cref="ArgumentException"/> for an unknown unit or a malformed charge (the load check's
     /// <c>GameState.CheckOpenerCharge</c>: a negative count, the reaction or camp-spend flag, granted movement, the
-    /// Disengaged or Raised bit, an extra action, turn pools uninitialised, unsorted, repeated, with a bad pool id or a
-    /// count below 1), and <see cref="InvalidOperationException"/> unless the fight is held before round 1, the run has
+    /// Disengaged or Raised bit, an extra action, a stop, turn pools uninitialised, unsorted, repeated, with a bad pool id
+    /// or a count below 1), and <see cref="InvalidOperationException"/> unless the fight is held before round 1, the run has
     /// not ended, the striker is in the turn order, its budget already includes <see cref="OpenerCharge.Charged"/>, its
     /// spent counts include <see cref="OpenerCharge.TurnPools"/>, and no unit of its faction is marked.
     /// </summary>
@@ -494,9 +494,11 @@ public static class Turns
     /// <summary>
     /// <paramref name="unit"/>'s movement left this turn, the one formula (M1-13b plan call 1; D-18, subtract, not
     /// rescale: M1-10 rulings record 2.1): 0 while its folded <c>speed</c> is 0, whatever it was granted (Grappled
-    /// refuses movement even with granted movement: M1-10 rulings record 6.3); otherwise its speed plus its
-    /// <see cref="TurnBudget.MovementGranted"/> minus its <see cref="TurnBudget.MovementUsed"/>, never below 0. Throws
-    /// <see cref="ArgumentException"/> for an unknown unit.
+    /// refuses movement even with granted movement: M1-10 rulings record 6.3); while it is
+    /// <see cref="TurnBudget.Stopped"/>, the movement granted since the stop minus the movement used since, never below 0,
+    /// so a later rise of its speed gives none back (VG 7.4; M1-10 rulings record 2.2; M1-20c plan call 3); otherwise its
+    /// speed plus its <see cref="TurnBudget.MovementGranted"/> minus its <see cref="TurnBudget.MovementUsed"/>, never
+    /// below 0. Throws <see cref="ArgumentException"/> for an unknown unit.
     /// </summary>
     public static long MovementLeft(RulesContext rules, GameState s, UnitId unit)
     {
@@ -510,6 +512,11 @@ public static class Turns
         }
 
         var budget = holder.Budget;
+        if (budget.Stopped)
+        {
+            return Math.Max(0, checked((long)(budget.MovementGranted - budget.StopGranted) - (budget.MovementUsed - budget.StopUsed)));
+        }
+
         return Math.Max(0, checked(speed + budget.MovementGranted - budget.MovementUsed));
     }
 

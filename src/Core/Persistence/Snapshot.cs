@@ -55,6 +55,7 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 27 (M1-20c): budgets carry <c>stopped</c>, <c>stopGranted</c> and <c>stopUsed</c>.
     /// Version 26 (M1-20b): budgets carry <c>extraActions</c>.
     /// Version 25 (M1-19b): units carry <c>class</c>, null or the class id and the learned stances.
     /// Version 24 (M1-18c) added <c>rested</c>, the tick and the fight count the last short rest completed on.
@@ -97,7 +98,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 26;
+    public const int CurrentVersion = 27;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -951,6 +952,11 @@ public static class Snapshot
         // The action Onslaught adds to the turn (M1-20b; version 26).
         [JsonPropertyName("extraActions"), JsonPropertyOrder(16), JsonRequired] public int? ExtraActions { get; set; }
 
+        // Bar the Way's stopped marker and its two baselines (M1-20c; version 27).
+        [JsonPropertyName("stopped"), JsonPropertyOrder(17), JsonRequired] public bool? Stopped { get; set; }
+        [JsonPropertyName("stopGranted"), JsonPropertyOrder(18), JsonRequired] public int? StopGranted { get; set; }
+        [JsonPropertyName("stopUsed"), JsonPropertyOrder(19), JsonRequired] public int? StopUsed { get; set; }
+
         public static BudgetDto From(TurnBudget b) => new()
         {
             MovementUsed = b.MovementUsed,
@@ -970,6 +976,9 @@ public static class Snapshot
             LightAttackAction = b.LightAttackAction,
             Raised = b.Raised,
             ExtraActions = b.ExtraActions,
+            Stopped = b.Stopped,
+            StopGranted = b.StopGranted,
+            StopUsed = b.StopUsed,
         };
 
         public TurnBudget ToBudget() => new(
@@ -989,7 +998,10 @@ public static class Snapshot
             PersistenceJson.Need(AttacksDeclared, "budget attacksDeclared"),
             PersistenceJson.Need(LightAttackAction, "budget lightAttackAction"),
             PersistenceJson.Need(Raised, "budget raised"),
-            PersistenceJson.Need(ExtraActions, "budget extraActions"));
+            PersistenceJson.Need(ExtraActions, "budget extraActions"),
+            PersistenceJson.Need(Stopped, "budget stopped"),
+            PersistenceJson.Need(StopGranted, "budget stopGranted"),
+            PersistenceJson.Need(StopUsed, "budget stopUsed"));
     }
 
     /// <summary>How much of one pool a unit has spent; the list is written in stored (pool id) order.</summary>

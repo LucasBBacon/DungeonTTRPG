@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_thirty_eight()
+    public void Gen_version_is_one_and_rules_version_is_thirty_nine()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-20b: Onslaught, and the heal of an ability.
-        Assert.Equal(38, RulesVersion.Current);
+        // M1-20c: Bar the Way stops.
+        Assert.Equal(39, RulesVersion.Current);
     }
 }

@@ -54,7 +54,7 @@ public class RaisedBudgetTests
         var raised = WithRaised(plain, P1);
 
         var json = Snapshot.Save(raised);
-        Assert.Contains("\"lightAttackAction\":0,\"raised\":true,\"extraActions\":0}", json);
+        Assert.Contains("\"lightAttackAction\":0,\"raised\":true,\"extraActions\":0,\"stopped\":false,\"stopGranted\":0,\"stopUsed\":0}", json);
         var loaded = Snapshot.Load(json);
         Assert.True(Budget(loaded, P1).Raised);
         Assert.Equal(json, Snapshot.Save(loaded));
@@ -94,7 +94,7 @@ public class RaisedBudgetTests
         var later = marked with { Combat = new CombatState([P2, E3, P1], 0, 1) };
         var json = Snapshot.Save(later);
         const string Charged = "\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,"
-            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false,\"extraActions\":0}";
+            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false,\"extraActions\":0,\"stopped\":false,\"stopGranted\":0,\"stopUsed\":0}";
         Assert.Contains(Charged, json);
         Assert.Throws<SnapshotFormatException>(
             () => Snapshot.Load(json.Replace(Charged, Charged.Replace("\"raised\":false", "\"raised\":true"))));

@@ -557,7 +557,7 @@ version of its own; M1-14a raises them for its own state (rules version
   (Topple never fires on a reaction, W 7.2 rule 3; CO:2091-2092) and the
   move-frame resume checks to M1-16; the OA record and
   Disengage to heroes (M1-19b, built) and monsters (M1-22); Bar the Way's stop
-  inside the provoke stage to M1-20; `nonMinion` to M1-22; moving with
+  inside the provoke stage to M1-20 (M1-20c, built); `nonMinion` to M1-22; moving with
   `Queries.Provokers` and planning through `Engine.Step` to M1-23; the
   move-frame panel and the move preview's OA flags to M1-25.
 
@@ -2705,8 +2705,9 @@ unit held them then (Patch Up since M1-20b; the others from 20d and 20e) (rules 
 box). **M1-20a-2 (built, [plan](../superpowers/plans/2026-12-24-m1-20a-2-the-checks.md)):** the
 checks (boxes 1 and 2, and `FlagNotCondition` of box 3; rules 37, save 25). **M1-20b (built,
 [plan](../superpowers/plans/2026-12-24-m1-20b-patch-up-and-onslaught.md)):** Patch Up and Onslaught
-(box 4; rules 38, save 26). M1-20c: Bar the Way (boxes 5 and 6). M1-20d: Press and Hew. M1-20e:
-Empower. M1-20f: Momentum and the close (box 3).
+(box 4; rules 38, save 26). **M1-20c (built,
+[plan](../superpowers/plans/2026-12-25-m1-20c-bar-the-way.md)):** Bar the Way (boxes 5 and 6; rules 39,
+save 27). M1-20d: Press and Hew. M1-20e: Empower. M1-20f: Momentum and the close (box 3).
 
 Patch Up; Techniques (Press I, Hew I, Empower I on the M1
 verb lines); M1-20 adds only the Techniques: the step-7 choice is
@@ -2714,7 +2715,8 @@ M1-16b's and the off-turn policy: built in M1-16d-2 (`never`, `always`); `ifKill
 `conditions.equiv.json` [built in M1-20a-1]. Bar the Way sets a per-turn stopped marker that
 a later speed raise cannot undo (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2.2); the
 snapshot version, state digest shape, `GameState` validation and
-RulesVersion rise after M1-11's. Patch Up routes every HP gain through
+RulesVersion rise after M1-11's. [the marker: built in M1-20c, three
+budget fields, rules 39, save 27: `StoppedBudgetTests`] Patch Up routes every HP gain through
 `Healing.Gain` (M1-13a), so heal cures such as Bleeding end. Carried
 from M1-13a: the `techniquePush` tag [built in M1-20a-1; read from M1-20d], and Techniques as
 real sources of the M1-13a condition records (through the ability `effects` object form)
@@ -2722,7 +2724,9 @@ real sources of the M1-13a condition records (through the ability `effects` obje
 object form's first Technique is M2-04's; M1-20f writes that carry].
 Carried from M1-14b: Bar the Way's stop applies inside the provoke stage
 (`Engine.Provoke`), when the opportunity attack hits and before the
-leaving step (VG 7.4, W 8), not through end-of-command trigger dispatch [M1-20c].
+leaving step (VG 7.4, W 8), not through end-of-command trigger dispatch
+[built in M1-20c: `Resolution.Opportunity`, for the automatic and the
+asked attack].
 Carried from M1-16b-2:
 - lift `CheckOnHit` rule 6 (damage parts) for Hew, a separate damage part
   doubled on a crit (CL 8.3; M1-16b-2 Task 8) [the rule is lifted in
@@ -2742,10 +2746,13 @@ Carried from M1-16e-1:
   `ifKills` never takes Keep Back, which deals no damage [M1-20d];
 - the rereads of "at most one `onHit` per hit" and "paid before the
   damage roll" above (W 7.5 followed literally; promoted call Q5) [M1-20d].
-Carried from M1-16e-4: Bar the Way and Lunging (W:1066-1078). A grant
+Carried from M1-16e-4: Bar the Way and Lunging (W 8). A grant
 taken before the stop: does the stop also end its unused squares? A
 grant taken after the stop adds, as Dash does. `Lunging.GrantedStep`
-must read the stopped marker accordingly [M1-20c].
+must read the stopped marker accordingly [built in M1-20c: yes, the
+unused squares end; one taken after the stop is whole. `Lunging.Stop`
+changes the grant, so `GrantedStep` reads no marker:
+`BarTheWayTests.A_stop_takes_the_squares_left_of_a_Lunging_grant`].
 Carried from M1-18a: Patch Up heals through `Healing.Gain` with its own
 new `HealSource` member [built in M1-20b as `HealSource.Ability`, one
 member for every ability that heals and not Patch Up's own, since a gear
@@ -2769,7 +2776,8 @@ they do is this step's):
   `ClassTuningTests.The_texts_say_the_rule`,
   `No_class_ability_has_a_name_string`];
 - Bar the Way stops on `leaveZone` only, as its record says (`setHit` and
-  `slipPast` are M2-04's) [M1-20c];
+  `slipPast` are M2-04's) [built in M1-20c:
+  `BarTheWayTests.A_Receive_hit_does_not_stop`];
 - the class fields `hewUseCap` (VG 6.4) and the Empower line records
   (VG 9.1, 13.1) [built in M1-20a-1:
   `ClassRecordTests.Hew_use_cap_refusals`,
@@ -2800,12 +2808,13 @@ other effect kinds beside the heal, reports a wrong subject at
 Carried from M1-19b:
 - Bar the Way reads `Unit.Class.Stances`. The stance does nothing until
   then, so `CreatedHeroTests.A_hero_with_and_without_its_stance_plays_the_same`
-  changes with it [M1-20c];
+  changes with it [built in M1-20c: the test is now
+  `A_hero_with_and_without_its_stance_plays_the_same_until_its_opportunity_attack_hits`];
 - the first abilities that spend a class pool arrive here, so
   `PoolRecordTests.No_repository_ability_spends_a_unit_pool` is edited
   [M1-20a-1: it is now `Only_the_Vanguards_abilities_spend_a_unit_pool`];
-- use `ClassFixtures.Created` for a whole hero in tests [M1-20b: done;
-  20c to 20f];
+- use `ClassFixtures.Created` for a whole hero in tests [M1-20b,
+  20c: done; 20d to 20f];
 - for the owner: a Vanguard has one Onslaught for a whole M1 run, because
   its pool refills only at a camp [in M1-20b's notes, point 1; the
   refill: M2-20].
@@ -2832,10 +2841,11 @@ Carried from M1-20a-1, by PR:
   (`PatchUpTests.A_gear_grants_heal_acts_and_is_paid_by_the_item`); the Vanguard is granted both
   (`ClassLinkTests.The_class_grants_the_linked_abilities_that_act`). The
   [README notes](README.md#m1-20b-notes-for-owners) have the detail.
-- M1-20c: Bar the Way acts; its record, flag and text exist. The text does not tell movement granted after
-  the stop, which counts, from a raised speed, which does not undo it (VG 7.4): reread it there. Carried from
-  M1-20b: a Dash taken as Onslaught's action after the stop is movement granted after the stop, so it counts
-  (VG 7.4); a test there uses Onslaught for it.
+- M1-20c (built): an opportunity attack that hits stops the mover (`BarTheWayTests`); what a stopped unit
+  may still move (`StoppedMovementTests`); the text tells granted movement from a raised speed. A Dash taken
+  as Onslaught's action after the stop counts
+  (`CompositeLockoutTests.An_Onslaught_Dash_adds_movement_after_the_stop`; carried from M1-20b). The
+  [README notes](README.md#m1-20c-notes-for-owners) have the detail.
 - M1-20d: a `weapon` damage part takes the weapon's type before `Damage.Roll`; `ChargeVoid` counts damage;
   `PropertiesKind.NeedGrant`'s refusal of a granted charge with damage parts goes when a charge's damage acts;
   Press and Hew are granted. Press's push reads `techniquePush` for the normal size limit (VG 6.5). A forced
@@ -2881,7 +2891,8 @@ Carried from M1-20a-1, by PR:
   a figure ("up to 2 squares") that no record holds yet.
   Carried from M1-20a-2: `HewCeiling` measures each rank of a line, so a line that comes to enable a collision
   is held to Hew's damage. Carried from M1-20b: the grant of Empower edits the same tests as those of M1-20d,
-  and its id sorts before Hew's.
+  and its id sorts before Hew's. Carried from M1-20c: `CompositeLockoutTests.Prone_and_stopped_it_can_stand`
+  is repeated with the Prone that Empower on Topple makes.
 - M1-20f: Momentum acts; its record, flag and text exist.
 
 **Done when:**
@@ -2928,9 +2939,24 @@ Carried from M1-20a-1, by PR:
   count against the round-1 turn
   (`A_camp_spend_made_as_an_opener_does_not_bar_Onslaught_on_the_round_1_turn`;
   M2-03 and M2-04 decide it).
-- [ ] The composite-lockout invariant holds (VG 12.1).
-- [ ] A fixture speed raise after a Bar the Way stop gives back no
+- [x] The composite-lockout invariant holds (VG 12.1).
+  M1-20c: `CompositeLockoutTests.A_stopped_unit_can_always_act_and_is_free_next_turn`,
+  over the 32 sets of the eleven M1 conditions with which the test's foe
+  comes to a stop, and `Conditions_held_after_the_stop_lock_no_more_than_they_do_alone`,
+  over all 2,048 sets held after a stop; and a test for each row that
+  M1's records can make today. **Limits:** the acts that the two tests
+  compare are eight that are no weapon attack, and in the first also
+  Stand (the fixture foe cannot attack; M1-22 adds the attack); row 1 is
+  built for `leaveZone` only: that `setHit` and `slipPast` stop, and
+  that Retort Strike and `wardensReach` never do, are M2-04's; Drive
+  Through's row is M1-21's; the rows that need Square Up, the Redoubt,
+  Topple II, Teetering, Earthshaker, Domino, Stance Drill, Spurred or a
+  slip past are M2-04's. Each has a box there.
+- [x] A fixture speed raise after a Bar the Way stop gives back no
   movement (test).
+  M1-20c: `StoppedMovementTests.A_fixture_speed_raise_after_a_stop_gives_back_no_movement`,
+  and in play
+  `BarTheWayTests.A_speed_raise_after_a_stop_gives_nothing_and_a_Dash_is_movement_until_the_next_stop`.
 
 ### M1-21 Experience and levels 2–3
 
@@ -3012,6 +3038,19 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   Bleeding and stand the hero from Prone at no movement cost (VG 7.6;
   Staggered is Grim Resolve II's, M2-04), so this step decides whether a
   hero at full HP may then use Patch Up for the cure or the stand alone.
+- Carried from M1-20c (VG 12.1): Drive Through's Prone with Bar the Way,
+  as Topple II. The talent's Shove leaves the foe Prone and the hit's
+  push then moves it without provoking, so the push itself is never
+  stopped. If the foe is stopped on its own turn, it keeps its action
+  and can stand. The Prone counts once per round with Topple's
+  (`sharesToppleCount`). The row joins `CompositeLockoutTests` on the
+  real record. Practised Hand on an opportunity-attack Push defaults to
+  `never` ("it would undo the Bar the Way stop", VG 7.12). That policy
+  is Practised Hand's alone. The weapon's own Push, as of the kit's
+  warhammer, already fires on every opportunity attack that hits, moves
+  the foe a square, as a rule out of the zone, and has no opt-out; and
+  no push clears the marker: the foe is stopped where it lands
+  (`BarTheWayTests.A_mover_the_attack_pushes_is_stopped_where_it_lands`).
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -3030,6 +3069,8 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
 - [ ] `HewCeiling` and `TechniquePickerSize` read the talent and
   subclass records, and `TurnAllowanceNoDamage` passes (carried from
   M1-20a-2).
+- [ ] The VG 12.1 row "Drive Through Prone + Bar the Way" is a passing
+  test in `CompositeLockoutTests` (carried from M1-20c).
 
 **Out of scope:** the floor-wide experience check (M1-31).
 
@@ -3072,6 +3113,8 @@ Carried from M1-14b: granting monsters the opportunity-attack record (a
 `leaveZone` reaction, from M1-16's weapon choice; owner answer Q2 of
 2026-12-05) and Disengage (`act.disengage`); `nonMinion` on the
 opportunity attack too (see above). Monsters have no "ask me" (AB 7.3).
+The filter holds for Bar the Way's stop too, which rides the attack
+(VG 7.4; M1-20c).
 Carried from M1-16a (owner answer 4 of 2026-12-05; see the
 [README W 21.1 table](README.md#w-211-on-the-m1-data)):
 - W 21.1 rule 6's guard half and the band on real monster rows, with
@@ -3156,6 +3199,17 @@ Short Grip, Driving), and monster Short Grip profiles.
 Carried from M1-16e-4: monster use of Lunging and Kiter's Step. Both are
 party-only (`Threat.KiterOffered`, `Lunging.Check`'s `InvalidTarget`),
 so no monster carrier acts until this step lifts it.
+Carried from M1-20c: once monsters carry Driving and Kiter's Step and
+use Lunging, a foe is the first holder of them that Bar the Way stops
+through an opportunity attack in play. Holding the stopped marker, it
+still takes both free steps (M1-20c plan call 8): Driving's, pinned by
+`DrivingTests.A_stopped_holder_still_steps`, and Kiter's Step on another
+unit's turn, since the marker lasts to its own next turn start, pinned
+by `KitersStepTests.A_stopped_holder_still_steps`. Both pins write the
+marker by hand. A holder with no movement left but no marker is not this
+case: the party has taken Driving's step so since M1-16e-2. The stopped
+foe also loses the squares left of a Lunging grant (`Lunging.Stop`; call
+9). This step shows all in play, or changes the call and its test.
 Carried from M1-17a (see the
 [README AR 17.1 table](README.md#ar-171-on-the-m1-data)):
 - AR 17.1 rules 4, 5 (with the `negates[]` tag vocabulary, provisional on
@@ -3246,6 +3300,12 @@ fails otherwise), so a monster's own ability takes another prefix.
   at-wills, one that deals damage; the Kennel Whelp has one), and
   `content.ABL145.AreaCapByLevel` reads a monster ability's level
   (carried from M1-20a-2).
+- [ ] A foe that Bar the Way stops through an opportunity attack is
+  tested in play with Driving, with Kiter's Step and with a Lunging
+  grant (carried from M1-20c).
+- [ ] An armed foe's weapon attack is among the acts that
+  `CompositeLockoutTests` compares before and after a stop (carried from
+  M1-20c).
 
 ### M1-23 Enemy AI
 
@@ -3328,6 +3388,25 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   it, since a fight ends only when no enemy is left. Items on the ground
   keep refilling
   (`RestsTests.Every_rest_property_refills_and_no_fight_pool_does`).
+- Carried from M1-20c (VG-16, VG 7.4): the opportunity-cost term prices
+  the stop as well as the damage.
+  `Threat.WouldStop(rules, state, reactor, mover)` names the stance that
+  would stop the mover, or null; it says nothing of whether the attack
+  comes (`Threat.Provokes`) or hits. The scorer reads it and never the
+  class. A stop costs the movement left, not the action, and a Dash
+  after it still moves. With a weapon that pushes, as the kit's
+  warhammer, the price is higher: the hit also moves the foe a square,
+  as a rule out of the zone, and stops it there
+  (`BarTheWayTests.A_mover_the_attack_pushes_is_stopped_where_it_lands`),
+  so a foe of reach 1 must Dash, which is its action, before it can
+  attack the Vanguard again. This step also defines the reroute that VG
+  7.4 counts as a signature event: the cheapest path with the stop
+  priced at 0 crosses a trigger, and the chosen path does not. The party
+  suggestion marks "releases from your zone" as a cost of a push that
+  moves a foe out of a stopping unit's zone when a companion is within
+  that foe's reach or speed after the push (VG 7.4); no M1 run has a
+  companion, so a fixture tests it, or the line moves by name to the
+  step that adds companions.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -3335,6 +3414,9 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 - [ ] The AI rolls no dice (test); stall detector passes.
 - [ ] p95 decision time < 50 ms over the golden scenarios, measured in a
   Release build on the CI Windows runner.
+- [ ] A golden scenario shows an enemy that prices Bar the Way's stop:
+  it goes around a Vanguard's zone, or through it when the way around
+  costs more (VG-16; carried from M1-20c).
 
 ### M1-24 Old Ragged
 
@@ -3547,6 +3629,21 @@ Old Ragged in a hand-built room.
   To tell Patch Up's heal from another's, read `AbilityUsed.AbilityId`,
   since `HealApplied.Source` says only `Ability`. The demo's hero is
   classless until this step, so neither ability is on screen before.
+- Carried from M1-20c: threatened squares of a unit whose hit would stop
+  carry a Bar the Way marker in the move preview and in the intent
+  display, and an attack preview marks "releases from your zone" as a
+  cost when a companion is within the pushed foe's reach or speed after
+  the push (VG 7.4 "Visibility"; M1 has no companion, so a fixture tests
+  it, or it moves by name to the step that adds companions).
+  `Threat.WouldStop` is internal, so this step adds the public query.
+  `GameController.Play` gets a case for `MovementStopped`: until then it
+  only warns of an unhandled event, which the demo cannot raise. The
+  movement shown for a stopped unit comes from `Turns.MovementLeft`,
+  never from speed less movement used. A stopped foe is shown on the
+  square where it is after the attack, which is not always the one it
+  was leaving: the kit's warhammer pushes it one square first, as a rule
+  out of the zone, and the marker goes there
+  (`BarTheWayTests.A_mover_the_attack_pushes_is_stopped_where_it_lands`).
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -3557,6 +3654,9 @@ Old Ragged in a hand-built room.
   issue).
 - [ ] The Whelp passes a minimum-zoom silhouette check against the
   Mastiff (RS lines 1299, 1310; open decisions ruling 3).
+- [ ] A Bar the Way stop is shown: the marker on the threatened squares
+  in the move preview and the intent display, and a display for
+  `MovementStopped` (noted in the issue; carried from M1-20c).
 
 ---
 
@@ -4273,6 +4373,9 @@ early"; win rate = Descend from floor 1 (D-08).
 - Carried from M1-17c: the "Strained frequency: Rare" report (AR 17.3).
 - Carried from M1-17d-2: the "Bash use rate: Low but non-zero" report
   (AR 17.3).
+- Carried from M1-20c: the rate at which Bar the Way stops a foe and the
+  rate of reroutes around it (VG 7.4, 11), read from `MovementStopped`
+  and from M1-23's planner.
 
 **Done when:**
 - [ ] `Floor1BossSustain` passes (BUILD).
@@ -4280,6 +4383,8 @@ early"; win rate = Descend from floor 1 (D-08).
   `BossDeathShare` are printed as reports (D-03).
 - [ ] The F1 smoke run completes on CI.
 - [ ] The four measurements are filed as a report against SV 8.7.
+- [ ] The rates per fight of Bar the Way's stop and of reroutes around
+  it are printed beside the VG 11 rows (VG 7.4; carried from M1-20c).
 
 ### M1-39 Golden seeds and release set
 

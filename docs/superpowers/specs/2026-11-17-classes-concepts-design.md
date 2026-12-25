@@ -2229,7 +2229,9 @@ Also owed at stage 2:
   covering every movement source after the stop: a Dash for an action, a
   bonus-action Dash (Tricks, monster kits, Onslaught-granted), the Spurred
   free move, slip past, and forced movement by allies. Each must behave
-  as 8.3 states.
+  as 8.3 states. **As built in M1-20c:** `CompositeLockoutTests`, without
+  Challenged, which is no M1 condition, Spurred and the slip past
+  (M2-04).
 - **Naming pass:** a separate client item; the names here are frozen
   placeholders.
 - **SRD check:** every SRD-shaped mechanism against SRD 5.2.1 before any
