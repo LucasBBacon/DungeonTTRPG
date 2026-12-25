@@ -443,9 +443,9 @@ public sealed class FlagNotConditionCheck : ClassLayerCheck
 /// <summary>
 /// <c>content.VG33.TechniquePush</c> (VG 3.3): a push marked <see cref="ForcedPart.TechniquePush"/> belongs to a Technique. The
 /// ability that has one is the ability of an option, and no item property grants it, even when an option links it too. Any
-/// option record counts: one of any pool, and one that no feature lists. The converse is not checked: a Technique's push
-/// without the mark passes. The loader holds the shape of the marked part (a push of an <c>onHit</c> ability that no verb
-/// makes), not whose ability it is.
+/// option record counts: one of any pool, and one that no feature lists. The converse holds too (M1-20d): a push of an option's
+/// <c>onHit</c> ability that no verb makes needs the mark, or it would miss the normal size limit (VG 6.5). The loader holds the
+/// shape of the marked part (a push of an <c>onHit</c> ability that no verb makes), not whose ability it is.
 /// </summary>
 public sealed class TechniquePushCheck : ClassLayerCheck
 {
@@ -464,7 +464,19 @@ public sealed class TechniquePushCheck : ClassLayerCheck
         {
             var ability = (AbilityDefinition)abilities[i];
             int part = MarkedPart(ability);
-            if (part >= 0 && !options.Any(option => string.Equals(option.Ability, ability.Id, StringComparison.Ordinal)))
+            bool technique = options.Any(option => string.Equals(option.Ability, ability.Id, StringComparison.Ordinal));
+            for (int j = 0; technique && ability.Cost.Kind == CostKind.OnHit && j < ability.ForcedMovement.Length; j++)
+            {
+                if (ability.ForcedMovement[j] is { Kind: ForcedKind.Push, VerbSourced: false, TechniquePush: false })
+                {
+                    fail(
+                        ClassJson.AbilitiesFile,
+                        Item(Member(Item("$.abilities", i), "forcedMovement"), j),
+                        $"\"{ability.Id}\" is a class option's onHit ability, so a push of it that no verb makes needs \"techniquePush\" (VG 3.3): the size limit of VG 6.5 reads it.");
+                }
+            }
+
+            if (part >= 0 && !technique)
             {
                 fail(
                     ClassJson.AbilitiesFile,

@@ -41,9 +41,15 @@ internal static class TechniqueKit
         Id = "test.onhit.mixed", Damage = [new DamagePart(default, 1, 4, 0, FromWeapon: true), new DamagePart(DamageType.Fire, 0, 0, 3)],
     };
 
+    /// <summary>Press's push without the Technique's mark, as gear has it, one Technique.</summary>
+    public static readonly AbilityDefinition PushCharge = FireCharge with
+    {
+        Id = "test.onhit.push", Damage = [], ForcedMovement = [new ForcedPart(ForcedKind.Push, 1, false)],
+    };
+
     public static readonly RulesContext R = RulesContext.Create(
         ItemFixtures.Repository([.. EffectRecords([.. DamageIds.LadderFlags.Select(Trait)])]),
-        abilities: [FireCharge, MixedCharge, AbilityFixtures.Opportunity()],
+        abilities: [FireCharge, MixedCharge, PushCharge, AbilityFixtures.Opportunity()],
         items: ItemFixtures.All);
 
     // The trait `t.<flag>`, setting one ladder flag on its holder.

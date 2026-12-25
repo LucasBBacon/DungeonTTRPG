@@ -17,8 +17,7 @@ namespace Dungeon.Core.Tests;
 /// the three Techniques change nothing in play until their steps grant them (Press and Hew 20d; Empower 20e). Onslaught and
 /// Patch Up are granted since M1-20b (<see cref="VanguardKitTests"/>, <see cref="PatchUpTests"/>). What keeps the three out
 /// of play is that no unit holds one. A hand-built unit that does is another matter: a held Empower does nothing, a held Hew
-/// deals its damage (<see cref="HewTests"/>), and a held Press is offered, paid and pushes
-/// (<see cref="A_held_Press_pushes_already_without_its_size_limit"/>).
+/// deals its damage (<see cref="HewTests"/>), and a held Press pushes (<see cref="PressTests"/>).
 /// </summary>
 public class ClassLinkTests
 {
@@ -177,34 +176,6 @@ public class ClassLinkTests
                 AssertRefused(R, s, new UseAbilityCommand(H, id, target), CommandError.UnknownAbility);
             }
         }
-    }
-
-    /// <summary>
-    /// Press is the one Technique that acts if a unit holds it, which only a unit built by hand does: the push of
-    /// M1-16e-3 offers it on a hit, takes a Technique for it and pushes 1. Nothing reads its <c>techniquePush</c> mark, so it
-    /// also moves a target over the normal size limit (VG 6.5). M1-20d grants Press, applies the limit, and edits this.
-    /// </summary>
-    [Theory]
-    [InlineData(UnitSize.Medium)]
-    [InlineData(UnitSize.Huge)]
-    public void A_held_Press_pushes_already_without_its_size_limit(UnitSize size)
-    {
-        var made = ClassFixtures.Created(1, 1, 1);
-        var hero = made with { Abilities = [.. made.Abilities.Append("ability.vanguard.press").Order(StringComparer.Ordinal)] };
-        GameState Scene(ulong seed) =>
-            InFight(GameState.Create(ClassFixtures.Field, [hero, ToughFoe(2, 2, 1) with { Size = size }], seed, hero: H), H, F);
-        StepResult Hit(GameState s) => Use(R, s, H, F, AttackMode.Unarmed);
-        var asked = Hit(Scene(SeedWhere(Scene, Hit, PlainHit))).State;
-        Assert.Equal(DecisionKind.OnHit, asked.Pending!.Kind);
-        Assert.Equal("ability.vanguard.press", asked.Resolution!.Candidate);
-        long held = Pools.Current(R, asked, H, "pool.techniques");
-
-        var r = Engine.Apply(asked, new AnswerDecisionCommand(asked.Pending.Id, Resolution.Take), R);
-
-        Assert.Equal(CommandError.None, r.Error);
-        Assert.Equal(held - 1, Pools.Current(R, r.State, H, "pool.techniques"));
-        Assert.Equal((ForcedKind.Push, 1), r.Events.OfType<ForcedMoved>().Select(e => (e.Kind, e.Squares)).Single());
-        Assert.Equal(new GridPos(3, 1), r.State.FindUnit(F)!.Pos);
     }
 
     /// <summary>

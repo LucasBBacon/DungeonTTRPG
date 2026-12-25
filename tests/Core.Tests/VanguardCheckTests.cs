@@ -639,6 +639,28 @@ public class VanguardCheckTests
         Assert.Equal("$.abilities[3].forcedMovement[1].techniquePush", failures[0].Field);
     }
 
+    /// <summary>The size limit reads the mark (M1-20d), so a Technique's push without it fails, unless a verb makes the push.</summary>
+    [Fact]
+    public void A_Techniques_push_without_the_mark_fails()
+    {
+        const string Marked = "\"verbSourced\": false, \"techniquePush\": true}";
+        const string PressRecord =
+            "\"cost\": \"onHit\", \"pool\": {\"id\": \"pool.techniques\", \"count\": 1}, \"forcedMovement\": [{\"kind\": \"push\", \"squares\": 1, " + Marked;
+        var failure = Assert.Single(Run(new TechniquePushCheck(), Swap(Abilities, Marked, "\"verbSourced\": false}")));
+        Assert.Equal((Abilities, "$.abilities[8].forcedMovement[0]"), (failure.File, failure.Field));
+        Assert.Contains("\"ability.vanguard.press\" is a class option's onHit ability", failure.Problem, StringComparison.Ordinal);
+
+        Assert.Empty(Run(new TechniquePushCheck(), Swap(Abilities, Marked, "\"verbSourced\": true}")));
+
+        // The loader allows the mark on an onHit ability only, so the push of a bonus action needs none.
+        string bonus = PressRecord
+            .Replace("\"cost\": \"onHit\"", "\"cost\": \"bonus\", \"target\": {\"shape\": \"single\", \"range\": 1}", StringComparison.Ordinal)
+            .Replace(", \"techniquePush\": true", "", StringComparison.Ordinal);
+        const string Trigger = "\"ability\": \"ability.vanguard.press\", \"subject\": \"hitTarget\", \"trigger\": ";
+        Assert.Empty(Run(
+            new TechniquePushCheck(), Swap(Abilities, PressRecord, bonus), Swap(Options, Trigger + "\"onHit\"", Trigger + "\"bonusAction\"")));
+    }
+
     [Fact]
     public void A_property_that_grants_Press_fails()
     {
