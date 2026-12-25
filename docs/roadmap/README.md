@@ -5213,7 +5213,7 @@ Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20b (Patc
 
 ### M1-20b notes for owners
 
-M1-20b ([plan](../superpowers/plans/2026-12-24-m1-20b-patch-up-and-onslaught.md)). PR: (filled in by the lead). It is the
+M1-20b ([plan](../superpowers/plans/2026-12-24-m1-20b-patch-up-and-onslaught.md)). PR: [#144](https://github.com/LucasBBacon/DungeonTTRPG/pull/144). It is the
 third of seven PRs for M1-20, and the first that changes play.
 
 **What was built.** A Vanguard now starts with two class abilities that work. **Patch Up:** a bonus action, once per rest;
