@@ -5269,7 +5269,13 @@ Plan calls (the plan gives the reasons):
 14. The Medicine bonus is not counted; a potion and an ability round the same way.
 15. The rules that count actions needed no change.
 
-Rulings made while building: (filled in by the lead; "none" if none).
+Rulings made while building, decided by the lead under the owner's standing delegation:
+- The heal source stays the general `HealSource.Ability` (point 8 above), though earlier carries asked for a member of
+  Patch Up's own.
+- An `onslaught` record whose cost is not `none` does not load (taken from the plan critique).
+- Two gaps the final review found are carried to M2-04 as content checks instead of being closed here, since no shipped
+  record meets them: a heal with no pool and no cost, and the effect kind `action.extra` with no tie to the hook.
+- The issue's Done-when box is ticked when the pull request opens with its evidence, as the saved step workflow says.
 
 Behaviour changes:
 - A created or started Vanguard holds 16 abilities, not 14.
@@ -5336,9 +5342,10 @@ Carries, each also in its step:
   from a pool or an item, and one that ties the effect kind `action.extra` to the `onslaught` hook.
 - To M2-20: a camp gives back Onslaught, with a Done-when box.
 
-Deferred, no step named: (filled in by the lead; "none" if none).
+Deferred, no step named: the minors listed below as still open, and one note of the re-review of the fix commit (a
+one-line test summary in `HeroCreationTests` is a few columns over the usual width). None changes what ships.
 
-Deferred minors of the task reviews, by task. None changes what ships: (filled in by the lead from each task's review).
+Deferred minors of the task reviews, by task. None changes what ships.
 The final review's fix wave closed most of them. It added tests and corrected documents and comments; no behaviour, version
 or content hash moved.
 
@@ -5381,7 +5388,15 @@ Open, with no step:
 - Task 5: the test of Done-when box 4 meets Onslaught with one kind of other camp spend, a bonus action for the user; a camp
   spend that costs the action meets it only as an opener (T5-M5).
 
-Final review: (filled in by the lead).
+Final review: four code areas over the whole branch (Onslaught and the extra action; the heal; state, versions and
+content; the tests) and two document areas (truth of each statement against the code; the carries). No Critical and no
+Important finding. The code review also answered what the task reviews had left open: a gear-granted Onslaught is still
+a camp spend in both orders; a random run of 8,141 commands with a save and load before each never gave a third action
+and never lost or doubled the extra one; hostile `onslaught` records that load do only what they say. One fix commit
+answered the small findings: 16 more test cases (Core.Tests 9,378), among them the gear-granted Onslaught in box 4's
+evidence and the three other readers of the action count; the document corrections (Loading's refusal stays
+fixture-only in M1); the two carries to M2-04. No behaviour, version or content hash moved. A scoped re-review in two
+parts found every finding answered and raised the one note above.
 
 Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20c (Bar the Way).
 
