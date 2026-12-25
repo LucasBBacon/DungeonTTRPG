@@ -55,8 +55,10 @@ public class CreatedHeroTests
     /// item held; the target-free check, then the command. Every accepted action ends in <see cref="AbilityResolved"/>.
     /// </summary>
     [Theory]
+    [InlineData("ability.vanguard.hew", CommandError.OnHitOnly, CommandError.OnHitOnly)]
     [InlineData("ability.vanguard.onslaught", CommandError.None, CommandError.None)]
     [InlineData("ability.vanguard.patch_up", CommandError.FullHealth, CommandError.FullHealth)]
+    [InlineData("ability.vanguard.press", CommandError.OnHitOnly, CommandError.OnHitOnly)]
     [InlineData("act.attack", CommandError.None, CommandError.NoWeapon)]
     [InlineData("act.dash", CommandError.None, CommandError.None)]
     [InlineData("act.disengage", CommandError.None, CommandError.None)]
@@ -100,8 +102,10 @@ public class CreatedHeroTests
 
     /// <summary>Out of combat: what needs a fight says so, and what targets the foe starts one.</summary>
     [Theory]
+    [InlineData("ability.vanguard.hew", CommandError.OnHitOnly)]
     [InlineData("ability.vanguard.onslaught", CommandError.NotInCombat)]
     [InlineData("ability.vanguard.patch_up", CommandError.FullHealth)]
+    [InlineData("ability.vanguard.press", CommandError.OnHitOnly)]
     [InlineData("act.attack", CommandError.NoWeapon)]
     [InlineData("act.dash", CommandError.NotInCombat)]
     [InlineData("act.disengage", CommandError.NotInCombat)]

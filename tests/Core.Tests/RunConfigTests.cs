@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_thirty_nine()
+    public void Gen_version_is_one_and_rules_version_is_forty()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-20c: Bar the Way stops.
-        Assert.Equal(39, RulesVersion.Current);
+        // M1-20d: a charge deals damage; Hew and Press are granted.
+        Assert.Equal(40, RulesVersion.Current);
     }
 }

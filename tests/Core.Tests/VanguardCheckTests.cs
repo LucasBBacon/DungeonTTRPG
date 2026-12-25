@@ -304,10 +304,13 @@ public class VanguardCheckTests
     public void A_use_is_had_from_its_features_level() =>
         Ceiling(
             "\"option.vanguard.press\" adds 2696 thousandths of a point from level 2", PressRank,
-            Rate(674), Swap(Classes, "\"feature.vanguard.techniques\", \"level\": 1", "\"feature.vanguard.techniques\", \"level\": 2"));
+            [Rate(674), Swap(Classes, "\"feature.vanguard.techniques\", \"level\": 1", "\"feature.vanguard.techniques\", \"level\": 2"), .. NoGrants()]);
 
-    // A feature's own use and a line are had from their feature's level too. Onslaught is not granted here: its grant at level 1
-    // would not load with a link at level 2.
+    // A grant at level 1 does not load with a link at level 2, or with none.
+    private static (string File, Func<string, string> Edit)[] NoGrants() =>
+        [Ungranted("ability.vanguard.hew"), Ungranted("ability.vanguard.onslaught"), Ungranted("ability.vanguard.press")];
+
+    // A feature's own use and a line are had from their feature's level too.
     [Theory]
     [InlineData("feature.vanguard.onslaught", Classes, "\"action.extra\"", "$.classes[0].features[2]")]
     [InlineData("feature.vanguard.techniques", Lines, "\"save.disadvantage\"", "$.lines[8].ranks[0]")]
@@ -315,8 +318,7 @@ public class VanguardCheckTests
     {
         var failures = Run(
             new HewCeilingCheck(),
-            Rate(1000), Swap(Classes, $"\"{feature}\", \"level\": 1", $"\"{feature}\", \"level\": 2"), Swap(file, beside, beside + ", \"collision.enable\""),
-            Ungranted("ability.vanguard.onslaught"));
+            [Rate(1000), Swap(Classes, $"\"{feature}\", \"level\": 1", $"\"{feature}\", \"level\": 2"), Swap(file, beside, beside + ", \"collision.enable\""), .. NoGrants()]);
         var failure = Assert.Single(failures, f => f.File == file && f.Field == field);
         Assert.Contains("thousandths of a point from level 2,", failure.Problem, StringComparison.Ordinal);
     }
@@ -393,14 +395,14 @@ public class VanguardCheckTests
 
     [Fact]
     public void A_class_without_Hew_has_no_ceiling() =>
-        Assert.Empty(Run(new HewCeilingCheck(), Rate(1000), Swap(Classes, "\"option.vanguard.hew\", ", ""), Swap(Classes, UseCap, "")));
+        Assert.Empty(Run(new HewCeilingCheck(), Rate(1000), Swap(Classes, "\"option.vanguard.hew\", ", ""), Ungranted("ability.vanguard.hew"), Swap(Classes, UseCap, "")));
 
     // The loader asks a cap of a class that adds dice, and of no other. Without Hew, nothing limits the dice.
     [Fact]
     public void A_class_that_adds_dice_without_Hew_fails()
     {
         var failure = Assert.Single(Run(
-            new HewCeilingCheck(), [.. Strike("\"dice\": \"1d4\"", 1, "\"damage.extraDice\""), Swap(Classes, "\"option.vanguard.hew\", ", "")]));
+            new HewCeilingCheck(), [.. Strike("\"dice\": \"1d4\"", 1, "\"damage.extraDice\""), Swap(Classes, "\"option.vanguard.hew\", ", ""), Ungranted("ability.vanguard.hew")]));
         Assert.Equal((Classes, "$.classes[0].hewUseCap"), (failure.File, failure.Field));
         Assert.Equal(
             "\"class.vanguard\" has an option that adds dice and no \"option.vanguard.hew\", which sets their limit (VG 6.4 rule 8).", failure.Problem);

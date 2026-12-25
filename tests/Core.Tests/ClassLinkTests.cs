@@ -13,11 +13,10 @@ using static Dungeon.Core.Tests.WeaponFixtures;
 namespace Dungeon.Core.Tests;
 
 /// <summary>
-/// M1-20a-1 Task 2: the Vanguard's ability records, the <c>ability</c> link from a feature or an option, and the pins that
-/// the three Techniques change nothing in play until their steps grant them (Press and Hew 20d; Empower 20e). Onslaught and
-/// Patch Up are granted since M1-20b (<see cref="VanguardKitTests"/>, <see cref="PatchUpTests"/>). What keeps the three out
-/// of play is that no unit holds one. A hand-built unit that does is another matter: a held Empower does nothing, a held Hew
-/// deals its damage (<see cref="HewTests"/>), and a held Press pushes (<see cref="PressTests"/>).
+/// M1-20a-1 Task 2: the Vanguard's ability records, the <c>ability</c> link from a feature or an option, and the pin that
+/// Empower changes nothing in play until M1-20e grants it. The other four are granted: Onslaught and Patch Up since M1-20b
+/// (<see cref="VanguardKitTests"/>, <see cref="PatchUpTests"/>), Hew and Press since M1-20d (<see cref="HewTests"/>,
+/// <see cref="PressTests"/>).
 /// </summary>
 public class ClassLinkTests
 {
@@ -25,6 +24,8 @@ public class ClassLinkTests
     private const string Options = OptionsKind.File;
     private const string C = "$.classes[0].";
     private const string Onslaught = "ability.vanguard.onslaught";
+    private const string Hew = TechniqueKit.Hew;
+    private const string Press = TechniqueKit.Press;
     private const string PatchUp = "ability.vanguard.patch_up";
     private const string OwnLink = "\"ability\": \"ability.vanguard.patch_up\"";
     private const string LinkText = ", " + OwnLink;
@@ -85,10 +86,10 @@ public class ClassLinkTests
     [Fact]
     public void An_options_ability_arrives_at_the_later_of_its_feature_and_its_first_rank()
     {
-        var later = ItemFixtures.RepositoryWith(Swap(Options, HewRank, HewRank.Replace("Level\": 1", "Level\": 3", StringComparison.Ordinal)));
+        var later = ItemFixtures.RepositoryWith(Swap(Options, HewRank, HewRank.Replace("Level\": 1", "Level\": 3", StringComparison.Ordinal)), Ungranted(Hew));
         Assert.Equal(3, ClassLinks.Of(later, Vanguard(later))[2].Level);
 
-        var feature = ItemFixtures.RepositoryWith(Swap(Classes, "\"level\": 1, \"pool\": \"pool.techniques\"", "\"level\": 2, \"pool\": \"pool.techniques\""));
+        var feature = ItemFixtures.RepositoryWith(Swap(Classes, "\"level\": 1, \"pool\": \"pool.techniques\"", "\"level\": 2, \"pool\": \"pool.techniques\""), Ungranted(Hew), Ungranted(Press));
         Assert.Equal([1, 2, 2, 2, 1], ClassLinks.Of(feature, Vanguard(feature)).Select(l => l.Level));
     }
 
@@ -130,63 +131,62 @@ public class ClassLinkTests
     public void A_linked_ability_is_granted_at_no_other_level() =>
         RefusedSaying(
             Classes, C + "grants[1].abilities[0]", "arrives at level 1, with \"option.vanguard.hew\"",
-            Swap(Classes, LastGrant, "\"react.opportunity\"]}, {\"level\": 2, \"abilities\": [\"ability.vanguard.hew\"]}]"));
+            Ungranted(Hew), Swap(Classes, LastGrant, "\"react.opportunity\"]}, {\"level\": 2, \"abilities\": [\"ability.vanguard.hew\"]}]"));
 
     [Fact]
     public void A_class_ability_without_a_link_is_not_granted() =>
-        RefusedSaying(Classes, C + "grants[0].abilities[1]", "is linked by no feature or option", Swap(Classes, "\"bonusAction\"" + LinkText, "\"ownTurn\""));
+        RefusedSaying(Classes, C + "grants[0].abilities[2]", "is linked by no feature or option", Swap(Classes, "\"bonusAction\"" + LinkText, "\"ownTurn\""));
 
     // An onHit ability of any id needs its option, so a universal-looking id is no way round the rule.
     [Fact]
     public void An_onHit_ability_without_an_option_is_not_granted() =>
         RefusedSaying(
-            Classes, C + "grants[0].abilities[16]", "is linked by no feature or option",
+            Classes, C + "grants[0].abilities[18]", "is linked by no feature or option",
             Append("abilities/abilities.json", "  {\"id\": \"react.test\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {\"id\": \"pool.techniques\", \"count\": 1}}"),
             Swap(Classes, LastGrant, "\"react.opportunity\", \"react.test\"]}]"));
 
-    // --- What the class grants, and what it does not yet (M1-20d and 20e edit these) ---
+    // --- What the class grants, and what it does not yet (M1-20e edits these) ---
 
     [Fact]
     public void The_class_grants_the_linked_abilities_that_act()
     {
         var set = ItemFixtures.Repository();
         string[] linked = [.. ClassLinks.Of(set, Vanguard(set)).Select(l => l.Ability)];
-        string[] acting = [Onslaught, PatchUp];
+        string[] acting = [Hew, Onslaught, PatchUp, Press];
         Assert.Equal(acting, Vanguard(set).Grants.SelectMany(g => g.Abilities).Intersect(linked));
         Assert.Equal(acting, ClassFixtures.Created(1, 1, 1).Abilities.Intersect(linked));
         Assert.Equal(acting, ClassFixtures.Started().FindUnit(H)!.Abilities.Intersect(linked));
     }
 
     /// <summary>
-    /// A Vanguard that a run starts holds no Technique, so a command that names one is refused and changes nothing, in a
-    /// fight and out of one. They stay refused when they are granted, but as <see cref="CommandError.OnHitOnly"/>: M1-20d and
-    /// 20e edit this.
+    /// A Technique is taken on a hit and never used by a command (<see cref="CommandError.OnHitOnly"/>), in a fight and out of
+    /// one. Empower is not held yet, so it is refused as unknown; M1-20e edits this.
     /// </summary>
     [Theory]
-    [InlineData("ability.vanguard.press")]
-    [InlineData("ability.vanguard.hew")]
-    [InlineData("ability.vanguard.empower")]
-    public void A_started_Vanguard_cannot_use_a_Technique_yet(string id)
+    [InlineData("ability.vanguard.press", CommandError.OnHitOnly)]
+    [InlineData("ability.vanguard.hew", CommandError.OnHitOnly)]
+    [InlineData("ability.vanguard.empower", CommandError.UnknownAbility)]
+    public void A_started_Vanguard_cannot_use_a_Technique_by_a_command(string id, CommandError error)
     {
         var calm = ClassFixtures.Started(null, ToughFoe(2, 2, 1));
         foreach (var s in new[] { calm, InFight(calm, H, F) })
         {
             foreach (AbilityTarget target in new AbilityTarget[] { new SelfTarget(), new UnitsTarget([F]) })
             {
-                AssertRefused(R, s, new UseAbilityCommand(H, id, target), CommandError.UnknownAbility);
+                AssertRefused(R, s, new UseAbilityCommand(H, id, target), error);
             }
         }
     }
 
     /// <summary>
-    /// Empower's record is empty, and a charge with no damage, effect, save or push is never offered: a hero that holds it is
-    /// never asked, pays nothing and plays as one that does not. M1-20e edits this.
+    /// Empower's record is empty, and a charge with no damage, effect, save or push is never offered: a hero that holds it
+    /// and no other Technique is never asked, pays nothing and plays as one that does not. M1-20e edits this.
     /// </summary>
     [Fact]
     public void A_held_Empower_does_nothing_yet()
     {
         const string Id = "ability.vanguard.empower";
-        var hero = ClassFixtures.Created(1, 1, 1);
+        var hero = TechniqueKit.Vanguard();
         GameState Scene(ulong seed, Unit u) => InFight(GameState.Create(ClassFixtures.Field, [u, ToughFoe(2, 2, 1)], seed, hero: H), H, F);
         StepResult Hit(GameState s) => Use(R, s, H, F, AttackMode.Unarmed);
         ulong seed = SeedWhere(x => Scene(x, hero), Hit, PlainHit);
@@ -198,9 +198,9 @@ public class ClassLinkTests
         Assert.Empty(with.State.FindUnit(H)!.Spent);
     }
 
-    // `id` among the two that are granted, in ordinal order.
+    // The grants with `id` as their one Technique, in ordinal order.
     private static (string File, Func<string, string> Edit) Granting(string id) =>
         Swap(
-            Classes, $"\"{Onslaught}\", \"{PatchUp}\", ",
+            Classes, $"\"{Hew}\", \"{Onslaught}\", \"{PatchUp}\", \"{Press}\", ",
             string.Concat(new[] { Onslaught, PatchUp, id }.Order(StringComparer.Ordinal).Select(a => $"\"{a}\", ")));
 }

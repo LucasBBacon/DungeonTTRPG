@@ -124,9 +124,13 @@ public class KitIssueStableTests
     private static UseAbilityCommand Attack(UnitId user, UnitId target, AttackMode? mode = null) =>
         new(user, "act.attack", new UnitsTarget([target]), mode);
 
+    private static AnswerDecisionCommand Answer(int decision, bool take) =>
+        new(new DecisionId(decision), take ? Resolution.Take : Resolution.Decline);
+
     /// <summary>
     /// A wall hides the hero from two foes that stand together, so it can rest; it walks round the wall and its attack starts the
     /// fight. The foes hold <c>act.attack</c>. The rolls depend on seed 2: the opener and the last attack hit, and so does the foe's.
+    /// The hero declines both Techniques on the opener and takes Hew on the last attack.
     /// </summary>
     private static GameState Scene()
     {
@@ -145,6 +149,8 @@ public class KitIssueStableTests
         new MoveCommand(H, Direction.E),
         new MoveCommand(H, Direction.E),
         Attack(H, F), // starts the fight; Cleave
+        Answer(1, take: false),
+        Answer(2, take: false),
         new EndTurnCommand(H),
         Attack(F, H, AttackMode.Unarmed),
         new EndTurnCommand(F),
@@ -155,6 +161,7 @@ public class KitIssueStableTests
         new EndTurnCommand(G),
         new SwapWeaponSetsCommand(H), // the warhammer and the shield
         Attack(H, F), // Push
+        Answer(3, take: true),
         new EndTurnCommand(H),
     ];
 
@@ -184,6 +191,7 @@ public class KitIssueStableTests
         Assert.Equal(
             ["item.weapon.greataxe", null, "item.weapon.warhammer"],
             events.OfType<AttackDeclared>().Where(a => a.Role == AttackRole.Primary).Select(a => a.Weapon));
+        Assert.Equal(["ability.vanguard.hew"], events.OfType<AbilityCostPaid>().Select(p => p.AbilityId).Where(id => id != "act.attack"));
         Assert.Single(events.OfType<RestCompleted>());
         Assert.Single(events.OfType<CombatStarted>());
         Assert.Equal((5, H), Assert.Single(events.OfType<ItemUsed>().Select(u => (u.Item, u.Unit))));
