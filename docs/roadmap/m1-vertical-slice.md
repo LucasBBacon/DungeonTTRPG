@@ -2704,14 +2704,16 @@ VG-7 (to M2-04, M1-20a-1), VG-16, VG-23; CL-6.
 **Delivers:**
 In seven PRs. **M1-20a-1 (built, [plan](../superpowers/plans/2026-12-24-m1-20a-1-the-records.md)):**
 the content records and their loaders; the records of Patch Up, Press, Hew and Empower load, and no
-unit held them then (Patch Up since M1-20b; Press and Hew since M1-20d; Empower from 20e) (rules 37, save
+unit held them then (Patch Up since M1-20b; Press and Hew since M1-20d; Empower since M1-20e) (rules 37, save
 25; no box). **M1-20a-2 (built, [plan](../superpowers/plans/2026-12-24-m1-20a-2-the-checks.md)):** the
 checks (boxes 1 and 2, and `FlagNotCondition` of box 3; rules 37, save 25). **M1-20b (built,
 [plan](../superpowers/plans/2026-12-24-m1-20b-patch-up-and-onslaught.md)):** Patch Up and Onslaught
 (box 4; rules 38, save 26). **M1-20c (built,
 [plan](../superpowers/plans/2026-12-25-m1-20c-bar-the-way.md)):** Bar the Way (boxes 5 and 6; rules 39,
 save 27). **M1-20d (built, [plan](../superpowers/plans/2026-12-25-m1-20d-press-and-hew.md)):** Press and
-Hew (rules 40, save 27; no box). M1-20e: Empower. M1-20f: Momentum and the close (box 3).
+Hew (rules 40, save 27; no box). **M1-20e (built,
+[plan](../superpowers/plans/2026-12-25-m1-20e-empower.md)):** Empower (rules 41, save 28; no box). M1-20f:
+Momentum and the close (box 3).
 
 Patch Up; Techniques (Press I, Hew I, Empower I on the M1
 verb lines); M1-20 adds only the Techniques: the step-7 choice is
@@ -2726,8 +2728,8 @@ budget fields, rules 39, save 27: `StoppedBudgetTests`] Patch Up routes every HP
 `Healing.Gain` (M1-13a), so heal cures such as Bleeding end. Carried
 from M1-13a: the `techniquePush` tag [built in M1-20a-1; read since M1-20d: `PressTests`], and Techniques as
 real sources of the M1-13a condition records (through the ability `effects` object form)
-[M1-20e, by Empower on Topple: no rank I Technique applies a condition itself. The
-object form's first Technique is M2-04's; M1-20f writes that carry].
+[built in M1-20e, by Empower on Topple (`EmpowerToppleTests`): no rank I Technique applies a condition
+itself. The object form's first Technique is M2-04's; M1-20f writes that carry].
 Carried from M1-14b: Bar the Way's stop applies inside the provoke stage
 (`Engine.Provoke`), when the opportunity attack hits and before the
 leaving step (VG 7.4, W 8), not through end-of-command trigger dispatch
@@ -2830,7 +2832,7 @@ Carried from M1-19b:
   `PoolRecordTests.No_repository_ability_spends_a_unit_pool` is edited
   [M1-20a-1: it is now `Only_the_Vanguards_abilities_spend_a_unit_pool`];
 - use `ClassFixtures.Created` for a whole hero in tests [M1-20b,
-  20c, 20d: done; 20e and 20f];
+  20c, 20d, 20e: done; 20f];
 - for the owner: a Vanguard has one Onslaught for a whole M1 run, because
   its pool refills only at a camp [in M1-20b's notes, point 1; the
   refill: M2-20].
@@ -2855,8 +2857,9 @@ Carried from M1-20a-1, by PR:
 - M1-20b (built): Onslaught's record, its hook and its link; an ability's `heal` block heals
   (`PatchUpTests`), a gear grant's too
   (`PatchUpTests.A_gear_grants_heal_acts_and_is_paid_by_the_item`); the Vanguard is granted both
-  (`ClassLinkTests.The_class_grants_the_linked_abilities_that_act`). The
-  [README notes](README.md#m1-20b-notes-for-owners) have the detail.
+  (`ClassLinkTests.The_class_grants_the_linked_abilities_that_act`; since M1-20e
+  `The_class_grants_every_linked_ability`). The [README notes](README.md#m1-20b-notes-for-owners) have the
+  detail.
 - M1-20c (built): an opportunity attack that hits stops the mover (`BarTheWayTests`); what a stopped unit
   may still move (`StoppedMovementTests`); the text tells granted movement from a raised speed. A Dash taken
   as Onslaught's action after the stop counts
@@ -2868,29 +2871,24 @@ Carried from M1-20a-1, by PR:
   Vanguard is granted both (`TechniqueChoiceTests`); the off-turn policy `ifKills` (`IfKillsTests`); a
   Cleave's hit has its own step 7 (`CleaveChoiceTests`); replay and the preview (`TechniqueReplayTests`).
   The [README notes](README.md#m1-20d-notes-for-owners) have the detail.
-- M1-20e: eight Empower lines act, and Empower is greyed on a Parry weapon; Empower is granted; the loader
-  then also refuses a linked ability that is not granted. Five M1 weapon properties already give their verb's
-  Empower line: Heavy Push (Push), Paired Throw (Nick), Long Skewer (Skewer), Wide Cleave (Cleave, and more)
-  and Lunge Guard (Lunge; refused on M1 items by `PropertyRules.NotInM1`, so not met in play yet). VG 6.5 says
-  Empower is "greyed when no line fires"; the M1-20e plan decides whether a line the weapon already gives counts
-  as not firing, so that no Technique is paid for nothing, and what Push's "up to 2" does on a weapon whose verb
-  already pushes 2. The text of Push's line repeats
-  a figure ("up to 2 squares") that no record holds yet.
-  Carried from M1-20a-2: `HewCeiling` measures each rank of a line, so a line that comes to enable a collision
-  is held to Hew's damage. Carried from M1-20b: the grant of Empower edits the same tests as those of M1-20d,
-  and its id sorts before Hew's. Carried from M1-20c: `CompositeLockoutTests.Prone_and_stopped_it_can_stand`
-  is repeated with the Prone that Empower on Topple makes. Carried from M1-20d: the tests that the grant edits
-  are those of M1-20d's plan, Task 3, and the scripts answer one more question per hit
-  (`TechniqueKit.Landed`). `CreatedHeroTests.Every_granted_action_is_usable_or_greyed_by_name` and
-  `Every_granted_action_out_of_combat` need a row for each granted ability, and no test fails without it: add
-  Empower's. A line that would do nothing is refused in `WeaponAttack.ChargeVoid`, on a Cleave's
-  hit too, whose own step 7 exists since M1-20d; there the line acts beside `Resolution.CleaveRecord`, the
-  attack's record without parts of its own (`Resolution.CleaveLanded`); the text of Push's line is tied to its record as
-  `TechniqueChoiceTests.The_lines_of_Hew_and_Press_state_their_records_figures` ties the others.
+- M1-20e (built): eight Empower lines act, each by the verb of the hit (`EmpowerPushTests`, `EmpowerToppleTests`,
+  `EmpowerReachTests`, `EmpowerReceiveTests`, `EmpowerMarkLineTests`, `EmpowerLungeTests`), three of them by marks saved on
+  the unit (`EmpowerMarkStateTests`); Empower is not offered where the line would change nothing, as on a Parry weapon or
+  one whose property gives as much already; the Vanguard is granted it (`TechniqueChoiceTests`); a check asks a grant for
+  each linked ability (`content.CL122.UngrantedClassLink`,
+  `ClassCheckTests.A_linked_ability_that_no_row_grants_fails`); replay, saves and the preview (`EmpowerReplayTests`). No M1
+  line names `collision.enable`, so `HewCeiling` has none to measure; beside an attack record's own push, which only
+  fixtures have in M1, the Push line can lengthen a move into a collision, and no check charges that to the line (M2-04,
+  with the first attack record that pushes). The
+  [README notes](README.md#m1-20e-notes-for-owners) have the detail.
 - M1-20f: Momentum acts; its record, flag and text exist. Carried from M1-20d: a first hit that sets Momentum
   sets it inside `Resolution.LandWeapon` before `Skewered` and `Cleaved`, because the Cleave may stop at its
   own step 7 and `ContinueOnHit` then goes on without coming back to the first hit. The Cleave's hit may cash
-  it in. It is tested with a save at the Cleave's question.
+  it in. It is tested with a save at the Cleave's question. Carried from M1-20e: the place is the call of
+  `EmpowerRules.Applied`. A Momentum cash-in that takes Empower free asks `EmpowerRules.On` as a paid one does,
+  so it is offered only where a line acts, and it is the first reader of the line record's `payable` (VG 6.7,
+  "payable lines only"; every M1 line is payable, so the clause's test needs a fixture line); a paid Empower
+  whose target falls to the hit leaves nobody to hold Momentum against.
 
 **Done when:**
 - [x] `content.DH21.MissingRestDefensiveTool` also reads the ability
@@ -2941,14 +2939,18 @@ Carried from M1-20a-1, by PR:
   over the 32 sets of the eleven M1 conditions with which the test's foe
   comes to a stop, and `Conditions_held_after_the_stop_lock_no_more_than_they_do_alone`,
   over all 2,048 sets held after a stop; and a test for each row that
-  M1's records can make today. **Limits:** the acts that the two tests
-  compare are eight that are no weapon attack, and in the first also
-  Stand (the fixture foe cannot attack; M1-22 adds the attack); row 1 is
-  built for `leaveZone` only: that `setHit` and `slipPast` stop, and
-  that Retort Strike and `wardensReach` never do, are M2-04's; Drive
-  Through's row is M1-21's; the rows that need Square Up, the Redoubt,
-  Topple II, Teetering, Earthshaker, Domino, Stance Drill, Spurred or a
-  slip past are M2-04's. Each has a box there.
+  M1's records can make today. M1-20e repeats the Topple row's M1 part
+  (`Prone_and_stopped_it_can_stand`) with the Prone that Empower on
+  Topple makes:
+  `CompositeLockoutTests.Prone_by_Empower_on_Topple_and_stopped_it_can_stand`.
+  **Limits:** the acts that the two tests compare are eight that are no
+  weapon attack, and in the first also Stand (the fixture foe cannot
+  attack; M1-22 adds the attack); row 1 is built for `leaveZone` only:
+  that `setHit` and `slipPast` stop, and that Retort Strike and
+  `wardensReach` never do, are M2-04's; Drive Through's row is M1-21's;
+  the rows that need Square Up, the Redoubt, Topple II, Teetering,
+  Earthshaker, Domino, Stance Drill, Spurred or a slip past are M2-04's.
+  Each has a box there.
 - [x] A fixture speed raise after a Bar the Way stop gives back no
   movement (test).
   M1-20c: `StoppedMovementTests.A_fixture_speed_raise_after_a_stop_gives_back_no_movement`,
@@ -3022,7 +3024,15 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   Press's push (VG 7.13, 8.3); M1-20d (built) reads it for the size
   limit. Carried from M1-20d: Practised Hand's free effect is that hit's
   Technique (VG 6.4 rule 3), so it takes the one place that a paid
-  charge would, on a Cleave's hit too.
+  charge would, on a Cleave's hit too. Carried from M1-20e: a free
+  Empower is `EmpowerRules.On` with the option's ability as the charge,
+  so it does nothing where the line would do nothing; Practised Hand
+  reads the line record's `payable` as M1-20f's cash-in does. Drive
+  Through's trigger also counts an Empower push part (VG 7.13, CL 8.3).
+  Neither of the two has `techniquePush`: Push's line is the verb's own
+  part of a plan whose `AttackPlan.Empowered` is Push's, and Receive's
+  line is the last part of a Receive's plan whose `Empowered` is
+  Receive's. The talent reads `AttackPlan.Empowered`, not the mark.
 - Carried from M1-20a-2: `content.VG132.HewCeiling` and
   `content.VG132.TechniquePickerSize` read a class's features, their
   options, its stances and the Empower lines. The talent and subclass
@@ -3289,6 +3299,18 @@ Carried from M1-19c: `Kits.LowestLegalPartyAc` (11, AR-20) is a code
 constant that V21 (e) `KitAcFloor` reads; it becomes data with the AC
 envelope.
 
+Carried from M1-20e: Pry's line of Empower is offered when the hit
+denied an Interpose or dropped a shield part. The first is played, saved
+and replayed (`EmpowerReplayTests`). No foe holds a shield part before
+this step, and a save refuses an item held by a foe, so the second is
+played on a fixture and never saved
+(`EmpowerReplayTests.A_fight_against_shields_replays_the_Pry_line`).
+Pry's line is offered whether or not the hero can still attack that foe
+this turn; with a shielded foe in play, decide whether an action or
+Onslaught left is asked for, as Nick's line asks for an unspent off-hand
+attack. The mark gives Pry to an unarmed or improvised attack too (W 7.2
+rule 5 speaks of the weapon's own verb).
+
 Carried from M1-20a-2: AB 14.5's at-will rule ("fewer than two at-wills,
 or none that deals damage") for a monster. `content.ABL145.ClassAtWills`
 reads classes only; this step decides what a monster with one at-will,
@@ -3321,6 +3343,11 @@ fails otherwise), so a monster's own ability takes another prefix.
   and tested on a real record, or the question is carried by name to the
   first record that has such parts on a Cleave weapon (carried from
   M1-20d).
+- [ ] Empower is offered on a Pry weapon's hit against a foe whose row
+  has a shield part, the hero's other attacks on it that turn ignore the
+  shield, and that fight survives a save at every command (test on a
+  real record, or carried by name to the first such record; carried from
+  M1-20e).
 
 ### M1-23 Enemy AI
 
@@ -3470,7 +3497,11 @@ slam) use the object form, limited or cooldown. Carried from M1-14a:
 boss Frighten persistence across fights (M1-14a clears the Frighten
 repeat set at every combat start and end), and the save-advantage half
 of Frightened's repeat rule (CO 18.1; M1-14a builds only the
-disadvantage on a repeat Frighten).
+disadvantage on a repeat Frighten). Carried from M1-20e: a boss action
+runs between `EndTurn` and the next `StartTurn` (the seam in `Turns`),
+on the last holder's turn id, so that unit's Empower marks and its
+once-a-turn keys still read as live there. This step raises the turn id
+for the boss action or has `GameState.EmpowerMarked` ask `HoldsTurn`.
 
 **Done when:**
 - [ ] V17s (a)–(c) pass on Old Ragged.
@@ -3635,12 +3666,12 @@ Old Ragged in a hand-built room.
   - the demo adopts a created hero and loads content; its hero is
     classless until then;
   - the action bar for the 14 granted abilities (16 since M1-20b; 18
-    grants since M1-20d, of which Hew and Press are no buttons) and
-    their reasons, with `unarmed` offered when nothing is held:
-    `act.attack` is then refused `NoWeapon`, which
-    `AbilityUse.CheckUsable` alone does not show (M1-19b plan call 17).
-    Every hero holds all 13 actions, so hiding useless ones is decided
-    here;
+    grants since M1-20d, of which Hew and Press are no buttons; 19 since
+    M1-20e, Empower no button either) and their reasons, with `unarmed`
+    offered when nothing is held: `act.attack` is then refused
+    `NoWeapon`, which `AbilityUse.CheckUsable` alone does not show
+    (M1-19b plan call 17). Every hero holds all 13 actions, so hiding
+    useless ones is decided here;
   - the "ask me" panel for the opportunity attack;
   - the names "Drop prone" and "Shove prone".
 - Carried from M1-19c: the demo starts through `RunStart.Begin`, with its
@@ -3700,6 +3731,27 @@ Old Ragged in a hand-built room.
   (`RulesContext.DerivedBoundMessage` covers the hit's own parts only);
   `Damage.Bounds` needs no such bound. The action bar leaves Hew and
   Press out: a command for either is refused `OnHitOnly`.
+- Carried from M1-20e: Empower's question names the weapon's line
+  (`empower.<verb>.rank1.text`) and shows what it would do: where the
+  target would land, the second target, the save's disadvantage. The
+  player chooses here what the design leaves to them: Push's distance
+  (VG 6.6, "up to 2 (chosen)"; the engine pushes the most) and the
+  second target of the Cleave line (the engine takes one next to the
+  first target before one next to the wielder). With that choice Empower
+  must also be asked about whenever a hostile next to the wielder is one
+  the weapon's own Cleave would not strike, even if somebody stands next
+  to the first target: `EmpowerRules.ReachesAnother` compares one second
+  target with another today, and
+  `EmpowerReachTests.The_Cleave_line_is_offered_for_a_target_the_weapon_would_not_reach`
+  pins that. Neither has a field in the answer yet. Where no line fires
+  the engine leaves Empower out of the question and gives no reason
+  (`WeaponAttack.ChargeVoid`); if the screen shows it greyed, as VG 6.5
+  words it, this step adds a public query that says why. The marks are
+  shown as each line's `flag.display` says, a glint for Pry and Lunge
+  and a row for Nick, and `GameController.Play` gets a case for
+  `EmpowerApplied`; until then it only warns of an unhandled event,
+  which the demo cannot raise. The action bar leaves Empower out, as it
+  does Press and Hew.
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -3716,6 +3768,13 @@ Old Ragged in a hand-built room.
 - [ ] The step-7 question shows which target was hit, a Cleave's second
   one included, and what the charge would add (noted in the issue;
   carried from M1-20d).
+- [ ] The player chooses how far Empower on Push pushes and whom Empower
+  on Cleave strikes, a foe next to the first target being no bar to the
+  question, or the rulings that the engine chooses are recorded in VG
+  6.6 (test; carried from M1-20e).
+- [ ] Empower's marks are shown as each line's `flag.display` says, and
+  `EmpowerApplied` has a display (noted in the issue; carried from
+  M1-20e).
 
 ---
 

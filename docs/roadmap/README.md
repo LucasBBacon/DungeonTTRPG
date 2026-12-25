@@ -4531,8 +4531,8 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
 - To M1-22: monster training, which ends the classless default for monsters; the `nonMinion` filter on `react.opportunity`;
   the grapple and Escape numbers.
 - To M1-25: the demo's created hero; the action bar for the 14 abilities [16 since M1-20b; 18 grants since M1-20d, of
-  which Hew and Press are no buttons], with `unarmed`; the "ask me" panel for the opportunity attack; the names "Drop
-  prone" and "Shove prone".
+  which Hew and Press are no buttons; 19 since M1-20e, Empower no button either], with `unarmed`; the "ask me" panel for
+  the opportunity attack; the names "Drop prone" and "Shove prone".
 - To M1-27: `HeroInputs` in the replay header [M1-19c: M1-27 gives the forms, M1-33 writes the header]. Until then a command log alone cannot rebuild a created hero, which is true of
   every unit today.
 - To M1-37: the creation screen, its strings for the skills and the complexity word, the note on Lore, and the hero's name.
@@ -4713,7 +4713,7 @@ What the whole of M1-19 built of its Implements list, and what is left:
 | VG 7.1 | the chassis and training (M1-19a, M1-19b) | |
 | VG 7.10 | the starting kit: gear, 2 potions, 15 coin, both sets with an on-hit verb (M1-19c) | Practised Hand, which reads those verbs: M1-21 |
 | VG 7.14 | the inputs, their refusals and the ladder preview (M1-19b) | the screen: M1-37 |
-| VG 9.1 | option records with ranks, stance records, `turnAllowance` as a pool kind (M1-19a) | the records of the option abilities and Empower lines: M1-20a-1 (built), in play: Press and Hew since M1-20d, the lines from M1-20e; the first `turnAllowance` records: M1-21; `rankSchedule`, Arts, window fills and verb borrowing (VG-19): M2-04 |
+| VG 9.1 | option records with ranks, stance records, `turnAllowance` as a pool kind (M1-19a) | the records of the option abilities and Empower lines: M1-20a-1 (built), in play: Press and Hew since M1-20d, the lines since M1-20e; the first `turnAllowance` records: M1-21; `rankSchedule`, Arts, window fills and verb borrowing (VG-19): M2-04 |
 | VG 13.1 | the records (M1-19a), `stanceIds` on the unit (M1-19b) | rank texts, `hewUseCap`, the Empower lines and `conditions.equiv.json`: M1-20a-1 (built); talent and subclass picks, `sharesToppleCount` and the `perTargetRoundCount` record: M1-21; `rankSchedule`: M2-04; the camp re-pick: M2-20 |
 | SK 4.1 | the hero's kit, its issue and creation order (M1-19c) | companion kits: M2-21; variants: M3-03 |
 | SK 4.2 | the budget: 2 potions, 15 coin, no trinket, empty pack, one free belt slot; supply from the run (M1-19c) | a recruit's: M2-21 |
@@ -4808,8 +4808,8 @@ seven PRs for M1-20.
 Empower, the link from a feature or an option to its ability, whom each acts on and when, the nine Empower lines, the flags
 of Momentum and Bar the Way, the condition equivalence table, the player-facing texts, and three figures for the checks to
 come. **Nothing changes on screen or in play: the records load since M1-20a-1, and no unit holds them until M1-20b, 20d
-and 20e.** [Patch Up and Onslaught are held since M1-20b, Press and Hew since M1-20d.] Rules stay 37 and save stays 25. No
-Done-when box is ticked.
+and 20e.** [Patch Up and Onslaught are held since M1-20b, Press and Hew since M1-20d, Empower since M1-20e.] Rules stay
+37 and save stays 25. No Done-when box is ticked.
 
 **Told to the owner, decided by the lead under the standing delegation (2026-12-24).** The points below, the plan calls and
 the carries are all the lead's decisions. The owner has not ruled on any of them, and each can still be changed.
@@ -4819,8 +4819,8 @@ the carries are all the lead's decisions. The owner has not ruled on any of them
    a rewording edits that test. Two were reworded after the final review to open with their limit: Patch Up, "Once per
    rest, as a bonus action, regain HP equal to your Recovery.", and Onslaught, "Once per camp, on your turn, take one more
    action this turn."
-3. **Empower has nine lines,** one for each M1 weapon verb but Aim and Graze, as Vanguard 6.6 says. Eight work in M1 (from
-   M1-20e). Parry's is a record only until M2-04, because the design leaves it pending a ruling (VG-18).
+3. **Empower has nine lines,** one for each M1 weapon verb but Aim and Graze, as Vanguard 6.6 says. Eight work in M1
+   (since M1-20e). Parry's is a record only until M2-04, because the design leaves it pending a ruling (VG-18).
 4. **Bar the Way's text speaks only of an opportunity attack,** the one trigger that exists in M1. It says that movement
    gained after the stop still counts, as D-18 ruled.
 5. **A state such as Momentum is declared as a flag,** and four Empower lines have one too.
@@ -4852,7 +4852,8 @@ Plan calls (the plan gives the reasons):
 1. The rules version does not rise.
 2. Onslaught's record is M1-20b's; its feature has the trigger `ownTurn` and no ability yet. [built in M1-20b: the
    feature links `ability.vanguard.onslaught`]
-3. A granted class ability must be linked, at its link's level. The converse comes with the last grant (M1-20e).
+3. A granted class ability must be linked, at its link's level. The converse comes with the last grant (built in M1-20e,
+   as the check `content.CL122.UngrantedClassLink`).
 4. An ability's level is derived from its link, not stored.
 5. The heal's permille is on the ability record, 1 to 1000; the 500 for other classes is the check's.
 6. `techniquePush` marks a push that is not verb-sourced, on an `onHit` ability. Its first reader is M1-20d (built).
@@ -4921,15 +4922,15 @@ Implements, so far:
 
 | Id | Built in M1-20a-1 | Left |
 |---|---|---|
-| VG 6.4 | `hewUseCap` (rule 7) and the tuning (rule 8) | `HewCeiling`, `TechniquePickerSize`: M1-20a-2 (built); the rules in play: M1-20d (built), 20e, but for rule 7, whose cap nothing in play reads: M2-04; the rank validators: M2-04 |
-| VG 6.5 | the three option abilities and their texts | Press, Hew: M1-20d (built); Empower: M1-20e |
-| VG 6.6 | the nine M1 line records | eight in play: M1-20e; Parry's: M2-04 (VG-18); rank II: M2-04 |
+| VG 6.4 | `hewUseCap` (rule 7) and the tuning (rule 8) | `HewCeiling`, `TechniquePickerSize`: M1-20a-2 (built); the rules in play: M1-20d and 20e (built), but for rule 7, whose cap nothing in play reads: M2-04; the rank validators: M2-04 |
+| VG 6.5 | the three option abilities and their texts | Press, Hew: M1-20d (built); Empower: M1-20e (built) |
+| VG 6.6 | the nine M1 line records | eight in play: M1-20e (built); Parry's: M2-04 (VG-18); rank II: M2-04 |
 | VG 6.7 | Momentum's flag and text | in play: M1-20f |
 | VG 7.2 | Patch Up's record and text; the `heal` block is self-only | in play: M1-20b (built); heals of an ally: M2-05 to M2-08 |
 | VG 7.3 | Onslaught's trigger and text | its record and play: M1-20b (built) |
 | VG 7.4, CL-6 | Bar the Way's subject, trigger, flag and text | in play: M1-20c (built) |
 | VG 9.2 | the flag block and `conditions.equiv.json` | `FlagNotCondition`: M1-20a-2 (built) |
-| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b, 20c and 20d (built), 20e, 20f; the lockout rows (box 5): M1-20c (built), Drive Through's row: M1-21, the M2 rows: M2-04 |
+| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b, 20c, 20d and 20e (built), 20f; the lockout rows (box 5): M1-20c (built), Drive Through's row: M1-21, the M2 rows: M2-04 |
 | VG-7 | | the cost `onEvent`: M2-04 |
 
 Carries, each also in its step:
@@ -4946,16 +4947,16 @@ Carries, each also in its step:
 - To M1-20a-2 (built), one deferred item: tests for the few loader behaviours that Tasks 5 and 6 probed by hand and that still have
   none (the list is in the step).
 - To M1-20b (built): Onslaught's record; the heal acts. To M1-20c (built): Bar the Way acts. To M1-20d (built): Press and Hew
-  act, and Press's push reads `techniquePush`. To M1-20e: eight lines act. To M1-20f: Momentum acts.
+  act, and Press's push reads `techniquePush`. To M1-20e (built): eight lines act. To M1-20f: Momentum acts.
 - To M1-20b (built) and M1-20d (built): an ability joins `grants` only in the commit that makes it act. Granted early, Patch
   Up is paid and heals nothing, and an `onHit` ability with damage beside an effect is paid and its damage dropped; the
   loader accepts both.
 - To M1-20d (built; the check came in M1-20a-2): nothing ties `techniquePush` to a Technique. A gear charge may carry
   it, and a weapon property may grant `ability.vanguard.press`. M1-20a-2 adds the check or M1-20d the guard, before a
   rule reads the mark. [M1-20a-2 added the check]
-- To M1-20e: weapon properties that already give what their verb's Empower line gives (Heavy Push, Paired Throw, Long Skewer,
-  Wide Cleave, and Lunge Guard once it is on items). Vanguard 6.5 says
-  Empower is "greyed when no line fires"; the M1-20e plan decides whether such an overlap counts.
+- To M1-20e (built): weapon properties that already give what their verb's Empower line gives (Heavy Push, Paired Throw,
+  Long Skewer, Wide Cleave, and Lunge Guard once it is on items). Vanguard 6.5 says Empower is "greyed when no line
+  fires"; the M1-20e plan decides whether such an overlap counts. [It does not count as firing: M1-20e call 3]
 - To M1-21: Drive Through and Pivot read `techniquePush`.
 - To M2-02 and every step that adds a condition record: its row in the equivalence table. A condition defined in code has none.
 - To M2-04: `onEvent:<id>`; the rank validators; Parry's line and the VG-18 ruling; `subject` and `trigger` on the lines.
@@ -4988,8 +4989,8 @@ Deferred minors of the task reviews, by task. None changes what ships:
 - Task 5: the loader does not require a line for each M1 verb; a test holds that for the repository (T5-M2).
 - Task 5: `minClassLevel` has no upper bound, for options and for lines (T5-M3).
 - Task 5: a forbidden effect kind on an Empower line loads unreported (T5-M5; carried to M1-20a-2, built).
-- Task 6: three texts repeat figures that live in the records: 1d4, 1 square, up to 2 (T6-M2; carried to M1-20d, built, and
-  20e).
+- Task 6: three texts repeat figures that live in the records: 1d4, 1 square, up to 2 (T6-M2; carried to M1-20d, built,
+  and 20e, built).
 - Task 6: the Momentum text says "On your turn" and "on your own turn" for one notion (T6-M3).
 - Task 6: the Bar the Way text does not tell granted movement from a raised speed (T6-M4; carried to M1-20c, built).
 - Task 6: the summary of `ClassTuningKind` says that the limit divides by the hit rate; the check carried to M1-20a-2
@@ -5162,7 +5163,7 @@ Carries, each also in its step:
   guard against a gear charge; but a Technique's push that lacks the mark is not reported, and that step reads the mark;
   `HewCeiling` does not read a gear charge's damage [not built: carried on to M2-03, with a box]; eleven tests are
   edited (the step lists them) [the step's list went when M1-20d was built: M1-20d's plan, Task 3].
-- To M1-20e: a line that enables a collision is measured.
+- To M1-20e (built; no M1 line enables one): a line that enables a collision is measured.
 - To M1-21: the talent and subclass records that `HewCeiling` and `TechniquePickerSize` must then read, and
   `TurnAllowanceNoDamage`, with a Done-when box.
 - To M1-22: the at-will rule and the area levels for monsters, with a Done-when box; every `act.` record
@@ -5338,12 +5339,12 @@ Implements, so far:
 | VG 7.3 | Onslaught in play: the base option | its pool of 2, the Arts and `CampOptionBound`: M2-04; the refill: M2-20 |
 | AB 6.4 | an extra action is a camp spend by its record | scroll reads and wand charges: M2-03 (with a box); a camp spend as an opener: M2-03, M2-04 |
 | DH 12.1 | an ability's `heal`, for its user | heals of an ally: M2-05 to M2-08 |
-| VG 11 | Patch Up 1, Onslaught 1 | Bar the Way: M1-20c (built); Press, Hew: M1-20d (built); Empower, Momentum: M1-20e, 20f |
+| VG 11 | Patch Up 1, Onslaught 1 | Bar the Way: M1-20c (built); Press, Hew: M1-20d (built); Empower: M1-20e (built); Momentum: M1-20f |
 
 Carries, each also in its step:
 - To M1-20c (built): a Dash from Onslaught after a Bar the Way stop counts.
-- To M1-20d (built) and M1-20e: the tests that pin what is granted (the step lists them) [the step's list went when
-  M1-20d was built: M1-20d's plan, Task 3].
+- To M1-20d (built) and M1-20e (built): the tests that pin what is granted (the step lists them) [the step's list went
+  when M1-20d was built: M1-20d's plan, Task 3].
 - To M1-21: Grim Resolve and the refusal at full HP.
 - To M1-25: the two buttons and where each reason comes from, the heal line, the Dazed warning, and a public query for the
   action pip.
@@ -5482,12 +5483,12 @@ Plan calls (the plan gives the reasons):
 | VG-16 | the query that names the stop | its price: M1-23 |
 | RR 6.3 (M1-20), CL 14 | the speed-raise test; the lockout test for the M1 rows | Challenged, Spurred, slip past: M2-04 |
 
-Carries, each also in its step: M1-20e (Prone by Empower on Topple); M1-21 (Drive Through's row, with a box); M1-22
-(`nonMinion` holds for the stop; Driving, Kiter's Step and Lunging on a stopped foe, with a box; its weapon attack in
-the lockout test, with a box); M1-23 (the price, a push out of the zone included, the reroute and the party suggestion,
-with a box); M1-25 (the marks, where a pushed foe is shown, the event's case, a public query, with a box); M1-38 (the
-two rates, with a box); M2-04 (the other two triggers, the first foe with the stance, the rest of VG 12.1, with a box;
-the debt held at a stop, with a box).
+Carries, each also in its step: M1-20e (Prone by Empower on Topple; built); M1-21 (Drive Through's row, with a box);
+M1-22 (`nonMinion` holds for the stop; Driving, Kiter's Step and Lunging on a stopped foe, with a box; its weapon attack
+in the lockout test, with a box); M1-23 (the price, a push out of the zone included, the reroute and the party
+suggestion, with a box); M1-25 (the marks, where a pushed foe is shown, the event's case, a public query, with a box);
+M1-38 (the two rates, with a box); M2-04 (the other two triggers, the first foe with the stance, the rest of VG 12.1,
+with a box; the debt held at a stop, with a box).
 
 Test numbers that moved: Core.Tests 9,378 to 9,457; Analyzers.Tests 308, unchanged. Renamed:
 `CreatedHeroTests.A_hero_with_and_without_its_stance_plays_the_same` (now `…_until_its_opportunity_attack_hits`), and the
@@ -5594,17 +5595,17 @@ Plan calls (the plan gives the reasons):
 | Id | Built in M1-20d | Left |
 |---|---|---|
 | VG 6.4 | rules 1, 2 and 4; rule 5's `never`, `ifKills`, `always`; the 3-square sum with Press | rule 3 (free effects): M1-20f, M1-21; `ask`: M1-25; rule 5 on a Cleave's hit off-turn: M1-23; rule 7: no rule in play reads `hewUseCap`; it holds while the cap equals the pool (T3-M4 of M1-20a-1), and its reader comes with Fresh Reserves, M2-04, with a box |
-| VG 6.5 | Press, Hew at rank I | Empower: M1-20e; rank II: M2-04 |
+| VG 6.5 | Press, Hew at rank I | Empower: M1-20e (built); rank II: M2-04 |
 | VG 3.3 D1 | the mark's first reader, and the converse check | Drive Through, Pivot: M1-21 |
 | W 7.5 | step 7 and step 8 of a charge; step 7 of a Cleave | the record's own parts on a Cleave: M1-22 |
 
-Carries, each also in its step: M1-20e (the tests its grant edits, `ChargeVoid`, the figure in Push's text); M1-20f
-(Momentum is set before the Cleave); M1-21 (Practised Hand takes the hit's one place, with a box); M1-22 (the record's
-parts on a Cleave, with a box); M1-23 (foes' `ifKills`, the scorer's answer at a Cleave's hit, the policy on a Cleave's
-hit off-turn, a Cleave that asks twice, with two boxes); M1-25 (what the question shows, the policy screen, the "will
-spend" line, with a box); M2-03 (a ceiling for a gear charge's damage, with a box); M2-04 (what the mark check leaves
-open; the reader of `hewUseCap`, VG 6.4 rule 7, with a box). From the final review: M1-30 and M1-35 (Press is paid for a
-push that stops short at once, with a box in M1-30); the Later entry
+Carries, each also in its step: M1-20e, built (the tests its grant edits, `ChargeVoid`, the figure in Push's text);
+M1-20f (Momentum is set before the Cleave); M1-21 (Practised Hand takes the hit's one place, with a box); M1-22 (the
+record's parts on a Cleave, with a box); M1-23 (foes' `ifKills`, the scorer's answer at a Cleave's hit, the policy on a
+Cleave's hit off-turn, a Cleave that asks twice, with two boxes); M1-25 (what the question shows, the policy screen, the
+"will spend" line, with a box); M2-03 (a ceiling for a gear charge's damage, with a box); M2-04 (what the mark check
+leaves open; the reader of `hewUseCap`, VG 6.4 rule 7, with a box). From the final review: M1-30 and M1-35 (Press is
+paid for a push that stops short at once, with a box in M1-30); the Later entry
 [Bolstered](m4-breadth.md#bolstered-temporary-hp-dh-14) (`ifKills` must count temporary HP, with a box); M2-23 (an
 edited save at a Cleave's question).
 
@@ -5676,6 +5677,124 @@ this yet), `ifKills` not knowing temporary HP (the Later entry "Bolstered", with
 (M2-23). A scoped re-review of that commit found every finding answered and two wording minors, fixed here.
 
 Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20e (Empower).
+
+### M1-20e notes for owners
+
+M1-20e ([plan](../superpowers/plans/2026-12-25-m1-20e-empower.md)). PR: (filled in by the lead). It is the sixth of seven
+PRs for M1-20.
+
+**What was built.** The Vanguard holds its third Technique, Empower: "Apply this weapon's Empower line." When a weapon hit
+could do more by its verb, the hero is asked whether to pay one Technique for it. Eight lines act:
+
+| Verb | What Empower adds |
+|---|---|
+| Push (and the shield bash) | the push is 2 squares |
+| Topple | the target's save against Prone has disadvantage |
+| Cleave | the second attack may go to a foe next to the hero, not only next to the first target |
+| Skewer | the line passes over one ally, who takes nothing |
+| Receive | the foe that entered is pushed 1 square back out |
+| Pry | the hero's other attacks on that foe this turn ignore its shield too |
+| Lunge | that foe makes no opportunity attack against the hero this turn |
+| Nick | the thrown off-hand attack has no disadvantage beside a foe |
+
+**Nothing changes on screen:** the demo has no class until M1-25. Rules version 41, save version 28: **older saves and
+command logs are refused.** No Done-when box is ticked; the composite-lockout box gains a row.
+
+**Told to the owner, decided by the lead under the standing delegation.** The points below, the plan calls and the carries
+are the lead's decisions, and each can still be changed. Three rest on older rulings, and there the lead decided only what
+those left open: Parry's line waits for the VG-18 ruling, as the design says; one charge a hit, paid before the roll, is
+M1-16b's owner answer 7 and M1-16e's promoted call Q5; and that `ifKills` never pays for Empower follows from M1-16e's owner
+answer 21, since Empower deals no damage. The owner has not ruled on the rest.
+1. **Empower is asked about only when it would change the hit.** A weapon that already gives what the line gives (Heavy
+   Push, Wide Cleave, Long Skewer, Paired Throw) is not asked about, nor is a push that would end on the same square. So a
+   hero never pays for nothing it could have foreseen. A foe that dies to the hit itself still costs the Technique.
+2. **With the starting kit:** the warhammer pushes 2 squares, and so does the shield bash; the greataxe's Cleave reaches a
+   foe next to the hero when none stands next to the first target.
+3. **"Push up to 2 (chosen)" pushes 2, and the Cleave line picks its own target.** The player chooses once the question has
+   a screen (M1-25, with a box).
+4. **On a Pry weapon (the flail) Empower is greyed in play for now.** It asks for a foe with a shield, or one whose neighbour
+   would Interpose, and the game has neither before the monsters (M1-22, with a box).
+5. **Off its turn, a hero on `always` takes Empower before Hew and Press** when a line would act; on `ifKills`, never.
+6. **Pry, Lunge and Nick last for the hero's own turn,** so an opener or a reaction is not asked about them.
+7. **An attack that has Pry only from Empower judges each foe for itself.** On a spear's line the second foe keeps its
+   shield unless the hero pried that foe too. The weapons design says that an attack's Pry goes on to the second foe; its
+   7.6 now records the exception.
+8. **A hero in an older save cannot be loaded at all this time,** because each unit has a new field. Nothing is migrated
+   before M2-23.
+
+FYIs for the owner (no answer needed):
+- Empower, Hew and Press are asked one after the other, Empower first. One panel is M1-25's.
+- The attack preview still shows the attack with every charge declined. It does show what a mark changed: a pried foe's AC,
+  a Nick throw's normal roll.
+- A linked class ability that no row grants now fails the build (`content.CL122.UngrantedClassLink`). The roadmap said the
+  loader would refuse it; it is a check only, where the forward rule is also the loader's, because a missing grant harms no
+  game.
+
+Plan calls (the plan gives the reasons):
+1. Eight lines act; Parry's waits for VG-18 (M2-04).
+2. What Empower is comes from the content, by `verb.empower`.
+3. A line the weapon already gives does not count as firing.
+4. Judged at step 7; a target that falls leaves the price paid.
+5. One charge a hit: Empower and Press never join.
+6. Push: the larger of the line's and the item's squares, never the sum.
+7. The figure is on the record, `pushSquares`.
+8. Topple: one source of disadvantage; Sure-Footed cancels it; Unbowed is no bar.
+9. Cleave: the first target's ring, then the wielder's.
+10. Skewer: the larger allowance, never the sum.
+11. Receive: verb-sourced, no size limit, no `VerbFired`.
+12. Pry, Lunge and Nick are marks for the wielder's own turn; Pry by the mark is read for each unit.
+13. `always` takes Empower first; `ifKills` never.
+14. `EmpowerApplied` reports a line that acted; no rule reads it.
+15. An attack that has Pry by the mark raises its own verb's event alone.
+16. The converse of the link rule is a check.
+17. Rules 41 with the grant.
+18. Older files are refused; no migration.
+19. The preview shows no charge, and reads the marks; a marked attack's shows Pry's line.
+
+| Id | Built in M1-20e | Left |
+|---|---|---|
+| VG 6.5 | Empower at rank I | rank II: M2-04 |
+| VG 6.6 | eight M1 lines | Parry's: M2-04 (VG-18); the choices: M1-25; free lines: M1-20f, M1-21; rank II: M2-04 |
+| VG 6.4 | rules 1, 2, 5 and 6 with Empower | `ask`: M1-25 |
+| VG 12.1 | the Topple row's M1 part, with Prone by Empower on Topple | Topple II's push: M2-04; the other rows stay where M1-20c put them |
+| VG 13.1 | `empowerMarks`: Pry, Lunge, Nick | Hook II, Puncture, Parry: M2-04 |
+| CL 12.1 | every linked ability is granted | |
+
+M1-13a's carry (Techniques as sources of the condition records): no rank I Technique applies a condition itself; Empower on
+Topple makes the verb's Prone likelier and is what M1 has of it (`EmpowerToppleTests`). The object form's first Technique is
+M2-04's, and M1-20f writes that carry.
+
+Carries, each also in its step: M1-20f (where Momentum is set, a free Empower, `payable`); M1-21 (Practised Hand's free
+line, Drive Through on Empower's pushes); M1-22 (a foe with a shield part in play and in a save, with a box); M1-24 (marks
+during a boss action); M1-25 (what the question shows, the two choices, the marks on screen, with two boxes); M2-03 (Lunge
+Guard beside the Lunge line); M2-04 (rank II, the M2 verbs' lines, the marks that outlast a turn, with two boxes); M2-23
+(marks and frames written into a save by hand).
+
+Test numbers that moved: Core.Tests 9,562 to 9,677; Analyzers.Tests 308, unchanged. Renamed or replaced:
+`ClassLinkTests.A_held_Empower_does_nothing_yet` (gone; `EmpowerPushTests`),
+`ClassLinkTests.The_class_grants_the_linked_abilities_that_act` (now `The_class_grants_every_linked_ability`);
+`ClassRecordTests.The_Vanguard_grants_its_four_abilities_every_universal_action_and_the_opportunity_attack` (now
+`The_Vanguard_grants_its_five_abilities_every_universal_action_and_the_opportunity_attack`: 18 to 19);
+`TechniqueChoiceTests.Always_takes_Hew_before_Press` (now
+`An_opportunity_attack_takes_the_first_charge_its_policy_allows`); and the version test,
+`RunConfigTests.Gen_version_is_one_and_rules_version_is_forty_one`.
+
+Deferred minors, known before the build. The first two name no step, on purpose.
+- The Cleave and Skewer lines judge the second target at step 7 with the first still standing. Should the first fall, the
+  second may be another unit than the one foreseen, or there may be none; the Technique is then spent, as the preview's own
+  forecast would be wrong.
+- `EmpowerRules.On` runs twice for a taken charge, at the offer and at the landing. It is pure, so both give one answer.
+- No M1 save holds a foe's shield, so that one Pry fight is replayed without save cuts (M1-22); the fight in which Pry denies
+  an Interpose has them.
+- Three guards of `EmpowerRules` have no test that fails without them: the run that has ended (`Applied`), a charge that
+  reserves Resolve (`SavesWorse`), and an off-hand Nick weapon that cannot be thrown (`NickThrowGains`). The last two cannot be
+  met on M1's records.
+
+Deferred minors of the task reviews: (filled in by the lead).
+
+Final review: (filled in by the lead).
+
+Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20f (Momentum and the close).
 
 ### AR 17.1 on the M1 data
 
@@ -5829,4 +5948,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-20e, Empower of [M1-20](m1-vertical-slice.md#m1-20-vanguard-level-1-kit), once M1-20d is merged.
+**Next step to start:** M1-20f, Momentum and the close of [M1-20](m1-vertical-slice.md#m1-20-vanguard-level-1-kit), once M1-20e is merged.
