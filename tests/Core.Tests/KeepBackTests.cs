@@ -347,6 +347,24 @@ public class KeepBackTests
         Assert.Empty(MainHand(r.State, H).Pools);
     }
 
+    /// <summary>
+    /// M1-20d (carried from M1-16e-3): Keep Back deals nothing, so <c>ifKills</c> never pays for it, on a foe that the hit may
+    /// kill or leave standing (5 HP against 1d10 + 1). It applies no condition, so the reaction rule of VG 6.4 rule 5 does not
+    /// hide it: <c>always</c> spends it on the same seed.
+    /// </summary>
+    [Fact]
+    public void Under_ifKills_Keep_Back_is_never_spent()
+    {
+        static GameState Make(ulong seed, OnHitPolicy policy) => Scene(seed, policy, foe: ToughFoe(2, 5, 2) with { Hp = 5 });
+        ulong seed = SeedWhere(x => Make(x, OnHitPolicy.IfKills), West, r => HitBy(r.Events, H));
+
+        var r = West(Make(seed, OnHitPolicy.IfKills));
+
+        Assert.True(Received(r, H));
+        Assert.False(Spent(r.Events));
+        Assert.True(Spent(West(Make(seed, OnHitPolicy.Always)).Events));
+    }
+
     [Fact]
     public void Under_never_Keep_Back_is_silent()
     {

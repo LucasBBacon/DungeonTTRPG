@@ -552,7 +552,9 @@ internal static class Resolution
 
     /// <summary>
     /// The off-turn <c>onHit</c> charge (M1-16d-2 Task 3; lead's calls 13, 14 and 26; owner answer 13; W 7.5 step 7): when
-    /// <paramref name="user"/> is a party unit whose <see cref="Unit.OffTurnOnHit"/> is <see cref="OnHitPolicy.Always"/>,
+    /// <paramref name="user"/> is a party unit whose <see cref="Unit.OffTurnOnHit"/> is <see cref="OnHitPolicy.Always"/>, or
+    /// <see cref="OnHitPolicy.IfKills"/> and the charge's damage could turn this hit, a <paramref name="crit"/> or not, into a
+    /// kill (<see cref="CouldKill"/>; M1-20d),
     /// in a fight that has not ended, off its own turn (<see cref="Turns.OwnTurn"/>), the first ability it holds in ordinal
     /// order whose cost is <c>onHit</c> and that it can pay (<see cref="AbilityUse.Payable"/>); on a reaction attack
     /// (<see cref="WeaponAttack.IsReaction"/>) one that applies a condition (<see cref="AppliesCondition"/>) is skipped
@@ -562,10 +564,11 @@ internal static class Resolution
     /// <see cref="GrantorOf"/>), and a predictably void charge (<see cref="WeaponAttack.ChargeVoid"/>) is skipped.
     /// </summary>
     private static (AbilityDefinition Charge, int? Grantor)? OffTurnCharge(
-        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition attack, AttackPlan plan, AttackRole role)
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition attack, AttackPlan plan, AttackRole role,
+        bool crit)
     {
         if (s.Ended is not null || s.Combat is null
-            || s.FindUnit(user) is not { Faction: Faction.Party, OffTurnOnHit: OnHitPolicy.Always } holder)
+            || s.FindUnit(user) is not { Faction: Faction.Party, OffTurnOnHit: not OnHitPolicy.Never } holder)
         {
             return null;
         }
@@ -590,13 +593,27 @@ internal static class Resolution
 
             var grantor = GrantorOf(rules, s, user, id, plan, role);
             if (AbilityUse.Payable(rules, s, user, ability, grantor) == CommandError.None
-                && !WeaponAttack.ChargeVoid(rules, s, user, target, attack, plan, ability))
+                && !WeaponAttack.ChargeVoid(rules, s, user, target, attack, plan, ability)
+                && (holder.OffTurnOnHit == OnHitPolicy.Always || CouldKill(rules, s, target, plan, ability, crit)))
             {
                 return (ability, grantor);
             }
         }
 
         return null;
+    }
+
+    // OnHitPolicy.IfKills (M1-20d; VG 6.4 rule 5): whether the damage of `charge` could turn this hit into a kill: the hit's
+    // least damage alone leaves `target` standing, its greatest with the charge does not, and the charge adds some
+    // (Damage.Bounds, the crit known). HP over a lowered maximum counts as the maximum, as Damage.Resolve counts it. What
+    // follows the damage (a collision, a Cleave) is not weighed.
+    private static bool CouldKill(
+        RulesContext rules, GameState s, UnitId target, AttackPlan plan, AbilityDefinition charge, bool crit)
+    {
+        long hp = Math.Min(s.FindUnit(target)!.Hp, HitPoints.Max(rules, s, target));
+        var alone = Damage.Bounds(rules, s, target, plan.Parts, crit);
+        var with = Damage.Bounds(rules, s, target, plan.Parts.AddRange(WeaponAttack.ChargeDamage(plan, charge)), crit);
+        return alone.Min < hp && hp <= with.Max && with.Max > alone.Max;
     }
 
     // Lead's call 14: whether any of `a`'s effects is condition-kind (EffectSourceKind.Condition): a CO condition record or a
@@ -1369,7 +1386,7 @@ internal static class Resolution
             return Suspend(s, frame, events, DecisionKind.OnHit, use.User);
         }
 
-        if (OffTurnCharge(rules, s, use.User, target, use.Ability, plan, role) is var (charge, grantor))
+        if (OffTurnCharge(rules, s, use.User, target, use.Ability, plan, role, result.Crit) is var (charge, grantor))
         {
             // M1-16d-2 lead's call 13: no ChargeOpener (off the own turn there is no opener) and no Suspend.
             (s, _) = PayCharge(rules, s, use.User, charge, grantor, events);

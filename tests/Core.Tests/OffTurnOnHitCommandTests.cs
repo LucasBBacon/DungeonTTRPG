@@ -47,6 +47,8 @@ public class OffTurnOnHitCommandTests
 
         AssertRefused(s, new SetOnHitPolicyCommand(new UnitId(9), OnHitPolicy.Never), CommandError.UnknownUnit);
         AssertRefused(s, new SetOnHitPolicyCommand(Foe, OnHitPolicy.Always), CommandError.OnHitPolicyIsPartyOnly);
+        AssertRefused(s, new SetOnHitPolicyCommand(Foe, OnHitPolicy.IfKills), CommandError.OnHitPolicyIsPartyOnly);
+        Assert.Equal(OnHitPolicy.IfKills, Ok(s, new SetOnHitPolicyCommand(Hero, OnHitPolicy.IfKills)).State.FindUnit(Hero)!.OffTurnOnHit);
 
         // A foe may be set to never.
         Assert.Equal(OnHitPolicy.Never, Ok(s, new SetOnHitPolicyCommand(Foe, OnHitPolicy.Never)).State.FindUnit(Foe)!.OffTurnOnHit);

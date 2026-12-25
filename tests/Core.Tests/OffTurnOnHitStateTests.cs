@@ -35,15 +35,17 @@ public class OffTurnOnHitStateTests
         Assert.Contains("\"offTurnOnHit\":\"Never\",\"class\":null}", Snapshot.Save(s));
     }
 
-    [Fact]
-    public void The_policy_round_trips()
+    [Theory]
+    [InlineData(OnHitPolicy.Always)]
+    [InlineData(OnHitPolicy.IfKills)]
+    public void The_policy_round_trips(OnHitPolicy policy)
     {
-        var s = Calm(OnHitPolicy.Always);
+        var s = Calm(policy);
         var json = Snapshot.Save(s);
-        Assert.Contains("\"offTurnOnHit\":\"Always\",\"class\":null}", json);
+        Assert.Contains($"\"offTurnOnHit\":\"{policy}\",\"class\":null}}", json);
 
         var loaded = Snapshot.Load(json);
-        Assert.Equal(OnHitPolicy.Always, loaded.FindUnit(P1)!.OffTurnOnHit);
+        Assert.Equal(policy, loaded.FindUnit(P1)!.OffTurnOnHit);
         Assert.Equal(s.Units.Select(u => u.OffTurnOnHit).ToArray(), loaded.Units.Select(u => u.OffTurnOnHit).ToArray());
         Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
         Assert.Equal(json, Snapshot.Save(loaded));
@@ -62,7 +64,7 @@ public class OffTurnOnHitStateTests
 
     [Theory]
     [InlineData("Sometimes")]
-    [InlineData("IfKills")]
+    [InlineData("Ask")]
     [InlineData("AskMe")]
     public void Unknown_policy_names_are_format_errors(string name)
     {
@@ -72,18 +74,20 @@ public class OffTurnOnHitStateTests
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(Good, $"\"offTurnOnHit\":\"{name}\"", StringComparison.Ordinal)));
     }
 
-    [Fact]
-    public void A_foe_with_always_is_an_invalid_state()
+    [Theory]
+    [InlineData(OnHitPolicy.Always)]
+    [InlineData(OnHitPolicy.IfKills)]
+    public void A_foe_with_a_policy_other_than_never_is_an_invalid_state(OnHitPolicy policy)
     {
         var map = GridMap.Parse(".....", ".....", ".....");
-        var ex = Assert.Throws<ArgumentException>(() => GameState.Create(map, [U(1, 0, 1), Foe(OnHitPolicy.Always)], 7, hero: P1));
+        var ex = Assert.Throws<ArgumentException>(() => GameState.Create(map, [U(1, 0, 1), Foe(policy)], 7, hero: P1));
         Assert.Contains("unit 3", ex.Message);
 
         // An unknown policy is refused on any unit.
         Assert.Throws<ArgumentException>(() => GameState.Create(map, [U(1, 0, 1) with { OffTurnOnHit = (OnHitPolicy)99 }], 7, hero: P1));
 
-        // The control: the foe on never, and the hero on always, are accepted.
+        // The control: the foe on never, and the hero on the policy, are accepted.
         Assert.Equal(OnHitPolicy.Never, GameState.Create(map, [U(1, 0, 1), Foe(OnHitPolicy.Never)], 7, hero: P1).FindUnit(E3)!.OffTurnOnHit);
-        Assert.Equal(OnHitPolicy.Always, Calm(OnHitPolicy.Always).FindUnit(P1)!.OffTurnOnHit);
+        Assert.Equal(policy, Calm(policy).FindUnit(P1)!.OffTurnOnHit);
     }
 }

@@ -47,9 +47,18 @@ internal static class TechniqueKit
         Id = "test.onhit.push", Damage = [], ForcedMovement = [new ForcedPart(ForcedKind.Push, 1, false)],
     };
 
+    /// <summary><see cref="FireCharge"/> that pushes 1 as well.</summary>
+    public static readonly AbilityDefinition FirePush = FireCharge with
+    {
+        Id = "test.onhit.firepush", ForcedMovement = [new ForcedPart(ForcedKind.Push, 1, false)],
+    };
+
+    /// <summary>An effect that takes 50 off its holder's maximum HP.</summary>
+    public const string Withered = "test.withered";
+
     public static readonly RulesContext R = RulesContext.Create(
-        ItemFixtures.Repository([.. EffectRecords([.. DamageIds.LadderFlags.Select(Trait)])]),
-        abilities: [FireCharge, MixedCharge, PushCharge, AbilityFixtures.Opportunity()],
+        ItemFixtures.Repository([.. EffectRecords([ContestKit.Def(Withered, "trait", ContestKit.Add("maxHp", -50)), .. DamageIds.LadderFlags.Select(Trait)])]),
+        abilities: [FireCharge, MixedCharge, PushCharge, FirePush, AbilityFixtures.Opportunity()],
         items: ItemFixtures.All);
 
     // The trait `t.<flag>`, setting one ladder flag on its holder.

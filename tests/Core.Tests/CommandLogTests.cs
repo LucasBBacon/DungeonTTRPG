@@ -243,13 +243,15 @@ public class CommandLogTests
         Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(open + ",\"attackMode\":\"throw\"}")));
     }
 
-    [Fact]
-    public void SetOnHitPolicy_round_trips()
+    [Theory]
+    [InlineData(OnHitPolicy.Always)]
+    [InlineData(OnHitPolicy.IfKills)]
+    public void SetOnHitPolicy_round_trips(OnHitPolicy policy)
     {
-        var command = new SetOnHitPolicyCommand(Hero, OnHitPolicy.Always);
+        var command = new SetOnHitPolicyCommand(Hero, policy);
         string json = new CommandLog(7, [command]).Save();
 
-        Assert.Contains("{\"type\":\"setOnHitPolicy\",\"unit\":1,\"mode\":\"Always\"}", json);
+        Assert.Contains($"{{\"type\":\"setOnHitPolicy\",\"unit\":1,\"mode\":\"{policy}\"}}", json);
         var loaded = CommandLog.Load(json);
         Assert.Equal<Command>([command], loaded.Commands.ToArray());
         Assert.Equal(json, loaded.Save());
@@ -280,7 +282,7 @@ public class CommandLogTests
     // The mode is read per type: "AskMe" is a ReactionMode name, not an OnHitPolicy one.
     [Theory]
     [InlineData("Sometimes")]
-    [InlineData("IfKills")]
+    [InlineData("Ask")]
     [InlineData("AskMe")]
     public void A_bad_onHit_policy_is_refused(string name) =>
         Assert.Throws<SnapshotFormatException>(
