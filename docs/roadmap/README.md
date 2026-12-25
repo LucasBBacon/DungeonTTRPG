@@ -5528,7 +5528,7 @@ Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20d (Pres
 
 ### M1-20d notes for owners
 
-M1-20d ([plan](../superpowers/plans/2026-12-25-m1-20d-press-and-hew.md)). PR: (filled in by the lead). It is the fifth
+M1-20d ([plan](../superpowers/plans/2026-12-25-m1-20d-press-and-hew.md)). PR: [#146](https://github.com/LucasBBacon/DungeonTTRPG/pull/146). It is the fifth
 of seven PRs for M1-20.
 
 **What was built.** The Vanguard holds Hew and Press. When its attack hits on its own turn in a fight, it is asked
