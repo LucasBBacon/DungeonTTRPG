@@ -53,7 +53,7 @@ public class ExtraActionsBudgetTests
         var extra = WithExtra(plain, P1);
 
         var json = Snapshot.Save(extra);
-        Assert.Contains("\"raised\":false,\"extraActions\":1}", json);
+        Assert.Contains("\"raised\":false,\"extraActions\":1,\"stopped\":false,\"stopGranted\":0,\"stopUsed\":0}", json);
         var loaded = Snapshot.Load(json);
         Assert.Equal(Budget(extra, P1), Budget(loaded, P1));
         Assert.Equal(1, Budget(loaded, P1).ExtraActions);

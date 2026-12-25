@@ -312,7 +312,7 @@ public class CombatStartTests
         Assert.Contains("\"turnVacated\":false,\"beforeRound1\":true,\"turnStartAdjacent\":[],\"lungeUsed\":[],\"lunging\":null}", json);
         Assert.Contains(
             "\"opener\":{\"charged\":{\"movementUsed\":0,\"actionsUsed\":1,\"bonusUsed\":false,\"reactionUsed\":false,"
-            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false,\"extraActions\":0},\"turnPools\":[{\"pool\":\"pool.turn\",\"spent\":1}]}",
+            + "\"freeUsed\":false,\"campSpent\":false,\"movementGranted\":0,\"disengaged\":false,\"attacksUsed\":0,\"attacksAllowed\":0,\"actionWeapon\":null,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false,\"extraActions\":0,\"stopped\":false,\"stopGranted\":0,\"stopUsed\":0},\"turnPools\":[{\"pool\":\"pool.turn\",\"spent\":1}]}",
             json);
         Assert.Contains("\"opener\":null", json);
 
