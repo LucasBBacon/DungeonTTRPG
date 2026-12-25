@@ -53,12 +53,23 @@ internal static class TechniqueKit
         Id = "test.onhit.firepush", ForcedMovement = [new ForcedPart(ForcedKind.Push, 1, false)],
     };
 
+    /// <summary>A charge that applies a condition (<see cref="AbilityFixtures.Clumsy"/>) and deals nothing, one Technique.</summary>
+    public static readonly AbilityDefinition ClumsyCharge = OnHitFixture with { Id = "test.onhit.clumsy", Pool = new PoolUse(Pool, 1) };
+
     /// <summary>An effect that takes 50 off its holder's maximum HP.</summary>
     public const string Withered = "test.withered";
 
+    /// <summary><c>act.attack</c> with damage, a push of 3 and a condition of its own, none of which a Cleave has.</summary>
+    public static readonly AbilityDefinition Sweep =
+        ItemFixtures.Repository().All<AbilityDefinition>().Single(a => a.Id == "act.attack") with
+        {
+            Id = "test.sweep", Damage = [new DamagePart(DamageType.Fire, 0, 0, 1)],
+            ForcedMovement = [new ForcedPart(ForcedKind.Push, 3, false)], Effects = [new AbilityEffect(AbilityFixtures.Clumsy)],
+        };
+
     public static readonly RulesContext R = RulesContext.Create(
         ItemFixtures.Repository([.. EffectRecords([ContestKit.Def(Withered, "trait", ContestKit.Add("maxHp", -50)), .. DamageIds.LadderFlags.Select(Trait)])]),
-        abilities: [FireCharge, MixedCharge, PushCharge, FirePush, AbilityFixtures.Opportunity()],
+        abilities: [FireCharge, MixedCharge, PushCharge, FirePush, ClumsyCharge, Sweep, AbilityFixtures.Opportunity()],
         items: ItemFixtures.All);
 
     // The trait `t.<flag>`, setting one ladder flag on its holder.

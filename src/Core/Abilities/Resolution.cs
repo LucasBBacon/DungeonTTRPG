@@ -164,7 +164,8 @@ internal static class Resolution
     /// A Cleave's second attack (M1-16c-2 Task 11; lead's call 7) suspended on its own window: the frame names its second
     /// target (<see cref="AbilityFrame.Secondary"/>), which is the reactor, while <c>Locked[Index]</c> stays the primary,
     /// dead or standing. It resumes in <c>DecideCleave</c>: the Cleave plan is built again against the second target and
-    /// checked as a weapon attack's is, the roll and its damage land, and, while the run goes on, the attack's
+    /// checked as a weapon attack's is, and the roll lands; on the user's own turn its hit may first ask its own step 7
+    /// (M1-20d), and <see cref="ContinueOnHit"/> goes on from there. While the run goes on, the attack's
     /// <see cref="VerbFired"/> and then the primary's <see cref="ExploitApplied"/> (<see cref="AbilityFrame.PrimaryExploit"/>
     /// dice) close step 15 before the remaining targets.
     /// </para>
@@ -307,13 +308,16 @@ internal static class Resolution
     /// effects come after the weapon's own effects (step 11). Declining asks about
     /// the next offered <c>onHit</c> ability after the candidate in the walk (<see cref="NextOnHit"/>; a new decision and frame,
     /// <see cref="DecisionRequested"/> last), or else lands the hit with nothing more: at most one is taken per hit (plan
-    /// call 18). Nothing is drawn before the landing. Then the remaining targets and <see cref="AbilityResolved"/> follow
-    /// as in <see cref="Use"/>. The caller raises <see cref="DecisionResolved"/> first.
+    /// call 18). Nothing is drawn before the landing. A frame that names an <see cref="AbilityFrame.Secondary"/> is a Cleave's
+    /// hit on that unit (M1-20d): the plan is the Cleave's, the candidate one the user holds, and the Cleave lands
+    /// (<see cref="CleaveLanded"/>) and closes step 15 (<see cref="CleaveClosed"/>). Then the remaining targets and
+    /// <see cref="AbilityResolved"/> follow as in <see cref="Use"/>. The caller raises <see cref="DecisionResolved"/> first.
     /// <para>
     /// The rules-dependent part of the frame is checked here, and a mismatch throws <see cref="InvalidOperationException"/>:
     /// the ability is a weapon attack with an attack mode, the candidate's cost is <c>onHit</c>, the plan uses the
     /// frame's weapon instance, roll mode and roll ability, and the user holds the candidate or the frame's weapon grants
-    /// it on this plan (<see cref="ItemPools.Grants"/>; M1-16e-3 lead's call 20).
+    /// it on this plan (<see cref="ItemPools.Grants"/>; M1-16e-3 lead's call 20). A frame that names a second target belongs to
+    /// a user that has made a Cleave this turn (M1-20d; the key <c>verb.cleave</c>).
     /// </para>
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) ContinueOnHit(RulesContext rules, GameState s, bool take)
@@ -347,12 +351,23 @@ internal static class Resolution
         var before = s;
         var prior = frame.Held.IsDefault ? ImmutableArray<GameEvent>.Empty : frame.Held;
         var events = ImmutableArray.CreateBuilder<GameEvent>();
-        var target = frame.Locked[frame.Index];
         var use = new InFlight(
             frame.User, ability, frame.Target, frame.Locked, 0, frame.Harmful, frame.Mode, frame.AttackAbility, frame.DeclineVerb);
         s = s with { Pending = null, Resolution = null };
-        var role = DeclaredRole(use);
-        var plan = Replan(rules, s, use, target, frame, role, recorded: null);
+
+        // M1-20d: a Cleave's own step 7 asks about its hit on the second target; the record adds nothing to a Cleave.
+        bool cleaving = frame.Secondary is not null;
+        if (cleaving && !WeaponAttack.Spent(s, frame.User, TurnKeys.Cleave))
+        {
+            throw new InvalidOperationException(
+                $"The suspended weapon attack of unit {frame.User.Value} names a second target, but it made no Cleave this turn.");
+        }
+
+        var primary = frame.Locked[frame.Index];
+        var target = frame.Secondary ?? primary;
+        var role = cleaving ? AttackRole.Cleave : DeclaredRole(use);
+        var attack = cleaving ? CleaveRecord(ability) : ability;
+        var plan = Replan(rules, s, use, primary, frame, role, recorded: null);
         // M1-17g-2 lead's call 1: the result above resolved before the Replan, so step 6's crit guard is applied again here
         // on the replanned guard; the charge is spent at the landing, after this last Replan.
         result = WeaponAttack.AtStepSix(plan, result);
@@ -371,16 +386,20 @@ internal static class Resolution
             s = ChargeOpener(rules, s, frame.User, pools);
             charge = onHit;
         }
-        else if (NextOnHit(rules, s, frame.User, target, ability, plan, role, frame.Candidate) is { } next)
+        else if (NextOnHit(rules, s, frame.User, target, attack, plan, role, frame.Candidate) is { } next)
         {
             s = Suspend(s, frame with { Candidate = next }, events, DecisionKind.OnHit, frame.User);
             return (events.ToImmutable(), s);
         }
 
-        s = LandWeapon(rules, s, use, target, plan, result, events, charge);
+        s = cleaving
+            ? CleaveClosed(
+                CleaveLanded(rules, s, use, target, plan, result, charge, events), use.User, target, plan, hit: true,
+                frame.PrimaryExploit, events)
+            : LandWeapon(rules, s, use, target, plan, result, events, charge);
         if (s.Resolution is { } again && s.Ended is null)
         {
-            // M1-16c-2 Task 11 (defensive: no M1 on-hit fixture holds a Cleave weapon): the landing's Cleave asked, so the
+            // M1-16c-2 Task 11: the landing's Cleave asked, in its target's window or at its own step 7 (M1-20d), so the
             // attack suspended again; it stops here as Continue stops.
             return (events.ToImmutable(), s with { Resolution = again with { Harmful = use.Harmful || IsHarmful(rules, before, use.User, [.. prior, .. events]) } });
         }
@@ -1252,28 +1271,43 @@ internal static class Resolution
 
     // M1-16c-2 Task 11 (W 7.6 :969-972; lead's call 7; Review Focus 2): the window of a suspended Cleave closed on `setup`.
     // The Cleave plan is built again against the frame's second target (Replan), and the attack goes on from its roll
-    // (CleaveStruck: AttackRolled, and on a hit the damage). AttackDeclared and the attack facts are not raised or written
-    // again, and nothing is drawn. While the run goes on, step 15 closes as LandWeapon closes it for an unsuspended
-    // Cleave: its VerbFired, then the primary's ExploitApplied when it took Exploit (a Cleave weapon's primary has the
-    // verb, so it never aims: ViaAim false). Continue then goes on to the remaining targets.
+    // (CleaveStruck: AttackRolled, and on a hit its step 7 and the damage). AttackDeclared and the attack facts are not
+    // raised or written again, and nothing is drawn. A step 7 that asks suspends the use again (M1-20d), and ContinueOnHit
+    // closes step 15; else CleaveClosed does here. Continue then goes on to the remaining targets.
     private static GameState DecideCleave(
         RulesContext rules, GameState s, InFlight use, AbilityFrame frame, ContestSetup setup, WindowFired fired,
         ImmutableArray<GameEvent>.Builder events)
     {
-        var cleave = Replan(rules, s, use, frame.Locked[frame.Index], frame, AttackRole.Cleave, frame.Setup);
-        VerbFired closing;
-        (s, closing) = CleaveStruck(rules, s, use.User, frame.Secondary!.Value, cleave, setup, frame.Roll, fired.Parried, events);
+        var primary = frame.Locked[frame.Index];
+        var second = frame.Secondary!.Value;
+        var cleave = Replan(rules, s, use, primary, frame, AttackRole.Cleave, frame.Setup);
+        (s, var hit) = CleaveStruck(
+            rules, s, use, primary, second, cleave, setup, frame.Roll, fired.Parried, frame.PrimaryExploit, events);
+        return hit is { } landed ? CleaveClosed(s, use.User, second, cleave, landed, frame.PrimaryExploit, events) : s;
+    }
+
+    // Step 15 of an attack whose Cleave finished after a suspension (DecideCleave, and ContinueOnHit for a Cleave's step 7,
+    // M1-20d), while the run goes on, as LandWeapon closes it for an unsuspended one: the Cleave's VerbFired, then the
+    // primary's ExploitApplied when it took Exploit (a Cleave weapon's primary has the verb, so it never aims: ViaAim false).
+    private static GameState CleaveClosed(
+        GameState s, UnitId user, UnitId second, AttackPlan cleave, bool hit, int primaryExploit,
+        ImmutableArray<GameEvent>.Builder events)
+    {
         if (s.Ended is null)
         {
-            events.Add(closing);
-            if (frame.PrimaryExploit > 0)
+            events.Add(CleaveFired(user, second, hit));
+            if (primaryExploit > 0)
             {
-                events.Add(new ExploitApplied(use.User, frame.PrimaryExploit, cleave.Source.Die.Sides, ViaAim: false));
+                events.Add(new ExploitApplied(user, primaryExploit, cleave.Source.Die.Sides, ViaAim: false));
             }
         }
 
         return s;
     }
+
+    // The Cleave's VerbFired for step 15: Applied on a hit of `second`, Missed on a miss.
+    private static VerbFired CleaveFired(UnitId user, UnitId second, bool hit) =>
+        new(TurnKeys.Cleave, user, [second], hit ? VerbResult.Applied : VerbResult.Missed);
 
     // The role of the attack a weapon use declares on each locked target (M1-16c-2 Task 12; lead's call 10): OffHand for
     // the off-hand attack (WeaponAttack.RoleOf), else Primary. A use that carries a Role (a reaction's Opportunity or
@@ -1413,7 +1447,7 @@ internal static class Resolution
     /// the roll that hit; it reads the face, never the crit, Skewered; then Cleave (step 12, <see cref="Cleaved"/>), a second
     /// attack with its own roll from the same anchor, whose <see cref="VerbFired"/> fills the step-15 slot. When the
     /// Cleave's window asks (M1-16c-2 Task 11), the use suspends there and nothing of step 15 is raised: the resume
-    /// (<c>DecideCleave</c>) raises it. On a target that stands after step 8, Topple (step 9, <see cref="Toppled"/>) runs
+    /// (<c>DecideCleave</c>) raises it. So it does when the Cleave's hit asks its own step 7 (M1-20d; <see cref="ContinueOnHit"/>). On a target that stands after step 8, Topple (step 9, <see cref="Toppled"/>) runs
     /// between the damage and the forced movement, and its damage event goes on to the rest.
     /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenOf"/>: the record's parts, the charge's and Push's
     /// verb part, one plan resolved once; Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
@@ -1477,7 +1511,8 @@ internal static class Resolution
         (s, var cleave) = Cleaved(rules, s, use, target, plan, events, mark);
         if (s.Resolution is not null)
         {
-            // M1-16c-2 Task 11: the Cleave's window asked, so the attack suspended; DecideCleave closes step 15.
+            // M1-16c-2 Task 11: the Cleave asked, in its target's window or at its own step 7 (M1-20d), so the attack
+            // suspended; DecideCleave or ContinueOnHit closes step 15.
             return s;
         }
 
@@ -1728,10 +1763,10 @@ internal static class Resolution
     // allies' Interpose and U's pool-paid wards; a fired reaction raises ReactionTaken and its setup is the one rolled
     // against; an "ask me" window suspends the use on U's decision, Task 11; when the primary is a reaction attack, the
     // Parry-only automatic window, M1-16d-1 Task 10, lead's calls 16 and 17), AttackRolled, and on a hit the damage
-    // through Harm, the crit the roll's. No step 7, no record damage, effects or forced movement, no Graze, and the
-    // Attack action's counters are untouched. Returns the VerbFired (Applied or Missed) for LandWeapon to raise at step
-    // 15; null when there is no step 12, or when the use suspended (the state then holds the frame, and DecideCleave
-    // raises step 15).
+    // through Harm, the crit the roll's. On its hit step 7 asks on the user's own turn (M1-20d; CleaveStruck). No record
+    // damage, effects or forced movement (CleaveRecord), no Graze, and the Attack action's counters are untouched. Returns
+    // the VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no step 12, or when the use
+    // suspended (the state then holds the frame, and DecideCleave or ContinueOnHit raises step 15).
     private static (GameState Next, VerbFired? Fired) Cleaved(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events,
         int mark)
@@ -1781,41 +1816,74 @@ internal static class Resolution
             events.Add(new ReactionTaken(by, id));
         }
 
-        return CleaveStruck(rules, after, user, second, cleave, setup, roll, fired.Parried, events);
+        (s, var hit) = CleaveStruck(
+            rules, after, use, target, second, cleave, setup, roll, fired.Parried, plan.ExploitDice, events);
+        return (s, hit is { } landed ? CleaveFired(user, second, landed) : null);
     }
 
     // A Cleave's outcome once its window has closed on `setup` (Cleaved, and DecideCleave after a suspension):
-    // AttackRolled on `second`, and on a hit the Cleave plan's parts through Harm, the crit the roll's after step 6's crit
-    // guard (WeaponAttack.AtStepSix; M1-17g-2), whose charge is spent before the damage roll (CritGuardSpent); on a miss,
-    // Binding Parry (BindingParried, `parried` from the caller). Returns the VerbFired (Applied or Missed) for step 15.
-    private static (GameState Next, VerbFired Fired) CleaveStruck(
-        RulesContext rules, GameState s, UnitId user, UnitId second, AttackPlan cleave, ContestSetup setup, D20Roll roll,
-        bool parried, ImmutableArray<GameEvent>.Builder events)
+    // AttackRolled on `second`, the crit the roll's after step 6's crit guard (WeaponAttack.AtStepSix; M1-17g-2). On a hit,
+    // step 7 (M1-20d; W 7.5: a Cleave re-enters the order; VG 6.4: one Technique per hit, and this is another hit): on
+    // the user's own turn the first onHit ability it holds suspends the use (NextOnHit; a weapon's grants never act on a
+    // Cleave, ItemPools.Grants). The frame is an OnHit frame that stays on the `primary`'s index, names `second`, holds the
+    // setup after the window and carries the primary's Exploit dice, `exploit`; ContinueOnHit goes on. Off the own turn no
+    // charge is taken on a Cleave, whatever the policy. Else CleaveLanded. On a miss, Binding Parry only (`parried` from the
+    // caller; lead's call 3: a Cleave has no Topple; W 7.5 6b: applied and missed). Returns whether it hit, for step 15, or
+    // null when the use suspended.
+    private static (GameState Next, bool? Hit) CleaveStruck(
+        RulesContext rules, GameState s, InFlight use, UnitId primary, UnitId second, AttackPlan cleave, ContestSetup setup,
+        D20Roll roll, bool parried, int exploit, ImmutableArray<GameEvent>.Builder events)
     {
         var result = WeaponAttack.AtStepSix(cleave, Contests.ResolveAttack(setup, roll));
-        events.Add(new AttackRolled(user, second, result));
-        if (result.Hit)
-        {
-            s = CritGuardSpent(rules, s, second, cleave, roll, events);
-            var (damage, rolled) = Damage.Roll(s, cleave.Parts, result.Crit);
-            events.Add(new DamageRolled(second, damage));
-            var (harm, next) = Harm.Deal(rules, rolled, second, damage);
-            events.AddRange(harm.Events);
-            s = next;
-        }
-
-        // Lead's call 3: a Cleave has no Topple, so its miss gets Binding Parry only (W 7.5 6b: applied and missed).
+        events.Add(new AttackRolled(use.User, second, result));
         if (!result.Hit)
         {
-            s = BindingParried(rules, s, second, user, parried, events);
+            return (BindingParried(rules, s, second, use.User, parried, events), false);
         }
 
-        return (s, new VerbFired(TurnKeys.Cleave, user, [second], result.Hit ? VerbResult.Applied : VerbResult.Missed));
+        if (NextOnHit(rules, s, use.User, second, CleaveRecord(use.Ability), cleave, AttackRole.Cleave, after: null) is { } candidate)
+        {
+            var frame = new AbilityFrame(
+                use.User, use.Ability.Id, use.Target, use.Locked, use.Locked.IndexOf(primary), null, setup, roll, candidate, null, [],
+                Harmful: false, Mode: use.Mode, Weapon: cleave.Source.Instance, AttackAbility: cleave.Spec.Ability,
+                Aim: cleave.Aim, DeclineVerb: use.DeclineVerb, Secondary: second, PrimaryExploit: exploit);
+            return (Suspend(s, frame, events, DecisionKind.OnHit, use.User), null);
+        }
+
+        return (CleaveLanded(rules, s, use, second, cleave, result, charge: null, events), true);
     }
+
+    // A Cleave's hit on `second` lands (CleaveStruck, and ContinueOnHit once its step 7 is answered; M1-20d): the crit
+    // guard's charge, then step 8, the Cleave plan's parts and the taken `charge`'s (WeaponAttack.ChargeDamage), then, for a
+    // charge on a target that stands, its forced movement (step 10) and its effects or its save (step 11), as LandWeapon
+    // lands them. The record adds nothing (CleaveRecord), and a Cleave has no other verb and takes no Exploit.
+    private static GameState CleaveLanded(
+        RulesContext rules, GameState s, InFlight use, UnitId second, AttackPlan cleave, AttackResult result,
+        AbilityDefinition? charge, ImmutableArray<GameEvent>.Builder events)
+    {
+        s = CritGuardSpent(rules, s, second, cleave, result.Roll, events);
+        var bare = use with { Ability = CleaveRecord(use.Ability) };
+        (s, bool alive) = LandDamage(
+            rules, s, bare, second, result.Crit, events,
+            charge is null ? cleave.Parts : cleave.Parts.AddRange(WeaponAttack.ChargeDamage(cleave, charge)));
+        if (alive && charge is not null)
+        {
+            var parts = WeaponAttack.StepTenOf(rules, s, use.User, second, bare.Ability, cleave, charge).Parts;
+            (s, _) = LandRest(rules, s, bare, second, parts, new DamageEvent(TransformUsed: false), charge, events);
+        }
+
+        return s;
+    }
+
+    // The record a Cleave's hit is made with: `ability` without its own damage, effects and forced movement, which are the
+    // primary's (M1-16c-2 lead's call 7). M1-22, whose monster attacks are the first records
+    // with parts of their own, decides what they add to a Cleave.
+    private static AbilityDefinition CleaveRecord(AbilityDefinition ability) =>
+        ability with { Damage = [], Effects = [], ForcedMovement = [] };
 
     // AR 8.1 rule 7 (M1-17g-2 lead's call 1): a natural 20 against a target `plan` guards spends one charge of the guard's
     // pool on its worn armour (ItemChargeSpent), else nothing. Called at the landing (LandWeapon, after RecordAttackFacts;
-    // CleaveStruck, before the damage roll), after the last Replan, so an attack resumed from an OnHit, Parry or Cleave ask
+    // CleaveLanded, before the damage roll), after the last Replan, so an attack resumed from an OnHit, Parry or Cleave ask
     // keeps its guard and spends once; never in RecordAttackFacts, which the miss branch and the Cleave also call. A
     // natural 20 with nothing to double still spends (lead's call 21). The pool key comes off the guard, so this never
     // names a property id.

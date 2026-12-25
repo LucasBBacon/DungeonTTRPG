@@ -444,14 +444,14 @@ public class WeaponFrameTests
     }
 
     [Fact]
-    public void A_secondary_on_an_on_hit_frame_is_refused()
+    public void A_secondary_on_an_on_hit_frame_must_be_in_the_state()
     {
-        // Only a Cleave follow-up's reaction frame names a secondary target (lead's call 7); an on-hit frame never does.
+        // M1-20d: an on-hit frame may name the unit a Cleave hit (CleaveChoiceTests has the other refusals).
         string json = Snapshot.Save(OnHitFrameTests.OnHitPending());
         Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
         Assert.Contains("\"secondary\":null", json);
         var ex = Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace("\"secondary\":null", "\"secondary\":3", StringComparison.Ordinal)));
-        Assert.Contains("reaction frame", ex.Message);
+        Assert.Contains("the secondary target 3 is not in the state", ex.Message);
     }
 
     [Fact]

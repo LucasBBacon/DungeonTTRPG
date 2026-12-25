@@ -21,7 +21,7 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// first unit in row-major order around the primary's anchor (its square after step 10, or the square it fell on) that is
 /// of another faction, not Hidden, seen, in reach and a participant. The second attack is declared with
 /// <see cref="AttackRole.Cleave"/>, rolls its own d20 through its own reaction window, deals the weapon's dice plus
-/// min(0, Strength), offers no step 7, and spends <see cref="TurnKeys.Cleave"/> once per turn. The hero (1, Strength 2) at
+/// min(0, Strength), asks its own step 7 (<see cref="CleaveChoiceTests"/>), and spends <see cref="TurnKeys.Cleave"/> once per turn. The hero (1, Strength 2) at
 /// (1,1) unless named; the primary (2) at (2,1), exposed, on 1 HP unless named (a hit kills it); the candidate (3) at
 /// (2,0), an exposed tough foe, unless named. In a fight on the hero's turn, the candidate in the order.
 /// </summary>
@@ -496,9 +496,10 @@ public class CleaveTests
     }
 
     [Fact]
-    public void A_Cleave_hit_offers_no_step_7()
+    public void A_Cleave_hit_offers_its_own_step_7()
     {
-        // The hero holds the onHit fixture: the primary's hit asks; declined, the Cleave hits and asks nothing.
+        // The hero holds the onHit fixture: the primary's hit asks; declined, the Cleave hits and asks again (M1-20d;
+        // CleaveChoiceTests has the rest). Declined too, the attack closes as a Cleave does.
         GameState Make(ulong seed) => Scene(R, seed, hero: Holding(Hero(1, 1, 1, str: 2), OnHitId), primary: ToughFoe(2, 2, 1));
         StepResult Both(GameState x)
         {
@@ -516,9 +517,13 @@ public class CleaveTests
 
         var answered = Ok(R, asked.State, new AnswerDecisionCommand(asked.State.Pending.Id, Resolution.Decline));
         Assert.True(RollOn(answered, X) is { Hit: true });
-        Assert.DoesNotContain(answered.Events, e => e is DecisionRequested);
-        Assert.Null(answered.State.Pending);
-        AssertVerb(answered, H, X, VerbResult.Applied);
+        Assert.Equal(DecisionKind.OnHit, answered.State.Pending!.Kind);
+        Assert.Equal((X, F), (answered.State.Resolution!.Secondary, answered.State.Resolution.Locked[0]));
+        Assert.DoesNotContain(answered.Events, e => e is VerbFired);
+
+        var closed = Ok(R, answered.State, new AnswerDecisionCommand(answered.State.Pending.Id, Resolution.Decline));
+        Assert.Null(closed.State.Pending);
+        AssertVerb(closed, H, X, VerbResult.Applied);
     }
 
     // --- The off hand (M1-16c-2 Task 13; lead's call 7) ---
@@ -813,6 +818,31 @@ public class CleaveTests
         Assert.Equal(new ExploitApplied(H, 1, 6, false), tail[1]);
         Assert.Equal(new AbilityResolved(H, MonsterShot.Id), tail[2]);
         Assert.Single(answered.Events.OfType<ExploitApplied>());
+    }
+
+    /// <summary>
+    /// The Cleave's own step 7 keeps the primary's Exploit too (M1-20d): the attacker is a party unit with the shot's profile,
+    /// holding the onHit fixture; both questions are declined, and the attack closes once, with the dice the frame carried.
+    /// </summary>
+    [Fact]
+    public void A_Cleaves_step_7_keeps_the_primarys_Exploit()
+    {
+        var hero = Hero(1, 1, 1, dex: 3, level: 4);
+        GameState Make(ulong seed) => Give(
+            Scene(ShotRules, seed, weapon: Handaxe, hero: Holding(Holding(hero, MonsterShot.Id), OnHitId), primary: ToughFoe(2, 2, 1)), H, KeenId);
+        StepResult Declined(StepResult r) =>
+            r.State.Pending is { Kind: DecisionKind.OnHit } p
+                ? Engine.Apply(r.State, new AnswerDecisionCommand(p.Id, Resolution.Decline), ShotRules)
+                : r;
+
+        var s = Make(SeedWhere(Make, x => Declined(Strike(ShotRules, x)), r => r.Ok && r.State.Resolution?.Secondary == X));
+        var asked = Declined(Strike(ShotRules, s));
+        Assert.Equal(1, asked.State.Resolution!.PrimaryExploit);
+        Assert.DoesNotContain(asked.Events, e => e is ExploitApplied or VerbFired);
+
+        var closed = Declined(asked);
+        Assert.Equal([typeof(VerbFired), typeof(ExploitApplied), typeof(AbilityResolved)], Types(closed)[^3..]);
+        Assert.Equal(new ExploitApplied(H, 1, 6, false), closed.Events[^2]);
     }
 
     [Fact]

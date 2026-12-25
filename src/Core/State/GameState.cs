@@ -607,9 +607,10 @@ public sealed record GameState(
     /// defined reason, and <see cref="TurnStartLost"/> with a count of at least 1), whose units need not be in the state (a
     /// held <see cref="UnitDied"/>'s unit is gone). A frame with an attack mode (M1-16b-2 Task 15) rolls Strength or
     /// Dexterity, holds no weapon or one of id 1 or more, and does not aim; a frame without one holds no weapon, roll ability
-    /// or aim. A weapon frame's secondary target (M1-16c-2 lead's call 7) is held only under a reaction decision, is neither
-    /// the user nor <c>Locked[Index]</c>, and is the asked reactor (so a party unit in the state); its primary Exploit is
-    /// at least 0, and 0 without a secondary target. Any other frame holds no verb opt-out, secondary target or primary
+    /// or aim. A weapon frame's secondary target (M1-16c-2 lead's call 7) is neither the user nor
+    /// <c>Locked[Index]</c>. Under a reaction decision it is the asked reactor (so a party unit in the state); under an on-hit
+    /// decision (M1-20d) it is the unit a Cleave hit: in the state, not of the user's faction, and the user holds the
+    /// candidate. Its primary Exploit is at least 0, and 0 without a secondary target. Any other frame holds no verb opt-out, secondary target or primary
     /// Exploit. Throws
     /// <see cref="ArgumentException"/> naming the problem.
     /// </summary>
@@ -774,15 +775,11 @@ public sealed record GameState(
                 throw new ArgumentException($"Invalid frame: weapon instance {f.Weapon} is below 1.", param);
             }
 
-            // M1-16c-2 lead's call 7: a Cleave follow-up's frame names its second target, which is the asked reactor, and
-            // carries the primary's Exploit dice; any other weapon frame names none and carries 0.
+            // M1-16c-2 lead's call 7: a Cleave follow-up's frame names its second target, which is the asked reactor or, on
+            // an on-hit frame (M1-20d), the unit it hit (CheckOnHit), and carries the primary's Exploit dice; any other
+            // weapon frame names none and carries 0.
             if (f.Secondary is { } secondary)
             {
-                if (!reaction)
-                {
-                    throw new ArgumentException("Invalid frame: only a reaction frame names a secondary target.", param);
-                }
-
                 if (secondary == f.User || secondary == f.Locked[f.Index])
                 {
                     throw new ArgumentException(
@@ -855,6 +852,8 @@ public sealed record GameState(
     // user, on its square. M1-16e-3 lead's call 20: the load holds no rules, so a candidate the user does not hold is
     // accepted when the frame's weapon is an item (looked up by id among `items`, tolerantly: CheckItems runs after) in a
     // hand of the user's active set, which may grant it; the runtime re-checks the grant with rules (ContinueOnHit).
+    // M1-20d: a frame that names a secondary target asks about a Cleave's hit on it: a unit in the state, not of the party,
+    // and the candidate is held, since a weapon's grants never act on a Cleave.
     private static void CheckOnHit(
         ImmutableArray<Unit> units, CombatState combat, PendingDecision pending, AbilityFrame f, ImmutableArray<ItemInstance> items,
         string param)
@@ -875,8 +874,25 @@ public sealed record GameState(
             throw new ArgumentException($"Invalid frame: the on-hit user {user.Id.Value} is a {user.Faction} unit; only the party is asked.", param);
         }
 
+        if (f.Secondary is { } second)
+        {
+            var struck = units.FirstOrDefault(u => u.Id == second)
+                ?? throw new ArgumentException($"Invalid frame: the secondary target {second.Value} is not in the state.", param);
+            if (struck.Faction == user.Faction)
+            {
+                throw new ArgumentException(
+                    $"Invalid frame: the secondary target {second.Value} of an on-hit frame is of the user's faction.", param);
+            }
+        }
+
         if (user.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)
         {
+            if (f.Secondary is not null)
+            {
+                throw new ArgumentException(
+                    $"Invalid frame: the on-hit user {user.Id.Value} does not hold '{f.Candidate}', and no weapon grants one on a Cleave.", param);
+            }
+
             if (f.Weapon is not { } weapon)
             {
                 throw new ArgumentException(

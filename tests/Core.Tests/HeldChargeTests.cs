@@ -219,8 +219,8 @@ public class HeldChargeTests
     [Fact]
     public void A_cleave_second_hit_takes_no_grant()
     {
-        // Pin: passes at HEAD as to the Cleave (it never reaches step 7); the positive control is
-        // A_held_item_grant_is_asked_on_the_own_turn.
+        // The Cleave's hit has its own step 7 since M1-20d, for the abilities the user holds; a weapon's grant is not asked
+        // about there. The positive control is A_held_item_grant_is_asked_on_the_own_turn.
         static bool BothHit(StepResult r) =>
             r.Ok && RollOn(r, F) is { Hit: true, Crit: false } && RollOn(r, X) is { Hit: true, Crit: false };
         var s = CleaveScene(SeedWhere(CleaveScene, DeclineAll, BothHit));
