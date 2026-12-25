@@ -5423,23 +5423,38 @@ are all the lead's decisions. The owner has not ruled on any of them, and each c
 4. **Disengage still prevents the attack, and so the stop.** Taken after a stop it gives no movement.
 5. **The stance's text is new:** "When your opportunity attack hits, the target stops: it loses the movement it had left this
    turn. Movement granted after that, as by a Dash, still counts; a raised speed gives none back."
+6. **With the starting kit the stopped foe does not stay next to the Vanguard.** The kit's first set is warhammer and shield,
+   and the warhammer's Push fires on the opportunity attack too. So a hit that stops the foe also shoves it one square, as a
+   rule out of the zone, and it is stopped there (`BarTheWayTests.A_mover_the_attack_pushes_is_stopped_where_it_lands`). It
+   keeps its action there: a foe that fights at reach 1 must Dash to come back, a ranged one can shoot. A push that is
+   blocked, or a set without Push (the greataxe), leaves the foe where it was.
+7. **A stop forgives movement already overspent.** If a unit's speed drops below what it has walked, a later Dash first pays
+   that debt; after a stop it does not, so the stopped unit can have more movement than one that was not stopped. No M1 play
+   reaches it: M1 stops only foes, and lowers a foe's speed only to 0. Decided by the lead under the owner's standing
+   delegation: left as the spec's formula (VG 7.4), carried to M2-04, and pinned by
+   `StoppedMovementTests.A_debt_held_at_the_stop_is_forgiven_until_M2_04_rules_on_it`. Cost if wrong: one line in the stop's
+   baseline or in `Turns.MovementLeft`, the pin, and a rules version.
 
 FYIs for the owner (no answer needed):
 - No foe knows of the stop until the enemy AI (M1-23) prices it. No foe plays before that step.
 - **What the tick of box 5 does not cover.** The lockout test covers the 32 mixes of M1's conditions with which its foe comes
-  to a stop, and all 2,048 mixes that may land on it afterwards. The acts it compares are eight that are no weapon attack
-  (standing up also in the first part). Of the design's table, row 1 is built for a foe that leaves
-  the zone; that a Receive hit or a slip past stops, and that Retort Strike never does, waits for M2-04. Drive Through's row
-  waits for M1-21, which builds that talent. The rows that need Square Up, the Redoubt, Topple II, Teetering, Earthshaker,
-  Domino, Stance Drill, Spurred or a slip past wait for M2-04. Each has a box there.
+  to a stop, and all 2,048 mixes that may land on it afterwards. The acts it compares are eight that are no weapon
+  attack (standing up also in the first part): the test's foe holds no weapon and cannot attack, so that a stopped foe
+  keeps its weapon attack is M1-22's to test. Of the design's table, row 1 is built for a foe that leaves the zone; that
+  a Receive hit or a slip past stops, and that Retort Strike never does, waits for M2-04. Drive Through's row waits for
+  M1-21, which builds that talent. The rows that need Square Up, the Redoubt, Topple II, Teetering, Earthshaker, Domino,
+  Stance Drill, Spurred or a slip past wait for M2-04. Each has a box there.
 
 Plan calls (the plan gives the reasons):
 1. `leaveZone` only.
 2. Rules 39 and save 27.
 3. Three budget fields: the marker, and the granted and used movement at the stop.
 4. What a load refuses: baselines out of range or without the marker, a stop outside combat or in an opener's charge.
-   More used than granted since the stop loads, and reads as no movement left.
-5. The stop is written inside the opportunity attack, from its first attack roll.
+   More used than granted since the stop loads, and reads as no movement left. A save edited by hand to say that a unit was
+   stopped costs that unit movement, but for the corner of point 7: with more used at the stop than its speed and grants, a
+   later Dash gives it more than the same counts would without the marker.
+5. The stop is written inside the opportunity attack, from its first attack roll. A mover that the attack pushes, as the
+   kit's warhammer does, is stopped where it lands, as a rule outside the zone (point 6).
 6. A new event, `MovementStopped`.
 7. One query, `Threat.WouldStop`, for the engine and later the AI.
 8. Free steps are not movement, so a stopped unit still takes them.
@@ -5456,11 +5471,13 @@ Plan calls (the plan gives the reasons):
 | RR 6.3 (M1-20), CL 14 | the speed-raise test; the lockout test for the M1 rows | Challenged, Spurred, slip past: M2-04 |
 
 Carries, each also in its step: M1-20e (Prone by Empower on Topple); M1-21 (Drive Through's row, with a box); M1-22
-(`nonMinion` holds for the stop; Driving and Lunging on a stopped foe, with a box); M1-23 (the price, the reroute and the
-party suggestion, with a box); M1-25 (the marks, the event's case, a public query, with a box); M1-38 (the two rates, with a
-box); M2-04 (the other two triggers, the first foe with the stance, the rest of VG 12.1, with a box).
+(`nonMinion` holds for the stop; Driving, Kiter's Step and Lunging on a stopped foe, with a box; its weapon attack in
+the lockout test, with a box); M1-23 (the price, a push out of the zone included, the reroute and the party suggestion,
+with a box); M1-25 (the marks, where a pushed foe is shown, the event's case, a public query, with a box); M1-38 (the
+two rates, with a box); M2-04 (the other two triggers, the first foe with the stance, the rest of VG 12.1, with a box;
+the debt held at a stop, with a box).
 
-Test numbers that moved: Core.Tests 9,378 to 9,456; Analyzers.Tests 308, unchanged. Renamed:
+Test numbers that moved: Core.Tests 9,378 to 9,457; Analyzers.Tests 308, unchanged. Renamed:
 `CreatedHeroTests.A_hero_with_and_without_its_stance_plays_the_same` (now `…_until_its_opportunity_attack_hits`), and the
 two version tests, `PersistenceTests.The_save_version_is_twenty_seven` and
 `RunConfigTests.Gen_version_is_one_and_rules_version_is_thirty_nine`.

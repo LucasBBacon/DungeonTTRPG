@@ -1191,7 +1191,8 @@ public static class Engine
     /// <paramref name="after"/> is given (the walk taken up again after a declined "ask me", plan call 7). Before each
     /// provoker the walk stops if the run has ended, the mover is gone, the mover is no longer on <paramref name="start"/>
     /// (displaced by an attack's Push, W 8 :1034), or the step no longer passes <see cref="CheckMove"/> (a dragged unit
-    /// killed): the step's segment has ended (M1-16d-1 lead's call 8). A provoker no longer in the state, or for which
+    /// killed; the mover stopped by Bar the Way, M1-20c plan call 5): the step's segment has ended (M1-16d-1 lead's call 8).
+    /// A provoker no longer in the state, or for which
     /// <see cref="Threat.Provokes"/> no longer holds on the current state for the step from <paramref name="start"/>
     /// (M1-16d-1 lead's call 1: faction, the drag exclusion, HP, the zone, the mover's exemption, a legal record), is
     /// skipped; otherwise its <see cref="ReactionTrigger.LeaveZone"/> candidates are walked over

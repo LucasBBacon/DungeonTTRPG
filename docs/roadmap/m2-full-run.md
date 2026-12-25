@@ -77,6 +77,10 @@ is in code, `ConditionEquivalence.Core` (M1-20a-2), which
 `VanguardCheckTests.Each_condition_defined_in_code_has_a_row` fails
 without it. A new kind joins `ClassEffectKinds.Conditions`.
 
+Carried from M1-20c: Chilled halves the speed. If it can land on a mover
+in the turn that Bar the Way stops it, the ruling on a movement debt
+held at the stop (carried to M2-04, with a box there) is due here first.
+
 **Done when:**
 - [ ] CO 20.1 validators pass on the M2 catalogue.
 - [ ] Scarred tests pass; DH 21.4 Downed inertness properties pass.
@@ -288,6 +292,15 @@ Carried from M1-20c:
   with a stop on a second hostile; Teetering; Earthshaker; the Domino link; Stance Drill (M1-20c's
   `BarTheWayTests.A_unit_with_two_stances_that_stop_stops_once` is redone on the real second stance); and Spurred and
   the slip past as movement after a stop. A row whose record comes in a later step moves there by name.
+- A stop forgives a movement debt. When a slow leaves a unit with more used than its speed and grants, a later Dash pays
+  the debt first; after a stop it does not, since the stop counts from its own baselines (VG 7.4), so the stopped unit
+  can have more movement than its unstopped twin.
+  `StoppedMovementTests.A_debt_held_at_the_stop_is_forgiven_until_M2_04_rules_on_it` pins it: 2 squares against 0. This
+  step rules on whether the baseline carries the debt: `StopUsed` = min(`MovementUsed`, speed + `MovementGranted`) at
+  the stop. That covers a slow that lands before the stop, the attack's own included; for one that lands after it, the
+  same bound would have to be read in `Turns.MovementLeft`. The ruling comes before any effect that lowers a speed can
+  land on a mover in the turn it is stopped. Chilled is a condition of M2-02: if it, or an item of M2-03, can do that,
+  the ruling moves up to that step.
 
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
@@ -305,6 +318,8 @@ Carried from M1-20c:
   item; `action.extra` and the `onslaught` hook go together (carried from M1-20b).
 - [ ] Every row of VG 12.1 is a passing test, or is carried by name to the step that builds its record
   (carried from M1-20c).
+- [ ] It is ruled whether a stop's baseline carries a movement debt, before any effect that lowers a speed can
+  land on a mover in the turn it is stopped, and the pin test is kept or turned over (carried from M1-20c).
 
 ### M2-05 Shared spellbook
 

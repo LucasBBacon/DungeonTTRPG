@@ -44,7 +44,10 @@ public class CompositeLockoutTests
     private static readonly ImmutableArray<string> All =
         [.. ItemFixtures.Repository().All<ConditionDefinition>().Select(c => c.Id).Order(StringComparer.Ordinal)];
 
-    // Every act a unit has besides walking, by the turn part it is paid with.
+    // Eight acts that are no weapon attack, by the turn part each is paid with; not every act a unit has. F holds nothing and
+    // cannot attack, so no weapon attack is compared (M1-22 adds one, with armed monsters), and Grapple, Frighten, Shove
+    // Prone, Hide and Drop Prone are left out. Before the step only six are ever legal: an escape needs a grapple and a Rally
+    // something to cure, and none of the sets that come to a stop gives either.
     private static readonly ImmutableArray<(string Part, Command Act)> Acts =
     [
         ("action", new UseAbilityCommand(F, "act.dash", new SelfTarget())),
@@ -109,9 +112,10 @@ public class CompositeLockoutTests
     }
 
     /// <summary>
-    /// The invariant, over every set of the eleven M1 conditions held before the step: a foe that can still leave the zone, and is stopped, has
-    /// after the stop every act it had before it, one at least; it can stand if it is Prone; and its next turn is, to the
-    /// digest, the one it would have had without the stop.
+    /// The invariant, over every set of the eleven M1 conditions held before the step: a foe that can still leave the zone,
+    /// and is stopped, has after the stop every act of <see cref="Acts"/> it had before it: Dash, Disengage, Dodge, Search,
+    /// Shove and the bonus Dash. It can stand if it is Prone; and its next turn is, to the digest, the one it would have had
+    /// without the stop.
     /// </summary>
     [Fact]
     public void A_stopped_unit_can_always_act_and_is_free_next_turn()
@@ -151,8 +155,9 @@ public class CompositeLockoutTests
     }
 
     /// <summary>
-    /// The same for what lands after the stop: whatever set of the eleven a stopped foe then holds, it has every act that its
-    /// unstopped twin has, and its next turn is the twin's to the digest. All 2,048 sets are compared.
+    /// The same for what lands after the stop: whatever set of the eleven a stopped foe then holds, it has every act of
+    /// <see cref="Acts"/> that its unstopped twin has, and its next turn is the twin's to the digest. All 2,048
+    /// sets are compared.
     /// </summary>
     [Fact]
     public void Conditions_held_after_the_stop_lock_no_more_than_they_do_alone()
@@ -237,12 +242,14 @@ public class CompositeLockoutTests
         Assert.Equal(2 * speed, Turns.MovementLeft(R, s, V));
     }
 
-    // Forced movement by an ally: X shoves the stopped F out of the zone; no attack, no stop, and no movement of F's.
+    // Forced movement by an ally: X at (1,2) shoves the stopped F from (2,1) to (3,0), out of V's zone, with V's reaction
+    // back since its turn. F's own step along the same squares would draw the attack; the shove draws no attack and no stop,
+    // and spends no movement of F's.
     [Fact]
     public void An_allys_push_moves_a_stopped_unit()
     {
         GameState Make(ulong seed) => Ok(
-            Step(R, Give(Scene(seed, Acting(ToughFoe(4, 2, 2))), F, FrailId), F, Direction.NE).State, new EndTurnCommand(F));
+            Step(R, Give(Scene(seed, Acting(ToughFoe(4, 1, 2))), F, FrailId), F, Direction.NE).State, new EndTurnCommand(F));
         StepResult Shove(GameState s) => Engine.Apply(s, new UseAbilityCommand(X, "act.shove", new UnitsTarget([F])), R);
 
         GameState AtX(ulong seed)
@@ -252,10 +259,14 @@ public class CompositeLockoutTests
         }
 
         var s = AtX(SeedWhere(AtX, Shove, r => Budget(r.State, F).Stopped && r.Events.Any(e => e is ForcedMoved)));
+        var (from, to) = (new GridPos(2, 1), new GridPos(3, 0));
+        Assert.True(Budget(s, F).Stopped);
+        Assert.Equal(from, s.FindUnit(F)!.Pos);
+        Assert.True(Threat.Provokes(R, s, s.FindUnit(F)!, s.FindUnit(V)!, from, to, null));
+
         var r = Shove(s);
 
-        Assert.True(Budget(s, F).Stopped);
-        Assert.Equal(new GridPos(2, 0), r.State.FindUnit(F)!.Pos);
+        Assert.Equal(to, r.State.FindUnit(F)!.Pos);
         Assert.Equal(Budget(s, F), Budget(r.State, F));
         Assert.DoesNotContain(r.Events, e => e is OpportunityAttacked or MovementStopped);
     }

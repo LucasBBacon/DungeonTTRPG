@@ -179,6 +179,31 @@ public class StoppedMovementTests
         Assert.Equal(6, Left(Dash(Stopped(loaded))));
     }
 
+    /// <summary>
+    /// Pin of a known gap, not of a wanted rule (plan call 4; carried to M2-04). The stop counts from its own baselines (VG
+    /// 7.4), so it forgives what the unit had used above a speed that dropped: after 5 squares and a slow to speed 2, a Dash
+    /// gives the stopped unit 2 squares and its unstopped twin none. The same holds when the slow comes after the stop. No M1
+    /// play reaches it: M1 stops only foes, and lowers a foe's speed only to 0.
+    /// </summary>
+    [Fact]
+    public void A_debt_held_at_the_stop_is_forgiven_until_M2_04_rules_on_it()
+    {
+        var walked = East(Fight(), 5);
+        var slowed = Give(walked, P1, Slow);
+        Assert.Equal(2, Effects.Number(R, slowed, P1, "speed"));
+
+        var twin = Dash(slowed);
+        Assert.Equal(0, Left(twin));
+        Refused(twin, new MoveCommand(P1, Direction.E), CommandError.NoMovementLeft);
+
+        Assert.Equal(0, Left(Stopped(slowed)));
+        foreach (var stopped in new[] { Dash(Stopped(slowed)), Dash(Give(Stopped(walked), P1, Slow)) })
+        {
+            Assert.Equal(2, Left(stopped));
+            Assert.Equal(0, Left(East(stopped, 2)));
+        }
+    }
+
     // Standing and a move cost read the same number: a stopped unit stands by its action, or from a later grant.
     [Fact]
     public void A_stand_and_a_move_cost_read_the_stop()

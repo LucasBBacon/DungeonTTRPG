@@ -2946,11 +2946,12 @@ Carried from M1-20a-1, by PR:
   over all 2,048 sets held after a stop; and a test for each row that
   M1's records can make today. **Limits:** the acts that the two tests
   compare are eight that are no weapon attack, and in the first also
-  Stand; row 1 is built for `leaveZone` only: that `setHit` and
-  `slipPast` stop, and that Retort Strike and `wardensReach` never do,
-  are M2-04's; Drive Through's row is M1-21's; the rows that need Square
-  Up, the Redoubt, Topple II, Teetering, Earthshaker, Domino, Stance
-  Drill, Spurred or a slip past are M2-04's. Each has a box there.
+  Stand (the fixture foe cannot attack; M1-22 adds the attack); row 1 is
+  built for `leaveZone` only: that `setHit` and `slipPast` stop, and
+  that Retort Strike and `wardensReach` never do, are M2-04's; Drive
+  Through's row is M1-21's; the rows that need Square Up, the Redoubt,
+  Topple II, Teetering, Earthshaker, Domino, Stance Drill, Spurred or a
+  slip past are M2-04's. Each has a box there.
 - [x] A fixture speed raise after a Bar the Way stop gives back no
   movement (test).
   M1-20c: `StoppedMovementTests.A_fixture_speed_raise_after_a_stop_gives_back_no_movement`,
@@ -3043,8 +3044,13 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   stopped. If the foe is stopped on its own turn, it keeps its action
   and can stand. The Prone counts once per round with Topple's
   (`sharesToppleCount`). The row joins `CompositeLockoutTests` on the
-  real record. Practised Hand's push on an opportunity attack defaults
-  to `never`, since it would undo the stop (VG 7.12).
+  real record. Practised Hand on an opportunity-attack Push defaults to
+  `never` ("it would undo the Bar the Way stop", VG 7.12). That policy
+  is Practised Hand's alone. The weapon's own Push, as of the kit's
+  warhammer, already fires on every opportunity attack that hits, moves
+  the foe a square, as a rule out of the zone, and has no opt-out; and
+  no push clears the marker: the foe is stopped where it lands
+  (`BarTheWayTests.A_mover_the_attack_pushes_is_stopped_where_it_lands`).
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -3193,12 +3199,17 @@ Short Grip, Driving), and monster Short Grip profiles.
 Carried from M1-16e-4: monster use of Lunging and Kiter's Step. Both are
 party-only (`Threat.KiterOffered`, `Lunging.Check`'s `InvalidTarget`),
 so no monster carrier acts until this step lifts it.
-Carried from M1-20c: once monsters carry Driving and use Lunging, a
-stopped foe is the first unit in play that takes Driving's free step
-with no movement left (M1-20c plan call 8; pinned by
-`DrivingTests.A_stopped_holder_still_steps`) and that loses the squares
-left of a Lunging grant (`Lunging.Stop`; call 9). This step shows both
-in play, or changes the call and its test.
+Carried from M1-20c: once monsters carry Driving and Kiter's Step and
+use Lunging, a foe is the first holder of them that Bar the Way stops
+through an opportunity attack in play. Holding the stopped marker, it
+still takes both free steps (M1-20c plan call 8): Driving's, pinned by
+`DrivingTests.A_stopped_holder_still_steps`, and Kiter's Step on another
+unit's turn, since the marker lasts to its own next turn start, pinned
+by `KitersStepTests.A_stopped_holder_still_steps`. Both pins write the
+marker by hand. A holder with no movement left but no marker is not this
+case: the party has taken Driving's step so since M1-16e-2. The stopped
+foe also loses the squares left of a Lunging grant (`Lunging.Stop`; call
+9). This step shows all in play, or changes the call and its test.
 Carried from M1-17a (see the
 [README AR 17.1 table](README.md#ar-171-on-the-m1-data)):
 - AR 17.1 rules 4, 5 (with the `negates[]` tag vocabulary, provisional on
@@ -3289,8 +3300,12 @@ fails otherwise), so a monster's own ability takes another prefix.
   at-wills, one that deals damage; the Kennel Whelp has one), and
   `content.ABL145.AreaCapByLevel` reads a monster ability's level
   (carried from M1-20a-2).
-- [ ] A foe that Bar the Way stops is tested in play with Driving and
-  with a Lunging grant (carried from M1-20c).
+- [ ] A foe that Bar the Way stops through an opportunity attack is
+  tested in play with Driving, with Kiter's Step and with a Lunging
+  grant (carried from M1-20c).
+- [ ] An armed foe's weapon attack is among the acts that
+  `CompositeLockoutTests` compares before and after a stop (carried from
+  M1-20c).
 
 ### M1-23 Enemy AI
 
@@ -3379,9 +3394,14 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   would stop the mover, or null; it says nothing of whether the attack
   comes (`Threat.Provokes`) or hits. The scorer reads it and never the
   class. A stop costs the movement left, not the action, and a Dash
-  after it still moves. This step also defines the reroute that VG 7.4
-  counts as a signature event: the cheapest path with the stop priced at
-  0 crosses a trigger, and the chosen path does not. The party
+  after it still moves. With a weapon that pushes, as the kit's
+  warhammer, the price is higher: the hit also moves the foe a square,
+  as a rule out of the zone, and stops it there
+  (`BarTheWayTests.A_mover_the_attack_pushes_is_stopped_where_it_lands`),
+  so a foe of reach 1 must Dash, which is its action, before it can
+  attack the Vanguard again. This step also defines the reroute that VG
+  7.4 counts as a signature event: the cheapest path with the stop
+  priced at 0 crosses a trigger, and the chosen path does not. The party
   suggestion marks "releases from your zone" as a cost of a push that
   moves a foe out of a stopping unit's zone when a companion is within
   that foe's reach or speed after the push (VG 7.4); no M1 run has a
@@ -3619,7 +3639,11 @@ Old Ragged in a hand-built room.
   `GameController.Play` gets a case for `MovementStopped`: until then it
   only warns of an unhandled event, which the demo cannot raise. The
   movement shown for a stopped unit comes from `Turns.MovementLeft`,
-  never from speed less movement used.
+  never from speed less movement used. A stopped foe is shown on the
+  square where it is after the attack, which is not always the one it
+  was leaving: the kit's warhammer pushes it one square first, as a rule
+  out of the zone, and the marker goes there
+  (`BarTheWayTests.A_mover_the_attack_pushes_is_stopped_where_it_lands`).
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
