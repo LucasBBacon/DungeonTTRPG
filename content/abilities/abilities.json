@@ -5,6 +5,7 @@
   {"id": "ability.item.thunderous", "kind": "limited", "cost": "onHit", "resolve": {"save": "fortitude", "onSuccess": "none"}, "effects": ["cond.dazed"], "forcedMovement": [{"kind": "push", "squares": 2, "verbSourced": false}]},
   {"id": "ability.vanguard.empower", "kind": "limited", "cost": "onHit", "pool": {"id": "pool.techniques", "count": 1}},
   {"id": "ability.vanguard.hew", "kind": "limited", "cost": "onHit", "pool": {"id": "pool.techniques", "count": 1}, "damage": [{"type": "weapon", "dice": "1d4"}]},
+  {"id": "ability.vanguard.onslaught", "kind": "limited", "cost": "none", "pool": {"id": "pool.surge", "count": 1}, "target": {"shape": "self"}, "hook": "onslaught", "combatOnly": true},
   {"id": "ability.vanguard.patch_up", "kind": "limited", "cost": "bonus", "pool": {"id": "pool.second_wind", "count": 1}, "target": {"shape": "self"}, "heal": {"kind": "healRecovery", "permille": 1000}},
   {"id": "ability.vanguard.press", "kind": "limited", "cost": "onHit", "pool": {"id": "pool.techniques", "count": 1}, "forcedMovement": [{"kind": "push", "squares": 1, "verbSourced": false, "techniquePush": true}]},
   {"id": "act.attack", "kind": "atWill", "cost": "attack", "target": {"shape": "single"}, "weaponAttack": true, "combatOnly": true},

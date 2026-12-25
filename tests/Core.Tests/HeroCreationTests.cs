@@ -120,12 +120,13 @@ public class HeroCreationTests
         Assert.Equal(["stance.other"], HeroCreation.Build(rules, inputs, Id, At).Class!.Stances.ToArray());
     }
 
-    /// <summary>The 13 universal and skill actions and the opportunity attack, whatever the skill picks.</summary>
+    /// <summary>Onslaught, Patch Up, the 13 universal and skill actions and the opportunity attack, whatever the skill picks.</summary>
     [Fact]
     public void A_created_Vanguard_holds_exactly_its_class_grants()
     {
         string[] grants =
         [
+            "ability.vanguard.onslaught", "ability.vanguard.patch_up",
             "act.attack", "act.dash", "act.disengage", "act.dodge", "act.drop_prone", "act.frighten", "act.grapple", "act.hide",
             "act.offhand", "act.rally", "act.search", "act.shove", "act.shove_prone", "react.opportunity",
         ];

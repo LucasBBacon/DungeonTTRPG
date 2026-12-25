@@ -25,8 +25,8 @@ namespace Dungeon.Core.AbilityModel;
 /// <item><c>resolve</c>: <c>{attack, trained}</c>, <c>{save, onSuccess: "none"}</c> (<c>half</c> is ruled (D-22) but not
 /// yet built) or <c>{skill, against, scope?, trainedOnly?, sizeRule?}</c> (M1-14a; scope <c>target</c>, the default,
 /// <c>hide</c> or <c>search</c>).</item>
-/// <item><c>hook</c>: <c>none</c>, the default, <c>dash</c> or <c>rally</c> (M1-14a), or <c>disengage</c> (M1-14b), never
-/// beside a resolve.</item>
+/// <item><c>hook</c>: <c>none</c>, the default, <c>dash</c> or <c>rally</c> (M1-14a), <c>disengage</c> (M1-14b), <c>raise</c>
+/// (M1-17f-1) or <c>onslaught</c> (M1-20b), never beside a resolve.</item>
 /// <item><c>combatOnly</c>: a boolean, default false (M1-14a).</item>
 /// <item><c>weaponAttack</c>: a boolean, default false (M1-16b-2 plan call 6): the roll, range and leading damage come
 /// from the wielded weapon, so a single target writes no <c>range</c> (stored as 0). <c>ability</c>: <c>strength</c> or

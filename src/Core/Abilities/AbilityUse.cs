@@ -5,6 +5,7 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
+using Dungeon.Core.Stats;
 
 namespace Dungeon.Core.AbilityModel;
 
@@ -92,7 +93,9 @@ public static partial class AbilityUse
     /// (<see cref="CommandError.NoActionLeft"/>, <see cref="CommandError.NoBonusActionLeft"/>,
     /// <see cref="CommandError.NoFreeInteraction"/>, <see cref="CommandError.NoMovementLeft"/>); then the pool spend
     /// (<see cref="Pools.CheckSpend"/>: <see cref="CommandError.NoUsesLeft"/>, then
-    /// <see cref="CommandError.CampSpendUsed"/>). Otherwise <see cref="CommandError.None"/>. Out of combat, whether a use
+    /// <see cref="CommandError.CampSpendUsed"/>); last, for an ability that heals,
+    /// <see cref="CommandError.FullHealth"/> (M1-20b plan call 9: the user's HP is at its maximum, on the HP stored before
+    /// a tick's own damage). Otherwise <see cref="CommandError.None"/>. Out of combat, whether a use
     /// opens a fight depends on its target, so the bar reads both views: the ability is usable when it is usable on the
     /// tick view or on the combat-start view (<see cref="Turns.CombatStartView"/>), and otherwise the tick view's code is
     /// returned.
@@ -281,7 +284,14 @@ public static partial class AbilityUse
             return CommandError.NotYourTurn;
         }
 
-        return Payable(rules, s, user, ability, grantor);
+        var payable = Payable(rules, s, user, ability, grantor);
+        if (payable != CommandError.None)
+        {
+            return payable;
+        }
+
+        // M1-20b plan call 9 (VG 7.2): as a potion, a heal is refused when there is nothing to gain, so no one pays for it.
+        return ability.Heal is not null && unit.Hp >= HitPoints.Max(rules, s, user) ? CommandError.FullHealth : CommandError.None;
     }
 
     /// <summary>
@@ -290,8 +300,9 @@ public static partial class AbilityUse
     /// <c>combatStarted</c> triggers, while no unit holds the turn (plan call 8). First the user's conditions' turn-part
     /// denials (CO 7.1; M1-12b plan call 22): an action-costing use is refused (<see cref="CommandError.ActionDenied"/>)
     /// while a held instance denies the action, or denies <c>oneOf</c> and the bonus action is already spent; a bonus-action
-    /// use likewise (<see cref="CommandError.BonusActionDenied"/>). Movement is not denied here. The off-hand attack
-    /// (<see cref="WeaponAttack.OffHandAbility"/>; M1-16c-2 Task 13) has its own cost stage first:
+    /// use likewise (<see cref="CommandError.BonusActionDenied"/>). Movement is not denied here. An
+    /// <see cref="ActionHook.Onslaught"/> use costs no turn part but is denied as an action is (VG 7.3; M1-20b plan call 7).
+    /// The off-hand attack (<see cref="WeaponAttack.OffHandAbility"/>; M1-16c-2 Task 13) has its own cost stage first:
     /// <see cref="CommandError.NoWeapon"/>, the denial (as the action under Nick, <see cref="WeaponAttack.NickApplies"/>),
     /// <see cref="CommandError.OffHandNotReady"/>, <see cref="CommandError.OffHandUsed"/>, then
     /// <see cref="CommandError.NoBonusActionLeft"/> unless Nick.
@@ -315,8 +326,10 @@ public static partial class AbilityUse
             return ability.Pool is { } offHandPool ? Pools.CheckSpend(rules, s, user, offHandPool.PoolId, offHandPool.Count) : CommandError.None;
         }
 
+        // Onslaught gives an action, so whatever denies the action refuses it (VG 7.3), though it charges none.
         var cost = ability.Cost;
-        if (Denied(rules, s, user, cost.Kind, budget) is { } denied)
+        var deniedAs = ability.Hook == ActionHook.Onslaught ? CostKind.Action : cost.Kind;
+        if (Denied(rules, s, user, deniedAs, budget) is { } denied)
         {
             return denied;
         }

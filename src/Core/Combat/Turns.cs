@@ -83,14 +83,14 @@ public static class Turns
     }
 
     /// <summary>
-    /// The actions <paramref name="unit"/> has each turn (M1-16b-2 WA-38): the rules seam, 1 by default. M1-20
-    /// (Onslaught) replaces it with a fold over the unit, which is why it takes the state and the unit.
+    /// The actions <paramref name="unit"/> has this turn (M1-16b-2 WA-38; M1-20b plan call 3): the rules seam, 1 by
+    /// default, plus its <see cref="TurnBudget.ExtraActions"/> (Onslaught, VG 7.3), at most
+    /// <see cref="TurnBudget.MaxActionsPerTurn"/>. Throws on an unknown unit.
     /// </summary>
     internal static int ActionsPerTurn(RulesContext rules, GameState s, UnitId unit)
     {
-        _ = s;
-        _ = unit;
-        return rules.ActionsPerTurnSeam;
+        var u = s.FindUnit(unit) ?? throw new ArgumentException($"Unknown unit {unit.Value}.", nameof(unit));
+        return Math.Min(TurnBudget.MaxActionsPerTurn, checked(rules.ActionsPerTurnSeam + u.Budget.ExtraActions));
     }
 
     /// <summary>
@@ -237,10 +237,10 @@ public static class Turns
     /// the mark: the cost itself is paid beforehand. It enforces what loading a state checks of a mark, so a marked state
     /// always loads. Throws <see cref="ArgumentException"/> for an unknown unit or a malformed charge (the load check's
     /// <c>GameState.CheckOpenerCharge</c>: a negative count, the reaction or camp-spend flag, granted movement, the
-    /// Disengaged or Raised bit, turn pools uninitialised, unsorted, repeated, with a bad pool id or a count below 1), and <see cref="InvalidOperationException"/> unless the
-    /// fight is held before round 1, the run has not ended, the striker is in the turn order, its budget already
-    /// includes <see cref="OpenerCharge.Charged"/>, its spent counts include <see cref="OpenerCharge.TurnPools"/>, and no
-    /// unit of its faction is marked.
+    /// Disengaged or Raised bit, an extra action, turn pools uninitialised, unsorted, repeated, with a bad pool id or a
+    /// count below 1), and <see cref="InvalidOperationException"/> unless the fight is held before round 1, the run has
+    /// not ended, the striker is in the turn order, its budget already includes <see cref="OpenerCharge.Charged"/>, its
+    /// spent counts include <see cref="OpenerCharge.TurnPools"/>, and no unit of its faction is marked.
     /// </summary>
     internal static GameState MarkOpener(GameState s, UnitId striker, OpenerCharge charge)
     {

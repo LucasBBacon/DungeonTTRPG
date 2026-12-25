@@ -145,15 +145,16 @@ public class PoolRecordTests
     }
 
     /// <summary>
-    /// The content abilities that spend a unit's pool: the Vanguard's own, and no other. No unit holds one until M1-20b
-    /// grants Patch Up, so the maximums above are read by no use yet (<see cref="ClassLinkTests"/>).
+    /// The content abilities that spend a unit's pool: the Vanguard's own, and no other. A level-1 Vanguard holds
+    /// Onslaught and Patch Up (M1-20b); the Techniques come in M1-20d and 20e (<see cref="ClassLinkTests"/>).
     /// </summary>
     [Fact]
     public void Only_the_Vanguards_abilities_spend_a_unit_pool() =>
         Assert.Equal(
             [
                 ("ability.vanguard.empower", "pool.techniques"), ("ability.vanguard.hew", "pool.techniques"),
-                ("ability.vanguard.patch_up", "pool.second_wind"), ("ability.vanguard.press", "pool.techniques"),
+                ("ability.vanguard.onslaught", "pool.surge"), ("ability.vanguard.patch_up", "pool.second_wind"),
+                ("ability.vanguard.press", "pool.techniques"),
             ],
             ItemFixtures.Repository().All<AbilityDefinition>().Where(a => a.Pool is not null).Select(a => (a.Id, a.Pool!.PoolId)));
 

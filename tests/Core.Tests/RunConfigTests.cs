@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_thirty_seven()
+    public void Gen_version_is_one_and_rules_version_is_thirty_eight()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-19c: kit records, kit issue and the run start.
-        Assert.Equal(37, RulesVersion.Current);
+        // M1-20b: Onslaught, and the heal of an ability.
+        Assert.Equal(38, RulesVersion.Current);
     }
 }

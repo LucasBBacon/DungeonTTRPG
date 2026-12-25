@@ -371,8 +371,8 @@ public sealed class RulesContext
             : new(this, _seams with { AttacksPerAction = n });
 
     /// <summary>
-    /// The actions a unit has each turn (M1-16b-2 WA-38): a test seam, 1 by default. Read only by
-    /// <c>Turns.ActionsPerTurn</c>; M1-20 (Onslaught) replaces it with data.
+    /// The actions a unit has each turn before any extra action (M1-16b-2 WA-38): a test seam, 1 by default. Read only by
+    /// <c>Turns.ActionsPerTurn</c>, which adds <see cref="TurnBudget.ExtraActions"/> (Onslaught; M1-20b plan call 3).
     /// </summary>
     internal int ActionsPerTurnSeam => _seams.ActionsPerTurn;
 
@@ -865,9 +865,18 @@ public sealed class RulesContext
             throw new ContentLoadException(ability.File, broken.Field, broken.Problem);
         }
 
-        if (ability.Pool is { } use && FindPool(use.PoolId) is null)
+        if (ability.Pool is { } use)
         {
-            throw new ContentLoadException(ability.File, Member(Member(at, "pool"), "id"), $"\"{use.PoolId}\" names no pool.");
+            string poolAt = Member(Member(at, "pool"), "id");
+            var pool = FindPool(use.PoolId)
+                ?? throw new ContentLoadException(ability.File, poolAt, $"\"{use.PoolId}\" names no pool.");
+
+            // An extra action is a camp spend, so AB 6.4's one a turn holds for every record of the hook (M1-20b plan call 5).
+            if (ability.Hook == ActionHook.Onslaught && pool.Refill != RefillTag.Camp)
+            {
+                throw new ContentLoadException(
+                    ability.File, poolAt, $"\"{use.PoolId}\" is no camp pool; an extra action is a camp spend (VG 7.3).");
+            }
         }
 
         // The preview's exactness bound (plan call 14), for code-built definitions too.

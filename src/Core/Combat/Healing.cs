@@ -53,4 +53,12 @@ public static class Healing
         var (events, cured) = Cures.Apply(rules, next, unit, HealCure);
         return (new HealResult(outcome, [applied, .. events]), cured);
     }
+
+    /// <summary>
+    /// <paramref name="permille"/> of <paramref name="unit"/>'s Recovery on <paramref name="s"/> (DH 11; CN 7.2), rounded
+    /// down, at least 1: what a potion and an ability's <c>heal</c> give. The Medicine bonus is not in it, because it is a
+    /// rest's only (DH 8). Throws <see cref="ArgumentException"/> for an unknown unit.
+    /// </summary>
+    internal static long RecoveryShare(RulesContext rules, GameState s, UnitId unit, long permille) =>
+        Math.Max(1L, IntMath.FloorDiv(checked(HitPoints.Recovery(rules, s, unit) * permille), 1000L));
 }

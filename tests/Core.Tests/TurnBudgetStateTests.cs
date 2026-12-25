@@ -18,7 +18,7 @@ public class TurnBudgetStateTests
         var budget = new TurnBudget(0, 1, false, false, false, false, AttacksUsed: 1, AttacksAllowed: 2, ActionWeapon: 7);
         var s = WithBudget(budget);
         var json = Snapshot.Save(s);
-        Assert.Contains("\"attacksUsed\":1,\"attacksAllowed\":2,\"actionWeapon\":7,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false}", json);
+        Assert.Contains("\"attacksUsed\":1,\"attacksAllowed\":2,\"actionWeapon\":7,\"bonusWeapon\":null,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false,\"extraActions\":0}", json);
 
         var loaded = Snapshot.Load(json);
         Assert.Equal(budget, loaded.Units[0].Budget);
@@ -30,7 +30,7 @@ public class TurnBudgetStateTests
     {
         var budget = new TurnBudget(0, 0, true, false, false, false, BonusWeapon: 5);
         var json = Snapshot.Save(WithBudget(budget));
-        Assert.Contains("\"actionWeapon\":null,\"bonusWeapon\":5,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false}", json);
+        Assert.Contains("\"actionWeapon\":null,\"bonusWeapon\":5,\"squaresMoved\":0,\"attacksDeclared\":0,\"lightAttackAction\":0,\"raised\":false,\"extraActions\":0}", json);
         Assert.Equal(budget, Snapshot.Load(json).Units[0].Budget);
     }
 
@@ -86,7 +86,7 @@ public class TurnBudgetStateTests
         var budget = new TurnBudget(0, 1, false, false, false, false, SquaresMoved: 2, AttacksDeclared: 3, LightAttackAction: 1);
         var s = WithBudget(budget);
         var json = Snapshot.Save(s);
-        Assert.Contains("\"bonusWeapon\":null,\"squaresMoved\":2,\"attacksDeclared\":3,\"lightAttackAction\":1,\"raised\":false}", json);
+        Assert.Contains("\"bonusWeapon\":null,\"squaresMoved\":2,\"attacksDeclared\":3,\"lightAttackAction\":1,\"raised\":false,\"extraActions\":0}", json);
 
         var loaded = Snapshot.Load(json);
         Assert.Equal(budget, loaded.Units[0].Budget);

@@ -826,6 +826,9 @@ the claim is checked, not assumed (6.4 rule 8).
   full-Recovery rest tool**.
 - **Guards (lead's call):** no offer may raise its capacity or change
   its cost (`offerExcludes`). Grim Resolve and Stubborn Breath modify it.
+- **As built in M1-20b:** `ability.vanguard.patch_up` heals through
+  `Healing.Gain`, so Bleeding ends. It is refused at full HP, as a
+  potion is. Out of combat it is a tick.
 
 ### 7.3 Onslaught (`pool.surge`, camp)
 
@@ -841,6 +844,13 @@ the claim is checked, not assumed (6.4 rule 8).
   Art never combines with the extra action.
 - **Denial:** greyed while any condition denies your action (Stunned,
   Incapacitated, a Dazed that took your action).
+- **As built in M1-20b:** `ability.vanguard.onslaught` has the hook
+  `onslaught`, which sets the turn budget's `extraActions` to 1; a turn
+  has at most two actions. It is `combatOnly`, and a record with the
+  hook must spend a camp pool. It may be used before or after the first
+  action. A Dazed unit whose bonus action is unused may use it: it then
+  has two actions and no bonus action, or its bonus action and no
+  action.
 - **`CampOptionBound`** (new; VG-11; renamed from `SurgeOptionBound`
   and generalised to every camp pool's options, Shade design 7.5;
   SH-5), a data predicate over the Art record:

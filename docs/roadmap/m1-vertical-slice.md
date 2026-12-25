@@ -2701,11 +2701,12 @@ VG-7 (to M2-04, M1-20a-1), VG-16, VG-23; CL-6.
 **Delivers:**
 In seven PRs. **M1-20a-1 (built, [plan](../superpowers/plans/2026-12-24-m1-20a-1-the-records.md)):**
 the content records and their loaders; the records of Patch Up, Press, Hew and Empower load, and no
-unit holds them until M1-20b, 20d and 20e (rules 37, save 25; no box). **M1-20a-2 (built,
-[plan](../superpowers/plans/2026-12-24-m1-20a-2-the-checks.md)):** the checks (boxes 1 and 2, and
-`FlagNotCondition` of box 3; rules 37, save 25). M1-20b: Patch Up and Onslaught (box 4). M1-20c: Bar
-the Way (boxes 5 and 6). M1-20d: Press and Hew. M1-20e: Empower. M1-20f: Momentum and the close (box
-3).
+unit held them then (Patch Up since M1-20b; the others from 20d and 20e) (rules 37, save 25; no
+box). **M1-20a-2 (built, [plan](../superpowers/plans/2026-12-24-m1-20a-2-the-checks.md)):** the
+checks (boxes 1 and 2, and `FlagNotCondition` of box 3; rules 37, save 25). **M1-20b (built,
+[plan](../superpowers/plans/2026-12-24-m1-20b-patch-up-and-onslaught.md)):** Patch Up and Onslaught
+(box 4; rules 38, save 26). M1-20c: Bar the Way (boxes 5 and 6). M1-20d: Press and Hew. M1-20e:
+Empower. M1-20f: Momentum and the close (box 3).
 
 Patch Up; Techniques (Press I, Hew I, Empower I on the M1
 verb lines); M1-20 adds only the Techniques: the step-7 choice is
@@ -2746,7 +2747,10 @@ taken before the stop: does the stop also end its unused squares? A
 grant taken after the stop adds, as Dash does. `Lunging.GrantedStep`
 must read the stopped marker accordingly [M1-20c].
 Carried from M1-18a: Patch Up heals through `Healing.Gain` with its own
-new `HealSource` member [M1-20b].
+new `HealSource` member [built in M1-20b as `HealSource.Ability`, one
+member for every ability that heals and not Patch Up's own, since a gear
+grant's heal acts through the same path; `AbilityUsed.AbilityId` before
+it names the ability (plan call 10)].
 Carried from M1-19a (the class, option and stance records exist; what
 they do is this step's):
 - the ability records of Patch Up, Onslaught and the Techniques, with the
@@ -2756,7 +2760,7 @@ they do is this step's):
   their levels
   (`The_Vanguards_links_name_each_ability_with_its_level`) and the credit
   (`CreditsTests.The_credits_name_Patch_Up_and_Onslaught`). Onslaught's
-  record: M1-20b. The check reads the levels since M1-20a-2:
+  record: built in M1-20b. The check reads the levels since M1-20a-2:
   `AbilityChecksTests.A_class_ability_is_capped_at_the_level_it_arrives`.];
 - the rank and feature texts, and Bar the Way's. An ability record that
   shows a feature's name uses the feature's string: a second
@@ -2800,9 +2804,11 @@ Carried from M1-19b:
 - the first abilities that spend a class pool arrive here, so
   `PoolRecordTests.No_repository_ability_spends_a_unit_pool` is edited
   [M1-20a-1: it is now `Only_the_Vanguards_abilities_spend_a_unit_pool`];
-- use `ClassFixtures.Created` for a whole hero in tests [M1-20b to 20f];
+- use `ClassFixtures.Created` for a whole hero in tests [M1-20b: done;
+  20c to 20f];
 - for the owner: a Vanguard has one Onslaught for a whole M1 run, because
-  its pool refills only at a camp [M1-20b's notes].
+  its pool refills only at a camp [in M1-20b's notes, point 1; the
+  refill: M2-20].
 
 Carried from M1-20a-1, by PR:
 - M1-20a-2 (built): `content.VG132.HewCeiling`, `TechniquePickerSize` and `FlagNotCondition`;
@@ -2821,29 +2827,15 @@ Carried from M1-20a-1, by PR:
   `A_crit_rate_equal_to_the_hit_rate_loads`, `EmpowerLineTests.An_empty_list_of_lines_loads`,
   `A_rank_may_name_a_level_past_the_last`). The [README notes](README.md#m1-20a-2-notes-for-owners) have the
   detail.
-- M1-20b: Onslaught's record, hook and link; the `heal` block acts, and Patch Up is granted. A record joins
-  `grants` only in the commit that makes it act: the loader accepts Patch Up there today, and it would be
-  paid and heal nothing. `PropertiesKind.NeedGrant`'s refusal of a gear grant with a `heal` block goes when
-  the heal of a gear grant acts. It edits `ClassLinkTests.No_class_grants_a_linked_ability_yet`,
-  `A_held_Patch_Up_heals_nothing_yet` and `A_started_Vanguard_cannot_use_a_class_ability_yet`, and
-  `PropertyRecordTests.A_gear_grant_naming_an_ability_that_heals_is_refused`.
-  Carried from M1-20a-2: Onslaught's ability is linked by its feature, and both grants are at level 1, which
-  `content.CL122.UnlinkedClassGrant` and the loader ask for; `ClassPools` needs no edit, and `HewCeiling`
-  measures Onslaught's ability. The grants edit
-  `ClassCheckTests.A_class_has_two_at_wills_at_level_1_and_one_deals_damage`,
-  `A_class_without_grants_fails_both_halves`, `A_grant_of_another_id_without_a_link_loads_and_fails`,
-  `A_linked_ability_of_another_id_is_granted_at_its_level_only`, `An_at_will_that_spends_a_pool_does_not_count`,
-  `Another_classs_link_does_not_count` (five through the constant `Grants`; the last edits its second class's own list),
-  `A_linked_ability_costs_at_most_what_its_pool_holds`, `A_cost_is_held_to_its_pool_from_the_links_level`,
-  `An_options_cost_is_held_from_its_rank`,
-  `A_pool_that_holds_0_where_a_feature_spends_it_fails`, `A_pool_counts_from_its_lowest_spender`,
-  `A_rest_tool_that_breaks_one_rule_fails_at_its_key` (the `level` and `ability` rows),
-  `Another_class_may_not_link_Patch_Up_itself` and `Another_classs_rest_tool_heals_at_most_half`;
-  `AbilityChecksTests.A_class_ability_is_capped_at_the_level_it_arrives`;
-  `VanguardCheckTests.A_features_own_ability_is_held_to_it`, `Options_of_another_pool_are_counted_apart` and
-  `A_features_use_and_a_line_are_had_from_the_features_level`.
+- M1-20b (built): Onslaught's record, its hook and its link; an ability's `heal` block heals
+  (`PatchUpTests`), a gear grant's too
+  (`PatchUpTests.A_gear_grants_heal_acts_and_is_paid_by_the_item`); the Vanguard is granted both
+  (`ClassLinkTests.The_class_grants_the_linked_abilities_that_act`). The
+  [README notes](README.md#m1-20b-notes-for-owners) have the detail.
 - M1-20c: Bar the Way acts; its record, flag and text exist. The text does not tell movement granted after
-  the stop, which counts, from a raised speed, which does not undo it (VG 7.4): reread it there.
+  the stop, which counts, from a raised speed, which does not undo it (VG 7.4): reread it there. Carried from
+  M1-20b: a Dash taken as Onslaught's action after the stop is movement granted after the stop, so it counts
+  (VG 7.4); a test there uses Onslaught for it.
 - M1-20d: a `weapon` damage part takes the weapon's type before `Damage.Roll`; `ChargeVoid` counts damage;
   `PropertiesKind.NeedGrant`'s refusal of a granted charge with damage parts goes when a charge's damage acts;
   Press and Hew are granted. Press's push reads `techniquePush` for the normal size limit (VG 6.5). A forced
@@ -2855,7 +2847,7 @@ Carried from M1-20a-1, by PR:
   after the hero has paid). The texts of Press and Hew repeat the figures of their records ("1 square",
   "1d4"), and no test ties the two. It edits `ClassLinkTests.A_held_Hew_or_Empower_does_nothing_yet`,
   `A_held_Press_pushes_already_without_its_size_limit` and
-  `A_started_Vanguard_cannot_use_a_class_ability_yet`, and
+  `A_started_Vanguard_cannot_use_a_Technique_yet`, and
   `PropertyRecordTests.A_granted_charge_with_damage_parts_is_refused`. Carried from M1-20a-2: that check does
   not hold the converse. A Technique whose push lacks the mark loads and passes
   (`ClassLinkTests.The_Vanguards_ability_records_load` pins Press's alone), so this step, which reads the
@@ -2864,7 +2856,21 @@ Carried from M1-20a-1, by PR:
   `EmpowerLineTests.A_rank_may_name_a_level_past_the_last`,
   `VanguardCheckTests.A_use_is_had_from_its_features_level`,
   `A_features_use_and_a_line_are_had_from_the_features_level`, `A_class_without_Hew_has_no_ceiling` and
-  `A_class_that_adds_dice_without_Hew_fails`, and again the constant `Grants` of `ClassCheckTests` (five tests) and `Another_classs_link_does_not_count`.
+  `A_class_that_adds_dice_without_Hew_fails`, and again the constant `Grants` of `ClassCheckTests` (five
+  tests) and `Another_classs_link_does_not_count`. Carried from M1-20b: the grants also edit
+  `ClassLinkTests.The_class_grants_the_linked_abilities_that_act`,
+  `A_linked_ability_may_be_granted_at_its_level` (its rows, and the helper `Granting`, which assumes that the
+  two granted ids stand first and together), `A_class_ability_without_a_link_is_not_granted` and
+  `An_onHit_ability_without_an_option_is_not_granted` (indexes);
+  `ClassRecordTests.The_Vanguard_grants_its_two_abilities_every_universal_action_and_the_opportunity_attack`
+  and `Grant_refusals` (indexes, and the row that puts `ability.item.raise` before Onslaught);
+  `HeroCreationTests.A_created_Vanguard_holds_exactly_its_class_grants`;
+  `ClassesTests.GrantsThrough_merges_the_rows_up_to_the_level_in_ordinal_order` (`Abilities[..15]`); and the
+  index in `ClassCheckTests.Another_classs_link_does_not_count`. `ability.vanguard.empower` and `.hew` sort
+  before `.onslaught`, so the row no longer begins with Onslaught.
+  `CreatedHeroTests.Every_granted_action_is_usable_or_greyed_by_name` and `Every_granted_action_out_of_combat`
+  have a row for each granted ability, and nothing enforces it: add the rows. A Technique is an `onHit`
+  ability, so `UseAbility` refuses it when it is granted too, `OnHitOnly` in place of `UnknownAbility`.
 - M1-20e: eight Empower lines act, and Empower is greyed on a Parry weapon; Empower is granted; the loader
   then also refuses a linked ability that is not granted. Five M1 weapon properties already give their verb's
   Empower line: Heavy Push (Push), Paired Throw (Nick), Long Skewer (Skewer), Wide Cleave (Cleave, and more)
@@ -2874,7 +2880,8 @@ Carried from M1-20a-1, by PR:
   already pushes 2. The text of Push's line repeats
   a figure ("up to 2 squares") that no record holds yet.
   Carried from M1-20a-2: `HewCeiling` measures each rank of a line, so a line that comes to enable a collision
-  is held to Hew's damage.
+  is held to Hew's damage. Carried from M1-20b: the grant of Empower edits the same tests as those of M1-20d,
+  and its id sorts before Hew's.
 - M1-20f: Momentum acts; its record, flag and text exist.
 
 **Done when:**
@@ -2907,7 +2914,20 @@ Carried from M1-20a-1, by PR:
   `FlagNotCondition` passes [built in M1-20a-2:
   `VanguardCheckTests.Each_Vanguard_check_is_registered_and_passes_on_the_repository_content`,
   `A_flag_that_does_what_a_condition_does_fails`].
-- [ ] Onslaught cannot be combined with another camp spend (test).
+- [x] Onslaught cannot be combined with another camp spend (test).
+  M1-20b: `VanguardKitTests.Onslaught_and_another_camp_spend_share_no_turn`,
+  in both orders, with a fixture ability on a second camp pool, since
+  M1's content has one camp pool. An `onslaught` record that is no camp
+  spend does not load
+  (`OnslaughtHookTests.A_broken_onslaught_record_is_refused`), and an
+  item that grants one pays its charge on top of the camp pool, so it is
+  held to the same rule
+  (`VanguardKitTests.A_gear_granted_onslaught_is_a_camp_spend`).
+  Limits: a scroll read and a wand charge do not pass the unit pools
+  (M2-03); a camp spend made as an opener, before round 1, does not
+  count against the round-1 turn
+  (`A_camp_spend_made_as_an_opener_does_not_bar_Onslaught_on_the_round_1_turn`;
+  M2-03 and M2-04 decide it).
 - [ ] The composite-lockout invariant holds (VG 12.1).
 - [ ] A fixture speed raise after a Bar the Way stop gives back no
   movement (test).
@@ -2986,6 +3006,12 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   counts any option one adds to a pool, and their ids join
   `content.CL122.ClassGatedContent`. `TurnAllowanceNoDamage` (VG 7.9,
   13.2) arrives with the first `turnAllowance` records.
+- Carried from M1-20b: an ability with a `heal` block is refused at full
+  HP (`FullHealth`), Bleeding or not, also when it does more than heal.
+  Grim Resolve makes Patch Up also end one of Frightened, Dazed or
+  Bleeding and stand the hero from Prone at no movement cost (VG 7.6;
+  Staggered is Grim Resolve II's, M2-04), so this step decides whether a
+  hero at full HP may then use Patch Up for the cure or the stand alone.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -3490,11 +3516,12 @@ Old Ragged in a hand-built room.
 - Carried from M1-19b:
   - the demo adopts a created hero and loads content; its hero is
     classless until then;
-  - the action bar for the 14 granted abilities and their reasons, with
-    `unarmed` offered when nothing is held: `act.attack` is then refused
-    `NoWeapon`, which `AbilityUse.CheckUsable` alone does not show
-    (M1-19b plan call 17). Every hero holds all 13 actions, so hiding
-    useless ones is decided here;
+  - the action bar for the 14 granted abilities (16 since M1-20b) and
+    their reasons, with `unarmed` offered when nothing is held:
+    `act.attack` is then refused `NoWeapon`, which
+    `AbilityUse.CheckUsable` alone does not show (M1-19b plan call 17).
+    Every hero holds all 13 actions, so hiding useless ones is decided
+    here;
   - the "ask me" panel for the opportunity attack;
   - the names "Drop prone" and "Shove prone".
 - Carried from M1-19c: the demo starts through `RunStart.Begin`, with its
@@ -3502,6 +3529,24 @@ Old Ragged in a hand-built room.
   `Begin` returns the nine opening events; the demo decides whether to
   show them (item and coin events are quiet in `GameController` until
   then).
+- Carried from M1-20b: the buttons of Patch Up and Onslaught, greyed
+  with `FullHealth`, `ActionDenied`, `CampSpendUsed` or `NoUsesLeft`
+  from `AbilityUse.CheckUsable`. Onslaught's `NotInCombat` comes from
+  `AbilityUse.CheckTarget` (or `Preview`) with a `SelfTarget`: out of
+  combat `CheckUsable` gives `None` for a `combatOnly` ability, so the
+  bar asks both for a self ability. The label of `FullHealth` is
+  `items.greyed.FullHealth` and those of the others are `ab.greyed.*`:
+  read the `doc` in `naming/greyed_reasons.json`. The heal line comes
+  from `AbilityPreview.Heal`; out of combat its numbers are before the
+  tick's own damage. The action pip that Onslaught lights again needs a
+  public query, which this step adds: `Turns.ActionsPerTurn` is
+  internal, and the client does not redo its sum. Off its own turn a
+  unit's `ExtraActions` is still last turn's, until its next turn
+  starts. A Dazed hero that takes a bonus action after Onslaught loses
+  the extra action: the button says so, or the bonus action is greyed.
+  To tell Patch Up's heal from another's, read `AbilityUsed.AbilityId`,
+  since `HealApplied.Source` says only `Ability`. The demo's hero is
+  classless until this step, so neither ability is on screen before.
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss

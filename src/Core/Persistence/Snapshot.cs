@@ -55,6 +55,7 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 26 (M1-20b): budgets carry <c>extraActions</c>.
     /// Version 25 (M1-19b): units carry <c>class</c>, null or the class id and the learned stances.
     /// Version 24 (M1-18c) added <c>rested</c>, the tick and the fight count the last short rest completed on.
     /// Version 23 (M1-18b) added <c>supply</c>, and the <c>shortRest</c> command to the log.
@@ -96,7 +97,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 25;
+    public const int CurrentVersion = 26;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -947,6 +948,9 @@ public static class Snapshot
         // Raise's bit (M1-17f-1; version 21).
         [JsonPropertyName("raised"), JsonPropertyOrder(15), JsonRequired] public bool? Raised { get; set; }
 
+        // The action Onslaught adds to the turn (M1-20b; version 26).
+        [JsonPropertyName("extraActions"), JsonPropertyOrder(16), JsonRequired] public int? ExtraActions { get; set; }
+
         public static BudgetDto From(TurnBudget b) => new()
         {
             MovementUsed = b.MovementUsed,
@@ -965,6 +969,7 @@ public static class Snapshot
             AttacksDeclared = b.AttacksDeclared,
             LightAttackAction = b.LightAttackAction,
             Raised = b.Raised,
+            ExtraActions = b.ExtraActions,
         };
 
         public TurnBudget ToBudget() => new(
@@ -983,7 +988,8 @@ public static class Snapshot
             PersistenceJson.Need(SquaresMoved, "budget squaresMoved"),
             PersistenceJson.Need(AttacksDeclared, "budget attacksDeclared"),
             PersistenceJson.Need(LightAttackAction, "budget lightAttackAction"),
-            PersistenceJson.Need(Raised, "budget raised"));
+            PersistenceJson.Need(Raised, "budget raised"),
+            PersistenceJson.Need(ExtraActions, "budget extraActions"));
     }
 
     /// <summary>How much of one pool a unit has spent; the list is written in stored (pool id) order.</summary>

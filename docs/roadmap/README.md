@@ -3912,7 +3912,8 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
 - To M1-18b and M1-18c: their designs, in full, under
   [M1-18](m1-vertical-slice.md#m1-18-healing-rests-and-supply).
 - To M1-19: the kit creates its potions and armour in place; the starting supply. [built in M1-19c]
-- To M1-20: Patch Up's own `HealSource`.
+- To M1-20: Patch Up's own `HealSource`. [M1-20b: built as the shared `HealSource.Ability`, not Patch Up's own, since a
+  gear grant's heal acts too; `AbilityUsed.AbilityId` names the ability (plan call 10)]
 - To M1-21: the level-up HP ends heal-cured conditions without reporting a heal.
 - To M1-23, a question: should enemies' item pools refill at the party's rest? [No: the specs settle it; see the M1-18b
   notes.]
@@ -4183,7 +4184,7 @@ M1-18 Done-when check (the whole step):
 | CN 18.1 | `potionPermille` (M1-18a) | `monsterPotionPermille`: M2-10; the throw, scroll, wand and `talisman` keys: M2-03; the sundry keys, `healingOffPathPermille` and `tier4ScrollsPerRunBeforeFinalBoss`: M2-18; `supplyMainPathMin`: M1-33 on floor 1, M2-18 on floors 2-5; `heroKitPotions`: M1-19c (built); `recruitKitPotions`: M2-21; `campHeroPotionTopUp` and `pegMarginPermille`: M2-20 |
 | DH 8 | Recovery (M1-09); the Medicine bonus at a rest (M1-18b) | |
 | DH 11.3 | the order for living members (M1-18b), then the rest mark (M1-18c) | get up, Treat, Slot Renewal: M2-02; the room bans: M2-16, M3-07 |
-| DH 12.1 | the short rest and the potion | Patch Up: M1-20; Administer, throwing and scrolls: M2-03; getting up: M2-02; the camp: M2-20; the other classes' heals: M2-05 to M2-08; Hungering: M2-03; Regenerating: Later |
+| DH 12.1 | the short rest and the potion | Patch Up: M1-20b (built); Administer, throwing and scrolls: M2-03; getting up: M2-02; the camp: M2-20; the other classes' heals: M2-05 to M2-08; Hungering: M2-03; Regenerating: Later |
 | AB 15 | the rest, its refusals, its completion and the supply counter (M1-18b) | the starting supply: M1-19c (built); the button: M1-25; found supply: M1-33 on floor 1, M2-18 on floors 2-5; real awareness: M1-35; the room bans: M2-16, M3-07; the camp's supply: M2-20; the patrol warning: M2-22 |
 | DH-37, HE-1 | nothing here | the hero kit's 2 potions: M1-19c (built); a recruit's 1: M2-21; the hero's camp top-up of 1 (DH-37, with HE-5): M2-20 |
 | DH-39 | the Recovery formula (M1-09), which the potion reads (M1-18a) and the rest too (M1-18b) | |
@@ -4211,8 +4212,9 @@ creation) and M1-19c (the kit and run start). [Both are built; boxes 2 and 3 are
    trained in (`armourTrainingCeiling`, `shieldTraining`). The Vanguard starts trained in heavy armour and shields, which
    is also its ceiling. A class that starts above its ceiling is refused at load.
 2. **Onslaught's extra action may be of any kind** (D-02, adaptation 1). The SRD's Action Surge bars the Magic action. Here
-   the rule of one camp spend a turn already bars scrolls, wands and slot spells on an Onslaught turn; an at-will cantrip
-   is allowed. It has no effect in M1, where a Vanguard has no spells.
+   the rule of one camp spend a turn already bars scrolls, wands and slot spells on an Onslaught turn [built for unit
+   pools in M1-20b; scrolls and wands: M2-03; one that opens the fight: M2-03, M2-04]; an at-will cantrip is allowed. It
+   has no effect in M1, where a Vanguard has no spells.
 3. **A Shove succeeds more often than the SRD's** (D-02, adaptation 2). At equal numbers the SRD's form succeeds 60% of the
    time; ours succeeds 80% for a user trained in Athletics and 70% for one who is not. Our contest was already settled and
    is kept; M1-22 sets monster Fortitude knowing the gap.
@@ -4326,7 +4328,7 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
 - To M1-19c: the shape of the V21 kit checks. [built in M1-19c]
 - To M1-20: the ability records of Patch Up, Onslaught and the Techniques; the limit on Patch Up's heal; rank and feature
   texts; `hewUseCap`; the Empower lines; the rest of `subject` and `trigger`; the at-will check; the class-only ability ids
-  in `ClassGatedContent`; the credits line. [M1-20a-1: built, but for Onslaught's record (M1-20b), the checks
+  in `ClassGatedContent`; the credits line. [M1-20a-1: built, but for Onslaught's record (M1-20b, built), the checks
   (M1-20a-2, built) and the Empower lines' own `subject` and `trigger` (M2-04)]
 - To M1-21: the talent and subclass records; the turn allowances; the `perTargetRoundCount` record kind.
 - To M1-22: the Shove's odds; `react.opportunity` for monsters.
@@ -4519,13 +4521,13 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
   starting coin; `CanWear` and full HP asserted at issue; the creation preview, with speed 5 and AC 18 and 16.
   [built in M1-19c]
 - To M1-20: Bar the Way reads the learned stances; the first abilities that spend a class pool. A Vanguard has one Onslaught
-  for a whole M1 run, because its pool refills only at a camp. [the records exist since M1-20a-1; no unit holds one until
-  M1-20b]
+  for a whole M1 run, because its pool refills only at a camp. [the records exist since M1-20a-1; a hero holds Patch Up
+  and Onslaught since M1-20b]
 - To M1-21: an event that grants abilities in mid-run; the talent and subclass picks on `UnitClass`, with a save bump; the
   class bound of `HitPoints.RaiseLevel`.
 - To M1-22: monster training, which ends the classless default for monsters; the `nonMinion` filter on `react.opportunity`;
   the grapple and Escape numbers.
-- To M1-25: the demo's created hero; the action bar for the 14 abilities, with `unarmed`; the "ask me" panel for the
+- To M1-25: the demo's created hero; the action bar for the 14 abilities [16 since M1-20b], with `unarmed`; the "ask me" panel for the
   opportunity attack; the names "Drop prone" and "Shove prone".
 - To M1-27: `HeroInputs` in the replay header [M1-19c: M1-27 gives the forms, M1-33 writes the header]. Until then a command log alone cannot rebuild a created hero, which is true of
   every unit today.
@@ -4801,8 +4803,8 @@ seven PRs for M1-20.
 **What was built.** The records of the Vanguard's level-1 kit and their loaders: the abilities Patch Up, Press, Hew and
 Empower, the link from a feature or an option to its ability, whom each acts on and when, the nine Empower lines, the flags
 of Momentum and Bar the Way, the condition equivalence table, the player-facing texts, and three figures for the checks to
-come. **Nothing changes on screen or in play: the records load since M1-20a-1, and no unit holds them until M1-20b, 20d and
-20e.** Rules stay 37 and save stays 25. No Done-when box is ticked.
+come. **Nothing changes on screen or in play: the records load since M1-20a-1, and no unit holds them until M1-20b, 20d
+and 20e.** [Patch Up and Onslaught are held since M1-20b.] Rules stay 37 and save stays 25. No Done-when box is ticked.
 
 **Told to the owner, decided by the lead under the standing delegation (2026-12-24).** The points below, the plan calls and
 the carries are all the lead's decisions. The owner has not ruled on any of them, and each can still be changed.
@@ -4843,7 +4845,8 @@ FYIs for the owner (no answer needed):
 
 Plan calls (the plan gives the reasons):
 1. The rules version does not rise.
-2. Onslaught's record is M1-20b's; its feature has the trigger `ownTurn` and no ability yet.
+2. Onslaught's record is M1-20b's; its feature has the trigger `ownTurn` and no ability yet. [built in M1-20b: the
+   feature links `ability.vanguard.onslaught`]
 3. A granted class ability must be linked, at its link's level. The converse comes with the last grant (M1-20e).
 4. An ability's level is derived from its link, not stored.
 5. The heal's permille is on the ability record, 1 to 1000; the 500 for other classes is the check's.
@@ -4885,8 +4888,9 @@ Rulings made while building:
   player would otherwise read Onslaught as usable every turn. The text of Techniques stays: it names what it spends, and
   the pool's size changes by level.
 - Final review, A1: the loader does not refuse a class grant whose ability does not act yet, because that guard would be
-  deleted two PRs later. Tests pin what is not granted, and M1-20b and M1-20d each carry the rule that a grant lands only
-  with its behaviour. A grant out of order is caught by those tests and by review, not by the loader.
+  deleted two PRs later. Tests pin what is not granted, and M1-20b and M1-20d each carry the rule that a grant lands
+  only with its behaviour. [M1-20b kept it: both grants land in its Task 4] A grant out of order is caught by those
+  tests and by review, not by the loader.
 
 Behaviour changes:
 - None in play.
@@ -4914,11 +4918,11 @@ Implements, so far:
 | VG 6.5 | the three option abilities and their texts | Press, Hew: M1-20d; Empower: M1-20e |
 | VG 6.6 | the nine M1 line records | eight in play: M1-20e; Parry's: M2-04 (VG-18); rank II: M2-04 |
 | VG 6.7 | Momentum's flag and text | in play: M1-20f |
-| VG 7.2 | Patch Up's record and text; the `heal` block is self-only | in play: M1-20b; heals of an ally: M2-05 to M2-08 |
-| VG 7.3 | Onslaught's trigger and text | its record and play: M1-20b |
+| VG 7.2 | Patch Up's record and text; the `heal` block is self-only | in play: M1-20b (built); heals of an ally: M2-05 to M2-08 |
+| VG 7.3 | Onslaught's trigger and text | its record and play: M1-20b (built) |
 | VG 7.4, CL-6 | Bar the Way's subject, trigger, flag and text | in play: M1-20c |
 | VG 9.2 | the flag block and `conditions.equiv.json` | `FlagNotCondition`: M1-20a-2 (built) |
-| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b to 20f; the lockout rows (box 5): M1-20c |
+| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b (built) to 20f; the lockout rows (box 5): M1-20c |
 | VG-7 | | the cost `onEvent`: M2-04 |
 
 Carries, each also in its step:
@@ -4934,10 +4938,11 @@ Carries, each also in its step:
   - a check that a `techniquePush` belongs to a Technique (with M1-20d, below).
 - To M1-20a-2 (built), one deferred item: tests for the few loader behaviours that Tasks 5 and 6 probed by hand and that still have
   none (the list is in the step).
-- To M1-20b: Onslaught's record; the heal acts. To M1-20c: Bar the Way acts. To M1-20d: Press and
-  Hew act, and Press's push reads `techniquePush`. To M1-20e: eight lines act. To M1-20f: Momentum acts.
-- To M1-20b and M1-20d: an ability joins `grants` only in the commit that makes it act. Granted early, Patch Up is paid and
-  heals nothing, and an `onHit` ability with damage beside an effect is paid and its damage dropped; the loader accepts both.
+- To M1-20b (built): Onslaught's record; the heal acts. To M1-20c: Bar the Way acts. To M1-20d: Press and Hew act, and
+  Press's push reads `techniquePush`. To M1-20e: eight lines act. To M1-20f: Momentum acts.
+- To M1-20b (built) and M1-20d: an ability joins `grants` only in the commit that makes it act. Granted early, Patch Up
+  is paid and heals nothing, and an `onHit` ability with damage beside an effect is paid and its damage dropped; the
+  loader accepts both.
 - To M1-20d: nothing ties `techniquePush` to a Technique. A gear charge may carry it, and a weapon property may grant
   `ability.vanguard.press`. M1-20a-2 adds the check or M1-20d the guard, before a rule reads the mark.
   [M1-20a-2 added the check]
@@ -4951,7 +4956,8 @@ Carries, each also in its step:
 
 Deferred, no step named: the task-review minors below that name no step (T1-M1 to T1-M3, T2-M2, T2-M3, T3-M1 to T3-M4,
 T4-M2 to T4-M5, T5-M1 to T5-M3, T6-M3), and one note of the re-review: "Once per rest" and "Once per camp" in the two
-texts are exact while levels 1 to 3 are all that is built; the step that builds level 5 rewords them.
+texts are exact while levels 1 to 3 are all that is built; the step that builds level 5 rewords them [M2-04; M1-20b
+wrote it there].
 
 Deferred minors of the task reviews, by task. None changes what ships:
 - Task 1: the summary of `AbilityRules` still says that an `onHit` ability "has effects"; none is required (T1-M1).
@@ -5139,8 +5145,10 @@ Implements, so far:
 | AB 14.5 | the class's at-wills, pools and area levels | the monsters': M1-22 |
 
 Carries, each also in its step:
-- To M1-20b: both grants need their link at level 1; `ClassPools` needs no edit; eighteen tests that repeat the grants row,
-  Onslaught's feature or an ability's index are edited (the step lists them).
+- To M1-20b (built): both grants need their link at level 1; `ClassPools` needs no edit; eighteen tests that repeat the
+  grants row, Onslaught's feature or an ability's index are edited (the step lists them). [the step's list went when
+  M1-20b was built: the test classes are in the M1-20b notes, "Test numbers that moved", and the eighteen names in the
+  step's text at commit b85038c]
 - To M1-20d: an ability with `techniquePush` is an option record's and no item grants it, so its reader needs no guard against
   a gear charge; but a Technique's push that lacks the mark is not reported, and that step reads the mark; `HewCeiling` does
   not read a gear charge's damage; eleven tests are edited (the step lists them).
@@ -5202,6 +5210,195 @@ finding answered, judged the fixer's two departures from the lead's rulings righ
 Hew by id), and raised five small notes, listed under "Deferred, no step named"; two wording points are fixed.
 
 Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20b (Patch Up and Onslaught).
+
+### M1-20b notes for owners
+
+M1-20b ([plan](../superpowers/plans/2026-12-24-m1-20b-patch-up-and-onslaught.md)). PR: [#144](https://github.com/LucasBBacon/DungeonTTRPG/pull/144). It is the
+third of seven PRs for M1-20, and the first that changes play.
+
+**What was built.** A Vanguard now starts with two class abilities that work. **Patch Up:** a bonus action, once per rest;
+the hero regains HP equal to its Recovery (8 of 21 at level 1), and Bleeding ends. **Onslaught:** once per camp, in
+combat, on the hero's own turn; it costs nothing of the turn and gives one more action of any kind. **Nothing changes on
+screen:** the demo's hero has no class until M1-25. Rules version 38, save version 26: older saves and command logs are
+refused. Done-when box 4 of M1-20 is ticked.
+
+**Told to the owner, decided by the lead under the standing delegation (2026-12-24).** The points below, the plan calls and
+the carries are all the lead's decisions. The owner has not ruled on any of them, and each can still be changed.
+1. **A Vanguard has one Onslaught for a whole M1 run.** Its pool refills only at a camp, and camps arrive in M2-20. A short
+   rest gives back Patch Up, not Onslaught.
+2. **Patch Up is refused at full HP,** as a potion is, so that it is not wasted. A Bleeding hero at full HP cannot use it to
+   stop the bleeding. Grim Resolve (M1-21) makes this matter more, and decides it again.
+3. **Onslaught is refused outside combat.** Without turns there is nothing to add an action to.
+4. **Onslaught is greyed while the hero's action is denied,** as the design says: Stunned, for example. A Dazed hero, who has
+   an action or a bonus action but not both, may use it if the bonus action is unused. Two consequences: a Dazed hero can
+   take two actions in a turn through Onslaught; and if it uses a bonus action after Onslaught instead (Patch Up, say), both
+   actions are denied and the run's one Onslaught is wasted. M1-25's button warns of it, or greys the bonus action.
+5. **Onslaught may come before the first action or after it,** and between the attacks of one Attack action once a level gives
+   more than one.
+6. **A turn never has more than two actions.**
+7. **An item may now grant an ability that heals.** No M1 item does. At full HP such an ability is refused whole, whatever
+   else it does.
+8. **A heal is reported as coming from an ability, not from Patch Up by name.** Earlier notes promised Patch Up a source of
+   its own. An item's heal now takes the same path, so one shared source is truer; the event before it names the ability,
+   and nothing of this is saved.
+
+FYIs for the owner (no answer needed):
+- The combat rules that limit something to once an action or once a turn (loading a crossbow, the off-hand attack, Nick,
+  Exploit) meet a second action in play for the first time. They were built and tested for it in M1-16b, the off-hand attack
+  and Nick in M1-16c-2. A crossbow shoots again in Onslaught's action; no M1 hero can be refused a shot for loading.
+- Onslaught shares its turn with no other camp spend. M1 has no other, so a test ability stands in for one. Two cases wait
+  for M2: scrolls and wands must join the rule (M2-03), and a camp spend that opens a fight does not count against the
+  hero's first turn (M2-03, M2-04).
+
+Plan calls (the plan gives the reasons):
+1. Both grants land in one commit, after both abilities act.
+2. Rules 38 and save 26: the turn's extra action is saved.
+3. The action count is the base and the extra action, at most 2.
+4. The extra action is 0 or 1, never outside combat, never an opener's.
+5. An `onslaught` record must be for the user, at no cost of the turn, in combat only, and paid from a camp pool, or it does
+   not load.
+6. Refused outside combat as `NotInCombat`.
+7. Denied as an action is; usable before or after the first action; an open Attack action stays open.
+8. No new event, no new command, no change in the client.
+9. `FullHealth` is the last reason of the action-bar stage; the target stage's reasons, `NotInCombat` among them, come after.
+10. The heal's source is `Ability`, for every ability that heals. The carries of M1-18a asked for a member of
+    Patch Up's own.
+11. A gear grant's heal acts.
+12. The heal comes before the use's own effects.
+13. The preview shows the heal; out of combat, before the tick's own damage, as a potion's does.
+14. The Medicine bonus is not counted; a potion and an ability round the same way.
+15. The rules that count actions needed no change.
+
+Rulings made while building, decided by the lead under the owner's standing delegation:
+- The heal source stays the general `HealSource.Ability` (point 8 above), though earlier carries asked for a member of
+  Patch Up's own.
+- An `onslaught` record whose cost is not `none` does not load (taken from the plan critique).
+- Two gaps the final review found are carried to M2-04 as content checks instead of being closed here, since no shipped
+  record meets them: a heal with no pool and no cost, and the effect kind `action.extra` with no tie to the hook.
+- The issue's Done-when box is ticked when the pull request opens with its evidence, as the saved step workflow says.
+
+Behaviour changes:
+- A created or started Vanguard holds 16 abilities, not 14.
+- `UseAbility` with an ability that heals can be refused `FullHealth`, which only a potion gave before.
+- `HealApplied.Source` may be `Ability`.
+- A gear property may grant an ability with a `heal` block; it was refused at load.
+- A unit built by hand that held Patch Up paid and healed nothing before; it heals now.
+
+Test numbers that moved:
+- Renamed: `PersistenceTests.The_save_version_is_twenty_five` → `..._twenty_six`;
+  `RunConfigTests.Gen_version_is_one_and_rules_version_is_thirty_seven` → `..._thirty_eight`;
+  `ClassRecordTests.The_Vanguard_grants_every_universal_action_and_the_opportunity_attack` →
+  `The_Vanguard_grants_its_two_abilities_every_universal_action_and_the_opportunity_attack`: 14 → 16;
+  `ClassLinkTests.No_class_grants_a_linked_ability_yet` → `The_class_grants_the_linked_abilities_that_act`;
+  `ClassLinkTests.A_started_Vanguard_cannot_use_a_class_ability_yet` → `A_started_Vanguard_cannot_use_a_Technique_yet`;
+  `PropertyRecordTests.A_gear_grant_naming_an_ability_that_heals_is_refused` →
+  `A_gear_grant_naming_an_ability_that_heals_loads`.
+- Deleted: `ClassLinkTests.A_held_Patch_Up_heals_nothing_yet` and `An_ability_without_a_cost_has_the_trigger_ownTurn` (the
+  shipped record is that case now).
+- Rows removed: Patch Up's in `ClassLinkTests.A_linked_ability_may_be_granted_at_its_level` and in the renamed
+  `A_started_Vanguard_cannot_use_a_Technique_yet`. The class grants it, and `CreatedHeroTests` has the rows of both abilities.
+- The end of a budget's saved JSON, now `"extraActions"`, in ten lines of `CombatStartTests`, `DisengageTests`,
+  `MovementCostTests`, `RaisedBudgetTests` and `TurnBudgetStateTests`.
+- The tests that repeat the grants row, Onslaught's feature or an ability's index: `AbilityChecksTests`, `ClassCheckTests`,
+  `ClassLinkTests`, `ClassRecordTests`, `ClassesTests`, `CreatedHeroTests`, `HeroCreationTests`, `PoolRecordTests`,
+  `VanguardCheckTests`.
+- New files: `ExtraActionsBudgetTests`, `OnslaughtHookTests`, `PatchUpTests`, `VanguardKitTests`.
+
+Mutation checks: the code was broken on purpose, one change at a time, to see that a test notices. Every named test failed as
+the plan says. Where the counts differ from the plan, or a case stayed unproven:
+- `FullHealth` put before every other reason fails 4 tests, not 3 (3 when it is put after `NotYourTurn`).
+- The Medicine bonus counted fails 11 tests in the ability's heal alone, and 17 where the potion shares it; the plan said 16.
+- "A rest refills camp pools" fails 10, as planned, when every refill does it, and from 1 to 11 in other readings of the
+  same words. The named test fails in all of them.
+- Two cases failed under no mutation of the tasks, and each fails under one of the final review's fix wave.
+  `ExtraActionsBudgetTests.A_save_missing_extraActions_is_a_format_error` fails when the load names the missing field
+  wrongly; its first half is held twice (`JsonRequired` and the load's own check), so no single change fails that half.
+  `VanguardKitTests.Onslaught_and_Patch_Up_share_a_turn`, Onslaught first, fails when the camp flag bars every pool.
+- Every test the fix wave added failed under a change made for it.
+
+Versions and evidence: rules 38, save 26, `GenVersion` 1; the manifest hash moved with `abilities.json` and `classes.json`,
+and neither of the other two did; the name list did not move (2,897 entries, 344 retired). Core.Tests 9,296 → 9,378 (by task: 9,306,
+9,330, 9,351, 9,353, 9,362, 9,362; the final review's fixes: 9,378); Analyzers.Tests 308.
+
+Implements, so far:
+
+| Id | Built in M1-20b | Left |
+|---|---|---|
+| VG 7.2 | Patch Up in play | its pool of 2: M2-04; Grim Resolve: M1-21; Stubborn Breath: M2-04 |
+| VG 7.3 | Onslaught in play: the base option | its pool of 2, the Arts and `CampOptionBound`: M2-04; the refill: M2-20 |
+| AB 6.4 | an extra action is a camp spend by its record | scroll reads and wand charges: M2-03 (with a box); a camp spend as an opener: M2-03, M2-04 |
+| DH 12.1 | an ability's `heal`, for its user | heals of an ally: M2-05 to M2-08 |
+| VG 11 | Patch Up 1, Onslaught 1 | Bar the Way, Techniques, Momentum: M1-20c to 20f |
+
+Carries, each also in its step:
+- To M1-20c: a Dash from Onslaught after a Bar the Way stop counts.
+- To M1-20d and M1-20e: the tests that pin what is granted (the step lists them).
+- To M1-21: Grim Resolve and the refusal at full HP.
+- To M1-25: the two buttons and where each reason comes from, the heal line, the Dazed warning, and a public query for the
+  action pip.
+- To M2-03: scrolls and wands join the camp spend rule, with a Done-when box.
+- To M2-04: the pools of 2, with the two texts reworded; an Art is not the `onslaught` hook; the opener's camp spend;
+  `timescale:surge` stays excluded. From the final review, with a Done-when box: a check that an ability that heals is paid
+  from a pool or an item, and one that ties the effect kind `action.extra` to the `onslaught` hook.
+- To M2-20: a camp gives back Onslaught, with a Done-when box.
+
+Deferred, no step named: the minors listed below as still open, and one note of the re-review of the fix commit (a
+one-line test summary in `HeroCreationTests` is a few columns over the usual width). None changes what ships.
+
+Deferred minors of the task reviews, by task. None changes what ships.
+The final review's fix wave closed most of them. It added tests and corrected documents and comments; no behaviour, version
+or content hash moved.
+
+Fixed:
+- Task 1: the overlong doc lines of `GameState.CheckOpenerCharge` (T1-M1) and `Turns.MarkOpener` (T1-M2).
+- Task 1: `A_save_missing_extraActions_is_a_format_error` has a mutation that fails it, above; the test did not change (T1-M3).
+- Task 2: an overlong comment line of `OnslaughtHookTests` (T2-M3).
+- Task 3: `CampSpendUsed` comes before `FullHealth`: `PatchUpTests.CampSpendUsed_comes_before_FullHealth`, with a fixture
+  heal on a camp pool (T3-M2).
+- Task 3: two overlong lines, in `Resolution.cs` and `PropertyDefinition.cs` (T3-M3).
+- Task 4: the summary of `HeroCreationTests.A_created_Vanguard_holds_exactly_its_class_grants` names the two new abilities
+  (T4-M1), and an overlong summary line of `ClassLinkTests` is wrapped (T4-M2).
+- Task 4: the row of Onslaught in `CreatedHeroTests.Every_granted_action_is_usable_or_greyed_by_name` checks the extra action
+  (T4-M3).
+- Task 5: the Onslaught-first case of `VanguardKitTests.Onslaught_and_Patch_Up_share_a_turn` has a mutation that fails it,
+  above; the test did not change (T5-M1).
+- Task 5: the seed search of the opener's pin stops at a limit and fails with a message (T5-M2), and so does the one in
+  `OnslaughtHookTests`.
+- Task 5: `VanguardKitTests.The_kit_replays_from_its_log` checks that the turn after Onslaught has one action (T5-M3).
+- Task 5: an overlong comment line of `VanguardKitTests` (T5-M4).
+- Final review: an item's Onslaught is a camp spend (`VanguardKitTests.A_gear_granted_onslaught_is_a_camp_spend`); Stand,
+  Escape and Retrieve take the second action (`OnslaughtHookTests.Stand_Escape_and_Retrieve_take_the_second_action`); a denied
+  action is named before the pool's reasons (`OnslaughtHookTests.A_denied_action_is_named_before_the_pools_reasons`); the
+  loader's rules for Onslaught's cost and pool have rows for more wrong values.
+
+Open, carried to M2-04:
+- An ability that heals and is paid by nothing loads and heals without limit; only a class's rest tool is checked for a
+  pool. No shipped record is one; `PatchUpTests.An_unpaid_heal_loads_and_heals_without_limit` pins it.
+- Nothing ties the effect kind `action.extra` to the `onslaught` hook.
+
+Open, with no step:
+- Task 2: `OnslaughtHookTests.The_hook_loads_from_JSON` proves only that the hook's name parses (T2-M1).
+- Task 2: the loader leaves the kind, the pool count, the damage and the effects of an `onslaught` record open (T2-M2). The
+  final review tried such records: they do only what their author wrote.
+- Task 3: the heal is paid once for each target, always to the user. That is right only while the loader asks a `heal` for a
+  self target and no `resolve`, and only a comment says so (T3-M1).
+- Task 3: of the events after the heal, the preview keeps only the ends of cured conditions; another event added there later
+  would be dropped unseen (T3-M4).
+- Task 4: in `ClassCheckTests` and `VanguardCheckTests`, `Ungranted` is also given to theory rows that do not need it (T4-M4).
+- Task 5: the test of Done-when box 4 meets Onslaught with one kind of other camp spend, a bonus action for the user; a camp
+  spend that costs the action meets it only as an opener (T5-M5).
+
+Final review: four code areas over the whole branch (Onslaught and the extra action; the heal; state, versions and
+content; the tests) and two document areas (truth of each statement against the code; the carries). No Critical and no
+Important finding. The code review also answered what the task reviews had left open: a gear-granted Onslaught is still
+a camp spend in both orders; a random run of 8,141 commands with a save and load before each never gave a third action
+and never lost or doubled the extra one; hostile `onslaught` records that load do only what they say. One fix commit
+answered the small findings: 16 more test cases (Core.Tests 9,378), among them the gear-granted Onslaught in box 4's
+evidence and the three other readers of the action count; the document corrections (Loading's refusal stays
+fixture-only in M1); the two carries to M2-04. No behaviour, version or content hash moved. A scoped re-review in two
+parts found every finding answered and raised the one note above.
+
+Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20c (Bar the Way).
 
 ### AR 17.1 on the M1 data
 
@@ -5355,4 +5552,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-20b, Patch Up and Onslaught of [M1-20](m1-vertical-slice.md#m1-20-vanguard-level-1-kit), once M1-20a-2 is merged.
+**Next step to start:** M1-20c, Bar the Way of [M1-20](m1-vertical-slice.md#m1-20-vanguard-level-1-kit), once M1-20b is merged.

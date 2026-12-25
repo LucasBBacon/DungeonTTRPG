@@ -303,6 +303,12 @@ paid. (A wand charge is already a camp spend: its pool is `camp`.)
 A pool changed to `rest` by the timescale offer no longer counts as a camp
 spend.
 
+**As built in M1-20b:** Onslaught is the first class ability that spends a
+`camp` pool. The rules context refuses an extra action that another kind of
+pool pays for. Scroll reads and wand charges join the flag in M2-03. A camp
+spend made as an opener falls before round 1 and leaves the flag clear on
+the striker's round-1 turn.
+
 ### 6.5 Spell slots
 
 **(lead's call)**

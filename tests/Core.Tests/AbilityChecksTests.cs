@@ -149,7 +149,7 @@ public class AbilityChecksTests
         }
 
         var failure = Assert.Single(failures);
-        Assert.Equal((AbilitiesFile, "$.abilities[23].target"), (failure.File, failure.Field));
+        Assert.Equal((AbilitiesFile, "$.abilities[24].target"), (failure.File, failure.Field));
         Assert.Contains(says, failure.Problem, StringComparison.Ordinal);
     }
 

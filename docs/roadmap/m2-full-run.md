@@ -158,6 +158,15 @@ and Herald kits and the training gate on swaps (**lead's call** on the
 step; [open decisions rulings record](../superpowers/specs/2026-12-09-open-decisions-rulings-design.md) 1.1, 8 item 2)
 **(agreed 2026-12-09, open decisions ruling 1)**.
 
+Carried from M1-20b: a scroll read (AB 6.4, change CN-11) and a wand
+charge (an item pool tagged `camp`) read and set the user's
+`TurnBudget.CampSpent`. Neither passes `Pools.Spend`, and
+`ItemPools.CheckSpend` reads no flag today. A test uses the shipped
+Onslaught in both orders. An opener's camp spend does not count against
+the striker's round-1 turn
+(`VanguardKitTests.A_camp_spend_made_as_an_opener_does_not_bar_Onslaught_on_the_round_1_turn`):
+decide it before a scroll or a wand can open a fight.
+
 **Done when:**
 - [ ] ITEMS 19.1 rules 14–31, AR 17.2 M2 tests, TK 18.2,
   CN 19.1–19.2 pass.
@@ -165,6 +174,9 @@ step; [open decisions rulings record](../superpowers/specs/2026-12-09-open-decis
 - [ ] Reprieve Phial tests pass, including that the phial cannot be picked
   up in combat ([open-questions rulings](../superpowers/specs/2026-12-09-open-questions-rulings-design.md) OQ-25).
 - [ ] The D-22 tests of the [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 6.3 pass.
+- [ ] A scroll read and a wand charge share no turn with Onslaught, in
+  both orders (test); a camp spend made as an opener is decided (carried
+  from M1-20b).
 
 ### M2-04 Offers and levels 4–10
 
@@ -244,6 +256,26 @@ Carried from M1-20a-2:
   passes with only its damage parts counted. The first option, Art or feature with one needs that measure,
   here or in `CampOptionBound`.
 
+Carried from M1-20b: the pools of 2, Onslaught's from level 5 and Patch Up's from level 6 (VG 7.2, 7.3),
+as data in `classes/pools.json`. With them the texts `feature.vanguard.onslaught.text` ("Once per camp,
+…") and `feature.vanguard.patch_up.text` ("Once per rest, …") are no longer exact and are reworded. An
+Art spends `pool.surge` and never comes with the extra action, so it is an ability of its own and not the
+`onslaught` hook. The pin
+`VanguardKitTests.A_camp_spend_made_as_an_opener_does_not_bar_Onslaught_on_the_round_1_turn` is decided
+before an Art or a slot spell can open a fight, since both would then come with the extra action in one
+charged turn. `offerExcludes` keeps `timescale:surge` (VG 7.11): the rule that an `onslaught` record
+spends a camp pool reads the pool record, not the folded refill tag (AB 6.2), so a retagged `pool.surge`
+would let Onslaught share a turn with a camp spend.
+
+Carried from M1-20b (final review), two content checks. Neither has anything to refuse in M1's content.
+- An ability that heals is paid from a pool or an item, and that pool is not a `turn` pool (DH 12.1: no free
+  healing). Today an `atWill` record of cost `none` with a `heal` loads and heals at every use, in and out of
+  combat; `content.DH21.MissingRestDefensiveTool` asks a pool only of a class's rest tool.
+  `PatchUpTests.An_unpaid_heal_loads_and_heals_without_limit` pins it.
+- The effect kind `action.extra` and the hook `onslaught` go together: a feature or option that declares the
+  kind links an ability with the hook, and one that links such an ability declares the kind. Today nothing
+  compares them, so a class's budget checks could miss a second action.
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -256,6 +288,8 @@ Carried from M1-20a-2:
   and the band, and measures or fails a condition's later damage and a
   linked `weaponAttack`; `TechniquePickerSize` over every set that
   `offerExcludes` allows (carried from M1-20a-2).
+- [ ] Two content checks pass, each with a failing fixture: an ability that heals is paid from a pool or an
+  item; `action.extra` and the `onslaught` hook go together (carried from M1-20b).
 
 ### M2-05 Shared spellbook
 
@@ -651,10 +685,15 @@ Carried from M1-18c:
 Carried from M1-19b: the camp re-pick of a stance, as an event on
 `UnitClass.Stances` (Vanguard design 7.5; 13.1 `stanceRepickUsedCampId`).
 
+Carried from M1-20b: a camp refills `pool.surge` and every other `camp`
+pool through `Pools.Refill` with `RefillTag.Camp`, which refills the
+`rest` pools too. Until then a run has one Onslaught.
+
 **Done when:**
 - [ ] V20 M2 rows pass (`CampProbeResistance`, `LoreInert`, …).
 - [ ] V19t `SpeculationEquivalence` passes.
 - [ ] `DeathPathSeconds` ≤ 20 s (measured by hand, three runs).
+- [ ] A camp gives back Onslaught (test; carried from M1-20b).
 
 ### M2-21 Companions
 

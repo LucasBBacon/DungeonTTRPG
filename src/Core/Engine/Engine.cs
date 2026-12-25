@@ -283,7 +283,10 @@ public enum CommandError
     /// <summary>The item is not on the unit's own belt: it is in a pack, a hand, on the ground or on an ally's belt.</summary>
     NotOnBelt,
 
-    /// <summary>The unit is at its maximum HP already, so a potion would heal nothing.</summary>
+    /// <summary>
+    /// The unit is at its maximum HP already, so a potion, or an ability that heals (M1-20b plan call 9), would heal
+    /// nothing. For an ability it is the last reason of the action-bar stage (<see cref="AbilityUse.CheckUsable"/>).
+    /// </summary>
     FullHealth,
 
     // M1-18b: the short rest's refusals (Combat.Rests; AB 15). Greyed rows use doc "ab".
