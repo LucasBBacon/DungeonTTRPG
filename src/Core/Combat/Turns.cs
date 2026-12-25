@@ -494,9 +494,11 @@ public static class Turns
     /// <summary>
     /// <paramref name="unit"/>'s movement left this turn, the one formula (M1-13b plan call 1; D-18, subtract, not
     /// rescale: M1-10 rulings record 2.1): 0 while its folded <c>speed</c> is 0, whatever it was granted (Grappled
-    /// refuses movement even with granted movement: M1-10 rulings record 6.3); otherwise its speed plus its
-    /// <see cref="TurnBudget.MovementGranted"/> minus its <see cref="TurnBudget.MovementUsed"/>, never below 0. Throws
-    /// <see cref="ArgumentException"/> for an unknown unit.
+    /// refuses movement even with granted movement: M1-10 rulings record 6.3); while it is
+    /// <see cref="TurnBudget.Stopped"/>, the movement granted since the stop minus the movement used since, never below 0,
+    /// so a later rise of its speed gives none back (VG 7.4; M1-10 rulings record 2.2; M1-20c plan call 3); otherwise its
+    /// speed plus its <see cref="TurnBudget.MovementGranted"/> minus its <see cref="TurnBudget.MovementUsed"/>, never
+    /// below 0. Throws <see cref="ArgumentException"/> for an unknown unit.
     /// </summary>
     public static long MovementLeft(RulesContext rules, GameState s, UnitId unit)
     {
@@ -510,6 +512,11 @@ public static class Turns
         }
 
         var budget = holder.Budget;
+        if (budget.Stopped)
+        {
+            return Math.Max(0, checked((long)(budget.MovementGranted - budget.StopGranted) - (budget.MovementUsed - budget.StopUsed)));
+        }
+
         return Math.Max(0, checked(speed + budget.MovementGranted - budget.MovementUsed));
     }
 

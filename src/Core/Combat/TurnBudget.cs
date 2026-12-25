@@ -6,7 +6,7 @@ namespace Dungeon.Core.Combat;
 /// A unit's turn budget (AB 14.2), stored as what has been used, never what is left (M1-10 plan call 5; D-18,
 /// subtract, not rescale: M1-10 rulings record 2.1): movement left is the folded speed plus
 /// <see cref="MovementGranted"/> minus <see cref="MovementUsed"/>, never below 0, and 0 while the speed is 0
-/// (<c>Turns.MovementLeft</c>; M1-13b plan call 1). <see cref="CampSpent"/> is the AB 6.4 "camp spend used" flag.
+/// (<c>Turns.MovementLeft</c>; M1-13b plan call 1), unless the unit is stopped (below). <see cref="CampSpent"/> is the AB 6.4 "camp spend used" flag.
 /// <see cref="MovementGranted"/> is movement granted this turn on top of the speed (never negative; M1-13b has no
 /// producer, M1-14's Dash writes it). <see cref="Disengaged"/> is set by the Disengage action (M1-14b plan call 2; AB 7.2):
 /// the unit's own movement provokes no opportunity attack for the rest of the turn. The default value is a fresh turn.
