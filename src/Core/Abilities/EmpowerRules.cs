@@ -53,6 +53,7 @@ internal static class EmpowerRules
         {
             VerbIds.Push => MovesFarther(rules, s, user, target, ability, plan, with, charge),
             VerbIds.Topple => SavesWorse(rules, s, user, target, plan, with, reserved: charge.Resolve is not null),
+            TurnKeys.Cleave or TurnKeys.Skewer => ReachesAnother(rules, s, user, target, ability, plan, with, charge),
             _ => false,
         };
         return fires ? with : plan;
@@ -67,8 +68,29 @@ internal static class EmpowerRules
         return farther is not null
             && (farther.Path.Length != (plain?.Path.Length ?? 0) || farther.Collides != (plain?.Collides ?? false));
 
-        ForcedPlan? Moved(AttackPlan p) =>
-            Resolution.ForcedPlanOf(rules, s, user, WeaponAttack.StepTenOf(rules, s, user, target, ability, p, charge).Parts, target);
+        ForcedPlan? Moved(AttackPlan p) => StepTen(rules, s, user, target, ability, p, charge);
+    }
+
+    // Step 10's plan for `plan`, with `charge` taken.
+    private static ForcedPlan? StepTen(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan, AbilityDefinition charge) =>
+        Resolution.ForcedPlanOf(rules, s, user, WeaponAttack.StepTenOf(rules, s, user, target, ability, plan, charge).Parts, target);
+
+    // Whether step 12 has a second target with the line that it does not have without it, from the square where step 10 leaves
+    // the first, as the preview reads it.
+    private static bool ReachesAnother(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan, AttackPlan with,
+        AbilityDefinition charge)
+    {
+        if (s.FindUnit(target) is not { } first)
+        {
+            return false;
+        }
+
+        var forced = StepTen(rules, s, user, target, ability, plan, charge);
+        var anchor = forced is { Path.Length: > 0 } ? forced.Path[^1] : first.Pos;
+        return WeaponAttack.SecondOf(rules, s, user, target, ability, with, anchor) is { } second
+            && second != WeaponAttack.SecondOf(rules, s, user, target, ability, plan, anchor);
     }
 
     // Whether Topple attempts a save that is rolled worse with the line, and Prone would land if it fails. Armour that would
@@ -84,13 +106,15 @@ internal static class EmpowerRules
     /// <summary>
     /// The line of <paramref name="plan"/> has acted on the hit on <paramref name="target"/>, or acts at step 12: raises
     /// <see cref="EmpowerApplied"/>. Nothing when the plan has no line, the run has ended, the user is gone, or the target is
-    /// gone. Called after the first target's steps 10 and 11 and before step 12, since a Cleave may
+    /// gone, unless the line is Cleave's or Skewer's, which act past a target that fell. Called after the first target's
+    /// steps 10 and 11 and before step 12, since a Cleave may
     /// suspend the use there and the resume does not come back to this hit.
     /// </summary>
     internal static GameState Applied(
         GameState s, UnitId user, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events)
     {
-        if (plan.Empowered is not { } line || s.Ended is not null || s.FindUnit(user) is null || s.FindUnit(target) is null)
+        if (plan.Empowered is not { } line || s.Ended is not null || s.FindUnit(user) is null
+            || (s.FindUnit(target) is null && line.Verb.Id is not (TurnKeys.Cleave or TurnKeys.Skewer)))
         {
             return s;
         }

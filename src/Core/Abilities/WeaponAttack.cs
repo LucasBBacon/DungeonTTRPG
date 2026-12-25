@@ -269,6 +269,18 @@ internal static class WeaponAttack
     }
 
     /// <summary>
+    /// The ally squares the Skewer of <paramref name="plan"/>'s hit may pass over: <see cref="SkewerAllySkipsFor"/> of its source
+    /// item and verb, or the 1 of Skewer's Empower line (M1-20e; VG 6.6) if that is more, never their sum: both let the one line
+    /// pass over an ally.
+    /// </summary>
+    internal static int SkewerAllySkips(RulesContext rules, AttackPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        int skips = SkewerAllySkipsFor(rules, plan.Source.Item, plan.Verb);
+        return IsVerb(plan.Empowered?.Verb, TurnKeys.Skewer) ? Math.Max(skips, 1) : skips;
+    }
+
+    /// <summary>
     /// The squares a successful Parry made with <paramref name="item"/> pushes the attacker (M1-16e-2 lead's calls 7 to 9;
     /// W 18.4 Binding Parry, W 7.5 step 6b): the largest <see cref="PropertyDefinition.ParryPush"/> among the item's
     /// property records, else 0. The item's records count only when <paramref name="verb"/>, the parrying weapon's verb
@@ -1801,19 +1813,37 @@ internal static class WeaponAttack
     /// verb), and the anchor ring gives none, the first unit walking <see cref="Areas.BurstSquares"/>(1, the wielder's
     /// square) less that square in row-major order, with the same filters. So the anchor's ring comes first, then the
     /// wielder's, each row-major, the first match taken; reach still goes through <see cref="Source"/>, so Long Haft
-    /// composes. Null when neither ring gives one. The preview (on the paid state, at the step-10 landing) and resolution
+    /// composes. <paramref name="empowered"/> gives the wielder's ring to any weapon: Cleave's Empower line (M1-20e; VG 6.6, "any
+    /// hostile adjacent to you"). Null when neither ring gives one. The preview (on the paid state, at the step-10 landing) and resolution
     /// (after the landing) both read it. Draws nothing.
     /// </summary>
     internal static UnitId? CleaveCandidate(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId primary, GridPos anchor,
-        ItemDefinition? item, VerbDefinition? verb)
+        ItemDefinition? item, VerbDefinition? verb, bool empowered = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(ability);
         var wielder = s.FindUnit(user) ?? throw new ArgumentException($"Unit {user.Value} is not in the state.", nameof(user));
         return RingCandidate(rules, s, wielder, ability, primary, anchor)
-            ?? (WideCleaveFor(rules, item, verb) ? RingCandidate(rules, s, wielder, ability, primary, wielder.Pos) : null);
+            ?? (empowered || WideCleaveFor(rules, item, verb) ? RingCandidate(rules, s, wielder, ability, primary, wielder.Pos) : null);
+    }
+
+    /// <summary>
+    /// The second target of <paramref name="plan"/>'s hit at W 7.5 step 12, from the primary's square <paramref name="anchor"/>:
+    /// a Skewer's (<see cref="Skewer.SecondOf"/>), a Cleave's (<see cref="CleaveCandidate"/>), or null: the verb is neither, its
+    /// key is spent this turn, or nobody stands there. The Empower line of the plan counts. Resolution's steps 12 and
+    /// <see cref="EmpowerRules.On"/> both read it. Pure; draws nothing.
+    /// </summary>
+    internal static UnitId? SecondOf(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan, GridPos anchor)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return plan.Verb is not { } verb || Spent(s, user, verb.Id) ? null
+            : IsVerb(verb, TurnKeys.Skewer) ? Skewer.SecondOf(rules, s, user, anchor, SkewerAllySkips(rules, plan))
+            : IsVerb(verb, TurnKeys.Cleave) ? CleaveCandidate(
+                rules, s, user, ability, target, anchor, plan.Source.Item, verb, empowered: plan.Empowered is not null)
+            : null;
     }
 
     // The first Cleave candidate around centre, row-major, centre excluded, by CleaveCandidate's filters.
