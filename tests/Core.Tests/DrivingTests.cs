@@ -110,6 +110,29 @@ public class DrivingTests
 
     // --- The step ---
 
+    // Driving's step spends no movement and is earned by the push, which comes after the stop: a holder stopped on its own
+    // turn still takes it (M1-20c plan call 8). Pin; no M1 play stops a holder before M1-22.
+    [Fact]
+    public void A_stopped_holder_still_steps()
+    {
+        GameState Make(ulong seed)
+        {
+            var s = Scene(seed);
+            var u = s.FindUnit(H)!;
+            return s with { Units = s.Units.Replace(u, u with { Budget = u.Budget.WithStop() }) };
+        }
+
+        var (s, r) = Hitting(Make, x => Strike(x));
+        Assert.Equal(0, Turns.MovementLeft(R, s, H));
+
+        AssertStepped(r, Start, FAt);
+        var (before, after) = (Budget(s, H), Budget(r.State, H));
+        Assert.Equal(
+            (true, before.MovementUsed, before.StopGranted, before.StopUsed),
+            (after.Stopped, after.MovementUsed, after.StopGranted, after.StopUsed));
+        Assert.Equal(0, Turns.MovementLeft(R, r.State, H));
+    }
+
     [Fact]
     public void A_push_steps_into_the_vacated_square()
     {

@@ -182,7 +182,7 @@ public sealed record OpportunityAttacked(UnitId Reactor, UnitId Mover, string Ab
 /// <paramref name="By"/>'s opportunity attack hit <paramref name="Mover"/>, and its stance <paramref name="StanceId"/> stops
 /// it for the rest of its turn (Bar the Way, VG 7.4; M1-20c plan call 6). Raised by <see cref="AbilityModel.Resolution"/>
 /// after the attack's events, once per stop, and written there: <see cref="Combat.TurnBudget.Stopped"/> with its two
-/// baselines. The step that provoked is then not taken. It raises no rule event.
+/// baselines, and the squares left of a Lunging grant of the mover go with it. The step that provoked is then not taken. It raises no rule event.
 /// </summary>
 public sealed record MovementStopped(UnitId Mover, UnitId By, string StanceId) : GameEvent;
 

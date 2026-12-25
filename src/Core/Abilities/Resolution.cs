@@ -682,7 +682,8 @@ internal static class Resolution
         }
 
         events.Add(new MovementStopped(mover, reactor, stance));
-        return s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget.WithStop() }) };
+        s = s with { Units = s.Units.SetItem(s.Units.IndexOf(unit), unit with { Budget = unit.Budget.WithStop() }) };
+        return Lunging.Stop(s, mover);
     }
 
     /// <summary>

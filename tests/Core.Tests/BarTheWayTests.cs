@@ -480,6 +480,63 @@ public class BarTheWayTests
         Assert.Equal((0, 0), (Left(saved), Left(Give(saved, F, Quick))));
     }
 
+    // --- A Lunging grant (M1-16e-4's carry; plan call 9) ---
+
+    // F holding a grant that names W, with `used` squares used. No command gives a foe one and M1 stops foes alone, so the
+    // state is made by hand; it is a legal save.
+    private static GameState Lunger(int used, int movementUsed = 0)
+    {
+        var s = Edit(Scene(others: Vanguard(2, 8, 3)), F, u => u with { Budget = u.Budget with { MovementUsed = movementUsed } });
+        s = s with { Combat = s.Combat! with { Lunging = new LungingGrant(W, used) } };
+        Assert.Equal(StateDigest.Of(s), StateDigest.Of(Snapshot.Load(Snapshot.Save(s))));
+        return s;
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0, 6)]
+    [InlineData(1, 0)]
+    [InlineData(1, 6)]
+    public void A_stop_takes_the_squares_left_of_a_Lunging_grant(int used, int movementUsed)
+    {
+        var s = Lunger(used, movementUsed);
+        Assert.True(Lunging.GrantedStep(R, s, F, new GridPos(3, 1), drag: false));
+
+        var after = Stopped(Step(R, s, F, Direction.E));
+
+        Assert.False(Lunging.GrantedStep(R, after, F, new GridPos(3, 1), drag: false));
+        Assert.Equal(CommandError.NoMovementLeft, Engine.Apply(after, new MoveCommand(F, Direction.E), R).Error);
+
+        // An unused grant is over, so it locks no attack; a used one keeps its lock on W.
+        Assert.Equal(used == 0 ? null : new LungingGrant(W, PropertyRules.LungingSquares), after.Combat!.Lunging);
+        Assert.Equal(used != 0, Lunging.LocksAttack(after, F, V));
+        Assert.Equal(StateDigest.Of(after), StateDigest.Of(Snapshot.Load(Snapshot.Save(after))));
+    }
+
+    // Granted after the stop, its squares count, as a Dash's do; and they leave the stop as it is.
+    [Fact]
+    public void A_Lunging_grant_after_the_stop_adds_its_squares()
+    {
+        var s = Stopped(Step(R, Scene(others: Vanguard(2, 8, 3)), F, Direction.E));
+        s = s with { Combat = s.Combat! with { Lunging = new LungingGrant(W, 0) } };
+
+        for (int i = 0; i < PropertyRules.LungingSquares; i++)
+        {
+            s = Step(R, s, F, Direction.E).State;
+        }
+
+        Assert.Equal(new GridPos(4, 1), Unit(s, F).Pos);
+        Assert.Equal(CommandError.NoMovementLeft, Engine.Apply(s, new MoveCommand(F, Direction.E), R).Error);
+    }
+
+    // Only the holder of the turn has a grant: another unit's stop leaves it.
+    [Fact]
+    public void A_stop_leaves_another_units_grant()
+    {
+        var s = Lunger(1);
+        Assert.Same(s, Lunging.Stop(s, V));
+    }
+
     // VG-16: what a scorer reads, without the class: who would be stopped, whether or not the attack is still to be had.
     [Fact]
     public void WouldStop_names_the_stance_of_a_hostile_reactor()

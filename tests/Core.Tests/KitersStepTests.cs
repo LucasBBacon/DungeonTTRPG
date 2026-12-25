@@ -374,6 +374,20 @@ public class KitersStepTests
         Assert.Equal(2, mover.Budget.MovementUsed);
     }
 
+    // Kiter's Step is a reaction and reads no movement left: a holder that was stopped on its own turn still takes it.
+    // Pin; no M1 play stops a holder.
+    [Fact]
+    public void A_stopped_holder_still_steps()
+    {
+        var s = Edit(Walk(), K, u => u with { Budget = u.Budget.WithStop() });
+        Assert.Equal(0, Turns.MovementLeft(R, s, K));
+
+        var r = Go(s);
+
+        Assert.True(Kited(r, K));
+        Assert.Equal(P(4, 2), r.State.FindUnit(K)!.Pos);
+    }
+
     public static TheoryData<string> ReactionFreeRows => ["oa", "receive", "shrine"];
 
     [Theory]
