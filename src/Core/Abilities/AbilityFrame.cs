@@ -37,8 +37,9 @@ namespace Dungeon.Core.AbilityModel;
 /// </para>
 /// <para>
 /// M1-16c-2 adds three weapon-frame fields. <see cref="DeclineVerb"/> is the use's verb opt-out (lead's call 6), so a
-/// resume plans as the command did. <see cref="Secondary"/> is a Cleave follow-up's second target (lead's call 7), set
-/// only on a reaction frame: it is the asked reactor, and <c>Locked[Index]</c> stays the primary. <see cref="PrimaryExploit"/>
+/// resume plans as the command did. <see cref="Secondary"/> is a Cleave follow-up's second target (lead's call 7), and
+/// <c>Locked[Index]</c> stays the primary: on a reaction frame it is the asked reactor, and on an OnHit frame (M1-20d) the
+/// unit the Cleave hit, <see cref="User"/> being asked about a charge of its own on that hit. <see cref="PrimaryExploit"/>
 /// is the primary's Exploit dice, which the resumed Cleave still raises (0 without a secondary). A frame of any other
 /// ability holds false, null and 0.
 /// </para>

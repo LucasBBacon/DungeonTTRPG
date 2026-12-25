@@ -174,6 +174,12 @@ the striker's round-1 turn
 (`VanguardKitTests.A_camp_spend_made_as_an_opener_does_not_bar_Onslaught_on_the_round_1_turn`):
 decide it before a scroll or a wand can open a fight.
 
+Carried from M1-20d: a weapon property may grant an `onHit` charge that
+deals damage (`PropertiesKind.NeedGrant`), and no check measures how
+much: `content.VG132.HewCeiling` reads a class's records only. No M1
+property grants one. The first that does brings the check, here or in an
+earlier step.
+
 **Done when:**
 - [ ] ITEMS 19.1 rules 14–31, AR 17.2 M2 tests, TK 18.2,
   CN 19.1–19.2 pass.
@@ -184,6 +190,8 @@ decide it before a scroll or a wand can open a fight.
 - [ ] A scroll read and a wand charge share no turn with Onslaught, in
   both orders (test); a camp spend made as an opener is decided (carried
   from M1-20b).
+- [ ] A gear charge's damage is held to a ceiling by a check, or no
+  property grants a charge with damage (carried from M1-20d).
 
 ### M2-04 Offers and levels 4–10
 
@@ -305,6 +313,16 @@ Carried from M1-20c:
   land on a mover in the turn it is stopped. Chilled is a condition of M2-02: if it, or an item of M2-03, can do that,
   the ruling moves up to that step.
 
+Carried from M1-20d (from M1-20a-2): `content.VG33.TechniquePush` does not hold that a feature lists the
+option of a marked push, nor that the option spends `pool.techniques`. Since M1-20d a rule reads the mark (the
+size limit). This step's rank validators close it, or say why no record can reach it.
+
+Carried from M1-20d (from M1-20a-1): the Hew cap of VG 6.4 rule 7. No rule in play reads `hewUseCap`. It holds
+only because the cap equals the pool at every built level. Fresh Reserves (level 10) makes the pool larger than the
+cap: its use cannot pay for Hew, and a move it pays for deals no collision damage. The reader belongs where a charge is
+found payable (`AbilityUse.Payable`), so that neither the question at step 7 nor the off-turn policy offers Hew past
+the cap. Until then a cap below the pool loads and does nothing.
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -321,6 +339,8 @@ Carried from M1-20c:
   item; `action.extra` and the `onslaught` hook go together (carried from M1-20b).
 - [ ] Every row of VG 12.1 is a passing test, or is carried by name to the step that builds its record
   (carried from M1-20c).
+- [ ] Hew cannot be paid for past `hewUseCap`, on the own turn or off it, and the use of Fresh Reserves pays for no Hew
+  and no collision damage (VG 6.4 rule 7; tests; carried from M1-20d).
 - [ ] It is ruled whether a stop's baseline carries a movement debt, before any effect that lowers a speed can
   land on a mover in the turn it is stopped, and the pin test is kept or turned over (carried from M1-20c).
 
@@ -780,6 +800,12 @@ and runs can be shared by code.
 XI-28; CC-11.
 
 **Depends on:** M2-22.
+
+Carried from M1-20d (final review, CLV-1 and CLV-2): a save edited by hand at the question of a Cleave's own hit loads,
+because the load holds no rules. With its Technique pool emptied, taking the charge throws; with its Cleave mark gone or
+its second target out of reach, either answer throws (`InvalidOperationException` from `Resolution.ContinueOnHit`), and
+no typed error names the file. With another foe in reach as the second target, the Cleave's hit moves to that foe. No
+honest play reaches either. This step decides whether such a file is refused with a typed error or left as it is.
 
 **Done when:**
 - [ ] `SlotEquivalence`, kill-fuzz, `LoadPathKillFuzz`,

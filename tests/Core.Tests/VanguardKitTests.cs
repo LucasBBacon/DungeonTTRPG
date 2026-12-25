@@ -183,12 +183,14 @@ public class VanguardKitTests
     }
 
     // Attack, Onslaught, attack again and Patch Up, in one turn; then one attack in the next turn, which has one action again.
-    // Unarmed, since the kit's weapon pushes the foe out of reach.
+    // Unarmed, since the kit's weapon pushes the foe out of reach. The first two attacks hit and take Hew, which empties the pool.
     private static readonly Command[] Script =
     [
         Command(H, F, AttackMode.Unarmed),
+        new AnswerDecisionCommand(new DecisionId(1), Resolution.Take),
         Self(Onslaught),
         Command(H, F, AttackMode.Unarmed),
+        new AnswerDecisionCommand(new DecisionId(2), Resolution.Take),
         Self(PatchUp),
         new EndTurnCommand(H),
         new EndTurnCommand(F),
@@ -217,11 +219,12 @@ public class VanguardKitTests
     {
         var (final, events) = Play();
         Assert.Equal(3, events.OfType<AttackRolled>().Count(e => e.Attacker == H));
+        Assert.Equal(2, events.OfType<AbilityCostPaid>().Count(e => e.AbilityId == TechniqueKit.Hew));
         Assert.Equal(new HealApplied(H, HealSource.Ability, 8, 8, 0, 17), Assert.Single(events.OfType<HealApplied>()));
 
         // The next turn's one attack is its last action: Onslaught's is gone.
         AssertRefused(
-            R, Script[..7].Aggregate(Fight(9), (s, c) => Ok(s, c)), Command(H, F, AttackMode.Unarmed), CommandError.NoActionLeft);
+            R, Script[..9].Aggregate(Fight(9), (s, c) => Ok(s, c)), Command(H, F, AttackMode.Unarmed), CommandError.NoActionLeft);
 
         string text = new CommandLog(ClassFixtures.FieldSeed, [.. Script]).Save();
         var log = CommandLog.Load(text);

@@ -56,7 +56,7 @@ public sealed record SetReactionPolicyCommand(UnitId Unit, string AbilityId, Abi
 /// and 17): whether a charge ability is spent automatically when the unit's opportunity attack or Receive hits
 /// (<see cref="Unit.OffTurnOnHit"/>). It replaces any earlier setting, takes no tick and no budget, raises no event, and
 /// works in or out of combat and on any unit's turn; it lasts for the run. Refused for an unknown unit
-/// (<see cref="CommandError.UnknownUnit"/>) and for <see cref="AbilityModel.OnHitPolicy.Always"/> on a non-party unit
+/// (<see cref="CommandError.UnknownUnit"/>) and for any policy but <see cref="AbilityModel.OnHitPolicy.Never"/> on a non-party unit
 /// (<see cref="CommandError.OnHitPolicyIsPartyOnly"/>; M1-23 lifts it). An undefined <see cref="Policy"/> is a programming
 /// error and <see cref="Engine.Apply(GameState, Command)"/> throws <see cref="System.ArgumentOutOfRangeException"/>.
 /// </summary>

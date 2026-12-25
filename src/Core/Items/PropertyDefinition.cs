@@ -451,8 +451,8 @@ public sealed record PropertyDefinition(
 /// property, a record without its <c>&lt;id&gt;.name</c>
 /// (field <c>name</c>) or <c>&lt;id&gt;.text</c> (field <c>line</c>) string in <c>strings/en.json</c>, and a
 /// <c>grants.ability</c> that does not fit its table (M1-16e-3 lead's call 18; M1-17f-1 lead's call 5): on a weapon
-/// table or <c>averb</c>, one naming no <c>onHit</c> ability record, one with damage parts (until M1-20d), or one with
-/// no effects, resolve or forced movement; on a gear table (<c>armourMinor</c>, <c>armourMajor</c>, <c>shieldMinor</c>), one naming no self ability (missing,
+/// table or <c>averb</c>, one naming no <c>onHit</c> ability record, or one with
+/// no damage, effects, resolve or forced movement; on a gear table (<c>armourMinor</c>, <c>armourMajor</c>, <c>shieldMinor</c>), one naming no self ability (missing,
 /// <c>onHit</c>, a reaction by cost or kind, or a target shape other than <c>self</c>), or one with no
 /// effects, resolve, forced movement, hook or <c>heal</c>.
 /// </summary>
@@ -513,9 +513,8 @@ public sealed class PropertiesKind : ContentKind
         }
     }
 
-    // M1-16e-3 lead's call 18; Critic N5: a weapon-table (or averb) grant is an onHit ability record that acts (effects, a
-    // resolve or forced movement), so a grant can never be offered and do nothing. Until M1-20d it has no damage parts: no
-    // taken charge deals them, so the charge would be paid and its damage dropped (M1-20a-1). M1-17f-1 lead's
+    // M1-16e-3 lead's call 18; Critic N5: a weapon-table (or averb) grant is an onHit ability record that acts (damage,
+    // M1-20d; effects, a resolve or forced movement), so a grant can never be offered and do nothing. M1-17f-1 lead's
     // call 5 (B1): a gear-table grant is a self ability used on its own (never onHit, never a reaction), and it acts:
     // effects, a resolve, forced movement, a hook or a heal (M1-20b plan call 11).
     private void NeedGrant(ContentSet set, string at, PropertyTable table, string? ability)
@@ -548,12 +547,8 @@ public sealed class PropertiesKind : ContentKind
             throw new ContentLoadException(FileName, at, $"\"{ability}\" names no onHit ability.");
         }
 
-        if (!record.Damage.IsDefaultOrEmpty)
-        {
-            throw new ContentLoadException(FileName, at, $"\"{ability}\" has damage parts; a granted charge deals none until M1-20d.");
-        }
-
-        if (record.Effects.IsDefaultOrEmpty && record.Resolve is null && record.ForcedMovement.IsEmpty)
+        if (record.Damage.IsDefaultOrEmpty && record.Effects.IsDefaultOrEmpty && record.Resolve is null
+            && record.ForcedMovement.IsEmpty)
         {
             throw new ContentLoadException(FileName, at, $"\"{ability}\" does nothing; a granted charge acts.");
         }

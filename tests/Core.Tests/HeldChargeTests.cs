@@ -25,7 +25,10 @@ public class HeldChargeTests
     private const string Dagger = "item.weapon.dagger";
     private const string KeepBack = "ability.item.keep_back";
 
-    private static readonly RulesContext R = ChargeFixtures.RulesWith([AbilityFixtures.Opportunity(), TraitCharge]);
+    // TraitCharge under an id that sorts before every grant's ("ability.item."), so that the walk after it meets the grant.
+    private static readonly AbilityDefinition EarlyCharge = TraitCharge with { Id = "ability.first" };
+
+    private static readonly RulesContext R = ChargeFixtures.RulesWith([AbilityFixtures.Opportunity(), TraitCharge, EarlyCharge]);
 
     private static readonly GridMap Open = GridMap.Parse(
         "........",
@@ -219,8 +222,8 @@ public class HeldChargeTests
     [Fact]
     public void A_cleave_second_hit_takes_no_grant()
     {
-        // Pin: passes at HEAD as to the Cleave (it never reaches step 7); the positive control is
-        // A_held_item_grant_is_asked_on_the_own_turn.
+        // The Cleave's hit has its own step 7 since M1-20d, for the abilities the user holds; a weapon's grant is not asked
+        // about there. The positive control is A_held_item_grant_is_asked_on_the_own_turn.
         static bool BothHit(StepResult r) =>
             r.Ok && RollOn(r, F) is { Hit: true, Crit: false } && RollOn(r, X) is { Hit: true, Crit: false };
         var s = CleaveScene(SeedWhere(CleaveScene, DeclineAll, BothHit));
@@ -233,6 +236,37 @@ public class HeldChargeTests
         Assert.Contains(r.Events, e => e is DamageRolled d && d.Target == X);
         Assert.Single(r.Events.OfType<DecisionRequested>());
         Assert.DoesNotContain(r.Events, e => e is ItemChargeSpent);
+        Assert.Empty(MainHand(r.State, H).Pools);
+    }
+
+    /// <summary>
+    /// The walk that goes on after a declined question leaves the grant out too: the primary's hit asks about the held charge,
+    /// then the grant; the Cleave's about the held charge alone.
+    /// </summary>
+    [Fact]
+    public void After_a_declined_held_charge_a_cleaves_hit_still_takes_no_grant()
+    {
+        Assert.True(string.CompareOrdinal(EarlyCharge.Id, ChargeFixtures.MarkAbility) < 0);
+        GameState Make(ulong seed)
+        {
+            var x = CleaveScene(seed);
+            var hero = x.FindUnit(H)!;
+            return x with { Units = x.Units.SetItem(x.Units.IndexOf(hero), Holding(hero, EarlyCharge.Id)) };
+        }
+
+        var s = Make(SeedWhere(Make, DeclineAll, r => r.Ok && RollOn(r, F) is { Hit: true } && RollOn(r, X) is { Hit: true }));
+        AssertNotStrained(s, H);
+
+        var asked = new List<(UnitId? Second, string Candidate)>();
+        var r = Use(R, s, H, F);
+        while (r.State.Pending is { Kind: DecisionKind.OnHit })
+        {
+            asked.Add((r.State.Resolution!.Secondary, r.State.Resolution.Candidate));
+            r = Ok(r.State, Answer(r.State, take: false));
+        }
+
+        Assert.Equal([(null, EarlyCharge.Id), (null, ChargeFixtures.MarkAbility), (X, EarlyCharge.Id)], asked);
+        Assert.Contains(r.Events, e => e is DamageRolled d && d.Target == X);
         Assert.Empty(MainHand(r.State, H).Pools);
     }
 

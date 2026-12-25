@@ -125,7 +125,8 @@ public class EmpowerLineTests
         const string hew = "\"minClassLevel\": 1, \"effectKinds\": [\"damage.extraDice\"]";
         var set = ItemFixtures.RepositoryWith(
             Swap(File, rank, rank.Replace("1,", "99,", StringComparison.Ordinal)),
-            Swap(OptionsKind.File, hew, hew.Replace("1,", "99,", StringComparison.Ordinal)));
+            Swap(OptionsKind.File, hew, hew.Replace("1,", "99,", StringComparison.Ordinal)),
+            Ungranted("ability.vanguard.hew"));
         Assert.Equal(99, set.Find<EmpowerLine>("empower.topple")!.Ranks[0].MinClassLevel);
         Assert.Equal(0, set.Find<OptionDefinition>("option.vanguard.hew")!.RankAt(12));
     }

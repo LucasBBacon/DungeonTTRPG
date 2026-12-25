@@ -458,7 +458,8 @@ without its repertoire.
    is one carve-out: the Square Up II pairing (8.2), where Square Up and
    one other option apply to the same hit. Each is paid for, or the
    second is the hit's one free effect (a Momentum cash-in). The
-   carve-out is recorded in VG-2.
+   carve-out is recorded in VG-2. **As built in M1-20d:** a weapon's
+   `onHit` charge takes the same one place (weapons 7.5 step 7).
 3. **One free effect per hit, and it is that hit's Technique (lead's
    call).** Free effects are:
    - Practised Hand (Borrowed Form III, where Practised Hand pays for
@@ -486,6 +487,12 @@ without its repertoire.
    **Condition-applying options never fire on reaction attacks**,
    mirroring weapons 7.2 rule 3. This narrows classes 8.3's "usable on
    reaction attacks" (recorded in classes 18, VG-1) **(lead's call)**.
+   **As built in M1-20d:** `never`, `ifKills` and `always`
+   (`OnHitPolicy`); `ask` is M1-25's. `ifKills` takes the first payable
+   charge whose own damage could make the kill: the hit's least damage
+   leaves the target standing and its greatest with the charge does not
+   (`Damage.Bounds`). A Cleave's hit off the user's own turn takes no
+   charge, whatever the policy (carried to M1-23).
 6. **Bounds no rank may break (lead's call; the first two restate
    weapons 7.2 rule 4 as read here):**
    - all forced movement from one hit sums to ≤ 3 squares **actually
@@ -625,6 +632,11 @@ without its repertoire.
 | **Empower** | M1 (M1 lines) / M2 | Apply this weapon's Empower line (6.6). Greyed when no line fires | (L5) The line's II text | per line | `verb.empower` |
 | **Bite Deep** | M2 | The weapon damage part gains the rider flag (ability 9.3 order; one rider per target) | (L8) The rider's save has disadvantage | control | `rider.flag`, `save.disadvantage` |
 | **Low Cut** | M2 (L2 talent) | The target makes a Fortitude save or is Staggered (`turns:1`). Save slot; own turn only. On a bash, the W-9 Technique Stagger source (settled) | (L8) Disadvantage if the target is Prone or Squared Up by you | control | `condition.apply:staggered` |
+
+**As built in M1-20d:** Press and Hew at rank I. Hew is a damage part of
+the weapon's type, rolled with the hit. Press reads the `techniquePush`
+mark for the size limit. A charge that could do nothing is not offered.
+A Cleave's own hit may take one too.
 
 **Press is replaced by Ram for the Wrecker** (8.3). The picker never
 grows from the subclass pick. **For a Wrecker, Ram stands in for Press
@@ -2352,8 +2364,9 @@ M1-21's; the rest of row 1 and the other rows are M2-04's.
 
 **As built in M1-20a-1:** `techniquePush` is a mark on a forced-movement
 part: a push that is not verb-sourced, on an `onHit` ability (3.3 D1;
-8.3). Its first reader is Press's normal size limit (6.5, M1-20d). The
-tuning file is `classes/tuning.json`; `contactRate` joins it in M2-13.
+8.3). Its first reader is Press's normal size limit (6.5, built in
+M1-20d). The tuning file is `classes/tuning.json`; `contactRate` joins
+it in M2-13.
 
 **As built in M1-19b:** `stanceIds[]` in the table below is
 `Unit.Class.Stances`, sorted by id. It is saved and digested, and no rule

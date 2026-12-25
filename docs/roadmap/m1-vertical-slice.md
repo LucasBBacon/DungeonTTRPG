@@ -1454,9 +1454,10 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     CL 8.3), where an `onHit` charge first fires on an opportunity
     attack, tested on a fixture charge (M1-16b ruling 4; **lead's call**
     on the split with M1-16e; M1-16b record 8 item 17). **Carried:**
-    `never` and `always` to M1-16d-2; `ifKills` to M1-20 and `ask` to
-    M1-25 (M1-16e owner answer 21). **Built in M1-16d-2** (`never`, `always`):
-    `OffTurnOnHitTests` (`Off_turn_never_spends_nothing`,
+    `never` and `always` to M1-16d-2; `ifKills` to M1-20 (built in
+    M1-20d) and `ask` to M1-25 (M1-16e owner answer 21). **Built in
+    M1-16d-2** (`never`, `always`): `OffTurnOnHitTests`
+    (`Off_turn_never_spends_nothing`,
     `Off_turn_always_takes_the_first_payable_charge_on_an_opportunity_attack`,
     `A_condition_charge_never_fires_on_a_reaction_attack`,
     `A_Receive_hit_under_always_pays_the_charge`),
@@ -1680,7 +1681,8 @@ Carried into M1-16e, each pointed at the sub-step that builds it:
     (`OnHitRecordTests.An_onHit_save_resolve_loads`);
   - "at most one `onHit` taken per hit" and "a taken `onHit` is paid
     before the damage roll": dropped here. M1-20 keeps its copies of
-    both (W 7.5 is followed literally; promoted call Q5).
+    both (W 7.5 is followed literally; promoted call Q5) [both reread in
+    M1-20d, lead's calls 6 and 7: kept].
 - Carried from M1-16c-2:
   - non-verb `onHit` forced movement in `AbilityUse.Opens` and in the
     step-10 sum: **built in M1-16e-3**
@@ -1707,7 +1709,8 @@ Carried into M1-16e, each pointed at the sub-step that builds it:
     (`ThunderousTests.Thunderous_and_Push_sum_to_3`).
 - Carried from M1-16d-1:
   - the off-turn `onHit` policy's `ifKills` and `ask` (owner answer 13):
-    `ifKills` to M1-20 with Hew, `ask` to M1-25 (owner answer 21);
+    `ifKills` to M1-20 (built in M1-20d) with Hew, `ask` to M1-25 (owner
+    answer 21);
   - Thunderous under the M1-16d-2 guard (VG 6.4 rule 5): **built in
     M1-16e-3**, the whole charge skipped (owner answer 20;
     `ThunderousTests.Thunderous_is_skipped_whole_on_a_reaction`);
@@ -1729,8 +1732,8 @@ Carried into M1-16e, each pointed at the sub-step that builds it:
     **built in M1-16e-2**
     (`ReceiveRingTests.A_haftless_Short_Grip_pike_rings_1_and_2`). Long Haft's distance-3 ring: **built in M1-16e-1** (the
     `ReceiveRingTests` rows above);
-  - `IfKills` and `Ask`: `ifKills` to M1-20, `ask` to M1-25 (owner
-    answer 21);
+  - `IfKills` and `Ask`: `ifKills` to M1-20 (built in M1-20d), `ask` to
+    M1-25 (owner answer 21);
   - Thunderous under the guard: **built in M1-16e-3** (owner answer 20;
     `ThunderousTests.Thunderous_is_skipped_whole_on_a_reaction`);
   - the non-verb `onHit` push in the step-10 sum: **built in M1-16e-3**
@@ -2701,24 +2704,27 @@ VG-7 (to M2-04, M1-20a-1), VG-16, VG-23; CL-6.
 **Delivers:**
 In seven PRs. **M1-20a-1 (built, [plan](../superpowers/plans/2026-12-24-m1-20a-1-the-records.md)):**
 the content records and their loaders; the records of Patch Up, Press, Hew and Empower load, and no
-unit held them then (Patch Up since M1-20b; the others from 20d and 20e) (rules 37, save 25; no
-box). **M1-20a-2 (built, [plan](../superpowers/plans/2026-12-24-m1-20a-2-the-checks.md)):** the
+unit held them then (Patch Up since M1-20b; Press and Hew since M1-20d; Empower from 20e) (rules 37, save
+25; no box). **M1-20a-2 (built, [plan](../superpowers/plans/2026-12-24-m1-20a-2-the-checks.md)):** the
 checks (boxes 1 and 2, and `FlagNotCondition` of box 3; rules 37, save 25). **M1-20b (built,
 [plan](../superpowers/plans/2026-12-24-m1-20b-patch-up-and-onslaught.md)):** Patch Up and Onslaught
 (box 4; rules 38, save 26). **M1-20c (built,
 [plan](../superpowers/plans/2026-12-25-m1-20c-bar-the-way.md)):** Bar the Way (boxes 5 and 6; rules 39,
-save 27). M1-20d: Press and Hew. M1-20e: Empower. M1-20f: Momentum and the close (box 3).
+save 27). **M1-20d (built, [plan](../superpowers/plans/2026-12-25-m1-20d-press-and-hew.md)):** Press and
+Hew (rules 40, save 27; no box). M1-20e: Empower. M1-20f: Momentum and the close (box 3).
 
 Patch Up; Techniques (Press I, Hew I, Empower I on the M1
 verb lines); M1-20 adds only the Techniques: the step-7 choice is
-M1-16b's and the off-turn policy: built in M1-16d-2 (`never`, `always`); `ifKills` here with Hew (M1-16e owner answer 21); `ask` M1-25 (M1-16b ruling 4); Onslaught; Momentum; Bar the Way stance;
+M1-16b's and the off-turn policy: built in M1-16d-2 (`never`, `always`); `ifKills` here with Hew (M1-16e
+owner answer 21) [built in M1-20d: `IfKillsTests`]; `ask` M1-25 (M1-16b ruling 4); Onslaught; Momentum;
+Bar the Way stance;
 `conditions.equiv.json` [built in M1-20a-1]. Bar the Way sets a per-turn stopped marker that
 a later speed raise cannot undo (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2.2); the
 snapshot version, state digest shape, `GameState` validation and
 RulesVersion rise after M1-11's. [the marker: built in M1-20c, three
 budget fields, rules 39, save 27: `StoppedBudgetTests`] Patch Up routes every HP gain through
 `Healing.Gain` (M1-13a), so heal cures such as Bleeding end. Carried
-from M1-13a: the `techniquePush` tag [built in M1-20a-1; read from M1-20d], and Techniques as
+from M1-13a: the `techniquePush` tag [built in M1-20a-1; read since M1-20d: `PressTests`], and Techniques as
 real sources of the M1-13a condition records (through the ability `effects` object form)
 [M1-20e, by Empower on Topple: no rank I Technique applies a condition itself. The
 object form's first Technique is M2-04's; M1-20f writes that carry].
@@ -2730,22 +2736,32 @@ asked attack].
 Carried from M1-16b-2:
 - lift `CheckOnHit` rule 6 (damage parts) for Hew, a separate damage part
   doubled on a crit (CL 8.3; M1-16b-2 Task 8) [the rule is lifted in
-  M1-20a-1; the damage acts in M1-20d];
+  M1-20a-1; the damage acts since M1-20d: `HewTests`];
 - reread plan call 18's "at most one `onHit` taken per hit" (owner answer
-  2026-12-09, provisional) once Techniques are real `onHit` abilities [M1-20d];
+  2026-12-09, provisional) once Techniques are real `onHit` abilities
+  [reread in M1-20d, lead's call 6: kept, for gear and Techniques alike:
+  `TechniqueChoiceTests.A_gear_charge_and_a_Technique_never_join_one_hit`;
+  it is the owner's answer and stays the owner's to change, M1-20d
+  notes];
 - reread the step-7 order: a taken `onHit` is chosen and paid before the
   damage roll, so if the damage kills the target its effects never land
-  but its cost is spent (W 7.5's order; M1-16b-2 Task 17) [M1-20d].
+  but its cost is spent (W 7.5's order; M1-16b-2 Task 17) [reread in
+  M1-20d, lead's call 7: nothing changes:
+  `HewTests.The_charge_is_paid_before_the_roll_and_is_not_refunded`;
+  M1-20d notes, point 2].
 Carried from M1-16c-2 and M1-16e: step 7 and record damage and effects
-on a Cleave hit [M1-20d: step 7; the record damage and effects on a fixture
-record there, or carried by name to M1-22 with a Done-when box, as the
-M1-20d plan decides].
+on a Cleave hit [step 7: built in M1-20d, `CleaveChoiceTests`; the
+record damage and effects: M1-22, with a box, since no M1 attack record
+has any].
 Carried from M1-16e-1:
 - `IfKills` with Hew (owner answer 21): take the charge only when its
   own damage could turn the hit into a kill; carried from M1-16e-3:
-  `ifKills` never takes Keep Back, which deals no damage [M1-20d];
+  `ifKills` never takes Keep Back, which deals no damage [built in
+  M1-20d: `KeepBackTests.Under_ifKills_Keep_Back_is_never_spent`,
+  `IfKillsTests.A_charge_without_damage_is_never_taken`];
 - the rereads of "at most one `onHit` per hit" and "paid before the
-  damage roll" above (W 7.5 followed literally; promoted call Q5) [M1-20d].
+  damage roll" above (W 7.5 followed literally; promoted call Q5)
+  [reread in M1-20d, lead's calls 6 and 7, above].
 Carried from M1-16e-4: Bar the Way and Lunging (W 8). A grant
 taken before the stop: does the stop also end its unused squares? A
 grant taken after the stop adds, as Dash does. `Lunging.GrantedStep`
@@ -2814,7 +2830,7 @@ Carried from M1-19b:
   `PoolRecordTests.No_repository_ability_spends_a_unit_pool` is edited
   [M1-20a-1: it is now `Only_the_Vanguards_abilities_spend_a_unit_pool`];
 - use `ClassFixtures.Created` for a whole hero in tests [M1-20b,
-  20c: done; 20d to 20f];
+  20c, 20d: done; 20e and 20f];
 - for the owner: a Vanguard has one Onslaught for a whole M1 run, because
   its pool refills only at a camp [in M1-20b's notes, point 1; the
   refill: M2-20].
@@ -2846,41 +2862,12 @@ Carried from M1-20a-1, by PR:
   as Onslaught's action after the stop counts
   (`CompositeLockoutTests.An_Onslaught_Dash_adds_movement_after_the_stop`; carried from M1-20b). The
   [README notes](README.md#m1-20c-notes-for-owners) have the detail.
-- M1-20d: a `weapon` damage part takes the weapon's type before `Damage.Roll`; `ChargeVoid` counts damage;
-  `PropertiesKind.NeedGrant`'s refusal of a granted charge with damage parts goes when a charge's damage acts;
-  Press and Hew are granted. Press's push reads `techniquePush` for the normal size limit (VG 6.5). A forced
-  part that `WeaponAttack` rebuilds must keep that mark. `content.VG33.TechniquePush` (M1-20a-2) holds that
-  an option record links the ability with the mark and that no item property grants it, so a rule that reads the
-  mark needs no guard against a gear charge. It does not hold that a feature lists that option, nor that the
-  option spends `pool.techniques`. A record joins `grants` only in the commit that makes it act: the loader accepts a
-  class grant of an `onHit` ability with damage, and the damage is dropped today (with an effect beside it,
-  after the hero has paid). The texts of Press and Hew repeat the figures of their records ("1 square",
-  "1d4"), and no test ties the two. It edits `ClassLinkTests.A_held_Hew_or_Empower_does_nothing_yet`,
-  `A_held_Press_pushes_already_without_its_size_limit` and
-  `A_started_Vanguard_cannot_use_a_Technique_yet`, and
-  `PropertyRecordTests.A_granted_charge_with_damage_parts_is_refused`. Carried from M1-20a-2: that check does
-  not hold the converse. A Technique whose push lacks the mark loads and passes
-  (`ClassLinkTests.The_Vanguards_ability_records_load` pins Press's alone), so this step, which reads the
-  mark, decides whether a check asks for it. `content.VG132.HewCeiling` measures a class's records; a gear
-  charge's damage, which acts from here, is outside it. The grants of Hew and Press edit
-  `EmpowerLineTests.A_rank_may_name_a_level_past_the_last`,
-  `VanguardCheckTests.A_use_is_had_from_its_features_level`,
-  `A_features_use_and_a_line_are_had_from_the_features_level`, `A_class_without_Hew_has_no_ceiling` and
-  `A_class_that_adds_dice_without_Hew_fails`, and again the constant `Grants` of `ClassCheckTests` (five
-  tests) and `Another_classs_link_does_not_count`. Carried from M1-20b: the grants also edit
-  `ClassLinkTests.The_class_grants_the_linked_abilities_that_act`,
-  `A_linked_ability_may_be_granted_at_its_level` (its rows, and the helper `Granting`, which assumes that the
-  two granted ids stand first and together), `A_class_ability_without_a_link_is_not_granted` and
-  `An_onHit_ability_without_an_option_is_not_granted` (indexes);
-  `ClassRecordTests.The_Vanguard_grants_its_two_abilities_every_universal_action_and_the_opportunity_attack`
-  and `Grant_refusals` (indexes, and the row that puts `ability.item.raise` before Onslaught);
-  `HeroCreationTests.A_created_Vanguard_holds_exactly_its_class_grants`;
-  `ClassesTests.GrantsThrough_merges_the_rows_up_to_the_level_in_ordinal_order` (`Abilities[..15]`); and the
-  index in `ClassCheckTests.Another_classs_link_does_not_count`. `ability.vanguard.empower` and `.hew` sort
-  before `.onslaught`, so the row no longer begins with Onslaught.
-  `CreatedHeroTests.Every_granted_action_is_usable_or_greyed_by_name` and `Every_granted_action_out_of_combat`
-  have a row for each granted ability, and nothing enforces it: add the rows. A Technique is an `onHit`
-  ability, so `UseAbility` refuses it when it is granted too, `OnHitOnly` in place of `UnknownAbility`.
+- M1-20d (built): a taken charge's damage joins the hit, a `weapon` part with the weapon's type
+  (`HewTests`); Press has the normal size limit, read off `techniquePush`, and a check asks a Technique's
+  push for the mark (`PressTests`, `VanguardCheckTests.A_Techniques_push_without_the_mark_fails`); the
+  Vanguard is granted both (`TechniqueChoiceTests`); the off-turn policy `ifKills` (`IfKillsTests`); a
+  Cleave's hit has its own step 7 (`CleaveChoiceTests`); replay and the preview (`TechniqueReplayTests`).
+  The [README notes](README.md#m1-20d-notes-for-owners) have the detail.
 - M1-20e: eight Empower lines act, and Empower is greyed on a Parry weapon; Empower is granted; the loader
   then also refuses a linked ability that is not granted. Five M1 weapon properties already give their verb's
   Empower line: Heavy Push (Push), Paired Throw (Nick), Long Skewer (Skewer), Wide Cleave (Cleave, and more)
@@ -2892,8 +2879,18 @@ Carried from M1-20a-1, by PR:
   Carried from M1-20a-2: `HewCeiling` measures each rank of a line, so a line that comes to enable a collision
   is held to Hew's damage. Carried from M1-20b: the grant of Empower edits the same tests as those of M1-20d,
   and its id sorts before Hew's. Carried from M1-20c: `CompositeLockoutTests.Prone_and_stopped_it_can_stand`
-  is repeated with the Prone that Empower on Topple makes.
-- M1-20f: Momentum acts; its record, flag and text exist.
+  is repeated with the Prone that Empower on Topple makes. Carried from M1-20d: the tests that the grant edits
+  are those of M1-20d's plan, Task 3, and the scripts answer one more question per hit
+  (`TechniqueKit.Landed`). `CreatedHeroTests.Every_granted_action_is_usable_or_greyed_by_name` and
+  `Every_granted_action_out_of_combat` need a row for each granted ability, and no test fails without it: add
+  Empower's. A line that would do nothing is refused in `WeaponAttack.ChargeVoid`, on a Cleave's
+  hit too, whose own step 7 exists since M1-20d; there the line acts beside `Resolution.CleaveRecord`, the
+  attack's record without parts of its own (`Resolution.CleaveLanded`); the text of Push's line is tied to its record as
+  `TechniqueChoiceTests.The_lines_of_Hew_and_Press_state_their_records_figures` ties the others.
+- M1-20f: Momentum acts; its record, flag and text exist. Carried from M1-20d: a first hit that sets Momentum
+  sets it inside `Resolution.LandWeapon` before `Skewered` and `Cleaved`, because the Cleave may stop at its
+  own step 7 and `ContinueOnHit` then goes on without coming back to the first hit. The Cleave's hit may cash
+  it in. It is tested with a save at the Cleave's question.
 
 **Done when:**
 - [x] `content.DH21.MissingRestDefensiveTool` also reads the ability
@@ -3022,7 +3019,10 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   - the level 2 and 3 rows of VG 5.5, tested beside
     `RunStartTests.The_started_Vanguard_matches_VG_5_5_at_level_1`.
 - Carried from M1-20a-1: Drive Through and Pivot read `techniquePush` on
-  Press's push (VG 7.13, 8.3); M1-20d reads it first.
+  Press's push (VG 7.13, 8.3); M1-20d (built) reads it for the size
+  limit. Carried from M1-20d: Practised Hand's free effect is that hit's
+  Technique (VG 6.4 rule 3), so it takes the one place that a paid
+  charge would, on a Cleave's hit too.
 - Carried from M1-20a-2: `content.VG132.HewCeiling` and
   `content.VG132.TechniquePickerSize` read a class's features, their
   options, its stances and the Empower lines. The talent and subclass
@@ -3071,6 +3071,9 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   M1-20a-2).
 - [ ] The VG 12.1 row "Drive Through Prone + Bar the Way" is a passing
   test in `CompositeLockoutTests` (carried from M1-20c).
+- [ ] Practised Hand's free effect takes the hit's one Technique place,
+  so no paid charge joins it, on a Cleave's hit too (test; carried from
+  M1-20d).
 
 **Out of scope:** the floor-wide experience check (M1-31).
 
@@ -3210,6 +3213,14 @@ marker by hand. A holder with no movement left but no marker is not this
 case: the party has taken Driving's step so since M1-16e-2. The stopped
 foe also loses the squares left of a Lunging grant (`Lunging.Stop`; call
 9). This step shows all in play, or changes the call and its test.
+Carried from M1-20d (from M1-16c-2 and M1-16e): does a Cleave's hit
+carry the damage, effects and push of the attack's own record? No M1
+record of a weapon attack has any. The first are this step's monster
+attacks. Until then they stay with the first target
+(`Resolution.CleaveRecord`; pinned on a fixture record by
+`CleaveChoiceTests.The_records_own_parts_stay_with_the_primary`). This
+step decides, or moves the question by name to the first record that has
+them on a Cleave weapon.
 Carried from M1-17a (see the
 [README AR 17.1 table](README.md#ar-171-on-the-m1-data)):
 - AR 17.1 rules 4, 5 (with the `negates[]` tag vocabulary, provisional on
@@ -3306,6 +3317,10 @@ fails otherwise), so a monster's own ability takes another prefix.
 - [ ] An armed foe's weapon attack is among the acts that
   `CompositeLockoutTests` compares before and after a stop (carried from
   M1-20c).
+- [ ] What a weapon attack record adds to its Cleave's hit is decided
+  and tested on a real record, or the question is carried by name to the
+  first record that has such parts on a Cleave weapon (carried from
+  M1-20d).
 
 ### M1-23 Enemy AI
 
@@ -3346,6 +3361,20 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   - the AI path cost of entering a live Receive zone (W 15.4);
   - the planner uses `Queries.Receivers` on a simulated post-step state,
     and `Engine.Step`.
+- Carried from M1-20d: a foe's off-turn policy may then be `ifKills`
+  (`Resolution.CouldKill`, over `Damage.Bounds`), and the scorer also
+  answers the question at a Cleave's own hit, where the frame's
+  `Secondary` is the target. A Cleave that follows an opportunity attack
+  or a Receive pays nothing on its own hit, whatever the policy
+  (M1-16d-2 lead's call 26, kept by M1-20d call 12;
+  `OffTurnOnHitTests.A_cleave_after_an_OA_pays_at_most_the_first_hits_charge`),
+  while W 7.5 step 7 says that the policy applies. This step applies it
+  there or records why not. One Cleave may then ask twice: a foe's Cleave
+  suspends in the reaction window of a hero whose Parry is "ask me", and,
+  once that is answered, again at its own step 7. The second frame takes
+  `Secondary` and `PrimaryExploit` over from the first. M1 cannot reach
+  this and no test runs it: this step tests it, with a save at each of
+  the two questions.
 - Carried from M1-16e-1:
   - the AI reads reach through `WeaponAttack`'s attack source or
     opportunity weapon, or `Weapons.Reach(rules, item)`, never the weapon
@@ -3417,6 +3446,13 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 - [ ] A golden scenario shows an enemy that prices Bar the Way's stop:
   it goes around a Vanguard's zone, or through it when the way around
   costs more (VG-16; carried from M1-20c).
+- [ ] A foe on `ifKills` pays a charge only when it could kill, and the
+  AI answers the step-7 question of a Cleave's own hit, also after a
+  reaction window that asked (test or golden scenario; carried from
+  M1-20d).
+- [ ] A Cleave's hit on another unit's turn follows the off-turn `onHit`
+  policy, or the ruling that it does not is recorded in W 7.5 (test;
+  carried from M1-20d).
 
 ### M1-24 Old Ragged
 
@@ -3598,7 +3634,8 @@ Old Ragged in a hand-built room.
 - Carried from M1-19b:
   - the demo adopts a created hero and loads content; its hero is
     classless until then;
-  - the action bar for the 14 granted abilities (16 since M1-20b) and
+  - the action bar for the 14 granted abilities (16 since M1-20b; 18
+    grants since M1-20d, of which Hew and Press are no buttons) and
     their reasons, with `unarmed` offered when nothing is held:
     `act.attack` is then refused `NoWeapon`, which
     `AbilityUse.CheckUsable` alone does not show (M1-19b plan call 17).
@@ -3644,6 +3681,25 @@ Old Ragged in a hand-built room.
   was leaving: the kit's warhammer pushes it one square first, as a rule
   out of the zone, and the marker goes there
   (`BarTheWayTests.A_mover_the_attack_pushes_is_stopped_where_it_lands`).
+- Carried from M1-20d: the question at step 7 names the hit it is about.
+  On a Cleave's hit that is the frame's `Secondary`, not
+  `Locked[Index]`; the decision itself names only the hero. Hew's
+  question shows the damage it adds, and Press's where the target would
+  land and whether it collides; the preview of the attack shows neither,
+  since it is the attack with every charge declined
+  (`TechniqueReplayTests.The_preview_is_the_declined_attack`). Hew and
+  Press come as two questions in a row; one panel with both is this
+  step's to make. The policy screen offers `never`, `ifKills` and
+  `always`, and says that `ifKills` spends a Technique when it could
+  kill, not when it will. Under `ifKills` the "will spend charge X" line
+  (carried from M1-16d-2) cannot say "will": it depends on the crit,
+  which the preview does not know, so it says "may spend" or shows both
+  cases. If the question shows exact figures for the hit with the
+  charge, `AbilityUse.CheckPreviewable` must first hold for each weapon
+  part list with each `onHit` damage list
+  (`RulesContext.DerivedBoundMessage` covers the hit's own parts only);
+  `Damage.Bounds` needs no such bound. The action bar leaves Hew and
+  Press out: a command for either is refused `OnHitOnly`.
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -3657,6 +3713,9 @@ Old Ragged in a hand-built room.
 - [ ] A Bar the Way stop is shown: the marker on the threatened squares
   in the move preview and the intent display, and a display for
   `MovementStopped` (noted in the issue; carried from M1-20c).
+- [ ] The step-7 question shows which target was hit, a Cleave's second
+  one included, and what the charge would add (noted in the issue;
+  carried from M1-20d).
 
 ---
 
@@ -3819,6 +3878,12 @@ ruling 5: no trap placed, so D-22 and D-23 do not touch M1) and D-10
   (`Engine.CheckStep`).
 - Carried from M1-16e-4: the same for the Kiter's Step square
   (`Queries.KiterSquare` checks only `Engine.CheckStep` and fear).
+- Carried from M1-20d (final review, CD-1): `WeaponAttack.ChargeVoid`
+  does not look at where a push ends. Press, or Keep Back, is offered and
+  paid for when the first square of its push is a stop-short square: the
+  push then moves nobody and nothing collides. Today only the test seam
+  `RulesContext.StopShortSquares` makes such a square; this step's
+  trigger squares are the first in play, and M1-35's arena lock the next.
 - Carried from M1-19a: each requirement or gate field on a record this
   step ships joins `ClassGatedContentCheck`, with its file in the check's
   `Reads` (CL 12.2: no content is gated by class).
@@ -3834,6 +3899,9 @@ ruling 5: no trap placed, so D-22 and D-23 do not touch M1) and D-10
   `KeyReachable`). (`F1TrapRules` is M2, RS V11.)
 - [ ] Guard check: no M1 F1 trap record applies a condition.
 - [ ] A push toward an F1 trigger square stops before it (test).
+- [ ] A charge that only pushes is not offered, and not taken by a
+  policy, when its push would stop short at once and move nobody, or the
+  ruling that it is paid is recorded (test; carried from M1-20d).
 - [ ] Swapping party members gives the same check roll (fixture test).
 - [ ] Pick and Take time work on a fixture lock (fixture test).
 - [ ] The solo Vanguard can always force every lock (test).
@@ -4163,6 +4231,8 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
 
 - Carried from M1-16e-2: Driving's step against the arena lock and trap
   triggers (the `StopShort` reasons), with M1-30.
+- Carried from M1-20d (final review, CD-1): Press or Keep Back paid for a
+  push that the arena lock stops at once, with M1-30, which has the box.
 - Carried from M1-16e-4:
   - the Kiter's Step square against the arena lock and trap triggers,
     with M1-30;

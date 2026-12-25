@@ -275,8 +275,14 @@ public class ClassCheckTests
 
     // --- ClassAtWills ---
 
-    private const string Grants =
-        "{\"level\": 1, \"abilities\": [\"ability.vanguard.onslaught\", \"ability.vanguard.patch_up\", \"act.attack\", \"act.dash\", \"act.disengage\", \"act.dodge\", \"act.drop_prone\", \"act.frighten\", \"act.grapple\",\n       \"act.hide\", \"act.offhand\", \"act.rally\", \"act.search\", \"act.shove\", \"act.shove_prone\", \"react.opportunity\"]}";
+    // The class's one grants row, as the file writes it.
+    private static readonly string Grants = GrantsRow(ItemFixtures.RepositoryFiles.Single(f => f.Name == Classes).Text);
+
+    private static string GrantsRow(string text)
+    {
+        int from = text.IndexOf("{\"level\": 1, \"abilities\": [", StringComparison.Ordinal);
+        return text[from..(text.IndexOf("]}", from, StringComparison.Ordinal) + 2)];
+    }
 
     private const string TooFew = "has 1 at-will abilities at level 1";
     private const string NoDamage = "has no at-will ability at level 1 that deals damage";
@@ -462,7 +468,7 @@ public class ClassCheckTests
                 Ungranted(Onslaught),
                 .. SecondClass(c => c.Replace("\"react.opportunity\"]", $"\"react.opportunity\", \"{id}\"]", StringComparison.Ordinal)),
             ])));
-        Assert.Equal((Classes, "$.classes[1].grants[0].abilities[16]"), (failure.File, failure.Field));
+        Assert.Equal((Classes, "$.classes[1].grants[0].abilities[18]"), (failure.File, failure.Field));
         Assert.Contains("no feature or option of \"class.test\" links it at level 1", failure.Problem, StringComparison.Ordinal);
     }
 

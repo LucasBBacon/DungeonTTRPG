@@ -1619,7 +1619,9 @@ internal static class WeaponAttack
     /// (M1-16c-2 Task 7; W 7.1 :659, W 7.2 rule 4; lead's calls 13 and 15), with Push's index. Without a
     /// <paramref name="charge"/> the record's own parts come as stated, then Push's verb part. With one the order is W
     /// 7.2's (:702-705): the record's non-verb parts, the charge's non-verb parts, the record's verb parts, the charge's
-    /// verb parts, then Push's verb part. Push's part, a push of <see cref="PushSquares"/> verb-sourced as the verb's
+    /// verb parts, then Push's verb part. A charge's part marked <see cref="ForcedPart.TechniquePush"/> (M1-20d; VG 6.5, Press:
+    /// "normal size limit") is left out when the target is more than one size larger than <paramref name="user"/>
+    /// (<see cref="AbilityUse.TooLarge"/>); any other part of a charge has no limit. Push's part, a push of <see cref="PushSquares"/> verb-sourced as the verb's
     /// <c>verbSourcedMove</c> says, is there when the plan's verb is <see cref="VerbIds.Push"/> (on, and not declined:
     /// <see cref="Plan"/>) and the target is no more than one size larger than <paramref name="user"/>
     /// (<see cref="AbilityUse.TooLarge"/>); the verb-moved drop and the cut to 3 are the plan's
@@ -1637,9 +1639,13 @@ internal static class WeaponAttack
         ImmutableArray<ForcedPart> record = ability.ForcedMovement.IsDefault ? [] : ability.ForcedMovement;
         ImmutableArray<ForcedPart> parts = record;
         var chargeParts = ImmutableArray<int>.Empty;
-        if (charge is not null && !charge.ForcedMovement.IsDefault && !charge.ForcedMovement.IsEmpty)
+        bool tooLarge = s.FindUnit(user) is { } wielder && s.FindUnit(target) is { } moved
+            && AbilityUse.TooLarge(wielder.Size, moved.Size);
+        ImmutableArray<ForcedPart> own = charge is null || charge.ForcedMovement.IsDefault ? []
+            : tooLarge ? charge.ForcedMovement.RemoveAll(part => part.TechniquePush)
+            : charge.ForcedMovement;
+        if (!own.IsEmpty)
         {
-            var own = charge.ForcedMovement;
             var builder = ImmutableArray.CreateBuilder<ForcedPart>();
             var marks = ImmutableArray.CreateBuilder<int>();
             foreach (var part in record)
@@ -1681,8 +1687,7 @@ internal static class WeaponAttack
         }
 
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, VerbIds.Push, StringComparison.Ordinal)
-            || s.FindUnit(user) is not { } wielder || s.FindUnit(target) is not { } moved
-            || AbilityUse.TooLarge(wielder.Size, moved.Size))
+            || s.FindUnit(user) is null || s.FindUnit(target) is null || tooLarge)
         {
             return new StepTen(parts, null, chargeParts);
         }
@@ -1706,9 +1711,34 @@ internal static class WeaponAttack
     }
 
     /// <summary>
+    /// The damage parts the taken <c>onHit</c> <paramref name="charge"/> adds to a hit of <paramref name="plan"/> at W 7.5
+    /// step 8 (M1-20d; VG 6.5, Hew), in the record's order: a part of the weapon's type (<see cref="DamagePart.FromWeapon"/>)
+    /// takes the type of the plan's part 0, which is a weapon's, an unarmed strike's or a natural attack's alike; any other
+    /// part comes as stated. Empty when the charge has none.
+    /// </summary>
+    internal static ImmutableArray<DamagePart> ChargeDamage(AttackPlan plan, AbilityDefinition charge)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(charge);
+        if (charge.Damage.IsDefaultOrEmpty)
+        {
+            return [];
+        }
+
+        var parts = ImmutableArray.CreateBuilder<DamagePart>(charge.Damage.Length);
+        foreach (var part in charge.Damage)
+        {
+            parts.Add(part.FromWeapon ? part with { Type = plan.Source.Type, FromWeapon = false } : part);
+        }
+
+        return parts.MoveToImmutable();
+    }
+
+    /// <summary>
     /// Whether the <c>onHit</c> <paramref name="charge"/> would predictably do nothing on <paramref name="ability"/>'s hit
     /// on <paramref name="target"/> (M1-16e-3 lead's call 11; 16d-2 call 14's pattern): it has no effects and no resolve,
-    /// and none of its forced parts contributes (<see cref="ForcedMovement.Contributes"/>) to the step-10 plan of
+    /// the target is immune to every damage part it has (<see cref="ChargeDamage"/>; M1-20d; a part that is not immune deals at
+    /// least 1), and none of its forced parts contributes (<see cref="ForcedMovement.Contributes"/>) to the step-10 plan of
     /// <see cref="StepTenOf"/> with it, planned on <paramref name="s"/> (the step-7 state; steps 8-9 move nobody, so only a
     /// kill makes the prediction wrong, and a kill stays paid). No plan counts as void. Such a charge is not offered.
     /// Pure; draws nothing.
@@ -1721,6 +1751,14 @@ internal static class WeaponAttack
         if (!charge.Effects.IsDefaultOrEmpty || charge.Resolve is not null)
         {
             return false;
+        }
+
+        foreach (var part in ChargeDamage(plan, charge))
+        {
+            if (Dungeon.Core.Damage.Damage.StepFor(rules, s, target, part) != LadderStep.Immune)
+            {
+                return false;
+            }
         }
 
         var stepTen = StepTenOf(rules, s, user, target, ability, plan, charge);

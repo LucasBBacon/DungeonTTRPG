@@ -70,7 +70,7 @@ public class ClassesTests
 
         Assert.Empty(Classes.GrantsThrough(held, 0));
         Assert.Equal(held.Grants[0].Abilities.ToArray(), Classes.GrantsThrough(held, 1).ToArray());
-        Assert.Equal([.. held.Grants[0].Abilities[..15], "react.interpose", "react.opportunity"], Classes.GrantsThrough(held, 2).ToArray());
+        Assert.Equal([.. held.Grants[0].Abilities[..^1], "react.interpose", "react.opportunity"], Classes.GrantsThrough(held, 2).ToArray());
         Assert.Equal(Classes.GrantsThrough(held, 2).ToArray(), Classes.GrantsThrough(held, 3).ToArray());
 
         // A hero is created with its level's rows only.

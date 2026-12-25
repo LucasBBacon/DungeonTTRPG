@@ -11,8 +11,8 @@ namespace Dungeon.Core.Tests;
 
 /// <summary>
 /// M1-19b Task 6: a created hero replays identically, on the shipped content. The script holds an unarmed attack, a policy
-/// change, a foe's step that asks about the hero's opportunity attack (so one cut saves the pending question), its answer, a
-/// grapple and a Dodge.
+/// change, a foe's step that asks about the hero's opportunity attack, its answer, a grapple and a Dodge. The unarmed attack hits,
+/// so the hero is asked about Hew and then Press, and declines both: three cuts save a pending question.
 /// </summary>
 public class HeroReplayTests
 {
@@ -23,6 +23,8 @@ public class HeroReplayTests
     private static readonly Func<GameState, Command>[] Script =
     [
         _ => new UseAbilityCommand(H, "act.attack", new UnitsTarget([F]), AttackMode.Unarmed),
+        s => new AnswerDecisionCommand(s.Pending!.Id, Resolution.Decline),
+        s => new AnswerDecisionCommand(s.Pending!.Id, Resolution.Decline),
         _ => new SetReactionPolicyCommand(H, "react.opportunity", ReactionMode.AskMe),
         _ => new EndTurnCommand(H),
         _ => new MoveCommand(F, Direction.E),
@@ -101,7 +103,7 @@ public class HeroReplayTests
             Assert.Equal(Snapshot.Save(played.Final), Snapshot.Save(s));
         }
 
-        Assert.Equal(1, pending);
+        Assert.Equal(3, pending);
         Assert.Equal(Snapshot.Save(played.Final), Snapshot.Save(Snapshot.Load(Snapshot.Save(played.Final))));
     }
 

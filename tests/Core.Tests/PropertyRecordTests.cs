@@ -520,14 +520,18 @@ public class PropertyRecordTests
             StringComparison.Ordinal);
     }
 
-    // M1-20a-1: damage loads on an onHit ability, and no taken charge deals it until M1-20d.
+    // M1-20d: a taken charge deals its damage, so damage alone is enough to act.
     [Fact]
-    public void A_granted_charge_with_damage_parts_is_refused() =>
-        ClassRecordKit.RefusedSaying(
-            File, Member(Member(At("prop.thunderous"), "grants"), "ability"), "has damage parts",
-            ClassRecordKit.Swap(
-                "abilities/abilities.json", "\"effects\": [\"cond.dazed\"], \"forcedMovement\"",
-                "\"damage\": [{\"type\": \"fire\", \"flat\": 3}], \"effects\": [\"cond.dazed\"], \"forcedMovement\""));
+    public void A_granted_charge_may_deal_damage_and_nothing_else()
+    {
+        var set = ItemFixtures.RepositoryWith(ClassRecordKit.Swap(
+            "abilities/abilities.json", "\"forcedMovement\": [{\"kind\": \"push\", \"squares\": 1, \"verbSourced\": true}]",
+            "\"damage\": [{\"type\": \"fire\", \"flat\": 3}]"));
+
+        var charge = set.Find<AbilityDefinition>("ability.item.keep_back")!;
+        Assert.Equal<DamagePart>([new DamagePart(DamageType.Fire, 0, 0, 3)], charge.Damage.ToArray());
+        Assert.True(charge.Effects.IsEmpty && charge.ForcedMovement.IsEmpty && charge.Resolve is null);
+    }
 
     [Theory]
     [InlineData("act.attack")]

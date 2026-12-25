@@ -263,7 +263,7 @@ public enum CommandError
     OffHandUsed,
 
     /// <summary>
-    /// <see cref="AbilityModel.OnHitPolicy.Always"/> on a non-party unit (M1-16d-2 lead's call 16; M1-23 lifts it).</summary>
+    /// any policy but <see cref="AbilityModel.OnHitPolicy.Never"/> on a non-party unit (M1-16d-2 lead's call 16; M1-23 lifts it).</summary>
     OnHitPolicyIsPartyOnly,
 
     // M1-16e-4: the Lunging command's refusal (lead's call 19) and the grant's target lock (lead's call 22). Greyed rows use
@@ -893,8 +893,8 @@ public static class Engine
 
     /// <summary>
     /// Stores a unit's off-turn onHit policy (M1-16d-2 lead's calls 16-18): no tick, no budget, no event, in or out of
-    /// combat and on any unit's turn. An undefined policy throws first; then an unknown unit and "always" on a non-party
-    /// unit are refused.
+    /// combat and on any unit's turn. An undefined policy throws first; then an unknown unit, and any policy but "never" on a
+    /// non-party unit, are refused.
     /// </summary>
     private static StepResult ApplySetOnHitPolicy(GameState state, SetOnHitPolicyCommand set)
     {
@@ -908,7 +908,7 @@ public static class Engine
             return Reject(state, CommandError.UnknownUnit);
         }
 
-        if (set.Policy == OnHitPolicy.Always && unit.Faction != Faction.Party)
+        if (set.Policy != OnHitPolicy.Never && unit.Faction != Faction.Party)
         {
             return Reject(state, CommandError.OnHitPolicyIsPartyOnly);
         }

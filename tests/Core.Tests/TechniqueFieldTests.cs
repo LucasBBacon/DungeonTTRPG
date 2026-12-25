@@ -14,7 +14,8 @@ using Damage = Dungeon.Core.Damage.Damage;
 
 /// <summary>
 /// M1-20a-1 Task 1: the ability fields the Vanguard's records need: <c>heal</c> (VG 7.2), a damage part of type
-/// <c>weapon</c> (VG 6.5, Hew) and <c>techniquePush</c> (VG 3.3 D1, 8.3, 11). Nothing in play reads them yet.
+/// <c>weapon</c> (VG 6.5, Hew) and <c>techniquePush</c> (VG 3.3 D1, 8.3, 11). What they do in play is in
+/// <see cref="PatchUpTests"/>, <see cref="HewTests"/> and <see cref="PressTests"/>.
 /// </summary>
 public class TechniqueFieldTests
 {

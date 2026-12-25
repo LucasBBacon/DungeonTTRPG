@@ -282,7 +282,7 @@ public enum ReactionMode
 
 /// <summary>
 /// A unit's standing answer to the W 7.5 step-7 onHit choice on another unit's turn (M1-16b ruling 4; M1-16d owner
-/// answer 13). M1-16e appends IfKills and Ask. Stored by name, so appending moves no save or digest text.
+/// answer 13; VG 6.4 rule 5). M1-25 appends Ask. Stored by name, so appending moves no save or digest text.
 /// </summary>
 public enum OnHitPolicy
 {
@@ -291,6 +291,12 @@ public enum OnHitPolicy
 
     /// <summary>Spends the first payable onHit charge whenever an off-turn attack hits.</summary>
     Always,
+
+    /// <summary>
+    /// Spends the first payable onHit charge whose own damage could turn the hit into a kill (M1-20d): the hit's least damage
+    /// leaves the target standing, and its greatest with the charge does not. Never a charge that would deal no damage.
+    /// </summary>
+    IfKills,
 }
 
 /// <summary>
