@@ -5482,9 +5482,35 @@ Test numbers that moved: Core.Tests 9,378 to 9,457; Analyzers.Tests 308, unchang
 two version tests, `PersistenceTests.The_save_version_is_twenty_seven` and
 `RunConfigTests.Gen_version_is_one_and_rules_version_is_thirty_nine`.
 
-Deferred minors of the task reviews: (filled in by the lead).
+Deferred minors of the task reviews, by task. None changes what ships. The final review's fix commit answered three more (the
+comment on the lockout test's acts, its ally-push test, and the Kiter's Step carry).
+- Task 1: the refusal of a stop in an opener's charge is tested through `MarkOpener`, not through a load; a stop outside
+  combat with baselines only has no test of its own; two lines of about 150 characters in `GameState.cs`; the first run of
+  the new tests failed to compile, and did not fail one by one.
+- Task 2: `TurnBudget`'s summary gives only the formula of a unit that is not stopped, in a line of about 150 characters; in
+  `Turns.MovementLeft` the widening to `long` comes after the subtraction.
+- Task 3: no test fails when the check of who rolled and at whom is dropped from the reading of the first attack roll (today
+  the first roll is always the reactor's on the mover); the Parry test does not assert the miss itself; the guard for a mover
+  killed by the attack has no mutation of its own (the final review's random run reached it 375 times without a stop); long
+  comment lines in `Resolution.cs`; `BarTheWayTests.cs` is about 560 lines.
+- Task 4: the pins for Kiter's Step and Driving's step have no mutation behind them; the pin for a grant taken after the stop
+  does not assert that the stop is left as it is; `Lunging.Stop` with no grant, and outside combat, has no test of its own;
+  one line of about 150 characters in `Events.cs`.
+- Task 5: the old wording of the stance's text stays in the merged M1-20a-1 plan, as history.
+- Task 6: bare tuples in `Prone_and_stopped_it_can_stand`; no mutation fails the Stand assertion of the 2,048-set test alone;
+  the tests are of built behaviour, so mutations are the only proof that they can fail.
+- Task 7: short lines left in two paragraphs of these notes; the CL 14 as-built sentence can be read two ways.
 
-Final review: (filled in by the lead).
+Final review: four code areas over the whole branch (the stop in play; saved state; movement after the stop; the tests and
+the boxes' evidence) and two docs areas (truth against the code; carries). No Critical finding. One Important finding, in the
+docs, found by both docs areas: these notes did not say that the starting kit's warhammer pushes the stopped foe out of the
+zone (now point 6, and in the M1-21, M1-23 and M1-25 carries). The code areas found no way for a stopped unit to walk on: a
+random run of 50,000 fights with about 60,000 stops, checked against a second count of the movement left, and about 205,000
+states saved and loaded again with the same digest. Their minors: the debt forgiven at a stop (point 7; reported by three
+areas), the lockout test's list of acts, and its ally-push test, which did not leave the zone and so could not fail. One fix
+commit answered all of them without changing behaviour: one new test, two tests corrected, comments and documents. A scoped
+re-review found every finding answered and nothing new. One carry was added by the lead after it: M2-02 has a box of its own
+for the debt ruling, since Chilled is that step's.
 
 Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20d (Press and Hew).
 

@@ -82,6 +82,9 @@ in the turn that Bar the Way stops it, the ruling on a movement debt
 held at the stop (carried to M2-04, with a box there) is due here first.
 
 **Done when:**
+- [ ] If Chilled can land on a mover in the turn Bar the Way stops it,
+  the ruling on a movement debt held at the stop is made here, not in
+  M2-04 (carried from M1-20c).
 - [ ] CO 20.1 validators pass on the M2 catalogue.
 - [ ] Scarred tests pass; DH 21.4 Downed inertness properties pass.
 - [ ] `LiftsDownedUnapproved` passes.
