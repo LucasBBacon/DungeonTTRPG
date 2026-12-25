@@ -302,7 +302,8 @@ internal static class Resolution
     /// opener before round 1, a <see cref="RefillTag.Turn"/> pool spend is merged into
     /// <see cref="OpenerCharge.TurnPools"/> (sorted by pool id, counts summed); a candidate the frame's weapon grants
     /// (M1-16e-3) is paid by the item too (<see cref="PayCharge"/>, <see cref="ItemChargeSpent"/>). The hit then lands
-    /// (<see cref="LandWeapon"/>) with the candidate as its charge: its forced parts join step 10, and its save or its
+    /// (<see cref="LandWeapon"/>) with the candidate as its charge: its damage joins step 8, paid for before the roll (W 7.5
+    /// step 7), its forced parts join step 10, and its save or its
     /// effects come after the weapon's own effects (step 11). Declining asks about
     /// the next offered <c>onHit</c> ability after the candidate in the walk (<see cref="NextOnHit"/>; a new decision and frame,
     /// <see cref="DecisionRequested"/> last), or else lands the hit with nothing more: at most one is taken per hit (plan
@@ -1384,7 +1385,9 @@ internal static class Resolution
     /// attacker's unit is rebuilt), before the damage is rolled; then <see cref="Land"/> with the plan's parts (the damage,
     /// the record's forced movement and its effects); then <see cref="ExploitApplied"/> when the hit took Exploit and the run
     /// has not ended, even if the target died. <paramref name="charge"/>, when given, is the taken step-7 <c>onHit</c>
-    /// ability (M1-16b-2 Task 17; M1-16e-3 Task 7) and joins steps 9 to 11: a charge with a <c>resolve</c> reserves the
+    /// ability (M1-16b-2 Task 17; M1-16e-3 Task 7) and joins steps 8 to 11: its damage parts are rolled after the plan's, in
+    /// the same hit and doubled by the same crit (<see cref="WeaponAttack.ChargeDamage"/>; M1-20d); a charge with a
+    /// <c>resolve</c> reserves the
     /// target's step-9 save slot, so no Topple (lead's call 14, <see cref="WeaponAttack.ToppleSave"/>); its forced parts
     /// join step 10 in W 7.2 order (<see cref="WeaponAttack.StepTenOf"/>; lead's call 13); and at step 11, after the
     /// record's effects and with the same damage event, its effects land, or, when it has a <c>resolve</c>, its save gates
@@ -1417,7 +1420,9 @@ internal static class Resolution
         GridPos? drive = null;
         int mark = events.Count;
         bool alive;
-        (s, alive) = LandDamage(rules, s, use, target, result.Crit, events, plan.Parts);
+        (s, alive) = LandDamage(
+            rules, s, use, target, result.Crit, events,
+            charge is null ? plan.Parts : plan.Parts.AddRange(WeaponAttack.ChargeDamage(plan, charge)));
         if (alive)
         {
             DamageEvent damage;

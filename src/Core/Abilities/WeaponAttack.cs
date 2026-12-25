@@ -1706,9 +1706,34 @@ internal static class WeaponAttack
     }
 
     /// <summary>
+    /// The damage parts the taken <c>onHit</c> <paramref name="charge"/> adds to a hit of <paramref name="plan"/> at W 7.5
+    /// step 8 (M1-20d; VG 6.5, Hew), in the record's order: a part of the weapon's type (<see cref="DamagePart.FromWeapon"/>)
+    /// takes the type of the plan's part 0, which is a weapon's, an unarmed strike's or a natural attack's alike; any other
+    /// part comes as stated. Empty when the charge has none.
+    /// </summary>
+    internal static ImmutableArray<DamagePart> ChargeDamage(AttackPlan plan, AbilityDefinition charge)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(charge);
+        if (charge.Damage.IsDefaultOrEmpty)
+        {
+            return [];
+        }
+
+        var parts = ImmutableArray.CreateBuilder<DamagePart>(charge.Damage.Length);
+        foreach (var part in charge.Damage)
+        {
+            parts.Add(part.FromWeapon ? part with { Type = plan.Source.Type, FromWeapon = false } : part);
+        }
+
+        return parts.MoveToImmutable();
+    }
+
+    /// <summary>
     /// Whether the <c>onHit</c> <paramref name="charge"/> would predictably do nothing on <paramref name="ability"/>'s hit
     /// on <paramref name="target"/> (M1-16e-3 lead's call 11; 16d-2 call 14's pattern): it has no effects and no resolve,
-    /// and none of its forced parts contributes (<see cref="ForcedMovement.Contributes"/>) to the step-10 plan of
+    /// the target is immune to every damage part it has (<see cref="ChargeDamage"/>; M1-20d; a part that is not immune deals at
+    /// least 1), and none of its forced parts contributes (<see cref="ForcedMovement.Contributes"/>) to the step-10 plan of
     /// <see cref="StepTenOf"/> with it, planned on <paramref name="s"/> (the step-7 state; steps 8-9 move nobody, so only a
     /// kill makes the prediction wrong, and a kill stays paid). No plan counts as void. Such a charge is not offered.
     /// Pure; draws nothing.
@@ -1721,6 +1746,14 @@ internal static class WeaponAttack
         if (!charge.Effects.IsDefaultOrEmpty || charge.Resolve is not null)
         {
             return false;
+        }
+
+        foreach (var part in ChargeDamage(plan, charge))
+        {
+            if (Dungeon.Core.Damage.Damage.StepFor(rules, s, target, part) != LadderStep.Immune)
+            {
+                return false;
+            }
         }
 
         var stepTen = StepTenOf(rules, s, user, target, ability, plan, charge);

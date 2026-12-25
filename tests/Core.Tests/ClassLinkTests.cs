@@ -16,8 +16,8 @@ namespace Dungeon.Core.Tests;
 /// M1-20a-1 Task 2: the Vanguard's ability records, the <c>ability</c> link from a feature or an option, and the pins that
 /// the three Techniques change nothing in play until their steps grant them (Press and Hew 20d; Empower 20e). Onslaught and
 /// Patch Up are granted since M1-20b (<see cref="VanguardKitTests"/>, <see cref="PatchUpTests"/>). What keeps the three out
-/// of play is that no unit holds one. A hand-built unit that does is another matter: a held Hew or Empower does nothing, and a
-/// held Press acts, since it is offered, paid and pushes
+/// of play is that no unit holds one. A hand-built unit that does is another matter: a held Empower does nothing, a held Hew
+/// deals its damage (<see cref="HewTests"/>), and a held Press is offered, paid and pushes
 /// (<see cref="A_held_Press_pushes_already_without_its_size_limit"/>).
 /// </summary>
 public class ClassLinkTests
@@ -208,21 +208,20 @@ public class ClassLinkTests
     }
 
     /// <summary>
-    /// Hew has damage alone and Empower has nothing, and a charge with neither effect, save nor push is never offered: a hero
-    /// that holds them is never asked, pays nothing and plays as one that does not. M1-20d and 20e edit this.
+    /// Empower's record is empty, and a charge with no damage, effect, save or push is never offered: a hero that holds it is
+    /// never asked, pays nothing and plays as one that does not. M1-20e edits this.
     /// </summary>
-    [Theory]
-    [InlineData("ability.vanguard.hew")]
-    [InlineData("ability.vanguard.empower")]
-    public void A_held_Hew_or_Empower_does_nothing_yet(string id)
+    [Fact]
+    public void A_held_Empower_does_nothing_yet()
     {
+        const string Id = "ability.vanguard.empower";
         var hero = ClassFixtures.Created(1, 1, 1);
         GameState Scene(ulong seed, Unit u) => InFight(GameState.Create(ClassFixtures.Field, [u, ToughFoe(2, 2, 1)], seed, hero: H), H, F);
         StepResult Hit(GameState s) => Use(R, s, H, F, AttackMode.Unarmed);
         ulong seed = SeedWhere(x => Scene(x, hero), Hit, PlainHit);
 
         var without = Hit(Scene(seed, hero));
-        var with = Hit(Scene(seed, hero with { Abilities = [id, .. hero.Abilities] }));
+        var with = Hit(Scene(seed, hero with { Abilities = [Id, .. hero.Abilities] }));
         Assert.Null(with.State.Pending);
         Assert.Equal(HeroReplayTests.Canon(without.Events), HeroReplayTests.Canon(with.Events));
         Assert.Empty(with.State.FindUnit(H)!.Spent);
