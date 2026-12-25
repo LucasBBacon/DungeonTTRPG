@@ -780,7 +780,7 @@ public static partial class AbilityUse
             return null;
         }
 
-        long secondAc = WeaponAttack.SecondAc(rules, paid, second, plan);
+        long secondAc = WeaponAttack.SecondAc(rules, paid, user, second, plan);
         long both = 0;
         long faces = 0;
         ForEachFace(setup, roll =>

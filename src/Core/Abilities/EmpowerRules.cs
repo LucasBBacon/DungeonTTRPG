@@ -54,6 +54,8 @@ internal static class EmpowerRules
             VerbIds.Push or VerbIds.Receive => MovesFarther(rules, s, user, target, ability, plan, with, charge),
             VerbIds.Topple => SavesWorse(rules, s, user, target, plan, with, reserved: charge.Resolve is not null),
             TurnKeys.Cleave or TurnKeys.Skewer => ReachesAnother(rules, s, user, target, ability, plan, with, charge),
+            VerbIds.Pry => Marks(s, user, VerbIds.Pry, target) && (plan.Pried > 0 || plan.PriedInterpose),
+            VerbIds.Nick => Marks(s, user, VerbIds.Nick, null) && NickThrowGains(rules, s, user, ability, plan),
             _ => false,
         };
         return fires ? with : plan;
@@ -93,6 +95,27 @@ internal static class EmpowerRules
             && second != WeaponAttack.SecondOf(rules, s, user, target, ability, plan, anchor);
     }
 
+    // Whether a line that leaves a mark for the rest of the turn may leave one: `user` holds the turn, as a mark needs, and no
+    // mark of the line is live, on `target` or on any unit.
+    private static bool Marks(GameState s, UnitId user, string verb, UnitId? target) =>
+        s.Combat is { } fight && fight.HoldsTurn(user) && !GameState.EmpowerMarked(s, user, verb, target);
+
+    // Whether the Nick throw that this hit unlocks takes a disadvantage beside a hostile that the line lifts: the hit unlocks the
+    // off-hand attack, which is unspent and will be a Nick attack, with a weapon that can be thrown and lifts none by itself.
+    private static bool NickThrowGains(RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AttackPlan plan)
+    {
+        var self = s.FindUnit(user)!;
+        var unlocked = s with
+        {
+            Units = s.Units.Replace(self, self with { Budget = self.Budget with { LightAttackAction = self.Budget.ActionsUsed } }),
+        };
+        return WeaponAttack.UnlocksOffHand(ability, plan)
+            && !WeaponAttack.Spent(s, user, TurnKeys.OffHand)
+            && WeaponAttack.NickApplies(rules, unlocked, user)
+            && Weapons.Held(rules, s, user, Hand.Off) is { Weapon.ThrownRange: not null } off
+            && !WeaponAttack.PairedThrowFor(rules, off, rules.FindVerb(VerbIds.Nick));
+    }
+
     // Whether Topple attempts a save that is rolled worse with the line, and Prone would land if it fails. Armour that would
     // stop Prone (Unbowed) is no bar: a failed save spends it.
     private static bool SavesWorse(
@@ -104,21 +127,23 @@ internal static class EmpowerRules
             is not { Kind: ConditionOutcomeKind.Resisted, Reason: not ConditionResistReason.ArmourVerb };
 
     /// <summary>
-    /// The line of <paramref name="plan"/> has acted on the hit on <paramref name="target"/>, or acts at step 12: raises
+    /// The line of <paramref name="plan"/> has acted on the hit on <paramref name="target"/>, or acts at step 12 or later in the
+    /// turn: writes the mark of a line that leaves one (<see cref="EmpowerMark.Verbs"/>) and raises
     /// <see cref="EmpowerApplied"/>. Nothing when the plan has no line, the run has ended, the user is gone, or the target is
-    /// gone, unless the line is Cleave's or Skewer's, which act past a target that fell. Called after the first target's
-    /// steps 10 and 11 and before step 12, since a Cleave may
+    /// gone, unless the line is Cleave's, Skewer's or Nick's, which act past a target that fell. Called after the first
+    /// target's steps 10 and 11 and before step 12, since a Cleave may
     /// suspend the use there and the resume does not come back to this hit.
     /// </summary>
     internal static GameState Applied(
         GameState s, UnitId user, UnitId target, AttackPlan plan, ImmutableArray<GameEvent>.Builder events)
     {
         if (plan.Empowered is not { } line || s.Ended is not null || s.FindUnit(user) is null
-            || (s.FindUnit(target) is null && line.Verb.Id is not (TurnKeys.Cleave or TurnKeys.Skewer)))
+            || (s.FindUnit(target) is null && line.Verb.Id is not (TurnKeys.Cleave or TurnKeys.Skewer or VerbIds.Nick)))
         {
             return s;
         }
 
+        s = EmpowerMark.Verbs.Contains(line.Verb.Id) ? GameState.MarkEmpower(s, user, line.Verb.Id, target) : s;
         events.Add(new EmpowerApplied(user, target, line.Verb.Id));
         return s;
     }

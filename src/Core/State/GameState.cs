@@ -1639,6 +1639,45 @@ public sealed record GameState(
         return false;
     }
 
+    /// <summary>
+    /// <paramref name="s"/> with <paramref name="unit"/> holding the Empower mark of <paramref name="verb"/> on
+    /// <paramref name="target"/> for the current turn (M1-20e; VG 6.6): the marks of earlier turns are dropped, and the rest
+    /// stay sorted by verb and then by target. The caller writes one only while the unit holds the turn.
+    /// </summary>
+    internal static GameState MarkEmpower(GameState s, UnitId unit, string verb, UnitId target)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        var holder = s.FindUnit(unit) ?? throw new ArgumentException($"No unit {unit.Value}.", nameof(unit));
+        var mark = new EmpowerMark(verb, target, s.TurnId);
+        var marks = holder.EmpowerMarks.RemoveAll(m => m.TurnId != s.TurnId || m == mark);
+        int at = 0;
+        while (at < marks.Length && (string.CompareOrdinal(marks[at].Verb, verb) is var order && order < 0
+            || (order == 0 && marks[at].Target.Value < target.Value)))
+        {
+            at++;
+        }
+
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(holder), holder with { EmpowerMarks = marks.Insert(at, mark) }) };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> holds an Empower mark of <paramref name="verb"/> of the current turn, on
+    /// <paramref name="target"/> or, when that is null, on any unit (M1-20e). False for a unit not in the state.
+    /// </summary>
+    internal static bool EmpowerMarked(GameState s, UnitId unit, string verb, UnitId? target = null)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        foreach (var mark in s.FindUnit(unit)?.EmpowerMarks ?? [])
+        {
+            if (mark.TurnId == s.TurnId && string.Equals(mark.Verb, verb, StringComparison.Ordinal) && (target is null || mark.Target == target))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // M1-16b-2 WA-38: the Attack counters and weapon ids of a budget.
     private static void CheckAttackState(TurnBudget b, string who, string units)
     {

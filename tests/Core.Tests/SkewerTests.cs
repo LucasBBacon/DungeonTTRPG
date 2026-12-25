@@ -818,9 +818,9 @@ public class SkewerTests
         AssertNoSkewer(r, H, G);
     }
 
-    // M1-17b Task 6 (lead's call 14): Skewer's second unit meets WeaponAttack.SecondAc, Armour.AC of the plan's Ac, so
-    // Pry drops the second unit's shield part as it drops the primary's. Unreachable in M1: a weapon has one verb, and
-    // the flail (Pry) has no Skewer (lead's call 14). G holds a trained shield in set A's off hand.
+    // M1-17b Task 6 (lead's call 14): Skewer's second unit meets WeaponAttack.SecondAc, Armour.AC under the plan's verb, so a
+    // Pry verb would drop the second unit's shield part; in M1 no weapon has both (the mark of Pry's Empower line, M1-20e, is
+    // EmpowerMarkLineTests'). G holds a trained shield in set A's off hand.
     [Fact]
     public void SecondAc_drops_the_second_units_shield_part_under_Pry()
     {
@@ -829,8 +829,8 @@ public class SkewerTests
         var visible = Armour.VisibleAC(R, s, G);
         Assert.Equal(2, Armour.ShieldPart(R, s, G));
         var plan = PlanOf(R, s);
-        Assert.Equal(visible - 2, WeaponAttack.SecondAc(R, s, G, plan with { Ac = new AcAttack(true) }));
-        Assert.Equal(visible, WeaponAttack.SecondAc(R, s, G, plan with { Ac = AcAttack.Plain }));
+        Assert.Equal(visible - 2, WeaponAttack.SecondAc(R, s, H, G, plan with { Verb = R.FindVerb("verb.pry") }));
+        Assert.Equal(visible, WeaponAttack.SecondAc(R, s, H, G, plan));
     }
 
     // M1-17f-1 Task 3 (critic S9; lead's call 10): Raise is part of the shield part, so a raised second unit meets its +2
@@ -847,8 +847,8 @@ public class SkewerTests
         Assert.Equal(unraised + Armour.RaiseBonus, visible);
         Assert.Equal(4, Armour.ShieldPart(R, s, G));
         var plan = PlanOf(R, s);
-        Assert.Equal(visible, WeaponAttack.SecondAc(R, s, G, plan with { Ac = AcAttack.Plain }));
-        Assert.Equal(visible - 4, WeaponAttack.SecondAc(R, s, G, plan with { Ac = new AcAttack(true) }));
+        Assert.Equal(visible, WeaponAttack.SecondAc(R, s, H, G, plan));
+        Assert.Equal(visible - 4, WeaponAttack.SecondAc(R, s, H, G, plan with { Verb = R.FindVerb("verb.pry") }));
     }
 
     // MonsterAttackTests' Describe, with VerbFired's targets written out.

@@ -1588,12 +1588,14 @@ internal static class Resolution
 
     // M1-16c-2 Task 9 (lead's call 4): the VerbFired of a plan that aims or lunges, Applied ("qualified"), on the target;
     // M1-17b Task 7 (lead's call 13): else Pry's, when the plan dropped a shield part (AttackPlan.Pried > 0) or, M1-17e
-    // owner answer OQ1 (a), denied an adjacent ally's Interpose (AttackPlan.PriedInterpose); null for any other plan.
+    // owner answer OQ1 (a), denied an adjacent ally's Interpose (AttackPlan.PriedInterpose); null for any other plan. An
+    // attack that has Pry from the mark of its Empower line (M1-20e) raises none: step 15 holds one event (W 7.5), its own
+    // verb's, since a weapon has one verb (W 21.1 rule 1).
     // Derived from the plan after the last Replan, so a suspension needs no field.
     private static VerbFired? Qualified(UnitId user, UnitId target, AttackPlan plan) =>
         plan.Aim ? new VerbFired(VerbIds.Aim, user, [target], VerbResult.Applied)
         : plan.Lunge ? new VerbFired(VerbIds.Lunge, user, [target], VerbResult.Applied)
-        : plan.Pried > 0 || plan.PriedInterpose ? new VerbFired(VerbIds.Pry, user, [target], VerbResult.Applied)
+        : plan.Verb is { Id: VerbIds.Pry } && (plan.Pried > 0 || plan.PriedInterpose) ? new VerbFired(VerbIds.Pry, user, [target], VerbResult.Applied)
         : null;
 
     // M1-16c-2 lead's call 8 (W 7.6 :975-992; owner answers 2 and 5): the attack facts of one weapon attack, written once,
@@ -1657,12 +1659,7 @@ internal static class Resolution
 
         var user = s.FindUnit(use.User)!;
         var budget = user.Budget with { AttacksDeclared = checked(user.Budget.AttacksDeclared + 1) };
-        if (plan.Role == AttackRole.Primary
-            && use.Ability.Cost.Kind == CostKind.Attack
-            && plan.Source.Profile is null
-            && plan.Source.Hand == Hand.Main
-            && plan.Source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Throw
-            && ItemRules.IsLight(plan.Source.Item!))
+        if (WeaponAttack.UnlocksOffHand(use.Ability, plan))
         {
             budget = budget with { LightAttackAction = budget.ActionsUsed };
         }
@@ -1729,7 +1726,7 @@ internal static class Resolution
     // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (WeaponAttack.SecondOf, passing over
     // the allies WeaponAttack.SkewerAllySkips of the plan allows: Long Skewer, M1-16e-2; Empower's line, M1-20e). The key is then
     // spent, hit or miss (lead's call). The second unit is hit when the same roll is a natural 20 or its total meets the
-    // unit's AC now (WeaponAttack.SecondAc, with the plan's Ac; no new d20; lead's call: no AttackDeclared, no
+    // unit's AC now (WeaponAttack.SecondAc; no new d20; lead's call: no AttackDeclared, no
     // AttackRolled, no window, no verb, no effects); a hit rolls the weapon dice only, never a crit, through Harm. Returns
     // the VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no step 12.
     private static (GameState Next, VerbFired? Fired) Skewered(
@@ -1745,7 +1742,7 @@ internal static class Resolution
         }
 
         s = MarkUsed(s, user, TurnKeys.Skewer);
-        bool hit = result.Roll.Kept == 20 || result.Total >= WeaponAttack.SecondAc(rules, s, second, plan);
+        bool hit = result.Roll.Kept == 20 || result.Total >= WeaponAttack.SecondAc(rules, s, user, second, plan);
         if (hit)
         {
             var die = plan.Source.Die;
