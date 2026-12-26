@@ -194,6 +194,28 @@ public sealed record MovementStopped(UnitId Mover, UnitId By, string StanceId) :
 /// </summary>
 public sealed record EmpowerApplied(UnitId Unit, UnitId Target, string VerbId) : GameEvent;
 
+/// <summary>Why a Momentum ended without being cashed in (VG 6.7).</summary>
+public enum MomentumEndReason
+{
+    /// <summary>The holder's next turn ended.</summary>
+    Expired,
+
+    /// <summary>The target died. A target that is Downed or flees comes with M2.</summary>
+    TargetGone,
+
+    /// <summary>The holder became incapacitated.</summary>
+    OwnerIncapacitated,
+
+    /// <summary>The fight ended.</summary>
+    CombatEnded,
+}
+
+/// <summary>
+/// The Momentum <paramref name="Unit"/> held against <paramref name="Target"/> ended for <paramref name="Reason"/>, unused (VG
+/// 6.7; M1-20f). It raises no rule event. A holder that dies leaves the state with its Momentum and raises none.
+/// </summary>
+public sealed record MomentumEnded(UnitId Unit, UnitId Target, MomentumEndReason Reason) : GameEvent;
+
 /// <summary>
 /// The use of <paramref name="AbilityId"/> by <paramref name="User"/> has resolved every target (AB 14.3). It raises the
 /// rule event <c>abilityResolved</c>, whose subject is the user. A use stopped by a run end has none.

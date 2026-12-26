@@ -26,7 +26,7 @@ public static class CombatEnd
     /// <see cref="ConditionEndReason.CombatEnd"/> and <see cref="ConditionEndReason.SourceGone"/>, and a Steeled an end
     /// grants ends at once, so nothing <c>combatOnly</c> survives the fight); 3, Downed companions get up; 4, XP and
     /// level-ups; 5, the combat state is cleared, every unit gets a fresh turn budget (out-of-combat time, AB 6.8), loses
-    /// any opener mark (M1-11 plan call 7), the clock leaves its turn step (<see cref="ClockStep.None"/>), and
+    /// any opener mark (M1-11 plan call 7) and any Momentum (<see cref="MomentumEnded"/>, M1-20f), the clock leaves its turn step (<see cref="ClockStep.None"/>), and
     /// <see cref="CombatEnded"/> (<see cref="CombatEndReason.Win"/>) is emitted. Steps 3 and 4 are empty seams.
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) EndIfWon(RulesContext rules, GameState s)
@@ -61,6 +61,15 @@ public static class CombatEnd
         // 3. On a win, Downed companions get up: M2 (no Downed in M1).
 
         // 4. XP and level-ups: M1-21. Each levelled unit goes through HitPoints.RaiseLevel, which adds Δ (DH 7.3).
+
+        // A Momentum on an ally outlasts the last enemy (M1-20f; VG 6.7), so the fight's end ends it here.
+        foreach (var unit in next.Units)
+        {
+            if (unit.Momentum is { } momentum)
+            {
+                events.Add(new MomentumEnded(unit.Id, momentum.Target, MomentumEndReason.CombatEnded));
+            }
+        }
 
         // 5. combatActive becomes false, and no combat budget, opener mark, round mark, Empower mark, Momentum or turn step survives
         //    into out-of-combat time (AB 6.8; M1-12a plan call 1: out of combat between ticks the clock is in no step, so nothing applied now is

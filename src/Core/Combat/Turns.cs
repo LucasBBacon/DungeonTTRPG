@@ -413,7 +413,8 @@ public static class Turns
 
     /// <summary>
     /// The current unit's turn end, shared by <see cref="EndTurn"/> and <c>CombatEnd.EndIfWon</c> so both give the same
-    /// order: <see cref="TurnEnded"/>, then <see cref="GameState.Phase"/> + 1 into the turn-end step
+    /// order: <see cref="TurnEnded"/>, the unit's Momentum counted down (<see cref="AbilityModel.MomentumRules.TurnEnded"/>;
+    /// M1-20f), then <see cref="GameState.Phase"/> + 1 into the turn-end step
     /// (<see cref="ClockStep.TurnEnd"/>) and its condition items (<see cref="Clock.TurnEnd"/>: repeat saves, decay,
     /// countdowns and expiry, trigger caps and fallbacks, then the unit's <c>untilSourceTurnEnd</c> windows). It does not
     /// dispatch. The caller has checked that a live, unvacated turn exists.
@@ -422,9 +423,13 @@ public static class Turns
     {
         ArgumentNullException.ThrowIfNull(rules);
         var unit = s.Combat!.CurrentUnit;
+        var events = ImmutableArray.CreateBuilder<GameEvent>();
+        events.Add(new TurnEnded(unit));
+        s = AbilityModel.MomentumRules.TurnEnded(s, unit, events);
         s = s with { Phase = checked(s.Phase + 1), Step = ClockStep.TurnEnd };
         var (step, next) = Clock.TurnEnd(rules, s, unit);
-        return ([new TurnEnded(unit), .. step], next);
+        events.AddRange(step);
+        return (events.ToImmutable(), next);
     }
 
     /// <summary>Every unit's turn budget made fresh, the camp flag included (combat start, combat end, each tick).</summary>
