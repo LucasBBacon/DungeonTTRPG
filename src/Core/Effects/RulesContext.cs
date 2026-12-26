@@ -51,6 +51,7 @@ public sealed class RulesContext
 
     // The abilities of the options that name verb.empower, ordinal (M1-20e).
     private readonly ImmutableArray<string> _empowers;
+    private readonly ImmutableArray<string> _momentumOptions;
     private readonly ImmutableArray<StanceDefinition> _stances;
 
     // Ordinal by kit id; FindKitOf looks them up by class.
@@ -119,6 +120,9 @@ public sealed class RulesContext
         _options = options;
         _empowerLines = empowerLines;
         _empowers = [.. options.Where(o => o.Names(ClassEffectKinds.Empower)).Select(o => o.Ability).Distinct().Order(StringComparer.Ordinal)];
+        _momentumOptions =
+            [.. options.Where(o => o.RankCategory == RankCategory.Core && (o.Names(ClassEffectKinds.Empower) || o.Names(ClassEffectKinds.Push)))
+                .Select(o => o.Ability).Distinct().Order(StringComparer.Ordinal)];
         _stances = stances;
         _kits = kits;
         _implied = ImpliedIds(conditions);
@@ -152,6 +156,7 @@ public sealed class RulesContext
         _options = other._options;
         _empowerLines = other._empowerLines;
         _empowers = other._empowers;
+        _momentumOptions = other._momentumOptions;
         _stances = other._stances;
         _kits = other._kits;
         _implied = other._implied;
@@ -766,6 +771,21 @@ public sealed class RulesContext
     /// <see cref="ClassEffectKinds.Empower"/>. No id is written in the code.
     /// </summary>
     public bool IsEmpower(string abilityId) => _empowers.Contains(abilityId, StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether <paramref name="abilityId"/> is one of the two options Momentum is about, Press and Empower (M1-20f; VG 6.7): the
+    /// ability of a core option that names <see cref="ClassEffectKinds.Empower"/> or <see cref="ClassEffectKinds.Push"/>. Hew
+    /// names neither. No id is written in the code.
+    /// </summary>
+    public bool IsMomentumOption(string abilityId) => _momentumOptions.Contains(abilityId, StringComparer.Ordinal);
+
+    /// <summary>Whether a feature that <paramref name="unit"/>'s class has given it by its level names <paramref name="kind"/> (M1-20f).</summary>
+    public bool HasFeatureKind(Unit unit, string kind)
+    {
+        ArgumentNullException.ThrowIfNull(unit);
+        return unit.Class is { } held && FindClass(held.Id) is { } record
+            && record.Features.Any(f => f.Level <= unit.Stats.Level && f.EffectKinds.Contains(kind, StringComparer.Ordinal));
+    }
 
     /// <summary>The stance record <paramref name="id"/> of <c>classes/stances.json</c> (VG 7.4), or null if there is none.</summary>
     public StanceDefinition? FindStance(string id) => Find(_stances, id, s => s.Id);

@@ -81,6 +81,12 @@ Carried from M1-20c: Chilled halves the speed. If it can land on a mover
 in the turn that Bar the Way stops it, the ruling on a movement debt
 held at the stop (carried to M2-04, with a box there) is due here first.
 
+Carried from M1-20f (VG 6.7, 13.1): Momentum also ends when its target or
+its holder is Downed. Today a target at 0 HP leaves the state
+(`Harm.Remove` calls `MomentumRules.TargetGone`), and a holder that is
+incapacitated loses it in `Denials.IncapacitationSweep`. A Downed unit
+stays in the state, so this step calls both where a unit goes down.
+
 **Done when:**
 - [ ] If Chilled can land on a mover in the turn Bar the Way stops it,
   the ruling on a movement debt held at the stop is made here, not in
@@ -88,6 +94,8 @@ held at the stop (carried to M2-04, with a box there) is due here first.
 - [ ] CO 20.1 validators pass on the M2 catalogue.
 - [ ] Scarred tests pass; DH 21.4 Downed inertness properties pass.
 - [ ] `LiftsDownedUnapproved` passes.
+- [ ] Momentum ends when its target or its holder is Downed (tests; VG
+  6.7; carried from M1-20f).
 
 ### M2-03 Items, second wave
 
@@ -346,6 +354,27 @@ that no M1 content can meet are owed a test here: `EmpowerRules.SavesWorse` coun
 `resolve` of its own, which holds the target's save slot (with the first Empower record that has one), and
 `GameState.MarkEmpower` writes no mark twice (with the first mark that outlasts a turn).
 
+Carried from M1-20f, the clauses of Momentum that need this step's records (VG 6.7, 6.5, 6.4):
+- Ram stands in for Press: a paid Ram sets Momentum and a cash-in may take Ram. What Momentum is about is the ability
+  of a `core` option that names `verb.empower` or `forcedMovement.push` (`RulesContext.IsMomentumOption`): this step
+  sees that Ram's option is one and that no other new option is.
+- From level 3 a cash-in may take the subclass signature option instead, within that option's own bounds and
+  once-a-round limits. `ClassEffectKinds.MomentumFree` today frees Press and Empower alone.
+- Puncture's line is the first with `payable: false`: a cash-in does not take it. A fixture line holds that today
+  (`MomentumCashInTests.Only_a_payable_line_is_free_and_only_by_the_feature`).
+- Sure Form's miss is no hit, so it neither cashes Momentum in nor sets it; a Retort Strike is an attack on another
+  unit's turn, so it does neither too. `MomentumRules.Set` asks only whose turn it is, so the first reaction attack that
+  can happen on the hero's own turn needs a check of its own there.
+- The Square Up II pairing (VG 6.4 rule 2) lets a cash-in join a paid Square Up on one hit. `Resolution.ContinueOnHit`
+  ends a hit's questions at the first take, paid or free.
+- `naturalHighFree`, `surge.ramFree` and Arsenal's payable line are free effects too: one a hit, the player picks, and
+  none of them sets Momentum.
+
+Carried from M1-13a, through M1-20e and M1-20f: a Technique as a real source of a condition record, through the object
+form of an ability's `effects`. No rank I Technique applies a condition itself; Empower on Topple only makes the verb's
+own Prone likelier. The first Technique that applies one (Low Cut's Staggered, VG 6.5) is this step's.
+On a reaction attack `Resolution.OffTurnCharge` skips a condition-applying charge already, and that stays (VG 6.4 rule 5).
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -369,6 +398,13 @@ that no M1 content can meet are owed a test here: `EmpowerRules.SavesWorse` coun
 - [ ] Each Empower line with a rank II acts by it from level 5 (test for each; carried from M1-20e).
 - [ ] Each Empower line of an M2 verb acts, and a mark that outlasts the turn (Parry's) saves and loads (tests;
   carried from M1-20e).
+- [ ] The M2 clauses of Momentum have a test each: a paid Ram sets it and a cash-in takes Ram; a cash-in takes the
+  signature option from level 3; Puncture's line is never free; Sure Form's miss and a Retort Strike neither set it nor
+  cash it in; a paid Press or Empower on a reaction attack made on the hero's own turn sets none; the Square Up II
+  pairing takes a cash-in; `naturalHighFree`, `surge.ramFree` and Arsenal's payable line set none, and a hit that
+  could take one of them or a cash-in spends only the one taken (VG 6.7, 6.4 rule 3; carried from M1-20f).
+- [ ] A Technique applies a condition record through the object form of `effects`, and the condition names it as its
+  source (test; carried from M1-13a through M1-20f).
 
 ### M2-05 Shared spellbook
 
@@ -523,11 +559,16 @@ the `stealth` skill base.
 Carried from M1-18a: monsters drink: `monsterPotionPermille`, and
 `monsterPermille` required when `usableBy.monster` (CN 19.1 rule 13).
 
+Carried from M1-20f (VG 6.7, "The target leaves"): a foe that flees or despawns leaves the fight alive, and Momentum
+against it ends as for a dead one (`MomentumRules.TargetGone`). Today a foe leaves the state only through
+`Harm.Remove`; the first other way out calls the same method.
+
 **Done when:**
 - [ ] ENM 20.2 morale and guile tests pass.
 - [ ] Banned affix pairs fail content validation (fixtures).
 - [ ] Volatile's death burst halves per part on a success (ENM 17.2;
   D-22, [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1.1).
+- [ ] Momentum against a foe that flees or despawns ends when it leaves (test; VG 6.7; carried from M1-20f).
 
 ### M2-11 Themes, grammars and rosters
 
@@ -794,6 +835,11 @@ gone. No M1 content can meet that, since the hero's death ends the run;
 the first companion that holds Empower can, and the guard is owed a test
 here.
 
+Carried from M1-20f: a companion has no Momentum (companions design 8.3,
+`heroOnlyFeatureIds`). `RulesContext.HasFeatureKind` asks a unit's class
+and level alone, so a companion with the Vanguard's class would have it:
+this step makes the reader leave out a hero-only feature.
+
 **Done when:**
 - [ ] CMP 11.2 validators and 11.5 tests pass.
 - [ ] `NoFloor1Companion`, `SoloBudgetMonotone` pass.
@@ -801,6 +847,8 @@ here.
   `KitCoin`'s companion clause (no `coinStart`); the README V21 table
   rows "(b) `KitHealing`, recruit" and "(c) `KitCoin`, companion" become
   checks (carried from M1-19c).
+- [ ] A Vanguard companion that pays for Press or Empower gets no
+  Momentum (test; carried from M1-20f).
 
 ### M2-22 Exploration, full
 
@@ -843,6 +891,13 @@ not a paid Empower wrote it: it holds no rules, and no event is kept. On a vacat
 unit, and it accepts two units' marks of one turn and a stale mark before round 1; none of these is read by a rule. An
 edited frame that names Empower as its candidate where no line fires pays a Technique for nothing, as one that names
 Hew or Press does. This step decides on such files with those above.
+
+Carried from M1-20f: a load holds no rules, so it accepts a Momentum that no play wrote, on a unit whose class does not
+give it or that is incapacitated, and a rule then reads it. It refuses one outside a fight, on a foe, on a unit without a
+class, on oneself, on a unit that is gone, or with turn ends left that the order of turns cannot give. An edited question
+that offers a free take of an ability Momentum does not take loads if the user holds Momentum on the unit it hit, and
+the free take then throws (`InvalidOperationException` from `Resolution.ContinueOnHit`). This step decides on such files
+with those above.
 
 **Done when:**
 - [ ] `SlotEquivalence`, kill-fuzz, `LoadPathKillFuzz`,

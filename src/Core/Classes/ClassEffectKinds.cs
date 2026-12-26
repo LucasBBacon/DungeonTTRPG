@@ -23,6 +23,15 @@ public static class ClassEffectKinds
     /// <summary>Extra damage dice: the kind of the option a class's <c>hewUseCap</c> limits (VG 6.4 rule 7).</summary>
     public const string ExtraDice = "damage.extraDice";
 
+    /// <summary>The target is pushed: a kind of Press, and of the Empower lines that push (VG 6.5, 6.6).</summary>
+    public const string Push = "forcedMovement.push";
+
+    /// <summary>A Technique paid for on Press or Empower gives Momentum (VG 6.7): the kind of the feature that does.</summary>
+    public const string MomentumLoad = "momentum.load";
+
+    /// <summary>Momentum may be cashed in for a free Press or Empower (VG 6.7): the kind of the feature that lets it.</summary>
+    public const string MomentumFree = "cost.free.momentum";
+
     /// <summary>The mover loses its movement left this turn (VG 7.13): the kind of the stance that stops, Bar the Way.</summary>
     public const string StopsMovement = "movement.remainingZero";
 
@@ -54,11 +63,11 @@ public static class ClassEffectKinds
             "attack.noAdjacentDisadvantage",
             "cleave.anyAdjacent",
             "collision.enable",
-            "cost.free.momentum",
+            MomentumFree,
             ExtraDice,
-            "forcedMovement.push",
+            Push,
             "heal.recovery",
-            "momentum.load",
+            MomentumLoad,
             StopsMovement,
             "opportunityAttack.deny",
             "reactionAc.ally",

@@ -418,6 +418,21 @@ public class AskMeTests
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(Snapshot.Save(marked)));
     }
 
+    /// <summary>A free take (M1-20f) is an on-hit question's alone: a reaction's options are decline and take, and no others load.</summary>
+    [Theory]
+    [InlineData("[0,2]")]
+    [InlineData("[0,1,2]")]
+    public void A_reaction_question_with_a_free_take_is_refused(string options)
+    {
+        string json = Snapshot.Save(Ok(ExposedFight(AskA), CleaveBoth).State);
+        const string Good = "\"kind\":\"Reaction\",\"options\":[0,1]";
+        Assert.Contains(Good, json);
+        Snapshot.Load(json);
+        string broken = json.Replace(Good, "\"kind\":\"Reaction\",\"options\":" + options, StringComparison.Ordinal);
+        var ex = Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(broken));
+        Assert.Contains("a reaction decision's options are [0, 1]", ex.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_v8_shrine_decision_still_loads()
     {

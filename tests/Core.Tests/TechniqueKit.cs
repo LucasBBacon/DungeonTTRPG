@@ -121,8 +121,8 @@ internal static class TechniqueKit
         make(SeedWhere(make, Attack, wanted ?? PlainHit));
 
     /// <summary>
-    /// <paramref name="r"/> with every step-7 question it ends on answered: a candidate in <paramref name="take"/> is taken, any
-    /// other declined. The events are the whole use's, the answers' included.
+    /// <paramref name="r"/> with every step-7 question it ends on answered: a candidate in <paramref name="take"/> is taken and
+    /// paid for (never free, so the question must offer that), any other declined. The events are the whole use's, the answers' included.
     /// </summary>
     public static StepResult Landed(RulesContext rules, StepResult r, params string[] take)
     {
@@ -131,7 +131,8 @@ internal static class TechniqueKit
         {
             var next = Engine.Apply(
                 r.State,
-                new AnswerDecisionCommand(pending.Id, take.Contains(r.State.Resolution!.Candidate) ? Resolution.Take : Resolution.Decline),
+                new AnswerDecisionCommand(
+                    pending.Id, pending.Options.IndexOf(take.Contains(r.State.Resolution!.Candidate) ? Resolution.Take : Resolution.Decline)),
                 rules);
             Assert.True(next.Ok, next.Error.ToString());
             r = new StepResult(next.State, [.. r.Events, .. next.Events], CommandError.None);

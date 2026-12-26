@@ -12,7 +12,8 @@ namespace Dungeon.Core.ClassModel;
 /// <summary>
 /// What Empower does on a weapon with the verb <paramref name="VerbId"/> (VG 6.6, 13.1), with its ranks in rising order.
 /// <paramref name="Wave"/> is the verb's; <paramref name="Payable"/> says whether a free allowance, such as a Momentum
-/// cash-in, may pay for the line (a Technique always may); <paramref name="Flag"/> is the mark the line leaves (VG 9.2), null if
+/// cash-in (<see cref="AbilityModel.MomentumRules.Frees"/>),
+/// may pay for the line (a Technique always may); <paramref name="Flag"/> is the mark the line leaves (VG 9.2), null if
 /// it leaves none. <paramref name="PushSquares"/> holds, for each rank, how far it pushes, 0 for a rank that names no
 /// <c>forcedMovement.push</c>; it is empty for a line no rank of which does. No line adds dice or flat damage: a line has
 /// no field for either, and its ranks may not name
@@ -216,7 +217,7 @@ public sealed class EmpowerKind : ContentKind
         return squares.MoveToImmutable();
     }
 
-    private static bool Pushes(OptionRank rank) => rank.EffectKinds.Contains("forcedMovement.push", StringComparer.Ordinal);
+    private static bool Pushes(OptionRank rank) => rank.EffectKinds.Contains(ClassEffectKinds.Push, StringComparer.Ordinal);
 
     // VG 6.6: "No line adds dice or flat damage", which keeps the table under HewCeiling. No kind names flat damage.
     private static void RefuseExtraDice(ContentFile file, string field, ImmutableArray<OptionRank> ranks)

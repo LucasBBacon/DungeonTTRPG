@@ -203,8 +203,8 @@ public class EmpowerReplayTests
     }
 
     /// <summary>
-    /// Whatever is answered, over 60 seeds of each line's scene under every policy, with foes that may fall: a hit pays for at most
-    /// one charge; a line acts only on a hit that paid for Empower, by the verb of that weapon; Empower paid for with no line is a
+    /// Whatever is answered, over 60 seeds of each line's scene under every policy, with foes that may fall: a hit takes at most
+    /// one charge; a line acts only on a hit that took Empower, by the verb of that weapon; Empower taken with no line is a
     /// hit whose own target fell; no hit moves its target more than 2 squares, the most that a weapon or a line of these scenes
     /// gives, so no two are summed; <c>ifKills</c> never pays for Empower; and every state on
     /// the way loads as it was saved. Each line acts, and each of the cases is met: a target that fell, a saved state with a live
@@ -239,7 +239,11 @@ public class EmpowerReplayTests
                 var paid = new List<string>();
                 foreach (var hit in Hits(played.Events))
                 {
-                    string[] charges = [.. hit.OfType<AbilityCostPaid>().Select(p => p.AbilityId).Where(id => Shipped.Ability(id).Cost.Kind == CostKind.OnHit)];
+                    string[] charges =
+                    [
+                        .. hit.OfType<AbilityCostPaid>().Select(p => p.AbilityId).Where(id => Shipped.Ability(id).Cost.Kind == CostKind.OnHit),
+                        .. hit.OfType<MomentumCashedIn>().Select(c => c.AbilityId), // with an empty pool, the take is a free one (M1-20f)
+                    ];
                     Assert.True(charges.Length <= 1, at);
                     paid.AddRange(charges);
                     string[] lines = LinesOf(hit);

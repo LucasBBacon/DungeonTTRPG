@@ -99,7 +99,8 @@ public static class Harm
     /// then one pass in seq order over the living holders' condition instances: each <c>sourceTied</c> one it was the
     /// source of ends through <c>Conditions.End</c> with <see cref="ConditionEndReason.SourceGone"/>, and each one
     /// sustained by an instance removed with it (CO 5.1: a sustained condition ends with its sustainer) with
-    /// <see cref="ConditionEndReason.Ended"/>, Steeled following a hard one. Every other condition instance keeps its
+    /// <see cref="ConditionEndReason.Ended"/>, Steeled following a hard one; then every Momentum against it ends (M1-20f;
+    /// <see cref="MomentumEnded"/>). Every other condition instance keeps its
     /// source id and recorded faction. In the turn order, a slot before
     /// the current one moves the current index back by 1. The current slot itself leaves the index on its successor
     /// (or on the order's length when it was the last slot) and sets <see cref="CombatState.TurnVacated"/>, with no <see cref="TurnEnded"/> (a dead unit has no turn-end step, CO 5.4)
@@ -191,6 +192,7 @@ public static class Harm
             }
         }
 
+        s = AbilityModel.MomentumRules.TargetGone(s, dead, events);
         return (s, events.ToImmutable());
     }
 }

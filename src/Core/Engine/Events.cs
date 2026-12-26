@@ -195,6 +195,42 @@ public sealed record MovementStopped(UnitId Mover, UnitId By, string StanceId) :
 public sealed record EmpowerApplied(UnitId Unit, UnitId Target, string VerbId) : GameEvent;
 
 /// <summary>
+/// <paramref name="Unit"/> has Momentum against <paramref name="Target"/>, in place of any it held (VG 6.7; M1-20f): its hit with
+/// a Technique paid on Press or Empower has resolved. Raised after what the hit does to its target
+/// (<see cref="EmpowerApplied"/>) and before a Skewer or a Cleave. It raises no rule event.
+/// </summary>
+public sealed record MomentumGained(UnitId Unit, UnitId Target) : GameEvent;
+
+/// <summary>
+/// <paramref name="Unit"/> took <paramref name="AbilityId"/>, Press or Empower, free on its hit on <paramref name="Target"/>, and
+/// the Momentum it held there is gone (VG 6.7, a signature event of VG 7.1; M1-20f). It stands where a paid charge has its
+/// <see cref="AbilityCostPaid"/>, before the hit's damage. It raises no rule event.
+/// </summary>
+public sealed record MomentumCashedIn(UnitId Unit, UnitId Target, string AbilityId) : GameEvent;
+
+/// <summary>Why a Momentum ended without being cashed in (VG 6.7).</summary>
+public enum MomentumEndReason
+{
+    /// <summary>The holder's next turn ended.</summary>
+    Expired,
+
+    /// <summary>The target died. A target that is Downed or flees comes with M2.</summary>
+    TargetGone,
+
+    /// <summary>The holder became incapacitated.</summary>
+    OwnerIncapacitated,
+
+    /// <summary>The fight ended.</summary>
+    CombatEnded,
+}
+
+/// <summary>
+/// The Momentum <paramref name="Unit"/> held against <paramref name="Target"/> ended for <paramref name="Reason"/>, unused (VG
+/// 6.7; M1-20f). It raises no rule event. A holder that dies leaves the state with its Momentum and raises none.
+/// </summary>
+public sealed record MomentumEnded(UnitId Unit, UnitId Target, MomentumEndReason Reason) : GameEvent;
+
+/// <summary>
 /// The use of <paramref name="AbilityId"/> by <paramref name="User"/> has resolved every target (AB 14.3). It raises the
 /// rule event <c>abilityResolved</c>, whose subject is the user. A use stopped by a run end has none.
 /// </summary>

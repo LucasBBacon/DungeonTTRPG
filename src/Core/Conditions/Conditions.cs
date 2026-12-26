@@ -445,7 +445,7 @@ public static partial class Conditions
     /// </list>
     /// Then every unit's <see cref="Unit.HardTurnsLostThisFight"/> resets to 0 (CO 5.7), and its
     /// <see cref="Unit.FrightenedBy"/> and <see cref="Unit.Rallied"/> clear (M1-14a plan call 1), as do its
-    /// <see cref="Unit.RoundMarks"/> (M1-16c-2 lead's call 2) and <see cref="Unit.EmpowerMarks"/> (M1-20e). The messages are returned to
+    /// <see cref="Unit.RoundMarks"/> (M1-16c-2 lead's call 2), <see cref="Unit.EmpowerMarks"/> (M1-20e) and <see cref="Unit.Momentum"/> (M1-20f). The messages are returned to
     /// be held; combat start sorts them (<see cref="SortHeld"/>) and emits them after <see cref="CombatStarted"/>. Throws
     /// <see cref="InvalidOperationException"/> as <see cref="Read"/> does, or when a switch would put a record's in-combat
     /// duration that breaks the party-facing band on a party holder, or that rolls a repeat save on an instance with no
@@ -501,9 +501,9 @@ public static partial class Conditions
         s = s with
         {
             Units = s.Units.Select(u =>
-                u.HardTurnsLostThisFight == 0 && u.FrightenedBy.Length == 0 && u.Rallied.Length == 0 && u.RoundMarks.Length == 0 && u.EmpowerMarks.Length == 0
+                u.HardTurnsLostThisFight == 0 && u.FrightenedBy.Length == 0 && u.Rallied.Length == 0 && u.RoundMarks.Length == 0 && u.EmpowerMarks.Length == 0 && u.Momentum is null
                     ? u
-                    : u with { HardTurnsLostThisFight = 0, FrightenedBy = [], Rallied = [], RoundMarks = [], EmpowerMarks = [] }).ToImmutableArray(),
+                    : u with { HardTurnsLostThisFight = 0, FrightenedBy = [], Rallied = [], RoundMarks = [], EmpowerMarks = [], Momentum = null }).ToImmutableArray(),
         };
         return (held.ToImmutable(), s);
     }

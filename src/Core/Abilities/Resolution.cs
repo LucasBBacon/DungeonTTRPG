@@ -40,6 +40,12 @@ internal static class Resolution
     internal const int Take = 1;
 
     /// <summary>
+    /// The option of a <see cref="DecisionKind.OnHit"/> decision that takes the asked Press or Empower free, for the user's
+    /// Momentum (M1-20f; VG 6.7). It is listed only where <see cref="MomentumRules.Frees"/> allows it.
+    /// </summary>
+    internal const int TakeFree = 2;
+
+    /// <summary>
     /// Resolves <paramref name="ability"/> used by <paramref name="user"/> on <paramref name="target"/>, which
     /// <see cref="AbilityUse.CheckTarget"/> has accepted on <paramref name="s"/>. Events: <see cref="AbilityUsed"/>;
     /// <see cref="AbilityCostPaid"/> (the cost's bits on the budget, then the pool spend through
@@ -74,7 +80,8 @@ internal static class Resolution
     /// <c>[0 = decline, 1 = take]</c>, source the reactor's square), <see cref="DecisionRequested"/> is the last event, and
     /// the target's roll event and everything after it wait for <see cref="Continue"/>. A weapon hit may suspend at step 7
     /// instead, after <see cref="AttackRolled"/>, on a <see cref="DecisionKind.OnHit"/> decision for the user (same
-    /// options, source the user's square); its damage and everything after it wait for <see cref="ContinueOnHit"/>.
+    /// options, or with <c>2 = take free</c> beside or in place of <c>1</c>, M1-20f; source the user's square); its
+    /// damage and everything after it wait for <see cref="ContinueOnHit"/>.
     /// </para>
     /// <para>
     /// For an <paramref name="opener"/> (plan calls 6 and 8; M1-10 rulings record 5, step 8), <paramref name="s"/> is the
@@ -302,7 +309,9 @@ internal static class Resolution
     /// and raises <see cref="AbilityCostPaid"/> with the default charge and no second <see cref="AbilityUsed"/>; for an
     /// opener before round 1, a <see cref="RefillTag.Turn"/> pool spend is merged into
     /// <see cref="OpenerCharge.TurnPools"/> (sorted by pool id, counts summed); a candidate the frame's weapon grants
-    /// (M1-16e-3) is paid by the item too (<see cref="PayCharge"/>, <see cref="ItemChargeSpent"/>). The hit then lands
+    /// (M1-16e-3) is paid by the item too (<see cref="PayCharge"/>, <see cref="ItemChargeSpent"/>). Taken <paramref name="free"/>
+    /// (M1-20f), it is paid with the user's Momentum instead (<see cref="MomentumRules.CashIn"/>; no <see cref="AbilityCostPaid"/>),
+    /// and gives none. The hit then lands
     /// (<see cref="LandWeapon"/>) with the candidate as its charge: its damage joins step 8, paid for before the roll (W 7.5
     /// step 7), its forced parts join step 10, and its save or its
     /// effects come after the weapon's own effects (step 11). Declining asks about
@@ -317,10 +326,12 @@ internal static class Resolution
     /// the ability is a weapon attack with an attack mode, the candidate's cost is <c>onHit</c>, the plan uses the
     /// frame's weapon instance, roll mode and roll ability, and the user holds the candidate or the frame's weapon grants
     /// it on this plan (<see cref="ItemPools.Grants"/>; M1-16e-3 lead's call 20). A frame that names a second target belongs to
-    /// a user that has made a Cleave this turn (M1-20d; the key <c>verb.cleave</c>).
+    /// a user that has made a Cleave this turn (M1-20d; the key <c>verb.cleave</c>). A free take is one that
+    /// <see cref="MomentumRules.Frees"/> allows (M1-20f).
     /// </para>
     /// </summary>
-    internal static (ImmutableArray<GameEvent> Events, GameState Next) ContinueOnHit(RulesContext rules, GameState s, bool take)
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) ContinueOnHit(
+        RulesContext rules, GameState s, bool take, bool free = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -380,7 +391,18 @@ internal static class Resolution
         }
 
         AbilityDefinition? charge = null;
-        if (take)
+        if (take && free)
+        {
+            if (!MomentumRules.Frees(rules, s, frame.User, target, plan, onHit))
+            {
+                throw new InvalidOperationException(
+                    $"Unit {frame.User.Value} has no Momentum on unit {target.Value} that takes \"{onHit.Id}\" free.");
+            }
+
+            s = MomentumRules.CashIn(s, frame.User, onHit, events);
+            charge = onHit;
+        }
+        else if (take)
         {
             (s, var pools) = PayCharge(rules, s, frame.User, onHit, GrantorOf(rules, s, frame.User, onHit.Id, plan, role), events);
             s = ChargeOpener(rules, s, frame.User, pools);
@@ -388,15 +410,15 @@ internal static class Resolution
         }
         else if (NextOnHit(rules, s, frame.User, target, attack, plan, role, frame.Candidate) is { } next)
         {
-            s = Suspend(s, frame with { Candidate = next }, events, DecisionKind.OnHit, frame.User);
+            s = Suspend(s, frame with { Candidate = next.Id }, events, DecisionKind.OnHit, frame.User, next.Options);
             return (events.ToImmutable(), s);
         }
 
         s = cleaving
             ? CleaveClosed(
-                CleaveLanded(rules, s, use, target, plan, result, charge, events), use.User, target, plan, hit: true,
+                CleaveLanded(rules, s, use, target, plan, result, charge, free, events), use.User, target, plan, hit: true,
                 frame.PrimaryExploit, events)
-            : LandWeapon(rules, s, use, target, plan, result, events, charge);
+            : LandWeapon(rules, s, use, target, plan, result, events, charge, free);
         if (s.Resolution is { } again && s.Ended is null)
         {
             // M1-16c-2 Task 11: the landing's Cleave asked, in its target's window or at its own step 7 (M1-20d), so the
@@ -453,10 +475,12 @@ internal static class Resolution
     /// <c>onHit</c>, that it can pay (<see cref="AbilityUse.Payable"/>, from the item's pool for a grant:
     /// <see cref="GrantorOf"/>) and that is not predictably void on <paramref name="attack"/>'s hit on
     /// <paramref name="target"/> (<see cref="WeaponAttack.ChargeVoid"/>, lead's call 11), when the user is a party unit
-    /// in a fight that has not ended, on its own turn or as the opener before round 1; null otherwise. A foe is never
+    /// in a fight that has not ended, on its own turn or as the opener before round 1; null otherwise. With it come the
+    /// decision's options: decline, take where it can pay, and take free where its Momentum allows it
+    /// (<see cref="MomentumRules.Frees"/>; M1-20f), which is enough by itself, so an empty pool still asks. A foe is never
     /// asked (until M1-23), and off its own turn the policy reader <see cref="OffTurnCharge"/> takes over (M1-16d-2).
     /// </summary>
-    private static string? NextOnHit(
+    private static (string Id, ImmutableArray<int> Options)? NextOnHit(
         RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition attack, AttackPlan plan, AttackRole role,
         string? after)
     {
@@ -477,11 +501,16 @@ internal static class Resolution
                 continue;
             }
 
-            if (rules.FindAbility(id) is { Cost.Kind: CostKind.OnHit } ability
-                && AbilityUse.Payable(rules, s, user, ability, GrantorOf(rules, s, user, id, plan, role)) == CommandError.None
-                && !WeaponAttack.ChargeVoid(rules, s, user, target, attack, plan, ability))
+            if (rules.FindAbility(id) is not { Cost.Kind: CostKind.OnHit } ability)
             {
-                return id;
+                continue;
+            }
+
+            bool paid = AbilityUse.Payable(rules, s, user, ability, GrantorOf(rules, s, user, id, plan, role)) == CommandError.None;
+            bool free = MomentumRules.Frees(rules, s, user, target, plan, ability);
+            if ((paid || free) && !WeaponAttack.ChargeVoid(rules, s, user, target, attack, plan, ability))
+            {
+                return (id, !free ? [Decline, Take] : paid ? [Decline, Take, TakeFree] : [Decline, TakeFree]);
             }
         }
 
@@ -1415,10 +1444,10 @@ internal static class Resolution
         if (NextOnHit(rules, s, use.User, target, use.Ability, plan, role, after: null) is { } candidate)
         {
             var frame = new AbilityFrame(
-                use.User, use.Ability.Id, use.Target, use.Locked, index, null, setup, roll, candidate, null, [],
+                use.User, use.Ability.Id, use.Target, use.Locked, index, null, setup, roll, candidate.Id, null, [],
                 Harmful: false, Mode: use.Mode, Weapon: plan.Source.Instance, AttackAbility: plan.Spec.Ability, Aim: plan.Aim,
                 DeclineVerb: use.DeclineVerb);
-            return Suspend(s, frame, events, DecisionKind.OnHit, use.User);
+            return Suspend(s, frame, events, DecisionKind.OnHit, use.User, candidate.Options);
         }
 
         if (OffTurnCharge(rules, s, use.User, target, use.Ability, plan, role, result.Crit) is var (charge, grantor))
@@ -1456,11 +1485,13 @@ internal static class Resolution
     /// contributed and the target moved, Driving (step 14, M1-16e-2 lead's call 18) steps the user into the vacated square
     /// (<see cref="WeaponAttack.DriveSquare"/> on the state just before step 10, then <see cref="Driven"/>), after the
     /// Cleave block and before step 15. A class's Empower (M1-20e; <see cref="RulesContext.IsEmpower"/>) puts its verb's line in
-    /// the plan (<see cref="EmpowerRules.On"/>), which steps 9 to 12 read; <see cref="EmpowerApplied"/> follows step 11.
+    /// the plan (<see cref="EmpowerRules.On"/>), which steps 9 to 12 read; <see cref="EmpowerApplied"/> follows step 11, and after it the
+    /// Momentum that a paid Press or Empower gives (M1-20f; <see cref="MomentumRules.Set"/>), one taken <paramref name="free"/>
+    /// giving none.
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
-        ImmutableArray<GameEvent>.Builder events, AbilityDefinition? charge = null)
+        ImmutableArray<GameEvent>.Builder events, AbilityDefinition? charge = null, bool free = false)
     {
         plan = charge is null ? plan : EmpowerRules.On(rules, s, use.User, target, use.Ability, plan, charge);
         s = RecordAttackFacts(rules, s, use, target, plan, events);
@@ -1509,8 +1540,9 @@ internal static class Resolution
         }
 
         // What the hit's own charge leaves is written here, before step 12: a Cleave may stop at its own step 7, and
-        // ContinueOnHit then goes on without coming back to this hit. Momentum (M1-20f) is set here too.
+        // ContinueOnHit then goes on without coming back to this hit.
         s = EmpowerRules.Applied(s, use.User, target, plan, events);
+        s = MomentumRules.Set(rules, s, use.User, target, free ? null : charge, events);
 
         (s, var skewer) = Skewered(rules, s, use.User, target, use.Ability, plan, result, events, mark);
         pending ??= skewer;
@@ -1849,22 +1881,23 @@ internal static class Resolution
         if (NextOnHit(rules, s, use.User, second, CleaveRecord(use.Ability), cleave, AttackRole.Cleave, after: null) is { } candidate)
         {
             var frame = new AbilityFrame(
-                use.User, use.Ability.Id, use.Target, use.Locked, use.Locked.IndexOf(primary), null, setup, roll, candidate, null, [],
+                use.User, use.Ability.Id, use.Target, use.Locked, use.Locked.IndexOf(primary), null, setup, roll, candidate.Id, null, [],
                 Harmful: false, Mode: use.Mode, Weapon: cleave.Source.Instance, AttackAbility: cleave.Spec.Ability,
                 Aim: cleave.Aim, DeclineVerb: use.DeclineVerb, Secondary: second, PrimaryExploit: exploit);
-            return (Suspend(s, frame, events, DecisionKind.OnHit, use.User), null);
+            return (Suspend(s, frame, events, DecisionKind.OnHit, use.User, candidate.Options), null);
         }
 
-        return (CleaveLanded(rules, s, use, second, cleave, result, charge: null, events), true);
+        return (CleaveLanded(rules, s, use, second, cleave, result, charge: null, free: false, events), true);
     }
 
     // A Cleave's hit on `second` lands (CleaveStruck, and ContinueOnHit once its step 7 is answered; M1-20d): the crit
     // guard's charge, then step 8, the Cleave plan's parts and the taken `charge`'s (WeaponAttack.ChargeDamage), then, for a
     // charge on a target that stands, its forced movement (step 10) and its effects or its save (step 11), as LandWeapon
-    // lands them. The record adds nothing (CleaveRecord), and a Cleave has no other verb and takes no Exploit.
+    // lands them, and the Momentum it gives unless it was taken `free` (M1-20f). The record adds nothing (CleaveRecord), and a Cleave has no other verb
+    // and takes no Exploit.
     private static GameState CleaveLanded(
         RulesContext rules, GameState s, InFlight use, UnitId second, AttackPlan cleave, AttackResult result,
-        AbilityDefinition? charge, ImmutableArray<GameEvent>.Builder events)
+        AbilityDefinition? charge, bool free, ImmutableArray<GameEvent>.Builder events)
     {
         s = CritGuardSpent(rules, s, second, cleave, result.Roll, events);
         var bare = use with { Ability = CleaveRecord(use.Ability) };
@@ -1877,7 +1910,7 @@ internal static class Resolution
             (s, _) = LandRest(rules, s, bare, second, parts, new DamageEvent(TransformUsed: false), charge, events);
         }
 
-        return s;
+        return MomentumRules.Set(rules, s, use.User, second, free ? null : charge, events);
     }
 
     // The record a Cleave's hit is made with: `ability` without its own damage, effects and forced movement, which are the
@@ -2085,12 +2118,13 @@ internal static class Resolution
 
     // The use held (plan call 12): the frame, and a decision of `kind` for `decider`, on its square, options
     // [0 = decline, 1 = take]: a reaction decision for the asked reactor (the frame's locked unit at its index), or an
-    // on-hit decision for the user (M1-16b-2 Task 17; WA-52).
+    // on-hit decision for the user (M1-16b-2 Task 17; WA-52), whose `options` are NextOnHit's (M1-20f: 2 = take free).
     private static GameState Suspend(
-        GameState s, AbilityFrame frame, ImmutableArray<GameEvent>.Builder events, DecisionKind kind, UnitId decider)
+        GameState s, AbilityFrame frame, ImmutableArray<GameEvent>.Builder events, DecisionKind kind, UnitId decider,
+        ImmutableArray<int> options = default)
     {
         var unit = s.FindUnit(decider)!;
-        var decision = new PendingDecision(new DecisionId(s.NextDecisionId), unit.Id, kind, [Decline, Take], unit.Pos);
+        var decision = new PendingDecision(new DecisionId(s.NextDecisionId), unit.Id, kind, options.IsDefault ? [Decline, Take] : options, unit.Pos);
         events.Add(new DecisionRequested(decision));
         return s with { Pending = decision, Resolution = frame, NextDecisionId = checked(s.NextDecisionId + 1) };
     }

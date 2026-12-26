@@ -326,7 +326,8 @@ public static partial class Conditions
 
     // Plan call 6, in step 9's after-insert before onApply: when the application made its target incapacitated (it was
     // not before the insert, `before`, and is now), the target's Hidden and Dodging and every Grappled whose source is the
-    // target end, in seq order, with Ended (Grappling follows through the link). A refresh is not a gain.
+    // target end, in seq order, with Ended (Grappling follows through the link), then the Momentum it holds (M1-20f; VG 6.7).
+    // A refresh is not a gain.
     private static (ImmutableArray<GameEvent> Events, GameState Next) IncapacitationSweep(
         RulesContext rules, GameState before, GameState s, UnitId target)
     {
@@ -351,6 +352,9 @@ public static partial class Conditions
             }
         }
 
-        return EndEach(rules, s, due, ConditionEndReason.Ended);
+        var (ended, next) = EndEach(rules, s, due, ConditionEndReason.Ended);
+        var events = ended.ToBuilder();
+        next = AbilityModel.MomentumRules.Ended(next, target, MomentumEndReason.OwnerIncapacitated, events);
+        return (events.ToImmutable(), next);
     }
 }

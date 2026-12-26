@@ -53,7 +53,9 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// <see cref="ClassLevels.Built"/> may have one. <see cref="EmpowerMarks"/> holds what the unit's Empower lines left for the
 /// rest of its turn (M1-20e; VG 6.6, 13.1), live while a mark's turn id is <see cref="GameState.TurnId"/>: sorted ordinal by
 /// verb, then by target id, each pair once, every verb in <see cref="EmpowerMark.Verbs"/>, no target the unit itself, and all
-/// of one turn; held only in combat, and cleared at combat start and combat end.
+/// of one turn; held only in combat, and cleared at combat start and combat end. <see cref="Momentum"/> is the Momentum the
+/// unit holds (M1-20f; VG 6.7), or null: at most one, held only in combat by a party unit with a class, its target another unit
+/// in the state.
 /// </summary>
 public sealed record Unit(
     UnitId Id,
@@ -77,7 +79,8 @@ public sealed record Unit(
     ImmutableArray<RoundKeyUse> RoundMarks = default,
     OnHitPolicy OffTurnOnHit = OnHitPolicy.Never,
     UnitClass? Class = null,
-    ImmutableArray<EmpowerMark> EmpowerMarks = default)
+    ImmutableArray<EmpowerMark> EmpowerMarks = default,
+    Momentum? Momentum = null)
 {
     private readonly ImmutableArray<PoolSpend> _spent = Spent.IsDefault ? [] : Spent;
     private readonly ImmutableArray<string> _abilities = Abilities.IsDefault ? [] : Abilities;
@@ -199,6 +202,17 @@ public readonly record struct EmpowerMark(string Verb, UnitId Target, long TurnI
     public static ImmutableArray<string> Verbs { get; } = [VerbIds.Lunge, VerbIds.Nick, VerbIds.Pry];
 }
 
+/// <summary>
+/// The Momentum a unit holds against <paramref name="Target"/> (M1-20f; VG 6.7, 13.1): <paramref name="TurnEndsLeft"/> counts the
+/// ends of the holder's own turns until it expires, <see cref="Fresh"/> on the turn that sets it and 1 once that turn has ended.
+/// The holder is the unit that paid (VG 9.2), and it changes nothing about the target.
+/// </summary>
+public sealed record Momentum(UnitId Target, int TurnEndsLeft)
+{
+    /// <summary>The turn ends a new Momentum has left: the end of this turn and of the holder's next.</summary>
+    public const int Fresh = 2;
+}
+
 /// <summary>A once-per-round key and the round it was last stamped on (M1-16c-2 lead's call 2; W 20.3).</summary>
 public readonly record struct RoundKeyUse(string Key, long Round);
 
@@ -222,7 +236,8 @@ public readonly record struct DecisionId(int Value);
 /// an "ask me" reaction (M1-11 plan call 12; options <c>[0 = decline, 1 = take]</c>), with the suspended use held in
 /// <see cref="GameState.Resolution"/> or the suspended step in <see cref="GameState.Moving"/> (M1-14b plan call 7);
 /// <see cref="OnHit"/>, whether a party user takes an <c>onHit</c> ability on its weapon attack's hit (W 7.5 step 7;
-/// ruling 4; M1-16b-2 plan calls 17 to 19; options <c>[0 = decline, 1 = take]</c>), with the suspended attack held in
+/// ruling 4; M1-16b-2 plan calls 17 to 19; options <c>[0 = decline, 1 = take]</c>, and <c>2 = take free</c> after them or in
+/// place of <c>1</c> where the user's Momentum allows it, M1-20f), with the suspended attack held in
 /// <see cref="GameState.Resolution"/>. Written by name.
 /// </summary>
 public enum DecisionKind { ShrineBoon, Reaction, OnHit }
@@ -474,6 +489,7 @@ public sealed record GameState(
 
         CheckRoundMarks(units, combat);
         CheckEmpowerMarks(units, combat);
+        CheckMomentum(units, combat);
         CheckOpenerMarks(units, combat);
         CheckResolution(units, combat, pending, resolution, moving, items);
 
@@ -615,7 +631,7 @@ public sealed record GameState(
     /// <c>Resolution.Continue</c>'s): a <see cref="DecisionKind.Reaction"/> decision, whose options are <c>[0, 1]</c>, is
     /// pending exactly when one of <paramref name="resolution"/> and <paramref name="moving"/> is set, never both
     /// (M1-14b plan call 7; a suspended step is checked by <see cref="CheckMoving"/>, and needs a reaction decision), and
-    /// a <see cref="DecisionKind.OnHit"/> decision, also with options <c>[0, 1]</c>, exactly when
+    /// a <see cref="DecisionKind.OnHit"/> decision, with options <c>[0, 1]</c>, <c>[0, 2]</c> or <c>[0, 1, 2]</c> (M1-20f), exactly when
     /// <paramref name="resolution"/> is (M1-16b-2 Task 16); a frame needs combat; its ability and candidate are content
     /// ids; its target is one of the three shapes, well formed; its user is in the state; its locked units are in unit
     /// order, each once, and <see cref="AbilityFrame.Index"/> is within them; the roll is well formed (faces 1 to 20, a
@@ -646,12 +662,21 @@ public sealed record GameState(
         bool reaction = pending?.Kind == DecisionKind.Reaction;
         bool onHit = pending?.Kind == DecisionKind.OnHit;
         bool asking = reaction || onHit;
-        if (asking && (pending!.Options.IsDefault || pending.Options.Length != 2 || pending.Options[0] != 0 || pending.Options[1] != 1))
+        if (reaction && !Lists(pending!.Options, 0, 1))
         {
             throw new ArgumentException(
-                $"Invalid pending decision: {(reaction ? "a reaction" : "an on-hit")} decision's options are [0, 1] (decline, take).",
+                "Invalid pending decision: a reaction decision's options are [0, 1] (decline, take).", nameof(pending));
+        }
+
+        // M1-20f: 2 takes the candidate free, for Momentum (CheckOnHit).
+        if (onHit && !Lists(pending!.Options, 0, 1) && !Lists(pending.Options, 0, 2) && !Lists(pending.Options, 0, 1, 2))
+        {
+            throw new ArgumentException(
+                "Invalid pending decision: an on-hit decision's options are [0, 1], [0, 2] or [0, 1, 2] (decline, take, take free).",
                 nameof(pending));
         }
+
+        static bool Lists(ImmutableArray<int> options, params int[] wanted) => !options.IsDefault && options.AsSpan().SequenceEqual(wanted);
 
         // M1-14b plan call 7: a pending reaction decision holds exactly one frame, a suspended use or a suspended step.
         if (resolution is not null && moving is not null)
@@ -907,6 +932,14 @@ public sealed record GameState(
                 throw new ArgumentException(
                     $"Invalid frame: the secondary target {second.Value} of an on-hit frame is of the user's faction.", param);
             }
+        }
+
+        // M1-20f (VG 6.7): a free take is offered on the unit the user holds Momentum against. Whether the candidate is one
+        // that Momentum takes needs the rules (ContinueOnHit).
+        if (pending.Options.Contains(2) && user.Momentum?.Target != (f.Secondary ?? f.Locked[f.Index]))
+        {
+            throw new ArgumentException(
+                $"Invalid frame: the on-hit decision offers a free take, but the user {user.Id.Value} holds no momentum on the unit it hit.", param);
         }
 
         if (user.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)
@@ -1504,6 +1537,59 @@ public sealed record GameState(
             {
                 throw new ArgumentException(
                     $"Invalid units: unit {unit.Id.Value} holds a '{unit.EmpowerMarks[0].Verb}' empower mark outside combat.", nameof(units));
+            }
+        }
+    }
+
+    // M1-20f (VG 6.7): Momentum is set on the holder's own turn, by a Technique only a party unit with a class pays for, and
+    // ends with its target or the fight. Both turn ends are left while the turn that set it runs, the opener's strike being part
+    // of its round-1 turn; so one is left only once a turn of the holder's has ended. Whether the class gives Momentum, and
+    // whether the holder is incapacitated, needs the rules, which a load does not have.
+    private static void CheckMomentum(ImmutableArray<Unit> units, CombatState? combat)
+    {
+        foreach (var unit in units)
+        {
+            if (unit.Momentum is not { } momentum)
+            {
+                continue;
+            }
+
+            string who = $"Invalid units: unit {unit.Id.Value} holds momentum";
+            if (combat is null)
+            {
+                throw new ArgumentException($"{who} outside combat.", nameof(units));
+            }
+
+            if (unit.Faction != Faction.Party || unit.Class is null)
+            {
+                throw new ArgumentException($"{who}; only a party unit with a class does.", nameof(units));
+            }
+
+            if (momentum.Target == unit.Id)
+            {
+                throw new ArgumentException($"{who} on itself.", nameof(units));
+            }
+
+            if (!units.Any(u => u.Id == momentum.Target))
+            {
+                throw new ArgumentException($"{who} on unit {momentum.Target.Value}, which is not in the state.", nameof(units));
+            }
+
+            if (momentum.TurnEndsLeft is < 1 or > Momentum.Fresh)
+            {
+                throw new ArgumentException($"{who} with {momentum.TurnEndsLeft} turn ends left; it is 1 or 2.", nameof(units));
+            }
+
+            if (momentum.TurnEndsLeft == Momentum.Fresh)
+            {
+                if (!combat.HoldsTurn(unit.Id) && unit.Opener is null)
+                {
+                    throw new ArgumentException($"{who} with 2 turn ends left off its own turn.", nameof(units));
+                }
+            }
+            else if (combat.Round == 1 && combat.Order.IndexOf(unit.Id) >= combat.Current)
+            {
+                throw new ArgumentException($"{who} with 1 turn end left before its first turn end.", nameof(units));
             }
         }
     }
