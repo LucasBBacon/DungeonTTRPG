@@ -5878,9 +5878,9 @@ command logs are refused.** Done-when box 3 of M1-20 is ticked, and with it ever
 
 **Told to the owner, decided by the lead under the standing delegation.** The points below, the plan calls and the carries
 are the lead's decisions, and each can still be changed. Three rest on older rulings, and there the lead decided only what those
-left open: one charge a hit is M1-16b's owner answer 7; that a charge is spent before the roll and never given back is
-M1-16e's promoted call Q5; and the off-turn policy `ifKills` stays as M1-16e's owner answer 21 has it. The owner has not
-ruled on the rest.
+left open: one charge a hit is M1-16b's owner answer 7; that a charge is paid before the roll is M1-16e's promoted call Q5,
+which is binding, while "never given back" is the lead's (M1-20d call 7); and the off-turn policy `ifKills` stays as
+M1-16e's owner answer 21 has it. The owner has not ruled on the rest.
 1. **The free take is asked about with the paid one,** and also when the hero has no Technique left. Taken, it is the hit's
    one charge: no Hew joins it.
 2. **It is offered only where the paid take would do something.** With the longsword, whose Parry line waits for VG-18, only
@@ -5894,7 +5894,8 @@ ruled on the rest.
 7. **Momentum against an ally is possible,** because the attack action may strike an ally. It is also the only Momentum that a
    won fight finds still held. A fight won on the hero's own turn ends that turn first, so a Momentum with one turn end left
    is reported as expired, not as ended by the fight.
-8. **On another unit's turn nothing touches it.** The standing policy pays Techniques as before and never takes one free.
+8. **A hit off the hero's turn neither gives nor uses it.** The standing policy pays Techniques as before and never takes one
+   free. On any unit's turn, its target's death or the hero's incapacitation still ends it.
 
 FYIs for the owner (no answer needed):
 - The client's decision panel would call the paid and the free take both "Take". The demo cannot reach the question; M1-25
@@ -5909,12 +5910,14 @@ Plan calls (the plan gives the reasons):
 1. The expiry is a count of the holder's own turn ends left.
 2. An opener's strike is part of the round-1 turn.
 3. What Momentum is about, and who has it, comes from the content.
-4. A target that falls gives none; an older one stays.
+4. A target that falls gives none; an older one stays
+   (`MomentumSetTests.A_target_that_falls_gives_none_and_leaves_what_was_held`; on a Cleave's hit,
+   `MomentumSetTests.A_Cleaves_paid_hit_that_kills_gives_none_and_leaves_what_was_held`).
 5. The cash-in is a third option of the same question, and the hit's one charge.
 6. Momentum is used at the take; nothing is given back.
 7. A new Momentum replaces the old one with one event.
 8. A Cleave's hit sets it and cashes it in; a Skewer's second unit, a collision and a miss do neither.
-9. The off-turn policy neither sets, spends nor ends it.
+9. A hit off the hero's turn neither sets nor spends it; its target's death or the hero's incapacitation still ends it then.
 10. An ally may be its target.
 11. The preview does not change.
 12. The client does not change.
@@ -5935,13 +5938,13 @@ What the whole of M1-20 built of its Implements list, and what is left:
 
 | Id | Built | Left for a later step |
 |---|---|---|
-| VG 6.4 | rules 1 to 6 for the level-1 options; `hewUseCap` and the tuning; `HewCeiling`, `TechniquePickerSize` | `ask`: M1-25; the policy on a Cleave's hit off-turn: M1-23; Practised Hand: M1-21; the reader of `hewUseCap`, the rank validators, the other free effects: M2-04 |
+| VG 6.4 | rules 1 to 6 for the level-1 options; `hewUseCap` and the tuning; `HewCeiling`, `TechniquePickerSize` | `ask`: M1-25; the policy on a Cleave's hit off-turn: M1-23; Practised Hand: M1-21; the reader of `hewUseCap`, the rank validators, the other free effects, the Square Up II pairing: M2-04 |
 | VG 6.5 | Press, Hew and Empower at rank I | rank II, Ram and the other options: M2-04 |
 | VG 6.6 | the nine M1 lines, eight of them in play | Parry's: M2-04 (VG-18); the player's choices: M1-25; rank II and the M2 verbs: M2-04 |
 | VG 6.7 | Momentum | as in the table above |
 | VG 7.2 | Patch Up | Grim Resolve: M1-21; the pool of 2, Stubborn Breath: M2-04 |
-| VG 7.3 | Onslaught | the pool of 2, the Arts: M2-04; the refill: M2-20 |
-| VG 7.4, CL-6 | Bar the Way on an opportunity attack | its price for the AI (VG-16): M1-23; its marker on screen: M1-25; its rates: M1-38; `setHit` and `slipPast`: M2-04 |
+| VG 7.3 | Onslaught | the pool of 2, the Arts, `CampOptionBound`: M2-04; the refill: M2-20 |
+| VG 7.4, CL-6 | Bar the Way on an opportunity attack | its price for the AI (VG-16): M1-23; its marker on screen: M1-25; its rates: M1-38; `nonMinion`: M1-22; `setHit` and `slipPast`: M2-04 |
 | VG 9.2 | the flag block, the equivalence table, `FlagNotCondition` | a row for each new condition: M2-02 and later |
 | VG 11 | the level-1 rules and records | levels 2 and 3: M1-21; the scorer: M1-23; the glints: M1-25; the reports: M1-38 |
 | VG 12.1 | the rows that M1's level-1 records can make | Drive Through's: M1-21; the M2 rows: M2-04 |
@@ -5956,7 +5959,10 @@ share, the share cashed in, with a box); M2-02 (Downed, with a box); M2-04 (the 
 M1-13a, a Technique that applies a condition itself, with a box); M2-10 (a foe that flees, with a box); M2-21 (a companion
 has none, with a box); M2-23 (a Momentum written into a save by hand).
 
-Test numbers that moved: Core.Tests 9,690 to 9,780; Analyzers.Tests 308, unchanged. Renamed:
+Test numbers that moved: Core.Tests 9,690 to 9,780 after Task 7; 9,787 after the final review's fixes. Analyzers.Tests 308,
+unchanged. The seven new cases: `MomentumSetTests.A_Cleaves_paid_hit_that_kills_gives_none_and_leaves_what_was_held`;
+`MomentumEndTests.It_expires_before_the_turn_end_step`, `.A_stunned_holder_loses_it_after_the_conditions_it_sheds` (two) and
+`.The_fights_end_ends_every_holders`; `AskMeTests.A_reaction_question_with_a_free_take_is_refused` (two). Renamed:
 `PersistenceTests.The_save_version_is_twenty_eight` (now `The_save_version_is_twenty_nine`) and
 `RunConfigTests.Gen_version_is_one_and_rules_version_is_forty_one` (now `..._forty_two`). One existing test failed for a
 reason of play and was changed: `EmpowerReplayTests.No_order_of_answers_breaks_the_rules_of_a_line` counts a free take as the

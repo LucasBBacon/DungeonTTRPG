@@ -400,9 +400,9 @@ On a reaction attack `Resolution.OffTurnCharge` skips a condition-applying charg
   carried from M1-20e).
 - [ ] The M2 clauses of Momentum have a test each: a paid Ram sets it and a cash-in takes Ram; a cash-in takes the
   signature option from level 3; Puncture's line is never free; Sure Form's miss and a Retort Strike neither set it nor
-  cash it in; the Square Up II pairing takes a cash-in; `naturalHighFree`, `surge.ramFree` and Arsenal's payable
-  line set none, and a hit that could take one of them or a cash-in spends only the one taken (VG 6.7, 6.4 rule 3;
-  carried from M1-20f).
+  cash it in; a paid Press or Empower on a reaction attack made on the hero's own turn sets none; the Square Up II
+  pairing takes a cash-in; `naturalHighFree`, `surge.ramFree` and Arsenal's payable line set none, and a hit that
+  could take one of them or a cash-in spends only the one taken (VG 6.7, 6.4 rule 3; carried from M1-20f).
 - [ ] A Technique applies a condition record through the object form of `effects`, and the condition names it as its
   source (test; carried from M1-13a through M1-20f).
 

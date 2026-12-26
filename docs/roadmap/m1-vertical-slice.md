@@ -2885,7 +2885,10 @@ Carried from M1-20a-1, by PR:
   (`MomentumSetTests`); until the end of the hero's next turn its own-turn hits on that target may take Press, or the
   weapon's Empower line, free, as a third option of the step-7 question (`MomentumCashInTests`); it ends with its time, its
   target, the holder's incapacitation or the fight (`MomentumEndTests`); one Momentum is saved on the unit
-  (`MomentumStateTests`); replays, saves and the preview (`MomentumReplayTests`). It is set where `EmpowerRules.Applied` is
+  (`MomentumStateTests`); replays, saves and the preview (`MomentumReplayTests`). A paid hit that kills gives none and leaves
+  an older one as it was, on a Cleave's hit too
+  (`MomentumSetTests.A_Cleaves_paid_hit_that_kills_gives_none_and_leaves_what_was_held`).
+  It is set where `EmpowerRules.Applied` is
   called, before a Skewer's second unit and a Cleave's own question
   (`MomentumSetTests.Each_hit_of_a_Cleave_gives_its_own`), and a free Empower asks `EmpowerRules.On` as a paid one does. The
   carry from M1-13a, the Techniques that apply a condition themselves, is written into M2-04, with a box. The
