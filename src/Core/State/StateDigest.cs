@@ -109,7 +109,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(23);
+            w.BeginRecord(24);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -133,6 +133,7 @@ public static class StateDigest
             w.Enum(20, u.OffTurnOnHit);
             w.OptionalRecord(21, u.Class is null ? null : new UnitClassRecord(u.Class));
             w.List(22, u.EmpowerMarks, (e, m) => e.Record(0, new EmpowerMarkRecord(m)));
+            w.OptionalRecord(23, u.Momentum is null ? null : new MomentumRecord(u.Momentum));
             w.EndRecord();
         }
     }
@@ -275,6 +276,18 @@ public static class StateDigest
             w.String(0, m.Verb);
             w.Int32(1, m.Target.Value);
             w.Int64(2, m.TurnId);
+            w.EndRecord();
+        }
+    }
+
+    // A unit's Momentum (M1-20f): the target and the turn ends left.
+    private sealed class MomentumRecord(Momentum m) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(2);
+            w.Int32(0, m.Target.Value);
+            w.Int32(1, m.TurnEndsLeft);
             w.EndRecord();
         }
     }

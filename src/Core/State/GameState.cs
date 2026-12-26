@@ -53,7 +53,9 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// <see cref="ClassLevels.Built"/> may have one. <see cref="EmpowerMarks"/> holds what the unit's Empower lines left for the
 /// rest of its turn (M1-20e; VG 6.6, 13.1), live while a mark's turn id is <see cref="GameState.TurnId"/>: sorted ordinal by
 /// verb, then by target id, each pair once, every verb in <see cref="EmpowerMark.Verbs"/>, no target the unit itself, and all
-/// of one turn; held only in combat, and cleared at combat start and combat end.
+/// of one turn; held only in combat, and cleared at combat start and combat end. <see cref="Momentum"/> is the Momentum the
+/// unit holds (M1-20f; VG 6.7), or null: at most one, held only in combat by a party unit with a class, its target another unit
+/// in the state.
 /// </summary>
 public sealed record Unit(
     UnitId Id,
@@ -77,7 +79,8 @@ public sealed record Unit(
     ImmutableArray<RoundKeyUse> RoundMarks = default,
     OnHitPolicy OffTurnOnHit = OnHitPolicy.Never,
     UnitClass? Class = null,
-    ImmutableArray<EmpowerMark> EmpowerMarks = default)
+    ImmutableArray<EmpowerMark> EmpowerMarks = default,
+    Momentum? Momentum = null)
 {
     private readonly ImmutableArray<PoolSpend> _spent = Spent.IsDefault ? [] : Spent;
     private readonly ImmutableArray<string> _abilities = Abilities.IsDefault ? [] : Abilities;
@@ -197,6 +200,17 @@ public readonly record struct EmpowerMark(string Verb, UnitId Target, long TurnI
 {
     /// <summary>The verbs whose line leaves a mark, ordinal-sorted: Lunge, Nick and Pry.</summary>
     public static ImmutableArray<string> Verbs { get; } = [VerbIds.Lunge, VerbIds.Nick, VerbIds.Pry];
+}
+
+/// <summary>
+/// The Momentum a unit holds against <paramref name="Target"/> (M1-20f; VG 6.7, 13.1): <paramref name="TurnEndsLeft"/> counts the
+/// ends of the holder's own turns until it expires, <see cref="Fresh"/> on the turn that sets it and 1 once that turn has ended.
+/// The holder is the unit that paid (VG 9.2), and it changes nothing about the target.
+/// </summary>
+public sealed record Momentum(UnitId Target, int TurnEndsLeft)
+{
+    /// <summary>The turn ends a new Momentum has left: the end of this turn and of the holder's next.</summary>
+    public const int Fresh = 2;
 }
 
 /// <summary>A once-per-round key and the round it was last stamped on (M1-16c-2 lead's call 2; W 20.3).</summary>
@@ -474,6 +488,7 @@ public sealed record GameState(
 
         CheckRoundMarks(units, combat);
         CheckEmpowerMarks(units, combat);
+        CheckMomentum(units, combat);
         CheckOpenerMarks(units, combat);
         CheckResolution(units, combat, pending, resolution, moving, items);
 
@@ -1504,6 +1519,59 @@ public sealed record GameState(
             {
                 throw new ArgumentException(
                     $"Invalid units: unit {unit.Id.Value} holds a '{unit.EmpowerMarks[0].Verb}' empower mark outside combat.", nameof(units));
+            }
+        }
+    }
+
+    // M1-20f (VG 6.7): Momentum is set on the holder's own turn, by a Technique only a party unit with a class pays for, and
+    // ends with its target or the fight. Both turn ends are left while the turn that set it runs, the opener's strike being part
+    // of its round-1 turn; so one is left only once a turn of the holder's has ended. Whether the class gives Momentum, and
+    // whether the holder is incapacitated, needs the rules, which a load does not have.
+    private static void CheckMomentum(ImmutableArray<Unit> units, CombatState? combat)
+    {
+        foreach (var unit in units)
+        {
+            if (unit.Momentum is not { } momentum)
+            {
+                continue;
+            }
+
+            string who = $"Invalid units: unit {unit.Id.Value} holds momentum";
+            if (combat is null)
+            {
+                throw new ArgumentException($"{who} outside combat.", nameof(units));
+            }
+
+            if (unit.Faction != Faction.Party || unit.Class is null)
+            {
+                throw new ArgumentException($"{who}; only a party unit with a class does.", nameof(units));
+            }
+
+            if (momentum.Target == unit.Id)
+            {
+                throw new ArgumentException($"{who} on itself.", nameof(units));
+            }
+
+            if (!units.Any(u => u.Id == momentum.Target))
+            {
+                throw new ArgumentException($"{who} on unit {momentum.Target.Value}, which is not in the state.", nameof(units));
+            }
+
+            if (momentum.TurnEndsLeft is < 1 or > Momentum.Fresh)
+            {
+                throw new ArgumentException($"{who} with {momentum.TurnEndsLeft} turn ends left; it is 1 or 2.", nameof(units));
+            }
+
+            if (momentum.TurnEndsLeft == Momentum.Fresh)
+            {
+                if (!combat.HoldsTurn(unit.Id) && unit.Opener is null)
+                {
+                    throw new ArgumentException($"{who} with 2 turn ends left off its own turn.", nameof(units));
+                }
+            }
+            else if (combat.Round == 1 && combat.Order.IndexOf(unit.Id) >= combat.Current)
+            {
+                throw new ArgumentException($"{who} with 1 turn end left before its first turn end.", nameof(units));
             }
         }
     }

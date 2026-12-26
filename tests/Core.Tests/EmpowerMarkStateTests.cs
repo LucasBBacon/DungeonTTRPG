@@ -52,7 +52,7 @@ public class EmpowerMarkStateTests
         var s = With(Fight(), P1, Two);
         string json = Snapshot.Save(s);
         Assert.Contains(
-            "\"empowerMarks\":[{\"verb\":\"verb.lunge\",\"target\":3,\"turnId\":5},{\"verb\":\"verb.pry\",\"target\":3,\"turnId\":5}]}", json);
+            "\"empowerMarks\":[{\"verb\":\"verb.lunge\",\"target\":3,\"turnId\":5},{\"verb\":\"verb.pry\",\"target\":3,\"turnId\":5}],\"momentum\":null}", json);
 
         var loaded = Snapshot.Load(json);
         Assert.Equal(Two, loaded.FindUnit(P1)!.EmpowerMarks.ToArray());
@@ -70,7 +70,7 @@ public class EmpowerMarkStateTests
     {
         string json = Snapshot.Save(Calm());
         Assert.False((U(1, 0, 0) with { EmpowerMarks = default }).EmpowerMarks.IsDefault);
-        Assert.Contains(",\"empowerMarks\":[]}", json);
+        Assert.Contains(",\"empowerMarks\":[],\"momentum\":null}", json);
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(",\"empowerMarks\":[]", "", StringComparison.Ordinal)));
         Assert.Throws<SnapshotFormatException>(
             () => Snapshot.Load(json.Replace("\"empowerMarks\":[]", "\"empowerMarks\":null", StringComparison.Ordinal)));
