@@ -216,7 +216,7 @@ public sealed class EmpowerKind : ContentKind
         return squares.MoveToImmutable();
     }
 
-    private static bool Pushes(OptionRank rank) => rank.EffectKinds.Contains("forcedMovement.push", StringComparer.Ordinal);
+    private static bool Pushes(OptionRank rank) => rank.EffectKinds.Contains(ClassEffectKinds.Push, StringComparer.Ordinal);
 
     // VG 6.6: "No line adds dice or flat damage", which keeps the table under HewCeiling. No kind names flat damage.
     private static void RefuseExtraDice(ContentFile file, string field, ImmutableArray<OptionRank> ranks)

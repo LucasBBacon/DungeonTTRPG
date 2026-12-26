@@ -194,6 +194,13 @@ public sealed record MovementStopped(UnitId Mover, UnitId By, string StanceId) :
 /// </summary>
 public sealed record EmpowerApplied(UnitId Unit, UnitId Target, string VerbId) : GameEvent;
 
+/// <summary>
+/// <paramref name="Unit"/> has Momentum against <paramref name="Target"/>, in place of any it held (VG 6.7; M1-20f): its hit with
+/// a Technique paid on Press or Empower has resolved. Raised after what the hit does to its target
+/// (<see cref="EmpowerApplied"/>) and before a Skewer or a Cleave. It raises no rule event.
+/// </summary>
+public sealed record MomentumGained(UnitId Unit, UnitId Target) : GameEvent;
+
 /// <summary>Why a Momentum ended without being cashed in (VG 6.7).</summary>
 public enum MomentumEndReason
 {

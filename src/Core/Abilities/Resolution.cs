@@ -1456,7 +1456,8 @@ internal static class Resolution
     /// contributed and the target moved, Driving (step 14, M1-16e-2 lead's call 18) steps the user into the vacated square
     /// (<see cref="WeaponAttack.DriveSquare"/> on the state just before step 10, then <see cref="Driven"/>), after the
     /// Cleave block and before step 15. A class's Empower (M1-20e; <see cref="RulesContext.IsEmpower"/>) puts its verb's line in
-    /// the plan (<see cref="EmpowerRules.On"/>), which steps 9 to 12 read; <see cref="EmpowerApplied"/> follows step 11.
+    /// the plan (<see cref="EmpowerRules.On"/>), which steps 9 to 12 read; <see cref="EmpowerApplied"/> follows step 11, and after it the
+    /// Momentum that a paid Press or Empower gives (M1-20f; <see cref="MomentumRules.Set"/>).
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
@@ -1509,8 +1510,9 @@ internal static class Resolution
         }
 
         // What the hit's own charge leaves is written here, before step 12: a Cleave may stop at its own step 7, and
-        // ContinueOnHit then goes on without coming back to this hit. Momentum (M1-20f) is set here too.
+        // ContinueOnHit then goes on without coming back to this hit.
         s = EmpowerRules.Applied(s, use.User, target, plan, events);
+        s = MomentumRules.Set(rules, s, use.User, target, charge, events);
 
         (s, var skewer) = Skewered(rules, s, use.User, target, use.Ability, plan, result, events, mark);
         pending ??= skewer;
@@ -1861,7 +1863,8 @@ internal static class Resolution
     // A Cleave's hit on `second` lands (CleaveStruck, and ContinueOnHit once its step 7 is answered; M1-20d): the crit
     // guard's charge, then step 8, the Cleave plan's parts and the taken `charge`'s (WeaponAttack.ChargeDamage), then, for a
     // charge on a target that stands, its forced movement (step 10) and its effects or its save (step 11), as LandWeapon
-    // lands them. The record adds nothing (CleaveRecord), and a Cleave has no other verb and takes no Exploit.
+    // lands them, and the Momentum it gives (M1-20f). The record adds nothing (CleaveRecord), and a Cleave has no other verb
+    // and takes no Exploit.
     private static GameState CleaveLanded(
         RulesContext rules, GameState s, InFlight use, UnitId second, AttackPlan cleave, AttackResult result,
         AbilityDefinition? charge, ImmutableArray<GameEvent>.Builder events)
@@ -1877,7 +1880,7 @@ internal static class Resolution
             (s, _) = LandRest(rules, s, bare, second, parts, new DamageEvent(TransformUsed: false), charge, events);
         }
 
-        return s;
+        return MomentumRules.Set(rules, s, use.User, second, charge, events);
     }
 
     // The record a Cleave's hit is made with: `ability` without its own damage, effects and forced movement, which are the

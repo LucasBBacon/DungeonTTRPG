@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_forty_one()
+    public void Gen_version_is_one_and_rules_version_is_forty_two()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-20e: Empower is granted, and eight of its lines act.
-        Assert.Equal(41, RulesVersion.Current);
+        // M1-20f: a paid Press or Empower gives Momentum.
+        Assert.Equal(42, RulesVersion.Current);
     }
 }
