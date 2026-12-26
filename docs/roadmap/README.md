@@ -5682,8 +5682,8 @@ Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20e (Empo
 
 ### M1-20e notes for owners
 
-M1-20e ([plan](../superpowers/plans/2026-12-25-m1-20e-empower.md)). PR: (filled in by the lead). It is the sixth of seven
-PRs for M1-20.
+M1-20e ([plan](../superpowers/plans/2026-12-25-m1-20e-empower.md)). PR:
+[#147](https://github.com/LucasBBacon/DungeonTTRPG/pull/147). It is the sixth of seven PRs for M1-20.
 
 **What was built.** The Vanguard holds its third Technique, Empower. Its text in the game: "The weapon's verb gains its
 Empower line on this hit." When a weapon hit could do more by its verb, the hero is asked whether to pay one Technique for
