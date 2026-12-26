@@ -5865,8 +5865,8 @@ Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20f (Mome
 
 ### M1-20f notes for owners
 
-M1-20f ([plan](../superpowers/plans/2026-12-26-m1-20f-momentum.md)). PR: (filled in by the lead). It is the last of seven
-PRs for M1-20.
+M1-20f ([plan](../superpowers/plans/2026-12-26-m1-20f-momentum.md)). PR:
+[#148](https://github.com/LucasBBacon/DungeonTTRPG/pull/148). It is the last of seven PRs for M1-20.
 
 **What was built.** Momentum, the Vanguard's one combo. Its text in the game: "On your turn, when you pay a Technique for
 Press or Empower, your next hit on that target on your own turn, before the end of your next turn, may take Press or Empower
