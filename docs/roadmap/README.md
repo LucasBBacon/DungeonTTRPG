@@ -5812,9 +5812,54 @@ Deferred minors, known before the build. The first two name no step, on purpose.
   - `GameState.MarkEmpower`, a mark that is already held is not written twice: the line is not offered while its mark is
     live. Owed by M2-04, with the first mark that outlasts a turn.
 
-Deferred minors of the task reviews: (filled in by the lead).
+Deferred minors of the task reviews, by task. None changes what ships:
+- Task 1: three rows of the refused-marks theory expect a substring that other refusals also contain; while the turn is
+  vacated a mark of the current turn loads on any unit, where the comment says the last holder (M2-23);
+  `CheckEmpowerMarks` tests for a fight inside its unit loop.
+- Task 2: `EmpowerLine.RankAt` repeats `OptionDefinition.RankAt`; `forcedMovement.push` is written as a literal a third
+  time.
+- Task 3: `PrepareSave` and `RollModeOf` take their two flags in opposite orders; `SavesWorse` reads through a double
+  negative; the fallback arm of the composite-lockout test has no comment.
+- Task 4: the Cleave arm of `WeaponAttack.SecondOf` asks whether the plan is Empowered and the Skewer arm asks the
+  line's verb, and only the Cleave arm reads the target and the ability; the judgement from a pushed first target is
+  tested for Cleave alone, since no shipped attack record has a push of its own.
+- Task 5: the new early return in `StepTenOf` comes before the test that the unit exists.
+- Task 6: the insertion loop of `GameState.MarkEmpower` is hard to read (its order is now pinned by a test);
+  `NickThrowGains` copies the state before its cheap tests; `MarkEmpower` documents that its unit holds the turn and
+  does not assert it.
+- Task 9: five of the fuzz's tallies are summed over all scenes, and `spared` counts Cleave and Receive scenes only; the
+  Nick preview scene relies on seed 1 hitting; `Play` drops a refused command without a word; the tallies were not
+  compared with the prototype's.
+- All tasks: several tests hold many scenes in one fact, so a first failure hides the later ones. The texts are the
+  plan's.
+- From the re-review: two summary lines of `TechniqueChoiceTests` are over 120 characters, and
+  `A_weapon_with_a_line_that_acts_is_asked_about_Empower_first` keeps "first" in its name, true of the warhammer it
+  uses; the plan's own copies of the notes and of the `Versions.cs` sentence were not all brought up to the merged text,
+  and the plan stays as written.
 
-Final review: (filled in by the lead).
+Final review: four code areas over the whole branch (the step-7 lines; the marks and the state; content, loading, the
+grant and the versions; the tests, with new mutations) and two document areas (the carries and the roadmap; the notes,
+the specs and the content README). No Critical finding. One Important finding, a missing test: nothing pinned the order
+of the marks when a new mark sorts before one already held, which play reaches (the second foe marked first, or two mark
+weapons in one turn) and which a later slip would turn into a save that does not load. One fix wave, two commits, closed
+it and these gaps:
+- the preview of an opportunity attack now refuses for a mover that holds the Lunge mark on the holder, as the walk does
+  (`AbilityUse.PreviewReaction`; call 19 said the preview reads the marks, and this reader had been missed);
+- `content.CL122.UngrantedClassLink` asks no grant of a link above the built levels, which no grants row could give;
+- tests for the order of marks, a two-rank line, a weapon that pushes farther than the line, the event before a Skewer's
+  second unit, Lunge, Topple and Receive over a fallen target, the Nick mark and a plain off-hand throw, the fuzz's
+  bound of 2 squares, a marked attack that is seen to be pried, the off-turn refusals, and a weapon's own charge before
+  Empower (13 new cases, 9,690);
+- the sentence of rules 41 and every document that said Empower is asked first: a weapon's own charge comes before it,
+  and it before Hew and Press;
+- the documents: the Nick and Lunge offers that may be paid for nothing have their line in M1-25, the overtaken M1-20d
+  lines are bracketed, the guards that no test catches are five and each names the step that owes its test (M2-03,
+  M2-04, M2-21), and W 7.2 rule 5 has its note.
+
+Both behaviour changes are decided by the lead under the owner's standing delegation; neither changes the outcome of a
+game, so rules stay 41. A scoped re-review of the two commits (code and tests; documents) found every finding answered,
+no assertion weakened, and 16 mutations of its own all caught; its four wording minors are in the list above or were
+left to the plan as history. Three runs of Core.Tests in its clone showed no flaky test and no runtime abort.
 
 Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20f (Momentum and the close).
 
