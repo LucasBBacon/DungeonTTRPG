@@ -124,6 +124,7 @@ public class StateDigestTests
             atShrine with { TurnId = 1 },
             atShrine with { Units = [hero with { LastUsed = [new TurnKeyUse("exploit", 0)] }] },
             atShrine with { Units = [hero with { RoundMarks = [new RoundKeyUse("topple", 1)] }] },
+            atShrine with { Units = [hero with { EmpowerMarks = [new EmpowerMark("verb.pry", new UnitId(2), 1)] }] },
             atShrine with { Units = [hero with { OffTurnOnHit = OnHitPolicy.Always }] },
             atShrine with { Units = [hero with { Class = new UnitClass("class.a") }] },
         ];

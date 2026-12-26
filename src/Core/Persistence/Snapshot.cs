@@ -55,6 +55,7 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 28 (M1-20e): units carry <c>empowerMarks</c>, an array of <c>{verb, target, turnId}</c>.
     /// Version 27 (M1-20c): budgets carry <c>stopped</c>, <c>stopGranted</c> and <c>stopUsed</c>.
     /// Version 26 (M1-20b): budgets carry <c>extraActions</c>.
     /// Version 25 (M1-19b): units carry <c>class</c>, null or the class id and the learned stances.
@@ -98,7 +99,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 27;
+    public const int CurrentVersion = 28;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -163,6 +164,7 @@ public static class Snapshot
                 RoundMarks = u.RoundMarks.Select(k => new RoundKeyUseDto { Key = k.Key, Round = k.Round }).ToArray(),
                 OffTurnOnHit = u.OffTurnOnHit.ToString(),
                 Class = u.Class is null ? null : UnitClassDto.From(u.Class),
+                EmpowerMarks = u.EmpowerMarks.Select(m => new EmpowerMarkDto { Verb = m.Verb, Target = m.Target.Value, TurnId = m.TurnId }).ToArray(),
             }).ToArray(),
             Rng = new RngStreamsDto
             {
@@ -281,7 +283,8 @@ public static class Snapshot
                 [.. PersistenceJson.Need(u.LastUsed, "unit lastUsed").Select(k => PersistenceJson.Need(k, "unit lastUsed entry").ToUse())],
                 [.. PersistenceJson.Need(u.RoundMarks, "unit roundMarks").Select(k => PersistenceJson.Need(k, "unit roundMarks entry").ToUse())],
                 PersistenceJson.ParseEnum<OnHitPolicy>(u.OffTurnOnHit, "unit offTurnOnHit"),
-                u.Class?.ToClass());
+                u.Class?.ToClass(),
+                [.. PersistenceJson.Need(u.EmpowerMarks, "unit empowerMarks").Select(m => PersistenceJson.Need(m, "unit empowerMarks entry").ToMark())]);
             NeedBoonIds(unit.Boons, $"unit {unit.Id.Value} boons");
             units.Add(unit);
         }
@@ -419,7 +422,7 @@ public static class Snapshot
         GameState.CheckClock(phase, step, effects, nextEffectSeq);
         GameState.CheckFloor(floor, state.Config);
         GameState.CheckItems(state.Map, state.Units, items, nextItemId, coin, fightCount);
-        GameState.CheckTurnIds(turnId, state.Units);
+        GameState.CheckTurnIds(turnId, state.Units, combat);
         GameState.CheckSupply(supply);
         GameState.CheckRested(rested, tick, fightCount);
 
@@ -705,6 +708,9 @@ public static class Snapshot
 
         // The unit's class (M1-19b). Required: Save always writes it (as null when the unit has none).
         [JsonPropertyName("class"), JsonPropertyOrder(21), JsonRequired] public UnitClassDto? Class { get; set; }
+
+        // What the unit's Empower lines left for its turn, by verb, then target (M1-20e).
+        [JsonPropertyName("empowerMarks"), JsonPropertyOrder(22), JsonRequired] public EmpowerMarkDto?[]? EmpowerMarks { get; set; }
     }
 
     /// <summary>
@@ -729,6 +735,20 @@ public static class Snapshot
         [JsonPropertyName("turnId"), JsonPropertyOrder(1), JsonRequired] public long? TurnId { get; set; }
 
         public TurnKeyUse ToUse() => new(PersistenceJson.Need(Key, "lastUsed key"), PersistenceJson.Need(TurnId, "lastUsed turnId"));
+    }
+
+    /// <summary>One Empower mark: the line's verb, the target and the turn id (M1-20e).</summary>
+    private sealed class EmpowerMarkDto
+    {
+        [JsonPropertyName("verb"), JsonPropertyOrder(0), JsonRequired] public string? Verb { get; set; }
+        [JsonPropertyName("target"), JsonPropertyOrder(1), JsonRequired] public int? Target { get; set; }
+        [JsonPropertyName("turnId"), JsonPropertyOrder(2), JsonRequired] public long? TurnId { get; set; }
+
+        public EmpowerMark ToMark() =>
+            new(
+                PersistenceJson.Need(Verb, "empowerMarks verb"),
+                new UnitId(PersistenceJson.Need(Target, "empowerMarks target")),
+                PersistenceJson.Need(TurnId, "empowerMarks turnId"));
     }
 
     /// <summary>One round mark: the key and the round it was last stamped on (M1-16c-2 lead's call 2).</summary>

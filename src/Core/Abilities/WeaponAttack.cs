@@ -62,7 +62,7 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// <item><see cref="Forestroke"/> (M1-16e-3 lead's call 21; owner answer 26): whether the attack is the source item's
 /// first of the fight (one more advantage source in <see cref="Setup"/>, with Lunge's); <c>Resolution.RecordAttackFacts</c>
 /// spends its pool. Never on the Cleave plan.</item>
-/// <item><see cref="Ac"/> (M1-17b lead's call 11): what the attack asks of the target's AC, <c>AcAttack.Of(frame.Verb)</c>,
+/// <item><see cref="Ac"/> (M1-17b lead's call 11): what the attack asks of the target's AC, <see cref="WeaponAttack.AcOf"/>,
 /// read once after the Cleave null and never recomputed after the decline; every candidate's <see cref="Setup"/> meets
 /// <see cref="Armour.AC"/> with it.</item>
 /// <item><see cref="Pried"/>: the shield part Pry removed from <see cref="Setup"/>'s target, <see cref="Armour.ShieldPart"/>
@@ -81,6 +81,9 @@ internal readonly record struct ReactionWeapon(AbilityDefinition Ability, Attack
 /// <item><see cref="CritGuard"/> (M1-17g-2; AR 8.1 rule 7): the gear that downgrades a crit against the target
 /// (<see cref="Armour.CritGuardOf"/> on the paid state, so a Replan reproduces it); <see cref="WeaponAttack.AtStepSix"/>
 /// applies it, and the landing spends it.</item>
+/// <item><see cref="Empowered"/> (M1-20e; VG 6.6): the line a paid Empower makes act on this hit, set by
+/// <see cref="EmpowerRules.On"/> alone; <see cref="WeaponAttack.Plan"/> never sets it, so the preview and a hit without
+/// Empower read null.</item>
 /// </list>
 /// </summary>
 internal sealed record AttackPlan(
@@ -100,7 +103,8 @@ internal sealed record AttackPlan(
     int Pried = 0,
     bool PriedInterpose = false,
     GearMode? Gear = null,
-    CritGuard? CritGuard = null)
+    CritGuard? CritGuard = null,
+    EmpoweredLine? Empowered = null)
 {
     /// <summary>Whether a gear effect applied and left the roll at Disadvantage (owner answer OQ2 (b)).</summary>
     internal bool WindowShut => Gear is not null && Setup.Mode == RollMode.Disadvantage;
@@ -235,13 +239,24 @@ internal static class WeaponAttack
 
     /// <summary>
     /// The AC Skewer's second unit <paramref name="second"/> meets on <paramref name="s"/> (W 7.5 step 12; M1-17b lead's
-    /// call 14): <see cref="Armour.AC"/> with the plan's <see cref="AttackPlan.Ac"/>, so Pry would drop the second unit's
-    /// shield part as it drops the primary's, and a declined verb never disagrees with the primary. Resolution's
-    /// <c>Skewered</c> reads it on the state after the key is spent, the preview's <c>SkewerLine</c> on the paid state.
-    /// Unreachable under Pry in M1: a weapon has one verb, and the flail (Pry) has no Skewer.
+    /// call 14): <see cref="Armour.AC"/> with <see cref="AcOf"/> of <paramref name="user"/>'s attack on it with the plan's
+    /// verb. So Pry's Empower line on the first target (M1-20e) leaves the second its shield, and one on the second drops it.
+    /// Resolution's <c>Skewered</c> reads it on the state after the key is spent, the preview's <c>SkewerLine</c> on the paid
+    /// state. A Skewer weapon has no Pry of its own in M1: a weapon has one verb.
     /// </summary>
-    internal static long SecondAc(RulesContext rules, GameState s, UnitId second, AttackPlan plan) =>
-        Armour.AC(rules, s, second, plan.Ac);
+    internal static long SecondAc(RulesContext rules, GameState s, UnitId user, UnitId second, AttackPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return Armour.AC(rules, s, second, AcOf(s, user, second, plan.Verb));
+    }
+
+    /// <summary>
+    /// What an attack of <paramref name="user"/> on <paramref name="target"/> asks of its AC (M1-17b lead's call 11): Pry when
+    /// the attack's <paramref name="verb"/> is Pry, or when the user holds the mark of Pry's Empower line on the target this turn
+    /// (M1-20e; VG 6.6: "your other attacks on this target this turn also have Pry"), whatever the attack is made with. Pure.
+    /// </summary>
+    internal static AcAttack AcOf(GameState s, UnitId user, UnitId target, VerbDefinition? verb) =>
+        GameState.EmpowerMarked(s, user, VerbIds.Pry, target) ? new AcAttack(Pry: true) : AcAttack.Of(verb);
 
     /// <summary>
     /// The ally squares Skewer's line may pass over when made with <paramref name="item"/> (M1-16e-2 lead's call 12; W 18.4
@@ -262,6 +277,18 @@ internal static class WeaponAttack
         }
 
         return most;
+    }
+
+    /// <summary>
+    /// The ally squares the Skewer of <paramref name="plan"/>'s hit may pass over: <see cref="SkewerAllySkipsFor"/> of its source
+    /// item and verb, or the 1 of Skewer's Empower line (M1-20e; VG 6.6) if that is more, never their sum: both let the one line
+    /// pass over an ally.
+    /// </summary>
+    internal static int SkewerAllySkips(RulesContext rules, AttackPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        int skips = SkewerAllySkipsFor(rules, plan.Source.Item, plan.Verb);
+        return IsVerb(plan.Empowered?.Verb, TurnKeys.Skewer) ? Math.Max(skips, 1) : skips;
     }
 
     /// <summary>
@@ -674,6 +701,23 @@ internal static class WeaponAttack
             && Training.IsTrained(rules, s, user, Weapons.FamilyOf(rules, item))
             && !Weapons.IsStrained(rules, s, user, item)
             && !(self.Rank == UnitRank.Minion && Weapons.InertOnMinion(verb));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="plan"/>, <paramref name="ability"/>'s own-turn attack, unlocks the off-hand attack (W 11.3; REC
+    /// ruling 5; M1-16c-2 lead's call 10): the primary attack of an Attack action, with a light main-hand weapon, melee, reach or
+    /// thrown. The landing sets <see cref="TurnBudget.LightAttackAction"/> by it. Pure.
+    /// </summary>
+    internal static bool UnlocksOffHand(AbilityDefinition ability, AttackPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        ArgumentNullException.ThrowIfNull(plan);
+        return plan.Role == AttackRole.Primary
+            && ability.Cost.Kind == CostKind.Attack
+            && plan.Source.Profile is null
+            && plan.Source.Hand == Hand.Main
+            && plan.Source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Throw
+            && ItemRules.IsLight(plan.Source.Item!);
     }
 
     // Whether `user` is a monster: it has a monster attack profile (M1-16b-2 Task 18) for any ability. A monster has no
@@ -1126,7 +1170,7 @@ internal static class WeaponAttack
             : Weapons.AttackAbilities(source.Item, CandidateMode(source));
 
         // M1-17b lead's call 11: the one Pry source, read after the Cleave null and before any option.
-        var ac = AcAttack.Of(frame.Verb);
+        var ac = AcOf(paid, user, target, frame.Verb);
         // M1-17f-2 lead's call 4: the roll-mode cap, decided once per plan, before any option.
         var gear = GearOf(rules, paid, user, target, frame, r, ac);
         // M1-17g-2 lead's call 1: AR 8.1 rule 7's crit guard, decided once per plan beside the gear.
@@ -1368,7 +1412,7 @@ internal static class WeaponAttack
         var role = RoleOf(ability);
         var frame = FrameOf(rules, paid, user, ability, mode, target, role);
         // M1-17b lead's call 11: the same Pry source as Plan's, so the value Plan compares is the value reported here.
-        var ac = AcAttack.Of(frame.Verb);
+        var ac = AcOf(paid, user, target, frame.Verb);
         // M1-17f-2 lead's call 4: Plan's gear, so the post-gear mode is the one valued.
         var gear = GearOf(rules, paid, user, target, frame, role, ac);
         // M1-17g-2 lead's call 7: Plan's crit guard, so a guarded crit is valued as a normal hit.
@@ -1450,11 +1494,12 @@ internal static class WeaponAttack
         bool verbOff = found.Kind == AttackKind.Bash ? Armour.IsStrainedBy(rules, paid, user, item!) : strained;
         var verb = VerbOf(rules, paid, user, found, trained, verbOff, reaction: IsReaction(role));
         // M1-16e-2 lead's call 16 (W 18.4 Paired Throw): the off-hand Nick throw of a Paired Throw weapon is not made
-        // ranged in melee. A main-hand throw, and an off-hand throw Nick does not apply to, keep W 9.2's disadvantage.
+        // ranged in melee; nor, for any weapon, in a turn that holds the mark of Nick's Empower line (M1-20e; VG 6.6). A
+        // main-hand throw, and an off-hand throw Nick does not apply to, keep W 9.2's disadvantage.
         bool pairedThrow = role == AttackRole.OffHand
             && found.Kind == AttackKind.Throw
             && NickApplies(rules, paid, user)
-            && PairedThrowFor(rules, item, verb);
+            && (PairedThrowFor(rules, item, verb) || GameState.EmpowerMarked(paid, user, VerbIds.Nick));
         bool rangedInMelee = found.Kind is AttackKind.Throw or AttackKind.Launcher
             && !item!.Weapon!.PointBlank
             && !pairedThrow
@@ -1522,7 +1567,7 @@ internal static class WeaponAttack
     // post-gear mode.
     // A Cleave candidate (role Cleave) has the flat min(0, Strength) and no Exploit (M1-16c-2 Task 10). The off-hand flat
     // is keyed on role OffHand, not on the hand (M1-16d-1 lead's call 7). `ac` is the plan's one Pry source (M1-17b lead's
-    // call 11): every caller passes AcAttack.Of(frame.Verb).
+    // call 11): every caller passes AcOf of the frame's verb.
     private static Option OptionOf(
         RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, UnitId target, Frame frame, Ability candidate,
         AttackRole role, AcAttack ac, bool gear)
@@ -1566,7 +1611,8 @@ internal static class WeaponAttack
     /// per target) and its save slot is free: <paramref name="reserved"/> is true when a taken charge with a <c>resolve</c>
     /// holds it (M1-16e-3 lead's call 14; W:905-910), and the preview, the decline path, never passes it. No own-turn gate
     /// here: Topple is off on reactions through <see cref="VerbOf"/>. A target whose Sure-Footed is on saves with advantage
-    /// (<see cref="Armour.SaveAdvantageAgainst"/>, M1-17f-1 lead's call 20). An
+    /// (<see cref="Armour.SaveAdvantageAgainst"/>, M1-17f-1 lead's call 20); with Topple's Empower line acting
+    /// (<see cref="AttackPlan.Empowered"/>, M1-20e) the save has disadvantage, and the two cancel. An
     /// <c>autoFail.fortitude</c> target still gets the setup; the caller reads the auto-fail. The preview (on the paid
     /// state) and resolution (after step 8) both read it.
     /// </summary>
@@ -1585,17 +1631,20 @@ internal static class WeaponAttack
 
         long difficulty = Effects.Effects.Number(rules, s, user, "abilityDifficulty");
         return Contests.PrepareSave(
-            rules, s, target, Save.Fortitude, difficulty, Armour.SaveAdvantageAgainst(rules, s, target, CoreConditions.ProneId));
+            rules, s, target, Save.Fortitude, difficulty, Armour.SaveAdvantageAgainst(rules, s, target, CoreConditions.ProneId),
+            extraDisadvantage: IsVerb(plan.Empowered?.Verb, VerbIds.Topple));
     }
 
     /// <summary>
     /// The squares Push moves its target (W 7.1 :659): 1, or the attack's item's <c>pushSquares</c> while Push is on
-    /// (Heavy Push, M1-16e-2): <see cref="PushSquaresFor"/> of the plan's source item and verb.
+    /// (Heavy Push, M1-16e-2): <see cref="PushSquaresFor"/> of the plan's source item and verb. Push's Empower line gives its
+    /// own figure, and the larger of the two counts, never their sum (M1-20e): both say how far the one push goes.
     /// </summary>
     internal static int PushSquares(RulesContext rules, AttackPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return PushSquaresFor(rules, plan.Source.Item, plan.Verb);
+        int squares = PushSquaresFor(rules, plan.Source.Item, plan.Verb);
+        return plan.Empowered is { } line && IsVerb(line.Verb, VerbIds.Push) ? Math.Max(squares, line.PushSquares) : squares;
     }
 
     /// <summary>
@@ -1626,6 +1675,8 @@ internal static class WeaponAttack
     /// <see cref="Plan"/>) and the target is no more than one size larger than <paramref name="user"/>
     /// (<see cref="AbilityUse.TooLarge"/>); the verb-moved drop and the cut to 3 are the plan's
     /// (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>).
+    /// On a Receive with Receive's Empower line acting (M1-20e) the line's push comes last instead; it raises no
+    /// <see cref="VerbFired"/>, as a Receive raises none, and has no size limit, since its text states none.
     /// Resolution reads it after step 9, and the preview on the paid state (assuming the target survives step 8).
     /// </summary>
     internal static StepTen StepTenOf(
@@ -1686,6 +1737,12 @@ internal static class WeaponAttack
             chargeParts = marks.ToImmutable();
         }
 
+        // Receive's Empower line (M1-20e; VG 6.6): the entrant is pushed, verb-sourced, whatever its size.
+        if (plan.Role == AttackRole.Receive && plan.Empowered is { } line && IsVerb(line.Verb, VerbIds.Receive))
+        {
+            return new StepTen(parts.Add(new ForcedPart(ForcedKind.Push, line.PushSquares, VerbSourced: true)), null, chargeParts);
+        }
+
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, VerbIds.Push, StringComparison.Ordinal)
             || s.FindUnit(user) is null || s.FindUnit(target) is null || tooLarge)
         {
@@ -1741,6 +1798,8 @@ internal static class WeaponAttack
     /// least 1), and none of its forced parts contributes (<see cref="ForcedMovement.Contributes"/>) to the step-10 plan of
     /// <see cref="StepTenOf"/> with it, planned on <paramref name="s"/> (the step-7 state; steps 8-9 move nobody, so only a
     /// kill makes the prediction wrong, and a kill stays paid). No plan counts as void. Such a charge is not offered.
+    /// A class's Empower (<see cref="RulesContext.IsEmpower"/>; M1-20e) is not void when its line acts
+    /// (<see cref="EmpowerRules.On"/>), whatever its record has of its own.
     /// Pure; draws nothing.
     /// </summary>
     internal static bool ChargeVoid(
@@ -1748,7 +1807,8 @@ internal static class WeaponAttack
         AbilityDefinition charge)
     {
         ArgumentNullException.ThrowIfNull(charge);
-        if (!charge.Effects.IsDefaultOrEmpty || charge.Resolve is not null)
+        if (!charge.Effects.IsDefaultOrEmpty || charge.Resolve is not null
+            || EmpowerRules.On(rules, s, user, target, ability, plan, charge).Empowered is not null)
         {
             return false;
         }
@@ -1790,19 +1850,37 @@ internal static class WeaponAttack
     /// verb), and the anchor ring gives none, the first unit walking <see cref="Areas.BurstSquares"/>(1, the wielder's
     /// square) less that square in row-major order, with the same filters. So the anchor's ring comes first, then the
     /// wielder's, each row-major, the first match taken; reach still goes through <see cref="Source"/>, so Long Haft
-    /// composes. Null when neither ring gives one. The preview (on the paid state, at the step-10 landing) and resolution
+    /// composes. <paramref name="empowered"/> gives the wielder's ring to any weapon: Cleave's Empower line (M1-20e; VG 6.6, "any
+    /// hostile adjacent to you"). Null when neither ring gives one. The preview (on the paid state, at the step-10 landing) and resolution
     /// (after the landing) both read it. Draws nothing.
     /// </summary>
     internal static UnitId? CleaveCandidate(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, UnitId primary, GridPos anchor,
-        ItemDefinition? item, VerbDefinition? verb)
+        ItemDefinition? item, VerbDefinition? verb, bool empowered = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(ability);
         var wielder = s.FindUnit(user) ?? throw new ArgumentException($"Unit {user.Value} is not in the state.", nameof(user));
         return RingCandidate(rules, s, wielder, ability, primary, anchor)
-            ?? (WideCleaveFor(rules, item, verb) ? RingCandidate(rules, s, wielder, ability, primary, wielder.Pos) : null);
+            ?? (empowered || WideCleaveFor(rules, item, verb) ? RingCandidate(rules, s, wielder, ability, primary, wielder.Pos) : null);
+    }
+
+    /// <summary>
+    /// The second target of <paramref name="plan"/>'s hit at W 7.5 step 12, from the primary's square <paramref name="anchor"/>:
+    /// a Skewer's (<see cref="Skewer.SecondOf"/>), a Cleave's (<see cref="CleaveCandidate"/>), or null: the verb is neither, its
+    /// key is spent this turn, or nobody stands there. The Empower line of the plan counts. Resolution's steps 12 and
+    /// <see cref="EmpowerRules.On"/> both read it. Pure; draws nothing.
+    /// </summary>
+    internal static UnitId? SecondOf(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan, GridPos anchor)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return plan.Verb is not { } verb || Spent(s, user, verb.Id) ? null
+            : IsVerb(verb, TurnKeys.Skewer) ? Skewer.SecondOf(rules, s, user, anchor, SkewerAllySkips(rules, plan))
+            : IsVerb(verb, TurnKeys.Cleave) ? CleaveCandidate(
+                rules, s, user, ability, target, anchor, plan.Source.Item, verb, empowered: plan.Empowered is not null)
+            : null;
     }
 
     // The first Cleave candidate around centre, row-major, centre excluded, by CleaveCandidate's filters.

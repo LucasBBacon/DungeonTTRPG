@@ -8,8 +8,9 @@ using static Dungeon.Core.Tests.WeaponFixtures;
 namespace Dungeon.Core.Tests;
 
 /// <summary>
-/// The step-7 choice of a Vanguard as its class makes it (M1-20d Task 3; VG 6.4, W 7.5 step 7): Hew, then Press, at most one
-/// <c>onHit</c> charge of any kind for one hit, each paid from the two Techniques of a rest.
+/// The step-7 choice of a Vanguard as its class makes it (M1-20d Task 3, M1-20e Task 8; VG 6.4, W 7.5 step 7): the weapon's own
+/// charge if it has one, then Empower where a line fires, then Hew, then Press, at most one <c>onHit</c> charge of any kind for
+/// one hit, each Technique paid from the two of a rest.
 /// </summary>
 public class TechniqueChoiceTests
 {
@@ -40,7 +41,23 @@ public class TechniqueChoiceTests
     }
 
     /// <summary>
-    /// A weapon's own charge is an <c>onHit</c> charge like any other: it takes the hit's one place (M1-16b owner answer 7, kept
+    /// Since M1-20e a weapon whose Empower line would act asks about Empower before Hew and Press (VG 6.5). The pool, and the place of the hit's one
+    /// charge, are the others': Empower and Press never join one hit, so a weapon that pushes goes 2 squares and never 3.
+    /// </summary>
+    [Fact]
+    public void A_weapon_with_a_line_that_acts_is_asked_about_Empower_first()
+    {
+        var asked = Attack(Hitting(seed => Scene(seed, Granted, "item.weapon.warhammer")));
+        Assert.Equal([Empower, Hew, Press], Offers(asked));
+
+        var r = Landed(R, asked, Empower, Hew, Press);
+        Assert.Equal(["act.attack", Empower], Paid(r));
+        Assert.Equal((1, 2), (Left(r.State), Assert.Single(r.Events.OfType<ForcedMoved>()).Squares));
+        Assert.Equal(["act.attack", Hew], Paid(Landed(R, asked, Hew, Press)));
+    }
+
+    /// <summary>
+    /// A weapon's own charge is an <c>onHit</c> charge like any other, and the first asked about: it takes the hit's one place (M1-16b owner answer 7, kept
     /// at the M1-20d reread; VG 6.4 rule 2 caps Techniques only).
     /// </summary>
     [Fact]
@@ -48,9 +65,9 @@ public class TechniqueChoiceTests
     {
         const string Thunderous = "ability.item.thunderous";
         var asked = Attack(Hitting(seed => Scene(seed, Granted, "item.weapon.thudding_greatclub")));
-        Assert.Equal([Thunderous, Hew, Press], Offers(asked));
+        Assert.Equal([Thunderous, Empower, Hew, Press], Offers(asked));
 
-        var gear = Landed(R, asked, Thunderous, Hew, Press);
+        var gear = Landed(R, asked, Thunderous, Empower, Hew, Press);
         Assert.Equal(["act.attack", Thunderous], Paid(gear));
         Assert.Single(gear.Events.OfType<ItemChargeSpent>());
         Assert.Equal(2, Left(gear.State));
@@ -58,6 +75,12 @@ public class TechniqueChoiceTests
         var hew = Landed(R, asked, Hew);
         Assert.Equal(["act.attack", Hew], Paid(hew));
         Assert.Empty(hew.Events.OfType<ItemChargeSpent>());
+
+        // Empower on the item's hit pays a Technique, not the item's charge, and applies the verb's line alone.
+        var empower = Landed(R, asked, Empower);
+        Assert.Equal(["act.attack", Empower], Paid(empower));
+        Assert.Empty(empower.Events.OfType<ItemChargeSpent>());
+        Assert.Equal("verb.topple", Assert.Single(empower.Events.OfType<EmpowerApplied>()).VerbId);
     }
 
     [Fact]
@@ -70,13 +93,20 @@ public class TechniqueChoiceTests
         Assert.Empty(Offers(Attack(Hitting(seed => Pools.Spend(R, Scene(seed, Granted), H, Pool, 2).Next))));
     }
 
-    /// <summary>Under <c>always</c> the first charge in the walk is paid, so Hew goes before Press while both can be paid.</summary>
-    [Fact]
-    public void Always_takes_Hew_before_Press()
+    /// <summary>
+    /// Under <c>always</c> the first charge in the walk is paid: Empower where its line fires, else Hew, which goes before Press.
+    /// Under <c>ifKills</c> a charge without damage is never paid, so Empower is not, and Hew goes only where it may kill.
+    /// </summary>
+    [Theory]
+    [InlineData(Longsword, OnHitPolicy.Always, 60, Hew)]
+    [InlineData("item.weapon.warhammer", OnHitPolicy.Always, 60, Empower)]
+    [InlineData("item.weapon.warhammer", OnHitPolicy.IfKills, 60, null)]
+    [InlineData("item.weapon.warhammer", OnHitPolicy.IfKills, 12, Hew)]
+    public void An_opportunity_attack_takes_the_first_charge_its_policy_allows(string weapon, OnHitPolicy policy, int hp, string? paid)
     {
-        GameState Make(ulong seed) => InFight(Scene(seed, Granted with { OffTurnOnHit = OnHitPolicy.Always }), F, H);
+        GameState Make(ulong seed) => InFight(Scene(seed, Granted with { OffTurnOnHit = policy }, weapon, ToughFoe(2, 2, 1) with { Hp = hp }), F, H);
         static StepResult Leave(GameState x) => Step(R, x, F, Direction.E);
-        Assert.Equal([Hew], Paid(Leave(Make(SeedWhere(Make, Leave, PlainHit)))));
+        Assert.Equal(paid is null ? [] : [paid], Paid(Leave(Make(SeedWhere(Make, Leave, PlainHit)))));
     }
 
     /// <summary>The line of a Technique repeats the figure of its record, so the two are held together.</summary>

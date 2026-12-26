@@ -1,3 +1,4 @@
+using System.Reflection;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
@@ -55,6 +56,7 @@ public class CreatedHeroTests
     /// item held; the target-free check, then the command. Every accepted action ends in <see cref="AbilityResolved"/>.
     /// </summary>
     [Theory]
+    [InlineData("ability.vanguard.empower", CommandError.OnHitOnly, CommandError.OnHitOnly)]
     [InlineData("ability.vanguard.hew", CommandError.OnHitOnly, CommandError.OnHitOnly)]
     [InlineData("ability.vanguard.onslaught", CommandError.None, CommandError.None)]
     [InlineData("ability.vanguard.patch_up", CommandError.FullHealth, CommandError.FullHealth)]
@@ -100,8 +102,20 @@ public class CreatedHeroTests
             (budget.MovementGranted, budget.Disengaged, budget.ActionsUsed, budget.ExtraActions));
     }
 
+    /// <summary>The two theories have a row for each granted ability, in the class's order.</summary>
+    [Theory]
+    [InlineData(nameof(Every_granted_action_is_usable_or_greyed_by_name))]
+    [InlineData(nameof(Every_granted_action_out_of_combat))]
+    public void Every_granted_action_has_its_row(string theory) =>
+        Assert.Equal(
+            Scene().FindUnit(H)!.Abilities.ToArray(),
+            typeof(CreatedHeroTests).GetMethod(theory)!.GetCustomAttributesData()
+                .Where(a => a.AttributeType == typeof(InlineDataAttribute))
+                .Select(a => (string)((IReadOnlyCollection<CustomAttributeTypedArgument>)a.ConstructorArguments[0].Value!).First().Value!));
+
     /// <summary>Out of combat: what needs a fight says so, and what targets the foe starts one.</summary>
     [Theory]
+    [InlineData("ability.vanguard.empower", CommandError.OnHitOnly)]
     [InlineData("ability.vanguard.hew", CommandError.OnHitOnly)]
     [InlineData("ability.vanguard.onslaught", CommandError.NotInCombat)]
     [InlineData("ability.vanguard.patch_up", CommandError.FullHealth)]

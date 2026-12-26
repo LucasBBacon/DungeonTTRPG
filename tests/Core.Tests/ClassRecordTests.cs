@@ -68,19 +68,20 @@ public class ClassRecordTests
     }
 
     [Fact]
-    public void The_Vanguard_grants_its_four_abilities_every_universal_action_and_the_opportunity_attack()
+    public void The_Vanguard_grants_its_five_abilities_every_universal_action_and_the_opportunity_attack()
     {
         var grant = Assert.Single(Vanguard().Grants);
 
         Assert.Equal(1, grant.Level);
         Assert.Equal(
             [
-                "ability.vanguard.hew", "ability.vanguard.onslaught", "ability.vanguard.patch_up", "ability.vanguard.press",
+                "ability.vanguard.empower", "ability.vanguard.hew", "ability.vanguard.onslaught", "ability.vanguard.patch_up",
+                "ability.vanguard.press",
                 .. ItemFixtures.Repository().All<AbilityDefinition>().Select(a => a.Id).Where(id => id.StartsWith("act.", StringComparison.Ordinal)),
                 "react.opportunity",
             ],
             grant.Abilities.ToArray());
-        Assert.Equal(18, grant.Abilities.Length);
+        Assert.Equal(19, grant.Abilities.Length);
     }
 
     [Fact]
@@ -150,10 +151,10 @@ public class ClassRecordTests
     public void Chassis_refusals(string from, string to, string field, string says) => RefusedSaying(File, C + field, says, Swap(File, from, to));
 
     [Theory]
-    [InlineData("\"act.attack\", \"act.dash\"", "\"act.dash\", \"act.attack\"", "grants[0].abilities[5]", "out of ordinal order")]
-    [InlineData("\"react.opportunity\"]", "\"react.other\"]", "grants[0].abilities[17]", "names no record of abilities/abilities.json")]
-    [InlineData("\"react.opportunity\"]", "\"react.opportunity\", \"react.opportunity\"]", "grants[0].abilities[18]", "appears twice")]
-    [InlineData("\"ability.vanguard.hew\", ", "\"ability.item.raise\", \"ability.vanguard.hew\", ", "grants[0].abilities[0]", "a class does not grant one")] // a shipped gear ability (cost bonus): only the gear rule can refuse it
+    [InlineData("\"act.attack\", \"act.dash\"", "\"act.dash\", \"act.attack\"", "grants[0].abilities[6]", "out of ordinal order")]
+    [InlineData("\"react.opportunity\"]", "\"react.other\"]", "grants[0].abilities[18]", "names no record of abilities/abilities.json")]
+    [InlineData("\"react.opportunity\"]", "\"react.opportunity\", \"react.opportunity\"]", "grants[0].abilities[19]", "appears twice")]
+    [InlineData("\"ability.vanguard.empower\", ", "\"ability.item.raise\", \"ability.vanguard.empower\", ", "grants[0].abilities[0]", "a class does not grant one")] // a shipped gear ability (cost bonus): only the gear rule can refuse it
     [InlineData("\"react.opportunity\"]}]", "\"react.opportunity\"]}, {\"level\": 1, \"abilities\": []}]", "grants[1].level", "rising level order")]
     [InlineData("\"react.opportunity\"]}]", "\"react.opportunity\"]}, {\"level\": 2, \"abilities\": [\"act.dash\"]}]", "grants[1].abilities[0]", "\"act.dash\" is already granted at level 1.")]
     [InlineData("{\"level\": 1, \"abilities\"", "{\"level\": 4, \"abilities\"", "grants[0].level", "the built levels are 1 to 3")]

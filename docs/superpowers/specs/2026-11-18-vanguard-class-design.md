@@ -638,6 +638,10 @@ the weapon's type, rolled with the hit. Press reads the `techniquePush`
 mark for the size limit. A charge that could do nothing is not offered.
 A Cleave's own hit may take one too.
 
+**As built in M1-20e:** Empower at rank I. It is not offered when the
+hit would come out the same with the line, so a weapon property that
+gives as much already counts as "no line fires".
+
 **Press is replaced by Ram for the Wrecker** (8.3). The picker never
 grows from the subclass pick. **For a Wrecker, Ram stands in for Press
 in every rule that names Press (lead's call):**
@@ -701,6 +705,14 @@ since Cleave has two. A line's text is the string
 `empower.<verb>.rank<n>.text`. Aim and Graze are refused, and so
 is a line that names `damage.extraDice`. Parry's line is a record only
 until the VG-18 ruling (M2-04).
+
+**As built in M1-20e:** the eight other lines act at rank I. A record
+whose rank pushes also has `pushSquares`, one figure for each rank. Push
+pushes the most it can, and Cleave takes a hostile next to the first
+target before one next to the wielder; both choices are the player's
+from M1-25. Neither Push nor Skewer adds its figure to a weapon
+property's: the larger counts. Pry, Lunge and Nick are marks for the
+wielder's own turn.
 
 ### 6.7 Momentum
 
@@ -2270,7 +2282,7 @@ Collisions with walls and units apply. Pushes stop before hazards
 | Dip guards (classes 7.7) | Class-level reads on ranks, Hew, subclass and capstone. **M4 proposal:** the creation stance is granted only when the Vanguard is the first class | Met; M4 item |
 | 2 kit potions (DH 12.4) | 7.10 | Met |
 | Grapple talents owed (weapons 17.11) | `onShoveSuccess`, `onGrappleSuccess` | Partly met; Throw Later |
-| Composite-lockout test (classes 14) | 12.1 | Partly met: the M1 rows in M1-20c (`CompositeLockoutTests`); Drive Through's row owed, M1-21; the rest owed, M2-04 |
+| Composite-lockout test (classes 14) | 12.1 | Partly met: the M1 rows in M1-20c, and Prone by Empower on Topple in M1-20e (`CompositeLockoutTests`); Drive Through's row owed, M1-21; the rest owed, M2-04 |
 | `NameCollision` (classes 10) | Renames in the header | Met; naming pass |
 | `effectKinds`, subject and trigger on every feature (classes 14; trinkets 11) | 7.13, one row per core, talent and subclass feature, rank and Art | Met; registry pass owed; the condition equivalence table (9.2) owed |
 | Offer lanes, `triggerMenu`, default policies, creation defaults, ladder preview (classes 14) | 7.11, 7.12, 7.14 | Met |
@@ -2381,7 +2393,7 @@ reads it until Bar the Way is built (M1-20).
 | `stanceRepickUsedCampId` | The camp visit whose re-pick was used | The next camp visit |
 | `attackedAllyLog[{attackerId}]` | Hostiles that made an attack roll against your ally since your last turn (Called Out) | The owner's `turnEnd` |
 | `standFast {expiresAt, riderEligible[], riderPushed[]}` | The active window and the rider sets (7.7) | The owner's next `turnStart` (`twoRounds`: next `turnEnd`) |
-| `empowerMarks[{kind, targetId, expires}]` | Source-held target-facing Empower effects: Pry's other attacks this turn, Lunge's and Hook II's "no opportunity attack against you", Puncture's next attack, the Parry line | Each line's own expiry (this turn, or your next turn start) |
+| `empowerMarks[{kind, targetId, expires}]` | Source-held target-facing Empower effects: Pry's other attacks this turn, Lunge's and Hook II's "no opportunity attack against you", Puncture's next attack, the Parry line | Each line's own expiry (this turn, or your next turn start) **As built in M1-20e:** `{verb, target, turnId}` for Pry, Lunge and Nick, live while the turn id is the current one |
 
 The Technique uses spent this rest are read from the pool's count, not
 stored (3.2). The Hew-use cap needs no counter: Hew is barred only on

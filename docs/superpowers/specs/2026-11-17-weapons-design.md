@@ -746,7 +746,11 @@ decline arrives with the attack and verb input (M1-16c or later).
      requested of the conditions owner for conditions 10.1; it changes
      nothing here until that owner rules.
 5. **A verb is off** when the wielder is untrained (10.2) or Strained
-   (10.1), and on improvised and unarmed attacks (13).
+   (10.1), and on improvised and unarmed attacks (13). **As built in
+   M1-20e:** this is said of the weapon's own verb. While an attacker
+   holds the mark of Empower's Pry line on a target (Vanguard design
+   6.6), each of its attacks on that target has Pry, an untrained,
+   Strained, improvised or unarmed one too (M1-20e call 12).
 6. **Existing conditions only.** A verb applies only positional effects,
    attack-level modifiers or existing **minor or token** conditions, never
    a major or hard condition on a plain hit. M1 and M2 verbs use only M1 and M2
@@ -989,8 +993,11 @@ attack of the same Attack action, a Nick attack included.
     ally square and checks the square after it; b3 then checks one more
     square beyond the second unit, under the same rules.
   - The second unit is hit if the same roll's total meets its AC (Pry
-    applies to that AC, and Puncture to its armour reduction). A natural
-    20 hits it but is not a crit on it.
+    applies to that AC, and Puncture to its armour reduction). **As
+    built in M1-20e:** Pry that an attack has by the mark of Empower's
+    Pry line is read for each unit: the second unit's AC loses its
+    shield part only if the wielder holds the mark on that unit (M1-20e
+    call 12). A natural 20 hits it but is not a crit on it.
   - It takes the weapon dice only: no ability term, Exploit or Precision.
     It gets no reaction window and no verb. No flagged or crit rider is
     attempted on it (the at-will rider bound treats the rider as spent,
@@ -1002,7 +1009,10 @@ attack of the same Attack action, a Nick attack included.
   own step 7 on the attacker's own turn, for the `onHit` abilities the
   attacker holds; a charge that the weapon grants never acts on it. Off
   the attacker's own turn it takes none, whatever the policy (carried to
-  M1-23).
+  M1-23). **As built in M1-20e:** with Empower's Cleave line the
+  candidate next to the first target still comes first, then one next to
+  the attacker; an attack that has Pry by Empower's mark raises its own
+  verb's `VerbFired` alone (7.5 step 15).
 - **Shift (W-8).** A shift moves the target along the ring of squares
   adjacent to the source, one step at a time, each step to a ring square
   8-adjacent to the current one. Base Hook allows up to 2 steps; each
@@ -1150,7 +1160,8 @@ One range ring per weapon, in squares; no long-range band *(illustr.)*:
 - Every ranged or thrown **weapon** attack made with a hostile adjacent has
   disadvantage. Exceptions: the hand crossbow's `pointBlank` field (20.1), the
   Seeking property and Paired Throw's Nick throw (18.4) **(M1-16e-2 lead's
-  call 16)**.
+  call 16)**. **As built in M1-20e:** a fourth exception: the Nick throw of a
+  turn in which Empower's Nick line was paid (Vanguard design 6.6).
 - A hostile counts if it is adjacent, not Incapacitated, and can see the
   attacker, as in 5E. A minion counts; a Downed, Asleep or Blinded hostile
   does not.

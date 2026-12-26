@@ -197,6 +197,36 @@ public class CompositeLockoutTests
         Assert.Equal((0, 3), (Budget(dashed, F).ActionsUsed, Budget(dashed, F).MovementUsed));
     }
 
+    // Topple and the stop, with the Prone that Empower's line makes likelier (M1-20e): the save against Prone has disadvantage,
+    // and nothing is added to Prone itself. The foe toppled on the Vanguard's turn is then stopped on its own, stands, and is free on its next.
+    [Fact]
+    public void Prone_by_Empower_on_Topple_and_stopped_it_can_stand()
+    {
+        GameState Make(ulong seed)
+        {
+            var made = TechniqueKit.Vanguard(TechniqueKit.Empower);
+            var s = GameState.Create(Open, [made, Acting(ToughFoe(3, 2, 1))], seed, hero: V);
+            return InFight(Give(Arm(R, s, V, "item.weapon.mace"), F, AbilityFixtures.Exposed), V, F);
+        }
+
+        static StepResult Topple(GameState s)
+        {
+            var hit = Use(R, s, V, F);
+            return hit.State.Pending is { Kind: DecisionKind.OnHit } ? TechniqueKit.Landed(R, hit, TechniqueKit.Empower) : hit;
+        }
+
+        var toppled = Topple(Make(SeedWhere(Make, Topple, r => Conditions.HoldsProne(r.State, F)))).State;
+        Assert.Equal(1, Pools.Current(R, toppled, V, TechniqueKit.Pool));
+
+        var s = Stopped(Ok(toppled, new EndTurnCommand(V)));
+
+        Assert.True(Conditions.HoldsProne(s, F));
+        Assert.Equal(["action", "bonus"], Legal(s).Select(a => a.Split(' ')[0]).Distinct());
+        s = Ok(s, new StandCommand(F));
+        Assert.False(Conditions.HoldsProne(s, F));
+        Assert.False(Budget(NextTurn(s), F).Stopped);
+    }
+
     // Grappled and Prone: held after the stop, it has no speed to stand with, and its action still tries an escape.
     [Fact]
     public void Grappled_and_Prone_and_stopped_it_can_try_an_escape()

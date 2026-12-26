@@ -130,7 +130,7 @@ public class TechniqueReplayTests
     /// Whatever is answered, over 300 seeds, weapons, own turns and opportunity attacks under every policy: a hit pays for at most
     /// one charge, a miss for none, no more Techniques are spent than the hero has, each is paid before its hit's damage roll, and
     /// every state on the way loads as it was saved. Either foe may be the first to leave, with few enough HP that <c>ifKills</c>
-    /// pays too.
+    /// pays too, though never for Empower.
     /// </summary>
     [Fact]
     public void No_order_of_answers_breaks_the_rules_of_a_charge()
@@ -187,10 +187,13 @@ public class TechniqueReplayTests
             }
 
             paid += Check(events, seed);
+            Assert.False(
+                hero.OffTurnOnHit == OnHitPolicy.IfKills && events.Skip(own).Any(e => e is AbilityCostPaid { AbilityId: Empower }),
+                $"seed {seed}: ifKills paid for Empower");
             killing += hero.OffTurnOnHit == OnHitPolicy.IfKills
                 ? events.Skip(own).OfType<AbilityCostPaid>().Count(p => p.AbilityId is Hew or Press)
                 : 0;
-            Assert.Equal(2 - events.OfType<AbilityCostPaid>().Count(p => p.AbilityId is Hew or Press), Left(s));
+            Assert.Equal(2 - events.OfType<AbilityCostPaid>().Count(p => p.AbilityId is Hew or Press or Empower), Left(s));
         }
 
         Assert.True(
@@ -237,6 +240,7 @@ public class TechniqueReplayTests
     [InlineData("item.weapon.warhammer")]
     [InlineData("item.weapon.spear")]
     [InlineData("item.weapon.thudding_greatclub")]
+    [InlineData("item.weapon.mace")]
     public void The_preview_is_the_declined_attack(string weapon)
     {
         GameState Make(ulong seed, Unit hero) => Scene(seed, hero, weapon, ToughFoe(2, 2, 0), ToughFoe(3, 2, 1));

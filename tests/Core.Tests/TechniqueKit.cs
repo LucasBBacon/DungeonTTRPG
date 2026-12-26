@@ -67,9 +67,16 @@ internal static class TechniqueKit
             ForcedMovement = [new ForcedPart(ForcedKind.Push, 3, false)], Effects = [new AbilityEffect(AbilityFixtures.Clumsy)],
         };
 
+    /// <summary><c>act.attack</c> with a push of 1 of its own that no verb makes.</summary>
+    public static readonly AbilityDefinition Shoving =
+        ItemFixtures.Repository().All<AbilityDefinition>().Single(a => a.Id == "act.attack") with
+        {
+            Id = "test.shoving", ForcedMovement = [new ForcedPart(ForcedKind.Push, 1, false)],
+        };
+
     public static readonly RulesContext R = RulesContext.Create(
         ItemFixtures.Repository([.. EffectRecords([ContestKit.Def(Withered, "trait", ContestKit.Add("maxHp", -50)), .. DamageIds.LadderFlags.Select(Trait)])]),
-        abilities: [FireCharge, MixedCharge, PushCharge, FirePush, ClumsyCharge, Sweep, AbilityFixtures.Opportunity()],
+        abilities: [FireCharge, MixedCharge, PushCharge, FirePush, ClumsyCharge, Sweep, Shoving, AbilityFixtures.Opportunity()],
         items: ItemFixtures.All);
 
     // The trait `t.<flag>`, setting one ladder flag on its holder.
@@ -131,6 +138,15 @@ internal static class TechniqueKit
         }
 
         return r;
+    }
+
+    /// <summary>
+    /// The charge that the plain hit <paramref name="r"/> asks about first, or null when it asks about none.
+    /// </summary>
+    public static string? Offered(StepResult r)
+    {
+        Assert.True(PlainHit(r), "The attack must be a plain hit.");
+        return r.State.Pending is { Kind: DecisionKind.OnHit } ? r.State.Resolution!.Candidate : null;
     }
 
     /// <summary>The one damage roll on <paramref name="target"/> (the foe by default).</summary>

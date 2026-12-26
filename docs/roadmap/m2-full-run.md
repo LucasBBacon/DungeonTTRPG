@@ -180,6 +180,15 @@ much: `content.VG132.HewCeiling` reads a class's records only. No M1
 property grants one. The first that does brings the check, here or in an
 earlier step.
 
+Carried from M1-20e: Lunge Guard gives what Empower's Lunge line gives.
+When its weapon loads, `EmpowerRules` must not offer the line where the
+property acts already, as it does for Paired Throw. Two guards that no
+M1 content can meet are owed a test here: `EmpowerRules.Applied` does
+nothing once the run has ended (Reprisal is the first effect that harms
+an attacker for its own hit, so the hero can fall inside it), and
+`EmpowerRules.NickThrowGains` refuses an off-hand Nick weapon that
+cannot be thrown (with the first such weapon, here or in a later step).
+
 **Done when:**
 - [ ] ITEMS 19.1 rules 14–31, AR 17.2 M2 tests, TK 18.2,
   CN 19.1–19.2 pass.
@@ -252,8 +261,9 @@ Carried from M1-20a-1:
 - The rank validators `RankAddsNoDice` and `RankKeepsBounds` (VG 6.4 rule 8), and the rank II texts: M1
   has no rank II.
 - The Parry Empower line acts, after the VG-18 ruling (VG 6.6). Its record exists; until then Empower is
-  greyed on a Parry weapon. The same ruling covers the lines that echo a weapon property, and whether
-  Parry's line keeps the kind `reactionAc.ally`, which is also Shieldwall's (VG 7.13).
+  greyed on a Parry weapon. The same ruling covers the lines that echo a weapon property [in play such a line
+  does not fire where the property acts already: M1-20e call 3; whether the record may stay is still this
+  ruling's], and whether Parry's line keeps the kind `reactionAc.ally`, which is also Shieldwall's (VG 7.13).
 - `subject` and `trigger` on the Empower line records, read by the copy registry (CL 12.1; VG 7.13 "per
   line"), with a subject for Parry's ally.
 
@@ -323,6 +333,19 @@ cap: its use cannot pay for Hew, and a move it pays for deals no collision damag
 found payable (`AbilityUse.Payable`), so that neither the question at step 7 nor the off-turn policy offers Hew past
 the cap. Until then a cap below the pool loads and does nothing.
 
+Carried from M1-20e: `EmpowerRules.On` takes the highest rank of a line that the class level has reached. Only the
+figure of a push is read by rank (`pushSquares`, one for each rank); every other line of rank II (Topple's push,
+Cleave's shield, VG 6.6) needs its own code. A line whose rank II cell is "—" has no second rank. The lines of the M2
+verbs (Hook, Vex, Flourish, Puncture; VG 6.6) each need a record and an arm in `EmpowerRules.On`, which answers no for
+a verb it does not know. A line that leaves a mark (Hook II, Puncture, Parry) needs its verb in `EmpowerMark.Verbs`,
+and Parry's lasts to the wielder's next turn start, which a state refuses today: while a turn is held, a mark with the
+current turn id is accepted only on its holder; before round 1, when no unit holds the turn, it is accepted on none; and
+a mark of an earlier turn is not read. Beside an attack record's own push the Push line can lengthen a move into a
+collision; no check charges that to the line, so the first such record of a class measures it (`HewCeiling`). Two guards
+that no M1 content can meet are owed a test here: `EmpowerRules.SavesWorse` counts no Topple save when the charge has a
+`resolve` of its own, which holds the target's save slot (with the first Empower record that has one), and
+`GameState.MarkEmpower` writes no mark twice (with the first mark that outlasts a turn).
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -343,6 +366,9 @@ the cap. Until then a cap below the pool loads and does nothing.
   and no collision damage (VG 6.4 rule 7; tests; carried from M1-20d).
 - [ ] It is ruled whether a stop's baseline carries a movement debt, before any effect that lowers a speed can
   land on a mover in the turn it is stopped, and the pin test is kept or turned over (carried from M1-20c).
+- [ ] Each Empower line with a rank II acts by it from level 5 (test for each; carried from M1-20e).
+- [ ] Each Empower line of an M2 verb acts, and a mark that outlasts the turn (Parry's) saves and loads (tests;
+  carried from M1-20e).
 
 ### M2-05 Shared spellbook
 
@@ -763,6 +789,11 @@ step adds `recruitKitPotions` (1), the companion halves of V21 (b)
 (1 potion) and (c) (no `coinStart`), and the issue on hire, with
 `boundToUnitId` set (SK 4.1, CMP-21).
 
+Carried from M1-20e: `EmpowerRules.Applied` does nothing when the user is
+gone. No M1 content can meet that, since the hero's death ends the run;
+the first companion that holds Empower can, and the guard is owed a test
+here.
+
 **Done when:**
 - [ ] CMP 11.2 validators and 11.5 tests pass.
 - [ ] `NoFloor1Companion`, `SoloBudgetMonotone` pass.
@@ -806,6 +837,12 @@ because the load holds no rules. With its Technique pool emptied, taking the cha
 its second target out of reach, either answer throws (`InvalidOperationException` from `Resolution.ContinueOnHit`), and
 no typed error names the file. With another foe in reach as the second target, the Cleave's hit moves to that foe. No
 honest play reaches either. This step decides whether such a file is refused with a typed error or left as it is.
+
+Carried from M1-20e: a load accepts an Empower mark of the current turn on the unit that holds the turn, whether or
+not a paid Empower wrote it: it holds no rules, and no event is kept. On a vacated turn it accepts a live mark on any
+unit, and it accepts two units' marks of one turn and a stale mark before round 1; none of these is read by a rule. An
+edited frame that names Empower as its candidate where no line fires pays a Technique for nothing, as one that names
+Hew or Press does. This step decides on such files with those above.
 
 **Done when:**
 - [ ] `SlotEquivalence`, kill-fuzz, `LoadPathKillFuzz`,

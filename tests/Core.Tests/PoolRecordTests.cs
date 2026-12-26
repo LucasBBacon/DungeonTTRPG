@@ -146,7 +146,7 @@ public class PoolRecordTests
 
     /// <summary>
     /// The content abilities that spend a unit's pool: the Vanguard's own, and no other. A level-1 Vanguard holds
-    /// all of them but Empower, which comes in M1-20e (<see cref="ClassLinkTests"/>).
+    /// all of them (<see cref="ClassLinkTests"/>).
     /// </summary>
     [Fact]
     public void Only_the_Vanguards_abilities_spend_a_unit_pool() =>

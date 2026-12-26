@@ -1455,12 +1455,14 @@ internal static class Resolution
     /// fills the step-15 slot only when its part contributed (<see cref="WeaponAttack.PushContributes"/>). When it
     /// contributed and the target moved, Driving (step 14, M1-16e-2 lead's call 18) steps the user into the vacated square
     /// (<see cref="WeaponAttack.DriveSquare"/> on the state just before step 10, then <see cref="Driven"/>), after the
-    /// Cleave block and before step 15.
+    /// Cleave block and before step 15. A class's Empower (M1-20e; <see cref="RulesContext.IsEmpower"/>) puts its verb's line in
+    /// the plan (<see cref="EmpowerRules.On"/>), which steps 9 to 12 read; <see cref="EmpowerApplied"/> follows step 11.
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
         ImmutableArray<GameEvent>.Builder events, AbilityDefinition? charge = null)
     {
+        plan = charge is null ? plan : EmpowerRules.On(rules, s, use.User, target, use.Ability, plan, charge);
         s = RecordAttackFacts(rules, s, use, target, plan, events);
         s = CritGuardSpent(rules, s, target, plan, result.Roll, events);
         if (plan.ExploitDice > 0)
@@ -1506,7 +1508,11 @@ internal static class Resolution
             }
         }
 
-        (s, var skewer) = Skewered(rules, s, use.User, target, plan, result, events, mark);
+        // What the hit's own charge leaves is written here, before step 12: a Cleave may stop at its own step 7, and
+        // ContinueOnHit then goes on without coming back to this hit. Momentum (M1-20f) is set here too.
+        s = EmpowerRules.Applied(s, use.User, target, plan, events);
+
+        (s, var skewer) = Skewered(rules, s, use.User, target, use.Ability, plan, result, events, mark);
         pending ??= skewer;
 
         (s, var cleave) = Cleaved(rules, s, use, target, plan, events, mark);
@@ -1582,12 +1588,14 @@ internal static class Resolution
 
     // M1-16c-2 Task 9 (lead's call 4): the VerbFired of a plan that aims or lunges, Applied ("qualified"), on the target;
     // M1-17b Task 7 (lead's call 13): else Pry's, when the plan dropped a shield part (AttackPlan.Pried > 0) or, M1-17e
-    // owner answer OQ1 (a), denied an adjacent ally's Interpose (AttackPlan.PriedInterpose); null for any other plan.
+    // owner answer OQ1 (a), denied an adjacent ally's Interpose (AttackPlan.PriedInterpose); null for any other plan. An
+    // attack that has Pry from the mark of its Empower line (M1-20e) raises none: step 15 holds one event (W 7.5), its own
+    // verb's, since a weapon has one verb (W 21.1 rule 1).
     // Derived from the plan after the last Replan, so a suspension needs no field.
     private static VerbFired? Qualified(UnitId user, UnitId target, AttackPlan plan) =>
         plan.Aim ? new VerbFired(VerbIds.Aim, user, [target], VerbResult.Applied)
         : plan.Lunge ? new VerbFired(VerbIds.Lunge, user, [target], VerbResult.Applied)
-        : plan.Pried > 0 || plan.PriedInterpose ? new VerbFired(VerbIds.Pry, user, [target], VerbResult.Applied)
+        : plan.Verb is { Id: VerbIds.Pry } && (plan.Pried > 0 || plan.PriedInterpose) ? new VerbFired(VerbIds.Pry, user, [target], VerbResult.Applied)
         : null;
 
     // M1-16c-2 lead's call 8 (W 7.6 :975-992; owner answers 2 and 5): the attack facts of one weapon attack, written once,
@@ -1651,12 +1659,7 @@ internal static class Resolution
 
         var user = s.FindUnit(use.User)!;
         var budget = user.Budget with { AttacksDeclared = checked(user.Budget.AttacksDeclared + 1) };
-        if (plan.Role == AttackRole.Primary
-            && use.Ability.Cost.Kind == CostKind.Attack
-            && plan.Source.Profile is null
-            && plan.Source.Hand == Hand.Main
-            && plan.Source.Kind is AttackKind.Melee or AttackKind.Reach or AttackKind.Throw
-            && ItemRules.IsLight(plan.Source.Item!))
+        if (WeaponAttack.UnlocksOffHand(use.Ability, plan))
         {
             budget = budget with { LightAttackAction = budget.ActionsUsed };
         }
@@ -1720,26 +1723,26 @@ internal static class Resolution
     // W 7.5 step 12 (M1-16c-1 Task 6; W 7.6 "Skewer's line"; owner answer 4): Skewer after the primary's landing. The
     // anchor is the target's square after step 10, or, when it fell, the At of its UnitDied among the events from `mark`
     // on; with neither there is no step 12. It runs when the run goes on, the user is present, the plan's verb is
-    // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (Skewer.SecondOf, passing over the
-    // allies WeaponAttack.SkewerAllySkipsFor of the plan's item and verb allows: Long Skewer, M1-16e-2). The key is then
+    // verb.skewer (on: W 7.2 rule 5), the key is unspent and the line reaches a unit (WeaponAttack.SecondOf, passing over
+    // the allies WeaponAttack.SkewerAllySkips of the plan allows: Long Skewer, M1-16e-2; Empower's line, M1-20e). The key is then
     // spent, hit or miss (lead's call). The second unit is hit when the same roll is a natural 20 or its total meets the
-    // unit's AC now (WeaponAttack.SecondAc, with the plan's Ac; no new d20; lead's call: no AttackDeclared, no
+    // unit's AC now (WeaponAttack.SecondAc; no new d20; lead's call: no AttackDeclared, no
     // AttackRolled, no window, no verb, no effects); a hit rolls the weapon dice only, never a crit, through Harm. Returns
     // the VerbFired (Applied or Missed) for LandWeapon to raise at step 15; null when there is no step 12.
     private static (GameState Next, VerbFired? Fired) Skewered(
-        RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, AttackResult result,
-        ImmutableArray<GameEvent>.Builder events, int mark)
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan,
+        AttackResult result, ImmutableArray<GameEvent>.Builder events, int mark)
     {
         if (s.Ended is not null || s.FindUnit(user) is null || plan.Verb is not { } verb
-            || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Skewer)
+            || !string.Equals(verb.Id, TurnKeys.Skewer, StringComparison.Ordinal)
             || AnchorOf(s, target, events, mark) is not { } anchor
-            || Skewer.SecondOf(rules, s, user, anchor, WeaponAttack.SkewerAllySkipsFor(rules, plan.Source.Item, verb)) is not { } second)
+            || WeaponAttack.SecondOf(rules, s, user, target, ability, plan, anchor) is not { } second)
         {
             return (s, null);
         }
 
         s = MarkUsed(s, user, TurnKeys.Skewer);
-        bool hit = result.Roll.Kept == 20 || result.Total >= WeaponAttack.SecondAc(rules, s, second, plan);
+        bool hit = result.Roll.Kept == 20 || result.Total >= WeaponAttack.SecondAc(rules, s, user, second, plan);
         if (hit)
         {
             var die = plan.Source.Die;
@@ -1756,8 +1759,9 @@ internal static class Resolution
     // W 7.5 step 12 (M1-16c-2 Task 10; W 7.1 :662, W 7.6 :969-972, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):
     // Cleave after the primary's landing, from the same anchor as Skewer (AnchorOf). It runs when the run goes on, the
     // user is present, the plan's verb is verb.cleave (on, not declined, melee only by its modes), the key is unspent and
-    // WeaponAttack.CleaveCandidate gives a unit U (with the plan's item and verb, so Wide Cleave's wielder ring follows
-    // the anchor's, M1-16e-2 lead's call 11). The key is then spent (the roll is made), and the second attack
+    // WeaponAttack.SecondOf gives a unit U (with the plan's item and verb, so Wide Cleave's wielder ring follows
+    // the anchor's, M1-16e-2 lead's call 11; Empower's line gives any weapon that ring, M1-20e). The key is then spent
+    // (the roll is made), and the second attack
     // re-enters the pipeline at step 2: its plan with AttackRole.Cleave on the state now (the weapon's dice plus
     // min(0, Strength), no Exploit, Aim or Lunge), AttackDeclared with that role, the attack facts, its own d20, U's
     // attack-roll window (AR 10.4's tiers, M1-17e: Parry first, M1-16d-1 Task 8, then U's pool-free wards, U's adjacent
@@ -1774,9 +1778,9 @@ internal static class Resolution
     {
         var user = use.User;
         if (s.Ended is not null || s.FindUnit(user) is null || plan.Verb is not { } verb
-            || !string.Equals(verb.Id, TurnKeys.Cleave, StringComparison.Ordinal) || WeaponAttack.Spent(s, user, TurnKeys.Cleave)
+            || !string.Equals(verb.Id, TurnKeys.Cleave, StringComparison.Ordinal)
             || AnchorOf(s, target, events, mark) is not { } anchor
-            || WeaponAttack.CleaveCandidate(rules, s, user, use.Ability, target, anchor, plan.Source.Item, plan.Verb) is not { } second)
+            || WeaponAttack.SecondOf(rules, s, user, target, use.Ability, plan, anchor) is not { } second)
         {
             return (s, null);
         }

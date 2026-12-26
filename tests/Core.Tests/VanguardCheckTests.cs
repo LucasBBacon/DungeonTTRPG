@@ -51,7 +51,7 @@ public class VanguardCheckTests
 
     private const string HewDice = "\"dice\": \"1d4\"";
     private const string PressRank = "$.options[2].ranks[0]";
-    private const string PushLine = "\"verb.push\", \"wave\": \"M1\", \"tags\": [\"position\"], \"payable\": true,\n   \"ranks\": [{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"forcedMovement.push\"";
+    private const string PushLine = "\"verb.push\", \"wave\": \"M1\", \"tags\": [\"position\"], \"payable\": true, \"pushSquares\": [2],\n   \"ranks\": [{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"forcedMovement.push\"";
 
     private static (string, Func<string, string>) Rate(int permille) =>
         Swap(Tuning, "\"collisionRatePermille\": 400", $"\"collisionRatePermille\": {permille}");
@@ -247,7 +247,12 @@ public class VanguardCheckTests
     [InlineData(Lines, "\"save.disadvantage\"", "forcedMovement.push", "", false)]
     public void A_kind_with_no_number_behind_it_fails(string file, string beside, string kind, string field, bool fails)
     {
-        var failures = Run(new HewCeilingCheck(), Swap(file, beside, $"{beside}, \"{kind}\""));
+        // A line that pushes also says how far (M1-20e).
+        var failures = Run(
+            new HewCeilingCheck(),
+            file == Lines
+                ? [Swap(file, beside, $"{beside}, \"{kind}\""), Swap(file, "[\"control\"], ", "[\"control\"], \"pushSquares\": [1], ")]
+                : [Swap(file, beside, $"{beside}, \"{kind}\"")]);
         if (!fails)
         {
             Assert.Empty(failures);
@@ -308,7 +313,10 @@ public class VanguardCheckTests
 
     // A grant at level 1 does not load with a link at level 2, or with none.
     private static (string File, Func<string, string> Edit)[] NoGrants() =>
-        [Ungranted("ability.vanguard.hew"), Ungranted("ability.vanguard.onslaught"), Ungranted("ability.vanguard.press")];
+        [
+            Ungranted("ability.vanguard.empower"), Ungranted("ability.vanguard.hew"), Ungranted("ability.vanguard.onslaught"),
+            Ungranted("ability.vanguard.press"),
+        ];
 
     // A feature's own use and a line are had from their feature's level too.
     [Theory]

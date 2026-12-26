@@ -10,7 +10,7 @@ using static Dungeon.Core.Tests.ClassRecordKit;
 
 namespace Dungeon.Core.Tests;
 
-/// <summary>M1-20a-1 Task 5: the Empower lines (<c>classes/empower.json</c>; VG 6.6, 13.1). No use reads one until M1-20e.</summary>
+/// <summary>M1-20a-1 Task 5: the Empower lines (<c>classes/empower.json</c>; VG 6.6, 13.1). M1-20e acts them.</summary>
 public class EmpowerLineTests
 {
     private const string File = EmpowerKind.File;
@@ -76,6 +76,13 @@ public class EmpowerLineTests
     [InlineData("\"save.disadvantage\"", "\"damage.extraDice\"", "$.lines[8].ranks[0].effectKinds[0]", "no Empower line adds dice")]
     [InlineData("\"save.disadvantage\"", "\"save.disadvantage\", \"damage.extraDice\"", "$.lines[8].ranks[0].effectKinds[1]", "no Empower line adds dice")]
     [InlineData("[{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"save.disadvantage\"]}]", "[]", "$.lines[8].ranks", "at least one rank")]
+    [InlineData(", \"pushSquares\": [2]", "", "$.lines[5].pushSquares", "missing")]
+    [InlineData("\"pushSquares\": [2]", "\"pushSquares\": []", "$.lines[5].pushSquares", "one figure for each rank")]
+    [InlineData("\"pushSquares\": [2]", "\"pushSquares\": [2, 3]", "$.lines[5].pushSquares", "one figure for each rank")]
+    [InlineData("\"pushSquares\": [2]", "\"pushSquares\": [0]", "$.lines[5].pushSquares[0]", "1 to 3 squares")]
+    [InlineData("\"pushSquares\": [2]", "\"pushSquares\": [4]", "$.lines[5].pushSquares[0]", "1 to 3 squares")]
+    [InlineData("\"pushSquares\": [2]", "\"pushSquares\": [null]", "$.lines[5].pushSquares[0]", "")]
+    [InlineData("[\"control\"], \"payable\": true", "[\"control\"], \"payable\": true, \"pushSquares\": [0]", "$.lines[8].pushSquares", "no rank of the line names")]
     public void Line_refusals(string from, string to, string field, string says) => RefusedSaying(File, field, says, Swap(File, from, to));
 
     [Fact]
@@ -131,6 +138,22 @@ public class EmpowerLineTests
         Assert.Equal(0, set.Find<OptionDefinition>("option.vanguard.hew")!.RankAt(12));
     }
 
+    /// <summary>A line whose second rank alone pushes, as Topple's will (VG 6.6), says 0 for the first.</summary>
+    [Fact]
+    public void A_rank_that_pushes_nobody_has_the_figure_0()
+    {
+        const string first = "[{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"save.disadvantage\"]}";
+        EmpowerLine Topple(string squares) => ItemFixtures.RepositoryWith(
+            Swap(File, first, first + ", {\"rank\": 2, \"minClassLevel\": 5, \"effectKinds\": [\"forcedMovement.push\"]}"),
+            Swap(File, "[\"control\"], ", "[\"control\"], \"pushSquares\": " + squares + ", "),
+            Append("strings/en.json", "{\"key\": \"empower.topple.rank2.text\", \"text\": \"Fixture.\", \"field\": \"line\"}")).Find<EmpowerLine>("empower.topple")!;
+        var line = Topple("[0, 1]");
+        Assert.Equal([0, 1], line.PushSquares.ToArray());
+        Assert.Equal((0, 1, 1, 2), (line.RankAt(0), line.RankAt(1), line.RankAt(4), line.RankAt(5)));
+        Assert.Contains("and any other 0", Assert.Throws<ContentLoadException>(() => Topple("[1, 1]")).Message, StringComparison.Ordinal);
+        Assert.Contains("1 to 3 squares", Assert.Throws<ContentLoadException>(() => Topple("[0, -1]")).Message, StringComparison.Ordinal);
+    }
+
     // The failing fixture FlagNotCondition needs: a mark whose kind a condition has.
     [Fact]
     public void A_marked_line_may_name_a_conditions_kind() =>
@@ -147,6 +170,7 @@ public class EmpowerLineTests
         [
             line with { Id = "empower.other" }, line with { VerbId = "verb.other" }, line with { Wave = Wave.M2 }, line with { Tags = [] },
             line with { Payable = false }, line with { Ranks = [new(1, 2, line.Ranks[0].EffectKinds)] }, line with { Flag = null },
+            line with { PushSquares = [1] },
         ];
         Assert.All(others, o => Assert.NotEqual(Digest.Of(line), Digest.Of(o)));
     }

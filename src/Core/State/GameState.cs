@@ -50,7 +50,10 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// onHit choice on another unit's turn (M1-16d-2; owner answer 13), <see cref="OnHitPolicy.Never"/> by default; only a
 /// party unit may hold another policy (lead's call 16; foes stay never until M1-23), and it lasts for the run (AB 7.3).
 /// <see cref="Class"/> is the unit's class (M1-19b), or null for a unit without one; only a party unit of level 1 to
-/// <see cref="ClassLevels.Built"/> may have one.
+/// <see cref="ClassLevels.Built"/> may have one. <see cref="EmpowerMarks"/> holds what the unit's Empower lines left for the
+/// rest of its turn (M1-20e; VG 6.6, 13.1), live while a mark's turn id is <see cref="GameState.TurnId"/>: sorted ordinal by
+/// verb, then by target id, each pair once, every verb in <see cref="EmpowerMark.Verbs"/>, no target the unit itself, and all
+/// of one turn; held only in combat, and cleared at combat start and combat end.
 /// </summary>
 public sealed record Unit(
     UnitId Id,
@@ -73,7 +76,8 @@ public sealed record Unit(
     ImmutableArray<TurnKeyUse> LastUsed = default,
     ImmutableArray<RoundKeyUse> RoundMarks = default,
     OnHitPolicy OffTurnOnHit = OnHitPolicy.Never,
-    UnitClass? Class = null)
+    UnitClass? Class = null,
+    ImmutableArray<EmpowerMark> EmpowerMarks = default)
 {
     private readonly ImmutableArray<PoolSpend> _spent = Spent.IsDefault ? [] : Spent;
     private readonly ImmutableArray<string> _abilities = Abilities.IsDefault ? [] : Abilities;
@@ -82,6 +86,7 @@ public sealed record Unit(
     private readonly ImmutableArray<UnitId> _rallied = Rallied.IsDefault ? [] : Rallied;
     private readonly ImmutableArray<TurnKeyUse> _lastUsed = LastUsed.IsDefault ? [] : LastUsed;
     private readonly ImmutableArray<RoundKeyUse> _roundMarks = RoundMarks.IsDefault ? [] : RoundMarks;
+    private readonly ImmutableArray<EmpowerMark> _empowerMarks = EmpowerMarks.IsDefault ? [] : EmpowerMarks;
 
     /// <summary>The unit's pool spent counts; never an uninitialised array.</summary>
     public ImmutableArray<PoolSpend> Spent
@@ -131,6 +136,13 @@ public sealed record Unit(
         get => _roundMarks;
         init => _roundMarks = value.IsDefault ? [] : value;
     }
+
+    /// <summary>What the unit's Empower lines left: sorted by verb, then target; never an uninitialised array.</summary>
+    public ImmutableArray<EmpowerMark> EmpowerMarks
+    {
+        get => _empowerMarks;
+        init => _empowerMarks = value.IsDefault ? [] : value;
+    }
 }
 
 /// <summary>
@@ -174,6 +186,17 @@ public static class TurnKeys
 
     /// <summary>Every key, ordinal-sorted.</summary>
     public static ImmutableArray<string> All { get; } = [Exploit, OffHand, Cleave, Graze, Skewer];
+}
+
+/// <summary>
+/// What an Empower line leaves for the rest of its holder's turn (M1-20e; VG 6.6, 13.1): the line of the verb
+/// <paramref name="Verb"/>, paid for on a hit on <paramref name="Target"/> on the turn <paramref name="TurnId"/>. The unit
+/// that paid holds it (VG 9.2). The target may have left the state since.
+/// </summary>
+public readonly record struct EmpowerMark(string Verb, UnitId Target, long TurnId)
+{
+    /// <summary>The verbs whose line leaves a mark, ordinal-sorted: Lunge, Nick and Pry.</summary>
+    public static ImmutableArray<string> Verbs { get; } = [VerbIds.Lunge, VerbIds.Nick, VerbIds.Pry];
 }
 
 /// <summary>A once-per-round key and the round it was last stamped on (M1-16c-2 lead's call 2; W 20.3).</summary>
@@ -450,6 +473,7 @@ public sealed record GameState(
         }
 
         CheckRoundMarks(units, combat);
+        CheckEmpowerMarks(units, combat);
         CheckOpenerMarks(units, combat);
         CheckResolution(units, combat, pending, resolution, moving, items);
 
@@ -1195,9 +1219,11 @@ public sealed record GameState(
     }
 
     /// <summary>
-    /// Refuses a negative turn id (M1-16b-2) and a unit whose <see cref="Unit.LastUsed"/> holds an id above it.
+    /// Refuses a negative turn id (M1-16b-2) and a unit whose <see cref="Unit.LastUsed"/> or <see cref="Unit.EmpowerMarks"/>
+    /// holds an id above it; and an Empower mark of the current turn on a unit that does not hold it (M1-20e), because only
+    /// the turn's holder gains one. Between turns (<see cref="CombatState.TurnVacated"/>) the last holder still has its marks.
     /// </summary>
-    internal static void CheckTurnIds(long turnId, ImmutableArray<Unit> units)
+    internal static void CheckTurnIds(long turnId, ImmutableArray<Unit> units, CombatState? combat)
     {
         if (turnId < 0)
         {
@@ -1212,6 +1238,23 @@ public sealed record GameState(
                 {
                     throw new ArgumentException(
                         $"Invalid save: unit {unit.Id.Value} used '{use.Key}' on turn {use.TurnId}, after the current turn {turnId}.",
+                        nameof(units));
+                }
+            }
+
+            foreach (var mark in unit.EmpowerMarks)
+            {
+                if (mark.TurnId > turnId)
+                {
+                    throw new ArgumentException(
+                        $"Invalid save: unit {unit.Id.Value} holds a '{mark.Verb}' empower mark of turn {mark.TurnId}, after the current turn {turnId}.",
+                        nameof(units));
+                }
+
+                if (mark.TurnId == turnId && combat is { TurnVacated: false } fight && !fight.HoldsTurn(unit.Id))
+                {
+                    throw new ArgumentException(
+                        $"Invalid save: unit {unit.Id.Value} holds a '{mark.Verb}' empower mark of the current turn, which is not its own.",
                         nameof(units));
                 }
             }
@@ -1452,6 +1495,19 @@ public sealed record GameState(
         }
     }
 
+    // M1-20e: an Empower mark lasts for a turn, so it exists only within a fight.
+    private static void CheckEmpowerMarks(ImmutableArray<Unit> units, CombatState? combat)
+    {
+        foreach (var unit in units)
+        {
+            if (combat is null && !unit.EmpowerMarks.IsEmpty)
+            {
+                throw new ArgumentException(
+                    $"Invalid units: unit {unit.Id.Value} holds a '{unit.EmpowerMarks[0].Verb}' empower mark outside combat.", nameof(units));
+            }
+        }
+    }
+
     // M1-11 plan call 6: a mark lives only on a unit whose round-1 turn has not started, one per faction.
     private static void CheckOpenerMarks(ImmutableArray<Unit> units, CombatState? combat)
     {
@@ -1575,6 +1631,45 @@ public sealed record GameState(
         foreach (var mark in holder.RoundMarks)
         {
             if (mark.Round == combat.Round && string.Equals(mark.Key, key, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// <paramref name="s"/> with <paramref name="unit"/> holding the Empower mark of <paramref name="verb"/> on
+    /// <paramref name="target"/> for the current turn (M1-20e; VG 6.6): the marks of earlier turns are dropped, and the rest
+    /// stay sorted by verb and then by target. The caller writes one only while the unit holds the turn.
+    /// </summary>
+    internal static GameState MarkEmpower(GameState s, UnitId unit, string verb, UnitId target)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        var holder = s.FindUnit(unit) ?? throw new ArgumentException($"No unit {unit.Value}.", nameof(unit));
+        var mark = new EmpowerMark(verb, target, s.TurnId);
+        var marks = holder.EmpowerMarks.RemoveAll(m => m.TurnId != s.TurnId || m == mark);
+        int at = 0;
+        while (at < marks.Length && (string.CompareOrdinal(marks[at].Verb, verb) is var order && order < 0
+            || (order == 0 && marks[at].Target.Value < target.Value)))
+        {
+            at++;
+        }
+
+        return s with { Units = s.Units.SetItem(s.Units.IndexOf(holder), holder with { EmpowerMarks = marks.Insert(at, mark) }) };
+    }
+
+    /// <summary>
+    /// Whether <paramref name="unit"/> holds an Empower mark of <paramref name="verb"/> of the current turn, on
+    /// <paramref name="target"/> or, when that is null, on any unit (M1-20e). False for a unit not in the state.
+    /// </summary>
+    internal static bool EmpowerMarked(GameState s, UnitId unit, string verb, UnitId? target = null)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        foreach (var mark in s.FindUnit(unit)?.EmpowerMarks ?? [])
+        {
+            if (mark.TurnId == s.TurnId && string.Equals(mark.Verb, verb, StringComparison.Ordinal) && (target is null || mark.Target == target))
             {
                 return true;
             }
@@ -1807,6 +1902,46 @@ public sealed record GameState(
             {
                 throw new ArgumentException(
                     $"{who}must list round marks in ordinal order, each key once ('{roundMarks[k - 1].Key}' then '{mark.Key}').", units);
+            }
+        }
+
+        // M1-20e: the Empower marks are sorted by verb, then target, each pair once, a verb whose line leaves a mark, not at
+        // the unit itself, a non-negative turn id, and all of one turn, since a new mark drops those of an earlier turn.
+        var empowerMarks = unit.EmpowerMarks;
+        for (int k = 0; k < empowerMarks.Length; k++)
+        {
+            var mark = empowerMarks[k];
+            if (mark.Verb is null || !EmpowerMark.Verbs.Contains(mark.Verb))
+            {
+                throw new ArgumentException($"{who}has an empower mark for '{mark.Verb}', whose line leaves none.", units);
+            }
+
+            if (mark.Target == unit.Id)
+            {
+                throw new ArgumentException($"{who}has a '{mark.Verb}' empower mark on itself.", units);
+            }
+
+            if (mark.TurnId < 0)
+            {
+                throw new ArgumentException($"{who}has a '{mark.Verb}' empower mark of turn {mark.TurnId}; a turn id must not be negative.", units);
+            }
+
+            if (k == 0)
+            {
+                continue;
+            }
+
+            var before = empowerMarks[k - 1];
+            int order = string.CompareOrdinal(before.Verb, mark.Verb);
+            if (order > 0 || (order == 0 && before.Target.Value >= mark.Target.Value))
+            {
+                throw new ArgumentException(
+                    $"{who}must list empower marks by verb, then target, each pair once ('{before.Verb}' on {before.Target.Value} then '{mark.Verb}' on {mark.Target.Value}).", units);
+            }
+
+            if (before.TurnId != mark.TurnId)
+            {
+                throw new ArgumentException($"{who}has empower marks of turns {before.TurnId} and {mark.TurnId}; they are all of one turn.", units);
             }
         }
 
