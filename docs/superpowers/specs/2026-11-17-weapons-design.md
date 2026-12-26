@@ -923,7 +923,11 @@ these steps, in this order:
    of 7.2 rule 4 never holds a part of each from one hit. **As built in
    M1-20d:** the policies are `never`, `ifKills` and `always`; `ask` is
    M1-25's; a Cleave's own hit off the attacker's turn takes no charge
-   (carried to M1-23).
+   (carried to M1-23). **As built in M1-20f:** on a hit on the unit the
+   attacker holds Momentum against, the own-turn decision has a third
+   option, take free (Vanguard design 6.7); with no Technique left it is
+   asked with decline and take free alone. A free take is the hit's one
+   charge.
 8. **Damage** (6.6): the weapon dice with Executioner's Stroke, then
    Exploit dice (from net advantage or Aim), then Opening's dice, then crit doubling, then the ability term, Precision
    and flat terms (Opening's rank-I flat +2 among them); each part at

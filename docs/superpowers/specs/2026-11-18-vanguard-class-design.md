@@ -479,7 +479,9 @@ without its repertoire.
    their own limits (lead's call).** So from level 5 (two attacks a
    turn), a Weaponmaster holding Momentum who takes the cash-in on one
    hit keeps Practised Hand for the other. At levels 3–4 (one attack a
-   turn) the two compete for the same hit (6.7).
+   turn) the two compete for the same hit (6.7). **As built in M1-20f:**
+   a cash-in is an option of the step-7 question, beside the paid take of
+   the same Press or Empower, and takes the hit's one place as it does.
 4. **Timing.** Every effect acts at step 7 or later, or on a later
    attack. No option changes its own roll (D5).
 5. **Reactions.** On another unit's turn, an option follows the per-unit
@@ -785,6 +787,19 @@ wielder's own turn.
   lookahead search. Enemies see the glint; nothing reads class.
 - **Merged.** Follow-Through, the momentum waiver from the systems
   draft, is merged into Momentum, so the class has one combo flag.
+
+**As built in M1-20f:** all of it that M1 has content for.
+- The expiry is a count of the holder's own turn ends left, 2 when it is
+  set and 1 after the turn that set it, in place of an index.
+- An opener's strike counts as part of the hero's round-1 turn: Momentum
+  it sets lasts to the end of the round-2 turn.
+- A paid Press or Empower whose target falls to the hit sets nothing, and
+  leaves a Momentum held against another unit in place.
+- The free take is offered only where the option would change the hit
+  (6.5), as the paid take is; unlike the paid take it is offered with no
+  Technique left.
+- Taking it uses the Momentum before the damage roll, as a paid Technique
+  is spent (6.4 rule 1); a target that then falls gives nothing back.
 
 ### 6.8 Full Technique catalogue by level and wave
 
@@ -2388,7 +2403,7 @@ reads it until Bar the Way is built (M1-20).
 
 | Field | Holds | Reset or cleared |
 |---|---|---|
-| `momentum {targetId, expiresAtOwnerTurnEndIndex}` | The one Momentum flag (6.7) | Cash-in; the owner's `turnEnd` at that index; target dead, Downed or off the roster; owner Downed or Incapacitated; combat end |
+| `momentum {targetId, expiresAtOwnerTurnEndIndex}` | The one Momentum flag (6.7) | Cash-in; the owner's `turnEnd` at that index; target dead, Downed or off the roster; owner Downed or Incapacitated; combat end. **As built in M1-20f:** `{target, turnEndsLeft}`, a count of the owner's turn ends left (6.7) |
 | `stanceIds[]` | The learned stances: one, or both with Stance Drill (7.5) | Camp re-pick; Stance Drill |
 | `stanceRepickUsedCampId` | The camp visit whose re-pick was used | The next camp visit |
 | `attackedAllyLog[{attackerId}]` | Hostiles that made an attack roll against your ally since your last turn (Called Out) | The owner's `turnEnd` |
@@ -2556,7 +2571,7 @@ recorded in classes 18 by VG-1):**
 | VG-20 | Weapons 8, "Movement and reactions" bullets; ability 7.2, threatened-zone row | New trigger kind `attackAgainstOther` (a reaction attack, not an opportunity attack), hooked after weapons 7.5 step 15, or after ability 14.3 step 6 per attack roll, with legality re-checked then; the `slipPast` opportunity-attack trigger point (before the step past, after a successful check; 7.4); the sibling trigger kind `missedBy` is SH-8 (Shade design 8.3) | Lead |
 | VG-21 | Armour 13.6, "Starting kits" bullet (illustrative) | Vanguard kit: chain mail, warhammer + shield / greataxe | Lead |
 | VG-22 | Conditions 10.1; classes 6.3 (reading) | Ally swap primitive (1 square of forced movement on the ally; not a teleport or a speed change) | Lead (ruling pending; Step In works without it) |
-| VG-23 | Conditions 18.3, Staggered, "Sources" line | Clarify that collision damage is not a hit, so the "automatic on bludgeoning-weak" source does not fire from it. **Stat model 8.2 (agreed) is unchanged**: it reads "any hit". If the lead reads 8.2 otherwise, this becomes a client item | Lead (clarification only) |
+| VG-23 | Conditions 18.3, Staggered, "Sources" line | Clarify that collision damage is not a hit, so the "automatic on bludgeoning-weak" source does not fire from it. **Stat model 8.2 (agreed) is unchanged**: it reads "any hit". If the lead reads 8.2 otherwise, this becomes a client item. **As built in M1-20f:** a collision neither sets Momentum nor cashes it in (`MomentumClauseTests.A_collision_is_not_a_hit`) | Lead (clarification only) |
 | VG-24 | DH 21.1, `Floor1BossSustain` row | State that the check reads hero level 3, the boss-door level | Lead |
 
 **Not changed:** stat model 8.2 (agreed); Interpose's +2 (settled,

@@ -4925,12 +4925,12 @@ Implements, so far:
 | VG 6.4 | `hewUseCap` (rule 7) and the tuning (rule 8) | `HewCeiling`, `TechniquePickerSize`: M1-20a-2 (built); the rules in play: M1-20d and 20e (built), but for rule 7, whose cap nothing in play reads: M2-04; the rank validators: M2-04 |
 | VG 6.5 | the three option abilities and their texts | Press, Hew: M1-20d (built); Empower: M1-20e (built) |
 | VG 6.6 | the nine M1 line records | eight in play: M1-20e (built); Parry's: M2-04 (VG-18); rank II: M2-04 |
-| VG 6.7 | Momentum's flag and text | in play: M1-20f |
+| VG 6.7 | Momentum's flag and text | in play: M1-20f (built) |
 | VG 7.2 | Patch Up's record and text; the `heal` block is self-only | in play: M1-20b (built); heals of an ally: M2-05 to M2-08 |
 | VG 7.3 | Onslaught's trigger and text | its record and play: M1-20b (built) |
 | VG 7.4, CL-6 | Bar the Way's subject, trigger, flag and text | in play: M1-20c (built) |
 | VG 9.2 | the flag block and `conditions.equiv.json` | `FlagNotCondition`: M1-20a-2 (built) |
-| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b, 20c, 20d and 20e (built), 20f; the lockout rows (box 5): M1-20c (built), Drive Through's row: M1-21, the M2 rows: M2-04 |
+| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b, 20c, 20d, 20e and 20f (built); the lockout rows (box 5): M1-20c (built), Drive Through's row: M1-21, the M2 rows: M2-04 |
 | VG-7 | | the cost `onEvent`: M2-04 |
 
 Carries, each also in its step:
@@ -4947,7 +4947,7 @@ Carries, each also in its step:
 - To M1-20a-2 (built), one deferred item: tests for the few loader behaviours that Tasks 5 and 6 probed by hand and that still have
   none (the list is in the step).
 - To M1-20b (built): Onslaught's record; the heal acts. To M1-20c (built): Bar the Way acts. To M1-20d (built): Press and Hew
-  act, and Press's push reads `techniquePush`. To M1-20e (built): eight lines act. To M1-20f: Momentum acts.
+  act, and Press's push reads `techniquePush`. To M1-20e (built): eight lines act. To M1-20f (built): Momentum acts.
 - To M1-20b (built) and M1-20d (built): an ability joins `grants` only in the commit that makes it act. Granted early, Patch
   Up is paid and heals nothing, and an `onHit` ability with damage beside an effect is paid and its damage dropped; the
   loader accepts both.
@@ -5014,7 +5014,7 @@ of seven PRs for M1-20.
 **What was built.** The design rules of the Vanguard's level-1 kit are now checked on every test run and in CI
 (`RepositoryContentTests`): six new checks and five extended ones. **Nothing changes on screen or in play.** Every check
 passes on the shipped content; none found a fault in it. Rules stay 37 and save stays 25. Done-when boxes 1 and 2 of
-M1-20 are ticked. Of box 3, `FlagNotCondition` passes; the Momentum clauses are M1-20f's.
+M1-20 are ticked. Of box 3, `FlagNotCondition` passes; the Momentum clauses are M1-20f's (built).
 
 | New check | Fails when |
 |---|---|
@@ -5339,7 +5339,7 @@ Implements, so far:
 | VG 7.3 | Onslaught in play: the base option | its pool of 2, the Arts and `CampOptionBound`: M2-04; the refill: M2-20 |
 | AB 6.4 | an extra action is a camp spend by its record | scroll reads and wand charges: M2-03 (with a box); a camp spend as an opener: M2-03, M2-04 |
 | DH 12.1 | an ability's `heal`, for its user | heals of an ally: M2-05 to M2-08 |
-| VG 11 | Patch Up 1, Onslaught 1 | Bar the Way: M1-20c (built); Press, Hew: M1-20d (built); Empower: M1-20e (built); Momentum: M1-20f |
+| VG 11 | Patch Up 1, Onslaught 1 | Bar the Way: M1-20c (built); Press, Hew: M1-20d (built); Empower: M1-20e (built); Momentum: M1-20f (built) |
 
 Carries, each also in its step:
 - To M1-20c (built): a Dash from Onslaught after a Bar the Way stop counts.
@@ -5596,13 +5596,13 @@ Plan calls (the plan gives the reasons):
 
 | Id | Built in M1-20d | Left |
 |---|---|---|
-| VG 6.4 | rules 1, 2 and 4; rule 5's `never`, `ifKills`, `always`; the 3-square sum with Press | rule 3 (free effects): M1-20f, M1-21; `ask`: M1-25; rule 5 on a Cleave's hit off-turn: M1-23; rule 7: no rule in play reads `hewUseCap`; it holds while the cap equals the pool (T3-M4 of M1-20a-1), and its reader comes with Fresh Reserves, M2-04, with a box |
+| VG 6.4 | rules 1, 2 and 4; rule 5's `never`, `ifKills`, `always`; the 3-square sum with Press | rule 3 (free effects): M1-20f (built: the cash-in), M1-21; `ask`: M1-25; rule 5 on a Cleave's hit off-turn: M1-23; rule 7: no rule in play reads `hewUseCap`; it holds while the cap equals the pool (T3-M4 of M1-20a-1), and its reader comes with Fresh Reserves, M2-04, with a box |
 | VG 6.5 | Press, Hew at rank I | Empower: M1-20e (built); rank II: M2-04 |
 | VG 3.3 D1 | the mark's first reader, and the converse check | Drive Through, Pivot: M1-21 |
 | W 7.5 | step 7 and step 8 of a charge; step 7 of a Cleave | the record's own parts on a Cleave: M1-22 |
 
 Carries, each also in its step: M1-20e, built (the tests its grant edits, `ChargeVoid`, the figure in Push's text);
-M1-20f (Momentum is set before the Cleave); M1-21 (Practised Hand takes the hit's one place, with a box); M1-22 (the
+M1-20f, built (Momentum is set before the Cleave); M1-21 (Practised Hand takes the hit's one place, with a box); M1-22 (the
 record's parts on a Cleave, with a box); M1-23 (foes' `ifKills`, the scorer's answer at a Cleave's hit, the policy on a
 Cleave's hit off-turn, a Cleave that asks twice, with two boxes); M1-25 (what the question shows, the policy screen, the
 "will spend" line, with a box); M2-03 (a ceiling for a gear charge's damage, with a box); M2-04 (what the mark check
@@ -5765,7 +5765,7 @@ Plan calls (the plan gives the reasons):
 | Id | Built in M1-20e | Left |
 |---|---|---|
 | VG 6.5 | Empower at rank I | rank II: M2-04 |
-| VG 6.6 | eight M1 lines | Parry's: M2-04 (VG-18); the choices: M1-25; free lines: M1-20f, M1-21; rank II: M2-04 |
+| VG 6.6 | eight M1 lines | Parry's: M2-04 (VG-18); the choices: M1-25; free lines: M1-20f (built), M1-21; rank II: M2-04 |
 | VG 6.4 | rules 1, 2, 5 and 6 with Empower | `ask`: M1-25 |
 | VG 12.1 | the Topple row's M1 part, with Prone by Empower on Topple | Topple II's push: M2-04; the other rows stay where M1-20c put them |
 | VG 13.1 | `empowerMarks`: Pry, Lunge, Nick | Hook II, Puncture, Parry: M2-04 |
@@ -5773,9 +5773,9 @@ Plan calls (the plan gives the reasons):
 
 M1-13a's carry (Techniques as sources of the condition records): no rank I Technique applies a condition itself; Empower on
 Topple makes the verb's Prone likelier and is what M1 has of it (`EmpowerToppleTests`). The object form's first Technique is
-M2-04's, and M1-20f writes that carry.
+M2-04's, and M1-20f writes that carry. [Written into M2-04 by M1-20f, with a box.]
 
-Carries, each also in its step: M1-20f (where Momentum is set, a free Empower, `payable`); M1-21 (Practised Hand's free
+Carries, each also in its step: M1-20f, built (where Momentum is set, a free Empower, `payable`); M1-21 (Practised Hand's free
 line, Drive Through on Empower's pushes); M1-22 (a foe with a shield part in play and in a save, with a box); M1-24 (marks
 during a boss action); M1-25 (what the question shows, the two choices, how freely the Nick and Lunge lines are offered, the
 one panel, the marks on screen, with two boxes); M2-03 (Lunge Guard beside the Lunge line; tests of two guards); M2-04 (rank
@@ -5862,6 +5862,123 @@ no assertion weakened, and 16 mutations of its own all caught; its four wording 
 left to the plan as history. Three runs of Core.Tests in its clone showed no flaky test and no runtime abort.
 
 Refs #23. The issue stays open until M1-20f. Next step after merge: M1-20f (Momentum and the close).
+
+### M1-20f notes for owners
+
+M1-20f ([plan](../superpowers/plans/2026-12-26-m1-20f-momentum.md)). PR: (filled in by the lead). It is the last of seven
+PRs for M1-20.
+
+**What was built.** Momentum, the Vanguard's one combo. Its text in the game: "On your turn, when you pay a Technique for
+Press or Empower, your next hit on that target on your own turn, before the end of your next turn, may take Press or Empower
+free." The free take is one more answer to the question that a hit already asks. Momentum ends when it is used, when the
+hero's next turn ends, when its target falls, when the hero is incapacitated, or with the fight.
+
+**Nothing changes on screen:** the demo has no class until M1-25. Rules version 42, save version 29: **older saves and
+command logs are refused.** Done-when box 3 of M1-20 is ticked, and with it every box of the step.
+
+**Told to the owner, decided by the lead under the standing delegation.** The points below, the plan calls and the carries
+are the lead's decisions, and each can still be changed. Three rest on older rulings, and there the lead decided only what those
+left open: one charge a hit is M1-16b's owner answer 7; that a charge is spent before the roll and never given back is
+M1-16e's promoted call Q5; and the off-turn policy `ifKills` stays as M1-16e's owner answer 21 has it. The owner has not
+ruled on the rest.
+1. **The free take is asked about with the paid one,** and also when the hero has no Technique left. Taken, it is the hit's
+   one charge: no Hew joins it.
+2. **It is offered only where the paid take would do something.** With the longsword, whose Parry line waits for VG-18, only
+   Press is ever free.
+3. **A target that falls to the paid hit gives no Momentum.** One that the hero held against another foe stays.
+   (Read to the letter, the design would end that one too: a new Momentum replaces the old, and then its target is gone.)
+4. **Momentum is used when the free take is chosen, before the damage roll.** A target that then falls gives nothing back.
+5. **Paying for the opening strike of a fight gives Momentum to the end of the hero's second turn,** since that strike is
+   part of the first.
+6. **A Cleave's hit counts like any other.** If the hero pays on both hits, the Momentum is against the second foe.
+7. **Momentum against an ally is possible,** because the attack action may strike an ally. It is also the only Momentum that a
+   won fight finds still held. A fight won on the hero's own turn ends that turn first, so a Momentum with one turn end left
+   is reported as expired, not as ended by the fight.
+8. **On another unit's turn nothing touches it.** The standing policy pays Techniques as before and never takes one free.
+
+FYIs for the owner (no answer needed):
+- The client's decision panel would call the paid and the free take both "Take". The demo cannot reach the question; M1-25
+  has a box for it.
+- No foe on floor 1 can incapacitate the hero, so that end of Momentum is tested on floor 3.
+- The attack preview still shows the attack with every charge declined; Momentum changes nothing in it.
+
+The plan was critiqued before the build (wf_ca27a7bd-815): 28 findings, none blocking; 26 folded, 2 no change, none refused.
+The prototype changed with it.
+
+Plan calls (the plan gives the reasons):
+1. The expiry is a count of the holder's own turn ends left.
+2. An opener's strike is part of the round-1 turn.
+3. What Momentum is about, and who has it, comes from the content.
+4. A target that falls gives none; an older one stays.
+5. The cash-in is a third option of the same question, and the hit's one charge.
+6. Momentum is used at the take; nothing is given back.
+7. A new Momentum replaces the old one with one event.
+8. A Cleave's hit sets it and cashes it in; a Skewer's second unit, a collision and a miss do neither.
+9. The off-turn policy neither sets, spends nor ends it.
+10. An ally may be its target.
+11. The preview does not change.
+12. The client does not change.
+13. Three events, which no rule reads.
+14. A load refuses what the state alone can show to be wrong.
+15. Rules 42 with the first Momentum that play sets; save 29 with the field; no migration.
+16. What ends a Momentum is built before what sets it, so no commit lets a game reach a state its own save refuses.
+
+| Id | Built in M1-20f | Left |
+|---|---|---|
+| VG 6.7 | every clause that M1 has content for | a Practised Hand Empower: M1-21; Downed: M2-02; Ram, the signature option, Puncture, Sure Form, Retort Strike: M2-04; a target that flees: M2-10; the scorer's term: M1-23; the glint and the badge: M1-25 |
+| VG 6.4 | rule 3, for the cash-in | Practised Hand: M1-21; the other free effects and the Square Up II pairing: M2-04 |
+| VG 6.6 | `payable` is read | the first line that is not payable: M2-04 |
+| VG 13.1 | `momentum` | |
+| VG-23 | a collision is not a hit | |
+
+What the whole of M1-20 built of its Implements list, and what is left:
+
+| Id | Built | Left for a later step |
+|---|---|---|
+| VG 6.4 | rules 1 to 6 for the level-1 options; `hewUseCap` and the tuning; `HewCeiling`, `TechniquePickerSize` | `ask`: M1-25; the policy on a Cleave's hit off-turn: M1-23; Practised Hand: M1-21; the reader of `hewUseCap`, the rank validators, the other free effects: M2-04 |
+| VG 6.5 | Press, Hew and Empower at rank I | rank II, Ram and the other options: M2-04 |
+| VG 6.6 | the nine M1 lines, eight of them in play | Parry's: M2-04 (VG-18); the player's choices: M1-25; rank II and the M2 verbs: M2-04 |
+| VG 6.7 | Momentum | as in the table above |
+| VG 7.2 | Patch Up | Grim Resolve: M1-21; the pool of 2, Stubborn Breath: M2-04 |
+| VG 7.3 | Onslaught | the pool of 2, the Arts: M2-04; the refill: M2-20 |
+| VG 7.4, CL-6 | Bar the Way on an opportunity attack | its price for the AI (VG-16): M1-23; its marker on screen: M1-25; its rates: M1-38; `setHit` and `slipPast`: M2-04 |
+| VG 9.2 | the flag block, the equivalence table, `FlagNotCondition` | a row for each new condition: M2-02 and later |
+| VG 11 | the level-1 rules and records | levels 2 and 3: M1-21; the scorer: M1-23; the glints: M1-25; the reports: M1-38 |
+| VG 12.1 | the rows that M1's level-1 records can make | Drive Through's: M1-21; the M2 rows: M2-04 |
+| VG-2, VG-6 | one free effect a hit; Momentum in M1; Hew at 1d4 | the Square Up II pairing: M2-04 |
+| VG-7 | | the cost `onEvent`: M2-04 |
+| VG-16 | `Threat.WouldStop`, which the scorer will read | the price itself: M1-23, with a box |
+| VG-23 | a collision is not a hit | |
+
+Carries, each also in its step: M1-21 (Practised Hand beside a cash-in, with a box); M1-23 (the Momentum term, with a box);
+M1-25 (the label of a free take, the glint and the badge, the three events, with a box); M1-38 (cash-ins in the signature
+share, the share cashed in, with a box); M2-02 (Downed, with a box); M2-04 (the M2 clauses of Momentum, with a box; from
+M1-13a, a Technique that applies a condition itself, with a box); M2-10 (a foe that flees, with a box); M2-21 (a companion
+has none, with a box); M2-23 (a Momentum written into a save by hand).
+
+Test numbers that moved: Core.Tests 9,690 to 9,780; Analyzers.Tests 308, unchanged. Renamed:
+`PersistenceTests.The_save_version_is_twenty_eight` (now `The_save_version_is_twenty_nine`) and
+`RunConfigTests.Gen_version_is_one_and_rules_version_is_forty_one` (now `..._forty_two`). One existing test failed for a
+reason of play and was changed: `EmpowerReplayTests.No_order_of_answers_breaks_the_rules_of_a_line` counts a free take as the
+hit's charge. Its `Play` answers by place, so with an empty pool its take is the free one; its two replay tests still pass, and
+`A_fight_with_a_line_replays_and_survives_a_save_at_every_command` now also cuts a save at a free take, with the Lunge and
+Nick lines. `TechniqueKit.Landed` looks the paid take up, so it never takes free. `OnHitFrameTests`' row "three options" is
+now refused for another reason (no Momentum on the unit hit), and three rows join it. The tests of five classes that pin the
+last keys of a saved unit gain `momentum` (`EmpowerMarkStateTests`, `ItemPersistenceTests`, `OffTurnOnHitStateTests`,
+`RoundMarkStateTests`, `UnitClassStateTests`).
+
+Deferred minors, known before the build. They name no step, on purpose.
+- `MomentumRules.Frees` runs at the offer and again at the answer. It is pure, so both agree; the second is for a file
+  written by hand.
+- `RulesContext.HasFeatureKind` walks a class's features at each weapon hit. A class has a handful.
+
+Deferred minors of the task reviews: (filled in by the lead).
+
+Final review: (filled in by the lead).
+
+The Done-when boxes of M1-20, all ticked: 1 and 2 by M1-20a-2, 3 by M1-20a-2 (`FlagNotCondition`) and this PR (the clauses), 4
+by M1-20b, 5 and 6 by M1-20c. Issue #23 can close once this PR is merged and CI is green on `main`. Next step after merge:
+M1-21 (experience and levels 2 and 3).
 
 ### AR 17.1 on the M1 data
 
@@ -6015,4 +6132,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-20f, Momentum and the close of [M1-20](m1-vertical-slice.md#m1-20-vanguard-level-1-kit), once M1-20e is merged.
+**Next step to start:** [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), experience and levels 2 and 3, once M1-20f is merged.

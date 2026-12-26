@@ -2697,7 +2697,7 @@ of which fills a gap in it:
 **Goal:** The Vanguard's level-1 mechanics work in combat.
 
 **Implements:** VG 6.4–6.7, 7.2–7.4, 9.2, 11, 12.1; VG-2, VG-6,
-VG-7 (to M2-04, M1-20a-1), VG-16, VG-23; CL-6.
+VG-7 (to M2-04, M1-20a-1), VG-16 (to M1-23, M1-20c), VG-23; CL-6.
 
 **Depends on:** M1-19.
 
@@ -2712,14 +2712,14 @@ checks (boxes 1 and 2, and `FlagNotCondition` of box 3; rules 37, save 25). **M1
 [plan](../superpowers/plans/2026-12-25-m1-20c-bar-the-way.md)):** Bar the Way (boxes 5 and 6; rules 39,
 save 27). **M1-20d (built, [plan](../superpowers/plans/2026-12-25-m1-20d-press-and-hew.md)):** Press and
 Hew (rules 40, save 27; no box). **M1-20e (built,
-[plan](../superpowers/plans/2026-12-25-m1-20e-empower.md)):** Empower (rules 41, save 28; no box). M1-20f:
-Momentum and the close (box 3).
+[plan](../superpowers/plans/2026-12-25-m1-20e-empower.md)):** Empower (rules 41, save 28; no box).
+**M1-20f (built, [plan](../superpowers/plans/2026-12-26-m1-20f-momentum.md)):** Momentum and the close (box 3; rules 42, save 29).
 
 Patch Up; Techniques (Press I, Hew I, Empower I on the M1
 verb lines); M1-20 adds only the Techniques: the step-7 choice is
 M1-16b's and the off-turn policy: built in M1-16d-2 (`never`, `always`); `ifKills` here with Hew (M1-16e
-owner answer 21) [built in M1-20d: `IfKillsTests`]; `ask` M1-25 (M1-16b ruling 4); Onslaught; Momentum;
-Bar the Way stance;
+owner answer 21) [built in M1-20d: `IfKillsTests`]; `ask` M1-25 (M1-16b ruling 4); Onslaught;
+Momentum [built in M1-20f: `MomentumClauseTests`]; Bar the Way stance;
 `conditions.equiv.json` [built in M1-20a-1]. Bar the Way sets a per-turn stopped marker that
 a later speed raise cannot undo (D-18, [M1-10 rulings record](../superpowers/specs/2026-11-27-m1-10-rulings-design.md) 2.2); the
 snapshot version, state digest shape, `GameState` validation and
@@ -2729,7 +2729,7 @@ budget fields, rules 39, save 27: `StoppedBudgetTests`] Patch Up routes every HP
 from M1-13a: the `techniquePush` tag [built in M1-20a-1; read since M1-20d: `PressTests`], and Techniques as
 real sources of the M1-13a condition records (through the ability `effects` object form)
 [built in M1-20e, by Empower on Topple (`EmpowerToppleTests`): no rank I Technique applies a condition
-itself. The object form's first Technique is M2-04's; M1-20f writes that carry].
+itself. The object form's first Technique is M2-04's; M1-20f writes that carry; written into M2-04, with a box].
 Carried from M1-14b: Bar the Way's stop applies inside the provoke stage
 (`Engine.Provoke`), when the opportunity attack hits and before the
 leaving step (VG 7.4, W 8), not through end-of-command trigger dispatch
@@ -2832,7 +2832,7 @@ Carried from M1-19b:
   `PoolRecordTests.No_repository_ability_spends_a_unit_pool` is edited
   [M1-20a-1: it is now `Only_the_Vanguards_abilities_spend_a_unit_pool`];
 - use `ClassFixtures.Created` for a whole hero in tests [M1-20b,
-  20c, 20d, 20e: done; 20f];
+  20c, 20d, 20e, 20f: done];
 - for the owner: a Vanguard has one Onslaught for a whole M1 run, because
   its pool refills only at a camp [in M1-20b's notes, point 1; the
   refill: M2-20].
@@ -2881,16 +2881,15 @@ Carried from M1-20a-1, by PR:
   fixtures have in M1, the Push line can lengthen a move into a collision, and no check charges that to the line (M2-04,
   with the first attack record that pushes). Core.Tests: 9,677 after Task 9; 9,690 after the final review's fixes. The
   [README notes](README.md#m1-20e-notes-for-owners) have the detail.
-- M1-20f: Momentum acts; its record, flag and text exist. Carried from M1-20d: a first hit that sets Momentum
-  sets it inside `Resolution.LandWeapon` before `Skewered` and `Cleaved`, because the Cleave may stop at its
-  own step 7 and `ContinueOnHit` then goes on without coming back to the first hit. The Cleave's hit may cash
-  it in. It is tested with a save at the Cleave's question. Carried from M1-20e: the place is the call of
-  `EmpowerRules.Applied`. A Momentum cash-in that takes Empower free asks `EmpowerRules.On` as a paid one does,
-  so it is offered only where a line acts, and it is the first reader of the line record's `payable` (VG 6.7,
-  "payable lines only"; every M1 line is payable, so the clause's test needs a fixture line); a paid Empower
-  whose target falls to the hit leaves nobody to hold Momentum against. Carried from M1-13a: this step writes
-  into M2-04 the carry of the Techniques that apply a condition themselves, as real sources of the condition
-  records through the ability `effects` object form; no rank I Technique does.
+- M1-20f (built): a paid Press or Empower whose hit leaves the target standing gives the Vanguard Momentum against it
+  (`MomentumSetTests`); until the end of the hero's next turn its own-turn hits on that target may take Press, or the
+  weapon's Empower line, free, as a third option of the step-7 question (`MomentumCashInTests`); it ends with its time, its
+  target, the holder's incapacitation or the fight (`MomentumEndTests`); one Momentum is saved on the unit
+  (`MomentumStateTests`); replays, saves and the preview (`MomentumReplayTests`). It is set where `EmpowerRules.Applied` is
+  called, before a Skewer's second unit and a Cleave's own question
+  (`MomentumSetTests.Each_hit_of_a_Cleave_gives_its_own`), and a free Empower asks `EmpowerRules.On` as a paid one does. The
+  carry from M1-13a, the Techniques that apply a condition themselves, is written into M2-04, with a box. The
+  [README notes](README.md#m1-20f-notes-for-owners) have the detail.
 
 **Done when:**
 - [x] `content.DH21.MissingRestDefensiveTool` also reads the ability
@@ -2918,7 +2917,18 @@ Carried from M1-20a-1, by PR:
   (both M2-04), or a gear charge's damage; neither check reads the
   options of talents and subclasses (M1-21); `TechniquePickerSize` does
   not read `offerExcludes` (M2-04).
-- [ ] Every Momentum clause has a unit test (VG 6.7) [M1-20f];
+- [x] Every Momentum clause has a unit test (VG 6.7). M1-20f:
+  `MomentumClauseTests`, one or more for each clause and each limit of
+  the rule box that M1 can reach; that an incapacitated holder loses it
+  is `MomentumEndTests.It_ends_when_its_holder_is_incapacitated`; that
+  only payable lines are free is
+  `MomentumCashInTests.Only_a_payable_line_is_free_and_only_by_the_feature`,
+  on a fixture line, since every M1 line is payable; that a reaction
+  attack sets none is `MomentumSetTests.A_reaction_attack_gives_none`.
+  **Limits:** the parts that M1 has no content for have a box in their
+  step: a Practised Hand Empower (M1-21), a Downed target or holder
+  (M2-02), Ram, the signature option, Puncture's own line, Sure Form's
+  miss, Retort Strike (M2-04), a target that flees (M2-10);
   `FlagNotCondition` passes [built in M1-20a-2:
   `VanguardCheckTests.Each_Vanguard_check_is_registered_and_passes_on_the_repository_content`,
   `A_flag_that_does_what_a_condition_does_fails`].
@@ -3035,6 +3045,15 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   part of a plan whose `AttackPlan.Empowered` is Push's, and Receive's
   line is the last part of a Receive's plan whose `Empowered` is
   Receive's. The talent reads `AttackPlan.Empowered`, not the mark.
+- Carried from M1-20f (VG 6.4 rule 3, 6.7): Practised Hand and a
+  Momentum cash-in are two free effects, and a hit takes one. The step-7
+  question offers a free take as its option 2 (`Resolution.TakeFree`),
+  which today always means the cash-in. This step decides how a hit that
+  could take either says which one pays, so that only the one taken is
+  spent. A free Empower by Practised Hand sets no Momentum:
+  `Resolution.LandWeapon` gives `MomentumRules.Set` no charge for a free
+  take. A hit that takes Practised Hand on the Momentum target leaves
+  the Momentum in place.
 - Carried from M1-20a-2: `content.VG132.HewCeiling` and
   `content.VG132.TechniquePickerSize` read a class's features, their
   options, its stances and the Empower lines. The talent and subclass
@@ -3086,6 +3105,9 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
 - [ ] Practised Hand's free effect takes the hit's one Technique place,
   so no paid charge joins it, on a Cleave's hit too (test; carried from
   M1-20d).
+- [ ] A free Empower by Practised Hand sets no Momentum and leaves one
+  that is held in place, and a hit that could take it or a Momentum
+  cash-in spends only the one taken (tests; carried from M1-20f).
 
 **Out of scope:** the floor-wide experience check (M1-31).
 
@@ -3465,6 +3487,17 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   that foe's reach or speed after the push (VG 7.4); no M1 run has a
   companion, so a fixture tests it, or the line moves by name to the
   step that adds companions.
+- Carried from M1-20f (VG 6.7 "AI", VG 11): the party suggestion prices a
+  paid Press or Empower with a fixed Momentum term, the value of one free
+  option times the conversion rate (about 55% at levels 1 to 4,
+  *illustr.*), and with about 0 when Practised Hand already covers the
+  next hit on that target. It reads `Unit.Momentum` and never the class,
+  and it values a free take (option 2 of the step-7 question) at no
+  cost. A foe's scorer may read the same field as state (VG 6.7, "Enemies
+  see the glint"); whether it prices the free take that waits on its
+  target is this step's call. A foe holds no Momentum: `GameState`
+  refuses it on any unit but a party unit with a class, so a foe's own
+  question never has a free take.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -3482,6 +3515,9 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 - [ ] A Cleave's hit on another unit's turn follows the off-turn `onHit`
   policy, or the ruling that it does not is recorded in W 7.5 (test;
   carried from M1-20d).
+- [ ] The party suggestion prices a paid Press or Empower with the
+  Momentum term of VG 6.7, about 0 where Practised Hand covers the next
+  hit (test; carried from M1-20f).
 
 ### M1-24 Old Ragged
 
@@ -3761,6 +3797,18 @@ Old Ragged in a hand-built room.
   `EmpowerApplied`; until then it only warns of an unhandled event,
   which the demo cannot raise. The action bar leaves Empower out, as it
   does Press and Hew.
+- Carried from M1-20f (VG 6.7, 9.2, 11): the step-7 question may have
+  three options, or the two "decline" and "take free"
+  (`Resolution.TakeFree`, 2). `DecisionPanel.Label` calls each option but
+  0 "Take", so today the paid and the free take look alike; the label
+  says which one is free, and the one panel for Empower, Hew and Press
+  shows the free take on Press and Empower alone. The hero's Momentum
+  (`Unit.Momentum`) is shown as a glint on its target and a badge on the
+  hero's row, with the turn ends left. `GameController.Play` gets cases
+  for `MomentumGained`, `MomentumCashedIn` and `MomentumEnded`; until
+  then it only warns of an unhandled event, which the demo cannot raise.
+  A new Momentum that replaces an old one raises `MomentumGained` alone,
+  so the display moves the glint on that event.
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -3784,6 +3832,10 @@ Old Ragged in a hand-built room.
 - [ ] Empower's marks are shown as each line's `flag.display` says, and
   `EmpowerApplied` has a display (noted in the issue; carried from
   M1-20e).
+- [ ] The step-7 question tells a free take from a paid one, and the
+  Momentum a hero holds is shown on its target and on its own row, with
+  a display for each of its three events (noted in the issue; carried
+  from M1-20f).
 
 ---
 
@@ -4514,6 +4566,11 @@ early"; win rate = Descend from floor 1 (D-08).
 - Carried from M1-20c: the rate at which Bar the Way stops a foe and the
   rate of reroutes around it (VG 7.4, 11), read from `MovementStopped`
   and from M1-23's planner.
+- Carried from M1-20f (VG 11, 13.3): the signature share per kit counts a
+  Momentum cash-in (`MomentumCashedIn`) as a signature event, and the
+  share of Momentums that are cashed in (`MomentumCashedIn` over
+  `MomentumGained`) is compared with the 55% that the scorer's term
+  assumes.
 
 **Done when:**
 - [ ] `Floor1BossSustain` passes (BUILD).
@@ -4523,6 +4580,8 @@ early"; win rate = Descend from floor 1 (D-08).
 - [ ] The four measurements are filed as a report against SV 8.7.
 - [ ] The rates per fight of Bar the Way's stop and of reroutes around
   it are printed beside the VG 11 rows (VG 7.4; carried from M1-20c).
+- [ ] The signature share per kit counts Momentum cash-ins, and the share
+  of Momentums cashed in is printed (VG 11; carried from M1-20f).
 
 ### M1-39 Golden seeds and release set
 
