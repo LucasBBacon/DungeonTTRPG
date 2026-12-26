@@ -21,12 +21,12 @@ internal static class MomentumKit
         return s with { Units = s.Units.Replace(hero, hero with { Momentum = momentum }) };
     }
 
-    /// <summary><paramref name="s"/> with <paramref name="spent"/> of the hero's Techniques spent.</summary>
-    public static GameState Spent(GameState s, int spent) => Pools.Spend(R, s, H, Pool, spent).Next;
+    /// <summary><paramref name="s"/> with <paramref name="spent"/> of the hero's Techniques spent, 0 to 2.</summary>
+    public static GameState Spent(GameState s, int spent) => spent == 0 ? s : Pools.Spend(R, s, H, Pool, spent).Next;
 
     /// <summary>
-    /// The pending question answered with the option <paramref name="option"/> (<see cref="Resolution.Decline"/> or
-    /// <see cref="Resolution.Take"/>), wherever it stands in the question's list.
+    /// The pending question answered with the option <paramref name="option"/> (<see cref="Resolution.Decline"/>,
+    /// <see cref="Resolution.Take"/> or <see cref="Resolution.TakeFree"/>), wherever it stands in the question's list.
     /// </summary>
     public static StepResult Answer(RulesContext rules, GameState s, int option)
     {
@@ -56,5 +56,5 @@ internal static class MomentumKit
     }
 
     /// <summary>The Momentum events of <paramref name="r"/>, in order.</summary>
-    public static GameEvent[] Told(StepResult r) => [.. r.Events.Where(e => e is MomentumGained or MomentumEnded)];
+    public static GameEvent[] Told(StepResult r) => [.. r.Events.Where(e => e is MomentumGained or MomentumCashedIn or MomentumEnded)];
 }

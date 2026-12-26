@@ -236,7 +236,8 @@ public readonly record struct DecisionId(int Value);
 /// an "ask me" reaction (M1-11 plan call 12; options <c>[0 = decline, 1 = take]</c>), with the suspended use held in
 /// <see cref="GameState.Resolution"/> or the suspended step in <see cref="GameState.Moving"/> (M1-14b plan call 7);
 /// <see cref="OnHit"/>, whether a party user takes an <c>onHit</c> ability on its weapon attack's hit (W 7.5 step 7;
-/// ruling 4; M1-16b-2 plan calls 17 to 19; options <c>[0 = decline, 1 = take]</c>), with the suspended attack held in
+/// ruling 4; M1-16b-2 plan calls 17 to 19; options <c>[0 = decline, 1 = take]</c>, and <c>2 = take free</c> after them or in
+/// place of <c>1</c> where the user's Momentum allows it, M1-20f), with the suspended attack held in
 /// <see cref="GameState.Resolution"/>. Written by name.
 /// </summary>
 public enum DecisionKind { ShrineBoon, Reaction, OnHit }
@@ -630,7 +631,7 @@ public sealed record GameState(
     /// <c>Resolution.Continue</c>'s): a <see cref="DecisionKind.Reaction"/> decision, whose options are <c>[0, 1]</c>, is
     /// pending exactly when one of <paramref name="resolution"/> and <paramref name="moving"/> is set, never both
     /// (M1-14b plan call 7; a suspended step is checked by <see cref="CheckMoving"/>, and needs a reaction decision), and
-    /// a <see cref="DecisionKind.OnHit"/> decision, also with options <c>[0, 1]</c>, exactly when
+    /// a <see cref="DecisionKind.OnHit"/> decision, with options <c>[0, 1]</c>, <c>[0, 2]</c> or <c>[0, 1, 2]</c> (M1-20f), exactly when
     /// <paramref name="resolution"/> is (M1-16b-2 Task 16); a frame needs combat; its ability and candidate are content
     /// ids; its target is one of the three shapes, well formed; its user is in the state; its locked units are in unit
     /// order, each once, and <see cref="AbilityFrame.Index"/> is within them; the roll is well formed (faces 1 to 20, a
@@ -661,12 +662,21 @@ public sealed record GameState(
         bool reaction = pending?.Kind == DecisionKind.Reaction;
         bool onHit = pending?.Kind == DecisionKind.OnHit;
         bool asking = reaction || onHit;
-        if (asking && (pending!.Options.IsDefault || pending.Options.Length != 2 || pending.Options[0] != 0 || pending.Options[1] != 1))
+        if (reaction && !Lists(pending!.Options, 0, 1))
         {
             throw new ArgumentException(
-                $"Invalid pending decision: {(reaction ? "a reaction" : "an on-hit")} decision's options are [0, 1] (decline, take).",
+                "Invalid pending decision: a reaction decision's options are [0, 1] (decline, take).", nameof(pending));
+        }
+
+        // M1-20f: 2 takes the candidate free, for Momentum (CheckOnHit).
+        if (onHit && !Lists(pending!.Options, 0, 1) && !Lists(pending.Options, 0, 2) && !Lists(pending.Options, 0, 1, 2))
+        {
+            throw new ArgumentException(
+                "Invalid pending decision: an on-hit decision's options are [0, 1], [0, 2] or [0, 1, 2] (decline, take, take free).",
                 nameof(pending));
         }
+
+        static bool Lists(ImmutableArray<int> options, params int[] wanted) => !options.IsDefault && options.AsSpan().SequenceEqual(wanted);
 
         // M1-14b plan call 7: a pending reaction decision holds exactly one frame, a suspended use or a suspended step.
         if (resolution is not null && moving is not null)
@@ -922,6 +932,14 @@ public sealed record GameState(
                 throw new ArgumentException(
                     $"Invalid frame: the secondary target {second.Value} of an on-hit frame is of the user's faction.", param);
             }
+        }
+
+        // M1-20f (VG 6.7): a free take is offered on the unit the user holds Momentum against. Whether the candidate is one
+        // that Momentum takes needs the rules (ContinueOnHit).
+        if (pending.Options.Contains(2) && user.Momentum?.Target != (f.Secondary ?? f.Locked[f.Index]))
+        {
+            throw new ArgumentException(
+                $"Invalid frame: the on-hit decision offers a free take, but the user {user.Id.Value} holds no momentum on the unit it hit.", param);
         }
 
         if (user.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)

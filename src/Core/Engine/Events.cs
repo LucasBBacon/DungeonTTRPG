@@ -201,6 +201,13 @@ public sealed record EmpowerApplied(UnitId Unit, UnitId Target, string VerbId) :
 /// </summary>
 public sealed record MomentumGained(UnitId Unit, UnitId Target) : GameEvent;
 
+/// <summary>
+/// <paramref name="Unit"/> took <paramref name="AbilityId"/>, Press or Empower, free on its hit on <paramref name="Target"/>, and
+/// the Momentum it held there is gone (VG 6.7, a signature event of VG 7.1; M1-20f). It stands where a paid charge has its
+/// <see cref="AbilityCostPaid"/>, before the hit's damage. It raises no rule event.
+/// </summary>
+public sealed record MomentumCashedIn(UnitId Unit, UnitId Target, string AbilityId) : GameEvent;
+
 /// <summary>Why a Momentum ended without being cashed in (VG 6.7).</summary>
 public enum MomentumEndReason
 {
