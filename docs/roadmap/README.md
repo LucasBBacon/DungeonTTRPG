@@ -5978,9 +5978,55 @@ Deferred minors, known before the build. They name no step, on purpose.
   written by hand.
 - `RulesContext.HasFeatureKind` walks a class's features at each weapon hit. A class has a handful.
 
-Deferred minors of the task reviews: (filled in by the lead).
+Deferred minors of the task reviews, by task. None changes what ships:
+- Task 1: no test pins the faction condition of `CheckMomentum`, which the class check already covers; a holder outside
+  the turn order may hold 1 turn end, and a target need only be in the state, not in the fight (M2-23).
+- Task 2: the fight's end builds its `MomentumEnded` itself, not through `MomentumRules.Ended`; `OwnerIncapacitated` is
+  raised only by an application that newly incapacitates, the one way M1 has (M2-02); `With` finds the unit by comparing
+  whole records.
+- Task 3: the summary of `MomentumGained` describes the first hit only; `_momentumOptions` sits under the comment of
+  `_empowers`; `Set` does not refuse the holder as its own target, which no play reaches and a load refuses; `Set` reads
+  which ability the charge is, not what paid for it (M1-21, with Practised Hand).
+- Task 4: the load check writes the free option as the literal 2; the `free` flag is threaded beside `charge`; `CashIn`
+  trusts its caller to have asked `Frees`.
+- Task 5: a dead `else` arm and a foe's hit points repeated as a literal in `MomentumClauseTests`; its seed search fails
+  late and without a reason.
+- Task 6: the fuzz's bounds depend on the seeded sequence and fail late; `MomentumReplayTests` reaches into other test
+  classes.
+- Task 7: two uneven wraps in the roadmap files; the note on which `EmpowerReplayTests` fights take free rests on a probe
+  that no test pins.
+- Throughout: some lines of comment are longer than their neighbours.
 
-Final review: (filled in by the lead).
+Final review: three code areas at the last commit that changes the rules (the life of a Momentum; the free take; the
+state, the saves and the versions), one area for the tests of the whole branch with 40 mutations of its own, and two
+document areas (the carries and the close of M1-20; the notes and the specs). No Critical finding, and no finding in the
+code. Two Important findings, neither a defect in what ships:
+- a missing test: call 4 was pinned on the first hit only, so a Cleave's paid hit that kills could have given and lost a
+  Momentum, and dropped the one held, with every test passing;
+- a sentence of these notes that gave "never given back" to M1-16e's promoted call Q5, where only "paid before the roll"
+  is; the rest is the lead's (M1-20d call 7).
+
+One fix wave, two commits, closed both and these gaps, with no change to the rules:
+- tests for a Cleave's paid hit that kills, the three orders of events (the count before the turn-end step, the Momentum
+  before a Skewer's second unit, the shed conditions before `MomentumEnded`), two refused loads (2 turn ends on the unit
+  of a vacated slot; a reaction question with a free take), a second holder at the fight's end, a stunned holder with 1
+  turn end left, and a stricter fuzz and preview test (7 new cases, 9,787);
+- the documents: the sentence on another unit's turn is exact, the table of the whole of M1-20 has `nonMinion`,
+  `CampOptionBound` and the Square Up II pairing, and M2-04's box names a reaction attack on the hero's own turn.
+
+A scoped re-review of the two commits (tests and comments; documents) found every finding answered, no assertion
+weakened, the one hunk under `src/` a comment, and 19 mutations of its own caught but one. Four runs of Core.Tests in
+its clone showed no flaky test and no runtime abort. Its minors are deferred:
+- one mutation fails no test: a Momentum given by a paid first hit and undone when the Cleave asks, while one was
+  already held. Play cannot reach it with a pool of 2; `MomentumCashInTests.A_Cleave_that_hits_the_target_may_cash_in`
+  builds the state and asserts only the options (M2-04, with the first larger pool);
+- the comments of `CombatEnd.EndIfWon` do not name the count at the turn end, which the fight's end shares;
+- box 3's limits and the VG 6.7 row name Retort Strike but not a reaction attack on the hero's own turn, which M2-04's
+  box carries;
+- one uneven wrap in the M1-20f bullet, and two places where the plan's copies differ from the documents (history).
+
+One test run during the build failed 12 cases of `DisengageTests` once, in a scratch clone where a generator rewrote
+`content/` while the tests read it. The tests review traced it to that and to nothing in this PR; it did not recur.
 
 The Done-when boxes of M1-20, all ticked: 1 and 2 by M1-20a-2, 3 by M1-20a-2 (`FlagNotCondition`) and this PR (the clauses), 4
 by M1-20b, 5 and 6 by M1-20c. Issue #23 can close once this PR is merged and CI is green on `main`. Next step after merge:
