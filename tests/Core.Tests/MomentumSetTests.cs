@@ -77,6 +77,37 @@ public class MomentumSetTests
         Assert.Empty(Told(r));
     }
 
+    /// <summary>
+    /// The same on a Cleave's hit: a Press paid on it that kills its unit is spent for nothing, and the Momentum held on the unit
+    /// the first hit struck stays. It is neither replaced nor ended, so no Momentum event is raised.
+    /// </summary>
+    [Fact]
+    public void A_Cleaves_paid_hit_that_kills_gives_none_and_leaves_what_was_held()
+    {
+        var onFoe = new Momentum(F, 1);
+        GameState Make(ulong seed)
+        {
+            var s = Scene(seed, Vanguard(Press), Greataxe, ToughFoe(2, 2, 0), ToughFoe(3, 2, 1) with { Hp = 1 });
+            return Holding(s with { Combat = s.Combat! with { Round = 2 } }, onFoe);
+        }
+
+        StepResult Declined(GameState s)
+        {
+            var hit = Attack(s);
+            return hit.State.Resolution is { Secondary: null } ? Answer(R, hit.State, Resolution.Decline) : hit;
+        }
+
+        var cut = Declined(Make(SeedWhere(Make, Declined, r => r.State.Resolution is { Secondary: not null })));
+        Assert.Equal((X, onFoe), (cut.State.Resolution!.Secondary!.Value, Held(cut.State)));
+        var r = Answered(R, cut with { Events = [] }, (Press, Resolution.Take));
+        Assert.Contains(r.Events, e => e is UnitDied { Unit: var dead } && dead == X);
+        Assert.Null(r.State.FindUnit(X));
+        Assert.Equal([Press], Paid(r));
+        Assert.Equal(1, Left(r.State));
+        Assert.Equal(onFoe, Held(r.State));
+        Assert.Empty(Told(r));
+    }
+
     /// <summary>It is one: a new one replaces the old, on the same target with both turn ends left again.</summary>
     [Theory]
     [InlineData(2)]

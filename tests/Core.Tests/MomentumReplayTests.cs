@@ -175,7 +175,9 @@ public class MomentumReplayTests
     /// here from the events alone, say: set by a paid Press or Empower on the hero's own turn, if the unit hit stands; used up by a
     /// free take; gone with its second turn end or with its target. A question offers the free take exactly for Press and Empower
     /// on that target, and the paid one exactly while a Technique is left; a hit takes at most one charge; there are never more
-    /// free takes than Techniques paid for (VG 6.7, "Loop guards"); and every state loads as it was saved. Each case is met.
+    /// free takes than Techniques paid for (VG 6.7, "Loop guards"); and every state loads as it was saved. A paid Press or Empower
+    /// gives its Momentum before the next attack roll and before the command ends, a question open or not, unless the unit hit
+    /// fell; and no command gives one against a unit that it then loses. Each case is met.
     /// </summary>
     [Fact]
     public void The_state_holds_the_Momentum_the_events_tell_of()
@@ -194,11 +196,13 @@ public class MomentumReplayTests
                 Play(weapon, seed, (before, r) =>
                 {
                     bool own = before.Combat!.CurrentUnit == H;
+                    UnitId? gained = null;
                     foreach (var e in r.Events)
                     {
                         switch (e)
                         {
                             case AttackRolled a:
+                                Assert.True(taken is null, $"{at}: {taken} paid for, and no Momentum before the next attack");
                                 (hit, charges, taken) = (a.Target, 0, null);
                                 break;
                             case AbilityCostPaid { AbilityId: Empower or Hew or Press } p:
@@ -211,7 +215,7 @@ public class MomentumReplayTests
                                 Assert.True(taken is not null && g == new MomentumGained(H, hit), at);
                                 Meet("renewed on its target", held?.Target == hit);
                                 Meet("replaced by another", held is not null && held.Target != hit);
-                                (held, taken) = (new Momentum(hit, 2), null);
+                                (held, taken, gained) = (new Momentum(hit, 2), null, hit);
                                 break;
                             case MomentumCashedIn c:
                                 Assert.True(own && held?.Target == hit && c.Target == hit && c.AbilityId is Press or Empower, at);
@@ -228,6 +232,7 @@ public class MomentumReplayTests
                                 break;
                             case MomentumEnded x:
                                 Assert.True(x.Reason == MomentumEndReason.TargetGone && held?.Target == x.Target, at);
+                                Assert.True(gained != x.Target, $"{at}: given against {x.Target} and lost with it in one command");
                                 Assert.Null(r.State.FindUnit(x.Target));
                                 held = null;
                                 Meet("its target gone");
@@ -241,7 +246,7 @@ public class MomentumReplayTests
                         Assert.True(charges <= 1, at);
                     }
 
-                    Assert.True(taken is null || r.State.Pending is not null, $"{at}: {taken} paid for, and no Momentum");
+                    Assert.True(taken is null, $"{at}: {taken} paid for, and no Momentum");
                     Assert.Equal(held, r.State.FindUnit(H)!.Momentum);
                     Assert.True(freed <= paid, at);
                     Assert.Equal(2 - paid, Pools.Current(Shipped, r.State, H, Pool));
@@ -272,8 +277,14 @@ public class MomentumReplayTests
     [MemberData(nameof(Weapons))]
     public void The_preview_is_the_declined_attack_with_Momentum_too(string weapon)
     {
-        static string Shown(GameState s) =>
-            System.Text.Json.JsonSerializer.Serialize(AbilityUse.Preview(Shipped, s, H, AttackId, new UnitsTarget([F])));
+        static string Shown(GameState s)
+        {
+            var preview = AbilityUse.Preview(Shipped, s, H, AttackId, new UnitsTarget([F]));
+            Assert.Equal(CommandError.None, preview.Error); // two refusals would be equal too
+            Assert.Equal(F, Assert.Single(preview.Targets).Target);
+            return System.Text.Json.JsonSerializer.Serialize(preview);
+        }
+
         static StepResult Declined(GameState s) => Landed(Shipped, Use(Shipped, s, H, F));
         static string[] Bare(StepResult r) => HeroReplayTests.Canon(r.Events.Where(e => e is not (DecisionRequested or DecisionResolved))).ToArray();
 

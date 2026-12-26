@@ -8,7 +8,8 @@ namespace Dungeon.Core.Tests;
 
 /// <summary>
 /// M1-20f Task 1 (save version 29; VG 6.7, 13.1): the Momentum a unit holds (<see cref="Unit.Momentum"/>): the shape, the save
-/// and load checks, the digest and the clears. The states are built by hand; nothing sets one yet.
+/// and load checks, the digest and the clears. The states are built by hand; what gives a unit one in
+/// play is in <see cref="MomentumSetTests"/>.
 /// </summary>
 public class MomentumStateTests
 {
@@ -108,7 +109,8 @@ public class MomentumStateTests
 
     /// <summary>
     /// Both of a new Momentum's turn ends are left exactly while the turn that set it runs: 2 on another unit's turn, or between
-    /// turns, is refused, and 1 loads everywhere from the holder's first turn end on.
+    /// turns, is refused, and 1 loads everywhere from the holder's first turn end on. Between turns that holds for the unit whose
+    /// slot comes next too: its turn has not started.
     /// </summary>
     [Fact]
     public void Two_turn_ends_are_left_only_on_the_holders_own_turn()
@@ -119,6 +121,7 @@ public class MomentumStateTests
         Loads(With(Fight(1, vacated: true), P1, new Momentum(E3, 1)));
         Assert.Contains("2 turn ends left", Refusal(With(Fight(1), P1, new Momentum(E3, 2))));
         Assert.Contains("2 turn ends left", Refusal(With(Fight(1, vacated: true), P1, new Momentum(E3, 2))));
+        Assert.Contains("2 turn ends left", Refusal(With(Fight(0, vacated: true), P1, new Momentum(E3, 2))));
     }
 
     /// <summary>In round 1, one turn end is left only once the holder's turn is over.</summary>

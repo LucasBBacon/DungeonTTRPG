@@ -67,6 +67,23 @@ public class MomentumEndTests
         Assert.Null(last.State.FindUnit(P1)!.Momentum);
     }
 
+    /// <summary>It expires with the turn, before the turn-end step and what ends there: here a Frightened of one turn.</summary>
+    [Fact]
+    public void It_expires_before_the_turn_end_step()
+    {
+        var s = With(Fight(), P1, E3, 1);
+        long seq = s.NextEffectSeq;
+        (_, s) = Conditions.Insert(
+            R, s, Catalogue.Frightened, P1, new EffectSource(E4), new ConditionInsert(Duration: [new DurationTerm.Turns(1)]));
+        s = s with { Phase = s.Phase + 2 }; // it came on an earlier turn, so this turn end counts
+        Assert.Equal<GameEvent>(
+            [
+                new TurnEnded(P1), new MomentumEnded(P1, E3, MomentumEndReason.Expired),
+                new ConditionEnded(seq, Catalogue.Frightened, P1, ConditionEndReason.Expired), new TurnStarted(P2, 2),
+            ],
+            EndTurn(s).Events.ToArray());
+    }
+
     [Fact]
     public void A_turn_end_counts_down_only_the_Momentum_of_the_unit_whose_turn_it_was()
     {
@@ -122,6 +139,29 @@ public class MomentumEndTests
     }
 
     /// <summary>
+    /// The Stun first ends what an incapacitated unit sheds, here its Dodging, and then the Momentum. The reason is the Stun's,
+    /// with one turn end left as with two.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(1)]
+    public void A_stunned_holder_loses_it_after_the_conditions_it_sheds(int left)
+    {
+        var s = With(Fight(), P1, E3, left) with { Floor = 3 };
+        long dodging = s.NextEffectSeq;
+        (_, s) = Conditions.Insert(R, s, Catalogue.Dodging, P1, new EffectSource(P1), new ConditionInsert());
+        var (events, next) = Conditions.Apply(
+            R, s, new ConditionApplication(Catalogue.Stunned, P1, new EffectSource(E4), ConditionEntry.TriggerAction));
+        Assert.Equal<GameEvent>(
+            [
+                new ConditionEnded(dodging, Catalogue.Dodging, P1, ConditionEndReason.Ended),
+                new MomentumEnded(P1, E3, MomentumEndReason.OwnerIncapacitated),
+            ],
+            events.Where(e => e is ConditionEnded or MomentumEnded).ToArray());
+        Assert.Null(next.FindUnit(P1)!.Momentum);
+    }
+
+    /// <summary>
     /// A won fight has no enemy left, so only a Momentum on an ally is there to end: a weapon attack may name one. It ends before
     /// <see cref="CombatEnded"/>, whoever's turn it was. The turn ends first, so on the holder's own turn one with a single turn end
     /// left has expired by then.
@@ -146,5 +186,25 @@ public class MomentumEndTests
                 events.ToArray());
             Assert.All(won.Units, u => Assert.Null(u.Momentum));
         }
+    }
+
+    /// <summary>The fight's end ends every Momentum that is left, not the hero's alone, each with its event, in unit order.</summary>
+    [Fact]
+    public void The_fights_end_ends_every_holders()
+    {
+        var s = With(With(Fight(), P1, P2, 2), P2, P1, 1);
+        s = s with
+        {
+            Units = [.. s.Units.Where(u => u.Faction == Faction.Party)],
+            Combat = s.Combat! with { Order = [P1, P2], Current = 0 },
+        };
+        var (events, won) = CombatEnd.EndIfWon(R, s);
+        Assert.Equal<GameEvent>(
+            [
+                new TurnEnded(P1), new MomentumEnded(P1, P2, MomentumEndReason.CombatEnded),
+                new MomentumEnded(P2, P1, MomentumEndReason.CombatEnded), new CombatEnded(CombatEndReason.Win),
+            ],
+            events.ToArray());
+        Assert.All(won.Units, u => Assert.Null(u.Momentum));
     }
 }

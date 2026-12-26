@@ -390,7 +390,8 @@ public static class Turns
 
     /// <summary>
     /// Ends the current unit's turn without starting the next (M1-12a plan call 10): <see cref="EndCurrentTurn"/>
-    /// (<see cref="TurnEnded"/>, then the turn-end step), then <see cref="CombatState.Current"/> moves to the next slot
+    /// (<see cref="TurnEnded"/>, then the unit's Momentum counted down (M1-20f), then the turn-end step), then
+    /// <see cref="CombatState.Current"/> moves to the next slot
     /// with <see cref="CombatState.TurnVacated"/> set. It does not wrap: past the last slot, <see cref="CombatState.Current"/>
     /// equals the order's length, and <see cref="ResumeIfVacated"/> wraps to slot 0 and round + 1. Between the two, no
     /// unit holds the turn: <c>turnEnded</c> triggers find the ending unit in <see cref="TurnEnded.Unit"/>, still in the

@@ -246,6 +246,10 @@ public class MomentumClauseTests
         Assert.Contains(paid.Events, e => e is DamageRolled d && d.Target == X);
         Assert.Equal([new MomentumGained(H, F)], Told(paid));
         Assert.Equal(new Momentum(F, Momentum.Fresh), Held(paid.State));
+
+        // It is given before the Skewer's damage, which is the last that unit 3 takes (the push may drive the first unit into it).
+        var told = paid.Events.ToList();
+        Assert.True(told.FindIndex(e => e is MomentumGained) < told.FindLastIndex(e => e is DamageRolled d && d.Target == X));
     }
 
     /// <summary>"Which hits count": a Cleave's hit on the target does, by its own question.</summary>
