@@ -5998,7 +5998,7 @@ Deferred minors of the task reviews, by task. None changes what ships:
 - Throughout: some lines of comment are longer than their neighbours.
 
 Final review: three code areas at the last commit that changes the rules (the life of a Momentum; the free take; the
-state, the saves and the versions), one area for the tests of the whole branch with 40 mutations of its own, and two
+state, the saves and the versions), one area for the tests of the whole branch with 26 mutations of its own, and two
 document areas (the carries and the close of M1-20; the notes and the specs). No Critical finding, and no finding in the
 code. Two Important findings, neither a defect in what ships:
 - a missing test: call 4 was pinned on the first hit only, so a Cleave's paid hit that kills could have given and lost a
