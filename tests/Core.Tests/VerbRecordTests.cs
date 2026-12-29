@@ -345,6 +345,17 @@ public class VerbRecordTests
         Assert.Equal((VerbsKind.File, "$.verbs[1].oncePer"), (ex.File, ex.Field));
     }
 
+    // VG 8.1 (M1-21a): the one count of saves to knock Prone that a target has each round.
+    [Fact]
+    public void Topple_and_no_other_verb_shares_its_count() =>
+        Assert.Equal(["verb.topple"], ItemFixtures.Repository().All<VerbDefinition>().Where(v => v.SharesToppleCount).Select(v => v.Id));
+
+    [Fact]
+    public void Topples_count_is_refused_on_a_verb_that_applies_no_condition() =>
+        ClassRecordKit.RefusedSaying(
+            VerbsKind.File, "$.verbs[1].sharesToppleCount", "only a verb with conditionsUsed",
+            ClassRecordKit.Swap(VerbsKind.File, "\"id\": \"verb.cleave\"", "\"id\": \"verb.cleave\", \"sharesToppleCount\": true"));
+
     // M1-17f-1 Task 3 (lead's call 9): chargedAc is a shield property's kind; VerbsKind.EffectKinds refuses it on every
     // weapon verb (and every armour verb, which shares it).
     [Fact]
@@ -405,6 +416,7 @@ public class VerbRecordTests
             d with { SrdSource = "x" },
             d with { Adapted = true },
             d with { Hook = null },
+            d with { SharesToppleCount = true },
             d with { Hook = "hook.verb.receive" },
         ];
 

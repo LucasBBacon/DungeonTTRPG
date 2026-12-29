@@ -219,7 +219,10 @@ public readonly record struct RoundKeyUse(string Key, long Round);
 /// <summary>The keys <see cref="Unit.RoundMarks"/> may hold, stamped on the target (M1-16c-2 lead's call 2).</summary>
 public static class RoundKeys
 {
-    /// <summary>Topple's once-per-round mark: a Topple save was attempted against the unit this round (W 7.1).</summary>
+    /// <summary>
+    /// Topple's once-per-round mark: a save of a verb that shares Topple's count (<c>sharesToppleCount</c>) was attempted
+    /// against the unit this round (W 7.1; VG 8.1).
+    /// </summary>
     public const string Topple = "topple";
 
     /// <summary>The verb-moved mark: a verb-sourced forced move moved the unit this round (W 7.2 rule 4).</summary>
