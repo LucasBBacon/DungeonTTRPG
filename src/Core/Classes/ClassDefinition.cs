@@ -63,7 +63,7 @@ public enum FeatureTag
     ChassisOnly,
 }
 
-/// <summary>Whom the effects of a feature, an option or a stance are for (CL 12.1; VG 7.13).</summary>
+/// <summary>Whom the effects of a feature, an option, a stance or a talent are for (CL 12.1; VG 7.13).</summary>
 public enum EffectSubject
 {
     /// <summary>The unit that has it.</summary>
@@ -80,8 +80,9 @@ public enum EffectSubject
 }
 
 /// <summary>
-/// When a feature, an option or a stance takes effect (CL 12.1; VG 7.13). The first three are the cost of the ability it links
-/// (<c>bonus</c>, <c>onHit</c>, <c>none</c>).
+/// When a feature, an option, a stance or a talent takes effect (CL 12.1; VG 7.13). The first three are the cost of the ability
+/// that a feature or an option links (<c>bonus</c>, <c>onHit</c>, <c>none</c>); a talent that modifies one of them has its
+/// trigger.
 /// </summary>
 public enum EffectTrigger
 {

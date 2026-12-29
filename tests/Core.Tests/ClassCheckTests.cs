@@ -80,9 +80,19 @@ public class ClassCheckTests
     [InlineData("\"feature.vanguard.patch_up\", \"level\": 1", "\"feature.vanguard.patch_up\", \"level\": 2", "level", "arrives at level 2; a class has it from level 1")]
     [InlineData("\"self\", \"trigger\": \"bonusAction\"", "\"hitTarget\", \"trigger\": \"bonusAction\"", "subject", "is not for the unit that has it")]
     [InlineData("[\"heal.recovery\"]", "[\"action.extra\"]", "effectKinds", "does not name heal.recovery")]
-    [InlineData("\"bonusAction\", \"ability\": \"ability.vanguard.patch_up\"", "\"ownTurn\"", "ability", "links no ability with a heal block")]
     public void A_rest_tool_that_breaks_one_rule_fails_at_its_key(string from, string to, string key, string says) =>
         Fails(new MissingRestDefensiveToolCheck(), Classes, "$.classes[0].features[0]." + key, says, Swap(Classes, from, to), Ungranted(PatchUp));
+
+    // Grim Resolve has the trigger of the feature it modifies, so its file changes too; the check does not read that file.
+    [Fact]
+    public void A_rest_tool_without_an_ability_fails_at_its_ability()
+    {
+        var failure = Assert.Single(new MissingRestDefensiveToolCheck().Run(ItemFixtures.RepositoryWith(
+            Swap(Classes, "\"bonusAction\", \"ability\": \"ability.vanguard.patch_up\"", "\"ownTurn\""), Ungranted(PatchUp),
+            Swap(TalentsKind.File, "\"bonusAction\"", "\"ownTurn\""))));
+        Assert.Equal((Classes, "$.classes[0].features[0].ability"), (failure.File, failure.Field));
+        Assert.Contains("links no ability with a heal block", failure.Problem, StringComparison.Ordinal);
+    }
 
     [Theory]
     [InlineData("\"refill\": \"rest\", \"max\": {\"byLevel\": [1, 1, 1]}", "\"refill\": \"camp\", \"max\": {\"byLevel\": [1, 1, 1]}", "whose refill is \"camp\" and not \"rest\"")]

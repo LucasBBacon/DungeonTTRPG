@@ -36,11 +36,12 @@ namespace Dungeon.Core.ClassModel;
 /// the cap; a cap above that option's pool at a level;</item>
 /// <item>a ladder that is not one row for each level 1 to <see cref="ClassLevels.Built"/>, with the creation picks at level 1
 /// and the subclass at level 3; a recommended option that is not one of its row's;</item>
-/// <item>an id that names no record; a class, feature or ladder option without its name string <c>&lt;id&gt;.name</c>; a
+/// <item>an id that names no record; a class, feature or subclass option without its name string <c>&lt;id&gt;.name</c>; a
 /// feature without its line string <c>&lt;id&gt;.text</c>; a subclass option without its line string
 /// <c>&lt;id&gt;.preview</c>.</item>
 /// </list>
-/// The ladder's options are ids whose records M1-21 ships, so only their strings are checked.
+/// A talent option names a record of <c>classes/talents.json</c>, whose kind asks for its strings. A subclass option is still an
+/// id without a record, so only its strings are checked.
 /// </summary>
 public sealed class ClassesKind : ContentKind, INamedRecordSource
 {
@@ -97,8 +98,8 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
     }
 
     /// <summary>
-    /// Each class, then its features. The ladder's options are left out: M1-21's talent and subclass records will be named
-    /// records themselves, and until then <c>content.CL10.ClassNames</c> reads their strings.
+    /// Each class, then its features. The ladder's options are left out: a talent is a named record of
+    /// <see cref="TalentsKind"/>, and a subclass has no record yet, so <c>content.CL10.ClassNames</c> reads its string.
     /// </summary>
     public ImmutableArray<NamedRecord> NamedRecords(ContentSet set)
     {
@@ -277,9 +278,13 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             {
                 string at = Item(optionsField, j);
                 string option = ladder[i].Options[j];
-                ClassJson.NeedString(set, File, at, option + ".name", StringField.Name);
-                if (ladder[i].Choice == LadderChoice.Subclass)
+                if (ladder[i].Choice == LadderChoice.Talent)
                 {
+                    NeedRecord<TalentDefinition>(set, at, option, TalentsKind.File);
+                }
+                else
+                {
+                    ClassJson.NeedString(set, File, at, option + ".name", StringField.Name);
                     ClassJson.NeedString(set, File, at, option + ".preview", StringField.Line);
                 }
             }

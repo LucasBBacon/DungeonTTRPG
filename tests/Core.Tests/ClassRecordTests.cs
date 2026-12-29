@@ -104,7 +104,7 @@ public class ClassRecordTests
         Assert.NotNull(copy.FindClass("class.vanguard"));
         Assert.NotNull(copy.FindOption("option.vanguard.hew"));
         Assert.NotNull(copy.FindStance("stance.bar_the_way"));
-        Assert.Equal(3, copy.Pools.Length);
+        Assert.Equal(4, copy.Pools.Length);
         Assert.Null(RulesContext.Empty.FindClass("class.vanguard"));
     }
 
@@ -223,7 +223,7 @@ public class ClassRecordTests
     [InlineData("\"options\": [\"subclass.vanguard.weaponmaster\"], ", "", "ladder[2].options", "lists its options")]
     [InlineData("\"recommended\": \"talent.vanguard.drive_through\"", "\"recommended\": \"talent.vanguard.other\"", "ladder[1].recommended", "one of the row's options")]
     [InlineData(", \"recommended\": \"subclass.vanguard.weaponmaster\"", "", "ladder[2].recommended", "one of the row's options")]
-    [InlineData("\"talent.vanguard.pivot\"", "\"talent.vanguard.turn\"", "ladder[1].options[1]", "there is no name string")] // no name string
+    [InlineData("\"talent.vanguard.pivot\"", "\"talent.vanguard.turn\"", "ladder[1].options[1]", "names no record of classes/talents.json")]
     [InlineData("\"level\": 3, \"choice\": \"subclass\"", "\"level\": 3, \"choice\": \"talent\"", "ladder[2].choice", "a subclass is chosen at level 3")]
     [InlineData("\"level\": 2, \"choice\": \"talent\"", "\"level\": 2, \"choice\": \"subclass\"", "ladder[1].choice", "a subclass is chosen at level 3")]
     [InlineData("\"options\": [\"subclass.vanguard.weaponmaster\"]", "\"options\": [\"talent.vanguard.pivot\"]", "ladder[2].options[0]", "does not start with \"subclass.\"")]

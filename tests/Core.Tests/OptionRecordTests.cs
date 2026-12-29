@@ -140,12 +140,13 @@ public class OptionRecordTests
             ],
             ClassEffectKinds.Forbidden);
 
-        // VG 7.13, and the kinds of the Empower lines (VG 6.6).
+        // VG 7.13 with the talents and the Weaponmaster, and the kinds of the Empower lines (VG 6.6).
         Assert.Equal<string>(
             [
-                "action.extra", "attack.noAdjacentDisadvantage", "cleave.anyAdjacent", "collision.enable", "cost.free.momentum", "damage.extraDice",
-                "forcedMovement.push", "heal.recovery", "momentum.load", "movement.remainingZero", "opportunityAttack.deny", "reactionAc.ally",
-                "save.disadvantage", "skewer.pastAlly", "verb.empower", "verb.pry.turn",
+                "action.extra", "attack.noAdjacentDisadvantage", "cleave.anyAdjacent", "collision.enable", "condition.end", "cost.free.momentum",
+                "damage.extraDice", "forcedMovement.pull", "forcedMovement.push", "forcedMovement.shift", "heal.recovery", "momentum.load",
+                "movement.remainingZero", "opportunityAttack.deny", "reactionAc.ally", "save.disadvantage", "shove.free", "skewer.pastAlly", "stand.free",
+                "verb.empower", "verb.pry.turn",
             ],
             ClassEffectKinds.Allowed);
         Assert.Equal(lists.Sum(l => l.Length), lists.SelectMany(l => l).Distinct(StringComparer.Ordinal).Count());

@@ -19,11 +19,10 @@ public class PoolRecordTests
     [Fact]
     public void The_three_Vanguard_pools_load_with_their_refill_tags_and_maximums()
     {
-        var pools = ItemFixtures.Repository().All<PoolRecord>();
+        var pools = ItemFixtures.Repository().All<PoolRecord>().Where(p => p.Kind == PoolKind.Named).ToList();
 
         Assert.Equal(["pool.second_wind", "pool.surge", "pool.techniques"], pools.Select(p => p.Id));
         Assert.Equal([RefillTag.Rest, RefillTag.Camp, RefillTag.Rest], pools.Select(p => p.Refill));
-        Assert.All(pools, p => Assert.Equal(PoolKind.Named, p.Kind));
         Assert.Equal([1, 1, 1], pools[0].MaxByLevel.ToArray());
         Assert.Equal([1, 1, 1], pools[1].MaxByLevel.ToArray());
         Assert.Equal([2, 2, 2], pools[2].MaxByLevel.ToArray());
@@ -54,7 +53,7 @@ public class PoolRecordTests
     {
         var rules = RulesContext.Create(ItemFixtures.Repository(), pools: [new("pool.rest", RefillTag.Rest, _ => 2)]);
 
-        Assert.Equal(["pool.rest", "pool.second_wind", "pool.surge", "pool.techniques"], rules.Pools.Select(p => p.Id));
+        Assert.Equal(["pool.drive_through", "pool.rest", "pool.second_wind", "pool.surge", "pool.techniques"], rules.Pools.Select(p => p.Id));
         Assert.Equal(RefillTag.Camp, rules.Pool("pool.surge").Refill);
         var s = GameState.Create(GridMap.Parse("..."), [U(1, 0, 0)], 7);
         Assert.Equal(2, Pools.Max(rules, s, new UnitId(1), "pool.rest")); // a fixture pool keeps its own maximum
@@ -69,7 +68,7 @@ public class PoolRecordTests
         var rules = RulesContext.Create(ItemFixtures.Repository());
         var s = GameState.Create(GridMap.Parse("..."), [U(1, 0, 0) with { Stats = Fixtures.Stats with { Level = level } }], 7);
 
-        Assert.Equal(3, rules.Pools.Length);
+        Assert.Equal(4, rules.Pools.Length);
         foreach (var pool in rules.Pools)
         {
             Assert.Equal(0, Pools.Max(rules, s, new UnitId(1), pool.Id));
@@ -169,6 +168,21 @@ public class PoolRecordTests
 
     // --- Turn allowances ---
 
+    /// <summary>VG 7.9: each per-round pick has its own, of 1, and the class does not hold it, so no unit has a use yet (M1-21d, M1-21e).</summary>
+    [Fact]
+    public void The_turn_allowances_of_the_picks_hold_one_and_no_Vanguard_has_a_use_yet()
+    {
+        var pools = ItemFixtures.Repository().All<PoolRecord>().Where(p => p.Kind == PoolKind.TurnAllowance).ToList();
+        Assert.Equal(["pool.drive_through"], pools.Select(p => p.Id));
+        Assert.All(pools, p => Assert.Equal((RefillTag.Turn, "1,1,1"), (p.Refill, string.Join(',', p.MaxByLevel))));
+
+        for (int level = 1; level <= ClassLevels.Built; level++)
+        {
+            var s = GameState.Create(GridMap.Parse("..."), [ClassFixtures.Vanguard(1, 0, 0, level)], 7);
+            Assert.All(pools, p => Assert.Equal(0, Pools.Max(ClassFixtures.Rules, s, Hero, p.Id)));
+        }
+    }
+
     [Fact]
     public void A_turn_allowance_loads_with_the_turn_refill_and_a_maximum_of_one()
     {
@@ -181,11 +195,11 @@ public class PoolRecordTests
 
     [Fact]
     public void A_turn_allowance_with_another_refill_is_refused() =>
-        RefusedSaying(File, "$.pools[3].refill", "and only one, has the refill", Append(File, Allowance.Replace("\"turn\"", "\"rest\"", StringComparison.Ordinal)));
+        RefusedSaying(File, "$.pools[4].refill", "and only one, has the refill", Append(File, Allowance.Replace("\"turn\"", "\"rest\"", StringComparison.Ordinal)));
 
     [Fact]
     public void A_turn_allowance_holding_two_is_refused() =>
-        RefusedSaying(File, "$.pools[3].max.byLevel[2]", "holds exactly 1", Append(File, Allowance.Replace("[1, 1, 1]", "[1, 1, 2]", StringComparison.Ordinal)));
+        RefusedSaying(File, "$.pools[4].max.byLevel[2]", "holds exactly 1", Append(File, Allowance.Replace("[1, 1, 1]", "[1, 1, 2]", StringComparison.Ordinal)));
 
     [Theory]
     [InlineData("\"refill\": \"camp\"", "\"refill\": \"turn\"", "refill", "and only one, has the refill")]

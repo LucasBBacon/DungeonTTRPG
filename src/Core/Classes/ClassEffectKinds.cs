@@ -35,6 +35,9 @@ public static class ClassEffectKinds
     /// <summary>The mover loses its movement left this turn (VG 7.13): the kind of the stance that stops, Bar the Way.</summary>
     public const string StopsMovement = "movement.remainingZero";
 
+    /// <summary>A condition on the subject ends: a kind of the talent that lists which in its <c>ends</c> (VG 7.6).</summary>
+    public const string EndCondition = "condition.end";
+
     /// <summary>What no class may grant (CL 6.3), ordinal.</summary>
     public static ImmutableArray<string> Forbidden { get; } =
         [
@@ -63,16 +66,21 @@ public static class ClassEffectKinds
             "attack.noAdjacentDisadvantage",
             "cleave.anyAdjacent",
             "collision.enable",
+            EndCondition,
             MomentumFree,
             ExtraDice,
+            "forcedMovement.pull",
             Push,
+            "forcedMovement.shift",
             "heal.recovery",
             MomentumLoad,
             StopsMovement,
             "opportunityAttack.deny",
             "reactionAc.ally",
             "save.disadvantage",
+            "shove.free",
             "skewer.pastAlly",
+            "stand.free",
             Empower,
             "verb.pry.turn",
         ];

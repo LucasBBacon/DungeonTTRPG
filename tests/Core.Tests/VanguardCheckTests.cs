@@ -667,8 +667,9 @@ public class VanguardCheckTests
             .Replace("\"cost\": \"onHit\"", "\"cost\": \"bonus\", \"target\": {\"shape\": \"single\", \"range\": 1}", StringComparison.Ordinal)
             .Replace(", \"techniquePush\": true", "", StringComparison.Ordinal);
         const string Trigger = "\"ability\": \"ability.vanguard.press\", \"subject\": \"hitTarget\", \"trigger\": ";
-        Assert.Empty(Run(
-            new TechniquePushCheck(), Swap(Abilities, PressRecord, bonus), Swap(Options, Trigger + "\"onHit\"", Trigger + "\"bonusAction\"")));
+        Assert.Empty(RunWith(
+            new TechniquePushCheck(), [TalentsKind.File], Swap(Abilities, PressRecord, bonus), Swap(Options, Trigger + "\"onHit\"", Trigger + "\"bonusAction\""),
+            Swap(TalentsKind.File, "\"onHit\",\n   \"modifies\"", "\"bonusAction\",\n   \"modifies\""))); // Pivot has Press's trigger
     }
 
     [Fact]
