@@ -104,12 +104,14 @@ public class SubclassRecordTests
         Assert.Equal(("Fixture second", "$.subclasses[0].features[1].id"), (names[2].DisplayName, names[2].Field));
     }
 
-    /// <summary>A feature id is held against every class, not the first alone.</summary>
+    /// <summary>A feature id is held against every class: of two, the first and the second, in the file's order or by id.</summary>
     [Fact]
-    public void A_feature_of_a_later_class_is_refused() =>
-        RefusedSaying(
-            File, "$.subclasses[0].features[0].id", "is already a feature of a class",
-            [.. SecondClass(), Swap(File, "feature.vanguard.practised_hand", "feature.test.patch_up")]);
+    public void A_feature_of_any_class_is_refused() =>
+        Assert.All(
+            ["feature.vanguard.patch_up", "feature.test.patch_up"],
+            id => RefusedSaying(
+                File, "$.subclasses[0].features[0].id", "is already a feature of a class",
+                [.. SecondClass(), Swap(File, "feature.vanguard.practised_hand", id)]));
 
     [Fact]
     public void A_subclass_without_a_feature_is_refused() =>
