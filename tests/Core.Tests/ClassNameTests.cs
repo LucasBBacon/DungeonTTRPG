@@ -20,9 +20,9 @@ public class ClassNameTests
         var names = ContentKinds.All.OfType<INamedRecordSource>().SelectMany(s => s.NamedRecords(set)).ToList();
 
         Assert.Equal(
-            ["Vanguard", "Patch Up", "Techniques", "Onslaught", "Momentum", "Empower", "Hew", "Press", "Bar the Way", "Drive Through", "Grim Resolve", "Pivot"],
+            ["Vanguard", "Patch Up", "Techniques", "Onslaught", "Momentum", "Empower", "Hew", "Press", "Bar the Way", "Weaponmaster", "Practised Hand", "Drive Through", "Grim Resolve", "Pivot"],
             names.Select(n => n.DisplayName));
-        Assert.Equal(["class", .. Enumerable.Repeat("ability", 11)], names.Select(n => n.Category));
+        Assert.Equal(["class", .. Enumerable.Repeat("ability", 8), "subclass", .. Enumerable.Repeat("ability", 4)], names.Select(n => n.Category));
         Assert.All(names, n => Assert.False(n.Internal));
         Assert.Equal((Classes, "$.classes[0].features[0].id", "feature.vanguard.patch_up.name"), (names[1].File, names[1].Field, names[1].DisplayKey));
     }

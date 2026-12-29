@@ -104,7 +104,7 @@ public class ClassRecordTests
         Assert.NotNull(copy.FindClass("class.vanguard"));
         Assert.NotNull(copy.FindOption("option.vanguard.hew"));
         Assert.NotNull(copy.FindStance("stance.bar_the_way"));
-        Assert.Equal(4, copy.Pools.Length);
+        Assert.Equal(5, copy.Pools.Length);
         Assert.Null(RulesContext.Empty.FindClass("class.vanguard"));
     }
 
@@ -171,6 +171,7 @@ public class ClassRecordTests
     [InlineData("\"trigger\": \"ownTurn\"", "\"trigger\": \"bonusAction\"", "features[2].trigger", "costs none, which is not the trigger bonusAction")]
     [InlineData("\"trigger\": \"ownTurn\",\n      \"ability\": \"ability.vanguard.onslaught\"", "\"trigger\": \"bonusAction\"", "features[2].trigger", "the feature links no ability")]
     [InlineData("\"trigger\": \"techniquePaid\"", "\"trigger\": \"keyedHit\"", "features[3].trigger", "the feature links no ability")]
+    [InlineData("\"trigger\": \"techniquePaid\"", "\"trigger\": \"onHit\"", "features[3].trigger", "the feature links no ability")] // a subclass's may
     [InlineData("\"option.vanguard.empower\"]", "\"option.vanguard.empower\"], \"trigger\": \"onHit\"", "features[1].trigger", "names its trigger")]
     [InlineData("\"effectKinds\": [\"heal.recovery\"]", "\"effectKinds\": [\"heal.hp\"]", "features[0].effectKinds[0]", "unknown class effect kind")]
     [InlineData("\"tags\": [\"restDefensiveTool\", \"chassisOnly\"]", "\"tags\": [\"chassisOnly\", \"chassisOnly\"]", "features[0].tags[1]", "appears twice")]
@@ -224,6 +225,7 @@ public class ClassRecordTests
     [InlineData("\"recommended\": \"talent.vanguard.drive_through\"", "\"recommended\": \"talent.vanguard.other\"", "ladder[1].recommended", "one of the row's options")]
     [InlineData(", \"recommended\": \"subclass.vanguard.weaponmaster\"", "", "ladder[2].recommended", "one of the row's options")]
     [InlineData("\"talent.vanguard.pivot\"", "\"talent.vanguard.turn\"", "ladder[1].options[1]", "names no record of classes/talents.json")]
+    [InlineData("[\"subclass.vanguard.weaponmaster\"], \"recommended\": \"subclass.vanguard.weaponmaster\"", "[\"subclass.nobody\"], \"recommended\": \"subclass.nobody\"", "ladder[2].options[0]", "names no record of classes/subclasses.json")]
     [InlineData("\"level\": 3, \"choice\": \"subclass\"", "\"level\": 3, \"choice\": \"talent\"", "ladder[2].choice", "a subclass is chosen at level 3")]
     [InlineData("\"level\": 2, \"choice\": \"talent\"", "\"level\": 2, \"choice\": \"subclass\"", "ladder[1].choice", "a subclass is chosen at level 3")]
     [InlineData("\"options\": [\"subclass.vanguard.weaponmaster\"]", "\"options\": [\"talent.vanguard.pivot\"]", "ladder[2].options[0]", "does not start with \"subclass.\"")]
@@ -233,7 +235,6 @@ public class ClassRecordTests
     [Theory]
     [InlineData("class.vanguard.name", "id", "there is no name string")]
     [InlineData("feature.vanguard.momentum.text", "features[3].id", "there is no line string")]
-    [InlineData("subclass.vanguard.weaponmaster.preview", "ladder[2].options[0]", "there is no line string")]
     public void A_missing_string_is_refused_at_the_record_that_needs_it(string key, string field, string says) =>
         RefusedSaying(File, C + field, says, Swap("strings/en.json", $"\"{key}\"", $"\"{key}.gone\""));
 

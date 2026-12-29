@@ -82,7 +82,7 @@ public enum EffectSubject
 /// <summary>
 /// When a feature, an option, a stance or a talent takes effect (CL 12.1; VG 7.13). The first three are the cost of the ability
 /// that a feature or an option links (<c>bonus</c>, <c>onHit</c>, <c>none</c>); a talent that modifies one of them has its
-/// trigger.
+/// trigger. A subclass's feature may be <see cref="OnHit"/> without an ability: it adds to the choices of a hit.
 /// </summary>
 public enum EffectTrigger
 {
@@ -103,9 +103,9 @@ public enum EffectTrigger
 }
 
 /// <summary>
-/// A class feature: the level it arrives at, the pool it spends (null for none), its tags, and either the effect kinds it
-/// names, with their <paramref name="Subject"/> and <paramref name="Trigger"/>, or the <paramref name="Options"/> bought from
-/// its pool, which have their own.
+/// A feature of a class or of a subclass: the level it arrives at, the pool it spends (null for none), its tags, and either the
+/// effect kinds it names, with their <paramref name="Subject"/> and <paramref name="Trigger"/>, or the
+/// <paramref name="Options"/> bought from its pool, which have their own.
 /// <paramref name="Ability"/> is the ability record the feature is used through, or null; a feature with options has none,
 /// since each option links its own (<see cref="ClassLinks"/>).
 /// <paramref name="Flag"/> is the state flag its effect kinds leave, or null.

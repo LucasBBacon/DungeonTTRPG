@@ -119,11 +119,8 @@ public sealed class TalentsKind : ContentKind, INamedRecordSource
 
             for (int j = 0; j < talent.Ends.Length; j++)
             {
-                if (set.Find<ConditionDefinition>(talent.Ends[j]) is null)
-                {
-                    throw Fail(
-                        Item(Member(at, "ends"), j), $"\"{talent.Ends[j]}\" names no record of conditions/conditions.json.");
-                }
+                ClassJson.NeedRecord<ConditionDefinition>(
+                    set, FileName, Item(Member(at, "ends"), j), talent.Ends[j], "conditions/conditions.json");
             }
         }
     }

@@ -1,0 +1,5 @@
+{"subclasses": [
+  {"id": "subclass.vanguard.weaponmaster", "wave": "M1", "mechanicIds": ["free_empower"],
+   "features": [
+     {"id": "feature.vanguard.practised_hand", "level": 3, "pool": "pool.practised_hand", "effectKinds": ["cost.free.empower"], "subject": "hitTarget", "trigger": "onHit"}]}
+]}

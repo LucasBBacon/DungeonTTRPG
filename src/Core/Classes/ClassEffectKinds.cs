@@ -32,6 +32,9 @@ public static class ClassEffectKinds
     /// <summary>Momentum may be cashed in for a free Press or Empower (VG 6.7): the kind of the feature that lets it.</summary>
     public const string MomentumFree = "cost.free.momentum";
 
+    /// <summary>An Empower line is applied without a Technique (VG 8.1): the kind of Practised Hand.</summary>
+    public const string EmpowerFree = "cost.free.empower";
+
     /// <summary>The mover loses its movement left this turn (VG 7.13): the kind of the stance that stops, Bar the Way.</summary>
     public const string StopsMovement = "movement.remainingZero";
 
@@ -67,6 +70,7 @@ public static class ClassEffectKinds
             "cleave.anyAdjacent",
             "collision.enable",
             EndCondition,
+            EmpowerFree,
             MomentumFree,
             ExtraDice,
             "forcedMovement.pull",
@@ -195,6 +199,44 @@ internal static class ClassJson
         return Distinct(file, field, ids.MoveToImmutable());
     }
 
+    /// <summary>A required list of distinct mechanic ids, content ids without a common prefix; an empty one is refused.</summary>
+    public static ImmutableArray<string> MechanicIds(ContentFile file, string field, string?[]? items)
+    {
+        var ids = Ids(file, field, items, prefix: "");
+        return ids.IsEmpty ? throw new ContentLoadException(file.Name, field, "the list is empty.") : ids;
+    }
+
+    /// <summary>The enum values that <paramref name="items"/> name, each a member name with its first letter in lower case.</summary>
+    public static ImmutableArray<T> Enums<T>(ContentFile file, string field, string?[] items)
+        where T : struct, Enum
+    {
+        var values = ImmutableArray.CreateBuilder<T>(items.Length);
+        for (int i = 0; i < items.Length; i++)
+        {
+            values.Add(ParseLowerEnum<T>(file, Item(field, i), items[i]));
+        }
+
+        return values.MoveToImmutable();
+    }
+
+    /// <summary>A required level, <paramref name="from"/> to <see cref="ClassLevels.Built"/>.</summary>
+    public static int Level(ContentFile file, string field, int? value, int from = 1)
+    {
+        int level = Need(file, field, value);
+        return level >= from && level <= ClassLevels.Built
+            ? level
+            : throw new ContentLoadException(
+                file.Name, field, $"the level is {Text(level)}; the built levels are {Text(from)} to {Text(ClassLevels.Built)}.");
+    }
+
+    /// <summary>
+    /// The record <paramref name="id"/>, refused at <paramref name="at"/> of <paramref name="file"/> if
+    /// <paramref name="recordFile"/>, the file of the kind <typeparamref name="T"/>, has none.
+    /// </summary>
+    public static T NeedRecord<T>(ContentSet set, string file, string at, string id, string recordFile)
+        where T : ContentRecord =>
+        set.Find<T>(id) ?? throw new ContentLoadException(file, at, $"\"{id}\" names no record of {recordFile}.");
+
     /// <summary>A required wave, by its exact name.</summary>
     public static Wave Wave(ContentFile file, string field, string? s)
     {
@@ -292,4 +334,6 @@ internal static class ClassJson
         string text = value?.ToString() ?? "";
         return value is Enum && text.Length > 0 ? char.ToLowerInvariant(text[0]) + text.Substring(1) : text;
     }
+
+    private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
 }

@@ -45,7 +45,7 @@ public class ClassesTests
     public void An_unknown_class_id_throws_from_every_content_pool()
     {
         var s = State(Nobody());
-        Assert.Equal(4, Rules.Pools.Length);
+        Assert.Equal(5, Rules.Pools.Length);
         foreach (var pool in Rules.Pools)
         {
             Assert.Contains("\"class.nobody\"", Assert.Throws<InvalidOperationException>(() => Pools.Max(Rules, s, Fixtures.Hero, pool.Id)).Message, StringComparison.Ordinal);

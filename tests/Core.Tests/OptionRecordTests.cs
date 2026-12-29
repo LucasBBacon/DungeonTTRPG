@@ -143,7 +143,7 @@ public class OptionRecordTests
         // VG 7.13 with the talents and the Weaponmaster, and the kinds of the Empower lines (VG 6.6).
         Assert.Equal<string>(
             [
-                "action.extra", "attack.noAdjacentDisadvantage", "cleave.anyAdjacent", "collision.enable", "condition.end", "cost.free.momentum",
+                "action.extra", "attack.noAdjacentDisadvantage", "cleave.anyAdjacent", "collision.enable", "condition.end", "cost.free.empower", "cost.free.momentum",
                 "damage.extraDice", "forcedMovement.pull", "forcedMovement.push", "forcedMovement.shift", "heal.recovery", "momentum.load",
                 "movement.remainingZero", "opportunityAttack.deny", "reactionAc.ally", "save.disadvantage", "shove.free", "skewer.pastAlly", "stand.free",
                 "verb.empower", "verb.pry.turn",

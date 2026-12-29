@@ -59,6 +59,7 @@ public class TalentRecordTests
     [InlineData("\"subject\": \"self\"", "\"subject\": \"mover\"", "talents[1].subject", "self or hitTarget")]
     [InlineData("\"subject\": \"self\"", "\"subject\": \"perLine\"", "talents[1].subject", "self or hitTarget")]
     [InlineData("\"option.vanguard.press\"", "\"option.vanguard.shove\"", "talents[2].modifies", "names no feature of classes/classes.json and no record of classes/options.json")]
+    [InlineData("\"option.vanguard.press\"", "\"feature.vanguard.practised_hand\"", "talents[2].modifies", "names no feature of classes/classes.json")] // a subclass's
     [InlineData("\"feature.vanguard.patch_up\"", "\"feature.vanguard.techniques\"", "talents[1].modifies", "does nothing but offer options")]
     [InlineData("\"feature.vanguard.patch_up\"", "\"option.vanguard.press\"", "talents[1].trigger", "\"option.vanguard.press\" has the trigger onHit")]
     [InlineData(Grim, "\"subject\": \"self\", \"trigger\": \"onHit\",\n   \"modifies\": \"feature.vanguard.patch_up\"", "talents[1].trigger", "\"feature.vanguard.patch_up\" has the trigger bonusAction")]
