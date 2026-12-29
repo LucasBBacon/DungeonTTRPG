@@ -77,7 +77,8 @@ public sealed record EmpowerLine(
 /// without its line string <c>empower.&lt;verb&gt;.rank&lt;n&gt;.text</c>, at
 /// <c>ranks[j]</c>. The file is optional: without it, or with an empty list, the content loads with no line, and
 /// <c>content.CL122.ForbiddenClassGrant</c>, <c>content.VG132.HewCeiling</c> and <c>content.VG132.FlagNotCondition</c> fail
-/// where an option, a feature or a stance names <c>verb.empower</c>. Since M1-20e <c>AbilityModel.EmpowerRules</c> acts them.
+/// where an option, a feature, a stance, a talent or a subclass's feature names <c>verb.empower</c> or
+/// <c>cost.free.empower</c>. Since M1-20e <c>AbilityModel.EmpowerRules</c> acts them.
 /// </summary>
 public sealed class EmpowerKind : ContentKind
 {

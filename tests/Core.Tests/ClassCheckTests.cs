@@ -46,11 +46,13 @@ public class ClassCheckTests
         Assert.Equal<string>([Classes, PoolsKind.File], new CapOfEightCheck().Reads);
         Assert.Equal<string>([Classes, PoolsKind.File, OptionsKind.File, Abilities], new ClassPoolsCheck().Reads);
         Assert.Equal<string>([Classes, Abilities], new ClassAtWillsCheck().Reads);
-        Assert.Equal<string>([Classes, OptionsKind.File, StancesKind.File, EmpowerKind.File], new ForbiddenClassGrantCheck().Reads);
+        Assert.Equal<string>(
+            [Classes, OptionsKind.File, StancesKind.File, EmpowerKind.File, SubclassesKind.File, TalentsKind.File], new ForbiddenClassGrantCheck().Reads);
         Assert.Equal<string>([Classes, OptionsKind.File], new UngrantedClassLinkCheck().Reads);
         Assert.Equal<string>([Classes, OptionsKind.File], new UnlinkedClassGrantCheck().Reads);
         Assert.Equal<string>(
-            [Classes, OptionsKind.File, PoolsKind.File, StancesKind.File, EmpowerKind.File, ItemsKind.File], new ClassGatedContentCheck().Reads);
+            [Classes, OptionsKind.File, PoolsKind.File, StancesKind.File, EmpowerKind.File, SubclassesKind.File, TalentsKind.File, ItemsKind.File],
+            new ClassGatedContentCheck().Reads);
     }
 
     // --- MissingRestDefensiveTool ---
@@ -393,12 +395,16 @@ public class ClassCheckTests
     [Theory]
     [InlineData(Classes, "\"action.extra\"", "feature.vanguard.onslaught")]
     [InlineData(StancesKind.File, "\"movement.remainingZero\"", "stance.bar_the_way")]
-    public void A_feature_or_a_stance_that_applies_a_line_needs_one(string file, string beside, string id)
+    [InlineData(TalentsKind.File, "\"stand.free\"", "talent.vanguard.grim_resolve")]
+    [InlineData(null, "", "feature.vanguard.practised_hand")] // by its own kind, cost.free.empower
+    public void A_record_that_applies_a_line_needs_one(string? file, string beside, string id)
     {
         var files = ItemFixtures.EditedRepository(
             Swap(OptionsKind.File, "\"verb.empower\"", "\"save.disadvantage\""),
             Swap(OptionsKind.File, "\"perLine\"", "\"hitTarget\""),
-            Swap(file, beside, beside + ", \"verb.empower\""));
+            file is null
+                ? Swap("strings/en.json", "\"Drive Through\"", "\"Drive Throughs\"") // changes no rule
+                : Swap(file, beside, beside + ", \"verb.empower\""));
         var failure = Assert.Single(new ForbiddenClassGrantCheck().Run(ContentLoader.Load(files.Where(f => f.Name != EmpowerKind.File))));
         Assert.Equal((EmpowerKind.File, "$.lines"), (failure.File, failure.Field));
         Assert.Contains($"\"{id}\" applies one", failure.Problem, StringComparison.Ordinal);
@@ -413,11 +419,14 @@ public class ClassCheckTests
         Assert.Equal(expected, new ForbiddenClassGrantCheck().Run(Without(EmpowerKind.File)));
     }
 
-    // Without an option that applies a line, there is nothing to miss.
+    // Without a record that applies a line, there is nothing to miss.
     [Fact]
-    public void No_Empower_line_is_no_fault_where_no_option_applies_one()
+    public void No_Empower_line_is_no_fault_where_nothing_applies_one()
     {
-        var files = ItemFixtures.EditedRepository(Swap(OptionsKind.File, "\"verb.empower\"", "\"save.disadvantage\""), Swap(OptionsKind.File, "\"perLine\"", "\"hitTarget\""));
+        var files = ItemFixtures.EditedRepository(
+            Swap(OptionsKind.File, "\"verb.empower\"", "\"save.disadvantage\""),
+            Swap(OptionsKind.File, "\"perLine\"", "\"hitTarget\""),
+            Swap(SubclassesKind.File, "\"cost.free.empower\"", "\"save.disadvantage\""));
         Assert.Empty(new ForbiddenClassGrantCheck().Run(ContentLoader.Load(files.Where(f => f.Name != EmpowerKind.File))));
     }
 
@@ -541,6 +550,7 @@ public class ClassCheckTests
     [InlineData("stance.bar_the_way")]
     [InlineData("talent.vanguard.pivot")]
     [InlineData("subclass.vanguard.weaponmaster")]
+    [InlineData("feature.vanguard.practised_hand")]
     [InlineData("ability.vanguard.patch_up")] // linked by a feature
     [InlineData("ability.vanguard.press")] // linked by an option
     [InlineData("empower.push")]
@@ -554,6 +564,18 @@ public class ClassCheckTests
             ("content.CL122.ClassGatedContent", ItemsKind.File, "$.items[1].tags[0]"),
             (failure.Check.Value, failure.File, failure.Field));
         Assert.Contains(ItemsKind.File, new ClassGatedContentCheck().Reads);
+    }
+
+    /// <summary>An ability that only a subclass's feature links is of the class layer too.</summary>
+    [Fact]
+    public void An_item_naming_the_ability_of_a_subclass_feature_fails()
+    {
+        const string ChainMail = "\"id\": \"item.armour.chain_mail\", ";
+        var failure = Assert.Single(new ClassGatedContentCheck().Run(ItemFixtures.RepositoryWith(
+            Append(Abilities, "  {\"id\": \"ability.test.kick\", \"kind\": \"limited\", \"cost\": \"bonus\", \"pool\": {\"id\": \"pool.practised_hand\", \"count\": 1}, \"target\": {\"shape\": \"single\", \"range\": 1}}"),
+            Swap(SubclassesKind.File, "\"hitTarget\", \"trigger\": \"onHit\"", "\"hitTarget\", \"trigger\": \"bonusAction\", \"ability\": \"ability.test.kick\""),
+            Swap(ItemsKind.File, ChainMail, ChainMail + "\"tags\": [\"ability.test.kick\"], "))));
+        Assert.Equal((ItemsKind.File, "$.items[1].tags[0]"), (failure.File, failure.Field));
     }
 
     [Theory]

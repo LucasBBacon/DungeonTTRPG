@@ -41,9 +41,9 @@ public class VanguardCheckTests
     [Fact]
     public void Each_check_declares_the_files_it_reads()
     {
-        Assert.Equal<string>([Classes, Options, Stances, Lines, Tuning, Abilities], new HewCeilingCheck().Reads);
-        Assert.Equal<string>([Classes, Options], new TechniquePickerSizeCheck().Reads);
-        Assert.Equal<string>([Classes, Options, Stances, Lines, Equiv], new FlagNotConditionCheck().Reads);
+        Assert.Equal<string>([Classes, Options, Stances, Lines, Tuning, SubclassesKind.File, TalentsKind.File, Abilities], new HewCeilingCheck().Reads);
+        Assert.Equal<string>([Classes, Options, SubclassesKind.File], new TechniquePickerSizeCheck().Reads);
+        Assert.Equal<string>([Classes, Options, Stances, Lines, SubclassesKind.File, TalentsKind.File, Equiv], new FlagNotConditionCheck().Reads);
         Assert.Equal<string>([Abilities, Options, PropertiesKind.File], new TechniquePushCheck().Reads);
     }
 
@@ -52,6 +52,11 @@ public class VanguardCheckTests
     private const string HewDice = "\"dice\": \"1d4\"";
     private const string PressRank = "$.options[2].ranks[0]";
     private const string PushLine = "\"verb.push\", \"wave\": \"M1\", \"tags\": [\"position\"], \"payable\": true, \"pushSquares\": [2],\n   \"ranks\": [{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"forcedMovement.push\"";
+
+    // The class's own uses. Drive Through and Pivot stand at Press's figure, so a fixture that fails Press fails them too, and
+    // PickCheckTests holds them.
+    private static ImmutableArray<CheckFailure> Hew(params (string File, Func<string, string> Edit)[] edits) =>
+        [.. Run(new HewCeilingCheck(), edits).Where(f => f.File != TalentsKind.File)];
 
     private static (string, Func<string, string>) Rate(int permille) =>
         Swap(Tuning, "\"collisionRatePermille\": 400", $"\"collisionRatePermille\": {permille}");
@@ -77,7 +82,7 @@ public class VanguardCheckTests
 
     [Fact]
     public void A_Hew_without_dice_is_no_ceiling_to_pass_under() =>
-        Assert.Equal([PressRank, PressRank], Run(new HewCeilingCheck(), Swap(Abilities, ", \"damage\": [{\"type\": \"weapon\", " + HewDice + "}]", "")).Select(f => f.Field));
+        Assert.Equal([PressRank, PressRank], Hew(Swap(Abilities, ", \"damage\": [{\"type\": \"weapon\", " + HewDice + "}]", "")).Select(f => f.Field));
 
     // An option's own damage parts count in full: as much as Hew passes, more does not.
     [Theory]
@@ -92,7 +97,7 @@ public class VanguardCheckTests
     [InlineData("\"dice\": \"1d2\"}, {\"type\": \"cold\", \"flat\": 1", 1, 0)]
     public void Another_option_that_deals_damage_is_held_to_it(string part, int level, int failures) =>
         Assert.Equal(
-            Enumerable.Repeat("$.options[3].ranks[0]", failures), Run(new HewCeilingCheck(), Strike(part, level)).Select(f => f.Field));
+            Enumerable.Repeat("$.options[3].ranks[0]", failures), Hew(Strike(part, level)).Select(f => f.Field));
 
     /// <summary>Hew is the option of that id, wherever it is listed: another option that adds dice is a use, not the limit.</summary>
     [Theory]
@@ -101,7 +106,7 @@ public class VanguardCheckTests
     [InlineData("\"dice\": \"1d4\"", true, 0)]
     public void Another_option_that_adds_dice_is_no_ceiling(string part, bool first, int failures)
     {
-        var found = Run(new HewCeilingCheck(), Strike(part, 1, "\"damage.extraDice\"", first));
+        var found = Hew(Strike(part, 1, "\"damage.extraDice\"", first));
         Assert.Equal(Enumerable.Repeat("$.options[3].ranks[0]", failures), found.Select(f => f.Field));
         Assert.All(found, f => Assert.Contains("over the 2692 of \"option.vanguard.hew\"", f.Problem, StringComparison.Ordinal));
     }
@@ -113,7 +118,7 @@ public class VanguardCheckTests
     public void A_critical_hit_doubles_dice_and_not_flat_damage(int flat, int failures) =>
         Assert.Equal(
             failures,
-            Run(new HewCeilingCheck(), [.. Strike($"\"flat\": {flat}", 1), Swap(Tuning, "\"critPermille\": 50", "\"critPermille\": 650")]).Length);
+            Hew([.. Strike($"\"flat\": {flat}", 1), Swap(Tuning, "\"critPermille\": 50", "\"critPermille\": 650")]).Length);
 
     // A fourth option of the Vanguard, whose ability deals the part on a hit.
     private static (string, Func<string, string>)[] Strike(
@@ -131,8 +136,7 @@ public class VanguardCheckTests
     public void Parts_below_0_count_as_0() =>
         Assert.Equal(
             [PressRank, PressRank],
-            Run(
-                new HewCeilingCheck(),
+            Hew(
                 Rate(1000),
                 Swap(Abilities, "\"weapon\", " + HewDice, "\"weapon\", \"dice\": \"1d2\""),
                 Swap(Abilities, "\"techniquePush\": true}]", "\"techniquePush\": true}], \"damage\": [{\"type\": \"fire\", \"flat\": -9}]"))
@@ -147,8 +151,7 @@ public class VanguardCheckTests
     public void Only_a_push_or_a_pull_that_no_verb_makes_collides(string forced, int failures) =>
         Assert.Equal(
             failures,
-            Run(
-                new HewCeilingCheck(),
+            Hew(
                 [
                     Rate(1000),
                     Append(Abilities, $"  {{\"id\": \"ability.test.strike\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {{\"id\": \"pool.techniques\", \"count\": 1}}, \"forcedMovement\": [{forced}]}}"),
@@ -166,8 +169,7 @@ public class VanguardCheckTests
     [InlineData("\"shape\": \"self\"", null)]
     public void An_option_that_reaches_several_units_fails(string target, string? says)
     {
-        var failures = Run(
-            new HewCeilingCheck(),
+        var failures = Hew(
             [
                 Append(Abilities, $"  {{\"id\": \"ability.test.blast\", \"kind\": \"limited\", \"cost\": \"none\", \"pool\": {{\"id\": \"pool.techniques\", \"count\": 1}}, \"target\": {{{target}}}}}"),
                 .. Option("test.blast", "ability.test.blast", trigger: "ownTurn"),
@@ -200,8 +202,7 @@ public class VanguardCheckTests
             .. cost == "onHit" ? [] : new[] { Swap(Options, "\"ability.vanguard.hew\", \"subject\": \"hitTarget\", \"trigger\": \"onHit\"", "\"ability.vanguard.hew\", \"subject\": \"hitTarget\", \"trigger\": \"ownTurn\"") },
             .. kind.Length == 0 ? [] : new[] { Swap(Options, "\"damage.extraDice\"", $"\"damage.extraDice\"{kind}") },
         ];
-        var failures = Run(
-            new HewCeilingCheck(),
+        var failures = Hew(
             [
                 Swap(
                     Abilities,
@@ -223,8 +224,7 @@ public class VanguardCheckTests
     // All forced movement of one use is one move, which ends once (CO 10.1; W 7.2 rule 4), so two pushes make one collision.
     [Fact]
     public void Two_pushes_of_one_use_are_one_collision() =>
-        Assert.Empty(Run(
-            new HewCeilingCheck(),
+        Assert.Empty(Hew(
             [
                 Rate(673),
                 Append(Abilities, "  {\"id\": \"ability.test.strike\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {\"id\": \"pool.techniques\", \"count\": 1}, \"forcedMovement\": [{\"kind\": \"push\", \"squares\": 1, \"verbSourced\": false}, {\"kind\": \"push\", \"squares\": 1, \"verbSourced\": false}]}"),
@@ -248,8 +248,7 @@ public class VanguardCheckTests
     public void A_kind_with_no_number_behind_it_fails(string file, string beside, string kind, string field, bool fails)
     {
         // A line that pushes also says how far (M1-20e).
-        var failures = Run(
-            new HewCeilingCheck(),
+        var failures = Hew(
             file == Lines
                 ? [Swap(file, beside, $"{beside}, \"{kind}\""), Swap(file, "[\"control\"], ", "[\"control\"], \"pushSquares\": [1], ")]
                 : [Swap(file, beside, $"{beside}, \"{kind}\"")]);
@@ -274,8 +273,7 @@ public class VanguardCheckTests
     public void A_kind_is_measured_by_the_part_it_names(string kind, string part, int failures) =>
         Assert.Equal(
             Enumerable.Repeat("$.options[3].ranks[0]", failures),
-            Run(
-                new HewCeilingCheck(),
+            Hew(
                 [
                     Append(Abilities, $"  {{\"id\": \"ability.test.strike\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {{\"id\": \"pool.techniques\", \"count\": 1}}, {part}}}"),
                     .. Option("test.strike", "ability.test.strike", kinds: $"\"{kind}\""),
@@ -290,8 +288,7 @@ public class VanguardCheckTests
     public void A_features_own_ability_is_held_to_it(string payoff, int failures) =>
         Assert.Equal(
             failures,
-            Run(
-                new HewCeilingCheck(),
+            Hew(
                 Rate(1000),
                 Append(Abilities, $"  {{\"id\": \"ability.test.surge\", \"kind\": \"limited\", \"cost\": \"none\", \"pool\": {{\"id\": \"pool.surge\", \"count\": 1}}, \"target\": {{\"shape\": \"single\", \"range\": 1}}, {payoff}}}"),
                 OnslaughtLinks("ability.test.surge"),
@@ -302,7 +299,7 @@ public class VanguardCheckTests
     public void A_line_rank_past_the_built_levels_is_not_read() =>
         Assert.Equal(
             [(Options, PressRank)],
-            Run(new HewCeilingCheck(), Rate(1000), Swap(Lines, PushLine, PushLine.Replace("Level\": 1", "Level\": 4", StringComparison.Ordinal) + ", \"collision.enable\""))
+            Hew(Rate(1000), Swap(Lines, PushLine, PushLine.Replace("Level\": 1", "Level\": 4", StringComparison.Ordinal) + ", \"collision.enable\""))
                 .Select(f => (f.File, f.Field)));
 
     [Fact]
@@ -324,8 +321,7 @@ public class VanguardCheckTests
     [InlineData("feature.vanguard.techniques", Lines, "\"save.disadvantage\"", "$.lines[8].ranks[0]")]
     public void A_features_use_and_a_line_are_had_from_the_features_level(string feature, string file, string beside, string field)
     {
-        var failures = Run(
-            new HewCeilingCheck(),
+        var failures = Hew(
             [Rate(1000), Swap(Classes, $"\"{feature}\", \"level\": 1", $"\"{feature}\", \"level\": 2"), Swap(file, beside, beside + ", \"collision.enable\""), .. NoGrants()]);
         var failure = Assert.Single(failures, f => f.File == file && f.Field == field);
         Assert.Contains("thousandths of a point from level 2,", failure.Problem, StringComparison.Ordinal);
@@ -335,7 +331,7 @@ public class VanguardCheckTests
 
     /// <summary>
     /// The lines are read where something of the class applies them (VG 6.6): an option, Hew included, a feature or a stance.
-    /// Where nothing does, no unit has them.
+    /// Where nothing does, no unit has them; Practised Hand, which applies them too, names another kind here.
     /// </summary>
     [Theory]
     [InlineData(null, "", "", 0)]
@@ -345,12 +341,12 @@ public class VanguardCheckTests
     public void The_lines_are_read_where_the_class_applies_them(string? file, string from, string to, int failures) =>
         Assert.Equal(
             failures,
-            Run(
-                new HewCeilingCheck(),
+            Hew(
                 [
                     Rate(1000),
                     Swap(Options, EmpowerKinds, EmpowerKinds.Replace("perLine", "hitTarget", StringComparison.Ordinal).Replace("verb.empower", "save.disadvantage", StringComparison.Ordinal)),
                     Swap(Lines, PushLine, PushLine + ", \"collision.enable\""),
+                    Swap(SubclassesKind.File, "\"cost.free.empower\"", "\"save.disadvantage\""),
                     .. file is null ? [] : new[] { Swap(file, from, to) },
                 ]).Count(f => f.File == Lines));
 
@@ -359,8 +355,7 @@ public class VanguardCheckTests
     public void Features_stances_ranks_and_lines_are_all_read() =>
         Assert.Equal(
             [(Classes, "$.classes[0].features[3]"), (Lines, "$.lines[5].ranks[0]"), (Options, PressRank), (Stances, "$.stances[0]")],
-            Run(
-                new HewCeilingCheck(),
+            Hew(
                 Rate(1000),
                 Swap(Options, ", \"collision.enable\"", ""),
                 Swap(Classes, "\"cost.free.momentum\"", "\"cost.free.momentum\", \"collision.enable\""),
@@ -382,12 +377,12 @@ public class VanguardCheckTests
     public void A_tuning_that_names_no_built_level_fails(string levels, bool fails) =>
         Assert.Equal(
             fails ? ["$.validation.hewCeilingLevels"] : Array.Empty<string>(),
-            Run(new HewCeilingCheck(), Swap(Tuning, "[1, 4, 5, 10]", levels)).Select(f => f.Field));
+            Hew(Swap(Tuning, "[1, 4, 5, 10]", levels)).Select(f => f.Field));
 
     [Fact]
     public void The_uses_are_still_measured_when_no_level_is_built()
     {
-        var failures = Run(new HewCeilingCheck(), Rate(1000), Swap(Tuning, "[1, 4, 5, 10]", "[4, 5, 10]"));
+        var failures = Hew(Rate(1000), Swap(Tuning, "[1, 4, 5, 10]", "[4, 5, 10]"));
         Assert.Equal(["$.validation.hewCeilingLevels", PressRank], failures.Select(f => f.Field));
         Assert.Contains("no level of the list is built; the built levels are 1 to 3", failures[0].Problem, StringComparison.Ordinal);
     }
@@ -396,21 +391,21 @@ public class VanguardCheckTests
     public void Without_an_Empower_line_the_ceiling_fails()
     {
         Assert.Equal([(Lines, "$.lines")], new HewCeilingCheck().Run(Without(Lines)).Select(f => (f.File, f.Field)));
-        Assert.Equal([(Lines, "$.lines")], Run(new HewCeilingCheck(), (Lines, _ => "{\"lines\": []}")).Select(f => (f.File, f.Field)));
+        Assert.Equal([(Lines, "$.lines")], Hew((Lines, _ => "{\"lines\": []}")).Select(f => (f.File, f.Field)));
     }
 
     private const string UseCap = ",\n   \"hewUseCap\": {\"byLevel\": [2, 2, 2]}";
 
     [Fact]
     public void A_class_without_Hew_has_no_ceiling() =>
-        Assert.Empty(Run(new HewCeilingCheck(), Rate(1000), Swap(Classes, "\"option.vanguard.hew\", ", ""), Ungranted("ability.vanguard.hew"), Swap(Classes, UseCap, "")));
+        Assert.Empty(Hew(Rate(1000), Swap(Classes, "\"option.vanguard.hew\", ", ""), Ungranted("ability.vanguard.hew"), Swap(Classes, UseCap, "")));
 
     // The loader asks a cap of a class that adds dice, and of no other. Without Hew, nothing limits the dice.
     [Fact]
     public void A_class_that_adds_dice_without_Hew_fails()
     {
-        var failure = Assert.Single(Run(
-            new HewCeilingCheck(), [.. Strike("\"dice\": \"1d4\"", 1, "\"damage.extraDice\""), Swap(Classes, "\"option.vanguard.hew\", ", ""), Ungranted("ability.vanguard.hew")]));
+        var failure = Assert.Single(Hew(
+            [.. Strike("\"dice\": \"1d4\"", 1, "\"damage.extraDice\""), Swap(Classes, "\"option.vanguard.hew\", ", ""), Ungranted("ability.vanguard.hew")]));
         Assert.Equal((Classes, "$.classes[0].hewUseCap"), (failure.File, failure.Field));
         Assert.Equal(
             "\"class.vanguard\" has an option that adds dice and no \"option.vanguard.hew\", which sets their limit (VG 6.4 rule 8).", failure.Problem);
@@ -421,12 +416,12 @@ public class VanguardCheckTests
     public void A_Hew_that_names_no_dice_is_still_the_ceiling() =>
         Assert.Equal(
             [PressRank, PressRank],
-            Run(new HewCeilingCheck(), Rate(1000), Swap(Tuning, "\"critPermille\": 50", "\"critPermille\": 0"), Swap(Abilities, "\"weapon\", " + HewDice, "\"weapon\", \"dice\": \"1d2\""), Swap(Options, "damage.extraDice", "save.disadvantage"), Swap(Classes, UseCap, ""))
+            Hew(Rate(1000), Swap(Tuning, "\"critPermille\": 50", "\"critPermille\": 0"), Swap(Abilities, "\"weapon\", " + HewDice, "\"weapon\", \"dice\": \"1d2\""), Swap(Options, "damage.extraDice", "save.disadvantage"), Swap(Classes, UseCap, ""))
                 .Select(f => f.Field));
 
     private static void Ceiling(string? says, string field, params (string File, Func<string, string> Edit)[] edits)
     {
-        var failures = Run(new HewCeilingCheck(), edits);
+        var failures = Hew(edits);
         if (says is null)
         {
             Assert.Empty(failures);

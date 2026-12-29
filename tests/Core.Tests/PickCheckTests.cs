@@ -176,6 +176,185 @@ public class PickCheckTests
     public void A_damage_kind_starts_or_ends_with_the_word(string kind, bool adds) =>
         Assert.Equal(adds, TurnAllowanceNoDamageCheck.AddsDamage(kind));
 
+    // --- HewCeiling ---
+
+    private static (string, Func<string, string>) Rate(int permille) =>
+        Swap(ClassTuningKind.File, "\"collisionRatePermille\": 400", $"\"collisionRatePermille\": {permille}");
+
+    /// <summary>
+    /// VG 10.1: each push of a talent adds what Press's does, 2 to each of 2 units at the collision rate, against 1d4 with crits
+    /// (2692 thousandths). At the tuning's 400 permille that is 1600; 673 permille is the last rate that passes.
+    /// </summary>
+    [Theory]
+    [InlineData(673)]
+    [InlineData(674, "$.talents[0]", "$.talents[2]")]
+    public void Drive_Through_and_Pivot_are_held_to_Hews_expected_damage(int rate, params string[] fields)
+    {
+        var failures = RunWith(new HewCeilingCheck(), [], Rate(rate)).Where(f => f.File == Talents).ToList();
+        Assert.Equal(fields, failures.Select(f => f.Field));
+        Assert.All(failures, f => Assert.Contains("adds 2696 thousandths of a point from level 2, over the 2692 of \"option.vanguard.hew\"", f.Problem, StringComparison.Ordinal));
+    }
+
+    /// <summary>What a subclass offers is had from the feature's level: a feature's own kinds, and an option's ability.</summary>
+    [Theory]
+    [InlineData("\"pool\": \"pool.practised_hand\", \"effectKinds\": [\"collision.enable\"], \"subject\": \"hitTarget\", \"trigger\": \"onHit\"", Subclasses, "$.subclasses[0].features[0]")]
+    [InlineData("\"pool\": \"pool.techniques\", \"options\": [\"option.test.shove\"]", OptionsKind.File, "$.options[3].ranks[0]")]
+    public void A_subclasss_uses_are_held_to_it(string body, string file, string field)
+    {
+        var failures = RunWith(
+            new HewCeilingCheck(), [],
+            [
+                Rate(674),
+                Append(Abilities, "  {\"id\": \"ability.test.shove\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {\"id\": \"pool.techniques\", \"count\": 1}}"),
+                .. Option("test.shove", "ability.test.shove", kinds: "\"collision.enable\""),
+                Swap(Subclasses, Hand, body),
+            ]);
+        var failure = Assert.Single(failures, f => f.File == file && f.Field == field);
+        Assert.Contains("adds 2696 thousandths of a point from level 3,", failure.Problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>A talent is a use of the class that offers it, and of no other: without Pivot in the ladder only Drive Through fails.</summary>
+    [Fact]
+    public void A_talent_that_no_class_offers_is_not_held_to_Hew() =>
+        Assert.Equal(
+            ["$.talents[0]"],
+            RunWith(new HewCeilingCheck(), [], Rate(674), Swap(Classes, ", \"talent.vanguard.pivot\"", "")).Where(f => f.File == Talents).Select(f => f.Field));
+
+    // A push or a pull with no collision beside it, and dice, say nothing of how much: no record of a talent has a number.
+    [Theory]
+    [InlineData("\"collision.enable\", \"forcedMovement.push\"", "\"forcedMovement.push\"", 0, "names \"forcedMovement.push\", and no record says whose move it is")]
+    [InlineData("\"collision.enable\", \"forcedMovement.pull\"", "\"forcedMovement.pull\"", 2, "names \"forcedMovement.pull\", and no record says whose move it is")]
+    [InlineData("\"stand.free\"", "\"damage.extraDice\"", 1, "names \"damage.extraDice\", and no record says how many dice")]
+    public void A_talent_with_no_number_behind_its_kind_fails(string from, string to, int talent, string says) =>
+        Fails(new HewCeilingCheck(), Talents, $"$.talents[{talent}]", says, Swap(Talents, from, to));
+
+    /// <summary>
+    /// Practised Hand applies the lines too, from level 3, where no option of the class does (VG 7.9); a talent that did would
+    /// bring them from level 2.
+    /// </summary>
+    [Theory]
+    [InlineData("\"stand.free\", \"save.disadvantage\"", "from level 3,")]
+    [InlineData("\"stand.free\", \"cost.free.empower\"", "from level 2,")]
+    public void A_pick_that_applies_a_line_brings_them_all_at_its_level(string grimResolve, string says)
+    {
+        const string PushKinds = "\"pushSquares\": [2],\n   \"ranks\": [{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"forcedMovement.push\"";
+        var failure = Assert.Single(
+            RunWith(
+                new HewCeilingCheck(), [],
+                Rate(1000),
+                Swap(Talents, "\"stand.free\"", grimResolve),
+                Swap(OptionsKind.File, "\"verb.empower\"", "\"save.disadvantage\""),
+                Swap(OptionsKind.File, "\"perLine\"", "\"hitTarget\""),
+                Swap(EmpowerKind.File, PushKinds, PushKinds + ", \"collision.enable\"")),
+            f => f.File == EmpowerKind.File);
+        Assert.Contains(says, failure.Problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>So does an option of a subclass: with Empower moved to the Weaponmaster, nothing applies a line before level 3.</summary>
+    [Fact]
+    public void An_option_of_a_subclass_brings_the_lines_at_its_level()
+    {
+        const string PushKinds = "\"pushSquares\": [2],\n   \"ranks\": [{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"forcedMovement.push\"";
+        var failure = Assert.Single(
+            RunWith(
+                new HewCeilingCheck(), [],
+                Rate(1000),
+                Swap(Classes, ", \"option.vanguard.empower\"]", "]"),
+                Ungranted("ability.vanguard.empower"),
+                Swap(Subclasses, Hand, "\"pool\": \"pool.techniques\", \"options\": [\"option.vanguard.empower\"]"),
+                Swap(EmpowerKind.File, PushKinds, PushKinds + ", \"collision.enable\"")),
+            f => f.File == EmpowerKind.File);
+        Assert.Contains("from level 3,", failure.Problem, StringComparison.Ordinal);
+    }
+
+    // --- TechniquePickerSize ---
+
+    /// <summary>A subclass's options join the class's, so four more are one too many, and the subclass's feature is what fails.</summary>
+    [Theory]
+    [InlineData(3, null)]
+    [InlineData(4, 7)]
+    public void A_subclasss_options_join_those_of_the_class(int extra, int? known)
+    {
+        int[] added = [.. Enumerable.Range(1, extra)];
+        var failures = RunWith(
+            new TechniquePickerSizeCheck(), [Abilities],
+            [
+                Append(Abilities, [.. added.Select(n => $"  {{\"id\": \"ability.test.o{n}\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {{\"id\": \"pool.techniques\", \"count\": 1}}}}")]),
+                .. added.SelectMany(n => Option($"test.o{n}", $"ability.test.o{n}")),
+                Swap(Subclasses, Hand, $"\"pool\": \"pool.techniques\", \"options\": [{string.Join(", ", added.Select(n => $"\"option.test.o{n}\""))}]"),
+            ]);
+        Assert.Equal(known is null ? [] : [(Subclasses, "$.subclasses[0].features[0].options")], failures.Select(f => (f.File, f.Field)));
+        Assert.All(failures, f => Assert.Contains($"\"class.vanguard\" can know {known} options of \"pool.techniques\"", f.Problem, StringComparison.Ordinal));
+    }
+
+    /// <summary>A hero has one subclass: two that each add three options do not add up.</summary>
+    [Fact]
+    public void Two_subclasses_do_not_add_up_in_the_picker()
+    {
+        const string Offered = "[\"subclass.vanguard.weaponmaster\"], \"recommended\"";
+        int[] added = [.. Enumerable.Range(1, 6)];
+        string Feature(IEnumerable<int> options) =>
+            $"\"pool\": \"pool.techniques\", \"options\": [{string.Join(", ", options.Select(n => $"\"option.test.o{n}\""))}]";
+        Assert.Empty(RunWith(
+            new TechniquePickerSizeCheck(), [Abilities],
+            [
+                Append(Abilities, [.. added.Select(n => $"  {{\"id\": \"ability.test.o{n}\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {{\"id\": \"pool.techniques\", \"count\": 1}}}}")]),
+                .. added.SelectMany(n => Option($"test.o{n}", $"ability.test.o{n}")),
+                Swap(Subclasses, Hand, Feature(added.Take(3))),
+                .. Spare("\"a\"", Feature(added.Skip(3))),
+                Swap(Classes, Offered, Offered.Replace("weaponmaster\"", "weaponmaster\", \"subclass.test\"", StringComparison.Ordinal)),
+            ]));
+    }
+
+    // --- ForbiddenClassGrant ---
+
+    [Theory]
+    [InlineData(Talents, "\"stand.free\"", "$.talents[1].effectKinds[1]")]
+    [InlineData(Subclasses, "\"cost.free.empower\"", "$.subclasses[0].features[0].effectKinds[0]")]
+    public void A_pick_that_grants_what_no_class_may_fails(string file, string kind, string field) =>
+        Fails(new ForbiddenClassGrantCheck(), file, field, "grants \"movement.teleport\", which no class may grant", Swap(file, kind, "\"movement.teleport\""));
+
+    /// <summary>The condition budget (CL 6.3; CO 16) leaves out the engine states; the two of them that have a record load.</summary>
+    [Theory]
+    [InlineData("cond.incapacitated")]
+    [InlineData("cond.grappling")]
+    public void A_talent_that_ends_an_engine_state_fails(string id) =>
+        Fails(
+            new ForbiddenClassGrantCheck(), Talents, "$.talents[1].ends[1]", $"ends \"{id}\", an engine state outside the condition budget",
+            Swap(Talents, "\"cond.frightened\"", $"\"{id}\""));
+
+    // --- FlagNotCondition ---
+
+    [Fact]
+    public void A_flag_of_a_subclass_feature_that_does_what_a_condition_does_fails() =>
+        Fails(
+            new FlagNotConditionCheck(), Subclasses, "$.subclasses[0].features[0].effectKinds[1]", "as \"cond.incapacitated\" does",
+            Swap(Subclasses, "[\"cost.free.empower\"], \"subject\": \"hitTarget\", \"trigger\": \"onHit\"", "[\"cost.free.empower\", \"action.deny\"], \"subject\": \"hitTarget\", \"trigger\": \"onHit\", \"flag\": {\"heldBy\": \"source\", \"display\": \"glint\"}"));
+
+    // --- Picks that no ladder offers ---
+
+    /// <summary>These three read every record, since what no class offers today may be offered by a later one.</summary>
+    [Theory]
+    [InlineData("content.CL122.ForbiddenClassGrant", "movement.teleport", "")]
+    [InlineData("content.VG132.TurnAllowanceNoDamage", "damage.extraDice", "")]
+    [InlineData("content.VG132.FlagNotCondition", "action.deny", ", \"flag\": {\"heldBy\": \"source\", \"display\": \"glint\"}")]
+    public void A_subclass_that_no_class_offers_is_read(string id, string kind, string flag) =>
+        Fails(
+            Check(id), Subclasses, "$.subclasses[1].features[0].effectKinds[0]", $"\"{kind}\"",
+            Spare("\"a\"", Hand.Replace("cost.free.empower", kind, StringComparison.Ordinal) + flag));
+
+    /// <summary>As above; a talent has no <c>flag</c>.</summary>
+    [Theory]
+    [InlineData("content.CL122.ForbiddenClassGrant", "movement.teleport")]
+    [InlineData("content.VG132.TurnAllowanceNoDamage", "damage.extraDice")]
+    public void A_talent_that_no_class_offers_is_read(string id, string kind) =>
+        Fails(
+            Check(id), Talents, "$.talents[3].effectKinds[0]", $"\"{kind}\"",
+            Append(Talents, $"  {{\"id\": \"talent.test.spare\", \"wave\": \"M1\", \"effectKinds\": [\"{kind}\"], \"subject\": \"hitTarget\", \"trigger\": \"onHit\", \"pool\": \"pool.drive_through\"}}"),
+            Append("strings/en.json", Row("talent.test.spare.name", "Fixture spare", "name"), Row("talent.test.spare.text", "Fixture.", "line")));
+
+    private static IStaticCheck Check(string id) => Assert.Single(StaticChecks.All, c => c.Id.Value == id);
+
     // --- The fixtures ---
 
     // A second subclass record that no ladder offers.

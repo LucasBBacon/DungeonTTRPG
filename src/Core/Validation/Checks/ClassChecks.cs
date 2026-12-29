@@ -69,10 +69,10 @@ public abstract class ClassLayerCheck : IStaticCheck
     }
 
     /// <summary>
-    /// The Empower lines, in file order. None at all is a failure where an option, a feature or a stance names
-    /// <see cref="ClassEffectKinds.Empower"/> and so applies one (VG 6.6, 7.13): the loader keeps the file optional, so a check
-    /// that reads the lines would otherwise pass with nothing to look at. The caller also reads the classes, the options and the
-    /// stances.
+    /// The Empower lines, in file order. None at all is a failure where an option, a feature, a stance, a talent or a
+    /// subclass's feature applies one (<see cref="AppliesLine(ImmutableArray{string})"/>): the loader keeps the file optional,
+    /// so a check that reads the lines would otherwise pass with nothing to look at. The caller also reads the classes, the
+    /// options, the stances, the subclasses and the talents.
     /// </summary>
     private protected static ImmutableArray<ContentRecord> Lines(ContentSet content, Action<string, string, string> fail)
     {
@@ -85,11 +85,23 @@ public abstract class ClassLayerCheck : IStaticCheck
         return lines;
     }
 
-    // The id of the first option, feature or stance that applies an Empower line, or null.
+    /// <summary>
+    /// True if a record with the effect kinds <paramref name="kinds"/> applies an Empower line: with a Technique
+    /// (<see cref="ClassEffectKinds.Empower"/>; VG 6.6, 7.13) or without one (<see cref="ClassEffectKinds.EmpowerFree"/>; VG 8.1).
+    /// </summary>
+    private protected static bool AppliesLine(ImmutableArray<string> kinds) =>
+        kinds.Contains(ClassEffectKinds.Empower) || kinds.Contains(ClassEffectKinds.EmpowerFree);
+
+    /// <summary>True if a rank of <paramref name="option"/>, whichever it is, applies an Empower line.</summary>
+    private protected static bool AppliesLine(OptionDefinition option) => option.Ranks.Any(rank => AppliesLine(rank.EffectKinds));
+
+    // The id of the first option, feature, stance, talent or subclass's feature that applies an Empower line, or null.
     private static string? Applies(ContentSet content) =>
-        content.All<OptionDefinition>().FirstOrDefault(option => option.Names(ClassEffectKinds.Empower))?.Id
-        ?? content.All<ClassDefinition>().SelectMany(c => c.Features).FirstOrDefault(f => f.EffectKinds.Contains(ClassEffectKinds.Empower))?.Id
-        ?? content.All<StanceDefinition>().FirstOrDefault(stance => stance.EffectKinds.Contains(ClassEffectKinds.Empower))?.Id;
+        content.All<OptionDefinition>().FirstOrDefault(AppliesLine)?.Id
+        ?? content.All<ClassDefinition>().SelectMany(c => c.Features).FirstOrDefault(f => AppliesLine(f.EffectKinds))?.Id
+        ?? content.All<StanceDefinition>().FirstOrDefault(stance => AppliesLine(stance.EffectKinds))?.Id
+        ?? content.All<TalentDefinition>().FirstOrDefault(talent => AppliesLine(talent.EffectKinds))?.Id
+        ?? content.All<SubclassDefinition>().SelectMany(s => s.Features).FirstOrDefault(f => AppliesLine(f.EffectKinds))?.Id;
 
     /// <summary>The first built level from <paramref name="from"/> on at which <paramref name="pool"/> holds 0, or null.</summary>
     private protected static int? EmptyLevel(PoolRecord pool, int from)
@@ -374,29 +386,56 @@ public sealed class ClassAtWillsCheck : ClassLayerCheck
 }
 
 /// <summary>
-/// <c>content.CL122.ForbiddenClassGrant</c> (CL 6.3, 12.2): no class feature, option rank, stance or rank of an Empower line
-/// names an effect kind of <see cref="ClassEffectKinds.Forbidden"/>. Every option, stance and line is read, whether or not a
-/// class lists it. No line names <see cref="ClassEffectKinds.Empower"/>, the option that applies it (VG 6.6); and no line at
-/// all is a failure where an option, a feature or a stance applies one.
+/// <c>content.CL122.ForbiddenClassGrant</c> (CL 6.3, 12.2): no feature of a class or a subclass, option rank, stance, talent or
+/// rank of an Empower line names an effect kind of <see cref="ClassEffectKinds.Forbidden"/>. Every option, stance, line,
+/// subclass and talent is read, whether or not a class lists or offers it. No talent ends one of
+/// <see cref="ConditionBudgetCheck.EngineStates"/>, which the condition budget leaves out. No line names
+/// <see cref="ClassEffectKinds.Empower"/>, the option that applies it (VG 6.6); and no line at all is a failure where an
+/// option, a feature, a stance, a talent or a subclass's feature applies one.
 /// </summary>
 public sealed class ForbiddenClassGrantCheck : ClassLayerCheck
 {
     /// <summary>The check.</summary>
     public ForbiddenClassGrantCheck()
-        : base("content.CL122.ForbiddenClassGrant", ClassesKind.File, OptionsKind.File, StancesKind.File, EmpowerKind.File)
+        : base(
+            "content.CL122.ForbiddenClassGrant",
+            ClassesKind.File,
+            OptionsKind.File,
+            StancesKind.File,
+            EmpowerKind.File,
+            SubclassesKind.File,
+            TalentsKind.File)
     {
     }
 
     /// <inheritdoc />
     protected override void Check(ContentSet content, Action<string, string, string> fail)
     {
-        EachClass(content, (at, c) =>
+        EachClass(content, (at, c) => CheckFeatures(ClassesKind.File, at, c.Features, fail));
+
+        var subclasses = content.RecordsIn(SubclassesKind.File);
+        for (int i = 0; i < subclasses.Length; i++)
         {
-            for (int i = 0; i < c.Features.Length; i++)
+            CheckFeatures(SubclassesKind.File, Item("$.subclasses", i), ((SubclassDefinition)subclasses[i]).Features, fail);
+        }
+
+        var talents = content.RecordsIn(TalentsKind.File);
+        for (int i = 0; i < talents.Length; i++)
+        {
+            var talent = (TalentDefinition)talents[i];
+            string at = Item("$.talents", i);
+            CheckKinds(TalentsKind.File, at, talent.Id, talent.EffectKinds, fail);
+            for (int k = 0; k < talent.Ends.Length; k++)
             {
-                CheckKinds(ClassesKind.File, Item(Member(at, "features"), i), c.Features[i].Id, c.Features[i].EffectKinds, fail);
+                if (ConditionBudgetCheck.EngineStates.Contains(talent.Ends[k], StringComparer.Ordinal))
+                {
+                    fail(
+                        TalentsKind.File,
+                        Item(Member(at, "ends"), k),
+                        $"\"{talent.Id}\" ends \"{talent.Ends[k]}\", an engine state outside the condition budget (CL 6.3).");
+                }
             }
-        });
+        }
 
         var options = content.RecordsIn(OptionsKind.File);
         for (int i = 0; i < options.Length; i++)
@@ -434,6 +473,16 @@ public sealed class ForbiddenClassGrantCheck : ClassLayerCheck
                         $"\"{line.Id}\" names \"{ClassEffectKinds.Empower}\", the option that applies it; a line says what it does (VG 6.6).");
                 }
             }
+        }
+    }
+
+    // Fails each forbidden kind of the features of the class or the subclass at the path at.
+    private static void CheckFeatures(
+        string file, string at, ImmutableArray<ClassFeature> features, Action<string, string, string> fail)
+    {
+        for (int i = 0; i < features.Length; i++)
+        {
+            CheckKinds(file, Item(Member(at, "features"), i), features[i].Id, features[i].EffectKinds, fail);
         }
     }
 
@@ -535,9 +584,9 @@ public sealed class UngrantedClassLinkCheck : ClassLayerCheck
 
 /// <summary>
 /// <c>content.CL122.ClassGatedContent</c> (CL 12.2): no dungeon, encounter or reward names a class. Today that is an item's
-/// <c>tags</c>: none is the id of a loaded class, feature, option, pool, stance or Empower line, of an ability that a feature
-/// or an option links, or of a talent or subclass a ladder offers. A later record kind with a requirement or gate field is
-/// added here, with its file in <see cref="ClassLayerCheck.Reads"/>.
+/// <c>tags</c>: none is the id of a loaded class, subclass, feature of either, option, pool, stance, talent or Empower line, or
+/// of an ability that a feature or an option links. A later record kind with a requirement or gate field is added here, with
+/// its file in <see cref="ClassLayerCheck.Reads"/>.
 /// </summary>
 public sealed class ClassGatedContentCheck : ClassLayerCheck
 {
@@ -550,6 +599,8 @@ public sealed class ClassGatedContentCheck : ClassLayerCheck
             PoolsKind.File,
             StancesKind.File,
             EmpowerKind.File,
+            SubclassesKind.File,
+            TalentsKind.File,
             ItemsKind.File)
     {
     }
@@ -578,11 +629,14 @@ public sealed class ClassGatedContentCheck : ClassLayerCheck
     private static IEnumerable<string> ClassLayerIds(ContentSet content)
     {
         var classes = content.All<ClassDefinition>();
+        var subclasses = content.All<SubclassDefinition>();
+        var features = classes.SelectMany(c => c.Features).Concat(subclasses.SelectMany(s => s.Features)).ToImmutableArray();
         var options = content.All<OptionDefinition>();
         return classes.Select(c => c.Id)
-            .Concat(classes.SelectMany(c => c.Features).Select(f => f.Id))
-            .Concat(classes.SelectMany(c => c.Features).Select(f => f.Ability).OfType<string>())
-            .Concat(classes.SelectMany(c => c.Ladder).SelectMany(row => row.Options))
+            .Concat(subclasses.Select(s => s.Id))
+            .Concat(features.Select(f => f.Id))
+            .Concat(features.Select(f => f.Ability).OfType<string>())
+            .Concat(content.All<TalentDefinition>().Select(t => t.Id))
             .Concat(options.Select(o => o.Id))
             .Concat(options.Select(o => o.Ability))
             .Concat(content.All<PoolRecord>().Select(p => p.Id))
@@ -592,38 +646,44 @@ public sealed class ClassGatedContentCheck : ClassLayerCheck
 }
 
 /// <summary>
-/// <c>content.CL10.ClassNames</c> (CL 10, 12.2 <c>NameCollision</c>): no name of the class layer (a class, a feature, an
-/// option, a stance, or a talent or subclass a ladder offers) equals any other name of <c>strings/en.json</c> or another name
-/// of the class layer. Every string of field <c>name</c> that is not a class-layer name belongs to another layer, whatever its
-/// key, so a new kind of record is compared without a change here. Case, and the spaces around and between words, do not
-/// count. One failure per name, at the later of two class-layer names; the ladder's names come last.
+/// <c>content.CL10.ClassNames</c> (CL 10, 12.2 <c>NameCollision</c>): no name of the class layer equals any other name of
+/// <c>strings/en.json</c> or another name of the class layer. The class layer's names are those of every kind of the folder
+/// <c>classes/</c> that is an <see cref="INamedRecordSource"/>, whether or not a class offers the record. Every other string of
+/// field <c>name</c> belongs to another layer, whatever its key, so a new kind of record is compared without a change here.
+/// Case, and the spaces around and between words, do not count. A name fails once for a clash outside the class layer, and
+/// once for one with an earlier name inside it, by file name and then in file order.
 /// </summary>
 public sealed class ClassNamesCheck : ClassLayerCheck
 {
-    private static readonly ImmutableArray<ContentKind> Sources = [new ClassesKind(), new OptionsKind(), new StancesKind()];
+    private static readonly ImmutableArray<ContentKind> Sources =
+        [.. ContentKinds.All.Where(kind => kind is INamedRecordSource && kind.FileName.StartsWith("classes/", StringComparison.Ordinal))];
 
     /// <summary>The check.</summary>
     public ClassNamesCheck()
-        : base("content.CL10.ClassNames", ClassesKind.File, OptionsKind.File, StancesKind.File, NamingFiles.Strings)
+        : base("content.CL10.ClassNames", [.. Sources.Select(kind => kind.FileName), NamingFiles.Strings])
     {
     }
 
     /// <inheritdoc />
     protected override void Check(ContentSet content, Action<string, string, string> fail)
     {
-        var names = ClassLayerNames(content);
-        var classKeys = NamedRecords.Sorted(names.Select(n => n.Key));
+        var names = NamedRecords.Collect(content, Sources);
+        var classKeys = NamedRecords.Sorted(names.Select(n => n.DisplayKey).OfType<string>());
         var others = content.All<StringEntry>()
             .Where(entry => entry.Field == StringField.Name && !NamedRecords.Contains(classKeys, entry.Key))
             .ToImmutableArray();
         for (int i = 0; i < names.Length; i++)
         {
             var name = names[i];
-            string? clash = others.FirstOrDefault(o => SameText(o.Text, name.Text))?.Key
-                ?? names.Take(i).FirstOrDefault(n => SameText(n.Text, name.Text) && !string.Equals(n.Key, name.Key, StringComparison.Ordinal))?.Key;
-            if (clash is not null)
+            Report(others.FirstOrDefault(o => SameText(o.Text, name.DisplayName))?.Key);
+            Report(names.Take(i).FirstOrDefault(n => SameText(n.DisplayName, name.DisplayName))?.DisplayKey);
+
+            void Report(string? clash)
             {
-                fail(name.File, name.Field, $"the name \"{name.Text}\" is also the string \"{clash}\" (CL 10).");
+                if (clash is not null)
+                {
+                    fail(name.File, name.Field, $"the name \"{name.DisplayName}\" is also the string \"{clash}\" (CL 10).");
+                }
             }
         }
     }
@@ -634,31 +694,4 @@ public sealed class ClassNamesCheck : ClassLayerCheck
     // The words of a name with one space between them and none around them.
     private static string OneSpaced(string text) =>
         string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-
-    // The named records of the three kinds, then each ladder option. A talent two rows offer is one name, by its key.
-    private static ImmutableArray<ClassName> ClassLayerNames(ContentSet content)
-    {
-        var names = ImmutableArray.CreateBuilder<ClassName>();
-        foreach (var record in NamedRecords.Collect(content, Sources))
-        {
-            names.Add(new ClassName(record.File, record.Field, record.DisplayKey!, record.DisplayName));
-        }
-
-        EachClass(content, (at, c) =>
-        {
-            for (int i = 0; i < c.Ladder.Length; i++)
-            {
-                string optionsField = Member(Item(Member(at, "ladder"), i), "options");
-                for (int j = 0; j < c.Ladder[i].Options.Length; j++)
-                {
-                    string key = c.Ladder[i].Options[j] + ".name";
-                    names.Add(new ClassName(ClassesKind.File, Item(optionsField, j), key, content.Find<StringEntry>(key)!.Text));
-                }
-            }
-        });
-        return names.ToImmutable();
-    }
-
-    // A name of the class layer: where it is reported, its string key and its text.
-    private sealed record ClassName(string File, string Field, string Key, string Text);
 }
