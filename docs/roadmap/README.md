@@ -4256,7 +4256,7 @@ one of these (six in M1-19a; six more in M1-20a-2, in [its notes](#m1-20a-2-note
 | `content.DH21.MissingRestDefensiveTool` | a class does not have exactly one feature tagged `restDefensiveTool`, or that feature does not heal its own user (`heal.recovery`) from a pool that refills at a rest; since M1-20a-2 also the level, the pool's size and the linked heal |
 | `content.ABL145.CapOfEight` | a class lists more than 8 named pools (a `turnAllowance` does not count) |
 | `content.ABL145.ClassPools` | a class has no `rest` pool or no `camp` pool; since M1-20a-2 also a pool that no feature spends or that holds 0, or a linked ability that costs more than its pool holds |
-| `content.CL122.ForbiddenClassGrant` | a feature, an option rank or a stance names an effect kind that no class may grant (CL 6.3); since M1-20a-2 also an Empower line |
+| `content.CL122.ForbiddenClassGrant` | a feature, an option rank or a stance names an effect kind that no class may grant (CL 6.3); since M1-20a-2 also an Empower line; since M1-21a also a talent or a subclass's feature, and a talent whose `ends` names an engine state, which the condition budget leaves out |
 | `content.CL122.ClassGatedContent` | an item's tag is the id of a class or of something in the class layer |
 | `content.CL10.ClassNames` | a class-layer name equals another class-layer name or any other string of field `name` in `strings/en.json` (an ability, a verb, a condition, a family, an item, a property, and whatever a later step adds); case and extra spaces do not count |
 
@@ -5023,7 +5023,7 @@ M1-20 are ticked. Of box 3, `FlagNotCondition` passes; the Momentum clauses are 
 |---|---|
 | `content.ABL145.ClassAtWills` | a class has fewer than 2 at-will abilities at level 1, or none that deals damage; one that spends a pool is no at-will |
 | `content.CL122.UnlinkedClassGrant` | a class grants an ability that is no universal action and that none of its features or options links at that level |
-| `content.VG132.HewCeiling` | another option, a feature, a stance or an Empower line adds more damage to a hit than Hew does on average, or more than that to one unit; or it reaches several units, or names dice or a push that no record measures; or Hew does more than its dice; or a class has Hew and there is no tuning, or adds dice and has no Hew |
+| `content.VG132.HewCeiling` | another option, a feature, a stance or an Empower line adds more damage to a hit than Hew does on average, or more than that to one unit; or it reaches several units, or names dice or a push that no record measures; or Hew does more than its dice; or a class has Hew and there is no tuning, or adds dice and has no Hew; since M1-21a also a talent or a subclass's feature or option that the ladder offers, and a pull that no record measures |
 | `content.VG132.TechniquePickerSize` | a unit can know more than 6 options of one pool |
 | `content.VG132.FlagNotCondition` | a state flag does what a condition does |
 | `content.VG33.TechniquePush` | a push marked as a Technique's belongs to no class option, or an item grants it |
@@ -5045,7 +5045,8 @@ calls and the carries are all the lead's decisions. The owner has not ruled on a
 4. **"A unit has two at-wills" is checked for classes only.** M1-22 decides it for monsters; the Kennel Whelp has one.
 5. **The other way to be a rest tool,** a defensive effect instead of a heal, still waits for the first class that needs it.
 6. **The Technique picker is counted per pool,** over every option a class can ever have. That is stricter than the design's
-   reachable sets once options exclude each other (M2-04). Talents and the subclass are read since M1-21a.
+   reachable sets once options exclude each other (M2-04). The subclass is read since M1-21a; talents are not, since none
+   can add an option before M2-04.
 7. **Full Recovery from a rest tool is Patch Up's alone,** by its feature's id. A second class that should have it needs a new
    decision.
 
@@ -5167,8 +5168,9 @@ Carries, each also in its step:
   `HewCeiling` does not read a gear charge's damage [not built: carried on to M2-03, with a box]; eleven tests are
   edited (the step lists them) [the step's list went when M1-20d was built: M1-20d's plan, Task 3].
 - To M1-20e (built; no M1 line enables one): a line that enables a collision is measured.
-- To M1-21 (built in M1-21a): the talent and subclass records that `HewCeiling` and `TechniquePickerSize` must then read, and
-  `TurnAllowanceNoDamage`, with a Done-when box.
+- To M1-21 (built in M1-21a): the talent and subclass records that `HewCeiling` must then read, the subclass records that
+  `TechniquePickerSize` must (a talent can add no option before M2-04, which then reads them), and `TurnAllowanceNoDamage`,
+  with a Done-when box.
 - To M1-22: the at-will rule and the area levels for monsters, with a Done-when box; every `act.` record
   must be in `UniversalActions`, so a monster's own ability takes another prefix.
 - To M2-02 and every step that adds a condition: its row, in the table or in code.
@@ -6053,7 +6055,7 @@ The texts, for a read by the owner:
 | Drive Through | "Once per round, when Press or Empower pushes a target you hit, you may also Shove it if your Shove can reach it. If the Shove succeeds, the push goes 1 square farther or, on your own turn, the target falls Prone instead." |
 | Grim Resolve | "Patch Up also ends one of Dazed, Frightened or Bleeding on you, and you stand up from Prone at no movement cost." |
 | Pivot | "On your own turn, Press may instead pull the target, or shift it 1 square around you. Your weapon then does not also push it." |
-| Practised Hand | "Once per round, when you hit with a verb that has an Empower line, you may apply that line without spending a Technique." |
+| Practised Hand | "Once per round, when you hit with a verb that has an Empower line, you may apply that line as that hit's one option, without spending a Technique." |
 
 **Told to the owner, decided by the lead under the owner's standing delegation.** The points below, the plan calls and the
 carries are the lead's decisions. The owner has not ruled on them, and each can still be changed.
@@ -6073,6 +6075,18 @@ carries are the lead's decisions. The owner has not ruled on them, and each can 
    Pivot would do nothing with the starting warhammer. Drive Through needs a target that the Shove can reach, 1 square away.
    The rules come in M1-21c and M1-21d.
 
+The three new checks:
+
+| New check | Fails when |
+|---|---|
+| `content.CL122.SubclassCopiesBaseLean` | a subclass brings a mechanic id that a class offering it has at level 1 |
+| `content.CL122.SubclassAddsPool` | a subclass's feature spends a named pool that a class offering it lacks; or links an ability; or, as an option or as an own-turn use that links no ability, is used as nothing of the class that spends the same pool is |
+| `content.VG132.TurnAllowanceNoDamage` | a feature of a class or a subclass, or a talent, spends a turn allowance and names a damage kind, or its linked ability has damage parts |
+
+Extended: `content.CL122.ForbiddenClassGrant` and `content.CL122.ClassGatedContent` (the talents and the subclasses),
+`content.CL10.ClassNames` (their names), `content.VG132.HewCeiling` (both, and pulls), `content.VG132.TechniquePickerSize`
+and `content.VG132.FlagNotCondition` (the subclasses' features), and `V21.KitVerbPerSet` (an on-hit verb in each set).
+
 **The SRD check** that classes concepts 14 asks for was made on 2026-12-29 against the text copy of the SRD 5.2.1 PDF, before
 any of these records was committed. The four mechanics, their nearest SRD entries and the pages are in Vanguard design 18.1.
 None of the four is an SRD feature, and none of their names, nor Weaponmaster, occurs in the SRD. What they build on (the
@@ -6090,7 +6104,8 @@ Plan calls (the plan gives the reasons):
 9. A subclass's features are read by the class's own reader, with four differences. A subclass grants no ability yet: the
    checks on what a class links do not see a subclass's options (M2-04, with a box).
 10. `level1MechanicIds` is required and snake_case; `shieldwall` waits for its stance.
-11. `SubclassAddsPool` fails any linked ability, and an option used as nothing of the class that spends the pool is.
+11. `SubclassAddsPool` fails any linked ability, and an option used as nothing of the class that spends the pool is; since the
+    fix wave also an own-turn use that links no ability, by the same rule (ruling 5 below).
 12. `TurnAllowanceNoDamage` has an empty allow-list, and fails a kind that starts `damage.` or ends `.damage`.
 13. The condition budget is asked of `ends`, in `ForbiddenClassGrant`.
 14. `HewCeiling` measures each pick alone, and a pull collides as a push does.
@@ -6101,8 +6116,22 @@ Plan calls (the plan gives the reasons):
 18. The SRD check is recorded in Vanguard design 18.1; nothing new to credit.
 19. The texts of Pivot and Drive Through state three limits that the design does not (point 6 above).
 
-Rulings made while building: one. The limits below, which the task reviews found and no M1 record reaches, are carried to
-M2-04 and M2-06 and not fixed here.
+Rulings made while building (each in the plan's ledger), decided by the lead under the owner's standing delegation:
+1. The limits below, which the task reviews found and no M1 record reaches, are carried to M2-04 and M2-06 and not fixed
+   here; `content/README.md` names the talents and the subclass's features among what applies an Empower line. Cost if wrong:
+   four sentences.
+2. The text of `NoOnHitVerb` carries no spec section, though the plan asks one of every failure text: the other texts of
+   `Kits.Problems` beside it (`NoVerb`, `OneDamageType`) carry none. Cost if wrong: one string and three expected texts.
+3. The fix wave takes the minors of the final review too, since M2-04 is the next author of these files. Cost if wrong: a
+   longer diff.
+4. `condition.end` is refused on every record but a talent, the only one with `ends`. The
+   task commits let it load elsewhere, where nothing could say which condition ends. Cost if wrong: M2 lifts one refusal.
+5. A subclass's feature that spends a pool on the hero's own turn and links no ability is held to the rule of an option in
+   `SubclassAddsPool`. A turn allowance is such a pool too. Cost if wrong: M2-04 lifts it with its reason.
+6. Practised Hand's text says that the free line is that hit's one option (VG 8.1, 6.4 rule 3), so that no player expects a
+   paid Press on the same hit. Cost if wrong: one string.
+7. An empty `ends` on a talent without `condition.end` still counts as none, and a test now pins it. Cost if wrong: one
+   refusal.
 
 Limits of the checks and of the loader that no M1 record reaches:
 - `TurnAllowanceNoDamage` does not see the damage of a linked weapon attack (M2-04).
@@ -6111,12 +6140,13 @@ Limits of the checks and of the loader that no M1 record reaches:
 - In a class without Hew, `HewCeiling` does not read the picks for `damage.extraDice` (M2-06).
 
 Behaviour changes: none in play. New refusals at load: a ladder option that is no record; a class without
-`level1MechanicIds`; a verb with `sharesToppleCount` and no `conditionsUsed`; what `content/README.md` lists for the two new
-files.
+`level1MechanicIds`; a verb with `sharesToppleCount` and no `conditionsUsed`; `condition.end` on any record but a
+talent; what `content/README.md` lists for the two new files.
 
-Test numbers that moved: Core.Tests 9,787 → 9,928 (by task: 9,824, 9,852, 9,855, 9,885, 9,918, 9,928, 9,928); Analyzers.Tests
-308, unchanged. The fixture kit of the second class has a handaxe and a dagger in set B, where it had two daggers. Two tests
-of `KitProblemTests` and one of `V21CheckTests` use a greatclub for a flail, since a flail's verb is not on a hit.
+Test numbers that moved: Core.Tests 9,787 → 9,971 (by task: 9,824, 9,852, 9,855, 9,885, 9,918, 9,928, 9,928; the fix
+wave: 9,971); Analyzers.Tests 308, unchanged. The fixture kit of the second class has a handaxe and a dagger in set B,
+where it had two daggers. Two tests of `KitProblemTests` and one of `V21CheckTests` use a greatclub for a flail, since a
+flail's verb is not on a hit.
 New files: `TalentRecordTests`, `SubclassRecordTests`, `PickCheckTests`. The name list did not move (2,897 entries, 344
 retired).
 
@@ -6130,20 +6160,18 @@ retired).
 | CL 7.3, 12.2 | `SubclassCopiesBaseLean`, `SubclassAddsPool`; `ForbiddenClassGrant` and `ClassGatedContent` over the picks | `LeanSpread`: waits for the `leans` field (M2-04) |
 | SK 9.2 (d) | the on-hit half of `KitVerbPerSet` | the focus verb and `fallbackOnly`: M2-09 |
 
-Carries, each also in its step: M1-21b to M1-21f (in M1-21); M1-22 (a monster's own Prone and Topple's count); M1-37 (the
-cards' texts); M1-25 (Pivot on a reaction attack); M2-04 (the buttons and the allowance damage that the checks then allow, a
-pick measured with its option, a subclass's abilities, a talent that adds an option, `LeanSpread`, the refused fields and
-the first three limits above, with a box); M2-06 (`level1MechanicIds` of the Shade, the Opening terms, the last limit).
+Carries, each also in its step: M1-21b to M1-21f (in M1-21); M1-22 (a monster's own Prone and Topple's count); M1-37
+(the cards' texts); M1-25 (Pivot on a reaction attack); M2-04 (the buttons and the allowance damage that the checks then
+allow, a pick measured with its option, a subclass's abilities, a talent that adds an option and the first three limits
+above, each named in a box; `LeanSpread` and the refused fields, in the step's text alone); M2-06 (`level1MechanicIds`
+of the Shade, the Opening terms, the last limit).
 
 Deferred minors of the task reviews, by task. None changes what ships, and those without a step in brackets name none:
-- Task 1: a talent's empty `ends` without `condition.end` loads as if the key were absent, and no test pins it.
-- Task 2: none.
-- Task 3: `sharesToppleCount` on a verb other than Topple (M2-04, above); a comment in `Resolution.cs` that was not wrapped
-  again.
+- Tasks 1 and 2: none.
+- Task 3: `sharesToppleCount` on a verb other than Topple (M2-04, above).
 - Task 4: a weapon attack that an allowance's feature links (M2-04, above).
 - Task 5: an option reported twice (M2-04, above); the picks of a class without Hew (M2-06, above).
-- Task 6: the text of `NoOnHitVerb` ends without its spec section, as the other kit texts do; a test comment in
-  `V21CheckTests` names Skewer, which its fixture does not use.
+- Tasks 6 and 7: none.
 
 Final review: (filled in by the lead).
 

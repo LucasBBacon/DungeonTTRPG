@@ -380,8 +380,9 @@ Carried from M1-21a:
 - `level1MechanicIds` of the Vanguard gains `shieldwall` with that stance, and the Weaponmaster's `mechanicIds` gain
   `verb_borrow` (VG 8.1). A subclass record gains the fields `offerLaneAdjust`, `artId` and `standFastRiderId` (VG
   13.1), each refused as an unknown field until its reader is built; so are `requires` and `barredFor` on a talent.
-- `content.CL122.SubclassAddsPool` fails every subclass feature that links an ability, and every subclass option that
-  is used as nothing of the class that spends the same pool is. A subclass that needs either says so in the check.
+- `content.CL122.SubclassAddsPool` fails every subclass feature that links an ability, and every subclass option, or
+  own-turn feature with a pool and no ability, that is used as nothing of the class that spends the same pool is. A
+  subclass that needs one of these says so in the check.
 - A subclass gives no ability yet, and `ClassLinks.Of` reads a class's own features only. The first subclass option
   (Borrowed Form, Square Up, Ram) needs a way to grant its ability with the pick; `UngrantedClassLink`,
   `UnlinkedClassGrant`, `ClassPools` (what the ability costs) and `AreaCapByLevel` then read the links of the
@@ -404,7 +405,8 @@ Carried from M1-21a:
 - `HewCeiling` may report twice an option that a class and its subclass both list, or that two of its subclasses list.
 - `sharesToppleCount` on a verb other than Topple loads and does nothing: only Topple's save reads it
   (`WeaponAttack.ToppleSave`). A second source of the count needs its own reader.
-- A talent's `ends` is tried in the order of its list. Grim Resolve II adds `cond.staggered`.
+- A talent's `ends` is tried in the order of its list. Grim Resolve II adds `cond.staggered`. The kind `condition.end`
+  is refused on every record but a talent, since no other has `ends`; one that ends a condition gains the list first.
 
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
@@ -437,8 +439,9 @@ Carried from M1-21a:
 - [ ] `SubclassAddsPool`, `TurnAllowanceNoDamage`, `HewCeiling` and `TechniquePickerSize` read the level 4 to 10
   records: which buttons and which allowance damage are allowed, a pick measured with the option it changes, a
   talent that adds an option, the damage of a weapon attack that an allowance's feature links, and an option of both a
-  class and its subclass, reported once. `UngrantedClassLink`, `UnlinkedClassGrant`, `ClassPools` and `AreaCapByLevel`
-  read the abilities that a subclass's options link (carried from M1-21a).
+  class and its subclass, reported once. A verb other than Topple with `sharesToppleCount` is read or refused.
+  `UngrantedClassLink`, `UnlinkedClassGrant`, `ClassPools` and `AreaCapByLevel` read the abilities that a subclass's
+  options link (carried from M1-21a).
 - [ ] A Technique applies a condition record through the object form of `effects`, and the condition names it as its
   source (test; carried from M1-13a through M1-20f).
 

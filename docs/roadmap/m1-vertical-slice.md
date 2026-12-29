@@ -3129,8 +3129,8 @@ the PR that takes it, in brackets.
   - to M1-21c: `talent.vanguard.pivot` names no distance and says
     nothing of the weapon's own push; its text already says that the
     weapon does not also push;
-  - to M1-21d: `sharesToppleCount` for Drive Through's Prone (VG 8.1,
-    6.4 rule 6). The talent record refuses the field until its reader is
+  - to M1-21d: `sharesToppleCount` for Drive Through's Prone (VG 6.4
+    rule 6). The talent record refuses the field until its reader is
     built;
   - to M1-21e: Practised Hand's two policies, own turn and reaction (VG
     7.12), as fields of the record or in code; the record has none.
@@ -3154,9 +3154,11 @@ the PR that takes it, in brackets.
   `A_subclass_that_introduces_a_mechanic_of_its_class_fails`,
   `A_subclass_feature_with_a_named_pool_its_class_lacks_fails`,
   `A_subclass_feature_with_a_button_fails`,
-  `A_subclass_option_used_as_nothing_of_the_class_is_fails`. Limits: the
-  first compares ids, which a person writes; the second fails every
-  button, since "where a trigger would do" (CL 12.2) is a judgement]
+  `A_subclass_option_used_as_nothing_of_the_class_is_fails`,
+  `A_subclass_feature_used_on_the_heros_own_turn_is_a_button_unless_its_class_has_one`.
+  Limits: the first compares ids, which a person writes; the second
+  fails every button, since "where a trigger would do" (CL 12.2) is a
+  judgement]
 - [ ] Level-up choices and the flag persist through save and replay.
 - [x] V21 (d) `KitVerbPerSet`'s on-hit clause: each set of a kit whose
   class has a feature that reads on-hit verbs (Practised Hand) carries
@@ -3424,7 +3426,7 @@ are read here. Every `act.` record must be in the closed list
 fails otherwise), so a monster's own ability takes another prefix.
 
 Carried from M1-21a: a target has one count a round of saves to knock it
-Prone, whoever makes them (`RoundKeys.Topple`; VG 6.4 rule 6, 8.1).
+Prone, whoever makes them (`RoundKeys.Topple`; VG 6.4 rule 6).
 Today a verb joins it by `sharesToppleCount`, and only `verb.topple`
 does. The universal Shove's Prone (`act.shove_prone`) does not share it.
 A monster's attack with the Topple verb shares it. If a monster's own

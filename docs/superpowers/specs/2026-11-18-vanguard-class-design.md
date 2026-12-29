@@ -1425,7 +1425,7 @@ half full / Never / Ask me (naming pass 5.9.14).
 and `collision.enable`, for its extra square, and Pivot
 `collision.enable`, for its pull; without them `HewCeiling` would
 measure neither. The conditions that Grim Resolve ends are the record's
-`ends`, beside the kind `condition.end`.
+`ends`, beside the kind `condition.end`, which only a talent may name.
 
 **Registry pass, named first** (all under the scope ruling VG-18):
 - Stand Fast against Raise, Guarding, Bulwark Stance and Warding Lining;
