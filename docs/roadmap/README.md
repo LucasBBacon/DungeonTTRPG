@@ -4266,8 +4266,8 @@ Plan calls (one line each, numbered as in the plan, which has the detail):
    maximum for a unit whose class lists it, and 0 for any other.]
 3. `pool.second_wind` and `pool.surge` keep the design's old ids. Ids are never displayed.
 4. No `counts.json`: `perTargetRoundCount` is engine state already (`RoundKeys.Topple`); its record comes with
-   `sharesToppleCount` (M1-21).
-5. `turnAllowance` is a pool kind with no record yet; M1-21 ships the first.
+   `sharesToppleCount` (M1-21). [M1-21a: the mark is built; no record of the count is]
+5. `turnAllowance` is a pool kind with no record yet; M1-21 ships the first. [built in M1-21a]
 6. Stances have their own trigger list, `leaveZone` and `setHit`. `slipPast` is refused until M2.
 7. Class effect kinds are one closed list with a forbidden part. An unknown kind is a load refusal; a forbidden one loads,
    so the check is what catches it.
@@ -4275,6 +4275,7 @@ Plan calls (one line each, numbered as in the plan, which has the detail):
 9. `weaponTraining` accepts `all` and `none`; filter expressions wait for a class that needs one (M2).
 10. A class field that nothing in M1-19 reads is refused, not ignored, until the step that reads it.
 11. The ladder's talents and subclass are ids whose records M1-21 ships. Only their strings exist and are checked.
+    [records since M1-21a]
 12. The code namespace is `Dungeon.Core.ClassModel`.
 13. `MissingRestDefensiveTool` checks the declared feature. The amount healed is on the ability record (M1-20). [the amount is
     on the record since M1-20a-1; the check reads it since M1-20a-2]
@@ -4333,7 +4334,8 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
   texts; `hewUseCap`; the Empower lines; the rest of `subject` and `trigger`; the at-will check; the class-only ability ids
   in `ClassGatedContent`; the credits line. [M1-20a-1: built, but for Onslaught's record (M1-20b, built), the checks
   (M1-20a-2, built) and the Empower lines' own `subject` and `trigger` (M2-04)]
-- To M1-21: the talent and subclass records; the turn allowances; the `perTargetRoundCount` record kind.
+- To M1-21: the talent and subclass records; the turn allowances; the `perTargetRoundCount` record kind. [M1-21a: built,
+  but for the last, which has no reader]
 - To M1-22: the Shove's odds; `react.opportunity` for monsters.
 - To M1-22, M1-30, M1-31, M1-33, M2-11, M2-14, M2-17 and M2-18: requirement and gate fields in `ClassGatedContent`.
 - To M1-37: the creation screen shows the suggested array only (point 6 above).
@@ -4367,8 +4369,9 @@ Deferred:
   [built in M1-20a-2]
 - `ClassNames` has no test for a talent that two ladder rows offer, for a string that is not of field `name`, or for two
   equal class-layer names other than a ladder's and a feature's: M1-21, when the ladder's records arrive.
+  [built in M1-21a]
 - `ClassNames` names only the other layer's string when a name also clashes inside the class layer, and it keeps its own
-  list of the class layer's kinds: M1-21.
+  list of the class layer's kinds: M1-21. [built in M1-21a]
 - The name lookups of the class layer rely on the load having checked that the strings exist.
 - The class checks have no test for two failures on one class, a second class, a forbidden kind on another feature, or a
   rest pool edited in `pools.json`: the first M2 class (M2-06) for the second class.
@@ -4705,28 +4708,28 @@ What the whole of M1-19 built of its Implements list, and what is left:
 
 | Id | Built | Left for a later step |
 |---|---|---|
-| CL 7.3 | the subclass's place, level 3 only, in the ladder (M1-19a) | the subclass record and its choice: M1-21; two more: M2-04 |
+| CL 7.3 | the subclass's place, level 3 only, in the ladder (M1-19a) | the subclass record: M1-21a (built); its choice: M1-21b, M1-21f; two more: M2-04 |
 | CL 7.4 | the ladder's levels 1 to 3 as records and preview (M1-19a, M1-19b); level 1's full kit (M1-19c) | the level-ups: M1-21; levels 4 to 10: M2-04 |
-| CL 12.1 | the class record (M1-19a), read by units (M1-19b) | `subject` and `trigger` on the rest: M1-20a-1 (built); talent and subclass records: M1-21; the class fields refused today: M2-04 |
+| CL 12.1 | the class record (M1-19a), read by units (M1-19b) | `subject` and `trigger` on the rest: M1-20a-1 (built); talent and subclass records: M1-21a (built); the class fields refused today: M2-04 |
 | CL 12.2 | the class checks (M1-19a) | the linked abilities and the lines, `UnlinkedClassGrant` (M1-20a-2, built); `ClassGatedContent` grows with each requirement field: M1-22, M1-30, M1-31, M1-33 and the M2 steps that the M1-19a notes list |
 | VG 5.5 | the level-1 row, on a started hero (M1-19c) | levels 2 and 3: M1-21; above: M2-04 |
 | VG 7.1 | the chassis and training (M1-19a, M1-19b) | |
 | VG 7.10 | the starting kit: gear, 2 potions, 15 coin, both sets with an on-hit verb (M1-19c) | Practised Hand, which reads those verbs: M1-21 |
 | VG 7.14 | the inputs, their refusals and the ladder preview (M1-19b) | the screen: M1-37 |
-| VG 9.1 | option records with ranks, stance records, `turnAllowance` as a pool kind (M1-19a) | the records of the option abilities and Empower lines: M1-20a-1 (built), in play: Press and Hew since M1-20d, the lines since M1-20e; the first `turnAllowance` records: M1-21; `rankSchedule`, Arts, window fills and verb borrowing (VG-19): M2-04 |
-| VG 13.1 | the records (M1-19a), `stanceIds` on the unit (M1-19b) | rank texts, `hewUseCap`, the Empower lines and `conditions.equiv.json`: M1-20a-1 (built); talent and subclass picks, `sharesToppleCount` and the `perTargetRoundCount` record: M1-21; `rankSchedule`: M2-04; the camp re-pick: M2-20 |
+| VG 9.1 | option records with ranks, stance records, `turnAllowance` as a pool kind (M1-19a) | the records of the option abilities and Empower lines: M1-20a-1 (built), in play: Press and Hew since M1-20d, the lines since M1-20e; the first `turnAllowance` records: M1-21a (built); `rankSchedule`, Arts, window fills and verb borrowing (VG-19): M2-04 |
+| VG 13.1 | the records (M1-19a), `stanceIds` on the unit (M1-19b) | rank texts, `hewUseCap`, the Empower lines and `conditions.equiv.json`: M1-20a-1 (built); the talent and subclass records and `sharesToppleCount` on Topple: M1-21a (built); the picks: M1-21b; no `perTargetRoundCount` record (M1-21a); `rankSchedule`: M2-04; the camp re-pick: M2-20 |
 | SK 4.1 | the hero's kit, its issue and creation order (M1-19c) | companion kits: M2-21; variants: M3-03 |
 | SK 4.2 | the budget: 2 potions, 15 coin, no trinket, empty pack, one free belt slot; supply from the run (M1-19c) | a recruit's: M2-21 |
 | SK 5.1 | the Vanguard's row (M1-19c) | the other classes: M2-09 |
 | SK 10 | the M1 row but for V21 (f) and the gear strip (M1-19c) | V21 (f): M1-33; the gear strip: M1-37 |
 | SK-1 | exactly 15 coin from the kit (M1-19c) | its ledger line: M1-33 |
 | SK-3 | the issue row for a hero (M1-19c) | hire: M2-21; Old Friend: M3-03 |
-| SK-10 | V21 (a) to (e) registered, but for the named deferrals of the [V21 table](#v21-a-to-e-on-the-m1-data) (M1-19c) | (b) recruit and (c) companion: M2-21; (d) on-hit: M1-21; (d) focus and `fallbackOnly`: M2-09; (f): M1-33; (g) to (j): M2-09; (k), (l): M3-03 |
-| VG-10, VG-11 | the `turnAllowance` pool kind; `rankCategory` and the option checks (M1-19a) | `perTargetRoundCount` as a record: M1-21; the rank validators and `rankSchedule`: M2-04 |
+| SK-10 | V21 (a) to (e) registered, but for the named deferrals of the [V21 table](#v21-a-to-e-on-the-m1-data) (M1-19c) | (b) recruit and (c) companion: M2-21; (d) on-hit: M1-21a (built); (d) focus and `fallbackOnly`: M2-09; (f): M1-33; (g) to (j): M2-09; (k), (l): M3-03 |
+| VG-10, VG-11 | the `turnAllowance` pool kind; `rankCategory` and the option checks (M1-19a) | `perTargetRoundCount` as a record: not built, the counts stay engine state (M1-21a); the rank validators and `rankSchedule`: M2-04 |
 
 Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md), [m2-full-run.md](m2-full-run.md),
 [m3-between-runs.md](m3-between-runs.md) or [m4-breadth.md](m4-breadth.md) ("M1-19c"):
-- To M1-21: the on-hit half of `KitVerbPerSet`, with a Done-when box; the level 2 and 3 rows of Vanguard design 5.5.
+- To M1-21: the on-hit half of `KitVerbPerSet`, with a Done-when box (built in M1-21a); the level 2 and 3 rows of Vanguard design 5.5.
 - To M1-22: the lowest legal party AC (`Kits.LowestLegalPartyAc`, 11) becomes data.
 - To M1-25: the demo starts through `RunStart.Begin`, and decides whether to show the opening events.
 - To M1-27: the pipeline calls `RunStart.Begin` before floor 1 is generated; the stored forms of `HeroInputs`.
@@ -5042,7 +5045,7 @@ calls and the carries are all the lead's decisions. The owner has not ruled on a
 4. **"A unit has two at-wills" is checked for classes only.** M1-22 decides it for monsters; the Kennel Whelp has one.
 5. **The other way to be a rest tool,** a defensive effect instead of a heal, still waits for the first class that needs it.
 6. **The Technique picker is counted per pool,** over every option a class can ever have. That is stricter than the design's
-   reachable sets once options exclude each other (M2-04). Talents and the subclass are read from M1-21.
+   reachable sets once options exclude each other (M2-04). Talents and the subclass are read since M1-21a.
 7. **Full Recovery from a rest tool is Patch Up's alone,** by its feature's id. A second class that should have it needs a new
    decision.
 
@@ -5147,7 +5150,7 @@ Implements, so far:
 
 | Id | Built in M1-20a-2 | Left |
 |---|---|---|
-| VG 6.4 rule 8, 13.2 | `HewCeiling`, `TechniquePickerSize` | the other levels, the die step, `offerExcludes`, an area or several targets, a weapon attack's own damage, what a condition deals later, the rank validators and `CampOptionBound`: M2-04; the talent and subclass records and `TurnAllowanceNoDamage`: M1-21; the contact term: M2-13 |
+| VG 6.4 rule 8, 13.2 | `HewCeiling`, `TechniquePickerSize` | the other levels, the die step, `offerExcludes`, an area or several targets, a weapon attack's own damage, what a condition deals later, the rank validators and `CampOptionBound`: M2-04; the talent and subclass records and `TurnAllowanceNoDamage`: M1-21a (built); the contact term: M2-13 |
 | VG 9.2 | `FlagNotCondition`, for M1's conditions | a row with each later condition: M2-02 on |
 | VG 3.3 D1 | the mark's owner is checked | its readers: M1-20d (built), M1-21 |
 | DH 21.2 | `MissingRestDefensiveTool`, whole but for the approved list | `restDefensiveKinds`: M2-06 |
@@ -5164,7 +5167,7 @@ Carries, each also in its step:
   `HewCeiling` does not read a gear charge's damage [not built: carried on to M2-03, with a box]; eleven tests are
   edited (the step lists them) [the step's list went when M1-20d was built: M1-20d's plan, Task 3].
 - To M1-20e (built; no M1 line enables one): a line that enables a collision is measured.
-- To M1-21: the talent and subclass records that `HewCeiling` and `TechniquePickerSize` must then read, and
+- To M1-21 (built in M1-21a): the talent and subclass records that `HewCeiling` and `TechniquePickerSize` must then read, and
   `TurnAllowanceNoDamage`, with a Done-when box.
 - To M1-22: the at-will rule and the area levels for monsters, with a Done-when box; every `act.` record
   must be in `UniversalActions`, so a monster's own ability takes another prefix.
@@ -5986,7 +5989,7 @@ Deferred minors of the task reviews, by task. None changes what ships:
   whole records.
 - Task 3: the summary of `MomentumGained` describes the first hit only; `_momentumOptions` sits under the comment of
   `_empowers`; `Set` does not refuse the holder as its own target, which no play reaches and a load refuses; `Set` reads
-  which ability the charge is, not what paid for it (M1-21, with Practised Hand).
+  which ability the charge is, not what paid for it (M1-21e, with Practised Hand).
 - Task 4: the load check writes the free option as the literal 2; the `free` flag is threaded beside `charge`; `CashIn`
   trusts its caller to have asked `Frees`.
 - Task 5: a dead `else` arm and a foe's hit points repeated as a literal in `MomentumClauseTests`; its seed search fails
@@ -6031,6 +6034,120 @@ One test run during the build failed 12 cases of `DisengageTests` once, in a scr
 The Done-when boxes of M1-20, all ticked: 1 and 2 by M1-20a-2, 3 by M1-20a-2 (`FlagNotCondition`) and this PR (the clauses), 4
 by M1-20b, 5 and 6 by M1-20c. Issue #23 can close once this PR is merged and CI is green on `main`. Next step after merge:
 M1-21 (experience and levels 2 and 3).
+
+### M1-21a notes for owners
+
+M1-21a ([plan](../superpowers/plans/2026-12-29-m1-21a-the-records.md)). PR: (filled in by the lead). It is the first of six
+PRs for M1-21.
+
+**What was built.** The Vanguard's three level-2 talents (Drive Through, Grim Resolve, Pivot) and its level-3 subclass, the
+Weaponmaster with Practised Hand, are content records, with their texts in the game's words and the checks that hold them to
+the design. **Nothing changes on screen or in play:** no hero can reach level 2 before M1-21f, and no rule acts a talent
+before M1-21b. Rules stay 42 and save stays 29, so saves and command logs still load. Done-when boxes 4, 6 and 7 of M1-21 are
+ticked.
+
+The texts, for a read by the owner:
+
+| Pick | Text |
+|---|---|
+| Drive Through | "Once per round, when Press or Empower pushes a target you hit, you may also Shove it if your Shove can reach it. If the Shove succeeds, the push goes 1 square farther or, on your own turn, the target falls Prone instead." |
+| Grim Resolve | "Patch Up also ends one of Dazed, Frightened or Bleeding on you, and you stand up from Prone at no movement cost." |
+| Pivot | "On your own turn, Press may instead pull the target, or shift it 1 square around you. Your weapon then does not also push it." |
+| Practised Hand | "Once per round, when you hit with a verb that has an Empower line, you may apply that line without spending a Technique." |
+
+**Told to the owner, decided by the lead under the owner's standing delegation.** The points below, the plan calls and the
+carries are the lead's decisions. The owner has not ruled on them, and each can still be changed.
+1. **M1-21 is six PRs:** the records (this one), Grim Resolve, Pivot, Drive Through, Practised Hand, and experience with the
+   level-ups. The picks can be made in play only with the last.
+2. **There is no record of a count per target and round,** which the design lists beside the turn allowances. The two counts
+   that exist stay part of the engine, since nothing would read a record of one. What the design needs from it is built:
+   Topple's record says that it shares the count, and the engine reads that.
+3. **A subclass may add no button at all.** The design forbids one "where a trigger would do", which a check cannot judge.
+4. **A kit needs an on-hit verb in each set as soon as its class offers a pick that uses one,** since the kit is given before
+   the pick is made. The Vanguard's kit passes: Push on the warhammer, Cleave on the greataxe.
+5. **Drive Through and Pivot pass Hew's limit as Press does:** 1.6 a use and 2 to one unit, against 2.7. Like Press, they
+   would fail if more than 67.3% of pushes collided (the figure in the data is 40%). What falling Prone is worth is not
+   counted (M2-04).
+6. **The texts of Pivot and Drive Through say more than the design.** Pivot works on the hero's own turn only, because a
+   reaction cannot ask a question before M1-25. A pull or a shift by Pivot also declines the weapon's own Push; without that,
+   Pivot would do nothing with the starting warhammer. Drive Through needs a target that the Shove can reach, 1 square away.
+   The rules come in M1-21c and M1-21d.
+
+**The SRD check** that classes concepts 14 asks for was made on 2026-12-29 against the text copy of the SRD 5.2.1 PDF, before
+any of these records was committed. The four mechanics, their nearest SRD entries and the pages are in Vanguard design 18.1.
+None of the four is an SRD feature, and none of their names, nor Weaponmaster, occurs in the SRD. What they build on (the
+Shove, Patch Up, the weapon masteries) is in `CREDITS.md` already, which does not change.
+
+Plan calls (the plan gives the reasons):
+1. The versions do not rise.
+2. A talent and a subclass name no class: a class's ladder offers them.
+3. A talent has the trigger of the feature or option it modifies.
+4. What a talent modifies or ends must exist; the class that offers it need not have it.
+5. A talent's pool is a turn allowance, and a class does not list the allowances of its picks.
+6. The order of `ends` is the order in which they are tried.
+7. `sharesToppleCount` is on `verb.topple`; a talent refuses it until Drive Through reads it.
+8. There is no `perTargetRoundCount` record.
+9. A subclass's features are read by the class's own reader, with four differences. A subclass grants no ability yet: the
+   checks on what a class links do not see a subclass's options (M2-04, with a box).
+10. `level1MechanicIds` is required and snake_case; `shieldwall` waits for its stance.
+11. `SubclassAddsPool` fails any linked ability, and an option used as nothing of the class that spends the pool is.
+12. `TurnAllowanceNoDamage` has an empty allow-list, and fails a kind that starts `damage.` or ends `.damage`.
+13. The condition budget is asked of `ends`, in `ForbiddenClassGrant`.
+14. `HewCeiling` measures each pick alone, and a pull collides as a push does.
+15. A pick counts for the kit's on-hit verb once the class offers it.
+16. `ClassNames` reads every class kind that names its records.
+17. The rank validators, `CampOptionBound`, checks that each allowance is spent and that a free pick spends one, and a check of
+    the menus' size are not built, and no field ships without a reader.
+18. The SRD check is recorded in Vanguard design 18.1; nothing new to credit.
+19. The texts of Pivot and Drive Through state three limits that the design does not (point 6 above).
+
+Rulings made while building: one. The limits below, which the task reviews found and no M1 record reaches, are carried to
+M2-04 and M2-06 and not fixed here.
+
+Limits of the checks and of the loader that no M1 record reaches:
+- `TurnAllowanceNoDamage` does not see the damage of a linked weapon attack (M2-04).
+- `HewCeiling` may report twice an option that a class and its subclass both list (M2-04).
+- `sharesToppleCount` on a verb other than Topple loads and does nothing (M2-04).
+- In a class without Hew, `HewCeiling` does not read the picks for `damage.extraDice` (M2-06).
+
+Behaviour changes: none in play. New refusals at load: a ladder option that is no record; a class without
+`level1MechanicIds`; a verb with `sharesToppleCount` and no `conditionsUsed`; what `content/README.md` lists for the two new
+files.
+
+Test numbers that moved: Core.Tests 9,787 → 9,928 (by task: 9,824, 9,852, 9,855, 9,885, 9,918, 9,928, 9,928); Analyzers.Tests
+308, unchanged. The fixture kit of the second class has a handaxe and a dagger in set B, where it had two daggers. Two tests
+of `KitProblemTests` and one of `V21CheckTests` use a greatclub for a flail, since a flail's verb is not on a hit.
+New files: `TalentRecordTests`, `SubclassRecordTests`, `PickCheckTests`. The name list did not move (2,897 entries, 344
+retired).
+
+| Id | Built in M1-21a | Left |
+|---|---|---|
+| VG 7.6 | the three level-2 records and their texts | the effects: M1-21b (Grim Resolve), M1-21c (Pivot), M1-21d (Drive Through); the menus of level 7 and 10, Low Cut: M2-04 |
+| VG 7.9 | two turn allowances; `TurnAllowanceNoDamage` | their use: M1-21d, M1-21e; the other allowances and the allow-list: M2-04 |
+| VG 8.1, CL 7.4 | the Weaponmaster's record with Practised Hand | the effect: M1-21e; verb borrow: M2-04 |
+| VG 6.4 rule 6 | `sharesToppleCount` on Topple | on Drive Through: M1-21d; the other sources: M2-04 |
+| VG 13.1, 13.2 | the records above; `HewCeiling` over the talents and the subclass features, `TechniquePickerSize` and `FlagNotCondition` over the subclass features | the rank validators, `CampOptionBound` and the remaining fields: M2-04 |
+| CL 7.3, 12.2 | `SubclassCopiesBaseLean`, `SubclassAddsPool`; `ForbiddenClassGrant` and `ClassGatedContent` over the picks | `LeanSpread`: waits for the `leans` field (M2-04) |
+| SK 9.2 (d) | the on-hit half of `KitVerbPerSet` | the focus verb and `fallbackOnly`: M2-09 |
+
+Carries, each also in its step: M1-21b to M1-21f (in M1-21); M1-22 (a monster's own Prone and Topple's count); M1-37 (the
+cards' texts); M1-25 (Pivot on a reaction attack); M2-04 (the buttons and the allowance damage that the checks then allow, a
+pick measured with its option, a subclass's abilities, a talent that adds an option, `LeanSpread`, the refused fields and
+the first three limits above, with a box); M2-06 (`level1MechanicIds` of the Shade, the Opening terms, the last limit).
+
+Deferred minors of the task reviews, by task. None changes what ships, and those without a step in brackets name none:
+- Task 1: a talent's empty `ends` without `condition.end` loads as if the key were absent, and no test pins it.
+- Task 2: none.
+- Task 3: `sharesToppleCount` on a verb other than Topple (M2-04, above); a comment in `Resolution.cs` that was not wrapped
+  again.
+- Task 4: a weapon attack that an allowance's feature links (M2-04, above).
+- Task 5: an option reported twice (M2-04, above); the picks of a class without Hew (M2-06, above).
+- Task 6: the text of `NoOnHitVerb` ends without its spec section, as the other kit texts do; a test comment in
+  `V21CheckTests` names Skewer, which its fixture does not use.
+
+Final review: (filled in by the lead).
+
+Next step after merge: M1-21b (the picks and Grim Resolve).
 
 ### AR 17.1 on the M1 data
 
@@ -6184,4 +6301,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), experience and levels 2 and 3, once M1-20f is merged.
+**Next step to start:** M1-21b, the picks and Grim Resolve, of [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), once M1-21a is merged.

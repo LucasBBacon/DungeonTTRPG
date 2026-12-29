@@ -73,6 +73,9 @@ main design 2; ability model 17)**
 Attack are checked: Vanguard design 18.1. The other nine shapes are
 checked by the M2 step that writes their record.
 
+**(M1-21a, SRD check 2026-12-29)** The Vanguard's level-2 talents and
+Practised Hand are checked: Vanguard design 18.1.
+
 **Waves:** M1 is the vertical slice (one class, levels 1–3, solo), M2
 the full run with four classes and companions, M3 profile and unlocks,
 M4 breadth (species, multiclassing), Later everything after that no
@@ -1977,10 +1980,13 @@ listed in `content/README.md`):
   fields come with the copy registry (M2-04);
 - a field that no step reads yet is refused as an unknown property until
   its step: `rankSchedule` (M2-04), `offerLanes`,
-  `offerExcludes`, `triggerMenu`, `leans`, `level1MechanicIds`,
-  `signatureEvents`, `signatureVerb`, `seedTarget`,
-  `companionMainAbility`, `scalesBy` and, on options, `rankOverride`
-  (M2).
+  `offerExcludes`, `triggerMenu`, `leans`, `signatureEvents`,
+  `signatureVerb`, `seedTarget`, `companionMainAbility`, `scalesBy`
+  and, on options, `rankOverride` (M2).
+
+**As built in M1-21a:** `level1MechanicIds` on the class and
+`mechanicIds` on each subclass, as snake_case ids. `offerLaneAdjust`
+waits for M2-04.
 
 **As built in M1-19b** (`src/Core/Classes/Classes.cs`, `HeroCreation.cs`):
 
@@ -2044,8 +2050,9 @@ class (5.6).
   **As built in M1-19a** (`src/Core/Validation/Checks/ClassChecks.cs`):
   - `ForbiddenClassGrant` is `content.CL122.ForbiddenClassGrant`, over
     the `effectKinds` of features, option ranks and stances. The list is
-    `ClassEffectKinds.Forbidden`. The condition budget has no check yet,
-    because no class field names a condition;
+    `ClassEffectKinds.Forbidden`. The condition budget is read since
+    M1-21a, for the one class field that names conditions, a talent's
+    `ends`: an engine state fails;
   - `ClassGatedContent` is `content.CL122.ClassGatedContent`. It reads
     item tags until a record has a requirement field; each step that adds
     such a field adds it to the check;
@@ -2066,6 +2073,13 @@ class (5.6).
   only where a feature or an option links it. **As built in M1-20e:**
   `content.CL122.UngrantedClassLink` is the converse: each linked
   ability that arrives at a built level is in the class's grants.
+  **As built in M1-21a** (`PickChecks.cs`):
+  `content.CL122.SubclassCopiesBaseLean` compares the two lists of ids;
+  `content.CL122.SubclassAddsPool` fails a named pool that the class does
+  not hold, any linked ability, since "where a trigger would do" is a
+  judgement, and an option used as nothing of the class that spends the
+  pool is. `ForbiddenClassGrant` and `ClassGatedContent` read the
+  talents and the subclasses too.
 - **(change VG-11)** Stage-2 validators are data predicates, added per
   class: for the Vanguard `RankAddsNoDice`, `RankKeepsBounds`,
   `HewCeiling` (a static formula), `TechniquePickerSize` (over every

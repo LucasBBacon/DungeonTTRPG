@@ -244,9 +244,10 @@ Carried from M1-19a:
 - `content.ABL145.CapOfEight` counts the named pools a class lists; this
   step adds the offers that create pools (AB 14.5, CL-2).
 - The class fields refused in M1-19a (`offerLanes`, `offerExcludes`,
-  `triggerMenu`, `leans`, `level1MechanicIds`, `signatureEvents`,
-  `signatureVerb`, `seedTarget`, `companionMainAbility`, `scalesBy`,
-  `rankOverride`, weapon-training filter expressions) arrive with the
+  `triggerMenu`, `leans`, `level1MechanicIds` [built in M1-21a],
+  `signatureEvents`, `signatureVerb`, `seedTarget`,
+  `companionMainAbility`, `scalesBy`, `rankOverride`, weapon-training
+  filter expressions) arrive with the
   step that first reads each. `creationPicks.stance` becomes optional
   with the first class that has no stance.
 - `stance.bar_the_way` gains `setHit` and `slipPast` with the Redoubt
@@ -375,6 +376,36 @@ form of an ability's `effects`. No rank I Technique applies a condition itself; 
 own Prone likelier. The first Technique that applies one (Low Cut's Staggered, VG 6.5) is this step's.
 On a reaction attack `Resolution.OffTurnCharge` skips a condition-applying charge already, and that stays (VG 6.4 rule 5).
 
+Carried from M1-21a:
+- `level1MechanicIds` of the Vanguard gains `shieldwall` with that stance, and the Weaponmaster's `mechanicIds` gain
+  `verb_borrow` (VG 8.1). A subclass record gains the fields `offerLaneAdjust`, `artId` and `standFastRiderId` (VG
+  13.1), each refused as an unknown field until its reader is built; so are `requires` and `barredFor` on a talent.
+- `content.CL122.SubclassAddsPool` fails every subclass feature that links an ability, and every subclass option that
+  is used as nothing of the class that spends the same pool is. A subclass that needs either says so in the check.
+- A subclass gives no ability yet, and `ClassLinks.Of` reads a class's own features only. The first subclass option
+  (Borrowed Form, Square Up, Ram) needs a way to grant its ability with the pick; `UngrantedClassLink`,
+  `UnlinkedClassGrant`, `ClassPools` (what the ability costs) and `AreaCapByLevel` then read the links of the
+  subclasses that a class offers.
+- Low Cut is a talent that adds an option to `pool.techniques` (VG 6.8). The talent record gains the field for it, and
+  `content.VG132.TechniquePickerSize` then reads `classes/talents.json`.
+- The level-2 menu changes (VG 7.6): Low Cut joins it and Grim Resolve moves to level 7.
+  `TalentRecordTests.The_records_are_the_level_2_menu` changes with it.
+- `LeanSpread` (CL 6.2, 12.2) is not built: it reads `leans`, which is refused until its reader exists. This step adds
+  both, or names the later step that does.
+- `content.VG132.TurnAllowanceNoDamage` has an empty allow-list. Battering Force's `collision.damage` is its first id
+  (VG 7.9): the check fails a kind that ends `.damage` already. The other turn allowances (Twin Verb, Square Up and
+  the rest) come as pool records.
+- `TurnAllowanceNoDamage` does not see the damage of a linked weapon attack: it reads the ability's damage parts, and a
+  weapon attack takes its damage from the weapon.
+- No check asks a pick that names `cost.free.empower` or `shove.free` to spend a turn allowance, or two picks to spend
+  different ones, or that some pick spends each allowance (AC 3.3). The record tests pin the M1 picks.
+- `content.VG132.HewCeiling` measures a talent that changes an option by itself, and counts nothing for Prone. The
+  first talent, rank or signature option that lengthens another's push measures the two together.
+- `HewCeiling` may report twice an option that a class and its subclass both list, or that two of its subclasses list.
+- `sharesToppleCount` on a verb other than Topple loads and does nothing: only Topple's save reads it
+  (`WeaponAttack.ToppleSave`). A second source of the count needs its own reader.
+- A talent's `ends` is tried in the order of its list. Grim Resolve II adds `cond.staggered`.
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -403,6 +434,11 @@ On a reaction attack `Resolution.OffTurnCharge` skips a condition-applying charg
   cash it in; a paid Press or Empower on a reaction attack made on the hero's own turn sets none; the Square Up II
   pairing takes a cash-in; `naturalHighFree`, `surge.ramFree` and Arsenal's payable line set none, and a hit that
   could take one of them or a cash-in spends only the one taken (VG 6.7, 6.4 rule 3; carried from M1-20f).
+- [ ] `SubclassAddsPool`, `TurnAllowanceNoDamage`, `HewCeiling` and `TechniquePickerSize` read the level 4 to 10
+  records: which buttons and which allowance damage are allowed, a pick measured with the option it changes, a
+  talent that adds an option, the damage of a weapon attack that an allowance's feature links, and an option of both a
+  class and its subclass, reported once. `UngrantedClassLink`, `UnlinkedClassGrant`, `ClassPools` and `AreaCapByLevel`
+  read the abilities that a subclass's options link (carried from M1-21a).
 - [ ] A Technique applies a condition record through the object form of `effects`, and the condition names it as its
   source (test; carried from M1-13a through M1-20f).
 
@@ -444,6 +480,15 @@ kind on the approved defensive list (`restDefensiveKinds`, DH 21.2).
 the first class that uses the list adds it. The 500 is built (M1-20a-2):
 every rest tool but `feature.vanguard.patch_up` is held to it, so a class
 brings its own heal record and cannot link Patch Up's.
+
+Carried from M1-21a: each class lists its `level1MechanicIds` (required;
+the Shade's has `opening`, CL 7.3), and
+`content.CL122.SubclassCopiesBaseLean` compares them with its
+subclasses' `mechanicIds`. The Opening terms `damage.extraDice.opening`
+and `damage.flat.opening` join the allow-list of
+`content.VG132.TurnAllowanceNoDamage` (VG 7.9). In a class without Hew,
+`content.VG132.HewCeiling` does not read the picks for
+`damage.extraDice`: it asks only the class's own options.
 
 Carried from M1-19a (final review, deferred;
 [README notes](README.md#m1-19a-notes-for-owners)): the class checks have no

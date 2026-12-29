@@ -989,7 +989,7 @@ Every display field is tagged `display` and sits outside `manifestHash`. Content
 - (a) is asked of the weapons, the shield and the armour. The Healing Potions are of rarity common (consumables 7.2) and are (b)'s.
 - (b) reads the hero's number from `heroKitPotions` in `items/inventory.json`. "Recruit 1" is M2-21's.
 - (c) `KitPackEmpty` is a load refusal, since the record has no `pack` key. `coinStart` has its first consumer in M1, the run start, not in M2. "Absent for companions" is M2-21's.
-- (d) A shield's bash is neither a damage type nor a verb of the kit. "On-hit where a class feature reads it" is M1-21's, with Practised Hand's record. The focus verb and the `fallbackOnly` exemption are M2-09's.
+- (d) A shield's bash is neither a damage type nor a verb of the kit. "On-hit where a class feature reads it" is built in M1-21a: where the class, or a talent or subclass its ladder offers, applies an Empower line at no Technique (Practised Hand), each set needs a verb that acts on a hit and has a payable line. A kit is given before a pick is made, so an offered pick counts. The focus verb and the `fallbackOnly` exemption are M2-09's.
 - (e) The AC is the better set's. `KitAcFloor` always checks the number, and asks its two AC questions only of a kit that `KitSetLegal` and `KitTrained` would pass.
 
 **Tests (t):**
