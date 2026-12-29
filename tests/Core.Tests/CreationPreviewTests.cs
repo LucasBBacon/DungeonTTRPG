@@ -71,7 +71,7 @@ public class CreationPreviewTests
         Assert.Equal(
             [
                 new KitSetLine(WeaponSetId.A, "item.weapon.mace", null, 15, 6),
-                new KitSetLine(WeaponSetId.B, "item.weapon.dagger", "item.weapon.dagger", 15, 6),
+                new KitSetLine(WeaponSetId.B, "item.weapon.handaxe", "item.weapon.dagger", 15, 6),
             ],
             p.Sets.ToArray());
         Assert.Equal([new KitBeltLine("item.potion.healing", 3)], p.Belt.ToArray());

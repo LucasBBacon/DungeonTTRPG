@@ -97,7 +97,7 @@ public class KitIssueTests
         Assert.Equal(
             [
                 Made(1, "item.weapon.mace", new WeaponSetSlot(H, WeaponSetId.A, Hand.Main)),
-                Made(2, "item.weapon.dagger", new WeaponSetSlot(H, WeaponSetId.B, Hand.Main)),
+                Made(2, "item.weapon.handaxe", new WeaponSetSlot(H, WeaponSetId.B, Hand.Main)),
                 Made(3, "item.weapon.dagger", new WeaponSetSlot(H, WeaponSetId.B, Hand.Off)),
                 Made(4, "item.armour.leather", new ArmourSlot(H)),
                 Made(5, "item.potion.healing", new BeltSlot(H, 0), stack: 3, spent: 2),

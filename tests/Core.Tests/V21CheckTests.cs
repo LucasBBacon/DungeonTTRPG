@@ -186,7 +186,7 @@ public class V21CheckTests
     [Fact]
     public void One_damage_type_fails_KitTwoTypes() =>
         Fails(
-            [Kit(SetB, "\"B\": {\"main\": \"item.weapon.flail\"}")],
+            [Kit(SetB, "\"B\": {\"main\": \"item.weapon.greatclub\"}")],
             ("KitTwoTypes", "$.kits[0].sets", "the weapons deal 1 physical damage types; a kit has at least 2."));
 
     /// <summary>SK 2.3 F10's own case: a dagger alone, whose Nick needs an off hand.</summary>
@@ -195,6 +195,13 @@ public class V21CheckTests
         Fails(
             [Kit(SetB, "\"B\": {\"main\": \"item.weapon.dagger\"}")],
             ("KitVerbPerSet", "$.kits[0].sets.B", "no weapon of the set has a verb that works in its hand."));
+
+    /// <summary>VG 7.10: both sets carry an on-hit verb, since Practised Hand applies its line. Skewer's is one; Parry is a guard.</summary>
+    [Fact]
+    public void A_set_without_an_on_hit_verb_fails_KitVerbPerSet() =>
+        Fails(
+            [Kit(SetB, "\"B\": {\"main\": \"item.weapon.longsword\"}")],
+            ("KitVerbPerSet", "$.kits[0].sets.B", "no weapon of the set has an on-hit verb with a payable Empower line, which \"feature.vanguard.practised_hand\" applies."));
 
     [Fact]
     public void No_fallback_damage_type_fails_KitHasFallbackDamage() =>
@@ -293,7 +300,7 @@ public class V21CheckTests
                 ("(a) `KitMundane`", "check"), ("(b) `KitHealing`, hero", "check + refusal"), ("(b) `KitHealing`, recruit", "deferral"),
                 ("(c) `KitNoTrinket`", "check + refusal"), ("(c) `KitPackEmpty`", "refusal"), ("(c) `KitCoin`, hero", "check + refusal"),
                 ("(c) `KitCoin`, companion", "deferral"), ("(d) `KitSetLegal`", "check"), ("(d) `KitTrained`", "check"),
-                ("(d) `KitTwoTypes`", "check"), ("(d) `KitVerbPerSet`", "check"), ("(d) `KitVerbPerSet`, on-hit", "deferral"),
+                ("(d) `KitTwoTypes`", "check"), ("(d) `KitVerbPerSet`", "check"), ("(d) `KitVerbPerSet`, on-hit", "check"),
                 ("(d) `KitVerbPerSet`, focus and `fallbackOnly`", "deferral"), ("(d) `KitHasFallbackDamage`", "check"),
                 ("(e) `KitAcFloor`, the number", "check + refusal"), ("(e) `KitAcFloor`, suggested", "check"),
                 ("(e) `KitAcFloor`, arrangements", "check"),
@@ -307,7 +314,7 @@ public class V21CheckTests
             Assert.All(row, cell => Assert.False(string.IsNullOrWhiteSpace(cell)));
             var ids = Regex.Matches(row[3], @"`(V21\.[A-Za-z0-9]+)`").Select(m => m.Groups[1].Value).ToArray();
             Assert.Equal(row[2].Contains("check", StringComparison.Ordinal), ids.Length > 0);
-            Assert.Equal(row[2] == "deferral", Regex.IsMatch(row[3], "^M(1-21|2-09|2-21) "));
+            Assert.Equal(row[2] == "deferral", Regex.IsMatch(row[3], "^M(2-09|2-21) "));
             Assert.All(ids, id => Assert.Contains("`" + id["V21.".Length..] + "`", row[0], StringComparison.Ordinal)); // its own clause's check
             named.UnionWith(ids);
         }

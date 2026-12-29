@@ -53,6 +53,8 @@ public sealed class RulesContext
     private readonly ImmutableArray<string> _empowers;
     private readonly ImmutableArray<string> _momentumOptions;
     private readonly ImmutableArray<StanceDefinition> _stances;
+    private readonly ImmutableArray<SubclassDefinition> _subclasses;
+    private readonly ImmutableArray<TalentDefinition> _talents;
 
     // Ordinal by kit id; FindKitOf looks them up by class.
     private readonly ImmutableArray<KitDefinition> _kits;
@@ -97,6 +99,8 @@ public sealed class RulesContext
         ImmutableArray<OptionDefinition> options,
         ImmutableArray<EmpowerLine> empowerLines,
         ImmutableArray<StanceDefinition> stances,
+        ImmutableArray<SubclassDefinition> subclasses,
+        ImmutableArray<TalentDefinition> talents,
         ImmutableArray<KitDefinition> kits)
     {
         _conditions = conditions;
@@ -124,6 +128,8 @@ public sealed class RulesContext
             [.. options.Where(o => o.RankCategory == RankCategory.Core && (o.Names(ClassEffectKinds.Empower) || o.Names(ClassEffectKinds.Push)))
                 .Select(o => o.Ability).Distinct().Order(StringComparer.Ordinal)];
         _stances = stances;
+        _subclasses = subclasses;
+        _talents = talents;
         _kits = kits;
         _implied = ImpliedIds(conditions);
         _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty,
@@ -158,6 +164,8 @@ public sealed class RulesContext
         _empowers = other._empowers;
         _momentumOptions = other._momentumOptions;
         _stances = other._stances;
+        _subclasses = other._subclasses;
+        _talents = other._talents;
         _kits = other._kits;
         _implied = other._implied;
         _seams = seams;
@@ -189,6 +197,8 @@ public sealed class RulesContext
         ImmutableArray<OptionDefinition>.Empty,
         ImmutableArray<EmpowerLine>.Empty,
         ImmutableArray<StanceDefinition>.Empty,
+        ImmutableArray<SubclassDefinition>.Empty,
+        ImmutableArray<TalentDefinition>.Empty,
         ImmutableArray<KitDefinition>.Empty);
 
     /// <summary>
@@ -204,6 +214,8 @@ public sealed class RulesContext
             OptionsKind.File,
             PoolsKind.File,
             StancesKind.File,
+            SubclassesKind.File,
+            TalentsKind.File,
             "conditions/conditions.json",
             "effects/effects.json",
             ArmourKind.File,
@@ -293,6 +305,8 @@ public sealed class RulesContext
             content.All<OptionDefinition>(),
             content.All<EmpowerLine>(),
             content.All<StanceDefinition>(),
+            content.All<SubclassDefinition>(),
+            content.All<TalentDefinition>(),
             content.All<KitDefinition>());
         context.CheckFixtureProperties(items ?? ImmutableArray<ItemDefinition>.Empty);
         context.Validate(content);
@@ -789,6 +803,12 @@ public sealed class RulesContext
 
     /// <summary>The stance record <paramref name="id"/> of <c>classes/stances.json</c> (VG 7.4), or null if there is none.</summary>
     public StanceDefinition? FindStance(string id) => Find(_stances, id, s => s.Id);
+
+    /// <summary>The subclass record <paramref name="id"/> of <c>classes/subclasses.json</c> (VG 8.1), or null if there is none.</summary>
+    public SubclassDefinition? FindSubclass(string id) => Find(_subclasses, id, s => s.Id);
+
+    /// <summary>The talent record <paramref name="id"/> of <c>classes/talents.json</c> (VG 7.6), or null if there is none.</summary>
+    public TalentDefinition? FindTalent(string id) => Find(_talents, id, t => t.Id);
 
     /// <summary>The verb records of <c>items/verbs.json</c>, ordinal by id; data only in M1-16a.</summary>
     public ImmutableArray<VerbDefinition> Verbs => _verbs;

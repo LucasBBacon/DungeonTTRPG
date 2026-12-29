@@ -36,10 +36,14 @@ public class KitProblemTests
         ArmourUntrained, "armour", "\"class.vanguard\" is not trained in \"item.armour.chain_mail\".")]
     [InlineData(ClassesKind.File, "\"shields\": true", "\"shields\": false",
         ShieldUntrained, "sets.A.off", "\"class.vanguard\" is not trained in \"item.shield.shield\".")]
-    [InlineData(KitsFile, SetB, "\"B\": {\"main\": \"item.weapon.flail\"}",
+    [InlineData(KitsFile, SetB, "\"B\": {\"main\": \"item.weapon.greatclub\"}",
         OneDamageType, "sets", "the weapons deal 1 physical damage types; a kit has at least 2.")]
     [InlineData(KitsFile, SetB, "\"B\": {\"main\": \"item.weapon.dagger\"}",
         NoVerb, "sets.B", "no weapon of the set has a verb that works in its hand.")]
+    [InlineData(KitsFile, SetB, "\"B\": {\"main\": \"item.weapon.longsword\"}",
+        NoOnHitVerb, "sets.B", "no weapon of the set has an on-hit verb with a payable Empower line, which \"feature.vanguard.practised_hand\" applies.")]
+    [InlineData(EmpowerKind.File, "\"verb.cleave\", \"wave\": \"M1\", \"tags\": [\"geometry\", \"accuracy\"], \"payable\": true", "\"verb.cleave\", \"wave\": \"M1\", \"tags\": [\"geometry\", \"accuracy\"], \"payable\": false",
+        NoOnHitVerb, "sets.B", "no weapon of the set has an on-hit verb with a payable Empower line, which \"feature.vanguard.practised_hand\" applies.")]
     [InlineData(ClassesKind.File, "\"fallbackDamageTypes\": [\"bludgeoning\", \"slashing\"]", "\"fallbackDamageTypes\": [\"piercing\"]",
         NoFallbackDamage, "sets", "no weapon deals a fallback damage type of \"class.vanguard\".")]
     [InlineData(KitsFile, "\"acFloor\": 16", "\"acFloor\": 19",
@@ -82,16 +86,58 @@ public class KitProblemTests
 
     /// <summary>
     /// SK 9.2 (d): Nick counts only in an off hand beside a light main hand, and a shield's bash is no weapon verb. The third row
-    /// is the same dagger where its verb works.
+    /// is the same dagger where its verb works, but Nick is of the off-hand attack, and a longbow's Aim of the attack: neither
+    /// is on a hit. Beside a Cleave the dagger's set has one.
     /// </summary>
     [Theory]
-    [InlineData("{\"main\": \"item.weapon.dagger\"}", false)]
-    [InlineData("{\"main\": \"item.weapon.dagger\", \"off\": \"item.shield.shield\"}", false)]
-    [InlineData("{\"main\": \"item.weapon.dagger\", \"off\": \"item.weapon.dagger\"}", true)]
-    [InlineData("{\"main\": \"item.weapon.handaxe\"}", true)]
-    [InlineData("{\"main\": \"item.weapon.longbow\"}", true)]
-    public void A_verb_counts_where_the_weapon_is_held(string setB, bool works) =>
-        Assert.Equal(works ? [] : [(NoVerb, "sets.B")], KindsOf(Kit(SetB, "\"B\": " + setB)));
+    [InlineData("{\"main\": \"item.weapon.dagger\"}", NoVerb)]
+    [InlineData("{\"main\": \"item.weapon.dagger\", \"off\": \"item.shield.shield\"}", NoVerb)]
+    [InlineData("{\"main\": \"item.weapon.dagger\", \"off\": \"item.weapon.dagger\"}", NoOnHitVerb)]
+    [InlineData("{\"main\": \"item.weapon.longbow\"}", NoOnHitVerb)]
+    [InlineData("{\"main\": \"item.weapon.handaxe\"}", null)]
+    [InlineData("{\"main\": \"item.weapon.handaxe\", \"off\": \"item.weapon.dagger\"}", null)]
+    [InlineData("{\"main\": \"item.weapon.dagger\", \"off\": \"item.weapon.handaxe\"}", null)]
+    public void A_verb_counts_where_the_weapon_is_held(string setB, KitProblemKind? problem) =>
+        Assert.Equal(problem is { } kind ? [(kind, "sets.B")] : [], KindsOf(Kit(SetB, "\"B\": " + setB)));
+
+    /// <summary>
+    /// The on-hit verb is asked of a class that applies a free line, itself or by a pick its ladder offers (VG 7.10), whichever
+    /// record names the kind.
+    /// </summary>
+    [Theory]
+    [InlineData(null, null, false)]
+    [InlineData(ClassesKind.File, "\"cost.free.momentum\"", true)]
+    [InlineData(TalentsKind.File, "\"stand.free\"", true)]
+    public void An_on_hit_verb_is_asked_where_a_free_line_is_applied(string? file, string? beside, bool asked) =>
+        Assert.Equal(
+            asked ? [(NoOnHitVerb, "sets.B")] : [],
+            KindsOf(
+                [
+                    Kit(SetB, "\"B\": {\"main\": \"item.weapon.longsword\"}"),
+                    Swap(SubclassesKind.File, "\"cost.free.empower\"", "\"save.disadvantage\""),
+                    .. file is null ? [] : new[] { Swap(file, beside!, beside + ", \"cost.free.empower\"") },
+                ]));
+
+    /// <summary>Set A is asked as set B is, and a set with an on-hit verb answers for itself alone.</summary>
+    [Fact]
+    public void Set_A_is_asked_too() =>
+        Assert.Equal(
+            [(NoOnHitVerb, "sets.A")],
+            KindsOf(Kit(Hammer, "\"main\": \"item.weapon.longsword\""), Kit(SetB, "\"B\": {\"main\": \"item.weapon.greatclub\"}")));
+
+    /// <summary>The Weaponmaster is no pick of a class whose ladder offers another subclass, so its Practised Hand asks nothing.</summary>
+    [Fact]
+    public void A_subclass_that_the_class_does_not_offer_asks_nothing()
+    {
+        const string Offered = "[\"subclass.vanguard.weaponmaster\"], \"recommended\": \"subclass.vanguard.weaponmaster\"";
+        Assert.Empty(KindsOf(
+            Kit(SetB, "\"B\": {\"main\": \"item.weapon.longsword\"}"),
+            Append(SubclassesKind.File, "{\"id\": \"subclass.test\", \"wave\": \"M1\", \"mechanicIds\": [\"a\"], \"features\": [{\"id\": \"feature.test.spare\", \"level\": 3, \"pool\": \"pool.practised_hand\", \"effectKinds\": [\"save.disadvantage\"], \"subject\": \"hitTarget\", \"trigger\": \"onHit\"}]}"),
+            Append(
+                "strings/en.json", Row("subclass.test.name", "Fixture subclass", "name"), Row("subclass.test.preview", "Fixture.", "line"),
+                Row("feature.test.spare.name", "Fixture spare", "name"), Row("feature.test.spare.text", "Fixture.", "line")),
+            Swap(ClassesKind.File, Offered, Offered.Replace("vanguard.weaponmaster", "test", StringComparison.Ordinal))));
+    }
 
     /// <summary>SK 5's type lists leave the bash out: two bludgeoning weapons and a shield of another type are still one type.</summary>
     [Fact]
@@ -99,7 +145,7 @@ public class KitProblemTests
         Assert.Equal(
             [(OneDamageType, "sets")],
             KindsOf(
-                Kit(SetB, "\"B\": {\"main\": \"item.weapon.flail\"}"),
+                Kit(SetB, "\"B\": {\"main\": \"item.weapon.greatclub\"}"),
                 Swap("items/items.json", "\"bash\": {\"dice\": [\"1d4\"], \"damageType\": \"bludgeoning\"", "\"bash\": {\"dice\": [\"1d4\"], \"damageType\": \"piercing\"")));
 
     /// <summary>

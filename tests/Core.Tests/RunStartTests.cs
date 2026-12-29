@@ -164,7 +164,7 @@ public class RunStartTests
     {
         var rules = Rules(OtherKit());
         var s = Begin(rules, HeroCreation.Defaults(rules, ClassFixtures.OtherId)).State;
-        Assert.Equal(["item.weapon.mace", "item.weapon.dagger", "item.weapon.dagger", "item.armour.leather", "item.potion.healing"], s.Items.Select(i => i.Record));
+        Assert.Equal(["item.weapon.mace", "item.weapon.handaxe", "item.weapon.dagger", "item.armour.leather", "item.potion.healing"], s.Items.Select(i => i.Record));
     }
 
     [Fact]

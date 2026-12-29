@@ -22,12 +22,12 @@ internal static class KitFixtures
 
     /// <summary>
     /// A kit for <see cref="ClassFixtures.OtherClass"/>, which wears light armour, bears no shield and wields simple weapons:
-    /// <paramref name="armour"/>, a mace and a dagger beside a dagger, one potion. AC 15 in leather at the suggested array (Dexterity +3).
+    /// <paramref name="armour"/>, a mace and a handaxe beside a dagger, one potion. AC 15 in leather at the suggested array (Dexterity +3).
     /// </summary>
     public static (string File, Func<string, string> Edit)[] OtherKit(
         string armour = "item.armour.leather",
         string setA = "{\"main\": \"item.weapon.mace\"}",
-        string setB = "{\"main\": \"item.weapon.dagger\", \"off\": \"item.weapon.dagger\"}",
+        string setB = "{\"main\": \"item.weapon.handaxe\", \"off\": \"item.weapon.dagger\"}",
         int potions = 1,
         int acFloor = 12) =>
     [

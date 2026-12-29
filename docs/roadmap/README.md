@@ -6138,7 +6138,7 @@ on `content/`, or a named deferral. Each `V21.*` check is in `StaticChecks.All` 
 | (d) `KitTrained` | trained, and no Strain at the suggested array | check | `V21.KitTrained`: every weapon, shield and armour; `Kits.Issue` asks `Armour.CanWear` again |
 | (d) `KitTwoTypes` | at least 2 physical damage types | check | `V21.KitTwoTypes`: over the weapons of both sets; a shield's bash is not counted (SK 5's lists) |
 | (d) `KitVerbPerSet` | a usable weapon verb in each set, in its layout | check | `V21.KitVerbPerSet`: `WeaponAttack.VerbOf` for the weapon in its hand; Nick counts in the off hand only |
-| (d) `KitVerbPerSet`, on-hit | on-hit where a class feature reads it | deferral | M1-21 (Practised Hand's record); `KitRecordTests.Both_Vanguard_sets_carry_an_on_hit_verb` pins the content until then |
+| (d) `KitVerbPerSet`, on-hit | on-hit where a class feature reads it | check | `V21.KitVerbPerSet`: where the class, or a talent or subclass its ladder offers, names `cost.free.empower`, each set has a weapon verb that works in its hand, acts on a hit and has a payable Empower line |
 | (d) `KitVerbPerSet`, focus and `fallbackOnly` | a focus's verb counts; a `fallbackOnly` set is exempt | deferral | M2-09 (the kits that have them); the `fallbackOnly` key is refused at load |
 | (d) `KitHasFallbackDamage` | a fallback damage type | check | `V21.KitHasFallbackDamage`: a weapon deals one of the class's `fallbackDamageTypes` |
 | (e) `KitAcFloor`, the number | `acFloor` ≥ 11 | check + refusal | `V21.KitAcFloor`: present and at least 11 (`Kits.LowestLegalPartyAc`); below 1 is a load refusal |

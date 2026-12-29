@@ -104,6 +104,8 @@ public class ClassRecordTests
         Assert.NotNull(copy.FindClass("class.vanguard"));
         Assert.NotNull(copy.FindOption("option.vanguard.hew"));
         Assert.NotNull(copy.FindStance("stance.bar_the_way"));
+        Assert.NotNull(copy.FindSubclass("subclass.vanguard.weaponmaster"));
+        Assert.NotNull(copy.FindTalent("talent.vanguard.pivot"));
         Assert.Equal(5, copy.Pools.Length);
         Assert.Null(RulesContext.Empty.FindClass("class.vanguard"));
     }
