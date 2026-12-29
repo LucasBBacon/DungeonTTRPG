@@ -6039,7 +6039,7 @@ M1-21 (experience and levels 2 and 3).
 
 ### M1-21a notes for owners
 
-M1-21a ([plan](../superpowers/plans/2026-12-29-m1-21a-the-records.md)). PR: (filled in by the lead). It is the first of six
+M1-21a ([plan](../superpowers/plans/2026-12-29-m1-21a-the-records.md)). PR: [#149](https://github.com/LucasBBacon/DungeonTTRPG/pull/149). It is the first of six
 PRs for M1-21.
 
 **What was built.** The Vanguard's three level-2 talents (Drive Through, Grim Resolve, Pivot) and its level-3 subclass, the
