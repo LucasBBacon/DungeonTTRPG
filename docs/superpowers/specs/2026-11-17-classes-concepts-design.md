@@ -2078,8 +2078,9 @@ class (5.6).
   `content.CL122.SubclassAddsPool` fails a named pool that the class does
   not hold, any linked ability, since "where a trigger would do" is a
   judgement, and an option, or an own-turn feature with a pool and no
-  ability, used as nothing of the class that spends the pool is. `ForbiddenClassGrant` and `ClassGatedContent` read the
-  talents and the subclasses too.
+  ability, used as nothing of the class that spends the pool is.
+  `ForbiddenClassGrant` and `ClassGatedContent` read the talents and the
+  subclasses too.
 - **(change VG-11)** Stage-2 validators are data predicates, added per
   class: for the Vanguard `RankAddsNoDice`, `RankKeepsBounds`,
   `HewCeiling` (a static formula), `TechniquePickerSize` (over every

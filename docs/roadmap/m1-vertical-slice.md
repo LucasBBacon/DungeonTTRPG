@@ -3157,8 +3157,10 @@ the PR that takes it, in brackets.
   `A_subclass_option_used_as_nothing_of_the_class_is_fails`,
   `A_subclass_feature_used_on_the_heros_own_turn_is_a_button_unless_its_class_has_one`.
   Limits: the first compares ids, which a person writes; the second
-  fails every button, since "where a trigger would do" (CL 12.2) is a
-  judgement]
+  fails every linked ability, since "where a trigger would do" (CL 12.2)
+  is a judgement, and every use of a pool that nothing of the class
+  matches; it does not see an own-turn feature with no pool and no
+  ability (M2-04)]
 - [ ] Level-up choices and the flag persist through save and replay.
 - [x] V21 (d) `KitVerbPerSet`'s on-hit clause: each set of a kit whose
   class has a feature that reads on-hit verbs (Practised Hand) carries

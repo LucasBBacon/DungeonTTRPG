@@ -6124,8 +6124,8 @@ Rulings made while building (each in the plan's ledger), decided by the lead und
    `Kits.Problems` beside it (`NoVerb`, `OneDamageType`) carry none. Cost if wrong: one string and three expected texts.
 3. The fix wave takes the minors of the final review too, since M2-04 is the next author of these files. Cost if wrong: a
    longer diff.
-4. `condition.end` is refused on every record but a talent, the only one with `ends`. The
-   task commits let it load elsewhere, where nothing could say which condition ends. Cost if wrong: M2 lifts one refusal.
+4. `condition.end` is refused on every record but a talent, the only one with `ends`. The task commits let it load
+   elsewhere, where nothing could say which condition ends. Cost if wrong: M2 lifts one refusal.
 5. A subclass's feature that spends a pool on the hero's own turn and links no ability is held to the rule of an option in
    `SubclassAddsPool`. A turn allowance is such a pool too. Cost if wrong: M2-04 lifts it with its reason.
 6. Practised Hand's text says that the free line is that hit's one option (VG 8.1, 6.4 rule 3), so that no player expects a
@@ -6137,6 +6137,7 @@ Limits of the checks and of the loader that no M1 record reaches:
 - `TurnAllowanceNoDamage` does not see the damage of a linked weapon attack (M2-04).
 - `HewCeiling` may report twice an option that a class and its subclass both list (M2-04).
 - `sharesToppleCount` on a verb other than Topple loads and does nothing (M2-04).
+- `SubclassAddsPool` does not see an own-turn feature with no pool and no ability (M2-04).
 - In a class without Hew, `HewCeiling` does not read the picks for `damage.extraDice` (M2-06).
 
 Behaviour changes: none in play. New refusals at load: a ladder option that is no record; a class without
@@ -6162,7 +6163,7 @@ retired).
 
 Carries, each also in its step: M1-21b to M1-21f (in M1-21); M1-22 (a monster's own Prone and Topple's count); M1-37
 (the cards' texts); M1-25 (Pivot on a reaction attack); M2-04 (the buttons and the allowance damage that the checks then
-allow, a pick measured with its option, a subclass's abilities, a talent that adds an option and the first three limits
+allow, a pick measured with its option, a subclass's abilities, a talent that adds an option and the first four limits
 above, each named in a box; `LeanSpread` and the refused fields, in the step's text alone); M2-06 (`level1MechanicIds`
 of the Shade, the Opening terms, the last limit).
 
@@ -6173,7 +6174,11 @@ Deferred minors of the task reviews, by task. None changes what ships, and those
 - Task 5: an option reported twice (M2-04, above); the picks of a class without Hew (M2-06, above).
 - Tasks 6 and 7: none.
 
-Final review: (filled in by the lead).
+Final review: four areas. Loaders, checks and tests found nothing blocking and nine minors; the tests area, with 50
+mutations of its own, left 38 that no test caught, none reachable by M1 content or a player. The documents area upheld one
+wrong sentence (that the picker check reads talents) and four minors. One fix wave closed them all, with 43 new test cases,
+one new load refusal, a wider `SubclassAddsPool` and one changed text; the scoped re-review found every fix right and two
+points of wording, corrected after it.
 
 Next step after merge: M1-21b (the picks and Grim Resolve).
 
