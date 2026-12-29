@@ -34,6 +34,7 @@ namespace Dungeon.Core.ClassModel;
 /// <item>a feature with options and a <c>flag</c>; an effect kind of <see cref="ClassEffectKinds.Conditions"/> without one;</item>
 /// <item>a <c>hewUseCap</c> without an option that names <see cref="ClassEffectKinds.ExtraDice"/>, or such an option without
 /// the cap; a cap above that option's pool at a level;</item>
+/// <item>an empty <c>level1MechanicIds</c>, a repeated one, or one that is not a content id;</item>
 /// <item>a ladder that is not one row for each level 1 to <see cref="ClassLevels.Built"/>, with the creation picks at level 1
 /// and the subclass at level 3; a recommended option that is not one of its row's;</item>
 /// <item>an id that names no record; a class or feature without its name string <c>&lt;id&gt;.name</c>; a feature without its
@@ -325,7 +326,8 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             ClassFeatures.Read(file, Member(at, "features"), c.Features, pools),
             ReadLadder(file, Member(at, "ladder"), c.Ladder),
             ReadEnums<DamageType>(file, Member(at, "fallbackDamageTypes"), c.FallbackDamageTypes),
-            c.HewUseCap is null ? [] : ClassLevels.ByLevel(file, Member(at, "hewUseCap"), c.HewUseCap));
+            c.HewUseCap is null ? [] : ClassLevels.ByLevel(file, Member(at, "hewUseCap"), c.HewUseCap),
+            ClassJson.MechanicIds(file, Member(at, "level1MechanicIds"), c.Level1MechanicIds));
     }
 
     private static Abilities ReadArray(ContentFile file, string field, ArrayDto? dto)
@@ -552,6 +554,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         [JsonPropertyName("ladder")] public LadderDto?[]? Ladder { get; set; }
         [JsonPropertyName("fallbackDamageTypes")] public string?[]? FallbackDamageTypes { get; set; }
         [JsonPropertyName("hewUseCap")] public ByLevelDto? HewUseCap { get; set; }
+        [JsonPropertyName("level1MechanicIds")] public string?[]? Level1MechanicIds { get; set; }
     }
 
     private sealed class ArrayDto

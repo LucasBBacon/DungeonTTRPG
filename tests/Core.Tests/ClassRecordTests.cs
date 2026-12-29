@@ -200,6 +200,18 @@ public class ClassRecordTests
     [InlineData("\"option.vanguard.hew\", ", "", "hewUseCap", "and only one, has a hewUseCap")]
     public void Hew_use_cap_refusals(string from, string to, string field, string says) => RefusedSaying(File, C + field, says, Swap(File, from, to));
 
+    // CL 7.3: what no subclass of the class may introduce again. Shieldwall is VG 7.1's sixth; its rule is M2-04's.
+    [Fact]
+    public void The_Vanguards_level_1_mechanics_are_the_five_that_M1_has() =>
+        Assert.Equal(["hold_the_line", "momentum", "second_wind_full", "surge", "techniques"], Vanguard().Level1MechanicIds.ToArray());
+
+    [Theory]
+    [InlineData("[\"hold_the_line\", \"momentum\", \"second_wind_full\", \"surge\", \"techniques\"]", "[]", "level1MechanicIds", "the list is empty")]
+    [InlineData("\"hold_the_line\", \"momentum\"", "\"momentum\", \"momentum\"", "level1MechanicIds[1]", "appears twice")]
+    [InlineData("\"hold_the_line\"", "\"holdTheLine\"", "level1MechanicIds[0]", "is not a content id")]
+    [InlineData(",\n   \"level1MechanicIds\": [\"hold_the_line\", \"momentum\", \"second_wind_full\", \"surge\", \"techniques\"]", "", "level1MechanicIds", "")]
+    public void Mechanic_id_refusals(string from, string to, string field, string says) => RefusedSaying(File, C + field, says, Swap(File, from, to));
+
     // A feature id names one feature whatever the class, so a second class may not repeat the Vanguard's.
     [Fact]
     public void A_feature_id_of_an_earlier_class_is_refused() =>
@@ -290,6 +302,7 @@ public class ClassRecordTests
             WithFeature(f => f with { Options = ["option.a"] }), WithFeature(f => f with { Ability = null }), WithFeature(f => f with { Trigger = null }),
             WithRow(r => r with { Level = 3 }), WithRow(r => r with { Choice = LadderChoice.Subclass }), WithRow(r => r with { Options = [] }),
             WithRow(r => r with { Recommended = null }), c with { FallbackDamageTypes = [] }, c with { HewUseCap = [] }, c with { HewUseCap = [2, 2, 1] },
+            c with { Level1MechanicIds = ["other"] },
         ];
 
         var digests = others.Select(o => Digest.Of(o)).Append(Digest.Of(c)).ToImmutableArray();

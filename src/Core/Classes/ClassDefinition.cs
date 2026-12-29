@@ -189,7 +189,8 @@ public sealed record LadderRow(int Level, LadderChoice Choice, ImmutableArray<st
 /// A class record (CL 12.1; VG 7.1, 7.13, 7.14). <paramref name="ArmourTraining"/> and <paramref name="Shields"/> are what a
 /// unit of the class starts with; <paramref name="ArmourTrainingCeiling"/> and <paramref name="ShieldTraining"/> are the most
 /// it may ever be trained in. <paramref name="HewUseCap"/> is the most uses of Hew at each class level from 1 (VG 6.4 rule 7);
-/// it is empty for a class with no option that adds damage dice.
+/// it is empty for a class with no option that adds damage dice. <paramref name="Level1MechanicIds"/> are the mechanics the class
+/// has at level 1, which no subclass of it introduces again (CL 7.3).
 /// </summary>
 public sealed record ClassDefinition(
     string File,
@@ -215,13 +216,14 @@ public sealed record ClassDefinition(
     ImmutableArray<ClassFeature> Features,
     ImmutableArray<LadderRow> Ladder,
     ImmutableArray<DamageType> FallbackDamageTypes,
-    ImmutableArray<int> HewUseCap)
+    ImmutableArray<int> HewUseCap,
+    ImmutableArray<string> Level1MechanicIds)
     : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(28);
+        w.BeginRecord(29);
         w.String(0, Id);
         w.Enum(1, Wave);
         w.Enum(2, Complexity);
@@ -250,6 +252,7 @@ public sealed record ClassDefinition(
         w.List(25, Ladder, (iw, row) => iw.Record(0, row));
         w.List(26, FallbackDamageTypes, (iw, type) => iw.Enum(0, type));
         w.List(27, HewUseCap, (iw, cap) => iw.Int32(0, cap));
+        w.List(28, Level1MechanicIds, (iw, mechanic) => iw.String(0, mechanic));
         w.EndRecord();
     }
 }

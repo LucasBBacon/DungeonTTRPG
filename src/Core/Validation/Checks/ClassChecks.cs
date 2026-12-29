@@ -55,6 +55,20 @@ public abstract class ClassLayerCheck : IStaticCheck
     }
 
     /// <summary>
+    /// The subclasses that the ladder of <paramref name="c"/> offers, in ladder order, each with its path
+    /// <c>$.subclasses[i]</c>. The caller also reads the classes and the subclasses.
+    /// </summary>
+    private protected static IEnumerable<(string At, SubclassDefinition Subclass)> Subclasses(ContentSet content, ClassDefinition c)
+    {
+        var records = content.RecordsIn(SubclassesKind.File);
+        return c.Ladder
+            .Where(row => row.Choice == LadderChoice.Subclass)
+            .SelectMany(row => row.Options)
+            .Select(id => content.Find<SubclassDefinition>(id)!)
+            .Select(subclass => (Item("$.subclasses", records.IndexOf(subclass)), subclass));
+    }
+
+    /// <summary>
     /// The Empower lines, in file order. None at all is a failure where an option, a feature or a stance names
     /// <see cref="ClassEffectKinds.Empower"/> and so applies one (VG 6.6, 7.13): the loader keeps the file optional, so a check
     /// that reads the lines would otherwise pass with nothing to look at. The caller also reads the classes, the options and the

@@ -28,5 +28,6 @@
       "recommended": "talent.vanguard.drive_through"},
      {"level": 3, "choice": "subclass", "options": ["subclass.vanguard.weaponmaster"], "recommended": "subclass.vanguard.weaponmaster"}],
    "fallbackDamageTypes": ["bludgeoning", "slashing"],
-   "hewUseCap": {"byLevel": [2, 2, 2]}}
+   "hewUseCap": {"byLevel": [2, 2, 2]},
+   "level1MechanicIds": ["hold_the_line", "momentum", "second_wind_full", "surge", "techniques"]}
 ]}

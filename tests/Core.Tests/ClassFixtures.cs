@@ -72,7 +72,8 @@ internal static class ClassFixtures
                  {"level": 1, "choice": "creationPicks"},
                  {"level": 2, "choice": "talent", "options": ["talent.vanguard.pivot"], "recommended": "talent.vanguard.pivot"},
                  {"level": 3, "choice": "subclass", "options": ["subclass.vanguard.weaponmaster"], "recommended": "subclass.vanguard.weaponmaster"}],
-               "fallbackDamageTypes": ["piercing"]}
+               "fallbackDamageTypes": ["piercing"],
+               "level1MechanicIds": ["other"]}
             """),
         Append("strings/en.json", "{\"key\": \"class.other.name\", \"text\": \"Other\", \"field\": \"name\"}"),
     ];
