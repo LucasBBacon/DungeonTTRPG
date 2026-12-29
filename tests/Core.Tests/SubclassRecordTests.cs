@@ -65,6 +65,52 @@ public class SubclassRecordTests
     public void Refusals(string from, string to, string field, string says) =>
         RefusedSaying(File, "$.subclasses[0]." + field, says, Swap(File, from, to));
 
+    private const string Onslaught = "\"pool\": \"pool.surge\", \"effectKinds\": [\"action.extra\"], \"subject\": \"self\", \"trigger\": \"ownTurn\", \"ability\": \"ability.vanguard.onslaught\"";
+
+    // The Weaponmaster with a second feature, feature.<name>.
+    private static (string File, Func<string, string> Edit)[] SecondFeature(string body, string name = "test.second") =>
+    [
+        Swap(File, Hand + "}", Hand + $"}}, {{\"id\": \"feature.{name}\", \"level\": 3, {body}}}"),
+        .. name != "test.second" ? [] : new[] { Append(Strings, Row("feature.test.second.name", "Fixture second", "name"), Row("feature.test.second.text", "Fixture.", "line")) },
+    ];
+
+    /// <summary>The links of a subclass's feature are held to the rules of a class's.</summary>
+    [Theory]
+    [InlineData("\"pool\": \"pool.techniques\", \"effectKinds\": [\"damage.extraDice\"], \"subject\": \"hitTarget\", \"trigger\": \"onHit\", \"ability\": \"ability.vanguard.hew\"", "ability", "is an onHit ability; an option links one, not a feature")]
+    [InlineData("\"pool\": \"pool.surge\", \"options\": [\"option.vanguard.hew\"]", "options[0]", "spends \"pool.techniques\", not the feature's pool \"pool.surge\"")]
+    [InlineData("\"pool\": \"pool.surge\", \"effectKinds\": [\"action.extra\"], \"subject\": \"self\", \"trigger\": \"bonusAction\", \"ability\": \"ability.vanguard.onslaught\"", "trigger", "costs none, which is not the trigger bonusAction")]
+    public void A_link_that_does_not_fit_the_feature_is_refused(string body, string field, string says) =>
+        RefusedSaying(File, "$.subclasses[0].features[0]." + field, says, Swap(File, Hand, body));
+
+    [Fact]
+    public void An_ability_linked_by_two_features_is_refused() =>
+        RefusedSaying(
+            File, "$.subclasses[0].features[1].ability", "\"ability.vanguard.onslaught\" is linked twice",
+            [.. SecondFeature(Onslaught), Swap(File, Hand + "}, ", Onslaught + "}, ")]);
+
+    [Fact]
+    public void A_second_feature_is_refused_at_its_own_path()
+    {
+        RefusedSaying(
+            File, "$.subclasses[0].features[1].pool", "names no record of classes/pools.json",
+            SecondFeature(Hand.Replace("pool.practised_hand", "pool.nobody", StringComparison.Ordinal)));
+        RefusedSaying(File, "$.subclasses[0].features[1].id", "is already a feature of a class", SecondFeature(Hand, "vanguard.patch_up"));
+    }
+
+    [Fact]
+    public void A_second_feature_is_named_at_its_own_path()
+    {
+        var names = ((INamedRecordSource)ContentKinds.All.Single(k => k is SubclassesKind)).NamedRecords(ItemFixtures.RepositoryWith(SecondFeature(Hand)));
+        Assert.Equal(("Fixture second", "$.subclasses[0].features[1].id"), (names[2].DisplayName, names[2].Field));
+    }
+
+    /// <summary>A feature id is held against every class, not the first alone.</summary>
+    [Fact]
+    public void A_feature_of_a_later_class_is_refused() =>
+        RefusedSaying(
+            File, "$.subclasses[0].features[0].id", "is already a feature of a class",
+            [.. SecondClass(), Swap(File, "feature.vanguard.practised_hand", "feature.test.patch_up")]);
+
     [Fact]
     public void A_subclass_without_a_feature_is_refused() =>
         RefusedSaying(File, "$.subclasses[1].features", "gives at least one feature", Append(File, "{\"id\": \"subclass.test\", \"wave\": \"M1\", \"mechanicIds\": [\"a\"], \"features\": []}"));

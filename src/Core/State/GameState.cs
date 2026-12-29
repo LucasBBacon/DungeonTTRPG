@@ -221,7 +221,7 @@ public static class RoundKeys
 {
     /// <summary>
     /// Topple's once-per-round mark: a save of a verb that shares Topple's count (<c>sharesToppleCount</c>) was attempted
-    /// against the unit this round (W 7.1; VG 8.1).
+    /// against the unit this round (W 7.1; VG 6.4 rule 6).
     /// </summary>
     public const string Topple = "topple";
 

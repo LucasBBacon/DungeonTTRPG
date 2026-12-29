@@ -190,8 +190,11 @@ public class VanguardCheckTests
     [Theory]
     [InlineData("onHit", "\"forcedMovement\": [{\"kind\": \"push\", \"squares\": 1, \"verbSourced\": false}]", "", "collides")]
     [InlineData("onHit", "\"forcedMovement\": [{\"kind\": \"push\", \"squares\": 1, \"verbSourced\": true}]", "", null)]
+    [InlineData("onHit", "\"forcedMovement\": [{\"kind\": \"pull\", \"squares\": 1, \"verbSourced\": false}]", "", "collides")]
+    [InlineData("onHit", "\"forcedMovement\": [{\"kind\": \"pull\", \"squares\": 1, \"verbSourced\": true}]", "", null)]
     [InlineData("onHit", "\"effects\": []", ", \"collision.enable\"", "collides")]
     [InlineData("onHit", "\"effects\": []", ", \"forcedMovement.push\"", "names \"forcedMovement.push\"")]
+    [InlineData("onHit", "\"effects\": []", ", \"forcedMovement.pull\"", "names \"forcedMovement.pull\"")]
     [InlineData("none", "\"target\": {\"shape\": \"burst\", \"radius\": 1}", "", "has an area")]
     [InlineData("none", "\"target\": {\"shape\": \"single\", \"range\": 1, \"count\": 3}", "", "names 3 targets")]
     [InlineData("none", "\"target\": {\"shape\": \"single\", \"range\": 1}", "", null)]
@@ -233,23 +236,28 @@ public class VanguardCheckTests
             ]));
 
     /// <summary>
-    /// A kind that says a use adds dice or pushes, with no number behind it, is no use that adds nothing. An Empower line's push
-    /// is the verb's (VG 6.6), and <c>collision.enable</c> beside a push says what it deals.
+    /// A kind that says a use adds dice, pushes or pulls, with no number behind it, is no use that adds nothing. An Empower
+    /// line's move is the verb's (VG 6.6), and <c>collision.enable</c> beside a move says what it deals.
     /// </summary>
     [Theory]
     [InlineData(Stances, "\"movement.remainingZero\"", "damage.extraDice", "$.stances[0]", true)]
     [InlineData(Stances, "\"movement.remainingZero\"", "forcedMovement.push", "$.stances[0]", true)]
+    [InlineData(Stances, "\"movement.remainingZero\"", "forcedMovement.pull", "$.stances[0]", true)]
     [InlineData(Stances, "\"movement.remainingZero\"", "forcedMovement.push\", \"collision.enable", "$.stances[0]", false)]
+    [InlineData(Stances, "\"movement.remainingZero\"", "forcedMovement.pull\", \"collision.enable", "$.stances[0]", false)]
     [InlineData(Classes, "\"action.extra\"", "damage.extraDice", "$.classes[0].features[2]", true)]
     [InlineData(Classes, "\"action.extra\"", "forcedMovement.push", "$.classes[0].features[2]", true)]
+    [InlineData(Classes, "\"action.extra\"", "forcedMovement.pull", "$.classes[0].features[2]", true)]
     [InlineData(Options, "\"verb.empower\"", "damage.extraDice", "$.options[0].ranks[0]", true)]
     [InlineData(Options, "\"verb.empower\"", "forcedMovement.push", "$.options[0].ranks[0]", true)]
+    [InlineData(Options, "\"verb.empower\"", "forcedMovement.pull", "$.options[0].ranks[0]", true)]
     [InlineData(Lines, "\"save.disadvantage\"", "forcedMovement.push", "", false)]
+    [InlineData(Lines, "\"save.disadvantage\"", "forcedMovement.pull", "", false)]
     public void A_kind_with_no_number_behind_it_fails(string file, string beside, string kind, string field, bool fails)
     {
         // A line that pushes also says how far (M1-20e).
         var failures = Hew(
-            file == Lines
+            file == Lines && kind == ClassEffectKinds.Push
                 ? [Swap(file, beside, $"{beside}, \"{kind}\""), Swap(file, "[\"control\"], ", "[\"control\"], \"pushSquares\": [1], ")]
                 : [Swap(file, beside, $"{beside}, \"{kind}\"")]);
         if (!fails)
@@ -264,12 +272,14 @@ public class VanguardCheckTests
         Assert.EndsWith("(VG 6.4 rule 8).", failure.Problem, StringComparison.Ordinal);
     }
 
-    // Dice are measured by dice, and a push by a push: a flat part or a pull is not what the kind says.
+    // Dice are measured by dice, a push by a push and a pull by a pull: a flat part or the other move is not what the kind says.
     [Theory]
     [InlineData("damage.extraDice", "\"damage\": [{\"type\": \"fire\", \"flat\": 1}]", 1)]
     [InlineData("damage.extraDice", "\"damage\": [{\"type\": \"fire\", \"dice\": \"1d2\"}]", 0)]
     [InlineData("forcedMovement.push", "\"forcedMovement\": [{\"kind\": \"pull\", \"squares\": 1, \"verbSourced\": false}]", 1)]
     [InlineData("forcedMovement.push", "\"forcedMovement\": [{\"kind\": \"push\", \"squares\": 1, \"verbSourced\": true}]", 0)]
+    [InlineData("forcedMovement.pull", "\"forcedMovement\": [{\"kind\": \"push\", \"squares\": 1, \"verbSourced\": false}]", 1)]
+    [InlineData("forcedMovement.pull", "\"forcedMovement\": [{\"kind\": \"pull\", \"squares\": 1, \"verbSourced\": true}]", 0)]
     public void A_kind_is_measured_by_the_part_it_names(string kind, string part, int failures) =>
         Assert.Equal(
             Enumerable.Repeat("$.options[3].ranks[0]", failures),
@@ -285,6 +295,7 @@ public class VanguardCheckTests
     [InlineData("\"damage\": [{\"type\": \"fire\", \"dice\": \"1d4\"}]", 0)]
     [InlineData("\"damage\": [{\"type\": \"fire\", \"dice\": \"1d6\"}]", 2)]
     [InlineData("\"forcedMovement\": [{\"kind\": \"push\", \"squares\": 1, \"verbSourced\": false}]", 1)]
+    [InlineData("\"forcedMovement\": [{\"kind\": \"pull\", \"squares\": 1, \"verbSourced\": false}]", 1)]
     public void A_features_own_ability_is_held_to_it(string payoff, int failures) =>
         Assert.Equal(
             failures,
@@ -338,17 +349,31 @@ public class VanguardCheckTests
     [InlineData(Options, "\"subject\": \"hitTarget\", \"trigger\": \"onHit\", \"rankCategory\": \"core\", \"tags\": [\"damage\"],\n   \"ranks\": [{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [", "\"subject\": \"perLine\", \"trigger\": \"onHit\", \"rankCategory\": \"core\", \"tags\": [\"damage\"],\n   \"ranks\": [{\"rank\": 1, \"minClassLevel\": 1, \"effectKinds\": [\"verb.empower\", ", 1)]
     [InlineData(Classes, "\"action.extra\"", "\"action.extra\", \"verb.empower\"", 1)]
     [InlineData(Stances, "\"movement.remainingZero\"", "\"movement.remainingZero\", \"verb.empower\"", 1)]
-    public void The_lines_are_read_where_the_class_applies_them(string? file, string from, string to, int failures) =>
-        Assert.Equal(
-            failures,
+    public void The_lines_are_read_where_the_class_applies_them(string? file, string from, string to, int failures)
+    {
+        var found = Hew(
+            [
+                Rate(1000),
+                Swap(Options, EmpowerKinds, EmpowerKinds.Replace("perLine", "hitTarget", StringComparison.Ordinal).Replace("verb.empower", "save.disadvantage", StringComparison.Ordinal)),
+                Swap(Lines, PushLine, PushLine + ", \"collision.enable\""),
+                Swap(SubclassesKind.File, "\"cost.free.empower\"", "\"save.disadvantage\""),
+                .. file is null ? [] : new[] { Swap(file, from, to) },
+            ]).Where(f => f.File == Lines).ToList();
+        Assert.Equal(failures, found.Count);
+        Assert.All(found, f => Assert.Contains("from level 1,", f.Problem, StringComparison.Ordinal));
+    }
+
+    /// <summary>Whichever rank of an option applies the lines: here the second alone.</summary>
+    [Fact]
+    public void An_option_whose_later_rank_applies_the_lines_brings_them() =>
+        Assert.Single(
             Hew(
-                [
-                    Rate(1000),
-                    Swap(Options, EmpowerKinds, EmpowerKinds.Replace("perLine", "hitTarget", StringComparison.Ordinal).Replace("verb.empower", "save.disadvantage", StringComparison.Ordinal)),
-                    Swap(Lines, PushLine, PushLine + ", \"collision.enable\""),
-                    Swap(SubclassesKind.File, "\"cost.free.empower\"", "\"save.disadvantage\""),
-                    .. file is null ? [] : new[] { Swap(file, from, to) },
-                ]).Count(f => f.File == Lines));
+                Rate(1000),
+                Swap(Options, "\"effectKinds\": [\"verb.empower\"]}", "\"effectKinds\": [\"save.disadvantage\"]}, {\"rank\": 2, \"minClassLevel\": 2, \"effectKinds\": [\"verb.empower\"]}"),
+                Append("strings/en.json", Row("option.vanguard.empower.rank2.text", "Fixture.", "line")),
+                Swap(Lines, PushLine, PushLine + ", \"collision.enable\""),
+                Swap(SubclassesKind.File, "\"cost.free.empower\"", "\"save.disadvantage\"")),
+            f => f.File == Lines);
 
     // Every place that can enable a collision is read, and Press collides by its record even when its rank does not say so.
     [Fact]

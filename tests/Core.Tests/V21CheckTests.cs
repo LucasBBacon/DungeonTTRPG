@@ -196,7 +196,7 @@ public class V21CheckTests
             [Kit(SetB, "\"B\": {\"main\": \"item.weapon.dagger\"}")],
             ("KitVerbPerSet", "$.kits[0].sets.B", "no weapon of the set has a verb that works in its hand."));
 
-    /// <summary>VG 7.10: both sets carry an on-hit verb, since Practised Hand applies its line. Skewer's is one; Parry is a guard.</summary>
+    /// <summary>VG 7.10: both sets carry an on-hit verb, since Practised Hand applies its line. A longsword's Parry is a guard.</summary>
     [Fact]
     public void A_set_without_an_on_hit_verb_fails_KitVerbPerSet() =>
         Fails(

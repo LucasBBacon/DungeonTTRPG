@@ -118,6 +118,19 @@ public class KitProblemTests
                     .. file is null ? [] : new[] { Swap(file, beside!, beside + ", \"cost.free.empower\"") },
                 ]));
 
+    /// <summary>A verb without any Empower line gives Practised Hand nothing to apply, as one whose line is not payable does.</summary>
+    [Fact]
+    public void An_on_hit_verb_without_an_Empower_line_does_not_count() =>
+        Assert.Equal(
+            [(NoOnHitVerb, "sets.B")],
+            KindsOf((EmpowerKind.File, text =>
+            {
+                int from = text.IndexOf("  {\"verbId\": \"verb.cleave\"", StringComparison.Ordinal);
+                int to = text.IndexOf("  {\"verbId\": \"verb.lunge\"", StringComparison.Ordinal);
+                Assert.True(from >= 0 && to > from);
+                return text[..from] + text[to..];
+            })));
+
     /// <summary>Set A is asked as set B is, and a set with an on-hit verb answers for itself alone.</summary>
     [Fact]
     public void Set_A_is_asked_too() =>

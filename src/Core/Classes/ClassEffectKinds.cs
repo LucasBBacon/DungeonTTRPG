@@ -13,7 +13,7 @@ namespace Dungeon.Core.ClassModel;
 /// The closed vocabulary of effect kinds (VG 7.13, 9.2; CL 6.3), in three lists that share no kind. A kind in none of them is
 /// a load refusal. In a class record an <see cref="Allowed"/> kind loads; a <see cref="Forbidden"/> one loads, so that a static
 /// check reports it; and one of <see cref="Conditions"/> loads only beside a <c>flag</c> block, for the same reason. The
-/// condition equivalence table may name any of them.
+/// condition equivalence table may name any of them but <see cref="EndCondition"/>, which only a talent names.
 /// </summary>
 public static class ClassEffectKinds
 {
@@ -38,7 +38,10 @@ public static class ClassEffectKinds
     /// <summary>The mover loses its movement left this turn (VG 7.13): the kind of the stance that stops, Bar the Way.</summary>
     public const string StopsMovement = "movement.remainingZero";
 
-    /// <summary>A condition on the subject ends: a kind of the talent that lists which in its <c>ends</c> (VG 7.6).</summary>
+    /// <summary>
+    /// A condition on the subject ends: a kind of the talent that lists which in its <c>ends</c> (VG 7.6). No other record has
+    /// that list, so none may name the kind.
+    /// </summary>
     public const string EndCondition = "condition.end";
 
     /// <summary>What no class may grant (CL 6.3), ordinal.</summary>
@@ -125,7 +128,7 @@ public static class ClassEffectKinds
 
     /// <summary>
     /// True if <paramref name="kind"/> is in <see cref="Allowed"/> or <see cref="Forbidden"/>, so any class record that names
-    /// it loads.
+    /// it loads; <see cref="EndCondition"/> on a talent alone.
     /// </summary>
     public static bool IsKnown(string kind) => Contains(Allowed, kind) || Contains(Forbidden, kind);
 
@@ -134,9 +137,10 @@ public static class ClassEffectKinds
 
     /// <summary>
     /// A required list of known, distinct effect kinds; it may be empty. A kind of <see cref="Conditions"/> is refused unless
-    /// <paramref name="conditions"/> is true.
+    /// <paramref name="conditions"/> is true, and <see cref="EndCondition"/> unless <paramref name="talent"/> is.
     /// </summary>
-    internal static ImmutableArray<string> Read(ContentFile file, string field, string?[]? items, bool conditions = false)
+    internal static ImmutableArray<string> Read(
+        ContentFile file, string field, string?[]? items, bool conditions = false, bool talent = false)
     {
         var kinds = RuleStrings(file, field, items);
         for (int i = 0; i < kinds.Length; i++)
@@ -148,8 +152,13 @@ public static class ClassEffectKinds
                     throw new ContentLoadException(
                         file.Name,
                         Item(field, i),
-                        $"\"{kinds[i]}\" is what a condition does; a class record names it only beside a flag block (VG 9.2).");
+                        $"\"{kinds[i]}\" is what a condition does; a {(talent ? "talent names none" : "class record names it only beside a flag block")} (VG 9.2).");
                 }
+            }
+            else if (!talent && string.Equals(kinds[i], EndCondition, StringComparison.Ordinal))
+            {
+                throw new ContentLoadException(
+                    file.Name, Item(field, i), $"\"{EndCondition}\" needs the list \"ends\", which only a talent has (VG 7.6).");
             }
             else if (!IsKnown(kinds[i]))
             {

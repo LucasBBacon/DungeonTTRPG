@@ -169,7 +169,7 @@ public sealed class TalentsKind : ContentKind, INamedRecordSource
         var wave = ClassJson.Wave(file, Member(at, "wave"), t.Wave);
 
         string kindsField = Member(at, "effectKinds");
-        var kinds = ClassEffectKinds.Read(file, kindsField, t.EffectKinds);
+        var kinds = ClassEffectKinds.Read(file, kindsField, t.EffectKinds, talent: true);
         if (kinds.IsEmpty)
         {
             throw Fail(kindsField, "a talent names what it does.");

@@ -123,7 +123,7 @@
     {"key": "feature.vanguard.patch_up.name", "text": "Patch Up", "field": "name"},
     {"key": "feature.vanguard.patch_up.text", "text": "Once per rest, as a bonus action, regain HP equal to your Recovery.", "field": "line"},
     {"key": "feature.vanguard.practised_hand.name", "text": "Practised Hand", "field": "name"},
-    {"key": "feature.vanguard.practised_hand.text", "text": "Once per round, when you hit with a verb that has an Empower line, you may apply that line without spending a Technique.", "field": "line"},
+    {"key": "feature.vanguard.practised_hand.text", "text": "Once per round, when you hit with a verb that has an Empower line, you may apply that line as that hit's one option, without spending a Technique.", "field": "line"},
     {"key": "feature.vanguard.techniques.name", "text": "Techniques", "field": "name"},
     {"key": "feature.vanguard.techniques.text", "text": "When you hit, you may spend a Technique on one option you know.", "field": "line"},
     {"key": "item.armour.boar_hide_coat.name", "text": "Boar-hide Coat", "field": "name"},

@@ -234,8 +234,8 @@ public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : IC
 /// (<c>WeaponAttack.VerbOf</c>); for Parry, a guard, the delivery of the incoming roll it answers (lead's call 13), its
 /// <c>melee</c> read as every close attack, a shield bash included (<c>WeaponAttack.IsMeleeRoll</c>; owner answer 14).
 /// <see cref="Hook"/> is the W 20.1 hook id, null for a verb of a later wave; <see cref="Trigger"/> is checked against
-/// it (<c>VerbHooks</c>). <see cref="SharesToppleCount"/> (VG 8.1; M1-21a) says that the verb's save shares Topple's count,
-/// one attempt per target per round over every verb that shares it: <c>WeaponAttack.ToppleSave</c> reads the count
+/// it (<c>VerbHooks</c>). <see cref="SharesToppleCount"/> (VG 6.4 rule 6; M1-21a) says that the verb's save shares Topple's
+/// count, one attempt per target per round over every verb that shares it: <c>WeaponAttack.ToppleSave</c> reads the count
 /// (<c>RoundKeys.Topple</c>) and the resolution adds to it only for such a verb.
 /// </summary>
 public sealed record VerbDefinition(
@@ -296,7 +296,7 @@ public sealed record VerbDefinition(
 /// <c>policy</c> without <c>isReaction</c> or the reverse; a reaction trigger (<c>enemyMeleeRoll</c>,
 /// <c>enemyEntersZone</c>) without <c>isReaction</c> or the reverse; <c>modes</c> empty or repeated; <c>optional</c> on a
 /// trigger other than <c>onHit</c>; <c>verbSourcedMove</c> without <c>forcedMove</c> in <c>effectKinds</c>;
-/// <c>sharesToppleCount</c> without <c>conditionsUsed</c> (VG 8.1); unknown keys (strict JSON, so <c>mastery</c>
+/// <c>sharesToppleCount</c> without <c>conditionsUsed</c> (VG 6.4 rule 6); unknown keys (strict JSON, so <c>mastery</c>
 /// is refused). Refused at <c>$.verbs[i].hook</c>: a hook on a verb whose wave is after the build wave; no hook on a
 /// built-wave verb; a hook id not in <c>VerbHooks.Known</c>; a hook whose trigger is not the
 /// record's <c>trigger</c>. <see cref="Resolve"/> refuses a verb without its
@@ -416,7 +416,7 @@ public sealed class VerbsKind : ContentKind
             throw new ContentLoadException(
                 file.Name,
                 Member(at, "sharesToppleCount"),
-                "only a verb with conditionsUsed, such as Topple, shares Topple's count (VG 8.1).");
+                "only a verb with conditionsUsed, such as Topple, shares Topple's count (VG 6.4 rule 6).");
         }
 
         string? hook = Hook(file, Member(at, "hook"), v.Hook, wave, trigger);

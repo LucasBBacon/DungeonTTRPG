@@ -1,5 +1,6 @@
 using Dungeon.Core.Canonical;
 using Dungeon.Core.ClassModel;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
 using Dungeon.Core.Validation;
@@ -54,7 +55,7 @@ public class TalentRecordTests
     [InlineData("pivot\", \"wave\": \"M1\"", "pivot\", \"wave\": \"M9\"", "talents[2].wave", "unknown wave")]
     [InlineData("\"stand.free\"", "\"stand.fast\"", "talents[1].effectKinds[1]", "unknown class effect kind")]
     [InlineData("\"stand.free\"", "\"condition.end\"", "talents[1].effectKinds[1]", "appears twice")]
-    [InlineData("\"stand.free\"", "\"movement.speedZero\"", "talents[1].effectKinds[1]", "only beside a flag block")]
+    [InlineData("\"stand.free\"", "\"movement.speedZero\"", "talents[1].effectKinds[1]", "\"movement.speedZero\" is what a condition does; a talent names none (VG 9.2).")]
     [InlineData("[\"collision.enable\", \"forcedMovement.push\", \"shove.free\"]", "[]", "talents[0].effectKinds", "a talent names what it does")]
     [InlineData("\"subject\": \"self\"", "\"subject\": \"mover\"", "talents[1].subject", "self or hitTarget")]
     [InlineData("\"subject\": \"self\"", "\"subject\": \"perLine\"", "talents[1].subject", "self or hitTarget")]
@@ -103,6 +104,26 @@ public class TalentRecordTests
         Assert.Equal(
             trigger,
             ItemFixtures.RepositoryWith(Swap(File, Drive, Drive.Replace("onHit", token, StringComparison.Ordinal))).Find<TalentDefinition>("talent.vanguard.drive_through")!.Trigger);
+
+    /// <summary>An empty <c>ends</c> counts as none, so it is no fault on a talent that ends nothing.</summary>
+    [Fact]
+    public void An_empty_ends_without_the_kind_counts_as_none() =>
+        Assert.Empty(ItemFixtures.RepositoryWith(Swap(File, Drive, Drive + ", \"ends\": []")).Find<TalentDefinition>("talent.vanguard.drive_through")!.Ends);
+
+    /// <summary>
+    /// Only a talent has <c>ends</c>, so <c>condition.end</c> on any other record would say that a condition ends and not which.
+    /// </summary>
+    [Theory]
+    [InlineData(ClassesKind.File, "\"action.extra\"", "$.classes[0].features[2].effectKinds[1]")]
+    [InlineData(SubclassesKind.File, "\"cost.free.empower\"", "$.subclasses[0].features[0].effectKinds[1]")]
+    [InlineData(OptionsKind.File, "\"damage.extraDice\"", "$.options[1].ranks[0].effectKinds[1]")]
+    [InlineData(StancesKind.File, "\"movement.remainingZero\"", "$.stances[0].effectKinds[1]")]
+    [InlineData(EmpowerKind.File, "\"save.disadvantage\"", "$.lines[8].ranks[0].effectKinds[1]")]
+    [InlineData(ConditionEquivalenceKind.File, "\"grapple.hold\"", "$.equiv[5].effectKinds[1]")]
+    public void Only_a_talent_names_the_kind_that_ends_a_condition(string file, string beside, string field) =>
+        RefusedSaying(
+            file, field, "\"condition.end\" needs the list \"ends\", which only a talent has (VG 7.6).",
+            Swap(file, beside, beside + ", \"condition.end\""));
 
     [Fact]
     public void Every_field_of_a_talent_record_is_in_the_canonical_bytes()

@@ -224,8 +224,8 @@ public class ToppleTests
     }
 
     /// <summary>
-    /// VG 8.1 (M1-21a): the count belongs to the verbs that share it, by their records, and not to one verb's id. Without
-    /// <c>sharesToppleCount</c> an attempt adds nothing to it and does not read it.
+    /// VG 6.4 rule 6 (M1-21a): the count belongs to the verbs that share it, by their records, and not to one verb's id.
+    /// Without <c>sharesToppleCount</c> an attempt adds nothing to it and does not read it.
     /// </summary>
     [Fact]
     public void A_verb_that_does_not_share_the_count_neither_adds_to_it_nor_reads_it()

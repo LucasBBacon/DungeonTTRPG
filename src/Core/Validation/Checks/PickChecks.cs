@@ -51,8 +51,9 @@ public sealed class SubclassCopiesBaseLeanCheck : ClassLayerCheck
 /// a button. Whether a trigger would do instead is a judgement that no check makes, so the first subclass that needs a button
 /// (M2-04) changes this rule.</item>
 /// <item>An option of a feature joins the class's own: a feature of the class that spends the same pool, or an option of such a
-/// feature, has the option's trigger. Otherwise the option is a new button. Where the class lacks the pool, the pool is what
-/// fails.</item>
+/// feature, has the option's trigger. Otherwise the option is a new button. So is a feature that spends a pool, a turn allowance
+/// included, on the hero's own turn and links no ability yet, by the same rule. Where the class lacks the named pool, the pool
+/// is what fails.</item>
 /// </list>
 /// </summary>
 public sealed class SubclassAddsPoolCheck : ClassLayerCheck
@@ -79,14 +80,15 @@ public sealed class SubclassAddsPoolCheck : ClassLayerCheck
     private static void CheckFeature(
         ContentSet content, ClassDefinition c, string at, ClassFeature feature, Action<string, string, string> fail)
     {
-        if (feature.Pool is { } pool
+        bool lacksPool = feature.Pool is { } pool
             && content.Find<PoolRecord>(pool)!.Kind == PoolKind.Named
-            && !c.Pools.Contains(pool, StringComparer.Ordinal))
+            && !c.Pools.Contains(pool, StringComparer.Ordinal);
+        if (lacksPool)
         {
             fail(
                 SubclassesKind.File,
                 Member(at, "pool"),
-                $"\"{feature.Id}\" spends \"{pool}\", which \"{c.Id}\" does not have; a subclass adds no pool (CL 12.2).");
+                $"\"{feature.Id}\" spends \"{feature.Pool}\", which \"{c.Id}\" does not have; a subclass adds no pool (CL 12.2).");
         }
 
         if (feature.Ability is { } ability)
@@ -97,14 +99,14 @@ public sealed class SubclassAddsPoolCheck : ClassLayerCheck
                 $"\"{feature.Id}\" adds the button \"{ability}\"; a subclass adds none (CL 12.2).");
         }
 
-        if (!feature.Options.IsEmpty && c.Pools.Contains(feature.Pool!, StringComparer.Ordinal))
+        if (feature.Pool is not null && !lacksPool)
         {
-            CheckOptions(content, c, at, feature, fail);
+            CheckUses(content, c, at, feature, fail);
         }
     }
 
-    // The options of a feature whose pool the class has.
-    private static void CheckOptions(
+    // The options of a feature with a pool, and its own use on the hero's own turn where no linked ability stands for it.
+    private static void CheckUses(
         ContentSet content, ClassDefinition c, string at, ClassFeature feature, Action<string, string, string> fail)
     {
         // How the class spends the pool. A feature with options has no trigger of its own, which adds a null that no option has.
@@ -112,15 +114,25 @@ public sealed class SubclassAddsPoolCheck : ClassLayerCheck
             .Where(f => string.Equals(f.Pool, feature.Pool, StringComparison.Ordinal))
             .SelectMany(f => f.Options.Select(id => (EffectTrigger?)content.Find<OptionDefinition>(id)!.Trigger).Append(f.Trigger))
             .ToImmutableArray();
+        if (feature is { Ability: null, Trigger: EffectTrigger.OwnTurn })
+        {
+            Hold(Member(at, "trigger"), feature.Id, EffectTrigger.OwnTurn);
+        }
+
         for (int k = 0; k < feature.Options.Length; k++)
         {
             var option = content.Find<OptionDefinition>(feature.Options[k])!;
-            if (!used.Contains(option.Trigger))
+            Hold(Item(Member(at, "options"), k), option.Id, option.Trigger);
+        }
+
+        void Hold(string field, string id, EffectTrigger trigger)
+        {
+            if (!used.Contains(trigger))
             {
                 fail(
                     SubclassesKind.File,
-                    Item(Member(at, "options"), k),
-                    $"\"{option.Id}\" is used as {ClassJson.Token(option.Trigger)}, as nothing of \"{c.Id}\" that spends \"{feature.Pool}\" is; a subclass adds no button (CL 12.2).");
+                    field,
+                    $"\"{id}\" is used as {ClassJson.Token(trigger)}, as nothing of \"{c.Id}\" that spends \"{feature.Pool}\" is; a subclass adds no button (CL 12.2).");
             }
         }
     }
