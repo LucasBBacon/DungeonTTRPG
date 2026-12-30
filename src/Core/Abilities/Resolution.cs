@@ -102,10 +102,16 @@ internal static class Resolution
     /// has accepted: each target's plan drops an optional verb (<see cref="WeaponAttack.Plan"/>), and a suspended frame
     /// carries it (<see cref="AbilityFrame.DeclineVerb"/>) to the resume.
     /// </para>
+    /// <para>
+    /// <paramref name="cure"/> is the condition a talent on the user's heal is to end (M1-21b; VG 7.6), which
+    /// <see cref="AbilityUse.CheckTarget"/> has accepted (it is <see cref="CommandError.InvalidOption"/> where no talent of
+    /// the user ends it on this heal, or the user does not hold it). If the heal itself ends it first, the talent ends
+    /// nothing else. Null leaves the choice to the talent's record (<see cref="HealRider.Apply"/>).
+    /// </para>
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) Use(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AbilityTarget target, bool opener = false,
-        AttackMode? mode = null, bool declineVerb = false)
+        AttackMode? mode = null, bool declineVerb = false, string? cure = null)
     {
         // M1-16b-2 plan call 3: a null mode on a weapon attack is the melee input, normalised once here.
         if (ability.WeaponAttack)
@@ -138,7 +144,8 @@ internal static class Resolution
         events.Add(new TargetsLocked(user, locked));
 
         s = Targets(
-            rules, s, new InFlight(user, ability, target, locked, difficulty, Harmful: false, Mode: mode, DeclineVerb: declineVerb), 0,
+            rules, s,
+            new InFlight(user, ability, target, locked, difficulty, Harmful: false, Mode: mode, DeclineVerb: declineVerb, Cure: cure), 0,
             events, before, []);
         return (events.ToImmutable(), s);
     }
@@ -865,10 +872,13 @@ internal static class Resolution
     // later target chooses afresh. DeclineVerb is the use's verb opt-out (M1-16c-2 lead's call 6), rebuilt from the frame
     // on a resume, so every target's plan, first or resumed, drops an optional verb. Role is a reaction attack's role
     // (M1-16d-1 lead's call 3; ReactionAttack), held in memory only: a reaction attack never suspends, so no frame saves
-    // it; null for an own-turn use, whose role comes from its ability (DeclaredRole).
+    // it; null for an own-turn use, whose role comes from its ability (DeclaredRole). Cure is the condition a talent on the
+    // user's heal is to end (M1-21b), held in memory only too: a use that heals rolls nothing and never suspends, so no frame
+    // saves it.
     private sealed record InFlight(
         UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful,
-        AttackMode? Mode = null, Ability? PinnedAbility = null, bool DeclineVerb = false, AttackRole? Role = null);
+        AttackMode? Mode = null, Ability? PinnedAbility = null, bool DeclineVerb = false, AttackRole? Role = null,
+        string? Cure = null);
 
     // The locked targets from `from` on, then AbilityResolved and the Hidden end (EndHidden); stops at a suspension or a
     // run end. `before` is the state the use's factions are judged on, `prior` the use's events raised before `events`.
@@ -1170,10 +1180,11 @@ internal static class Resolution
     /// from <see cref="HealSource.Ability"/>, then what the user's talents add to a heal of <paramref name="ability"/>, on
     /// the state the heal left (<see cref="HealRider.Apply"/>; M1-21b, VG 7.6). The events are <see cref="HealApplied"/>, the
     /// end of each condition the heal cures, the end of the one a talent ends, and <see cref="UnitStood"/> when a talent
-    /// stands the user up. The resolution and <see cref="AbilityUse.Preview"/> both read it. It draws nothing.
+    /// stands the user up. <paramref name="cure"/> is the condition the use names for the talent to end, or null. The
+    /// resolution and <see cref="AbilityUse.Preview"/> both read it. It draws nothing.
     /// </summary>
     internal static (AbilityHeal Result, GameState Next) Heal(
-        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, HealSpec heal)
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, HealSpec heal, string? cure)
     {
         var (gain, healed) = heal.Kind switch
         {
@@ -1181,7 +1192,7 @@ internal static class Resolution
                 rules, s, user, Healing.RecoveryShare(rules, s, user, heal.Permille), HealSource.Ability),
             _ => throw new InvalidOperationException($"Unknown heal kind {heal.Kind}."),
         };
-        var (ended, stood, added, next) = HealRider.Of(rules, healed.FindUnit(user)!, ability.Id).Apply(rules, healed, user);
+        var (ended, stood, added, next) = HealRider.Of(rules, healed.FindUnit(user)!, ability.Id).Apply(rules, healed, user, cure);
         return (new AbilityHeal(gain, ended, stood, [.. gain.Events, .. added]), next);
     }
 
@@ -1208,7 +1219,7 @@ internal static class Resolution
             // An ability that heals has a self target, so the target is the user.
             if (ability.Heal is { } heal)
             {
-                (var healed, s) = Heal(rules, s, use.User, ability, heal);
+                (var healed, s) = Heal(rules, s, use.User, ability, heal, use.Cure);
                 events.AddRange(healed.Events);
             }
 

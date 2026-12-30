@@ -252,7 +252,8 @@ public static partial class AbilityUse
     /// An ability ward on the target is left out; Parry and an adjacent ally's Interpose are folded in (<c>wardAc</c>;
     /// M1-16d-1 lead's call 22, M1-17e lead's call 6, <see cref="Fold"/>: the target's setup is the warded one, and each
     /// window line holds the plain one); every target is previewed on the locked
-    /// state, so damage dealt to an earlier target in the same use is not reflected.
+    /// state, so damage dealt to an earlier target in the same use is not reflected. <paramref name="cure"/> is the condition a
+    /// talent on the heal is to end (<see cref="UseAbilityCommand.Cure"/>), checked and applied as the use does.
     /// </summary>
     /// <remarks>
     /// For an opener the preview reads the combat-start view (<see cref="View"/>, <see cref="Turns.CombatStartView"/>:
@@ -266,12 +267,12 @@ public static partial class AbilityUse
     /// </remarks>
     public static AbilityPreview Preview(
         RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null,
-        bool declineVerb = false)
+        bool declineVerb = false, string? cure = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         var view = View(rules, s, user, abilityId, target);
-        var error = Targetable(rules, view, user, abilityId, target, mode, declineVerb);
+        var error = Targetable(rules, view, user, abilityId, target, mode, declineVerb, cure);
         if (error != CommandError.None)
         {
             return new AbilityPreview(error, [], [], []);
@@ -322,13 +323,14 @@ public static partial class AbilityUse
 
         return new AbilityPreview(
             CommandError.None, squares, units, targets.ToImmutable(),
-            ability.Heal is { } heal ? HealOf(rules, paid, user, ability, heal) : null);
+            ability.Heal is { } heal ? HealOf(rules, paid, user, ability, heal, cure) : null);
     }
 
     // Read from the resolution's own events, so the two cannot drift.
-    private static HealPreview HealOf(RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, HealSpec heal)
+    private static HealPreview HealOf(
+        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, HealSpec heal, string? cure)
     {
-        var result = Resolution.Heal(rules, paid, user, ability, heal).Result;
+        var result = Resolution.Heal(rules, paid, user, ability, heal, cure).Result;
         var (outcome, events) = result.Heal;
         return new HealPreview(
             outcome.Amount,

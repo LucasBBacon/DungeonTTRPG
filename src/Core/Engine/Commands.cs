@@ -34,10 +34,16 @@ public sealed record EndTurnCommand(UnitId Unit) : Command;
 /// W 7.1): the weapon attack drops its optional verb (Push, Topple, Cleave). It is refused with
 /// <see cref="CommandError.InvalidOption"/> on any other ability, and on a weapon attack whose weapon, or for a bash
 /// whose shield, has no optional verb (unarmed and improvised included); on an optional verb that is off for this
-/// attack it changes nothing. The log writes it (<c>declineVerb</c>) only when true.
+/// attack it changes nothing. The log writes it (<c>declineVerb</c>) only when true. <see cref="Cure"/> is the id of the
+/// condition that a talent on the ability's heal is to end (M1-21b; VG 7.6); null leaves the choice to the talent's record,
+/// the first of its list that the user still holds after the heal. It is refused with
+/// <see cref="CommandError.InvalidOption"/> unless a talent of the user ends that condition on this heal and the user holds
+/// it before the heal. If the heal itself ends it first, the talent ends nothing else. The log writes it (<c>cure</c>) only
+/// when set.
 /// </summary>
 public sealed record UseAbilityCommand(
-    UnitId User, string AbilityId, AbilityModel.AbilityTarget Target, AttackMode? Mode = null, bool DeclineVerb = false) : Command;
+    UnitId User, string AbilityId, AbilityModel.AbilityTarget Target, AttackMode? Mode = null, bool DeclineVerb = false,
+    string? Cure = null) : Command;
 
 /// <summary>
 /// Sets <see cref="Unit"/>'s policy for its reaction <see cref="AbilityId"/> to <see cref="Mode"/> (AB 7.3; M1-11 plan

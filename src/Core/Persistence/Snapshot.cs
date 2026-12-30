@@ -55,7 +55,8 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
-    /// Version 30 (M1-21b): a unit's <c>class</c> carries <c>talents</c> and <c>subclass</c>, null or an id.
+    /// Version 30 (M1-21b): a unit's <c>class</c> carries <c>talents</c> and <c>subclass</c>, null or an id; the log
+    /// gains <c>cure</c>.
     /// Version 29 (M1-20f): units carry <c>momentum</c>, null or <c>{target, turnEndsLeft}</c>.
     /// Version 28 (M1-20e): units carry <c>empowerMarks</c>, an array of <c>{verb, target, turnId}</c>.
     /// Version 27 (M1-20c): budgets carry <c>stopped</c>, <c>stopGranted</c> and <c>stopUsed</c>.

@@ -548,7 +548,7 @@ public static class Engine
     private static StepResult ApplyOpener(GameState state, UseAbilityCommand use, RulesContext rules)
     {
         var view = AbilityUse.View(rules, state, use.User, use.AbilityId, use.Target);
-        var error = AbilityUse.Targetable(rules, view, use.User, use.AbilityId, use.Target, use.Mode, use.DeclineVerb);
+        var error = AbilityUse.Targetable(rules, view, use.User, use.AbilityId, use.Target, use.Mode, use.DeclineVerb, use.Cure);
         if (error != CommandError.None)
         {
             return Reject(state, error);
@@ -566,7 +566,8 @@ public static class Engine
 
         if (s.FindUnit(use.User) is not null && AbilityUse.Payable(rules, s, use.User, ability) == CommandError.None)
         {
-            var (used, resolved) = Resolution.Use(rules, s, use.User, ability, use.Target, opener: true, mode: use.Mode, declineVerb: use.DeclineVerb);
+            var (used, resolved) = Resolution.Use(
+                rules, s, use.User, ability, use.Target, opener: true, mode: use.Mode, declineVerb: use.DeclineVerb, cure: use.Cure);
             if (resolved.Resolution is { } frame)
             {
                 // Suspended: the use's events are held, not dispatched (M1-12a plan call 12); combat start's were above.
@@ -599,7 +600,8 @@ public static class Engine
         }
 
         var (events, next) = Resolution.Use(
-            rules, state, use.User, rules.Ability(use.AbilityId), use.Target, mode: use.Mode, declineVerb: use.DeclineVerb);
+            rules, state, use.User, rules.Ability(use.AbilityId), use.Target, mode: use.Mode, declineVerb: use.DeclineVerb,
+            cure: use.Cure);
         return new StepResult(next, events, CommandError.None);
     }
 
@@ -697,7 +699,8 @@ public static class Engine
         {
             var use = (UseAbilityCommand)command;
             (own, s) = Resolution.Use(
-                rules, s, use.User, rules.Ability(use.AbilityId), use.Target, mode: use.Mode, declineVerb: use.DeclineVerb);
+                rules, s, use.User, rules.Ability(use.AbilityId), use.Target, mode: use.Mode, declineVerb: use.DeclineVerb,
+                cure: use.Cure);
             if (s.Resolution is not null)
             {
                 // A use out of combat draws nothing (it is refused NotInCombat if it would), so no reaction window opens.
@@ -852,7 +855,7 @@ public static class Engine
     private static CommandError CheckUse(RulesContext rules, GameState s, UseAbilityCommand use) =>
         AbilityUse.Targetable(
             rules, AbilityUse.View(rules, s, use.User, use.AbilityId, use.Target), use.User, use.AbilityId, use.Target, use.Mode,
-            use.DeclineVerb);
+            use.DeclineVerb, use.Cure);
 
     // Every unit's id, in id order (the units are kept sorted by id).
     private static ImmutableArray<UnitId> UnitIds(GameState s)

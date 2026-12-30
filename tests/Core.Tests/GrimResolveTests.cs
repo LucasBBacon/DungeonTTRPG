@@ -3,6 +3,7 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
+using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.WeaponFixtures;
@@ -261,4 +262,115 @@ public class GrimResolveTests
 
         Assert.Equal("", Ended(Ok(s, rules, new UseAbilityCommand(H, "test.heal", new SelfTarget()))));
     }
+
+    // --- The named condition (Task 4) ---
+
+    private static UseAbilityCommand Naming(string condition) => Use with { Cure = "cond." + condition };
+
+    /// <summary>
+    /// The named condition ends in place of the first, and no other. Decided by the lead under the owner's standing delegation
+    /// (S2): it is checked before the heal, so where the heal itself ends the named Bleeding, the talent ends nothing more. At
+    /// full HP in a fight nothing is gained, so the heal ends no Bleeding and the talent does.
+    /// </summary>
+    [Theory]
+    [InlineData(5, "frightened", "frightened dazed", "frightened:Cured")]
+    [InlineData(5, "dazed", "frightened dazed", "dazed:Cured")]
+    [InlineData(5, "frightened", "bleeding frightened dazed prone", "bleeding:Cured frightened:Cured prone:Triggered")]
+    [InlineData(5, "bleeding", "bleeding frightened dazed prone", "bleeding:Cured prone:Triggered")]
+    [InlineData(31, "bleeding", "bleeding frightened dazed", "bleeding:Cured")]
+    public void The_named_condition_ends_and_no_other(int hp, string named, string held, string ended)
+    {
+        var s = Scene(hp, held);
+
+        var shown = AbilityUse.Preview(R, s, H, PatchUp, new SelfTarget(), cure: "cond." + named).Heal!;
+        var r = Ok(s, command: Naming(named));
+
+        Assert.Equal(ended, Ended(r));
+        string[] cured = [.. r.Events.OfType<ConditionEnded>().Where(e => e.Reason == ConditionEndReason.Cured).Select(e => e.ConditionId)];
+        Assert.Equal(cured, shown.Ends is null ? [.. shown.Cures] : [.. shown.Cures, shown.Ends]);
+    }
+
+    /// <summary>A name that cannot be honoured is refused before anything is paid, in the check, the command and the preview alike.</summary>
+    [Theory]
+    [InlineData("frightened", "dazed")] // on the list, not held
+    [InlineData("prone", "dazed prone")] // held, not on the list: the stand needs no name
+    [InlineData("grappled", "dazed grappled")]
+    [InlineData("", "dazed")]
+    public void A_condition_that_cannot_be_ended_is_refused(string named, string held)
+    {
+        var s = Scene(5, held);
+
+        AssertRefused(R, s, Naming(named), CommandError.InvalidOption);
+        Assert.Equal(CommandError.InvalidOption, AbilityUse.CheckTarget(R, s, H, PatchUp, new SelfTarget(), cure: "cond." + named));
+        Assert.Equal(CommandError.InvalidOption, AbilityUse.Preview(R, s, H, PatchUp, new SelfTarget(), cure: "cond." + named).Error);
+    }
+
+    /// <summary>Only the heal the talent is on takes a name: not Patch Up without it, another ability, or an attack that opens a fight.</summary>
+    [Fact]
+    public void A_name_is_refused_where_no_talent_ends_a_condition()
+    {
+        AssertRefused(R, Scene(5, "dazed", "talent.vanguard.pivot"), Naming("dazed"), CommandError.InvalidOption);
+        AssertRefused(R, Scene(5, "dazed", null), Naming("dazed"), CommandError.InvalidOption);
+        AssertRefused(R, Scene(5, "dazed"), Naming("dazed") with { AbilityId = "act.dodge" }, CommandError.InvalidOption);
+        var attack = new UseAbilityCommand(H, Attack, new UnitsTarget([F]), AttackMode.Unarmed);
+        AssertRefused(R, With(Calm(5), "dazed"), attack with { Cure = Catalogue.Dazed }, CommandError.InvalidOption);
+        Ok(With(Calm(5), "dazed"), command: attack);
+    }
+
+    /// <summary>What another unit holds is not the hero's: it neither allows the use at full HP nor can be named.</summary>
+    [Fact]
+    public void A_condition_of_the_foe_does_not_count()
+    {
+        static GameState FoeDazed(int hp) => Conditions.Insert(R, Scene(hp, ""), Catalogue.Dazed, F, new EffectSource(H), ConditionInsert.None).Next;
+
+        AssertRefused(R, FoeDazed(31), Use, CommandError.FullHealth);
+        AssertRefused(R, FoeDazed(5), Naming("dazed"), CommandError.InvalidOption);
+    }
+
+    /// <summary>The place of a bad mode: after the reasons of the action bar, before those of the target.</summary>
+    [Fact]
+    public void A_bad_name_comes_after_the_action_bar_and_before_the_target()
+    {
+        AssertRefused(R, Scene(31, ""), Naming("dazed"), CommandError.FullHealth);
+        AssertRefused(R, Pools.Spend(R, Scene(5, "dazed"), H, Pool, 1).Next, Naming("prone"), CommandError.NoUsesLeft);
+        AssertRefused(R, Scene(5, "dazed"), Naming("frightened") with { Target = new UnitsTarget([F]) }, CommandError.InvalidOption);
+    }
+
+    /// <summary>
+    /// Out of combat the tick's own damage comes before the heal, so at full HP the heal ends a named Bleeding and the talent
+    /// leaves Dazed to its duration, one turn, which the same tick counts; a named Dazed ends beside it.
+    /// </summary>
+    [Theory]
+    [InlineData("bleeding", "bleeding:Cured dazed:Expired")]
+    [InlineData("dazed", "bleeding:Cured dazed:Cured")]
+    public void Out_of_combat_a_name_is_met_after_the_ticks_damage(string named, string ended) =>
+        Assert.Equal(ended, Ended(Ok(With(Calm(31), "bleeding dazed"), command: Naming(named))));
+
+    /// <summary>
+    /// pin: a tick checks its command again after its turn-start steps. A named condition whose window has ended there refuses
+    /// the use, with nothing spent; unnamed and hurt, the use goes on. No M1 record gives such a window to one of the three.
+    /// </summary>
+    [Fact]
+    public void A_named_condition_that_the_tick_itself_ends_refuses_the_use()
+    {
+        var s = Passing(5);
+        AssertRefused(R, s, Naming("dazed"), CommandError.InvalidOption);
+        Assert.Equal("", Held(Ok(s).State));
+    }
+
+    /// <summary>
+    /// pin: likewise at full HP, unnamed: once the only condition has ended there, the talent has nothing to do. The preview does
+    /// not run that step, so it says yes.
+    /// </summary>
+    [Fact]
+    public void At_full_HP_a_condition_that_the_tick_itself_ends_refuses_the_use()
+    {
+        var s = Passing(31);
+        AssertRefused(R, s, Use, CommandError.FullHealth);
+        Assert.Equal(CommandError.None, AbilityUse.Preview(R, s, H, PatchUp, new SelfTarget()).Error);
+    }
+
+    // Out of combat, Dazed by a window that ends in the next tick's turn-start step.
+    private static GameState Passing(int hp) => Conditions.Insert(
+        R, Calm(hp), Catalogue.Dazed, H, new EffectSource(F), new ConditionInsert(Duration: [new DurationTerm.UntilSourceTurnStart()])).Next;
 }

@@ -157,15 +157,19 @@ public static partial class AbilityUse
     /// <see cref="CommandError.TooClose"/>, then <see cref="CommandError.OutOfRange"/>); the rest is unchanged. The verb
     /// opt-out (<paramref name="declineVerb"/>; M1-16c-2 lead's call 6) is <see cref="CommandError.InvalidOption"/> on an
     /// ability that is not a weapon attack (with the mode's refusal), and, once <see cref="WeaponAttack.Ready"/> passes,
-    /// on a weapon attack that is not <see cref="WeaponAttack.Declinable"/>.
+    /// on a weapon attack that is not <see cref="WeaponAttack.Declinable"/>. The condition a talent on the heal is to end
+    /// (<paramref name="cure"/>; M1-21b, VG 7.6) is <see cref="CommandError.InvalidOption"/>, straight after the mode's
+    /// refusal and so before the shape, unless the ability heals, a talent of the user ends that condition on it, and the user
+    /// holds it before the heal (<see cref="HealRider.Allows"/>). If the heal itself ends it first, the talent ends nothing
+    /// else.
     /// </summary>
     public static CommandError CheckTarget(
         RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null,
-        bool declineVerb = false)
+        bool declineVerb = false, string? cure = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
-        return Targetable(rules, View(rules, s, user, abilityId, target), user, abilityId, target, mode, declineVerb);
+        return Targetable(rules, View(rules, s, user, abilityId, target), user, abilityId, target, mode, declineVerb, cure);
     }
 
     /// <summary>
@@ -439,7 +443,7 @@ public static partial class AbilityUse
     /// <summary><see cref="CheckTarget"/> on a view already taken.</summary>
     internal static CommandError Targetable(
         RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null,
-        bool declineVerb = false)
+        bool declineVerb = false, string? cure = null)
     {
         var usable = Usable(rules, s, user, abilityId);
         if (usable != CommandError.None)
@@ -455,6 +459,12 @@ public static partial class AbilityUse
         var holder = s.FindUnit(user)!;
         var ability = rules.Ability(abilityId);
         if ((mode is not null || declineVerb) && !ability.WeaponAttack)
+        {
+            return CommandError.InvalidOption;
+        }
+
+        // M1-21b (VG 7.6): the condition a talent on the heal is to end, held before the heal.
+        if (cure is not null && (ability.Heal is null || !HealRider.Of(rules, holder, abilityId).Allows(s, user, cure)))
         {
             return CommandError.InvalidOption;
         }
