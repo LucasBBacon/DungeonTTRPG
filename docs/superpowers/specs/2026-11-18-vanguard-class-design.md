@@ -1075,10 +1075,10 @@ condition (`UseAbilityCommand.Cure`), which it must hold before the heal;
 if the heal itself ends that one, the talent ends no other. Unnamed, it
 is the first still held of Dazed, Frightened, Bleeding. The stand uses no
 movement and no action, at speed 0 too (a Grappled hero stands and stays
-Grappled), and provokes nothing. At full HP Patch Up is refused unless one of the three
-or Prone is held. A hero whose bonus action is denied has no Patch Up:
-Stunned, or Dazed after its action. Decided by the lead under the owner's
-standing delegation.
+Grappled), and provokes nothing. At full HP Patch Up is refused unless
+one of the three or Prone is held. A hero whose bonus action is denied
+has no Patch Up: Stunned, or Dazed after its action. Decided by the lead
+under the owner's standing delegation.
 
 **Level 2, M2:** Drive Through, Pivot, **Low Cut** (adds). Grim Resolve
 moves to level 7.

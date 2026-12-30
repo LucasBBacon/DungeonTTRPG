@@ -6047,8 +6047,8 @@ PRs for M1-21.
 **What was built.** The Vanguard's three level-2 talents (Drive Through, Grim Resolve, Pivot) and its level-3 subclass, the
 Weaponmaster with Practised Hand, are content records, with their texts in the game's words and the checks that hold them to
 the design. **Nothing changes on screen or in play:** no hero can reach level 2 before M1-21f, and no rule acts a talent
-before M1-21b. Rules stay 42 and save stays 29, so saves and command logs still load. Done-when boxes 4, 6 and 7 of M1-21 are
-ticked.
+before M1-21b. Rules stay 42 and save stays 29, so saves and command logs still load [since M1-21b they do not: save version 30
+refuses them]. Done-when boxes 4, 6 and 7 of M1-21 are ticked.
 
 The texts, for a read by the owner:
 

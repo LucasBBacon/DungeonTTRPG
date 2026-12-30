@@ -507,8 +507,9 @@ and `damage.flat.opening` join the allow-list of
 `damage.extraDice`: it asks only the class's own options.
 
 Carried from M1-21b: Clear Head (Shade design 7.6) needs a talent record alone, with the kinds `condition.end` and
-`stand.free`, `modifies` the Respite feature and `ends` Poisoned and Bleeding: `HealRider` reads it on any feature whose
-linked ability heals, as Respite's does.
+`stand.free`, `modifies` the Respite feature and `ends` Poisoned and Bleeding, if Respite is a class feature with its own
+linked ability that heals: that is all `HealRider` reads. Shade design 7.3 lists Respite as an option of Tricks; written
+so, the talent loads and does nothing until `HealRider` reads options too.
 
 Carried from M1-19a (final review, deferred;
 [README notes](README.md#m1-19a-notes-for-owners)): the class checks have no
