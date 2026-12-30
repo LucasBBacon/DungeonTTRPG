@@ -26,6 +26,12 @@ public static class ClassEffectKinds
     /// <summary>The target is pushed: a kind of Press, and of the Empower lines that push (VG 6.5, 6.6).</summary>
     public const string Push = "forcedMovement.push";
 
+    /// <summary>The target may be pulled in place of a push: a kind of the talent that lets it be (VG 7.6, Pivot).</summary>
+    public const string Pull = "forcedMovement.pull";
+
+    /// <summary>The target may be shifted around the user in place of a push: a kind of the same talent (VG 7.6).</summary>
+    public const string Shift = "forcedMovement.shift";
+
     /// <summary>A Technique paid for on Press or Empower gives Momentum (VG 6.7): the kind of the feature that does.</summary>
     public const string MomentumLoad = "momentum.load";
 
@@ -82,9 +88,9 @@ public static class ClassEffectKinds
             EmpowerFree,
             MomentumFree,
             ExtraDice,
-            "forcedMovement.pull",
+            Pull,
             Push,
-            "forcedMovement.shift",
+            Shift,
             "heal.recovery",
             MomentumLoad,
             StopsMovement,
