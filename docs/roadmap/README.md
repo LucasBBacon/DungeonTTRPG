@@ -6281,9 +6281,9 @@ Plan calls, in short (the plan gives the reasons):
 Behaviour changes: none for a hero without Pivot. Every older test keeps its expected values, but for the two new fields in a
 saved frame, the two version pins, and Pivot's row in `GrimResolveReplayTests`, which says that no other pick acts.
 
-Test numbers that moved: Core.Tests 10,055 → 10,158 (by task: 10,081, 10,085, 10,149, 10,158, 10,158); Analyzers.Tests 308, unchanged. New
-files: `OnHitTalentFrameTests`, `PivotTests`, `PivotCleaveTests`, `PivotReplayTests`, `PivotKit`. The content did not change,
-so the content hashes and the name list did not move.
+Test numbers that moved: Core.Tests 10,055 → 10,160 (by task: 10,081, 10,085, 10,149, 10,158, 10,158; the fix wave: 10,160); Analyzers.Tests 308,
+unchanged. New files: `OnHitTalentFrameTests`, `PivotTests`, `PivotCleaveTests`, `PivotReplayTests`, `PivotKit`. The content did
+not change, so the content hashes and the name list did not move.
 
 | Id | Built in M1-21c | Left |
 |---|---|---|

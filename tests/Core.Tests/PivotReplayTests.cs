@@ -20,8 +20,8 @@ public class PivotReplayTests
 
     private static Unit Made(string? talent = Pivot) => ClassFixtures.Levelled(1, 1, 1, 2, talent);
 
-    private static MomentumReplayTests.Played Play(string weapon, ulong seed, Action<GameState, StepResult>? look = null, string? talent = Pivot) =>
-        MomentumReplayTests.Play(weapon, seed, look, Made(talent));
+    private static MomentumReplayTests.Played Play(string weapon, ulong seed, Action<GameState, StepResult>? look = null) =>
+        MomentumReplayTests.Play(weapon, seed, look, Made());
 
     /// <summary>
     /// For a weapon of each kind, the first fight in which a question about the push is answered with another move, on a Cleave's hit
@@ -79,8 +79,9 @@ public class PivotReplayTests
     /// <summary>
     /// Whatever is answered, over 300 seeds of each weapon: Press taken on the hero's turn asks about exactly the places the target
     /// can go to on this open field: a free square next to both it and the hero, or, from 2 squares away, toward the hero. (There
-    /// always is one here; <see cref="PivotTests.With_no_other_move_the_push_lands_unasked"/> is the other case.) The answer moves it there, if it still stands, and the weapon then does not push; nothing is paid for in that command. Off the
-    /// hero's turn every forced move is a push. Each case is met.
+    /// always is one here; <see cref="PivotTests.With_no_other_move_the_push_lands_unasked"/> is the other case.) The answer
+    /// moves it there, if it still stands, and the weapon then does not push; nothing is paid for in that command. Off the hero's
+    /// turn every forced move is a push. Each case is met.
     /// </summary>
     [Fact]
     public void Every_question_and_every_answer_follows_the_rule()

@@ -476,24 +476,33 @@ public class PivotTests
         Assert.Equal(PropertyRules.AdamantId, Assert.Single(r.Events.OfType<ItemChargeSpent>()).Pool);
     }
 
-    /// <summary>A save at the question goes on as without it, whatever the answer.</summary>
+    /// <summary>
+    /// A save at the question goes on as without it, whatever the answer. What paid for Press is kept: the hit gives Momentum when
+    /// a Technique did, and none when Momentum did.
+    /// </summary>
     [Theory]
-    [InlineData(Longsword, 2)]
-    [InlineData(Warhammer, 2)]
-    [InlineData(Pike, 3)]
-    public void A_save_at_the_question_goes_on_the_same(string weapon, int x)
+    [InlineData(Longsword, 2, ChargePayer.Paid)]
+    [InlineData(Warhammer, 2, ChargePayer.Paid)]
+    [InlineData(Pike, 3, ChargePayer.Paid)]
+    [InlineData(Longsword, 2, ChargePayer.Momentum)]
+    public void A_save_at_the_question_goes_on_the_same(string weapon, int x, ChargePayer payer)
     {
-        var s = Asked(seed => Make(seed, weapon, ToughFoe(2, x, 1))).State;
+        bool free = payer == ChargePayer.Momentum;
+        var hit = Attack(Hitting(seed => Holding(Make(seed, weapon, ToughFoe(2, x, 1)), free ? new Momentum(F, 1) : null)));
+        var s = Taken(R, hit, free ? Resolution.TakeFree : Resolution.Take).State;
         string json = Snapshot.Save(s);
         var loaded = Snapshot.Load(json);
         Assert.Equal(json, Snapshot.Save(loaded));
         Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
+        Assert.Equal(payer, loaded.Resolution!.Payer);
         Assert.True(s.Pending!.Options.Length >= 2);
         foreach (int option in s.Pending.Options)
         {
             var (kept, again) = (Answer(R, s, option), Answer(R, loaded, option));
             Assert.Equal(HeroReplayTests.Canon([.. kept.Events]), HeroReplayTests.Canon([.. again.Events]));
             Assert.Equal(Snapshot.Save(kept.State), Snapshot.Save(again.State));
+            Assert.Equal(free ? null : new Momentum(F, Momentum.Fresh), Held(again.State));
+            Assert.Equal(free ? 0 : 1, again.Events.OfType<MomentumGained>().Count());
         }
     }
 

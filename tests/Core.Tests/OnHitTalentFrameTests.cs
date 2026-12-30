@@ -128,6 +128,22 @@ public class OnHitTalentFrameTests
         Assert.Contains(message, ex.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A payer that is no member of its enum is refused by the state check and by the digest. No save can hold one, so both are asked
+    /// directly.
+    /// </summary>
+    [Fact]
+    public void An_undefined_payer_is_refused()
+    {
+        static void Check(GameState s) =>
+            GameState.CheckRunState(s.Units, s.Hero, s.Combat, s.Ended, s.NextEventSeq, s.Pending, s.Resolution, s.Moving, s.Items);
+        var s = Asked();
+        Check(s);
+        var bad = s with { Resolution = s.Resolution! with { Payer = (ChargePayer)99 } };
+        Assert.Contains("a taken charge has a payer", Assert.Throws<ArgumentException>(() => Check(bad)).Message, StringComparison.Ordinal);
+        Assert.Contains("Unknown payer 99", Assert.Throws<ArgumentException>(() => StateDigest.Of(bad)).Message, StringComparison.Ordinal);
+    }
+
     /// <summary>A user that paid with Momentum may not hold one; one that paid the pool may, against any unit (VG 6.7).</summary>
     [Fact]
     public void A_Momentum_that_did_not_pay_may_be_held()

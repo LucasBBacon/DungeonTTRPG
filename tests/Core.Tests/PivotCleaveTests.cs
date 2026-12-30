@@ -175,8 +175,11 @@ public class PivotCleaveTests
     {
         var s = Played(seed => Two(seed, new GridPos(2, 0), new GridPos(2, 1), hp), Resolution.Decline, Resolution.Take).State;
         Assert.Equal(hp == 1, s.FindUnit(F) is null);
-        Assert.Equal(X, s.Resolution!.Secondary);
         var loaded = Snapshot.Load(Snapshot.Save(s));
+        var frame = loaded.Resolution!;
+        Assert.Equal(
+            (DecisionKind.OnHitTalent, Pivot, Press, X, ChargePayer.Paid),
+            (loaded.Pending!.Kind, frame.Candidate, frame.Taken, frame.Secondary, frame.Payer!.Value));
         foreach (int option in s.Pending!.Options)
         {
             var (kept, again) = (Answer(R, s, option), Answer(R, loaded, option));

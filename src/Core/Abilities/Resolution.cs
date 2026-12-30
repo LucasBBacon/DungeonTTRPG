@@ -90,7 +90,8 @@ internal static class Resolution
     /// the target's roll event and everything after it wait for <see cref="Continue"/>. A weapon hit may suspend at step 7
     /// instead, after <see cref="AttackRolled"/>, on a <see cref="DecisionKind.OnHit"/> decision for the user (same
     /// options, or with <c>2 = take free</c> beside or in place of <c>1</c>, M1-20f; source the user's square); its
-    /// damage and everything after it wait for <see cref="ContinueOnHit"/>.
+    /// damage and everything after it wait for <see cref="ContinueOnHit"/>, or, when the ability taken there asks about a
+    /// talent (<see cref="DecisionKind.OnHitTalent"/>, M1-21c), for <see cref="ContinueOnTalent"/>.
     /// </para>
     /// <para>
     /// For an <paramref name="opener"/> (plan calls 6 and 8; M1-10 rulings record 5, step 8), <paramref name="s"/> is the
@@ -1658,7 +1659,7 @@ internal static class Resolution
         }
 
         // What the hit's own charge leaves is written here, before step 12: a Cleave may stop at its own step 7, and
-        // ContinueOnHit then goes on without coming back to this hit.
+        // ContinueOnHit, or ContinueOnTalent after it (M1-21c), then goes on without coming back to this hit.
         s = EmpowerRules.Applied(s, use.User, target, plan, events);
         s = MomentumRules.Set(rules, s, use.User, target, free ? null : charge, events);
 

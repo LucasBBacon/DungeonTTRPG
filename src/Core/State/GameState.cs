@@ -475,7 +475,7 @@ public sealed record GameState(
                 && pending?.Kind is not (DecisionKind.Reaction or DecisionKind.OnHit or DecisionKind.OnHitTalent))
             {
                 throw new ArgumentException(
-                    "Invalid combat: the before-round-1 marker is set with no pending reaction or on-hit decision and no run end.",
+                    "Invalid combat: the before-round-1 marker is set with no pending reaction, on-hit or talent decision and no run end.",
                     nameof(combat));
             }
         }
