@@ -44,6 +44,12 @@ public static class ClassEffectKinds
     /// </summary>
     public const string EndCondition = "condition.end";
 
+    /// <summary>
+    /// The subject stands up from Prone at no movement (VG 7.6): a kind of a talent on a healing ability, which acts after
+    /// the heal.
+    /// </summary>
+    public const string StandFree = "stand.free";
+
     /// <summary>What no class may grant (CL 6.3), ordinal.</summary>
     public static ImmutableArray<string> Forbidden { get; } =
         [
@@ -87,7 +93,7 @@ public static class ClassEffectKinds
             "save.disadvantage",
             "shove.free",
             "skewer.pastAlly",
-            "stand.free",
+            StandFree,
             Empower,
             "verb.pry.turn",
         ];

@@ -258,7 +258,8 @@ public sealed record TurnStartLost(UnitId Unit, int ThisFight) : GameEvent;
 /// <summary>
 /// <paramref name="Unit"/> stood up from prone (M1-13a plan call 1), by <paramref name="Route"/> (M1-13b plan call 4). It
 /// raises the rule event <c>unitStood</c>, whose subject is the unit that stood; Prone's <c>trigger</c> term then ends it.
-/// Raised by <see cref="StandCommand"/>, and by a successful <see cref="EscapeCommand"/> for a Prone unit (<see cref="StandRoute.Free"/>).
+/// Raised by <see cref="StandCommand"/>, and, with <see cref="StandRoute.Free"/>, for a Prone unit by a successful
+/// <see cref="EscapeCommand"/> and by a talent on a heal (M1-21b; VG 7.6).
 /// </summary>
 public sealed record UnitStood(UnitId Unit, StandRoute Route) : GameEvent;
 
@@ -271,7 +272,10 @@ public enum StandRoute
     /// <summary>By the action, with movement left below the stand cost (the stand gap); movement is unchanged.</summary>
     Action,
 
-    /// <summary>Free: stood for free by a successful Escape (CO 18.4; <see cref="EscapeCommand"/>); movement is unchanged.</summary>
+    /// <summary>
+    /// Free: stood for free by a successful Escape (CO 18.4; <see cref="EscapeCommand"/>), or by a talent on a heal
+    /// (M1-21b; VG 7.6); movement is unchanged.
+    /// </summary>
     Free,
 }
 

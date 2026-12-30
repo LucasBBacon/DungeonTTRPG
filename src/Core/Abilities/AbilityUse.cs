@@ -95,7 +95,8 @@ public static partial class AbilityUse
     /// (<see cref="Pools.CheckSpend"/>: <see cref="CommandError.NoUsesLeft"/>, then
     /// <see cref="CommandError.CampSpendUsed"/>); last, for an ability that heals,
     /// <see cref="CommandError.FullHealth"/> (M1-20b plan call 9: the user's HP is at its maximum, on the HP stored before
-    /// a tick's own damage). Otherwise <see cref="CommandError.None"/>. Out of combat, whether a use
+    /// a tick's own damage; not when a talent on the heal would act, M1-21b, <see cref="HealRider.Acts"/>).
+    /// Otherwise <see cref="CommandError.None"/>. Out of combat, whether a use
     /// opens a fight depends on its target, so the bar reads both views: the ability is usable when it is usable on the
     /// tick view or on the combat-start view (<see cref="Turns.CombatStartView"/>), and otherwise the tick view's code is
     /// returned.
@@ -291,7 +292,11 @@ public static partial class AbilityUse
         }
 
         // M1-20b plan call 9 (VG 7.2): as a potion, a heal is refused when there is nothing to gain, so no one pays for it.
-        return ability.Heal is not null && unit.Hp >= HitPoints.Max(rules, s, user) ? CommandError.FullHealth : CommandError.None;
+        // M1-21b: a talent on the heal that would act is something to gain (VG 7.6).
+        return ability.Heal is not null && unit.Hp >= HitPoints.Max(rules, s, user)
+            && !HealRider.Of(rules, unit, abilityId).Acts(s, user)
+            ? CommandError.FullHealth
+            : CommandError.None;
     }
 
     /// <summary>

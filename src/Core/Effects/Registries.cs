@@ -49,7 +49,10 @@ public sealed class NumberBaseArgs
         Unit = unit;
     }
 
-    /// <summary>The rules in force, for a content pool's maximum, which the unit's class decides (<see cref="ClassModel.Classes.PoolMax"/>).</summary>
+    /// <summary>
+    /// The rules in force, for a content pool's maximum, which the unit's class and its picks decide
+    /// (<see cref="ClassModel.Classes.PoolMax"/>).
+    /// </summary>
     internal RulesContext Rules => _rules;
 
     /// <summary>The state the number is folded on.</summary>

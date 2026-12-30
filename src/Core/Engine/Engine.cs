@@ -285,7 +285,8 @@ public enum CommandError
 
     /// <summary>
     /// The unit is at its maximum HP already, so a potion, or an ability that heals (M1-20b plan call 9), would heal
-    /// nothing. For an ability it is the last reason of the action-bar stage (<see cref="AbilityUse.CheckUsable"/>).
+    /// nothing. An ability is not refused when a talent on its heal would act (M1-21b). For an
+    /// ability it is the last reason of the action-bar stage (<see cref="AbilityUse.CheckUsable"/>).
     /// </summary>
     FullHealth,
 

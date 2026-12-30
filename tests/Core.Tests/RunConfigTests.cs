@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_forty_two()
+    public void Gen_version_is_one_and_rules_version_is_forty_three()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-20f: a paid Press or Empower gives Momentum.
-        Assert.Equal(42, RulesVersion.Current);
+        // M1-21b: Grim Resolve acts on Patch Up.
+        Assert.Equal(43, RulesVersion.Current);
     }
 }
