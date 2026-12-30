@@ -436,7 +436,9 @@ public class MoveFramePersistenceTests
         // What Provoke holds in 14b: the Hidden end of an attacking reactor (Task 5's report), within the set.
         Assert.All(frame.Held, e => Assert.IsType<ConditionEnded>(e));
 
-        // Not held, as for a suspended use: Stand and Escape are commands, never raised inside a walk.
+        // Not held, as for a suspended use: Stand and Escape are commands, and so is a use that heals with Grim Resolve, which
+        // raises UnitStood too (M1-21b). None runs inside a walk, and the heal never suspends: it has no resolve and no damage
+        // (AbilityRules.CheckHeal). A step that lets a heal ask a question must add UnitStood to the held set.
         foreach (var e in new GameEvent[] { new UnitStood(P1, StandRoute.Movement), new GrappleEscaped(P1, E3) })
         {
             var s = Holding(e);

@@ -201,7 +201,7 @@ public class CommandLogTests
     [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1")]
     [InlineData("{\"type\":\"swapHands\",\"unit\":1")]
     [InlineData("{\"type\":\"shortRest\"")]
-    public void Verb_opt_out_on_another_command_is_refused(string open)
+    public void Verb_opt_out_or_a_cure_on_another_command_is_refused(string open)
     {
         // The line itself loads without the field.
         CommandLog.Load(Log(open + "}"));

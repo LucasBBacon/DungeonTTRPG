@@ -149,9 +149,9 @@ public sealed record Unit(
 }
 
 /// <summary>
-/// A unit's class (M1-19b; CL 7.3): <see cref="Id"/> is the class record's id, and <see cref="Stances"/> the ids of the
+/// A unit's class (M1-19b; CL 7.4): <see cref="Id"/> is the class record's id, and <see cref="Stances"/> the ids of the
 /// stances the unit has learned, ordinal-sorted and distinct; an uninitialised array is held as an empty one. The picks of
-/// the unit's level-ups (M1-21b; CL 7.3) are <see cref="Talents"/>, talent ids held as the stances are, and
+/// the unit's level-ups (M1-21b; CL 7.3, 7.4) are <see cref="Talents"/>, talent ids held as the stances are, and
 /// <see cref="Subclass"/>, the subclass id or null. A unit may lack a pick of its level: a level-up may still wait for its
 /// choice. The class level is <see cref="UnitStats.Level"/>. <see cref="GameState.Create"/> checks the form of the ids and
 /// the first level of each kind of pick, not that an id names a record or that the class offers it: that needs the rules
@@ -2306,9 +2306,9 @@ public sealed record GameState(
     }
 
     // M1-19b plan calls 1 to 3: a class and its stances are content ids, the stances ordinal-sorted and distinct, on a party
-    // unit of a built class level. The picks are of the unit's level-ups (M1-21b; CL 7.3): talents in the form of the stances,
-    // from level 2, and a subclass id, from level 3. A unit may lack a pick of its level. That an id names a record, and that
-    // the class offers it, needs the rules, so it is not checked here.
+    // unit of a built class level. The picks are of the unit's level-ups (M1-21b; CL 7.3, 7.4): talents in the form of the
+    // stances, from level 2, and a subclass id, from level 3. A unit may lack a pick of its level. That an id names a
+    // record, and that the class offers it, needs the rules, so it is not checked here.
     private static void CheckClass(Unit unit, UnitStats st, string who, string units)
     {
         if (unit.Class is not { } held)

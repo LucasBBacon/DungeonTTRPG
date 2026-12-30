@@ -58,7 +58,7 @@ public class UnitClassStateTests
     }
 
     [Fact]
-    public void The_class_id_and_each_stance_reach_the_digest()
+    public void The_class_id_each_stance_each_talent_and_the_subclass_reach_the_digest()
     {
         UnitClass?[] held =
         [

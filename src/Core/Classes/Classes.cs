@@ -9,7 +9,7 @@ using Dungeon.Core.Effects;
 namespace Dungeon.Core.ClassModel;
 
 /// <summary>
-/// The records of a unit's picks (M1-21b; CL 7.3): its talents, in the order the unit holds them, and its subclass, or null.
+/// The records of a unit's picks (M1-21b; CL 7.3, 7.4): its talents, in the order the unit holds them, and its subclass, or null.
 /// <see cref="Classes.Picks"/> reads them.
 /// </summary>
 public sealed record ClassPicks(ImmutableArray<TalentDefinition> Talents, SubclassDefinition? Subclass)
@@ -22,7 +22,7 @@ public sealed record ClassPicks(ImmutableArray<TalentDefinition> Talents, Subcla
 }
 
 /// <summary>
-/// What a unit's class and its picks give it, read from their records and never stored (M1-19b, M1-21b; CL 7.3, 12.1).
+/// What a unit's class and its picks give it, read from their records and never stored (M1-19b, M1-21b; CL 7.3, 7.4, 12.1).
 /// </summary>
 public static class Classes
 {

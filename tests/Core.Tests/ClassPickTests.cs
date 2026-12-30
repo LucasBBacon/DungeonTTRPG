@@ -8,7 +8,7 @@ using static Dungeon.Core.Tests.ClassRecordKit;
 namespace Dungeon.Core.Tests;
 
 /// <summary>
-/// M1-21b Task 2: what a unit's talents and subclass give it (CL 7.3; VG 7.6, 7.9, 8.1): the effect kinds
+/// M1-21b Task 2: what a unit's talents and subclass give it (CL 7.3, 7.4; VG 7.6, 7.9, 8.1): the effect kinds
 /// (<see cref="RulesContext.HasFeatureKind"/>) and the pools (<see cref="Classes.PoolMax"/>), read from the records.
 /// </summary>
 public class ClassPickTests

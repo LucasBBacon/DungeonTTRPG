@@ -66,7 +66,10 @@ public enum ConditionEndReason
     /// <summary>It was the consumed source of a <c>transform</c> (CO 9.1; M1-12b plan call 4).</summary>
     Transformed,
 
-    /// <summary>A cure ended it (CO 8; M1-13a plan call 1).</summary>
+    /// <summary>
+    /// A cure ended it (CO 8; M1-13a plan call 1), or a talent on a heal did (M1-21b; VG 7.6, Grim Resolve), which needs no
+    /// <c>cures</c> entry in the condition's record.
+    /// </summary>
     Cured,
 
     /// <summary>Its holder and its source were separated by more than 1 square (Grappled, CO 18; M1-13a plan call 1).</summary>

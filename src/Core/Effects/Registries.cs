@@ -234,8 +234,9 @@ public static class RuleEvents
     /// triggers answer it; plan call 14); <c>unitMoved</c>, raised by
     /// <see cref="UnitMoved"/> (a unit finished a move; the subject is that unit); <c>grappleEscaped</c> and
     /// <c>unitStood</c>, raised by <see cref="GrappleEscaped"/> and <see cref="UnitStood"/> (the subject is the unit that
-    /// escaped or stood; M1-13a plan call 1: registered then; <see cref="UnitStood"/> is raised by Stand, M1-13b plan call 4, and <see cref="GrappleEscaped"/> by M1-14). <c>docs/effects-vocabulary.md</c>
-    /// section 6 keeps the same table.
+    /// escaped or stood; M1-13a plan call 1: registered then; <see cref="UnitStood"/> is raised by Stand
+    /// (M1-13b plan call 4), by an Escape that stands the unit up (M1-14a) and by a heal with a talent that does (M1-21b;
+    /// VG 7.6, Grim Resolve), and <see cref="GrappleEscaped"/> by an Escape). <c>docs/effects-vocabulary.md</c> section 6 keeps the same table.
     /// </summary>
     public static ImmutableArray<RuleEvent> Core { get; } =
         [

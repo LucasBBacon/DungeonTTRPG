@@ -86,20 +86,21 @@ public class GrimResolveReplayTests
 
     /// <summary>
     /// No pick does anything yet but Grim Resolve on Patch Up: the fights of <see cref="MomentumReplayTests"/>, which ask every older
-    /// question about what a hero's class gives it, give the same commands, events and end for a level-3 hero with any picks as for
-    /// one without, the picks themselves apart.
+    /// question about what a hero's class gives it, give the same commands, events and end for a hero with any picks as for one of
+    /// its level without, the picks themselves apart: a level-3 hero with both, and a level-2 hero, which has a talent alone.
     /// </summary>
     [Theory]
-    [InlineData("talent.vanguard.drive_through")]
-    [InlineData(Grim)]
-    [InlineData("talent.vanguard.pivot")]
-    public void A_fight_without_Patch_Up_is_the_same_with_any_picks(string talent)
+    [InlineData(3, "talent.vanguard.drive_through", Master)]
+    [InlineData(3, Grim, Master)]
+    [InlineData(3, "talent.vanguard.pivot", Master)]
+    [InlineData(2, Grim, null)]
+    public void A_fight_without_Patch_Up_is_the_same_with_any_picks(int level, string talent, string? subclass)
     {
         int cashed = 0;
         for (ulong seed = 1; seed <= 60; seed++)
         {
-            var plain = MomentumReplayTests.Play("item.weapon.longsword", seed, hero: ClassFixtures.Levelled(1, 1, 1, 3));
-            var picked = MomentumReplayTests.Play("item.weapon.longsword", seed, hero: ClassFixtures.Levelled(1, 1, 1, 3, talent, Master));
+            var plain = MomentumReplayTests.Play("item.weapon.longsword", seed, hero: ClassFixtures.Levelled(1, 1, 1, level));
+            var picked = MomentumReplayTests.Play("item.weapon.longsword", seed, hero: ClassFixtures.Levelled(1, 1, 1, level, talent, subclass));
 
             Assert.Equal(new CommandLog(seed, [.. plain.Commands]).Save(), new CommandLog(seed, [.. picked.Commands]).Save());
             Assert.Equal(HeroReplayTests.Canon(plain.Events), HeroReplayTests.Canon(picked.Events));
@@ -113,8 +114,9 @@ public class GrimResolveReplayTests
     }
 
     /// <summary>
-    /// Over 2,000 seeds: any HP, any of the conditions, in a fight and out of it, and any name or none. The outcome is the one that
-    /// the rules below give, a refusal changes nothing, in a fight the preview says the same, and the state loads as it was saved.
+    /// Over 2,000 seeds: any HP, any name or none, and any of the conditions: in a fight Bleeding, Dazed, Frightened, Prone and
+    /// Grappled, out of it Bleeding and Dazed. The outcome is the one that the rules below give, a refusal changes nothing, in a
+    /// fight the preview says the same, and the state loads as it was saved.
     /// </summary>
     [Fact]
     public void Whatever_the_hero_holds_the_rules_give_the_outcome()
@@ -166,13 +168,18 @@ public class GrimResolveReplayTests
             Assert.Equal(prone, r.Events.OfType<UnitStood>().SingleOrDefault() == new UnitStood(H, StandRoute.Free));
             Assert.Equal((hurt + healed, 0), (r.State.FindUnit(H)!.Hp, Pools.Current(R, r.State, H, "pool.second_wind")));
             Assert.Equal(StateDigest.Of(r.State), StateDigest.Of(Snapshot.Load(Snapshot.Save(r.State))));
+
+            // What is left stays on in a fight. A tick runs it out, since it is Dazed, which lasts one turn, and says so: an end
+            // without an event fails here.
+            string[] left = [.. held.Except(ended).Except([Catalogue.Prone]).Order()];
+            Assert.Equal(fight ? [] : left, r.Events.OfType<ConditionEnded>().Where(e => e.Reason == ConditionEndReason.Expired).Select(e => e.ConditionId));
+            Assert.Equal(fight ? left : [], r.State.Effects
+                .Where(e => e.Holder == H && e.EffectId != Conditions.ComposedId).Select(e => e.EffectId).Order());
             if (fight)
             {
                 var shown = preview.Heal!;
                 Assert.Equal((healed, chosen, prone), (shown.Healed, shown.Ends, shown.Stands));
                 Assert.Equal(bled ? [Catalogue.Bleeding] : [], shown.Cures.ToArray());
-                Assert.Equal(held.Except(ended).Except([Catalogue.Prone]).Order(), r.State.Effects
-                    .Where(e => e.Holder == H && e.EffectId != Conditions.ComposedId).Select(e => e.EffectId).Order());
             }
 
             string what = $"{(fight ? "fight" : "tick")}, {(hp == 31 ? "full" : "hurt")}, {(named is null ? "first" : "named")}: {(chosen is null ? "none" : "ends")}{(bled && named == Catalogue.Bleeding ? ", the heal ended it" : "")}";
