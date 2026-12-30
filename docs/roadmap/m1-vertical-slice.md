@@ -4519,6 +4519,10 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
   triggers (the `StopShort` reasons), with M1-30.
 - Carried from M1-20d (final review, CD-1): Press or Keep Back paid for a
   push that the arena lock stops at once, with M1-30, which has the box.
+- Carried from M1-21c: the squares that Pivot lists can give away a Hidden
+  unit: its square is missing from the shifts, and a pull that it blocks
+  is listed as a collision. When this step settles what the player may
+  know, it settles `PushChoice.Options` too.
 - Carried from M1-16e-4:
   - the Kiter's Step square against the arena lock and trap triggers,
     with M1-30;

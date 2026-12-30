@@ -374,7 +374,9 @@ Carried from M1-20f, the clauses of Momentum that need this step's records (VG 6
   unit's turn, so it does neither too. `MomentumRules.Set` asks only whose turn it is, so the first reaction attack that
   can happen on the hero's own turn needs a check of its own there.
 - The Square Up II pairing (VG 6.4 rule 2) lets a cash-in join a paid Square Up on one hit. `Resolution.ContinueOnHit`
-  ends a hit's questions at the first take, paid or free.
+  ends a hit's questions about its charges at the first take, paid or free. Since M1-21c a taken Press may ask once more, how
+  it moves the target (Pivot), and the hit then lands from `Resolution.ContinueOnTalent`. The frame names one `Taken` and one
+  `Payer`, so a paired charge needs a place there and an order against that question.
 - `naturalHighFree`, `surge.ramFree` and Arsenal's payable line are free effects too: one a hit, the player picks, and
   none of them sets Momentum.
 
@@ -986,7 +988,7 @@ unit and the pick, or the two counts). This step decides on such files with thos
 Carried from M1-21c: a load checks a saved question about a talent (`OnHitTalent`) by its shape, so it accepts options that
 the hit does not have and a talent that does not change the charge. The answer then throws (`InvalidOperationException` from
 `Resolution.ContinueOnTalent`). A payer changed from Momentum to Paid loads and gives Momentum. A first question rewritten as
-this one loads too, and its Press lands unpaid. This step decides on such files with those above.
+this one loads too: its Press lands unpaid and gives Momentum. This step decides on such files with those above.
 
 **Done when:**
 - [ ] `SlotEquivalence`, kill-fuzz, `LoadPathKillFuzz`,

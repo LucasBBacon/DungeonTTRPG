@@ -760,7 +760,7 @@ public sealed record GameState(
 
         if (!asking)
         {
-            throw new ArgumentException("Invalid run: an ability use is suspended with no reaction or on-hit decision pending.", param);
+            throw new ArgumentException("Invalid run: an ability use is suspended with no reaction, on-hit or talent decision pending.", param);
         }
 
         if (combat is null)

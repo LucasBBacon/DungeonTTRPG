@@ -5738,7 +5738,8 @@ answer 21, since Empower deals no damage. The owner has not ruled on the rest.
 
 FYIs for the owner (no answer needed):
 - A weapon's own charge (Thunderous), Empower, Hew and Press are asked about one after the other, in this order; the first
-  one taken ends the hit's questions. One panel is M1-25's.
+  one taken ends the hit's questions. One panel is M1-25's. [Since M1-21c a Press taken by a hero with Pivot asks once more,
+  how it moves the target.]
 - The attack preview still shows the attack with every charge declined. It does show what a mark changed: a pried foe's AC,
   a Nick throw's normal roll. The preview of a foe's opportunity attack is refused while the Lunge line holds that foe back.
 - A linked class ability that no row grants now fails the build (`content.CL122.UngrantedClassLink`). The roadmap said the
@@ -6261,8 +6262,8 @@ lead's decisions. The owner has not ruled on them, and each can still be changed
    shift 1.
 3. **Only moves that do something are listed.** A target next to the hero cannot be pulled; one 2 squares away cannot be
    shifted. A pull that another unit blocks is listed, since it deals the collision's 2 damage to both. If only the push is
-   left, the hit asks nothing and pushes. The push is always listed, also where it would move
-   nobody: from M1-30, a target that a push would stop at once before a trap can still be pulled or shifted.
+   left, the hit asks nothing and pushes. The push is always listed, also where it would move nobody: from M1-30, a target
+   that a push would stop at once before a trap can still be pulled or shifted.
 4. **Press for Momentum asks too,** and gives no new Momentum, as before.
 5. **On another unit's turn Press always pushes.** A reaction cannot ask before M1-25. The strike that opens a fight, before
    round 1, counts as the hero's own turn, so it asks.
@@ -6292,10 +6293,14 @@ not change, so the content hashes and the name list did not move.
 | W 7.6 (W-8) | the player's choice of a shift's end | Hook's shift: M2-03 |
 
 Carries, each also in its step: M1-21d and M1-21e (in M1-21); M1-23 (the suggestion's price of each move); M1-25 (the question
-on screen, and Pivot off turn); M1-30 (a push that stops short, with Pivot); M1-38 (the bot's answer); M2-03 (Hook's shift);
+on screen, and Pivot off turn); M1-30 (a push that stops short, with Pivot); M1-35 (what the listed squares
+tell of a Hidden unit); M1-38 (the bot's answer); M2-03 (Hook's shift);
 M2-04 (the ranks, Ram, two talents on one push); M2-23 (a saved question that the hit does not have).
 
-Final review: <!-- LEAD: outcome of the final review -->
+Final review: three areas (the rules in play, the state and the saves, the documents), nothing blocking and three minors: one
+comment and two older sentences in the documents. One reviewer played 40,000 random attacks with all 27 weapons against a
+separate calculation of the options and their ends, and found no difference; another saved and loaded at 2,555 questions.
+With the minors of the task reviews they were closed in one fix wave and one documents commit.
 
 Next step after merge: M1-21d (Drive Through).
 
