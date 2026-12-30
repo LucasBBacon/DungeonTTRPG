@@ -5,10 +5,17 @@ using Dungeon.Core.Stats;
 namespace Dungeon.Core.AbilityModel;
 
 /// <summary>
+/// What a hit's <c>onHit</c> ability was taken with (M1-21c; VG 6.7): <see cref="Paid"/>, its own cost;
+/// <see cref="Momentum"/>, the user's Momentum in place of it. Written by name.
+/// </summary>
+public enum ChargePayer { Paid, Momentum }
+
+/// <summary>
 /// An ability use suspended on an "ask me" reaction (M1-11 plan call 12; AB 7.3, 14.3), held in
 /// <see cref="GameState.Resolution"/> while a <see cref="DecisionKind.Reaction"/> decision is pending, or a weapon attack
 /// suspended on its step-7 <c>onHit</c> choice while a <see cref="DecisionKind.OnHit"/> decision is pending (M1-16b-2
-/// plan call 17).
+/// plan call 17), or on what a talent makes of the choice taken while a <see cref="DecisionKind.OnHitTalent"/> decision is
+/// (M1-21c).
 /// <see cref="User"/> used <see cref="AbilityId"/> on <see cref="Target"/>; the cost is paid and <see cref="Locked"/> holds
 /// the targets in unit order. <see cref="Index"/> is the current target, <c>Locked[Index]</c>, whose reaction window
 /// <see cref="Window"/> is open (an attack roll's or an own save's, M1-17e; null for an OnHit frame, which opens no window): its d20 is drawn (<see cref="Roll"/>) and <see cref="Setup"/> is the contest it meets.
@@ -43,6 +50,11 @@ namespace Dungeon.Core.AbilityModel;
 /// is the primary's Exploit dice, which the resumed Cleave still raises (0 without a secondary). A frame of any other
 /// ability holds false, null and 0.
 /// </para>
+/// <para>
+/// A frame that asks a hit's second question (M1-21c; <see cref="DecisionKind.OnHitTalent"/>) is an on-hit frame whose
+/// <see cref="Candidate"/> is the talent asked about, <see cref="Taken"/> the <c>onHit</c> ability the hit has already taken
+/// and <see cref="Payer"/> what it was taken with, so that the resume pays nothing. Any other frame holds null and null.
+/// </para>
 /// </summary>
 public sealed record AbilityFrame(
     UnitId User,
@@ -63,4 +75,6 @@ public sealed record AbilityFrame(
     bool Aim = false,
     bool DeclineVerb = false,
     UnitId? Secondary = null,
-    int PrimaryExploit = 0);
+    int PrimaryExploit = 0,
+    string? Taken = null,
+    ChargePayer? Payer = null);

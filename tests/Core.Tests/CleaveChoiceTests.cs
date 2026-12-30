@@ -232,7 +232,7 @@ public class CleaveChoiceTests
         var asked = AtTheCleave(seed => Two(seed, Vanguard(Hew), ToughFoe(2, 2, 0) with { Hp = 1 }));
         Assert.Null(asked.State.FindUnit(F));
         string json = Snapshot.Save(asked.State);
-        Assert.Contains("\"secondary\":3,\"primaryExploit\":0}", json);
+        Assert.Contains("\"secondary\":3,\"primaryExploit\":0,\"taken\":null,\"payer\":null}", json);
         var loaded = Snapshot.Load(json);
         Assert.Equal(json, Snapshot.Save(loaded));
         foreach (bool take in new[] { true, false })

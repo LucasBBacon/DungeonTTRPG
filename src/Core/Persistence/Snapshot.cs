@@ -55,6 +55,8 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 31 (M1-21c): weapon frames carry <c>taken</c> and <c>payer</c>, both null but for the pending kind
+    /// <c>OnHitTalent</c>, which is new.
     /// Version 30 (M1-21b): a unit's <c>class</c> carries <c>talents</c> and <c>subclass</c>, null or an id; the log
     /// gains <c>cure</c>.
     /// Version 29 (M1-20f): units carry <c>momentum</c>, null or <c>{target, turnEndsLeft}</c>.
@@ -102,7 +104,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 30;
+    public const int CurrentVersion = 31;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -377,8 +379,8 @@ public static class Snapshot
             }
 
             // Only a decision the rules can produce may be loaded. A shrine boon is checked here, because answering it
-            // changes the source square and the unit; a reaction decision (M1-11 plan call 12) and an on-hit decision (M1-16b-2
-            // Task 16) are checked with their suspended use by GameState.CheckRunState below.
+            // changes the source square and the unit; a reaction decision (M1-11 plan call 12), an on-hit decision (M1-16b-2
+            // Task 16) and a talent's decision (M1-21c) are checked with their suspended use by GameState.CheckRunState below.
             if (pending.Kind == DecisionKind.ShrineBoon)
             {
                 CheckShrineDecision(pending, state, map);
@@ -1409,6 +1411,10 @@ public static class Snapshot
         [JsonPropertyName("declineVerb"), JsonPropertyOrder(19), JsonRequired] public bool? DeclineVerb { get; set; }
         [JsonPropertyName("secondary"), JsonPropertyOrder(20), JsonRequired] public int? Secondary { get; set; }
         [JsonPropertyName("primaryExploit"), JsonPropertyOrder(21), JsonRequired] public int? PrimaryExploit { get; set; }
+        // The charge a hit has already taken and what paid for it, by name (M1-21c; version 31): null and null but for a
+        // frame that asks about a talent.
+        [JsonPropertyName("taken"), JsonPropertyOrder(22), JsonRequired] public string? Taken { get; set; }
+        [JsonPropertyName("payer"), JsonPropertyOrder(23), JsonRequired] public string? Payer { get; set; }
 
         public static FrameDto From(AbilityFrame f)
         {
@@ -1441,6 +1447,10 @@ public static class Snapshot
                 DeclineVerb = f.DeclineVerb,
                 Secondary = f.Secondary?.Value,
                 PrimaryExploit = f.PrimaryExploit,
+                Taken = f.Taken,
+                Payer = f.Payer is not { } payer ? null
+                    : Enum.IsDefined(payer) ? payer.ToString()
+                    : throw new InvalidOperationException("Cannot save a suspended weapon attack whose payer is not defined."),
             };
             switch (f.Target)
             {
@@ -1518,7 +1528,9 @@ public static class Snapshot
                 PersistenceJson.Need(Aim, "resolution aim"),
                 PersistenceJson.Need(DeclineVerb, "resolution declineVerb"),
                 Secondary is { } secondary ? new UnitId(secondary) : null,
-                PersistenceJson.Need(PrimaryExploit, "resolution primaryExploit"));
+                PersistenceJson.Need(PrimaryExploit, "resolution primaryExploit"),
+                Taken,
+                Payer is null ? null : PersistenceJson.ParseEnum<ChargePayer>(Payer, "resolution payer"));
         }
     }
 

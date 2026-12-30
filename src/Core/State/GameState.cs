@@ -253,9 +253,12 @@ public readonly record struct DecisionId(int Value);
 /// <see cref="OnHit"/>, whether a party user takes an <c>onHit</c> ability on its weapon attack's hit (W 7.5 step 7;
 /// ruling 4; M1-16b-2 plan calls 17 to 19; options <c>[0 = decline, 1 = take]</c>, and <c>2 = take free</c> after them or in
 /// place of <c>1</c> where the user's Momentum allows it, M1-20f), with the suspended attack held in
-/// <see cref="GameState.Resolution"/>. Written by name.
+/// <see cref="GameState.Resolution"/>; <see cref="OnHitTalent"/>, how an <c>onHit</c> ability already taken and paid for acts
+/// on that hit, for a user whose talent changes it (M1-21c), with the suspended attack held in
+/// <see cref="GameState.Resolution"/>; its options are two or more, ascending, and option <c>0</c> is always the ability as
+/// its record has it. Written by name.
 /// </summary>
-public enum DecisionKind { ShrineBoon, Reaction, OnHit }
+public enum DecisionKind { ShrineBoon, Reaction, OnHit, OnHitTalent }
 
 /// <summary>A choice the game is waiting on. While one is pending, only an answer to it is valid.</summary>
 public sealed record PendingDecision(
@@ -276,13 +279,14 @@ public readonly record struct RestMark(long Tick, int FightCount);
 /// <see cref="Hero"/> is the unit whose death ends the run, or null; <see cref="Combat"/> is the fight in progress, null
 /// out of combat; <see cref="Ended"/> is the run end, after which every command is refused; <see cref="NextEventSeq"/> is
 /// the sequence id the next sequenced event gets (M1-10 plan call 1); <see cref="Resolution"/> is the ability use
-/// suspended on an "ask me" reaction or on an <c>onHit</c> choice, set exactly while a <see cref="DecisionKind.Reaction"/>
-/// decision (M1-11 plan call 12) or a <see cref="DecisionKind.OnHit"/> decision (M1-16b-2 plan call 17) is pending. <see cref="Phase"/> is the global phase counter (CO 5.2; M1-12a plan call 1), from 0, and
+/// suspended on an "ask me" reaction, on an <c>onHit</c> choice or on a talent's, set exactly while a
+/// <see cref="DecisionKind.Reaction"/> decision (M1-11 plan call 12), a <see cref="DecisionKind.OnHit"/> decision (M1-16b-2
+/// plan call 17) or a <see cref="DecisionKind.OnHitTalent"/> decision (M1-21c) is pending. <see cref="Phase"/> is the global phase counter (CO 5.2; M1-12a plan call 1), from 0, and
 /// <see cref="Step"/> the turn step the clock is in. <see cref="Floor"/> is the floor the run is on (M1-12b owner ruling
 /// 1), from 1 to <see cref="RunConfig.RouteFloorCount"/>; a new run starts on floor 1. <see cref="Moving"/> is the
 /// combat step suspended on an "ask me" opportunity attack (M1-14b plan call 7): at most one of <see cref="Resolution"/>
 /// and <see cref="Moving"/> is set, and one is set exactly while a <see cref="DecisionKind.Reaction"/> decision is pending
-/// (an <see cref="DecisionKind.OnHit"/> decision holds <see cref="Resolution"/> only).
+/// (an <see cref="DecisionKind.OnHit"/> or <see cref="DecisionKind.OnHitTalent"/> decision holds <see cref="Resolution"/> only).
 /// <see cref="Items"/> holds the run's item instances, sorted by id (an uninitialised array is held as an empty one);
 /// <see cref="NextItemId"/> is the id the next one gets (never reused, never an RNG draw); <see cref="Coin"/> is the
 /// party's coin, a counter with nothing to spend in M1 (M1-15a plan call 2). <see cref="FightCount"/> counts the fights
@@ -439,8 +443,9 @@ public sealed record GameState(
     /// of distinct units in the state, a round of at least 1, and <c>Current</c> in [0, order length), or equal to the
     /// order length only when its turn is vacated. The before-round-1 marker (M1-11 plan call 7) needs round 1, current
     /// 0, no vacated turn and a non-empty order, and a pending <see cref="DecisionKind.Reaction"/> decision (an opener's
-    /// suspended use, M1-11 plan call 12) or <see cref="DecisionKind.OnHit"/> decision (an opener's step-7 choice, M1-16b-2
-    /// owner answer 2) or a run end (with neither, round 1 would already have started). The suspended
+    /// suspended use, M1-11 plan call 12), <see cref="DecisionKind.OnHit"/> decision (an opener's step-7 choice, M1-16b-2
+    /// owner answer 2) or <see cref="DecisionKind.OnHitTalent"/> decision (what its talent makes of that choice, M1-21c), or a
+    /// run end (with neither, round 1 would already have started). The suspended
     /// use <paramref name="resolution"/> and the suspended step <paramref name="moving"/> are checked for structure only, as
     /// <see cref="CheckResolution"/> and <see cref="CheckMoving"/> say; an on-hit frame reads <paramref name="items"/> by id
     /// for its weapon's hand (M1-16e-3 lead's call 20). An opener mark (plan call 6) needs combat in round 1, its unit in the order
@@ -465,8 +470,9 @@ public sealed record GameState(
             CheckCombat(units, combat);
 
             // Only a reaction an opener triggered (M1-11 plan call 12; record 5 step 8) or an opener's on-hit choice (M1-16b-2
-            // owner answer 2) can hold the fight before round 1.
-            if (combat.BeforeRound1 && pending?.Kind is not (DecisionKind.Reaction or DecisionKind.OnHit) && ended is null)
+            // owner answer 2), its talent's question after it included (M1-21c), can hold the fight before round 1.
+            if (combat.BeforeRound1 && ended is null
+                && pending?.Kind is not (DecisionKind.Reaction or DecisionKind.OnHit or DecisionKind.OnHitTalent))
             {
                 throw new ArgumentException(
                     "Invalid combat: the before-round-1 marker is set with no pending reaction or on-hit decision and no run end.",
@@ -649,7 +655,8 @@ public sealed record GameState(
     /// <c>Resolution.Continue</c>'s): a <see cref="DecisionKind.Reaction"/> decision, whose options are <c>[0, 1]</c>, is
     /// pending exactly when one of <paramref name="resolution"/> and <paramref name="moving"/> is set, never both
     /// (M1-14b plan call 7; a suspended step is checked by <see cref="CheckMoving"/>, and needs a reaction decision), and
-    /// a <see cref="DecisionKind.OnHit"/> decision, with options <c>[0, 1]</c>, <c>[0, 2]</c> or <c>[0, 1, 2]</c> (M1-20f), exactly when
+    /// a <see cref="DecisionKind.OnHit"/> decision, with options <c>[0, 1]</c>, <c>[0, 2]</c> or <c>[0, 1, 2]</c> (M1-20f), or a
+    /// <see cref="DecisionKind.OnHitTalent"/> decision, with two options or more, ascending from 0 (M1-21c), exactly when
     /// <paramref name="resolution"/> is (M1-16b-2 Task 16); a frame needs combat; its ability and candidate are content
     /// ids; its target is one of the three shapes, well formed; its user is in the state; its locked units are in unit
     /// order, each once, and <see cref="AbilityFrame.Index"/> is within them; the roll is well formed (faces 1 to 20, a
@@ -659,7 +666,9 @@ public sealed record GameState(
     /// names the reactor, on its square. Under an on-hit decision (ruling 4; plan calls 17 and 19), the frame has no
     /// window and no save difficulty, holds an attack mode, and its setup and roll hit; the user is a party unit holding
     /// the candidate, and holds the turn or, before round 1, is the opener; and the decision names the user, on its
-    /// square. In both, the held events (M1-12a plan call 12) are initialised, each one of the closed set a suspended use can
+    /// square. A talent's decision is an on-hit decision in all of this but the candidate, which is a talent the user holds;
+    /// its frame also names a taken charge the user holds and a defined payer, and a user that paid with Momentum holds none
+    /// (<see cref="CheckTaken"/>). Any other frame names no taken charge and no payer. In all three, the held events (M1-12a plan call 12) are initialised, each one of the closed set a suspended use can
     /// hold (<see cref="UnitDied"/>, <see cref="UnitMoved"/>, <see cref="AbilityResolved"/> with a content id,
     /// <see cref="ConditionApplied"/> and <see cref="ConditionEnded"/> with a positive seq, a content id and, for an end, a
     /// defined reason, and <see cref="TurnStartLost"/> with a count of at least 1), whose units need not be in the state (a
@@ -678,7 +687,8 @@ public sealed record GameState(
     {
         const string param = "resolution";
         bool reaction = pending?.Kind == DecisionKind.Reaction;
-        bool onHit = pending?.Kind == DecisionKind.OnHit;
+        bool talent = pending?.Kind == DecisionKind.OnHitTalent; // M1-21c: an on-hit decision with a taken charge
+        bool onHit = talent || pending?.Kind == DecisionKind.OnHit;
         bool asking = reaction || onHit;
         if (reaction && !Lists(pending!.Options, 0, 1))
         {
@@ -687,14 +697,39 @@ public sealed record GameState(
         }
 
         // M1-20f: 2 takes the candidate free, for Momentum (CheckOnHit).
-        if (onHit && !Lists(pending!.Options, 0, 1) && !Lists(pending.Options, 0, 2) && !Lists(pending.Options, 0, 1, 2))
+        if (onHit && !talent && !Lists(pending!.Options, 0, 1) && !Lists(pending.Options, 0, 2) && !Lists(pending.Options, 0, 1, 2))
         {
             throw new ArgumentException(
                 "Invalid pending decision: an on-hit decision's options are [0, 1], [0, 2] or [0, 1, 2] (decline, take, take free).",
                 nameof(pending));
         }
 
+        // M1-21c: which options the talent gives needs the rules, so the load checks their shape alone.
+        if (talent && !Ascends(pending!.Options))
+        {
+            throw new ArgumentException(
+                "Invalid pending decision: a talent decision has two options or more, ascending from 0.", nameof(pending));
+        }
+
         static bool Lists(ImmutableArray<int> options, params int[] wanted) => !options.IsDefault && options.AsSpan().SequenceEqual(wanted);
+
+        static bool Ascends(ImmutableArray<int> options)
+        {
+            if (options.IsDefault || options.Length < 2 || options[0] != 0)
+            {
+                return false;
+            }
+
+            for (int k = 1; k < options.Length; k++)
+            {
+                if (options[k] <= options[k - 1])
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
 
         // M1-14b plan call 7: a pending reaction decision holds exactly one frame, a suspended use or a suspended step.
         if (resolution is not null && moving is not null)
@@ -742,6 +777,11 @@ public sealed record GameState(
         if (f.Candidate is null || !ContentId.IsValid(f.Candidate))
         {
             throw new ArgumentException($"Invalid frame: candidate '{f.Candidate}' is not a content id ([a-z0-9_.:-]).", param);
+        }
+
+        if (!talent && (f.Taken is not null || f.Payer is not null))
+        {
+            throw new ArgumentException("Invalid frame: only a frame that asks about a talent names a taken charge or its payer.", param);
         }
 
         switch (f.Target)
@@ -920,7 +960,8 @@ public sealed record GameState(
     // accepted when the frame's weapon is an item (looked up by id among `items`, tolerantly: CheckItems runs after) in a
     // hand of the user's active set, which may grant it; the runtime re-checks the grant with rules (ContinueOnHit).
     // M1-20d: a frame that names a secondary target asks about a Cleave's hit on it: a unit in the state, not of the party,
-    // and the candidate is held, since a weapon's grants never act on a Cleave.
+    // and the candidate is held, since a weapon's grants never act on a Cleave. M1-21c: a talent's decision is held to the
+    // same, but its candidate is a talent, which CheckTaken checks with the taken charge and its payer.
     private static void CheckOnHit(
         ImmutableArray<Unit> units, CombatState combat, PendingDecision pending, AbilityFrame f, ImmutableArray<ItemInstance> items,
         string param)
@@ -952,15 +993,20 @@ public sealed record GameState(
             }
         }
 
-        // M1-20f (VG 6.7): a free take is offered on the unit the user holds Momentum against. Whether the candidate is one
-        // that Momentum takes needs the rules (ContinueOnHit).
-        if (pending.Options.Contains(2) && user.Momentum?.Target != (f.Secondary ?? f.Locked[f.Index]))
+        // M1-20f (VG 6.7): the first question offers a free take on the unit the user holds Momentum against. Whether the
+        // candidate is one that Momentum takes needs the rules (ContinueOnHit). A talent's option 2 is a move, not a free take.
+        bool talent = pending.Kind == DecisionKind.OnHitTalent;
+        if (!talent && pending.Options.Contains(2) && user.Momentum?.Target != (f.Secondary ?? f.Locked[f.Index]))
         {
             throw new ArgumentException(
                 $"Invalid frame: the on-hit decision offers a free take, but the user {user.Id.Value} holds no momentum on the unit it hit.", param);
         }
 
-        if (user.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)
+        if (talent)
+        {
+            CheckTaken(user, f, param);
+        }
+        else if (user.Abilities.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)
         {
             if (f.Secondary is not null)
             {
@@ -1005,6 +1051,33 @@ public sealed record GameState(
         {
             throw new ArgumentException(
                 $"Invalid frame: the on-hit decision must name the user {user.Id.Value} on its square ({user.Pos.X}, {user.Pos.Y}).", param);
+        }
+    }
+
+    // What a frame that asks about a talent names (M1-21c): a talent the user holds, the charge the hit has taken, which the
+    // user holds as an ability, and what paid for it. Momentum pays by ending, so a user that paid with it holds none. Whether
+    // the talent changes that charge needs the rules.
+    private static void CheckTaken(Unit user, AbilityFrame f, string param)
+    {
+        if (user.Class is not { } held || held.Talents.IndexOf(f.Candidate, StringComparer.Ordinal) < 0)
+        {
+            throw new ArgumentException($"Invalid frame: the on-hit user {user.Id.Value} does not hold the talent '{f.Candidate}'.", param);
+        }
+
+        if (f.Taken is null || user.Abilities.IndexOf(f.Taken, StringComparer.Ordinal) < 0)
+        {
+            throw new ArgumentException($"Invalid frame: the on-hit user {user.Id.Value} does not hold the taken charge '{f.Taken}'.", param);
+        }
+
+        if (f.Payer is not { } payer || !Enum.IsDefined(payer))
+        {
+            throw new ArgumentException("Invalid frame: a taken charge has a payer.", param);
+        }
+
+        if (payer == ChargePayer.Momentum && user.Momentum is not null)
+        {
+            throw new ArgumentException(
+                $"Invalid frame: the taken charge was paid with Momentum, but the user {user.Id.Value} still holds one.", param);
         }
     }
 
