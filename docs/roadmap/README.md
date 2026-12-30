@@ -6223,8 +6223,8 @@ Plan calls, in short (the plan numbers them differently and gives the reasons):
 
 Behaviour changes: none for a hero without picks. `MomentumReplayTests` and `PatchUpTests` keep every expected value.
 
-Test numbers that moved: Core.Tests 9,971 → 10,054 (by task: 9,986, 10,003, 10,031, 10,048, 10,054, 10,054); Analyzers.Tests 308,
-unchanged. New files: `ClassPickTests`, `GrimResolveTests`, `GrimResolveReplayTests`. The name list did not move (2,897
+Test numbers that moved: Core.Tests 9,971 → 10,055 (by task: 9,986, 10,003, 10,031, 10,048, 10,054, 10,054; the fix wave: 10,055);
+Analyzers.Tests 308, unchanged. New files: `ClassPickTests`, `GrimResolveTests`, `GrimResolveReplayTests`. The name list did not move (2,897
 entries, 344 retired).
 
 | Id | Built in M1-21b | Left |
