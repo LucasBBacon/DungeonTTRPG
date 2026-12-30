@@ -6300,7 +6300,10 @@ M2-04 (the ranks, Ram, two talents on one push); M2-23 (a saved question that th
 Final review: three areas (the rules in play, the state and the saves, the documents), nothing blocking and three minors: one
 comment and two older sentences in the documents. One reviewer played 40,000 random attacks with all 27 weapons against a
 separate calculation of the options and their ends, and found no difference; another saved and loaded at 2,555 questions.
-With the minors of the task reviews they were closed in one fix wave and one documents commit.
+They were closed in one fix wave and one documents commit, with all but three minors of the task reviews. Of those, a taken
+charge that only a weapon grants is carried to M1-21d. Two stay, since nothing in play reaches them: the stop of a shift whose
+chosen square is refused may name another square's obstacle, and `TechniqueMove` accepts a shift without an end. A second
+review of the fixes confirmed them.
 
 Next step after merge: M1-21d (Drive Through).
 
