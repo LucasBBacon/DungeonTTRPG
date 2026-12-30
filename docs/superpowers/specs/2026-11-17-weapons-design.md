@@ -679,6 +679,9 @@ records reference a verb and cannot override its text.
 
 Push, Topple and Cleave are optional and on by default; the input to
 decline arrives with the attack and verb input (M1-16c or later).
+**As built in M1-21c:** Push is also declined after the roll, when Pivot
+makes the hit's Press a pull or a shift (vanguard 7.6): the hit then has
+no Push part and raises no `VerbFired` for it.
 **(M1-16a, owner 2026-12-05)** The "SRD 5.2.1" sources follow the SRD check
 (19.1). **(M1-16a, SRD check 2026-12-05)**
 
@@ -927,7 +930,9 @@ these steps, in this order:
    attacker holds Momentum against, the own-turn decision has a third
    option, take free (Vanguard design 6.7); with no Technique left it is
    asked with decline and take free alone. A free take is the hit's one
-   charge.
+   charge. **As built in M1-21c:** on the attacker's own turn a taken
+   Press may ask once more, before step 8, how it moves the target
+   (Pivot, vanguard 7.6).
 8. **Damage** (6.6): the weapon dice with Executioner's Stroke, then
    Exploit dice (from net advantage or Aim), then Opening's dice, then crit doubling, then the ability term, Precision
    and flat terms (Opening's rank-I flat +2 among them); each part at
@@ -1025,7 +1030,8 @@ attack of the same Attack action, a Nick attack included.
   walls, never passes through the source's square, and is blocked by
   Tangled, Restrained and Anchored. The end square is chosen by the player
   or the AI among the reachable ring squares, the AI using the fixed
-  square order.
+  square order. **As built in M1-21c:** the player's choice, for Pivot
+  (vanguard 7.6); the engine uses the fixed order where none is given.
 - **Movement facts** (20.3). "Moved" counts squares the unit entered by
   its own movement on its own turn, verb and property steps included
   (Flourish, Driving, Lunging). Forced movement, a shift, standing up from
