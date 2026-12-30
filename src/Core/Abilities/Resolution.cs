@@ -2296,7 +2296,7 @@ internal static class Resolution
 
     /// <summary>
     /// The plan of <paramref name="ability"/>'s forced move of <paramref name="target"/> on <paramref name="s"/> (M1-13b
-    /// plan calls 7 and 8): <see cref="ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>
+    /// plan calls 7 and 8): <see cref="ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId, Nullable{GridPos})"/>
     /// with the ability's forced movement against the target (<see cref="ForcedPartsOf"/>). Pure. <see cref="Land"/>
     /// resolves it, and the opener rule reads the units it would strike (<see cref="AbilityUse.Opens"/>).
     /// </summary>
@@ -2306,14 +2306,15 @@ internal static class Resolution
 
     /// <summary>
     /// The plan of the forced move <paramref name="parts"/> of <paramref name="target"/> on <paramref name="s"/>: caused
-    /// by <paramref name="user"/>, from the user's square as it stands (<see cref="ForcedMovement.Plan"/>). Null when
-    /// there are no parts (<see cref="ForcedMovement.Plan"/> refuses an empty list) or the user is gone. Pure.
+    /// by <paramref name="user"/>, from the user's square as it stands (<see cref="ForcedMovement.Plan"/>), a shift ending on
+    /// <paramref name="end"/> when one is given (M1-21c). Null when there are no parts (<see cref="ForcedMovement.Plan"/>
+    /// refuses an empty list) or the user is gone. Pure.
     /// </summary>
     internal static ForcedPlan? ForcedPlanOf(
-        RulesContext rules, GameState s, UnitId user, ImmutableArray<ForcedPart> parts, UnitId target) =>
+        RulesContext rules, GameState s, UnitId user, ImmutableArray<ForcedPart> parts, UnitId target, GridPos? end = null) =>
         parts.IsDefaultOrEmpty || s.FindUnit(user) is not { } holder
             ? null
-            : ForcedMovement.Plan(rules, s, user, holder.Pos, target, parts);
+            : ForcedMovement.Plan(rules, s, user, holder.Pos, target, parts, end);
 
     // The damage of parts (the record's own, or a weapon plan's; a crit doubling the dice), then the forced movement
     // (M1-13b plan call 8), then the ability's effects on a target that still stands: LandDamage, then, when the target

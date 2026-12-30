@@ -97,4 +97,32 @@ public class StepTenTests
         Assert.False(WeaponAttack.PushContributes(declined, forced));
         Assert.False(WeaponAttack.PushContributes(declined, null));
     }
+
+    /// <summary>
+    /// M1-21c: a chosen move is made of the Technique's part alone, with its mark, and takes the weapon's push off the hit. A pull goes
+    /// as far as the push would, a shift 1. The record's part and a charge's unmarked one stay what they are, and a target too
+    /// large for the push is too large for either.
+    /// </summary>
+    [Theory]
+    [InlineData(ForcedKind.Pull, 2)]
+    [InlineData(ForcedKind.Shift, 1)]
+    public void A_chosen_move_replaces_the_marked_part_and_the_weapons_push(ForcedKind kind, int squares)
+    {
+        var marked = new ForcedPart(ForcedKind.Push, 2, false, TechniquePush: true);
+        var (s, record) = (Scene(), R.Ability(PushTwoId));
+        var plan = PlanOf(s, record);
+
+        var pushed = WeaponAttack.StepTenOf(R, s, H, F, record, plan, Charge(marked, PushTwoNv));
+        Assert.Equal(new[] { PushTwoNv, marked, PushTwoNv, PushOneV }, pushed.Parts.ToArray());
+
+        var moved = WeaponAttack.StepTenOf(R, s, H, F, record, plan, Charge(marked, PushTwoNv), new TechniqueMove(kind, new GridPos(0, 1)));
+        Assert.Equal(new[] { PushTwoNv, new ForcedPart(kind, squares, false, TechniquePush: true), PushTwoNv }, moved.Parts.ToArray());
+        Assert.Null(moved.PushPart);
+        Assert.Equal(new[] { 1, 2 }, moved.ChargeParts.ToArray());
+
+        var huge = Scene(ToughFoe(2, 1, 0) with { Size = UnitSize.Huge });
+        Assert.Equal(
+            new[] { PushTwoNv, PushTwoNv },
+            WeaponAttack.StepTenOf(R, huge, H, F, record, PlanOf(huge, record), Charge(marked, PushTwoNv), new TechniqueMove(kind)).Parts.ToArray());
+    }
 }
