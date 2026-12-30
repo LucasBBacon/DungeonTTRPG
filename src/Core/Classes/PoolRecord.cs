@@ -16,6 +16,9 @@ public static class ClassLevels
     /// <summary>The highest class level built. A by-level list has one entry for each level from 1 to this.</summary>
     public const int Built = 3;
 
+    /// <summary>The level of the first talent choice (CL 7.3): a unit below it holds no talent.</summary>
+    public const int FirstTalent = 2;
+
     /// <summary>
     /// The required object <c>{"byLevel": [...]}</c> at <paramref name="at"/>: one whole number of at least 0 for each level
     /// from 1 to <see cref="Built"/>.

@@ -150,19 +150,30 @@ public sealed record Unit(
 
 /// <summary>
 /// A unit's class (M1-19b; CL 7.3): <see cref="Id"/> is the class record's id, and <see cref="Stances"/> the ids of the
-/// stances the unit has learned, ordinal-sorted and distinct; an uninitialised array is held as an empty one. The class
-/// level is <see cref="UnitStats.Level"/>. <see cref="GameState.Create"/> checks the form of the ids, not that they name
-/// records: that needs the rules.
+/// stances the unit has learned, ordinal-sorted and distinct; an uninitialised array is held as an empty one. The picks of
+/// the unit's level-ups (M1-21b; CL 7.3) are <see cref="Talents"/>, talent ids held as the stances are, and
+/// <see cref="Subclass"/>, the subclass id or null. A unit may lack a pick of its level: a level-up may still wait for its
+/// choice. The class level is <see cref="UnitStats.Level"/>. <see cref="GameState.Create"/> checks the form of the ids and
+/// the first level of each kind of pick, not that an id names a record or that the class offers it: that needs the rules.
 /// </summary>
-public sealed record UnitClass(string Id, ImmutableArray<string> Stances = default)
+public sealed record UnitClass(
+    string Id, ImmutableArray<string> Stances = default, ImmutableArray<string> Talents = default, string? Subclass = null)
 {
     private readonly ImmutableArray<string> _stances = Stances.IsDefault ? [] : Stances;
+    private readonly ImmutableArray<string> _talents = Talents.IsDefault ? [] : Talents;
 
     /// <summary>The ids of the stances the unit has learned; never an uninitialised array.</summary>
     public ImmutableArray<string> Stances
     {
         get => _stances;
         init => _stances = value.IsDefault ? [] : value;
+    }
+
+    /// <summary>The ids of the talents the unit has picked; never an uninitialised array.</summary>
+    public ImmutableArray<string> Talents
+    {
+        get => _talents;
+        init => _talents = value.IsDefault ? [] : value;
     }
 }
 
@@ -345,7 +356,10 @@ public sealed record GameState(
     /// in ordinal order, each once; its reaction settings must name content ids in ordinal order, each once, with a defined
     /// mode, and "ask me" only on a party unit. A unit's <see cref="Unit.Class"/> (M1-19b), when it has one, must have a
     /// content id and stances that are content ids in ordinal order, each once; only a party unit may have one, and only at
-    /// level 1 to <see cref="ClassLevels.Built"/>. Whether the ids name records is not checked, since that needs the rules.
+    /// level 1 to <see cref="ClassLevels.Built"/>. Its talents (M1-21b) are held to the form of the stances and need level
+    /// <see cref="ClassLevels.FirstTalent"/>; its subclass, when it has one, is a content id and needs level
+    /// <see cref="ClassFeatures.SubclassLevel"/>; a missing pick is not refused. Whether the ids name records, and whether the
+    /// class offers the picks, is not checked, since that needs the rules.
     /// <paramref name="hero"/>, when given, must name a party unit in the state. The run starts out of combat, not ended, with <see cref="NextEventSeq"/> 1.
     /// </summary>
     public static GameState Create(
@@ -2291,7 +2305,9 @@ public sealed record GameState(
     }
 
     // M1-19b plan calls 1 to 3: a class and its stances are content ids, the stances ordinal-sorted and distinct, on a party
-    // unit of a built class level. Whether the ids name records needs the rules, so it is not checked here.
+    // unit of a built class level. The picks are of the unit's level-ups (M1-21b; CL 7.3): talents in the form of the stances,
+    // from level 2, and a subclass id, from level 3. A unit may lack a pick of its level. That an id names a record, and that
+    // the class offers it, needs the rules, so it is not checked here.
     private static void CheckClass(Unit unit, UnitStats st, string who, string units)
     {
         if (unit.Class is not { } held)
@@ -2304,19 +2320,11 @@ public sealed record GameState(
             throw new ArgumentException($"{who}has class '{held.Id}', which is not a content id ([a-z0-9_.:-]).", units);
         }
 
-        var stances = held.Stances;
-        for (int k = 0; k < stances.Length; k++)
+        CheckIds(held.Stances, "stance", who, units);
+        CheckIds(held.Talents, "talent", who, units);
+        if (held.Subclass is { } subclass && !ContentId.IsValid(subclass))
         {
-            if (stances[k] is not { } id || !ContentId.IsValid(id))
-            {
-                throw new ArgumentException($"{who}has stance '{stances[k]}', which is not a content id ([a-z0-9_.:-]).", units);
-            }
-
-            if (k > 0 && string.CompareOrdinal(stances[k - 1], id) >= 0)
-            {
-                throw new ArgumentException(
-                    $"{who}must list its stances in ordinal order, each once ('{stances[k - 1]}' then '{id}').", units);
-            }
+            throw new ArgumentException($"{who}has subclass '{subclass}', which is not a content id ([a-z0-9_.:-]).", units);
         }
 
         if (unit.Faction != Faction.Party)
@@ -2328,6 +2336,36 @@ public sealed record GameState(
         {
             throw new ArgumentException(
                 $"{who}has a class at level {st.Level}; the built class levels are 1 to {ClassLevels.Built}.", units);
+        }
+
+        if (!held.Talents.IsEmpty && st.Level < ClassLevels.FirstTalent)
+        {
+            throw new ArgumentException(
+                $"{who}has a talent at level {st.Level}; the first is chosen at level {ClassLevels.FirstTalent}.", units);
+        }
+
+        if (held.Subclass is not null && st.Level < ClassFeatures.SubclassLevel)
+        {
+            throw new ArgumentException(
+                $"{who}has a subclass at level {st.Level}; it is chosen at level {ClassFeatures.SubclassLevel}.", units);
+        }
+    }
+
+    // A list of the ids of one kind (`what`, in the singular) that a class holds: content ids in ordinal order, each once.
+    private static void CheckIds(ImmutableArray<string> ids, string what, string who, string units)
+    {
+        for (int k = 0; k < ids.Length; k++)
+        {
+            if (ids[k] is not { } id || !ContentId.IsValid(id))
+            {
+                throw new ArgumentException($"{who}has {what} '{ids[k]}', which is not a content id ([a-z0-9_.:-]).", units);
+            }
+
+            if (k > 0 && string.CompareOrdinal(ids[k - 1], id) >= 0)
+            {
+                throw new ArgumentException(
+                    $"{who}must list its {what}s in ordinal order, each once ('{ids[k - 1]}' then '{id}').", units);
+            }
         }
     }
 
