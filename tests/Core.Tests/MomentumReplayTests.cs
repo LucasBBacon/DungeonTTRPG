@@ -30,7 +30,7 @@ public class MomentumReplayTests
 
     // The hero with `weapon` against two foes that stand together in its reach. The seed gives the foes' HP and the hero's
     // policy, `always` more often than the others.
-    private static GameState Start(string weapon, ulong seed, Unit? made = null)
+    internal static GameState Start(string weapon, ulong seed, Unit? made = null)
     {
         var random = new Random((int)seed);
         var hero = (made ?? ClassFixtures.Created(1, 1, 1)) with { OffTurnOnHit = random.Next(2) == 0 ? OnHitPolicy.Always : (OnHitPolicy)random.Next(3) };
@@ -70,7 +70,7 @@ public class MomentumReplayTests
             while (s.Pending is { } pending)
             {
                 int last = pending.Options.Length - 1;
-                bool free = pending.Options[last] == Resolution.TakeFree && random.Next(2) == 0;
+                bool free = pending.Kind == DecisionKind.OnHit && pending.Options[last] == Resolution.TakeFree && random.Next(2) == 0;
                 Assert.True(Do(new AnswerDecisionCommand(pending.Id, free ? last : random.Next(last + 1))));
             }
 
@@ -178,11 +178,15 @@ public class MomentumReplayTests
     /// on that target, and the paid one exactly while a Technique is left; a hit takes at most one charge; there are never more
     /// free takes than Techniques paid for (VG 6.7, "Loop guards"); and every state loads as it was saved. A paid Press or Empower
     /// gives its Momentum before the next attack roll and before the command ends, a question open or not, unless the unit hit
-    /// fell; and no command gives one against a unit that it then loses. Each case is met.
+    /// fell; and no command gives one against a unit that it then loses. Each case is met. All of it holds for a hero with Pivot
+    /// too (M1-21c), whose charge is paid for in one command and lands in the next, with the question about its push between.
     /// </summary>
-    [Fact]
-    public void The_state_holds_the_Momentum_the_events_tell_of()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(PivotKit.Pivot)]
+    public void The_state_holds_the_Momentum_the_events_tell_of(string? talent)
     {
+        var hero = talent is null ? null : ClassFixtures.Levelled(1, 1, 1, 2, talent);
         var met = new SortedDictionary<string, int>(StringComparer.Ordinal);
         void Meet(string what, bool so = true) => met[what] = met.GetValueOrDefault(what) + (so ? 1 : 0);
         foreach (string weapon in Arms)
@@ -247,12 +251,18 @@ public class MomentumReplayTests
                         Assert.True(charges <= 1, at);
                     }
 
-                    Assert.True(taken is null, $"{at}: {taken} paid for, and no Momentum");
+                    bool moving = r.State.Pending?.Kind == DecisionKind.OnHitTalent;
+                    Assert.True(taken is null || moving, $"{at}: {taken} paid for, and no Momentum");
                     Assert.Equal(held, r.State.FindUnit(H)!.Momentum);
                     Assert.True(freed <= paid, at);
                     Assert.Equal(2 - paid, Pools.Current(Shipped, r.State, H, Pool));
                     Assert.Equal(StateDigest.Of(r.State), StateDigest.Of(Snapshot.Load(Snapshot.Save(r.State))));
-                    if (r.State.Pending is { } asked)
+                    if (moving)
+                    {
+                        Assert.Equal(taken is null ? ChargePayer.Momentum : ChargePayer.Paid, r.State.Resolution!.Payer);
+                        Assert.Equal((Press, hit), (r.State.Resolution.Taken, r.State.Resolution.Secondary ?? r.State.Resolution.Locked[r.State.Resolution.Index]));
+                    }
+                    else if (r.State.Pending is { } asked)
                     {
                         string candidate = r.State.Resolution!.Candidate;
                         bool free = held?.Target == hit && candidate is Press or Empower;
@@ -262,7 +272,7 @@ public class MomentumReplayTests
                         Meet("free on a Cleave", free && r.State.Resolution.Secondary is not null);
                         Meet("not free for Hew", held?.Target == hit && candidate == Hew);
                     }
-                });
+                }, hero);
             }
         }
 
