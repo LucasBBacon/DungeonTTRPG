@@ -1,5 +1,6 @@
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
+using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
@@ -220,6 +221,34 @@ public class ToppleTests
         Assert.False(Saved(second, F));
         Assert.False(Toppling(second));
         AssertMarked(second.State, F);
+    }
+
+    /// <summary>
+    /// VG 6.4 rule 6 (M1-21a): the count belongs to the verbs that share it, by their records, and not to one verb's id.
+    /// Without <c>sharesToppleCount</c> an attempt adds nothing to it and does not read it.
+    /// </summary>
+    [Fact]
+    public void A_verb_that_does_not_share_the_count_neither_adds_to_it_nor_reads_it()
+    {
+        var rules = RulesWith([MonsterStrike, OnHitFixture], ContentLoader.Load(ItemFixtures.EditedRepository(
+            ("effects/effects.json", _ => "{\"effects\": [" + string.Join(", ", EffectRecords(Fumbling, Mighty)) + "]}"),
+            ClassRecordKit.Swap(VerbsKind.File, "\"sharesToppleCount\": true, ", ""))));
+        StepResult Then(GameState x)
+        {
+            var first = Use(rules, x, H, F);
+            return !PlainHit(first) ? first : Use(rules, TurnOf(rules, first.State, A2), A2, F);
+        }
+
+        GameState Make(ulong seed) => Scene(rules, seed, fortitude: SturdyId, ally: true);
+        var s = Make(SeedWhere(Make, Then, PlainHit));
+
+        var first = Use(rules, s, H, F);
+        Assert.True(Saved(first, F));
+        Assert.False(GameState.RoundMarked(first.State, F, RoundKeys.Topple));
+
+        var second = Use(rules, GameState.MarkRound(TurnOf(rules, first.State, A2), F, RoundKeys.Topple), A2, F);
+        Assert.True(PlainHit(second));
+        Assert.True(Saved(second, F));
     }
 
     [Fact]

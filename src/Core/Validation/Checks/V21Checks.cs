@@ -297,14 +297,15 @@ public sealed class KitTwoTypesCheck : KitRulesCheck
 }
 
 /// <summary>
-/// <c>V21.KitVerbPerSet</c> (SK 9.2 (d)): each set has a weapon verb that works in its hand. The on-hit half is M1-21's, the focus
-/// verb and <c>fallbackOnly</c> are M2-09's.
+/// <c>V21.KitVerbPerSet</c> (SK 9.2 (d)): each set has a weapon verb that works in its hand, and one that acts on a hit and has a
+/// payable Empower line where the class, or a talent or a subclass its ladder offers, applies such a line for free
+/// (<see cref="ClassEffectKinds.EmpowerFree"/>; VG 7.10). The focus verb and <c>fallbackOnly</c> are M2-09's.
 /// </summary>
 public sealed class KitVerbPerSetCheck : KitRulesCheck
 {
     /// <summary>The check.</summary>
     public KitVerbPerSetCheck()
-        : base("V21.KitVerbPerSet", KitProblemKind.NoVerb)
+        : base("V21.KitVerbPerSet", KitProblemKind.NoVerb, KitProblemKind.NoOnHitVerb)
     {
     }
 }

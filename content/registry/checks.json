@@ -540,6 +540,28 @@
       "ciTier": "pr"
     },
     {
+      "id": "content.CL122.SubclassCopiesBaseLean",
+      "owner": "classes",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.CL122.SubclassAddsPool",
+      "owner": "classes",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
       "id": "content.VG132.HewCeiling",
       "owner": "classes",
       "phase": "s",
@@ -563,6 +585,17 @@
     },
     {
       "id": "content.VG132.FlagNotCondition",
+      "owner": "classes",
+      "phase": "s",
+      "deps": [],
+      "uses": [],
+      "class": "build",
+      "action": "fail the build",
+      "wave": "M1",
+      "ciTier": "pr"
+    },
+    {
+      "id": "content.VG132.TurnAllowanceNoDamage",
       "owner": "classes",
       "phase": "s",
       "deps": [],

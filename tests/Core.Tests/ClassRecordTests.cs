@@ -104,7 +104,9 @@ public class ClassRecordTests
         Assert.NotNull(copy.FindClass("class.vanguard"));
         Assert.NotNull(copy.FindOption("option.vanguard.hew"));
         Assert.NotNull(copy.FindStance("stance.bar_the_way"));
-        Assert.Equal(3, copy.Pools.Length);
+        Assert.NotNull(copy.FindSubclass("subclass.vanguard.weaponmaster"));
+        Assert.NotNull(copy.FindTalent("talent.vanguard.pivot"));
+        Assert.Equal(5, copy.Pools.Length);
         Assert.Null(RulesContext.Empty.FindClass("class.vanguard"));
     }
 
@@ -171,6 +173,7 @@ public class ClassRecordTests
     [InlineData("\"trigger\": \"ownTurn\"", "\"trigger\": \"bonusAction\"", "features[2].trigger", "costs none, which is not the trigger bonusAction")]
     [InlineData("\"trigger\": \"ownTurn\",\n      \"ability\": \"ability.vanguard.onslaught\"", "\"trigger\": \"bonusAction\"", "features[2].trigger", "the feature links no ability")]
     [InlineData("\"trigger\": \"techniquePaid\"", "\"trigger\": \"keyedHit\"", "features[3].trigger", "the feature links no ability")]
+    [InlineData("\"trigger\": \"techniquePaid\"", "\"trigger\": \"onHit\"", "features[3].trigger", "the feature links no ability")] // a subclass's may
     [InlineData("\"option.vanguard.empower\"]", "\"option.vanguard.empower\"], \"trigger\": \"onHit\"", "features[1].trigger", "names its trigger")]
     [InlineData("\"effectKinds\": [\"heal.recovery\"]", "\"effectKinds\": [\"heal.hp\"]", "features[0].effectKinds[0]", "unknown class effect kind")]
     [InlineData("\"tags\": [\"restDefensiveTool\", \"chassisOnly\"]", "\"tags\": [\"chassisOnly\", \"chassisOnly\"]", "features[0].tags[1]", "appears twice")]
@@ -199,6 +202,18 @@ public class ClassRecordTests
     [InlineData("\"option.vanguard.hew\", ", "", "hewUseCap", "and only one, has a hewUseCap")]
     public void Hew_use_cap_refusals(string from, string to, string field, string says) => RefusedSaying(File, C + field, says, Swap(File, from, to));
 
+    // CL 7.3: what no subclass of the class may introduce again. Shieldwall is VG 7.1's sixth; its rule is M2-04's.
+    [Fact]
+    public void The_Vanguards_level_1_mechanics_are_the_five_that_M1_has() =>
+        Assert.Equal(["hold_the_line", "momentum", "second_wind_full", "surge", "techniques"], Vanguard().Level1MechanicIds.ToArray());
+
+    [Theory]
+    [InlineData("[\"hold_the_line\", \"momentum\", \"second_wind_full\", \"surge\", \"techniques\"]", "[]", "level1MechanicIds", "the list is empty")]
+    [InlineData("\"hold_the_line\", \"momentum\"", "\"momentum\", \"momentum\"", "level1MechanicIds[1]", "appears twice")]
+    [InlineData("\"hold_the_line\"", "\"holdTheLine\"", "level1MechanicIds[0]", "is not a content id")]
+    [InlineData(",\n   \"level1MechanicIds\": [\"hold_the_line\", \"momentum\", \"second_wind_full\", \"surge\", \"techniques\"]", "", "level1MechanicIds", "")]
+    public void Mechanic_id_refusals(string from, string to, string field, string says) => RefusedSaying(File, C + field, says, Swap(File, from, to));
+
     // A feature id names one feature whatever the class, so a second class may not repeat the Vanguard's.
     [Fact]
     public void A_feature_id_of_an_earlier_class_is_refused() =>
@@ -223,7 +238,8 @@ public class ClassRecordTests
     [InlineData("\"options\": [\"subclass.vanguard.weaponmaster\"], ", "", "ladder[2].options", "lists its options")]
     [InlineData("\"recommended\": \"talent.vanguard.drive_through\"", "\"recommended\": \"talent.vanguard.other\"", "ladder[1].recommended", "one of the row's options")]
     [InlineData(", \"recommended\": \"subclass.vanguard.weaponmaster\"", "", "ladder[2].recommended", "one of the row's options")]
-    [InlineData("\"talent.vanguard.pivot\"", "\"talent.vanguard.turn\"", "ladder[1].options[1]", "there is no name string")] // no name string
+    [InlineData("\"talent.vanguard.pivot\"", "\"talent.vanguard.turn\"", "ladder[1].options[1]", "names no record of classes/talents.json")]
+    [InlineData("[\"subclass.vanguard.weaponmaster\"], \"recommended\": \"subclass.vanguard.weaponmaster\"", "[\"subclass.nobody\"], \"recommended\": \"subclass.nobody\"", "ladder[2].options[0]", "names no record of classes/subclasses.json")]
     [InlineData("\"level\": 3, \"choice\": \"subclass\"", "\"level\": 3, \"choice\": \"talent\"", "ladder[2].choice", "a subclass is chosen at level 3")]
     [InlineData("\"level\": 2, \"choice\": \"talent\"", "\"level\": 2, \"choice\": \"subclass\"", "ladder[1].choice", "a subclass is chosen at level 3")]
     [InlineData("\"options\": [\"subclass.vanguard.weaponmaster\"]", "\"options\": [\"talent.vanguard.pivot\"]", "ladder[2].options[0]", "does not start with \"subclass.\"")]
@@ -233,7 +249,6 @@ public class ClassRecordTests
     [Theory]
     [InlineData("class.vanguard.name", "id", "there is no name string")]
     [InlineData("feature.vanguard.momentum.text", "features[3].id", "there is no line string")]
-    [InlineData("subclass.vanguard.weaponmaster.preview", "ladder[2].options[0]", "there is no line string")]
     public void A_missing_string_is_refused_at_the_record_that_needs_it(string key, string field, string says) =>
         RefusedSaying(File, C + field, says, Swap("strings/en.json", $"\"{key}\"", $"\"{key}.gone\""));
 
@@ -289,6 +304,7 @@ public class ClassRecordTests
             WithFeature(f => f with { Options = ["option.a"] }), WithFeature(f => f with { Ability = null }), WithFeature(f => f with { Trigger = null }),
             WithRow(r => r with { Level = 3 }), WithRow(r => r with { Choice = LadderChoice.Subclass }), WithRow(r => r with { Options = [] }),
             WithRow(r => r with { Recommended = null }), c with { FallbackDamageTypes = [] }, c with { HewUseCap = [] }, c with { HewUseCap = [2, 2, 1] },
+            c with { Level1MechanicIds = ["other"] },
         ];
 
         var digests = others.Select(o => Digest.Of(o)).Append(Digest.Of(c)).ToImmutableArray();

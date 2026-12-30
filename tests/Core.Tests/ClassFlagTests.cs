@@ -146,10 +146,17 @@ public class ClassFlagTests
     public void A_table_without_the_conditions_file_is_refused()
     {
         var ex = Assert.Throws<ContentLoadException>(
-            () => ContentLoader.Load(ItemFixtures.EditedRepository().Where(f => f.Name != "conditions/conditions.json")));
+            () => ContentLoader.Load(ItemFixtures.EditedRepository(EndsNothing).Where(f => f.Name != "conditions/conditions.json")));
         Assert.Equal((Equiv, "$.equiv[0].condition"), (ex.File, ex.Field));
         Assert.Contains("\"cond.bleeding\" names no record of conditions/conditions.json", ex.Message, StringComparison.Ordinal);
     }
+
+    // Grim Resolve names conditions, and its file resolves first.
+    private static readonly (string File, Func<string, string> Edit)[] EndsNothing =
+    [
+        Swap(TalentsKind.File, "\"condition.end\", ", ""),
+        Swap(TalentsKind.File, ", \"ends\": [\"cond.dazed\", \"cond.frightened\", \"cond.bleeding\"]", ""),
+    ];
 
     // One vocabulary: the table may name a class's kind, which is what makes a failing flag possible.
     [Fact]

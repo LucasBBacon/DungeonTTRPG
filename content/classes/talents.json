@@ -1,0 +1,8 @@
+{"talents": [
+  {"id": "talent.vanguard.drive_through", "wave": "M1", "effectKinds": ["collision.enable", "forcedMovement.push", "shove.free"], "subject": "hitTarget", "trigger": "onHit",
+   "pool": "pool.drive_through"},
+  {"id": "talent.vanguard.grim_resolve", "wave": "M1", "effectKinds": ["condition.end", "stand.free"], "subject": "self", "trigger": "bonusAction",
+   "modifies": "feature.vanguard.patch_up", "ends": ["cond.dazed", "cond.frightened", "cond.bleeding"]},
+  {"id": "talent.vanguard.pivot", "wave": "M1", "effectKinds": ["collision.enable", "forcedMovement.pull", "forcedMovement.shift"], "subject": "hitTarget", "trigger": "onHit",
+   "modifies": "option.vanguard.press"}
+]}

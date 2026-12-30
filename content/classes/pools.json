@@ -1,5 +1,7 @@
 {"pools": [
   {"id": "pool.second_wind", "kind": "named", "refill": "rest", "max": {"byLevel": [1, 1, 1]}},
   {"id": "pool.surge", "kind": "named", "refill": "camp", "max": {"byLevel": [1, 1, 1]}},
-  {"id": "pool.techniques", "kind": "named", "refill": "rest", "max": {"byLevel": [2, 2, 2]}}
+  {"id": "pool.techniques", "kind": "named", "refill": "rest", "max": {"byLevel": [2, 2, 2]}},
+  {"id": "pool.drive_through", "kind": "turnAllowance", "refill": "turn", "max": {"byLevel": [1, 1, 1]}},
+  {"id": "pool.practised_hand", "kind": "turnAllowance", "refill": "turn", "max": {"byLevel": [1, 1, 1]}}
 ]}

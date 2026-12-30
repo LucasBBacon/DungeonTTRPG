@@ -44,8 +44,8 @@ public class KitRecordTests
     }
 
     /// <summary>
-    /// SK 4.2: each set's verb is on-hit, which the Vanguard's Practised Hand reads (VG 7.10). The check of it is M1-21's, where
-    /// the feature's record ships; until then this pins the content.
+    /// SK 4.2: each set's verb is on-hit, which the Vanguard's Practised Hand reads (VG 7.10). <c>V21.KitVerbPerSet</c>
+    /// checks it; this names the two verbs.
     /// </summary>
     [Fact]
     public void Both_Vanguard_sets_carry_an_on_hit_verb()

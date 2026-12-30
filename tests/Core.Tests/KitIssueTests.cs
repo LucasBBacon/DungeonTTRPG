@@ -97,13 +97,30 @@ public class KitIssueTests
         Assert.Equal(
             [
                 Made(1, "item.weapon.mace", new WeaponSetSlot(H, WeaponSetId.A, Hand.Main)),
-                Made(2, "item.weapon.dagger", new WeaponSetSlot(H, WeaponSetId.B, Hand.Main)),
+                Made(2, "item.weapon.handaxe", new WeaponSetSlot(H, WeaponSetId.B, Hand.Main)),
                 Made(3, "item.weapon.dagger", new WeaponSetSlot(H, WeaponSetId.B, Hand.Off)),
                 Made(4, "item.armour.leather", new ArmourSlot(H)),
                 Made(5, "item.potion.healing", new BeltSlot(H, 0), stack: 3, spent: 2),
                 new CoinChanged(15, CoinSource.Kit),
             ],
             Issue(rules, Bare(rules, ClassFixtures.OtherId), ClassFixtures.OtherId).Events);
+    }
+
+    /// <summary>Two weapons of one record are two items, each in its own slot: in one set, and in both.</summary>
+    [Fact]
+    public void A_weapon_that_the_kit_holds_twice_is_made_twice()
+    {
+        var rules = Rules(OtherKit(
+            setA: "{\"main\": \"item.weapon.handaxe\", \"off\": \"item.weapon.dagger\"}",
+            setB: "{\"main\": \"item.weapon.handaxe\", \"off\": \"item.weapon.handaxe\"}"));
+        Assert.Equal(
+            [
+                Made(1, "item.weapon.handaxe", new WeaponSetSlot(H, WeaponSetId.A, Hand.Main)),
+                Made(2, "item.weapon.dagger", new WeaponSetSlot(H, WeaponSetId.A, Hand.Off)),
+                Made(3, "item.weapon.handaxe", new WeaponSetSlot(H, WeaponSetId.B, Hand.Main)),
+                Made(4, "item.weapon.handaxe", new WeaponSetSlot(H, WeaponSetId.B, Hand.Off)),
+            ],
+            Issue(rules, Bare(rules, ClassFixtures.OtherId), ClassFixtures.OtherId).Events[..4]);
     }
 
     /// <summary>Three doses: each later one passes through the same free slot.</summary>

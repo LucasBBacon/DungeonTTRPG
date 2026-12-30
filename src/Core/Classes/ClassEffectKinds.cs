@@ -13,7 +13,7 @@ namespace Dungeon.Core.ClassModel;
 /// The closed vocabulary of effect kinds (VG 7.13, 9.2; CL 6.3), in three lists that share no kind. A kind in none of them is
 /// a load refusal. In a class record an <see cref="Allowed"/> kind loads; a <see cref="Forbidden"/> one loads, so that a static
 /// check reports it; and one of <see cref="Conditions"/> loads only beside a <c>flag</c> block, for the same reason. The
-/// condition equivalence table may name any of them.
+/// condition equivalence table may name any of them but <see cref="EndCondition"/>, which only a talent names.
 /// </summary>
 public static class ClassEffectKinds
 {
@@ -32,8 +32,17 @@ public static class ClassEffectKinds
     /// <summary>Momentum may be cashed in for a free Press or Empower (VG 6.7): the kind of the feature that lets it.</summary>
     public const string MomentumFree = "cost.free.momentum";
 
+    /// <summary>An Empower line is applied without a Technique (VG 8.1): the kind of Practised Hand.</summary>
+    public const string EmpowerFree = "cost.free.empower";
+
     /// <summary>The mover loses its movement left this turn (VG 7.13): the kind of the stance that stops, Bar the Way.</summary>
     public const string StopsMovement = "movement.remainingZero";
+
+    /// <summary>
+    /// A condition on the subject ends: a kind of the talent that lists which in its <c>ends</c> (VG 7.6). No other record has
+    /// that list, so none may name the kind.
+    /// </summary>
+    public const string EndCondition = "condition.end";
 
     /// <summary>What no class may grant (CL 6.3), ordinal.</summary>
     public static ImmutableArray<string> Forbidden { get; } =
@@ -63,16 +72,22 @@ public static class ClassEffectKinds
             "attack.noAdjacentDisadvantage",
             "cleave.anyAdjacent",
             "collision.enable",
+            EndCondition,
+            EmpowerFree,
             MomentumFree,
             ExtraDice,
+            "forcedMovement.pull",
             Push,
+            "forcedMovement.shift",
             "heal.recovery",
             MomentumLoad,
             StopsMovement,
             "opportunityAttack.deny",
             "reactionAc.ally",
             "save.disadvantage",
+            "shove.free",
             "skewer.pastAlly",
+            "stand.free",
             Empower,
             "verb.pry.turn",
         ];
@@ -113,7 +128,7 @@ public static class ClassEffectKinds
 
     /// <summary>
     /// True if <paramref name="kind"/> is in <see cref="Allowed"/> or <see cref="Forbidden"/>, so any class record that names
-    /// it loads.
+    /// it loads; <see cref="EndCondition"/> on a talent alone.
     /// </summary>
     public static bool IsKnown(string kind) => Contains(Allowed, kind) || Contains(Forbidden, kind);
 
@@ -122,9 +137,10 @@ public static class ClassEffectKinds
 
     /// <summary>
     /// A required list of known, distinct effect kinds; it may be empty. A kind of <see cref="Conditions"/> is refused unless
-    /// <paramref name="conditions"/> is true.
+    /// <paramref name="conditions"/> is true, and <see cref="EndCondition"/> unless <paramref name="talent"/> is.
     /// </summary>
-    internal static ImmutableArray<string> Read(ContentFile file, string field, string?[]? items, bool conditions = false)
+    internal static ImmutableArray<string> Read(
+        ContentFile file, string field, string?[]? items, bool conditions = false, bool talent = false)
     {
         var kinds = RuleStrings(file, field, items);
         for (int i = 0; i < kinds.Length; i++)
@@ -136,8 +152,13 @@ public static class ClassEffectKinds
                     throw new ContentLoadException(
                         file.Name,
                         Item(field, i),
-                        $"\"{kinds[i]}\" is what a condition does; a class record names it only beside a flag block (VG 9.2).");
+                        $"\"{kinds[i]}\" is what a condition does; a {(talent ? "talent names none" : "class record names it only beside a flag block")} (VG 9.2).");
                 }
+            }
+            else if (!talent && string.Equals(kinds[i], EndCondition, StringComparison.Ordinal))
+            {
+                throw new ContentLoadException(
+                    file.Name, Item(field, i), $"\"{EndCondition}\" needs the list \"ends\", which only a talent has (VG 7.6).");
             }
             else if (!IsKnown(kinds[i]))
             {
@@ -186,6 +207,44 @@ internal static class ClassJson
 
         return Distinct(file, field, ids.MoveToImmutable());
     }
+
+    /// <summary>A required list of distinct mechanic ids, content ids without a common prefix; an empty one is refused.</summary>
+    public static ImmutableArray<string> MechanicIds(ContentFile file, string field, string?[]? items)
+    {
+        var ids = Ids(file, field, items, prefix: "");
+        return ids.IsEmpty ? throw new ContentLoadException(file.Name, field, "the list is empty.") : ids;
+    }
+
+    /// <summary>The enum values that <paramref name="items"/> name, each a member name with its first letter in lower case.</summary>
+    public static ImmutableArray<T> Enums<T>(ContentFile file, string field, string?[] items)
+        where T : struct, Enum
+    {
+        var values = ImmutableArray.CreateBuilder<T>(items.Length);
+        for (int i = 0; i < items.Length; i++)
+        {
+            values.Add(ParseLowerEnum<T>(file, Item(field, i), items[i]));
+        }
+
+        return values.MoveToImmutable();
+    }
+
+    /// <summary>A required level, <paramref name="from"/> to <see cref="ClassLevels.Built"/>.</summary>
+    public static int Level(ContentFile file, string field, int? value, int from = 1)
+    {
+        int level = Need(file, field, value);
+        return level >= from && level <= ClassLevels.Built
+            ? level
+            : throw new ContentLoadException(
+                file.Name, field, $"the level is {Text(level)}; the built levels are {Text(from)} to {Text(ClassLevels.Built)}.");
+    }
+
+    /// <summary>
+    /// The record <paramref name="id"/>, refused at <paramref name="at"/> of <paramref name="file"/> if
+    /// <paramref name="recordFile"/>, the file of the kind <typeparamref name="T"/>, has none.
+    /// </summary>
+    public static T NeedRecord<T>(ContentSet set, string file, string at, string id, string recordFile)
+        where T : ContentRecord =>
+        set.Find<T>(id) ?? throw new ContentLoadException(file, at, $"\"{id}\" names no record of {recordFile}.");
 
     /// <summary>A required wave, by its exact name.</summary>
     public static Wave Wave(ContentFile file, string field, string? s)
@@ -284,4 +343,6 @@ internal static class ClassJson
         string text = value?.ToString() ?? "";
         return value is Enum && text.Length > 0 ? char.ToLowerInvariant(text[0]) + text.Substring(1) : text;
     }
+
+    private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
 }

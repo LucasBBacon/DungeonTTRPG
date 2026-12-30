@@ -234,7 +234,9 @@ public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : IC
 /// (<c>WeaponAttack.VerbOf</c>); for Parry, a guard, the delivery of the incoming roll it answers (lead's call 13), its
 /// <c>melee</c> read as every close attack, a shield bash included (<c>WeaponAttack.IsMeleeRoll</c>; owner answer 14).
 /// <see cref="Hook"/> is the W 20.1 hook id, null for a verb of a later wave; <see cref="Trigger"/> is checked against
-/// it (<c>VerbHooks</c>).
+/// it (<c>VerbHooks</c>). <see cref="SharesToppleCount"/> (VG 6.4 rule 6; M1-21a) says that the verb's save shares Topple's
+/// count, one attempt per target per round over every verb that shares it: <c>WeaponAttack.ToppleSave</c> reads the count
+/// (<c>RoundKeys.Topple</c>) and the resolution adds to it only for such a verb.
 /// </summary>
 public sealed record VerbDefinition(
     string File,
@@ -256,12 +258,13 @@ public sealed record VerbDefinition(
     bool Srd,
     string? SrdSource,
     bool Adapted,
-    string? Hook) : ContentRecord(File, Id)
+    string? Hook,
+    bool SharesToppleCount) : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(19);
+        w.BeginRecord(20);
         w.String(0, Id);
         w.Enum(1, Kind);
         w.Enum(2, Wave);
@@ -281,6 +284,7 @@ public sealed record VerbDefinition(
         w.OptionalString(16, SrdSource);
         w.Bool(17, Adapted);
         w.OptionalString(18, Hook);
+        w.Bool(19, SharesToppleCount);
         w.EndRecord();
     }
 }
@@ -291,9 +295,10 @@ public sealed record VerbDefinition(
 /// <c>previewHint</c> default to <c>none</c>, booleans to false and arrays to empty. Refused at <c>$.verbs[i].&lt;key&gt;</c>:
 /// <c>policy</c> without <c>isReaction</c> or the reverse; a reaction trigger (<c>enemyMeleeRoll</c>,
 /// <c>enemyEntersZone</c>) without <c>isReaction</c> or the reverse; <c>modes</c> empty or repeated; <c>optional</c> on a
-/// trigger other than <c>onHit</c>; <c>verbSourcedMove</c> without <c>forcedMove</c> in <c>effectKinds</c>; unknown keys
-/// (strict JSON, so <c>mastery</c> is refused). Refused at <c>$.verbs[i].hook</c>: a hook on a verb whose wave is after
-/// the build wave; no hook on a built-wave verb; a hook id not in <c>VerbHooks.Known</c>; a hook whose trigger is not the
+/// trigger other than <c>onHit</c>; <c>verbSourcedMove</c> without <c>forcedMove</c> in <c>effectKinds</c>;
+/// <c>sharesToppleCount</c> without <c>conditionsUsed</c> (VG 6.4 rule 6); unknown keys (strict JSON, so <c>mastery</c>
+/// is refused). Refused at <c>$.verbs[i].hook</c>: a hook on a verb whose wave is after the build wave; no hook on a
+/// built-wave verb; a hook id not in <c>VerbHooks.Known</c>; a hook whose trigger is not the
 /// record's <c>trigger</c>. <see cref="Resolve"/> refuses a verb without its
 /// <c>&lt;id&gt;.name</c> (field <c>name</c>) or <c>&lt;id&gt;.text</c> (field <c>line</c>) string in <c>strings/en.json</c>.
 /// </summary>
@@ -405,6 +410,15 @@ public sealed class VerbsKind : ContentKind
                 file.Name, Member(at, "verbSourcedMove"), "a verb-sourced move needs forcedMove in effectKinds.");
         }
 
+        bool sharesToppleCount = v.SharesToppleCount ?? false;
+        if (sharesToppleCount && conditions.IsEmpty)
+        {
+            throw new ContentLoadException(
+                file.Name,
+                Member(at, "sharesToppleCount"),
+                "only a verb with conditionsUsed, such as Topple, shares Topple's count (VG 6.4 rule 6).");
+        }
+
         string? hook = Hook(file, Member(at, "hook"), v.Hook, wave, trigger);
 
         return new VerbDefinition(
@@ -427,7 +441,8 @@ public sealed class VerbsKind : ContentKind
             v.Srd ?? false,
             OptionalRuleString(file, Member(at, "srdSource"), v.SrdSource),
             v.Adapted ?? false,
-            hook);
+            hook,
+            sharesToppleCount);
     }
 
     // Checked last, so every other refusal keeps its own field.
@@ -570,6 +585,7 @@ public sealed class VerbsKind : ContentKind
         [JsonPropertyName("verbSourcedMove")] public bool? VerbSourcedMove { get; set; }
         [JsonPropertyName("previewHint")] public string? PreviewHint { get; set; }
         [JsonPropertyName("conditionsUsed")] public string?[]? ConditionsUsed { get; set; }
+        [JsonPropertyName("sharesToppleCount")] public bool? SharesToppleCount { get; set; }
         [JsonPropertyName("effectKinds")] public string?[]? EffectKinds { get; set; }
         [JsonPropertyName("isReaction")] public bool? IsReaction { get; set; }
         [JsonPropertyName("policy")] public PolicyDto? Policy { get; set; }

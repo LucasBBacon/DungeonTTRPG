@@ -34,6 +34,12 @@ public enum KitProblemKind
     /// <summary>No weapon of a set has a verb that works in its hand.</summary>
     NoVerb,
 
+    /// <summary>
+    /// A set has a verb that works, but none that acts on a hit and has a payable Empower line, and the class, or a talent or a
+    /// subclass its ladder offers, applies such a line for free (VG 7.10).
+    /// </summary>
+    NoOnHitVerb,
+
     /// <summary>No weapon deals one of the class's fallback damage types.</summary>
     NoFallbackDamage,
 
@@ -289,10 +295,25 @@ public static class Kits
 
         foreach (var set in Enum.GetValues<WeaponSetId>())
         {
-            if (!weapons.Any(p => p.Set == set && HasVerb(rules, s, probe, p)))
+            if (WorkingVerbs(set).IsEmpty)
             {
                 problems.Add(new(
                     KitProblemKind.NoVerb, SetField(set), "no weapon of the set has a verb that works in its hand."));
+            }
+        }
+
+        if (AppliesFreeLine(rules, held) is { } reader)
+        {
+            foreach (var set in Enum.GetValues<WeaponSetId>())
+            {
+                var verbs = WorkingVerbs(set);
+                if (!verbs.IsEmpty && !verbs.Any(v => v.Trigger == VerbTrigger.OnHit && rules.FindEmpowerLine(v.Id) is { Payable: true }))
+                {
+                    problems.Add(new(
+                        KitProblemKind.NoOnHitVerb,
+                        SetField(set),
+                        $"no weapon of the set has an on-hit verb with a payable Empower line, which \"{reader}\" applies."));
+                }
             }
         }
 
@@ -301,11 +322,29 @@ public static class Kits
             problems.Add(new(
                 KitProblemKind.NoFallbackDamage, "sets", $"no weapon deals a fallback damage type of \"{held.Id}\"."));
         }
+
+        ImmutableArray<VerbDefinition> WorkingVerbs(WeaponSetId set) =>
+            [.. weapons.Where(p => p.Set == set).Select(p => WorkingVerb(rules, s, probe, p)).OfType<VerbDefinition>()];
     }
 
-    // A verb of the off-hand attack (Nick) works in the off hand alone. Training and Strain have their own problems, so the verb
-    // is asked as if neither were wrong.
-    private static bool HasVerb(RulesContext rules, GameState s, UnitId probe, Piece piece)
+    // The id of the first record that applies an Empower line without a Technique (VG 8.1): a feature of the class, then a
+    // feature of a subclass and a talent that its ladder offers. Null for none. A pick is asked for before it is made, since the
+    // kit is given at level 1 (SK 9.2 (d)).
+    private static string? AppliesFreeLine(RulesContext rules, ClassDefinition held)
+    {
+        var offered = held.Ladder.SelectMany(row => row.Options).ToImmutableArray();
+        return held.Features
+            .Concat(offered.Select(rules.FindSubclass).OfType<SubclassDefinition>().SelectMany(subclass => subclass.Features))
+            .Select(feature => (feature.Id, feature.EffectKinds))
+            .Concat(offered.Select(rules.FindTalent).OfType<TalentDefinition>().Select(talent => (talent.Id, talent.EffectKinds)))
+            .Where(record => record.EffectKinds.Contains(ClassEffectKinds.EmpowerFree, StringComparer.Ordinal))
+            .Select(record => record.Id)
+            .FirstOrDefault();
+    }
+
+    // The piece's verb where it works in its hand, or null: a verb of the off-hand attack (Nick) works in the off hand alone.
+    // Training and Strain have their own problems, so the verb is asked as if neither were wrong.
+    private static VerbDefinition? WorkingVerb(RulesContext rules, GameState s, UnitId probe, Piece piece)
     {
         var weapon = piece.Item.Weapon!;
         var source = new AttackSource(
@@ -320,7 +359,9 @@ public static class Kits
             Haft: false,
             Natural: false);
         return WeaponAttack.VerbOf(rules, s, probe, source, trained: true, strained: false) is { } verb
-            && (piece.Hand == Hand.Off || verb.Trigger != VerbTrigger.OffHandAttack);
+            && (piece.Hand == Hand.Off || verb.Trigger != VerbTrigger.OffHandAttack)
+                ? verb
+                : null;
     }
 
     // AR-20 asks for the best sustained AC the hero can reach, so the better set counts.

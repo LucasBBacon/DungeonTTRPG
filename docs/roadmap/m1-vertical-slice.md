@@ -1156,7 +1156,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - (Graze's damage path, critique C5, and Skewer test 19 with SK-2 are built in 16c-1.)
   - Shove's Prone does not share Topple's count (N2, synth §4). **Built:**
     `ToppleTests.Shove_prone_after_a_Topple_attempt_lands`
-    (`sharesToppleCount` is M2's);
+    (`sharesToppleCount` is on `verb.topple` since M1-21a; the
+    universal Shove has none);
   - (the secondary-target seam, B11, is built in 16c-1; its guard is carried to M1-35;)
   - Topple's Prone as the first verb Prone source (`act.shove_prone`
     already applies Prone), and the verb-moved mark. **Built** (the
@@ -1542,7 +1543,8 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
     and the hand crossbow (open questions ruling 6).
   - Carried from M1-16c-2:
     - Topple's own-save window at step 9;
-    - `sharesToppleCount`;
+    - `sharesToppleCount` [on `verb.topple`: M1-21a; on Drive Through:
+      M1-21d; the other sources: M2-04];
     - Prone tags and Anchored;
     - the rider save slot;
     - verb borrowing (the opt-out bit becomes a list; a pending-`VerbFired`
@@ -2499,9 +2501,10 @@ of which fills a gap in it:
   the kit and run start, boxes 2 and 3 (rules 37, save 25).
 - **Built in M1-19a:** class record shape and loader; option records with
   ranks; `stance` records; class pool records, with `turnAllowance` as a
-  pool kind that no record uses until M1-21. `perTargetRoundCount` is
+  pool kind that no record uses until M1-21a. `perTargetRoundCount` is
   engine state (`RoundKeys.Topple`, `RoundKeys.VerbMoved`); its record
-  kind moves to M1-21 with `sharesToppleCount` (M1-19a plan call 4).
+  kind moves to M1-21 with `sharesToppleCount` (M1-19a plan call 4)
+  [M1-21a built the mark on Topple, and no record kind].
 - **Built in M1-19b:** creation (`HeroCreation`): default ability array,
   2 of 5 skills, stance pick, ladder preview (`HeroCreationTests`). Any
   arrangement of the array is legal; the default is the class's. A run
@@ -2918,8 +2921,9 @@ Carried from M1-20a-1, by PR:
   instead of summing it (M2-04); it does not measure what a condition
   deals later, or the weapon's own damage in a linked `weaponAttack`
   (both M2-04), or a gear charge's damage; neither check reads the
-  options of talents and subclasses (M1-21); `TechniquePickerSize` does
-  not read `offerExcludes` (M2-04).
+  options of talents and subclasses (M1-21a, built; a talent adds no
+  option before M2-04); `TechniquePickerSize` does not read
+  `offerExcludes` (M2-04).
 - [x] Every Momentum clause has a unit test (VG 6.7). M1-20f:
   `MomentumClauseTests`, one or more for each clause and each limit of
   the rule box that M1 can reach; that an incapacitated holder loses it
@@ -2983,58 +2987,84 @@ AB 6.2, 6.9, 10.1; RS 9.4 (the Top-up rule, M1 by D-03).
 in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings-design.md) 2.)
 
 **Delivers:**
+In six PRs, decided by the lead under the owner's standing delegation.
+**M1-21a
+([plan](../superpowers/plans/2026-12-29-m1-21a-the-records.md)):** the
+talent and subclass records and the checks that read them (boxes 4, 6
+and 7; rules 42, save 29: nothing in play changes). **M1-21b:** the
+picks on `UnitClass`, and Grim Resolve (no box). **M1-21c:** the second
+question of a hit, and Pivot (no box). **M1-21d:** Drive Through (box
+8). **M1-21e:** Practised Hand (boxes 9 and 10). **M1-21f:** experience,
+the Top-up and the level-ups (boxes 1, 2, 3 and 5; 3 and 5 in part,
+since no command sets the flag before M1-35, which then gets a Done-when
+box for it), and the close. Each later PR takes the next free version if
+it changes an outcome or a saved shape. No play can raise a level before
+M1-21f, so no pick is ever offered and inert. A carry below ends with
+the PR that takes it, in brackets.
+
 - Experience on kill: band values split by frozen cost, each share
   level-scaled (ENM 16, clamped 50–150%, FloorDiv per share), paid once.
-- Level 2 talent card: Drive Through, Pivot, Grim Resolve.
+  [M1-21f]
+- Level 2 talent card: Drive Through, Pivot, Grim Resolve. [the records:
+  M1-21a; the effects: M1-21d, M1-21c and M1-21b; the card: M1-21f]
 - Level 3 subclass card (Weaponmaster, the only M1 subclass): Practised
-  Hand.
+  Hand. [the record: M1-21a; the effect: M1-21e; the card: M1-21f]
 - Level-up as a pending decision at combat end or, out of combat, at
-  once; several levels resolve in level order; HP 21/31/41.
+  once; several levels resolve in level order; HP 21/31/41. [M1-21f]
 - Core rule `AntechamberCatchUp`: experience := max(current, 540);
   floor-1 run-state flag `antechamberCatchUpApplied`; fires once; no
   draws; overflow recorded. Combat-end order when deferred: kill shares
   at the pre-Top-up level, then the Top-up, then one level-up screen.
-  (Its trigger is wired in M1-35.)
+  (Its trigger is wired in M1-35.) [M1-21f]
 - The level-up Δ ends heal-cured conditions such as Bleeding but is not
   reported as a heal: it does not go through `Healing.Gain`, which raises
   `HealApplied` since M1-18a (DH 7.4; see the carry from M1-18a).
+  [M1-21f]
 - Carried from M1-18a: the level-up HP must get the `heal` cure without
   reporting a heal (DH 7.4 says it is not a healing source): for example
-  an inner method of `Healing` that raises no event.
+  an inner method of `Healing` that raises no event. [M1-21f]
 - Carried from M1-19a:
   - the talent and subclass records, under the ids the Vanguard's ladder
     already names (`talent.vanguard.drive_through`, `.pivot`,
     `.grim_resolve`; `subclass.vanguard.weaponmaster`), checked in
     `ClassesKind.Resolve`. Their name strings ship already. Once the
     records are named records, `content.CL10.ClassNames` can take their
-    names from them instead of from the ladder;
-  - the first `turnAllowance` pool records;
+    names from them instead of from the ladder; [built in M1-21a:
+    `TalentRecordTests`, `SubclassRecordTests`; `ClassNames` reads every
+    class kind that names its records]
+  - the first `turnAllowance` pool records; [built in M1-21a:
+    `pool.drive_through` and `pool.practised_hand`; first spent in M1-21d
+    and M1-21e]
   - the `perTargetRoundCount` record kind, with `sharesToppleCount`
-    (M1-19a plan call 4).
+    (M1-19a plan call 4). [M1-21a builds `sharesToppleCount` on
+    `verb.topple`, which the engine reads; Drive Through's own comes with
+    its reader, M1-21d. The record kind is not built: the counts stay
+    engine state (`RoundKeys`), and nothing would read a record of one]
 - Carried from M1-19a (final review, deferred;
   [README notes](README.md#m1-19a-notes-for-owners)): `ClassNames` lacks
   tests for a talent that two ladder rows offer, a string not of field
   `name`, and two equal class-layer names other than a ladder's and a
   feature's; it names only the other layer's string when a name also
   clashes inside the class layer, and keeps its own list of the class
-  layer's kinds.
+  layer's kinds. [all built in M1-21a: `ClassNameTests`]
 - Carried from M1-19b:
   - an event that grants abilities in mid-run and carries their ids
     (`InventoryFold` takes no rules). Creation stores the level-1 grants
-    in `Unit.Abilities`;
+    in `Unit.Abilities`; [M1-21f]
   - the talent and subclass picks on `UnitClass`, with their own save
-    bump;
+    bump; [M1-21b]
   - level-ups stay within `ClassLevels.Built`. `HitPoints.RaiseLevel` has
     no class bound today: a classed unit raised past level 3 still saves,
-    but is refused at load, and throws on a class pool question.
+    but is refused at load, and throws on a class pool question. [M1-21f]
 - Carried from M1-19c:
   - the on-hit half of V21 (d) `KitVerbPerSet`, read from Practised
     Hand's record.
     `KitRecordTests.Both_Vanguard_sets_carry_an_on_hit_verb` pins the
     content until then. It is a Done-when box here, because M1-19's box 2
-    is ticked without it;
+    is ticked without it; [built in M1-21a: `V21.KitVerbPerSet`]
   - the level 2 and 3 rows of VG 5.5, tested beside
     `RunStartTests.The_started_Vanguard_matches_VG_5_5_at_level_1`.
+    [M1-21f]
 - Carried from M1-20a-1: Drive Through and Pivot read `techniquePush` on
   Press's push (VG 7.13, 8.3); M1-20d (built) reads it for the size
   limit. Carried from M1-20d: Practised Hand's free effect is that hit's
@@ -3048,12 +3078,13 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   part of a plan whose `AttackPlan.Empowered` is Push's, and Receive's
   line is the last part of a Receive's plan whose `Empowered` is
   Receive's. The talent reads `AttackPlan.Empowered`, not the mark.
+  [Pivot: M1-21c; Drive Through: M1-21d; Practised Hand: M1-21e]
 - Carried from M1-20f (VG 6.4 rule 3, 6.7): Practised Hand and a
   Momentum cash-in are two free effects, and a hit takes one. The step-7
   question offers a free take as its option 2 (`Resolution.TakeFree`),
   which today always means the cash-in. This step decides how a hit that
   could take either says which one pays, so that only the one taken is
-  spent. A free Empower by Practised Hand sets no Momentum:
+  spent. [M1-21e] A free Empower by Practised Hand sets no Momentum:
   `Resolution.LandWeapon` gives `MomentumRules.Set` no charge for a free
   take. A hit that takes Practised Hand on the Momentum target leaves
   the Momentum in place.
@@ -3065,13 +3096,16 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   to a hit (Drive Through's extra square, VG 7.6), `TechniquePickerSize`
   counts any option one adds to a pool, and their ids join
   `content.CL122.ClassGatedContent`. `TurnAllowanceNoDamage` (VG 7.9,
-  13.2) arrives with the first `turnAllowance` records.
+  13.2) arrives with the first `turnAllowance` records. [built in
+  M1-21a: `PickCheckTests`, `ClassCheckTests`; no talent record can name
+  an option yet, so `TechniquePickerSize` counts one from M2-04]
 - Carried from M1-20b: an ability with a `heal` block is refused at full
   HP (`FullHealth`), Bleeding or not, also when it does more than heal.
   Grim Resolve makes Patch Up also end one of Frightened, Dazed or
   Bleeding and stand the hero from Prone at no movement cost (VG 7.6;
   Staggered is Grim Resolve II's, M2-04), so this step decides whether a
   hero at full HP may then use Patch Up for the cure or the stand alone.
+  [M1-21b]
 - Carried from M1-20c (VG 12.1): Drive Through's Prone with Bar the Way,
   as Topple II. The talent's Shove leaves the foe Prone and the hit's
   push then moves it without provoking, so the push itself is never
@@ -3085,6 +3119,26 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   the foe a square, as a rule out of the zone, and has no opt-out; and
   no push clears the marker: the foe is stopped where it lands
   (`BarTheWayTests.A_mover_the_attack_pushes_is_stopped_where_it_lands`).
+  [Drive Through and the row: M1-21d; Practised Hand's policies: M1-21e]
+- Carried from M1-21a:
+  - to M1-21b: the engine reads `effectKinds` of a class's features only
+    (`RulesContext.HasFeatureKind`), and `Classes.PoolMax` the pools of
+    the class. The unit's picks join both: until they do, an allowance
+    holds 0 for everyone. `ends` is in the order in which Grim Resolve
+    ends a condition when the player names none;
+  - to M1-21c: `talent.vanguard.pivot` names no distance and says
+    nothing of the weapon's own push; its text already says that the
+    weapon does not also push;
+  - to M1-21d: `sharesToppleCount` for Drive Through's Prone (VG 6.4
+    rule 6). The talent record refuses the field until its reader is
+    built;
+  - to M1-21e: Practised Hand's two policies, own turn and reaction (VG
+    7.12), as fields of the record or in code; the record has none.
+    `MomentumRules.Set` reads which ability the charge is, not what paid
+    for it (M1-20f, a deferred minor of its Task 3), so a Practised Hand
+    Empower must not set Momentum by that path;
+  - to M1-21f: the cards show `<talent>.text`, `<subclass>.preview` and
+    `<feature>.text`, which ship already.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -3094,15 +3148,40 @@ in M1; see the [rulings record](../superpowers/specs/2026-11-24-m1-scope-rulings
   resolves the talent card, then the subclass card.
 - [ ] Combat-end order fixture: a hero at 500 with a Forecourt kill gets
   the kill share at level 2 first, then the Top-up.
-- [ ] `SubclassCopiesBaseLean`, `SubclassAddsPool` pass.
+- [x] `SubclassCopiesBaseLean`, `SubclassAddsPool` pass. [M1-21a:
+  `PickCheckTests.Each_check_is_registered_and_passes_on_the_repository_content`;
+  the failing fixtures:
+  `A_subclass_that_introduces_a_mechanic_of_its_class_fails`,
+  `A_subclass_feature_with_a_named_pool_its_class_lacks_fails`,
+  `A_subclass_feature_with_a_button_fails`,
+  `A_subclass_option_used_as_nothing_of_the_class_is_fails`,
+  `A_subclass_feature_used_on_the_heros_own_turn_is_a_button_unless_its_class_has_one`.
+  Limits: the first compares ids, which a person writes; the second
+  fails every linked ability, since "where a trigger would do" (CL 12.2)
+  is a judgement, and every use of a pool that nothing of the class
+  matches; it does not see an own-turn feature with no pool and no
+  ability (M2-04)]
 - [ ] Level-up choices and the flag persist through save and replay.
-- [ ] V21 (d) `KitVerbPerSet`'s on-hit clause: each set of a kit whose
+- [x] V21 (d) `KitVerbPerSet`'s on-hit clause: each set of a kit whose
   class has a feature that reads on-hit verbs (Practised Hand) carries
   one, read from the feature's record; the README V21 table row "(d)
   `KitVerbPerSet`, on-hit" becomes a check (carried from M1-19c).
-- [ ] `HewCeiling` and `TechniquePickerSize` read the talent and
+  [M1-21a:
+  `V21CheckTests.A_set_without_an_on_hit_verb_fails_KitVerbPerSet`,
+  `KitProblemTests.An_on_hit_verb_is_asked_where_a_free_line_is_applied`,
+  `V21CheckTests.Every_V21_M1_clause_is_a_check_a_refusal_or_a_named_deferral`]
+- [x] `HewCeiling` and `TechniquePickerSize` read the talent and
   subclass records, and `TurnAllowanceNoDamage` passes (carried from
-  M1-20a-2).
+  M1-20a-2). [M1-21a: `PickCheckTests`
+  (`Drive_Through_and_Pivot_are_held_to_Hews_expected_damage`,
+  `A_subclasss_options_join_those_of_the_class`,
+  `A_talent_whose_allowance_pays_for_damage_fails`). Limits:
+  `TechniquePickerSize` reads the subclasses only, since a talent record
+  has no field for an option and no M1 talent adds one (M2-04); a talent
+  that changes an option is measured alone, not on top of it; what Prone
+  or another condition is worth later is not measured (M2-04); the rank
+  validators and `CampOptionBound` are not needed by any M1-21 record,
+  since none has a rank or an Art (M2-04)]
 - [ ] The VG 12.1 row "Drive Through Prone + Bar the Way" is a passing
   test in `CompositeLockoutTests` (carried from M1-20c).
 - [ ] Practised Hand's free effect takes the hit's one Technique place,
@@ -3347,6 +3426,14 @@ are read here. Every `act.` record must be in the closed list
 `UniversalActions`
 (`ClassCheckTests.The_universal_actions_are_the_act_records_and_the_opportunity_attack`
 fails otherwise), so a monster's own ability takes another prefix.
+
+Carried from M1-21a: a target has one count a round of saves to knock it
+Prone, whoever makes them (`RoundKeys.Topple`; VG 6.4 rule 6).
+Today a verb joins it by `sharesToppleCount`, and only `verb.topple`
+does. The universal Shove's Prone (`act.shove_prone`) does not share it.
+A monster's attack with the Topple verb shares it. If a monster's own
+ability knocks Prone in another way, this step decides whether it shares
+the count and gives its record the field.
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -3812,6 +3899,9 @@ Old Ragged in a hand-built room.
   then it only warns of an unhandled event, which the demo cannot raise.
   A new Momentum that replaces an old one raises `MomentumGained` alone,
   so the display moves the glint on that event.
+- Carried from M1-21a: when `ask` works off turn, Pivot may be offered
+  on a reaction attack too, and `talent.vanguard.pivot.text` then loses
+  "On your own turn".
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -4524,6 +4614,11 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
   step. The spec's default is SK 4.6's run-1 strip: silhouette, role
   word, AC and the hand-off line, the rest on inspect. M1 has no
   `uiMemory`.
+- Carried from M1-21a: the level-up cards show a talent's `<id>.name`
+  and `<id>.text`, and a subclass's `<id>.name` and `<id>.preview` with
+  the name and text of each of its features. All of them ship
+  (`content/strings/en.json`), and Drive Through's text is the longest,
+  so `CardFit` measures it.
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays
@@ -4645,7 +4740,7 @@ loop fun?".
 Carried from M1-19c: the line "V21 (a)–(f)" below is read without the
 clauses that later steps own: (b) recruit and (c) companion are M2-21's,
 and (d)'s focus and `fallbackOnly` parts are M2-09's, each with a
-Done-when box there. (d)'s on-hit half is closed by M1-21's Done-when box
+Done-when box there. (d)'s on-hit half is built (M1-21a)
 ([table](README.md#v21-a-to-e-on-the-m1-data)).
 
 **Done when** (SV 7 M1, condensed; the full list is in SV 7):

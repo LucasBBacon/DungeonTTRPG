@@ -34,20 +34,19 @@ namespace Dungeon.Core.ClassModel;
 /// <item>a feature with options and a <c>flag</c>; an effect kind of <see cref="ClassEffectKinds.Conditions"/> without one;</item>
 /// <item>a <c>hewUseCap</c> without an option that names <see cref="ClassEffectKinds.ExtraDice"/>, or such an option without
 /// the cap; a cap above that option's pool at a level;</item>
+/// <item>an empty <c>level1MechanicIds</c>, a repeated one, or one that is not a content id;</item>
 /// <item>a ladder that is not one row for each level 1 to <see cref="ClassLevels.Built"/>, with the creation picks at level 1
 /// and the subclass at level 3; a recommended option that is not one of its row's;</item>
-/// <item>an id that names no record; a class, feature or ladder option without its name string <c>&lt;id&gt;.name</c>; a
-/// feature without its line string <c>&lt;id&gt;.text</c>; a subclass option without its line string
-/// <c>&lt;id&gt;.preview</c>.</item>
+/// <item>an id that names no record; a class or feature without its name string <c>&lt;id&gt;.name</c>; a feature without its
+/// line string <c>&lt;id&gt;.text</c>.</item>
 /// </list>
-/// The ladder's options are ids whose records M1-21 ships, so only their strings are checked.
+/// Each ladder option names a record of <see cref="TalentsKind"/> or <see cref="SubclassesKind"/>, which need their own
+/// strings. <see cref="ClassFeatures"/> reads the features, a class's and a subclass's.
 /// </summary>
 public sealed class ClassesKind : ContentKind, INamedRecordSource
 {
     /// <summary>The file name.</summary>
     public const string File = "classes/classes.json";
-
-    private const int SubclassLevel = 3;
 
     // The creation spread (SM 5.1).
     private static readonly ImmutableArray<int> Spread = [3, 2, 1, 1, 0, -1];
@@ -89,7 +88,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             RefuseSharedFeatures(rows, i);
 
             // Before the grants, so that a broken link is reported before a grant that relies on it.
-            ResolveFeatures(set, Member(at, "features"), c.Features);
+            ClassFeatures.Resolve(set, File, Member(at, "features"), c.Features);
             ResolveHewUseCap(set, Member(at, "hewUseCap"), c);
             ResolveGrants(set, Member(at, "grants"), c.Grants, ClassLinks.Of(set, c));
             ResolveLadder(set, Member(at, "ladder"), c.Ladder);
@@ -97,8 +96,8 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
     }
 
     /// <summary>
-    /// Each class, then its features. The ladder's options are left out: M1-21's talent and subclass records will be named
-    /// records themselves, and until then <c>content.CL10.ClassNames</c> reads their strings.
+    /// Each class, then its features. The ladder's options are left out: they are named records of <see cref="TalentsKind"/>
+    /// and <see cref="SubclassesKind"/>.
     /// </summary>
     public ImmutableArray<NamedRecord> NamedRecords(ContentSet set)
     {
@@ -132,7 +131,8 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             for (int j = 0; j < grants[i].Abilities.Length; j++)
             {
                 string at = Item(abilitiesField, j);
-                var ability = NeedRecord<AbilityDefinition>(set, at, grants[i].Abilities[j], ClassJson.AbilitiesFile);
+                var ability = ClassJson.NeedRecord<AbilityDefinition>(
+                    set, File, at, grants[i].Abilities[j], ClassJson.AbilitiesFile);
                 if (ability.Id.StartsWith("ability.item.", StringComparison.Ordinal))
                 {
                     throw Fail(at, $"\"{ability.Id}\" is a gear ability; a class does not grant one.");
@@ -164,8 +164,8 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         throw Fail(at, $"\"{ability}\" is linked by no feature or option of the class.");
     }
 
-    // Features are not content records, so the loader does not see an id that two classes use; ReadFeatures refuses one that a
-    // class uses twice.
+    // Features are not content records, so the loader does not see an id that two classes use; ClassFeatures.Read refuses one
+    // that a class uses twice.
     private static void RefuseSharedFeatures(ImmutableArray<ContentRecord> rows, int index)
     {
         var features = ((ClassDefinition)rows[index]).Features;
@@ -183,42 +183,6 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
                             $"\"{other.Id}\" is already a feature of \"{before.Id}\".");
                     }
                 }
-            }
-        }
-    }
-
-    private static void ResolveFeatures(ContentSet set, string field, ImmutableArray<ClassFeature> features)
-    {
-        var linked = ImmutableArray.CreateBuilder<string>();
-        for (int i = 0; i < features.Length; i++)
-        {
-            string at = Item(field, i);
-            var feature = features[i];
-            ClassJson.NeedString(set, File, Member(at, "id"), feature.Id + ".name", StringField.Name);
-            ClassJson.NeedString(set, File, Member(at, "id"), feature.Id + ".text", StringField.Line);
-            if (feature.Ability is { } id)
-            {
-                string abilityAt = Member(at, "ability");
-                var ability = ClassJson.NeedAbility(set, File, abilityAt, id, feature.Pool);
-                if (ability.Cost.Kind == CostKind.OnHit)
-                {
-                    throw Fail(abilityAt, $"\"{id}\" is an onHit ability; an option links one, not a feature.");
-                }
-
-                LinkOnce(linked, abilityAt, id);
-                ClassJson.NeedTrigger(File, Member(at, "trigger"), feature.Trigger, ability);
-            }
-
-            for (int j = 0; j < feature.Options.Length; j++)
-            {
-                string optionAt = Item(Member(at, "options"), j);
-                var option = NeedRecord<OptionDefinition>(set, optionAt, feature.Options[j], OptionsKind.File);
-                if (!string.Equals(option.Pool, feature.Pool, StringComparison.Ordinal))
-                {
-                    throw Fail(optionAt, $"\"{option.Id}\" spends \"{option.Pool}\", not the feature's pool \"{feature.Pool}\".");
-                }
-
-                LinkOnce(linked, optionAt, option.Ability); // the option's own kind resolves the ability
             }
         }
     }
@@ -258,16 +222,6 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         }
     }
 
-    private static void LinkOnce(ImmutableArray<string>.Builder linked, string at, string ability)
-    {
-        if (linked.Contains(ability))
-        {
-            throw Fail(at, $"\"{ability}\" is linked twice.");
-        }
-
-        linked.Add(ability);
-    }
-
     private static void ResolveLadder(ContentSet set, string field, ImmutableArray<LadderRow> ladder)
     {
         for (int i = 0; i < ladder.Length; i++)
@@ -277,10 +231,13 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             {
                 string at = Item(optionsField, j);
                 string option = ladder[i].Options[j];
-                ClassJson.NeedString(set, File, at, option + ".name", StringField.Name);
-                if (ladder[i].Choice == LadderChoice.Subclass)
+                if (ladder[i].Choice == LadderChoice.Talent)
                 {
-                    ClassJson.NeedString(set, File, at, option + ".preview", StringField.Line);
+                    ClassJson.NeedRecord<TalentDefinition>(set, File, at, option, TalentsKind.File);
+                }
+                else
+                {
+                    ClassJson.NeedRecord<SubclassDefinition>(set, File, at, option, SubclassesKind.File);
                 }
             }
         }
@@ -291,13 +248,9 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
     {
         for (int i = 0; i < ids.Length; i++)
         {
-            NeedRecord<T>(set, Item(field, i), ids[i], file);
+            ClassJson.NeedRecord<T>(set, File, Item(field, i), ids[i], file);
         }
     }
-
-    private static T NeedRecord<T>(ContentSet set, string at, string id, string file)
-        where T : ContentRecord =>
-        set.Find<T>(id) ?? throw Fail(at, $"\"{id}\" names no record of {file}.");
 
     private static ClassDefinition ReadClass(ContentFile file, string at, ClassDto c)
     {
@@ -370,10 +323,11 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             stances,
             ReadPicks(file, Member(at, "creationPicks"), c.CreationPicks, skillList, skillCount, stances),
             ReadGrants(file, Member(at, "grants"), c.Grants),
-            ReadFeatures(file, Member(at, "features"), c.Features, pools),
+            ClassFeatures.Read(file, Member(at, "features"), c.Features, pools),
             ReadLadder(file, Member(at, "ladder"), c.Ladder),
             ReadEnums<DamageType>(file, Member(at, "fallbackDamageTypes"), c.FallbackDamageTypes),
-            c.HewUseCap is null ? [] : ClassLevels.ByLevel(file, Member(at, "hewUseCap"), c.HewUseCap));
+            c.HewUseCap is null ? [] : ClassLevels.ByLevel(file, Member(at, "hewUseCap"), c.HewUseCap),
+            ClassJson.MechanicIds(file, Member(at, "level1MechanicIds"), c.Level1MechanicIds));
     }
 
     private static Abilities ReadArray(ContentFile file, string field, ArrayDto? dto)
@@ -412,20 +366,8 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
     private static ImmutableArray<T> ReadEnums<T>(ContentFile file, string field, string?[]? items)
         where T : struct, Enum
     {
-        var values = ParseEnums<T>(file, field, Need(file, field, items));
+        var values = ClassJson.Enums<T>(file, field, Need(file, field, items));
         return values.IsEmpty ? throw Fail(field, "the list is empty.") : ClassJson.Distinct(file, field, values);
-    }
-
-    private static ImmutableArray<T> ParseEnums<T>(ContentFile file, string field, string?[] items)
-        where T : struct, Enum
-    {
-        var values = ImmutableArray.CreateBuilder<T>(items.Length);
-        for (int i = 0; i < items.Length; i++)
-        {
-            values.Add(ParseLowerEnum<T>(file, Item(field, i), items[i]));
-        }
-
-        return values.MoveToImmutable();
     }
 
     private static CreationPicks ReadPicks(
@@ -438,7 +380,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
     {
         var picks = Need(file, at, dto);
         string skillsField = Member(at, "skills");
-        var skills = ParseEnums<Skill>(file, skillsField, Need(file, skillsField, picks.Skills));
+        var skills = ClassJson.Enums<Skill>(file, skillsField, Need(file, skillsField, picks.Skills));
         if (skills.Length != skillCount)
         {
             throw Fail(skillsField, $"the default picks {Text(skills.Length)} skills; the class picks {Text(skillCount)}.");
@@ -470,7 +412,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             string at = Item(field, i);
             var row = Need(file, at, rows[i]);
             string levelField = Member(at, "level");
-            int level = ReadLevel(file, levelField, row.Level);
+            int level = ClassJson.Level(file, levelField, row.Level);
             if (i > 0 && level <= grants[i - 1].Level)
             {
                 throw Fail(levelField, "the grants are in rising level order, one row per level.");
@@ -518,112 +460,6 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         return ids.MoveToImmutable();
     }
 
-    private static ImmutableArray<ClassFeature> ReadFeatures(
-        ContentFile file, string field, FeatureDto?[]? items, ImmutableArray<string> pools)
-    {
-        var rows = Need(file, field, items);
-        var features = ImmutableArray.CreateBuilder<ClassFeature>(rows.Length);
-        for (int i = 0; i < rows.Length; i++)
-        {
-            string at = Item(field, i);
-            var feature = ReadFeature(file, at, Need(file, at, rows[i]), pools);
-            foreach (var before in features)
-            {
-                if (string.Equals(before.Id, feature.Id, StringComparison.Ordinal))
-                {
-                    throw Fail(Member(at, "id"), $"\"{feature.Id}\" appears twice.");
-                }
-            }
-
-            features.Add(feature);
-        }
-
-        return features.MoveToImmutable();
-    }
-
-    private static ClassFeature ReadFeature(ContentFile file, string at, FeatureDto f, ImmutableArray<string> pools)
-    {
-        string id = ItemsKind.PrefixedId(file, Member(at, "id"), f.Id, "feature.");
-        int level = ReadLevel(file, Member(at, "level"), f.Level);
-
-        string poolField = Member(at, "pool");
-        string? pool = f.Pool is null ? null : Id(file, poolField, f.Pool).Value;
-        if (pool is not null && !pools.Contains(pool))
-        {
-            throw Fail(poolField, $"\"{pool}\" is not one of the class's pools.");
-        }
-
-        string tagsField = Member(at, "tags");
-        var tags = f.Tags is null
-            ? ImmutableArray<FeatureTag>.Empty
-            : ClassJson.Distinct(file, tagsField, ParseEnums<FeatureTag>(file, tagsField, f.Tags));
-
-        string kindsField = Member(at, "effectKinds");
-        var kinds = f.EffectKinds is null
-            ? ImmutableArray<string>.Empty
-            : ClassEffectKinds.Read(file, kindsField, f.EffectKinds, conditions: f.Flag is not null);
-        if (f.EffectKinds is not null && kinds.IsEmpty)
-        {
-            throw Fail(kindsField, "a feature names what it does.");
-        }
-
-        // An empty options list counts as none, so a feature that names nothing is refused here.
-        var options = f.Options is null
-            ? ImmutableArray<string>.Empty
-            : ClassJson.Ids(file, Member(at, "options"), f.Options, "option.");
-        if (kinds.IsEmpty == options.IsEmpty)
-        {
-            throw Fail(kindsField, "a feature has effectKinds or options, and not both.");
-        }
-
-        if (!options.IsEmpty && pool is null)
-        {
-            throw Fail(poolField, "a feature with options names the pool they spend.");
-        }
-
-        string abilityField = Member(at, "ability");
-        string? ability = f.Ability is null ? null : Id(file, abilityField, f.Ability).Value;
-        if (ability is not null && !options.IsEmpty)
-        {
-            throw Fail(abilityField, "a feature with options has no ability of its own; each option links one.");
-        }
-
-        string subjectField = Member(at, "subject");
-        EffectSubject? subject = f.Subject is null ? null : ParseLowerEnum<EffectSubject>(file, subjectField, f.Subject);
-        if (subject is null != kinds.IsEmpty)
-        {
-            throw Fail(subjectField, "a feature with effectKinds, and only one, names its subject.");
-        }
-
-        if (subject is EffectSubject.Mover or EffectSubject.PerLine)
-        {
-            throw Fail(subjectField, "a feature's subject is self or hitTarget.");
-        }
-
-        string triggerField = Member(at, "trigger");
-        EffectTrigger? trigger = f.Trigger is null ? null : ParseLowerEnum<EffectTrigger>(file, triggerField, f.Trigger);
-        if (trigger is null != kinds.IsEmpty)
-        {
-            throw Fail(triggerField, "a feature with effectKinds, and only one, names its trigger.");
-        }
-
-        // A linked ability's cost decides the trigger, which ResolveFeatures checks.
-        if (ability is null && trigger is not (null or EffectTrigger.OwnTurn or EffectTrigger.TechniquePaid))
-        {
-            throw Fail(
-                triggerField, $"the trigger {ClassJson.Token(trigger)} is an ability's cost, and the feature links no ability.");
-        }
-
-        string flagField = Member(at, "flag");
-        var flag = ClassJson.Flag(file, flagField, f.Flag);
-        if (flag is not null && !options.IsEmpty)
-        {
-            throw Fail(flagField, "a flag is what effectKinds leave; a feature with options has none.");
-        }
-
-        return new ClassFeature(id, level, pool, tags, kinds, subject, options, ability, trigger, flag);
-    }
-
     private static ImmutableArray<LadderRow> ReadLadder(ContentFile file, string field, LadderDto?[]? items)
     {
         var rows = Need(file, field, items);
@@ -660,9 +496,9 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
             throw Fail(choiceField, "level 1, and only level 1, has the creation picks.");
         }
 
-        if ((choice == LadderChoice.Subclass) != (level == SubclassLevel))
+        if ((choice == LadderChoice.Subclass) != (level == ClassFeatures.SubclassLevel))
         {
-            throw Fail(choiceField, $"a subclass is chosen at level {Text(SubclassLevel)}, and only there.");
+            throw Fail(choiceField, $"a subclass is chosen at level {Text(ClassFeatures.SubclassLevel)}, and only there.");
         }
 
         // The creation row lists no option, so the prefix its options would need does not matter.
@@ -683,14 +519,6 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         }
 
         return new LadderRow(level, choice, options, recommended);
-    }
-
-    private static int ReadLevel(ContentFile file, string field, int? value)
-    {
-        int level = Need(file, field, value);
-        return level >= 1 && level <= ClassLevels.Built
-            ? level
-            : throw Fail(field, $"the level is {Text(level)}; the built levels are 1 to {Text(ClassLevels.Built)}.");
     }
 
     private static ContentLoadException Fail(string field, string problem) => new(File, field, problem);
@@ -726,6 +554,7 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
         [JsonPropertyName("ladder")] public LadderDto?[]? Ladder { get; set; }
         [JsonPropertyName("fallbackDamageTypes")] public string?[]? FallbackDamageTypes { get; set; }
         [JsonPropertyName("hewUseCap")] public ByLevelDto? HewUseCap { get; set; }
+        [JsonPropertyName("level1MechanicIds")] public string?[]? Level1MechanicIds { get; set; }
     }
 
     private sealed class ArrayDto
@@ -754,20 +583,6 @@ public sealed class ClassesKind : ContentKind, INamedRecordSource
     {
         [JsonPropertyName("level")] public int? Level { get; set; }
         [JsonPropertyName("abilities")] public string?[]? Abilities { get; set; }
-    }
-
-    private sealed class FeatureDto
-    {
-        [JsonPropertyName("id")] public string? Id { get; set; }
-        [JsonPropertyName("level")] public int? Level { get; set; }
-        [JsonPropertyName("pool")] public string? Pool { get; set; }
-        [JsonPropertyName("tags")] public string?[]? Tags { get; set; }
-        [JsonPropertyName("effectKinds")] public string?[]? EffectKinds { get; set; }
-        [JsonPropertyName("subject")] public string? Subject { get; set; }
-        [JsonPropertyName("trigger")] public string? Trigger { get; set; }
-        [JsonPropertyName("options")] public string?[]? Options { get; set; }
-        [JsonPropertyName("ability")] public string? Ability { get; set; }
-        [JsonPropertyName("flag")] public FlagDto? Flag { get; set; }
     }
 
     private sealed class LadderDto

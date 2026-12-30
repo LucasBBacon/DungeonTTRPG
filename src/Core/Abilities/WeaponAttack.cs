@@ -1608,7 +1608,8 @@ internal static class WeaponAttack
     /// attempted on <paramref name="target"/> after <paramref name="plan"/>'s hit; else null. It would when the plan's verb
     /// is <see cref="VerbIds.Topple"/> (on, and not declined: <see cref="Plan"/>), the target is present (it survived
     /// step 8), is not Prone, holds no live <see cref="RoundKeys.Topple"/> round mark (from any attacker: once per round
-    /// per target) and its save slot is free: <paramref name="reserved"/> is true when a taken charge with a <c>resolve</c>
+    /// per target; asked only of a verb that shares Topple's count, <see cref="VerbDefinition.SharesToppleCount"/>, VG 6.4
+    /// rule 6) and its save slot is free: <paramref name="reserved"/> is true when a taken charge with a <c>resolve</c>
     /// holds it (M1-16e-3 lead's call 14; W:905-910), and the preview, the decline path, never passes it. No own-turn gate
     /// here: Topple is off on reactions through <see cref="VerbOf"/>. A target whose Sure-Footed is on saves with advantage
     /// (<see cref="Armour.SaveAdvantageAgainst"/>, M1-17f-1 lead's call 20); with Topple's Empower line acting
@@ -1624,7 +1625,7 @@ internal static class WeaponAttack
         ArgumentNullException.ThrowIfNull(plan);
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, VerbIds.Topple, StringComparison.Ordinal)
             || s.FindUnit(target) is null || CoreConditions.HoldsProne(s, target)
-            || GameState.RoundMarked(s, target, RoundKeys.Topple) || !SaveSlotFree(reserved))
+            || (verb.SharesToppleCount && GameState.RoundMarked(s, target, RoundKeys.Topple)) || !SaveSlotFree(reserved))
         {
             return null;
         }

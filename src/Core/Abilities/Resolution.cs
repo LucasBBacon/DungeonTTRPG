@@ -1709,13 +1709,14 @@ internal static class Resolution
     // W 7.5 step 9 (M1-16c-2 Task 6; W 7.1 :661, W 19 :1943-1945; lead's call 12): Topple on a target that stood after
     // step 8, or, from Struck's miss branch, on a miss that floors (Floorer, M1-16e-2 lead's call 2: step 9's save slot
     // and bounds, never a hit), when WeaponAttack.ToppleSave gives a setup. The attempt is marked first
-    // (RoundKeys.Topple, pass or fail). The save is against the user's abilityDifficulty (the recorded difficulty): an
-    // autoFail.fortitude target raises SaveAutoFailed and draws nothing; otherwise one d20 on the setup's mode and
-    // SaveRolled. Then Prone goes through the CO 9.2 pipeline from the blocks (ConditionEntry.Verb), its contest passed
-    // unless the save succeeded, with the damage event `mark`. Returns the damage event after it (for LandRest) and the
-    // VerbFired (Applied, or Resisted when the pipeline stopped Prone) for LandWeapon to raise at step 15, or Struck to
-    // raise as the miss branch's closing event; with no attempt, `mark` and null. `reserved` is true when a taken charge
-    // with a resolve holds the target's save slot (M1-16e-3 lead's call 14): then there is no attempt.
+    // (RoundKeys.Topple, pass or fail) if the verb shares Topple's count (VG 6.4 rule 6; M1-21a). The save is against the
+    // user's abilityDifficulty (the recorded difficulty): an autoFail.fortitude target raises SaveAutoFailed and draws
+    // nothing; otherwise one d20 on the setup's mode and SaveRolled. Then Prone goes through the CO 9.2 pipeline from the
+    // blocks (ConditionEntry.Verb), its contest passed unless the save succeeded, with the damage event `mark`. Returns
+    // the damage event after it (for LandRest) and the VerbFired (Applied, or Resisted when the pipeline stopped Prone)
+    // for LandWeapon to raise at step 15, or Struck to raise as the miss branch's closing event; with no attempt, `mark`
+    // and null. `reserved` is true when a taken charge with a resolve holds the target's save slot (M1-16e-3 lead's call
+    // 14): then there is no attempt.
     private static (GameState Next, DamageEvent Mark, VerbFired? Fired) Toppled(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, DamageEvent mark,
         ImmutableArray<GameEvent>.Builder events, bool reserved)
@@ -1725,7 +1726,11 @@ internal static class Resolution
             return (s, mark, null);
         }
 
-        s = GameState.MarkRound(s, target, RoundKeys.Topple);
+        if (plan.Verb!.SharesToppleCount)
+        {
+            s = GameState.MarkRound(s, target, RoundKeys.Topple);
+        }
+
         long difficulty = Effects.Number(rules, s, use.User, "abilityDifficulty");
         bool saved = false;
         if (Conditions.AutoFails(rules, s, target, Save.Fortitude))

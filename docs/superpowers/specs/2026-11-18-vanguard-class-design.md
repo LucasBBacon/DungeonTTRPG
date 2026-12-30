@@ -842,7 +842,7 @@ the claim is checked, not assumed (6.4 rule 8).
 | Things to read | **4 at every level:** at-wills; Patch Up; Techniques; Onslaught (Stand Fast is shown on the Onslaught row) |
 | Named pools | 3 martial + capstone = **4 limited abilities by level 10** (cap room 4). Turn allowances do not count (7.9) |
 | `fallbackDamageTypes` | bludgeoning (warhammer, bash); slashing (greataxe) |
-| `level1MechanicIds` | techniques, holdTheLine, shieldwall, secondWindFull, surge, momentum |
+| `level1MechanicIds` | techniques, holdTheLine, shieldwall, secondWindFull, surge, momentum. **As built in M1-21a:** snake_case, and `shieldwall` comes with that stance (M2-04) |
 | `signatureVerb` | techniques |
 | `signatureEvents` | a Technique option applied (paid or free); a Momentum cash-in; a Bar the Way stop; an enemy rerouting around your zone (defined in 7.4); a Shieldwall Interpose; a Stand Fast block |
 | `seedTarget` | anyEnemyInMelee |
@@ -1058,6 +1058,15 @@ Menus of 3; each menu has an upgrade **(settled shape, classes 7.4,
   folds in the core's `stand.free` trigger (cross-document comparison
   2026-11-23, CC-65).
 
+**As built in M1-21a:** the three records and their texts. Each has the
+trigger of what it modifies, or `onHit` and an allowance of its own. No
+unit has a talent before M1-21b, and play offers none before M1-21f. The
+texts state three limits that this section does not, decided by the lead
+under the owner's standing delegation: Pivot is for the hero's own turn;
+a pull or a shift by Pivot declines the weapon's own Push on that hit;
+Drive Through needs the target within the Shove's reach, 1 square.
+M1-21c and M1-21d build them.
+
 **Level 2, M2:** Drive Through, Pivot, **Low Cut** (adds). Grim Resolve
 moves to level 7.
 
@@ -1214,6 +1223,11 @@ which `OpeningCeiling` bounds (Shade design 6.4; SH-3); the weapons 6.5
 Precision term is not on it. Verbs, Shoves and
 conditions that an allowance fires (Twin Verb, Drive Through, Square Up)
 are allowed, because they carry no `damage.*` kind.
+
+**As built in M1-21a:** `pool.drive_through` and `pool.practised_hand`
+are the first two `turnAllowance` records. They are no pools of the
+class: each belongs to the pick that spends it. The validator is
+`content.VG132.TurnAllowanceNoDamage`; its allow-list is empty in M1.
 
 ### 7.10 Starting kit
 
@@ -1407,6 +1421,12 @@ half full / Never / Ask me (naming pass 5.9.14).
 | `surge.ramFree` | `cost.free.ram` | hit target | first Ram on an Onslaught turn |
 | Stand Fast rider (Wrecker) | `forcedMovement.push` | adjacent melee attacker that missed a covered ally | turned miss, once per attacker per use |
 
+**As built in M1-21a:** Drive Through also names `forcedMovement.push`
+and `collision.enable`, for its extra square, and Pivot
+`collision.enable`, for its pull; without them `HewCeiling` would
+measure neither. The conditions that Grim Resolve ends are the record's
+`ends`, beside the kind `condition.end`, which only a talent may name.
+
 **Registry pass, named first** (all under the scope ruling VG-18):
 - Stand Fast against Raise, Guarding, Bulwark Stance and Warding Lining;
 - Shieldwall solo against Deflect, Hailguard and Shelter;
@@ -1465,7 +1485,8 @@ chosen weapon family (Chosen Arms is Later).
 **Data:**
 - Lean: deepens the class's damage-types-and-riders lean (7.1). Not
   control, or `LeanSpread` fails.
-- `mechanicIds [freeEmpower, verbBorrow]`; M1: `[freeEmpower]`.
+- `mechanicIds [freeEmpower, verbBorrow]`; M1: `[freeEmpower]`. **As
+  built in M1-21a:** `free_empower`, snake_case as every content id.
 - Card amended to "keyed to weapon verb ids; group tags as `requires`
   filters" (VG-2).
 
@@ -2377,10 +2398,10 @@ M1-21's; the rest of row 1 and the other rows are M2-04's.
   `keyedTriggers[]`. Bar the Way is keyed to `leaveZone` only; `setHit`
   and `slipPast` (7.4) are M2's;
 - `turnAllowance` is a kind of pool record. No record uses it until
-  M1-21;
-- there is no `perTargetRoundCount` record yet: the counts are engine
-  state (`RoundKeys.Topple`, `RoundKeys.VerbMoved`), and the record kind
-  comes with `sharesToppleCount` (M1-21);
+  M1-21a;
+- there is no `perTargetRoundCount` record: the counts are engine
+  state (`RoundKeys.Topple`, `RoundKeys.VerbMoved`), and M1-21a, which
+  built `sharesToppleCount`, left them so;
 - the class field `rankSchedule` (M2-04) is refused as an unknown
   property until its step; `hewUseCap {byLevel}` and the Empower line
   records (9.1; `classes/empower.json`) are built in M1-20a-1;
@@ -2394,6 +2415,15 @@ part: a push that is not verb-sourced, on an `onHit` ability (3.3 D1;
 8.3). Its first reader is Press's normal size limit (6.5, built in
 M1-20d). The tuning file is `classes/tuning.json`; `contactRate` joins
 it in M2-13.
+
+**As built in M1-21a:** the talent and subclass records are
+`classes/talents.json` and `classes/subclasses.json` (fields in
+`content/README.md`); which class offers one is the ladder's to say.
+`sharesToppleCount` is on `verb.topple`; Drive Through's comes with its
+reader (M1-21d). `perTargetRoundCount` is not a record kind: the counts
+of 7.9 stay engine state. `requires`, `barredFor`, `offerLaneAdjust`,
+`artId` and `standFastRiderId` are refused as unknown fields until
+M2-04.
 
 **As built in M1-19b:** `stanceIds[]` in the table below is
 `Unit.Class.Stances`, sorted by id. It is saved and digested, and no rule
@@ -2431,7 +2461,14 @@ is added: a push marked `techniquePush` belongs to a class option's
 ability, and no item property grants that ability (3.3 D1).
 `RankAddsNoDice`, `RankKeepsBounds`, `CampOptionBound` and
 `TurnAllowanceNoDamage` wait for the first record that each would read
-(M1-21, M2-04).
+(M1-21a, M2-04).
+
+**As built in M1-21a:** `content.VG132.TurnAllowanceNoDamage`, with an
+empty allow-list. `HewCeiling`, `TechniquePickerSize` and
+`FlagNotCondition` read the subclass features, and `HewCeiling` the
+talents too: a talent record has no field for an option or a flag. No
+M1-21 record has a rank or an Art, so `RankAddsNoDice`, `RankKeepsBounds` and
+`CampOptionBound` stay M2-04's.
 
 **(2026-11-23; SV-20, seeds and validation design 5.1–5.2; lead's call;
 M1 / M2)** These are pre-generation content checks: they keep their VG
@@ -2767,6 +2804,21 @@ Shove does. An Escape is against 13 (holder not trained in Fortitude) or
 
 Not covered: Help (M2, no record yet), and the nine M2 shapes in CL's
 header.
+
+**(M1-21a, SRD check 2026-12-29)** Checked before the records of the
+level-2 talents and of Practised Hand were committed. Source: the text
+copy of 2026-12-24 of the same PDF.
+
+| Project | SRD 5.2.1 (paraphrased) | Verdict |
+|---|---|---|
+| **Drive Through** (VG 7.6; `talent.vanguard.drive_through`) | Nearest: Monk, Open Hand Technique, p. 52: a Flurry of Blows hit may also push up to 15 feet on a failed Strength save, or knock Prone on a failed Dexterity save. Barbarian, Brutal Strike with Forceful Blow, p. 29: a hit that gave up Advantage also pushes 15 feet. Rogue, Cunning Strike with Trip, p. 63: a Sneak Attack that gives up a die may knock Prone. Shove, p. 190 | **Not in the SRD.** The same family: a hit that also pushes or trips. The trigger, the contest, the limit of once a round and the extra square are the project's. It builds on the Shove, which `CREDITS.md` names |
+| **Pivot** (VG 7.6; `talent.vanguard.pivot`) | Nearest: the Push mastery, p. 90, and Fighter, Tactical Master, p. 48: Push, Sap or Slow in place of a weapon's own mastery. Pulls on a hit are monsters': balor, p. 261; merrow, p. 308; shambling mound, p. 323. The spell Telekinesis, p. 167, moves a creature in any direction | **Not in the SRD.** No class feature, feat or mastery pulls or shifts the target of a hit, and nothing shifts a target around the attacker. The text copy was searched for pull, drag, slide, swap, reposition, "toward", "closer to" and "moves the target". It changes Press, the project's own |
+| **Grim Resolve** (VG 7.6; `talent.vanguard.grim_resolve`) | Nearest: Monk, Self-Restoration, p. 52: at the end of each of your turns, end Charmed, Frightened or Poisoned on yourself. Lesser Restoration, p. 144: a touch ends Blinded, Deafened, Paralyzed or Poisoned. Second Wind, p. 48, restores Hit Points only | **Not in the SRD.** It adds to Patch Up, which `CREDITS.md` names |
+| **Practised Hand** (VG 8.1; `feature.vanguard.practised_hand`) | Nearest: Fighter, Weapon Mastery, p. 48, and the mastery properties, p. 90: they cost nothing to use and have no stronger form to pay for | **Not in the SRD.** It fires an Empower line, the project's own, and builds on the masteries, which `CREDITS.md` names |
+
+The names Drive Through, Pivot, Grim Resolve, Practised Hand and
+Weaponmaster do not occur in the text copy. Nothing new to credit:
+`CREDITS.md` does not change.
 
 ## 19. Open items for the client
 

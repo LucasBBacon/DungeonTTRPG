@@ -17,10 +17,12 @@ namespace Dungeon.Core.Validation.Checks;
 /// <c>content.VG132.HewCeiling</c> (VG 6.4 rule 8, 10.1, 13.2): nothing else a class can add to a hit adds more damage than its
 /// <see cref="Hew"/>, which is known by its id, as VG 6.5 names it: no record says which option a class's <c>hewUseCap</c> is
 /// for, and the order of the options says nothing. It reads each rank of the other options, one that adds dice included, each
-/// feature without options, each stance and, where one of these applies them, each rank of the Empower lines, once, at the
-/// first level the class has it; one past <see cref="ClassLevels.Built"/> is not read. Two rules: the damage of one use, summed
-/// over the units it hurts and weighted by how often it happens, is at most Hew's expected damage; and so is the most that one
-/// unit takes, unweighted. Equal damage passes. A class without Hew has no ceiling, and fails if one of its options names damage.extraDice.
+/// feature without options, each stance, each talent and each subclass that the ladder offers, a subclass's features as the
+/// class's own, and, where one of these applies them, each rank of the Empower lines. Each is read at the first level the class
+/// has it, and each pick alone, not with what it modifies; one past <see cref="ClassLevels.Built"/> is not read. Two rules: the
+/// damage of one use, summed over the units it hurts and weighted by how often it happens, is at most Hew's expected damage;
+/// and so is the most that one unit takes, unweighted. Equal damage passes. A class without Hew has no ceiling, and fails if
+/// one of its options names damage.extraDice.
 /// <para>
 /// A use that collides adds <see cref="CollisionNumbers.Flat"/> to each of two units, at the tuning's collision rate, and once
 /// however many pushes it has: they make one move, which ends once (CO 10.1; W 7.2 rule 4). An ability's own damage parts
@@ -31,9 +33,9 @@ namespace Dungeon.Core.Validation.Checks;
 /// <para>
 /// What cannot be measured fails. An ability that has an area, or that names more than one target, would have to be summed over
 /// the units it reaches (M2-04). A use that names <see cref="ClassEffectKinds.ExtraDice"/> without a damage part that has dice,
-/// or <c>forcedMovement.push</c> without a push in its ability, says nothing of how much; <c>collision.enable</c> beside the
-/// push does, and an Empower line's push is the verb's (VG 6.6). Hew's dice are the limit, so every rank of Hew is held to one
-/// target and no collision.
+/// or <c>forcedMovement.push</c> or <c>forcedMovement.pull</c> without such a part in its ability, says nothing of how much;
+/// <c>collision.enable</c> beside the move does, and an Empower line's move is the verb's (VG 6.6). Hew's dice are the limit,
+/// so every rank of Hew is held to one target and no collision.
 /// </para>
 /// <para>
 /// No figure changes with the level while the collision band is flat and Hew has one die, so the tuning's levels need only name
@@ -48,7 +50,8 @@ public sealed class HewCeilingCheck : ClassLayerCheck
 
     private const int CollidingUnits = 2;
     private const string Collision = "collision.enable";
-    private const string Push = "forcedMovement.push";
+    private const string Push = ClassEffectKinds.Push;
+    private const string Pull = "forcedMovement.pull";
 
     /// <summary>The check.</summary>
     public HewCeilingCheck()
@@ -59,6 +62,8 @@ public sealed class HewCeilingCheck : ClassLayerCheck
             StancesKind.File,
             EmpowerKind.File,
             ClassTuningKind.File,
+            SubclassesKind.File,
+            TalentsKind.File,
             ClassJson.AbilitiesFile)
     {
     }
@@ -124,9 +129,9 @@ public sealed class HewCeilingCheck : ClassLayerCheck
         {
             fail(hew.File, hew.Field, $"\"{Hew}\" collides, and its dice alone are the ceiling (VG 6.4 rule 8).");
         }
-        else if (NamesUnseenPush(hew))
+        else if (UnseenMove(hew) is { } move)
         {
-            FailUnseen(hew, Push, fail);
+            FailUnseen(hew, move, fail);
         }
     }
 
@@ -150,18 +155,26 @@ public sealed class HewCeilingCheck : ClassLayerCheck
     private static bool NamesUnseenDice(Use use) =>
         use.Kinds.Contains(ClassEffectKinds.ExtraDice) && !(use.Ability?.Damage.Any(part => part.Dice > 0) ?? false);
 
-    // An Empower line is verb-sourced (VG 6.6), so its push deals nothing.
-    private static bool NamesUnseenPush(Use use) =>
-        use.Kinds.Contains(Push)
-        && !use.Kinds.Contains(Collision)
-        && !string.Equals(use.File, EmpowerKind.File, StringComparison.Ordinal)
-        && !(use.Ability?.ForcedMovement.Any(part => part.Kind == ForcedKind.Push) ?? false);
+    // The push or the pull that the use names and nothing measures, or null.
+    private static string? UnseenMove(Use use)
+    {
+        // An Empower line is verb-sourced (VG 6.6), so its move deals nothing.
+        if (use.Kinds.Contains(Collision) || string.Equals(use.File, EmpowerKind.File, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return Unseen(Push, ForcedKind.Push) ? Push : Unseen(Pull, ForcedKind.Pull) ? Pull : null;
+
+        bool Unseen(string kind, ForcedKind part) =>
+            use.Kinds.Contains(kind) && !(use.Ability?.ForcedMovement.Any(p => p.Kind == part) ?? false);
+    }
 
     private static void FailUnseen(Use use, string kind, Action<string, string, string> fail) =>
         fail(
             use.File,
             use.Field,
-            $"\"{use.Id}\" names \"{kind}\", and no record says {(string.Equals(kind, Push, StringComparison.Ordinal) ? "whose push it is" : "how many dice")} (VG 6.4 rule 8).");
+            $"\"{use.Id}\" names \"{kind}\", and no record says {(string.Equals(kind, ClassEffectKinds.ExtraDice, StringComparison.Ordinal) ? "how many dice" : "whose move it is")} (VG 6.4 rule 8).");
 
     private static void CheckUse(Use use, long ceiling, ClassTuning tuning, Action<string, string, string> fail)
     {
@@ -175,9 +188,9 @@ public sealed class HewCeilingCheck : ClassLayerCheck
             FailUnseen(use, ClassEffectKinds.ExtraDice, fail);
         }
 
-        if (NamesUnseenPush(use))
+        if (UnseenMove(use) is { } move)
         {
-            FailUnseen(use, Push, fail);
+            FailUnseen(use, move, fail);
         }
 
         long parts = use.Ability is null ? 0 : Math.Max(0, Parts(use.Ability, tuning));
@@ -200,27 +213,61 @@ public sealed class HewCeilingCheck : ClassLayerCheck
         string Thousandths(long damage) => Text(IntMath.FloorDiv(damage, checked(2L * tuning.HitPermille)));
     }
 
-    // Every use of the class, Hew's ranks among them, each with the level the class has it from.
+    // Every use of the class and of what its ladder offers, Hew's ranks among them, each with the level the class has it from.
     private static IEnumerable<Use> Uses(ContentSet content, string at, ClassDefinition c, ImmutableArray<ContentRecord> lines)
     {
-        var options = content.RecordsIn(OptionsKind.File);
-
-        // The level from which something of the class applies the Empower lines, or null.
-        int? linesFrom = null;
-        for (int i = 0; i < c.Features.Length; i++)
+        foreach (var use in OfFeatures(content, ClassesKind.File, at, c.Features))
         {
-            var feature = c.Features[i];
-            if (feature.EffectKinds.Contains(ClassEffectKinds.Empower)
-                || feature.Options.Any(id => content.Find<OptionDefinition>(id)!.Names(ClassEffectKinds.Empower)))
-            {
-                linesFrom = Math.Min(feature.Level, linesFrom ?? feature.Level);
-            }
+            yield return use;
+        }
 
+        foreach (var (subclassAt, subclass) in Subclasses(content, c))
+        {
+            foreach (var use in OfFeatures(content, SubclassesKind.File, subclassAt, subclass.Features))
+            {
+                yield return use;
+            }
+        }
+
+        var talents = content.RecordsIn(TalentsKind.File);
+        foreach (var (level, talent) in Talents(content, c))
+        {
+            yield return new Use(
+                TalentsKind.File, Item("$.talents", talents.IndexOf(talent)), talent.Id, level, talent.EffectKinds, null);
+        }
+
+        // A stance is chosen at creation.
+        var stances = content.RecordsIn(StancesKind.File);
+        foreach (string id in c.Stances)
+        {
+            var stance = content.Find<StanceDefinition>(id)!;
+            yield return new Use(StancesKind.File, Item("$.stances", stances.IndexOf(stance)), id, 1, stance.EffectKinds, null);
+        }
+
+        if (LinesFrom(content, c) is { } from)
+        {
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var line = (EmpowerLine)lines[i];
+                foreach (var use in Ranks(EmpowerKind.File, Item("$.lines", i), line.Id, from, line.Ranks, null))
+                {
+                    yield return use;
+                }
+            }
+        }
+    }
+
+    // The uses of the features of the class or the subclass at the path at: a feature without options, or each rank of its options.
+    private static IEnumerable<Use> OfFeatures(ContentSet content, string file, string at, ImmutableArray<ClassFeature> features)
+    {
+        var options = content.RecordsIn(OptionsKind.File);
+        for (int i = 0; i < features.Length; i++)
+        {
+            var feature = features[i];
             if (feature.Options.IsEmpty)
             {
                 var ability = feature.Ability is null ? null : content.Find<AbilityDefinition>(feature.Ability)!;
-                yield return new Use(
-                    ClassesKind.File, Item(Member(at, "features"), i), feature.Id, feature.Level, feature.EffectKinds, ability);
+                yield return new Use(file, Item(Member(at, "features"), i), feature.Id, feature.Level, feature.EffectKinds, ability);
             }
 
             foreach (string id in feature.Options)
@@ -233,31 +280,26 @@ public sealed class HewCeilingCheck : ClassLayerCheck
                 }
             }
         }
+    }
 
-        // A stance is chosen at creation.
-        var stances = content.RecordsIn(StancesKind.File);
-        foreach (string id in c.Stances)
-        {
-            var stance = content.Find<StanceDefinition>(id)!;
-            if (stance.EffectKinds.Contains(ClassEffectKinds.Empower))
-            {
-                linesFrom = 1;
-            }
+    // The talents that the ladder of the class offers, each with the level of its row.
+    private static IEnumerable<(int Level, TalentDefinition Talent)> Talents(ContentSet content, ClassDefinition c) =>
+        c.Ladder
+            .Where(row => row.Choice == LadderChoice.Talent)
+            .SelectMany(row => row.Options.Select(id => (row.Level, content.Find<TalentDefinition>(id)!)));
 
-            yield return new Use(StancesKind.File, Item("$.stances", stances.IndexOf(stance)), id, 1, stance.EffectKinds, null);
-        }
-
-        if (linesFrom is { } from)
-        {
-            for (int i = 0; i < lines.Length; i++)
-            {
-                var line = (EmpowerLine)lines[i];
-                foreach (var use in Ranks(EmpowerKind.File, Item("$.lines", i), line.Id, from, line.Ranks, null))
-                {
-                    yield return use;
-                }
-            }
-        }
+    // The lowest level at which something that the class has or is offered applies the Empower lines, or null.
+    private static int? LinesFrom(ContentSet content, ClassDefinition c)
+    {
+        var levels = c.Features
+            .Concat(Subclasses(content, c).SelectMany(offered => offered.Subclass.Features))
+            .Where(feature => AppliesLine(feature.EffectKinds)
+                || feature.Options.Any(id => AppliesLine(content.Find<OptionDefinition>(id)!)))
+            .Select(feature => feature.Level)
+            .Concat(Talents(content, c).Where(offered => AppliesLine(offered.Talent.EffectKinds)).Select(offered => offered.Level))
+            .Concat(c.Stances.Where(id => AppliesLine(content.Find<StanceDefinition>(id)!.EffectKinds)).Select(_ => 1))
+            .ToImmutableArray();
+        return levels.IsEmpty ? null : levels.Min();
     }
 
     private static IEnumerable<Use> Ranks(
@@ -294,10 +336,10 @@ public sealed class HewCeilingCheck : ClassLayerCheck
 
 /// <summary>
 /// <c>content.VG132.TechniquePickerSize</c> (VG 6.4 rule 8, 6.8, 13.2): a unit knows at most <see cref="Most"/> options of one
-/// pool, since the picker offers together what one pool pays for. A unit knows every option of its class's features once a
-/// rank of it has arrived, so its largest set is the one at <see cref="UnitStats.MaxLevel"/>, and that one alone is counted.
-/// Not read: options that exclude each other (<c>offerExcludes</c>), which make sets that differ and which the loader refuses
-/// until M2-04, and options that a talent or a subclass adds (M1-21).
+/// pool, since the picker offers together what one pool pays for. A unit knows every option of the features of its class and of
+/// its one subclass once a rank of it has arrived, so its largest set is the one at <see cref="UnitStats.MaxLevel"/>, and that
+/// one alone is counted: for the class, then for the class with each subclass that its ladder offers. Not read: options that
+/// exclude each other (<c>offerExcludes</c>), which make sets that differ and which the loader refuses until M2-04.
 /// </summary>
 public sealed class TechniquePickerSizeCheck : ClassLayerCheck
 {
@@ -306,28 +348,41 @@ public sealed class TechniquePickerSizeCheck : ClassLayerCheck
 
     /// <summary>The check.</summary>
     public TechniquePickerSizeCheck()
-        : base("content.VG132.TechniquePickerSize", ClassesKind.File, OptionsKind.File)
+        : base("content.VG132.TechniquePickerSize", ClassesKind.File, OptionsKind.File, SubclassesKind.File)
     {
     }
 
     /// <inheritdoc />
-    protected override void Check(ContentSet content, Action<string, string, string> fail) =>
+    protected override void Check(ContentSet content, Action<string, string, string> fail)
+    {
         EachClass(content, (at, c) =>
         {
-            for (int i = 0; i < c.Features.Length; i++)
+            Hold(ClassesKind.File, at, c, before: [], c.Features);
+            foreach (var (subclassAt, subclass) in Subclasses(content, c))
+            {
+                Hold(SubclassesKind.File, subclassAt, c, before: c.Features, subclass.Features);
+            }
+        });
+
+        // The features of the record at the path at, for a unit of the class c that has the features before too.
+        void Hold(
+            string file, string at, ClassDefinition c, ImmutableArray<ClassFeature> before, ImmutableArray<ClassFeature> features)
+        {
+            for (int i = 0; i < features.Length; i++)
             {
                 // The feature that takes the count over the limit fails, and no later one of the same pool.
-                string? pool = c.Features[i].Pool;
-                int known = Known(content, c.Features.Take(i + 1), pool);
-                if (known > Most && Known(content, c.Features.Take(i), pool) <= Most)
+                string? pool = features[i].Pool;
+                int known = Known(content, before.Concat(features.Take(i + 1)), pool);
+                if (known > Most && Known(content, before.Concat(features.Take(i)), pool) <= Most)
                 {
                     fail(
-                        ClassesKind.File,
+                        file,
                         Member(Item(Member(at, "features"), i), "options"),
                         $"\"{c.Id}\" can know {Text(known)} options of \"{pool}\"; the picker holds {Text(Most)} (VG 6.8).");
                 }
             }
-        });
+        }
+    }
 
     private static int Known(ContentSet content, IEnumerable<ClassFeature> features, string? pool) =>
         features
@@ -339,10 +394,11 @@ public sealed class TechniquePickerSizeCheck : ClassLayerCheck
 
 /// <summary>
 /// <c>content.VG132.FlagNotCondition</c> (VG 9.2, VG-11): a class state flag does nothing that a condition does. Each effect
-/// kind of a feature, a stance or an Empower line with a <c>flag</c> block is held against the condition equivalence table,
-/// then against <see cref="ConditionEquivalence.Core"/>, the conditions defined in code. A record without a flag leaves no
-/// state, and is not read. No table at all is a failure where a record has a flag, and no Empower line where an option, a
-/// feature or a stance applies one: the loader keeps both files optional.
+/// kind of a feature of a class or a subclass, a stance or an Empower line with a <c>flag</c> block is held against the condition
+/// equivalence table, then against <see cref="ConditionEquivalence.Core"/>, the conditions defined in code. Every subclass is
+/// read, whether or not a class offers it. A record without a flag leaves no state, and is not read; a talent has none. No
+/// table at all is a failure where a record has a flag, and no Empower line where an option, a feature, a stance, a talent or a
+/// subclass's feature applies one: the loader keeps both files optional.
 /// <para>
 /// The rule's other criteria (who holds the flag, no save, tier or cure, how it is shown) are the shape of the block, which
 /// the loader holds. A state that a record leaves without declaring a flag is not seen.
@@ -358,6 +414,8 @@ public sealed class FlagNotConditionCheck : ClassLayerCheck
             OptionsKind.File,
             StancesKind.File,
             EmpowerKind.File,
+            SubclassesKind.File,
+            TalentsKind.File,
             ConditionEquivalenceKind.File)
     {
     }
@@ -392,20 +450,17 @@ public sealed class FlagNotConditionCheck : ClassLayerCheck
         }
     }
 
-    // Every record with a flag: the features, the stances, then each rank of the Empower lines.
+    // Every record with a flag: the features of the classes and of the subclasses, the stances, then each rank of the Empower lines.
     private static ImmutableArray<FlaggedRecord> Flagged(ContentSet content, Action<string, string, string> fail)
     {
         var flagged = ImmutableArray.CreateBuilder<FlaggedRecord>();
-        EachClass(content, (at, c) =>
+        EachClass(content, (at, c) => OfFeatures(ClassesKind.File, at, c.Features));
+
+        var subclasses = content.RecordsIn(SubclassesKind.File);
+        for (int i = 0; i < subclasses.Length; i++)
         {
-            for (int i = 0; i < c.Features.Length; i++)
-            {
-                if (c.Features[i].Flag is not null)
-                {
-                    flagged.Add(new FlaggedRecord(ClassesKind.File, Item(Member(at, "features"), i), c.Features[i].Id, c.Features[i].EffectKinds));
-                }
-            }
-        });
+            OfFeatures(SubclassesKind.File, Item("$.subclasses", i), ((SubclassDefinition)subclasses[i]).Features);
+        }
 
         var stances = content.RecordsIn(StancesKind.File);
         for (int i = 0; i < stances.Length; i++)
@@ -434,6 +489,17 @@ public sealed class FlagNotConditionCheck : ClassLayerCheck
         }
 
         return flagged.ToImmutable();
+
+        void OfFeatures(string file, string at, ImmutableArray<ClassFeature> features)
+        {
+            for (int i = 0; i < features.Length; i++)
+            {
+                if (features[i].Flag is not null)
+                {
+                    flagged.Add(new FlaggedRecord(file, Item(Member(at, "features"), i), features[i].Id, features[i].EffectKinds));
+                }
+            }
+        }
     }
 
     // One list of effect kinds beside a flag: its file, the path of the object that holds it, and the record's id.

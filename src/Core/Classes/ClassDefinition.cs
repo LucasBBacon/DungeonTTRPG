@@ -63,7 +63,7 @@ public enum FeatureTag
     ChassisOnly,
 }
 
-/// <summary>Whom the effects of a feature, an option or a stance are for (CL 12.1; VG 7.13).</summary>
+/// <summary>Whom the effects of a feature, an option, a stance or a talent are for (CL 12.1; VG 7.13).</summary>
 public enum EffectSubject
 {
     /// <summary>The unit that has it.</summary>
@@ -80,8 +80,9 @@ public enum EffectSubject
 }
 
 /// <summary>
-/// When a feature, an option or a stance takes effect (CL 12.1; VG 7.13). The first three are the cost of the ability it links
-/// (<c>bonus</c>, <c>onHit</c>, <c>none</c>).
+/// When a feature, an option, a stance or a talent takes effect (CL 12.1; VG 7.13). The first three are the cost of the ability
+/// that a feature or an option links (<c>bonus</c>, <c>onHit</c>, <c>none</c>); a talent that modifies one of them has its
+/// trigger. A subclass's feature may be <see cref="OnHit"/> without an ability: it adds to the choices of a hit.
 /// </summary>
 public enum EffectTrigger
 {
@@ -102,9 +103,9 @@ public enum EffectTrigger
 }
 
 /// <summary>
-/// A class feature: the level it arrives at, the pool it spends (null for none), its tags, and either the effect kinds it
-/// names, with their <paramref name="Subject"/> and <paramref name="Trigger"/>, or the <paramref name="Options"/> bought from
-/// its pool, which have their own.
+/// A feature of a class or of a subclass: the level it arrives at, the pool it spends (null for none), its tags, and either the
+/// effect kinds it names, with their <paramref name="Subject"/> and <paramref name="Trigger"/>, or the
+/// <paramref name="Options"/> bought from its pool, which have their own.
 /// <paramref name="Ability"/> is the ability record the feature is used through, or null; a feature with options has none,
 /// since each option links its own (<see cref="ClassLinks"/>).
 /// <paramref name="Flag"/> is the state flag its effect kinds leave, or null.
@@ -188,7 +189,8 @@ public sealed record LadderRow(int Level, LadderChoice Choice, ImmutableArray<st
 /// A class record (CL 12.1; VG 7.1, 7.13, 7.14). <paramref name="ArmourTraining"/> and <paramref name="Shields"/> are what a
 /// unit of the class starts with; <paramref name="ArmourTrainingCeiling"/> and <paramref name="ShieldTraining"/> are the most
 /// it may ever be trained in. <paramref name="HewUseCap"/> is the most uses of Hew at each class level from 1 (VG 6.4 rule 7);
-/// it is empty for a class with no option that adds damage dice.
+/// it is empty for a class with no option that adds damage dice. <paramref name="Level1MechanicIds"/> are the mechanics the class
+/// has at level 1, which no subclass of it introduces again (CL 7.3).
 /// </summary>
 public sealed record ClassDefinition(
     string File,
@@ -214,13 +216,14 @@ public sealed record ClassDefinition(
     ImmutableArray<ClassFeature> Features,
     ImmutableArray<LadderRow> Ladder,
     ImmutableArray<DamageType> FallbackDamageTypes,
-    ImmutableArray<int> HewUseCap)
+    ImmutableArray<int> HewUseCap,
+    ImmutableArray<string> Level1MechanicIds)
     : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(28);
+        w.BeginRecord(29);
         w.String(0, Id);
         w.Enum(1, Wave);
         w.Enum(2, Complexity);
@@ -249,6 +252,7 @@ public sealed record ClassDefinition(
         w.List(25, Ladder, (iw, row) => iw.Record(0, row));
         w.List(26, FallbackDamageTypes, (iw, type) => iw.Enum(0, type));
         w.List(27, HewUseCap, (iw, cap) => iw.Int32(0, cap));
+        w.List(28, Level1MechanicIds, (iw, mechanic) => iw.String(0, mechanic));
         w.EndRecord();
     }
 }
