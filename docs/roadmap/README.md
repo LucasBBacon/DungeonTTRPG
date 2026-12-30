@@ -6247,7 +6247,7 @@ Next step after merge: M1-21c (the second question of a hit, and Pivot).
 
 ### M1-21c notes for owners
 
-M1-21c ([plan](../superpowers/plans/2026-12-30-m1-21c-pivot.md)). PR: <!-- LEAD: PR link -->. It is the third of six PRs for M1-21.
+M1-21c ([plan](../superpowers/plans/2026-12-30-m1-21c-pivot.md)). PR: [#151](https://github.com/LucasBBacon/DungeonTTRPG/pull/151). It is the third of six PRs for M1-21.
 
 **What was built.** The talent Pivot. When a hero with it hits on its own turn and takes Press, the game asks how the target
 moves: push it, pull it, or shift it 1 square around the hero to a square the player picks. It works on a Cleave's hit too.
