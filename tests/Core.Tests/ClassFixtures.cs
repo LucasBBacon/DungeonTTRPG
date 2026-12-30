@@ -40,6 +40,17 @@ internal static class ClassFixtures
         HeroCreation.Build(Rules, HeroCreation.Defaults(Rules, VanguardId), new UnitId(id), new GridPos(x, y));
 
     /// <summary>
+    /// <see cref="Created"/> raised to <paramref name="level"/> with these picks, at full HP (21, 31 and 41): the hero that the
+    /// level-ups of M1-21f give. No play reaches it before.
+    /// </summary>
+    public static Unit Levelled(int id, int x, int y, int level, string? talent = null, string? subclass = null)
+    {
+        var made = Created(id, x, y);
+        var raised = HitPoints.RaiseLevel(Rules, GameState.Create(Field, [made], FieldSeed), made.Id, level).FindUnit(made.Id)!;
+        return raised with { Class = raised.Class! with { Talents = talent is null ? [] : [talent], Subclass = subclass } };
+    }
+
+    /// <summary>
     /// The default Vanguard as a run starts it (<see cref="RunStart.Begin"/>), kit, coin and supply included, at (1, 1) of
     /// <see cref="Field"/>. <see cref="Created"/> stays the hero without a kit.
     /// </summary>

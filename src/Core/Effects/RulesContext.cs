@@ -232,9 +232,9 @@ public sealed class RulesContext
     /// Builds the context for <paramref name="content"/>'s effect definitions. Each registry defaults to its core
     /// table (<see cref="DerivedNumbers.Core"/>, <see cref="RollTargets.Core"/>, <see cref="RuleEvents.Core"/>,
     /// <see cref="HookRegistry.Core"/>, <see cref="Flags.Core"/>); tests pass their own. The pool table (M1-10 plan
-    /// call 7) is the content's class pool records, each holding its maximum for a unit whose class lists it and 0 for any
-    /// other (<see cref="Classes.PoolMax"/>), plus the fixture <paramref name="pools"/>, ordinal by id. Throws
-    /// <see cref="ContentLoadException"/> naming the definition's file and path when an <c>add</c>, <c>halve</c> or
+    /// call 7) is the content's class pool records, each holding its maximum for a unit whose class lists it or whose
+    /// picks spend it, and 0 for any other (<see cref="Classes.PoolMax"/>), plus the fixture <paramref name="pools"/>,
+    /// ordinal by id. Throws <see cref="ContentLoadException"/> naming the definition's file and path when an <c>add</c>, <c>halve</c> or
     /// <c>zero</c> target names no derived number, a <c>halve</c> or <c>zero</c> targets a number whose rule is not
     /// <see cref="NumberRule.Speed"/>, a <c>rollMode</c> target names no roll target, a <c>flag</c> target is not one of
     /// <see cref="Flags.Targets"/> or its flag names no registered flag, a trigger's <c>on</c> names no event, or an
@@ -793,12 +793,24 @@ public sealed class RulesContext
     /// </summary>
     public bool IsMomentumOption(string abilityId) => _momentumOptions.Contains(abilityId, StringComparer.Ordinal);
 
-    /// <summary>Whether a feature that <paramref name="unit"/>'s class has given it by its level names <paramref name="kind"/> (M1-20f).</summary>
+    /// <summary>
+    /// Whether what <paramref name="unit"/>'s class has given it by its level names <paramref name="kind"/> (M1-20f, M1-21b): a
+    /// feature of the class or of the unit's subclass, or one of its talents. False for a unit without a class and for a class
+    /// that has no record; otherwise it throws as <see cref="Classes.Picks"/> does for a pick the class does not offer.
+    /// </summary>
     public bool HasFeatureKind(Unit unit, string kind)
     {
         ArgumentNullException.ThrowIfNull(unit);
-        return unit.Class is { } held && FindClass(held.Id) is { } record
-            && record.Features.Any(f => f.Level <= unit.Stats.Level && f.EffectKinds.Contains(kind, StringComparer.Ordinal));
+        if (unit.Class is not { } held || FindClass(held.Id) is not { } record)
+        {
+            return false;
+        }
+
+        int level = unit.Stats.Level;
+        var picks = Classes.Picks(this, unit);
+        return record.Features.Where(f => f.Level <= level).Concat(picks.FeaturesBy(level))
+                .Any(f => f.EffectKinds.Contains(kind, StringComparer.Ordinal))
+            || picks.Talents.Any(t => t.EffectKinds.Contains(kind, StringComparer.Ordinal));
     }
 
     /// <summary>The stance record <paramref name="id"/> of <c>classes/stances.json</c> (VG 7.4), or null if there is none.</summary>
@@ -1681,8 +1693,8 @@ public sealed class RulesContext
         return sorted;
     }
 
-    // A content pool belongs to the classes that list it (CL 12.1). For any other unit its maximum is 0, so a use of it is
-    // refused NoUsesLeft.
+    // A content pool belongs to the classes that list it (CL 12.1) and to the picks that spend it (VG 7.9). For any other unit
+    // its maximum is 0, so a use of it is refused NoUsesLeft.
     private static PoolDefinition FromContent(PoolRecord record) =>
         new(record.Id, record.Refill, a => Classes.PoolMax(a.Rules, a.Unit, record));
 

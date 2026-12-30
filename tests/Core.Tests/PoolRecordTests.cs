@@ -168,7 +168,10 @@ public class PoolRecordTests
 
     // --- Turn allowances ---
 
-    /// <summary>VG 7.9: each per-round pick has its own, of 1, and the class does not hold it, so no unit has a use yet (M1-21d, M1-21e).</summary>
+    /// <summary>
+    /// VG 7.9: each per-round pick has its own, of 1. The class does not hold it, so a Vanguard without the pick has none; with
+    /// it, see <see cref="ClassPickTests"/> (M1-21b).
+    /// </summary>
     [Fact]
     public void The_turn_allowances_of_the_picks_hold_one_and_no_Vanguard_has_a_use_yet()
     {

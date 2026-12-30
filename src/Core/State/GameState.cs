@@ -154,7 +154,8 @@ public sealed record Unit(
 /// the unit's level-ups (M1-21b; CL 7.3) are <see cref="Talents"/>, talent ids held as the stances are, and
 /// <see cref="Subclass"/>, the subclass id or null. A unit may lack a pick of its level: a level-up may still wait for its
 /// choice. The class level is <see cref="UnitStats.Level"/>. <see cref="GameState.Create"/> checks the form of the ids and
-/// the first level of each kind of pick, not that an id names a record or that the class offers it: that needs the rules.
+/// the first level of each kind of pick, not that an id names a record or that the class offers it: that needs the rules
+/// (<see cref="ClassModel.Classes.Picks"/>).
 /// </summary>
 public sealed record UnitClass(
     string Id, ImmutableArray<string> Stances = default, ImmutableArray<string> Talents = default, string? Subclass = null)
