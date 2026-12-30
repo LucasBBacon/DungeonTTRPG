@@ -465,6 +465,9 @@ carry, which stays on M1-14):
   become raisable inside a suspended use. Not raisable there in M1-13b:
   Stand is its own command, so the held set is not widened and a guard
   test pins it (`StandTests`). The carry stays on M1-14 (Escape).
+  [M1-21b: a heal with a talent (Grim Resolve on Patch Up) raises
+  `UnitStood` too, but a use that heals never suspends, so the held set
+  stays as it is]
 - Every forced move calls `Conditions.CheckSeparation`. Done.
 
 Rough note: the cost slot only. The step cost has a place for a Rough
@@ -2992,7 +2995,9 @@ In six PRs, decided by the lead under the owner's standing delegation.
 ([plan](../superpowers/plans/2026-12-29-m1-21a-the-records.md)):** the
 talent and subclass records and the checks that read them (boxes 4, 6
 and 7; rules 42, save 29: nothing in play changes). **M1-21b:** the
-picks on `UnitClass`, and Grim Resolve (no box). **M1-21c:** the second
+picks on `UnitClass`, and Grim Resolve (no box; rules 43, save 30). [built
+in M1-21b, [plan](../superpowers/plans/2026-12-30-m1-21b-grim-resolve.md)]
+**M1-21c:** the second
 question of a hit, and Pivot (no box). **M1-21d:** Drive Through (box
 8). **M1-21e:** Practised Hand (boxes 9 and 10). **M1-21f:** experience,
 the Top-up and the level-ups (boxes 1, 2, 3 and 5; 3 and 5 in part,
@@ -3006,7 +3011,8 @@ the PR that takes it, in brackets.
   level-scaled (ENM 16, clamped 50–150%, FloorDiv per share), paid once.
   [M1-21f]
 - Level 2 talent card: Drive Through, Pivot, Grim Resolve. [the records:
-  M1-21a; the effects: M1-21d, M1-21c and M1-21b; the card: M1-21f]
+  M1-21a; the effects: M1-21d, M1-21c and M1-21b (Grim Resolve, built);
+  the card: M1-21f]
 - Level 3 subclass card (Weaponmaster, the only M1 subclass): Practised
   Hand. [the record: M1-21a; the effect: M1-21e; the card: M1-21f]
 - Level-up as a pending decision at combat end or, out of combat, at
@@ -3052,7 +3058,7 @@ the PR that takes it, in brackets.
     (`InventoryFold` takes no rules). Creation stores the level-1 grants
     in `Unit.Abilities`; [M1-21f]
   - the talent and subclass picks on `UnitClass`, with their own save
-    bump; [M1-21b]
+    bump; [built in M1-21b: `UnitClassStateTests`, `ClassPickTests`]
   - level-ups stay within `ClassLevels.Built`. `HitPoints.RaiseLevel` has
     no class bound today: a classed unit raised past level 3 still saves,
     but is refused at load, and throws on a class pool question. [M1-21f]
@@ -3105,7 +3111,8 @@ the PR that takes it, in brackets.
   Bleeding and stand the hero from Prone at no movement cost (VG 7.6;
   Staggered is Grim Resolve II's, M2-04), so this step decides whether a
   hero at full HP may then use Patch Up for the cure or the stand alone.
-  [M1-21b]
+  [built in M1-21b: it may, where the talent would act;
+  `GrimResolveTests.At_full_HP_it_is_used_only_where_the_talent_acts`]
 - Carried from M1-20c (VG 12.1): Drive Through's Prone with Bar the Way,
   as Topple II. The talent's Shove leaves the foe Prone and the hit's
   push then moves it without provoking, so the push itself is never
@@ -3125,7 +3132,8 @@ the PR that takes it, in brackets.
     (`RulesContext.HasFeatureKind`), and `Classes.PoolMax` the pools of
     the class. The unit's picks join both: until they do, an allowance
     holds 0 for everyone. `ends` is in the order in which Grim Resolve
-    ends a condition when the player names none;
+    ends a condition when the player names none; [built in M1-21b:
+    `ClassPickTests`, `GrimResolveTests`]
   - to M1-21c: `talent.vanguard.pivot` names no distance and says
     nothing of the weapon's own push; its text already says that the
     weapon does not also push;
@@ -3139,6 +3147,22 @@ the PR that takes it, in brackets.
     Empower must not set Momentum by that path;
   - to M1-21f: the cards show `<talent>.text`, `<subclass>.preview` and
     `<feature>.text`, which ship already.
+- Carried from M1-21b:
+  - to M1-21c to M1-21e: a unit's picks are read through `Classes.Picks`,
+    or `RulesContext.HasFeatureKind` for a kind and `Pools` for an
+    allowance; no talent id is in the code.
+    `GrimResolveReplayTests.A_fight_without_Patch_Up_is_the_same_with_any_picks`
+    holds that no pick but Grim Resolve acts: each of these steps takes
+    its own pick out of it;
+  - to M1-21f: the level-up writes `UnitClass.Talents` (sorted by id) and
+    `Subclass`. A load refuses a talent at level 1 and a subclass below
+    level 3, so the level rises before the pick is stored; a unit that
+    lacks a pick of its level loads, and so a pending choice can be
+    saved. `Classes.Picks` throws for a pick that the ladder does not
+    offer. The tests' `ClassFixtures.Levelled` gives way to the real
+    level-up, and Grim Resolve is then first reached in play;
+  - to M1-21f: `HitPoints.RaiseLevel` heals a unit at 0 HP. No unit
+    stands at 0 HP in M1; Downed is M2-02's.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -3588,6 +3612,10 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   target is this step's call. A foe holds no Momentum: `GameState`
   refuses it on any unit but a party unit with a class, so a foe's own
   question never has a free take.
+- Carried from M1-21b: Patch Up with Grim Resolve is worth more than its
+  heal. `AbilityPreview.Heal` gives what the use ends (`Cures`, `Ends`)
+  and `Stands`; the party suggestion prices them, and names a `Cure`
+  where the first of the list is not the best.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -3902,6 +3930,12 @@ Old Ragged in a hand-built room.
 - Carried from M1-21a: when `ask` works off turn, Pivot may be offered
   on a reaction attack too, and `talent.vanguard.pivot.text` then loses
   "On your own turn".
+- Carried from M1-21b: Patch Up's button with Grim Resolve needs a way to
+  choose the condition when the hero holds two or more of Dazed,
+  Frightened and Bleeding: it sets `UseAbilityCommand.Cure`; unset, the
+  first still held of the talent's list ends. The heal line shows
+  `AbilityPreview.Heal.Ends` and `.Stands` beside `.Cures`. Out of combat
+  they are before the tick's own damage, as its numbers are.
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss

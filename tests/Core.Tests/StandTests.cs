@@ -20,7 +20,8 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// and is refused with the action spent; a denied action or a <c>noOwnMovement</c> flag refuses it; out of combat it is a
 /// tick and costs nothing. <see cref="UnitStood"/> raises <c>unitStood</c>, whose firings run before Prone's
 /// <c>trigger</c> term ends it. The held set stays closed: a held <see cref="UnitStood"/> or <see cref="GrappleEscaped"/>
-/// is refused.
+/// is refused, since no use that can suspend raises either (a heal with Grim Resolve raises the first and never suspends;
+/// M1-21b).
 /// </summary>
 public class StandTests
 {
@@ -344,8 +345,11 @@ public class StandTests
 
         GameState Holding(GameEvent e) => asked with { Resolution = frame with { Held = [e] } };
 
-        // Not held: Stand and Escape are commands (M1-14a plan call 7), never raised inside a suspended use, so the carry
-        // closes. Frame validation, the save and the digest all refuse them, and a save naming them does not load.
+        // Not held: GrappleEscaped comes from the Escape command alone (M1-14a plan call 7), and UnitStood from Stand, from
+        // Escape and from a use that heals with Grim Resolve (M1-21b). A heal has no resolve and no damage
+        // (AbilityRules.CheckHeal), so that use never suspends, and the carry closes. A step that lets a heal ask a question
+        // must add UnitStood to the held set. Frame validation, the save and the digest all refuse them, and a save naming
+        // them does not load.
         foreach (var e in new GameEvent[] { new UnitStood(P1, StandRoute.Movement), new GrappleEscaped(P1, E3) })
         {
             var s = Holding(e);
@@ -360,8 +364,8 @@ public class StandTests
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(Held, "\"held\":[{\"type\":\"unitStood\",\"unit\":1}]")));
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(Held, "\"held\":[{\"type\":\"grappleEscaped\",\"unit\":1}]")));
 
-        // Every other core rule event can be raised by a use, so each is in the held set: validated, saved, loaded and
-        // digested. A new rule event must join the held set or this exclusion list.
+        // Every other core rule event can be raised by a use that suspends, so each is in the held set: validated, saved,
+        // loaded and digested. A new rule event must join the held set or this exclusion list.
         var excluded = new[] { typeof(CombatStarted), typeof(TurnStarted), typeof(TurnEnded), typeof(UnitStood), typeof(GrappleEscaped) };
         var samples = new GameEvent[]
         {

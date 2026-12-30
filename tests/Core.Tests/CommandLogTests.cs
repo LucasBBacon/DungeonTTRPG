@@ -148,9 +148,11 @@ public class CommandLogTests
         Assert.Contains("{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"act.attack\",\"targets\":[2]}", json);
         Assert.DoesNotContain("attackMode", json);
         Assert.DoesNotContain("declineVerb", json);
+        Assert.DoesNotContain("cure", json);
         var back = Assert.IsType<UseAbilityCommand>(Assert.Single(CommandLog.Load(json).Commands));
         Assert.Null(back.Mode);
         Assert.False(back.DeclineVerb);
+        Assert.Null(back.Cure);
     }
 
     // --- The verb opt-out (M1-16c-2 Task 4, lead's call 6) ---
@@ -199,13 +201,31 @@ public class CommandLogTests
     [InlineData("{\"type\":\"swapWeaponSets\",\"unit\":1")]
     [InlineData("{\"type\":\"swapHands\",\"unit\":1")]
     [InlineData("{\"type\":\"shortRest\"")]
-    public void Verb_opt_out_on_another_command_is_refused(string open)
+    public void Verb_opt_out_or_a_cure_on_another_command_is_refused(string open)
     {
         // The line itself loads without the field.
         CommandLog.Load(Log(open + "}"));
 
         var ex = Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(open + ",\"declineVerb\":true}")));
         Assert.Contains("verb opt-out", ex.Message);
+
+        // The condition a heal is to end (M1-21b) belongs to a use alone too.
+        ex = Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(Log(open + ",\"cure\":\"cond.dazed\"}")));
+        Assert.Contains("carries a cure", ex.Message);
+    }
+
+    // --- The condition a talent on a heal is to end (M1-21b Task 4) ---
+
+    [Fact]
+    public void A_named_cure_round_trips_through_the_log()
+    {
+        string json = new CommandLog(7, [new UseAbilityCommand(Hero, "a.x", new SelfTarget(), Cure: "cond.dazed")]).Save();
+
+        Assert.Contains("{\"type\":\"useAbility\",\"unit\":1,\"ability\":\"a.x\",\"self\":true,\"cure\":\"cond.dazed\"}", json);
+        var loaded = CommandLog.Load(json);
+        Assert.Equal("cond.dazed", Assert.IsType<UseAbilityCommand>(Assert.Single(loaded.Commands)).Cure);
+        Assert.Equal(json, loaded.Save());
+        Assert.Throws<SnapshotFormatException>(() => CommandLog.Load(json.Replace("\"cond.dazed\"", "1", StringComparison.Ordinal)));
     }
 
     [Theory]

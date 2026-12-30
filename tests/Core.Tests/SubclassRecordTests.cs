@@ -8,7 +8,7 @@ using static Dungeon.Core.Tests.ClassRecordKit;
 
 namespace Dungeon.Core.Tests;
 
-/// <summary>M1-21a Task 2: the subclass records (<c>classes/subclasses.json</c>; CL 7.4, 12.1; VG 8, 8.1).</summary>
+/// <summary>M1-21a Task 2: the subclass records (<c>classes/subclasses.json</c>; CL 7.3, 12.1; VG 8, 8.1).</summary>
 public class SubclassRecordTests
 {
     private const string File = SubclassesKind.File;

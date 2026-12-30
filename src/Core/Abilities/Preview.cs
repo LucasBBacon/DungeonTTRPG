@@ -160,12 +160,15 @@ public sealed record AbilityPreview(
 
 /// <summary>
 /// What a used ability's <c>heal</c> would give its user (M1-20b plan call 13): the amount offered, the HP gained, the
-/// overheal, the HP after, and the ids of the conditions the heal would end, in order. Out of combat the use is a tick,
-/// whose turn-start steps run before it: the numbers come before the tick's own damage (Bleeding's, say), as a potion's do
-/// (<see cref="Drinking.Preview"/>). The record compares <see cref="Cures"/> by reference; compare it with
-/// <c>SequenceEqual</c>.
+/// overheal, the HP after, and the ids of the conditions the heal itself would end, in order; then what the user's talents
+/// add to it (M1-21b; <see cref="HealRider"/>): <paramref name="Ends"/>, the id of the one condition a talent would end, or
+/// null, and <paramref name="Stands"/>, whether a talent would stand the user up from Prone. Out of combat the use is a tick,
+/// whose turn-start steps run before it: all of it comes before the tick's own damage (Bleeding's, say), as a potion's
+/// numbers do (<see cref="Drinking.Preview"/>). So out of combat at full HP it may show under <paramref name="Ends"/> a
+/// Bleeding that the heal ends once the tick has hurt the user; the talent then ends nothing more. The record
+/// compares <see cref="Cures"/> by reference; compare it with <c>SequenceEqual</c>.
 /// </summary>
-public sealed record HealPreview(long Amount, long Healed, long Overheal, int HpAfter, ImmutableArray<string> Cures);
+public sealed record HealPreview(long Amount, long Healed, long Overheal, int HpAfter, ImmutableArray<string> Cures, string? Ends, bool Stands);
 
 public static partial class AbilityUse
 {
@@ -249,7 +252,8 @@ public static partial class AbilityUse
     /// An ability ward on the target is left out; Parry and an adjacent ally's Interpose are folded in (<c>wardAc</c>;
     /// M1-16d-1 lead's call 22, M1-17e lead's call 6, <see cref="Fold"/>: the target's setup is the warded one, and each
     /// window line holds the plain one); every target is previewed on the locked
-    /// state, so damage dealt to an earlier target in the same use is not reflected.
+    /// state, so damage dealt to an earlier target in the same use is not reflected. <paramref name="cure"/> is the condition a
+    /// talent on the heal is to end (<see cref="UseAbilityCommand.Cure"/>), checked and applied as the use does.
     /// </summary>
     /// <remarks>
     /// For an opener the preview reads the combat-start view (<see cref="View"/>, <see cref="Turns.CombatStartView"/>:
@@ -263,12 +267,12 @@ public static partial class AbilityUse
     /// </remarks>
     public static AbilityPreview Preview(
         RulesContext rules, GameState s, UnitId user, string abilityId, AbilityTarget target, AttackMode? mode = null,
-        bool declineVerb = false)
+        bool declineVerb = false, string? cure = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         var view = View(rules, s, user, abilityId, target);
-        var error = Targetable(rules, view, user, abilityId, target, mode, declineVerb);
+        var error = Targetable(rules, view, user, abilityId, target, mode, declineVerb, cure);
         if (error != CommandError.None)
         {
             return new AbilityPreview(error, [], [], []);
@@ -319,19 +323,23 @@ public static partial class AbilityUse
 
         return new AbilityPreview(
             CommandError.None, squares, units, targets.ToImmutable(),
-            ability.Heal is { } heal ? HealOf(rules, paid, user, heal) : null);
+            ability.Heal is { } heal ? HealOf(rules, paid, user, ability, heal, cure) : null);
     }
 
     // Read from the resolution's own events, so the two cannot drift.
-    private static HealPreview HealOf(RulesContext rules, GameState paid, UnitId user, HealSpec heal)
+    private static HealPreview HealOf(
+        RulesContext rules, GameState paid, UnitId user, AbilityDefinition ability, HealSpec heal, string? cure)
     {
-        var (outcome, events) = Resolution.Heal(rules, paid, user, heal).Result;
+        var result = Resolution.Heal(rules, paid, user, ability, heal, cure).Result;
+        var (outcome, events) = result.Heal;
         return new HealPreview(
             outcome.Amount,
             outcome.Healed,
             outcome.Overheal,
             outcome.HpAfter,
-            [.. events.OfType<ConditionEnded>().Where(e => e.Reason == ConditionEndReason.Cured).Select(e => e.ConditionId)]);
+            [.. events.OfType<ConditionEnded>().Where(e => e.Reason == ConditionEndReason.Cured).Select(e => e.ConditionId)],
+            result.Ended,
+            result.Stood);
     }
 
     /// <summary>

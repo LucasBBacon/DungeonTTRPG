@@ -356,7 +356,8 @@ Plan calls and calls made while building, for the owners to read; the plan is
   inside a suspended use, because Stand is its own command. A guard test
   (`StandTests.The_held_set_refuses_UnitStood_and_GrappleEscaped_and_covers_every_use_raisable_rule_event`) checks that
   frame validation, the held DTO and the digest refuse both, and that the use-raisable rule events are a subset of the
-  held types. The carry stays on M1-14.
+  held types. The carry stays on M1-14. [M1-21b: a heal with a talent (Grim Resolve on Patch Up) raises `UnitStood` too,
+  but a use that heals never suspends, so the held set stays as it is]
 - Openers and collisions (final review): out of combat, a use whose planned forced move would collide with a unit of
   another faction is an opener, as a use on that unit would be (`AbilityUse.Opens`, through the same
   `Resolution.ForcedPlanOf` that `Land` uses). A verb-only stop at a unit collides with no one and opens nothing. Owner
@@ -4529,8 +4530,8 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
 - To M1-20: Bar the Way reads the learned stances [built in M1-20c]; the first abilities that spend a class pool. A Vanguard has one Onslaught
   for a whole M1 run, because its pool refills only at a camp. [the records exist since M1-20a-1; a hero holds Patch Up
   and Onslaught since M1-20b]
-- To M1-21: an event that grants abilities in mid-run; the talent and subclass picks on `UnitClass`, with a save bump; the
-  class bound of `HitPoints.RaiseLevel`.
+- To M1-21: an event that grants abilities in mid-run; the talent and subclass picks on `UnitClass`, with a save bump [the
+  picks: built in M1-21b]; the class bound of `HitPoints.RaiseLevel`.
 - To M1-22: monster training, which ends the classless default for monsters; the `nonMinion` filter on `react.opportunity`;
   the grapple and Escape numbers.
 - To M1-25: the demo's created hero; the action bar for the 14 abilities [16 since M1-20b; 18 grants since M1-20d, of
@@ -4708,7 +4709,7 @@ What the whole of M1-19 built of its Implements list, and what is left:
 
 | Id | Built | Left for a later step |
 |---|---|---|
-| CL 7.3 | the subclass's place, level 3 only, in the ladder (M1-19a) | the subclass record: M1-21a (built); its choice: M1-21b, M1-21f; two more: M2-04 |
+| CL 7.3 | the subclass's place, level 3 only, in the ladder (M1-19a) | the subclass record: M1-21a (built), held by a unit since M1-21b; its choice: M1-21f; two more: M2-04 |
 | CL 7.4 | the ladder's levels 1 to 3 as records and preview (M1-19a, M1-19b); level 1's full kit (M1-19c) | the level-ups: M1-21; levels 4 to 10: M2-04 |
 | CL 12.1 | the class record (M1-19a), read by units (M1-19b) | `subject` and `trigger` on the rest: M1-20a-1 (built); talent and subclass records: M1-21a (built); the class fields refused today: M2-04 |
 | CL 12.2 | the class checks (M1-19a) | the linked abilities and the lines, `UnlinkedClassGrant` (M1-20a-2, built); `ClassGatedContent` grows with each requirement field: M1-22, M1-30, M1-31, M1-33 and the M2 steps that the M1-19a notes list |
@@ -4717,7 +4718,7 @@ What the whole of M1-19 built of its Implements list, and what is left:
 | VG 7.10 | the starting kit: gear, 2 potions, 15 coin, both sets with an on-hit verb (M1-19c) | Practised Hand, which reads those verbs: M1-21 |
 | VG 7.14 | the inputs, their refusals and the ladder preview (M1-19b) | the screen: M1-37 |
 | VG 9.1 | option records with ranks, stance records, `turnAllowance` as a pool kind (M1-19a) | the records of the option abilities and Empower lines: M1-20a-1 (built), in play: Press and Hew since M1-20d, the lines since M1-20e; the first `turnAllowance` records: M1-21a (built); `rankSchedule`, Arts, window fills and verb borrowing (VG-19): M2-04 |
-| VG 13.1 | the records (M1-19a), `stanceIds` on the unit (M1-19b) | rank texts, `hewUseCap`, the Empower lines and `conditions.equiv.json`: M1-20a-1 (built); the talent and subclass records and `sharesToppleCount` on Topple: M1-21a (built); the picks: M1-21b; no `perTargetRoundCount` record (M1-21a); `rankSchedule`: M2-04; the camp re-pick: M2-20 |
+| VG 13.1 | the records (M1-19a), `stanceIds` on the unit (M1-19b) | rank texts, `hewUseCap`, the Empower lines and `conditions.equiv.json`: M1-20a-1 (built); the talent and subclass records and `sharesToppleCount` on Topple: M1-21a (built); the picks: M1-21b (built); no `perTargetRoundCount` record (M1-21a); `rankSchedule`: M2-04; the camp re-pick: M2-20 |
 | SK 4.1 | the hero's kit, its issue and creation order (M1-19c) | companion kits: M2-21; variants: M3-03 |
 | SK 4.2 | the budget: 2 potions, 15 coin, no trinket, empty pack, one free belt slot; supply from the run (M1-19c) | a recruit's: M2-21 |
 | SK 5.1 | the Vanguard's row (M1-19c) | the other classes: M2-09 |
@@ -5244,6 +5245,7 @@ the carries are all the lead's decisions. The owner has not ruled on any of them
    rest gives back Patch Up, not Onslaught.
 2. **Patch Up is refused at full HP,** as a potion is, so that it is not wasted. A Bleeding hero at full HP cannot use it to
    stop the bleeding. Grim Resolve (M1-21) makes this matter more, and decides it again.
+   [M1-21b: with that talent it may, if it would end a condition or stand the hero]
 3. **Onslaught is refused outside combat.** Without turns there is nothing to add an action to.
 4. **Onslaught is greyed while the hero's action is denied,** as the design says: Stunned, for example. A Dazed hero, who has
    an action or a bonus action but not both, may use it if the bonus action is unused. Two consequences: a Dazed hero can
@@ -5340,7 +5342,7 @@ Implements, so far:
 
 | Id | Built in M1-20b | Left |
 |---|---|---|
-| VG 7.2 | Patch Up in play | its pool of 2: M2-04; Grim Resolve: M1-21; Stubborn Breath: M2-04 |
+| VG 7.2 | Patch Up in play | its pool of 2: M2-04; Grim Resolve: M1-21b (built); Stubborn Breath: M2-04 |
 | VG 7.3 | Onslaught in play: the base option | its pool of 2, the Arts and `CampOptionBound`: M2-04; the refill: M2-20 |
 | AB 6.4 | an extra action is a camp spend by its record | scroll reads and wand charges: M2-03 (with a box); a camp spend as an opener: M2-03, M2-04 |
 | DH 12.1 | an ability's `heal`, for its user | heals of an ally: M2-05 to M2-08 |
@@ -5350,7 +5352,7 @@ Carries, each also in its step:
 - To M1-20c (built): a Dash from Onslaught after a Bar the Way stop counts.
 - To M1-20d (built) and M1-20e (built): the tests that pin what is granted (the step lists them) [the step's list went
   when M1-20d was built: M1-20d's plan, Task 3].
-- To M1-21: Grim Resolve and the refusal at full HP.
+- To M1-21: Grim Resolve and the refusal at full HP. [built in M1-21b]
 - To M1-25: the two buttons and where each reason comes from, the heal line, the Dazed warning, and a public query for the
   action pip.
 - To M2-03: scrolls and wands join the camp spend rule, with a Done-when box.
@@ -5947,7 +5949,7 @@ What the whole of M1-20 built of its Implements list, and what is left:
 | VG 6.5 | Press, Hew and Empower at rank I | rank II, Ram and the other options: M2-04 |
 | VG 6.6 | the nine M1 lines, eight of them in play | Parry's: M2-04 (VG-18); the player's choices: M1-25; rank II and the M2 verbs: M2-04 |
 | VG 6.7 | Momentum | as in the table above |
-| VG 7.2 | Patch Up | Grim Resolve: M1-21; the pool of 2, Stubborn Breath: M2-04 |
+| VG 7.2 | Patch Up | Grim Resolve: M1-21b (built); the pool of 2, Stubborn Breath: M2-04 |
 | VG 7.3 | Onslaught | the pool of 2, the Arts, `CampOptionBound`: M2-04; the refill: M2-20 |
 | VG 7.4, CL-6 | Bar the Way on an opportunity attack | its price for the AI (VG-16): M1-23; its marker on screen: M1-25; its rates: M1-38; `nonMinion`: M1-22; `setHit` and `slipPast`: M2-04 |
 | VG 9.2 | the flag block, the equivalence table, `FlagNotCondition` | a row for each new condition: M2-02 and later |
@@ -6045,8 +6047,8 @@ PRs for M1-21.
 **What was built.** The Vanguard's three level-2 talents (Drive Through, Grim Resolve, Pivot) and its level-3 subclass, the
 Weaponmaster with Practised Hand, are content records, with their texts in the game's words and the checks that hold them to
 the design. **Nothing changes on screen or in play:** no hero can reach level 2 before M1-21f, and no rule acts a talent
-before M1-21b. Rules stay 42 and save stays 29, so saves and command logs still load. Done-when boxes 4, 6 and 7 of M1-21 are
-ticked.
+before M1-21b. Rules stay 42 and save stays 29, so saves and command logs still load [since M1-21b they do not: save version 30
+refuses them]. Done-when boxes 4, 6 and 7 of M1-21 are ticked.
 
 The texts, for a read by the owner:
 
@@ -6153,9 +6155,9 @@ retired).
 
 | Id | Built in M1-21a | Left |
 |---|---|---|
-| VG 7.6 | the three level-2 records and their texts | the effects: M1-21b (Grim Resolve), M1-21c (Pivot), M1-21d (Drive Through); the menus of level 7 and 10, Low Cut: M2-04 |
+| VG 7.6 | the three level-2 records and their texts | the effects: M1-21b (Grim Resolve, built), M1-21c (Pivot), M1-21d (Drive Through); the menus of level 7 and 10, Low Cut: M2-04 |
 | VG 7.9 | two turn allowances; `TurnAllowanceNoDamage` | their use: M1-21d, M1-21e; the other allowances and the allow-list: M2-04 |
-| VG 8.1, CL 7.4 | the Weaponmaster's record with Practised Hand | the effect: M1-21e; verb borrow: M2-04 |
+| VG 8.1, CL 7.3 | the Weaponmaster's record with Practised Hand | the effect: M1-21e; verb borrow: M2-04 |
 | VG 6.4 rule 6 | `sharesToppleCount` on Topple | on Drive Through: M1-21d; the other sources: M2-04 |
 | VG 13.1, 13.2 | the records above; `HewCeiling` over the talents and the subclass features, `TechniquePickerSize` and `FlagNotCondition` over the subclass features | the rank validators, `CampOptionBound` and the remaining fields: M2-04 |
 | CL 7.3, 12.2 | `SubclassCopiesBaseLean`, `SubclassAddsPool`; `ForbiddenClassGrant` and `ClassGatedContent` over the picks | `LeanSpread`: waits for the `leans` field (M2-04) |
@@ -6181,6 +6183,66 @@ one new load refusal, a wider `SubclassAddsPool` and one changed text; the scope
 points of wording, corrected after it.
 
 Next step after merge: M1-21b (the picks and Grim Resolve).
+
+### M1-21b notes for owners
+
+M1-21b ([plan](../superpowers/plans/2026-12-30-m1-21b-grim-resolve.md)). PR: [#150](https://github.com/LucasBBacon/DungeonTTRPG/pull/150). It is the second of six
+PRs for M1-21.
+
+**What was built.** A hero carries its talents and its subclass, the engine reads what they give, and the first talent acts:
+with Grim Resolve, Patch Up also ends one of Dazed, Frightened or Bleeding on the hero and stands it up from Prone at no
+movement cost. **Nothing changes in play yet:** no hero reaches level 2 before M1-21f, so only tests hold a pick. Rules 43,
+save 30: older saves and command logs no longer load. No Done-when box of M1-21 is ticked.
+
+**Told to the owner, decided by the lead under the owner's standing delegation.** The points below and the plan calls are the
+lead's decisions. The owner has not ruled on them, and each can still be changed.
+1. **At full HP, Patch Up is still refused unless Grim Resolve would do something.** Then it costs its use and bonus action as
+   always and, in a fight, heals nothing.
+2. **The player may choose the condition.** If they do not, it is the first still held of Dazed, Frightened, Bleeding. The
+   button for the choice comes with the combat screen (M1-25).
+3. **The heal comes first, and a heal of at least 1 HP ends Bleeding by itself.** So a hurt hero who is Bleeding and
+   Frightened loses both. One who names Bleeding, which the heal then ends, gets no second condition ended.
+4. **The hero stands even while Grappled, and stays Grappled.** Normally a Grappled hero must spend its action to stand; Grim
+   Resolve's stand is free of that too. The design says only "at no movement cost", so this is the lead's reading, and the
+   owner can change it. Nobody gets a reaction for it.
+5. **A Dazed hero can use it only before its action,** since Dazed allows the action or the bonus action. Once it has ended
+   Dazed, the action is free again. A Stunned hero cannot use it.
+
+Plan calls, in short (the plan numbers them differently and gives the reasons):
+1. Save 30 with the picks; rules 43 with Grim Resolve, though no new run reaches it before M1-21f.
+2. A load refuses a talent at level 1 and a subclass below level 3; it does not ask for a pick that is missing.
+3. Whether the class offers a pick needs the rules: `Classes.Picks` throws at the first question about it.
+4. The talent is found by the feature it modifies and that feature's ability, never by its id.
+5. A talent that ends or stands and modifies no heal loads and does nothing.
+6. The free stand has no check of its own, and at speed 0 costs no action either (point 4 above).
+7. A `Cure` that cannot be honoured is `InvalidOption`, after the button's own reasons, with nothing spent.
+8. Out of combat the preview is before the tick's own damage, as a potion's is.
+9. Out of combat, a condition that the tick's turn-start step ends refuses a use that names it, and an unnamed use at full HP
+   that had only that to end, though the preview says yes. No M1 record reaches either.
+10. The preview's `Cures` stays what the heal ends; `Ends` and `Stands` are the talent's.
+
+Behaviour changes: none for a hero without picks. `MomentumReplayTests` and `PatchUpTests` keep every expected value.
+
+Test numbers that moved: Core.Tests 9,971 → 10,055 (by task: 9,986, 10,003, 10,031, 10,048, 10,054, 10,054; the fix wave: 10,055);
+Analyzers.Tests 308, unchanged. New files: `ClassPickTests`, `GrimResolveTests`, `GrimResolveReplayTests`. The name list did not move (2,897
+entries, 344 retired).
+
+| Id | Built in M1-21b | Left |
+|---|---|---|
+| VG 7.6 | Grim Resolve | Pivot: M1-21c; Drive Through: M1-21d; Grim Resolve II: M2-04 |
+| VG 7.9 | a turn allowance is held through its pick | its use: M1-21d, M1-21e |
+| VG 13.1, CL 7.3, 7.4 | the picks in the state, the save and the digest | the choice of them: M1-21f |
+
+Carries, each also in its step: M1-21c to M1-21f (in M1-21); M1-23 (the suggestion's price); M1-25 (the choice of the
+condition); M2-02 (Downed); M2-04 (a talent of another shape, two talents on one heal, the refused name); M2-06 (Clear
+Head); M2-23 (a save with a pick the class does not offer).
+
+Final review: three areas (the picks, Grim Resolve in play, the documents), nothing blocking and five minors. With the minors of
+the task reviews they were closed in one fix wave: comments, two test names, a seeded test that now also compares what a hero
+still holds out of combat, one new case, and document lines. A second review of that wave found one more wrong citation, now
+corrected.
+
+Next step after merge: M1-21c (the second question of a hit, and Pivot).
 
 ### AR 17.1 on the M1 data
 
@@ -6334,4 +6396,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-21b, the picks and Grim Resolve, of [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), once M1-21a is merged.
+**Next step to start:** M1-21c, the second question of a hit and Pivot, of [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), once M1-21b is merged.

@@ -138,14 +138,17 @@ public static class StateDigest
         }
     }
 
-    // A unit's class (M1-19b): its id, then the learned stances in stored (ordinal) order.
+    // A unit's class (M1-19b): its id, the learned stances in stored (ordinal) order, then its picks (M1-21b): the talents in
+    // stored (ordinal) order and the subclass, absent when it has none.
     private sealed class UnitClassRecord(UnitClass c) : ICanonical
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(2);
+            w.BeginRecord(4);
             w.String(0, c.Id);
             w.List(1, c.Stances, (e, id) => e.String(0, id));
+            w.List(2, c.Talents, (e, id) => e.String(0, id));
+            w.OptionalString(3, c.Subclass);
             w.EndRecord();
         }
     }

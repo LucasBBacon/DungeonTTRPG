@@ -19,6 +19,13 @@ using DamagePart = Dungeon.Core.Damage.DamagePart;
 using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
+/// What an ability's <c>heal</c> did (<see cref="Resolution.Heal"/>; M1-21b): the heal's own result, the id of the condition a
+/// talent on it ended, or null, whether a talent stood the user up, and every event in order, the heal's and then the
+/// talent's. The record compares <see cref="Events"/> by reference; compare it with <c>SequenceEqual</c>.
+/// </summary>
+internal sealed record AbilityHeal(HealResult Heal, string? Ended, bool Stood, ImmutableArray<GameEvent> Events);
+
+/// <summary>
 /// An ability use after validation (AB 14.3; M1-11 plan call 10): the cost is paid, the targets are locked in unit order,
 /// and each target resolves in turn. Triggers run only after the use completes, so nothing between two targets but the
 /// resolution itself changes the state. A reaction window that reaches an "ask me" candidate suspends the use on a
@@ -60,7 +67,7 @@ internal static class Resolution
     /// <see cref="SaveRolled"/>, and on a failure the damage; a target holding <c>autoFail.&lt;save&gt;</c> draws nothing,
     /// opens no window and fails, <see cref="SaveAutoFailed"/> in place of <see cref="SaveRolled"/>: M1-13a plan call 5); a fired reaction raises <see cref="ReactionTaken"/>
     /// before the roll's event (<see cref="Reactions.Window"/>); or with no <c>resolve</c> the user's heal
-    /// (<see cref="Heal"/>; M1-20b plan call 12) or the damage alone; the damage is
+    /// and what its talents add to it (<see cref="Heal"/>; M1-20b plan call 12; M1-21b) or the damage alone; the damage is
     /// <see cref="DamageRolled"/> then <see cref="Harm.Deal"/>'s events; on a target that still stands the ability's forced
     /// movement follows, from the user's square then (<see cref="ForcedMovement.Resolve"/>: <see cref="UnitMoved"/> per
     /// square, the separation check, <see cref="ForcedMoved"/>, and on a collision <see cref="Collided"/> and its damage;
@@ -95,10 +102,16 @@ internal static class Resolution
     /// has accepted: each target's plan drops an optional verb (<see cref="WeaponAttack.Plan"/>), and a suspended frame
     /// carries it (<see cref="AbilityFrame.DeclineVerb"/>) to the resume.
     /// </para>
+    /// <para>
+    /// <paramref name="cure"/> is the condition a talent on the user's heal is to end (M1-21b; VG 7.6), which
+    /// <see cref="AbilityUse.CheckTarget"/> has accepted (it is <see cref="CommandError.InvalidOption"/> where no talent of
+    /// the user ends it on this heal, or the user does not hold it). If the heal itself ends it first, the talent ends
+    /// nothing else. Null leaves the choice to the talent's record (<see cref="HealRider.Apply"/>).
+    /// </para>
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) Use(
         RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, AbilityTarget target, bool opener = false,
-        AttackMode? mode = null, bool declineVerb = false)
+        AttackMode? mode = null, bool declineVerb = false, string? cure = null)
     {
         // M1-16b-2 plan call 3: a null mode on a weapon attack is the melee input, normalised once here.
         if (ability.WeaponAttack)
@@ -131,7 +144,8 @@ internal static class Resolution
         events.Add(new TargetsLocked(user, locked));
 
         s = Targets(
-            rules, s, new InFlight(user, ability, target, locked, difficulty, Harmful: false, Mode: mode, DeclineVerb: declineVerb), 0,
+            rules, s,
+            new InFlight(user, ability, target, locked, difficulty, Harmful: false, Mode: mode, DeclineVerb: declineVerb, Cure: cure), 0,
             events, before, []);
         return (events.ToImmutable(), s);
     }
@@ -858,10 +872,13 @@ internal static class Resolution
     // later target chooses afresh. DeclineVerb is the use's verb opt-out (M1-16c-2 lead's call 6), rebuilt from the frame
     // on a resume, so every target's plan, first or resumed, drops an optional verb. Role is a reaction attack's role
     // (M1-16d-1 lead's call 3; ReactionAttack), held in memory only: a reaction attack never suspends, so no frame saves
-    // it; null for an own-turn use, whose role comes from its ability (DeclaredRole).
+    // it; null for an own-turn use, whose role comes from its ability (DeclaredRole). Cure is the condition a talent on the
+    // user's heal is to end (M1-21b), held in memory only too: a use that heals rolls nothing and never suspends, so no frame
+    // saves it.
     private sealed record InFlight(
         UnitId User, AbilityDefinition Ability, AbilityTarget Target, ImmutableArray<UnitId> Locked, long Difficulty, bool Harmful,
-        AttackMode? Mode = null, Ability? PinnedAbility = null, bool DeclineVerb = false, AttackRole? Role = null);
+        AttackMode? Mode = null, Ability? PinnedAbility = null, bool DeclineVerb = false, AttackRole? Role = null,
+        string? Cure = null);
 
     // The locked targets from `from` on, then AbilityResolved and the Hidden end (EndHidden); stops at a suspension or a
     // run end. `before` is the state the use's factions are judged on, `prior` the use's events raised before `events`.
@@ -1160,16 +1177,24 @@ internal static class Resolution
     /// <summary>
     /// The <c>heal</c> of an ability <paramref name="user"/> used, on the paid state <paramref name="s"/> (M1-20b; VG 7.2,
     /// DH 11): its share of the user's Recovery (<see cref="Healing.RecoveryShare"/>) through <see cref="Healing.Gain"/>,
-    /// from <see cref="HealSource.Ability"/>. The events are <see cref="HealApplied"/>, then the end of each condition it
-    /// cures. The resolution and <see cref="AbilityUse.Preview"/> both read it. It draws nothing.
+    /// from <see cref="HealSource.Ability"/>, then what the user's talents add to a heal of <paramref name="ability"/>, on
+    /// the state the heal left (<see cref="HealRider.Apply"/>; M1-21b, VG 7.6). The events are <see cref="HealApplied"/>, the
+    /// end of each condition the heal cures, the end of the one a talent ends, and <see cref="UnitStood"/> when a talent
+    /// stands the user up. <paramref name="cure"/> is the condition the use names for the talent to end, or null. The
+    /// resolution and <see cref="AbilityUse.Preview"/> both read it. It draws nothing.
     /// </summary>
-    internal static (HealResult Result, GameState Next) Heal(
-        RulesContext rules, GameState s, UnitId user, HealSpec heal) => heal.Kind switch
+    internal static (AbilityHeal Result, GameState Next) Heal(
+        RulesContext rules, GameState s, UnitId user, AbilityDefinition ability, HealSpec heal, string? cure)
     {
-        HealKind.HealRecovery => Healing.Gain(
-            rules, s, user, Healing.RecoveryShare(rules, s, user, heal.Permille), HealSource.Ability),
-        _ => throw new InvalidOperationException($"Unknown heal kind {heal.Kind}."),
-    };
+        var (gain, healed) = heal.Kind switch
+        {
+            HealKind.HealRecovery => Healing.Gain(
+                rules, s, user, Healing.RecoveryShare(rules, s, user, heal.Permille), HealSource.Ability),
+            _ => throw new InvalidOperationException($"Unknown heal kind {heal.Kind}."),
+        };
+        var (ended, stood, added, next) = HealRider.Of(rules, healed.FindUnit(user)!, ability.Id).Apply(rules, healed, user, cure);
+        return (new AbilityHeal(gain, ended, stood, [.. gain.Events, .. added]), next);
+    }
 
     // One target: the roll, if any, then the attack-roll or own-save window, then the outcome, the damage and the
     // effects. A window that asks suspends the use instead (the state then holds the frame).
@@ -1194,7 +1219,7 @@ internal static class Resolution
             // An ability that heals has a self target, so the target is the user.
             if (ability.Heal is { } heal)
             {
-                (var healed, s) = Heal(rules, s, use.User, heal);
+                (var healed, s) = Heal(rules, s, use.User, ability, heal, use.Cure);
                 events.AddRange(healed.Events);
             }
 

@@ -168,10 +168,12 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             throw new InvalidOperationException("Cannot save an ability use with no ability id.");
         }
 
-        // "declineVerb" is written only when set (M1-16c-2 lead's call 6), so every older use line is unchanged.
+        // "declineVerb" (M1-16c-2 lead's call 6) and "cure" (M1-21b) are written only when set, so every older use line is
+        // unchanged.
         var dto = new CommandDto
         {
             Type = UseAbilityType, Unit = u.User.Value, Ability = u.AbilityId, DeclineVerb = u.DeclineVerb ? true : null,
+            Cure = u.Cure,
         };
         if (u.Mode is { } mode)
         {
@@ -228,6 +230,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         if (type != UseAbilityType && c.DeclineVerb is not null)
         {
             throw new SnapshotFormatException($"Invalid save: a {type} command carries a verb opt-out.");
+        }
+
+        if (type != UseAbilityType && c.Cure is not null)
+        {
+            throw new SnapshotFormatException($"Invalid save: a {type} command carries a cure.");
         }
 
         if (type != MoveType && c.Drag is not null)
@@ -483,7 +490,8 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
             PersistenceJson.Need(c.Ability, "useAbility ability"),
             target,
             mode,
-            c.DeclineVerb ?? false);
+            c.DeclineVerb ?? false,
+            c.Cure);
     }
 
     /// <summary>The item fields of a <see cref="CommandDto"/>, for the per-type allow-list.</summary>
@@ -591,6 +599,11 @@ public sealed record CommandLog(ulong Seed, ImmutableArray<Command> Commands)
         [JsonPropertyName("declineVerb"), JsonPropertyOrder(19)]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? DeclineVerb { get; set; }
+
+        // The condition a use's talent is to end (M1-21b): written only when named, so other lines are unchanged.
+        [JsonPropertyName("cure"), JsonPropertyOrder(20)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Cure { get; set; }
     }
 
     /// <summary>A burst's point.</summary>

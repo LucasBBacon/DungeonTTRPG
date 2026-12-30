@@ -867,7 +867,8 @@ the claim is checked, not assumed (6.4 rule 8).
   its cost (`offerExcludes`). Grim Resolve and Stubborn Breath modify it.
 - **As built in M1-20b:** `ability.vanguard.patch_up` heals through
   `Healing.Gain`, so Bleeding ends. It is refused at full HP, as a
-  potion is. Out of combat it is a tick.
+  potion is, unless Grim Resolve would act (7.6, M1-21b). Out of combat
+  it is a tick.
 
 ### 7.3 Onslaught (`pool.surge`, camp)
 
@@ -1059,13 +1060,25 @@ Menus of 3; each menu has an upgrade **(settled shape, classes 7.4,
   2026-11-23, CC-65).
 
 **As built in M1-21a:** the three records and their texts. Each has the
-trigger of what it modifies, or `onHit` and an allowance of its own. No
-unit has a talent before M1-21b, and play offers none before M1-21f. The
+trigger of what it modifies, or `onHit` and an allowance of its own. A
+unit holds its talents since M1-21b; play offers none before M1-21f. The
 texts state three limits that this section does not, decided by the lead
 under the owner's standing delegation: Pivot is for the hero's own turn;
 a pull or a shift by Pivot declines the weapon's own Push on that hit;
 Drive Through needs the target within the Shove's reach, 1 square.
 M1-21c and M1-21d build them.
+
+**As built in M1-21b** (`HealRider`), Grim Resolve, in this order: Patch
+Up heals, and the heal ends Bleeding if it gives at least 1 HP; the
+talent ends one condition; the hero stands. The use may name the
+condition (`UseAbilityCommand.Cure`), which it must hold before the heal;
+if the heal itself ends that one, the talent ends no other. Unnamed, it
+is the first still held of Dazed, Frightened, Bleeding. The stand uses no
+movement and no action, at speed 0 too (a Grappled hero stands and stays
+Grappled), and provokes nothing. At full HP Patch Up is refused unless
+one of the three or Prone is held. A hero whose bonus action is denied
+has no Patch Up: Stunned, or Dazed after its action. Decided by the lead
+under the owner's standing delegation.
 
 **Level 2, M2:** Drive Through, Pivot, **Low Cut** (adds). Grim Resolve
 moves to level 7.
@@ -2435,6 +2448,7 @@ reads it until Bar the Way is built (M1-20).
 |---|---|---|
 | `momentum {targetId, expiresAtOwnerTurnEndIndex}` | The one Momentum flag (6.7) | Cash-in; the owner's `turnEnd` at that index; target dead, Downed or off the roster; owner Downed or Incapacitated; combat end. **As built in M1-20f:** `{target, turnEndsLeft}`, a count of the owner's turn ends left (6.7) |
 | `stanceIds[]` | The learned stances: one, or both with Stance Drill (7.5) | Camp re-pick; Stance Drill |
+| the picks (7.6, 8) | **As built in M1-21b:** `Unit.Class.Talents`, sorted by id, and `Unit.Class.Subclass` | Never in M1 |
 | `stanceRepickUsedCampId` | The camp visit whose re-pick was used | The next camp visit |
 | `attackedAllyLog[{attackerId}]` | Hostiles that made an attack roll against your ally since your last turn (Called Out) | The owner's `turnEnd` |
 | `standFast {expiresAt, riderEligible[], riderPushed[]}` | The active window and the rider sets (7.7) | The owner's next `turnStart` (`twoRounds`: next `turnEnd`) |

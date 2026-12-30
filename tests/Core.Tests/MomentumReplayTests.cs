@@ -30,10 +30,10 @@ public class MomentumReplayTests
 
     // The hero with `weapon` against two foes that stand together in its reach. The seed gives the foes' HP and the hero's
     // policy, `always` more often than the others.
-    private static GameState Start(string weapon, ulong seed)
+    private static GameState Start(string weapon, ulong seed, Unit? made = null)
     {
         var random = new Random((int)seed);
-        var hero = ClassFixtures.Created(1, 1, 1) with { OffTurnOnHit = random.Next(2) == 0 ? OnHitPolicy.Always : (OnHitPolicy)random.Next(3) };
+        var hero = (made ?? ClassFixtures.Created(1, 1, 1)) with { OffTurnOnHit = random.Next(2) == 0 ? OnHitPolicy.Always : (OnHitPolicy)random.Next(3) };
         Unit Foe(int id, int y) => ToughFoe(id, 2, y) with { Hp = random.Next(5, 60) };
         Unit[] foes = [Foe(2, 0), Foe(3, 1)];
 
@@ -43,18 +43,19 @@ public class MomentumReplayTests
         return InFight(Arm(Shipped, s, H, weapon), H, F, X);
     }
 
-    private sealed record Played(List<Command> Commands, List<GameEvent> Events, GameState Final);
+    internal sealed record Played(List<Command> Commands, List<GameEvent> Events, GameState Final);
 
     /// <summary>
     /// Four rounds. The hero steps up to a foe and attacks it, on one turn twice, and may step after it; each foe may step away or
     /// back. Every question is answered at random, among its own options, a free take more often. A command that the state refuses,
     /// or that follows the fight, is left out.
-    /// <paramref name="look"/> sees each accepted command with the state before it and its result.
+    /// <paramref name="look"/> sees each accepted command with the state before it and its result; <paramref name="hero"/> stands
+    /// in for the created one.
     /// </summary>
-    private static Played Play(string weapon, ulong seed, Action<GameState, StepResult>? look = null)
+    internal static Played Play(string weapon, ulong seed, Action<GameState, StepResult>? look = null, Unit? hero = null)
     {
         var random = new Random((int)seed + 1000);
-        var (s, commands, events) = (Start(weapon, seed), new List<Command>(), new List<GameEvent>());
+        var (s, commands, events) = (Start(weapon, seed, hero), new List<Command>(), new List<GameEvent>());
         bool Do(Command command)
         {
             if (s.Combat is null || Engine.Apply(s, command, Shipped) is not { Ok: true } r)

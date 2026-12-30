@@ -55,6 +55,8 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 30 (M1-21b): a unit's <c>class</c> carries <c>talents</c> and <c>subclass</c>, null or an id; the log
+    /// gains <c>cure</c>.
     /// Version 29 (M1-20f): units carry <c>momentum</c>, null or <c>{target, turnEndsLeft}</c>.
     /// Version 28 (M1-20e): units carry <c>empowerMarks</c>, an array of <c>{verb, target, turnId}</c>.
     /// Version 27 (M1-20c): budgets carry <c>stopped</c>, <c>stopGranted</c> and <c>stopUsed</c>.
@@ -100,7 +102,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 29;
+    public const int CurrentVersion = 30;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -238,7 +240,8 @@ public static class Snapshot
     /// unit's rank is read by name. A condition part's marked-hard mark is checked against its tier by <c>Conditions.Read</c>.
     /// The hero, each unit's budget, spent counts, opener charge, abilities, reaction settings and class (M1-19b: the class
     /// and stance ids are content ids, the stances in ordinal order without repeats, on a party unit of level 1 to
-    /// <c>ClassLevels.Built</c>; not whether they name records) are checked by <see cref="GameState.Create"/>, and the
+    /// <c>ClassLevels.Built</c>; M1-21b: the talents likewise, from level 2, and the subclass id, from level 3; not whether
+    /// they name records or the class offers them) are checked by <see cref="GameState.Create"/>, and the
     /// combat state (the before-round-1 marker included), the opener marks, the run end and <c>nextEventSeq</c> by the
     /// same rules the core holds them to (M1-10 task 1; M1-11 task 1). A pending decision is checked by its kind: a shrine
     /// boon against the shrine it stands on, a reaction decision with its suspended use (M1-11 plan call 12) or suspended
@@ -720,18 +723,24 @@ public static class Snapshot
     }
 
     /// <summary>
-    /// A unit's class (M1-19b): the class id and the learned stances, in stored (ordinal) order. The ids, a null stance
-    /// included, are checked by <see cref="GameState.Create"/>.
+    /// A unit's class (M1-19b): the class id and the learned stances, in stored (ordinal) order, and its picks (M1-21b):
+    /// the talents, in stored (ordinal) order, and the subclass id, written as null when there is none. The ids, a null
+    /// stance or talent included, are checked by <see cref="GameState.Create"/>.
     /// </summary>
     private sealed class UnitClassDto
     {
         [JsonPropertyName("id"), JsonPropertyOrder(0), JsonRequired] public string? Id { get; set; }
         [JsonPropertyName("stances"), JsonPropertyOrder(1), JsonRequired] public string[]? Stances { get; set; }
+        [JsonPropertyName("talents"), JsonPropertyOrder(2), JsonRequired] public string[]? Talents { get; set; }
+        [JsonPropertyName("subclass"), JsonPropertyOrder(3), JsonRequired] public string? Subclass { get; set; }
 
-        public static UnitClassDto From(UnitClass c) => new() { Id = c.Id, Stances = c.Stances.ToArray() };
+        public static UnitClassDto From(UnitClass c) =>
+            new() { Id = c.Id, Stances = c.Stances.ToArray(), Talents = c.Talents.ToArray(), Subclass = c.Subclass };
 
         public UnitClass ToClass() =>
-            new(PersistenceJson.Need(Id, "unit class id"), [.. PersistenceJson.Need(Stances, "unit class stances")]);
+            new(
+                PersistenceJson.Need(Id, "unit class id"), [.. PersistenceJson.Need(Stances, "unit class stances")],
+                [.. PersistenceJson.Need(Talents, "unit class talents")], Subclass);
     }
 
     /// <summary>One last-used record: the key and the turn id it was last used on (WA-51).</summary>

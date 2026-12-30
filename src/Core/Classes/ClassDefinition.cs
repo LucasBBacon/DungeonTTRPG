@@ -40,7 +40,7 @@ public enum ClassComplexity
     Complex,
 }
 
-/// <summary>What the player chooses at a level (CL 7.3).</summary>
+/// <summary>What the player chooses at a level (CL 7.4).</summary>
 public enum LadderChoice
 {
     /// <summary>The choices made at creation: level 1, and only there.</summary>
@@ -168,7 +168,7 @@ public sealed record CreationPicks(ImmutableArray<Skill> Skills, string Stance) 
 }
 
 /// <summary>
-/// One level of the class's ladder (CL 7.3): what is chosen there, from which options, and the recommended one. The creation
+/// One level of the class's ladder (CL 7.4): what is chosen there, from which options, and the recommended one. The creation
 /// row has no options and recommends none.
 /// </summary>
 public sealed record LadderRow(int Level, LadderChoice Choice, ImmutableArray<string> Options, string? Recommended) : ICanonical

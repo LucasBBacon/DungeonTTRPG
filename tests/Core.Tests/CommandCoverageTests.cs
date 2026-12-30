@@ -22,7 +22,7 @@ public class CommandCoverageTests
         new EndTurnCommand(Hero),
 
         // A self target: an ImmutableArray inside a target would compare by reference.
-        new UseAbilityCommand(Hero, "test.guard", new SelfTarget(), AttackMode.Throw, DeclineVerb: true),
+        new UseAbilityCommand(Hero, "test.guard", new SelfTarget(), AttackMode.Throw, DeclineVerb: true, Cure: "cond.dazed"),
         new SetReactionPolicyCommand(Hero, "ward.shield", ReactionMode.Never),
         new SetOnHitPolicyCommand(Hero, OnHitPolicy.Always),
         new StandCommand(Hero),

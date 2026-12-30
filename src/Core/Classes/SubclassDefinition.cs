@@ -11,7 +11,7 @@ using static Dungeon.Core.Content.ContentJson;
 namespace Dungeon.Core.ClassModel;
 
 /// <summary>
-/// A subclass record (CL 7.4, 12.1; VG 8, 8.1): its wave, the ids of the mechanics it brings, and its features. The class that
+/// A subclass record (CL 7.3, 12.1; VG 8, 8.1): its wave, the ids of the mechanics it brings, and its features. The class that
 /// offers it names it in its ladder; the subclass names no class.
 /// </summary>
 public sealed record SubclassDefinition(
