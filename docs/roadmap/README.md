@@ -6157,7 +6157,7 @@ retired).
 |---|---|---|
 | VG 7.6 | the three level-2 records and their texts | the effects: M1-21b (Grim Resolve, built), M1-21c (Pivot), M1-21d (Drive Through); the menus of level 7 and 10, Low Cut: M2-04 |
 | VG 7.9 | two turn allowances; `TurnAllowanceNoDamage` | their use: M1-21d, M1-21e; the other allowances and the allow-list: M2-04 |
-| VG 8.1, CL 7.4 | the Weaponmaster's record with Practised Hand | the effect: M1-21e; verb borrow: M2-04 |
+| VG 8.1, CL 7.3 | the Weaponmaster's record with Practised Hand | the effect: M1-21e; verb borrow: M2-04 |
 | VG 6.4 rule 6 | `sharesToppleCount` on Topple | on Drive Through: M1-21d; the other sources: M2-04 |
 | VG 13.1, 13.2 | the records above; `HewCeiling` over the talents and the subclass features, `TechniquePickerSize` and `FlagNotCondition` over the subclass features | the rank validators, `CampOptionBound` and the remaining fields: M2-04 |
 | CL 7.3, 12.2 | `SubclassCopiesBaseLean`, `SubclassAddsPool`; `ForbiddenClassGrant` and `ClassGatedContent` over the picks | `LeanSpread`: waits for the `leans` field (M2-04) |
@@ -6237,7 +6237,10 @@ Carries, each also in its step: M1-21c to M1-21f (in M1-21); M1-23 (the suggesti
 condition); M2-02 (Downed); M2-04 (a talent of another shape, two talents on one heal, the refused name); M2-06 (Clear
 Head); M2-23 (a save with a pick the class does not offer).
 
-Final review: <!-- LEAD: outcome of the final review -->
+Final review: three areas (the picks, Grim Resolve in play, the documents), nothing blocking and five minors. With the minors of
+the task reviews they were closed in one fix wave: comments, two test names, a seeded test that now also compares what a hero
+still holds out of combat, one new case, and document lines. A second review of that wave found one more wrong citation, now
+corrected.
 
 Next step after merge: M1-21c (the second question of a hit, and Pivot).
 
