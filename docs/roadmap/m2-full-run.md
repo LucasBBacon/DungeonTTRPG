@@ -87,6 +87,9 @@ its holder is Downed. Today a target at 0 HP leaves the state
 incapacitated loses it in `Denials.IncapacitationSweep`. A Downed unit
 stays in the state, so this step calls both where a unit goes down.
 
+Carried from M1-21b: a Downed unit cannot use Patch Up (Downed implies Incapacitated, which has no bonus action, CO 18.2), so Grim Resolve never stands it.
+Nothing says so yet, since no M1 unit stands at 0 HP; and `HitPoints.RaiseLevel` heals such a unit. This step tests both.
+
 **Done when:**
 - [ ] If Chilled can land on a mover in the turn Bar the Way stops it,
   the ruling on a movement debt held at the stop is made here, not in
@@ -408,6 +411,15 @@ Carried from M1-21a:
 - A talent's `ends` is tried in the order of its list. Grim Resolve II adds `cond.staggered`. The kind `condition.end`
   is refused on every record but a talent, since no other has `ends`; one that ends a condition gains the list first.
 
+Carried from M1-21b:
+- `condition.end` and `stand.free` on a talent whose `modifies` is an option, or a feature that links no healing ability,
+  load and do nothing (`HealRider` reads them on a heal alone). The first talent of another shape brings its reader.
+- Two talents on one heal (Grim Resolve II beside Grim Resolve) join their lists in the order of the talents' ids and end
+  one condition between them. `UseAbilityCommand.Cure` names one. This step says whether rank II replaces rank I.
+- A named `Cure` that the tick's own turn-start step ends refuses the use, with nothing spent. No M1 record gives Dazed,
+  Frightened or Bleeding such a window. An unnamed use at full HP whose only condition ends there is refused `FullHealth` in
+  the same way; the preview says yes in both.
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -493,6 +505,10 @@ and `damage.flat.opening` join the allow-list of
 `content.VG132.TurnAllowanceNoDamage` (VG 7.9). In a class without Hew,
 `content.VG132.HewCeiling` does not read the picks for
 `damage.extraDice`: it asks only the class's own options.
+
+Carried from M1-21b: Clear Head (Shade design 7.6) needs a talent record alone, with the kinds `condition.end` and
+`stand.free`, `modifies` the Respite feature and `ends` Poisoned and Bleeding: `HealRider` reads it on any feature whose
+linked ability heals, as Respite's does.
 
 Carried from M1-19a (final review, deferred;
 [README notes](README.md#m1-19a-notes-for-owners)): the class checks have no
@@ -947,6 +963,10 @@ class, on oneself, on a unit that is gone, or with turn ends left that the order
 that offers a free take of an ability Momentum does not take loads if the user holds Momentum on the unit it hit, and
 the free take then throws (`InvalidOperationException` from `Resolution.ContinueOnHit`). This step decides on such files
 with those above.
+
+Carried from M1-21b: a load accepts talents and a subclass that the class's ladder does not offer, or more talents than it
+gives. The first question about the unit's picks then throws (`InvalidOperationException` from `Classes.Picks`, naming the
+unit and the pick, or the two counts). This step decides on such files with those above.
 
 **Done when:**
 - [ ] `SlotEquivalence`, kill-fuzz, `LoadPathKillFuzz`,
