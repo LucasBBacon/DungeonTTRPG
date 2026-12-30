@@ -6186,7 +6186,7 @@ Next step after merge: M1-21b (the picks and Grim Resolve).
 
 ### M1-21b notes for owners
 
-M1-21b ([plan](../superpowers/plans/2026-12-30-m1-21b-grim-resolve.md)). PR: <!-- LEAD: PR link -->. It is the second of six
+M1-21b ([plan](../superpowers/plans/2026-12-30-m1-21b-grim-resolve.md)). PR: [#150](https://github.com/LucasBBacon/DungeonTTRPG/pull/150). It is the second of six
 PRs for M1-21.
 
 **What was built.** A hero carries its talents and its subclass, the engine reads what they give, and the first talent acts:
