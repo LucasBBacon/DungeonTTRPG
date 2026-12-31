@@ -6433,9 +6433,9 @@ Plan calls, in short (the plan gives the reasons):
 Behaviour changes: none for a hero without the feature. Every older test keeps its expected values, but for the two version pins,
 the row with the subclass in `GrimResolveReplayTests`, and the refused lists of options in `OnHitFrameTests`.
 
-Test numbers that moved: Core.Tests 10,246 → 10,338 (by task: 10,247, 10,259, 10,310, 10,332, 10,337, 10,337; the reviews'
-fixes: 10,338); Analyzers.Tests 308, unchanged. New files: `HandKit`, `PractisedHandTests`, `PractisedHandCleaveTests`, `PractisedHandOffTurnTests`,
-`PractisedHandReplayTests`. No content hash moved, and the name list did not.
+Test numbers that moved: Core.Tests 10,246 → 10,338 (by task: 10,247, 10,259, 10,310, 10,332, 10,337, 10,337; the reviews' fixes:
+10,338); Analyzers.Tests 308, unchanged. New files: `HandKit`, `PractisedHandTests`, `PractisedHandCleaveTests`,
+`PractisedHandOffTurnTests`, `PractisedHandReplayTests`. No content hash moved, and the name list did not.
 
 | Id | Built in M1-21e | Left |
 |---|---|---|
@@ -6454,10 +6454,11 @@ minors. One played a level-3 Weaponmaster with all 27 weapons, alone, with Drive
 exactly one of Technique, Momentum and Practised Hand, and none of about 28,500 hits of opportunity attacks took it. 4,320 fights
 of heroes without the feature ended as they did before this step. Another saved and loaded every state of 6,000 fights, and each
 went on the same. The minors, and those of the task reviews, are closed in one fix wave and the lead's documents commit; the
-card's text is left to M1-21f.
+card's text is left to M1-21f. A second review confirmed the fixes.
 
-**One test failed once, and its cause is not known.** While the plan was prototyped, one of the 10,302 tests then written failed in one full run,
-and its name was not kept. It has not come back, 25 later runs with the names kept included. Full runs of this step keep the names since.
+**One test failed once, and its cause is not known.** While the plan was prototyped, one of the 10,302 tests then written failed
+in one full run, and its name was not kept. It has not come back, 25 later runs with the names kept included. Full runs of this
+step keep the names since.
 
 Next step after merge: M1-21f (experience and the level-ups).
 
