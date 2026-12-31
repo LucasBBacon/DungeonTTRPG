@@ -1550,8 +1550,9 @@ internal static class Resolution
     // On a hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for
     // the user, its frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up);
     // else, off the user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3) and LandWeapon lands it as
-    // the charge; otherwise LandWeapon. `preWindow` is the setup before the reaction window (the plan's, or the
-    // suspended frame's), which Graze's reaction test reads (W 7.6). `fired` is what the window fired (M1-17e lead's call 5).
+    // the charge, with the Shove that FreeShove.OffTurn adds before its push (M1-21d); otherwise LandWeapon. `preWindow` is
+    // the setup before the reaction window (the plan's, or the suspended frame's), which Graze's reaction test reads
+    // (W 7.6). `fired` is what the window fired (M1-17e lead's call 5).
     private static GameState Struck(
         RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup preWindow, ContestSetup setup,
         D20Roll roll, WindowFired fired, ImmutableArray<GameEvent>.Builder events)
@@ -1596,7 +1597,10 @@ internal static class Resolution
         {
             // M1-16d-2 lead's call 13: no ChargeOpener (off the own turn there is no opener) and no Suspend.
             (s, _) = PayCharge(rules, s, use.User, charge, grantor, events);
-            return LandWeapon(rules, s, use, target, plan, result, events, charge);
+
+            // M1-21d (VG 7.6, 6.4 rule 5): Drive Through's Shove for one square more, never for Prone, with no question.
+            var shove = FreeShove.OffTurn(rules, s, use.User, target, use.Ability, plan, charge);
+            return LandWeapon(rules, s, use, target, plan, result, events, charge, shove: shove);
         }
 
         return LandWeapon(rules, s, use, target, plan, result, events);

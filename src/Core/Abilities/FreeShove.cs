@@ -24,7 +24,8 @@ internal sealed record ShoveTaken(TalentDefinition Talent, bool Prone);
 /// <summary>
 /// The Shove a talent adds to a hit that pushes (M1-21d; VG 7.6, Drive Through), read from the talent's record: the options
 /// of a <see cref="DecisionKind.OnHitTalent"/> decision, and the Shove each stands for. The contest is the universal Shove's
-/// (<see cref="Armour.ShoveId"/>); the talent's turn allowance pays for it as it is made.
+/// (<see cref="Armour.ShoveId"/>); the talent's turn allowance pays for it as it is made. Off the unit's turn nothing is asked
+/// (<see cref="OffTurn"/>).
 /// </summary>
 internal static class FreeShove
 {
@@ -111,6 +112,18 @@ internal static class FreeShove
     /// <summary>The Shove by <paramref name="talent"/> that <paramref name="option"/> stands for: null for <see cref="None"/>.</summary>
     internal static ShoveTaken? Of(TalentDefinition talent, int option) =>
         option == None ? null : new ShoveTaken(talent, option == Prone);
+
+    /// <summary>
+    /// The Shove that a hit of <paramref name="user"/> off its own turn, with <paramref name="charge"/> taken by its policy, makes
+    /// with no question (VG 6.4 rule 5): the one for one square more where <see cref="Options"/> lists it, else null. Never one
+    /// for Prone, which is listed on the own turn alone. <paramref name="s"/> is the state after the payment. Pure; draws nothing.
+    /// </summary>
+    internal static ShoveTaken? OffTurn(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan, AbilityDefinition charge) =>
+        TalentOf(rules, s.FindUnit(user)!) is { } talent
+            && Options(rules, s, user, target, ability, plan, charge, talent).Contains(Farther)
+            ? Of(talent, Farther)
+            : null;
 
     /// <summary>
     /// <paramref name="user"/> makes <paramref name="shove"/> against <paramref name="target"/>, which stands: the allowance is
