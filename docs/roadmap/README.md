@@ -6333,8 +6333,8 @@ lead's decisions. The owner has not ruled on them, and each can still be changed
 4. **The target must be next to the hero,** within the Shove's reach. A pike that hits from 2 squares away pushes without it.
    So Empower on Receive never opens it, though the design counts its push: a Receive always hits at 2 squares or more.
 5. **With the starting warhammer the most is 3 squares:** Press 1, the Shove 1, the weapon 1; or Empower 2 and the Shove 1. The
-   Shove's square also lets an Empowered push collide, which alone it does not. A weapon with Heavy Push goes 3 already on
-   its first push of the round, so it is then offered Prone alone.
+   Shove's square also lets an Empowered push collide, which alone it does not. A weapon with Heavy Push goes 3 already the
+   first time in a round that a weapon's push moves that target, so it is then offered Prone alone.
 6. **The strike that opens a fight counts as the hero's own turn,** so it may knock its target Prone before round 1. The use is
    then gone for round 1 as well.
 7. **Off turn the Shove is automatic** where the policy pays for Press, or for Empower on Push, and the square would do
@@ -6377,9 +6377,10 @@ does not have).
 Final review: three areas (the rules in play, the state and the saves, the documents), nothing blocking and seven minors: three
 comments and four places in the documents. One reviewer compared 34,110 random hits (the hero's own, a Cleave's and those of
 reactions) with a separate calculation, and played 6,000 whole fights; no rule was broken. 2,500 fights each without the
-talent, with Pivot and with Grim Resolve ended as they did before this step. Another saved and loaded every state of a fuzz,
-with 673 answered questions, and each went on the same. The minors, and those of the task reviews, were closed in one fix wave
+talent, with Pivot and with Grim Resolve ended as they did before this step. Another saved and loaded every state of a fuzz
+(foes without armour), with 673 answered questions, and each went on the same. The minors, and those of the task reviews, were closed in one fix wave
 and in the lead's documents commits. The wave also added what no test held: that the Shove's d20 moves the combat stream on.
+A second review confirmed the fixes and corrected one sentence of point 5.
 
 Next step after merge: M1-21e (Practised Hand).
 
