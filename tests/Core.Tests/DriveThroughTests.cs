@@ -100,6 +100,7 @@ public class DriveThroughTests
     /// <summary>
     /// The contest is the universal Shove's: Athletics (Strength 3 and proficiency 2) against 10 and the foe's Fortitude of 2, and the hide
     /// that gives a Shove disadvantage (Sure-Footed) gives it to this one.
+    /// It is the one draw the hit makes more than its declined twin, and the combat stream goes on after it.
     /// </summary>
     [Theory]
     [InlineData(null, RollMode.Normal)]
@@ -113,6 +114,9 @@ public class DriveThroughTests
         Assert.Equal((H, F, SkillScope.Target, Skill.Athletics, Defence.Fortitude), (c.User, c.Against!.Value, c.Scope, c.Skill, c.Defence));
         Assert.Equal((mode, c.Natural + 5, 12L), (c.Mode, c.Total, c.Target));
         Assert.Equal((shoving.Mode, shoving.Bonus, shoving.Target), (c.Mode, c.Total - c.Natural, c.Target));
+
+        var (roll, next) = Dice.D20(Answer(D, asked, FreeShove.None).State.Rng.Combat, mode);
+        Assert.Equal((roll.Kept, next), (c.Natural, r.State.Rng.Combat));
     }
 
     /// <summary>Without the Shove the hit is that of a hero without the talent, to the byte, but for the question itself.</summary>

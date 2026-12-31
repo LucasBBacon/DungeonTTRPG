@@ -420,8 +420,9 @@ internal static class Resolution
     /// suspended once more after its charge (<see cref="AbilityFrame.Taken"/>) was taken. The hit is reopened as there and
     /// lands, a Cleave's too, with that charge and with what the option stands for: a move in the place of the charge's push
     /// (<see cref="PushChoice.MoveOf"/>), or a Shove before it (<see cref="FreeShove.Of"/>).
-    /// Nothing is paid here: <see cref="AbilityFrame.Payer"/> says what paid, and a charge
-    /// that Momentum took gives none. The caller raises <see cref="DecisionResolved"/> first.
+    /// Nothing is paid for the charge here: <see cref="AbilityFrame.Payer"/> says what paid, and a charge that Momentum took
+    /// gives none. The talent's own allowance is spent when the Shove is made (<see cref="FreeShove.Make"/>). The caller
+    /// raises <see cref="DecisionResolved"/> first.
     /// <para>
     /// What a load cannot check without the rules is checked here, and a mismatch throws
     /// <see cref="InvalidOperationException"/>: the taken ability's cost is <c>onHit</c>, the frame's candidate is the talent
@@ -536,7 +537,8 @@ internal static class Resolution
 
     // The back half (M1-21c): `hit` lands on `s`, its state after what the answer paid, with the taken `charge` (or none),
     // `free` when Momentum took it, `move` in the place of the charge's push, and `shove` made before it (M1-21d).
-    // A Cleave's hit lands as one and closes step 15. Then the remaining targets, unless the run ended or the landing's own Cleave suspended the attack again.
+    // A Cleave's hit lands as one and closes step 15. Then the remaining targets, unless the run ended or the landing's own
+    // Cleave suspended the attack again.
     private static (ImmutableArray<GameEvent> Events, GameState Next) Finish(
         RulesContext rules, GameState s, OpenHit hit, AbilityDefinition? charge, bool free, TechniqueMove? move, ShoveTaken? shove,
         ImmutableArray<GameEvent>.Builder events)
@@ -830,9 +832,11 @@ internal static class Resolution
     /// (<see cref="EndHidden"/>), after the attack's <see cref="ExploitApplied"/>. No ability use is paid: no
     /// <see cref="AbilityUsed"/>, <see cref="TargetsLocked"/> or <see cref="AbilityResolved"/> is raised
     /// (<c>abilityResolved</c> means an own action resolved, AB:1235); under the reactor's off-turn policy <c>always</c> a
-    /// hit pays one <c>onHit</c> charge inline (<see cref="AbilityCostPaid"/>, <see cref="OffTurnCharge"/>). When the
-    /// run ends, <see cref="RunEnded"/> is the last event. Throws <see cref="InvalidOperationException"/> when the ability
-    /// is not a <c>leaveZone</c> reaction, when the reactor has no opportunity weapon at that distance, or when
+    /// hit pays one <c>onHit</c> charge inline (<see cref="AbilityCostPaid"/>, <see cref="OffTurnCharge"/>), and a talent may
+    /// add a Shove for one square more to its push, with no question (<see cref="TurnAllowanceSpent"/>,
+    /// <see cref="SkillContested"/>; <see cref="FreeShove.OffTurn"/>, M1-21d). When the run ends, <see cref="RunEnded"/> is
+    /// the last event. Throws <see cref="InvalidOperationException"/> when the ability is not a <c>leaveZone</c> reaction,
+    /// when the reactor has no opportunity weapon at that distance, or when
     /// <see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/> does.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) Opportunity(
@@ -1595,7 +1599,9 @@ internal static class Resolution
 
         if (OffTurnCharge(rules, s, use.User, target, use.Ability, plan, role, result.Crit) is var (charge, grantor))
         {
-            // M1-16d-2 lead's call 13: no ChargeOpener (off the own turn there is no opener) and no Suspend.
+            // M1-16d-2 lead's call 13: no Suspend, and the charge joins no opener's charge: a unit that still has the mark is
+            // off its own turn only once round 1 has begun (Turns.OwnTurn). A Shove below spends its allowance through
+            // Allowances.Spend, whose ChargeOpener then leaves the mark alone (BeforeRound1).
             (s, _) = PayCharge(rules, s, use.User, charge, grantor, events);
 
             // M1-21d (VG 7.6, 6.4 rule 5): Drive Through's Shove for one square more, never for Prone, with no question.
@@ -2053,12 +2059,12 @@ internal static class Resolution
         return (CleaveLanded(rules, s, use, second, cleave, result, charge: null, free: false, events), true);
     }
 
-    // A Cleave's hit on `second` lands (CleaveStruck, and Finish once either of its questions is answered; M1-20d, M1-21c): the crit
-    // guard's charge, then step 8, the Cleave plan's parts and the taken `charge`'s (WeaponAttack.ChargeDamage), then, for a
-    // charge on a target that stands, `shove` when one is given (M1-21d), its forced movement (step 10) and
-    // its effects or its save (step 11), as LandWeapon lands them, and the Momentum it gives unless it was taken `free` (M1-20f); `move` takes the place of the
-    // charge's push (M1-21c). The record adds nothing (CleaveRecord), and a Cleave has no other verb
-    // and takes no Exploit.
+    // A Cleave's hit on `second` lands (CleaveStruck, and Finish once either of its questions is answered; M1-20d, M1-21c):
+    // the crit guard's charge, then step 8, the Cleave plan's parts and the taken `charge`'s (WeaponAttack.ChargeDamage),
+    // then, for a charge on a target that stands, `shove` when one is given (M1-21d), its forced movement (step 10) and its
+    // effects or its save (step 11), as LandWeapon lands them, and the Momentum it gives unless it was taken `free` (M1-20f);
+    // `move` takes the place of the charge's push (M1-21c). The record adds nothing (CleaveRecord), and a Cleave has no other
+    // verb and takes no Exploit.
     private static GameState CleaveLanded(
         RulesContext rules, GameState s, InFlight use, UnitId second, AttackPlan cleave, AttackResult result,
         AbilityDefinition? charge, bool free, ImmutableArray<GameEvent>.Builder events, TechniqueMove? move = null,

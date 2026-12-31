@@ -773,6 +773,7 @@ public static class Armour
     /// Whether <paramref name="unit"/>'s Low Stance is on (AR 14.4; M1-17f-1 lead's call 19): its worn armour holds
     /// Low Stance (<c>prop.low_stance</c>) and that signature's verb is on (<see cref="SignatureOn"/>). A Shove
     /// (<see cref="ShoveId"/>) that beats it pushes it nowhere (<c>Resolution.ForcedPartsOf</c>); the Shove still rolls.
+    /// A talent's free Shove for one square more is not offered against it (<c>FreeShove.Options</c>, M1-21d).
     /// Throws <see cref="ArgumentException"/> for a unit not in the state.
     /// </summary>
     internal static bool LowStanceOn(RulesContext rules, GameState s, UnitId unit) => SignatureOn(rules, s, unit, PropertyRules.LowStanceId);

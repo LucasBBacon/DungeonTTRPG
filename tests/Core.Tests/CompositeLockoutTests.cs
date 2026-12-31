@@ -228,7 +228,7 @@ public class CompositeLockoutTests
     }
 
     // Drive Through (M1-21d; VG 7.6): the foe felled by the Vanguard's Press lies where the push left it. On open floor that is
-    // outside the zone: it stands and goes, and there is no attack and no stop at all.
+    // outside the zone: it stands and goes with its action and its bonus action unspent, and there is no attack and no stop at all.
     [Fact]
     public void Prone_by_Drive_Through_on_open_floor_lies_outside_the_zone()
     {
@@ -247,6 +247,7 @@ public class CompositeLockoutTests
         Assert.True(r.Ok);
         Assert.DoesNotContain(r.Events, e => e is OpportunityAttacked or MovementStopped);
         Assert.Equal(new GridPos(4, 1), r.State.FindUnit(F)!.Pos);
+        Assert.Equal((0, false), (Budget(r.State, F).ActionsUsed, Budget(r.State, F).BonusUsed));
     }
 
     // The same with a unit behind the foe, which keeps it in the zone: Prone, attacked and stopped as it leaves, it still has its
@@ -266,7 +267,7 @@ public class CompositeLockoutTests
         Assert.False(Budget(NextTurn(s), F).Stopped);
     }
 
-    // V's turn over: F, exposed at (2,1), hit with Press and felled by the Shove of Drive Through.
+    // V's turn, still open: F, exposed at (2,1), hit with Press and felled by the Shove of Drive Through.
     private static StepResult Felled(params Unit[] others)
     {
         GameState Make(ulong seed)

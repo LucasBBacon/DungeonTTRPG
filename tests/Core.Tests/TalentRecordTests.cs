@@ -76,7 +76,7 @@ public class TalentRecordTests
     [InlineData("\"cond.bleeding\"", "\"cond.steeled\"", "talents[1].ends[2]", "names no record of conditions/conditions.json")] // defined in code
     [InlineData("\"cond.bleeding\"", "\"bleeding\"", "talents[1].ends[2]", "does not start with \"cond.\"")]
     [InlineData(Drive, Drive + ", \"requires\": \"stance.bar_the_way\"", "talents[0].requires", "")] // a field without a reader
-    [InlineData(Grim, Grim + ", \"sharesToppleCount\": true", "talents[1].sharesToppleCount", "only a talent that names shove.free may leave a target Prone")]
+    [InlineData(Grim, Grim + ", \"sharesToppleCount\": true", "talents[1].sharesToppleCount", "only a talent that names shove.free shares Topple's count")]
     [InlineData(Drive, "\"subject\": \"hitTarget\", \"trigger\": \"onHit\"", "talents[0].pool", "a talent that names shove.free spends a turn allowance on it")]
     public void Refusals(string from, string to, string field, string says) => RefusedSaying(File, "$." + field, says, Swap(File, from, to));
 

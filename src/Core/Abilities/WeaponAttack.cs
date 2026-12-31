@@ -1668,13 +1668,14 @@ internal static class WeaponAttack
 
     /// <summary>
     /// The forced-movement parts of <paramref name="ability"/>'s hit on <paramref name="target"/> at W 7.5 step 10
-    /// (M1-16c-2 Task 7; W 7.1 :659, W 7.2 rule 4; lead's calls 13 and 15), with Push's index. Without a
-    /// <paramref name="charge"/> the record's own parts come as stated, then Push's verb part. With one the order is W
-    /// 7.2's (:702-705): the record's non-verb parts, the charge's non-verb parts, the record's verb parts, the charge's
-    /// verb parts, then Push's verb part. A charge's part marked <see cref="ForcedPart.TechniquePush"/> (M1-20d; VG 6.5, Press:
-    /// "normal size limit") is left out when the target is more than one size larger than <paramref name="user"/>
-    /// (<see cref="AbilityUse.TooLarge"/>); any other part of a charge has no limit. With a <paramref name="move"/>
-    /// (M1-21c; VG 7.6, Pivot) each such marked part is that move instead, still marked: a pull of the part's own squares,
+    /// (M1-16c-2 Task 7; W 7.1 :659, W 7.2 rule 4; lead's calls 13 and 15), with Push's index. With neither a
+    /// <paramref name="charge"/> nor <paramref name="farther"/> the record's own parts come as stated, then Push's verb
+    /// part. With a charge the order is W 7.2's (:702-705): the record's non-verb parts, the charge's non-verb parts, the
+    /// record's verb parts, the charge's verb parts, then Push's verb part. A charge's part marked
+    /// <see cref="ForcedPart.TechniquePush"/> (M1-20d; VG 6.5, Press: "normal size limit") is left out when the target is
+    /// more than one size larger than <paramref name="user"/> (<see cref="AbilityUse.TooLarge"/>); any other part of a
+    /// charge has no limit. With a <paramref name="move"/> (M1-21c; VG 7.6, Pivot) each such marked part is that move
+    /// instead, still marked: a pull of the part's own squares,
     /// or a shift of <see cref="TechniqueMove.ShiftSquares"/>. Push's part, a push of <see cref="PushSquares"/> verb-sourced
     /// as the verb's <c>verbSourcedMove</c> says, is there when the plan's verb is <see cref="VerbIds.Push"/> (on, and not declined:
     /// <see cref="Plan"/>) and the target is no more than one size larger than <paramref name="user"/>

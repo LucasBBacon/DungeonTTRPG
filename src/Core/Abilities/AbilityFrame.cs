@@ -53,7 +53,8 @@ public enum ChargePayer { Paid, Momentum }
 /// <para>
 /// A frame that asks a hit's second question (M1-21c; <see cref="DecisionKind.OnHitTalent"/>) is an on-hit frame whose
 /// <see cref="Candidate"/> is the talent asked about, <see cref="Taken"/> the <c>onHit</c> ability the hit has already taken
-/// and <see cref="Payer"/> what it was taken with, so that the resume pays nothing. Any other frame holds null and null.
+/// and <see cref="Payer"/> what it was taken with, so that the resume pays nothing for it; a talent's turn allowance
+/// is spent only when its Shove is made (M1-21d). Any other frame holds null and null.
 /// </para>
 /// </summary>
 public sealed record AbilityFrame(

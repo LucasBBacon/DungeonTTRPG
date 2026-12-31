@@ -210,7 +210,7 @@ public sealed class TalentsKind : ContentKind, INamedRecordSource
         if (sharesToppleCount && !shoves)
         {
             throw Fail(
-                Member(at, "sharesToppleCount"), "only a talent that names shove.free may leave a target Prone (VG 6.4 rule 6).");
+                Member(at, "sharesToppleCount"), "only a talent that names shove.free shares Topple's count (VG 6.4 rule 6).");
         }
 
         // An empty list counts as none.

@@ -236,7 +236,9 @@ public sealed record VerbPolicy(ReactionMode Kind, VerbTargetFilter Filter) : IC
 /// <see cref="Hook"/> is the W 20.1 hook id, null for a verb of a later wave; <see cref="Trigger"/> is checked against
 /// it (<c>VerbHooks</c>). <see cref="SharesToppleCount"/> (VG 6.4 rule 6; M1-21a) says that the verb's save shares Topple's
 /// count, one attempt per target per round over every verb that shares it: <c>WeaponAttack.ToppleSave</c> reads the count
-/// (<c>RoundKeys.Topple</c>) and the resolution adds to it only for such a verb.
+/// (<c>RoundKeys.Topple</c>) and the resolution adds to it only for such a verb. A talent whose free Shove shares the count
+/// (<c>TalentDefinition.SharesToppleCount</c>, M1-21d) reads it too (<c>FreeShove.Options</c>) and adds to it
+/// (<c>FreeShove.Make</c>).
 /// </summary>
 public sealed record VerbDefinition(
     string File,
