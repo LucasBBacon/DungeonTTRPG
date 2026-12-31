@@ -208,6 +208,13 @@ public sealed record MomentumGained(UnitId Unit, UnitId Target) : GameEvent;
 /// </summary>
 public sealed record MomentumCashedIn(UnitId Unit, UnitId Target, string AbilityId) : GameEvent;
 
+/// <summary>
+/// <paramref name="Unit"/> spent its turn allowance <paramref name="PoolId"/> (VG 7.9; M1-21d), which its next turn start gives
+/// back; one spent on the strike that opens a fight counts for its first turn, and the turn after gives it back. Raised before
+/// what it pays for. It raises no rule event.
+/// </summary>
+public sealed record TurnAllowanceSpent(UnitId Unit, string PoolId) : GameEvent;
+
 /// <summary>Why a Momentum ended without being cashed in (VG 6.7).</summary>
 public enum MomentumEndReason
 {

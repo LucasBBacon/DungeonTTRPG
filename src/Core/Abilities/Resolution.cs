@@ -541,8 +541,10 @@ internal static class Resolution
     }
 
     // M1-16b-2 Task 17 (owner answer 2; plan call 18): an opener's turn-pool spend made after its mark (the step-7 onHit
-    // choice) joins the charge, kept sorted by pool id with each pool once, so the striker's round-1 turn keeps it.
-    private static GameState ChargeOpener(RulesContext rules, GameState s, UnitId user, ImmutableArray<PoolSpend> pools)
+    // choice, or an allowance spent at the landing: Allowances.Spend, M1-21d) joins the charge, kept sorted by pool id with each
+    // pool once, so the striker's round-1 turn keeps it. A spend off the own turn once round 1 has begun joins nothing, though the
+    // mark is still there.
+    internal static GameState ChargeOpener(RulesContext rules, GameState s, UnitId user, ImmutableArray<PoolSpend> pools)
     {
         var unit = s.FindUnit(user)!;
         var turn = TurnPools(rules, pools);
