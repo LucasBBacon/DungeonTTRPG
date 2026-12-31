@@ -49,6 +49,7 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// in combat, and cleared at combat start and combat end. <see cref="OffTurnOnHit"/> is the unit's standing answer to the
 /// onHit choice on another unit's turn (M1-16d-2; owner answer 13), <see cref="OnHitPolicy.Never"/> by default; only a
 /// party unit may hold another policy (lead's call 16; foes stay never until M1-23), and it lasts for the run (AB 7.3).
+/// Practised Hand's free Empower line on a Receive does not follow it (M1-21e; VG 7.12).
 /// <see cref="Class"/> is the unit's class (M1-19b), or null for a unit without one; only a party unit of level 1 to
 /// <see cref="ClassLevels.Built"/> may have one. <see cref="EmpowerMarks"/> holds what the unit's Empower lines left for the
 /// rest of its turn (M1-20e; VG 6.6, 13.1), live while a mark's turn id is <see cref="GameState.TurnId"/>: sorted ordinal by

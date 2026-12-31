@@ -651,7 +651,8 @@ internal static class Resolution
     /// decision's options: decline, take where it can pay, take free where its Momentum allows it
     /// (<see cref="MomentumRules.Frees"/>; M1-20f), and take with Practised Hand where that pays
     /// (<see cref="PractisedHand.Pays"/>; M1-21e). Each of the last two is enough by itself, so an empty pool still asks.
-    /// A foe is never asked (until M1-23), and off its own turn the policy reader <see cref="OffTurnCharge"/> takes over (M1-16d-2).
+    /// A foe is never asked (until M1-23), and off its own turn <see cref="OffTurnHand"/> (M1-21e) and the policy reader
+    /// <see cref="OffTurnCharge"/> (M1-16d-2) take over.
     /// </summary>
     private static (string Id, ImmutableArray<int> Options)? NextOnHit(
         RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition attack, AttackPlan plan, AttackRole role,
@@ -842,6 +843,33 @@ internal static class Resolution
         return null;
     }
 
+    /// <summary>
+    /// The charge that Practised Hand takes by itself off the turn (M1-21e; VG 7.12): on a Receive's hit on a target that is
+    /// no minion, the first ability <paramref name="user"/> holds that the feature may pay for (<see cref="PractisedHand.Pays"/>)
+    /// and that is not predictably void (<see cref="WeaponAttack.ChargeVoid"/>). Null otherwise, and always on an opportunity
+    /// attack. The unit's <see cref="Unit.OffTurnOnHit"/> is not read here: <see cref="Struck"/> says which of the two goes first.
+    /// Pure: it draws nothing.
+    /// </summary>
+    private static AbilityDefinition? OffTurnHand(
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition attack, AttackPlan plan, AttackRole role)
+    {
+        if (role != AttackRole.Receive || s.FindUnit(target)!.Rank == UnitRank.Minion)
+        {
+            return null;
+        }
+
+        foreach (var id in s.FindUnit(user)!.Abilities)
+        {
+            if (rules.FindAbility(id) is { } ability && PractisedHand.Pays(rules, s, user, plan, ability)
+                && !WeaponAttack.ChargeVoid(rules, s, user, target, attack, plan, ability))
+            {
+                return ability;
+            }
+        }
+
+        return null;
+    }
+
     // OnHitPolicy.IfKills (M1-20d; VG 6.4 rule 5): whether the damage of `charge` could turn this hit into a kill: the hit's
     // least damage alone leaves `target` standing, its greatest with the charge does not, and the charge adds some
     // (Damage.Bounds, the crit known). HP over a lowered maximum counts as the maximum, as Damage.Resolve counts it. What
@@ -892,9 +920,10 @@ internal static class Resolution
     /// (<c>abilityResolved</c> means an own action resolved, AB:1235); under the reactor's off-turn policy <c>always</c> a
     /// hit pays one <c>onHit</c> charge inline (<see cref="AbilityCostPaid"/>, <see cref="OffTurnCharge"/>), and a talent may
     /// add a Shove for one square more to its push, with no question (<see cref="TurnAllowanceSpent"/>,
-    /// <see cref="SkillContested"/>; <see cref="FreeShove.OffTurn"/>, M1-21d). When the run ends, <see cref="RunEnded"/> is
-    /// the last event. Throws <see cref="InvalidOperationException"/> when the ability is not a <c>leaveZone</c> reaction,
-    /// when the reactor has no opportunity weapon at that distance, or when
+    /// <see cref="SkillContested"/>; <see cref="FreeShove.OffTurn"/>, M1-21d). Practised Hand never pays here
+    /// (<see cref="OffTurnHand"/>, M1-21e). When the run ends, <see cref="RunEnded"/> is the last event. Throws
+    /// <see cref="InvalidOperationException"/> when the ability is not a <c>leaveZone</c> reaction, when the reactor has no
+    /// opportunity weapon at that distance, or when
     /// <see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger)"/> does.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) Opportunity(
@@ -958,8 +987,9 @@ internal static class Resolution
     /// (<see cref="EndHidden"/>), after the attack's <see cref="ExploitApplied"/>. No marker event and no
     /// <see cref="VerbFired"/> (<c>verb.receive</c> fires nothing on the hit), no <see cref="AbilityUsed"/>,
     /// <see cref="TargetsLocked"/> or <see cref="AbilityResolved"/>; under the reactor's off-turn policy <c>always</c> a
-    /// hit pays one <c>onHit</c> charge inline (<see cref="OffTurnCharge"/>). Never suspends. When the run ends,
-    /// <see cref="RunEnded"/> is the last event. Throws <see cref="InvalidOperationException"/> when
+    /// hit pays one <c>onHit</c> charge inline (<see cref="OffTurnCharge"/>), and under any policy Practised Hand may take the
+    /// weapon's Empower line instead (<see cref="TurnAllowanceSpent"/>; <see cref="OffTurnHand"/>, M1-21e). Never suspends.
+    /// When the run ends, <see cref="RunEnded"/> is the last event. Throws <see cref="InvalidOperationException"/> when
     /// <see cref="Reactions.TakeGuard"/> does, or when the reactor has no Receive weapon at that distance.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) Receive(
@@ -1003,7 +1033,8 @@ internal static class Resolution
     /// Cleave that follows opens the same Parry-only window on its second target (lead's call 17). The once-per-turn
     /// keys are the global <see cref="GameState.TurnId"/>'s, the mover's turn on an OA. A reaction never suspends: the
     /// step-7 ask is shut off the reactor's own turn, and the off-turn charge is taken inline (<see cref="OffTurnCharge"/>,
-    /// M1-16d-2); the attack facts are written only by the unit holding the turn.
+    /// M1-16d-2; <see cref="OffTurnHand"/>, a Receive's alone, M1-21e); the attack facts are written only by the unit
+    /// holding the turn.
     /// </summary>
     internal static GameState ReactionAttack(
         RulesContext rules, GameState s, UnitId reactor, UnitId mover, ReactionWeapon pick, AttackRole role,
@@ -1611,10 +1642,11 @@ internal static class Resolution
     // aims, lunges or pries, so the two never compete; the miss is not a hit for any rule. Then the stop.
     // On a hit the step-7 gate (NextOnHit; M1-16b-2 Task 17): a candidate suspends the attack on an OnHit decision for
     // the user, its frame holding no window, the post-window setup and the roll that hit (ContinueOnHit takes it up);
-    // else, off the user's own turn, OffTurnCharge pays inline (no suspend; M1-16d-2 Task 3) and LandWeapon lands it as
-    // the charge, with the Shove that FreeShove.OffTurn adds before its push (M1-21d); otherwise LandWeapon. `preWindow` is
-    // the setup before the reaction window (the plan's, or the suspended frame's), which Graze's reaction test reads
-    // (W 7.6). `fired` is what the window fired (M1-17e lead's call 5).
+    // else, off the user's own turn and with no suspend, one of two takes a charge that LandWeapon lands: Practised Hand
+    // (OffTurnHand; M1-21e), which goes first unless the policy is ifKills and has found a charge; or the policy, paid
+    // (OffTurnCharge; M1-16d-2 Task 3), with the Shove that FreeShove.OffTurn adds before its push (M1-21d). Otherwise
+    // LandWeapon with no charge. `preWindow` is the setup before the reaction window (the plan's, or the suspended frame's),
+    // which Graze's reaction test reads (W 7.6). `fired` is what the window fired (M1-17e lead's call 5).
     private static GameState Struck(
         RulesContext rules, GameState s, InFlight use, int index, AttackPlan plan, ContestSetup preWindow, ContestSetup setup,
         D20Roll roll, WindowFired fired, ImmutableArray<GameEvent>.Builder events)
@@ -1655,7 +1687,17 @@ internal static class Resolution
             return Suspend(s, frame, events, DecisionKind.OnHit, use.User, candidate.Options);
         }
 
-        if (OffTurnCharge(rules, s, use.User, target, use.Ability, plan, role, result.Crit) is var (charge, grantor))
+        var wanted = OffTurnCharge(rules, s, use.User, target, use.Ability, plan, role, result.Crit);
+        if (OffTurnHand(rules, s, use.User, target, use.Ability, plan, role) is { } empower
+            && (wanted is null || s.FindUnit(use.User)!.OffTurnOnHit != OnHitPolicy.IfKills))
+        {
+            // M1-21e: no Shove follows, since a Receive meets its target past the Shove's reach (VG 7.6). M1-25, which may let an
+            // opportunity attack take the line, must add FreeShove.OffTurn here, as below.
+            s = PractisedHand.Spend(rules, s, use.User, events);
+            return LandWeapon(rules, s, use, target, plan, result, events, empower, ChargePayer.PractisedHand);
+        }
+
+        if (wanted is var (charge, grantor))
         {
             // M1-16d-2 lead's call 13: no Suspend, and the charge joins no opener's charge: a unit that still has the mark is
             // off its own turn only once round 1 has begun (Turns.OwnTurn). A Shove below spends its allowance through

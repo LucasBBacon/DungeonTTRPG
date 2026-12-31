@@ -282,7 +282,8 @@ public enum ReactionMode
 
 /// <summary>
 /// A unit's standing answer to the W 7.5 step-7 onHit choice on another unit's turn (M1-16b ruling 4; M1-16d owner
-/// answer 13; VG 6.4 rule 5). M1-25 appends Ask. Stored by name, so appending moves no save or digest text.
+/// answer 13; VG 6.4 rule 5). Practised Hand has policies of its own (M1-21e; VG 7.12), which this one does not set. M1-25
+/// appends Ask. Stored by name, so appending moves no save or digest text.
 /// </summary>
 public enum OnHitPolicy
 {
