@@ -57,15 +57,23 @@ internal static class Resolution
     internal const int TakeFree = 2;
 
     /// <summary>
+    /// The option of a <see cref="DecisionKind.OnHit"/> decision that takes the asked Empower with Practised Hand (M1-21e; VG
+    /// 8.1). It is listed only where <see cref="PractisedHand.Pays"/> allows it.
+    /// </summary>
+    internal const int TakeWithHand = 3;
+
+    /// <summary>
     /// What takes the asked ability when a <see cref="DecisionKind.OnHit"/> decision is answered with <paramref name="option"/>
-    /// (M1-21e): its own cost for <see cref="Take"/>, the user's Momentum for <see cref="TakeFree"/>, and null for
-    /// <see cref="Decline"/>. Throws <see cref="InvalidOperationException"/> for any other number.
+    /// (M1-21e): its own cost for <see cref="Take"/>, the user's Momentum for <see cref="TakeFree"/>,
+    /// Practised Hand's turn allowance for <see cref="TakeWithHand"/>, and null for <see cref="Decline"/>. Throws
+    /// <see cref="InvalidOperationException"/> for any other number.
     /// </summary>
     internal static ChargePayer? PayerOf(int option) => option switch
     {
         Decline => null,
         Take => ChargePayer.Paid,
         TakeFree => ChargePayer.Momentum,
+        TakeWithHand => ChargePayer.PractisedHand,
         _ => throw new InvalidOperationException($"An on-hit decision has no option {option}."),
     };
 
@@ -103,9 +111,10 @@ internal static class Resolution
     /// the <see cref="AbilityFrame"/> and a <see cref="DecisionKind.Reaction"/> decision for the reactor (options
     /// <c>[0 = decline, 1 = take]</c>, source the reactor's square), <see cref="DecisionRequested"/> is the last event, and
     /// the target's roll event and everything after it wait for <see cref="Continue"/>. A weapon hit may suspend at step 7
-    /// instead, after <see cref="AttackRolled"/>, on a <see cref="DecisionKind.OnHit"/> decision for the user (same
-    /// options, or with <c>2 = take free</c> beside or in place of <c>1</c>, M1-20f; source the user's square); its
-    /// damage and everything after it wait for <see cref="ContinueOnHit"/>, or, when the ability taken there asks about a
+    /// instead, after <see cref="AttackRolled"/>, on a <see cref="DecisionKind.OnHit"/> decision for the user (options
+    /// <c>0 = decline</c>, then those of <c>1 = take</c>, <c>2 = take free</c>, M1-20f, and <c>3 = take with Practised Hand</c>,
+    /// M1-21e, that can pay; source the user's square); its damage and everything after it wait for
+    /// <see cref="ContinueOnHit"/>, or, when the ability taken there asks about a
     /// talent (<see cref="DecisionKind.OnHitTalent"/>, M1-21c), for <see cref="ContinueOnTalent"/>.
     /// </para>
     /// <para>
@@ -344,7 +353,9 @@ internal static class Resolution
     /// <see cref="OpenerCharge.TurnPools"/> (sorted by pool id, counts summed); a candidate the frame's weapon grants
     /// (M1-16e-3) is paid by the item too (<see cref="PayCharge"/>, <see cref="ItemChargeSpent"/>).
     /// <see cref="ChargePayer.Momentum"/> (M1-20f) pays with the user's Momentum instead (<see cref="MomentumRules.CashIn"/>; no
-    /// <see cref="AbilityCostPaid"/>), and the hit gives none. When a talent of the user's changes how the taken
+    /// <see cref="AbilityCostPaid"/>), and the hit gives none. <see cref="ChargePayer.PractisedHand"/> (M1-21e) pays with the
+    /// feature's turn allowance (<see cref="PractisedHand.Spend"/>; no <see cref="AbilityCostPaid"/>): the hit gives no Momentum
+    /// and leaves the one that is held. When a talent of the user's changes how the taken
     /// candidate moves the target (M1-21c; <see cref="PushChoice"/>) or Shoves the target before the push (M1-21d;
     /// <see cref="FreeShove"/>), and there is more than the push alone to choose from, the attack suspends again, paid for,
     /// on a <see cref="DecisionKind.OnHitTalent"/> decision, and <see cref="ContinueOnTalent"/> goes on. Else the hit lands
@@ -363,7 +374,8 @@ internal static class Resolution
     /// frame's weapon instance, roll mode and roll ability, and the user holds the candidate or the frame's weapon grants
     /// it on this plan (<see cref="ItemPools.Grants"/>; M1-16e-3 lead's call 20). A frame that names a second target belongs to
     /// a user that has made a Cleave this turn (M1-20d; the key <c>verb.cleave</c>). A take for Momentum is one that
-    /// <see cref="MomentumRules.Frees"/> allows (M1-20f).
+    /// <see cref="MomentumRules.Frees"/> allows (M1-20f), and one with Practised Hand one that
+    /// <see cref="PractisedHand.Pays"/> allows (M1-21e).
     /// </para>
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) ContinueOnHit(
@@ -406,6 +418,16 @@ internal static class Resolution
 
             s = MomentumRules.CashIn(s, frame.User, onHit, events);
         }
+        else if (pays == ChargePayer.PractisedHand)
+        {
+            if (!PractisedHand.Pays(rules, s, frame.User, plan, onHit))
+            {
+                throw new InvalidOperationException(
+                    $"Unit {frame.User.Value} has no Practised Hand ready that takes \"{onHit.Id}\" on this hit.");
+            }
+
+            s = PractisedHand.Spend(rules, s, frame.User, events);
+        }
         else
         {
             (s, var pools) = PayCharge(rules, s, frame.User, onHit, GrantorOf(rules, s, frame.User, onHit.Id, plan, hit.Role), events);
@@ -431,13 +453,14 @@ internal static class Resolution
     /// suspended once more after its charge (<see cref="AbilityFrame.Taken"/>) was taken. The hit is reopened as there and
     /// lands, a Cleave's too, with that charge and with what the option stands for: a move in the place of the charge's push
     /// (<see cref="PushChoice.MoveOf"/>), or a Shove before it (<see cref="FreeShove.Of"/>).
-    /// Nothing is paid for the charge here: <see cref="AbilityFrame.Payer"/> says what paid, and a charge that Momentum took
-    /// gives none. The talent's own allowance is spent when the Shove is made (<see cref="FreeShove.Make"/>). The caller
-    /// raises <see cref="DecisionResolved"/> first.
+    /// Nothing is paid for the charge here: <see cref="AbilityFrame.Payer"/> says what paid, and a charge that Momentum
+    /// or Practised Hand took gives no Momentum. Practised Hand's allowance was spent at the take (M1-21e). The talent's own
+    /// allowance is spent when the Shove is made (<see cref="FreeShove.Make"/>). The caller raises <see cref="DecisionResolved"/> first.
     /// <para>
     /// What a load cannot check without the rules is checked here, and a mismatch throws
-    /// <see cref="InvalidOperationException"/>: the taken ability's cost is <c>onHit</c>, the frame's candidate is the talent
-    /// that asks about it (<c>TalentAsks</c>), and the decision's options are those the hit has now
+    /// <see cref="InvalidOperationException"/>: the taken ability's cost is <c>onHit</c>, it is an Empower where
+    /// Practised Hand took it (M1-21e), the frame's candidate is the talent that asks about it (<c>TalentAsks</c>), and the
+    /// decision's options are those the hit has now
     /// (<see cref="PushChoice.Options"/> or <see cref="FreeShove.Options"/>), <paramref name="option"/> among
     /// them; and what <c>Reopen</c> checks.
     /// </para>
@@ -449,6 +472,11 @@ internal static class Resolution
         if (frame.Taken is not { } taken || rules.FindAbility(taken) is not { Cost.Kind: CostKind.OnHit } charge)
         {
             throw new InvalidOperationException($"The taken charge \"{frame.Taken}\" is not an onHit ability.");
+        }
+
+        if (frame.Payer == ChargePayer.PractisedHand && !rules.IsEmpower(charge.Id))
+        {
+            throw new InvalidOperationException($"Practised Hand does not pay for \"{charge.Id}\".");
         }
 
         var user = hit.State.FindUnit(frame.User)!;
@@ -620,9 +648,10 @@ internal static class Resolution
     /// <see cref="GrantorOf"/>) and that is not predictably void on <paramref name="attack"/>'s hit on
     /// <paramref name="target"/> (<see cref="WeaponAttack.ChargeVoid"/>, lead's call 11), when the user is a party unit
     /// in a fight that has not ended, on its own turn or as the opener before round 1; null otherwise. With it come the
-    /// decision's options: decline, take where it can pay, and take free where its Momentum allows it
-    /// (<see cref="MomentumRules.Frees"/>; M1-20f), which is enough by itself, so an empty pool still asks. A foe is never
-    /// asked (until M1-23), and off its own turn the policy reader <see cref="OffTurnCharge"/> takes over (M1-16d-2).
+    /// decision's options: decline, take where it can pay, take free where its Momentum allows it
+    /// (<see cref="MomentumRules.Frees"/>; M1-20f), and take with Practised Hand where that pays
+    /// (<see cref="PractisedHand.Pays"/>; M1-21e). Each of the last two is enough by itself, so an empty pool still asks.
+    /// A foe is never asked (until M1-23), and off its own turn the policy reader <see cref="OffTurnCharge"/> takes over (M1-16d-2).
     /// </summary>
     private static (string Id, ImmutableArray<int> Options)? NextOnHit(
         RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition attack, AttackPlan plan, AttackRole role,
@@ -652,9 +681,27 @@ internal static class Resolution
 
             bool paid = AbilityUse.Payable(rules, s, user, ability, GrantorOf(rules, s, user, id, plan, role)) == CommandError.None;
             bool free = MomentumRules.Frees(rules, s, user, target, plan, ability);
-            if ((paid || free) && !WeaponAttack.ChargeVoid(rules, s, user, target, attack, plan, ability))
+            bool hand = PractisedHand.Pays(rules, s, user, plan, ability);
+            if ((paid || free || hand) && !WeaponAttack.ChargeVoid(rules, s, user, target, attack, plan, ability))
             {
-                return (id, !free ? [Decline, Take] : paid ? [Decline, Take, TakeFree] : [Decline, TakeFree]);
+                var options = ImmutableArray.CreateBuilder<int>();
+                options.Add(Decline);
+                if (paid)
+                {
+                    options.Add(Take);
+                }
+
+                if (free)
+                {
+                    options.Add(TakeFree);
+                }
+
+                if (hand)
+                {
+                    options.Add(TakeWithHand);
+                }
+
+                return (id, options.ToImmutable());
             }
         }
 
@@ -2307,8 +2354,9 @@ internal static class Resolution
 
     // The use held (plan call 12): the frame, and a decision of `kind` for `decider`, on its square, options
     // [0 = decline, 1 = take]: a reaction decision for the asked reactor (the frame's locked unit at its index), or an
-    // on-hit decision for the user (M1-16b-2 Task 17; WA-52), whose `options` are NextOnHit's (M1-20f: 2 = take free), or a
-    // decision about its talent (M1-21c), whose `options` are TalentAsks's: PushChoice's or FreeShove's (M1-21d).
+    // on-hit decision for the user (M1-16b-2 Task 17; WA-52), whose `options` are NextOnHit's
+    // (M1-20f: 2 = take free; M1-21e: 3 = take with Practised Hand), or a decision about its talent (M1-21c), whose `options`
+    // are TalentAsks's: PushChoice's or FreeShove's (M1-21d).
     private static GameState Suspend(
         GameState s, AbilityFrame frame, ImmutableArray<GameEvent>.Builder events, DecisionKind kind, UnitId decider,
         ImmutableArray<int> options = default)

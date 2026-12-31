@@ -197,6 +197,6 @@ public class RunConfigTests
         Assert.Equal(1, GenVersion.Current);
 
         // M1-21d: Drive Through Shoves the target of a push.
-        Assert.Equal(45, RulesVersion.Current);
+        Assert.Equal(46, RulesVersion.Current);
     }
 }
