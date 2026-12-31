@@ -2402,10 +2402,11 @@ records can make: Bar the Way alone on `leaveZone`, Prone, Grappled and
 Prone, and movement after a stop by a Dash, a bonus-action Dash (a
 fixture), an Onslaught Dash and an ally's push. Drive Through's row is
 M1-21's; the rest of row 1 and the other rows are M2-04's. **As built in
-M1-21d:** the row "Drive Through Prone + Bar the Way". On open floor the
-push takes the foe out of the zone, so that no stop follows; where
-something blocks the push, the foe lies in the zone, may be stopped on
-its own turn, and can stand.
+M1-21d:** the row "Drive Through Prone + Bar the Way". With a weapon
+that reaches 1 square, the push on open floor takes the foe out of the
+zone, so that no stop follows. With a pike, which also threatens the
+second square, or where something blocks the push, the foe lies in the
+zone, may be stopped on its own turn, and can stand.
 
 ## 13. Data, validation and simulator
 
