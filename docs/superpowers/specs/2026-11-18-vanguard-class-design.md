@@ -1091,6 +1091,25 @@ included. A Cleave's hit asks in the same way. The strike that opens a
 fight asks too; on another unit's turn Press pushes. Decided by the lead
 under the owner's standing delegation.
 
+**As built in M1-21d** (`FreeShove`), Drive Through: once Press, or
+Empower on Push, is paid for, and before the damage, the hit asks: no
+Shove, a Shove for Prone, or a Shove for one square more. So the choice
+comes before the roll, as with the universal Shove, and not on a success.
+The target must be in that Shove's range, 1 square, and within its size
+limit; a Receive meets its target farther off, so its Empower line opens
+none. Prone is offered where it would land, where Topple's count is
+unspent, and where the hit has no Topple of its own to come; one square
+more where it takes the target farther or makes it collide, and not
+against Low Stance. With neither, nothing is asked. After the damage, on
+a target that stands, the allowance is spent and the Shove is rolled; a
+Prone that is won spends Topple's count; then the push follows. A
+Cleave's hit asks in the same way, from the same allowance. The strike
+that opens a fight asks too. On another unit's turn, where the policy
+pays for such a push, the hit makes the Shove for one square more by
+itself, wherever that square would be offered: the allowance is spent and
+the Shove is rolled as above, and never for Prone. Decided by the lead
+under the owner's standing delegation.
+
 **Level 2, M2:** Drive Through, Pivot, **Low Cut** (adds). Grim Resolve
 moves to level 7.
 
@@ -1252,6 +1271,9 @@ are allowed, because they carry no `damage.*` kind.
 are the first two `turnAllowance` records. They are no pools of the
 class: each belongs to the pick that spends it. The validator is
 `content.VG132.TurnAllowanceNoDamage`; its allow-list is empty in M1.
+**As built in M1-21d:** `Allowances.Spend` spends one and raises
+`TurnAllowanceSpent`; a spend on the strike that opens a fight also
+counts for its owner's first turn. Drive Through's is the first.
 
 ### 7.10 Starting kit
 
@@ -2342,7 +2364,7 @@ Collisions with walls and units apply. Pushes stop before hazards
 | Dip guards (classes 7.7) | Class-level reads on ranks, Hew, subclass and capstone. **M4 proposal:** the creation stance is granted only when the Vanguard is the first class | Met; M4 item |
 | 2 kit potions (DH 12.4) | 7.10 | Met |
 | Grapple talents owed (weapons 17.11) | `onShoveSuccess`, `onGrappleSuccess` | Partly met; Throw Later |
-| Composite-lockout test (classes 14) | 12.1 | Partly met: the M1 rows in M1-20c, and Prone by Empower on Topple in M1-20e (`CompositeLockoutTests`); Drive Through's row owed, M1-21; the rest owed, M2-04 |
+| Composite-lockout test (classes 14) | 12.1 | Partly met: the M1 rows in M1-20c, and Prone by Empower on Topple in M1-20e (`CompositeLockoutTests`); Drive Through's row in M1-21d; the rest owed, M2-04 |
 | `NameCollision` (classes 10) | Renames in the header | Met; naming pass |
 | `effectKinds`, subject and trigger on every feature (classes 14; trinkets 11) | 7.13, one row per core, talent and subclass feature, rank and Art | Met; registry pass owed; the condition equivalence table (9.2) owed |
 | Offer lanes, `triggerMenu`, default policies, creation defaults, ladder preview (classes 14) | 7.11, 7.12, 7.14 | Met |
@@ -2379,7 +2401,11 @@ and over all 2,048 sets held after a stop. It has the rows that M1's
 records can make: Bar the Way alone on `leaveZone`, Prone, Grappled and
 Prone, and movement after a stop by a Dash, a bonus-action Dash (a
 fixture), an Onslaught Dash and an ally's push. Drive Through's row is
-M1-21's; the rest of row 1 and the other rows are M2-04's.
+M1-21's; the rest of row 1 and the other rows are M2-04's. **As built in
+M1-21d:** the row "Drive Through Prone + Bar the Way". On open floor the
+push takes the foe out of the zone, so that no stop follows; where
+something blocks the push, the foe lies in the zone, may be stopped on
+its own turn, and can stand.
 
 ## 13. Data, validation and simulator
 
@@ -2443,7 +2469,7 @@ it in M2-13.
 **As built in M1-21a:** the talent and subclass records are
 `classes/talents.json` and `classes/subclasses.json` (fields in
 `content/README.md`); which class offers one is the ladder's to say.
-`sharesToppleCount` is on `verb.topple`; Drive Through's comes with its
+`sharesToppleCount` is on `verb.topple`; Drive Through's came with its
 reader (M1-21d). `perTargetRoundCount` is not a record kind: the counts
 of 7.9 stay engine state. `requires`, `barredFor`, `offerLaneAdjust`,
 `artId` and `standFastRiderId` are refused as unknown fields until

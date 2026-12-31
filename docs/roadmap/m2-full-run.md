@@ -407,13 +407,15 @@ Carried from M1-21a:
   the rest) come as pool records.
 - `TurnAllowanceNoDamage` does not see the damage of a linked weapon attack: it reads the ability's damage parts, and a
   weapon attack takes its damage from the weapon.
-- No check asks a pick that names `cost.free.empower` or `shove.free` to spend a turn allowance, or two picks to spend
+- No check asks a pick that names `cost.free.empower` or `shove.free` to spend a turn allowance (since M1-21d the loader
+  asks it of a talent with `shove.free`), or two picks to spend
   different ones, or that some pick spends each allowance (AC 3.3). The record tests pin the M1 picks.
 - `content.VG132.HewCeiling` measures a talent that changes an option by itself, and counts nothing for Prone. The
   first talent, rank or signature option that lengthens another's push measures the two together.
 - `HewCeiling` may report twice an option that a class and its subclass both list, or that two of its subclasses list.
 - `sharesToppleCount` on a verb other than Topple loads and does nothing: only Topple's save reads it
-  (`WeaponAttack.ToppleSave`). A second source of the count needs its own reader.
+  (`WeaponAttack.ToppleSave`). A second source of the count needs its own reader; Drive Through has one since M1-21d
+  (`FreeShove`).
 - A talent's `ends` is tried in the order of its list. Grim Resolve II adds `cond.staggered`. The kind `condition.end`
   is refused on every record but a talent, since no other has `ends`; one that ends a condition gains the list first.
 
@@ -435,6 +437,20 @@ Carried from M1-21c:
   Ram needs a second name or a rule. A pulled Ram keeps its Prone save if it stops early; a shifted one makes none.
 - `PushChoice` acts on the push marked `techniquePush` alone. A talent with `forcedMovement.pull` or `.shift` whose `modifies`
   is a feature, or an option without such a push, loads and does nothing. Of two such talents on one option the first acts.
+
+Carried from M1-21d:
+- Drive Through also follows Ram's push (VG 7.6): it reads the mark `techniquePush`, so Ram's push gets the mark or the
+  talent another way to see it. Ram's own Prone save shares the count with the Shove's Prone.
+- A hero may hold two level-2 talents once the camp or a later level gives one. With Pivot and Drive Through on one Press,
+  Pivot alone asks (`Resolution.TalentAsks`). VG 7.6 forbids neither beside the other, so this step adds a further question or
+  says why not. A frame names one talent.
+- The Shove has the universal Shove's range of 1 square. Whatever gives a Shove a longer reach also brings a Receive's Empower
+  line within it, which VG 7.13 counts for Drive Through. `FreeShove.Pushes` leaves that line out, since no M1 Receive is that
+  close: it then gains the case.
+- The Shove is no Shove for `onShoveSuccess` (VG 7.6): it raises `SkillContested` as the universal one does, so the trigger
+  must tell the two apart. `TurnAllowanceSpent` comes just before it.
+- A Shove for Prone that is lost leaves Topple's count, and a Topple that is saved against spends it. If a second Prone source
+  shares the count, this step says which of the two it follows.
 
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
@@ -989,6 +1005,9 @@ Carried from M1-21c: a load checks a saved question about a talent (`OnHitTalent
 the hit does not have and a talent that does not change the charge. The answer then throws (`InvalidOperationException` from
 `Resolution.ContinueOnTalent`). A payer changed from Momentum to Paid loads and gives Momentum. A first question rewritten as
 this one loads too: its Press lands unpaid and gives Momentum. This step decides on such files with those above.
+
+Carried from M1-21d: the same holds for a question about Drive Through. The answer throws if the allowance is spent, the target
+is out of the Shove's reach, or the options are others (`DriveThroughTests.A_forged_question_throws_at_the_answer`).
 
 **Done when:**
 - [ ] `SlotEquivalence`, kill-fuzz, `LoadPathKillFuzz`,

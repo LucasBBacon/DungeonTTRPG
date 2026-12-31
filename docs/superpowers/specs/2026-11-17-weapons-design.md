@@ -932,7 +932,9 @@ these steps, in this order:
    asked with decline and take free alone. A free take is the hit's one
    charge. **As built in M1-21c:** on the attacker's own turn a taken
    Press may ask once more, before step 8, how it moves the target
-   (Pivot, vanguard 7.6).
+   (Pivot, vanguard 7.6). **As built in M1-21d:** or a taken Press or
+   Empower on Push may ask whether the hit also Shoves the target (Drive
+   Through, vanguard 7.6), which it does after step 9, before step 10.
 8. **Damage** (6.6): the weapon dice with Executioner's Stroke, then
    Exploit dice (from net advantage or Aim), then Opening's dice, then crit doubling, then the ability term, Precision
    and flat terms (Opening's rank-I flat +2 among them); each part at

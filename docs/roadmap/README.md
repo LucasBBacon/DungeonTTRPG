@@ -4934,7 +4934,7 @@ Implements, so far:
 | VG 7.3 | Onslaught's trigger and text | its record and play: M1-20b (built) |
 | VG 7.4, CL-6 | Bar the Way's subject, trigger, flag and text | in play: M1-20c (built) |
 | VG 9.2 | the flag block and `conditions.equiv.json` | `FlagNotCondition`: M1-20a-2 (built) |
-| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b, 20c, 20d, 20e and 20f (built); the lockout rows (box 5): M1-20c (built), Drive Through's row: M1-21, the M2 rows: M2-04 |
+| VG 11, 12.1 | the M1 records but Onslaught's | the engine parts: M1-20b, 20c, 20d, 20e and 20f (built); the lockout rows (box 5): M1-20c (built), Drive Through's row: M1-21d (built), the M2 rows: M2-04 |
 | VG-7 | | the cost `onEvent`: M2-04 |
 
 Carries, each also in its step:
@@ -4961,7 +4961,7 @@ Carries, each also in its step:
 - To M1-20e (built): weapon properties that already give what their verb's Empower line gives (Heavy Push, Paired Throw,
   Long Skewer, Wide Cleave, and Lunge Guard once it is on items). Vanguard 6.5 says Empower is "greyed when no line
   fires"; the M1-20e plan decides whether such an overlap counts. [It does not count as firing: M1-20e call 3]
-- To M1-21: Drive Through and Pivot read `techniquePush`. [Pivot: built in M1-21c]
+- To M1-21: Drive Through and Pivot read `techniquePush`. [Pivot: built in M1-21c; Drive Through: in M1-21d]
 - To M2-02 and every step that adds a condition record: its row in the equivalence table. A condition defined in code has none.
 - To M2-04: `onEvent:<id>`; the rank validators; Parry's line and the VG-18 ruling; `subject` and `trigger` on the lines.
 - To M2-13: `contactRate` and the contact term of `HewCeiling`.
@@ -5462,7 +5462,7 @@ FYIs for the owner (no answer needed):
   attack (standing up also in the first part): the test's foe holds no weapon and cannot attack, so that a stopped foe
   keeps its weapon attack is M1-22's to test. Of the design's table, row 1 is built for a foe that leaves the zone; that
   a Receive hit or a slip past stops, and that Retort Strike never does, waits for M2-04. Drive Through's row waits for
-  M1-21, which builds that talent. The rows that need Square Up, the Redoubt, Topple II, Teetering, Earthshaker, Domino,
+  M1-21, which builds that talent [built in M1-21d]. The rows that need Square Up, the Redoubt, Topple II, Teetering, Earthshaker, Domino,
   Stance Drill, Spurred or a slip past wait for M2-04. Each has a box there.
 
 Plan calls (the plan gives the reasons):
@@ -5486,11 +5486,11 @@ Plan calls (the plan gives the reasons):
 | Id | Built in M1-20c | Left |
 |---|---|---|
 | VG 7.4, CL-6 | the stop on `leaveZone` | `setHit`, `slipPast`: M2-04; `nonMinion`: M1-22; the marks on screen: M1-25 |
-| VG 12.1 | the invariant over the M1 conditions; the rows M1 can make today, row 1 for `leaveZone` | Drive Through's row: M1-21; the rest of row 1 and the other rows: M2-04 |
+| VG 12.1 | the invariant over the M1 conditions; the rows M1 can make today, row 1 for `leaveZone` | Drive Through's row: M1-21d (built); the rest of row 1 and the other rows: M2-04 |
 | VG-16 | the query that names the stop | its price: M1-23 |
 | RR 6.3 (M1-20), CL 14 | the speed-raise test; the lockout test for the M1 rows | Challenged, Spurred, slip past: M2-04 |
 
-Carries, each also in its step: M1-20e (Prone by Empower on Topple; built); M1-21 (Drive Through's row, with a box);
+Carries, each also in its step: M1-20e (Prone by Empower on Topple; built); M1-21 (Drive Through's row, with a box; built);
 M1-22 (`nonMinion` holds for the stop; Driving, Kiter's Step and Lunging on a stopped foe, with a box; its weapon attack
 in the lockout test, with a box); M1-23 (the price, a push out of the zone included, the reroute and the party
 suggestion, with a box); M1-25 (the marks, where a pushed foe is shown, the event's case, a public query, with a box);
@@ -5605,7 +5605,7 @@ Plan calls (the plan gives the reasons):
 |---|---|---|
 | VG 6.4 | rules 1, 2 and 4; rule 5's `never`, `ifKills`, `always`; the 3-square sum with Press | rule 3 (free effects): M1-20f (built: the cash-in), M1-21; `ask`: M1-25; rule 5 on a Cleave's hit off-turn: M1-23; rule 7: no rule in play reads `hewUseCap`; it holds while the cap equals the pool (T3-M4 of M1-20a-1), and its reader comes with Fresh Reserves, M2-04, with a box |
 | VG 6.5 | Press, Hew at rank I | Empower: M1-20e (built); rank II: M2-04 |
-| VG 3.3 D1 | the mark's first reader, and the converse check | Pivot: M1-21c (built); Drive Through: M1-21d |
+| VG 3.3 D1 | the mark's first reader, and the converse check | Pivot: M1-21c (built); Drive Through: M1-21d (built) |
 | W 7.5 | step 7 and step 8 of a charge; step 7 of a Cleave | the record's own parts on a Cleave: M1-22 |
 
 Carries, each also in its step: M1-20e, built (the tests its grant edits, `ChargeVoid`, the figure in Push's text);
@@ -5784,7 +5784,7 @@ Topple makes the verb's Prone likelier and is what M1 has of it (`EmpowerToppleT
 M2-04's, and M1-20f writes that carry. [Written into M2-04 by M1-20f, with a box.]
 
 Carries, each also in its step: M1-20f, built (where Momentum is set, a free Empower, `payable`); M1-21 (Practised Hand's free
-line, Drive Through on Empower's pushes); M1-22 (a foe with a shield part in play and in a save, with a box); M1-24 (marks
+line, Drive Through on Empower's pushes [built in M1-21d]); M1-22 (a foe with a shield part in play and in a save, with a box); M1-24 (marks
 during a boss action); M1-25 (what the question shows, the two choices, how freely the Nick and Lunge lines are offered, the
 one panel, the marks on screen, with two boxes); M2-03 (Lunge Guard beside the Lunge line; tests of two guards); M2-04 (rank
 II, the M2 verbs' lines, the marks that outlast a turn, with two boxes; tests of two guards); M2-21 (the test of one guard);
@@ -5955,7 +5955,7 @@ What the whole of M1-20 built of its Implements list, and what is left:
 | VG 7.4, CL-6 | Bar the Way on an opportunity attack | its price for the AI (VG-16): M1-23; its marker on screen: M1-25; its rates: M1-38; `nonMinion`: M1-22; `setHit` and `slipPast`: M2-04 |
 | VG 9.2 | the flag block, the equivalence table, `FlagNotCondition` | a row for each new condition: M2-02 and later |
 | VG 11 | the level-1 rules and records | levels 2 and 3: M1-21; the scorer: M1-23; the glints: M1-25; the reports: M1-38 |
-| VG 12.1 | the rows that M1's level-1 records can make | Drive Through's: M1-21; the M2 rows: M2-04 |
+| VG 12.1 | the rows that M1's level-1 records can make | Drive Through's: M1-21d (built); the M2 rows: M2-04 |
 | VG-2, VG-6 | one free effect a hit; Momentum in M1; Hew at 1d4 | the Square Up II pairing: M2-04 |
 | VG-7 | | the cost `onEvent`: M2-04 |
 | VG-16 | `Threat.WouldStop`, which the scorer will read | the price itself: M1-23, with a box |
@@ -6076,7 +6076,7 @@ carries are the lead's decisions. The owner has not ruled on them, and each can 
 6. **The texts of Pivot and Drive Through say more than the design.** Pivot works on the hero's own turn only, because a
    reaction cannot ask a question before M1-25. A pull or a shift by Pivot also declines the weapon's own Push; without that,
    Pivot would do nothing with the starting warhammer. Drive Through needs a target that the Shove can reach, 1 square away.
-   The rules come in M1-21c (Pivot, built) and M1-21d.
+   The rules come in M1-21c (Pivot, built) and M1-21d (Drive Through, built).
 
 The three new checks:
 
@@ -6102,7 +6102,7 @@ Plan calls (the plan gives the reasons):
 4. What a talent modifies or ends must exist; the class that offers it need not have it.
 5. A talent's pool is a turn allowance, and a class does not list the allowances of its picks.
 6. The order of `ends` is the order in which they are tried.
-7. `sharesToppleCount` is on `verb.topple`; a talent refuses it until Drive Through reads it.
+7. `sharesToppleCount` is on `verb.topple`; a talent refuses it until Drive Through reads it. [It does since M1-21d.]
 8. There is no `perTargetRoundCount` record.
 9. A subclass's features are read by the class's own reader, with four differences. A subclass grants no ability yet: the
    checks on what a class links do not see a subclass's options (M2-04, with a box).
@@ -6156,10 +6156,10 @@ retired).
 
 | Id | Built in M1-21a | Left |
 |---|---|---|
-| VG 7.6 | the three level-2 records and their texts | the effects: M1-21b (Grim Resolve, built), M1-21c (Pivot, built), M1-21d (Drive Through); the menus of level 7 and 10, Low Cut: M2-04 |
-| VG 7.9 | two turn allowances; `TurnAllowanceNoDamage` | their use: M1-21d, M1-21e; the other allowances and the allow-list: M2-04 |
+| VG 7.6 | the three level-2 records and their texts | the effects: M1-21b (Grim Resolve, built), M1-21c (Pivot, built), M1-21d (Drive Through, built); the menus of level 7 and 10, Low Cut: M2-04 |
+| VG 7.9 | two turn allowances; `TurnAllowanceNoDamage` | their use: M1-21d (Drive Through, built), M1-21e; the other allowances and the allow-list: M2-04 |
 | VG 8.1, CL 7.3 | the Weaponmaster's record with Practised Hand | the effect: M1-21e; verb borrow: M2-04 |
-| VG 6.4 rule 6 | `sharesToppleCount` on Topple | on Drive Through: M1-21d; the other sources: M2-04 |
+| VG 6.4 rule 6 | `sharesToppleCount` on Topple | on Drive Through: M1-21d (built); the other sources: M2-04 |
 | VG 13.1, 13.2 | the records above; `HewCeiling` over the talents and the subclass features, `TechniquePickerSize` and `FlagNotCondition` over the subclass features | the rank validators, `CampOptionBound` and the remaining fields: M2-04 |
 | CL 7.3, 12.2 | `SubclassCopiesBaseLean`, `SubclassAddsPool`; `ForbiddenClassGrant` and `ClassGatedContent` over the picks | `LeanSpread`: waits for the `leans` field (M2-04) |
 | SK 9.2 (d) | the on-hit half of `KitVerbPerSet` | the focus verb and `fallbackOnly`: M2-09 |
@@ -6230,8 +6230,8 @@ entries, 344 retired).
 
 | Id | Built in M1-21b | Left |
 |---|---|---|
-| VG 7.6 | Grim Resolve | Pivot: M1-21c (built); Drive Through: M1-21d; Grim Resolve II: M2-04 |
-| VG 7.9 | a turn allowance is held through its pick | its use: M1-21d, M1-21e |
+| VG 7.6 | Grim Resolve | Pivot: M1-21c (built); Drive Through: M1-21d (built); Grim Resolve II: M2-04 |
+| VG 7.9 | a turn allowance is held through its pick | its use: M1-21d (Drive Through, built), M1-21e |
 | VG 13.1, CL 7.3, 7.4 | the picks in the state, the save and the digest | the choice of them: M1-21f |
 
 Carries, each also in its step: M1-21c to M1-21f (in M1-21); M1-23 (the suggestion's price); M1-25 (the choice of the
@@ -6288,8 +6288,8 @@ not change, so the content hashes and the name list did not move.
 
 | Id | Built in M1-21c | Left |
 |---|---|---|
-| VG 7.6 | Pivot on Press, rank I | a shift of 2 from rank II, and Pivot on Ram: M2-04; Drive Through: M1-21d |
-| VG 3.3 D1 | a second reader of `techniquePush` | Drive Through: M1-21d |
+| VG 7.6 | Pivot on Press, rank I | a shift of 2 from rank II, and Pivot on Ram: M2-04; Drive Through: M1-21d (built) |
+| VG 3.3 D1 | a second reader of `techniquePush` | Drive Through: M1-21d (built) |
 | W 7.6 (W-8) | the player's choice of a shift's end | Hook's shift: M2-03 |
 
 Carries, each also in its step: M1-21d and M1-21e (in M1-21); M1-23 (the suggestion's price of each move); M1-25 (the question
@@ -6306,6 +6306,77 @@ chosen square is refused may name another square's obstacle, and `TechniqueMove`
 review of the fixes confirmed them.
 
 Next step after merge: M1-21d (Drive Through).
+
+### M1-21d notes for owners
+
+M1-21d ([plan](../superpowers/plans/2026-12-31-m1-21d-drive-through.md)). PR: <!-- LEAD: PR link -->. It is the fourth of six PRs for M1-21.
+
+**What was built.** The talent Drive Through. Once per round, when a hero with it hits on its own turn and pushes the target
+with Press, or with Empower on a weapon with Push, the game asks whether the hit also Shoves it: no, for Prone, or for one
+square more. The Shove comes after the damage and before the push. On another unit's turn the hit Shoves for the square by
+itself, and nobody falls. **Nothing changes in play yet:** no hero reaches level 2 before M1-21f, so only tests hold the
+talent, and a hero without it plays as before. Done-when box 8 of M1-21 is ticked (Drive Through's Prone with Bar the Way).
+
+Rules 45; the save format stays at 31, so a save or a command log made under rules 44 still loads. A save goes on under the
+new rules. A log plays the same unless its hero holds Drive Through, which no run's hero does before M1-21f; for such a hero
+it plays differently, or stops at the first hit that now asks. Comparing rules versions is M1-33's.
+
+**Told to the owner, decided by the lead under the owner's standing delegation.** The points below and the plan calls are the
+lead's decisions. The owner has not ruled on them, and each can still be changed.
+1. **The player chooses what the Shove is for before it is rolled,** as with the two Shoves everybody has. The design says "on
+   a success, choose". A question after the roll would stop each such hit a third time.
+2. **The question comes after Press or Empower is paid for and before the damage,** as Pivot's does. If the damage then drops
+   the target, there is no Shove and the once-a-round use is kept; the Technique is spent. A Shove that is lost uses it up.
+3. **Only Shoves that can do something are listed.** Prone is left out on a target that is Prone already, that cannot fall, or
+   whose one Topple of the round is spent, and on a hit that is about to Topple it, as a mace's does. The square is left out
+   where the target cannot go farther and would not collide. If neither is left, the hit asks nothing.
+4. **The target must be next to the hero,** within the Shove's reach. A pike that hits from 2 squares away pushes without it.
+   So Empower on Receive never opens it, though the design counts its push: a Receive always hits at 2 squares or more.
+5. **With the starting warhammer the most is 3 squares:** Press 1, the Shove 1, the weapon 1; or Empower 2 and the Shove 1. The
+   Shove's square also lets an Empowered push collide, which alone it does not. A weapon with Heavy Push goes 3 already, so
+   it is offered Prone alone.
+6. **The strike that opens a fight counts as the hero's own turn,** so it may knock its target Prone before round 1. The use is
+   then gone for round 1 as well.
+7. **Off turn the Shove is automatic** where the policy pays for Press, or for Empower on Push, and the square would do
+   something. By default it pays for neither. With Bar the Way the foe is stopped where the longer push leaves it.
+
+Plan calls, in short (the plan gives the reasons):
+1. The question is Pivot's decision, `OnHitTalent`, with options 0 none, 1 Prone and 2 one square more; the save keeps its shape.
+2. The allowance is spent when the Shove is made, not when it is chosen, and `TurnAllowanceSpent` tells it.
+3. Topple's count is spent by a Shove for Prone that is won; one that is lost leaves it.
+4. Armour that stops one Prone (Unbowed) does not hide the option: it spends its charge.
+5. Low Stance hides the square, since no Shove pushes its wearer.
+6. The extra square stands before every part of a verb, so the cut to 3 takes the weapon's push first.
+7. The talent is found by the kind `shove.free`. A record with it needs a turn allowance, and only such a record may have
+   `sharesToppleCount`.
+8. If a hero ever had Pivot and Drive Through on one push, Pivot would ask and Drive Through not (M2-04).
+9. The preview is unchanged: it shows an attack with every charge declined.
+
+Behaviour changes: none for a hero without Drive Through. Every older test keeps its expected values, but for the version pin,
+Drive Through's row in `GrimResolveReplayTests` (no other pick acts), its row in `PivotTests` (no other talent asks) and the
+row in `TalentRecordTests` that refused `sharesToppleCount` on it, which now refuses it on Grim Resolve.
+
+Test numbers that moved: Core.Tests 10,160 → 10,246 (by task: 10,162, 10,166, 10,168, 10,226, 10,236, 10,246, 10,246);
+Analyzers.Tests 308, unchanged. New files: `AllowanceTests`, `DriveKit`, `DriveThroughTests`, `DriveThroughCleaveTests`,
+`DriveThroughOffTurnTests`, `DriveThroughReplayTests`. The content manifest hash moved with the talent's `sharesToppleCount`;
+the other two hashes and the name list did not.
+
+| Id | Built in M1-21d | Left |
+|---|---|---|
+| VG 7.6 | Drive Through on Press and on Empower's Push line | on Ram: M2-04 |
+| VG 7.9 | the first turn allowance that is spent | Practised Hand's: M1-21e; the others: M2-04 |
+| VG 6.4 rule 6 | `sharesToppleCount` on Drive Through; its part of the 3-square sum | the other sources and parts: M2-04 |
+| VG 12.1 | the row "Drive Through Prone + Bar the Way" | the M2 rows: M2-04 |
+
+Carries, each also in its step: M1-21e (`Allowances.Spend`; a free Empower may be asked about too); M1-21f (the card's
+text); M1-22 (which monsters can fall); M1-23 (the suggestion's price of each Shove); M1-25 (the question on screen, and a
+choice off turn); M1-30 (a push that stops short); M1-35 (what the options tell of a Hidden unit); M1-38 (the bot's answer);
+M2-04 (Ram, a longer Shove, two talents on one push, the other readers of the count); M2-23 (a saved question that the hit
+does not have).
+
+Final review: <!-- LEAD: outcome of the final review -->
+
+Next step after merge: M1-21e (Practised Hand).
 
 ### AR 17.1 on the M1 data
 
@@ -6459,4 +6530,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-21d, Drive Through, of [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), once M1-21c is merged.
+**Next step to start:** M1-21e, Practised Hand, of [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), once M1-21d is merged.
