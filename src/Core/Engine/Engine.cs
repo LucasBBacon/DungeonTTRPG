@@ -1850,8 +1850,7 @@ public static class Engine
     private static StepResult ResolveOnHit(GameState state, PendingDecision pending, int optionIndex, RulesContext rules)
     {
         int option = pending.Options[optionIndex];
-        var (events, next) = Resolution.ContinueOnHit(
-            rules, state, take: option != Resolution.Decline, free: option == Resolution.TakeFree);
+        var (events, next) = Resolution.ContinueOnHit(rules, state, Resolution.PayerOf(option));
         return new StepResult(
             next,
             [new DecisionResolved(pending.Id, pending.Unit, option), .. events],

@@ -553,7 +553,7 @@ public class PivotTests
         var first = Attack(Hitting(seed => Make(seed))).State;
         var second = Answer(R, first, Resolution.Take).State;
         Assert.Contains("pending OnHitTalent decision", Assert.Throws<InvalidOperationException>(() => Resolution.ContinueOnTalent(R, first, 0)).Message);
-        Assert.Contains("pending OnHit decision", Assert.Throws<InvalidOperationException>(() => Resolution.ContinueOnHit(R, second, take: true)).Message);
+        Assert.Contains("pending OnHit decision", Assert.Throws<InvalidOperationException>(() => Resolution.ContinueOnHit(R, second, ChargePayer.Paid)).Message);
         Assert.Throws<InvalidOperationException>(() => Resolution.ContinueOnTalent(R, second, PushChoice.Pull));
         Assert.Equal(CommandError.InvalidOption, Engine.Apply(second, new AnswerDecisionCommand(second.Pending!.Id, 5), R).Error);
         Assert.Equal(CommandError.DecisionPending, Engine.Apply(second, new EndTurnCommand(H), R).Error);

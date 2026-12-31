@@ -46,23 +46,25 @@ internal static class MomentumRules
     }
 
     /// <summary>
-    /// <paramref name="user"/>'s hit on <paramref name="target"/> with the paid <paramref name="charge"/> has resolved: on the
-    /// user's own turn (the opener's strike is part of its own), Press or Empower (<see cref="RulesContext.IsMomentumOption"/>)
-    /// gives a user whose class has the feature (<see cref="ClassEffectKinds.MomentumLoad"/>)
-    /// Momentum against the target, with <see cref="Momentum.Fresh"/> turn ends left and <see cref="MomentumGained"/>. It replaces
-    /// the one the user held. Nothing when no charge was paid for, no fight runs, the run has ended, or either unit is gone:
-    /// a target that fell leaves nothing to hold Momentum against, and the one the user held on another unit stays. That a reaction
-    /// attack is never made on the reactor's own turn is trusted, not checked: M2-04's Retort Strike re-reads this.
+    /// <paramref name="user"/>'s hit on <paramref name="target"/> with <paramref name="charge"/>, which <paramref name="payer"/>
+    /// took (both null without one; M1-21e), has resolved: when it was <see cref="ChargePayer.Paid"/>, on the user's own turn
+    /// (the opener's strike is part of its own), Press or Empower (<see cref="RulesContext.IsMomentumOption"/>) gives a user
+    /// whose class has the feature (<see cref="ClassEffectKinds.MomentumLoad"/>) Momentum against the target, with
+    /// <see cref="Momentum.Fresh"/> turn ends left and <see cref="MomentumGained"/>. It replaces the one the user held.
+    /// Nothing when no charge was taken or its own cost did not pay for it, no fight runs, the run has ended, or either unit
+    /// is gone: a target that fell leaves nothing to hold Momentum against, and the one the user held on another unit stays.
+    /// That a reaction attack is never made on the reactor's own turn is trusted, not checked: M2-04's Retort Strike re-reads
+    /// this.
     /// </summary>
     internal static GameState Set(
-        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition? charge,
+        RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition? charge, ChargePayer? payer,
         ImmutableArray<GameEvent>.Builder events)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(events);
-        if (charge is null || s.Ended is not null || s.Combat is null || s.FindUnit(target) is null || s.FindUnit(user) is not { } unit
-            || !Turns.OwnTurn(s, user) || !rules.IsMomentumOption(charge.Id)
+        if (charge is null || payer != ChargePayer.Paid || s.Ended is not null || s.Combat is null || s.FindUnit(target) is null
+            || s.FindUnit(user) is not { } unit || !Turns.OwnTurn(s, user) || !rules.IsMomentumOption(charge.Id)
             || !rules.HasFeatureKind(unit, ClassEffectKinds.MomentumLoad))
         {
             return s;
