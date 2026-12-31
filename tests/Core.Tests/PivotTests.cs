@@ -300,12 +300,14 @@ public class PivotTests
         Assert.Equal((new GridPos(2, 2), null, 2), (FoeAt(r), Held(r.State), Left(r.State)));
     }
 
-    /// <summary>Only Press asks: not a Press declined, not Hew, not Empower, and not Press of a hero with another talent or none.</summary>
+    /// <summary>
+    /// Only Press asks: not a Press declined, not Hew, not Empower, and not Press of a hero with another talent or none. Drive Through
+    /// has a question of its own (<see cref="DriveThroughTests"/>).
+    /// </summary>
     [Theory]
     [InlineData(Pivot, null)]
     [InlineData(Pivot, Hew)]
     [InlineData(Pivot, Empower)]
-    [InlineData("talent.vanguard.drive_through", Press)]
     [InlineData("talent.vanguard.grim_resolve", Press)]
     [InlineData(null, Press)]
     public void No_other_charge_and_no_other_talent_asks(string? talent, string? taken)

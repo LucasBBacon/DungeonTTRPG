@@ -227,6 +227,66 @@ public class CompositeLockoutTests
         Assert.False(Budget(NextTurn(s), F).Stopped);
     }
 
+    // Drive Through (M1-21d; VG 7.6): the foe felled by the Vanguard's Press lies where the push left it. On open floor that is
+    // outside the zone: it stands and goes with its action and its bonus action unspent, and there is no attack and no stop at all.
+    [Fact]
+    public void Prone_by_Drive_Through_on_open_floor_lies_outside_the_zone()
+    {
+        // It falls, and only then is pushed; the push provokes nothing and stops nobody.
+        var push = Felled();
+        var types = push.Events.Select(e => e.GetType()).ToList();
+        Assert.InRange(types.IndexOf(typeof(ConditionApplied)), 0, types.IndexOf(typeof(ForcedMoved)));
+        Assert.DoesNotContain(push.Events, e => e is OpportunityAttacked or MovementStopped);
+        var felled = push.State;
+        Assert.Equal(new GridPos(3, 1), felled.FindUnit(F)!.Pos);
+        Assert.False(Budget(felled, V).ReactionUsed || Budget(felled, F).Stopped);
+        Assert.True(Conditions.HoldsProne(felled, F));
+
+        var stood = Ok(Ok(felled, new EndTurnCommand(V)), new StandCommand(F));
+        var r = Step(R, stood, F, Direction.E);
+        Assert.True(r.Ok);
+        Assert.DoesNotContain(r.Events, e => e is OpportunityAttacked or MovementStopped);
+        Assert.Equal(new GridPos(4, 1), r.State.FindUnit(F)!.Pos);
+        Assert.Equal((0, false), (Budget(r.State, F).ActionsUsed, Budget(r.State, F).BonusUsed));
+    }
+
+    // The same with a unit behind the foe, which keeps it in the zone: Prone, attacked and stopped as it leaves, it still has its
+    // action and its bonus action, stands, and is free on its next turn.
+    [Fact]
+    public void Prone_by_Drive_Through_in_the_zone_and_stopped_it_can_stand()
+    {
+        var felled = Felled(ToughFoe(4, 3, 1)).State;
+        Assert.Equal(new GridPos(2, 1), felled.FindUnit(F)!.Pos);
+
+        var s = Stopped(Ok(felled, new EndTurnCommand(V)), Direction.NE);
+
+        Assert.True(Conditions.HoldsProne(s, F));
+        Assert.Equal(["action", "bonus"], Legal(s).Select(a => a.Split(' ')[0]).Distinct());
+        s = Ok(s, new StandCommand(F));
+        Assert.False(Conditions.HoldsProne(s, F));
+        Assert.False(Budget(NextTurn(s), F).Stopped);
+    }
+
+    // V's turn, still open: F, exposed at (2,1), hit with Press and felled by the Shove of Drive Through.
+    private static StepResult Felled(params Unit[] others)
+    {
+        GameState Make(ulong seed)
+        {
+            var s = GameState.Create(Open, [PivotKit.Hero(DriveKit.Drive, TechniqueKit.Press), Acting(ToughFoe(3, 2, 1)), .. others], seed, hero: V);
+            return InFight(Give(Arm(R, s, V, "item.weapon.longsword"), F, AbilityFixtures.Exposed), V, F);
+        }
+
+        static StepResult Fell(GameState s)
+        {
+            var hit = Use(R, s, V, F);
+            return hit.State.Pending is { Kind: DecisionKind.OnHit }
+                ? MomentumKit.Answer(R, MomentumKit.Answer(R, hit.State, Resolution.Take).State, 1)
+                : hit;
+        }
+
+        return Fell(Make(SeedWhere(Make, Fell, r => Conditions.HoldsProne(r.State, F))));
+    }
+
     // Grappled and Prone: held after the stop, it has no speed to stand with, and its action still tries an escape.
     [Fact]
     public void Grappled_and_Prone_and_stopped_it_can_try_an_escape()

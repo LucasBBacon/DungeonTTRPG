@@ -1616,7 +1616,7 @@ internal static class WeaponAttack
     /// (<see cref="Armour.SaveAdvantageAgainst"/>, M1-17f-1 lead's call 20); with Topple's Empower line acting
     /// (<see cref="AttackPlan.Empowered"/>, M1-20e) the save has disadvantage, and the two cancel. An
     /// <c>autoFail.fortitude</c> target still gets the setup; the caller reads the auto-fail. The preview (on the paid
-    /// state) and resolution (after step 8) both read it.
+    /// state), resolution (after step 8) and <see cref="FreeShove.Options"/> (on the step-7 state, before the damage) read it.
     /// </summary>
     internal static ContestSetup? ToppleSave(
         RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, bool reserved = false)
@@ -1653,7 +1653,8 @@ internal static class WeaponAttack
     /// W 7.5 step 10's forced-movement parts with where Push's part is (M1-16e-3 lead's call 13; Critic S10): see
     /// <see cref="WeaponAttack.StepTenOf"/>. <see cref="PushPart"/> is Push's verb part's index in <see cref="Parts"/>
     /// (null when the part is absent); <see cref="ChargeParts"/> are the ascending indices of the charge's parts (empty
-    /// without a charge; not contiguous, as the order interleaves the record's parts).
+    /// without a charge; not contiguous, as the order interleaves the record's parts). The square a free Shove adds
+    /// (M1-21d) is in <see cref="Parts"/> alone: neither of the other two names it.
     /// </summary>
     internal sealed record StepTen(ImmutableArray<ForcedPart> Parts, int? PushPart, ImmutableArray<int> ChargeParts);
 
@@ -1667,26 +1668,31 @@ internal static class WeaponAttack
 
     /// <summary>
     /// The forced-movement parts of <paramref name="ability"/>'s hit on <paramref name="target"/> at W 7.5 step 10
-    /// (M1-16c-2 Task 7; W 7.1 :659, W 7.2 rule 4; lead's calls 13 and 15), with Push's index. Without a
-    /// <paramref name="charge"/> the record's own parts come as stated, then Push's verb part. With one the order is W
-    /// 7.2's (:702-705): the record's non-verb parts, the charge's non-verb parts, the record's verb parts, the charge's
-    /// verb parts, then Push's verb part. A charge's part marked <see cref="ForcedPart.TechniquePush"/> (M1-20d; VG 6.5, Press:
-    /// "normal size limit") is left out when the target is more than one size larger than <paramref name="user"/>
-    /// (<see cref="AbilityUse.TooLarge"/>); any other part of a charge has no limit. With a <paramref name="move"/>
-    /// (M1-21c; VG 7.6, Pivot) each such marked part is that move instead, still marked: a pull of the part's own squares,
+    /// (M1-16c-2 Task 7; W 7.1 :659, W 7.2 rule 4; lead's calls 13 and 15), with Push's index. With neither a
+    /// <paramref name="charge"/> nor <paramref name="farther"/> the record's own parts come as stated, then Push's verb
+    /// part. With a charge the order is W 7.2's (:702-705): the record's non-verb parts, the charge's non-verb parts, the
+    /// record's verb parts, the charge's verb parts, then Push's verb part. A charge's part marked
+    /// <see cref="ForcedPart.TechniquePush"/> (M1-20d; VG 6.5, Press: "normal size limit") is left out when the target is
+    /// more than one size larger than <paramref name="user"/> (<see cref="AbilityUse.TooLarge"/>); any other part of a
+    /// charge has no limit. With a <paramref name="move"/> (M1-21c; VG 7.6, Pivot) each such marked part is that move
+    /// instead, still marked: a pull of the part's own squares,
     /// or a shift of <see cref="TechniqueMove.ShiftSquares"/>. Push's part, a push of <see cref="PushSquares"/> verb-sourced
     /// as the verb's <c>verbSourcedMove</c> says, is there when the plan's verb is <see cref="VerbIds.Push"/> (on, and not declined:
     /// <see cref="Plan"/>) and the target is no more than one size larger than <paramref name="user"/>
     /// (<see cref="AbilityUse.TooLarge"/>), and a <paramref name="move"/> declines it: a shift and a push cannot combine, and
-    /// a push and a pull cancel. The verb-moved drop and the cut to 3 are the plan's
+    /// a push and a pull cancel. With <paramref name="farther"/> (M1-21d; VG 6.4 rule 6, VG 7.6, Drive Through) a push of 1 that
+    /// is not verb-sourced comes after every other such part and before every verb-sourced one, with a charge or without: the
+    /// cut to 3 takes a verb's push first, and the move collides. It is no part of the charge.
+    /// The verb-moved drop and the cut to 3 are the plan's
     /// (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId, Nullable{GridPos})"/>).
     /// On a Receive with Receive's Empower line acting (M1-20e) the line's push comes last instead; it raises no
     /// <see cref="VerbFired"/>, as a Receive raises none, and has no size limit, since its text states none.
-    /// Resolution reads it after step 9, and the preview on the paid state (assuming the target survives step 8).
+    /// Resolution reads it after step 9; the preview on the paid state, and <see cref="PushChoice.Options"/> and
+    /// <see cref="FreeShove.Options"/> on the step-7 state (all three assuming the target survives step 8).
     /// </summary>
     internal static StepTen StepTenOf(
         RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan,
-        AbilityDefinition? charge = null, TechniqueMove? move = null)
+        AbilityDefinition? charge = null, TechniqueMove? move = null, bool farther = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -1708,7 +1714,7 @@ internal static class WeaponAttack
             })];
         }
 
-        if (!own.IsEmpty)
+        if (!own.IsEmpty || farther)
         {
             var builder = ImmutableArray.CreateBuilder<ForcedPart>();
             var marks = ImmutableArray.CreateBuilder<int>();
@@ -1727,6 +1733,11 @@ internal static class WeaponAttack
                     marks.Add(builder.Count);
                     builder.Add(part);
                 }
+            }
+
+            if (farther)
+            {
+                builder.Add(new ForcedPart(ForcedKind.Push, 1, VerbSourced: false));
             }
 
             foreach (var part in record)

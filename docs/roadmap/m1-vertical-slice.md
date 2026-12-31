@@ -1547,7 +1547,7 @@ in W 21.2, one per semicolon-separated item: 1–17 from the first list
   - Carried from M1-16c-2:
     - Topple's own-save window at step 9;
     - `sharesToppleCount` [on `verb.topple`: M1-21a; on Drive Through:
-      M1-21d; the other sources: M2-04];
+      M1-21d (built); the other sources: M2-04];
     - Prone tags and Anchored;
     - the rider save slot;
     - verb borrowing (the opt-out bit becomes a list; a pending-`VerbFired`
@@ -2969,7 +2969,8 @@ Carried from M1-20a-1, by PR:
   weapon attack, and in the first also Stand (the fixture foe cannot
   attack; M1-22 adds the attack); row 1 is built for `leaveZone` only:
   that `setHit` and `slipPast` stop, and that Retort Strike and
-  `wardensReach` never do, are M2-04's; Drive Through's row is M1-21's;
+  `wardensReach` never do, are M2-04's; Drive Through's row is M1-21's
+  [built in M1-21d];
   the rows that need Square Up, the Redoubt, Topple II, Teetering,
   Earthshaker, Domino, Stance Drill, Spurred or a slip past are M2-04's.
   Each has a box there.
@@ -3001,7 +3002,9 @@ in M1-21b, [plan](../superpowers/plans/2026-12-30-m1-21b-grim-resolve.md)]
 question of a hit, and Pivot (no box; rules 44, save 31). [built in
 M1-21c, [plan](../superpowers/plans/2026-12-30-m1-21c-pivot.md)]
 **M1-21d:** Drive Through (box
-8). **M1-21e:** Practised Hand (boxes 9 and 10). **M1-21f:** experience,
+8; rules 45). [built in M1-21d,
+[plan](../superpowers/plans/2026-12-31-m1-21d-drive-through.md)]
+**M1-21e:** Practised Hand (boxes 9 and 10). **M1-21f:** experience,
 the Top-up and the level-ups (boxes 1, 2, 3 and 5; 3 and 5 in part,
 since no command sets the flag before M1-35, which then gets a Done-when
 box for it), and the close. Each later PR takes the next free version if
@@ -3013,8 +3016,8 @@ the PR that takes it, in brackets.
   level-scaled (ENM 16, clamped 50–150%, FloorDiv per share), paid once.
   [M1-21f]
 - Level 2 talent card: Drive Through, Pivot, Grim Resolve. [the records:
-  M1-21a; the effects: M1-21d, M1-21c (Pivot, built) and M1-21b (Grim
-  Resolve, built);
+  M1-21a; the effects: M1-21d (Drive Through, built), M1-21c (Pivot,
+  built) and M1-21b (Grim Resolve, built);
   the card: M1-21f]
 - Level 3 subclass card (Weaponmaster, the only M1 subclass): Practised
   Hand. [the record: M1-21a; the effect: M1-21e; the card: M1-21f]
@@ -3043,11 +3046,11 @@ the PR that takes it, in brackets.
     class kind that names its records]
   - the first `turnAllowance` pool records; [built in M1-21a:
     `pool.drive_through` and `pool.practised_hand`; first spent in M1-21d
-    and M1-21e]
+    (built) and M1-21e]
   - the `perTargetRoundCount` record kind, with `sharesToppleCount`
     (M1-19a plan call 4). [M1-21a builds `sharesToppleCount` on
     `verb.topple`, which the engine reads; Drive Through's own comes with
-    its reader, M1-21d. The record kind is not built: the counts stay
+    its reader, M1-21d (built). The record kind is not built: the counts stay
     engine state (`RoundKeys`), and nothing would read a record of one]
 - Carried from M1-19a (final review, deferred;
   [README notes](README.md#m1-19a-notes-for-owners)): `ClassNames` lacks
@@ -3087,7 +3090,9 @@ the PR that takes it, in brackets.
   part of a plan whose `AttackPlan.Empowered` is Push's, and Receive's
   line is the last part of a Receive's plan whose `Empowered` is
   Receive's. The talent reads `AttackPlan.Empowered`, not the mark.
-  [Pivot: built in M1-21c; Drive Through: M1-21d; Practised Hand: M1-21e]
+  [Pivot: built in M1-21c; Drive Through: built in M1-21d, for Push's
+  line alone: a Receive always hits past the Shove's reach; Practised
+  Hand: M1-21e]
 - Carried from M1-20f (VG 6.4 rule 3, 6.7): Practised Hand and a
   Momentum cash-in are two free effects, and a hit takes one. The step-7
   question offers a free take as its option 2 (`Resolution.TakeFree`),
@@ -3129,7 +3134,8 @@ the PR that takes it, in brackets.
   the foe a square, as a rule out of the zone, and has no opt-out; and
   no push clears the marker: the foe is stopped where it lands
   (`BarTheWayTests.A_mover_the_attack_pushes_is_stopped_where_it_lands`).
-  [Drive Through and the row: M1-21d; Practised Hand's policies: M1-21e]
+  [Drive Through and the row: built in M1-21d; Practised Hand's policies:
+  M1-21e]
 - Carried from M1-21a:
   - to M1-21b: the engine reads `effectKinds` of a class's features only
     (`RulesContext.HasFeatureKind`), and `Classes.PoolMax` the pools of
@@ -3143,7 +3149,7 @@ the PR that takes it, in brackets.
     `PivotCleaveTests`]
   - to M1-21d: `sharesToppleCount` for Drive Through's Prone (VG 6.4
     rule 6). The talent record refuses the field until its reader is
-    built;
+    built; [built in M1-21d: `TalentRecordTests`, `DriveThroughTests`]
   - to M1-21e: Practised Hand's two policies, own turn and reaction (VG
     7.12), as fields of the record or in code; the record has none.
     `MomentumRules.Set` reads which ability the charge is, not what paid
@@ -3157,7 +3163,8 @@ the PR that takes it, in brackets.
     allowance; no talent id is in the code.
     `GrimResolveReplayTests.A_fight_without_Patch_Up_is_the_same_with_any_picks`
     holds that no pick but Grim Resolve acts: each of these steps takes
-    its own pick out of it; [Pivot's row went in M1-21c]
+    its own pick out of it; [Pivot's row went in M1-21c, Drive Through's
+    in M1-21d]
   - to M1-21f: the level-up writes `UnitClass.Talents` (sorted by id) and
     `Subclass`. A load refuses a talent at level 1 and a subclass below
     level 3, so the level rises before the pick is stored; a unit that
@@ -3176,13 +3183,32 @@ the PR that takes it, in brackets.
     0. `Resolution.ContinueOnTalent` takes every such question for
     Pivot's (`PushChoice`): it learns to tell the talents apart, as does
     the place in `ContinueOnHit` that asks. A hero has one talent in M1;
+    [built in M1-21d: `Resolution.TalentAsks`, which both read]
   - to M1-21d: a load wants `Taken` to be an ability the hero holds, so
-    a weapon's own `onHit` charge cannot stand there;
+    a weapon's own `onHit` charge cannot stand there; [M1-21d: none ever
+    does. Neither talent asks about a charge whose own push lacks the
+    mark `techniquePush` (`DriveThroughTests.Nothing_else_asks`), and
+    `content.VG33.TechniquePush` refuses the mark on the ability of a
+    property]
   - to M1-21e: `ChargePayer` gains `PractisedHand`. The landing still
     takes a flag `free`, which `ContinueOnTalent` reads from the payer
     (`Momentum`); this step passes the payer itself. A load refuses a
     frame paid with Momentum if the hero still holds one, which is not
     so for Practised Hand.
+- Carried from M1-21d:
+  - to M1-21e: `Allowances.Spend` pays an allowance, tells
+    `TurnAllowanceSpent` and charges it to an opener. Practised Hand's
+    goes through it, once it is sure that the free line acts;
+  - to M1-21e: at level 3 a hero may hold Drive Through and Practised
+    Hand. `Resolution.TalentAsks` reads the charge and not what paid, so
+    a free Empower on Push is asked about as a paid one is, and off turn
+    `FreeShove.OffTurn` follows it. The two allowances are two pools.
+    This step tests both on one hit;
+  - to M1-21e: `GrimResolveReplayTests` still has the row with the
+    subclass, beside Grim Resolve at level 3: this step takes it out;
+  - to M1-21f: Drive Through's card text does not say that the player
+    chooses Prone or the square before the Shove is rolled; this step
+    rewords it, or relies on the question to say so.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -3226,8 +3252,12 @@ the PR that takes it, in brackets.
   or another condition is worth later is not measured (M2-04); the rank
   validators and `CampOptionBound` are not needed by any M1-21 record,
   since none has a rank or an Art (M2-04)]
-- [ ] The VG 12.1 row "Drive Through Prone + Bar the Way" is a passing
-  test in `CompositeLockoutTests` (carried from M1-20c).
+- [x] The VG 12.1 row "Drive Through Prone + Bar the Way" is a passing
+  test in `CompositeLockoutTests` (carried from M1-20c). [M1-21d:
+  `Prone_by_Drive_Through_on_open_floor_lies_outside_the_zone`,
+  `Prone_by_Drive_Through_in_the_zone_and_stopped_it_can_stand`; that no
+  reaction knocks Prone:
+  `DriveThroughOffTurnTests.No_reaction_fells_anybody`]
 - [ ] Practised Hand's free effect takes the hit's one Technique place,
   so no paid charge joins it, on a Cleave's hit too (test; carried from
   M1-20d).
@@ -3474,10 +3504,18 @@ fails otherwise), so a monster's own ability takes another prefix.
 Carried from M1-21a: a target has one count a round of saves to knock it
 Prone, whoever makes them (`RoundKeys.Topple`; VG 6.4 rule 6).
 Today a verb joins it by `sharesToppleCount`, and only `verb.topple`
-does. The universal Shove's Prone (`act.shove_prone`) does not share it.
-A monster's attack with the Topple verb shares it. If a monster's own
-ability knocks Prone in another way, this step decides whether it shares
-the count and gives its record the field.
+does; since M1-21d a talent may too (Drive Through). The universal
+Shove's Prone (`act.shove_prone`) does not share it. A monster's attack
+with the Topple verb shares it. If a monster's own ability knocks Prone
+in another way, this step decides whether it shares the count and gives
+its record the field.
+
+Carried from M1-21d: Drive Through offers its Shove for Prone only where
+Prone would land (`FreeShove.Options` asks the condition pipeline), and
+none on a target more than one size larger than the hero. No M1
+condition blocks Prone, so a test condition stands for one. A monster
+that cannot be knocked Prone must be seen there: this step tests one if
+it ships one.
 
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
@@ -3642,6 +3680,12 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   where the target ends and by a collision, and knows that a pull or a
   shift leaves out the weapon's own Push. A foe holds no talent, so none
   of its hits asks.
+- Carried from M1-21d: for a hero with Drive Through the same question
+  has the options 0 no Shove, 1 a Shove for Prone and 2 a Shove for one
+  square more (`FreeShove`). The party suggestion prices 1 and 2 by the
+  chance to win the Shove, and knows that the use comes back only at the
+  hero's next turn, and that Prone would spend Topple's count for the
+  round.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -3964,6 +4008,16 @@ Old Ragged in a hand-built room.
   options have a key (`OptionActions`). The panel says that Press is
   paid for already and that a pull or a shift leaves out the weapon's own
   push.
+- Carried from M1-21d: the question about Drive Through is the same
+  decision with other options (0 none, 1 Prone, 2 one square more). The
+  panel tells the two apart by the frame's `Candidate`, says that the
+  choice comes before the roll, shows the chance to win the Shove, and
+  says why an option is missing (Topple's count is spent, the target
+  cannot go farther). `Options` holds the values, and the answer gives
+  the place in the list: with Prone missing, option 2 is the second.
+  Once `ask` works off turn, a reaction may choose between the square
+  and none, never Prone (VG 6.4 rule 5). The log line of
+  `TurnAllowanceSpent` names the talent of the pool.
 - Carried from M1-21b: Patch Up's button with Grim Resolve needs a way to
   choose the condition when the hero holds two or more of Dazed,
   Frightened and Bleeding: it sets `UseAbilityCommand.Cure`; unset, the
@@ -4170,6 +4224,11 @@ ruling 5: no trap placed, so D-22 and D-23 do not touch M1) and D-10
   is offered and asked about. If this step stops offering a push that
   moves nobody, it keeps Press for a hero whose talent has another move
   that acts, or says why not. M1-35's arena lock is the same case.
+- Carried from M1-21d: Drive Through offers one square more only where the
+  target would go farther or collide, so not where the push stops short
+  first; a target may still be Shoved Prone there. If Press is no longer
+  offered on such a target, that Shove goes with it, which this step
+  weighs beside Pivot's case above.
 - Carried from M1-19a: each requirement or gate field on a record this
   step ships joins `ClassGatedContentCheck`, with its file in the check's
   `Reads` (CL 12.2: no content is gated by class).
@@ -4523,6 +4582,8 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
   unit: its square is missing from the shifts, and a pull that it blocks
   is listed as a collision. When this step settles what the player may
   know, it settles `PushChoice.Options` too.
+- Carried from M1-21d: Drive Through's square more (`FreeShove.Options`)
+  tells of a Hidden unit in the same way, by being listed or missing.
 - Carried from M1-16e-4:
   - the Kiter's Step square against the arena lock and trap triggers,
     with M1-30;
@@ -4747,7 +4808,9 @@ early"; win rate = Descend from floor 1 (D-08).
   `MomentumGained`) is compared with the 55% that the scorer's term
   assumes.
 - Carried from M1-21c: the bot answers `DecisionKind.OnHitTalent` too; a
-  fight waits for it. Option 0 is always there.
+  fight waits for it. Option 0 is always there. With Drive Through
+  (M1-21d) the options are other ones; the frame's `Candidate` names the
+  talent.
 
 **Done when:**
 - [ ] `Floor1BossSustain` passes (BUILD).
