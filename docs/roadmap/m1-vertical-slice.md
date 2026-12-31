@@ -3226,7 +3226,10 @@ the PR that takes it, in brackets.
   run is the first to hold Practised Hand in play. The card shows the
   feature's text, which does not say that a Receive's hit takes the line
   by itself, nor that an opportunity attack never takes it: this step
-  rewords the text, or says why the card need not tell either.
+  rewords the text, or says why the card need not tell either. That hero
+  also meets the step-7 question before M1-25: `DecisionPanel` shows
+  "Take" for options 1, 2 and 3 alike and has no key for a fourth. This
+  step gives them a label of their own, or says that it waits.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -4050,7 +4053,8 @@ Old Ragged in a hand-built room.
   the place in the list: with Prone missing, option 2 is the second.
   Once `ask` works off turn, a reaction may choose between the square
   and none, never Prone (VG 6.4 rule 5). The log line of
-  `TurnAllowanceSpent` names the talent of the pool.
+  `TurnAllowanceSpent` names the talent of the pool, or the feature
+  (Practised Hand, M1-21e).
 - Carried from M1-21e: the step-7 question may list option 3, take with
   Practised Hand (`Resolution.TakeWithHand`). `DecisionPanel.Label` shows
   "Take" for it, as for options 1 and 2: each needs a label that names
@@ -4066,7 +4070,10 @@ Old Ragged in a hand-built room.
   Drive Through's Shove, as a paid one is: the branch of Practised Hand in
   `Resolution.Struck` then asks `FreeShove.OffTurn` and passes its Shove
   to the landing, with a test. It does not today, since a Receive never
-  meets its target within the Shove's reach.
+  meets its target within the Shove's reach. The line "will spend charge
+  X" names Practised Hand, not the charge, for a Receive where it is
+  ready and its line would act on a foe that is no minion; under
+  `ifKills` that hangs on whether a charge could make the kill.
 - Carried from M1-21b: Patch Up's button with Grim Resolve needs a way to
   choose the condition when the hero holds two or more of Dazed,
   Frightened and Bleeding: it sets `UseAbilityCommand.Cure`; unset, the

@@ -1026,6 +1026,7 @@ is out of the Shove's reach, or the options are others (`DriveThroughTests.A_for
 
 Carried from M1-21e: a load asks only that the user of a first question with option 3 has a class. Taking it throws where the
 feature is not held, its use is spent or the charge is not Empower (`PractisedHandTests.A_forged_question_throws_at_the_answer`).
+Where the line would do nothing it does not throw: the use is spent for nothing, as a Technique is (M1-20e).
 At a talent's question the payer `PractisedHand` throws if the charge is no Empower
 (`PractisedHandTests.A_forged_charge_throws_at_the_second_question`). That the feature is held and its use spent is trusted there; it
 decides only whether Momentum is given. This step decides on such files with those above.

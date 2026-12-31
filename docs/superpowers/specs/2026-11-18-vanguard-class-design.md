@@ -1566,9 +1566,8 @@ chosen weapon family (Chosen Arms is Later).
     is taken, also if the damage then drops the target. A Cleave's hit
     has no verb, so it is not offered there. With Drive Through's square
     on the same hit the combined move may collide, since that part is not
-    the verb's (6.4 rule 6). Off turn: 7.12. No effect
-    of M1 grants an attack. The glint is M1-25's
-    (`Queries.PractisedHandReady`).
+    the verb's (6.4 rule 6). Off turn: 7.12. No effect of M1 grants an
+    attack. The glint is M1-25's (`Queries.PractisedHandReady`).
 - **Borrowed Form** (signature, M2). Spend a Technique after a hit: the
   hit applies your **spare set's main-hand verb** instead of the active
   verb. It replaces only the active verb's effects from step 7 on;

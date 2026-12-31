@@ -5995,7 +5995,7 @@ Deferred minors of the task reviews, by task. None changes what ships:
 - Task 3: the summary of `MomentumGained` describes the first hit only; `_momentumOptions` sits under the comment of
   `_empowers`; `Set` does not refuse the holder as its own target, which no play reaches and a load refuses; `Set` reads
   which ability the charge is, not what paid for it (M1-21e, with Practised Hand). [It reads both since M1-21e.]
-- Task 4: the load check writes the free option as the literal 2; the `free` flag is threaded beside `charge`; `CashIn`
+- Task 4: the load check writes the free option as the literal 2; the `free` flag is threaded beside `charge` [gone since M1-21e: `ChargePayer`]; `CashIn`
   trusts its caller to have asked `Frees`.
 - Task 5: a dead `else` arm and a foe's hit points repeated as a literal in `MomentumClauseTests`; its seed search fails
   late and without a reason.
@@ -6423,8 +6423,9 @@ Plan calls, in short (the plan gives the reasons):
 2. The question's options are 0 decline, 1 pay, 2 Momentum and 3 Practised Hand, ascending; an answer gives the place in the list.
 3. The two policies of VG 7.12 are in code; M1-25 gives them to the player.
 4. The feature is found by the kind `cost.free.empower`, and what it spends is the pool that its record names.
-5. A load asks that the user of a question with option 3 has a class. The rest is checked at the answer, which throws. At a
-   talent's question after it, only that the charge is an Empower is checked; that Practised Hand paid is trusted (M2-23).
+5. A load asks that the user of a question with option 3 has a class. The answer throws if the feature is not held, its use is
+   spent, or it does not pay for the charge; whether the line would act is not asked again. At a talent's question after it, only
+   that the charge is an Empower is checked; that Practised Hand paid is trusted (M2-23).
 6. `Queries.PractisedHandReady` says that the feature is held and its use is left, not that a hit could use it.
 7. The preview is unchanged: it shows an attack with every charge declined.
 8. No Godot file changed: `DecisionPanel` shows option 3 as "Take" until M1-25.
@@ -6432,8 +6433,8 @@ Plan calls, in short (the plan gives the reasons):
 Behaviour changes: none for a hero without the feature. Every older test keeps its expected values, but for the two version pins,
 the row with the subclass in `GrimResolveReplayTests`, and the refused lists of options in `OnHitFrameTests`.
 
-Test numbers that moved: Core.Tests 10,246 → 10,337 (by task: 10,247, 10,259, 10,310, 10,332, 10,337, 10,337); Analyzers.Tests
-308, unchanged. New files: `HandKit`, `PractisedHandTests`, `PractisedHandCleaveTests`, `PractisedHandOffTurnTests`,
+Test numbers that moved: Core.Tests 10,246 → 10,338 (by task: 10,247, 10,259, 10,310, 10,332, 10,337, 10,337; the reviews'
+fixes: 10,338); Analyzers.Tests 308, unchanged. New files: `HandKit`, `PractisedHandTests`, `PractisedHandCleaveTests`, `PractisedHandOffTurnTests`,
 `PractisedHandReplayTests`. No content hash moved, and the name list did not.
 
 | Id | Built in M1-21e | Left |
@@ -6448,7 +6449,15 @@ Carries, each also in its step: M1-21f (the card; a hero of level 3 in play); M1
 Momentum beside it); M1-25 (the answer's label, the glint, the two policies); M1-38 (the bot's answer, the signature share);
 M2-04 (what else spends or names it, and attacks that an effect grants); M2-23 (a saved question that the hit does not have).
 
-Final review: <!-- LEAD: outcome of the final review -->
+Final review: three reviewers (the rules in play, the state and the saves, the documents) found nothing blocking and seven
+minors. One played a level-3 Weaponmaster with all 27 weapons, alone, with Drive Through and with Pivot: every charge was paid by
+exactly one of Technique, Momentum and Practised Hand, and none of about 28,500 hits of opportunity attacks took it. 4,320 fights
+of heroes without the feature ended as they did before this step. Another saved and loaded every state of 6,000 fights, and each
+went on the same. The minors, and those of the task reviews, are closed in one fix wave and the lead's documents commit; the
+card's text is left to M1-21f.
+
+**One test failed once, and its cause is not known.** While the plan was prototyped, one of the 10,302 tests then written failed in one full run,
+and its name was not kept. It has not come back, 25 later runs with the names kept included. Full runs of this step keep the names since.
 
 Next step after merge: M1-21f (experience and the level-ups).
 
