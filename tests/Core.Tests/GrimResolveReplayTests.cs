@@ -85,12 +85,11 @@ public class GrimResolveReplayTests
     }
 
     /// <summary>
-    /// No pick does anything yet but Pivot and, on Patch Up, Grim Resolve: the fights of <see cref="MomentumReplayTests"/>, which ask every older
+    /// No pick does anything yet but Pivot, Drive Through and, on Patch Up, Grim Resolve: the fights of <see cref="MomentumReplayTests"/>, which ask every older
     /// question about what a hero's class gives it, give the same commands, events and end for a hero with any other picks as for one of
     /// its level without, the picks themselves apart: a level-3 hero with both, and a level-2 hero, which has a talent alone.
     /// </summary>
     [Theory]
-    [InlineData(3, "talent.vanguard.drive_through", Master)]
     [InlineData(3, Grim, Master)]
     [InlineData(2, Grim, null)]
     public void A_fight_without_Patch_Up_is_the_same_with_any_picks(int level, string talent, string? subclass)

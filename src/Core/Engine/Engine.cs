@@ -1842,9 +1842,10 @@ public static class Engine
     /// <see cref="DecisionResolved"/> with the chosen option, then the suspended attack continues
     /// (<see cref="Resolution.ContinueOnHit"/>): take pays the asked ability and lands its effects with the hit, take free (M1-20f) does so
     /// for the user's Momentum, decline
-    /// asks about the next one or lands the hit alone. A taken ability whose push a talent changes may ask once more before
-    /// the landing (M1-21c; <see cref="ResolveOnHitTalent"/>). Nothing is drawn before the landing and no tick passes; the caller
-    /// then dispatches the held events and this command's, and runs the settle loop, which starts round 1 for an opener.
+    /// asks about the next one or lands the hit alone. A taken ability whose push a talent changes, or adds a Shove to, may
+    /// ask once more before the landing (M1-21c, M1-21d; <see cref="ResolveOnHitTalent"/>). Nothing is drawn before the
+    /// landing and no tick passes; the caller then dispatches the held events and this command's, and runs the settle loop,
+    /// which starts round 1 for an opener.
     /// </summary>
     private static StepResult ResolveOnHit(GameState state, PendingDecision pending, int optionIndex, RulesContext rules)
     {
@@ -1858,8 +1859,9 @@ public static class Engine
     }
 
     /// <summary>
-    /// Answers how a taken <c>onHit</c> ability moves the target (M1-21c; VG 7.6, Pivot): <see cref="DecisionResolved"/> with
-    /// the chosen option, then the suspended attack lands with that move (<see cref="Resolution.ContinueOnTalent"/>). The
+    /// Answers what a talent does with a taken <c>onHit</c> ability's push (VG 7.6): how it moves the target (Pivot, M1-21c), or
+    /// whether the target is Shoved before it (Drive Through, M1-21d). <see cref="DecisionResolved"/> with the chosen option,
+    /// then the suspended attack lands with that move or that Shove (<see cref="Resolution.ContinueOnTalent"/>). The
     /// ability is already paid for. The caller goes on as after <see cref="ResolveOnHit"/>.
     /// </summary>
     private static StepResult ResolveOnHitTalent(GameState state, PendingDecision pending, int optionIndex, RulesContext rules)

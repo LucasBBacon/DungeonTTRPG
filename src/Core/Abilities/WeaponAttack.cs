@@ -1616,7 +1616,7 @@ internal static class WeaponAttack
     /// (<see cref="Armour.SaveAdvantageAgainst"/>, M1-17f-1 lead's call 20); with Topple's Empower line acting
     /// (<see cref="AttackPlan.Empowered"/>, M1-20e) the save has disadvantage, and the two cancel. An
     /// <c>autoFail.fortitude</c> target still gets the setup; the caller reads the auto-fail. The preview (on the paid
-    /// state) and resolution (after step 8) both read it.
+    /// state), resolution (after step 8) and <see cref="FreeShove.Options"/> (on the step-7 state, before the damage) read it.
     /// </summary>
     internal static ContestSetup? ToppleSave(
         RulesContext rules, GameState s, UnitId user, UnitId target, AttackPlan plan, bool reserved = false)
@@ -1686,7 +1686,8 @@ internal static class WeaponAttack
     /// (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId, Nullable{GridPos})"/>).
     /// On a Receive with Receive's Empower line acting (M1-20e) the line's push comes last instead; it raises no
     /// <see cref="VerbFired"/>, as a Receive raises none, and has no size limit, since its text states none.
-    /// Resolution reads it after step 9, and the preview on the paid state (assuming the target survives step 8).
+    /// Resolution reads it after step 9; the preview on the paid state, and <see cref="PushChoice.Options"/> and
+    /// <see cref="FreeShove.Options"/> on the step-7 state (all three assuming the target survives step 8).
     /// </summary>
     internal static StepTen StepTenOf(
         RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan,

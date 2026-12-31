@@ -233,7 +233,7 @@ public static class RoundKeys
 {
     /// <summary>
     /// Topple's once-per-round mark: a save of a verb that shares Topple's count (<c>sharesToppleCount</c>) was attempted
-    /// against the unit this round (W 7.1; VG 6.4 rule 6).
+    /// against the unit this round, or a talent's free Shove that shares it put the unit Prone (W 7.1; VG 6.4 rule 6; M1-21d).
     /// </summary>
     public const string Topple = "topple";
 
@@ -256,7 +256,8 @@ public readonly record struct DecisionId(int Value);
 /// <see cref="GameState.Resolution"/>; <see cref="OnHitTalent"/>, how an <c>onHit</c> ability already taken and paid for acts
 /// on that hit, for a user whose talent changes it (M1-21c), with the suspended attack held in
 /// <see cref="GameState.Resolution"/>; its options are two or more, ascending, and option <c>0</c> is always the ability as
-/// its record has it. Written by name.
+/// its record has it. The others are other moves of the target (Pivot, M1-21c), or a Shove before the push, <c>1 = for
+/// Prone</c> and <c>2 = for one square more</c> (Drive Through, M1-21d). Written by name.
 /// </summary>
 public enum DecisionKind { ShrineBoon, Reaction, OnHit, OnHitTalent }
 
@@ -994,7 +995,8 @@ public sealed record GameState(
         }
 
         // M1-20f (VG 6.7): the first question offers a free take on the unit the user holds Momentum against. Whether the
-        // candidate is one that Momentum takes needs the rules (ContinueOnHit). A talent's option 2 is a move, not a free take.
+        // candidate is one that Momentum takes needs the rules (ContinueOnHit). A talent's option 2 is a move
+        // or a Shove, not a free take.
         bool talent = pending.Kind == DecisionKind.OnHitTalent;
         if (!talent && pending.Options.Contains(2) && user.Momentum?.Target != (f.Secondary ?? f.Locked[f.Index]))
         {

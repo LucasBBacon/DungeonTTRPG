@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
@@ -34,8 +35,9 @@ internal sealed record AbilityHeal(HealResult Heal, string? Ended, bool Stood, I
 /// payable <c>onHit</c> ability, on its own turn or as the opener, suspends the same way on a
 /// <see cref="DecisionKind.OnHit"/> decision at W 7.5 step 7, and <see cref="ContinueOnHit"/> takes it up (M1-16b-2
 /// Task 17; ruling 4; WA-52); an answered ward ask may lead to that second ask. A hit that takes an ability whose push a
-/// talent of the user's changes may suspend once more, on a <see cref="DecisionKind.OnHitTalent"/> decision, and
-/// <see cref="ContinueOnTalent"/> takes it up (M1-21c). A suspension changes nothing about when
+/// talent of the user's changes, or adds a Shove to, may suspend once more, on a
+/// <see cref="DecisionKind.OnHitTalent"/> decision, and
+/// <see cref="ContinueOnTalent"/> takes it up (M1-21c, M1-21d). A suspension changes nothing about when
 /// triggers fire (M1-12a plan call 12; review finding C1): the engine holds the suspending command's events that can fire
 /// triggers in <see cref="AbilityFrame.Held"/>, dispatches nothing, and the command that completes the use dispatches the
 /// held events, then its own, so "ask me" ends where an automatic policy does.
@@ -328,8 +330,9 @@ internal static class Resolution
     /// <see cref="OpenerCharge.TurnPools"/> (sorted by pool id, counts summed); a candidate the frame's weapon grants
     /// (M1-16e-3) is paid by the item too (<see cref="PayCharge"/>, <see cref="ItemChargeSpent"/>). Taken <paramref name="free"/>
     /// (M1-20f), it is paid with the user's Momentum instead (<see cref="MomentumRules.CashIn"/>; no <see cref="AbilityCostPaid"/>),
-    /// and gives none. When a talent of the user's changes how the taken candidate moves the target and there is more than the push
-    /// to choose from (M1-21c; <see cref="PushChoice"/>), the attack suspends again, paid for, on a
+    /// and gives none. When a talent of the user's changes how the taken candidate moves the target (M1-21c;
+    /// <see cref="PushChoice"/>) or Shoves the target before the push (M1-21d; <see cref="FreeShove"/>), and there is more than
+    /// the push alone to choose from, the attack suspends again, paid for, on a
     /// <see cref="DecisionKind.OnHitTalent"/> decision, and <see cref="ContinueOnTalent"/> goes on. Else the hit lands
     /// (<see cref="LandWeapon"/>) with the candidate as its charge: its damage joins step 8, paid for before the roll (W 7.5
     /// step 7), its forced parts join step 10, and its save or its
@@ -376,7 +379,7 @@ internal static class Resolution
                 return (events.ToImmutable(), s);
             }
 
-            return Finish(rules, s, hit, charge: null, free: false, move: null, events);
+            return Finish(rules, s, hit, charge: null, free: false, move: null, shove: null, events);
         }
 
         if (free)
@@ -395,10 +398,10 @@ internal static class Resolution
             s = ChargeOpener(rules, s, frame.User, pools);
         }
 
-        // M1-21c (VG 7.6): a talent that changes how the charge moves the target asks which move it is, when there is more
-        // than the push to choose from. The charge is paid, so the frame says what was taken and what paid for it.
-        if (PushChoice.TalentOn(rules, user, onHit) is { } talent
-            && PushChoice.Options(rules, s, frame.User, target, hit.Attack, plan, onHit, talent) is { Length: > 1 } options)
+        // M1-21c, M1-21d (VG 7.6): a talent that changes how the charge moves the target, or Shoves it first, asks which it
+        // is, when there is more than the push alone to choose from (TalentAsks). The charge is paid, so the frame says what
+        // was taken and what paid for it.
+        if (TalentAsks(rules, s, hit, onHit) is (var talent, { Length: > 1 } options))
         {
             var asking = frame with
             {
@@ -408,21 +411,23 @@ internal static class Resolution
             return (events.ToImmutable(), s);
         }
 
-        return Finish(rules, s, hit, onHit, free, move: null, events);
+        return Finish(rules, s, hit, onHit, free, move: null, shove: null, events);
     }
 
     /// <summary>
-    /// Answers the pending <see cref="DecisionKind.OnHitTalent"/> decision (M1-21c; VG 7.6, Pivot) with
-    /// <paramref name="option"/>, one of its options, and takes up the weapon attack that <see cref="ContinueOnHit"/>
+    /// Answers the pending <see cref="DecisionKind.OnHitTalent"/> decision (VG 7.6; Pivot, M1-21c; Drive Through,
+    /// M1-21d) with <paramref name="option"/>, one of its options, and takes up the weapon attack that <see cref="ContinueOnHit"/>
     /// suspended once more after its charge (<see cref="AbilityFrame.Taken"/>) was taken. The hit is reopened as there and
-    /// lands, a Cleave's too, with that charge and with the move the option stands for (<see cref="PushChoice.MoveOf"/>) in
-    /// the place of the charge's push. Nothing is paid here: <see cref="AbilityFrame.Payer"/> says what paid, and a charge
+    /// lands, a Cleave's too, with that charge and with what the option stands for: a move in the place of the charge's push
+    /// (<see cref="PushChoice.MoveOf"/>), or a Shove before it (<see cref="FreeShove.Of"/>).
+    /// Nothing is paid here: <see cref="AbilityFrame.Payer"/> says what paid, and a charge
     /// that Momentum took gives none. The caller raises <see cref="DecisionResolved"/> first.
     /// <para>
     /// What a load cannot check without the rules is checked here, and a mismatch throws
     /// <see cref="InvalidOperationException"/>: the taken ability's cost is <c>onHit</c>, the frame's candidate is the talent
-    /// that changes it (<see cref="PushChoice.TalentOn"/>), and the decision's options are those the hit has now
-    /// (<see cref="PushChoice.Options"/>), <paramref name="option"/> among them; and what <c>Reopen</c> checks.
+    /// that asks about it (<c>TalentAsks</c>), and the decision's options are those the hit has now
+    /// (<see cref="PushChoice.Options"/> or <see cref="FreeShove.Options"/>), <paramref name="option"/> among
+    /// them; and what <c>Reopen</c> checks.
     /// </para>
     /// </summary>
     internal static (ImmutableArray<GameEvent> Events, GameState Next) ContinueOnTalent(RulesContext rules, GameState s, int option)
@@ -435,23 +440,41 @@ internal static class Resolution
         }
 
         var user = hit.State.FindUnit(frame.User)!;
-        if (PushChoice.TalentOn(rules, user, charge) is not { } talent
+        if (TalentAsks(rules, hit.State, hit, charge) is not var (talent, options)
             || !string.Equals(talent.Id, frame.Candidate, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
-                $"The asked talent \"{frame.Candidate}\" of unit {frame.User.Value} does not change how \"{charge.Id}\" moves its target.");
+                $"The asked talent \"{frame.Candidate}\" of unit {frame.User.Value} asks nothing about \"{charge.Id}\".");
         }
 
-        var options = PushChoice.Options(rules, hit.State, frame.User, hit.Target, hit.Attack, hit.Plan, charge, talent);
         if (!options.SequenceEqual(s.Pending!.Options) || !options.Contains(option))
         {
             throw new InvalidOperationException(
                 $"The hit on unit {hit.Target.Value} has the options [{string.Join(", ", options)}] for \"{talent.Id}\", not [{string.Join(", ", s.Pending!.Options)}] with {option} chosen.");
         }
 
+        bool shoves = FreeShove.Gives(talent);
         return Finish(
-            rules, hit.State, hit, charge, free: frame.Payer == ChargePayer.Momentum, PushChoice.MoveOf(user.Pos, option),
+            rules, hit.State, hit, charge, free: frame.Payer == ChargePayer.Momentum,
+            move: shoves ? null : PushChoice.MoveOf(user.Pos, option), shove: shoves ? FreeShove.Of(talent, option) : null,
             ImmutableArray.CreateBuilder<GameEvent>());
+    }
+
+    // The question a talent of the user's asks about `hit` with the taken `charge` (VG 7.6), and its options on `s`, the state
+    // after the payment: how the push moves the target (Pivot, M1-21c), or whether the hit Shoves it too (Drive Through,
+    // M1-21d); null with neither talent. One of them is enough in M1, whose ladder gives one talent.
+    private static (TalentDefinition Talent, ImmutableArray<int> Options)? TalentAsks(
+        RulesContext rules, GameState s, OpenHit hit, AbilityDefinition charge)
+    {
+        var user = s.FindUnit(hit.Frame.User)!;
+        if (PushChoice.TalentOn(rules, user, charge) is { } mover)
+        {
+            return (mover, PushChoice.Options(rules, s, user.Id, hit.Target, hit.Attack, hit.Plan, charge, mover));
+        }
+
+        return FreeShove.TalentOf(rules, user) is { } shover
+            ? (shover, FreeShove.Options(rules, s, user.Id, hit.Target, hit.Attack, hit.Plan, charge, shover))
+            : null;
     }
 
     // A weapon attack suspended at its hit, taken up again (Reopen; M1-21c): `Before` is the state as it was suspended and
@@ -512,19 +535,19 @@ internal static class Resolution
     }
 
     // The back half (M1-21c): `hit` lands on `s`, its state after what the answer paid, with the taken `charge` (or none),
-    // `free` when Momentum took it, and `move` in the place of the charge's push. A Cleave's hit lands as one and closes
-    // step 15. Then the remaining targets, unless the run ended or the landing's own Cleave suspended the attack again.
+    // `free` when Momentum took it, `move` in the place of the charge's push, and `shove` made before it (M1-21d).
+    // A Cleave's hit lands as one and closes step 15. Then the remaining targets, unless the run ended or the landing's own Cleave suspended the attack again.
     private static (ImmutableArray<GameEvent> Events, GameState Next) Finish(
-        RulesContext rules, GameState s, OpenHit hit, AbilityDefinition? charge, bool free, TechniqueMove? move,
+        RulesContext rules, GameState s, OpenHit hit, AbilityDefinition? charge, bool free, TechniqueMove? move, ShoveTaken? shove,
         ImmutableArray<GameEvent>.Builder events)
     {
         var (frame, use) = (hit.Frame, hit.Use);
         var prior = frame.Held.IsDefault ? ImmutableArray<GameEvent>.Empty : frame.Held;
         s = hit.Cleaving
             ? CleaveClosed(
-                CleaveLanded(rules, s, use, hit.Target, hit.Plan, hit.Result, charge, free, events, move), use.User, hit.Target, hit.Plan,
+                CleaveLanded(rules, s, use, hit.Target, hit.Plan, hit.Result, charge, free, events, move, shove), use.User, hit.Target, hit.Plan,
                 hit: true, frame.PrimaryExploit, events)
-            : LandWeapon(rules, s, use, hit.Target, hit.Plan, hit.Result, events, charge, free, move);
+            : LandWeapon(rules, s, use, hit.Target, hit.Plan, hit.Result, events, charge, free, move, shove);
         if (s.Resolution is { } again && s.Ended is null)
         {
             // M1-16c-2 Task 11: the landing's Cleave asked, in its target's window or at its own step 7 (M1-20d), so the
@@ -1598,9 +1621,11 @@ internal static class Resolution
     /// Cleave's window asks (M1-16c-2 Task 11), the use suspends there and nothing of step 15 is raised: the resume
     /// (<c>DecideCleave</c>) raises it. So it does when the Cleave's hit asks its own step 7 (M1-20d) or about a talent (M1-21c):
     /// <c>Finish</c> raises it. On a target that stands after step 8, Topple (step 9, <see cref="Toppled"/>) runs
-    /// between the damage and the forced movement, and its damage event goes on to the rest.
-    /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenOf"/>: the record's parts, the charge's and Push's
-    /// verb part, one plan resolved once; Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
+    /// between the damage and the forced movement, and its damage event goes on to the rest. Then a <paramref name="shove"/>
+    /// (M1-21d; VG 7.6, Drive Through) is made on a target that still stands (<see cref="FreeShove.Make"/>).
+    /// The forced movement (step 10) is <see cref="WeaponAttack.StepTenOf"/>: the record's parts, the charge's, the square a won
+    /// <paramref name="shove"/> adds and Push's verb part, one plan resolved once;
+    /// Push's <see cref="VerbFired"/> (Applied when the target moved, Blocked when it did not)
     /// fills the step-15 slot only when its part contributed (<see cref="WeaponAttack.PushContributes"/>). When it
     /// contributed and the target moved, Driving (step 14, M1-16e-2 lead's call 18) steps the user into the vacated square
     /// (<see cref="WeaponAttack.DriveSquare"/> on the state just before step 10, then <see cref="Driven"/>), after the
@@ -1612,7 +1637,8 @@ internal static class Resolution
     /// </summary>
     private static GameState LandWeapon(
         RulesContext rules, GameState s, InFlight use, UnitId target, AttackPlan plan, AttackResult result,
-        ImmutableArray<GameEvent>.Builder events, AbilityDefinition? charge = null, bool free = false, TechniqueMove? move = null)
+        ImmutableArray<GameEvent>.Builder events, AbilityDefinition? charge = null, bool free = false, TechniqueMove? move = null,
+        ShoveTaken? shove = null)
     {
         plan = charge is null ? plan : EmpowerRules.On(rules, s, use.User, target, use.Ability, plan, charge);
         s = RecordAttackFacts(rules, s, use, target, plan, events);
@@ -1638,10 +1664,17 @@ internal static class Resolution
             pending ??= topple;
             if (s.Ended is null && s.FindUnit(target) is not null)
             {
-                // W 7.5 step 10 (M1-16c-2 Task 7; M1-16e-3 lead's call 13): the record's parts, the charge's and Push's
-                // verb part, planned once from the user's square now. Push fires only when its part (StepTen.PushPart)
-                // contributed: Applied when the target moved, else Blocked.
-                var stepTen = WeaponAttack.StepTenOf(rules, s, use.User, target, use.Ability, plan, charge, move);
+                // M1-21d (VG 7.6): the talent's Shove, before the movement.
+                bool farther = false;
+                if (shove is not null)
+                {
+                    (s, damage, farther) = FreeShove.Make(rules, s, use.User, target, shove, damage, events);
+                }
+
+                // W 7.5 step 10 (M1-16c-2 Task 7; M1-16e-3 lead's call 13): the record's parts, the charge's, the free
+                // Shove's square and Push's verb part, planned once from the user's square now. Push fires only
+                // when its part (StepTen.PushPart) contributed: Applied when the target moved, else Blocked.
+                var stepTen = WeaponAttack.StepTenOf(rules, s, use.User, target, use.Ability, plan, charge, move, farther);
                 var parts = stepTen.Parts;
                 var before = s;
                 ForcedPlan? forced;
@@ -2018,13 +2051,14 @@ internal static class Resolution
 
     // A Cleave's hit on `second` lands (CleaveStruck, and Finish once either of its questions is answered; M1-20d, M1-21c): the crit
     // guard's charge, then step 8, the Cleave plan's parts and the taken `charge`'s (WeaponAttack.ChargeDamage), then, for a
-    // charge on a target that stands, its forced movement (step 10) and its effects or its save (step 11), as LandWeapon
-    // lands them, and the Momentum it gives unless it was taken `free` (M1-20f); `move` takes the place of the
+    // charge on a target that stands, `shove` when one is given (M1-21d), its forced movement (step 10) and
+    // its effects or its save (step 11), as LandWeapon lands them, and the Momentum it gives unless it was taken `free` (M1-20f); `move` takes the place of the
     // charge's push (M1-21c). The record adds nothing (CleaveRecord), and a Cleave has no other verb
     // and takes no Exploit.
     private static GameState CleaveLanded(
         RulesContext rules, GameState s, InFlight use, UnitId second, AttackPlan cleave, AttackResult result,
-        AbilityDefinition? charge, bool free, ImmutableArray<GameEvent>.Builder events, TechniqueMove? move = null)
+        AbilityDefinition? charge, bool free, ImmutableArray<GameEvent>.Builder events, TechniqueMove? move = null,
+        ShoveTaken? shove = null)
     {
         s = CritGuardSpent(rules, s, second, cleave, result.Roll, events);
         var bare = use with { Ability = CleaveRecord(use.Ability) };
@@ -2033,8 +2067,14 @@ internal static class Resolution
             charge is null ? cleave.Parts : cleave.Parts.AddRange(WeaponAttack.ChargeDamage(cleave, charge)));
         if (alive && charge is not null)
         {
-            var parts = WeaponAttack.StepTenOf(rules, s, use.User, second, bare.Ability, cleave, charge, move).Parts;
-            (s, _) = LandRest(rules, s, bare, second, parts, new DamageEvent(TransformUsed: false), charge, events, move?.End);
+            var (damage, farther) = (new DamageEvent(TransformUsed: false), false);
+            if (shove is not null)
+            {
+                (s, damage, farther) = FreeShove.Make(rules, s, use.User, second, shove, damage, events);
+            }
+
+            var parts = WeaponAttack.StepTenOf(rules, s, use.User, second, bare.Ability, cleave, charge, move, farther).Parts;
+            (s, _) = LandRest(rules, s, bare, second, parts, damage, charge, events, move?.End);
         }
 
         return MomentumRules.Set(rules, s, use.User, second, free ? null : charge, events);
@@ -2246,7 +2286,7 @@ internal static class Resolution
     // The use held (plan call 12): the frame, and a decision of `kind` for `decider`, on its square, options
     // [0 = decline, 1 = take]: a reaction decision for the asked reactor (the frame's locked unit at its index), or an
     // on-hit decision for the user (M1-16b-2 Task 17; WA-52), whose `options` are NextOnHit's (M1-20f: 2 = take free), or a
-    // decision about its talent (M1-21c), whose `options` are PushChoice's.
+    // decision about its talent (M1-21c), whose `options` are TalentAsks's: PushChoice's or FreeShove's (M1-21d).
     private static GameState Suspend(
         GameState s, AbilityFrame frame, ImmutableArray<GameEvent>.Builder events, DecisionKind kind, UnitId decider,
         ImmutableArray<int> options = default)

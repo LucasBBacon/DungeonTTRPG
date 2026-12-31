@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_forty_four()
+    public void Gen_version_is_one_and_rules_version_is_forty_five()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-21c: Pivot asks how Press moves the target.
-        Assert.Equal(44, RulesVersion.Current);
+        // M1-21d: Drive Through Shoves the target of a push.
+        Assert.Equal(45, RulesVersion.Current);
     }
 }
