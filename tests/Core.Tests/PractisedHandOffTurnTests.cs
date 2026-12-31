@@ -138,15 +138,16 @@ public class PractisedHandOffTurnTests
 
     /// <summary>
     /// An opportunity attack never takes it, whatever the line and the policy; the policy's Technique is paid as before. A foe that leaves
-    /// is stopped where the weapon's own push puts it.
+    /// is stopped where the weapon's own push puts it: one square on with the warhammer, two where the policy paid for its line, and with
+    /// the greataxe, which pushes nothing, where it stood.
     /// </summary>
     [Theory]
-    [InlineData(Warhammer, OnHitPolicy.Never, 2)]
-    [InlineData(Warhammer, OnHitPolicy.IfKills, 2)]
-    [InlineData(Warhammer, OnHitPolicy.Always, 1)]
-    [InlineData(Greataxe, OnHitPolicy.Never, 2)]
-    [InlineData(Greataxe, OnHitPolicy.Always, 1)]
-    public void An_opportunity_attack_never_takes_it(string weapon, OnHitPolicy policy, long techniques)
+    [InlineData(Warhammer, OnHitPolicy.Never, 2, 3)]
+    [InlineData(Warhammer, OnHitPolicy.IfKills, 2, 3)]
+    [InlineData(Warhammer, OnHitPolicy.Always, 1, 4)]
+    [InlineData(Greataxe, OnHitPolicy.Never, 2, 2)]
+    [InlineData(Greataxe, OnHitPolicy.Always, 1, 2)]
+    public void An_opportunity_attack_never_takes_it(string weapon, OnHitPolicy policy, long techniques, int column)
     {
         // For the greataxe unit 3 stands at (0,1), where only Cleave's line reaches it.
         GameState Leaving(ulong seed) => InFight(
@@ -159,6 +160,7 @@ public class PractisedHandOffTurnTests
         Assert.Equal((techniques, null, 1), Purse(r.State));
         Assert.Equal(policy == OnHitPolicy.Always ? 1 : 0, r.Events.OfType<EmpowerApplied>().Count());
         Assert.Single(r.Events.OfType<MovementStopped>());
+        Assert.Equal(new GridPos(column, 1), r.State.FindUnit(F)!.Pos);
     }
 
     /// <summary>

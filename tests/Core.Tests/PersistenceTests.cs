@@ -120,6 +120,7 @@ public class PersistenceTests
     [InlineData("{\"version\":28}", 28)]
     [InlineData("{\"version\":29}", 29)]
     [InlineData("{\"version\":30}", 30)]
+    [InlineData("{\"version\":31}", 31)]
     public void Older_versions_are_a_version_error(string json, int found) =>
         Assert.Equal(found, Assert.Throws<SnapshotVersionException>(() => Snapshot.Load(json)).Found);
 

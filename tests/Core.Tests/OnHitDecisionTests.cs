@@ -452,6 +452,7 @@ public class OnHitDecisionTests
         Assert.Null(Resolution.PayerOf(Resolution.Decline));
         Assert.Equal(ChargePayer.Paid, Resolution.PayerOf(Resolution.Take));
         Assert.Equal(ChargePayer.Momentum, Resolution.PayerOf(Resolution.TakeFree));
+        Assert.Equal(ChargePayer.PractisedHand, Resolution.PayerOf(Resolution.TakeWithHand));
         Assert.Throws<InvalidOperationException>(() => Resolution.PayerOf(9));
     }
 

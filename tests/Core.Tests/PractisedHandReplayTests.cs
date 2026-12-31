@@ -8,6 +8,7 @@ using static Dungeon.Core.Tests.DriveKit;
 using static Dungeon.Core.Tests.HandKit;
 using static Dungeon.Core.Tests.MomentumKit;
 using static Dungeon.Core.Tests.TechniqueKit;
+using static Dungeon.Core.Tests.WeaponFixtures;
 
 namespace Dungeon.Core.Tests;
 
@@ -21,15 +22,17 @@ public class PractisedHandReplayTests
 
     private static Unit Made(string? subclass = Master) => ClassFixtures.Levelled(1, 1, 1, 3, Drive, subclass);
 
-    private static MomentumReplayTests.Played Play(string weapon, ulong seed, Action<GameState, StepResult>? look = null) =>
-        MomentumReplayTests.Play(weapon, seed, look, Made());
+    private static MomentumReplayTests.Played Play(
+        string weapon, ulong seed, Action<GameState, StepResult>? look = null, Func<GameState, GameState>? prepare = null) =>
+        MomentumReplayTests.Play(weapon, seed, look, Made(), prepare);
 
     private static bool Spends(IEnumerable<GameEvent> events) => events.Contains(new TurnAllowanceSpent(H, HandPool));
 
     /// <summary>
     /// For a weapon of each kind, the first fight in which Practised Hand is taken by an answer, and for the warhammer Drive Through is then
-    /// asked about and Shoves; for the pike the first in which a Receive takes it. The log replays to the same bytes, and so does the fight
-    /// saved and loaded before any one of its commands, those at a question that offers it among them.
+    /// asked about and Shoves; for the pike the first in which a Receive takes it and the hero's turn, which gives it back, does not begin
+    /// at once. The log replays to the same bytes, and so does the fight saved and loaded before any one of its commands: those at a
+    /// question that offers it among them, and those with its allowance spent. Each save loads as the state it was made of.
     /// </summary>
     [Theory]
     [InlineData(Warhammer)]
@@ -43,7 +46,7 @@ public class PractisedHandReplayTests
             bool taken = false, shoved = false;
             Play(weapon, seed, (before, r) =>
             {
-                taken |= Spends(r.Events) && (weapon == Pike || before.Pending is not null);
+                taken |= Spends(r.Events) && (weapon == Pike ? r.State.Combat is not null && HandLeft(r.State) == 0 : before.Pending is not null);
                 shoved |= before.Resolution?.Payer == ChargePayer.PractisedHand && r.Events.Contains(new TurnAllowanceSpent(H, DrivePool));
             });
             return taken && (shoved || weapon != Warhammer);
@@ -61,14 +64,22 @@ public class PractisedHandReplayTests
         var replayed = Replay.Run(Snapshot.Load(Snapshot.Save(start)), CommandLog.Load(text).Commands, Shipped);
         Assert.Equal(StateDigest.Bytes(played.Final), StateDigest.Bytes(replayed));
 
-        int cuts = 0;
+        var (cuts, spent) = (0, 0);
         for (int cut = 0; cut < played.Commands.Count; cut++)
         {
             var (s, events) = (start, new List<GameEvent>());
             for (int i = 0; i < played.Commands.Count; i++)
             {
-                cuts += i == cut && (s.Pending?.Options.Contains(Resolution.TakeWithHand) == true || s.Resolution?.Payer == ChargePayer.PractisedHand) ? 1 : 0;
-                var r = Engine.Apply(i == cut ? Snapshot.Load(Snapshot.Save(s)) : s, played.Commands[i], Shipped);
+                if (i == cut)
+                {
+                    cuts += s.Pending?.Options.Contains(Resolution.TakeWithHand) == true || s.Resolution?.Payer == ChargePayer.PractisedHand ? 1 : 0;
+                    spent += HandLeft(s) == 0 ? 1 : 0;
+                    var loaded = Snapshot.Load(Snapshot.Save(s));
+                    Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
+                    s = loaded;
+                }
+
+                var r = Engine.Apply(s, played.Commands[i], Shipped);
                 Assert.True(r.Ok, $"{weapon}, cut {cut}, command {i}: {r.Error}");
                 events.AddRange(r.Events);
                 s = r.State;
@@ -79,16 +90,23 @@ public class PractisedHandReplayTests
         }
 
         Assert.True(weapon == Pike || cuts > 0, "no cut at a question that offers it or after it");
+        Assert.True(spent > 0, "no cut with its allowance spent");
     }
 
     /// <summary>
     /// Whatever is answered, over 1,000 seeds of the warhammer, 300 of the greataxe and 2,000 of the pike, whose Receives are rare,
-    /// under every policy: what the hero has left of its Techniques and its allowance is what these rules say, kept here from the
-    /// events and the squares of the open field alone. A hit has at most one payer. On the hero's turn the warhammer's Empower is
-    /// asked about exactly where its line acts and something can pay for it, with option 3 exactly while the allowance is left; only
-    /// that answer spends it, and it neither gives Momentum nor ends one, but for a target that falls. Off the turn a Receive's hit
-    /// takes it exactly where it is left and the line acts, but for a hit that ifKills paid for; an opportunity attack never does.
-    /// No Cleave's hit is offered it. Each case is met.
+    /// under every policy: what the hero has left of its Techniques and its allowance is what these rules say. They are kept here
+    /// from the events and the squares of the open field; whose turn it is, the Momentum, the policy, the abilities held, the foes'
+    /// HP and the mark that a verb has moved a unit this round are read from the state. One fight in four begins with the allowance
+    /// spent. In three of four of the pike's the foes go first, a step outside its reach; in two of those the policy is ifKills and
+    /// the foes have few HP.
+    /// <para>
+    /// A hit has at most one payer. On the hero's turn the warhammer's Empower is asked about exactly where its line acts and
+    /// something can pay for it, with option 3 exactly while the allowance is left; only that answer spends it, and it neither gives
+    /// Momentum nor ends one, but for a target that falls, also where Drive Through asks before the hit lands. Off the turn a
+    /// Receive's hit takes it exactly where it is left and the line acts, but for a hit that Hew could turn into a kill under
+    /// ifKills, which Hew takes; an opportunity attack never does. No Cleave's hit is offered it. Each case is met.
+    /// </para>
     /// </summary>
     [Fact]
     public void The_payers_follow_the_rule()
@@ -100,8 +118,23 @@ public class PractisedHandReplayTests
             for (ulong seed = 1; seed <= seeds; seed++)
             {
                 string at = $"{weapon}, seed {seed}";
-                var (left, paid) = (true, 0);
-                Play(weapon, seed, (before, r) =>
+                var (left, paid, landing) = (seed % 4 != 0, 0, false);
+                GameState Prepared(GameState s)
+                {
+                    s = left ? s : HandSpent(s);
+                    if (weapon != Pike || seed % 4 == 2)
+                    {
+                        return s;
+                    }
+
+                    bool weak = seed % 2 == 1;
+                    Unit Placed(Unit u) => u.Id == H
+                        ? u with { OffTurnOnHit = weak ? OnHitPolicy.IfKills : u.OffTurnOnHit }
+                        : u with { Pos = u.Pos with { X = 4 }, Hp = weak ? 6 + (int)(seed % 24) : u.Hp };
+                    return InFight(s with { Combat = null, Units = [.. s.Units.Select(Placed)] }, F, X, H);
+                }
+
+                Play(weapon, seed, prepare: Prepared, look: (before, r) =>
                 {
                     bool own = Turns.OwnTurn(before, H);
                     bool spent = Spends(r.Events);
@@ -122,7 +155,8 @@ public class PractisedHandReplayTests
                         Assert.True(spent == (answer == Resolution.TakeWithHand), at);
                     }
 
-                    if (answer == Resolution.TakeWithHand)
+                    // `landing`: it was taken in the command before, and Drive Through's question stood between.
+                    if (answer == Resolution.TakeWithHand || landing)
                     {
                         // Up to the next attack roll, the Cleave's, no Momentum is given; the one held stays unless its target fell.
                         var hit = before.Resolution!.Locked[before.Resolution.Index];
@@ -130,8 +164,11 @@ public class PractisedHandReplayTests
                         Assert.DoesNotContain(mine, e => e is MomentumGained or MomentumCashedIn);
                         var was = before.FindUnit(H)!.Momentum;
                         Assert.Equal(was is { } m && r.State.FindUnit(m.Target) is null ? null : was, r.State.FindUnit(H)!.Momentum);
-                        Meet(was is null ? "taken" : was.Target == hit ? "taken on the Momentum target" : "taken beside another Momentum");
+                        Meet(landing ? "landed after Drive Through's question"
+                            : was is null ? "taken" : was.Target == hit ? "taken on the Momentum target" : "taken beside another Momentum");
                     }
+
+                    landing = answer == Resolution.TakeWithHand && r.State.Pending?.Kind == DecisionKind.OnHitTalent;
 
                     if (!own && r.Events.OfType<AttackDeclared>().FirstOrDefault(a => a.Source == H) is { } strike
                         && r.Events.OfType<AttackRolled>().First(a => a.Attacker == H) is { Result.Hit: true } struck)
@@ -140,8 +177,18 @@ public class PractisedHandReplayTests
                         bool byPolicy = r.Events.Any(e => e is AbilityCostPaid { AbilityId: Empower or Hew or Press });
                         bool acts = receives && Free(before, struck.Target, r.Events.OfType<UnitMoved>().First().To) >= 1
                             && !GameState.RoundMarked(before, struck.Target, RoundKeys.VerbMoved);
-                        Assert.True(spent == (left && acts && !(byPolicy && before.FindUnit(H)!.OffTurnOnHit == OnHitPolicy.IfKills)), at);
-                        Meet($"{(receives ? "Receive" : "opportunity attack")}, {(spent ? "takes it" : byPolicy ? "the policy pays" : "nothing")}");
+
+                        // The pike deals 1d10 and 3, Hew 1d4 more, and a crit doubles the dice. Hew goes first where the least of the
+                        // hit leaves the foe standing and the greatest with Hew does not.
+                        var (hero, hp) = (before.FindUnit(H)!, before.FindUnit(struck.Target)!.Hp);
+                        bool ifKills = hero.OffTurnOnHit == OnHitPolicy.IfKills;
+                        bool kills = receives && ifKills && hero.Abilities.Contains(Hew) && paid - (byPolicy ? 1 : 0) < 2
+                            && (struck.Result.Crit ? hp is > 5 and <= 31 : hp is > 4 and <= 17);
+                        Assert.True(!receives || !ifKills || byPolicy == kills, at);
+                        Assert.True(spent == (left && acts && !kills), at);
+                        Meet((receives ? "Receive" : "opportunity attack")
+                            + (receives && !left ? ", none left" : "")
+                            + (spent ? ", takes it" : !byPolicy ? ", nothing" : left && acts ? ", ifKills pays before it" : ", the policy pays"));
                     }
 
                     // What the command leaves: the hero's turn start gives it back.
@@ -182,7 +229,7 @@ public class PractisedHandReplayTests
         string told = string.Join("; ", met.Select(m => $"{m.Key}: {m.Value}"));
 
         // Coverage only: a change to the draws of the fights may move it.
-        Assert.True(met.Count == 12 && met.Values.All(n => n >= 3), told);
+        Assert.True(met.Count == 17 && met.Values.All(n => n >= 3), told);
     }
 
     // The free squares of the field of 7 by 3 straight away from the hero behind `target`, which stands at `from` when given.

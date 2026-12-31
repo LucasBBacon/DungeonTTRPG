@@ -29,8 +29,8 @@ public class MomentumReplayTests
     };
 
     // The hero with `weapon` against two foes that stand together in its reach. The seed gives the foes' HP and the hero's
-    // policy, `always` more often than the others.
-    internal static GameState Start(string weapon, ulong seed, Unit? made = null)
+    // policy, `always` more often than the others; `prepare` may change the fight before it begins.
+    internal static GameState Start(string weapon, ulong seed, Unit? made = null, Func<GameState, GameState>? prepare = null)
     {
         var random = new Random((int)seed);
         var hero = (made ?? ClassFixtures.Created(1, 1, 1)) with { OffTurnOnHit = random.Next(2) == 0 ? OnHitPolicy.Always : (OnHitPolicy)random.Next(3) };
@@ -40,7 +40,8 @@ public class MomentumReplayTests
         // One hero in three holds no Hew, so that off its turn the policy pays for Press, on its Momentum target too.
         hero = random.Next(3) == 0 ? hero with { Abilities = [.. hero.Abilities.Except([Hew])] } : hero;
         var s = GameState.Create(ClassFixtures.Field, [hero, .. foes], seed, hero: H);
-        return InFight(Arm(Shipped, s, H, weapon), H, F, X);
+        s = InFight(Arm(Shipped, s, H, weapon), H, F, X);
+        return prepare is null ? s : prepare(s);
     }
 
     internal sealed record Played(List<Command> Commands, List<GameEvent> Events, GameState Final);
@@ -50,12 +51,13 @@ public class MomentumReplayTests
     /// back. Every question is answered at random, among its own options, a free take more often. A command that the state refuses,
     /// or that follows the fight, is left out.
     /// <paramref name="look"/> sees each accepted command with the state before it and its result; <paramref name="hero"/> stands
-    /// in for the created one.
+    /// in for the created one, and <paramref name="prepare"/> may change the fight before it begins.
     /// </summary>
-    internal static Played Play(string weapon, ulong seed, Action<GameState, StepResult>? look = null, Unit? hero = null)
+    internal static Played Play(
+        string weapon, ulong seed, Action<GameState, StepResult>? look = null, Unit? hero = null, Func<GameState, GameState>? prepare = null)
     {
         var random = new Random((int)seed + 1000);
-        var (s, commands, events) = (Start(weapon, seed, hero), new List<Command>(), new List<GameEvent>());
+        var (s, commands, events) = (Start(weapon, seed, hero, prepare), new List<Command>(), new List<GameEvent>());
         bool Do(Command command)
         {
             if (s.Combat is null || Engine.Apply(s, command, Shipped) is not { Ok: true } r)

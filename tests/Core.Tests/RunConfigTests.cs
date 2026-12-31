@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_forty_five()
+    public void Gen_version_is_one_and_rules_version_is_forty_six()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-21d: Drive Through Shoves the target of a push.
+        // M1-21e: Practised Hand takes Empower without a Technique.
         Assert.Equal(46, RulesVersion.Current);
     }
 }

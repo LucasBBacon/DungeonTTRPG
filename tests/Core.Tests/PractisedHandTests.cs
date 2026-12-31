@@ -234,7 +234,8 @@ public class PractisedHandTests
 
     /// <summary>
     /// The feature gives it, by its record: a level-3 hero without the subclass has none, and a subclass whose feature names another
-    /// kind gives none. (Its level cannot be told apart yet: the loader builds level 3 alone.) A line that is not payable is not taken with it (VG 8.1), though a Technique buys it.
+    /// kind gives none. (Its level cannot be told apart yet: the loader builds level 3 alone.) A line that is not payable is not taken
+    /// with it (VG 8.1), though a Technique buys it.
     /// </summary>
     [Fact]
     public void Only_the_feature_gives_it_and_only_for_a_payable_line()
