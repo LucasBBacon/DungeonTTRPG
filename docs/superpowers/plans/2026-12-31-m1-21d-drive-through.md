@@ -2227,6 +2227,8 @@ git commit -m "M1-21d: Drive Through's lockout row and whole fights"
 
 ### Task 7: The documents
 
+*As built:* the documents are right where they differ from the texts below. Task 7 corrected five statements against the code (when the off-turn Shove comes, the fourth older test that changed, the carries to M1-21e, M2-04 and about `Taken`), and the final review four more.
+
 **Files:**
 - Modify: `content/README.md`, `docs/effects-vocabulary.md`, `docs/roadmap/README.md`, `docs/roadmap/m1-vertical-slice.md`, `docs/roadmap/m2-full-run.md`, `docs/superpowers/specs/2026-11-17-weapons-design.md`, `docs/superpowers/specs/2026-11-18-vanguard-class-design.md`
 

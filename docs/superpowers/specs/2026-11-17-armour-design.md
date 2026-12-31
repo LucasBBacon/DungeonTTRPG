@@ -1508,6 +1508,10 @@ same setup) through `Armour.SaveAdvantageAgainst`. The ability-save sites
 because no M1 record applies Prone on a save; they are carried to the
 first record that does **(M1-17f-1 lead's calls 18 and 20)**.
 
+**As built in M1-21d (Sure-Footed):** the Shove of the talent Drive
+Through, made inside a weapon hit (`FreeShove.Make`), is rolled on
+`act.shove`'s record, so it counts as a Shove attempt too.
+
 ### 13.2 Identity
 
 Best at / worst at / monster use:
@@ -1782,6 +1786,11 @@ Shove-to-Prone is untouched. The signature is read only through
 verb is on), pinned by
 `ArchitectureTests.Only_SignatureOn_reads_an_averb_signature`
 **(M1-17f-1 lead's calls 16 and 19)**.
+
+**As built in M1-21d (Low Stance):** Drive Through offers no Shove for
+one square more against a wearer whose Low Stance is on, and off turn
+makes none: nothing is rolled, and its use for the round is kept. Its
+Shove for Prone is untouched.
 
 **As built in M1-17f-2 (Ghost Step):** Ghost Step is Supple widened to
 Receive attacks, inside the roll-mode cap (8.1 rule 6). It is read once,

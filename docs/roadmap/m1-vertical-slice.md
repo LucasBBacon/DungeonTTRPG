@@ -3504,10 +3504,11 @@ fails otherwise), so a monster's own ability takes another prefix.
 Carried from M1-21a: a target has one count a round of saves to knock it
 Prone, whoever makes them (`RoundKeys.Topple`; VG 6.4 rule 6).
 Today a verb joins it by `sharesToppleCount`, and only `verb.topple`
-does; since M1-21d a talent may too (Drive Through). The universal Shove's Prone (`act.shove_prone`) does not share it.
-A monster's attack with the Topple verb shares it. If a monster's own
-ability knocks Prone in another way, this step decides whether it shares
-the count and gives its record the field.
+does; since M1-21d a talent may too (Drive Through). The universal
+Shove's Prone (`act.shove_prone`) does not share it. A monster's attack
+with the Topple verb shares it. If a monster's own ability knocks Prone
+in another way, this step decides whether it shares the count and gives
+its record the field.
 
 Carried from M1-21d: Drive Through offers its Shove for Prone only where
 Prone would land (`FreeShove.Options` asks the condition pipeline), and

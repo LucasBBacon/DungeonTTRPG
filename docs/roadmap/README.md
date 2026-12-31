@@ -6329,12 +6329,12 @@ lead's decisions. The owner has not ruled on them, and each can still be changed
    the target, there is no Shove and the once-a-round use is kept; the Technique is spent. A Shove that is lost uses it up.
 3. **Only Shoves that can do something are listed.** Prone is left out on a target that is Prone already, that cannot fall, or
    whose one Topple of the round is spent, and on a hit that is about to Topple it, as a mace's does. The square is left out
-   where the target cannot go farther and would not collide. If neither is left, the hit asks nothing.
+   where it would change neither how far the target goes nor whether it collides. If neither is left, the hit asks nothing.
 4. **The target must be next to the hero,** within the Shove's reach. A pike that hits from 2 squares away pushes without it.
    So Empower on Receive never opens it, though the design counts its push: a Receive always hits at 2 squares or more.
 5. **With the starting warhammer the most is 3 squares:** Press 1, the Shove 1, the weapon 1; or Empower 2 and the Shove 1. The
-   Shove's square also lets an Empowered push collide, which alone it does not. A weapon with Heavy Push goes 3 already, so
-   it is offered Prone alone.
+   Shove's square also lets an Empowered push collide, which alone it does not. A weapon with Heavy Push goes 3 already on
+   its first push of the round, so it is then offered Prone alone.
 6. **The strike that opens a fight counts as the hero's own turn,** so it may knock its target Prone before round 1. The use is
    then gone for round 1 as well.
 7. **Off turn the Shove is automatic** where the policy pays for Press, or for Empower on Push, and the square would do
@@ -6374,7 +6374,12 @@ choice off turn); M1-30 (a push that stops short); M1-35 (what the options tell 
 M2-04 (Ram, a longer Shove, two talents on one push, the other readers of the count); M2-23 (a saved question that the hit
 does not have).
 
-Final review: <!-- LEAD: outcome of the final review -->
+Final review: three areas (the rules in play, the state and the saves, the documents), nothing blocking and seven minors: three
+comments and four places in the documents. One reviewer compared 34,110 random hits (the hero's own, a Cleave's and those of
+reactions) with a separate calculation, and played 6,000 whole fights; no rule was broken. 2,500 fights each without the
+talent, with Pivot and with Grim Resolve ended as they did before this step. Another saved and loaded every state of a fuzz,
+with 673 answered questions, and each went on the same. The minors, and those of the task reviews, were closed in one fix wave
+and in the lead's documents commits. The wave also added what no test held: that the Shove's d20 moves the combat stream on.
 
 Next step after merge: M1-21e (Practised Hand).
 
