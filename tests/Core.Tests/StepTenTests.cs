@@ -99,6 +99,57 @@ public class StepTenTests
     }
 
     /// <summary>
+    /// M1-21d: the square a free Shove adds comes after the last part that is no verb's and before every verb part, with a charge's
+    /// parts and without, and the two indices still name Push's part and the charge's own.
+    /// </summary>
+    [Fact]
+    public void The_extra_square_comes_before_the_verb_parts()
+    {
+        var one = new ForcedPart(ForcedKind.Push, 1, false);
+        var (s, attack, record) = (Scene(), R.Ability(Attack), R.Ability(PushTwoId));
+
+        // No charge's part, as with Empower: the attack's own parts, then the weapon's Push.
+        var bare = WeaponAttack.StepTenOf(R, s, H, F, attack, PlanOf(s, attack), farther: true);
+        Assert.Equal(new[] { one, PushOneV }, bare.Parts.ToArray());
+        Assert.Equal(1, bare.PushPart);
+        Assert.Empty(bare.ChargeParts);
+        var own = WeaponAttack.StepTenOf(R, s, H, F, record, PlanOf(s, record), farther: true);
+        Assert.Equal(new[] { PushTwoNv, one, PushOneV }, own.Parts.ToArray());
+        Assert.Equal(2, own.PushPart);
+
+        // A charge with a part of either kind, on a record with one of either kind.
+        var mixed = record with { ForcedMovement = [PushOneV, PushTwoNv] };
+        var both = WeaponAttack.StepTenOf(R, s, H, F, mixed, PlanOf(s, record), Charge(PushOneV, PushTwoNv), farther: true);
+        Assert.Equal(new[] { PushTwoNv, PushTwoNv, one, PushOneV, PushOneV, PushOneV }, both.Parts.ToArray());
+        Assert.Equal(5, both.PushPart);
+        Assert.Equal(new[] { 1, 4 }, both.ChargeParts.ToArray());
+    }
+
+    /// <summary>
+    /// The sums of VG 6.4 rule 6 with the extra square: the weapon's Push alone goes 2 and now collides; two squares of a charge leave
+    /// the Push none, so it does not fire.
+    /// </summary>
+    [Fact]
+    public void The_extra_square_collides_and_is_not_the_part_cut()
+    {
+        var (s, attack) = (Scene(), R.Ability(Attack));
+        var plan = PlanOf(s, attack);
+        ForcedPlan Forced(WeaponAttack.StepTen ten, GameState at) => Resolution.ForcedPlanOf(R, at, H, ten.Parts, F)!;
+
+        var bare = WeaponAttack.StepTenOf(R, s, H, F, attack, plan, farther: true);
+        Assert.Equal(2, Forced(bare, s).Path.Length);
+        Assert.True(WeaponAttack.PushContributes(bare, Forced(bare, s)));
+        var walled = s with { Map = GridMap.Parse("..#.......", "..........", "..........") };
+        Assert.True(Forced(bare, walled).Collides);
+        Assert.False(Forced(WeaponAttack.StepTenOf(R, walled, H, F, attack, plan), walled).Collides);
+
+        var full = WeaponAttack.StepTenOf(R, s, H, F, attack, plan, Charge(PushTwoNv), farther: true);
+        Assert.Equal(3, Forced(full, s).Path.Length);
+        Assert.False(WeaponAttack.PushContributes(full, Forced(full, s)));
+        Assert.True(ForcedMovement.Contributes(Forced(full, s), full.Parts, 1));
+    }
+
+    /// <summary>
     /// M1-21c: a chosen move is made of the Technique's part alone, with its mark, and takes the weapon's push off the hit. A pull goes
     /// as far as the push would, a shift 1. The record's part and a charge's unmarked one stay what they are, and a target too
     /// large for the push is too large for either.

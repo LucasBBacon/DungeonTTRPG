@@ -1653,7 +1653,8 @@ internal static class WeaponAttack
     /// W 7.5 step 10's forced-movement parts with where Push's part is (M1-16e-3 lead's call 13; Critic S10): see
     /// <see cref="WeaponAttack.StepTenOf"/>. <see cref="PushPart"/> is Push's verb part's index in <see cref="Parts"/>
     /// (null when the part is absent); <see cref="ChargeParts"/> are the ascending indices of the charge's parts (empty
-    /// without a charge; not contiguous, as the order interleaves the record's parts).
+    /// without a charge; not contiguous, as the order interleaves the record's parts). The square a free Shove adds
+    /// (M1-21d) is in <see cref="Parts"/> alone: neither of the other two names it.
     /// </summary>
     internal sealed record StepTen(ImmutableArray<ForcedPart> Parts, int? PushPart, ImmutableArray<int> ChargeParts);
 
@@ -1678,7 +1679,10 @@ internal static class WeaponAttack
     /// as the verb's <c>verbSourcedMove</c> says, is there when the plan's verb is <see cref="VerbIds.Push"/> (on, and not declined:
     /// <see cref="Plan"/>) and the target is no more than one size larger than <paramref name="user"/>
     /// (<see cref="AbilityUse.TooLarge"/>), and a <paramref name="move"/> declines it: a shift and a push cannot combine, and
-    /// a push and a pull cancel. The verb-moved drop and the cut to 3 are the plan's
+    /// a push and a pull cancel. With <paramref name="farther"/> (M1-21d; VG 6.4 rule 6, VG 7.6, Drive Through) a push of 1 that
+    /// is not verb-sourced comes after every other such part and before every verb-sourced one, with a charge or without: the
+    /// cut to 3 takes a verb's push first, and the move collides. It is no part of the charge.
+    /// The verb-moved drop and the cut to 3 are the plan's
     /// (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId, Nullable{GridPos})"/>).
     /// On a Receive with Receive's Empower line acting (M1-20e) the line's push comes last instead; it raises no
     /// <see cref="VerbFired"/>, as a Receive raises none, and has no size limit, since its text states none.
@@ -1686,7 +1690,7 @@ internal static class WeaponAttack
     /// </summary>
     internal static StepTen StepTenOf(
         RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan,
-        AbilityDefinition? charge = null, TechniqueMove? move = null)
+        AbilityDefinition? charge = null, TechniqueMove? move = null, bool farther = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -1708,7 +1712,7 @@ internal static class WeaponAttack
             })];
         }
 
-        if (!own.IsEmpty)
+        if (!own.IsEmpty || farther)
         {
             var builder = ImmutableArray.CreateBuilder<ForcedPart>();
             var marks = ImmutableArray.CreateBuilder<int>();
@@ -1727,6 +1731,11 @@ internal static class WeaponAttack
                     marks.Add(builder.Count);
                     builder.Add(part);
                 }
+            }
+
+            if (farther)
+            {
+                builder.Add(new ForcedPart(ForcedKind.Push, 1, VerbSourced: false));
             }
 
             foreach (var part in record)
