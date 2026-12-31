@@ -85,6 +85,24 @@ public class OnHitFrameTests
         AssertRoundTrips(s);
     }
 
+    /// <summary>Every list of options that the first question may have loads as it was saved (M1-21e: 3 joins them).</summary>
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(0, 2)]
+    [InlineData(0, 3)]
+    [InlineData(0, 1, 2)]
+    [InlineData(0, 1, 3)]
+    [InlineData(0, 2, 3)]
+    [InlineData(0, 1, 2, 3)]
+    public void Each_list_of_options_loads(params int[] options)
+    {
+        var s = OnHitPending();
+        var hero = s.FindUnit(H)! with { Class = new UnitClass("class.vanguard"), Momentum = new Momentum(F, Momentum.Fresh) };
+        s = s with { Units = s.Units.SetItem(0, hero), Pending = s.Pending! with { Options = [.. options] } };
+        AssertRoundTrips(s);
+        Assert.Equal(options, Snapshot.Load(Snapshot.Save(s)).Pending!.Options);
+    }
+
     [Fact]
     public void A_marker_with_an_OnHit_decision_loads()
     {
@@ -141,9 +159,12 @@ public class OnHitFrameTests
         { "a user with neither the turn nor the opener", "neither holds the turn nor is the opener" },
         { "a foe user", "only the party is asked" },
         { "three options", "holds no momentum on the unit it hit" },
-        { "options out of order", "on-hit decision's options are [0, 1], [0, 2] or [0, 1, 2]" },
-        { "an unknown option", "on-hit decision's options are [0, 1], [0, 2] or [0, 1, 2]" },
-        { "a take without a decline", "on-hit decision's options are [0, 1], [0, 2] or [0, 1, 2]" },
+        { "options out of order", "on-hit decision's options are 0 (decline) and one or more of" },
+        { "an option twice", "on-hit decision's options are 0 (decline) and one or more of" },
+        { "a decline alone", "on-hit decision's options are 0 (decline) and one or more of" },
+        { "an unknown option", "on-hit decision's options are 0 (decline) and one or more of" },
+        { "a take without a decline", "on-hit decision's options are 0 (decline) and one or more of" },
+        { "Practised Hand without a class", "offers Practised Hand, but the user 1 has no class" },
         { "a Moving frame", "a step is suspended with no reaction decision pending" },
         { "before round 1, a user who is not the opener", "neither holds the turn nor is the opener" },
         { "before round 1, a user first in the order who is not the opener", "neither holds the turn nor is the opener" },
@@ -179,7 +200,10 @@ public class OnHitFrameTests
             "a foe user" => Snapshot.Save(OnHitPending(foe: true)),
             "three options" => Edit("\"options\":[0,1],", "\"options\":[0,1,2],"),
             "options out of order" => Edit("\"options\":[0,1],", "\"options\":[0,2,1],"),
-            "an unknown option" => Edit("\"options\":[0,1],", "\"options\":[0,3],"),
+            "an option twice" => Edit("\"options\":[0,1],", "\"options\":[0,1,1],"),
+            "a decline alone" => Edit("\"options\":[0,1],", "\"options\":[0],"),
+            "an unknown option" => Edit("\"options\":[0,1],", "\"options\":[0,4],"),
+            "Practised Hand without a class" => Edit("\"options\":[0,1],", "\"options\":[0,3],"),
             "a take without a decline" => Edit("\"options\":[0,1],", "\"options\":[1,2],"),
             "before round 1, a user who is not the opener" => Snapshot.Save(NotOpener(OnHitPending(beforeRound1: true), [F, H])),
             "before round 1, a user first in the order who is not the opener" =>

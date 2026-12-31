@@ -55,6 +55,8 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 32 (M1-21e): an <c>OnHit</c> decision's <c>options</c> may list 3, a take with Practised Hand, and a weapon
+    /// frame's <c>payer</c> may be <c>PractisedHand</c>; no field is new.
     /// Version 31 (M1-21c): weapon frames carry <c>taken</c> and <c>payer</c>, both null but for the pending kind
     /// <c>OnHitTalent</c>, which is new.
     /// Version 30 (M1-21b): a unit's <c>class</c> carries <c>talents</c> and <c>subclass</c>, null or an id; the log
@@ -104,7 +106,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 31;
+    public const int CurrentVersion = 32;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose

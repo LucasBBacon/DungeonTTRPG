@@ -74,7 +74,7 @@ public class PersistenceTests
 
     /// <summary>The one pin of the save version: a bump edits this and adds an older-version row below.</summary>
     [Fact]
-    public void The_save_version_is_thirty_one() => Assert.Equal(31, Snapshot.CurrentVersion);
+    public void The_save_version_is_thirty_two() => Assert.Equal(32, Snapshot.CurrentVersion);
 
     /// <summary>The positive control for <see cref="SaveText.Log"/>, whose envelope the refusal tests share.</summary>
     [Fact]
