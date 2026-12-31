@@ -31,7 +31,7 @@ public enum ForcedKind
 /// <paramref name="Kind"/>, <paramref name="VerbSourced"/> when it comes from a verb rather than the ability's own effect.
 /// <paramref name="TechniquePush"/> marks a Technique's push (M1-20a-1; VG 3.3 D1, 8.3, 11): a push of an <c>onHit</c>
 /// ability, not verb-sourced. It has the normal size limit (M1-20d; VG 6.5; <c>WeaponAttack.StepTenOf</c>). A part cut to
-/// fit the 3 squares keeps the mark.
+/// fit the 3 squares keeps the mark, and so does one made a pull or a shift (M1-21c; VG 7.6), so the limit holds for it.
 /// </summary>
 public sealed record ForcedPart(ForcedKind Kind, int Squares, bool VerbSourced, bool TechniquePush = false) : ICanonical
 {
@@ -51,8 +51,8 @@ public sealed record ForcedPart(ForcedKind Kind, int Squares, bool VerbSourced, 
 public enum ForcedStop
 {
     /// <summary>
-    /// It moved every square it had; for a shift, it ended on its chosen ring square (the default end, W 7.6), however few
-    /// steps that took.
+    /// It moved every square it had; for a shift, it ended on its ring square (the chosen end, or the default one; W 7.6),
+    /// however few steps that took.
     /// </summary>
     Full,
 
@@ -257,9 +257,11 @@ internal static class ForcedMovement
     /// fixed order. The pick is final: a blocked pick stops the move. A pull next to the source stops
     /// <see cref="ForcedStop.PullReached"/>.</item>
     /// <item>Shift: walks the ring of 8 squares around the source, each step to an 8-adjacent ring square, and ends on
-    /// the first reachable ring square (within 1 to N steps) in the fixed order, the starting square excluded: W 7.6's
-    /// default, "the AI using the fixed square order". A unit not
-    /// on the ring is <see cref="ForcedStop.NotMoved"/>.</item>
+    /// <paramref name="end"/> (M1-21c; W 7.6: "the end square is chosen by the player"), if it is a ring square reachable
+    /// within 1 to N steps, and otherwise moves nobody. Without an <paramref name="end"/> it ends on the first reachable
+    /// ring square in the fixed order, the starting square excluded: W 7.6's default, "the AI using the fixed square
+    /// order". A unit not on the ring is <see cref="ForcedStop.NotMoved"/>. A push or a pull does not read
+    /// <paramref name="end"/>.</item>
     /// <item>Each step: <see cref="StopShort.Before"/> first (<see cref="ForcedStop.StopShort"/>, not early), then
     /// <see cref="Engine.CheckStep"/> (edge, wall, corner cut, unit; stopped early), then the square is entered.</item>
     /// </list>
@@ -267,7 +269,8 @@ internal static class ForcedMovement
     /// or <paramref name="moved"/> is not on the map.
     /// </summary>
     internal static ForcedPlan Plan(
-        RulesContext rules, GameState s, UnitId causer, GridPos source, UnitId moved, ImmutableArray<ForcedPart> parts)
+        RulesContext rules, GameState s, UnitId causer, GridPos source, UnitId moved, ImmutableArray<ForcedPart> parts,
+        GridPos? end = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -289,7 +292,7 @@ internal static class ForcedMovement
         var walk = squares == 0
             ? new Walk(ImmutableArray<GridPos>.Empty, ForcedStop.NotMoved, null, null)
             : kind == ForcedKind.Shift
-                ? ShiftWalk(rules, s, unit, source, squares)
+                ? ShiftWalk(rules, s, unit, source, squares, end)
                 : LineWalk(rules, s, unit, source, squares, kind == ForcedKind.Push);
 
         bool early = walk.Stop is ForcedStop.Wall or ForcedStop.CornerCut or ForcedStop.Edge or ForcedStop.Unit;
@@ -474,10 +477,10 @@ internal static class ForcedMovement
         return new Walk(path.ToImmutable(), ForcedStop.Full, null, null);
     }
 
-    // Shift: a breadth-first walk of the ring around the source, up to `squares` steps, ending on the reachable ring
-    // square first in the fixed row-major order, the start excluded (W 7.6: "the AI using the fixed square order";
-    // no command carries the player's or the AI's own pick in M1-13b).
-    private static Walk ShiftWalk(RulesContext rules, GameState s, Unit unit, GridPos source, int squares)
+    // Shift: a breadth-first walk of the ring around the source, up to `squares` steps, ending on the `chosen` square if it
+    // is reached (M1-21c), or, with none chosen, on the reachable ring square first in the fixed row-major order (W 7.6:
+    // "the AI using the fixed square order"); the start is excluded either way.
+    private static Walk ShiftWalk(RulesContext rules, GameState s, Unit unit, GridPos source, int squares, GridPos? chosen)
     {
         var t0 = unit.Pos;
         if (GridPos.Distance(t0, source) != 1)
@@ -523,7 +526,7 @@ internal static class ForcedMovement
         int end = -1;
         for (int i = 0; i < ring.Length; i++)
         {
-            if (i != start && reached[i])
+            if (i != start && reached[i] && (chosen is not { } wanted || ring[i] == wanted))
             {
                 end = i;
                 break;
@@ -532,7 +535,8 @@ internal static class ForcedMovement
 
         if (end < 0)
         {
-            // Nothing reachable: the first refused step names the stop. A shift never collides, so it names no struck unit.
+            // Nothing reachable, or not the chosen square: the first refused step names the stop. A shift never collides, so
+            // it names no struck unit.
             return firstRefusal is { } f
                 ? f with { Path = ImmutableArray<GridPos>.Empty, Struck = null }
                 : new Walk(ImmutableArray<GridPos>.Empty, ForcedStop.NotMoved, null, null);

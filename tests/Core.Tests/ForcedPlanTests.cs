@@ -289,6 +289,40 @@ public class ForcedPlanTests
         Assert.False(plan.Collides);
     }
 
+    /// <summary>
+    /// M1-21c: a chosen end is where the shift goes, if the walk reaches it (W 7.6, "the end square is chosen by the player"). From
+    /// the east of the source one step reaches four squares of the ring, and no other square of it.
+    /// </summary>
+    [Fact]
+    public void A_shift_ends_on_the_chosen_square_or_nowhere()
+    {
+        var s = State(Open(5, 5), P(2, 2), P(3, 2));
+        foreach (var end in ForcedMovement.Neighbours(P(2, 2)))
+        {
+            var plan = ForcedMovement.Plan(RulesContext.Empty, s, Causer, P(2, 2), Moved, [Shift(1)], end);
+            bool near = end != P(3, 2) && GridPos.Distance(end, P(3, 2)) == 1;
+            Assert.Equal<GridPos>(near ? [end] : [], plan.Path);
+            Assert.Equal(near ? ForcedStop.Full : ForcedStop.NotMoved, plan.Stop);
+            Assert.False(plan.Collides || plan.StoppedEarly);
+        }
+
+        // Two steps, and the walk goes the way that is open. A square that a unit stands on is refused, though others are free.
+        var walled = State(GridMap.Parse(".....", "..#..", ".....", ".....", "....."), P(2, 2), P(3, 2));
+        Assert.Equal<GridPos>([P(2, 3), P(1, 3)], ForcedMovement.Plan(RulesContext.Empty, walled, Causer, P(2, 2), Moved, [Shift(2)], P(1, 3)).Path);
+        var taken = State(Open(5, 5), P(2, 2), P(3, 2), P(3, 3));
+        var refused = ForcedMovement.Plan(RulesContext.Empty, taken, Causer, P(2, 2), Moved, [Shift(1)], P(3, 3));
+        Assert.Equal((0, ForcedStop.Unit, false, null), (refused.Path.Length, refused.Stop, refused.Collides, refused.Struck));
+    }
+
+    /// <summary>A push does not read the chosen end, and nor does a shift that a push drops.</summary>
+    [Fact]
+    public void A_chosen_end_is_a_shifts_alone()
+    {
+        var s = State(Open(6, 5), P(2, 2), P(3, 2));
+        var plan = ForcedMovement.Plan(RulesContext.Empty, s, Causer, P(2, 2), Moved, [Push(1), Shift(1)], P(2, 1));
+        Assert.Equal((ForcedKind.Push, P(4, 2)), (plan.Kind, plan.Path.Single()));
+    }
+
     [Fact]
     public void Push_and_pull_cancel_and_a_shift_with_them_is_dropped()
     {

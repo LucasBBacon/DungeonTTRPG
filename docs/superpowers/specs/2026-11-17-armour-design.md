@@ -967,12 +967,12 @@ Step, Forewarned, Hailguard; Weave, Overlap and cover are M2):
   read once in `WeaponAttack.Plan` into `AttackPlan.CritGuard` (a
   distinct `CritGuard(Armour, Pool)` record), and
   `WeaponAttack.AtStepSix` clears `Crit` (keeping `Hit`) in `Struck`, in
-  `ContinueOnHit` after its `Replan`, and in `CleaveStruck` **(lead's
-  calls 1 and 2)**.
+  `Resolution.Reopen` after its `Replan` (the resume of either question of
+  a hit, since M1-21c), and in `CleaveStruck` **(lead's calls 1 and 2)**.
 - **The spend comes after the last Replan:** `Resolution.CritGuardSpent`
   spends one charge in `LandWeapon` after `RecordAttackFacts` and in
-  `CleaveStruck`, so an attack suspended on an OnHit, Parry or Cleave ask
-  keeps its guard on resume and spends once **(lead's call 1)**. A
+  `CleaveStruck`, so an attack suspended on an OnHit, OnHitTalent, Parry
+  or Cleave ask keeps its guard on resume and spends once **(lead's call 1)**. A
   natural 20 with nothing to double still spends **(lead's call 21)**.
 - **A downgrade rolls n dice, not 2n** **(lead's call 9)**. A downgraded
   natural 20 on a Skewer primary still auto-hits the second unit, which

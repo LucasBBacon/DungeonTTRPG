@@ -1080,6 +1080,17 @@ one of the three or Prone is held. A hero whose bonus action is denied
 has no Patch Up: Stunned, or Dazed after its action. Decided by the lead
 under the owner's standing delegation.
 
+**As built in M1-21c** (`PushChoice`), Pivot at rank I: once Press is
+paid for, with a Technique or with Momentum, and before the damage, the
+hit asks how the target moves: the push, a pull of as many squares, or a
+shift of 1 to a square the player picks. The push is always listed. A
+pull or a shift is listed if it would move the target, and a pull also if
+it would collide. With the push alone nothing is asked. A pull or a shift keeps
+Press's size limit and leaves out the weapon's own Push, its `VerbFired`
+included. A Cleave's hit asks in the same way. The strike that opens a
+fight asks too; on another unit's turn Press pushes. Decided by the lead
+under the owner's standing delegation.
+
 **Level 2, M2:** Drive Through, Pivot, **Low Cut** (adds). Grim Resolve
 moves to level 7.
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
@@ -1671,18 +1672,21 @@ internal static class WeaponAttack
     /// 7.2's (:702-705): the record's non-verb parts, the charge's non-verb parts, the record's verb parts, the charge's
     /// verb parts, then Push's verb part. A charge's part marked <see cref="ForcedPart.TechniquePush"/> (M1-20d; VG 6.5, Press:
     /// "normal size limit") is left out when the target is more than one size larger than <paramref name="user"/>
-    /// (<see cref="AbilityUse.TooLarge"/>); any other part of a charge has no limit. Push's part, a push of <see cref="PushSquares"/> verb-sourced as the verb's
-    /// <c>verbSourcedMove</c> says, is there when the plan's verb is <see cref="VerbIds.Push"/> (on, and not declined:
+    /// (<see cref="AbilityUse.TooLarge"/>); any other part of a charge has no limit. With a <paramref name="move"/>
+    /// (M1-21c; VG 7.6, Pivot) each such marked part is that move instead, still marked: a pull of the part's own squares,
+    /// or a shift of <see cref="TechniqueMove.ShiftSquares"/>. Push's part, a push of <see cref="PushSquares"/> verb-sourced
+    /// as the verb's <c>verbSourcedMove</c> says, is there when the plan's verb is <see cref="VerbIds.Push"/> (on, and not declined:
     /// <see cref="Plan"/>) and the target is no more than one size larger than <paramref name="user"/>
-    /// (<see cref="AbilityUse.TooLarge"/>); the verb-moved drop and the cut to 3 are the plan's
-    /// (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId)"/>).
+    /// (<see cref="AbilityUse.TooLarge"/>), and a <paramref name="move"/> declines it: a shift and a push cannot combine, and
+    /// a push and a pull cancel. The verb-moved drop and the cut to 3 are the plan's
+    /// (<see cref="Resolution.ForcedPlanOf(RulesContext, GameState, UnitId, ImmutableArray{ForcedPart}, UnitId, Nullable{GridPos})"/>).
     /// On a Receive with Receive's Empower line acting (M1-20e) the line's push comes last instead; it raises no
     /// <see cref="VerbFired"/>, as a Receive raises none, and has no size limit, since its text states none.
     /// Resolution reads it after step 9, and the preview on the paid state (assuming the target survives step 8).
     /// </summary>
     internal static StepTen StepTenOf(
         RulesContext rules, GameState s, UnitId user, UnitId target, AbilityDefinition ability, AttackPlan plan,
-        AbilityDefinition? charge = null)
+        AbilityDefinition? charge = null, TechniqueMove? move = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -1696,6 +1700,14 @@ internal static class WeaponAttack
         ImmutableArray<ForcedPart> own = charge is null || charge.ForcedMovement.IsDefault ? []
             : tooLarge ? charge.ForcedMovement.RemoveAll(part => part.TechniquePush)
             : charge.ForcedMovement;
+        if (move is not null)
+        {
+            own = [.. own.Select(part => !part.TechniquePush ? part : part with
+            {
+                Kind = move.Kind, Squares = move.Kind == ForcedKind.Shift ? TechniqueMove.ShiftSquares : part.Squares,
+            })];
+        }
+
         if (!own.IsEmpty)
         {
             var builder = ImmutableArray.CreateBuilder<ForcedPart>();
@@ -1745,7 +1757,7 @@ internal static class WeaponAttack
         }
 
         if (plan.Verb is not { } verb || !string.Equals(verb.Id, VerbIds.Push, StringComparison.Ordinal)
-            || s.FindUnit(user) is null || s.FindUnit(target) is null || tooLarge)
+            || s.FindUnit(user) is null || s.FindUnit(target) is null || tooLarge || move is not null)
         {
             return new StepTen(parts, null, chargeParts);
         }

@@ -846,7 +846,7 @@ public class CleaveTests
         Assert.Equal(new ExploitApplied(H, 1, 6, false), closed.Events[^2]);
 
         string json = Snapshot.Save(asked.State);
-        Assert.Contains("\"secondary\":3,\"primaryExploit\":1}", json);
+        Assert.Contains("\"secondary\":3,\"primaryExploit\":1,\"taken\":null,\"payer\":null}", json);
         var loaded = Snapshot.Load(json);
         Assert.Equal(json, Snapshot.Save(loaded));
         foreach (int option in new[] { Resolution.Take, Resolution.Decline })

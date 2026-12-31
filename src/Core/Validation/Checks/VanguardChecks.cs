@@ -51,7 +51,7 @@ public sealed class HewCeilingCheck : ClassLayerCheck
     private const int CollidingUnits = 2;
     private const string Collision = "collision.enable";
     private const string Push = ClassEffectKinds.Push;
-    private const string Pull = "forcedMovement.pull";
+    private const string Pull = ClassEffectKinds.Pull;
 
     /// <summary>The check.</summary>
     public HewCeilingCheck()

@@ -165,6 +165,10 @@ CN 7.3–7.4, 11–16; IR-4; TK-11 to TK-17; DH-41, DH-44.
 - Carried from M1-18c: Hungering (DH 12.1; weapons design 18.2, wave M2),
   a small heal when its holder drops a unit. W 22's M2 list does not name
   it.
+- Carried from M1-21c: Hook's shift (W 7.1, 7.6) lets the player choose
+  the end square. `ForcedMovement.Plan` takes it as `end`; without one the
+  engine uses the fixed square order. `PushChoice` acts on a Technique's
+  marked push alone, so Hook needs its own question.
 
 **Preconditions:** the AB owner answers whether an area rolls damage
 once or per target (record 7 item 14), and whether a Minion that
@@ -370,7 +374,9 @@ Carried from M1-20f, the clauses of Momentum that need this step's records (VG 6
   unit's turn, so it does neither too. `MomentumRules.Set` asks only whose turn it is, so the first reaction attack that
   can happen on the hero's own turn needs a check of its own there.
 - The Square Up II pairing (VG 6.4 rule 2) lets a cash-in join a paid Square Up on one hit. `Resolution.ContinueOnHit`
-  ends a hit's questions at the first take, paid or free.
+  ends a hit's questions about its charges at the first take, paid or free. Since M1-21c a taken Press may ask once more, how
+  it moves the target (Pivot), and the hit then lands from `Resolution.ContinueOnTalent`. The frame names one `Taken` and one
+  `Payer`, so a paired charge needs a place there and an order against that question.
 - `naturalHighFree`, `surge.ramFree` and Arsenal's payable line are free effects too: one a hit, the player picks, and
   none of them sets Momentum.
 
@@ -419,6 +425,16 @@ Carried from M1-21b:
 - A named `Cure` that the tick's own turn-start step ends refuses the use, with nothing spent. No M1 record gives Dazed,
   Frightened or Bleeding such a window. An unnamed use at full HP whose only condition ends there is refused `FullHealth` in
   the same way; the preview says yes in both.
+
+Carried from M1-21c:
+- Pivot shifts 1 square (`TechniqueMove.ShiftSquares`) and 2 from rank II (VG 7.6), where one square may be reached in two
+  ways. The rank of Press, once an option's rank reaches its ability, gives the figure. From rank II the player also chooses
+  the distance of the push and of the pull (VG 6.5, 7.6: "up to"); the options hold one push and one pull today, so they need
+  more numbers or a further answer.
+- For a Wrecker, Pivot changes Ram (VG 7.6): `PushChoice.TalentOn` finds a talent by the one option its `modifies` names, so
+  Ram needs a second name or a rule. A pulled Ram keeps its Prone save if it stops early; a shifted one makes none.
+- `PushChoice` acts on the push marked `techniquePush` alone. A talent with `forcedMovement.pull` or `.shift` whose `modifies`
+  is a feature, or an option without such a push, loads and does nothing. Of two such talents on one option the first acts.
 
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
@@ -968,6 +984,11 @@ with those above.
 Carried from M1-21b: a load accepts talents and a subclass that the class's ladder does not offer, or more talents than it
 gives. The first question about the unit's picks then throws (`InvalidOperationException` from `Classes.Picks`, naming the
 unit and the pick, or the two counts). This step decides on such files with those above.
+
+Carried from M1-21c: a load checks a saved question about a talent (`OnHitTalent`) by its shape, so it accepts options that
+the hit does not have and a talent that does not change the charge. The answer then throws (`InvalidOperationException` from
+`Resolution.ContinueOnTalent`). A payer changed from Momentum to Paid loads and gives Momentum. A first question rewritten as
+this one loads too: its Press lands unpaid and gives Momentum. This step decides on such files with those above.
 
 **Done when:**
 - [ ] `SlotEquivalence`, kill-fuzz, `LoadPathKillFuzz`,

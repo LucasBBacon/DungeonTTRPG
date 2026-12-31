@@ -4961,7 +4961,7 @@ Carries, each also in its step:
 - To M1-20e (built): weapon properties that already give what their verb's Empower line gives (Heavy Push, Paired Throw,
   Long Skewer, Wide Cleave, and Lunge Guard once it is on items). Vanguard 6.5 says Empower is "greyed when no line
   fires"; the M1-20e plan decides whether such an overlap counts. [It does not count as firing: M1-20e call 3]
-- To M1-21: Drive Through and Pivot read `techniquePush`.
+- To M1-21: Drive Through and Pivot read `techniquePush`. [Pivot: built in M1-21c]
 - To M2-02 and every step that adds a condition record: its row in the equivalence table. A condition defined in code has none.
 - To M2-04: `onEvent:<id>`; the rank validators; Parry's line and the VG-18 ruling; `subject` and `trigger` on the lines.
 - To M2-13: `contactRate` and the contact term of `HewCeiling`.
@@ -5605,7 +5605,7 @@ Plan calls (the plan gives the reasons):
 |---|---|---|
 | VG 6.4 | rules 1, 2 and 4; rule 5's `never`, `ifKills`, `always`; the 3-square sum with Press | rule 3 (free effects): M1-20f (built: the cash-in), M1-21; `ask`: M1-25; rule 5 on a Cleave's hit off-turn: M1-23; rule 7: no rule in play reads `hewUseCap`; it holds while the cap equals the pool (T3-M4 of M1-20a-1), and its reader comes with Fresh Reserves, M2-04, with a box |
 | VG 6.5 | Press, Hew at rank I | Empower: M1-20e (built); rank II: M2-04 |
-| VG 3.3 D1 | the mark's first reader, and the converse check | Drive Through, Pivot: M1-21 |
+| VG 3.3 D1 | the mark's first reader, and the converse check | Pivot: M1-21c (built); Drive Through: M1-21d |
 | W 7.5 | step 7 and step 8 of a charge; step 7 of a Cleave | the record's own parts on a Cleave: M1-22 |
 
 Carries, each also in its step: M1-20e, built (the tests its grant edits, `ChargeVoid`, the figure in Push's text);
@@ -5738,7 +5738,8 @@ answer 21, since Empower deals no damage. The owner has not ruled on the rest.
 
 FYIs for the owner (no answer needed):
 - A weapon's own charge (Thunderous), Empower, Hew and Press are asked about one after the other, in this order; the first
-  one taken ends the hit's questions. One panel is M1-25's.
+  one taken ends the hit's questions. One panel is M1-25's. [Since M1-21c a Press taken by a hero with Pivot asks once more,
+  how it moves the target.]
 - The attack preview still shows the attack with every charge declined. It does show what a mark changed: a pried foe's AC,
   a Nick throw's normal roll. The preview of a foe's opportunity attack is refused while the Lunge line holds that foe back.
 - A linked class ability that no row grants now fails the build (`content.CL122.UngrantedClassLink`). The roadmap said the
@@ -6075,7 +6076,7 @@ carries are the lead's decisions. The owner has not ruled on them, and each can 
 6. **The texts of Pivot and Drive Through say more than the design.** Pivot works on the hero's own turn only, because a
    reaction cannot ask a question before M1-25. A pull or a shift by Pivot also declines the weapon's own Push; without that,
    Pivot would do nothing with the starting warhammer. Drive Through needs a target that the Shove can reach, 1 square away.
-   The rules come in M1-21c and M1-21d.
+   The rules come in M1-21c (Pivot, built) and M1-21d.
 
 The three new checks:
 
@@ -6155,7 +6156,7 @@ retired).
 
 | Id | Built in M1-21a | Left |
 |---|---|---|
-| VG 7.6 | the three level-2 records and their texts | the effects: M1-21b (Grim Resolve, built), M1-21c (Pivot), M1-21d (Drive Through); the menus of level 7 and 10, Low Cut: M2-04 |
+| VG 7.6 | the three level-2 records and their texts | the effects: M1-21b (Grim Resolve, built), M1-21c (Pivot, built), M1-21d (Drive Through); the menus of level 7 and 10, Low Cut: M2-04 |
 | VG 7.9 | two turn allowances; `TurnAllowanceNoDamage` | their use: M1-21d, M1-21e; the other allowances and the allow-list: M2-04 |
 | VG 8.1, CL 7.3 | the Weaponmaster's record with Practised Hand | the effect: M1-21e; verb borrow: M2-04 |
 | VG 6.4 rule 6 | `sharesToppleCount` on Topple | on Drive Through: M1-21d; the other sources: M2-04 |
@@ -6229,7 +6230,7 @@ entries, 344 retired).
 
 | Id | Built in M1-21b | Left |
 |---|---|---|
-| VG 7.6 | Grim Resolve | Pivot: M1-21c; Drive Through: M1-21d; Grim Resolve II: M2-04 |
+| VG 7.6 | Grim Resolve | Pivot: M1-21c (built); Drive Through: M1-21d; Grim Resolve II: M2-04 |
 | VG 7.9 | a turn allowance is held through its pick | its use: M1-21d, M1-21e |
 | VG 13.1, CL 7.3, 7.4 | the picks in the state, the save and the digest | the choice of them: M1-21f |
 
@@ -6243,6 +6244,68 @@ still holds out of combat, one new case, and document lines. A second review of 
 corrected.
 
 Next step after merge: M1-21c (the second question of a hit, and Pivot).
+
+### M1-21c notes for owners
+
+M1-21c ([plan](../superpowers/plans/2026-12-30-m1-21c-pivot.md)). PR: [#151](https://github.com/LucasBBacon/DungeonTTRPG/pull/151). It is the third of six PRs for M1-21.
+
+**What was built.** The talent Pivot. When a hero with it hits on its own turn and takes Press, the game asks how the target
+moves: push it, pull it, or shift it 1 square around the hero to a square the player picks. It works on a Cleave's hit too.
+**Nothing changes in play yet:** no hero reaches level 2 before M1-21f, so only tests hold the talent, and a hero without it
+plays as before. Rules 44, save 31: older saves and command logs no longer load. No Done-when box of M1-21 is ticked.
+
+**Told to the owner, decided by the lead under the owner's standing delegation.** The points below and the plan calls are the
+lead's decisions. The owner has not ruled on them, and each can still be changed.
+1. **Press is paid first, and the question comes after.** There is no way back from it: the least it does is the push. It
+   comes before the damage, so a hit that then kills has moved nobody, as with Press today.
+2. **A pull or a shift takes the weapon's own push off the hit.** With the starting warhammer the push goes 2 squares and the
+   shift 1.
+3. **Only moves that do something are listed.** A target next to the hero cannot be pulled; one 2 squares away cannot be
+   shifted. A pull that another unit blocks is listed, since it deals the collision's 2 damage to both. If only the push is
+   left, the hit asks nothing and pushes. The push is always listed, also where it would move nobody: from M1-30, a target
+   that a push would stop at once before a trap can still be pulled or shifted.
+4. **Press for Momentum asks too,** and gives no new Momentum, as before.
+5. **On another unit's turn Press always pushes.** A reaction cannot ask before M1-25. The strike that opens a fight, before
+   round 1, counts as the hero's own turn, so it asks.
+
+Plan calls, in short (the plan gives the reasons):
+1. The question is a decision of its own kind, `OnHitTalent`, on the frame of the hit, which names the charge taken and what
+   paid for it. The answer pays nothing.
+2. Save 31 with the frame's two fields; rules 44 with Pivot, though no new run reaches it before M1-21f.
+3. The talent is found by the option it modifies and that option's ability, and its record says which moves it offers.
+4. Option 0 pushes, 1 pulls, and 2 to 9 shift to the 8 squares around the hero, row by row.
+5. The chosen move replaces the part marked `techniquePush` and keeps the mark, so Press's size limit holds.
+6. The offer is planned with the weapon's push already left out.
+7. The answer works out the options again, and throws if the saved question lists others.
+8. The preview is unchanged: it shows an attack with every charge declined.
+
+Behaviour changes: none for a hero without Pivot. Every older test keeps its expected values, but for the two new fields in a
+saved frame, the two version pins, and Pivot's row in `GrimResolveReplayTests`, which says that no other pick acts.
+
+Test numbers that moved: Core.Tests 10,055 → 10,160 (by task: 10,081, 10,085, 10,149, 10,158, 10,158; the fix wave: 10,160); Analyzers.Tests 308,
+unchanged. New files: `OnHitTalentFrameTests`, `PivotTests`, `PivotCleaveTests`, `PivotReplayTests`, `PivotKit`. The content did
+not change, so the content hashes and the name list did not move.
+
+| Id | Built in M1-21c | Left |
+|---|---|---|
+| VG 7.6 | Pivot on Press, rank I | a shift of 2 from rank II, and Pivot on Ram: M2-04; Drive Through: M1-21d |
+| VG 3.3 D1 | a second reader of `techniquePush` | Drive Through: M1-21d |
+| W 7.6 (W-8) | the player's choice of a shift's end | Hook's shift: M2-03 |
+
+Carries, each also in its step: M1-21d and M1-21e (in M1-21); M1-23 (the suggestion's price of each move); M1-25 (the question
+on screen, and Pivot off turn); M1-30 (a push that stops short, with Pivot); M1-35 (what the listed squares
+tell of a Hidden unit); M1-38 (the bot's answer); M2-03 (Hook's shift);
+M2-04 (the ranks, Ram, two talents on one push); M2-23 (a saved question that the hit does not have).
+
+Final review: three areas (the rules in play, the state and the saves, the documents), nothing blocking and three minors: one
+comment and two older sentences in the documents. One reviewer played 40,000 random attacks with all 27 weapons against a
+separate calculation of the options and their ends, and found no difference; another saved and loaded at 2,555 questions.
+They were closed in one fix wave and one documents commit, with all but three minors of the task reviews. Of those, a taken
+charge that only a weapon grants is carried to M1-21d. Two stay, since nothing in play reaches them: the stop of a shift whose
+chosen square is refused may name another square's obstacle, and `TechniqueMove` accepts a shift without an end. A second
+review of the fixes confirmed them.
+
+Next step after merge: M1-21d (Drive Through).
 
 ### AR 17.1 on the M1 data
 
@@ -6396,4 +6459,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-21c, the second question of a hit and Pivot, of [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), once M1-21b is merged.
+**Next step to start:** M1-21d, Drive Through, of [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), once M1-21c is merged.

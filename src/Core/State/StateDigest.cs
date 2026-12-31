@@ -422,12 +422,13 @@ public static class StateDigest
     // 20 the mode by its log name, 21 the weapon instance, 22 the roll ability by name (each absent for another ability
     // and the weapon absent unarmed), 23 the aim bit (false for another ability). Fields 24 to 26 are M1-16c-2's: 24 the
     // verb opt-out bit, 25 Cleave's second target (absent unless set), 26 the primary's Exploit dice (false, absent and 0
-    // for a frame that does not set them).
+    // for a frame that does not set them). Fields 27 and 28 are M1-21c's: 27 the charge already taken, 28 what paid for it by
+    // name (both absent but for an OnHitTalent frame).
     private sealed class FrameRecord(AbilityFrame f) : ICanonical
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(27);
+            w.BeginRecord(29);
             w.Int32(0, f.User.Value);
             w.String(1, f.AbilityId);
             var (tag, units, point, aim) = f.Target switch
@@ -468,6 +469,10 @@ public static class StateDigest
             w.Bool(24, f.DeclineVerb);
             w.OptionalInt32(25, f.Secondary?.Value);
             w.Int32(26, f.PrimaryExploit);
+            w.OptionalString(27, f.Taken);
+            w.OptionalString(28, f.Payer is { } payer
+                ? Enum.GetName(payer) ?? throw new ArgumentException($"Unknown payer {payer}.", nameof(f))
+                : null);
 
             w.EndRecord();
         }

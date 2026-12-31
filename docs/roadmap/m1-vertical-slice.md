@@ -2998,7 +2998,9 @@ and 7; rules 42, save 29: nothing in play changes). **M1-21b:** the
 picks on `UnitClass`, and Grim Resolve (no box; rules 43, save 30). [built
 in M1-21b, [plan](../superpowers/plans/2026-12-30-m1-21b-grim-resolve.md)]
 **M1-21c:** the second
-question of a hit, and Pivot (no box). **M1-21d:** Drive Through (box
+question of a hit, and Pivot (no box; rules 44, save 31). [built in
+M1-21c, [plan](../superpowers/plans/2026-12-30-m1-21c-pivot.md)]
+**M1-21d:** Drive Through (box
 8). **M1-21e:** Practised Hand (boxes 9 and 10). **M1-21f:** experience,
 the Top-up and the level-ups (boxes 1, 2, 3 and 5; 3 and 5 in part,
 since no command sets the flag before M1-35, which then gets a Done-when
@@ -3011,7 +3013,8 @@ the PR that takes it, in brackets.
   level-scaled (ENM 16, clamped 50–150%, FloorDiv per share), paid once.
   [M1-21f]
 - Level 2 talent card: Drive Through, Pivot, Grim Resolve. [the records:
-  M1-21a; the effects: M1-21d, M1-21c and M1-21b (Grim Resolve, built);
+  M1-21a; the effects: M1-21d, M1-21c (Pivot, built) and M1-21b (Grim
+  Resolve, built);
   the card: M1-21f]
 - Level 3 subclass card (Weaponmaster, the only M1 subclass): Practised
   Hand. [the record: M1-21a; the effect: M1-21e; the card: M1-21f]
@@ -3084,7 +3087,7 @@ the PR that takes it, in brackets.
   part of a plan whose `AttackPlan.Empowered` is Push's, and Receive's
   line is the last part of a Receive's plan whose `Empowered` is
   Receive's. The talent reads `AttackPlan.Empowered`, not the mark.
-  [Pivot: M1-21c; Drive Through: M1-21d; Practised Hand: M1-21e]
+  [Pivot: built in M1-21c; Drive Through: M1-21d; Practised Hand: M1-21e]
 - Carried from M1-20f (VG 6.4 rule 3, 6.7): Practised Hand and a
   Momentum cash-in are two free effects, and a hit takes one. The step-7
   question offers a free take as its option 2 (`Resolution.TakeFree`),
@@ -3136,7 +3139,8 @@ the PR that takes it, in brackets.
     `ClassPickTests`, `GrimResolveTests`]
   - to M1-21c: `talent.vanguard.pivot` names no distance and says
     nothing of the weapon's own push; its text already says that the
-    weapon does not also push;
+    weapon does not also push; [built in M1-21c: `PivotTests`,
+    `PivotCleaveTests`]
   - to M1-21d: `sharesToppleCount` for Drive Through's Prone (VG 6.4
     rule 6). The talent record refuses the field until its reader is
     built;
@@ -3153,7 +3157,7 @@ the PR that takes it, in brackets.
     allowance; no talent id is in the code.
     `GrimResolveReplayTests.A_fight_without_Patch_Up_is_the_same_with_any_picks`
     holds that no pick but Grim Resolve acts: each of these steps takes
-    its own pick out of it;
+    its own pick out of it; [Pivot's row went in M1-21c]
   - to M1-21f: the level-up writes `UnitClass.Talents` (sorted by id) and
     `Subclass`. A load refuses a talent at level 1 and a subclass below
     level 3, so the level rises before the pick is stored; a unit that
@@ -3163,6 +3167,22 @@ the PR that takes it, in brackets.
     level-up, and Grim Resolve is then first reached in play;
   - to M1-21f: `HitPoints.RaiseLevel` heals a unit at 0 HP. No unit
     stands at 0 HP in M1; Downed is M2-02's.
+- Carried from M1-21c:
+  - to M1-21d: Drive Through asks in the same place as Pivot, after the
+    charge is paid and before step 8, with the same decision
+    (`DecisionKind.OnHitTalent`, the talent as the frame's `Candidate`)
+    and the same two fields (`Taken`, `Payer`). The load accepts any
+    talent the hero holds and any two options or more that ascend from
+    0. `Resolution.ContinueOnTalent` takes every such question for
+    Pivot's (`PushChoice`): it learns to tell the talents apart, as does
+    the place in `ContinueOnHit` that asks. A hero has one talent in M1;
+  - to M1-21d: a load wants `Taken` to be an ability the hero holds, so
+    a weapon's own `onHit` charge cannot stand there;
+  - to M1-21e: `ChargePayer` gains `PractisedHand`. The landing still
+    takes a flag `free`, which `ContinueOnTalent` reads from the payer
+    (`Momentum`); this step passes the payer itself. A load refuses a
+    frame paid with Momentum if the hero still holds one, which is not
+    so for Practised Hand.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -3616,6 +3636,12 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   heal. `AbilityPreview.Heal` gives what the use ends (`Cures`, `Ends`)
   and `Stands`; the party suggestion prices them, and names a `Cure`
   where the first of the list is not the best.
+- Carried from M1-21c: a hit may ask a second question
+  (`DecisionKind.OnHitTalent`), whose options are the push, the pull and
+  the squares of a shift that act. The party suggestion prices each by
+  where the target ends and by a collision, and knows that a pull or a
+  shift leaves out the weapon's own Push. A foe holds no talent, so none
+  of its hits asks.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -3930,6 +3956,14 @@ Old Ragged in a hand-built room.
 - Carried from M1-21a: when `ask` works off turn, Pivot may be offered
   on a reaction attack too, and `talent.vanguard.pivot.text` then loses
   "On your own turn".
+- Carried from M1-21c: the question about Pivot
+  (`DecisionKind.OnHitTalent`): option 0 pushes, 1 pulls, and 2 to 9
+  shift the target to the 8 squares around the hero, row by row
+  (`PushChoice`). The player picks the square on the map; until then
+  `DecisionPanel.Label` shows "Option n", and only the first three
+  options have a key (`OptionActions`). The panel says that Press is
+  paid for already and that a pull or a shift leaves out the weapon's own
+  push.
 - Carried from M1-21b: Patch Up's button with Grim Resolve needs a way to
   choose the condition when the hero holds two or more of Dazed,
   Frightened and Bleeding: it sets `UseAbilityCommand.Cure`; unset, the
@@ -4131,6 +4165,11 @@ ruling 5: no trap placed, so D-22 and D-23 do not touch M1) and D-10
   push then moves nobody and nothing collides. Today only the test seam
   `RulesContext.StopShortSquares` makes such a square; this step's
   trigger squares are the first in play, and M1-35's arena lock the next.
+- Carried from M1-21c: with Pivot a Press whose push stops short at once
+  may still pull or shift the target (`PushChoice.Options`), and today it
+  is offered and asked about. If this step stops offering a push that
+  moves nobody, it keeps Press for a hero whose talent has another move
+  that acts, or says why not. M1-35's arena lock is the same case.
 - Carried from M1-19a: each requirement or gate field on a record this
   step ships joins `ClassGatedContentCheck`, with its file in the check's
   `Reads` (CL 12.2: no content is gated by class).
@@ -4480,6 +4519,10 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
   triggers (the `StopShort` reasons), with M1-30.
 - Carried from M1-20d (final review, CD-1): Press or Keep Back paid for a
   push that the arena lock stops at once, with M1-30, which has the box.
+- Carried from M1-21c: the squares that Pivot lists can give away a Hidden
+  unit: its square is missing from the shifts, and a pull that it blocks
+  is listed as a collision. When this step settles what the player may
+  know, it settles `PushChoice.Options` too.
 - Carried from M1-16e-4:
   - the Kiter's Step square against the arena lock and trap triggers,
     with M1-30;
@@ -4703,6 +4746,8 @@ early"; win rate = Descend from floor 1 (D-08).
   share of Momentums that are cashed in (`MomentumCashedIn` over
   `MomentumGained`) is compared with the 55% that the scorer's term
   assumes.
+- Carried from M1-21c: the bot answers `DecisionKind.OnHitTalent` too; a
+  fight waits for it. Option 0 is always there.
 
 **Done when:**
 - [ ] `Floor1BossSustain` passes (BUILD).
