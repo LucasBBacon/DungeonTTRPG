@@ -6387,7 +6387,7 @@ Next step after merge: M1-21e (Practised Hand).
 
 ### M1-21e notes for owners
 
-M1-21e ([plan](../superpowers/plans/2026-12-31-m1-21e-practised-hand.md)). PR: <!-- LEAD: PR link -->. It is the fifth of six PRs for M1-21.
+M1-21e ([plan](../superpowers/plans/2026-12-31-m1-21e-practised-hand.md)). PR: [#153](https://github.com/LucasBBacon/DungeonTTRPG/pull/153). It is the fifth of six PRs for M1-21.
 
 **What was built.** Practised Hand, the Weaponmaster's feature. Once per round, a hit with a verb that has an Empower line may
 take that line without a Technique. On the hero's own turn it is one more answer to the question a hit asks already: no, pay,
