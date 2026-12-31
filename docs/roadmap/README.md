@@ -6309,7 +6309,7 @@ Next step after merge: M1-21d (Drive Through).
 
 ### M1-21d notes for owners
 
-M1-21d ([plan](../superpowers/plans/2026-12-31-m1-21d-drive-through.md)). PR: <!-- LEAD: PR link -->. It is the fourth of six PRs for M1-21.
+M1-21d ([plan](../superpowers/plans/2026-12-31-m1-21d-drive-through.md)). PR: [#152](https://github.com/LucasBBacon/DungeonTTRPG/pull/152). It is the fourth of six PRs for M1-21.
 
 **What was built.** The talent Drive Through. Once per round, when a hero with it hits on its own turn and pushes the target
 with Press, or with Empower on a weapon with Push, the game asks whether the hit also Shoves it: no, for Prone, or for one
