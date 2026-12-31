@@ -15,7 +15,9 @@ namespace Dungeon.Core.ClassModel;
 /// that offers it names it in its ladder; the talent names no class.
 /// <paramref name="Modifies"/> is the feature or the option it changes, whose trigger it has, or null;
 /// <paramref name="Pool"/> is the turn allowance it spends (VG 7.9), or null; <paramref name="Ends"/> lists the conditions that
-/// <see cref="ClassEffectKinds.EndCondition"/> may end, in the order in which they are tried, and is empty without that kind.
+/// <see cref="ClassEffectKinds.EndCondition"/> may end, in the order in which they are tried, and is empty without that kind;
+/// <paramref name="SharesToppleCount"/> says that the Prone of its <see cref="ClassEffectKinds.ShoveFree"/> counts with
+/// Topple's, once per round per target (VG 6.4 rule 6), and is false without that kind.
 /// </summary>
 public sealed record TalentDefinition(
     string File,
@@ -26,13 +28,14 @@ public sealed record TalentDefinition(
     EffectTrigger Trigger,
     string? Modifies,
     string? Pool,
-    ImmutableArray<string> Ends)
+    ImmutableArray<string> Ends,
+    bool SharesToppleCount)
     : ContentRecord(File, Id)
 {
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
-        w.BeginRecord(8);
+        w.BeginRecord(9);
         w.String(0, Id);
         w.Enum(1, Wave);
         w.List(2, EffectKinds, (iw, kind) => iw.String(0, kind));
@@ -41,6 +44,7 @@ public sealed record TalentDefinition(
         w.OptionalString(5, Modifies);
         w.OptionalString(6, Pool);
         w.List(7, Ends, (iw, condition) => iw.String(0, condition));
+        w.Bool(8, SharesToppleCount);
         w.EndRecord();
     }
 }
@@ -48,7 +52,8 @@ public sealed record TalentDefinition(
 /// <summary>
 /// The talent records, <c>classes/talents.json</c>: <c>{"talents": [...]}</c>, one <see cref="TalentDefinition"/> per talent,
 /// ids starting <c>talent.</c>. Required: <c>id</c>, <c>wave</c>, <c>effectKinds</c>, <c>subject</c> and <c>trigger</c>;
-/// optional: <c>modifies</c>, <c>pool</c> and <c>ends</c>. Refused at <c>$.talents[i].&lt;key&gt;</c>:
+/// optional: <c>modifies</c>, <c>pool</c>, <c>ends</c> and <c>sharesToppleCount</c> (false). Refused at
+/// <c>$.talents[i].&lt;key&gt;</c>:
 /// <list type="bullet">
 /// <item>no effect kind, a repeated one, one <see cref="ClassEffectKinds"/> does not know, or one of a condition; a subject
 /// other than <c>self</c> or <c>hitTarget</c>;</item>
@@ -58,6 +63,8 @@ public sealed record TalentDefinition(
 /// <item>a pool that is not a <see cref="PoolKind.TurnAllowance"/> pool record (VG 7.9);</item>
 /// <item>the kind <see cref="ClassEffectKinds.EndCondition"/> without <c>ends</c>, or the reverse; a repeated condition in
 /// <c>ends</c>, or one that names no condition record;</item>
+/// <item>the kind <see cref="ClassEffectKinds.ShoveFree"/> without a <c>pool</c>; <c>sharesToppleCount</c> true without that
+/// kind;</item>
 /// <item>a talent without its name string <c>&lt;id&gt;.name</c> or its line string <c>&lt;id&gt;.text</c>.</item>
 /// </list>
 /// </summary>
@@ -193,6 +200,18 @@ public sealed class TalentsKind : ContentKind, INamedRecordSource
         }
 
         string? pool = t.Pool is null ? null : Id(file, Member(at, "pool"), t.Pool).Value;
+        bool shoves = kinds.Contains(ClassEffectKinds.ShoveFree);
+        if (shoves && pool is null)
+        {
+            throw Fail(Member(at, "pool"), "a talent that names shove.free spends a turn allowance on it (VG 7.6).");
+        }
+
+        bool sharesToppleCount = t.SharesToppleCount ?? false;
+        if (sharesToppleCount && !shoves)
+        {
+            throw Fail(
+                Member(at, "sharesToppleCount"), "only a talent that names shove.free may leave a target Prone (VG 6.4 rule 6).");
+        }
 
         // An empty list counts as none.
         string endsField = Member(at, "ends");
@@ -202,7 +221,7 @@ public sealed class TalentsKind : ContentKind, INamedRecordSource
             throw Fail(endsField, "a talent that names condition.end, and only one, lists the conditions it ends.");
         }
 
-        return new TalentDefinition(file.Name, id, wave, kinds, subject, trigger, modifies, pool, ends);
+        return new TalentDefinition(file.Name, id, wave, kinds, subject, trigger, modifies, pool, ends, sharesToppleCount);
     }
 
     private static ContentLoadException Fail(string field, string problem) => new(File, field, problem);
@@ -222,5 +241,6 @@ public sealed class TalentsKind : ContentKind, INamedRecordSource
         [JsonPropertyName("modifies")] public string? Modifies { get; set; }
         [JsonPropertyName("pool")] public string? Pool { get; set; }
         [JsonPropertyName("ends")] public string?[]? Ends { get; set; }
+        [JsonPropertyName("sharesToppleCount")] public bool? SharesToppleCount { get; set; }
     }
 }

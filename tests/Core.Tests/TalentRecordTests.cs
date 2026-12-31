@@ -76,7 +76,8 @@ public class TalentRecordTests
     [InlineData("\"cond.bleeding\"", "\"cond.steeled\"", "talents[1].ends[2]", "names no record of conditions/conditions.json")] // defined in code
     [InlineData("\"cond.bleeding\"", "\"bleeding\"", "talents[1].ends[2]", "does not start with \"cond.\"")]
     [InlineData(Drive, Drive + ", \"requires\": \"stance.bar_the_way\"", "talents[0].requires", "")] // a field without a reader
-    [InlineData(Drive, Drive + ", \"sharesToppleCount\": true", "talents[0].sharesToppleCount", "")] // M1-21d, with its reader
+    [InlineData(Grim, Grim + ", \"sharesToppleCount\": true", "talents[1].sharesToppleCount", "only a talent that names shove.free may leave a target Prone")]
+    [InlineData(Drive, "\"subject\": \"hitTarget\", \"trigger\": \"onHit\"", "talents[0].pool", "a talent that names shove.free spends a turn allowance on it")]
     public void Refusals(string from, string to, string field, string says) => RefusedSaying(File, "$." + field, says, Swap(File, from, to));
 
     [Theory]
@@ -110,6 +111,19 @@ public class TalentRecordTests
     public void An_empty_ends_without_the_kind_counts_as_none() =>
         Assert.Empty(ItemFixtures.RepositoryWith(Swap(File, Drive, Drive + ", \"ends\": []")).Find<TalentDefinition>("talent.vanguard.drive_through")!.Ends);
 
+    /// <summary>Drive Through's Prone shares Topple's count (VG 7.6, 6.4 rule 6; M1-21d); no other talent's record has the mark, and false is the default.</summary>
+    [Fact]
+    public void Drive_Through_alone_shares_Topples_count()
+    {
+        Assert.Equal(
+            ["talent.vanguard.drive_through"], ItemFixtures.Repository().All<TalentDefinition>().Where(t => t.SharesToppleCount).Select(t => t.Id));
+        const string Marked = "\"pool\": \"pool.drive_through\", \"sharesToppleCount\": true";
+        foreach (string without in new[] { "\"pool\": \"pool.drive_through\"", "\"pool\": \"pool.drive_through\", \"sharesToppleCount\": false" })
+        {
+            Assert.False(ItemFixtures.RepositoryWith(Swap(File, Marked, without)).Find<TalentDefinition>("talent.vanguard.drive_through")!.SharesToppleCount);
+        }
+    }
+
     /// <summary>
     /// Only a talent has <c>ends</c>, so <c>condition.end</c> on any other record would say that a condition ends and not which.
     /// </summary>
@@ -128,12 +142,13 @@ public class TalentRecordTests
     [Fact]
     public void Every_field_of_a_talent_record_is_in_the_canonical_bytes()
     {
-        var talent = new TalentDefinition(File, "talent.a", Wave.M1, ["stand.free"], EffectSubject.Self, EffectTrigger.OnHit, "option.a", "pool.a", ["cond.a"]);
+        var talent = new TalentDefinition(File, "talent.a", Wave.M1, ["stand.free"], EffectSubject.Self, EffectTrigger.OnHit, "option.a", "pool.a", ["cond.a"], SharesToppleCount: false);
         TalentDefinition[] others =
         [
             talent with { Id = "talent.b" }, talent with { Wave = Wave.M2 }, talent with { EffectKinds = ["shove.free"] },
             talent with { Subject = EffectSubject.HitTarget }, talent with { Trigger = EffectTrigger.OwnTurn }, talent with { Modifies = null },
             talent with { Pool = null }, talent with { Ends = [] },
+            talent with { SharesToppleCount = true },
         ];
         Assert.All(others, o => Assert.NotEqual(Digest.Of(talent), Digest.Of(o)));
     }

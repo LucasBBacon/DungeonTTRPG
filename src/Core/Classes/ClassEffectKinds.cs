@@ -56,6 +56,12 @@ public static class ClassEffectKinds
     /// </summary>
     public const string StandFree = "stand.free";
 
+    /// <summary>
+    /// A hit that pushes may also Shove its target, before the push (VG 7.6): a kind of the talent that spends a turn allowance
+    /// on it.
+    /// </summary>
+    public const string ShoveFree = "shove.free";
+
     /// <summary>What no class may grant (CL 6.3), ordinal.</summary>
     public static ImmutableArray<string> Forbidden { get; } =
         [
@@ -97,7 +103,7 @@ public static class ClassEffectKinds
             "opportunityAttack.deny",
             "reactionAc.ally",
             "save.disadvantage",
-            "shove.free",
+            ShoveFree,
             "skewer.pastAlly",
             StandFree,
             Empower,
