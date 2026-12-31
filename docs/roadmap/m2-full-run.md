@@ -408,7 +408,7 @@ Carried from M1-21a:
 - `TurnAllowanceNoDamage` does not see the damage of a linked weapon attack: it reads the ability's damage parts, and a
   weapon attack takes its damage from the weapon.
 - No check asks a pick that names `cost.free.empower` or `shove.free` to spend a turn allowance (since M1-21d the loader
-  asks it of a talent with `shove.free`), or two picks to spend
+  asks it of a talent with `shove.free`; a feature with `cost.free.empower` and no pool loads and is never ready), or two picks to spend
   different ones, or that some pick spends each allowance (AC 3.3). The record tests pin the M1 picks.
 - `content.VG132.HewCeiling` measures a talent that changes an option by itself, and counts nothing for Prone. The
   first talent, rank or signature option that lengthens another's push measures the two together.
@@ -451,6 +451,21 @@ Carried from M1-21d:
   must tell the two apart. `TurnAllowanceSpent` comes just before it.
 - A Shove for Prone that is lost leaves Topple's count, and a Topple that is saved against spends it. If a second Prone source
   shares the count, this step says which of the two it follows.
+
+Carried from M1-21e:
+- `PractisedHand` takes the first feature that names `cost.free.empower`, the class's before the subclass's, and its pool. No
+  test has two features with the kind: the step that ships the second one pins which acts. Sure
+  Form and Borrowed Form III spend the same allowance (VG 7.9), and Arsenal's per-hit line is a free effect of another limit
+  (VG 6.4 rule 3): each needs a payer of its own in `ChargePayer`, or a pool that the question names. An option number and a
+  payer that an older build does not know move the save version.
+- Practised Hand never works on a granted attack (VG 8.1). M1 has none, so nothing tests it: the first step with an effect that
+  grants an attack leaves option 3 out there, with a test.
+- A line that is not payable (Puncture) is never offered it; the test uses an edited record until one ships.
+- A Cleave's hit has no verb, so no Empower line. If a rank gives it one, the question lists Practised Hand there by itself, but
+  the landing does not apply the line: `Resolution.CleaveLanded` calls neither `EmpowerRules.On` nor `EmpowerRules.Applied`, as
+  `LandWeapon` does. That step adds both, with a test.
+- Off turn, Practised Hand's branch in `Resolution.Struck` asks for no Shove of Drive Through. A Shove with a longer reach needs
+  the call of `FreeShove.OffTurn` there for a Receive's hit (carried from M1-21d).
 
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
@@ -1008,6 +1023,12 @@ this one loads too: its Press lands unpaid and gives Momentum. This step decides
 
 Carried from M1-21d: the same holds for a question about Drive Through. The answer throws if the allowance is spent, the target
 is out of the Shove's reach, or the options are others (`DriveThroughTests.A_forged_question_throws_at_the_answer`).
+
+Carried from M1-21e: a load asks only that the user of a first question with option 3 has a class. Taking it throws where the
+feature is not held, its use is spent or the charge is not Empower (`PractisedHandTests.A_forged_question_throws_at_the_answer`).
+At a talent's question the payer `PractisedHand` throws if the charge is no Empower
+(`PractisedHandTests.A_forged_charge_throws_at_the_second_question`). That the feature is held and its use spent is trusted there; it
+decides only whether Momentum is given. This step decides on such files with those above.
 
 **Done when:**
 - [ ] `SlotEquivalence`, kill-fuzz, `LoadPathKillFuzz`,

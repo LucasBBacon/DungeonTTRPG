@@ -1253,7 +1253,8 @@ saves.
   - **Weaponmaster** (M1): keyed to weapon verb ids, with group tags as
     `requires` filters (VG-2); once per round (Practised Hand), apply the
     hit's payable Empower line without spending a Technique, as that
-    hit's free effect. M2 signature: Borrowed Form (Vanguard design 8.1).
+    hit's free effect (as built in M1-21e: Vanguard design 7.12, 8.1).
+    M2 signature: Borrowed Form (Vanguard design 8.1).
   - **Redoubt** (M2): **Square Up** (stage 1's Challenge, renamed) as a
     Technique option, own turn only, applying Challenged on a hit (M2;
     source "tank challenges", settled); at most one Square Up per round

@@ -935,6 +935,9 @@ these steps, in this order:
    (Pivot, vanguard 7.6). **As built in M1-21d:** or a taken Press or
    Empower on Push may ask whether the hit also Shoves the target (Drive
    Through, vanguard 7.6), which it does after step 9, before step 10.
+   **As built in M1-21e:** the own-turn decision may have a fourth
+   option, take Empower with Practised Hand (vanguard 8.1); on a
+   Receive's hit that is taken without a decision (vanguard 7.12).
 8. **Damage** (6.6): the weapon dice with Executioner's Stroke, then
    Exploit dice (from net advantage or Aim), then Opening's dice, then crit doubling, then the ability term, Precision
    and flat terms (Opening's rank-I flat +2 among them); each part at

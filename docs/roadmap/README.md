@@ -4715,7 +4715,7 @@ What the whole of M1-19 built of its Implements list, and what is left:
 | CL 12.2 | the class checks (M1-19a) | the linked abilities and the lines, `UnlinkedClassGrant` (M1-20a-2, built); `ClassGatedContent` grows with each requirement field: M1-22, M1-30, M1-31, M1-33 and the M2 steps that the M1-19a notes list |
 | VG 5.5 | the level-1 row, on a started hero (M1-19c) | levels 2 and 3: M1-21; above: M2-04 |
 | VG 7.1 | the chassis and training (M1-19a, M1-19b) | |
-| VG 7.10 | the starting kit: gear, 2 potions, 15 coin, both sets with an on-hit verb (M1-19c) | Practised Hand, which reads those verbs: M1-21 |
+| VG 7.10 | the starting kit: gear, 2 potions, 15 coin, both sets with an on-hit verb (M1-19c) | Practised Hand, which reads those verbs: M1-21e (built) |
 | VG 7.14 | the inputs, their refusals and the ladder preview (M1-19b) | the screen: M1-37 |
 | VG 9.1 | option records with ranks, stance records, `turnAllowance` as a pool kind (M1-19a) | the records of the option abilities and Empower lines: M1-20a-1 (built), in play: Press and Hew since M1-20d, the lines since M1-20e; the first `turnAllowance` records: M1-21a (built); `rankSchedule`, Arts, window fills and verb borrowing (VG-19): M2-04 |
 | VG 13.1 | the records (M1-19a), `stanceIds` on the unit (M1-19b) | rank texts, `hewUseCap`, the Empower lines and `conditions.equiv.json`: M1-20a-1 (built); the talent and subclass records and `sharesToppleCount` on Topple: M1-21a (built); the picks: M1-21b (built); no `perTargetRoundCount` record (M1-21a); `rankSchedule`: M2-04; the camp re-pick: M2-20 |
@@ -5609,7 +5609,7 @@ Plan calls (the plan gives the reasons):
 | W 7.5 | step 7 and step 8 of a charge; step 7 of a Cleave | the record's own parts on a Cleave: M1-22 |
 
 Carries, each also in its step: M1-20e, built (the tests its grant edits, `ChargeVoid`, the figure in Push's text);
-M1-20f, built (Momentum is set before the Cleave); M1-21 (Practised Hand takes the hit's one place, with a box); M1-22 (the
+M1-20f, built (Momentum is set before the Cleave); M1-21 (Practised Hand takes the hit's one place, with a box; built); M1-22 (the
 record's parts on a Cleave, with a box); M1-23 (foes' `ifKills`, the scorer's answer at a Cleave's hit, the policy on a
 Cleave's hit off-turn, a Cleave that asks twice, with two boxes); M1-25 (what the question shows, the policy screen, the
 "will spend" line, with a box); M2-03 (a ceiling for a gear charge's damage, with a box); M2-04 (what the mark check
@@ -5784,7 +5784,7 @@ Topple makes the verb's Prone likelier and is what M1 has of it (`EmpowerToppleT
 M2-04's, and M1-20f writes that carry. [Written into M2-04 by M1-20f, with a box.]
 
 Carries, each also in its step: M1-20f, built (where Momentum is set, a free Empower, `payable`); M1-21 (Practised Hand's free
-line, Drive Through on Empower's pushes [built in M1-21d]); M1-22 (a foe with a shield part in play and in a save, with a box); M1-24 (marks
+line [built in M1-21e], Drive Through on Empower's pushes [built in M1-21d]); M1-22 (a foe with a shield part in play and in a save, with a box); M1-24 (marks
 during a boss action); M1-25 (what the question shows, the two choices, how freely the Nick and Lunge lines are offered, the
 one panel, the marks on screen, with two boxes); M2-03 (Lunge Guard beside the Lunge line; tests of two guards); M2-04 (rank
 II, the M2 verbs' lines, the marks that outlast a turn, with two boxes; tests of two guards); M2-21 (the test of one guard);
@@ -5936,8 +5936,8 @@ Plan calls (the plan gives the reasons):
 
 | Id | Built in M1-20f | Left |
 |---|---|---|
-| VG 6.7 | every clause that M1 has content for | a Practised Hand Empower: M1-21; Downed: M2-02; Ram, the signature option, Puncture, Sure Form, Retort Strike: M2-04; a target that flees: M2-10; the scorer's term: M1-23; the glint and the badge: M1-25 |
-| VG 6.4 | rule 3, for the cash-in | Practised Hand: M1-21; the other free effects and the Square Up II pairing: M2-04 |
+| VG 6.7 | every clause that M1 has content for | a Practised Hand Empower: M1-21e (built); Downed: M2-02; Ram, the signature option, Puncture, Sure Form, Retort Strike: M2-04; a target that flees: M2-10; the scorer's term: M1-23; the glint and the badge: M1-25 |
+| VG 6.4 | rule 3, for the cash-in | Practised Hand: M1-21e (built); the other free effects and the Square Up II pairing: M2-04 |
 | VG 6.6 | `payable` is read | the first line that is not payable: M2-04 |
 | VG 13.1 | `momentum` | |
 | VG-23 | a collision is not a hit | |
@@ -5946,7 +5946,7 @@ What the whole of M1-20 built of its Implements list, and what is left:
 
 | Id | Built | Left for a later step |
 |---|---|---|
-| VG 6.4 | rules 1 to 6 for the level-1 options; `hewUseCap` and the tuning; `HewCeiling`, `TechniquePickerSize` | `ask`: M1-25; the policy on a Cleave's hit off-turn: M1-23; Practised Hand: M1-21; the reader of `hewUseCap`, the rank validators, the other free effects, the Square Up II pairing: M2-04 |
+| VG 6.4 | rules 1 to 6 for the level-1 options; `hewUseCap` and the tuning; `HewCeiling`, `TechniquePickerSize` | `ask`: M1-25; the policy on a Cleave's hit off-turn: M1-23; Practised Hand: M1-21e (built); the reader of `hewUseCap`, the rank validators, the other free effects, the Square Up II pairing: M2-04 |
 | VG 6.5 | Press, Hew and Empower at rank I | rank II, Ram and the other options: M2-04 |
 | VG 6.6 | the nine M1 lines, eight of them in play | Parry's: M2-04 (VG-18); the player's choices: M1-25; rank II and the M2 verbs: M2-04 |
 | VG 6.7 | Momentum | as in the table above |
@@ -5961,7 +5961,7 @@ What the whole of M1-20 built of its Implements list, and what is left:
 | VG-16 | `Threat.WouldStop`, which the scorer will read | the price itself: M1-23, with a box |
 | VG-23 | a collision is not a hit | |
 
-Carries, each also in its step: M1-21 (Practised Hand beside a cash-in, with a box); M1-23 (the Momentum term, with a box);
+Carries, each also in its step: M1-21 (Practised Hand beside a cash-in, with a box; built); M1-23 (the Momentum term, with a box);
 M1-25 (the label of a free take, the glint and the badge, the three events, with a box); M1-38 (cash-ins in the signature
 share, the share cashed in, with a box); M2-02 (Downed, with a box); M2-04 (the M2 clauses of Momentum, with a box; from
 M1-13a, a Technique that applies a condition itself, with a box); M2-10 (a foe that flees, with a box); M2-21 (a companion
@@ -5994,7 +5994,7 @@ Deferred minors of the task reviews, by task. None changes what ships:
   whole records.
 - Task 3: the summary of `MomentumGained` describes the first hit only; `_momentumOptions` sits under the comment of
   `_empowers`; `Set` does not refuse the holder as its own target, which no play reaches and a load refuses; `Set` reads
-  which ability the charge is, not what paid for it (M1-21e, with Practised Hand).
+  which ability the charge is, not what paid for it (M1-21e, with Practised Hand). [It reads both since M1-21e.]
 - Task 4: the load check writes the free option as the literal 2; the `free` flag is threaded beside `charge`; `CashIn`
   trusts its caller to have asked `Frees`.
 - Task 5: a dead `else` arm and a foe's hit points repeated as a literal in `MomentumClauseTests`; its seed search fails
@@ -6157,8 +6157,8 @@ retired).
 | Id | Built in M1-21a | Left |
 |---|---|---|
 | VG 7.6 | the three level-2 records and their texts | the effects: M1-21b (Grim Resolve, built), M1-21c (Pivot, built), M1-21d (Drive Through, built); the menus of level 7 and 10, Low Cut: M2-04 |
-| VG 7.9 | two turn allowances; `TurnAllowanceNoDamage` | their use: M1-21d (Drive Through, built), M1-21e; the other allowances and the allow-list: M2-04 |
-| VG 8.1, CL 7.3 | the Weaponmaster's record with Practised Hand | the effect: M1-21e; verb borrow: M2-04 |
+| VG 7.9 | two turn allowances; `TurnAllowanceNoDamage` | their use: M1-21d (Drive Through, built), M1-21e (Practised Hand, built); the other allowances and the allow-list: M2-04 |
+| VG 8.1, CL 7.3 | the Weaponmaster's record with Practised Hand | the effect: M1-21e (built); verb borrow: M2-04 |
 | VG 6.4 rule 6 | `sharesToppleCount` on Topple | on Drive Through: M1-21d (built); the other sources: M2-04 |
 | VG 13.1, 13.2 | the records above; `HewCeiling` over the talents and the subclass features, `TechniquePickerSize` and `FlagNotCondition` over the subclass features | the rank validators, `CampOptionBound` and the remaining fields: M2-04 |
 | CL 7.3, 12.2 | `SubclassCopiesBaseLean`, `SubclassAddsPool`; `ForbiddenClassGrant` and `ClassGatedContent` over the picks | `LeanSpread`: waits for the `leans` field (M2-04) |
@@ -6231,7 +6231,7 @@ entries, 344 retired).
 | Id | Built in M1-21b | Left |
 |---|---|---|
 | VG 7.6 | Grim Resolve | Pivot: M1-21c (built); Drive Through: M1-21d (built); Grim Resolve II: M2-04 |
-| VG 7.9 | a turn allowance is held through its pick | its use: M1-21d (Drive Through, built), M1-21e |
+| VG 7.9 | a turn allowance is held through its pick | its use: M1-21d (Drive Through, built), M1-21e (Practised Hand, built) |
 | VG 13.1, CL 7.3, 7.4 | the picks in the state, the save and the digest | the choice of them: M1-21f |
 
 Carries, each also in its step: M1-21c to M1-21f (in M1-21); M1-23 (the suggestion's price); M1-25 (the choice of the
@@ -6317,7 +6317,8 @@ square more. The Shove comes after the damage and before the push. On another un
 itself, and nobody falls. **Nothing changes in play yet:** no hero reaches level 2 before M1-21f, so only tests hold the
 talent, and a hero without it plays as before. Done-when box 8 of M1-21 is ticked (Drive Through's Prone with Bar the Way).
 
-Rules 45; the save format stays at 31, so a save or a command log made under rules 44 still loads. A save goes on under the
+Rules 45; the save format stays at 31, so a save or a command log made under rules 44 still loads [since
+M1-21e they do not: save version 32 refuses both]. A save goes on under the
 new rules. A log plays the same unless its hero holds Drive Through, which no run's hero does before M1-21f; for such a hero
 it plays differently, or stops at the first hit that now asks. Comparing rules versions is M1-33's.
 
@@ -6364,7 +6365,7 @@ the other two hashes and the name list did not.
 | Id | Built in M1-21d | Left |
 |---|---|---|
 | VG 7.6 | Drive Through on Press and on Empower's Push line | on Ram: M2-04 |
-| VG 7.9 | the first turn allowance that is spent | Practised Hand's: M1-21e; the others: M2-04 |
+| VG 7.9 | the first turn allowance that is spent | Practised Hand's: M1-21e (built); the others: M2-04 |
 | VG 6.4 rule 6 | `sharesToppleCount` on Drive Through; its part of the 3-square sum | the other sources and parts: M2-04 |
 | VG 12.1 | the row "Drive Through Prone + Bar the Way" | the M2 rows: M2-04 |
 
@@ -6383,6 +6384,73 @@ and in the lead's documents commits. The wave also added what no test held: that
 A second review confirmed the fixes and corrected one sentence of point 5.
 
 Next step after merge: M1-21e (Practised Hand).
+
+### M1-21e notes for owners
+
+M1-21e ([plan](../superpowers/plans/2026-12-31-m1-21e-practised-hand.md)). PR: <!-- LEAD: PR link -->. It is the fifth of six PRs for M1-21.
+
+**What was built.** Practised Hand, the Weaponmaster's feature. Once per round, a hit with a verb that has an Empower line may
+take that line without a Technique. On the hero's own turn it is one more answer to the question a hit asks already: no, pay,
+take it for Momentum, take it with Practised Hand. On another unit's turn a Receive's hit takes it by itself. **Nothing changes
+in play yet:** no hero reaches level 3 before M1-21f, so only tests hold the feature, and a hero without it plays as before.
+Done-when boxes 9 and 10 of M1-21 are ticked (the hit's one place; no Momentum, and only the one taken is spent).
+
+Rules 46, save version 32: **older saves and command logs are refused.** A saved question may now list an answer that an older
+build does not know, and a saved hit may name a payer that it does not know.
+
+**Told to the owner, decided by the lead under the owner's standing delegation.** The points below and the plan calls are the
+lead's decisions. The owner has not ruled on them, and each can still be changed.
+1. **The player says which one pays.** Where a hit could take Empower with a Technique, with Momentum or with Practised Hand,
+   each is an answer of its own, and only the one taken is spent. With no Technique left the hit still asks.
+2. **It is offered only where the line does something,** as a paid Empower is: not for Push where the weapon's own push is all
+   the target can move, for example. Declining keeps it for the next hit of the round.
+3. **It is used up when it is taken.** If the damage then drops the target, it is gone for the round, as a Technique would be.
+4. **On a Receive's hit it is automatic, whatever the policy for Techniques says,** also under "never", and not on a minion. It
+   goes before a Technique and before a weapon's own charge, so under "always" the first such hit of a round spends neither; only
+   under "only if it kills", when Hew or another charge could make the kill, does that go first.
+5. **On an opportunity attack it is never used,** with any weapon. The design names Push, which would undo Bar the Way's stop; the
+   other lines follow the same default. So a greataxe's free Cleave line, which the design does not rule out there, is not used
+   either.
+6. **The strike that opens a fight may take it,** and it is then gone for round 1 as well.
+7. **With Drive Through at level 3** one hit may use both: the free Empower on Push, then the Shove. Each has its own use a round.
+   The Shove's square may then make the push collide, which the free Empower alone never does.
+8. **A Cleave's hit is a hit of its own.** It has no verb, so Practised Hand is never offered there. When the first hit took
+   Practised Hand, the Cleave's hit may still pay for Press or Hew, or cash in a Momentum. Box 9 is ticked on that reading:
+   nothing joins Practised Hand on the same hit.
+
+Plan calls, in short (the plan gives the reasons):
+1. The payer of a charge, `ChargePayer` (Paid, Momentum, PractisedHand), goes through the landing in place of a flag `free`.
+2. The question's options are 0 decline, 1 pay, 2 Momentum and 3 Practised Hand, ascending; an answer gives the place in the list.
+3. The two policies of VG 7.12 are in code; M1-25 gives them to the player.
+4. The feature is found by the kind `cost.free.empower`, and what it spends is the pool that its record names.
+5. A load asks that the user of a question with option 3 has a class. The rest is checked at the answer, which throws. At a
+   talent's question after it, only that the charge is an Empower is checked; that Practised Hand paid is trusted (M2-23).
+6. `Queries.PractisedHandReady` says that the feature is held and its use is left, not that a hit could use it.
+7. The preview is unchanged: it shows an attack with every charge declined.
+8. No Godot file changed: `DecisionPanel` shows option 3 as "Take" until M1-25.
+
+Behaviour changes: none for a hero without the feature. Every older test keeps its expected values, but for the two version pins,
+the row with the subclass in `GrimResolveReplayTests`, and the refused lists of options in `OnHitFrameTests`.
+
+Test numbers that moved: Core.Tests 10,246 → 10,337 (by task: 10,247, 10,259, 10,310, 10,332, 10,337, 10,337); Analyzers.Tests
+308, unchanged. New files: `HandKit`, `PractisedHandTests`, `PractisedHandCleaveTests`, `PractisedHandOffTurnTests`,
+`PractisedHandReplayTests`. No content hash moved, and the name list did not.
+
+| Id | Built in M1-21e | Left |
+|---|---|---|
+| VG 8.1, CL 8.3 | Practised Hand on the lines of M1 | the glint: M1-25; Borrowed Form, Sure Form, Arsenal: M2-04 |
+| VG 6.4 rule 3 | one free effect a hit, of two | the other free effects: M2-04 |
+| VG 6.7 | it gives no Momentum and leaves one in place | the scorer's term: M1-23 |
+| VG 7.9 | the second turn allowance that is spent | the others: M2-04 |
+| VG 7.12 | its two defaults | the player's change of them: M1-25 |
+
+Carries, each also in its step: M1-21f (the card; a hero of level 3 in play); M1-23 (the suggestion's value of option 3 and of a
+Momentum beside it); M1-25 (the answer's label, the glint, the two policies); M1-38 (the bot's answer, the signature share);
+M2-04 (what else spends or names it, and attacks that an effect grants); M2-23 (a saved question that the hit does not have).
+
+Final review: <!-- LEAD: outcome of the final review -->
+
+Next step after merge: M1-21f (experience and the level-ups).
 
 ### AR 17.1 on the M1 data
 
@@ -6536,4 +6604,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-21e, Practised Hand, of [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), once M1-21d is merged.
+**Next step to start:** M1-21f, experience and the level-ups, of [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), once M1-21e is merged.

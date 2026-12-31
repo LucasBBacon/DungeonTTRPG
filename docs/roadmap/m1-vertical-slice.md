@@ -2936,7 +2936,7 @@ Carried from M1-20a-1, by PR:
   on a fixture line, since every M1 line is payable; that a reaction
   attack sets none is `MomentumSetTests.A_reaction_attack_gives_none`.
   **Limits:** the parts that M1 has no content for have a box in their
-  step: a Practised Hand Empower (M1-21), a Downed target or holder
+  step: a Practised Hand Empower (M1-21e, built), a Downed target or holder
   (M2-02), Ram, the signature option, Puncture's own line, Sure Form's
   miss, Retort Strike (M2-04), a target that flees (M2-10);
   `FlagNotCondition` passes [built in M1-20a-2:
@@ -3004,7 +3004,9 @@ M1-21c, [plan](../superpowers/plans/2026-12-30-m1-21c-pivot.md)]
 **M1-21d:** Drive Through (box
 8; rules 45). [built in M1-21d,
 [plan](../superpowers/plans/2026-12-31-m1-21d-drive-through.md)]
-**M1-21e:** Practised Hand (boxes 9 and 10). **M1-21f:** experience,
+**M1-21e:** Practised Hand (boxes 9 and 10; rules 46, save 32). [built
+in M1-21e, [plan](../superpowers/plans/2026-12-31-m1-21e-practised-hand.md)]
+**M1-21f:** experience,
 the Top-up and the level-ups (boxes 1, 2, 3 and 5; 3 and 5 in part,
 since no command sets the flag before M1-35, which then gets a Done-when
 box for it), and the close. Each later PR takes the next free version if
@@ -3020,7 +3022,8 @@ the PR that takes it, in brackets.
   built) and M1-21b (Grim Resolve, built);
   the card: M1-21f]
 - Level 3 subclass card (Weaponmaster, the only M1 subclass): Practised
-  Hand. [the record: M1-21a; the effect: M1-21e; the card: M1-21f]
+  Hand. [the record: M1-21a; the effect: M1-21e (built); the card:
+  M1-21f]
 - Level-up as a pending decision at combat end or, out of combat, at
   once; several levels resolve in level order; HP 21/31/41. [M1-21f]
 - Core rule `AntechamberCatchUp`: experience := max(current, 540);
@@ -3046,7 +3049,7 @@ the PR that takes it, in brackets.
     class kind that names its records]
   - the first `turnAllowance` pool records; [built in M1-21a:
     `pool.drive_through` and `pool.practised_hand`; first spent in M1-21d
-    (built) and M1-21e]
+    (built) and M1-21e (built)]
   - the `perTargetRoundCount` record kind, with `sharesToppleCount`
     (M1-19a plan call 4). [M1-21a builds `sharesToppleCount` on
     `verb.topple`, which the engine reads; Drive Through's own comes with
@@ -3092,16 +3095,18 @@ the PR that takes it, in brackets.
   Receive's. The talent reads `AttackPlan.Empowered`, not the mark.
   [Pivot: built in M1-21c; Drive Through: built in M1-21d, for Push's
   line alone: a Receive always hits past the Shove's reach; Practised
-  Hand: M1-21e]
+  Hand: built in M1-21e. A Cleave's hit has no verb and so no Empower
+  line: it takes a Technique as before and is never offered it]
 - Carried from M1-20f (VG 6.4 rule 3, 6.7): Practised Hand and a
   Momentum cash-in are two free effects, and a hit takes one. The step-7
   question offers a free take as its option 2 (`Resolution.TakeFree`),
   which today always means the cash-in. This step decides how a hit that
   could take either says which one pays, so that only the one taken is
-  spent. [M1-21e] A free Empower by Practised Hand sets no Momentum:
-  `Resolution.LandWeapon` gives `MomentumRules.Set` no charge for a free
-  take. A hit that takes Practised Hand on the Momentum target leaves
-  the Momentum in place.
+  spent. [built in M1-21e: option 3, `Resolution.TakeWithHand`] A free
+  Empower by Practised Hand sets no Momentum: `MomentumRules.Set` reads
+  the payer since M1-21e, and acts for a paid charge alone. A hit that
+  takes Practised Hand on the Momentum target leaves the Momentum in
+  place.
 - Carried from M1-20a-2: `content.VG132.HewCeiling` and
   `content.VG132.TechniquePickerSize` read a class's features, their
   options, its stances and the Empower lines. The talent and subclass
@@ -3135,7 +3140,7 @@ the PR that takes it, in brackets.
   no push clears the marker: the foe is stopped where it lands
   (`BarTheWayTests.A_mover_the_attack_pushes_is_stopped_where_it_lands`).
   [Drive Through and the row: built in M1-21d; Practised Hand's policies:
-  M1-21e]
+  built in M1-21e, `never` for every line on an opportunity attack]
 - Carried from M1-21a:
   - to M1-21b: the engine reads `effectKinds` of a class's features only
     (`RulesContext.HasFeatureKind`), and `Classes.PoolMax` the pools of
@@ -3154,7 +3159,9 @@ the PR that takes it, in brackets.
     7.12), as fields of the record or in code; the record has none.
     `MomentumRules.Set` reads which ability the charge is, not what paid
     for it (M1-20f, a deferred minor of its Task 3), so a Practised Hand
-    Empower must not set Momentum by that path;
+    Empower must not set Momentum by that path; [built in M1-21e: the
+    policies in code (`Resolution.OffTurnHand`), and `Set` reads the
+    payer]
   - to M1-21f: the cards show `<talent>.text`, `<subclass>.preview` and
     `<feature>.text`, which ship already.
 - Carried from M1-21b:
@@ -3164,7 +3171,8 @@ the PR that takes it, in brackets.
     `GrimResolveReplayTests.A_fight_without_Patch_Up_is_the_same_with_any_picks`
     holds that no pick but Grim Resolve acts: each of these steps takes
     its own pick out of it; [Pivot's row went in M1-21c, Drive Through's
-    in M1-21d]
+    in M1-21d, the subclass's in M1-21e, where the test becomes
+    `A_fight_without_Patch_Up_is_the_same_with_Grim_Resolve`]
   - to M1-21f: the level-up writes `UnitClass.Talents` (sorted by id) and
     `Subclass`. A load refuses a talent at level 1 and a subclass below
     level 3, so the level rises before the pick is stored; a unit that
@@ -3194,21 +3202,31 @@ the PR that takes it, in brackets.
     takes a flag `free`, which `ContinueOnTalent` reads from the payer
     (`Momentum`); this step passes the payer itself. A load refuses a
     frame paid with Momentum if the hero still holds one, which is not
-    so for Practised Hand.
+    so for Practised Hand. [built in M1-21e]
 - Carried from M1-21d:
   - to M1-21e: `Allowances.Spend` pays an allowance, tells
     `TurnAllowanceSpent` and charges it to an opener. Practised Hand's
-    goes through it, once it is sure that the free line acts;
+    goes through it, once it is sure that the free line acts; [built in
+    M1-21e: `PractisedHand.Spend`]
   - to M1-21e: at level 3 a hero may hold Drive Through and Practised
     Hand. `Resolution.TalentAsks` reads the charge and not what paid, so
     a free Empower on Push is asked about as a paid one is, and off turn
     `FreeShove.OffTurn` follows it. The two allowances are two pools.
-    This step tests both on one hit;
+    This step tests both on one hit; [built in M1-21e:
+    `PractisedHandTests.Drive_Through_asks_after_it`. Off turn no Shove
+    follows it yet: it acts on a Receive alone, whose target is past the
+    Shove's reach. Carried to M1-25 and M2-04]
   - to M1-21e: `GrimResolveReplayTests` still has the row with the
     subclass, beside Grim Resolve at level 3: this step takes it out;
+    [done in M1-21e]
   - to M1-21f: Drive Through's card text does not say that the player
     chooses Prone or the square before the Shove is rolled; this step
     rewords it, or relies on the question to say so.
+- Carried from M1-21e to M1-21f: the first hero that reaches level 3 in a
+  run is the first to hold Practised Hand in play. The card shows the
+  feature's text, which does not say that a Receive's hit takes the line
+  by itself, nor that an opportunity attack never takes it: this step
+  rewords the text, or says why the card need not tell either.
 
 **Done when:**
 - [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
@@ -3258,12 +3276,19 @@ the PR that takes it, in brackets.
   `Prone_by_Drive_Through_in_the_zone_and_stopped_it_can_stand`; that no
   reaction knocks Prone:
   `DriveThroughOffTurnTests.No_reaction_fells_anybody`]
-- [ ] Practised Hand's free effect takes the hit's one Technique place,
+- [x] Practised Hand's free effect takes the hit's one Technique place,
   so no paid charge joins it, on a Cleave's hit too (test; carried from
-  M1-20d).
-- [ ] A free Empower by Practised Hand sets no Momentum and leaves one
+  M1-20d). [M1-21e: `PractisedHandTests.It_takes_the_hits_one_place`; a
+  Cleave's hit has no Empower line, so there it can never join a charge:
+  `PractisedHandCleaveTests.The_Cleaves_hit_is_never_offered_it`,
+  `Taken_on_the_first_hit_it_leaves_the_Cleaves_hit_its_own_place`]
+- [x] A free Empower by Practised Hand sets no Momentum and leaves one
   that is held in place, and a hit that could take it or a Momentum
   cash-in spends only the one taken (tests; carried from M1-20f).
+  [M1-21e:
+  `PractisedHandTests.Taken_it_spends_the_allowance_and_applies_the_line`,
+  `Only_the_payer_taken_is_spent`,
+  `It_leaves_a_Momentum_held_against_another`]
 
 **Out of scope:** the floor-wide experience check (M1-31).
 
@@ -3686,6 +3711,14 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   chance to win the Shove, and knows that the use comes back only at the
   hero's next turn, and that Prone would spend Topple's count for the
   round.
+- Carried from M1-21e: the step-7 question may have option 3, take with
+  Practised Hand. The party suggestion values it at no cost, and prices
+  the Momentum of a paid Press or Empower at about 0 where the hero's next
+  hit on that target has Practised Hand (VG 6.7).
+  `Queries.PractisedHandReady` says that the use is left now; the
+  allowance is back at the hero's next turn start, before that turn's hit,
+  and whether the line would act is the hit's to say. A foe holds no
+  class, so none is offered it.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -4018,6 +4051,22 @@ Old Ragged in a hand-built room.
   Once `ask` works off turn, a reaction may choose between the square
   and none, never Prone (VG 6.4 rule 5). The log line of
   `TurnAllowanceSpent` names the talent of the pool.
+- Carried from M1-21e: the step-7 question may list option 3, take with
+  Practised Hand (`Resolution.TakeWithHand`). `DecisionPanel.Label` shows
+  "Take" for it, as for options 1 and 2: each needs a label that names
+  what pays. The question may have four options, and only the first three
+  have a key. `Queries.PractisedHandReady` drives the glint (VG 8.1), which
+  counts 0. VG 7.12 lets the player change Practised Hand's two policies,
+  on a Receive's hit (`always`, `nonMinion`) and on an opportunity attack
+  (`never`), also to "ask me": they are in code (`Resolution.OffTurnHand`),
+  apart from `Unit.OffTurnOnHit`, and this step makes them the hero's own.
+  The minion filter there is not reached while `verb.receive`'s own
+  policy passes minions over. Once the policy on an opportunity attack may
+  be other than `never`, a free Empower on Push off turn is followed by
+  Drive Through's Shove, as a paid one is: the branch of Practised Hand in
+  `Resolution.Struck` then asks `FreeShove.OffTurn` and passes its Shove
+  to the landing, with a test. It does not today, since a Receive never
+  meets its target within the Shove's reach.
 - Carried from M1-21b: Patch Up's button with Grim Resolve needs a way to
   choose the condition when the hero holds two or more of Dazed,
   Frightened and Bleeding: it sets `UseAbilityCommand.Cure`; unset, the
@@ -4811,6 +4860,11 @@ early"; win rate = Descend from floor 1 (D-08).
   fight waits for it. Option 0 is always there. With Drive Through
   (M1-21d) the options are other ones; the frame's `Candidate` names the
   talent.
+- Carried from M1-21e: the bot answers option 3 of the step-7 question,
+  take with Practised Hand. For the Weaponmaster the signature share
+  counts such a take, told by `TurnAllowanceSpent` with
+  `pool.practised_hand` (VG 11: Momentum and it compete for one hit at
+  level 3).
 
 **Done when:**
 - [ ] `Floor1BossSustain` passes (BUILD).
