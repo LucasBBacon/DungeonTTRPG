@@ -339,7 +339,7 @@ public static class Engine
     /// the trigger-produced events it fires, in firing order (M1-11 plan call 8):
     /// <list type="bullet">
     /// <item>an ordinary command: its own events, then each pass of the settle loop (a won fight's end, round 1's start,
-    /// or a vacated turn's resumption);</item>
+    /// a vacated turn's resumption, or the payment of banked experience out of combat);</item>
     /// <item>a move, a stand, a drink or a use out of combat that is not an opener: a tick (<see cref="ApplyTick"/>), each step dispatched
     /// in turn, then the settle passes;</item>
     /// <item>an opener (a use out of combat that affects another faction): combat start (<see cref="CombatStarted"/> and
@@ -487,12 +487,14 @@ public static class Engine
     /// <summary>
     /// The settle loop (M1-11 plan call 8), run after an accepted command's events and their triggers, or those of one
     /// tick or the completion of a short rest: while the run has not ended and no decision is pending, end a won fight
-    /// (<see cref="CombatEnd.EndIfWon"/>); otherwise start round 1 when the fight is held before it
+    /// (<see cref="CombatEnd.EndIfWon"/>); otherwise, with no fight on, pay the banked experience shares
+    /// (<see cref="ExperienceBank.Pay"/>; M1-21f) and stop; otherwise start round 1 when the fight is held before it
     /// (<see cref="Turns.BeginRound1"/>); otherwise start a vacated turn
     /// (<see cref="Turns.ResumeIfVacated(RulesContext, GameState)"/>). All share the caller's firing counter: the
     /// command's, or in a short rest that of the tick or of the completion (M1-18b). A won fight's pass is dispatched
     /// here; a turn start dispatches inside its own step (M1-12a plan call 9; owner ruling 4), so its pass comes back
-    /// already dispatched and is not dispatched again. The loop stops at the first pass that emits nothing.
+    /// already dispatched and is not dispatched again, and no trigger answers the payment, so it is not dispatched at all.
+    /// In a fight the loop stops at the first pass that emits nothing.
     /// </summary>
     internal static (GameState State, ImmutableArray<GameEvent> Events) Settle(
         RulesContext rules, GameState s, ImmutableArray<GameEvent> events, ref int firings)
@@ -507,7 +509,15 @@ public static class Engine
                 continue;
             }
 
-            (pass, next) = s.Combat is { BeforeRound1: true }
+            if (s.Combat is null)
+            {
+                // No trigger answers the payment, so it is not dispatched (M1-21f).
+                (pass, s) = ExperienceBank.Pay(s);
+                events = events.AddRange(pass);
+                break;
+            }
+
+            (pass, next) = s.Combat.BeforeRound1
                 ? Turns.BeginRound1(rules, s, ref firings)
                 : Turns.ResumeIfVacated(rules, s, ref firings);
             if (pass.IsEmpty)

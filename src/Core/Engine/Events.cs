@@ -534,3 +534,18 @@ public sealed record RestCompleted(RestMark Mark) : GameEvent;
 /// supply and gave nothing. It is not folded, and it raises no rule event.
 /// </summary>
 public sealed record RestInterrupted(int Ticks) : GameEvent;
+
+/// <summary>
+/// One line of <see cref="ExperienceGained"/> (M1-21f; ENM 16): the foe <paramref name="Member"/> was worth
+/// <paramref name="Nominal"/> in a room that expects the level <paramref name="ExpectedTenths"/>, in tenths, and paid
+/// <paramref name="Paid"/>, which is <paramref name="Percent"/> percent of it, rounded down.
+/// </summary>
+public readonly record struct PaidShare(UnitId Member, int Nominal, int ExpectedTenths, int Percent, int Paid);
+
+/// <summary>
+/// The hero was paid <paramref name="Total"/> experience for the foes of <paramref name="Shares"/>, in order of their ids
+/// (M1-21f; ENM 16; <see cref="ExperienceBank"/>): before the <see cref="CombatEnded"/> of the fight, or, out of
+/// combat, as soon as no decision is pending. The total is 0 when every share pays 0. It is not folded, and it raises no
+/// rule event. The record compares <paramref name="Shares"/> by reference; compare them with <c>SequenceEqual</c>.
+/// </summary>
+public sealed record ExperienceGained(int Total, ImmutableArray<PaidShare> Shares) : GameEvent;

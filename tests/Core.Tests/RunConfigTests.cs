@@ -192,11 +192,11 @@ public class RunConfigTests
     }
 
     [Fact]
-    public void Gen_version_is_one_and_rules_version_is_forty_six()
+    public void Gen_version_is_one_and_rules_version_is_forty_seven()
     {
         Assert.Equal(1, GenVersion.Current);
 
-        // M1-21e: Practised Hand takes Empower without a Technique.
-        Assert.Equal(46, RulesVersion.Current);
+        // M1-21f: a dead foe pays experience, and a level-up may follow.
+        Assert.Equal(47, RulesVersion.Current);
     }
 }
