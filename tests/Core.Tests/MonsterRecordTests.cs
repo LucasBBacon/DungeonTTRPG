@@ -213,7 +213,9 @@ public class MonsterRecordTests
     public void Attack_and_loadout_refusals(string from, string to, string field, string says) =>
         RefusedSaying(File, "$." + field, says, Swap(File, from, to));
 
-    /// <summary>A weapon attack needs a weapon in hand, so an unarmed monster has none: the Mastiff with the Huntsman's maul.</summary>
+    /// <summary>
+    /// A weapon attack needs a weapon in hand, so an unarmed monster has none: the Mastiff with the Huntsman's maul.
+    /// </summary>
     [Theory]
     [InlineData("mainHand")]
     [InlineData("spare")]
@@ -223,7 +225,9 @@ public class MonsterRecordTests
             Swap(File, Claw, Claw + $", {{\"ability\": \"atk.huntsman_maul\", \"item\": \"{item}\", \"flat\": 2}}"),
             Swap(File, "[\"natural.claw\", \"act.shove\", \"act.shove_prone\"]", "[\"natural.claw\", \"atk.huntsman_maul\"]"));
 
-    /// <summary>The longest natural reach is the <c>reachMax</c> that <c>items/weapons.json</c> holds, as every weapon's is.</summary>
+    /// <summary>
+    /// The longest natural reach is the <c>reachMax</c> that <c>items/weapons.json</c> holds, as every weapon's is.
+    /// </summary>
     [Fact]
     public void A_natural_reach_is_bounded_by_the_loaded_weapon_tuning()
     {
@@ -235,6 +239,14 @@ public class MonsterRecordTests
         static (string, Func<string, string>) ClawReach(int reach) =>
             Swap(File, Claw, Claw.Replace("\"reach\": 1", $"\"reach\": {reach}", StringComparison.Ordinal));
     }
+
+    /// <summary>Every natural attack's reach is bounded, not the first alone: the Mastiff with a bite of reach 4 after its claw.</summary>
+    [Fact]
+    public void A_second_natural_attacks_reach_is_bounded_too() =>
+        RefusedSaying(
+            File, "$.monsters[1].attacks[1].natural.reach", "the reach is 4; it is 1 to 3.",
+            Swap(File, Claw, Claw + ", {\"ability\": \"natural.bite\", \"natural\": {\"type\": \"piercing\", \"reach\": 4}, \"flat\": 1}"),
+            Swap(File, "[\"natural.claw\", \"act.shove\", \"act.shove_prone\"]", "[\"natural.claw\", \"natural.bite\"]"));
 
     /// <summary>The highest value of each bound loads: 10000 HP, a flat of 1000 and a natural reach of 3.</summary>
     [Fact]

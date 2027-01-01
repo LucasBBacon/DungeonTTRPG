@@ -3357,7 +3357,9 @@ refusal and at W 20.1 and AR 16.1. **M1-22c:** the kit checks,
 `ThemeSix`, the AC envelope and the armour rules (boxes 1, 3 and 5); and
 whether the naming checks read the names of abilities, which none does
 yet, or M1-25 decides it.
-**M1-22d:** the Mastiff and the Whelp in play (no box; a save change).
+**M1-22d:** the Mastiff and the Whelp in play (no box; a save change);
+a natural reach in play is held to the loaded `reachMax`, as the loader
+holds it.
 **M1-22e:** the Huntsman and the Poacher in play (boxes 7 and 9).
 **M1-22f:** the foe that Bar the Way stops, and the close (boxes 6 and
 8).

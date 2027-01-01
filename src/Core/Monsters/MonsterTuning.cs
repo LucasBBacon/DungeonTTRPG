@@ -29,7 +29,7 @@ public enum MonsterRole
 /// <summary>
 /// One row of the target table: a monster's numbers at <see cref="Level"/>, before its role and its record change them. The HP
 /// and the damage per hit in tenths (45 is 4.5) are ENM 6.2's; <see cref="Main"/> and <see cref="Secondary"/>, the values of
-/// its two best abilities, are ENM 5.3's.
+/// the two abilities that follow the spread, are ENM 5.3's.
 /// </summary>
 public sealed record MonsterRow(int Level, int Hp, int DamageTenths, int Main, int Secondary) : ICanonical
 {
@@ -77,7 +77,9 @@ public sealed record MonsterTuning(
     /// <summary>The most levels that a monster may be above or below its room and still have a cost (ENM 10.1).</summary>
     public const int MaxCostSpan = 3;
 
-    /// <summary>How many costs <see cref="LevelCost"/> has: one for each difference of level within <see cref="MaxCostSpan"/>.</summary>
+    /// <summary>
+    /// How many costs <see cref="LevelCost"/> has: one for each difference of level within <see cref="MaxCostSpan"/>.
+    /// </summary>
     public const int CostCount = 2 * MaxCostSpan + 1;
 
     /// <inheritdoc />
@@ -212,7 +214,8 @@ public sealed class MonsterTuningKind : ContentKind
             throw new ContentLoadException(
                 file.Name,
                 field,
-                $"there are {array.Length} costs; there are {MonsterTuning.CostCount}, from -{MonsterTuning.MaxCostSpan} to +{MonsterTuning.MaxCostSpan} levels.");
+                $"there are {array.Length} costs; there are {MonsterTuning.CostCount}, "
+                + $"from -{MonsterTuning.MaxCostSpan} to +{MonsterTuning.MaxCostSpan} levels.");
         }
 
         var costs = ImmutableArray.CreateBuilder<int>(array.Length);

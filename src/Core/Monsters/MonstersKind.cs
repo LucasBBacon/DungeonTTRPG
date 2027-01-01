@@ -299,7 +299,8 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
     private static ContentLoadException Fail(string field, string problem) => new(File, field, problem);
 
     // The order of the reads decides which fault of a record is named. It is the order of the type, but for what a later read
-    // needs: the gear comes before the natural armour, and the gear and the at-wills before the attacks.
+    // needs: the gear comes before the natural armour, and the gear and the at-wills before the attacks. The reaction stands
+    // before the attacks too, though nothing needs that.
     private static MonsterDefinition Monster(ContentFile file, string at, MonsterDto m)
     {
         string id = ItemsKind.PrefixedId(file, Member(at, "id"), m.Id, "monster.");

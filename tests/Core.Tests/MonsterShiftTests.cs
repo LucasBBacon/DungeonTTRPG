@@ -137,7 +137,9 @@ public class MonsterShiftTests
     public void Guile_grows_with_proficiency() =>
         Assert.Equal(13, At("huntsman", 5, Swap(File, HuntsmanLevel, "\"id\": \"monster.huntsman\", \"nativeLevel\": 5, \"levelShift\": [0, 1]")).Guile);
 
-    /// <summary>ENM 7.3: proficiency comes from the new level. A Huntsman written at level 4 has +2 there, and +3 at level 5.</summary>
+    /// <summary>
+    /// ENM 7.3: proficiency comes from the new level. A Huntsman written at level 4 has +2 there, and +3 at level 5.
+    /// </summary>
     [Theory]
     [InlineData(4, 12)]
     [InlineData(5, 13)]
@@ -177,7 +179,9 @@ public class MonsterShiftTests
 
     private static readonly MonsterDefinition Huntsman = Rules.FindMonster("monster.huntsman")!;
 
-    /// <summary>A record built in code skips the loader. A level of its shift that is no level, 0 to 12, is refused as one outside it.</summary>
+    /// <summary>
+    /// A record built in code skips the loader. A level of its shift that is no level, 0 to 12, is refused as one outside it.
+    /// </summary>
     [Theory]
     [InlineData(12, 13, "met at levels 11 to 12.")]
     [InlineData(0, -1, "met at levels 0 to 1.")]
@@ -200,7 +204,9 @@ public class MonsterShiftTests
         { "no mainHand weapon", Huntsman with { Loadout = Huntsman.Loadout! with { MainHand = "item.shield.shield" } }, 1 },
     };
 
-    /// <summary>What else the loader would have refused is refused by the monster's name, and never as a null or an index.</summary>
+    /// <summary>
+    /// What else the loader would have refused is refused by the monster's name, and never as a null or an index.
+    /// </summary>
     [Theory]
     [MemberData(nameof(NotLoadable))]
     public void A_record_that_the_loader_would_refuse_throws_by_name(string says, MonsterDefinition monster, int level)

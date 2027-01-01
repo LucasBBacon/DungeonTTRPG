@@ -44,7 +44,9 @@ public class MonsterCostTests
         Assert.Contains($"at most 3 from its room's, which is {room}.", ex.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>A number that is no level is refused by its own name, also where the two are close, or where their difference wraps.</summary>
+    /// <summary>
+    /// A number that is no level is refused by its own name, also where the two are close, or where their difference wraps.
+    /// </summary>
     [Theory]
     [InlineData(-1, 0, "level")]
     [InlineData(13, 12, "level")]

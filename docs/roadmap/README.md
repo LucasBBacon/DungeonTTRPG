@@ -6637,8 +6637,8 @@ Behaviour changes: none in play. New refusals at load: what `content/README.md` 
 two-handed spare weapon beside an off-hand item, and bounds a natural attack's reach by the `reachMax` that `items/weapons.json`
 holds. `Monsters.At` and `MonsterCost.Of` also refuse, by name, a record, a level or a tuning that no loader has checked.
 
-Test numbers that moved: Core.Tests 10,502 → 10,800 (by task: 10,540, 10,556, 10,611, 10,673, 10,703, 10,742, 10,758, 10,760, 10,760,
-and 10,800 after the fix wave);
+Test numbers that moved: Core.Tests 10,502 → 10,801 (by task: 10,540, 10,556, 10,611, 10,673, 10,703, 10,742, 10,758, 10,760, 10,760,
+10,800 after the fix wave, and 10,801 after its re-review);
 Analyzers.Tests 308, unchanged. New files: `MonsterTuningTests`, `MonsterAbilityTests`, `MonsterRecordTests`,
 `MonsterReferenceTests`, `MonsterShiftTests`, `MonsterCostTests`. All three content hashes moved; the generation version stays 1,
 as nothing is generated from the records yet. The name list has 2,900 entries (2,897 before), 344 retired.
@@ -6655,7 +6655,7 @@ as nothing is generated from the records yet. The name list has 2,900 entries (2
 | ENM 17.1, RS 8.4 | the four records | Charge: M1-23; Flushing Shot: M2-10 |
 | AR 12 | natural armour, the Dexterity slot and the loadouts of AR 12.3 as data (the Huntsman's slot is `secondary`, not `other`) | the AC in play: M1-22d; its envelope: M1-22c |
 
-Carries, each also in its step: M1-22b to M1-22f (in M1-22 and the split record: the spread check to M1-22b, and that no
+Carries, each also in its step: M1-22b to M1-22f (in M1-22 and the split record: the spread check to M1-22b, the loaded `reachMax` for a natural reach in play to M1-22d, and that no
 naming check reads an ability's name to M1-22c, which decides or leaves it to M1-25); M1-23 (cooldowns, `limited` with the ability that
 a shift of -2 drops, `bonus`, Charge with a box, the readers of `behaviour`); M1-24 (the boss rank, behaviour and morale,
 `signature`, a boss's guile, HP and cost, the claw's Bleeding); M1-27 (the theme's id); M1-31 (the frozen cost; the 13-point lair, in
@@ -6667,11 +6667,12 @@ Houndmaster's knife, Flushing Shot with a box); M2-11 (theme records); M2-17 (`a
 
 Final review: four reviewers (the loaders, the numbers, the content and its tests, the documents) found nothing blocking in the
 code and one wrong sentence in these notes, which said that saves of rules 47 are refused; they load, and the sentence is
-corrected. Their probes with hand-made records found every refusal in place, and each recomputed number equal to the tests'.
-With the minors of the nine task reviews, one fix wave closed the rest: a two-handed spare beside a shield is refused, a natural
-reach is held to the loaded `reachMax`, `Monsters.At` and `MonsterCost.Of` refuse by name what no loader has checked, and 40
-tests pin edges that a changed line could have passed. Left as they are, by the lead's ruling: the order in which a repeated
-attack is refused, null read in two ways in one record, and the field name `Ability` on an attack's numbers.
+corrected. Their probes with hand-made records found every refusal but two in place (a two-handed spare beside a shield, and a
+reach above a lowered `reachMax`), and each recomputed number equal to the tests'. With the minors of the eight task reviews,
+one fix wave closed the rest: those two are refused now, `Monsters.At` and `MonsterCost.Of` refuse by name what no loader has
+checked, and 40 tests pin edges that a changed line could have passed. Left as they are, by the lead's ruling: the order in
+which a repeated attack is refused, null read in two ways in one record, and the field name `Ability` on an attack's numbers. A
+second review confirmed the fixes; its small points (one more test, some wording, line breaks) are closed too.
 
 Next step after merge: M1-22b (the guards).
 

@@ -49,7 +49,8 @@ public static class Monsters
     /// shift or is no level, and <see cref="InvalidOperationException"/> if <paramref name="rules"/> has no monster tuning. Every
     /// record that <paramref name="rules"/> was loaded with has its numbers; one built in code throws
     /// <see cref="ArgumentException"/> where its native level is no level, or it has no attacks, or <paramref name="rules"/> has
-    /// no weapon where an attack wants one.
+    /// no weapon where an attack wants one. Those are not all: a role that is none, or a tuning built in code without its rows,
+    /// still fails unnamed, and M1-22d, the first caller, is where that would matter.
     /// </summary>
     public static MonsterNumbers At(RulesContext rules, MonsterDefinition monster, int level)
     {

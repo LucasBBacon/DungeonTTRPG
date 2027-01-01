@@ -40,7 +40,8 @@ public static class MonsterCost
         int costs = tuning.LevelCost.IsDefault ? 0 : tuning.LevelCost.Length;
         if (costs != MonsterTuning.CostCount)
         {
-            throw new ArgumentException($"The tuning has {costs} costs by level; there are {MonsterTuning.CostCount}.", nameof(tuning));
+            throw new ArgumentException(
+                $"The tuning has {costs} costs by level; there are {MonsterTuning.CostCount}.", nameof(tuning));
         }
 
         int cost = tuning.LevelCost[difference + MonsterTuning.MaxCostSpan];

@@ -6,7 +6,9 @@ using static Dungeon.Core.Tests.ClassRecordKit;
 
 namespace Dungeon.Core.Tests;
 
-/// <summary>M1-22a Task 5: what a monster record may refer to (ENM 5.5, 9.1, 15.1, 15.2): the abilities, the gear and the tuning.</summary>
+/// <summary>
+/// M1-22a Task 5: what a monster record may refer to (ENM 5.5, 9.1, 15.1, 15.2): the abilities, the gear and the tuning.
+/// </summary>
 public class MonsterReferenceTests
 {
     private const string File = MonstersKind.File;
@@ -89,7 +91,9 @@ public class MonsterReferenceTests
     public void Gear_refusals(string from, string to, string field, string says) =>
         RefusedSaying(File, "$." + field, says, Swap(File, from, to));
 
-    /// <summary>The off hand keeps its shield while the spare is in use, so a two-handed spare is refused beside one (W 17.1).</summary>
+    /// <summary>
+    /// The off hand keeps its shield while the spare is in use, so a two-handed spare is refused beside one (W 17.1).
+    /// </summary>
     [Fact]
     public void A_two_handed_spare_beside_an_off_hand_item_is_refused() =>
         RefusedSaying(

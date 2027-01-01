@@ -69,8 +69,9 @@ the content that the rules load changes.
   the Bleeding tick.
 - **22b, the spread.** The loader asks only that `main` and `secondary`
   are two abilities, since they name the two that follow the spread. That
-  they stand near it (ENM 5.3: the secondary within 1, the others 0 or
-  -1) is a check of 22b, beside the save lever.
+  they stand near it, as ENM 5.3's table gives for the level (Intelligence
+  and Wisdom are authored, ENM 5.1), is a check of 22b, beside the save
+  lever.
 - **22b, zero margins.** The level 2 Mastiff's critical hit takes exactly
   60.0%, and the AC envelope at levels 1 and 2 is met exactly at 35% and
   15% (22c). The test names say so.

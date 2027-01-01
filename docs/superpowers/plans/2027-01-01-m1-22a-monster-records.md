@@ -1940,7 +1940,7 @@ git commit -m "Generation and the class gate read the monsters"
 +12. **Most Poachers will look "weaker than usual".** The record is written at level 2, and the only Poacher that M1 places is level 0,
 +    so it shows that tint from M1-25, as the patrol's Mastiff does. Written at level 1 it would lose its level 2.
 +13. **The Mastiff is over the power ceiling of enemies design 6.5** once its Bleeding is counted: 1333 at level 0 and 1256 at level 1,
-+    against 1200. M1-22b gives it one named exception or changes the record.
++    against 1200. M1-22b gives it one named exception.
 +
 +Plan calls, in short (the plan gives the reasons):
 +1. The code is in `src/Core/Monsters`, namespace `Dungeon.Core.MonsterModel`.
