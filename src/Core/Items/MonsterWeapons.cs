@@ -4,8 +4,9 @@ namespace Dungeon.Core.Items;
 
 /// <summary>
 /// W-17 and the band value (M1-16a plan call 8; W 15.1, W 17), which M1-22 reads when it checks monster records (W 21.1
-/// rule 6). All pure and in integer permille. The band bounds are the ENM 6.2 row band, an input: no ENM tuning exists in
-/// Core. The Precision term (W 6.5) is built (lead's call 14): it is 0 while the tuning disables it.
+/// rule 6). All pure and in integer permille. The band bounds are the ENM 6.2 row band, an input: the row's damage per hit is
+/// in <c>MonsterTuning</c> (<c>monsters/tuning.json</c>), and M1-22b adds the bands there. The Precision term (W 6.5) is built
+/// (lead's call 14): it is 0 while the tuning disables it.
 /// </summary>
 public static class MonsterWeapons
 {

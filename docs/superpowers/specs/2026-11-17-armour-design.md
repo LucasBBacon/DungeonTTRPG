@@ -1414,7 +1414,7 @@ shift whose AC leaves the band is illegal (enemies 7.3) **(agreed 2026-12-09, op
 |---|---|---|---|---|
 | Claw brute | Natural, offset −2 | `other` 0 | 11 at L0–4 (band 9–11 / 10–12 / 11–13): in band | — |
 | Greatclub brute (alt) | Natural (furs), offset −2 | `other` 0 | 11 at L0–4: in band | — (not leather: Supple would negate "opportunity-attack zones") |
-| Warhammer-and-shield soldier | Chain shirt + shield | `other` +1 | 16 at L1–4 (bands 14–16 at L1–2, 15–17 at L3–4): in band; legal at L1–4 only (16 is above the L0 band 13–15) | Ringed (left off the M1 gear line: no Bleeding riders yet, 6.4) |
+| Warhammer-and-shield soldier | Chain shirt + shield | `other` +1 [2027-01-01, M1-22a, decided by the lead under the owner's standing delegation: the built record, `monster.huntsman` in `content/monsters/monsters.json`, has `secondary`, which is +1 at L0–2; the AC is the same 16 at its legal levels 1 and 2] | 16 at L1–4 (bands 14–16 at L1–2, 15–17 at L3–4): in band; legal at L1–4 only (16 is above the L0 band 13–15) | Ringed (left off the M1 gear line: no Bleeding riders yet, 6.4) |
 | Levy soldier (M2; a separate L0 type, not one of M1's three) | Leather + shield | `other` +1 | 15 at L0 (13–15): in band | Supple |
 | Pike soldier (room level 2+) | Chain mail, Strength +2 (main) | — (heavy ignores it) | 16 at L1–4: in band; legal at L1–4 only; authored speed 6, derived 5 (Weighty) | Ringed (left off the M1 gear line) |
 | Sling marksman | Unarmoured | `main` (+2 at L0–2, +3 at L3–4) | 12 at L0–2, 13 at L3–4 (bands 10–12, 11–13, 12–14): in band | — |

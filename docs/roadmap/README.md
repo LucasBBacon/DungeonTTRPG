@@ -6568,8 +6568,8 @@ records, with their five attacks, their names and the table that their numbers c
 level it may have, and what it costs of a room's budget. **Nothing changes on screen or in play:** no foe is made from a record
 before M1-22d, and none is placed on a floor before M1-31. No box of M1-22 is ticked.
 
-Rules 48, save version 33: **a save or command log of rules 47 is refused,** though nothing in it changed, because the rules now
-load more content.
+Rules 48, save version 33. Rules 48 marks that the rules load more content. **Saves and command logs of rules 47 still load,** since
+only the save version is compared and it did not move; nothing in them changed.
 
 | Monster | Level | HP | One hit | Guile |
 |---|---|---|---|---|
@@ -6609,7 +6609,7 @@ carries are the lead's decisions. The owner has not ruled on them, and each can 
 12. **Most Poachers will look "weaker than usual".** The record is written at level 2, and the only Poacher that M1 places is level 0,
     so it shows that tint from M1-25, as the patrol's Mastiff does. Written at level 1 it would lose its level 2.
 13. **The Mastiff is over the power ceiling of enemies design 6.5** once its Bleeding is counted: 1333 at level 0 and 1256 at level 1,
-    against 1200. M1-22b gives it one named exception or changes the record.
+    against 1200. M1-22b gives it one named exception.
 
 Plan calls, in short (the plan gives the reasons):
 1. The code is in `src/Core/Monsters`, namespace `Dungeon.Core.MonsterModel`.
@@ -6633,16 +6633,19 @@ Plan calls, in short (the plan gives the reasons):
     record needs it.
 
 Behaviour changes: none in play. New refusals at load: what `content/README.md` lists for the two new files, and
-`content.CL122.ClassGatedContent` fails a monster that has an ability of a class.
+`content.CL122.ClassGatedContent` fails a monster that has an ability of a class. The fix wave after the final review added one, a
+two-handed spare weapon beside an off-hand item, and bounds a natural attack's reach by the `reachMax` that `items/weapons.json`
+holds. `Monsters.At` and `MonsterCost.Of` also refuse, by name, a record, a level or a tuning that no loader has checked.
 
-Test numbers that moved: Core.Tests 10,502 → 10,760 (by task: 10,540, 10,556, 10,611, 10,673, 10,703, 10,742, 10,758, 10,760, 10,760);
+Test numbers that moved: Core.Tests 10,502 → 10,800 (by task: 10,540, 10,556, 10,611, 10,673, 10,703, 10,742, 10,758, 10,760, 10,760,
+and 10,800 after the fix wave);
 Analyzers.Tests 308, unchanged. New files: `MonsterTuningTests`, `MonsterAbilityTests`, `MonsterRecordTests`,
 `MonsterReferenceTests`, `MonsterShiftTests`, `MonsterCostTests`. All three content hashes moved; the generation version stays 1,
 as nothing is generated from the records yet. The name list has 2,900 entries (2,897 before), 344 retired.
 
 | Id | Built in M1-22a | Left |
 |---|---|---|
-| ENM 5 | the record; abilities, HP, guile, die and flat damage at each level | the bands and the save lever: M1-22b; the derived numbers on a unit: M1-22d |
+| ENM 5 | the record; abilities, HP, guile, die and flat damage at each level | the bands, the spread and the save lever: M1-22b; the derived numbers on a unit: M1-22d |
 | ENM 6.4, 6.5 | | the guards, power (6.5 in part: conditions are priced in M1-23): M1-22b |
 | ENM 7.1 | minion and standard: HP, die, guile, cost | the kit caps: M1-22c; the shared slot: M1-22d; boss: M1-24; elite: M2-10 |
 | ENM 7.3 | the shift and its tint's two texts | the AC check: M1-22c; the tint on screen: M1-25 |
@@ -6652,7 +6655,8 @@ as nothing is generated from the records yet. The name list has 2,900 entries (2
 | ENM 17.1, RS 8.4 | the four records | Charge: M1-23; Flushing Shot: M2-10 |
 | AR 12 | natural armour, the Dexterity slot and the loadouts of AR 12.3 as data (the Huntsman's slot is `secondary`, not `other`) | the AC in play: M1-22d; its envelope: M1-22c |
 
-Carries, each also in its step: M1-22b to M1-22f (in M1-22 and the split record); M1-23 (cooldowns, `limited` with the ability that
+Carries, each also in its step: M1-22b to M1-22f (in M1-22 and the split record: the spread check to M1-22b, and that no
+naming check reads an ability's name to M1-22c, which decides or leaves it to M1-25); M1-23 (cooldowns, `limited` with the ability that
 a shift of -2 drops, `bonus`, Charge with a box, the readers of `behaviour`); M1-24 (the boss rank, behaviour and morale,
 `signature`, a boss's guile, HP and cost, the claw's Bleeding); M1-27 (the theme's id); M1-31 (the frozen cost; the 13-point lair, in
 its box; the readers of `themes` and `family`; **the generation hash, which does not cover the items, the weapon tuning and the

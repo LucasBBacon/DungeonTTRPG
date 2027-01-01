@@ -67,11 +67,21 @@ the content that the rules load changes.
   whose theme has a kit with Shove for Prone, since Prone hands advantage
   to later units (ENM 6.4). The group rows run at AC 15 and at AC 11, with
   the Bleeding tick.
+- **22b, the spread.** The loader asks only that `main` and `secondary`
+  are two abilities, since they name the two that follow the spread. That
+  they stand near it (ENM 5.3: the secondary within 1, the others 0 or
+  -1) is a check of 22b, beside the save lever.
 - **22b, zero margins.** The level 2 Mastiff's critical hit takes exactly
   60.0%, and the AC envelope at levels 1 and 2 is met exactly at 35% and
   15% (22c). The test names say so.
 - **22c, `ThemeSix`.** ENM 9.2 counts the riders of a theme's damage
   types. They are M2, so the check's text says that they join in M2-01.
+- **22c, the names of abilities.** No naming check reads them: the
+  monsters' names reach V7 and V24, but `abilities/abilities.json` is no
+  source of names, so Hunting Maul, Hunting Sling, Hunting Knife, Bite and
+  Claw are held to the name list by `MonsterAbilityTests` alone. 22c
+  decides whether the checks read them, or leaves it to M1-25, whose plate
+  prints them.
 - **22d, the shared minion slot.** The slot is sorted as one entry and
   then expanded in unit order. The slot whose turn id is live is saved
   (save 34), so a death inside it starts no new turn id.

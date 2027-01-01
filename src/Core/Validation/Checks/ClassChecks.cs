@@ -585,9 +585,9 @@ public sealed class UngrantedClassLinkCheck : ClassLayerCheck
 
 /// <summary>
 /// <c>content.CL122.ClassGatedContent</c> (CL 12.2): no dungeon, encounter or reward names a class. Today that is an item's
-/// <c>tags</c> and a monster's <c>atWills</c>: none is the id of a loaded class, subclass, feature of either, option, pool, stance, talent or Empower line, or
-/// of an ability that a feature or an option links. A later record kind with a requirement or gate field is added here, with
-/// its file in <see cref="ClassLayerCheck.Reads"/>.
+/// <c>tags</c> and a monster's <c>atWills</c>: none is the id of a loaded class, subclass, feature of either, option, pool,
+/// stance, talent or Empower line, or of an ability that a feature or an option links. A later record
+/// kind with a requirement or gate field is added here, with its file in <see cref="ClassLayerCheck.Reads"/>.
 /// </summary>
 public sealed class ClassGatedContentCheck : ClassLayerCheck
 {
@@ -618,7 +618,8 @@ public sealed class ClassGatedContentCheck : ClassLayerCheck
             Names(ItemsKind.File, item.Id, Member(Item("$.items", i), "tags"), item.Tags);
         }
 
-        // A monster's reaction needs no look: no feature and no option can link a reaction (ClassJson.NeedTrigger).
+        // A monster's attacks need no look: each is one of its at-wills (MonstersKind). Nor does its reaction: no feature and no
+        // option can link a reaction (ClassJson.NeedTrigger).
         var monsters = content.RecordsIn(MonstersKind.File);
         for (int i = 0; i < monsters.Length; i++)
         {

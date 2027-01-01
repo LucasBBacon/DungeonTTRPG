@@ -104,8 +104,9 @@ public sealed record MonsterLoadout(string MainHand, string? OffHand, string? Sp
 /// <summary>
 /// One monster of <c>monsters/monsters.json</c> (ENM 5.1, 19.1), with its numbers at <see cref="NativeLevel"/>. It may be met
 /// from <see cref="ShiftMin"/> to <see cref="ShiftMax"/> levels away from that (ENM 7.3), with the numbers that
-/// <see cref="Monsters.At"/> gives. <see cref="Main"/> and <see cref="Secondary"/> are its two best abilities, and
-/// <see cref="DexSlot"/> is where they put Dexterity (AR 12.2). <see cref="Skills"/> are in the enum's order.
+/// <see cref="Monsters.At"/> gives. <see cref="Main"/> and <see cref="Secondary"/> name the two abilities that follow the spread
+/// as the level shifts, and <see cref="DexSlot"/> is where they put Dexterity (AR 12.2). The loader does not ask that they are
+/// its best, or near the spread of ENM 5.3: M1-22b's spread check does. <see cref="Skills"/> are in the enum's order.
 /// <see cref="NaturalArmour"/> is the offset of its natural armour (AR 12.1), or null for a monster that wears armour or has
 /// none; <see cref="Loadout"/> is null for an unarmed monster. <see cref="Reaction"/> is an ability's id. <see cref="Family"/>
 /// is the monster's kin, such as <c>hound</c>, or null.

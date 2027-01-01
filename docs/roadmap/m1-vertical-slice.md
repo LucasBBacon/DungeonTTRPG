@@ -3349,12 +3349,14 @@ lead under the owner's standing delegation.
 ([plan](../superpowers/plans/2027-01-01-m1-22a-monster-records.md)):**
 the monster records, their tuning and attacks, the level shift and the
 cost (no box; rules 48, save 33: nothing in play changes). **M1-22b:**
-the bands, the guards against the reference hero, the level 0 waiver,
-power and the group rows (boxes 2 and 4), with the Mastiff's one named
-power exception (ENM 6.5 counts its Bleeding tick), and with the reason
-why `defaultMonsterProfile` stays refused, in its refusal and at W 20.1
-and AR 16.1. **M1-22c:** the kit checks,
-`ThemeSix`, the AC envelope and the armour rules (boxes 1, 3 and 5).
+the bands, the spread of ENM 5.3, the guards against the reference hero,
+the level 0 waiver, power and the group rows (boxes 2 and 4), with the
+Mastiff's one named power exception (ENM 6.5 counts its Bleeding tick),
+and with the reason why `defaultMonsterProfile` stays refused, in its
+refusal and at W 20.1 and AR 16.1. **M1-22c:** the kit checks,
+`ThemeSix`, the AC envelope and the armour rules (boxes 1, 3 and 5); and
+whether the naming checks read the names of abilities, which none does
+yet, or M1-25 decides it.
 **M1-22d:** the Mastiff and the Whelp in play (no box; a save change).
 **M1-22e:** the Huntsman and the Poacher in play (boxes 7 and 9).
 **M1-22f:** the foe that Bar the Way stops, and the close (boxes 6 and

@@ -14,7 +14,7 @@
 
 **Prototype:** every JSON row, text, test and rule below was built and passed, task by task, in a scratch clone of `463431d`, one commit a task, with the full Core.Tests suite at each commit; the document edits of Task 9 were applied there too. The build, the analyzer tests, the three generators, the Godot build and the AnalyzerSmoke failure were run on the last commit. Every mutation in the tables was run and fails at least one test.
 
-**What a player sees:** nothing. A save or a command log of rules 47 is refused.
+**What a player sees:** nothing. Saves and command logs of rules 47 still load: rules 48 marks that the rules load more content, and the save version stays 33.
 
 **Spec** (under `docs/superpowers/specs/` unless said otherwise):
 
@@ -1899,8 +1899,8 @@ git commit -m "Generation and the class gate read the monsters"
 +level it may have, and what it costs of a room's budget. **Nothing changes on screen or in play:** no foe is made from a record
 +before M1-22d, and none is placed on a floor before M1-31. No box of M1-22 is ticked.
 +
-+Rules 48, save version 33: **a save or command log of rules 47 is refused,** though nothing in it changed, because the rules now
-+load more content.
++Rules 48, save version 33. Rules 48 marks that the rules load more content. **Saves and command logs of rules 47 still load,** since
++only the save version is compared and it did not move; nothing in them changed.
 +
 +| Monster | Level | HP | One hit | Guile |
 +|---|---|---|---|---|
