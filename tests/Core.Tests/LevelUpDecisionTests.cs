@@ -152,7 +152,9 @@ public class LevelUpDecisionTests
         Assert.Empty(r.State.Effects);
     }
 
-    /// <summary>A bank behind a shrine is paid with the shrine's answer, and the level it gives is asked about in the same command.</summary>
+    /// <summary>
+    /// A bank behind a shrine is paid with the shrine's answer, and the level it gives is asked about in the same command.
+    /// </summary>
     [Fact]
     public void A_shrine_comes_first()
     {
@@ -187,6 +189,11 @@ public class LevelUpDecisionTests
         // The card answered, the rest can be taken again.
         Assert.Contains(Do(Pick(r.State, Pivot).State, new ShortRestCommand()).Events, e => e is RestCompleted);
     }
+
+    /// <summary>Without the rules the class cannot be read, so the question throws instead of passing the level by.</summary>
+    [Fact]
+    public void Without_the_rules_an_owed_level_throws() =>
+        Assert.Throws<InvalidOperationException>(() => Engine.Apply(Calm(7, 270), new MoveCommand(H, Direction.W)));
 
     /// <summary>A level's grants are given sorted, each once, and the event names the new ones. The Vanguard has none in M1.</summary>
     [Fact]

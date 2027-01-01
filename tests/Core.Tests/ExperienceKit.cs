@@ -1,10 +1,8 @@
-using System.Collections.Immutable;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
-using Dungeon.Core.Items;
 using static Dungeon.Core.Tests.TechniqueKit;
 using static Dungeon.Core.Tests.WeaponFixtures;
 
@@ -45,7 +43,10 @@ internal static class ExperienceKit
         hooks: HookRegistry.Core.With("test.slay", Slay),
         items: ItemFixtures.All);
 
-    /// <summary>A foe with <paramref name="hp"/> of 60 HP, worth <paramref name="nominal"/> in a room that expects <paramref name="tenths"/>.</summary>
+    /// <summary>
+    /// A foe with <paramref name="hp"/> of 60 HP, worth <paramref name="nominal"/> in a room that expects
+    /// <paramref name="tenths"/>.
+    /// </summary>
     public static Unit Worth(int id, int x, int y, int nominal, int tenths, int hp = 60) =>
         ToughFoe(id, x, y) with { Hp = hp, Share = new ExperienceShare(nominal, tenths) };
 

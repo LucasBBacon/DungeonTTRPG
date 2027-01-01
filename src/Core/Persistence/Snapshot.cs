@@ -393,8 +393,8 @@ public static class Snapshot
 
             // Only a decision the rules can produce may be loaded. A shrine boon is checked here, because answering it
             // changes the source square and the unit; a reaction decision (M1-11 plan call 12), an on-hit decision (M1-16b-2
-            // Task 16) and a talent's decision (M1-21c) are checked with their suspended use by GameState.CheckRunState below, and a
-            // level-up (M1-21f) with the experience by GameState.CheckExperience.
+            // Task 16) and a talent's decision (M1-21c) are checked with their suspended use by GameState.CheckRunState below,
+            // and a level-up (M1-21f) with the experience by GameState.CheckExperience.
             if (pending.Kind == DecisionKind.ShrineBoon)
             {
                 CheckShrineDecision(pending, state, map);

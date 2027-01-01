@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
@@ -32,7 +33,9 @@ public class LevelUpCardTests
     private static string Line(LevelUpOption o) =>
         $"{o.Id}: {o.MaxHp}, {o.Hp}, {o.Recovery}; {string.Join(", ", o.Abilities)}; {string.Join(", ", o.Pools)}";
 
-    /// <summary>Both cards of a hero hurt by 4 and topped up from 200: each pick with its numbers, and the turn pool it brings.</summary>
+    /// <summary>
+    /// Both cards of a hero hurt by 4 and topped up from 200: each pick with its numbers, and the turn pool it brings.
+    /// </summary>
     [Fact]
     public void Each_option_shows_what_changes()
     {
@@ -88,14 +91,30 @@ public class LevelUpCardTests
         Assert.Null(LevelUps.Card(K, s));
     }
 
+    /// <summary>A save does not know how many picks the level has, so the card refuses a forged number, as the answer does.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void A_forged_number_of_options_has_no_card(int count)
+    {
+        var s = Settled(Calm(7, 270)).State;
+        var forged = Snapshot.Load(Snapshot.Save(s with { Pending = s.Pending! with { Options = [.. Enumerable.Range(0, count)] } }));
+        var ex = Assert.Throws<InvalidOperationException>(() => LevelUps.Card(K, forged));
+        Assert.Contains($"asks about {count} options; \"class.vanguard\" has 3 at level 2", ex.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// VG 5.5, rows 1 to 3, on the run's own hero in its kit, levelled by the real path: HP, Recovery, the AC of the two sets, the
-    /// attack, the difficulty and the pools. No pool steps up and none is refilled; only the turn pools of the picks arrive.
+    /// attack, the difficulty and the pools. No pool steps up and no spent use comes back; only the turn pools of the picks arrive.
     /// </summary>
     [Fact]
     public void The_level_table_holds_on_the_real_path()
     {
         var s = ClassFixtures.Started(others: WeaponFixtures.ToughFoe(2, 1, 0));
+        var hero = s.FindUnit(H)!;
+        ImmutableArray<PoolSpend> spent = [new("pool.second_wind", 1), new("pool.surge", 1), new("pool.techniques", 1)];
+        s = s with { Units = s.Units.Replace(hero, hero with { Spent = spent }) };
         Row(s, 1, 21, 8, driveThrough: 0, practised: 0);
 
         s = Settled(s with { Experience = 540 }).State;
@@ -117,7 +136,11 @@ public class LevelUpCardTests
             new[] { s, other }.Select(set => (long)WeaponAttack.Plan(K, set, H, K.Ability("act.attack"), AttackMode.Melee, F).Setup.Bonus));
         Assert.Equal(13, Effects.Effects.Number(K, s, H, "abilityDifficulty"));
         Assert.Equal(
-            [("pool.second_wind", 1L), ("pool.surge", 1L), ("pool.techniques", 2L), ("pool.drive_through", driveThrough), ("pool.practised_hand", practised)],
-            new[] { "pool.second_wind", "pool.surge", "pool.techniques", "pool.drive_through", "pool.practised_hand" }.Select(p => (p, Pools.Max(K, s, H, p))));
+            [
+                ("pool.second_wind", 1L, 0L), ("pool.surge", 1L, 0L), ("pool.techniques", 2L, 1L),
+                ("pool.drive_through", driveThrough, driveThrough), ("pool.practised_hand", practised, practised),
+            ],
+            new[] { "pool.second_wind", "pool.surge", "pool.techniques", "pool.drive_through", "pool.practised_hand" }
+                .Select(p => (p, Pools.Max(K, s, H, p), Pools.Current(K, s, H, p))));
     }
 }

@@ -14,23 +14,24 @@ public static class CombatEnd
 {
     /// <summary>
     /// Ends a won fight in the DH 20.5 order. Callers run it once the command's queue has drained, and then
-    /// <see cref="Turns.ResumeIfVacated"/> (plan call 11), so a fight won on an enemy's turn starts no further turn. It
-    /// does nothing, returning <paramref name="s"/> itself with no events, out of combat, on an ended run ("If the hero
-    /// reached 0, none of this runs"), or while any <see cref="Faction.Enemy"/> unit remains. Otherwise: 1, the current
-    /// unit's turn ends as in <see cref="Turns.EndTurn"/> (<see cref="TurnEnded"/>, then the turn-end step), skipped
-    /// when the turn is vacated (its holder is dead and has no turn-end step, CO 5.4, or its turn has already ended,
-    /// M1-12a plan call 10) and under the
-    /// <see cref="CombatState.BeforeRound1"/> marker (no turn has started: "If the fight is won, no <c>TurnStarted</c> or
-    /// <c>TurnEnded</c> follows", M1-10 rulings record 5, step 8); 2, <c>combatOnly</c> instances and windows whose
+    /// <see cref="Turns.ResumeIfVacated(RulesContext, GameState)"/> (plan call 11), so a fight won on an enemy's turn starts no
+    /// further turn. It does nothing, returning <paramref name="s"/> itself with no events, out of combat, on an ended run
+    /// ("If the hero reached 0, none of this runs"), or while any <see cref="Faction.Enemy"/> unit remains. Otherwise: 1,
+    /// the current unit's turn ends as in <see cref="Turns.EndTurn"/> (<see cref="TurnEnded"/>, then the turn-end step),
+    /// skipped when the turn is vacated (its holder is dead and has no turn-end step, CO 5.4, or its turn has already
+    /// ended, M1-12a plan call 10) and under the <see cref="CombatState.BeforeRound1"/> marker (no turn has started: "If
+    /// the fight is won, no <c>TurnStarted</c> or <c>TurnEnded</c> follows", M1-10 rulings record 5, step 8); 2, <c>combatOnly</c> instances and windows whose
     /// source is gone end (<see cref="Clock.CombatEnd"/>; M1-12a plan call 15: reasons
     /// <see cref="ConditionEndReason.CombatEnd"/> and <see cref="ConditionEndReason.SourceGone"/>, and a Steeled an end
     /// grants ends at once, so nothing <c>combatOnly</c> survives the fight); 3, Downed companions get up; 4, the
-    /// banked experience shares are paid to the hero (<see cref="ExperienceBank.Pay"/>; <see cref="ExperienceGained"/>; M1-21f), then
-    /// the Forecourt Top-up where the hero stands on the floor-1 Forecourt (<see cref="ForecourtTopUp"/>; RS 9.4), which no play
-    /// reaches before M1-35; the level that the experience gives is asked about after this, by the settle loop
-    /// (<see cref="ClassModel.LevelUps"/>), since it waits for an answer out of combat; 5, the combat state is cleared, every unit gets a fresh turn budget (out-of-combat time, AB 6.8), loses
-    /// any opener mark (M1-11 plan call 7) and any Momentum (<see cref="MomentumEnded"/>, M1-20f), the clock leaves its turn step (<see cref="ClockStep.None"/>), and
-    /// <see cref="CombatEnded"/> (<see cref="CombatEndReason.Win"/>) is emitted. Step 3 is an empty seam.
+    /// banked experience shares are paid to the hero (<see cref="ExperienceBank.Pay"/>; <see cref="ExperienceGained"/>;
+    /// M1-21f), then the Forecourt Top-up where the hero stands on the floor-1 Forecourt (<see cref="ForecourtTopUp"/>;
+    /// RS 9.4), which no play reaches before M1-35; the level that the experience gives is asked about after this, by the
+    /// settle loop (<see cref="ClassModel.LevelUps"/>), since it waits for an answer out of combat; 5, the combat state is
+    /// cleared, every unit gets a fresh turn budget (out-of-combat time, AB 6.8), loses any opener mark (M1-11 plan call 7)
+    /// and any Momentum (<see cref="MomentumEnded"/>, M1-20f), the clock leaves its turn step
+    /// (<see cref="ClockStep.None"/>), and <see cref="CombatEnded"/> (<see cref="CombatEndReason.Win"/>) is emitted. Step 3
+    /// is an empty seam.
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) EndIfWon(RulesContext rules, GameState s) =>
         EndIfWon(rules, s, ForecourtTopUp.HeroIsThere(s));
@@ -109,8 +110,8 @@ public static class CombatEnd
 
     /// <summary>
     /// True when <paramref name="s"/> holds a won fight: in combat, the run not ended, and no <see cref="Faction.Enemy"/>
-    /// unit left (M1-12b plan call 21). <see cref="EndIfWon"/> ends exactly these; the turn loop reads it to start no
-    /// turn in a fight a dispatch has just won.
+    /// unit left (M1-12b plan call 21). <see cref="EndIfWon(RulesContext, GameState)"/> ends exactly these; the turn loop
+    /// reads it to start no turn in a fight a dispatch has just won.
     /// </summary>
     internal static bool IsWon(GameState s)
     {

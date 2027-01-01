@@ -85,7 +85,9 @@ public class LevelUpStateTests
         Assert.Contains(message, Refusal(forged), StringComparison.Ordinal);
     }
 
-    /// <summary>A level that the experience gives is asked about at once, so a run that owes it asks, unless something else waits.</summary>
+    /// <summary>
+    /// A level that the experience gives is asked about at once, so a run that owes it asks, unless something else waits.
+    /// </summary>
     [Fact]
     public void A_level_that_nobody_asks_about_is_refused()
     {

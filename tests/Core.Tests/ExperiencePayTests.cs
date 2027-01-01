@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
 using Xunit;
@@ -27,7 +26,9 @@ public class ExperiencePayTests
     // The first scene of `make` in which that attack kills.
     private static GameState Killing(Func<ulong, GameState> make) => make(SeedWhere(make, Strike, r => r.Events.OfType<UnitDied>().Any()));
 
-    /// <summary>The bank holds the first foe's share while the fight goes on, and the last one's death pays both, before the fight's end.</summary>
+    /// <summary>
+    /// The bank holds the first foe's share while the fight goes on, and the last one's death pays both, before the fight's end.
+    /// </summary>
     [Fact]
     public void A_fight_pays_all_its_foes_when_it_ends()
     {
@@ -174,6 +175,11 @@ public class ExperiencePayTests
         Assert.Equal(0, next.Experience);
     }
 
+    /// <summary>Only a unit that is still in the state can be banked.</summary>
+    [Fact]
+    public void An_unknown_unit_is_not_banked() =>
+        Assert.Throws<ArgumentException>(() => ExperienceBank.Bank(Calm(7), F));
+
     /// <summary>A share of 0, which a cheap member of a dear group may have, is told and pays nothing.</summary>
     [Fact]
     public void A_share_of_nothing_is_told()
@@ -184,7 +190,8 @@ public class ExperiencePayTests
     }
 
     /// <summary>
-    /// The hero that dies with the last foe is paid nothing: the run has ended (DH 20.5). Its bank stays, and the state saves and loads.
+    /// The hero that dies with the last foe is paid nothing: the run has ended (DH 20.5). Its bank stays, and the state saves and
+    /// loads.
     /// </summary>
     [Fact]
     public void A_hero_that_dies_is_not_paid()
@@ -198,14 +205,18 @@ public class ExperiencePayTests
         Assert.Equal(StateDigest.Of(r.State), StateDigest.Of(Snapshot.Load(Snapshot.Save(r.State))));
     }
 
-    /// <summary>Out of combat the share is paid in the same command, in a tick of a move as in a rest's, and nothing waits for a fight.</summary>
+    /// <summary>
+    /// Out of combat the share is paid in the same command, in a tick of a move as in a rest's, and nothing waits for a fight.
+    /// </summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Out_of_combat_it_is_paid_at_once(bool rest)
     {
         var s = Hold(Give(Calm(7, foes: Worth(2, 6, 2, 84, 12)), H, Slay2), H, Window) with { Supply = 1 };
-        Assert.Equal(rest ? CommandError.HostileAware : CommandError.None, rest ? Rests.Check(s) : CommandError.None);
+
+        // The foe sees the hero: the move starts no fight all the same, and the rest needs a wall.
+        Assert.Equal(CommandError.HostileAware, Rests.Check(s));
         var r = Do(rest ? Walled(s) : s, rest ? new ShortRestCommand() : new MoveCommand(H, Direction.W));
         Assert.Equal([Paid84], PaidIn(r.Events));
         Assert.DoesNotContain(r.Events, e => e is CombatStarted or CombatEnded);

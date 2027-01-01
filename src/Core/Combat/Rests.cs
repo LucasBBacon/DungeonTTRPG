@@ -93,9 +93,8 @@ public static class Rests
     /// or a level-up that a tick's experience gives (M1-21f), which then waits for its answer, ends the rest with
     /// <see cref="RestInterrupted"/>. Any other decision pending there is an error and throws
     /// <see cref="InvalidOperationException"/>: nothing else in a tick without a command asks one. After the last clean
-    /// tick the rest completes
-    /// (<see cref="Complete"/>). Each tick and the completion has a firing counter of its own. The events come back already
-    /// dispatched: the caller must not dispatch them again.
+    /// tick the rest completes (<see cref="Complete"/>). Each tick and the completion has a firing counter of its own. The
+    /// events come back already dispatched: the caller must not dispatch them again.
     /// </summary>
     internal static StepResult Apply(RulesContext rules, GameState s)
     {

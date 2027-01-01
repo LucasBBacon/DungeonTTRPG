@@ -108,7 +108,8 @@ public static class ExperienceRules
 
     /// <summary>
     /// The level that <paramref name="experience"/> gives: one more for each <see cref="PerLevel"/>, and no more than
-    /// <see cref="ClassLevels.Built"/>. Experience past that is kept and gives no level until more are built.
+    /// <see cref="ClassLevels.Built"/>. Experience past that is kept and gives no level until more are built. The total is 0 or
+    /// more: nothing lowers one in play, and a load refuses a negative one (<see cref="GameState.CheckExperience"/>).
     /// </summary>
     public static int LevelFor(int experience) => Math.Min(ClassLevels.Built, 1 + IntMath.FloorDiv(experience, PerLevel));
 }

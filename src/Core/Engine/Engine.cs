@@ -492,17 +492,15 @@ public static class Engine
     /// <summary>
     /// The settle loop (M1-11 plan call 8), run after an accepted command's events and their triggers, or those of one
     /// tick or the completion of a short rest: while the run has not ended and no decision is pending, end a won fight
-    /// (<see cref="CombatEnd.EndIfWon"/>); otherwise, with no fight on, pay the banked experience shares
-    /// (<see cref="ExperienceBank.Pay"/>; M1-21f), ask about the next level that the experience gives the hero
-    /// (<see cref="LevelUps.Request"/>; the one place that asks) and stop; otherwise start
-    /// round 1 when the fight is held before it
-    /// (<see cref="Turns.BeginRound1"/>); otherwise start a vacated turn
+    /// (<see cref="CombatEnd.EndIfWon(RulesContext, GameState)"/>); otherwise, with no fight on, pay the banked experience
+    /// shares (<see cref="ExperienceBank.Pay"/>; M1-21f), ask about the next level that the experience gives the hero
+    /// (<see cref="LevelUps.Request"/>; the one place that asks) and stop; otherwise start round 1 when the fight is held
+    /// before it (<see cref="Turns.BeginRound1(RulesContext, GameState)"/>); otherwise start a vacated turn
     /// (<see cref="Turns.ResumeIfVacated(RulesContext, GameState)"/>). All share the caller's firing counter: the
     /// command's, or in a short rest that of the tick or of the completion (M1-18b). A won fight's pass is dispatched
     /// here; a turn start dispatches inside its own step (M1-12a plan call 9; owner ruling 4), so its pass comes back
-    /// already dispatched and is not dispatched again, and no trigger answers the payment or the
-    /// question, so they are not dispatched at all.
-    /// In a fight the loop stops at the first pass that emits nothing.
+    /// already dispatched and is not dispatched again, and no trigger answers the payment or the question, so they are not
+    /// dispatched at all. In a fight the loop stops at the first pass that emits nothing.
     /// </summary>
     internal static (GameState State, ImmutableArray<GameEvent> Events) Settle(
         RulesContext rules, GameState s, ImmutableArray<GameEvent> events, ref int firings)
@@ -564,8 +562,10 @@ public static class Engine
     /// events are held in <see cref="AbilityFrame.Held"/> and not dispatched (M1-12a plan call 12), the marker stays set,
     /// the settle loop does nothing, and the answer resolves the rest, dispatches the held events and its own, and then
     /// starts round 1. Combat start's phase is never held.</item>
-    /// <item>The settle loop: the win check (<see cref="CombatEnded"/>, and no turn event), else round 1 starts with
-    /// slot 0's <see cref="TurnStarted"/>.</item>
+    /// <item>The settle loop (<see cref="Settle"/>): a won fight ends with no turn event: the experience is paid
+    /// (<see cref="ExperienceGained"/>), then <see cref="CombatEnded"/>, and then a level that the experience gives is asked
+    /// about, so the command may return with a <see cref="DecisionKind.LevelUp"/> decision in
+    /// <see cref="GameState.Pending"/> (M1-21f). Else round 1 starts with slot 0's <see cref="TurnStarted"/>.</item>
     /// </list>
     /// There is no tick and no tick reset (AB 6.8).
     /// </summary>

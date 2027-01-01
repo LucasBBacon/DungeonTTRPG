@@ -262,8 +262,8 @@ public readonly record struct DecisionId(int Value);
 /// <see cref="GameState.Resolution"/>; its options are two or more, ascending, and option <c>0</c> is always the ability as
 /// its record has it. The others are other moves of the target (Pivot, M1-21c), or a Shove before the push, <c>1 = for
 /// Prone</c> and <c>2 = for one square more</c> (Drive Through, M1-21d); <see cref="LevelUp"/>, which pick the hero takes at
-/// its next level (M1-21f; AB 6.9), out of combat and with nothing suspended: its options are the places of the level's picks in the class's
-/// ladder, from 0, and its source is the hero's square. Written by name.
+/// its next level (M1-21f; AB 6.9), out of combat and with nothing suspended: its options are the places of the level's
+/// picks in the class's ladder, from 0, and its source is the hero's square. Written by name.
 /// </summary>
 public enum DecisionKind { ShrineBoon, Reaction, OnHit, OnHitTalent, LevelUp }
 
@@ -308,11 +308,10 @@ public readonly record struct RestMark(long Tick, int FightCount);
 /// <see cref="Experience"/> (M1-21f; ENM 16) is the hero's total, from 0 and with no upper bound. <see cref="Banked"/> holds the
 /// shares of the foes that have left the state and are not yet paid for, sorted by unit, each once; outside combat it is empty
 /// unless a decision other than a level-up is pending or the run has ended.
-/// <see cref="AntechamberCatchUpApplied"/> is true once the Forecourt Top-up
-/// (RS 9.4) has run, and the total is then at least <see cref="ExperienceRules.ForecourtTotal"/>.
-/// Two states with the same contents are not equal
-/// with <c>==</c> or <c>Equals</c> (the map and the arrays compare by reference); compare
-/// their <see cref="Snapshot.Save"/> text instead.
+/// <see cref="AntechamberCatchUpApplied"/> is true once the Forecourt Top-up (RS 9.4) has run, and the total is then at least
+/// <see cref="ExperienceRules.ForecourtTotal"/>.
+/// Two states with the same contents are not equal with <c>==</c> or <c>Equals</c> (the map and the arrays compare by
+/// reference); compare their <see cref="Snapshot.Save"/> text instead.
 /// </summary>
 public sealed record GameState(
     GridMap Map,

@@ -95,14 +95,15 @@ public class LevelUpReplayTests
     }
 
     /// <summary>
-    /// Over 30 runs of eight rooms: every foe that died is paid once, by the level the hero has as the payment comes, and nobody else; the total
-    /// is the sum; a level-up is asked about exactly when one is owed out of combat, never in a fight; its answer draws nothing;
-    /// and every state loads as it was saved.
+    /// Over 30 runs of eight rooms: every foe that died is paid once, by the level the hero has as the payment comes, and nobody
+    /// else; the total is the sum; a level-up is asked about exactly when one is owed out of combat, never in a fight; its answer
+    /// draws nothing; and every state loads as it was saved. The runs meet every entry of <see cref="Percents"/>.
     /// </summary>
     [Fact]
     public void Every_foe_is_paid_once_and_the_levels_follow()
     {
         var (cards, atThree, late) = (0, 0, 0);
+        var met = new SortedSet<(int Tenths, int Level)>();
         for (ulong seed = 1; seed <= 30; seed++)
         {
             string at = $"seed {seed}";
@@ -126,6 +127,7 @@ public class LevelUpReplayTests
                                 Assert.Equal((worth[share.Member].Nominal, percent), (share.Nominal, share.Percent));
                                 Assert.InRange((share.Nominal * percent) - (share.Paid * 100), 0, 99);
                                 paid.Add(share.Member);
+                                met.Add((worth[share.Member].ExpectedTenths, level));
                             }
 
                             Assert.Equal(gained.Shares.Sum(x => x.Paid), gained.Total);
@@ -170,12 +172,14 @@ public class LevelUpReplayTests
         }
 
         Assert.True(cards > 50 && atThree > 25 && late > 100, $"{cards} cards, {atThree} at level 3, {late} fights paid above level 1");
+        Assert.Equal(from tenths in Percents.Keys from level in new[] { 1, 2, 3 } select (tenths, level), met);
     }
 
     /// <summary>
     /// A fight that gives both level-ups: its log, written to text and read back, replays to the same bytes, and so does the run
     /// saved and loaded before any one of its commands, each card's answer among them. So does a run that starts at the first card
-    /// after the Forecourt Top-up, which no command sets off before M1-35: both answers, then a fight won with the flag set.
+    /// after the Forecourt Top-up, which no command sets off before M1-35: both answers, then a fight won with the flag set. Some
+    /// of the saves hold a share in the bank.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -195,7 +199,7 @@ public class LevelUpReplayTests
 
         Assert.Single(played.Events.OfType<ExperienceGained>());
         Assert.Equal((toppedUp, 3), (played.Final.AntechamberCatchUpApplied, played.Final.FindUnit(H)!.Stats.Level));
-        int cards = 0;
+        var (cards, banked) = (0, 0);
         for (int cut = 0; cut < played.Commands.Count; cut++)
         {
             var (s, events) = (start, new List<GameEvent>());
@@ -204,6 +208,7 @@ public class LevelUpReplayTests
                 if (i == cut)
                 {
                     cards += s.Pending is { Kind: DecisionKind.LevelUp } ? 1 : 0;
+                    banked += s.Banked.IsEmpty ? 0 : 1;
                     s = Snapshot.Load(Snapshot.Save(s));
                 }
 
@@ -218,6 +223,7 @@ public class LevelUpReplayTests
         }
 
         Assert.Equal(2, cards);
+        Assert.True(banked > 0, "no save holds a share in the bank");
     }
 
     /// <summary>The pick is in the state and the digest: the three answers to the level-2 card give three different states.</summary>
