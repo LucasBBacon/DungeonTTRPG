@@ -249,16 +249,16 @@ internal static class Threat
     /// <see cref="Queries.Provokers"/>, the engine's walk before each provoker (<c>Engine.Provoke</c>) and a resumed move
     /// frame (<c>Engine.ResolveMoveReaction</c>) share. It holds when the holder is of another faction, is not
     /// <paramref name="dragged"/> (owner Q1), has HP above 0, has <paramref name="from"/> and not <paramref name="to"/> in
-    /// its zone (<see cref="InZone"/>), the mover is not <see cref="Exempt"/>, and the holder holds a legal
-    /// <see cref="ReactionTrigger.LeaveZone"/> reaction (<see cref="HoldsLegalOpportunity"/>), and the holder is not the
-    /// mover's Lunging target on a granted step (<see cref="Lunging.GrantedStep"/>; M1-16e-4 lead's call 18; owner answer
-    /// 22), judged on the state before the step (the grant's <c>Used</c> rises only in <c>Engine.Moved</c>). An OA fires
-    /// only when the mover leaves a zone (W:1023), so that clause acts only when the lunger walks out of its target's
-    /// zone; the target still Receives (<see cref="Receives"/> is unchanged; owner answer 32).
-    /// A holder on which the mover holds the mark of Lunge's Empower line does not attack it either, for the turn
-    /// (M1-20e; VG 6.6: "the target makes no opportunity attack against you this turn"), on any step; it still Receives.
-    /// In M1 no ask-me OA pauses a granted step: the lunger is party (the command refuses any other user) and only party
-    /// reactors are asked, so the Leave resume's "can only shrink" reading holds. Each caller computes
+    /// its zone (<see cref="InZone"/>), the mover is not <see cref="Exempt(RulesContext, GameState, Unit)"/>, and the
+    /// holder holds a legal <see cref="ReactionTrigger.LeaveZone"/> reaction (<see cref="HoldsLegalOpportunity"/>), and
+    /// the holder is not the mover's Lunging target on a granted step (<see cref="Lunging.GrantedStep"/>; M1-16e-4
+    /// lead's call 18; owner answer 22), judged on the state before the step (the grant's <c>Used</c> rises only in
+    /// <c>Engine.Moved</c>). An OA fires only when the mover leaves a zone (W:1023), so that clause acts only when the
+    /// lunger walks out of its target's zone; the target still Receives (<see cref="Receives"/> is unchanged; owner
+    /// answer 32). A holder on which the mover holds the mark of Lunge's Empower line does not attack it either, for the
+    /// turn (M1-20e; VG 6.6: "the target makes no opportunity attack against you this turn"), on any step; it still
+    /// Receives. In M1 no ask-me OA pauses a granted step: the lunger is party (the command refuses any other user) and
+    /// only party reactors are asked, so the Leave resume's "can only shrink" reading holds. Each caller computes
     /// <paramref name="dragged"/> on the state it passes (<see cref="ForcedMovement.Dragged"/> when the step drags).
     /// Reads no policy and draws nothing.
     /// </summary>

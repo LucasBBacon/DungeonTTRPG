@@ -1,6 +1,5 @@
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
-using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
 using Xunit;
 using static Dungeon.Core.Tests.ConditionFixtures;

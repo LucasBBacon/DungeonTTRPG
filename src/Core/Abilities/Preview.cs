@@ -14,7 +14,6 @@ namespace Dungeon.Core.AbilityModel;
 
 using CoreConditions = Dungeon.Core.Conditions.Conditions;
 using Damage = Dungeon.Core.Damage.Damage;
-using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>What decides whether a previewed target takes the ability's damage.</summary>
 public enum ContestKind
@@ -372,9 +371,10 @@ public static partial class AbilityUse
     /// reactor has no Receive weapon at the distance (<see cref="WeaponAttack.ReceiveWeapon"/>);
     /// <see cref="CommandError.InvalidTarget"/> when the mover is of the reactor's faction, exempt judged at
     /// <paramref name="from"/> (<see cref="Threat.Exempt(RulesContext, GameState, Unit, GridPos)"/>; owner answer 16), or
-    /// a minion, whom Receive's filter keeps it from answering (<see cref="Reactions.Filtered"/>; owner answer 10).
-    /// Whether the mover entered the zone from outside is the caller's fact (<see cref="Queries.Receivers"/>): the preview
-    /// does not judge it. The paid state is the Receive taken (<see cref="Reactions.TakeGuard"/>), and the pick
+    /// a minion, whom Receive's filter keeps it from answering
+    /// (<see cref="Reactions.Filtered(RulesContext, GameState, VerbDefinition, UnitId)"/>; owner answer 10). Whether the
+    /// mover entered the zone from outside is the caller's fact (<see cref="Queries.Receivers"/>): the preview does not
+    /// judge it. The paid state is the Receive taken (<see cref="Reactions.TakeGuard"/>), and the pick
     /// <see cref="WeaponAttack.ReceiveWeapon"/> at the distance.
     /// </para>
     /// <para>

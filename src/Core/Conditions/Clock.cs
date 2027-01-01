@@ -15,8 +15,9 @@ namespace Dungeon.Core.Conditions;
 /// <see cref="GameState.Phase"/> and sets <see cref="GameState.Step"/> before each step, so at a turn-start step the
 /// phase is that step's own, and at a turn-end step the turn's Act phase is <c>Phase - 1</c> and its turn-start phase
 /// <c>Phase - 2</c>. Each numbered item runs over instances in seq order (CO 5.4); every end goes through
-/// <see cref="Conditions.End"/>, so it emits one <see cref="ConditionEnded"/>, ends what it sustains and grants Steeled
-/// after a hard one, before the next instance is processed.
+/// <see cref="Conditions.End(RulesContext, GameState, long, ConditionEndReason)"/>, so it emits one
+/// <see cref="ConditionEnded"/>, ends what it sustains and grants Steeled after a hard one, before the next instance is
+/// processed.
 /// </summary>
 internal static class Clock
 {
@@ -296,8 +297,9 @@ internal static class Clock
     /// Combat end's step 2 (plan call 15; CO 5.5, 7.2), after the current unit's turn-end step. The instances to end are
     /// collected first, holders in id order and each holder's in seq order: every window whose source is gone (as at a
     /// round end) with <see cref="ConditionEndReason.SourceGone"/>, and every other <c>combatOnly</c> instance with
-    /// <see cref="ConditionEndReason.CombatEnd"/>. Each ends through <see cref="Conditions.End"/>. A <c>combatOnly</c>
-    /// instance an end creates (the Steeled a hard instance grants) never joins the collected list: it ends at once, with
+    /// <see cref="ConditionEndReason.CombatEnd"/>. Each ends through
+    /// <see cref="Conditions.End(RulesContext, GameState, long, ConditionEndReason)"/>. A <c>combatOnly</c> instance an
+    /// end creates (the Steeled a hard instance grants) never joins the collected list: it ends at once, with
     /// <see cref="ConditionEndReason.CombatEnd"/>, before the next collected instance. So nothing <c>combatOnly</c>
     /// survives the fight. It does not dispatch.
     /// </summary>

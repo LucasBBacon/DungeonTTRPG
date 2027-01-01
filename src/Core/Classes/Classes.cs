@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
-using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 
 namespace Dungeon.Core.ClassModel;

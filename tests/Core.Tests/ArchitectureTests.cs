@@ -228,9 +228,9 @@ public class ArchitectureTests
     {
         string src = Path.Combine(RepoRoot.Find(), "src");
         var hits = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
-            .Select(path => (Path: Path.GetRelativePath(src, path).Replace('\\', '/'), Lines: File.ReadAllLines(path)))
-            .Where(f => !f.Path.Contains("/obj/", StringComparison.Ordinal))
-            .SelectMany(f => f.Lines
+            .Select(path => (Path: Path.GetRelativePath(src, path).Replace('\\', '/'), Full: path))
+            .Where(f => !f.Path.Contains("/obj/", StringComparison.Ordinal)) // before the read: a build writes there
+            .SelectMany(f => File.ReadAllLines(f.Full)
                 .Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal))
                 .SelectMany(l => Regex.Matches(l, @"\b(?:ItemChannel|CoinSource)\.Kit\b", RegexOptions.CultureInvariant))
                 .Select(m => $"{f.Path} {m.Value}"))

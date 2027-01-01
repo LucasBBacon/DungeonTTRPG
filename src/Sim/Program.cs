@@ -15,9 +15,13 @@ if (args.Length == 1 && args[0] == "name-list")
 
     string naming = Path.Combine(root, "content", "naming");
     Directory.CreateDirectory(naming);
-    File.WriteAllBytes(Path.Combine(naming, "name_list.json"), utf8.GetBytes(NameListExporter.ToNameListJson(entries)));
-    File.WriteAllBytes(Path.Combine(naming, "retired_names.json"), utf8.GetBytes(NameListExporter.ToRetiredNamesJson(entries)));
-    Console.WriteLine($"Wrote {entries.Length} entries and {NameListExporter.Retired(entries).Length} retired names to content/naming.");
+    bool names = GeneratedFile.Write(
+        Path.Combine(naming, "name_list.json"), utf8.GetBytes(NameListExporter.ToNameListJson(entries)));
+    bool retired = GeneratedFile.Write(
+        Path.Combine(naming, "retired_names.json"), utf8.GetBytes(NameListExporter.ToRetiredNamesJson(entries)));
+    Console.WriteLine(
+        $"{Verb(names)} content/naming/name_list.json ({entries.Length} entries); "
+        + $"{Verb(retired)} content/naming/retired_names.json ({NameListExporter.Retired(entries).Length} names).");
     return 0;
 }
 
@@ -28,9 +32,10 @@ if (args.Length == 1 && args[0] == "content-hashes")
     var files = ContentDirectory.Read(content);
     var hashes = ContentHashing.Compute(ContentLoader.Load(files));
     var utf8 = new UTF8Encoding(false, throwOnInvalidBytes: true);
-    File.WriteAllBytes(
+    bool wrote = GeneratedFile.Write(
         Path.Combine(root, "src", "Core", "Content", "ContentHashes.g.cs"), utf8.GetBytes(ContentHashesWriter.Write(hashes)));
-    Console.WriteLine($"Wrote ContentHashes.g.cs: manifest {hashes.Manifest}, display {hashes.Display}, genContent {hashes.GenContent}.");
+    Console.WriteLine(
+        $"{Verb(wrote)} ContentHashes.g.cs: manifest {hashes.Manifest}, display {hashes.Display}, genContent {hashes.GenContent}.");
     return 0;
 }
 
@@ -39,8 +44,9 @@ if (args.Length == 1 && args[0] == "stream-handles")
     string root = FindRepoRoot();
     var set = ContentLoader.Load(ContentDirectory.Read(Path.Combine(root, "content")));
     var utf8 = new UTF8Encoding(false, throwOnInvalidBytes: true);
-    File.WriteAllBytes(Path.Combine(root, "src", "Core", "Random", "StreamHandles.g.cs"), utf8.GetBytes(StreamHandlesWriter.Write(set)));
-    Console.WriteLine($"Wrote StreamHandles.g.cs from {set.All<Dungeon.Core.StreamRow>().Length} stream rows.");
+    bool wrote = GeneratedFile.Write(
+        Path.Combine(root, "src", "Core", "Random", "StreamHandles.g.cs"), utf8.GetBytes(StreamHandlesWriter.Write(set)));
+    Console.WriteLine($"{Verb(wrote)} StreamHandles.g.cs from {set.All<Dungeon.Core.StreamRow>().Length} stream rows.");
     return 0;
 }
 
@@ -52,6 +58,9 @@ if (args.Length > 0)
 
 Console.WriteLine("Dungeon.Sim: no simulations yet (M1-38).");
 return 0;
+
+// A file whose bytes would not change is left alone (GeneratedFile).
+static string Verb(bool wrote) => wrote ? "Wrote" : "Unchanged:";
 
 // The folder above the current one that holds Dungeon.sln.
 static string FindRepoRoot()

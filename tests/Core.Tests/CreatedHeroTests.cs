@@ -1,6 +1,5 @@
 using System.Reflection;
 using Dungeon.Core.AbilityModel;
-using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;

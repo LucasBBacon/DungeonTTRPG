@@ -4,7 +4,6 @@ using System.Text.Json.Serialization;
 using Dungeon.Core.Canonical;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
-using Dungeon.Sim.Tools;
 using Dungeon.Core.Validation;
 using Dungeon.Core.Validation.Checks;
 using Xunit;

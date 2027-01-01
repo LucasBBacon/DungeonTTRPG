@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using Dungeon.Core.ClassModel;
-using Dungeon.Core.Content;
 using Dungeon.Core.Validation;
 using Dungeon.Core.Validation.Checks;
 using Xunit;

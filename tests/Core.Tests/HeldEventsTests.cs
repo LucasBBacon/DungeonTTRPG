@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
-using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
 using Xunit;

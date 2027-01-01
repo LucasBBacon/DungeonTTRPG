@@ -3,7 +3,6 @@ using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
-using Dungeon.Sim.Tools;
 using Xunit;
 using static Dungeon.Core.Tests.ContestKit;
 

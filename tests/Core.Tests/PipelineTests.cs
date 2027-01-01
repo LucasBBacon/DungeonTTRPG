@@ -9,9 +9,8 @@ using static Dungeon.Core.Tests.Fixtures;
 
 namespace Dungeon.Core.Tests;
 
-// The classes share their names with their namespaces, so name them explicitly inside this namespace.
+// The class shares its name with its namespace, so name it explicitly inside this namespace.
 using Conditions = Dungeon.Core.Conditions.Conditions;
-using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
 /// The CO 9.2 pipeline driver (M1-12b Task 2; plan calls 1 to 7 and call 16's engine grants): the entry table, the

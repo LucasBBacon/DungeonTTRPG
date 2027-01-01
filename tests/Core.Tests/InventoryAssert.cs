@@ -12,7 +12,7 @@ internal static class InventoryAssert
 {
     /// <summary>
     /// Asserts that <paramref name="after"/> keeps the invariants, and that the step from <paramref name="before"/> kept
-    /// the capacity rule: one location per instance and no shared slot (<see cref="GameState.CheckItems"/>);
+    /// the capacity rule: one location per instance and no shared slot (<see cref="GameState.CheckItems(GameState)"/>);
     /// <c>0 ≤ spent &lt; stackMax</c>; every belt holds only beltable items and no index at or past <c>beltSlotsMax</c>;
     /// every weapon set passes <see cref="Inventory.CheckSet"/>; for each pack and belt, if it was over capacity before
     /// the step its used count does not grow, and if it was not over before it is not over after; every key is in
@@ -21,8 +21,8 @@ internal static class InventoryAssert
     /// (<see cref="Inventory.ArmourChangeAllowed"/>, M1-18c), in combat no pack's contents changed unless <paramref name="retrieve"/> (the step is a
     /// Retrieve, the one in-combat command that takes from a pack; ITEMS 7.2), and no item went to the ground but by a
     /// death drop (<see cref="DeathDropped"/>), which is the one legal way for armour and a pack's items to leave in
-    /// combat. Every fight id is within its bounds through <see cref="GameState.CheckItems"/>. The supply is at least 0 and
-    /// at most the cap, or what it was before the step if that was above the cap (M1-18b).
+    /// combat. Every fight id is within its bounds through <see cref="GameState.CheckItems(GameState)"/>. The supply is
+    /// at least 0 and at most the cap, or what it was before the step if that was above the cap (M1-18b).
     /// </summary>
     public static void Holds(RulesContext rules, GameState before, GameState after, bool retrieve = false)
     {

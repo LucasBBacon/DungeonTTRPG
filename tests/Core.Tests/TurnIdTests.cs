@@ -1,9 +1,7 @@
-using System.Collections.Immutable;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
-using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.ConditionFixtures;
 using static Dungeon.Core.Tests.Fixtures;

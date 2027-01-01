@@ -1,6 +1,4 @@
 using Dungeon.Core.AbilityModel;
-using Dungeon.Core.Combat;
-using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.DriveKit;
 using static Dungeon.Core.Tests.MomentumKit;

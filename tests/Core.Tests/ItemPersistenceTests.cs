@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Items;
 using Xunit;
@@ -8,10 +7,10 @@ namespace Dungeon.Core.Tests;
 /// <summary>
 /// M1-15a Task 3 (plan call 3; save version 14): the run's items, the next item id, the coin and each unit's active
 /// weapon set save, load and digest, and a load refuses a malformed inventory (the DTO reader's shape checks and
-/// <see cref="GameState.CheckItems"/>, each as a <see cref="SnapshotFormatException"/>). The scene: party units P1 at
-/// (0,0) and P2 at (1,0), P2 on set B, an enemy E3 at (2,0), one item at every M1-15a location kind, a gap in the ids
-/// (next id 12) and 37 coin. M1-15b Task 3 (plan call 3; save version 15) adds the ground, claimed and carried kinds
-/// and the fight count (<c>CombatScene</c>).
+/// those of <see cref="GameState.CheckItems(GameState)"/>, each as a <see cref="SnapshotFormatException"/>). The scene: party
+/// units P1 at (0,0) and P2 at (1,0), P2 on set B, an enemy E3 at (2,0), one item at every M1-15a location kind, a gap
+/// in the ids (next id 12) and 37 coin. M1-15b Task 3 (plan call 3; save version 15) adds the ground, claimed and
+/// carried kinds and the fight count (<c>CombatScene</c>).
 /// </summary>
 public class ItemPersistenceTests
 {

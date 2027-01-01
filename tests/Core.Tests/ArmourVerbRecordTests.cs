@@ -1,7 +1,5 @@
-using System.Collections.Immutable;
 using Dungeon.Core.Canonical;
 using Dungeon.Core.Content;
-using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Xunit;
 

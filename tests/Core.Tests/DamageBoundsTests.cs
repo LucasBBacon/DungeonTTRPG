@@ -3,7 +3,6 @@ using Dungeon.Core.Damage;
 using Dungeon.Core.Items;
 using Xunit;
 using static Dungeon.Core.Tests.TechniqueKit;
-using static Dungeon.Core.Tests.WeaponFixtures;
 
 namespace Dungeon.Core.Tests;
 

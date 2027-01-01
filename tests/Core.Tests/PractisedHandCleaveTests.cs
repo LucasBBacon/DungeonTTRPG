@@ -1,5 +1,4 @@
 using Dungeon.Core.AbilityModel;
-using Dungeon.Core.Combat;
 using Xunit;
 using static Dungeon.Core.Tests.DriveKit;
 using static Dungeon.Core.Tests.HandKit;

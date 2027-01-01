@@ -2,7 +2,6 @@ using Dungeon.Core.Canonical;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
-using Dungeon.Core.Validation;
 using Xunit;
 using static Dungeon.Core.Tests.ClassRecordKit;
 

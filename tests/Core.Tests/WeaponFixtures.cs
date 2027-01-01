@@ -384,7 +384,7 @@ internal static class WeaponFixtures
     public static Unit Reacting(Unit unit) =>
         unit with { Abilities = [.. unit.Abilities.Append(AbilityFixtures.OpportunityAttack).Order(StringComparer.Ordinal)] };
 
-    /// <summary><paramref name="s"/> with <paramref name="unit"/> made <see cref="Reacting"/>.</summary>
+    /// <summary><paramref name="s"/> with <paramref name="unit"/> made <see cref="Reacting(Unit)"/>.</summary>
     public static GameState Reacting(GameState s, UnitId unit)
     {
         var u = s.FindUnit(unit)!;

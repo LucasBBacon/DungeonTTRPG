@@ -16,8 +16,9 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 
 /// <summary>
 /// M1-14b Task 3 (plan calls 3 and 4; W 8, owner rulings 4 and Q1): the threatened zone at reach 1, the O4 reader
-/// <see cref="Conditions.FearExempt"/> and the pure provoker query <see cref="Queries.Provokers"/>. Every unit holds the
-/// fixture opportunity attack unless a test says otherwise; the mover is P1, at (2,2), on its turn.
+/// <see cref="Conditions.FearExempt(RulesContext, GameState, UnitId)"/> and the pure provoker query
+/// <see cref="Queries.Provokers"/>. Every unit holds the fixture opportunity attack unless a test says otherwise; the
+/// mover is P1, at (2,2), on its turn.
 /// </summary>
 public class ThreatTests
 {
