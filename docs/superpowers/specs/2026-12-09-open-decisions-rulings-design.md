@@ -125,7 +125,8 @@ Reasons:
   shift.
 - (c) The shift is a fixed transform: proficiency, abilities, HP and
   flat damage follow the new row, and the die is unchanged (ENM lines
-  725-728). A shift whose AC leaves the band is illegal (ENM lines
+  725-728). [Changed by M1-22a, 2027-01-01, by the lead under the owner's
+  standing delegation: the die follows the new row too, ENM 7.3.] A shift whose AC leaves the band is illegal (ENM lines
   729-730), so a Huntsman can never drop below level 1 (AR line 1076).
 - (d) The player sees the wordless tint and arrow, "weaker than usual"
   or "stronger than usual" (ENM line 735). No draws, stream counts or
@@ -611,7 +612,8 @@ applied on one follow-up branch. No version number is fixed by any row:
    lines 579-582). If the Mastiff fails there, the lair in floor order 1
    (where it is room 4, at room level 1) cannot reach 14. The fallback is a 13-point lair on those seeds; experience
    is paid per band, so the hero's experience is unchanged. The owner
-   picks at M1-22.
+   picks at M1-22. [M1-22a, 2027-01-01: the lead took the 13-point lair
+   under the owner's standing delegation; the owner has not ruled on it.]
 6. **Ruling 3 moves a named M2 creature into M1** and changes approved
    staging text in ENM, RS, EP, W and AR. The M1 Whelp has no Help, and
    morale is data only in M1, so K2's "kill the Mastiff and the Whelps

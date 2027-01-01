@@ -3341,8 +3341,32 @@ loadouts; moved from M1-17 by M1-17a).
 pools for `uses:1`) (**lead's call**, open questions ruling 12); decisions D-04 (minion), D-29 (level shift) and D-07 (patrol and
 lair), all ruled 2026-12-09 (open decisions rulings 2, 3 and 7).
 
-**Delivers:** monster record and derived values, including guile (SM 6;
-moved here from M1-08); ranks; `readyAt`;
+**Delivers:**
+In six PRs ([split record](../superpowers/specs/2027-01-01-m1-22-split-design.md),
+which gives every line below its PR or its later step), decided by the
+lead under the owner's standing delegation.
+**M1-22a
+([plan](../superpowers/plans/2027-01-01-m1-22a-monster-records.md)):**
+the monster records, their tuning and attacks, the level shift and the
+cost (no box; rules 48, save 33: nothing in play changes). **M1-22b:**
+the bands, the guards against the reference hero, the level 0 waiver,
+power and the group rows (boxes 2 and 4), with the Mastiff's one named
+power exception (ENM 6.5 counts its Bleeding tick), and with the reason
+why `defaultMonsterProfile` stays refused, in its refusal and at W 20.1
+and AR 16.1. **M1-22c:** the kit checks,
+`ThemeSix`, the AC envelope and the armour rules (boxes 1, 3 and 5).
+**M1-22d:** the Mastiff and the Whelp in play (no box; a save change).
+**M1-22e:** the Huntsman and the Poacher in play (boxes 7 and 9).
+**M1-22f:** the foe that Bar the Way stops, and the close (boxes 6 and
+8).
+M1-22a sends out of this step, by refusals that name the later step: the
+shield bash, `traits` (the `armoured` trait with them), elites and the
+other roles (M2-10); `metal` (the rust rule) and `improvised` (with
+Disarmed), both Later.
+
+The whole step: monster record and derived values, including guile (SM 6;
+moved here from M1-08); ranks; [`readyAt`, with `turnsTaken`, is moved
+to M1-23 by M1-22a: no record of this step has a limited ability];
 guard checks against the reference hero; Kennel Mastiff, Huntsman,
 Poacher and the Kennel Whelp (minion, `natural.bite`, one attack; Help
 in M2; open decisions ruling 3) as content. Level shift (ENM 7.3; D-29,
@@ -3621,7 +3645,8 @@ fast.
 **Delivers:** the one-step scorer with M1 terms (approach, exposure,
 opportunity cost including known triggers, range, hazard path, target
 preference, kill bonus); profiles Charger, Holder, Kiter, Mob, Boss;
-`uses` and `cooldown`. Carried from M1-13a: the condition `ai` and
+`uses` and `cooldown`, with `readyAt` and `turnsTaken` (moved here from
+M1-22 by M1-22a; a save change). Carried from M1-13a: the condition `ai` and
 `controlRank` keys (reserved until here; CO 20.1 row 19), and "on
 cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 18.4).
@@ -3761,6 +3786,18 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 - Carried from M1-21f: a command that wins a fight may leave a level-up
   pending, out of combat (`DecisionKind.LevelUp`). A loop that plays
   turns answers it, or stops there. Nothing is suggested for it.
+- Carried from M1-22a:
+  - the fields `limited` and `bonus` of a monster record, which
+    `MonstersKind` refuses by name until here. `uses`, `cooldown` and
+    `readyAt` are an ability's fields (ENM 9.3) and not a monster's;
+  - the Mastiff's Charge (ENM 17.1, RS 8.4): a limited ability with a
+    cooldown, and the move-then-attack shape that no record has yet
+    (`AbilityRules` refuses a hook on a weapon attack);
+  - the last line of ENM 7.3 (a type shifted by -2 drops its second
+    limited ability) is built with `limited`: `Monsters.At` gives the
+    attacks only;
+  - the first reader of `MonsterDefinition.Behaviour`: the four profiles
+    are on the records.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -3781,6 +3818,8 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
 - [ ] The party suggestion prices a paid Press or Empower with the
   Momentum term of VG 6.7, about 0 where Practised Hand covers the next
   hit (test; carried from M1-20f).
+- [ ] The Kennel Mastiff's record has Charge, and its cooldown survives a
+  save (test; carried from M1-22a).
 
 ### M1-24 Old Ragged
 
@@ -3803,6 +3842,14 @@ runs between `EndTurn` and the next `StartTurn` (the seam in `Turns`),
 on the last holder's turn id, so that unit's Empower marks and its
 once-a-turn keys still read as live there. This step raises the turn id
 for the boss action or has `GameState.EmpowerMarked` ask `HoldsTurn`.
+Carried from M1-22a: what `MonstersKind` refuses by name on a monster
+record until here: the rank `boss`, the field `signature`, the morale
+`fearless` and the behaviour `boss` (ENM 14.2, 17.3). Also a boss's guile
+adjustment of +2, which goes before its role's in `Monsters.At` (ENM
+13.3); its HP, which is `hpByPartySize` and not the record's `hp` (ENM
+17.5); and its cost, which is authored (`MonsterCost.Of` throws for the
+rank). Old Ragged's claw may use `natural.claw` only with its Bleeding of
+1; another value is another ability record.
 
 **Done when:**
 - [ ] V17s (a)–(c) pass on Old Ragged.
@@ -4205,6 +4252,9 @@ decisions ruling 4).
   `GenerationFallback`, `GenerationDefect`.
 - Route code returning the single Kennel Wood theme; route drawn after
   hero creation; `RouteDrawn` event.
+- Carried from M1-22a: the theme's id is `theme.kennel_wood`, as the
+  `themes` of the monster records name it (`MonstersKind` holds the
+  closed list until M2-11).
 - Draw-ledger gaps handed over from M1-05 (PR #93; the owner deferred
   them here, 2026-11-28):
   - The generated `Open()` on every drawn key bypasses the ledger.
@@ -4399,6 +4449,19 @@ decisions rulings 2, 3 and 7).
   the expected level of the group's home room in tenths. Until this step
   no foe in play is worth any. The floor-wide check below reads the same
   constants.
+- Carried from M1-22a: a unit's cost is `MonsterCost.Of` at its home
+  room's level, frozen at placement (ENM 10.1). The lair at room level 1
+  is a level 0 Mastiff with two level 1 Whelps, 13 points, under the
+  fill of 14: no legal fill costs more there. It is worth the same 140
+  experience. `themes` and `family` on the monster records get their
+  first reader here (the theme's roster; a Pack is one family, EP 6.1);
+  the theme's id is `theme.kennel_wood`.
+- Carried from M1-22a: of what makes a monster, `genContentHash` covers
+  `monsters/monsters.json` and `monsters/tuning.json` only. Its dice
+  come from `items/items.json` and `items/weapons.json`, and its
+  attacks' effects from `abilities/abilities.json`. Once placement reads
+  `earliestRoomLevel` (M1-22b), which depends on them, this step adds
+  those kinds to the hash or freezes the value another way.
 
 **Done when:**
 - [ ] Every placed foe has its experience share, and the shares of a
@@ -4407,8 +4470,9 @@ decisions rulings 2, 3 and 7).
   tests.
 - [ ] The patrol is one Kennel Mastiff at −1 in Patrol File (test).
 - [ ] The first fight is a Posted Picket Line costing 11-12 (test).
-- [ ] The lair is a Dormant Pack filled 14-16 in both floor orders (the
-  two legal floor-1 room orders, FL line 886) (test).
+- [ ] The lair is a Dormant Pack filled 14-16, or 13 at room level 1, in
+  both floor orders (the two legal floor-1 room orders, FL line 886)
+  (test; the 13 from M1-22a).
 - [ ] A Posted Picket at Gb is legal (test).
 - [ ] The F1 patrol home room is at room level 1 over 1,000 seeds.
 - [ ] `startShapeId` = `formationId` for every group not walking (test).
@@ -4574,6 +4638,10 @@ with no sink; Descend from floor 1 is victory.)
   shows the adjustment"). The level-up is asked about right after
   `CombatEnded`, and no other command is accepted before the answer, so
   the summary comes after the cards.
+- Carried from M1-22a: the fields `notableSlot` and `loadout.carried` of
+  a monster record, which `MonstersKind` refuses by name until here (ENM
+  15.1, 15.3). A loadout item with properties is refused too: issue gear
+  has none.
 
 **Done when:**
 - [ ] V13 (a)(c), (g)(i) on F1 pass; V13 (m) passes with its WO1 clause

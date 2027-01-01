@@ -696,6 +696,15 @@ Carried from M1-21f (ENM 16): a foe that flees, yields or is cowed pays its expe
 banks the share of a foe that dies; `Harm.Remove` does not. Each other way out calls `ExperienceBank.Bank` before the unit leaves
 the state. A load refuses a banked share whose unit is still in the state, so a foe that yields and stays needs a mark of its own.
 
+Carried from M1-22a: what `MonstersKind` refuses by name on a monster record until here: the roles skirmisher, hinderer, leader
+and lurker; the rank elite (its cost too: `MonsterCost.Of` throws) and `promotable`; `traits`, `senses`, `concentrates` and
+`mindless` (whose guile goes after a boss's and before the role's, ENM 13.3); an attack with the `offHand` item (a shield bash,
+AR 10.5); the morale `steady`; and the behaviours automaton, raider, protector, disruptor, commander, stalker, ambusher,
+opportunist and sentinel (ENM 17.3). The kind also refuses a speed outside 3 to 8, so the speed 0 of an `immobile` monster (ENM
+5.1) comes here, with the traits. `morale` is on the records and gets its first reader here. The Poacher's Flushing Shot, a
+limited area (ENM 17.1: M2), is this step's. The Houndmaster's hunting knife (RS 8.4, slashing) has the printed name of the
+Poacher's knife attack (Hunting Knife: a dagger, piercing); this step names or retypes one.
+
 **Done when:**
 - [ ] ENM 20.2 morale and guile tests pass.
 - [ ] Banned affix pairs fail content validation (fixtures).
@@ -703,6 +712,7 @@ the state. A load refuses a banked share whose unit is still in the state, so a 
   D-22, [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1.1).
 - [ ] Momentum against a foe that flees or despawns ends when it leaves (test; VG 6.7; carried from M1-20f).
 - [ ] A foe that flees, yields or is cowed pays its share once (test; ENM 16; carried from M1-21f).
+- [ ] The Poacher's record has Flushing Shot (test; carried from M1-22a).
 
 ### M2-11 Themes, grammars and rosters
 
@@ -716,6 +726,10 @@ templates.
 Carried from M1-19a: each requirement or gate field on a record this step
 ships joins `ClassGatedContentCheck`, with its file in the check's
 `Reads` (CL 12.2: no content is gated by class).
+
+Carried from M1-22a: the themes and the families a monster record may
+name are closed lists in `MonstersKind` (`theme.kennel_wood`; `hound`).
+The theme records of this step replace the first.
 
 **Done when:**
 - [ ] V1–V5 and V7 pass; V5 `RouteEnumeration` covers every drawable
@@ -856,6 +870,9 @@ Decide whether that is accepted.
 Carried from M1-19a: each requirement or gate field on a record this step
 ships joins `ClassGatedContentCheck`, with its file in the check's
 `Reads` (CL 12.2: no content is gated by class).
+
+Carried from M1-22a: `allowedAwareness` on the monster records (EP-9),
+which `MonstersKind` refuses by name until here.
 
 **Done when:**
 - [ ] V12 full passes; `V12FloorFallback` < 1% over the release set.

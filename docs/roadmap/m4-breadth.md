@@ -84,7 +84,11 @@ Later conditions; multi-grabs (a holder with more than one grapple) and
 with them a holder's multi-grapple drag (M1-14a owner ruling 5: one
 grapple per holder until then); the tower shield and its Interpose,
 which reads `IsStrainedBy` (AR 10.2 and 7.1; M1-17c lead's call 21) and
-on a soldier is the role's Interpose (AR 10.3; carried from M1-17e).
+on a soldier is the role's Interpose (AR 10.3; carried from M1-17e);
+Disarmed, and with it a monster's `improvised` attack at −30% (ENM 15.5;
+W 13, 16); the rust rule (AR 9.4), which reads `metal` on a monster's
+natural armour. `MonstersKind` refuses both fields by name until then
+(carried from M1-22a).
 Sources: SV 7 "Later" and each design's staging table.
 
 A Later item that owns a test or an open decision gets an entry below,

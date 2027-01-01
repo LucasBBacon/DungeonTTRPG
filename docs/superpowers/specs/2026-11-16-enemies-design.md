@@ -726,8 +726,20 @@ M1 **(agreed 2026-12-09, open decisions ruling 2)**. A deterministic transform b
 - proficiency comes from the new level;
 - the main and secondary abilities follow the spread table;
 - HP and flat damage scale by the ratio of the new row to the native row,
-  as `FloorDiv(value × newRow, nativeRow)` (3.1), and the die is
-  unchanged;
+  as `FloorDiv(value × newRow, nativeRow)` (3.1). Flat damage takes the
+  ratio of the "damage per hit" column, held in tenths **(M1-22a,
+  2027-01-01: the column is the lead's reading under the owner's standing
+  delegation; this section named none, and the flat of the column's
+  example would put a level 0 Kennel Mastiff at d4+1 = 3.5, under its
+  band's floor of 3.57)**. A minion's HP stays 1 (7.1);
+- **the die follows the new level's row**, as at any level: the smaller
+  of the weapon's and the row's (5.4), a size less for a minion.
+  **(Changed 2027-01-01, M1-22a: the line agreed on 2026-12-09 read "the
+  die is unchanged". Decided by the lead under the owner's standing
+  delegation. Reason: with its native d4 a level 2 Kennel Mastiff deals
+  5.5 a hit, under the band's floor of 5.61; with the row's d6 it deals
+  6.5. To keep the old line, the Mastiff's shift would be [-1, 0], and
+  the lair at room level 2 would cost 13 points.)**
 - AC is recomputed from the loadout; a shift whose AC leaves the band is
   illegal (armour design 12.2) **(change AR-22)**;
 - at −2 the type also drops its second limited ability, which is the
@@ -3688,7 +3700,33 @@ encounter or as a floor's boss.
 
 ### 19.1 Monster data
 
-Illustrative:
+**As built in M1-22a** (`content/monsters/monsters.json`; every field is
+in [`content/README.md`](../../../content/README.md)):
+
+```json
+{ "id": "monster.huntsman", "nativeLevel": 1, "levelShift": [0, 1],
+  "role": "soldier", "rank": "standard",
+  "abilities": { "strength": 2, "dexterity": 1 },
+  "main": "strength", "secondary": "dexterity", "dexSlot": "secondary",
+  "hp": 12, "trainedSave": "will", "skills": ["athletics", "perception"],
+  "speed": 6, "size": "medium",
+  "attacks": [{ "ability": "atk.huntsman_maul", "item": "mainHand", "flat": 2 }],
+  "atWills": ["atk.huntsman_maul", "act.shove", "act.shove_prone"],
+  "reaction": "react.interpose", "armed": true,
+  "loadout": { "mainHand": "item.weapon.warhammer", "offHand": "item.shield.shield", "armour": "item.armour.chain_shirt" },
+  "behaviour": "holder", "morale": "normal", "themes": ["theme.kennel_wood"] }
+```
+
+It differs from the sample below: `main` and `secondary` name the two
+abilities of the spread (5.3); `attacks` gives each weapon at-will its
+weapon and its flat damage (5.3), or `natural {type, reach}`;
+`loadout.spare` is a second weapon; `armour {natural}`, `size` and
+`family` are the fields of 5.1; abilities have their full names, and one
+left out is 0. The fields of a later step are refused by name until it
+reads them **(M1-22a, decided by the lead under the owner's standing
+delegation)**.
+
+Illustrative, with the fields of later steps:
 
 ```json
 { "id": "monster.raider_spear", "nativeLevel": 2, "levelShift": [-2, 2],
