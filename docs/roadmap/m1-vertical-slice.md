@@ -305,7 +305,8 @@ DH-15, DH-18; TL-8.
   `combatOnly` ends → get-ups → XP and level-ups → flag false).
 - The combat-end level-up seam (step 4 of the combat-end order) and
   `HitPoints.RaiseLevel`, which adds the HP increase and never refills;
-  M1-21f (built) banks the experience and fills the seam.
+  M1-21f (built) pays the experience in step 4, and asks about the
+  level-up right after `CombatEnded` (DH 20.5, as built).
 - `RunEnded{cause, killingEventId?}`, cause `heroDeath` (with
   `killingEventId`), `victory`, or `unravelled` (reserved, M2); every
   command rejected after it (DH 10.1 as amended by D-08).
@@ -3006,14 +3007,14 @@ M1-21c, [plan](../superpowers/plans/2026-12-30-m1-21c-pivot.md)]
 [plan](../superpowers/plans/2026-12-31-m1-21d-drive-through.md)]
 **M1-21e:** Practised Hand (boxes 9 and 10; rules 46, save 32). [built
 in M1-21e, [plan](../superpowers/plans/2026-12-31-m1-21e-practised-hand.md)]
-**M1-21f:** experience,
-the Top-up and the level-ups (boxes 1, 2, 3 and 5; 3 and 5 in part,
-since no command sets the flag before M1-35, which has a Done-when
+**M1-21f:** experience, the Top-up and the level-ups (boxes 1, 2, 3 and
+5; 3 and 5 in part, since no command sets the flag before M1-35, which has a Done-when
 box for it; rules 47, save 33), and the close. [built in M1-21f,
 [plan](../superpowers/plans/2027-01-01-m1-21f-levels.md)]
-No play could raise a level before
-M1-21f, so no pick was ever offered and inert. A carry below ends with
-the PR that took it, in brackets.
+No rule could raise a level before M1-21f, so no pick was ever offered
+and inert. In play a level comes once foes have shares (M1-31) or the
+Top-up is called (M1-35). A carry below ends with the PR that took it,
+in brackets.
 
 - Experience on kill: band values split by frozen cost, each share
   level-scaled (ENM 16, clamped 50–150%, FloorDiv per share), paid once.
@@ -3171,8 +3172,9 @@ the PR that took it, in brackets.
     policies in code (`Resolution.OffTurnHand`), and `Set` reads the
     payer]
   - to M1-21f: the cards show `<talent>.text`, `<subclass>.preview` and
-    `<feature>.text`, which ship already. [the card gives the ids:
-    `LevelUps.Card`, M1-21f; the screen shows the texts: M1-37]
+    `<feature>.text`, which ship already. [`LevelUps.Card`
+    gives the talent's or the subclass's id, M1-21f; a feature's id is in
+    the subclass's record; the screen shows the texts: M1-37]
 - Carried from M1-21b:
   - to M1-21c to M1-21e: a unit's picks are read through `Classes.Picks`,
     or `RulesContext.HasFeatureKind` for a kind and `Pools` for an
@@ -3191,7 +3193,8 @@ the PR that took it, in brackets.
     level-up, and Grim Resolve is then first reached in play; [built in
     M1-21f. `Levelled` stays as a fixture:
     `LevelUpDecisionTests.The_forecourt_gives_two_cards` holds that it is
-    the hero the real level-ups give]
+    the hero the real level-ups give. Until foes have shares (M1-31) only
+    tests reach it so]
   - to M1-21f: `HitPoints.RaiseLevel` heals a unit at 0 HP. No unit
     stands at 0 HP in M1; Downed is M2-02's. [M2-02 has the carry and a
     box]
@@ -4126,10 +4129,11 @@ Old Ragged in a hand-built room.
   (`RulesContext.Empty`); a hero with a class that is owed a level then
   throws in `LevelUps.Request`, so this step passes the real rules.
 - Carried from M1-21f: `feature.vanguard.practised_hand.text` now says
-  that a Receive's hit takes the line by itself, except on a minion, and
-  that an opportunity attack never does. Those are the two defaults of
+  that a Receive's hit applies the line by itself, and that an
+  opportunity attack cannot use it. Those are the two defaults of
   VG 7.12: once the player can change them, the text loses the sentence
-  or says "by default".
+  or says "by default". Under the off-turn policy `ifKills` a charge
+  that could make the kill goes before it, which the text leaves out.
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -4716,8 +4720,8 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
   - "its level-up is pending" is `GameState.Pending` of the kind
     `LevelUp`, and every command but the answer is refused then
     (`DecisionPending`), so the arena needs no check of its own for it;
-  - shares are paid whenever no fight goes on (`Engine.Settle`), or at a
-    fight's end. Once a foe may stay out of the fight, one that dies
+  - shares are paid at a fight's end, or out of combat as soon as no
+    decision is pending (`Engine.Settle`). Once a foe may stay out of the fight, one that dies
     while a fight goes on is paid at that fight's end.
 - Carried from M1-16e-4:
   - the Kiter's Step square against the arena lock and trap triggers,
@@ -4913,6 +4917,9 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
   Linux, using only the game's own screens (noted in the issue).
 - [ ] `CardFit` passes at 150% text scale, including the Forecourt
   Top-up line and the two-card level-up sequence.
+- [ ] The loot summary shows the experience paid and its level adjustment,
+  from `ExperienceGained` (test; ENM 16; carried from M1-21f. M1-33 may
+  meet it).
 - [ ] Death and victory each remove `run.save` and the floor static
   file; Begin starts a fresh seed (test).
 - [ ] A crash injected after the result record is written and before the

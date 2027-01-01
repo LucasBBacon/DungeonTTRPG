@@ -473,7 +473,9 @@ Carried from M1-21e:
 
 Carried from M1-21f:
 - `ClassLevels.Built` bounds `ExperienceRules.LevelFor`, `HitPoints.RaiseLevel` and the load. A hero keeps the experience it earns
-  past level 3, so the levels built here are owed to it at once. Level 10 costs 540, not 270 (ENM 16): `LevelFor` learns it.
+  past level 3. Level 10 costs 540, not 270 (ENM 16): `LevelFor` learns it.
+- A load refuses a level that is owed and not asked about. Once `Built` rises, a run saved at level 3 with 810 experience or more
+  is such a state. This step either moves the save version, which refuses older runs plainly, or lets the load ask the question.
 - `LevelUps.Resolve` knows the choices talent and subclass alone, and stores any other as a talent. An ability rise and an offer
   are choices of their own, and an offer's options are drawn, so they do not come from the ladder's row.
 - A talent the hero holds may stand in a later row too (VG 7.6): `LevelUps.Request` lists the whole row.
@@ -906,8 +908,9 @@ RT-10, RT-12; SV 4.8 (camp-exit commit); LE-14 (WO5 form); DS14.
 **Depends on:** M2-18.
 
 Carried from M1-21f: a share is at most `ExperienceRules.Boss`, 200, and
-a state with more is refused. On a trimmed floor the boss pays 300 and
-the lair 240 (ENM 16, RT-7): this step raises the bound.
+a state with more is refused. A trimmed floor 4 pays the boss 300, and
+a trimmed floor 5 the lair 240 (ENM 16, RT-7): this step raises the
+bound.
 
 **Done when:**
 - [ ] V6 full passes.

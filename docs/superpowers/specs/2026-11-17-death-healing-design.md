@@ -2181,7 +2181,8 @@ for tick batches, whose chain already ran where the damage landed.
 - **As built in M1-21f:** step 4 pays the experience and applies the
   Forecourt Top-up; the level-ups are asked about right after
   `CombatEnded`, out of combat, and each level rises with its answer
-  (ability 6.9: never during combat). Nothing else is accepted before.
+  (ability 6.9: never during combat). Nothing else is accepted
+  before the answer.
   The end of a fight may therefore be followed by a level-up in the same
   command **(decided by the lead under the owner's standing delegation)**.
 

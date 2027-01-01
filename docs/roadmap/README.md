@@ -4961,7 +4961,7 @@ Carries, each also in its step:
 - To M1-20e (built): weapon properties that already give what their verb's Empower line gives (Heavy Push, Paired Throw,
   Long Skewer, Wide Cleave, and Lunge Guard once it is on items). Vanguard 6.5 says Empower is "greyed when no line
   fires"; the M1-20e plan decides whether such an overlap counts. [It does not count as firing: M1-20e call 3]
-- To M1-21: Drive Through and Pivot read `techniquePush`. [Pivot: built in M1-21c; Drive Through: in M1-21d]
+- To M1-21: Drive Through and Pivot read `techniquePush`. [Pivot: built in M1-21c; Drive Through: built in M1-21d]
 - To M2-02 and every step that adds a condition record: its row in the equivalence table. A condition defined in code has none.
 - To M2-04: `onEvent:<id>`; the rank validators; Parry's line and the VG-18 ruling; `subject` and `trigger` on the lines.
 - To M2-13: `contactRate` and the contact term of `HewCeiling`.
@@ -6055,10 +6055,10 @@ The texts, for a read by the owner:
 
 | Pick | Text |
 |---|---|
-| Drive Through | "Once per round, when Press or Empower pushes a target you hit, you may also Shove it if your Shove can reach it. If the Shove succeeds, the push goes 1 square farther or, on your own turn, the target falls Prone instead." |
+| Drive Through | "Once per round, when Press or Empower pushes a target you hit, you may also Shove it if your Shove can reach it. If the Shove succeeds, the push goes 1 square farther or, on your own turn, the target falls Prone instead." [longer since M1-21f: "Choose before the Shove's roll"] |
 | Grim Resolve | "Patch Up also ends one of Dazed, Frightened or Bleeding on you, and you stand up from Prone at no movement cost." |
 | Pivot | "On your own turn, Press may instead pull the target, or shift it 1 square around you. Your weapon then does not also push it." |
-| Practised Hand | "Once per round, when you hit with a verb that has an Empower line, you may apply that line as that hit's one option, without spending a Technique." |
+| Practised Hand | "Once per round, when you hit with a verb that has an Empower line, you may apply that line as that hit's one option, without spending a Technique." [longer since M1-21f: what it does on a Receive and on an opportunity attack] |
 
 **Told to the owner, decided by the lead under the owner's standing delegation.** The points below, the plan calls and the
 carries are the lead's decisions. The owner has not ruled on them, and each can still be changed.
@@ -6493,9 +6493,10 @@ lead's decisions. The owner has not ruled on them, and each can still be changed
    rest; traps (M1-30) and a walking patrol (M1-35) may change that.
 6. **The subclass card has one option** in M1 and is asked about all the same.
 7. **The level's HP ends Bleeding,** as a heal does, and is not shown as a heal. Spent uses stay spent.
-8. **Experience past level 3 is kept,** so M2's levels will be owed to such a hero at once.
-9. **Two card texts are longer.** Drive Through's says that the player chooses before the roll. Practised Hand's says that a
-   Receive's hit takes the line by itself, except on a minion, and that an opportunity attack never does.
+8. **Experience past level 3 is kept** and gives nothing in M1. What a run saved in M1 gets from it in a build with more levels
+   is M2-04's to settle.
+9. **Two card texts are longer.** Drive Through's says that the player chooses before the Shove's roll. Practised Hand's says
+   that a Receive's hit applies the line by itself, and that an opportunity attack cannot use it.
 
 Plan calls, in short (the plan gives the reasons):
 1. A share is `Unit.Share`: a nominal value of 0 to 200 and the expected level in tenths, 10 to 120, on a foe alone.
@@ -6512,7 +6513,8 @@ Plan calls, in short (the plan gives the reasons):
 Behaviour changes: none for a fight whose foes have no share. Every older test keeps its expected values, but for the version pins
 and the pins of a state's and a unit's last save key.
 
-Test numbers that moved: Core.Tests 10,338 → 10,492 (by task: 10,378, 10,406, 10,429, 10,443, 10,446, 10,481, 10,488, 10,492, 10,492, 10,492);
+Test numbers that moved: Core.Tests 10,338 → 10,497 (by task: 10,378, 10,406, 10,429, 10,443, 10,446, 10,481, 10,488, 10,492, 10,492, 10,492;
+the reviews' fixes: 10,497);
 Analyzers.Tests 308, unchanged. New files: `ExperienceKit`, `ExperienceRulesTests`, `ExperienceStateTests`, `ExperiencePayTests`,
 `ForecourtTopUpTests`, `LevelUpDecisionTests`, `LevelUpStateTests`, `LevelUpCardTests`, `LevelUpReplayTests`. The display hash
 moved with the two texts; the other two and the name list did not.
@@ -6526,15 +6528,33 @@ moved with the two texts; the other two and the name list did not.
 | VG 5.5 | rows 2 and 3 on the real path | rows 4 to 10: M2-04 |
 | DH 7.3, 7.4 | the HP of a level, its cure, no heal told of | a Downed unit: M2-02; the `levelUpHp` report column: M1-38 |
 
+What the whole of M1-21 built of its Implements list, and what is left. The boxes: 4, 6 and 7 in M1-21a, 8 in M1-21d, 9 and 10
+in M1-21e, 1, 2, 3 and 5 in M1-21f.
+
+| Id | Built | Left for a later step |
+|---|---|---|
+| ENM 16 | the experience rules, as in the table above | as in the table above; the loot summary's line: M1-33 or M1-37, with a box |
+| VG 7.6 | Grim Resolve (M1-21b), Pivot (M1-21c), Drive Through (M1-21d), and their choice at level 2 (M1-21f) | the menus of levels 7 and 10, rank II, Low Cut: M2-04 |
+| VG 8.1, CL 7.3 | the Weaponmaster with Practised Hand (M1-21a, M1-21e), and its choice at level 3 (M1-21f) | the glint and the two policies as a setting: M1-25; Borrowed Form, Sure Form, Arsenal, `LeanSpread`: M2-04 |
+| CL 7.4 | the talent and the subclass of the ladder | ability rises, offers and later levels: M2-04 |
+| AB 6.2 | a level-up refills nothing (`LevelUpDecisionTests.The_hp_rises_by_the_rise_and_nothing_is_refilled`) | |
+| AB 6.9, 10.1 | the level-ups as questions, one for each level, out of combat | the screen: M1-37; the camp catch-up: M2-20; companions: M2-21; offers: M2-04 |
+| RS 9.4 | the Top-up rule | the trigger, the arena lock, the live order: M1-35, with a box |
+
 Carries, each also in its step: M1-22 (the costs behind a share); M1-23 (a loop that wins a fight may meet a level-up); M1-25
 (the events, a plain card, the client's rules, the text of Practised Hand once its policies can change); M1-31 (the shares,
-with a box); M1-33 (the experience line, the summary after the cards); M1-35 (the Forecourt, with a box); M1-37 (the cards,
+with a box); M1-33 (the experience line, the summary after the cards; the box stands in M1-37); M1-35 (the Forecourt, with a box); M1-37 (the cards,
 the Top-up's line); M1-38 (the bot's answer, the Top-up's rate, the `levelUpHp` column); M1-39 (the answers in the replays);
 M2-02 (Downed, with a box); M2-04 (levels past 3); M2-10 (a foe that flees, yields or is cowed, with a box); M2-13 (a Void
 fall); M2-19 (the values of a trimmed floor); M2-20 (the camp catch-up); M2-21 (companions); M2-25 (a fight the party
 leaves).
 
-<!-- LEAD: the outcome of the final review -->
+Final review: four reviewers (the rules in play, the state and the saves, the documents, the close of M1-21) found nothing
+blocking and seven minors. One played 4,000 random runs without a share on the code before and after this step: every event,
+every random draw and every number was the same. It then checked 2,000 runs with shares against its own sum: 7,734 dead foes, 633
+Top-ups and 1,465 levels, without a difference. Another saved and loaded the game after each of 22,679 commands, and it went on
+the same. No play reaches the Top-up at a fight's end yet, so only tests hold its place there. The minors, and those of the task
+reviews, are closed in one fix wave and the lead's documents commit.
 
 Next step after merge: M1-22 (monsters and the Kennel roster).
 

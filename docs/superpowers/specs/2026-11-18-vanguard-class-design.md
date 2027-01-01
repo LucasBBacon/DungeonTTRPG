@@ -1066,8 +1066,7 @@ Menus of 3; each menu has an upgrade **(settled shape, classes 7.4,
 **As built in M1-21a:** the three records and their texts. Each has the
 trigger of what it modifies, or `onHit` and an allowance of its own. A
 unit holds its talents since M1-21b; the level-up offers them since
-M1-21f. The
-texts state three limits that this section does not, decided by the lead
+M1-21f. The texts state three limits that this section does not, decided by the lead
 under the owner's standing delegation: Pivot is for the hero's own turn;
 a pull or a shift by Pivot declines the weapon's own Push on that hit;
 Drive Through needs the target within the Shove's reach, 1 square.
