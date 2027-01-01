@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
@@ -329,7 +330,9 @@ public static class Engine
     /// differs from the live run's with no error. It holds no class record, ability or class pool either (M1-19b): for a
     /// unit with a class, reading its weapon, armour or shield training throws <see cref="InvalidOperationException"/>,
     /// reading a pool of its class throws <see cref="ArgumentException"/>, and its granted abilities are refused
-    /// <see cref="CommandError.UnknownAbility"/>. Such states need the overload that takes the rules.
+    /// <see cref="CommandError.UnknownAbility"/>. Out of combat, a hero with a class whose experience gives a level it has not
+    /// taken throws <see cref="InvalidOperationException"/> too, since the question reads its class (M1-21f). Such states need
+    /// the overload that takes the rules.
     /// </summary>
     public static StepResult Apply(GameState state, Command command) => Apply(state, command, RulesContext.Empty);
 
@@ -339,13 +342,15 @@ public static class Engine
     /// the trigger-produced events it fires, in firing order (M1-11 plan call 8):
     /// <list type="bullet">
     /// <item>an ordinary command: its own events, then each pass of the settle loop (a won fight's end, round 1's start,
-    /// or a vacated turn's resumption);</item>
+    /// a vacated turn's resumption, or, out of combat, the payment of banked experience and the question about the hero's
+    /// next level, M1-21f);</item>
     /// <item>a move, a stand, a drink or a use out of combat that is not an opener: a tick (<see cref="ApplyTick"/>), each step dispatched
     /// in turn, then the settle passes;</item>
     /// <item>an opener (a use out of combat that affects another faction): combat start (<see cref="CombatStarted"/> and
     /// the held messages), then the use, then the settle passes;</item>
     /// <item>a short rest (<see cref="ShortRestCommand"/>): up to <see cref="Rests.Ticks"/> ticks with no command, each with
-    /// its settle passes, then the completion and its settle passes, or <see cref="RestInterrupted"/>.</item>
+    /// its settle passes, then the completion and its settle passes, or <see cref="RestInterrupted"/>, which also follows a
+    /// level-up's question (M1-21f).</item>
     /// </list>
     /// Dispatch stops once the run ends; the settle loop does not run while the run has ended or a decision is pending.
     /// A command that leaves an ability use suspended on an "ask me" decision dispatches nothing (M1-12a plan call 12;
@@ -487,12 +492,15 @@ public static class Engine
     /// <summary>
     /// The settle loop (M1-11 plan call 8), run after an accepted command's events and their triggers, or those of one
     /// tick or the completion of a short rest: while the run has not ended and no decision is pending, end a won fight
-    /// (<see cref="CombatEnd.EndIfWon"/>); otherwise start round 1 when the fight is held before it
-    /// (<see cref="Turns.BeginRound1"/>); otherwise start a vacated turn
+    /// (<see cref="CombatEnd.EndIfWon(RulesContext, GameState)"/>); otherwise, with no fight on, pay the banked experience
+    /// shares (<see cref="ExperienceBank.Pay"/>; M1-21f), ask about the next level that the experience gives the hero
+    /// (<see cref="LevelUps.Request"/>; the one place that asks) and stop; otherwise start round 1 when the fight is held
+    /// before it (<see cref="Turns.BeginRound1(RulesContext, GameState)"/>); otherwise start a vacated turn
     /// (<see cref="Turns.ResumeIfVacated(RulesContext, GameState)"/>). All share the caller's firing counter: the
     /// command's, or in a short rest that of the tick or of the completion (M1-18b). A won fight's pass is dispatched
     /// here; a turn start dispatches inside its own step (M1-12a plan call 9; owner ruling 4), so its pass comes back
-    /// already dispatched and is not dispatched again. The loop stops at the first pass that emits nothing.
+    /// already dispatched and is not dispatched again, and no trigger answers the payment or the question, so they are not
+    /// dispatched at all. In a fight the loop stops at the first pass that emits nothing.
     /// </summary>
     internal static (GameState State, ImmutableArray<GameEvent> Events) Settle(
         RulesContext rules, GameState s, ImmutableArray<GameEvent> events, ref int firings)
@@ -507,7 +515,21 @@ public static class Engine
                 continue;
             }
 
-            (pass, next) = s.Combat is { BeforeRound1: true }
+            if (s.Combat is null)
+            {
+                // No trigger answers the payment or the question, so they are not dispatched (M1-21f).
+                (pass, s) = ExperienceBank.Pay(s);
+                events = events.AddRange(pass);
+                if (LevelUps.Request(rules, s) is { } asked)
+                {
+                    s = asked.Next;
+                    events = events.Add(new DecisionRequested(asked.Decision));
+                }
+
+                break;
+            }
+
+            (pass, next) = s.Combat.BeforeRound1
                 ? Turns.BeginRound1(rules, s, ref firings)
                 : Turns.ResumeIfVacated(rules, s, ref firings);
             if (pass.IsEmpty)
@@ -540,8 +562,10 @@ public static class Engine
     /// events are held in <see cref="AbilityFrame.Held"/> and not dispatched (M1-12a plan call 12), the marker stays set,
     /// the settle loop does nothing, and the answer resolves the rest, dispatches the held events and its own, and then
     /// starts round 1. Combat start's phase is never held.</item>
-    /// <item>The settle loop: the win check (<see cref="CombatEnded"/>, and no turn event), else round 1 starts with
-    /// slot 0's <see cref="TurnStarted"/>.</item>
+    /// <item>The settle loop (<see cref="Settle"/>): a won fight ends with no turn event: the experience is paid
+    /// (<see cref="ExperienceGained"/>), then <see cref="CombatEnded"/>, and then a level that the experience gives is asked
+    /// about, so the command may return with a <see cref="DecisionKind.LevelUp"/> decision in
+    /// <see cref="GameState.Pending"/> (M1-21f). Else round 1 starts with slot 0's <see cref="TurnStarted"/>.</item>
     /// </list>
     /// There is no tick and no tick reset (AB 6.8).
     /// </summary>
@@ -1810,8 +1834,19 @@ public static class Engine
             DecisionKind.Reaction => ResolveReaction(state, pending, answer.OptionIndex, rules),
             DecisionKind.OnHit => ResolveOnHit(state, pending, answer.OptionIndex, rules),
             DecisionKind.OnHitTalent => ResolveOnHitTalent(state, pending, answer.OptionIndex, rules),
+            DecisionKind.LevelUp => ResolveLevelUp(state, pending, answer.OptionIndex, rules),
             _ => throw new NotSupportedException($"Unsupported decision kind {pending.Kind}."),
         };
+    }
+
+    /// <summary>
+    /// Answers a level-up (M1-21f; <see cref="LevelUps.Resolve"/>). The settle loop then asks about the next level, if the
+    /// experience gives one more.
+    /// </summary>
+    private static StepResult ResolveLevelUp(GameState state, PendingDecision pending, int optionIndex, RulesContext rules)
+    {
+        var (events, next) = LevelUps.Resolve(rules, state, pending, optionIndex);
+        return new StepResult(next, events, CommandError.None);
     }
 
     /// <summary>

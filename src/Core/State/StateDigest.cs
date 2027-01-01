@@ -26,7 +26,9 @@ namespace Dungeon.Core;
 /// unit's round marks (a list of key and round, in stored order), the budget's movement fact and attack record, the
 /// fight's two own-turn id lists (in stored order) and a weapon frame's opt-out, second target and primary Exploit.
 /// M1-16d-2 adds each unit's off-turn onHit policy and the suspended step's phase, both by name. The supply follows the
-/// turn id (M1-18b), and the rest mark, absent before the first completed rest, follows the supply (M1-18c).
+/// turn id (M1-18b), and the rest mark, absent before the first completed rest, follows the supply (M1-18c). M1-21f adds
+/// the experience, the banked shares (a list in stored order) and the Forecourt's flag after the rest mark, and each unit's
+/// experience share, absent when it has none.
 /// Stream keys are derived from the run seed and are not written; a state whose keys disagree with its seed is refused.
 /// </summary>
 public static class StateDigest
@@ -73,7 +75,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(27);
+            w.BeginRecord(30);
             w.UInt64(0, s.RunSeed);
             w.List(1, s.Map.ToRows(), (e, row) => e.String(0, row));
             w.SetByKey(2, s.Units, u => IdKey(u.Id), (e, u) => e.Record(0, new UnitRecord(u)));
@@ -101,6 +103,9 @@ public static class StateDigest
             w.Int64(24, s.TurnId);
             w.Int32(25, s.Supply);
             w.OptionalRecord(26, s.Rested is { } rested ? new RestMarkRecord(rested) : null);
+            w.Int32(27, s.Experience);
+            w.List(28, s.Banked, (e, b) => e.Record(0, new BankedShareRecord(b)));
+            w.Bool(29, s.AntechamberCatchUpApplied);
             w.EndRecord();
         }
     }
@@ -109,7 +114,7 @@ public static class StateDigest
     {
         public void WriteCanonical(CanonicalWriter w)
         {
-            w.BeginRecord(24);
+            w.BeginRecord(25);
             w.Int32(0, u.Id.Value);
             w.Int32(1, u.Pos.X);
             w.Int32(2, u.Pos.Y);
@@ -134,6 +139,7 @@ public static class StateDigest
             w.OptionalRecord(21, u.Class is null ? null : new UnitClassRecord(u.Class));
             w.List(22, u.EmpowerMarks, (e, m) => e.Record(0, new EmpowerMarkRecord(m)));
             w.OptionalRecord(23, u.Momentum is null ? null : new MomentumRecord(u.Momentum));
+            w.OptionalRecord(24, u.Share is null ? null : new ShareRecord(u.Share));
             w.EndRecord();
         }
     }
@@ -291,6 +297,31 @@ public static class StateDigest
             w.BeginRecord(2);
             w.Int32(0, m.Target.Value);
             w.Int32(1, m.TurnEndsLeft);
+            w.EndRecord();
+        }
+    }
+
+    // A foe's experience share (M1-21f): its nominal value and the expected level in tenths.
+    private sealed class ShareRecord(ExperienceShare x) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(2);
+            w.Int32(0, x.Nominal);
+            w.Int32(1, x.ExpectedTenths);
+            w.EndRecord();
+        }
+    }
+
+    // A banked share (M1-21f): the foe that has left the state, then its share's fields.
+    private sealed class BankedShareRecord(BankedShare b) : ICanonical
+    {
+        public void WriteCanonical(CanonicalWriter w)
+        {
+            w.BeginRecord(3);
+            w.Int32(0, b.Member.Value);
+            w.Int32(1, b.Nominal);
+            w.Int32(2, b.ExpectedTenths);
             w.EndRecord();
         }
     }

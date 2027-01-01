@@ -3918,7 +3918,7 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
 - To M1-19: the kit creates its potions and armour in place; the starting supply. [built in M1-19c]
 - To M1-20: Patch Up's own `HealSource`. [M1-20b: built as the shared `HealSource.Ability`, not Patch Up's own, since a
   gear grant's heal acts too; `AbilityUsed.AbilityId` names the ability (plan call 10)]
-- To M1-21: the level-up HP ends heal-cured conditions without reporting a heal.
+- To M1-21: the level-up HP ends heal-cured conditions without reporting a heal. [built in M1-21f]
 - To M1-23, a question: should enemies' item pools refill at the party's rest? [No: the specs settle it; see the M1-18b
   notes.]
 - To M1-25: the Drink button, the heal preview and the displays of the three new events.
@@ -4455,7 +4455,7 @@ Plan calls (one line each, numbered as in the plan, which has the detail):
 19. The speed 5 of the creation preview is M1-19c's; M1-19b pins the number on a created hero that wears the shipped chain
     mail. [built in M1-19c: `RunStart.Preview`]
 20. `UnitClass`, `HeroInputs` and `LadderLine` hold arrays that `==` compares by reference, so tests compare saves or digests.
-21. `HitPoints.RaiseLevel` gets no class bound here; nothing in `src` calls it (M1-21).
+21. `HitPoints.RaiseLevel` gets no class bound here; nothing in `src` calls it (M1-21). [both since M1-21f]
 22. Hide, Rally and the off-hand attack are pinned on a created hero only by their refusal. Their own steps' tests show them
     working.
 
@@ -4531,7 +4531,7 @@ Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md
   for a whole M1 run, because its pool refills only at a camp. [the records exist since M1-20a-1; a hero holds Patch Up
   and Onslaught since M1-20b]
 - To M1-21: an event that grants abilities in mid-run; the talent and subclass picks on `UnitClass`, with a save bump [the
-  picks: built in M1-21b]; the class bound of `HitPoints.RaiseLevel`.
+  picks: built in M1-21b]; the class bound of `HitPoints.RaiseLevel` [this and the event: built in M1-21f].
 - To M1-22: monster training, which ends the classless default for monsters; the `nonMinion` filter on `react.opportunity`;
   the grapple and Escape numbers.
 - To M1-25: the demo's created hero; the action bar for the 14 abilities [16 since M1-20b; 18 grants since M1-20d, of
@@ -4709,11 +4709,11 @@ What the whole of M1-19 built of its Implements list, and what is left:
 
 | Id | Built | Left for a later step |
 |---|---|---|
-| CL 7.3 | the subclass's place, level 3 only, in the ladder (M1-19a) | the subclass record: M1-21a (built), held by a unit since M1-21b; its choice: M1-21f; two more: M2-04 |
-| CL 7.4 | the ladder's levels 1 to 3 as records and preview (M1-19a, M1-19b); level 1's full kit (M1-19c) | the level-ups: M1-21; levels 4 to 10: M2-04 |
+| CL 7.3 | the subclass's place, level 3 only, in the ladder (M1-19a) | the subclass record: M1-21a (built), held by a unit since M1-21b; its choice: M1-21f (built); two more: M2-04 |
+| CL 7.4 | the ladder's levels 1 to 3 as records and preview (M1-19a, M1-19b); level 1's full kit (M1-19c) | the level-ups: M1-21f (built); levels 4 to 10: M2-04 |
 | CL 12.1 | the class record (M1-19a), read by units (M1-19b) | `subject` and `trigger` on the rest: M1-20a-1 (built); talent and subclass records: M1-21a (built); the class fields refused today: M2-04 |
 | CL 12.2 | the class checks (M1-19a) | the linked abilities and the lines, `UnlinkedClassGrant` (M1-20a-2, built); `ClassGatedContent` grows with each requirement field: M1-22, M1-30, M1-31, M1-33 and the M2 steps that the M1-19a notes list |
-| VG 5.5 | the level-1 row, on a started hero (M1-19c) | levels 2 and 3: M1-21; above: M2-04 |
+| VG 5.5 | the level-1 row, on a started hero (M1-19c) | levels 2 and 3: M1-21f (built); above: M2-04 |
 | VG 7.1 | the chassis and training (M1-19a, M1-19b) | |
 | VG 7.10 | the starting kit: gear, 2 potions, 15 coin, both sets with an on-hit verb (M1-19c) | Practised Hand, which reads those verbs: M1-21e (built) |
 | VG 7.14 | the inputs, their refusals and the ladder preview (M1-19b) | the screen: M1-37 |
@@ -4730,7 +4730,7 @@ What the whole of M1-19 built of its Implements list, and what is left:
 
 Carries: each is also in its step in [m1-vertical-slice.md](m1-vertical-slice.md), [m2-full-run.md](m2-full-run.md),
 [m3-between-runs.md](m3-between-runs.md) or [m4-breadth.md](m4-breadth.md) ("M1-19c"):
-- To M1-21: the on-hit half of `KitVerbPerSet`, with a Done-when box (built in M1-21a); the level 2 and 3 rows of Vanguard design 5.5.
+- To M1-21: the on-hit half of `KitVerbPerSet`, with a Done-when box (built in M1-21a); the level 2 and 3 rows of Vanguard design 5.5 [built in M1-21f].
 - To M1-22: the lowest legal party AC (`Kits.LowestLegalPartyAc`, 11) becomes data.
 - To M1-25: the demo starts through `RunStart.Begin`, and decides whether to show the opening events.
 - To M1-27: the pipeline calls `RunStart.Begin` before floor 1 is generated; the stored forms of `HeroInputs`.
@@ -4961,7 +4961,7 @@ Carries, each also in its step:
 - To M1-20e (built): weapon properties that already give what their verb's Empower line gives (Heavy Push, Paired Throw,
   Long Skewer, Wide Cleave, and Lunge Guard once it is on items). Vanguard 6.5 says Empower is "greyed when no line
   fires"; the M1-20e plan decides whether such an overlap counts. [It does not count as firing: M1-20e call 3]
-- To M1-21: Drive Through and Pivot read `techniquePush`. [Pivot: built in M1-21c; Drive Through: in M1-21d]
+- To M1-21: Drive Through and Pivot read `techniquePush`. [Pivot: built in M1-21c; Drive Through: built in M1-21d]
 - To M2-02 and every step that adds a condition record: its row in the equivalence table. A condition defined in code has none.
 - To M2-04: `onEvent:<id>`; the rank validators; Parry's line and the VG-18 ruling; `subject` and `trigger` on the lines.
 - To M2-13: `contactRate` and the contact term of `HewCeiling`.
@@ -5154,7 +5154,7 @@ Implements, so far:
 |---|---|---|
 | VG 6.4 rule 8, 13.2 | `HewCeiling`, `TechniquePickerSize` | the other levels, the die step, `offerExcludes`, an area or several targets, a weapon attack's own damage, what a condition deals later, the rank validators and `CampOptionBound`: M2-04; the talent and subclass records and `TurnAllowanceNoDamage`: M1-21a (built); the contact term: M2-13 |
 | VG 9.2 | `FlagNotCondition`, for M1's conditions | a row with each later condition: M2-02 on |
-| VG 3.3 D1 | the mark's owner is checked | its readers: M1-20d (built), M1-21 |
+| VG 3.3 D1 | the mark's owner is checked | its readers: M1-20d (built), M1-21 (built) |
 | DH 21.2 | `MissingRestDefensiveTool`, whole but for the approved list | `restDefensiveKinds`: M2-06 |
 | CL 12.2 | the linked abilities and the Empower lines; every grant is linked | the later requirement fields, in their steps |
 | AB 14.5 | the class's at-wills, pools and area levels | the monsters': M1-22 |
@@ -5603,7 +5603,7 @@ Plan calls (the plan gives the reasons):
 
 | Id | Built in M1-20d | Left |
 |---|---|---|
-| VG 6.4 | rules 1, 2 and 4; rule 5's `never`, `ifKills`, `always`; the 3-square sum with Press | rule 3 (free effects): M1-20f (built: the cash-in), M1-21; `ask`: M1-25; rule 5 on a Cleave's hit off-turn: M1-23; rule 7: no rule in play reads `hewUseCap`; it holds while the cap equals the pool (T3-M4 of M1-20a-1), and its reader comes with Fresh Reserves, M2-04, with a box |
+| VG 6.4 | rules 1, 2 and 4; rule 5's `never`, `ifKills`, `always`; the 3-square sum with Press | rule 3 (free effects): M1-20f (built: the cash-in), M1-21e (built); `ask`: M1-25; rule 5 on a Cleave's hit off-turn: M1-23; rule 7: no rule in play reads `hewUseCap`; it holds while the cap equals the pool (T3-M4 of M1-20a-1), and its reader comes with Fresh Reserves, M2-04, with a box |
 | VG 6.5 | Press, Hew at rank I | Empower: M1-20e (built); rank II: M2-04 |
 | VG 3.3 D1 | the mark's first reader, and the converse check | Pivot: M1-21c (built); Drive Through: M1-21d (built) |
 | W 7.5 | step 7 and step 8 of a charge; step 7 of a Cleave | the record's own parts on a Cleave: M1-22 |
@@ -5773,7 +5773,7 @@ Plan calls (the plan gives the reasons):
 | Id | Built in M1-20e | Left |
 |---|---|---|
 | VG 6.5 | Empower at rank I | rank II: M2-04 |
-| VG 6.6 | eight M1 lines | Parry's: M2-04 (VG-18); the choices: M1-25; free lines: M1-20f (built), M1-21; rank II: M2-04 |
+| VG 6.6 | eight M1 lines | Parry's: M2-04 (VG-18); the choices: M1-25; free lines: M1-20f (built), M1-21e (built); rank II: M2-04 |
 | VG 6.4 | rules 1, 2, 5 and 6 with Empower | `ask`: M1-25 |
 | VG 12.1 | the Topple row's M1 part, with Prone by Empower on Topple | Topple II's push: M2-04; the other rows stay where M1-20c put them |
 | VG 13.1 | `empowerMarks`: Pry, Lunge, Nick | Hook II, Puncture, Parry: M2-04 |
@@ -5954,7 +5954,7 @@ What the whole of M1-20 built of its Implements list, and what is left:
 | VG 7.3 | Onslaught | the pool of 2, the Arts, `CampOptionBound`: M2-04; the refill: M2-20 |
 | VG 7.4, CL-6 | Bar the Way on an opportunity attack | its price for the AI (VG-16): M1-23; its marker on screen: M1-25; its rates: M1-38; `nonMinion`: M1-22; `setHit` and `slipPast`: M2-04 |
 | VG 9.2 | the flag block, the equivalence table, `FlagNotCondition` | a row for each new condition: M2-02 and later |
-| VG 11 | the level-1 rules and records | levels 2 and 3: M1-21; the scorer: M1-23; the glints: M1-25; the reports: M1-38 |
+| VG 11 | the level-1 rules and records | levels 2 and 3: M1-21 (built); the scorer: M1-23; the glints: M1-25; the reports: M1-38 |
 | VG 12.1 | the rows that M1's level-1 records can make | Drive Through's: M1-21d (built); the M2 rows: M2-04 |
 | VG-2, VG-6 | one free effect a hit; Momentum in M1; Hew at 1d4 | the Square Up II pairing: M2-04 |
 | VG-7 | | the cost `onEvent`: M2-04 |
@@ -6055,10 +6055,10 @@ The texts, for a read by the owner:
 
 | Pick | Text |
 |---|---|
-| Drive Through | "Once per round, when Press or Empower pushes a target you hit, you may also Shove it if your Shove can reach it. If the Shove succeeds, the push goes 1 square farther or, on your own turn, the target falls Prone instead." |
+| Drive Through | "Once per round, when Press or Empower pushes a target you hit, you may also Shove it if your Shove can reach it. If the Shove succeeds, the push goes 1 square farther or, on your own turn, the target falls Prone instead." [longer since M1-21f: "Choose before the Shove's roll"] |
 | Grim Resolve | "Patch Up also ends one of Dazed, Frightened or Bleeding on you, and you stand up from Prone at no movement cost." |
 | Pivot | "On your own turn, Press may instead pull the target, or shift it 1 square around you. Your weapon then does not also push it." |
-| Practised Hand | "Once per round, when you hit with a verb that has an Empower line, you may apply that line as that hit's one option, without spending a Technique." |
+| Practised Hand | "Once per round, when you hit with a verb that has an Empower line, you may apply that line as that hit's one option, without spending a Technique." [longer since M1-21f: what it does on a Receive and on an opportunity attack] |
 
 **Told to the owner, decided by the lead under the owner's standing delegation.** The points below, the plan calls and the
 carries are the lead's decisions. The owner has not ruled on them, and each can still be changed.
@@ -6232,7 +6232,7 @@ entries, 344 retired).
 |---|---|---|
 | VG 7.6 | Grim Resolve | Pivot: M1-21c (built); Drive Through: M1-21d (built); Grim Resolve II: M2-04 |
 | VG 7.9 | a turn allowance is held through its pick | its use: M1-21d (Drive Through, built), M1-21e (Practised Hand, built) |
-| VG 13.1, CL 7.3, 7.4 | the picks in the state, the save and the digest | the choice of them: M1-21f |
+| VG 13.1, CL 7.3, 7.4 | the picks in the state, the save and the digest | the choice of them: M1-21f (built) |
 
 Carries, each also in its step: M1-21c to M1-21f (in M1-21); M1-23 (the suggestion's price); M1-25 (the choice of the
 condition); M2-02 (Downed); M2-04 (a talent of another shape, two talents on one heal, the refused name); M2-06 (Clear
@@ -6462,6 +6462,103 @@ step keep the names since.
 
 Next step after merge: M1-21f (experience and the level-ups).
 
+### M1-21f notes for owners
+
+M1-21f ([plan](../superpowers/plans/2027-01-01-m1-21f-levels.md)). PR: [#154](https://github.com/LucasBBacon/DungeonTTRPG/pull/154). It is the last of six PRs for M1-21, and closes it.
+
+**What was built.** A foe may be worth experience. Its share is held when it dies and paid once: when the fight ends, or out
+of combat as soon as no question waits, 50% to 150% of it by the hero's level against the level its room expects. At 270 and
+540 experience a hero with a class is asked for its next level's pick, a talent at level 2 and the subclass at level 3, one
+question for each level. The level, its 10 HP and the pick come with the answer. The Forecourt Top-up, which brings a hero
+to 540 before the boss, is built as a rule.
+
+**What a player sees: nothing yet.** No foe in the content or the demo is worth experience, the demo's hero has no class and the
+demo has no foe. M1-22 brings the foes' costs, M1-31 gives the placed foes their shares, M1-35 calls the Top-up, and M1-25 and
+M1-37 show it all. Until then the level-ups run in tests, on shipped content. The two card texts below are new.
+
+Done-when boxes 1, 2, 3 and 5 of M1-21 are ticked, 3 and 5 in part: no command sets the Top-up's flag and no map has a Forecourt,
+so the live order and the flag's replay are a new box of M1-35. All boxes of M1-21 are now ticked.
+
+Rules 47, save version 33: **older saves and command logs are refused.** A state now holds the experience, the shares not yet
+paid, the Top-up's flag and a question about a level.
+
+**Told to the owner, decided by the lead under the owner's standing delegation.** The points below and the plan calls are the
+lead's decisions. The owner has not ruled on them, and each can still be changed.
+1. **The level-up comes right after the fight has ended,** not inside its end, and the loot summary will come after it. Nothing
+   else can be done before the answer, a save and a load apart.
+2. **A level comes with its choice.** Until the answer the hero has the HP and the numbers of the level before.
+3. **One level counts for a whole fight's experience,** the one the hero has when it is paid, also where the first share would
+   have raised it.
+4. **A hero that dies with the last foe is paid nothing.**
+5. **A short rest stops if a level-up comes up in it,** with no supply spent. No content that ships today can kill a foe in a
+   rest; traps (M1-30) and a walking patrol (M1-35) may change that.
+6. **The subclass card has one option** in M1 and is asked about all the same.
+7. **The level's HP ends Bleeding,** as a heal does, and is not shown as a heal. Spent uses stay spent.
+8. **Experience past level 3 is kept** and gives nothing in M1. What a run saved in M1 gets from it in a build with more levels
+   is M2-04's to settle.
+9. **Two card texts are longer.** Drive Through's says that the player chooses before the Shove's roll. Practised Hand's says
+   that a Receive's hit applies the line by itself, and that an opportunity attack cannot use it.
+
+Plan calls, in short (the plan gives the reasons):
+1. A share is `Unit.Share`: a nominal value of 0 to 200 and the expected level in tenths, 10 to 120, on a foe alone.
+2. A dead foe's share goes to `GameState.Banked` with no event; `ExperienceGained` lists each share as it is paid.
+3. A hero without a class is paid and never asked; a state without a hero empties its bank.
+4. Only the settle loop out of combat asks about a level.
+5. A load refuses a question that is not owed and a level that is owed and not asked about. It does not know the class, so the
+   answer checks the number of options. It accepts a hero whose level is above its experience, as tests build them.
+6. `HitPoints.RaiseLevel` refuses a unit with a class above level 3.
+7. `LevelUps.Card` reads each option from the real answer; the overflow past 540 is shown only after a Top-up.
+8. No Godot file changed. `DecisionPanel` shows "Option n" for a level-up, and its labels for the questions of a hit wait for
+   M1-25, as no screen can reach either before.
+
+Behaviour changes: none for a fight whose foes have no share. Every older test keeps its expected values, but for the version pins
+and the pins of a state's and a unit's last save key.
+
+Test numbers that moved: Core.Tests 10,338 → 10,497 (by task: 10,378, 10,406, 10,429, 10,443, 10,446, 10,481, 10,488, 10,492, 10,492, 10,492;
+the reviews' fixes: 10,497);
+Analyzers.Tests 308, unchanged. New files: `ExperienceKit`, `ExperienceRulesTests`, `ExperienceStateTests`, `ExperiencePayTests`,
+`ForecourtTopUpTests`, `LevelUpDecisionTests`, `LevelUpStateTests`, `LevelUpCardTests`, `LevelUpReplayTests`. The display hash
+moved with the two texts; the other two and the name list did not.
+
+| Id | Built in M1-21f | Left |
+|---|---|---|
+| ENM 16 | the split, the scaling, one payment, levels 2 and 3 | the shares of placed foes and the floor check: M1-31; fleeing, yielding and a cow: M2-10; a Void fall: M2-13; a trimmed floor's values: M2-19; a fight the party leaves: M2-25; levels 4 to 10: M2-04 |
+| RS 9.4 | the Top-up, its flag, its place at a fight's end | the trigger, the arena lock, the live order: M1-35; the line: M1-37 |
+| AB 6.9, 10.3 | the questions, level by level; the card's numbers | the screen: M1-37; the camp catch-up: M2-20; companions: M2-21; offers: M2-04 |
+| CL 7.3, 7.4 | the picks of levels 2 and 3 | levels 4 to 10: M2-04 |
+| VG 5.5 | rows 2 and 3 on the real path | rows 4 to 10: M2-04 |
+| DH 7.3, 7.4 | the HP of a level, its cure, no heal told of | a Downed unit: M2-02; the `levelUpHp` report column: M1-38 |
+
+What the whole of M1-21 built of its Implements list, and what is left. The boxes: 4, 6 and 7 in M1-21a, 8 in M1-21d, 9 and 10
+in M1-21e, 1, 2, 3 and 5 in M1-21f.
+
+| Id | Built | Left for a later step |
+|---|---|---|
+| ENM 16 | the experience rules, as in the table above | as in the table above; the loot summary's line: M1-33 or M1-37, with a box |
+| VG 7.6 | Grim Resolve (M1-21b), Pivot (M1-21c), Drive Through (M1-21d), and their choice at level 2 (M1-21f) | the menus of levels 7 and 10, rank II, Low Cut, Pivot and Drive Through on Ram: M2-04 |
+| VG 8.1, CL 7.3 | the Weaponmaster with Practised Hand (M1-21a, M1-21e), and its choice at level 3 (M1-21f) | the glint and the two policies as a setting: M1-25; Borrowed Form, Sure Form, Arsenal, `LeanSpread`: M2-04 |
+| CL 7.4 | the talent and the subclass of the ladder | ability rises, offers and later levels: M2-04 |
+| AB 6.2 | a level-up refills nothing (`LevelUpDecisionTests.The_hp_rises_by_the_rise_and_nothing_is_refilled`) | |
+| AB 6.9, 10.1 | the level-ups as questions, one for each level, out of combat | the screen: M1-37; the camp catch-up: M2-20; companions: M2-21; offers: M2-04 |
+| RS 9.4 | the Top-up rule | the trigger, the arena lock, the live order: M1-35, with a box; the line on screen: M1-37 |
+
+Carries, each also in its step: M1-22 (the costs behind a share); M1-23 (a loop that wins a fight may meet a level-up);
+M1-25 (the events, a plain card, the client's rules, the text of Practised Hand once its policies can change); M1-31 (the
+shares, with a box); M1-33 (the experience line, the summary after the cards; the box stands in M1-37); M1-35 (the
+Forecourt, with a box); M1-37 (the cards, the Top-up's line); M1-38 (the bot's answer, the Top-up's rate, the `levelUpHp`
+column); M1-39 (the answers in the replays); M2-02 (Downed, with a box); M2-04 (levels past 3); M2-10 (a foe that flees,
+yields or is cowed, with a box); M2-13 (a Void fall); M2-19 (the values of a trimmed floor); M2-20 (the camp catch-up);
+M2-21 (companions); M2-25 (a fight the party leaves).
+
+Final review: four reviewers (the rules in play, the state and the saves, the documents, the close of M1-21) found nothing
+blocking and seven minors. One played 4,000 random runs without a share on the code before and after this step: every event,
+every random draw and every number was the same. It then checked 2,000 runs with shares against its own sum: 7,734 dead foes, 633
+Top-ups and 1,465 levels, without a difference. Another saved and loaded the game after each of 22,679 commands, and it went on
+the same. No play reaches the Top-up at a fight's end yet, so only tests hold its place there. The minors, and those of the task
+reviews, are closed in one fix wave and the lead's documents commit.
+
+Next step after merge: M1-22 (monsters and the Kennel roster).
+
 ### AR 17.1 on the M1 data
 
 M1-17a lead's call 18 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the armour design, as M1-16a plan
@@ -6614,4 +6711,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-21f, experience and the level-ups, of [M1-21](m1-vertical-slice.md#m1-21-experience-and-levels-23), once M1-21e is merged.
+**Next step to start:** M1-22, [monsters and the Kennel roster](m1-vertical-slice.md#m1-22-monsters-and-the-kennel-roster), once M1-21f is merged. M1-21 is complete with it.

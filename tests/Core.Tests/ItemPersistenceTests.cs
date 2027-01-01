@@ -84,8 +84,8 @@ public class ItemPersistenceTests
         Assert.Contains("\"location\":{\"kind\":\"belt\",\"unit\":1,\"index\":0}", json);
         Assert.Contains("\"location\":{\"kind\":\"pack\",\"unit\":2,\"index\":3}", json);
         Assert.Contains("\"location\":{\"kind\":\"partyKeys\"}", json);
-        Assert.EndsWith(",\"nextItemId\":12,\"coin\":37,\"fightCount\":0,\"turnId\":0,\"supply\":0,\"rested\":null}", json);
-        Assert.Contains("\"rallied\":[],\"activeSet\":\"B\",\"lastUsed\":[],\"roundMarks\":[],\"offTurnOnHit\":\"Never\",\"class\":null,\"empowerMarks\":[],\"momentum\":null}", json);
+        Assert.EndsWith(",\"nextItemId\":12,\"coin\":37,\"fightCount\":0,\"turnId\":0,\"supply\":0,\"rested\":null,\"experience\":0,\"banked\":[],\"antechamberCatchUpApplied\":false}", json);
+        Assert.Contains("\"rallied\":[],\"activeSet\":\"B\",\"lastUsed\":[],\"roundMarks\":[],\"offTurnOnHit\":\"Never\",\"class\":null,\"empowerMarks\":[],\"momentum\":null,\"share\":null}", json);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class ItemPersistenceTests
         var loaded = Snapshot.Load(json);
 
         Assert.Empty(loaded.Items);
-        Assert.Contains(",\"items\":[],\"nextItemId\":1,\"coin\":0,\"fightCount\":0,\"turnId\":0,\"supply\":0,\"rested\":null}", json);
+        Assert.Contains(",\"items\":[],\"nextItemId\":1,\"coin\":0,\"fightCount\":0,\"turnId\":0,\"supply\":0,\"rested\":null,\"experience\":0,\"banked\":[],\"antechamberCatchUpApplied\":false}", json);
         Assert.Equal(json, Snapshot.Save(loaded));
         Assert.Equal(StateDigest.Of(s), StateDigest.Of(loaded));
     }
@@ -328,7 +328,7 @@ public class ItemPersistenceTests
         Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(changed));
         Assert.NotEqual(StateDigest.Of(s with { Rested = null }), StateDigest.Of(s with { Rested = new RestMark(0, 0) }));
 
-        Assert.EndsWith(",\"supply\":0,\"rested\":{\"tick\":5,\"fightCount\":2}}", Snapshot.Save(s));
+        Assert.EndsWith(",\"supply\":0,\"rested\":{\"tick\":5,\"fightCount\":2},\"experience\":0,\"banked\":[],\"antechamberCatchUpApplied\":false}", Snapshot.Save(s));
         foreach (var state in new[] { s, changed })
         {
             var json = Snapshot.Save(state);
@@ -421,7 +421,7 @@ public class ItemPersistenceTests
         Assert.Contains("\"location\":{\"kind\":\"ground\",\"x\":3,\"y\":1,\"fightId\":2}", json);
         Assert.Contains("\"location\":{\"kind\":\"claimed\",\"unit\":2,\"fightId\":1}", json);
         Assert.Contains("\"location\":{\"kind\":\"carried\",\"unit\":3}", json);
-        Assert.EndsWith(",\"nextItemId\":14,\"coin\":37,\"fightCount\":2,\"turnId\":0,\"supply\":0,\"rested\":null}", json);
+        Assert.EndsWith(",\"nextItemId\":14,\"coin\":37,\"fightCount\":2,\"turnId\":0,\"supply\":0,\"rested\":null,\"experience\":0,\"banked\":[],\"antechamberCatchUpApplied\":false}", json);
     }
 
     [Fact]

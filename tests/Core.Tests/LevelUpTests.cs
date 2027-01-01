@@ -1,4 +1,6 @@
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
+using Dungeon.Core.Conditions;
 using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.Fixtures;
@@ -71,5 +73,52 @@ public class LevelUpTests
         Assert.Throws<ArgumentOutOfRangeException>(() => HitPoints.RaiseLevel(rules, s, Hero, -1));
         Assert.Throws<ArgumentException>(() => HitPoints.RaiseLevel(rules, s, new UnitId(9), 5));
         Assert.Equal(10, HitPoints.RaiseLevel(rules, s, Hero, 4).FindUnit(Hero)!.Hp);
+    }
+
+    /// <summary>A unit with a class stops at the built levels (M1-21f; M1-19b's carry), since a load refuses it above them.</summary>
+    [Fact]
+    public void A_unit_with_a_class_stays_within_the_built_levels()
+    {
+        var made = ClassFixtures.Created(1, 0, 0);
+        var s = GameState.Create(GridMap.Parse("..."), [made], 7, hero: Hero);
+        Assert.Equal(41, HitPoints.RaiseLevel(ClassFixtures.Rules, s, Hero, ClassLevels.Built).FindUnit(Hero)!.Hp);
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(
+            () => HitPoints.RaiseLevel(ClassFixtures.Rules, s, Hero, ClassLevels.Built + 1));
+        Assert.Contains("the built class levels end at 3", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The HP of a level-up ends what a heal ends, and nothing else, and no heal is told of (M1-21f; DH 7.4): Bleeding and a second
+    /// condition with the cure go, one without it stays, and so does another unit's Bleeding.
+    /// </summary>
+    [Fact]
+    public void The_hp_of_a_level_up_ends_what_a_heal_ends()
+    {
+        var s = RestFixtures.Scene();
+        foreach (string id in new[] { RestFixtures.Bleeding, RestFixtures.Three, RestFixtures.Sore })
+        {
+            s = RestFixtures.Hold(s, Hero, id);
+        }
+
+        s = RestFixtures.Hold(s, RestFixtures.Ally, RestFixtures.Bleeding);
+        var (gained, events, next) = Healing.RaiseLevel(RestFixtures.Rules, s, Hero, 2);
+
+        Assert.Equal((6, 11, 2), (gained, next.FindUnit(Hero)!.Hp, next.FindUnit(Hero)!.Stats.Level));
+        Assert.Equal<GameEvent>(
+            [
+                new ConditionEnded(1, RestFixtures.Bleeding, Hero, ConditionEndReason.Cured),
+                new ConditionEnded(3, RestFixtures.Sore, Hero, ConditionEndReason.Cured),
+            ],
+            events);
+        Assert.Equal([(Hero, RestFixtures.Three), (RestFixtures.Ally, RestFixtures.Bleeding)], next.Effects.Select(e => (e.Holder, e.EffectId)));
+    }
+
+    /// <summary>A level that gives no HP cures nothing: here the level that the unit has.</summary>
+    [Fact]
+    public void Without_hp_nothing_is_cured()
+    {
+        var s = RestFixtures.Hold(RestFixtures.Scene(), Hero, RestFixtures.Bleeding);
+        var (gained, events, next) = Healing.RaiseLevel(RestFixtures.Rules, s, Hero, 1);
+        Assert.Equal((0, 0, 1), (gained, events.Length, next.Effects.Length));
     }
 }

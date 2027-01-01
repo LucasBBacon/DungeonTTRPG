@@ -14,7 +14,7 @@ public class UnitClassStateTests
     private static readonly UnitClass Vanguard = new("class.vanguard", ["stance.bar_the_way"]);
     private static readonly UnitClass Picked = Vanguard with { Talents = ["talent.a", "talent.b"], Subclass = "subclass.a" };
 
-    private const string VanguardJson = "\"class\":{\"id\":\"class.vanguard\",\"stances\":[\"stance.bar_the_way\"],\"talents\":[],\"subclass\":null},\"empowerMarks\":[],\"momentum\":null}";
+    private const string VanguardJson = "\"class\":{\"id\":\"class.vanguard\",\"stances\":[\"stance.bar_the_way\"],\"talents\":[],\"subclass\":null},\"empowerMarks\":[],\"momentum\":null,\"share\":null}";
 
     private static Unit Classed(UnitClass? held, int level = 1) =>
         U(1, 0, 0) with { Stats = Fixtures.Stats with { Level = level }, Class = held };
@@ -38,7 +38,7 @@ public class UnitClassStateTests
     public void A_unit_has_no_class_by_default()
     {
         Assert.Null(U(1, 0, 0).Class);
-        Assert.EndsWith("\"offTurnOnHit\":\"Never\",\"class\":null,\"empowerMarks\":[],\"momentum\":null}", UnitJson(Snapshot.Save(State(U(1, 0, 0)))), StringComparison.Ordinal);
+        Assert.EndsWith("\"offTurnOnHit\":\"Never\",\"class\":null,\"empowerMarks\":[],\"momentum\":null,\"share\":null}", UnitJson(Snapshot.Save(State(U(1, 0, 0)))), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class UnitClassStateTests
         Assert.False((Picked with { Talents = default }).Talents.IsDefault);
 
         string json = Snapshot.Save(State(Classed(bare)));
-        Assert.Contains("\"class\":{\"id\":\"class.vanguard\",\"stances\":[],\"talents\":[],\"subclass\":null},\"empowerMarks\":[],\"momentum\":null}", json, StringComparison.Ordinal);
+        Assert.Contains("\"class\":{\"id\":\"class.vanguard\",\"stances\":[],\"talents\":[],\"subclass\":null},\"empowerMarks\":[],\"momentum\":null,\"share\":null}", json, StringComparison.Ordinal);
         Assert.Empty(Snapshot.Load(json).FindUnit(P1)!.Class!.Stances);
     }
 
@@ -179,8 +179,8 @@ public class UnitClassStateTests
             StringComparison.Ordinal);
 
         string json = Snapshot.Save(GameState.Create(GridMap.Parse("..."), [U(1, 0, 0), foe], 7, hero: P1));
-        int last = json.LastIndexOf("\"class\":null,\"empowerMarks\":[],\"momentum\":null", StringComparison.Ordinal);
-        string edited = json[..last] + VanguardJson[..^1] + json[(last + "\"class\":null,\"empowerMarks\":[],\"momentum\":null".Length)..];
+        int last = json.LastIndexOf("\"class\":null,\"empowerMarks\":[],\"momentum\":null,\"share\":null", StringComparison.Ordinal);
+        string edited = json[..last] + VanguardJson[..^1] + json[(last + "\"class\":null,\"empowerMarks\":[],\"momentum\":null,\"share\":null".Length)..];
         Assert.Contains(Text, Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(edited)).ToString(), StringComparison.Ordinal);
     }
 

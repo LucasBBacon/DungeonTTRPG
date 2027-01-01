@@ -116,7 +116,7 @@ These belong to condition records (`conditions/conditions.json`, `ConditionsKind
 | Ability `effects` object form | `{"condition": "cond.bleeding", "value": 4, "duration": [{"turns": 2}], "worsen": 1}` | An entry is an id string or this object (plan call 8), with at least one override. `value` and `duration` replace the record's own and are checked against the band of the side they target; `worsen` (at least 1) is the CO 6.4 raise, refused on an ability that is not limited. An ability whose effects apply both Grappled and Prone must be limited (CO 18.4). |
 | Untyped tick | `"tick": {"untyped": true}` | A tick with no damage type (plan call 2; Bleeding): it ignores the ladder (step Normal) and the layers; the out-of-combat 1-HP floor still applies. Never written with `damageType`. |
 | `onApply.linked` | `{"kind": "onApply", "apply": "cond.grappling", "to": "source", "linked": true}` | The child ends with its parent, which must be `noRefresh` (plan call 4; Grappled and Grappling). |
-| End reason `Cured` | `"reasons": ["cured"]` | A cure ended the instance (`Cures.Apply`; `Healing.Gain` applies the `heal` cure when Healed > 0). |
+| End reason `Cured` | `"reasons": ["cured"]` | A cure ended the instance (`Cures.Apply`; `Healing.Gain` applies the `heal` cure when Healed > 0, and `Healing.RaiseLevel` when a level gives HP, M1-21f). |
 | End reason `Separated` | `"reasons": ["separated"]` | The holder and its source are more than 1 square apart (Grappled, CO 18). |
 
 The tick batch (plan call 10): a unit's harmful ticks resolve as one `Harm.Deal`, one part per tick in seq order,
@@ -317,13 +317,15 @@ hanging the game.
 
 A command's result lists its events in dispatch phases, each phase followed by the trigger-produced events it
 fires, in firing order. For an ordinary command the phases are its own events, then each pass of the settle loop
-(a won fight's end, round 1's start, or a vacated turn's resumption; M1-11). For an opener (a use out of combat
-that affects another faction) they are combat start (`CombatStarted` and the held messages), then the use, then
-the settle passes. For a short rest the phases are each tick in turn, dispatched step by step and then settled,
-then the completion's events, then the settle passes; each tick and the completion has its own counter (M1-18b).
-An interrupted rest ends after the tick that stopped it with `RestInterrupted`, and has no completion. Dispatch
-stops once the run ends, and the settle loop does not run while a decision is pending. Otherwise all phases share
-one firing counter, so the 64-firing bound applies to a command, or to one tick or the completion of a short rest.
+(a won fight's end, round 1's start, or a vacated turn's resumption; M1-11). Out of combat the last settle pass is the
+experience of foes that died there and the question about a level-up (M1-21f); neither is a rule event, and nothing is
+dispatched for them. For an opener (a use out of combat that affects another faction) they are combat start
+(`CombatStarted` and the held messages), then the use, then the settle passes. For a short rest the phases are each
+tick in turn, dispatched step by step and then settled, then the completion's events, then the settle passes; each
+tick and the completion has its own counter (M1-18b). An interrupted rest ends after the tick that stopped it with
+`RestInterrupted`, and has no completion. Dispatch stops once the run ends, and the settle loop does not run while a
+decision is pending. Otherwise all phases share one firing counter, so the 64-firing bound applies to a command, or to
+one tick or the completion of a short rest.
 A consumer that needs phase boundaries reads the marker events (`CombatStarted`, `AbilityUsed`, `TurnStarted`,
 `CombatEnded`), not positions. A rejected command fires nothing.
 

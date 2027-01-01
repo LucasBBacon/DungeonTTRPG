@@ -89,10 +89,12 @@ public static class Rests
     /// <summary>
     /// Runs <see cref="ShortRestCommand"/>. A refusal (<see cref="Check"/>) returns the state it was given, with no events.
     /// Then up to <see cref="Ticks"/> wait ticks (<see cref="Engine.WaitTick"/>) pass. After each, the last included: a run
-    /// that ended returns with <see cref="RunEnded"/> last; a fight that began, even one already won, or an enemy in view
-    /// ends the rest with <see cref="RestInterrupted"/>. After the last clean tick the rest completes
-    /// (<see cref="Complete"/>). Each tick and the completion has a firing counter of its own. The events come back already
-    /// dispatched: the caller must not dispatch them again.
+    /// that ended returns with <see cref="RunEnded"/> last; a fight that began, even one already won, an enemy in view,
+    /// or a level-up that a tick's experience gives (M1-21f), which then waits for its answer, ends the rest with
+    /// <see cref="RestInterrupted"/>. Any other decision pending there is an error and throws
+    /// <see cref="InvalidOperationException"/>: nothing else in a tick without a command asks one. After the last clean
+    /// tick the rest completes (<see cref="Complete"/>). Each tick and the completion has a firing counter of its own. The
+    /// events come back already dispatched: the caller must not dispatch them again.
     /// </summary>
     internal static StepResult Apply(RulesContext rules, GameState s)
     {
@@ -116,13 +118,14 @@ public static class Rests
                 return new StepResult(s, log.ToImmutable(), CommandError.None);
             }
 
-            if (s.Pending is not null || s.Resolution is not null || s.Moving is not null)
+            if (s.Pending is { Kind: not DecisionKind.LevelUp } || s.Resolution is not null || s.Moving is not null)
             {
-                throw new InvalidOperationException("A tick of a short rest left a decision pending.");
+                throw new InvalidOperationException("A tick of a short rest left a decision pending that is no level-up.");
             }
 
-            // The fight count too: a fight that began and was won inside the tick leaves no Combat.
-            if (s.Combat is not null || s.FightCount != startFights || Awareness.AnyHostileAware(s))
+            // A level-up waits for its answer (M1-21f). The fight count too: a fight that began and was won inside the tick
+            // leaves no Combat.
+            if (s.Pending is not null || s.Combat is not null || s.FightCount != startFights || Awareness.AnyHostileAware(s))
             {
                 log.Add(new RestInterrupted(checked((int)(s.Tick - startTick))));
                 return new StepResult(s, log.ToImmutable(), CommandError.None);

@@ -11,8 +11,9 @@ namespace Dungeon.Core.Tests;
 using Damage = Dungeon.Core.Damage.Damage;
 
 /// <summary>
-/// Combat end in the DH 20.5 order (M1-10 Task 5; plan calls 11, 12): <see cref="CombatEnd.EndIfWon"/> once no enemy
-/// remains, the no-op cases, the floors returning after a fight, and Review Focus 1's last enemy dying on its own turn.
+/// Combat end in the DH 20.5 order (M1-10 Task 5; plan calls 11, 12): <see cref="CombatEnd.EndIfWon(RulesContext, GameState)"/>
+/// once no enemy remains, the no-op cases, the floors returning after a fight, and Review Focus 1's last enemy dying on its
+/// own turn.
 /// </summary>
 public class CombatEndTests
 {

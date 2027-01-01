@@ -32,10 +32,12 @@ public static class Harm
     /// 1 or more to 0: the hero emits <see cref="RunEnded"/> (<see cref="RunEndCause.HeroDeath"/>, this event's id) as
     /// the final event and sets <see cref="GameState.Ended"/>, drops nothing (DH 20.3 step 7) and is not removed; any
     /// other unit emits <see cref="UnitDied"/> with its last square, then one <see cref="ItemDropped"/> per item it holds,
-    /// in id order (<see cref="Drops.OnDeath"/>; M1-15b plan call 7), and is removed (<see cref="Remove"/>), and the ends
-    /// of the <c>sourceTied</c> conditions it was the source of follow (M1-12a plan call 8). Damage to a unit already on 0
+    /// in id order (<see cref="Drops.OnDeath"/>; M1-15b plan call 7), has its experience share banked with no event
+    /// (<see cref="ExperienceBank.Bank"/>; M1-21f), and is removed (<see cref="Remove"/>), and the ends of the
+    /// <c>sourceTied</c> conditions it was the source of follow (M1-12a plan call 8). Damage to a unit already on 0
     /// emits <see cref="DamageDealt"/> and nothing else. It never starts a turn and never ends combat: once the
-    /// command's queue has drained, callers run <c>CombatEnd.EndIfWon</c> and then <see cref="Turns.ResumeIfVacated"/>.
+    /// command's queue has drained, callers run <c>CombatEnd.EndIfWon</c> and then
+    /// <see cref="Turns.ResumeIfVacated(RulesContext, GameState)"/>.
     /// A condition's <paramref name="tick"/> is floored at 1 HP for every unit while no fight is on (CO 5.5; M1-12a plan
     /// call 13; <see cref="Damage.Resolve"/>). A tick batch passes its <paramref name="tickCap"/> (CO 6.8; M1-13a plan call 10;
     /// <see cref="Damage.Resolve"/>). Damage dealt here pays no rider and fires no on-hit trigger: riders are M2 and
@@ -83,6 +85,9 @@ public static class Harm
                 // check comes later, in the settle loop), before the removal frees its square.
                 (next, var drops) = Drops.OnDeath(next, target, at);
                 events.AddRange(drops);
+
+                // ENM 16: its experience share is banked while the unit, which carries it, is still there.
+                next = ExperienceBank.Bank(next, target);
                 (next, var ends) = Remove(rules, next, target);
                 events.AddRange(ends);
             }
