@@ -317,7 +317,9 @@ hanging the game.
 
 A command's result lists its events in dispatch phases, each phase followed by the trigger-produced events it
 fires, in firing order. For an ordinary command the phases are its own events, then each pass of the settle loop
-(a won fight's end, round 1's start, or a vacated turn's resumption; M1-11). For an opener (a use out of combat
+(a won fight's end, round 1's start, or a vacated turn's resumption; M1-11). Out of combat the last settle pass is the
+experience of foes that died there and the question about a level-up (M1-21f); neither is a rule event, and nothing is
+dispatched for them. For an opener (a use out of combat
 that affects another faction) they are combat start (`CombatStarted` and the held messages), then the use, then
 the settle passes. For a short rest the phases are each tick in turn, dispatched step by step and then settled,
 then the completion's events, then the settle passes; each tick and the completion has its own counter (M1-18b).

@@ -393,8 +393,9 @@ protection to the line, with a rider in the subclass's own voice.
 - **The stance re-pick** (Q3, 7.5) is not a level beat; it happens at
   camp.
 - **As built in M1-19c:** the level-1 row is pinned on a started hero by
-  `RunStartTests.The_started_Vanguard_matches_VG_5_5_at_level_1`. Levels 2
-  and 3 are M1-21's.
+  `RunStartTests.The_started_Vanguard_matches_VG_5_5_at_level_1`. **As
+  built in M1-21f:** levels 2 and 3 are, on the same hero raised by its
+  level-ups, by `LevelUpCardTests.The_level_table_holds_on_the_real_path`.
 
 ## 6. Techniques
 
@@ -1064,7 +1065,8 @@ Menus of 3; each menu has an upgrade **(settled shape, classes 7.4,
 
 **As built in M1-21a:** the three records and their texts. Each has the
 trigger of what it modifies, or `onHit` and an allowance of its own. A
-unit holds its talents since M1-21b; play offers none before M1-21f. The
+unit holds its talents since M1-21b; the level-up offers them since
+M1-21f. The
 texts state three limits that this section does not, decided by the lead
 under the owner's standing delegation: Pivot is for the hero's own turn;
 a pull or a shift by Pivot declines the weapon's own Push on that hit;

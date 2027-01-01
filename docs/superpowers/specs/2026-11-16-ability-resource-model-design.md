@@ -422,6 +422,12 @@ None is raised during combat: if combat is active, the Top-up waits for
 combat end, after banked kill shares are paid, and its levels resolve on
 the same combat-end screen. **(agreed 2026-11-24, roadmap D-03)**
 
+**As built in M1-21f** (`LevelUps`): one decision for each level, in
+level order, asked right after `CombatEnded`, or at once out of combat;
+the level, its HP and the pick come with the answer **(decided by the
+lead under the owner's standing delegation)**. What a card shows (10.3)
+is `LevelUps.Card`; the one screen is M1-37's.
+
 ## 7. Action costs
 
 ### 7.1 Declared cost

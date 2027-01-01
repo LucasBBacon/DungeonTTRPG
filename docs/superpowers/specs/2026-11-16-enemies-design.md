@@ -3116,6 +3116,14 @@ A later fight or cow pays only the unpaid shares.
 - a party ahead of the curve earns less, and one behind earns more;
 - the loot summary shows the adjustment.
 
+**As built in M1-21f:** the percent is
+`100 − FloorDiv(25 × (10 × hero level − expected tenths), 10)`, clamped,
+and each share is rounded down. A dead foe's share is held until the
+fight ends, and one level, that of the payment, counts for all of them;
+out of combat it is paid at once. A hero that dies with the last foe is
+paid nothing. Experience past level 3 is kept **(decided by the lead
+under the owner's standing delegation)**.
+
 **Curve:** levels 2–9 cost 270 each; level 10 costs 540, because floor 5
 covers one level.
 

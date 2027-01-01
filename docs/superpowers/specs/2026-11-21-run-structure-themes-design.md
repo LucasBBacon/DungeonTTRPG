@@ -2621,6 +2621,11 @@ compliant floor-1 bosses; determinism.
 
 ### 9.4 Adopted in full: Forecourt Top-up (M1; RT-8)
 
+**As built in M1-21f:** the rule, its flag, its event and its place after
+the kill shares (`ForecourtTopUp`). Nothing calls it in play before
+M1-35, which knows the Forecourt's squares. The "one level-up screen" is
+one question for each level, in level order, after `CombatEnded`.
+
 (Agreed 2026-11-24, roadmap D-03: the floor-1 Top-up,
 `antechamberCatchUpApplied`, `AntechamberCatchUp` and the BR-3 F1 guard
 are staged M1, so the M1 hero always meets Old Ragged at level 3. Take

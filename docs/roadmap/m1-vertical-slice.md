@@ -305,7 +305,7 @@ DH-15, DH-18; TL-8.
   `combatOnly` ends → get-ups → XP and level-ups → flag false).
 - The combat-end level-up seam (step 4 of the combat-end order) and
   `HitPoints.RaiseLevel`, which adds the HP increase and never refills;
-  M1-21 banks XP and fills the seam.
+  M1-21f (built) banks the experience and fills the seam.
 - `RunEnded{cause, killingEventId?}`, cause `heroDeath` (with
   `killingEventId`), `victory`, or `unravelled` (reserved, M2); every
   command rejected after it (DH 10.1 as amended by D-08).
@@ -3008,36 +3008,41 @@ M1-21c, [plan](../superpowers/plans/2026-12-30-m1-21c-pivot.md)]
 in M1-21e, [plan](../superpowers/plans/2026-12-31-m1-21e-practised-hand.md)]
 **M1-21f:** experience,
 the Top-up and the level-ups (boxes 1, 2, 3 and 5; 3 and 5 in part,
-since no command sets the flag before M1-35, which then gets a Done-when
-box for it), and the close. Each later PR takes the next free version if
-it changes an outcome or a saved shape. No play can raise a level before
-M1-21f, so no pick is ever offered and inert. A carry below ends with
-the PR that takes it, in brackets.
+since no command sets the flag before M1-35, which has a Done-when
+box for it; rules 47, save 33), and the close. [built in M1-21f,
+[plan](../superpowers/plans/2027-01-01-m1-21f-levels.md)]
+No play could raise a level before
+M1-21f, so no pick was ever offered and inert. A carry below ends with
+the PR that took it, in brackets.
 
 - Experience on kill: band values split by frozen cost, each share
   level-scaled (ENM 16, clamped 50–150%, FloorDiv per share), paid once.
-  [M1-21f]
+  [built in M1-21f: `ExperienceRules`, `ExperienceBank`. No foe of the
+  content or the demo has a share yet: M1-31 gives them]
 - Level 2 talent card: Drive Through, Pivot, Grim Resolve. [the records:
   M1-21a; the effects: M1-21d (Drive Through, built), M1-21c (Pivot,
   built) and M1-21b (Grim Resolve, built);
-  the card: M1-21f]
+  the card: M1-21f (built: `LevelUps.Card`; its screen: M1-37)]
 - Level 3 subclass card (Weaponmaster, the only M1 subclass): Practised
   Hand. [the record: M1-21a; the effect: M1-21e (built); the card:
-  M1-21f]
+  M1-21f (built)]
 - Level-up as a pending decision at combat end or, out of combat, at
-  once; several levels resolve in level order; HP 21/31/41. [M1-21f]
+  once; several levels resolve in level order; HP 21/31/41. [built
+  in M1-21f: `LevelUps`]
 - Core rule `AntechamberCatchUp`: experience := max(current, 540);
   floor-1 run-state flag `antechamberCatchUpApplied`; fires once; no
   draws; overflow recorded. Combat-end order when deferred: kill shares
   at the pre-Top-up level, then the Top-up, then one level-up screen.
-  (Its trigger is wired in M1-35.) [M1-21f]
+  (Its trigger is wired in M1-35.) [built in M1-21f: `ForecourtTopUp`,
+  which no play reaches before M1-35]
 - The level-up Δ ends heal-cured conditions such as Bleeding but is not
   reported as a heal: it does not go through `Healing.Gain`, which raises
   `HealApplied` since M1-18a (DH 7.4; see the carry from M1-18a).
-  [M1-21f]
+  [built in M1-21f]
 - Carried from M1-18a: the level-up HP must get the `heal` cure without
   reporting a heal (DH 7.4 says it is not a healing source): for example
-  an inner method of `Healing` that raises no event. [M1-21f]
+  an inner method of `Healing` that raises no event. [built in M1-21f:
+  `Healing.RaiseLevel`]
 - Carried from M1-19a:
   - the talent and subclass records, under the ids the Vanguard's ladder
     already names (`talent.vanguard.drive_through`, `.pivot`,
@@ -3065,12 +3070,14 @@ the PR that takes it, in brackets.
 - Carried from M1-19b:
   - an event that grants abilities in mid-run and carries their ids
     (`InventoryFold` takes no rules). Creation stores the level-1 grants
-    in `Unit.Abilities`; [M1-21f]
+    in `Unit.Abilities`; [built in M1-21f: `LevelGained.Abilities`, empty
+    on the M1 content]
   - the talent and subclass picks on `UnitClass`, with their own save
     bump; [built in M1-21b: `UnitClassStateTests`, `ClassPickTests`]
   - level-ups stay within `ClassLevels.Built`. `HitPoints.RaiseLevel` has
     no class bound today: a classed unit raised past level 3 still saves,
-    but is refused at load, and throws on a class pool question. [M1-21f]
+    but is refused at load, and throws on a class pool question. [built in
+    M1-21f: `LevelUpTests.A_unit_with_a_class_stays_within_the_built_levels`]
 - Carried from M1-19c:
   - the on-hit half of V21 (d) `KitVerbPerSet`, read from Practised
     Hand's record.
@@ -3079,7 +3086,8 @@ the PR that takes it, in brackets.
     is ticked without it; [built in M1-21a: `V21.KitVerbPerSet`]
   - the level 2 and 3 rows of VG 5.5, tested beside
     `RunStartTests.The_started_Vanguard_matches_VG_5_5_at_level_1`.
-    [M1-21f]
+    [built in M1-21f:
+    `LevelUpCardTests.The_level_table_holds_on_the_real_path`]
 - Carried from M1-20a-1: Drive Through and Pivot read `techniquePush` on
   Press's push (VG 7.13, 8.3); M1-20d (built) reads it for the size
   limit. Carried from M1-20d: Practised Hand's free effect is that hit's
@@ -3163,7 +3171,8 @@ the PR that takes it, in brackets.
     policies in code (`Resolution.OffTurnHand`), and `Set` reads the
     payer]
   - to M1-21f: the cards show `<talent>.text`, `<subclass>.preview` and
-    `<feature>.text`, which ship already.
+    `<feature>.text`, which ship already. [the card gives the ids:
+    `LevelUps.Card`, M1-21f; the screen shows the texts: M1-37]
 - Carried from M1-21b:
   - to M1-21c to M1-21e: a unit's picks are read through `Classes.Picks`,
     or `RulesContext.HasFeatureKind` for a kind and `Pools` for an
@@ -3179,9 +3188,13 @@ the PR that takes it, in brackets.
     lacks a pick of its level loads, and so a pending choice can be
     saved. `Classes.Picks` throws for a pick that the ladder does not
     offer. The tests' `ClassFixtures.Levelled` gives way to the real
-    level-up, and Grim Resolve is then first reached in play;
+    level-up, and Grim Resolve is then first reached in play; [built in
+    M1-21f. `Levelled` stays as a fixture:
+    `LevelUpDecisionTests.The_forecourt_gives_two_cards` holds that it is
+    the hero the real level-ups give]
   - to M1-21f: `HitPoints.RaiseLevel` heals a unit at 0 HP. No unit
-    stands at 0 HP in M1; Downed is M2-02's.
+    stands at 0 HP in M1; Downed is M2-02's. [M2-02 has the carry and a
+    box]
 - Carried from M1-21c:
   - to M1-21d: Drive Through asks in the same place as Pivot, after the
     charge is paid and before step 8, with the same decision
@@ -3221,7 +3234,7 @@ the PR that takes it, in brackets.
     [done in M1-21e]
   - to M1-21f: Drive Through's card text does not say that the player
     chooses Prone or the square before the Shove is rolled; this step
-    rewords it, or relies on the question to say so.
+    rewords it, or relies on the question to say so. [reworded in M1-21f]
 - Carried from M1-21e to M1-21f: the first hero that reaches level 3 in a
   run is the first to hold Practised Hand in play. The card shows the
   feature's text, which does not say that a Receive's hit takes the line
@@ -3229,16 +3242,24 @@ the PR that takes it, in brackets.
   rewords the text, or says why the card need not tell either. That hero
   also meets the step-7 question before M1-25: `DecisionPanel` shows
   "Take" for options 1, 2 and 3 alike and has no key for a fourth. This
-  step gives them a label of their own, or says that it waits.
+  step gives them a label of their own, or says that it waits. [the text:
+  reworded in M1-21f. The labels wait for M1-25: the demo's hero has no
+  class and there is no foe to fight, so no screen can show the question
+  before]
 
 **Done when:**
-- [ ] Level-scaled shares match a fixture table at hero levels 1–3 on
-  floor-1 expected levels.
-- [ ] Top-up fixtures: heroes at 200, 455 and 560 experience end at
+- [x] Level-scaled shares match a fixture table at hero levels 1–3 on
+  floor-1 expected levels. [M1-21f: `ExperienceRulesTests`]
+- [x] Top-up fixtures: heroes at 200, 455 and 560 experience end at
   max(xp, 540) with one event and no second firing; the 200 hero
-  resolves the talent card, then the subclass card.
-- [ ] Combat-end order fixture: a hero at 500 with a Forecourt kill gets
-  the kill share at level 2 first, then the Top-up.
+  resolves the talent card, then the subclass card. [M1-21f:
+  `ForecourtTopUpTests.It_brings_the_hero_to_540_once`,
+  `LevelUpDecisionTests.The_forecourt_gives_two_cards`]
+- [x] Combat-end order fixture: a hero at 500 with a Forecourt kill gets
+  the kill share at level 2 first, then the Top-up. [M1-21f:
+  `ForecourtTopUpTests.At_a_fights_end_it_comes_after_the_shares`. In
+  part: the test says that the hero stands on the Forecourt, since no map
+  has one. The live order is a box of M1-35]
 - [x] `SubclassCopiesBaseLean`, `SubclassAddsPool` pass. [M1-21a:
   `PickCheckTests.Each_check_is_registered_and_passes_on_the_repository_content`;
   the failing fixtures:
@@ -3252,7 +3273,12 @@ the PR that takes it, in brackets.
   is a judgement, and every use of a pool that nothing of the class
   matches; it does not see an own-turn feature with no pool and no
   ability (M2-04)]
-- [ ] Level-up choices and the flag persist through save and replay.
+- [x] Level-up choices and the flag persist through save and replay.
+  [M1-21f: the choices:
+  `LevelUpReplayTests.A_run_with_level_ups_replays_and_survives_a_save_at_every_command`;
+  the flag, once it is set, through the same saves and the replay of both
+  answers and of a later fight. In part: no command sets the flag yet, so
+  the replay of its setting is a box of M1-35]
 - [x] V21 (d) `KitVerbPerSet`'s on-hit clause: each set of a kit whose
   class has a feature that reads on-hit verbs (Practised Hand) carries
   one, read from the feature's record; the README V21 table row "(d)
@@ -3545,6 +3571,13 @@ condition blocks Prone, so a test condition stands for one. A monster
 that cannot be knocked Prone must be seen there: this step tests one if
 it ships one.
 
+Carried from M1-21f: a foe is worth experience by `Unit.Share`, its part
+of its group's value and the level its room expects, in tenths. Nothing
+sets it in play yet. `ExperienceRules.Split` needs each member's frozen
+cost (ENM 10.1), which this step's records give. M1-31 sets the shares
+of the placed groups; a fight that this step sets up by hand has none
+unless it gives them.
+
 **Done when:**
 - [ ] ENM 20.1 build-fail list passes.
 - [ ] Every guard row passes at the lowest legal party AC (AR-20).
@@ -3722,6 +3755,9 @@ cooldown" joins "limited" for `worsen` and for Grappled with Prone (CO
   allowance is back at the hero's next turn start, before that turn's hit,
   and whether the line would act is the hit's to say. A foe holds no
   class, so none is offered it.
+- Carried from M1-21f: a command that wins a fight may leave a level-up
+  pending, out of combat (`DecisionKind.LevelUp`). A loop that plays
+  turns answers it, or stops there. Nothing is suggested for it.
 
 **Done when:**
 - [ ] Golden scenarios per profile pass.
@@ -4080,6 +4116,20 @@ Old Ragged in a hand-built room.
   first still held of the talent's list ends. The heal line shows
   `AbilityPreview.Heal.Ends` and `.Stands` beside `.Cures`. Out of combat
   they are before the tick's own damage, as its numbers are.
+- Carried from M1-21f: `GameController.Play` has no display for
+  `ExperienceGained`, `AntechamberCatchUp` and `LevelGained`, and
+  `DecisionPanel.Label` shows "Option n" for a level-up. A hero with a
+  class that wins a fight against foes with shares meets all but the
+  Top-up, so this step shows them: a plain card with the picks' names and
+  `LevelUps.Card` is enough; M1-37 builds the screen.
+  `GameController.Submit` applies commands without rules
+  (`RulesContext.Empty`); a hero with a class that is owed a level then
+  throws in `LevelUps.Request`, so this step passes the real rules.
+- Carried from M1-21f: `feature.vanguard.practised_hand.text` now says
+  that a Receive's hit takes the line by itself, except on a minion, and
+  that an opportunity attack never does. Those are the two defaults of
+  VG 7.12: once the player can change them, the text loses the sentence
+  or says "by default".
 
 **Done when:**
 - [ ] Each of the four scenarios has been played to a win and to a loss
@@ -4339,8 +4389,16 @@ decisions rulings 2, 3 and 7).
 - Carried from M1-19a: each requirement or gate field on a record this
   step ships joins `ClassGatedContentCheck`, with its file in the check's
   `Reads` (CL 12.2: no content is gated by class).
+- Carried from M1-21f: each placed foe gets its `Unit.Share`:
+  `ExperienceRules.Split` of its group's value (`Patrol` 70, `GuardPost`
+  100, `Lair` 140, `Boss` 200) over the frozen costs in unit order, with
+  the expected level of the group's home room in tenths. Until this step
+  no foe in play is worth any. The floor-wide check below reads the same
+  constants.
 
 **Done when:**
+- [ ] Every placed foe has its experience share, and the shares of a
+  group add up to the group's value (test; carried from M1-21f).
 - [ ] The ENM 10.2 M1 rows (patrol, guard post, lair) pass as content
   tests.
 - [ ] The patrol is one Kennel Mastiff at −1 in Patrol File (test).
@@ -4506,6 +4564,12 @@ with no sink; Descend from floor 1 is victory.)
     creates with them;
   - V21 (f) `KitDueStrictUpgrade` (the box below) joins the README V21
     table.
+- Carried from M1-21f, with M1-37 (whichever builds the summary): the
+  experience line reads `ExperienceGained`, whose `PaidShare`s hold the
+  nominal share, the percent and what was paid (ENM 16: "the loot summary
+  shows the adjustment"). The level-up is asked about right after
+  `CombatEnded`, and no other command is accepted before the answer, so
+  the summary comes after the cards.
 
 **Done when:**
 - [ ] V13 (a)(c), (g)(i) on F1 pass; V13 (m) passes with its WO1 clause
@@ -4640,6 +4704,21 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
   know, it settles `PushChoice.Options` too.
 - Carried from M1-21d: Drive Through's square more (`FreeShove.Options`)
   tells of a Hidden unit in the same way, by being listed or missing.
+- Carried from M1-21f:
+  - `ForecourtTopUp.HeroIsThere` is always false: it learns to read the
+    map, and `CombatEnd.EndIfWon` then tops up by itself. The test
+    `ForecourtTopUpTests.No_play_reaches_it_yet` goes;
+  - a move out of combat calls `ExperienceBank.Pay` and then
+    `ForecourtTopUp.Apply` after its step's `KnowledgePass`, if that
+    started no fight: a foe that died in the same tick is paid first, as
+    at a fight's end (RS 9.4; D-03 item 3). The settle loop then asks
+    about the levels; the calls themselves raise none;
+  - "its level-up is pending" is `GameState.Pending` of the kind
+    `LevelUp`, and every command but the answer is refused then
+    (`DecisionPending`), so the arena needs no check of its own for it;
+  - shares are paid whenever no fight goes on (`Engine.Settle`), or at a
+    fight's end. Once a foe may stay out of the fight, one that dies
+    while a fight goes on is paid at that fight's end.
 - Carried from M1-16e-4:
   - the Kiter's Step square against the arena lock and trap triggers,
     with M1-30;
@@ -4674,6 +4753,10 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
 - [ ] V17t M1 row: `AntechamberCatchUp` precedes `ArenaEngaged` in the
   command log; no arena entry is accepted and no `ArenaEngaged` fires
   while the flag is false or its level-up is pending.
+- [ ] The flag `antechamberCatchUpApplied` is set by a logged command and
+  rebuilt by replaying the log, and a fight won on a Forecourt square pays
+  its shares first and then tops up, on a real map (tests; boxes 3 and 5
+  of M1-21 are ticked without them; carried from M1-21f).
 - [ ] V19t `TopUpNoDraw`: the `combat` counter is unchanged and the
   DrawLedger attributes no draw to the Top-up or its level-up.
 - [ ] Fixtures: an enemy chases the hero into the Forecourt (Top-up
@@ -4811,8 +4894,18 @@ RS 9.4 (D-03); SV 4.8.3 WO6 (M1 form, D-08); BR 4.13 (M1 reading).
 - Carried from M1-21a: the level-up cards show a talent's `<id>.name`
   and `<id>.text`, and a subclass's `<id>.name` and `<id>.preview` with
   the name and text of each of its features. All of them ship
-  (`content/strings/en.json`), and Drive Through's text is the longest,
-  so `CardFit` measures it.
+  (`content/strings/en.json`), and Drive Through's and Practised Hand's
+  texts are the longest, so `CardFit` measures them.
+- Carried from M1-21f: the level-up cards read `LevelUps.Card`: for each
+  pick the HP, the Recovery and the pools it changes, a use a turn
+  included (Drive Through's, Practised Hand's), and the overflow past 540.
+  Several levels are several decisions, one after the other. The line of
+  the Forecourt Top-up reads the event `AntechamberCatchUp`, a name that
+  no player sees. A hero that had 540 already is as a rule level 3 by
+  then: the event comes with its `Overflow`, but no question and so no
+  `LevelUps.Card`. The line is shown then too, without a card (RS 9.4:
+  the overflow on a full clear is shown). For the experience line of the
+  loot summary, see M1-33's carry from M1-21f.
 
 **Done when:**
 - [ ] The developer who did not build this step creates a hero, plays
@@ -4872,6 +4965,12 @@ early"; win rate = Descend from floor 1 (D-08).
   counts such a take, told by `TurnAllowanceSpent` with
   `pool.practised_hand` (VG 11: Momentum and it compete for one hit at
   level 3).
+- Carried from M1-21f: the bot answers `DecisionKind.LevelUp`, which
+  comes out of combat, once for each level; the recommended pick is in
+  `LevelUps.Card`. `AntechamberCatchUpRate` counts the event
+  `AntechamberCatchUp` with `From` below `To`: the event also comes for a
+  hero that had 540 already. The report column `levelUpHp` (DH 21.5) sums
+  `LevelGained.HpGained`, which no `HealApplied` tells.
 
 **Done when:**
 - [ ] `Floor1BossSustain` passes (BUILD).
@@ -4900,6 +4999,8 @@ cover; the F1 release set (2,000 runs per cap); the digest manifest.
 - Carried from M1-16a, with M1-37 (owner ruling 10 of 2026-12-05): the
   release set ships the SRD 5.2.1 statement visibly, read from the same
   text `CreditsTests` checks.
+- Carried from M1-21f: the replays below hold the answers to the
+  level-ups (`AnswerDecisionCommand`), one for each level.
 
 **Done when:**
 - [ ] A digest change without a `genVersion` bump fails CI.

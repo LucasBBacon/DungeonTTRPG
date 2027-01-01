@@ -90,6 +90,9 @@ stays in the state, so this step calls both where a unit goes down.
 Carried from M1-21b: a Downed unit cannot use Patch Up (Downed implies Incapacitated, which has no bonus action, CO 18.2), so Grim Resolve never stands it.
 Nothing says so yet, since no M1 unit stands at 0 HP; and `HitPoints.RaiseLevel` heals such a unit. This step tests both.
 
+Carried from M1-21f: a level-up gives a Downed unit no HP (DH 7.3, 20.5). `HitPoints.RaiseLevel` adds the rise at 0 HP too, and
+`Healing.RaiseLevel` then ends Bleeding: both learn of Downed here.
+
 **Done when:**
 - [ ] If Chilled can land on a mover in the turn Bar the Way stops it,
   the ruling on a movement debt held at the stop is made here, not in
@@ -97,6 +100,7 @@ Nothing says so yet, since no M1 unit stands at 0 HP; and `HitPoints.RaiseLevel`
 - [ ] CO 20.1 validators pass on the M2 catalogue.
 - [ ] Scarred tests pass; DH 21.4 Downed inertness properties pass.
 - [ ] `LiftsDownedUnapproved` passes.
+- [ ] A Downed unit that gains a level stays at 0 HP (test; DH 20.5; carried from M1-21f).
 - [ ] Momentum ends when its target or its holder is Downed (tests; VG
   6.7; carried from M1-20f).
 
@@ -467,6 +471,16 @@ Carried from M1-21e:
 - Off turn, Practised Hand's branch in `Resolution.Struck` asks for no Shove of Drive Through. A Shove with a longer reach needs
   the call of `FreeShove.OffTurn` there for a Receive's hit (carried from M1-21d).
 
+Carried from M1-21f:
+- `ClassLevels.Built` bounds `ExperienceRules.LevelFor`, `HitPoints.RaiseLevel` and the load. A hero keeps the experience it earns
+  past level 3, so the levels built here are owed to it at once. Level 10 costs 540, not 270 (ENM 16): `LevelFor` learns it.
+- `LevelUps.Resolve` knows the choices talent and subclass alone, and stores any other as a talent. An ability rise and an offer
+  are choices of their own, and an offer's options are drawn, so they do not come from the ladder's row.
+- A talent the hero holds may stand in a later row too (VG 7.6): `LevelUps.Request` lists the whole row.
+- `LevelUpCard.Overflow` is the experience past 540 once the Top-up has acted. From level 4 on that is no surplus: it goes there.
+- The pools of a level and its grants are listed by the card already (`PoolChange`, `LevelUpOption.Abilities`); proficiency,
+  attacks and armour bands are not.
+
 **Done when:**
 - [ ] CL-2 cap validator passes; `CampOptionBound` passes.
 - [ ] Offer `requires` tags resolve; the offer draw never makes a fifth
@@ -676,12 +690,17 @@ Carried from M1-20f (VG 6.7, "The target leaves"): a foe that flees or despawns 
 against it ends as for a dead one (`MomentumRules.TargetGone`). Today a foe leaves the state only through
 `Harm.Remove`; the first other way out calls the same method.
 
+Carried from M1-21f (ENM 16): a foe that flees, yields or is cowed pays its experience share as a dead one does. `Harm.Deal`
+banks the share of a foe that dies; `Harm.Remove` does not. Each other way out calls `ExperienceBank.Bank` before the unit leaves
+the state. A load refuses a banked share whose unit is still in the state, so a foe that yields and stays needs a mark of its own.
+
 **Done when:**
 - [ ] ENM 20.2 morale and guile tests pass.
 - [ ] Banned affix pairs fail content validation (fixtures).
 - [ ] Volatile's death burst halves per part on a success (ENM 17.2;
   D-22, [M1-11 rulings record](../superpowers/specs/2026-11-28-m1-11-rulings-design.md) 1.1).
 - [ ] Momentum against a foe that flees or despawns ends when it leaves (test; VG 6.7; carried from M1-20f).
+- [ ] A foe that flees, yields or is cowed pays its share once (test; ENM 16; carried from M1-21f).
 
 ### M2-11 Themes, grammars and rosters
 
@@ -740,6 +759,9 @@ Carried from M1-20a-1: `contactRatePermille` in `classes/tuning.json`,
 with the contact term of `HewCeiling` (room terrain design 6.10, TR-30).
 It is refused as an unknown field until here. The per-unit clause of
 `HewCeiling` reads the collision band only (VG 6.4 rule 8).
+
+Carried from M1-21f: a Void fall pays as a kill (ENM 16, HZ-10): it
+calls `ExperienceBank.Bank`.
 
 **Done when:**
 - [ ] V10 `RoomHazards` rows pass (`HazardPointsWithinBudget`,
@@ -883,6 +905,10 @@ RT-10, RT-12; SV 4.8 (camp-exit commit); LE-14 (WO5 form); DS14.
 
 **Depends on:** M2-18.
 
+Carried from M1-21f: a share is at most `ExperienceRules.Boss`, 200, and
+a state with more is refused. On a trimmed floor the boss pays 300 and
+the lair 240 (ENM 16, RT-7): this step raises the bound.
+
 **Done when:**
 - [ ] V6 full passes.
 - [ ] Floor N+1 is generated at Travel on and committed by the M1 GS17
@@ -922,6 +948,12 @@ Carried from M1-20b: a camp refills `pool.surge` and every other `camp`
 pool through `Pools.Refill` with `RefillTag.Camp`, which refills the
 `rest` pools too. Until then a run has one Onslaught.
 
+Carried from M1-21f: the camp catch-up (ENM 16; companions design 7.11
+step 2) raises the experience to at least the next floor's entry level,
+before the camp restore. `LevelUps.Request` then asks about each level,
+as after the Forecourt Top-up, which is a rule of its own with its own
+flag.
+
 **Done when:**
 - [ ] V20 M2 rows pass (`CampProbeResistance`, `LoreInert`, …).
 - [ ] V19t `SpeculationEquivalence` passes.
@@ -952,6 +984,10 @@ Carried from M1-20f: a companion has no Momentum (companions design 8.3,
 `heroOnlyFeatureIds`). `RulesContext.HasFeatureKind` asks a unit's class
 and level alone, so a companion with the Vanguard's class would have it:
 this step makes the reader leave out a hero-only feature.
+
+Carried from M1-21f: `LevelUps.Request` asks for the hero alone, and a
+load refuses a `LevelUp` decision of another unit. Companions level with
+the hero, hero first (AB 6.9; CMP-16, CMP-17): this step widens both.
 
 **Done when:**
 - [ ] CMP 11.2 validators and 11.5 tests pass.
@@ -1079,6 +1115,10 @@ questions ruling 13 (D-25), [record](../superpowers/specs/2026-12-09-open-questi
 1.12. A new step (**lead's call**): the M1 slice is win or die.
 
 **Depends on:** M2-22.
+
+Carried from M1-21f: a fight that the party leaves pays the shares
+already banked (ENM 16). `Engine.Settle` pays them once `Combat` is
+null; test it.
 
 **Done when:**
 - [ ] ITEMS 19.2's "flee sends claimed items to the pile" passes.

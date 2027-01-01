@@ -606,6 +606,8 @@ may only be lowered.
 
 The increase arrives as above. It is not a healing source: it is reported
 (`levelUpHp`) and never counted in the guarantee. **(lead's call)**
+As built in M1-21f it is `LevelGained{hpGained}`, with no `HealApplied`;
+it ends the conditions that a heal ends, such as Bleeding.
 
 ## 8. Recovery
 
@@ -2176,6 +2178,12 @@ for tick batches, whose chain already ran where the damage landed.
      except a Downed unit, whose HP stays 0;
   5. `combatActive` becomes false (`CombatEnded{reason}`).
 - If the hero reached 0, none of this runs (20.3 step 7).
+- **As built in M1-21f:** step 4 pays the experience and applies the
+  Forecourt Top-up; the level-ups are asked about right after
+  `CombatEnded`, out of combat, and each level rises with its answer
+  (ability 6.9: never during combat). Nothing else is accepted before.
+  The end of a fight may therefore be followed by a level-up in the same
+  command **(decided by the lead under the owner's standing delegation)**.
 
 ## 21. Validation, testing and simulator
 
