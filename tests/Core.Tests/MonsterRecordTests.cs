@@ -12,7 +12,7 @@ using static Dungeon.Core.Tests.ClassRecordKit;
 
 namespace Dungeon.Core.Tests;
 
-/// <summary>M1-22a Task 3: the monster records (<c>monsters/monsters.json</c>; ENM 5.1, 19.1): what they hold, and what the file refuses.</summary>
+/// <summary>M1-22a Tasks 3 and 4: the monster records (<c>monsters/monsters.json</c>; ENM 5.1, 19.1): what they hold, and what the file refuses.</summary>
 public class MonsterRecordTests
 {
     private const string File = MonstersKind.File;
@@ -179,6 +179,103 @@ public class MonsterRecordTests
     [InlineData("\"behaviour\": \"mob\", \"morale\": \"skittish\", \"themes\": [\"theme.kennel_wood\"], \"family\": \"hound\"", "\"behaviour\": \"mob\", \"morale\": \"skittish\", \"themes\": [\"theme.kennel_wood\"], \"family\": \"cat\"", "monsters[3].family", "unknown family \"cat\"")]
     public void Shape_refusals(string from, string to, string field, string says) =>
         RefusedSaying(File, "$." + field, says, Swap(File, from, to));
+
+    private const string Claw = "{\"ability\": \"natural.claw\", \"natural\": {\"type\": \"slashing\", \"reach\": 1}, \"flat\": 3}";
+    private const string Maul = "{\"ability\": \"atk.huntsman_maul\", \"item\": \"mainHand\", \"flat\": 2}";
+    private const string Knife = "{\"ability\": \"atk.poacher_knife\", \"item\": \"spare\", \"flat\": 3}";
+
+    [Theory]
+    [InlineData("[" + Claw + "]", "[]", "monsters[1].attacks", "a monster has an attack")]
+    [InlineData(Claw, Claw + ", " + Claw, "monsters[1].attacks[1].ability", "appears twice")]
+    [InlineData("\"atWills\": [\"natural.bite\"]", "\"atWills\": []", "monsters[3].attacks[0].ability", "not one of the monster's at-wills")]
+    [InlineData("\"atWills\": [\"natural.bite\"]", "\"atWills\": [\"natural.bite\", \"natural.bite\"]", "monsters[3].atWills[1]", "appears twice")]
+    [InlineData(Maul, "{\"ability\": \"atk.huntsman_maul\", \"item\": \"mainHand\"}", "monsters[0].attacks[0].flat", "missing")]
+    [InlineData(Maul, "{\"ability\": \"atk.huntsman_maul\", \"item\": \"mainHand\", \"flat\": -1}", "monsters[0].attacks[0].flat", "at least 0")]
+    [InlineData(Maul, "{\"ability\": \"atk.huntsman_maul\", \"item\": \"mainHand\", \"flat\": 1001}", "monsters[0].attacks[0].flat", "at most 1000")]
+    [InlineData(Maul, "{\"ability\": \"atk.huntsman_maul\", \"flat\": 2}", "monsters[0].attacks[0].item", "missing")]
+    [InlineData(Maul, "{\"ability\": \"atk.huntsman_maul\", \"item\": \"spare\", \"flat\": 2}", "monsters[0].attacks[0].item", "no spare weapon")]
+    [InlineData(Maul, "{\"ability\": \"atk.huntsman_maul\", \"natural\": {\"type\": \"slashing\", \"reach\": 1}, \"flat\": 2}", "monsters[0].attacks[0].natural", "exactly when")]
+    [InlineData(Claw, "{\"ability\": \"natural.claw\", \"item\": \"mainHand\", \"flat\": 3}", "monsters[1].attacks[0].item", "exactly when")]
+    [InlineData(Claw, "{\"ability\": \"natural.claw\", \"flat\": 3}", "monsters[1].attacks[0].natural", "missing")]
+    [InlineData(Claw, "{\"ability\": \"natural.claw\", \"natural\": {\"type\": \"sharp\", \"reach\": 1}, \"flat\": 3}", "monsters[1].attacks[0].natural.type", "unknown DamageType")]
+    [InlineData(Claw, "{\"ability\": \"natural.claw\", \"natural\": {\"type\": \"slashing\", \"reach\": 0}, \"flat\": 3}", "monsters[1].attacks[0].natural.reach", "it is 1 to 3")]
+    [InlineData(Claw, "{\"ability\": \"natural.claw\", \"natural\": {\"type\": \"slashing\", \"reach\": 4}, \"flat\": 3}", "monsters[1].attacks[0].natural.reach", "it is 1 to 3")]
+    [InlineData("\"armed\": true, \"loadout\": {\"mainHand\": \"item.weapon.sling\", \"spare\": \"item.weapon.dagger\"},", "\"armed\": true,", "monsters[2].loadout", "missing")]
+    [InlineData("\"armed\": true, \"loadout\": {\"mainHand\": \"item.weapon.sling\"", "\"armed\": false, \"loadout\": {\"mainHand\": \"item.weapon.sling\"", "monsters[2].loadout", "an unarmed monster")]
+    [InlineData("\"armed\": true, \"loadout\": {\"mainHand\": \"item.weapon.sling\"", "\"loadout\": {\"mainHand\": \"item.weapon.sling\"", "monsters[2].armed", "missing")]
+    [InlineData("{\"mainHand\": \"item.weapon.sling\", ", "{", "monsters[2].loadout.mainHand", "missing")]
+    [InlineData("\"mainHand\": \"item.weapon.sling\"", "\"mainHand\": \"sling\"", "monsters[2].loadout.mainHand", "does not start with \"item.\"")]
+    public void Attack_and_loadout_refusals(string from, string to, string field, string says) =>
+        RefusedSaying(File, "$." + field, says, Swap(File, from, to));
+
+    /// <summary>A field or a value of the design that nothing reads yet is refused by name, whatever it holds, with its step.</summary>
+    [Theory]
+    [InlineData("limited", "M1-23")]
+    [InlineData("bonus", "M1-23")]
+    [InlineData("signature", "M1-24")]
+    [InlineData("notableSlot", "M1-33")]
+    [InlineData("concentrates", "M2-10")]
+    [InlineData("mindless", "M2-10")]
+    [InlineData("traits", "M2-10")]
+    [InlineData("senses", "M2-10")]
+    [InlineData("promotable", "M2-10")]
+    [InlineData("allowedAwareness", "M2-17")]
+    [InlineData("improvised", "the Disarmed step")]
+    public void A_field_of_a_later_step_is_refused_by_name(string key, string step)
+    {
+        foreach (string value in new[] { "null", "false", "[]" })
+        {
+            RefusedSaying(File, "$.monsters[1]." + key, $"\"{key}\" arrives with {step};", Swap(File, Mastiff, Mastiff + $"\"{key}\": {value}, "));
+        }
+    }
+
+    [Theory]
+    [InlineData("{\"natural\": -2}", "{\"natural\": -2, \"metal\": true}", "monsters[1].armour.metal", "\"metal\" arrives with the rust rule")]
+    [InlineData("\"spare\": \"item.weapon.dagger\"", "\"spare\": \"item.weapon.dagger\", \"carried\": null", "monsters[2].loadout.carried", "\"carried\" arrives with M1-33")]
+    [InlineData(Knife, "{\"ability\": \"atk.poacher_knife\", \"item\": \"offHand\", \"flat\": 3}", "monsters[2].attacks[1].item", "\"offHand\" arrives with M2-10")]
+    [InlineData("\"soldier\"", "\"skirmisher\"", "monsters[0].role", "\"skirmisher\" arrives with M2-10")]
+    [InlineData("\"soldier\"", "\"leader\"", "monsters[0].role", "\"leader\" arrives with M2-10")]
+    [InlineData("\"soldier\"", "\"hinderer\"", "monsters[0].role", "\"hinderer\" arrives with M2-10")]
+    [InlineData("\"soldier\"", "\"lurker\"", "monsters[0].role", "\"lurker\" arrives with M2-10")]
+    [InlineData("\"role\": \"brute\", \"rank\": \"standard\"", "\"role\": \"brute\", \"rank\": \"boss\"", "monsters[1].rank", "\"boss\" arrives with M1-24")]
+    [InlineData("\"role\": \"brute\", \"rank\": \"standard\"", "\"role\": \"brute\", \"rank\": \"elite\"", "monsters[1].rank", "\"elite\" arrives with M2-10")]
+    [InlineData("\"behaviour\": \"mob\"", "\"behaviour\": \"boss\"", "monsters[3].behaviour", "\"boss\" arrives with M1-24")]
+    [InlineData("\"behaviour\": \"mob\"", "\"behaviour\": \"automaton\"", "monsters[3].behaviour", "\"automaton\" arrives with M2-10")]
+    [InlineData("\"behaviour\": \"mob\"", "\"behaviour\": \"raider\"", "monsters[3].behaviour", "\"raider\" arrives with M2-10")]
+    [InlineData("\"behaviour\": \"mob\"", "\"behaviour\": \"protector\"", "monsters[3].behaviour", "\"protector\" arrives with M2-10")]
+    [InlineData("\"behaviour\": \"mob\"", "\"behaviour\": \"disruptor\"", "monsters[3].behaviour", "\"disruptor\" arrives with M2-10")]
+    [InlineData("\"behaviour\": \"mob\"", "\"behaviour\": \"commander\"", "monsters[3].behaviour", "\"commander\" arrives with M2-10")]
+    [InlineData("\"behaviour\": \"mob\"", "\"behaviour\": \"stalker\"", "monsters[3].behaviour", "\"stalker\" arrives with M2-10")]
+    [InlineData("\"behaviour\": \"mob\"", "\"behaviour\": \"ambusher\"", "monsters[3].behaviour", "\"ambusher\" arrives with M2-10")]
+    [InlineData("\"behaviour\": \"mob\"", "\"behaviour\": \"opportunist\"", "monsters[3].behaviour", "\"opportunist\" arrives with M2-10")]
+    [InlineData("\"behaviour\": \"mob\"", "\"behaviour\": \"sentinel\"", "monsters[3].behaviour", "\"sentinel\" arrives with M2-10")]
+    [InlineData("\"behaviour\": \"mob\", \"morale\": \"skittish\"", "\"behaviour\": \"mob\", \"morale\": \"fearless\"", "monsters[3].morale", "\"fearless\" arrives with M1-24")]
+    [InlineData("\"behaviour\": \"mob\", \"morale\": \"skittish\"", "\"behaviour\": \"mob\", \"morale\": \"steady\"", "monsters[3].morale", "\"steady\" arrives with M2-10")]
+    public void A_value_of_a_later_step_is_refused_by_name(string from, string to, string field, string says) =>
+        RefusedSaying(File, "$." + field, says, Swap(File, from, to));
+
+    /// <summary>A later value is one of its own key only: no step brings a morale "boss".</summary>
+    [Fact]
+    public void A_later_value_under_another_key_is_only_unknown() =>
+        RefusedSaying(File, "$.monsters[3].morale", "unknown MonsterMorale \"boss\"", Swap(
+            File, "\"behaviour\": \"mob\", \"morale\": \"skittish\"", "\"behaviour\": \"mob\", \"morale\": \"boss\""));
+
+    /// <summary>
+    /// ENM 5.2, 20.1: a derived number is never authored. The limits of an ability (<c>uses</c>, <c>cooldown</c>,
+    /// <c>readyAt</c>) are an ability's and not a monster's (ENM 9.3).
+    /// </summary>
+    [Theory]
+    [InlineData("ac")]
+    [InlineData("attack")]
+    [InlineData("difficulty")]
+    [InlineData("guile")]
+    [InlineData("cost")]
+    [InlineData("earliestRoomLevel")]
+    [InlineData("uses")]
+    [InlineData("cooldown")]
+    [InlineData("readyAt")]
+    public void A_field_that_no_record_has_is_refused(string key) =>
+        RefusedSaying(File, "$.monsters[1]." + key, "", Swap(File, Mastiff, Mastiff + $"\"{key}\": 1, "));
 
     // --- Defaults ---
 

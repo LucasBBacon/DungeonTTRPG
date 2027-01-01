@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Content;
@@ -14,9 +15,10 @@ namespace Dungeon.Core.MonsterModel;
 
 /// <summary>
 /// The monster records, <c>monsters/monsters.json</c> (ENM 5.1, 19.1). <c>speed</c> is 6 and <c>size</c> medium when absent, an
-/// absent ability is 0, and <c>armour</c>, <c>loadout</c>, <c>reaction</c> and <c>family</c> may be absent; every other key is
-/// required, and no other is allowed. A record is read in the order of its type, but with its gear and its at-wills before its
-/// attacks. Each has its name in <c>strings/en.json</c>, at <c>&lt;id&gt;.name</c>.
+/// absent ability is 0, and <c>armour</c>, <c>reaction</c> and <c>family</c> may be absent. An armed monster has a
+/// <c>loadout</c> and an unarmed one has none. Every other key is required, and no other is allowed. A record is read in the order of its type, but with its gear and its at-wills before its
+/// attacks. Each has its name in <c>strings/en.json</c>, at <c>&lt;id&gt;.name</c>. A field or a value of the design that no code
+/// reads yet is refused by name, with the step it arrives with.
 /// </summary>
 public sealed class MonstersKind : ContentKind, INamedRecordSource
 {
@@ -26,6 +28,7 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
     private const string RecordsPath = "$.monsters";
     private const int MaxShift = 2;
     private const int MaxHp = 10_000;
+    private const int MaxFlat = 1000;
     private const int MaxSkills = 2;
     private const int DefaultSpeed = 6;
     private const int MinSpeed = 3;
@@ -38,6 +41,30 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
     // Closed lists until M2-11 has theme records: a misspelt theme or family would load otherwise.
     private static readonly ImmutableArray<string> BuiltThemes = ["theme.kennel_wood"];
     private static readonly ImmutableArray<string> BuiltFamilies = ["hound"];
+
+    // The values of the design that a later step brings, each under the key that is to hold it.
+    private static readonly ImmutableArray<(string Key, string Value, string Step)> LaterValues =
+        [
+            ("rank", "boss", "M1-24"),
+            ("rank", "elite", "M2-10"),
+            ("role", "skirmisher", "M2-10"),
+            ("role", "leader", "M2-10"),
+            ("role", "hinderer", "M2-10"),
+            ("role", "lurker", "M2-10"),
+            ("item", "offHand", "M2-10"),
+            ("behaviour", "boss", "M1-24"),
+            ("behaviour", "automaton", "M2-10"),
+            ("behaviour", "raider", "M2-10"),
+            ("behaviour", "protector", "M2-10"),
+            ("behaviour", "disruptor", "M2-10"),
+            ("behaviour", "commander", "M2-10"),
+            ("behaviour", "stalker", "M2-10"),
+            ("behaviour", "ambusher", "M2-10"),
+            ("behaviour", "opportunist", "M2-10"),
+            ("behaviour", "sentinel", "M2-10"),
+            ("morale", "fearless", "M1-24"),
+            ("morale", "steady", "M2-10"),
+        ];
 
     /// <inheritdoc />
     public override string FileName => File;
@@ -94,12 +121,13 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
     private static MonsterDefinition Monster(ContentFile file, string at, MonsterDto m)
     {
         string id = ItemsKind.PrefixedId(file, Member(at, "id"), m.Id, "monster.");
+        LaterFields(file, at, m);
 
         string levelField = Member(at, "nativeLevel");
         int level = Within(file, levelField, Need(file, levelField, m.NativeLevel), "level", UnitStats.MinLevel, UnitStats.MaxLevel);
         var (shiftMin, shiftMax) = Shift(file, Member(at, "levelShift"), m.LevelShift, level);
-        var role = ParseLowerEnum<MonsterRole>(file, Member(at, "role"), m.Role);
-        var rank = ParseLowerEnum<UnitRank>(file, Member(at, "rank"), m.Rank);
+        var role = BuiltValue<MonsterRole>(file, at, "role", m.Role);
+        var rank = BuiltValue<UnitRank>(file, at, "rank", m.Rank);
 
         var abilities = Scores(file, Member(at, "abilities"), m.Abilities);
         var main = ParseLowerEnum<Ability>(file, Member(at, "main"), m.Main);
@@ -122,7 +150,7 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
         int? naturalArmour = NaturalArmour(file, Member(at, "armour"), m.Armour, loadout);
         var atWills = ClassJson.Ids(file, Member(at, "atWills"), m.AtWills, prefix: "");
         string? reaction = m.Reaction is null ? null : Id(file, Member(at, "reaction"), m.Reaction).Value;
-        var attacks = Attacks(file, Member(at, "attacks"), m.Attacks);
+        var attacks = Attacks(file, Member(at, "attacks"), m.Attacks, atWills, loadout);
 
         return new MonsterDefinition(
             file.Name,
@@ -146,8 +174,8 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
             atWills,
             reaction,
             loadout,
-            ParseLowerEnum<MonsterBehaviour>(file, Member(at, "behaviour"), m.Behaviour),
-            ParseLowerEnum<MonsterMorale>(file, Member(at, "morale"), m.Morale),
+            BuiltValue<MonsterBehaviour>(file, at, "behaviour", m.Behaviour),
+            BuiltValue<MonsterMorale>(file, at, "morale", m.Morale),
             Themes(file, Member(at, "themes"), m.Themes),
             m.Family is null ? null : Built(file, Member(at, "family"), m.Family, "family", BuiltFamilies));
     }
@@ -251,12 +279,15 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
 
     private static MonsterLoadout? Loadout(ContentFile file, string field, LoadoutDto? dto, bool armed)
     {
-        if (dto is null && !armed)
+        if (!armed)
         {
-            return null;
+            return dto is null
+                ? null
+                : throw new ContentLoadException(file.Name, field, "an unarmed monster has no gear (ENM 15.2).");
         }
 
         var gear = Need(file, field, dto);
+        Later(file, field, "carried", gear.Carried, "M1-33");
         return new MonsterLoadout(
             ItemsKind.PrefixedId(file, Member(field, "mainHand"), gear.MainHand, "item."),
             Optional("offHand", gear.OffHand),
@@ -273,6 +304,7 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
             return null;
         }
 
+        Later(file, field, "metal", dto.Metal, "the rust rule");
         string at = Member(field, "natural");
         int offset = Within(
             file, at, Need(file, at, dto.Natural), "offset", Armour.NaturalOffsetMin, Armour.NaturalOffsetMax, " (AR 12.1)");
@@ -282,33 +314,86 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
                 file.Name, field, "the loadout has armour; a monster has natural armour or wears some, not both (AR 12.1).");
     }
 
-    private static ImmutableArray<MonsterAttack> Attacks(ContentFile file, string field, AttackDto?[]? dtos)
+    private static ImmutableArray<MonsterAttack> Attacks(
+        ContentFile file, string field, AttackDto?[]? dtos, ImmutableArray<string> atWills, MonsterLoadout? loadout)
     {
         var array = Need(file, field, dtos);
+        if (array.Length == 0)
+        {
+            throw new ContentLoadException(file.Name, field, "the list is empty; a monster has an attack.");
+        }
+
         var attacks = ImmutableArray.CreateBuilder<MonsterAttack>(array.Length);
         for (int i = 0; i < array.Length; i++)
         {
             string at = Item(field, i);
-            attacks.Add(Attack(file, at, Need(file, at, array[i])));
+            var attack = Attack(file, at, Need(file, at, array[i]), atWills, loadout);
+            if (attacks.Any(a => string.Equals(a.Ability, attack.Ability, StringComparison.Ordinal)))
+            {
+                throw new ContentLoadException(file.Name, Member(at, "ability"), $"\"{attack.Ability}\" appears twice.");
+            }
+
+            attacks.Add(attack);
         }
 
         return attacks.MoveToImmutable();
     }
 
-    private static MonsterAttack Attack(ContentFile file, string at, AttackDto a)
+    private static MonsterAttack Attack(
+        ContentFile file, string at, AttackDto a, ImmutableArray<string> atWills, MonsterLoadout? loadout)
     {
-        string ability = Id(file, Member(at, "ability"), a.Ability).Value;
-        int flat = Need(file, Member(at, "flat"), a.Flat);
-        if (!ability.StartsWith(MonsterWeapons.NaturalPrefix, StringComparison.Ordinal))
+        string abilityField = Member(at, "ability");
+        string ability = Id(file, abilityField, a.Ability).Value;
+        if (!atWills.Contains(ability, StringComparer.Ordinal))
         {
-            return new MonsterAttack(ability, flat, ParseLowerEnum<MonsterWeapon>(file, Member(at, "item"), a.Item), Natural: null);
+            throw new ContentLoadException(file.Name, abilityField, $"\"{ability}\" is not one of the monster's at-wills.");
         }
 
-        string field = Member(at, "natural");
-        var natural = Need(file, field, a.Natural);
+        int flat = Flat(file, Member(at, "flat"), a.Flat);
+        bool natural = ability.StartsWith(MonsterWeapons.NaturalPrefix, StringComparison.Ordinal);
+        if (natural ? a.Item is not null : a.Natural is not null)
+        {
+            throw new ContentLoadException(
+                file.Name,
+                Member(at, natural ? "item" : "natural"),
+                $"an attack has a natural block exactly when its ability's id starts with \"{MonsterWeapons.NaturalPrefix}\", and a weapon otherwise (W 17.10).");
+        }
+
+        return natural
+            ? new MonsterAttack(ability, flat, Item: null, Natural(file, Member(at, "natural"), a.Natural))
+            : new MonsterAttack(ability, flat, Weapon(file, at, a.Item, loadout), Natural: null);
+    }
+
+    private static int Flat(ContentFile file, string field, int? value)
+    {
+        int flat = Need(file, field, value);
+        if (!MonsterWeapons.FlatOk(flat))
+        {
+            throw new ContentLoadException(
+                file.Name, field, $"the flat is {flat}; a monster's flat is at least 0 (W 21.1 rule 6).");
+        }
+
+        return flat <= MaxFlat
+            ? flat
+            : throw new ContentLoadException(file.Name, field, $"the flat is {flat}; a monster's flat is at most {MaxFlat}.");
+    }
+
+    private static NaturalAttack Natural(ContentFile file, string field, NaturalDto? dto)
+    {
+        var natural = Need(file, field, dto);
         var type = ParseLowerEnum<DamageType>(file, Member(field, "type"), natural.Type);
-        int reach = Need(file, Member(field, "reach"), natural.Reach);
-        return new MonsterAttack(ability, flat, Item: null, new NaturalAttack(type, reach));
+        string at = Member(field, "reach");
+        return new NaturalAttack(type, Within(file, at, Need(file, at, natural.Reach), "reach", 1, WeaponsTuning.Default.ReachMax));
+    }
+
+    // The weapon of the loadout that an attack is made with.
+    private static MonsterWeapon Weapon(ContentFile file, string at, string? text, MonsterLoadout? loadout)
+    {
+        var weapon = BuiltValue<MonsterWeapon>(file, at, "item", text);
+        return loadout?[weapon] is null
+            ? throw new ContentLoadException(
+                file.Name, Member(at, "item"), $"the monster has no {ClassJson.Token(weapon)} weapon in its loadout.")
+            : weapon;
     }
 
     private static ImmutableArray<string> Themes(ContentFile file, string field, string?[]? items)
@@ -326,6 +411,49 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
 
         return themes;
     }
+
+    private static void LaterFields(ContentFile file, string at, MonsterDto m)
+    {
+        Later(file, at, "limited", m.Limited, "M1-23");
+        Later(file, at, "bonus", m.Bonus, "M1-23");
+        Later(file, at, "signature", m.Signature, "M1-24");
+        Later(file, at, "notableSlot", m.NotableSlot, "M1-33");
+        Later(file, at, "concentrates", m.Concentrates, "M2-10");
+        Later(file, at, "mindless", m.Mindless, "M2-10");
+        Later(file, at, "traits", m.Traits, "M2-10");
+        Later(file, at, "senses", m.Senses, "M2-10");
+        Later(file, at, "promotable", m.Promotable, "M2-10");
+        Later(file, at, "allowedAwareness", m.AllowedAwareness, "M2-17");
+        Later(file, at, "improvised", m.Improvised, "the Disarmed step");
+    }
+
+    // A field that a later step brings is refused whatever it holds, null too.
+    private static void Later(ContentFile file, string at, string key, JsonElement value, string step)
+    {
+        if (value.ValueKind != JsonValueKind.Undefined)
+        {
+            throw NotYet(file, Member(at, key), key, step);
+        }
+    }
+
+    // A required enum value of the key, where one that a later step brings is refused by name.
+    private static T BuiltValue<T>(ContentFile file, string at, string key, string? text)
+        where T : struct, Enum
+    {
+        string field = Member(at, key);
+        foreach (var later in LaterValues)
+        {
+            if (string.Equals(later.Key, key, StringComparison.Ordinal) && string.Equals(later.Value, text, StringComparison.Ordinal))
+            {
+                throw NotYet(file, field, later.Value, later.Step);
+            }
+        }
+
+        return ParseLowerEnum<T>(file, field, text);
+    }
+
+    private static ContentLoadException NotYet(ContentFile file, string field, string what, string step) =>
+        new(file.Name, field, $"\"{what}\" arrives with {step}; nothing reads it yet.");
 
     // An id of the closed list built.
     private static string Built(ContentFile file, string field, string text, string what, ImmutableArray<string> built)
@@ -374,6 +502,19 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
         [JsonPropertyName("morale")] public string? Morale { get; set; }
         [JsonPropertyName("themes")] public string?[]? Themes { get; set; }
         [JsonPropertyName("family")] public string? Family { get; set; }
+
+        // Later steps bring these: see Later.
+        [JsonPropertyName("limited")] public JsonElement Limited { get; set; }
+        [JsonPropertyName("bonus")] public JsonElement Bonus { get; set; }
+        [JsonPropertyName("signature")] public JsonElement Signature { get; set; }
+        [JsonPropertyName("notableSlot")] public JsonElement NotableSlot { get; set; }
+        [JsonPropertyName("concentrates")] public JsonElement Concentrates { get; set; }
+        [JsonPropertyName("mindless")] public JsonElement Mindless { get; set; }
+        [JsonPropertyName("traits")] public JsonElement Traits { get; set; }
+        [JsonPropertyName("senses")] public JsonElement Senses { get; set; }
+        [JsonPropertyName("promotable")] public JsonElement Promotable { get; set; }
+        [JsonPropertyName("allowedAwareness")] public JsonElement AllowedAwareness { get; set; }
+        [JsonPropertyName("improvised")] public JsonElement Improvised { get; set; }
     }
 
     private sealed class AbilitiesDto
@@ -389,6 +530,7 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
     private sealed class ArmourDto
     {
         [JsonPropertyName("natural")] public int? Natural { get; set; }
+        [JsonPropertyName("metal")] public JsonElement Metal { get; set; }
     }
 
     private sealed class AttackDto
@@ -411,5 +553,6 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
         [JsonPropertyName("offHand")] public string? OffHand { get; set; }
         [JsonPropertyName("spare")] public string? Spare { get; set; }
         [JsonPropertyName("armour")] public string? Armour { get; set; }
+        [JsonPropertyName("carried")] public JsonElement Carried { get; set; }
     }
 }
